@@ -1134,11 +1134,13 @@ describe("the WP2 review fixes", () => {
       },
     ];
     const { replay, calls } = source(
-      { [`${HOSTED}/contents/tenant-yA87eWGa/feature-flag.json`]: {} },
       {
-        page: onPage(
-          four({ isSelfHosted: true, regExpUrlFlag: true, appUrls: apps }),
-        ),
+        // No list in config.json: app-urls.json from the original host, which may be read as RegExps.
+        [`${T4}/app-urls.json`]: apps,
+        [`${HOSTED}/contents/tenant-yA87eWGa/feature-flag.json`]: {},
+      },
+      {
+        page: onPage(four({ isSelfHosted: true, regExpUrlFlag: true })),
         policyOrigins: async () => [HOSTED],
       },
     );
@@ -1148,7 +1150,11 @@ describe("the WP2 review fixes", () => {
       // The hosted flags leave the regex reading off, so no environment matches: env 1, as getEnvironment falls back.
       environmentId: "1",
     });
-    expect(calls.every((c) => c.url.startsWith(HOSTED))).toBe(true);
+    expect(
+      calls
+        .filter((c) => !c.url.includes("/app-urls.json"))
+        .every((c) => c.url.startsWith(HOSTED)),
+    ).toBe(true);
   });
 
   it("reads a 4.x self-hosted case's files from the environment's own host when the SE gives the IDs", async () => {
@@ -1280,5 +1286,41 @@ describe("the WP2 review fixes", () => {
     expect(calls.map((c) => c.url.replace(/\?.*/, ""))).toEqual([
       `${T4}/app-urls.json`,
     ]);
+  });
+});
+
+describe("patterns the page supplies are never run as RegExps (security review)", () => {
+  it("reads data-app-urls and config.json app-urls as wildcards only, and fetches no regex flag for them", async () => {
+    const CDN4 = "https://cdn.apty.io";
+    const apps = [
+      {
+        id: 7,
+        environments: {
+          1: { url: "^https://crm\\.example\\.com/leads/\\d+$" },
+        },
+      },
+    ];
+    const { replay, calls } = source(
+      {
+        [`${CDN4}/tenant-yA87eWGa/feature-flag.json`]: {
+          regExpUrl: { status: true },
+        },
+      },
+      {
+        page: onPage({
+          version: "4.x",
+          mode: "injected",
+          contentURL: CDN4,
+          tenantId: "yA87eWGa",
+          pageUrl: "https://crm.example.com/leads/42",
+          appUrls: apps,
+        }),
+      },
+    );
+    expect(await replay.resolveContext()).toMatchObject({
+      ok: false,
+      failure: "no_environment_match",
+    });
+    expect(calls.some((c) => c.url.includes("feature-flag.json"))).toBe(false);
   });
 });

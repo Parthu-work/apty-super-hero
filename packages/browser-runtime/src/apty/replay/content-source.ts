@@ -536,20 +536,26 @@ export function createReplaySource({
         : "No environment's URL pattern in app-urls.json matches this page.",
   });
 
-  /** The app-urls the player matches with: the page config's own list first (4.x), else app-urls.json. */
+  /**
+   * The app-urls the player matches with: the page config's own list first
+   * (4.x), else app-urls.json. `fromPage` lists are never read as raw
+   * RegExps: any page can write them, and a crafted pattern would backtrack
+   * for seconds in the Agent's own context. They are read as wildcards only,
+   * the one place the Agent may match less than the player does.
+   */
   async function appUrlsFor(
     context: AptyContentContext,
     config: AptyPageConfig | undefined,
   ): Promise<
-    | { ok: true; apps: unknown }
+    | { ok: true; apps: unknown; fromPage: boolean }
     | { ok: false; failure: AptyContextFailure; detail: string }
   > {
     if (context.version === "4.x" && config?.appUrls !== undefined) {
-      return { ok: true, apps: config.appUrls };
+      return { ok: true, apps: config.appUrls, fromPage: true };
     }
     const appUrls = await fetchFile(context, "app-urls.json");
     return appUrls.ok
-      ? { ok: true, apps: appUrls.json }
+      ? { ok: true, apps: appUrls.json, fromPage: false }
       : {
           ok: false,
           failure: appUrls.failure,
@@ -588,7 +594,7 @@ export function createReplaySource({
       const pre = adapter.matchEnvironment(
         apps,
         config.pageUrl,
-        config.regExpUrlFlag === true,
+        !listed.fromPage && config.regExpUrlFlag === true,
       );
       if (!pre.ok) return noMatch(pre.reason);
       app = apps.find(
@@ -610,7 +616,7 @@ export function createReplaySource({
       : adapter.matchEnvironment(
           [app],
           config.pageUrl,
-          config.regExpUrlFlag === true,
+          !listed.fromPage && config.regExpUrlFlag === true,
         );
     const hosted = hostedOf(
       given.environmentId ?? (pick?.ok ? pick.environmentId : ""),
@@ -637,7 +643,7 @@ export function createReplaySource({
       const env = adapter.matchEnvironment(
         [app],
         config.pageUrl,
-        await regexFlag4x(onHost),
+        !listed.fromPage && (await regexFlag4x(onHost)),
       );
       environmentId = env.ok ? env.environmentId : "1";
     }
@@ -676,7 +682,9 @@ export function createReplaySource({
     const listed = await appUrlsFor(context, config);
     if (!listed.ok) return listed;
     const regexOn =
-      context.version === "4.x" ? await regexFlag4x(context) : false;
+      context.version === "4.x" && !listed.fromPage
+        ? await regexFlag4x(context)
+        : false;
     const match = adapterFor(context.version).matchEnvironment(
       listed.apps,
       config.pageUrl,

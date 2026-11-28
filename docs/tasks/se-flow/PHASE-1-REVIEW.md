@@ -221,8 +221,14 @@ were moved onto valid ones. Assertions are unchanged except where noted.
 
 - The 4.x local-midnight stamp is checked only in the container's zone
   (UTC): setting `TZ` inside vitest's worker threads does not change it.
-- A raw 4.x RegExp that is long or has a nested quantifier is read as a
-  wildcard only (it could freeze the Agent); the player would run it.
+- 4.x URL patterns the page supplies (`data-app-urls`, the Client's
+  `config.json` `appUrls`) are read as wildcards only, never as raw
+  RegExps: any page can write them, and a crafted pattern would freeze the
+  Agent (ReDoS; raised by the post-commit security review of `7364feb`).
+  Patterns from app-urls.json on an allowed host may be read as RegExps,
+  except long ones and the common catastrophic shapes. In those cases the
+  Agent can miss a regex-only match the player makes; the row then says no
+  environment matched.
 
 ## 8. Not run
 

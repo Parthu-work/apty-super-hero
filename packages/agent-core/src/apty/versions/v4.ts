@@ -132,17 +132,22 @@ export function environmentOrder4x(environments: unknown): number[] {
 }
 
 /**
- * Whether a pattern may be run as a raw RegExp in the Agent's own context.
- * Patterns can come from the page (4.x `data-app-urls`); a long one, or one
- * with a quantified group that itself repeats (`(a+)+`), can backtrack for
- * seconds, so such a pattern is read as a wildcard only. This is the one
- * place the Agent reads less than the player.
+ * Whether a pattern from app-urls.json (an allowed content host) may be run
+ * as a raw RegExp in the Agent's own context. Patterns from the page are
+ * never run as RegExps (the replay passes `regexOn` false for them); for the
+ * rest, long patterns and the common catastrophic shapes are read as
+ * wildcards only: a quantified group with a quantifier or an alternation
+ * inside (`(a+)+`, `(a|aa)*`), and nested groups under a quantifier.
  */
 function safeRegex(pattern: string, pageUrl: string): boolean {
-  if (pattern === "" || pattern.length > 2048 || pageUrl.length > 4096) {
+  if (pattern === "" || pattern.length > 512 || pageUrl.length > 4096) {
     return false;
   }
-  return !/\([^)]*[+*}][^)]*\)\s*[+*{]/.test(pattern);
+  return !(
+    /\([^)]*[+*}|][^)]*\)\s*[+*{]/.test(pattern) ||
+    /\([^)]*\([^)]*\)[^)]*\)\s*[+*{]/.test(pattern) ||
+    /\\\d/.test(pattern)
+  );
 }
 
 function matchEnvironment(

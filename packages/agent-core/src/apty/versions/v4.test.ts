@@ -183,6 +183,16 @@ describe("4.x patterns run as raw RegExps in the Agent's context", () => {
       reason: "no_match",
     });
     expect(performance.now() - started).toBeLessThan(50);
+    for (const shape of [
+      "^(a|aa)+$",
+      "^((a+))+$",
+      "^(\\w+\\s?)*$",
+      "^(a)\\1+$",
+    ]) {
+      expect(
+        adapter4x.matchEnvironment([app({ 1: { url: shape } })], page, true),
+      ).toEqual({ ok: false, reason: "no_match" });
+    }
     const long = [
       app({ 1: { url: `^https://crm\\.example\\.com/${"x?".repeat(1100)}` } }),
     ];
