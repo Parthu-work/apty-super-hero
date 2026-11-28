@@ -177,13 +177,23 @@ Every default in master §5 and AUDIT-CORRECTIONS §E, with:
   lines or file); the manifest holds the corrected ranges, and each
   entry's `note` says what changed.
 
-- 5.x player version (C-1): the dev-mode panel at `3f3adba` shows the
-  user ID, segments, rules and log level, not the version
-  (`dev-mode/DevModeSection.tsx`). The release is in the injected base URL
-  (`widget-snippet.service.ts:52-70`) and in the `locales/{code}.json`
-  request's timestamp (`cdn.service.ts:336-342`), which in Extension mode
-  the Client's background script makes, out of the page's sight. So in
-  Extension mode the SE is asked once.
+- **Correction: the dev-mode panel does not show the player version.**
+  The master prompt's C-1 (WP17) and the design name the 5.x dev-mode panel
+  (`apty_player_dev_mode`) as a version source. At `3f3adba` the panel
+  (`apps/player/src/main-content-script/dev-mode/DevModeSection.tsx`) shows
+  the user ID, segments, true rules and the log level, and no version; the
+  version lives only in `ConfigService.version()` (the Client's manifest
+  version in Extension mode, `process.env.VERSION` injected). The owner's
+  order (2026-11-28), built in WP2: Injected mode reads the release from
+  `iframeLocalStorageURL` or the `/assets/{version}/widget` script URLs;
+  Extension mode reads the installed Client's version with the optional
+  `management` permission (one click by the SE, then
+  `chrome.management.getAll()` matched to the extension ID of the probed
+  `window-script.js`, 4.x `window.var.js`); otherwise the SE types the
+  version shown on chrome://extensions (`resolve_apty_context playerVersion`).
+  `player-config.json`'s `iframeLocalStorageURL` is deployment config and is
+  never read in Extension mode; the locale-request timestamp and the
+  configured `clientVersion` are not used either.
 - 4.x Extension `config.json` carries `appUrls`, which the player matches
   before app-urls.json (`main.bootstrap.ts:276-285`); WP2's "read only
   those four keys" is extended with it (IDs, URLs and hosted hosts only).

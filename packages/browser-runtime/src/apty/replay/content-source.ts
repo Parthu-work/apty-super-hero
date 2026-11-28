@@ -33,7 +33,7 @@ import {
   versionFromIds,
 } from "@apty/agent-core";
 import { readResourceBody } from "../extension-network-inspector.js";
-import { asRelease, releaseFromAppUrls } from "../probes/player-release.js";
+import { asRelease, type PlayerRelease } from "../probes/player-release.js";
 import type { AptyPage, AptyPageConfig } from "../probes/tab-page.js";
 import { matchingDenyEntry } from "../resource-body-utils.js";
 import { APP_SCOPED, filePath, filesOf } from "./catalogue.js";
@@ -69,6 +69,8 @@ export interface ReplayDeps {
   maxCaseBytes?: number;
   /** Aborts every request of the case, as `clear()` does. */
   signal?: AbortSignal;
+  /** The installed Client's release by its extension ID (the optional `management` permission). */
+  clientRelease?: (extensionId: string) => Promise<PlayerRelease | undefined>;
 }
 
 /** @internal */
@@ -145,6 +147,7 @@ export function createReplaySource({
   maxFileBytes = MAX_REPLAY_FILE_BYTES,
   maxCaseBytes = MAX_REPLAY_CASE_BYTES,
   signal: externalSignal,
+  clientRelease = async () => undefined,
 }: ReplayDeps = {}): ReplaySource {
   const cache = new Map<string, CacheEntry>();
   /** Paths the host said hold nothing, for the case: not asked again until `fresh`. */
@@ -526,14 +529,18 @@ export function createReplaySource({
   }
 
   const noMatch = (
-    reason: "no_match" | "invalid_regex",
+    reason: "no_match" | "invalid_regex" | "regex_unchecked",
+    invalidAt?: unknown,
   ): { ok: false; failure: AptyContextFailure; detail: string } => ({
     ok: false,
-    failure: "no_environment_match",
+    failure:
+      reason === "regex_unchecked" ? "ids_missing" : "no_environment_match",
     detail:
-      reason === "invalid_regex"
-        ? "An environment URL pattern is not a valid regular expression: with the regex URL flag on, the 4.x player matches no application."
-        : "No environment's URL pattern in app-urls.json matches this page.",
+      reason === "regex_unchecked"
+        ? `This tenant has the regex URL flag on: the 4.x player reads environment URLs as regular expressions, which the Agent does not run (a crafted pattern could freeze it). Give the application and environment IDs.${invalidAt ? " One environment's URL is not a valid regular expression: once the player's loop reaches it, it matches no application." : ""}`
+        : reason === "invalid_regex"
+          ? "An environment URL pattern is not a valid regular expression: with the regex URL flag on, the 4.x player matches no application."
+          : "No environment's URL pattern in app-urls.json matches this page.",
   });
 
   /**
@@ -596,7 +603,7 @@ export function createReplaySource({
         config.pageUrl,
         !listed.fromPage && config.regExpUrlFlag === true,
       );
-      if (!pre.ok) return noMatch(pre.reason);
+      if (!pre.ok) return noMatch(pre.reason, pre.at);
       app = apps.find(
         (a): a is Rec => isRec(a) && String(a.id) === pre.applicationId,
       );
@@ -645,6 +652,9 @@ export function createReplaySource({
         config.pageUrl,
         !listed.fromPage && (await regexFlag4x(onHost)),
       );
+      if (!env.ok && env.reason === "regex_unchecked") {
+        return noMatch(env.reason, env.at);
+      }
       environmentId = env.ok ? env.environmentId : "1";
     }
     const ids = adapter.idIssue({ applicationId, environmentId });
@@ -690,7 +700,7 @@ export function createReplaySource({
       config.pageUrl,
       regexOn,
     );
-    return match.ok ? { ok: true, match } : noMatch(match.reason);
+    return match.ok ? { ok: true, match } : noMatch(match.reason, match.at);
   }
 
   async function resolveContext(
@@ -737,11 +747,14 @@ export function createReplaySource({
       return { ok: false, failure: host.failure, detail: host.detail };
     allowedBases.add(host.base);
     const given = asRelease(input.playerRelease);
-    // The page's release belongs to the page's own tenant only.
+    // The page's release belongs to the page's own tenant only; in Extension
+    // mode it is the installed Client's, read with the management permission.
+    const ownPage = config?.tenantId === tenantId ? config : undefined;
     const pageRelease =
-      version === "5.x" && config?.tenantId === tenantId
-        ? config.playerRelease
-        : undefined;
+      ownPage?.playerRelease ??
+      (!given && ownPage?.mode === "extension" && ownPage.clientExtensionId
+        ? await clientRelease(ownPage.clientExtensionId).catch(() => undefined)
+        : undefined);
     const context: AptyContentContext = {
       version,
       contentURL: host.base,
@@ -821,34 +834,12 @@ export function createReplaySource({
     ) {
       return noMatch("no_match");
     }
-    let resolved: AptyContentContext = {
+    const resolved: AptyContentContext = {
       ...context,
       applicationId: match.applicationId,
       environmentId: match.environmentId,
       idsFrom: { ...context.idsFrom, environment: "url-match" },
     };
-    // A self-hosted snippet loads one flat bundle, so clientVersion says nothing of what runs there.
-    if (
-      version === "5.x" &&
-      !resolved.playerRelease &&
-      config?.mode === "injected" &&
-      !config.isSelfHosted &&
-      config.tenantId === tenantId
-    ) {
-      const appUrls = await fetchFile(resolved, "app-urls.json");
-      const configured = appUrls.ok
-        ? releaseFromAppUrls(appUrls.json, config.pageUrl)
-        : undefined;
-      if (configured) {
-        resolved = {
-          ...resolved,
-          playerRelease: {
-            release: configured.release,
-            from: configured.source,
-          },
-        };
-      }
-    }
     return { ok: true, context: resolved };
   }
 

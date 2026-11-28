@@ -45,36 +45,6 @@ describe("4.x environment matching (injected.helpers.ts:18-49, app.helper.ts:81-
     ).toEqual({ ok: false, reason: "no_match" });
   });
 
-  it("tries the raw RegExp too only when the flag is on", () => {
-    const apps = [
-      app({ 1: { url: "^https://crm\\.example\\.com/leads/\\d+$" } }),
-    ];
-    expect(adapter4x.matchEnvironment(apps, PAGE, false)).toEqual({
-      ok: false,
-      reason: "no_match",
-    });
-    expect(adapter4x.matchEnvironment(apps, PAGE, true)).toMatchObject({
-      ok: true,
-      how: "regex",
-    });
-  });
-
-  it("aborts every application on one invalid RegExp when the flag is on, and skips it when off", () => {
-    const apps = [
-      app({ 1: { url: "https://crm.example.com/(" } }, 3),
-      app({ 1: { url: "https://crm.example.com/*" } }, 4),
-    ];
-    expect(adapter4x.matchEnvironment(apps, PAGE, true)).toEqual({
-      ok: false,
-      reason: "invalid_regex",
-      at: { applicationId: "3", environmentId: "1" },
-    });
-    expect(adapter4x.matchEnvironment(apps, PAGE, false)).toMatchObject({
-      ok: true,
-      applicationId: "4",
-    });
-  });
-
   it("carries a self-hosted environment's own content host", () => {
     expect(
       adapter4x.matchEnvironment(
@@ -173,36 +143,6 @@ describe("4.x timestamps (content-config.helper.ts:5-29, main.bootstrap.ts:133-1
   });
 });
 
-describe("4.x patterns run as raw RegExps in the Agent's context", () => {
-  it("reads a long or nested-quantifier pattern as a wildcard only", () => {
-    const evil = [app({ 1: { url: "^(a+)+$" } })];
-    const page = `https://x.example/${"a".repeat(30)}!`;
-    const started = performance.now();
-    expect(adapter4x.matchEnvironment(evil, page, true)).toEqual({
-      ok: false,
-      reason: "no_match",
-    });
-    expect(performance.now() - started).toBeLessThan(50);
-    for (const shape of [
-      "^(a|aa)+$",
-      "^((a+))+$",
-      "^(\\w+\\s?)*$",
-      "^(a)\\1+$",
-    ]) {
-      expect(
-        adapter4x.matchEnvironment([app({ 1: { url: shape } })], page, true),
-      ).toEqual({ ok: false, reason: "no_match" });
-    }
-    const long = [
-      app({ 1: { url: `^https://crm\\.example\\.com/${"x?".repeat(1100)}` } }),
-    ];
-    expect(adapter4x.matchEnvironment(long, PAGE, true)).toEqual({
-      ok: false,
-      reason: "no_match",
-    });
-  });
-});
-
 describe("which 4.x stamps read the content-configs", () => {
   it("asks for none for app-urls.json, most-used content, the user file and the content-configs themselves", () => {
     expect(adapter4x.stampReadsConfigs("app-urls.json", "tenant")).toBe(false);
@@ -236,5 +176,43 @@ describe("4.x timestamps, review cases", () => {
     expect(stamp({ latest: 500 }, { latest: 300 })).toBe("500");
     expect(stamp({ latest: 100 }, { latest: 300 })).toBe("300");
     expect(stamp({ latest: 500 }, undefined)).toBe("500");
+  });
+});
+
+describe("4.x patterns with the regex URL flag on (never run as RegExps)", () => {
+  it("picks no environment and says so, and reads wildcards when the flag is off", () => {
+    const apps = [
+      app({ 1: { url: "^https://crm\\.example\\.com/leads/\\d+$" } }, 3),
+      app({ 1: { url: "https://crm.example.com/*" } }, 4),
+    ];
+    expect(adapter4x.matchEnvironment(apps, PAGE, true)).toEqual({
+      ok: false,
+      reason: "regex_unchecked",
+    });
+    expect(adapter4x.matchEnvironment(apps, PAGE, false)).toMatchObject({
+      ok: true,
+      applicationId: "4",
+      how: "wildcard",
+    });
+  });
+
+  it("names where a pattern does not compile, without running any pattern", () => {
+    const apps = [
+      app({ 1: { url: "https://crm.example.com/(" } }, 3),
+      app({ 1: { url: "^(a+)+$" } }, 4),
+    ];
+    const started = performance.now();
+    expect(
+      adapter4x.matchEnvironment(
+        apps,
+        `https://x.example/${"a".repeat(40)}!`,
+        true,
+      ),
+    ).toEqual({
+      ok: false,
+      reason: "regex_unchecked",
+      at: { applicationId: "3", environmentId: "1" },
+    });
+    expect(performance.now() - started).toBeLessThan(50);
   });
 });

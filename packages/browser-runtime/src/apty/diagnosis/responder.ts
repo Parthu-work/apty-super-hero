@@ -114,7 +114,7 @@ const NEXT_CHECK_TEXT: Record<NextCheck, string> = {
   testAsMember:
     "Test as a user known to match the segment, and confirm the widget shows for that user.",
   askPlayerVersion:
-    "Tell me the Apty player's version: in Extension mode, the Apty Client's version on chrome://extensions; in Injected mode, the version in the Apty script's URL (…/assets/<version>/…).",
+    "Tell me the Apty Client's version shown on chrome://extensions, or let the Agent read it with the button below.",
   openAppPage:
     "Open the application page where the widget is missing in this tab, then ask again.",
   comparePatterns:

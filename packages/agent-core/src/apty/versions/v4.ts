@@ -131,60 +131,68 @@ export function environmentOrder4x(environments: unknown): number[] {
   return Object.keys(environments).map(Number).sort();
 }
 
-/**
- * Whether a pattern from app-urls.json (an allowed content host) may be run
- * as a raw RegExp in the Agent's own context. Patterns from the page are
- * never run as RegExps (the replay passes `regexOn` false for them); for the
- * rest, long patterns and the common catastrophic shapes are read as
- * wildcards only: a quantified group with a quantifier or an alternation
- * inside (`(a+)+`, `(a|aa)*`), and nested groups under a quantifier.
- */
-function safeRegex(pattern: string, pageUrl: string): boolean {
-  if (pattern === "" || pattern.length > 512 || pageUrl.length > 4096) {
+/** Whether a pattern compiles as a RegExp; compiling matches nothing, so it cannot backtrack. */
+function compiles(pattern: string): boolean {
+  try {
+    new RegExp(pattern);
+    return true;
+  } catch {
     return false;
   }
-  return !(
-    /\([^)]*[+*}|][^)]*\)\s*[+*{]/.test(pattern) ||
-    /\([^)]*\([^)]*\)[^)]*\)\s*[+*{]/.test(pattern) ||
-    /\\\d/.test(pattern)
-  );
 }
 
+/**
+ * With the regex URL flag on, the 4.x player tests each pattern as a raw
+ * RegExp first (injected.helpers.ts:18-49). The Agent never runs a
+ * tenant's or a page's pattern as a RegExp: no static check can prove one
+ * cannot backtrack for seconds in the Agent's own context. So with the flag
+ * on it does not pick an environment at all (`regex_unchecked`); the SE is
+ * asked for the IDs. It still says where a pattern does not compile, which
+ * makes the player match no application once its loop reaches it.
+ */
 function matchEnvironment(
   appUrls: unknown,
   pageUrl: string,
   regexOn: boolean,
 ): EnvironmentMatch {
   if (!Array.isArray(appUrls)) return { ok: false, reason: "no_match" };
-  let at: { applicationId: string; environmentId: string } | undefined;
-  try {
-    for (const app of appUrls) {
-      if (!isRec(app)) continue;
-      const environments = app.environments;
-      for (const env of environmentOrder4x(environments)) {
-        const environment = (environments as Rec)[env];
-        if (!isRec(environment)) continue;
-        const url = typeof environment.url === "string" ? environment.url : "";
-        at = { applicationId: String(app.id), environmentId: String(env) };
-        const asRegex =
-          regexOn && safeRegex(url, pageUrl) && new RegExp(url).test(pageUrl);
-        if (asRegex || wildcardMatches(url, pageUrl)) {
-          return {
-            ok: true,
+  let invalid: { applicationId: string; environmentId: string } | undefined;
+  for (const app of appUrls) {
+    if (!isRec(app)) continue;
+    const environments = app.environments;
+    for (const env of environmentOrder4x(environments)) {
+      const environment = (environments as Rec)[env];
+      if (!isRec(environment)) continue;
+      const url = typeof environment.url === "string" ? environment.url : "";
+      if (regexOn) {
+        if (url && !invalid && !compiles(url)) {
+          invalid = {
             applicationId: String(app.id),
             environmentId: String(env),
-            how: asRegex ? "regex" : "wildcard",
-            ...(typeof environment.hostedContentUrl === "string"
-              ? { hostedContentUrl: environment.hostedContentUrl }
-              : {}),
           };
         }
+        continue;
+      }
+      if (wildcardMatches(url, pageUrl)) {
+        return {
+          ok: true,
+          applicationId: String(app.id),
+          environmentId: String(env),
+          how: "wildcard",
+          ...(typeof environment.hostedContentUrl === "string"
+            ? { hostedContentUrl: environment.hostedContentUrl }
+            : {}),
+        };
       }
     }
-  } catch {
-    return { ok: false, reason: "invalid_regex", ...(at ? { at } : {}) };
   }
-  return { ok: false, reason: "no_match" };
+  return regexOn
+    ? {
+        ok: false,
+        reason: "regex_unchecked",
+        ...(invalid ? { at: invalid } : {}),
+      }
+    : { ok: false, reason: "no_match" };
 }
 
 export const adapter4x: AptyVersionAdapter = {

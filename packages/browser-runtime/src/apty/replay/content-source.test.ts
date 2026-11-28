@@ -848,7 +848,7 @@ describe("both versions through their adapters (WP2)", () => {
     );
   });
 
-  it("reads 4.x patterns as raw RegExps too when feature-flag.json turns regExpUrl on, and names an invalid one", async () => {
+  it("asks for the IDs when feature-flag.json turns regExpUrl on (the Agent runs no tenant pattern as a RegExp), and says when one does not compile", async () => {
     const regexApps = [
       {
         id: 7,
@@ -872,7 +872,11 @@ describe("both versions through their adapters (WP2)", () => {
       },
       { page: page4() },
     );
-    expect(await resolved(on.replay)).toMatchObject({ environmentId: "1" });
+    expect(await on.replay.resolveContext()).toMatchObject({
+      ok: false,
+      failure: "ids_missing",
+      detail: expect.stringContaining("regex URL flag on"),
+    });
     const invalid = source(
       {
         [`${T4}/app-urls.json`]: [
@@ -884,7 +888,7 @@ describe("both versions through their adapters (WP2)", () => {
     );
     expect(await invalid.replay.resolveContext()).toMatchObject({
       ok: false,
-      failure: "no_environment_match",
+      failure: "ids_missing",
       detail: expect.stringContaining("not a valid regular expression"),
     });
   });
@@ -1011,7 +1015,7 @@ describe("both versions through their adapters (WP2)", () => {
     ).toMatchObject({ ok: false, failure: "ids_missing" });
   });
 
-  it("carries the 5.x player's release: the SE's, else the page's, else the injected clientVersion", async () => {
+  it("carries the player's release: the SE's, else the injected page's, else the installed Client's by management", async () => {
     const given = await resolved(source({}).replay, {
       ...GIVEN,
       playerRelease: "5.2.4",
@@ -1034,37 +1038,36 @@ describe("both versions through their adapters (WP2)", () => {
       from: "injected-config",
     });
 
-    const appUrls = [
-      {
-        id: APP,
-        environments: [
-          {
-            id: ENV,
-            order: 1,
-            urls: ["https://uat.crm.example.com/*"],
-            clientVersion: "5.2.3",
-          },
-        ],
-      },
-    ];
-    const configured = await resolved(
-      source(
-        { [`${T}/app-urls.json`]: appUrls },
-        { page: onPage({ mode: "injected" }) },
-      ).replay,
+    const clientRelease = vi.fn(async (id: string) =>
+      id === "c".repeat(32)
+        ? { release: "5.2.3", source: "management" as const }
+        : undefined,
     );
-    expect(configured.playerRelease).toEqual({
-      release: "5.2.3",
-      from: "app-urls",
-    });
-
     const extension = await resolved(
       source(
-        { [`${T}/app-urls.json`]: appUrls },
-        { page: onPage({ mode: "extension" }) },
+        {},
+        {
+          page: onPage({
+            mode: "extension",
+            clientExtensionId: "c".repeat(32),
+          }),
+          clientRelease,
+        },
       ).replay,
+      GIVEN,
     );
-    expect(extension.playerRelease).toBeUndefined();
+    expect(extension.playerRelease).toEqual({
+      release: "5.2.3",
+      from: "management",
+    });
+
+    clientRelease.mockClear();
+    const injected = await resolved(
+      source({}, { page: onPage({ mode: "injected" }), clientRelease }).replay,
+      GIVEN,
+    );
+    expect(injected.playerRelease).toBeUndefined();
+    expect(clientRelease).not.toHaveBeenCalled();
   });
 });
 
@@ -1119,42 +1122,53 @@ describe("the WP2 review fixes", () => {
     ).toMatchObject({ version: "5.x", tenantId: TENANT });
   });
 
-  it("matches a 4.x self-hosted app with the config's own flag, then its environment with the hosted feature flags, else env 1", async () => {
+  it("matches a 4.x self-hosted app, switches to its hosted host, and picks the environment there", async () => {
     const HOSTED = "https://apty.customer.example";
     const apps = [
       {
         id: 7,
         environments: {
           1: { url: "https://other.example/*", hostedContentUrl: HOSTED },
-          2: {
-            url: "^https://crm\\.example\\.com/leads/\\d+$",
-            hostedContentUrl: HOSTED,
-          },
+          2: { url: "https://crm.example.com/*", hostedContentUrl: HOSTED },
         },
       },
     ];
     const { replay, calls } = source(
       {
-        // No list in config.json: app-urls.json from the original host, which may be read as RegExps.
         [`${T4}/app-urls.json`]: apps,
         [`${HOSTED}/contents/tenant-yA87eWGa/feature-flag.json`]: {},
       },
       {
-        page: onPage(four({ isSelfHosted: true, regExpUrlFlag: true })),
+        page: onPage(four({ isSelfHosted: true })),
         policyOrigins: async () => [HOSTED],
       },
     );
     expect(await resolved(replay)).toMatchObject({
       contentURL: `${HOSTED}/contents`,
       applicationId: "7",
-      // The hosted flags leave the regex reading off, so no environment matches: env 1, as getEnvironment falls back.
-      environmentId: "1",
+      environmentId: "2",
     });
     expect(
       calls
         .filter((c) => !c.url.includes("/app-urls.json"))
         .every((c) => c.url.startsWith(HOSTED)),
     ).toBe(true);
+    const regexHosted = source(
+      {
+        [`${T4}/app-urls.json`]: apps,
+        [`${HOSTED}/contents/tenant-yA87eWGa/feature-flag.json`]: {
+          regExpUrl: { status: true },
+        },
+      },
+      {
+        page: onPage(four({ isSelfHosted: true })),
+        policyOrigins: async () => [HOSTED],
+      },
+    );
+    expect(await regexHosted.replay.resolveContext()).toMatchObject({
+      ok: false,
+      failure: "ids_missing",
+    });
   });
 
   it("reads a 4.x self-hosted case's files from the environment's own host when the SE gives the IDs", async () => {

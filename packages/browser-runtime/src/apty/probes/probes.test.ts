@@ -8,7 +8,7 @@ import {
 } from "./page-readers";
 import {
   asRelease,
-  releaseFromAppUrls,
+  clientReleaseByManagement,
   releaseFromPage,
 } from "./player-release";
 import { probeFromFacts } from "./tab-page";
@@ -22,7 +22,6 @@ const noMain: MainWorldFacts = {
   five: null,
   four: null,
   widgetScript: null,
-  localeRequests: [],
 };
 
 describe("the page readers (run in the tab, nothing else in scope)", () => {
@@ -40,7 +39,7 @@ describe("the page readers (run in the tab, nothing else in scope)", () => {
     resources.mockReturnValue([]);
   });
 
-  it("reads the 5.x injected config, its widget script and the page's locale requests", () => {
+  it("reads the 5.x injected config and its widget script, and no resource entries", () => {
     (window as unknown as Record<string, unknown>).__APTY_PLAYER_CONFIG__ = {
       tenantId: TENANT,
       contentURL: "https://content.apty.ai",
@@ -51,10 +50,6 @@ describe("the page readers (run in the tab, nothing else in scope)", () => {
     };
     document.head.innerHTML =
       '<script id="apty-player-injected-widget-script" src="https://content.apty.ai/assets/5.4.1/widget/widget-injected/widget-script.js"></script>';
-    resources.mockReturnValue([
-      { name: "https://content.apty.ai/locales/en.json?timestamp=5.4.1" },
-      { name: "https://content.apty.ai/tenant-x/app-urls.json?timestamp=1" },
-    ]);
     const facts = readMainWorldInPage();
     expect(facts.five).toEqual({
       contentURL: "https://content.apty.ai",
@@ -64,9 +59,7 @@ describe("the page readers (run in the tab, nothing else in scope)", () => {
       isSelfHosted: false,
     });
     expect(facts.widgetScript).toContain("/assets/5.4.1/");
-    expect(facts.localeRequests).toEqual([
-      "https://content.apty.ai/locales/en.json?timestamp=5.4.1",
-    ]);
+    expect("localeRequests" in facts).toBe(false);
     expect(facts.four).toBeNull();
   });
 
@@ -256,7 +249,7 @@ describe("probeFromFacts", () => {
 });
 
 describe("the 5.x player release (C-1)", () => {
-  it("reads it from the injected base URL, the widget script, then a locale request", () => {
+  it("reads it from the injected base URL, then the widget script", () => {
     expect(
       releaseFromPage({
         iframeLocalStorageURL:
@@ -271,55 +264,32 @@ describe("the 5.x player release (C-1)", () => {
           "https://c.apty.ai/assets/5.2.3/widget/widget-injected/widget-script.js",
       }),
     ).toEqual({ release: "5.2.3", source: "widget-script" });
-    expect(
-      releaseFromPage({
-        localeRequests: [
-          "https://c.apty.ai/locales/en.json?timestamp=1732000000000",
-          "https://c.apty.ai/locales/de.json?timestamp=5.3.0",
-        ],
-      }),
-    ).toEqual({ release: "5.3.0", source: "locale-request" });
     expect(releaseFromPage({})).toBeUndefined();
   });
 
-  it("reads the configured clientVersion of the first environment whose pattern matches, in file order", () => {
-    const appUrls = [
-      {
-        id: "a",
-        environments: [
-          {
-            id: "uat",
-            urls: ["https://uat.crm.example.com/*"],
-            clientVersion: "5.4.0",
-          },
-          {
-            id: "prod",
-            urls: ["https://crm.example.com/*"],
-            clientVersion: "5.2.3",
-          },
-        ],
-      },
-    ];
-    expect(releaseFromAppUrls(appUrls, PAGE)).toEqual({
-      release: "5.2.3",
-      source: "app-urls",
+  it("reads the installed Client's version through management, only once it is granted", async () => {
+    const contains = vi.fn(async () => true);
+    const getAll = vi.fn(async () => [
+      { id: "x".repeat(32), version: "9.9.9" },
+      { id: ID5, version: "5.2.4.1" },
+    ]);
+    vi.stubGlobal("chrome", {
+      permissions: { contains },
+      management: { getAll },
     });
-    expect(
-      releaseFromAppUrls(appUrls, "https://other.example/"),
-    ).toBeUndefined();
-    expect(
-      releaseFromAppUrls(
-        [
-          {
-            id: "a",
-            environments: [
-              { urls: ["https://crm.example.com/*"], clientVersion: null },
-            ],
-          },
-        ],
-        PAGE,
-      ),
-    ).toBeUndefined();
+    try {
+      expect(await clientReleaseByManagement(ID5)).toEqual({
+        release: "5.2.4",
+        source: "management",
+      });
+      expect(await clientReleaseByManagement("z".repeat(32))).toBeUndefined();
+      contains.mockResolvedValue(false);
+      getAll.mockClear();
+      expect(await clientReleaseByManagement(ID5)).toBeUndefined();
+      expect(getAll).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("takes a release the SE types, and nothing else", () => {

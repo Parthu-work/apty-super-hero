@@ -48,6 +48,7 @@ import {
 import { useContext, useState } from "react";
 import { caseRecorder } from "../../services/cases";
 import { SupportBundleButton } from "../cases/support-bundle-button";
+import { ClientVersionAccess } from "./client-version-access";
 import { DaptyEvidenceExport } from "./dapty-evidence-export";
 import { GetEvidence } from "./get-evidence";
 import { KbAnswerFooter } from "./kb-answer-footer";
@@ -900,6 +901,7 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
             {t(`checkPack.next.${verdict.nextCheck}`)}
           </p>
         )}
+        {verdict.nextCheck === "askPlayerVersion" && <ClientVersionAccess />}
         {verdict.nextCheck === "sendSupport" && (
           <div className="flex flex-wrap items-center gap-2">
             <SupportBundleButton

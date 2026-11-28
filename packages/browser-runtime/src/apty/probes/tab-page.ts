@@ -83,13 +83,6 @@ function parseAppUrls(text: unknown): unknown[] | undefined {
   }
 }
 
-const releaseClues = (main: MainWorldFacts | undefined) =>
-  Array.isArray(main?.localeRequests)
-    ? main.localeRequests
-        .slice(0, 20)
-        .filter((u): u is string => typeof u === "string" && u.length <= 2048)
-    : [];
-
 type Found = AptyPageConfig | "no-config";
 
 /**
@@ -109,7 +102,6 @@ function playersFromFacts(
     const release = releaseFromPage({
       iframeLocalStorageURL: str(main.five.iframeLocalStorageURL),
       widgetScript: str(main.widgetScript) ?? null,
-      localeRequests: releaseClues(main),
     });
     found.push(
       contentURL && tenantId
@@ -128,7 +120,6 @@ function playersFromFacts(
   if (isolated?.five) {
     const contentURL = str(isolated.five.config?.contentURL);
     const tenantId = str(isolated.five.config?.tenantId);
-    const release = releaseFromPage({ localeRequests: releaseClues(main) });
     found.push(
       contentURL && tenantId
         ? {
@@ -139,7 +130,6 @@ function playersFromFacts(
             pageUrl,
             clientExtensionId: isolated.five.id,
             isSelfHosted: isolated.five.config?.isSelfHosted === true,
-            ...(release ? { playerRelease: release } : {}),
           }
         : "no-config",
     );
@@ -312,9 +302,8 @@ export function tabAptyPage(tabId: number): AptyPage {
 }
 
 /**
- * The 5.x player's release and the tenant it serves, as the page's main
- * world shows them: no request, so no Client config file is fetched (only
- * an injected page names its tenant there).
+ * The 5.x player's release and the tenant it serves, as an injected page's
+ * main world shows them: no request, so no Client config file is fetched.
  */
 export async function pageReleaseOnTab(
   tabId: number,
@@ -325,7 +314,6 @@ export async function pageReleaseOnTab(
     const release = releaseFromPage({
       iframeLocalStorageURL: str(main.five?.iframeLocalStorageURL),
       widgetScript: str(main.widgetScript) ?? null,
-      localeRequests: releaseClues(main),
     });
     const tenantId = str(main.five?.tenantId);
     return {

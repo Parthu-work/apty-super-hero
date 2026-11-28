@@ -8,6 +8,7 @@ import { policyOf } from "@apty/agent-core";
 import { loadOrgPolicy } from "../../runtime/org-policy.js";
 import type { ResourceSource } from "../diagnosis/loader.js";
 import { loadBodyDenyList } from "../extension-network-inspector.js";
+import { clientReleaseByManagement } from "../probes/player-release.js";
 import { type AptyPage, tabAptyPage } from "../probes/tab-page.js";
 import type { AptyObservedResource, AptyResourceBody } from "../types.js";
 import {
@@ -68,6 +69,7 @@ export function caseReplay(
       page: casePage(created),
       policyOrigins: policyContentOrigins,
       denyList: loadBodyDenyList,
+      clientRelease: clientReleaseByManagement,
     });
     entry = created;
     cases.set(key, entry);

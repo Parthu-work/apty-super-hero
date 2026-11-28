@@ -15,6 +15,7 @@ import {
 } from "../apty-cdn-source.js";
 import { sendExternalMessageDetailed } from "../external-messaging.js";
 import { aptyContentCalls } from "../network-capture-session.js";
+import { clientReleaseByManagement } from "../probes/player-release.js";
 import {
   detectClientExtensionId,
   pageReleaseOnTab,
@@ -336,11 +337,17 @@ export const DEFAULT_APTY_FILES_READERS: AptyFilesReaders = {
     const tab = tabOf(runContext);
     if (tab === undefined) return undefined;
     const page = await releaseOnTab(tab);
-    if (!page?.release) return undefined;
-    // The page's release counts for a pinned case only when the page serves that tenant.
-    const pinned = pinnedContext(conversationId);
-    return !pinned || page.tenantId === pinned.tenantId
-      ? page.release
+    if (page?.release) {
+      // An injected page's release counts for a pinned case only when the page serves that tenant.
+      const pinned = pinnedContext(conversationId);
+      return !pinned || page.tenantId === pinned.tenantId
+        ? page.release
+        : undefined;
+    }
+    // Extension mode: the installed Client's own version, once the SE granted `management`.
+    const clientId = await detectClientExtensionId(tab);
+    return clientId
+      ? (await clientReleaseByManagement(clientId))?.release
       : undefined;
   },
   detectClient: detectClientExtensionId,

@@ -27,8 +27,6 @@ export interface MainWorldFacts {
   } | null;
   /** The 5.x injected widget script's URL, which names the player release. */
   widgetScript: string | null;
-  /** Locale requests the page made; 5.x stamps them with the player release. */
-  localeRequests: string[];
 }
 
 /** Runs in the page's main world. */
@@ -81,12 +79,6 @@ export function readMainWorldInPage(): MainWorldFacts {
         .getElementById("apty-player-injected-widget-script")
         ?.getAttribute("src")
         ?.slice(0, 2048) ?? null,
-    localeRequests: performance
-      .getEntriesByType("resource")
-      .map((e) => e.name)
-      .filter((name) => /\/locales\/[^/?#]+\.json\?/.test(name))
-      .slice(0, 20)
-      .map((name) => name.slice(0, 2048)),
   };
 }
 

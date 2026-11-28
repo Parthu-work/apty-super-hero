@@ -35,8 +35,9 @@ export type EnvironmentMatch =
     }
   | {
       ok: false;
-      reason: "no_match" | "invalid_regex";
-      /** Where the pattern that is not a valid regular expression is (never the pattern itself: it may come from the page). */
+      /** `regex_unchecked`: the patterns are read as RegExps, which the Agent does not run. */
+      reason: "no_match" | "invalid_regex" | "regex_unchecked";
+      /** Where a pattern that is not a valid regular expression is (never the pattern itself: it may come from the page). */
       at?: { applicationId: string; environmentId: string };
     };
 
