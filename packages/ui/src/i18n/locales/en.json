@@ -2498,7 +2498,7 @@
       "nameItem": "Name the one that is missing to check it in full.",
       "whichOne": "Which one? Give the full name or the sourceId.",
       "testAsMember": "Test as a user known to match the segment, and confirm the widget shows for that user.",
-      "askPlayerVersion": "Find the Apty player's version (in its dev-mode panel, or on chrome://extensions for the Apty Client), then ask again with it.",
+      "askPlayerVersion": "Tell me the Apty player's version: in Extension mode, the Apty Client's version on chrome://extensions; in Injected mode, the version in the Apty script's URL (…/assets/<version>/…).",
       "openItems": "Then look at the open checks below; the files cannot decide them.",
       "sendSupport": "Send support the Apty version, the environment, the sourceId, a screenshot of the open widget and the trimmed entry.",
       "openAppPage": "Open the application page where the widget is missing in this tab, then ask again.",

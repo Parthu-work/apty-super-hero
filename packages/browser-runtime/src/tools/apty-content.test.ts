@@ -16,6 +16,7 @@ import { queryEvidenceJson } from "../apty/evidence-json-query";
 import {
   forgetCase,
   pinnedContext,
+  pinnedPlayerRelease,
   setReplaySourceFactoryForTests,
 } from "../apty/replay/case-replay";
 import { createReplaySource } from "../apty/replay/content-source";
@@ -194,5 +195,29 @@ describe("the tools' inputs", () => {
         .parameters.properties;
       expect(Object.keys(params)).not.toContain("url");
     }
+  });
+});
+
+describe("the player's version the SE gives (WP17 C-1)", () => {
+  it("keeps it for the case, alone or with the IDs, and refuses anything that is not a release", async () => {
+    expect(
+      await call(resolveAptyContextTool, { ...IDS, playerVersion: "v5.2.3" }),
+    ).toMatchObject({
+      ok: true,
+      pinned: true,
+      playerRelease: { release: "5.2.3", from: "given" },
+    });
+    expect(
+      await call(resolveAptyContextTool, { playerVersion: "5.4.0" }),
+    ).toMatchObject({
+      ok: true,
+      pinned: true,
+      playerRelease: { release: "5.4.0", from: "given" },
+    });
+    expect(pinnedPlayerRelease("case-1")).toBe("5.4.0");
+    expect(
+      await call(resolveAptyContextTool, { playerVersion: "latest" }),
+    ).toMatchObject({ ok: false, failure: "ids_missing" });
+    expect(pinnedPlayerRelease("case-1")).toBe("5.4.0");
   });
 });

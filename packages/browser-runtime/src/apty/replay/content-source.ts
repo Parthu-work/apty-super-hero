@@ -18,19 +18,25 @@
 import {
   type AptyContentContext,
   type AptyContentSource,
+  type AptyContextFailure,
   type AptyContextInput,
   type AptyContextResult,
   type AptyFetchFailure,
   type AptyFileExtra,
   type AptyFileResult,
+  type AptyFileScope,
+  adapterFor,
   checkContentHost,
+  type EnvironmentMatch,
+  fileTimestamp5x,
   httpFailure,
-  idShapeIssue,
+  versionFromIds,
 } from "@apty/agent-core";
-import { type AptyPage, activeIds } from "../apty-cdn-source.js";
 import { readResourceBody } from "../extension-network-inspector.js";
+import { asRelease, releaseFromAppUrls } from "../probes/player-release.js";
+import type { AptyPage, AptyPageConfig } from "../probes/tab-page.js";
 import { matchingDenyEntry } from "../resource-body-utils.js";
-import { filePath, filesOf } from "./catalogue.js";
+import { APP_SCOPED, filePath, filesOf } from "./catalogue.js";
 import { checkSchema } from "./schemas.js";
 
 export interface ReplayFetchOptions {
@@ -76,37 +82,21 @@ const isRec = (v: unknown): v is Rec =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
 /**
- * The player's `?timestamp=` for a file: the number at `path` in
- * content-config.json, else the nearest `latest` on the way, else now
- * (5.x `file-timestamp.ts` `getFileTimestamp`).
+ * The 5.x player's `?timestamp=` for a file (agent-core `fileTimestamp5x`,
+ * the player's `getFileTimestamp`).
+ * @internal
  */
-/** @internal */
-export function fileTimestamp(
+export const fileTimestamp = (
   contentConfig: unknown,
   path: readonly string[],
   now: () => number,
-): number {
-  if (!isRec(contentConfig)) return now();
-  let current: unknown = contentConfig;
-  let latest =
-    typeof contentConfig.latest === "number" ? contentConfig.latest : undefined;
-  for (const key of path) {
-    if (!isRec(current)) return latest ?? now();
-    if ("latest" in current) {
-      latest = typeof current.latest === "number" ? current.latest : undefined;
-    }
-    if (!(key in current)) return latest ?? now();
-    current = current[key];
-  }
-  return typeof current === "number" ? current : (latest ?? now());
-}
+): number => fileTimestamp5x(contentConfig, path, now());
 
-/** The player's content-config.json can wrap its keys in `payload` (5.x `cdn.service.ts` `getContentConfig`). */
-function flattenContentConfig(json: unknown): unknown {
-  if (!isRec(json) || !isRec(json.payload)) return json;
-  const { payload, error: _error, ...rest } = json;
-  return { ...rest, ...payload };
-}
+/** A 5.x app-urls row lists environments as an array of `{id}`, a 4.x one as an object keyed by number. */
+const hasEnvironment = (app: Rec, environmentId: string) =>
+  Array.isArray(app.environments)
+    ? app.environments.some((e) => isRec(e) && e.id === environmentId)
+    : isRec(app.environments) && environmentId in app.environments;
 
 /** CloudFront answers an unpublished file with 200 and a `status: 404` body (5.x `axios-client.ts`). */
 export const isNotFoundBody = (json: unknown) =>
@@ -249,23 +239,45 @@ export function createReplaySource({
     }
   }
 
+  /** The player's `?timestamp=` for a file, from the version's content-config file(s). */
   async function timestampFor(
     context: AptyContentContext,
     file: string,
-    scope: string,
-  ): Promise<number> {
-    if (context.version !== "5.x" || scope === "user") return now();
-    if (file === "content-config.json") return now();
-    const config = await fetchFile(context, "content-config.json");
-    const json = config.ok ? flattenContentConfig(config.json) : undefined;
-    const app = `app-${context.applicationId}`;
-    const keys =
-      scope === "tenant"
-        ? [file]
-        : scope === "application"
-          ? [app, file]
-          : [app, `env-${context.environmentId}`, file];
-    return fileTimestamp(json, keys, now);
+    scope: AptyFileScope,
+  ): Promise<string> {
+    const adapter = adapterFor(context.version);
+    const at = now();
+    const name = file.startsWith(APP_SCOPED)
+      ? file.slice(APP_SCOPED.length)
+      : file;
+    if (
+      adapter.contentConfigFiles.includes(file) ||
+      !adapter.stampReadsConfigs(name, scope)
+    ) {
+      return adapter.timestamp({ file: name, scope, configs: {}, now: at });
+    }
+    const [tenant, application] = await Promise.all(
+      adapter.contentConfigFiles.map((configFile) =>
+        configFile.startsWith(APP_SCOPED) && !context.applicationId
+          ? undefined
+          : fetchFile(context, configFile),
+      ),
+    );
+    return adapter.timestamp({
+      file: name,
+      scope,
+      ...(context.applicationId
+        ? { applicationId: context.applicationId }
+        : {}),
+      ...(context.environmentId
+        ? { environmentId: context.environmentId }
+        : {}),
+      configs: {
+        tenant: tenant?.ok ? tenant.json : undefined,
+        application: application?.ok ? application.json : undefined,
+      },
+      now: at,
+    });
   }
 
   function fetchFile(
@@ -329,8 +341,7 @@ export function createReplaySource({
       );
     }
     const timestamp = await timestampFor(context, file, spec.scope);
-    // 4.x appends an empty token to every content GET (player3.0 `appendToken`).
-    const url = `${key}?timestamp=${timestamp}${context.version === "4.x" ? "&token=" : ""}`;
+    const url = `${key}${adapterFor(context.version).urlSuffix(timestamp)}`;
     const headers: Record<string, string> = {};
     if (cached?.etag) headers["If-None-Match"] = cached.etag;
     if (cached?.lastModified)
@@ -490,28 +501,222 @@ export function createReplaySource({
     };
   }
 
+  /**
+   * The page's player for the case: the one of the version the SE names,
+   * else the only one, else the one the IDs' shape points to; several
+   * players and nothing to tell them apart is a question for the SE (A12).
+   */
+  function pagePlayer(
+    input: AptyContextInput,
+    found: AptyPageConfig | undefined,
+  ): { config?: AptyPageConfig; ask?: string } {
+    if (!found) return {};
+    const players = found.players ?? [found];
+    const of = (version: string) =>
+      players.find((p) => (p.version ?? "5.x") === version);
+    if (input.version) return { config: of(input.version) };
+    if (players.length === 1) return { config: found };
+    const byIds = versionFromIds(input);
+    if (byIds) return { config: of(byIds) };
+    return {
+      ask: `This page runs more than one Apty player (${players
+        .map((p) => `${p.version ?? "5.x"} ${p.mode}`)
+        .join(", ")}): say which version to check, 4.x or 5.x.`,
+    };
+  }
+
+  const noMatch = (
+    reason: "no_match" | "invalid_regex",
+  ): { ok: false; failure: AptyContextFailure; detail: string } => ({
+    ok: false,
+    failure: "no_environment_match",
+    detail:
+      reason === "invalid_regex"
+        ? "An environment URL pattern is not a valid regular expression: with the regex URL flag on, the 4.x player matches no application."
+        : "No environment's URL pattern in app-urls.json matches this page.",
+  });
+
+  /** The app-urls the player matches with: the page config's own list first (4.x), else app-urls.json. */
+  async function appUrlsFor(
+    context: AptyContentContext,
+    config: AptyPageConfig | undefined,
+  ): Promise<
+    | { ok: true; apps: unknown }
+    | { ok: false; failure: AptyContextFailure; detail: string }
+  > {
+    if (context.version === "4.x" && config?.appUrls !== undefined) {
+      return { ok: true, apps: config.appUrls };
+    }
+    const appUrls = await fetchFile(context, "app-urls.json");
+    return appUrls.ok
+      ? { ok: true, apps: appUrls.json }
+      : {
+          ok: false,
+          failure: appUrls.failure,
+          detail: `app-urls.json: ${appUrls.detail}`,
+        };
+  }
+
+  /** The 4.x regex flag from feature-flag.json, read from the context's host. */
+  async function regexFlag4x(context: AptyContentContext): Promise<boolean> {
+    const flags = await fetchFile(context, "feature-flag.json");
+    return adapterFor("4.x").regexFlag(flags.ok ? flags.json : undefined);
+  }
+
+  /**
+   * 4.x self-hosted (main.bootstrap.ts:138-150, 210; app.helper.ts:89-99):
+   * the player picks the application and its `hostedContentUrl` with the
+   * page config's own flag before it reads any feature flag, switches to
+   * `{hostedContentUrl}/contents`, then picks the environment again inside
+   * that application with the hosted feature flags, else environment 1.
+   */
+  async function selfHosted4x(
+    context: AptyContentContext,
+    config: AptyPageConfig,
+    given: { applicationId?: string; environmentId?: string },
+  ): Promise<AptyContextResult> {
+    const adapter = adapterFor("4.x");
+    const listed = await appUrlsFor(context, config);
+    if (!listed.ok) return listed;
+    const apps = Array.isArray(listed.apps) ? listed.apps : [];
+    let app: Rec | undefined;
+    if (given.applicationId) {
+      app = apps.find(
+        (a): a is Rec => isRec(a) && String(a.id) === given.applicationId,
+      );
+    } else {
+      const pre = adapter.matchEnvironment(
+        apps,
+        config.pageUrl,
+        config.regExpUrlFlag === true,
+      );
+      if (!pre.ok) return noMatch(pre.reason);
+      app = apps.find(
+        (a): a is Rec => isRec(a) && String(a.id) === pre.applicationId,
+      );
+    }
+    if (!app) return noMatch("no_match");
+    const applicationId = String(app.id);
+    const envs = isRec(app.environments) ? app.environments : {};
+    let host = context.contentURL;
+    const hostedOf = (env: string) => {
+      const e = envs[env];
+      return isRec(e) && typeof e.hostedContentUrl === "string"
+        ? e.hostedContentUrl
+        : undefined;
+    };
+    const pick = given.environmentId
+      ? undefined
+      : adapter.matchEnvironment(
+          [app],
+          config.pageUrl,
+          config.regExpUrlFlag === true,
+        );
+    const hosted = hostedOf(
+      given.environmentId ?? (pick?.ok ? pick.environmentId : ""),
+    );
+    if (hosted) {
+      const verdict = checkContentHost(
+        `${hosted.replace(/\/+$/, "")}/contents`,
+        "4.x",
+        await policyOrigins(),
+      );
+      if (!verdict.ok) {
+        return {
+          ok: false,
+          failure: "host_not_allowed",
+          detail: verdict.detail,
+        };
+      }
+      allowedBases.add(verdict.base);
+      host = verdict.base;
+    }
+    const onHost: AptyContentContext = { ...context, contentURL: host };
+    let environmentId = given.environmentId;
+    if (!environmentId) {
+      const env = adapter.matchEnvironment(
+        [app],
+        config.pageUrl,
+        await regexFlag4x(onHost),
+      );
+      environmentId = env.ok ? env.environmentId : "1";
+    }
+    const ids = adapter.idIssue({ applicationId, environmentId });
+    if (ids) return noMatch("no_match");
+    return {
+      ok: true,
+      context: {
+        ...onHost,
+        applicationId,
+        environmentId,
+        idsFrom: {
+          ...context.idsFrom,
+          environment: given.environmentId ? "given" : "url-match",
+        },
+      },
+    };
+  }
+
+  /** The application and environment the player picks for the page, by the version's rules. */
+  async function matchPage(
+    context: AptyContentContext,
+    config: AptyPageConfig | undefined,
+  ): Promise<
+    | { ok: true; match: EnvironmentMatch & { ok: true } }
+    | { ok: false; failure: AptyContextFailure; detail: string }
+  > {
+    if (!config?.pageUrl) {
+      return {
+        ok: false,
+        failure: "ids_missing",
+        detail:
+          "Give the application and environment IDs: there is no page URL to match.",
+      };
+    }
+    const listed = await appUrlsFor(context, config);
+    if (!listed.ok) return listed;
+    const regexOn =
+      context.version === "4.x" ? await regexFlag4x(context) : false;
+    const match = adapterFor(context.version).matchEnvironment(
+      listed.apps,
+      config.pageUrl,
+      regexOn,
+    );
+    return match.ok ? { ok: true, match } : noMatch(match.reason);
+  }
+
   async function resolveContext(
     input: AptyContextInput = {},
   ): Promise<AptyContextResult> {
     const probe = page ? await page.probe().catch(() => undefined) : undefined;
-    const config = probe?.ok ? probe.config : undefined;
+    const found = probe?.ok ? probe.config : undefined;
+    const chosen = pagePlayer(input, found);
+    if (chosen.ask) {
+      return { ok: false, failure: "ids_missing", detail: chosen.ask };
+    }
+    const { config } = chosen;
     const tenantId = input.tenantId ?? config?.tenantId;
-    const version = input.version ?? "5.x";
     if (!tenantId) {
       return {
         ok: false,
-        failure: page && !config ? "no_apty" : "ids_missing",
+        failure: page && !found ? "no_apty" : "ids_missing",
         detail: "No tenant ID: give one, or open a page where Apty runs.",
       };
     }
-    const shapeIssue =
-      idShapeIssue(version, "tenant", tenantId) ??
-      (input.applicationId === undefined
-        ? undefined
-        : idShapeIssue(version, "application", input.applicationId)) ??
-      (input.environmentId === undefined
-        ? undefined
-        : idShapeIssue(version, "environment", input.environmentId));
+    const version =
+      input.version ??
+      config?.version ??
+      (config ? "5.x" : versionFromIds({ ...input, tenantId }));
+    if (!version) {
+      return {
+        ok: false,
+        failure: "ids_missing",
+        detail:
+          "Say which Apty version this is (4.x or 5.x): the IDs fit neither version's shape.",
+      };
+    }
+    const adapter = adapterFor(version);
+    const shapeIssue = adapter.idIssue({ ...input, tenantId });
     if (shapeIssue) {
       return { ok: false, failure: "ids_missing", detail: shapeIssue };
     }
@@ -523,13 +728,35 @@ export function createReplaySource({
     if (!host.ok)
       return { ok: false, failure: host.failure, detail: host.detail };
     allowedBases.add(host.base);
+    const given = asRelease(input.playerRelease);
+    // The page's release belongs to the page's own tenant only.
+    const pageRelease =
+      version === "5.x" && config?.tenantId === tenantId
+        ? config.playerRelease
+        : undefined;
     const context: AptyContentContext = {
       version,
       contentURL: host.base,
       tenantId,
       ...(config ? { mode: config.mode } : {}),
       idsFrom: { tenant: input.tenantId ? "given" : "page" },
+      ...(given
+        ? { playerRelease: { release: given, from: "given" as const } }
+        : pageRelease
+          ? {
+              playerRelease: {
+                release: pageRelease.release,
+                from: pageRelease.source,
+              },
+            }
+          : {}),
     };
+    if (version === "4.x" && config?.isSelfHosted && config.pageUrl) {
+      return selfHosted4x(context, config, {
+        ...(input.applicationId ? { applicationId: input.applicationId } : {}),
+        ...(input.environmentId ? { environmentId: input.environmentId } : {}),
+      });
+    }
     if (input.applicationId && input.environmentId) {
       return {
         ok: true,
@@ -541,71 +768,80 @@ export function createReplaySource({
         },
       };
     }
-    if (version === "4.x") {
-      return {
-        ok: false,
-        failure: "ids_missing",
-        detail: "For Apty 4.x, give the application ID and environment number.",
-      };
-    }
-    const appUrls = await fetchFile(context, "app-urls.json");
-    if (!appUrls.ok) {
-      return {
-        ok: false,
-        failure: appUrls.failure,
-        detail: `app-urls.json: ${appUrls.detail}`,
-      };
-    }
-    const apps = appUrls.json as Array<{
-      id: string;
-      environments: Array<{ id: string }>;
-    }>;
     if (input.environmentId) {
-      const app = apps.find(
-        (a) =>
-          (!input.applicationId || a.id === input.applicationId) &&
-          a.environments.some((e) => e.id === input.environmentId),
+      const listed = await appUrlsFor(context, config);
+      if (!listed.ok) return listed;
+      const apps = (Array.isArray(listed.apps) ? listed.apps : []).filter(
+        (a): a is Rec =>
+          isRec(a) &&
+          (!input.applicationId || String(a.id) === input.applicationId) &&
+          hasEnvironment(a, input.environmentId as string),
       );
-      if (!app) {
+      if (apps.length !== 1) {
         return {
           ok: false,
-          failure: "no_environment_match",
-          detail: "No application in app-urls.json has that environment.",
+          failure: apps.length === 0 ? "no_environment_match" : "ids_missing",
+          detail:
+            apps.length === 0
+              ? "No application in app-urls.json has that environment."
+              : "Several applications have that environment: give the application ID too.",
         };
       }
+      const applicationId = String((apps[0] as Rec).id);
+      if (adapter.idIssue({ applicationId })) return noMatch("no_match");
       return {
         ok: true,
         context: {
           ...context,
-          applicationId: app.id,
+          applicationId,
           environmentId: input.environmentId,
           idsFrom: { ...context.idsFrom, environment: "given" },
         },
       };
     }
-    const ids = config?.pageUrl ? activeIds(apps, config.pageUrl) : undefined;
-    const matched =
-      ids && (!input.applicationId || ids.appId === input.applicationId)
-        ? ids
-        : undefined;
-    if (!matched) {
-      return {
-        ok: false,
-        failure: "no_environment_match",
-        detail: config?.pageUrl
-          ? "No environment's URL pattern in app-urls.json matches this page."
-          : "Give the environment ID: there is no page URL to match.",
-      };
+    const matched = await matchPage(context, config);
+    if (!matched.ok) {
+      return { ok: false, failure: matched.failure, detail: matched.detail };
     }
-    return {
-      ok: true,
-      context: {
-        ...context,
-        applicationId: matched.appId,
-        environmentId: matched.envId,
-        idsFrom: { ...context.idsFrom, environment: "url-match" },
-      },
+    const { match } = matched;
+    if (
+      (input.applicationId && match.applicationId !== input.applicationId) ||
+      adapter.idIssue({
+        applicationId: match.applicationId,
+        environmentId: match.environmentId,
+      })
+    ) {
+      return noMatch("no_match");
+    }
+    let resolved: AptyContentContext = {
+      ...context,
+      applicationId: match.applicationId,
+      environmentId: match.environmentId,
+      idsFrom: { ...context.idsFrom, environment: "url-match" },
     };
+    // A self-hosted snippet loads one flat bundle, so clientVersion says nothing of what runs there.
+    if (
+      version === "5.x" &&
+      !resolved.playerRelease &&
+      config?.mode === "injected" &&
+      !config.isSelfHosted &&
+      config.tenantId === tenantId
+    ) {
+      const appUrls = await fetchFile(resolved, "app-urls.json");
+      const configured = appUrls.ok
+        ? releaseFromAppUrls(appUrls.json, config.pageUrl)
+        : undefined;
+      if (configured) {
+        resolved = {
+          ...resolved,
+          playerRelease: {
+            release: configured.release,
+            from: configured.source,
+          },
+        };
+      }
+    }
+    return { ok: true, context: resolved };
   }
 
   return {

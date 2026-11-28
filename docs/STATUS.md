@@ -324,8 +324,8 @@ stays absent and no Ask Dapty call is made.
 |---|---|---|---|
 | WP0 Baseline | Done | `5f8fdaa` | — |
 | A1 + A2 Host gate on every path; fetch time and byte limits, abort (audit A15: first) | Done | `bd40106` | The signal reaches the Ask Dapty client and page reads when WP11 and WP5 build them |
-| WP1 Drift (WNV-07, version-gated) and coverage manifest | Done | `fe59fa4` (part 1), part 2 commit | Rule IDs are added to each manifest entry as later WPs implement it; WNV-07 decides by player version once WP2 reads the version |
-| WP2 Version adapters | Not started | | |
+| WP1 Drift (WNV-07, version-gated) and coverage manifest | Done | `fe59fa4`, `6687141` | Rule IDs are added to each manifest entry as later WPs implement it; WNV-07 decides by player version once WP2 reads the version |
+| WP2 Version adapters, probes, player-version reader (WP17 C-1) | Done | (WP2 commit) | The SE is asked for the 5.x release in Extension mode through `resolve_apty_context playerVersion`; the intake card that asks it is WP6. Probes read the top frame only (A12 "every frame" with WP17) |
 | WP3 Remove the Client dependency | Not started | | |
 | WP4 Schema-drop mirrors (workflow files) | Not started | | |
 | WP5 Rule and segment evaluation, world parity | Not started | | |

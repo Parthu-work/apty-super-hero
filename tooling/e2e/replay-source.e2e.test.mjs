@@ -79,6 +79,13 @@ before(async () => {
     "/app.html": `<title>CRM</title><h1>Leads</h1><script>window.__APTY_PLAYER_CONFIG__ = ${JSON.stringify(
       { contentURL: cdn.origin, tenantId: TENANT },
     )};</script>`,
+    "/app-524.html": `<title>CRM</title><h1>Leads</h1><script>window.__APTY_PLAYER_CONFIG__ = ${JSON.stringify(
+      {
+        contentURL: cdn.origin,
+        tenantId: TENANT,
+        iframeLocalStorageURL: `${cdn.origin}/assets/5.2.4/widget/widget-injected/iframe-local-storage/index.html`,
+      },
+    )};</script>`,
   });
   // The fake content host is on loopback, so the policy must list it (A1).
   browser = await launchBrowser({ extensionDir: ensurePolicyBuild() });
@@ -174,6 +181,31 @@ describe("checks on published files the Agent fetches for given IDs, with no Cli
       before,
       "the check made no model request",
     );
+    assert.deepEqual(panel.consoleErrors, []);
+    await panel.close();
+    await app.close();
+  });
+
+  it("reads the 5.x player's release from the injected config and keeps it with the pinned IDs (WP17 C-1)", async () => {
+    const app = await browser.context.newPage();
+    await app.goto(`${site.origin}/app-524.html`);
+    const panel = await openSidePanel(browser, model, app);
+    model.script(
+      callToolThenReport("resolve_apty_context", {
+        tenantId: TENANT,
+        applicationId: APP,
+        environmentId: ENV,
+      }),
+    );
+    await sendChat(
+      panel,
+      `Use tenant id ${TENANT}, application id ${APP} and environment id ${ENV}`,
+    );
+    await panel
+      .getByText(
+        /RESULT: .*"playerRelease":\{"release":"5\.2\.4","from":"injected-config"\}/,
+      )
+      .waitFor({ timeout: 30_000 });
     assert.deepEqual(panel.consoleErrors, []);
     await panel.close();
     await app.close();

@@ -1,10 +1,13 @@
 # Replay: the Agent reads Apty's published content itself
 
 Status: **partial**. The 5.x slice is built and tested: the interface, the
-service-worker source, the three tools, the check packs reading replayed
-files, and per-row sources. The gate order with Ask Dapty and "Ask AI
-anyway" (§5.4) is designed here but not built. For 4.x, only URL building is
-done; the timestamp and environment matching are not replayed yet.
+source, the three tools, the check packs reading replayed files, and
+per-row sources. Since SE flow WP2 both versions go through version
+adapters (`@apty/agent-core` `apty/versions/`): 4.x timestamps, environment
+matching, the regex flag and self-hosted hosts are replayed too, and the
+page probes find either player in either mode (`apty/probes/`). The gate
+order with Ask Dapty and "Ask AI anyway" (§5.4) is designed here but not
+built.
 
 Source commits read (read only, never changed):
 
@@ -148,8 +151,9 @@ tenant, application and environment, and runs its checks on the answers.
   that is within 1 s (`src/main.bootstrap.ts:133-136`).
 - `app-urls.json` uses an ISO date (`main.bootstrap.ts:276-285`).
 - `most-used-content.json` uses local midnight (`src/api/backend.ts:373-377`).
-- **The Agent does not reproduce the 4.x timestamp yet; it sends `now`**
-  (partial).
+- Built (WP2): the 4.x adapter reproduces `getFileTimeStamp` over the
+  merged content-config, the tenant-only stamps of `feature-flag.json` and
+  `properties.json`, and the special cases above.
 
 **Choosing the application and environment**
 
@@ -159,7 +163,11 @@ tenant, application and environment, and runs its checks on the answers.
   `src/shared/helpers/url-helpers.ts:81-105`).
 - The env number is then confirmed from `app-data.json`, defaulting to 1
   (`app.helper.ts:89-99`).
-- The Agent asks for the IDs on 4.x (partial).
+- Built (WP2): the Agent matches the page the same way, with the
+  `regExpUrl` flag from `feature-flag.json` (any truthy status, `"false"`
+  included), the injected snippet's `data-app-urls` before the file, and a
+  self-hosted environment's `{hostedContentUrl}/contents` only when the host
+  gate allows it.
 
 **Files** (names from `src/shared/helpers/cdn-helpers.ts:5-36`; paths from `src/api/backend.ts:266-290`)
 
@@ -299,9 +307,7 @@ segment and rule results, and what it actually rendered.
    and environment IDs are given. The tools do this, but the gates still use
    the existing page-probe CDN fallback (Settings → Apty Integration). **Open
    decision**: a setting so that only pinned IDs trigger requests.
-2. **4.x replay.** Reproduce `getFileTimeStamp` over the merged tenant and
-   app content-config, match environments from `app-urls.json`
-   (`injected.helpers.ts:24-49`), and probe the injected `apty_config`.
+2. **4.x replay.** Built in SE flow WP2 (see §2.2).
 3. **Ask Dapty in parallel.** Start Ask Dapty's public `widget/chat/stream`
    in a dedicated KB tenant together with the gates. If it gives up (exact
    text at `apps/ai-service/src/api/ai-chat-widget/ai-chat-widget.service.ts:23-24`),

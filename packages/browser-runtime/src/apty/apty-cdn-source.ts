@@ -29,36 +29,15 @@ import { checkContentHost, idShapeIssue } from "@apty/agent-core";
 import type { ResourceSource } from "./diagnosis/loader.js";
 import { patternMatches } from "./diagnosis/url-patterns.js";
 import type {
+  AptyPage,
+  AptyPageProbe,
+  PageUserSource,
+} from "./probes/tab-page.js";
+import type {
   AptyObservedResource,
   AptyResourceBody,
   AptyResourceList,
 } from "./types.js";
-
-interface AptyPageConfig {
-  mode: "injected" | "extension";
-  contentURL: string;
-  tenantId: string;
-  pageUrl: string;
-  /** The Apty Client's extension ID, in Extension mode. */
-  clientExtensionId?: string;
-}
-
-export type AptyPageProbe =
-  | { ok: true; config: AptyPageConfig }
-  | { ok: false; reason: "no-apty" | "no-config" | "not-readable" };
-
-type PageUserSource =
-  | "WindowStorage"
-  | "SessionStorage"
-  | "LocalStorage"
-  | "Augmentation";
-
-/** What the source reads from the tab; `chrome.scripting` by default. */
-export interface AptyPage {
-  probe(): Promise<AptyPageProbe>;
-  /** The value the application identifies its user by, as the page holds it. */
-  userValue(source: PageUserSource, key: string): Promise<string | undefined>;
-}
 
 /** Why no stored chat was read. */
 export type StoredChatState =
@@ -200,9 +179,16 @@ export function createCdnResourceSource({
       .probe()
       .catch((): AptyPageProbe => ({ ok: false, reason: "not-readable" }));
     // The same host gate as replay (AUDIT-CORRECTIONS A1): the page names this host.
-    const host = probe.ok
-      ? checkContentHost(probe.config.contentURL, "5.x", await policyOrigins())
-      : undefined;
+    // This path builds 5.x paths only; a 4.x player is read through replay (WP2).
+    const fourX = probe.ok && (probe.config.version ?? "5.x") !== "5.x";
+    const host =
+      probe.ok && !fourX
+        ? checkContentHost(
+            probe.config.contentURL,
+            "5.x",
+            await policyOrigins(),
+          )
+        : undefined;
     const base = host?.ok ? host.base : undefined;
     if (
       !probe.ok ||
@@ -217,14 +203,16 @@ export function createCdnResourceSource({
           failure: "no_receiver",
           error: !probe.ok
             ? probe.reason
-            : host && !host.ok
-              ? "host-not-allowed"
-              : "unusable-config",
+            : fourX
+              ? "four-x-player"
+              : host && !host.ok
+                ? "host-not-allowed"
+                : "unusable-config",
         },
         bodies,
         // Apty is on the page even when its content host is refused: only the files are withheld.
         probe:
-          probe.ok && host && !host.ok
+          probe.ok && ((host && !host.ok) || fourX)
             ? probe
             : probe.ok
               ? { ok: false, reason: "no-config" }
@@ -355,179 +343,4 @@ export function createCdnResourceSource({
       return (await loaded()).storedChat;
     },
   };
-}
-
-/**
- * Runs in the tab's isolated world (self-contained: `chrome.scripting` sends
- * only its source). The Client's extension ID from the script it injects,
- * then its web-accessible `player-config.json`.
- * @internal
- */
-export async function probeClientInPage(): Promise<
-  | { found: false }
-  | { found: true; id: string; config?: Record<string, unknown> }
-> {
-  const pattern =
-    /^chrome-extension:\/\/([a-p]{32})\/window-script\.js(?:[?#]|$)/;
-  const urls = [
-    ...performance.getEntriesByType("resource").map((e) => e.name),
-    ...Array.from(
-      document.querySelectorAll("script[src]"),
-      (s) => s.getAttribute("src") ?? "",
-    ),
-  ];
-  const id = urls.map((u) => pattern.exec(u)?.[1]).find(Boolean);
-  if (!id) return { found: false };
-  try {
-    const response = await fetch(`chrome-extension://${id}/player-config.json`);
-    const config = (await response.json()) as unknown;
-    return typeof config === "object" && config !== null
-      ? { found: true, id, config: config as Record<string, unknown> }
-      : { found: true, id };
-  } catch {
-    return { found: true, id };
-  }
-}
-
-/**
- * Runs in the tab's isolated world: only the Client's extension ID, from the
- * script it injects. Unlike `probeClientInPage`, it reads no config, so
- * finding the Client to ping it costs no request.
- * @internal
- */
-export function clientIdInPage(): string | undefined {
-  const pattern =
-    /^chrome-extension:\/\/([a-p]{32})\/window-script\.js(?:[?#]|$)/;
-  return [
-    ...performance.getEntriesByType("resource").map((e) => e.name),
-    ...Array.from(
-      document.querySelectorAll("script[src]"),
-      (s) => s.getAttribute("src") ?? "",
-    ),
-  ]
-    .map((u) => pattern.exec(u)?.[1])
-    .find(Boolean);
-}
-
-/**
- * Runs in the page's main world: the injected player's config, when the page
- * set one. Only the two fields the source needs leave the page.
- * @internal
- */
-export function probeInjectedConfigInPage(): {
-  contentURL?: unknown;
-  tenantId?: unknown;
-} | null {
-  const raw = (window as unknown as { __APTY_PLAYER_CONFIG__?: unknown })
-    .__APTY_PLAYER_CONFIG__;
-  if (typeof raw !== "object" || raw === null) return null;
-  const { contentURL, tenantId } = raw as Record<string, unknown>;
-  return { contentURL, tenantId };
-}
-
-/**
- * Runs in the page's main world: the value the Client reads for the user
- * (`window-ipc-handles.service.ts`: a dotted window path, a storage key, or
- * a key of `window.aptyAugmentation`). Strings only.
- * @internal
- */
-export function readUserValueInPage(
-  source: string,
-  key: string,
-): string | undefined {
-  let value: unknown;
-  if (source === "SessionStorage") value = sessionStorage.getItem(key);
-  else if (source === "LocalStorage") value = localStorage.getItem(key);
-  else if (source === "Augmentation") {
-    const augmentation = (window as unknown as Record<string, unknown>)
-      .aptyAugmentation;
-    value =
-      typeof augmentation === "object" && augmentation !== null
-        ? (augmentation as Record<string, unknown>)[key]
-        : undefined;
-  } else {
-    value = key
-      .split(".")
-      .reduce<unknown>(
-        (acc, part) =>
-          typeof acc === "object" && acc !== null
-            ? (acc as Record<string, unknown>)[part]
-            : undefined,
-        window,
-      );
-  }
-  return typeof value === "string" && value.length <= 256 ? value : undefined;
-}
-
-async function run<T>(
-  tabId: number,
-  world: "MAIN" | "ISOLATED",
-  func: (...args: string[]) => T | Promise<T>,
-  args: string[] = [],
-): Promise<T | undefined> {
-  const [first] = await chrome.scripting.executeScript({
-    target: { tabId, frameIds: [0] },
-    world,
-    func,
-    args,
-  });
-  return first?.result as T | undefined;
-}
-
-/** The tab's top frame through `chrome.scripting`. */
-export function tabAptyPage(tabId: number): AptyPage {
-  return {
-    async probe() {
-      try {
-        const tab = await chrome.tabs.get(tabId);
-        const pageUrl = tab.url ?? "";
-        const injected = await run(tabId, "MAIN", probeInjectedConfigInPage);
-        if (injected) {
-          const contentURL = str(injected.contentURL);
-          const tenantId = str(injected.tenantId);
-          return contentURL && tenantId
-            ? {
-                ok: true,
-                config: { mode: "injected", contentURL, tenantId, pageUrl },
-              }
-            : { ok: false, reason: "no-config" };
-        }
-        const client = await run(tabId, "ISOLATED", probeClientInPage);
-        if (!client?.found) return { ok: false, reason: "no-apty" };
-        const contentURL = str(client.config?.contentURL);
-        const tenantId = str(client.config?.tenantId);
-        if (!contentURL || !tenantId) return { ok: false, reason: "no-config" };
-        return {
-          ok: true,
-          config: {
-            mode: "extension",
-            contentURL,
-            tenantId,
-            pageUrl,
-            clientExtensionId: client.id,
-          },
-        };
-      } catch {
-        return { ok: false, reason: "not-readable" };
-      }
-    },
-    async userValue(source, key) {
-      try {
-        return await run(tabId, "MAIN", readUserValueInPage, [source, key]);
-      } catch {
-        return undefined;
-      }
-    },
-  };
-}
-
-/** The Apty Client's extension ID as the page shows it, for a Client nobody configured. */
-export async function detectClientExtensionId(
-  tabId: number,
-): Promise<string | undefined> {
-  try {
-    return await run(tabId, "ISOLATED", clientIdInPage);
-  } catch {
-    return undefined;
-  }
 }

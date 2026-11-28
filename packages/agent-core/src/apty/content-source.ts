@@ -38,6 +38,16 @@ export interface AptyContentContext {
   mode?: "extension" | "injected";
   /** `page`: the page's Apty config; `given`: the SE or the tool call; `url-match`: app-urls.json and the page URL. */
   idsFrom: { tenant: "page" | "given"; environment?: "given" | "url-match" };
+  /** The 5.x player's release, and where it was read (WP17 C-1); rules that changed between releases depend on it. */
+  playerRelease?: {
+    release: string;
+    from:
+      | "injected-config"
+      | "widget-script"
+      | "locale-request"
+      | "app-urls"
+      | "given";
+  };
 }
 
 export interface AptyContextInput {
@@ -47,6 +57,8 @@ export interface AptyContextInput {
   environmentId?: string;
   /** A content origin: used only if the organization policy names it. */
   contentURL?: string;
+  /** The 5.x player's release as the SE gives it (from chrome://extensions in Extension mode). */
+  playerRelease?: string;
 }
 
 export type AptyFetchFailure =

@@ -6,9 +6,9 @@
 import type { AptyContentContext, AptyFileResult } from "@apty/agent-core";
 import { policyOf } from "@apty/agent-core";
 import { loadOrgPolicy } from "../../runtime/org-policy.js";
-import { type AptyPage, tabAptyPage } from "../apty-cdn-source.js";
 import type { ResourceSource } from "../diagnosis/loader.js";
 import { loadBodyDenyList } from "../extension-network-inspector.js";
+import { type AptyPage, tabAptyPage } from "../probes/tab-page.js";
 import type { AptyObservedResource, AptyResourceBody } from "../types.js";
 import {
   createReplaySource,
@@ -20,6 +20,8 @@ interface CaseReplay {
   source: ReplaySource;
   tabId?: number;
   pinned?: AptyContentContext;
+  /** The 5.x player's release as the SE gave it for the case. */
+  playerRelease?: string;
 }
 
 const UNSCOPED = "__unscoped__";
@@ -90,6 +92,29 @@ export function pinnedContext(
   conversationId: string | undefined,
 ): AptyContentContext | undefined {
   return cases.get(conversationId ?? UNSCOPED)?.pinned;
+}
+
+/** The 5.x player's release the SE gave (WP17 C-1: the one question, for Extension mode). */
+export function pinPlayerRelease(
+  conversationId: string | undefined,
+  release: string,
+): void {
+  const entry = caseReplay(conversationId);
+  entry.playerRelease = release;
+  if (entry.pinned) {
+    entry.pinned = {
+      ...entry.pinned,
+      playerRelease: { release, from: "given" },
+    };
+  }
+}
+
+/** The release given for the case, else the one its pinned context holds. */
+export function pinnedPlayerRelease(
+  conversationId: string | undefined,
+): string | undefined {
+  const entry = cases.get(conversationId ?? UNSCOPED);
+  return entry?.playerRelease ?? entry?.pinned?.playerRelease?.release;
 }
 
 export function forgetCase(conversationId: string | undefined): void {

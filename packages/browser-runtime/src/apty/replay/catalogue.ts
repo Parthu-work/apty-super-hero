@@ -98,7 +98,7 @@ export const FILES_5X: readonly AptyFileSpec[] = [
 ];
 
 /** Selects a file the player reads at both tenant and application scope, at application scope; not part of the request path. */
-const APP_SCOPED = "app/";
+export const APP_SCOPED = "app/";
 
 const env4 = (name: string, purpose: string) =>
   spec("4.x", "environment", name, purpose);

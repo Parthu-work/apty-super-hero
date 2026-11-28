@@ -15,8 +15,9 @@
  * adds the build facts with `buildDaptyEvidenceBundle`.
  */
 import { redactText } from "../../runtime/redaction-mode.js";
-import type { AptyPageProbe, StoredChatState } from "../apty-cdn-source.js";
+import type { StoredChatState } from "../apty-cdn-source.js";
 import { APP_FILES, TENANT_FILES } from "../apty-cdn-source.js";
+import type { AptyPageProbe } from "../probes/tab-page.js";
 import type {
   DaptyEvidence,
   DaptySource,

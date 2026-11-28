@@ -27,6 +27,20 @@ export {
   WIDGET_DISPLAY_PER_ENVIRONMENT_FROM,
 } from "./apty/releases.js";
 export {
+  type AptyIds,
+  type AptyVersionAdapter,
+  adapterFor,
+  type ContentConfigs,
+  type EnvironmentMatch,
+  environmentOrder4x,
+  fileTimestamp4x,
+  fileTimestamp5x,
+  mergedContentConfig4x,
+  type TimestampInput,
+  versionFromIds,
+  wildcardMatches,
+} from "./apty/versions/index.js";
+export {
   CASE_CONTINUE_HOURS,
   CASE_DOM_CONFIG_FILE_MAX,
   CASE_NOTE_MAX,

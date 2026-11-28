@@ -12,14 +12,18 @@ import { loadSettings } from "../../runtime/effective-settings.js";
 import {
   type CdnResourceSource,
   createCdnResourceSource,
-  detectClientExtensionId,
-  tabAptyPage,
 } from "../apty-cdn-source.js";
 import { sendExternalMessageDetailed } from "../external-messaging.js";
 import { aptyContentCalls } from "../network-capture-session.js";
 import {
+  detectClientExtensionId,
+  pageReleaseOnTab,
+  tabAptyPage,
+} from "../probes/tab-page.js";
+import {
   caseReplay,
   pinnedContext,
+  pinnedPlayerRelease,
   policyContentOrigins,
   replayResourceSource,
 } from "../replay/case-replay.js";
@@ -72,6 +76,12 @@ export interface AptyFilesReaders {
   ) => { source: ReplaySource; context: AptyContentContext } | undefined;
   /** The Apty content calls the tab's page network capture saw (KB-RAG K15). */
   capture?: (tabId: number) => CapturedAptyCalls | undefined;
+  /**
+   * The 5.x player's release for the case (WP17 C-1): what the SE gave or
+   * the pinned context holds, else what the tab's page shows. Rules that
+   * changed between releases (WNV-07) decide with it.
+   */
+  playerRelease?: (runContext: unknown) => Promise<string | undefined>;
 }
 
 export interface CapturedAptyCalls {
@@ -215,9 +225,14 @@ export function createAptyFiles(readers: AptyFilesReaders) {
     const tab = tabOf(runContext);
     const id = await clientIdFor(tab, saved, trace);
     const fromClient = await clientFiles(id, names);
-    const done = (evidence: ClientEvidence) => {
+    const done = async (evidence: ClientEvidence) => {
       if (trace) trace.filesMs = Date.now() - started;
-      return evidence;
+      if (evidence.playerRelease || !evidence.connection.ok) return evidence;
+      if (looks4x(evidence)) return evidence;
+      const release = await readers
+        .playerRelease?.(runContext)
+        .catch(() => undefined);
+      return release ? { ...evidence, playerRelease: release } : evidence;
     };
     const empty = fromClient.connection.ok && noRecord(fromClient, names);
     if (fromClient.connection.ok && !empty) return done(fromClient);
@@ -246,6 +261,9 @@ export function createAptyFiles(readers: AptyFilesReaders) {
           fromCdn: true,
           fromReplay: true,
           replayVersion: pinned.context.version,
+          ...(pinned.context.playerRelease
+            ? { playerRelease: pinned.context.playerRelease.release }
+            : {}),
         });
       }
     }
@@ -269,6 +287,29 @@ export function createAptyFiles(readers: AptyFilesReaders) {
   return { cdnFor, clientIdFor, files };
 }
 
+const RELEASE_REUSE_MS = 30_000;
+const releases = new Map<
+  string,
+  { at: number; read: ReturnType<typeof pageReleaseOnTab> }
+>();
+
+/** What the tab's page shows of the 5.x release, per tab and page URL, read at most every 30 s. */
+async function releaseOnTab(tabId: number) {
+  const url = await chrome.tabs
+    .get(tabId)
+    .then((tab) => tab.url ?? "")
+    .catch(() => "");
+  const key = `${tabId}|${url}`;
+  for (const [old, entry] of releases) {
+    if (Date.now() - entry.at >= RELEASE_REUSE_MS) releases.delete(old);
+  }
+  const cached = releases.get(key);
+  if (cached) return cached.read;
+  const read = pageReleaseOnTab(tabId);
+  releases.set(key, { at: Date.now(), read });
+  return read;
+}
+
 /** Settings → Apty Integration's content CDN fallback: on unless turned off. */
 async function loadAptyCdnFallback(): Promise<boolean> {
   const settings = await loadSettings().catch(() => null);
@@ -288,6 +329,20 @@ export const DEFAULT_APTY_FILES_READERS: AptyFilesReaders = {
       : undefined;
   },
   cdnFallback: loadAptyCdnFallback,
+  playerRelease: async (runContext) => {
+    const conversationId = conversationOf(runContext);
+    const given = pinnedPlayerRelease(conversationId);
+    if (given) return given;
+    const tab = tabOf(runContext);
+    if (tab === undefined) return undefined;
+    const page = await releaseOnTab(tab);
+    if (!page?.release) return undefined;
+    // The page's release counts for a pinned case only when the page serves that tenant.
+    const pinned = pinnedContext(conversationId);
+    return !pinned || page.tenantId === pinned.tenantId
+      ? page.release
+      : undefined;
+  },
   detectClient: detectClientExtensionId,
   clientAnswers: async (extensionId) =>
     (

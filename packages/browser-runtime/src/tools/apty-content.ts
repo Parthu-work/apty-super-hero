@@ -20,10 +20,12 @@ import { recordEvidence } from "../apty/evidence-store.js";
 import { MAX_INLINE_BODY_CHARS } from "../apty/extension-network-inspector.js";
 import { recordToolCall } from "../apty/index.js";
 import { summarizeJsonBody } from "../apty/json-body-summary.js";
+import { asRelease } from "../apty/probes/player-release.js";
 import {
   caseReplay,
   pinContext,
   pinnedContext,
+  pinPlayerRelease,
 } from "../apty/replay/case-replay.js";
 import type { ToolRunContext } from "./tab-utils";
 
@@ -44,6 +46,7 @@ function describe(context: AptyContentContext) {
     mode: context.mode,
     idsFrom: context.idsFrom,
     contentHost: new URL(context.contentURL).origin,
+    ...(context.playerRelease ? { playerRelease: context.playerRelease } : {}),
   };
 }
 
@@ -65,12 +68,20 @@ export const resolveAptyContextTool = tool({
   description:
     "Find the Apty tenant, application, environment, version and mode for this case: from the IDs the SE gave (pass them), or else from the page's Apty config and its URL. " +
     "IDs given here are pinned for the case: the checks then read the published files for them. Read-only; makes at most one request (app-urls.json). " +
+    "When a check asks for the Apty player's version and the SE gives it (5.x Extension mode: the Apty Client's version on chrome://extensions), pass it as playerVersion, alone or with the IDs: it is kept for the case. " +
     "On failure returns a named reason: ids_missing, no_apty, host_not_allowed, no_environment_match, or a fetch failure.",
   parameters: z.object({
     tenantId: ID.optional(),
     applicationId: ID.optional(),
     environmentId: ID.optional(),
     version: z.enum(["4.x", "5.x"]).optional(),
+    playerVersion: z
+      .string()
+      .max(40)
+      .optional()
+      .describe(
+        "The 5.x player's release the SE gives, such as 5.2.4: only when the SE says it.",
+      ),
     contentOrigin: z
       .string()
       .optional()
@@ -81,6 +92,22 @@ export const resolveAptyContextTool = tool({
   execute: async (input, context) => {
     const run = runOf(context);
     recordToolCall(run?.conversationId, "resolve_apty_context");
+    const release = asRelease(input.playerVersion);
+    if (input.playerVersion !== undefined && !release) {
+      return {
+        ok: false,
+        failure: "ids_missing",
+        detail: "A player version is three numbers, such as 5.2.4.",
+      };
+    }
+    const given = Boolean(
+      input.tenantId || input.applicationId || input.environmentId,
+    );
+    if (release) pinPlayerRelease(run?.conversationId, release);
+    const pinned = pinnedContext(run?.conversationId);
+    if (release && !given && pinned) {
+      return { ok: true, pinned: true, ...describe(pinned) };
+    }
     const replay = caseReplay(run?.conversationId, run?.tabId ?? undefined);
     const resolved = await replay.source.resolveContext({
       ...(input.tenantId ? { tenantId: input.tenantId } : {}),
@@ -88,11 +115,9 @@ export const resolveAptyContextTool = tool({
       ...(input.environmentId ? { environmentId: input.environmentId } : {}),
       ...(input.version ? { version: input.version } : {}),
       ...(input.contentOrigin ? { contentURL: input.contentOrigin } : {}),
+      ...(release ? { playerRelease: release } : {}),
     });
     if (!resolved.ok) return resolved;
-    const given = Boolean(
-      input.tenantId || input.applicationId || input.environmentId,
-    );
     if (given) pinContext(run?.conversationId, resolved.context);
     return { ok: true, pinned: given, ...describe(resolved.context) };
   },

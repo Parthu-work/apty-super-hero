@@ -14,7 +14,8 @@ const settings = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 };
 
 import { resetRedactionModeForTests } from "../../runtime/redaction-mode";
-import { type AptyPage, createCdnResourceSource } from "../apty-cdn-source";
+import { createCdnResourceSource } from "../apty-cdn-source";
+import type { AptyPage } from "../probes/tab-page";
 import {
   buildDaptyEvidenceBundle,
   createDaptyTrace,

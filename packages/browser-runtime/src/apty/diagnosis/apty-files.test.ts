@@ -284,3 +284,96 @@ describe("the page's network capture (KB-RAG K15)", () => {
     );
   });
 });
+
+describe("the 5.x player's release on the evidence (WP17 C-1)", () => {
+  const fiveX: ClientEvidence = {
+    connection: { ok: true },
+    observedNames: ["workflow.json", "app-data.json"],
+    files: {
+      "workflow.json": { name: "workflow.json", status: "ok", json: [] },
+    },
+  };
+  const fourX: ClientEvidence = {
+    connection: { ok: true },
+    observedNames: ["flow.json", "segments.json"],
+    files: { "flow.json": { name: "flow.json", status: "ok", json: [] } },
+  };
+
+  it("stamps the release the case or the page gives on the files, whatever their source", async () => {
+    const playerRelease = vi.fn(async () => "5.2.4");
+    const apty = createAptyFiles({
+      clientFiles: async () => fiveX,
+      playerRelease,
+    });
+    expect(
+      await apty.files({ tabId: 1 }, "ext", ["workflow.json"]),
+    ).toMatchObject({ playerRelease: "5.2.4" });
+    expect(playerRelease).toHaveBeenCalledWith({ tabId: 1 });
+  });
+
+  it("asks nothing for 4.x files, a failed read, or when no release is known", async () => {
+    const playerRelease = vi.fn(async () => "5.2.4");
+    const four = createAptyFiles({
+      clientFiles: async () => fourX,
+      playerRelease,
+    });
+    expect(
+      (await four.files({ tabId: 1 }, "ext", ["flow.json"])).playerRelease,
+    ).toBeUndefined();
+    const failed = createAptyFiles({
+      clientFiles: async () => silent,
+      playerRelease,
+    });
+    expect(
+      (await failed.files({ tabId: 1 }, "ext", ["workflow.json"]))
+        .playerRelease,
+    ).toBeUndefined();
+    expect(playerRelease).not.toHaveBeenCalled();
+    const none = createAptyFiles({
+      clientFiles: async () => fiveX,
+      playerRelease: async () => undefined,
+    });
+    expect(await none.files({ tabId: 1 }, "ext", ["workflow.json"])).toBe(
+      fiveX,
+    );
+  });
+});
+
+describe("the release a pinned replay context carries (WP2 review)", () => {
+  it("puts it on the replayed evidence without asking the page", async () => {
+    const playerRelease = vi.fn(async () => "9.9.9");
+    const context = {
+      version: "5.x" as const,
+      contentURL: "https://content.apty.ai",
+      tenantId: "0f000000-0000-7000-8000-000000000000",
+      applicationId: "0a000000-0000-7000-8000-000000000001",
+      environmentId: "0e000000-0000-7000-8000-000000000002",
+      idsFrom: { tenant: "given" as const, environment: "given" as const },
+      playerRelease: { release: "5.2.3", from: "given" as const },
+    };
+    const source = {
+      resolveContext: vi.fn(),
+      listFiles: vi.fn(() => []),
+      fetchFile: vi.fn(async () => ({
+        ok: true as const,
+        file: "workflow.json",
+        path: "x/workflow.json",
+        httpStatus: 200,
+        text: "[]",
+        json: [],
+        fetchedAt: 1,
+        fromCache: false,
+      })),
+      clear: vi.fn(),
+    };
+    const apty = createAptyFiles({
+      clientFiles: async () => silent,
+      replay: () => ({ source, context }),
+      playerRelease,
+    });
+    expect(
+      await apty.files({ tabId: 1 }, undefined, ["workflow.json"]),
+    ).toMatchObject({ fromReplay: true, playerRelease: "5.2.3" });
+    expect(playerRelease).not.toHaveBeenCalled();
+  });
+});

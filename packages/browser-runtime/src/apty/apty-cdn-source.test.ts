@@ -14,8 +14,6 @@ const settings = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 
 import { resetRedactionModeForTests } from "../runtime/redaction-mode";
 import {
-  type AptyPage,
-  type AptyPageProbe,
   activeIds,
   createCdnResourceSource,
   MAX_CDN_BODY_CHARS,
@@ -24,6 +22,7 @@ import {
 import { DAPTY_FILES } from "./diagnosis/dapty-conversation";
 import { loadDaptyFrom } from "./diagnosis/dapty-loader";
 import { loadEvidenceFrom } from "./diagnosis/loader";
+import type { AptyPage, AptyPageProbe } from "./probes/tab-page";
 
 const CDN = "https://client.apty.ai";
 const TENANT = "0f000000-0000-7000-8000-000000000000";
@@ -379,5 +378,34 @@ describe("createCdnResourceSource host gate (AUDIT-CORRECTIONS A1)", () => {
       fetchImpl: listed.fetchImpl,
     }).listResources();
     expect(listed.requested.length).toBeGreaterThan(0);
+  });
+});
+
+describe("createCdnResourceSource and a 4.x player (WP2)", () => {
+  it("reads nothing for a 4.x player the probe finds, and still reports it on the page", async () => {
+    const requests = cdn({});
+    const source = createCdnResourceSource({
+      page: page({
+        ok: true,
+        config: {
+          version: "4.x",
+          mode: "extension",
+          contentURL: "https://cdn.apty.io",
+          tenantId: "yA87eWGa",
+          pageUrl: PAGE,
+        },
+      }),
+      files: ["flow.json"],
+      fetchImpl: requests.fetchImpl,
+    });
+    expect(await source.listResources()).toMatchObject({
+      ok: false,
+      error: "four-x-player",
+    });
+    expect(requests.requested).toHaveLength(0);
+    expect(await source.probe()).toMatchObject({
+      ok: true,
+      config: { version: "4.x" },
+    });
   });
 });

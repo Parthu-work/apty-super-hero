@@ -13,7 +13,8 @@ Branch `claude/blissful-cannon-g8o8bz`, started from
 | WP0 | `5f8fdaa` | Baseline and status rows |
 | A1 + A2 | `bd40106` | One host gate for every path; fetch time and byte limits; abort on case close |
 | WP1 part 1 | `fe59fa4` | WNV-07 per environment from player 5.2.4, version-gated; the coverage-manifest checker |
-| WP1 part 2 | (this commit) | `docs/development/coverage-manifest.json` (218 conditions, 768 cited ranges, hashed); `audit:apty-coverage`, `audit:apty-drift` |
+| WP1 part 2 | `6687141` | `docs/development/coverage-manifest.json` (218 conditions, 768 cited ranges, hashed); `audit:apty-coverage`, `audit:apty-drift` |
+| WP2 | (this commit) | Version adapters (4.x and 5.x), 4.x replay, page probes for both versions and modes, the 5.x player-version reader (WP17 C-1) feeding WNV-07 |
 
 ## 2. Test output
 
@@ -70,6 +71,36 @@ Branch `claude/blissful-cannon-g8o8bz`, started from
   phase list, prints "line check skipped: reference checkouts not found"
   and exits 0, so preflight and CI never depend on them.
 
+### WP2
+
+- `npm run preflight`: green. Unit tests: agent-core 755+ (adapters 50),
+  browser-runtime 2,340+ (probes 14, replay 58).
+- E2E: new `replay-4x` 3/3 (a fake 4.x Extension-mode Client, no Client
+  record: the probe finds the player, app-urls.json matches the page, the
+  flow check reaches its verdict with no model request, every request a
+  GET with no cookie and the empty `token=`, `flow.json` stamped `31` from
+  the merged content-config); `replay-source` 4/4 (new: the 5.x release
+  read from the injected config); `get-evidence` 3/3, `visibility-check`
+  16/16, `dapty-cdn` 5/5, `four-x-evidence` 2/2, `client-test-recorder`
+  3/3, `dapty-capture` 3/3, `dapty-check` 4/4, `cases` 3/3, `first-run` 1/1.
+- An adversarial review of the diff ran before the commit: four lenses
+  (parity with the players, correctness, security, tests), each finding
+  checked by an independent skeptic. Confirmed and fixed: wildcard patterns
+  from the page could backtrack (ReDoS) in the Agent's context (now a
+  linear matcher, exact to the players' reading in 14 parity cases; a raw
+  4.x RegExp is run only when short and free of nested quantifiers); page
+  length caps were enforced only in the page's realm (now re-checked on the
+  Agent's side); the 4.x self-hosted host and environment are now chosen as
+  the player does (pre-match with config.json's flag, hosted feature flags,
+  env 1 fallback, also for pinned IDs); 4.x Extension `config.json`
+  app-urls come before app-urls.json; a malformed `data-app-urls` is "no
+  config"; several players on one page are asked about (A12); the page's
+  release is credited only to its own tenant, never from a self-hosted
+  `clientVersion`, and read per tab and URL with no Client config request;
+  matched IDs pass the shape gate; no page pattern is echoed to the model;
+  the release text is bounded; no content-config is requested for a stamp
+  that does not read it.
+
 ## 3. Fail-then-pass proofs
 
 ### A1 + A2
@@ -99,6 +130,16 @@ pass. Among them: "no longer lets the application-level setting decide on
 5.2.4 and later", "hides the widget before 5.2.4 when the application-level
 display is None (it used to pass)", "leaves the audience open, naming both
 rules, when they disagree and the version is unknown".
+
+### WP2
+
+The WP2 behaviour tests in `content-source.test.ts` ("both versions through
+their adapters") were run against the previous `content-source.ts`: 7 of 8
+failed (4.x string-sorted matching, the regex flag and an invalid RegExp,
+`data-app-urls` first, merged 4.x stamps, self-hosted hosts, the version
+order, the 5.x release on the context); the eighth ("asks for the IDs, with
+no request") held before too. All pass now. The adapters, probes and
+release reader are new modules.
 
 ## 4. Owner decisions as answered (2026-11-28)
 
@@ -136,6 +177,17 @@ Every default in master §5 and AUDIT-CORRECTIONS §E, with:
   lines or file); the manifest holds the corrected ranges, and each
   entry's `note` says what changed.
 
+- 5.x player version (C-1): the dev-mode panel at `3f3adba` shows the
+  user ID, segments, rules and log level, not the version
+  (`dev-mode/DevModeSection.tsx`). The release is in the injected base URL
+  (`widget-snippet.service.ts:52-70`) and in the `locales/{code}.json`
+  request's timestamp (`cdn.service.ts:336-342`), which in Extension mode
+  the Client's background script makes, out of the page's sight. So in
+  Extension mode the SE is asked once.
+- 4.x Extension `config.json` carries `appUrls`, which the player matches
+  before app-urls.json (`main.bootstrap.ts:276-285`); WP2's "read only
+  those four keys" is extended with it (IDs, URLs and hosted hosts only).
+
 ## 6. Test changes (setup only, and one migrated assertion)
 
 A1 refuses page-named hosts off Apty's domains and IDs of the wrong shape,
@@ -151,6 +203,8 @@ were moved onto valid ones. Assertions are unchanged except where noted.
 | `tooling/e2e/replay-source.e2e.test.mjs`, `dapty-cdn.e2e.test.mjs` | Run on the E2E policy build with `aptyContentOrigins` = the fake loopback content host |
 | `browser-runtime/src/apty/diagnosis/widget-not-visible.test.ts` (3 tests), `apps/browser-extension/src/components/investigation/check-result-card.test.tsx` (1 test) | These tests change only the application-level widget audience, which decides only for players before 5.2.4; their setup now gives the player release `5.2.3`. Assertions unchanged |
 | `browser-runtime/src/apty/diagnosis/fixtures/content-5x/app-data.json` | Each environment gets the `widgetDisplayConfig` Apty's migration copied from the application-level setting (AUDIT-CORRECTIONS B6), so every existing 5.x test and E2E sees the same audience under both rules |
+| `browser-runtime/src/apty/replay/content-source.test.ts` ("asks for a 4.x file the way player3.0 does") | **Migrated (WP2):** the `flow.json` URL assertion is unchanged, but it now finds the `flow.json` request instead of taking the first one: like the player, the Agent first asks for the two 4.x content-config files |
+| `content-source.test.ts`, `apty-cdn-source.test.ts`, `dapty-evidence.test.ts` | Import the probe types from `probes/tab-page` (moved there from `apty-cdn-source`) |
 | `tooling/e2e/get-evidence.e2e.test.mjs` | Same, for the fake 5.x Client's content URL (`http://127.0.0.1:1`). Without it the Ask-for-evidence card no longer learns "5.x" from a CDN read and offers the 4.x HAR; that card should take the version from the page probe instead (WP2 probes give it), noted for WP2 |
 
 ## 7. Partial, and why
@@ -164,6 +218,11 @@ were moved onto valid ones. Assertions are unchanged except where noted.
   delete, an optional caller signal). The Ask Dapty client and page reads
   it must also reach are built in WP11 and WP5; the responder context's
   `signal` (B1) comes with WP7.
+
+- The 4.x local-midnight stamp is checked only in the container's zone
+  (UTC): setting `TZ` inside vitest's worker threads does not change it.
+- A raw 4.x RegExp that is long or has a nested quantifier is read as a
+  wildcard only (it could freeze the Agent); the player would run it.
 
 ## 8. Not run
 
