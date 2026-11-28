@@ -15,6 +15,7 @@ export {
   environmentOrder4x,
   fileTimestamp4x,
   mergedContentConfig4x,
+  regexPatterns4x,
 } from "./v4.js";
 export { fileTimestamp5x } from "./v5.js";
 export { wildcardMatches } from "./wildcard.js";

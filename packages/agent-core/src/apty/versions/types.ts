@@ -1,4 +1,5 @@
 import type { AptyFileScope, AptyVersion } from "../content-source.js";
+import type { RegexOutcomes } from "../regex.js";
 
 export interface AptyIds {
   tenantId?: string;
@@ -35,8 +36,10 @@ export type EnvironmentMatch =
     }
   | {
       ok: false;
-      /** `regex_unchecked`: the patterns are read as RegExps, which the Agent does not run. */
+      /** `regex_unchecked`: a pattern read as a RegExp could not be run (no outcome, a timeout, or no worker here). */
       reason: "no_match" | "invalid_regex" | "regex_unchecked";
+      /** Why a RegExp went unchecked, when it was run. */
+      regexWhy?: "timeout" | "unavailable";
       /** Where a pattern that is not a valid regular expression is (never the pattern itself: it may come from the page). */
       at?: { applicationId: string; environmentId: string };
     };
@@ -65,5 +68,6 @@ export interface AptyVersionAdapter {
     appUrls: unknown,
     pageUrl: string,
     regexOn: boolean,
+    regex?: RegexOutcomes,
   ): EnvironmentMatch;
 }

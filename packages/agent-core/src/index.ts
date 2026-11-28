@@ -22,6 +22,7 @@ export {
   httpFailure,
 } from "./apty/content-source.js";
 export { type AptyIdKind, idShapeIssue } from "./apty/ids.js";
+export type { RegexOutcome, RegexOutcomes } from "./apty/regex.js";
 export {
   releaseAtLeast,
   WIDGET_DISPLAY_PER_ENVIRONMENT_FROM,
@@ -36,6 +37,7 @@ export {
   fileTimestamp4x,
   fileTimestamp5x,
   mergedContentConfig4x,
+  regexPatterns4x,
   type TimestampInput,
   versionFromIds,
   wildcardMatches,

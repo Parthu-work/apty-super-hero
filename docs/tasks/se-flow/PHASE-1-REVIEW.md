@@ -15,7 +15,8 @@ Branch `claude/blissful-cannon-g8o8bz`, started from
 | WP1 part 1 | `fe59fa4` | WNV-07 per environment from player 5.2.4, version-gated; the coverage-manifest checker |
 | WP1 part 2 | `6687141` | `docs/development/coverage-manifest.json` (218 conditions, 768 cited ranges, hashed); `audit:apty-coverage`, `audit:apty-drift` |
 | WP2 | `7364feb`, `88d2bf3`, `7eb4589` | Version adapters (4.x and 5.x), 4.x replay, page probes for both versions and modes, the 5.x player-version reader (WP17 C-1) feeding WNV-07; review fixes (page patterns wildcard-only, no tenant RegExp run, the owner's version order) |
-| WP3 | (this commit) | The Apty Client is off by default (`aptyClientRecord`); the probed-CDN path and stored chats run on the case's replay; `inspect_extension_network` answers from `fetch_apty_file`; first-run, Options, Preflight and the settings card follow |
+| WP2 follow-up | (this commit) | Tenant and page RegExps run only in the regex worker, 50 ms per match (owner decision); 4.x regex environment matching runs again, asking for IDs only on a timeout or no worker |
+| WP3 | `90aee68` | The Apty Client is off by default (`aptyClientRecord`); the probed-CDN path and stored chats run on the case's replay; `inspect_extension_network` answers from `fetch_apty_file`; first-run, Options, Preflight and the settings card follow |
 
 ## 2. Test output
 
@@ -121,6 +122,19 @@ Branch `claude/blissful-cannon-g8o8bz`, started from
   `org-policy`, `a11y-options-light`, `cases`). `dapty-cdn` passes with
   `aptyClientRecord` absent (the Client receives nothing) and, with
   `optional`, asks the answering Client before the CDN.
+
+### WP2 follow-up: the regex worker
+
+- Unit: the worker's answer (no flags, unanchored, invalid), the runner with
+  a real Node worker (a normal match, an invalid pattern, `(a+)+$` on
+  32 a's and a "b" stopped at the limit and the next pattern answered by a
+  new worker, no worker available, the cache), the 4.x matcher with each
+  outcome, the replay with a match, an invalid pattern and a catastrophic
+  one (agent-core 755+, browser-runtime 1,316 in `src/apty`).
+- E2E `replay-4x` 4/4, new: in the built extension, with the tenant's
+  regex flag on, a RegExp-only pattern picks the environment, an invalid
+  one is named, and `(a+)+$` on a page URL of 28 a's and a "b" answers
+  "took too long to evaluate" (the whole test 3.4 s).
 
 ## 3. Fail-then-pass proofs
 
@@ -257,6 +271,13 @@ were moved onto valid ones. Assertions are unchanged except where noted.
 | `tooling/e2e/get-evidence.e2e.test.mjs` | Same, for the fake 5.x Client's content URL (`http://127.0.0.1:1`). Without it the Ask-for-evidence card no longer learns "5.x" from a CDN read and offers the 4.x HAR; that card should take the version from the page probe instead (WP2 probes give it), noted for WP2 |
 
 
+WP2 follow-up (owner decision on tenant RegExps, 2026-11-28; these were
+the Agent's own WP2 tests of the rule the decision replaced):
+
+| File | Change |
+|---|---|
+| `replay/content-source.test.ts` | Runs with a real Node worker. **Replaced:** "asks for the IDs when regExpUrl is on" now asserts the match, the invalid pattern and the timeout; "page patterns are wildcards only" now asserts the page's list runs as RegExps with the tenant's flag; the self-hosted case with the hosted flag on now resolves environment 2, as the player does. "Never echoes a pattern from the page" is unchanged |
+
 WP3 (the Client is off unless the policy says `optional`):
 
 | File | Change |
@@ -288,14 +309,10 @@ WP3 (the Client is off unless the policy says `optional`):
 
 - The 4.x local-midnight stamp is checked only in the container's zone
   (UTC): setting `TZ` inside vitest's worker threads does not change it.
-- 4.x URL patterns the page supplies (`data-app-urls`, the Client's
-  `config.json` `appUrls`) are read as wildcards only, never as raw
-  RegExps: any page can write them, and a crafted pattern would freeze the
-  Agent (ReDoS; raised by the post-commit security review of `7364feb`).
-  Patterns from app-urls.json on an allowed host may be read as RegExps,
-  except long ones and the common catastrophic shapes. In those cases the
-  Agent can miss a regex-only match the player makes; the row then says no
-  environment matched.
+- Tenant and page RegExps run in the regex worker, which exists only in
+  extension pages (the side panel, where checks run). A check reached from
+  the service worker alone (the MCP bridge) gets "unavailable" for a regex
+  and asks for the IDs, as on a timeout.
 
 ## 8. Not run
 

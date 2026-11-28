@@ -19,6 +19,7 @@
  *   The flag is `boolean | string`, so "false" turns it on (AUDIT-CORRECTIONS D5, P4-07).
  */
 import { idShapeIssue } from "../ids.js";
+import type { RegexOutcomes } from "../regex.js";
 import type {
   AptyIds,
   AptyVersionAdapter,
@@ -141,19 +142,41 @@ function compiles(pattern: string): boolean {
   }
 }
 
+/** The environment URL patterns in the order the player tests them, for a caller that runs them as RegExps first. */
+export function regexPatterns4x(appUrls: unknown): string[] {
+  if (!Array.isArray(appUrls)) return [];
+  const patterns: string[] = [];
+  for (const app of appUrls) {
+    if (!isRec(app)) continue;
+    for (const env of environmentOrder4x(app.environments)) {
+      const environment = (app.environments as Rec)[env];
+      if (
+        isRec(environment) &&
+        typeof environment.url === "string" &&
+        environment.url
+      ) {
+        patterns.push(environment.url);
+      }
+    }
+  }
+  return [...new Set(patterns)];
+}
+
 /**
- * With the regex URL flag on, the 4.x player tests each pattern as a raw
- * RegExp first (injected.helpers.ts:18-49). The Agent never runs a
- * tenant's or a page's pattern as a RegExp: no static check can prove one
- * cannot backtrack for seconds in the Agent's own context. So with the flag
- * on it does not pick an environment at all (`regex_unchecked`); the SE is
- * asked for the IDs. It still says where a pattern does not compile, which
- * makes the player match no application once its loop reaches it.
+ * `getActiveApplication` (injected.helpers.ts:18-49): per environment in
+ * order, with the regex URL flag on, the raw RegExp first, then the
+ * wildcard; a pattern `new RegExp()` throws on ends the loop with no
+ * application. The Agent never runs these RegExps in its own context: the
+ * caller runs them in a worker with a time limit and passes the outcomes.
+ * Without outcomes, or at the first pattern that timed out or could not be
+ * run, the environment is not picked (`regex_unchecked`) and the SE is
+ * asked for the IDs.
  */
 function matchEnvironment(
   appUrls: unknown,
   pageUrl: string,
   regexOn: boolean,
+  regex?: RegexOutcomes,
 ): EnvironmentMatch {
   if (!Array.isArray(appUrls)) return { ok: false, reason: "no_match" };
   let invalid: { applicationId: string; environmentId: string } | undefined;
@@ -164,29 +187,38 @@ function matchEnvironment(
       const environment = (environments as Rec)[env];
       if (!isRec(environment)) continue;
       const url = typeof environment.url === "string" ? environment.url : "";
-      if (regexOn) {
-        if (url && !invalid && !compiles(url)) {
-          invalid = {
-            applicationId: String(app.id),
-            environmentId: String(env),
-          };
-        }
+      const at = { applicationId: String(app.id), environmentId: String(env) };
+      const found = (how: "wildcard" | "regex"): EnvironmentMatch => ({
+        ok: true,
+        ...at,
+        how,
+        ...(typeof environment.hostedContentUrl === "string"
+          ? { hostedContentUrl: environment.hostedContentUrl }
+          : {}),
+      });
+      if (regexOn && !regex) {
+        if (url && !invalid && !compiles(url)) invalid = at;
         continue;
       }
-      if (wildcardMatches(url, pageUrl)) {
-        return {
-          ok: true,
-          applicationId: String(app.id),
-          environmentId: String(env),
-          how: "wildcard",
-          ...(typeof environment.hostedContentUrl === "string"
-            ? { hostedContentUrl: environment.hostedContentUrl }
-            : {}),
-        };
+      if (regexOn && url) {
+        const outcome = regex?.(url) ?? "unavailable";
+        if (outcome === "match") return found("regex");
+        if (outcome === "invalid") {
+          return { ok: false, reason: "invalid_regex", at };
+        }
+        if (outcome !== "no_match") {
+          return {
+            ok: false,
+            reason: "regex_unchecked",
+            at,
+            regexWhy: outcome,
+          };
+        }
       }
+      if (wildcardMatches(url, pageUrl)) return found("wildcard");
     }
   }
-  return regexOn
+  return regexOn && !regex
     ? {
         ok: false,
         reason: "regex_unchecked",

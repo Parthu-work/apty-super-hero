@@ -30,11 +30,14 @@ import {
   type EnvironmentMatch,
   fileTimestamp5x,
   httpFailure,
+  type RegexOutcome,
+  regexPatterns4x,
   versionFromIds,
 } from "@apty/agent-core";
 import { readResourceBody } from "../extension-network-inspector.js";
 import { asRelease, type PlayerRelease } from "../probes/player-release.js";
 import type { AptyPage, AptyPageConfig } from "../probes/tab-page.js";
+import { type RegexRunner, regexRunner } from "../regex/runner.js";
 import { matchingDenyEntry } from "../resource-body-utils.js";
 import { APP_SCOPED, filePath, filesOf } from "./catalogue.js";
 import { checkSchema } from "./schemas.js";
@@ -71,6 +74,8 @@ export interface ReplayDeps {
   signal?: AbortSignal;
   /** The installed Client's release by its extension ID (the optional `management` permission). */
   clientRelease?: (extensionId: string) => Promise<PlayerRelease | undefined>;
+  /** Runs 4.x URL patterns as RegExps in a worker with a time limit; the extension's by default. */
+  regex?: RegexRunner;
 }
 
 /** @internal */
@@ -148,6 +153,7 @@ export function createReplaySource({
   maxCaseBytes = MAX_REPLAY_CASE_BYTES,
   signal: externalSignal,
   clientRelease = async () => undefined,
+  regex = regexRunner(),
 }: ReplayDeps = {}): ReplaySource {
   const cache = new Map<string, CacheEntry>();
   /** Paths the host said hold nothing, for the case: not asked again until `fresh`. */
@@ -530,26 +536,43 @@ export function createReplaySource({
 
   const noMatch = (
     reason: "no_match" | "invalid_regex" | "regex_unchecked",
-    invalidAt?: unknown,
+    regexWhy?: "timeout" | "unavailable",
   ): { ok: false; failure: AptyContextFailure; detail: string } => ({
     ok: false,
     failure:
       reason === "regex_unchecked" ? "ids_missing" : "no_environment_match",
     detail:
       reason === "regex_unchecked"
-        ? `This tenant has the regex URL flag on: the 4.x player reads environment URLs as regular expressions, which the Agent does not run (a crafted pattern could freeze it). Give the application and environment IDs.${invalidAt ? " One environment's URL is not a valid regular expression: once the player's loop reaches it, it matches no application." : ""}`
+        ? `This tenant has the regex URL flag on, and one environment's URL ${regexWhy === "timeout" ? "pattern took too long to evaluate" : "pattern could not be evaluated here"}, so the environment the 4.x player picks is not known. Give the application and environment IDs.`
         : reason === "invalid_regex"
-          ? "An environment URL pattern is not a valid regular expression: with the regex URL flag on, the 4.x player matches no application."
+          ? "An environment URL pattern is invalid, so with the regex URL flag on the 4.x player matches no application on this page."
           : "No environment's URL pattern in app-urls.json matches this page.",
   });
 
   /**
-   * The app-urls the player matches with: the page config's own list first
-   * (4.x), else app-urls.json. `fromPage` lists are never read as raw
-   * RegExps: any page can write them, and a crafted pattern would backtrack
-   * for seconds in the Agent's own context. They are read as wildcards only,
-   * the one place the Agent may match less than the player does.
+   * The 4.x match, with each pattern run as a RegExp in the worker first
+   * when the flag is on (owner decision, 2026-11-28), in the player's order
+   * until one decides.
    */
+  async function match4x(
+    apps: unknown,
+    pageUrl: string,
+    regexOn: boolean,
+  ): Promise<EnvironmentMatch> {
+    const adapter = adapterFor("4.x");
+    if (!regexOn) return adapter.matchEnvironment(apps, pageUrl, false);
+    const outcomes = new Map<string, RegexOutcome>();
+    for (const pattern of regexPatterns4x(apps)) {
+      const outcome = await regex.test(pattern, pageUrl);
+      outcomes.set(pattern, outcome);
+      if (outcome !== "no_match") break;
+    }
+    return adapter.matchEnvironment(apps, pageUrl, true, (p) =>
+      outcomes.get(p),
+    );
+  }
+
+  /** The app-urls the player matches with: the page config's own list first (4.x), else app-urls.json. */
   async function appUrlsFor(
     context: AptyContentContext,
     config: AptyPageConfig | undefined,
@@ -598,12 +621,12 @@ export function createReplaySource({
         (a): a is Rec => isRec(a) && String(a.id) === given.applicationId,
       );
     } else {
-      const pre = adapter.matchEnvironment(
+      const pre = await match4x(
         apps,
         config.pageUrl,
-        !listed.fromPage && config.regExpUrlFlag === true,
+        config.regExpUrlFlag === true,
       );
-      if (!pre.ok) return noMatch(pre.reason, pre.at);
+      if (!pre.ok) return noMatch(pre.reason, pre.regexWhy);
       app = apps.find(
         (a): a is Rec => isRec(a) && String(a.id) === pre.applicationId,
       );
@@ -620,11 +643,7 @@ export function createReplaySource({
     };
     const pick = given.environmentId
       ? undefined
-      : adapter.matchEnvironment(
-          [app],
-          config.pageUrl,
-          !listed.fromPage && config.regExpUrlFlag === true,
-        );
+      : await match4x([app], config.pageUrl, config.regExpUrlFlag === true);
     const hosted = hostedOf(
       given.environmentId ?? (pick?.ok ? pick.environmentId : ""),
     );
@@ -647,13 +666,13 @@ export function createReplaySource({
     const onHost: AptyContentContext = { ...context, contentURL: host };
     let environmentId = given.environmentId;
     if (!environmentId) {
-      const env = adapter.matchEnvironment(
+      const env = await match4x(
         [app],
         config.pageUrl,
-        !listed.fromPage && (await regexFlag4x(onHost)),
+        await regexFlag4x(onHost),
       );
-      if (!env.ok && env.reason === "regex_unchecked") {
-        return noMatch(env.reason, env.at);
+      if (!env.ok && env.reason !== "no_match") {
+        return noMatch(env.reason, env.regexWhy);
       }
       environmentId = env.ok ? env.environmentId : "1";
     }
@@ -691,16 +710,17 @@ export function createReplaySource({
     }
     const listed = await appUrlsFor(context, config);
     if (!listed.ok) return listed;
-    const regexOn =
-      context.version === "4.x" && !listed.fromPage
-        ? await regexFlag4x(context)
-        : false;
-    const match = adapterFor(context.version).matchEnvironment(
-      listed.apps,
-      config.pageUrl,
-      regexOn,
-    );
-    return match.ok ? { ok: true, match } : noMatch(match.reason, match.at);
+    const match =
+      context.version === "4.x"
+        ? await match4x(listed.apps, config.pageUrl, await regexFlag4x(context))
+        : adapterFor(context.version).matchEnvironment(
+            listed.apps,
+            config.pageUrl,
+            false,
+          );
+    return match.ok
+      ? { ok: true, match }
+      : noMatch(match.reason, match.regexWhy);
   }
 
   async function resolveContext(

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const settings = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 
@@ -15,6 +15,8 @@ const settings = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 import type { AptyContentContext } from "@apty/agent-core";
 import { resetRedactionModeForTests } from "../../runtime/redaction-mode";
 import type { AptyPage, AptyPageProbe } from "../probes/tab-page";
+import { CATASTROPHIC, nodeRegexWorker } from "../regex/regex-test-utils";
+import { createRegexRunner } from "../regex/runner";
 import {
   createReplaySource,
   fileTimestamp,
@@ -107,6 +109,10 @@ const noApty: AptyPage = {
   userValue: async () => undefined,
 };
 
+/** One worker for the file: 4.x patterns run as RegExps only in a worker (owner decision, 2026-11-28). */
+const REGEX = createRegexRunner({ spawn: nodeRegexWorker });
+afterAll(() => REGEX.close());
+
 function source(files: Record<string, Served>, deps: Partial<ReplayDeps> = {}) {
   const { fetchImpl, calls } = host(files);
   return {
@@ -115,6 +121,7 @@ function source(files: Record<string, Served>, deps: Partial<ReplayDeps> = {}) {
       page: onPage(),
       fetchImpl,
       now: () => 1_000,
+      regex: REGEX,
       ...deps,
     }),
   };
@@ -848,7 +855,7 @@ describe("both versions through their adapters (WP2)", () => {
     );
   });
 
-  it("asks for the IDs when feature-flag.json turns regExpUrl on (the Agent runs no tenant pattern as a RegExp), and says when one does not compile", async () => {
+  it("with feature-flag.json's regExpUrl on, runs each pattern as a RegExp in the worker: a match, an invalid pattern, a pattern that takes too long", async () => {
     const regexApps = [
       {
         id: 7,
@@ -873,9 +880,8 @@ describe("both versions through their adapters (WP2)", () => {
       { page: page4() },
     );
     expect(await on.replay.resolveContext()).toMatchObject({
-      ok: false,
-      failure: "ids_missing",
-      detail: expect.stringContaining("regex URL flag on"),
+      ok: true,
+      context: { applicationId: "7", environmentId: "1" },
     });
     const invalid = source(
       {
@@ -888,8 +894,26 @@ describe("both versions through their adapters (WP2)", () => {
     );
     expect(await invalid.replay.resolveContext()).toMatchObject({
       ok: false,
+      failure: "no_environment_match",
+      detail: expect.stringContaining("pattern is invalid"),
+    });
+    const slow = source(
+      {
+        [`${T4}/app-urls.json`]: [
+          { id: 7, environments: { 1: { url: CATASTROPHIC.pattern } } },
+        ],
+        [`${T4}/feature-flag.json`]: { regExpUrl: { status: true } },
+      },
+      {
+        page: page4({
+          pageUrl: `https://crm.example.com/${CATASTROPHIC.input}`,
+        }),
+      },
+    );
+    expect(await slow.replay.resolveContext()).toMatchObject({
+      ok: false,
       failure: "ids_missing",
-      detail: expect.stringContaining("not a valid regular expression"),
+      detail: expect.stringContaining("took too long to evaluate"),
     });
   });
 
@@ -1165,9 +1189,11 @@ describe("the WP2 review fixes", () => {
         policyOrigins: async () => [HOSTED],
       },
     );
-    expect(await regexHosted.replay.resolveContext()).toMatchObject({
-      ok: false,
-      failure: "ids_missing",
+    // The hosted flags turn the RegExp reading on; the worker runs it and the
+    // player's environment 2 is picked again (owner decision, 2026-11-28).
+    expect(await resolved(regexHosted.replay)).toMatchObject({
+      contentURL: `${HOSTED}/contents`,
+      environmentId: "2",
     });
   });
 
@@ -1303,8 +1329,8 @@ describe("the WP2 review fixes", () => {
   });
 });
 
-describe("patterns the page supplies are never run as RegExps (security review)", () => {
-  it("reads data-app-urls and config.json app-urls as wildcards only, and fetches no regex flag for them", async () => {
+describe("patterns the page supplies run in the worker too (owner decision, 2026-11-28)", () => {
+  it("runs data-app-urls patterns as RegExps with the tenant's flag, as the player does", async () => {
     const CDN4 = "https://cdn.apty.io";
     const apps = [
       {
@@ -1332,9 +1358,9 @@ describe("patterns the page supplies are never run as RegExps (security review)"
       },
     );
     expect(await replay.resolveContext()).toMatchObject({
-      ok: false,
-      failure: "no_environment_match",
+      ok: true,
+      context: { applicationId: "7", environmentId: "1" },
     });
-    expect(calls.some((c) => c.url.includes("feature-flag.json"))).toBe(false);
+    expect(calls.some((c) => c.url.includes("feature-flag.json"))).toBe(true);
   });
 });

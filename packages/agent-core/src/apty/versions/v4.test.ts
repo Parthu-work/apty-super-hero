@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { adapter4x, environmentOrder4x, fileTimestamp4x } from "./v4.js";
+import type { RegexOutcome, RegexOutcomes } from "../regex.js";
+import {
+  adapter4x,
+  environmentOrder4x,
+  fileTimestamp4x,
+  regexPatterns4x,
+} from "./v4.js";
 
 const NOW = Date.UTC(2026, 10, 28, 15, 30);
 const PAGE = "https://crm.example.com/leads/42";
@@ -214,5 +220,85 @@ describe("4.x patterns with the regex URL flag on (never run as RegExps)", () =>
       at: { applicationId: "3", environmentId: "1" },
     });
     expect(performance.now() - started).toBeLessThan(50);
+  });
+});
+
+describe("4.x matching with the regex flag on and the worker's outcomes", () => {
+  const apps = [
+    {
+      id: 7,
+      environments: {
+        1: { url: "^https://crm\\.example\\.com/leads" },
+        2: { url: "https://uat.crm.example.com/*" },
+      },
+    },
+    { id: 8, environments: { 1: { url: "(a+)+$" } } },
+  ];
+  const outcomes =
+    (map: Record<string, RegexOutcome>): RegexOutcomes =>
+    (pattern) =>
+      map[pattern];
+  const match = (page: string, map: Record<string, RegexOutcome>) =>
+    adapter4x.matchEnvironment(apps, page, true, outcomes(map));
+
+  it("takes a RegExp match, as the player tests the RegExp before the wildcard", () => {
+    expect(
+      match("https://crm.example.com/leads/42", {
+        "^https://crm\\.example\\.com/leads": "match",
+      }),
+    ).toMatchObject({
+      ok: true,
+      applicationId: "7",
+      environmentId: "1",
+      how: "regex",
+    });
+  });
+
+  it("falls back to the wildcard of the same environment when its RegExp does not match", () => {
+    expect(
+      match("https://uat.crm.example.com/x", {
+        "^https://crm\\.example\\.com/leads": "no_match",
+        "https://uat.crm.example.com/*": "no_match",
+      }),
+    ).toMatchObject({ ok: true, environmentId: "2", how: "wildcard" });
+  });
+
+  it("stops at an invalid pattern, as the player's loop does, and names where", () => {
+    expect(
+      match("https://other.example.com/", {
+        "^https://crm\\.example\\.com/leads": "no_match",
+        "https://uat.crm.example.com/*": "no_match",
+        "(a+)+$": "invalid",
+      }),
+    ).toEqual({
+      ok: false,
+      reason: "invalid_regex",
+      at: { applicationId: "8", environmentId: "1" },
+    });
+  });
+
+  it("asks for the IDs at a pattern that took too long, or that no worker could run", () => {
+    for (const why of ["timeout", "unavailable"] as const) {
+      expect(
+        match("https://other.example.com/", {
+          "^https://crm\\.example\\.com/leads": "no_match",
+          "https://uat.crm.example.com/*": "no_match",
+          "(a+)+$": why,
+        }),
+      ).toEqual({
+        ok: false,
+        reason: "regex_unchecked",
+        regexWhy: why,
+        at: { applicationId: "8", environmentId: "1" },
+      });
+    }
+  });
+
+  it("lists the patterns in the order the player tests them", () => {
+    expect(regexPatterns4x(apps)).toEqual([
+      "^https://crm\\.example\\.com/leads",
+      "https://uat.crm.example.com/*",
+      "(a+)+$",
+    ]);
   });
 });

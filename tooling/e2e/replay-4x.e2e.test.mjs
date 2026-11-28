@@ -39,7 +39,11 @@ let browser;
 let model;
 let site;
 let cdn;
+let routes;
+let appUrlsPath;
 const served = [];
+/** A run of a's then "b": `(a+)+$` backtracks for minutes on it. */
+const SLOW_PAGE = `/crm/${"a".repeat(28)}b.html`;
 
 const fixture = (name) => readFileSync(join(FIXTURES, name), "utf8");
 
@@ -65,13 +69,15 @@ before(async () => {
   model = await startMockModel();
   site = await startPageServer({
     "/crm/app.html": "<title>CRM</title><h1>Accounts</h1>",
+    [SLOW_PAGE]: "<title>CRM</title><h1>Slow</h1>",
   });
   const pageOrigin = site.origin.replace("127.0.0.1", "localhost");
   const tenant = `/tenant-${TENANT}`;
   const app = `${tenant}/app-${APP}`;
   const appUrls = JSON.parse(fixture("app-urls.json"));
   appUrls[0].environments["1"].url = `${pageOrigin}/crm/*`;
-  const routes = {
+  appUrlsPath = `${tenant}/app-urls.json`;
+  routes = {
     [`${tenant}/content-config.json`]: JSON.stringify({ latest: 100 }),
     [`${tenant}/app-urls.json`]: JSON.stringify(appUrls),
     [`${tenant}/feature-flag.json`]: fixture("feature-flag.json"),
@@ -116,9 +122,9 @@ after(async () => {
   cdn?.close();
 });
 
-async function openApp() {
+async function openApp(path = "/crm/app.html") {
   const app = await browser.context.newPage();
-  const url = new URL(`${site.origin}/crm/app.html`);
+  const url = new URL(`${site.origin}${path}`);
   url.hostname = "localhost";
   await app.goto(url.href);
   // Chrome leaves chrome-extension:// loads out of resource timing; the probe also reads script[src].
@@ -199,6 +205,50 @@ describe("Apty 4.x through the version adapter, with no Client record", () => {
     assert.deepEqual(panel.consoleErrors, []);
     await panel.close();
     await app.close();
+  });
+
+  it("with the regex URL flag on, runs each pattern in the extension's worker: a match, an invalid pattern, one that takes too long", async () => {
+    const savedFlags = routes[`/tenant-${TENANT}/feature-flag.json`];
+    const savedUrls = routes[appUrlsPath];
+    const withPattern = (pattern) => {
+      const apps = JSON.parse(savedUrls);
+      apps[0].environments["1"].url = pattern;
+      routes[appUrlsPath] = JSON.stringify(apps);
+    };
+    routes[`/tenant-${TENANT}/feature-flag.json`] = JSON.stringify({
+      regExpUrl: { status: true },
+    });
+    const ask = async (path) => {
+      const app = await openApp(path);
+      const panel = await openSidePanel(browser, model, app);
+      model.script(callToolThenReport("resolve_apty_context", {}));
+      await sendChat(panel, "Which Apty setup is this page on?");
+      const result = panel.getByText(/RESULT: /);
+      await result.waitFor({ timeout: 30_000 });
+      const text = await result.textContent();
+      assert.deepEqual(panel.consoleErrors, []);
+      await panel.close();
+      await app.close();
+      return text;
+    };
+    try {
+      // Only a RegExp reads this pattern: as a wildcard it matches nothing.
+      withPattern("^http://localhost:\\d+/crm/app\\.html$");
+      const matched = await ask("/crm/app.html");
+      assert.match(matched, /"environmentId":"1"/);
+      assert.match(matched, /"environment":"url-match"/);
+
+      withPattern("https://crm.example.com/(");
+      assert.match(await ask("/crm/app.html"), /pattern is invalid/);
+
+      withPattern("(a+)+$");
+      const started = Date.now();
+      assert.match(await ask(SLOW_PAGE), /took too long to evaluate/);
+      assert.ok(Date.now() - started < 30_000, "the Agent was not frozen");
+    } finally {
+      routes[`/tenant-${TENANT}/feature-flag.json`] = savedFlags;
+      routes[appUrlsPath] = savedUrls;
+    }
   });
 
   it("made only GETs with no cookie, each with the empty token=", () => {
