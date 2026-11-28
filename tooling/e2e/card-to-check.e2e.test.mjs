@@ -17,7 +17,6 @@ import {
   axeInBothThemes,
   describeViolations,
   extensionPage,
-  launchBrowser,
   openCaseMenu,
   openSidePanel,
   ROOT,
@@ -29,6 +28,7 @@ import {
   writeContentClient,
 } from "./harness.mjs";
 import { fixturePage, importPack, writeFixturePack } from "./kb-fixture.mjs";
+import { launchWithClientRecord } from "./policy-build.mjs";
 
 const FIXTURES = join(
   ROOT,
@@ -69,7 +69,7 @@ before(async () => {
     "app-urls.json": JSON.stringify(apps),
     "app-data.json": JSON.stringify(appData),
   });
-  browser = await launchBrowser({ extraExtensions: [dir] });
+  browser = await launchWithClientRecord({ extraExtensions: [dir] });
 
   const options = await extensionPage(browser);
   await options.getByRole("tab", { name: "Connection" }).click();

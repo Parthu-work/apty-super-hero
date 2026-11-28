@@ -100,6 +100,8 @@ export interface ClientEvidence {
   replayVersion?: "4.x" | "5.x";
   /** The 5.x player's release (e.g. "5.4.1"), when the page or the SE gives it (WP17 C-1). */
   playerRelease?: string;
+  /** The version of the player the page shows, when its files could not be read (SE flow WP3). */
+  pageVersion?: "4.x" | "5.x";
 }
 
 export type RuleId =
@@ -237,6 +239,7 @@ export type GateReason =
   | "flowSteps4x"
   | "flowStepsUnread4x"
   | "clientUnreachable"
+  | "aptyDataUnread"
   | "notObserved"
   | "emptyList"
   | "httpError"

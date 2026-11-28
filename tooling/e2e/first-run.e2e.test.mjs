@@ -45,10 +45,16 @@ describe("the first-run checklist (KB-RAG K27, R3)", () => {
     const panel = await openSidePanel(browser, model, app, { aiToken: "" });
     const card = panel.getByTestId("first-run");
     await card.waitFor({ timeout: 30_000 });
+    // SE flow WP3: no Apty Client to-do; an information row says whether
+    // Apty runs on the page (recorded in PHASE-1-REVIEW).
     await panel
-      .getByTestId("first-run-client")
-      .and(panel.locator("[data-state=todo]"))
+      .getByTestId("first-run-apty")
+      .and(panel.locator("[data-state=ok]"))
       .waitFor({ timeout: 30_000 });
+    await panel
+      .getByText("No Apty on this page: the Agent will ask for IDs when needed")
+      .waitFor();
+    assert.equal(await panel.getByTestId("first-run-client").count(), 0);
     assert.equal(await state(panel, "kb-4.x"), "todo");
     assert.equal(await state(panel, "kb-5.x"), "todo");
     assert.equal(await state(panel, "ai"), "todo");
@@ -79,13 +85,27 @@ describe("the first-run checklist (KB-RAG K27, R3)", () => {
       await importPack(browser, file);
     }
     await panel.reload();
-    await panel
-      .getByTestId("first-run-kb-5.x")
-      .and(panel.locator("[data-state=ok]"))
-      .waitFor({ timeout: 30_000 });
-    assert.equal(await state(panel, "kb-4.x"), "ok");
-    assert.equal(await state(panel, "ai"), "ok");
-    assert.equal(await state(panel, "client"), "todo");
+    // Every row is now ready, so the card is gone (SE flow WP3: no Client to-do keeps it).
+    await panel.getByRole("textbox").first().waitFor({ timeout: 30_000 });
+    // The card waits while its facts are read, so check it stays away once they are.
+    const seen = await panel.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const until = Date.now() + 5_000;
+          const tick = () => {
+            if (document.querySelector('[data-testid="first-run"]'))
+              resolve(true);
+            else if (Date.now() > until) resolve(false);
+            else setTimeout(tick, 100);
+          };
+          tick();
+        }),
+    );
+    assert.equal(
+      seen,
+      false,
+      "the card did not come back with every row ready",
+    );
     await panel.close();
     await app.close();
   });

@@ -22,6 +22,7 @@ const settings = vi.hoisted(() => ({
   },
 };
 
+import { setOrgPolicySource } from "../../runtime/org-policy";
 import { resetRedactionModeForTests } from "../../runtime/redaction-mode";
 import { MAX_BODY_CHARS_ACCEPTED } from "../service-worker-diagnostics";
 import {
@@ -31,6 +32,12 @@ import {
   served,
 } from "./diagnosis-test-utils";
 import { loadClientEvidence, loadEvidenceFrom } from "./loader";
+
+// These tests cover the Apty Client's record, which the policy must allow (SE flow WP3).
+setOrgPolicySource({
+  read: async () => ({ aptyClientRecord: "optional" }),
+  watch: () => () => {},
+});
 
 /** A Client that lists `files` and answers body requests for them. */
 function serve(files: ServedFile[], lastError?: string) {

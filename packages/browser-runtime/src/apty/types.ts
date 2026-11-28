@@ -124,7 +124,9 @@ export type AptyPeerFailure =
   | "no_response"
   | "timeout"
   | "send_failed"
-  | "malformed_response";
+  | "malformed_response"
+  /** The policy does not allow contacting the Client (SE flow WP3); nothing was sent. */
+  | "record_off";
 
 /** What `readLogs` returns; `failure` names why it is `ok: false`. */
 export interface AptyLogRead {

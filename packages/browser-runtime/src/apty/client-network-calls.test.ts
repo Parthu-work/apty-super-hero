@@ -22,6 +22,7 @@ const settings = vi.hoisted(() => ({
   },
 };
 
+import { setOrgPolicySource } from "../runtime/org-policy";
 import { resetRedactionModeForTests } from "../runtime/redaction-mode";
 import {
   listClientNetworkCalls,
@@ -29,6 +30,12 @@ import {
   readClientResourceBody,
 } from "./client-network-calls";
 import { groupByResource } from "./network-resource-groups";
+
+// These tests cover the Apty Client's record, which the policy must allow (SE flow WP3).
+setOrgPolicySource({
+  read: async () => ({ aptyClientRecord: "optional" }),
+  watch: () => () => {},
+});
 
 const CALLS = [
   {

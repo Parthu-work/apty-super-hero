@@ -13,6 +13,7 @@ import {
   type CdnResourceSource,
   createCdnResourceSource,
 } from "../apty-cdn-source.js";
+import { policyClientRecord } from "../client-record.js";
 import { sendExternalMessageDetailed } from "../external-messaging.js";
 import { aptyContentCalls } from "../network-capture-session.js";
 import { clientReleaseByManagement } from "../probes/player-release.js";
@@ -25,7 +26,6 @@ import {
   caseReplay,
   pinnedContext,
   pinnedPlayerRelease,
-  policyContentOrigins,
   replayResourceSource,
 } from "../replay/case-replay.js";
 import type { ReplaySource } from "../replay/content-source.js";
@@ -49,12 +49,19 @@ export interface AptyFilesReaders {
    * every timeout.
    */
   clientAnswers?: (extensionId: string) => Promise<boolean>;
-  /** Apty's content CDN for a tab, reading the named files. */
+  /** Apty's published files for a tab's page, read through the case's replay source. */
   cdn?: (
     tabId: number,
     names: readonly string[],
-    options: { storedChats: boolean },
+    options: { storedChats: boolean; conversationId?: string },
   ) => CdnResourceSource;
+  /**
+   * The organization policy's `aptyClientRecord` (SE flow WP3, D-CLIENT):
+   * `off` (the default) never detects, pings or messages the Apty Client;
+   * `optional` reads its record first, as before. Missing means `optional`
+   * (for callers that pass their own Client reader).
+   */
+  clientRecord?: () => Promise<"off" | "optional">;
   /**
    * Whether Apty's content CDN may be read when the Client does not answer
    * (Settings → Apty Integration). Off: no page probe for the Client's
@@ -103,7 +110,7 @@ export function captureSource(calls: CapturedAptyCalls): ResourceSource {
   };
 }
 
-const conversationOf = (runContext: unknown) => {
+export const conversationOf = (runContext: unknown) => {
   const id = (runContext as { conversationId?: unknown } | undefined)
     ?.conversationId;
   return typeof id === "string" ? id : undefined;
@@ -132,6 +139,49 @@ const withCdnUnread = (
   message: `${connection.message} Apty's content CDN could not be read either: this page holds no Apty 5.x Client script or injected player config.`,
 });
 
+/** What the files read as when the Client record is off and nothing else has been read yet. */
+const CLIENT_OFF: ClientEvidence = {
+  connection: {
+    ok: false,
+    failure: "apty_files_unread",
+    message: "Apty's published files were not read.",
+  },
+  observedNames: [],
+  files: {},
+};
+
+/**
+ * Why the Agent's own read of Apty's files gave nothing (SE flow WP3), in
+ * the SE's terms (master prompt §8: empty and error states).
+ */
+function ownReadFailed(why: string): ClientEvidence {
+  const [failure, message] =
+    why === "no-apty" || why === "no-config" || why === "no-tab"
+      ? [
+          "no_apty_on_page",
+          "this page doesn't show Apty. Give the tenant, application and environment, or open a page where Apty runs.",
+        ]
+      : why === "host-not-allowed"
+        ? [
+            "content_host_not_allowed",
+            "Apty's content host isn't allowed by your organization's policy (IT adds it to aptyContentOrigins).",
+          ]
+        : why === "off"
+          ? [
+              "apty_files_unread",
+              "reading Apty's published files is turned off in Settings → Apty Integration.",
+            ]
+          : [
+              "apty_files_unread",
+              "Apty's published files could not be read for this page. Give the tenant, application and environment to check another environment.",
+            ];
+  return {
+    connection: { ok: false, failure, message },
+    observedNames: [],
+    files: {},
+  };
+}
+
 /**
  * A connected Client that observed none of the named files has no record for
  * this tab's site. A 4.x record is a record: the CDN is 5.x only.
@@ -149,23 +199,33 @@ export function createAptyFiles(readers: AptyFilesReaders) {
   const cdnRuns = new Map<string, { at: number; source: CdnResourceSource }>();
   const answering = new Map<string, { until: number; ok: Promise<boolean> }>();
 
+  async function clientRecord(): Promise<"off" | "optional"> {
+    return readers.clientRecord
+      ? readers.clientRecord().catch(() => "off" as const)
+      : "optional";
+  }
+
   async function cdnFor(
     tab: number | undefined,
     names: readonly string[],
     storedChats = false,
+    conversationId?: string,
   ): Promise<CdnResourceSource | undefined> {
     if (tab === undefined || !readers.cdn) return undefined;
     const allowed = readers.cdnFallback
       ? await readers.cdnFallback().catch(() => true)
       : true;
     if (!allowed) return undefined;
-    const key = `${tab}|${storedChats}|${[...names].sort().join(",")}`;
+    const key = `${tab}|${conversationId ?? ""}|${storedChats}|${[...names].sort().join(",")}`;
     const cached = cdnRuns.get(key);
     if (cached && Date.now() - cached.at < CDN_REUSE_MS) return cached.source;
     for (const [old, run] of cdnRuns) {
       if (Date.now() - run.at >= CDN_REUSE_MS) cdnRuns.delete(old);
     }
-    const source = readers.cdn(tab, names, { storedChats });
+    const source = readers.cdn(tab, names, {
+      storedChats,
+      ...(conversationId ? { conversationId } : {}),
+    });
     cdnRuns.set(key, { at: Date.now(), source });
     return source;
   }
@@ -224,8 +284,12 @@ export function createAptyFiles(readers: AptyFilesReaders) {
   ): Promise<ClientEvidence> {
     const started = Date.now();
     const tab = tabOf(runContext);
-    const id = await clientIdFor(tab, saved, trace);
-    const fromClient = await clientFiles(id, names);
+    const record = await clientRecord();
+    const fromClient: ClientEvidence =
+      record === "optional"
+        ? await clientFiles(await clientIdFor(tab, saved, trace), names)
+        : CLIENT_OFF;
+    if (record === "off" && trace) trace.clientPing ??= "record-off";
     const done = async (evidence: ClientEvidence) => {
       if (trace) trace.filesMs = Date.now() - started;
       if (evidence.playerRelease || !evidence.connection.ok) return evidence;
@@ -237,7 +301,7 @@ export function createAptyFiles(readers: AptyFilesReaders) {
     };
     const empty = fromClient.connection.ok && noRecord(fromClient, names);
     if (fromClient.connection.ok && !empty) return done(fromClient);
-    if (trace && !fromClient.connection.ok) {
+    if (trace && !fromClient.connection.ok && record === "optional") {
       trace.filesConnection = fromClient.connection.failure;
     }
     const captured = tab === undefined ? undefined : readers.capture?.(tab);
@@ -268,15 +332,34 @@ export function createAptyFiles(readers: AptyFilesReaders) {
         });
       }
     }
-    const cdn = await cdnFor(tab, names, storedChats);
-    if (!cdn) return done(fromClient);
-    const fromCdn = await loadEvidenceFrom(cdn, names).catch(() => undefined);
-    if (trace) {
-      const probe = await cdn.probe().catch(() => undefined);
-      if (probe) trace.cdnProbe = probe.ok ? "ok" : probe.reason;
+    const cdn = await cdnFor(
+      tab,
+      names,
+      storedChats,
+      conversationOf(runContext),
+    );
+    if (!cdn) {
+      return done(
+        record === "off"
+          ? ownReadFailed(tab === undefined ? "no-tab" : "off")
+          : fromClient,
+      );
     }
+    const fromCdn = await loadEvidenceFrom(cdn, names).catch(() => undefined);
+    const probe = await cdn.probe().catch(() => undefined);
+    if (trace && probe) trace.cdnProbe = probe.ok ? "ok" : probe.reason;
     if (fromCdn?.connection.ok && !(empty && noRecord(fromCdn, names))) {
-      return done({ ...fromCdn, fromCdn: true });
+      // A source a caller builds may probe with no config.
+      const version = (probe?.ok && probe.config?.version) || "5.x";
+      return done({ ...fromCdn, fromCdn: true, replayVersion: version });
+    }
+    if (record === "off") {
+      const listed = await cdn.listResources().catch(() => undefined);
+      const pageVersion = probe?.ok ? probe.config?.version : undefined;
+      return done({
+        ...ownReadFailed(listed?.ok ? "unread" : (listed?.error ?? "unread")),
+        ...(pageVersion ? { pageVersion } : {}),
+      });
     }
     return done(
       fromClient.connection.ok
@@ -285,7 +368,7 @@ export function createAptyFiles(readers: AptyFilesReaders) {
     );
   }
 
-  return { cdnFor, clientIdFor, files };
+  return { cdnFor, clientIdFor, clientRecord, files };
 }
 
 const RELEASE_REUSE_MS = 30_000;
@@ -359,12 +442,13 @@ export const DEFAULT_APTY_FILES_READERS: AptyFilesReaders = {
         CLIENT_PING_MS,
       )
     ).ok,
-  cdn: (tabId, names, { storedChats }) =>
+  clientRecord: policyClientRecord,
+  cdn: (tabId, names, { storedChats, conversationId }) =>
     createCdnResourceSource({
       page: tabAptyPage(tabId),
       files: names,
       storedChats,
-      policyOrigins: policyContentOrigins,
+      replay: caseReplay(conversationId, tabId).source,
     }),
 };
 

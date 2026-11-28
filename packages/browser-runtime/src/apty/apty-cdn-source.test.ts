@@ -13,16 +13,15 @@ const settings = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 };
 
 import { resetRedactionModeForTests } from "../runtime/redaction-mode";
-import {
-  activeIds,
-  createCdnResourceSource,
-  MAX_CDN_BODY_CHARS,
-  newestChatId,
-} from "./apty-cdn-source";
+import { createCdnResourceSource, newestChatId } from "./apty-cdn-source";
 import { DAPTY_FILES } from "./diagnosis/dapty-conversation";
 import { loadDaptyFrom } from "./diagnosis/dapty-loader";
 import { loadEvidenceFrom } from "./diagnosis/loader";
 import type { AptyPage, AptyPageProbe } from "./probes/tab-page";
+import {
+  createReplaySource,
+  MAX_REPLAY_FILE_BYTES,
+} from "./replay/content-source";
 
 const CDN = "https://client.apty.ai";
 const TENANT = "0f000000-0000-7000-8000-000000000000";
@@ -67,9 +66,15 @@ const STORED = {
   ],
 };
 
+/**
+ * The CDN files, served to the case's replay source (SE flow WP3). The
+ * replay also reads content-config.json for each request's `?timestamp=`;
+ * those reads are answered here and kept out of `requested` and `fetchImpl`,
+ * so the assertions below name the files the check asked for.
+ */
 function cdn(files: Record<string, unknown>) {
   const requested: string[] = [];
-  const fetchImpl = vi.fn(
+  const counted = vi.fn(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       expect(init?.credentials).toBe("omit");
@@ -86,8 +91,35 @@ function cdn(files: Record<string, unknown>) {
         },
       );
     },
-  ) as unknown as typeof fetch;
-  return { fetchImpl, requested };
+  );
+  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) =>
+    /\/content-config\.json(\?|$)/.test(String(input))
+      ? new Response("{}", { status: 200 })
+      : counted(input, init)) as unknown as typeof fetch;
+  const counter = counted as unknown as typeof fetch;
+  servedBy.set(counter, fetchImpl);
+  return { fetchImpl: counter, requested };
+}
+const servedBy = new WeakMap<typeof fetch, typeof fetch>();
+
+/** The source as WP3 builds it: the page, and the case's replay over the same page. */
+function cdnSource(options: {
+  page: AptyPage;
+  files: readonly string[];
+  storedChats?: boolean;
+  fetchImpl: typeof fetch;
+  policyOrigins?: () => Promise<readonly string[]>;
+}) {
+  return createCdnResourceSource({
+    page: options.page,
+    files: options.files,
+    storedChats: options.storedChats,
+    replay: createReplaySource({
+      page: options.page,
+      fetchImpl: servedBy.get(options.fetchImpl) ?? options.fetchImpl,
+      policyOrigins: options.policyOrigins,
+    }),
+  });
 }
 
 function page(
@@ -112,7 +144,9 @@ function page(
 const ENV_FILES = (extra: Record<string, unknown> = {}) => ({
   [`${T}/app-urls.json`]: APP_URLS,
   [`${T}/app-${APP}/app-data.json`]: appData(),
-  [`${T}/app-${APP}/env-${ENV}/workflow.json`]: [{ name: "Export a report" }],
+  [`${T}/app-${APP}/env-${ENV}/workflow.json`]: [
+    { id: "0c05", sourceId: "0c05", name: "Export a report" },
+  ],
   [`${T}/app-${APP}/env-${ENV}/knowledge-content.json`]: [],
   [`${T}/app-${APP}/env-${ENV}/rule.json`]: [],
   ...extra,
@@ -121,18 +155,6 @@ const ENV_FILES = (extra: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   settings.value = { redactionMode: "strict", networkBodyCaptureDenyList: [] };
   resetRedactionModeForTests();
-});
-
-describe("activeIds", () => {
-  it("picks the first application, then its first environment by order, whose pattern matches", () => {
-    expect(activeIds(APP_URLS, PAGE)).toEqual({ appId: APP, envId: ENV });
-    expect(activeIds(APP_URLS, "https://crm.example.com/x")).toEqual({
-      appId: APP,
-      envId: "prod",
-    });
-    expect(activeIds(APP_URLS, "https://other.example.com/")).toBeUndefined();
-    expect(activeIds({ not: "a list" }, PAGE)).toBeUndefined();
-  });
 });
 
 describe("newestChatId", () => {
@@ -153,7 +175,7 @@ describe("newestChatId", () => {
 describe("createCdnResourceSource", () => {
   it("reads the content files at the tenant, application and environment paths the Client uses", async () => {
     const { fetchImpl, requested } = cdn(ENV_FILES());
-    const source = createCdnResourceSource({
+    const source = cdnSource({
       page: page(),
       files: DAPTY_FILES,
       fetchImpl,
@@ -189,7 +211,7 @@ describe("createCdnResourceSource", () => {
       }),
     );
     const tab = page(undefined, "u-7");
-    const source = createCdnResourceSource({
+    const source = cdnSource({
       page: tab,
       files: DAPTY_FILES,
       storedChats: true,
@@ -212,7 +234,7 @@ describe("createCdnResourceSource", () => {
   it("asks nothing of the page and fetches no chat when users are known by an Apty ID only the Client holds", async () => {
     const { fetchImpl, requested } = cdn(ENV_FILES());
     const tab = page();
-    const source = createCdnResourceSource({
+    const source = cdnSource({
       page: tab,
       files: DAPTY_FILES,
       storedChats: true,
@@ -235,7 +257,7 @@ describe("createCdnResourceSource", () => {
     });
     for (const user of [undefined, "../../other-tenant"]) {
       const { fetchImpl, requested } = cdn(files);
-      const source = createCdnResourceSource({
+      const source = cdnSource({
         page: page(undefined, user),
         files: DAPTY_FILES,
         storedChats: true,
@@ -266,7 +288,7 @@ describe("createCdnResourceSource", () => {
     );
 
     const evidence = await loadDaptyFrom(
-      createCdnResourceSource({
+      cdnSource({
         page: page(undefined, "u-7"),
         files: DAPTY_FILES,
         storedChats: true,
@@ -282,7 +304,7 @@ describe("createCdnResourceSource", () => {
     const { fetchImpl, requested } = cdn(
       ENV_FILES({ [`${T}/app-${APP}/env-${ENV}/workflow-0c05.json`]: [] }),
     );
-    const source = createCdnResourceSource({
+    const source = cdnSource({
       page: page(),
       files: ["workflow-0c05.json", "../../other-tenant/rule.json"],
       fetchImpl,
@@ -310,7 +332,7 @@ describe("createCdnResourceSource", () => {
       } as const,
     ]) {
       const { fetchImpl } = cdn({});
-      const source = createCdnResourceSource({
+      const source = cdnSource({
         page: page(probe),
         files: DAPTY_FILES,
         fetchImpl,
@@ -328,11 +350,11 @@ describe("createCdnResourceSource", () => {
           "net::ERR_FAILED",
         ),
         [`${T}/app-${APP}/env-${ENV}/rule.json`]: "x".repeat(
-          MAX_CDN_BODY_CHARS + 1,
+          MAX_REPLAY_FILE_BYTES + 1,
         ),
       }),
     );
-    const source = createCdnResourceSource({
+    const source = cdnSource({
       page: page(),
       files: DAPTY_FILES,
       fetchImpl,
@@ -356,7 +378,7 @@ describe("createCdnResourceSource host gate (AUDIT-CORRECTIONS A1)", () => {
       pageUrl: PAGE,
     };
     const blocked = cdn({});
-    const refusedSource = createCdnResourceSource({
+    const refusedSource = cdnSource({
       page: page({ ok: true, config }),
       files: ["workflow.json"],
       fetchImpl: blocked.fetchImpl,
@@ -371,7 +393,7 @@ describe("createCdnResourceSource host gate (AUDIT-CORRECTIONS A1)", () => {
     expect(blocked.requested).toHaveLength(0);
 
     const listed = cdn({});
-    await createCdnResourceSource({
+    await cdnSource({
       page: page({ ok: true, config }),
       files: ["workflow.json"],
       policyOrigins: async () => ["https://intranet.example"],
@@ -381,10 +403,11 @@ describe("createCdnResourceSource host gate (AUDIT-CORRECTIONS A1)", () => {
   });
 });
 
-describe("createCdnResourceSource and a 4.x player (WP2)", () => {
-  it("reads nothing for a 4.x player the probe finds, and still reports it on the page", async () => {
-    const requests = cdn({});
-    const source = createCdnResourceSource({
+describe("createCdnResourceSource and a 4.x player (WP3)", () => {
+  it("reads a 4.x player's files through the replay, at the environment the page's app-urls match", async () => {
+    const T4 = "https://cdn.apty.io/tenant-yA87eWGa";
+    const requests = cdn({ [`${T4}/app-9/env-1/flow.json`]: [] });
+    const source = cdnSource({
       page: page({
         ok: true,
         config: {
@@ -393,16 +416,21 @@ describe("createCdnResourceSource and a 4.x player (WP2)", () => {
           contentURL: "https://cdn.apty.io",
           tenantId: "yA87eWGa",
           pageUrl: PAGE,
+          appUrls: [
+            {
+              id: 9,
+              environments: { 1: { url: "https://uat.crm.example.com/*" } },
+            },
+          ],
         },
       }),
       files: ["flow.json"],
       fetchImpl: requests.fetchImpl,
     });
-    expect(await source.listResources()).toMatchObject({
-      ok: false,
-      error: "four-x-player",
-    });
-    expect(requests.requested).toHaveLength(0);
+    expect(await source.listResources()).toMatchObject({ ok: true });
+    expect(requests.requested.map((u) => u.replace(/\?.*$/, ""))).toContain(
+      `${T4}/app-9/env-1/flow.json`,
+    );
     expect(await source.probe()).toMatchObject({
       ok: true,
       config: { version: "4.x" },

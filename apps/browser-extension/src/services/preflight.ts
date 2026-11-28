@@ -23,6 +23,7 @@ import {
   kbPackNeedsRebuild,
   kbPackSources,
   type OrgPolicyState,
+  policyOf,
   type ToolCallingSupport,
 } from "@apty/agent-core";
 import { CHECK_PACK_FILES } from "@apty/browser-runtime/apty/diagnosis/pack-files";
@@ -296,11 +297,13 @@ const CLIENT_FIXES: Record<
   timeout: "preflight.checks.aptyClient.fixTimeout",
   send_failed: "preflight.checks.aptyClient.fixSendFailed",
   malformed_response: "preflight.checks.aptyClient.fixMalformed",
+  record_off: "preflight.checks.aptyClient.recordOffFix",
 };
 
 async function aptyClientCheck(
   deps: PreflightDeps,
   agentId: string,
+  policy: OrgPolicyState,
   t: Translate,
 ): Promise<{ check: PreflightCheck; urls?: string[] }> {
   const base = {
@@ -308,6 +311,16 @@ async function aptyClientCheck(
     label: t("preflight.checks.aptyClient.label"),
     section: "apty-client",
   };
+  if ((policyOf(policy)?.aptyClientRecord ?? "off") === "off") {
+    return {
+      check: {
+        ...base,
+        status: "info",
+        detail: t("preflight.checks.aptyClient.recordOff"),
+        fix: t("preflight.checks.aptyClient.recordOffFix"),
+      },
+    };
+  }
   const id = await deps.clientId();
   if (!id) {
     return {
@@ -425,11 +438,11 @@ export async function runPreflight(
   const tab = await deps.pageTab();
   const frames = tab ? await deps.frames(tab.id) : null;
 
-  const client = await aptyClientCheck(deps, agentId, t);
   const policy: OrgPolicyState = await deps.orgPolicy().catch(() => ({
     kind: "invalid",
     reason: "the policy could not be read",
   }));
+  const client = await aptyClientCheck(deps, agentId, policy, t);
   const checks: PreflightCheck[] = [
     orgPolicyCheck(policy, t),
     aiDestinationCheck(policy, settings, t),

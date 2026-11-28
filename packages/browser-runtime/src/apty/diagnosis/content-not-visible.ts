@@ -15,6 +15,7 @@
 import { diagnoseContentNotVisible4x } from "./content-not-visible-4x.js";
 import { languageName } from "./languages.js";
 import {
+  connectionProblem,
   FILE_PROBLEMS,
   fileOf,
   fileParams,
@@ -683,8 +684,8 @@ export function diagnoseContentNotVisible(
         "data",
         "fail",
         "CNV-00",
-        "clientUnreachable",
-        `Could not reach the Apty Client: ${message}`,
+        connectionProblem({ failure, message }).reason,
+        connectionProblem({ failure, message }).detail,
         { message, failure },
       ),
       "fixConnection",

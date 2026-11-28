@@ -35,7 +35,8 @@ export type ClientPing =
   | "answered"
   | "silent"
   | "not-on-page"
-  | "no-tab";
+  | "no-tab"
+  | "record-off";
 
 interface DaptySourceAttempt {
   source: DaptySource | "widget-chat";

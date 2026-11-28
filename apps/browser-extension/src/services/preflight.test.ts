@@ -45,7 +45,12 @@ function deps(overrides: Partial<PreflightDeps> = {}): PreflightDeps {
     knowledgeBase: async () => [PACK_INFO],
     orgPolicy: async () => ({
       kind: "active",
-      policy: { kbToModel: "approved", allowedProviders: ["openai"] },
+      // The Client checks below need the record allowed (SE flow WP3).
+      policy: {
+        kbToModel: "approved",
+        allowedProviders: ["openai"],
+        aptyClientRecord: "optional",
+      },
     }),
     kbEgress: async () => ({
       decision: { allowed: true, reason: "approved" },
@@ -144,6 +149,27 @@ describe("runPreflight: the organization policy rows (KB-RAG K22)", () => {
         })
       ).detail,
     ).toMatch(/^Demo packs only/);
+  });
+});
+
+describe("runPreflight: the Apty Client with its record off (SE flow WP3)", () => {
+  it("says the Client is not used, and asks it nothing", async () => {
+    const clientId = vi.fn(async () => "a".repeat(32));
+    const clientStatus = vi.fn();
+    const checks = await runPreflight(
+      deps({
+        orgPolicy: async () => ({ kind: "active", policy: {} }),
+        clientId,
+        clientStatus,
+      }),
+    );
+
+    expect(checks.find((c) => c.id === "apty-client")).toMatchObject({
+      status: "info",
+      detail: "Not used: the Agent reads Apty's published files itself.",
+    });
+    expect(clientId).not.toHaveBeenCalled();
+    expect(clientStatus).not.toHaveBeenCalled();
   });
 });
 

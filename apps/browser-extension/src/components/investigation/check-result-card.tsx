@@ -427,6 +427,9 @@ const FAILURE_KEY: Record<string, TranslationKey> = {
   no_page: "checkPack.failure.no_page",
   audit_error: "checkPack.failure.audit_error",
   no_frame_answered: "checkPack.failure.no_frame_answered",
+  no_apty_on_page: "checkPack.failure.no_apty_on_page",
+  content_host_not_allowed: "checkPack.failure.content_host_not_allowed",
+  apty_files_unread: "checkPack.failure.apty_files_unread",
 };
 
 /**

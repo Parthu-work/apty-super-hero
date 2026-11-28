@@ -18,6 +18,7 @@ import type { StoredElementTarget } from "@apty/dom-snapshot";
 import { isValueDynamic } from "@apty/dom-snapshot";
 import type { ElementProbe, FrameProbe } from "../element-probe.js";
 import {
+  connectionProblem,
   FILE_PROBLEMS,
   fileOf,
   fileParams,
@@ -848,8 +849,8 @@ export async function diagnoseElementNotFound(
         "data",
         "fail",
         "SEL-00",
-        "clientUnreachable",
-        `Could not reach the Apty Client: ${message}`,
+        connectionProblem({ failure, message }).reason,
+        connectionProblem({ failure, message }).detail,
         { message, failure },
       ),
       "no_data",

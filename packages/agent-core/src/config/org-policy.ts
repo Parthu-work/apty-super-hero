@@ -29,6 +29,12 @@ export interface OrgPolicy {
   allowedModels?: string[];
   /** Apty content hosts the Agent may read published files from besides the page's own content URL (replay); normalized origins. */
   aptyContentOrigins?: string[];
+  /**
+   * SE flow WP3 (D-CLIENT): whether the Agent may read the Apty Client's
+   * record. `off` (the default): the Client is never contacted and its ID
+   * screens are hidden; `optional`: the record is read first, as before.
+   */
+  aptyClientRecord?: "off" | "optional";
   preset?: OrgPolicyPreset;
   redactionFloor?: Exclude<RedactionModeSetting, "off">;
   allowCustomModels?: boolean;
@@ -414,6 +420,12 @@ export function parseOrgPolicy(
       case "allowManualPackImport":
         if (typeof value !== "boolean") return fail(`${key} must be a boolean`);
         policy.allowManualPackImport = value;
+        break;
+      case "aptyClientRecord":
+        if (value !== "off" && value !== "optional") {
+          return fail('aptyClientRecord must be "off" or "optional"');
+        }
+        policy.aptyClientRecord = value;
         break;
       case "maxPackAgeDays":
         if (

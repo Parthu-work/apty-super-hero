@@ -25,6 +25,8 @@ import {
   startPageServer,
   startServer,
   tempDir,
+  unpackedExtensionId,
+  waitForWorker,
 } from "./harness.mjs";
 import { ensurePolicyBuild, setTestPolicy } from "./policy-build.mjs";
 
@@ -83,6 +85,7 @@ function writeUnpatchedClient(dir, contentURL, { answersEmpty = false } = {}) {
       manifest_version: 3,
       name: "Apty Client E2E (unpatched)",
       version: "1.0.0",
+      permissions: ["storage"],
       background: { service_worker: "background.js" },
       content_scripts: [{ matches: ["<all_urls>"], js: ["content.js"] }],
       web_accessible_resources: [
@@ -101,10 +104,17 @@ script.src = chrome.runtime.getURL("window-script.js");
   writeFileSync(join(dir, "window-script.js"), "void 0;\n");
   // Like the 5.x Client's IPC receiver (chrome-background-transport.ts): it
   // takes every external message and never answers one it does not know.
+  // Each message is logged, so a test can say whether and when the Agent
+  // asked (SE flow WP3).
+  const log = `const logged = (message) => chrome.storage.local.get("received").then(({ received = [] }) =>
+  chrome.storage.local.set({ received: [...received, { type: message?.type, at: Date.now() }] }));
+`;
   writeFileSync(
     join(dir, "background.js"),
-    answersEmpty
-      ? `chrome.runtime.onMessageExternal.addListener((message, _sender, sendResponse) => {
+    log +
+      (answersEmpty
+        ? `chrome.runtime.onMessageExternal.addListener((message, _sender, sendResponse) => {
+  void logged(message);
   if (message?.type === "apty-debug-agent:get-service-worker-status") {
     sendResponse({ running: true, lastActivity: Date.now() });
     return true;
@@ -116,7 +126,7 @@ script.src = chrome.runtime.getURL("window-script.js");
   return false;
 });
 `
-      : "chrome.runtime.onMessageExternal.addListener(() => true);\n",
+        : "chrome.runtime.onMessageExternal.addListener((message) => { void logged(message); return true; });\n"),
   );
   writeFileSync(
     join(dir, "player-config.json"),
@@ -127,6 +137,8 @@ script.src = chrome.runtime.getURL("window-script.js");
 
 let browser;
 let emptyClientBrowser;
+let clientId;
+let emptyClientId;
 let model;
 let site;
 let cdn;
@@ -160,6 +172,8 @@ before(async () => {
   const app = `${tenant}/app-${APP}`;
   const routes = {
     [`${tenant}/app-urls.json`]: JSON.stringify(appUrls),
+    // Published by every tenant; the replay reads it for each file's ?timestamp=.
+    [`${tenant}/content-config.json`]: JSON.stringify({}),
     [`${app}/app-data.json`]: JSON.stringify(appData),
     [`${app}/users/u-7/widget-chat/chat-list.json`]: JSON.stringify({
       chats: [{ id: CHAT_ID, name: "Reports", lastUpdate: "2026-10-31" }],
@@ -175,7 +189,7 @@ before(async () => {
   };
   cdn = await startServer((req, res) => {
     const path = new URL(req.url, "http://x").pathname;
-    served.push({ path, cookie: req.headers.cookie });
+    served.push({ path, cookie: req.headers.cookie, at: Date.now() });
     if (routes[path] === undefined) {
       res.writeHead(404).end();
       return;
@@ -187,6 +201,7 @@ before(async () => {
     join(tempDir("apty-e2e-dapty-cdn-"), "client"),
     cdn.origin,
   );
+  clientId = unpackedExtensionId(clientDir);
   // The fake content host is on loopback, so the policy must list it (A1).
   const policy = { aptyContentOrigins: [cdn.origin] };
   browser = await launchBrowser({
@@ -199,11 +214,16 @@ before(async () => {
     cdn.origin,
     { answersEmpty: true },
   );
+  emptyClientId = unpackedExtensionId(emptyClientDir);
   emptyClientBrowser = await launchBrowser({
     extensionDir: ensurePolicyBuild(),
     extraExtensions: [emptyClientDir],
   });
-  await setTestPolicy(emptyClientBrowser, policy);
+  // This browser covers a connected Client, whose record the policy must allow (SE flow WP3).
+  await setTestPolicy(emptyClientBrowser, {
+    ...policy,
+    aptyClientRecord: "optional",
+  });
 });
 
 after(async () => {
@@ -213,6 +233,17 @@ after(async () => {
   site?.close();
   cdn?.close();
 });
+
+/** The external messages a fake Client received, oldest first. */
+async function received(target, id) {
+  const worker = await waitForWorker(target.context, (url) =>
+    url.startsWith(`chrome-extension://${id}/`),
+  );
+  return worker.evaluate(async () => {
+    const { received = [] } = await chrome.storage.local.get("received");
+    return received;
+  });
+}
 
 describe("checks with an unpatched Apty Client", () => {
   it("finds the Client from the page, reads the stored chat and content files from the CDN, and checks each suggestion by id", async () => {
@@ -293,7 +324,8 @@ describe("checks with an unpatched Apty Client", () => {
     assert.equal(typeof bundle.versions.agent, "string");
     assert.ok("commit" in bundle.versions && "chrome" in bundle.versions);
     assert.equal(bundle.evidence.answeredBy, "cdn");
-    assert.equal(bundle.evidence.clientPing, "silent");
+    // With aptyClientRecord absent the Client is never pinged (SE flow WP3; recorded in PHASE-1-REVIEW).
+    assert.equal(bundle.evidence.clientPing, "record-off");
     assert.equal(bundle.evidence.storedChat, "read");
     assert.equal(bundle.evidence.storedChatFile.messages, 2);
     assert.ok(
@@ -350,6 +382,11 @@ describe("checks with an unpatched Apty Client", () => {
       !/No Apty Client extension ID is saved/.test(text),
       "the check did not stop at the missing Client ID",
     );
+    assert.deepEqual(
+      await received(browser, clientId),
+      [],
+      "with aptyClientRecord absent, the Agent never messaged the Client (SE flow WP3)",
+    );
     assert.equal(model.requests.length, before, "the model was not asked");
     assert.ok(tookMs < 6_000, `the check finished quickly (${tookMs} ms)`);
     assert.ok(
@@ -361,7 +398,7 @@ describe("checks with an unpatched Apty Client", () => {
     await app.close();
   });
 
-  it("reads nothing from the content CDN with Settings' content CDN switch off, and says the Client gave nothing", async () => {
+  it("reads nothing from the content CDN with Settings' content CDN switch off, and says why nothing was read", async () => {
     const app = await browser.context.newPage();
     await app.goto(`${site.origin}/app.html`);
     await app.waitForFunction(() =>
@@ -380,8 +417,13 @@ describe("checks with an unpatched Apty Client", () => {
     });
     await card.waitFor({ timeout: 30_000 });
     await openVerdictDetails(card);
+    // With the Client record off the Agent never reads a Client ID, so the
+    // reason is the switch itself (SE flow WP3; recorded in PHASE-1-REVIEW).
     await card
-      .getByText("No Apty Client extension ID is saved", { exact: false })
+      .getByText(
+        "reading Apty's published files is turned off in Settings → Apty Integration",
+        { exact: false },
+      )
       .first()
       .waitFor();
     const text = await card.textContent();
@@ -431,6 +473,18 @@ describe("a connected Apty Client with nothing for the tab (KB-RAG K29, B4)", ()
     assert.ok(
       !text.includes("did not report loading app-urls.json"),
       "the check did not stop at the empty Client",
+    );
+    const asked = await received(emptyClientBrowser, emptyClientId);
+    const listed = asked.find(
+      (m) => m.type === "apty-debug-agent:list-observed-resources",
+    );
+    assert.ok(listed, "with aptyClientRecord optional, the Client was asked");
+    const firstCdn = served
+      .slice(requestsBefore)
+      .find((r) => r.path.endsWith(`/env-${ENV}/segment.json`));
+    assert.ok(
+      firstCdn && listed.at <= firstCdn.at,
+      "the Client's record was asked for before the CDN was read",
     );
     assert.ok(!/service worker/i.test(text), "no service-worker HAR route");
     assert.ok(

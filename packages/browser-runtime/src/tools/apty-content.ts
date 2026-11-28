@@ -213,59 +213,80 @@ export const fetchAptyFileTool = tool({
         "Ask the host again instead of the copy fetched earlier in this case.",
       ),
   }),
-  execute: async ({ file, workflowId, userId, chatId, fresh }, context) => {
-    const run = runOf(context);
-    recordToolCall(run?.conversationId, "fetch_apty_file", { file });
-    const found = await contextFor(context);
-    if (!found.ok)
-      return { ok: false, file, failure: found.failure, detail: found.detail };
-    const result = await found.replay.source.fetchFile(
-      found.context,
-      file,
-      {
-        ...(workflowId ? { workflowId } : {}),
-        ...(userId ? { userId } : {}),
-        ...(chatId ? { chatId } : {}),
-      },
-      { fresh },
-    );
-    if (!result.ok) return failureOut(result);
-    const evidence = recordEvidence({
-      conversationId: run?.conversationId,
-      source: "network",
-      type: "network-response",
-      timestamp: result.fetchedAt,
-      tabId: null,
-      scope: "shared",
-      requestId: `replay:${result.path}`,
-      url: `${found.context.contentURL}/${result.path}`,
-      data: {
-        replay: true,
-        resourceName: file,
-        status: result.httpStatus,
-        mimeType: "application/json",
-        isBinary: false,
-        body: result.text,
-      },
-    });
-    const summarized = summarizeJsonBody(result.text, MAX_INLINE_BODY_CHARS);
-    return {
-      ok: true,
-      file,
-      source: "published file, fetched by the Agent",
-      httpStatus: result.httpStatus,
-      fetchedAt: new Date(result.fetchedAt).toISOString(),
-      fromCache: result.fromCache,
-      ...describe(found.context),
-      response: {
-        evidenceId: evidence.evidenceId,
-        json: summarized?.summary,
-        bodyPreview:
-          summarized?.preview ?? result.text.slice(0, MAX_INLINE_BODY_CHARS),
-      },
-    };
-  },
+  execute: (input, context) => fetchAptyFileFor(input, context),
 });
+
+/**
+ * `fetch_apty_file`'s answer; also what `inspect_extension_network` answers
+ * when the Apty Client is not used (SE flow WP3).
+ */
+export async function fetchAptyFileFor(
+  {
+    file,
+    workflowId,
+    userId,
+    chatId,
+    fresh = false,
+  }: {
+    file: string;
+    workflowId?: string;
+    userId?: string;
+    chatId?: string;
+    fresh?: boolean;
+  },
+  context: unknown,
+) {
+  const run = runOf(context);
+  recordToolCall(run?.conversationId, "fetch_apty_file", { file });
+  const found = await contextFor(context);
+  if (!found.ok)
+    return { ok: false, file, failure: found.failure, detail: found.detail };
+  const result = await found.replay.source.fetchFile(
+    found.context,
+    file,
+    {
+      ...(workflowId ? { workflowId } : {}),
+      ...(userId ? { userId } : {}),
+      ...(chatId ? { chatId } : {}),
+    },
+    { fresh },
+  );
+  if (!result.ok) return failureOut(result);
+  const evidence = recordEvidence({
+    conversationId: run?.conversationId,
+    source: "network",
+    type: "network-response",
+    timestamp: result.fetchedAt,
+    tabId: null,
+    scope: "shared",
+    requestId: `replay:${result.path}`,
+    url: `${found.context.contentURL}/${result.path}`,
+    data: {
+      replay: true,
+      resourceName: file,
+      status: result.httpStatus,
+      mimeType: "application/json",
+      isBinary: false,
+      body: result.text,
+    },
+  });
+  const summarized = summarizeJsonBody(result.text, MAX_INLINE_BODY_CHARS);
+  return {
+    ok: true,
+    file,
+    source: "published file, fetched by the Agent",
+    httpStatus: result.httpStatus,
+    fetchedAt: new Date(result.fetchedAt).toISOString(),
+    fromCache: result.fromCache,
+    ...describe(found.context),
+    response: {
+      evidenceId: evidence.evidenceId,
+      json: summarized?.summary,
+      bodyPreview:
+        summarized?.preview ?? result.text.slice(0, MAX_INLINE_BODY_CHARS),
+    },
+  };
+}
 
 export const aptyContentTools = [
   resolveAptyContextTool,

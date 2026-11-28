@@ -59,12 +59,15 @@ function ToolDisplay(props: ToolDisplaySlotProps) {
   return <DefaultToolDisplay {...props} />;
 }
 
-/** Under a completed inspect_extension_network call: the full response viewer. */
+/** Tools whose result records a response body. */
+const BODY_TOOLS: ReadonlySet<string> = new Set([
+  "inspect_extension_network",
+  "fetch_apty_file",
+]);
+
+/** Under a completed file read: the full response viewer. */
 export function AptyToolFooter({ tool }: ToolDisplaySlotProps) {
-  if (
-    tool.toolName !== "inspect_extension_network" ||
-    tool.state !== "completed"
-  ) {
+  if (!BODY_TOOLS.has(tool.toolName) || tool.state !== "completed") {
     return null;
   }
   const evidenceId = evidenceIdOf(tool.output);

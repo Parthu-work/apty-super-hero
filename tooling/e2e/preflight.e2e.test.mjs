@@ -10,13 +10,13 @@ import { after, before, describe, it } from "node:test";
 import {
   AGENT_EXTENSION_ID,
   extensionPage,
-  launchBrowser,
   startMockModel,
   startPageServer,
   tempDir,
   unpackedExtensionId,
   writeFakeClient,
 } from "./harness.mjs";
+import { launchWithClientRecord, setTestPolicy } from "./policy-build.mjs";
 
 const base = tempDir("apty-e2e-preflight-");
 const clients = Object.fromEntries(
@@ -52,7 +52,7 @@ before(async () => {
       '<title>App</title><main><h1>Orders</h1><iframe src="/inner.html"></iframe></main>',
     "/inner.html": "<p>inner frame</p>",
   });
-  browser = await launchBrowser({
+  browser = await launchWithClientRecord({
     extraExtensions: Object.values(clients).map((c) => c.dir),
   });
 });
@@ -106,6 +106,8 @@ describe("preflight (C2)", () => {
     await store({ apty_settings: SETTINGS() });
     await useClient("working");
     await openApp();
+    // No policy at all, as K22 wants; then the Client is not used (SE flow WP3).
+    await setTestPolicy(browser, {});
 
     const { options, checks } = await runChecks();
 
@@ -119,14 +121,14 @@ describe("preflight (C2)", () => {
         "ai-destination": "info",
         "kb-to-ai": "info",
         "ai-provider": "pass",
-        "apty-client": "pass",
+        "apty-client": "info",
         "agent-id": "pass",
         "bound-tab": "pass",
         "console-bridge": "pass",
         clipboard: "pass",
         "storage-access": "pass",
         "data-handling": "pass",
-        "check-files": "pass",
+        // check-files (C5) checks the URLs the Client reported, so it shows only when the Client is read.
         "knowledge-base": "info",
       },
       JSON.stringify(checks, null, 1),
@@ -142,8 +144,19 @@ describe("preflight (C2)", () => {
       /custom, http:\/\/127\.0\.0\.1:\d+, mock-model: no policy restricts it/,
     );
     assert.match(checks["agent-id"].text, new RegExp(AGENT_EXTENSION_ID));
+    assert.match(
+      checks["apty-client"].text,
+      /Not used: the Agent reads Apty's published files itself/,
+    );
     await options.getByText("All checks passed.").waitFor();
     await options.close();
+
+    // The working Client passes once the policy lets the Agent read it.
+    await setTestPolicy(browser, { aptyClientRecord: "optional" });
+    const again = await runChecks();
+    assert.equal(again.checks["apty-client"].status, "pass");
+    assert.equal(again.checks["check-files"].status, "pass");
+    await again.options.close();
   });
 
   it("without an API key: the AI provider check says where to add one", async () => {

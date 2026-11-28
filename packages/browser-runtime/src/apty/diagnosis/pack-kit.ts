@@ -209,10 +209,37 @@ export function playerVersionOf(
   if (evidence.fromCdn) return evidence.replayVersion ?? "5.x";
   const five = evidence.observedNames.some(isFiveX);
   const four = evidence.observedNames.some(isFourX);
-  if (five === four) return "unknown";
+  if (five === four) return evidence.pageVersion ?? "unknown";
   return five ? "5.x" : "4.x";
 }
 
 export function looks4x(evidence: ClientEvidence): boolean {
   return playerVersionOf(evidence) === "4.x";
+}
+
+/**
+ * Connection failures of the Agent's own read of Apty's files (SE flow
+ * WP3), as opposed to the Apty Client's: with the Client record off, the
+ * Agent never contacts the Client, so a failure names the page or the host.
+ */
+export const OWN_READ_FAILURES: ReadonlySet<string> = new Set([
+  "no_apty_on_page",
+  "content_host_not_allowed",
+  "apty_files_unread",
+]);
+
+/** The data gate's reason and text for a failed connection. */
+export function connectionProblem(connection: {
+  failure: string;
+  message: string;
+}): { reason: "clientUnreachable" | "aptyDataUnread"; detail: string } {
+  return OWN_READ_FAILURES.has(connection.failure)
+    ? {
+        reason: "aptyDataUnread",
+        detail: `Could not read Apty's data: ${connection.message}`,
+      }
+    : {
+        reason: "clientUnreachable",
+        detail: `Could not reach the Apty Client: ${connection.message}`,
+      };
 }

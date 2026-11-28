@@ -1,4 +1,10 @@
 {
+  "aptyContentHosts": {
+    "title": "Apty content hosts",
+    "description": "The Agent reads Apty's published files itself, only from the content host of the page's player on *.apty.ai (5.x) or *.apty.io (4.x), and from the hosts your organization's policy adds (aptyContentOrigins). IT manages this list.",
+    "listLabel": "Content hosts the policy adds",
+    "none": "No content host is added by the policy."
+  },
   "common": {
     "title": "AI Chat",
     "settings": "Settings",
@@ -82,9 +88,9 @@
     "extensionSubtitle": "Configure your Apty Agent extension",
     "aptyIntegration": "Connection",
     "aptyCdn": {
-      "title": "Apty Client: content CDN",
-      "label": "When the Apty Client doesn't answer, read the same public files it reads from Apty's content CDN",
-      "help": "The checks then read the content files (app-urls.json, app-data.json, workflow.json and the others a check names) and, when the page holds the user's ID, the user's stored Ask Dapty chat, from the content URL the Apty Client's own configuration names. No credentials are sent, and every file goes through the body deny list and redaction. Off: only the Apty Client's own record is read, and a check says why when the Client doesn't answer."
+      "title": "The Agent reads Apty's published files itself",
+      "label": "Read Apty's published files for the page",
+      "help": "The checks read the content files a check names (app-urls.json, app-data.json, workflow.json and the others) and, when the page holds the user's ID, the user's stored Ask Dapty chat, with the same GET requests the Apty player makes, from the player's own content host or one your organization's policy adds. No credentials are sent, nothing is written, and every file goes through the body deny list and redaction. Off: the checks read only what the page's network capture shows, and say what they could not read."
     },
     "languageHint": "Choose your preferred language",
     "themeHint": "Choose your preferred theme",
@@ -1177,6 +1183,8 @@
       },
       "aptyClient": {
         "label": "Apty Client",
+        "recordOff": "Not used: the Agent reads Apty's published files itself.",
+        "recordOffFix": "Only if your organization needs the Client's own record, IT sets aptyClientRecord to \"optional\" in the policy.",
         "notConnected": "No Apty Client is connected.",
         "notConnectedFix": "Open Settings → Apty Integration, click Detect (or paste the Client's extension ID) and click Connect.",
         "notInstalled": "No enabled extension has the ID {{id}}.",
@@ -2071,6 +2079,7 @@
     "reason": {
       "filesRead": "{{file}} read, {{count}} entries",
       "clientUnreachable": "Could not reach the Apty Client: {{failureText}}",
+      "aptyDataUnread": "Could not read Apty's published files: {{failureText}}",
       "notObserved": "The Apty Client did not report loading {{file}}",
       "emptyList": "{{file}} loaded but is an empty list",
       "httpError": "{{file}} failed to load (HTTP {{httpStatus}})",
@@ -2553,6 +2562,9 @@
       "no_page": "No web page is open in this tab, so it was not audited.",
       "audit_error": "DOM Health could not audit this page.",
       "no_frame_answered": "No frame of this page answered, so nothing was audited.",
+      "no_apty_on_page": "this page doesn't show Apty. Give the tenant, application and environment, or open a page where Apty runs.",
+      "content_host_not_allowed": "Apty's content host isn't allowed by your organization's policy (IT adds it to aptyContentOrigins).",
+      "apty_files_unread": "Apty's published files could not be read for this page.",
       "other": "it could not be read"
     },
     "causes": "Causes",
@@ -2878,6 +2890,7 @@
       "kb-4.x": "KB pack for Apty 4.x",
       "kb-5.x": "KB pack for Apty 5.x",
       "ai": "AI model",
+      "apty": "Apty on this page",
       "client": "Apty Client",
       "policy": "Organization policy"
     },
@@ -2899,6 +2912,9 @@
       "clientConnected": "Connected and answering.",
       "clientNotAnswering": "Set up, but not answering.",
       "clientNotSet": "Not connected yet.",
+      "aptyFoundExtension": "Apty found on this page: {{version}}, Extension mode",
+      "aptyFoundInjected": "Apty found on this page: {{version}}, Injected mode",
+      "aptyNone": "No Apty on this page: the Agent will ask for IDs when needed",
       "policyActive": "Set by your organization.",
       "policyNone": "No organization policy: the defaults apply.",
       "policyInvalid": "Your organization's policy cannot be used; ask IT."

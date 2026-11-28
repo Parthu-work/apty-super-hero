@@ -16,36 +16,60 @@
       "title": "Allowed AI providers",
       "description": "Provider keys the user may choose, for example \"azure\". Absent: any provider.",
       "type": "array",
-      "items": { "type": "string" }
+      "items": {
+        "type": "string"
+      }
     },
     "allowedOrigins": {
       "title": "Allowed AI origins",
       "description": "Base URL origins, https only (http only for a loopback host), no path. Absent: any origin.",
       "type": "array",
-      "items": { "type": "string" }
+      "items": {
+        "type": "string"
+      }
     },
     "aptyContentOrigins": {
       "title": "Apty content hosts",
       "description": "Origins of Apty content hosts the Agent may read published content files from, besides Apty's own content domains (https://*.apty.ai for 5.x, https://*.apty.io for 4.x). Any other host the page names, a self-hosted or on-premises one included, is read only when listed here. https only (http only for a loopback host), no path.",
       "type": "array",
-      "items": { "type": "string" }
+      "items": {
+        "type": "string"
+      }
+    },
+    "aptyClientRecord": {
+      "title": "Apty Client record",
+      "description": "Whether the Agent may read the Apty Client extension's record of content files and logs. \"off\" (the default): the Client is never contacted and its ID settings are hidden; the Agent reads Apty's published files itself. \"optional\": the Client's record is read first, as in earlier versions.",
+      "type": "string",
+      "enum": ["off", "optional"]
     },
     "allowedModels": {
       "title": "Allowed model ids",
       "description": "Model ids the user may use. Absent: any model at an allowed origin.",
       "type": "array",
-      "items": { "type": "string" }
+      "items": {
+        "type": "string"
+      }
     },
     "preset": {
       "title": "Preset AI settings",
       "description": "Values written into the user's settings and locked. A token set here is visible to the user in chrome://policy.",
       "type": "object",
       "properties": {
-        "aiProvider": { "type": "string" },
-        "aiHost": { "type": "string" },
-        "aiModel": { "type": "string" },
-        "aiToken": { "type": "string" },
-        "aiWorkspaceId": { "type": "string" }
+        "aiProvider": {
+          "type": "string"
+        },
+        "aiHost": {
+          "type": "string"
+        },
+        "aiModel": {
+          "type": "string"
+        },
+        "aiToken": {
+          "type": "string"
+        },
+        "aiWorkspaceId": {
+          "type": "string"
+        }
       }
     },
     "redactionFloor": {
@@ -78,9 +102,15 @@
       "items": {
         "type": "object",
         "properties": {
-          "keyId": { "type": "string" },
-          "spki": { "type": "string" },
-          "name": { "type": "string" }
+          "keyId": {
+            "type": "string"
+          },
+          "spki": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
         }
       }
     },
@@ -88,7 +118,9 @@
       "title": "Revoked KB pack key ids",
       "description": "Key ids never trusted, built-in ones included.",
       "type": "array",
-      "items": { "type": "string" }
+      "items": {
+        "type": "string"
+      }
     },
     "allowUnsignedPacks": {
       "title": "Use unsigned KB packs",
@@ -107,9 +139,15 @@
       "description": "KB-RAG K26 (D-DEL1). An object of \"4.x\", \"5.x\" or \"common\" to an https URL (no user info, no fragment, at most 2,048 characters). The extension fetches each with the user's own session and keeps it current. Absent: manual import only.",
       "type": "object",
       "properties": {
-        "4.x": { "type": "string" },
-        "5.x": { "type": "string" },
-        "common": { "type": "string" }
+        "4.x": {
+          "type": "string"
+        },
+        "5.x": {
+          "type": "string"
+        },
+        "common": {
+          "type": "string"
+        }
       }
     },
     "kbPackCheckHours": {

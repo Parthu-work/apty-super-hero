@@ -14,6 +14,9 @@ const listener = { addListener: () => {} };
 const { createFileFetchResponder, routeFileRequest } = await import(
   "./file-fetch-responder.js"
 );
+const { setOrgPolicySource } = await import("../runtime/org-policy.js");
+const policyWith = (policy: Record<string, unknown>) =>
+  setOrgPolicySource({ read: async () => policy, watch: () => () => {} });
 
 describe("routeFileRequest", () => {
   it("takes a message that only asks for one file", () => {
@@ -83,6 +86,8 @@ describe("createFileFetchResponder", () => {
   });
 
   it("uses the registered tool, which names a missing Client instead of guessing one", async () => {
+    // The Client path runs only when the policy allows its record (SE flow WP3).
+    policyWith({ aptyClientRecord: "optional" });
     const answer = await createFileFetchResponder()("get config.json", {
       runContext: { conversationId: "s-2" },
     });
@@ -91,6 +96,19 @@ describe("createFileFetchResponder", () => {
       found: false,
       status: "not_connected",
       resourceQuery: "config.json",
+    });
+    expect(chrome.runtime.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("answers from the Agent's own read of the published file by default (SE flow WP3)", async () => {
+    policyWith({});
+    const answer = await createFileFetchResponder()("get segment.json", {
+      runContext: { conversationId: "s-3" },
+    });
+
+    expect(answer?.result).toMatchObject({
+      answeredBy: "fetch_apty_file",
+      file: "segment.json",
     });
     expect(chrome.runtime.sendMessage).not.toHaveBeenCalled();
   });

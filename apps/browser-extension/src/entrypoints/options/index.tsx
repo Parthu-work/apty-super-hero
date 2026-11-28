@@ -38,7 +38,8 @@ import { kbSyncRecords, requestKbPackCheck } from "../../services/kb-pack-sync";
 import { fetchModelList } from "../../services/model-list";
 import { installOrgPolicySource } from "../../services/org-policy";
 import { ApprovalGrantsPanel } from "./approval-grants-panel";
-import { AptyClientPanel, AptyStudioPanel } from "./apty-client-panel";
+import { AptyStudioPanel } from "./apty-client-panel";
+import { AptySections } from "./apty-sections";
 import { McpBridgePanel } from "./mcp-bridge-panel";
 import { PermissionsPanel } from "./permissions-panel";
 import { PreflightPanel } from "./preflight-panel";
@@ -229,7 +230,7 @@ function OptionsPageContent() {
       connectionContent={
         <div className="space-y-6">
           <PreflightPanel requestReports={requestReports} />
-          <AptyClientPanel />
+          <AptySections />
           <AptyStudioPanel />
           <McpBridgePanel />
         </div>

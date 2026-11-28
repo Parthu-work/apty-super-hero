@@ -4,6 +4,7 @@
  * and handshake, so one code path serves both; only names and where the
  * extension ID is stored differ.
  */
+import { CLIENT_RECORD_OFF_MESSAGE } from "./client-record.js";
 import type { AptyIntegrationConfig } from "./config.js";
 import type { ExternalMessageFailure } from "./external-messaging.js";
 
@@ -50,7 +51,7 @@ export function peerExtensionIdPatch(
 /** Why a peer could not be read, in words that say what to change on its side. */
 export function peerFailureMessage(
   peer: AptyPeer,
-  failure: ExternalMessageFailure,
+  failure: ExternalMessageFailure | "record_off",
   messageType = "apty-debug-agent:get-service-worker-status",
 ): string {
   const { full, short } = PEER_NAMES[peer];
@@ -63,6 +64,8 @@ export function peerFailureMessage(
       return `The ${full} accepted the message but never answered, even after a retry. Usually its onMessageExternal handler does not implement the ${messageType} message (install or update the Agent bridge module); otherwise its service worker is stuck, so check chrome://extensions for errors on the ${short}.`;
     case "send_failed":
       return `Chrome refused to send the message to the ${full}.`;
+    case "record_off":
+      return CLIENT_RECORD_OFF_MESSAGE;
   }
 }
 

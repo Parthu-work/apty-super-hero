@@ -1,7 +1,7 @@
 /**
- * Apty's content files and stored Ask Dapty chats, read from the tenant's
- * public content CDN the way the Apty Client reads them, for a Client that
- * does not report its own calls (every Client today in Extension mode).
+ * Apty's content files and stored Ask Dapty chats for the page in a tab,
+ * read by the Agent through the case's replay source (SE flow WP3), with the
+ * same GET requests the Apty player makes to its public content host.
  *
  * How the Client finds them (aptyInc/apty-dap, development, read only):
  * - Extension mode: `player-config.json`, a web-accessible resource, holds
@@ -12,8 +12,8 @@
  *   `window.__APTY_PLAYER_CONFIG__`.
  * - Paths are `tenant-{t}[/app-{a}[/env-{e}]]/{file}` (`cdn-path.builder.ts`),
  *   read with `?timestamp=` and no credentials.
- * - The application and environment are the first, by order, whose URL
- *   pattern matches the page (`cdn.service.ts` `getActiveIds`).
+ * - The application and environment are the replay's match of the page
+ *   (`cdn.service.ts` `getActiveIds`; the version adapters).
  * - Stored chats are `users/{userId}/widget-chat/chat-list.json` and
  *   `{chatId}.json` under the application (`widget-chat-storage.service.ts`).
  *   The user ID is the page value `app-data.json`'s
@@ -25,14 +25,15 @@
  * redaction as the Client's record.
  */
 
-import { checkContentHost, idShapeIssue } from "@apty/agent-core";
+import type { AptyFileResult } from "@apty/agent-core";
 import type { ResourceSource } from "./diagnosis/loader.js";
-import { patternMatches } from "./diagnosis/url-patterns.js";
 import type {
   AptyPage,
   AptyPageProbe,
   PageUserSource,
 } from "./probes/tab-page.js";
+import { asCall } from "./replay/case-replay.js";
+import type { ReplaySource } from "./replay/content-source.js";
 import type {
   AptyObservedResource,
   AptyResourceBody,
@@ -62,8 +63,6 @@ export const APP_FILES: ReadonlySet<string> = new Set([
   "app-data.json",
   "application-locales.json",
 ]);
-/** @internal */
-export const MAX_CDN_BODY_CHARS = 5_000_000;
 const USER_SOURCES: ReadonlySet<string> = new Set<PageUserSource>([
   "WindowStorage",
   "SessionStorage",
@@ -80,40 +79,6 @@ const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 const PATH_SAFE = /^[^/?#%\\\s]{1,256}$/;
 /** A content file name as the Client names them (`segment.json`, `workflow-<id>.json`). */
 const FILE_NAME = /^[\w.-]{1,200}\.json$/;
-
-/**
- * The application and environment the player picks for the page: the first
- * application whose environments match, then its first environment by
- * order. Wildcard patterns, as with the regex URL flags off (the default).
- * @internal
- */
-export function activeIds(
-  appUrls: unknown,
-  pageUrl: string,
-): { appId: string; envId: string } | undefined {
-  if (!Array.isArray(appUrls)) return undefined;
-  for (const app of appUrls) {
-    if (!isRec(app) || !str(app.id) || !Array.isArray(app.environments))
-      continue;
-    const envs = app.environments
-      .filter(isRec)
-      .filter((env) => str(env.id))
-      .sort(
-        (a, b) =>
-          (typeof a.order === "number" ? a.order : Number.MAX_VALUE) -
-          (typeof b.order === "number" ? b.order : Number.MAX_VALUE),
-      );
-    const env = envs.find(
-      (e) =>
-        Array.isArray(e.urls) &&
-        e.urls.some(
-          (p: unknown) => typeof p === "string" && patternMatches(p, pageUrl),
-        ),
-    );
-    if (env) return { appId: app.id as string, envId: env.id as string };
-  }
-  return undefined;
-}
 
 /** The newest chat in a `chat-list.json`. @internal */
 export function newestChatId(list: unknown): string | undefined {
@@ -149,155 +114,101 @@ export interface CdnSourceOptions {
   files: readonly string[];
   /** Also read the newest stored Ask Dapty chat, when the user ID is on the page. */
   storedChats?: boolean;
-  /** Origins the organization policy allows besides Apty's own content domain. */
-  policyOrigins?: () => Promise<readonly string[]>;
-  fetchImpl?: typeof fetch;
+  /**
+   * The case's replay source (SE flow WP3): every request goes through it,
+   * so this path has the replay's host gate, limits, cache and timestamps.
+   */
+  replay: Pick<ReplaySource, "resolveContext" | "fetchFile">;
   now?: () => number;
 }
 
-interface Loaded {
-  list: AptyResourceList;
-  bodies: Map<string, AptyResourceBody>;
-  probe: AptyPageProbe;
-  storedChat: StoredChatState;
-}
-
+/**
+ * The page's Apty files for a tab with no Client record, read through the
+ * case's replay source for the context the page shows (either version):
+ * the files, plus the newest stored Ask Dapty chat when the user's ID is on
+ * the page.
+ */
 export function createCdnResourceSource({
   page,
   files,
   storedChats = false,
-  policyOrigins = async () => [],
-  fetchImpl = (input, init) => fetch(input, init),
+  replay,
   now = Date.now,
 }: CdnSourceOptions): CdnResourceSource {
-  let loading: Promise<Loaded> | undefined;
+  let loading:
+    | Promise<{
+        list: AptyResourceList;
+        bodies: Map<string, AptyResourceBody>;
+        probe: AptyPageProbe;
+        storedChat: StoredChatState;
+      }>
+    | undefined;
 
-  async function load(): Promise<Loaded> {
+  async function load() {
     const bodies = new Map<string, AptyResourceBody>();
     const resources: AptyObservedResource[] = [];
     const probe = await page
       .probe()
       .catch((): AptyPageProbe => ({ ok: false, reason: "not-readable" }));
-    // The same host gate as replay (AUDIT-CORRECTIONS A1): the page names this host.
-    // This path builds 5.x paths only; a 4.x player is read through replay (WP2).
-    const fourX = probe.ok && (probe.config.version ?? "5.x") !== "5.x";
-    const host =
-      probe.ok && !fourX
-        ? checkContentHost(
-            probe.config.contentURL,
-            "5.x",
-            await policyOrigins(),
-          )
-        : undefined;
-    const base = host?.ok ? host.base : undefined;
-    if (
-      !probe.ok ||
-      !base ||
-      !PATH_SAFE.test(probe.config.tenantId) ||
-      idShapeIssue("5.x", "tenant", probe.config.tenantId)
-    ) {
+    const noChat: StoredChatState = storedChats ? "no-chats" : "not-requested";
+    if (!probe.ok) {
       return {
         list: {
           ok: false,
-          resources: [],
-          failure: "no_receiver",
-          error: !probe.ok
-            ? probe.reason
-            : fourX
-              ? "four-x-player"
-              : host && !host.ok
-                ? "host-not-allowed"
-                : "unusable-config",
+          resources,
+          failure: "no_receiver" as const,
+          error: probe.reason,
         },
         bodies,
-        // Apty is on the page even when its content host is refused: only the files are withheld.
-        probe:
-          probe.ok && ((host && !host.ok) || fourX)
-            ? probe
-            : probe.ok
-              ? { ok: false, reason: "no-config" }
-              : probe,
-        storedChat: storedChats ? "no-chats" : "not-requested",
+        probe,
+        storedChat: noChat,
       };
     }
-    const { config } = probe;
-    const started = now();
-
-    const get = async (path: string): Promise<unknown> => {
-      const requestId = `cdn-${resources.length + 1}`;
-      const url = `${base}/${path}?timestamp=${started}`;
-      const resource: AptyObservedResource = {
-        requestId,
-        url,
-        method: "GET",
-        timestamp: started + resources.length + 1,
+    const resolved = await replay.resolveContext();
+    if (!resolved.ok) {
+      return {
+        list: {
+          ok: false,
+          resources,
+          failure: "no_receiver" as const,
+          error:
+            resolved.failure === "host_not_allowed"
+              ? "host-not-allowed"
+              : resolved.failure,
+        },
+        bodies,
+        // Apty is on the page even when its files cannot be read.
+        probe,
+        storedChat: noChat,
       };
-      resources.push(resource);
-      let text: string;
-      try {
-        const response = await fetchImpl(url, {
-          credentials: "omit",
-          cache: "no-store",
-          redirect: "error",
+    }
+    const { context } = resolved;
+    const at = now();
+    const record = (result: AptyFileResult) => {
+      const call = asCall(result, context.contentURL, resources.length, at);
+      if (!call) return;
+      resources.push(call.resource);
+      if (call.body !== undefined) {
+        bodies.set(call.resource.requestId, {
+          found: true,
+          body: call.body,
+          base64Encoded: false,
         });
-        resource.status = response.status;
-        resource.mimeType =
-          response.headers.get("content-type") ?? "application/json";
-        text = await response.text();
-        if (!response.ok) {
-          bodies.set(requestId, {
-            found: true,
-            body: text,
-            base64Encoded: false,
-          });
-          resource.hasBody = true;
-          return undefined;
-        }
-      } catch (error) {
-        resource.failed = true;
-        resource.status = 0;
-        resource.errorText =
-          error instanceof Error ? error.message : "The request failed";
-        return undefined;
-      }
-      if (text.length > MAX_CDN_BODY_CHARS) {
-        bodies.set(requestId, { found: false, reason: "too-large" });
-        resource.hasBody = false;
-        return undefined;
-      }
-      bodies.set(requestId, { found: true, body: text, base64Encoded: false });
-      resource.hasBody = true;
-      try {
-        return JSON.parse(text) as unknown;
-      } catch {
-        return undefined;
       }
     };
-
-    const tenant = `tenant-${config.tenantId}`;
-    const appUrls = await get(`${tenant}/app-urls.json`);
-    const ids = activeIds(appUrls, config.pageUrl);
     let appData: unknown;
-    if (ids) {
-      const app = `${tenant}/app-${ids.appId}`;
-      const env = `${app}/env-${ids.envId}`;
-      for (const name of files) {
-        if (name === "app-urls.json" || !FILE_NAME.test(name)) continue;
-        const scope = TENANT_FILES.has(name)
-          ? tenant
-          : APP_FILES.has(name)
-            ? app
-            : env;
-        const json = await get(`${scope}/${name}`);
-        if (name === "app-data.json") appData = json;
-      }
+    for (const name of files) {
+      const result = await replay.fetchFile(context, name);
+      record(result);
+      if (name === "app-data.json" && result.ok) appData = result.json;
     }
 
-    let storedChat: StoredChatState = storedChats
-      ? "no-chats"
-      : "not-requested";
-    if (storedChats && ids) {
-      appData ??= await get(`${tenant}/app-${ids.appId}/app-data.json`);
+    let storedChat: StoredChatState = noChat;
+    if (storedChats) {
+      if (appData === undefined) {
+        const read = await replay.fetchFile(context, "app-data.json");
+        appData = read.ok ? read.json : undefined;
+      }
       const ident = userIdentification(appData);
       if (ident === "apty-id") {
         storedChat = "apty-id";
@@ -308,15 +219,31 @@ export function createCdnResourceSource({
         if (!user || !PATH_SAFE.test(user)) {
           storedChat = "no-user-value";
         } else {
-          const chats = `${tenant}/app-${ids.appId}/users/${user}/widget-chat`;
-          const chatId = newestChatId(await get(`${chats}/chat-list.json`));
-          if (chatId && (await get(`${chats}/${chatId}.json`)) !== undefined) {
-            storedChat = "read";
+          const list = await replay.fetchFile(
+            context,
+            "users/{userId}/widget-chat/chat-list.json",
+            { userId: user },
+          );
+          record(list);
+          const chatId = list.ok ? newestChatId(list.json) : undefined;
+          if (chatId) {
+            const chat = await replay.fetchFile(
+              context,
+              "users/{userId}/widget-chat/{chatId}.json",
+              { userId: user, chatId },
+            );
+            record(chat);
+            if (chat.ok) storedChat = "read";
           }
         }
       }
     }
-    return { list: { ok: true, resources }, bodies, probe, storedChat };
+    return {
+      list: { ok: true, resources },
+      bodies,
+      probe,
+      storedChat,
+    };
   }
 
   const loaded = () => {

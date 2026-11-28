@@ -19,6 +19,7 @@ const mockManagementGet = vi.hoisted(() => vi.fn());
   },
 };
 
+import { setOrgPolicySource } from "../runtime/org-policy";
 import {
   connectExtensionClient,
   disconnectExtensionClient,
@@ -29,6 +30,12 @@ import {
   listServiceWorkerLogs,
   matchResources,
 } from "./extension-network-inspector";
+
+// These tests cover the Apty Client's record, which the policy must allow (SE flow WP3).
+setOrgPolicySource({
+  read: async () => ({ aptyClientRecord: "optional" }),
+  watch: () => () => {},
+});
 
 /** Route chrome.runtime.sendMessage to a handler keyed by message.type, so tests can script per-message-type responses (status handshake vs. resource listing vs. body). */
 function mockResponsesByType(

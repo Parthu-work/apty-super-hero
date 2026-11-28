@@ -11,7 +11,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { extensionPage, ROOT } from "./harness.mjs";
+import { extensionPage, launchBrowser, ROOT } from "./harness.mjs";
 
 /** The chrome.storage.local key the E2E build reads its policy from. */
 export const E2E_POLICY_KEY = "apty-e2e-org-policy";
@@ -63,4 +63,18 @@ export async function setTestPolicy(browser, policy) {
     [E2E_POLICY_KEY, policy],
   );
   await page.close();
+}
+
+/**
+ * A browser on the policy build whose policy lets the Agent read the Apty
+ * Client's record (SE flow WP3: off by default), with any other `policy`
+ * keys. For the tests of the Client path.
+ */
+export async function launchWithClientRecord(options = {}, policy = {}) {
+  const browser = await launchBrowser({
+    ...options,
+    extensionDir: ensurePolicyBuild(),
+  });
+  await setTestPolicy(browser, { aptyClientRecord: "optional", ...policy });
+  return browser;
 }

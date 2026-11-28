@@ -21,6 +21,8 @@ const settings = vi.hoisted(() => ({
       get: vi.fn(async (key: string) => ({ [key]: settings.value })),
     },
     onChanged: { addListener: vi.fn() },
+    // These checks read the Apty Client's record, which the policy allows (SE flow WP3).
+    managed: { get: vi.fn(async () => ({ aptyClientRecord: "optional" })) },
   },
   tabs: { get: mockTabsGet },
 };

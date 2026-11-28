@@ -23,10 +23,12 @@
  */
 import type { DaptyEvidence, DaptySuggestion } from "./dapty-types.js";
 import {
+  connectionProblem,
   fileOf,
   jsonOf,
   labelOf,
   makeGate,
+  OWN_READ_FAILURES,
   type Rec,
   records,
   resolveItems,
@@ -565,8 +567,10 @@ export function diagnoseDaptyConversation(
       "data",
       "fail",
       "DAP-00",
-      "clientUnreachable",
-      `Could not read the chat: ${message}`,
+      connectionProblem({ failure, message }).reason,
+      OWN_READ_FAILURES.has(failure)
+        ? connectionProblem({ failure, message }).detail
+        : `Could not read the chat: ${message}`,
       { message, failure },
     );
     return finish(

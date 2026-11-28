@@ -57,7 +57,6 @@ import {
   chatAndWait,
   describeViolations,
   extensionPage,
-  launchBrowser,
   openSidePanel,
   openStoredConversation,
   openToolPage,
@@ -70,6 +69,7 @@ import {
   unpackedExtensionId,
   writeFakeClient,
 } from "./harness.mjs";
+import { launchWithClientRecord } from "./policy-build.mjs";
 
 const clientDir = writeFakeClient(
   join(tempDir("apty-e2e-a11y-"), "working"),
@@ -92,7 +92,7 @@ async function setUp({ connectClient }) {
       '<title>Form</title><main><h1>Orders</h1><form><input name="order" aria-label="Order"><button type="button">Find</button></form></main>',
     "/investigation.html": INVESTIGATION_PAGE,
   });
-  browser = await launchBrowser({ extraExtensions: [clientDir] });
+  browser = await launchWithClientRecord({ extraExtensions: [clientDir] });
   if (!connectClient) return;
   const options = await extensionPage(browser);
   await options.getByRole("tab", { name: "Connection" }).click();

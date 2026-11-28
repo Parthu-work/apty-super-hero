@@ -15,7 +15,6 @@ import {
   AGENT_EXTENSION_ID,
   describeViolations,
   extensionPage,
-  launchBrowser,
   openSidePanel,
   openVerdictDetails,
   ROOT,
@@ -29,6 +28,7 @@ import {
   writeContentClient,
 } from "./harness.mjs";
 import { fixturePage, importPack, writeFixturePack } from "./kb-fixture.mjs";
+import { launchWithClientRecord } from "./policy-build.mjs";
 
 const FIXTURES = join(
   ROOT,
@@ -94,7 +94,7 @@ before(async () => {
       ],
     },
   );
-  browser = await launchBrowser({ extraExtensions: [clientDir] });
+  browser = await launchWithClientRecord({ extraExtensions: [clientDir] });
 });
 
 after(async () => {
@@ -584,7 +584,7 @@ describe("a 4.x tenant (KB-RAG K14)", () => {
     const dir = join(tempDir("apty-e2e-content-4x-"), "client");
     client4xId = unpackedExtensionId(dir);
     writeContentClient(dir, AGENT_EXTENSION_ID, files4x);
-    browser4x = await launchBrowser({ extraExtensions: [dir] });
+    browser4x = await launchWithClientRecord({ extraExtensions: [dir] });
     const options = await extensionPage(browser4x);
     await options.getByRole("tab", { name: "Connection" }).click();
     await options.getByLabel("Extension ID").fill(client4xId);

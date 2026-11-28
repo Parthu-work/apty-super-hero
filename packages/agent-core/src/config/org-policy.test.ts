@@ -24,6 +24,7 @@ const FULL = {
   ],
   allowedModels: ["gpt-5"],
   aptyContentOrigins: ["https://Content.Example.com/"],
+  aptyClientRecord: "optional",
   preset: {
     aiProvider: "azure",
     aiHost: "https://tenant.openai.azure.com/openai/v1",
@@ -70,6 +71,10 @@ describe("parseOrgPolicy", () => {
     [
       { aptyContentOrigins: ["https://content.example.com/tenant-1"] },
       /has a path/,
+    ],
+    [
+      { aptyClientRecord: "on" },
+      /aptyClientRecord must be "off" or "optional"/,
     ],
     [{ preset: [] }, /preset must be an object/],
     [{ preset: { aiColour: "red" } }, /preset.aiColour/],

@@ -14,7 +14,6 @@ import {
   callToolThenReport,
   chatAndWait,
   extensionPage,
-  launchBrowser,
   openSidePanel,
   savedPeerId,
   sendChat,
@@ -26,6 +25,7 @@ import {
   waitForWorker,
   writeFakeClient,
 } from "./harness.mjs";
+import { launchWithClientRecord } from "./policy-build.mjs";
 
 const base = tempDir("apty-e2e-clients-");
 const clients = Object.fromEntries(
@@ -44,7 +44,7 @@ before(async () => {
   site = await startPageServer({
     "/app.html": "<title>App</title><h1>App</h1>",
   });
-  browser = await launchBrowser({
+  browser = await launchWithClientRecord({
     extraExtensions: Object.values(clients).map((c) => c.dir),
   });
 });

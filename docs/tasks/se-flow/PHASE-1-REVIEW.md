@@ -14,7 +14,8 @@ Branch `claude/blissful-cannon-g8o8bz`, started from
 | A1 + A2 | `bd40106` | One host gate for every path; fetch time and byte limits; abort on case close |
 | WP1 part 1 | `fe59fa4` | WNV-07 per environment from player 5.2.4, version-gated; the coverage-manifest checker |
 | WP1 part 2 | `6687141` | `docs/development/coverage-manifest.json` (218 conditions, 768 cited ranges, hashed); `audit:apty-coverage`, `audit:apty-drift` |
-| WP2 | (this commit) | Version adapters (4.x and 5.x), 4.x replay, page probes for both versions and modes, the 5.x player-version reader (WP17 C-1) feeding WNV-07 |
+| WP2 | `7364feb`, `88d2bf3`, `7eb4589` | Version adapters (4.x and 5.x), 4.x replay, page probes for both versions and modes, the 5.x player-version reader (WP17 C-1) feeding WNV-07; review fixes (page patterns wildcard-only, no tenant RegExp run, the owner's version order) |
+| WP3 | (this commit) | The Apty Client is off by default (`aptyClientRecord`); the probed-CDN path and stored chats run on the case's replay; `inspect_extension_network` answers from `fetch_apty_file`; first-run, Options, Preflight and the settings card follow |
 
 ## 2. Test output
 
@@ -101,6 +102,26 @@ Branch `claude/blissful-cannon-g8o8bz`, started from
   the release text is bounded; no content-config is requested for a stamp
   that does not read it.
 
+### WP3
+
+- `npm run preflight`: green. Unit tests: browser-runtime 2,350+, browser-extension 800+, ui 774, agent-core 755+.
+- New unit tests: the source order in `apty-files` (off reads Apty's files
+  itself and never finds, pings or asks the Client; optional asks the
+  Client first; each SE-facing failure; an unreadable setting counts as
+  off; the default is off), the Ask Dapty chat with the record off, the
+  Client provider's gate (every request refused with `record_off` and
+  nothing sent; Apty Studio not gated), `inspect_extension_network` and
+  the file-fetch responder answering from `fetch_apty_file`, Preflight's
+  "not used" row, the first-run rows, the Options visibility
+  (`apty-sections.test.tsx`).
+- E2E: 81/81 across the 18 files the change touches (`dapty-cdn`,
+  `visibility-check`, `apty-client`, `card-to-check`, `lookup`, `preflight`,
+  `client-test-recorder`, `dapty-capture`, `dapty-check`, `get-evidence`,
+  `replay-source`, `replay-4x`, `first-run`, `four-x-evidence`, `studio`,
+  `org-policy`, `a11y-options-light`, `cases`). `dapty-cdn` passes with
+  `aptyClientRecord` absent (the Client receives nothing) and, with
+  `optional`, asks the answering Client before the CDN.
+
 ## 3. Fail-then-pass proofs
 
 ### A1 + A2
@@ -141,6 +162,13 @@ order, the 5.x release on the context); the eighth ("asks for the IDs, with
 no request") held before too. All pass now. The adapters, probes and
 release reader are new modules.
 
+### WP3
+
+With the two gates disabled (the provider's `recordOff()` returning false,
+`createAptyFiles`' setting forced to `optional`), 7 of the new tests fail:
+the provider's two gate tests, three `apty-files` record-off tests and both
+Ask Dapty record-off tests. All pass with the gates.
+
 ## 4. Owner decisions as answered (2026-11-28)
 
 Every default in master §5 and AUDIT-CORRECTIONS §E, with:
@@ -149,6 +177,17 @@ Every default in master §5 and AUDIT-CORRECTIONS §E, with:
   release containing `a2d73e67` (step wait time, §F2) is unknown: those
   rows stay `candidate` and show both values.
 - D-KB: not yet. `askDapty` stays absent and no Ask Dapty call is made.
+- D-TESTS (2026-11-28, after WP3): the owner approved the WP3 assertion
+  changes in §6 (`dapty-cdn` ×2, `first-run`, `preflight`, the
+  `apty-cdn-source` 4.x unit test).
+- Tenant regex patterns (2026-11-28): neither run directly as the player
+  does nor left at "?". They run in a Web Worker with a 50 ms limit per
+  match: a finished match is used with the player's semantics (no flags; an
+  invalid pattern fails the whole rule pass, `rule-evaluation.service.ts:109-114`);
+  a timeout makes the row "?" ("the pattern took too long to evaluate");
+  an invalid pattern says the player fails every rule in that pass. The
+  same worker serves 4.x regex environment matching (WP2), which then
+  matches again and asks for IDs only on a timeout or an invalid pattern.
 
 ## 5. Facts found changed
 
@@ -216,6 +255,24 @@ were moved onto valid ones. Assertions are unchanged except where noted.
 | `browser-runtime/src/apty/replay/content-source.test.ts` ("asks for a 4.x file the way player3.0 does") | **Migrated (WP2):** the `flow.json` URL assertion is unchanged, but it now finds the `flow.json` request instead of taking the first one: like the player, the Agent first asks for the two 4.x content-config files |
 | `content-source.test.ts`, `apty-cdn-source.test.ts`, `dapty-evidence.test.ts` | Import the probe types from `probes/tab-page` (moved there from `apty-cdn-source`) |
 | `tooling/e2e/get-evidence.e2e.test.mjs` | Same, for the fake 5.x Client's content URL (`http://127.0.0.1:1`). Without it the Ask-for-evidence card no longer learns "5.x" from a CDN read and offers the 4.x HAR; that card should take the version from the page probe instead (WP2 probes give it), noted for WP2 |
+
+
+WP3 (the Client is off unless the policy says `optional`):
+
+| File | Change |
+|---|---|
+| `browser-runtime`: `client-network-calls`, `diagnosis/loader`, `diagnosis/log-loader`, `extension-network-inspector`, `service-worker-diagnostics`, `wp1-acceptance`, `tools/client-url-privacy`, `tools/extension-network`, `tools/model-layer-url-privacy`, `tools/network-visibility-model-layer`, `tools/timeline-body-privacy`, `tools/too-large-to-redact` tests | They test the Client's record: each sets the policy `aptyClientRecord: "optional"` at module level. Assertions unchanged |
+| `diagnosis/responder.test.ts`, `diagnosis/dapty-responder.test.ts`, `widget-reference-contract.test.ts`, `apps/…/apty-client-panel.test.tsx` | The same policy, in the Chrome stub's managed storage (the last resets modules) |
+| `diagnosis/apty-files.test.ts`, `services/preflight.test.ts`, `connections/first-run.test.ts` (the Client row test) | The same policy for the Client-path tests; the first-run Client test uses a fact set with it. Assertions unchanged |
+| `tools/file-fetch-responder.test.ts` ("names a missing Client") | The same policy for that test |
+| `apty-cdn-source.test.ts` | The source now runs on a real replay source over the same fake host; the replay's content-config reads (for `?timestamp=`) are answered by the helper and kept out of `requested`, so the exact request lists are unchanged. `workflow.json`'s fixture gets `id`/`sourceId` (the replay's schema). The oversized body uses the replay's byte limit. The `activeIds` test is removed with `activeIds` (the replay matches the page now). **Replaced (own WP2 test):** "reads nothing for a 4.x player" now asserts the 4.x files are read through the replay, as WP3 moves this path onto it |
+| `dapty-evidence.test.ts` | Its CDN reader builds a replay source over the same fake host |
+| `ui/…/apty-cdn-card.test.tsx`, `ui/…/settings/index.test.tsx` | Find the switch by its new label ("Read Apty's published files for the page"), the reword WP3 asks for |
+| `tooling/e2e`: `a11y-suite`, `apty-client`, `card-to-check`, `lookup`, `preflight`, `visibility-check`, `client-test-recorder`, `dapty-capture`, `dapty-check` | Launch on the E2E policy build with `aptyClientRecord: "optional"` (`launchWithClientRecord`). Assertions unchanged, so the D-TESTS migration of `visibility-check` "Could not reach the Apty Client: No Apty Client extension ID is saved." was not needed for WP3 |
+| `tooling/e2e/preflight.e2e.test.mjs` ("is all green") | **Migrated:** the checks run first with no policy, as K22 asks, where the Apty Client row is now "info: Not used" (was "pass") and the C5 `check-files` row is absent (it checks the URLs the Client reported); then with `aptyClientRecord: "optional"`, where the working Client and `check-files` pass as before. Every other expectation is unchanged |
+| `tooling/e2e/get-evidence.e2e.test.mjs` | Unchanged; it passes because unread evidence now keeps the version the page shows (`pageVersion`), which WP2's review asked for |
+| `tooling/e2e/first-run.e2e.test.mjs` | **Migrated (WP3 "remove the Apty Client ID to-do"):** the fresh profile shows the "Apty on this page" information row ("No Apty on this page: the Agent will ask for IDs when needed") and no Client row, instead of a Client to-do; once the packs and no-key mode are set every row is ready, so the test checks the card stays away, instead of the Client row still being a to-do |
+| `tooling/e2e/dapty-cdn.e2e.test.mjs` | The browser with the answering-but-empty Client gets `aptyClientRecord: "optional"`; the fake Client logs the messages it receives. New assertions: with the policy absent the Client receives nothing; with `optional` it is asked before the CDN is read. The fake CDN also serves the tenant's `content-config.json` (every tenant publishes it; the replay reads it for `?timestamp=`, and its 404 showed as a console error). **Migrated:** with Settings' content switch off, the card now says reading Apty's published files is turned off, instead of "No Apty Client extension ID is saved": with the record off the Agent never reads a Client ID (WP3 "never reads `clientExtensionId`"). **Migrated:** the bundle's `clientPing` is `record-off`, not `silent`: with the policy absent the Client is never pinged (WP3 "never pings or messages the Client") |
 
 ## 7. Partial, and why
 

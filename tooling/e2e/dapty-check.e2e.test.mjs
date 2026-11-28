@@ -15,7 +15,6 @@ import {
   AGENT_EXTENSION_ID,
   describeViolations,
   extensionPage,
-  launchBrowser,
   openSidePanel,
   openToolPage,
   openVerdictDetails,
@@ -30,6 +29,7 @@ import {
   unpackedExtensionId,
 } from "./harness.mjs";
 import { importPack, writeFixturePack } from "./kb-fixture.mjs";
+import { launchWithClientRecord } from "./policy-build.mjs";
 
 const FIXTURES = join(
   ROOT,
@@ -240,7 +240,7 @@ before(async () => {
     }
     res.writeHead(404).end();
   });
-  browser = await launchBrowser({ extraExtensions: [clientDir] });
+  browser = await launchWithClientRecord({ extraExtensions: [clientDir] });
 });
 
 after(async () => {

@@ -18,6 +18,7 @@ import {
   WIDGET_DISPLAY_PER_ENVIRONMENT_FROM,
 } from "@apty/agent-core";
 import {
+  connectionProblem,
   FILE_PROBLEMS,
   fileOf,
   fileParams,
@@ -871,8 +872,8 @@ export function diagnoseWidgetNotVisible(
       "data",
       "fail",
       "WNV-00",
-      "clientUnreachable",
-      `Could not reach the Apty Client: ${message}`,
+      connectionProblem({ failure, message }).reason,
+      connectionProblem({ failure, message }).detail,
       { message, failure },
     );
     return finish(evidence, [data], {

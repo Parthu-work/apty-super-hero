@@ -15,13 +15,13 @@ import { after, before, describe, it } from "node:test";
 import { buildTestRecorder } from "../scripts/build-client-test-recorder.mjs";
 import {
   extensionPage,
-  launchBrowser,
   ROOT,
   startServer,
   tempDir,
   unpackedExtensionId,
   waitForWorker,
 } from "./harness.mjs";
+import { launchWithClientRecord } from "./policy-build.mjs";
 
 const FAKE_CLIENT = join(ROOT, "tooling/e2e/fixtures/fake-5x-client");
 const TENANT = "0f000000-0000-7000-8000-000000000000";
@@ -57,7 +57,7 @@ before(async () => {
   mkdirSync(dir);
   execFileSync("unzip", ["-q", out, "-d", dir]);
   recorderId = unpackedExtensionId(dir);
-  browser = await launchBrowser({ extraExtensions: [dir] });
+  browser = await launchWithClientRecord({ extraExtensions: [dir] });
   worker = await waitForWorker(browser.context, (url) =>
     url.startsWith(`chrome-extension://${recorderId}/`),
   );

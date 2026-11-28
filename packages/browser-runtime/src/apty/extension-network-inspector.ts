@@ -152,7 +152,8 @@ export type ConnectErrorCode =
   | "bridge_missing"
   | "timeout"
   | "malformed_response"
-  | "unavailable";
+  | "unavailable"
+  | "record_off";
 
 export interface ConnectResult {
   connected: boolean;
@@ -173,6 +174,7 @@ const PEER_FAILURE_CODES: Record<
   timeout: "timeout",
   malformed_response: "malformed_response",
   send_failed: "unavailable",
+  record_off: "record_off",
 };
 
 const NOT_COOPERATING_MESSAGE =

@@ -21,6 +21,12 @@ const READY: FirstRunFacts = {
   noKeyMode: false,
   client: { kind: "connected", extensionId: "x" },
   policy: { kind: "none" } as FirstRunFacts["policy"],
+  aptyOnPage: null,
+};
+/** The Client row shows only when the policy lets the Agent read the Client (SE flow WP3). */
+const WITH_CLIENT: FirstRunFacts = {
+  ...READY,
+  policy: { kind: "active", policy: { aptyClientRecord: "optional" } },
 };
 
 const row = (facts: FirstRunFacts, id: string) =>
@@ -55,16 +61,60 @@ describe("the first-run checklist rows (KB-RAG K27, R3)", () => {
   });
 
   it("the Apty Client: connected, not answering, or not set up", () => {
-    expect(row(READY, "client")?.state).toBe("ok");
+    expect(row(WITH_CLIENT, "client")?.state).toBe("ok");
     expect(
       row(
-        { ...READY, client: { kind: "not-answering", extensionId: "x" } },
+        { ...WITH_CLIENT, client: { kind: "not-answering", extensionId: "x" } },
         "client",
       )?.state,
     ).toBe("problem");
     expect(
-      row({ ...READY, client: { kind: "not-configured" } }, "client"),
+      row({ ...WITH_CLIENT, client: { kind: "not-configured" } }, "client"),
     ).toMatchObject({ state: "todo", section: "apty-client" });
+  });
+
+  it("has no Apty Client to-do unless the policy lets the Agent read the Client (SE flow WP3)", () => {
+    const notSet = { ...READY, client: { kind: "not-configured" } as const };
+    expect(row(notSet, "client")).toBeUndefined();
+    expect(firstRunNeeded(firstRunRows(notSet))).toBe(false);
+    expect(
+      row(
+        {
+          ...notSet,
+          policy: { kind: "active", policy: { aptyClientRecord: "off" } },
+        },
+        "client",
+      ),
+    ).toBeUndefined();
+  });
+
+  it("says whether Apty runs on the page, as information that never blocks (SE flow WP3)", () => {
+    expect(
+      row(
+        { ...READY, aptyOnPage: { version: "5.x", mode: "extension" } },
+        "apty",
+      ),
+    ).toMatchObject({
+      state: "ok",
+      detail: "aptyFoundExtension",
+      values: { version: "5.x" },
+    });
+    expect(
+      row(
+        { ...READY, aptyOnPage: { version: "4.x", mode: "injected" } },
+        "apty",
+      ),
+    ).toMatchObject({
+      detail: "aptyFoundInjected",
+      values: { version: "4.x" },
+    });
+    expect(row(READY, "apty")).toMatchObject({
+      state: "ok",
+      detail: "aptyNone",
+    });
+    expect(row({ ...READY, aptyOnPage: undefined }, "apty")?.state).toBe(
+      "checking",
+    );
   });
 
   it("the organization policy: none or active is ready, invalid is not", () => {

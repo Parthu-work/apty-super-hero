@@ -31,7 +31,7 @@ const MAX_CASES = 20;
 const cases = new Map<string, CaseReplay>();
 
 /** The organization policy's `aptyContentOrigins`, read on every call so a policy change applies at once. */
-export async function policyContentOrigins(): Promise<readonly string[]> {
+async function policyContentOrigins(): Promise<readonly string[]> {
   const policy = policyOf(await loadOrgPolicy());
   return policy?.aptyContentOrigins ?? [];
 }
@@ -126,7 +126,7 @@ export function forgetCase(conversationId: string | undefined): void {
 }
 
 /** How a replayed file shows in a call list the loader reads like the Client's. */
-function asCall(
+export function asCall(
   result: AptyFileResult,
   base: string,
   index: number,

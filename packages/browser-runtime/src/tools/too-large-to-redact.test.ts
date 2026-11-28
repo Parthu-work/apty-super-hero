@@ -81,6 +81,7 @@ vi.hoisted(() => {
 import { readClientNetworkCallBody } from "../apty/client-network-calls";
 import { clearEvidence, getEvidence } from "../apty/evidence-store";
 import { connectExtensionClient } from "../apty/extension-network-inspector";
+import { setOrgPolicySource } from "../runtime/org-policy";
 import {
   createOutboundSanitizer,
   redactToolOutput,
@@ -91,6 +92,12 @@ import {
   resetRedactionModeForTests,
 } from "../runtime/redaction-mode";
 import { allBrowserTools } from "./index";
+
+// These tests cover the Apty Client's record, which the policy must allow (SE flow WP3).
+setOrgPolicySource({
+  read: async () => ({ aptyClientRecord: "optional" }),
+  watch: () => () => {},
+});
 
 const CONV = "conv-too-large";
 

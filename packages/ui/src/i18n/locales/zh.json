@@ -1,4 +1,10 @@
 {
+  "aptyContentHosts": {
+    "title": "Apty 内容主机",
+    "description": "Agent 自行读取 Apty 已发布的文件，仅从页面播放器在 *.apty.ai（5.x）或 *.apty.io（4.x）上的内容主机，以及贵组织策略添加的主机（aptyContentOrigins）读取。此列表由 IT 管理。",
+    "listLabel": "策略添加的内容主机",
+    "none": "策略未添加任何内容主机。"
+  },
   "common": {
     "title": "AI 对话",
     "settings": "设置",
@@ -82,9 +88,9 @@
     "extensionSubtitle": "配置你的 Apty Agent 扩展",
     "aptyIntegration": "连接",
     "aptyCdn": {
-      "title": "Apty Client：内容 CDN",
-      "label": "当 Apty Client 没有响应时，从 Apty 的内容 CDN 读取它所读取的相同公开文件",
-      "help": "检查随后会从 Apty Client 自身配置所指定的内容 URL 读取内容文件（app-urls.json、app-data.json、workflow.json 以及检查所需的其他文件），并在页面持有用户 ID 时读取该用户存储的 Ask Dapty 对话。不会发送任何凭据，每个文件都经过正文拒绝列表和脱敏处理。关闭后：只读取 Apty Client 自身的记录，Client 没有响应时检查会说明原因。"
+      "title": "Agent 自行读取 Apty 已发布的文件",
+      "label": "读取此页面的 Apty 已发布文件",
+      "help": "检查会读取所需的内容文件（app-urls.json、app-data.json、workflow.json 等），并在页面包含用户 ID 时读取该用户已存储的 Ask Dapty 聊天，使用与 Apty 播放器相同的 GET 请求，从播放器自身的内容主机或贵组织策略添加的主机读取。不发送任何凭据，不写入任何内容，每个文件都会经过正文拒绝列表和脱敏处理。关闭：检查只读取页面网络捕获中显示的内容，并说明哪些内容未能读取。"
     },
     "languageHint": "选择您的首选语言",
     "themeHint": "选择您喜欢的主题",
@@ -1177,6 +1183,8 @@
       },
       "aptyClient": {
         "label": "Apty Client",
+        "recordOff": "未使用：Agent 自行读取 Apty 已发布的文件。",
+        "recordOffFix": "仅当贵组织需要 Client 自身的记录时，由 IT 在策略中将 aptyClientRecord 设为 \"optional\"。",
         "notConnected": "未连接 Apty Client。",
         "notConnectedFix": "打开“设置 → Apty 集成”，点击“检测”（或粘贴 Client 的扩展 ID），然后点击“连接”。",
         "notInstalled": "没有已启用的扩展的 ID 为 {{id}}。",
@@ -2071,6 +2079,7 @@
     "reason": {
       "filesRead": "已读取 {{file}}，共 {{count}} 条",
       "clientUnreachable": "无法连接 Apty Client：{{failureText}}",
+      "aptyDataUnread": "无法读取 Apty 已发布的文件：{{failureText}}",
       "notObserved": "Apty Client 没有报告加载 {{file}}",
       "emptyList": "{{file}} 已加载，但列表为空",
       "httpError": "{{file}} 加载失败（HTTP {{httpStatus}}）",
@@ -2553,6 +2562,9 @@
       "no_page": "此标签页中没有打开网页，因此未进行审计。",
       "audit_error": "DOM Health 无法审计此页面。",
       "no_frame_answered": "此页面没有任何框架响应，因此未进行任何审计。",
+      "no_apty_on_page": "此页面未显示 Apty。请提供租户、应用和环境，或打开运行 Apty 的页面。",
+      "content_host_not_allowed": "贵组织的策略不允许 Apty 的内容主机（由 IT 将其添加到 aptyContentOrigins）。",
+      "apty_files_unread": "无法读取此页面的 Apty 已发布文件。",
       "other": "无法读取"
     },
     "causes": "原因",
@@ -2878,6 +2890,7 @@
       "kb-4.x": "Apty 4.x 的 KB 包",
       "kb-5.x": "Apty 5.x 的 KB 包",
       "ai": "AI 模型",
+      "apty": "此页面上的 Apty",
       "client": "Apty Client",
       "policy": "组织策略"
     },
@@ -2899,6 +2912,9 @@
       "clientConnected": "已连接并有响应。",
       "clientNotAnswering": "已设置，但没有响应。",
       "clientNotSet": "尚未连接。",
+      "aptyFoundExtension": "在此页面上发现 Apty：{{version}}，扩展模式",
+      "aptyFoundInjected": "在此页面上发现 Apty：{{version}}，注入模式",
+      "aptyNone": "此页面上没有 Apty：Agent 会在需要时询问 ID",
       "policyActive": "由你的组织设置。",
       "policyNone": "没有组织策略：使用默认设置。",
       "policyInvalid": "无法使用你的组织策略；请联系 IT。"

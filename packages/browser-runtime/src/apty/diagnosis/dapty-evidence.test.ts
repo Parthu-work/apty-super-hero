@@ -16,6 +16,7 @@ const settings = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 import { resetRedactionModeForTests } from "../../runtime/redaction-mode";
 import { createCdnResourceSource } from "../apty-cdn-source";
 import type { AptyPage } from "../probes/tab-page";
+import { createReplaySource } from "../replay/content-source";
 import {
   buildDaptyEvidenceBundle,
   createDaptyTrace,
@@ -135,8 +136,13 @@ async function runCheck(): Promise<DiagnosisResult> {
     clientFiles: async () => noClient,
     detectClient: async () => "p".repeat(32),
     clientAnswers: async () => false,
-    cdn: (_tab, names, options) =>
-      createCdnResourceSource({ page, files: names, fetchImpl, ...options }),
+    cdn: (_tab, names, { storedChats }) =>
+      createCdnResourceSource({
+        page,
+        files: names,
+        storedChats,
+        replay: createReplaySource({ page, fetchImpl }),
+      }),
     widgetTurns: async () => ({ ok: false, reason: "no-widget" }),
   });
   const respond = createDiagnosisResponder({
