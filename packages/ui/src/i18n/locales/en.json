@@ -1,4 +1,10 @@
 {
+  "askDaptyStatus": {
+    "title": "Ask Dapty",
+    "description": "While a workflow case runs, the Agent can ask Ask Dapty (Apty's ai-service) for guidance from a KB tenant your organization's policy names (askDapty). Only your question, masked, is sent.",
+    "set": "Ask Dapty: KB tenant set",
+    "notSet": "Ask Dapty: not set (no KB tenant); no call is made."
+  },
   "aptyContentHosts": {
     "title": "Apty content hosts",
     "description": "The Agent reads Apty's published files itself, only from the content host of the page's player on *.apty.ai (5.x) or *.apty.io (4.x), and from the hosts your organization's policy adds (aptyContentOrigins). IT manages this list.",
@@ -2690,6 +2696,8 @@
       "step": "Step {{n}}"
     },
     "filesFromCdn": "Content files read from Apty's content CDN, as the Apty Client does not report its calls.",
+    "askDaptyGuidanceKb": "Ask Dapty guidance · KB",
+    "askDaptyGuidanceWeb": "Ask Dapty guidance · may include web results",
     "titleDapty": "Ask Dapty chat check",
     "daptySource": {
       "client": "From the Apty Client's record of the chat: {{turns}} turn(s).",

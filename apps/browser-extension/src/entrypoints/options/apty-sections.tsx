@@ -1,4 +1,8 @@
-import { type OrgPolicyState, policyOf } from "@apty/agent-core";
+import {
+  askDaptyPolicy,
+  type OrgPolicyState,
+  policyOf,
+} from "@apty/agent-core";
 import {
   loadOrgPolicy,
   watchOrgPolicy,
@@ -18,6 +22,7 @@ import { AptyClientPanel } from "./apty-client-panel";
 interface AptyPolicyView {
   clientRecord: "off" | "optional";
   contentOrigins: readonly string[];
+  askDaptySet: boolean;
 }
 
 const viewOf = (state: OrgPolicyState): AptyPolicyView => {
@@ -25,6 +30,7 @@ const viewOf = (state: OrgPolicyState): AptyPolicyView => {
   return {
     clientRecord: policy?.aptyClientRecord ?? "off",
     contentOrigins: policy?.aptyContentOrigins ?? [],
+    askDaptySet: askDaptyPolicy(state) !== null,
   };
 };
 
@@ -79,6 +85,24 @@ function AptyContentHostsPanel({ origins }: { origins: readonly string[] }) {
   );
 }
 
+/** Whether Ask Dapty has a KB tenant (SE flow WP11): read-only, IT sets it. */
+function AskDaptyStatusPanel({ set }: { set: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("askDaptyStatus.title")}</CardTitle>
+        <CardDescription>{t("askDaptyStatus.description")}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <p className="text-sm" data-testid="ask-dapty-status">
+          {t(set ? "askDaptyStatus.set" : "askDaptyStatus.notSet")}
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
 /**
  * The Apty sections of Options (SE flow WP3): the content hosts always, and
  * the Client's ID, connection and network calls only when the policy lets
@@ -90,6 +114,7 @@ export function AptySections() {
   return (
     <>
       <AptyContentHostsPanel origins={policy.contentOrigins} />
+      <AskDaptyStatusPanel set={policy.askDaptySet} />
       {policy.clientRecord === "optional" && <AptyClientPanel />}
     </>
   );

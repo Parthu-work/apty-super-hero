@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  askDaptyPolicy,
+  askDaptyWhen,
   auditRetentionDays,
   customModelsAllowed,
   domConfigRetentionDays,
@@ -301,5 +303,88 @@ describe("domConfigRetentionDays (KB-RAG K26 D-DOM1)", () => {
     for (const bad of [0, 366, 2.5, "7"]) {
       expect(parseOrgPolicy({ domConfigRetentionDays: bad }).ok).toBe(false);
     }
+  });
+});
+
+describe("askDapty", () => {
+  const TENANT = "0B7C2A2E-4C1D-4E59-9A55-1F7E1E3C0A11";
+  const APP_5X = "6f9d1c3e-2b4a-4c8d-9e7f-0a1b2c3d4e5f";
+  const VALID = {
+    aiBackendURL: "https://AI.Example.com/",
+    kbTenantId: TENANT,
+    kbApplicationIds: { "5.x": APP_5X },
+    envId: "prod",
+    applicationType: "GENERIC",
+  };
+
+  it("parses the KB tenant, normalizing the origin and the UUIDs", () => {
+    const parsed = parseOrgPolicy({
+      askDapty: VALID,
+      askDaptyWhen: "nothing-found",
+    });
+    expect(parsed).toEqual({
+      ok: true,
+      policy: {
+        askDapty: {
+          ...VALID,
+          aiBackendURL: "https://ai.example.com",
+          kbTenantId: TENANT.toLowerCase(),
+        },
+        askDaptyWhen: "nothing-found",
+      },
+    });
+  });
+
+  it.each([
+    [{ ...VALID, kbTenantId: "tenant-1" }, /kbTenantId must be a UUID/],
+    [
+      { ...VALID, kbApplicationIds: { "5.x": "app-5" } },
+      /kbApplicationIds.5.x must be a UUID/,
+    ],
+    [{ ...VALID, kbApplicationIds: {} }, /must name 4.x or 5.x/],
+    [
+      { ...VALID, kbApplicationIds: { "6.x": APP_5X } },
+      /"6.x" is not "4.x" or "5.x"/,
+    ],
+    [{ ...VALID, aiBackendURL: "http://ai.example.com" }, /not https/],
+    [{ ...VALID, aiBackendURL: "https://ai.example.com/v1" }, /has a path/],
+    [{ ...VALID, applicationType: "salesforce" }, /not an application type/],
+    [{ ...VALID, envId: "" }, /envId must be/],
+    [{ ...VALID, userId: "u1" }, /askDapty.userId is not a known key/],
+  ])("refuses %j", (askDapty, reason) => {
+    const parsed = parseOrgPolicy({ askDapty });
+    expect(parsed.ok).toBe(false);
+    expect(!parsed.ok && parsed.reason).toMatch(reason);
+  });
+
+  it("accepts a loopback http backend (the fake ai-service)", () => {
+    const parsed = parseOrgPolicy({
+      askDapty: { ...VALID, aiBackendURL: "http://127.0.0.1:4005" },
+    });
+    expect(parsed.ok).toBe(true);
+  });
+
+  it("is read from an active policy only", () => {
+    expect(askDaptyPolicy({ kind: "none" })).toBeNull();
+    expect(askDaptyPolicy({ kind: "invalid", reason: "x" })).toBeNull();
+    expect(askDaptyPolicy(orgPolicyStateOf({ askDapty: VALID }))?.envId).toBe(
+      "prod",
+    );
+  });
+
+  it("asks in parallel unless the SE or the policy says otherwise", () => {
+    expect(askDaptyWhen({ kind: "none" })).toEqual({
+      when: "parallel",
+      locked: false,
+    });
+    expect(askDaptyWhen({ kind: "none" }, "nothing-found").when).toBe(
+      "nothing-found",
+    );
+    expect(
+      askDaptyWhen(
+        orgPolicyStateOf({ askDaptyWhen: "parallel" }),
+        "nothing-found",
+      ),
+    ).toEqual({ when: "parallel", locked: true });
   });
 });

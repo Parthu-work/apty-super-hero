@@ -67,6 +67,7 @@ export {
   wildcardMatches,
   wildcardMatchesWhole,
 } from "./apty/versions/index.js";
+export * from "./ask-dapty/index.js";
 export {
   CASE_CONTINUE_HOURS,
   CASE_DOM_CONFIG_FILE_MAX,
@@ -164,7 +165,13 @@ export {
   withSettingsDefaults,
 } from "./config/index.js";
 export {
+  ASK_DAPTY_APPLICATION_TYPES,
+  type AskDaptyApplicationType,
+  type AskDaptyPolicy,
+  type AskDaptyWhen,
   AUDIT_RETENTION_RANGE,
+  askDaptyPolicy,
+  askDaptyWhen,
   auditRetentionDays,
   caseRetentionDays,
   customModelsAllowed,

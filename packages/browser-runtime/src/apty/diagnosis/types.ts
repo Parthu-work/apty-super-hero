@@ -10,6 +10,7 @@ import type {
   RegexOutcome,
   rules,
 } from "@apty/agent-core";
+import type { AskDaptySummary } from "../ask-dapty/case.js";
 import type { DaptyEvidenceSummary } from "./dapty-evidence.js";
 
 export type ContentKind =
@@ -665,4 +666,6 @@ export interface DiagnosisResult {
    * in the transcript or a tool result the model reads.
    */
   daptyEvidence?: DaptyEvidenceSummary;
+  /** SE flow WP11: Ask Dapty's row, guidance and the cards gate; for the SE, never in the transcript. */
+  askDapty?: AskDaptySummary;
 }
