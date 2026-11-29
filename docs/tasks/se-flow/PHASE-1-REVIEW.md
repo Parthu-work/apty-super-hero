@@ -343,6 +343,16 @@ a row.
   segments and visibility rule. A message with only a link checks the
   workflow the link names. Tests 9 new + 1 start-step; browser-runtime
   2465/2465.
+- Part 5, Steps for S-STEP (`step-play-5x.ts`, ST5-03…07, added to the
+  element check's result for a 5.x workflow): the order gap as the cause;
+  for the step named, how long it waits (optional: `optionalTimeOut`, else
+  5 s) and what follows (skipped, or "Step broken" until the element
+  appears), what moves it on (each `advanceOn`, the application's click
+  event), its frames ("?"), its split (W5-51: 5 tries 1 s apart, never true
+  goes to the next step; the rule decided on the page), and the screen
+  token and container score it does not measure ("?"). The steps file is
+  read for the Agent's own reads too. Tests 6 new; browser-runtime
+  2471/2471; E2E visibility-check, frames, replay-source 27/27.
 
 ## 3. Fail-then-pass proofs
 
@@ -634,10 +644,11 @@ zh strings appended under `checkPack.gate`, `.reason` and `.rule`, a
    Left: the widget click cancelling a current run (W5-34, info), a
    launcher's own visibility (its rules and display mode: the launcher
    check, later), autopilot's delay.
-4. Steps (S-STEP, `element-not-found.ts`): the order gap there too, then
-   timing (W5-45, W5-46), advance (W5-49), split (W5-47), frames (W5-44),
-   balloon visibility, resume, hidden step UI. The element probe's screen
-   token and container score (W5-43), or "?" with the reason.
+4. ~~Steps~~ done (WP8 part 5): order gap, timing, advance, split,
+   frames, unmeasured element conditions. Left: the element probe's own
+   screen-token and container-score measurement (W5-43: a probe change,
+   now "?"), balloon visibility (W5-48 cites a2d73e67, still "candidate"),
+   resume (W5-52…), hidden step UI, the split's hand-off cases (W5-66…68).
 5. Item/List info rows for workflows (W5-16…19, K5-07…11) and the
    workflow-name part of Locale.
 

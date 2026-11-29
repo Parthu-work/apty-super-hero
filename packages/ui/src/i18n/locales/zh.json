@@ -2087,7 +2087,12 @@
       "load-locales": "语言",
       "permalink": "链接",
       "launcher": "启动器",
-      "launch-gate": "由谁检查规则"
+      "launch-gate": "由谁检查规则",
+      "step-timing": "步骤等待",
+      "step-advance": "步骤推进",
+      "step-frames": "步骤框架",
+      "step-split": "步骤分支",
+      "step-element-conditions": "元素条件"
     },
     "gateStatus": {
       "pass": "通过",
@@ -2303,7 +2308,13 @@
       "permalinkAutopilotOff": "该链接会打开“{{name}}”；其自动驾驶已关闭，因此按普通引导运行",
       "launchersTarget": "{{count}} 个启动器会打开“{{name}}”",
       "launchersNone": "没有启动器打开“{{name}}”",
-      "launchGate": "启动器、Ask Dapty、公告、自动触发和步骤按钮只在其通过细分和可见性规则时打开它"
+      "launchGate": "启动器、Ask Dapty、公告、自动触发和步骤按钮只在其通过细分和可见性规则时打开它",
+      "stepWaitOptional": "第 {{step}} 步等待其元素 {{seconds}} 秒，然后跳过",
+      "stepWaitBroken": "第 {{step}} 步等待其元素 {{seconds}} 秒，然后显示“步骤损坏”，直到元素出现",
+      "stepAdvance": "第 {{step}} 步的推进方式：{{how}}",
+      "stepInFrames": "? 第 {{step}} 步的元素位于 {{count}} 层框架中",
+      "stepSplit": "第 {{step}} 步根据规则“{{rule}}”分支",
+      "stepElementConditions": "? 未测量屏幕令牌和容器评分（至少 0.75）"
     },
     "rule": {
       "CNV-09": {

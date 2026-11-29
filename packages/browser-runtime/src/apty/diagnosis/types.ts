@@ -224,7 +224,12 @@ export type RuleId =
   | "LD5-03"
   | "LC5-02"
   | "LC5-03"
-  | "LC5-04";
+  | "LC5-04"
+  | "ST5-03"
+  | "ST5-04"
+  | "ST5-05"
+  | "ST5-06"
+  | "ST5-07";
 
 export type GateId =
   | "data"
@@ -270,7 +275,12 @@ export type GateId =
   | "load-locales"
   | "permalink"
   | "launcher"
-  | "launch-gate";
+  | "launch-gate"
+  | "step-timing"
+  | "step-advance"
+  | "step-frames"
+  | "step-split"
+  | "step-element-conditions";
 
 export type GateStatus = "pass" | "fail" | "unknown" | "info";
 
@@ -482,7 +492,13 @@ export type GateReason =
   | "permalinkAutopilotOff"
   | "launchersTarget"
   | "launchersNone"
-  | "launchGate";
+  | "launchGate"
+  | "stepWaitOptional"
+  | "stepWaitBroken"
+  | "stepAdvance"
+  | "stepInFrames"
+  | "stepSplit"
+  | "stepElementConditions";
 
 export type NextCheck =
   | "fixConnection"

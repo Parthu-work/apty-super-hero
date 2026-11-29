@@ -98,6 +98,7 @@ import {
   withWorkflowSymptom,
 } from "./router.js";
 import { withRuleResults } from "./rule-results.js";
+import { withStepPlay5x } from "./step-play-5x.js";
 import type {
   ClientEvidence,
   ContentKind,
@@ -329,11 +330,27 @@ async function elementEvidence(
   query: string | undefined,
 ): Promise<ClientEvidence> {
   const evidence = await load(elementFilesFor(kind));
-  const stepFile =
-    kind === "workflow" ? stepFileFor(evidence, query) : undefined;
+  if (kind !== "workflow" || !query) return evidence;
+  // The Client names the steps file it loaded; the Agent's own read asks
+  // for the one the player reads, by the workflow's id (SE flow WP8).
+  const [item, ...others] = resolveItems(
+    records(jsonOf(evidence, KINDS.workflow.file)),
+    query,
+  );
+  const ownName =
+    !looks4x(evidence) && item && others.length === 0 && text(item.id)
+      ? `workflow-${text(item.id)}.json`
+      : undefined;
+  const stepFile = stepFileFor(evidence, query) ?? ownName;
   if (!stepFile) return evidence;
   const steps = await load([stepFile]);
-  return { ...evidence, files: { ...evidence.files, ...steps.files } };
+  return {
+    ...evidence,
+    observedNames: [
+      ...new Set([...evidence.observedNames, ...steps.observedNames]),
+    ],
+    files: { ...evidence.files, ...steps.files },
+  };
 }
 
 /** What the files tell of the tenant's Apty version, kept for the KB searches on this site (K12). */
@@ -507,18 +524,21 @@ export async function runPack(
   if (route.packId === "element-not-found") {
     const evidence = await elementEvidence(load, route.kind, route.query);
     await noteVersion(evidence, pageUrl);
-    return fromCdn(
-      await diagnoseElementNotFound(
-        evidence,
-        {
-          kind: route.kind,
-          ...(route.query ? { query: route.query } : {}),
-          ...(route.step ? { step: route.step } : {}),
-        },
-        probeElement,
-      ),
+    const result = await diagnoseElementNotFound(
       evidence,
+      {
+        kind: route.kind,
+        ...(route.query ? { query: route.query } : {}),
+        ...(route.step ? { step: route.step } : {}),
+      },
+      probeElement,
     );
+    // SE flow WP8: how a 5.x workflow step plays (S-STEP).
+    const played =
+      route.kind === "workflow" && !looks4x(evidence)
+        ? withStepPlay5x(result, evidence, route.query, route.step)
+        : result;
+    return fromCdn(played, evidence);
   }
   if (route.packId === "logs-and-errors") {
     const evidence = await loadLogEvidence(clientExtensionId, pageConsole);

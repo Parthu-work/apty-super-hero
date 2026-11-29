@@ -2087,7 +2087,12 @@
       "load-locales": "Languages",
       "permalink": "Link",
       "launcher": "Launchers",
-      "launch-gate": "Who checks the rules"
+      "launch-gate": "Who checks the rules",
+      "step-timing": "Step wait",
+      "step-advance": "Step advance",
+      "step-frames": "Step frames",
+      "step-split": "Step split",
+      "step-element-conditions": "Element conditions"
     },
     "gateStatus": {
       "pass": "Passed",
@@ -2303,7 +2308,13 @@
       "permalinkAutopilotOff": "The link opens “{{name}}”; autopilot is off for it, so it runs as a normal guide",
       "launchersTarget": "{{count}} launcher(s) open “{{name}}”",
       "launchersNone": "No launcher opens “{{name}}”",
-      "launchGate": "Launchers, Ask Dapty, announcements, auto-trigger and step buttons open it only when it passes its segments and visibility rule"
+      "launchGate": "Launchers, Ask Dapty, announcements, auto-trigger and step buttons open it only when it passes its segments and visibility rule",
+      "stepWaitOptional": "Step {{step}} waits {{seconds}} s for its element, then is skipped",
+      "stepWaitBroken": "Step {{step}} waits {{seconds}} s for its element, then shows “Step broken” until it appears",
+      "stepAdvance": "Step {{step}} moves on with {{how}}",
+      "stepInFrames": "? Step {{step}}'s element is inside {{count}} frame level(s)",
+      "stepSplit": "Step {{step}} branches on the rule “{{rule}}”",
+      "stepElementConditions": "? The screen token and the container score (at least 0.75) are not measured"
     },
     "rule": {
       "CNV-09": {
