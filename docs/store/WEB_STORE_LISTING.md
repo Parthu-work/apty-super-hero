@@ -116,6 +116,11 @@ masking of the selected redaction mode (Strict by default; see
 | User activity | Network requests, console output and errors of the page being debugged, and the clicks and typing the agent performs when the user approves them. |
 | Website content | Page text and structure, element attributes, screenshots the user allows, and response bodies when body capture is turned on. |
 
+When the organization's policy sets `askDapty`, the user's question about a
+workflow (masked the same way, with no user ID, chat ID or page data) also
+goes to the Apty ai-service the policy names, for Ask Dapty's guidance; it
+falls under "Personal communications" above.
+
 Certify all three disclosures: data is not sold to third parties, not used
 or transferred for purposes unrelated to the single purpose, and not used
 or transferred to determine creditworthiness or for lending.

@@ -53,4 +53,30 @@ describe("AptySections", () => {
     await screen.findByText("Apty content hosts");
     expect(screen.queryByLabelText("Apty Client panel")).toBeNull();
   });
+
+  it("says whether Ask Dapty has a KB tenant", async () => {
+    render(<AptySections />);
+    expect(await screen.findByTestId("ask-dapty-status")).toHaveTextContent(
+      "Ask Dapty: not set (no KB tenant); no call is made.",
+    );
+  });
+
+  it("says the KB tenant is set when the policy names one", async () => {
+    policy.value = {
+      kind: "active",
+      policy: {
+        askDapty: {
+          aiBackendURL: "https://ai.example.com",
+          kbTenantId: "0b7c2a2e-4c1d-4e59-9a55-1f7e1e3c0a11",
+          kbApplicationIds: { "5.x": "6f9d1c3e-2b4a-4c8d-9e7f-0a1b2c3d4e5f" },
+          envId: "prod",
+          applicationType: "GENERIC",
+        },
+      },
+    };
+    render(<AptySections />);
+    expect(await screen.findByTestId("ask-dapty-status")).toHaveTextContent(
+      "Ask Dapty: KB tenant set",
+    );
+  });
 });

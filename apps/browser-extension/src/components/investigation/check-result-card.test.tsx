@@ -99,6 +99,62 @@ describe("CheckResultCard", () => {
     ).toBeInTheDocument();
   });
 
+  describe("Ask Dapty (SE flow WP11)", () => {
+    const nothingFound = () => {
+      const result = check("Create a lead");
+      return {
+        ...result,
+        cardPageId: result.cardPageId || "123",
+        verdict: { ...result.verdict, status: "no_cause_in_data" as const },
+      };
+    };
+
+    it("shows a KB answer as guidance, outside the issues, and holds the card back", () => {
+      const result = {
+        ...nothingFound(),
+        askDapty: {
+          kind: "kb_answer",
+          label: "Ask Dapty asked: answered from the KB",
+          guidance: {
+            title: "Ask Dapty guidance · KB",
+            text: "Open the tab [1]. ![x](https://img.example.com/a.png)",
+          },
+          cardsGateOpen: false,
+        },
+      };
+      render(<CheckResultCard tool={tool(result)} />);
+
+      const guidance = screen.getByRole("region", {
+        name: "Ask Dapty guidance · KB",
+      });
+      expect(guidance).toHaveTextContent("Open the tab [1].");
+      expect(within(guidance).queryByRole("img")).toBeNull();
+      expect(within(guidance).queryByRole("link")).toBeNull();
+      expect(screen.queryByTestId("no-cause-card")).toBeNull();
+    });
+
+    it("keeps the card and names the outcome when Ask Dapty gave up", () => {
+      const plain = nothingFound();
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...plain,
+            askDapty: {
+              kind: "gave_up",
+              label: "Ask Dapty asked: gave up",
+              cardsGateOpen: true,
+            },
+          })}
+        />,
+      );
+      expect(screen.getByTestId("ask-dapty-row")).toHaveTextContent(
+        "Ask Dapty asked: gave up",
+      );
+      expect(screen.queryByTestId("ask-dapty-guidance")).toBeNull();
+      expect(screen.getByTestId("no-cause-card")).toBeInTheDocument();
+    });
+  });
+
   it("lists every blocked item when no item was named", () => {
     render(<CheckResultCard tool={tool(check())} />);
 

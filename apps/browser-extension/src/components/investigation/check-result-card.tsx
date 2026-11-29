@@ -837,6 +837,48 @@ function DaptySection({
   );
 }
 
+/**
+ * Ask Dapty's guidance (SE flow WP11 item 6): beside the result, never in
+ * the issues list. Plain text: links and images in the reply are not rendered.
+ */
+function AskDaptyGuidancePanel({
+  askDapty,
+}: {
+  askDapty: NonNullable<DiagnosisResult["askDapty"]>;
+}) {
+  const t = useCheckText();
+  const { guidance } = askDapty;
+  if (!guidance) {
+    return (
+      <p className="text-xs text-muted-foreground" data-testid="ask-dapty-row">
+        {askDapty.label}
+      </p>
+    );
+  }
+  return (
+    <section
+      aria-label={t(
+        askDapty.kind === "kb_answer"
+          ? "checkPack.askDaptyGuidanceKb"
+          : "checkPack.askDaptyGuidanceWeb",
+      )}
+      className="space-y-1 rounded-md border border-border px-2.5 py-1.5"
+      data-testid="ask-dapty-guidance"
+    >
+      <h4 className="text-xs font-medium text-muted-foreground">
+        {t(
+          askDapty.kind === "kb_answer"
+            ? "checkPack.askDaptyGuidanceKb"
+            : "checkPack.askDaptyGuidanceWeb",
+        )}
+      </h4>
+      <p className="whitespace-pre-wrap break-words text-sm text-foreground">
+        {guidance.text}
+      </p>
+    </section>
+  );
+}
+
 export function CheckResultCard(props: ToolDisplaySlotProps) {
   // Outside the chat (a test, a stored card) there is no session and no case.
   const sessionId = useContext(ChatContext)?.sessionId ?? null;
@@ -925,7 +967,13 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
         )}
         {(verdict.status === "no_cause_in_data" ||
           verdict.status === "no_data") &&
-          result.cardPageId && <NoCauseCardLayers pageId={result.cardPageId} />}
+          result.cardPageId &&
+          result.askDapty?.cardsGateOpen !== false && (
+            <NoCauseCardLayers pageId={result.cardPageId} />
+          )}
+        {result.askDapty && (
+          <AskDaptyGuidancePanel askDapty={result.askDapty} />
+        )}
         {verdict.nextCheck && (
           <p className="text-sm text-foreground">
             <span className="font-medium">{t("checkPack.nextCheck")}: </span>

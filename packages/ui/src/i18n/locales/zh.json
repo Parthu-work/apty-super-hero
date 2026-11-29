@@ -1,4 +1,10 @@
 {
+  "askDaptyStatus": {
+    "title": "Ask Dapty",
+    "description": "在工作流案例运行时，Agent 可以向组织策略指定的知识库租户（askDapty）的 Ask Dapty（Apty 的 ai-service）请求指导。只发送经过遮盖的问题。",
+    "set": "Ask Dapty：已设置知识库租户",
+    "notSet": "Ask Dapty：未设置（无知识库租户）；不会发起调用。"
+  },
   "aptyContentHosts": {
     "title": "Apty 内容主机",
     "description": "Agent 自行读取 Apty 已发布的文件，仅从页面播放器在 *.apty.ai（5.x）或 *.apty.io（4.x）上的内容主机，以及贵组织策略添加的主机（aptyContentOrigins）读取。此列表由 IT 管理。",
@@ -2636,6 +2642,8 @@
       "step": "第 {{n}} 步"
     },
     "filesFromCdn": "内容文件读取自 Apty 内容 CDN，因为 Apty Client 不报告其调用。",
+    "askDaptyGuidanceKb": "Ask Dapty 指导 · 知识库",
+    "askDaptyGuidanceWeb": "Ask Dapty 指导 · 可能包含网络结果",
     "titleDapty": "Ask Dapty 聊天检查",
     "daptySource": {
       "client": "来自 Apty Client 记录的聊天：{{turns}} 轮。",
