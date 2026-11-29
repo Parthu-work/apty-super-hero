@@ -29,6 +29,10 @@ const FAMILY_LAYER: Record<RuleFamily, KbLayer> = {
   ST5: 1,
   LC5: 1,
   AT5: 1,
+  // The rest of the 5.x workflow rows (WP8 items 2-5).
+  LD5: 1,
+  LI5: 1,
+  UH5: 3,
 };
 
 const RULE_LAYER: Partial<Record<RuleId, KbLayer>> = {

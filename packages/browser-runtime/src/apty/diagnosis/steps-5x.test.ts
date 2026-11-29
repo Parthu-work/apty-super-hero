@@ -16,8 +16,8 @@ const withSteps = (
   connection: { ok: true },
   observedNames: [],
   files: {
-    "workflow-wf-1.json": {
-      name: "workflow-wf-1.json",
+    "workflow-src-1.json": {
+      name: "workflow-src-1.json",
       status: Array.isArray(json) && json.length === 0 ? "empty" : "ok",
       json,
       ...over,

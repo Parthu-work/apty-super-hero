@@ -112,6 +112,7 @@ import {
   withWorkflowSymptom,
 } from "./router.js";
 import { withRuleResults } from "./rule-results.js";
+import { stepsFileName5x } from "./steps-5x.js";
 import type {
   ClientEvidence,
   ContentKind,
@@ -421,9 +422,9 @@ async function withSteps5x(
     records(jsonOf(evidence, KINDS.workflow.file)),
     route.query,
   );
-  const id = item && others.length === 0 ? text(item.id) : undefined;
-  if (!id) return evidence;
-  const steps = await load([`workflow-${id}.json`]);
+  const name = item && others.length === 0 ? stepsFileName5x(item) : undefined;
+  if (!name) return evidence;
+  const steps = await load([name]);
   return { ...evidence, files: { ...evidence.files, ...steps.files } };
 }
 

@@ -223,7 +223,14 @@ export type RuleId =
   | "AT5-02"
   | "AT5-03"
   | "AT5-04"
-  | "AT5-05";
+  | "AT5-05"
+  | `LD5-${string}`
+  | `LC5-${string}`
+  | `ST5-${string}`
+  | `LI5-${string}`
+  | `UH5-${string}`
+  | `WNV-W5-${string}`
+  | `AT5-W5-${string}`;
 
 export type GateId =
   | "data"

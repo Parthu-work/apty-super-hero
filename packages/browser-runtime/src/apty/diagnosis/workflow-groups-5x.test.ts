@@ -4,7 +4,8 @@ import { capture, evidenceFrom } from "./diagnosis-test-utils.js";
 import { withWorkflowSymptom } from "./router.js";
 import type { ClientEvidence } from "./types.js";
 
-const STEPS = "workflow-0d000000-0000-7000-8000-000000000001.json";
+// The player asks for `workflow-{sourceId}.json` (workflow.mapper.ts:45).
+const STEPS = "workflow-0c000000-0000-7000-8000-000000000001.json";
 
 function withGappedSteps(): ClientEvidence {
   const evidence = evidenceFrom(capture());

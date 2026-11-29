@@ -25,6 +25,7 @@ branch `phase1-4x` (session C: WP9, the merges, WP10), started from
 | WP7 | `5f7c010`, `9089f78` | The live checklist: `ChecklistRow` (agent-core `case-run/rows`); a streamed `LocalAnswer` (`progress`, `final`, B1) the agent drains as `tool_call_progress`; the case recorder and the session keep only the final result; Context and Load rows from the case's replay; `@apty/ui` `ChecklistProgress` |
 | WP8 part 1, part 2 | `841c49a`, `dbda972` | 5.x Auto-trigger (`autotrigger-5x.ts`, AT5-01…05), Launch start step and Steps order gap (`steps-5x.ts`, LC5-01, ST5-01, ST5-02), added to the content check for S-AUTO and S-LAUNCH; the steps file `workflow-{id}.json` read for S-LAUNCH |
 | WP9 | `5467d0a` (`phase1-4x`) | 4.x check groups: `load-4x.ts` (LD4, Load / Widget and the G4-04 locale row, keeping the W4X rows), `flow-4x.ts` (FL4 list, launch and steps; AT4 auto-trigger and its history), `frames-4x.ts` (FR4), on a shared group shape (`check-group.ts`: `files(version, symptom)`, rows plus causes) and the page facts the 4.x player reads (`page-facts-4x.ts`); `groupsForVersion` (D6.2) |
+| WP8 items 2–5 (session C) | (WP8 commit, `phase1-4x`) | `workflow-5x.ts` (LD5 load, LC5 launch: `WF:` permalink, entry point decided by `ruleEval`; ST5 steps; LI5 item info; UH5 user history; the timing and dialog rows the files cannot decide) on the shared group shape; fix: the steps file is `workflow-{sourceId}.json` |
 | Merges (session C) | `73959a7`, `4bd45c6` | `claude/blissful-cannon-g8o8bz` at `dbda972` (WP8 parts 1 and 2, session A) and `phase1-dapty` at `ef96442` (WP11, session B) merged into `phase1-4x`; conflicts were add/add only (`types.ts`, `card-layers.ts`, the review and STATUS tables), both sides kept |
 | WP3 | `90aee68` | The Apty Client is off by default (`aptyClientRecord`); the probed-CDN path and stored chats run on the case's replay; `inspect_extension_network` answers from `fetch_apty_file`; first-run, Options, Preflight and the settings card follow |
 
@@ -378,6 +379,40 @@ a row.
   `case-run` 700/700, ui `i18n` 3/3, extension `check-result-card` 32/32;
   type-check of browser-runtime and the extension.
 
+### WP8 items 2–5 (session C, `phase1-4x`)
+
+- **Defect fixed in WP8 part 1.** The player names a workflow's steps
+  file by `sourceId`: `cdn.service.ts:786` asks for
+  `workflow-{workflowItem.id}.json` on the mapped item, and
+  `workflow.mapper.ts:45` sets `id: workflow.sourceId` (both `@3f3adba`).
+  `steps-5x.ts` and the responder's `withSteps5x` used the raw `id`, so on
+  a real tenant they asked for a file that does not exist and the start-step
+  and order-gap rows were always "?". Now `stepsFileName5x` (sourceId, else
+  id) everywhere. Fail-then-pass: `workflow-groups-5x.test.ts` with its
+  fixture named as the player names it (setup change, assertion unchanged)
+  fails 1 of 9 on the old code ("adds the Launch and Steps rows for a
+  workflow that does not open") and passes now. `steps-5x.test.ts`'s fixture
+  file is renamed the same way (setup; its assertions are unchanged).
+- `workflow-5x.ts`: W5-05, W5-07, G5-06 (candidate unless the theme is in
+  theme.json: the player's built-in themes are not fetched), W5-02 (injected
+  only), W5-38 and W5-74 (the page's `aptyref`, nested queries, case-
+  insensitive key, autopilot), W5-75 (candidate), W5-40 (entry points by
+  `ruleEval`: ✓, ✗ with "fails silently" when there is no step 1, ?),
+  W5-50 for S-STEP, W5-43/44 "?" for the selector check, W5-45/46, W5-48,
+  W5-49 (unknown advance = Next, candidate), W5-51, W5-66 and W5-67 (split
+  targets that do not exist, from the files), W5-53/54/56/57/63/64/73/76,
+  G5-22 (the user file mirrored whole; an empty object is the player's 404
+  default, shown as "no preferences file"), W5-59/60/62/68, W5-24, K5-07,
+  and the rows the files cannot decide (W5-10, W5-21, G5-10, G5-11, P5-01,
+  W5-33, W5-65, W5-69…W5-72).
+- Existing rules mapped in the manifest: W5-16 → CNV-13, W5-17/18 →
+  CNV-05, W5-19 → CNV-03. `wp8-coverage` checks every Phase 1 5.x W5, G5,
+  P5, K5, C5 condition has `ruleIds` (80 conditions).
+- Tests: `workflow-5x` 11, `wp8-coverage` 80; browser-runtime
+  `diagnosis` 736/736.
+- These rows reach the SE through the case run (WP10); the content check's
+  card keeps session A's AT5/ST5/LC5 gates.
+
 ## 3. Fail-then-pass proofs
 
 ### A1 + A2
@@ -657,7 +692,9 @@ WP3 (the Client is off unless the policy says `optional`):
 
 - No real tenant, Ask Dapty KB or real model (none given).
 
-## Hand-off (2026-11-29, budget limit)
+## Hand-off (2026-11-29, budget limit) — session A
+
+_Items 2–5 below were finished by session C on `phase1-4x` (see "WP8 items 2–5")._
 
 **State.** Pushed through WP7 and WP8 part 1 on
 `claude/blissful-cannon-g8o8bz`. Everything pushed passed the pre-push

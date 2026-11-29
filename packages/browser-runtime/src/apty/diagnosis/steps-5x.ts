@@ -3,7 +3,9 @@
  * whether it is there, where a run starts, and where it ends early.
  *
  * apty-dap @3f3adba, paths under packages/libs/client/workflow-engine/src/run/:
- * - the file is `workflow-{workflow.id}.json` (`cdn.service.ts:786-788`,
+ * - the file is `workflow-{sourceId}.json`: the player asks for the mapped
+ *   item's `id`, which the mapper sets from `sourceId`
+ *   (`tool-items-schema/src/mappers/workflow.mapper.ts:45`, `cdn.service.ts:786-788`,
  *   `cdn-api/src/application-environment-files.ts:204-205`), parsed whole
  *   (WP4);
  * - the next step is the one with `order === current.order + 1`, else the
@@ -22,13 +24,19 @@ export interface Group5x {
   causes: Cause[];
 }
 
-/** The workflow's steps file as loaded, by the item's `id`. */
+/** The name of a workflow's steps file: by its `sourceId` (see above), else its `id`. */
+export const stepsFileName5x = (workflow: Rec): string | undefined => {
+  const id = text(workflow.sourceId) ?? text(workflow.id);
+  return id ? `workflow-${id}.json` : undefined;
+};
+
+/** The workflow's steps file as loaded. */
 function stepsFileOf(
   evidence: ClientEvidence,
   workflow: Rec,
 ): LoadedFile | undefined {
-  const id = text(workflow.id);
-  return id ? fileOf(evidence, `workflow-${id}.json`) : undefined;
+  const name = stepsFileName5x(workflow);
+  return name ? fileOf(evidence, name) : undefined;
 }
 
 const orderOf = (step: Rec) =>
