@@ -416,7 +416,7 @@ async function withSteps5x(
   );
   const id = item && others.length === 0 ? text(item.id) : undefined;
   if (!id) return evidence;
-  const steps = await load([`workflow-${id}.json`]);
+  const steps = await load([`workflow-${id}.json`, "launcher.json"]);
   return { ...evidence, files: { ...evidence.files, ...steps.files } };
 }
 
@@ -556,7 +556,10 @@ export async function runPack(
       route.kind,
       route.query,
       route.language,
-      route.symptom,
+      {
+        ...(route.symptom ? { symptom: route.symptom } : {}),
+        ...(route.permalink ? { permalink: route.permalink } : {}),
+      },
     ),
     evidence,
   );

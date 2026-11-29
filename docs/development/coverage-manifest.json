@@ -8070,7 +8070,7 @@
       "decidedBy": "F+E",
       "group": "Launch",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LC5-03"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -8110,7 +8110,7 @@
       "decidedBy": "F+E",
       "group": "Launch",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LC5-04"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -8208,7 +8208,7 @@
       "decidedBy": "F+P",
       "group": "Launch",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LC5-02"],
       "ranges": [
         {
           "repo": "apty-dap",

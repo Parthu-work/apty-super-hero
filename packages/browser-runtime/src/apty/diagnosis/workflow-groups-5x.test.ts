@@ -28,7 +28,7 @@ describe("the 5.x workflow groups in the content check (SE flow WP8)", () => {
       "workflow",
       "Create a lead",
       undefined,
-      "S-LAUNCH",
+      { symptom: "S-LAUNCH" },
     );
     expect(result.gates.map((g) => g.id)).toEqual(
       expect.arrayContaining(["steps", "start-step"]),
@@ -42,7 +42,7 @@ describe("the 5.x workflow groups in the content check (SE flow WP8)", () => {
       "workflow",
       "Create a lead",
       undefined,
-      "S-AUTO",
+      { symptom: "S-AUTO" },
     );
     expect(result.gates.find((g) => g.id === "auto-trigger")).toMatchObject({
       status: "fail",

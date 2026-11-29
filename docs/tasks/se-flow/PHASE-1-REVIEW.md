@@ -332,6 +332,17 @@ a row.
   reads `application-locales.json` and `theme.json`; its Load causes come
   first. Affected E2E (dapty-cdn, intake, live-checklist, replay-source,
   rule-eval, visibility-check, card-to-check, lookup): 36/36.
+- Part 4, Launch (`launch-5x.ts`, LC5-02…04; `steps-5x.ts` start step):
+  the start step decided with the entry points' rules from WP5 (the last
+  true one, a step with no rule passes, else step 1, else LC5-01 with
+  "none of its entry points has a rule true"); a pasted link parsed as the
+  player does (any case of `aptyref`, nested queries, step, autopilot) and
+  checked against the workflow (another workflow or not a workflow link is
+  LC5-02; autopilot off is noted); the launchers that target it
+  (`launcher.json`, read for S-LAUNCH); the note on which paths check the
+  segments and visibility rule. A message with only a link checks the
+  workflow the link names. Tests 9 new + 1 start-step; browser-runtime
+  2465/2465.
 
 ## 3. Fail-then-pass proofs
 
@@ -513,6 +524,7 @@ WP3 (the Client is off unless the policy says `optional`):
 | `ui/…/apty-cdn-card.test.tsx`, `ui/…/settings/index.test.tsx` | Find the switch by its new label ("Read Apty's published files for the page"), the reword WP3 asks for |
 | `tooling/e2e`: `a11y-suite`, `apty-client`, `card-to-check`, `lookup`, `preflight`, `visibility-check`, `client-test-recorder`, `dapty-capture`, `dapty-check` | Launch on the E2E policy build with `aptyClientRecord: "optional"` (`launchWithClientRecord`). Assertions unchanged, so the D-TESTS migration of `visibility-check` "Could not reach the Apty Client: No Apty Client extension ID is saved." was not needed for WP3 |
 | `tooling/e2e/{dapty-cdn,intake,live-checklist,replay-source,rule-eval}.e2e.test.mjs` and `browser-runtime` `case-replay.test.ts` (WP8) | The fake content host also serves the application's `application-locales.json` (one enabled language), as every published application has: without it the player stops, and WP8's Load group says so. Assertions unchanged |
+| `browser-runtime` `steps-5x.test.ts` "leaves the start to the page…" (WP8 part 1, changed in part 4) | Its entry point gets an `entryPointRuleId` (not decided on the page): with none, the player treats the rule as passing (W5-40), which part 4 now mirrors. The assertion (the start is left to the page) is unchanged |
 | `browser-runtime` `responder.test.ts` "streams the context row…" (WP7, changed in WP8) | Its stub `filesOf` reads its two files on the first call only: the content check now loads a second time (WP8's Load files). The expected rows are unchanged |
 | `tooling/e2e/ui.e2e.test.mjs` (WP3, found in WP6's full run) | Launches with `aptyClientRecord: "optional"` (`launchWithClientRecord`): its Connections tests read the Client's status. Assertions unchanged |
 | `tooling/e2e/preflight.e2e.test.mjs` ("is all green") | **Migrated:** the checks run first with no policy, as K22 asks, where the Apty Client row is now "info: Not used" (was "pass") and the C5 `check-files` row is absent (it checks the URLs the Client reported); then with `aptyClientRecord: "optional"`, where the working Client and `check-files` pass as before. Every other expectation is unchanged |
@@ -617,10 +629,11 @@ zh strings appended under `checkPack.gate`, `.reason` and `.rule`, a
    (need B2's root scope in the catalogue), the injected storage iframe
    (W5-02: needs a page probe of `iframeLocalStorageURL`), and the Load
    causes in the no-name scan path (they show as rows there, not causes).
-3. Launch: the shared gate (W5-36: segments and visibility rule, already
-   in the content check), the launcher target (W5-35), the `WF:` permalink
-   parsed from a pasted link (W5-38), and the entry point's rule decided
-   with WP5's `ruleEval` (W5-40's "?" becomes ✓ or ✗).
+3. ~~Launch~~ done (WP8 part 4): entry-point rules (W5-40), the `WF:`
+   permalink (W5-38), launchers (W5-35), the shared gate note (W5-36).
+   Left: the widget click cancelling a current run (W5-34, info), a
+   launcher's own visibility (its rules and display mode: the launcher
+   check, later), autopilot's delay.
 4. Steps (S-STEP, `element-not-found.ts`): the order gap there too, then
    timing (W5-45, W5-46), advance (W5-49), split (W5-47), frames (W5-44),
    balloon visibility, resume, hidden step UI. The element probe's screen

@@ -2084,7 +2084,10 @@
       "auto-trigger-dialog": "Open Apty dialog",
       "load-app-data": "Application settings",
       "load-theme": "Default theme",
-      "load-locales": "Languages"
+      "load-locales": "Languages",
+      "permalink": "Link",
+      "launcher": "Launchers",
+      "launch-gate": "Who checks the rules"
     },
     "gateStatus": {
       "pass": "Passed",
@@ -2293,7 +2296,14 @@
       "themeNotInApp": "? The default theme is not in theme.json; it must be an Apty system theme",
       "localesEnabled": "Enabled languages: {{languages}}",
       "localesNoneEnabled": "✗ No enabled language: the player stops",
-      "localesMissing": "✗ application-locales.json is not published: the player stops"
+      "localesMissing": "✗ application-locales.json is not published: the player stops",
+      "permalinkNotWorkflow": "✗ The link is not a workflow link (type {{type}})",
+      "permalinkOther": "✗ The link names another workflow, not “{{name}}”",
+      "permalinkOpens": "The link opens “{{name}}” whatever its segments and rules",
+      "permalinkAutopilotOff": "The link opens “{{name}}”; autopilot is off for it, so it runs as a normal guide",
+      "launchersTarget": "{{count}} launcher(s) open “{{name}}”",
+      "launchersNone": "No launcher opens “{{name}}”",
+      "launchGate": "Launchers, Ask Dapty, announcements, auto-trigger and step buttons open it only when it passes its segments and visibility rule"
     },
     "rule": {
       "CNV-09": {
@@ -2614,6 +2624,18 @@
       "LD5-03-missing": {
         "summary": "application-locales.json is not published, so the player has no language and stops (“No language found”).",
         "fix": "In Admin, check the application's languages and publish again."
+      },
+      "LC5-01-rulesFalse": {
+        "summary": "“{{name}}” has no step 1, and none of its entry points has a rule true on this page, so launching it opens nothing.",
+        "fix": "Check the entry points' rules against this page, or make one step the first, and publish again."
+      },
+      "LC5-02": {
+        "summary": "The link names another workflow, not “{{name}}”, so it does not open it.",
+        "fix": "Copy the workflow's own link from Studio and try again."
+      },
+      "LC5-02-notWorkflow": {
+        "summary": "The link is not a workflow link (aptyref type “{{type}}”), so it does not open “{{name}}”.",
+        "fix": "Copy the workflow's own link from Studio (it starts aptyref=WF:)."
       }
     },
     "ruleLabel": "Rule {{ruleId}}",

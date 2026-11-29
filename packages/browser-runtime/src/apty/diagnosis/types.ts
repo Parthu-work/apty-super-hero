@@ -221,7 +221,10 @@ export type RuleId =
   | "AT5-05"
   | "LD5-01"
   | "LD5-02"
-  | "LD5-03";
+  | "LD5-03"
+  | "LC5-02"
+  | "LC5-03"
+  | "LC5-04";
 
 export type GateId =
   | "data"
@@ -264,7 +267,10 @@ export type GateId =
   | "auto-trigger-dialog"
   | "load-app-data"
   | "load-theme"
-  | "load-locales";
+  | "load-locales"
+  | "permalink"
+  | "launcher"
+  | "launch-gate";
 
 export type GateStatus = "pass" | "fail" | "unknown" | "info";
 
@@ -469,7 +475,14 @@ export type GateReason =
   | "themeNotInApp"
   | "localesEnabled"
   | "localesNoneEnabled"
-  | "localesMissing";
+  | "localesMissing"
+  | "permalinkNotWorkflow"
+  | "permalinkOther"
+  | "permalinkOpens"
+  | "permalinkAutopilotOff"
+  | "launchersTarget"
+  | "launchersNone"
+  | "launchGate";
 
 export type NextCheck =
   | "fixConnection"

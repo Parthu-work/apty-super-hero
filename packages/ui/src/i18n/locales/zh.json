@@ -2084,7 +2084,10 @@
       "auto-trigger-dialog": "已打开的 Apty 对话框",
       "load-app-data": "应用设置",
       "load-theme": "默认主题",
-      "load-locales": "语言"
+      "load-locales": "语言",
+      "permalink": "链接",
+      "launcher": "启动器",
+      "launch-gate": "由谁检查规则"
     },
     "gateStatus": {
       "pass": "通过",
@@ -2293,7 +2296,14 @@
       "themeNotInApp": "? 默认主题不在 theme.json 中；它必须是 Apty 系统主题",
       "localesEnabled": "已启用的语言：{{languages}}",
       "localesNoneEnabled": "✗ 没有已启用的语言：播放器停止",
-      "localesMissing": "✗ application-locales.json 未发布：播放器停止"
+      "localesMissing": "✗ application-locales.json 未发布：播放器停止",
+      "permalinkNotWorkflow": "✗ 该链接不是工作流链接（类型 {{type}}）",
+      "permalinkOther": "✗ 该链接指向另一个工作流，而不是“{{name}}”",
+      "permalinkOpens": "该链接会打开“{{name}}”，不检查其细分和规则",
+      "permalinkAutopilotOff": "该链接会打开“{{name}}”；其自动驾驶已关闭，因此按普通引导运行",
+      "launchersTarget": "{{count}} 个启动器会打开“{{name}}”",
+      "launchersNone": "没有启动器打开“{{name}}”",
+      "launchGate": "启动器、Ask Dapty、公告、自动触发和步骤按钮只在其通过细分和可见性规则时打开它"
     },
     "rule": {
       "CNV-09": {
@@ -2614,6 +2624,18 @@
       "LD5-03-missing": {
         "summary": "application-locales.json 未发布，因此播放器没有语言并停止（“No language found”）。",
         "fix": "在 Admin 中检查应用的语言并重新发布。"
+      },
+      "LC5-01-rulesFalse": {
+        "summary": "“{{name}}”没有第 1 步，且其入口点的规则在此页面均不为真，因此启动时不会打开任何内容。",
+        "fix": "根据此页面检查入口点规则，或设置第一个步骤，然后重新发布。"
+      },
+      "LC5-02": {
+        "summary": "该链接指向另一个工作流，而不是“{{name}}”，因此不会打开它。",
+        "fix": "从 Studio 复制该工作流自己的链接后重试。"
+      },
+      "LC5-02-notWorkflow": {
+        "summary": "该链接不是工作流链接（aptyref 类型“{{type}}”），因此不会打开“{{name}}”。",
+        "fix": "从 Studio 复制该工作流自己的链接（以 aptyref=WF: 开头）。"
       }
     },
     "ruleLabel": "规则 {{ruleId}}",

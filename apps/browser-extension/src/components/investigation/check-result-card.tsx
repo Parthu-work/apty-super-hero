@@ -213,6 +213,22 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
   "LC5-01": {
     summary: "checkPack.rule.LC5-01.summary",
     fix: "checkPack.rule.LC5-01.fix",
+    variants: {
+      rulesFalse: {
+        summary: "checkPack.rule.LC5-01-rulesFalse.summary",
+        fix: "checkPack.rule.LC5-01-rulesFalse.fix",
+      },
+    },
+  },
+  "LC5-02": {
+    summary: "checkPack.rule.LC5-02.summary",
+    fix: "checkPack.rule.LC5-02.fix",
+    variants: {
+      notWorkflow: {
+        summary: "checkPack.rule.LC5-02-notWorkflow.summary",
+        fix: "checkPack.rule.LC5-02-notWorkflow.fix",
+      },
+    },
   },
   "AT5-02": {
     summary: "checkPack.rule.AT5-02.summary",
