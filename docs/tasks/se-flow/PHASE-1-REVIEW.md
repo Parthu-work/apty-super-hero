@@ -1556,7 +1556,27 @@ seen here is fixed in the next section.
   `replay-source`, `live-checklist` and `scripts-static` pass 37/37.
   browser-runtime unit tests pass 2798/2798. No test assertion changed.
 
-**Next:** nothing left from the owner's list. Remaining Phase 1 work is in
+### WP13: the real-tenant smoke test
+
+- `tooling/scripts/smoke-real-tenant.mjs` (5.x) with
+  `smoke-real-tenant.test.mjs` (8 tests against a fake content host):
+  - the four files with the player's timestamp;
+  - no authentication;
+  - a missing file reads `not_published`;
+  - a 401/403 status or body reads `auth_required`;
+  - the timestamp behaviour;
+  - nothing from the files is in the report (asserted).
+- **Real 5.x tenant: not run.** This cloud environment's network policy
+  denies `client.app.apty.ai` (proxy CONNECT 403), so every request ended
+  as `network`. To finish: allow the host in the environment's network
+  settings, or run the command in `docs/development/se-flow-real-tenant.md`
+  from a machine that reaches it, then fill in its results table.
+- **4.x: not run, no 4.x tenant given.** The script does not cover 4.x
+  yet (A4 SSO files, A5 `token=` and headers).
+- Not done from WP13: the mark control, demotion and the registry.
+
+**Next:** run the smoke test against the 5.x tenant from a network that
+reaches the host; otherwise nothing is left from the owner's list. Remaining Phase 1 work is in
 session C's hand-off below.
 
 ## Hand-off (session C, 2026-11-29; second budget end) — continue on `phase1-4x`
