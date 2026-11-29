@@ -1,4 +1,10 @@
 import {
+  type AptyVersion,
+  type AskDaptyOutcome,
+  type AskDaptyWhen,
+  askDaptyPolicy,
+  askDaptyWhen,
+  type ChecklistRow,
   type Intake,
   type IntakeIds,
   KB_NO_CARD_INSTRUCTION,
@@ -32,9 +38,17 @@ import {
   touchKbVersion,
   whenKbVersionsLoaded,
 } from "../../kb/kb-version.js";
+import { loadOrgPolicy } from "../../runtime/org-policy.js";
 import { getRedactionMode } from "../../runtime/redaction-mode.js";
 import { applyResultPrivacy } from "../../runtime/result-privacy.js";
 import { currentValuePolicy } from "../../runtime/value-policy.js";
+import {
+  type AskDaptySummary,
+  asksDaptyFor,
+  type ChecksFinding,
+  runCaseAskDapty,
+} from "../ask-dapty/case.js";
+import { createAskDaptyAsker } from "../ask-dapty/client.js";
 import { caseIntake } from "../case-run/case-intake.js";
 import { contextRow, createRowChannel, loadRow } from "../case-run/rows.js";
 import { getAptyIntegrationConfig } from "../config.js";
@@ -98,6 +112,7 @@ import type {
   LogEvidence,
   NextCheck,
   NotChecked,
+  VerdictStatus,
 } from "./types.js";
 import {
   diagnoseWidgetNotVisible,
@@ -579,6 +594,13 @@ export interface ResponderSources {
       given?: IntakeIds;
     },
   ) => Promise<Intake>;
+  /** SE flow WP11: Ask Dapty's outcome for a workflow case; `not_set_up` without a KB tenant. */
+  askDaptyOf?: (
+    version: AptyVersion,
+    question: string,
+  ) => Promise<AskDaptyOutcome>;
+  /** SE flow WP11 (D-DAPTY-WHEN): when a case asks Ask Dapty. */
+  askDaptyWhenOf?: () => Promise<AskDaptyWhen>;
   /** rule.json decided on the tab's page (SE flow WP5); the evidence unchanged when the page cannot be read. */
   ruleResultsOf?: (
     runContext: unknown,
@@ -586,6 +608,8 @@ export interface ResponderSources {
     pageUrl: string | undefined,
   ) => Promise<ClientEvidence>;
 }
+
+const askDaptyOnce = createAskDaptyAsker();
 
 const DEFAULT_SOURCES: ResponderSources = {
   clientExtensionId: async () =>
@@ -606,6 +630,9 @@ const DEFAULT_SOURCES: ResponderSources = {
   ruleResultsOf: (runContext, evidence, pageUrl) =>
     withRuleResults(evidence, tabOf(runContext), pageUrl),
   kbMatchesOf: (input, options) => localKbMatches(input, undefined, options),
+  askDaptyOf: async (version, question) =>
+    askDaptyOnce(askDaptyPolicy(await loadOrgPolicy()), version, question),
+  askDaptyWhenOf: async () => askDaptyWhen(await loadOrgPolicy()).when,
   loadedPacksOf: async () =>
     (await sharedKbIndexSource().current())?.info.packs.map((pack) => ({
       version: pack.aptyVersion,
@@ -922,7 +949,31 @@ export function createDiagnosisResponder(
         packs: (await sources.loadedPacksOf?.().catch(() => [])) ?? [],
         checkPackId: route.packId,
       }) satisfies TurnDecision;
-    const settle = () => runRoute(route, sources, runContext, policy);
+    const askDaptyOf =
+      intake && asksDaptyFor(intake.symptoms) ? sources.askDaptyOf : undefined;
+    // Ask Dapty runs beside the checks and only adds to the result: its
+    // outcome never reaches the checks, their rows or the transcript.
+    const settle = async (push: (row: ChecklistRow) => void = () => {}) => {
+      const checks = runRoute(route, sources, runContext, policy);
+      if (!askDaptyOf || !intake) return checks;
+      const versionField = intake.fields.find((f) => f.field === "version");
+      const tabVersion = (await decisionNow()).version;
+      const version =
+        (versionField?.value as AptyVersion | undefined) ??
+        (tabVersion === "4.x" || tabVersion === "5.x" ? tabVersion : undefined);
+      const [settled, askDapty] = await Promise.all([
+        checks,
+        runCaseAskDapty({
+          question: input,
+          version,
+          when: (await sources.askDaptyWhenOf?.()) ?? "parallel",
+          checks: checks.then(findingOf, (): ChecksFinding => "issue"),
+          ask: askDaptyOf,
+          push,
+        }),
+      ]);
+      return askDapty ? withAskDapty(settled, askDapty) : settled;
+    };
     if (!sources.streamRows) {
       const settled = await settle();
       return {
@@ -940,7 +991,7 @@ export function createDiagnosisResponder(
     const unwatch = watchCaseFetches(conversationOf(runContext), (event) =>
       channel.push(loadRow(event, decision.version)),
     );
-    const final = settle()
+    const final = settle((row) => channel.push(row))
       .then(async (settled) => ({ ...settled, decision: await decisionNow() }))
       .finally(() => {
         unwatch();
@@ -954,6 +1005,22 @@ export function createDiagnosisResponder(
       final,
     };
   };
+}
+
+const NOTHING_FOUND: ReadonlySet<VerdictStatus> = new Set([
+  "no_cause_in_data",
+  "no_data",
+]);
+
+function findingOf(settled: { result: DiagnosisResult }): ChecksFinding {
+  return NOTHING_FOUND.has(settled.result.verdict.status) ? "nothing" : "issue";
+}
+
+function withAskDapty<T extends { result: DiagnosisResult }>(
+  settled: T,
+  askDapty: AskDaptySummary,
+): T {
+  return { ...settled, result: { ...settled.result, askDapty } };
 }
 
 /** Runs the route's check pack for the tab: the result as the chat shows it and the transcript the session keeps. */

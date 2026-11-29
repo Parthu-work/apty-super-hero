@@ -28,7 +28,10 @@ const normalise = (text: string): string =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** 1 minus the edit distance over the longer length. */
+/**
+ * 1 minus the edit distance over the longer length.
+ * @internal
+ */
 export function similarity(a: string, b: string): number {
   if (a === b) return 1;
   const longer = Math.max(a.length, b.length);

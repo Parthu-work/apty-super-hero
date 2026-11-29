@@ -1,0 +1,86 @@
+/**
+ * Ask Dapty inside a case run (SE flow WP11 item 1, D-DAPTY-WHEN): asked
+ * beside the checks, or only once they find nothing. Its outcome never
+ * changes the checks' rows, causes or requests; it adds one Knowledge row
+ * and the guidance.
+ */
+import type {
+  AptyVersion,
+  AskDaptyOutcome,
+  AskDaptyWhen,
+  ChecklistRow,
+  SymptomId,
+} from "@apty/agent-core";
+import {
+  type AskDaptyGuidance,
+  askDaptyGuidance,
+  askDaptyPendingRow,
+  askDaptyRow,
+  cardsGateOpen,
+} from "./rows.js";
+
+/** Phase 1 asks Ask Dapty for the workflow symptoms only; every other symptom keeps today's answer. */
+const ASK_DAPTY_SYMPTOMS: ReadonlySet<SymptomId> = new Set([
+  "S-LIST",
+  "S-AUTO",
+  "S-LAUNCH",
+  "S-STEP",
+]);
+
+export const asksDaptyFor = (symptoms: readonly SymptomId[]): boolean =>
+  symptoms.some((symptom) => ASK_DAPTY_SYMPTOMS.has(symptom));
+
+/** What the result carries of Ask Dapty: for the SE only, never in the model's transcript. */
+export interface AskDaptySummary {
+  kind: AskDaptyOutcome["kind"];
+  label: string;
+  guidance?: AskDaptyGuidance;
+  /** Whether the KB cards may answer (WP11 item 5). */
+  cardsGateOpen: boolean;
+}
+
+/** "Nothing found": the checks finished with no cause in the data, or no data. */
+export type ChecksFinding = "issue" | "nothing";
+
+export interface CaseAskDaptyInput {
+  question: string;
+  version: AptyVersion | undefined;
+  when: AskDaptyWhen;
+  /** Settles when the checks do; read only in `nothing-found` mode. */
+  checks: Promise<ChecksFinding>;
+  ask: (version: AptyVersion, question: string) => Promise<AskDaptyOutcome>;
+  push: (row: ChecklistRow) => void;
+}
+
+export async function runCaseAskDapty({
+  question,
+  version,
+  when,
+  checks,
+  ask,
+  push,
+}: CaseAskDaptyInput): Promise<AskDaptySummary | undefined> {
+  if (when === "nothing-found" && (await checks) === "issue") return undefined;
+  let outcome: AskDaptyOutcome;
+  if (version) {
+    push(askDaptyPendingRow(version));
+    outcome = await ask(version, question).catch(
+      (): AskDaptyOutcome => ({
+        kind: "error",
+        route: "stream",
+        reason: "network",
+      }),
+    );
+  } else {
+    outcome = { kind: "not_set_up", reason: "no_application_for_version" };
+  }
+  const row = askDaptyRow(outcome, version ?? "unknown");
+  push(row);
+  const guidance = askDaptyGuidance(outcome);
+  return {
+    kind: outcome.kind,
+    label: row.label,
+    ...(guidance ? { guidance } : {}),
+    cardsGateOpen: cardsGateOpen(outcome),
+  };
+}

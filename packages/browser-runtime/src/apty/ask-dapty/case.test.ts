@@ -1,0 +1,74 @@
+import type { AskDaptyOutcome, ChecklistRow } from "@apty/agent-core";
+import { describe, expect, it, vi } from "vitest";
+import { asksDaptyFor, runCaseAskDapty } from "./case.js";
+
+const GAVE_UP: AskDaptyOutcome = { kind: "gave_up", route: "stream" };
+
+const run = (overrides: Partial<Parameters<typeof runCaseAskDapty>[0]>) => {
+  const rows: ChecklistRow[] = [];
+  const ask = vi.fn(async () => GAVE_UP);
+  const result = runCaseAskDapty({
+    question: "workflow not starting",
+    version: "5.x",
+    when: "parallel",
+    checks: new Promise(() => {}),
+    ask,
+    push: (row) => rows.push(row),
+    ...overrides,
+  });
+  return { rows, ask, result };
+};
+
+describe("runCaseAskDapty", () => {
+  it("asks beside the checks in parallel mode, without waiting for them", async () => {
+    const { rows, ask, result } = run({});
+    expect(await result).toEqual({
+      kind: "gave_up",
+      label: "Ask Dapty asked: gave up",
+      cardsGateOpen: true,
+    });
+    expect(ask).toHaveBeenCalledWith("5.x", "workflow not starting");
+    expect(rows.map((r) => [r.label, r.pending ?? false])).toEqual([
+      ["Ask Dapty: asking…", true],
+      ["Ask Dapty asked: gave up", false],
+    ]);
+  });
+
+  it("in nothing-found mode, asks only after the checks find nothing", async () => {
+    const issue = run({
+      when: "nothing-found",
+      checks: Promise.resolve("issue"),
+    });
+    expect(await issue.result).toBeUndefined();
+    expect(issue.ask).not.toHaveBeenCalled();
+    expect(issue.rows).toEqual([]);
+
+    const nothing = run({
+      when: "nothing-found",
+      checks: Promise.resolve("nothing"),
+    });
+    expect((await nothing.result)?.kind).toBe("gave_up");
+  });
+
+  it("does not ask while the Apty version is unknown", async () => {
+    const { rows, ask, result } = run({ version: undefined });
+    expect((await result)?.kind).toBe("not_set_up");
+    expect(ask).not.toHaveBeenCalled();
+    expect(rows).toHaveLength(1);
+  });
+
+  it("reads a thrown call as an error, so the case still settles", async () => {
+    const { result } = run({
+      ask: vi.fn(async () => Promise.reject(new Error("x"))),
+    });
+    expect((await result)?.kind).toBe("error");
+  });
+});
+
+describe("asksDaptyFor", () => {
+  it("is for the workflow symptoms only in Phase 1", () => {
+    expect(asksDaptyFor(["S-AUTO"])).toBe(true);
+    expect(asksDaptyFor(["S-WIDGET"])).toBe(false);
+    expect(asksDaptyFor([])).toBe(false);
+  });
+});

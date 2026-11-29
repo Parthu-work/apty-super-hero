@@ -1,4 +1,5 @@
 import {
+  type AskDaptyOutcome,
   type ChecklistRow,
   type Intake,
   isLocalAnswer,
@@ -1085,7 +1086,11 @@ describe("the live checklist (SE flow WP7)", () => {
       ["load:workflow.json", "pass", false],
       ["load:rule.json", "unknown", true],
       ["load:rule.json", "info", false],
+      // SE flow WP11: a workflow case reports Ask Dapty; no policy here, so not set up.
+      ["ask-dapty", "info", true],
+      ["ask-dapty", "info", false],
     ]);
+    expect(rows.at(-1)?.label).toBe("Ask Dapty: not set up (no KB tenant)");
     expect((final.result as DiagnosisResult).packId).toBe(
       "content-not-visible",
     );
@@ -1094,6 +1099,104 @@ describe("the live checklist (SE flow WP7)", () => {
     );
     expect(final.decision?.route).toBe("check");
     expect(JSON.stringify(final)).not.toContain("load:workflow.json");
+  });
+
+  describe("Ask Dapty beside the checks (SE flow WP11)", () => {
+    const OUTCOMES: Record<string, AskDaptyOutcome> = {
+      kb: { kind: "kb_answer", route: "stream", reply: "Open the tab [1]." },
+      gaveUp: { kind: "gave_up", route: "stream" },
+      error: { kind: "error", route: "stream", reason: "timeout" },
+      unset: { kind: "not_set_up", reason: "no_policy" },
+    };
+    const runWith = async (
+      outcome: AskDaptyOutcome,
+      when: "parallel" | "nothing-found" = "parallel",
+    ) => {
+      const askDaptyOf = vi.fn(async () => outcome);
+      const respond = createDiagnosisResponder({
+        filesOf: async () => evidenceFrom(capture()),
+        intakeOf: async () => ready,
+        askDaptyOf,
+        askDaptyWhenOf: async () => when,
+        streamRows: true,
+      });
+      const answer = await respond(
+        "workflow Create a lead is missing from the widget",
+        { runContext: { conversationId: "s-dapty", tabId: 3 } },
+      );
+      if (!isLocalAnswer(answer) || !answer.progress) {
+        throw new Error("expected a streamed answer");
+      }
+      const rows: ChecklistRow[] = [];
+      for await (const row of answer.progress) rows.push(row);
+      const final = await answer.final;
+      return {
+        rows,
+        final,
+        result: final.result as DiagnosisResult,
+        askDaptyOf,
+      };
+    };
+
+    it("gives identical check rows, causes and transcript whatever Ask Dapty answers", async () => {
+      const runs = await Promise.all(
+        Object.values(OUTCOMES).map((outcome) => runWith(outcome)),
+      );
+      const checksOf = (run: (typeof runs)[number]) => ({
+        rows: run.rows.filter((r) => r.id !== "ask-dapty"),
+        verdict: run.result.verdict,
+        gates: run.result.gates,
+        transcript: run.final.transcript,
+      });
+      for (const run of runs.slice(1)) {
+        expect(checksOf(run)).toEqual(
+          checksOf(runs[0] as (typeof runs)[number]),
+        );
+      }
+      expect(runs.map((run) => run.result.askDapty?.cardsGateOpen)).toEqual([
+        false,
+        true,
+        true,
+        true,
+      ]);
+    });
+
+    it("shows the guidance to the SE and keeps it out of the transcript", async () => {
+      const { result, final, askDaptyOf } = await runWith(
+        OUTCOMES.kb as AskDaptyOutcome,
+      );
+      expect(askDaptyOf).toHaveBeenCalledWith(
+        "5.x",
+        "workflow Create a lead is missing from the widget",
+      );
+      expect(result.askDapty?.guidance).toEqual({
+        title: "Ask Dapty guidance · KB",
+        text: "Open the tab [1].",
+      });
+      expect(final.transcript).not.toContain("Open the tab");
+    });
+
+    it("in nothing-found mode, asks only when the checks found no issue", async () => {
+      const { result, askDaptyOf } = await runWith(
+        OUTCOMES.gaveUp as AskDaptyOutcome,
+        "nothing-found",
+      );
+      const nothingFound = ["no_cause_in_data", "no_data"].includes(
+        result.verdict.status,
+      );
+      expect(askDaptyOf).toHaveBeenCalledTimes(nothingFound ? 1 : 0);
+      expect(result.askDapty !== undefined).toBe(nothingFound);
+    });
+
+    it("is not asked for a non-workflow symptom", async () => {
+      const askDaptyOf = vi.fn(async () => OUTCOMES.kb as AskDaptyOutcome);
+      const respond = createDiagnosisResponder({
+        intakeOf: async () => ({ ...ready, symptoms: ["S-WIDGET"] }),
+        askDaptyOf,
+      });
+      await respond("the widget is not visible", { runContext: {} });
+      expect(askDaptyOf).not.toHaveBeenCalled();
+    });
   });
 
   it("answers settled, with no rows, unless asked to stream", async () => {
