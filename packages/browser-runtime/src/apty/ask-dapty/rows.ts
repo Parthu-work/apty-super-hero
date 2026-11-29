@@ -98,9 +98,8 @@ export function cardsGateOpen(outcome: AskDaptyOutcome): boolean {
 }
 
 export interface AskDaptyGuidance {
-  title:
-    | "Ask Dapty guidance · KB"
-    | "Ask Dapty guidance · may include web results";
+  /** "Ask Dapty guidance · KB" or "… · may include web results", then the case's version (D-KB). */
+  title: string;
   text: string;
 }
 
