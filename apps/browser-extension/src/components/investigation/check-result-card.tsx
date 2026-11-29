@@ -124,6 +124,12 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
   "W4X-04": {
     summary: "checkPack.rule.W4X-04.summary",
     fix: "checkPack.rule.W4X-04.fix",
+    variants: {
+      pulse: {
+        summary: "checkPack.rule.W4X-04-pulse.summary",
+        fix: "checkPack.rule.W4X-04-pulse.fix",
+      },
+    },
   },
   "W4X-05": {
     summary: "checkPack.rule.W4X-05-nobody.summary",
@@ -270,6 +276,10 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
         fix: "checkPack.rule.LD5-03-strings.fix",
       },
     },
+  },
+  "LD5-C-1": {
+    summary: "checkPack.rule.LD5-C-1.summary",
+    fix: "checkPack.rule.LD5-C-1.fix",
   },
   "LD5-02": {
     summary: "checkPack.rule.LD5-02.summary",

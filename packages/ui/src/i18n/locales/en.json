@@ -2090,6 +2090,7 @@
       "auto-trigger-dialog": "Open Apty dialog",
       "load-app-data": "Application settings",
       "load-theme": "Default theme",
+      "load-player-version": "Player version",
       "load-locales": "Languages",
       "permalink": "Link",
       "launcher": "Launchers",
@@ -2314,6 +2315,8 @@
       "localeStringsMissing": "✗ {{file}} is not published: the player stops",
       "themeSystem": "Default theme is one of Apty's built-in themes",
       "themeMissing": "✗ The default theme is in neither theme.json nor Apty's built-in themes: the player stops",
+      "oldPlayerDropsFiles": "✗ Player {{release}} rejects all of {{files}}: values older players do not know",
+      "oldPlayerVersionUnknown": "? {{files}} need player 5.2.2 or later; the player's release is not known",
       "permalinkNotWorkflow": "✗ The link is not a workflow link (type {{type}})",
       "permalinkOther": "✗ The link names another workflow, not “{{name}}”",
       "permalinkOpens": "The link opens “{{name}}” whatever its segments and rules",
@@ -2576,6 +2579,10 @@
         "summary": "No environment's URL pattern matches this page, so the 4.x player loads nothing here.",
         "fix": "In 4.x Admin, give the right environment a URL that covers this page (a * covers any run of characters), publish and reload."
       },
+      "W4X-04-pulse": {
+        "summary": "Apty is in Pulse-only mode for {{env}}: the player is off and Pulse is on, so there is no widget by design.",
+        "fix": "If this environment should show the widget, turn the player on for it in 4.x Admin, publish and reload."
+      },
       "W4X-04": {
         "summary": "The player is not switched on for {{env}}, so the widget does not show.",
         "fix": "In 4.x Admin, turn the player on for this environment, publish and reload."
@@ -2655,6 +2662,10 @@
       "LD5-03-missing": {
         "summary": "application-locales.json is not published, so the player has no language and stops (“No language found”).",
         "fix": "In Admin, check the application's languages and publish again."
+      },
+      "LD5-C-1": {
+        "summary": "This page runs player {{release}}, which rejects all of {{files}}: they hold values players before 5.2.2 do not know (EVERY_TIME, CUSTOM_SCRIPT), so everything in those files is missing.",
+        "fix": "Update the player to 5.2.2 or later (republish the extension through GPO, or pin a newer version for the injected environments), or remove those values from the content and publish."
       },
       "LD5-03-strings": {
         "summary": "The default language's player strings ({{file}}) are not published, so the player stops (“No locale resources found”) and shows nothing.",

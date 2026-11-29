@@ -93,6 +93,88 @@ export function rootFiles5x(evidence: ClientEvidence): string[] {
   return [...(locale ? [locale] : []), ...(outsideApp ? [DEFAULT_THEMES] : [])];
 }
 
+/**
+ * C-1 (`libs/client/studio-components/src/helpers/player-version.helpers.ts:3-9`):
+ * a player before 5.2.2 rejects a whole published file holding a value it
+ * does not know, `EVERY_TIME` (auto-trigger frequency) or `CUSTOM_SCRIPT`
+ * (an action): one such value hides every workflow, launcher or step the
+ * file holds.
+ */
+const NEW_VALUES = new Set(["EVERY_TIME", "CUSTOM_SCRIPT"]);
+const MIN_RELEASE = [5, 2, 2];
+
+function newValuesIn(value: unknown, found: Set<string>): Set<string> {
+  if (typeof value === "string") {
+    if (NEW_VALUES.has(value)) found.add(value);
+  } else if (Array.isArray(value)) {
+    for (const v of value) newValuesIn(v, found);
+  } else if (value && typeof value === "object") {
+    for (const v of Object.values(value)) newValuesIn(v, found);
+  }
+  return found;
+}
+
+/** Whether `release` ("5.2.1", "5.2.1.3") is before 5.2.2; undefined when it is not a release number. */
+export function before522(release: string): boolean | undefined {
+  if (!/^\d+\.\d+\.\d+(\.\d+)?$/.test(release)) return undefined;
+  const parts = release.split(".").map(Number);
+  for (const [i, min] of MIN_RELEASE.entries()) {
+    const part = parts[i] ?? 0;
+    if (part !== min) return part < min;
+  }
+  return false;
+}
+
+function playerVersionRow(
+  evidence: ClientEvidence,
+  gates: GateResult[],
+  causes: Cause[],
+) {
+  const files = Object.values(evidence.files)
+    .filter((f) => f.status === "ok")
+    .map((f) => ({ name: f.name, values: [...newValuesIn(f.json, new Set())] }))
+    .filter((f) => f.values.length > 0);
+  if (files.length === 0) return;
+  const names = files.map((f) => f.name).join(", ");
+  const evidenceLines = files.map((f) => `${f.name}: ${f.values.join(", ")}`);
+  const release = evidence.playerRelease;
+  const old = release ? before522(release) : undefined;
+  if (old === false) return;
+  if (old === undefined) {
+    gates.push(
+      gate(
+        "load-player-version",
+        "unknown",
+        "LD5-C-1",
+        "oldPlayerVersionUnknown",
+        `${names} use values players before 5.2.2 reject with the whole file. The player's release is not known.`,
+        { files: names },
+      ),
+    );
+    return;
+  }
+  const summary = `This page runs player ${release}, which rejects all of ${names}: they hold values players before 5.2.2 do not know (EVERY_TIME, CUSTOM_SCRIPT), so everything in those files is missing.`;
+  gates.push(
+    gate(
+      "load-player-version",
+      "fail",
+      "LD5-C-1",
+      "oldPlayerDropsFiles",
+      summary,
+      { files: names, release: release ?? "" },
+    ),
+  );
+  causes.push(
+    cause(
+      "LD5-C-1",
+      { files: names, release: release ?? "" },
+      summary,
+      "Update the player to 5.2.2 or later (republish the extension through GPO, or pin a newer version for the injected environments), or remove those values from the content and publish.",
+      [`player release: ${release}`, ...evidenceLines],
+    ),
+  );
+}
+
 /** The Load rows for a 5.x application, with their causes. */
 export function loadGroup5x(evidence: ClientEvidence): Group5x {
   const gates: GateResult[] = [];
@@ -252,5 +334,6 @@ export function loadGroup5x(evidence: ClientEvidence): Group5x {
       );
     }
   }
+  playerVersionRow(evidence, gates, causes);
   return { gates, causes };
 }

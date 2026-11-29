@@ -154,6 +154,44 @@ function flagsFinding(input: Load4xInput): Finding | undefined {
   };
 }
 
+/**
+ * D-41 (`main.bootstrap.ts:75-86,365-376`): the extension merges the file one
+ * level over the defaults, so a flag given as an object without a boolean
+ * `status` replaces its default whole and reads as off; `clientVersion` is a
+ * string, not an object.
+ */
+function partialFlagsFinding(input: Load4xInput): Finding | undefined {
+  const flags = jsonOf(input.evidence, "feature-flag.json");
+  if (!flags || typeof flags !== "object" || Array.isArray(flags)) {
+    return undefined;
+  }
+  const partial = Object.entries(flags as Rec)
+    .filter(
+      ([name, value]) =>
+        name !== "clientVersion" &&
+        value !== null &&
+        typeof value === "object" &&
+        typeof (value as Rec).status !== "boolean",
+    )
+    .map(([name]) => name);
+  if (partial.length === 0) return undefined;
+  const lostTrue = partial.filter((name) => DEFAULT_ON_4X.has(name));
+  return {
+    ruleId: "LD4-D-41",
+    condition: "D-41",
+    group: "Load",
+    label: `Feature flags present but partial: ${partial.join(", ")}`,
+    status: "fail",
+    reason: `feature-flag.json gives ${partial.join(", ")} without a status, so each replaces its default and reads as off${lostTrue.length > 0 ? ` (${lostTrue.join(", ")} default to on)` : ""}.`,
+    fix: "Publish the tenant's feature flags again with each flag's status set, then reload.",
+    evidence: partial.map((name) => `feature-flag.json: ${name} has no status`),
+    subject: "feature-flag.json",
+  };
+}
+
+/** The flags on by default (`feature-flag.types.ts:95-260`). */
+const DEFAULT_ON_4X = new Set(["widgetSessionTracker", "customTabOrder"]);
+
 /** A4, P4-11 (`main.bootstrap.ts:186-197`, `sso.helpers.ts:108-174`). */
 export function ssoGated(evidence: GroupInputBase["evidence"]): boolean {
   const tenant = jsonOf(evidence, "tenant-config.json");
@@ -541,6 +579,7 @@ export function runLoad4x(input: Load4xInput): GroupOutput {
     ...[
       envOrderFinding(input),
       flagsFinding(input),
+      partialFlagsFinding(input),
       ssoFinding(input),
       oneXFinding(input),
       baseTagFinding(input),

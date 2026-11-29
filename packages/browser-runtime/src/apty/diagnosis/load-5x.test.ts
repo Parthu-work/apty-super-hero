@@ -167,3 +167,55 @@ describe("loadGroup5x", () => {
     expect(rootFiles5x(evidence(APP))).toEqual([]);
   });
 });
+
+describe("C-1: players before 5.2.2 (WP17)", () => {
+  const WORKFLOWS = file("workflow.json", [
+    { id: "w1", autoTriggerFrequency: "EVERY_TIME" },
+  ]);
+  const withRelease = (release?: string) => ({
+    ...evidence(WORKFLOWS, file("segment.json", [])),
+    ...(release ? { playerRelease: release } : {}),
+  });
+
+  it("names the files an older player rejects whole, with the release", () => {
+    const old = loadGroup5x(withRelease("5.2.1"));
+    expect(old.gates).toMatchObject([
+      {
+        id: "load-player-version",
+        status: "fail",
+        ruleId: "LD5-C-1",
+        params: { files: "workflow.json" },
+      },
+    ]);
+    expect(old.causes[0]?.evidence).toEqual([
+      "player release: 5.2.1",
+      "workflow.json: EVERY_TIME",
+    ]);
+  });
+
+  it("is open when the release is not known, and gives no row from 5.2.2 or with no such value", () => {
+    expect(loadGroup5x(withRelease()).gates).toMatchObject([
+      { status: "unknown", reason: "oldPlayerVersionUnknown" },
+    ]);
+    expect(loadGroup5x(withRelease("5.2.2")).gates).toEqual([]);
+    expect(loadGroup5x(withRelease("5.10.0")).gates).toEqual([]);
+    expect(
+      loadGroup5x({
+        ...evidence(file("workflow.json", [{ id: "w" }])),
+        playerRelease: "5.1.0",
+      }).gates,
+    ).toEqual([]);
+  });
+
+  it("compares releases by number", async () => {
+    const { before522 } = await import("./load-5x.js");
+    expect([
+      before522("5.2.1"),
+      before522("5.2.1.9"),
+      before522("5.2.2"),
+      before522("5.10.0"),
+      before522("4.99.9"),
+      before522("x"),
+    ]).toEqual([true, true, false, false, true, undefined]);
+  });
+});

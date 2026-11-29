@@ -2090,6 +2090,7 @@
       "auto-trigger-dialog": "已打开的 Apty 对话框",
       "load-app-data": "应用设置",
       "load-theme": "默认主题",
+      "load-player-version": "播放器版本",
       "load-locales": "语言",
       "permalink": "链接",
       "launcher": "启动器",
@@ -2314,6 +2315,8 @@
       "localeStringsMissing": "✗ {{file}} 未发布：播放器停止",
       "themeSystem": "默认主题是 Apty 内置主题之一",
       "themeMissing": "✗ 默认主题既不在 theme.json 中，也不是 Apty 内置主题：播放器停止",
+      "oldPlayerDropsFiles": "✗ 播放器 {{release}} 拒绝整个 {{files}}：其中有旧播放器不认识的值",
+      "oldPlayerVersionUnknown": "? {{files}} 需要 5.2.2 或更高版本的播放器；播放器版本未知",
       "permalinkNotWorkflow": "✗ 该链接不是工作流链接（类型 {{type}}）",
       "permalinkOther": "✗ 该链接指向另一个工作流，而不是“{{name}}”",
       "permalinkOpens": "该链接会打开“{{name}}”，不检查其细分和规则",
@@ -2576,6 +2579,10 @@
         "summary": "没有任何环境的 URL 模式匹配此页面，因此 4.x 播放器在此不加载任何内容。",
         "fix": "在 4.x Admin 中为正确的环境设置覆盖此页面的 URL（* 匹配任意字符），发布并重新加载。"
       },
+      "W4X-04-pulse": {
+        "summary": "Apty 在 {{env}} 处于仅 Pulse 模式：播放器已关闭而 Pulse 已开启，因此按设计不显示小部件。",
+        "fix": "如果该环境应显示小部件，请在 4.x Admin 中为其开启播放器，发布并重新加载。"
+      },
       "W4X-04": {
         "summary": "{{env}} 的播放器未打开，因此小组件不显示。",
         "fix": "在 4.x Admin 中为此环境打开播放器，发布并重新加载。"
@@ -2655,6 +2662,10 @@
       "LD5-03-missing": {
         "summary": "application-locales.json 未发布，因此播放器没有语言并停止（“No language found”）。",
         "fix": "在 Admin 中检查应用的语言并重新发布。"
+      },
+      "LD5-C-1": {
+        "summary": "此页面运行播放器 {{release}}，它拒绝整个 {{files}}：其中包含 5.2.2 之前的播放器不认识的值（EVERY_TIME、CUSTOM_SCRIPT），因此这些文件中的所有内容都缺失。",
+        "fix": "将播放器更新到 5.2.2 或更高版本（通过 GPO 重新发布扩展，或为注入环境固定较新版本），或从内容中删除这些值并发布。"
       },
       "LD5-03-strings": {
         "summary": "默认语言的播放器文本（{{file}}）未发布，因此播放器停止（“No locale resources found”），什么也不显示。",

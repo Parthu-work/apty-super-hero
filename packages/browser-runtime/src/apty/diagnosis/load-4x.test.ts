@@ -52,6 +52,24 @@ describe("4.x Load and Widget groups (WP9)", () => {
     expect(out.rows.every((r) => r.version === "4.x")).toBe(true);
   });
 
+  it("D-41: a flag given without a status replaces its default and reads as off", () => {
+    const out = run((f) => {
+      f["feature-flag.json"] = {
+        ...(f["feature-flag.json"] as Rec),
+        customTabOrder: { key: "customTabOrder" },
+        clientVersion: "4.16.0",
+      };
+    });
+    expect(row(out, "LD4-D-41")).toMatchObject({
+      status: "fail",
+      evidence: ["feature-flag.json: customTabOrder has no status"],
+    });
+    expect(row(out, "LD4-D-41")?.reason).toMatch(
+      /customTabOrder default to on/,
+    );
+    expect(row(run(), "LD4-D-41")).toBeUndefined();
+  });
+
   it("P4-06: names the environment the text sort picks over the numeric one", () => {
     const out = run((f) => {
       const app = (f["app-urls.json"] as Rec[])[0] as Rec;

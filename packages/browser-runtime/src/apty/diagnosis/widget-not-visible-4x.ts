@@ -114,6 +114,23 @@ const causeVerdict = (cause: Cause, nextCheck?: NextCheck): Verdict => ({
  * are off (`main.bootstrap.ts:75-83`, `feature-flag.types.ts:50-53`). The
  * player tests `status` for truthiness.
  */
+const pulseOn = (value: unknown) =>
+  ((value as Rec | undefined)?.pulseConfig as Rec | undefined)?.isEnabled ===
+  true;
+
+/** D-16: Pulse on for the tenant (flag), the application and this environment. */
+function pulseOnly(
+  evidence: ClientEvidence,
+  appData: Rec,
+  env: Rec | undefined,
+): boolean {
+  return (
+    flagOn(jsonOf(evidence, "feature-flag.json"), "pulse") &&
+    pulseOn(appData) &&
+    pulseOn(env)
+  );
+}
+
 export function flagOn(flags: unknown, name: string): boolean {
   if (!flags || typeof flags !== "object" || Array.isArray(flags)) {
     return false;
@@ -520,7 +537,23 @@ export function diagnoseWidgetNotVisible4x(
     const envId = appDataEnvironment(environments, pageUrl, regexFlag, regex);
     const env = environments[envId] as Rec | undefined;
     const envLabel = labelOf(chosen.app, envId, env ?? chosen.env);
-    if (!env?.enablePlayer) {
+    if (!env?.enablePlayer && pulseOnly(evidence, appData, env)) {
+      // D-16 (main.bootstrap.ts:328-331, index.tsx:300-325): with the player
+      // off and Pulse on for the tenant, app and environment, the 4.x
+      // client starts in Pulse-only mode and renders no widget, by design.
+      causes.push({
+        ruleId: "W4X-04",
+        cardPageId: CARD_4X["W4X-04"],
+        params: { env: envLabel, variant: "pulse" },
+        summary: `Apty is in Pulse-only mode for ${envLabel}: the player is off and Pulse is on, so there is no widget by design.`,
+        fix: "If this environment should show the widget, turn the player on for it in 4.x Admin, publish and reload.",
+        evidence: [
+          `app-data.json environments[${envId}].enablePlayer = ${String(env?.enablePlayer)}`,
+          "feature-flag.json: pulse on",
+          "app-data.json: pulseConfig.isEnabled on for the application and the environment",
+        ],
+      });
+    } else if (!env?.enablePlayer) {
       // app.helper.ts:101-108, index.tsx:300: enablePlayer must be truthy.
       causes.push({
         ruleId: "W4X-04",

@@ -225,6 +225,29 @@ describe("widget-not-visible for a 4.x tenant (K14, checked against apty-assist 
     });
   });
 
+  it("D-16: the player off with Pulse on for the tenant, the application and the environment is Pulse-only, by design", () => {
+    const pulse = (envPulse: boolean) =>
+      diagnoseWidgetNotVisible4x(
+        files4x((f) => {
+          dataEnv(f, "2").enablePlayer = false;
+          dataEnv(f, "2").pulseConfig = { isEnabled: envPulse };
+          appData(f).pulseConfig = { isEnabled: true };
+          f["feature-flag.json"] = {
+            ...(f["feature-flag.json"] as Rec),
+            pulse: { key: "pulse", status: true },
+          };
+        }),
+        UAT_PAGE,
+      );
+    const only = pulse(true).verdict.causes[0];
+    expect(only).toMatchObject({
+      ruleId: "W4X-04",
+      params: { variant: "pulse" },
+    });
+    expect(only?.summary).toMatch(/Pulse-only mode for FIXTURE CRM: UAT/);
+    expect(pulse(false).verdict.causes[0]?.params.variant).toBeUndefined();
+  });
+
   it("W4X-04 (F4): enablePlayer must be truthy for the page's environment in app-data.json, else production's", () => {
     for (const value of [false, undefined, 0]) {
       const result = diagnoseWidgetNotVisible4x(

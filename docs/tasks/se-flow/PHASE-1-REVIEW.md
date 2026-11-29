@@ -805,6 +805,37 @@ From the review of `73aaa2b` before it was pushed:
   support with Copy answer", which fails without the card change and
   passes with it.
 
+### WP17 part 1 (session C): platform blockers that read the files
+
+- **Already covered by WP9, mapped now:** A4 login-protected 4.x content
+  (`LD4-P4-11`, items "?"), D-28 publishing off with the D5 correction
+  (`LD4-G4-01`: the list drops flows, `flow.json` still drives
+  auto-trigger, permalinks and launchers). Manifest D-28 → `LD4-G4-01`.
+- **D-16 Pulse-only** (`main.bootstrap.ts:328-331`, `index.tsx:300-325`
+  @bbb4cbc): in the widget check, when `enablePlayer` is off and Pulse is
+  on for the tenant (`pulse` flag), the application and the environment
+  (`pulseConfig.isEnabled`), W4X-04 says "Pulse-only mode … no widget by
+  design" (variant `pulse`) instead of "the player is not switched on".
+  One row, no new rule ID. Manifest D-16 → `W4X-04`.
+- **D-41 partial flags** (`main.bootstrap.ts:75-86`, one-level merge):
+  a flag object without a boolean `status` replaces its default and reads
+  as off; `LD4-D-41` lists them and names the default-on ones
+  (`widgetSessionTracker`, `customTabOrder`). `clientVersion` (a string)
+  is skipped. Manifest D-41 → `LD4-D-41`.
+- **C-1 old player** (`player-version.helpers.ts:3-9` @dc502c81): every
+  file the check read is scanned for `EVERY_TIME` / `CUSTOM_SCRIPT`. With
+  the player release (`playerRelease`) below 5.2.2: ✗ `LD5-C-1` naming
+  the files and the release, with the fix; release unknown: "?" naming
+  the files; 5.2.2 or later, or no such value: no row. Gate
+  `load-player-version`. Manifest C-1 → `LD5-C-1`.
+- Strings appended (en/zh): reasons `oldPlayerDropsFiles`,
+  `oldPlayerVersionUnknown`; rules `LD5-C-1`, `W4X-04-pulse`; gate
+  `load-player-version`.
+- Fail-then-pass: without the changes, the D-16 and D-41 tests fail (2 of
+  31) and the C-1 tests fail; with them, browser-runtime 2,758/2,758.
+- E2E: replay-4x, visibility-check, replay-source, live-checklist, ask-ai:
+  29/29.
+
 ## 3. Fail-then-pass proofs
 
 ### A1 + A2
