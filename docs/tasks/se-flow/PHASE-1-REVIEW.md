@@ -670,6 +670,10 @@ W5-40, W5-43…46, W5-49…51, W5-66, W5-67, K5-07).
   files (append-only rule).
 - E2E fixture change: the fake content hosts serve
   `application-locales.json` (§6).
+- Full E2E run on the part 6 build (`cfe28d8`): 326 of 329 pass. The
+  `a11y-panel-home-light` menu test timed out while a push's preflight ran
+  alongside, and passes 8/8 alone; `panel-layout` and `perf-budgets` fail
+  as on the pre-WP6 build in this container (WP6 test output).
 - Not done here (session C has items 2–5): the container score's scoring,
   the injected storage iframe, the widget click cancelling a run, balloon
   visibility, resume, W5-68.
