@@ -114,9 +114,7 @@
           "description": "The model name; default gpt-6-luna."
         },
         "token": { "type": "string", "description": "The API key." }
-      },
-      "required": ["provider", "token"],
-      "additionalProperties": false
+      }
     },
     "allowedModels": {
       "title": "Allowed model ids",

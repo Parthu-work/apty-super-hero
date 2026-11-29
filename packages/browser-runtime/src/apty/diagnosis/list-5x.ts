@@ -19,14 +19,13 @@ import type { Group5x } from "./steps-5x.js";
 import { STEPS_CARD_PAGE_ID } from "./steps-5x.js";
 import type { Cause, ClientEvidence, GateResult } from "./types.js";
 
-const plain = (value: unknown): string | undefined => {
-  const raw = text(value);
-  const visible = raw
-    ?.replace(/<[^>]*>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .trim();
-  return visible ? raw : undefined;
-};
+/**
+ * The player's `hasValue` (`libs/shared/core/src/utilities/locale-fallback.ts`
+ * @3f3adba): a string counts unless it is blank after trimming whitespace;
+ * markup is not stripped, so "<p></p>" is a value.
+ */
+const plain = (value: unknown): string | undefined =>
+  typeof value === "string" && value.trim() !== "" ? value : undefined;
 
 /**
  * A locale field as the player resolves it: the language's row, else `en`.

@@ -1,7 +1,19 @@
-import type { AppSettings, OrgPolicyState } from "@apty/agent-core";
+import type {
+  AgentInputItem,
+  AppSettings,
+  OrgPolicyState,
+  OutboundFilter,
+} from "@apty/agent-core";
 import { describe, expect, it, vi } from "vitest";
 import { AiDestinationRefusedError } from "./ai-provider";
-import { type AskAiSlotDeps, askAiSlots } from "./ask-ai-slots";
+import { type AskAiSlotDeps, askAiSlots, throughFilters } from "./ask-ai-slots";
+
+const kbEgressAllowed = vi.hoisted(() => vi.fn());
+vi.mock("@apty/agent-core", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@apty/agent-core")>();
+  kbEgressAllowed.mockImplementation(actual.kbEgressAllowed);
+  return { ...actual, kbEgressAllowed };
+});
 
 const configured: AppSettings = {
   aiProvider: "anthropic",
@@ -21,6 +33,8 @@ function deps(
   const d: AskAiSlotDeps = {
     settings: async () => configured,
     policy: async () => ({ kind: "none" }),
+    kbPacks: async () => [],
+    outbound: async (prompt) => prompt,
     createProvider: ((settings: AppSettings) => {
       created.push(settings);
       return (model: string) =>
@@ -105,5 +119,69 @@ describe("askAiSlots (WP12)", () => {
       }) as never,
     });
     expect((await askAiSlots(refused.d))[0]?.unavailable).toBe("auth");
+  });
+
+  it("sends the prompt the outbound filters leave, not the one it was given", async () => {
+    const { d, generate } = deps({
+      outbound: async (prompt) => ({ ...prompt, user: "[masked]" }),
+    });
+    const [slot] = await askAiSlots(d);
+    await slot?.complete({ system: "sys", user: "mail me at a@b.example" });
+    expect(generate).toHaveBeenCalledWith(
+      expect.objectContaining({ system: "sys", prompt: "[masked]" }),
+    );
+  });
+
+  it("decides KB text per slot, from that slot's own destination", async () => {
+    kbEgressAllowed.mockImplementation((_policy, destination) => ({
+      allowed: destination.provider === "anthropic",
+      reason: "approved",
+    }));
+    const { d } = deps({
+      policy: async () =>
+        ({
+          kind: "active",
+          policy: {
+            modelA: { provider: "openai", model: "gpt-6-luna", token: "sk" },
+          },
+        }) as unknown as OrgPolicyState,
+    });
+    const slots = await askAiSlots(d);
+    expect(slots.map((s) => [s.id, s.kbToModel])).toEqual([
+      ["A", false],
+      ["B", true],
+    ]);
+    const actual =
+      await vi.importActual<typeof import("@apty/agent-core")>(
+        "@apty/agent-core",
+      );
+    kbEgressAllowed.mockImplementation(actual.kbEgressAllowed);
+  });
+});
+
+describe("throughFilters", () => {
+  it("runs every filter over the prompt as one user message, in order", async () => {
+    const seen: string[] = [];
+    const mask: OutboundFilter = (items) =>
+      items.map((item) => ({
+        ...item,
+        content: String((item as { content: string }).content).replace(
+          /\S+@\S+/g,
+          "[email]",
+        ),
+      })) as AgentInputItem[];
+    const report: OutboundFilter = (items, request) => {
+      seen.push(
+        `${request.instructions}|${(items[0] as { content: string }).content}`,
+      );
+      return items;
+    };
+    expect(
+      await throughFilters({ system: "sys", user: "mail a@b.example" }, [
+        mask,
+        report,
+      ]),
+    ).toEqual({ system: "sys", user: "mail [email]" });
+    expect(seen).toEqual(["sys|mail [email]"]);
   });
 });

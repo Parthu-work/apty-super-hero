@@ -108,6 +108,7 @@ import {
   stepFileFor,
 } from "./element-not-found.js";
 import { languageName } from "./languages.js";
+import { rootFiles5x } from "./load-5x.js";
 import { loadClientEvidence } from "./loader.js";
 import { loadLogEvidence } from "./log-loader.js";
 import { diagnoseLogsAndErrors } from "./logs-and-errors.js";
@@ -123,7 +124,6 @@ import {
   playerVersionOf,
   records,
   resolveItems,
-  text,
 } from "./pack-kit.js";
 import { diagnosePageReadiness } from "./page-readiness.js";
 import { withRegexOutcomes } from "./regex-outcomes.js";
@@ -441,7 +441,11 @@ async function contentEvidence(
     const more = await load(
       kind === "workflow" ? [...LOAD_FILES_5X, "labels.json"] : LOAD_FILES_5X,
     );
-    return { ...evidence, files: { ...evidence.files, ...more.files } };
+    const read = { ...evidence, files: { ...evidence.files, ...more.files } };
+    const roots = rootFiles5x(read);
+    if (roots.length === 0) return read;
+    const root = await load(roots);
+    return { ...read, files: { ...read.files, ...root.files } };
   }
   if (kind !== "workflow" || !query) return evidence;
   const flows = records(jsonOf(evidence, "flow.json"));
@@ -1118,7 +1122,15 @@ export function createDiagnosisResponder(
         : undefined;
       rememberCaseAskDapty(conversationOf(runContext) ?? "", {
         kind: dapty.kind,
-        ...(dapty.guidance ? { guidanceText: dapty.guidance.text } : {}),
+        // Kept masked; Ask AI sends it only where KB text may go (D-SEC1).
+        ...(dapty.guidance
+          ? {
+              guidanceText: applyResultPrivacy(
+                dapty.guidance.text,
+                policy,
+              ) as string,
+            }
+          : {}),
         hasCard: card !== undefined,
       });
       return { askDapty: card ? { ...dapty, card } : dapty };
@@ -1349,7 +1361,10 @@ async function runCaseRoute(
     { ...caseRun, question: input.slice(0, 300) },
     policy,
   ) as CaseRunResult;
-  rememberCase(conversation, { question: input, caseRun: shownCase });
+  rememberCase(conversation, {
+    question: shownCase.question ?? "",
+    caseRun: shownCase,
+  });
   const added = shownCase.issues.filter(
     (c) => !settled.result.verdict.causes.some((k) => k.ruleId === c.ruleId),
   );

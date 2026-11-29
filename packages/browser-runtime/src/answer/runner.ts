@@ -21,6 +21,8 @@ export interface AskAiSlot {
   label: string;
   /** Why the slot cannot be used before any call (no key, refused by the policy). */
   unavailable?: FallbackReason;
+  /** The policy lets KB-derived text (cards, Ask Dapty's reply) go to this slot's destination (D-SEC1). */
+  kbToModel: boolean;
   complete(prompt: AskAiPrompt, signal?: AbortSignal): Promise<string>;
 }
 
@@ -48,7 +50,8 @@ export type AskAiResult =
 
 export async function runAskAi(input: {
   slots: readonly AskAiSlot[];
-  prompt: AskAiPrompt;
+  /** Per slot: what a slot may receive depends on its destination. */
+  promptFor(slot: AskAiSlot): AskAiPrompt;
   quality(answer: string): QualityResult;
   onAsking?(slot: AskAiSlot): void;
   signal?: AbortSignal;
@@ -68,7 +71,7 @@ export async function runAskAi(input: {
     input.onAsking?.(slot);
     let answer: string;
     try {
-      answer = await slot.complete(input.prompt, input.signal);
+      answer = await slot.complete(input.promptFor(slot), input.signal);
     } catch (error) {
       if (input.signal?.aborted) throw error;
       attempts.push({

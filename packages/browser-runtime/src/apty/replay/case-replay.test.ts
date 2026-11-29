@@ -54,6 +54,8 @@ function contentHost(override: Record<string, string | undefined> = {}) {
     [`${CDN}/tenant-${TENANT}/app-urls.json`]: files["app-urls.json"],
     [`${CDN}/tenant-${TENANT}/app-${APP}/app-data.json`]:
       files["app-data.json"],
+    // The default language's player strings, a root file (AUDIT-CORRECTIONS B2).
+    [`${CDN}/locales/en.json`]: "{}",
     // A published application has its languages (SE flow WP8 reads them).
     [`${CDN}/tenant-${TENANT}/app-${APP}/application-locales.json`]:
       JSON.stringify([{ localeCode: "en", enabled: true, isDefault: true }]),

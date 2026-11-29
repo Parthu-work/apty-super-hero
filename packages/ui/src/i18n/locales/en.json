@@ -2311,6 +2311,9 @@
       "localesEnabled": "Enabled languages: {{languages}}",
       "localesNoneEnabled": "✗ No enabled language: the player stops",
       "localesMissing": "✗ application-locales.json is not published: the player stops",
+      "localeStringsMissing": "✗ {{file}} is not published: the player stops",
+      "themeSystem": "Default theme is one of Apty's built-in themes",
+      "themeMissing": "✗ The default theme is in neither theme.json nor Apty's built-in themes: the player stops",
       "permalinkNotWorkflow": "✗ The link is not a workflow link (type {{type}})",
       "permalinkOther": "✗ The link names another workflow, not “{{name}}”",
       "permalinkOpens": "The link opens “{{name}}” whatever its segments and rules",
@@ -2652,6 +2655,14 @@
       "LD5-03-missing": {
         "summary": "application-locales.json is not published, so the player has no language and stops (“No language found”).",
         "fix": "In Admin, check the application's languages and publish again."
+      },
+      "LD5-03-strings": {
+        "summary": "The default language's player strings ({{file}}) are not published, so the player stops (“No locale resources found”) and shows nothing.",
+        "fix": "Ask Apty to publish the language's player strings to the content CDN, or set a default language that has them, then reload the page."
+      },
+      "LD5-02": {
+        "summary": "The application's default theme is in neither theme.json nor Apty's built-in themes, so the player stops (“No Default Theme available”) and shows nothing.",
+        "fix": "In Admin, set the application's default theme to an existing theme and publish."
       },
       "LC5-01-rulesFalse": {
         "summary": "“{{name}}” has no step 1, and none of its entry points has a rule true on this page, so launching it opens nothing.",

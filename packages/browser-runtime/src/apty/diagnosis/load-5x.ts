@@ -10,13 +10,19 @@
  * - `application-locales.json` falls back to `[]`; disabled rows are
  *   dropped, and with none left the player throws "No language found"
  *   (`cdn.service.ts:208-226`, `locale/locale.service.ts:30-54`);
+ * - the language's strings, the root file `locales/{code}.json`, fall back
+ *   to `null` and the player throws "No locale resources found"
+ *   (`cdn.service.ts:577-586`; `libs/shared/cdn-api/src/application-environment-files.ts:265-269`);
  * - `properties.defaultThemeId` must be a theme in `theme.json` or the root
  *   `themes/default-themes.json`, else "No Default Theme available"
  *   (`themes/themes.service.ts:36`,
- *   `libs/client/tool-items-schema/src/mappers/theme.mapper.ts:27-31`). The
- *   root file is not read here, so a theme missing from `theme.json` is "?".
+ *   `libs/client/tool-items-schema/src/mappers/theme.mapper.ts:27-31`).
+ * Root files are read only from sources that can reach them (the content
+ * CDN, a pinned case); unread, the language row stays as the
+ * application's file says and a theme outside `theme.json` is "?".
  */
 
+import { defaultLanguage } from "./list-5x.js";
 import { fileOf, makeGate, type Rec, records, text } from "./pack-kit.js";
 import type { Group5x } from "./steps-5x.js";
 import type { Cause, ClientEvidence, GateResult, LoadedFile } from "./types.js";
@@ -50,6 +56,43 @@ const cause = (
   evidence,
 });
 
+const LOCALE_CODE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}$/;
+const DEFAULT_THEMES = "themes/default-themes.json";
+
+const localeFile = (evidence: ClientEvidence) => {
+  const code = defaultLanguage(evidence);
+  return code && LOCALE_CODE.test(code) ? `locales/${code}.json` : undefined;
+};
+
+const defaultThemeId = (evidence: ClientEvidence) => {
+  const appData = fileOf(evidence, "app-data.json");
+  return text(
+    (
+      (appData.status === "ok" ? (appData.json as Rec | undefined) : undefined)
+        ?.properties as Rec | undefined
+    )?.defaultThemeId,
+  );
+};
+
+const inThemes = (file: LoadedFile, themeId: string) =>
+  records(file.json).some((t) => t.id === themeId);
+
+/**
+ * The root files the Load rows need once the application's own files are
+ * read: the default language's strings, and Apty's built-in themes when the
+ * default theme is not in `theme.json`.
+ */
+export function rootFiles5x(evidence: ClientEvidence): string[] {
+  const locale = localeFile(evidence);
+  const themeId = defaultThemeId(evidence);
+  const themes = fileOf(evidence, "theme.json");
+  const outsideApp =
+    themeId !== undefined &&
+    (themes.status === "ok" || themes.status === "empty") &&
+    !inThemes(themes, themeId);
+  return [...(locale ? [locale] : []), ...(outsideApp ? [DEFAULT_THEMES] : [])];
+}
+
 /** The Load rows for a 5.x application, with their causes. */
 export function loadGroup5x(evidence: ClientEvidence): Group5x {
   const gates: GateResult[] = [];
@@ -76,7 +119,35 @@ export function loadGroup5x(evidence: ClientEvidence): Group5x {
   const locales = fileOf(evidence, "application-locales.json");
   if (locales.status === "ok" || locales.status === "empty") {
     const enabled = records(locales.json).filter((l) => l.enabled === true);
-    if (enabled.length > 0) {
+    const strings = localeFile(evidence);
+    if (
+      enabled.length > 0 &&
+      strings &&
+      notPublished(fileOf(evidence, strings))
+    ) {
+      const summary = `The default language's player strings (${strings}) are not published, so the player stops (“No locale resources found”) and shows nothing.`;
+      gates.push(
+        gate(
+          "load-locales",
+          "fail",
+          "LD5-03",
+          "localeStringsMissing",
+          summary,
+          {
+            file: strings,
+          },
+        ),
+      );
+      causes.push(
+        cause(
+          "LD5-03",
+          { variant: "strings", file: strings },
+          summary,
+          "Ask Apty to publish the language's player strings to the content CDN, or set a default language that has them, then reload the page.",
+          [`${strings}: HTTP 404`],
+        ),
+      );
+    } else if (enabled.length > 0) {
       gates.push(
         gate(
           "load-locales",
@@ -125,31 +196,61 @@ export function loadGroup5x(evidence: ClientEvidence): Group5x {
   }
 
   const themes = fileOf(evidence, "theme.json");
-  const themeId = text(
-    (
-      (appData.status === "ok" ? (appData.json as Rec | undefined) : undefined)
-        ?.properties as Rec | undefined
-    )?.defaultThemeId,
-  );
+  const themeId = defaultThemeId(evidence);
   if (themeId && (themes.status === "ok" || themes.status === "empty")) {
-    const found = records(themes.json).some((t) => t.id === themeId);
-    gates.push(
-      found
-        ? gate(
-            "load-theme",
-            "pass",
-            "LD5-02",
-            "themeFound",
-            "The default theme is in theme.json.",
-          )
-        : gate(
-            "load-theme",
-            "unknown",
-            "LD5-02",
-            "themeNotInApp",
-            "The default theme is not in theme.json. It must be one of Apty's system themes (themes/default-themes.json, not read here), or the player stops (“No Default Theme available”).",
-          ),
-    );
+    const builtIn = fileOf(evidence, DEFAULT_THEMES);
+    if (inThemes(themes, themeId)) {
+      gates.push(
+        gate(
+          "load-theme",
+          "pass",
+          "LD5-02",
+          "themeFound",
+          "The default theme is in theme.json.",
+        ),
+      );
+    } else if (builtIn.status === "ok" && inThemes(builtIn, themeId)) {
+      gates.push(
+        gate(
+          "load-theme",
+          "pass",
+          "LD5-02",
+          "themeSystem",
+          "The default theme is one of Apty's built-in themes.",
+        ),
+      );
+    } else if (builtIn.status === "ok" || builtIn.status === "empty") {
+      const summary =
+        "The application's default theme is in neither theme.json nor Apty's built-in themes, so the player stops (“No Default Theme available”) and shows nothing.";
+      gates.push(
+        gate("load-theme", "fail", "LD5-02", "themeMissing", summary, {
+          themeId,
+        }),
+      );
+      causes.push(
+        cause(
+          "LD5-02",
+          { themeId },
+          summary,
+          "In Admin, set the application's default theme to an existing theme and publish.",
+          [
+            `app-data.json: defaultThemeId ${themeId}`,
+            `theme.json: ${records(themes.json).length} themes, not this one`,
+            `${DEFAULT_THEMES}: ${records(builtIn.json).length} themes, not this one`,
+          ],
+        ),
+      );
+    } else {
+      gates.push(
+        gate(
+          "load-theme",
+          "unknown",
+          "LD5-02",
+          "themeNotInApp",
+          "The default theme is not in theme.json. It must be one of Apty's built-in themes (themes/default-themes.json, not read), or the player stops (“No Default Theme available”).",
+        ),
+      );
+    }
   }
   return { gates, causes };
 }

@@ -175,6 +175,8 @@ before(async () => {
     // Published by every tenant; the replay reads it for each file's ?timestamp=.
     [`${tenant}/content-config.json`]: JSON.stringify({}),
     [`${app}/app-data.json`]: JSON.stringify(appData),
+    // The default language's player strings, a root file (AUDIT-CORRECTIONS B2).
+    "/locales/en.json": "{}",
     // A published application has its languages (SE flow WP8 reads them).
     [`${app}/application-locales.json`]: JSON.stringify([
       {

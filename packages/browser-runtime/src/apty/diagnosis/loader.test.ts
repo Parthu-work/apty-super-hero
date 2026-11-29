@@ -238,3 +238,56 @@ describe("loadEvidenceFrom and the content host's not-found page", () => {
     });
   });
 });
+
+describe("loadEvidenceFrom and root files (AUDIT-CORRECTIONS B2)", () => {
+  const call = (requestId: string, url: string) => ({
+    requestId,
+    url,
+    method: "GET",
+    status: 200,
+    timestamp: Number(requestId),
+    hasBody: true,
+  });
+  const source = (urls: string[]) => ({
+    listResources: async () => ({
+      ok: true as const,
+      resources: urls.map((url, i) => call(String(i + 1), url)),
+    }),
+    getResourceBody: async (requestId: string) => ({
+      found: true as const,
+      body: JSON.stringify({ from: requestId }),
+      base64Encoded: false,
+    }),
+  });
+
+  it("names a root call by its path from the content root, and a tenant file of the same last name only by that name", async () => {
+    const evidence = await loadEvidenceFrom(
+      source([
+        "https://cdn.apty.example/tenant-t/app-a/env-e/en.json",
+        "https://cdn.apty.example/locales/en.json?timestamp=5.2.4",
+        "https://cdn.apty.example/themes/default-themes.json",
+      ]),
+      ["locales/en.json", "themes/default-themes.json", "en.json"],
+    );
+    expect(evidence.files["locales/en.json"]).toMatchObject({
+      status: "ok",
+      json: { from: "2" },
+    });
+    expect(evidence.files["themes/default-themes.json"]).toMatchObject({
+      status: "ok",
+      json: { from: "3" },
+    });
+    expect(evidence.files["en.json"]).toMatchObject({
+      status: "ok",
+      json: { from: "1" },
+    });
+  });
+
+  it("does not take a tenant-scoped locales path for the root file", async () => {
+    const evidence = await loadEvidenceFrom(
+      source(["https://cdn.apty.example/tenant-t/locales/en.json"]),
+      ["locales/en.json"],
+    );
+    expect(evidence.files["locales/en.json"]?.status).toBe("not_observed");
+  });
+});

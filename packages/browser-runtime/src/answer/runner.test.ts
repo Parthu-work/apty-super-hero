@@ -15,6 +15,7 @@ const slot = (
 ): AskAiSlot => ({
   id,
   label: id === "A" ? "gpt-6-luna" : "Anthropic",
+  kbToModel: false,
   complete,
   ...extra,
 });
@@ -28,7 +29,7 @@ describe("runAskAi (WP12 item 2)", () => {
     const asking: string[] = [];
     const result = await runAskAi({
       slots: [slot("A", async () => "A answer"), slot("B", b)],
-      prompt,
+      promptFor: () => prompt,
       quality: pass,
       onAsking: (s) => asking.push(s.label),
     });
@@ -51,7 +52,7 @@ describe("runAskAi (WP12 item 2)", () => {
   ])("falls to B when A fails with %o (%s)", async (failure, reason) => {
     const result = await runAskAi({
       slots: [slot("A", failing(failure)), slot("B", async () => "B answer")],
-      prompt,
+      promptFor: () => prompt,
       quality: pass,
     });
     expect(result).toMatchObject({
@@ -73,7 +74,7 @@ describe("runAskAi (WP12 item 2)", () => {
         slot("A", a, { unavailable: "no_key" }),
         slot("B", async () => "B"),
       ],
-      prompt,
+      promptFor: () => prompt,
       quality: pass,
     });
     expect(a).not.toHaveBeenCalled();
@@ -83,7 +84,7 @@ describe("runAskAi (WP12 item 2)", () => {
   it("is Not enough evidence when both answers fail the quality check, with the unsupported claims", async () => {
     const result = await runAskAi({
       slots: [slot("A", async () => "A"), slot("B", async () => "B")],
-      prompt,
+      promptFor: () => prompt,
       quality: failQuality,
     });
     expect(result.status).toBe("not_enough_evidence");
@@ -105,7 +106,7 @@ describe("runAskAi (WP12 item 2)", () => {
     await expect(
       runAskAi({
         slots: [slot("A", a), slot("B", async () => "B")],
-        prompt,
+        promptFor: () => prompt,
         quality: pass,
         signal: controller.signal,
       }),

@@ -10,11 +10,8 @@ export type AptyVersion = "4.x" | "5.x";
 
 /** Where the content file sits under the content URL. */
 export type AptyFileScope =
-  | "tenant"
-  | "application"
-  | "environment"
-  | "user"
-  | "workflow";
+  /** Under the content URL itself, with no tenant prefix (AUDIT-CORRECTIONS B2). */
+  "root" | "tenant" | "application" | "environment" | "user" | "workflow";
 
 export interface AptyFileSpec {
   /** The file as the player names it, or a template such as `workflow-{workflowId}.json`. */
@@ -24,7 +21,7 @@ export interface AptyFileSpec {
   /** What the player uses it for. */
   purpose: string;
   /** The extra IDs its path needs. */
-  needs?: ReadonlyArray<"userId" | "workflowId" | "chatId">;
+  needs?: ReadonlyArray<"userId" | "workflowId" | "chatId" | "localeCode">;
 }
 
 export interface AptyContentContext {
@@ -82,6 +79,8 @@ export interface AptyFileExtra {
   userId?: string;
   workflowId?: string;
   chatId?: string;
+  /** A root `locales/{localeCode}.json` (5.x). */
+  localeCode?: string;
 }
 
 export type AptyContextResult =

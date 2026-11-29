@@ -1364,3 +1364,51 @@ describe("patterns the page supplies run in the worker too (owner decision, 2026
     expect(calls.some((c) => c.url.includes("feature-flag.json"))).toBe(true);
   });
 });
+
+describe("root files (AUDIT-CORRECTIONS B2)", () => {
+  it("asks for a language's strings at the content URL's root, by the player's release, else now", async () => {
+    const { replay, calls } = source({
+      [`${T}/app-urls.json`]: APP_URLS,
+      [`${CDN}/locales/fr.json`]: { title: "Aide" },
+    });
+    const context = await resolved(replay, GIVEN);
+    const read = await replay.fetchFile(context, "locales/{localeCode}.json", {
+      localeCode: "fr",
+    });
+    expect(read.ok).toBe(true);
+    expect(calls.at(-1)?.url).toBe(`${CDN}/locales/fr.json?timestamp=1000`);
+    const released = {
+      ...context,
+      playerRelease: { release: "5.2.4", source: "given" as const },
+    };
+    await replay.fetchFile(
+      released as typeof context,
+      "locales/{localeCode}.json",
+      { localeCode: "fr" },
+      { fresh: true },
+    );
+    expect(calls.at(-1)?.url).toBe(`${CDN}/locales/fr.json?timestamp=5.2.4`);
+  });
+
+  it("asks for the built-in themes with no query and no tenant prefix", async () => {
+    const { replay, calls } = source({
+      [`${T}/app-urls.json`]: APP_URLS,
+      [`${CDN}/themes/default-themes.json`]: [{ id: "system-1" }],
+    });
+    const context = await resolved(replay, GIVEN);
+    const read = await replay.fetchFile(context, "themes/default-themes.json");
+    expect(read.ok).toBe(true);
+    expect(calls.at(-1)?.url).toBe(`${CDN}/themes/default-themes.json`);
+  });
+
+  it("refuses a locale code that is not a language code, with no request", async () => {
+    const { replay, calls } = source({ [`${T}/app-urls.json`]: APP_URLS });
+    const context = await resolved(replay, GIVEN);
+    const before = calls.length;
+    const read = await replay.fetchFile(context, "locales/{localeCode}.json", {
+      localeCode: "../x",
+    });
+    expect(read).toMatchObject({ ok: false, failure: "ids_missing" });
+    expect(calls.length).toBe(before);
+  });
+});

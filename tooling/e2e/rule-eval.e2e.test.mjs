@@ -121,6 +121,8 @@ before(async () => {
     [`${tenant}/app-urls.json`]: files["app-urls.json"],
     [`${tenant}/content-config.json`]: "{}",
     [`${app}/app-data.json`]: files["app-data.json"],
+    // The default language's player strings, a root file (AUDIT-CORRECTIONS B2).
+    "/locales/en.json": "{}",
     // A published application has its languages (SE flow WP8 reads them).
     [`${app}/application-locales.json`]: JSON.stringify([
       {

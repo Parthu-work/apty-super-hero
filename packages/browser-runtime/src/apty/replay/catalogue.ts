@@ -38,6 +38,21 @@ export const FILES_5X: readonly AptyFileSpec[] = [
     "applications, environments and their URL patterns",
   ),
   spec("5.x", "tenant", "content-config.json", "publish timestamps per file"),
+  // Root files (AUDIT-CORRECTIONS B2; cdn-api application-environment-files.ts:264-282,
+  // cdn-reader-api.ts:137-155 @3f3adba): no tenant prefix.
+  spec(
+    "5.x",
+    "root",
+    "locales/{localeCode}.json",
+    "a language's player strings; the player stops without them",
+    ["localeCode"],
+  ),
+  spec(
+    "5.x",
+    "root",
+    "themes/default-themes.json",
+    "the player's built-in themes",
+  ),
   spec(
     "5.x",
     "application",
@@ -155,6 +170,8 @@ export const FILES_4X: readonly AptyFileSpec[] = [
 export const filesOf = (version: AptyVersion): readonly AptyFileSpec[] =>
   version === "4.x" ? FILES_4X : FILES_5X;
 
+/** A language code as application-locales.json writes it ("en", "fr-CA", "zh-Hans"). */
+const LOCALE_CODE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}$/;
 /** A path segment the player puts in a URL as is: no separator, query or percent-encoding in it, and not `.` or `..`, which the URL resolves away (A1). */
 const PATH_SAFE = /^(?!\.{1,2}$)[^/?#%\\\s]{1,256}$/;
 const STEP_FILE = {
@@ -162,7 +179,11 @@ const STEP_FILE = {
   "4.x": /^flow-[\w-]{1,200}\.json$/,
 };
 
-/** The catalogue entry for a file: its exact name, a template name, or a step file by id. */
+/** A language's root strings file named for one language, as the loader asks for it. */
+const ROOT_LOCALE_FILE =
+  /^locales\/[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,2}\.json$/;
+
+/** The catalogue entry for a file: its exact name, a template name, a step file by id, or a language's root file. */
 /** @internal */
 export function specFor(
   version: AptyVersion,
@@ -173,6 +194,9 @@ export function specFor(
     files.find((f) => f.name === file) ??
     (STEP_FILE[version].test(file)
       ? files.find((f) => f.scope === "workflow")
+      : undefined) ??
+    (version === "5.x" && ROOT_LOCALE_FILE.test(file)
+      ? files.find((f) => f.name === "locales/{localeCode}.json")
       : undefined)
   );
 }
@@ -216,7 +240,11 @@ export function filePath(
     extra.userId,
     extra.chatId,
     extra.workflowId,
+    extra.localeCode,
   ];
+  if (extra.localeCode !== undefined && !LOCALE_CODE.test(extra.localeCode)) {
+    return missing("The locale code is not a language code.");
+  }
   if (ids.some((id) => id !== undefined && !PATH_SAFE.test(id))) {
     return missing("An ID is not a plain path segment.");
   }
@@ -236,6 +264,7 @@ export function filePath(
     if (!value) return missing(`${found.name} needs the ${key}.`);
     name = name.replace(`{${key}}`, value);
   }
+  if (found.scope === "root") return { ok: true, path: name, spec: found };
   const tenant = `tenant-${context.tenantId}`;
   if (found.scope === "tenant")
     return { ok: true, path: `${tenant}/${name}`, spec: found };

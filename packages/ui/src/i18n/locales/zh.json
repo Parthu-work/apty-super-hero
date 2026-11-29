@@ -2311,6 +2311,9 @@
       "localesEnabled": "已启用的语言：{{languages}}",
       "localesNoneEnabled": "✗ 没有已启用的语言：播放器停止",
       "localesMissing": "✗ application-locales.json 未发布：播放器停止",
+      "localeStringsMissing": "✗ {{file}} 未发布：播放器停止",
+      "themeSystem": "默认主题是 Apty 内置主题之一",
+      "themeMissing": "✗ 默认主题既不在 theme.json 中，也不是 Apty 内置主题：播放器停止",
       "permalinkNotWorkflow": "✗ 该链接不是工作流链接（类型 {{type}}）",
       "permalinkOther": "✗ 该链接指向另一个工作流，而不是“{{name}}”",
       "permalinkOpens": "该链接会打开“{{name}}”，不检查其细分和规则",
@@ -2652,6 +2655,14 @@
       "LD5-03-missing": {
         "summary": "application-locales.json 未发布，因此播放器没有语言并停止（“No language found”）。",
         "fix": "在 Admin 中检查应用的语言并重新发布。"
+      },
+      "LD5-03-strings": {
+        "summary": "默认语言的播放器文本（{{file}}）未发布，因此播放器停止（“No locale resources found”），什么也不显示。",
+        "fix": "请 Apty 将该语言的播放器文本发布到内容 CDN，或设置一个有文本的默认语言，然后重新加载页面。"
+      },
+      "LD5-02": {
+        "summary": "应用的默认主题既不在 theme.json 中，也不是 Apty 内置主题，因此播放器停止（“No Default Theme available”），什么也不显示。",
+        "fix": "在 Admin 中将应用的默认主题设为现有主题并发布。"
       },
       "LC5-01-rulesFalse": {
         "summary": "“{{name}}”没有第 1 步，且其入口点的规则在此页面均不为真，因此启动时不会打开任何内容。",

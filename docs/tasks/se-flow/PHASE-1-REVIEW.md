@@ -677,6 +677,85 @@ agent-core 980, browser-runtime `src/apty` 1,686, ui 550, extension 808;
   read-only tools for the model (it gets the case as text), the E2E with
   the Anthropic mock, the button and card tests.
 
+### Final reconciliation with sessions A (`fc88b80`) and B (`e9c80f1`), session C
+
+Both branches are final. Choices:
+
+- **Session A at `fc88b80`** (merge `b472a21`): the only new code since the
+  `5853aad` reconciliation is the CNV-05 English fallback in
+  `content-not-visible.ts` `flagCauses` (reason `flagsListOnly`) and A's
+  docs. CNV-05 had one implementation (A's) and no row of mine, so it is
+  taken as is; no rule ID repeats (checked: every `ruleId` literal in
+  `diagnosis/` maps to one condition in `coverage-manifest.json`). The
+  `stepsFileName5x` fix already covers A's three call sites (`steps-5x`,
+  `step-play-5x`, `responder`) with its test from `5853aad`; nothing A
+  added since names a steps file.
+- **Session B at `e9c80f1`**: already merged in `0e9f24b` (one cards gate,
+  `cardsGateOpen`: gave up, error, maybe web, not set up; four workflow
+  symptoms only; B's "non-workflow messages never query the KB" kept). No
+  change since, so nothing to reconcile again.
+- **`list-5x.ts` blank test, trim only** (A's hand-off): `plain` now
+  matches the player's `hasValue` (`libs/shared/core/src/utilities/locale-fallback.ts`):
+  blank only after trimming whitespace; markup such as `"<p> </p>"` is a
+  value. A's test asserted the stripped form; it is migrated to the
+  player's behaviour (the stricter, source-backed one), and a whitespace-only
+  case is added.
+- **Root catalogue (B2), mine as A's hand-off says**: `AptyFileScope`
+  gains `root`; `FILES_5X` gains `locales/{localeCode}.json` and
+  `themes/default-themes.json` (no tenant prefix,
+  `cdn-api application-environment-files.ts:264-282`). A language code must
+  match `^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$` before it is put in a path;
+  `locales/..json` is unknown, not fetched. Root locales are asked with
+  `?timestamp=<player release>` (the player busts by its version,
+  `cdn.service.ts:336-343`; now when unknown); built-in themes with no
+  query. The loader names a root call by `locales/x.json` /
+  `themes/x.json` only when its URL has no tenant segment, so a tenant
+  file named `en.json` never answers for it.
+- **Load rows use them, one row per condition**: `load-locales` (LD5-03)
+  now also fails when the default language's `locales/{code}.json` is a
+  404 (player: "No locale resources found", `cdn.service.ts:577-586`),
+  cause variant `strings`; `load-theme` (LD5-02) passes on a built-in
+  theme (`themeSystem`), fails when the theme is in neither file
+  (`themeMissing`, cause LD5-02, "No Default Theme available"), and stays
+  "?" only when the built-in themes could not be read. No new gate or rule
+  ID: G5-06 and W5-07 already map to LD5-02/LD5-03 in the manifest. The
+  responder reads the root files after the application's own
+  (`rootFiles5x`: the default language's strings; the built-in themes only
+  when `theme.json` lacks the default theme).
+- **Limit**: root files are read from the content CDN and a pinned case;
+  a Client record or a capture holds only tenant calls, so from those the
+  language row stays as `application-locales.json` says and an
+  outside-`theme.json` theme stays "?" (§7).
+- Fixtures (setup only, §6): the five E2E fake hosts and
+  `case-replay.test.ts` serve `/locales/en.json` beside
+  `application-locales.json`, as a published application has.
+
+### Security fixes on WP12 part 1 (session C)
+
+From the review of `73aaa2b` before it was pushed:
+
+- **Ask Dapty's reply reached a model past the KB egress decision (high).**
+  Each slot now carries `kbToModel`, decided by `kbEgressAllowed` for that
+  slot's own destination (slot A's `modelA` host is not slot B's), and
+  `askAiRun` builds the prompt per slot: Ask Dapty's text only where KB
+  text may go. Stored masked (`applyResultPrivacy`).
+- **The remembered question was the raw input (medium).** `rememberCase`
+  keeps the case's masked `question`, as the chat shows it.
+- **Ask AI requests skipped the outbound filters (medium).** Each slot's
+  prompt goes through `createOutboundFilters()` (KB egress, sanitizer by
+  redaction mode, request budget, context budget, request report) before
+  `generateText`, as one user message with the system text as
+  instructions.
+- **Found by the E2E run, not the review: the extension did not load.**
+  `73aaa2b`'s `modelA` entry in `managed-schema.json` used `required` and
+  `additionalProperties: false`; Chrome's policy-schema parser rejects both,
+  and with them the whole extension (its service worker never started, so
+  every E2E file failed at launch). Removed; `parseModelA` still refuses a
+  `modelA` without provider and token. New guard
+  `apps/browser-extension/src/lib/managed-schema.test.ts` walks the schema
+  and allows only the keywords Chrome reads, with sub-schemas as objects:
+  it fails on `73aaa2b`'s schema (both keywords named) and passes now.
+
 ## 3. Fail-then-pass proofs
 
 ### A1 + A2
@@ -743,6 +822,20 @@ and on the decision paths:
   "lists its files per symptom").
 - `collect` emitting no causes: 3 fail (the P4-11 and F4-81 candidates,
   the F4-02 candidate).
+
+### Final reconciliation and WP12 security fixes
+
+- `list-5x` trim only: old code fails 1/5 (`"<p> </p>"` read as blank);
+  new passes 5/5.
+- Loader root names: without `callName`, "names a root call by its path"
+  fails (1 of 11); with it, 11/11.
+- Load rows: without the `load-5x.ts` change, 3 of 7 fail (strings file,
+  built-in themes, `rootFiles5x`); with it, 7/7.
+- Catalogue and content source: replay suite 139/139 with the root
+  entries; the root tests fail without them (unknown file).
+- Ask AI: `ask-ai.test.ts` (Ask Dapty's text only to the slot with
+  `kbToModel`) and the slot tests (filtered prompt sent; KB decision per
+  destination) fail on `73aaa2b` and pass now.
 
 ## 4. Owner decisions as answered (2026-11-28)
 
@@ -881,6 +974,9 @@ WP3 (the Client is off unless the policy says `optional`):
 | `tooling/e2e/get-evidence.e2e.test.mjs` | Unchanged; it passes because unread evidence now keeps the version the page shows (`pageVersion`), which WP2's review asked for |
 | `tooling/e2e/first-run.e2e.test.mjs` | **Migrated (WP3 "remove the Apty Client ID to-do"):** the fresh profile shows the "Apty on this page" information row ("No Apty on this page: the Agent will ask for IDs when needed") and no Client row, instead of a Client to-do; once the packs and no-key mode are set every row is ready, so the test checks the card stays away, instead of the Client row still being a to-do |
 | `tooling/e2e/dapty-cdn.e2e.test.mjs` | The browser with the answering-but-empty Client gets `aptyClientRecord: "optional"`; the fake Client logs the messages it receives. New assertions: with the policy absent the Client receives nothing; with `optional` it is asked before the CDN is read. The fake CDN also serves the tenant's `content-config.json` (every tenant publishes it; the replay reads it for `?timestamp=`, and its 404 showed as a console error). **Migrated:** with Settings' content switch off, the card now says reading Apty's published files is turned off, instead of "No Apty Client extension ID is saved": with the record off the Agent never reads a Client ID (WP3 "never reads `clientExtensionId`"). **Migrated:** the bundle's `clientPing` is `record-off`, not `silent`: with the policy absent the Client is never pinged (WP3 "never pings or messages the Client") |
+| `tooling/e2e/{dapty-cdn,intake,live-checklist,replay-source,rule-eval}.e2e.test.mjs` and `browser-runtime` `case-replay.test.ts` (root catalogue) | The fake content host also serves `/locales/en.json`, the default language's player strings, as a published application has: without it the player stops, and LD5-03 now says so. Assertions unchanged |
+| `browser-runtime` `list-5x.test.ts` (A's WP8 part 6) | **Migrated to the player:** `"<p> </p>"` is a value (the player's `hasValue` only trims); a whitespace-only case is added |
+| `browser-runtime` `answer/runner.test.ts` (WP12 part 1) | Slots name `kbToModel` and the runner takes `promptFor(slot)`; assertions unchanged |
 
 ## 7. Partial, and why
 
@@ -956,6 +1052,10 @@ WP3 (the Client is off unless the policy says `optional`):
   read. Launchers, announcement CTAs and smart canvas (F4-26, F4-76's
   launcher part) are info rows until their files are in scope. Card links
   for LD4/FL4/AT4/FR4 fall back to the existing 4.x cards (`card4x`).
+
+- Root files (B2) are read from the content CDN and a pinned case only; a
+  Client record or a capture has no root calls, so from those LD5-03 does
+  not check the strings file and a theme outside `theme.json` stays "?".
 
 ## 8. Not run
 

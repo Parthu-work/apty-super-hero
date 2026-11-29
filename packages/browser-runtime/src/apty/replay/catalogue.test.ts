@@ -6,9 +6,16 @@ const IDS = {
   applicationId: "0a000000-0000-7000-8000-000000000001",
   environmentId: "0e000000-0000-7000-8000-000000000002",
 };
-const EXTRA = { userId: "u1", chatId: "c1", workflowId: "w1" };
+const EXTRA = {
+  userId: "u1",
+  chatId: "c1",
+  workflowId: "w1",
+  localeCode: "fr",
+};
 
 const expected5x: Record<string, string> = {
+  // AUDIT-CORRECTIONS B2: root files take no tenant prefix.
+  root: "{name}",
   tenant: "tenant-0f000000-0000-7000-8000-000000000000/{name}",
   application:
     "tenant-0f000000-0000-7000-8000-000000000000/app-0a000000-0000-7000-8000-000000000001/{name}",
@@ -25,7 +32,8 @@ describe("filePath, 5.x", () => {
     const resolved = name
       .replace("{userId}", "u1")
       .replace("{chatId}", "c1")
-      .replace("{workflowId}", "w1");
+      .replace("{workflowId}", "w1")
+      .replace("{localeCode}", "fr");
     const template =
       scope === "user"
         ? expected5x.application
@@ -215,5 +223,29 @@ describe("filePath ID checks (AUDIT-CORRECTIONS A1)", () => {
         "app-data.json",
       ),
     ).toMatchObject({ ok: true, path: "tenant-k/app-7/app-data.json" });
+  });
+});
+
+describe("root files named for one language (AUDIT-CORRECTIONS B2)", () => {
+  it("builds locales/fr.json at the root, and refuses a name that is not a language code", () => {
+    const ctx = { version: "5.x" as const, ...IDS };
+    expect(filePath(ctx, "locales/fr.json")).toMatchObject({
+      ok: true,
+      path: "locales/fr.json",
+    });
+    expect(filePath(ctx, "locales/zh-Hans.json")).toMatchObject({
+      ok: true,
+      path: "locales/zh-Hans.json",
+    });
+    expect(filePath(ctx, "locales/..json")).toMatchObject({
+      ok: false,
+      failure: "unknown_file",
+    });
+    expect(
+      filePath(
+        { version: "4.x", ...IDS, tenantId: "yA87eWGa" },
+        "locales/fr.json",
+      ),
+    ).toMatchObject({ ok: false });
   });
 });

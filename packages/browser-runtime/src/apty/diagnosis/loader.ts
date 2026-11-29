@@ -119,6 +119,19 @@ function scopeOf(url: string): Scope {
   return scope;
 }
 
+/**
+ * The name a call answers to: a root file (AUDIT-CORRECTIONS B2) by its path
+ * from the content root (`locales/en.json`), as no tenant segment names it;
+ * every other file by its last segment.
+ */
+const ROOT_CALL = /\/((?:locales|themes)\/[\w.-]+\.json)$/;
+function callName(url: string): string {
+  const root = ROOT_CALL.exec(url.split("?")[0] ?? url)?.[1];
+  return root && scopeOf(url).tenant === undefined
+    ? root
+    : resourceNameFor(url);
+}
+
 /** A call belongs to an environment when each level both name is the same. */
 function inScope(url: string, chosen: Scope): boolean {
   const scope = scopeOf(url);
@@ -178,9 +191,7 @@ export async function loadEvidenceFrom(
   const denyList = await loadBodyDenyList();
   const files: Record<string, LoadedFile> = {};
   const requested = list.resources.filter(
-    (r) =>
-      r.method.toUpperCase() === "GET" &&
-      names.includes(resourceNameFor(r.url)),
+    (r) => r.method.toUpperCase() === "GET" && names.includes(callName(r.url)),
   );
   // The files of one environment, the newest one's: two tabs, or a HAR
   // recorded across environments or tenants, must not mix their files.
@@ -194,7 +205,7 @@ export async function loadEvidenceFrom(
   const environments = environmentsIn(requested.map((r) => r.url));
   for (const name of names) {
     const calls = requested.filter(
-      (r) => resourceNameFor(r.url) === name && inScope(r.url, chosenScope),
+      (r) => callName(r.url) === name && inScope(r.url, chosenScope),
     );
     const byId = new Map(calls.map((r) => [r.requestId, r]));
     const newestFirst: GroupableCall[] = calls
@@ -216,9 +227,7 @@ export async function loadEvidenceFrom(
   }
   return withSchemaDrops({
     connection: { ok: true },
-    observedNames: [
-      ...new Set(list.resources.map((r) => resourceNameFor(r.url))),
-    ],
+    observedNames: [...new Set(list.resources.map((r) => callName(r.url)))],
     files,
     envId: chosenScope.env,
     ...(environments > 1 ? { environments } : {}),

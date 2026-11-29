@@ -25,6 +25,7 @@ import {
   type AptyFileExtra,
   type AptyFileResult,
   type AptyFileScope,
+  type AptyFileSpec,
   adapterFor,
   checkContentHost,
   type EnvironmentMatch,
@@ -289,6 +290,27 @@ export function createReplaySource({
     });
   }
 
+  /**
+   * The query a file is asked with. Root files (B2) are not in content-config:
+   * a language's strings take the player's release as `timestamp` (the
+   * player busts that cache by its version, cdn.service.ts:336-343), now
+   * when the release is unknown; the built-in themes take none
+   * (cdn-reader-api.ts:151-155).
+   */
+  async function suffixFor(
+    context: AptyContentContext,
+    file: string,
+    spec: AptyFileSpec,
+  ): Promise<string> {
+    if (spec.scope === "root") {
+      if (!spec.name.startsWith("locales/")) return "";
+      const release = context.playerRelease?.release ?? String(now());
+      return `?timestamp=${encodeURIComponent(release)}`;
+    }
+    const timestamp = await timestampFor(context, file, spec.scope);
+    return adapterFor(context.version).urlSuffix(timestamp);
+  }
+
   function fetchFile(
     context: AptyContentContext,
     file: string,
@@ -305,6 +327,7 @@ export function createReplaySource({
       extra.userId,
       extra.chatId,
       extra.workflowId,
+      extra.localeCode,
       options.fresh === true,
     ]);
     const pending = inFlight.get(key);
@@ -349,8 +372,7 @@ export function createReplaySource({
         { path },
       );
     }
-    const timestamp = await timestampFor(context, file, spec.scope);
-    const url = `${key}${adapterFor(context.version).urlSuffix(timestamp)}`;
+    const url = `${key}${await suffixFor(context, file, spec)}`;
     const headers: Record<string, string> = {};
     if (cached?.etag) headers["If-None-Match"] = cached.etag;
     if (cached?.lastModified)

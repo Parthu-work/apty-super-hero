@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadGroup5x } from "./load-5x.js";
+import { loadGroup5x, rootFiles5x } from "./load-5x.js";
 import type { ClientEvidence, LoadedFile } from "./types.js";
 
 const file = (
@@ -77,5 +77,93 @@ describe("loadGroup5x", () => {
         evidence({ name: "application-locales.json", status: "not_observed" }),
       ),
     ).toEqual({ gates: [], causes: [] });
+  });
+
+  const LOCALES = file("application-locales.json", [
+    { localeCode: "en", enabled: true },
+    { localeCode: "fr", enabled: true, isDefault: true },
+  ]);
+
+  it("stops when the default language's root strings file is not published, in the one languages row", () => {
+    const gone = loadGroup5x(
+      evidence(APP, LOCALES, missing("locales/fr.json")),
+    );
+    expect(gone.gates).toMatchObject([
+      {
+        id: "load-locales",
+        status: "fail",
+        reason: "localeStringsMissing",
+        params: { file: "locales/fr.json" },
+      },
+    ]);
+    expect(gone.causes).toMatchObject([
+      {
+        ruleId: "LD5-03",
+        params: { variant: "strings", file: "locales/fr.json" },
+      },
+    ]);
+    expect(gone.causes[0]?.summary).toMatch(/No locale resources found/);
+    for (const strings of [
+      file("locales/fr.json", {}),
+      { name: "locales/fr.json", status: "not_observed" } as LoadedFile,
+    ]) {
+      expect(loadGroup5x(evidence(APP, LOCALES, strings)).gates).toMatchObject([
+        { id: "load-locales", status: "pass", reason: "localesEnabled" },
+      ]);
+    }
+  });
+
+  it("decides a default theme outside theme.json from Apty's built-in themes once they are read", () => {
+    const appThemes = file("theme.json", [{ id: "other" }]);
+    const system = loadGroup5x(
+      evidence(
+        APP,
+        appThemes,
+        file("themes/default-themes.json", [{ id: "th-1" }]),
+      ),
+    );
+    expect(system).toMatchObject({
+      gates: [{ id: "load-theme", status: "pass", reason: "themeSystem" }],
+      causes: [],
+    });
+    const nowhere = loadGroup5x(
+      evidence(
+        APP,
+        appThemes,
+        file("themes/default-themes.json", [{ id: "apty-light" }]),
+      ),
+    );
+    expect(nowhere.gates).toMatchObject([
+      { id: "load-theme", status: "fail", reason: "themeMissing" },
+    ]);
+    expect(nowhere.causes).toMatchObject([
+      { ruleId: "LD5-02", params: { themeId: "th-1" } },
+    ]);
+    expect(nowhere.causes[0]?.summary).toMatch(/No Default Theme available/);
+    expect(
+      loadGroup5x(
+        evidence(APP, appThemes, missing("themes/default-themes.json")),
+      ).gates,
+    ).toMatchObject([{ status: "unknown", reason: "themeNotInApp" }]);
+  });
+
+  it("asks for the default language's strings, and the built-in themes only when theme.json lacks the default theme", () => {
+    expect(
+      rootFiles5x(evidence(APP, LOCALES, file("theme.json", [{ id: "th-1" }]))),
+    ).toEqual(["locales/fr.json"]);
+    expect(rootFiles5x(evidence(APP, LOCALES, file("theme.json", [])))).toEqual(
+      ["locales/fr.json", "themes/default-themes.json"],
+    );
+    expect(
+      rootFiles5x(
+        evidence(
+          APP,
+          file("application-locales.json", [
+            { localeCode: "../x", enabled: true },
+          ]),
+        ),
+      ),
+    ).toEqual([]);
+    expect(rootFiles5x(evidence(APP))).toEqual([]);
   });
 });

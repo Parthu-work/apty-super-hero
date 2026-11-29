@@ -14,7 +14,7 @@ const locales = (rows: unknown[]): LoadedFile => ({
 });
 
 describe("localeField", () => {
-  it("takes the language's row, else English, and reads blank as missing", () => {
+  it("takes the language's row, else English, and reads only whitespace as blank, as the player's hasValue does", () => {
     const rows = [
       { locale: "fr", name: "Créer" },
       { locale: "en", name: "Create" },
@@ -22,9 +22,17 @@ describe("localeField", () => {
     ];
     expect(localeField(rows, "fr", "name")).toBe("Créer");
     expect(localeField(rows, "de", "name")).toBe("Create");
+    // The player trims; it does not strip markup, so "<p> </p>" is a value.
     expect(
       localeField(
         [{ locale: "fr", successMessage: "<p> </p>" }],
+        "fr",
+        "successMessage",
+      ),
+    ).toBe("<p> </p>");
+    expect(
+      localeField(
+        [{ locale: "fr", successMessage: " \n\t" }],
         "fr",
         "successMessage",
       ),
