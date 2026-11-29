@@ -11,6 +11,7 @@ import type {
   ChecklistRow,
   SymptomId,
 } from "@apty/agent-core";
+import type { KbToolResult } from "../../kb/kb-index.js";
 import {
   type AskDaptyGuidance,
   askDaptyGuidance,
@@ -37,6 +38,8 @@ export interface AskDaptySummary {
   guidance?: AskDaptyGuidance;
   /** Whether the KB cards may answer (WP11 item 5). */
   cardsGateOpen: boolean;
+  /** The KB card matching the SE's question, looked up only with the gate open. */
+  card?: { query: string; result: KbToolResult };
 }
 
 /** "Nothing found": the checks finished with no cause in the data, or no data. */

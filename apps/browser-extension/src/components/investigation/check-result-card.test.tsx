@@ -133,6 +133,42 @@ describe("CheckResultCard", () => {
       expect(screen.queryByTestId("no-cause-card")).toBeNull();
     });
 
+    it("shows the KB card for the question when Ask Dapty gave up", () => {
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...nothingFound(),
+            askDapty: {
+              kind: "gave_up",
+              label: "Ask Dapty asked: gave up",
+              cardsGateOpen: true,
+              card: {
+                query: "workflow does not start",
+                result: {
+                  status: "ok",
+                  source: "kb",
+                  results: [
+                    {
+                      cite: "kb://303#L1",
+                      title: "FIXTURE workflow does not start",
+                      layer: 1,
+                      heading: "Layer 1: FIXTURE",
+                      verifiedOn: "Verified on: FIXTURE.",
+                      notVerified: false,
+                      score: 3,
+                      text: "- Turn on the FIXTURE auto-trigger.",
+                    },
+                  ],
+                },
+              },
+            },
+          })}
+        />,
+      );
+      const card = screen.getByRole("region", { name: "KB cards that match" });
+      expect(card).toHaveTextContent("FIXTURE workflow does not start");
+    });
+
     it("keeps the card and names the outcome when Ask Dapty gave up", () => {
       const plain = nothingFound();
       render(
@@ -225,40 +261,6 @@ describe("CheckResultCard", () => {
       expect(screen.getByTestId("ask-dapty-guidance")).toHaveTextContent(
         "Open Studio.",
       );
-    });
-
-    it("shows the KB cards for the question when the gate opened", () => {
-      render(
-        <CheckResultCard
-          tool={tool({
-            ...fourX,
-            askDapty: {
-              kind: "gave_up",
-              label: "Ask Dapty asked: gave up",
-              cardsGateOpen: true,
-            },
-            kbCards: {
-              status: "ok",
-              results: [
-                {
-                  cite: "kb://202#L1",
-                  title: "FIXTURE workflow not in widget",
-                  layer: 1,
-                  heading: "Layer 1: FIXTURE",
-                  verifiedOn: "Verified on: FIXTURE.",
-                  notVerified: false,
-                  score: 3.2,
-                  text: "- In Studio, check the workflow's segments.",
-                },
-              ],
-            },
-          })}
-        />,
-      );
-      expect(screen.getByTestId("case-kb-cards")).toHaveTextContent(
-        "FIXTURE workflow not in widget",
-      );
-      expect(screen.getByTestId("ask-dapty-row")).toHaveTextContent("gave up");
     });
 
     it("leaves out of the case section what the check's own card already shows", () => {

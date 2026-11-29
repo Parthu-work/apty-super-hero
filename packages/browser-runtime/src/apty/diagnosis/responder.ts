@@ -1082,18 +1082,26 @@ export function createDiagnosisResponder(
         push,
       });
     };
-    // The cards gate (WP11 item 5): the KB cards join the guidance only when Ask Dapty did not answer from the KB.
+    // The one cards gate (WP11 item 5, owner decision 2026-11-29): when Ask
+    // Dapty gave up, errored, may have used the web or is not set up, the KB
+    // card for the question joins its summary. Only the four workflow
+    // symptoms ask Ask Dapty, so every other check still asks the KB nothing.
     const withCards = async (
       dapty: AskDaptySummary | undefined,
-    ): Promise<
-      { askDapty: AskDaptySummary; kbCards?: KbToolResult } | undefined
-    > => {
+    ): Promise<{ askDapty: AskDaptySummary } | undefined> => {
       if (!dapty) return undefined;
-      const kbCards =
-        dapty.cardsGateOpen && CARD_OUTCOMES.has(dapty.kind)
-          ? await caseCards(input, sources, runContext)
-          : undefined;
-      return { askDapty: dapty, ...(kbCards ? { kbCards } : {}) };
+      const given = intake?.fields.find((f) => f.field === "version")?.value;
+      const tabVersion = (await decisionNow()).version;
+      const version =
+        given === "4.x" || given === "5.x"
+          ? given
+          : tabVersion === "4.x" || tabVersion === "5.x"
+            ? tabVersion
+            : undefined;
+      const card = dapty.cardsGateOpen
+        ? await caseCard(input, version, sources, policy)
+        : undefined;
+      return { askDapty: card ? { ...dapty, card } : dapty };
     };
     const checks = (push: (row: ChecklistRow) => void = () => {}) =>
       intake
@@ -1144,38 +1152,6 @@ export function createDiagnosisResponder(
   };
 }
 
-/**
- * SE flow WP11 item 5: the KB cards for the case's question, when Ask
- * Dapty was asked and did not answer from the KB: it gave up, errored or
- * may have used the web. Not when it is not set up: then the check stands
- * alone, as before WP11 (K27: the KB never answers in place of a check).
- */
-const CARD_OUTCOMES: ReadonlySet<AskDaptySummary["kind"]> = new Set([
-  "gave_up",
-  "error",
-  "web_or_unknown",
-]);
-
-async function caseCards(
-  input: string,
-  sources: ResponderSources,
-  runContext: unknown,
-): Promise<KbToolResult | undefined> {
-  const tab = tabVersionOf(await sources.pageUrlOf(runContext));
-  const outcome = await sources
-    .kbMatchesOf?.(input, {
-      modelAvailable: sources.modelAvailable?.() ?? false,
-      version: tab.version,
-    })
-    .catch(() => undefined);
-  if (outcome?.kind !== "answer" || outcome.result.status !== "ok")
-    return undefined;
-  return applyResultPrivacy(
-    outcome.result,
-    currentValuePolicy(),
-  ) as KbToolResult;
-}
-
 const NOTHING_FOUND: ReadonlySet<VerdictStatus> = new Set([
   "no_cause_in_data",
   "no_data",
@@ -1183,6 +1159,31 @@ const NOTHING_FOUND: ReadonlySet<VerdictStatus> = new Set([
 
 function findingOf(settled: { result: DiagnosisResult }): ChecksFinding {
   return NOTHING_FOUND.has(settled.result.verdict.status) ? "nothing" : "issue";
+}
+
+/**
+ * The KB card for the SE's question, when Ask Dapty did not answer from the
+ * KB (WP11 item 5): shown as the cards answer it, never a cause.
+ */
+async function caseCard(
+  input: string,
+  version: AptyVersion | undefined,
+  sources: ResponderSources,
+  policy: ReturnType<typeof currentValuePolicy>,
+): Promise<AskDaptySummary["card"]> {
+  const outcome = await sources
+    .kbMatchesOf?.(input, {
+      modelAvailable: sources.modelAvailable?.() ?? false,
+      version: version ?? "unknown",
+    })
+    .catch(() => undefined);
+  if (outcome?.kind !== "answer" && outcome?.kind !== "unknown_setting") {
+    return undefined;
+  }
+  return {
+    query: applyResultPrivacy(input.slice(0, 300), policy) as string,
+    result: applyResultPrivacy(outcome.result, policy) as KbToolResult,
+  };
 }
 
 /**

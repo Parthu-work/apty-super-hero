@@ -54,7 +54,7 @@ import { DaptyEvidenceExport } from "./dapty-evidence-export";
 import { GetEvidence } from "./get-evidence";
 import { KbAnswerFooter } from "./kb-answer-footer";
 import { KbCardExcerpt, useKbCardUrl } from "./kb-card-excerpt";
-import { isKbMatches, KbMatchesCard } from "./kb-matches-card";
+import { KbMatchesCard } from "./kb-matches-card";
 import { useKbVersionsTick } from "./kb-version-chip";
 import { useActiveSiteHost } from "./kb-version-control";
 import { NoCauseCardLayers } from "./no-cause-card-layers";
@@ -953,26 +953,6 @@ function AskDaptyGuidancePanel({
   );
 }
 
-/** SE flow WP11 item 5: the KB cards for the question, shown when Ask Dapty gave up, errored or may have used the web. */
-function CaseKbCards({ result }: { result: DiagnosisResult }) {
-  if (!result.kbCards || !isKbMatches(result.kbCards)) return null;
-  const query = result.caseRun?.question ?? result.subject.query ?? "";
-  return (
-    <div data-testid="case-kb-cards">
-      <KbMatchesCard
-        tool={{
-          type: "tool",
-          toolName: "search_kb",
-          toolCallId: "case-kb-cards",
-          input: { query },
-          output: result.kbCards,
-          state: "completed",
-        }}
-      />
-    </div>
-  );
-}
-
 export function CheckResultCard(props: ToolDisplaySlotProps) {
   // Outside the chat (a test, a stored card) there is no session and no case.
   const sessionId = useContext(ChatContext)?.sessionId ?? null;
@@ -1077,7 +1057,18 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
         {result.askDapty && (
           <AskDaptyGuidancePanel askDapty={result.askDapty} />
         )}
-        <CaseKbCards result={result} />
+        {result.askDapty?.card && (
+          <KbMatchesCard
+            tool={{
+              type: "tool",
+              toolName: "search_kb",
+              toolCallId: `${props.tool.toolCallId}-card`,
+              input: { query: result.askDapty.card.query },
+              output: result.askDapty.card.result,
+              state: "completed",
+            }}
+          />
+        )}
         {verdict.nextCheck && (
           <p className="text-sm text-foreground">
             <span className="font-medium">{t("checkPack.nextCheck")}: </span>

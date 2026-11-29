@@ -1,20 +1,25 @@
 /**
- * SE flow WP11 with WP10 (AUDIT-CORRECTIONS C7, A11): a workflow case asks
- * Ask Dapty beside its checks. Whatever Ask Dapty does (answers from the KB,
- * gives up, sends an error, stalls, or is not set up), the case's rows,
- * issues and content requests are the same, and the result shows as soon as
- * the checks finish; the guidance, or the outcome and the KB cards when the
- * gate is open, are added after. The ai-service is a local fake speaking the
- * stream route's SSE frames; no request carries a user or chat ID, a cookie
- * or credentials, and no model request is made.
+ * Ask Dapty beside a workflow case (SE flow WP11, WP10), against a fake
+ * ai-service that answers the widget chat stream the way the real one does.
+ * The same workflow symptom on the same published files runs five times: Ask
+ * Dapty answers from the KB, gives up, reports an error, stalls, and is not
+ * set up. The check's rows, causes, the case's issues and the content
+ * requests (one per file) must be identical in all five; only the Ask Dapty
+ * part differs (guidance, the KB card, or the row), and it arrives after the
+ * result (AUDIT-CORRECTIONS C7): with a stalled ai-service the result still
+ * shows at once. No request to the ai-service carries a user ID, chat ID,
+ * cookie or credentials, and with no KB tenant in the policy none is made.
+ * (Sessions B and C each wrote one; this file combines them.)
  */
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import {
+  callToolThenReport,
   launchBrowser,
   openSidePanel,
+  openVerdictDetails,
   ROOT,
   sendChat,
   startMockModel,
@@ -30,31 +35,53 @@ const FIXTURES = join(
 const TENANT = "0f000000-0000-7000-8000-000000000000";
 const APP = "0a000000-0000-7000-8000-000000000001";
 const ENV = "0e000000-0000-7000-8000-000000000002";
-const KB_TENANT = "0b000000-0000-7000-8000-000000000001";
-const KB_APP = "0b000000-0000-7000-8000-000000000002";
+const KB_TENANT = "0b7c2a2e-4c1d-4e59-9a55-1f7e1e3c0a11";
+const KB_APP_5X = "6f9d1c3e-2b4a-4c8d-9e7f-0a1b2c3d4e5f";
 const GIVE_UP =
   "I couldn't find information about that in the available documentation. Could you rephrase, or check with your team?";
-/** Ask Dapty is asked once per changed question (A11), so each mode words it a little differently. */
-const QUESTIONS = {
-  kb: "My workflow 'Create a lead' is not visible in the widget",
-  gaveUp: "My workflow 'Create a lead' is missing from the widget",
-  error: "Workflow 'Create a lead' is not visible in the widget",
-  stall: "Workflow 'Create a lead' is missing from the widget",
-  unset: "The workflow 'Create a lead' is not visible in the widget",
-};
+const QUESTION = "My workflow 'Take a tour' is not visible in the widget";
+const CARD_REGION = "Why “Take a tour” may not be visible";
 
 let browser;
 let model;
 let site;
 let cdn;
 let ai;
-let mode = "kb";
-const cdnRequests = [];
-/** Where each run's content requests start, so a run counts only its own. */
-const runStarts = [];
-const aiRequests = [];
+let aiMode = "kb";
+const served = [];
+const asked = [];
 
 const frame = (value) => `data: ${JSON.stringify(value)}\n\n`;
+
+/** The ai-service's stream route (ai-chat-widget.controller.ts:49-94@dc502c81). */
+function answerChat(res) {
+  res.writeHead(200, {
+    "content-type": "text/event-stream",
+    "cache-control": "no-cache",
+  });
+  if (aiMode === "kb") {
+    res.write(frame({ type: "tool_start", name: "knowledge_retrieve" }));
+    res.write(frame({ type: "tool_end", name: "knowledge_retrieve" }));
+    res.end(
+      frame({
+        type: "done",
+        reply: "Clear Hide from widget on the workflow, then publish [1].",
+        suggestions: [],
+      }),
+    );
+  } else if (aiMode === "stall") {
+    // Headers only: the stream opens and no frame ever comes.
+  } else if (aiMode === "give_up") {
+    res.end(frame({ type: "done", reply: GIVE_UP, suggestions: [] }));
+  } else {
+    res.end(
+      frame({
+        type: "error",
+        message: "The assistant could not complete this reply.",
+      }),
+    );
+  }
+}
 
 before(async () => {
   model = await startMockModel();
@@ -66,17 +93,8 @@ before(async () => {
   );
   const tenant = `/tenant-${TENANT}`;
   const app = `${tenant}/app-${APP}`;
-  const appUrls = () =>
-    JSON.stringify(
-      JSON.parse(files["app-urls.json"]).map((application) => ({
-        ...application,
-        environments: application.environments.map((env) =>
-          env.id === ENV ? { ...env, urls: [`${site.origin}/`] } : env,
-        ),
-      })),
-    );
   const routes = {
-    [`${tenant}/content-config.json`]: "{}",
+    [`${tenant}/app-urls.json`]: files["app-urls.json"],
     [`${app}/app-data.json`]: files["app-data.json"],
     ...Object.fromEntries(
       Object.entries(files).map(([name, text]) => [
@@ -87,50 +105,31 @@ before(async () => {
   };
   cdn = await startServer((req, res) => {
     const url = new URL(req.url, "http://x");
-    cdnRequests.push({
+    served.push({
       path: url.pathname,
       method: req.method,
       cookie: req.headers.cookie,
     });
     res.writeHead(200, { "content-type": "application/json" });
     res.end(
-      (url.pathname === `${tenant}/app-urls.json` ? appUrls() : undefined) ??
-        routes[url.pathname] ??
+      routes[url.pathname] ??
         JSON.stringify({ message: "No data found", status: 404 }),
     );
   });
   ai = await startServer((req, res, body) => {
-    const url = new URL(req.url, "http://x");
-    aiRequests.push({
-      path: url.pathname,
+    asked.push({
       method: req.method,
+      path: req.url,
       cookie: req.headers.cookie,
       authorization: req.headers.authorization,
-      body,
-      mode,
+      body: JSON.parse(body || "{}"),
     });
-    res.writeHead(200, { "content-type": "text/event-stream" });
-    if (mode === "stall") return; // headers only: no frame ever comes
-    if (mode === "kb") {
-      res.write(frame({ type: "tool_start", name: "knowledge_retrieve" }));
-      res.write(frame({ type: "tool_end", name: "knowledge_retrieve" }));
-      res.end(
-        frame({
-          type: "done",
-          reply: "Open the Workflows tab [1].",
-          suggestions: [],
-        }),
-      );
-    } else if (mode === "gaveUp") {
-      res.end(frame({ type: "done", reply: GIVE_UP, suggestions: [] }));
-    } else {
-      res.end(frame({ type: "error", message: "upstream failed" }));
-    }
+    answerChat(res);
   });
   site = await startPageServer({
-    "/app.html": `<title>CRM</title><h1>Leads</h1><script>
-window.__APTY_PLAYER_CONFIG__ = ${JSON.stringify({ contentURL: cdn.origin, tenantId: TENANT })};
-</script>`,
+    "/app.html": `<title>CRM</title><h1>Leads</h1><script>window.__APTY_PLAYER_CONFIG__ = ${JSON.stringify(
+      { contentURL: cdn.origin, tenantId: TENANT },
+    )};</script>`,
   });
   browser = await launchBrowser({ extensionDir: ensurePolicyBuild() });
 });
@@ -143,127 +142,204 @@ after(async () => {
   ai?.close();
 });
 
-const askDaptyPolicy = () => ({
-  aiBackendURL: ai.origin,
-  kbTenantId: KB_TENANT,
-  kbApplicationIds: { "5.x": KB_APP },
-  envId: "1",
-  applicationType: "SALESFORCE",
+const policyFor = (withAskDapty) => ({
+  aptyContentOrigins: [cdn.origin],
+  ...(withAskDapty
+    ? {
+        askDapty: {
+          aiBackendURL: ai.origin,
+          kbTenantId: KB_TENANT,
+          kbApplicationIds: { "5.x": KB_APP_5X },
+          envId: "prod",
+          applicationType: "GENERIC",
+        },
+      }
+    : {}),
 });
 
-/** One case in a fresh panel: what the result showed when it first appeared, and what came after. */
-async function runCase(withAskDapty, question) {
-  await setTestPolicy(browser, {
-    aptyContentOrigins: [cdn.origin],
-    ...(withAskDapty ? { askDapty: askDaptyPolicy() } : {}),
-  });
+/** One workflow case: pin the IDs, ask the symptom, read the settled card. */
+async function runCase({ mode, withAskDapty = true }) {
+  aiMode = mode;
+  await setTestPolicy(browser, policyFor(withAskDapty));
   const page = await browser.context.newPage();
   await page.goto(`${site.origin}/app.html`);
   const panel = await openSidePanel(browser, model, page);
-  const modelBefore = model.requests.length;
-  const cdnBefore = cdnRequests.length;
-  const index = runStarts.push(cdnBefore) - 1;
-  const sent = Date.now();
-  await sendChat(panel, question);
-  const result = panel.getByTestId("case-result");
-  await result.waitFor({ timeout: 15_000 });
-  const firstShown = Date.now() - sent;
-  const issues = await result
-    .locator("li[data-rule-id]")
-    .evaluateAll((items) => items.map((li) => li.getAttribute("data-rule-id")));
-  const status = await result.getAttribute("data-status");
-  return {
+  model.script(
+    callToolThenReport("resolve_apty_context", {
+      tenantId: TENANT,
+      applicationId: APP,
+      environmentId: ENV,
+    }),
+  );
+  await sendChat(
     panel,
-    page,
+    `Use tenant id ${TENANT}, application id ${APP} and environment id ${ENV}`,
+  );
+  await panel.getByText(/RESULT: .*"pinned":true/).waitFor({ timeout: 30_000 });
+
+  const modelBefore = model.requests.length;
+  const servedBefore = served.length;
+  const askedBefore = asked.length;
+  const sent = Date.now();
+  await sendChat(panel, QUESTION);
+  const card = panel.getByRole("region", { name: CARD_REGION });
+  await card.waitFor({ timeout: 45_000 });
+  const firstShown = Date.now() - sent;
+  const caseIssues = await card
+    .locator('[data-testid="case-result"] li[data-rule-id]')
+    .evaluateAll((items) => items.map((li) => li.getAttribute("data-rule-id")));
+  // C7: Ask Dapty's part (guidance or its row) is added after the result.
+  await card
+    .locator(
+      '[data-testid="ask-dapty-guidance"], [data-testid="ask-dapty-row"]',
+    )
+    .first()
+    .waitFor({ timeout: 40_000 });
+  await openVerdictDetails(card);
+
+  // The check part of the card: everything but the Ask Dapty sections.
+  const checks = await card.evaluate((root) => {
+    const clone = root.cloneNode(true);
+    for (const el of clone.querySelectorAll(
+      '[data-testid="ask-dapty-guidance"], [data-testid="ask-dapty-row"], [aria-label="KB cards that match"]',
+    )) {
+      el.remove();
+    }
+    const text = (selector) =>
+      [...clone.querySelectorAll(selector)].map((el) => el.textContent.trim());
+    return {
+      result: text('[data-testid="verdict-result"]'),
+      whatToDo: text('[data-testid="verdict-what-to-do"]'),
+      details: text('[data-testid="verdict-details"]'),
+    };
+  });
+  const outcome = {
+    mode,
+    checks,
     firstShown,
-    issues,
-    status,
-    cdnPaths: () =>
-      cdnRequests
-        .slice(cdnBefore, runStarts[index + 1] ?? cdnRequests.length)
-        .map((r) => r.path)
-        .sort(),
-    modelRequests: () => model.requests.length - modelBefore,
+    caseIssues,
+    contentRequests: served
+      .slice(servedBefore)
+      .map((r) => `${r.method} ${r.path}${r.cookie ? " +cookie" : ""}`)
+      .sort(),
+    aiRequests: asked.slice(askedBefore),
+    modelRequests: model.requests.length - modelBefore,
+    guidance: await card
+      .getByTestId("ask-dapty-guidance")
+      .count()
+      .then((n) =>
+        n ? card.getByTestId("ask-dapty-guidance").textContent() : undefined,
+      ),
+    row: await card
+      .getByTestId("ask-dapty-row")
+      .count()
+      .then((n) =>
+        n ? card.getByTestId("ask-dapty-row").textContent() : undefined,
+      ),
+    consoleErrors: [...panel.consoleErrors],
   };
+  await panel.close();
+  await page.close();
+  return outcome;
 }
 
-describe("Ask Dapty beside a workflow case (SE flow WP11, WP10, C7)", () => {
+describe("Ask Dapty beside a workflow case, against a fake ai-service", () => {
   const runs = {};
 
-  it("answers from the KB: guidance added after the result, and no KB card", async () => {
-    mode = "kb";
-    const run = await runCase(true, QUESTIONS.kb);
-    const guidance = run.panel.getByTestId("ask-dapty-guidance");
-    await guidance.waitFor({ timeout: 30_000 });
-    assert.match(await guidance.textContent(), /Open the Workflows tab \[1\]/);
-    assert.equal(await run.panel.getByTestId("case-kb-cards").count(), 0);
-    runs.kb = run;
+  it("shows a KB answer as guidance", async () => {
+    runs.kb = await runCase({ mode: "kb" });
+    assert.match(runs.kb.guidance ?? "", /Ask Dapty guidance · KB/);
+    assert.match(runs.kb.guidance ?? "", /Clear Hide from widget/);
+    assert.equal(runs.kb.row, undefined);
   });
 
-  it("gives up: the outcome is named after the result", async () => {
-    mode = "gaveUp";
-    const run = await runCase(true, QUESTIONS.gaveUp);
-    const row = run.panel.getByTestId("ask-dapty-row");
-    await row.waitFor({ timeout: 30_000 });
-    assert.match(await row.textContent(), /gave up/);
-    runs.gaveUp = run;
+  it("names a give-up", async () => {
+    runs.giveUp = await runCase({ mode: "give_up" });
+    assert.equal(runs.giveUp.row, "Ask Dapty asked: gave up");
+    assert.equal(runs.giveUp.guidance, undefined);
   });
 
-  it("sends an error event: named after the result", async () => {
-    mode = "error";
-    const run = await runCase(true, QUESTIONS.error);
-    const row = run.panel.getByTestId("ask-dapty-row");
-    await row.waitFor({ timeout: 30_000 });
-    assert.match(await row.textContent(), /error/);
-    runs.error = run;
+  it("names an error, and the checks still settle", async () => {
+    runs.error = await runCase({ mode: "error" });
+    assert.equal(
+      runs.error.row,
+      "Ask Dapty asked: error: the ai-service reported an error",
+    );
   });
 
-  it("stalls: the result shows first, long before Ask Dapty's 20 s limit (C7)", async () => {
-    mode = "stall";
-    const run = await runCase(true, QUESTIONS.stall);
-    assert.ok(run.firstShown < 10_000, `result after ${run.firstShown} ms`);
-    assert.equal(await run.panel.getByTestId("ask-dapty-guidance").count(), 0);
-    const row = run.panel.getByTestId("ask-dapty-row");
-    await row.waitFor({ timeout: 40_000 });
-    assert.match(await row.textContent(), /timed out|error/i);
-    runs.stall = run;
+  it("stalls: the result shows first, and the row says so after the 20 s limit (C7)", async () => {
+    runs.stall = await runCase({ mode: "stall" });
+    assert.ok(
+      runs.stall.firstShown < 10_000,
+      `result after ${runs.stall.firstShown} ms`,
+    );
+    assert.match(runs.stall.row ?? "", /no answer in 20 seconds/);
+    assert.equal(runs.stall.guidance, undefined);
   });
 
-  it("is not set up: no ai-service request at all", async () => {
-    const before = aiRequests.length;
-    const run = await runCase(false, QUESTIONS.unset);
-    assert.equal(aiRequests.length, before);
-    runs.unset = run;
+  it("makes no call without a KB tenant in the policy", async () => {
+    runs.unset = await runCase({ mode: "kb", withAskDapty: false });
+    assert.equal(runs.unset.row, "Ask Dapty: not set up (no KB tenant)");
+    assert.deepEqual(runs.unset.aiRequests, []);
   });
 
-  it("gives identical rows, issues and content requests in every mode, with no model request", () => {
-    const all = Object.values(runs);
-    assert.equal(all.length, 5);
-    for (const run of all.slice(1)) {
-      assert.deepEqual(run.issues, all[0].issues);
-      assert.equal(run.status, all[0].status);
-      assert.deepEqual(run.cdnPaths(), all[0].cdnPaths());
+  it("gives identical rows, causes, case issues and content requests in all five runs", () => {
+    const [first, ...rest] = Object.values(runs);
+    assert.equal(Object.keys(runs).length, 5);
+    assert.equal(
+      new Set(first.contentRequests).size,
+      first.contentRequests.length,
+      "one request per file per case (WP10)",
+    );
+    assert.ok(
+      first.contentRequests.every(
+        (r) => r.startsWith("GET ") && !r.endsWith("+cookie"),
+      ),
+      "every content request a GET with no cookie",
+    );
+    assert.ok(first.contentRequests.length > 0, "the check read the files");
+    assert.equal(first.checks.result.length, 1);
+    assert.match(first.checks.details.join(" "), /hideFromWidget = true/);
+    for (const run of rest) {
+      assert.deepEqual(run.checks, first.checks, `${run.mode}: check rows`);
+      assert.deepEqual(
+        run.caseIssues,
+        first.caseIssues,
+        `${run.mode}: case issues`,
+      );
+      assert.deepEqual(
+        run.contentRequests,
+        first.contentRequests,
+        `${run.mode}: content requests`,
+      );
     }
-    for (const run of all) assert.equal(run.modelRequests(), 0);
-    // One request per file per case (WP10).
-    const paths = all[0].cdnPaths();
-    assert.equal(new Set(paths).size, paths.length);
+    for (const run of Object.values(runs)) {
+      assert.equal(run.modelRequests, 0, `${run.mode}: no model request`);
+      assert.deepEqual(run.consoleErrors, [], `${run.mode}: console errors`);
+    }
   });
 
-  it("sends no user or chat ID, cookie or credentials to the ai-service or the content host", () => {
-    const posts = aiRequests.filter((r) => r.method === "POST");
-    assert.ok(posts.length >= 4);
-    for (const request of posts) {
+  it("sent only the question, once per case, with no user or chat ID and no cookie", () => {
+    const sent = [runs.kb, runs.giveUp, runs.error, runs.stall].flatMap(
+      (run) => run.aiRequests,
+    );
+    assert.equal(sent.length, 4);
+    for (const request of sent) {
+      assert.equal(request.method, "POST");
+      assert.equal(
+        request.path,
+        `/ai-service/api/v1/ai/${KB_TENANT}/widget/chat/stream?applicationId=${KB_APP_5X}`,
+      );
       assert.equal(request.cookie, undefined);
       assert.equal(request.authorization, undefined);
-      const body = JSON.parse(request.body);
-      assert.equal(body.userId, undefined);
-      assert.equal(body.chatId, undefined);
-      assert.deepEqual(body.context, []);
-    }
-    for (const request of cdnRequests) {
-      assert.equal(request.method, "GET");
-      assert.equal(request.cookie, undefined);
+      assert.deepEqual(Object.keys(request.body).sort(), [
+        "applicationType",
+        "context",
+        "envId",
+        "message",
+      ]);
+      assert.equal(request.body.message, QUESTION);
+      assert.deepEqual(request.body.context, []);
     }
   });
 });

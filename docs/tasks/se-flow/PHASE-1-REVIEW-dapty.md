@@ -2,7 +2,7 @@
 
 Branch `phase1-dapty`, started from `claude/blissful-cannon-g8o8bz` at
 `9089f78` (WP7). Scope: WP11 in full, built and tested against a fake
-ai-service SSE server; WP12 only if the budget allowed (it did not, see §7).
+ai-service SSE server. WP12 was not started (the owner asked not to).
 `STATUS.md` and `PHASE-1-REVIEW.md` are untouched; this file is the record.
 
 ## 1. Owner decisions as answered
@@ -12,13 +12,24 @@ is absent in every real deployment for now and no call is made: every
 workflow case shows "Ask Dapty: not set up (no KB tenant)". D-DAPTY-WHEN:
 parallel by default, `nothing-found` behind the policy key `askDaptyWhen`.
 
+**Owner decision after WP11 (cards when Ask Dapty is not set up):** "Ask
+Dapty not set up" is treated like a give-up for the KB cards. A case for
+S-LIST, S-AUTO, S-LAUNCH or S-STEP looks up the card for the SE's question
+when Ask Dapty is unset, gave up, errored or may have used the web. Every
+other check message keeps the K6 rule: a check-pack message never queries
+the KB. The owner approved migrating the two K6 assertions this conflicts
+with, scoped to the workflow symptoms (§4).
+
 ## 2. Commits
 
 | Commit | What |
 |---|---|
 | `4e71d01` | `askDapty` / `askDaptyWhen` policy keys (UUIDs, origin, application type checked at parse, A11), `managed-schema.json`; agent-core `ask-dapty/{types,classify}.ts` |
 | `ef96442` | browser-runtime `apty/ask-dapty/{client,rows,case}.ts`; the case run asks Ask Dapty beside the workflow checks (`responder.ts`); `DiagnosisResult.askDapty` |
-| (this commit) | Guidance panel and cards gate in the result card; Options status ("Ask Dapty: KB tenant set · not set"); en/zh strings; `PRIVACY.md` and store disclosure; this file |
+| `8e6c4a9` | Guidance panel and cards gate in the result card; Options status ("Ask Dapty: KB tenant set · not set"); en/zh strings; `PRIVACY.md` and store disclosure; this file |
+| `0e49692` | The KB card for the SE's question when Ask Dapty gives up, errors or may have used the web, shown with the existing `KbMatchesCard` |
+| `690f666` | `tooling/e2e/ask-dapty.e2e.test.mjs`; this file's hand-off |
+| (this commit) | Owner decision: the card lookup also runs when Ask Dapty is not set up (workflow cases only); the two K6 assertions migrated |
 
 ## 3. What was built, against the master prompt's WP11
 
@@ -46,8 +57,16 @@ parallel by default, `nothing-found` behind the policy key `askDaptyWhen`.
   version is not known)". A give-up on the first call after setup can carry
   "Check the Ask Dapty KB configuration." (`firstCallSinceSetup`; nothing
   sets it yet, see §6).
-- **Cards gate** (item 5): open unless `kb_answer`. In the result card the
-  no-cause KB card layers are held back when the gate is closed.
+- **Cards gate** (item 5): open unless `kb_answer`. For a workflow case,
+  when Ask Dapty gave up, errored, may have used the web, **or is not set
+  up** (owner decision, §1), the case runs `localKbMatches` for the SE's
+  question after Ask Dapty settles (the gate depends on its outcome), and
+  the result card shows the matching card with the existing
+  `KbMatchesCard`: beside the result, never a cause, never in the
+  transcript. Ask Dapty runs only for the four workflow symptoms, so no
+  other check reaches the lookup and K6 holds for them unchanged. With the
+  gate closed (a KB answer) the pack's own no-cause card layers are held
+  back too.
 - **Guidance panel** (item 6): "Ask Dapty guidance · KB" or "· may include
   web results", outside the issues list, plain text through `redactText`
   (no links or images rendered, A8). Not in the transcript the model reads.
@@ -88,6 +107,39 @@ prompt gives are from `3f3adba` and have moved):
   `apty/case-run`, `apty/ask-dapty` and `runtime/org-policy`: 555 passing.
 - browser-extension: `check-result-card.test.tsx` +2,
   `apty-sections.test.tsx` +2; ui `i18n` (same keys en/zh) passing.
+- Cards gate: `responder.test.ts` +3 (card looked up and attached for
+  give-up, error, web and not set up; none for a KB answer; none when the
+  cards have no match), `check-result-card.test.tsx` +1 (the card shows).
+- **Migrated K6 assertions** (owner-approved, scoped to workflow symptoms),
+  in `responder.test.ts`, "the KB matches answer (KB-RAG K6)":
+  - "runs the check the SE asked for from a card…": was "the KB is not
+    queried" for the workflow check; now the check still answers
+    (`run_diagnosis`, `content-not-visible`) and the card is looked up
+    once beside it.
+  - "never answers in place of a check pack": was "the KB is not queried";
+    now the workflow check still answers, the card sits on
+    `result.askDapty.card` and not in the transcript, **and** a
+    non-workflow message ("the widget is not visible") asserts the old rule:
+    the KB is not queried at all.
+  - My own WP11 test "asks the cards nothing when Ask Dapty is not set up"
+    became "looks up the card when Ask Dapty is not set up, as for a
+    give-up". Fail-then-pass: with the code change, exactly these three fail
+    under the old assertions; with the migrated ones, `apty/diagnosis` and
+    `apty/ask-dapty` pass (553).
+- E2E re-run after the decision, on a rebuilt `dist-e2e`: 6 of 6 (no KB
+  pack is loaded there, so the unset run's lookup finds no card, and the
+  four runs stay identical).
+- **E2E** `tooling/e2e/ask-dapty.e2e.test.mjs`: 6 of 6, run twice. The
+  policy build, a fake 5.x content host, a fake ai-service SSE server and
+  the mock model; no Client. The same S-LIST symptom ("Take a tour", cause
+  `hideFromWidget`) runs with the ai-service answering from the KB, giving
+  up, sending an error event, and with `askDapty` unset. Asserted: the
+  guidance region for the KB answer, the row for give-up / error / unset;
+  identical verdict text, what-to-do and details (the Ask Dapty sections
+  removed) and identical content-host requests in all four; no model
+  request; no console errors; no ai-service call when unset; each call a
+  POST to the stream route with only `message`, `context: []`, `envId`,
+  `applicationType`, no cookie.
 - `knip --strict` clean; typecheck clean in agent-core, browser-runtime,
   browser-extension.
 - The pre-push hook ran the full `npm run preflight` on the first two
@@ -103,41 +155,49 @@ was extended, not loosened.
 ## 5. Not run
 
 - No real ai-service or KB tenant (none available).
-- The extension E2E `tooling/e2e/ask-dapty.e2e.test.mjs` was not written
-  (see §6): the five-way "give-up does not change the diagnosis" proof is
-  at the responder level only.
+- The E2E covers four of the master prompt's five runs: the 20 s stall is
+  proven in the client unit tests (`client.test.ts`, shortened timers), not
+  in the browser, to keep the suite fast.
 - Real models (WP12 not started).
 
 ## 6. Partial, and why
 
-- **WP11 E2E**: not written for budget. What it needs: the
-  `replay-source.e2e.test.mjs` setup plus a `startServer` fake ai-service on
-  loopback, `setTestPolicy(browser, {aptyContentOrigins: [cdn], askDapty:
-  {aiBackendURL: ai.origin, …}})`, then a workflow symptom per mode (KB
-  answer, give-up, error event, stall past 20 s, policy unset) asserting
-  identical rows/causes/content requests, the guidance region or the card,
-  and request bodies with no `userId`/`chatId`.
 - **"Ask AI anyway appears only in the give-up, error and unset runs"**:
   WP12, not built.
-- **Cards for the question**: the gate holds back the pack's own no-cause
-  card layers. Running `localKbMatches` for the case's question when the
-  gate is open is not wired (the case result has no card slot yet; WP10's
-  one-result view is the place).
 - **`firstCallSinceSetup`**: the row supports it, but nothing records the
   first call after the policy changed.
 - **Local SE setting for D-DAPTY-WHEN**: only the policy key exists;
   `askDaptyWhen(state, local)` takes a local value, but no Options control
   or stored setting feeds it.
-- **WP10 interplay**: this branch has no WP10 case run; Ask Dapty is wired
-  into the current responder (both streamed and settled paths). The final
-  result waits for Ask Dapty (bounded: 5 s + 20 s), so a stalled ai-service
-  delays the result up to 25 s. If WP10 wants the result first, push the
-  Ask Dapty row and guidance after `final` instead.
+- **Result timing**: left to WP10 (the integrator's call). Today the
+  final result waits for Ask Dapty (at most 5 s + 20 s) and then for the
+  card lookup; if WP10 shows the result first, push the Ask Dapty row,
+  guidance and card after `final`. The responder keeps all three on
+  `DiagnosisResult.askDapty`, so they can move without changing the client.
 
 ## 7. Hand-off
 
-WP12 (Ask AI anyway) not started. Starting points: `askDapty` outcomes are
-on `DiagnosisResult.askDapty.kind` (`gave_up`, `error`, `not_set_up` are
-the offer cases); `askDaptyGuidance` already masks the reply text for the
-untrusted-content frame A8 wants. The chain, quality check, Anthropic mock
-and UI are all still to do.
+WP11 is done except the items in §6. Branch `phase1-dapty`, every commit
+pushed with the pre-push `npm run preflight` green.
+
+For the integrator:
+- Ask Dapty lives in `packages/browser-runtime/src/apty/ask-dapty/`
+  (`client.ts` the call, `rows.ts` the row, guidance and gate, `case.ts` the
+  case wiring) and the pure classifier in `packages/agent-core/src/ask-dapty/`.
+  `responder.ts` calls `runCaseAskDapty` from its `settle`, then `caseCard`.
+- The sources `askDaptyOf`, `askDaptyWhenOf` and `kbMatchesOf` are
+  injectable; the E2E uses the real ones through the policy build.
+- When WP10 replaces the responder's case run, keep: workflow symptoms
+  only; Ask Dapty never changes rows, causes or requests (the E2E checks
+  it); the card only after a give-up, error, web answer or no Ask Dapty (workflow cases only; K6 for every other check); nothing from
+  Ask Dapty or the card in the transcript.
+
+For WP12 (not started; it goes to the integrator or next week): offer
+Ask AI anyway when the result is `no_cause_in_data` / `no_data`,
+`DiagnosisResult.askDapty.kind` is `gave_up`, `error` or `not_set_up`, and
+`askDapty.card` is absent. For workflow cases the card lookup has already
+run for all three of those outcomes, so an absent `card` means no card
+covers the question and WP12 need not search the cards again. For any
+other symptom, `askDapty` is absent (Ask Dapty is not asked), so WP12 must
+decide those cases itself. `askDaptyGuidance` already masks the reply for
+the A8 untrusted-content frame.

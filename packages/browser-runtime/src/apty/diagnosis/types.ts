@@ -11,7 +11,6 @@ import type {
   RegexOutcome,
   rules,
 } from "@apty/agent-core";
-import type { KbToolResult } from "../../kb/kb-index.js";
 import type { AskDaptySummary } from "../ask-dapty/case.js";
 import type { DaptyEvidenceSummary } from "./dapty-evidence.js";
 
@@ -733,8 +732,6 @@ export interface DiagnosisResult {
   daptyEvidence?: DaptyEvidenceSummary;
   /** SE flow WP11: Ask Dapty's row, guidance and the cards gate; for the SE, never in the transcript. */
   askDapty?: AskDaptySummary;
-  /** SE flow WP11 item 5: the KB cards for the case's question when Ask Dapty did not answer from the KB. */
-  kbCards?: KbToolResult;
   /** SE flow WP10: the case run's one result for a workflow symptom (rows, issues, candidates, not checked). */
   caseRun?: CaseRunResult;
 }
