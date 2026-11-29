@@ -330,6 +330,54 @@ a row.
   4.x left to WP10); the responder reads it only for S-AUTO, where the
   record decides AT5-03 ("already auto-started … frequency ONCE"), and the
   ID never reaches the result.
+- Part 3, Load (`load-5x.ts`, LD5-01…03, 4 tests): an unpublished
+  `app-data.json` ("No application found"), no enabled language or no
+  `application-locales.json` ("No language found"), the default theme
+  found in `theme.json` or left open (a system theme lives in the root file,
+  not read). Rows only from files read. The 5.x content check now also
+  reads `application-locales.json` and `theme.json`; its Load causes come
+  first. Affected E2E (dapty-cdn, intake, live-checklist, replay-source,
+  rule-eval, visibility-check, card-to-check, lookup): 36/36.
+- Part 4, Launch (`launch-5x.ts`, LC5-02…04; `steps-5x.ts` start step):
+  the start step decided with the entry points' rules from WP5 (the last
+  true one, a step with no rule passes, else step 1, else LC5-01 with
+  "none of its entry points has a rule true"); a pasted link parsed as the
+  player does (any case of `aptyref`, nested queries, step, autopilot) and
+  checked against the workflow (another workflow or not a workflow link is
+  LC5-02; autopilot off is noted); the launchers that target it
+  (`launcher.json`, read for S-LAUNCH); the note on which paths check the
+  segments and visibility rule. A message with only a link checks the
+  workflow the link names. Tests 9 new + 1 start-step; browser-runtime
+  2465/2465.
+- Part 5, Steps for S-STEP (`step-play-5x.ts`, ST5-03…07, added to the
+  element check's result for a 5.x workflow): the order gap as the cause;
+  for the step named, how long it waits (optional: `optionalTimeOut`, else
+  5 s) and what follows (skipped, or "Step broken" until the element
+  appears), what moves it on (each `advanceOn`, the application's click
+  event), its frames ("?"), its split (W5-51: 5 tries 1 s apart, never true
+  goes to the next step; the rule decided on the page), and the screen
+  token and container score it does not measure ("?"). The steps file is
+  read for the Agent's own reads too. Tests 6 new; browser-runtime
+  2471/2471; E2E visibility-check, frames, replay-source 27/27.
+- Part 6, the list and names (`list-5x.ts`, LI5-01, LI5-02, for S-LIST):
+  a name missing in the language asked for (else the application's
+  default) and in English, while another language has one, drops the
+  workflow from the list there (a launcher or link still opens it); a label
+  that holds it instead of the main list (`labels.json`, read for
+  workflows). No-name-at-all stays CNV-04, empty messages per language
+  CNV-05; no row is added when nothing is wrong, so the existing gate lists
+  are unchanged. Tests 5 new; browser-runtime 2476/2476; E2E
+  visibility-check, rule-eval, intake, replay-source, card-to-check,
+  lookup, dapty-cdn 35/35.
+- Part 7, the screen token (ST5-08): decided from the files when the
+  element has no captured token or the application no token function;
+  "?" when both exist (the Agent never runs the customer's function). The
+  old ST5-07 string is left in place and a new reason key is used, so no
+  existing i18n entry changes.
+- Part 8, split targets (ST5-09, ST5-10, in the S-STEP result): a jump
+  inside the workflow to a step that is not there (the run restarts at the
+  start step, W5-67) and a hand-off to a workflow not in `workflow.json`
+  (the run stays on the split step, W5-66). Tests 1 new.
 
 ### WP9 (session C, `phase1-4x`)
 
@@ -691,6 +739,10 @@ WP3 (the Client is off unless the policy says `optional`):
 | `dapty-evidence.test.ts` | Its CDN reader builds a replay source over the same fake host |
 | `ui/…/apty-cdn-card.test.tsx`, `ui/…/settings/index.test.tsx` | Find the switch by its new label ("Read Apty's published files for the page"), the reword WP3 asks for |
 | `tooling/e2e`: `a11y-suite`, `apty-client`, `card-to-check`, `lookup`, `preflight`, `visibility-check`, `client-test-recorder`, `dapty-capture`, `dapty-check` | Launch on the E2E policy build with `aptyClientRecord: "optional"` (`launchWithClientRecord`). Assertions unchanged, so the D-TESTS migration of `visibility-check` "Could not reach the Apty Client: No Apty Client extension ID is saved." was not needed for WP3 |
+| `tooling/e2e/{dapty-cdn,intake,live-checklist,replay-source,rule-eval}.e2e.test.mjs` and `browser-runtime` `case-replay.test.ts` (WP8) | The fake content host also serves the application's `application-locales.json` (one enabled language), as every published application has: without it the player stops, and WP8's Load group says so. Assertions unchanged |
+| `browser-runtime` `step-play-5x.test.ts` (WP8 part 5, changed in part 7) | The expected row lists gain the screen-token row (ST5-08) that part 7 adds for W5-43; the other rows and their order are unchanged |
+| `browser-runtime` `steps-5x.test.ts` "leaves the start to the page…" (WP8 part 1, changed in part 4) | Its entry point gets an `entryPointRuleId` (not decided on the page): with none, the player treats the rule as passing (W5-40), which part 4 now mirrors. The assertion (the start is left to the page) is unchanged |
+| `browser-runtime` `responder.test.ts` "streams the context row…" (WP7, changed in WP8) | Its stub `filesOf` reads its two files on the first call only: the content check now loads a second time (WP8's Load files). The expected rows are unchanged |
 | `tooling/e2e/ui.e2e.test.mjs` (WP3, found in WP6's full run) | Launches with `aptyClientRecord: "optional"` (`launchWithClientRecord`): its Connections tests read the Client's status. Assertions unchanged |
 | `tooling/e2e/preflight.e2e.test.mjs` ("is all green") | **Migrated:** the checks run first with no policy, as K22 asks, where the Apty Client row is now "info: Not used" (was "pass") and the C5 `check-files` row is absent (it checks the URLs the Client reported); then with `aptyClientRecord: "optional"`, where the working Client and `check-files` pass as before. Every other expectation is unchanged |
 | `tooling/e2e/get-evidence.e2e.test.mjs` | Unchanged; it passes because unread evidence now keeps the version the page shows (`pageVersion`), which WP2's review asked for |
@@ -776,48 +828,51 @@ WP3 (the Client is off unless the policy says `optional`):
 
 - No real tenant, Ask Dapty KB or real model (none given).
 
-## Hand-off (2026-11-29, budget limit) — session A
+## Hand-off (WP8, 2026-11-29) — session A
 
-_Items 2–5 below were finished by session C on `phase1-4x` (see "WP8 items 2–5")._
+_Reconciled with session C's WP8 items 2–5 on `phase1-4x`: see "WP8 reconciliation"._
 
-**State.** Pushed through WP7 and WP8 part 1 on
-`claude/blissful-cannon-g8o8bz`. Everything pushed passed the pre-push
-preflight. Working tree clean after the WP8 part 1 commit.
+**State.** WP8 is pushed in six parts on `claude/blissful-cannon-g8o8bz`
+(`841c49a` … the part 6 commit), each through the pre-push preflight. The
+working tree is clean after each part.
 
-**WP8: done (part 1).** For 5.x workflows, inside the content check
-(`content-not-visible.ts`, after the visibility gate), chosen by
-`withWorkflowSymptom` (router.ts) from the message:
+**Where each group lives** (5.x only; 4.x is the `phase1-4x` session's):
 
-- S-AUTO → `autotrigger-5x.ts`: AT5-01…05.
-- S-LAUNCH → `steps-5x.ts`: ST5-01, ST5-02, LC5-01. The responder's
-  `withSteps5x` loads `workflow-{item.id}.json` for this symptom only.
+| Symptom | Groups | Code |
+|---|---|---|
+| every 5.x content check | Load (LD5-01…03) | `load-5x.ts`, in `content-not-visible.ts` after the environment gate; `responder.ts` `contentEvidence` reads `application-locales.json`, `theme.json` (and `labels.json` for workflows) |
+| S-LIST (no symptom) | Item/List names and labels (LI5-01, LI5-02) | `list-5x.ts` |
+| S-AUTO | Auto-trigger and User history (AT5-01…05) | `autotrigger-5x.ts`; the user's file by `case-run/user-file.ts` |
+| S-LAUNCH | Launch (LC5-01…04) and the steps file (ST5-01, ST5-02) | `launch-5x.ts`, `steps-5x.ts`; `responder.ts` `withSteps5x` reads `workflow-{id}.json` and `launcher.json` |
+| S-STEP | Steps play (ST5-01, ST5-03…07) | `step-play-5x.ts`, added to the element check's result in `responder.ts` |
 
-**WP8: next, in this order** (IMPLEMENTATION-PROMPT §WP8; each needs new
-`RuleId`, `GateId` and `GateReason` values appended in `types.ts`, en and
-zh strings appended under `checkPack.gate`, `.reason` and `.rule`, a
-`CAUSE_TEXT` entry in `check-result-card.tsx`, a family in
-`card-layers.ts`, and `ruleIds` on the manifest condition):
+The symptom comes from `withWorkflowSymptom` (router.ts): the message's
+S-AUTO or S-LAUNCH, or S-LAUNCH for a pasted Apty link.
 
-1. ~~Load the user's file~~ done (WP8 part 2): `case-run/user-file.ts`
-   reads `users/{userId}.json` through the case's replay, with the
-   intake's pinned ID or the page's value, for S-AUTO only; a 404 reads
-   as empty preferences (the player's fallback). AT5-03 now decides.
-2. `load-5x.ts` (LD5): an invalid `app-urls.json` row (W5-03, W5-04),
-   missing or invalid `app-data.json` (W5-05), `defaultThemeId` not in the
-   themes (G5-06), no enabled locale or a missing `locales/{code}.json`
-   (W5-07), the injected storage iframe (W5-02), restriction patterns
-   (W5-11, verify the widget check's existing row).
-3. Launch: the shared gate (W5-36: segments and visibility rule, already
-   in the content check), the launcher target (W5-35), the `WF:` permalink
-   parsed from a pasted link (W5-38), and the entry point's rule decided
-   with WP5's `ruleEval` (W5-40's "?" becomes ✓ or ✗).
-4. Steps (S-STEP, `element-not-found.ts`): the order gap there too, then
-   timing (W5-45, W5-46), advance (W5-49), split (W5-47), frames (W5-44),
-   balloon visibility, resume, hidden step UI. The element probe's screen
-   token and container score (W5-43), or "?" with the reason.
-5. Item/List info rows for workflows (W5-16…19, K5-07…11) and the
-   workflow-name part of Locale.
+**Left in WP8's scope, in order of value:**
 
-Then the full E2E run for the WP8 groups. The E2E suite's `perf-budgets`
-and `panel-layout` fail in this container on the pre-WP6 build too (see
-WP6's test output).
+1. CNV-05 (existing) flags an empty success or feedback message in any
+   language, but the player falls back to English: a blank "fr" message
+   with an English one is not a drop (W5-17, W5-18). Changing CNV-05's
+   output changes its existing tests: owner approval (D-TESTS) first.
+2. ~~Screen token~~ decided from the files (ST5-08): no captured token or
+   no token function passes; both present stays "?", since matching needs
+   the customer's function (O-4). The container score (ST5-07, "?") needs
+   the element-identification library's scoring ported to the probe
+   (`element-probe.ts`).
+3. Root files (B2's root scope in the catalogue): `locales/{code}.json`
+   (W5-07's second half) and `themes/default-themes.json` (G5-06 now "?"
+   when the theme is not in `theme.json`).
+4. The injected storage iframe (W5-02): a page probe of
+   `iframeLocalStorageURL`.
+5. Balloon visibility (W5-48 cites `a2d73e67`, still "candidate"), resume
+   (W5-52…), hidden step UI, W5-68 (a hand-off marks the source complete:
+   info), the widget click cancelling a run (W5-34), autopilot delay.
+   Split targets (W5-66, W5-67) are done (part 8).
+6. A full E2E run (the affected files were run per part).
+
+Each new rule needs: `RuleId`, `GateId` and `GateReason` appended in
+`types.ts`; en and zh strings appended under `checkPack.gate`, `.reason`
+and `.rule`; a `CAUSE_TEXT` entry in `check-result-card.tsx` for a cause;
+its family in `card-layers.ts`; and its ID in the manifest condition's
+`ruleIds` (then `npm run audit:apty-coverage`).

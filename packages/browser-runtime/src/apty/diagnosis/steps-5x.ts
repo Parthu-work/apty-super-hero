@@ -60,6 +60,49 @@ export function orderGap(
   }
 }
 
+type StartStep =
+  | { kind: "entry"; order: number | undefined; rule?: string; entries: number }
+  | { kind: "unknown"; rule: string; entries: number }
+  | { kind: "first"; entries: number }
+  | { kind: "none"; entries: number };
+
+/**
+ * Where a launch with no requested step starts: the last ATTACHED entry
+ * point (file order) whose `entryPointRuleId` is true on the page (none set
+ * passes), else step 1, else nothing. An undecided rule after the last
+ * true one leaves it open.
+ * @internal
+ */
+export function startStepOf(
+  steps: readonly Rec[],
+  ruleEval: ClientEvidence["ruleEval"],
+): StartStep {
+  const entries = steps.filter(
+    (s) => s.stepType === "ATTACHED" && s.enableEntryPoint === true,
+  );
+  for (const entry of [...entries].reverse()) {
+    const ruleId = text(entry.entryPointRuleId);
+    if (!ruleId) {
+      return { kind: "entry", order: orderOf(entry), entries: entries.length };
+    }
+    const rule = ruleEval?.names[ruleId] ?? ruleId;
+    const result = ruleEval?.results[ruleId];
+    if (result === true) {
+      return {
+        kind: "entry",
+        order: orderOf(entry),
+        rule,
+        entries: entries.length,
+      };
+    }
+    if (result !== false)
+      return { kind: "unknown", rule, entries: entries.length };
+  }
+  return steps.some((s) => orderOf(s) === 1)
+    ? { kind: "first", entries: entries.length }
+    : { kind: "none", entries: entries.length };
+}
+
 const gate = (
   id: GateResult["id"],
   status: GateResult["status"],
@@ -164,46 +207,60 @@ export function stepsGroup5x(
     );
   }
 
-  const entries = steps.filter(
-    (s) => s.stepType === "ATTACHED" && s.enableEntryPoint === true,
-  );
-  const first = steps.find((s) => orderOf(s) === 1);
-  if (entries.length > 0) {
+  const start = startStepOf(steps, evidence.ruleEval);
+  if (start.kind === "entry") {
     gates.push(
       gate(
         "start-step",
-        first ? "pass" : "unknown",
+        "pass",
         "LC5-01",
         "startStepEntry",
-        first
-          ? `The run starts at the last entry point whose rule is true on the page, else at step 1 (${entries.length} entry points).`
-          : `No step 1: the run opens only at an entry point whose rule is true on the page (${entries.length} entry points).`,
-        { count: entries.length },
+        `The run starts at step ${start.order}, an entry point whose rule${start.rule ? ` "${start.rule}"` : ""} is true on this page.`,
+        { count: start.entries, order: start.order ?? "?" },
       ),
     );
-  } else if (first) {
+  } else if (start.kind === "unknown") {
+    gates.push(
+      gate(
+        "start-step",
+        "unknown",
+        "LC5-01",
+        "startStepEntry",
+        `The run starts at the last entry point whose rule is true on the page; the rule "${start.rule}" was not decided here (${start.entries} entry points).`,
+        { count: start.entries },
+      ),
+    );
+  } else if (start.kind === "first") {
     gates.push(
       gate(
         "start-step",
         "pass",
         "LC5-01",
         "startStepFirst",
-        "The run starts at step 1.",
+        start.entries > 0
+          ? "No entry point's rule is true on this page, so the run starts at step 1."
+          : "The run starts at step 1.",
       ),
     );
   } else {
-    const summary = `"${name}" has no step 1 and no entry point, so launching it opens nothing.`;
+    const summary =
+      start.entries > 0
+        ? `"${name}" has no step 1, and none of its ${start.entries} entry points has a rule true on this page, so launching it opens nothing.`
+        : `"${name}" has no step 1 and no entry point, so launching it opens nothing.`;
     gates.push(
       gate("start-step", "fail", "LC5-01", "startStepNone", summary, { name }),
     );
     causes.push({
       ruleId: "LC5-01",
       cardPageId: STEPS_CARD_PAGE_ID,
-      params: { name },
+      params: { name, ...(start.entries > 0 ? { variant: "rulesFalse" } : {}) },
       summary,
-      fix: "In Studio, make one step the first, or mark an entry point, and publish again.",
+      fix:
+        start.entries > 0
+          ? "Check the entry points' rules against this page, or make one step the first, and publish again."
+          : "In Studio, make one step the first, or mark an entry point, and publish again.",
       evidence: [
-        `${file.name}: orders ${steps.map(orderOf).join(", ")}, no enableEntryPoint`,
+        `${file.name}: orders ${steps.map(orderOf).join(", ")}, ${start.entries} entry points`,
       ],
     });
   }

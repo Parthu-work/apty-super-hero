@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { orderGap, stepsGroup5x } from "./steps-5x.js";
+import { orderGap, startStepOf, stepsGroup5x } from "./steps-5x.js";
 import type { ClientEvidence, LoadedFile } from "./types.js";
 
 const WORKFLOW = { id: "wf-1", sourceId: "src-1" };
@@ -63,7 +63,11 @@ describe("stepsGroup5x", () => {
   it("leaves the start to the page when only entry points start it", () => {
     const group = stepsGroup5x(
       withSteps([
-        step(2, { stepType: "ATTACHED", enableEntryPoint: true }),
+        step(2, {
+          stepType: "ATTACHED",
+          enableEntryPoint: true,
+          entryPointRuleId: "rule-undecided",
+        }),
         step(3),
       ]),
       WORKFLOW,
@@ -98,5 +102,49 @@ describe("stepsGroup5x", () => {
         "W",
       ),
     ).toEqual({ gates: [], causes: [] });
+  });
+
+  it("starts at the last entry point whose rule is true, else step 1, else nothing (W5-40)", () => {
+    const entry = (order: number, ruleId?: string) =>
+      step(order, {
+        stepType: "ATTACHED",
+        enableEntryPoint: true,
+        ...(ruleId ? { entryPointRuleId: ruleId } : {}),
+      });
+    const ruled = (results: Record<string, boolean>): ClientEvidence => ({
+      ...withSteps([entry(2, "r2"), entry(3, "r3"), step(4)]),
+      ruleEval: {
+        pageUrl: "https://crm.example.com/",
+        results,
+        traces: {},
+        names: { r2: "On leads", r3: "On quotes" },
+      },
+    });
+    expect(
+      startStepOf(
+        [entry(2, "r2"), entry(3, "r3")],
+        ruled({ r2: true, r3: false }).ruleEval,
+      ),
+    ).toEqual({
+      kind: "entry",
+      order: 2,
+      rule: "On leads",
+      entries: 2,
+    });
+    expect(startStepOf([entry(2), step(1)], undefined)).toMatchObject({
+      kind: "entry",
+      order: 2,
+    });
+    expect(
+      startStepOf([entry(2, "r2"), step(1)], ruled({ r2: false }).ruleEval),
+    ).toEqual({
+      kind: "first",
+      entries: 1,
+    });
+    const none = stepsGroup5x(ruled({ r2: false, r3: false }), WORKFLOW, "W");
+    expect(none.causes).toMatchObject([
+      { ruleId: "LC5-01", params: { variant: "rulesFalse" } },
+    ]);
+    expect(none.causes[0]?.summary).toMatch(/none of its 2 entry points/);
   });
 });

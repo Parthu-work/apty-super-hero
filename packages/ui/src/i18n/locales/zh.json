@@ -2087,7 +2087,21 @@
       "auto-trigger": "自动触发步骤",
       "auto-trigger-rule": "自动触发规则",
       "auto-trigger-frequency": "是否已自动启动",
-      "auto-trigger-dialog": "已打开的 Apty 对话框"
+      "auto-trigger-dialog": "已打开的 Apty 对话框",
+      "load-app-data": "应用设置",
+      "load-theme": "默认主题",
+      "load-locales": "语言",
+      "permalink": "链接",
+      "launcher": "启动器",
+      "launch-gate": "由谁检查规则",
+      "step-timing": "步骤等待",
+      "step-advance": "步骤推进",
+      "step-frames": "步骤框架",
+      "step-split": "步骤分支",
+      "step-element-conditions": "元素条件",
+      "list-name": "此语言中的名称",
+      "list-label": "标签",
+      "step-screen-token": "屏幕令牌"
     },
     "gateStatus": {
       "pass": "通过",
@@ -2290,7 +2304,33 @@
       "autoTriggerSpent": "✗ 已于 {{date}} 对该用户自动启动（频率 {{frequency}}）",
       "autoTriggerUserUnread": "? 是否已对该用户启动需要用户 ID",
       "autoTriggerRestricted": "? 设置了 {{count}} 个限制模式：匹配的页面上自动触发也会关闭",
-      "autoTriggerDialog": "? 打开的 Apty 对话框或运行中的工作流会阻止它：请关闭后重新加载"
+      "autoTriggerDialog": "? 打开的 Apty 对话框或运行中的工作流会阻止它：请关闭后重新加载",
+      "appDataMissing": "✗ app-data.json 未发布：播放器停止",
+      "themeFound": "在 theme.json 中找到默认主题",
+      "themeNotInApp": "? 默认主题不在 theme.json 中；它必须是 Apty 系统主题",
+      "localesEnabled": "已启用的语言：{{languages}}",
+      "localesNoneEnabled": "✗ 没有已启用的语言：播放器停止",
+      "localesMissing": "✗ application-locales.json 未发布：播放器停止",
+      "permalinkNotWorkflow": "✗ 该链接不是工作流链接（类型 {{type}}）",
+      "permalinkOther": "✗ 该链接指向另一个工作流，而不是“{{name}}”",
+      "permalinkOpens": "该链接会打开“{{name}}”，不检查其细分和规则",
+      "permalinkAutopilotOff": "该链接会打开“{{name}}”；其自动驾驶已关闭，因此按普通引导运行",
+      "launchersTarget": "{{count}} 个启动器会打开“{{name}}”",
+      "launchersNone": "没有启动器打开“{{name}}”",
+      "launchGate": "启动器、Ask Dapty、公告、自动触发和步骤按钮只在其通过细分和可见性规则时打开它",
+      "stepWaitOptional": "第 {{step}} 步等待其元素 {{seconds}} 秒，然后跳过",
+      "stepWaitBroken": "第 {{step}} 步等待其元素 {{seconds}} 秒，然后显示“步骤损坏”，直到元素出现",
+      "stepAdvance": "第 {{step}} 步的推进方式：{{how}}",
+      "stepInFrames": "? 第 {{step}} 步的元素位于 {{count}} 层框架中",
+      "stepSplit": "第 {{step}} 步根据规则“{{rule}}”分支",
+      "stepElementConditions": "? 未测量屏幕令牌和容器评分（至少 0.75）",
+      "listTextMissing": "✗ “{{name}}”在“{{language}}”和英语中都没有名称",
+      "listUnderLabel": "“{{name}}”位于标签 {{labels}} 下，而不在主列表中",
+      "stepScreenToken": "? 第 {{step}} 步的元素必须位于其捕获时的屏幕上；不会运行应用的令牌函数",
+      "stepScreenUnguarded": "第 {{step}} 步的元素未绑定到屏幕",
+      "stepContainerScore": "? 未测量容器评分（至少 0.75）",
+      "splitJumpMissing": "✗ 第 {{step}} 步的分支跳转到工作流中不存在的步骤",
+      "splitHandOffMissing": "✗ 第 {{step}} 步的分支移交给此处未发布的工作流"
     },
     "rule": {
       "CNV-09": {
@@ -2599,6 +2639,42 @@
       "AT5-03": {
         "summary": "“{{name}}”已于 {{date}} 对该用户自动启动，频率为 {{frequency}}，因此暂不会再次启动。",
         "fix": "这是该频率的预期行为。如需再次测试，请使用其他用户，或在 Studio 中更改频率。"
+      },
+      "LD5-01": {
+        "summary": "此应用的 app-data.json 未发布，因此播放器停止（“No application found”），不显示任何内容。",
+        "fix": "在 Admin 中发布应用，然后重新加载页面。"
+      },
+      "LD5-03": {
+        "summary": "应用在 application-locales.json 中没有已启用的语言，因此播放器停止（“No language found”），不显示任何内容。",
+        "fix": "在 Admin 中为应用至少启用一种语言并发布。"
+      },
+      "LD5-03-missing": {
+        "summary": "application-locales.json 未发布，因此播放器没有语言并停止（“No language found”）。",
+        "fix": "在 Admin 中检查应用的语言并重新发布。"
+      },
+      "LC5-01-rulesFalse": {
+        "summary": "“{{name}}”没有第 1 步，且其入口点的规则在此页面均不为真，因此启动时不会打开任何内容。",
+        "fix": "根据此页面检查入口点规则，或设置第一个步骤，然后重新发布。"
+      },
+      "LC5-02": {
+        "summary": "该链接指向另一个工作流，而不是“{{name}}”，因此不会打开它。",
+        "fix": "从 Studio 复制该工作流自己的链接后重试。"
+      },
+      "LC5-02-notWorkflow": {
+        "summary": "该链接不是工作流链接（aptyref 类型“{{type}}”），因此不会打开“{{name}}”。",
+        "fix": "从 Studio 复制该工作流自己的链接（以 aptyref=WF: 开头）。"
+      },
+      "LI5-01": {
+        "summary": "“{{name}}”在“{{language}}”和英语中都没有名称，因此小部件列表在该语言下不显示它；启动器、自动触发或链接仍可打开它。",
+        "fix": "在 Studio 中添加此语言或英语的名称，然后重新发布。"
+      },
+      "ST5-09": {
+        "summary": "“{{name}}”第 {{step}} 步的分支跳转到工作流中不存在的步骤，因此运行会从起始步骤重新开始。",
+        "fix": "在 Studio 中将分支指向现有步骤，然后重新发布。"
+      },
+      "ST5-10": {
+        "summary": "“{{name}}”第 {{step}} 步的分支移交给此处未发布的工作流，因此运行停留在第 {{step}} 步。",
+        "fix": "在 Studio 中将分支指向已发布的工作流，或在此处发布该工作流。"
       }
     },
     "ruleLabel": "规则 {{ruleId}}",

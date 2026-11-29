@@ -1,0 +1,328 @@
+/**
+ * How a 5.x workflow step plays (SE flow WP8, Steps group, S-STEP): the
+ * rows added to the element check for a workflow step.
+ *
+ * apty-dap @3f3adba, under `packages/libs/client/`:
+ * - waiting: one attempt, then `timeout / 1000` attempts 1 s apart; the
+ *   timeout is `optionalTimeOut` only when `enableOptional`, else 5 s
+ *   (`tool-items-schema/src/mappers/flow-step.mapper.ts:47-48`;
+ *   `tool-items-content-script/src/main/messaging/ipc.service.ts:331-353`);
+ * - then an optional step is skipped, any other shows as broken, and the
+ *   broken card recovers once the element appears (`ipc.service.ts:354-369`);
+ * - advance: each `advanceOn` value listens for its event; a click listens
+ *   for the application's `workflowAdvanceOnClickEventType` (missing means
+ *   click); an unknown value is the Next button
+ *   (`tool-items-content-script/src/common/tool-items/flows/use-flow-step-advance-on.controller.ts:20-94`;
+ *   `shared/core/src/types/workflow-step.ts:48-57`);
+ * - split: the rule is tried 5 times, 1 s apart, `waitForSplit` unused;
+ *   never true goes to `order + 1` (W5-51);
+ * - frames: each `iframePath` level must match a ready, rendered iframe
+ *   (`utilities/src/dom/filter-iframe-tool-items.ts:35-102`);
+ * - the element must be on its captured screen when both the element has a
+ *   `screenToken` and the application a `screenTokenFunction`
+ *   (`element-identification/src/scope.ts:125-141`), a customer function
+ *   the Agent never runs; and its containers must score at least 0.75
+ *   (`tool-items-schema/src/mappers/application.mapper.ts:26-33`), which
+ *   this check does not measure (W5-43).
+ */
+import {
+  fileOf,
+  jsonOf,
+  labelOf,
+  makeGate,
+  type Rec,
+  records,
+  resolveItems,
+  text,
+} from "./pack-kit.js";
+import { stepsGroup5x } from "./steps-5x.js";
+import type {
+  Cause,
+  ClientEvidence,
+  DiagnosisResult,
+  GateResult,
+} from "./types.js";
+
+const CARD_PAGE_ID = "1496842241";
+const DEFAULT_TIMEOUT_S = 5;
+
+const EVENT: Record<string, string> = {
+  MOUSE_RIGHT_CLICK: "a right-click on the element",
+  MOUSEOVER_ELEMENT: "the pointer moving over the element",
+  CHANGE_ELEMENT: "a change of the element's value",
+  INPUT_ELEMENT: "typing in the element",
+};
+
+const gate = (
+  id: GateResult["id"],
+  status: GateResult["status"],
+  ruleId: GateResult["ruleId"],
+  reason: GateResult["reason"],
+  detail: string,
+  params: GateResult["params"] = {},
+) => makeGate(CARD_PAGE_ID, id, status, ruleId, reason, detail, params);
+
+/**
+ * What moves a step on, as the player listens for it.
+ * @internal
+ */
+export function advanceText(advanceOn: unknown, clickEvent: unknown): string {
+  const values = Array.isArray(advanceOn) ? advanceOn : [];
+  const click =
+    typeof clickEvent === "string" && clickEvent ? clickEvent : "click";
+  const parts = (values.length > 0 ? values : ["CLICK_NEXT"]).map((value) =>
+    value === "CLICK_ELEMENT"
+      ? `a ${click} on the element`
+      : (EVENT[String(value)] ?? "the Next button"),
+  );
+  return [...new Set(parts)].join(" or ");
+}
+
+/**
+ * The step-play rows for the workflow step the SE names, for a 5.x workflow.
+ * @internal
+ */
+export function stepPlayGates(
+  evidence: ClientEvidence,
+  workflow: Rec,
+  stepOrder: number | undefined,
+): GateResult[] {
+  const gates: GateResult[] = [];
+  const id = text(workflow.id);
+  const file = id ? fileOf(evidence, `workflow-${id}.json`) : undefined;
+  if (!file || file.status !== "ok") return gates;
+  const step = records(file.json).find((s) => s.order === stepOrder);
+  if (!step) return gates;
+
+  const optional = step.enableOptional === true;
+  const timeout =
+    optional && typeof step.optionalTimeOut === "number"
+      ? step.optionalTimeOut
+      : DEFAULT_TIMEOUT_S;
+  gates.push(
+    gate(
+      "step-timing",
+      "info",
+      "ST5-03",
+      optional ? "stepWaitOptional" : "stepWaitBroken",
+      optional
+        ? `Step ${stepOrder} is tried once, then every second for ${timeout} s; if its element is not found, the step is skipped.`
+        : `Step ${stepOrder} is tried once, then every second for ${timeout} s; if its element is not found, it shows "Step broken", which clears as soon as the element appears.`,
+      { step: stepOrder ?? "?", seconds: timeout },
+    ),
+  );
+
+  const config = (jsonOf(evidence, "app-data.json") as Rec | undefined)
+    ?.config as Rec | undefined;
+  gates.push(
+    gate(
+      "step-advance",
+      "info",
+      "ST5-04",
+      "stepAdvance",
+      `Step ${stepOrder} moves on with ${advanceText(step.advanceOn, config?.workflowAdvanceOnClickEventType)}.`,
+      {
+        step: stepOrder ?? "?",
+        how: advanceText(
+          step.advanceOn,
+          config?.workflowAdvanceOnClickEventType,
+        ),
+      },
+    ),
+  );
+
+  const element = step.element as Rec | undefined;
+  const frames = Array.isArray(element?.iframePath)
+    ? (element.iframePath as unknown[]).length
+    : 0;
+  if (frames > 0) {
+    gates.push(
+      gate(
+        "step-frames",
+        "unknown",
+        "ST5-05",
+        "stepInFrames",
+        `Step ${stepOrder}'s element is inside ${frames} frame level(s): each must be a loaded, visible iframe matching the recorded path.`,
+        { step: stepOrder ?? "?", count: frames },
+      ),
+    );
+  }
+
+  const split = step.splitStep as Rec | undefined;
+  const splitRule = text(split?.ruleId);
+  if (splitRule) {
+    const result = evidence.ruleEval?.results[splitRule];
+    const ruleName = evidence.ruleEval?.names[splitRule] ?? splitRule;
+    gates.push(
+      gate(
+        "step-split",
+        result === undefined || result === "unknown" ? "unknown" : "info",
+        "ST5-06",
+        "stepSplit",
+        `Step ${stepOrder} branches on the rule "${ruleName}"${result === true ? ", true on this page now" : result === false ? ", false on this page now" : ""}: ${split?.endWorkflow === true ? "when it is true the workflow ends" : "when it is true the run jumps to the split's target"}. The rule is tried 5 times, 1 s apart (the authored wait is not used); if it is never true, the run goes to step ${typeof stepOrder === "number" ? stepOrder + 1 : "order + 1"}.`,
+        { step: stepOrder ?? "?", rule: ruleName },
+      ),
+    );
+  }
+
+  const selection = element?.selection as Rec | undefined;
+  const screenToken = text(selection?.screenToken);
+  const tokenFunction = text(
+    (config?.domConfig as Rec | undefined)?.screenTokenFunction,
+  );
+  gates.push(
+    screenToken && tokenFunction
+      ? gate(
+          "step-screen-token",
+          "unknown",
+          "ST5-08",
+          "stepScreenToken",
+          `Step ${stepOrder}'s element was captured on a screen the application tells apart: the application's own screen-token function must give the same token on this page, or the step does not attach. The Agent does not run the customer's function.`,
+          { step: stepOrder ?? "?" },
+        )
+      : gate(
+          "step-screen-token",
+          "pass",
+          "ST5-08",
+          "stepScreenUnguarded",
+          screenToken
+            ? "The application has no screen-token function, so the element's captured screen is not checked."
+            : "The element has no captured screen token, so any screen can show it.",
+          { step: stepOrder ?? "?" },
+        ),
+  );
+  gates.push(
+    gate(
+      "step-element-conditions",
+      "unknown",
+      "ST5-07",
+      "stepContainerScore",
+      "The player also requires that the element's containers score at least 0.75 against the recorded ones; this check does not measure it.",
+    ),
+  );
+  return gates;
+}
+
+/**
+ * Splits whose target the player cannot reach: a jump inside the workflow
+ * to a step that is not there restarts at the start step (W5-67:
+ * `workflow-engine.service.ts:333-347`), and a hand-off to a workflow not
+ * in `workflow.json` keeps the run on the split step (W5-66: `:313-324`).
+ * A jump stays in the workflow when its `flowId` is the workflow's
+ * `sourceId` (`workflow-step.service.ts:88-127`); step targets are
+ * `sourceId`s (`flow-step.mapper.ts:52-56`).
+ * @internal
+ */
+export function splitTargetCauses(
+  evidence: ClientEvidence,
+  workflow: Rec,
+  name: string,
+): { gates: GateResult[]; causes: Cause[] } {
+  const gates: GateResult[] = [];
+  const causes: Cause[] = [];
+  const id = text(workflow.id);
+  const file = id ? fileOf(evidence, `workflow-${id}.json`) : undefined;
+  if (!file || file.status !== "ok") return { gates, causes };
+  const steps = records(file.json);
+  const stepIds = new Set(steps.map((s) => text(s.sourceId)).filter(Boolean));
+  const workflows = new Set(
+    records(jsonOf(evidence, "workflow.json"))
+      .map((w) => text(w.sourceId))
+      .filter(Boolean),
+  );
+  const sourceId = text(workflow.sourceId);
+  for (const step of steps) {
+    const split = step.splitStep as Rec | undefined;
+    if (!split || split.endWorkflow === true) continue;
+    const flowId = text(split.flowId);
+    const target = text(split.stepId);
+    const order = typeof step.order === "number" ? step.order : "?";
+    const add = (
+      ruleId: "ST5-09" | "ST5-10",
+      reason: GateResult["reason"],
+      summary: string,
+      fix: string,
+    ) => {
+      gates.push(
+        gate("step-split", "fail", ruleId, reason, summary, {
+          name,
+          step: order,
+        }),
+      );
+      causes.push({
+        ruleId,
+        cardPageId: CARD_PAGE_ID,
+        params: { name, step: order },
+        summary,
+        fix,
+        evidence: [
+          `${file.name}: step ${order} splitStep → ${flowId === sourceId ? "this workflow" : "another workflow"}`,
+        ],
+      });
+    };
+    if (flowId === sourceId) {
+      if (target && !stepIds.has(target)) {
+        add(
+          "ST5-09",
+          "splitJumpMissing",
+          `The split at step ${order} of "${name}" jumps to a step that is not in the workflow, so the run restarts at the start step instead.`,
+          "In Studio, point the split at an existing step and publish again.",
+        );
+      }
+    } else if (flowId && !workflows.has(flowId)) {
+      add(
+        "ST5-10",
+        "splitHandOffMissing",
+        `The split at step ${order} of "${name}" hands off to a workflow that is not published here, so the run stays on step ${order}.`,
+        "In Studio, point the split at a published workflow, or publish that workflow here.",
+      );
+    }
+  }
+  return { gates, causes };
+}
+
+/**
+ * The element check's result for a 5.x workflow step with the Steps rows
+ * added: the order gap (ST5-01), and how the named step waits, advances,
+ * branches and sits in frames.
+ */
+export function withStepPlay5x(
+  result: DiagnosisResult,
+  evidence: ClientEvidence,
+  query: string | undefined,
+  stepOrder: number | undefined,
+): DiagnosisResult {
+  if (!query) return result;
+  const [workflow, ...others] = resolveItems(
+    records(jsonOf(evidence, "workflow.json")),
+    query,
+  );
+  if (!workflow || others.length > 0) return result;
+  const name = labelOf(workflow);
+  const steps = stepsGroup5x(evidence, workflow, name);
+  const splits = splitTargetCauses(evidence, workflow, name);
+  const gap = [
+    ...steps.causes.filter((c) => c.ruleId === "ST5-01"),
+    ...splits.causes,
+  ];
+  const gates = [
+    ...steps.gates.filter((g) => g.id === "steps" && g.status === "fail"),
+    ...stepPlayGates(evidence, workflow, stepOrder),
+    ...splits.gates,
+  ];
+  if (gates.length === 0) return result;
+  const causes = [...result.verdict.causes, ...gap];
+  return {
+    ...result,
+    gates: [...result.gates, ...gates],
+    verdict:
+      gap.length > 0 && result.verdict.causes.length === 0
+        ? {
+            ...result.verdict,
+            status: "cause_found",
+            headline: gap[0]?.summary ?? result.verdict.headline,
+            causes,
+          }
+        : { ...result.verdict, causes },
+  };
+}

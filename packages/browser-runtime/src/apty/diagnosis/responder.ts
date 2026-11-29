@@ -125,6 +125,7 @@ import {
   withWorkflowSymptom,
 } from "./router.js";
 import { withRuleResults } from "./rule-results.js";
+import { withStepPlay5x } from "./step-play-5x.js";
 import { stepsFileName5x } from "./steps-5x.js";
 import type {
   ClientEvidence,
@@ -358,11 +359,27 @@ async function elementEvidence(
   query: string | undefined,
 ): Promise<ClientEvidence> {
   const evidence = await load(elementFilesFor(kind));
-  const stepFile =
-    kind === "workflow" ? stepFileFor(evidence, query) : undefined;
+  if (kind !== "workflow" || !query) return evidence;
+  // The Client names the steps file it loaded; the Agent's own read asks
+  // for the one the player reads, by the workflow's id (SE flow WP8).
+  const [item, ...others] = resolveItems(
+    records(jsonOf(evidence, KINDS.workflow.file)),
+    query,
+  );
+  const ownName =
+    !looks4x(evidence) && item && others.length === 0 && text(item.id)
+      ? `workflow-${text(item.id)}.json`
+      : undefined;
+  const stepFile = stepFileFor(evidence, query) ?? ownName;
   if (!stepFile) return evidence;
   const steps = await load([stepFile]);
-  return { ...evidence, files: { ...evidence.files, ...steps.files } };
+  return {
+    ...evidence,
+    observedNames: [
+      ...new Set([...evidence.observedNames, ...steps.observedNames]),
+    ],
+    files: { ...evidence.files, ...steps.files },
+  };
 }
 
 /** What the files tell of the tenant's Apty version, kept for the KB searches on this site (K12). */
@@ -396,6 +413,8 @@ async function withFiles4x(
  * The content check's files: the 5.x ones, then the 4.x ones (KB-RAG K14),
  * and for a 4.x flow named in the question, that flow's steps file.
  */
+const LOAD_FILES_5X = ["application-locales.json", "theme.json"];
+
 async function contentEvidence(
   load: (names: readonly string[]) => Promise<ClientEvidence>,
   kind: ContentKind,
@@ -406,7 +425,15 @@ async function contentEvidence(
     await load(filesFor(kind)),
     CONTENT_FILES_4X,
   );
-  if (!looks4x(evidence) || kind !== "workflow" || !query) return evidence;
+  if (!looks4x(evidence)) {
+    if (!evidence.connection.ok) return evidence;
+    // SE flow WP8: the application's languages and themes, which can stop the 5.x player.
+    const more = await load(
+      kind === "workflow" ? [...LOAD_FILES_5X, "labels.json"] : LOAD_FILES_5X,
+    );
+    return { ...evidence, files: { ...evidence.files, ...more.files } };
+  }
+  if (kind !== "workflow" || !query) return evidence;
   const flows = records(jsonOf(evidence, "flow.json"));
   const wanted = query.trim().toLowerCase();
   const flow =
@@ -437,7 +464,7 @@ async function withSteps5x(
   );
   const name = item && others.length === 0 ? stepsFileName5x(item) : undefined;
   if (!name) return evidence;
-  const steps = await load([name]);
+  const steps = await load([name, "launcher.json"]);
   return { ...evidence, files: { ...evidence.files, ...steps.files } };
 }
 
@@ -528,18 +555,21 @@ export async function runPack(
   if (route.packId === "element-not-found") {
     const evidence = await elementEvidence(load, route.kind, route.query);
     await noteVersion(evidence, pageUrl);
-    return fromCdn(
-      await diagnoseElementNotFound(
-        evidence,
-        {
-          kind: route.kind,
-          ...(route.query ? { query: route.query } : {}),
-          ...(route.step ? { step: route.step } : {}),
-        },
-        probeElement,
-      ),
+    const result = await diagnoseElementNotFound(
       evidence,
+      {
+        kind: route.kind,
+        ...(route.query ? { query: route.query } : {}),
+        ...(route.step ? { step: route.step } : {}),
+      },
+      probeElement,
     );
+    // SE flow WP8: how a 5.x workflow step plays (S-STEP).
+    const played =
+      route.kind === "workflow" && !looks4x(evidence)
+        ? withStepPlay5x(result, evidence, route.query, route.step)
+        : result;
+    return fromCdn(played, evidence);
   }
   if (route.packId === "logs-and-errors") {
     const evidence = await loadLogEvidence(clientExtensionId, pageConsole);
@@ -577,7 +607,10 @@ export async function runPack(
       route.kind,
       route.query,
       route.language,
-      route.symptom,
+      {
+        ...(route.symptom ? { symptom: route.symptom } : {}),
+        ...(route.permalink ? { permalink: route.permalink } : {}),
+      },
     ),
     evidence,
   );

@@ -15,6 +15,9 @@
 import { autoTriggerGroup5x } from "./autotrigger-5x.js";
 import { diagnoseContentNotVisible4x } from "./content-not-visible-4x.js";
 import { languageName } from "./languages.js";
+import { launchGroup5x, type Permalink } from "./launch-5x.js";
+import { listGroup5x } from "./list-5x.js";
+import { loadGroup5x } from "./load-5x.js";
 import {
   connectionProblem,
   FILE_PROBLEMS,
@@ -884,7 +887,10 @@ export function diagnoseContentNotVisible(
   kind: ContentKind,
   query?: string,
   language?: string,
-  symptom?: "S-AUTO" | "S-LAUNCH",
+  {
+    symptom,
+    permalink,
+  }: { symptom?: "S-AUTO" | "S-LAUNCH"; permalink?: Permalink } = {},
 ): DiagnosisResult {
   const spec = KINDS[kind];
   const draft: Draft = {
@@ -962,6 +968,9 @@ export function diagnoseContentNotVisible(
     ),
     environmentGate(evidence),
   ];
+  // SE flow WP8: what stops the 5.x player from starting at all.
+  const load = loadGroup5x(evidence);
+  gates.push(...load.gates);
   if (rejected.length > 0) gates.push(schemaGate(rejected));
 
   if (!draft.query) return scan(draft, items, segments, gates);
@@ -1001,7 +1010,7 @@ export function diagnoseContentNotVisible(
   const item = matches[0] as Rec;
   const sourceId = text(item.sourceId) ?? "";
   const label = labelOf(item);
-  const causes: Cause[] = [];
+  const causes: Cause[] = [...load.causes];
   gates.push(
     gate(
       "published",
@@ -1065,14 +1074,25 @@ export function diagnoseContentNotVisible(
   const visibility = visibilityGate(evidence, item, rules);
   gates.push(visibility.gate);
   if (visibility.cause) causes.push(visibility.cause);
+  // SE flow WP8: how a 5.x workflow shows in the widget list, and its names.
+  if (kind === "workflow" && !symptom) {
+    const list = listGroup5x(evidence, item, label, draft.language);
+    gates.push(...list.gates);
+    causes.push(...list.causes);
+  }
   // SE flow WP8: the groups of the workflow symptom the message reports.
   if (kind === "workflow" && symptom) {
-    const group =
+    const groups =
       symptom === "S-AUTO"
-        ? autoTriggerGroup5x(evidence, item, label)
-        : stepsGroup5x(evidence, item, label);
-    gates.push(...group.gates);
-    causes.push(...group.causes);
+        ? [autoTriggerGroup5x(evidence, item, label)]
+        : [
+            launchGroup5x(evidence, item, label, permalink),
+            stepsGroup5x(evidence, item, label),
+          ];
+    for (const group of groups) {
+      gates.push(...group.gates);
+      causes.push(...group.causes);
+    }
   }
   const schemaFound = schema.filter((c) => !rejected.includes(c));
   if (schemaFound.length > 0 || unlimited.length > 0) {

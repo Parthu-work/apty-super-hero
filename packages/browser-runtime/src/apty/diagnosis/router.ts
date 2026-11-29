@@ -11,8 +11,10 @@
  * investigate that only mentions the console or the network, or anything
  * else is left to the model.
  */
+
 import type { SymptomId } from "@apty/agent-core";
 import { LANGUAGE_CODES } from "./languages.js";
+import { type Permalink, permalinkIn } from "./launch-5x.js";
 import type { ContentKind } from "./types.js";
 
 export type Route =
@@ -25,6 +27,8 @@ export type Route =
       language?: string;
       /** SE flow WP8: a workflow that does not start by itself, or does not open. */
       symptom?: "S-AUTO" | "S-LAUNCH";
+      /** SE flow WP8: the Apty link the SE pasted, as the player parses it. */
+      permalink?: Permalink;
     }
   | { packId: "widget-not-visible" }
   | {
@@ -397,10 +401,19 @@ export function withWorkflowSymptom(route: Route, message: string): Route {
   if (route.packId !== "content-not-visible" || route.kind !== "workflow") {
     return route;
   }
+  const permalink = permalinkIn(message);
   const found = routeSymptoms(message).find(
     (s) => s.symptom === "S-AUTO" || s.symptom === "S-LAUNCH",
   );
-  return found
-    ? { ...route, symptom: found.symptom as "S-AUTO" | "S-LAUNCH" }
-    : route;
+  const symptom = (found?.symptom ?? (permalink ? "S-LAUNCH" : undefined)) as
+    | "S-AUTO"
+    | "S-LAUNCH"
+    | undefined;
+  const query = route.query ?? permalink?.sourceId;
+  return {
+    ...route,
+    ...(symptom ? { symptom } : {}),
+    ...(permalink ? { permalink } : {}),
+    ...(query ? { query } : {}),
+  };
 }

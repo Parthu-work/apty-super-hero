@@ -16,7 +16,7 @@ import {
 } from "../replay/case-replay.js";
 import { pageUserOf } from "./case-intake.js";
 
-export const USER_FILE = "users/{userId}.json";
+const USER_FILE = "users/{userId}.json";
 
 export async function readUserFile(
   conversationId: string | undefined,

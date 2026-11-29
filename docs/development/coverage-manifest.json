@@ -5987,7 +5987,7 @@
       "decidedBy": "F",
       "group": "Load",
       "status": "verified",
-      "ruleIds": ["LD5-G5-06"],
+      "ruleIds": ["LD5-G5-06", "LD5-02"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -6156,7 +6156,7 @@
       "decidedBy": "F",
       "group": "Widget",
       "status": "corrected",
-      "ruleIds": ["LI5-K5-07"],
+      "ruleIds": ["LI5-K5-07", "LI5-02"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -6992,7 +6992,7 @@
       "decidedBy": "F",
       "group": "Load",
       "status": "verified",
-      "ruleIds": ["SCH-02", "LD5-W5-05"],
+      "ruleIds": ["SCH-02", "LD5-W5-05", "LD5-01"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -7081,7 +7081,7 @@
       "decidedBy": "F+P",
       "group": "Load",
       "status": "verified",
-      "ruleIds": ["LD5-W5-07"],
+      "ruleIds": ["LD5-W5-07", "LD5-03"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -7376,7 +7376,7 @@
       "decidedBy": "F",
       "group": "Item",
       "status": "verified",
-      "ruleIds": ["CNV-13"],
+      "ruleIds": ["CNV-13", "LI5-01"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -8070,7 +8070,7 @@
       "decidedBy": "F+E",
       "group": "Launch",
       "status": "verified",
-      "ruleIds": ["LC5-W5-35"],
+      "ruleIds": ["LC5-W5-35", "LC5-03"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -8110,7 +8110,7 @@
       "decidedBy": "F+E",
       "group": "Launch",
       "status": "verified",
-      "ruleIds": ["LC5-W5-36"],
+      "ruleIds": ["LC5-W5-36", "LC5-04"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -8208,7 +8208,7 @@
       "decidedBy": "F+P",
       "group": "Launch",
       "status": "verified",
-      "ruleIds": ["LC5-W5-38"],
+      "ruleIds": ["LC5-W5-38", "LC5-02"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -8419,7 +8419,7 @@
       "decidedBy": "P",
       "group": "Element",
       "status": "corrected",
-      "ruleIds": ["ST5-W5-43"],
+      "ruleIds": ["ST5-W5-43", "ST5-07", "ST5-08"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -8486,7 +8486,7 @@
       "decidedBy": "P",
       "group": "Element",
       "status": "verified",
-      "ruleIds": ["ST5-W5-44"],
+      "ruleIds": ["ST5-W5-44", "ST5-05"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -8517,7 +8517,7 @@
       "decidedBy": "F+P",
       "group": "Steps",
       "status": "corrected",
-      "ruleIds": ["ST5-W5-45"],
+      "ruleIds": ["ST5-W5-45", "ST5-03"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -8621,7 +8621,7 @@
       "decidedBy": "F+P",
       "group": "Steps",
       "status": "corrected",
-      "ruleIds": ["ST5-W5-46"],
+      "ruleIds": ["ST5-W5-46", "ST5-03"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -8766,7 +8766,7 @@
       "decidedBy": "F+P",
       "group": "Steps",
       "status": "corrected",
-      "ruleIds": ["ST5-W5-49"],
+      "ruleIds": ["ST5-W5-49", "ST5-04"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -8873,7 +8873,7 @@
       "decidedBy": "E",
       "group": "Steps",
       "status": "corrected",
-      "ruleIds": ["ST5-W5-51"],
+      "ruleIds": ["ST5-W5-51", "ST5-06"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -9522,7 +9522,7 @@
       "decidedBy": "F",
       "group": "Steps",
       "status": "verified",
-      "ruleIds": ["ST5-W5-66"],
+      "ruleIds": ["ST5-W5-66", "ST5-10"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -9544,7 +9544,7 @@
       "decidedBy": "F",
       "group": "Steps",
       "status": "verified",
-      "ruleIds": ["ST5-W5-67"],
+      "ruleIds": ["ST5-W5-67", "ST5-09"],
       "ranges": [
         {
           "repo": "apty-dap",

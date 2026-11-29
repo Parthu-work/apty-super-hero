@@ -121,6 +121,17 @@ before(async () => {
     [`${tenant}/app-urls.json`]: files["app-urls.json"],
     [`${tenant}/content-config.json`]: "{}",
     [`${app}/app-data.json`]: files["app-data.json"],
+    // A published application has its languages (SE flow WP8 reads them).
+    [`${app}/application-locales.json`]: JSON.stringify([
+      {
+        id: "1a000000-0000-7000-8000-000000000001",
+        localeCode: "en",
+        name: "English",
+        enabled: true,
+        isDefault: true,
+        rtl: false,
+      },
+    ]),
     ...Object.fromEntries(
       Object.entries(files).map(([name, text]) => [
         `${app}/env-${ENV}/${name}`,

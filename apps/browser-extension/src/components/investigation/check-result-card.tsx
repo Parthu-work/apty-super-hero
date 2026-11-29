@@ -215,6 +215,22 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
   "LC5-01": {
     summary: "checkPack.rule.LC5-01.summary",
     fix: "checkPack.rule.LC5-01.fix",
+    variants: {
+      rulesFalse: {
+        summary: "checkPack.rule.LC5-01-rulesFalse.summary",
+        fix: "checkPack.rule.LC5-01-rulesFalse.fix",
+      },
+    },
+  },
+  "LC5-02": {
+    summary: "checkPack.rule.LC5-02.summary",
+    fix: "checkPack.rule.LC5-02.fix",
+    variants: {
+      notWorkflow: {
+        summary: "checkPack.rule.LC5-02-notWorkflow.summary",
+        fix: "checkPack.rule.LC5-02-notWorkflow.fix",
+      },
+    },
   },
   "AT5-02": {
     summary: "checkPack.rule.AT5-02.summary",
@@ -223,6 +239,32 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
   "AT5-03": {
     summary: "checkPack.rule.AT5-03.summary",
     fix: "checkPack.rule.AT5-03.fix",
+  },
+  "ST5-09": {
+    summary: "checkPack.rule.ST5-09.summary",
+    fix: "checkPack.rule.ST5-09.fix",
+  },
+  "ST5-10": {
+    summary: "checkPack.rule.ST5-10.summary",
+    fix: "checkPack.rule.ST5-10.fix",
+  },
+  "LI5-01": {
+    summary: "checkPack.rule.LI5-01.summary",
+    fix: "checkPack.rule.LI5-01.fix",
+  },
+  "LD5-01": {
+    summary: "checkPack.rule.LD5-01.summary",
+    fix: "checkPack.rule.LD5-01.fix",
+  },
+  "LD5-03": {
+    summary: "checkPack.rule.LD5-03.summary",
+    fix: "checkPack.rule.LD5-03.fix",
+    variants: {
+      missing: {
+        summary: "checkPack.rule.LD5-03-missing.summary",
+        fix: "checkPack.rule.LD5-03-missing.fix",
+      },
+    },
   },
   "AT5-01": {
     summary: "checkPack.rule.AT5-01.summary",
