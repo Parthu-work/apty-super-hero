@@ -54,6 +54,7 @@ import { DaptyEvidenceExport } from "./dapty-evidence-export";
 import { GetEvidence } from "./get-evidence";
 import { KbAnswerFooter } from "./kb-answer-footer";
 import { KbCardExcerpt, useKbCardUrl } from "./kb-card-excerpt";
+import { isKbMatches, KbMatchesCard } from "./kb-matches-card";
 import { useKbVersionsTick } from "./kb-version-chip";
 import { useActiveSiteHost } from "./kb-version-control";
 import { NoCauseCardLayers } from "./no-cause-card-layers";
@@ -910,6 +911,26 @@ function AskDaptyGuidancePanel({
   );
 }
 
+/** SE flow WP11 item 5: the KB cards for the question, shown when Ask Dapty gave up, errored or may have used the web. */
+function CaseKbCards({ result }: { result: DiagnosisResult }) {
+  if (!result.kbCards || !isKbMatches(result.kbCards)) return null;
+  const query = result.caseRun?.question ?? result.subject.query ?? "";
+  return (
+    <div data-testid="case-kb-cards">
+      <KbMatchesCard
+        tool={{
+          type: "tool",
+          toolName: "search_kb",
+          toolCallId: "case-kb-cards",
+          input: { query },
+          output: result.kbCards,
+          state: "completed",
+        }}
+      />
+    </div>
+  );
+}
+
 export function CheckResultCard(props: ToolDisplaySlotProps) {
   // Outside the chat (a test, a stored card) there is no session and no case.
   const sessionId = useContext(ChatContext)?.sessionId ?? null;
@@ -957,31 +978,9 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
       caseRun={result.caseRun}
       packId={result.packId}
       kind={subject.kind}
+      shownCauses={verdict.causes}
     />
   );
-  // SE flow WP10: a case the groups decided alone (4.x) shows only its one result.
-  if (result.caseRun && result.gates.length === 0) {
-    return (
-      <section
-        aria-label={title}
-        className="space-y-3 rounded-lg border border-border p-3"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <h3 className="min-w-0 text-sm font-medium text-foreground">
-            {title}
-          </h3>
-          <StatusBadge tone={VERDICT_TONE[verdict.status]}>
-            {t(`checkPack.status.${verdict.status}`)}
-          </StatusBadge>
-        </div>
-        {caseSection}
-        {result.askDapty && (
-          <AskDaptyGuidancePanel askDapty={result.askDapty} />
-        )}
-      </section>
-    );
-  }
-
   return (
     <section
       aria-label={title}
@@ -1036,6 +1035,7 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
         {result.askDapty && (
           <AskDaptyGuidancePanel askDapty={result.askDapty} />
         )}
+        <CaseKbCards result={result} />
         {verdict.nextCheck && (
           <p className="text-sm text-foreground">
             <span className="font-medium">{t("checkPack.nextCheck")}: </span>

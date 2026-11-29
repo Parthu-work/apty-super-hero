@@ -4,7 +4,7 @@ import type { Rec } from "../diagnosis/pack-kit";
 import type { ClientEvidence } from "../diagnosis/types";
 import type { Page4xRead } from "../probes/page-4x";
 import { flowIdOf, noData4x, page4xRequest, pageFacts4x } from "./case-4x";
-import { caseAsDiagnosis, runCase4x } from "./case-answer";
+import { runCase4x } from "./case-answer";
 
 const PAGE = "https://crm.example.com/leads/42";
 
@@ -104,23 +104,6 @@ describe("the 4.x case run (WP10)", () => {
     });
     expect(offline.status).toBe("no_data");
     expect(offline.noDataReason).toContain("You're offline");
-  });
-
-  it("maps the case to the check's result with the case on it", async () => {
-    const { load } = served();
-    const result = await runCase4x(["S-LIST"], "Close a deal", {
-      load,
-      readPage: async () => read(),
-      now: 0,
-    });
-    const diagnosis = caseAsDiagnosis(
-      result,
-      "content-not-visible",
-      "Close a deal",
-    );
-    expect(diagnosis.verdict.status).toBe("cause_found");
-    expect(diagnosis.caseRun?.status).toBe("issues");
-    expect(diagnosis.aptyVersion).toBe("4.x");
   });
 
   it("helpers: the flow's ID only for one match, page facts from the read, no data rule", () => {

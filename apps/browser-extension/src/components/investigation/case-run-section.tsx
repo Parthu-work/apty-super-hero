@@ -1,4 +1,4 @@
-import type { CaseRunResult } from "@apty/agent-core";
+import type { CaseCause, CaseRunResult } from "@apty/agent-core";
 import { CaseResult } from "@apty/ui/components/case-run";
 import { ChatContext } from "@apty/ui/components/chatbot";
 import { useContext } from "react";
@@ -9,15 +9,34 @@ import { useContext } from "react";
  * conditional requests, the page is read again, and rows whose status
  * changed are marked.
  */
+/** The case's findings the check's own card does not already show (same evidence line). */
+function addedTo(
+  caseRun: CaseRunResult,
+  shown: readonly { evidence: string[] }[],
+): CaseRunResult {
+  const seen = new Set(shown.flatMap((cause) => cause.evidence));
+  const fresh = (cause: CaseCause) =>
+    !cause.evidence.some((line) => seen.has(line));
+  return {
+    ...caseRun,
+    issues: caseRun.issues.filter(fresh),
+    candidates: caseRun.candidates.filter(fresh),
+  };
+}
+
 export function CaseRunSection({
-  caseRun,
+  caseRun: full,
   packId,
   kind,
+  shownCauses = [],
 }: {
   caseRun: CaseRunResult;
   packId: string;
   kind?: string;
+  /** The causes the check's own card lists, left out of the case section. */
+  shownCauses?: readonly { evidence: string[] }[];
 }) {
+  const caseRun = addedTo(full, shownCauses);
   const chat = useContext(ChatContext);
   const busy = chat?.status !== "idle" && chat?.status !== "error";
   const question = caseRun.question;

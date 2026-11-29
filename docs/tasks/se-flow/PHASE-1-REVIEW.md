@@ -25,8 +25,8 @@ branch `phase1-4x` (session C: WP9, the merges, WP10), started from
 | WP7 | `5f7c010`, `9089f78` | The live checklist: `ChecklistRow` (agent-core `case-run/rows`); a streamed `LocalAnswer` (`progress`, `final`, B1) the agent drains as `tool_call_progress`; the case recorder and the session keep only the final result; Context and Load rows from the case's replay; `@apty/ui` `ChecklistProgress` |
 | WP8 part 1, part 2 | `841c49a`, `dbda972` | 5.x Auto-trigger (`autotrigger-5x.ts`, AT5-01…05), Launch start step and Steps order gap (`steps-5x.ts`, LC5-01, ST5-01, ST5-02), added to the content check for S-AUTO and S-LAUNCH; the steps file `workflow-{id}.json` read for S-LAUNCH |
 | WP9 | `5467d0a` (`phase1-4x`) | 4.x check groups: `load-4x.ts` (LD4, Load / Widget and the G4-04 locale row, keeping the W4X rows), `flow-4x.ts` (FL4 list, launch and steps; AT4 auto-trigger and its history), `frames-4x.ts` (FR4), on a shared group shape (`check-group.ts`: `files(version, symptom)`, rows plus causes) and the page facts the 4.x player reads (`page-facts-4x.ts`); `groupsForVersion` (D6.2) |
-| WP8 items 2–5 (session C) | (WP8 commit, `phase1-4x`) | `workflow-5x.ts` (LD5 load, LC5 launch: `WF:` permalink, entry point decided by `ruleEval`; ST5 steps; LI5 item info; UH5 user history; the timing and dialog rows the files cannot decide) on the shared group shape; fix: the steps file is `workflow-{sourceId}.json` |
-| WP10 (session C) | (WP10 commit, `phase1-4x`) | The case run: agent-core `case-run/aggregate.ts` (de-dupe by rule and subject, gate order with SCR-13 after Load, `issues` / `candidates` / `clear` / `no_data`, "Changed since last check"); browser-runtime `case-run/orchestrator.ts` (union of the groups' `files(version, symptom)`, fetched once, six at a time, then the item's files; groups via `Promise.allSettled`; a thrown group is a "?" row; abort), `case-4x.ts` + `probes/page-4x.ts` (the 4.x page facts), `case-answer.ts` (4.x case result; 5.x: the pack's gates beside the WP8 rows); responder runs Phase 1 workflow symptoms as a case; C7: the result settles with the checks, Ask Dapty arrives after (`LocalAnswer.after`, `tool_call_update`); `@apty/ui` `CaseResult`, extension `CaseRunSection` with Re-check |
+| WP8 items 2–5 (session C) | `1ccdd60` (`phase1-4x`) | `workflow-5x.ts` (LD5 load, LC5 launch: `WF:` permalink, entry point decided by `ruleEval`; ST5 steps; LI5 item info; UH5 user history; the timing and dialog rows the files cannot decide) on the shared group shape; fix: the steps file is `workflow-{sourceId}.json` |
+| WP10 (session C) | `4233bdc`, follow-up (`phase1-4x`) | The case run: agent-core `case-run/aggregate.ts` (de-dupe by rule and subject, gate order with SCR-13 after Load, `issues` / `candidates` / `clear` / `no_data`, "Changed since last check"); browser-runtime `case-run/orchestrator.ts` (union of the groups' `files(version, symptom)`, fetched once, six at a time, then the item's files; groups via `Promise.allSettled`; a thrown group is a "?" row; abort), `case-4x.ts` + `probes/page-4x.ts` (the 4.x page facts), `case-answer.ts` (4.x case result; 5.x: the pack's gates beside the WP8 rows); responder runs Phase 1 workflow symptoms as a case; C7: the result settles with the checks, Ask Dapty arrives after (`LocalAnswer.after`, `tool_call_update`); `@apty/ui` `CaseResult`, extension `CaseRunSection` with Re-check |
 | Merges (session C) | `73959a7`, `4bd45c6` | `claude/blissful-cannon-g8o8bz` at `dbda972` (WP8 parts 1 and 2, session A) and `phase1-dapty` at `ef96442` (WP11, session B) merged into `phase1-4x`; conflicts were add/add only (`types.ts`, `card-layers.ts`, the review and STATUS tables), both sides kept |
 | WP3 | `90aee68` | The Apty Client is off by default (`aptyClientRecord`); the probed-CDN path and stored chats run on the case's replay; `inspect_extension_network` answers from `fetch_apty_file`; first-run, Options, Preflight and the settings card follow |
 
@@ -425,13 +425,19 @@ a row.
   completed card. It never reaches the transcript or the case record. The
   settled path (MCP bridge, no streaming) still waits, as before.
 - **4.x**: a Phase 1 workflow symptom (S-LIST, S-AUTO, S-LAUNCH, S-STEP)
-  with version 4.x runs `load-4x` and `flow-4x` through the orchestrator,
-  reads the page facts in the tab's isolated world (storage keys with the
-  old prefixes as fallback, `<html lang>`, the browser language, the base
-  tag, each CSS / XPath step with the nine-point hit test), and answers
-  with a `DiagnosisResult` that carries the case (`caseRun`), so the
-  transcript, the case recorder and the support bundle keep working. The
-  card shows only the case result for a 4.x case.
+  with version 4.x runs the route's 4.x check as before (its card and the
+  existing E2E assertions unchanged), then `load-4x` and `flow-4x` through
+  the orchestrator on the files that check read, with the page facts read
+  in the tab's isolated world (storage keys with the old prefixes as
+  fallback, `<html lang>`, the browser language, the base tag, each CSS /
+  XPath step with the nine-point hit test). The case (`caseRun`) rides on
+  the check's `DiagnosisResult`, so the transcript, the case recorder and
+  the support bundle keep working. (A first version replaced the 4.x card
+  with the case alone; two existing E2E assertions read that card, so,
+  rather than migrate them without D-TESTS approval, the card stays.)
+- **The card**: the case section sits above the check's own card and
+  leaves out findings the card already lists (same evidence line), so
+  each finding shows once.
 - **5.x**: the content / element / widget pack runs as before (existing
   E2E assertions unchanged); the case adds the WP8 rows, reusing every file
   the pack read (each file fetched once per case; the case asks only for
@@ -448,7 +454,7 @@ a row.
   browser-runtime `orchestrator` 6, `case-4x` 5, responder +4 (the 4.x case,
   Re-check, C7); ui `case-result` 3 (axe clean), chat adapter +1; extension
   card +2. Affected suites: browser-runtime `case-run`, `diagnosis`,
-  `ask-dapty` 806, extension `investigation` 263, ui `case-run` and `i18n`.
+  `ask-dapty` 804, extension `investigation` 263, ui `case-run` and `i18n`.
 - **Test changes.** Session B's WP11 responder tests read Ask Dapty from
   the final result; their helper now merges `after` into the result, as the
   chat does (C7, owner-requested); assertions unchanged. The WP7 stream
@@ -464,9 +470,32 @@ a row.
   citations to the bundle (the `SupportBundleButton` copies the result,
   which now includes `caseRun`, under the existing redaction). The 5.x
   S-STEP case keeps the element check's own probe; the WP8 element rows
-  stay "?" there. No E2E for the case run yet (see the hand-off). The KB
-  cards for the question when the gate is open, and the ask-dapty E2E
-  (session B's §6), are next.
+  stay "?" there.
+
+### WP11 follow-ups from session B's hand-off (session C, `phase1-4x`)
+
+- **KB cards gate** (WP11 item 5, B's §6 "Cards for the question"): when
+  Ask Dapty was asked and gave up, errored or may have used the web, the
+  KB pack's cards for the question join the late update (`kbCards`) and the
+  card shows them under the outcome (`case-kb-cards`, the existing
+  `KbMatchesCard`). Not for a KB answer (the guidance stands) and not when
+  Ask Dapty is not set up: then the check stands alone, as before, which
+  keeps K27's "the KB never answers in place of a check" (two existing
+  responder tests hold that). Tests: responder (gave up → cards, KB answer
+  → no KB search), card (cards shown with the outcome).
+- **E2E `tooling/e2e/ask-dapty.e2e.test.mjs`** (B's §6, WP15's "give-up
+  does not change the diagnosis"), 7/7 in 42 s: a local fake ai-service
+  speaking the stream route's SSE frames; a KB answer (guidance added after
+  the result), give-up, an error event, a stall (the case result shows
+  first; Ask Dapty's row reads "no answer in 20 seconds" later: C7 in the
+  real extension), and no policy (no ai-service request). Identical case
+  issues, status and content requests in all five, one request per file,
+  no model request; no user or chat ID, cookie or credentials, `context: []`.
+  No KB pack is installed in the E2E, so it does not show cards (the
+  card-level test does).
+- Affected E2E re-run with the final build: `replay-4x`,
+  `visibility-check`, `ask-dapty`, `live-checklist`, `intake`, `rule-eval`:
+  33/33, no existing assertion changed.
 
 ## 3. Fail-then-pass proofs
 

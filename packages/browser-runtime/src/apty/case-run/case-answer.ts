@@ -1,8 +1,9 @@
 /**
- * The case run as a check's answer (SE flow WP10): the 4.x workflow
- * symptoms run the WP9 groups through the orchestrator, and the result is
- * returned as the check's `DiagnosisResult` with the case result on it, so
- * the chat, the case recorder and the transcript keep working unchanged.
+ * The case run beside a check (SE flow WP10): the 4.x workflow symptoms run
+ * the WP9 groups through the orchestrator, the 5.x ones the check pack's
+ * gates beside the WP8 rows. The case result rides on the check's
+ * `DiagnosisResult`, so the chat, the case recorder and the transcript keep
+ * working unchanged.
  */
 import type {
   CaseRunResult,
@@ -13,15 +14,10 @@ import type {
 import { jsonOf, records, resolveItems, text } from "../diagnosis/pack-kit.js";
 import { withRegexOutcomes } from "../diagnosis/regex-outcomes.js";
 import type {
-  Cause,
   ClientEvidence,
   DiagnosisResult,
   GateId,
-  PackId,
-  RuleId,
-  VerdictStatus,
 } from "../diagnosis/types.js";
-import { FOUR_X_VERIFIED_ON } from "../diagnosis/widget-not-visible-4x.js";
 import { workflow5x } from "../diagnosis/workflow-5x.js";
 import type { Page4xRead, Page4xRequest } from "../probes/page-4x.js";
 import {
@@ -79,56 +75,6 @@ export async function runCase4x(
     ...(sources.onRow ? { onRow: sources.onRow } : {}),
     ...(sources.previous ? { previous: sources.previous } : {}),
   });
-}
-
-const VERDICT: Record<CaseRunResult["status"], VerdictStatus> = {
-  issues: "cause_found",
-  candidates: "candidates",
-  clear: "no_cause_in_data",
-  no_data: "no_data",
-};
-
-/** The case result as the check's result: causes for the transcript, the case on `caseRun`. */
-export function caseAsDiagnosis(
-  result: CaseRunResult,
-  packId: PackId,
-  query: string | undefined,
-): DiagnosisResult {
-  const shown = result.issues.length > 0 ? result.issues : result.candidates;
-  const causes: Cause[] = shown.map((c) => ({
-    ruleId: c.ruleId as RuleId,
-    cardPageId: c.cardPageId ?? "",
-    params: { subject: c.subject },
-    summary: c.summary,
-    fix: c.fix,
-    evidence: c.evidence,
-  }));
-  return {
-    packId,
-    cardPageId: shown[0]?.cardPageId ?? "",
-    verifiedOn: FOUR_X_VERIFIED_ON,
-    aptyVersion: "4.x",
-    subject: { kind: "workflow", ...(query ? { query } : {}), matched: [] },
-    gates: [],
-    verdict: {
-      status: VERDICT[result.status],
-      headline:
-        result.status === "no_data" && result.noDataReason
-          ? `${result.headline}: ${result.noDataReason}`
-          : result.headline,
-      causes,
-    },
-    confidence:
-      result.status === "issues"
-        ? "likely"
-        : result.status === "candidates"
-          ? "possible"
-          : "unknown",
-    files: [],
-    notChecked: [],
-    filesFromReplay: true,
-    caseRun: result,
-  };
 }
 
 /** The rows of the conversation's last case, for "Changed since last check" on Re-check. */

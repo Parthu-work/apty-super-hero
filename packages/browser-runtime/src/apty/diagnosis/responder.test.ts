@@ -1324,6 +1324,61 @@ describe("the live checklist (SE flow WP7)", () => {
       });
     });
 
+    it("adds the KB cards for the question only when the cards gate is open (WP11 item 5)", async () => {
+      const cards = {
+        kind: "answer" as const,
+        result: {
+          status: "ok" as const,
+          results: [
+            {
+              cite: "kb://202#L1",
+              title: "FIXTURE workflow not in widget",
+              layer: 1 as const,
+              heading: "Layer 1: FIXTURE",
+              verifiedOn: "Verified on: FIXTURE.",
+              notVerified: false,
+              score: 3.2,
+              text: "- In Studio, check the workflow's segments.",
+            },
+          ],
+          source: "kb" as const,
+          cards: [{ pageId: "202", layer: 1 as const }],
+        },
+        packs: [{ version: "5.x", sha256: "0123456789ab" }],
+      };
+      const run = async (outcome: AskDaptyOutcome) => {
+        const kbMatchesOf = vi.fn(async () => cards);
+        const respond = createDiagnosisResponder({
+          filesOf: async () => evidenceFrom(capture()),
+          intakeOf: async () => ready,
+          askDaptyOf: async () => outcome,
+          askDaptyWhenOf: async () => "parallel",
+          kbMatchesOf,
+          streamRows: true,
+        });
+        const answer = await respond(
+          "workflow Create a lead is missing from the widget",
+          { runContext: { conversationId: "s-gate", tabId: 3 } },
+        );
+        if (!isLocalAnswer(answer) || !answer.progress) {
+          throw new Error("expected a streamed answer");
+        }
+        for await (const _row of answer.progress) {
+          // drained
+        }
+        const final = await answer.final;
+        return { after: await answer.after, final, kbMatchesOf };
+      };
+      const gaveUp = await run(OUTCOMES.gaveUp as AskDaptyOutcome);
+      expect(gaveUp.after?.kbCards).toMatchObject({ status: "ok" });
+      expect(gaveUp.final.transcript).not.toContain(
+        "check the workflow's segments",
+      );
+      const kb = await run(OUTCOMES.kb as AskDaptyOutcome);
+      expect(kb.after?.kbCards).toBeUndefined();
+      expect(kb.kbMatchesOf).not.toHaveBeenCalled();
+    });
+
     it("is not asked for a non-workflow symptom", async () => {
       const askDaptyOf = vi.fn(async () => OUTCOMES.kb as AskDaptyOutcome);
       const respond = createDiagnosisResponder({

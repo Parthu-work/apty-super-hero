@@ -52,7 +52,6 @@ import {
 import { createAskDaptyAsker } from "../ask-dapty/client.js";
 import {
   CASE_SYMPTOMS,
-  caseAsDiagnosis,
   previousCaseRows,
   rememberCaseRows,
   runCase4x,
@@ -1050,20 +1049,35 @@ export function createDiagnosisResponder(
         push,
       });
     };
+    // The cards gate (WP11 item 5): the KB cards join the guidance only when Ask Dapty did not answer from the KB.
+    const withCards = async (
+      dapty: AskDaptySummary | undefined,
+    ): Promise<
+      { askDapty: AskDaptySummary; kbCards?: KbToolResult } | undefined
+    > => {
+      if (!dapty) return undefined;
+      const kbCards =
+        dapty.cardsGateOpen && CARD_OUTCOMES.has(dapty.kind)
+          ? await caseCards(input, sources, runContext)
+          : undefined;
+      return { askDapty: dapty, ...(kbCards ? { kbCards } : {}) };
+    };
     const checks = (push: (row: ChecklistRow) => void = () => {}) =>
       intake
         ? runCaseRoute(input, route, intake, sources, runContext, policy, push)
         : runRoute(route, sources, runContext, policy);
     if (!sources.streamRows) {
       const running = checks();
-      const [settled, dapty] = await Promise.all([
+      const [settled, extra] = await Promise.all([
         running,
-        askDapty(running, () => {}),
+        askDapty(running, () => {}).then(withCards),
       ]);
       return {
         toolName: RUN_DIAGNOSIS,
         params,
-        ...(dapty ? withAskDapty(settled, dapty) : settled),
+        ...(extra
+          ? { ...settled, result: { ...settled.result, ...extra } }
+          : settled),
         decision: await decisionNow(),
       };
     }
@@ -1085,9 +1099,7 @@ export function createDiagnosisResponder(
         unwatch();
         channel.close();
       });
-    const after = askDapty(running, push).then((dapty) =>
-      dapty ? { askDapty: dapty } : undefined,
-    );
+    const after = askDapty(running, push).then(withCards);
     return {
       toolName: RUN_DIAGNOSIS,
       params,
@@ -1099,6 +1111,38 @@ export function createDiagnosisResponder(
   };
 }
 
+/**
+ * SE flow WP11 item 5: the KB cards for the case's question, when Ask
+ * Dapty was asked and did not answer from the KB: it gave up, errored or
+ * may have used the web. Not when it is not set up: then the check stands
+ * alone, as before WP11 (K27: the KB never answers in place of a check).
+ */
+const CARD_OUTCOMES: ReadonlySet<AskDaptySummary["kind"]> = new Set([
+  "gave_up",
+  "error",
+  "web_or_unknown",
+]);
+
+async function caseCards(
+  input: string,
+  sources: ResponderSources,
+  runContext: unknown,
+): Promise<KbToolResult | undefined> {
+  const tab = tabVersionOf(await sources.pageUrlOf(runContext));
+  const outcome = await sources
+    .kbMatchesOf?.(input, {
+      modelAvailable: sources.modelAvailable?.() ?? false,
+      version: tab.version,
+    })
+    .catch(() => undefined);
+  if (outcome?.kind !== "answer" || outcome.result.status !== "ok")
+    return undefined;
+  return applyResultPrivacy(
+    outcome.result,
+    currentValuePolicy(),
+  ) as KbToolResult;
+}
+
 const NOTHING_FOUND: ReadonlySet<VerdictStatus> = new Set([
   "no_cause_in_data",
   "no_data",
@@ -1108,18 +1152,12 @@ function findingOf(settled: { result: DiagnosisResult }): ChecksFinding {
   return NOTHING_FOUND.has(settled.result.verdict.status) ? "nothing" : "issue";
 }
 
-function withAskDapty<T extends { result: DiagnosisResult }>(
-  settled: T,
-  askDapty: AskDaptySummary,
-): T {
-  return { ...settled, result: { ...settled.result, askDapty } };
-}
-
 /**
- * SE flow WP10: a Phase 1 workflow symptom runs as a case. On 4.x the WP9
- * groups run through the orchestrator; on 5.x the check pack runs as today
- * and the case adds the WP8 rows beside it. Anything else is the route's
- * check as before.
+ * SE flow WP10: a Phase 1 workflow symptom runs as a case. The route's
+ * check pack runs as today and keeps its card; the case adds its groups
+ * beside it (4.x: the WP9 groups with the page facts; 5.x: the pack's gates
+ * and the WP8 rows), reusing every file the pack read. Anything else is the
+ * route's check as before.
  */
 async function runCaseRoute(
   input: string,
@@ -1150,31 +1188,6 @@ async function runCaseRoute(
   const conversation = conversationOf(runContext) ?? "";
   const key = `${symptoms.join()}|${query ?? ""}`;
   const previous = previousCaseRows(conversation, key);
-  if (version === "4.x") {
-    const caseRun = await runCase4x(symptoms, query, {
-      load,
-      readPage: async (request) =>
-        (await sources.page4xOf?.(runContext, request)) ?? undefined,
-      ...(pageUrl ? { pageUrl } : {}),
-      onRow: push,
-      ...(previous ? { previous } : {}),
-      online: typeof navigator === "undefined" || navigator.onLine !== false,
-    });
-    rememberCaseRows(conversation, key, caseRun.rows);
-    const shown = applyResultPrivacy(
-      caseAsDiagnosis(
-        { ...caseRun, question: input.slice(0, 300) },
-        route.packId,
-        query,
-      ),
-      policy,
-    ) as DiagnosisResult;
-    const siteKey = siteKeyFor(pageUrl);
-    return {
-      result: siteKey ? { ...shown, siteKey } : shown,
-      transcript: applyResultPrivacy(transcriptOf(shown), policy) as string,
-    };
-  }
   // The case reuses every file the check pack read and fetches only the rest (one read per file per case).
   let read: ClientEvidence | undefined;
   const recording: ResponderSources = {
@@ -1194,7 +1207,7 @@ async function runCaseRoute(
     },
   };
   const settled = await runRoute(route, recording, runContext, policy);
-  if (version !== "5.x") return settled;
+  if (version !== "5.x" && version !== "4.x") return settled;
   const loadOnce = async (
     names: readonly string[],
   ): Promise<ClientEvidence> => {
@@ -1215,19 +1228,35 @@ async function runCaseRoute(
     );
     return { ...base, files };
   };
-  const caseRun = await runCase5x(symptoms, query, settled.result, {
-    load: loadOnce,
-    ...(sources.ruleResultsOf
-      ? {
-          prepare: async (evidence: ClientEvidence) =>
-            (await sources.ruleResultsOf?.(runContext, evidence, pageUrl)) ??
-            evidence,
-        }
-      : {}),
-    ...(pageUrl ? { pageUrl } : {}),
-    onRow: push,
-    ...(previous ? { previous } : {}),
-  });
+  // The check's own card stays as it was; the case adds the groups' rows beside it.
+  const caseRun =
+    version === "4.x"
+      ? await runCase4x(symptoms, query, {
+          load: loadOnce,
+          readPage: async (request) =>
+            (await sources.page4xOf?.(runContext, request)) ?? undefined,
+          ...(pageUrl ? { pageUrl } : {}),
+          onRow: push,
+          ...(previous ? { previous } : {}),
+          online:
+            typeof navigator === "undefined" || navigator.onLine !== false,
+        })
+      : await runCase5x(symptoms, query, settled.result, {
+          load: loadOnce,
+          ...(sources.ruleResultsOf
+            ? {
+                prepare: async (evidence: ClientEvidence) =>
+                  (await sources.ruleResultsOf?.(
+                    runContext,
+                    evidence,
+                    pageUrl,
+                  )) ?? evidence,
+              }
+            : {}),
+          ...(pageUrl ? { pageUrl } : {}),
+          onRow: push,
+          ...(previous ? { previous } : {}),
+        });
   rememberCaseRows(conversation, key, caseRun.rows);
   const shownCase = applyResultPrivacy(
     { ...caseRun, question: input.slice(0, 300) },

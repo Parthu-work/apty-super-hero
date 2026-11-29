@@ -196,7 +196,7 @@ describe("CheckResultCard", () => {
       caseRun,
     };
 
-    it("shows only the case's one result for a 4.x case, then the guidance once it arrives", () => {
+    it("shows the case result in the check's card, then the guidance once it arrives", () => {
       const { rerender } = render(<CheckResultCard tool={tool(fourX)} />);
       expect(screen.getByTestId("case-result")).toHaveAttribute(
         "data-status",
@@ -205,7 +205,6 @@ describe("CheckResultCard", () => {
       expect(
         screen.getByText("flow.json: hideInWidget = true"),
       ).toBeInTheDocument();
-      expect(screen.queryByTestId("verdict-what-to-do")).toBeNull();
       expect(screen.queryByTestId("ask-dapty-guidance")).toBeNull();
       rerender(
         <CheckResultCard
@@ -226,6 +225,73 @@ describe("CheckResultCard", () => {
       expect(screen.getByTestId("ask-dapty-guidance")).toHaveTextContent(
         "Open Studio.",
       );
+    });
+
+    it("shows the KB cards for the question when the gate opened", () => {
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...fourX,
+            askDapty: {
+              kind: "gave_up",
+              label: "Ask Dapty asked: gave up",
+              cardsGateOpen: true,
+            },
+            kbCards: {
+              status: "ok",
+              results: [
+                {
+                  cite: "kb://202#L1",
+                  title: "FIXTURE workflow not in widget",
+                  layer: 1,
+                  heading: "Layer 1: FIXTURE",
+                  verifiedOn: "Verified on: FIXTURE.",
+                  notVerified: false,
+                  score: 3.2,
+                  text: "- In Studio, check the workflow's segments.",
+                },
+              ],
+            },
+          })}
+        />,
+      );
+      expect(screen.getByTestId("case-kb-cards")).toHaveTextContent(
+        "FIXTURE workflow not in widget",
+      );
+      expect(screen.getByTestId("ask-dapty-row")).toHaveTextContent("gave up");
+    });
+
+    it("leaves out of the case section what the check's own card already shows", () => {
+      const checked = check("Take a tour");
+      const shown = checked.verdict.causes[0];
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...checked,
+            caseRun: {
+              ...caseRun,
+              version: "5.x",
+              issues: [
+                {
+                  ...caseRun.issues[0],
+                  ruleId: "LI5-X",
+                  evidence: shown?.evidence ?? [],
+                },
+                {
+                  ...caseRun.issues[0],
+                  ruleId: "ST5-W5-50",
+                  evidence: ["steps go 1, 2, 4"],
+                },
+              ],
+            },
+          })}
+        />,
+      );
+      const section = screen.getByTestId("case-result");
+      expect(section.querySelector('[data-rule-id="LI5-X"]')).toBeNull();
+      expect(
+        section.querySelector('[data-rule-id="ST5-W5-50"]'),
+      ).not.toBeNull();
     });
 
     it("adds the case above a 5.x check's own card", () => {
