@@ -678,6 +678,35 @@ agent-core 980, browser-runtime `src/apty` 1,686, ui 550, extension 808;
   read-only tools for the model (it gets the case as text), the E2E with
   the Anthropic mock, the button and card tests.
 
+### WP12 part 2 (session C): E2E, button and card tests, an ordering fix
+
+- `tooling/e2e/ask-ai.e2e.test.mjs`, against two fake model APIs: slot A
+  is the policy's `modelA` on OpenAI (Responses API, `/v1/responses`),
+  slot B the Agent's model on Anthropic (`/v1/messages`). The case
+  ("Request activities": no blocker in the files) is `clear` and Ask Dapty
+  gives up, so the case offers Ask AI anyway. A passes: its answer shows
+  ("AI answer · gpt-6-luna"), B is never asked, the prompt carries the
+  UNTRUSTED frame and no Ask Dapty text (no policy lets KB text go), no
+  cookie. A refused (401): B answers, "Why this answer" says
+  "gpt-6-luna was not used: not allowed (key or policy)". Both uncited:
+  "Not enough evidence" with the claim. A case with an issue offers no
+  button and asks no model. 4/4.
+- **Bug the E2E found:** the button showed but the turn answered "not
+  offered". A fast Ask Dapty settled before the case was remembered, and
+  `rememberCaseAskDapty` found no case to join. `withCards` now waits for
+  the turn's checks before recording Ask Dapty's outcome (the late patch
+  already comes after the result, C7). Responder test "joins Ask Dapty's
+  outcome to the remembered case even when Ask Dapty settles first" fails
+  without the change and passes with it.
+- Unit: `ask-ai-card.test.tsx` (only `kb://` linked, a URL in the answer
+  is not; slot and fallback reason; Not enough evidence lists the claims),
+  `case-run-section.test.tsx` (offered for clear + gave up + no card, sent
+  as the `ask-ai` check; not offered for an issue, a card, a KB answer, or
+  before Ask Dapty settles).
+- E2E re-run after the fix: ask-dapty 7/7, card-to-check 2/2.
+- Still partial: the model gets the case as text, not read-only tools
+  (A8's fixed-`userId` tools are therefore not needed yet).
+
 ### Final reconciliation with sessions A (`fc88b80`) and B (`e9c80f1`), session C
 
 Both branches are final. Choices:

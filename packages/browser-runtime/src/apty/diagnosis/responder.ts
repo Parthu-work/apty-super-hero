@@ -1107,8 +1107,12 @@ export function createDiagnosisResponder(
     // symptoms ask Ask Dapty, so every other check still asks the KB nothing.
     const withCards = async (
       dapty: AskDaptySummary | undefined,
+      checksDone: Promise<unknown>,
     ): Promise<{ askDapty: AskDaptySummary } | undefined> => {
       if (!dapty) return undefined;
+      // Ask Dapty can settle before the case is remembered; its outcome
+      // joins the case only once the checks have settled (WP12).
+      await checksDone.catch(() => undefined);
       const given = intake?.fields.find((f) => f.field === "version")?.value;
       const tabVersion = (await decisionNow()).version;
       const version =
@@ -1143,7 +1147,7 @@ export function createDiagnosisResponder(
       const running = checks();
       const [settled, extra] = await Promise.all([
         running,
-        askDapty(running, () => {}).then(withCards),
+        askDapty(running, () => {}).then((d) => withCards(d, running)),
       ]);
       return {
         toolName: RUN_DIAGNOSIS,
@@ -1172,7 +1176,7 @@ export function createDiagnosisResponder(
         unwatch();
         channel.close();
       });
-    const after = askDapty(running, push).then(withCards);
+    const after = askDapty(running, push).then((d) => withCards(d, running));
     return {
       toolName: RUN_DIAGNOSIS,
       params,

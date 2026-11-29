@@ -1410,6 +1410,43 @@ describe("the live checklist (SE flow WP7)", () => {
       });
     });
 
+    it("joins Ask Dapty's outcome to the remembered case even when Ask Dapty settles first (WP12)", async () => {
+      const { lastCaseOf } = await import("../case-run/case-answer.js");
+      let releaseFiles: () => void = () => {};
+      const filesHeld = new Promise<void>((resolve) => {
+        releaseFiles = resolve;
+      });
+      const askDaptyOf = vi.fn(async () => {
+        queueMicrotask(releaseFiles);
+        return OUTCOMES.gaveUp as AskDaptyOutcome;
+      });
+      const respond = createDiagnosisResponder({
+        filesOf: async () => {
+          await filesHeld;
+          return evidenceFrom(capture());
+        },
+        intakeOf: async () => ready,
+        askDaptyOf,
+        askDaptyWhenOf: async () => "parallel",
+        streamRows: true,
+      });
+      const answer = await respond(
+        "workflow Create a lead is missing from the widget",
+        { runContext: { conversationId: "s-wp12-order", tabId: 3 } },
+      );
+      if (!isLocalAnswer(answer) || !answer.progress || !answer.after) {
+        throw new Error("expected a streamed answer with an after part");
+      }
+      for await (const _row of answer.progress) {
+        // drained
+      }
+      await answer.final;
+      await answer.after;
+      expect(lastCaseOf("s-wp12-order")?.askDapty).toMatchObject({
+        kind: "gave_up",
+      });
+    });
+
     it("is not asked for a non-workflow symptom", async () => {
       const askDaptyOf = vi.fn(async () => OUTCOMES.kb as AskDaptyOutcome);
       const respond = createDiagnosisResponder({
