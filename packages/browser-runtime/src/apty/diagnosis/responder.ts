@@ -79,6 +79,7 @@ import {
   type Page4xRequest,
   readPage4xOnTab,
 } from "../probes/page-4x.js";
+import { pageFacts5xOnTab } from "../probes/page-5x.js";
 import { watchCaseFetches } from "../replay/case-replay.js";
 import { conversationOf, readAptyFilesForTab, tabOf } from "./apty-files.js";
 import { checkForCard } from "./check-cards.js";
@@ -692,6 +693,10 @@ export interface ResponderSources {
     clientExtensionId: string | undefined,
     names: readonly string[],
   ) => Promise<ClientEvidence>;
+  /** WP17 C-2, C-5: when the tab's page loaded, and whether it holds the external user ID app-data names. */
+  page5xOf?: (
+    runContext: unknown,
+  ) => Promise<{ loadedAt?: number; pageUser?: "found" | "absent" }>;
   /** SE flow WP8: the affected user's `users/{userId}.json`, read for a workflow that does not start by itself. */
   userFileOf?: (runContext: unknown) => Promise<LoadedFile | undefined>;
   /** SE flow WP7: stream the live checklist's rows while a check runs (the chat); off, the answer comes settled. */
@@ -739,6 +744,8 @@ const DEFAULT_SOURCES: ResponderSources = {
   daptyOf: readDaptyForTab,
   daptyFilesOf: readDaptyFilesForTab,
   filesOf: readAptyFilesForTab,
+  page5xOf: (runContext) =>
+    pageFacts5xOnTab(conversationOf(runContext), tabOf(runContext)),
   userFileOf: (runContext) =>
     readUserFile(conversationOf(runContext), tabOf(runContext)),
   intakeOf: (runContext, request) =>
@@ -1346,6 +1353,8 @@ async function runCaseRoute(
         })
       : await runCase5x(symptoms, query, settled.result, {
           load: loadOnce,
+          ...((await sources.page5xOf?.(runContext).catch(() => undefined)) ??
+            {}),
           ...(sources.ruleResultsOf
             ? {
                 prepare: async (evidence: ClientEvidence) =>

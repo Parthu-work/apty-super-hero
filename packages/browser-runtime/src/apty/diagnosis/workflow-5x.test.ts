@@ -4,6 +4,7 @@ import type { GroupOutput } from "./check-group";
 import { capture, evidenceFrom } from "./diagnosis-test-utils";
 import stepsFixture from "./fixtures/content-5x/workflow-0c000000-0000-7000-8000-000000000002.json";
 import type { Rec } from "./pack-kit";
+import { publish5x } from "./publish-5x";
 import type { LoadedFile } from "./types";
 import {
   type PageFacts5x,
@@ -214,5 +215,104 @@ describe("5.x workflow rows (WP8, finished in phase1-4x)", () => {
       auto.causes.filter((c) => c.kind === "candidate").map((c) => c.ruleId),
     ).toEqual(expect.arrayContaining(["AT5-W5-65", "AT5-W5-69", "AT5-W5-70"]));
     expect(row(auto, "LI5-G5-11")).toBeUndefined();
+  });
+});
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+describe("WP17 user file and cache (C-2, C-3, C-4, C-5)", () => {
+  const name = nameOf2();
+  const user = (json: unknown, over: Partial<LoadedFile> = {}): LoadedFile => ({
+    name: "users/{userId}.json",
+    status: "ok",
+    // The fields the player's schema requires, so the file reads whole (WP4).
+    json: isRecord(json) ? { favorites: {}, reminders: [], ...json } : json,
+    ...over,
+  });
+  const ident = (f: Files) => {
+    const app = f["app-data.json"] as Rec;
+    app.config = {
+      ...(app.config as Rec),
+      userIdentificationConfig: { type: "LocalStorage", value: "employeeId" },
+    };
+  };
+
+  it("C-2: fails when the page lacks the external ID app-data names, passes when it holds it", () => {
+    expect(
+      row(run(["S-AUTO"], name, ident, { pageUser: "absent" }), "UH5-C-2"),
+    ).toMatchObject({
+      status: "fail",
+    });
+    expect(
+      row(run(["S-AUTO"], name, ident, { pageUser: "found" }), "UH5-C-2"),
+    ).toBeUndefined();
+  });
+
+  it("C-4: an unreadable user file means the next save overwrites progress; a readable one does not", () => {
+    const bad = run(["S-AUTO"], name, undefined, {}, [
+      user(undefined, { status: "unparsable" }),
+    ]);
+    expect(row(bad, "UH5-C-4")?.status).toBe("fail");
+    expect(bad.causes.some((c) => c.ruleId === "UH5-C-4")).toBe(true);
+    const good = run(["S-AUTO"], name, undefined, {}, [
+      user({
+        toolsCompletionProgress: {
+          autoTriggerData: { flows: { [WF2]: { s: "2026-11-01" } } },
+        },
+      }),
+    ]);
+    expect(row(good, "UH5-C-4")).toBeUndefined();
+  });
+
+  it("C-3: a candidate when the file holds no record of this workflow, none when it does", () => {
+    const none = run(["S-AUTO"], name, undefined, {}, [
+      user({ toolsCompletionProgress: {} }),
+    ]);
+    expect(row(none, "UH5-C-3")).toMatchObject({ status: "unknown" });
+    expect(none.causes.find((c) => c.ruleId === "UH5-C-3")?.kind).toBe(
+      "candidate",
+    );
+    const seen = run(["S-AUTO"], name, undefined, {}, [
+      user({
+        toolsCompletionProgress: {
+          autoTriggerData: { flows: { [WF2]: { s: "x" } } },
+        },
+      }),
+    ]);
+    expect(row(seen, "UH5-C-3")).toBeUndefined();
+  });
+
+  it("C-5: fails when content-config lists a publish after the page loaded, passes before", () => {
+    const published = Date.parse("2026-11-29T10:00:00Z");
+    const withConfig = (f: Files) => {
+      f["content-config.json"] = {
+        "app-0a000000-0000-7000-8000-000000000001": {
+          "env-0e000000-0000-7000-8000-000000000002": {
+            "workflow.json": published,
+          },
+        },
+      };
+    };
+    const at = (loadedAt: number) => {
+      const files = capture("content-5x");
+      files["application-locales.json"] = [{ localeCode: "en", enabled: true }];
+      withConfig(files);
+      const evidence = {
+        ...evidenceFrom(files),
+        envId: "0e000000-0000-7000-8000-000000000002",
+      };
+      return publish5x.run({
+        evidence,
+        symptoms: ["S-LIST"],
+        query: name,
+        page: { loadedAt },
+        now: 0,
+      });
+    };
+    expect(row(at(published - 60_000), "LD5-C-5")).toMatchObject({
+      status: "fail",
+    });
+    expect(row(at(published + 60_000), "LD5-C-5")).toBeUndefined();
   });
 });

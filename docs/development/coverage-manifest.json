@@ -5622,7 +5622,7 @@
       "decidedBy": "F+P",
       "group": "User history",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["UH5-C-2"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -5671,7 +5671,7 @@
       "decidedBy": "U+R",
       "group": "User history",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["UH5-C-3"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -5729,7 +5729,7 @@
       "decidedBy": "U",
       "group": "User history",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["UH5-C-4"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -5778,7 +5778,7 @@
       "decidedBy": "R",
       "group": "Load",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD5-C-5"],
       "ranges": [
         {
           "repo": "apty-dap",

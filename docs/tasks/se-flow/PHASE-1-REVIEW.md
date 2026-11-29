@@ -1432,6 +1432,34 @@ when the case is closed" timed out (30 s) once in the pre-push coverage
 run and passed alone, with and without coverage (15/15 three times), and
 on the next push. Not touched here; worth a look if it recurs.
 
+### WP17: the 5.x user file and cache (C-2, C-3, C-4, C-5)
+
+- `diagnosis/workflow-5x.ts` `userFileFindings` (User history):
+  - UH5-C-2 ✗ when app-data's `userIdentificationConfig` names a page value
+    this page does not hold: the player falls back to its own Apty ID, kept
+    per application and environment (info when no external ID is set);
+  - UH5-C-4 ✗ when the user file cannot be read: the next save writes the
+    empty preferences over it;
+  - UH5-C-3 candidate when the readable file holds no record of the
+    workflow: a save may have failed silently (`post` never throws).
+- `diagnosis/publish-5x.ts` (new group, so `workflow5x`'s file list stays as
+  it was): LD5-C-5 ✗ when `content-config.json` lists a publish for this
+  environment after the page loaded ("reload the page"); epoch-millisecond
+  stamps only.
+- `probes/page-5x.ts` (new): the page's `performance.timeOrigin` (isolated
+  world) and whether it holds the external user ID (the intake's
+  `pageUserOf`), passed to the 5.x case as page facts.
+- Fail-then-pass tests in `workflow-5x.test.ts` (C-2, C-3, C-4, C-5: each
+  the failing case and the passing one); manifest `ruleIds` for C-2…C-5.
+  browser-runtime 2789/2789; E2E intake, rule-eval, visibility-check,
+  live-checklist, replay-source, scripts-static: 27/27.
+
+**Next (owner's order):** SCR-10 (augmentation keys used by rules, segments
+or `userIdentificationConfig` but not in the page's
+`window.aptyAugmentation`, read in the MAIN world, nothing executed), then
+SCR-12 (the page CSP blocks what a script type needs, from
+`probes/page-csp.ts`).
+
 ## Hand-off (session C, 2026-11-29; second budget end) — continue on `phase1-4x`
 
 **State.** `phase1-4x` at the commit with this note, every code piece

@@ -40,6 +40,10 @@ export interface PageFacts5x {
   mode?: "extension" | "injected";
   /** The widget is hidden by display or restriction (the widget check's answer). */
   widgetHidden?: boolean | "unknown";
+  /** When the page loaded (`performance.timeOrigin`, ms since the epoch): C-5. */
+  loadedAt?: number;
+  /** The external user ID `userIdentificationConfig` names, as the page holds it: C-2. */
+  pageUser?: "found" | "absent";
 }
 
 export interface Workflow5xInput extends GroupInputBase {
@@ -262,6 +266,7 @@ function historyFindings(
         : {}),
     });
   }
+  out.push(...userFileFindings(input, workflow, user));
   out.push(
     {
       ...row("UH5-W5-60", "W5-60", "User history", "repeat"),
@@ -282,6 +287,90 @@ function historyFindings(
         "Success plus feedback: with feedback already given, the run is never marked complete",
       status: "info",
     });
+  }
+  return out;
+}
+
+/**
+ * The user file's own risks (WP17), apty-dap @3f3adba:
+ * - C-2: an external user ID that is missing or not a string falls back to
+ *   the Apty ID, kept per application and environment, while the user file
+ *   is per application (`user-tracking.service.ts:46-76,153-172`;
+ *   `storage/local-storage.service.ts:125-128`);
+ * - C-4: a read that fails (schema or network) gives empty preferences, and
+ *   the next save writes them over the stored file
+ *   (`cdn-reader-api.ts:86-98`; `user-preference.service.ts:40-54`);
+ * - C-3: a save that fails is silent, since `post` never throws
+ *   (`axios-client.ts:143-157`; `user-preference.service.ts:13-19`): only a
+ *   candidate when the file holds no record of this workflow.
+ */
+function userFileFindings(
+  input: Workflow5xInput,
+  workflow: Rec | undefined,
+  user: LoadedFile | undefined,
+): Finding[] {
+  const out: Finding[] = [];
+  const config = (jsonOf(input.evidence, "app-data.json") as Rec | undefined)
+    ?.config as Rec | undefined;
+  const ident = isRec(config?.userIdentificationConfig)
+    ? config.userIdentificationConfig
+    : undefined;
+  if (ident && text(ident.type) && text(ident.value)) {
+    if (input.page.pageUser === "absent") {
+      out.push({
+        ...row("UH5-C-2", "C-2", "User history", "user-id"),
+        label:
+          "The user's ID is not on the page: the player uses its own Apty ID",
+        status: "fail",
+        reason: `app-data.json names the user's ID in ${text(ident.type)} "${text(ident.value)}", which this page does not hold (or not as text), so the player falls back to its own Apty ID, kept per application and environment. Progress, favourites and auto-trigger records saved under the real ID are not seen here.`,
+        fix: "Make the page set the user's ID where app-data.json names it before Apty starts, or change userIdentificationConfig in Admin.",
+        evidence: [
+          `app-data.json: userIdentificationConfig ${text(ident.type)}`,
+        ],
+      });
+    }
+  } else if (config) {
+    out.push({
+      ...row("UH5-C-2", "C-2", "User history", "user-id"),
+      label:
+        "Users are known by the player's own Apty ID, kept per application and environment",
+      status: "info",
+    });
+  }
+  const unreadable =
+    user !== undefined &&
+    (user.status !== "ok" && user.status !== "http_error"
+      ? true
+      : user.status === "ok" &&
+        Boolean(
+          user.wholeFileRejected ??
+            mirrorFile("5.x", user.name, user.json)?.wholeFileRejected,
+        ));
+  if (unreadable) {
+    out.push({
+      ...row("UH5-C-4", "C-4", "User history", "overwrite"),
+      label: "The next save overwrites the user's progress",
+      status: "fail",
+      reason:
+        "The player could not read the user's file, so it works from empty preferences; the next completion, favourite or auto-trigger saves those empty preferences over the stored file.",
+      fix: "Ask Apty support to repair the user's file before the user runs anything else.",
+    });
+  }
+  const sourceId = text(workflow?.sourceId);
+  if (user?.status === "ok" && !unreadable && sourceId && isRec(user.json)) {
+    const progress = user.json.toolsCompletionProgress;
+    const seen = JSON.stringify(progress ?? {}).includes(sourceId);
+    if (!seen) {
+      out.push({
+        ...row("UH5-C-3", "C-3", "User history", "save"),
+        label: "No record of this workflow in the user's file",
+        status: "unknown",
+        candidate: true,
+        reason:
+          "If the user already completed it or it already started by itself, the save failed silently: the player's save never reports an error.",
+        fix: "Ask the user to complete it once more and check the file again; if the record is still missing, send the support bundle.",
+      });
+    }
   }
   return out;
 }

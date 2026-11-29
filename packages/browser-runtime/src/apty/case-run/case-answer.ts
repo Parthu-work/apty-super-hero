@@ -12,6 +12,7 @@ import type {
   SymptomId,
 } from "@apty/agent-core";
 import { jsonOf, records, resolveItems, text } from "../diagnosis/pack-kit.js";
+import { publish5x } from "../diagnosis/publish-5x.js";
 import { withRegexOutcomes } from "../diagnosis/regex-outcomes.js";
 import type {
   ClientEvidence,
@@ -212,6 +213,10 @@ export interface CaseRun5xSources {
   onRow?(row: ChecklistRow): void;
   previous?: readonly ChecklistRow[];
   now?: number;
+  /** When the page loaded, ms since the epoch (C-5). */
+  loadedAt?: number;
+  /** Whether the page holds the external user ID app-data names (C-2). */
+  pageUser?: "found" | "absent";
 }
 
 /** The 5.x case: the check pack's result beside the WP8 rows it does not hold. */
@@ -236,6 +241,7 @@ export async function runCase5x(
       packAsGroup(checked),
       workflow5x as CaseGroup<unknown>,
       scripts5x as CaseGroup<unknown>,
+      publish5x as CaseGroup<unknown>,
     ],
     load: sources.load,
     itemIdOf: (evidence) => {
@@ -257,6 +263,8 @@ export async function runCase5x(
       ...(sources.pageUrl ? { url: sources.pageUrl } : {}),
       ...(sources.mode ? { mode: sources.mode } : {}),
       ...(widgetHidden !== undefined ? { widgetHidden } : {}),
+      ...(sources.loadedAt ? { loadedAt: sources.loadedAt } : {}),
+      ...(sources.pageUser ? { pageUser: sources.pageUser } : {}),
     }),
     now: sources.now ?? Date.now(),
     ...(sources.onRow ? { onRow: sources.onRow } : {}),
