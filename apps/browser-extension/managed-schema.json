@@ -99,6 +99,25 @@
       "type": "string",
       "enum": ["parallel", "nothing-found"]
     },
+    "modelA": {
+      "title": "Ask AI anyway: first model",
+      "description": "SE flow WP12. An OpenAI or Azure OpenAI model asked first when the SE asks the AI after a case found nothing; the Agent's own configured model is asked next. Absent: only the Agent's own model is asked. Its destination must also pass allowedProviders, allowedOrigins and allowedModels.",
+      "type": "object",
+      "properties": {
+        "provider": { "type": "string", "enum": ["openai", "azure"] },
+        "host": {
+          "type": "string",
+          "description": "The origin (https); required for Azure, which uses its OpenAI-compatible v1 endpoint."
+        },
+        "model": {
+          "type": "string",
+          "description": "The model name; default gpt-6-luna."
+        },
+        "token": { "type": "string", "description": "The API key." }
+      },
+      "required": ["provider", "token"],
+      "additionalProperties": false
+    },
     "allowedModels": {
       "title": "Allowed model ids",
       "description": "Model ids the user may use. Absent: any model at an allowed origin.",

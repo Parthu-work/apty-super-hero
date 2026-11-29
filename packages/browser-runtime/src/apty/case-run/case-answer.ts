@@ -92,6 +92,31 @@ export function rememberCaseRows(
   lastRows.set(`${conversation}\u0000${key}`, rows);
 }
 
+/** The conversation's last case, as shown (masked), for Ask AI anyway (WP12). */
+export interface LastCase {
+  question: string;
+  caseRun: CaseRunResult;
+  /** Ask Dapty's outcome, added when it settles (C7). */
+  askDapty?: { kind: string; guidanceText?: string; hasCard: boolean };
+}
+
+const lastCases = new Map<string, LastCase>();
+
+export const lastCaseOf = (conversation: string) => lastCases.get(conversation);
+
+export function rememberCase(conversation: string, last: LastCase) {
+  if (lastCases.size > 50) lastCases.clear();
+  lastCases.set(conversation, last);
+}
+
+export function rememberCaseAskDapty(
+  conversation: string,
+  askDapty: NonNullable<LastCase["askDapty"]>,
+) {
+  const last = lastCases.get(conversation);
+  if (last) lastCases.set(conversation, { ...last, askDapty });
+}
+
 /** The checklist group a 5.x check's gate belongs to (C6's names). */
 const GATE_GROUP: Partial<Record<GateId, CheckGroup>> = {
   data: "Load",

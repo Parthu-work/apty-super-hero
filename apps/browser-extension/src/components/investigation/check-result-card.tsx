@@ -1001,6 +1001,14 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
       packId={result.packId}
       kind={subject.kind}
       shownCauses={verdict.causes}
+      {...(result.askDapty
+        ? {
+            askDapty: {
+              kind: result.askDapty.kind,
+              hasCard: result.askDapty.card !== undefined,
+            },
+          }
+        : {})}
     />
   );
   return (

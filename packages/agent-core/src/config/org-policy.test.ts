@@ -388,3 +388,60 @@ describe("askDapty", () => {
     ).toEqual({ when: "parallel", locked: true });
   });
 });
+
+describe("modelA (SE flow WP12)", () => {
+  it("parses an OpenAI model with the default name, and an Azure one with its origin", () => {
+    expect(
+      parseOrgPolicy({ modelA: { provider: "openai", token: "sk-x" } }),
+    ).toEqual({
+      ok: true,
+      policy: {
+        modelA: { provider: "openai", model: "gpt-6-luna", token: "sk-x" },
+      },
+    });
+    expect(
+      parseOrgPolicy({
+        modelA: {
+          provider: "azure",
+          host: "https://acme.openai.azure.com/",
+          model: "gpt-6-luna",
+          token: "t",
+        },
+      }),
+    ).toEqual({
+      ok: true,
+      policy: {
+        modelA: {
+          provider: "azure",
+          host: "https://acme.openai.azure.com",
+          model: "gpt-6-luna",
+          token: "t",
+        },
+      },
+    });
+  });
+
+  it.each([
+    [
+      { provider: "anthropic", token: "t" },
+      /provider must be "openai" or "azure"/,
+    ],
+    [{ provider: "azure", token: "t" }, /host is required for Azure/],
+    [
+      { provider: "openai", host: "http://evil.example.com", token: "t" },
+      /not https/,
+    ],
+    [{ provider: "openai", token: "" }, /token must be a non-empty string/],
+    [
+      { provider: "openai", token: "t", model: "a b" },
+      /model must be a model name/,
+    ],
+    [
+      { provider: "openai", token: "t", extra: 1 },
+      /modelA.extra is not a known key/,
+    ],
+  ])("refuses %o", (modelA, error) => {
+    const parsed = parseOrgPolicy({ modelA });
+    expect(parsed.ok ? "" : parsed.reason).toMatch(error);
+  });
+});

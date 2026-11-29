@@ -2,6 +2,7 @@
 export { aisdk } from "@openai/agents-extensions/ai-sdk";
 // Agent
 export { AptyAgent } from "./agent/index.js";
+export * from "./answer/index.js";
 export {
   APTY_CONTENT_DOMAIN,
   type ContentHostVerdict,

@@ -12,6 +12,7 @@ import { ChecklistProgress } from "@apty/ui/components/case-run";
 import { DefaultToolDisplay } from "@apty/ui/components/chatbot";
 import type { ToolDisplaySlotProps } from "@apty/ui/types";
 import { OtherSiteFold } from "../cases/other-site-fold";
+import { AskAiCard, isAskAiOutput } from "./ask-ai-card";
 import { CheckResultCard } from "./check-result-card";
 import { IntakeDisplay, isIntakeOutput } from "./intake-display";
 import { isKbMatches, KbMatchesCard } from "./kb-matches-card";
@@ -47,6 +48,21 @@ function ToolDisplay(props: ToolDisplaySlotProps) {
   // SE flow WP7: the rows stream in while the check runs; the result card replaces them.
   if (
     props.tool.toolName === "run_diagnosis" &&
+    props.tool.state === "executing" &&
+    props.tool.progress?.length
+  ) {
+    return <ChecklistProgress rows={props.tool.progress} />;
+  }
+  // SE flow WP12: "Asking <model>…" while it runs, then the answer card.
+  if (
+    props.tool.toolName === "ask_ai_anyway" &&
+    props.tool.state === "completed" &&
+    isAskAiOutput(props.tool.output)
+  ) {
+    return <AskAiCard {...props} />;
+  }
+  if (
+    props.tool.toolName === "ask_ai_anyway" &&
     props.tool.state === "executing" &&
     props.tool.progress?.length
   ) {

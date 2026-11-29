@@ -3418,5 +3418,32 @@
     "changed": "Changed since last check",
     "notChecked": "Not checked ({{count}})",
     "recheck": "Re-check"
+  },
+  "askAi": {
+    "button": "Ask AI anyway",
+    "answerTitle": "AI answer · {{label}}",
+    "whyTitle": "Why this answer",
+    "whyChecks": "Checks used: {{checks}}",
+    "fellBack": "{{label}} was not used: {{reason}}",
+    "notEnoughTitle": "Not enough evidence",
+    "notEnoughBody": "No model answer passed the citation check. Check these yourself:",
+    "nextCheck": "Next: run the check again on the affected user's page, or send the case to support.",
+    "notOffered": "Ask AI anyway is offered only after a case that found nothing, when Ask Dapty gave up, errored or is not set up and no KB card covers the question.",
+    "reason": {
+      "no_key": "no key set",
+      "model_unavailable": "the model is not available",
+      "auth": "not allowed (key or policy)",
+      "rate_limited": "rate limited",
+      "server": "the service failed",
+      "timeout": "timed out",
+      "quality_failed": "its answer did not pass the citation check"
+    },
+    "why": {
+      "uncited": "no citation",
+      "unresolved": "its citation is not in this case",
+      "ungrounded": "the cited card does not say it",
+      "contradicts": "contradicts a check",
+      "other_version": "cites only the other version's cards"
+    }
   }
 }

@@ -649,6 +649,34 @@ Session B built the cards gate (`0e49692`), the owner's not-set-up decision
 agent-core 980, browser-runtime `src/apty` 1,686, ui 550, extension 808;
 `npm run typecheck` and `biome check` clean.
 
+### WP12 part 1 (session C, `phase1-4x`): Ask AI anyway, unit level
+
+- agent-core `answer/`: `fallbackReasonOf` (no key, model unavailable, auth,
+  rate limited, server, timeout; `quality_failed` from the check),
+  `offersAskAi` (case `clear` or `no_data`, Ask Dapty gave up, errored or not
+  set up, no KB card; never before Ask Dapty has answered), `claimsOf` and
+  `qualityCheck` (uncited, unresolved citation, ungrounded phrase, a claim
+  contradicting a decided check, a claim cited only from the other
+  version's cards), `askAiPrompt` (A8: fetched text as quoted, capped data
+  under an UNTRUSTED frame; rows cited as `check://`), `CODE_ALLOWLIST`; the
+  pure grounding checks moved here from `@apty/ui` (re-exported there).
+- `modelA` policy key (provider openai | azure, host, model default
+  `gpt-6-luna`, token), in `managed-schema.json`.
+- browser-runtime `answer/runner.ts` (slot A, then slot B; a no-key slot is
+  skipped; both failing is "Not enough evidence" with the claims to check)
+  and `answer/ask-ai.ts` (the turn: the conversation's last case and Ask
+  Dapty's outcome, remembered as shown, become the prompt; "Asking
+  <model>…" rows); the responder answers `runCheck.packId = "ask-ai"`.
+- extension `services/ask-ai-slots.ts` (slot A from `modelA` through
+  `createAIProvider`, so the destination policy applies; Azure at its
+  OpenAI-compatible `/openai/v1`; slot B the configured model, "Anthropic"
+  when it is), `AskAiCard` (answer with only `kb://` linked, "Why this
+  answer"; "Not enough evidence" with the claims), the button on the case
+  result. en/zh strings.
+- Tests: agent-core answer 21 + policy 7, runner 9, slots 3. Not yet: the
+  read-only tools for the model (it gets the case as text), the E2E with
+  the Anthropic mock, the button and card tests.
+
 ## 3. Fail-then-pass proofs
 
 ### A1 + A2

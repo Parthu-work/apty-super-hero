@@ -18,6 +18,13 @@ import {
   type TabVersionSource,
   type TurnDecision,
 } from "@apty/agent-core";
+import {
+  ASK_AI_PACK,
+  ASK_AI_TOOL,
+  askAiRun,
+  askAiTranscript,
+} from "../../answer/ask-ai.js";
+import type { AskAiSlot } from "../../answer/runner.js";
 import { siteHostOf } from "../../conversation/site-host.js";
 import {
   type KbTabVersion,
@@ -52,7 +59,10 @@ import {
 import { createAskDaptyAsker } from "../ask-dapty/client.js";
 import {
   CASE_SYMPTOMS,
+  lastCaseOf,
   previousCaseRows,
+  rememberCase,
+  rememberCaseAskDapty,
   rememberCaseRows,
   runCase4x,
   runCase5x,
@@ -696,6 +706,8 @@ export interface ResponderSources {
     runContext: unknown,
     request: Page4xRequest,
   ) => Promise<Page4xRead | undefined>;
+  /** SE flow WP12: Ask AI anyway's model slots (A, then B); absent, the question gets "Not enough evidence". */
+  askAiSlotsOf?: () => Promise<readonly AskAiSlot[]>;
   /** SE flow WP11: Ask Dapty's outcome for a workflow case; `not_set_up` without a KB tenant. */
   askDaptyOf?: (
     version: AptyVersion,
@@ -1018,6 +1030,9 @@ export function createDiagnosisResponder(
 ): LocalResponder {
   const sources = { ...DEFAULT_SOURCES, ...overrides };
   return async (input, { runContext, runCheck }) => {
+    if (runCheck?.packId === ASK_AI_PACK) {
+      return askAiAnswer(sources, runContext);
+    }
     const requested = runCheck ? routeCheck(input, runCheck) : undefined;
     const lookup = requested ? undefined : routeLookup(input);
     if (lookup && sources.filesOf) {
@@ -1101,6 +1116,11 @@ export function createDiagnosisResponder(
       const card = dapty.cardsGateOpen
         ? await caseCard(input, version, sources, policy)
         : undefined;
+      rememberCaseAskDapty(conversationOf(runContext) ?? "", {
+        kind: dapty.kind,
+        ...(dapty.guidance ? { guidanceText: dapty.guidance.text } : {}),
+        hasCard: card !== undefined,
+      });
       return { askDapty: card ? { ...dapty, card } : dapty };
     };
     const checks = (push: (row: ChecklistRow) => void = () => {}) =>
@@ -1149,6 +1169,39 @@ export function createDiagnosisResponder(
       final,
       after,
     };
+  };
+}
+
+/**
+ * SE flow WP12: Ask AI anyway, from the conversation's last case. Streams
+ * "Asking <model>…", then the AI answer that passed the citation check, or
+ * "Not enough evidence".
+ */
+async function askAiAnswer(sources: ResponderSources, runContext: unknown) {
+  const pageUrl = await sources.pageUrlOf(runContext);
+  const channel = createRowChannel();
+  const last = lastCaseOf(conversationOf(runContext) ?? "");
+  const slots = (await sources.askAiSlotsOf?.().catch(() => [])) ?? [];
+  const final = askAiRun({
+    last,
+    slots,
+    push: (row) => channel.push(row),
+  })
+    .then((output) => ({
+      result: output,
+      transcript: askAiTranscript(output),
+    }))
+    .finally(() => channel.close());
+  return {
+    toolName: ASK_AI_TOOL,
+    params: { question: (last?.question ?? "").slice(0, 300) },
+    decision: {
+      route: "model",
+      ...tabVersionOf(pageUrl),
+      packs: [],
+    } satisfies TurnDecision,
+    progress: channel.rows,
+    final,
   };
 }
 
@@ -1296,6 +1349,7 @@ async function runCaseRoute(
     { ...caseRun, question: input.slice(0, 300) },
     policy,
   ) as CaseRunResult;
+  rememberCase(conversation, { question: input, caseRun: shownCase });
   const added = shownCase.issues.filter(
     (c) => !settled.result.verdict.causes.some((k) => k.ruleId === c.ruleId),
   );

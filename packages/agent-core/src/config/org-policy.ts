@@ -41,6 +41,8 @@ export interface OrgPolicy {
   askDapty?: AskDaptyPolicy;
   /** SE flow WP11 (D-DAPTY-WHEN): locks when a case run asks Ask Dapty. */
   askDaptyWhen?: AskDaptyWhen;
+  /** SE flow WP12: Ask AI anyway's first model (slot A); absent, only the Agent's own model is asked. */
+  modelA?: ModelAPolicy;
   preset?: OrgPolicyPreset;
   redactionFloor?: Exclude<RedactionModeSetting, "off">;
   allowCustomModels?: boolean;
@@ -113,8 +115,57 @@ const ASK_DAPTY_KEYS = [
   "applicationType",
 ] as const;
 
+/** SE flow WP12: an OpenAI or Azure OpenAI model the organization pays for, asked first. */
+export interface ModelAPolicy {
+  provider: "openai" | "azure";
+  /** The origin; required for Azure (its OpenAI-compatible v1 endpoint). */
+  host?: string;
+  model: string;
+  token: string;
+}
+
+export const MODEL_A_DEFAULT = "gpt-6-luna";
+const MODEL_A_KEYS = ["provider", "host", "model", "token"] as const;
+const MODEL_NAME = /^[A-Za-z0-9._:/-]{1,128}$/;
+
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The `modelA` entry, or why it is refused. */
+function parseModelA(
+  raw: unknown,
+): { modelA: ModelAPolicy } | { error: string } {
+  if (!isPlainObject(raw)) return { error: "modelA must be an object" };
+  for (const key of Object.keys(raw)) {
+    if (!(MODEL_A_KEYS as readonly string[]).includes(key)) {
+      return { error: `modelA.${key} is not a known key` };
+    }
+  }
+  const { provider, host, model = MODEL_A_DEFAULT, token } = raw;
+  if (provider !== "openai" && provider !== "azure") {
+    return { error: 'modelA.provider must be "openai" or "azure"' };
+  }
+  let origin: string | undefined;
+  if (host !== undefined) {
+    if (typeof host !== "string")
+      return { error: "modelA.host must be a string" };
+    const parsed = parseOrigin(host);
+    if ("error" in parsed) return { error: `modelA.host: ${parsed.error}` };
+    origin = parsed.origin;
+  }
+  if (provider === "azure" && !origin) {
+    return { error: "modelA.host is required for Azure" };
+  }
+  if (typeof model !== "string" || !MODEL_NAME.test(model)) {
+    return { error: "modelA.model must be a model name" };
+  }
+  if (typeof token !== "string" || token.trim() === "" || token.length > 4096) {
+    return { error: "modelA.token must be a non-empty string" };
+  }
+  return {
+    modelA: { provider, ...(origin ? { host: origin } : {}), model, token },
+  };
+}
 
 /**
  * The `askDapty` entry, or why it is refused. The UUIDs are checked here
@@ -553,6 +604,12 @@ export function parseOrgPolicy(
         const parsed = parseAskDapty(value);
         if ("error" in parsed) return fail(parsed.error);
         policy.askDapty = parsed.askDapty;
+        break;
+      }
+      case "modelA": {
+        const parsed = parseModelA(value);
+        if ("error" in parsed) return fail(parsed.error);
+        policy.modelA = parsed.modelA;
         break;
       }
       case "askDaptyWhen":

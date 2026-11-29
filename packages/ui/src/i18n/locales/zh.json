@@ -3418,5 +3418,32 @@
     "changed": "自上次检查后已更改",
     "notChecked": "未检查（{{count}}）",
     "recheck": "重新检查"
+  },
+  "askAi": {
+    "button": "仍然询问 AI",
+    "answerTitle": "AI 回答 · {{label}}",
+    "whyTitle": "回答依据",
+    "whyChecks": "使用的检查：{{checks}}",
+    "fellBack": "未使用 {{label}}：{{reason}}",
+    "notEnoughTitle": "证据不足",
+    "notEnoughBody": "没有模型回答通过引用检查。请自行检查以下内容：",
+    "nextCheck": "下一步：在受影响用户的页面上重新运行检查，或将案例发送给支持团队。",
+    "notOffered": "仅当案例未发现问题、Ask Dapty 放弃、出错或未设置且没有知识库卡片涵盖该问题时，才提供“仍然询问 AI”。",
+    "reason": {
+      "no_key": "未设置密钥",
+      "model_unavailable": "模型不可用",
+      "auth": "不被允许（密钥或策略）",
+      "rate_limited": "已限流",
+      "server": "服务失败",
+      "timeout": "超时",
+      "quality_failed": "其回答未通过引用检查"
+    },
+    "why": {
+      "uncited": "没有引用",
+      "unresolved": "其引用不在此案例中",
+      "ungrounded": "所引用的卡片没有这样说",
+      "contradicts": "与某项检查矛盾",
+      "other_version": "仅引用了另一版本的卡片"
+    }
   }
 }

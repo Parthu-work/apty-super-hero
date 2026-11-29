@@ -41,6 +41,7 @@ import {
   createAIProvider,
   isProviderConfigured,
 } from "../services/ai-provider";
+import { askAiSlots } from "../services/ask-ai-slots";
 import { caseRecorder } from "../services/cases";
 import type { Translate } from "../services/model-list";
 import { createOutboundFilters } from "./outbound-filters";
@@ -212,6 +213,7 @@ export function useLocalResponder(
         domHealthOf: tabDomHealthOf,
         modelAvailable: () => modelAvailableRef.current(),
         streamRows: true,
+        askAiSlotsOf: () => askAiSlots(),
       }),
       createFileFetchResponder(),
     ];
