@@ -25,6 +25,7 @@ branch `phase1-4x` (session C: WP9, the merges, WP10), started from
 | WP7 | `5f7c010`, `9089f78` | The live checklist: `ChecklistRow` (agent-core `case-run/rows`); a streamed `LocalAnswer` (`progress`, `final`, B1) the agent drains as `tool_call_progress`; the case recorder and the session keep only the final result; Context and Load rows from the case's replay; `@apty/ui` `ChecklistProgress` |
 | WP8 part 1, part 2 | `841c49a`, `dbda972` | 5.x Auto-trigger (`autotrigger-5x.ts`, AT5-01…05), Launch start step and Steps order gap (`steps-5x.ts`, LC5-01, ST5-01, ST5-02), added to the content check for S-AUTO and S-LAUNCH; the steps file `workflow-{id}.json` read for S-LAUNCH |
 | WP9 | `5467d0a` (`phase1-4x`) | 4.x check groups: `load-4x.ts` (LD4, Load / Widget and the G4-04 locale row, keeping the W4X rows), `flow-4x.ts` (FL4 list, launch and steps; AT4 auto-trigger and its history), `frames-4x.ts` (FR4), on a shared group shape (`check-group.ts`: `files(version, symptom)`, rows plus causes) and the page facts the 4.x player reads (`page-facts-4x.ts`); `groupsForVersion` (D6.2) |
+| Merges (session C) | `73959a7`, `4bd45c6` | `claude/blissful-cannon-g8o8bz` at `dbda972` (WP8 parts 1 and 2, session A) and `phase1-dapty` at `ef96442` (WP11, session B) merged into `phase1-4x`; conflicts were add/add only (`types.ts`, `card-layers.ts`, the review and STATUS tables), both sides kept |
 | WP3 | `90aee68` | The Apty Client is off by default (`aptyClientRecord`); the probed-CDN path and stored chats run on the case's replay; `inspect_extension_network` answers from `fetch_apty_file`; first-run, Options, Preflight and the settings card follow |
 
 ## 2. Test output
@@ -364,6 +365,18 @@ a row.
   R4-02 / F4-73, F4-82.
 - Manifest: `ruleIds` added for every Phase 1 4.x P4, F4, G4 and R4
   condition (67 lines, nothing else in the file changed).
+
+### Merges into `phase1-4x` (session C)
+
+- Session A's hand-off says WP8 is unfinished (items 2–5); session A's
+  session no longer exists, so session C finishes WP8 on `phase1-4x`.
+- One semantic conflict: WP11 reads `intake.symptoms` for every check
+  (`asksDaptyFor`), and WP8 part 2's responder test stubbed the intake as
+  `{ ready: true }`. Setup fix only: the stub now also has `symptoms: []`,
+  which keeps Ask Dapty out of that test as before; assertions unchanged.
+- After both merges: browser-runtime `diagnosis`, `ask-dapty` and
+  `case-run` 700/700, ui `i18n` 3/3, extension `check-result-card` 32/32;
+  type-check of browser-runtime and the extension.
 
 ## 3. Fail-then-pass proofs
 

@@ -1274,7 +1274,7 @@ describe("the user's file for S-AUTO (SE flow WP8)", () => {
     };
     const respond = createDiagnosisResponder({
       filesOf: async () => evidence,
-      intakeOf: async () => ({ ready: true }) as Intake,
+      intakeOf: async () => ({ ready: true, symptoms: [] }) as Intake,
       userFileOf,
     });
 
