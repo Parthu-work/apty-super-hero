@@ -21,6 +21,22 @@ export {
   type AptyVersion,
   httpFailure,
 } from "./apty/content-source.js";
+export type {
+  Intake,
+  IntakeField,
+  IntakeFieldState,
+  IntakeFrom,
+  IntakeIds,
+  IntakeIssue,
+} from "./apty/coverage/intake.js";
+export {
+  type CheckGroup,
+  GROUP_ORDER,
+  groupsFor,
+  PHASE1_SYMPTOMS,
+  type SymptomId,
+  USER_GROUPS,
+} from "./apty/coverage/symptoms.js";
 export { type AptyIdKind, idShapeIssue } from "./apty/ids.js";
 export type { RegexOutcome, RegexOutcomes } from "./apty/regex.js";
 export {

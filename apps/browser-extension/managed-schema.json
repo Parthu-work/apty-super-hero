@@ -42,6 +42,11 @@
       "type": "string",
       "enum": ["off", "optional"]
     },
+    "aptyAskFirst": {
+      "title": "Ask before reading Apty's files",
+      "description": "When true, the intake card always shows the tenant, application and environment a check will use, those read from the page included, and no Apty content file is requested until the SE presses Run checks. Sets the SE's own setting and locks it, either way. Absent: the SE chooses; off by default.",
+      "type": "boolean"
+    },
     "allowedModels": {
       "title": "Allowed model ids",
       "description": "Model ids the user may use. Absent: any model at an allowed origin.",

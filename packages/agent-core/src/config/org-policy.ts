@@ -35,6 +35,8 @@ export interface OrgPolicy {
    * screens are hidden; `optional`: the record is read first, as before.
    */
   aptyClientRecord?: "off" | "optional";
+  /** SE flow WP6 (D-ASKFIRST): sets the SE's `askFirst` setting and locks it. */
+  aptyAskFirst?: boolean;
   preset?: OrgPolicyPreset;
   redactionFloor?: Exclude<RedactionModeSetting, "off">;
   allowCustomModels?: boolean;
@@ -254,6 +256,7 @@ export function parseOrgPolicy(
         policy.kbToModel = value;
         break;
       case "kbToMcp":
+      case "aptyAskFirst":
       case "allowCustomModels":
       case "allowMcpBridge":
         if (typeof value !== "boolean") return fail(`${key} must be a boolean`);

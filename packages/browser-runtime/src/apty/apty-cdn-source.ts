@@ -77,6 +77,9 @@ const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 
 /** A path segment the Client would put in a URL as is: no separator or query in it, and not `.` or `..`. */
 const PATH_SAFE = /^(?!\.{1,2}$)[^/?#%\\\s]{1,256}$/;
+
+/** A value a content path can hold as one segment (a user or chat ID). */
+export const isPathSafe = (value: string): boolean => PATH_SAFE.test(value);
 /** A content file name as the Client names them (`segment.json`, `workflow-<id>.json`). */
 const FILE_NAME = /^[\w.-]{1,200}\.json$/;
 
@@ -95,7 +98,8 @@ export function newestChatId(list: unknown): string | undefined {
   return newest?.id;
 }
 
-function userIdentification(
+/** Where `app-data.json` says the page holds the user's ID; `apty-id` when the player uses its own. */
+export function userIdentification(
   appData: unknown,
 ): { source: PageUserSource; key: string } | "apty-id" {
   const config = isRec(appData) && isRec(appData.config) ? appData.config : {};

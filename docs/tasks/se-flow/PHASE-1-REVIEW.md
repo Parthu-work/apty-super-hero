@@ -18,7 +18,8 @@ Branch `claude/blissful-cannon-g8o8bz`, started from
 | WP2 follow-up | `5a727fe` | Tenant and page RegExps run only in the regex worker, 50 ms per match (owner decision); 4.x regex environment matching runs again, asking for IDs only on a timeout or no worker |
 | Security review fixes | `abf1b7f` | The review of `90aee68`..`5a727fe` (2026-11-29): no tenant or page pattern runs as a RegExp outside the worker any more; `.`/`..` refused as path IDs |
 | WP4 | `a9cf994` | Schema-drop mirrors (agent-core `apty/schema-mirror`), marked on every loaded file; SCH-01…SCH-04 rows in the content and element checks; parity table in `docs/development/schema-mirror-parity.md` |
-| WP5 | (this commit) | The 5.x rule engine and both segment evaluators in agent-core (`apty/rules`); a MAIN-world reader of only the keys the rules name; rules decided on the page before the content and widget checks, with ✓ / ✗ / ? rows and masked values |
+| WP5 | `29f23c6`, `fbd9737` | The 5.x rule engine and both segment evaluators in agent-core (`apty/rules`); a MAIN-world reader of only the keys the rules name; rules decided on the page before the content and widget checks, with ✓ / ✗ / ? rows and masked values |
+| WP6 | (this commit) | Symptoms and their check groups (agent-core `apty/coverage/symptoms`), `routeSymptoms` (S-WIDGET, S-LIST, S-AUTO, S-LAUNCH, S-STEP); the intake (`case-run/intake.ts`, `case-intake.ts`) asking only what is missing, in one card (`@apty/ui` `IntakeCard`), with the tenant-mismatch confirm and pinning; the D-ASKFIRST setting, lockable by the policy's `aptyAskFirst` |
 | WP3 | `90aee68` | The Apty Client is off by default (`aptyClientRecord`); the probed-CDN path and stored chats run on the case's replay; `inspect_extension_network` answers from `fetch_apty_file`; first-run, Options, Preflight and the settings card follow |
 
 ## 2. Test output
@@ -223,6 +224,40 @@ so a value under `token`, `session`, `auth` and the like is masked, and a
 cookie's value is never shown unless redaction is off (its length is). A
 test puts a token in localStorage and a cookie and checks neither reaches
 a row.
+
+### WP6
+
+- `npm run preflight`: green.
+- Router: each Phase 1 symptom from three phrasings, mixed phrasings giving
+  several, how-to and "investigate" giving none (`router.test.ts`, 74).
+  `routeSymptom`'s own tests are unchanged; the responder falls back to
+  `routeSymptoms` only for a message `routeSymptom` has no route for (S-AUTO,
+  S-LAUNCH wording).
+- Intake (`intake.test.ts`, 17): labelled 5.x UUIDs in three forms, a 4.x
+  key and numbers with the version, words not read as IDs; no question on a
+  page where Apty runs; ask-first waits for Run checks; tenant, environment
+  and version asked when the page cannot be read; a readable page with no
+  Apty (the Load group's answer) and the Client's record need no IDs;
+  version from the IDs' shape; only the environment asked when the tenant is
+  given; the version asked when the page runs both players; specific shape
+  issues (5.x UUID, 4.x number); the tenant-mismatch confirm (message,
+  pinned, once confirmed, confirmed by Run checks); the order card > message
+  > pinned > page; the user ID asked only for a user-dependent group when
+  the page gives none, with the copy step, and a value no path can hold
+  refused.
+- Responder (4 new): the card and no content read while not ready; a user
+  ID read from the page never shown or written out; Run checks passes the
+  card's values; no intake for a how-to, logs, a tooltip or Ask Dapty.
+- `IntakeCard` (5, axe on each state): page values marked and not sent back
+  unchanged; edited and message values sent; the missing user ID with the
+  copy step naming `{appId}-{envId}`; "An application ID is a UUID in 5.x."
+  tied to its field; the tenant confirm, open-the-page note and problem.
+- Settings: `aptyAskFirst` parsed strictly and locking `askFirst` either way;
+  the card's switch, disabled with "Set by your organization" when locked.
+- E2E `intake` 3/3 (new): a bare how-to makes zero content-host requests and
+  one model request; with `aptyAskFirst` the card shows the page's tenant
+  "from page" and the content host gets zero requests until Run checks, then
+  the check reads the files; with it off the same symptom runs with no card.
 
 ## 3. Fail-then-pass proofs
 
@@ -443,6 +478,23 @@ WP3 (the Client is off unless the policy says `optional`):
   `window` values are read in the page's main world without calling
   functions, getters or a page `toString`, but a page Proxy can still see
   the reads; only the keys the rules name are read.
+
+- WP6: the dev-mode User ID read (C-16) is WP17's; until then the intake
+  takes the user's ID from where `app-data.json`'s
+  `userIdentificationConfig` says the page holds it, and asks the SE (with
+  the copy step) when the player keeps its own Apty ID. For 4.x the page
+  user is left unknown, so it is not asked, until the 4.x user-history group
+  (WP9, WP10). A7's "Is this page logged in as the affected user?" comes
+  with the user-history rows that it labels. The pinned user ID is kept for
+  the case; the `users/{id}.json` rows that read it are WP10's. A bare
+  how-to still goes to the KB and the model: Ask Dapty answering it is
+  WP11's. The card lists the union of the symptoms' groups; the check run
+  is still the first route's pack until WP7's checklist runs groups. Item
+  resolution is the existing one (exact name, then ID, then part of the
+  name); "several matches, one question" exists for lookups (K28) and comes
+  to the content check with WP8. The 5.x player release (C-1) is not a card
+  field: it is asked through `resolve_apty_context` when the widget check
+  needs it, until WP17's dev-mode read.
 
 ## 8. Not run
 

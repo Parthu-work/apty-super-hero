@@ -1,4 +1,8 @@
-import { isLocalAnswer, KB_NO_CARD_INSTRUCTION } from "@apty/agent-core";
+import {
+  type Intake,
+  isLocalAnswer,
+  KB_NO_CARD_INSTRUCTION,
+} from "@apty/agent-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const EXT_ID = "abcdefghijklmnopabcdefghijklmnop";
@@ -42,6 +46,7 @@ import {
   served,
 } from "./diagnosis-test-utils";
 import {
+  CASE_INTAKE,
   createDiagnosisResponder,
   RUN_DIAGNOSIS,
   tabUrlOf,
@@ -901,5 +906,109 @@ describe("lookups from the content files (KB-RAG K27, E4)", () => {
       decision: { route: "file_fetch" },
     });
     expect(kbMatchesOf).not.toHaveBeenCalled();
+  });
+});
+
+describe("the intake (SE flow WP6)", () => {
+  const TENANT = "0f8fad5b-d9cb-469f-a165-70867728950e";
+  const waiting = (over: Partial<Intake> = {}): Intake => ({
+    symptoms: ["S-LIST"],
+    groups: ["Context", "Platform", "Load", "Widget", "Item"],
+    fields: [
+      { field: "version", value: "5.x", from: "page" },
+      { field: "tenantId", value: TENANT, from: "page" },
+      { field: "userId", value: "jane@example.com", from: "page" },
+    ],
+    missing: [],
+    openPage: false,
+    userCopyStep: false,
+    askFirst: true,
+    ready: false,
+    ...over,
+  });
+
+  it("returns the card, and reads no content file, while the intake is not ready", async () => {
+    const filesOf = vi.fn();
+    const intakeOf = vi.fn(async () => waiting());
+    const respond = createDiagnosisResponder({ filesOf, intakeOf });
+
+    const answer = await respond(
+      "workflow Onboarding is missing from the widget",
+      {
+        runContext: { conversationId: "s-in", tabId: 3 },
+      },
+    );
+
+    expect(intakeOf).toHaveBeenCalledWith(
+      { conversationId: "s-in", tabId: 3 },
+      {
+        message: "workflow Onboarding is missing from the widget",
+        symptoms: ["S-LIST"],
+      },
+    );
+    expect(answer?.toolName).toBe(CASE_INTAKE);
+    const result = answer?.result as {
+      intake: Intake;
+      runCheck: { packId: string; kind?: string };
+    };
+    expect(result.runCheck).toEqual({
+      packId: "content-not-visible",
+      kind: "workflow",
+    });
+    expect(filesOf).not.toHaveBeenCalled();
+    expect(mockSendMessage).not.toHaveBeenCalled();
+  });
+
+  it("never shows or writes out a user ID read from the page", async () => {
+    const respond = createDiagnosisResponder({
+      intakeOf: async () => waiting(),
+    });
+    const answer = await respond("workflow X is missing from the widget", {
+      runContext: { conversationId: "s-u", tabId: 3 },
+    });
+    expect(JSON.stringify(answer)).not.toContain("jane@example.com");
+    const user = (answer?.result as { intake: Intake }).intake.fields.find(
+      (field) => field.field === "userId",
+    );
+    expect(user).toEqual({ field: "userId", from: "page" });
+  });
+
+  it("passes the card's values on Run checks, and runs the check once ready", async () => {
+    const intakeOf = vi.fn(async () => waiting({ ready: true }));
+    const respond = createDiagnosisResponder({ intakeOf });
+    const given = { tenantId: TENANT };
+
+    const answer = await respond("workflow X is missing from the widget", {
+      runContext: { conversationId: "s-r", tabId: 3 },
+      runCheck: {
+        packId: "content-not-visible",
+        kind: "workflow",
+        context: given,
+      },
+    });
+
+    expect(intakeOf).toHaveBeenCalledWith(
+      { conversationId: "s-r", tabId: 3 },
+      expect.objectContaining({ given }),
+    );
+    expect(answer?.toolName).toBe(RUN_DIAGNOSIS);
+  });
+
+  it("asks no intake for a bare how-to, a non-workflow check or Ask Dapty", async () => {
+    const intakeOf = vi.fn(async () => waiting());
+    const respond = createDiagnosisResponder({ intakeOf });
+
+    await respond("How do I publish a workflow?", {});
+    await respond("any errors in the console?", { runContext: {} });
+    await respond("the tooltip on Save is not visible", { runContext: {} });
+    expect(intakeOf).not.toHaveBeenCalled();
+
+    await respond("the workflow does not start automatically", {
+      runContext: {},
+    });
+    expect(intakeOf).toHaveBeenLastCalledWith(
+      {},
+      expect.objectContaining({ symptoms: ["S-AUTO"] }),
+    );
   });
 });

@@ -92,6 +92,11 @@
       "label": "读取此页面的 Apty 已发布文件",
       "help": "检查会读取所需的内容文件（app-urls.json、app-data.json、workflow.json 等），并在页面包含用户 ID 时读取该用户已存储的 Ask Dapty 聊天，使用与 Apty 播放器相同的 GET 请求，从播放器自身的内容主机或贵组织策略添加的主机读取。不发送任何凭据，不写入任何内容，每个文件都会经过正文拒绝列表和脱敏处理。关闭：检查只读取页面网络捕获中显示的内容，并说明哪些内容未能读取。"
     },
+    "aptyAskFirst": {
+      "title": "读取 Apty 文件前先确认",
+      "label": "显示 ID 并等待“运行检查”",
+      "help": "对于症状，信息收集卡片始终显示检查将使用的租户、应用、环境和版本（包括从页面读取的），在您按下“运行检查”之前不会请求任何 Apty 内容文件。关闭时：直接使用页面显示的 ID，卡片只询问缺少的信息。"
+    },
     "languageHint": "选择您的首选语言",
     "themeHint": "选择您喜欢的主题",
     "privacyNotice": "不会收集任何分析或遥测数据。您的消息和工具结果只会发送给您在下方配置的 AI 服务商，使用您自己的 API 密钥。",
@@ -430,6 +435,7 @@
     "stop_investigation": "🛑 停止调查",
     "get_investigation_status": "📋 检查调查状态",
     "run_diagnosis": "可见性检查",
+    "case_intake": "运行检查之前",
     "search_kb": "知识库搜索"
   },
   "chatErrors": {
@@ -3190,5 +3196,46 @@
       "no": "已标记为不对。结案前可以更改。"
     },
     "noCase": "没有可标记的未结案例。"
+  },
+  "intake": {
+    "title": "运行检查之前",
+    "askFirst": "已开启“先确认”模式：在您按下“运行检查”之前不会读取任何 Apty 文件。",
+    "openPage": "请打开出现问题的页面后再问一次，或在下方填写 ID。",
+    "confirmTenant": "使用租户 {{tenant}} 而不是此页面的租户（{{page}}）？",
+    "needed": "（必填）",
+    "run": "运行检查",
+    "runOtherTenant": "使用此租户并运行检查",
+    "userCopyStep": "打开 chrome://extensions，然后打开 Apty Client 的 service worker，运行 chrome.storage.local.get()，并复制 {appId}-{envId} 对象下的 apty_player_local_storage_user_id 值。",
+    "field": {
+      "version": "Apty 版本",
+      "tenantId": "租户 ID",
+      "applicationId": "应用 ID",
+      "environmentId": "环境 ID",
+      "userId": "用户 ID"
+    },
+    "noun": {
+      "version": "版本",
+      "tenantId": "租户 ID",
+      "applicationId": "应用 ID",
+      "environmentId": "环境 ID",
+      "userId": "用户 ID"
+    },
+    "from": {
+      "page": "来自页面",
+      "pageUrl": "来自页面 URL",
+      "pageUser": "已在页面上找到",
+      "message": "来自您的消息",
+      "pinned": "已为此案例保留",
+      "given": "在此输入"
+    },
+    "placeholder": {
+      "page": "运行检查时根据页面 URL 匹配"
+    },
+    "issue": {
+      "uuid": "在 {{version}} 中，{{noun}}是 UUID。",
+      "key": "在 {{version}} 中，{{noun}}是由字母、数字、- 或 _ 组成的短键。",
+      "number": "在 {{version}} 中，{{noun}}是数字。",
+      "user": "用户 ID 不能包含 /、?、#、%、\\ 或空格。"
+    }
   }
 }

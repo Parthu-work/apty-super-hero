@@ -76,6 +76,7 @@ describe("parseOrgPolicy", () => {
       { aptyClientRecord: "on" },
       /aptyClientRecord must be "off" or "optional"/,
     ],
+    [{ aptyAskFirst: "yes" }, /aptyAskFirst must be a boolean/],
     [{ preset: [] }, /preset must be an object/],
     [{ preset: { aiColour: "red" } }, /preset.aiColour/],
     [{ preset: { aiHost: "http://ai.example.com" } }, /https/],

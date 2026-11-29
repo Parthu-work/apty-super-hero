@@ -1,0 +1,156 @@
+import type { Intake } from "@apty/agent-core";
+import { fireEvent, render, screen } from "@testing-library/react";
+import axe from "axe-core";
+import { describe, expect, it, vi } from "vitest";
+import { IntakeCard } from "./intake-card";
+
+const TENANT = "0f8fad5b-d9cb-469f-a165-70867728950e";
+const OTHER = "11111111-2222-4333-8444-555555555555";
+const ENV = "0e1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+
+const intakeOf = (over: Partial<Intake> = {}): Intake => ({
+  symptoms: ["S-AUTO"],
+  groups: ["Context", "Platform", "Load", "Item", "User history"],
+  fields: [
+    { field: "version", value: "5.x", from: "page" },
+    { field: "tenantId", value: TENANT, from: "page" },
+    { field: "applicationId", from: "page" },
+    { field: "environmentId", from: "page" },
+    { field: "userId" },
+  ],
+  missing: [],
+  openPage: false,
+  userCopyStep: false,
+  askFirst: true,
+  ready: false,
+  ...over,
+});
+
+/** The card is checked as rendered in the chat, which provides the page's landmarks. */
+const violations = async () =>
+  (
+    await axe.run(screen.getByTestId("intake-card"), {
+      resultTypes: ["violations"],
+    })
+  ).violations.map((v) => v.id);
+
+describe("IntakeCard", () => {
+  it("shows the page's values marked as such, and sends none of them unchanged", async () => {
+    const onRun = vi.fn();
+    render(<IntakeCard intake={intakeOf()} onRun={onRun} />);
+
+    expect(screen.getByLabelText("Tenant ID")).toHaveValue(TENANT);
+    expect(screen.getAllByText("from page")).toHaveLength(2);
+    expect(screen.getAllByText("from the page URL")).toHaveLength(2);
+    expect(screen.getByText(/no Apty file is read/)).toBeInTheDocument();
+    expect(await violations()).toEqual([]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Run checks" }));
+    expect(onRun).toHaveBeenCalledWith({});
+  });
+
+  it("sends what the SE changed, and a value that did not come from the page", () => {
+    const onRun = vi.fn();
+    render(
+      <IntakeCard
+        intake={intakeOf({
+          fields: [
+            { field: "version", value: "5.x", from: "page" },
+            { field: "tenantId", value: TENANT, from: "page" },
+            { field: "environmentId", value: ENV, from: "message" },
+          ],
+        })}
+        onRun={onRun}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText("Tenant ID"), {
+      target: { value: ` ${OTHER} ` },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Run checks" }));
+    expect(onRun).toHaveBeenCalledWith({
+      tenantId: OTHER,
+      environmentId: ENV,
+    });
+  });
+
+  it("asks for what is missing, with the copy step for the user ID, and waits until it is given", async () => {
+    const onRun = vi.fn();
+    render(
+      <IntakeCard
+        intake={intakeOf({
+          askFirst: false,
+          missing: ["userId"],
+          userCopyStep: true,
+        })}
+        onRun={onRun}
+      />,
+    );
+
+    const run = screen.getByRole("button", { name: "Run checks" });
+    expect(run).toBeDisabled();
+    expect(
+      screen.getByText(/apty_player_local_storage_user_id/),
+    ).toHaveTextContent("{appId}-{envId}");
+    fireEvent.change(screen.getByLabelText(/User ID/), {
+      target: { value: "u-42" },
+    });
+    expect(run).toBeEnabled();
+    fireEvent.click(run);
+    expect(onRun).toHaveBeenCalledWith({ userId: "u-42" });
+    expect(await violations()).toEqual([]);
+  });
+
+  it("says specifically why an ID cannot be used, tied to its field", async () => {
+    render(
+      <IntakeCard
+        intake={intakeOf({
+          fields: [
+            { field: "version", value: "5.x", from: "given" },
+            {
+              field: "applicationId",
+              value: "12",
+              from: "given",
+              issue: { kind: "shape", version: "5.x", expected: "uuid" },
+            },
+          ],
+        })}
+        onRun={vi.fn()}
+      />,
+    );
+
+    const input = screen.getByLabelText("Application ID");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAccessibleDescription(
+      "An application ID is a UUID in 5.x.",
+    );
+    expect(await violations()).toEqual([]);
+  });
+
+  it("asks before using a tenant other than the page's, and says to open the page", () => {
+    render(
+      <IntakeCard
+        intake={intakeOf({
+          askFirst: false,
+          openPage: true,
+          confirmTenant: { tenantId: OTHER, pageTenantId: TENANT },
+          problem: "No application in app-urls.json has that environment.",
+        })}
+        onRun={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        `Use tenant ${OTHER} instead of this page's tenant (${TENANT})?`,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Open the page where it fails/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("app-urls.json");
+    expect(
+      screen.getByRole("button", { name: "Use this tenant and run checks" }),
+    ).toBeEnabled();
+  });
+});

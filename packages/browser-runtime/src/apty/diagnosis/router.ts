@@ -11,6 +11,7 @@
  * investigate that only mentions the console or the network, or anything
  * else is left to the model.
  */
+import type { SymptomId } from "@apty/agent-core";
 import { LANGUAGE_CODES } from "./languages.js";
 import type { ContentKind } from "./types.js";
 
@@ -258,6 +259,83 @@ export function routeSymptom(message: string): Route | undefined {
     ...(query ? { query } : {}),
     ...(language ? { language } : {}),
   };
+}
+
+/** A workflow that should start by itself and does not (S-AUTO). */
+const AUTO_START =
+  /\bauto[- ]?(?:trigger|start|launch|play)(?:s|ed|ing)?\b|\bautomatically\b|\bby itself\b|\bon its own\b|\bpops? up\b/;
+/** It stopped, or never did: a negation, inside a word too ("doesn't"). */
+const NOT_HAPPENING =
+  /\bnot\b|n't\b|\bnever\b|\bno longer\b|\bstopped\b|\banymore\b/;
+/** A workflow that does not open when launched: the widget, a launcher, a link, Ask Dapty (S-LAUNCH). */
+const DOES_NOT_OPEN =
+  /\b(?:does(?:n't| not)|won't|will not|did(?:n't| not)|can't|cannot|can not|fails? to|never)\s+(?:open|launch|start|play|run|begin)\b|\bclick(?:ing|ed|s)?\b[^.?!]{0,40}\bnothing\b|\bnothing happens\b|\bpermalink\b/;
+/** A step that is stuck, broken, on the wrong element, ends early or takes the wrong branch (S-STEP). */
+const STEP_PROBLEM =
+  /\bstep\s*\d*\b[^.?!]{0,40}\b(?:stuck|broken|break|hangs?|freez|wrong (?:element|place|branch)|ends? (?:early|too soon)|skips?|jumps?|spinn)|\b(?:stuck|hangs?|ends? early|wrong branch)\b[^.?!]{0,30}\bstep\b/;
+
+/** The kind of item a route is about, as its symptom (WP6). */
+const KIND_SYMPTOM: Record<ContentKind, SymptomId> = {
+  workflow: "S-LIST",
+  tooltip: "S-TOOLTIP",
+  launcher: "S-LAUNCHER",
+  announcement: "S-ANNOUNCE",
+  validation: "S-VALIDATION",
+  checklist: "S-CHECKLIST",
+  knowledgeContent: "S-KC",
+};
+
+export interface SymptomRoute {
+  symptom: SymptomId;
+  route: Route;
+}
+
+/**
+ * Every symptom a message reports, ranked, each with the check it runs
+ * (SE flow WP6): an ambiguous message gives several, and the case runs the
+ * union of their groups. `routeSymptom` stays the single route the chat
+ * runs today.
+ */
+export function routeSymptoms(message: string): SymptomRoute[] {
+  const lower = message.toLowerCase();
+  if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return [];
+  const found: SymptomRoute[] = [];
+  const add = (symptom: SymptomId, route: Route) => {
+    if (!found.some((f) => f.symptom === symptom))
+      found.push({ symptom, route });
+  };
+  const kind = kindIn(lower);
+  const workflow = kind === "workflow" || (!kind && FAILS_AT_STEP.test(lower));
+  const query = itemName(message);
+  const workflowRoute: Route = {
+    packId: "content-not-visible",
+    kind: "workflow",
+    ...(query ? { query } : {}),
+  };
+  if (workflow && STEP_PROBLEM.test(lower))
+    add("S-STEP", elementRoute(message, "workflow"));
+  if (workflow && AUTO_START.test(lower) && NOT_HAPPENING.test(lower)) {
+    add("S-AUTO", workflowRoute);
+  }
+  if (workflow && DOES_NOT_OPEN.test(lower) && !AUTO_START.test(lower))
+    add("S-LAUNCH", workflowRoute);
+  const single = routeSymptom(message);
+  if (single) {
+    const symptom: SymptomId =
+      single.packId === "widget-not-visible"
+        ? "S-WIDGET"
+        : single.packId === "logs-and-errors"
+          ? "S-LOGS"
+          : single.packId === "page-readiness"
+            ? "S-PAGE"
+            : single.packId === "element-not-found"
+              ? single.kind === "workflow"
+                ? "S-STEP"
+                : KIND_SYMPTOM[single.kind]
+              : KIND_SYMPTOM[single.kind];
+    add(symptom, single);
+  }
+  return found;
 }
 
 function kindIn(lower: string): ContentKind | undefined {

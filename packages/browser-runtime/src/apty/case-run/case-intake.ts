@@ -1,0 +1,133 @@
+/**
+ * The intake for the conversation's case (SE flow WP6): it reads the bound
+ * tab, the settings, the policy and the case's pins, and when the checks can
+ * run, pins what the SE named. No content file is requested before the
+ * checks may run (D-ASKFIRST).
+ */
+import {
+  type Intake,
+  type IntakeIds,
+  type SymptomId,
+  USER_GROUPS,
+} from "@apty/agent-core";
+import { loadSettings } from "../../runtime/effective-settings.js";
+import { isPathSafe, userIdentification } from "../apty-cdn-source.js";
+import { policyClientRecord } from "../client-record.js";
+import { type AptyPageProbe, tabAptyPage } from "../probes/tab-page.js";
+import {
+  caseReplay,
+  confirmTenant,
+  pinContext,
+  pinnedContext,
+  pinnedUser,
+  pinUser,
+  tenantConfirmed,
+} from "../replay/case-replay.js";
+import { givenIdsOf, intakeFor, type PageUser } from "./intake.js";
+
+export interface CaseIntakeRequest {
+  conversationId: string | undefined;
+  tabId: number | undefined;
+  message: string;
+  symptoms: readonly SymptomId[];
+  /** The card's values, when the SE pressed Run checks. */
+  given?: IntakeIds;
+}
+
+async function probeTab(tabId: number | undefined) {
+  if (tabId === undefined) return undefined;
+  return tabAptyPage(tabId)
+    .probe()
+    .catch((): AptyPageProbe => ({ ok: false, reason: "not-readable" }));
+}
+
+/**
+ * 5.x: the user's ID as the page holds it where `app-data.json` says, or
+ * absent when the player keeps its own Apty ID (which only the Client can
+ * read). Unknown for 4.x and when the files cannot be read.
+ */
+async function pageUserOf(
+  conversationId: string | undefined,
+  tabId: number,
+): Promise<PageUser> {
+  const replay = caseReplay(conversationId, tabId);
+  const resolved = await replay.source.resolveContext({});
+  if (!resolved.ok || resolved.context.version !== "5.x") return undefined;
+  const appData = await replay.source.fetchFile(
+    resolved.context,
+    "app-data.json",
+  );
+  if (!appData.ok) return undefined;
+  const ident = userIdentification(appData.json);
+  if (ident === "apty-id") return "absent";
+  const value = await tabAptyPage(tabId)
+    .userValue(ident.source, ident.key)
+    .catch(() => undefined);
+  return value && isPathSafe(value) ? { value } : "absent";
+}
+
+export async function caseIntake(request: CaseIntakeRequest): Promise<Intake> {
+  const { conversationId, tabId, symptoms, given } = request;
+  const [page, settings, record] = await Promise.all([
+    probeTab(tabId),
+    loadSettings().catch(() => undefined),
+    policyClientRecord().catch(() => "off" as const),
+  ]);
+  const pageTenant = page?.ok ? page.config.tenantId : undefined;
+  const base = {
+    symptoms,
+    message: request.message,
+    page,
+    askFirst: settings?.askFirst === true,
+    clientRecord: record === "optional",
+    tenantConfirmed: tenantConfirmed(conversationId, pageTenant),
+    ...(pinnedContext(conversationId)
+      ? { pinned: pinnedContext(conversationId) }
+      : {}),
+    ...(pinnedUser(conversationId)
+      ? { pinnedUserId: pinnedUser(conversationId) }
+      : {}),
+    ...(given ? { given } : {}),
+  };
+  let intake = intakeFor(base);
+  const userField = intake.fields.find((field) => field.field === "userId");
+  if (
+    intake.ready &&
+    userField &&
+    !userField.value &&
+    tabId !== undefined &&
+    page?.ok &&
+    intake.groups.some((group) => USER_GROUPS.has(group))
+  ) {
+    const pageUser = await pageUserOf(conversationId, tabId).catch(
+      () => undefined,
+    );
+    intake = intakeFor({ ...base, ...(pageUser ? { pageUser } : {}) });
+  }
+  if (!intake.ready) return intake;
+
+  const ids = givenIdsOf(intake);
+  if (ids) {
+    const { userId, ...contentIds } = ids;
+    if (userId) pinUser(conversationId, userId);
+    if (
+      contentIds.tenantId ||
+      contentIds.applicationId ||
+      contentIds.environmentId
+    ) {
+      const resolved = await caseReplay(
+        conversationId,
+        tabId,
+      ).source.resolveContext(contentIds);
+      if (!resolved.ok) {
+        return { ...intake, problem: resolved.detail, ready: false };
+      }
+      pinContext(conversationId, resolved.context);
+    }
+  }
+  const pinnedTenant = pinnedContext(conversationId)?.tenantId;
+  if (pageTenant && pinnedTenant && pinnedTenant !== pageTenant) {
+    confirmTenant(conversationId, pageTenant);
+  }
+  return intake;
+}

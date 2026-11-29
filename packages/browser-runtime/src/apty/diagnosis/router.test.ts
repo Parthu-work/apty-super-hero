@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { routeSymptom } from "./router";
+import { routeSymptom, routeSymptoms } from "./router";
 
 describe("routeSymptom", () => {
   const routed: Array<[string, string, string | undefined]> = [
@@ -328,5 +328,73 @@ describe("routeSymptom", () => {
       expect(routeSymptom(message)).toEqual({ packId: "widget-not-visible" });
     }
     expect(routeSymptom("为什么这个工作流停止了？")).toBeUndefined();
+  });
+});
+
+describe("routeSymptoms (SE flow WP6)", () => {
+  const symptoms = (message: string) =>
+    routeSymptoms(message).map((r) => r.symptom);
+
+  it.each([
+    ["S-LIST", "My workflow 'Create a lead' is not visible in the widget"],
+    ["S-LIST", "the Create a lead workflow is missing from the widget list"],
+    ["S-LIST", "users can't find the workflow Export a report"],
+    ["S-AUTO", "the onboarding workflow doesn't start automatically anymore"],
+    ["S-AUTO", "my workflow no longer auto-triggers on the lead page"],
+    ["S-AUTO", "the workflow should pop up by itself but it never does"],
+    ["S-LAUNCH", "clicking the workflow in the widget does nothing"],
+    ["S-LAUNCH", "the workflow won't open from the launcher"],
+    ["S-LAUNCH", "our workflow permalink doesn't open the workflow"],
+    ["S-STEP", "the workflow is stuck on step 3"],
+    [
+      "S-STEP",
+      "step 2 of the Create a lead workflow points to the wrong element",
+    ],
+    ["S-STEP", "the workflow ends early at step 4"],
+    ["S-WIDGET", "the Apty widget is not appearing"],
+  ])("%s from: %s", (symptom, message) => {
+    expect(symptoms(message)[0]).toBe(symptom);
+  });
+
+  it("gives every symptom of a mixed message, each once", () => {
+    expect(
+      symptoms(
+        "the Create a lead workflow is not in the widget list and doesn't start automatically either",
+      ),
+    ).toEqual(expect.arrayContaining(["S-AUTO", "S-LIST"]));
+  });
+
+  it("routes S-AUTO and S-LAUNCH to the workflow's content check, with its name", () => {
+    expect(
+      routeSymptoms(
+        "the workflow 'Take a tour' won't open from the launcher",
+      )[0],
+    ).toEqual({
+      symptom: "S-LAUNCH",
+      route: {
+        packId: "content-not-visible",
+        kind: "workflow",
+        query: "Take a tour",
+      },
+    });
+  });
+
+  it("gives no route for a bare how-to, nor for a request to investigate", () => {
+    expect(
+      routeSymptoms("How do I configure a workflow to start automatically?"),
+    ).toEqual([]);
+    expect(routeSymptoms("investigate why the workflow does nothing")).toEqual(
+      [],
+    );
+  });
+
+  it("keeps routeSymptom's single route for the same messages", () => {
+    expect(
+      routeSymptoms(
+        "My workflow 'Create a lead' is not visible in the widget",
+      )[0]?.route,
+    ).toEqual(
+      routeSymptom("My workflow 'Create a lead' is not visible in the widget"),
+    );
   });
 });

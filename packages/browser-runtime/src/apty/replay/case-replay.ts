@@ -23,6 +23,10 @@ interface CaseReplay {
   pinned?: AptyContentContext;
   /** The 5.x player's release as the SE gave it for the case. */
   playerRelease?: string;
+  /** The affected user's ID as the SE gave it (SE flow WP6, O-5). */
+  userId?: string;
+  /** The page tenant the SE agreed to check another tenant from. */
+  tenantConfirmedFor?: string;
 }
 
 const UNSCOPED = "__unscoped__";
@@ -94,6 +98,33 @@ export function pinnedContext(
   conversationId: string | undefined,
 ): AptyContentContext | undefined {
   return cases.get(conversationId ?? UNSCOPED)?.pinned;
+}
+
+/** The affected user's ID the SE gave in the intake (SE flow WP6). */
+export function pinUser(conversationId: string | undefined, userId: string) {
+  caseReplay(conversationId).userId = userId;
+}
+
+export function pinnedUser(
+  conversationId: string | undefined,
+): string | undefined {
+  return cases.get(conversationId ?? UNSCOPED)?.userId;
+}
+
+/** The SE agreed to check the pinned tenant from a page that serves `pageTenantId`. */
+export function confirmTenant(
+  conversationId: string | undefined,
+  pageTenantId: string,
+): void {
+  caseReplay(conversationId).tenantConfirmedFor = pageTenantId;
+}
+
+export function tenantConfirmed(
+  conversationId: string | undefined,
+  pageTenantId: string | undefined,
+): boolean {
+  const confirmed = cases.get(conversationId ?? UNSCOPED)?.tenantConfirmedFor;
+  return confirmed !== undefined && confirmed === pageTenantId;
 }
 
 /** The 5.x player's release the SE gave (WP17 C-1: the one question, for Extension mode). */

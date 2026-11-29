@@ -1,0 +1,111 @@
+/**
+ * The symptoms an SE reports and the check groups each runs (SE flow WP6),
+ * in the canonical group order (AUDIT-CORRECTIONS C6). Every symptom also
+ * runs Context and the Platform group's cheap rows, which can block
+ * everything and read only what is already fetched.
+ */
+
+export type CheckGroup =
+  | "Context"
+  | "Platform"
+  | "Load"
+  | "Widget"
+  | "Item"
+  | "Audience"
+  | "Rules"
+  | "Auto-trigger"
+  | "Launch"
+  | "Steps"
+  | "Element"
+  | "Scripts"
+  | "User history"
+  | "Knowledge"
+  | "Not checked";
+
+export const GROUP_ORDER: readonly CheckGroup[] = [
+  "Context",
+  "Platform",
+  "Load",
+  "Widget",
+  "Item",
+  "Audience",
+  "Rules",
+  "Auto-trigger",
+  "Launch",
+  "Steps",
+  "Element",
+  "Scripts",
+  "User history",
+  "Knowledge",
+  "Not checked",
+];
+
+export type SymptomId =
+  | "S-WIDGET"
+  | "S-LIST"
+  | "S-AUTO"
+  | "S-LAUNCH"
+  | "S-STEP"
+  | "S-TOOLTIP"
+  | "S-LAUNCHER"
+  | "S-VALIDATION"
+  | "S-ANNOUNCE"
+  | "S-CHECKLIST"
+  | "S-KC"
+  | "S-LOCALE"
+  | "S-ONBOARD"
+  | "S-DAPTY"
+  | "S-LOGS"
+  | "S-PAGE"
+  | "S-SCRIPT"
+  | "S-SAVE"
+  | "S-REMIND"
+  | "S-LINK";
+
+/**
+ * WP6's table, in C6's names: "List", the checklist's items, onboarding
+ * and item texts are the Item group; "Steps file" and "Step play" are
+ * Steps; a launcher's target is Launch; validators are Element; schedule
+ * and recurrence are Audience.
+ */
+const OWN: Record<SymptomId, readonly CheckGroup[]> = {
+  "S-WIDGET": ["Load", "Widget"],
+  "S-LIST": ["Load", "Widget", "Item", "Audience", "Rules"],
+  "S-AUTO": ["Load", "Item", "Audience", "Rules", "Auto-trigger", "User history"],
+  "S-LAUNCH": ["Load", "Item", "Audience", "Rules", "Launch", "Steps"],
+  "S-STEP": ["Steps", "Element"],
+  "S-TOOLTIP": ["Load", "Item", "Audience", "Rules", "Element"],
+  "S-LAUNCHER": ["Load", "Item", "Audience", "Rules", "Element", "Launch"],
+  "S-VALIDATION": ["Load", "Item", "Audience", "Rules", "Element"],
+  "S-ANNOUNCE": ["Load", "Item", "Audience", "Rules", "User history"],
+  "S-CHECKLIST": ["Load", "Item", "User history"],
+  "S-KC": ["Load", "Item", "Audience", "Rules"],
+  "S-LOCALE": ["Load", "Item"],
+  "S-ONBOARD": ["Load", "Item"],
+  "S-DAPTY": ["Knowledge", "Item", "Launch"],
+  "S-LOGS": ["Load"],
+  "S-PAGE": ["Element"],
+  "S-SCRIPT": ["Load", "Scripts"],
+  "S-SAVE": ["Load", "User history"],
+  "S-REMIND": ["Load", "User history"],
+  "S-LINK": ["Load", "Item", "Launch"],
+};
+
+/** The symptoms Phase 1 runs in full (PHASE-1-WORKFLOWS WP6); the rest fall through to the existing checks. */
+export const PHASE1_SYMPTOMS: ReadonlySet<SymptomId> = new Set([
+  "S-WIDGET",
+  "S-LIST",
+  "S-AUTO",
+  "S-LAUNCH",
+  "S-STEP",
+]);
+
+/** The groups a set of symptoms runs: the union, in canonical order, always with Context and Platform. */
+export function groupsFor(symptoms: readonly SymptomId[]): CheckGroup[] {
+  const wanted = new Set<CheckGroup>(["Context", "Platform"]);
+  for (const symptom of symptoms) for (const group of OWN[symptom]) wanted.add(group);
+  return GROUP_ORDER.filter((g) => wanted.has(g));
+}
+
+/** Groups that read the user's own file, so they need the user's ID. */
+export const USER_GROUPS: ReadonlySet<CheckGroup> = new Set(["User history"]);

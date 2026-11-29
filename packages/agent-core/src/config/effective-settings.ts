@@ -106,6 +106,11 @@ export function effectiveSettings(
     (settings as Record<string, unknown>)[key] = value;
     locked.add(key);
   }
+  const askFirst = policyOf(state)?.aptyAskFirst;
+  if (askFirst !== undefined) {
+    settings.askFirst = askFirst;
+    locked.add("askFirst");
+  }
 
   const redactionFloor = floorOf(state, nonDemoPackLoaded);
   if (redactionFloor) {

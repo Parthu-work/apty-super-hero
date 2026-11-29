@@ -92,6 +92,11 @@
       "label": "Read Apty's published files for the page",
       "help": "The checks read the content files a check names (app-urls.json, app-data.json, workflow.json and the others) and, when the page holds the user's ID, the user's stored Ask Dapty chat, with the same GET requests the Apty player makes, from the player's own content host or one your organization's policy adds. No credentials are sent, nothing is written, and every file goes through the body deny list and redaction. Off: the checks read only what the page's network capture shows, and say what they could not read."
     },
+    "aptyAskFirst": {
+      "title": "Ask before reading Apty's files",
+      "label": "Show the IDs and wait for Run checks",
+      "help": "For a symptom, the intake card always shows the tenant, application, environment and version the checks will use, those read from the page included, and no Apty content file is requested until you press Run checks. Off: IDs the page shows are used at once, and the card asks only for what is missing."
+    },
     "languageHint": "Choose your preferred language",
     "themeHint": "Choose your preferred theme",
     "privacyNotice": "No analytics or telemetry are collected. Your messages and tool results go only to the AI provider you configure below, using your own API key.",
@@ -430,6 +435,7 @@
     "stop_investigation": "🛑 Stopping investigation",
     "get_investigation_status": "📋 Checking investigation status",
     "run_diagnosis": "Visibility check",
+    "case_intake": "Before the checks run",
     "search_kb": "Knowledge base search"
   },
   "chatErrors": {
@@ -3190,5 +3196,46 @@
       "no": "Marked wrong. You can change it until the case closes."
     },
     "noCase": "No open case to mark."
+  },
+  "intake": {
+    "title": "Before the checks run",
+    "askFirst": "Ask-first mode is on: no Apty file is read until you press Run checks.",
+    "openPage": "Open the page where it fails, then ask again, or give the IDs below.",
+    "confirmTenant": "Use tenant {{tenant}} instead of this page's tenant ({{page}})?",
+    "needed": "(needed)",
+    "run": "Run checks",
+    "runOtherTenant": "Use this tenant and run checks",
+    "userCopyStep": "Open chrome://extensions, then the Apty Client's service worker, then run chrome.storage.local.get() and copy the apty_player_local_storage_user_id value under the {appId}-{envId} object.",
+    "field": {
+      "version": "Apty version",
+      "tenantId": "Tenant ID",
+      "applicationId": "Application ID",
+      "environmentId": "Environment ID",
+      "userId": "User ID"
+    },
+    "noun": {
+      "version": "The version",
+      "tenantId": "A tenant ID",
+      "applicationId": "An application ID",
+      "environmentId": "An environment ID",
+      "userId": "A user ID"
+    },
+    "from": {
+      "page": "from page",
+      "pageUrl": "from the page URL",
+      "pageUser": "found on the page",
+      "message": "from your message",
+      "pinned": "kept for this case",
+      "given": "entered here"
+    },
+    "placeholder": {
+      "page": "Matched from the page URL when the checks run"
+    },
+    "issue": {
+      "uuid": "{{noun}} is a UUID in {{version}}.",
+      "key": "{{noun}} is a short key of letters, digits, - or _ in {{version}}.",
+      "number": "{{noun}} is a number in {{version}}.",
+      "user": "A user ID cannot hold /, ?, #, %, \\ or spaces."
+    }
   }
 }

@@ -65,6 +65,7 @@ import {
 import { SettingRow } from "../ui/setting-row";
 import { Switch } from "../ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
+import { AptyAskFirstCard } from "./apty-ask-first-card";
 import { AptyCdnCard } from "./apty-cdn-card";
 import { DataHandlingCard } from "./data-handling-card";
 import { KnowledgeBaseCard } from "./knowledge-base-card";
@@ -1986,6 +1987,11 @@ export function SettingsPage({
             <TabsContent value="connection" className="mt-0 space-y-4">
               {connectionContent}
               <AptyCdnCard settings={settings} onChange={saveGeneralSetting} />
+              <AptyAskFirstCard
+                settings={settings}
+                onChange={saveGeneralSetting}
+                locked={orgPolicy?.locked.has("askFirst") ?? false}
+              />
             </TabsContent>
           )}
         </div>

@@ -1,6 +1,6 @@
 /**
  * Tool-display dispatcher: gives `analyze_element_selectors`,
- * `run_diagnosis` and a `search_kb` result with cards dedicated visuals (see
+ * `run_diagnosis`, `case_intake` and a `search_kb` result with cards dedicated visuals (see
  * `selector-analysis-display.tsx`, `check-result-card.tsx` and
  * `kb-matches-card.tsx`) and every other tool the existing default
  * rendering. Only dispatches once the tool call has
@@ -12,6 +12,7 @@ import { DefaultToolDisplay } from "@apty/ui/components/chatbot";
 import type { ToolDisplaySlotProps } from "@apty/ui/types";
 import { OtherSiteFold } from "../cases/other-site-fold";
 import { CheckResultCard } from "./check-result-card";
+import { IntakeDisplay, isIntakeOutput } from "./intake-display";
 import { isKbMatches, KbMatchesCard } from "./kb-matches-card";
 import { isLookupResult, LookupCard } from "./lookup-card";
 import { evidenceIdOf, ResponseBodyViewer } from "./response-body-viewer";
@@ -41,6 +42,13 @@ function ToolDisplay(props: ToolDisplaySlotProps) {
     props.tool.state === "completed"
   ) {
     return <CheckResultCard {...props} />;
+  }
+  if (
+    props.tool.toolName === "case_intake" &&
+    props.tool.state === "completed" &&
+    isIntakeOutput(props.tool.output)
+  ) {
+    return <IntakeDisplay {...props} />;
   }
   if (
     props.tool.toolName === "lookup_content" &&

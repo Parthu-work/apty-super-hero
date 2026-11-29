@@ -70,6 +70,20 @@ describe("effectiveSettings", () => {
     ]);
   });
 
+  it("sets ask-first mode from the policy and locks it, either way (D-ASKFIRST)", () => {
+    for (const aptyAskFirst of [true, false]) {
+      const result = effectiveSettings(
+        { ...LOCAL, askFirst: !aptyAskFirst },
+        active({ aptyAskFirst }),
+      );
+      expect(result.settings.askFirst).toBe(aptyAskFirst);
+      expect(result.locked.has("askFirst")).toBe(true);
+    }
+    expect(effectiveSettings(LOCAL, active({})).locked.has("askFirst")).toBe(
+      false,
+    );
+  });
+
   it("raises redaction to Standard while a non-demo pack is loaded (D-SEC3)", () => {
     const result = effectiveSettings(LOCAL, NONE, { nonDemoPackLoaded: true });
     expect(result.settings.redactionMode).toBe("standard");

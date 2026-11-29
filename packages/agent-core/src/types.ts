@@ -4,6 +4,7 @@ import type {
   Agent as OpenAIAgent,
 } from "@openai/agents";
 import type { AiSdkModel } from "@openai/agents-extensions/ai-sdk";
+import type { IntakeIds } from "./apty/coverage/intake.js";
 import type { Context, ContextManager } from "./context/index.js";
 import type { KbFollowUp, TurnDecision } from "./kb/decision.js";
 import type { AgentError } from "./utils/errors.js";
@@ -168,6 +169,8 @@ export interface LocalDecision {
 export interface RunCheckRequest {
   packId: string;
   kind?: string;
+  /** SE flow WP6: the intake card's Run checks, with the IDs as the SE left them. */
+  context?: IntakeIds;
 }
 
 export type LocalResponder = (

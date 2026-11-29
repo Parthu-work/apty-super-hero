@@ -1,8 +1,12 @@
 import {
+  type Intake,
+  type IntakeIds,
   KB_NO_CARD_INSTRUCTION,
   type LocalResponder,
   namedFileVersion,
+  PHASE1_SYMPTOMS,
   packIdOf,
+  type SymptomId,
   siteKeyOf,
   type TabVersionSource,
   type TurnDecision,
@@ -31,11 +35,12 @@ import {
 import { getRedactionMode } from "../../runtime/redaction-mode.js";
 import { applyResultPrivacy } from "../../runtime/result-privacy.js";
 import { currentValuePolicy } from "../../runtime/value-policy.js";
+import { caseIntake } from "../case-run/case-intake.js";
 import { getAptyIntegrationConfig } from "../config.js";
 import type { DomHealthAuditOutcome } from "../dom-health.js";
 import { tabElementProbeOf } from "../element-probe.js";
 import { listObservedResources } from "../extension-network-inspector.js";
-import { readAptyFilesForTab, tabOf } from "./apty-files.js";
+import { conversationOf, readAptyFilesForTab, tabOf } from "./apty-files.js";
 import { checkForCard } from "./check-cards.js";
 import { diagnoseContentNotVisible, filesFor } from "./content-not-visible.js";
 import {
@@ -75,7 +80,12 @@ import {
 import { jsonOf, looks4x, playerVersionOf, records } from "./pack-kit.js";
 import { diagnosePageReadiness } from "./page-readiness.js";
 import { withRegexOutcomes } from "./regex-outcomes.js";
-import { type Route, routeCheck, routeSymptom } from "./router.js";
+import {
+  type Route,
+  routeCheck,
+  routeSymptom,
+  routeSymptoms,
+} from "./router.js";
 import { withRuleResults } from "./rule-results.js";
 import type {
   ClientEvidence,
@@ -556,6 +566,15 @@ export interface ResponderSources {
     clientExtensionId: string | undefined,
     names: readonly string[],
   ) => Promise<ClientEvidence>;
+  /** SE flow WP6: what a workflow or widget symptom needs before its checks run; absent runs them at once. */
+  intakeOf?: (
+    runContext: unknown,
+    request: {
+      message: string;
+      symptoms: readonly SymptomId[];
+      given?: IntakeIds;
+    },
+  ) => Promise<Intake>;
   /** rule.json decided on the tab's page (SE flow WP5); the evidence unchanged when the page cannot be read. */
   ruleResultsOf?: (
     runContext: unknown,
@@ -574,6 +593,12 @@ const DEFAULT_SOURCES: ResponderSources = {
   daptyOf: readDaptyForTab,
   daptyFilesOf: readDaptyFilesForTab,
   filesOf: readAptyFilesForTab,
+  intakeOf: (runContext, request) =>
+    caseIntake({
+      conversationId: conversationOf(runContext),
+      tabId: tabOf(runContext),
+      ...request,
+    }),
   ruleResultsOf: (runContext, evidence, pageUrl) =>
     withRuleResults(evidence, tabOf(runContext), pageUrl),
   kbMatchesOf: (input, options) => localKbMatches(input, undefined, options),
@@ -720,6 +745,94 @@ async function kbAnswer(
   };
 }
 
+/** @internal */
+export const CASE_INTAKE = "case_intake";
+
+/** The route's own symptom, for a check the SE asked for by button. */
+function symptomOfRoute(route: Route): SymptomId | undefined {
+  if (route.packId === "widget-not-visible") return "S-WIDGET";
+  if (!("kind" in route) || route.kind !== "workflow") return undefined;
+  return route.packId === "content-not-visible" ? "S-LIST" : "S-STEP";
+}
+
+/** The Phase 1 symptoms (widget and workflow) the message reports; only these take the intake. */
+function intakeSymptoms(input: string, route: CheckRoute): SymptomId[] {
+  if (route.packId === "dapty-conversation") return [];
+  const named = routeSymptoms(input)
+    .map((found) => found.symptom)
+    .filter((symptom) => PHASE1_SYMPTOMS.has(symptom));
+  if (named.length > 0) return named;
+  const own = symptomOfRoute(route);
+  return own ? [own] : [];
+}
+
+/**
+ * The card's text for the model and the case record: what is used and
+ * what is asked. The user's ID is never written out (AUDIT-CORRECTIONS A8).
+ */
+function intakeTranscript(intake: Intake): string {
+  const fields = intake.fields.map((field) => {
+    const value =
+      field.field === "userId" && field.value ? "(set)" : field.value;
+    return `${field.field}: ${value ?? "-"}${field.from ? ` (${field.from})` : ""}`;
+  });
+  return [
+    `Intake for ${intake.symptoms.join(", ")}; checks: ${intake.groups.join(", ")}.`,
+    ...fields,
+    intake.missing.length > 0 ? `Needs: ${intake.missing.join(", ")}.` : "",
+    intake.confirmTenant
+      ? "Asks to confirm a tenant other than the page's."
+      : "",
+    intake.problem ?? "",
+    intake.askFirst ? "Waits for Run checks (ask-first mode)." : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** A user ID read from the page is not shown: the card says it was found, and the SE may type another. */
+function shownIntake(intake: Intake): Intake {
+  return {
+    ...intake,
+    fields: intake.fields.map((field) =>
+      field.field === "userId" && field.from === "page" && field.value
+        ? { field: field.field, from: field.from }
+        : field,
+    ),
+  };
+}
+
+async function intakeAnswer(
+  input: string,
+  intake: Intake,
+  route: Route,
+  sources: ResponderSources,
+  runContext: unknown,
+) {
+  const pageUrl = await sources.pageUrlOf(runContext);
+  await getRedactionMode();
+  const policy = currentValuePolicy();
+  const runCheck = {
+    packId: route.packId,
+    ...("kind" in route ? { kind: route.kind } : {}),
+  };
+  return {
+    toolName: CASE_INTAKE,
+    params: applyResultPrivacy(
+      { symptoms: intake.symptoms, query: input.slice(0, 300) },
+      policy,
+    ) as { symptoms: SymptomId[]; query: string },
+    result: { intake: shownIntake(intake), runCheck },
+    transcript: intakeTranscript(intake),
+    decision: {
+      route: "check",
+      ...tabVersionOf(pageUrl),
+      packs: [],
+      checkPackId: route.packId,
+    } satisfies TurnDecision,
+  };
+}
+
 const LOOKUP_CONTENT = "lookup_content";
 
 /**
@@ -777,8 +890,19 @@ export function createDiagnosisResponder(
       requested ??
       (asksAboutDapty(input)
         ? { packId: "dapty-conversation" }
-        : routeSymptom(input));
+        : (routeSymptom(input) ?? routeSymptoms(input)[0]?.route));
     if (!route) return kbAnswer(input, sources, runContext);
+    const symptoms = intakeSymptoms(input, route);
+    if (symptoms.length > 0 && sources.intakeOf) {
+      const intake = await sources.intakeOf(runContext, {
+        message: input,
+        symptoms,
+        ...(runCheck?.context ? { given: runCheck.context } : {}),
+      });
+      if (!intake.ready) {
+        return intakeAnswer(input, intake, route as Route, sources, runContext);
+      }
+    }
     const trace =
       route.packId === "dapty-conversation" ? createDaptyTrace() : undefined;
     const clientExtensionId = await sources.clientExtensionId();
