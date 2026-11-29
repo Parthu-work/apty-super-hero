@@ -5916,7 +5916,7 @@
       "decidedBy": "P+R",
       "group": "Platform",
       "status": "inferred",
-      "ruleIds": [],
+      "ruleIds": ["LD5-C-8"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -5956,7 +5956,7 @@
       "decidedBy": "P",
       "group": "Platform",
       "status": "corrected",
-      "ruleIds": [],
+      "ruleIds": ["LD5-C-9"],
       "ranges": [
         {
           "repo": "apty-dap",

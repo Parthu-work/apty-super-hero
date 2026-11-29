@@ -211,3 +211,41 @@ export async function readIsolatedWorldInPage(): Promise<IsolatedWorldFacts> {
       : null,
   };
 }
+
+/**
+ * Whether the 5.x player is on the page and talking to it (WP17 C-8, C-9):
+ * its widget hosts (`<apty-widget>`, `createShadowDom(APTY_WIDGET_TAG)` in
+ * the player's `define-widget-content-script.tsx`), whether the Client's
+ * `window-script.js` loaded (the extension content script injects it first,
+ * `main-content-script/index.tsx:12-24`), and whether the page is in
+ * Injected mode, which needs no window-script. A full resource-timing
+ * buffer can hide the script, so it is reported.
+ */
+export interface PagePresence {
+  widgetHosts: number;
+  windowScript: boolean;
+  injected: boolean;
+  resourceBufferFull: boolean;
+}
+
+/** Runs in the page's main world. */
+export function readPresenceInPage(): PagePresence {
+  const entries = performance.getEntriesByType("resource");
+  const urls = [
+    ...entries.map((e) => e.name),
+    ...Array.from(
+      document.querySelectorAll("script[src]"),
+      (s) => s.getAttribute("src") ?? "",
+    ),
+  ];
+  return {
+    widgetHosts: document.querySelectorAll("apty-widget").length,
+    windowScript: urls.some((u) =>
+      /^chrome-extension:\/\/[a-p]{32}\/window-script\.js(?:[?#]|$)/.test(u),
+    ),
+    injected:
+      typeof (window as unknown as Record<string, unknown>)
+        .__APTY_PLAYER_CONFIG__ === "object",
+    resourceBufferFull: entries.length >= 250,
+  };
+}

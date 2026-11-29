@@ -836,6 +836,48 @@ From the review of `73aaa2b` before it was pushed:
 - E2E: replay-4x, visibility-check, replay-source, live-checklist, ask-ai:
   29/29.
 
+### WP17 part 2 (session C): C-8 and C-9, the player on the page
+
+- New MAIN-world reader `readPresenceInPage` (`probes/page-readers.ts`),
+  read through `presenceOnTab` (`probes/tab-page.ts`) and put on the
+  evidence as `presence` with the player release (`apty-files.ts`
+  `done`, 5.x only): the `<apty-widget>` hosts (`createShadowDom(APTY_WIDGET_TAG)`),
+  whether a `chrome-extension://…/window-script.js` resource or script
+  loaded, Injected mode (`__APTY_PLAYER_CONFIG__`), and whether the
+  resource-timing buffer is full (250 entries).
+- `load-5x.ts` `presenceRow`, gate `load-player-presence`:
+  - two or more hosts: ✗ `LD5-C-8` variant `two` ("two Client builds
+    inject", `wxt.config.ts:46-52`);
+  - Extension mode, no host and no window-script: ✗ `LD5-C-8` (site access
+    "on click", a policy, `file://`, or an update without a reload; those
+    causes are Chrome behaviour, NOT VERIFIED in code);
+  - a host but no window-script: ✗ `LD5-C-9` (window variables and the
+    external ID read `undefined`, `window-ipc.service.ts:27-33,105-134`).
+    `aptyAugmentation` is not used as a marker: the page sets it only when
+    it augments, so its absence proves nothing;
+  - full resource buffer with no script seen: "?" (`presenceUnsure`);
+  - Injected mode, or a pinned case (`fromReplay`: the tab is not the
+    user's page): no row.
+- Strings appended (en/zh), `CAUSE_TEXT` for LD5-C-8 (+`two`) and
+  LD5-C-9; manifest C-8 → `LD5-C-8`, C-9 → `LD5-C-9`.
+- Fail-then-pass: 2 of the new load-5x tests fail without `presenceRow`;
+  browser-runtime 2,761/2,761 with it. `done` still returns the same
+  evidence object when it adds nothing (7 apty-files tests rely on it).
+- No E2E page yet loads a widget without window-script; the E2E pages are
+  Injected mode, and the affected files were run for no regression.
+
+### Testing by hand (build, load, what needs a policy)
+
+- Build from `phase1-4x`: `pnpm install --frozen-lockfile`, then
+  `pnpm -r --if-present build`; load `apps/browser-extension/dist` with
+  **Load unpacked** in `chrome://extensions` (Developer mode on).
+- **Policy (corrected):** the content checks need no managed policy when
+  the page's Apty content host is Apty's own (`https://*.apty.ai` for 5.x,
+  `https://*.apty.io` for 4.x): `aptyCdnFallback` defaults to on and
+  `checkContentHost` allows those hosts. Only Ask Dapty (`askDapty`),
+  Model A (`modelA`) and content hosts outside Apty's domains
+  (`aptyContentOrigins`) need a policy.
+
 ## 3. Fail-then-pass proofs
 
 ### A1 + A2

@@ -16,8 +16,10 @@ import type { AptyVersion } from "@apty/agent-core";
 import {
   type IsolatedWorldFacts,
   type MainWorldFacts,
+  type PagePresence,
   readIsolatedWorldInPage,
   readMainWorldInPage,
+  readPresenceInPage,
 } from "./page-readers.js";
 import { type PlayerRelease, releaseFromPage } from "./player-release.js";
 
@@ -270,6 +272,13 @@ async function run<T>(
     args,
   });
   return first?.result as T | undefined;
+}
+
+/** The 5.x player's presence on the tab's top frame (C-8, C-9); undefined when the page cannot be read. */
+export async function presenceOnTab(
+  tabId: number,
+): Promise<PagePresence | undefined> {
+  return run(tabId, "MAIN", readPresenceInPage).catch(() => undefined);
 }
 
 /** The tab's top frame through `chrome.scripting`: one read per world. */

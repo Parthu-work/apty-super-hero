@@ -277,6 +277,20 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
       },
     },
   },
+  "LD5-C-8": {
+    summary: "checkPack.rule.LD5-C-8.summary",
+    fix: "checkPack.rule.LD5-C-8.fix",
+    variants: {
+      two: {
+        summary: "checkPack.rule.LD5-C-8-two.summary",
+        fix: "checkPack.rule.LD5-C-8-two.fix",
+      },
+    },
+  },
+  "LD5-C-9": {
+    summary: "checkPack.rule.LD5-C-9.summary",
+    fix: "checkPack.rule.LD5-C-9.fix",
+  },
   "LD5-C-1": {
     summary: "checkPack.rule.LD5-C-1.summary",
     fix: "checkPack.rule.LD5-C-1.fix",

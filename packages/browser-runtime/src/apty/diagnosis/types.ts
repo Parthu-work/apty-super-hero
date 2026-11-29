@@ -12,6 +12,7 @@ import type {
   rules,
 } from "@apty/agent-core";
 import type { AskDaptySummary } from "../ask-dapty/case.js";
+import type { PagePresence } from "../probes/page-readers.js";
 import type { DaptyEvidenceSummary } from "./dapty-evidence.js";
 
 export type ContentKind =
@@ -114,6 +115,8 @@ export interface ClientEvidence {
   replayVersion?: "4.x" | "5.x";
   /** The 5.x player's release (e.g. "5.4.1"), when the page or the SE gives it (WP17 C-1). */
   playerRelease?: string;
+  /** The 5.x player's presence on the tab (WP17 C-8, C-9), when the tab could be read. */
+  presence?: PagePresence;
   /** The version of the player the page shows, when its files could not be read (SE flow WP3). */
   pageVersion?: "4.x" | "5.x";
   /** The environment URL patterns run as RegExps in the regex worker for one page (`regex-outcomes.ts`). */
@@ -291,6 +294,7 @@ export type GateId =
   | "load-app-data"
   | "load-theme"
   | "load-player-version"
+  | "load-player-presence"
   | "load-locales"
   | "permalink"
   | "launcher"
@@ -513,6 +517,10 @@ export type GateReason =
   | "themeMissing"
   | "oldPlayerDropsFiles"
   | "oldPlayerVersionUnknown"
+  | "playerAbsent"
+  | "playerTwice"
+  | "windowScriptDead"
+  | "presenceUnsure"
   | "permalinkNotWorkflow"
   | "permalinkOther"
   | "permalinkOpens"

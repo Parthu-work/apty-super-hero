@@ -2091,6 +2091,7 @@
       "load-app-data": "应用设置",
       "load-theme": "默认主题",
       "load-player-version": "播放器版本",
+      "load-player-presence": "页面上的 Apty 播放器",
       "load-locales": "语言",
       "permalink": "链接",
       "launcher": "启动器",
@@ -2317,6 +2318,10 @@
       "themeMissing": "✗ 默认主题既不在 theme.json 中，也不是 Apty 内置主题：播放器停止",
       "oldPlayerDropsFiles": "✗ 播放器 {{release}} 拒绝整个 {{files}}：其中有旧播放器不认识的值",
       "oldPlayerVersionUnknown": "? {{files}} 需要 5.2.2 或更高版本的播放器；播放器版本未知",
+      "playerAbsent": "✗ 此页面没有运行 Apty 播放器：Client 的脚本没有加载",
+      "playerTwice": "✗ {{count}} 个 Apty 小部件：有两个 Client 版本在注入",
+      "windowScriptDead": "✗ 小部件在页面上，但 window-script.js 不在：窗口变量读取为 undefined",
+      "presenceUnsure": "? 页面的资源列表已满：无法判断 window-script.js 是否已加载",
       "permalinkNotWorkflow": "✗ 该链接不是工作流链接（类型 {{type}}）",
       "permalinkOther": "✗ 该链接指向另一个工作流，而不是“{{name}}”",
       "permalinkOpens": "该链接会打开“{{name}}”，不检查其细分和规则",
@@ -2662,6 +2667,18 @@
       "LD5-03-missing": {
         "summary": "application-locales.json 未发布，因此播放器没有语言并停止（“No language found”）。",
         "fix": "在 Admin 中检查应用的语言并重新发布。"
+      },
+      "LD5-C-8": {
+        "summary": "此页面没有运行 Apty 播放器：Apty Client 的脚本没有在此加载（站点访问为“点击时”、策略阻止、file:// 页面，或扩展更新后未重新加载）。",
+        "fix": "重新加载页面；如果仍然如此，请在 chrome://extensions 中检查 Apty Client 的站点访问（“在所有网站上”）并确认已启用。"
+      },
+      "LD5-C-8-two": {
+        "summary": "此页面有两个 Apty 小部件：有两个 Apty Client 版本注入到页面中。",
+        "fix": "在 chrome://extensions 中只保留一个 Apty Client 启用，然后重新加载页面。"
+      },
+      "LD5-C-9": {
+        "summary": "小部件在页面上，但 Client 的 window-script.js 不在，因此窗口变量规则失败，外部用户 ID 读取为 undefined（使用 Apty ID）。",
+        "fix": "重新加载页面。如果仍然如此，说明页面阻止了 Client 的窗口脚本；请将此案例报告给 Apty。"
       },
       "LD5-C-1": {
         "summary": "此页面运行播放器 {{release}}，它拒绝整个 {{files}}：其中包含 5.2.2 之前的播放器不认识的值（EVERY_TIME、CUSTOM_SCRIPT），因此这些文件中的所有内容都缺失。",

@@ -175,6 +175,93 @@ function playerVersionRow(
   );
 }
 
+/**
+ * C-8 and C-9: the player on the page. No widget host and no window-script
+ * in Extension mode means the Client's content scripts did not run here;
+ * two hosts mean two Client builds inject (`wxt.config.ts:46-52`); a
+ * widget without window-script means the player has fallen back for good
+ * to its isolated world, where page window variables read `undefined`
+ * (`messaging/window-ipc.service.ts:27-33,105-134`). With a full
+ * resource-timing buffer a missing script is not proof, so the row is "?".
+ */
+function presenceRow(
+  evidence: ClientEvidence,
+  gates: GateResult[],
+  causes: Cause[],
+) {
+  const p = evidence.presence;
+  // A pinned case replays another page's files: this tab proves nothing about it.
+  if (!p || evidence.fromReplay) return;
+  if (p.widgetHosts >= 2) {
+    const summary = `This page has ${p.widgetHosts} Apty widgets: two builds of the Apty Client inject into it (for example the store build and a dev build).`;
+    gates.push(
+      gate("load-player-presence", "fail", "LD5-C-8", "playerTwice", summary, {
+        count: String(p.widgetHosts),
+      }),
+    );
+    causes.push(
+      cause(
+        "LD5-C-8",
+        { variant: "two" },
+        summary,
+        "Keep one Apty Client enabled in chrome://extensions, then reload the page.",
+        [`<apty-widget> elements: ${p.widgetHosts}`],
+      ),
+    );
+    return;
+  }
+  if (p.injected || p.windowScript) return;
+  if (p.resourceBufferFull) {
+    gates.push(
+      gate(
+        "load-player-presence",
+        "unknown",
+        "LD5-C-8",
+        "presenceUnsure",
+        "The page's resource list is full, so whether the Client's window-script.js loaded cannot be told.",
+      ),
+    );
+    return;
+  }
+  if (p.widgetHosts === 0) {
+    const summary =
+      "No Apty player runs on this page: the Apty Client's scripts did not load here. Its site access may be \u201con click\u201d, a policy may block it, the page may be a file:// URL, or the extension was updated and the page not reloaded.";
+    gates.push(
+      gate("load-player-presence", "fail", "LD5-C-8", "playerAbsent", summary),
+    );
+    causes.push(
+      cause(
+        "LD5-C-8",
+        {},
+        summary,
+        "Reload the page; if it stays, check the Apty Client's site access in chrome://extensions (\u201cOn all sites\u201d) and that it is enabled.",
+        ["<apty-widget> elements: 0", "window-script.js: not loaded"],
+      ),
+    );
+    return;
+  }
+  const summary =
+    "The widget is on the page but the Client's window-script.js is not, so the player reads page window variables and the external user ID as undefined: window-variable rules fail and the Apty ID is used.";
+  gates.push(
+    gate(
+      "load-player-presence",
+      "fail",
+      "LD5-C-9",
+      "windowScriptDead",
+      summary,
+    ),
+  );
+  causes.push(
+    cause(
+      "LD5-C-9",
+      {},
+      summary,
+      "Reload the page. If it stays, the page blocks the Client's window script; report it to Apty with this case.",
+      ["<apty-widget> elements: 1", "window-script.js: not loaded"],
+    ),
+  );
+}
+
 /** The Load rows for a 5.x application, with their causes. */
 export function loadGroup5x(evidence: ClientEvidence): Group5x {
   const gates: GateResult[] = [];
@@ -334,6 +421,7 @@ export function loadGroup5x(evidence: ClientEvidence): Group5x {
       );
     }
   }
+  presenceRow(evidence, gates, causes);
   playerVersionRow(evidence, gates, causes);
   return { gates, causes };
 }

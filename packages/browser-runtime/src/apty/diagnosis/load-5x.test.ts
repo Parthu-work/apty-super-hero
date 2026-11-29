@@ -219,3 +219,69 @@ describe("C-1: players before 5.2.2 (WP17)", () => {
     ]).toEqual([true, true, false, false, true, undefined]);
   });
 });
+
+describe("C-8 and C-9: the player on the page (WP17)", () => {
+  const at = (presence: Partial<NonNullable<ClientEvidence["presence"]>>) =>
+    loadGroup5x({
+      ...evidence(),
+      presence: {
+        widgetHosts: 1,
+        windowScript: true,
+        injected: false,
+        resourceBufferFull: false,
+        ...presence,
+      },
+    });
+
+  it("passes silently when the widget and window-script are there, or the page is in Injected mode", () => {
+    expect(at({}).gates).toEqual([]);
+    expect(
+      at({ widgetHosts: 1, windowScript: false, injected: true }).gates,
+    ).toEqual([]);
+    expect(
+      loadGroup5x({
+        ...evidence(),
+        fromReplay: true,
+        presence: {
+          widgetHosts: 0,
+          windowScript: false,
+          injected: false,
+          resourceBufferFull: false,
+        },
+      }).gates,
+    ).toEqual([]);
+  });
+
+  it("C-8: no player at all, or two Client builds", () => {
+    expect(at({ widgetHosts: 0, windowScript: false })).toMatchObject({
+      gates: [
+        {
+          id: "load-player-presence",
+          status: "fail",
+          ruleId: "LD5-C-8",
+          reason: "playerAbsent",
+        },
+      ],
+      causes: [{ ruleId: "LD5-C-8", params: {} }],
+    });
+    expect(at({ widgetHosts: 2 })).toMatchObject({
+      gates: [{ reason: "playerTwice", params: { count: "2" } }],
+      causes: [{ ruleId: "LD5-C-8", params: { variant: "two" } }],
+    });
+  });
+
+  it("C-9: the widget without window-script; open when the resource list is full", () => {
+    expect(at({ windowScript: false })).toMatchObject({
+      gates: [
+        { status: "fail", ruleId: "LD5-C-9", reason: "windowScriptDead" },
+      ],
+      causes: [{ ruleId: "LD5-C-9" }],
+    });
+    expect(at({ windowScript: false, resourceBufferFull: true })).toMatchObject(
+      {
+        gates: [{ status: "unknown", reason: "presenceUnsure" }],
+        causes: [],
+      },
+    );
+  });
+});
