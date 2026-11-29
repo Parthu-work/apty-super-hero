@@ -22,6 +22,11 @@ export interface AptyFileSpec {
   purpose: string;
   /** The extra IDs its path needs. */
   needs?: ReadonlyArray<"userId" | "workflowId" | "chatId" | "localeCode">;
+  /**
+   * `text`: a script or style sheet, kept as its raw text for the checks on
+   * the device; never parsed as JSON, never shown or sent to a model (A8).
+   */
+  body?: "text";
 }
 
 export interface AptyContentContext {

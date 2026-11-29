@@ -9,7 +9,7 @@ import {
 } from "../network-resource-groups.js";
 import { peerFailureMessage } from "../peers.js";
 import { isNotFoundBody } from "../replay/content-source.js";
-import { resourceNameFor } from "../resource-body-utils.js";
+import { matchingDenyEntry, resourceNameFor } from "../resource-body-utils.js";
 import {
   ConfiguredServiceWorkerDiagnosticsProvider,
   LIST_RESOURCES_MESSAGE,
@@ -82,6 +82,49 @@ function toLoadedFile(
     return { ...base, status: "empty", json };
   }
   return { ...base, status: "ok", json };
+}
+
+/** A script or style sheet the player reads as text. */
+const TEXT_FILE = /\.(js|css)$/;
+/** The most of a script kept on the device for its checks. */
+const MAX_TEXT_CHARS = 512 * 1024;
+
+/**
+ * A script or style sheet with its raw text: not redacted, because the
+ * checks parse it, and so never shown or sent to a model (A8). The deny list
+ * still applies, and the host's JSON not-found page reads as not published.
+ */
+async function toTextFile(
+  name: string,
+  resource: AptyObservedResource,
+  provider: Pick<ResourceSource, "getResourceBody">,
+  denyList: readonly string[],
+): Promise<LoadedFile> {
+  const base = { name, httpStatus: resource.status };
+  if (resource.failed) return { ...base, status: "failed" };
+  if (resource.status === undefined) return { ...base, status: "pending" };
+  const deniedBy = matchingDenyEntry(resource.url ?? "", denyList);
+  if (deniedBy !== null) {
+    return { ...base, status: "body_denied", detail: deniedBy };
+  }
+  if (resource.status >= 400) return { ...base, status: "http_error" };
+  const fetched = await provider.getResourceBody(resource.requestId);
+  if (!fetched.found || fetched.body === undefined || fetched.base64Encoded) {
+    return { ...base, status: "body_unavailable" };
+  }
+  const text = fetched.body;
+  try {
+    if (isNotFoundBody(JSON.parse(text))) {
+      return { ...base, httpStatus: 404, status: "http_error" };
+    }
+  } catch {
+    // Not JSON: the script itself.
+  }
+  if (text.length > MAX_TEXT_CHARS)
+    return { ...base, status: "too_large_to_redact" };
+  return text.trim() === ""
+    ? { ...base, status: "empty", text }
+    : { ...base, status: "ok", text };
 }
 
 /**
@@ -215,11 +258,13 @@ export async function loadEvidenceFrom(
     for (const [index, candidate] of bodyCandidates(newestFirst).entries()) {
       const resource = byId.get(candidate.requestId);
       if (!resource) continue;
-      const loaded = toLoadedFile(
-        name,
-        resource,
-        await readResourceBody(provider, resource, denyList),
-      );
+      const loaded = TEXT_FILE.test(name)
+        ? await toTextFile(name, resource, provider, denyList)
+        : toLoadedFile(
+            name,
+            resource,
+            await readResourceBody(provider, resource, denyList),
+          );
       if (index === 0 || settled(loaded)) chosen = loaded;
       if (settled(loaded)) break;
     }

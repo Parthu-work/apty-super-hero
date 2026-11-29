@@ -252,6 +252,24 @@ export async function fetchAptyFileFor(
     { fresh },
   );
   if (!result.ok) return failureOut(result);
+  if (/\.(js|css)$/.test(result.path)) {
+    // A customer's script or style sheet: the checks read it on the device;
+    // its text is never shown or sent to a model (AUDIT-CORRECTIONS A8).
+    return {
+      ok: true,
+      file,
+      source: "published file, fetched by the Agent",
+      httpStatus: result.httpStatus,
+      fetchedAt: new Date(result.fetchedAt).toISOString(),
+      fromCache: result.fromCache,
+      ...describe(found.context),
+      response: {
+        characters: result.text.length,
+        empty: result.text.trim() === "",
+        note: "A customer script or style sheet: its text is not shown or sent; the checks read it on the device.",
+      },
+    };
+  }
   const evidence = recordEvidence({
     conversationId: run?.conversationId,
     source: "network",

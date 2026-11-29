@@ -141,6 +141,50 @@ describe("fetch_apty_file", () => {
     expect(requested.filter((p) => p.endsWith("segment.json"))).toHaveLength(1);
   });
 
+  it("never returns or keeps a customer script's text (A8)", async () => {
+    const SECRET = "var apiToken = 'tok_live_123'; window.__ran = true;";
+    setReplaySourceFactoryForTests((deps) => {
+      const real = createReplaySource({
+        ...deps,
+        page: {
+          probe: async () => ({ ok: false, reason: "no-apty" }),
+          userValue: async () => undefined,
+        },
+        policyOrigins: async () => [CDN],
+        fetchImpl: (async () =>
+          new Response("{}", { status: 404 })) as unknown as typeof fetch,
+      });
+      return {
+        ...real,
+        fetchFile: async (context, file, ...rest) =>
+          file === "segment-js.js"
+            ? {
+                ok: true,
+                file,
+                path: "tenant-k/app-7/env-1/segment-js.js",
+                httpStatus: 200,
+                text: SECRET,
+                json: undefined,
+                fetchedAt: 1_000,
+                fromCache: false,
+              }
+            : real.fetchFile(context, file, ...rest),
+      };
+    });
+    await call(resolveAptyContextTool, IDS, "case-js");
+    const result = await call(
+      fetchAptyFileTool,
+      { file: "segment-js.js" },
+      "case-js",
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      response: { characters: SECRET.length, empty: false },
+    });
+    expect(JSON.stringify(result)).not.toContain("tok_live_123");
+    expect(JSON.stringify(result)).not.toContain("evidenceId");
+  });
+
   it("names the failure: not published, unknown file, or no context", async () => {
     expect(
       await call(fetchAptyFileTool, { file: "tooltip.json" }),

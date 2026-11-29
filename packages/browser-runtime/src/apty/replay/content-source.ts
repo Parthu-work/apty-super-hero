@@ -339,6 +339,48 @@ export function createReplaySource({
     return started;
   }
 
+  /**
+   * A script or style sheet: its raw text, kept for the checks on the device
+   * and never shown or sent to a model (A8). The host's JSON not-found page
+   * still reads as not published.
+   */
+  function textResult(
+    file: string,
+    path: string,
+    httpStatus: number,
+    raw: string,
+    key: string,
+  ): AptyFileResult {
+    let notFound = false;
+    try {
+      notFound = isNotFoundBody(JSON.parse(raw));
+    } catch {
+      // Not JSON: the script itself.
+    }
+    if (notFound) {
+      const failed = fail(
+        file,
+        "not_published",
+        "The content host answered with its not-found page: nothing is published at this path.",
+        { path, httpStatus },
+      );
+      unpublished.set(key, failed);
+      return failed;
+    }
+    const result = {
+      ok: true as const,
+      file,
+      path,
+      httpStatus,
+      text: raw,
+      json: undefined,
+      fetchedAt: now(),
+      fromCache: false,
+    };
+    cache.set(key, { result });
+    return result;
+  }
+
   async function fetchFileOnce(
     context: AptyContentContext,
     file: string,
@@ -423,6 +465,8 @@ export function createReplaySource({
     } finally {
       call.end();
     }
+    if (spec.body === "text")
+      return textResult(file, path, response.status, raw, key);
     const read = await readResourceBody(
       {
         getResourceBody: async () => ({

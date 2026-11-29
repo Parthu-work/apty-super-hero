@@ -1,0 +1,150 @@
+/**
+ * D-01 / SCR-13 confirmed (owner, 2026-11-29): a 4.x page in Extension mode
+ * whose CSP (a <meta> tag here) allows neither unsafe-eval nor inline
+ * scripts, with no <letznav-app-player> on it and a published, non-empty
+ * segment-js.js. The Agent reads segment-js.js as text and never runs it:
+ * window.__ran, which the script would set, stays undefined, and the case
+ * shows the freeze as an issue.
+ */
+import assert from "node:assert/strict";
+import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { after, before, describe, it } from "node:test";
+import {
+  launchBrowser,
+  openSidePanel,
+  ROOT,
+  sendChat,
+  startMockModel,
+  startPageServer,
+  startServer,
+  tempDir,
+} from "./harness.mjs";
+import { ensurePolicyBuild, setTestPolicy } from "./policy-build.mjs";
+
+const FIXTURES = join(
+  ROOT,
+  "packages/browser-runtime/src/apty/diagnosis/fixtures/content-4x",
+);
+const TENANT = "yA87eWGa";
+const APP = "301";
+const ENV = "1";
+const SEGMENT_JS =
+  "window.__ran = true;\nwindow.segmentData = { role: 'sales' };";
+const FREEZE =
+  /The 4\.x player shows nothing until segment-js\.js replies, and it never will: the page's CSP blocks unsafe-eval/;
+
+let browser;
+let model;
+let site;
+let cdn;
+const served = [];
+
+const fixture = (name) => readFileSync(join(FIXTURES, name), "utf8");
+
+function fakeClient(contentURL) {
+  const dir = join(tempDir("apty-e2e-fake-4x-segjs-"), "client");
+  cpSync(join(ROOT, "tooling/e2e/fixtures/fake-4x-extension-client"), dir, {
+    recursive: true,
+  });
+  writeFileSync(
+    join(dir, "config.json"),
+    JSON.stringify({
+      contentURL,
+      tenantKey: TENANT,
+      regExpUrlFlag: false,
+      isSelfHosted: false,
+    }),
+  );
+  return dir;
+}
+
+before(async () => {
+  model = await startMockModel();
+  site = await startPageServer({
+    "/crm/app.html": `<!doctype html><meta http-equiv="Content-Security-Policy" content="script-src 'self'"><title>CRM</title><h1>Accounts</h1>`,
+  });
+  const pageOrigin = site.origin.replace("127.0.0.1", "localhost");
+  const tenant = `/tenant-${TENANT}`;
+  const app = `${tenant}/app-${APP}`;
+  const appUrls = JSON.parse(fixture("app-urls.json"));
+  appUrls[0].environments["1"].url = `${pageOrigin}/crm/*`;
+  const routes = {
+    [`${tenant}/content-config.json`]: JSON.stringify({ latest: 100 }),
+    [`${tenant}/app-urls.json`]: JSON.stringify(appUrls),
+    [`${tenant}/feature-flag.json`]: fixture("feature-flag.json"),
+    [`${app}/content-config.json`]: JSON.stringify({ latest: 300 }),
+    [`${app}/app-data.json`]: fixture("app-data.json"),
+    [`${app}/segments.json`]: fixture("segments.json"),
+    [`${app}/rules.json`]: fixture("rules.json"),
+    [`${app}/env-${ENV}/flow.json`]: fixture("flow.json"),
+  };
+  cdn = await startServer((req, res) => {
+    const url = new URL(req.url, "http://x");
+    served.push(url.pathname);
+    if (url.pathname === `${app}/env-${ENV}/segment-js.js`) {
+      res.writeHead(200, { "content-type": "application/javascript" });
+      res.end(SEGMENT_JS);
+      return;
+    }
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(
+      routes[url.pathname] ??
+        JSON.stringify({ message: "No data found", status: 404 }),
+    );
+  });
+  browser = await launchBrowser({
+    extensionDir: ensurePolicyBuild(),
+    extraExtensions: [fakeClient(cdn.origin)],
+  });
+  await setTestPolicy(browser, { aptyContentOrigins: [cdn.origin] });
+});
+
+after(async () => {
+  await browser?.close();
+  model?.close();
+  site?.close();
+  cdn?.close();
+});
+
+describe("D-01: segment-js.js read, never run (4.x)", () => {
+  it("confirms the freeze from the CSP and the published script, and window.__ran stays undefined", async () => {
+    const app = await browser.context.newPage();
+    const url = new URL(`${site.origin}/crm/app.html`);
+    url.hostname = "localhost";
+    await app.goto(url.href);
+    await app.waitForFunction(() =>
+      Array.from(document.scripts).some((s) =>
+        s.src.endsWith("/window.var.js"),
+      ),
+    );
+    const panel = await openSidePanel(browser, model, app);
+    const before = model.requests.length;
+
+    // A missing flow runs as a case, whose Load group holds D-01.
+    await sendChat(
+      panel,
+      "My workflow 'Close a deal' is not visible in the widget",
+    );
+    await panel.getByText(FREEZE).first().waitFor({ timeout: 30_000 });
+    await panel
+      .getByText("segment-js.js: published, not empty")
+      .first()
+      .waitFor();
+
+    assert.ok(
+      served.some((p) => p.endsWith("/segment-js.js")),
+      "segment-js.js was read",
+    );
+    assert.equal(
+      await app.evaluate(() => window.__ran),
+      undefined,
+      "the script never ran",
+    );
+    const text = await panel.locator("body").innerText();
+    assert.ok(!text.includes("segmentData"), "the script's text is not shown");
+    assert.equal(model.requests.length, before, "no model request");
+    await panel.close();
+    await app.close();
+  });
+});

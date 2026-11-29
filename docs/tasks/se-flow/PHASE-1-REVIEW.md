@@ -1325,6 +1325,37 @@ W5-40, W5-43…46, W5-49…51, W5-66, W5-67, K5-07).
   the injected storage iframe, the widget click cancelling a run, balloon
   visibility, resume, W5-68.
 
+## Session A on `phase1-4x` (2026-11-29)
+
+### Step 1: `segment-js.js`, `custom-js.js`, `custom-css.css` read as text
+
+- `replay/catalogue.ts`: the three 4.x files at environment scope, marked
+  `body: "text"` (`AptyFileSpec.body`, add-only in agent-core), as the
+  4.x player reads them (`getSegmentJS`, `getCustomJS`, `getCustomCSS`,
+  empty-string default; apty-assist @bbb4cbc `player3.0/src/api/backend.ts:302-320`).
+- `replay/content-source.ts` `textResult`: no JSON parse or JSON
+  redaction; the host's JSON not-found page still reads as not published.
+  `loader.ts` `toTextFile`: the raw text on `LoadedFile.text` (add-only),
+  the deny list applied, capped at 512 KB; never shown or sent (A8):
+  `fetch_apty_file` answers a script's size only and keeps no evidence body.
+- `load-4x.ts`: `segment-js.js` in the 4.x Load files; `freezeFinding`
+  passes `{ status: "ok", source }`, so D-01 / SCR-13 is confirmed when the
+  page CSP blocks it and the script is published and not empty.
+- Tests: `load-4x` (confirmed with the text; empty stays a candidate),
+  `content-source` (raw text kept; not-found page), `apty-content` (the
+  tool never returns or keeps a script's text). browser-runtime 2778/2778.
+- E2E `segment-js-freeze` (new): a 4.x Extension page with a `<meta>` CSP
+  `script-src 'self'`, no `<letznav-app-player>`, and a published
+  `segment-js.js` setting `window.__ran`: the case shows the freeze as an
+  issue with "segment-js.js: published, not empty", `window.__ran` stays
+  undefined, the script's text is not shown, no model request. With
+  replay-4x, four-x-evidence, visibility-check, replay-source, intake: 30/30.
+- `custom-js.js` and `custom-css.css` are in the catalogue and read the
+  same way; no check loads them yet (WP16 will).
+- knip reports four unused exported types already present at `67f225f`
+  (`Frames4xInput`, `Load4xInput`, `PageFacts5x`, `Workflow5xInput`); not
+  changed here.
+
 ## Hand-off (session C, 2026-11-29; second budget end) — continue on `phase1-4x`
 
 **State.** `phase1-4x` at the commit with this note, every code piece
@@ -1334,7 +1365,8 @@ A4 and D-28 from WP9), WP17 part 2 (C-8, C-9), and D-01 / SCR-13 as a
 candidate under the owner's rule (see "D-01 / SCR-13"), and D-KB (Ask
 Dapty settings for hand testing, version-prefixed question and labelled
 guidance; §4 and "Testing by hand"). Sessions A and B are final and fully
-merged. The owner's next item is step 1 below (read `segment-js.js`).
+merged. The owner's next item is step 1 below (read `segment-js.js`). **Step 1
+is done (session A, see above); next is step 2.**
 
 **Next, in order** (commit and push each; run the affected E2E files
 before each push, including `visibility-check` for any 5.x Load change):

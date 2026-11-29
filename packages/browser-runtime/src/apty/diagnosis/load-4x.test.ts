@@ -94,6 +94,38 @@ describe("4.x Load and Widget groups (WP9)", () => {
     expect(at({})).toBeUndefined();
   });
 
+  it("D-01 / SCR-13: confirmed once segment-js.js is read and the page CSP blocks it", () => {
+    const frozen = run(
+      undefined,
+      {
+        url: PAGE,
+        baseTagPresent: true,
+        mode: "extension",
+        playerRoot: "none",
+        windowVarJs: false,
+        cspBlocksEval: true,
+      },
+      ["S-WIDGET"],
+      [{ name: "segment-js.js", status: "ok", text: "window.__ran = true;" }],
+    );
+    expect(row(frozen, "LD4-SCR-13")?.status).toBe("fail");
+    expect(issues(frozen)).toContain("LD4-SCR-13");
+    const empty = run(
+      undefined,
+      {
+        url: PAGE,
+        baseTagPresent: true,
+        mode: "extension",
+        playerRoot: "none",
+        windowVarJs: false,
+        cspBlocksEval: true,
+      },
+      ["S-WIDGET"],
+      [{ name: "segment-js.js", status: "empty", text: "  " }],
+    );
+    expect(row(empty, "LD4-SCR-13")?.status).toBe("unknown");
+  });
+
   it("P4-06: names the environment the text sort picks over the numeric one", () => {
     const out = run((f) => {
       const app = (f["app-urls.json"] as Rec[])[0] as Rec;

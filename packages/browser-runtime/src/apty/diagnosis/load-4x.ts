@@ -585,11 +585,13 @@ function freezeFinding(
     windowVarJs: page.windowVarJs === true,
     ssoGated: ssoGated(input.evidence),
     segmentJs:
-      file.status === "empty"
-        ? { status: "empty" }
-        : file.status === "http_error" && file.httpStatus === 404
-          ? { status: "missing" }
-          : { status: "unread" },
+      file.status === "ok"
+        ? { status: "ok", source: file.text ?? "" }
+        : file.status === "empty"
+          ? { status: "empty" }
+          : file.status === "http_error" && file.httpStatus === 404
+            ? { status: "missing" }
+            : { status: "unread" },
     ...(page.cspBlocksEval !== undefined
       ? { cspBlocksEval: page.cspBlocksEval }
       : {}),
@@ -633,6 +635,8 @@ export const LOAD_FILES_4X = [
   "app-data.json",
   "langs.json",
   "segments.json",
+  // D-01: read as text, so a published script with a blocking CSP confirms the freeze.
+  "segment-js.js",
 ];
 
 export const load4x: CheckGroupPack<Load4xInput> = {

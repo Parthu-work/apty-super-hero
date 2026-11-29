@@ -215,7 +215,11 @@ export function asCall(
     url: `${base}/${result.path}`,
     method: "GET",
     timestamp: at + index,
-    mimeType: "application/json",
+    mimeType: result.path.endsWith(".js")
+      ? "application/javascript"
+      : result.path.endsWith(".css")
+        ? "text/css"
+        : "application/json",
   };
   if (result.ok) {
     return {

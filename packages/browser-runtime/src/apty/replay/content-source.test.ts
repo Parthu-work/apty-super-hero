@@ -365,6 +365,57 @@ describe("resolveContext", () => {
   });
 });
 
+describe("4.x script and style files (D-01, WP16)", () => {
+  async function four(files: Record<string, Served>) {
+    const s = source(files, { policyOrigins: async () => [CDN] });
+    return {
+      ...s,
+      context: await resolved(s.replay, {
+        version: "4.x",
+        tenantId: "k",
+        applicationId: "7",
+        environmentId: "1",
+      }),
+    };
+  }
+  const SCRIPT = "window.__ran = true; // {not json";
+
+  it("keeps a script's raw text, with no JSON parse", async () => {
+    const { replay, context } = await four({
+      [`${CDN}/tenant-k/app-7/env-1/segment-js.js`]: {
+        status: 200,
+        body: SCRIPT,
+      },
+      [`${CDN}/tenant-k/app-7/env-1/custom-css.css`]: {
+        status: 200,
+        body: "a{color:red}",
+      },
+    });
+    expect(await replay.fetchFile(context, "segment-js.js")).toMatchObject({
+      ok: true,
+      text: SCRIPT,
+      json: undefined,
+    });
+    expect(await replay.fetchFile(context, "custom-css.css")).toMatchObject({
+      ok: true,
+      text: "a{color:red}",
+    });
+  });
+
+  it("reads the host's not-found page as not published", async () => {
+    const { replay, context } = await four({
+      [`${CDN}/tenant-k/app-7/env-1/custom-js.js`]: {
+        status: 200,
+        body: JSON.stringify({ message: "No data found", status: 404 }),
+      },
+    });
+    expect(await replay.fetchFile(context, "custom-js.js")).toMatchObject({
+      ok: false,
+      failure: "not_published",
+    });
+  });
+});
+
 describe("fetchFile", () => {
   async function ready(
     files: Record<string, Served>,

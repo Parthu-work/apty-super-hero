@@ -94,6 +94,12 @@ export interface LoadedFile {
   wholeFileRejected?: MirrorFault & { index?: number };
   /** A part of the file that falls back to the player's defaults. */
   defaulted?: MirrorFault;
+  /**
+   * A script or style sheet's raw text (`segment-js.js`, `custom-js.js`,
+   * `custom-css.css`), for the checks on the device only: never shown in a
+   * row or sent to a model (A8).
+   */
+  text?: string;
 }
 
 export interface ClientEvidence {

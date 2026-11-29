@@ -162,6 +162,17 @@ export const FILES_4X: readonly AptyFileSpec[] = [
   env4("knowledge-content.json", "knowledge content"),
   env4("smart-canvas-templates.json", "smart canvas templates"),
   env4("activities.json", "activities"),
+  // getSegmentJS, getCustomJS, getCustomCSS: text bodies with an empty-string
+  // default (apty-assist @bbb4cbc player3.0/src/api/backend.ts:302-320).
+  {
+    ...env4("segment-js.js", "the segment script the player runs at start"),
+    body: "text",
+  },
+  { ...env4("custom-js.js", "the tenant's custom script"), body: "text" },
+  {
+    ...env4("custom-css.css", "the tenant's custom style sheet"),
+    body: "text",
+  },
   spec("4.x", "user", "users/{userId}.json", "the user's preferences", [
     "userId",
   ]),
