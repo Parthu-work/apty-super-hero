@@ -272,7 +272,7 @@ const DOES_NOT_OPEN =
   /\b(?:does(?:n't| not)|won't|will not|did(?:n't| not)|can't|cannot|can not|fails? to|never)\s+(?:open|launch|start|play|run|begin)\b|\bclick(?:ing|ed|s)?\b[^.?!]{0,40}\bnothing\b|\bnothing happens\b|\bpermalink\b/;
 /** A step that is stuck, broken, on the wrong element, ends early or takes the wrong branch (S-STEP). */
 const STEP_PROBLEM =
-  /\bstep\s*\d*\b[^.?!]{0,40}\b(?:stuck|broken|break|hangs?|freez|wrong (?:element|place|branch)|ends? (?:early|too soon)|skips?|jumps?|spinn)|\b(?:stuck|hangs?|ends? early|wrong branch)\b[^.?!]{0,30}\bstep\b/;
+  /\bstep\s*\d*\b[^.?!]{0,40}\b(?:stuck|broken|break|hangs?|freezes?|freezing|frozen|wrong (?:element|place|branch)|ends? (?:early|too soon)|skips?|jumps?|spinn)|\b(?:stuck|hangs?|ends? early|wrong branch)\b[^.?!]{0,30}\bstep\b/;
 
 /** The kind of item a route is about, as its symptom (WP6). */
 const KIND_SYMPTOM: Record<ContentKind, SymptomId> = {

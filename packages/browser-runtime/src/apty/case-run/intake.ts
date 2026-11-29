@@ -41,14 +41,14 @@ const LABELLED: ReadonlyArray<{
   {
     field: "applicationId",
     pattern: new RegExp(
-      `\\bapp(?:lication)?${SEP}(${UUID}|${NUMBER_4X})(?![\\w-])`,
+      `\\b(?:application|app)${SEP}(${UUID}|${NUMBER_4X})(?![\\w-])`,
       "i",
     ),
   },
   {
     field: "environmentId",
     pattern: new RegExp(
-      `\\benv(?:ironment)?${SEP}(${UUID}|${NUMBER_4X})(?![\\w-])`,
+      `\\b(?:environment|env)${SEP}(${UUID}|${NUMBER_4X})(?![\\w-])`,
       "i",
     ),
   },
