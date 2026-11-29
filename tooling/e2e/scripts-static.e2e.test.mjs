@@ -59,6 +59,18 @@ before(async () => {
       right: { kind: "literal", value: true },
     },
   });
+  // SCR-10: a rule reading augmentation key "tier", which the page never sets.
+  rules.push({
+    ...rules[0],
+    id: "01000000-0000-7000-8000-0000000000c2",
+    name: "Needs tier",
+    definition: {
+      type: "condition",
+      operator: "eq",
+      left: { kind: "var", source: "augmentation", key: "tier.level" },
+      right: { kind: "literal", value: 2 },
+    },
+  });
   files["rule.json"] = JSON.stringify(rules);
   const tenant = `/tenant-${TENANT}`;
   const app = `${tenant}/app-${APP}`;
@@ -138,6 +150,12 @@ describe("customer scripts, checked without running them (SE flow WP16)", () => 
       .first()
       .waitFor({ timeout: 30_000 });
 
+    await panel
+      .getByText(
+        /Key "tier" is used by rule "Needs tier", but the page's window\.aptyAugmentation has no such key/,
+      )
+      .first()
+      .waitFor({ timeout: 30_000 });
     assert.equal(
       await app.evaluate(() => window.__ran),
       undefined,

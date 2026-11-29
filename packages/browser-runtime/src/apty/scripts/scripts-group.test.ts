@@ -118,4 +118,55 @@ describe("the Scripts group", () => {
     expect(csp("injected", open)).toEqual([]);
     expect(csp("extension")).toEqual(["unknown", "unknown"]);
   });
+
+  it("SCR-10: fails for a key a rule or the user ID reads that the page's augmentation lacks, passes when present", () => {
+    const files = evidence(
+      {
+        name: "rule.json",
+        status: "ok",
+        json: [
+          {
+            id: "r1",
+            name: "Is VIP",
+            definition: {
+              type: "condition",
+              left: { kind: "var", source: "augmentation", key: "tier.level" },
+            },
+          },
+        ],
+      },
+      {
+        name: "app-data.json",
+        status: "ok",
+        json: {
+          config: {
+            userIdentificationConfig: {
+              type: "Augmentation",
+              value: "employee",
+            },
+          },
+        },
+      },
+    );
+    const run = (page: Record<string, unknown>) =>
+      scripts5x
+        .run({ evidence: files, symptoms: ["S-LIST"], page, now: 0 } as never)
+        .rows.filter((r) => r.ruleId === "SCR-10")
+        .map((r) => [r.status, r.label]);
+    expect(
+      run({ augmentation: { state: "keys", keys: ["employee"] } }),
+    ).toEqual([["fail", 'Augmentation key "tier" is missing on this page']]);
+    expect(
+      run({ augmentation: { state: "keys", keys: ["tier", "employee"] } }),
+    ).toEqual([]);
+    expect(
+      run({ augmentation: { state: "absent" }, widgetPresent: true }).map(
+        (r) => r[0],
+      ),
+    ).toEqual(["fail", "fail", "info"]);
+    expect(
+      run({ augmentation: { state: "unreadable" } }).map((r) => r[0]),
+    ).toEqual(["unknown"]);
+    expect(run({})).toEqual([]);
+  });
 });

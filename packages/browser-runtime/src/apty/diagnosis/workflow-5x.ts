@@ -44,6 +44,13 @@ export interface PageFacts5x {
   loadedAt?: number;
   /** The external user ID `userIdentificationConfig` names, as the page holds it: C-2. */
   pageUser?: "found" | "absent";
+  /** The page's `window.aptyAugmentation` top-level keys (SCR-10). */
+  augmentation?:
+    | { state: "absent" }
+    | { state: "unreadable" }
+    | { state: "keys"; keys: string[] };
+  /** An `<apty-widget>` is on the page (the C-9 note). */
+  widgetPresent?: boolean;
 }
 
 export interface Workflow5xInput extends GroupInputBase {

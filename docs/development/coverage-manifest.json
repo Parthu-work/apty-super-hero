@@ -6632,7 +6632,7 @@
       "decidedBy": "F+P",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCR-10"],
       "ranges": [
         {
           "repo": "apty-dap",

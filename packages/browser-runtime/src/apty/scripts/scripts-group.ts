@@ -22,6 +22,7 @@ import {
 } from "../diagnosis/check-group.js";
 import { flowStepsFile } from "../diagnosis/content-not-visible-4x.js";
 import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
+import type { PageFacts5x } from "../diagnosis/workflow-5x.js";
 
 const CARD_PAGE_ID = "1496842241";
 /** The coverage-manifest condition of a rule for the version (`SCR-02/5x`); a script with no problem is SCR-02's. */
@@ -69,6 +70,12 @@ function runScripts(
   );
   return collect(version, [
     ...findings,
+    ...(version === "5.x"
+      ? augmentationFindings(
+          input.evidence,
+          input.page as PageFacts5x | undefined,
+        )
+      : []),
     ...(version === "4.x"
       ? cspFindings(
           scripts4xOf(input),
@@ -77,6 +84,128 @@ function runScripts(
         )
       : []),
   ]);
+}
+
+type Rec = Record<string, unknown>;
+const isRec = (v: unknown): v is Rec =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** The top-level augmentation keys each 5.x rule and the user ID read, with who reads them. */
+function augmentationUses(
+  evidence: GroupInputBase["evidence"],
+): Map<string, string> {
+  const uses = new Map<string, string>();
+  const visit = (node: unknown, owner: string) => {
+    if (!isRec(node)) return;
+    const left = node.left;
+    if (
+      node.type === "condition" &&
+      isRec(left) &&
+      left.source === "augmentation" &&
+      typeof left.key === "string" &&
+      left.key !== ""
+    ) {
+      const key = left.key.split(".")[0] as string;
+      if (!uses.has(key)) uses.set(key, owner);
+    }
+    if (Array.isArray(node.children)) {
+      for (const child of node.children) visit(child, owner);
+    }
+  };
+  const rules = evidence.files["rule.json"];
+  if (rules?.status === "ok" && Array.isArray(rules.json)) {
+    for (const rule of rules.json.filter(isRec)) {
+      visit(rule.definition, `rule "${String(rule.name ?? rule.id ?? "?")}"`);
+    }
+  }
+  const appData = evidence.files["app-data.json"];
+  const ident =
+    appData?.status === "ok" &&
+    isRec(appData.json) &&
+    isRec(appData.json.config)
+      ? appData.json.config.userIdentificationConfig
+      : undefined;
+  if (
+    isRec(ident) &&
+    ident.type === "Augmentation" &&
+    typeof ident.value === "string" &&
+    ident.value
+  ) {
+    const key = ident.value.split(".")[0] as string;
+    if (!uses.has(key)) uses.set(key, "the user ID (userIdentificationConfig)");
+  }
+  return uses;
+}
+
+/**
+ * SCR-10: each augmentation key a 5.x rule or the user ID reads must be one
+ * the page's `window.aptyAugmentation` holds. DOM_CHANGE scripts merge their
+ * results into it (apty-dap @3f3adba
+ * `player-rule-evaluation.bindings.ts:132-184`,
+ * `window-ipc-handles.service.ts:62-75`). The keys are read in the MAIN
+ * world; nothing runs.
+ */
+function augmentationFindings(
+  evidence: GroupInputBase["evidence"],
+  page: PageFacts5x | undefined,
+): Finding[] {
+  const uses = augmentationUses(evidence);
+  const seen = page?.augmentation;
+  if (uses.size === 0 || !seen) return [];
+  const out: Finding[] = [];
+  if (seen.state === "unreadable") {
+    return [
+      {
+        ruleId: "SCR-10",
+        condition: "SCR-10/5x",
+        group: "Scripts",
+        label:
+          "The page's augmentation could not be read without running page code",
+        status: "unknown",
+        candidate: true,
+        reason:
+          "window.aptyAugmentation is a getter on this page, so its keys were not read.",
+        subject: "augmentation",
+        cardPageId: CARD_PAGE_ID,
+      },
+    ];
+  }
+  const present = new Set(seen.state === "keys" ? seen.keys : []);
+  for (const [key, owner] of uses) {
+    if (present.has(key)) continue;
+    out.push({
+      ruleId: "SCR-10",
+      condition: "SCR-10/5x",
+      group: "Scripts",
+      label: `Augmentation key "${key}" is missing on this page`,
+      status: "fail",
+      reason: `Key "${key}" is used by ${owner}, but the page's window.aptyAugmentation has no such key, so no DOM_CHANGE script produced it here and the value reads as missing.`,
+      fix: "Check the application's DOM_CHANGE script that should set this key, or the key's name in the rule.",
+      evidence: [
+        `window.aptyAugmentation: ${seen.state === "keys" ? `${seen.keys.length} keys` : "absent"}`,
+      ],
+      subject: `augmentation:${key}`,
+      cardPageId: CARD_PAGE_ID,
+    });
+  }
+  if (
+    seen.state === "absent" &&
+    page?.widgetPresent === true &&
+    out.length > 0
+  ) {
+    out.push({
+      ruleId: "SCR-10",
+      condition: "C-9",
+      group: "Scripts",
+      label: "No augmentation at all while the widget is on the page",
+      status: "info",
+      reason:
+        "The widget is on the page but window.aptyAugmentation is not: the player's window script may not be running (see C-9).",
+      subject: "augmentation:c-9",
+      cardPageId: CARD_PAGE_ID,
+    });
+  }
+  return out;
 }
 
 const scripts4xOf = (
@@ -172,7 +301,9 @@ function cspFindings(
   return out;
 }
 
-export const scripts5x: CheckGroupPack<GroupInputBase> = {
+export const scripts5x: CheckGroupPack<
+  GroupInputBase & { page?: PageFacts5x }
+> = {
   id: "scripts-5x",
   version: "5.x",
   groups: ["Scripts"],

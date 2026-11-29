@@ -1481,9 +1481,25 @@ SCR-12 (the page CSP blocks what a script type needs, from
   segment-js-by-mode test gives the page a permissive CSP (setup) so its
   assertion is unchanged.
 
-**Next:** SCR-10 (5.x augmentation keys vs `window.aptyAugmentation`, MAIN
-world, keys only; a C-9 note when it is absent while the widget is
-present), then the flaky Ask Dapty test.
+### SCR-10: augmentation keys the page does not hold (5.x)
+
+- `probes/page-5x.ts` `augmentationKeysInPage` (MAIN world): the top-level
+  keys of `window.aptyAugmentation` only, never values; a getter is never
+  called ("unreadable" instead); absent when not set. With the widget's
+  presence (`presenceOnTab`), carried into `PageFacts5x`.
+- `scripts/scripts-group.ts` (5.x): SCR-10 ✗ for each key a rule's
+  `augmentation` condition or `userIdentificationConfig` (type
+  Augmentation) reads that the page lacks; "?" when unreadable; an info
+  row pointing to C-9 when the augmentation is absent while the widget is on
+  the page.
+- Fail-then-pass: `scripts-group` SCR-10 (missing ✗, present nothing,
+  absent with the widget ✗ + C-9 note, unreadable ?), `page-5x` (keys only;
+  a getter never called). E2E `scripts-static` also shows the SCR-10 issue;
+  with visibility-check, rule-eval, intake, live-checklist: 23/23. Manifest
+  SCR-10/5x → SCR-10.
+
+**Next:** the flaky Ask Dapty test ("stops when the case is closed" in
+`ask-dapty/client.test.ts`): find the timing cause under the coverage run.
 
 ## Hand-off (session C, 2026-11-29; second budget end) — continue on `phase1-4x`
 

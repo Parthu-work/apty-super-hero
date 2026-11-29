@@ -156,6 +156,7 @@ import {
   WIDGET_FILES,
 } from "./widget-not-visible.js";
 import { WIDGET_FILES_4X } from "./widget-not-visible-4x.js";
+import type { PageFacts5x } from "./workflow-5x.js";
 
 export const RUN_DIAGNOSIS = "run_diagnosis";
 
@@ -694,9 +695,12 @@ export interface ResponderSources {
     names: readonly string[],
   ) => Promise<ClientEvidence>;
   /** WP17 C-2, C-5: when the tab's page loaded, and whether it holds the external user ID app-data names. */
-  page5xOf?: (
-    runContext: unknown,
-  ) => Promise<{ loadedAt?: number; pageUser?: "found" | "absent" }>;
+  page5xOf?: (runContext: unknown) => Promise<{
+    loadedAt?: number;
+    pageUser?: "found" | "absent";
+    augmentation?: PageFacts5x["augmentation"];
+    widgetPresent?: boolean;
+  }>;
   /** SE flow WP8: the affected user's `users/{userId}.json`, read for a workflow that does not start by itself. */
   userFileOf?: (runContext: unknown) => Promise<LoadedFile | undefined>;
   /** SE flow WP7: stream the live checklist's rows while a check runs (the chat); off, the answer comes settled. */

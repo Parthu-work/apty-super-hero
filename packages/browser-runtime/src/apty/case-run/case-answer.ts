@@ -19,6 +19,7 @@ import type {
   DiagnosisResult,
   GateId,
 } from "../diagnosis/types.js";
+import type { PageFacts5x } from "../diagnosis/workflow-5x.js";
 import { workflow5x } from "../diagnosis/workflow-5x.js";
 import type { Page4xRead, Page4xRequest } from "../probes/page-4x.js";
 import { scripts5x } from "../scripts/scripts-group.js";
@@ -217,6 +218,9 @@ export interface CaseRun5xSources {
   loadedAt?: number;
   /** Whether the page holds the external user ID app-data names (C-2). */
   pageUser?: "found" | "absent";
+  /** The page's augmentation keys and the widget's presence (SCR-10). */
+  augmentation?: PageFacts5x["augmentation"];
+  widgetPresent?: boolean;
 }
 
 /** The 5.x case: the check pack's result beside the WP8 rows it does not hold. */
@@ -265,6 +269,10 @@ export async function runCase5x(
       ...(widgetHidden !== undefined ? { widgetHidden } : {}),
       ...(sources.loadedAt ? { loadedAt: sources.loadedAt } : {}),
       ...(sources.pageUser ? { pageUser: sources.pageUser } : {}),
+      ...(sources.augmentation ? { augmentation: sources.augmentation } : {}),
+      ...(sources.widgetPresent !== undefined
+        ? { widgetPresent: sources.widgetPresent }
+        : {}),
     }),
     now: sources.now ?? Date.now(),
     ...(sources.onRow ? { onRow: sources.onRow } : {}),
