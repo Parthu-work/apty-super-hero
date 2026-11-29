@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  cspAllows,
   cspBlocksEval,
   headerPoliciesOfTab,
   policiesFromHeaders,
@@ -108,5 +109,33 @@ describe("the service worker's watch", () => {
     expect(foreign).toBe("unanswered");
     onRemoved?.(7);
     expect(await headerPoliciesOfTab(7)).toBeUndefined();
+  });
+});
+
+describe("cspAllows (SCR-12)", () => {
+  it("allows only what every policy allows, and knows nothing with no policy", () => {
+    expect(
+      cspAllows(["script-src 'self'; style-src 'self' 'unsafe-inline'"]),
+    ).toEqual({
+      eval: false,
+      inlineScript: false,
+      inlineStyle: true,
+    });
+    expect(
+      cspAllows(["default-src 'self' 'unsafe-eval' 'unsafe-inline' 'nonce-a'"]),
+    ).toEqual({
+      eval: true,
+      inlineScript: false,
+      inlineStyle: false,
+    });
+    expect(cspAllows(["img-src *"])).toEqual({
+      eval: true,
+      inlineScript: true,
+      inlineStyle: true,
+    });
+    expect(
+      cspAllows(["script-src * 'unsafe-eval'", "script-src 'self'"]).eval,
+    ).toBe(false);
+    expect(cspAllows([])).toEqual({});
   });
 });

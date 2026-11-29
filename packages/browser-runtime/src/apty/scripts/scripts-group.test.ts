@@ -20,6 +20,8 @@ describe("the Scripts group", () => {
     expect(scripts4x.files("4.x", "S-LAUNCH", { itemId: "12" })).toEqual([
       "rules.json",
       "segment-js.js",
+      "custom-css.css",
+      "activities.json",
       "flow-12.json",
     ]);
     expect(scripts4x.files("5.x", "S-LIST")).toEqual([]);
@@ -65,11 +67,55 @@ describe("the Scripts group", () => {
             text: "return () => 1",
           }),
           symptoms: ["S-LIST"],
-          page: { mode },
+          // A known CSP that allows everything, so only the script's own rows show.
+          page: {
+            mode,
+            cspAllows: { eval: true, inlineScript: true, inlineStyle: true },
+          },
           now: 0,
         } as never)
         .rows.map((r) => r.ruleId);
     expect(run("extension")).toEqual(["SCR-14"]);
     expect(run("injected")).toEqual(["SCR-OK"]);
+  });
+
+  it("SCR-12: fails where the page CSP blocks what the 4.x script type needs, passes where it allows it, and is ? with no CSP", () => {
+    const files = evidence(
+      { name: "segment-js.js", status: "ok", text: "return { a: 1 }" },
+      { name: "custom-css.css", status: "ok", text: "a { color: red }" },
+      {
+        name: "rules.json",
+        status: "ok",
+        json: [
+          {
+            id: 1,
+            name: "VIP",
+            ruleContextPool: {
+              customScriptPool: { k: { script: "return true" } },
+            },
+          },
+        ],
+      },
+    );
+    const csp = (
+      mode: "extension" | "injected",
+      cspAllows?: Record<string, boolean>,
+    ) =>
+      scripts4x
+        .run({
+          evidence: files,
+          symptoms: ["S-LIST"],
+          page: { mode, ...(cspAllows ? { cspAllows } : {}) },
+          now: 0,
+        } as never)
+        .rows.filter((r) => r.ruleId === "SCR-12")
+        .map((r) => r.status);
+    const blocked = { eval: false, inlineScript: false, inlineStyle: false };
+    const open = { eval: true, inlineScript: true, inlineStyle: true };
+    expect(csp("extension", blocked)).toEqual(["fail", "fail"]);
+    expect(csp("injected", blocked)).toEqual(["fail", "fail"]);
+    expect(csp("extension", open)).toEqual([]);
+    expect(csp("injected", open)).toEqual([]);
+    expect(csp("extension")).toEqual(["unknown", "unknown"]);
   });
 });

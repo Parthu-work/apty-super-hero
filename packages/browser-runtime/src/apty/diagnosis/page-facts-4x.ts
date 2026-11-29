@@ -4,7 +4,9 @@
  * a value the page did not give leaves its row "?". Paths are under
  * apty-assist `player3.0/src/` at `bbb4cbc`.
  */
+
 import type { rules } from "@apty/agent-core";
+import type { CspAllows } from "../probes/page-csp.js";
 import { isRec, type Rec, records, text } from "./pack-kit.js";
 
 /** The page's answer for one step's element, decided by the selector probe. */
@@ -35,6 +37,8 @@ export interface PageFacts4x {
   playerRoot?: "none" | "rendered" | "isolated";
   windowVarJs?: boolean;
   cspBlocksEval?: boolean;
+  /** What the page CSP allows (SCR-12); empty when no policy is known. */
+  cspAllows?: CspAllows;
 }
 
 /** The auto-trigger history the player reads (F4-67): host localStorage only, never the user file. */

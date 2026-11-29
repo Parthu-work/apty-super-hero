@@ -93,6 +93,7 @@ export function pageFacts4x(
     ...(read.cspBlocksEval !== undefined
       ? { cspBlocksEval: read.cspBlocksEval }
       : {}),
+    ...(read.cspAllows ? { cspAllows: read.cspAllows } : {}),
   };
 }
 

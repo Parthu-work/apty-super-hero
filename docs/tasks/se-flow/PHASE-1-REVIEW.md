@@ -1460,6 +1460,31 @@ or `userIdentificationConfig` but not in the page's
 SCR-12 (the page CSP blocks what a script type needs, from
 `probes/page-csp.ts`).
 
+### SCR-12: the page CSP blocks what a 4.x script type needs
+
+- `probes/page-csp.ts` `cspAllows`: `unsafe-eval`, inline scripts and inline
+  styles over every header and `<meta>` policy (one that forbids is
+  enough); nothing known with no policy. Carried into `PageFacts4x`
+  (`cspAllows`, add-only).
+- `scripts/scripts-group.ts` (4.x): SCR-12 ✗ for segment-js.js in
+  Extension mode (needs `unsafe-eval` or inline scripts), injected rule,
+  element and activity scripts (need `unsafe-eval`), and custom-css.css
+  (needs inline styles); "?" with no CSP known; nothing when allowed. 5.x
+  Sval scripts need no `unsafe-eval`: no row. The 4.x inventory now lists
+  `activities.json` augmentation scripts.
+- Fail-then-pass: `scripts-group` SCR-12 (blocked ✗, allowed nothing, no CSP
+  ?) and `page-csp` `cspAllows`. E2E `segment-js-freeze` also shows the SCR-12
+  issue; with replay-4x, four-x-evidence, visibility-check: 24/24. Manifest
+  SCR-12/4x → SCR-12.
+- Test change (own step-3 test): `scripts-group` "asks for the rule files…"
+  now expects `custom-css.css` and `activities.json` in the 4.x files; the
+  segment-js-by-mode test gives the page a permissive CSP (setup) so its
+  assertion is unchanged.
+
+**Next:** SCR-10 (5.x augmentation keys vs `window.aptyAugmentation`, MAIN
+world, keys only; a C-9 note when it is absent while the widget is
+present), then the flaky Ask Dapty test.
+
 ## Hand-off (session C, 2026-11-29; second budget end) — continue on `phase1-4x`
 
 **State.** `phase1-4x` at the commit with this note, every code piece

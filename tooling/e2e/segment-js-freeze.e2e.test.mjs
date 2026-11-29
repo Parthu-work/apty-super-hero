@@ -150,6 +150,13 @@ describe("D-01: segment-js.js read, never run (4.x)", () => {
       .getByText("segment-js.js: published, not empty")
       .first()
       .waitFor();
+    // SCR-12: the same CSP blocks what segment-js.js needs.
+    await panel
+      .getByText(
+        /segment-js\.js needs 'unsafe-eval' or inline scripts, which this page's Content-Security-Policy does not allow/,
+      )
+      .first()
+      .waitFor();
 
     assert.ok(
       served.some((p) => p.endsWith("/segment-js.js")),

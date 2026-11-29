@@ -10,7 +10,13 @@
 import type { AptyVersion } from "../content-source.js";
 import type { WrapperId } from "./parse.js";
 
-export type ScriptKind = "rule" | "element" | "click" | "step" | "segment";
+export type ScriptKind =
+  | "rule"
+  | "element"
+  | "click"
+  | "step"
+  | "segment"
+  | "activity";
 
 export interface ScriptEntry {
   id: string;
@@ -205,6 +211,24 @@ function inventory4x(
           sync: true,
         });
       }
+    });
+  }
+  // activities.json augmentation scripts run like rule scripts (activities.helper.ts:137-157).
+  const activities = files.find((f) => f.name === "activities.json");
+  for (const activity of recs(activities?.json)) {
+    recs(activity.augmentationScript).forEach((entry, at) => {
+      if (typeof entry.customJS !== "string") return;
+      out.push({
+        id: `4x:activity:${String(activity.id ?? "?")}:${at}`,
+        version: "4.x",
+        kind: "activity",
+        owner: `Activity ${String(activity.id ?? "?")}`,
+        field: `augmentation script ${at + 1}`,
+        file: "activities.json",
+        source: entry.customJS,
+        wrapper: engine,
+        sync: true,
+      });
     });
   }
   const segment = files.find((f) => f.name === "segment-js.js");

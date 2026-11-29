@@ -49,6 +49,59 @@ export function cspBlocksEval(
   return limited ? false : undefined;
 }
 
+export interface CspAllows {
+  /** `unsafe-eval` in the script policy: `Function` and `eval` run. */
+  eval?: boolean;
+  /** Inline `<script>` elements run (`unsafe-inline` with no nonce or hash). */
+  inlineScript?: boolean;
+  /** Inline `<style>` elements apply. */
+  inlineStyle?: boolean;
+}
+
+/**
+ * What every policy together allows (SE flow WP16, SCR-12): one policy that
+ * forbids is enough. A capability no policy limits is left out: it is
+ * allowed only when some policy is known, and "?" with none.
+ * @internal
+ */
+export function cspAllows(policies: readonly string[]): CspAllows {
+  const out: CspAllows = {};
+  const limit = (key: keyof CspAllows, allowed: boolean) => {
+    out[key] = (out[key] ?? true) && allowed;
+  };
+  for (const policy of policies) {
+    const parts = policy.split(";").map((d) => d.trim().toLowerCase());
+    const pick = (name: string) =>
+      parts.find((d) => d === name || d.startsWith(`${name} `)) ??
+      parts.find((d) => d === "default-src" || d.startsWith("default-src "));
+    const inline = (d: string) =>
+      d.includes("'unsafe-inline'") &&
+      !/'nonce-|'sha(256|384|512)-|'strict-dynamic'/.test(d);
+    const script = pick("script-src");
+    if (script !== undefined) {
+      limit("eval", script.includes("'unsafe-eval'"));
+      limit("inlineScript", inline(script));
+    }
+    const style = pick("style-src");
+    if (style !== undefined) limit("inlineStyle", inline(style));
+  }
+  if (policies.length > 0) {
+    out.eval ??= true;
+    out.inlineScript ??= true;
+    out.inlineStyle ??= true;
+  }
+  return out;
+}
+
+/** What the page's header and `<meta>` policies allow; empty when neither is known. */
+export async function pageCspAllows(
+  tabId: number,
+  metaPolicy: string | undefined,
+): Promise<CspAllows> {
+  const header = (await headerPoliciesOfTab(tabId)) ?? [];
+  return cspAllows([...header, ...(metaPolicy ? [metaPolicy] : [])]);
+}
+
 const byTab = new Map<number, string[]>();
 
 /**

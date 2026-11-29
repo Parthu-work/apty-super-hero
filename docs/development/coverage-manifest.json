@@ -4944,7 +4944,7 @@
       "decidedBy": "P",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCR-12"],
       "ranges": [
         {
           "repo": "apty-assist",

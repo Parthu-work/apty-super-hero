@@ -6,7 +6,11 @@
  * nine-point hit test. Runs no page code. Serialised on its own by
  * `chrome.scripting`, so it may use nothing from this module.
  */
-import { pageCspBlocksEval } from "./page-csp.js";
+import {
+  type CspAllows,
+  pageCspAllows,
+  pageCspBlocksEval,
+} from "./page-csp.js";
 
 export interface Page4xRequest {
   baseTag?: string;
@@ -36,6 +40,8 @@ export interface Page4xRead {
   cspBlocksEval?: boolean;
   /** The `<meta>` policy text, read in the page and combined with the header outside it. */
   cspMeta?: string;
+  /** What the page CSP allows (SCR-12); empty when no policy is known. */
+  cspAllows?: CspAllows;
 }
 
 export function readPage4xInPage(request: Page4xRequest): Page4xRead {
@@ -181,8 +187,14 @@ export async function readPage4xOnTab(
     const read = first?.result as Page4xRead | undefined;
     if (!read) return undefined;
     const { cspMeta, cspBlocksEval: _metaOnly, ...rest } = read;
-    const blocks = await pageCspBlocksEval(tabId, cspMeta);
-    return blocks === undefined ? rest : { ...rest, cspBlocksEval: blocks };
+    const [blocks, allows] = await Promise.all([
+      pageCspBlocksEval(tabId, cspMeta),
+      pageCspAllows(tabId, cspMeta),
+    ]);
+    const withAllows = { ...rest, cspAllows: allows };
+    return blocks === undefined
+      ? withAllows
+      : { ...withAllows, cspBlocksEval: blocks };
   } catch {
     return undefined;
   }
