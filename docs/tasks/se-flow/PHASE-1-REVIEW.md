@@ -353,6 +353,16 @@ a row.
   token and container score it does not measure ("?"). The steps file is
   read for the Agent's own reads too. Tests 6 new; browser-runtime
   2471/2471; E2E visibility-check, frames, replay-source 27/27.
+- Part 6, the list and names (`list-5x.ts`, LI5-01, LI5-02, for S-LIST):
+  a name missing in the language asked for (else the application's
+  default) and in English, while another language has one, drops the
+  workflow from the list there (a launcher or link still opens it); a label
+  that holds it instead of the main list (`labels.json`, read for
+  workflows). No-name-at-all stays CNV-04, empty messages per language
+  CNV-05; no row is added when nothing is wrong, so the existing gate lists
+  are unchanged. Tests 5 new; browser-runtime 2476/2476; E2E
+  visibility-check, rule-eval, intake, replay-source, card-to-check,
+  lookup, dapty-cdn 35/35.
 
 ## 3. Fail-then-pass proofs
 
@@ -608,50 +618,45 @@ WP3 (the Client is off unless the policy says `optional`):
 
 - No real tenant, Ask Dapty KB or real model (none given).
 
-## Hand-off (2026-11-29, budget limit)
+## Hand-off (WP8, 2026-11-29)
 
-**State.** Pushed through WP7 and WP8 part 1 on
-`claude/blissful-cannon-g8o8bz`. Everything pushed passed the pre-push
-preflight. Working tree clean after the WP8 part 1 commit.
+**State.** WP8 is pushed in six parts on `claude/blissful-cannon-g8o8bz`
+(`841c49a` … the part 6 commit), each through the pre-push preflight. The
+working tree is clean after each part.
 
-**WP8: done (part 1).** For 5.x workflows, inside the content check
-(`content-not-visible.ts`, after the visibility gate), chosen by
-`withWorkflowSymptom` (router.ts) from the message:
+**Where each group lives** (5.x only; 4.x is the `phase1-4x` session's):
 
-- S-AUTO → `autotrigger-5x.ts`: AT5-01…05.
-- S-LAUNCH → `steps-5x.ts`: ST5-01, ST5-02, LC5-01. The responder's
-  `withSteps5x` loads `workflow-{item.id}.json` for this symptom only.
+| Symptom | Groups | Code |
+|---|---|---|
+| every 5.x content check | Load (LD5-01…03) | `load-5x.ts`, in `content-not-visible.ts` after the environment gate; `responder.ts` `contentEvidence` reads `application-locales.json`, `theme.json` (and `labels.json` for workflows) |
+| S-LIST (no symptom) | Item/List names and labels (LI5-01, LI5-02) | `list-5x.ts` |
+| S-AUTO | Auto-trigger and User history (AT5-01…05) | `autotrigger-5x.ts`; the user's file by `case-run/user-file.ts` |
+| S-LAUNCH | Launch (LC5-01…04) and the steps file (ST5-01, ST5-02) | `launch-5x.ts`, `steps-5x.ts`; `responder.ts` `withSteps5x` reads `workflow-{id}.json` and `launcher.json` |
+| S-STEP | Steps play (ST5-01, ST5-03…07) | `step-play-5x.ts`, added to the element check's result in `responder.ts` |
 
-**WP8: next, in this order** (IMPLEMENTATION-PROMPT §WP8; each needs new
-`RuleId`, `GateId` and `GateReason` values appended in `types.ts`, en and
-zh strings appended under `checkPack.gate`, `.reason` and `.rule`, a
-`CAUSE_TEXT` entry in `check-result-card.tsx`, a family in
-`card-layers.ts`, and `ruleIds` on the manifest condition):
+The symptom comes from `withWorkflowSymptom` (router.ts): the message's
+S-AUTO or S-LAUNCH, or S-LAUNCH for a pasted Apty link.
 
-1. ~~Load the user's file~~ done (WP8 part 2): `case-run/user-file.ts`
-   reads `users/{userId}.json` through the case's replay, with the
-   intake's pinned ID or the page's value, for S-AUTO only; a 404 reads
-   as empty preferences (the player's fallback). AT5-03 now decides.
-2. ~~`load-5x.ts` (LD5)~~ done (WP8 part 3) for `app-data.json`,
-   `application-locales.json` and the default theme. Left: an invalid
-   `app-urls.json` row (W5-03, W5-04: already SCH-02 and the environment
-   gate), the root `locales/{code}.json` and `themes/default-themes.json`
-   (need B2's root scope in the catalogue), the injected storage iframe
-   (W5-02: needs a page probe of `iframeLocalStorageURL`), and the Load
-   causes in the no-name scan path (they show as rows there, not causes).
-3. ~~Launch~~ done (WP8 part 4): entry-point rules (W5-40), the `WF:`
-   permalink (W5-38), launchers (W5-35), the shared gate note (W5-36).
-   Left: the widget click cancelling a current run (W5-34, info), a
-   launcher's own visibility (its rules and display mode: the launcher
-   check, later), autopilot's delay.
-4. ~~Steps~~ done (WP8 part 5): order gap, timing, advance, split,
-   frames, unmeasured element conditions. Left: the element probe's own
-   screen-token and container-score measurement (W5-43: a probe change,
-   now "?"), balloon visibility (W5-48 cites a2d73e67, still "candidate"),
-   resume (W5-52…), hidden step UI, the split's hand-off cases (W5-66…68).
-5. Item/List info rows for workflows (W5-16…19, K5-07…11) and the
-   workflow-name part of Locale.
+**Left in WP8's scope, in order of value:**
 
-Then the full E2E run for the WP8 groups. The E2E suite's `perf-budgets`
-and `panel-layout` fail in this container on the pre-WP6 build too (see
-WP6's test output).
+1. CNV-05 (existing) flags an empty success or feedback message in any
+   language, but the player falls back to English: a blank "fr" message
+   with an English one is not a drop (W5-17, W5-18). Changing CNV-05's
+   output changes its existing tests: owner approval (D-TESTS) first.
+2. The element probe's screen token and container score (W5-43), now "?"
+   (ST5-07): a page-probe change in `element-probe.ts`.
+3. Root files (B2's root scope in the catalogue): `locales/{code}.json`
+   (W5-07's second half) and `themes/default-themes.json` (G5-06 now "?"
+   when the theme is not in `theme.json`).
+4. The injected storage iframe (W5-02): a page probe of
+   `iframeLocalStorageURL`.
+5. Balloon visibility (W5-48 cites `a2d73e67`, still "candidate"), resume
+   (W5-52…), hidden step UI, split hand-offs (W5-66…68), the widget click
+   cancelling a run (W5-34), autopilot delay.
+6. A full E2E run (the affected files were run per part).
+
+Each new rule needs: `RuleId`, `GateId` and `GateReason` appended in
+`types.ts`; en and zh strings appended under `checkPack.gate`, `.reason`
+and `.rule`; a `CAUSE_TEXT` entry in `check-result-card.tsx` for a cause;
+its family in `card-layers.ts`; and its ID in the manifest condition's
+`ruleIds` (then `npm run audit:apty-coverage`).

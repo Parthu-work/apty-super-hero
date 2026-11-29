@@ -399,7 +399,9 @@ async function contentEvidence(
   if (!looks4x(evidence)) {
     if (!evidence.connection.ok) return evidence;
     // SE flow WP8: the application's languages and themes, which can stop the 5.x player.
-    const more = await load(LOAD_FILES_5X);
+    const more = await load(
+      kind === "workflow" ? [...LOAD_FILES_5X, "labels.json"] : LOAD_FILES_5X,
+    );
     return { ...evidence, files: { ...evidence.files, ...more.files } };
   }
   if (kind !== "workflow" || !query) return evidence;

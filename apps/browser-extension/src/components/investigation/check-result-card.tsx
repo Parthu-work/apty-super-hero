@@ -238,6 +238,10 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
     summary: "checkPack.rule.AT5-03.summary",
     fix: "checkPack.rule.AT5-03.fix",
   },
+  "LI5-01": {
+    summary: "checkPack.rule.LI5-01.summary",
+    fix: "checkPack.rule.LI5-01.fix",
+  },
   "LD5-01": {
     summary: "checkPack.rule.LD5-01.summary",
     fix: "checkPack.rule.LD5-01.fix",

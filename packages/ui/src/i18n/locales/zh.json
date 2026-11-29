@@ -2092,7 +2092,9 @@
       "step-advance": "步骤推进",
       "step-frames": "步骤框架",
       "step-split": "步骤分支",
-      "step-element-conditions": "元素条件"
+      "step-element-conditions": "元素条件",
+      "list-name": "此语言中的名称",
+      "list-label": "标签"
     },
     "gateStatus": {
       "pass": "通过",
@@ -2314,7 +2316,9 @@
       "stepAdvance": "第 {{step}} 步的推进方式：{{how}}",
       "stepInFrames": "? 第 {{step}} 步的元素位于 {{count}} 层框架中",
       "stepSplit": "第 {{step}} 步根据规则“{{rule}}”分支",
-      "stepElementConditions": "? 未测量屏幕令牌和容器评分（至少 0.75）"
+      "stepElementConditions": "? 未测量屏幕令牌和容器评分（至少 0.75）",
+      "listTextMissing": "✗ “{{name}}”在“{{language}}”和英语中都没有名称",
+      "listUnderLabel": "“{{name}}”位于标签 {{labels}} 下，而不在主列表中"
     },
     "rule": {
       "CNV-09": {
@@ -2647,6 +2651,10 @@
       "LC5-02-notWorkflow": {
         "summary": "该链接不是工作流链接（aptyref 类型“{{type}}”），因此不会打开“{{name}}”。",
         "fix": "从 Studio 复制该工作流自己的链接（以 aptyref=WF: 开头）。"
+      },
+      "LI5-01": {
+        "summary": "“{{name}}”在“{{language}}”和英语中都没有名称，因此小部件列表在该语言下不显示它；启动器、自动触发或链接仍可打开它。",
+        "fix": "在 Studio 中添加此语言或英语的名称，然后重新发布。"
       }
     },
     "ruleLabel": "规则 {{ruleId}}",

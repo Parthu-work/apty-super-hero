@@ -6156,7 +6156,7 @@
       "decidedBy": "F",
       "group": "Widget",
       "status": "corrected",
-      "ruleIds": [],
+      "ruleIds": ["LI5-02"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -7376,7 +7376,7 @@
       "decidedBy": "F",
       "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LI5-01"],
       "ranges": [
         {
           "repo": "apty-dap",

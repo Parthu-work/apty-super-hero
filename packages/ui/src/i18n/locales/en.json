@@ -2092,7 +2092,9 @@
       "step-advance": "Step advance",
       "step-frames": "Step frames",
       "step-split": "Step split",
-      "step-element-conditions": "Element conditions"
+      "step-element-conditions": "Element conditions",
+      "list-name": "Name in this language",
+      "list-label": "Label"
     },
     "gateStatus": {
       "pass": "Passed",
@@ -2314,7 +2316,9 @@
       "stepAdvance": "Step {{step}} moves on with {{how}}",
       "stepInFrames": "? Step {{step}}'s element is inside {{count}} frame level(s)",
       "stepSplit": "Step {{step}} branches on the rule “{{rule}}”",
-      "stepElementConditions": "? The screen token and the container score (at least 0.75) are not measured"
+      "stepElementConditions": "? The screen token and the container score (at least 0.75) are not measured",
+      "listTextMissing": "✗ “{{name}}” has no name in “{{language}}” or English",
+      "listUnderLabel": "“{{name}}” is under the label {{labels}}, not in the main list"
     },
     "rule": {
       "CNV-09": {
@@ -2647,6 +2651,10 @@
       "LC5-02-notWorkflow": {
         "summary": "The link is not a workflow link (aptyref type “{{type}}”), so it does not open “{{name}}”.",
         "fix": "Copy the workflow's own link from Studio (it starts aptyref=WF:)."
+      },
+      "LI5-01": {
+        "summary": "“{{name}}” has no name in “{{language}}” or in English, so the widget list drops it in that language; a launcher, auto-trigger or link still opens it.",
+        "fix": "In Studio, add the name in this language or in English, and publish again."
       }
     },
     "ruleLabel": "Rule {{ruleId}}",

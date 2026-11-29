@@ -16,6 +16,7 @@ import { autoTriggerGroup5x } from "./autotrigger-5x.js";
 import { diagnoseContentNotVisible4x } from "./content-not-visible-4x.js";
 import { languageName } from "./languages.js";
 import { launchGroup5x, type Permalink } from "./launch-5x.js";
+import { listGroup5x } from "./list-5x.js";
 import { loadGroup5x } from "./load-5x.js";
 import {
   connectionProblem,
@@ -1073,6 +1074,12 @@ export function diagnoseContentNotVisible(
   const visibility = visibilityGate(evidence, item, rules);
   gates.push(visibility.gate);
   if (visibility.cause) causes.push(visibility.cause);
+  // SE flow WP8: how a 5.x workflow shows in the widget list, and its names.
+  if (kind === "workflow" && !symptom) {
+    const list = listGroup5x(evidence, item, label, draft.language);
+    gates.push(...list.gates);
+    causes.push(...list.causes);
+  }
   // SE flow WP8: the groups of the workflow symptom the message reports.
   if (kind === "workflow" && symptom) {
     const groups =
