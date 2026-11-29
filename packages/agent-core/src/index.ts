@@ -53,6 +53,25 @@ export {
   mirrorFile,
 } from "./apty/schema-mirror/index.js";
 export {
+  type InventoryFile,
+  inventory,
+  type ScriptEntry,
+  type ScriptKind,
+} from "./apty/scripts/inventory.js";
+export {
+  type ParseResult,
+  parseScript,
+  type ScriptWrapper,
+  WRAPPERS,
+  type WrapperId,
+} from "./apty/scripts/parse.js";
+export { type ScriptFacts, staticFacts } from "./apty/scripts/static-refs.js";
+export {
+  type ScriptRuleId,
+  type ScriptVerdict,
+  scriptVerdicts,
+} from "./apty/scripts/verdicts.js";
+export {
   type AptyIds,
   type AptyVersionAdapter,
   adapterFor,

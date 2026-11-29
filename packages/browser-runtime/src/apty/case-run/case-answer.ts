@@ -20,6 +20,7 @@ import type {
 } from "../diagnosis/types.js";
 import { workflow5x } from "../diagnosis/workflow-5x.js";
 import type { Page4xRead, Page4xRequest } from "../probes/page-4x.js";
+import { scripts5x } from "../scripts/scripts-group.js";
 import {
   flowIdOf,
   GROUPS_4X,
@@ -231,7 +232,11 @@ export async function runCase5x(
     version: "5.x",
     symptoms: symptoms.filter((s) => CASE_SYMPTOMS.has(s)),
     ...(query ? { query } : {}),
-    groups: [packAsGroup(checked), workflow5x as CaseGroup<unknown>],
+    groups: [
+      packAsGroup(checked),
+      workflow5x as CaseGroup<unknown>,
+      scripts5x as CaseGroup<unknown>,
+    ],
     load: sources.load,
     itemIdOf: (evidence) => {
       if (!query) return undefined;

@@ -4588,7 +4588,7 @@
       "decidedBy": "F",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCR-01"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -4619,7 +4619,7 @@
       "decidedBy": "F",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCR-02"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -4677,7 +4677,7 @@
       "decidedBy": "F",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCR-03"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -4726,7 +4726,7 @@
       "decidedBy": "F",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCR-04"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -5078,7 +5078,7 @@
       "decidedBy": "F",
       "group": "Scripts",
       "status": "inferred",
-      "ruleIds": [],
+      "ruleIds": ["SCR-14"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -6227,7 +6227,7 @@
       "decidedBy": "F",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCR-01"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -6285,7 +6285,7 @@
       "decidedBy": "F",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCR-02"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -6325,7 +6325,7 @@
       "decidedBy": "F",
       "group": "Scripts",
       "status": "inferred",
-      "ruleIds": [],
+      "ruleIds": ["SCR-03"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -6374,7 +6374,7 @@
       "decidedBy": "F",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCR-04"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -6432,7 +6432,7 @@
       "decidedBy": "F",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCR-05"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -6481,7 +6481,7 @@
       "decidedBy": "F",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCR-06"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -6770,7 +6770,7 @@
       "decidedBy": "F+P",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD5-C-1"],
       "ranges": [
         {
           "repo": "apty-dap",

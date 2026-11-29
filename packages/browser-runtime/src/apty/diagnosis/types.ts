@@ -256,7 +256,8 @@ export type RuleId =
   | `LI5-${string}`
   | `UH5-${string}`
   | `WNV-W5-${string}`
-  | `AT5-W5-${string}`;
+  | `AT5-W5-${string}`
+  | `SCR-${string}`;
 
 export type GateId =
   | "data"

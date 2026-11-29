@@ -1379,6 +1379,54 @@ W5-40, W5-43…46, W5-49…51, W5-66, W5-67, K5-07).
 - The D-01 freeze reads it today; an SCR-12 row of its own comes with WP16
   (step 3).
 
+### Step 3: WP16 core static checks (no customer code runs)
+
+- D-ACORN: `acorn@8.16.0` is a direct dependency of `@apty/agent-core`;
+  `apps/browser-extension/THIRD_PARTY_NOTICES.txt` regenerated (273
+  packages); `audit:notices` passes.
+- `agent-core/src/apty/scripts/` (new, pure):
+  - `parse.ts`: each player's wrapper, read from the players:
+    - 5.x `SvalInterpreter`: `exports.func = function () {…}` (sync) and
+      `exports.func = async function (apty) {…}`, latest syntax;
+    - 4.x `newFunction`: Sval 0.4.8 defaults, so ES2018 (its `ecmaVer`
+      defaults to 9), and the step-script wrapper with `letzNavApi` and
+      `'use strict'`;
+    - a page `Function` for native runs.
+    Errors map back to the customer's own line and column.
+  - `static-refs.ts`: `return`, `await`, a returned Promise, function, DOM
+    object or plain value; `apty` use; page globals read through `window`
+    (writes are not reads).
+  - `inventory.ts`: 5.x rule `customScript` (in `rule.json` conditions),
+    element `CUSTOM_SCRIPT` and step CTA scripts; 4.x rule
+    `customScriptPool`, type-2 element scripts, `step.script` and
+    `segment-js.js`, with the engine by the page's mode.
+  - `verdicts.ts`: SCR-01…SCR-06 and SCR-14; one ✓ row per script with
+    no problem. No row prints a script.
+- `browser-runtime/src/apty/scripts/scripts-group.ts` (new): the Scripts
+  group for both versions, appended to `GROUPS_4X` and to the 5.x case
+  groups. It reads the rule files, `segment-js.js`, and the item's steps
+  file for S-LAUNCH and S-STEP.
+- SCR-19 is the existing LD5-C-1 row (player before 5.2.2 drops whole
+  files); the manifest maps it. Manifest `ruleIds` filled for SCR-01…04
+  and SCR-14 (4x), SCR-01…06 (5x) and SCR-19/5x.
+- Tests: agent-core `scripts` 12 (each wrapper, ES2018 vs latest, line
+  mapping, the facts, the inventory per mode, each verdict, never printing
+  the script); browser-runtime `scripts-group` 3. agent-core 1020/1020,
+  browser-runtime 2785/2785.
+- E2E `scripts-static` (new): a 5.x rule script that reads `window.user`
+  and would set `window.__ran` gives the SCR-06 issue by owner and field;
+  `window.__ran` stays undefined; the text is not shown; no model request.
+  With segment-js-freeze, replay-4x, four-x-evidence, visibility-check,
+  intake, rule-eval, replay-source, live-checklist: 35/35.
+
+**Next for WP16** (not done): SCR-07…SCR-12 and SCR-15…SCR-22; the
+other script kinds (5.x `application-script.json`, validators, DOM config;
+4.x `custom-js.js`, decision points, activities, smart canvas); the page
+reference checks (`page-refs.ts`) and world parity (item 3); O-4
+execution stays off. knip still lists unused exports from earlier work on
+this branch (e.g. `runFlow4x`, `runLoad4x`, `packAsGroup`); none from
+steps 1–3.
+
 ## Hand-off (session C, 2026-11-29; second budget end) — continue on `phase1-4x`
 
 **State.** `phase1-4x` at the commit with this note, every code piece
@@ -1388,8 +1436,9 @@ A4 and D-28 from WP9), WP17 part 2 (C-8, C-9), and D-01 / SCR-13 as a
 candidate under the owner's rule (see "D-01 / SCR-13"), and D-KB (Ask
 Dapty settings for hand testing, version-prefixed question and labelled
 guidance; §4 and "Testing by hand"). Sessions A and B are final and fully
-merged. The owner's next item is step 1 below (read `segment-js.js`). **Steps 1
-and 2 are done (session A, see above); next is step 3.**
+merged. The owner's next item is step 1 below (read `segment-js.js`). **Steps 1,
+2 and the core of step 3 are done (session A, see above); next is the
+rest of WP16, then step 4.**
 
 **Next, in order** (commit and push each; run the affected E2E files
 before each push, including `visibility-check` for any 5.x Load change):

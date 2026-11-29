@@ -20,9 +20,14 @@ import {
 import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
 import type { ClientEvidence } from "../diagnosis/types.js";
 import type { Page4xRead, Page4xRequest } from "../probes/page-4x.js";
+import { scripts4x } from "../scripts/scripts-group.js";
 import type { CaseGroup } from "./orchestrator.js";
 
-export const GROUPS_4X: readonly CaseGroup<PageFacts4x>[] = [load4x, flow4x];
+export const GROUPS_4X: readonly CaseGroup<PageFacts4x>[] = [
+  load4x,
+  flow4x,
+  scripts4x,
+];
 
 /** The flow's ID when the query names exactly one flow in flow.json. */
 export function flowIdOf(

@@ -9,7 +9,10 @@
 const MESSAGE = "apty-debug-agent:page-csp";
 const MAX_POLICY = 8192;
 
-/** Each policy a response sets, from its CSP headers (report-only ones do not block). */
+/**
+ * Each policy a response sets, from its CSP headers (report-only ones do not block).
+ * @internal
+ */
 export function policiesFromHeaders(
   headers: ReadonlyArray<{ name: string; value?: string }> | undefined,
 ): string[] {
@@ -25,6 +28,7 @@ export function policiesFromHeaders(
  * needs `unsafe-eval` and, for its fallback, inline scripts. Every policy
  * applies, so one that blocks is enough. Undefined with no policy, or none
  * that limits scripts.
+ * @internal
  */
 export function cspBlocksEval(
   policies: readonly string[],
@@ -79,7 +83,10 @@ export function startPageCspWatch(): void {
   });
 }
 
-/** The tab's CSP header policies, from the service worker; undefined when it saw no document for the tab. */
+/**
+ * The tab's CSP header policies, from the service worker; undefined when it saw no document for the tab.
+ * @internal
+ */
 export async function headerPoliciesOfTab(
   tabId: number,
 ): Promise<string[] | undefined> {

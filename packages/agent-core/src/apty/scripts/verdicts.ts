@@ -1,0 +1,177 @@
+/**
+ * The static checks on one customer script (SE flow WP16, item 2): SCR-01
+ * empty or an error page, SCR-02 does not parse with the player's wrapper,
+ * SCR-03 async where the player reads the result at once, SCR-04 returns
+ * nothing where a result is needed, SCR-05 uses `apty` where there is none,
+ * SCR-06 reads page globals from the isolated world, SCR-14 returns what
+ * cannot be sent to the player. No row prints the script.
+ */
+import type { ScriptEntry } from "./inventory.js";
+import { parseScript, WRAPPERS } from "./parse.js";
+import { staticFacts } from "./static-refs.js";
+
+export type ScriptRuleId =
+  | "SCR-01"
+  | "SCR-02"
+  | "SCR-03"
+  | "SCR-04"
+  | "SCR-05"
+  | "SCR-06"
+  | "SCR-14";
+
+export interface ScriptVerdict {
+  ruleId: ScriptRuleId | "SCR-OK";
+  status: "pass" | "fail";
+  /** "Rule "Is manager" → custom script". */
+  subject: string;
+  summary: string;
+  fix?: string;
+  evidence: string[];
+}
+
+const ERROR_PAGE =
+  /^\s*(?:\{\s*"(?:message|status)"\s*:|<\?xml|<Error>|<!doctype html|<html)/i;
+
+const RESULT_MISSING: Record<NonNullable<ScriptEntry["result"]>, string> = {
+  boolean: "the rule is false",
+  element: "no element is found",
+  object: "there is no segment data",
+};
+
+/** The checks for one script, worst first; one ✓ row when nothing is wrong. */
+export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
+  const subject = `${entry.owner} → ${entry.field}`;
+  const fail = (
+    ruleId: ScriptRuleId,
+    summary: string,
+    fix: string,
+    evidence: string[] = [],
+  ): ScriptVerdict => ({
+    ruleId,
+    status: "fail",
+    subject,
+    summary: `${subject}: ${summary}`,
+    fix,
+    evidence: [`${entry.file}: ${entry.field}`, ...evidence],
+  });
+
+  if (entry.source.trim() === "" || ERROR_PAGE.test(entry.source)) {
+    return [
+      fail(
+        "SCR-01",
+        entry.source.trim() === ""
+          ? "the script is empty."
+          : "the file holds the content host's error page; the player runs that text as code.",
+        "Enter the script in Studio, or republish the file, and publish again.",
+      ),
+    ];
+  }
+
+  const wrapper = WRAPPERS[entry.wrapper];
+  const parsed = parseScript(entry.source, wrapper);
+  if (!parsed.ok) {
+    // A top-level `await` in a script the player runs as a sync function.
+    if (!wrapper.async && /\bawait\b/.test(entry.source)) {
+      const asAsync = parseScript(entry.source, {
+        ...WRAPPERS["async-5x"],
+        ecmaVersion: wrapper.ecmaVersion,
+      });
+      if (asAsync.ok) {
+        return [
+          fail(
+            "SCR-03",
+            "the script uses await, but the player runs it as a plain function, so it does not run at all.",
+            "Remove await and return the result directly.",
+            [`line ${parsed.line}, column ${parsed.column}`],
+          ),
+        ];
+      }
+    }
+    return [
+      fail(
+        "SCR-02",
+        `does not parse as the player runs it (line ${parsed.line}, column ${parsed.column}: ${parsed.message}), so it never runs.`,
+        entry.version === "4.x" && wrapper.ecmaVersion === 9
+          ? "Fix the syntax in Studio. The 4.x player reads ES2018: no ?. or ?? operators."
+          : "Fix the syntax in Studio and publish again.",
+        [`line ${parsed.line}, column ${parsed.column}`],
+      ),
+    ];
+  }
+
+  const facts = staticFacts(parsed.body);
+  const out: ScriptVerdict[] = [];
+  if (entry.sync && (facts.awaits || facts.returnKinds.includes("promise"))) {
+    out.push(
+      fail(
+        "SCR-03",
+        entry.kind === "segment"
+          ? "the script returns a Promise, so the player gets no reply."
+          : entry.result === "boolean"
+            ? "the script returns a Promise, which the player reads as always true."
+            : entry.result === "element"
+              ? "the script returns a Promise, not an element, so the element is never found."
+              : "the script is async, but the player does not wait for it.",
+        "Return the result directly, without async, await or .then.",
+      ),
+    );
+  }
+  if (entry.result && !facts.returnsValue) {
+    out.push(
+      fail(
+        "SCR-04",
+        `the script returns nothing, so ${RESULT_MISSING[entry.result]}.`,
+        "Add a return statement with the result.",
+      ),
+    );
+  }
+  if (entry.aptyAbsent && facts.usesApty) {
+    out.push(
+      fail(
+        "SCR-05",
+        "the script uses apty, but the player runs rule scripts without it, so it throws.",
+        "Read the value without apty (a DOM read), or move the logic to a DOM_CHANGE script that sets an augmentation key.",
+      ),
+    );
+  }
+  if (entry.isolated && facts.windowReads.length > 0) {
+    const names = facts.windowReads.slice(0, 5).join(", ");
+    out.push(
+      fail(
+        "SCR-06",
+        `the script reads window.${facts.windowReads[0]}${facts.windowReads.length > 1 ? " and more" : ""}, but it runs in the extension's isolated world, where the page's own variables are undefined.`,
+        "Use apty.getWindowVar in a DOM_CHANGE or click script, or read the value from the DOM.",
+        [`window: ${names}`],
+      ),
+    );
+  }
+  if (entry.sentToPlayer) {
+    const bad = facts.returnKinds.find(
+      (k) => k === "function" || k === "dom" || k === "primitive",
+    );
+    if (bad) {
+      out.push(
+        fail(
+          "SCR-14",
+          bad === "function"
+            ? "the script returns a function, which cannot be sent to the player, so it gets no reply."
+            : bad === "dom"
+              ? "the script returns a page object, which cannot be sent to the player, so it gets no reply."
+              : "the script returns a plain value, not an object of segment data.",
+          "Return a plain object of segment data, such as { role: 'sales' }.",
+        ),
+      );
+    }
+  }
+  return out.length > 0
+    ? out
+    : [
+        {
+          ruleId: "SCR-OK",
+          status: "pass",
+          subject,
+          summary: `${subject}: parses as the player runs it, and no static problem is seen.`,
+          evidence: [`${entry.file}: ${entry.field}`],
+        },
+      ];
+}
