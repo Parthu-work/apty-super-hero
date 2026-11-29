@@ -6,6 +6,7 @@
  * nine-point hit test. Runs no page code. Serialised on its own by
  * `chrome.scripting`, so it may use nothing from this module.
  */
+import { pageCspBlocksEval } from "./page-csp.js";
 
 export interface Page4xRequest {
   baseTag?: string;
@@ -27,8 +28,14 @@ export interface Page4xRead {
   playerRoot?: "none" | "rendered" | "isolated";
   /** The 4.x Client's `window.var.js` loaded. */
   windowVarJs?: boolean;
-  /** A `<meta>` CSP that blocks both `unsafe-eval` and inline scripts; absent when no meta CSP (the header is not readable here). */
+  /**
+   * The page's CSP blocks both `unsafe-eval` and inline scripts: from the
+   * document's response header (the service worker's `webRequest` read) and
+   * its `<meta>` policy; absent with neither (AUDIT-CORRECTIONS B3).
+   */
   cspBlocksEval?: boolean;
+  /** The `<meta>` policy text, read in the page and combined with the header outside it. */
+  cspMeta?: string;
 }
 
 export function readPage4xInPage(request: Page4xRequest): Page4xRead {
@@ -155,6 +162,7 @@ export function readPage4xInPage(request: Page4xRequest): Page4xRead {
             !scriptDirective.includes("'unsafe-eval'") && !inlineAllowed,
         }
       : {}),
+    ...(cspMeta ? { cspMeta: cspMeta.slice(0, 8192) } : {}),
   };
 }
 
@@ -170,7 +178,11 @@ export async function readPage4xOnTab(
       func: readPage4xInPage,
       args: [request],
     });
-    return first?.result as Page4xRead | undefined;
+    const read = first?.result as Page4xRead | undefined;
+    if (!read) return undefined;
+    const { cspMeta, cspBlocksEval: _metaOnly, ...rest } = read;
+    const blocks = await pageCspBlocksEval(tabId, cspMeta);
+    return blocks === undefined ? rest : { ...rest, cspBlocksEval: blocks };
   } catch {
     return undefined;
   }

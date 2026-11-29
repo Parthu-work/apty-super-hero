@@ -16,7 +16,6 @@ import {
   ROOT,
   sendChat,
   startMockModel,
-  startPageServer,
   startServer,
   tempDir,
 } from "./harness.mjs";
@@ -61,8 +60,25 @@ function fakeClient(contentURL) {
 
 before(async () => {
   model = await startMockModel();
-  site = await startPageServer({
-    "/crm/app.html": `<!doctype html><meta http-equiv="Content-Security-Policy" content="script-src 'self'"><title>CRM</title><h1>Accounts</h1>`,
+  // /crm/app.html sets its CSP in a <meta> tag; /crm/header.html only in
+  // the response header, which the service worker reads (B3).
+  site = await startServer((req, res) => {
+    const path = new URL(req.url, "http://x").pathname;
+    const page = "<!doctype html><title>CRM</title><h1>Accounts</h1>";
+    if (path === "/crm/app.html") {
+      res.writeHead(200, { "content-type": "text/html" });
+      res.end(
+        `<!doctype html><meta http-equiv="Content-Security-Policy" content="script-src 'self'"><title>CRM</title><h1>Accounts</h1>`,
+      );
+    } else if (path === "/crm/header.html") {
+      res.writeHead(200, {
+        "content-type": "text/html",
+        "content-security-policy": "script-src 'self'",
+      });
+      res.end(page);
+    } else {
+      res.writeHead(404).end();
+    }
   });
   const pageOrigin = site.origin.replace("127.0.0.1", "localhost");
   const tenant = `/tenant-${TENANT}`;
@@ -107,17 +123,20 @@ after(async () => {
   cdn?.close();
 });
 
+async function openApp(path) {
+  const app = await browser.context.newPage();
+  const url = new URL(`${site.origin}${path}`);
+  url.hostname = "localhost";
+  await app.goto(url.href);
+  await app.waitForFunction(() =>
+    Array.from(document.scripts).some((s) => s.src.endsWith("/window.var.js")),
+  );
+  return app;
+}
+
 describe("D-01: segment-js.js read, never run (4.x)", () => {
   it("confirms the freeze from the CSP and the published script, and window.__ran stays undefined", async () => {
-    const app = await browser.context.newPage();
-    const url = new URL(`${site.origin}/crm/app.html`);
-    url.hostname = "localhost";
-    await app.goto(url.href);
-    await app.waitForFunction(() =>
-      Array.from(document.scripts).some((s) =>
-        s.src.endsWith("/window.var.js"),
-      ),
-    );
+    const app = await openApp("/crm/app.html");
     const panel = await openSidePanel(browser, model, app);
     const before = model.requests.length;
 
@@ -144,6 +163,28 @@ describe("D-01: segment-js.js read, never run (4.x)", () => {
     const text = await panel.locator("body").innerText();
     assert.ok(!text.includes("segmentData"), "the script's text is not shown");
     assert.equal(model.requests.length, before, "no model request");
+    await panel.close();
+    await app.close();
+  });
+
+  it("reads the CSP from the document's response header when the page has no <meta> policy (B3)", async () => {
+    const app = await openApp("/crm/header.html");
+    assert.equal(
+      await app.evaluate(
+        () =>
+          document.querySelectorAll(
+            'meta[http-equiv="Content-Security-Policy" i]',
+          ).length,
+      ),
+      0,
+    );
+    const panel = await openSidePanel(browser, model, app);
+    await sendChat(
+      panel,
+      "My workflow 'Close a deal' is not visible in the widget",
+    );
+    await panel.getByText(FREEZE).first().waitFor({ timeout: 30_000 });
+    assert.equal(await app.evaluate(() => window.__ran), undefined);
     await panel.close();
     await app.close();
   });

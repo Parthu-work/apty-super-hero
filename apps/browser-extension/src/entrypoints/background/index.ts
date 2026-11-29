@@ -4,6 +4,7 @@
  */
 
 import { createLogger } from "@apty/agent-core";
+import { startPageCspWatch } from "@apty/browser-runtime/apty/probes/page-csp";
 import { watchPageHookSettings } from "@apty/browser-runtime/runtime/page-hooks-registration";
 import { getRedactionMode } from "@apty/browser-runtime/runtime/redaction-mode";
 import { initLogging } from "../../lib/logging";
@@ -32,6 +33,8 @@ void getRedactionMode();
 watchPageHookSettings();
 seedAptyIntegrationConfig();
 registerSidepanelActionClick();
+// The page CSP from the document's response header, per tab, in memory (AUDIT-CORRECTIONS B3).
+startPageCspWatch();
 registerCommandHandlers();
 registerInstallHandler();
 registerMessageRouter();

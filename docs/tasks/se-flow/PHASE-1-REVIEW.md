@@ -1356,6 +1356,29 @@ W5-40, W5-43…46, W5-49…51, W5-66, W5-67, K5-07).
   (`Frames4xInput`, `Load4xInput`, `PageFacts5x`, `Workflow5xInput`); not
   changed here.
 
+### Step 2: the page CSP from the response header (B3)
+
+- `probes/page-csp.ts` (new): in the service worker, a
+  `webRequest.onHeadersReceived` listener for `main_frame` with
+  `responseHeaders` keeps only each tab's CSP policies, in memory, and
+  forgets a closed tab (`startPageCspWatch`, started in
+  `apps/browser-extension/src/entrypoints/background/index.ts`); the side
+  panel asks for them by message (answered only to this extension).
+  `cspBlocksEval` decides over every enforced policy (report-only ones do
+  not block; one blocking policy is enough). No new permission:
+  `webRequest` and `<all_urls>` were already granted.
+- `probes/page-4x.ts`: the page read returns the `<meta>` policy text;
+  `readPage4xOnTab` combines it with the header policies; with neither the
+  fact is absent, so the row stays "?" (never "allowed").
+- Tests: `page-csp` (4: header parsing, blocking per policy, the watch
+  keeps per tab, answers only this extension, forgets a closed tab).
+  browser-runtime 2782/2782; extension background 41/41.
+- E2E `segment-js-freeze` 2/2: the second page sets its CSP only in the
+  response header (no `<meta>`), and the freeze is confirmed from it. With
+  replay-4x, four-x-evidence, visibility-check, dapty-capture: 27/27.
+- The D-01 freeze reads it today; an SCR-12 row of its own comes with WP16
+  (step 3).
+
 ## Hand-off (session C, 2026-11-29; second budget end) — continue on `phase1-4x`
 
 **State.** `phase1-4x` at the commit with this note, every code piece
@@ -1365,8 +1388,8 @@ A4 and D-28 from WP9), WP17 part 2 (C-8, C-9), and D-01 / SCR-13 as a
 candidate under the owner's rule (see "D-01 / SCR-13"), and D-KB (Ask
 Dapty settings for hand testing, version-prefixed question and labelled
 guidance; §4 and "Testing by hand"). Sessions A and B are final and fully
-merged. The owner's next item is step 1 below (read `segment-js.js`). **Step 1
-is done (session A, see above); next is step 2.**
+merged. The owner's next item is step 1 below (read `segment-js.js`). **Steps 1
+and 2 are done (session A, see above); next is step 3.**
 
 **Next, in order** (commit and push each; run the affected E2E files
 before each push, including `visibility-check` for any 5.x Load change):
