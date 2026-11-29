@@ -1427,6 +1427,11 @@ execution stays off. knip still lists unused exports from earlier work on
 this branch (e.g. `runFlow4x`, `runLoad4x`, `packAsGroup`); none from
 steps 1–3.
 
+**Flaky under load:** `browser-runtime` `ask-dapty/client.test.ts` "stops
+when the case is closed" timed out (30 s) once in the pre-push coverage
+run and passed alone, with and without coverage (15/15 three times), and
+on the next push. Not touched here; worth a look if it recurs.
+
 ## Hand-off (session C, 2026-11-29; second budget end) — continue on `phase1-4x`
 
 **State.** `phase1-4x` at the commit with this note, every code piece
