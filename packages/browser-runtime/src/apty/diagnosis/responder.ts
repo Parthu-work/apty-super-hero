@@ -37,6 +37,7 @@ import { applyResultPrivacy } from "../../runtime/result-privacy.js";
 import { currentValuePolicy } from "../../runtime/value-policy.js";
 import { caseIntake } from "../case-run/case-intake.js";
 import { contextRow, createRowChannel, loadRow } from "../case-run/rows.js";
+import { readUserFile } from "../case-run/user-file.js";
 import { getAptyIntegrationConfig } from "../config.js";
 import type { DomHealthAuditOutcome } from "../dom-health.js";
 import { tabElementProbeOf } from "../element-probe.js";
@@ -79,7 +80,14 @@ import {
   lookupTranscript,
   routeLookup,
 } from "./lookup.js";
-import { jsonOf, looks4x, playerVersionOf, records } from "./pack-kit.js";
+import {
+  jsonOf,
+  looks4x,
+  playerVersionOf,
+  records,
+  resolveItems,
+  text,
+} from "./pack-kit.js";
 import { diagnosePageReadiness } from "./page-readiness.js";
 import { withRegexOutcomes } from "./regex-outcomes.js";
 import {
@@ -87,6 +95,7 @@ import {
   routeCheck,
   routeSymptom,
   routeSymptoms,
+  withWorkflowSymptom,
 } from "./router.js";
 import { withRuleResults } from "./rule-results.js";
 import type {
@@ -95,10 +104,12 @@ import type {
   DiagnosisResult,
   FileSource,
   GateId,
+  LoadedFile,
   LogEvidence,
   NextCheck,
   NotChecked,
 } from "./types.js";
+import { KINDS } from "./types.js";
 import {
   diagnoseWidgetNotVisible,
   WIDGET_FILES,
@@ -304,6 +315,8 @@ export interface PageSources {
   files?: (names: readonly string[]) => Promise<ClientEvidence>;
   /** rule.json decided on the page, for the checks that read rules. */
   ruleResults?: (evidence: ClientEvidence) => Promise<ClientEvidence>;
+  /** SE flow WP8: the affected user's own file, for the User history rows. */
+  userFile?: () => Promise<LoadedFile | undefined>;
 }
 
 /** A route the chat or `run_diagnosis` can run: the router's, or the Ask Dapty check. */
@@ -377,6 +390,28 @@ async function contentEvidence(
   return { ...evidence, files: { ...evidence.files, ...steps.files } };
 }
 
+/**
+ * For a 5.x workflow that does not open (S-LAUNCH), its steps file
+ * `workflow-{id}.json` too (SE flow WP8): other symptoms do not need it.
+ */
+async function withSteps5x(
+  load: (names: readonly string[]) => Promise<ClientEvidence>,
+  evidence: ClientEvidence,
+  route: Extract<Route, { packId: "content-not-visible" }>,
+): Promise<ClientEvidence> {
+  if (route.symptom !== "S-LAUNCH" || !route.query || looks4x(evidence)) {
+    return evidence;
+  }
+  const [item, ...others] = resolveItems(
+    records(jsonOf(evidence, KINDS.workflow.file)),
+    route.query,
+  );
+  const id = item && others.length === 0 ? text(item.id) : undefined;
+  if (!id) return evidence;
+  const steps = await load([`workflow-${id}.json`]);
+  return { ...evidence, files: { ...evidence.files, ...steps.files } };
+}
+
 /** The gates that read Apty's content files, as opposed to the page, the console or the chat. */
 const FILE_GATES: ReadonlySet<GateId> = new Set<GateId>([
   "data",
@@ -438,6 +473,7 @@ export async function runPack(
     daptyFiles,
     files,
     ruleResults,
+    userFile,
   }: PageSources,
   trace?: DaptyTrace,
 ): Promise<DiagnosisResult> {
@@ -492,15 +528,27 @@ export async function runPack(
       evidence,
     );
   }
-  const read = await contentEvidence(load, route.kind, route.query);
+  const read = await withSteps5x(
+    load,
+    await contentEvidence(load, route.kind, route.query),
+    route,
+  );
   await noteVersion(read, pageUrl);
-  const evidence = ruleResults ? await ruleResults(read) : read;
+  const ruled = ruleResults ? await ruleResults(read) : read;
+  const user =
+    route.symptom === "S-AUTO" && !looks4x(ruled)
+      ? await userFile?.().catch(() => undefined)
+      : undefined;
+  const evidence = user
+    ? { ...ruled, files: { ...ruled.files, [user.name]: user } }
+    : ruled;
   return fromCdn(
     diagnoseContentNotVisible(
       evidence,
       route.kind,
       route.query,
       route.language,
+      route.symptom,
     ),
     evidence,
   );
@@ -568,6 +616,8 @@ export interface ResponderSources {
     clientExtensionId: string | undefined,
     names: readonly string[],
   ) => Promise<ClientEvidence>;
+  /** SE flow WP8: the affected user's `users/{userId}.json`, read for a workflow that does not start by itself. */
+  userFileOf?: (runContext: unknown) => Promise<LoadedFile | undefined>;
   /** SE flow WP7: stream the live checklist's rows while a check runs (the chat); off, the answer comes settled. */
   streamRows?: boolean;
   /** SE flow WP6: what a workflow or widget symptom needs before its checks run; absent runs them at once. */
@@ -597,6 +647,8 @@ const DEFAULT_SOURCES: ResponderSources = {
   daptyOf: readDaptyForTab,
   daptyFilesOf: readDaptyFilesForTab,
   filesOf: readAptyFilesForTab,
+  userFileOf: (runContext) =>
+    readUserFile(conversationOf(runContext), tabOf(runContext)),
   intakeOf: (runContext, request) =>
     caseIntake({
       conversationId: conversationOf(runContext),
@@ -890,12 +942,16 @@ export function createDiagnosisResponder(
     if (lookup && sources.filesOf) {
       return lookupAnswer(lookup, sources, runContext);
     }
-    const route: CheckRoute | undefined =
+    const found: CheckRoute | undefined =
       requested ??
       (asksAboutDapty(input)
         ? { packId: "dapty-conversation" }
         : (routeSymptom(input) ?? routeSymptoms(input)[0]?.route));
-    if (!route) return kbAnswer(input, sources, runContext);
+    if (!found) return kbAnswer(input, sources, runContext);
+    const route =
+      found.packId === "dapty-conversation"
+        ? found
+        : withWorkflowSymptom(found, input);
     const symptoms = intakeSymptoms(input, route);
     let intake: Intake | undefined;
     if (symptoms.length > 0 && sources.intakeOf) {
@@ -1001,6 +1057,12 @@ async function runRoute(
                 evidence,
                 await sources.pageUrlOf(runContext),
               ) ?? evidence,
+          }
+        : {}),
+      ...(sources.userFileOf
+        ? {
+            userFile: () =>
+              sources.userFileOf?.(runContext) ?? Promise.resolve(undefined),
           }
         : {}),
     },

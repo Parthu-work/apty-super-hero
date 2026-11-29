@@ -214,7 +214,15 @@ export type RuleId =
   | `LD4-${string}`
   | `FL4-${string}`
   | `AT4-${string}`
-  | `FR4-${string}`;
+  | `FR4-${string}`
+  | "ST5-01"
+  | "ST5-02"
+  | "LC5-01"
+  | "AT5-01"
+  | "AT5-02"
+  | "AT5-03"
+  | "AT5-04"
+  | "AT5-05";
 
 export type GateId =
   | "data"
@@ -248,7 +256,13 @@ export type GateId =
   | "chat-origin"
   | "chat-answer"
   | "chat-suggestions"
-  | "schema";
+  | "schema"
+  | "steps"
+  | "start-step"
+  | "auto-trigger"
+  | "auto-trigger-rule"
+  | "auto-trigger-frequency"
+  | "auto-trigger-dialog";
 
 export type GateStatus = "pass" | "fail" | "unknown" | "info";
 
@@ -427,7 +441,27 @@ export type GateReason =
   | "suggestionsNone"
   | "suggestionsMissing"
   | "suggestionsOpen"
-  | "suggestionsLaunch";
+  | "suggestionsLaunch"
+  | "stepsRead"
+  | "stepsUnread"
+  | "stepsEmpty"
+  | "stepOrderGap"
+  | "startStepEntry"
+  | "startStepFirst"
+  | "startStepNone"
+  | "autoTriggerSteps"
+  | "autoTriggerNone"
+  | "autoTriggerUnused"
+  | "autoTriggerRuleTrue"
+  | "autoTriggerRuleFalse"
+  | "autoTriggerRuleUndecided"
+  | "autoTriggerEveryTime"
+  | "autoTriggerNoRecord"
+  | "autoTriggerDue"
+  | "autoTriggerSpent"
+  | "autoTriggerUserUnread"
+  | "autoTriggerRestricted"
+  | "autoTriggerDialog";
 
 export type NextCheck =
   | "fixConnection"

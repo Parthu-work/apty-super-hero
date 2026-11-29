@@ -2075,7 +2075,13 @@
       "chat-call": "Chat call",
       "chat-origin": "Allowed origin",
       "chat-answer": "Answer",
-      "chat-suggestions": "Suggestions"
+      "chat-suggestions": "Suggestions",
+      "steps": "Steps file",
+      "start-step": "Start step",
+      "auto-trigger": "Auto-trigger steps",
+      "auto-trigger-rule": "Auto-trigger rule",
+      "auto-trigger-frequency": "Already auto-started",
+      "auto-trigger-dialog": "Open Apty dialog"
     },
     "gateStatus": {
       "pass": "Passed",
@@ -2258,7 +2264,27 @@
       "flowInNoSegment4x": "No segment lists “{{name}}”, so only users who match no segment get it",
       "flowSegments4x": "“{{name}}” is for users of {{segments}}, and for users who match no segment",
       "ruleNotInRules4x": "“{{name}}” names rule {{rule}}, which rules.json does not hold, so it never runs and the flow stays visible",
-      "ruleDecides4x": "Rule {{rule}} decides in the browser whether “{{name}}” is shown"
+      "ruleDecides4x": "Rule {{rule}} decides in the browser whether “{{name}}” is shown",
+      "stepsRead": "{{count}} steps, in order",
+      "stepsUnread": "? The steps of “{{name}}” were not read ({{file}})",
+      "stepsEmpty": "✗ “{{name}}” has no steps in {{file}}",
+      "stepOrderGap": "✗ The steps of “{{name}}” go {{orders}}, so the run ends after step {{endsAfter}}",
+      "startStepEntry": "Starts at an entry point whose rule is true on the page ({{count}} entry points)",
+      "startStepFirst": "Starts at step 1",
+      "startStepNone": "✗ “{{name}}” has no step 1 and no entry point",
+      "autoTriggerSteps": "{{count}} auto-trigger step(s)",
+      "autoTriggerNone": "✗ “{{name}}” has no auto-trigger step",
+      "autoTriggerUnused": "✗ “{{name}}” has auto-trigger fields on the workflow, which the 5.x player does not read, and no auto-trigger step",
+      "autoTriggerRuleTrue": "✓ Auto-trigger rule “{{rule}}” true on this page",
+      "autoTriggerRuleFalse": "✗ Auto-trigger rule “{{rule}}” false on this page",
+      "autoTriggerRuleUndecided": "? Auto-trigger rule “{{rule}}” not decided on this page",
+      "autoTriggerEveryTime": "? Auto-trigger rule “{{rule}}” is true now; with “every time” it starts the workflow only when it becomes true",
+      "autoTriggerNoRecord": "Not auto-started for this user before",
+      "autoTriggerDue": "Last auto-started on {{date}}; with {{frequency}} it may start again",
+      "autoTriggerSpent": "✗ Already auto-started for this user on {{date}} (frequency {{frequency}})",
+      "autoTriggerUserUnread": "? Whether it already started for this user needs the user's ID",
+      "autoTriggerRestricted": "? {{count}} restriction pattern(s) set: where one matches, auto-trigger is off too",
+      "autoTriggerDialog": "? An open Apty dialog or running workflow stops it: close it and reload"
     },
     "rule": {
       "CNV-09": {
@@ -2539,6 +2565,34 @@
       "C4X-06-notList": {
         "summary": "{{file}} is not a list of steps, so the 4.x player fails to load “{{name}}”.",
         "fix": "In 4.x Studio, publish the flow again so its steps file is rebuilt, then reload."
+      },
+      "ST5-01": {
+        "summary": "The steps of “{{name}}” go {{orders}}, so the run ends after step {{endsAfter}}: the player looks for the next order only.",
+        "fix": "In Studio, reorder the steps so they follow on without a gap, and publish again."
+      },
+      "ST5-02": {
+        "summary": "“{{name}}” has no steps in {{file}}, so nothing opens when it is launched.",
+        "fix": "In Studio, add the workflow's steps and publish again."
+      },
+      "LC5-01": {
+        "summary": "“{{name}}” has no step 1 and no entry point, so launching it opens nothing.",
+        "fix": "In Studio, make one step the first, or mark an entry point, and publish again."
+      },
+      "AT5-01": {
+        "summary": "“{{name}}” has no auto-trigger step, so the player never starts it by itself.",
+        "fix": "In Studio, attach an auto-trigger rule to the step that should open, and publish again."
+      },
+      "AT5-01-unused": {
+        "summary": "“{{name}}” has auto-trigger fields on the workflow itself, but the 5.x player reads only auto-trigger steps, and it has none.",
+        "fix": "In Studio, attach an auto-trigger rule to the step that should open, and publish again."
+      },
+      "AT5-02": {
+        "summary": "The auto-trigger rule “{{rule}}” of “{{name}}” is false on this page, so it does not start.",
+        "fix": "Check the rule's conditions against this page and user, and publish."
+      },
+      "AT5-03": {
+        "summary": "“{{name}}” already auto-started for this user on {{date}}, and its frequency is {{frequency}}, so it does not start again yet.",
+        "fix": "This is expected for the frequency. To test again, use another user, or change the frequency in Studio."
       }
     },
     "ruleLabel": "Rule {{ruleId}}",

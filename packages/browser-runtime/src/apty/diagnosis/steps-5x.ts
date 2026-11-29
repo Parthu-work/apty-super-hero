@@ -1,0 +1,203 @@
+/**
+ * The 5.x workflow's steps file (SE flow WP8, Launch and Steps groups):
+ * whether it is there, where a run starts, and where it ends early.
+ *
+ * apty-dap @3f3adba, paths under packages/libs/client/workflow-engine/src/run/:
+ * - the file is `workflow-{workflow.id}.json` (`cdn.service.ts:786-788`,
+ *   `cdn-api/src/application-environment-files.ts:204-205`), parsed whole
+ *   (WP4);
+ * - the next step is the one with `order === current.order + 1`, else the
+ *   run ends as done (`workflow-step.service.ts:150-153`);
+ * - the start step is the last visible attached step with
+ *   `enableEntryPoint`, else the one with `order === 1`, else none and
+ *   nothing opens (`workflow-step.service.ts:129-143`).
+ */
+import { fileOf, makeGate, type Rec, records, text } from "./pack-kit.js";
+import type { Cause, ClientEvidence, GateResult, LoadedFile } from "./types.js";
+
+export const STEPS_CARD_PAGE_ID = "1496842241";
+
+export interface Group5x {
+  gates: GateResult[];
+  causes: Cause[];
+}
+
+/** The workflow's steps file as loaded, by the item's `id`. */
+function stepsFileOf(
+  evidence: ClientEvidence,
+  workflow: Rec,
+): LoadedFile | undefined {
+  const id = text(workflow.id);
+  return id ? fileOf(evidence, `workflow-${id}.json`) : undefined;
+}
+
+const orderOf = (step: Rec) =>
+  typeof step.order === "number" ? step.order : undefined;
+
+/**
+ * The first order the run never reaches: steps 1, 2, 4 end after 2.
+ * @internal
+ */
+export function orderGap(
+  steps: readonly Rec[],
+): { endsAfter: number; next: number; orders: number[] } | undefined {
+  const orders = [
+    ...new Set(steps.map(orderOf).filter((o) => o !== undefined)),
+  ].sort((a, b) => a - b);
+  if (!orders.includes(1)) return undefined;
+  for (let at = 1; ; at++) {
+    if (orders.includes(at + 1)) continue;
+    const next = orders.find((o) => o > at);
+    return next === undefined ? undefined : { endsAfter: at, next, orders };
+  }
+}
+
+const gate = (
+  id: GateResult["id"],
+  status: GateResult["status"],
+  ruleId: GateResult["ruleId"],
+  reason: GateResult["reason"],
+  detail: string,
+  params: GateResult["params"] = {},
+  evidence: string[] = [],
+) =>
+  makeGate(
+    STEPS_CARD_PAGE_ID,
+    id,
+    status,
+    ruleId,
+    reason,
+    detail,
+    params,
+    evidence,
+  );
+
+/** The Steps file and start-step rows, with their causes, for a 5.x workflow. */
+export function stepsGroup5x(
+  evidence: ClientEvidence,
+  workflow: Rec,
+  name: string,
+): Group5x {
+  const file = stepsFileOf(evidence, workflow);
+  if (!file || (file.status !== "ok" && file.status !== "empty")) {
+    return {
+      gates: [
+        gate(
+          "steps",
+          "unknown",
+          "ST5-02",
+          "stepsUnread",
+          `The steps of "${name}" were not read${file ? ` (${file.name}: ${file.status})` : ""}.`,
+          { name, file: file?.name ?? "workflow-{id}.json" },
+        ),
+      ],
+      causes: [],
+    };
+  }
+  if (file.wholeFileRejected) return { gates: [], causes: [] };
+  const steps = records(file.json);
+  if (steps.length === 0) {
+    const summary = `"${name}" has no steps in ${file.name}, so nothing opens when it is launched.`;
+    return {
+      gates: [
+        gate("steps", "fail", "ST5-02", "stepsEmpty", summary, {
+          name,
+          file: file.name,
+        }),
+      ],
+      causes: [
+        {
+          ruleId: "ST5-02",
+          cardPageId: STEPS_CARD_PAGE_ID,
+          params: { name, file: file.name },
+          summary,
+          fix: "In Studio, add the workflow's steps and publish again.",
+          evidence: [`${file.name}: []`],
+        },
+      ],
+    };
+  }
+
+  const gates: GateResult[] = [];
+  const causes: Cause[] = [];
+  const gap = orderGap(steps);
+  if (gap) {
+    const listed = gap.orders.slice(0, 8).join(", ");
+    const summary = `The steps of "${name}" go ${listed}, so the run ends after step ${gap.endsAfter}: the player looks for step ${gap.endsAfter + 1} only.`;
+    gates.push(
+      gate(
+        "steps",
+        "fail",
+        "ST5-01",
+        "stepOrderGap",
+        summary,
+        { name, orders: listed, endsAfter: gap.endsAfter },
+        [`${file.name}: orders ${listed}`],
+      ),
+    );
+    causes.push({
+      ruleId: "ST5-01",
+      cardPageId: STEPS_CARD_PAGE_ID,
+      params: { name, orders: listed, endsAfter: gap.endsAfter },
+      summary,
+      fix: "In Studio, reorder the steps so they follow on without a gap, and publish again.",
+      evidence: [`${file.name}: orders ${listed}`],
+    });
+  } else {
+    gates.push(
+      gate(
+        "steps",
+        "pass",
+        "ST5-01",
+        "stepsRead",
+        `${steps.length} steps, in order.`,
+        { name, count: steps.length },
+      ),
+    );
+  }
+
+  const entries = steps.filter(
+    (s) => s.stepType === "ATTACHED" && s.enableEntryPoint === true,
+  );
+  const first = steps.find((s) => orderOf(s) === 1);
+  if (entries.length > 0) {
+    gates.push(
+      gate(
+        "start-step",
+        first ? "pass" : "unknown",
+        "LC5-01",
+        "startStepEntry",
+        first
+          ? `The run starts at the last entry point whose rule is true on the page, else at step 1 (${entries.length} entry points).`
+          : `No step 1: the run opens only at an entry point whose rule is true on the page (${entries.length} entry points).`,
+        { count: entries.length },
+      ),
+    );
+  } else if (first) {
+    gates.push(
+      gate(
+        "start-step",
+        "pass",
+        "LC5-01",
+        "startStepFirst",
+        "The run starts at step 1.",
+      ),
+    );
+  } else {
+    const summary = `"${name}" has no step 1 and no entry point, so launching it opens nothing.`;
+    gates.push(
+      gate("start-step", "fail", "LC5-01", "startStepNone", summary, { name }),
+    );
+    causes.push({
+      ruleId: "LC5-01",
+      cardPageId: STEPS_CARD_PAGE_ID,
+      params: { name },
+      summary,
+      fix: "In Studio, make one step the first, or mark an entry point, and publish again.",
+      evidence: [
+        `${file.name}: orders ${steps.map(orderOf).join(", ")}, no enableEntryPoint`,
+      ],
+    });
+  }
+  return { gates, causes };
+}

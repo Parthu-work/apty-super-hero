@@ -23,6 +23,8 @@ export type Route =
       query?: string;
       /** The language the message names, as a code ("fr"). */
       language?: string;
+      /** SE flow WP8: a workflow that does not start by itself, or does not open. */
+      symptom?: "S-AUTO" | "S-LAUNCH";
     }
   | { packId: "widget-not-visible" }
   | {
@@ -385,4 +387,20 @@ export function routeCheck(
     default:
       return undefined;
   }
+}
+
+/**
+ * The route with the workflow symptom the message reports (S-AUTO, S-LAUNCH),
+ * so the content check adds that symptom's groups (SE flow WP8).
+ */
+export function withWorkflowSymptom(route: Route, message: string): Route {
+  if (route.packId !== "content-not-visible" || route.kind !== "workflow") {
+    return route;
+  }
+  const found = routeSymptoms(message).find(
+    (s) => s.symptom === "S-AUTO" || s.symptom === "S-LAUNCH",
+  );
+  return found
+    ? { ...route, symptom: found.symptom as "S-AUTO" | "S-LAUNCH" }
+    : route;
 }

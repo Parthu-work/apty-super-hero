@@ -12,6 +12,7 @@
  * candidates, never guessed.
  */
 
+import { autoTriggerGroup5x } from "./autotrigger-5x.js";
 import { diagnoseContentNotVisible4x } from "./content-not-visible-4x.js";
 import { languageName } from "./languages.js";
 import {
@@ -39,6 +40,7 @@ import {
   keptRows,
   rejectedFileCause,
 } from "./schema-causes.js";
+import { stepsGroup5x } from "./steps-5x.js";
 import {
   type Cause,
   type ClientEvidence,
@@ -882,6 +884,7 @@ export function diagnoseContentNotVisible(
   kind: ContentKind,
   query?: string,
   language?: string,
+  symptom?: "S-AUTO" | "S-LAUNCH",
 ): DiagnosisResult {
   const spec = KINDS[kind];
   const draft: Draft = {
@@ -1062,6 +1065,15 @@ export function diagnoseContentNotVisible(
   const visibility = visibilityGate(evidence, item, rules);
   gates.push(visibility.gate);
   if (visibility.cause) causes.push(visibility.cause);
+  // SE flow WP8: the groups of the workflow symptom the message reports.
+  if (kind === "workflow" && symptom) {
+    const group =
+      symptom === "S-AUTO"
+        ? autoTriggerGroup5x(evidence, item, label)
+        : stepsGroup5x(evidence, item, label);
+    gates.push(...group.gates);
+    causes.push(...group.causes);
+  }
   const schemaFound = schema.filter((c) => !rejected.includes(c));
   if (schemaFound.length > 0 || unlimited.length > 0) {
     gates.push(schemaGate(schemaFound, unlimited, label));

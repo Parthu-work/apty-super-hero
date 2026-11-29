@@ -46,7 +46,7 @@ async function probeTab(tabId: number | undefined) {
  * absent when the player keeps its own Apty ID (which only the Client can
  * read). Unknown for 4.x and when the files cannot be read.
  */
-async function pageUserOf(
+export async function pageUserOf(
   conversationId: string | undefined,
   tabId: number,
 ): Promise<PageUser> {
