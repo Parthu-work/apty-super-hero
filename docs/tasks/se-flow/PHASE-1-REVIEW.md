@@ -19,7 +19,7 @@ Branch `claude/blissful-cannon-g8o8bz`, started from
 | Security review fixes | `abf1b7f` | The review of `90aee68`..`5a727fe` (2026-11-29): no tenant or page pattern runs as a RegExp outside the worker any more; `.`/`..` refused as path IDs |
 | WP4 | `a9cf994` | Schema-drop mirrors (agent-core `apty/schema-mirror`), marked on every loaded file; SCH-01…SCH-04 rows in the content and element checks; parity table in `docs/development/schema-mirror-parity.md` |
 | WP5 | `29f23c6`, `fbd9737` | The 5.x rule engine and both segment evaluators in agent-core (`apty/rules`); a MAIN-world reader of only the keys the rules name; rules decided on the page before the content and widget checks, with ✓ / ✗ / ? rows and masked values |
-| WP6 | (this commit) | Symptoms and their check groups (agent-core `apty/coverage/symptoms`), `routeSymptoms` (S-WIDGET, S-LIST, S-AUTO, S-LAUNCH, S-STEP); the intake (`case-run/intake.ts`, `case-intake.ts`) asking only what is missing, in one card (`@apty/ui` `IntakeCard`), with the tenant-mismatch confirm and pinning; the D-ASKFIRST setting, lockable by the policy's `aptyAskFirst` |
+| WP6 | `975dcd9`, `ba15953` | Symptoms and their check groups (agent-core `apty/coverage/symptoms`), `routeSymptoms` (S-WIDGET, S-LIST, S-AUTO, S-LAUNCH, S-STEP); the intake (`case-run/intake.ts`, `case-intake.ts`) asking only what is missing, in one card (`@apty/ui` `IntakeCard`), with the tenant-mismatch confirm and pinning; the D-ASKFIRST setting, lockable by the policy's `aptyAskFirst` |
 | WP3 | `90aee68` | The Apty Client is off by default (`aptyClientRecord`); the probed-CDN path and stored chats run on the case's replay; `inspect_extension_network` answers from `fetch_apty_file`; first-run, Options, Preflight and the settings card follow |
 
 ## 2. Test output
@@ -258,6 +258,14 @@ a row.
   one model request; with `aptyAskFirst` the card shows the page's tenant
   "from page" and the content host gets zero requests until Run checks, then
   the check reads the files; with it off the same symptom runs with no card.
+- Full E2E run (328 tests): 323 pass. `ui.e2e` (2) expected the Apty Client,
+  which WP3 turned off by default and whose migration missed this file: it
+  now launches with `aptyClientRecord: "optional"`, assertions unchanged,
+  and passes 7/7. Two fail the same way on the pre-WP6 build `fbd9737` in
+  this container, so they are the environment, not WP6: `perf-budgets`
+  (the KB index build takes 311–396 ms against a 300 ms budget; 330 and
+  366 ms on `fbd9737`) and `panel-layout` (all six sizes pass, then the
+  file exceeds its 180 s limit).
 
 ## 3. Fail-then-pass proofs
 
@@ -438,6 +446,7 @@ WP3 (the Client is off unless the policy says `optional`):
 | `dapty-evidence.test.ts` | Its CDN reader builds a replay source over the same fake host |
 | `ui/…/apty-cdn-card.test.tsx`, `ui/…/settings/index.test.tsx` | Find the switch by its new label ("Read Apty's published files for the page"), the reword WP3 asks for |
 | `tooling/e2e`: `a11y-suite`, `apty-client`, `card-to-check`, `lookup`, `preflight`, `visibility-check`, `client-test-recorder`, `dapty-capture`, `dapty-check` | Launch on the E2E policy build with `aptyClientRecord: "optional"` (`launchWithClientRecord`). Assertions unchanged, so the D-TESTS migration of `visibility-check` "Could not reach the Apty Client: No Apty Client extension ID is saved." was not needed for WP3 |
+| `tooling/e2e/ui.e2e.test.mjs` (WP3, found in WP6's full run) | Launches with `aptyClientRecord: "optional"` (`launchWithClientRecord`): its Connections tests read the Client's status. Assertions unchanged |
 | `tooling/e2e/preflight.e2e.test.mjs` ("is all green") | **Migrated:** the checks run first with no policy, as K22 asks, where the Apty Client row is now "info: Not used" (was "pass") and the C5 `check-files` row is absent (it checks the URLs the Client reported); then with `aptyClientRecord: "optional"`, where the working Client and `check-files` pass as before. Every other expectation is unchanged |
 | `tooling/e2e/get-evidence.e2e.test.mjs` | Unchanged; it passes because unread evidence now keeps the version the page shows (`pageVersion`), which WP2's review asked for |
 | `tooling/e2e/first-run.e2e.test.mjs` | **Migrated (WP3 "remove the Apty Client ID to-do"):** the fresh profile shows the "Apty on this page" information row ("No Apty on this page: the Agent will ask for IDs when needed") and no Client row, instead of a Client to-do; once the packs and no-key mode are set every row is ready, so the test checks the card stays away, instead of the Client row still being a to-do |
