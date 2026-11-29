@@ -4,7 +4,9 @@ Running record for the owner's review (PHASE-1-WORKFLOWS.md §8). Filled in
 as each work package lands; the final hand-over completes every section.
 
 Branch `claude/blissful-cannon-g8o8bz`, started from
-`claude/amazing-gauss-1q2tme` at `f6b682e`.
+`claude/amazing-gauss-1q2tme` at `f6b682e` (session A: WP0–WP8). Integration
+branch `phase1-4x` (session C: WP9, the merges, WP10), started from
+`claude/blissful-cannon-g8o8bz` at `9089f78`.
 
 ## 1. Commits per work package
 
@@ -21,6 +23,7 @@ Branch `claude/blissful-cannon-g8o8bz`, started from
 | WP5 | `29f23c6`, `fbd9737` | The 5.x rule engine and both segment evaluators in agent-core (`apty/rules`); a MAIN-world reader of only the keys the rules name; rules decided on the page before the content and widget checks, with ✓ / ✗ / ? rows and masked values |
 | WP6 | `975dcd9`, `ba15953`, `1b0b619` | Symptoms and their check groups (agent-core `apty/coverage/symptoms`), `routeSymptoms` (S-WIDGET, S-LIST, S-AUTO, S-LAUNCH, S-STEP); the intake (`case-run/intake.ts`, `case-intake.ts`) asking only what is missing, in one card (`@apty/ui` `IntakeCard`), with the tenant-mismatch confirm and pinning; the D-ASKFIRST setting, lockable by the policy's `aptyAskFirst` |
 | WP7 | (this commit) | The live checklist: `ChecklistRow` (agent-core `case-run/rows`); a streamed `LocalAnswer` (`progress`, `final`, B1) the agent drains as `tool_call_progress`; the case recorder and the session keep only the final result; Context and Load rows from the case's replay; `@apty/ui` `ChecklistProgress` |
+| WP9 | (WP9 commit, `phase1-4x`) | 4.x check groups: `load-4x.ts` (LD4, Load / Widget and the G4-04 locale row, keeping the W4X rows), `flow-4x.ts` (FL4 list, launch and steps; AT4 auto-trigger and its history), `frames-4x.ts` (FR4), on a shared group shape (`check-group.ts`: `files(version, symptom)`, rows plus causes) and the page facts the 4.x player reads (`page-facts-4x.ts`); `groupsForVersion` (D6.2) |
 | WP3 | `90aee68` | The Apty Client is off by default (`aptyClientRecord`); the probed-CDN path and stored chats run on the case's replay; `inspect_extension_network` answers from `fetch_apty_file`; first-run, Options, Preflight and the settings card follow |
 
 ## 2. Test output
@@ -294,6 +297,43 @@ a row.
   rows appear before the result card, which replaces them; no model
   request.
 
+### WP9 (session C, `phase1-4x`)
+
+- Affected tests only: browser-runtime `load-4x` 13, `flow-4x` 25,
+  `page-facts-4x` 4, `wp9-coverage` 68 (one per Phase 1 4.x condition:
+  `ruleIds` present, and each LD4/FL4/AT4/FR4 rule's condition is in the
+  group sources), `regex-outcomes`, `card-layers`; agent-core
+  `coverage/symptoms` 4. Type-check of agent-core and browser-runtime;
+  `npm run lint` (no diagnostic in the new files) and `format:check`;
+  `npm run preflight`: green (format, lint, typecheck, every package's
+  tests and coverage: agent-core 950, apty-debug-contract 151,
+  dom-snapshot 468, browser-runtime 2,545, ui 546, extension 799, the
+  mcp-bridge and the tooling scripts). In this container `apps/mcp-bridge`
+  needed its own `pnpm install --ignore-workspace` first.
+- Each rule has a fixture where it fires and one where it does not, built
+  on `fixtures/content-4x` with one change each: P4-06 (environment IDs 2
+  and 10 both match), P4-10 (feature-flag.json 404 vs denied body), P4-11
+  (SSO flag and `widgetSSOConfig.enabled`), P4-13 / F4-81 (base tag
+  present, absent, unread; injected = candidate), P4-14 (a matching
+  restricted URL; a non-matching and an invalid one), G4-01 / F4-07,
+  P4-17, P4-02 (extension only), P4-16 / F4-65 / F4-64 (display None, for
+  S-AUTO only), G4-04 (stored, page language with prefix and alias,
+  default); F4-01, F4-03, F4-04 / F4-79 (past window, inside, no zone,
+  invalid zone, within a day of the edge, no dates), F4-05, F4-08 (flag on
+  and off), F4-02 (decided with WP5's `segmentActive4x` on page metadata,
+  labelled "for this browser session" (A7), open = candidate), F4-06,
+  F4-20, F4-21 / F4-68 (a stored trigger under the current user: daily =
+  never again; Once / missing = never again; no record passes), F4-66,
+  F4-67, F4-69, F4-70 / F4-22, F4-76, F4-23 (empty steps file; untranslated
+  name; silenced by BrokenWorkflowRecovery; publishing off = legacy API),
+  F4-27 (unknown, known, malformed `aptyref`) and F4-83, F4-31 / F4-32 /
+  F4-71 (CSS and XPath by the page probe; no selector; element selection
+  and custom script stay "?"), F4-72 / F4-34 (QUERY_MATCHES with the
+  parameter absent, present, negated, optional), F4-74 / F4-75, R4-01 /
+  R4-02 / F4-73, F4-82.
+- Manifest: `ruleIds` added for every Phase 1 4.x P4, F4, G4 and R4
+  condition (67 lines, nothing else in the file changed).
+
 ## 3. Fail-then-pass proofs
 
 ### A1 + A2
@@ -345,6 +385,21 @@ Ask Dapty record-off tests. All pass with the gates.
 
 With the loader's marking turned off (`withSchemaDrops` returning the
 evidence as read), 9 of the new tests fail; all pass with it.
+
+### WP9
+
+The groups are new modules; the proof is on the shared code they change
+and on the decision paths:
+
+- `regex-outcomes.ts` (the restricted URLs run in the regex worker) put
+  back to the previous version: 1 of 13 `load-4x` tests fails ("P4-14: a
+  restricted URL that matches hides the widget and balloons"); passes with
+  the change.
+- `groupsForVersion` returning `groupsFor` (no Widget group for 4.x
+  S-AUTO / S-LAUNCH / S-STEP): 2 fail ("P4-16 / F4-65 / F4-64 … (S-AUTO)",
+  "lists its files per symptom").
+- `collect` emitting no causes: 3 fail (the P4-11 and F4-81 candidates,
+  the F4-02 candidate).
 
 ## 4. Owner decisions as answered (2026-11-28)
 
@@ -540,6 +595,19 @@ WP3 (the Client is off unless the policy says `optional`):
   groups; the timing budgets were measured on the content check. The
   responder context's `signal` (B1) is not added: the case's
   `AbortSignal` already reaches every fetch (A2).
+
+- WP9 (4.x): rows that depend on the page (base tag, OneX, locale, the
+  trigger history, the saved run, each step's element, segment metadata)
+  are "?" until the case run (WP10) reads those facts; WP9 decides them
+  from `PageFacts4x` when given. Rule truth, element selection and jQuery
+  elements, frame activity and the step's frame are "?" with their inputs
+  (D6.7, O-3). `ELEMENT_EXISTS` step conditions are "?"; `QUERY_MATCHES`
+  is decided only when the parameter is absent (its regex is tested
+  against the parameter, not the page URL, so the regex worker's page
+  outcomes do not apply). Workday's tenant language (G4-04 step 3) is not
+  read. Launchers, announcement CTAs and smart canvas (F4-26, F4-76's
+  launcher part) are info rows until their files are in scope. Card links
+  for LD4/FL4/AT4/FR4 fall back to the existing 4.x cards (`card4x`).
 
 ## 8. Not run
 

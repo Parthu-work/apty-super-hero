@@ -71,7 +71,14 @@ export type SymptomId =
 const OWN: Record<SymptomId, readonly CheckGroup[]> = {
   "S-WIDGET": ["Load", "Widget"],
   "S-LIST": ["Load", "Widget", "Item", "Audience", "Rules"],
-  "S-AUTO": ["Load", "Item", "Audience", "Rules", "Auto-trigger", "User history"],
+  "S-AUTO": [
+    "Load",
+    "Item",
+    "Audience",
+    "Rules",
+    "Auto-trigger",
+    "User history",
+  ],
   "S-LAUNCH": ["Load", "Item", "Audience", "Rules", "Launch", "Steps"],
   "S-STEP": ["Steps", "Element"],
   "S-TOOLTIP": ["Load", "Item", "Audience", "Rules", "Element"],
@@ -103,9 +110,29 @@ export const PHASE1_SYMPTOMS: ReadonlySet<SymptomId> = new Set([
 /** The groups a set of symptoms runs: the union, in canonical order, always with Context and Platform. */
 export function groupsFor(symptoms: readonly SymptomId[]): CheckGroup[] {
   const wanted = new Set<CheckGroup>(["Context", "Platform"]);
-  for (const symptom of symptoms) for (const group of OWN[symptom]) wanted.add(group);
+  for (const symptom of symptoms)
+    for (const group of OWN[symptom]) wanted.add(group);
   return GROUP_ORDER.filter((g) => wanted.has(g));
 }
 
 /** Groups that read the user's own file, so they need the user's ID. */
 export const USER_GROUPS: ReadonlySet<CheckGroup> = new Set(["User history"]);
+
+/** 4.x symptoms that also run the Widget group: a hidden widget hides the balloons and stops the page checks (AUDIT-CORRECTIONS D6.2, F4-64, F4-65). */
+const WIDGET_TOO_4X: ReadonlySet<SymptomId> = new Set([
+  "S-AUTO",
+  "S-LAUNCH",
+  "S-STEP",
+]);
+
+/** `groupsFor`, with the groups one version adds. */
+export function groupsForVersion(
+  symptoms: readonly SymptomId[],
+  version: "4.x" | "5.x" | "unknown",
+): CheckGroup[] {
+  const groups = new Set(groupsFor(symptoms));
+  if (version === "4.x" && symptoms.some((s) => WIDGET_TOO_4X.has(s))) {
+    groups.add("Widget");
+  }
+  return GROUP_ORDER.filter((g) => groups.has(g));
+}

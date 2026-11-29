@@ -332,7 +332,7 @@ stays absent and no Ask Dapty call is made.
 | WP6 Symptom router and intake (workflow symptoms) | Done | `975dcd9`, `ba15953`, `1b0b619` | `routeSymptoms` and the symptom → group map; the intake card asks only what is missing (IDs, version, user ID), confirms a tenant other than the page's, pins what the SE gives; D-ASKFIRST (`askFirst`, policy `aptyAskFirst`). Dev-mode User ID with WP17; 4.x page user and A7 with WP9/WP10; Ask Dapty for a how-to with WP11 |
 | WP7 Live checklist | Done | (WP7 commit) | Rows stream for the case's context and each content file the Agent reads (the replay); the result card replaces them. Rows for each check group's decisions come as WP8–WP10 build the groups. The responder context's `signal` (B1) is not added yet: the case's abort already reaches every fetch (A2) |
 | WP8 5.x workflow check groups | Not started | | |
-| WP9 4.x flow check groups | Not started | | |
+| WP9 4.x flow check groups | Done | (WP9 commit, `phase1-4x`) | `load-4x.ts`, `flow-4x.ts`, `frames-4x.ts` on the shared group shape (`check-group.ts`, `files(version, symptom)`); every Phase 1 4.x P4/F4/G4/R4 condition has `ruleIds`. Page-decided rows are "?" until WP10 reads the page facts; closed-library decisions stay "?" (D6.7) |
 | WP10 Case run | Not started | | |
 | WP11 Ask Dapty and the cards gate | Not started | | |
 | WP12 Ask AI anyway | Not started | | |

@@ -1,0 +1,632 @@
+import type { SymptomId } from "@apty/agent-core";
+import { describe, expect, it } from "vitest";
+import type { GroupOutput } from "./check-group";
+import { capture, evidenceFrom } from "./diagnosis-test-utils";
+import { flow4x, runFlow4x } from "./flow-4x";
+import type { Rec } from "./pack-kit";
+import type { PageFacts4x } from "./page-facts-4x";
+
+const PAGE = "https://crm.example.com/leads/42";
+const NOW = Date.parse("2026-11-29T12:00:00Z");
+const DAY = 86_400_000;
+
+type Files = Record<string, unknown>;
+
+const LANGS = [
+  { id: 1, code: "en", default: true },
+  { id: 3, code: "fr" },
+];
+
+const basePage: PageFacts4x = {
+  url: PAGE,
+  storedLocale: null,
+  htmlLang: "en",
+  sessionFractions: null,
+  persistentFractions: null,
+};
+
+function run(
+  query: string | undefined,
+  symptoms: SymptomId[],
+  change?: (f: Files) => void,
+  page: PageFacts4x = basePage,
+): GroupOutput {
+  const files = capture("content-4x");
+  files["langs.json"] = LANGS;
+  change?.(files);
+  return runFlow4x({
+    evidence: evidenceFrom(files),
+    symptoms,
+    query,
+    page,
+    now: NOW,
+  });
+}
+
+const row = (out: GroupOutput, ruleId: string) =>
+  out.rows.find((r) => r.ruleId === ruleId);
+const rowsOf = (out: GroupOutput, ruleId: string) =>
+  out.rows.filter((r) => r.ruleId === ruleId);
+const flows = (f: Files) => f["flow.json"] as Rec[];
+const flowOf = (f: Files, id: number) =>
+  flows(f).find((x) => x.id === id) as Rec;
+const flag = (f: Files, name: string, status: unknown) => {
+  f["feature-flag.json"] = {
+    ...(f["feature-flag.json"] as Rec),
+    [name]: { key: name, status },
+  };
+};
+const sales = (
+  key: string,
+): { known: true; value: unknown } | { known: false; why: string } =>
+  key === "role"
+    ? { known: true, value: "sales" }
+    : { known: false, why: "unread" };
+
+describe("4.x flow groups: the list (WP9)", () => {
+  it("F4-01: a flow not in flow.json fails; a found one passes; several ask which", () => {
+    expect(row(run("Nope", ["S-LIST"]), "FL4-F4-01")?.status).toBe("fail");
+    expect(row(run("Create a lead", ["S-LIST"]), "FL4-F4-01")?.status).toBe(
+      "pass",
+    );
+    expect(row(run("a", ["S-LIST"]), "FL4-F4-01")?.status).toBe("unknown");
+  });
+
+  it("F4-01 shows in the first group the symptom runs, so S-STEP still names a missing flow", () => {
+    expect(row(run("Nope", ["S-STEP"]), "FL4-F4-01")?.group).toBe("Steps");
+  });
+
+  it("F4-03: no name in the page's locale fails the list; a name passes; an unread language is ?", () => {
+    expect(
+      row(
+        run("Create a lead", ["S-LIST"], undefined, {
+          ...basePage,
+          htmlLang: "fr",
+        }),
+        "FL4-F4-03",
+      )?.status,
+    ).toBe("fail");
+    expect(row(run("Create a lead", ["S-LIST"]), "FL4-F4-03")?.status).toBe(
+      "pass",
+    );
+    expect(
+      row(
+        run("Create a lead", ["S-LIST"], undefined, { url: PAGE }),
+        "FL4-F4-03",
+      )?.status,
+    ).toBe("unknown");
+  });
+
+  it("F4-04 / F4-79: schedules hide outside the window, with no time zone, or an invalid one", () => {
+    const sched = (extra: Rec) => (f: Files) =>
+      Object.assign(flowOf(f, 18515), { scheduleEnabled: true, ...extra });
+    const past = {
+      fromDate: new Date(NOW - 10 * DAY).toISOString(),
+      toDate: new Date(NOW - 5 * DAY).toISOString(),
+      timeZone: "Local",
+    };
+    expect(
+      row(run("Create a lead", ["S-LIST"], sched(past)), "FL4-F4-04")?.status,
+    ).toBe("fail");
+    const inside = { ...past, toDate: new Date(NOW + 5 * DAY).toISOString() };
+    expect(
+      row(run("Create a lead", ["S-LIST"], sched(inside)), "FL4-F4-04")?.status,
+    ).toBe("pass");
+    expect(
+      row(
+        run("Create a lead", ["S-LIST"], sched({ ...inside, timeZone: "" })),
+        "FL4-F4-79",
+      )?.status,
+    ).toBe("fail");
+    expect(
+      row(
+        run(
+          "Create a lead",
+          ["S-LIST"],
+          sched({ ...inside, timeZone: "Mars/Base" }),
+        ),
+        "FL4-F4-79",
+      )?.status,
+    ).toBe("fail");
+    const edge = { ...inside, toDate: new Date(NOW + DAY / 2).toISOString() };
+    expect(
+      row(run("Create a lead", ["S-LIST"], sched(edge)), "FL4-F4-04")?.status,
+    ).toBe("unknown");
+    const noDates = { timeZone: "Asia/Kolkata" };
+    expect(
+      row(run("Create a lead", ["S-LIST"], sched(noDates)), "FL4-F4-04")
+        ?.status,
+    ).toBe("pass");
+  });
+
+  it("F4-05: hideInWidget fails; not hidden passes", () => {
+    expect(row(run("Close a deal", ["S-LIST"]), "FL4-F4-05")?.status).toBe(
+      "fail",
+    );
+    expect(row(run("Create a lead", ["S-LIST"]), "FL4-F4-05")?.status).toBe(
+      "pass",
+    );
+  });
+
+  it("F4-08 / D-29: an untranslated tag hides the flow only with group content on", () => {
+    const tagged = (on: boolean, name: unknown) => (f: Files) => {
+      flag(f, "clientGroupContent", on);
+      f["tags.json"] = [{ id: 9, name, flows: [18515] }];
+    };
+    expect(
+      row(
+        run("Create a lead", ["S-LIST"], tagged(true, { "3": "Ventes" })),
+        "FL4-F4-08",
+      )?.status,
+    ).toBe("fail");
+    expect(
+      row(
+        run("Create a lead", ["S-LIST"], tagged(true, { "1": "Sales" })),
+        "FL4-F4-08",
+      )?.status,
+    ).toBe("info");
+    expect(
+      row(
+        run("Create a lead", ["S-LIST"], tagged(false, { "3": "Ventes" })),
+        "FL4-F4-08",
+      )?.label,
+    ).toContain("do not apply");
+  });
+
+  it("F4-02: decided on the page with the segment evaluator, labelled for this browser session", () => {
+    const pageSales = { ...basePage, metadata: sales };
+    const inSegment = run(
+      "Create a lead",
+      ["S-LIST"],
+      (f) => {
+        ((f["segments.json"] as Rec[])[1] as Rec).conditions = [];
+      },
+      pageSales,
+    );
+    expect(row(inSegment, "FL4-F4-02")?.status).toBe("pass");
+    expect(row(inSegment, "FL4-F4-02")?.label).toContain(
+      "for this browser session",
+    );
+    const notListed = run(
+      "Log a call",
+      ["S-LIST"],
+      (f) => {
+        ((f["segments.json"] as Rec[])[1] as Rec).conditions = [];
+      },
+      pageSales,
+    );
+    expect(row(notListed, "FL4-F4-02")?.status).toBe("fail");
+    const open = run("Log a call", ["S-LIST"]);
+    expect(row(open, "FL4-F4-02")?.status).toBe("unknown");
+    expect(open.causes.find((c) => c.ruleId === "FL4-F4-02")?.kind).toBe(
+      "candidate",
+    );
+  });
+
+  it("F4-06: a visibility rule is a candidate with its action; a rule missing from rules.json never hides", () => {
+    const out = run("Log a call", ["S-LIST"]);
+    expect(row(out, "FL4-F4-06")?.status).toBe("unknown");
+    expect(row(out, "FL4-F4-06")?.reason).toContain("action Show");
+    expect(row(run("Book a meeting", ["S-LIST"]), "FL4-F4-06")?.status).toBe(
+      "pass",
+    );
+    expect(row(run("Create a lead", ["S-LIST"]), "FL4-F4-06")).toBeUndefined();
+  });
+});
+
+const TRIGGER = (rule: number, frequency?: string, extra: Rec = {}) => ({
+  id: 1,
+  isDecisionStep: false,
+  attachedRule: {
+    id: rule,
+    ruleAction: {
+      type: "AutoTrigger",
+      toolDetails: { toolId: 18515, stepId: 1 },
+      metaData: { action: "Activate", frequency, ...extra },
+    },
+  },
+});
+
+const fractions = (time: number, userId = "u1") =>
+  JSON.stringify({
+    fractions: [
+      {
+        path: "userDetailsState.userData",
+        state: { type: "letznavId", id: userId },
+      },
+      {
+        path: "userDetailsState.userPreferences",
+        state: {
+          [userId]: {
+            toolsCompletionProgress: {
+              autoTriggerData: { flows: { 18515: { 1: time } } },
+            },
+          },
+        },
+      },
+    ],
+  });
+
+const withTrigger =
+  (frequency?: string, extra: Rec = {}) =>
+  (f: Files) => {
+    flowOf(f, 18515).stepsAttachedRules = [TRIGGER(77, frequency, extra)];
+    (f["app-data.json"] as Rec).userIdentification = { type: "letznavId" };
+  };
+
+describe("4.x flow groups: auto-trigger and its history (WP9)", () => {
+  it("F4-20: no auto-trigger rule fails; one is a candidate decided by the rule engine; a missing rule fails", () => {
+    expect(row(run("Create a lead", ["S-AUTO"]), "AT4-F4-20")?.status).toBe(
+      "fail",
+    );
+    expect(
+      row(run("Create a lead", ["S-AUTO"], withTrigger("Once")), "AT4-F4-20")
+        ?.status,
+    ).toBe("unknown");
+    const missing = run("Create a lead", ["S-AUTO"], (f) => {
+      withTrigger("Once")(f);
+      f["rules.json"] = [];
+    });
+    expect(row(missing, "AT4-F4-20")?.status).toBe("fail");
+  });
+
+  it("F4-21 / F4-68: a stored trigger means never again, daily included; no record passes", () => {
+    const daily = run("Create a lead", ["S-AUTO"], withTrigger("Once A Day"), {
+      ...basePage,
+      persistentFractions: fractions(NOW - 3 * DAY),
+    });
+    expect(row(daily, "AT4-F4-21")?.status).toBe("fail");
+    expect(row(daily, "AT4-F4-21")?.reason).toContain(
+      "will not auto-start again",
+    );
+    const once = run("Create a lead", ["S-AUTO"], withTrigger(undefined), {
+      ...basePage,
+      persistentFractions: fractions(NOW - DAY),
+    });
+    expect(row(once, "AT4-F4-68")?.status).toBe("fail");
+    const fresh = run("Create a lead", ["S-AUTO"], withTrigger("Once A Day"));
+    expect(row(fresh, "AT4-F4-68")?.status).toBe("pass");
+  });
+
+  it("F4-67: the history is this browser's local storage; unreadable storage is ?", () => {
+    const out = run("Create a lead", ["S-AUTO"], withTrigger("Once"), {
+      ...basePage,
+      persistentFractions: "{bad",
+    });
+    expect(row(out, "AT4-F4-67")?.status).toBe("unknown");
+    expect(
+      row(run("Create a lead", ["S-AUTO"], withTrigger("Once")), "AT4-F4-67")
+        ?.group,
+    ).toBe("User history");
+  });
+
+  it("F4-66: no user identification means no auto-trigger; a custom key is ?", () => {
+    const none = run("Create a lead", ["S-AUTO"], (f) => {
+      flowOf(f, 18515).stepsAttachedRules = [TRIGGER(77, "Once")];
+    });
+    expect(row(none, "AT4-F4-66")?.status).toBe("fail");
+    const custom = run("Create a lead", ["S-AUTO"], (f) => {
+      withTrigger("Once")(f);
+      (f["app-data.json"] as Rec).userIdentification = {
+        type: "Custom",
+        value: "email",
+      };
+    });
+    expect(row(custom, "AT4-F4-66")?.status).toBe("unknown");
+    expect(
+      row(run("Create a lead", ["S-AUTO"], withTrigger("Once")), "AT4-F4-66")
+        ?.status,
+    ).toBe("pass");
+  });
+
+  it("F4-69: an earlier auto-triggering flow can fire first; an untranslated target errors and is recorded", () => {
+    const earlier = run("Log a call", ["S-AUTO"], (f) => {
+      withTrigger("Once")(f);
+      flowOf(f, 18517).stepsAttachedRules = [TRIGGER(77, "Once")];
+    });
+    expect(
+      rowsOf(earlier, "AT4-F4-69").some((r) => r.status === "unknown"),
+    ).toBe(true);
+    const untranslated = run("Create a lead", ["S-AUTO"], withTrigger("Once"), {
+      ...basePage,
+      htmlLang: "fr",
+    });
+    expect(
+      rowsOf(untranslated, "AT4-F4-69").some((r) => r.status === "fail"),
+    ).toBe(true);
+    expect(
+      rowsOf(
+        run("Create a lead", ["S-AUTO"], withTrigger("Once")),
+        "AT4-F4-69",
+      ),
+    ).toEqual([]);
+  });
+
+  it("F4-70 / F4-22: a running flow in this tab blocks; a delay is a candidate", () => {
+    const session = JSON.stringify({
+      fractions: [
+        { path: "playFlowState.currentFlowId", state: 18516 },
+        { path: "playFlowState.currentStepId", state: 4 },
+      ],
+    });
+    expect(
+      row(
+        run("Create a lead", ["S-AUTO"], withTrigger("Once"), {
+          ...basePage,
+          sessionFractions: session,
+        }),
+        "AT4-F4-70",
+      )?.status,
+    ).toBe("fail");
+    expect(
+      row(
+        run("Create a lead", ["S-AUTO"], withTrigger("Once", { delay: 5 })),
+        "AT4-F4-70",
+      )?.status,
+    ).toBe("unknown");
+    expect(
+      row(run("Create a lead", ["S-AUTO"], withTrigger("Once")), "AT4-F4-70")
+        ?.status,
+    ).toBe("info");
+  });
+
+  it("F4-76: an auto-trigger naming a step the flow no longer has fails", () => {
+    const stale = run("Create a lead", ["S-AUTO"], (f) => {
+      withTrigger("Once")(f);
+      (
+        (flowOf(f, 18515).stepsAttachedRules as Rec[])[0]?.attachedRule as Rec
+      ).ruleAction = {
+        type: "AutoTrigger",
+        toolDetails: { toolId: 18515, stepId: 99 },
+        metaData: {},
+      };
+    });
+    expect(row(stale, "FL4-F4-76")?.status).toBe("fail");
+    expect(
+      row(run("Create a lead", ["S-AUTO"], withTrigger("Once")), "FL4-F4-76"),
+    ).toBeUndefined();
+  });
+});
+
+const STEPS = (over: Rec[] = []) =>
+  [
+    { id: 1, elementIdentificationType: 3, CSS: "#name", stepType: "Attached" },
+    {
+      id: 2,
+      elementIdentificationType: 4,
+      XPath: "//button",
+      stepType: "Attached",
+    },
+  ].map((s, i) => ({ ...s, ...(over[i] ?? {}) }));
+
+describe("4.x flow groups: launch and steps (WP9)", () => {
+  it("F4-23: an empty steps file cancels silently; a list passes; publishing off uses the legacy API", () => {
+    const empty = run("Create a lead", ["S-LAUNCH"], (f) => {
+      f["flow-18515.json"] = [];
+    });
+    expect(row(empty, "FL4-F4-23")?.status).toBe("fail");
+    expect(row(run("Create a lead", ["S-LAUNCH"]), "FL4-F4-23")?.status).toBe(
+      "pass",
+    );
+    const legacy = run("Create a lead", ["S-STEP"], (f) =>
+      flag(f, "publishingSystem", false),
+    );
+    expect(row(legacy, "FL4-F4-23")?.label).toContain("legacy server");
+  });
+
+  it("F4-23: an untranslated name shows the error, which broken-workflow recovery silences", () => {
+    const fr = { ...basePage, htmlLang: "fr" };
+    const rowsFr = rowsOf(
+      run("Create a lead", ["S-LAUNCH"], undefined, fr),
+      "FL4-F4-23",
+    );
+    expect(
+      rowsFr.some(
+        (r) => r.status === "fail" && r.reason?.includes("flow-error"),
+      ),
+    ).toBe(true);
+    const silent = rowsOf(
+      run(
+        "Create a lead",
+        ["S-LAUNCH"],
+        (f) => flag(f, "brokenWorkflowRecovery", true),
+        fr,
+      ),
+      "FL4-F4-23",
+    );
+    expect(silent.some((r) => r.reason?.includes("suppressed"))).toBe(true);
+  });
+
+  it("F4-27: an unknown permalink fails silently; a known one passes; a malformed one is rejected", () => {
+    const withExt = (f: Files) => {
+      flowOf(f, 18515).externalUniqueId = "WF-abc123X";
+    };
+    const unknown = run("Create a lead", ["S-LAUNCH"], withExt, {
+      ...basePage,
+      url: `${PAGE}?aptyref=WF-zzz999Y`,
+    });
+    expect(row(unknown, "FL4-F4-27")?.status).toBe("fail");
+    const known = run("Create a lead", ["S-LAUNCH"], withExt, {
+      ...basePage,
+      url: `${PAGE}?aptyref=WF-abc123X`,
+    });
+    expect(row(known, "FL4-F4-27")?.status).toBe("pass");
+    expect(row(known, "FL4-F4-83")?.status).toBe("unknown");
+    const bad = run("Create a lead", ["S-LAUNCH"], withExt, {
+      ...basePage,
+      url: `${PAGE}?aptyref=WF-ab`,
+    });
+    expect(row(bad, "FL4-F4-27")?.status).toBe("fail");
+    expect(
+      row(run("Create a lead", ["S-LAUNCH"], withExt), "FL4-F4-27"),
+    ).toBeUndefined();
+  });
+
+  it("F4-31 / F4-32 / F4-71: CSS and XPath steps are decided by the page probe", () => {
+    const setSteps = (f: Files) => {
+      f["flow-18515.json"] = STEPS();
+    };
+    const page = (
+      elements: Record<string, "present" | "not_visible" | "absent">,
+    ) => ({ ...basePage, elements });
+    const absent = run(
+      "Create a lead",
+      ["S-STEP"],
+      setSteps,
+      page({ "1": "present", "2": "absent" }),
+    );
+    expect(rowsOf(absent, "FL4-F4-32").map((r) => r.status)).toEqual([
+      "pass",
+      "fail",
+    ]);
+    expect(
+      absent.rows.find((r) => r.ruleId === "FL4-F4-32" && r.status === "fail")
+        ?.reason,
+    ).toContain("WorkFlow Error");
+    const covered = run(
+      "Create a lead",
+      ["S-STEP"],
+      setSteps,
+      page({ "1": "not_visible", "2": "present" }),
+    );
+    expect(row(covered, "FL4-F4-71")?.status).toBe("fail");
+    const unprobed = run("Create a lead", ["S-STEP"], setSteps);
+    expect(
+      rowsOf(unprobed, "FL4-F4-31").every((r) => r.status === "unknown"),
+    ).toBe(true);
+  });
+
+  it("F4-31: a step with no selector fails; element selection and custom script stay ?", () => {
+    const out = run("Create a lead", ["S-STEP"], (f) => {
+      f["flow-18515.json"] = STEPS([
+        { CSS: "" },
+        { elementIdentificationType: 2, customScript: "return x" },
+      ]);
+    });
+    const r = rowsOf(out, "FL4-F4-31");
+    expect(r[0]?.status).toBe("fail");
+    expect(r[1]?.reason).toContain("does not run");
+  });
+
+  it("F4-72 / F4-34: a required step whose URL-parameter condition is false stalls; optional is skipped", () => {
+    const cond = {
+      type: "AND",
+      operands: [{ type: "QUERY_MATCHES", name: "mode", value: "edit" }],
+    };
+    const required = run("Create a lead", ["S-STEP"], (f) => {
+      f["flow-18515.json"] = STEPS([{ condition: cond }]);
+    });
+    expect(row(required, "FL4-F4-72")?.status).toBe("fail");
+    const optional = run("Create a lead", ["S-STEP"], (f) => {
+      f["flow-18515.json"] = STEPS([{ condition: cond, optional: true }]);
+    });
+    expect(row(optional, "FL4-F4-34")?.status).toBe("info");
+    const present = run(
+      "Create a lead",
+      ["S-STEP"],
+      (f) => {
+        f["flow-18515.json"] = STEPS([{ condition: cond }]);
+      },
+      { ...basePage, url: `${PAGE}?mode=view` },
+    );
+    expect(row(present, "FL4-F4-72")?.status).toBe("unknown");
+    const negated = run("Create a lead", ["S-STEP"], (f) => {
+      f["flow-18515.json"] = STEPS([
+        {
+          condition: { operands: [{ type: "NOT", operand: cond.operands[0] }] },
+        },
+      ]);
+    });
+    expect(row(negated, "FL4-F4-72")?.status).toBe("pass");
+  });
+
+  it("F4-74 / F4-75: a decision point with a missing rule or two actions never branches; a long timeout races the error", () => {
+    const decision =
+      (rule: number, actions: number, timeOut = 2) =>
+      (f: Files) => {
+        f["flow-18515.json"] = STEPS([
+          {
+            isDecisionPoint: true,
+            attachedRule: { id: rule },
+            decisionPoint: {
+              timeOut,
+              actions: Array(actions).fill({ bounceToStep: { stepId: 2 } }),
+            },
+          },
+        ]);
+      };
+    expect(
+      row(run("Create a lead", ["S-STEP"], decision(999, 1)), "FL4-F4-74")
+        ?.status,
+    ).toBe("fail");
+    expect(
+      row(run("Create a lead", ["S-STEP"], decision(77, 2)), "FL4-F4-74")
+        ?.status,
+    ).toBe("fail");
+    expect(
+      row(run("Create a lead", ["S-STEP"], decision(77, 1)), "FL4-F4-74")
+        ?.status,
+    ).toBe("unknown");
+    expect(
+      row(run("Create a lead", ["S-STEP"], decision(77, 1, 30)), "FL4-F4-75")
+        ?.status,
+    ).toBe("unknown");
+    expect(
+      row(run("Create a lead", ["S-STEP"], decision(77, 1, 3)), "FL4-F4-75"),
+    ).toBeUndefined();
+  });
+
+  it("R4-01 / R4-02 / F4-73: milestone frames come from form.json", () => {
+    const milestone = (f: Files) => {
+      f["flow-18515.json"] = STEPS([
+        { isMilestone: true, formId: 5 },
+        { isMilestone: true, formId: 6 },
+      ]);
+      f["form.json"] = [
+        { id: 5, name: "Lead page", frameIdentificationType: 3, URI: "/leads" },
+        {
+          id: 6,
+          name: "Broken",
+          frameIdentificationType: 1,
+          formIdentification: [],
+        },
+      ];
+    };
+    const out = run("Create a lead", ["S-STEP"], milestone);
+    expect(row(out, "FR4-R4-01")?.status).toBe("unknown");
+    expect(row(out, "FR4-R4-02")?.status).toBe("fail");
+    expect(row(out, "FL4-F4-73")?.status).toBe("unknown");
+    const flagged = run("Create a lead", ["S-STEP"], (f) => {
+      milestone(f);
+      flag(f, "invokeStepAfterFramesUpdate", true);
+    });
+    expect(row(flagged, "FL4-F4-73")).toBeUndefined();
+  });
+
+  it("F4-82: names the run this tab would resume", () => {
+    const session = JSON.stringify({
+      fractions: [
+        { path: "playFlowState.currentFlowId", state: 18515 },
+        { path: "playFlowState.currentStepId", state: 2 },
+      ],
+    });
+    expect(
+      row(
+        run("Create a lead", ["S-STEP"], undefined, {
+          ...basePage,
+          sessionFractions: session,
+        }),
+        "FL4-F4-82",
+      )?.label,
+    ).toContain("at step 2");
+  });
+
+  it("lists the files per symptom, the steps file once the flow is known", () => {
+    expect(flow4x.files("4.x", "S-LIST")).toContain("tags.json");
+    expect(flow4x.files("4.x", "S-STEP", { itemId: "18515" })).toEqual(
+      expect.arrayContaining(["flow-18515.json", "form.json"]),
+    );
+    expect(flow4x.files("4.x", "S-AUTO")).not.toContain("form.json");
+    expect(flow4x.files("5.x", "S-LIST")).toEqual([]);
+  });
+});

@@ -33,6 +33,7 @@ export {
   type CheckGroup,
   GROUP_ORDER,
   groupsFor,
+  groupsForVersion,
   PHASE1_SYMPTOMS,
   type SymptomId,
   USER_GROUPS,

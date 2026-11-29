@@ -210,7 +210,11 @@ export type RuleId =
   | "SCH-01"
   | "SCH-02"
   | "SCH-03"
-  | "SCH-04";
+  | "SCH-04"
+  | `LD4-${string}`
+  | `FL4-${string}`
+  | `AT4-${string}`
+  | `FR4-${string}`;
 
 export type GateId =
   | "data"

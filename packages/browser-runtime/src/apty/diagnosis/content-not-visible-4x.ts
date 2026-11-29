@@ -83,7 +83,7 @@ export function flowNames(flow: Rec): string[] {
   return [];
 }
 
-function resolveFlows(flows: Rec[], query: string): Rec[] {
+export function resolveFlows(flows: Rec[], query: string): Rec[] {
   const wanted = query.trim().toLowerCase();
   const byId = flows.filter((flow) => String(flow.id) === query.trim());
   if (byId.length > 0) return byId;

@@ -14,7 +14,7 @@ const MAX_PATTERNS = 200;
 const BUDGET_MS = 3_000;
 
 /**
- * Every environment URL pattern in app-urls.json (both versions) and the 4.x app-data.json, in file order.
+ * Every environment URL pattern in app-urls.json (both versions) and the 4.x app-data.json, and the 4.x restricted URLs, in file order.
  * @internal
  */
 export function patternsOf(evidence: ClientEvidence): string[] {
@@ -38,6 +38,8 @@ export function patternsOf(evidence: ClientEvidence): string[] {
       const url = text(env.url);
       if (url) found.push(url);
     }
+    // index.tsx:143-153: the 4.x restricted URLs are RegExps on the top URL.
+    found.push(...texts(appData.restrictURLs));
   }
   return [...new Set(found)];
 }

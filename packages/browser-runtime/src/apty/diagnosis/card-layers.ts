@@ -20,6 +20,12 @@ const FAMILY_LAYER: Record<RuleFamily, KbLayer> = {
   DAP: 1,
   // What the player drops when it parses the published files: data, not a setting.
   SCH: 3,
+  // The 4.x SE-flow groups (WP9): settings in 4.x Studio and Admin, except the
+  // element and frame rows, which read the page.
+  LD4: 1,
+  FL4: 1,
+  AT4: 1,
+  FR4: 2,
 };
 
 const RULE_LAYER: Partial<Record<RuleId, KbLayer>> = {

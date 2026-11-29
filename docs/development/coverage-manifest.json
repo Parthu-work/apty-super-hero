@@ -1755,7 +1755,7 @@
       "decidedBy": "F",
       "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-01"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -1786,7 +1786,7 @@
       "decidedBy": "F+E",
       "group": "Audience",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-02"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -1817,7 +1817,7 @@
       "decidedBy": "F+P",
       "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-03"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -1839,7 +1839,7 @@
       "decidedBy": "F",
       "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-04"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -1879,7 +1879,7 @@
       "decidedBy": "F",
       "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-05"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -1901,7 +1901,7 @@
       "decidedBy": "R",
       "group": "Rules",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-06"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -1941,7 +1941,7 @@
       "decidedBy": "F",
       "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD4-G4-01"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -1990,7 +1990,7 @@
       "decidedBy": "F",
       "group": "Item",
       "status": "corrected",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-08"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2030,7 +2030,7 @@
       "decidedBy": "F+R",
       "group": "Auto-trigger",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AT4-F4-20"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2061,7 +2061,7 @@
       "decidedBy": "P",
       "group": "User history",
       "status": "corrected",
-      "ruleIds": [],
+      "ruleIds": ["AT4-F4-21"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2128,7 +2128,7 @@
       "decidedBy": "F+R",
       "group": "Auto-trigger",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AT4-F4-70"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2159,7 +2159,7 @@
       "decidedBy": "F",
       "group": "Launch",
       "status": "corrected",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-23"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2208,7 +2208,7 @@
       "decidedBy": "F+E",
       "group": "Launch",
       "status": "corrected",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-26"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2239,7 +2239,7 @@
       "decidedBy": "F+P",
       "group": "Launch",
       "status": "corrected",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-27"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2279,7 +2279,7 @@
       "decidedBy": "F+P",
       "group": "Steps",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-29"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2301,7 +2301,7 @@
       "decidedBy": "P+R",
       "group": "Steps",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-30"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2332,7 +2332,7 @@
       "decidedBy": "P+R",
       "group": "Element",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-31"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2354,7 +2354,7 @@
       "decidedBy": "P",
       "group": "Element",
       "status": "corrected",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-32"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2412,7 +2412,7 @@
       "decidedBy": "F+P",
       "group": "Steps",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-34"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2461,7 +2461,7 @@
       "decidedBy": "F+P",
       "group": "Steps",
       "status": "corrected",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-37"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2492,7 +2492,7 @@
       "decidedBy": "F+P",
       "group": "Steps",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-38"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2532,7 +2532,7 @@
       "decidedBy": "P",
       "group": "Steps",
       "status": "inferred",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-84"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2563,7 +2563,7 @@
       "decidedBy": "P",
       "group": "Steps",
       "status": "corrected",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-82"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2630,7 +2630,7 @@
       "decidedBy": "P",
       "group": "Steps",
       "status": "corrected",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-46"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2679,7 +2679,7 @@
       "decidedBy": "P+R",
       "group": "User history",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AT4-F4-63"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2728,7 +2728,7 @@
       "decidedBy": "F+E",
       "group": "Widget",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD4-F4-64"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2786,7 +2786,7 @@
       "decidedBy": "F+E",
       "group": "Widget",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD4-F4-65"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2844,7 +2844,7 @@
       "decidedBy": "F+P",
       "group": "Auto-trigger",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AT4-F4-66"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2902,7 +2902,7 @@
       "decidedBy": "P",
       "group": "User history",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AT4-F4-67"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2978,7 +2978,7 @@
       "decidedBy": "F+P",
       "group": "Auto-trigger",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AT4-F4-68"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3009,7 +3009,7 @@
       "decidedBy": "F",
       "group": "Auto-trigger",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AT4-F4-69"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3058,7 +3058,7 @@
       "decidedBy": "F+R",
       "group": "Auto-trigger",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AT4-F4-70"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3089,7 +3089,7 @@
       "decidedBy": "P",
       "group": "Steps",
       "status": "corrected",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-71"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3156,7 +3156,7 @@
       "decidedBy": "F+P",
       "group": "Steps",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-72"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3214,7 +3214,7 @@
       "decidedBy": "F+P",
       "group": "Steps",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-73"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3254,7 +3254,7 @@
       "decidedBy": "F+R",
       "group": "Steps",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-74"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3294,7 +3294,7 @@
       "decidedBy": "F",
       "group": "Steps",
       "status": "inferred",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-75"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3334,7 +3334,7 @@
       "decidedBy": "F",
       "group": "Launch",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-76"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3392,7 +3392,7 @@
       "decidedBy": "F+E",
       "group": "Launch",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-77"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3423,7 +3423,7 @@
       "decidedBy": "F+P",
       "group": "Launch",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-78"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3490,7 +3490,7 @@
       "decidedBy": "F",
       "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-79"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3539,7 +3539,7 @@
       "decidedBy": "F+R",
       "group": "Load",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD4-F4-80", "W4X-03"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3624,7 +3624,7 @@
       "decidedBy": "F+P",
       "group": "Load",
       "status": "inferred",
-      "ruleIds": [],
+      "ruleIds": ["LD4-F4-81"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3655,7 +3655,7 @@
       "decidedBy": "P",
       "group": "Steps",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-82"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3731,7 +3731,7 @@
       "decidedBy": "P",
       "group": "Launch",
       "status": "inferred",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-83"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3780,7 +3780,7 @@
       "decidedBy": "P",
       "group": "Steps",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-84"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3811,7 +3811,7 @@
       "decidedBy": "F+P",
       "group": "Steps",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-85"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3842,7 +3842,7 @@
       "decidedBy": "F",
       "group": "Widget",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD4-G4-01"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3873,7 +3873,7 @@
       "decidedBy": "F+P",
       "group": "Context",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD4-G4-04"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3895,7 +3895,7 @@
       "decidedBy": "P",
       "group": "Load",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD4-P4-01"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3926,7 +3926,7 @@
       "decidedBy": "R",
       "group": "Widget",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD4-P4-02"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -3957,7 +3957,7 @@
       "decidedBy": "R",
       "group": "Load",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD4-P4-04"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -4006,7 +4006,7 @@
       "decidedBy": "F",
       "group": "Load",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD4-P4-05"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -4037,7 +4037,7 @@
       "decidedBy": "F+P",
       "group": "Load",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD4-P4-06"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -4068,7 +4068,7 @@
       "decidedBy": "F+P",
       "group": "Load",
       "status": "corrected",
-      "ruleIds": [],
+      "ruleIds": ["W4X-02", "W4X-03"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -4108,7 +4108,7 @@
       "decidedBy": "F+P",
       "group": "Load",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["W4X-04"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -4148,7 +4148,7 @@
       "decidedBy": "F",
       "group": "Load",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD4-P4-10"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -4206,7 +4206,7 @@
       "decidedBy": "F+R",
       "group": "Load",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD4-P4-11"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -4246,7 +4246,7 @@
       "decidedBy": "F",
       "group": "Load",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["W4X-06"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -4277,7 +4277,7 @@
       "decidedBy": "F+P",
       "group": "Widget",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD4-P4-13"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -4308,7 +4308,7 @@
       "decidedBy": "F+P",
       "group": "Widget",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD4-P4-14"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -4348,7 +4348,7 @@
       "decidedBy": "F+E",
       "group": "Audience",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["W4X-05"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -4379,7 +4379,7 @@
       "decidedBy": "F+E",
       "group": "Widget",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD4-F4-65"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -4437,7 +4437,7 @@
       "decidedBy": "F",
       "group": "Widget",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD4-P4-17"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -4477,7 +4477,7 @@
       "decidedBy": "P",
       "group": "Platform",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD4-P4-18"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -4526,7 +4526,7 @@
       "decidedBy": "F+R",
       "group": "Context",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FR4-R4-01"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -4557,7 +4557,7 @@
       "decidedBy": "F",
       "group": "Context",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FR4-R4-02"],
       "ranges": [
         {
           "repo": "apty-assist",

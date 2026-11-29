@@ -1,0 +1,581 @@
+/**
+ * The 4.x Load and Widget groups, and the locale row (SE flow WP9, rule
+ * prefix LD4). The environment, player and audience rows keep the W4X
+ * pack's rules (`widget-not-visible-4x.ts`); the rest mirror apty-assist
+ * `player3.0/src/` at `bbb4cbc`, cited per row. Each row names its
+ * coverage-manifest condition.
+ */
+import {
+  type AptyVersion,
+  type CheckGroup,
+  groupsForVersion,
+  type SymptomId,
+  wildcardMatches,
+} from "@apty/agent-core";
+import { card4x, WIDGET_MISSING_EVERYWHERE } from "./cards-4x.js";
+import {
+  type CheckGroupPack,
+  collect,
+  type Finding,
+  type GroupInputBase,
+  type GroupOutput,
+} from "./check-group.js";
+import { fileOf, isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
+import { type PageFacts4x, pickLocale4x } from "./page-facts-4x.js";
+import { regexOutcomeOf } from "./regex-outcomes.js";
+import type { GateResult, RuleId } from "./types.js";
+import { diagnoseWidgetNotVisible4x, flagOn } from "./widget-not-visible-4x.js";
+
+export interface Load4xInput extends GroupInputBase {
+  page: PageFacts4x;
+}
+
+const V: AptyVersion = "4.x";
+
+/** The W4X rule each environment and audience gate keeps, with its manifest condition. */
+const W4X_CONDITION: Partial<Record<RuleId, string>> = {
+  "W4X-00": "P4-07",
+  "W4X-01": "P4-07",
+  "W4X-02": "P4-07",
+  "W4X-03": "F4-80",
+  "W4X-04": "P4-08",
+  "W4X-05": "P4-15",
+  "W4X-06": "P4-12",
+};
+
+function w4xFindings(input: Load4xInput): {
+  findings: Finding[];
+  widgetHidden: GateResult["status"] | undefined;
+} {
+  const result = diagnoseWidgetNotVisible4x(input.evidence, input.page.url);
+  const causes = new Map(result.verdict.causes.map((c) => [c.ruleId, c]));
+  let widgetHidden: GateResult["status"] | undefined;
+  const findings = result.gates.map((g): Finding => {
+    if (g.ruleId === "W4X-05") widgetHidden = g.status;
+    return {
+      ruleId: g.ruleId,
+      condition: W4X_CONDITION[g.ruleId] ?? "P4-07",
+      group: g.ruleId === "W4X-05" ? "Widget" : "Load",
+      label: g.detail,
+      status: g.status,
+      evidence: g.evidence,
+      ...(g.status === "fail" ? { reason: g.detail } : {}),
+      ...(causes.get(g.ruleId)?.fix ? { fix: causes.get(g.ruleId)?.fix } : {}),
+      subject: g.reason,
+      cardPageId: g.cardPageId,
+      ...(g.status === "unknown" && g.ruleId === "W4X-05"
+        ? { candidate: true }
+        : {}),
+    };
+  });
+  return { findings, widgetHidden };
+}
+
+/** `Object.keys(...).map(Number).sort()`: text order, so "10" before "2" (`app.helper.ts:81-87`). */
+const textOrder = (keys: string[]) =>
+  keys
+    .map(Number)
+    .map(String)
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+const numberOrder = (keys: string[]) =>
+  keys
+    .map(Number)
+    .sort((a, b) => a - b)
+    .map(String);
+
+/**
+ * P4-06 (`app.helper.ts:81-87`, `injected.helpers.ts:24-49`): when several
+ * environments of the first matching application match the page, the
+ * player takes the first in text order, which may not be the one an
+ * admin expects from the numbers.
+ */
+function envOrderFinding(input: Load4xInput): Finding | undefined {
+  const url = input.page.url;
+  if (!url) return undefined;
+  const regexFlag = flagOn(
+    jsonOf(input.evidence, "feature-flag.json"),
+    "regExpUrl",
+  );
+  for (const app of records(jsonOf(input.evidence, "app-urls.json"))) {
+    const envs = isRec(app.environments) ? app.environments : {};
+    const matches = (id: string) => {
+      const pattern = text((envs[id] as Rec | undefined)?.url);
+      if (!pattern) return false;
+      if (
+        regexFlag &&
+        regexOutcomeOf(input.evidence, pattern, url) === "match"
+      ) {
+        return true;
+      }
+      return wildcardMatches(pattern, url);
+    };
+    const keys = Object.keys(envs);
+    const byText = textOrder(keys).find(matches);
+    if (!byText) continue;
+    const byNumber = numberOrder(keys).find(matches);
+    const name = (id: string) =>
+      text((envs[id] as Rec | undefined)?.name) ?? `environment ${id}`;
+    if (byNumber && byNumber !== byText) {
+      return {
+        ruleId: "LD4-P4-06",
+        condition: "P4-06",
+        group: "Load",
+        label: `Environment order: ${name(byText)} is picked, not ${name(byNumber)}`,
+        status: "fail",
+        reason: `Both ${name(byText)} (${byText}) and ${name(byNumber)} (${byNumber}) match this page; the 4.x player sorts environment IDs as text, so ${name(byText)} wins and its content is loaded.`,
+        fix: "In 4.x Admin, make the environments' URL patterns not overlap, publish and reload.",
+        evidence: [`environment order: ${textOrder(keys).join(", ")}`],
+        subject: String(app.id),
+      };
+    }
+    return undefined;
+  }
+  return undefined;
+}
+
+function flagsFinding(input: Load4xInput): Finding | undefined {
+  const flags = fileOf(input.evidence, "feature-flag.json");
+  if (flags.status === "ok") return undefined;
+  // main.bootstrap.ts:75-86,365-376: a failed feature-flag.json leaves the
+  // defaults, all off but widgetSessionTracker and customTabOrder.
+  const playerFails = flags.status === "http_error" || flags.status === "empty";
+  return {
+    ruleId: "LD4-P4-10",
+    condition: "P4-10",
+    group: "Load",
+    label: "Feature flags: defaults apply",
+    status: playerFails ? "fail" : "unknown",
+    reason: playerFails
+      ? `feature-flag.json could not be loaded${flags.httpStatus ? ` (HTTP ${flags.httpStatus})` : ""}, so the 4.x player uses its defaults: every flag off except the session tracker and custom tab order, so publishing is off and no flow is listed.`
+      : "feature-flag.json was not read, so which flags the player uses is not known.",
+    fix: "Publish the tenant's feature flags again so feature-flag.json loads, then reload.",
+    evidence: [`feature-flag.json: ${flags.status}`],
+    subject: "feature-flag.json",
+  };
+}
+
+/** A4, P4-11 (`main.bootstrap.ts:186-197`, `sso.helpers.ts:108-174`). */
+export function ssoGated(evidence: GroupInputBase["evidence"]): boolean {
+  const tenant = jsonOf(evidence, "tenant-config.json");
+  const sso = isRec(tenant)
+    ? (tenant.widgetSSOConfig as Rec | undefined)
+    : undefined;
+  return (
+    flagOn(jsonOf(evidence, "feature-flag.json"), "widgetSSO") &&
+    sso?.enabled === true
+  );
+}
+
+function ssoFinding(input: Load4xInput): Finding | undefined {
+  if (!ssoGated(input.evidence)) return undefined;
+  return {
+    ruleId: "LD4-P4-11",
+    condition: "P4-11",
+    group: "Load",
+    label: "Content is login-protected (widget SSO)",
+    status: "unknown",
+    candidate: true,
+    reason:
+      "This tenant's content is login-protected (widget SSO); the Agent sends no cookies, so the flow, segment and rule files may not be readable here. If the SSO login fails in the browser, the 4.x player does not load at all.",
+    fix: "Check that the user is signed in to the tenant's SSO in this browser, then reload.",
+    evidence: [
+      "feature-flag.json: widgetSSO on",
+      "tenant-config.json: widgetSSOConfig.enabled = true",
+    ],
+    subject: "sso",
+  };
+}
+
+function baseTagFinding(input: Load4xInput): Finding | undefined {
+  const appData = jsonOf(input.evidence, "app-data.json");
+  const baseTag = text(
+    (
+      (isRec(appData) ? (appData.config as Rec | undefined) : undefined)
+        ?.customConfig as Rec | undefined
+    )?.baseTag,
+  );
+  if (!baseTag) return undefined;
+  const injected = input.page.mode === "injected";
+  const present = input.page.baseTagPresent;
+  // index.tsx:183-191: the container is attached only inside the first
+  // <baseTag>; without one it stays detached, and so does everything it
+  // renders (F4-81).
+  if (present === true) {
+    return {
+      ruleId: "LD4-P4-13",
+      condition: "P4-13",
+      group: "Widget",
+      label: `Base tag <${baseTag}> is on the page`,
+      status: "pass",
+      source: "page",
+      subject: baseTag,
+    };
+  }
+  if (present === false) {
+    return {
+      ruleId: injected ? "LD4-F4-81" : "LD4-P4-13",
+      condition: injected ? "F4-81" : "P4-13",
+      group: "Widget",
+      label: `Base tag <${baseTag}> is not on the page`,
+      status: injected ? "unknown" : "fail",
+      candidate: injected,
+      source: "page",
+      reason: injected
+        ? `app-data.json names the base tag <${baseTag}>, which is not on this page; in injected mode the player likely fails to attach and shows nothing (read from code, not confirmed).`
+        : `app-data.json names the base tag <${baseTag}>, which is not on this page, so the 4.x player never attaches its container: no widget, balloon or error message can show.`,
+      fix: "In 4.x Admin, set the application's base tag to an element this page has (or clear it), publish and reload.",
+      evidence: [`app-data.json: config.customConfig.baseTag = ${baseTag}`],
+      subject: baseTag,
+    };
+  }
+  return {
+    ruleId: "LD4-P4-13",
+    condition: "P4-13",
+    group: "Widget",
+    label: `Base tag <${baseTag}>: not read from the page`,
+    status: "unknown",
+    reason: "Whether the page has this element was not read.",
+    evidence: [`app-data.json: config.customConfig.baseTag = ${baseTag}`],
+    subject: baseTag,
+  };
+}
+
+/** P4-14 (`index.tsx:143-165`): any matching `restrictURLs` RegExp hides the container, balloons included; an invalid one is skipped. */
+function restrictFinding(input: Load4xInput): Finding | undefined {
+  const appData = jsonOf(input.evidence, "app-data.json");
+  const patterns = (
+    isRec(appData) && Array.isArray(appData.restrictURLs)
+      ? appData.restrictURLs
+      : []
+  ).filter((p): p is string => typeof p === "string");
+  if (patterns.length === 0) return undefined;
+  const url = input.page.url;
+  const base = {
+    ruleId: "LD4-P4-14" as RuleId,
+    condition: "P4-14",
+    group: "Widget" as CheckGroup,
+    subject: "restrictURLs",
+  };
+  if (!url) {
+    return {
+      ...base,
+      label: "Restricted URLs: page address not read",
+      status: "unknown",
+    };
+  }
+  const outcomes = patterns.map((p) => ({
+    p,
+    o: regexOutcomeOf(input.evidence, p, url),
+  }));
+  const hit = outcomes.find((x) => x.o === "match");
+  if (hit) {
+    return {
+      ...base,
+      label: "This page is a restricted URL",
+      status: "fail",
+      reason: `app-data.json's restricted URL "${hit.p}" matches this page, so the 4.x player hides its container: no widget and no flow balloon here.`,
+      fix: "In 4.x Admin, remove or narrow the restricted URL, publish and reload.",
+      evidence: [`app-data.json: restrictURLs contains ${hit.p}`],
+    };
+  }
+  const open = outcomes.filter(
+    (x) => x.o === "timeout" || x.o === "unavailable",
+  );
+  if (open.length > 0) {
+    return {
+      ...base,
+      label: "Restricted URLs: not all could be evaluated",
+      status: "unknown",
+      reason: `${open.length} restricted URL pattern(s) could not be evaluated as regular expressions here.`,
+    };
+  }
+  return {
+    ...base,
+    label: "No restricted URL matches this page",
+    status: "pass",
+    ...(outcomes.some((x) => x.o === "invalid")
+      ? { evidence: ["an invalid pattern is skipped by the player"] }
+      : {}),
+  };
+}
+
+function oneXFinding(input: Load4xInput): Finding | undefined {
+  if (input.page.mode !== "extension") return undefined;
+  // main.bootstrap.ts:432-447: with IS_APTY_ONE_X the player boots with no widget.
+  const oneX = input.page.oneX;
+  return {
+    ruleId: "LD4-P4-02",
+    condition: "P4-02",
+    group: "Widget",
+    label:
+      oneX === true
+        ? "OneX mode: the widget is not rendered"
+        : oneX === false
+          ? "Not in OneX mode"
+          : "OneX mode: not readable",
+    status: oneX === true ? "fail" : oneX === false ? "pass" : "unknown",
+    ...(oneX === true
+      ? {
+          reason:
+            "The Client is in OneX mode (IS_APTY_ONE_X), so the 4.x player starts with no widget.",
+          fix: "Turn OneX mode off for this browser if the widget should show.",
+        }
+      : oneX === undefined
+        ? {
+            reason:
+              "Only the Apty Client can read chrome.storage IS_APTY_ONE_X.",
+          }
+        : {}),
+    subject: "onex",
+  };
+}
+
+function selfHostedFindings(input: Load4xInput): Finding[] {
+  if (!flagOn(jsonOf(input.evidence, "feature-flag.json"), "selfHosted")) {
+    return [];
+  }
+  return [
+    {
+      ruleId: "LD4-P4-05",
+      condition: "P4-05",
+      group: "Load",
+      label: "Self-hosted: content comes from the environment's hosted URL",
+      status: "info",
+      subject: "self-hosted",
+    },
+    {
+      ruleId: "LD4-P4-04",
+      condition: "P4-04",
+      group: "Load",
+      label: "Self-hosted test extension: not checked",
+      status: "unknown",
+      reason:
+        "If the self-hosted configuration names a test extension that is enabled in this browser, the 4.x player does not load; the Agent cannot see the browser's extensions without asking.",
+      subject: "test-extension",
+    },
+  ];
+}
+
+/** G4-01, F4-07 (`tool-list.selectors.ts:50-60`, `tool-list.component.tsx:116-119`). */
+function publishingFinding(input: Load4xInput): Finding | undefined {
+  const flags = fileOf(input.evidence, "feature-flag.json");
+  if (flags.status !== "ok") return undefined;
+  const on = flagOn(flags.json, "publishingSystem");
+  return {
+    ruleId: "LD4-G4-01",
+    condition: "G4-01",
+    group: "Widget",
+    label: on ? "Publishing is on" : "Publishing is off: no flow is listed",
+    status: on ? "pass" : "fail",
+    ...(on
+      ? {}
+      : {
+          reason:
+            "This tenant's publishing flag is off, so the 4.x widget list drops every flow (they are listed without a visibility result). flow.json still drives auto-trigger, permalinks and launchers.",
+          fix: "Turn the tenant's publishing system flag on (or publish through the legacy server), then reload.",
+          evidence: ["feature-flag.json: publishingSystem off"],
+        }),
+    subject: "publishing",
+  };
+}
+
+/** P4-17 (`banner.component.tsx:140-150,195-207`). */
+function noContentFinding(input: Load4xInput): Finding | undefined {
+  if (
+    !flagOn(
+      jsonOf(input.evidence, "feature-flag.json"),
+      "hideAptyWidgetWhenNoContent",
+    )
+  ) {
+    return undefined;
+  }
+  const flows = fileOf(input.evidence, "flow.json");
+  const empty =
+    flows.status === "empty" ||
+    (flows.status === "ok" && records(flows.json).length === 0);
+  return {
+    ruleId: "LD4-P4-17",
+    condition: "P4-17",
+    group: "Widget",
+    label: empty
+      ? "No flows: the widget may hide itself"
+      : "Hide-when-no-content is on, and there are flows",
+    status: empty ? "unknown" : "pass",
+    candidate: empty,
+    ...(empty
+      ? {
+          reason:
+            "The hide-the-widget-when-there-is-no-content flag is on and flow.json lists no flow; unless knowledge content is listed, the widget icon is hidden.",
+          fix: "Publish content to this environment, or turn the flag off.",
+          evidence: [
+            "feature-flag.json: hideAptyWidgetWhenNoContent on",
+            "flow.json: 0 flows",
+          ],
+        }
+      : {}),
+    subject: "no-content",
+  };
+}
+
+/** P4-16 / F4-65 and F4-64: a segment-hidden widget hides the balloons and stops the DOM checks. */
+function hiddenWidgetFindings(
+  input: Load4xInput,
+  widget: GateResult["status"] | undefined,
+): Finding[] {
+  const playing = input.symptoms.some((s) =>
+    ["S-AUTO", "S-LAUNCH", "S-STEP"].includes(s),
+  );
+  if (!playing || (widget !== "fail" && widget !== "unknown")) return [];
+  const hidden = widget === "fail";
+  const findings: Finding[] = [
+    {
+      ruleId: "LD4-F4-65",
+      condition: "F4-65",
+      group: "Widget",
+      label: "Hidden widget stops the player's page checks",
+      status: hidden ? "fail" : "unknown",
+      candidate: !hidden,
+      reason: `While the widget is ${hidden ? "" : "possibly "}hidden for this user, the 4.x player stops reacting to page changes: the user ID is not read, rules are not re-run, and steps and frames are not re-checked, so flows do not auto-start and milestone steps never show.`,
+      fix: "Show the widget to this user (widget display settings in 4.x Admin), publish and reload.",
+      subject: "dom-changed",
+      cardPageId: WIDGET_MISSING_EVERYWHERE,
+    },
+  ];
+  if (input.page.mode !== "injected") {
+    findings.push({
+      ruleId: "LD4-F4-64",
+      condition: "F4-64",
+      group: "Widget",
+      label: "Hidden widget hides balloons and error messages",
+      status: hidden ? "fail" : "unknown",
+      candidate: !hidden,
+      reason:
+        "In extension mode the flow's balloons, the error message and launchers render inside the widget's root, which is hidden with the widget.",
+      fix: "Show the widget to this user, publish and reload.",
+      subject: "player-root",
+      cardPageId: WIDGET_MISSING_EVERYWHERE,
+    });
+  }
+  return findings;
+}
+
+function localeFinding(input: Load4xInput): Finding {
+  const locale = pickLocale4x(
+    jsonOf(input.evidence, "langs.json"),
+    jsonOf(input.evidence, "app-data.json"),
+    input.page,
+  );
+  return {
+    ruleId: "LD4-G4-04",
+    condition: "G4-04",
+    group: "Context",
+    label: locale
+      ? `Language: ${locale.code ?? locale.id} (locale ${locale.id}, ${LOCALE_BY[locale.by]})`
+      : "Language: not decided from the page",
+    status: locale ? "info" : "unknown",
+    source: "page",
+    subject: "locale",
+  };
+}
+
+const LOCALE_BY = {
+  stored: "chosen in the player",
+  playerDefault: "the application's player default",
+  language: "the page's language",
+  default: "the default locale",
+  first: "the first locale",
+} as const;
+
+/** The locale the 4.x player uses here, for the flow-name rows. */
+export const locale4x = (input: Load4xInput) =>
+  pickLocale4x(
+    jsonOf(input.evidence, "langs.json"),
+    jsonOf(input.evidence, "app-data.json"),
+    input.page,
+  );
+
+function infoFindings(input: Load4xInput): Finding[] {
+  const out: Finding[] = [
+    {
+      ruleId: "LD4-P4-01",
+      condition: "P4-01",
+      group: "Load",
+      label:
+        "The 4.x player starts only in the top window (or the injected main frame)",
+      status: "info",
+      subject: "top-window",
+    },
+    {
+      ruleId: "LD4-F4-80",
+      condition: "F4-80",
+      group: "Load",
+      label: "Start-up waits not visible to the Agent",
+      status: "unknown",
+      reason:
+        "The player's start waits on its background's reply and, in a popup, on the opener window; neither can be read from outside.",
+      subject: "resolver",
+    },
+  ];
+  if (input.symptoms.includes("S-STEP")) {
+    out.push({
+      ruleId: "LD4-P4-18",
+      condition: "P4-18",
+      group: "Platform",
+      label: "Frames the player skips",
+      status: "info",
+      reason:
+        "The player runs only in visible same-origin child frames, skipping editor frames (cke_wysiwyg_frame), ignored classes and sources, and zero-size frames.",
+      subject: "ignored-frames",
+    });
+  }
+  return out;
+}
+
+export function runLoad4x(input: Load4xInput): GroupOutput {
+  const wanted = new Set(groupsForVersion(input.symptoms, V));
+  const { findings: w4x, widgetHidden } = w4xFindings(input);
+  const all: Finding[] = [
+    localeFinding(input),
+    ...infoFindings(input),
+    ...w4x,
+    ...[
+      envOrderFinding(input),
+      flagsFinding(input),
+      ssoFinding(input),
+      oneXFinding(input),
+      baseTagFinding(input),
+      restrictFinding(input),
+      input.symptoms.includes("S-LIST") ? publishingFinding(input) : undefined,
+      noContentFinding(input),
+    ].filter((f): f is Finding => f !== undefined),
+    ...selfHostedFindings(input),
+    ...hiddenWidgetFindings(input, widgetHidden),
+  ];
+  return collect(
+    V,
+    all
+      .filter((f) => wanted.has(f.group))
+      .map((f) => ({ ...f, cardPageId: f.cardPageId ?? card4x(f.ruleId) })),
+  );
+}
+
+export const LOAD_FILES_4X = [
+  "feature-flag.json",
+  "tenant-config.json",
+  "app-urls.json",
+  "app-data.json",
+  "langs.json",
+  "segments.json",
+];
+
+export const load4x: CheckGroupPack<Load4xInput> = {
+  id: "load-4x",
+  version: V,
+  groups: ["Context", "Platform", "Load", "Widget"],
+  files: (version: AptyVersion, symptom: SymptomId) =>
+    version === "4.x" &&
+    groupsForVersion([symptom], V).some((g) => g === "Load" || g === "Widget")
+      ? [...LOAD_FILES_4X, ...(symptom === "S-LIST" ? ["flow.json"] : [])]
+      : [],
+  run: runLoad4x,
+};
