@@ -16,6 +16,7 @@ const settings = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 
 import type { AptyContentContext } from "@apty/agent-core";
 import { resetRedactionModeForTests } from "../../runtime/redaction-mode";
+import { runCase } from "../case-run/orchestrator";
 import { createAptyFiles } from "../diagnosis/apty-files";
 import { loadEvidenceFrom } from "../diagnosis/loader";
 import { playerVersionOf } from "../diagnosis/pack-kit";
@@ -147,6 +148,53 @@ describe("replayResourceSource", () => {
     });
     expect(evidence.files["flow.json"]?.status).toBe("not_observed");
     expect(evidence.envId).toBe(`env-${ENV}`);
+  });
+
+  it("asks the host once per file, content-config.json included, when a check names it after files it stamps (WP17 C-5)", async () => {
+    const { source, context, host } = await pinnedSource();
+    const names = ["workflow.json", "segment.json", "content-config.json"];
+    host.requested.length = 0;
+    await loadEvidenceFrom(replayResourceSource(source, context, names), names);
+    const perFile: Record<string, number> = {};
+    for (const path of host.requested) perFile[path] = (perFile[path] ?? 0) + 1;
+    expect(Object.values(perFile).every((n) => n === 1)).toBe(true);
+    expect(perFile[`${CDN}/tenant-${TENANT}/content-config.json`]).toBe(1);
+    expect(Object.keys(perFile)).toHaveLength(names.length);
+  });
+
+  it("asks the host once per file in a case run read in batches, content-config.json named last (WP10, WP17 C-5)", async () => {
+    const { source, context, host } = await pinnedSource();
+    const env = [
+      "workflow.json",
+      "segment.json",
+      "rule.json",
+      "labels.json",
+      "theme.json",
+      "tooltip.json",
+      "launcher.json",
+    ];
+    host.requested.length = 0;
+    await runCase({
+      version: "5.x",
+      symptoms: ["S-LIST"],
+      groups: [
+        { id: "env", files: () => env, run: () => ({ rows: [], causes: [] }) },
+        {
+          id: "publish",
+          files: () => ["content-config.json"],
+          run: () => ({ rows: [], causes: [] }),
+        },
+      ],
+      load: (names) =>
+        loadEvidenceFrom(replayResourceSource(source, context, names), names),
+      pageOf: () => ({}),
+      now: 0,
+    });
+    const perFile: Record<string, number> = {};
+    for (const path of host.requested) perFile[path] = (perFile[path] ?? 0) + 1;
+    expect(perFile[`${CDN}/tenant-${TENANT}/content-config.json`]).toBe(1);
+    expect(Object.entries(perFile).filter(([, n]) => n > 1)).toEqual([]);
+    expect(Object.keys(perFile)).toHaveLength(env.length + 1);
   });
 
   it("reports a request that failed as failed, with the named reason", async () => {
@@ -290,6 +338,34 @@ describe("createAptyFiles with a pinned context", () => {
     const evidence = await quiet.files({ tabId: 1 }, "ext", ["segment.json"]);
     expect(evidence).toMatchObject({ fromCdn: true, fromReplay: true });
     expect(cdn).not.toHaveBeenCalled();
+  });
+
+  it("serves the case run's later read from the cache: one request per file, content-config.json included (WP17 C-5)", async () => {
+    const { source, context, host } = await pinnedSource();
+    const apty = createAptyFiles({
+      clientFiles: async () => silent,
+      replay: () => ({ source, context }),
+    });
+    host.requested.length = 0;
+    // The check pack's read stamps its files from content-config.json, then the case run names it.
+    await apty.files({ tabId: 1 }, undefined, [
+      "workflow.json",
+      "segment.json",
+    ]);
+    const later = await apty.files(
+      { tabId: 1 },
+      undefined,
+      ["content-config.json", "workflow.json"],
+      { fresh: false },
+    );
+    expect(later.files["workflow.json"]?.status).toBe("ok");
+    const perFile: Record<string, number> = {};
+    for (const path of host.requested) perFile[path] = (perFile[path] ?? 0) + 1;
+    expect(perFile).toEqual({
+      [`${CDN}/tenant-${TENANT}/content-config.json`]: 1,
+      [`${ENV_PATH}/workflow.json`]: 1,
+      [`${ENV_PATH}/segment.json`]: 1,
+    });
   });
 });
 

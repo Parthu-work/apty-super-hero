@@ -453,6 +453,31 @@ describe("fetchFile", () => {
     }
   });
 
+  it("asks the host once per file in a case, whichever check names it and with which IDs", async () => {
+    const { replay, context, calls } = await ready({
+      [`${T}/content-config.json`]: {
+        [`app-${APP}`]: { [`env-${ENV}`]: { "tooltip.json": 1234 } },
+      },
+      [`${E}/tooltip.json`]: TOOLTIPS,
+    });
+    const tenantOnly = { ...context, environmentId: undefined };
+    await Promise.all([
+      replay.fetchFile(context, "tooltip.json"),
+      replay.fetchFile(context, "content-config.json"),
+      replay.fetchFile(tenantOnly, "content-config.json"),
+    ]);
+    await replay.fetchFile(tenantOnly, "content-config.json");
+    const perFile: Record<string, number> = {};
+    for (const { url } of calls) {
+      const path = url.replace(/\?.*$/, "");
+      perFile[path] = (perFile[path] ?? 0) + 1;
+    }
+    expect(perFile).toEqual({
+      [`${T}/content-config.json`]: 1,
+      [`${E}/tooltip.json`]: 1,
+    });
+  });
+
   it("reads a content-config wrapped in payload, as the player does", async () => {
     const { replay, context, calls } = await ready({
       [`${T}/content-config.json`]: {

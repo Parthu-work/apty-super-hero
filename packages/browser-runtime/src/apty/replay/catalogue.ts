@@ -293,3 +293,14 @@ export function filePath(
     spec: found,
   };
 }
+
+/**
+ * The publish-time files (`content-config.json`) first: every other file's
+ * `?timestamp=` is read from them through the case's cache, so reading them
+ * later in a fresh load (or a later batch) would ask the host twice, and a
+ * Re-check stamps the files with the new publish times.
+ */
+export const publishTimesFirst = (names: readonly string[]): string[] => [
+  ...names.filter((n) => n.endsWith("content-config.json")),
+  ...names.filter((n) => !n.endsWith("content-config.json")),
+];

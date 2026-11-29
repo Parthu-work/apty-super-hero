@@ -693,6 +693,7 @@ export interface ResponderSources {
     runContext: unknown,
     clientExtensionId: string | undefined,
     names: readonly string[],
+    options?: { fresh?: boolean },
   ) => Promise<ClientEvidence>;
   /** WP17 C-2, C-5: when the tab's page loaded, and whether it holds the external user ID app-data names. */
   page5xOf?: (runContext: unknown) => Promise<{
@@ -1327,7 +1328,17 @@ async function runCaseRoute(
   ): Promise<ClientEvidence> => {
     const known = read;
     const missing = names.filter((n) => !known?.files[n]);
-    const fetched = missing.length > 0 ? await load(missing) : undefined;
+    // After the check pack's read, this pass's fresh read is done: the rest,
+    // and what it read only for timestamps (content-config.json), come from
+    // the case's replay cache.
+    const fetched =
+      missing.length === 0
+        ? undefined
+        : known
+          ? await filesOf(runContext, clientExtensionId, missing, {
+              fresh: false,
+            })
+          : await load(missing);
     const base = known ??
       fetched ?? {
         connection: { ok: true as const },

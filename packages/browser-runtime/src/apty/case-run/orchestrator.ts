@@ -15,6 +15,7 @@ import {
 } from "@apty/agent-core";
 import type { FilesContext, GroupOutput } from "../diagnosis/check-group.js";
 import type { ClientEvidence } from "../diagnosis/types.js";
+import { publishTimesFirst } from "../replay/catalogue.js";
 
 export interface CaseGroup<Page> {
   id: string;
@@ -70,7 +71,7 @@ export function filesOfCase<Page>(
         names.add(name);
     }
   }
-  return [...names];
+  return publishTimesFirst([...names]);
 }
 
 function merge(into: ClientEvidence, more: ClientEvidence): ClientEvidence {

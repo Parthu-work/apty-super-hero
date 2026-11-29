@@ -317,17 +317,14 @@ export function createReplaySource({
     extra: AptyFileExtra = {},
     options: ReplayFetchOptions = {},
   ): Promise<AptyFileResult> {
+    // Keyed by the URL, as the body cache is: checks name a tenant file such
+    // as content-config.json with different application or environment IDs,
+    // and while the first request is under way the cache cannot answer yet.
+    const built = filePath(context, file, extra);
+    if (!built.ok) return fetchFileOnce(context, file, extra, options);
     const key = JSON.stringify([
-      context.version,
-      context.contentURL,
-      context.tenantId,
-      context.applicationId,
-      context.environmentId,
-      file,
-      extra.userId,
-      extra.chatId,
-      extra.workflowId,
-      extra.localeCode,
+      context.contentURL.replace(/\/+$/, ""),
+      built.path,
       options.fresh === true,
     ]);
     const pending = inFlight.get(key);

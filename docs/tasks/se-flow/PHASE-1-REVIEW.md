@@ -1517,11 +1517,44 @@ SCR-12 (the page CSP blocks what a script type needs, from
   15/15 in 0.9 s, and the ask-dapty folder passed 31/31 in three coverage
   runs. No rule, so no manifest `ruleIds`. Test change in §6.
 
-E2E: `ask-ai` and `visibility-check` pass. In `ask-dapty.e2e`, "identical
-… in all five runs" fails ("one request per file per case": 9 distinct of
-10), identically on the build without this fix. The fault predates this
-change: a content file is requested twice in one case (WP10), left for
-the integrator.
+E2E: `ask-ai` and `visibility-check` pass; the `ask-dapty.e2e` failure
+seen here is fixed in the next section.
+
+### One request per file per case: content-config.json read twice (WP10)
+
+- **Bisect** (each commit built, `ask-dapty.e2e` run): `42f012e` passes;
+  `c0f02b7` (WP17 C-5), `6167193` and `f062916` fail with
+  `GET /tenant-…/content-config.json` twice per run (10 requests, 9
+  distinct). C-5's `publish5x` group was the first to *name*
+  `content-config.json`; before, it was read only for other files'
+  `?timestamp=`.
+- **Cause:** the check pack's load reads the other files and, for their
+  timestamps, `content-config.json` (cached as not published in this
+  E2E). The case run then loads only what the pack did not name, here
+  `content-config.json`, through `replayResourceSource`, which defaults
+  to `fresh: true` (Re-check: ask the host again), so the file was asked
+  for a second time.
+- **Fix:**
+  - The responder's `loadOnce` reads the rest after the pack with
+    `fresh: false`, threaded through `filesOf` → `apty-files` →
+    `replayResourceSource`: the pack's read is the pass's fresh read, and
+    every group reuses the case's replay cache.
+  - Hardening found on the way, each with its own failing test:
+    - the case run's file list and each load put the publish-time files
+      first (`publishTimesFirst` in `replay/catalogue.ts`), so a fresh
+      read of them never follows a stamp-read in an earlier batch of six;
+    - the replay source merges in-flight requests by URL, not by the
+      caller's IDs, as its body cache already did.
+- **Proofs (unit, requests counted per file):**
+  - `case-replay.test.ts` "serves the case run's later read from the
+    cache": 2 requests each for content-config.json and workflow.json
+    without the option, 1 with it;
+  - "…case run read in batches…": 2 → 1 without the ordering;
+  - `content-source.test.ts` "asks the host once per file in a case…":
+    2 → 1 without the URL key.
+- **E2E:** `ask-dapty`, `visibility-check`, `intake`, `dapty-cdn`,
+  `replay-source`, `live-checklist` and `scripts-static` pass 37/37.
+  browser-runtime unit tests pass 2798/2798. No test assertion changed.
 
 **Next:** nothing left from the owner's list. Remaining Phase 1 work is in
 session C's hand-off below.

@@ -285,7 +285,13 @@ export function createAptyFiles(readers: AptyFilesReaders) {
     {
       storedChats = false,
       trace,
-    }: { storedChats?: boolean; trace?: DaptyTrace } = {},
+      fresh,
+    }: {
+      storedChats?: boolean;
+      trace?: DaptyTrace;
+      /** false: a later read in the same pass, served from the case's replay cache. */
+      fresh?: boolean;
+    } = {},
   ): Promise<ClientEvidence> {
     const started = Date.now();
     const tab = tabOf(runContext);
@@ -331,7 +337,12 @@ export function createAptyFiles(readers: AptyFilesReaders) {
     const pinned = readers.replay?.(runContext);
     if (pinned) {
       const fromReplay = await loadEvidenceFrom(
-        replayResourceSource(pinned.source, pinned.context, names),
+        replayResourceSource(
+          pinned.source,
+          pinned.context,
+          names,
+          fresh === undefined ? {} : { fresh },
+        ),
         names,
       ).catch(() => undefined);
       if (fromReplay?.connection.ok) {

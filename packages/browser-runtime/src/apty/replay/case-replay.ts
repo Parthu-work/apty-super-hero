@@ -11,6 +11,7 @@ import { loadBodyDenyList } from "../extension-network-inspector.js";
 import { clientReleaseByManagement } from "../probes/player-release.js";
 import { type AptyPage, tabAptyPage } from "../probes/tab-page.js";
 import type { AptyObservedResource, AptyResourceBody } from "../types.js";
+import { publishTimesFirst } from "./catalogue.js";
 import {
   createReplaySource,
   type ReplayDeps,
@@ -275,7 +276,7 @@ export function replayResourceSource(
     const at = now();
     const resources: AptyObservedResource[] = [];
     const bodies = new Map<string, string>();
-    for (const [index, name] of names.entries()) {
+    for (const [index, name] of publishTimesFirst(names).entries()) {
       const result = await source.fetchFile(context, name, {}, { fresh });
       const call = asCall(result, context.contentURL, index, at);
       if (!call) continue;
