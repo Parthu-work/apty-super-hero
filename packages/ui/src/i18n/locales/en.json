@@ -3329,5 +3329,18 @@
       "knowledge": "Knowledge",
       "notChecked": "Not checked"
     }
+  },
+  "caseResult": {
+    "header": {
+      "issues": "Issues found, please fix all of these",
+      "candidates": "Possible causes to check",
+      "clear": "No issue found in Apty's data",
+      "noData": "Could not read Apty's data"
+    },
+    "fix": "Fix",
+    "candidates": "Possible causes to check",
+    "changed": "Changed since last check",
+    "notChecked": "Not checked ({{count}})",
+    "recheck": "Re-check"
   }
 }

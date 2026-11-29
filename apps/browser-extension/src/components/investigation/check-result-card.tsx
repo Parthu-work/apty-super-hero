@@ -48,6 +48,7 @@ import {
 import { useContext, useState } from "react";
 import { caseRecorder } from "../../services/cases";
 import { SupportBundleButton } from "../cases/support-bundle-button";
+import { CaseRunSection } from "./case-run-section";
 import { ClientVersionAccess } from "./client-version-access";
 import { DaptyEvidenceExport } from "./dapty-evidence-export";
 import { GetEvidence } from "./get-evidence";
@@ -951,6 +952,36 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
     );
   const several = subject.matched.length > 1;
 
+  const caseSection = result.caseRun && (
+    <CaseRunSection
+      caseRun={result.caseRun}
+      packId={result.packId}
+      kind={subject.kind}
+    />
+  );
+  // SE flow WP10: a case the groups decided alone (4.x) shows only its one result.
+  if (result.caseRun && result.gates.length === 0) {
+    return (
+      <section
+        aria-label={title}
+        className="space-y-3 rounded-lg border border-border p-3"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h3 className="min-w-0 text-sm font-medium text-foreground">
+            {title}
+          </h3>
+          <StatusBadge tone={VERDICT_TONE[verdict.status]}>
+            {t(`checkPack.status.${verdict.status}`)}
+          </StatusBadge>
+        </div>
+        {caseSection}
+        {result.askDapty && (
+          <AskDaptyGuidancePanel askDapty={result.askDapty} />
+        )}
+      </section>
+    );
+  }
+
   return (
     <section
       aria-label={title}
@@ -962,6 +993,7 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
           {t(`checkPack.status.${verdict.status}`)}
         </StatusBadge>
       </div>
+      {caseSection}
 
       <p className="text-sm text-foreground" data-testid="verdict-result">
         {summary}

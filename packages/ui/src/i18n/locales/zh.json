@@ -3329,5 +3329,18 @@
       "knowledge": "知识",
       "notChecked": "未检查"
     }
+  },
+  "caseResult": {
+    "header": {
+      "issues": "发现问题，请全部修复",
+      "candidates": "需要检查的可能原因",
+      "clear": "Apty 数据中未发现问题",
+      "noData": "无法读取 Apty 数据"
+    },
+    "fix": "修复",
+    "candidates": "需要检查的可能原因",
+    "changed": "自上次检查后已更改",
+    "notChecked": "未检查（{{count}}）",
+    "recheck": "重新检查"
   }
 }

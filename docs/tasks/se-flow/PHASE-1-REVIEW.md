@@ -26,6 +26,7 @@ branch `phase1-4x` (session C: WP9, the merges, WP10), started from
 | WP8 part 1, part 2 | `841c49a`, `dbda972` | 5.x Auto-trigger (`autotrigger-5x.ts`, AT5-01…05), Launch start step and Steps order gap (`steps-5x.ts`, LC5-01, ST5-01, ST5-02), added to the content check for S-AUTO and S-LAUNCH; the steps file `workflow-{id}.json` read for S-LAUNCH |
 | WP9 | `5467d0a` (`phase1-4x`) | 4.x check groups: `load-4x.ts` (LD4, Load / Widget and the G4-04 locale row, keeping the W4X rows), `flow-4x.ts` (FL4 list, launch and steps; AT4 auto-trigger and its history), `frames-4x.ts` (FR4), on a shared group shape (`check-group.ts`: `files(version, symptom)`, rows plus causes) and the page facts the 4.x player reads (`page-facts-4x.ts`); `groupsForVersion` (D6.2) |
 | WP8 items 2–5 (session C) | (WP8 commit, `phase1-4x`) | `workflow-5x.ts` (LD5 load, LC5 launch: `WF:` permalink, entry point decided by `ruleEval`; ST5 steps; LI5 item info; UH5 user history; the timing and dialog rows the files cannot decide) on the shared group shape; fix: the steps file is `workflow-{sourceId}.json` |
+| WP10 (session C) | (WP10 commit, `phase1-4x`) | The case run: agent-core `case-run/aggregate.ts` (de-dupe by rule and subject, gate order with SCR-13 after Load, `issues` / `candidates` / `clear` / `no_data`, "Changed since last check"); browser-runtime `case-run/orchestrator.ts` (union of the groups' `files(version, symptom)`, fetched once, six at a time, then the item's files; groups via `Promise.allSettled`; a thrown group is a "?" row; abort), `case-4x.ts` + `probes/page-4x.ts` (the 4.x page facts), `case-answer.ts` (4.x case result; 5.x: the pack's gates beside the WP8 rows); responder runs Phase 1 workflow symptoms as a case; C7: the result settles with the checks, Ask Dapty arrives after (`LocalAnswer.after`, `tool_call_update`); `@apty/ui` `CaseResult`, extension `CaseRunSection` with Re-check |
 | Merges (session C) | `73959a7`, `4bd45c6` | `claude/blissful-cannon-g8o8bz` at `dbda972` (WP8 parts 1 and 2, session A) and `phase1-dapty` at `ef96442` (WP11, session B) merged into `phase1-4x`; conflicts were add/add only (`types.ts`, `card-layers.ts`, the review and STATUS tables), both sides kept |
 | WP3 | `90aee68` | The Apty Client is off by default (`aptyClientRecord`); the probed-CDN path and stored chats run on the case's replay; `inspect_extension_network` answers from `fetch_apty_file`; first-run, Options, Preflight and the settings card follow |
 
@@ -412,6 +413,60 @@ a row.
   `diagnosis` 736/736.
 - These rows reach the SE through the case run (WP10); the content check's
   card keeps session A's AT5/ST5/LC5 gates.
+
+### WP10 (session C, `phase1-4x`)
+
+- **Owner addition (2026-11-29), AUDIT-CORRECTIONS C7: issues render
+  first.** On `phase1-dapty` the result waited for Ask Dapty (up to
+  5 s + 20 s). Now a streamed answer has an optional `after` promise:
+  the agent yields `tool_call_complete` as soon as the checks finish, then
+  one `tool_call_update` with Ask Dapty's summary (row label, guidance,
+  cards gate) when it settles; the chat adapter merges it into the
+  completed card. It never reaches the transcript or the case record. The
+  settled path (MCP bridge, no streaming) still waits, as before.
+- **4.x**: a Phase 1 workflow symptom (S-LIST, S-AUTO, S-LAUNCH, S-STEP)
+  with version 4.x runs `load-4x` and `flow-4x` through the orchestrator,
+  reads the page facts in the tab's isolated world (storage keys with the
+  old prefixes as fallback, `<html lang>`, the browser language, the base
+  tag, each CSS / XPath step with the nine-point hit test), and answers
+  with a `DiagnosisResult` that carries the case (`caseRun`), so the
+  transcript, the case recorder and the support bundle keep working. The
+  card shows only the case result for a 4.x case.
+- **5.x**: the content / element / widget pack runs as before (existing
+  E2E assertions unchanged); the case adds the WP8 rows, reusing every file
+  the pack read (each file fetched once per case; the case asks only for
+  `application-locales.json`, `theme.json`, `labels.json` and the steps
+  file it still needs). Causes the pack did not find are appended to the
+  transcript as "Also found: [rule] summary". The card shows the case
+  result above the pack's card.
+- **Re-check** asks the same question again with `runCheck.fresh`; the
+  replay already re-asks the host with conditional requests on every check
+  (`replayResourceSource`, `fresh = true`), and the page is read again. The
+  last case's rows are kept per conversation, symptoms and item, so the new
+  result marks "Changed since last check".
+- Tests: agent-core `aggregate` 5 and the local answer's `after` 2;
+  browser-runtime `orchestrator` 6, `case-4x` 5, responder +4 (the 4.x case,
+  Re-check, C7); ui `case-result` 3 (axe clean), chat adapter +1; extension
+  card +2. Affected suites: browser-runtime `case-run`, `diagnosis`,
+  `ask-dapty` 806, extension `investigation` 263, ui `case-run` and `i18n`.
+- **Test changes.** Session B's WP11 responder tests read Ask Dapty from
+  the final result; their helper now merges `after` into the result, as the
+  chat does (C7, owner-requested); assertions unchanged. The WP7 stream
+  test now ignores the case's own `5.x:` rows (it asserts that they appear)
+  and checks the Ask Dapty rows separately, since Ask Dapty now starts
+  beside the file reads; its stub reads only the files it is asked for.
+- Fail-then-pass: with the committed `responder.ts` (before WP10), 4 of 50
+  responder tests fail ("answers a 4.x workflow symptom from the WP9
+  groups", "marks the rows that changed on Re-check", "settles the result
+  before Ask Dapty answers, and adds the guidance after (C7)", and the WP7
+  stream test, which then sees no case rows); all pass with WP10.
+- **Partial.** Copy for support does not yet add the case's rule IDs and
+  citations to the bundle (the `SupportBundleButton` copies the result,
+  which now includes `caseRun`, under the existing redaction). The 5.x
+  S-STEP case keeps the element check's own probe; the WP8 element rows
+  stay "?" there. No E2E for the case run yet (see the hand-off). The KB
+  cards for the question when the gate is open, and the ask-dapty E2E
+  (session B's §6), are next.
 
 ## 3. Fail-then-pass proofs
 

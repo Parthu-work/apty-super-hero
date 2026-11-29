@@ -5,6 +5,7 @@
  */
 
 import type {
+  CaseRunResult,
   ItemDrop,
   MirrorFault,
   RegexOutcome,
@@ -675,4 +676,6 @@ export interface DiagnosisResult {
   daptyEvidence?: DaptyEvidenceSummary;
   /** SE flow WP11: Ask Dapty's row, guidance and the cards gate; for the SE, never in the transcript. */
   askDapty?: AskDaptySummary;
+  /** SE flow WP10: the case run's one result for a workflow symptom (rows, issues, candidates, not checked). */
+  caseRun?: CaseRunResult;
 }

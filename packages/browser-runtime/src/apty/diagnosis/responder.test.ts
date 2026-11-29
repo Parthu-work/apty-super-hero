@@ -1055,12 +1055,15 @@ describe("the live checklist (SE flow WP7)", () => {
               json: [],
             } as never),
     }));
-    const filesOf = vi.fn(async () => {
-      const { source } = caseReplay("s-live");
-      await source.fetchFile(CONTEXT, "workflow.json");
-      await source.fetchFile(CONTEXT, "rule.json");
-      return evidenceFrom(capture());
-    });
+    const filesOf = vi.fn(
+      async (_run: unknown, _id: unknown, names: readonly string[]) => {
+        const { source } = caseReplay("s-live");
+        for (const name of ["workflow.json", "rule.json"]) {
+          if (names.includes(name)) await source.fetchFile(CONTEXT, name);
+        }
+        return evidenceFrom(capture());
+      },
+    );
     const respond = createDiagnosisResponder({
       filesOf,
       intakeOf: async () => ready,
@@ -1079,18 +1082,30 @@ describe("the live checklist (SE flow WP7)", () => {
     const rows: ChecklistRow[] = [];
     for await (const row of answer.progress) rows.push(row);
     const final = await answer.final;
+    // SE flow WP10: the case also streams its groups' decision rows.
+    expect(rows.some((r) => r.id.startsWith("5.x:"))).toBe(true);
 
-    expect(rows.map((r) => [r.id, r.status, r.pending ?? false])).toEqual([
+    // Ask Dapty starts beside the checks (WP11, C7), so its rows interleave with the file rows.
+    const status = (r: ChecklistRow) => [r.id, r.status, r.pending ?? false];
+    expect(
+      rows
+        .filter((r) => !r.id.startsWith("5.x:") && r.id !== "ask-dapty")
+        .map(status),
+    ).toEqual([
       ["context", "pass", false],
       ["load:workflow.json", "unknown", true],
       ["load:workflow.json", "pass", false],
       ["load:rule.json", "unknown", true],
       ["load:rule.json", "info", false],
-      // SE flow WP11: a workflow case reports Ask Dapty; no policy here, so not set up.
+    ]);
+    // SE flow WP11: a workflow case reports Ask Dapty; no policy here, so not set up.
+    expect(rows.filter((r) => r.id === "ask-dapty").map(status)).toEqual([
       ["ask-dapty", "info", true],
       ["ask-dapty", "info", false],
     ]);
-    expect(rows.at(-1)?.label).toBe("Ask Dapty: not set up (no KB tenant)");
+    expect(rows.filter((r) => r.id === "ask-dapty").at(-1)?.label).toBe(
+      "Ask Dapty: not set up (no KB tenant)",
+    );
     expect((final.result as DiagnosisResult).packId).toBe(
       "content-not-visible",
     );
@@ -1099,6 +1114,92 @@ describe("the live checklist (SE flow WP7)", () => {
     );
     expect(final.decision?.route).toBe("check");
     expect(JSON.stringify(final)).not.toContain("load:workflow.json");
+  });
+
+  describe("the case run (SE flow WP10)", () => {
+    const fourX: Intake = {
+      ...ready,
+      fields: [{ field: "version", value: "4.x", from: "page" }],
+    };
+    const respondWith = (page4xOf = vi.fn(async () => undefined)) => {
+      const asked: string[] = [];
+      const respond = createDiagnosisResponder({
+        filesOf: async (_run, _id, names) => {
+          asked.push(...names);
+          const all = evidenceFrom(capture("content-4x"));
+          return {
+            ...all,
+            files: Object.fromEntries(
+              names.map((n) => [
+                n,
+                all.files[n] ?? {
+                  name: n,
+                  status: "http_error" as const,
+                  httpStatus: 404,
+                },
+              ]),
+            ),
+          };
+        },
+        intakeOf: async () => fourX,
+        page4xOf,
+      });
+      return { respond, asked, page4xOf };
+    };
+
+    it("answers a 4.x workflow symptom from the WP9 groups, with the case on the result", async () => {
+      const { respond, asked, page4xOf } = respondWith();
+      const answer = await respond(
+        "workflow Close a deal is missing from the widget",
+        {
+          runContext: { conversationId: "s-case4x", tabId: 7 },
+        },
+      );
+      if (!isLocalAnswer(answer) || answer.final)
+        throw new Error("expected a settled answer");
+      const result = answer.result as DiagnosisResult;
+      expect(result.aptyVersion).toBe("4.x");
+      expect(result.caseRun?.status).toBe("issues");
+      expect(result.caseRun?.issues.map((c) => c.ruleId)).toContain(
+        "FL4-F4-05",
+      );
+      expect(result.caseRun?.question).toBe(
+        "workflow Close a deal is missing from the widget",
+      );
+      expect(answer.transcript).toContain("hidden from the widget");
+      expect(asked).toHaveLength(new Set(asked).size);
+      expect(page4xOf).toHaveBeenCalledWith(
+        { conversationId: "s-case4x", tabId: 7 },
+        expect.objectContaining({ baseTag: "FIXTURE" }),
+      );
+    });
+
+    it("marks the rows that changed on Re-check", async () => {
+      const { respond } = respondWith();
+      const ask = () =>
+        respond("workflow Close a deal is missing from the widget", {
+          runContext: { conversationId: "s-recheck", tabId: 7 },
+          runCheck: {
+            packId: "content-not-visible",
+            kind: "workflow",
+            fresh: true,
+          },
+        });
+      const first = await ask();
+      const again = await ask();
+      if (
+        !isLocalAnswer(first) ||
+        !isLocalAnswer(again) ||
+        first.final ||
+        again.final
+      ) {
+        throw new Error("expected settled answers");
+      }
+      expect(
+        (first.result as DiagnosisResult).caseRun?.changed,
+      ).toBeUndefined();
+      expect((again.result as DiagnosisResult).caseRun?.changed).toEqual([]);
+    });
   });
 
   describe("Ask Dapty beside the checks (SE flow WP11)", () => {
@@ -1130,10 +1231,12 @@ describe("the live checklist (SE flow WP7)", () => {
       const rows: ChecklistRow[] = [];
       for await (const row of answer.progress) rows.push(row);
       const final = await answer.final;
+      // C7: Ask Dapty arrives after the result; the chat merges it in.
+      const after = await answer.after;
       return {
         rows,
         final,
-        result: final.result as DiagnosisResult,
+        result: { ...(final.result as DiagnosisResult), ...after },
         askDaptyOf,
       };
     };
@@ -1186,6 +1289,39 @@ describe("the live checklist (SE flow WP7)", () => {
       );
       expect(askDaptyOf).toHaveBeenCalledTimes(nothingFound ? 1 : 0);
       expect(result.askDapty !== undefined).toBe(nothingFound);
+    });
+
+    it("settles the result before Ask Dapty answers, and adds the guidance after (C7)", async () => {
+      let answerNow: (o: AskDaptyOutcome) => void = () => {};
+      const askDaptyOf = vi.fn(
+        () =>
+          new Promise<AskDaptyOutcome>((resolve) => {
+            answerNow = resolve;
+          }),
+      );
+      const respond = createDiagnosisResponder({
+        filesOf: async () => evidenceFrom(capture()),
+        intakeOf: async () => ready,
+        askDaptyOf,
+        askDaptyWhenOf: async () => "parallel",
+        streamRows: true,
+      });
+      const answer = await respond(
+        "workflow Create a lead is missing from the widget",
+        { runContext: { conversationId: "s-c7", tabId: 3 } },
+      );
+      if (!isLocalAnswer(answer) || !answer.progress || !answer.after) {
+        throw new Error("expected a streamed answer with an after part");
+      }
+      for await (const _row of answer.progress) {
+        // drained
+      }
+      const final = await answer.final;
+      expect((final.result as DiagnosisResult).askDapty).toBeUndefined();
+      answerNow(OUTCOMES.kb as AskDaptyOutcome);
+      expect(await answer.after).toMatchObject({
+        askDapty: { kind: "kb_answer", cardsGateOpen: false },
+      });
     });
 
     it("is not asked for a non-workflow symptom", async () => {

@@ -417,6 +417,41 @@ describe("ChatAdapter", () => {
       ).toMatchObject({ state: "completed", output: { ok: true } });
     });
 
+    it("merges what settles after the result into the completed call's output (WP10, C7)", () => {
+      adapter.processEvent({
+        type: "tool_call_start",
+        toolName: "run_diagnosis",
+        params: {},
+      });
+      adapter.processEvent({
+        type: "tool_call_update",
+        toolName: "run_diagnosis",
+        patch: { early: true },
+      });
+      adapter.processEvent({
+        type: "tool_call_complete",
+        toolName: "run_diagnosis",
+        result: { verdict: "issues" },
+      });
+      adapter.processEvent({
+        type: "tool_call_update",
+        toolName: "run_diagnosis",
+        patch: { askDapty: { kind: "kb_answer" } },
+      });
+      expect(
+        adapter.getMessages()[0]?.parts.find((p) => p.type === "tool"),
+      ).toMatchObject({
+        state: "completed",
+        output: { verdict: "issues", askDapty: { kind: "kb_answer" } },
+      });
+      const output = adapter
+        .getMessages()[0]
+        ?.parts.find((p) => p.type === "tool");
+      expect(
+        output?.type === "tool" && "early" in (output.output as object),
+      ).toBe(false);
+    });
+
     it("should add tool call on tool_call_start", () => {
       adapter.processEvent({
         type: "tool_call_start",

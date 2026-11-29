@@ -98,6 +98,15 @@ export {
   withTurn,
 } from "./case/case.js";
 export {
+  type AggregateInput,
+  aggregate,
+  CASE_HEADLINES,
+  type CaseCause,
+  type CaseRunResult,
+  type CaseStatus,
+  changedRows,
+} from "./case-run/aggregate.js";
+export {
   type ChecklistRow,
   type RowSource,
   type RowStatus,

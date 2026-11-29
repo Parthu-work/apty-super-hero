@@ -4,6 +4,7 @@ import {
   type AskDaptyWhen,
   askDaptyPolicy,
   askDaptyWhen,
+  type CaseRunResult,
   type ChecklistRow,
   type Intake,
   type IntakeIds,
@@ -49,6 +50,14 @@ import {
   runCaseAskDapty,
 } from "../ask-dapty/case.js";
 import { createAskDaptyAsker } from "../ask-dapty/client.js";
+import {
+  CASE_SYMPTOMS,
+  caseAsDiagnosis,
+  previousCaseRows,
+  rememberCaseRows,
+  runCase4x,
+  runCase5x,
+} from "../case-run/case-answer.js";
 import { caseIntake } from "../case-run/case-intake.js";
 import { contextRow, createRowChannel, loadRow } from "../case-run/rows.js";
 import { readUserFile } from "../case-run/user-file.js";
@@ -56,6 +65,11 @@ import { getAptyIntegrationConfig } from "../config.js";
 import type { DomHealthAuditOutcome } from "../dom-health.js";
 import { tabElementProbeOf } from "../element-probe.js";
 import { listObservedResources } from "../extension-network-inspector.js";
+import {
+  type Page4xRead,
+  type Page4xRequest,
+  readPage4xOnTab,
+} from "../probes/page-4x.js";
 import { watchCaseFetches } from "../replay/case-replay.js";
 import { conversationOf, readAptyFilesForTab, tabOf } from "./apty-files.js";
 import { checkForCard } from "./check-cards.js";
@@ -645,6 +659,11 @@ export interface ResponderSources {
       given?: IntakeIds;
     },
   ) => Promise<Intake>;
+  /** SE flow WP10: the 4.x facts the case's rows read from the tab (storage keys, language, base tag, step elements). */
+  page4xOf?: (
+    runContext: unknown,
+    request: Page4xRequest,
+  ) => Promise<Page4xRead | undefined>;
   /** SE flow WP11: Ask Dapty's outcome for a workflow case; `not_set_up` without a KB tenant. */
   askDaptyOf?: (
     version: AptyVersion,
@@ -682,6 +701,8 @@ const DEFAULT_SOURCES: ResponderSources = {
     }),
   ruleResultsOf: (runContext, evidence, pageUrl) =>
     withRuleResults(evidence, tabOf(runContext), pageUrl),
+  page4xOf: (runContext, request) =>
+    readPage4xOnTab(tabOf(runContext), request),
   kbMatchesOf: (input, options) => localKbMatches(input, undefined, options),
   askDaptyOf: async (version, question) =>
     askDaptyOnce(askDaptyPolicy(await loadOrgPolicy()), version, question),
@@ -1010,33 +1031,39 @@ export function createDiagnosisResponder(
       intake && asksDaptyFor(intake.symptoms) ? sources.askDaptyOf : undefined;
     // Ask Dapty runs beside the checks and only adds to the result: its
     // outcome never reaches the checks, their rows or the transcript.
-    const settle = async (push: (row: ChecklistRow) => void = () => {}) => {
-      const checks = runRoute(route, sources, runContext, policy);
-      if (!askDaptyOf || !intake) return checks;
+    const askDapty = async (
+      checks: Promise<{ result: DiagnosisResult }>,
+      push: (row: ChecklistRow) => void,
+    ): Promise<AskDaptySummary | undefined> => {
+      if (!askDaptyOf || !intake) return undefined;
       const versionField = intake.fields.find((f) => f.field === "version");
       const tabVersion = (await decisionNow()).version;
       const version =
         (versionField?.value as AptyVersion | undefined) ??
         (tabVersion === "4.x" || tabVersion === "5.x" ? tabVersion : undefined);
-      const [settled, askDapty] = await Promise.all([
-        checks,
-        runCaseAskDapty({
-          question: input,
-          version,
-          when: (await sources.askDaptyWhenOf?.()) ?? "parallel",
-          checks: checks.then(findingOf, (): ChecksFinding => "issue"),
-          ask: askDaptyOf,
-          push,
-        }),
-      ]);
-      return askDapty ? withAskDapty(settled, askDapty) : settled;
+      return runCaseAskDapty({
+        question: input,
+        version,
+        when: (await sources.askDaptyWhenOf?.()) ?? "parallel",
+        checks: checks.then(findingOf, (): ChecksFinding => "issue"),
+        ask: askDaptyOf,
+        push,
+      });
     };
+    const checks = (push: (row: ChecklistRow) => void = () => {}) =>
+      intake
+        ? runCaseRoute(input, route, intake, sources, runContext, policy, push)
+        : runRoute(route, sources, runContext, policy);
     if (!sources.streamRows) {
-      const settled = await settle();
+      const running = checks();
+      const [settled, dapty] = await Promise.all([
+        running,
+        askDapty(running, () => {}),
+      ]);
       return {
         toolName: RUN_DIAGNOSIS,
         params,
-        ...settled,
+        ...(dapty ? withAskDapty(settled, dapty) : settled),
         decision: await decisionNow(),
       };
     }
@@ -1048,18 +1075,26 @@ export function createDiagnosisResponder(
     const unwatch = watchCaseFetches(conversationOf(runContext), (event) =>
       channel.push(loadRow(event, decision.version)),
     );
-    const final = settle((row) => channel.push(row))
+    const push = (row: ChecklistRow) => channel.push(row);
+    const running = checks(push);
+    // C7: the result shows as soon as the checks finish; Ask Dapty's
+    // guidance is added to it when it settles.
+    const final = running
       .then(async (settled) => ({ ...settled, decision: await decisionNow() }))
       .finally(() => {
         unwatch();
         channel.close();
       });
+    const after = askDapty(running, push).then((dapty) =>
+      dapty ? { askDapty: dapty } : undefined,
+    );
     return {
       toolName: RUN_DIAGNOSIS,
       params,
       decision,
       progress: channel.rows,
       final,
+      after,
     };
   };
 }
@@ -1078,6 +1113,136 @@ function withAskDapty<T extends { result: DiagnosisResult }>(
   askDapty: AskDaptySummary,
 ): T {
   return { ...settled, result: { ...settled.result, askDapty } };
+}
+
+/**
+ * SE flow WP10: a Phase 1 workflow symptom runs as a case. On 4.x the WP9
+ * groups run through the orchestrator; on 5.x the check pack runs as today
+ * and the case adds the WP8 rows beside it. Anything else is the route's
+ * check as before.
+ */
+async function runCaseRoute(
+  input: string,
+  route: CheckRoute,
+  intake: Intake,
+  sources: ResponderSources,
+  runContext: unknown,
+  policy: ReturnType<typeof currentValuePolicy>,
+  push: (row: ChecklistRow) => void,
+): Promise<{ result: DiagnosisResult; transcript: string }> {
+  const symptoms = intake.symptoms.filter((s) => CASE_SYMPTOMS.has(s));
+  const filesOf = sources.filesOf;
+  if (
+    symptoms.length === 0 ||
+    !filesOf ||
+    route.packId === "dapty-conversation"
+  ) {
+    return runRoute(route, sources, runContext, policy);
+  }
+  const query = "query" in route ? route.query : undefined;
+  const pageUrl = await sources.pageUrlOf(runContext);
+  const given = intake.fields.find((f) => f.field === "version")?.value;
+  const version =
+    given === "4.x" || given === "5.x" ? given : tabVersionOf(pageUrl).version;
+  const clientExtensionId = await sources.clientExtensionId();
+  const load = (names: readonly string[]) =>
+    filesOf(runContext, clientExtensionId, names);
+  const conversation = conversationOf(runContext) ?? "";
+  const key = `${symptoms.join()}|${query ?? ""}`;
+  const previous = previousCaseRows(conversation, key);
+  if (version === "4.x") {
+    const caseRun = await runCase4x(symptoms, query, {
+      load,
+      readPage: async (request) =>
+        (await sources.page4xOf?.(runContext, request)) ?? undefined,
+      ...(pageUrl ? { pageUrl } : {}),
+      onRow: push,
+      ...(previous ? { previous } : {}),
+      online: typeof navigator === "undefined" || navigator.onLine !== false,
+    });
+    rememberCaseRows(conversation, key, caseRun.rows);
+    const shown = applyResultPrivacy(
+      caseAsDiagnosis(
+        { ...caseRun, question: input.slice(0, 300) },
+        route.packId,
+        query,
+      ),
+      policy,
+    ) as DiagnosisResult;
+    const siteKey = siteKeyFor(pageUrl);
+    return {
+      result: siteKey ? { ...shown, siteKey } : shown,
+      transcript: applyResultPrivacy(transcriptOf(shown), policy) as string,
+    };
+  }
+  // The case reuses every file the check pack read and fetches only the rest (one read per file per case).
+  let read: ClientEvidence | undefined;
+  const recording: ResponderSources = {
+    ...sources,
+    filesOf: async (context, extensionId, names) => {
+      const got = await filesOf(context, extensionId, names);
+      read = read
+        ? {
+            ...got,
+            files: { ...read.files, ...got.files },
+            observedNames: [
+              ...new Set([...read.observedNames, ...got.observedNames]),
+            ],
+          }
+        : got;
+      return got;
+    },
+  };
+  const settled = await runRoute(route, recording, runContext, policy);
+  if (version !== "5.x") return settled;
+  const loadOnce = async (
+    names: readonly string[],
+  ): Promise<ClientEvidence> => {
+    const known = read;
+    const missing = names.filter((n) => !known?.files[n]);
+    const fetched = missing.length > 0 ? await load(missing) : undefined;
+    const base = known ??
+      fetched ?? {
+        connection: { ok: true as const },
+        observedNames: [],
+        files: {},
+      };
+    const files = Object.fromEntries(
+      names.flatMap((n) => {
+        const file = fetched?.files[n] ?? known?.files[n];
+        return file ? [[n, file] as const] : [];
+      }),
+    );
+    return { ...base, files };
+  };
+  const caseRun = await runCase5x(symptoms, query, settled.result, {
+    load: loadOnce,
+    ...(sources.ruleResultsOf
+      ? {
+          prepare: async (evidence: ClientEvidence) =>
+            (await sources.ruleResultsOf?.(runContext, evidence, pageUrl)) ??
+            evidence,
+        }
+      : {}),
+    ...(pageUrl ? { pageUrl } : {}),
+    onRow: push,
+    ...(previous ? { previous } : {}),
+  });
+  rememberCaseRows(conversation, key, caseRun.rows);
+  const shownCase = applyResultPrivacy(
+    { ...caseRun, question: input.slice(0, 300) },
+    policy,
+  ) as CaseRunResult;
+  const added = shownCase.issues.filter(
+    (c) => !settled.result.verdict.causes.some((k) => k.ruleId === c.ruleId),
+  );
+  return {
+    result: { ...settled.result, caseRun: shownCase },
+    transcript:
+      added.length > 0
+        ? `${settled.transcript}\nAlso found: ${added.map((c) => `[${c.ruleId}] ${c.summary}`).join(" ")}`
+        : settled.transcript,
+  };
 }
 
 /** Runs the route's check pack for the tab: the result as the chat shows it and the transcript the session keeps. */

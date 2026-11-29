@@ -535,6 +535,71 @@ describe("AptyAgent streamed local answers (SE flow WP7)", () => {
     expect(JSON.stringify(items)).not.toContain('"label":"a"');
   });
 
+  it("shows the result first and adds what settles later, keeping it out of the transcript (C7)", async () => {
+    async function* none() {}
+    let release: (patch: Record<string, unknown>) => void = () => {};
+    const after = new Promise<Record<string, unknown>>((resolve) => {
+      release = resolve;
+    });
+    const { agent, conversationManager } = agentWith(() => ({
+      toolName: ANSWER.toolName,
+      params: ANSWER.params,
+      progress: none(),
+      final: Promise.resolve({
+        result: ANSWER.result,
+        transcript: ANSWER.transcript,
+      }),
+      after,
+    }));
+    const stream = agent.chat("my workflow is not visible");
+    const seen: string[] = [];
+    let sessionId = "";
+    let event = await stream.next();
+    while (!event.done && event.value.type !== "metrics_update") {
+      seen.push(event.value.type);
+      if (event.value.type === "session_created")
+        sessionId = event.value.sessionId;
+      event = await stream.next();
+    }
+    expect(seen).toContain("tool_call_complete");
+    release({ askDapty: { label: "Ask Dapty asked: answered from the KB" } });
+    const rest = [];
+    for (
+      event = await stream.next();
+      !event.done;
+      event = await stream.next()
+    ) {
+      rest.push(event.value);
+    }
+    expect(rest[0]).toEqual({
+      type: "tool_call_update",
+      toolName: "run_diagnosis",
+      patch: { askDapty: { label: "Ask Dapty asked: answered from the KB" } },
+    });
+    expect(rest.at(-1)?.type).toBe("execution_complete");
+    const items = await (
+      await conversationManager.getSession(sessionId)
+    )?.getItems();
+    expect(JSON.stringify(items)).toContain("Hide from widget");
+    expect(JSON.stringify(items)).not.toContain("answered from the KB");
+  });
+
+  it("adds nothing when what settles later fails or is empty", async () => {
+    async function* none() {}
+    const { agent } = agentWith(() => ({
+      toolName: ANSWER.toolName,
+      params: ANSWER.params,
+      progress: none(),
+      final: Promise.resolve({
+        result: ANSWER.result,
+        transcript: ANSWER.transcript,
+      }),
+      after: Promise.reject(new Error("stalled")),
+    }));
+    const events = await collect(agent.chat("my workflow is not visible"));
+    expect(events.some((e) => e.type === "tool_call_update")).toBe(false);
+  });
+
   it("settles a streamed answer to the plain shape, and leaves a plain one as it is", async () => {
     const plain = { ...ANSWER };
     expect(await settledAnswer(plain)).toBe(plain);

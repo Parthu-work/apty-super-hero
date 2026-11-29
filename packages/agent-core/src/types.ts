@@ -175,6 +175,12 @@ export interface SettledLocalAnswer extends LocalAnswerBase, LocalAnswerFinal {
 export interface StreamingLocalAnswer extends LocalAnswerBase {
   progress: AsyncIterable<ChecklistRow>;
   final: Promise<LocalAnswerFinal>;
+  /**
+   * SE flow WP10 (AUDIT-CORRECTIONS C7): what arrives after the result,
+   * such as Ask Dapty's guidance, merged into the shown result once it
+   * settles. Never in the transcript or the case record.
+   */
+  after?: Promise<Record<string, unknown> | undefined>;
 }
 
 export type LocalAnswer = SettledLocalAnswer | StreamingLocalAnswer;
@@ -204,6 +210,8 @@ export interface RunCheckRequest {
   kind?: string;
   /** SE flow WP6: the intake card's Run checks, with the IDs as the SE left them. */
   context?: IntakeIds;
+  /** SE flow WP10: Re-check, which re-reads the files with conditional requests and re-probes the page. */
+  fresh?: boolean;
 }
 
 export type LocalResponder = (
@@ -351,6 +359,12 @@ export type AgentEvent =
   | { type: "tool_call_start"; toolName: string; params: unknown }
   | { type: "tool_call_progress"; toolName: string; progress: ChecklistRow }
   | { type: "tool_call_complete"; toolName: string; result: unknown }
+  /** SE flow WP10 (C7): fields merged into a completed local answer's shown result. */
+  | {
+      type: "tool_call_update";
+      toolName: string;
+      patch: Record<string, unknown>;
+    }
   | { type: "tool_call_error"; toolName: string; error: Error }
   | { type: "contexts_attached"; contexts: Context[] }
   | { type: "contexts_loaded"; providerId: string; count: number }

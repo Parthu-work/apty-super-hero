@@ -1,0 +1,99 @@
+/**
+ * The 4.x case run (SE flow WP10): the WP9 groups, the flow the SE named
+ * resolved from flow.json for its own steps file, the page facts the rows
+ * read, and when the case has no data at all.
+ */
+import {
+  flowStepsFile,
+  resolveFlows,
+} from "../diagnosis/content-not-visible-4x.js";
+import { flow4x } from "../diagnosis/flow-4x.js";
+import { load4x } from "../diagnosis/load-4x.js";
+import {
+  fileOf,
+  isRec,
+  jsonOf,
+  type Rec,
+  records,
+  text,
+} from "../diagnosis/pack-kit.js";
+import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
+import type { ClientEvidence } from "../diagnosis/types.js";
+import type { Page4xRead, Page4xRequest } from "../probes/page-4x.js";
+import type { CaseGroup } from "./orchestrator.js";
+
+export const GROUPS_4X: readonly CaseGroup<PageFacts4x>[] = [load4x, flow4x];
+
+/** The flow's ID when the query names exactly one flow in flow.json. */
+export function flowIdOf(
+  evidence: ClientEvidence,
+  query: string | undefined,
+): string | undefined {
+  if (!query) return undefined;
+  const matches = resolveFlows(records(jsonOf(evidence, "flow.json")), query);
+  return matches.length === 1 ? String((matches[0] as Rec).id) : undefined;
+}
+
+/** What to ask the page: app-data's base tag and each CSS or XPath step. */
+export function page4xRequest(
+  evidence: ClientEvidence,
+  flowId: string | undefined,
+): Page4xRequest {
+  const appData = jsonOf(evidence, "app-data.json");
+  const baseTag = text(
+    (
+      (isRec(appData) ? (appData.config as Rec | undefined) : undefined)
+        ?.customConfig as Rec | undefined
+    )?.baseTag,
+  );
+  const steps = flowId ? records(jsonOf(evidence, flowStepsFile(flowId))) : [];
+  return {
+    ...(baseTag ? { baseTag } : {}),
+    steps: steps.flatMap((step) => {
+      const type = Number(step.elementIdentificationType);
+      const selector =
+        type === 3 ? text(step.CSS) : type === 4 ? text(step.XPath) : undefined;
+      return selector && (type === 3 || type === 4)
+        ? [{ id: String(step.id), type, selector }]
+        : [];
+    }),
+  };
+}
+
+export function pageFacts4x(
+  read: Page4xRead | undefined,
+  mode?: PageFacts4x["mode"],
+): PageFacts4x {
+  if (!read) return mode ? { mode } : {};
+  return {
+    url: read.url,
+    ...(mode ? { mode } : {}),
+    ...(read.htmlLang ? { htmlLang: read.htmlLang } : {}),
+    ...(read.browserLanguage ? { browserLanguage: read.browserLanguage } : {}),
+    ...(read.storageBlocked
+      ? {}
+      : {
+          storedLocale: read.storedLocale,
+          persistentFractions: read.persistentFractions,
+          sessionFractions: read.sessionFractions,
+        }),
+    ...(read.baseTagPresent !== undefined
+      ? { baseTagPresent: read.baseTagPresent }
+      : {}),
+    elements: read.elements,
+  };
+}
+
+/** No issue can be found when neither app-urls.json nor flow.json was read. */
+export function noData4x(
+  evidence: ClientEvidence,
+  online = true,
+): string | undefined {
+  const flows = fileOf(evidence, "flow.json");
+  const urls = fileOf(evidence, "app-urls.json");
+  const read = (s: string) => s === "ok" || s === "empty";
+  if (read(flows.status) || read(urls.status)) return undefined;
+  if (!online)
+    return "You're offline: the Agent couldn't reach Apty's content host.";
+  return `flow.json: ${flows.status}${flows.detail ? ` (${flows.detail})` : ""}`;
+}

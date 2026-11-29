@@ -155,6 +155,93 @@ describe("CheckResultCard", () => {
     });
   });
 
+  describe("the case result (SE flow WP10)", () => {
+    const caseRun = {
+      status: "issues" as const,
+      headline: "Issues found, please fix all of these",
+      version: "4.x" as const,
+      symptoms: ["S-LIST" as const],
+      issues: [
+        {
+          ruleId: "FL4-F4-05",
+          group: "Item" as const,
+          kind: "issue" as const,
+          summary:
+            "“Close a deal” is hidden from the widget (flow.json hideInWidget).",
+          fix: "In 4.x Studio, clear the flow's hide-in-widget option, publish and reload.",
+          evidence: ["flow.json: hideInWidget = true"],
+          subject: "18516",
+        },
+      ],
+      candidates: [],
+      notChecked: [],
+      rows: [],
+      question: "Close a deal is missing from the widget",
+    };
+    const fourX = {
+      packId: "content-not-visible",
+      cardPageId: "",
+      verifiedOn: "4.x code",
+      aptyVersion: "4.x",
+      subject: { kind: "workflow", query: "Close a deal", matched: [] },
+      gates: [],
+      verdict: {
+        status: "cause_found",
+        headline: caseRun.headline,
+        causes: [],
+      },
+      confidence: "likely",
+      files: [],
+      notChecked: [],
+      caseRun,
+    };
+
+    it("shows only the case's one result for a 4.x case, then the guidance once it arrives", () => {
+      const { rerender } = render(<CheckResultCard tool={tool(fourX)} />);
+      expect(screen.getByTestId("case-result")).toHaveAttribute(
+        "data-status",
+        "issues",
+      );
+      expect(
+        screen.getByText("flow.json: hideInWidget = true"),
+      ).toBeInTheDocument();
+      expect(screen.queryByTestId("verdict-what-to-do")).toBeNull();
+      expect(screen.queryByTestId("ask-dapty-guidance")).toBeNull();
+      rerender(
+        <CheckResultCard
+          tool={tool({
+            ...fourX,
+            askDapty: {
+              kind: "kb_answer",
+              label: "Ask Dapty asked: answered from the KB",
+              guidance: {
+                title: "Ask Dapty guidance · KB",
+                text: "Open Studio.",
+              },
+              cardsGateOpen: false,
+            },
+          })}
+        />,
+      );
+      expect(screen.getByTestId("ask-dapty-guidance")).toHaveTextContent(
+        "Open Studio.",
+      );
+    });
+
+    it("adds the case above a 5.x check's own card", () => {
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...check("Take a tour"),
+            caseRun: { ...caseRun, version: "5.x" },
+          })}
+        />,
+      );
+      expect(screen.getByTestId("case-result")).toBeInTheDocument();
+      expect(screen.getByTestId("verdict-what-to-do")).toBeInTheDocument();
+    });
+  });
+
   it("lists every blocked item when no item was named", () => {
     render(<CheckResultCard tool={tool(check())} />);
 

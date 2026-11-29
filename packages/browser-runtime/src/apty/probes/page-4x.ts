@@ -1,0 +1,134 @@
+/**
+ * What the 4.x check groups read from the customer's tab (SE flow WP10),
+ * as the 4.x player reads it (apty-assist `player3.0/src/` at `bbb4cbc`):
+ * the player's own storage keys, the page language, whether app-data's
+ * base tag exists, and each CSS or XPath step element with the player's
+ * nine-point hit test. Runs no page code. Serialised on its own by
+ * `chrome.scripting`, so it may use nothing from this module.
+ */
+
+export interface Page4xRequest {
+  baseTag?: string;
+  /** stepId → CSS (type 3) or XPath (type 4) selector. */
+  steps: Array<{ id: string; type: 3 | 4; selector: string }>;
+}
+
+export interface Page4xRead {
+  url: string;
+  htmlLang?: string;
+  browserLanguage?: string;
+  storedLocale: string | null;
+  persistentFractions: string | null;
+  sessionFractions: string | null;
+  baseTagPresent?: boolean;
+  elements: Record<string, "present" | "not_visible" | "absent" | "unknown">;
+  storageBlocked?: boolean;
+}
+
+export function readPage4xInPage(request: Page4xRequest): Page4xRead {
+  const MAX = 200_000;
+  const get = (store: () => Storage, key: string, old?: string) => {
+    const value = store().getItem(key) ?? (old ? store().getItem(old) : null);
+    return value === null ? null : value.slice(0, MAX);
+  };
+  let storedLocale: string | null = null;
+  let persistentFractions: string | null = null;
+  let sessionFractions: string | null = null;
+  let storageBlocked = false;
+  try {
+    // storage.effects.ts:41-72,330-340: the prefixes, with the old ones as fallback.
+    storedLocale = get(
+      () => localStorage,
+      "apty_player_local_storage_locale",
+      "letznav_player_local_storage_locale",
+    );
+    persistentFractions = get(
+      () => localStorage,
+      "apty_player_local_storage_persistent_fractions",
+      "letznav_player_local_storage_persistent_fractions",
+    );
+    sessionFractions = get(
+      () => sessionStorage,
+      "apty_player_session_storage_persistent_fractions",
+      "letznav_player_session_storage_persistent_fractions",
+    );
+  } catch {
+    storageBlocked = true;
+  }
+  const elementOf = (type: 3 | 4, selector: string): Element | null => {
+    if (type === 3) return document.querySelector(selector);
+    return document.evaluate(
+      selector,
+      document,
+      null,
+      XPathResult.FIRST_ORDERED_NODE_TYPE,
+      null,
+    ).singleNodeValue as Element | null;
+  };
+  // element-identification.utils.ts:99-188: a non-zero rect is found; six of
+  // nine points that hit the element make it Present, else NotVisible.
+  const stateOf = (el: Element | null): Page4xRead["elements"][string] => {
+    if (!el) return "absent";
+    const rect = el.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) return "absent";
+    let hits = 0;
+    for (const fx of [0.1, 0.5, 0.9]) {
+      for (const fy of [0.1, 0.5, 0.9]) {
+        const at = document.elementFromPoint(
+          rect.left + rect.width * fx,
+          rect.top + rect.height * fy,
+        );
+        if (at && (at === el || el.contains(at))) hits++;
+      }
+    }
+    return hits >= 6 ? "present" : "not_visible";
+  };
+  const elements: Page4xRead["elements"] = {};
+  for (const step of request.steps.slice(0, 200)) {
+    try {
+      elements[step.id] = stateOf(
+        elementOf(step.type, step.selector.slice(0, 2048)),
+      );
+    } catch {
+      elements[step.id] = "unknown";
+    }
+  }
+  const lang = document.documentElement.getAttribute("lang");
+  return {
+    url: location.href.slice(0, 4096),
+    ...(lang ? { htmlLang: lang.slice(0, 32) } : {}),
+    ...(navigator.language
+      ? { browserLanguage: navigator.language.slice(0, 32) }
+      : {}),
+    storedLocale,
+    persistentFractions,
+    sessionFractions,
+    ...(request.baseTag
+      ? {
+          baseTagPresent:
+            document.getElementsByTagName(request.baseTag.slice(0, 64))[0] !==
+            undefined,
+        }
+      : {}),
+    elements,
+    ...(storageBlocked ? { storageBlocked } : {}),
+  };
+}
+
+/** Reads the 4.x facts in the tab's isolated world: storage and the DOM are the page's, and no page script can see the read. */
+export async function readPage4xOnTab(
+  tabId: number | undefined,
+  request: Page4xRequest,
+): Promise<Page4xRead | undefined> {
+  if (tabId === undefined) return undefined;
+  try {
+    const [first] = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: readPage4xInPage,
+      args: [request],
+    });
+    return first?.result as Page4xRead | undefined;
+  } catch {
+    return undefined;
+  }
+}

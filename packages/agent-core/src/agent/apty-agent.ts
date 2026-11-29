@@ -876,6 +876,20 @@ export class AptyAgent {
       }
     }
 
+    // C7: the result is already shown; what settles later only adds to it.
+    const patch = answer.final
+      ? await answer.after?.catch(() => undefined)
+      : undefined;
+    if (patch) {
+      const update: AgentEvent = {
+        type: "tool_call_update",
+        toolName: answer.toolName,
+        patch,
+      };
+      await this.emitToolEventHooks({ event: update });
+      yield update;
+    }
+
     await this.runAfterResponseHooks({
       input,
       finalOutput: transcript,
