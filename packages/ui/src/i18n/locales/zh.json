@@ -2075,7 +2075,13 @@
       "chat-call": "聊天请求",
       "chat-origin": "允许的来源",
       "chat-answer": "回答",
-      "chat-suggestions": "推荐"
+      "chat-suggestions": "推荐",
+      "steps": "步骤文件",
+      "start-step": "起始步骤",
+      "auto-trigger": "自动触发步骤",
+      "auto-trigger-rule": "自动触发规则",
+      "auto-trigger-frequency": "是否已自动启动",
+      "auto-trigger-dialog": "已打开的 Apty 对话框"
     },
     "gateStatus": {
       "pass": "通过",
@@ -2258,7 +2264,27 @@
       "flowInNoSegment4x": "没有分组列出“{{name}}”，因此只有不属于任何分组的用户能看到它",
       "flowSegments4x": "“{{name}}”面向 {{segments}} 的用户，以及不属于任何分组的用户",
       "ruleNotInRules4x": "“{{name}}”引用的规则 {{rule}} 不在 rules.json 中，因此该规则从不运行，流程保持可见",
-      "ruleDecides4x": "规则 {{rule}} 在浏览器中决定是否显示“{{name}}”"
+      "ruleDecides4x": "规则 {{rule}} 在浏览器中决定是否显示“{{name}}”",
+      "stepsRead": "{{count}} 个步骤，顺序连续",
+      "stepsUnread": "? 未读取“{{name}}”的步骤（{{file}}）",
+      "stepsEmpty": "✗ “{{name}}”在 {{file}} 中没有步骤",
+      "stepOrderGap": "✗ “{{name}}”的步骤顺序为 {{orders}}，运行在第 {{endsAfter}} 步后结束",
+      "startStepEntry": "从页面上规则为真的入口点开始（{{count}} 个入口点）",
+      "startStepFirst": "从第 1 步开始",
+      "startStepNone": "✗ “{{name}}”没有第 1 步，也没有入口点",
+      "autoTriggerSteps": "{{count}} 个自动触发步骤",
+      "autoTriggerNone": "✗ “{{name}}”没有自动触发步骤",
+      "autoTriggerUnused": "✗ “{{name}}”在工作流上设置了 5.x 播放器不读取的自动触发字段，且没有自动触发步骤",
+      "autoTriggerRuleTrue": "✓ 自动触发规则“{{rule}}”在此页面为真",
+      "autoTriggerRuleFalse": "✗ 自动触发规则“{{rule}}”在此页面为假",
+      "autoTriggerRuleUndecided": "? 自动触发规则“{{rule}}”在此页面未确定",
+      "autoTriggerEveryTime": "? 自动触发规则“{{rule}}”现在为真；“每次”只在规则变为真时启动工作流",
+      "autoTriggerNoRecord": "此前未对该用户自动启动",
+      "autoTriggerDue": "上次自动启动于 {{date}}；频率为 {{frequency}}，可以再次启动",
+      "autoTriggerSpent": "✗ 已于 {{date}} 对该用户自动启动（频率 {{frequency}}）",
+      "autoTriggerUserUnread": "? 是否已对该用户启动需要用户 ID",
+      "autoTriggerRestricted": "? 设置了 {{count}} 个限制模式：匹配的页面上自动触发也会关闭",
+      "autoTriggerDialog": "? 打开的 Apty 对话框或运行中的工作流会阻止它：请关闭后重新加载"
     },
     "rule": {
       "CNV-09": {
@@ -2539,6 +2565,34 @@
       "C4X-06-notList": {
         "summary": "{{file}} 不是步骤列表，因此 4.x 播放器无法加载“{{name}}”。",
         "fix": "在 4.x Studio 中重新发布流程以重建其步骤文件，然后重新加载。"
+      },
+      "ST5-01": {
+        "summary": "“{{name}}”的步骤顺序为 {{orders}}，因此运行在第 {{endsAfter}} 步后结束：播放器只查找下一个顺序号。",
+        "fix": "在 Studio 中重新排列步骤使其连续，然后重新发布。"
+      },
+      "ST5-02": {
+        "summary": "“{{name}}”在 {{file}} 中没有步骤，因此启动时不会打开任何内容。",
+        "fix": "在 Studio 中添加工作流步骤并重新发布。"
+      },
+      "LC5-01": {
+        "summary": "“{{name}}”没有第 1 步也没有入口点，因此启动时不会打开任何内容。",
+        "fix": "在 Studio 中设置第一个步骤或标记入口点，然后重新发布。"
+      },
+      "AT5-01": {
+        "summary": "“{{name}}”没有自动触发步骤，因此播放器从不自动启动它。",
+        "fix": "在 Studio 中为应打开的步骤附加自动触发规则，然后重新发布。"
+      },
+      "AT5-01-unused": {
+        "summary": "“{{name}}”在工作流本身设置了自动触发字段，但 5.x 播放器只读取自动触发步骤，而它没有。",
+        "fix": "在 Studio 中为应打开的步骤附加自动触发规则，然后重新发布。"
+      },
+      "AT5-02": {
+        "summary": "“{{name}}”的自动触发规则“{{rule}}”在此页面为假，因此不会启动。",
+        "fix": "根据此页面和用户检查规则条件，然后发布。"
+      },
+      "AT5-03": {
+        "summary": "“{{name}}”已于 {{date}} 对该用户自动启动，频率为 {{frequency}}，因此暂不会再次启动。",
+        "fix": "这是该频率的预期行为。如需再次测试，请使用其他用户，或在 Studio 中更改频率。"
       }
     },
     "ruleLabel": "规则 {{ruleId}}",

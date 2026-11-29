@@ -79,7 +79,14 @@ import {
   lookupTranscript,
   routeLookup,
 } from "./lookup.js";
-import { jsonOf, looks4x, playerVersionOf, records } from "./pack-kit.js";
+import {
+  jsonOf,
+  looks4x,
+  playerVersionOf,
+  records,
+  resolveItems,
+  text,
+} from "./pack-kit.js";
 import { diagnosePageReadiness } from "./page-readiness.js";
 import { withRegexOutcomes } from "./regex-outcomes.js";
 import {
@@ -87,6 +94,7 @@ import {
   routeCheck,
   routeSymptom,
   routeSymptoms,
+  withWorkflowSymptom,
 } from "./router.js";
 import { withRuleResults } from "./rule-results.js";
 import type {
@@ -99,6 +107,7 @@ import type {
   NextCheck,
   NotChecked,
 } from "./types.js";
+import { KINDS } from "./types.js";
 import {
   diagnoseWidgetNotVisible,
   WIDGET_FILES,
@@ -377,6 +386,28 @@ async function contentEvidence(
   return { ...evidence, files: { ...evidence.files, ...steps.files } };
 }
 
+/**
+ * For a 5.x workflow that does not open (S-LAUNCH), its steps file
+ * `workflow-{id}.json` too (SE flow WP8): other symptoms do not need it.
+ */
+async function withSteps5x(
+  load: (names: readonly string[]) => Promise<ClientEvidence>,
+  evidence: ClientEvidence,
+  route: Extract<Route, { packId: "content-not-visible" }>,
+): Promise<ClientEvidence> {
+  if (route.symptom !== "S-LAUNCH" || !route.query || looks4x(evidence)) {
+    return evidence;
+  }
+  const [item, ...others] = resolveItems(
+    records(jsonOf(evidence, KINDS.workflow.file)),
+    route.query,
+  );
+  const id = item && others.length === 0 ? text(item.id) : undefined;
+  if (!id) return evidence;
+  const steps = await load([`workflow-${id}.json`]);
+  return { ...evidence, files: { ...evidence.files, ...steps.files } };
+}
+
 /** The gates that read Apty's content files, as opposed to the page, the console or the chat. */
 const FILE_GATES: ReadonlySet<GateId> = new Set<GateId>([
   "data",
@@ -492,7 +523,11 @@ export async function runPack(
       evidence,
     );
   }
-  const read = await contentEvidence(load, route.kind, route.query);
+  const read = await withSteps5x(
+    load,
+    await contentEvidence(load, route.kind, route.query),
+    route,
+  );
   await noteVersion(read, pageUrl);
   const evidence = ruleResults ? await ruleResults(read) : read;
   return fromCdn(
@@ -501,6 +536,7 @@ export async function runPack(
       route.kind,
       route.query,
       route.language,
+      route.symptom,
     ),
     evidence,
   );
@@ -890,12 +926,16 @@ export function createDiagnosisResponder(
     if (lookup && sources.filesOf) {
       return lookupAnswer(lookup, sources, runContext);
     }
-    const route: CheckRoute | undefined =
+    const found: CheckRoute | undefined =
       requested ??
       (asksAboutDapty(input)
         ? { packId: "dapty-conversation" }
         : (routeSymptom(input) ?? routeSymptoms(input)[0]?.route));
-    if (!route) return kbAnswer(input, sources, runContext);
+    if (!found) return kbAnswer(input, sources, runContext);
+    const route =
+      found.packId === "dapty-conversation"
+        ? found
+        : withWorkflowSymptom(found, input);
     const symptoms = intakeSymptoms(input, route);
     let intake: Intake | undefined;
     if (symptoms.length > 0 && sources.intakeOf) {

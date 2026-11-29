@@ -7750,7 +7750,7 @@
       "decidedBy": "F",
       "group": "Auto-trigger",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AT5-01"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -7790,7 +7790,7 @@
       "decidedBy": "E",
       "group": "Auto-trigger",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AT5-02"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -7821,7 +7821,7 @@
       "decidedBy": "E+R",
       "group": "Auto-trigger",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AT5-02"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -7879,7 +7879,7 @@
       "decidedBy": "U",
       "group": "Auto-trigger",
       "status": "corrected",
-      "ruleIds": [],
+      "ruleIds": ["AT5-03"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -7928,7 +7928,7 @@
       "decidedBy": "F+P",
       "group": "Auto-trigger",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AT5-04"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -7959,7 +7959,7 @@
       "decidedBy": "R",
       "group": "Auto-trigger",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AT5-05"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -8266,7 +8266,7 @@
       "decidedBy": "F+E",
       "group": "Launch",
       "status": "corrected",
-      "ruleIds": [],
+      "ruleIds": ["LC5-01"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -8842,7 +8842,7 @@
       "decidedBy": "F",
       "group": "Steps",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["ST5-01"],
       "ranges": [
         {
           "repo": "apty-dap",

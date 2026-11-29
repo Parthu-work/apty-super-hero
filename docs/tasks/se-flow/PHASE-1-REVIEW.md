@@ -20,7 +20,8 @@ Branch `claude/blissful-cannon-g8o8bz`, started from
 | WP4 | `a9cf994` | Schema-drop mirrors (agent-core `apty/schema-mirror`), marked on every loaded file; SCH-01…SCH-04 rows in the content and element checks; parity table in `docs/development/schema-mirror-parity.md` |
 | WP5 | `29f23c6`, `fbd9737` | The 5.x rule engine and both segment evaluators in agent-core (`apty/rules`); a MAIN-world reader of only the keys the rules name; rules decided on the page before the content and widget checks, with ✓ / ✗ / ? rows and masked values |
 | WP6 | `975dcd9`, `ba15953`, `1b0b619` | Symptoms and their check groups (agent-core `apty/coverage/symptoms`), `routeSymptoms` (S-WIDGET, S-LIST, S-AUTO, S-LAUNCH, S-STEP); the intake (`case-run/intake.ts`, `case-intake.ts`) asking only what is missing, in one card (`@apty/ui` `IntakeCard`), with the tenant-mismatch confirm and pinning; the D-ASKFIRST setting, lockable by the policy's `aptyAskFirst` |
-| WP7 | (this commit) | The live checklist: `ChecklistRow` (agent-core `case-run/rows`); a streamed `LocalAnswer` (`progress`, `final`, B1) the agent drains as `tool_call_progress`; the case recorder and the session keep only the final result; Context and Load rows from the case's replay; `@apty/ui` `ChecklistProgress` |
+| WP7 | `5f7c010`, `9089f78` | The live checklist: `ChecklistRow` (agent-core `case-run/rows`); a streamed `LocalAnswer` (`progress`, `final`, B1) the agent drains as `tool_call_progress`; the case recorder and the session keep only the final result; Context and Load rows from the case's replay; `@apty/ui` `ChecklistProgress` |
+| WP8 part 1 | (this commit) | 5.x Auto-trigger (`autotrigger-5x.ts`, AT5-01…05), Launch start step and Steps order gap (`steps-5x.ts`, LC5-01, ST5-01, ST5-02), added to the content check for S-AUTO and S-LAUNCH; the steps file `workflow-{id}.json` read for S-LAUNCH |
 | WP3 | `90aee68` | The Apty Client is off by default (`aptyClientRecord`); the probed-CDN path and stored chats run on the case's replay; `inspect_extension_network` answers from `fetch_apty_file`; first-run, Options, Preflight and the settings card follow |
 
 ## 2. Test output
@@ -294,6 +295,31 @@ a row.
   rows appear before the result card, which replaces them; no model
   request.
 
+### WP8 part 1
+
+- Affected tests only (owner, 2026-11-29): browser-runtime `diagnosis`
+  531/531, ui `i18n` 3/3, extension `check-result-card` 30/30; type-check
+  of browser-runtime, ui and the extension; `audit:apty-coverage` ✓ (218
+  conditions). The pre-push preflight ran on push.
+- `steps-5x`: the order gap ("go 1, 2, 4, 5, so the run ends after step
+  2"), duplicate orders and no step 1 are not gaps; no step 1 and no entry
+  point is LC5-01; only entry points leave the start to the page (?); an
+  empty file is ST5-02; an unread file is "?"; a file the player rejects
+  whole is left to WP4's SCH-02.
+- `autotrigger-5x`: the player's day, week (from the start's weekday) and
+  month differences; each frequency, `null` and an unknown one read as
+  ONCE; no trigger step, and workflow-level fields the 5.x player does not
+  read (variant); the attached rule false (cause), true (pass), undecided
+  (?), and true with EVERY_TIME (? it needs a rise); the user's record:
+  spent ONCE ("already auto-started … on 2026-11-20"), due again, no
+  record, file not read (?); restriction patterns and the open-dialog row.
+- The content check adds the Launch and Steps rows for S-LAUNCH, the
+  Auto-trigger rows for S-AUTO, and nothing for S-LIST;
+  `withWorkflowSymptom` marks the route from the message.
+  `routeSymptoms`' routes are unchanged (WP6's router test unchanged).
+- Manifest: `ruleIds` filled for W5-26…W5-31, W5-40, W5-50 (those lines
+  only).
+
 ## 3. Fail-then-pass proofs
 
 ### A1 + A2
@@ -544,3 +570,48 @@ WP3 (the Client is off unless the policy says `optional`):
 ## 8. Not run
 
 - No real tenant, Ask Dapty KB or real model (none given).
+
+## Hand-off (2026-11-29, budget limit)
+
+**State.** Pushed through WP7 and WP8 part 1 on
+`claude/blissful-cannon-g8o8bz`. Everything pushed passed the pre-push
+preflight. Working tree clean after the WP8 part 1 commit.
+
+**WP8: done (part 1).** For 5.x workflows, inside the content check
+(`content-not-visible.ts`, after the visibility gate), chosen by
+`withWorkflowSymptom` (router.ts) from the message:
+
+- S-AUTO → `autotrigger-5x.ts`: AT5-01…05.
+- S-LAUNCH → `steps-5x.ts`: ST5-01, ST5-02, LC5-01. The responder's
+  `withSteps5x` loads `workflow-{item.id}.json` for this symptom only.
+
+**WP8: next, in this order** (IMPLEMENTATION-PROMPT §WP8; each needs new
+`RuleId`, `GateId` and `GateReason` values appended in `types.ts`, en and
+zh strings appended under `checkPack.gate`, `.reason` and `.rule`, a
+`CAUSE_TEXT` entry in `check-result-card.tsx`, a family in
+`card-layers.ts`, and `ruleIds` on the manifest condition):
+
+1. Load the user's file: `users/{userId}.json` with the pinned user ID
+   (`pinnedUser`, WP6) or the page's value. The loader asks by name only;
+   pass the ID through `fetchFile`'s `extra` (`{ userId }`). Until then
+   AT5-03 is "?" ("needs the user's ID"). `userFileOf` in
+   `autotrigger-5x.ts` already reads a loaded `users/{id}.json`.
+2. `load-5x.ts` (LD5): an invalid `app-urls.json` row (W5-03, W5-04),
+   missing or invalid `app-data.json` (W5-05), `defaultThemeId` not in the
+   themes (G5-06), no enabled locale or a missing `locales/{code}.json`
+   (W5-07), the injected storage iframe (W5-02), restriction patterns
+   (W5-11, verify the widget check's existing row).
+3. Launch: the shared gate (W5-36: segments and visibility rule, already
+   in the content check), the launcher target (W5-35), the `WF:` permalink
+   parsed from a pasted link (W5-38), and the entry point's rule decided
+   with WP5's `ruleEval` (W5-40's "?" becomes ✓ or ✗).
+4. Steps (S-STEP, `element-not-found.ts`): the order gap there too, then
+   timing (W5-45, W5-46), advance (W5-49), split (W5-47), frames (W5-44),
+   balloon visibility, resume, hidden step UI. The element probe's screen
+   token and container score (W5-43), or "?" with the reason.
+5. Item/List info rows for workflows (W5-16…19, K5-07…11) and the
+   workflow-name part of Locale.
+
+Then the full E2E run for the WP8 groups. The E2E suite's `perf-budgets`
+and `panel-layout` fail in this container on the pre-WP6 build too (see
+WP6's test output).
