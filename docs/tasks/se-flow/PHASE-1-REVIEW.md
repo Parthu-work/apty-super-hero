@@ -1198,3 +1198,64 @@ W5-40, W5-43…46, W5-49…51, W5-66, W5-67, K5-07).
 - Not done here (session C has items 2–5): the container score's scoring,
   the injected storage iframe, the widget click cancelling a run, balloon
   visibility, resume, W5-68.
+
+## Hand-off (session C, 2026-11-29; budget end) — continue on `phase1-4x`
+
+**State.** `phase1-4x` at `2b2a7f0` (plus this note), every piece through
+the pre-push preflight. Done on this branch: WP9, WP8 (A's parts merged and
+reconciled), WP10, WP11 follow-ups, WP12 (text-only, D-ASKAI-TOOLS), Copy
+for support, the root catalogue (B2), and WP17 part 1 (D-16, D-41, C-1;
+A4 and D-28 were already WP9's `LD4-P4-11`, `LD4-G4-01`). Sessions A and B
+are final and fully merged; no other branch needs merging.
+
+**Owner's order for what is left** (commit and push each piece; run the
+affected E2E files before each push, not only unit tests):
+
+1. **WP17 C-8 and C-9** (next). Page facts, not files:
+   - C-8 extension presence: no `window-script.js` resource and no widget
+     root → ✗ per case; two widget roots → ✗ "two Apty builds are
+     enabled" (`apty-dap packages/apps/player/wxt.config.ts:46-96`,
+     `main-content-script/index.tsx:12-24`). Site access "on click",
+     `file://`, context invalidated: Chrome behaviour, mark NOT VERIFIED.
+   - C-9 window-script dead (CS-3090): widget present, MAIN-world
+     `aptyAugmentation` absent, no `window-script.js` → ✗ "Window-variable
+     rules and the external ID read `undefined`"
+     (`messaging/window-ipc.service.ts:27-33,105-134`). Also make the
+     5.x `window` rule-input rows say so when C-9 holds.
+   - Where: the page probe is `packages/browser-runtime/src/apty/probes/tab-page.ts`
+     (`AptyPageProbe`); the 5.x Load rows are `diagnosis/load-5x.ts`
+     (`loadGroup5x`, gate IDs in `diagnosis/types.ts` `GateId`, add-only);
+     strings in `packages/ui/src/i18n/locales/{en,zh}.json`
+     (`checkPack.gate/.reason/.rule`), cause text in
+     `apps/browser-extension/src/components/investigation/check-result-card.tsx`
+     `CAUSE_TEXT`; manifest `docs/development/coverage-manifest.json`
+     C-8, C-9 `ruleIds` (empty today; fill, then
+     `node tooling/scripts/check-apty-coverage.mjs`). Suggested rule IDs
+     `LD5-C-8`, `LD5-C-9` (the `LD5-${string}` template takes them).
+   - E2E: `replay-source`, `live-checklist`, `intake` (5.x page), and a
+     page without `window-script.js` in a new or existing harness page.
+2. **D-01 / SCR-13 segment-js freeze (4.x).** The resolver renders only
+   after `UPDATE_ACTIVE_SEGMENTS`; a `segment-js.js` that never replies
+   freezes the widget (manifest D-01, `ruleIds` empty). Needs WP16's static
+   parse of `segment-js.js` (no execution, O-4 = no): parse with acorn in
+   the player's wrapper; ✗ when it cannot parse or never calls back on
+   some path that is decidable statically, else "?" naming the script.
+   Case order puts SCR-13 right after Load (`aggregate()` already does).
+3. **WP16 core static checks, no execution:** SCR-01…SCR-06 for rule,
+   element and step scripts on both versions, then SCR-14 and SCR-19.
+   Spec: `IMPLEMENTATION-PROMPT.md` §"WP16: Customer scripts" (line ~2007);
+   planned home `packages/browser-runtime/src/apty/scripts/` (new).
+
+**Facts to keep.**
+- The extension's E2E build is `apps/browser-extension/dist-e2e`; delete
+  it to force a rebuild after code changes. A policy change goes through
+  `setTestPolicy`. `managed-schema.json` must keep to Chrome's
+  policy-schema keywords (guard test `src/lib/managed-schema.test.ts`):
+  one unknown keyword stops the whole extension from loading.
+- Packages import each other's `dist`: rebuild `@apty/agent-core`,
+  `@apty/browser-runtime`, `@apty/ui` before downstream `tsc` or tests.
+- Root files (`locales/…`, `themes/…`) are read only from the CDN or a
+  pinned case (§7).
+- The 4.x player is `apty-assist` @bbb4cbc (`player3.0/src`); the 5.x
+  player is `apty-dap` @dc502c81 (manifest ranges cite `3f3adba` and
+  still match).
