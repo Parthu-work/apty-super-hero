@@ -16,6 +16,7 @@ import type {
   RuleId,
   VerdictStatus,
 } from "@apty/browser-runtime";
+import { caseSupportText } from "@apty/browser-runtime/apty/case-run/support-copy";
 import { recordDaptyChat } from "@apty/browser-runtime/apty/dapty-page-capture";
 import { cardLayerOf } from "@apty/browser-runtime/apty/diagnosis/card-layers";
 import type {
@@ -47,7 +48,6 @@ import {
 } from "lucide-react";
 import { useContext, useState } from "react";
 import { caseRecorder } from "../../services/cases";
-import { caseSupportText } from "@apty/browser-runtime/apty/case-run/support-copy";
 import { SupportBundleButton } from "../cases/support-bundle-button";
 import { CaseRunSection } from "./case-run-section";
 import { ClientVersionAccess } from "./client-version-access";
