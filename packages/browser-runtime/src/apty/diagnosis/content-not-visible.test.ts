@@ -145,6 +145,49 @@ describe("content-not-visible: a workflow that is in the files", () => {
     });
   });
 
+  it("does not count a message the player takes from English (CNV-05, D-TESTS 2026-11-29)", () => {
+    const withLanguages = (fr: string, en: string) =>
+      edit(capture(), "workflow.json", (list: Item[]) =>
+        list.map((w) =>
+          w.locales[0]?.name === "Create a lead"
+            ? {
+                ...w,
+                enableSuccess: true,
+                locales: [
+                  { ...w.locales[0], locale: "en", successMessage: en },
+                  { ...w.locales[0], locale: "fr", successMessage: fr },
+                ],
+              }
+            : w,
+        ),
+      );
+    const ruleIds = (files: ReturnType<typeof capture>) =>
+      check("Create a lead", files).verdict.causes.map((c) => c.ruleId);
+
+    expect(ruleIds(withLanguages("", "<p>Done</p>"))).not.toContain("CNV-05");
+    expect(ruleIds(withLanguages("  ", "  "))).toContain("CNV-05");
+    expect(
+      check("Create a lead", withLanguages("", "")).verdict.causes.find(
+        (c) => c.ruleId === "CNV-05",
+      )?.params.languages,
+    ).toBe("en, fr");
+  });
+
+  it("keeps an empty message out of the causes when the workflow does not start by itself (D2)", () => {
+    const result = diagnoseContentNotVisible(
+      evidenceFrom(capture()),
+      "workflow",
+      "Update an account",
+      undefined,
+      { symptom: "S-AUTO" },
+    );
+    expect(result.verdict.causes.map((c) => c.ruleId)).not.toContain("CNV-05");
+    expect(gateOf(result, "flags")).toMatchObject({
+      status: "info",
+      reason: "flagsListOnly",
+    });
+  });
+
   it("finds a missing success message too", () => {
     const files = edit(capture(), "workflow.json", (list: Item[]) =>
       list.map((w) =>

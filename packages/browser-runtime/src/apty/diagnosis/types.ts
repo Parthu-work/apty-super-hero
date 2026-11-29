@@ -513,7 +513,8 @@ export type GateReason =
   | "stepScreenUnguarded"
   | "stepContainerScore"
   | "splitJumpMissing"
-  | "splitHandOffMissing";
+  | "splitHandOffMissing"
+  | "flagsListOnly";
 
 export type NextCheck =
   | "fixConnection"
