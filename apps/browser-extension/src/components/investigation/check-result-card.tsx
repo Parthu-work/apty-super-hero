@@ -47,6 +47,7 @@ import {
 } from "lucide-react";
 import { useContext, useState } from "react";
 import { caseRecorder } from "../../services/cases";
+import { caseSupportText } from "@apty/browser-runtime/apty/case-run/support-copy";
 import { SupportBundleButton } from "../cases/support-bundle-button";
 import { CaseRunSection } from "./case-run-section";
 import { ClientVersionAccess } from "./client-version-access";
@@ -1230,6 +1231,7 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
             (cause) =>
               `${t("checkPack.fix")}: ${causeText(t, cause, kind).fix}`,
           ),
+          ...(result.caseRun ? ["", caseSupportText(result.caseRun)] : []),
         ].join("\n")}
       />
     </section>

@@ -263,6 +263,70 @@ describe("CheckResultCard", () => {
       );
     });
 
+    it("copies the case for support with Copy answer: rule IDs, statuses and citations, with no item ID", async () => {
+      const { ChatContext } = await import("@apty/ui/components/chatbot");
+      const { waitFor } = await import("@testing-library/react");
+      const writeText = vi.fn(async () => {});
+      Object.assign(navigator, { clipboard: { writeText } });
+      const checked = check("Take a tour");
+      render(
+        <ChatContext.Provider
+          value={
+            { status: "idle", sessionId: "s-1", sendMessage: vi.fn() } as never
+          }
+        >
+          <CheckResultCard
+            tool={tool({
+              ...checked,
+              caseRun: {
+                ...caseRun,
+                version: "5.x",
+                issues: [
+                  {
+                    ...caseRun.issues[0],
+                    ruleId: "ST5-W5-50",
+                    cardPageId: "1496842241",
+                    evidence: [
+                      "workflow-0d000000-0000-7000-8000-000000000002.json: steps go 1, 2, 4",
+                    ],
+                  },
+                ],
+                rows: [
+                  {
+                    id: "r1",
+                    group: "Step",
+                    label: "Step order",
+                    status: "fail",
+                    source: "agent",
+                    ruleId: "ST5-W5-50",
+                    version: "5.x",
+                  },
+                ],
+              },
+            })}
+          />
+        </ChatContext.Provider>,
+      );
+      fireEvent.keyDown(
+        screen.getAllByRole("button", {
+          name: "More actions for this answer",
+        })[0] as HTMLElement,
+        { key: "Enter" },
+      );
+      fireEvent.click(
+        within(screen.getByRole("menu")).getByRole("menuitem", {
+          name: "Copy answer",
+        }),
+      );
+      await waitFor(() => expect(writeText).toHaveBeenCalled());
+      const text = String((writeText.mock.calls as unknown[][])[0]?.[0]);
+      expect(text).toContain("Case: issues · Apty 5.x");
+      expect(text).toContain("Issue ST5-W5-50 (kb://1496842241)");
+      expect(text).toContain("Checks: ST5-W5-50 fail");
+      expect(text).toContain("workflow-[id].json: steps go 1, 2, 4");
+      expect(text).not.toContain("0d000000-0000-7000-8000-000000000002");
+    });
+
     it("leaves out of the case section what the check's own card already shows", () => {
       const checked = check("Take a tour");
       const shown = checked.verdict.causes[0];

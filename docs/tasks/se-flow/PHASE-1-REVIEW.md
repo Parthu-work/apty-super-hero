@@ -514,7 +514,8 @@ a row.
   groups", "marks the rows that changed on Re-check", "settles the result
   before Ask Dapty answers, and adds the guidance after (C7)", and the WP7
   stream test, which then sees no case rows); all pass with WP10.
-- **Partial.** Copy for support does not yet add the case's rule IDs and
+- **Partial** (Copy for support done later; see "Copy for support (WP10
+  item 5)"). Copy for support does not yet add the case's rule IDs and
   citations to the bundle (the `SupportBundleButton` copies the result,
   which now includes `caseRun`, under the existing redaction). The 5.x
   S-STEP case keeps the element check's own probe; the WP8 element rows
@@ -755,6 +756,23 @@ From the review of `73aaa2b` before it was pushed:
   `apps/browser-extension/src/lib/managed-schema.test.ts` walks the schema
   and allows only the keywords Chrome reads, with sub-schemas as objects:
   it fails on `73aaa2b`'s schema (both keywords named) and passes now.
+
+### Copy for support (WP10 item 5, session C)
+
+- `browser-runtime/src/apty/case-run/support-copy.ts` `caseSupportText`:
+  the case's status, version and headline; each issue and candidate with
+  its rule ID, its KB card as `kb://<page>`, its evidence and fix; every
+  row's rule ID and status (`Checks: CNV-03 fail; LD5-03 pass`); what was
+  not checked. Following the `dapty-evidence.ts` bundle rules: every string
+  redacted in the current mode, URLs become `[url]`, UUIDs `[id]`,
+  `tenant-`/`app-`/`env-` path segments and `users/<id>` /
+  `widget-chat/<id>.json` masked (A8: user IDs inside paths).
+- The check card's Copy answer (`VerdictFooter`) appends it below the
+  verdict when the result has a case. The support bundle already carried
+  `caseRun` under the existing redaction; it is unchanged.
+- Tests: `support-copy.test.ts` (2), and the card test "copies the case for
+  support with Copy answer", which fails without the card change and
+  passes with it.
 
 ## 3. Fail-then-pass proofs
 
