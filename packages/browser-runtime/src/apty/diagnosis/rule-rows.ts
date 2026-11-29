@@ -4,7 +4,10 @@
  * it reaches the card or a model.
  */
 import type { rules } from "@apty/agent-core";
-import { redactText } from "../../runtime/redaction-mode.js";
+import {
+  currentRedactionMode,
+  redactJsonTextInMode,
+} from "../../runtime/redaction-mode.js";
 import type { RuleEvaluation } from "./types.js";
 
 const PHRASE: Record<string, [string, string]> = {
@@ -28,16 +31,37 @@ const PHRASE: Record<string, [string, string]> = {
   isValidEmail: ["is a valid email", "is not a valid email"],
 };
 
-function shown(value: unknown): string {
+/**
+ * A value as a row shows it: redacted with its key, so a value under a key
+ * such as `token` or `session` is masked whatever it looks like; a cookie's
+ * value is never shown unless redaction is off.
+ */
+function shown(value: unknown, source: string, key: string): string {
   if (value === undefined) return "(not set)";
   if (value === null) return "(null)";
-  const raw =
+  const raw = String(
     value instanceof Date
       ? value.toISOString()
       : typeof value === "string"
         ? value
-        : JSON.stringify(value);
-  return `"${redactText(String(raw)).slice(0, 80)}"`;
+        : JSON.stringify(value),
+  );
+  const mode = currentRedactionMode();
+  if (source === "cookie" && mode !== "off") {
+    return `(${raw.length} characters, masked)`;
+  }
+  const leaf = key.split(".").pop() || key;
+  let masked: unknown;
+  try {
+    const redacted = redactJsonTextInMode(
+      JSON.stringify({ [leaf]: raw }),
+      mode,
+    );
+    masked = (JSON.parse(redacted) as Record<string, unknown>)[leaf];
+  } catch {
+    masked = undefined;
+  }
+  return `"${String(masked ?? "(masked)").slice(0, 80)}"`;
 }
 
 /** `page.path "/accounts/7" does not contain "/leads"`. */
@@ -52,8 +76,8 @@ function traceText(trace: rules.ConditionTrace): string {
   const predicate =
     trace.right === undefined && trace.operator.startsWith("is");
   return predicate
-    ? `${name} ${shown(trace.value)} ${phrase}`
-    : `${name} ${shown(trace.value)} ${phrase} ${shown(trace.right)}`;
+    ? `${name} ${shown(trace.value, trace.source, trace.key)} ${phrase}`
+    : `${name} ${shown(trace.value, trace.source, trace.key)} ${phrase} ${shown(trace.right, trace.source, trace.key)}`;
 }
 
 /** The conditions that decided a rule: its true ones, false ones, or the unknown ones. */

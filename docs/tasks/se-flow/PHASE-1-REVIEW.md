@@ -214,6 +214,16 @@ it was rerun by hand on the two commits. Findings and fixes:
   ("window.crm.tier "gold" is not "silver"") with the email masked and the
   unrequested window value never read; no model request.
 
+### Security review of `29f23c6` (WP5, 2026-11-29)
+
+The commit review flagged that the rule rows masked values only by their
+shape: a session token stored under a key such as `sessionToken` showed in
+full. Fixed: each value is redacted with its key (`redactJsonTextInMode`),
+so a value under `token`, `session`, `auth` and the like is masked, and a
+cookie's value is never shown unless redaction is off (its length is). A
+test puts a token in localStorage and a cookie and checks neither reaches
+a row.
+
 ## 3. Fail-then-pass proofs
 
 ### A1 + A2

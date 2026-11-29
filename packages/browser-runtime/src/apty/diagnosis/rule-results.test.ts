@@ -5,6 +5,7 @@ import type { RegexRunner } from "../regex/runner";
 import { diagnoseContentNotVisible } from "./content-not-visible";
 import { capture, evidenceFrom } from "./diagnosis-test-utils";
 import { withRuleResults } from "./rule-results";
+import { decidingText } from "./rule-rows";
 import { diagnoseWidgetNotVisible } from "./widget-not-visible";
 
 const PAGE = "https://crm.example.com/leads/42";
@@ -185,6 +186,45 @@ describe("segment and visibility rows decided on the page (SE flow WP5)", () => 
       status: "unknown",
       reason: "mustMatch",
     });
+  });
+
+  it("masks a value by its key, and never shows a cookie's value (security review, 2026-11-29)", async () => {
+    const ruleOn = (n: number, source: string, key: string) => ({
+      id: `0b0b0b0b-0000-7000-8000-00000000000${n}`,
+      name: `Rule ${n}`,
+      definition: {
+        type: "condition",
+        operator: "eq",
+        left: { kind: "var", source, key },
+        right: { kind: "literal", value: "x" },
+      },
+      summary: null,
+      ruleContextPool: { elementPool: {} },
+      createdAt: "2026-10-01T00:00:00Z",
+      updatedAt: "2026-10-01T00:00:00Z",
+      createdBy: "a",
+      updatedBy: "a",
+    });
+    const files = capture();
+    const rules = [
+      ruleOn(1, "localStorage", "sessionToken"),
+      ruleOn(2, "cookie", "sid"),
+    ];
+    files["rule.json"] = rules;
+    const evidence = await withRuleResults(evidenceFrom(files), 7, PAGE, {
+      readPage: async () =>
+        facts(
+          { sessionToken: "a1b2c3d4e5f6" },
+          { cookie: { sid: "s3cr3tvalue" } },
+        ),
+      regex: runner(),
+    });
+    const rows = rules.map((r) =>
+      evidence.ruleEval ? decidingText(evidence.ruleEval, r.id) : "",
+    );
+    expect(rows.join(" ")).not.toContain("a1b2c3d4e5f6");
+    expect(rows.join(" ")).not.toContain("s3cr3tvalue");
+    expect(rows[1]).toContain("characters, masked");
   });
 
   it("masks a value by the redaction mode before it reaches the row", async () => {
