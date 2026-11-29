@@ -9522,7 +9522,7 @@
       "decidedBy": "F",
       "group": "Steps",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["ST5-10"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -9544,7 +9544,7 @@
       "decidedBy": "F",
       "group": "Steps",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["ST5-09"],
       "ranges": [
         {
           "repo": "apty-dap",

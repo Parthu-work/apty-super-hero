@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { advanceText, stepPlayGates, withStepPlay5x } from "./step-play-5x.js";
+import {
+  advanceText,
+  splitTargetCauses,
+  stepPlayGates,
+  withStepPlay5x,
+} from "./step-play-5x.js";
 import type { ClientEvidence, DiagnosisResult } from "./types.js";
 
 const WORKFLOW = {
@@ -209,5 +214,48 @@ describe("withStepPlay5x", () => {
       status: "unknown",
       reason: "stepScreenToken",
     });
+  });
+
+  it("names a split whose target the player cannot reach (W5-66, W5-67)", () => {
+    const steps = (split: Record<string, unknown>) => [
+      { order: 1, sourceId: "st-1" },
+      {
+        order: 2,
+        sourceId: "st-2",
+        stepType: "SPLIT",
+        splitStep: { ruleId: "r", waitForSplit: 1, ...split },
+      },
+    ];
+    const jump = splitTargetCauses(
+      evidence(steps({ endWorkflow: false, flowId: "src-1", stepId: "gone" })),
+      WORKFLOW,
+      "W",
+    );
+    expect(jump.causes).toMatchObject([
+      { ruleId: "ST5-09", params: { step: 2 } },
+    ]);
+    expect(
+      splitTargetCauses(
+        evidence(
+          steps({ endWorkflow: false, flowId: "src-1", stepId: "st-1" }),
+        ),
+        WORKFLOW,
+        "W",
+      ).causes,
+    ).toEqual([]);
+    const handOff = splitTargetCauses(
+      evidence(steps({ endWorkflow: false, flowId: "src-9", stepId: "x" })),
+      WORKFLOW,
+      "W",
+    );
+    expect(handOff.causes).toMatchObject([{ ruleId: "ST5-10" }]);
+    expect(handOff.causes[0]?.summary).toMatch(/so the run stays on step 2/);
+    expect(
+      splitTargetCauses(
+        evidence(steps({ endWorkflow: true, flowId: "", stepId: "" })),
+        WORKFLOW,
+        "W",
+      ).causes,
+    ).toEqual([]);
   });
 });

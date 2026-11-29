@@ -232,7 +232,9 @@ export type RuleId =
   | "ST5-07"
   | "LI5-01"
   | "LI5-02"
-  | "ST5-08";
+  | "ST5-08"
+  | "ST5-09"
+  | "ST5-10";
 
 export type GateId =
   | "data"
@@ -509,7 +511,9 @@ export type GateReason =
   | "listUnderLabel"
   | "stepScreenToken"
   | "stepScreenUnguarded"
-  | "stepContainerScore";
+  | "stepContainerScore"
+  | "splitJumpMissing"
+  | "splitHandOffMissing";
 
 export type NextCheck =
   | "fixConnection"

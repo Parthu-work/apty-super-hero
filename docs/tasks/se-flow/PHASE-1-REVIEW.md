@@ -368,6 +368,10 @@ a row.
   "?" when both exist (the Agent never runs the customer's function). The
   old ST5-07 string is left in place and a new reason key is used, so no
   existing i18n entry changes.
+- Part 8, split targets (ST5-09, ST5-10, in the S-STEP result): a jump
+  inside the workflow to a step that is not there (the run restarts at the
+  start step, W5-67) and a hand-off to a workflow not in `workflow.json`
+  (the run stays on the split step, W5-66). Tests 1 new.
 
 ## 3. Fail-then-pass proofs
 
@@ -660,8 +664,9 @@ S-AUTO or S-LAUNCH, or S-LAUNCH for a pasted Apty link.
 4. The injected storage iframe (W5-02): a page probe of
    `iframeLocalStorageURL`.
 5. Balloon visibility (W5-48 cites `a2d73e67`, still "candidate"), resume
-   (W5-52…), hidden step UI, split hand-offs (W5-66…68), the widget click
-   cancelling a run (W5-34), autopilot delay.
+   (W5-52…), hidden step UI, W5-68 (a hand-off marks the source complete:
+   info), the widget click cancelling a run (W5-34), autopilot delay.
+   Split targets (W5-66, W5-67) are done (part 8).
 6. A full E2E run (the affected files were run per part).
 
 Each new rule needs: `RuleId`, `GateId` and `GateReason` appended in

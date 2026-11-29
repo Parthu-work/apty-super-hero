@@ -2322,7 +2322,9 @@
       "listUnderLabel": "“{{name}}” is under the label {{labels}}, not in the main list",
       "stepScreenToken": "? Step {{step}}'s element must be on its captured screen; the application's token function is not run",
       "stepScreenUnguarded": "Step {{step}}'s element is not tied to a screen",
-      "stepContainerScore": "? The container score (at least 0.75) is not measured"
+      "stepContainerScore": "? The container score (at least 0.75) is not measured",
+      "splitJumpMissing": "✗ The split at step {{step}} jumps to a step that is not in the workflow",
+      "splitHandOffMissing": "✗ The split at step {{step}} hands off to a workflow not published here"
     },
     "rule": {
       "CNV-09": {
@@ -2659,6 +2661,14 @@
       "LI5-01": {
         "summary": "“{{name}}” has no name in “{{language}}” or in English, so the widget list drops it in that language; a launcher, auto-trigger or link still opens it.",
         "fix": "In Studio, add the name in this language or in English, and publish again."
+      },
+      "ST5-09": {
+        "summary": "The split at step {{step}} of “{{name}}” jumps to a step that is not in the workflow, so the run restarts at the start step instead.",
+        "fix": "In Studio, point the split at an existing step and publish again."
+      },
+      "ST5-10": {
+        "summary": "The split at step {{step}} of “{{name}}” hands off to a workflow that is not published here, so the run stays on step {{step}}.",
+        "fix": "In Studio, point the split at a published workflow, or publish that workflow here."
       }
     },
     "ruleLabel": "Rule {{ruleId}}",

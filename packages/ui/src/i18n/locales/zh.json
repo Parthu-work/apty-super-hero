@@ -2322,7 +2322,9 @@
       "listUnderLabel": "“{{name}}”位于标签 {{labels}} 下，而不在主列表中",
       "stepScreenToken": "? 第 {{step}} 步的元素必须位于其捕获时的屏幕上；不会运行应用的令牌函数",
       "stepScreenUnguarded": "第 {{step}} 步的元素未绑定到屏幕",
-      "stepContainerScore": "? 未测量容器评分（至少 0.75）"
+      "stepContainerScore": "? 未测量容器评分（至少 0.75）",
+      "splitJumpMissing": "✗ 第 {{step}} 步的分支跳转到工作流中不存在的步骤",
+      "splitHandOffMissing": "✗ 第 {{step}} 步的分支移交给此处未发布的工作流"
     },
     "rule": {
       "CNV-09": {
@@ -2659,6 +2661,14 @@
       "LI5-01": {
         "summary": "“{{name}}”在“{{language}}”和英语中都没有名称，因此小部件列表在该语言下不显示它；启动器、自动触发或链接仍可打开它。",
         "fix": "在 Studio 中添加此语言或英语的名称，然后重新发布。"
+      },
+      "ST5-09": {
+        "summary": "“{{name}}”第 {{step}} 步的分支跳转到工作流中不存在的步骤，因此运行会从起始步骤重新开始。",
+        "fix": "在 Studio 中将分支指向现有步骤，然后重新发布。"
+      },
+      "ST5-10": {
+        "summary": "“{{name}}”第 {{step}} 步的分支移交给此处未发布的工作流，因此运行停留在第 {{step}} 步。",
+        "fix": "在 Studio 中将分支指向已发布的工作流，或在此处发布该工作流。"
       }
     },
     "ruleLabel": "规则 {{ruleId}}",

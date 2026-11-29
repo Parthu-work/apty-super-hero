@@ -36,7 +36,12 @@ import {
   text,
 } from "./pack-kit.js";
 import { stepsGroup5x } from "./steps-5x.js";
-import type { ClientEvidence, DiagnosisResult, GateResult } from "./types.js";
+import type {
+  Cause,
+  ClientEvidence,
+  DiagnosisResult,
+  GateResult,
+} from "./types.js";
 
 const CARD_PAGE_ID = "1496842241";
 const DEFAULT_TIMEOUT_S = 5;
@@ -199,6 +204,84 @@ export function stepPlayGates(
 }
 
 /**
+ * Splits whose target the player cannot reach: a jump inside the workflow
+ * to a step that is not there restarts at the start step (W5-67:
+ * `workflow-engine.service.ts:333-347`), and a hand-off to a workflow not
+ * in `workflow.json` keeps the run on the split step (W5-66: `:313-324`).
+ * A jump stays in the workflow when its `flowId` is the workflow's
+ * `sourceId` (`workflow-step.service.ts:88-127`); step targets are
+ * `sourceId`s (`flow-step.mapper.ts:52-56`).
+ * @internal
+ */
+export function splitTargetCauses(
+  evidence: ClientEvidence,
+  workflow: Rec,
+  name: string,
+): { gates: GateResult[]; causes: Cause[] } {
+  const gates: GateResult[] = [];
+  const causes: Cause[] = [];
+  const id = text(workflow.id);
+  const file = id ? fileOf(evidence, `workflow-${id}.json`) : undefined;
+  if (!file || file.status !== "ok") return { gates, causes };
+  const steps = records(file.json);
+  const stepIds = new Set(steps.map((s) => text(s.sourceId)).filter(Boolean));
+  const workflows = new Set(
+    records(jsonOf(evidence, "workflow.json"))
+      .map((w) => text(w.sourceId))
+      .filter(Boolean),
+  );
+  const sourceId = text(workflow.sourceId);
+  for (const step of steps) {
+    const split = step.splitStep as Rec | undefined;
+    if (!split || split.endWorkflow === true) continue;
+    const flowId = text(split.flowId);
+    const target = text(split.stepId);
+    const order = typeof step.order === "number" ? step.order : "?";
+    const add = (
+      ruleId: "ST5-09" | "ST5-10",
+      reason: GateResult["reason"],
+      summary: string,
+      fix: string,
+    ) => {
+      gates.push(
+        gate("step-split", "fail", ruleId, reason, summary, {
+          name,
+          step: order,
+        }),
+      );
+      causes.push({
+        ruleId,
+        cardPageId: CARD_PAGE_ID,
+        params: { name, step: order },
+        summary,
+        fix,
+        evidence: [
+          `${file.name}: step ${order} splitStep → ${flowId === sourceId ? "this workflow" : "another workflow"}`,
+        ],
+      });
+    };
+    if (flowId === sourceId) {
+      if (target && !stepIds.has(target)) {
+        add(
+          "ST5-09",
+          "splitJumpMissing",
+          `The split at step ${order} of "${name}" jumps to a step that is not in the workflow, so the run restarts at the start step instead.`,
+          "In Studio, point the split at an existing step and publish again.",
+        );
+      }
+    } else if (flowId && !workflows.has(flowId)) {
+      add(
+        "ST5-10",
+        "splitHandOffMissing",
+        `The split at step ${order} of "${name}" hands off to a workflow that is not published here, so the run stays on step ${order}.`,
+        "In Studio, point the split at a published workflow, or publish that workflow here.",
+      );
+    }
+  }
+  return { gates, causes };
+}
+
+/**
  * The element check's result for a 5.x workflow step with the Steps rows
  * added: the order gap (ST5-01), and how the named step waits, advances,
  * branches and sits in frames.
@@ -217,10 +300,15 @@ export function withStepPlay5x(
   if (!workflow || others.length > 0) return result;
   const name = labelOf(workflow);
   const steps = stepsGroup5x(evidence, workflow, name);
-  const gap = steps.causes.filter((c) => c.ruleId === "ST5-01");
+  const splits = splitTargetCauses(evidence, workflow, name);
+  const gap = [
+    ...steps.causes.filter((c) => c.ruleId === "ST5-01"),
+    ...splits.causes,
+  ];
   const gates = [
     ...steps.gates.filter((g) => g.id === "steps" && g.status === "fail"),
     ...stepPlayGates(evidence, workflow, stepOrder),
+    ...splits.gates,
   ];
   if (gates.length === 0) return result;
   const causes = [...result.verdict.causes, ...gap];
