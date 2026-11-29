@@ -1054,10 +1054,15 @@ describe("the live checklist (SE flow WP7)", () => {
               json: [],
             } as never),
     }));
+    // The check's first load reads the files; later loads (WP8's Load files) find none.
+    let first = true;
     const filesOf = vi.fn(async () => {
-      const { source } = caseReplay("s-live");
-      await source.fetchFile(CONTEXT, "workflow.json");
-      await source.fetchFile(CONTEXT, "rule.json");
+      if (first) {
+        first = false;
+        const { source } = caseReplay("s-live");
+        await source.fetchFile(CONTEXT, "workflow.json");
+        await source.fetchFile(CONTEXT, "rule.json");
+      }
       return evidenceFrom(capture());
     });
     const respond = createDiagnosisResponder({

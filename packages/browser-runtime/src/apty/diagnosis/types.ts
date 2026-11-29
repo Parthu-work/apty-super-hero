@@ -218,7 +218,10 @@ export type RuleId =
   | "AT5-02"
   | "AT5-03"
   | "AT5-04"
-  | "AT5-05";
+  | "AT5-05"
+  | "LD5-01"
+  | "LD5-02"
+  | "LD5-03";
 
 export type GateId =
   | "data"
@@ -258,7 +261,10 @@ export type GateId =
   | "auto-trigger"
   | "auto-trigger-rule"
   | "auto-trigger-frequency"
-  | "auto-trigger-dialog";
+  | "auto-trigger-dialog"
+  | "load-app-data"
+  | "load-theme"
+  | "load-locales";
 
 export type GateStatus = "pass" | "fail" | "unknown" | "info";
 
@@ -457,7 +463,13 @@ export type GateReason =
   | "autoTriggerSpent"
   | "autoTriggerUserUnread"
   | "autoTriggerRestricted"
-  | "autoTriggerDialog";
+  | "autoTriggerDialog"
+  | "appDataMissing"
+  | "themeFound"
+  | "themeNotInApp"
+  | "localesEnabled"
+  | "localesNoneEnabled"
+  | "localesMissing";
 
 export type NextCheck =
   | "fixConnection"

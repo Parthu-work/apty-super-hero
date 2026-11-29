@@ -222,6 +222,20 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
     summary: "checkPack.rule.AT5-03.summary",
     fix: "checkPack.rule.AT5-03.fix",
   },
+  "LD5-01": {
+    summary: "checkPack.rule.LD5-01.summary",
+    fix: "checkPack.rule.LD5-01.fix",
+  },
+  "LD5-03": {
+    summary: "checkPack.rule.LD5-03.summary",
+    fix: "checkPack.rule.LD5-03.fix",
+    variants: {
+      missing: {
+        summary: "checkPack.rule.LD5-03-missing.summary",
+        fix: "checkPack.rule.LD5-03-missing.fix",
+      },
+    },
+  },
   "AT5-01": {
     summary: "checkPack.rule.AT5-01.summary",
     fix: "checkPack.rule.AT5-01.fix",

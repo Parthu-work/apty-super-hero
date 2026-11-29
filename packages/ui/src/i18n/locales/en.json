@@ -2081,7 +2081,10 @@
       "auto-trigger": "Auto-trigger steps",
       "auto-trigger-rule": "Auto-trigger rule",
       "auto-trigger-frequency": "Already auto-started",
-      "auto-trigger-dialog": "Open Apty dialog"
+      "auto-trigger-dialog": "Open Apty dialog",
+      "load-app-data": "Application settings",
+      "load-theme": "Default theme",
+      "load-locales": "Languages"
     },
     "gateStatus": {
       "pass": "Passed",
@@ -2284,7 +2287,13 @@
       "autoTriggerSpent": "✗ Already auto-started for this user on {{date}} (frequency {{frequency}})",
       "autoTriggerUserUnread": "? Whether it already started for this user needs the user's ID",
       "autoTriggerRestricted": "? {{count}} restriction pattern(s) set: where one matches, auto-trigger is off too",
-      "autoTriggerDialog": "? An open Apty dialog or running workflow stops it: close it and reload"
+      "autoTriggerDialog": "? An open Apty dialog or running workflow stops it: close it and reload",
+      "appDataMissing": "✗ app-data.json is not published: the player stops",
+      "themeFound": "Default theme found in theme.json",
+      "themeNotInApp": "? The default theme is not in theme.json; it must be an Apty system theme",
+      "localesEnabled": "Enabled languages: {{languages}}",
+      "localesNoneEnabled": "✗ No enabled language: the player stops",
+      "localesMissing": "✗ application-locales.json is not published: the player stops"
     },
     "rule": {
       "CNV-09": {
@@ -2593,6 +2602,18 @@
       "AT5-03": {
         "summary": "“{{name}}” already auto-started for this user on {{date}}, and its frequency is {{frequency}}, so it does not start again yet.",
         "fix": "This is expected for the frequency. To test again, use another user, or change the frequency in Studio."
+      },
+      "LD5-01": {
+        "summary": "app-data.json is not published for this application, so the player stops (“No application found”) and shows nothing.",
+        "fix": "Publish the application from Admin, then reload the page."
+      },
+      "LD5-03": {
+        "summary": "The application has no enabled language in application-locales.json, so the player stops (“No language found”) and shows nothing.",
+        "fix": "In Admin, enable at least one language for the application and publish."
+      },
+      "LD5-03-missing": {
+        "summary": "application-locales.json is not published, so the player has no language and stops (“No language found”).",
+        "fix": "In Admin, check the application's languages and publish again."
       }
     },
     "ruleLabel": "Rule {{ruleId}}",

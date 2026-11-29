@@ -367,6 +367,8 @@ async function withFiles4x(
  * The content check's files: the 5.x ones, then the 4.x ones (KB-RAG K14),
  * and for a 4.x flow named in the question, that flow's steps file.
  */
+const LOAD_FILES_5X = ["application-locales.json", "theme.json"];
+
 async function contentEvidence(
   load: (names: readonly string[]) => Promise<ClientEvidence>,
   kind: ContentKind,
@@ -377,7 +379,13 @@ async function contentEvidence(
     await load(filesFor(kind)),
     CONTENT_FILES_4X,
   );
-  if (!looks4x(evidence) || kind !== "workflow" || !query) return evidence;
+  if (!looks4x(evidence)) {
+    if (!evidence.connection.ok) return evidence;
+    // SE flow WP8: the application's languages and themes, which can stop the 5.x player.
+    const more = await load(LOAD_FILES_5X);
+    return { ...evidence, files: { ...evidence.files, ...more.files } };
+  }
+  if (kind !== "workflow" || !query) return evidence;
   const flows = records(jsonOf(evidence, "flow.json"));
   const wanted = query.trim().toLowerCase();
   const flow =

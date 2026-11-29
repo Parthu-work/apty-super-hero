@@ -23,6 +23,7 @@ const FAMILY_LAYER: Record<RuleFamily, KbLayer> = {
   ST5: 1,
   LC5: 1,
   AT5: 1,
+  LD5: 1,
 };
 
 const RULE_LAYER: Partial<Record<RuleId, KbLayer>> = {

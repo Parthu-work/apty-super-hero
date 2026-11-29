@@ -15,6 +15,7 @@
 import { autoTriggerGroup5x } from "./autotrigger-5x.js";
 import { diagnoseContentNotVisible4x } from "./content-not-visible-4x.js";
 import { languageName } from "./languages.js";
+import { loadGroup5x } from "./load-5x.js";
 import {
   connectionProblem,
   FILE_PROBLEMS,
@@ -962,6 +963,9 @@ export function diagnoseContentNotVisible(
     ),
     environmentGate(evidence),
   ];
+  // SE flow WP8: what stops the 5.x player from starting at all.
+  const load = loadGroup5x(evidence);
+  gates.push(...load.gates);
   if (rejected.length > 0) gates.push(schemaGate(rejected));
 
   if (!draft.query) return scan(draft, items, segments, gates);
@@ -1001,7 +1005,7 @@ export function diagnoseContentNotVisible(
   const item = matches[0] as Rec;
   const sourceId = text(item.sourceId) ?? "";
   const label = labelOf(item);
-  const causes: Cause[] = [];
+  const causes: Cause[] = [...load.causes];
   gates.push(
     gate(
       "published",

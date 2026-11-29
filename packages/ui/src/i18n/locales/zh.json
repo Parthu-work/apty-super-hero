@@ -2081,7 +2081,10 @@
       "auto-trigger": "自动触发步骤",
       "auto-trigger-rule": "自动触发规则",
       "auto-trigger-frequency": "是否已自动启动",
-      "auto-trigger-dialog": "已打开的 Apty 对话框"
+      "auto-trigger-dialog": "已打开的 Apty 对话框",
+      "load-app-data": "应用设置",
+      "load-theme": "默认主题",
+      "load-locales": "语言"
     },
     "gateStatus": {
       "pass": "通过",
@@ -2284,7 +2287,13 @@
       "autoTriggerSpent": "✗ 已于 {{date}} 对该用户自动启动（频率 {{frequency}}）",
       "autoTriggerUserUnread": "? 是否已对该用户启动需要用户 ID",
       "autoTriggerRestricted": "? 设置了 {{count}} 个限制模式：匹配的页面上自动触发也会关闭",
-      "autoTriggerDialog": "? 打开的 Apty 对话框或运行中的工作流会阻止它：请关闭后重新加载"
+      "autoTriggerDialog": "? 打开的 Apty 对话框或运行中的工作流会阻止它：请关闭后重新加载",
+      "appDataMissing": "✗ app-data.json 未发布：播放器停止",
+      "themeFound": "在 theme.json 中找到默认主题",
+      "themeNotInApp": "? 默认主题不在 theme.json 中；它必须是 Apty 系统主题",
+      "localesEnabled": "已启用的语言：{{languages}}",
+      "localesNoneEnabled": "✗ 没有已启用的语言：播放器停止",
+      "localesMissing": "✗ application-locales.json 未发布：播放器停止"
     },
     "rule": {
       "CNV-09": {
@@ -2593,6 +2602,18 @@
       "AT5-03": {
         "summary": "“{{name}}”已于 {{date}} 对该用户自动启动，频率为 {{frequency}}，因此暂不会再次启动。",
         "fix": "这是该频率的预期行为。如需再次测试，请使用其他用户，或在 Studio 中更改频率。"
+      },
+      "LD5-01": {
+        "summary": "此应用的 app-data.json 未发布，因此播放器停止（“No application found”），不显示任何内容。",
+        "fix": "在 Admin 中发布应用，然后重新加载页面。"
+      },
+      "LD5-03": {
+        "summary": "应用在 application-locales.json 中没有已启用的语言，因此播放器停止（“No language found”），不显示任何内容。",
+        "fix": "在 Admin 中为应用至少启用一种语言并发布。"
+      },
+      "LD5-03-missing": {
+        "summary": "application-locales.json 未发布，因此播放器没有语言并停止（“No language found”）。",
+        "fix": "在 Admin 中检查应用的语言并重新发布。"
       }
     },
     "ruleLabel": "规则 {{ruleId}}",

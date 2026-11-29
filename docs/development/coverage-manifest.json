@@ -5987,7 +5987,7 @@
       "decidedBy": "F",
       "group": "Load",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD5-02"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -6992,7 +6992,7 @@
       "decidedBy": "F",
       "group": "Load",
       "status": "verified",
-      "ruleIds": ["SCH-02"],
+      "ruleIds": ["SCH-02", "LD5-01"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -7081,7 +7081,7 @@
       "decidedBy": "F+P",
       "group": "Load",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD5-03"],
       "ranges": [
         {
           "repo": "apty-dap",
