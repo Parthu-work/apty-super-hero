@@ -18,7 +18,7 @@ export interface ChecklistProgressProps {
   rows: readonly ChecklistRow[];
 }
 
-const GROUP_KEY: Record<CheckGroup, string> = {
+const GROUP_KEY = {
   Context: "context",
   Platform: "platform",
   Load: "load",
@@ -34,7 +34,7 @@ const GROUP_KEY: Record<CheckGroup, string> = {
   "User history": "userHistory",
   Knowledge: "knowledge",
   "Not checked": "notChecked",
-};
+} as const satisfies Record<CheckGroup, string>;
 
 const ICON: Record<RowStatus, typeof CircleCheck> = {
   pass: CircleCheck,
