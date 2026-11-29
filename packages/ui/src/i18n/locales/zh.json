@@ -2094,7 +2094,8 @@
       "step-split": "步骤分支",
       "step-element-conditions": "元素条件",
       "list-name": "此语言中的名称",
-      "list-label": "标签"
+      "list-label": "标签",
+      "step-screen-token": "屏幕令牌"
     },
     "gateStatus": {
       "pass": "通过",
@@ -2318,7 +2319,10 @@
       "stepSplit": "第 {{step}} 步根据规则“{{rule}}”分支",
       "stepElementConditions": "? 未测量屏幕令牌和容器评分（至少 0.75）",
       "listTextMissing": "✗ “{{name}}”在“{{language}}”和英语中都没有名称",
-      "listUnderLabel": "“{{name}}”位于标签 {{labels}} 下，而不在主列表中"
+      "listUnderLabel": "“{{name}}”位于标签 {{labels}} 下，而不在主列表中",
+      "stepScreenToken": "? 第 {{step}} 步的元素必须位于其捕获时的屏幕上；不会运行应用的令牌函数",
+      "stepScreenUnguarded": "第 {{step}} 步的元素未绑定到屏幕",
+      "stepContainerScore": "? 未测量容器评分（至少 0.75）"
     },
     "rule": {
       "CNV-09": {

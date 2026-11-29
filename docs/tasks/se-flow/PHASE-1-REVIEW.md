@@ -363,6 +363,11 @@ a row.
   are unchanged. Tests 5 new; browser-runtime 2476/2476; E2E
   visibility-check, rule-eval, intake, replay-source, card-to-check,
   lookup, dapty-cdn 35/35.
+- Part 7, the screen token (ST5-08): decided from the files when the
+  element has no captured token or the application no token function;
+  "?" when both exist (the Agent never runs the customer's function). The
+  old ST5-07 string is left in place and a new reason key is used, so no
+  existing i18n entry changes.
 
 ## 3. Fail-then-pass proofs
 
@@ -544,6 +549,7 @@ WP3 (the Client is off unless the policy says `optional`):
 | `ui/…/apty-cdn-card.test.tsx`, `ui/…/settings/index.test.tsx` | Find the switch by its new label ("Read Apty's published files for the page"), the reword WP3 asks for |
 | `tooling/e2e`: `a11y-suite`, `apty-client`, `card-to-check`, `lookup`, `preflight`, `visibility-check`, `client-test-recorder`, `dapty-capture`, `dapty-check` | Launch on the E2E policy build with `aptyClientRecord: "optional"` (`launchWithClientRecord`). Assertions unchanged, so the D-TESTS migration of `visibility-check` "Could not reach the Apty Client: No Apty Client extension ID is saved." was not needed for WP3 |
 | `tooling/e2e/{dapty-cdn,intake,live-checklist,replay-source,rule-eval}.e2e.test.mjs` and `browser-runtime` `case-replay.test.ts` (WP8) | The fake content host also serves the application's `application-locales.json` (one enabled language), as every published application has: without it the player stops, and WP8's Load group says so. Assertions unchanged |
+| `browser-runtime` `step-play-5x.test.ts` (WP8 part 5, changed in part 7) | The expected row lists gain the screen-token row (ST5-08) that part 7 adds for W5-43; the other rows and their order are unchanged |
 | `browser-runtime` `steps-5x.test.ts` "leaves the start to the page…" (WP8 part 1, changed in part 4) | Its entry point gets an `entryPointRuleId` (not decided on the page): with none, the player treats the rule as passing (W5-40), which part 4 now mirrors. The assertion (the start is left to the page) is unchanged |
 | `browser-runtime` `responder.test.ts` "streams the context row…" (WP7, changed in WP8) | Its stub `filesOf` reads its two files on the first call only: the content check now loads a second time (WP8's Load files). The expected rows are unchanged |
 | `tooling/e2e/ui.e2e.test.mjs` (WP3, found in WP6's full run) | Launches with `aptyClientRecord: "optional"` (`launchWithClientRecord`): its Connections tests read the Client's status. Assertions unchanged |
@@ -643,8 +649,11 @@ S-AUTO or S-LAUNCH, or S-LAUNCH for a pasted Apty link.
    language, but the player falls back to English: a blank "fr" message
    with an English one is not a drop (W5-17, W5-18). Changing CNV-05's
    output changes its existing tests: owner approval (D-TESTS) first.
-2. The element probe's screen token and container score (W5-43), now "?"
-   (ST5-07): a page-probe change in `element-probe.ts`.
+2. ~~Screen token~~ decided from the files (ST5-08): no captured token or
+   no token function passes; both present stays "?", since matching needs
+   the customer's function (O-4). The container score (ST5-07, "?") needs
+   the element-identification library's scoring ported to the probe
+   (`element-probe.ts`).
 3. Root files (B2's root scope in the catalogue): `locales/{code}.json`
    (W5-07's second half) and `themes/default-themes.json` (G5-06 now "?"
    when the theme is not in `theme.json`).

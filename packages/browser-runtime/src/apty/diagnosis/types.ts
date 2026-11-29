@@ -231,7 +231,8 @@ export type RuleId =
   | "ST5-06"
   | "ST5-07"
   | "LI5-01"
-  | "LI5-02";
+  | "LI5-02"
+  | "ST5-08";
 
 export type GateId =
   | "data"
@@ -284,7 +285,8 @@ export type GateId =
   | "step-split"
   | "step-element-conditions"
   | "list-name"
-  | "list-label";
+  | "list-label"
+  | "step-screen-token";
 
 export type GateStatus = "pass" | "fail" | "unknown" | "info";
 
@@ -504,7 +506,10 @@ export type GateReason =
   | "stepSplit"
   | "stepElementConditions"
   | "listTextMissing"
-  | "listUnderLabel";
+  | "listUnderLabel"
+  | "stepScreenToken"
+  | "stepScreenUnguarded"
+  | "stepContainerScore";
 
 export type NextCheck =
   | "fixConnection"

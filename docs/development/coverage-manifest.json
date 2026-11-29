@@ -8419,7 +8419,7 @@
       "decidedBy": "P",
       "group": "Element",
       "status": "corrected",
-      "ruleIds": ["ST5-07"],
+      "ruleIds": ["ST5-07", "ST5-08"],
       "ranges": [
         {
           "repo": "apty-dap",

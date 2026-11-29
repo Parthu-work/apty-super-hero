@@ -2094,7 +2094,8 @@
       "step-split": "Step split",
       "step-element-conditions": "Element conditions",
       "list-name": "Name in this language",
-      "list-label": "Label"
+      "list-label": "Label",
+      "step-screen-token": "Screen token"
     },
     "gateStatus": {
       "pass": "Passed",
@@ -2318,7 +2319,10 @@
       "stepSplit": "Step {{step}} branches on the rule “{{rule}}”",
       "stepElementConditions": "? The screen token and the container score (at least 0.75) are not measured",
       "listTextMissing": "✗ “{{name}}” has no name in “{{language}}” or English",
-      "listUnderLabel": "“{{name}}” is under the label {{labels}}, not in the main list"
+      "listUnderLabel": "“{{name}}” is under the label {{labels}}, not in the main list",
+      "stepScreenToken": "? Step {{step}}'s element must be on its captured screen; the application's token function is not run",
+      "stepScreenUnguarded": "Step {{step}}'s element is not tied to a screen",
+      "stepContainerScore": "? The container score (at least 0.75) is not measured"
     },
     "rule": {
       "CNV-09": {

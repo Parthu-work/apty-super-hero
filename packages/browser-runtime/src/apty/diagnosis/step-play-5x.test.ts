@@ -116,6 +116,7 @@ describe("stepPlayGates", () => {
       ["step-advance", "info"],
       ["step-frames", "unknown"],
       ["step-split", "info"],
+      ["step-screen-token", "pass"],
       ["step-element-conditions", "unknown"],
     ]);
     expect(gates[3]?.detail).toMatch(
@@ -160,6 +161,7 @@ describe("withStepPlay5x", () => {
       "steps",
       "step-timing",
       "step-advance",
+      "step-screen-token",
       "step-element-conditions",
     ]);
   });
@@ -167,5 +169,45 @@ describe("withStepPlay5x", () => {
   it("leaves a result alone without a workflow it can resolve", () => {
     expect(withStepPlay5x(base, evidence([]), undefined, 1)).toBe(base);
     expect(withStepPlay5x(base, evidence([]), "Unknown flow", 1)).toBe(base);
+  });
+
+  it("decides the screen token without running the customer's function", () => {
+    const tokenOf = (screenToken?: string, fn?: string) =>
+      stepPlayGates(
+        {
+          ...evidence([
+            {
+              order: 1,
+              element: { selection: screenToken ? { screenToken } : {} },
+            },
+          ]),
+          files: {
+            ...evidence([
+              {
+                order: 1,
+                element: { selection: screenToken ? { screenToken } : {} },
+              },
+            ]).files,
+            "app-data.json": {
+              name: "app-data.json",
+              status: "ok",
+              json: {
+                config: { domConfig: fn ? { screenTokenFunction: fn } : {} },
+              },
+            },
+          },
+        },
+        WORKFLOW,
+        1,
+      ).find((g) => g.id === "step-screen-token");
+    expect(tokenOf()).toMatchObject({
+      status: "pass",
+      reason: "stepScreenUnguarded",
+    });
+    expect(tokenOf("t-1")).toMatchObject({ status: "pass" });
+    expect(tokenOf("t-1", "return location.pathname")).toMatchObject({
+      status: "unknown",
+      reason: "stepScreenToken",
+    });
   });
 });

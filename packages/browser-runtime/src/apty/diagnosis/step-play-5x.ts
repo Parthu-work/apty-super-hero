@@ -18,8 +18,12 @@
  *   never true goes to `order + 1` (W5-51);
  * - frames: each `iframePath` level must match a ready, rendered iframe
  *   (`utilities/src/dom/filter-iframe-tool-items.ts:35-102`);
- * - the element also passes the screen token and a container score of at
- *   least 0.75, which this check does not measure (W5-43).
+ * - the element must be on its captured screen when both the element has a
+ *   `screenToken` and the application a `screenTokenFunction`
+ *   (`element-identification/src/scope.ts:125-141`), a customer function
+ *   the Agent never runs; and its containers must score at least 0.75
+ *   (`tool-items-schema/src/mappers/application.mapper.ts:26-33`), which
+ *   this check does not measure (W5-43).
  */
 import {
   fileOf,
@@ -156,13 +160,39 @@ export function stepPlayGates(
     );
   }
 
+  const selection = element?.selection as Rec | undefined;
+  const screenToken = text(selection?.screenToken);
+  const tokenFunction = text(
+    (config?.domConfig as Rec | undefined)?.screenTokenFunction,
+  );
+  gates.push(
+    screenToken && tokenFunction
+      ? gate(
+          "step-screen-token",
+          "unknown",
+          "ST5-08",
+          "stepScreenToken",
+          `Step ${stepOrder}'s element was captured on a screen the application tells apart: the application's own screen-token function must give the same token on this page, or the step does not attach. The Agent does not run the customer's function.`,
+          { step: stepOrder ?? "?" },
+        )
+      : gate(
+          "step-screen-token",
+          "pass",
+          "ST5-08",
+          "stepScreenUnguarded",
+          screenToken
+            ? "The application has no screen-token function, so the element's captured screen is not checked."
+            : "The element has no captured screen token, so any screen can show it.",
+          { step: stepOrder ?? "?" },
+        ),
+  );
   gates.push(
     gate(
       "step-element-conditions",
       "unknown",
       "ST5-07",
-      "stepElementConditions",
-      "The player also requires the application's screen token, and that the element's container scores at least 0.75 against the recorded one; this check does not measure them.",
+      "stepContainerScore",
+      "The player also requires that the element's containers score at least 0.75 against the recorded ones; this check does not measure it.",
     ),
   );
   return gates;
