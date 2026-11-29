@@ -27,7 +27,7 @@ describe("runCaseAskDapty", () => {
       label: "Ask Dapty asked: gave up",
       cardsGateOpen: true,
     });
-    expect(ask).toHaveBeenCalledWith("5.x", "workflow not starting");
+    expect(ask).toHaveBeenCalledWith("5.x", "Apty 5.x: workflow not starting");
     expect(rows.map((r) => [r.label, r.pending ?? false])).toEqual([
       ["Ask Dapty: asking…", true],
       ["Ask Dapty asked: gave up", false],
@@ -70,5 +70,27 @@ describe("asksDaptyFor", () => {
     expect(asksDaptyFor(["S-AUTO"])).toBe(true);
     expect(asksDaptyFor(["S-WIDGET"])).toBe(false);
     expect(asksDaptyFor([])).toBe(false);
+  });
+});
+
+describe("one KB application for both versions (D-KB)", () => {
+  it("names the case's version in the question and on the guidance", async () => {
+    const ask = vi.fn(
+      async (): Promise<AskDaptyOutcome> => ({
+        kind: "kb_answer",
+        route: "stream",
+        reply: "Clear hide in widget on the flow.",
+      }),
+    );
+    const summary = await runCaseAskDapty({
+      question: "flow not in the widget",
+      version: "4.x",
+      when: "parallel",
+      checks: new Promise(() => {}),
+      ask,
+      push: () => {},
+    });
+    expect(ask).toHaveBeenCalledWith("4.x", "Apty 4.x: flow not in the widget");
+    expect(summary?.guidance?.title).toBe("Ask Dapty guidance · KB · Apty 4.x");
   });
 });

@@ -1356,10 +1356,10 @@ describe("the live checklist (SE flow WP7)", () => {
       );
       expect(askDaptyOf).toHaveBeenCalledWith(
         "5.x",
-        "workflow Create a lead is missing from the widget",
+        "Apty 5.x: workflow Create a lead is missing from the widget",
       );
       expect(result.askDapty?.guidance).toEqual({
-        title: "Ask Dapty guidance · KB",
+        title: "Ask Dapty guidance · KB · Apty 5.x",
         text: "Open the tab [1].",
       });
       expect(final.transcript).not.toContain("Open the tab");

@@ -55,6 +55,10 @@ export interface CaseAskDaptyInput {
   push: (row: ChecklistRow) => void;
 }
 
+/** The question as Ask Dapty gets it: prefixed with the case's version (D-KB). */
+export const versionedQuestion = (version: AptyVersion, question: string) =>
+  `Apty ${version}: ${question}`;
+
 export async function runCaseAskDapty({
   question,
   version,
@@ -67,7 +71,9 @@ export async function runCaseAskDapty({
   let outcome: AskDaptyOutcome;
   if (version) {
     push(askDaptyPendingRow(version));
-    outcome = await ask(version, question).catch(
+    // D-KB: one KB application holds both versions' documents, so retrieval
+    // cannot pick the version; the question names it instead.
+    outcome = await ask(version, versionedQuestion(version, question)).catch(
       (): AskDaptyOutcome => ({
         kind: "error",
         route: "stream",
@@ -79,7 +85,11 @@ export async function runCaseAskDapty({
   }
   const row = askDaptyRow(outcome, version ?? "unknown");
   push(row);
-  const guidance = askDaptyGuidance(outcome);
+  const found = askDaptyGuidance(outcome);
+  const guidance =
+    found && version
+      ? { ...found, title: `${found.title} · Apty ${version}` }
+      : found;
   return {
     kind: outcome.kind,
     label: row.label,

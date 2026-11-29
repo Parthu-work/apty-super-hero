@@ -914,6 +914,39 @@ From the review of `73aaa2b` before it was pushed:
   Model A (`modelA`) and content hosts outside Apty's domains
   (`aptyContentOrigins`) need a policy.
 
+- **Ask Dapty for hand testing (D-KB).** The policy must be keyed to the
+  unpacked build's ID, which the manifest's `key` fixes:
+  `bpiondflhhdplemamgggcdajclmoeple` (check it in `chrome://extensions`).
+  Do not import `pnpm policy:generate`'s files for this: they also
+  force-install the extension from the store. Set only the `askDapty` keys:
+  - **Windows** (Command Prompt as administrator; per user, use `HKCU`):
+
+    ```
+    set K=HKLM\Software\Policies\Google\Chrome\3rdparty\extensions\bpiondflhhdplemamgggcdajclmoeple\policy\askDapty
+    reg add "%K%" /v aiBackendURL /t REG_SZ /d https://api.app.apty.ai /f
+    reg add "%K%" /v kbTenantId /t REG_SZ /d 019d6cf3-17f2-7455-826e-2d7eec6dbec7 /f
+    reg add "%K%" /v envId /t REG_SZ /d 019d6cf4-ad1a-757d-8079-b84b8921662b /f
+    reg add "%K%" /v applicationType /t REG_SZ /d GENERIC /f
+    reg add "%K%\kbApplicationIds" /v 4.x /t REG_SZ /d 019d6cf4-ad14-74b9-987d-8516bbe8b5e9 /f
+    reg add "%K%\kbApplicationIds" /v 5.x /t REG_SZ /d 019d6cf4-ad14-74b9-987d-8516bbe8b5e9 /f
+    ```
+
+    (An object is a subkey with one value per field, `docs/security/ORG_POLICY.md`.)
+  - **macOS** (Terminal; Chrome reads the managed-preferences domain
+    `com.google.Chrome.extensions.<extension-id>`):
+
+    ```
+    sudo defaults write "/Library/Managed Preferences/com.google.Chrome.extensions.bpiondflhhdplemamgggcdajclmoeple" askDapty '<dict><key>aiBackendURL</key><string>https://api.app.apty.ai</string><key>kbTenantId</key><string>019d6cf3-17f2-7455-826e-2d7eec6dbec7</string><key>envId</key><string>019d6cf4-ad1a-757d-8079-b84b8921662b</string><key>applicationType</key><string>GENERIC</string><key>kbApplicationIds</key><dict><key>4.x</key><string>019d6cf4-ad14-74b9-987d-8516bbe8b5e9</string><key>5.x</key><string>019d6cf4-ad14-74b9-987d-8516bbe8b5e9</string></dict></dict>'
+    ```
+
+    On a Mac not enrolled in MDM, macOS can drop or ignore this file; if
+    `chrome://policy` does not list it, install a configuration profile with
+    that payload instead (System Settings → Privacy & Security → Profiles).
+  - Then open `chrome://policy`, click **Reload policies**, and check that
+    the extension's `askDapty` is listed with no error. Remove it with
+    `reg delete "%K%" /f` or
+    `sudo defaults delete "/Library/Managed Preferences/com.google.Chrome.extensions.bpiondflhhdplemamgggcdajclmoeple"`.
+
 ## 3. Fail-then-pass proofs
 
 ### A1 + A2
@@ -1003,6 +1036,21 @@ Every default in master §5 and AUDIT-CORRECTIONS §E, with:
   release containing `a2d73e67` (step wait time, §F2) is unknown: those
   rows stay `candidate` and show both values.
 - D-KB: not yet. `askDapty` stays absent and no Ask Dapty call is made.
+- D-KB (2026-11-29, supersedes "not yet"): KB tenant
+  `019d6cf3-17f2-7455-826e-2d7eec6dbec7`, ai-service
+  `https://api.app.apty.ai`; **both versions** use the 5.x KB application
+  `019d6cf4-ad14-74b9-987d-8516bbe8b5e9`, environment
+  `019d6cf4-ad1a-757d-8079-b84b8921662b`, `applicationType` GENERIC, which
+  holds the 4.x and the 5.x documents. **Limitation:** retrieval cannot
+  separate the versions, so the question sent is prefixed with the case's
+  version (`versionedQuestion`: "Apty 4.x: …" / "Apty 5.x: …", after
+  masking) and the guidance title names it ("Ask Dapty guidance · KB ·
+  Apty 4.x"); a 4.x answer can still cite 5.x documents, and the label is
+  the SE's cue to check. Test: `ask-dapty/case.test.ts` "names the case's
+  version in the question and on the guidance". Migrated (the requested
+  change): the question and title assertions in `case.test.ts`,
+  `responder.test.ts` and `ask-dapty.e2e` (`request.body.message`). E2E
+  ask-dapty 7/7, ask-ai 4/4.
 - D-TESTS (2026-11-28, after WP3): the owner approved the WP3 assertion
   changes in §6 (`dapty-cdn` ×2, `first-run`, `preflight`, the
   `apty-cdn-source` 4.x unit test).
@@ -1283,8 +1331,10 @@ W5-40, W5-43…46, W5-49…51, W5-66, W5-67, K5-07).
 through the pre-push preflight and its affected E2E files. Done: WP8–WP12,
 Copy for support, the root catalogue (B2), WP17 part 1 (D-16, D-41, C-1;
 A4 and D-28 from WP9), WP17 part 2 (C-8, C-9), and D-01 / SCR-13 as a
-candidate under the owner's rule (see "D-01 / SCR-13"). Sessions A and B
-are final and fully merged.
+candidate under the owner's rule (see "D-01 / SCR-13"), and D-KB (Ask
+Dapty settings for hand testing, version-prefixed question and labelled
+guidance; §4 and "Testing by hand"). Sessions A and B are final and fully
+merged. The owner's next item is step 1 below (read `segment-js.js`).
 
 **Next, in order** (commit and push each; run the affected E2E files
 before each push, including `visibility-check` for any 5.x Load change):

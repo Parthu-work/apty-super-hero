@@ -340,7 +340,7 @@ describe("Ask Dapty beside a workflow case, against a fake ai-service", () => {
         "envId",
         "message",
       ]);
-      assert.equal(request.body.message, QUESTION);
+      assert.equal(request.body.message, `Apty 5.x: ${QUESTION}`);
       assert.deepEqual(request.body.context, []);
     }
   });
