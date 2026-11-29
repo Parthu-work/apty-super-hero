@@ -18,6 +18,8 @@ const FAMILY_LAYER: Record<RuleFamily, KbLayer> = {
   SEL: 2,
   DOM: 2,
   DAP: 1,
+  // What the player drops when it parses the published files: data, not a setting.
+  SCH: 3,
 };
 
 const RULE_LAYER: Partial<Record<RuleId, KbLayer>> = {

@@ -32,6 +32,13 @@ import {
   texts,
 } from "./pack-kit.js";
 import {
+  droppedItemCause,
+  droppedRuleCause,
+  droppedSegments,
+  keptRows,
+  rejectedFileCause,
+} from "./schema-causes.js";
+import {
   type Cause,
   type ClientEvidence,
   type ContentKind,
@@ -178,9 +185,15 @@ function scan(
   gates: GateResult[],
 ) {
   const spec = KINDS[draft.kind];
+  const kindFile = fileOf(draft.evidence, spec.file);
   const rows: ScanRow[] = items.map((item) => {
     const sourceId = text(item.sourceId) ?? "";
     const blockers: ScanRow["blockers"] = [];
+    if (
+      droppedItemCause(kindFile, item, spec.label, labelOf(item), CARD_PAGE_ID)
+    ) {
+      blockers.push("dropped");
+    }
     if (item.hideFromWidget === true) blockers.push("hidden");
     if (namesOf(item).length === 0) blockers.push("no-name");
     const linked = (segments ?? []).filter((s) =>
@@ -658,6 +671,55 @@ function visibilityGate(item: Rec, rules: Rec[] | undefined): GateResult {
 }
 
 /**
+ * What the player drops of the files (SE flow WP4): an item or rule it
+ * skips or a file it reads as empty fail the row; a dropped segment that
+ * listed the item only changes who sees it.
+ */
+function schemaGate(
+  causes: Cause[],
+  unlimited: ReturnType<typeof droppedSegments> = [],
+  name = "",
+): GateResult {
+  const first = causes[0];
+  if (first) {
+    const reason: GateReason =
+      first.ruleId === "SCH-02"
+        ? "fileRejected"
+        : first.ruleId === "SCH-04"
+          ? "ruleDropped"
+          : "itemDropped";
+    return gate(
+      "schema",
+      "fail",
+      first.ruleId,
+      reason,
+      causes.map((c) => c.summary).join(" "),
+      first.params,
+      causes.flatMap((c) => c.evidence),
+    );
+  }
+  const segment = unlimited[0] as (typeof unlimited)[number];
+  return gate(
+    "schema",
+    "info",
+    "SCH-03",
+    "segmentDropped",
+    `The player dropped segment "${segment.name}" (segment.json item ${segment.index + 1}: ${segment.field} ${segment.reason}), so it does not limit who sees "${name}".`,
+    {
+      segment: segment.name,
+      item: segment.index + 1,
+      field: segment.field,
+      reason: segment.reason,
+      name,
+    },
+    unlimited.map(
+      (s) =>
+        `segment.json item ${s.index + 1} "${s.name}": ${s.field} ${s.reason}`,
+    ),
+  );
+}
+
+/**
  * Runs the pack on what the loader read. With no query, every item of the
  * kind is scanned for the blockers the files show; with one, the item is
  * resolved by sourceId, exact name, then partial name.
@@ -714,10 +776,20 @@ export function diagnoseContentNotVisible(
 
   const items = records(kindFile.json);
   const segmentFile = fileOf(evidence, "segment.json");
+  // The rows the player keeps: a row it drops neither limits nor shows anything (SE flow WP4).
   const segments =
-    segmentFile.status === "ok" ? records(segmentFile.json) : undefined;
+    segmentFile.status === "ok" ? keptRows(segmentFile) : undefined;
   const ruleFile = fileOf(evidence, "rule.json");
-  const rules = ruleFile.status === "ok" ? records(ruleFile.json) : undefined;
+  const rules = ruleFile.status === "ok" ? keptRows(ruleFile) : undefined;
+  const rejected = [
+    kindFile,
+    fileOf(evidence, "app-urls.json"),
+    fileOf(evidence, "app-data.json"),
+    segmentFile,
+    ruleFile,
+  ]
+    .map((file) => rejectedFileCause(file, CARD_PAGE_ID))
+    .filter((c): c is Cause => c !== undefined);
 
   const gates: GateResult[] = [
     gate(
@@ -734,6 +806,7 @@ export function diagnoseContentNotVisible(
     ),
     environmentGate(evidence),
   ];
+  if (rejected.length > 0) gates.push(schemaGate(rejected));
 
   if (!draft.query) return scan(draft, items, segments, gates);
 
@@ -787,6 +860,13 @@ export function diagnoseContentNotVisible(
 
   const flags = flagCauses(kind, item);
   causes.push(...flags);
+  const schema = [
+    droppedItemCause(kindFile, item, spec.label, label, CARD_PAGE_ID),
+    droppedRuleCause(ruleFile, item, label, CARD_PAGE_ID),
+    ...rejected,
+  ].filter((c): c is Cause => c !== undefined);
+  causes.push(...schema);
+  const unlimited = droppedSegments(segmentFile, sourceId, spec.segmentField);
   gates.push(
     flags.length > 0
       ? gate(
@@ -827,6 +907,10 @@ export function diagnoseContentNotVisible(
   gates.push(widgetGate(draft, segments ?? [], segment.usable));
 
   gates.push(visibilityGate(item, rules));
+  const schemaFound = schema.filter((c) => !rejected.includes(c));
+  if (schemaFound.length > 0 || unlimited.length > 0) {
+    gates.push(schemaGate(schemaFound, unlimited, label));
+  }
 
   const open = gates.some((g) => g.status === "unknown");
   const verdict: Verdict =

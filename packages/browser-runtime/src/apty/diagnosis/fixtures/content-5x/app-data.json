@@ -13,7 +13,15 @@
           "05000000-0000-7000-8000-000000000001",
           "05000000-0000-7000-8000-000000000002"
         ]
-      }
+      },
+      "enableUserProfile": false,
+      "userProfileURL": null,
+      "selfHostedDeploymentURL": null,
+      "clientVersion": null,
+      "enableWidget": true,
+      "visibilityRuleId": null,
+      "visibilityRuleAction": null,
+      "urls": ["https://crm.example.com/"]
     },
     {
       "id": "0e000000-0000-7000-8000-000000000002",
@@ -25,7 +33,15 @@
           "05000000-0000-7000-8000-000000000001",
           "05000000-0000-7000-8000-000000000002"
         ]
-      }
+      },
+      "enableUserProfile": false,
+      "userProfileURL": null,
+      "selfHostedDeploymentURL": null,
+      "clientVersion": null,
+      "enableWidget": true,
+      "visibilityRuleId": null,
+      "visibilityRuleAction": null,
+      "urls": ["https://uat.crm.example.com/"]
     }
   ],
   "config": {
@@ -45,5 +61,11 @@
   "createdAt": "2026-09-01T10:00:00.000Z",
   "updatedAt": "2026-09-15T10:00:00.000Z",
   "createdBy": "Content Author",
-  "updatedBy": "Content Author"
+  "updatedBy": "Content Author",
+  "logoUrl": null,
+  "crossOriginURLs": null,
+  "extensionManifestURLs": null,
+  "processGroups": [],
+  "baselineJourneys": [],
+  "defaultThemeId": "0f100000-0000-7000-8000-000000000001"
 }

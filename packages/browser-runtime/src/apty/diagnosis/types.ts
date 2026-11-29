@@ -4,7 +4,7 @@
  * the transcript, and rule IDs plus parameters for the card to localize.
  */
 
-import type { RegexOutcome } from "@apty/agent-core";
+import type { ItemDrop, MirrorFault, RegexOutcome } from "@apty/agent-core";
 import type { DaptyEvidenceSummary } from "./dapty-evidence.js";
 
 export type ContentKind =
@@ -80,6 +80,12 @@ export interface LoadedFile {
   json?: unknown;
   /** The deny-list entry, the Client's reason for a missing body, or a request error. */
   detail?: string;
+  /** Items the player drops when it parses the file, the rest kept (SE flow WP4). */
+  dropped?: ItemDrop[];
+  /** Why the player reads the whole file as empty. */
+  wholeFileRejected?: MirrorFault & { index?: number };
+  /** A part of the file that falls back to the player's defaults. */
+  defaulted?: MirrorFault;
 }
 
 export interface ClientEvidence {
@@ -183,7 +189,11 @@ export type RuleId =
   | "DAP-03"
   | "DAP-04"
   | "DAP-05"
-  | "DAP-06";
+  | "DAP-06"
+  | "SCH-01"
+  | "SCH-02"
+  | "SCH-03"
+  | "SCH-04";
 
 export type GateId =
   | "data"
@@ -216,12 +226,17 @@ export type GateId =
   | "chat-call"
   | "chat-origin"
   | "chat-answer"
-  | "chat-suggestions";
+  | "chat-suggestions"
+  | "schema";
 
 export type GateStatus = "pass" | "fail" | "unknown" | "info";
 
 export type GateReason =
   | "filesRead"
+  | "itemDropped"
+  | "fileRejected"
+  | "segmentDropped"
+  | "ruleDropped"
   | "appUrlsFailed4x"
   | "envRegexInvalid4x"
   | "playerOff4x"
@@ -512,7 +527,7 @@ export interface Verdict {
 export interface ScanRow {
   name: string;
   sourceId: string;
-  blockers: Array<"hidden" | "no-name" | "inactive-segments">;
+  blockers: Array<"hidden" | "no-name" | "inactive-segments" | "dropped">;
 }
 
 /** What a click on one of Dapty's suggestions would do, by the files. */

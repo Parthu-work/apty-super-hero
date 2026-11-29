@@ -2038,6 +2038,7 @@
       "noDataBare": "暂无数据。"
     },
     "gate": {
+      "schema": "播放器丢弃的内容",
       "data": "已读取的文件",
       "version": "Apty 版本",
       "environment": "环境",
@@ -2078,6 +2079,10 @@
     },
     "reason": {
       "filesRead": "已读取 {{file}}，共 {{count}} 条",
+      "itemDropped": "被播放器丢弃：{{kind}}“{{name}}”的 {{field}} {{reason}}（{{file}} 第 {{item}} 项）",
+      "fileRejected": "被播放器拒绝：{{file}} 的 {{field}} {{reason}}，因此 {{means}}",
+      "segmentDropped": "播放器丢弃了分段“{{segment}}”（segment.json 第 {{item}} 项：{{field}} {{reason}}），因此它不再限制谁能看到“{{name}}”",
+      "ruleDropped": "播放器丢弃了可见性规则“{{rule}}”（rule.json 第 {{item}} 项：{{field}} {{reason}}），因此“{{name}}”被隐藏",
       "clientUnreachable": "无法连接 Apty Client：{{failureText}}",
       "aptyDataUnread": "无法读取 Apty 已发布的文件：{{failureText}}",
       "notObserved": "Apty Client 没有报告加载 {{file}}",
@@ -2243,6 +2248,22 @@
       "ruleDecides4x": "规则 {{rule}} 在浏览器中决定是否显示“{{name}}”"
     },
     "rule": {
+      "SCH-01": {
+        "summary": "被播放器丢弃：{{kind}}“{{name}}”的 {{field}} {{reason}}（{{file}} 第 {{item}} 项），因此播放器跳过它。",
+        "fix": "在 Studio 中更正此字段并重新发布。"
+      },
+      "SCH-02": {
+        "summary": "被播放器拒绝：{{file}} 的 {{field}} {{reason}}，因此 {{means}}。",
+        "fix": "在 Studio 或 Admin 中更正并重新发布。"
+      },
+      "SCH-03": {
+        "summary": "播放器丢弃了分段“{{segment}}”，因此它不再限制谁能看到“{{name}}”。",
+        "fix": "在 Studio 中打开该分段，保存并重新发布。"
+      },
+      "SCH-04": {
+        "summary": "播放器丢弃了可见性规则“{{rule}}”（{{field}} {{reason}}），因此“{{name}}”被隐藏。",
+        "fix": "在 Studio 中打开该规则，保存并重新发布。"
+      },
       "CNV-02": {
         "summary": "此环境中没有发布名为“{{name}}”的{{kind}}。",
         "fix": "将其发布到用户所在的环境，或提供准确的名称或 sourceId。"
@@ -2543,6 +2564,7 @@
       "player-filters-4x": "4.x 播放器自身的筛选：小组件登录、流程的时间安排和标签、无内容时隐藏小组件，以及顶层窗口以外的框架"
     },
     "blocker": {
+      "dropped": "被播放器丢弃",
       "hidden": "在小组件中隐藏",
       "no-name": "没有名称",
       "inactive-segments": "仅在已关闭的分段中"

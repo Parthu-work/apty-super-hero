@@ -16,7 +16,8 @@ Branch `claude/blissful-cannon-g8o8bz`, started from
 | WP1 part 2 | `6687141` | `docs/development/coverage-manifest.json` (218 conditions, 768 cited ranges, hashed); `audit:apty-coverage`, `audit:apty-drift` |
 | WP2 | `7364feb`, `88d2bf3`, `7eb4589` | Version adapters (4.x and 5.x), 4.x replay, page probes for both versions and modes, the 5.x player-version reader (WP17 C-1) feeding WNV-07; review fixes (page patterns wildcard-only, no tenant RegExp run, the owner's version order) |
 | WP2 follow-up | `5a727fe` | Tenant and page RegExps run only in the regex worker, 50 ms per match (owner decision); 4.x regex environment matching runs again, asking for IDs only on a timeout or no worker |
-| Security review fixes | (this commit) | The review of `90aee68`..`5a727fe` (2026-11-29): no tenant or page pattern runs as a RegExp outside the worker any more; `.`/`..` refused as path IDs |
+| Security review fixes | `abf1b7f` | The review of `90aee68`..`5a727fe` (2026-11-29): no tenant or page pattern runs as a RegExp outside the worker any more; `.`/`..` refused as path IDs |
+| WP4 | (this commit) | Schema-drop mirrors (agent-core `apty/schema-mirror`), marked on every loaded file; SCH-01…SCH-04 rows in the content and element checks; parity table in `docs/development/schema-mirror-parity.md` |
 | WP3 | `90aee68` | The Apty Client is off by default (`aptyClientRecord`); the probed-CDN path and stored chats run on the case's replay; `inspect_extension_network` answers from `fetch_apty_file`; first-run, Options, Preflight and the settings card follow |
 
 ## 2. Test output
@@ -169,6 +170,22 @@ it was rerun by hand on the two commits. Findings and fixes:
   gate; `fileNameOf` cannot reach another path or host; the runner's
   timeout, restart and answer IDs.
 
+### WP4
+
+- `npm run preflight`: green.
+- agent-core: 37 mirror tests (each listed 5.x cause, the step-file and
+  whole-file rules, segment, rule, app-urls, content-config, user file,
+  the 4.x faults). browser-runtime: the loader marking (both versions,
+  unknown version untouched), and each row: a dropped workflow with its
+  field and item, the whole-item drop after CNV-05, a dropped rule hiding
+  its items, a dropped segment no longer limiting who sees one, app-urls
+  read as empty, the scan's "dropped" blocker, a rejected step file in the
+  element check ("…step 3 has advanceOn empty…, so the workflow has no
+  steps and cannot start").
+- Parity table: `docs/development/schema-mirror-parity.md`, each check
+  with the Apty line it mirrors; the manifest's W5-04, W5-05, W5-15 and
+  W5-41 now carry SCH-01…04.
+
 ## 3. Fail-then-pass proofs
 
 ### A1 + A2
@@ -215,6 +232,11 @@ With the two gates disabled (the provider's `recordOff()` returning false,
 `createAptyFiles`' setting forced to `optional`), 7 of the new tests fail:
 the provider's two gate tests, three `apty-files` record-off tests and both
 Ask Dapty record-off tests. All pass with the gates.
+
+### WP4
+
+With the loader's marking turned off (`withSchemaDrops` returning the
+evidence as read), 9 of the new tests fail; all pass with it.
 
 ## 4. Owner decisions as answered (2026-11-28)
 
@@ -313,6 +335,16 @@ the Agent's own WP2 tests of the rule the decision replaced):
 
 Security review fixes: `widget-not-visible.test.ts`, `widget-not-visible-4x.test.ts`, `cards-4x.test.ts` and `url-patterns.test.ts` give the checks the regex worker's outcomes for the page, as the responder now adds them before a check (`withTestRegex`, worked out with the worker's own answer function). Assertions unchanged.
 
+WP4 (fixtures completed to the shapes the player reads; assertions unchanged):
+
+| File | Change |
+|---|---|
+| `fixtures/content-5x/rule.json` | Each rule gets `ruleContextPool: {elementPool: {}}`, which every published rule carries (`RuleWithContextPoolResponseSchema`); without it the player drops them all |
+| `fixtures/content-5x/app-data.json` | The fields `ApplicationResponseSchema` requires (`logoUrl`, `crossOriginURLs`, `extensionManifestURLs`, `processGroups`, `baselineJourneys`, `defaultThemeId`, and each environment's `urls`); without them the player reads the file as empty |
+| `fixtures/content-5x/workflow-0c…02.json` | Now the player's shape, a list of complete steps (`WorkflowStepResponseSchema`), instead of a list of `{sourceId, steps}`; the element check reads both shapes (it read only the wrapper, so a real step file gave no steps) |
+| `tooling/e2e/visibility-check.e2e.test.mjs` ("scans every workflow") | **Migrated under D-TESTS** (the approved assertion at `:215-224`): "2 of 9 have a blocker in the files" is now "3 of 9", because the player also drops "Update an account" for its empty feedback message; the scan row's "Dropped by the player" blocker is asserted too |
+| `fixtures/content-5x/workflow.json` | Unchanged: "Update an account"'s empty feedback message is intended (CNV-05) and is also a whole-item drop (SCH-01), which the new test asserts after CNV-05 |
+
 WP3 (the Client is off unless the policy says `optional`):
 
 | File | Change |
@@ -348,6 +380,13 @@ WP3 (the Client is off unless the policy says `optional`):
   extension pages (the side panel, where checks run). A check reached from
   the service worker alone (the MCP bridge) gets "unavailable" for a regex
   and asks for the IDs, as on a timeout.
+
+- WP4 mirrors the fields the player's schemas reject on, not every inner
+  shape (a step's element, CTAs and screenshot, app-data's `config`, a
+  rule's grammar, which is WP5's): a fault there is not named. Tooltip,
+  launcher, validation, announcement, checklist and knowledge files are
+  later work packages. The 4.x faults are marked on the files; their rows
+  come with the 4.x check groups (WP9).
 
 ## 8. Not run
 

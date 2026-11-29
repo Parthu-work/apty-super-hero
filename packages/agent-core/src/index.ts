@@ -28,6 +28,12 @@ export {
   WIDGET_DISPLAY_PER_ENVIRONMENT_FROM,
 } from "./apty/releases.js";
 export {
+  type Fault as MirrorFault,
+  type ItemDrop,
+  type MirrorOutcome,
+  mirrorFile,
+} from "./apty/schema-mirror/index.js";
+export {
   type AptyIds,
   type AptyVersionAdapter,
   adapterFor,

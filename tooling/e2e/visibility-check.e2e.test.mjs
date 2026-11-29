@@ -219,8 +219,11 @@ describe("visibility check, end to end", () => {
     });
     await card.waitFor({ timeout: 30_000 });
     await openVerdictDetails(card);
-    await card.getByText("2 of 9 have a blocker in the files").waitFor();
+    // D-TESTS migration (WP4): the player also drops "Update an account"
+    // (an empty feedback message), so 3 of 9, not 2 (PHASE-1-REVIEW §6).
+    await card.getByText("3 of 9 have a blocker in the files").waitFor();
     await card.getByText("Only in turned-off segments").waitFor();
+    await card.getByText("Dropped by the player").waitFor();
     assert.equal(model.requests.length, before);
     await panel.close();
     await app.close();

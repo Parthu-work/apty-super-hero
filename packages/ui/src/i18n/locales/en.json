@@ -2038,6 +2038,7 @@
       "noDataBare": "No data yet."
     },
     "gate": {
+      "schema": "What the player drops",
       "data": "Files read",
       "version": "Apty version",
       "environment": "Environment",
@@ -2078,6 +2079,10 @@
     },
     "reason": {
       "filesRead": "{{file}} read, {{count}} entries",
+      "itemDropped": "Dropped by the player: {{kind}} “{{name}}” has {{field}} {{reason}} ({{file}} item {{item}})",
+      "fileRejected": "Rejected by the player: {{file}} has {{field}} {{reason}}, so {{means}}",
+      "segmentDropped": "The player dropped segment “{{segment}}” (segment.json item {{item}}: {{field}} {{reason}}), so it does not limit who sees “{{name}}”",
+      "ruleDropped": "The player dropped the visibility rule “{{rule}}” (rule.json item {{item}}: {{field}} {{reason}}), so “{{name}}” is hidden",
       "clientUnreachable": "Could not reach the Apty Client: {{failureText}}",
       "aptyDataUnread": "Could not read Apty's published files: {{failureText}}",
       "notObserved": "The Apty Client did not report loading {{file}}",
@@ -2243,6 +2248,22 @@
       "ruleDecides4x": "Rule {{rule}} decides in the browser whether “{{name}}” is shown"
     },
     "rule": {
+      "SCH-01": {
+        "summary": "Dropped by the player: {{kind}} “{{name}}” has {{field}} {{reason}} ({{file}} item {{item}}), so the player skips it.",
+        "fix": "In Studio, correct this field and publish again."
+      },
+      "SCH-02": {
+        "summary": "Rejected by the player: {{file}} has {{field}} {{reason}}, so {{means}}.",
+        "fix": "Correct it in Studio or Admin and publish again."
+      },
+      "SCH-03": {
+        "summary": "The player dropped segment “{{segment}}”, so it does not limit who sees “{{name}}”.",
+        "fix": "In Studio, open the segment, save it, and publish again."
+      },
+      "SCH-04": {
+        "summary": "The player dropped the visibility rule “{{rule}}” ({{field}} {{reason}}), so “{{name}}” is hidden.",
+        "fix": "In Studio, open the rule, save it, and publish again."
+      },
       "CNV-02": {
         "summary": "No {{kind}} named “{{name}}” is published in this environment.",
         "fix": "Publish it to the environment the user is on, or give its exact name or sourceId."
@@ -2543,6 +2564,7 @@
       "player-filters-4x": "The 4.x player's own filters: widget sign-in, a flow's schedule and tags, a widget hidden when it has no content, and frames other than the top window"
     },
     "blocker": {
+      "dropped": "Dropped by the player",
       "hidden": "Hidden from the widget",
       "no-name": "No name",
       "inactive-segments": "Only in turned-off segments"

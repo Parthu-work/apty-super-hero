@@ -6952,7 +6952,7 @@
       "decidedBy": "F",
       "group": "Load",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCH-02"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -6992,7 +6992,7 @@
       "decidedBy": "F",
       "group": "Load",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCH-02"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -7300,7 +7300,7 @@
       "decidedBy": "F",
       "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCH-01", "SCH-03", "SCH-04"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -8343,7 +8343,7 @@
       "decidedBy": "F",
       "group": "Launch",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCH-02"],
       "ranges": [
         {
           "repo": "apty-dap",

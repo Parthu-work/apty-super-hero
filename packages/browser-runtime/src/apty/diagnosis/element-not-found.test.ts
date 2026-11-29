@@ -10,6 +10,7 @@ import {
 import tourSteps from "./fixtures/content-5x/workflow-0c000000-0000-7000-8000-000000000002.json";
 import type { Rec } from "./pack-kit.js";
 import { transcriptOf } from "./responder.js";
+import { withSchemaDrops } from "./schema-drops";
 
 const TOUR_FILE = "workflow-0c000000-0000-7000-8000-000000000002.json";
 
@@ -401,6 +402,34 @@ describe("diagnoseElementNotFound", () => {
         status: "candidates",
         nextCheck: "playWorkflow",
       });
+    });
+
+    it("says the workflow cannot start when the player rejects its step file (SE flow WP4)", async () => {
+      const evidence = withSteps();
+      const steps = structuredClone(tourSteps) as Array<
+        Record<string, unknown>
+      >;
+      (steps[2] as Record<string, unknown>).advanceOn = [];
+      evidence.files[TOUR_FILE] = {
+        ...evidence.files[TOUR_FILE],
+        json: steps,
+      } as never;
+      const run = probe({ "#tour-start": [top(test(1))] });
+
+      const result = await diagnoseElementNotFound(
+        withSchemaDrops(evidence),
+        { kind: "workflow", query: "Take a tour" },
+        run,
+      );
+
+      expect(result.verdict.status).toBe("cause_found");
+      expect(result.verdict.causes[0]).toMatchObject({
+        ruleId: "SCH-02",
+        params: { file: TOUR_FILE, field: "advanceOn", item: 3 },
+      });
+      expect(result.verdict.causes[0]?.summary).toBe(
+        `Rejected by the player: ${TOUR_FILE} step 3 has advanceOn empty (at least one option must be selected), so the workflow has no steps and cannot start.`,
+      );
     });
 
     it("reports steps that match nothing here as information unless the step is named", async () => {

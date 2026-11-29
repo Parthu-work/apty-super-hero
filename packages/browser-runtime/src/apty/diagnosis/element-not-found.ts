@@ -14,6 +14,7 @@
  * (apty-dap `element-identification/src/select.ts` `selectCSS`, Appendix A20
  * of the Ask Dapty brief), so it is "not checked here", not broken.
  */
+
 import type { StoredElementTarget } from "@apty/dom-snapshot";
 import { isValueDynamic } from "@apty/dom-snapshot";
 import type { ElementProbe, FrameProbe } from "../element-probe.js";
@@ -32,6 +33,7 @@ import {
   text,
   texts,
 } from "./pack-kit.js";
+import { rejectedFileCause } from "./schema-causes.js";
 import {
   type Cause,
   type ClientEvidence,
@@ -171,9 +173,16 @@ function partsOf(kind: ElementKind, item: Rec, stepFile?: unknown): Part[] {
     const roots = Array.isArray(stepFile)
       ? records(stepFile)
       : records([stepFile]);
-    return roots
-      .flatMap((r) => records(r.steps))
-      .map((step, i) => ({ part: "step", n: i + 1, element: step.element }));
+    // The player's step file is a list of steps (cdn-reader-api.ts:73-84);
+    // a list of workflows that each hold `steps` is read too.
+    const steps = roots.some((r) => Array.isArray(r.steps))
+      ? roots.flatMap((r) => records(r.steps))
+      : roots;
+    return steps.map((step, i) => ({
+      part: "step",
+      n: i + 1,
+      element: step.element,
+    }));
   }
   const own: Part = { part: "own", n: 1, element: item.element };
   if (kind !== "validation") return [own];
@@ -998,6 +1007,31 @@ export async function diagnoseElementNotFound(
         "candidates",
         "playWorkflow",
         gates,
+        { name },
+      );
+    }
+    const rejected = rejectedFileCause(file, CARD_STEP);
+    if (rejected) {
+      return finish(
+        q,
+        evidence,
+        [
+          ...gates,
+          gate(
+            "schema",
+            "fail",
+            "SCH-02",
+            "fileRejected",
+            rejected.summary,
+            rejected.params,
+            rejected.evidence,
+          ),
+        ],
+        {
+          status: "cause_found",
+          headline: rejected.summary,
+          causes: [rejected],
+        },
         { name },
       );
     }

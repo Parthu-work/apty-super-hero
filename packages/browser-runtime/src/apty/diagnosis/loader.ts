@@ -20,6 +20,7 @@ import type {
   AptyResourceList,
 } from "../types.js";
 import { quotedErrorText } from "./pack-kit.js";
+import { withSchemaDrops } from "./schema-drops.js";
 import type { ClientEvidence, LoadedFile } from "./types.js";
 
 export function connectionFailure(list: AptyResourceList): ClientEvidence {
@@ -213,7 +214,7 @@ export async function loadEvidenceFrom(
     }
     files[name] = chosen;
   }
-  return {
+  return withSchemaDrops({
     connection: { ok: true },
     observedNames: [
       ...new Set(list.resources.map((r) => resourceNameFor(r.url))),
@@ -221,5 +222,5 @@ export async function loadEvidenceFrom(
     files,
     envId: chosenScope.env,
     ...(environments > 1 ? { environments } : {}),
-  };
+  });
 }
