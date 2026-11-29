@@ -124,9 +124,17 @@ const frameOf = (data: string): AskDaptyFrame | null => {
 export async function* sseData(
   body: ReadableStream<Uint8Array>,
   maxBytes: number,
-  onChunk: () => void = () => {},
+  signal?: AbortSignal,
 ): AsyncGenerator<string> {
+  signal?.throwIfAborted();
   const reader = body.getReader();
+  // Node's fetch errors the body on abort only while it can still reach the
+  // Response through a WeakRef; once that is collected an abort would leave
+  // the read hanging, so the reader is cancelled here.
+  const onAbort = () => {
+    reader.cancel(signal?.reason).catch(() => undefined);
+  };
+  signal?.addEventListener("abort", onAbort, { once: true });
   const decoder = new TextDecoder();
   let buffer = "";
   let data: string[] = [];
@@ -134,10 +142,10 @@ export async function* sseData(
   try {
     for (;;) {
       const { done, value } = await reader.read();
+      signal?.throwIfAborted();
       if (done) return;
       bytes += value.byteLength;
       if (bytes > maxBytes) throw new TooLarge();
-      onChunk();
       buffer += decoder.decode(value, { stream: true });
       for (;;) {
         const end = buffer.search(/[\r\n]/);
@@ -158,6 +166,7 @@ export async function* sseData(
       }
     }
   } finally {
+    signal?.removeEventListener("abort", onAbort);
     reader.cancel().catch(() => undefined);
   }
 }
@@ -256,7 +265,11 @@ async function readStream(
       response.body?.cancel().catch(() => undefined);
       return { fallback: true };
     }
-    for await (const data of sseData(response.body, limits.maxBytes)) {
+    for await (const data of sseData(
+      response.body,
+      limits.maxBytes,
+      request.signal,
+    )) {
       const frame = frameOf(data);
       if (!frame) continue;
       idle.poke();

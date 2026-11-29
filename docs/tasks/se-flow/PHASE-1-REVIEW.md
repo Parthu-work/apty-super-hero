@@ -1190,6 +1190,7 @@ WP3 (the Client is off unless the policy says `optional`):
 | `tooling/e2e/{dapty-cdn,intake,live-checklist,replay-source,rule-eval}.e2e.test.mjs` and `browser-runtime` `case-replay.test.ts` (root catalogue) | The fake content host also serves `/locales/en.json`, the default language's player strings, as a published application has: without it the player stops, and LD5-03 now says so. Assertions unchanged |
 | `browser-runtime` `list-5x.test.ts` (A's WP8 part 6) | **Migrated to the player:** `"<p> </p>"` is a value (the player's `hasValue` only trims); a whitespace-only case is added |
 | `browser-runtime` `answer/runner.test.ts` (WP12 part 1) | Slots name `kbToModel` and the runner takes `promptFor(slot)`; assertions unchanged |
+| `browser-runtime` `ask-dapty/client.test.ts` (session A, flaky fix) | "stops when the case is closed" aborts once the stalled stream is open and after a forced garbage collection (was: a 50 ms timer); "ends a stream that goes quiet as a timeout" forces the same collection. Assertions unchanged |
 
 ## 7. Partial, and why
 
@@ -1498,8 +1499,32 @@ SCR-12 (the page CSP blocks what a script type needs, from
   with visibility-check, rule-eval, intake, live-checklist: 23/23. Manifest
   SCR-10/5x → SCR-10.
 
-**Next:** the flaky Ask Dapty test ("stops when the case is closed" in
-`ask-dapty/client.test.ts`): find the timing cause under the coverage run.
+### The flaky Ask Dapty test: an abort lost when the Response is collected
+
+- **Cause:** Node's fetch (undici) errors a response body on abort only
+  if a `WeakRef` to the `Response` still resolves. `readStream` stops
+  using `response` once the body is being read, so a garbage collection
+  (frequent in the coverage run) frees it. After that, neither the case's
+  abort nor the idle timer (both `request.abort()`) ends the read, which
+  hangs until the 30 s test timeout. The file took 30.9 s in the failing
+  run, past the test's 5 s idle limit, which fits.
+- **Fix:** `sseData` takes the request's signal and cancels its own reader
+  on abort, then throws the abort reason, so `reasonOf` still gives
+  `network` (closed) or `timeout` (idle). The unused `onChunk` parameter
+  is replaced.
+- **Proof:** with the test now forcing a GC once the stream is open, the
+  old client hangs both stall tests (30 s each); the fixed one passes
+  15/15 in 0.9 s, and the ask-dapty folder passed 31/31 in three coverage
+  runs. No rule, so no manifest `ruleIds`. Test change in §6.
+
+E2E: `ask-ai` and `visibility-check` pass. In `ask-dapty.e2e`, "identical
+… in all five runs" fails ("one request per file per case": 9 distinct of
+10), identically on the build without this fix. The fault predates this
+change: a content file is requested twice in one case (WP10), left for
+the integrator.
+
+**Next:** nothing left from the owner's list. Remaining Phase 1 work is in
+session C's hand-off below.
 
 ## Hand-off (session C, 2026-11-29; second budget end) — continue on `phase1-4x`
 

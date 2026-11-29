@@ -6,6 +6,8 @@ import {
   type ServerResponse,
 } from "node:http";
 import type { AddressInfo } from "node:net";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import {
   ASK_DAPTY_ERROR_REPLY,
   ASK_DAPTY_GIVE_UP_TEXT,
@@ -161,6 +163,18 @@ afterAll(() => {
   server.close();
 });
 
+/**
+ * Waits for the stalled stream to open, then collects garbage: Node's fetch
+ * reaches the Response from an abort only through a WeakRef, and a
+ * collection under load (the coverage run) is what once broke that link.
+ */
+async function openThenCollect() {
+  while (seen.length === 0) await new Promise((r) => setTimeout(r, 5));
+  await new Promise((r) => setTimeout(r, 50));
+  setFlagsFromString("--expose-gc");
+  (runInNewContext("gc") as () => void)();
+}
+
 const ask = (
   question = "why does my workflow not start for bob@example.com?",
 ) => askDapty(policy, "5.x", question, { redact: mask, limits: FAST });
@@ -208,7 +222,9 @@ describe("askDapty", () => {
 
   it("ends a stream that goes quiet as a timeout, without the one-shot route", async () => {
     mode = "stall";
-    expect(await ask()).toEqual({
+    const outcome = ask();
+    await openThenCollect();
+    expect(await outcome).toEqual({
       kind: "error",
       route: "stream",
       reason: "timeout",
@@ -254,7 +270,8 @@ describe("askDapty", () => {
       limits: { openMs: 5_000, idleMs: 5_000 },
       signal: controller.signal,
     });
-    setTimeout(() => controller.abort(), 50);
+    await openThenCollect();
+    controller.abort();
     expect(await outcome).toMatchObject({ kind: "error", reason: "network" });
   });
 });
