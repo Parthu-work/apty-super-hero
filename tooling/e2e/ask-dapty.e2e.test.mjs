@@ -1,0 +1,294 @@
+/**
+ * Ask Dapty beside a workflow case (SE flow WP11), against a fake ai-service
+ * that answers the widget chat stream the way the real one does. The same
+ * workflow symptom on the same published files runs four times: Ask Dapty
+ * answers from the KB, gives up, reports an error, and is not set up. The
+ * check's rows, causes and content requests must be identical in all four;
+ * only the Ask Dapty part differs (guidance, the KB card, or the row). No
+ * request to the ai-service carries a user ID, chat ID or cookie, and with
+ * no KB tenant in the policy none is made.
+ */
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { after, before, describe, it } from "node:test";
+import {
+  callToolThenReport,
+  launchBrowser,
+  openSidePanel,
+  openVerdictDetails,
+  ROOT,
+  sendChat,
+  startMockModel,
+  startPageServer,
+  startServer,
+} from "./harness.mjs";
+import { ensurePolicyBuild, setTestPolicy } from "./policy-build.mjs";
+
+const FIXTURES = join(
+  ROOT,
+  "packages/browser-runtime/src/apty/diagnosis/fixtures/content-5x",
+);
+const TENANT = "0f000000-0000-7000-8000-000000000000";
+const APP = "0a000000-0000-7000-8000-000000000001";
+const ENV = "0e000000-0000-7000-8000-000000000002";
+const KB_TENANT = "0b7c2a2e-4c1d-4e59-9a55-1f7e1e3c0a11";
+const KB_APP_5X = "6f9d1c3e-2b4a-4c8d-9e7f-0a1b2c3d4e5f";
+const GIVE_UP =
+  "I couldn't find information about that in the available documentation. Could you rephrase, or check with your team?";
+const QUESTION = "My workflow 'Take a tour' is not visible in the widget";
+const CARD_REGION = "Why “Take a tour” may not be visible";
+
+let browser;
+let model;
+let site;
+let cdn;
+let ai;
+let aiMode = "kb";
+const served = [];
+const asked = [];
+
+const frame = (value) => `data: ${JSON.stringify(value)}\n\n`;
+
+/** The ai-service's stream route (ai-chat-widget.controller.ts:49-94@dc502c81). */
+function answerChat(res) {
+  res.writeHead(200, {
+    "content-type": "text/event-stream",
+    "cache-control": "no-cache",
+  });
+  if (aiMode === "kb") {
+    res.write(frame({ type: "tool_start", name: "knowledge_retrieve" }));
+    res.write(frame({ type: "tool_end", name: "knowledge_retrieve" }));
+    res.end(
+      frame({
+        type: "done",
+        reply: "Clear Hide from widget on the workflow, then publish [1].",
+        suggestions: [],
+      }),
+    );
+  } else if (aiMode === "give_up") {
+    res.end(frame({ type: "done", reply: GIVE_UP, suggestions: [] }));
+  } else {
+    res.end(
+      frame({
+        type: "error",
+        message: "The assistant could not complete this reply.",
+      }),
+    );
+  }
+}
+
+before(async () => {
+  model = await startMockModel();
+  const files = Object.fromEntries(
+    readdirSync(FIXTURES).map((name) => [
+      name,
+      readFileSync(join(FIXTURES, name), "utf8"),
+    ]),
+  );
+  const tenant = `/tenant-${TENANT}`;
+  const app = `${tenant}/app-${APP}`;
+  const routes = {
+    [`${tenant}/app-urls.json`]: files["app-urls.json"],
+    [`${app}/app-data.json`]: files["app-data.json"],
+    ...Object.fromEntries(
+      Object.entries(files).map(([name, text]) => [
+        `${app}/env-${ENV}/${name}`,
+        text,
+      ]),
+    ),
+  };
+  cdn = await startServer((req, res) => {
+    const url = new URL(req.url, "http://x");
+    served.push({ path: url.pathname, method: req.method });
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(
+      routes[url.pathname] ??
+        JSON.stringify({ message: "No data found", status: 404 }),
+    );
+  });
+  ai = await startServer((req, res, body) => {
+    asked.push({
+      method: req.method,
+      path: req.url,
+      cookie: req.headers.cookie,
+      body: JSON.parse(body || "{}"),
+    });
+    answerChat(res);
+  });
+  site = await startPageServer({
+    "/app.html": `<title>CRM</title><h1>Leads</h1><script>window.__APTY_PLAYER_CONFIG__ = ${JSON.stringify(
+      { contentURL: cdn.origin, tenantId: TENANT },
+    )};</script>`,
+  });
+  browser = await launchBrowser({ extensionDir: ensurePolicyBuild() });
+});
+
+after(async () => {
+  await browser?.close();
+  model?.close();
+  site?.close();
+  cdn?.close();
+  ai?.close();
+});
+
+const policyFor = (withAskDapty) => ({
+  aptyContentOrigins: [cdn.origin],
+  ...(withAskDapty
+    ? {
+        askDapty: {
+          aiBackendURL: ai.origin,
+          kbTenantId: KB_TENANT,
+          kbApplicationIds: { "5.x": KB_APP_5X },
+          envId: "prod",
+          applicationType: "GENERIC",
+        },
+      }
+    : {}),
+});
+
+/** One workflow case: pin the IDs, ask the symptom, read the settled card. */
+async function runCase({ mode, withAskDapty = true }) {
+  aiMode = mode;
+  await setTestPolicy(browser, policyFor(withAskDapty));
+  const page = await browser.context.newPage();
+  await page.goto(`${site.origin}/app.html`);
+  const panel = await openSidePanel(browser, model, page);
+  model.script(
+    callToolThenReport("resolve_apty_context", {
+      tenantId: TENANT,
+      applicationId: APP,
+      environmentId: ENV,
+    }),
+  );
+  await sendChat(
+    panel,
+    `Use tenant id ${TENANT}, application id ${APP} and environment id ${ENV}`,
+  );
+  await panel.getByText(/RESULT: .*"pinned":true/).waitFor({ timeout: 30_000 });
+
+  const modelBefore = model.requests.length;
+  const servedBefore = served.length;
+  const askedBefore = asked.length;
+  await sendChat(panel, QUESTION);
+  const card = panel.getByRole("region", { name: CARD_REGION });
+  await card.waitFor({ timeout: 45_000 });
+  await openVerdictDetails(card);
+
+  // The check part of the card: everything but the Ask Dapty sections.
+  const checks = await card.evaluate((root) => {
+    const clone = root.cloneNode(true);
+    for (const el of clone.querySelectorAll(
+      '[data-testid="ask-dapty-guidance"], [data-testid="ask-dapty-row"], [aria-label="KB cards that match"]',
+    )) {
+      el.remove();
+    }
+    const text = (selector) =>
+      [...clone.querySelectorAll(selector)].map((el) => el.textContent.trim());
+    return {
+      result: text('[data-testid="verdict-result"]'),
+      whatToDo: text('[data-testid="verdict-what-to-do"]'),
+      details: text('[data-testid="verdict-details"]'),
+    };
+  });
+  const outcome = {
+    mode,
+    checks,
+    contentRequests: served
+      .slice(servedBefore)
+      .map((r) => `${r.method} ${r.path}`)
+      .sort(),
+    aiRequests: asked.slice(askedBefore),
+    modelRequests: model.requests.length - modelBefore,
+    guidance: await card
+      .getByTestId("ask-dapty-guidance")
+      .count()
+      .then((n) =>
+        n ? card.getByTestId("ask-dapty-guidance").textContent() : undefined,
+      ),
+    row: await card
+      .getByTestId("ask-dapty-row")
+      .count()
+      .then((n) =>
+        n ? card.getByTestId("ask-dapty-row").textContent() : undefined,
+      ),
+    consoleErrors: [...panel.consoleErrors],
+  };
+  await panel.close();
+  await page.close();
+  return outcome;
+}
+
+describe("Ask Dapty beside a workflow case, against a fake ai-service", () => {
+  const runs = {};
+
+  it("shows a KB answer as guidance", async () => {
+    runs.kb = await runCase({ mode: "kb" });
+    assert.match(runs.kb.guidance ?? "", /Ask Dapty guidance · KB/);
+    assert.match(runs.kb.guidance ?? "", /Clear Hide from widget/);
+    assert.equal(runs.kb.row, undefined);
+  });
+
+  it("names a give-up", async () => {
+    runs.giveUp = await runCase({ mode: "give_up" });
+    assert.equal(runs.giveUp.row, "Ask Dapty asked: gave up");
+    assert.equal(runs.giveUp.guidance, undefined);
+  });
+
+  it("names an error, and the checks still settle", async () => {
+    runs.error = await runCase({ mode: "error" });
+    assert.equal(
+      runs.error.row,
+      "Ask Dapty asked: error: the ai-service reported an error",
+    );
+  });
+
+  it("makes no call without a KB tenant in the policy", async () => {
+    runs.unset = await runCase({ mode: "kb", withAskDapty: false });
+    assert.equal(runs.unset.row, "Ask Dapty: not set up (no KB tenant)");
+    assert.deepEqual(runs.unset.aiRequests, []);
+  });
+
+  it("gives identical rows, causes and content requests in all four runs", () => {
+    const [first, ...rest] = Object.values(runs);
+    assert.equal(Object.keys(runs).length, 4);
+    assert.ok(first.contentRequests.length > 0, "the check read the files");
+    assert.equal(first.checks.result.length, 1);
+    assert.match(first.checks.details.join(" "), /hideFromWidget = true/);
+    for (const run of rest) {
+      assert.deepEqual(run.checks, first.checks, `${run.mode}: check rows`);
+      assert.deepEqual(
+        run.contentRequests,
+        first.contentRequests,
+        `${run.mode}: content requests`,
+      );
+    }
+    for (const run of Object.values(runs)) {
+      assert.equal(run.modelRequests, 0, `${run.mode}: no model request`);
+      assert.deepEqual(run.consoleErrors, [], `${run.mode}: console errors`);
+    }
+  });
+
+  it("sent only the question, once per case, with no user or chat ID and no cookie", () => {
+    const sent = [runs.kb, runs.giveUp, runs.error].flatMap(
+      (run) => run.aiRequests,
+    );
+    assert.equal(sent.length, 3);
+    for (const request of sent) {
+      assert.equal(request.method, "POST");
+      assert.equal(
+        request.path,
+        `/ai-service/api/v1/ai/${KB_TENANT}/widget/chat/stream?applicationId=${KB_APP_5X}`,
+      );
+      assert.equal(request.cookie, undefined);
+      assert.deepEqual(Object.keys(request.body).sort(), [
+        "applicationType",
+        "context",
+        "envId",
+        "message",
+      ]);
+      assert.equal(request.body.message, QUESTION);
+      assert.deepEqual(request.body.context, []);
+    }
+  });
+});
