@@ -1111,3 +1111,84 @@ describe("the live checklist (SE flow WP7)", () => {
     expect(isLocalAnswer(answer) && answer.result).toBeTruthy();
   });
 });
+
+describe("the user's file for S-AUTO (SE flow WP8)", () => {
+  it("reads it only for a workflow that does not start by itself, and decides the frequency", async () => {
+    const userFileOf = vi.fn(async () => ({
+      name: "users/{userId}.json",
+      status: "ok" as const,
+      json: {
+        toolsCompletionProgress: {
+          autoTriggerData: {
+            flows: {
+              "0c000000-0000-7000-8000-000000000001": {
+                "step-1": "2026-11-20T09:00:00Z",
+              },
+            },
+          },
+        },
+      },
+    }));
+    const files = evidenceFrom(capture());
+    const workflows = (
+      files.files["workflow.json"]?.json as Array<Record<string, unknown>>
+    ).map((w) =>
+      w.sourceId === "0c000000-0000-7000-8000-000000000001"
+        ? {
+            ...w,
+            stepsAutoTrigger: [
+              {
+                id: "t1",
+                stepType: "ATTACHED",
+                attachedRule: {
+                  id: "r1",
+                  ruleAction: {
+                    type: "AUTO_TRIGGER",
+                    toolDetails: {
+                      toolType: "WORKFLOW",
+                      toolId: "x",
+                      stepId: "step-1",
+                    },
+                    metaData: { action: "START", frequency: "ONCE", delay: 0 },
+                  },
+                },
+              },
+            ],
+          }
+        : w,
+    );
+    const evidence = {
+      ...files,
+      files: {
+        ...files.files,
+        "workflow.json": {
+          ...files.files["workflow.json"],
+          name: "workflow.json",
+          status: "ok" as const,
+          json: workflows,
+        },
+      },
+    };
+    const respond = createDiagnosisResponder({
+      filesOf: async () => evidence,
+      intakeOf: async () => ({ ready: true }) as Intake,
+      userFileOf,
+    });
+
+    const auto = await respond(
+      "workflow 'Create a lead' does not start automatically anymore",
+      {
+        runContext: { conversationId: "s-auto", tabId: 3 },
+      },
+    );
+    const result = (isLocalAnswer(auto) && auto.result) as DiagnosisResult;
+    expect(result.verdict.causes.map((c) => c.ruleId)).toContain("AT5-03");
+    expect(JSON.stringify(result)).not.toContain("jane");
+    expect(userFileOf).toHaveBeenCalledTimes(1);
+
+    await respond("workflow 'Create a lead' is missing from the widget", {
+      runContext: { conversationId: "s-list", tabId: 3 },
+    });
+    expect(userFileOf).toHaveBeenCalledTimes(1);
+  });
+});

@@ -37,6 +37,7 @@ import { applyResultPrivacy } from "../../runtime/result-privacy.js";
 import { currentValuePolicy } from "../../runtime/value-policy.js";
 import { caseIntake } from "../case-run/case-intake.js";
 import { contextRow, createRowChannel, loadRow } from "../case-run/rows.js";
+import { readUserFile } from "../case-run/user-file.js";
 import { getAptyIntegrationConfig } from "../config.js";
 import type { DomHealthAuditOutcome } from "../dom-health.js";
 import { tabElementProbeOf } from "../element-probe.js";
@@ -103,6 +104,7 @@ import type {
   DiagnosisResult,
   FileSource,
   GateId,
+  LoadedFile,
   LogEvidence,
   NextCheck,
   NotChecked,
@@ -313,6 +315,8 @@ export interface PageSources {
   files?: (names: readonly string[]) => Promise<ClientEvidence>;
   /** rule.json decided on the page, for the checks that read rules. */
   ruleResults?: (evidence: ClientEvidence) => Promise<ClientEvidence>;
+  /** SE flow WP8: the affected user's own file, for the User history rows. */
+  userFile?: () => Promise<LoadedFile | undefined>;
 }
 
 /** A route the chat or `run_diagnosis` can run: the router's, or the Ask Dapty check. */
@@ -469,6 +473,7 @@ export async function runPack(
     daptyFiles,
     files,
     ruleResults,
+    userFile,
   }: PageSources,
   trace?: DaptyTrace,
 ): Promise<DiagnosisResult> {
@@ -529,7 +534,14 @@ export async function runPack(
     route,
   );
   await noteVersion(read, pageUrl);
-  const evidence = ruleResults ? await ruleResults(read) : read;
+  const ruled = ruleResults ? await ruleResults(read) : read;
+  const user =
+    route.symptom === "S-AUTO" && !looks4x(ruled)
+      ? await userFile?.().catch(() => undefined)
+      : undefined;
+  const evidence = user
+    ? { ...ruled, files: { ...ruled.files, [user.name]: user } }
+    : ruled;
   return fromCdn(
     diagnoseContentNotVisible(
       evidence,
@@ -604,6 +616,8 @@ export interface ResponderSources {
     clientExtensionId: string | undefined,
     names: readonly string[],
   ) => Promise<ClientEvidence>;
+  /** SE flow WP8: the affected user's `users/{userId}.json`, read for a workflow that does not start by itself. */
+  userFileOf?: (runContext: unknown) => Promise<LoadedFile | undefined>;
   /** SE flow WP7: stream the live checklist's rows while a check runs (the chat); off, the answer comes settled. */
   streamRows?: boolean;
   /** SE flow WP6: what a workflow or widget symptom needs before its checks run; absent runs them at once. */
@@ -633,6 +647,8 @@ const DEFAULT_SOURCES: ResponderSources = {
   daptyOf: readDaptyForTab,
   daptyFilesOf: readDaptyFilesForTab,
   filesOf: readAptyFilesForTab,
+  userFileOf: (runContext) =>
+    readUserFile(conversationOf(runContext), tabOf(runContext)),
   intakeOf: (runContext, request) =>
     caseIntake({
       conversationId: conversationOf(runContext),
@@ -1041,6 +1057,12 @@ async function runRoute(
                 evidence,
                 await sources.pageUrlOf(runContext),
               ) ?? evidence,
+          }
+        : {}),
+      ...(sources.userFileOf
+        ? {
+            userFile: () =>
+              sources.userFileOf?.(runContext) ?? Promise.resolve(undefined),
           }
         : {}),
     },

@@ -319,6 +319,11 @@ a row.
   `routeSymptoms`' routes are unchanged (WP6's router test unchanged).
 - Manifest: `ruleIds` filled for W5-26…W5-31, W5-40, W5-50 (those lines
   only).
+- Part 2, the user's file: `readUserFile` (4 tests: the pinned ID by the
+  template name, a 404 as no record, no ID or a failed read gives nothing,
+  4.x left to WP10); the responder reads it only for S-AUTO, where the
+  record decides AT5-03 ("already auto-started … frequency ONCE"), and the
+  ID never reaches the result.
 
 ## 3. Fail-then-pass proofs
 
@@ -591,11 +596,10 @@ zh strings appended under `checkPack.gate`, `.reason` and `.rule`, a
 `CAUSE_TEXT` entry in `check-result-card.tsx`, a family in
 `card-layers.ts`, and `ruleIds` on the manifest condition):
 
-1. Load the user's file: `users/{userId}.json` with the pinned user ID
-   (`pinnedUser`, WP6) or the page's value. The loader asks by name only;
-   pass the ID through `fetchFile`'s `extra` (`{ userId }`). Until then
-   AT5-03 is "?" ("needs the user's ID"). `userFileOf` in
-   `autotrigger-5x.ts` already reads a loaded `users/{id}.json`.
+1. ~~Load the user's file~~ done (WP8 part 2): `case-run/user-file.ts`
+   reads `users/{userId}.json` through the case's replay, with the
+   intake's pinned ID or the page's value, for S-AUTO only; a 404 reads
+   as empty preferences (the player's fallback). AT5-03 now decides.
 2. `load-5x.ts` (LD5): an invalid `app-urls.json` row (W5-03, W5-04),
    missing or invalid `app-data.json` (W5-05), `defaultThemeId` not in the
    themes (G5-06), no enabled locale or a missing `locales/{code}.json`
