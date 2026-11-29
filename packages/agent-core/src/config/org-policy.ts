@@ -37,6 +37,10 @@ export interface OrgPolicy {
   aptyClientRecord?: "off" | "optional";
   /** SE flow WP6 (D-ASKFIRST): sets the SE's `askFirst` setting and locks it. */
   aptyAskFirst?: boolean;
+  /** SE flow WP11 (D-KB): the Ask Dapty KB tenant; absent means Ask Dapty is never called. */
+  askDapty?: AskDaptyPolicy;
+  /** SE flow WP11 (D-DAPTY-WHEN): locks when a case run asks Ask Dapty. */
+  askDaptyWhen?: AskDaptyWhen;
   preset?: OrgPolicyPreset;
   redactionFloor?: Exclude<RedactionModeSetting, "off">;
   allowCustomModels?: boolean;
@@ -60,6 +64,121 @@ export interface OrgPolicy {
   allowManualPackImport?: boolean;
   /** K26 (D-DOM1): how many days a held DOM Config capture is kept on the device. */
   domConfigRetentionDays?: number;
+}
+
+export type AskDaptyWhen = "parallel" | "nothing-found";
+
+/**
+ * The ai-service application types (`ApplicationTypeCode`), mirrored from
+ * apty-dap: libs/shared/core/src/types/application.ts:3-24@dc502c81.
+ * The ai-service steers its web-search domains by this value
+ * (web-search.service.ts), so it is the KB tenant's own type, never the
+ * customer's (AUDIT-CORRECTIONS A11).
+ */
+export const ASK_DAPTY_APPLICATION_TYPES = [
+  "SALESFORCE",
+  "WORKDAY",
+  "ORACLE",
+  "GENERIC",
+  "DYNAMICS365",
+  "SERVICE_NOW",
+  "INFOR_M3",
+  "INFOR_CSI",
+  "INFOR_ONR",
+  "INFOR_LN",
+  "INFOR_FSM",
+  "INFOR_HRT",
+  "INFOR_CSD",
+] as const;
+export type AskDaptyApplicationType =
+  (typeof ASK_DAPTY_APPLICATION_TYPES)[number];
+
+/** Where Ask Dapty's KB lives: one application per Apty version, in one KB tenant. */
+export interface AskDaptyPolicy {
+  /** The ai-service origin (https, or loopback http). */
+  aiBackendURL: string;
+  kbTenantId: string;
+  kbApplicationIds: Partial<Record<"4.x" | "5.x", string>>;
+  envId: string;
+  applicationType: AskDaptyApplicationType;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ENV_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const ASK_DAPTY_KEYS = [
+  "aiBackendURL",
+  "kbTenantId",
+  "kbApplicationIds",
+  "envId",
+  "applicationType",
+] as const;
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * The `askDapty` entry, or why it is refused. The UUIDs are checked here
+ * because the stream route does not check them (AUDIT-CORRECTIONS A11): a
+ * typo would otherwise read as Ask Dapty giving up.
+ */
+function parseAskDapty(
+  raw: unknown,
+): { askDapty: AskDaptyPolicy } | { error: string } {
+  if (!isPlainObject(raw)) return { error: "askDapty must be an object" };
+  for (const key of Object.keys(raw)) {
+    if (!(ASK_DAPTY_KEYS as readonly string[]).includes(key)) {
+      return { error: `askDapty.${key} is not a known key` };
+    }
+  }
+  const { aiBackendURL, kbTenantId, kbApplicationIds, envId, applicationType } =
+    raw;
+  if (typeof aiBackendURL !== "string") {
+    return { error: "askDapty.aiBackendURL must be a string" };
+  }
+  const origin = parseOrigin(aiBackendURL);
+  if ("error" in origin)
+    return { error: `askDapty.aiBackendURL: ${origin.error}` };
+  if (typeof kbTenantId !== "string" || !UUID.test(kbTenantId)) {
+    return { error: "askDapty.kbTenantId must be a UUID" };
+  }
+  if (!isPlainObject(kbApplicationIds)) {
+    return { error: "askDapty.kbApplicationIds must be an object" };
+  }
+  const applicationIds: AskDaptyPolicy["kbApplicationIds"] = {};
+  for (const [version, id] of Object.entries(kbApplicationIds)) {
+    if (version !== "4.x" && version !== "5.x") {
+      return {
+        error: `askDapty.kbApplicationIds: "${version}" is not "4.x" or "5.x"`,
+      };
+    }
+    if (typeof id !== "string" || !UUID.test(id)) {
+      return { error: `askDapty.kbApplicationIds.${version} must be a UUID` };
+    }
+    applicationIds[version] = id.toLowerCase();
+  }
+  if (Object.keys(applicationIds).length === 0) {
+    return { error: "askDapty.kbApplicationIds must name 4.x or 5.x" };
+  }
+  if (typeof envId !== "string" || !ENV_ID.test(envId)) {
+    return { error: "askDapty.envId must be 1 to 64 letters, digits, _ or -" };
+  }
+  if (
+    typeof applicationType !== "string" ||
+    !(ASK_DAPTY_APPLICATION_TYPES as readonly string[]).includes(
+      applicationType,
+    )
+  ) {
+    return { error: "askDapty.applicationType is not an application type" };
+  }
+  return {
+    askDapty: {
+      aiBackendURL: origin.origin,
+      kbTenantId: kbTenantId.toLowerCase(),
+      kbApplicationIds: applicationIds,
+      envId,
+      applicationType: applicationType as AskDaptyApplicationType,
+    },
+  };
 }
 
 /** The versions a pack source may name (K26, D1). */
@@ -430,6 +549,18 @@ export function parseOrgPolicy(
         }
         policy.aptyClientRecord = value;
         break;
+      case "askDapty": {
+        const parsed = parseAskDapty(value);
+        if ("error" in parsed) return fail(parsed.error);
+        policy.askDapty = parsed.askDapty;
+        break;
+      }
+      case "askDaptyWhen":
+        if (value !== "parallel" && value !== "nothing-found") {
+          return fail('askDaptyWhen must be "parallel" or "nothing-found"');
+        }
+        policy.askDaptyWhen = value;
+        break;
       case "maxPackAgeDays":
         if (
           typeof value !== "number" ||
@@ -534,4 +665,21 @@ export function kbPackManaged(state: OrgPolicyState, version: string): boolean {
 /** Days a held DOM Config capture is kept on the device (K26, D-DOM1): the policy's, or 30. */
 export function domConfigRetentionDays(state: OrgPolicyState): number {
   return policyOf(state)?.domConfigRetentionDays ?? 30;
+}
+
+/** The Ask Dapty KB tenant, from an active policy only: an invalid policy calls nothing. */
+export function askDaptyPolicy(
+  state: OrgPolicyState,
+): Readonly<AskDaptyPolicy> | null {
+  return state.kind === "active" ? (state.policy.askDapty ?? null) : null;
+}
+
+/** When a case run asks Ask Dapty (D-DAPTY-WHEN): the policy's lock, else the SE's choice, else in parallel. */
+export function askDaptyWhen(
+  state: OrgPolicyState,
+  local?: AskDaptyWhen,
+): { when: AskDaptyWhen; locked: boolean } {
+  const locked = policyOf(state)?.askDaptyWhen;
+  if (locked) return { when: locked, locked: true };
+  return { when: local ?? "parallel", locked: false };
 }
