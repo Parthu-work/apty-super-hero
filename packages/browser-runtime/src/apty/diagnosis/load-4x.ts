@@ -21,9 +21,9 @@ import {
   type GroupOutput,
 } from "./check-group.js";
 import { fileOf, isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
-import { segmentJsFreezeFinding } from "./segment-js-freeze-4x.js";
 import { type PageFacts4x, pickLocale4x } from "./page-facts-4x.js";
 import { regexOutcomeOf } from "./regex-outcomes.js";
+import { segmentJsFreezeFinding } from "./segment-js-freeze-4x.js";
 import type { GateResult, RuleId } from "./types.js";
 import { diagnoseWidgetNotVisible4x, flagOn } from "./widget-not-visible-4x.js";
 
