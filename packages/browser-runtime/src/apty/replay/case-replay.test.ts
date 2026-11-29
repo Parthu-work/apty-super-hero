@@ -54,6 +54,9 @@ function contentHost(override: Record<string, string | undefined> = {}) {
     [`${CDN}/tenant-${TENANT}/app-urls.json`]: files["app-urls.json"],
     [`${CDN}/tenant-${TENANT}/app-${APP}/app-data.json`]:
       files["app-data.json"],
+    // A published application has its languages (SE flow WP8 reads them).
+    [`${CDN}/tenant-${TENANT}/app-${APP}/application-locales.json`]:
+      JSON.stringify([{ localeCode: "en", enabled: true, isDefault: true }]),
     ...Object.fromEntries(
       Object.entries(files).map(([name, text]) => [
         `${ENV_PATH}/${name}`,
