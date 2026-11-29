@@ -973,12 +973,11 @@ export function createDiagnosisResponder(
         }),
       ]);
       if (!askDapty) return settled;
-      // Only after Ask Dapty was asked and gave up, errored or may have used
-      // the web: with no KB tenant the case asks the cards nothing (K6).
-      const card =
-        askDapty.cardsGateOpen && askDapty.kind !== "not_set_up"
-          ? await caseCard(input, version, sources, policy)
-          : undefined;
+      // Owner decision: Ask Dapty not set up counts as a give-up here. Only
+      // workflow cases reach this, so every other check still asks the KB nothing (K6).
+      const card = askDapty.cardsGateOpen
+        ? await caseCard(input, version, sources, policy)
+        : undefined;
       return withAskDapty(settled, card ? { ...askDapty, card } : askDapty);
     };
     if (!sources.streamRows) {

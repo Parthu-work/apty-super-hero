@@ -621,7 +621,9 @@ describe("the KB matches answer (KB-RAG K6)", () => {
       params: { kind: "workflow", name: "Take a tour" },
       decision: { route: "check", checkPackId: "content-not-visible" },
     });
-    expect(kbMatchesOf).not.toHaveBeenCalled();
+    // Owner decision (WP11): a workflow case with Ask Dapty not set up looks
+    // up the card for the question, beside the check, never instead of it.
+    expect(kbMatchesOf).toHaveBeenCalledTimes(1);
     const unknown = await respond("the tour vanished", {
       runCheck: { packId: "dapty-conversation" },
     });
@@ -640,6 +642,18 @@ describe("the KB matches answer (KB-RAG K6)", () => {
       toolName: RUN_DIAGNOSIS,
       decision: { route: "check", checkPackId: "content-not-visible" },
     });
+    // Owner decision (WP11): the workflow case shows the card beside the
+    // check's result; it is never the answer and never in the transcript.
+    const settled = answered as {
+      result: DiagnosisResult;
+      transcript: string;
+    };
+    expect(settled.result.askDapty?.card?.result).toEqual(answer.result);
+    expect(settled.transcript).not.toContain("FIXTURE");
+
+    kbMatchesOf.mockClear();
+    const widget = await respond("the widget is not visible", {});
+    expect(widget).toMatchObject({ toolName: RUN_DIAGNOSIS });
     expect(kbMatchesOf).not.toHaveBeenCalled();
   });
 
@@ -1214,10 +1228,10 @@ describe("the live checklist (SE flow WP7)", () => {
       }
     });
 
-    it("asks the cards nothing when Ask Dapty is not set up", async () => {
+    it("looks up the card when Ask Dapty is not set up, as for a give-up", async () => {
       const run = await runWith(OUTCOMES.unset as AskDaptyOutcome);
-      expect(kbMatchesOf).not.toHaveBeenCalled();
-      expect(run.result.askDapty?.card).toBeUndefined();
+      expect(kbMatchesOf).toHaveBeenCalledTimes(1);
+      expect(run.result.askDapty?.card?.result).toEqual(CARD.result);
     });
 
     it("shows no card when the cards have none for the question", async () => {
