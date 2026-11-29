@@ -8,6 +8,7 @@
  * to the default display so failures are never hidden behind a
  * specialized view that doesn't know how to render them.
  */
+import { ChecklistProgress } from "@apty/ui/components/case-run";
 import { DefaultToolDisplay } from "@apty/ui/components/chatbot";
 import type { ToolDisplaySlotProps } from "@apty/ui/types";
 import { OtherSiteFold } from "../cases/other-site-fold";
@@ -42,6 +43,14 @@ function ToolDisplay(props: ToolDisplaySlotProps) {
     props.tool.state === "completed"
   ) {
     return <CheckResultCard {...props} />;
+  }
+  // SE flow WP7: the rows stream in while the check runs; the result card replaces them.
+  if (
+    props.tool.toolName === "run_diagnosis" &&
+    props.tool.state === "executing" &&
+    props.tool.progress?.length
+  ) {
+    return <ChecklistProgress rows={props.tool.progress} />;
   }
   if (
     props.tool.toolName === "case_intake" &&

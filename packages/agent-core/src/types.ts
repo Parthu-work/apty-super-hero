@@ -5,6 +5,7 @@ import type {
 } from "@openai/agents";
 import type { AiSdkModel } from "@openai/agents-extensions/ai-sdk";
 import type { IntakeIds } from "./apty/coverage/intake.js";
+import type { ChecklistRow } from "./case-run/rows.js";
 import type { Context, ContextManager } from "./context/index.js";
 import type { KbFollowUp, TurnDecision } from "./kb/decision.js";
 import type { AgentError } from "./utils/errors.js";
@@ -144,15 +145,47 @@ export interface AptyAgentOptions<
 }
 
 /** A turn the runtime answered itself, with no model call. */
-export interface LocalAnswer {
-  /** The chat renders `result` as a completed call of this tool. */
+interface LocalAnswerBase {
+  /** The chat renders the result as a completed call of this tool. */
   toolName: string;
   params: unknown;
+  /** What decided the turn (KB-RAG K25, A2), shown with it; never sent to the model. */
+  decision?: TurnDecision;
+}
+
+/** What a local answer settles to: the result the chat renders and the transcript the session keeps. */
+export interface LocalAnswerFinal {
   result: unknown;
   /** The tool output the session keeps for the model to read on later turns. */
   transcript: string;
-  /** What decided the turn (KB-RAG K25, A2), shown with it; never sent to the model. */
+  /** A streamed answer's decision as settled, when the run learned more (the tab's version). */
   decision?: TurnDecision;
+}
+
+export interface SettledLocalAnswer extends LocalAnswerBase, LocalAnswerFinal {
+  progress?: never;
+  final?: never;
+}
+
+/**
+ * SE flow WP7 (AUDIT-CORRECTIONS B1): an answer that streams checklist rows
+ * while the checks run, then settles. Only `final` reaches the model and
+ * the case record.
+ */
+export interface StreamingLocalAnswer extends LocalAnswerBase {
+  progress: AsyncIterable<ChecklistRow>;
+  final: Promise<LocalAnswerFinal>;
+}
+
+export type LocalAnswer = SettledLocalAnswer | StreamingLocalAnswer;
+
+/** The answer once settled: a streaming answer's `final` awaited (its rows are not read). */
+export async function settledAnswer(
+  answer: LocalAnswer,
+): Promise<SettledLocalAnswer> {
+  if (!answer.final) return answer;
+  const { progress: _rows, final, ...base } = answer;
+  return { ...base, ...(await final) };
 }
 
 /** No local answer: the model takes the turn, and the chat shows why. */
@@ -316,6 +349,7 @@ export type AgentEvent =
       params: unknown;
     }
   | { type: "tool_call_start"; toolName: string; params: unknown }
+  | { type: "tool_call_progress"; toolName: string; progress: ChecklistRow }
   | { type: "tool_call_complete"; toolName: string; result: unknown }
   | { type: "tool_call_error"; toolName: string; error: Error }
   | { type: "contexts_attached"; contexts: Context[] }

@@ -28,6 +28,7 @@ import {
   pinnedContext,
   replayResourceSource,
   setReplaySourceFactoryForTests,
+  watchCaseFetches,
 } from "./case-replay";
 import { createReplaySource } from "./content-source";
 
@@ -320,6 +321,32 @@ describe("the case registry", () => {
     environmentId: ENV,
     idsFrom: { tenant: "given", environment: "given" },
   };
+
+  it("tells a case's watchers of each file read, until they stop (WP7)", async () => {
+    const result = {
+      ok: false as const,
+      failure: "not_published" as const,
+      detail: "404",
+      path: "x",
+    };
+    setReplaySourceFactoryForTests((deps) => ({
+      ...createReplaySource(deps),
+      fetchFile: vi.fn(async () => result),
+    }));
+    const events: unknown[] = [];
+    const stop = watchCaseFetches("case-w", (event) => events.push(event));
+    const other = vi.fn();
+    watchCaseFetches("case-other", other);
+    await caseReplay("case-w").source.fetchFile(context, "workflow.json");
+    stop();
+    await caseReplay("case-w").source.fetchFile(context, "rule.json");
+
+    expect(events).toEqual([
+      { phase: "start", file: "workflow.json" },
+      { phase: "done", file: "workflow.json", result },
+    ]);
+    expect(other).not.toHaveBeenCalled();
+  });
 
   it("pins a context per case and forgets it with the case's cache", () => {
     const clear = vi.fn();

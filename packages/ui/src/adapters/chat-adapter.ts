@@ -1,5 +1,5 @@
-import type { AgentError, AgentEvent } from "@apty/agent-core";
-import { generateId } from "@apty/agent-core";
+import type { AgentError, AgentEvent, ChecklistRow } from "@apty/agent-core";
+import { generateId, withRow } from "@apty/agent-core";
 import { chatErrorInfo } from "../lib/chat-error";
 import { ScreenshotStorage } from "../lib/screenshot-storage";
 import {
@@ -171,6 +171,10 @@ export class ChatAdapter {
           this.addToolCall(event.toolName, event.params);
         }
         this.updateStatus("executing_tools");
+        break;
+
+      case "tool_call_progress":
+        this.updateToolProgress(event.toolName, event.progress);
         break;
 
       case "tool_call_complete":
@@ -435,6 +439,16 @@ export class ChatAdapter {
     }
 
     return undefined;
+  }
+
+  /** A streamed checklist row for the running call: added, or replacing the row with its id. */
+  private updateToolProgress(toolName: string, row: ChecklistRow): void {
+    const callId = this.pendingToolCalls.get(toolName)?.[0];
+    if (!callId) return;
+    this.updateToolPart(callId, (toolPart) => ({
+      ...toolPart,
+      progress: withRow(toolPart.progress ?? [], row),
+    }));
   }
 
   private updateToolComplete(toolName: string, result: unknown): void {

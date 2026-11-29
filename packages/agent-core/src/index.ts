@@ -96,6 +96,13 @@ export {
   withTurn,
 } from "./case/case.js";
 export {
+  type ChecklistRow,
+  type RowSource,
+  type RowStatus,
+  rowSummary,
+  withRow,
+} from "./case-run/rows.js";
+export {
   type AiDestination,
   type DestinationVerdict,
   destinationAllowed,
@@ -387,6 +394,7 @@ export type {
   FunctionTool,
   ImageInput,
   LocalAnswer,
+  LocalAnswerFinal,
   LocalDecision,
   LocalResponder,
   MetricsPayload,
@@ -400,9 +408,11 @@ export type {
   SessionStorageAdapter,
   SessionSummary,
   SessionTree,
+  SettledLocalAnswer,
+  StreamingLocalAnswer,
   ToolEventPayload,
 } from "./types.js";
-export { isLocalAnswer } from "./types.js";
+export { isLocalAnswer, settledAnswer } from "./types.js";
 export {
   CancellationError,
   CancellationToken,

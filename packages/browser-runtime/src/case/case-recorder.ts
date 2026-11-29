@@ -14,12 +14,12 @@ import {
   type CaseTurn,
   closeCase,
   isLocalAnswer,
-  type LocalAnswer,
   type LocalDecision,
   type LocalResponder,
   markFinding,
   newCase,
   otherSite,
+  type SettledLocalAnswer,
   turnStartsCase,
   withTurn,
 } from "@apty/agent-core";
@@ -251,7 +251,7 @@ export function createCaseRecorder({
     conversationId: string,
     input: string,
     tabUrl: string | undefined,
-    answer: LocalAnswer | LocalDecision | undefined,
+    answer: SettledLocalAnswer | LocalDecision | undefined,
   ) {
     const at = now().toISOString();
     const decision = answer?.decision;
@@ -298,7 +298,10 @@ export function createCaseRecorder({
           context.runContext,
           context.sessionId,
         );
-        if (conversationId) {
+        if (!conversationId) return answer;
+        const record = async (
+          settled: SettledLocalAnswer | LocalDecision | undefined,
+        ) => {
           try {
             if (pendingContinue) {
               const caseId = pendingContinue;
@@ -309,12 +312,26 @@ export function createCaseRecorder({
               conversationId,
               input,
               await tabUrlOf(context.runContext),
-              answer,
+              settled,
             );
           } catch (error) {
             console.error("[case] the turn could not be recorded", error);
           }
+        };
+        // A streamed answer is recorded from its final result only (WP7):
+        // the agent awaits this promise, so the record lands before the chat
+        // shows the result.
+        if (isLocalAnswer(answer) && answer.final) {
+          const { progress: _rows, final, ...base } = answer;
+          return {
+            ...answer,
+            final: final.then(async (settled) => {
+              await record({ ...base, ...settled });
+              return settled;
+            }),
+          };
         }
+        await record(answer);
         return answer;
       };
     },

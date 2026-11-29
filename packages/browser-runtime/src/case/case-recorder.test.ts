@@ -1,4 +1,9 @@
-import type { LocalAnswer, TurnDecision } from "@apty/agent-core";
+import type {
+  ChecklistRow,
+  LocalAnswer,
+  SettledLocalAnswer,
+  TurnDecision,
+} from "@apty/agent-core";
 import { describe, expect, it } from "vitest";
 import { createCaseStore, memoryCaseRecords } from "../storage/case-store.js";
 import { createCaseRecorder } from "./case-recorder.js";
@@ -17,7 +22,7 @@ const decision = (
   ...(kb ? { kb } : {}),
 });
 
-const CHECK: LocalAnswer = {
+const CHECK: SettledLocalAnswer = {
   toolName: "run_diagnosis",
   params: { kind: "workflow" },
   result: {
@@ -63,7 +68,7 @@ const CHECK: LocalAnswer = {
   decision: decision("check"),
 };
 
-const KB: LocalAnswer = {
+const KB: SettledLocalAnswer = {
   toolName: "search_kb",
   params: { query: "q", topK: 3 },
   result: {
@@ -343,5 +348,49 @@ describe("a case belongs to one site (KB-RAG K27, F4)", () => {
     expect(fresh.id).not.toBe(first?.id);
     expect(fresh).toMatchObject({ checks: [], kbShown: [], outcome: "open" });
     expect((await recorder.store.get(first?.id ?? ""))?.checks).toHaveLength(1);
+  });
+
+  it("records a streamed check from its final result alone, before the agent receives it (WP7)", async () => {
+    const store = createCaseStore({
+      records: memoryCaseRecords(),
+      now: () => NOW,
+    });
+    const recorder = recorderWith(store);
+    const row: ChecklistRow = {
+      id: "load:workflow.json",
+      group: "Load",
+      label: `row ${UNIQUE}`,
+      status: "pass",
+      source: "agent",
+      version: "4.x",
+    };
+    async function* progress() {
+      yield row;
+    }
+    const streamed: LocalAnswer = {
+      toolName: CHECK.toolName,
+      params: CHECK.params,
+      decision: decision("check"),
+      progress: progress(),
+      final: Promise.resolve({
+        result: CHECK.result,
+        transcript: CHECK.transcript,
+      }),
+    };
+
+    const answer = await recorder.wrap(async () => streamed)(
+      "my workflow is not visible",
+      ctx,
+    );
+    expect(await recorder.current("conv-1")).toBeUndefined();
+    if (!answer || !("final" in answer) || !answer.final) {
+      throw new Error("expected a streamed answer");
+    }
+    await answer.final;
+    const record = await recorder.current("conv-1");
+    expect(record?.checks).toMatchObject([
+      { packId: "content-not-visible", ruleIds: ["CNV-03"] },
+    ]);
+    expect(JSON.stringify(record)).not.toContain(`row ${UNIQUE}`);
   });
 });

@@ -798,22 +798,36 @@ export class AptyAgent {
   ): AsyncGenerator<AgentEvent> {
     const startTime = Date.now();
     const metrics = this.initMetrics(startTime, session);
-    const events: AgentEvent[] = [
-      {
-        type: "tool_call_start",
-        toolName: answer.toolName,
-        params: answer.params,
-      },
-      {
-        type: "tool_call_complete",
-        toolName: answer.toolName,
-        result: answer.result,
-      },
-    ];
-    for (const event of events) {
-      await this.emitToolEventHooks({ event });
-      yield event;
+    const start: AgentEvent = {
+      type: "tool_call_start",
+      toolName: answer.toolName,
+      params: answer.params,
+    };
+    await this.emitToolEventHooks({ event: start });
+    yield start;
+    if (answer.progress) {
+      for await (const progress of answer.progress) {
+        const event: AgentEvent = {
+          type: "tool_call_progress",
+          toolName: answer.toolName,
+          progress,
+        };
+        await this.emitToolEventHooks({ event });
+        yield event;
+      }
     }
+    const settled = answer.final ? await answer.final : answer;
+    const { result, transcript } = settled;
+    if (answer.final && settled.decision) {
+      yield { type: "turn_decision", decision: settled.decision };
+    }
+    const complete: AgentEvent = {
+      type: "tool_call_complete",
+      toolName: answer.toolName,
+      result,
+    };
+    await this.emitToolEventHooks({ event: complete });
+    yield complete;
 
     if (session) {
       const callId = `${LOCAL_ANSWER_CALL_PREFIX}${generateId()}`;
@@ -831,7 +845,7 @@ export class AptyAgent {
           callId,
           name: answer.toolName,
           status: "completed",
-          output: { type: "text", text: answer.transcript },
+          output: { type: "text", text: transcript },
         },
         {
           type: "message",
@@ -864,13 +878,13 @@ export class AptyAgent {
 
     await this.runAfterResponseHooks({
       input,
-      finalOutput: answer.transcript,
+      finalOutput: transcript,
       metrics: { ...metrics },
       sessionId: session?.id ?? undefined,
     });
     yield {
       type: "execution_complete",
-      finalOutput: answer.transcript,
+      finalOutput: transcript,
       metrics,
     };
   }

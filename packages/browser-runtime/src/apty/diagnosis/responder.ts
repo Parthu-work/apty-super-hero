@@ -36,10 +36,12 @@ import { getRedactionMode } from "../../runtime/redaction-mode.js";
 import { applyResultPrivacy } from "../../runtime/result-privacy.js";
 import { currentValuePolicy } from "../../runtime/value-policy.js";
 import { caseIntake } from "../case-run/case-intake.js";
+import { contextRow, createRowChannel, loadRow } from "../case-run/rows.js";
 import { getAptyIntegrationConfig } from "../config.js";
 import type { DomHealthAuditOutcome } from "../dom-health.js";
 import { tabElementProbeOf } from "../element-probe.js";
 import { listObservedResources } from "../extension-network-inspector.js";
+import { watchCaseFetches } from "../replay/case-replay.js";
 import { conversationOf, readAptyFilesForTab, tabOf } from "./apty-files.js";
 import { checkForCard } from "./check-cards.js";
 import { diagnoseContentNotVisible, filesFor } from "./content-not-visible.js";
@@ -566,6 +568,8 @@ export interface ResponderSources {
     clientExtensionId: string | undefined,
     names: readonly string[],
   ) => Promise<ClientEvidence>;
+  /** SE flow WP7: stream the live checklist's rows while a check runs (the chat); off, the answer comes settled. */
+  streamRows?: boolean;
   /** SE flow WP6: what a workflow or widget symptom needs before its checks run; absent runs them at once. */
   intakeOf?: (
     runContext: unknown,
@@ -893,8 +897,9 @@ export function createDiagnosisResponder(
         : (routeSymptom(input) ?? routeSymptoms(input)[0]?.route));
     if (!route) return kbAnswer(input, sources, runContext);
     const symptoms = intakeSymptoms(input, route);
+    let intake: Intake | undefined;
     if (symptoms.length > 0 && sources.intakeOf) {
-      const intake = await sources.intakeOf(runContext, {
+      intake = await sources.intakeOf(runContext, {
         message: input,
         symptoms,
         ...(runCheck?.context ? { given: runCheck.context } : {}),
@@ -903,69 +908,108 @@ export function createDiagnosisResponder(
         return intakeAnswer(input, intake, route as Route, sources, runContext);
       }
     }
-    const trace =
-      route.packId === "dapty-conversation" ? createDaptyTrace() : undefined;
-    const clientExtensionId = await sources.clientExtensionId();
-    const { daptyOf, daptyFilesOf, filesOf } = sources;
-    const result = await runPack(
-      route,
-      clientExtensionId,
-      {
-        pageUrl: () => sources.pageUrlOf(runContext),
-        pageConsole: () => sources.pageConsoleOf(runContext),
-        probeElement: sources.elementProbeOf(runContext),
-        domHealth: () => sources.domHealthOf(runContext),
-        ...(daptyOf
-          ? {
-              dapty: (t?: DaptyTrace) =>
-                daptyOf(runContext, clientExtensionId, t),
-            }
-          : {}),
-        ...(daptyFilesOf
-          ? {
-              daptyFiles: (t?: DaptyTrace) =>
-                daptyFilesOf(runContext, clientExtensionId, t),
-            }
-          : {}),
-        ...(filesOf
-          ? {
-              files: (names: readonly string[]) =>
-                filesOf(runContext, clientExtensionId, names),
-            }
-          : {}),
-        ...(sources.ruleResultsOf
-          ? {
-              ruleResults: async (evidence: ClientEvidence) =>
-                sources.ruleResultsOf?.(
-                  runContext,
-                  evidence,
-                  await sources.pageUrlOf(runContext),
-                ) ?? evidence,
-            }
-          : {}),
-      },
-      trace,
-    );
     // The URL policy every tool result gets on its way to the model
     // (tools/index.ts): the answer is kept in the session and read next turn.
     await getRedactionMode();
     const policy = currentValuePolicy();
-    const shown = applyResultPrivacy(result, policy) as DiagnosisResult;
-    const pageUrl = await sources.pageUrlOf(runContext);
-    const siteKey = siteKeyFor(pageUrl);
-    return {
-      toolName: RUN_DIAGNOSIS,
-      params: applyResultPrivacy(paramsOf(route), policy) as ReturnType<
-        typeof paramsOf
-      >,
-      result: siteKey ? { ...shown, siteKey } : shown,
-      transcript: applyResultPrivacy(transcriptOf(shown), policy) as string,
-      decision: {
+    const params = applyResultPrivacy(paramsOf(route), policy) as ReturnType<
+      typeof paramsOf
+    >;
+    const decisionNow = async () =>
+      ({
         route: "check",
-        ...tabVersionOf(pageUrl),
+        ...tabVersionOf(await sources.pageUrlOf(runContext)),
         packs: (await sources.loadedPacksOf?.().catch(() => [])) ?? [],
         checkPackId: route.packId,
-      } satisfies TurnDecision,
+      }) satisfies TurnDecision;
+    const settle = () => runRoute(route, sources, runContext, policy);
+    if (!sources.streamRows) {
+      const settled = await settle();
+      return {
+        toolName: RUN_DIAGNOSIS,
+        params,
+        ...settled,
+        decision: await decisionNow(),
+      };
+    }
+    // The decision as known now; the check may learn the tab's version, so
+    // the final result carries it again.
+    const decision = await decisionNow();
+    const channel = createRowChannel();
+    if (intake) channel.push(contextRow(intake));
+    const unwatch = watchCaseFetches(conversationOf(runContext), (event) =>
+      channel.push(loadRow(event, decision.version)),
+    );
+    const final = settle()
+      .then(async (settled) => ({ ...settled, decision: await decisionNow() }))
+      .finally(() => {
+        unwatch();
+        channel.close();
+      });
+    return {
+      toolName: RUN_DIAGNOSIS,
+      params,
+      decision,
+      progress: channel.rows,
+      final,
     };
+  };
+}
+
+/** Runs the route's check pack for the tab: the result as the chat shows it and the transcript the session keeps. */
+async function runRoute(
+  route: CheckRoute,
+  sources: ResponderSources,
+  runContext: unknown,
+  policy: ReturnType<typeof currentValuePolicy>,
+) {
+  const trace =
+    route.packId === "dapty-conversation" ? createDaptyTrace() : undefined;
+  const clientExtensionId = await sources.clientExtensionId();
+  const { daptyOf, daptyFilesOf, filesOf } = sources;
+  const result = await runPack(
+    route,
+    clientExtensionId,
+    {
+      pageUrl: () => sources.pageUrlOf(runContext),
+      pageConsole: () => sources.pageConsoleOf(runContext),
+      probeElement: sources.elementProbeOf(runContext),
+      domHealth: () => sources.domHealthOf(runContext),
+      ...(daptyOf
+        ? {
+            dapty: (t?: DaptyTrace) =>
+              daptyOf(runContext, clientExtensionId, t),
+          }
+        : {}),
+      ...(daptyFilesOf
+        ? {
+            daptyFiles: (t?: DaptyTrace) =>
+              daptyFilesOf(runContext, clientExtensionId, t),
+          }
+        : {}),
+      ...(filesOf
+        ? {
+            files: (names: readonly string[]) =>
+              filesOf(runContext, clientExtensionId, names),
+          }
+        : {}),
+      ...(sources.ruleResultsOf
+        ? {
+            ruleResults: async (evidence: ClientEvidence) =>
+              sources.ruleResultsOf?.(
+                runContext,
+                evidence,
+                await sources.pageUrlOf(runContext),
+              ) ?? evidence,
+          }
+        : {}),
+    },
+    trace,
+  );
+  const shown = applyResultPrivacy(result, policy) as DiagnosisResult;
+  const siteKey = siteKeyFor(await sources.pageUrlOf(runContext));
+  return {
+    result: siteKey ? { ...shown, siteKey } : shown,
+    transcript: applyResultPrivacy(transcriptOf(shown), policy) as string,
   };
 }

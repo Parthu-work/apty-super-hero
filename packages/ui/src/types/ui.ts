@@ -1,4 +1,4 @@
-import type { ContextType, TurnDecision } from "@apty/agent-core";
+import type { ChecklistRow, ContextType, TurnDecision } from "@apty/agent-core";
 import type { ReactNode } from "react";
 import type { ChatErrorInfo } from "../lib/chat-error";
 
@@ -52,6 +52,8 @@ export interface UIToolPart {
   screenshot?: string;
   /** UID referencing a screenshot in ScreenshotStorage (IndexedDB) */
   screenshotUid?: string;
+  /** SE flow WP7: the live checklist's rows streamed while the call runs. */
+  progress?: ChecklistRow[];
 }
 
 export interface UIContextPart {

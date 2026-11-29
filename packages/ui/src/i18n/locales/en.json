@@ -3237,5 +3237,35 @@
       "number": "{{noun}} is a number in {{version}}.",
       "user": "A user ID cannot hold /, ?, #, %, \\ or spaces."
     }
+  },
+  "checklist": {
+    "listLabel": "Checks",
+    "summaryNone": "{{done}} of {{total}} checks done",
+    "summaryOne": "{{done}} of {{total}} checks done, 1 issue",
+    "summaryMany": "{{done}} of {{total}} checks done, {{issues}} issues",
+    "status": {
+      "pass": "Passed",
+      "fail": "Issue",
+      "unknown": "Not decided",
+      "info": "Information",
+      "pending": "Checking"
+    },
+    "group": {
+      "context": "Context",
+      "platform": "Platform",
+      "load": "Load",
+      "widget": "Widget",
+      "item": "Item",
+      "audience": "Audience",
+      "rules": "Rules",
+      "autoTrigger": "Auto-trigger",
+      "launch": "Launch",
+      "steps": "Steps",
+      "element": "Element",
+      "scripts": "Scripts",
+      "userHistory": "User history",
+      "knowledge": "Knowledge",
+      "notChecked": "Not checked"
+    }
   }
 }

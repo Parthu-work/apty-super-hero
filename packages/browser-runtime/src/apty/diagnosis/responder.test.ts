@@ -1,4 +1,5 @@
 import {
+  type ChecklistRow,
   type Intake,
   isLocalAnswer,
   KB_NO_CARD_INSTRUCTION,
@@ -38,6 +39,11 @@ import {
 } from "../../kb/kb-version";
 import { resetRedactionModeForTests } from "../../runtime/redaction-mode";
 import { runDiagnosisTool } from "../../tools/diagnosis";
+import {
+  caseReplay,
+  setReplaySourceFactoryForTests,
+} from "../replay/case-replay";
+import { createReplaySource } from "../replay/content-source";
 import { createAptyFiles } from "./apty-files";
 import {
   capture,
@@ -1010,5 +1016,98 @@ describe("the intake (SE flow WP6)", () => {
       {},
       expect.objectContaining({ symptoms: ["S-AUTO"] }),
     );
+  });
+});
+
+describe("the live checklist (SE flow WP7)", () => {
+  const CONTEXT = {
+    version: "5.x" as const,
+    contentURL: "https://content.apty.ai",
+    tenantId: "0f8fad5b-d9cb-469f-a165-70867728950e",
+    idsFrom: { tenant: "page" as const },
+  };
+  const ready: Intake = {
+    symptoms: ["S-LIST"],
+    groups: ["Context", "Platform", "Load", "Widget", "Item"],
+    fields: [
+      { field: "version", value: "5.x", from: "page" },
+      { field: "tenantId", value: CONTEXT.tenantId, from: "page" },
+    ],
+    missing: [],
+    openPage: false,
+    userCopyStep: false,
+    askFirst: false,
+    ready: true,
+  };
+
+  it("streams the context row and a row per file the case reads, then settles to the same result", async () => {
+    setReplaySourceFactoryForTests((deps) => ({
+      ...createReplaySource(deps),
+      fetchFile: async (_context, file) =>
+        file === "rule.json"
+          ? { ok: false, failure: "not_published", detail: "404", path: file }
+          : ({
+              ok: true,
+              path: file,
+              httpStatus: 200,
+              text: "[]",
+              json: [],
+            } as never),
+    }));
+    const filesOf = vi.fn(async () => {
+      const { source } = caseReplay("s-live");
+      await source.fetchFile(CONTEXT, "workflow.json");
+      await source.fetchFile(CONTEXT, "rule.json");
+      return evidenceFrom(capture());
+    });
+    const respond = createDiagnosisResponder({
+      filesOf,
+      intakeOf: async () => ready,
+      streamRows: true,
+    });
+
+    const answer = await respond(
+      "workflow Create a lead is missing from the widget",
+      {
+        runContext: { conversationId: "s-live", tabId: 3 },
+      },
+    );
+    if (!isLocalAnswer(answer) || !answer.progress) {
+      throw new Error("expected a streamed answer");
+    }
+    const rows: ChecklistRow[] = [];
+    for await (const row of answer.progress) rows.push(row);
+    const final = await answer.final;
+
+    expect(rows.map((r) => [r.id, r.status, r.pending ?? false])).toEqual([
+      ["context", "pass", false],
+      ["load:workflow.json", "unknown", true],
+      ["load:workflow.json", "pass", false],
+      ["load:rule.json", "unknown", true],
+      ["load:rule.json", "info", false],
+    ]);
+    expect((final.result as DiagnosisResult).packId).toBe(
+      "content-not-visible",
+    );
+    expect(final.transcript).toMatch(
+      /^Visibility check of workflow "Create a lead"/,
+    );
+    expect(final.decision?.route).toBe("check");
+    expect(JSON.stringify(final)).not.toContain("load:workflow.json");
+  });
+
+  it("answers settled, with no rows, unless asked to stream", async () => {
+    const respond = createDiagnosisResponder({
+      filesOf: async () => evidenceFrom(capture()),
+      intakeOf: async () => ready,
+    });
+    const answer = await respond(
+      "workflow Create a lead is missing from the widget",
+      {
+        runContext: { conversationId: "s-flat", tabId: 3 },
+      },
+    );
+    expect(answer && "progress" in answer).toBe(false);
+    expect(isLocalAnswer(answer) && answer.result).toBeTruthy();
   });
 });

@@ -1,5 +1,6 @@
 import type { Model, ModelRequest, StreamEvent } from "@openai/agents";
 import { describe, expect, it, vi } from "vitest";
+import type { ChecklistRow } from "../case-run/rows.js";
 import { ConversationManager } from "../conversation/manager.js";
 import { SessionStorage } from "../conversation/storage.js";
 import {
@@ -8,7 +9,12 @@ import {
   kbUnknownSettingInstruction,
 } from "../kb/decision.js";
 import { InMemoryStorage } from "../storage/memory.js";
-import type { AgentEvent, AgentPlugin, LocalResponder } from "../types.js";
+import {
+  type AgentEvent,
+  type AgentPlugin,
+  type LocalResponder,
+  settledAnswer,
+} from "../types.js";
 import { AptyAgent } from "./apty-agent.js";
 
 function recordingModel() {
@@ -446,5 +452,100 @@ describe("a model turn after a check or KB card explains it (KB-RAG K27, E6)", (
     expect(requests[0]?.systemInstructions).toBe(
       "test\n\nFIXTURE: say you do not know.",
     );
+  });
+});
+
+describe("AptyAgent streamed local answers (SE flow WP7)", () => {
+  const row = (id: string, status: ChecklistRow["status"]): ChecklistRow => ({
+    id,
+    group: "Load",
+    label: id,
+    status,
+    source: "agent",
+    version: "5.x",
+  });
+
+  it("yields each row in order between start and complete, then the settled result", async () => {
+    const order: string[] = [];
+    async function* progress() {
+      order.push("row 1");
+      yield row("a", "pass");
+      order.push("row 2");
+      yield row("b", "fail");
+    }
+    const final = (async () => {
+      order.push("final");
+      return { result: ANSWER.result, transcript: ANSWER.transcript };
+    })();
+    const seen: string[] = [];
+    const { agent, conversationManager } = agentWith(
+      () => ({
+        toolName: ANSWER.toolName,
+        params: ANSWER.params,
+        progress: progress(),
+        final,
+      }),
+      [
+        {
+          id: "watch",
+          hooks: {
+            onToolEvent: ({ event }) => {
+              seen.push(event.type);
+            },
+          },
+        },
+      ],
+    );
+
+    const events = await collect(agent.chat("my workflow is not visible"));
+
+    expect(events.map((e) => e.type)).toEqual([
+      "session_created",
+      "tool_call_start",
+      "tool_call_progress",
+      "tool_call_progress",
+      "tool_call_complete",
+      "metrics_update",
+      "execution_complete",
+    ]);
+    expect(
+      events
+        .filter((e) => e.type === "tool_call_progress")
+        .map((e) => e.type === "tool_call_progress" && e.progress.id),
+    ).toEqual(["a", "b"]);
+    expect(events).toContainEqual({
+      type: "tool_call_complete",
+      toolName: "run_diagnosis",
+      result: ANSWER.result,
+    });
+    expect(seen).toEqual([
+      "tool_call_start",
+      "tool_call_progress",
+      "tool_call_progress",
+      "tool_call_complete",
+    ]);
+
+    const created = events.find((e) => e.type === "session_created");
+    const sessionId =
+      created?.type === "session_created" ? created.sessionId : "";
+    const items = (await (
+      await conversationManager.getSession(sessionId)
+    )?.getItems()) as Array<Record<string, unknown>>;
+    expect(JSON.stringify(items)).toContain("Hide from widget");
+    expect(JSON.stringify(items)).not.toContain('"label":"a"');
+  });
+
+  it("settles a streamed answer to the plain shape, and leaves a plain one as it is", async () => {
+    const plain = { ...ANSWER };
+    expect(await settledAnswer(plain)).toBe(plain);
+    async function* none() {}
+    expect(
+      await settledAnswer({
+        toolName: "t",
+        params: {},
+        progress: none(),
+        final: Promise.resolve({ result: 1, transcript: "x" }),
+      }),
+    ).toEqual({ toolName: "t", params: {}, result: 1, transcript: "x" });
   });
 });

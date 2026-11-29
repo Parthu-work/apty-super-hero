@@ -211,6 +211,7 @@ export function useLocalResponder(
         pageConsoleOf: tabConsoleOf,
         domHealthOf: tabDomHealthOf,
         modelAvailable: () => modelAvailableRef.current(),
+        streamRows: true,
       }),
       createFileFetchResponder(),
     ];

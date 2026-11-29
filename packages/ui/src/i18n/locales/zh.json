@@ -3237,5 +3237,35 @@
       "number": "在 {{version}} 中，{{noun}}是数字。",
       "user": "用户 ID 不能包含 /、?、#、%、\\ 或空格。"
     }
+  },
+  "checklist": {
+    "listLabel": "检查项",
+    "summaryNone": "已完成 {{done}}/{{total}} 项检查",
+    "summaryOne": "已完成 {{done}}/{{total}} 项检查，1 个问题",
+    "summaryMany": "已完成 {{done}}/{{total}} 项检查，{{issues}} 个问题",
+    "status": {
+      "pass": "通过",
+      "fail": "问题",
+      "unknown": "未确定",
+      "info": "信息",
+      "pending": "检查中"
+    },
+    "group": {
+      "context": "上下文",
+      "platform": "平台",
+      "load": "加载",
+      "widget": "小部件",
+      "item": "内容项",
+      "audience": "受众",
+      "rules": "规则",
+      "autoTrigger": "自动触发",
+      "launch": "启动",
+      "steps": "步骤",
+      "element": "元素",
+      "scripts": "脚本",
+      "userHistory": "用户历史",
+      "knowledge": "知识",
+      "notChecked": "未检查"
+    }
   }
 }

@@ -17,8 +17,16 @@ import {
   type ReplaySource,
 } from "./content-source.js";
 
+/** A content file the case's replay starts or finishes reading (SE flow WP7's Load rows). */
+export type CaseFetchEvent =
+  | { phase: "start"; file: string }
+  | { phase: "done"; file: string; result: AptyFileResult };
+
+type CaseFetchListener = (event: CaseFetchEvent) => void;
+
 interface CaseReplay {
   source: ReplaySource;
+  listeners: Set<CaseFetchListener>;
   tabId?: number;
   pinned?: AptyContentContext;
   /** The 5.x player's release as the SE gave it for the case. */
@@ -53,6 +61,41 @@ function casePage(entry: CaseReplay): AptyPage {
 
 let makeSource = (deps: ReplayDeps): ReplaySource => createReplaySource(deps);
 
+/** The source, telling `listeners` of each file read; a listener that throws stops nothing. */
+function observed(
+  source: ReplaySource,
+  listeners: ReadonlySet<CaseFetchListener>,
+): ReplaySource {
+  const tell = (event: CaseFetchEvent) => {
+    for (const listener of listeners) {
+      try {
+        listener(event);
+      } catch {
+        // A row that cannot be shown must not fail the read.
+      }
+    }
+  };
+  return {
+    ...source,
+    fetchFile: async (context, file, ...rest) => {
+      tell({ phase: "start", file });
+      const result = await source.fetchFile(context, file, ...rest);
+      tell({ phase: "done", file, result });
+      return result;
+    },
+  };
+}
+
+/** Calls `listener` for each file the case's replay reads until the returned function is called. */
+export function watchCaseFetches(
+  conversationId: string | undefined,
+  listener: CaseFetchListener,
+): () => void {
+  const { listeners } = caseReplay(conversationId);
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 /** @internal */
 export function setReplaySourceFactoryForTests(
   factory: (deps: ReplayDeps) => ReplaySource,
@@ -68,13 +111,16 @@ export function caseReplay(
   const key = conversationId ?? UNSCOPED;
   let entry = cases.get(key);
   if (!entry) {
-    const created: CaseReplay = {} as CaseReplay;
-    created.source = makeSource({
-      page: casePage(created),
-      policyOrigins: policyContentOrigins,
-      denyList: loadBodyDenyList,
-      clientRelease: clientReleaseByManagement,
-    });
+    const created: CaseReplay = { listeners: new Set() } as CaseReplay;
+    created.source = observed(
+      makeSource({
+        page: casePage(created),
+        policyOrigins: policyContentOrigins,
+        denyList: loadBodyDenyList,
+        clientRelease: clientReleaseByManagement,
+      }),
+      created.listeners,
+    );
     entry = created;
     cases.set(key, entry);
     for (const old of cases.keys()) {

@@ -19,7 +19,8 @@ Branch `claude/blissful-cannon-g8o8bz`, started from
 | Security review fixes | `abf1b7f` | The review of `90aee68`..`5a727fe` (2026-11-29): no tenant or page pattern runs as a RegExp outside the worker any more; `.`/`..` refused as path IDs |
 | WP4 | `a9cf994` | Schema-drop mirrors (agent-core `apty/schema-mirror`), marked on every loaded file; SCH-01…SCH-04 rows in the content and element checks; parity table in `docs/development/schema-mirror-parity.md` |
 | WP5 | `29f23c6`, `fbd9737` | The 5.x rule engine and both segment evaluators in agent-core (`apty/rules`); a MAIN-world reader of only the keys the rules name; rules decided on the page before the content and widget checks, with ✓ / ✗ / ? rows and masked values |
-| WP6 | `975dcd9`, `ba15953` | Symptoms and their check groups (agent-core `apty/coverage/symptoms`), `routeSymptoms` (S-WIDGET, S-LIST, S-AUTO, S-LAUNCH, S-STEP); the intake (`case-run/intake.ts`, `case-intake.ts`) asking only what is missing, in one card (`@apty/ui` `IntakeCard`), with the tenant-mismatch confirm and pinning; the D-ASKFIRST setting, lockable by the policy's `aptyAskFirst` |
+| WP6 | `975dcd9`, `ba15953`, `1b0b619` | Symptoms and their check groups (agent-core `apty/coverage/symptoms`), `routeSymptoms` (S-WIDGET, S-LIST, S-AUTO, S-LAUNCH, S-STEP); the intake (`case-run/intake.ts`, `case-intake.ts`) asking only what is missing, in one card (`@apty/ui` `IntakeCard`), with the tenant-mismatch confirm and pinning; the D-ASKFIRST setting, lockable by the policy's `aptyAskFirst` |
+| WP7 | (this commit) | The live checklist: `ChecklistRow` (agent-core `case-run/rows`); a streamed `LocalAnswer` (`progress`, `final`, B1) the agent drains as `tool_call_progress`; the case recorder and the session keep only the final result; Context and Load rows from the case's replay; `@apty/ui` `ChecklistProgress` |
 | WP3 | `90aee68` | The Apty Client is off by default (`aptyClientRecord`); the probed-CDN path and stored chats run on the case's replay; `inspect_extension_network` answers from `fetch_apty_file`; first-run, Options, Preflight and the settings card follow |
 
 ## 2. Test output
@@ -267,6 +268,32 @@ a row.
   366 ms on `fbd9737`) and `panel-layout` (all six sizes pass, then the
   file exceeds its 180 s limit).
 
+### WP7
+
+- `npm run preflight`: green.
+- agent-core: rows ordered by the canonical groups and replaced by id; the
+  summary's counts; a streamed answer yields each row in order between
+  `tool_call_start` and `tool_call_complete` (hooks too), the session keeps
+  only the final transcript, and the existing local-answer tests pass
+  unchanged (a plain answer still gives start then complete).
+- browser-runtime: the row channel (rows kept before the reader, ended at
+  close); Load rows pending then pass, info (404), unknown (deny list),
+  fail (with the reason); the Context row; the replay tells a case's
+  watchers of each read until they stop; the responder streams the Context
+  row and each file's rows, then settles to the same result, and answers
+  settled unless asked to stream (every earlier responder test unchanged);
+  the case recorder records a streamed check from its final result only,
+  before the agent receives it, and never a row.
+- ui: the chat adapter keeps rows on the running call, replacing by id;
+  `ChecklistProgress` (axe clean) lists rows with a spoken status, the
+  summary "3 of 4 checks done, 1 issue" is the only `aria-live` region, and
+  the pending icon spins only under `motion-safe`.
+- E2E `live-checklist` 1/1 (new), timed from DOM mutations in the panel,
+  with the fake content host waiting 100 ms per file: first row 203 ms
+  (budget 1.5 s), every file row done 924 ms (4 s), result 976 ms (6 s);
+  rows appear before the result card, which replaces them; no model
+  request.
+
 ## 3. Fail-then-pass proofs
 
 ### A1 + A2
@@ -504,6 +531,15 @@ WP3 (the Client is off unless the policy says `optional`):
   to the content check with WP8. The 5.x player release (C-1) is not a card
   field: it is asked through `resolve_apty_context` when the widget check
   needs it, until WP17's dev-mode read.
+
+- WP7: rows stream for the case's context and for each content file the
+  Agent reads through the replay. A check that reads the Apty Client's
+  record or the page's capture (the legacy paths) shows no file rows, only
+  its result. The rows for each group's decisions (segments, rules,
+  auto-trigger, steps, user history) are added as WP8–WP10 build those
+  groups; the timing budgets were measured on the content check. The
+  responder context's `signal` (B1) is not added: the case's
+  `AbortSignal` already reaches every fetch (A2).
 
 ## 8. Not run
 
