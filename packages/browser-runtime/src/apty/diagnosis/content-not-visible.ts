@@ -336,14 +336,22 @@ function flagCauses(kind: ContentKind, item: Rec): Cause[] {
       ["enableFeedback", "feedbackMessage"],
     ] as const) {
       if (item[flag] !== true) continue;
-      const blank = records(item.locales).filter((l) => !text(l[field]));
+      // The list path resolves each language's message, else English's
+      // (`resolveLocaleFields`, `fallbackToDefaultLocale: true`): a language
+      // drops the workflow only when its own and the English message are both
+      // blank (apty-dap @3f3adba `libs/shared/core/src/utilities/locale-fallback.ts:15-31`,
+      // `libs/client/tool-items-schema/src/mappers/workflow.mapper.ts:29-40`,
+      // `apps/player/src/main-content-script/cdn/cdn.service.ts:396-406`).
+      const rows = records(item.locales);
+      if (text(rows.find((l) => l.locale === "en")?.[field])) continue;
+      const blank = rows.filter((l) => !text(l[field]));
       if (blank.length === 0) continue;
       const languages = blank.map((l) => String(l.locale)).join(", ");
       causes.push({
         ruleId: "CNV-05",
         cardPageId: CARD_PAGE_ID,
         params: { kind: spec.label, name, field, languages },
-        summary: `${flag} is on but ${field} is empty for ${languages}, which drops "${name}" from the list in that language.`,
+        summary: `${flag} is on but ${field} is empty for ${languages}${blank.some((l) => l.locale === "en") ? "" : " and there is no English one"}, which drops "${name}" from the widget list, launchers and checklists in that language; a link, auto-trigger or Ask Dapty still opens it.`,
         fix: `Add the ${field} in that language, or turn ${flag} off, and publish.`,
         evidence: blank.map(
           (l) => `locale ${String(l.locale)}: ${field} is empty`,
@@ -1023,7 +1031,13 @@ export function diagnoseContentNotVisible(
     ),
   );
 
-  const flags = flagCauses(kind, item);
+  const allFlags = flagCauses(kind, item);
+  // An empty success or feedback message drops it from the list path only
+  // (the widget list, launchers, checklists); auto-trigger opens it through
+  // `getWorkflowById`, which does not check them (AUDIT-CORRECTIONS D2).
+  const listOnly =
+    symptom === "S-AUTO" ? allFlags.filter((c) => c.ruleId === "CNV-05") : [];
+  const flags = allFlags.filter((c) => !listOnly.includes(c));
   causes.push(...flags);
   const schema = [
     droppedItemCause(kindFile, item, spec.label, label, CARD_PAGE_ID),
@@ -1033,28 +1047,38 @@ export function diagnoseContentNotVisible(
   causes.push(...schema);
   const unlimited = droppedSegments(segmentFile, sourceId, spec.segmentField);
   gates.push(
-    flags.length > 0
+    flags.length === 0 && listOnly.length > 0
       ? gate(
           "flags",
-          "fail",
-          flags[0]?.ruleId ?? "CNV-03",
-          "flagsFail",
-          flags.map((c) => c.summary).join(" "),
-          { count: flags.length },
-          flags.flatMap((c) => c.evidence),
+          "info",
+          "CNV-05",
+          "flagsListOnly",
+          `${listOnly.map((c) => c.summary).join(" ")} Auto-trigger still opens it.`,
+          { count: listOnly.length },
+          listOnly.flatMap((c) => c.evidence),
         )
-      : gate(
-          "flags",
-          "pass",
-          "CNV-03",
-          "flagsOk",
-          "Not hidden from the widget, and it has a name.",
-          {
-            languages: records(item.locales)
-              .map((l) => String(l.locale))
-              .join(", "),
-          },
-        ),
+      : flags.length > 0
+        ? gate(
+            "flags",
+            "fail",
+            flags[0]?.ruleId ?? "CNV-03",
+            "flagsFail",
+            flags.map((c) => c.summary).join(" "),
+            { count: flags.length },
+            flags.flatMap((c) => c.evidence),
+          )
+        : gate(
+            "flags",
+            "pass",
+            "CNV-03",
+            "flagsOk",
+            "Not hidden from the widget, and it has a name.",
+            {
+              languages: records(item.locales)
+                .map((l) => String(l.locale))
+                .join(", "),
+            },
+          ),
   );
 
   if (draft.language) {

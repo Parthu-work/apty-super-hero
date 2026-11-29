@@ -2330,7 +2330,8 @@
       "stepScreenUnguarded": "第 {{step}} 步的元素未绑定到屏幕",
       "stepContainerScore": "? 未测量容器评分（至少 0.75）",
       "splitJumpMissing": "✗ 第 {{step}} 步的分支跳转到工作流中不存在的步骤",
-      "splitHandOffMissing": "✗ 第 {{step}} 步的分支移交给此处未发布的工作流"
+      "splitHandOffMissing": "✗ 第 {{step}} 步的分支移交给此处未发布的工作流",
+      "flagsListOnly": "列表不显示它（{{count}} 条空消息），但自动触发仍会打开它"
     },
     "rule": {
       "CNV-09": {

@@ -2330,7 +2330,8 @@
       "stepScreenUnguarded": "Step {{step}}'s element is not tied to a screen",
       "stepContainerScore": "? The container score (at least 0.75) is not measured",
       "splitJumpMissing": "✗ The split at step {{step}} jumps to a step that is not in the workflow",
-      "splitHandOffMissing": "✗ The split at step {{step}} hands off to a workflow not published here"
+      "splitHandOffMissing": "✗ The split at step {{step}} hands off to a workflow not published here",
+      "flagsListOnly": "The list drops it ({{count}} empty message(s)), but auto-trigger still opens it"
     },
     "rule": {
       "CNV-09": {
