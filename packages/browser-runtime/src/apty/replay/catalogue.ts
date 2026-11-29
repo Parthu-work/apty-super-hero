@@ -155,8 +155,8 @@ export const FILES_4X: readonly AptyFileSpec[] = [
 export const filesOf = (version: AptyVersion): readonly AptyFileSpec[] =>
   version === "4.x" ? FILES_4X : FILES_5X;
 
-/** A path segment the player puts in a URL as is: no separator, query or percent-encoding in it (A1). */
-const PATH_SAFE = /^[^/?#%\\\s]{1,256}$/;
+/** A path segment the player puts in a URL as is: no separator, query or percent-encoding in it, and not `.` or `..`, which the URL resolves away (A1). */
+const PATH_SAFE = /^(?!\.{1,2}$)[^/?#%\\\s]{1,256}$/;
 const STEP_FILE = {
   "5.x": /^workflow-[\w-]{1,200}\.json$/,
   "4.x": /^flow-[\w-]{1,200}\.json$/,

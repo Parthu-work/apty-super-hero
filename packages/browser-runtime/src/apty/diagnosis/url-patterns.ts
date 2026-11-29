@@ -17,30 +17,34 @@
  * are worked out, unless the caller knows the flags are off: the 5.x player
  * never turns them on (`pack-kit.ts` `playerVersionOf`).
  */
+import {
+  type RegexOutcome,
+  wildcardMatches,
+  wildcardMatchesWhole,
+} from "@apty/agent-core";
 import { type Rec, records, text, texts } from "./pack-kit.js";
 
-const escapeRegExp = (s: string) => s.replace(/[.+?^${}()|[\]\\/]/g, "\\$&");
-
-const wildcard = (pattern: string) =>
-  pattern.split("*").map(escapeRegExp).join(".*");
-
-/** @internal */
+/**
+ * The player's wildcard, matched without a RegExp (a pattern of many `*`
+ * would backtrack); an empty pattern matches every URL, as the player's
+ * `new RegExp("")` does.
+ * @internal
+ */
 export function patternMatches(pattern: string, url: string): boolean {
-  return new RegExp(wildcard(pattern)).test(url);
+  return pattern === "" || wildcardMatches(pattern, url);
 }
 
+/** The patterns as RegExps, from the regex worker's outcomes, then as wildcards: the player's order. */
 function regexOutcome(
   patterns: string[],
   url: string,
+  regex: (pattern: string) => RegexOutcome,
 ): EnvironmentMatch["regex"] {
   for (const pattern of patterns) {
-    let regex: RegExp;
-    try {
-      regex = new RegExp(pattern);
-    } catch {
-      return "invalid";
-    }
-    if (regex.test(url)) return "match";
+    const outcome = regex(pattern);
+    if (outcome === "invalid") return "invalid";
+    if (outcome === "match") return "match";
+    if (outcome !== "no_match") return "unchecked";
   }
   return patterns.some((p) => patternMatches(p, url)) ? "match" : "none";
 }
@@ -67,7 +71,7 @@ export interface EnvironmentMatch {
    * as a wildcard, or one met before any match is not a valid regex, where
    * the player throws.
    */
-  regex: "match" | "none" | "invalid";
+  regex: "match" | "none" | "invalid" | "unchecked";
   /** One of its patterns is for the page's host, whether or not it matches. */
   sameHost: boolean;
   /** Why its patterns for the page's host can never match as written. */
@@ -77,7 +81,7 @@ export interface EnvironmentMatch {
 }
 
 const hostMatches = (patternHost: string, host: string) =>
-  new RegExp(`^${wildcard(patternHost)}$`).test(host);
+  wildcardMatchesWhole(patternHost, host);
 
 function pitfallsOf(patternHost: string, host: string): HostPitfall[] {
   const pitfalls: HostPitfall[] = [];
@@ -94,7 +98,14 @@ function pitfallsOf(patternHost: string, host: string): HostPitfall[] {
 export function matchEnvironments(
   appUrls: unknown,
   pageUrl: string,
-  { regexFlags = true }: { regexFlags?: boolean } = {},
+  {
+    regexFlags = true,
+    regex = () => "unavailable",
+  }: {
+    regexFlags?: boolean;
+    /** The regex worker's outcome per pattern for this page (`regex-outcomes.ts`). */
+    regex?: (pattern: string) => RegexOutcome;
+  } = {},
 ): EnvironmentMatch[] {
   const host = new URL(pageUrl).host;
   return records(appUrls)
@@ -112,7 +123,7 @@ export function matchEnvironments(
         order: typeof env.order === "number" ? env.order : Number.MAX_VALUE,
         matches: matching.length > 0,
         regex: regexFlags
-          ? regexOutcome(patterns, pageUrl)
+          ? regexOutcome(patterns, pageUrl, regex)
           : matching.length > 0
             ? "match"
             : "none",

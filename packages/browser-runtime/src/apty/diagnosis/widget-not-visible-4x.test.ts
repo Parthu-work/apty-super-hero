@@ -1,9 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { capture, evidenceFrom } from "./diagnosis-test-utils";
+import { capture, evidenceFrom, withTestRegex } from "./diagnosis-test-utils";
 import type { Rec } from "./pack-kit";
 import type { ClientEvidence, LoadedFile } from "./types";
-import { diagnoseWidgetNotVisible } from "./widget-not-visible";
-import { diagnoseWidgetNotVisible4x } from "./widget-not-visible-4x";
+import { diagnoseWidgetNotVisible as diagnoseWidgetNotVisibleChecked } from "./widget-not-visible";
+import { diagnoseWidgetNotVisible4x as diagnoseWidgetNotVisible4xChecked } from "./widget-not-visible-4x";
+
+// The regex worker's outcomes for the page, as the responder adds them before the check.
+const diagnoseWidgetNotVisible: typeof diagnoseWidgetNotVisibleChecked = (
+  evidence,
+  pageUrl,
+) => diagnoseWidgetNotVisibleChecked(withTestRegex(evidence, pageUrl), pageUrl);
+const diagnoseWidgetNotVisible4x: typeof diagnoseWidgetNotVisible4xChecked = (
+  evidence,
+  pageUrl,
+) =>
+  diagnoseWidgetNotVisible4xChecked(withTestRegex(evidence, pageUrl), pageUrl);
 
 const UAT_PAGE = "https://uat.crm.example.com/leads/42";
 const PROD_PAGE = "https://crm.example.com/leads/42";
@@ -190,6 +201,28 @@ describe("widget-not-visible for a 4.x tenant (K14, checked against apty-assist 
     expect(
       causes(diagnoseWidgetNotVisible4x(reachedAfterMatch, UAT_PAGE)),
     ).toEqual([]);
+  });
+
+  it("leaves the environment open, naming it, when the worker could not finish the pattern in time", () => {
+    const slow = files4x((f) => {
+      envOf(f, 0, "1").url = "(a+)+$";
+      regexOn(f);
+    });
+    const result = diagnoseWidgetNotVisible4xChecked(
+      {
+        ...slow,
+        regex: { pageUrl: UAT_PAGE, outcomes: { "(a+)+$": "timeout" } },
+      },
+      UAT_PAGE,
+    );
+    expect(result.verdict).toMatchObject({ status: "candidates", causes: [] });
+    expect(
+      result.gates.find((g) => g.reason === "envRegexUnchecked4x"),
+    ).toMatchObject({
+      status: "unknown",
+      params: { env: "FIXTURE CRM: Production" },
+      detail: expect.stringContaining("took too long to evaluate"),
+    });
   });
 
   it("W4X-04 (F4): enablePlayer must be truthy for the page's environment in app-data.json, else production's", () => {

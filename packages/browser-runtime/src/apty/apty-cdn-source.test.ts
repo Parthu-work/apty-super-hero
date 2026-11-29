@@ -169,6 +169,11 @@ describe("newestChatId", () => {
       }),
     ).toBe("new");
     expect(newestChatId({ chats: [] })).toBeUndefined();
+    expect(
+      newestChatId({
+        chats: [{ id: "..", lastUpdate: "2026-12-01T00:00:00Z" }],
+      }),
+    ).toBeUndefined();
   });
 });
 

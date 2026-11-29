@@ -41,6 +41,7 @@ export {
   type TimestampInput,
   versionFromIds,
   wildcardMatches,
+  wildcardMatchesWhole,
 } from "./apty/versions/index.js";
 export {
   CASE_CONTINUE_HOURS,

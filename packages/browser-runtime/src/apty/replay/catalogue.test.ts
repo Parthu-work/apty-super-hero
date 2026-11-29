@@ -51,6 +51,24 @@ describe("filePath, 5.x", () => {
     });
   });
 
+  it("refuses a user or chat ID of . or .., which the URL would resolve away (security review, 2026-11-29)", () => {
+    const ctx = { version: "5.x" as const, ...IDS };
+    for (const extra of [
+      { userId: ".." },
+      { userId: "." },
+      { userId: "u1", chatId: ".." },
+    ]) {
+      expect(
+        filePath(ctx, "users/{userId}/widget-chat/{chatId}.json", extra),
+      ).toMatchObject({ ok: false });
+    }
+    expect(
+      filePath(ctx, "users/{userId}/widget-chat/chat-list.json", {
+        userId: "..u",
+      }),
+    ).toMatchObject({ ok: true });
+  });
+
   it("takes a step file by its workflow id, at the environment", () => {
     expect(
       filePath({ version: "5.x", ...IDS }, "workflow-0c01.json"),

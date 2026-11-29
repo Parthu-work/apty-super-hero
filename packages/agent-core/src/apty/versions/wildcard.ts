@@ -24,3 +24,27 @@ export function wildcardMatches(pattern: string, url: string): boolean {
   }
   return true;
 }
+
+/**
+ * `new RegExp("^" + escaped.replace(/\*\/g, ".*") + "$")`: the whole text,
+ * not a part of it (a pattern's host, a CORS origin). The first piece must
+ * start the text and the last must end it; the middle ones are found in
+ * order between them, as `wildcardMatches` does, so it never backtracks.
+ */
+export function wildcardMatchesWhole(pattern: string, text: string): boolean {
+  const pieces = pattern.split("*");
+  if (pieces.length === 1) return pattern === text;
+  const first = pieces[0] ?? "";
+  const last = pieces[pieces.length - 1] ?? "";
+  if (first.length + last.length > text.length) return false;
+  if (!text.startsWith(first) || !text.endsWith(last)) return false;
+  const end = text.length - last.length;
+  let from = first.length;
+  for (const piece of pieces.slice(1, -1)) {
+    if (piece === "") continue;
+    const at = text.indexOf(piece, from);
+    if (at < 0 || at + piece.length > end) return false;
+    from = at + piece.length;
+  }
+  return true;
+}

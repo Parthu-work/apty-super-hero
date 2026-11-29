@@ -74,6 +74,7 @@ import {
 } from "./lookup.js";
 import { jsonOf, looks4x, playerVersionOf, records } from "./pack-kit.js";
 import { diagnosePageReadiness } from "./page-readiness.js";
+import { withRegexOutcomes } from "./regex-outcomes.js";
 import { type Route, routeCheck, routeSymptom } from "./router.js";
 import type {
   ClientEvidence,
@@ -468,8 +469,9 @@ export async function runPack(
       ...WIDGET_FILES_4X,
     ]);
     await noteVersion(evidence, pageUrl);
+    const page = await pageUrl();
     return fromCdn(
-      diagnoseWidgetNotVisible(evidence, await pageUrl()),
+      diagnoseWidgetNotVisible(await withRegexOutcomes(evidence, page), page),
       evidence,
     );
   }

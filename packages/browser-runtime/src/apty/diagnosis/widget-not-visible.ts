@@ -13,6 +13,7 @@
  * only the browser decides (segment membership, rules, the page's CSS) stays
  * open, never guessed (P4).
  */
+
 import {
   releaseAtLeast,
   WIDGET_DISPLAY_PER_ENVIRONMENT_FROM,
@@ -32,6 +33,7 @@ import {
   text,
   texts,
 } from "./pack-kit.js";
+import { regexOutcomeOf } from "./regex-outcomes.js";
 import type {
   Cause,
   ClientEvidence,
@@ -147,6 +149,13 @@ function regexFlagGate(
   off: EnvironmentMatch | undefined,
   on: EnvironmentMatch,
 ): { reason: GateReason; detail: string; params: Params } {
+  if (on.regex === "unchecked") {
+    return {
+      reason: "envRegexUnchecked",
+      detail: `${orderOf(on)} has a URL pattern that took too long to evaluate as a regular expression, so the environment the player picks with the regex URL flags on is not known.`,
+      params: { env: orderOf(on) },
+    };
+  }
   if (on.regex === "invalid") {
     const flagsOff = off
       ? `this page gets ${orderOf(off)}`
@@ -198,7 +207,7 @@ function regexFlagStep(all: EnvironmentMatch[]): Step | undefined {
         params,
         [
           `regex URL flags off: ${off ? `first match by order: ${orderOf(off)}` : "no environment matches"}`,
-          `regex URL flags on: ${on.regex === "invalid" ? `${orderOf(on)} has a pattern that is not a valid regex, so the player throws` : `first match by order: ${orderOf(on)}`}`,
+          `regex URL flags on: ${on.regex === "invalid" ? `${orderOf(on)} has a pattern that is not a valid regex, so the player throws` : on.regex === "unchecked" ? `${orderOf(on)} has a pattern that took too long to evaluate` : `first match by order: ${orderOf(on)}`}`,
         ],
         CARD_APP_URLS,
       ),
@@ -215,6 +224,7 @@ function environmentStep(
   const regexFlags = playerVersionOf(evidence) !== "5.x";
   const all = matchEnvironments(jsonOf(evidence, "app-urls.json"), pageUrl, {
     regexFlags,
+    regex: (pattern) => regexOutcomeOf(evidence, pattern, pageUrl),
   });
   const regexFlag = regexFlags ? regexFlagStep(all) : undefined;
   if (regexFlag) return regexFlag;

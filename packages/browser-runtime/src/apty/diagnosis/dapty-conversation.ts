@@ -21,6 +21,7 @@
  * Every rule is from code, not runtime-verified, so nothing here is more
  * certain than "likely". The conversation's text is already redacted.
  */
+import { wildcardMatchesWhole } from "@apty/agent-core";
 import type { DaptyEvidence, DaptySuggestion } from "./dapty-types.js";
 import {
   connectionProblem,
@@ -200,13 +201,9 @@ function originPattern(url: string): string | undefined {
   return /^(https?:\/\/[^/]+)/i.exec(url.trim())?.[1]?.toLowerCase();
 }
 
+/** The ai-service's `*` origin pattern, matched without a RegExp (many `*` would backtrack). */
 function originMatches(pattern: string, origin: string): boolean {
-  if (!pattern.includes("*")) return pattern === origin;
-  const source = pattern
-    .split("*")
-    .map((part) => part.replace(/[.+?^${}()|[\]\\/]/g, "\\$&"))
-    .join(".*");
-  return new RegExp(`^${source}$`).test(origin);
+  return wildcardMatchesWhole(pattern, origin);
 }
 
 /**

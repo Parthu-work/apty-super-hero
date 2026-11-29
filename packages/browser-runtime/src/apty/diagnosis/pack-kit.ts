@@ -19,6 +19,9 @@ import type {
 
 export type Rec = Record<string, unknown>;
 
+export const isRec = (v: unknown): v is Rec =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
 const URL_IN_TEXT = /\bhttps?:\/\/[^\s)"']+/g;
 const MAX_ERROR_CHARS = 160;
 

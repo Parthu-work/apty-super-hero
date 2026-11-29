@@ -4,6 +4,7 @@
  * the transcript, and rule IDs plus parameters for the card to localize.
  */
 
+import type { RegexOutcome } from "@apty/agent-core";
 import type { DaptyEvidenceSummary } from "./dapty-evidence.js";
 
 export type ContentKind =
@@ -102,6 +103,8 @@ export interface ClientEvidence {
   playerRelease?: string;
   /** The version of the player the page shows, when its files could not be read (SE flow WP3). */
   pageVersion?: "4.x" | "5.x";
+  /** The environment URL patterns run as RegExps in the regex worker for one page (`regex-outcomes.ts`). */
+  regex?: { pageUrl: string; outcomes: Record<string, RegexOutcome> };
 }
 
 export type RuleId =
@@ -282,6 +285,8 @@ export type GateReason =
   | "envRegexFlip"
   | "envRegexInvalid"
   | "envRegexInvalidNoMatch"
+  | "envRegexUnchecked"
+  | "envRegexUnchecked4x"
   | "emptyPatternMatch"
   | "otherEnvLoaded"
   | "envVisibilityRule"

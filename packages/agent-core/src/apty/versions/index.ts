@@ -18,7 +18,7 @@ export {
   regexPatterns4x,
 } from "./v4.js";
 export { fileTimestamp5x } from "./v5.js";
-export { wildcardMatches } from "./wildcard.js";
+export { wildcardMatches, wildcardMatchesWhole } from "./wildcard.js";
 
 export const adapterFor = (version: AptyVersion): AptyVersionAdapter =>
   version === "4.x" ? adapter4x : adapter5x;

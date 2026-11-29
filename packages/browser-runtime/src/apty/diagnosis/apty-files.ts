@@ -57,7 +57,8 @@ export interface AptyFilesReaders {
   ) => CdnResourceSource;
   /**
    * The organization policy's `aptyClientRecord` (SE flow WP3, D-CLIENT):
-   * `off` (the default) never detects, pings or messages the Apty Client;
+   * `off` (the default) never pings or messages the Apty Client, nor looks
+   * for its ID to do so;
    * `optional` reads its record first, as before. Missing means `optional`
    * (for callers that pass their own Client reader).
    */

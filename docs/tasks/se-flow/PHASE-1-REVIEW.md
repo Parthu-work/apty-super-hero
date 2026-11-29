@@ -15,7 +15,8 @@ Branch `claude/blissful-cannon-g8o8bz`, started from
 | WP1 part 1 | `fe59fa4` | WNV-07 per environment from player 5.2.4, version-gated; the coverage-manifest checker |
 | WP1 part 2 | `6687141` | `docs/development/coverage-manifest.json` (218 conditions, 768 cited ranges, hashed); `audit:apty-coverage`, `audit:apty-drift` |
 | WP2 | `7364feb`, `88d2bf3`, `7eb4589` | Version adapters (4.x and 5.x), 4.x replay, page probes for both versions and modes, the 5.x player-version reader (WP17 C-1) feeding WNV-07; review fixes (page patterns wildcard-only, no tenant RegExp run, the owner's version order) |
-| WP2 follow-up | (this commit) | Tenant and page RegExps run only in the regex worker, 50 ms per match (owner decision); 4.x regex environment matching runs again, asking for IDs only on a timeout or no worker |
+| WP2 follow-up | `5a727fe` | Tenant and page RegExps run only in the regex worker, 50 ms per match (owner decision); 4.x regex environment matching runs again, asking for IDs only on a timeout or no worker |
+| Security review fixes | (this commit) | The review of `90aee68`..`5a727fe` (2026-11-29): no tenant or page pattern runs as a RegExp outside the worker any more; `.`/`..` refused as path IDs |
 | WP3 | `90aee68` | The Apty Client is off by default (`aptyClientRecord`); the probed-CDN path and stored chats run on the case's replay; `inspect_extension_network` answers from `fetch_apty_file`; first-run, Options, Preflight and the settings card follow |
 
 ## 2. Test output
@@ -135,6 +136,38 @@ Branch `claude/blissful-cannon-g8o8bz`, started from
   regex flag on, a RegExp-only pattern picks the environment, an invalid
   one is named, and `(a+)+$` on a page URL of 28 a's and a "b" answers
   "took too long to evaluate" (the whole test 3.4 s).
+
+### Security review of `90aee68`..`5a727fe` (2026-11-29)
+
+The push's automatic review did not complete (the review API was busy), so
+it was rerun by hand on the two commits. Findings and fixes:
+
+- **High, fixed.** Tenant and page patterns still ran as RegExps in the
+  Agent's own context, in the check packs, which the regex-worker commit
+  had not reached: the widget checks' raw RegExp reading of environment
+  URLs (`url-patterns.ts` `regexOutcome`; `widget-not-visible-4x.ts`
+  `pickEnvironment4x`, `appDataEnvironment`), and every star pattern built
+  as a `.*`-joined RegExp (`patternMatches`, `hostMatches`,
+  `starPatternMatches`, Ask Dapty's `originMatches`), which backtracks
+  polynomially on a pattern of many `*` (`*e*e*e…*Q` did not finish in
+  120 s). WP3 made the 4.x widget check reachable without a Client record,
+  so by default. Now: star patterns use agent-core's linear
+  `wildcardMatches` and the new anchored `wildcardMatchesWhole`; the raw
+  RegExp readings use outcomes the regex worker computes before the check
+  (`regex-outcomes.ts`: at most 200 patterns and 3 s per check), and a
+  pattern that timed out leaves the environment open ("the pattern took
+  too long to evaluate"). No tenant or page pattern is passed to
+  `new RegExp` outside the worker.
+- **Low, fixed.** A user or chat ID of `..` passed the path-segment check;
+  `fetch` resolves it one folder up on the same host. `.` and `..` are now
+  refused (catalogue and stored-chat list).
+- **Low, wording.** With the record off the Agent still reads the page's
+  script tags and, once the SE allows it, Chrome's list of extensions for
+  the Client's version (the owner's C-1 order): neither contacts the
+  Client. The comments that said "never detects" now say what is gated.
+- Checked and sound: every message to the Client passes the provider's
+  gate; `fileNameOf` cannot reach another path or host; the runner's
+  timeout, restart and answer IDs.
 
 ## 3. Fail-then-pass proofs
 
@@ -277,6 +310,8 @@ the Agent's own WP2 tests of the rule the decision replaced):
 | File | Change |
 |---|---|
 | `replay/content-source.test.ts` | Runs with a real Node worker. **Replaced:** "asks for the IDs when regExpUrl is on" now asserts the match, the invalid pattern and the timeout; "page patterns are wildcards only" now asserts the page's list runs as RegExps with the tenant's flag; the self-hosted case with the hosted flag on now resolves environment 2, as the player does. "Never echoes a pattern from the page" is unchanged |
+
+Security review fixes: `widget-not-visible.test.ts`, `widget-not-visible-4x.test.ts`, `cards-4x.test.ts` and `url-patterns.test.ts` give the checks the regex worker's outcomes for the page, as the responder now adds them before a check (`withTestRegex`, worked out with the worker's own answer function). Assertions unchanged.
 
 WP3 (the Client is off unless the policy says `optional`):
 

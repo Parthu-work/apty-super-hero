@@ -75,8 +75,8 @@ const isRec = (v: unknown): v is Rec =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 
-/** A path segment the Client would put in a URL as is: no separator or query in it. */
-const PATH_SAFE = /^[^/?#%\\\s]{1,256}$/;
+/** A path segment the Client would put in a URL as is: no separator or query in it, and not `.` or `..`. */
+const PATH_SAFE = /^(?!\.{1,2}$)[^/?#%\\\s]{1,256}$/;
 /** A content file name as the Client names them (`segment.json`, `workflow-<id>.json`). */
 const FILE_NAME = /^[\w.-]{1,200}\.json$/;
 

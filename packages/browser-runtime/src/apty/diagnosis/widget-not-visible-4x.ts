@@ -4,6 +4,7 @@
  * the commit in `FOUR_X_VERIFIED_ON` (K21 F4). Each rule names the player
  * code it mirrors; the paths are under `player3.0/src/`. Not runtime-verified.
  */
+import { type RegexOutcome, wildcardMatches } from "@apty/agent-core";
 import { CARD_4X, card4x } from "./cards-4x.js";
 import {
   FILE_PROBLEMS,
@@ -15,6 +16,7 @@ import {
   records,
   text,
 } from "./pack-kit.js";
+import { regexOutcomeOf } from "./regex-outcomes.js";
 import type {
   Cause,
   ClientEvidence,
@@ -139,10 +141,7 @@ function environmentOrder(environments: unknown): string[] {
  * pattern may match anywhere in the full top-window address, case-sensitively.
  */
 function starPatternMatches(pattern: string, pageUrl: string): boolean {
-  const source = pattern
-    .replace(/([.?+^$[\]\\(){}|/-])/g, "\\$1")
-    .replace(/\*/g, ".*");
-  return new RegExp(source).test(pageUrl);
+  return wildcardMatches(pattern, pageUrl);
 }
 
 interface Environment4x {
@@ -159,7 +158,11 @@ const labelOf = (app: Rec, envId: string, env: Rec) =>
 type Pick =
   | { chosen: Environment4x }
   | { invalid: Environment4x & { pattern: string } }
+  | { unchecked: Environment4x }
   | { none: true };
+
+/** The regex worker's outcome for a pattern on this page (owner decision, 2026-11-28). */
+type RegexLookup = (pattern: string) => RegexOutcome;
 
 /**
  * `getActiveApplication` (`injected.helpers.ts:18-49`): applications in
@@ -173,6 +176,7 @@ function pickEnvironment4x(
   appUrls: unknown,
   pageUrl: string,
   regexFlag: boolean,
+  regex: RegexLookup,
 ): Pick {
   for (const app of records(appUrls)) {
     const environments = (app.environments ?? {}) as Rec;
@@ -182,13 +186,11 @@ function pickEnvironment4x(
       if (!env || !url) continue;
       const here = { app, envId, env, label: labelOf(app, envId, env) };
       if (regexFlag) {
-        let matches: boolean;
-        try {
-          matches = new RegExp(url).test(pageUrl);
-        } catch {
+        const outcome = regex(url);
+        if (outcome === "invalid")
           return { invalid: { ...here, pattern: url } };
-        }
-        if (matches) return { chosen: here };
+        if (outcome === "match") return { chosen: here };
+        if (outcome !== "no_match") return { unchecked: here };
       }
       if (starPatternMatches(url, pageUrl)) return { chosen: here };
     }
@@ -201,18 +203,13 @@ function appDataEnvironment(
   environments: Rec,
   pageUrl: string,
   regexFlag: boolean,
+  regex: RegexLookup,
 ): string {
   for (const envId of environmentOrder(environments)) {
     const url = text((environments[envId] as Rec | undefined)?.url);
     if (!url) continue;
-    let regexMatch = false;
-    if (regexFlag) {
-      try {
-        regexMatch = new RegExp(url).test(pageUrl);
-      } catch {
-        regexMatch = false;
-      }
-    }
+    // A pattern that throws, or that took too long, is read as no match here.
+    const regexMatch = regexFlag && regex(url) === "match";
     if (regexMatch || starPatternMatches(url, pageUrl)) return envId;
   }
   return PRODUCTION_ENV;
@@ -377,7 +374,32 @@ export function diagnoseWidgetNotVisible4x(
 
   // feature-flag.types.ts:196-199: regExpUrl ({ key: "RegExpURL" }).
   const regexFlag = flagOn(jsonOf(evidence, "feature-flag.json"), "regExpUrl");
-  const pick = pickEnvironment4x(appUrls.json, pageUrl, regexFlag);
+  const regex: RegexLookup = (pattern) =>
+    regexOutcomeOf(evidence, pattern, pageUrl);
+  const pick = pickEnvironment4x(appUrls.json, pageUrl, regexFlag, regex);
+  if ("unchecked" in pick) {
+    const detail = `${pick.unchecked.label}'s URL pattern took too long to evaluate as a regular expression, so the environment the 4.x player picks for this page, with the tenant's regex URL flag on, is not known.`;
+    gates.push(
+      gate(
+        "environment-match",
+        "unknown",
+        "W4X-02",
+        "envRegexUnchecked4x",
+        detail,
+        { env: pick.unchecked.label },
+        [
+          `${pick.unchecked.label}: the pattern took too long to evaluate`,
+          "feature-flag.json: regExpUrl.status on",
+        ],
+      ),
+    );
+    return finish(evidence, gates, {
+      status: "candidates",
+      headline: detail,
+      causes: [],
+      nextCheck: "comparePatterns",
+    });
+  }
   if ("invalid" in pick) {
     const bad = pick.invalid;
     const cause: Cause = {
@@ -495,7 +517,7 @@ export function diagnoseWidgetNotVisible4x(
       );
     }
     const environments = (appData.environments ?? {}) as Rec;
-    const envId = appDataEnvironment(environments, pageUrl, regexFlag);
+    const envId = appDataEnvironment(environments, pageUrl, regexFlag, regex);
     const env = environments[envId] as Rec | undefined;
     const envLabel = labelOf(chosen.app, envId, env ?? chosen.env);
     if (!env?.enablePlayer) {

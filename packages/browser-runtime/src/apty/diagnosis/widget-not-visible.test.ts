@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { capture, evidenceFrom } from "./diagnosis-test-utils";
+import { capture, evidenceFrom, withTestRegex } from "./diagnosis-test-utils";
 import { transcriptOf } from "./responder";
 import type { ClientEvidence } from "./types";
 import { patternMatches } from "./url-patterns";
-import { diagnoseWidgetNotVisible } from "./widget-not-visible";
+import { diagnoseWidgetNotVisible as diagnoseWidgetNotVisibleChecked } from "./widget-not-visible";
+
+// The regex worker's outcomes for the page, as the responder adds them before the check.
+const diagnoseWidgetNotVisible: typeof diagnoseWidgetNotVisibleChecked = (
+  evidence,
+  pageUrl,
+) => diagnoseWidgetNotVisibleChecked(withTestRegex(evidence, pageUrl), pageUrl);
 
 type Rec = Record<string, unknown>;
 
@@ -574,6 +580,27 @@ describe("widget-not-visible on 5.x, whose player never turns the regex URL flag
     expect(envGates(result)[0]).toMatchObject({
       ruleId: "WNV-08",
       reason: "envRegexOnly",
+    });
+  });
+
+  it("leaves the environment open when the worker could not finish a pattern in time", () => {
+    const slow = {
+      ...files((f) => {
+        (envs(f)[1] as Rec).urls = ["(a+)+$"];
+      }),
+      observedNames: [],
+    };
+    const result = diagnoseWidgetNotVisibleChecked(
+      {
+        ...slow,
+        regex: { pageUrl: QA_PAGE, outcomes: { "(a+)+$": "timeout" } },
+      },
+      QA_PAGE,
+    );
+    expect(envGates(result)[0]).toMatchObject({
+      ruleId: "WNV-08",
+      reason: "envRegexUnchecked",
+      detail: expect.stringContaining("took too long to evaluate"),
     });
   });
 });
