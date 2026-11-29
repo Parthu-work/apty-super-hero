@@ -545,6 +545,110 @@ a row.
   `visibility-check`, `ask-dapty`, `live-checklist`, `intake`, `rule-eval`:
   33/33, no existing assertion changed.
 
+### WP8 reconciliation (session C, `phase1-4x`, 2026-11-29)
+
+Session A pushed WP8 parts 3–8 to `claude/blissful-cannon-g8o8bz`
+(`64da9aa` … `8cc1199`) while session C built WP8 items 2–5 (`1ccdd60`).
+Merged in `d4b51fb`; reconciled so each condition has one implementation.
+
+**Which side decides each overlapping condition.** A's groups render in the
+check's own card with en/zh strings and cause texts, and their tests are as
+strict or stricter on every overlap, so A's implementation is kept and
+session C's duplicate row and test are removed:
+
+| Condition | Kept (A) | Removed (C) | Why A's |
+|---|---|---|---|
+| W5-05 app-data missing | LD5-01 | LD5-W5-05 | same decision, A's in the card |
+| W5-07 no language | LD5-03 | LD5-W5-07 | A also names a missing `application-locales.json` |
+| G5-06 default theme | LD5-02 | LD5-G5-06 | same ("?" when not in `theme.json`) |
+| W5-35 launcher target | LC5-03 | LC5-W5-35 | A reads `launcher.json` and lists them; C's was "?" |
+| W5-36 / W5-37 shared gate | LC5-04 | LC5-W5-36 | same note; W5-37 now cites LC5-04 |
+| W5-38 / W5-74 permalink | LC5-02 | LC5-W5-38, LC5-W5-74 and C's parser `permalink5x` | A parses a pasted link too; C's W5-75 row now uses A's `permalinkIn` |
+| W5-40 start step | LC5-01 (`steps-5x.ts`) | LC5-W5-40 | A: last true entry point, a rule-less one passes, else step 1, else LC5-01; tested in all three outcomes |
+| W5-43 element | ST5-07, ST5-08 | ST5-W5-43 | A decides the screen token from the files |
+| W5-44 frames | ST5-05 | ST5-W5-44 | same "?" |
+| W5-45 / W5-46 timing | ST5-03 | ST5-W5-45, ST5-W5-46 | same rule, for the step the SE names |
+| W5-49 advance | ST5-04 | ST5-W5-49 | A names each event, the app's click type |
+| W5-50 order gap (S-STEP) | ST5-01 | ST5-W5-50 | same, through `stepsGroup5x` |
+| W5-51 split | ST5-06 | ST5-W5-51 | A decides the split rule on the page |
+| W5-66 / W5-67 split targets | ST5-10, ST5-09 | ST5-W5-66, ST5-W5-67 | same decisions |
+| K5-07 labels | LI5-02 | LI5-K5-07 | same; A also LI5-01 names (W5-16) |
+
+Session C's `workflow-5x.ts` keeps only what A's groups do not decide:
+W5-01, W5-02, W5-06, W5-77 (Load); W5-34, W5-75 (Launch); W5-48, W5-53,
+W5-54, W5-56, W5-57, W5-63, W5-64, W5-73, W5-76 (Steps); G5-22, W5-59,
+W5-60, W5-62, W5-68 (User history); W5-24 and the rows the files cannot
+decide (W5-10, W5-21, G5-10, G5-11, P5-01, W5-33, W5-65, W5-69…W5-72). Its
+files are now only `app-data.json`, `workflow.json` and the steps file. A
+new test asserts it produces no row or cause for any condition A decides,
+and that its row IDs are unique; the manifest has no rule ID from two
+implementations, and every Phase 1 5.x condition still has `ruleIds`
+(`wp8-coverage` 80/80). A's notes had LD5-02 and LD5-03 swapped; its code
+and the manifest agree (LD5-02 theme, LD5-03 languages).
+
+**`sourceId` fix applied to A's code.** `step-play-5x.ts` (the step rows
+and the split targets) and the element check's own steps-file read in
+`responder.ts` named the file by the raw `id`; they now use
+`stepsFileName5x`. New test "is named by the workflow's sourceId, never its
+raw id" (`step-play-5x.test.ts`); A's fixture file is renamed as the player
+names it (setup, assertions unchanged). Fail-then-pass: A's committed
+`step-play-5x.ts` fails 6 of 9 of its tests with the fixture named as the
+player names it, the new one included; all pass with the fix.
+
+**The case (WP10) and A's gates.** A's rows reach the 5.x case through the
+check's gates (`packAsGroup`); its new gate IDs are mapped to their
+checklist groups, with a test (`case-answer.test.ts`).
+
+**Tests kept where both covered the same thing.** Responder stream test:
+session C's stub (reads only the files asked for) over A's (reads on the
+first call only): stricter, and A's extra Load reads pass with it.
+
+### Cards gate and the ask-dapty E2E, reconciled with session B (`0e9f24b`)
+
+Session B built the cards gate (`0e49692`), the owner's not-set-up decision
+(`e9c80f1`) and an ask-dapty E2E (`690f666`) in parallel with session C's
+`0f6ac47`. Merged at `e9c80f1`:
+
+- **One gate: B's.** The card rides on the Ask Dapty summary
+  (`askDapty.card {query, result}`), looked up with the case's version, for
+  `answer` and `unknown_setting` outcomes. Session C's parallel `kbCards`
+  field, its `CARD_OUTCOMES` set (which left out not-set-up) and its card
+  component are removed. What C keeps is where the gate runs: in the late
+  update after the result (C7), so a card never delays the issues.
+- **One condition:** the gate is open when Ask Dapty gave up, errored, may
+  have used the web or is not set up (`cardsGateOpen`, everything but a KB
+  answer); only the four workflow symptoms ask Ask Dapty, so every other
+  check message still asks the KB nothing.
+- **Tests:** B's (gave up, error, maybe-web and not set up each look up the
+  card with the version; no card when the cards have none; the KB answer
+  makes no KB query; the two K6/K27 assertions migrated for workflow cases
+  with the owner's approval; "the widget is not visible" asks the KB
+  nothing) are kept; C's gate test, a subset, is removed, as is C's card
+  test (B's "shows the KB card for the question when Ask Dapty gave up"
+  covers it).
+- **Embedded card.** With not-set-up opening the gate, a workflow check's
+  card now holds the KB card, whose own action row duplicated the check's
+  "More actions for this answer" (`card-to-check` E2E, strict locator).
+  `KbMatchesCard` takes `embedded` and then renders no action row of its
+  own: the check's card carries the answer's actions. New unit test; the
+  E2E assertion is unchanged and passes.
+- **One E2E file**, on B's (exact stream path, request body keys, row
+  texts, the whole check card compared, console errors) with C's additions:
+  the stall run (the stream opens and no frame comes: the result shows in
+  under 10 s and the row then says "no answer in 20 seconds", C7), the
+  wait for Ask Dapty's late part (B's version read it as soon as the card
+  appeared, a race under C7), the case's issues compared across runs, one
+  content request per file, no cookie on any content request, no
+  authorization header. 7/7.
+
+**E2E after the reconciliation** (policy and production builds rebuilt):
+`ask-dapty` 7/7, `visibility-check`, `replay-4x`, `replay-source`,
+`live-checklist`, `intake`, `rule-eval`, `dapty-cdn`, `card-to-check`,
+`lookup`, `frames` all pass (61 tests; `frames` needs the production build,
+`npm run build`, which this container did not have at first). Unit:
+agent-core 980, browser-runtime `src/apty` 1,686, ui 550, extension 808;
+`npm run typecheck` and `biome check` clean.
+
 ## 3. Fail-then-pass proofs
 
 ### A1 + A2

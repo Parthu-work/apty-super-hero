@@ -1059,6 +1059,7 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
         )}
         {result.askDapty?.card && (
           <KbMatchesCard
+            embedded
             tool={{
               type: "tool",
               toolName: "search_kb",

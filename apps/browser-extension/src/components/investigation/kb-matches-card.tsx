@@ -118,9 +118,12 @@ function foldGroups(
 function KbAnswerCards({
   results,
   query,
+  embedded = false,
 }: {
   results: KbHit[];
   query: string;
+  /** Inside another answer's card, which has the answer's own action row. */
+  embedded?: boolean;
 }) {
   const { t } = useTranslation();
   const foldId = useId();
@@ -238,19 +241,21 @@ function KbAnswerCards({
           )}
         </div>
       )}
-      <KbAnswerFooter
-        card={{
-          ...open,
-          pageId,
-          layer,
-          url: kbCardUrl(pageId, { site: open.site, space: open.space }),
-        }}
-        question={query}
-        otherCards={results.map((other) => ({
-          pageId: citeOf(other).pageId,
-          title: other.title,
-        }))}
-      />
+      {!embedded && (
+        <KbAnswerFooter
+          card={{
+            ...open,
+            pageId,
+            layer,
+            url: kbCardUrl(pageId, { site: open.site, space: open.space }),
+          }}
+          question={query}
+          otherCards={results.map((other) => ({
+            pageId: citeOf(other).pageId,
+            title: other.title,
+          }))}
+        />
+      )}
     </>
   );
 }
@@ -268,7 +273,13 @@ function hasVersion(output: unknown, version: KbTabVersion): boolean {
   );
 }
 
-export function KbMatchesCard({ tool }: ToolDisplaySlotProps) {
+export function KbMatchesCard({
+  tool,
+  embedded = false,
+}: ToolDisplaySlotProps & {
+  /** Shown inside a check's card (WP11 item 5): that card carries the answer's actions. */
+  embedded?: boolean;
+}) {
   const { t } = useTranslation();
   const host = useActiveSiteHost();
   useKbVersionsTick();
@@ -401,7 +412,7 @@ export function KbMatchesCard({ tool }: ToolDisplaySlotProps) {
       >
         <h3 className="text-sm font-medium text-foreground">{title}</h3>
         <KbChoices options={output.choices.options} />
-        <KbAnswerFooter question={query} />
+        {!embedded && <KbAnswerFooter question={query} />}
       </section>
     );
   }
@@ -454,6 +465,7 @@ export function KbMatchesCard({ tool }: ToolDisplaySlotProps) {
       <KbAnswerCards
         results={forVersion(output.results, siteVersion)}
         query={query}
+        embedded={embedded}
       />
     </section>
   );

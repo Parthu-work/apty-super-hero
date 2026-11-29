@@ -20,8 +20,9 @@ const evidence = (
   observedNames: [],
   files: {
     "workflow.json": { name: "workflow.json", status: "ok", json: [WORKFLOW] },
-    "workflow-wf-1.json": {
-      name: "workflow-wf-1.json",
+    // The player asks for workflow-{sourceId}.json (workflow.mapper.ts:45).
+    "workflow-src-1.json": {
+      name: "workflow-src-1.json",
       status: "ok",
       json: steps,
     },
@@ -32,6 +33,33 @@ const evidence = (
     },
   },
   ...extra,
+});
+
+describe("the steps file the 5.x player reads", () => {
+  const step = {
+    id: "s1",
+    sourceId: "s1",
+    order: 1,
+    stepType: "FLOATING",
+    advanceOn: ["CLICK_NEXT"],
+  };
+  it("is named by the workflow's sourceId, never its raw id", () => {
+    expect(stepPlayGates(evidence([step]), WORKFLOW, 1).length).toBeGreaterThan(
+      0,
+    );
+    const byRawId: ClientEvidence = {
+      connection: { ok: true },
+      observedNames: [],
+      files: {
+        "workflow-wf-1.json": {
+          name: "workflow-wf-1.json",
+          status: "ok",
+          json: [step],
+        },
+      },
+    };
+    expect(stepPlayGates(byRawId, WORKFLOW, 1)).toEqual([]);
+  });
 });
 
 describe("advanceText", () => {

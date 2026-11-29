@@ -115,6 +115,21 @@ const GATE_GROUP: Partial<Record<GateId, CheckGroup>> = {
   "start-step": "Launch",
   steps: "Steps",
   element: "Element",
+  // Session A's WP8 gates (load-5x, launch-5x, step-play-5x, list-5x).
+  "load-app-data": "Load",
+  "load-theme": "Load",
+  "load-locales": "Load",
+  permalink: "Launch",
+  launcher: "Launch",
+  "launch-gate": "Launch",
+  "step-timing": "Steps",
+  "step-advance": "Steps",
+  "step-frames": "Steps",
+  "step-split": "Steps",
+  "step-element-conditions": "Element",
+  "step-screen-token": "Element",
+  "list-name": "Item",
+  "list-label": "Item",
 };
 
 /**

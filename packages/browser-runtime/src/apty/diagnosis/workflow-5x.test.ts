@@ -45,189 +45,97 @@ const nameOf2 = () => wf2Name(capture("content-5x"));
 const steps = (f: Files) => f[STEPS] as Rec[];
 
 describe("5.x workflow rows (WP8, finished in phase1-4x)", () => {
-  it("W5-05: a missing app-data.json fails; an unread one is ?", () => {
-    expect(
-      row(
-        run(["S-LIST"], undefined, undefined, {}, [
-          { name: "app-data.json", status: "http_error", httpStatus: 404 },
-        ]),
-        "LD5-W5-05",
-      )?.status,
-    ).toBe("fail");
-    expect(
-      row(
-        run(["S-LIST"], undefined, undefined, {}, [
-          { name: "app-data.json", status: "body_denied" },
-        ]),
-        "LD5-W5-05",
-      )?.status,
-    ).toBe("unknown");
-    expect(row(run(["S-LIST"], undefined), "LD5-W5-05")).toBeUndefined();
-  });
-
-  it("W5-07: no enabled language fails; one passes", () => {
-    expect(
-      row(
-        run(["S-LIST"], undefined, (f) => {
-          f["application-locales.json"] = [
-            { localeCode: "en", enabled: false },
-          ];
-        }),
-        "LD5-W5-07",
-      )?.status,
-    ).toBe("fail");
-    expect(row(run(["S-LIST"], undefined), "LD5-W5-07")?.status).toBe("pass");
-  });
-
-  it("G5-06: a default theme missing from theme.json is a candidate", () => {
-    const withTheme = (ids: string[]) => (f: Files) => {
-      (f["app-data.json"] as Rec).defaultThemeId = "t1";
-      f["theme.json"] = ids.map((id) => ({ id }));
-    };
-    expect(
-      row(run(["S-LIST"], undefined, withTheme(["t2"])), "LD5-G5-06")?.status,
-    ).toBe("unknown");
-    expect(
-      row(run(["S-LIST"], undefined, withTheme(["t1"])), "LD5-G5-06")?.status,
-    ).toBe("pass");
-  });
-
-  it("W5-38 / W5-74: the link's workflow must be published; a non-WF type is rejected", () => {
-    const sourceOf2 = String(
-      (
-        (capture("content-5x")["workflow.json"] as Rec[]).find(
-          (x) => x.sourceId === WF2,
-        ) as Rec
-      ).sourceId,
+  it("never decides a condition session A's groups decide (one implementation per condition)", () => {
+    const owned = [
+      "W5-05",
+      "W5-07",
+      "G5-06",
+      "W5-35",
+      "W5-36",
+      "W5-37",
+      "W5-38",
+      "W5-40",
+      "W5-43",
+      "W5-44",
+      "W5-45",
+      "W5-46",
+      "W5-49",
+      "W5-50",
+      "W5-51",
+      "W5-66",
+      "W5-67",
+      "W5-74",
+      "K5-07",
+    ];
+    const all: SymptomId[] = ["S-LIST", "S-AUTO", "S-LAUNCH", "S-STEP"];
+    const out = run(
+      all,
+      nameOf2(),
+      (f) => {
+        const s = steps(f);
+        (s[0] as Rec).element = { iframesPath: ["#frame"] };
+        (s[0] as Rec).stepType = "ATTACHED";
+        (s[0] as Rec).advanceOn = ["DOUBLE_CLICK"];
+      },
+      {
+        url: "https://crm.example.com/?aptyref=WF:x",
+        mode: "injected",
+        widgetHidden: true,
+      },
     );
-    expect(
-      row(
-        run(["S-LAUNCH"], nameOf2(), undefined, {
-          url: `https://crm.example.com/?aptyref=WF:${sourceOf2}`,
-        }),
-        "LC5-W5-38",
-      )?.status,
-    ).toBe("pass");
-    expect(
-      row(
-        run(["S-LAUNCH"], nameOf2(), undefined, {
-          url: "https://crm.example.com/?aptyref=WF:nope",
-        }),
-        "LC5-W5-38",
-      )?.status,
-    ).toBe("fail");
-    expect(
-      row(
-        run(["S-LAUNCH"], nameOf2(), undefined, {
-          url: "https://crm.example.com/?aptyref=wf:x",
-        }),
-        "LC5-W5-74",
-      )?.status,
-    ).toBe("fail");
-    expect(
-      permalink5x(
-        "https://x/?next=%2Fa%3Faptyref%3DWF%3Aabc%3As1&autopilot=true",
-      ),
-    ).toEqual({ workflow: "abc", step: "s1", autopilot: true });
-    expect(permalink5x("https://x/?aptyref=KC:abc")).toBeUndefined();
+    const conditions = out.causes.map((c) => c.condition);
+    const rowConditions = out.rows.map((r) =>
+      String(r.ruleId).replace(/^[A-Z0-9]+-/, ""),
+    );
+    for (const id of owned) {
+      expect(conditions).not.toContain(id);
+      expect(rowConditions).not.toContain(id);
+    }
+    expect(new Set(out.rows.map((r) => r.id)).size).toBe(out.rows.length);
   });
 
-  it("W5-40: the entry point's rule decided on the page picks the start, or fails silently with no step 1", () => {
-    const entries = (f: Files) => {
-      steps(f).forEach((s, i) => {
-        s.order = i + 2;
-        s.stepType = "ATTACHED";
-        s.enableEntryPoint = true;
-        s.entryPointRuleId = "r1";
-      });
-    };
-    const withRule = (result: boolean | "unknown") => {
-      const files = capture("content-5x");
-      files["application-locales.json"] = [{ localeCode: "en", enabled: true }];
-      files[STEPS] = JSON.parse(JSON.stringify(stepsFixture));
-      entries(files);
-      const evidence = {
-        ...evidenceFrom(files),
-        ruleEval: {
-          pageUrl: "",
-          results: { r1: result },
-          traces: {},
-          names: {},
-        },
-      };
-      return runWorkflow5x({
-        evidence,
-        symptoms: ["S-LAUNCH"],
-        query: nameOf2(),
-        page: {},
-        now: 0,
-      });
-    };
-    expect(row(withRule(true), "LC5-W5-40")?.status).toBe("pass");
-    expect(row(withRule(false), "LC5-W5-40")?.status).toBe("fail");
-    expect(row(withRule("unknown"), "LC5-W5-40")?.status).toBe("unknown");
+  it("W5-75 and W5-34: a workflow link on the page is a candidate start-up race; the widget click is info", () => {
+    const linked = run(["S-LAUNCH"], nameOf2(), undefined, {
+      url: "https://crm.example.com/x?aptyref=WF:abc",
+    });
+    expect(row(linked, "LC5-W5-75")?.status).toBe("unknown");
+    expect(linked.causes.find((c) => c.ruleId === "LC5-W5-75")?.kind).toBe(
+      "candidate",
+    );
+    expect(row(linked, "LC5-W5-34")?.status).toBe("info");
+    const plain = run(["S-LAUNCH"], nameOf2(), undefined, {
+      url: "https://crm.example.com/x",
+    });
+    expect(row(plain, "LC5-W5-75")).toBeUndefined();
+    const other = run(["S-LAUNCH"], nameOf2(), undefined, {
+      url: "https://crm.example.com/x?aptyref=KC:abc",
+    });
+    expect(row(other, "LC5-W5-75")).toBeUndefined();
   });
 
-  it("W5-50: an order gap ends an S-STEP run early", () => {
+  it("W5-48 and W5-76: attached steps need a visible balloon; one in a frame may not recover", () => {
     const out = run(["S-STEP"], nameOf2(), (f) => {
       const s = steps(f);
-      s.forEach((x, i) => {
-        x.order = i === 0 ? 1 : i + 2;
-      });
+      (s[0] as Rec).element = { iframesPath: ["#frame"] };
+      (s[1] as Rec).showWhenOutsideViewPort = true;
     });
-    expect(row(out, "ST5-W5-50")?.status).toBe("fail");
+    expect(out.rows.filter((r) => r.ruleId === "ST5-W5-48")).toHaveLength(2);
+    expect(row(out, "ST5-W5-76")?.status).toBe("unknown");
+  });
+
+  it("W5-02: the storage frame row is for injected mode only", () => {
     expect(
       row(
-        run(["S-STEP"], nameOf2(), (f) =>
-          steps(f).forEach((x, i) => {
-            x.order = i + 1;
-          }),
-        ),
-        "ST5-W5-50",
+        run(["S-LIST"], undefined, undefined, { mode: "injected" }),
+        "LD5-W5-02",
+      )?.status,
+    ).toBe("unknown");
+    expect(
+      row(
+        run(["S-LIST"], undefined, undefined, { mode: "extension" }),
+        "LD5-W5-02",
       ),
     ).toBeUndefined();
-  });
-
-  it("W5-49, W5-66, W5-67: unknown advance, split to a missing workflow or step", () => {
-    const out = run(["S-STEP"], nameOf2(), (f) => {
-      const s = steps(f);
-      (s[0] as Rec).advanceOn = ["DOUBLE_CLICK"];
-      s.push({
-        id: "split-1",
-        stepType: "SPLIT",
-        order: 99,
-        advanceOn: ["CLICK_NEXT"],
-        rules: {
-          engine: [
-            {
-              ruleAction: {
-                type: "SPLIT_STEP",
-                toolDetails: { toolId: "missing-wf", stepId: "x" },
-              },
-            },
-          ],
-        },
-      });
-      s.push({
-        id: "split-2",
-        stepType: "SPLIT",
-        order: 100,
-        advanceOn: ["CLICK_NEXT"],
-        rules: {
-          engine: [
-            {
-              ruleAction: {
-                type: "SPLIT_STEP",
-                toolDetails: { toolId: WF2, stepId: "gone" },
-              },
-            },
-          ],
-        },
-      });
-    });
-    expect(row(out, "ST5-W5-49")?.status).toBe("unknown");
-    expect(row(out, "ST5-W5-66")?.status).toBe("fail");
-    expect(row(out, "ST5-W5-67")?.status).toBe("fail");
   });
 
   it("W5-56: with the widget hidden, a run is invisible", () => {
@@ -285,6 +193,10 @@ describe("5.x workflow rows (WP8, finished in phase1-4x)", () => {
   it("lists its files per symptom", () => {
     expect(workflow5x.files("5.x", "S-AUTO")).toContain("workflow.json");
     expect(workflow5x.files("5.x", "S-STEP", { itemId: WF2 })).toContain(STEPS);
+    expect(workflow5x.files("5.x", "S-LIST")).toEqual([
+      "app-data.json",
+      "workflow.json",
+    ]);
     expect(workflow5x.files("4.x", "S-LIST")).toEqual([]);
   });
 

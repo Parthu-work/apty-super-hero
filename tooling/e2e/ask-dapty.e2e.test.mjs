@@ -70,7 +70,9 @@ function answerChat(res) {
       }),
     );
   } else if (aiMode === "stall") {
-    // Headers only: the stream opens and no frame ever comes.
+    // The stream opens (headers sent now) and no frame ever comes, so the
+    // client's 20 s idle limit ends it, not the 5 s open limit's fallback.
+    res.flushHeaders();
   } else if (aiMode === "give_up") {
     res.end(frame({ type: "done", reply: GIVE_UP, suggestions: [] }));
   } else {

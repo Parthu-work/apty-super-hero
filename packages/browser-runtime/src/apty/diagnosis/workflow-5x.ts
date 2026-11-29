@@ -22,6 +22,7 @@ import {
   type GroupInputBase,
   type GroupOutput,
 } from "./check-group.js";
+import { permalinkIn } from "./launch-5x.js";
 import {
   fileOf,
   isRec,
@@ -31,7 +32,7 @@ import {
   resolveItems,
   text,
 } from "./pack-kit.js";
-import { orderGap, stepsFileName5x } from "./steps-5x.js";
+import { stepsFileName5x } from "./steps-5x.js";
 import type { LoadedFile, RuleId } from "./types.js";
 
 export interface PageFacts5x {
@@ -59,78 +60,9 @@ const row = (
   subject,
 });
 
-/** Load rows (W5-01, W5-02, W5-05, W5-06, W5-07, G5-06, W5-77). */
+/** Load rows A's `load-5x.ts` does not hold (W5-01, W5-02, W5-06, W5-77); app-data, languages and theme are LD5-01…03 there. */
 function loadFindings(input: Workflow5xInput): Finding[] {
   const out: Finding[] = [];
-  const appData = fileOf(input.evidence, "app-data.json");
-  // cdn.service.ts:181-185: no app-data.json means "No application found".
-  if (appData.status !== "ok") {
-    const missing =
-      appData.status === "http_error" || appData.status === "empty";
-    out.push({
-      ...row("LD5-W5-05", "W5-05", "Load", "app-data.json"),
-      label: missing ? "app-data.json is missing" : "app-data.json: not read",
-      status: missing ? "fail" : "unknown",
-      ...(missing
-        ? {
-            reason:
-              'app-data.json could not be loaded, so the 5.x player stops with "No application found" and nothing shows.',
-            fix: "In Admin, publish the application again, then reload.",
-            evidence: [
-              `app-data.json: ${appData.status}${appData.httpStatus ? ` (HTTP ${appData.httpStatus})` : ""}`,
-            ],
-          }
-        : { reason: `app-data.json was not read (${appData.status}).` }),
-    });
-  }
-  // cdn.service.ts:208-226, locale.service.ts:30-54: no enabled locale throws.
-  const locales = fileOf(input.evidence, "application-locales.json");
-  if (locales.status === "ok" || locales.status === "empty") {
-    const enabled = records(locales.json).filter((l) => l.enabled !== false);
-    out.push(
-      enabled.length === 0
-        ? {
-            ...row("LD5-W5-07", "W5-07", "Load", "locales"),
-            label: "No enabled language",
-            status: "fail",
-            reason:
-              "application-locales.json lists no enabled language, so the 5.x player's language set-up throws and the player does not start.",
-            fix: "In Admin, enable at least one language for the application and publish.",
-            evidence: [
-              `application-locales.json: ${records(locales.json).length} row(s), none enabled`,
-            ],
-          }
-        : {
-            ...row("LD5-W5-07", "W5-07", "Load", "locales"),
-            label: `${enabled.length} enabled language(s)`,
-            status: "pass",
-          },
-    );
-  }
-  // theme.mapper.ts:27-31: defaultThemeId must be a known theme.
-  const defaultThemeId = isRec(appData.json)
-    ? text(appData.json.defaultThemeId)
-    : undefined;
-  const themes = fileOf(input.evidence, "theme.json");
-  if (defaultThemeId && (themes.status === "ok" || themes.status === "empty")) {
-    const found = records(themes.json).some(
-      (t) => text(t.id) === defaultThemeId,
-    );
-    out.push({
-      ...row("LD5-G5-06", "G5-06", "Load", "theme"),
-      label: found
-        ? "Default theme is published"
-        : "Default theme not in theme.json",
-      status: found ? "pass" : "unknown",
-      ...(found
-        ? {}
-        : {
-            candidate: true,
-            reason: `app-data.json's default theme ${defaultThemeId} is not in theme.json; unless it is one of the player's built-in themes, the player stops with "No Default Theme available".`,
-            fix: "In Admin, pick a published theme as the application's default and publish.",
-          }),
-    });
-  }
   if (input.page.mode === "injected") {
     out.push({
       ...row("LD5-W5-02", "W5-02", "Load", "storage-iframe"),
@@ -162,53 +94,6 @@ function loadFindings(input: Workflow5xInput): Finding[] {
   return out;
 }
 
-type Permalink5x =
-  | { invalid: string }
-  | { workflow: string; step?: string; autopilot: boolean };
-
-/**
- * `permalink.service.ts:36-126`: the first `aptyref` key (any case), also
- * inside a nested query; `WF:<sourceId>[:<stepId>]` exactly, else
- * "Unknown permalink type" (W5-74); autopilot needs `autopilot=true`.
- */
-export function permalink5x(url: string | undefined): Permalink5x | undefined {
-  if (!url) return undefined;
-  let search: string;
-  try {
-    search = new URL(url).search.slice(1);
-  } catch {
-    return undefined;
-  }
-  const seen = new Set<string>();
-  const find = (query: string): string | undefined => {
-    for (const [key, value] of new URLSearchParams(query)) {
-      if (key.toLowerCase() === "aptyref") return value;
-      const at = value.indexOf("?");
-      if (at !== -1 && !seen.has(value.slice(at + 1))) {
-        seen.add(value.slice(at + 1));
-        const nested = find(value.slice(at + 1));
-        if (nested) return nested;
-      }
-    }
-    return undefined;
-  };
-  const ref = find(search);
-  if (!ref) return undefined;
-  const parts = ref.split(":");
-  if (parts[0] !== "WF" || parts.length < 2 || parts.length > 3) {
-    return parts[0] === "KC" || parts[0] === "AN"
-      ? undefined
-      : { invalid: ref };
-  }
-  const autopilot =
-    new URLSearchParams(url.split("?")[1] ?? "").get("autopilot") === "true";
-  return {
-    workflow: parts[1] ?? "",
-    ...(parts[2] ? { step: parts[2] } : {}),
-    autopilot,
-  };
-}
-
 const stepsOf = (
   input: Workflow5xInput,
   workflow: Rec,
@@ -217,283 +102,69 @@ const stepsOf = (
   return name ? fileOf(input.evidence, name) : undefined;
 };
 
-/** Launch rows (W5-34…W5-38, W5-40 decided on the page, W5-74, W5-75). */
-function launchFindings(
-  input: Workflow5xInput,
-  workflow: Rec | undefined,
-  name: string,
-): Finding[] {
-  const out: Finding[] = [];
-  const link = permalink5x(input.page.url);
-  if (link) {
-    const base = row("LC5-W5-38", "W5-38", "Launch", "permalink");
-    if ("invalid" in link) {
-      out.push({
-        ...base,
-        ruleId: "LC5-W5-74",
-        condition: "W5-74",
-        label: "The page's Apty link is not a workflow link",
-        status: "fail",
-        source: "page",
-        reason: `The page's aptyref "${link.invalid}" is not WF:<id>[:<step>], so the player logs "Unknown permalink type" and opens nothing.`,
-        fix: "Copy the workflow's link again from Studio.",
-      });
-    } else {
-      const all = records(jsonOf(input.evidence, "workflow.json"));
-      const target = all.find((w) => text(w.sourceId) === link.workflow);
-      out.push(
-        target
-          ? {
-              ...base,
-              label: `The link opens "${text((records(target.locales)[0] ?? {}).name) ?? link.workflow}" (not gated)`,
-              status: "pass",
-              source: "page",
-              ...(link.autopilot && !target.enableAutoPilot
-                ? {
-                    reason:
-                      "The link asks for autopilot, but the workflow's autopilot is off, so it plays normally.",
-                  }
-                : {}),
-            }
-          : {
-              ...base,
-              label: `The link names workflow ${link.workflow}, which is not published here`,
-              status: "fail",
-              source: "page",
-              reason: `No workflow in workflow.json has the source ID ${link.workflow}, so the link opens nothing.`,
-              fix: "Publish the workflow to this environment, or copy its link again from Studio.",
-            },
-        {
-          ...row("LC5-W5-75", "W5-75", "Launch", "permalink-init"),
-          label: "A link launches before the player has finished starting",
-          status: "unknown",
-          candidate: true,
-          source: "page",
-          reason:
-            "The link is acted on during the player's start-up, before its messaging is ready, so the first step may end in an error (read from code, not confirmed).",
-        },
-      );
-    }
-  }
-  out.push(
+/**
+ * Launch rows A's `launch-5x.ts` does not hold (W5-34, W5-75); the link,
+ * the launchers, the shared gate and the start step are LC5-01…04 there.
+ */
+function launchFindings(input: Workflow5xInput): Finding[] {
+  const out: Finding[] = [
     {
       ...row("LC5-W5-34", "W5-34", "Launch", "widget-click"),
       label: "A widget click is not re-checked and replaces a running workflow",
       status: "info",
     },
-    {
-      ...row("LC5-W5-36", "W5-36", "Launch", "gate"),
-      label:
-        "Launchers, Ask Dapty, announcements, auto-trigger and step buttons need the segment and visibility rows above to pass",
-      status: "info",
-    },
-    {
-      ...row("LC5-W5-35", "W5-35", "Launch", "launcher"),
-      label: "Launchers: not checked (launcher files come in a later phase)",
+  ];
+  const link = input.page.url ? permalinkIn(input.page.url) : undefined;
+  if (link?.type === "WF" && link.sourceId) {
+    out.push({
+      ...row("LC5-W5-75", "W5-75", "Launch", "permalink-init"),
+      label: "A link launches before the player has finished starting",
       status: "unknown",
-    },
-  );
-  // W5-40 (workflow-step.service.ts:129-143): the last visible entry point, by its rule.
-  if (workflow) {
-    const file = stepsOf(input, workflow);
-    const steps = file?.status === "ok" ? records(file.json) : [];
-    const entries = steps.filter(
-      (s) => s.stepType === "ATTACHED" && s.enableEntryPoint === true,
-    );
-    const results = input.evidence.ruleEval?.results ?? {};
-    const decided = entries.map((s) => {
-      const rule = text(s.entryPointRuleId);
-      return { s, rule, result: rule ? (results[rule] ?? "unknown") : true };
+      candidate: true,
+      source: "page",
+      reason:
+        "The link is acted on during the player's start-up, before its messaging is ready, so the first step may end in an error (read from code, not confirmed).",
     });
-    const start = [...decided].reverse().find((d) => d.result === true);
-    if (entries.length > 0) {
-      const open = decided.some((d) => d.result === "unknown");
-      out.push({
-        ...row(
-          "LC5-W5-40",
-          "W5-40",
-          "Launch",
-          `${text(workflow.id) ?? ""}:entry`,
-        ),
-        label: start
-          ? `"${name}" starts at the entry point at order ${String(start.s.order)}`
-          : open
-            ? `"${name}"'s entry points: decided on the page`
-            : `No entry point of "${name}" passes its rule here`,
-        status: start
-          ? "pass"
-          : open
-            ? "unknown"
-            : steps.some((s) => s.order === 1)
-              ? "info"
-              : "fail",
-        source: "page",
-        ...(!start && !open
-          ? steps.some((s) => s.order === 1)
-            ? {
-                reason:
-                  "Every entry point's rule is false on this page, so the run starts at step 1.",
-              }
-            : {
-                reason: `Every entry point's rule is false on this page and "${name}" has no step 1, so the launch fails silently.`,
-                fix: "In Studio, fix the entry point's rule or add a first step, and publish.",
-              }
-          : {}),
-      });
-    }
   }
   return out;
 }
 
-const ADVANCE = new Set([
-  "CLICK_NEXT",
-  "CLICK_ELEMENT",
-  "MOUSEOVER_ELEMENT",
-  "CHANGE_ELEMENT",
-  "INPUT_ELEMENT",
-  "MOUSEDOWN_ELEMENT",
-]);
-
-/** Steps rows (W5-43…W5-56, W5-63, W5-64, W5-66, W5-67, W5-73, W5-76). */
-function stepFindings(
-  input: Workflow5xInput,
-  workflow: Rec,
-  name: string,
-): Finding[] {
+/**
+ * Steps rows A's `step-play-5x.ts` does not hold (W5-48, W5-53, W5-54,
+ * W5-56, W5-63, W5-64, W5-73, W5-76); the order gap, timing, advance,
+ * frames, split and its targets, and the element's screen token are
+ * ST5-01, ST5-03…10 there.
+ */
+function stepFindings(input: Workflow5xInput, workflow: Rec): Finding[] {
   const file = stepsOf(input, workflow);
   if (!file || file.status !== "ok" || file.wholeFileRejected) return [];
   const steps = records(file.json);
   const out: Finding[] = [];
   const wid = text(workflow.sourceId) ?? text(workflow.id) ?? "";
-  const gap = orderGap(steps);
-  if (gap && input.symptoms.includes("S-STEP")) {
-    out.push({
-      ...row("ST5-W5-50", "W5-50", "Steps", `${wid}:gap`),
-      label: `The steps go ${gap.orders.join(", ")}: the run ends after step ${gap.endsAfter}`,
-      status: "fail",
-      reason: `The 5.x player moves only to the step with order + 1; "${name}" has no step ${gap.endsAfter + 1}, so the run ends as done after step ${gap.endsAfter}.`,
-      fix: "In Studio, renumber the steps without a gap and publish.",
-    });
-  }
-  const workflows = records(jsonOf(input.evidence, "workflow.json"));
-  steps.forEach((step) => {
+  for (const step of steps) {
+    if (step.stepType !== "ATTACHED") continue;
     const sid = text(step.id) ?? String(step.order);
     const label = `Step ${String(step.order)}`;
     const element = isRec(step.element) ? step.element : {};
-    if (step.stepType === "ATTACHED") {
+    if (Array.isArray(element.iframesPath) && element.iframesPath.length > 0) {
       out.push({
-        ...row("ST5-W5-43", "W5-43", "Element", sid),
-        label: `${label}: element (${text(element.identificationType) ?? "?"}) decided by the selector check`,
-        status: "unknown",
-        reason:
-          "The element is found behind the screen-token gate with a container score of 0.75 or more; the selector check decides it on the page.",
-      });
-      if (
-        Array.isArray(element.iframesPath) &&
-        element.iframesPath.length > 0
-      ) {
-        out.push(
-          {
-            ...row("ST5-W5-44", "W5-44", "Element", sid),
-            label: `${label} is inside ${element.iframesPath.length} frame level(s)`,
-            status: "unknown",
-            reason: "Each frame level must match a ready, rendered frame.",
-          },
-          {
-            ...row("ST5-W5-76", "W5-76", "Steps", sid),
-            label: `${label}: a broken step in a frame may not recover by itself`,
-            status: "unknown",
-            candidate: true,
-            reason:
-              "The broken-step card is set in the main window and recovery looks for the element in the main document only (read from code, not confirmed).",
-          },
-        );
-      }
-      // W5-48: present is enough to activate; the balloon needs visibility.
-      if (step.showWhenOutsideViewPort !== true) {
-        out.push({
-          ...row("ST5-W5-48", "W5-48", "Steps", sid),
-          label: `${label}: the balloon shows only while its element is visible`,
-          status: "info",
-        });
-      }
-    }
-    // W5-45 / W5-46 (ipc.service.ts:330-365; a2d73e67 workflowWaitTime).
-    const optional = step.enableOptional === true;
-    out.push({
-      ...row(
-        optional ? "ST5-W5-46" : "ST5-W5-45",
-        optional ? "W5-46" : "W5-45",
-        "Steps",
-        sid,
-      ),
-      label: optional
-        ? `${label} is optional: skipped after ${Number(step.optionalTimeOut) || 0} s`
-        : `${label}: shown as broken after 5 s without its element (newer players: the workflow wait time)`,
-      status: "info",
-    });
-    // W5-49: an unknown advance-on reads as Next.
-    const advance = Array.isArray(step.advanceOn)
-      ? step.advanceOn.map(String)
-      : [];
-    const unknown = advance.filter((a) => !ADVANCE.has(a));
-    if (unknown.length > 0) {
-      out.push({
-        ...row("ST5-W5-49", "W5-49", "Steps", sid),
-        label: `${label}: advance "${unknown.join(", ")}" reads as Next`,
+        ...row("ST5-W5-76", "W5-76", "Steps", sid),
+        label: `${label}: a broken step in a frame may not recover by itself`,
         status: "unknown",
         candidate: true,
-        reason: `${label}'s advance-on value ${unknown.join(", ")} is not one the player knows, so it waits for Next instead.`,
+        reason:
+          "The broken-step card is set in the main window and recovery looks for the element in the main document only (read from code, not confirmed).",
       });
     }
-    // W5-51, W5-66, W5-67: split steps.
-    if (step.stepType === "SPLIT" || isRec(step.splitStep)) {
-      const engine = records((isRec(step.rules) ? step.rules : {}).engine);
-      const action = engine
-        .map((e) => (isRec(e.ruleAction) ? e.ruleAction : {}))
-        .find((a) => a.type === "SPLIT_STEP");
-      const tool = isRec(action?.toolDetails) ? action.toolDetails : {};
-      const toolId = text(tool.toolId);
+    // W5-48: present is enough to activate; the balloon needs visibility.
+    if (step.showWhenOutsideViewPort !== true) {
       out.push({
-        ...row("ST5-W5-51", "W5-51", "Steps", sid),
-        label: `${label} is a split: its rule is tried 5 times, 1 s apart`,
+        ...row("ST5-W5-48", "W5-48", "Steps", sid),
+        label: `${label}: the balloon shows only while its element is visible`,
         status: "info",
       });
-      if (
-        action &&
-        !action.endWorkflow &&
-        toolId &&
-        toolId !== wid &&
-        !workflows.some(
-          (w) => text(w.sourceId) === toolId || text(w.id) === toolId,
-        )
-      ) {
-        out.push({
-          ...row("ST5-W5-66", "W5-66", "Steps", sid),
-          label: `${label} hands off to a workflow that is not published`,
-          status: "fail",
-          reason: `${label}'s split hands off to workflow ${toolId}, which is not in workflow.json, so the run stays on the split step.`,
-          fix: "In Studio, publish the target workflow or change the split's target, and publish.",
-        });
-      }
-      const jumpTo = text(tool.stepId);
-      if (
-        action &&
-        !action.endWorkflow &&
-        toolId === wid &&
-        jumpTo &&
-        !steps.some((s) => text(s.id) === jumpTo)
-      ) {
-        out.push({
-          ...row("ST5-W5-67", "W5-67", "Steps", sid),
-          label: `${label} jumps to a step that does not exist: the run restarts`,
-          status: "fail",
-          reason: `${label}'s split jumps to step ${jumpTo}, which "${name}" no longer has, so the player restarts at the entry step instead.`,
-          fix: "In Studio, point the split at an existing step and publish.",
-        });
-      }
     }
-  });
+  }
   if (workflow.enableAutoPilot) {
     out.push({
       ...row("ST5-W5-63", "W5-63", "Steps", wid),
@@ -615,11 +286,8 @@ function historyFindings(
   return out;
 }
 
-/** Item info rows (W5-24, K5-07). */
-function itemFindings(
-  workflow: Rec | undefined,
-  input: Workflow5xInput,
-): Finding[] {
+/** Item info rows (W5-24); names and labels are A's LI5-01, LI5-02 (`list-5x.ts`). */
+function itemFindings(): Finding[] {
   const out: Finding[] = [
     {
       ...row("LI5-W5-24", "W5-24", "Item", "completed"),
@@ -627,19 +295,6 @@ function itemFindings(
       status: "info",
     },
   ];
-  const labels = records(jsonOf(input.evidence, "labels.json"));
-  if (workflow && labels.length > 0) {
-    const holding = labels.filter((l) =>
-      JSON.stringify(l).includes(String(workflow.sourceId)),
-    );
-    if (holding.length > 0) {
-      out.push({
-        ...row("LI5-K5-07", "K5-07", "Item", text(workflow.id) ?? ""),
-        label: `Listed under the label ${holding.map((l) => text(l.name) ?? String(l.id)).join(", ")}, not the main list`,
-        status: "info",
-      });
-    }
-  }
   return out;
 }
 
@@ -769,19 +424,14 @@ export function runWorkflow5x(input: Workflow5xInput): GroupOutput {
   const items = records(jsonOf(input.evidence, "workflow.json"));
   const matches = input.query ? resolveItems(items, input.query) : [];
   const workflow = matches.length === 1 ? matches[0] : undefined;
-  const name = workflow
-    ? (text((records(workflow.locales)[0] ?? {}).name) ??
-      text(workflow.sourceId) ??
-      "?")
-    : (input.query ?? "");
   const launching = input.symptoms.includes("S-LAUNCH");
   const stepping = input.symptoms.includes("S-STEP");
   const all: Finding[] = [
     ...loadFindings(input),
-    ...(input.symptoms.includes("S-LIST") ? itemFindings(workflow, input) : []),
-    ...(launching ? launchFindings(input, workflow, name) : []),
+    ...(input.symptoms.includes("S-LIST") ? itemFindings() : []),
+    ...(launching ? launchFindings(input) : []),
     ...(workflow && (launching || stepping)
-      ? stepFindings(input, workflow, name)
+      ? stepFindings(input, workflow)
       : []),
     ...(input.symptoms.includes("S-AUTO")
       ? historyFindings(input, workflow)
@@ -800,22 +450,16 @@ export const workflow5x: CheckGroupPack<Workflow5xInput> = {
   groups: ["Load", "Item", "Launch", "Steps", "Element", "User history"],
   files: (version: AptyVersion, symptom: SymptomId, context?: FilesContext) => {
     if (version !== "5.x") return [];
-    const base = [
-      "app-data.json",
-      "application-locales.json",
-      "theme.json",
-      "workflow.json",
-    ];
+    const base = ["app-data.json", "workflow.json"];
     const steps = context?.itemId ? [`workflow-${context.itemId}.json`] : [];
     switch (symptom) {
       case "S-LIST":
-        return [...base, "labels.json"];
       case "S-AUTO":
         // The user's file is read by `case-run/user-file.ts` with the intake's user ID.
         return base;
       case "S-LAUNCH":
       case "S-STEP":
-        return [...base, "rule.json", ...steps];
+        return [...base, ...steps];
       default:
         return [];
     }

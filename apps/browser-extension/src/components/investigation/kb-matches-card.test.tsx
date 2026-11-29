@@ -591,6 +591,31 @@ describe("one source line, one action row (KB-RAG K29, D2)", () => {
     ).toEqual(["Helpful", "Wrong card", "More actions for this answer"]);
   });
 
+  it("has no action row of its own inside a check's card (embedded, WP11 item 5)", async () => {
+    const { ChatContext, TurnContext } = await import(
+      "@apty/ui/components/chatbot"
+    );
+    const { KbMatchesCard } = await import("./kb-matches-card");
+    render(
+      <ChatContext.Provider
+        value={
+          { status: "idle", sessionId: "s-1", sendMessage: vi.fn() } as never
+        }
+      >
+        <TurnContext.Provider value={{ decision, message: {} as never }}>
+          <KbMatchesCard tool={threeCards()} embedded />
+        </TurnContext.Provider>
+      </ChatContext.Provider>,
+    );
+    const card = screen.getByRole("region", { name: "KB cards that match" });
+    expect(within(card).queryByTestId("kb-action-row")).toBeNull();
+    expect(
+      within(card).queryByRole("button", {
+        name: "More actions for this answer",
+      }),
+    ).toBeNull();
+  });
+
   it("keeps every action it moved out of view one click away, in the ⋯ menu", async () => {
     const card = await renderAnswer();
     const menu = openMenu(card);

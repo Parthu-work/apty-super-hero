@@ -35,7 +35,7 @@ import {
   resolveItems,
   text,
 } from "./pack-kit.js";
-import { stepsGroup5x } from "./steps-5x.js";
+import { stepsFileName5x, stepsGroup5x } from "./steps-5x.js";
 import type {
   Cause,
   ClientEvidence,
@@ -88,8 +88,8 @@ export function stepPlayGates(
   stepOrder: number | undefined,
 ): GateResult[] {
   const gates: GateResult[] = [];
-  const id = text(workflow.id);
-  const file = id ? fileOf(evidence, `workflow-${id}.json`) : undefined;
+  const name = stepsFileName5x(workflow);
+  const file = name ? fileOf(evidence, name) : undefined;
   if (!file || file.status !== "ok") return gates;
   const step = records(file.json).find((s) => s.order === stepOrder);
   if (!step) return gates;
@@ -220,8 +220,8 @@ export function splitTargetCauses(
 ): { gates: GateResult[]; causes: Cause[] } {
   const gates: GateResult[] = [];
   const causes: Cause[] = [];
-  const id = text(workflow.id);
-  const file = id ? fileOf(evidence, `workflow-${id}.json`) : undefined;
+  const stepsFile = stepsFileName5x(workflow);
+  const file = stepsFile ? fileOf(evidence, stepsFile) : undefined;
   if (!file || file.status !== "ok") return { gates, causes };
   const steps = records(file.json);
   const stepIds = new Set(steps.map((s) => text(s.sourceId)).filter(Boolean));

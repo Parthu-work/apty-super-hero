@@ -361,14 +361,14 @@ async function elementEvidence(
   const evidence = await load(elementFilesFor(kind));
   if (kind !== "workflow" || !query) return evidence;
   // The Client names the steps file it loaded; the Agent's own read asks
-  // for the one the player reads, by the workflow's id (SE flow WP8).
+  // for the one the player reads, by the workflow's sourceId (SE flow WP8).
   const [item, ...others] = resolveItems(
     records(jsonOf(evidence, KINDS.workflow.file)),
     query,
   );
   const ownName =
-    !looks4x(evidence) && item && others.length === 0 && text(item.id)
-      ? `workflow-${text(item.id)}.json`
+    !looks4x(evidence) && item && others.length === 0
+      ? stepsFileName5x(item)
       : undefined;
   const stepFile = stepFileFor(evidence, query) ?? ownName;
   if (!stepFile) return evidence;
