@@ -675,8 +675,8 @@ agent-core 980, browser-runtime `src/apty` 1,686, ui 550, extension 808;
   answer"; "Not enough evidence" with the claims), the button on the case
   result. en/zh strings.
 - Tests: agent-core answer 21 + policy 7, runner 9, slots 3. Not yet: the
-  read-only tools for the model (it gets the case as text), the E2E with
-  the Anthropic mock, the button and card tests.
+  E2E with the Anthropic mock, the button and card tests (both done in
+  part 2). The model gets the case as text, by owner decision (§4).
 
 ### WP12 part 2 (session C): E2E, button and card tests, an ordering fix
 
@@ -704,8 +704,10 @@ agent-core 980, browser-runtime `src/apty` 1,686, ui 550, extension 808;
   as the `ask-ai` check; not offered for an issue, a card, a KB answer, or
   before Ask Dapty settles).
 - E2E re-run after the fix: ask-dapty 7/7, card-to-check 2/2.
-- Still partial: the model gets the case as text, not read-only tools
-  (A8's fixed-`userId` tools are therefore not needed yet).
+- Text only, by owner decision (§4, D-ASKAI-TOOLS): the model gets the
+  case, Ask Dapty's guidance (where allowed) and the cards (where allowed)
+  as quoted text, and no tools. A8's fixed-`userId` rule for Ask AI tools
+  has nothing to apply to in Phase 1.
 
 ### Final reconciliation with sessions A (`fc88b80`) and B (`e9c80f1`), session C
 
@@ -903,6 +905,13 @@ Every default in master §5 and AUDIT-CORRECTIONS §E, with:
   an invalid pattern says the player fails every rule in that pass. The
   same worker serves 4.x regex environment matching (WP2), which then
   matches again and asks for IDs only on a timeout or an invalid pattern.
+- D-ASKAI-TOOLS (2026-11-29): Ask AI anyway stays text-only for Phase 1.
+  The model is given the masked case, and Ask Dapty's guidance and the KB
+  cards only where the policy lets KB text reach its destination, all as
+  quoted, capped text under the UNTRUSTED frame; it gets no tools and
+  reads nothing itself. This is the Phase 1 design, not a gap: read-only
+  tools (with A8's fixed `userId`) may come in a later phase if real cases
+  need them.
 
 ## 5. Facts found changed
 
