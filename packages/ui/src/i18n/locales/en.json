@@ -2079,6 +2079,13 @@
     },
     "reason": {
       "filesRead": "{{file}} read, {{count}} entries",
+      "segmentMatched": "✓ Segment “{{segment}}” active: {{values}}",
+      "segmentsFalse": "✗ On this page the user matches none of the active segments ({{segments}})",
+      "segmentsUndecided": "? Segment “{{segment}}” not decided: {{why}}",
+      "visibilityTrue": "✓ Visibility rule “{{rule}}” true: {{values}}",
+      "visibilityFalse": "✗ Visibility rule “{{rule}}” false: {{values}}",
+      "visibilityUndecided": "? Visibility rule “{{rule}}” not decided: {{why}}",
+      "rulePassInvalid": "? Visibility rule “{{rule}}” not decided: {{why}}",
       "itemDropped": "Dropped by the player: {{kind}} “{{name}}” has {{field}} {{reason}} ({{file}} item {{item}})",
       "fileRejected": "Rejected by the player: {{file}} has {{field}} {{reason}}, so {{means}}",
       "segmentDropped": "The player dropped segment “{{segment}}” (segment.json item {{item}}: {{field}} {{reason}}), so it does not limit who sees “{{name}}”",
@@ -2248,6 +2255,18 @@
       "ruleDecides4x": "Rule {{rule}} decides in the browser whether “{{name}}” is shown"
     },
     "rule": {
+      "CNV-09": {
+        "summary": "On this page the user matches none of the active segments that list this {{kind}} ({{segments}}), so it is hidden for them.",
+        "fix": "Check the segments' conditions against this user, or add the user to one of them, and publish."
+      },
+      "CNV-12": {
+        "summary": "The visibility rule “{{rule}}” is false on this page: {{values}}.",
+        "fix": "Check the rule against this page and user, and publish."
+      },
+      "WNV-06": {
+        "summary": "On this page the user is in none of the widget's segments ({{segments}}), so the widget does not show for them.",
+        "fix": "Check the segments' conditions against this user, or show the widget to more users, and publish."
+      },
       "SCH-01": {
         "summary": "Dropped by the player: {{kind}} “{{name}}” has {{field}} {{reason}} ({{file}} item {{item}}), so the player skips it.",
         "fix": "In Studio, correct this field and publish again."

@@ -174,6 +174,18 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
     summary: "checkPack.rule.CNV-05.summary",
     fix: "checkPack.rule.CNV-05.fix",
   },
+  "CNV-09": {
+    summary: "checkPack.rule.CNV-09.summary",
+    fix: "checkPack.rule.CNV-09.fix",
+  },
+  "CNV-12": {
+    summary: "checkPack.rule.CNV-12.summary",
+    fix: "checkPack.rule.CNV-12.fix",
+  },
+  "WNV-06": {
+    summary: "checkPack.rule.WNV-06.summary",
+    fix: "checkPack.rule.WNV-06.fix",
+  },
   "SCH-01": {
     summary: "checkPack.rule.SCH-01.summary",
     fix: "checkPack.rule.SCH-01.fix",

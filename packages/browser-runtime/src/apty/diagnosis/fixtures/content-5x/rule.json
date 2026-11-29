@@ -10,7 +10,7 @@
           "operator": "eq",
           "left": {
             "kind": "var",
-            "source": "storage",
+            "source": "localStorage",
             "key": "role"
           },
           "right": {
@@ -41,7 +41,7 @@
           "operator": "eq",
           "left": {
             "kind": "var",
-            "source": "storage",
+            "source": "localStorage",
             "key": "tenure"
           },
           "right": {
@@ -72,7 +72,7 @@
           "operator": "eq",
           "left": {
             "kind": "var",
-            "source": "storage",
+            "source": "localStorage",
             "key": "status"
           },
           "right": {
@@ -103,7 +103,7 @@
           "operator": "eq",
           "left": {
             "kind": "var",
-            "source": "storage",
+            "source": "localStorage",
             "key": "page"
           },
           "right": {

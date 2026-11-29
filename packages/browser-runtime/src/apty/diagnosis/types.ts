@@ -4,7 +4,12 @@
  * the transcript, and rule IDs plus parameters for the card to localize.
  */
 
-import type { ItemDrop, MirrorFault, RegexOutcome } from "@apty/agent-core";
+import type {
+  ItemDrop,
+  MirrorFault,
+  RegexOutcome,
+  rules,
+} from "@apty/agent-core";
 import type { DaptyEvidenceSummary } from "./dapty-evidence.js";
 
 export type ContentKind =
@@ -111,6 +116,18 @@ export interface ClientEvidence {
   pageVersion?: "4.x" | "5.x";
   /** The environment URL patterns run as RegExps in the regex worker for one page (`regex-outcomes.ts`). */
   regex?: { pageUrl: string; outcomes: Record<string, RegexOutcome> };
+  /** rule.json evaluated on the page (SE flow WP5, `rule-results.ts`). */
+  ruleEval?: RuleEvaluation;
+}
+
+/** One rule pass on the page, as the player would run it there. */
+export interface RuleEvaluation {
+  pageUrl: string;
+  results: Record<string, rules.Tri>;
+  traces: Record<string, rules.ConditionTrace[]>;
+  names: Record<string, string>;
+  /** The rule whose pattern is invalid: the player fails every rule in the pass. */
+  invalid?: { id: string; name?: string };
 }
 
 export type RuleId =
@@ -234,6 +251,13 @@ export type GateStatus = "pass" | "fail" | "unknown" | "info";
 export type GateReason =
   | "filesRead"
   | "itemDropped"
+  | "segmentMatched"
+  | "segmentsFalse"
+  | "segmentsUndecided"
+  | "visibilityTrue"
+  | "visibilityFalse"
+  | "visibilityUndecided"
+  | "rulePassInvalid"
   | "fileRejected"
   | "segmentDropped"
   | "ruleDropped"

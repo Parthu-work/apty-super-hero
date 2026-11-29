@@ -34,6 +34,7 @@ import {
   texts,
 } from "./pack-kit.js";
 import { regexOutcomeOf } from "./regex-outcomes.js";
+import { decidingText } from "./rule-rows.js";
 import type {
   Cause,
   ClientEvidence,
@@ -45,6 +46,7 @@ import type {
   NextCheck,
   NotChecked,
   Params,
+  RuleEvaluation,
   RuleId,
   Verdict,
 } from "./types.js";
@@ -394,6 +396,94 @@ interface DisplaySetting {
  * from rule.json, never matches. What a selected segment that is not in
  * segment.json does to the widget is not verified, so it stays open.
  */
+/** The widget's segments as the player decides them on this page (SE flow WP5). */
+function decidedAudience(
+  usable: Array<{ name: string; ruleId?: string }>,
+  evaluation: RuleEvaluation,
+  lines: string[],
+): Step {
+  const rows = usable.map((s) => {
+    const result = s.ruleId
+      ? (evaluation.results[s.ruleId] ?? "unknown")
+      : "unknown";
+    const why = s.ruleId
+      ? decidingText(evaluation, s.ruleId)
+      : "the segment has no rule";
+    return {
+      name: s.name,
+      result,
+      text:
+        result === true
+          ? `✓ Segment "${s.name}" active: ${why}`
+          : result === false
+            ? `✗ Segment "${s.name}" does not match: ${why}`
+            : `? Segment "${s.name}" not decided: ${why}`,
+    };
+  });
+  const evidence = [...lines, ...rows.map((r) => r.text)];
+  const matched = rows.find((r) => r.result === true);
+  if (matched) {
+    return {
+      gates: [
+        gate(
+          "widget-audience",
+          "pass",
+          "WNV-06",
+          "segmentMatched",
+          matched.text,
+          { segment: matched.name },
+          evidence,
+          CARD_SEGMENTS,
+        ),
+      ],
+      causes: [],
+    };
+  }
+  if (rows.every((r) => r.result === false)) {
+    const segments = rows.map((r) => r.name).join(", ");
+    const cause: Cause = {
+      ruleId: "WNV-06",
+      cardPageId: CARD_SEGMENTS,
+      params: { segments },
+      summary: `On this page the user is in none of the widget's segments (${segments}), so the widget does not show for them.`,
+      fix: "Check the segments' conditions against this user, or show the widget to more users, and publish.",
+      evidence: rows.map((r) => r.text),
+    };
+    return {
+      gates: [
+        gate(
+          "widget-audience",
+          "fail",
+          "WNV-06",
+          "segmentsFalse",
+          cause.summary,
+          cause.params,
+          evidence,
+          CARD_SEGMENTS,
+        ),
+      ],
+      causes: [cause],
+    };
+  }
+  const open = rows.find((r) => r.result === "unknown") ?? rows[0];
+  return {
+    gates: [
+      gate(
+        "widget-audience",
+        "unknown",
+        "WNV-06",
+        "segmentsUndecided",
+        open?.text ?? "",
+        { segment: open?.name ?? "" },
+        evidence,
+        CARD_SEGMENTS,
+      ),
+    ],
+    causes: [],
+    next: "testAsMember",
+  };
+}
+
 function audienceOf(evidence: ClientEvidence, setting: DisplaySetting): Step {
   const display = String(setting.display);
   const shape = [`${setting.where}.display = ${display}`];
@@ -478,7 +568,7 @@ function audienceOf(evidence: ClientEvidence, setting: DisplaySetting): Step {
     if (ruleIds && !ruleIds.has(text(row.ruleId))) {
       return { name, state: "rule missing" as const };
     }
-    return { name, state: "usable" as const };
+    return { name, state: "usable" as const, ruleId: text(row.ruleId) };
   });
   const lines = [
     ...shape,
@@ -518,6 +608,9 @@ function audienceOf(evidence: ClientEvidence, setting: DisplaySetting): Step {
     };
   }
   const usable = states.filter((s) => s.state === "usable");
+  if (usable.length > 0 && evidence.ruleEval) {
+    return decidedAudience(usable, evidence.ruleEval, lines);
+  }
   if (usable.length > 0) {
     const names = usable.map((s) => s.name).join(", ");
     return {

@@ -2079,6 +2079,13 @@
     },
     "reason": {
       "filesRead": "已读取 {{file}}，共 {{count}} 条",
+      "segmentMatched": "✓ 分段“{{segment}}”生效：{{values}}",
+      "segmentsFalse": "✗ 在此页面上，用户不匹配任何生效的分段（{{segments}}）",
+      "segmentsUndecided": "? 分段“{{segment}}”无法判断：{{why}}",
+      "visibilityTrue": "✓ 可见性规则“{{rule}}”为真：{{values}}",
+      "visibilityFalse": "✗ 可见性规则“{{rule}}”为假：{{values}}",
+      "visibilityUndecided": "? 可见性规则“{{rule}}”无法判断：{{why}}",
+      "rulePassInvalid": "? 可见性规则“{{rule}}”无法判断：{{why}}",
       "itemDropped": "被播放器丢弃：{{kind}}“{{name}}”的 {{field}} {{reason}}（{{file}} 第 {{item}} 项）",
       "fileRejected": "被播放器拒绝：{{file}} 的 {{field}} {{reason}}，因此 {{means}}",
       "segmentDropped": "播放器丢弃了分段“{{segment}}”（segment.json 第 {{item}} 项：{{field}} {{reason}}），因此它不再限制谁能看到“{{name}}”",
@@ -2248,6 +2255,18 @@
       "ruleDecides4x": "规则 {{rule}} 在浏览器中决定是否显示“{{name}}”"
     },
     "rule": {
+      "CNV-09": {
+        "summary": "在此页面上，用户不匹配列出此{{kind}}的任何生效分段（{{segments}}），因此对其隐藏。",
+        "fix": "根据此用户检查分段条件，或将用户加入其中一个分段，然后发布。"
+      },
+      "CNV-12": {
+        "summary": "可见性规则“{{rule}}”在此页面上为假：{{values}}。",
+        "fix": "根据此页面和用户检查该规则，然后发布。"
+      },
+      "WNV-06": {
+        "summary": "在此页面上，用户不在小组件的任何分段中（{{segments}}），因此小组件不会对其显示。",
+        "fix": "根据此用户检查分段条件，或向更多用户显示小组件，然后发布。"
+      },
       "SCH-01": {
         "summary": "被播放器丢弃：{{kind}}“{{name}}”的 {{field}} {{reason}}（{{file}} 第 {{item}} 项），因此播放器跳过它。",
         "fix": "在 Studio 中更正此字段并重新发布。"

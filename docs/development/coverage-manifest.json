@@ -7590,7 +7590,7 @@
       "decidedBy": "F+E",
       "group": "Audience",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["CNV-09", "WNV-06"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -7679,7 +7679,7 @@
       "decidedBy": "F+E",
       "group": "Audience",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["CNV-12"],
       "ranges": [
         {
           "repo": "apty-dap",

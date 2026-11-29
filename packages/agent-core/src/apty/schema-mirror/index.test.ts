@@ -300,19 +300,41 @@ describe("the other 5.x files", () => {
     ]);
   });
 
-  it("drops a rule without its element pool", () => {
+  it("drops a rule without its element pool, or with a definition the player cannot read", () => {
     const rule = {
       id: U(40),
       name: "On a lead page",
-      definition: { "==": [1, 1] },
+      definition: {
+        type: "condition",
+        operator: "contains",
+        left: { kind: "var", source: "page", key: "path" },
+        right: { kind: "literal", value: "/leads" },
+      },
       summary: null,
       ruleContextPool: { elementPool: {} },
       ...AUDIT,
     };
+    const unknownSource = {
+      ...rule,
+      definition: {
+        ...rule.definition,
+        left: { kind: "var", source: "storage", key: "role" },
+      },
+    };
     expect(
-      mirrorFile("5.x", "rule.json", [rule, { ...rule, ruleContextPool: {} }])
-        ?.dropped,
-    ).toMatchObject([{ index: 1, field: "ruleContextPool.elementPool" }]);
+      mirrorFile("5.x", "rule.json", [
+        rule,
+        { ...rule, ruleContextPool: {} },
+        unknownSource,
+      ])?.dropped,
+    ).toMatchObject([
+      { index: 1, field: "ruleContextPool.elementPool" },
+      {
+        index: 2,
+        field: "definition",
+        reason: "not a rule the player can read",
+      },
+    ]);
   });
 
   it("rejects app-urls.json whole for one environment, since another app could then match", () => {

@@ -297,7 +297,7 @@ describe("visibility check, end to end", () => {
     await app.close();
   });
 
-  it("names the environment a covered page belongs to and leaves the segments to the browser", async () => {
+  it("names the environment a covered page belongs to and decides the widget's segments on the page", async () => {
     await connectClient();
     const { app, panel } = await panelOnApp("/app.html");
 
@@ -308,14 +308,18 @@ describe("visibility check, end to end", () => {
     });
     await card.waitFor({ timeout: 30_000 });
     await openVerdictDetails(card);
-    await card.getByText("Needs a check in the browser").waitFor();
     await card
       .getByText("This page belongs to UAT (order 2)", { exact: false })
       .waitFor();
+    // SE flow WP5: the segments' rules are decided on the page, which sets
+    // neither localStorage.role nor .tenure, so the widget's two segments do
+    // not match (was "Needs a check in the browser"; PHASE-1-REVIEW §6).
+    await card.getByText("Cause found").waitFor();
     await card
-      .getByText("The widget is shown only to: Sales team, New hires", {
-        exact: false,
-      })
+      .getByText(
+        /✗ Segment "Sales team" does not match: localStorage\.role \(null\) is not "sales"/,
+      )
+      .first()
       .waitFor();
     assert.deepEqual(panel.consoleErrors, []);
     await panel.close();

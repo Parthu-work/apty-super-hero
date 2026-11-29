@@ -327,8 +327,8 @@ stays absent and no Ask Dapty call is made.
 | WP1 Drift (WNV-07, version-gated) and coverage manifest | Done | `fe59fa4`, `6687141` | Rule IDs are added to each manifest entry as later WPs implement it; WNV-07 decides by player version once WP2 reads the version |
 | WP2 Version adapters, probes, player-version reader (WP17 C-1) | Done | `7364feb`, `88d2bf3`, `7eb4589`, `5a727fe` | The SE is asked for the 5.x release in Extension mode through `resolve_apty_context playerVersion`; the intake card that asks it is WP6. Probes read the top frame only (A12 "every frame" with WP17) |
 | WP3 Remove the Client dependency | Done | `90aee68` | No code path contacts the Apty Client unless the policy's `aptyClientRecord` is `optional` (one gate in the Client provider). The Client's network-calls and logs tools still exist and answer "off" by default; Phase 2 may hide them from the model when off |
-| WP4 Schema-drop mirrors (workflow files) | Done | (WP4 commit) | 5.x rows in the content and element checks. The 4.x mirrors (flow name per locale, empty or non-list steps, no `customConfig`) mark the files; their rows join the 4.x check groups in WP9. `users/{id}.json` is mirrored for WP6 |
-| WP5 Rule and segment evaluation, world parity | Not started | | |
+| WP4 Schema-drop mirrors (workflow files) | Done | `a9cf994` | 5.x rows in the content and element checks. The 4.x mirrors (flow name per locale, empty or non-list steps, no `customConfig`) mark the files; their rows join the 4.x check groups in WP9. `users/{id}.json` is mirrored for WP6 |
+| WP5 Rule and segment evaluation, world parity | Done (5.x); 4.x evaluator only | (WP5 commit) | 5.x segment and visibility rows decided on the page (content and widget checks). The 4.x segment evaluator is built and tested; its rows join the 4.x check groups (WP9). Element conditions stay "?" in these checks (the selector check decides elements); `userActivity` needs the user ID from the intake (WP6). World parity for script-set values is WP16 |
 | WP6 Symptom router and intake (workflow symptoms) | Not started | | |
 | WP7 Live checklist | Not started | | |
 | WP8 5.x workflow check groups | Not started | | |

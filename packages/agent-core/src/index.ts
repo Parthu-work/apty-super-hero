@@ -27,6 +27,7 @@ export {
   releaseAtLeast,
   WIDGET_DISPLAY_PER_ENVIRONMENT_FROM,
 } from "./apty/releases.js";
+export * as rules from "./apty/rules/index.js";
 export {
   type Fault as MirrorFault,
   type ItemDrop,
@@ -330,7 +331,6 @@ export type {
   WatchCallback,
 } from "./storage/index.js";
 export { InMemoryStorage } from "./storage/memory.js";
-
 // Tools
 export { calculatorTool } from "./tools/calculator.js";
 export { httpFetchTool } from "./tools/http-fetch.js";
@@ -351,7 +351,6 @@ export {
   ToolRegistry,
   type UnifiedToolDefinition,
 } from "./tools/registry.js";
-
 // Types
 export type {
   AfterResponsePayload,

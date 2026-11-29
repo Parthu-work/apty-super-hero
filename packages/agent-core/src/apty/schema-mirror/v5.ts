@@ -8,6 +8,7 @@
  * apty-dap `libs/shared/contracts` at the pinned commit, field by field;
  * docs/development/schema-mirror-parity.md lists each check with its line.
  */
+import { isRuleNode } from "../rules/evaluate.js";
 import {
   AUDIT,
   autoTriggerTrio,
@@ -249,13 +250,19 @@ function segmentItem(item: unknown): Fault | undefined {
   });
 }
 
-/** `RuleWithContextPoolResponseSchema` (rule.schema.ts:16-20,44-48,140-146); the definition's grammar is WP5's. */
+/** `RuleWithContextPoolResponseSchema` (rule.schema.ts:16-20,44-48,140-146), with the rule grammar (`RuleNodeSchema`). */
 function ruleItem(item: unknown): Fault | undefined {
   return fields(item, {
     id: uuid,
     name,
     definition: (v, f) =>
-      isRec(v) ? undefined : { field: f, reason: "missing" },
+      isRuleNode(v)
+        ? undefined
+        : {
+            field: f,
+            reason:
+              v === undefined ? "missing" : "not a rule the player can read",
+          },
     summary: nullable(str),
     ruleContextPool: object({
       elementPool: (v, f) =>

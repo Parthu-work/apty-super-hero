@@ -1,0 +1,231 @@
+import type { RegexOutcome } from "@apty/agent-core";
+import { describe, expect, it } from "vitest";
+import type { PageInputFacts } from "../probes/page-inputs";
+import type { RegexRunner } from "../regex/runner";
+import { diagnoseContentNotVisible } from "./content-not-visible";
+import { capture, evidenceFrom } from "./diagnosis-test-utils";
+import { withRuleResults } from "./rule-results";
+import { diagnoseWidgetNotVisible } from "./widget-not-visible";
+
+const PAGE = "https://crm.example.com/leads/42";
+
+/** Patterns in these tests are fixed and small; the extension runs them only in its worker. */
+function runner(slow: string[] = []): RegexRunner {
+  return {
+    test: async (pattern: string, input: string): Promise<RegexOutcome> => {
+      if (slow.includes(pattern)) return "timeout";
+      try {
+        return new RegExp(pattern).test(input) ? "match" : "no_match";
+      } catch {
+        return "invalid";
+      }
+    },
+    close: () => {},
+  };
+}
+
+function facts(
+  local: Record<string, string | null>,
+  extra: Partial<PageInputFacts> = {},
+): PageInputFacts {
+  return {
+    page: {
+      url: PAGE,
+      origin: "https://crm.example.com",
+      host: "crm.example.com",
+      path: "/leads/42",
+      search: "",
+      hash: "",
+      params: {},
+    },
+    userAgent:
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0 Safari/537.36",
+    timezone: "Europe/London",
+    window: {},
+    localStorage: local,
+    sessionStorage: {},
+    cookie: {},
+    augmentation: null,
+    ...extra,
+  };
+}
+
+async function checked(
+  name: string,
+  page: PageInputFacts | undefined,
+  options: { rules?: unknown[]; slow?: string[] } = {},
+) {
+  const files = capture();
+  if (options.rules)
+    files["rule.json"] = [
+      ...(files["rule.json"] as unknown[]),
+      ...options.rules,
+    ];
+  const requests: unknown[] = [];
+  const evidence = await withRuleResults(evidenceFrom(files), 7, PAGE, {
+    readPage: async (_tab, request) => {
+      requests.push(request);
+      return page;
+    },
+    regex: runner(options.slow),
+  });
+  return {
+    result: diagnoseContentNotVisible(evidence, "workflow", name),
+    requests,
+  };
+}
+
+const gate = (
+  result: Awaited<ReturnType<typeof checked>>["result"],
+  id: string,
+) => result.gates.find((g) => g.id === id);
+
+describe("segment and visibility rows decided on the page (SE flow WP5)", () => {
+  it("asks the page only for the keys the rules read", async () => {
+    const { requests } = await checked(
+      "Create a lead",
+      facts({ role: "sales" }),
+    );
+    expect(requests).toEqual([
+      {
+        window: [],
+        localStorage: ["role", "tenure", "status", "page"],
+        sessionStorage: [],
+        cookie: [],
+        augmentation: [],
+      },
+    ]);
+  });
+
+  it("✓ an active segment whose rule is true, with the deciding value", async () => {
+    const { result } = await checked("Create a lead", facts({ role: "sales" }));
+    expect(gate(result, "segments")).toMatchObject({
+      status: "pass",
+      reason: "segmentMatched",
+      detail:
+        '✓ Segment "Sales team" active: localStorage.role "sales" is "sales"',
+    });
+  });
+
+  it("✗ no active segment matches this user: a cause, hidden for them", async () => {
+    const { result } = await checked("Create a lead", facts({ role: "hr" }));
+    expect(gate(result, "segments")).toMatchObject({
+      status: "fail",
+      reason: "segmentsFalse",
+    });
+    expect(result.verdict.causes.map((c) => c.ruleId)).toContain("CNV-09");
+    expect(
+      result.verdict.causes.find((c) => c.ruleId === "CNV-09")?.evidence,
+    ).toEqual([
+      '✗ Segment "Sales team" does not match: localStorage.role "hr" is not "sales"',
+    ]);
+  });
+
+  it("✗ a visibility rule that is false, with the value that made it false", async () => {
+    const { result } = await checked(
+      "Qualify a lead",
+      facts({ role: "sales", page: "account" }),
+    );
+    expect(gate(result, "visibility-rule")).toMatchObject({
+      status: "fail",
+      detail:
+        '✗ Visibility rule "On a lead page" false: localStorage.page "account" is not "lead"',
+    });
+    expect(result.verdict.causes.map((c) => c.ruleId)).toContain("CNV-12");
+  });
+
+  it("? says why a rule is not decided: storage the page does not allow to be read", async () => {
+    const { result } = await checked(
+      "Create a lead",
+      facts({}, { storageBlocked: true }),
+    );
+    expect(gate(result, "segments")).toMatchObject({
+      status: "unknown",
+      reason: "segmentsUndecided",
+      detail: expect.stringContaining("does not allow its storage to be read"),
+    });
+  });
+
+  it("? a rule whose pattern took too long, and every rule '?' when one pattern is invalid", async () => {
+    const regexRule = (id: string, pattern: string) => ({
+      id,
+      name: `Regex ${id}`,
+      definition: {
+        type: "condition",
+        operator: "regex",
+        left: { kind: "var", source: "page", key: "path" },
+        right: { kind: "literal", value: pattern },
+      },
+      summary: null,
+      ruleContextPool: { elementPool: {} },
+      createdAt: "2026-10-01T00:00:00Z",
+      updatedAt: "2026-10-01T00:00:00Z",
+      createdBy: "a",
+      updatedBy: "a",
+    });
+    const slow = await checked("Create a lead", facts({ role: "sales" }), {
+      rules: [regexRule("0a0a0a0a-0000-7000-8000-000000000001", "(a+)+$")],
+      slow: ["(a+)+$"],
+    });
+    expect(gate(slow.result, "segments")?.status).toBe("pass");
+    const invalid = await checked("Create a lead", facts({ role: "sales" }), {
+      rules: [regexRule("0a0a0a0a-0000-7000-8000-000000000002", "(")],
+    });
+    expect(gate(invalid.result, "segments")).toMatchObject({
+      status: "unknown",
+      detail: expect.stringContaining(
+        'the pattern in rule "Regex 0a0a0a0a-0000-7000-8000-000000000002" is invalid, so the player fails every rule in this pass',
+      ),
+    });
+  });
+
+  it("leaves the rows to the browser when the page cannot be read at all", async () => {
+    const { result } = await checked("Create a lead", undefined);
+    expect(gate(result, "segments")).toMatchObject({
+      status: "unknown",
+      reason: "mustMatch",
+    });
+  });
+
+  it("masks a value by the redaction mode before it reaches the row", async () => {
+    const { result } = await checked(
+      "Create a lead",
+      facts({ role: "jane.doe@example.com" }),
+    );
+    const row =
+      result.verdict.causes
+        .find((c) => c.ruleId === "CNV-09")
+        ?.evidence.join(" ") ?? "";
+    expect(row).not.toContain("jane.doe@example.com");
+  });
+});
+
+describe("the widget's segments decided on the page (SE flow WP5)", () => {
+  const UAT = "https://uat.crm.example.com/leads/42";
+  const widget = async (local: Record<string, string | null>) => {
+    const evidence = await withRuleResults(evidenceFrom(capture()), 7, UAT, {
+      readPage: async () => facts(local),
+      regex: runner(),
+    });
+    return diagnoseWidgetNotVisible(evidence, UAT);
+  };
+  const audience = (result: Awaited<ReturnType<typeof widget>>) =>
+    result.gates.find((g) => g.id === "widget-audience");
+
+  it("✓ shows the widget for a user in one of its segments", async () => {
+    expect(audience(await widget({ role: "sales" }))).toMatchObject({
+      status: "pass",
+      detail:
+        '✓ Segment "Sales team" active: localStorage.role "sales" is "sales"',
+    });
+  });
+
+  it("✗ names the widget's segments none of which match this user", async () => {
+    const result = await widget({ role: "hr", tenure: "old" });
+    expect(audience(result)).toMatchObject({
+      status: "fail",
+      ruleId: "WNV-06",
+    });
+    expect(result.verdict.causes.map((c) => c.ruleId)).toContain("WNV-06");
+  });
+});

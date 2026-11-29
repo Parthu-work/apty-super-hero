@@ -17,7 +17,8 @@ Branch `claude/blissful-cannon-g8o8bz`, started from
 | WP2 | `7364feb`, `88d2bf3`, `7eb4589` | Version adapters (4.x and 5.x), 4.x replay, page probes for both versions and modes, the 5.x player-version reader (WP17 C-1) feeding WNV-07; review fixes (page patterns wildcard-only, no tenant RegExp run, the owner's version order) |
 | WP2 follow-up | `5a727fe` | Tenant and page RegExps run only in the regex worker, 50 ms per match (owner decision); 4.x regex environment matching runs again, asking for IDs only on a timeout or no worker |
 | Security review fixes | `abf1b7f` | The review of `90aee68`..`5a727fe` (2026-11-29): no tenant or page pattern runs as a RegExp outside the worker any more; `.`/`..` refused as path IDs |
-| WP4 | (this commit) | Schema-drop mirrors (agent-core `apty/schema-mirror`), marked on every loaded file; SCH-01…SCH-04 rows in the content and element checks; parity table in `docs/development/schema-mirror-parity.md` |
+| WP4 | `a9cf994` | Schema-drop mirrors (agent-core `apty/schema-mirror`), marked on every loaded file; SCH-01…SCH-04 rows in the content and element checks; parity table in `docs/development/schema-mirror-parity.md` |
+| WP5 | (this commit) | The 5.x rule engine and both segment evaluators in agent-core (`apty/rules`); a MAIN-world reader of only the keys the rules name; rules decided on the page before the content and widget checks, with ✓ / ✗ / ? rows and masked values |
 | WP3 | `90aee68` | The Apty Client is off by default (`aptyClientRecord`); the probed-CDN path and stored chats run on the case's replay; `inspect_extension_network` answers from `fetch_apty_file`; first-run, Options, Preflight and the settings card follow |
 
 ## 2. Test output
@@ -186,6 +187,33 @@ it was rerun by hand on the two commits. Findings and fixes:
   with the Apty line it mirrors; the manifest's W5-04, W5-05, W5-15 and
   W5-41 now carry SCH-01…04.
 
+### WP5
+
+- `npm run preflight`: green.
+- Parity: 83 `{definition, context, expected}` cases
+  (`packages/agent-core/src/apty/rules/parity-cases.json`), each naming the
+  Apty line it covers, cover every operator, every predicate, a missing value
+  for each negating operator, the date-first parse, an invalid pattern,
+  path arrays and short-circuiting. Every case was also run through
+  apty-dap's own rules engine at `3f3adba` (its `compare`, `predicate`,
+  `resolver` and `rule-evaluator` bundled as they are): 83 of 83 agree. That
+  run caught one expectation of mine that was wrong (`"130" gte 120` is
+  false in the player: `"130"` parses as the year 130 first).
+- Agent-only behaviour: unread sources are "?" with the reason; an AND is
+  decided by a false child and an OR by a true one whatever is unknown
+  before it; an invalid pattern fails the whole pass naming the rule; a
+  pattern that took too long leaves its rule "?"; 4.x relations including
+  absent keys and code-running keys; 5.x audiences; the UA classifier.
+- The page reader in jsdom: calls no function, getter or page `toString`,
+  reads only the keys asked for, caps at 2 KB, masks nothing itself.
+- Rows: ✓ a matching segment, ✗ no segment matches (CNV-09, WNV-06), ✗ a
+  false visibility rule (CNV-12), ? storage the page blocks, ? a timed-out
+  pattern, ? every rule after an invalid one, values masked.
+- E2E `rule-eval` 2/2 (new): the page sets localStorage and a window
+  variable; the card shows ✓ "Sales team" and ✗ "Silver customers"
+  ("window.crm.tier "gold" is not "silver"") with the email masked and the
+  unrequested window value never read; no model request.
+
 ## 3. Fail-then-pass proofs
 
 ### A1 + A2
@@ -335,6 +363,14 @@ the Agent's own WP2 tests of the rule the decision replaced):
 
 Security review fixes: `widget-not-visible.test.ts`, `widget-not-visible-4x.test.ts`, `cards-4x.test.ts` and `url-patterns.test.ts` give the checks the regex worker's outcomes for the page, as the responder now adds them before a check (`withTestRegex`, worked out with the worker's own answer function). Assertions unchanged.
 
+WP5:
+
+| File | Change |
+|---|---|
+| `fixtures/content-5x/rule.json` | The rules' conditions read `source: "localStorage"`; they read `"storage"`, which is not a 5.x source, so the player's `RuleNodeSchema` would drop every one (now mirrored by WP4's rule check) |
+| `agent-core/src/apty/schema-mirror/index.test.ts` (own WP4 test) | Its rule definition is now a real rule; a case for a definition the player cannot read is added |
+| `tooling/e2e/visibility-check.e2e.test.mjs` ("a covered page") | **Migrated (WP5: segment rows from "?" to evaluated):** the page sets neither `localStorage.role` nor `.tenure`, so the widget's segments are decided as not matching and the card finds a cause, instead of "Needs a check in the browser" and "shown only to: Sales team, New hires"; the environment assertion is unchanged |
+
 WP4 (fixtures completed to the shapes the player reads; assertions unchanged):
 
 | File | Change |
@@ -387,6 +423,16 @@ WP3 (the Client is off unless the policy says `optional`):
   launcher, validation, announcement, checklist and knowledge files are
   later work packages. The 4.x faults are marked on the files; their rows
   come with the 4.x check groups (WP9).
+
+- WP5: the 4.x segment evaluator (relations, absent keys, code-running
+  keys, OR of ANDs) is built and tested, but its rows come with the 4.x
+  check groups (WP9), which build the 4.x metadata. Element conditions are
+  "?" in the content and widget checks: the selector check decides
+  elements, and wiring its probe into the rule pass is left for WP8.
+  `userActivity` needs the user's ID from the intake (WP6).
+  `window` values are read in the page's main world without calling
+  functions, getters or a page `toString`, but a page Proxy can still see
+  the reads; only the keys the rules name are read.
 
 ## 8. Not run
 

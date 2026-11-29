@@ -31,6 +31,7 @@ import {
   text,
   texts,
 } from "./pack-kit.js";
+import { decidingText } from "./rule-rows.js";
 import {
   droppedItemCause,
   droppedRuleCause,
@@ -51,6 +52,7 @@ import {
   type NextCheck,
   type NotChecked,
   type Params,
+  type RuleEvaluation,
   type RuleId,
   type ScanRow,
   type Verdict,
@@ -455,6 +457,13 @@ function segmentGate(
       ),
     };
   }
+  const evaluated = draft.evidence.ruleEval;
+  if (evaluated)
+    return {
+      linked,
+      usable,
+      ...evaluatedSegments(spec.label, usable, evaluated, lines),
+    };
   return {
     linked,
     usable,
@@ -466,6 +475,84 @@ function segmentGate(
       `The user must match the rule of at least one of these active segments: ${names(usable)}. Only the browser can tell.`,
       { segments: names(usable) },
       lines,
+      CARD_SEGMENTS,
+    ),
+  };
+}
+
+/** The active segments' rules as the player decides them on this page. */
+function evaluatedSegments(
+  kind: string,
+  usable: Rec[],
+  evaluation: RuleEvaluation,
+  lines: string[],
+): { gate: GateResult; cause?: Cause } {
+  const rows = usable.map((s) => {
+    const ruleId = text(s.ruleId) ?? "";
+    const name = text(s.name) ?? "(unnamed)";
+    return {
+      name,
+      ruleId,
+      result: evaluation.results[ruleId] ?? "unknown",
+      why: decidingText(evaluation, ruleId),
+    };
+  });
+  const mark = (r: (typeof rows)[number]) =>
+    r.result === true
+      ? `✓ Segment "${r.name}" active: ${r.why}`
+      : r.result === false
+        ? `✗ Segment "${r.name}" does not match: ${r.why}`
+        : `? Segment "${r.name}" not decided: ${r.why}`;
+  const evidence = [...lines, ...rows.map(mark)];
+  const matched = rows.find((r) => r.result === true);
+  if (matched) {
+    return {
+      gate: gate(
+        "segments",
+        "pass",
+        "CNV-09",
+        "segmentMatched",
+        mark(matched),
+        { segment: matched.name, values: matched.why },
+        evidence,
+        CARD_SEGMENTS,
+      ),
+    };
+  }
+  if (rows.every((r) => r.result === false)) {
+    const segments = rows.map((r) => r.name).join(", ");
+    const cause: Cause = {
+      ruleId: "CNV-09",
+      cardPageId: CARD_SEGMENTS,
+      params: { kind, segments },
+      summary: `On this page the user matches none of the active segments that list this ${kind} (${segments}), so it is hidden for them.`,
+      fix: "Check the segments' conditions against this user, or add the user to one of them, and publish.",
+      evidence: rows.map(mark),
+    };
+    return {
+      cause,
+      gate: gate(
+        "segments",
+        "fail",
+        "CNV-09",
+        "segmentsFalse",
+        cause.summary,
+        cause.params,
+        evidence,
+        CARD_SEGMENTS,
+      ),
+    };
+  }
+  const open = rows.find((r) => r.result === "unknown") ?? rows[0];
+  return {
+    gate: gate(
+      "segments",
+      "unknown",
+      "CNV-09",
+      "segmentsUndecided",
+      open ? mark(open) : "",
+      { segment: open?.name ?? "", why: open?.why ?? "" },
+      evidence,
       CARD_SEGMENTS,
     ),
   };
@@ -645,19 +732,85 @@ function languageGate(
   };
 }
 
-function visibilityGate(item: Rec, rules: Rec[] | undefined): GateResult {
+function visibilityGate(
+  evidence: ClientEvidence,
+  item: Rec,
+  rules: Rec[] | undefined,
+): { gate: GateResult; cause?: Cause } {
   const ruleId = text(item.visibilityRuleId);
   if (!ruleId) {
-    return gate(
-      "visibility-rule",
-      "pass",
-      "CNV-12",
-      "noVisibilityRule",
-      "No visibility rule.",
-    );
+    return {
+      gate: gate(
+        "visibility-rule",
+        "pass",
+        "CNV-12",
+        "noVisibilityRule",
+        "No visibility rule.",
+      ),
+    };
   }
   const rule = rules?.find((r) => r.id === ruleId);
   const name = text(rule?.name) ?? short(ruleId);
+  const evaluation = evidence.ruleEval;
+  if (rule && evaluation) {
+    // The player shows the item when the rule is true, whatever the action (W5-22).
+    const result = evaluation.results[ruleId] ?? "unknown";
+    const why = decidingText(evaluation, ruleId);
+    if (result === true) {
+      return {
+        gate: gate(
+          "visibility-rule",
+          "pass",
+          "CNV-12",
+          "visibilityTrue",
+          `✓ Visibility rule "${name}" true: ${why}`,
+          { rule: name, values: why },
+        ),
+      };
+    }
+    if (result === false) {
+      const summary = `✗ Visibility rule "${name}" false: ${why}`;
+      const cause: Cause = {
+        ruleId: "CNV-12",
+        cardPageId: CARD_PAGE_ID,
+        params: { rule: name, values: why },
+        summary,
+        fix: `Check the rule "${name}" against this page and user, and publish.`,
+        evidence: [summary],
+      };
+      return {
+        cause,
+        gate: gate(
+          "visibility-rule",
+          "fail",
+          "CNV-12",
+          "visibilityFalse",
+          summary,
+          cause.params,
+          cause.evidence,
+        ),
+      };
+    }
+    return {
+      gate: gate(
+        "visibility-rule",
+        "unknown",
+        "CNV-12",
+        evaluation.invalid ? "rulePassInvalid" : "visibilityUndecided",
+        `? Visibility rule "${name}" not decided: ${why}`,
+        { rule: name, why },
+      ),
+    };
+  }
+  return { gate: browserDecidesGate(item, rule, name) };
+}
+
+/** Without the page's values the rule is left to the browser. */
+function browserDecidesGate(
+  item: Rec,
+  rule: Rec | undefined,
+  name: string,
+): GateResult {
   const action = String(item.visibilityRuleAction ?? "SHOW");
   return gate(
     "visibility-rule",
@@ -906,7 +1059,9 @@ export function diagnoseContentNotVisible(
 
   gates.push(widgetGate(draft, segments ?? [], segment.usable));
 
-  gates.push(visibilityGate(item, rules));
+  const visibility = visibilityGate(evidence, item, rules);
+  gates.push(visibility.gate);
+  if (visibility.cause) causes.push(visibility.cause);
   const schemaFound = schema.filter((c) => !rejected.includes(c));
   if (schemaFound.length > 0 || unlimited.length > 0) {
     gates.push(schemaGate(schemaFound, unlimited, label));

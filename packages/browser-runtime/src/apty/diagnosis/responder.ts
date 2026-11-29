@@ -35,7 +35,7 @@ import { getAptyIntegrationConfig } from "../config.js";
 import type { DomHealthAuditOutcome } from "../dom-health.js";
 import { tabElementProbeOf } from "../element-probe.js";
 import { listObservedResources } from "../extension-network-inspector.js";
-import { readAptyFilesForTab } from "./apty-files.js";
+import { readAptyFilesForTab, tabOf } from "./apty-files.js";
 import { checkForCard } from "./check-cards.js";
 import { diagnoseContentNotVisible, filesFor } from "./content-not-visible.js";
 import {
@@ -76,6 +76,7 @@ import { jsonOf, looks4x, playerVersionOf, records } from "./pack-kit.js";
 import { diagnosePageReadiness } from "./page-readiness.js";
 import { withRegexOutcomes } from "./regex-outcomes.js";
 import { type Route, routeCheck, routeSymptom } from "./router.js";
+import { withRuleResults } from "./rule-results.js";
 import type {
   ClientEvidence,
   ContentKind,
@@ -289,6 +290,8 @@ export interface PageSources {
   daptyFiles?: (trace?: DaptyTrace) => Promise<ClientEvidence>;
   /** Every other check's content files; by default the Apty Client's. */
   files?: (names: readonly string[]) => Promise<ClientEvidence>;
+  /** rule.json decided on the page, for the checks that read rules. */
+  ruleResults?: (evidence: ClientEvidence) => Promise<ClientEvidence>;
 }
 
 /** A route the chat or `run_diagnosis` can run: the router's, or the Ask Dapty check. */
@@ -422,6 +425,7 @@ export async function runPack(
     dapty,
     daptyFiles,
     files,
+    ruleResults,
   }: PageSources,
   trace?: DaptyTrace,
 ): Promise<DiagnosisResult> {
@@ -470,13 +474,15 @@ export async function runPack(
     ]);
     await noteVersion(evidence, pageUrl);
     const page = await pageUrl();
+    const ruled = ruleResults ? await ruleResults(evidence) : evidence;
     return fromCdn(
-      diagnoseWidgetNotVisible(await withRegexOutcomes(evidence, page), page),
+      diagnoseWidgetNotVisible(await withRegexOutcomes(ruled, page), page),
       evidence,
     );
   }
-  const evidence = await contentEvidence(load, route.kind, route.query);
-  await noteVersion(evidence, pageUrl);
+  const read = await contentEvidence(load, route.kind, route.query);
+  await noteVersion(read, pageUrl);
+  const evidence = ruleResults ? await ruleResults(read) : read;
   return fromCdn(
     diagnoseContentNotVisible(
       evidence,
@@ -550,6 +556,12 @@ export interface ResponderSources {
     clientExtensionId: string | undefined,
     names: readonly string[],
   ) => Promise<ClientEvidence>;
+  /** rule.json decided on the tab's page (SE flow WP5); the evidence unchanged when the page cannot be read. */
+  ruleResultsOf?: (
+    runContext: unknown,
+    evidence: ClientEvidence,
+    pageUrl: string | undefined,
+  ) => Promise<ClientEvidence>;
 }
 
 const DEFAULT_SOURCES: ResponderSources = {
@@ -562,6 +574,8 @@ const DEFAULT_SOURCES: ResponderSources = {
   daptyOf: readDaptyForTab,
   daptyFilesOf: readDaptyFilesForTab,
   filesOf: readAptyFilesForTab,
+  ruleResultsOf: (runContext, evidence, pageUrl) =>
+    withRuleResults(evidence, tabOf(runContext), pageUrl),
   kbMatchesOf: (input, options) => localKbMatches(input, undefined, options),
   loadedPacksOf: async () =>
     (await sharedKbIndexSource().current())?.info.packs.map((pack) => ({
@@ -793,6 +807,16 @@ export function createDiagnosisResponder(
           ? {
               files: (names: readonly string[]) =>
                 filesOf(runContext, clientExtensionId, names),
+            }
+          : {}),
+        ...(sources.ruleResultsOf
+          ? {
+              ruleResults: async (evidence: ClientEvidence) =>
+                sources.ruleResultsOf?.(
+                  runContext,
+                  evidence,
+                  await sources.pageUrlOf(runContext),
+                ) ?? evidence,
             }
           : {}),
       },
