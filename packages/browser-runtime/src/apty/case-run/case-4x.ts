@@ -81,6 +81,13 @@ export function pageFacts4x(
       ? { baseTagPresent: read.baseTagPresent }
       : {}),
     elements: read.elements,
+    ...(read.playerRoot ? { playerRoot: read.playerRoot } : {}),
+    ...(read.windowVarJs !== undefined
+      ? { windowVarJs: read.windowVarJs }
+      : {}),
+    ...(read.cspBlocksEval !== undefined
+      ? { cspBlocksEval: read.cspBlocksEval }
+      : {}),
   };
 }
 

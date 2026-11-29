@@ -224,6 +224,7 @@ describe("C-8 and C-9: the player on the page (WP17)", () => {
   const at = (presence: Partial<NonNullable<ClientEvidence["presence"]>>) =>
     loadGroup5x({
       ...evidence(),
+      fromCdn: true,
       presence: {
         widgetHosts: 1,
         windowScript: true,
@@ -264,6 +265,17 @@ describe("C-8 and C-9: the player on the page (WP17)", () => {
       ],
       causes: [{ ruleId: "LD5-C-8", params: {} }],
     });
+    expect(
+      loadGroup5x({
+        ...evidence(),
+        presence: {
+          widgetHosts: 0,
+          windowScript: false,
+          injected: false,
+          resourceBufferFull: false,
+        },
+      }).gates,
+    ).toEqual([]);
     expect(at({ widgetHosts: 2 })).toMatchObject({
       gates: [{ reason: "playerTwice", params: { count: "2" } }],
       causes: [{ ruleId: "LD5-C-8", params: { variant: "two" } }],

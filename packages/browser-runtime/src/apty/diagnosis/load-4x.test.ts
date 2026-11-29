@@ -70,6 +70,30 @@ describe("4.x Load and Widget groups (WP9)", () => {
     expect(row(run(), "LD4-D-41")).toBeUndefined();
   });
 
+  it("D-01 / SCR-13: a matched page in Extension mode with no widget element is a candidate, never confirmed while segment-js.js is unread", () => {
+    const out = (page: Partial<PageFacts4x>) =>
+      run(undefined, {
+        url: PAGE,
+        baseTagPresent: true,
+        mode: "extension",
+        ...page,
+      });
+    const at = (page: Partial<PageFacts4x>) => row(out(page), "LD4-SCR-13");
+    const frozen = out({
+      playerRoot: "none",
+      windowVarJs: false,
+      cspBlocksEval: true,
+    });
+    expect(row(frozen, "LD4-SCR-13")?.status).toBe("unknown");
+    expect(frozen.causes.find((c) => c.ruleId === "LD4-SCR-13")?.kind).toBe(
+      "candidate",
+    );
+    expect(issues(frozen)).not.toContain("LD4-SCR-13");
+    expect(at({ playerRoot: "rendered", windowVarJs: true })).toBeUndefined();
+    expect(at({ playerRoot: "isolated" })).toBeUndefined();
+    expect(at({})).toBeUndefined();
+  });
+
   it("P4-06: names the environment the text sort picks over the numeric one", () => {
     const out = run((f) => {
       const app = (f["app-urls.json"] as Rec[])[0] as Rec;

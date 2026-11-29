@@ -21,6 +21,7 @@ import {
   type GroupOutput,
 } from "./check-group.js";
 import { fileOf, isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
+import { segmentJsFreezeFinding } from "./segment-js-freeze-4x.js";
 import { type PageFacts4x, pickLocale4x } from "./page-facts-4x.js";
 import { regexOutcomeOf } from "./regex-outcomes.js";
 import type { GateResult, RuleId } from "./types.js";
@@ -569,6 +570,32 @@ function infoFindings(input: Load4xInput): Finding[] {
   return out;
 }
 
+/** D-01 / SCR-13 from the page facts; `segment-js.js` is not in the 4.x catalogue yet, so it reads as unread. */
+function freezeFinding(
+  input: Load4xInput,
+  w4x: Finding[],
+): Finding | undefined {
+  const page = input.page;
+  if (!page?.playerRoot || page.mode === "injected") return undefined;
+  const file = fileOf(input.evidence, "segment-js.js");
+  return segmentJsFreezeFinding({
+    matchesApp: w4x.some((f) => f.ruleId === "W4X-02" && f.status === "pass"),
+    injected: false,
+    playerRoot: page.playerRoot,
+    windowVarJs: page.windowVarJs === true,
+    ssoGated: ssoGated(input.evidence),
+    segmentJs:
+      file.status === "empty"
+        ? { status: "empty" }
+        : file.status === "http_error" && file.httpStatus === 404
+          ? { status: "missing" }
+          : { status: "unread" },
+    ...(page.cspBlocksEval !== undefined
+      ? { cspBlocksEval: page.cspBlocksEval }
+      : {}),
+  });
+}
+
 export function runLoad4x(input: Load4xInput): GroupOutput {
   const wanted = new Set(groupsForVersion(input.symptoms, V));
   const { findings: w4x, widgetHidden } = w4xFindings(input);
@@ -580,6 +607,7 @@ export function runLoad4x(input: Load4xInput): GroupOutput {
       envOrderFinding(input),
       flagsFinding(input),
       partialFlagsFinding(input),
+      freezeFinding(input, w4x),
       ssoFinding(input),
       oneXFinding(input),
       baseTagFinding(input),

@@ -23,6 +23,12 @@ export interface Page4xRead {
   baseTagPresent?: boolean;
   elements: Record<string, "present" | "not_visible" | "absent" | "unknown">;
   storageBlocked?: boolean;
+  /** `<letznav-app-player>` (`index.tsx:167-175`): absent, rendered, or an isolation build's container. */
+  playerRoot?: "none" | "rendered" | "isolated";
+  /** The 4.x Client's `window.var.js` loaded. */
+  windowVarJs?: boolean;
+  /** A `<meta>` CSP that blocks both `unsafe-eval` and inline scripts; absent when no meta CSP (the header is not readable here). */
+  cspBlocksEval?: boolean;
 }
 
 export function readPage4xInPage(request: Page4xRequest): Page4xRead {
@@ -93,6 +99,29 @@ export function readPage4xInPage(request: Page4xRequest): Page4xRead {
       elements[step.id] = "unknown";
     }
   }
+  const root = document.querySelector("letznav-app-player");
+  const urls = [
+    ...performance.getEntriesByType("resource").map((e) => e.name),
+    ...Array.from(
+      document.querySelectorAll("script[src]"),
+      (el) => el.getAttribute("src") ?? "",
+    ),
+  ];
+  const cspMeta = Array.from(
+    document.querySelectorAll('meta[http-equiv="Content-Security-Policy" i]'),
+    (m) => m.getAttribute("content") ?? "",
+  ).join(";");
+  const scriptDirective = (() => {
+    const parts = cspMeta.split(";").map((d) => d.trim().toLowerCase());
+    return (
+      parts.find((d) => d.startsWith("script-src ")) ??
+      parts.find((d) => d.startsWith("default-src "))
+    );
+  })();
+  const inlineAllowed =
+    scriptDirective !== undefined &&
+    scriptDirective.includes("'unsafe-inline'") &&
+    !/'nonce-|'sha(256|384|512)-|'strict-dynamic'/.test(scriptDirective);
   const lang = document.documentElement.getAttribute("lang");
   return {
     url: location.href.slice(0, 4096),
@@ -112,6 +141,20 @@ export function readPage4xInPage(request: Page4xRequest): Page4xRead {
       : {}),
     elements,
     ...(storageBlocked ? { storageBlocked } : {}),
+    playerRoot: !root
+      ? "none"
+      : root.classList.contains("letznav-isolated-player")
+        ? "isolated"
+        : "rendered",
+    windowVarJs: urls.some((u) =>
+      /^chrome-extension:\/\/[a-p]{32}\/window\.var\.js(?:[?#]|$)/.test(u),
+    ),
+    ...(scriptDirective
+      ? {
+          cspBlocksEval:
+            !scriptDirective.includes("'unsafe-eval'") && !inlineAllowed,
+        }
+      : {}),
   };
 }
 

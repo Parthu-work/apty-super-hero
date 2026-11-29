@@ -224,6 +224,9 @@ function presenceRow(
     return;
   }
   if (p.widgetHosts === 0) {
+    // Files from the Client's record or the page's capture mean the player
+    // ran in this tab, so "no player" would contradict them.
+    if (!evidence.fromCdn) return;
     const summary =
       "No Apty player runs on this page: the Apty Client's scripts did not load here. Its site access may be \u201con click\u201d, a policy may block it, the page may be a file:// URL, or the extension was updated and the page not reloaded.";
     gates.push(

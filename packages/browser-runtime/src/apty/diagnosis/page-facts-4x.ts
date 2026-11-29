@@ -31,6 +31,10 @@ export interface PageFacts4x {
   metadata?: (key: string) => rules.Resolved;
   /** Each step's element as the probe found it, by step ID. */
   elements?: Record<string, ElementOnPage>;
+  /** D-01 / SCR-13 inputs, as `Page4xRead` holds them. */
+  playerRoot?: "none" | "rendered" | "isolated";
+  windowVarJs?: boolean;
+  cspBlocksEval?: boolean;
 }
 
 /** The auto-trigger history the player reads (F4-67): host localStorage only, never the user file. */

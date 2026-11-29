@@ -266,7 +266,7 @@
       "decidedBy": "P+R",
       "group": "Load",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD4-SCR-13"],
       "ranges": [
         {
           "repo": "apty-assist",

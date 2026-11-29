@@ -856,6 +856,11 @@ From the review of `73aaa2b` before it was pushed:
     `aptyAugmentation` is not used as a marker: the page sets it only when
     it augments, so its absence proves nothing;
   - full resource buffer with no script seen: "?" (`presenceUnsure`);
+  - **fix after `1319e6d`:** "no player at all" only when the files came
+    from the CDN fallback; files from the Client's record or the page's
+    capture mean the player ran in this tab. Found by `visibility-check`
+    (two "From the KB card" buttons), which the C-8/C-9 push had not run;
+    now visibility-check, card-to-check, lookup and frames pass (28/28);
   - Injected mode, or a pinned case (`fromReplay`: the tab is not the
     user's page): no row.
 - Strings appended (en/zh), `CAUSE_TEXT` for LD5-C-8 (+`two`) and
@@ -865,6 +870,37 @@ From the review of `73aaa2b` before it was pushed:
   evidence object when it adds nothing (7 apty-files tests rely on it).
 - No E2E page yet loads a widget without window-script; the E2E pages are
   Injected mode, and the affected files were run for no regression.
+
+### D-01 / SCR-13, the 4.x segment-js freeze (session C)
+
+- Owner rule (2026-11-29): "matched application, not injected, no widget
+  element" also fits C-8 (no Client), a 4.x isolation build, a failed SSO
+  login (none inject `window.var.js`, A12) and a player still starting. So
+  the freeze is a **candidate**, never a confirmed cause, unless both hold:
+  `segment-js.js` is published non-empty for the environment, and the page
+  CSP blocks `unsafe-eval` and inline scripts (SCR-12) or SCR-14 finds a
+  result that cannot reach the player. Otherwise "?" listing the reasons.
+- `diagnosis/segment-js-freeze-4x.ts` (pure): `segmentJsFreezeFinding`
+  (`LD4-SCR-13`, condition D-01) and `segmentJsResultProblem` (SCR-14 from
+  the source alone: async, a DOM object, a function, a plain value). No
+  customer code runs. An isolation build (`<letznav-app-player
+  class="letznav-isolated-player">`) or a rendered root gives no row; the
+  Client known absent gives "?" naming C-8 first; an SSO-gated tenant
+  stays a candidate.
+- Page facts (`probes/page-4x.ts`, isolated world): `playerRoot`,
+  `windowVarJs` (a `chrome-extension://…/window.var.js` resource or
+  script), and `cspBlocksEval` from a `<meta>` CSP only (the header CSP is
+  not readable in the page, so without a meta tag it stays unknown).
+  Mapped in `case-4x.ts` `pageFacts4x`; the Load group (`load-4x.ts`
+  `freezeFinding`) uses W4X-02 for "matches an application".
+- **Limit:** `segment-js.js` is not in the 4.x file catalogue and loaded
+  files keep no raw text, so today the row can only be "?": a confirmed
+  freeze needs the file read (next step in the hand-off).
+- Tests: `segment-js-freeze-4x.test.ts` (8: confirmed with CSP, confirmed
+  with SCR-14, candidate when the file is missing, empty, unread or blank,
+  **isolation build**, **no extension present**, SSO, no row when not
+  matched, injected or rendered) and the Load-group wiring test (fails
+  without `freezeFinding`). Manifest D-01 → `LD4-SCR-13`.
 
 ### Testing by hand (build, load, what needs a policy)
 
@@ -1241,63 +1277,63 @@ W5-40, W5-43…46, W5-49…51, W5-66, W5-67, K5-07).
   the injected storage iframe, the widget click cancelling a run, balloon
   visibility, resume, W5-68.
 
-## Hand-off (session C, 2026-11-29; budget end) — continue on `phase1-4x`
+## Hand-off (session C, 2026-11-29; second budget end) — continue on `phase1-4x`
 
-**State.** `phase1-4x` at `2b2a7f0` (plus this note), every piece through
-the pre-push preflight. Done on this branch: WP9, WP8 (A's parts merged and
-reconciled), WP10, WP11 follow-ups, WP12 (text-only, D-ASKAI-TOOLS), Copy
-for support, the root catalogue (B2), and WP17 part 1 (D-16, D-41, C-1;
-A4 and D-28 were already WP9's `LD4-P4-11`, `LD4-G4-01`). Sessions A and B
-are final and fully merged; no other branch needs merging.
+**State.** `phase1-4x` at the commit with this note, every code piece
+through the pre-push preflight and its affected E2E files. Done: WP8–WP12,
+Copy for support, the root catalogue (B2), WP17 part 1 (D-16, D-41, C-1;
+A4 and D-28 from WP9), WP17 part 2 (C-8, C-9), and D-01 / SCR-13 as a
+candidate under the owner's rule (see "D-01 / SCR-13"). Sessions A and B
+are final and fully merged.
 
-**Owner's order for what is left** (commit and push each piece; run the
-affected E2E files before each push, not only unit tests):
+**Next, in order** (commit and push each; run the affected E2E files
+before each push, including `visibility-check` for any 5.x Load change):
 
-1. **WP17 C-8 and C-9** (next). Page facts, not files:
-   - C-8 extension presence: no `window-script.js` resource and no widget
-     root → ✗ per case; two widget roots → ✗ "two Apty builds are
-     enabled" (`apty-dap packages/apps/player/wxt.config.ts:46-96`,
-     `main-content-script/index.tsx:12-24`). Site access "on click",
-     `file://`, context invalidated: Chrome behaviour, mark NOT VERIFIED.
-   - C-9 window-script dead (CS-3090): widget present, MAIN-world
-     `aptyAugmentation` absent, no `window-script.js` → ✗ "Window-variable
-     rules and the external ID read `undefined`"
-     (`messaging/window-ipc.service.ts:27-33,105-134`). Also make the
-     5.x `window` rule-input rows say so when C-9 holds.
-   - Where: the page probe is `packages/browser-runtime/src/apty/probes/tab-page.ts`
-     (`AptyPageProbe`); the 5.x Load rows are `diagnosis/load-5x.ts`
-     (`loadGroup5x`, gate IDs in `diagnosis/types.ts` `GateId`, add-only);
-     strings in `packages/ui/src/i18n/locales/{en,zh}.json`
-     (`checkPack.gate/.reason/.rule`), cause text in
-     `apps/browser-extension/src/components/investigation/check-result-card.tsx`
-     `CAUSE_TEXT`; manifest `docs/development/coverage-manifest.json`
-     C-8, C-9 `ruleIds` (empty today; fill, then
-     `node tooling/scripts/check-apty-coverage.mjs`). Suggested rule IDs
-     `LD5-C-8`, `LD5-C-9` (the `LD5-${string}` template takes them).
-   - E2E: `replay-source`, `live-checklist`, `intake` (5.x page), and a
-     page without `window-script.js` in a new or existing harness page.
-2. **D-01 / SCR-13 segment-js freeze (4.x).** The resolver renders only
-   after `UPDATE_ACTIVE_SEGMENTS`; a `segment-js.js` that never replies
-   freezes the widget (manifest D-01, `ruleIds` empty). Needs WP16's static
-   parse of `segment-js.js` (no execution, O-4 = no): parse with acorn in
-   the player's wrapper; ✗ when it cannot parse or never calls back on
-   some path that is decidable statically, else "?" naming the script.
-   Case order puts SCR-13 right after Load (`aggregate()` already does).
-3. **WP16 core static checks, no execution:** SCR-01…SCR-06 for rule,
-   element and step scripts on both versions, then SCR-14 and SCR-19.
-   Spec: `IMPLEMENTATION-PROMPT.md` §"WP16: Customer scripts" (line ~2007);
-   planned home `packages/browser-runtime/src/apty/scripts/` (new).
+1. **Read `segment-js.js` so SCR-13 can be confirmed.** Add
+   `segment-js.js` to `FILES_4X` (environment scope) in
+   `packages/browser-runtime/src/apty/replay/catalogue.ts`; keep the raw
+   text for `.js` files (today `LoadedFile` holds only `json`): add a
+   `text?: string` on `LoadedFile` (`diagnosis/types.ts`, add-only) filled
+   by `loader.ts` `toLoadedFile` when the name ends in `.js`, capped, and
+   never sent to a model (A8). Then load it in the 4.x Load files
+   (`load-4x.ts` `LOAD_FILES_4X`) and pass `{ status: "ok", source }` in
+   `freezeFinding`. The 4.x player reads it with `getContentApi` and an
+   empty-string default (`api/backend.ts:308-316` @bbb4cbc). Add an E2E
+   fixture: 4.x Extension page, `<meta>` CSP without `unsafe-eval`, no
+   `<letznav-app-player>`, a non-empty `segment-js.js` whose body sets
+   `window.__ran = true`; assert the ✗ row and that `__ran` stays
+   undefined.
+2. **SCR-12 from the header CSP.** The page reader sees only `<meta>`
+   CSP; the response header needs the network capture or a
+   `webRequest`/CDP read of the document response.
+3. **WP16 core static checks** (no execution): SCR-01…SCR-06 for rule,
+   element and step scripts on both versions, then SCR-14 for 4.x rule
+   scripts and SCR-19. `segmentJsResultProblem` in
+   `diagnosis/segment-js-freeze-4x.ts` is a start for SCR-03/SCR-14 on
+   segment-js; the spec is `IMPLEMENTATION-PROMPT.md` §"WP16" (~line 2007),
+   planned home `packages/browser-runtime/src/apty/scripts/`.
+4. The rest of WP17 per `PHASE-1-WORKFLOWS.md` §4 (C-2…C-7, C-10, C-14…
+   C-18; the remaining 4.x D-xx and the flag map).
+
+**Files touched this session for WP17:** `diagnosis/load-5x.ts`
+(`playerVersionRow`, `presenceRow`), `diagnosis/load-4x.ts`
+(`partialFlagsFinding`, `freezeFinding`), `diagnosis/widget-not-visible-4x.ts`
+(`pulseOnly`), `diagnosis/segment-js-freeze-4x.ts` (new),
+`probes/page-readers.ts` (`readPresenceInPage`), `probes/tab-page.ts`
+(`presenceOnTab`), `probes/page-4x.ts` (`playerRoot`, `windowVarJs`,
+`cspBlocksEval`), `case-run/case-4x.ts`, `diagnosis/apty-files.ts`
+(`presence` reader), `diagnosis/types.ts` (add-only), i18n en/zh,
+`check-result-card.tsx` `CAUSE_TEXT`, `coverage-manifest.json` ruleIds
+(C-1, C-8, C-9, D-01, D-16, D-28, D-41).
 
 **Facts to keep.**
-- The extension's E2E build is `apps/browser-extension/dist-e2e`; delete
-  it to force a rebuild after code changes. A policy change goes through
-  `setTestPolicy`. `managed-schema.json` must keep to Chrome's
-  policy-schema keywords (guard test `src/lib/managed-schema.test.ts`):
-  one unknown keyword stops the whole extension from loading.
+- Delete `apps/browser-extension/dist-e2e` to force the E2E rebuild.
+  `managed-schema.json` must keep to Chrome's policy-schema keywords
+  (guard test `src/lib/managed-schema.test.ts`).
 - Packages import each other's `dist`: rebuild `@apty/agent-core`,
   `@apty/browser-runtime`, `@apty/ui` before downstream `tsc` or tests.
-- Root files (`locales/…`, `themes/…`) are read only from the CDN or a
-  pinned case (§7).
-- The 4.x player is `apty-assist` @bbb4cbc (`player3.0/src`); the 5.x
-  player is `apty-dap` @dc502c81 (manifest ranges cite `3f3adba` and
-  still match).
+- A 5.x Load row that reads the tab must stay silent for a pinned case
+  (`fromReplay`) and must not contradict files from the Client's record or
+  a capture (they prove the player ran).
+- Players: 4.x `apty-assist` @bbb4cbc (`player3.0/src`); 5.x `apty-dap`
+  @dc502c81 (manifest ranges cite `3f3adba` and still match).
