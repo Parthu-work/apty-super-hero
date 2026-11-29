@@ -972,7 +972,14 @@ export function createDiagnosisResponder(
           push,
         }),
       ]);
-      return askDapty ? withAskDapty(settled, askDapty) : settled;
+      if (!askDapty) return settled;
+      // Only after Ask Dapty was asked and gave up, errored or may have used
+      // the web: with no KB tenant the case asks the cards nothing (K6).
+      const card =
+        askDapty.cardsGateOpen && askDapty.kind !== "not_set_up"
+          ? await caseCard(input, version, sources, policy)
+          : undefined;
+      return withAskDapty(settled, card ? { ...askDapty, card } : askDapty);
     };
     if (!sources.streamRows) {
       const settled = await settle();
@@ -1014,6 +1021,31 @@ const NOTHING_FOUND: ReadonlySet<VerdictStatus> = new Set([
 
 function findingOf(settled: { result: DiagnosisResult }): ChecksFinding {
   return NOTHING_FOUND.has(settled.result.verdict.status) ? "nothing" : "issue";
+}
+
+/**
+ * The KB card for the SE's question, when Ask Dapty did not answer from the
+ * KB (WP11 item 5): shown as the cards answer it, never a cause.
+ */
+async function caseCard(
+  input: string,
+  version: AptyVersion | undefined,
+  sources: ResponderSources,
+  policy: ReturnType<typeof currentValuePolicy>,
+): Promise<AskDaptySummary["card"]> {
+  const outcome = await sources
+    .kbMatchesOf?.(input, {
+      modelAvailable: sources.modelAvailable?.() ?? false,
+      version: version ?? "unknown",
+    })
+    .catch(() => undefined);
+  if (outcome?.kind !== "answer" && outcome?.kind !== "unknown_setting") {
+    return undefined;
+  }
+  return {
+    query: applyResultPrivacy(input.slice(0, 300), policy) as string,
+    result: applyResultPrivacy(outcome.result, policy) as KbToolResult,
+  };
 }
 
 function withAskDapty<T extends { result: DiagnosisResult }>(

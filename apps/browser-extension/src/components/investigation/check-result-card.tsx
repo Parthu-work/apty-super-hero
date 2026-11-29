@@ -53,6 +53,7 @@ import { DaptyEvidenceExport } from "./dapty-evidence-export";
 import { GetEvidence } from "./get-evidence";
 import { KbAnswerFooter } from "./kb-answer-footer";
 import { KbCardExcerpt, useKbCardUrl } from "./kb-card-excerpt";
+import { KbMatchesCard } from "./kb-matches-card";
 import { useKbVersionsTick } from "./kb-version-chip";
 import { useActiveSiteHost } from "./kb-version-control";
 import { NoCauseCardLayers } from "./no-cause-card-layers";
@@ -973,6 +974,18 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
           )}
         {result.askDapty && (
           <AskDaptyGuidancePanel askDapty={result.askDapty} />
+        )}
+        {result.askDapty?.card && (
+          <KbMatchesCard
+            tool={{
+              type: "tool",
+              toolName: "search_kb",
+              toolCallId: `${props.tool.toolCallId}-card`,
+              input: { query: result.askDapty.card.query },
+              output: result.askDapty.card.result,
+              state: "completed",
+            }}
+          />
         )}
         {verdict.nextCheck && (
           <p className="text-sm text-foreground">

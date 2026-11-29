@@ -133,6 +133,42 @@ describe("CheckResultCard", () => {
       expect(screen.queryByTestId("no-cause-card")).toBeNull();
     });
 
+    it("shows the KB card for the question when Ask Dapty gave up", () => {
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...nothingFound(),
+            askDapty: {
+              kind: "gave_up",
+              label: "Ask Dapty asked: gave up",
+              cardsGateOpen: true,
+              card: {
+                query: "workflow does not start",
+                result: {
+                  status: "ok",
+                  source: "kb",
+                  results: [
+                    {
+                      cite: "kb://303#L1",
+                      title: "FIXTURE workflow does not start",
+                      layer: 1,
+                      heading: "Layer 1: FIXTURE",
+                      verifiedOn: "Verified on: FIXTURE.",
+                      notVerified: false,
+                      score: 3,
+                      text: "- Turn on the FIXTURE auto-trigger.",
+                    },
+                  ],
+                },
+              },
+            },
+          })}
+        />,
+      );
+      const card = screen.getByRole("region", { name: "KB cards that match" });
+      expect(card).toHaveTextContent("FIXTURE workflow does not start");
+    });
+
     it("keeps the card and names the outcome when Ask Dapty gave up", () => {
       const plain = nothingFound();
       render(

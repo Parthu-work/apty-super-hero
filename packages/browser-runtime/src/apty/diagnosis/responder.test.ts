@@ -1108,12 +1108,38 @@ describe("the live checklist (SE flow WP7)", () => {
       error: { kind: "error", route: "stream", reason: "timeout" },
       unset: { kind: "not_set_up", reason: "no_policy" },
     };
+    const CARD = {
+      kind: "answer" as const,
+      result: {
+        status: "ok" as const,
+        source: "kb" as const,
+        results: [
+          {
+            cite: "kb://303#L1",
+            title: "FIXTURE workflow does not start",
+            layer: 1 as const,
+            heading: "Layer 1: FIXTURE",
+            verifiedOn: "Verified on: FIXTURE.",
+            notVerified: false,
+            score: 3,
+            text: "- Turn on the FIXTURE auto-trigger.",
+          },
+        ],
+        cards: [{ pageId: "303", layer: 1 as const }],
+      },
+      packs: [{ version: "5.x", sha256: "0123456789ab" }],
+    };
+    let kbMatchesOf = vi.fn(async () => CARD);
+    beforeEach(() => {
+      kbMatchesOf = vi.fn(async () => CARD);
+    });
     const runWith = async (
       outcome: AskDaptyOutcome,
       when: "parallel" | "nothing-found" = "parallel",
     ) => {
       const askDaptyOf = vi.fn(async () => outcome);
       const respond = createDiagnosisResponder({
+        kbMatchesOf,
         filesOf: async () => evidenceFrom(capture()),
         intakeOf: async () => ready,
         askDaptyOf,
@@ -1159,6 +1185,52 @@ describe("the live checklist (SE flow WP7)", () => {
         true,
         true,
       ]);
+    });
+
+    it("looks up the KB card for the question only when Ask Dapty did not answer from the KB", async () => {
+      const kb = await runWith(OUTCOMES.kb as AskDaptyOutcome);
+      expect(kbMatchesOf).not.toHaveBeenCalled();
+      expect(kb.result.askDapty?.card).toBeUndefined();
+
+      for (const key of ["gaveUp", "error", "web"]) {
+        kbMatchesOf.mockClear();
+        const run = await runWith(
+          (OUTCOMES[key] ?? {
+            kind: "web_or_unknown",
+            route: "stream",
+            reply: "See the docs.",
+          }) as AskDaptyOutcome,
+        );
+        expect(kbMatchesOf).toHaveBeenCalledWith(
+          "workflow Create a lead is missing from the widget",
+          expect.objectContaining({ version: "5.x" }),
+        );
+        expect(run.result.askDapty?.card).toEqual({
+          query: "workflow Create a lead is missing from the widget",
+          result: CARD.result,
+        });
+        // A card is guidance beside the result, never a cause or model text.
+        expect(run.final.transcript).not.toContain("FIXTURE");
+      }
+    });
+
+    it("asks the cards nothing when Ask Dapty is not set up", async () => {
+      const run = await runWith(OUTCOMES.unset as AskDaptyOutcome);
+      expect(kbMatchesOf).not.toHaveBeenCalled();
+      expect(run.result.askDapty?.card).toBeUndefined();
+    });
+
+    it("shows no card when the cards have none for the question", async () => {
+      kbMatchesOf = vi.fn(async () => ({
+        kind: "not_covered",
+        reason: "low_coverage",
+        coverage: 0.1,
+        min: 0.5,
+        version: "5.x",
+        packs: [],
+      })) as never;
+      const run = await runWith(OUTCOMES.gaveUp as AskDaptyOutcome);
+      expect(run.result.askDapty?.card).toBeUndefined();
     });
 
     it("shows the guidance to the SE and keeps it out of the transcript", async () => {
