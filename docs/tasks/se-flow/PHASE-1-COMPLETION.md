@@ -158,6 +158,23 @@ points and one segment "All Users" whose rule is a custom script
     no call; the E2E "Ask Dapty unset" mode now uses an explicit policy
     "off" (record that test-setup change in §6).
 
+- **A-10. Several applications match this page.** The player takes the
+  first application in `app-urls.json` (file order) with an environment
+  whose pattern matches the page, trying environments by `order` (5.x
+  `libs/client/tool-items-schema/src/helpers/active-application.helpers.ts:3-45`;
+  4.x `shared/helpers/injected.helpers.ts:18-49`, apps in order). Mirror
+  it, and:
+  - when more than one application matches, add an info row: "This page
+    matches applications X and Y; the player uses X (first in the list)";
+  - when the workflow the SE named is not in X's `workflow.json` (4.x
+    `flow.json`) but is in Y's, make that a cause: "This workflow is in
+    application Y, but this page loads application X because X is listed
+    first and its patterns also match. Narrow X's URL patterns or reorder
+    the applications." Fetch Y's list file only in that case (one extra
+    request, counted in the WP15 request assertions);
+  - fixtures: two applications with overlapping patterns, both versions;
+    the same names in both, and a name only in the second.
+
 ### Block B — the 56 Phase 1 conditions without `ruleIds`
 
 Each becomes a checklist row (cause, "?" with the deciding value, or info,
