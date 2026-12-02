@@ -247,6 +247,59 @@ LD5-C-1). Rows marked INFERRED or NOT VERIFIED in AUDIT-CORRECTIONS are
   result; in this container `perf-budgets` and `panel-layout` fail on
   timing for reasons that predate Phase 1 (record, do not change budgets).
 
+## 4a. Order of work (one $20 account; most valuable first)
+
+The blocks above are grouped by kind. **Work in this order instead:**
+
+1. **Owner findings** (§4b), whenever the owner gives one: they come
+   first, after you finish and push the item in hand.
+2. Block A, items A-1 to A-10, in order.
+3. WP15 (D-3) for the four workflow symptoms × 4.x and 5.x, with a case
+   for every Block A item and every finding; and the core of WP14 (D-2):
+   security review of every page reader and fetch path, abort on close.
+4. D-4 (`STATUS.md`) and A-8 (the real-tenant record).
+5. Block B in this order: C-16, C-14, C-15, D-15, D-32, D-33, D-34, D-35,
+   then the rest of B-1…B-4.
+6. Block C, then the rest of Block D, then Block E.
+
+## 4b. Owner findings (hand testing), diagnosed and fixed in this session
+
+The owner tests the built extension on real 4.x and 5.x pages and pastes
+findings here, one or several at a time, in this form (fields may be
+missing):
+
+```
+Version: 5.x / 4.x     Page: <which kind of page>
+I typed: "<exact text>"
+I expected: <cause>
+The Agent showed: <result, or the Copy for support text>
+Problem: wrong / missing / unclear / crashed
+```
+
+For **each** finding:
+
+1. **Reproduce it** with a synthetic fixture (a fake content host and
+   page, as the E2E files do). Never copy customer names, hosts, IDs or
+   item names into the repository or a commit; rename everything.
+2. **Find the cause** in the Agent's code, and check the Apty behaviour
+   it depends on at the pinned commit (`repo:path:line@commit`).
+3. **Classify it:**
+   - **Agent bug** (wrong row, wrong cause, crash, wrong wording);
+   - **missing condition** (the player does something the Agent does not
+     check: add it to the inventory and manifest with a new ID);
+   - **routing or wording gap** (the SE's words, titles, advice);
+   - **Apty defect the Agent should name** (the player is wrong: say so,
+     cite it);
+   - **not a bug** (the Agent is right: explain why, with evidence).
+4. **Print a FINDING block** (§7a) with the diagnosis, evidence, the
+   proposed fix and its rough size.
+5. If the fix needs **no owner decision**, add it as the next item
+   (`F-1`, `F-2`, …) and implement it straight away: fail-then-pass test,
+   a WP15 E2E case, affected E2E files, push, REPORT. If it **needs a
+   decision** (a design change, an assertion change no decision covers,
+   or a trade-off), stop after the FINDING block and wait for the owner.
+6. Several findings with the same cause become one fix; say so.
+
 ## 5. Owner decisions already answered (do not ask again)
 
 Defaults for O-3, O-4, O-5, O-6, D-UA, D-WIN, D-CLIENT, D-SELFHOSTED,
@@ -266,7 +319,8 @@ Stop, print a REPORT with `Questions for owner`, and wait, only for:
 - an assertion change that no binding decision requires;
 - a decision the prompts and AUDIT-CORRECTIONS do not cover;
 - missing information (a 4.x tenant, a release mapping).
-Otherwise continue through the blocks without waiting for confirmation.
+Otherwise continue in the §4a order without waiting for confirmation, and
+fold in owner findings (§4b) as they arrive.
 
 Near the end of your budget: finish the current step, commit, push, and
 update the hand-off at the end of `PHASE-1-REVIEW.md` with the exact next
@@ -300,6 +354,21 @@ Next: <item id>
 ```
 
 Keep "What changed" in plain words for an SE; keep evidence exact.
+
+### 7a. FINDING format (print for every owner finding, before fixing)
+
+```
+=== FINDING <F-n> ===
+Owner's report (summarised, no customer names): …
+Reproduced: yes (fixture: <file>) / no (why)
+Cause (Agent code, file:line): …
+Apty behaviour (repo:path:line@commit): …
+Class: Agent bug / missing condition / routing or wording / Apty defect / not a bug
+Proposed fix: …
+Size: small / medium / large
+Needs owner decision: no / yes — <the question, with options and your recommendation>
+=== END FINDING ===
+```
 
 ## 8. Definition of done (Phase 1, workflows)
 
