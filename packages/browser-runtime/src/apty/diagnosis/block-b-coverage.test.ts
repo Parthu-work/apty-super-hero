@@ -58,6 +58,9 @@ const BLOCK_B = [
   "SCR-09/4x",
   "SCR-09/5x",
   "SCR-22/5x",
+  "C-6",
+  "C-7",
+  "C-18",
 ];
 
 /** A 4.x rule ID built as `<group>-${condition}` names its condition in the source. */

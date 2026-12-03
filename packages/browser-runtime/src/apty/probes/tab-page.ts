@@ -39,6 +39,9 @@ export interface AptyPageConfig {
    */
   regExpUrlFlag?: boolean;
   isSelfHosted?: boolean;
+  /** 5.x Extension mode: the origins of `storageURL` and `aiBackendURL` in the Client's player-config.json (C-7). */
+  storageURL?: string;
+  aiBackendURL?: string;
   /** 4.x: the app-urls the player matches before app-urls.json (`data-app-urls`, or config.json `appUrls`). */
   appUrls?: unknown;
   /** The 5.x player's release, when the page shows it. */
@@ -122,6 +125,8 @@ function playersFromFacts(
   if (isolated?.five) {
     const contentURL = str(isolated.five.config?.contentURL);
     const tenantId = str(isolated.five.config?.tenantId);
+    const storageURL = str(isolated.five.config?.storageURL);
+    const aiBackendURL = str(isolated.five.config?.aiBackendURL);
     found.push(
       contentURL && tenantId
         ? {
@@ -132,6 +137,8 @@ function playersFromFacts(
             pageUrl,
             clientExtensionId: isolated.five.id,
             isSelfHosted: isolated.five.config?.isSelfHosted === true,
+            ...(storageURL ? { storageURL } : {}),
+            ...(aiBackendURL ? { aiBackendURL } : {}),
           }
         : "no-config",
     );

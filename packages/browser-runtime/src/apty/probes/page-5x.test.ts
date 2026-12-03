@@ -40,7 +40,11 @@ describe("pageFacts5xOnTab: the page's user and mode (C-16, C-17)", () => {
     delete (globalThis as { chrome?: unknown }).chrome;
   });
 
-  const factsFor = async (user: unknown, mode?: "extension" | "injected") => {
+  const factsFor = async (
+    user: unknown,
+    mode?: "extension" | "injected",
+    config: Record<string, unknown> = {},
+  ) => {
     vi.resetModules();
     vi.doMock("../case-run/case-intake.js", () => ({
       pageUserOf: async () => user,
@@ -50,7 +54,7 @@ describe("pageFacts5xOnTab: the page's user and mode (C-16, C-17)", () => {
       tabAptyPage: () => ({
         probe: async () =>
           mode
-            ? { ok: true, config: { version: "5.x", mode } }
+            ? { ok: true, config: { version: "5.x", mode, ...config } }
             : { ok: false, reason: "no-apty" },
       }),
     }));
@@ -72,5 +76,24 @@ describe("pageFacts5xOnTab: the page's user and mode (C-16, C-17)", () => {
     expect((await factsFor("absent", "injected")).mode).toBe("injected");
     expect((await factsFor("absent", "extension")).mode).toBe("extension");
     expect((await factsFor("absent")).mode).toBeUndefined();
+  });
+
+  it("C-6, C-7: carries self-hosting, and in Extension mode the origins of the hosts the Client's background fetches", async () => {
+    const config = {
+      isSelfHosted: true,
+      contentURL: "https://cdn.customer-zq8.test/content/",
+      storageURL: "https://store.apty.ai",
+      aiBackendURL: "not a url",
+    };
+    const extension = await factsFor("absent", "extension", config);
+    expect(extension.selfHosted).toBe(true);
+    expect(extension.configHosts).toEqual([
+      { field: "contentURL", origin: "https://cdn.customer-zq8.test" },
+      { field: "storageURL", origin: "https://store.apty.ai" },
+    ]);
+    const injected = await factsFor("absent", "injected", config);
+    expect(injected.selfHosted).toBe(true);
+    expect(injected.configHosts).toBeUndefined();
+    expect((await factsFor("absent", "extension")).selfHosted).toBeUndefined();
   });
 });

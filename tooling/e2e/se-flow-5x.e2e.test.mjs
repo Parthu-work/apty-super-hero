@@ -153,6 +153,9 @@ document.body.append(host);
     "/two.html": page(),
     "/dev.html": devMode,
     "/ext.html": "<title>CRM</title><h1>Leads</h1>",
+    "/self.html": `<title>CRM</title><h1>Leads</h1><script>
+window.__APTY_PLAYER_CONFIG__ = ${JSON.stringify({ contentURL: content.host.origin, tenantId: TENANT, isSelfHosted: true })};
+</script>`,
   });
   browser = await launchBrowser({
     extensionDir: ensurePolicyBuild(),
@@ -420,6 +423,59 @@ describe("SE flow WP15, 5.x: Block B-2b user session in the browser", () => {
       assert.match(
         salesforce.text,
         /The player reads the Salesforce user session from the page's iframe#aptyFrame\. There is none, and user profile is off for "UAT", so the player does not add one\./,
+      );
+    } finally {
+      content.overrides.clear();
+    }
+  });
+});
+
+describe("SE flow WP15, 5.x: Block B-3 platform rows in the browser", () => {
+  it("C-6: a self-hosted player's user records are named as kept in the browser", async () => {
+    const run = await caseOn("/self.html", {
+      message: "workflow 'Create a lead' doesn't start automatically",
+      title: "Why “Create a lead” may not start by itself",
+    });
+    clean(run);
+    assert.match(
+      run.rowsSeen.join("\n"),
+      /Self-hosted player: the user's records stay in this browser; session tracking, analytics and the AI assistant are off/,
+    );
+  });
+
+  it("C-7, C-18: in Extension mode the Client's hosts outside *.apty.ai need CORS; an ignore-DOM-changes setting is a possible cause when a workflow does not open", async () => {
+    const local = site.origin.replace("127.0.0.1", "localhost");
+    const appUrls = JSON.parse(routes()[`${tenant}/app-urls.json`]);
+    appUrls[0].environments = appUrls[0].environments.map((e) =>
+      e.id === ENV ? { ...e, urls: [`${local}/`] } : e,
+    );
+    content.overrides.set(`${tenant}/app-urls.json`, JSON.stringify(appUrls));
+    const appData = JSON.parse(files["app-data.json"]);
+    appData.config.domConfig = {
+      ...appData.config.domConfig,
+      ignoreDomChangeConditions: { type: "group", children: [] },
+    };
+    content.overrides.set(`${app}/app-data.json`, JSON.stringify(appData));
+    try {
+      const run = await runCase(harness(), {
+        open: async () => {
+          const page = await browser.context.newPage();
+          await page.goto(`${local}/ext.html`);
+          return page;
+        },
+        message: "the 'Take a tour' workflow doesn't open when I click it",
+        title: "Why “Take a tour” may not open",
+      });
+      clean(run);
+      assert.ok(run.issues.includes("LD5-C-7"), run.issues.join(" "));
+      assert.match(
+        run.text,
+        /The Apty Client may fetch only \*\.apty\.ai over HTTPS\. Its background uses 127\.0\.0\.1:1 over HTTP \(storageURL\) for saves of the user's preferences/,
+      );
+      assert.ok(run.candidates.includes("ST5-C-18"), run.candidates.join(" "));
+      assert.match(
+        run.text,
+        /drops changes inside an element these conditions match or inside its children/,
       );
     } finally {
       content.overrides.clear();

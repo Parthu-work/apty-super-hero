@@ -5563,7 +5563,7 @@
       "decidedBy": "F",
       "group": "Platform",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["ST5-C-18"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -5818,7 +5818,7 @@
       "decidedBy": "P",
       "group": "Platform",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["UH5-C-6"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -5876,7 +5876,7 @@
       "decidedBy": "P",
       "group": "Platform",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD5-C-7"],
       "ranges": [
         {
           "repo": "apty-dap",

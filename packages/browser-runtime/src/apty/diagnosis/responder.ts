@@ -748,6 +748,8 @@ export interface ResponderSources {
     pageUser?: "found" | "absent";
     augmentation?: PageFacts5x["augmentation"];
     widgetPresent?: boolean;
+    selfHosted?: boolean;
+    configHosts?: PageFacts5x["configHosts"];
   }>;
   /** SE flow WP8: the affected user's `users/{userId}.json`, read for a workflow that does not start by itself. */
   userFileOf?: (runContext: unknown) => Promise<LoadedFile | undefined>;

@@ -123,6 +123,29 @@ describe("the page readers (run in the tab, nothing else in scope)", () => {
     expect(JSON.stringify(facts)).not.toContain("secret");
   });
 
+  it("C-7: keeps only the origins of the 5.x Client's storage and AI hosts", async () => {
+    resources.mockReturnValue([
+      { name: `chrome-extension://${ID5}/window-script.js` },
+    ]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        json: async () => ({
+          contentURL: "https://content.apty.ai",
+          tenantId: TENANT,
+          storageURL: "https://store.customer-zq8.test/upload?token=abc",
+          aiBackendURL: "https://ai.apty.ai/base/",
+        }),
+      })),
+    );
+    const facts = await readIsolatedWorldInPage();
+    expect(facts.five?.config).toMatchObject({
+      storageURL: "https://store.customer-zq8.test",
+      aiBackendURL: "https://ai.apty.ai",
+    });
+    expect(JSON.stringify(facts)).not.toMatch(/token|upload|base/);
+  });
+
   it("finds no Client when the page has no extension script, and fetches nothing", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
@@ -209,6 +232,29 @@ describe("probeFromFacts", () => {
     };
     const probe = probeFromFacts(noMain, extension, PAGE);
     expect(probe.ok && probe.config.playerRelease).toBeFalsy();
+  });
+
+  it("C-7: carries the 5.x Client's storage and AI origins in Extension mode", () => {
+    const extension: IsolatedWorldFacts = {
+      five: {
+        id: ID5,
+        config: {
+          contentURL: "https://content.apty.ai",
+          tenantId: TENANT,
+          storageURL: "https://store.apty.ai",
+          aiBackendURL: "https://ai.apty.ai",
+        },
+      },
+      four: null,
+    };
+    expect(probeFromFacts(noMain, extension, PAGE)).toMatchObject({
+      ok: true,
+      config: {
+        mode: "extension",
+        storageURL: "https://store.apty.ai",
+        aiBackendURL: "https://ai.apty.ai",
+      },
+    });
   });
 
   it("lists every player when there are several, and uses the first", () => {

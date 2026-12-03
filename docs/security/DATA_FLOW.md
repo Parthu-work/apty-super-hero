@@ -122,6 +122,11 @@ record. **Settings → Apty Integration → Apty Client: content CDN** turns it
 off: then the page is not probed for the Client's config and no CDN request
 is made.
 
+From the 5.x Client's `player-config.json` the probe also keeps the origins
+(never a path or query) of `storageURL` and `aiBackendURL`, so a case can
+say when the Client's background needs CORS to reach them (C-7). Those
+hosts are never contacted, and the card names the host only.
+
 ## Never sent
 
 - A HAR file picked on **Check a HAR file**: read in the panel, kept in

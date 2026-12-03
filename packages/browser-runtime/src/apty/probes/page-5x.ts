@@ -4,6 +4,7 @@
  * code; the load time is read in the extension's isolated world.
  */
 import { pageUserOf } from "../case-run/case-intake.js";
+import { type ConfigHost, configHostsOf } from "../diagnosis/platform-5x.js";
 import { presenceOnTab, tabAptyPage } from "./tab-page.js";
 
 function loadedAtInPage(): number {
@@ -46,6 +47,8 @@ export async function pageFacts5xOnTab(
   pageUser?: "found" | "absent";
   augmentation?: ReturnType<typeof augmentationKeysInPage>;
   widgetPresent?: boolean;
+  selfHosted?: boolean;
+  configHosts?: ConfigHost[];
 }> {
   if (tabId === undefined) return {};
   const [loaded, user, augmentation, presence, probe] = await Promise.all([
@@ -73,10 +76,15 @@ export async function pageFacts5xOnTab(
       .probe()
       .catch(() => undefined),
   ]);
-  const mode =
-    probe?.ok && probe.config.version === "5.x" ? probe.config.mode : undefined;
+  const config =
+    probe?.ok && probe.config.version === "5.x" ? probe.config : undefined;
+  const mode = config?.mode;
+  const configHosts =
+    mode === "extension" && config ? configHostsOf(config) : [];
   return {
     ...(mode ? { mode } : {}),
+    ...(config?.isSelfHosted === true ? { selfHosted: true } : {}),
+    ...(configHosts.length > 0 ? { configHosts } : {}),
     ...(augmentation ? { augmentation } : {}),
     ...(presence ? { widgetPresent: presence.widgetHosts > 0 } : {}),
     ...(typeof loaded === "number" && loaded > 0

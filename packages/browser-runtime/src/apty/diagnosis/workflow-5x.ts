@@ -35,6 +35,12 @@ import {
   resolveItems,
   text,
 } from "./pack-kit.js";
+import {
+  type ConfigHost,
+  domConfigFindings,
+  extensionHostFindings,
+  selfHostedHistory,
+} from "./platform-5x.js";
 import { stepsFileName5x } from "./steps-5x.js";
 import type { LoadedFile, RuleId } from "./types.js";
 
@@ -60,6 +66,10 @@ export interface PageFacts5x {
   worldReads?: WorldReads;
   /** SCR-22/5x: the page's `iframe#aptyFrame` (Salesforce user session). */
   salesforceFrame?: SalesforceFrame;
+  /** C-6: the player's config says it is self-hosted. */
+  selfHosted?: boolean;
+  /** C-7: the Extension-mode player's content, storage and AI hosts. */
+  configHosts?: ConfigHost[];
 }
 
 interface Workflow5xInput extends GroupInputBase {
@@ -106,6 +116,7 @@ function loadFindings(input: Workflow5xInput): Finding[] {
         "Any service that fails to start (rules, themes, segments, restriction, locale, permalink) stops the widget with no visible error: it is logged with console.debug, which the browser's default console level hides, so a clean console proves nothing.",
     },
   );
+  out.push(...extensionHostFindings(input.page));
   // WP15: with all three IDs given, the page's address is not matched.
   if (!input.evidence.idsGiven) {
     out.push({
@@ -307,7 +318,7 @@ function historyFindings(
       status: "info",
     });
   }
-  return out;
+  return input.page.selfHosted ? selfHostedHistory(out) : out;
 }
 
 /**
@@ -547,6 +558,7 @@ export function runWorkflow5x(input: Workflow5xInput): GroupOutput {
       ? historyFindings(input, workflow)
       : []),
     ...contextFindings(input, workflow),
+    ...domConfigFindings(input.evidence),
   ];
   return collect(
     V,

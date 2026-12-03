@@ -333,3 +333,146 @@ describe("WP17 user file and cache (C-2, C-3, C-4, C-5)", () => {
     expect(row(at(published + 60_000), "LD5-C-5")).toBeUndefined();
   });
 });
+
+describe("Block B-3 platform rows (C-6, C-7, C-18)", () => {
+  const name = nameOf2();
+  const rowsOf = (out: GroupOutput, ruleId: string) =>
+    out.rows.filter((r) => r.ruleId === ruleId).map((r) => [r.status, r.label]);
+
+  it("C-6: for a self-hosted player the user-file rows say ? with the reason, and one row says why", () => {
+    const unreadable: LoadedFile = {
+      name: "users/{userId}.json",
+      status: "unparsable",
+    };
+    const hosted = run(["S-AUTO"], name, undefined, {}, [unreadable]);
+    expect(row(hosted, "UH5-C-4")?.status).toBe("fail");
+    expect(row(hosted, "UH5-C-6")).toBeUndefined();
+
+    const self = run(["S-AUTO"], name, undefined, { selfHosted: true }, [
+      unreadable,
+    ]);
+    expect(row(self, "UH5-C-6")).toMatchObject({
+      status: "info",
+      label:
+        "Self-hosted player: the user's records stay in this browser; session tracking, analytics and the AI assistant are off",
+    });
+    for (const id of ["UH5-G5-22", "UH5-C-4"]) {
+      expect(row(self, id)).toMatchObject({
+        status: "unknown",
+        reason: expect.stringMatching(
+          /^This player is self-hosted: it keeps the user's preferences in this browser's storage, not in users\/\{id\}\.json/,
+        ),
+      });
+    }
+    expect(self.causes.some((c) => c.ruleId === "UH5-C-4")).toBe(false);
+  });
+
+  it("C-7: in Extension mode a host not on *.apty.ai over HTTPS fails unless the widget shows the content host answers", () => {
+    const hosts = [
+      { field: "contentURL" as const, origin: "https://cdn.customer-zq8.test" },
+      { field: "storageURL" as const, origin: "https://store.apty.ai" },
+      { field: "aiBackendURL" as const, origin: "http://ai.apty.ai" },
+    ];
+    expect(
+      rowsOf(
+        run(["S-LIST"], name, undefined, {
+          mode: "extension",
+          configHosts: hosts,
+        }),
+        "LD5-C-7",
+      ),
+    ).toEqual([
+      ["fail", "The extension cannot reach cdn.customer-zq8.test without CORS"],
+      ["fail", "The extension cannot reach ai.apty.ai over HTTP without CORS"],
+    ]);
+    expect(
+      rowsOf(
+        run(["S-LIST"], name, undefined, {
+          mode: "extension",
+          configHosts: hosts.slice(0, 2),
+          widgetPresent: true,
+        }),
+        "LD5-C-7",
+      ),
+    ).toEqual([
+      [
+        "pass",
+        "cdn.customer-zq8.test is not on *.apty.ai, and the extension reaches it",
+      ],
+    ]);
+    expect(
+      rowsOf(
+        run(["S-LIST"], name, undefined, {
+          mode: "injected",
+          configHosts: hosts,
+        }),
+        "LD5-C-7",
+      ),
+    ).toEqual([]);
+    expect(
+      rowsOf(
+        run(["S-LIST"], name, undefined, {
+          mode: "extension",
+          configHosts: [hosts[1] as (typeof hosts)[number]],
+        }),
+        "LD5-C-7",
+      ).map((r) => r[0]),
+    ).toEqual(["pass"]);
+  });
+
+  it("C-18: a row per DOM setting app-data sets away from the default, none for the defaults", () => {
+    expect(rowsOf(run(["S-STEP"], name), "ST5-C-18")).toEqual([]);
+    const settings = (f: Files) => {
+      const app = f["app-data.json"] as Rec;
+      const config = app.config as Rec;
+      config.domConfig = {
+        ...(config.domConfig as Rec),
+        ignoreDomChangeConditions: { type: "group", children: [] },
+        domDebounceTime: 2000,
+        enableShadowDOMSupport: true,
+        maxZIndex: 9000,
+      };
+      config.widgetConfig = {
+        ...(config.widgetConfig as Rec),
+        workflow: { enableFocusLock: true, workflowWaitTime: 12 },
+      };
+    };
+    const set = run(["S-STEP"], name, settings);
+    expect(rowsOf(set, "ST5-C-18")).toEqual([
+      [
+        "unknown",
+        "DOM changes inside the elements ignoreDomChangeConditions matches are not seen",
+      ],
+      [
+        "unknown",
+        "After a DOM change the player waits 2000 ms before looking again (default 100 ms)",
+      ],
+      ["info", "Changes inside shadow DOM are watched too"],
+      ["info", "maxZIndex is set, and the 5.x player does not read it"],
+      [
+        "info",
+        "Focus lock is on for every step: focus moves to the step's element and stays within it and the balloon",
+      ],
+      [
+        "unknown",
+        "A step waits 12 s for its element on players from a2d73e67, 5 s on older ones",
+      ],
+    ]);
+    expect(
+      set.causes
+        .filter((c) => c.ruleId === "ST5-C-18")
+        .every((c) => c.kind === "candidate"),
+    ).toBe(true);
+    expect(
+      set.rows.find((r) => r.label.startsWith("After a DOM change"))?.reason,
+    ).toMatch(
+      /at least every 5000 ms while it keeps changing\. A step or rule can react that late/,
+    );
+    const quick = run(["S-STEP"], name, (f) => {
+      const config = (f["app-data.json"] as Rec).config as Rec;
+      config.domConfig = { ...(config.domConfig as Rec), domDebounceTime: 300 };
+    });
+    expect(rowsOf(quick, "ST5-C-18").map((r) => r[0])).toEqual(["info"]);
+    expect(rowsOf(run(["S-LIST"], name, settings), "ST5-C-18")).toEqual([]);
+  });
+});

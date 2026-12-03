@@ -95,6 +95,9 @@ export interface IsolatedWorldFacts {
       contentURL?: unknown;
       tenantId?: unknown;
       isSelfHosted?: unknown;
+      /** C-7: the origins only, never a path. */
+      storageURL?: unknown;
+      aiBackendURL?: unknown;
     };
   } | null;
   /** 4.x Extension mode: the Client's `window.var.js`, then its `config.json` (only four keys). */
@@ -143,6 +146,14 @@ export async function readIsolatedWorldInPage(): Promise<IsolatedWorldFacts> {
   };
   const cap = (v: unknown) =>
     typeof v === "string" ? v.slice(0, 2048) : undefined;
+  const originOf = (v: unknown) => {
+    if (typeof v !== "string" || !v) return undefined;
+    try {
+      return new URL(v).origin.slice(0, 2048);
+    } catch {
+      return undefined;
+    }
+  };
   const appUrlsOf = (v: unknown) => {
     if (!Array.isArray(v)) return undefined;
     return v.slice(0, 200).map((app) => {
@@ -189,6 +200,8 @@ export async function readIsolatedWorldInPage(): Promise<IsolatedWorldFacts> {
                   contentURL: cap(fiveConfig.contentURL),
                   tenantId: cap(fiveConfig.tenantId),
                   isSelfHosted: fiveConfig.isSelfHosted === true,
+                  storageURL: originOf(fiveConfig.storageURL),
+                  aiBackendURL: originOf(fiveConfig.aiBackendURL),
                 },
               }
             : {}),

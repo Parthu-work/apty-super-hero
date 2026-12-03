@@ -264,6 +264,9 @@ export interface CaseRun5xSources {
   readLookups?(refs: SelectorRef[]): Promise<ScriptLookups | undefined>;
   /** SCR-09: looks for the scripts' window paths and storage keys on the tab's top frame. */
   readWorld?(request: WorldReadRequest): Promise<WorldReads | undefined>;
+  /** C-6 and C-7: from the player's config on the page. */
+  selfHosted?: boolean;
+  configHosts?: PageFacts5x["configHosts"];
   /** SCR-22/5x: reads the state of the page's `iframe#aptyFrame`. */
   readSalesforceFrame?(): Promise<SalesforceFrame | undefined>;
 }
@@ -347,6 +350,8 @@ export async function runCase5x(
         ...(widgetHidden !== undefined ? { widgetHidden } : {}),
         ...(sources.loadedAt ? { loadedAt: sources.loadedAt } : {}),
         ...(sources.pageUser ? { pageUser: sources.pageUser } : {}),
+        ...(sources.selfHosted ? { selfHosted: true } : {}),
+        ...(sources.configHosts ? { configHosts: sources.configHosts } : {}),
         ...(sources.augmentation ? { augmentation: sources.augmentation } : {}),
         ...(sources.widgetPresent !== undefined
           ? { widgetPresent: sources.widgetPresent }
