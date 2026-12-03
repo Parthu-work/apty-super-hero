@@ -30,8 +30,22 @@ content host (part of `npm run test:scripts`).
 
 | Version | Tenant | Date | Result |
 | --- | --- | --- | --- |
-| 5.x | the owner's 5.x test tenant, host `https://client.app.apty.ai` | 2026-11-29 | **Not run: network.** The cloud session's network policy denied the host (the proxy refused the CONNECT tunnel with 403), so every request ended as `network`. Re-run from a machine or environment that can reach the host |
+| 5.x | the owner's KB tenant, host `https://client.app.apty.ai` | 2026-11-30 | **Run, partly passed.** `content-config.json`, `app-urls.json` and `app-data.json` read 200 `ok` with no cookie or credentials. A missing file answered 200 `{status: 404}` and read `not_published`. A path under a wrong tenant answered the same 200 page (A3 confirmed). `workflow.json` read `not_published` because that tenant has no workflows, so the item-file and timestamp checks still need a tenant with published workflows |
+| 5.x | a live 5.x customer tenant (owner's hand test, Extension mode) | 2026-11-30 | **Read with no credentials.** The Agent found the tenant, application and environment from the page and read `workflow.json` and a 35-step `workflow-{id}.json` from the CDN with no login. Not a scripted run: no file contents, IDs or names recorded |
+| 5.x | the owner's 5.x test tenant | 2026-11-29 | Not run: network. The cloud session's network policy denied the host (the proxy refused the CONNECT tunnel with 403), so every request ended as `network` |
 | 4.x | — | — | **Not run: no 4.x tenant given.** The script does not cover 4.x yet: the SSO-gated files (A4) and the `token=` / header comparison (A5) need a 4.x tenant to check against |
 
-Until a run passes, "the real content host serves without
-authentication" stays "not run" (IMPLEMENTATION-PROMPT §3).
+"The real content host serves without authentication" is confirmed for
+the 5.x root, application and environment files (2026-11-30). The item
+file (`workflow-{id}.json`) and the timestamp checks still need a
+scripted run against a tenant with published workflows.
+
+### Running it behind a proxy
+
+Node's `fetch` ignores `HTTPS_PROXY` unless told to use it. Behind a
+proxy, set `NODE_USE_ENV_PROXY=1`. If the proxy re-signs TLS, also set
+`NODE_EXTRA_CA_CERTS` to its CA bundle:
+
+```bash
+NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=<proxy CA bundle> node tooling/scripts/smoke-real-tenant.mjs --version 5.x --host https://<content host> --tenant <id> --app <id> --env <id>
+```
