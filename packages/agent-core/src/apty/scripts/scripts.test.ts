@@ -580,6 +580,34 @@ describe("scriptVerdicts", () => {
     ).toEqual(["SCR-OK"]);
   });
 
+  it("D-09: records pauseFlow and fail calls, which are no SCR-20 issue", () => {
+    const step = {
+      version: "4.x" as const,
+      kind: "step" as const,
+      field: "step script",
+      wrapper: "step-4x" as const,
+      sync: true,
+      result: undefined,
+      aptyAbsent: false,
+      isolated: false,
+      flowSteps: 3,
+    };
+    const calls = (source: string) =>
+      facts(source).apiCalls.map((c) => [c.name, c.arg.kind]);
+    expect(calls("letzNavApi.flow.pauseFlow()")).toEqual([
+      ["pauseFlow", "none"],
+    ]);
+    expect(calls("letzNavApi.flow.fail('denied')")).toEqual([
+      ["fail", "literal"],
+    ]);
+    expect(ids({ ...step, source: "letzNavApi.flow.pauseFlow()" })).toEqual([
+      "SCR-OK",
+    ]);
+    expect(ids({ ...step, source: "letzNavApi.flow.fail(0)" })).toEqual([
+      "SCR-OK",
+    ]);
+  });
+
   it("never prints the script", () => {
     const secret = "return window.secretToken === 'tok_live_1'";
     for (const v of scriptVerdicts(entry({ source: secret }))) {

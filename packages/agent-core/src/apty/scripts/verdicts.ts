@@ -52,6 +52,7 @@ function apiCallProblems(
   if (entry.version !== "4.x") return [];
   const out: { summary: string; fix: string }[] = [];
   for (const call of calls) {
+    if (call.name === "pauseFlow" || call.name === "fail") continue;
     if (call.arg.kind === "computed") continue;
     const value = call.arg.kind === "literal" ? call.arg.value : undefined;
     if (call.name === "sendUserAction") {

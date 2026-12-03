@@ -456,6 +456,38 @@ describe("the Scripts group: Block B-2 conditions", () => {
       ],
     ]);
   });
+
+  it("D-09: a step script's pauseFlow ends the run and fail cancels it, each a candidate; goto alone gives no row", () => {
+    const files = evidence({
+      name: "flow-9.json",
+      status: "ok",
+      json: [
+        { script: "if (window.done) letzNavApi.flow.pauseFlow();" },
+        { script: "letzNavApi.flow.fail('no access')" },
+        { script: "letzNavApi.flow.goto(1)" },
+      ],
+    });
+    const out = scripts4x.run({
+      evidence: files,
+      symptoms: ["S-STEP"],
+      now: 0,
+    });
+    expect(ruleRows(scripts4x, files, "FL4-D-09")).toEqual([
+      [
+        "unknown",
+        "Step 1 of flow-9.json: its script ends the run with pauseFlow",
+      ],
+      [
+        "unknown",
+        "Step 2 of flow-9.json: its script can cancel the run with fail",
+      ],
+    ]);
+    expect(
+      out.causes.filter((c) => c.ruleId === "FL4-D-09").map((c) => c.kind),
+    ).toEqual(["candidate", "candidate"]);
+    expect(ruleRows(scripts4x, files, "SCR-03")).toEqual([]);
+    expect(JSON.stringify(out)).not.toContain("window.done");
+  });
 });
 
 describe("the Scripts group: Block B-2b element lookups (SCR-08)", () => {

@@ -275,6 +275,7 @@ function runScripts(
             input.page as PageFacts4x | undefined,
           ),
           ...segmentPathFindings(input.evidence),
+          ...flowControlFindings(scripts4xOf(input)),
         ]
       : []),
   ]);
@@ -556,6 +557,57 @@ function segmentPathFindings(evidence: GroupInputBase["evidence"]): Finding[] {
       },
     ];
   });
+}
+
+/**
+ * D-09 (letznav-api.helpers.ts:33-69, play-flow.effects.ts:444-474,593-628@bbb4cbc):
+ * a step script's `pauseFlow` ends the run (nullifyPlayFlowStep clears the
+ * flow, its step and the Client's saved run, AUDIT-CORRECTIONS D5) and
+ * `fail` cancels it. `goto` past the flow is SCR-20.
+ */
+function flowControlFindings(entries: ScriptEntry[]): Finding[] {
+  return entries
+    .filter((script) => script.kind === "step")
+    .flatMap((script): Finding[] => {
+      const parsed = parseScript(script.source, WRAPPERS[script.wrapper]);
+      if (!parsed.ok) return [];
+      const calls = new Set(
+        staticFacts(parsed.body).apiCalls.map((c) => c.name),
+      );
+      const base = {
+        ruleId: "FL4-D-09" as Finding["ruleId"],
+        condition: "D-09",
+        group: "Scripts" as const,
+        status: "unknown" as const,
+        candidate: true,
+        cardPageId: CARD_PAGE_ID,
+      };
+      return [
+        ...(calls.has("pauseFlow")
+          ? [
+              {
+                ...base,
+                label: `${script.owner}: its script ends the run with pauseFlow`,
+                reason:
+                  "letzNavApi.flow.pauseFlow does not pause: the 4.x player clears the running flow, its step and the Client's saved run, so the flow stops here and a reload does not resume it.",
+                fix: "If the flow should go on later, do not call pauseFlow in this step's script; publish and reload.",
+                subject: `${script.id}:pauseFlow`,
+              },
+            ]
+          : []),
+        ...(calls.has("fail")
+          ? [
+              {
+                ...base,
+                label: `${script.owner}: its script can cancel the run with fail`,
+                reason:
+                  "letzNavApi.flow.fail cancels the running flow, so it stops at this step when the script calls it.",
+                subject: `${script.id}:fail`,
+              },
+            ]
+          : []),
+      ];
+    });
 }
 
 const scripts4xOf = (

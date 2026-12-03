@@ -269,3 +269,255 @@ describe("Block B-4 4.x platform rows (D-17 … D-27)", () => {
     );
   });
 });
+
+describe("Block B-4 4.x flow, list and step rows (D-04 … D-39)", () => {
+  const listRun = (page: PageFacts4x, change?: (f: Files) => void) =>
+    runPlatform4x({
+      evidence: evidenceOf(change),
+      symptoms: ["S-LIST"],
+      query: "Create a lead",
+      page: { url: PAGE, ...page },
+      now: NOW,
+    });
+  const keywords = (f: Files, names: Record<string, Rec>) => {
+    (f["flow.json"] as Rec[])[0] = {
+      ...(f["flow.json"] as Rec[])[0],
+      keywords: Object.keys(names).map(Number),
+    };
+    f["keywords.json"] = Object.entries(names).map(([id, n]) => ({
+      id: Number(id),
+      names: n,
+    }));
+    f["langs.json"] = [{ id: 1, code: "en", isDefault: true }];
+  };
+  const subjects = (out: GroupOutput, ruleId: string) =>
+    rows(out, ruleId).map((r) => r.label);
+
+  it("D-04: an application_data segment key is '?', with the app type or the player's guess", () => {
+    const appSegment = (f: Files) => {
+      (f["segments.json"] as Rec[])[0] = {
+        id: 7,
+        name: "Workday managers",
+        conditions: [[{ key: "application_data.role", category: "user" }]],
+      };
+    };
+    const guessed = run({ mode: "extension" }, appSegment, ["S-LIST"]);
+    expect(row(guessed, "FL4-D-04")).toMatchObject({
+      status: "unknown",
+      label:
+        'Segment "Workday managers" reads application_data.role from the application\'s session',
+    });
+    expect(row(guessed, "FL4-D-04")?.reason).toMatch(
+      /guesses it from the page/,
+    );
+
+    const typed = run(
+      { mode: "extension" },
+      (f) => {
+        appSegment(f);
+        (f["app-data.json"] as Rec).appTypeCode = "WORKDAY";
+      },
+      ["S-LIST"],
+    );
+    expect(row(typed, "FL4-D-04")?.reason).toMatch(
+      /application type is WORKDAY/,
+    );
+    expect(
+      row(run({ mode: "extension" }, undefined, ["S-LIST"]), "FL4-D-04"),
+    ).toBeUndefined();
+  });
+
+  it("D-06: a windowPool rule fails in Extension mode when window.var.js is absent and passes when it is there", () => {
+    const pooled = (f: Files) => {
+      (f["rules.json"] as Rec[])[0] = {
+        ...(f["rules.json"] as Rec[])[0],
+        ruleContextPool: { windowPool: { userRole: {} } },
+      };
+    };
+    const missing = run({ mode: "extension", windowVarJs: false }, pooled, [
+      "S-AUTO",
+    ]);
+    expect(row(missing, "FL4-D-06")).toMatchObject({
+      status: "fail",
+      label: "Rule evaluation waits forever: window.var.js is not on this page",
+    });
+    expect(issues(missing)).toContain("FL4-D-06");
+    expect(
+      row(
+        run({ mode: "extension", windowVarJs: true }, pooled, ["S-AUTO"]),
+        "FL4-D-06",
+      )?.status,
+    ).toBe("pass");
+    expect(
+      row(run({ mode: "extension" }, pooled, ["S-AUTO"]), "FL4-D-06"),
+    ).toBeUndefined();
+    expect(
+      row(
+        run({ mode: "injected", windowVarJs: false }, pooled, ["S-AUTO"]),
+        "FL4-D-06",
+      ),
+    ).toBeUndefined();
+    expect(
+      row(
+        run({ mode: "extension", windowVarJs: false }, undefined, ["S-AUTO"]),
+        "FL4-D-06",
+      ),
+    ).toBeUndefined();
+  });
+
+  it("D-30: the most-used and favourite rows say 'does not apply' when their flag is off", () => {
+    expect(subjects(listRun({ mode: "extension" }), "FL4-D-30")).toEqual([
+      "Most-used section: does not apply (its flag is off)",
+      "Favourites: do not apply (their flag is off)",
+    ]);
+    const on = listRun({ mode: "extension" }, (f) => {
+      flag(f, "clientMostUsedContent", true);
+      flag(f, "clientFavoriteContent", true);
+    });
+    expect(subjects(on, "FL4-D-30")).toEqual([
+      "Most-used section: on",
+      "Favourites: on, read from the user's file",
+    ]);
+    const selfHosted = listRun({ mode: "extension" }, (f) => {
+      flag(f, "clientFavoriteContent", true);
+      flag(f, "selfHosted", true);
+    });
+    expect(rows(selfHosted, "FL4-D-30")[1]?.status).toBe("unknown");
+    expect(
+      row(run({ mode: "extension" }, undefined, ["S-AUTO"]), "FL4-D-30"),
+    ).toBeUndefined();
+  });
+
+  it("D-31: search starts at 2 characters; with publishing on, a keyword with no name in the language is a candidate", () => {
+    const page: PageFacts4x = { mode: "extension", storedLocale: "1" };
+    const missing = listRun(page, (f) => {
+      flag(f, "publishingSystem", true);
+      keywords(f, { 11: { 1: "prospect" }, 12: { 2: "Interessent" } });
+    });
+    expect(subjects(missing, "FL4-D-31")).toEqual([
+      "Search starts at 2 characters",
+      '1 of "Create a lead"\'s 2 keywords have no name in this language',
+    ]);
+    expect(rows(missing, "FL4-D-31")[1]).toMatchObject({
+      status: "unknown",
+      evidence: ["keywords.json: keyword 12"],
+    });
+    expect(missing.causes.some((c) => c.ruleId === "FL4-D-31")).toBe(true);
+
+    const named = listRun(page, (f) => {
+      flag(f, "publishingSystem", true);
+      keywords(f, { 11: { 1: "prospect" } });
+    });
+    expect(rows(named, "FL4-D-31")[1]?.status).toBe("pass");
+
+    const unpublished = listRun(page, (f) => {
+      flag(f, "publishingSystem", false);
+      keywords(f, { 12: { 2: "Interessent" } });
+    });
+    expect(rows(unpublished, "FL4-D-31")).toHaveLength(1);
+
+    const noLocale = listRun({ mode: "extension" }, (f) => {
+      flag(f, "publishingSystem", true);
+      keywords(f, { 11: { 1: "prospect" } });
+    });
+    expect(rows(noLocale, "FL4-D-31")[1]?.status).toBe("unknown");
+    expect(noLocale.causes.some((c) => c.ruleId === "FL4-D-31")).toBe(false);
+  });
+
+  it("D-37: the S-STEP element rows name the shadow-DOM fallback's mode and dynamic search", () => {
+    const step = (page: PageFacts4x, change?: (f: Files) => void) =>
+      subjects(run(page, change, ["S-STEP"]), "FL4-D-37");
+    expect(step({ mode: "extension" })).toEqual([
+      "Shadow-DOM fallback: does not apply (its flag is off)",
+      "Dynamic element search: off, so only the recorded selector is matched",
+    ]);
+    const on = (f: Files) => {
+      flag(f, "shadowRootsPlayer", true);
+      flag(f, "aptyElementSelect", true);
+    };
+    expect(step({ mode: "extension" }, on)).toEqual([
+      "Shadow-DOM fallback: on, but it runs only in Injected mode",
+      "Dynamic element search: on",
+    ]);
+    expect(step({ mode: "injected" }, on)[0]).toBe(
+      "Shadow-DOM fallback: on, so a step's selector is also tried in shadow roots",
+    );
+    expect(
+      row(run({ mode: "extension" }, on, ["S-LIST"]), "FL4-D-37"),
+    ).toBeUndefined();
+  });
+
+  it("D-39: the behaviour flags with their effect", () => {
+    const flagged = (f: Files) => {
+      flag(f, "detectLocaleOnDomChange", true);
+      flag(f, "invokeStepAfterFramesUpdate", true);
+      flag(f, "wfAutoScrollBehaviour", true);
+      (f["app-data.json"] as Rec).config = {
+        customConfig: { domChangeDebounce: 300 },
+      };
+    };
+    const out = run({ mode: "extension" }, flagged, ["S-STEP"]);
+    expect(
+      rows(out, "FL4-D-39").map((r) => [r.group, r.status, r.label]),
+    ).toEqual([
+      [
+        "Platform",
+        "info",
+        "The language is detected again on every page change",
+      ],
+      [
+        "Steps",
+        "info",
+        "A milestone step is shown again when its frames update",
+      ],
+      [
+        "Steps",
+        "info",
+        "app-data.json's 300 ms DOM debounce is not used (its flag is off)",
+      ],
+      [
+        "Steps",
+        "info",
+        "Instant step scrolling does not apply (app-data.json does not enable it)",
+      ],
+    ]);
+    const both = run(
+      { mode: "extension" },
+      (f) => {
+        flagged(f);
+        flag(f, "domChangeDebounce", true);
+        (f["app-data.json"] as Rec).config = {
+          customConfig: {
+            domChangeDebounce: 300,
+            isWFAutoScrollSupportEnabled: true,
+          },
+        };
+      },
+      ["S-STEP"],
+    );
+    expect(subjects(both, "FL4-D-39").slice(2)).toEqual([
+      "Page changes are debounced 300 ms before steps are checked",
+      "Steps scroll into view at once, not smoothly",
+    ]);
+    expect(
+      subjects(run({ mode: "extension" }, flagged, ["S-LAUNCH"]), "FL4-D-39"),
+    ).toEqual(["The language is detected again on every page change"]);
+    expect(
+      row(run({ mode: "extension" }, flagged, ["S-LIST"]), "FL4-D-39"),
+    ).toBeUndefined();
+  });
+
+  it("reads the files these rows need, and keywords only for S-LIST", async () => {
+    const { platform4x } = await import("./platform-4x");
+    expect(platform4x.files("4.x", "S-LIST")).toEqual(
+      expect.arrayContaining([
+        "segments.json",
+        "rules.json",
+        "keywords.json",
+        "langs.json",
+        "flow.json",
+      ]),
+    );
+    expect(platform4x.files("4.x", "S-STEP")).not.toContain("keywords.json");
+  });
+});

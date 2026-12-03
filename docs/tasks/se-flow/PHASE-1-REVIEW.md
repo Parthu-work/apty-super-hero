@@ -1192,6 +1192,13 @@ every listed condition names rules the runtime implements, and
 | D-25 | LD4-D-25 | new: the version-control snippet sorts environments by number, tests `url.replaceAll("*", ".*").replaceAll("..", ".")` unanchored, takes that environment's `clientVersion` and falls back to 4.16.0 (`inject-template.js:136-148,162-169@bbb4cbc`). The snippet's pattern runs in the regex worker like the others (`patternsOf` adds it for 4.x environments). Info with the version; a pattern the snippet cannot compile is a "?" candidate (it throws there) | `platform-4x.test.ts` "D-25…" | same |
 | D-26 | LD4-D-26 | new: a 401 answer is passed on as content (`send-request.ts:77-110`, `http.ts:278-284@bbb4cbc`): any file the Agent got 401 for is ✗ "the player reads the error as content"; with widget SSO it is "?", as the Agent sends no SSO token. The E2E kit's content host gains a `statuses` map for this | `platform-4x.test.ts` "D-26, D-27…" | `se-flow-4x` "D-17…" and "D-27…" |
 | D-27 | LD4-D-27 | new: widget SSO tries 5 times, 60 s apart, before the player starts (`sso.helpers.ts:18-19,84-101`, `main.bootstrap.ts:186-197@bbb4cbc`): info "may appear minutes later" when the tenant is SSO-gated | `platform-4x.test.ts` "D-26, D-27…" | `se-flow-4x` "D-27…" |
+| D-04 | FL4-D-04 | new, Audience: a segment condition whose key starts with `application_data` is filled from the application's own session (Workday, Salesforce or CA PPM), fetched within 10 s, then empty (`segments.effects.ts:49-68`, `gazer/effects/segmentation/effects.ts:17-36@bbb4cbc`). The Agent does not read that session, so the row is "?" with the segment and key, and names the app type (app-data.json `appTypeCode`, `app.selectors.ts:38-40,62-68`) or says the player guesses it from the page's title, origin and application-name meta (`config.helpers.ts:7-33`) | `platform-4x.test.ts` "D-04…" | `se-flow-4x` "D-04, D-30, D-31…" |
+| D-06 | FL4-D-06 | new, Rules: a rule's `windowPool` key is asked of `window.var.js` by postMessage and awaited with no timeout and no request ID (`rule-engine.service.ts:275-311`, `rules-context-builder.service.ts:135-148@bbb4cbc`). In Extension mode, for rules with a non-empty `windowPool`: `window.var.js` not on the page (`windowVarJs` false) is ✗ "Rule evaluation waits forever", naming at most three rules; on the page is ✓. Injected mode is left to SCR-09/4x's "?" (the player adds `window.var.js` only in Extension mode, `main.bootstrap.ts:203-207`). Partial: the Agent learns Extension mode from `window.var.js` itself, so in the browser the ✗ needs a context read before the page lost it (Re-check reads the context again and then finds no Apty); the E2E asserts the ✓ and the unit test the ✗ | `platform-4x.test.ts` "D-06…" | `se-flow-4x` "D-06…" (✓) |
+| D-09 | SCR-20, FL4-D-09 | goto is SCR-20 (B-2a). New: `letzNavApi.flow.pauseFlow` and `fail` are recorded as API calls (agent-core `static-refs.ts`, not judged by SCR-20). A step script that calls `pauseFlow` is a candidate "ends the run" (it does not pause: `nullifyPlayFlowStep` clears the flow, its step and the Client's saved run, AUDIT-CORRECTIONS D5; `letznav-api.helpers.ts:33-69`, `play-flow.effects.ts:444-474,593-628@bbb4cbc`); one that calls `fail` is a candidate "can cancel the run". Scripts group; the script is never printed | `scripts.test.ts` "D-09…", `scripts-group.test.ts` "D-09…" | `se-flow-4x` "D-09, D-37, D-39…" |
+| D-30 | FL4-D-30 | new, Item, S-LIST only: "Most-used section: on" or "does not apply (its flag is off)" (`group-content.effects.ts:26-37@bbb4cbc`); favourites on, "do not apply", or "?" when self-hosted (no user file) (`tool-list.selectors.ts:102-107@bbb4cbc`) | `platform-4x.test.ts` "D-30…" | `se-flow-4x` "D-04, D-30, D-31…" |
+| D-31 | FL4-D-31 | new, Item, S-LIST only: info "Search starts at 2 characters" (`searchHelper.ts:92-118@bbb4cbc`). With publishing on, each of the named flow's `keywords` needs a name for the player's locale in `keywords.json` (`keywords.selector.ts:7-21`, `keywords.effects.ts:16-27@bbb4cbc`; locale by `pickLocale4x`): missing names are a candidate (the keyword IDs, never their text), all named passes, no locale or no file is "?". The S-LIST case now also reads `langs.json` and `keywords.json` | `platform-4x.test.ts` "D-31…" | `se-flow-4x` "D-04, D-30, D-31…" |
+| D-37 | FL4-D-37 | new, Element, S-STEP only: the ShadowRootsPlayer fallback "does not apply (its flag is off)", is on in Injected mode, or "on, but it runs only in Injected mode" (`element-identification.helpers.ts:123-128,254-287@bbb4cbc`; `ISOLATION_BUNDLE` is false in `config/webpack/chrome/chrome.common.js:8`, true in `config/webpack/injected/injected.common.js:8`); dynamic element search on or off (AptyElementSelect) | `platform-4x.test.ts` "D-37…" | `se-flow-4x` "D-09, D-37, D-39…" |
+| D-39 | FL4-D-39 | new, info with the effect: DetectLocaleOnDomChange (Platform, S-LAUNCH or S-STEP) "detected again on every page change" (`locales.effects.ts:150-157@bbb4cbc`); for S-STEP, InvokeStepAfterFramesUpdate (`frames.effects.ts:233-246`), app-data's `customConfig.domChangeDebounce` used or ignored by its flag (`app.effects.ts:92-99`), and WfAutoScrollBehaviour, which needs app-data's `isWFAutoScrollSupportEnabled` too (`play-flow.effects.ts:637-644`, `app.selectors.ts:105-108`, `play-flow.service.ts:105-119@bbb4cbc`) | `platform-4x.test.ts` "D-39…" | `se-flow-4x` "D-09, D-37, D-39…" |
 
 Fail-then-pass (launch group): with `flow-4x.ts` and `launch-5x.ts`
 stashed, the C-14 and D-33 unit tests fail and both new E2E cases fail
@@ -1267,6 +1274,18 @@ coverage entries, the D-20 probe test and both `page-4x-dom.test.ts`
 tests) and `platform-4x.test.ts` does not load; with them, all pass. With
 every package change stashed and the old build, all four new E2E cases
 fail; on the new build they pass.
+
+Fail-then-pass (B-4 part 2: D-04, D-06, D-09, D-30, D-31, D-37, D-39):
+with the agent-core `static-refs.ts` and `verdicts.ts`, the browser-runtime
+`platform-4x.ts` and `scripts-group.ts`, and the manifest stashed, 16 new
+tests fail (agent-core "D-09…", seven Block B coverage entries, seven
+`platform-4x.test.ts` tests and `scripts-group.test.ts` "D-09…"); with
+them, all pass. With every package change stashed and the old build, all
+three new E2E cases fail; on the new build they pass. The D-06 E2E case
+asserts the ✓ only (see the D-06 row); an assertion in that new,
+uncommitted case that the window key is not on the card was wrong (SCR-09/4x
+names the key by design) and was replaced, before the commit, by one that
+SCR-09/4x reports the unset key.
 
 `runCase` in `se-flow-kit.mjs` now also returns `candidates`, the rule
 IDs in the card's candidates section (`issues` keeps every
@@ -1965,11 +1984,11 @@ Salesforce user session's inputs) is the commit after that (187/218).
 B-3 (C-6 self-hosted, C-7 the Client's hosts, C-18 the DOM settings) is
 the commit after that (190/218). B-4 part 1 (ten rows mapped onto WP9 and
 WP16 rules; D-17 to D-27 built in `diagnosis/platform-4x.ts`) is the
-commit after that (211/218). Next is B-4 part 2 (D-04, D-06, D-09's
-pauseFlow and fail, D-30, D-31, D-37, D-39, and the 4.x feature-flag map
-rows they carry)
-to 218/218 (the "Block B" table in §3 lists each one done), Block C (ST5-07), D-1
-(WP13) and Block E, in the owner's 2026-12-03 order.
+commit after that (211/218). B-4 part 2 (D-04, D-06, D-09's pauseFlow
+and fail, D-30, D-31, D-37, D-39, with the 4.x feature-flag map rows they
+carry) is the commit after that (218/218; the "Block B" table in §3 lists
+each one done). Next are Block C (ST5-07), D-1 (WP13) and Block E, in the
+owner's 2026-12-03 order.
 
 **Earlier next step (done for 5.x): D-3 (WP15) with a case for every Block A item, then the
 core of D-2 (WP14)** (completion prompt §4a step 3). For A-10 WP15 needs

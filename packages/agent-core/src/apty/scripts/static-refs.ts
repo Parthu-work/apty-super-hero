@@ -29,7 +29,7 @@ export interface ScriptFacts {
   windowReads: string[];
   /** Globals set through `window.x = …` (or `globalThis`, `self`). */
   windowWrites: string[];
-  /** 4.x `letzNavApi.sendUserAction(…)` and `letzNavApi.flow.goto(…)` calls, with their first argument when it is a literal. */
+  /** 4.x `letzNavApi.sendUserAction(…)`, `letzNavApi.flow.goto(…)`, `pauseFlow()` and `fail()` calls, with their first argument when it is a literal. */
   apiCalls: ApiCall[];
   /** SCR-08: the element lookups on the whole document named by a constant string, at most 20. */
   lookups: SelectorRef[];
@@ -67,7 +67,7 @@ const MAX_WORLD_READS = 20;
 const MAX_NAME = 200;
 
 export interface ApiCall {
-  name: "sendUserAction" | "goto";
+  name: "sendUserAction" | "goto" | "pauseFlow" | "fail";
   /** The first argument: a literal's value, none, or computed at run time. */
   arg:
     | { kind: "literal"; value: unknown }
@@ -78,6 +78,9 @@ export interface ApiCall {
 const API_CALLS: Record<string, ApiCall["name"]> = {
   "letzNavApi.sendUserAction": "sendUserAction",
   "letzNavApi.flow.goto": "goto",
+  // D-09: flow control that ends the run (letznav-api.helpers.ts:51-59@bbb4cbc).
+  "letzNavApi.flow.pauseFlow": "pauseFlow",
+  "letzNavApi.flow.fail": "fail",
 };
 
 /** `a.b.c` for a member chain of plain names, else undefined. */

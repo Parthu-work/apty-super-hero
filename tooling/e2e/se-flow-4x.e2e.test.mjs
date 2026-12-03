@@ -853,3 +853,172 @@ describe("SE flow WP15, 4.x: Block B-4 platform rows in the browser", () => {
     }
   });
 });
+
+describe("SE flow WP15, 4.x: Block B-4 flow, list and step rows in the browser", () => {
+  const seen = (run, label) => run.rowsSeen.some((row) => row.includes(label));
+  const flagsWith = (...names) => {
+    const flags = JSON.parse(fixture("feature-flag.json"));
+    for (const name of names) flags[name] = { key: name, status: true };
+    return JSON.stringify(flags);
+  };
+  const appDataWith = (fields, customConfig = {}) => {
+    const appData = JSON.parse(fixture("app-data.json"));
+    return JSON.stringify({
+      ...appData,
+      ...fields,
+      config: {
+        ...appData.config,
+        customConfig: { ...appData.config.customConfig, ...customConfig },
+      },
+    });
+  };
+
+  it("D-04, D-30, D-31: an application_data segment key is '?', the list sections name their flags, and a keyword with no name in the language is a candidate", async () => {
+    const segments = JSON.parse(fixture("segments.json"));
+    segments[0].conditions[0].push({
+      type: "FIXTURE",
+      key: "application_data.role",
+      value: ["manager"],
+      relation: "equals",
+      category: "user",
+    });
+    content.overrides.set(`${app}/segments.json`, JSON.stringify(segments));
+    content.overrides.set(
+      `${tenant}/feature-flag.json`,
+      flagsWith("publishingSystem", "clientMostUsedContent"),
+    );
+    content.overrides.set(
+      `${app}/app-data.json`,
+      appDataWith({ playerDefaultLocaleId: 1 }),
+    );
+    content.overrides.set(
+      `${app}/langs.json`,
+      JSON.stringify([{ id: 1, code: "en", isDefault: true }]),
+    );
+    content.overrides.set(
+      `${app}/keywords.json`,
+      JSON.stringify([
+        { id: 11, names: { 1: "prospect" } },
+        { id: 12, names: { 2: "Interessent" } },
+      ]),
+    );
+    const flows = JSON.parse(fixture("flow.json"));
+    flows[0].keywords = [11, 12];
+    content.overrides.set(`${env}/flow.json`, JSON.stringify(flows));
+    try {
+      const run = await caseOn("/crm/app.html", {
+        message: "workflow 'Create a lead' is not in the widget",
+        title: "Why “Create a lead” may not be visible",
+      });
+      assert.ok(
+        run.notChecked.includes(
+          'Segment "Sales team" reads application_data.role from the application\'s session',
+        ),
+        run.notChecked.join(" | "),
+      );
+      assert.ok(
+        seen(
+          run,
+          "the application sets no type, so the player guesses it from the page's title, origin and application-name meta",
+        ),
+        run.rowsSeen.join(" | "),
+      );
+      assert.ok(seen(run, "Most-used section: on"), run.rowsSeen.join(" | "));
+      assert.ok(
+        seen(run, "Favourites: do not apply (their flag is off)"),
+        run.rowsSeen.join(" | "),
+      );
+      assert.ok(
+        seen(run, "Search starts at 2 characters"),
+        run.rowsSeen.join(" | "),
+      );
+      assert.ok(run.candidates.includes("FL4-D-31"), run.candidates.join(" "));
+      assert.match(
+        run.text,
+        /With publishing on, the 4\.x player keeps a keyword only with a name for locale 1, so searching for one of these words does not find "Create a lead"/,
+      );
+      assert.ok(!run.text.includes("Interessent"), "no keyword text");
+    } finally {
+      content.overrides.clear();
+    }
+  });
+
+  it("D-06: in Extension mode a rule's window variable is answered by window.var.js, which is on the page", async () => {
+    const rules = JSON.parse(fixture("rules.json"));
+    rules[0].ruleContextPool = { windowPool: { crmRoleZq8: {} } };
+    content.overrides.set(`${app}/rules.json`, JSON.stringify(rules));
+    try {
+      const run = await caseOn("/crm/app.html", {
+        message: "workflow 'Create a lead' doesn't start automatically",
+        title: "Why “Create a lead” may not start by itself",
+      });
+      assert.ok(
+        seen(
+          run,
+          "window.var.js is on this page, so a rule's window variable read gets an answer",
+        ),
+        run.rowsSeen.join(" | "),
+      );
+      assert.ok(!run.issues.includes("FL4-D-06"), run.issues.join(" "));
+      // window.var.js answers, but the page does not set the key: SCR-09/4x.
+      assert.ok(run.issues.includes("SCR-09"), run.issues.join(" "));
+      assert.match(
+        run.text,
+        /window\.var\.js reads window variable crmRoleZq8 from the page's own window/,
+      );
+    } finally {
+      content.overrides.clear();
+    }
+  });
+
+  it("D-09, D-37, D-39: a step script's pauseFlow ends the run, the element-search flags and the behaviour flags with their effect", async () => {
+    content.overrides.set(
+      `${env}/flow-18515.json`,
+      JSON.stringify([
+        {
+          ...STEPS_18515[0],
+          script: "if (window.__done) letzNavApi.flow.pauseFlow()",
+        },
+        STEPS_18515[1],
+      ]),
+    );
+    content.overrides.set(
+      `${tenant}/feature-flag.json`,
+      flagsWith(
+        "shadowRootsPlayer",
+        "detectLocaleOnDomChange",
+        "invokeStepAfterFramesUpdate",
+        "domChangeDebounce",
+        "wfAutoScrollBehaviour",
+      ),
+    );
+    content.overrides.set(
+      `${app}/app-data.json`,
+      appDataWith({}, { domChangeDebounce: 300 }),
+    );
+    try {
+      const run = await caseOn("/crm/app.html", {
+        message: "workflow 'Create a lead' step 1 is stuck",
+        title: "Why “Create a lead” may be stuck or end early",
+      });
+      assert.ok(run.candidates.includes("FL4-D-09"), run.candidates.join(" "));
+      assert.match(
+        run.text,
+        /letzNavApi\.flow\.pauseFlow does not pause: the 4\.x player clears the running flow, its step and the Client's saved run/,
+      );
+      assert.ok(!run.text.includes("window.__done"), "the script is not shown");
+      for (const label of [
+        "Shadow-DOM fallback: on, but it runs only in Injected mode",
+        "Dynamic element search: off, so only the recorded selector is matched",
+        "The language is detected again on every page change",
+        "A milestone step is shown again when its frames update",
+        "Page changes are debounced 300 ms before steps are checked",
+        "Instant step scrolling does not apply (app-data.json does not enable it)",
+      ]) {
+        assert.ok(seen(run, label), `${label}: ${run.rowsSeen.join(" | ")}`);
+      }
+    } finally {
+      content.overrides.clear();
+    }
+  });
+});

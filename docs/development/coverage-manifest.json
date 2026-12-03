@@ -404,7 +404,7 @@
       "decidedBy": "R",
       "group": "Audience",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-D-04"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -475,7 +475,7 @@
       "decidedBy": "P",
       "group": "Rules",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-D-06"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -568,7 +568,7 @@
       "decidedBy": "F",
       "group": "Steps",
       "status": "corrected",
-      "ruleIds": [],
+      "ruleIds": ["SCR-20", "FL4-D-09"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -1355,7 +1355,7 @@
       "decidedBy": "F+U",
       "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-D-30"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -1386,7 +1386,7 @@
       "decidedBy": "F",
       "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-D-31"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -1613,7 +1613,7 @@
       "decidedBy": "F+P",
       "group": "Element",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-D-37"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -1675,7 +1675,7 @@
       "decidedBy": "F",
       "group": "Platform",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-D-39"],
       "ranges": [
         {
           "repo": "apty-assist",

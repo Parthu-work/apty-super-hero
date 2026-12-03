@@ -82,6 +82,13 @@ const BLOCK_B = [
   "D-25",
   "D-26",
   "D-27",
+  "D-04",
+  "D-06",
+  "D-09",
+  "D-30",
+  "D-31",
+  "D-37",
+  "D-39",
 ];
 
 /** A 4.x rule ID built as `<group>-${condition}` names its condition in the source. */

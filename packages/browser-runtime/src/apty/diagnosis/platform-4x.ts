@@ -29,6 +29,33 @@
  *   (`src/background-scripts/send-request.ts:77-110`, `src/api/http.ts:278-284`).
  * - D-27: widget SSO tries 5 times, 60 s apart, before the player starts
  *   (`src/shared/helpers/sso.helpers.ts:18-19,84-101`, `src/main.bootstrap.ts:186-197`).
+ * - D-04: `application_data` segment keys come from the application's own
+ *   session, typed by app-data's `appTypeCode` or guessed from the page
+ *   (`src/components/tools-ui/segments/segments.effects.ts:49-68`,
+ *   `src/gazer/effects/segmentation/effects.ts:17-36`,
+ *   `src/gazer/segmentation/config.helpers.ts:7-33`,
+ *   `src/components/app/app.selectors.ts:38-40,62-68`).
+ * - D-06: a rule's `windowPool` keys are asked of window.var.js and awaited
+ *   with no timeout (`src/services/rule-engine.service.ts:275-311`,
+ *   `src/services/rules-context-builder.service.ts:135-148,244-268`).
+ * - D-30: the most-used and favourite sections, each behind its flag
+ *   (`src/components/app/group-content/group-content.effects.ts:26-37`,
+ *   `src/components/player-ui/body/content/tool-list/tool-list.selectors.ts:102-107`).
+ * - D-31: search from 2 characters; with publishing on, a keyword is kept only
+ *   with a name in the current locale (`src/shared/helpers/searchHelper.ts:92-118`,
+ *   `src/components/app/keywords/keywords.selector.ts:7-21`,
+ *   `src/components/app/keywords/keywords.effects.ts:16-27`).
+ * - D-37: the shadow-root fallback runs in Injected mode only; dynamic element
+ *   search has its own flag (`src/shared/helpers/element-identification.helpers.ts:123-128,254-287`;
+ *   `ISOLATION_BUNDLE` is false in `config/webpack/chrome/chrome.common.js:8`
+ *   and true in `config/webpack/injected/injected.common.js:8`).
+ * - D-39: DetectLocaleOnDomChange, InvokeStepAfterFramesUpdate,
+ *   DomChangeDebounce and WfAutoScrollBehaviour
+ *   (`src/components/app/locales/locales.effects.ts:150-157`,
+ *   `src/components/tools-ui/frames/frames.effects.ts:233-246`,
+ *   `src/components/app/app.effects.ts:92-99`,
+ *   `src/components/tools-ui/play-flow/play-flow.effects.ts:637-644`,
+ *   `src/services/play-flow.service.ts:105-119`).
  */
 import {
   type AptyVersion,
@@ -45,9 +72,10 @@ import {
   type GroupInputBase,
   type GroupOutput,
 } from "./check-group.js";
+import { flowNames, resolveFlows } from "./content-not-visible-4x.js";
 import { textOrder } from "./load-4x.js";
 import { isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
-import type { PageFacts4x } from "./page-facts-4x.js";
+import { type PageFacts4x, pickLocale4x } from "./page-facts-4x.js";
 import { regexOutcomeOf, snippetPattern } from "./regex-outcomes.js";
 import type { RuleId } from "./types.js";
 import { flagOn } from "./widget-not-visible-4x.js";
@@ -364,10 +392,271 @@ function ssoDelayRow(input: Platform4xInput): Finding | undefined {
   };
 }
 
+/** The flow the SE named, when exactly one matches. */
+const namedFlow = (input: Platform4xInput): Rec | undefined => {
+  if (!input.query) return undefined;
+  const matches = resolveFlows(
+    records(jsonOf(input.evidence, "flow.json")),
+    input.query,
+  );
+  return matches.length === 1 ? matches[0] : undefined;
+};
+
+/** D-04: segment keys the player fills from the application's own session. */
+function appSessionRows(input: Platform4xInput): Finding[] {
+  const keys = new Map<string, string>();
+  for (const segment of records(jsonOf(input.evidence, "segments.json"))) {
+    const groups = Array.isArray(segment.conditions) ? segment.conditions : [];
+    for (const condition of groups.flat().filter(isRec)) {
+      const key = text(condition.key)?.replace(/^\$\.?/, "");
+      if (key?.startsWith("application_data") && !keys.has(key)) {
+        keys.set(key, text(segment.name) ?? String(segment.id ?? "?"));
+      }
+    }
+  }
+  if (keys.size === 0) return [];
+  const appData = jsonOf(input.evidence, "app-data.json");
+  const type = isRec(appData) ? text(appData.appTypeCode) : undefined;
+  const from = type
+    ? `the application type is ${type} (app-data.json)`
+    : "the application sets no type, so the player guesses it from the page's title, origin and application-name meta (CA PPM, Salesforce Lightning or Workday)";
+  return [...keys].slice(0, 5).map(([key, segment]) => ({
+    ...row("FL4-D-04", "D-04", "Audience", `app-session:${key}`),
+    label: `Segment "${segment}" reads ${key} from the application's session`,
+    status: "unknown",
+    reason: `The 4.x player fills application_data from the application's own user session (Workday, Salesforce or CA PPM), fetched within 10 s; after that the keys are empty. The Agent does not read that session. Here ${from}.`,
+    evidence: [`segments.json: segment "${segment}"`],
+  }));
+}
+
+/**
+ * D-06: window-variable inputs need window.var.js, and wait for it with no
+ * timeout. The Agent learns Extension mode from window.var.js itself, so the
+ * ✗ needs a context read before the page lost it.
+ */
+function windowPoolRows(input: Platform4xInput): Finding[] {
+  const page = input.page;
+  if (page.mode !== "extension" || page.windowVarJs === undefined) return [];
+  const rules = records(jsonOf(input.evidence, "rules.json")).filter((r) => {
+    const pool = isRec(r.ruleContextPool)
+      ? r.ruleContextPool.windowPool
+      : undefined;
+    return isRec(pool) && Object.keys(pool).length > 0;
+  });
+  if (rules.length === 0) return [];
+  const names = rules
+    .slice(0, 3)
+    .map((r) => `"${text(r.name) ?? String(r.id)}"`);
+  if (page.windowVarJs) {
+    return [
+      {
+        ...row("FL4-D-06", "D-06", "Rules", "window-pool"),
+        label:
+          "window.var.js is on this page, so a rule's window variable read gets an answer",
+        status: "pass",
+        evidence: ["window.var.js: loaded"],
+      },
+    ];
+  }
+  return [
+    {
+      ...row("FL4-D-06", "D-06", "Rules", "window-pool"),
+      label: `Rule evaluation waits forever: window.var.js is not on this page`,
+      status: "fail",
+      reason: `Rule ${names.join(", ")}${rules.length > 3 ? " and more" : ""} read a window variable, which the 4.x player asks window.var.js for and waits on with no timeout. window.var.js is not on this page, so the answer never comes and rule evaluation stops there.`,
+      fix: "Reload the page so the Apty Client adds window.var.js; if it stays missing, check that the Client is enabled with site access here.",
+      evidence: ["window.var.js: not loaded"],
+    },
+  ];
+}
+
+/** D-30: the most-used and favourite sections, each behind its flag. */
+function contentSectionRows(input: Platform4xInput): Finding[] {
+  const f = flags(input);
+  const mostUsed = flagOn(f, "clientMostUsedContent");
+  const favourites = flagOn(f, "clientFavoriteContent");
+  return [
+    {
+      ...row("FL4-D-30", "D-30", "Item", "most-used"),
+      label: mostUsed
+        ? "Most-used section: on"
+        : "Most-used section: does not apply (its flag is off)",
+      status: "info",
+    },
+    favourites && flagOn(f, "selfHosted")
+      ? {
+          ...row("FL4-D-30", "D-30", "Item", "favourites"),
+          label: "Favourites: not known (self-hosted, so no user file)",
+          status: "unknown",
+          reason:
+            "Favourites come from the user's file, which a self-hosted 4.x player does not load.",
+        }
+      : {
+          ...row("FL4-D-30", "D-30", "Item", "favourites"),
+          label: favourites
+            ? "Favourites: on, read from the user's file"
+            : "Favourites: do not apply (their flag is off)",
+          status: "info",
+        },
+  ];
+}
+
+/** D-31: search needs two characters; with publishing on a keyword needs a name in the language. */
+function searchRows(input: Platform4xInput): Finding[] {
+  const base = row("FL4-D-31", "D-31", "Item", "search");
+  const out: Finding[] = [
+    {
+      ...base,
+      label: "Search starts at 2 characters",
+      status: "info",
+    },
+  ];
+  const flow = namedFlow(input);
+  const ids = Array.isArray(flow?.keywords) ? flow.keywords.map(String) : [];
+  if (!flow || ids.length === 0 || !flagOn(flags(input), "publishingSystem")) {
+    return out;
+  }
+  const locale = pickLocale4x(
+    jsonOf(input.evidence, "langs.json"),
+    jsonOf(input.evidence, "app-data.json"),
+    input.page,
+  )?.id;
+  const keywords = records(jsonOf(input.evidence, "keywords.json"));
+  const name = flowNames(flow)[0] ?? String(flow.id);
+  if (!locale || keywords.length === 0) {
+    out.push({
+      ...row("FL4-D-31", "D-31", "Item", `keywords:${String(flow.id)}`),
+      label: `"${name}"'s keywords: not checked`,
+      status: "unknown",
+      reason: !locale
+        ? "The page's language was not decided, and a keyword matches only by its name in that language."
+        : "keywords.json was not read.",
+    });
+    return out;
+  }
+  const unnamed = ids.filter((id) => {
+    const keyword = keywords.find((k) => String(k.id) === id);
+    const names = isRec(keyword?.names) ? keyword.names : {};
+    return !text(names[locale]);
+  });
+  out.push(
+    unnamed.length === 0
+      ? {
+          ...row("FL4-D-31", "D-31", "Item", `keywords:${String(flow.id)}`),
+          label: `"${name}"'s keywords all have a name in this language`,
+          status: "pass",
+        }
+      : {
+          ...row("FL4-D-31", "D-31", "Item", `keywords:${String(flow.id)}`),
+          label: `${unnamed.length} of "${name}"'s ${ids.length} keywords have no name in this language`,
+          status: "unknown",
+          candidate: true,
+          reason: `With publishing on, the 4.x player keeps a keyword only with a name for locale ${locale}, so searching for one of these words does not find "${name}".`,
+          fix: "In 4.x Studio, translate the keywords, publish and reload.",
+          evidence: unnamed
+            .slice(0, 5)
+            .map((id) => `keywords.json: keyword ${id}`),
+        },
+  );
+  return out;
+}
+
+/** D-37: the shadow-DOM fallback (injected mode only) and dynamic element search. */
+function elementSearchRows(input: Platform4xInput): Finding[] {
+  const f = flags(input);
+  const shadow = flagOn(f, "shadowRootsPlayer");
+  const injected = input.page.mode === "injected";
+  return [
+    {
+      ...row("FL4-D-37", "D-37", "Element", "shadow-roots"),
+      label: !shadow
+        ? "Shadow-DOM fallback: does not apply (its flag is off)"
+        : injected
+          ? "Shadow-DOM fallback: on, so a step's selector is also tried in shadow roots"
+          : "Shadow-DOM fallback: on, but it runs only in Injected mode",
+      status: "info",
+      ...(shadow && !injected
+        ? {
+            reason:
+              "In Extension mode the 4.x player does not look inside shadow roots for a step's element, so an element there is not found.",
+          }
+        : {}),
+    },
+    {
+      ...row("FL4-D-37", "D-37", "Element", "dynamic-search"),
+      label: flagOn(f, "aptyElementSelect")
+        ? "Dynamic element search: on"
+        : "Dynamic element search: off, so only the recorded selector is matched",
+      status: "info",
+    },
+  ];
+}
+
+/** D-39: the behaviour flags, each with its effect. */
+function behaviourFlagRows(input: Platform4xInput): Finding[] {
+  const f = flags(input);
+  const playing = input.symptoms.some(
+    (s) => s === "S-LAUNCH" || s === "S-STEP",
+  );
+  const out: Finding[] = [];
+  if (flagOn(f, "detectLocaleOnDomChange") && playing) {
+    out.push({
+      ...row("FL4-D-39", "D-39", "Platform", "detect-locale"),
+      label: "The language is detected again on every page change",
+      status: "info",
+      reason:
+        "With DetectLocaleOnDomChange the 4.x player re-reads the page's language after each DOM change; a change of language ends the running flow (F4-84).",
+    });
+  }
+  if (!input.symptoms.includes("S-STEP")) return out;
+  out.push({
+    ...row("FL4-D-39", "D-39", "Steps", "invoke-after-frames"),
+    label: flagOn(f, "invokeStepAfterFramesUpdate")
+      ? "A milestone step is shown again when its frames update"
+      : "A milestone step is not shown again when its frames update (its flag is off)",
+    status: "info",
+  });
+  const appData = jsonOf(input.evidence, "app-data.json");
+  const custom =
+    isRec(appData) &&
+    isRec(appData.config) &&
+    isRec(appData.config.customConfig)
+      ? appData.config.customConfig
+      : {};
+  const debounce =
+    typeof custom.domChangeDebounce === "number" ? custom.domChangeDebounce : 0;
+  if (debounce > 0) {
+    const on = flagOn(f, "domChangeDebounce");
+    out.push({
+      ...row("FL4-D-39", "D-39", "Steps", "dom-change-debounce"),
+      label: on
+        ? `Page changes are debounced ${debounce} ms before steps are checked`
+        : `app-data.json's ${debounce} ms DOM debounce is not used (its flag is off)`,
+      status: "info",
+      evidence: [
+        `app-data.json: config.customConfig.domChangeDebounce = ${debounce}`,
+      ],
+    });
+  }
+  if (flagOn(f, "wfAutoScrollBehaviour")) {
+    const configOn = custom.isWFAutoScrollSupportEnabled === true;
+    out.push({
+      ...row("FL4-D-39", "D-39", "Steps", "auto-scroll"),
+      label: configOn
+        ? "Steps scroll into view at once, not smoothly"
+        : "Instant step scrolling does not apply (app-data.json does not enable it)",
+      status: "info",
+    });
+  }
+  return out;
+}
+
 /** @internal */
 export function runPlatform4x(input: Platform4xInput): GroupOutput {
   const wanted = new Set(groupsForVersion(input.symptoms, V));
   const page = input.page;
+  const listing = input.symptoms.includes("S-LIST");
+  const stepping = input.symptoms.includes("S-STEP");
   const all = [
     oneXRow(page),
     firefoxRow(page),
@@ -379,6 +668,11 @@ export function runPlatform4x(input: Platform4xInput): GroupOutput {
     snippetVersionRow(input),
     unauthorizedRow(input),
     ssoDelayRow(input),
+    ...appSessionRows(input),
+    ...windowPoolRows(input),
+    ...(listing ? [...contentSectionRows(input), ...searchRows(input)] : []),
+    ...(stepping ? elementSearchRows(input) : []),
+    ...behaviourFlagRows(input),
   ].filter((f): f is Finding => f !== undefined);
   return collect(
     V,
@@ -391,10 +685,20 @@ export function runPlatform4x(input: Platform4xInput): GroupOutput {
 export const platform4x: CheckGroupPack<Platform4xInput> = {
   id: "platform-4x",
   version: V,
-  groups: ["Platform", "Load"],
-  files: (version: AptyVersion, _symptom: SymptomId) =>
+  groups: ["Platform", "Load", "Audience", "Rules", "Item", "Steps", "Element"],
+  files: (version: AptyVersion, symptom: SymptomId) =>
     version === "4.x"
-      ? ["feature-flag.json", "tenant-config.json", "app-urls.json"]
+      ? [
+          "feature-flag.json",
+          "tenant-config.json",
+          "app-urls.json",
+          "app-data.json",
+          "segments.json",
+          "rules.json",
+          ...(symptom === "S-LIST"
+            ? ["flow.json", "langs.json", "keywords.json"]
+            : []),
+        ]
       : [],
   run: runPlatform4x,
 };

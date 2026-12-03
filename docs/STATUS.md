@@ -326,8 +326,8 @@ Phase 1. 2026-12-03: 4.x A-10 may make two requests; no `app-urls.json`
 when all three IDs are given; A-5 for 4.x before WP14.
 
 **Coverage:** 218 Phase 1 conditions, every cited range hash-matched
-(`npm run audit:apty-coverage`). 211 have `ruleIds`; 7 do not yet
-(Block B-4 part 2: D-04, D-06, D-09, D-30, D-31, D-37, D-39).
+(`npm run audit:apty-coverage`). All 218 have `ruleIds` (Block B-4
+part 2 added D-04, D-06, D-09, D-30, D-31, D-37, D-39).
 
 | WP | State | Commit | Missing |
 |---|---|---|---|
@@ -348,8 +348,8 @@ when all three IDs are given; A-5 for 4.x before WP14.
 | WP13 Accuracy and measurement (Phase 1 rules) | Partial | `a41696d` (smoke test), A-8 `2a2986d` (5.x real-tenant results) | The "Was this right?" mark per issue, the per-rule precision registry and demotion to `candidate`; the 4.x smoke-test mode (D-1) |
 | WP14 Production readiness (Phase 1 code) | Done | `2d4ef33`, `cd10760`, `4746f5c` | Residuals listed in PHASE-1-REVIEW "D-2 (WP14)": a page Proxy or patched built-ins in the main world; page reads bounded, not abortable; hostnames kept as PRIVACY.md lists |
 | WP15 End-to-end matrix (workflow symptoms) | Done for the built rows | `1522fe4` (5.x), `ae368f6` (4.x), `169c697` (all three IDs) | A case for each Block B row as it lands; the full E2E suite and preflight counts at hand-over (Block E) |
-| WP16 Customer scripts (workflow kinds) | Partial | `c02da84`, `a4f7f74`, `aa01b5e`, `642fbce` (D-01 / SCR-13 candidate), `6167193` (SCR-12), `f062916` (SCR-10); Block B-1 (SCR-13/4x, SCR-06/4x, SCR-14/5x, SCR-11/4x); Block B-2a (SCR-07/5x, SCR-15/5x, SCR-16/4x, SCR-17/4x, SCR-20/4x, SCR-21/4x); Block B-2b (SCR-08/4x, SCR-08/5x, SCR-09/4x, SCR-09/5x, SCR-22/5x) | — (Block B-4 part 1 maps D-02, D-03, D-05, D-07, D-08, D-10, D-13, D-14, D-38 onto its rules; D-09's pauseFlow and fail are part 2) |
-| WP17 Platform rows (workflow scope) | Partial | `2b2a7f0`, `1319e6d`, `c0f02b7`; Block B launch group (C-14, C-15, D-32, D-33) `bcbbffe`; C-10, C-16, C-17; Block B-3 (C-6, C-7, C-18); Block B-4 part 1 (D-17 to D-27) | The 4.x D rows of Block B-4 part 2 |
+| WP16 Customer scripts (workflow kinds) | Partial | `c02da84`, `a4f7f74`, `aa01b5e`, `642fbce` (D-01 / SCR-13 candidate), `6167193` (SCR-12), `f062916` (SCR-10); Block B-1 (SCR-13/4x, SCR-06/4x, SCR-14/5x, SCR-11/4x); Block B-2a (SCR-07/5x, SCR-15/5x, SCR-16/4x, SCR-17/4x, SCR-20/4x, SCR-21/4x); Block B-2b (SCR-08/4x, SCR-08/5x, SCR-09/4x, SCR-09/5x, SCR-22/5x) | — (Block B-4 part 1 maps D-02, D-03, D-05, D-07, D-08, D-10, D-13, D-14, D-38 onto its rules; part 2 adds D-09's pauseFlow and fail) |
+| WP17 Platform rows (workflow scope) | Partial | `2b2a7f0`, `1319e6d`, `c0f02b7`; Block B launch group (C-14, C-15, D-32, D-33) `bcbbffe`; C-10, C-16, C-17; Block B-3 (C-6, C-7, C-18); Block B-4 part 1 (D-17 to D-27); Block B-4 part 2 (D-04, D-06, D-30, D-31, D-37, D-39) | — |
 
 **Phase 1 completion (2026-12-03, owner's plan):** Block A done (A-1 to
 A-10, A-1b, A-10b, A-5 for 4.x); D-3 (WP15) parts 1 to 3 done; D-2 (WP14)
