@@ -1318,9 +1318,10 @@ Phase 1 completion (A-2, the owner's title rule):
   the audience open naming both.
 
 - A2's per-case `AbortSignal` reaches `fetchFile` (case close, conversation
-  delete, an optional caller signal). The Ask Dapty client and page reads
-  it must also reach are built in WP11 and WP5; the responder context's
-  `signal` (B1) comes with WP7.
+  delete, an optional caller signal) and, since WP14 (`2d4ef33`), Ask
+  Dapty's stream (`caseSignal`); closing a case through its menu forgets
+  it. Page reads through `chrome.scripting.executeScript` cannot be
+  aborted; each is short and bounded.
 
 - The 4.x local-midnight stamp is checked only in the container's zone
   (UTC): setting `TZ` inside vitest's worker threads does not change it.
@@ -1775,9 +1776,11 @@ A-6 `99ad86a`, A-7 `751e5be`, A-8 `2a2986d`, A-9 `0ccb5dc`
 kit) follows it, then D-3 part 3 (all three IDs given, the owner's
 2026-12-03 decisions), then A-5 for 4.x, then D-2 items 1-3 (one host
 gate, limits and abort on close, page readers and storage; see "D-2
-(WP14)" below). D-2 items 4 (docs, `cd10760`) and 5 (knip) follow. **Exact next step:
-`docs/STATUS.md` (D-4)**: every Phase 1 row as it is now, partials
-included; then the Block A partials (A-1 send gate, A-6 4.x next check,
+(WP14)" below). D-2 items 4 (docs, `cd10760`) and 5 (knip, `4746f5c`) follow, then
+D-4 (`docs/STATUS.md`). **Exact next step: the Block A partials**, in
+order: A-1 (`send-gate.ts` uses the router's union fallback), A-6 (4.x
+per-row next-check advice), A-3/A-4 (evaluate the 4.x rule pass with the
+existing probes); then the Block A partials (A-1 send gate, A-6 4.x next check,
 A-3/A-4 4.x rule pass), Block B to 218/218, Block C (ST5-07), D-1
 (WP13) and Block E, in the owner's 2026-12-03 order.
 

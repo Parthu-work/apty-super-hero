@@ -309,38 +309,54 @@ extension (see [`tooling/e2e/README.md`](../tooling/e2e/README.md)).
 ### SE debugging flow, Phase 1 (workflows, 4.x and 5.x)
 
 Scope: [`PHASE-1-WORKFLOWS.md`](tasks/se-flow/PHASE-1-WORKFLOWS.md), with
-[`IMPLEMENTATION-PROMPT.md`](tasks/se-flow/IMPLEMENTATION-PROMPT.md) and the
-binding [`AUDIT-CORRECTIONS.md`](tasks/se-flow/AUDIT-CORRECTIONS.md).
-Branch `claude/blissful-cannon-g8o8bz`, started from
-`claude/amazing-gauss-1q2tme` at `f6b682e`.
+[`IMPLEMENTATION-PROMPT.md`](tasks/se-flow/IMPLEMENTATION-PROMPT.md), the
+binding [`AUDIT-CORRECTIONS.md`](tasks/se-flow/AUDIT-CORRECTIONS.md) and the
+completion plan [`PHASE-1-COMPLETION.md`](tasks/se-flow/PHASE-1-COMPLETION.md).
+Branch `phase1-4x` (sessions A and B merged into it); no pull request.
+Running record and hand-off:
+[`PHASE-1-REVIEW.md`](tasks/se-flow/PHASE-1-REVIEW.md).
 
-Owner decisions (2026-11-28): every default in master §5 and audit §E, with
+Owner decisions: every default in master §5 and audit §E (2026-11-28), with
 D-RELEASES = player 5.2.4 for the per-environment widget display (§F1); the
 release containing `a2d73e67` (step wait time, §F2) is unknown, so those
-rows stay `candidate` and show both values. D-KB: not yet, so `askDapty`
-stays absent and no Ask Dapty call is made.
+rows stay `candidate` and show both values. D-KB-DEFAULT (A-9): with no
+`askDapty` in the policy the Agent asks Apty's built-in KB;
+`{ "enabled": false }` turns it off. Ask AI anyway is text-only for
+Phase 1. 2026-12-03: 4.x A-10 may make two requests; no `app-urls.json`
+when all three IDs are given; A-5 for 4.x before WP14.
+
+**Coverage:** 218 Phase 1 conditions, every cited range hash-matched
+(`npm run audit:apty-coverage`). 162 have `ruleIds`; 56 do not yet
+(Block B: C-6, C-7, C-10, C-14 to C-18, D-02 to D-10, D-13 to D-15,
+D-17 to D-27, D-29 to D-35, D-37 to D-39, and 15 SCR rows).
 
 | WP | State | Commit | Missing |
 |---|---|---|---|
 | WP0 Baseline | Done | `5f8fdaa` | — |
-| A1 + A2 Host gate on every path; fetch time and byte limits, abort (audit A15: first) | Done | `bd40106` | The signal reaches the Ask Dapty client and page reads when WP11 and WP5 build them |
-| WP1 Drift (WNV-07, version-gated) and coverage manifest | Done | `fe59fa4`, `6687141` | Rule IDs are added to each manifest entry as later WPs implement it; WNV-07 decides by player version once WP2 reads the version |
-| WP2 Version adapters, probes, player-version reader (WP17 C-1) | Done | `7364feb`, `88d2bf3`, `7eb4589`, `5a727fe` | The SE is asked for the 5.x release in Extension mode through `resolve_apty_context playerVersion`; the intake card does not ask it yet: it is asked once the widget check needs it, with WP17's dev-mode read (C-1, C-16). Probes read the top frame only (A12 "every frame" with WP17) |
-| WP3 Remove the Client dependency | Done | `90aee68` | No code path contacts the Apty Client unless the policy's `aptyClientRecord` is `optional` (one gate in the Client provider). The Client's network-calls and logs tools still exist and answer "off" by default; Phase 2 may hide them from the model when off |
-| WP4 Schema-drop mirrors (workflow files) | Done | `a9cf994` | 5.x rows in the content and element checks. The 4.x mirrors (flow name per locale, empty or non-list steps, no `customConfig`) mark the files; their rows join the 4.x check groups in WP9. `users/{id}.json` is mirrored for WP6 |
-| WP5 Rule and segment evaluation, world parity | Done (5.x); 4.x evaluator only | `29f23c6`, `fbd9737` | 5.x segment and visibility rows decided on the page (content and widget checks). The 4.x segment evaluator is built and tested; its rows join the 4.x check groups (WP9). Element conditions stay "?" in these checks (the selector check decides elements); `userActivity` needs the user ID from the intake (WP6). World parity for script-set values is WP16 |
-| WP6 Symptom router and intake (workflow symptoms) | Done | `975dcd9`, `ba15953`, `1b0b619` | `routeSymptoms` and the symptom → group map; the intake card asks only what is missing (IDs, version, user ID), confirms a tenant other than the page's, pins what the SE gives; D-ASKFIRST (`askFirst`, policy `aptyAskFirst`). Dev-mode User ID with WP17; 4.x page user and A7 with WP9/WP10; Ask Dapty for a how-to with WP11 |
-| WP7 Live checklist | Done | `5f7c010`, `9089f78` | Rows stream for the case's context and each content file the Agent reads (the replay); the result card replaces them. Rows for each check group's decisions come as WP8–WP10 build the groups. The responder context's `signal` (B1) is not added yet: the case's abort already reaches every fetch (A2) |
-| WP8 5.x workflow check groups | Done (reconciled on `phase1-4x`) | `841c49a`, `dbda972`, `64da9aa`, `a52f986`, `be59857`, `cfe28d8`, `d605d57`, `8cc1199`, CNV-05 fix | Load (LD5), list names and labels (LI5), Auto-trigger and the user's file (AT5), Launch (LC5), Steps file and step play (ST5-01…10) for 5.x; CNV-05 English fallback (owner D-TESTS). Items 2–5 of the hand-off are session C's on `phase1-4x`; the root catalogue files are the integrator's. See PHASE-1-REVIEW Hand-off |
-| WP9 4.x flow check groups | Done | `5467d0a` (`phase1-4x`) | `load-4x.ts`, `flow-4x.ts`, `frames-4x.ts` on the shared group shape (`check-group.ts`, `files(version, symptom)`); every Phase 1 4.x P4/F4/G4/R4 condition has `ruleIds`. Page-decided rows are "?" until WP10 reads the page facts; closed-library decisions stay "?" (D6.7) |
-| WP10 Case run | Done | `4233bdc` + follow-up (`phase1-4x`) | Orchestrator, aggregate, 4.x case on the WP9 groups with the page facts, 5.x pack + WP8 rows, result card, Re-check with changed rows; C7: result first, Ask Dapty after. The case rides beside the route's own card on both versions. `ask-dapty` E2E 7/7 covers the case with Ask Dapty in every mode. Copy-for-support citations are open |
-| WP11 Ask Dapty and the cards gate | Done | session B `4e71d01`, `ef96442`, `8e6c4a9`; session C follow-up (`phase1-4x`) | Client, classifier, rows, guidance panel, Options status (session B, see `PHASE-1-REVIEW-dapty.md`); the KB cards for the question when Ask Dapty gives up, errors or may be web, the guidance after the result (C7), and the `ask-dapty` E2E (session C). WP12 (Ask AI anyway) not started |
-| WP12 Ask AI anyway | Not started | | |
-| WP13 Accuracy and measurement (Phase 1 rules) | Not started | | |
-| WP14 Production readiness (Phase 1 code) | Not started | | |
-| WP15 End-to-end matrix (workflow symptoms) | Not started | | |
-| WP16 Customer scripts (workflow kinds) | Not started | | |
-| WP17 Platform rows (workflow scope) | Not started | | |
+| A1 + A2 Host gate on every path; fetch time and byte limits, abort (audit A15: first) | Done | `bd40106`, completed in WP14 (`2d4ef33`) | — |
+| WP1 Drift (WNV-07, version-gated) and coverage manifest | Done | `fe59fa4`, `6687141` | 56 conditions without `ruleIds` (Block B) |
+| WP2 Version adapters, probes, player-version reader (WP17 C-1) | Done | `7364feb`, `88d2bf3`, `7eb4589`, `5a727fe` | The 5.x release in Extension mode is asked through `resolve_apty_context playerVersion` when the widget check needs it; the dev-mode read is C-16 (Block B). Probes read the top frame only (A12 "every frame") |
+| WP3 Remove the Client dependency | Done | `90aee68` | No code path contacts the Apty Client unless the policy's `aptyClientRecord` is `optional` |
+| WP4 Schema-drop mirrors (workflow files) | Done | `a9cf994` | Inner shapes (a step's element, CTAs, screenshot) are not mirrored (PHASE-1-REVIEW §7) |
+| WP5 Rule and segment evaluation, world parity | Done | `29f23c6`, `fbd9737`; A-3 `9957859`, A-4 `55cc994` | **Partial (A-3/A-4):** the 4.x rule pass is not evaluated on the page; its rows say "?" with the deciding value. Constant custom scripts are decided by reading them (A-3); element conditions use the selector probe on 5.x (A-4) |
+| WP6 Symptom router and intake (workflow symptoms) | Done | `975dcd9`, `ba15953`, `1b0b619`; A-1 `e5733df`, A-1b `a79c4bc`, A-2 `5b6c1c7` | **Partial (A-1):** `send-gate.ts` gates on `routeSymptom` only, not the router's union fallback (S-LAUNCH plus S-AUTO for "not playing / not working"). Dev-mode User ID read is C-16 (Block B) |
+| WP7 Live checklist | Done | `5f7c010`, `9089f78` | — (the case's abort reaches every fetch and Ask Dapty since WP14) |
+| WP8 5.x workflow check groups | Done | `841c49a`, `dbda972`, `64da9aa`, `a52f986`, `be59857`, `cfe28d8`, `d605d57`, `8cc1199`, `5283a23`, `5853aad`; A-5 `49a3747` | 5.x C-6, C-7, C-10, C-17, C-18 (Block B-3); ST5-07 container score (Block C) |
+| WP9 4.x flow check groups | Done | `5467d0a`; A-5 4.x `e7e3170` | 4.x D-02 to D-39 and feature-flag rows (Block B-4). The Frames rows run inside `flow-4x.ts` (the separate `frames4x` pack was removed as unreached in WP14) |
+| WP10 Case run | Done | `4233bdc`, `4158e07`, `2b17295` (copy for support); A-6 `99ad86a`, A-10 `fd56fe8`, A-10b `77ad8b5` | **Partial (A-6):** the 4.x "next check" falls back to `checkOpenRows`; 5.x has per-row advice |
+| WP11 Ask Dapty and the cards gate | Done | `4e71d01`, `ef96442`, `8e6c4a9`, `0f6ac47`, `bdee0b5`, `5baeadd`; A-7 `751e5be`, A-9 `0ccb5dc` | — |
+| WP12 Ask AI anyway | Done | `73aaa2b`, `5eaded6` (security fixes), `b029283`, `a16384e` (text-only) | — |
+| WP13 Accuracy and measurement (Phase 1 rules) | Partial | `a41696d` (smoke test), A-8 `2a2986d` (5.x real-tenant results) | The "Was this right?" mark per issue, the per-rule precision registry and demotion to `candidate`; the 4.x smoke-test mode (D-1) |
+| WP14 Production readiness (Phase 1 code) | Done | `2d4ef33`, `cd10760`, `4746f5c` | Residuals listed in PHASE-1-REVIEW "D-2 (WP14)": a page Proxy or patched built-ins in the main world; page reads bounded, not abortable; hostnames kept as PRIVACY.md lists |
+| WP15 End-to-end matrix (workflow symptoms) | Done for the built rows | `1522fe4` (5.x), `ae368f6` (4.x), `169c697` (all three IDs) | A case for each Block B row as it lands; the full E2E suite and preflight counts at hand-over (Block E) |
+| WP16 Customer scripts (workflow kinds) | Partial | `c02da84`, `a4f7f74`, `aa01b5e`, `642fbce` (D-01 / SCR-13 candidate), `6167193` (SCR-12), `f062916` (SCR-10) | SCR-06/4x, SCR-07/5x, SCR-08/4x, SCR-08/5x, SCR-09/4x, SCR-09/5x, SCR-11/4x, SCR-13/4x, SCR-14/5x, SCR-15/5x, SCR-16/4x, SCR-17/4x, SCR-20/4x, SCR-21/4x, SCR-22/5x (Block B-1, B-2) |
+| WP17 Platform rows (workflow scope) | Partial | `2b2a7f0`, `1319e6d`, `c0f02b7` | C-6, C-7, C-10, C-14, C-15, C-16, C-17, C-18 (Block B) |
+
+**Phase 1 completion (2026-12-03, owner's plan):** Block A done (A-1 to
+A-10, A-1b, A-10b, A-5 for 4.x); D-3 (WP15) parts 1 to 3 done; D-2 (WP14)
+done. Next: the Block A partials above (A-1, A-6, A-3/A-4), Block B to
+218/218, Block C (ST5-07), D-1 (WP13), then Block E (hand-over: full E2E
+and preflight, the real-tenant smoke run, the owner's hand-test script).
 
 WP0 baseline at `f6b682e`: `npm run preflight` green (unit tests:
 agent-core 724, browser-runtime 2,277, ui 535, browser-extension 790,
