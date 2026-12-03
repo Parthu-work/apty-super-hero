@@ -71,7 +71,11 @@ export {
   WRAPPERS,
   type WrapperId,
 } from "./apty/scripts/parse.js";
-export { type ScriptFacts, staticFacts } from "./apty/scripts/static-refs.js";
+export {
+  type ScriptFacts,
+  type SelectorRef,
+  staticFacts,
+} from "./apty/scripts/static-refs.js";
 export {
   type ScriptRuleId,
   type ScriptVerdict,

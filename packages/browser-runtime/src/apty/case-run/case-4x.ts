@@ -21,7 +21,7 @@ import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
 import { ruleProbes4x } from "../diagnosis/rule-inputs-4x.js";
 import type { ClientEvidence } from "../diagnosis/types.js";
 import type { Page4xRead, Page4xRequest } from "../probes/page-4x.js";
-import { scripts4x } from "../scripts/scripts-group.js";
+import { scriptLookupRefs, scripts4x } from "../scripts/scripts-group.js";
 import type { CaseGroup } from "./orchestrator.js";
 
 export const GROUPS_4X: readonly CaseGroup<PageFacts4x>[] = [
@@ -78,8 +78,10 @@ export function page4xRequest(
     )?.baseTag,
   );
   const steps = flowId ? records(jsonOf(evidence, flowStepsFile(flowId))) : [];
+  const lookups = scriptLookupRefs("4.x", evidence);
   return {
     ...(baseTag ? { baseTag } : {}),
+    ...(lookups.length > 0 ? { lookups } : {}),
     steps: steps
       .flatMap((step): Page4xRequest["steps"] => {
         const type = Number(step.elementIdentificationType);
@@ -132,6 +134,7 @@ export function pageFacts4x(
       : {}),
     ...(read.cspAllows ? { cspAllows: read.cspAllows } : {}),
     ...(read.segmentData ? { segmentData: read.segmentData } : {}),
+    ...(read.lookups ? { lookups: read.lookups } : {}),
   };
 }
 

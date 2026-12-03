@@ -14,6 +14,7 @@ import {
   mirrorFile,
   type SymptomId,
 } from "@apty/agent-core";
+import type { ScriptLookups } from "../probes/script-lookups.js";
 import {
   type CheckGroupPack,
   collect,
@@ -51,6 +52,8 @@ export interface PageFacts5x {
     | { state: "keys"; keys: string[] };
   /** An `<apty-widget>` is on the page (the C-9 note). */
   widgetPresent?: boolean;
+  /** SCR-08: each script element lookup, counted on the top frame. */
+  lookups?: ScriptLookups;
 }
 
 interface Workflow5xInput extends GroupInputBase {

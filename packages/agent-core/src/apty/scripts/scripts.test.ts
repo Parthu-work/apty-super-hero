@@ -247,6 +247,43 @@ describe("inventory: Block B script conditions", () => {
   });
 });
 
+describe("staticFacts: Block B-2b element lookups", () => {
+  it("SCR-08: lists the document-wide lookups named by a constant string, once each", () => {
+    const { lookups } = facts(`
+      const a = document.querySelector(".save-btn");
+      document.querySelectorAll(".save-btn");
+      document.getElementById("main");
+      document.body.getElementsByClassName("row active");
+      document.getElementsByTagName(\`table\`);
+      document.getElementsByName("email");
+      document.evaluate("//button[1]", document, null, 7, null);
+      $("#grid tr"); jQuery("<div>new</div>");
+      a.querySelector(".inner"); document.querySelector(name); document.querySelector(\`\${name}\`);
+      return a;
+    `);
+    expect(lookups).toEqual([
+      { how: "css", value: ".save-btn" },
+      { how: "id", value: "main" },
+      { how: "class", value: "row active" },
+      { how: "tag", value: "table" },
+      { how: "name", value: "email" },
+      { how: "xpath", value: "//button[1]" },
+      { how: "css", value: "#grid tr" },
+    ]);
+  });
+
+  it("SCR-08: keeps at most 20 lookups and skips one longer than 500 characters", () => {
+    const many = Array.from(
+      { length: 25 },
+      (_, i) => `document.getElementById("e${i}");`,
+    ).join("\n");
+    const long = `document.querySelector("${"a".repeat(501)}");`;
+    const { lookups } = facts(`${long}\n${many}\nreturn 1;`);
+    expect(lookups).toHaveLength(20);
+    expect(lookups[0]).toEqual({ how: "id", value: "e0" });
+  });
+});
+
 describe("inventory: Block B-2 script conditions", () => {
   const appScripts: InventoryFile = {
     name: "application-script.json",

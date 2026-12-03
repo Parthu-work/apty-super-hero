@@ -166,4 +166,20 @@ describe("the 4.x case run (WP10)", () => {
       { id: "rule:77:c", type: 3, selector: "#c" },
     ]);
   });
+
+  it("SCR-08/4x: the page request carries the scripts' element lookups, and their counts reach the page facts", () => {
+    const evidence = evidenceFrom(capture("content-4x"));
+    evidence.files["segment-js.js"] = {
+      name: "segment-js.js",
+      status: "ok",
+      text: "return { dept: document.getElementById('dept-zq9').textContent }",
+    };
+    expect(page4xRequest(evidence, undefined).lookups).toEqual([
+      { how: "id", value: "dept-zq9" },
+    ]);
+    const lookups = {
+      "id\u0000dept-zq9": { state: "found" as const, count: 0, visible: false },
+    };
+    expect(pageFacts4x(read({ lookups })).lookups).toEqual(lookups);
+  });
 });

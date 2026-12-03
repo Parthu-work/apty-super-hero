@@ -6,17 +6,21 @@
  * nine-point hit test. Runs no page code. Serialised on its own by
  * `chrome.scripting`, so it may use nothing from this module.
  */
+import type { SelectorRef } from "@apty/agent-core";
 import {
   type CspAllows,
   pageCspAllows,
   pageCspBlocksEval,
 } from "./page-csp.js";
+import { type ScriptLookups, scriptLookupsOnTab } from "./script-lookups.js";
 import { tabAptyPage } from "./tab-page.js";
 
 export interface Page4xRequest {
   baseTag?: string;
   /** stepId → CSS (type 3) or XPath (type 4) selector. */
   steps: Array<{ id: string; type: 3 | 4; selector: string }>;
+  /** SCR-08: the scripts' element lookups, counted on the top frame. */
+  lookups?: SelectorRef[];
 }
 
 export interface Page4xRead {
@@ -47,6 +51,8 @@ export interface Page4xRead {
   mode?: "extension" | "injected";
   /** SCR-11: the keys of the injected player's segment-script result. */
   segmentData?: SegmentDataKeys;
+  /** SCR-08: each script element lookup's count and visibility. */
+  lookups?: ScriptLookups;
 }
 
 export type SegmentDataKeys =
@@ -226,12 +232,13 @@ export async function readPage4xOnTab(
     const read = first?.result as Page4xRead | undefined;
     if (!read) return undefined;
     const { cspMeta, cspBlocksEval: _metaOnly, ...rest } = read;
-    const [blocks, allows, probe] = await Promise.all([
+    const [blocks, allows, probe, lookups] = await Promise.all([
       pageCspBlocksEval(tabId, cspMeta),
       pageCspAllows(tabId, cspMeta),
       tabAptyPage(tabId)
         .probe()
         .catch(() => undefined),
+      scriptLookupsOnTab(tabId, request.lookups ?? []),
     ]);
     const mode =
       probe?.ok && probe.config.version === "4.x"
@@ -253,6 +260,7 @@ export async function readPage4xOnTab(
       cspAllows: allows,
       ...(mode ? { mode } : {}),
       ...(segmentData ? { segmentData } : {}),
+      ...(lookups ? { lookups } : {}),
     };
     return blocks === undefined
       ? withAllows

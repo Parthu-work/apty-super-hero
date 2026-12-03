@@ -4815,7 +4815,7 @@
       "decidedBy": "P",
       "group": "Scripts",
       "status": "inferred",
-      "ruleIds": [],
+      "ruleIds": ["SCR-08"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -6561,7 +6561,7 @@
       "decidedBy": "F+P",
       "group": "Scripts",
       "status": "inferred",
-      "ruleIds": [],
+      "ruleIds": ["SCR-08"],
       "ranges": [
         {
           "repo": "apty-dap",

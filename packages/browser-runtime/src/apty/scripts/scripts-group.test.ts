@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { ClientEvidence, LoadedFile } from "../diagnosis/types";
-import { applicationScripts5x, scripts4x, scripts5x } from "./scripts-group";
+import {
+  applicationScripts5x,
+  scriptLookupRefs,
+  scripts4x,
+  scripts5x,
+} from "./scripts-group";
 
 const evidence = (...files: LoadedFile[]): ClientEvidence => ({
   connection: { ok: true },
@@ -446,6 +451,153 @@ describe("the Scripts group: Block B-2 conditions", () => {
         "fail",
         "Step 1 of flow-9.json → step script: letzNavApi.flow.goto goes nowhere: it counts the flow's steps from 1, skipping decision points, and this flow has 1 such step, so the step number is out of range.",
       ],
+    ]);
+  });
+});
+
+describe("the Scripts group: Block B-2b element lookups (SCR-08)", () => {
+  const key = (how: string, value: string) => `${how}\u0000${value}`;
+  const scriptRows = (
+    pack: { run(input: never): ReturnType<typeof scripts4x.run> },
+    files: ClientEvidence,
+    page: Record<string, unknown>,
+  ) => {
+    const out = pack.run({
+      evidence: files,
+      symptoms: ["S-LIST"],
+      page,
+      now: 0,
+    } as never);
+    return {
+      out,
+      rows: out.rows
+        .filter((r) => r.ruleId === "SCR-08")
+        .map((r) => [r.status, r.label]),
+    };
+  };
+  const domChange = evidence({
+    name: "application-script.json",
+    status: "ok",
+    json: [
+      {
+        id: "s1",
+        name: "Tier",
+        executeOn: "DOM_CHANGE",
+        scriptContent:
+          "const a = document.querySelector('.tier-badge'); const b = document.getElementById('tier-zq9'); const c = $('tr:visible'); return { tier: a && b && c };",
+      },
+    ],
+  });
+
+  it("SCR-08/5x: a lookup that finds nothing is a candidate, one the browser rejects is ?, and no selector is printed", () => {
+    const { out, rows } = scriptRows(applicationScripts5x, domChange, {
+      lookups: {
+        [key("css", ".tier-badge")]: {
+          state: "found",
+          count: 3,
+          visible: true,
+        },
+        [key("id", "tier-zq9")]: { state: "found", count: 0, visible: false },
+        [key("css", "tr:visible")]: { state: "invalid" },
+      },
+    });
+    expect(rows).toEqual([
+      [
+        "unknown",
+        'Application script "Tier" → DOM_CHANGE script: element lookup 2 of 3 (an element ID) finds nothing on this page',
+      ],
+      [
+        "unknown",
+        'Application script "Tier" → DOM_CHANGE script: element lookup 3 of 3 (a CSS selector) could not be checked',
+      ],
+    ]);
+    expect(out.causes).toMatchObject([{ ruleId: "SCR-08", kind: "candidate" }]);
+    expect(JSON.stringify(out)).not.toMatch(/tier-badge|tier-zq9|tr:visible/);
+  });
+
+  it("SCR-08/5x: lookups that find visible elements pass; with no page read there is no row", () => {
+    const found = { state: "found", count: 1, visible: true };
+    expect(
+      scriptRows(applicationScripts5x, domChange, {
+        lookups: {
+          [key("css", ".tier-badge")]: found,
+          [key("id", "tier-zq9")]: found,
+          [key("css", "tr:visible")]: found,
+        },
+      }).rows,
+    ).toEqual([
+      [
+        "pass",
+        'Application script "Tier" → DOM_CHANGE script: its 3 element lookups find visible elements on this page',
+      ],
+    ]);
+    expect(scriptRows(applicationScripts5x, domChange, {}).rows).toEqual([]);
+  });
+
+  it("SCR-08/4x: a lookup that finds only hidden elements is a candidate", () => {
+    const { out, rows } = scriptRows(
+      scripts4x,
+      evidence({
+        name: "segment-js.js",
+        status: "ok",
+        text: "return { dept: document.querySelector('#dept-zq9').textContent }",
+      }),
+      {
+        mode: "injected",
+        cspAllows: { eval: true, inlineScript: true, inlineStyle: true },
+        lookups: {
+          [key("css", "#dept-zq9")]: {
+            state: "found",
+            count: 2,
+            visible: false,
+          },
+        },
+      },
+    );
+    expect(rows).toEqual([
+      [
+        "unknown",
+        "segment-js.js → segment script: element lookup 1 of 1 (a CSS selector) finds only hidden elements",
+      ],
+    ]);
+    expect(out.rows.find((r) => r.ruleId === "SCR-08")).toMatchObject({
+      reason: expect.stringContaining(
+        "matches 2 element(s), none of them visible",
+      ),
+    });
+    expect(out.causes).toMatchObject([{ ruleId: "SCR-08", kind: "candidate" }]);
+  });
+
+  it("asks the page once for each distinct lookup across the case's scripts", () => {
+    expect(
+      scriptLookupRefs(
+        "5.x",
+        evidence(
+          {
+            name: "application-script.json",
+            status: "ok",
+            json: [
+              {
+                id: "s1",
+                name: "A",
+                executeOn: "DOM_CHANGE",
+                scriptContent: "return { a: !!document.getElementById('x') }",
+              },
+              {
+                id: "s2",
+                name: "B",
+                executeOn: "DOM_CHANGE",
+                scriptContent:
+                  "return { b: !!document.getElementById('x'), c: document.querySelectorAll('li').length }",
+              },
+            ],
+          },
+          { name: "rule.json", status: "ok", json: "not a list" },
+        ),
+      ),
+    ).toEqual([
+      { how: "id", value: "x" },
+      { how: "css", value: "li" },
     ]);
   });
 });

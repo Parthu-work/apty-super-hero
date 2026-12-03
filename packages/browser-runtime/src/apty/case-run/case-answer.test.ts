@@ -135,6 +135,47 @@ describe("several applications match the page (A-10)", () => {
     expect(result.issues.map((c) => c.ruleId)).toContain("CTX5-W5-03");
   });
 
+  it("SCR-08/5x: the case asks the page for the scripts' element lookups and shows a miss as a candidate", async () => {
+    const files = {
+      "application-script.json": ok("application-script.json", [
+        {
+          id: "s1",
+          name: "Tier",
+          executeOn: "DOM_CHANGE",
+          scriptContent:
+            "return { tier: document.querySelector('.tier-zq9') ? 1 : 0 }",
+        },
+      ]),
+    };
+    const readLookups = vi.fn(async () => ({
+      "css\u0000.tier-zq9": {
+        state: "found" as const,
+        count: 0,
+        visible: false,
+      },
+    }));
+    const result = await runCase5x(["S-LIST"], undefined, checked, {
+      load: async (names) =>
+        ({
+          connection: { ok: true },
+          observedNames: [],
+          files: Object.fromEntries(
+            names.flatMap((n) =>
+              n in files ? [[n, files[n as keyof typeof files]]] : [],
+            ),
+          ),
+        }) as ClientEvidence,
+      readLookups,
+      pageUrl: PAGE,
+      now: 0,
+    });
+    expect(readLookups).toHaveBeenCalledWith([
+      { how: "css", value: ".tier-zq9" },
+    ]);
+    expect(result.candidates.map((c) => c.ruleId)).toContain("SCR-08");
+    expect(result.issues.map((c) => c.ruleId)).not.toContain("SCR-08");
+  });
+
   it("4.x: the case reads the second application's flow.json once and names the cause", async () => {
     const files = {
       "app-urls.json": ok("app-urls.json", [

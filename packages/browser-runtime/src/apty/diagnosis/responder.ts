@@ -14,6 +14,7 @@ import {
   namedFileVersion,
   PHASE1_SYMPTOMS,
   packIdOf,
+  type SelectorRef,
   type SymptomId,
   siteKeyOf,
   type TabVersionSource,
@@ -81,6 +82,10 @@ import {
   readPage4xOnTab,
 } from "../probes/page-4x.js";
 import { pageFacts5xOnTab } from "../probes/page-5x.js";
+import {
+  type ScriptLookups,
+  scriptLookupsOnTab,
+} from "../probes/script-lookups.js";
 import { caseSignal, watchCaseFetches } from "../replay/case-replay.js";
 import {
   conversationOf,
@@ -763,6 +768,11 @@ export interface ResponderSources {
   ) => Promise<AskDaptyOutcome>;
   /** SE flow WP11 (D-DAPTY-WHEN): when a case asks Ask Dapty. */
   askDaptyWhenOf?: () => Promise<AskDaptyWhen>;
+  /** SCR-08: the scripts' element lookups, counted on the tab's top frame. */
+  scriptLookupsOf?: (
+    runContext: unknown,
+    refs: SelectorRef[],
+  ) => Promise<ScriptLookups | undefined>;
   /** A-10: another application's list file, read with the case's pinned context; undefined when it cannot be. */
   otherListOf?: (
     runContext: unknown,
@@ -805,6 +815,8 @@ const DEFAULT_SOURCES: ResponderSources = {
     withRuleResults(evidence, tabOf(runContext), pageUrl),
   page4xOf: (runContext, request) =>
     readPage4xOnTab(tabOf(runContext), request),
+  scriptLookupsOf: (runContext, refs) =>
+    scriptLookupsOnTab(tabOf(runContext), refs),
   kbMatchesOf: (input, options) => localKbMatches(input, undefined, options),
   askDaptyOf: async (version, question, signal) => {
     const state = await loadOrgPolicy();
@@ -1505,6 +1517,13 @@ async function runCaseRoute(
           ...(readOtherList ? { readOtherList } : {}),
           ...((await sources.page5xOf?.(runContext).catch(() => undefined)) ??
             {}),
+          ...(sources.scriptLookupsOf
+            ? {
+                readLookups: (refs: SelectorRef[]) =>
+                  sources.scriptLookupsOf?.(runContext, refs) ??
+                  Promise.resolve(undefined),
+              }
+            : {}),
           ...(sources.ruleResultsOf
             ? {
                 prepare: async (evidence: ClientEvidence) =>

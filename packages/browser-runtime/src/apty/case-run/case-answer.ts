@@ -9,6 +9,7 @@ import type {
   CaseRunResult,
   CheckGroup,
   ChecklistRow,
+  SelectorRef,
   SymptomId,
 } from "@apty/agent-core";
 import {
@@ -28,7 +29,12 @@ import type {
 import type { PageFacts5x } from "../diagnosis/workflow-5x.js";
 import { workflow5x } from "../diagnosis/workflow-5x.js";
 import type { Page4xRead, Page4xRequest } from "../probes/page-4x.js";
-import { applicationScripts5x, scripts5x } from "../scripts/scripts-group.js";
+import type { ScriptLookups } from "../probes/script-lookups.js";
+import {
+  applicationScripts5x,
+  scriptLookupRefs,
+  scripts5x,
+} from "../scripts/scripts-group.js";
 import {
   flowIdOf,
   GROUPS_4X,
@@ -246,6 +252,8 @@ export interface CaseRun5xSources {
   /** The page's augmentation keys and the widget's presence (SCR-10). */
   augmentation?: PageFacts5x["augmentation"];
   widgetPresent?: boolean;
+  /** SCR-08: counts the scripts' element lookups on the tab's top frame. */
+  readLookups?(refs: SelectorRef[]): Promise<ScriptLookups | undefined>;
 }
 
 /** The 5.x case: the check pack's result beside the WP8 rows it does not hold. */
@@ -299,17 +307,25 @@ export async function runCase5x(
       checked.verdict.status === "no_data"
         ? checked.verdict.headline
         : undefined,
-    pageOf: () => ({
-      ...(sources.pageUrl ? { url: sources.pageUrl } : {}),
-      ...(sources.mode ? { mode: sources.mode } : {}),
-      ...(widgetHidden !== undefined ? { widgetHidden } : {}),
-      ...(sources.loadedAt ? { loadedAt: sources.loadedAt } : {}),
-      ...(sources.pageUser ? { pageUser: sources.pageUser } : {}),
-      ...(sources.augmentation ? { augmentation: sources.augmentation } : {}),
-      ...(sources.widgetPresent !== undefined
-        ? { widgetPresent: sources.widgetPresent }
-        : {}),
-    }),
+    pageOf: async (evidence) => {
+      const refs = scriptLookupRefs("5.x", evidence);
+      const lookups =
+        refs.length > 0
+          ? await sources.readLookups?.(refs).catch(() => undefined)
+          : undefined;
+      return {
+        ...(lookups ? { lookups } : {}),
+        ...(sources.pageUrl ? { url: sources.pageUrl } : {}),
+        ...(sources.mode ? { mode: sources.mode } : {}),
+        ...(widgetHidden !== undefined ? { widgetHidden } : {}),
+        ...(sources.loadedAt ? { loadedAt: sources.loadedAt } : {}),
+        ...(sources.pageUser ? { pageUser: sources.pageUser } : {}),
+        ...(sources.augmentation ? { augmentation: sources.augmentation } : {}),
+        ...(sources.widgetPresent !== undefined
+          ? { widgetPresent: sources.widgetPresent }
+          : {}),
+      };
+    },
     now: sources.now ?? Date.now(),
     ...(sources.onRow ? { onRow: sources.onRow } : {}),
     ...(sources.previous ? { previous: sources.previous } : {}),

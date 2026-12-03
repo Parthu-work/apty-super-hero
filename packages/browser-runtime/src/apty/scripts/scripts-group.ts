@@ -9,9 +9,14 @@ import {
   type AptyVersion,
   type InventoryFile,
   inventory,
+  parseScript,
+  type ScriptEntry,
   type ScriptKind,
+  type SelectorRef,
   type SymptomId,
   scriptVerdicts,
+  staticFacts,
+  WRAPPERS,
 } from "@apty/agent-core";
 import {
   type CheckGroupPack,
@@ -24,6 +29,11 @@ import {
 import { flowStepsFile } from "../diagnosis/content-not-visible-4x.js";
 import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
 import type { PageFacts5x } from "../diagnosis/workflow-5x.js";
+import {
+  type LookupResult,
+  lookupKey,
+  MAX_CASE_LOOKUPS,
+} from "../probes/script-lookups.js";
 
 const CARD_PAGE_ID = "1496842241";
 /** The coverage-manifest condition of a rule for the version (`SCR-02/5x`); a script with no problem is SCR-02's. */
@@ -76,6 +86,128 @@ function scriptFindings(
     );
 }
 
+/** Each script's document-wide element lookups (SCR-08), for scripts that parse. */
+function lookupsOf(
+  entries: ScriptEntry[],
+): Array<{ script: ScriptEntry; lookups: SelectorRef[] }> {
+  return entries.flatMap((script) => {
+    const parsed = parseScript(script.source, WRAPPERS[script.wrapper]);
+    if (!parsed.ok) return [];
+    const { lookups } = staticFacts(parsed.body);
+    return lookups.length > 0 ? [{ script, lookups }] : [];
+  });
+}
+
+/** The distinct element lookups of every script in the case's files, for the page read (SCR-08). */
+export function scriptLookupRefs(
+  version: AptyVersion,
+  evidence: GroupInputBase["evidence"],
+): SelectorRef[] {
+  const refs = new Map<string, SelectorRef>();
+  for (const { lookups } of lookupsOf(inventory(version, filesOf(evidence)))) {
+    for (const ref of lookups) {
+      if (refs.size < MAX_CASE_LOOKUPS) refs.set(lookupKey(ref), ref);
+    }
+  }
+  return [...refs.values()];
+}
+
+const LOOKUP_KIND: Record<SelectorRef["how"], string> = {
+  css: "a CSS selector",
+  id: "an element ID",
+  class: "a class name",
+  tag: "a tag name",
+  name: "a name attribute",
+  xpath: "an XPath",
+};
+
+/**
+ * SCR-08 (inferred, coverage manifest): each element lookup a script names
+ * should find a visible element on the page (5.x
+ * element-identification.ts:81-94@3f3adba; 4.x
+ * element-identification.helpers.ts:29-41@bbb4cbc). The player never
+ * extracts selectors, so a miss is a candidate. A row names a lookup by
+ * its place in the script, never by its text.
+ */
+function lookupFindings(
+  version: AptyVersion,
+  input: GroupInputBase & { page?: unknown },
+  keep: (kind: ScriptKind) => boolean,
+): Finding[] {
+  const mode = (input.page as PageFacts4x | PageFacts5x | undefined)?.mode;
+  const seen = (input.page as PageFacts4x | PageFacts5x | undefined)?.lookups;
+  if (!seen) return [];
+  const condition = `SCR-08/${version === "4.x" ? "4x" : "5x"}`;
+  return lookupsOf(
+    inventory(version, filesOf(input.evidence), mode).filter((s) =>
+      keep(s.kind),
+    ),
+  ).flatMap(({ script, lookups }): Finding[] => {
+    const subject = `${script.owner} → ${script.field}`;
+    const base = {
+      ruleId: "SCR-08" as const,
+      condition,
+      group: "Scripts" as const,
+      evidence: [`${script.file}: ${script.field}`],
+      cardPageId: CARD_PAGE_ID,
+    };
+    const out: Finding[] = [];
+    let unchecked = 0;
+    lookups.forEach((ref, index) => {
+      const result: LookupResult | undefined = seen[lookupKey(ref)];
+      if (!result) {
+        unchecked += 1;
+        return;
+      }
+      const which = `lookup ${index + 1} of ${lookups.length} (${LOOKUP_KIND[ref.how]})`;
+      const at = `${script.id}:SCR-08:${index}`;
+      if (result.state === "invalid") {
+        out.push({
+          ...base,
+          label: `${subject}: element ${which} could not be checked`,
+          status: "unknown",
+          reason: `${subject}: the browser does not accept ${which} as written (a jQuery-only selector such as :visible or :contains?), so whether it finds an element was not checked.`,
+          subject: at,
+        });
+        return;
+      }
+      if (result.count > 0 && result.visible) return;
+      out.push({
+        ...base,
+        label:
+          result.count === 0
+            ? `${subject}: element ${which} finds nothing on this page`
+            : `${subject}: element ${which} finds only hidden elements`,
+        status: "unknown",
+        candidate: true,
+        reason: `${subject}: ${result.count === 0 ? `element ${which} matches no element` : `element ${which} matches ${result.count} element(s), none of them visible,`} in the page's top frame now, so the script likely finds no usable element here. The player does not check a script's lookups itself, so this is a lead, not a decided cause.`,
+        fix: "On the page where the script should work, try the script's lookup in the browser's developer tools; if it finds nothing, update the script in Studio and publish again.",
+        subject: at,
+      });
+    });
+    if (out.length > 0) return out;
+    if (unchecked > 0) {
+      return [
+        {
+          ...base,
+          label: `${subject}: ${unchecked} of its element lookups were not checked`,
+          status: "unknown",
+          reason: `A case checks at most ${MAX_CASE_LOOKUPS} element lookups, so ${unchecked} of this script's were not read.`,
+          subject: `${script.id}:SCR-08`,
+        },
+      ];
+    }
+    return [
+      {
+        ...base,
+        label: `${subject}: its ${lookups.length === 1 ? "element lookup finds a visible element" : `${lookups.length} element lookups find visible elements`} on this page`,
+        status: "pass",
+        subject: `${script.id}:SCR-08`,
+      },
+    ];
+  });
+}
+
 function runScripts(
   version: AptyVersion,
   input: GroupInputBase & { page?: PageFacts4x | unknown },
@@ -87,6 +219,7 @@ function runScripts(
   );
   return collect(version, [
     ...findings,
+    ...lookupFindings(version, input, (kind) => !APPLICATION_SCRIPTS.has(kind)),
     ...(version === "5.x"
       ? augmentationFindings(
           input.evidence,
@@ -536,8 +669,8 @@ export const applicationScripts5x: CheckGroupPack<
   files: (version: AptyVersion) =>
     version === "5.x" ? ["application-script.json"] : [],
   run: (input) =>
-    collect(
-      "5.x",
-      scriptFindings("5.x", input, (kind) => APPLICATION_SCRIPTS.has(kind)),
-    ),
+    collect("5.x", [
+      ...scriptFindings("5.x", input, (kind) => APPLICATION_SCRIPTS.has(kind)),
+      ...lookupFindings("5.x", input, (kind) => APPLICATION_SCRIPTS.has(kind)),
+    ]),
 };

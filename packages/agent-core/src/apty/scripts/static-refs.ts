@@ -31,7 +31,27 @@ export interface ScriptFacts {
   windowWrites: string[];
   /** 4.x `letzNavApi.sendUserAction(…)` and `letzNavApi.flow.goto(…)` calls, with their first argument when it is a literal. */
   apiCalls: ApiCall[];
+  /** SCR-08: the element lookups on the whole document named by a constant string, at most 20. */
+  lookups: SelectorRef[];
 }
+
+export interface SelectorRef {
+  how: "css" | "id" | "class" | "tag" | "name" | "xpath";
+  value: string;
+}
+
+const LOOKUPS: Record<string, SelectorRef["how"]> = {
+  querySelector: "css",
+  querySelectorAll: "css",
+  getElementById: "id",
+  getElementsByClassName: "class",
+  getElementsByTagName: "tag",
+  getElementsByName: "name",
+  evaluate: "xpath",
+};
+const JQUERY = new Set(["$", "jQuery"]);
+const MAX_LOOKUPS = 20;
+const MAX_SELECTOR = 500;
 
 export interface ApiCall {
   name: "sendUserAction" | "goto";
@@ -92,6 +112,53 @@ function apiCallOf(call: Node & Record<string, unknown>): ApiCall | undefined {
       ? { kind: "literal", value: literal.value }
       : { kind: "computed" },
   };
+}
+
+function constantString(
+  node: Node & Record<string, unknown>,
+): string | undefined {
+  if (node.type === "Literal" && typeof node.value === "string") {
+    return node.value;
+  }
+  if (
+    node.type === "TemplateLiteral" &&
+    (node.expressions as Node[]).length === 0
+  ) {
+    const [quasi] = node.quasis as Array<{ value: { cooked?: string } }>;
+    return quasi?.value.cooked ?? undefined;
+  }
+  return undefined;
+}
+
+/** A lookup over the whole document: `document.…(…)`, or jQuery with a selector (not markup). */
+function lookupOf(
+  call: Node & Record<string, unknown>,
+): SelectorRef | undefined {
+  const first = (call.arguments as Node[])[0] as
+    | (Node & Record<string, unknown>)
+    | undefined;
+  const value = first ? constantString(first) : undefined;
+  if (
+    value === undefined ||
+    value.trim() === "" ||
+    value.length > MAX_SELECTOR
+  ) {
+    return undefined;
+  }
+  const callee = call.callee as Node & Record<string, unknown>;
+  if (callee.type === "Identifier" && JQUERY.has(callee.name as string)) {
+    return value.trimStart().startsWith("<")
+      ? undefined
+      : { how: "css", value };
+  }
+  if (callee.type !== "MemberExpression") return undefined;
+  const method = propertyName(callee);
+  const how = method ? LOOKUPS[method] : undefined;
+  if (!how || rootName(callee.object as Node) !== "document") return undefined;
+  if (how === "xpath" && memberPath(callee) !== "document.evaluate") {
+    return undefined;
+  }
+  return { how, value };
 }
 
 const FUNCTION_TYPES = new Set([
@@ -271,7 +338,9 @@ export function staticFacts(body: Node): ScriptFacts {
     windowReads: [],
     windowWrites: [],
     apiCalls: [],
+    lookups: [],
   };
+  const lookups = new Map<string, SelectorRef>();
   const reads = new Set<string>();
   const writes = new Set<string>();
   // `window.x = …` writes the value; it is not a read (SCR-07, not SCR-06).
@@ -302,6 +371,10 @@ export function staticFacts(body: Node): ScriptFacts {
     if (n.type === "CallExpression") {
       const call = apiCallOf(n);
       if (call) facts.apiCalls.push(call);
+      const lookup = lookupOf(n);
+      if (lookup && lookups.size < MAX_LOOKUPS) {
+        lookups.set(`${lookup.how}\u0000${lookup.value}`, lookup);
+      }
     }
     if (n.type === "MemberExpression" && !written.has(node)) {
       const object = n.object as Node & Record<string, unknown>;
@@ -324,5 +397,6 @@ export function staticFacts(body: Node): ScriptFacts {
   }
   facts.windowReads = [...reads];
   facts.windowWrites = [...writes];
+  facts.lookups = [...lookups.values()];
   return facts;
 }

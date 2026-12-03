@@ -8,6 +8,7 @@
 import type { rules } from "@apty/agent-core";
 import type { SegmentDataKeys } from "../probes/page-4x.js";
 import type { CspAllows } from "../probes/page-csp.js";
+import type { ScriptLookups } from "../probes/script-lookups.js";
 import { isRec, type Rec, records, text } from "./pack-kit.js";
 
 /** The page's answer for one step's element, decided by the selector probe. */
@@ -42,6 +43,8 @@ export interface PageFacts4x {
   cspAllows?: CspAllows;
   /** SCR-11: the injected player's segment-script result keys. */
   segmentData?: SegmentDataKeys;
+  /** SCR-08: each script element lookup, counted on the top frame. */
+  lookups?: ScriptLookups;
 }
 
 /** The auto-trigger history the player reads (F4-67): host localStorage only, never the user file. */

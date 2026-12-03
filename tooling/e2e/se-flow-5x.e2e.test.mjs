@@ -313,6 +313,42 @@ describe("SE flow WP15, 5.x: Block B scripts in the browser", () => {
   });
 });
 
+describe("SE flow WP15, 5.x: Block B-2b in the browser", () => {
+  it("SCR-08/5x: an application script's element lookup that finds nothing on the page is a candidate", async () => {
+    content.overrides.set(
+      `${env}/application-script.json`,
+      JSON.stringify([
+        {
+          id: "0c000000-0000-7000-8000-000000000003",
+          name: "Badge",
+          executeOn: "DOM_CHANGE",
+          scriptContent:
+            "return { lead: !!document.querySelector('h1'), badge: !!document.querySelector('.badge-zq8') }",
+        },
+      ]),
+    );
+    try {
+      const run = await caseOn("/app.html", {
+        message: "My workflow 'Take a tour' is not visible in the widget",
+        title: "Why “Take a tour” may not be visible",
+      });
+      clean(run);
+      assert.ok(run.candidates.includes("SCR-08"), run.candidates.join(" "));
+      assert.match(
+        run.text,
+        /Application script "Badge" → DOM_CHANGE script: element lookup 2 of 2 \(a CSS selector\) matches no element in the page's top frame now/,
+      );
+      assert.ok(
+        /lookup 2 of 2/.test(run.rowsSeen.join("\n")) &&
+          !/lookup 1 of 2/.test(run.rowsSeen.join("\n")),
+      );
+      assert.ok(!run.text.includes("badge-zq8"), "the selector is not shown");
+    } finally {
+      content.overrides.clear();
+    }
+  });
+});
+
 describe("SE flow WP15, 5.x: Block B-2 scripts in the browser", () => {
   it("SCR-07/5x, SCR-15/5x: in Extension mode a load script's window write is lost; a domConfig function that does not parse breaks every lookup", async () => {
     const local = site.origin.replace("127.0.0.1", "localhost");

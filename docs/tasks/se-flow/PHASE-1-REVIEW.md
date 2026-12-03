@@ -1165,6 +1165,7 @@ every listed condition names rules the runtime implements, and
 | SCR-17/4x | SCR-17 | new, open ("?"): a segment condition key with `*`, `..` or `[?(` is a JSON path whose result is a list, and a list value matches by `val.indexOf(i) > 0`, so the first element never matches (`segment-executor.helpers.ts:78-84@bbb4cbc`). Whether the page's value is a list is page data, so the row stays "?" and names the segment and key | `scripts-group.test.ts` "SCR-17/4x…" | `se-flow-4x` "SCR-16/4x…" (not-checked label) |
 | SCR-20/4x | SCR-20 | new: a 4.x script's `letzNavApi.sendUserAction` whose literal code is not six letters or digits, and `letzNavApi.flow.goto` whose literal step is not an integer or is outside 1..N, where N counts the flow's steps that are not decision points, throw or go nowhere (`letznav-api.helpers.ts:6-27, 45-50@bbb4cbc`; `play-flow.effects.ts:605-613@bbb4cbc`). Only literals are judged (a computed argument is skipped), and no argument value is printed | `scripts.test.ts` "SCR-20/4x…" (inventory `flowSteps` and verdict), `scripts-group.test.ts` "SCR-20/4x…" | `se-flow-4x` "SCR-16/4x…" |
 | SCR-21/4x | FL4-F4-74 | mapped, with a reason added: a decision point's open row now always says what decides it (the rule engine with the rule's inputs, or the legacy conditions) and that with no match within its wait (the rule's `timeOut`, or 2 s; legacy 2 s) the flow goes to the next step (`play-flow.effects.ts:175-248@bbb4cbc`) | `flow-4x.test.ts` "SCR-21/4x…" | `se-flow-4x` "SCR-16/4x…" (`rowsSeen`) |
+| SCR-08/4x, SCR-08/5x | SCR-08 | new, inferred (a candidate, never a cause): each element lookup a script names with a constant string over the whole document (`document.querySelector(All)`, `getElementById`, `getElementsByClassName`, `getElementsByTagName`, `getElementsByName`, `document.evaluate`, jQuery `$`/`jQuery` with a selector) is counted on the tab's top frame, with a visibility test (a non-zero box, not `display: none` or `visibility: hidden`). The player never extracts selectors; the cited code shows only that a script's lookup must return a visible element (5.x `element-identification.ts:81-94@3f3adba`, `element-identification.service.ts:102-118@3f3adba`; 4.x `element-identification.helpers.ts:29-41@bbb4cbc`, `element-helpers.ts:38-57@bbb4cbc`). Nothing found or only hidden matches: a candidate; a selector the browser rejects (a jQuery-only one): "?"; all found and visible: one pass row. A row names a lookup by its place and kind ("lookup 2 of 3 (an element ID)"), never by its text. The read runs in the isolated world (the DOM is shared), returns counts only, and keeps at most 20 lookups per script and 50 per case. With no page read there is no row. The 4.x page request and the 5.x case's page facts carry the lookups (`probes/script-lookups.ts`) | `scripts.test.ts` "SCR-08…" (2), `scripts-group.test.ts` "SCR-08…" and "asks the page once…", `script-lookups.test.ts` (jsdom), `case-4x.test.ts` "SCR-08/4x…", `case-answer.test.ts` "SCR-08/5x…" | `se-flow-4x` "SCR-08/4x…", `se-flow-5x` "SCR-08/5x…" |
 
 Fail-then-pass (launch group): with `flow-4x.ts` and `launch-5x.ts`
 stashed, the C-14 and D-33 unit tests fail and both new E2E cases fail
@@ -1197,6 +1198,15 @@ browser-runtime tests fail: the six new ones and B-1's SCR-14/5x test,
 which fails only because it imports the group under its new name,
 `applicationScripts5x` (the group now also holds APPLICATION_LOAD
 scripts). With them, all pass. With every package change stashed and the
+old build, both new E2E cases fail; on the new build they pass.
+
+Fail-then-pass (B-2b part 1: SCR-08/4x, SCR-08/5x): with the agent-core
+sources stashed (tests kept), its two new tests fail; with every
+agent-core change and the browser-runtime sources stashed (the new
+`script-lookups.ts` moved aside, agent-core rebuilt: its build reports the
+new test's type errors and still emits), ten browser-runtime tests fail
+(eight assertions and the two in `script-lookups.test.ts`, whose module is
+missing); with them, all pass. With every package change stashed and the
 old build, both new E2E cases fail; on the new build they pass.
 
 `runCase` in `se-flow-kit.mjs` now also returns `candidates`, the rule
@@ -1887,9 +1897,9 @@ launch group (C-14, C-15, D-32, D-33) is `bcbbffe`; the rest of B-first
 (D-15, C-10, C-17, D-34, D-35, C-16) is the commit after it. B-1
 (SCR-13/4x, SCR-06/4x, SCR-14/5x, SCR-11/4x) is `0693814`. B-2a
 (SCR-07/5x, SCR-15/5x, SCR-16/4x, SCR-17/4x, SCR-20/4x, SCR-21/4x) is the
-commit after that (182/218). Next is B-2b: SCR-08/4x and SCR-08/5x
-(selectors in scripts, counted and checked for visibility on the page;
-inferred, candidates), SCR-09/4x and SCR-09/5x (window, storage and
+commit after that (182/218). B-2b part 1 (SCR-08/4x, SCR-08/5x: each
+script's element lookups counted on the page, candidates) is the commit
+after that (184/218). Next is B-2b part 2: SCR-09/4x and SCR-09/5x (window, storage and
 cookie reads, world parity per D6.8; the 4.x `getValueFromWindowObject`
 JSON-parse and falsy cases, `window.top`, "?" in a child frame) and
 SCR-22/5x (Workday `window.workday.tenant`, Salesforce `iframe#aptyFrame`,

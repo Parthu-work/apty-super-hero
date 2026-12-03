@@ -587,6 +587,42 @@ describe("SE flow WP15, 4.x: Block B-2 in the browser", () => {
   });
 });
 
+describe("SE flow WP15, 4.x: Block B-2b in the browser", () => {
+  it("SCR-08/4x: a step script's element lookup that finds nothing on the page is a candidate; one that finds the heading passes", async () => {
+    content.overrides.set(
+      `${env}/flow-18515.json`,
+      JSON.stringify([
+        {
+          ...STEPS_18515[0],
+          script:
+            "const h = document.querySelector('h1'); const b = document.getElementById('save-zq8'); window.__ran = !!(h && b);",
+        },
+        STEPS_18515[1],
+      ]),
+    );
+    try {
+      const run = await caseOn("/crm/app.html", {
+        message: "the 'Create a lead' workflow doesn't open when I click it",
+        title: "Why “Create a lead” may not open",
+      });
+      clean(run);
+      assert.ok(run.candidates.includes("SCR-08"), run.candidates.join(" "));
+      assert.match(
+        run.text,
+        /: element lookup 2 of 2 \(an element ID\) matches no element in the page's top frame now/,
+      );
+      assert.ok(
+        /lookup 2 of 2/.test(run.rowsSeen.join("\n")) &&
+          !/lookup 1 of 2/.test(run.rowsSeen.join("\n")),
+        "the heading lookup finds a visible element",
+      );
+      assert.ok(!run.text.includes("save-zq8"), "the selector is not shown");
+    } finally {
+      content.overrides.clear();
+    }
+  });
+});
+
 describe("SE flow WP15, 4.x: requests", () => {
   it("a bare how-to makes no content request", async () => {
     await assertBareHowTo(harness(), opener("/crm/app.html"));
