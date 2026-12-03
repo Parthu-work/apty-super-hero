@@ -83,6 +83,10 @@ import {
 } from "../probes/page-4x.js";
 import { pageFacts5xOnTab } from "../probes/page-5x.js";
 import {
+  type SalesforceFrame,
+  salesforceFrameOnTab,
+} from "../probes/salesforce-frame.js";
+import {
   type ScriptLookups,
   scriptLookupsOnTab,
 } from "../probes/script-lookups.js";
@@ -783,6 +787,10 @@ export interface ResponderSources {
     runContext: unknown,
     request: WorldReadRequest,
   ) => Promise<WorldReads | undefined>;
+  /** SCR-22/5x: the state of the page's `iframe#aptyFrame`. */
+  salesforceFrameOf?: (
+    runContext: unknown,
+  ) => Promise<SalesforceFrame | undefined>;
   /** A-10: another application's list file, read with the case's pinned context; undefined when it cannot be. */
   otherListOf?: (
     runContext: unknown,
@@ -829,6 +837,7 @@ const DEFAULT_SOURCES: ResponderSources = {
     scriptLookupsOnTab(tabOf(runContext), refs),
   worldReadsOf: (runContext, request) =>
     worldReadsOnTab(tabOf(runContext), request),
+  salesforceFrameOf: (runContext) => salesforceFrameOnTab(tabOf(runContext)),
   kbMatchesOf: (input, options) => localKbMatches(input, undefined, options),
   askDaptyOf: async (version, question, signal) => {
     const state = await loadOrgPolicy();
@@ -1540,6 +1549,13 @@ async function runCaseRoute(
             ? {
                 readWorld: (request: WorldReadRequest) =>
                   sources.worldReadsOf?.(runContext, request) ??
+                  Promise.resolve(undefined),
+              }
+            : {}),
+          ...(sources.salesforceFrameOf
+            ? {
+                readSalesforceFrame: () =>
+                  sources.salesforceFrameOf?.(runContext) ??
                   Promise.resolve(undefined),
               }
             : {}),

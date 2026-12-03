@@ -35,6 +35,7 @@ import {
   MAX_CASE_LOOKUPS,
 } from "../probes/script-lookups.js";
 import type { WorldReadRequest } from "../probes/world-reads.js";
+import { userSessionRows } from "./user-session-5x.js";
 import { worldReadRequest, worldReadRows } from "./world-reads.js";
 
 const CARD_PAGE_ID = "1496842241";
@@ -715,4 +716,22 @@ export const applicationScripts5x: CheckGroupPack<
         false,
       ),
     ]),
+};
+
+/** SCR-22/5x: the inputs of the Workday or Salesforce user session. */
+export const userSession5x: CheckGroupPack<
+  GroupInputBase & { page?: PageFacts5x }
+> = {
+  id: "user-session-5x",
+  version: "5.x",
+  groups: ["Scripts"],
+  files: (version: AptyVersion) => (version === "5.x" ? ["app-data.json"] : []),
+  run: (input) =>
+    collect(
+      "5.x",
+      userSessionRows(input.evidence, input.page).map((row) => ({
+        ...row,
+        cardPageId: CARD_PAGE_ID,
+      })),
+    ),
 };

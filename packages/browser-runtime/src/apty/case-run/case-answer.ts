@@ -29,6 +29,7 @@ import type {
 import type { PageFacts5x } from "../diagnosis/workflow-5x.js";
 import { workflow5x } from "../diagnosis/workflow-5x.js";
 import type { Page4xRead, Page4xRequest } from "../probes/page-4x.js";
+import type { SalesforceFrame } from "../probes/salesforce-frame.js";
 import type { ScriptLookups } from "../probes/script-lookups.js";
 import type { WorldReadRequest, WorldReads } from "../probes/world-reads.js";
 import {
@@ -36,7 +37,12 @@ import {
   scriptLookupRefs,
   scripts5x,
   scriptWorldReadRequest,
+  userSession5x,
 } from "../scripts/scripts-group.js";
+import {
+  userSessionReads,
+  wantsSalesforceFrame,
+} from "../scripts/user-session-5x.js";
 import {
   flowIdOf,
   GROUPS_4X,
@@ -258,6 +264,8 @@ export interface CaseRun5xSources {
   readLookups?(refs: SelectorRef[]): Promise<ScriptLookups | undefined>;
   /** SCR-09: looks for the scripts' window paths and storage keys on the tab's top frame. */
   readWorld?(request: WorldReadRequest): Promise<WorldReads | undefined>;
+  /** SCR-22/5x: reads the state of the page's `iframe#aptyFrame`. */
+  readSalesforceFrame?(): Promise<SalesforceFrame | undefined>;
 }
 
 /** The 5.x case: the check pack's result beside the WP8 rows it does not hold. */
@@ -283,6 +291,7 @@ export async function runCase5x(
       workflow5x as CaseGroup<unknown>,
       scripts5x as CaseGroup<unknown>,
       applicationScripts5x as CaseGroup<unknown>,
+      userSession5x as CaseGroup<unknown>,
       publish5x as CaseGroup<unknown>,
       otherApplications5x as CaseGroup<unknown>,
     ],
@@ -313,18 +322,26 @@ export async function runCase5x(
         : undefined,
     pageOf: async (evidence) => {
       const refs = scriptLookupRefs("5.x", evidence);
-      const world = scriptWorldReadRequest("5.x", evidence);
-      const [lookups, worldReads] = await Promise.all([
+      const scripts = scriptWorldReadRequest("5.x", evidence);
+      const world = {
+        ...scripts,
+        main: [...scripts.main, ...userSessionReads(evidence)],
+      };
+      const [lookups, worldReads, salesforceFrame] = await Promise.all([
         refs.length > 0
           ? sources.readLookups?.(refs).catch(() => undefined)
           : undefined,
         world.isolated.length + world.main.length > 0
           ? sources.readWorld?.(world).catch(() => undefined)
           : undefined,
+        wantsSalesforceFrame(evidence)
+          ? sources.readSalesforceFrame?.().catch(() => undefined)
+          : undefined,
       ]);
       return {
         ...(lookups ? { lookups } : {}),
         ...(worldReads ? { worldReads } : {}),
+        ...(salesforceFrame ? { salesforceFrame } : {}),
         ...(sources.pageUrl ? { url: sources.pageUrl } : {}),
         ...(sources.mode ? { mode: sources.mode } : {}),
         ...(widgetHidden !== undefined ? { widgetHidden } : {}),

@@ -14,12 +14,15 @@ export interface WorldRead {
    * (`readWindowPath`, window-ipc-handles.service.ts:41-46@3f3adba), which
    * calls a function it meets. `windowVar4x`: 4.x
    * `window.var.js` (window.var.js:5-14@bbb4cbc), which the rule sees only
-   * when truthy. `segment4x`: 4.x `getValueFromWindowObject`
+   * when truthy. `text5x`: the `path5x` walk, present only when the value
+   * is text (the Workday session's inputs, SCR-22/5x). `segment4x`: 4.x
+   * `getValueFromWindowObject`
    * (localstorage.helper.ts:33-58@bbb4cbc, AUDIT-CORRECTIONS D6.8).
    * `localStorage` / `sessionStorage`: `getItem(path)`.
    */
   kind:
     | "path5x"
+    | "text5x"
     | "windowVar4x"
     | "segment4x"
     | "localStorage"
@@ -64,7 +67,7 @@ export function worldReadsInPage(
   };
   const top = (): unknown => window.top;
 
-  const path5x = (path: string): Presence => {
+  const path5x = (path: string, text: boolean): Presence => {
     let cur: unknown = window;
     for (const part of path.split(".")) {
       if (typeof cur === "function")
@@ -74,7 +77,8 @@ export function worldReadsInPage(
       if (cur === GETTER) return { state: "unread", why: "getter" };
     }
     if (typeof cur === "function") return { state: "unread", why: "function" };
-    return cur === undefined ? { state: "absent" } : { state: "present" };
+    const found = text ? typeof cur === "string" : cur !== undefined;
+    return found ? { state: "present" } : { state: "absent" };
   };
 
   const windowVar4x = (path: string): Presence => {
@@ -117,7 +121,8 @@ export function worldReadsInPage(
     try {
       switch (read.kind) {
         case "path5x":
-          return path5x(read.path);
+        case "text5x":
+          return path5x(read.path, read.kind === "text5x");
         case "windowVar4x":
           return windowVar4x(read.path);
         case "segment4x":

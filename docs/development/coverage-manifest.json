@@ -6801,7 +6801,7 @@
       "decidedBy": "F+P",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCR-22"],
       "ranges": [
         {
           "repo": "apty-dap",

@@ -14,6 +14,7 @@ import {
   mirrorFile,
   type SymptomId,
 } from "@apty/agent-core";
+import type { SalesforceFrame } from "../probes/salesforce-frame.js";
 import type { ScriptLookups } from "../probes/script-lookups.js";
 import type { WorldReads } from "../probes/world-reads.js";
 import {
@@ -57,6 +58,8 @@ export interface PageFacts5x {
   lookups?: ScriptLookups;
   /** SCR-09: each window path and storage key's presence. */
   worldReads?: WorldReads;
+  /** SCR-22/5x: the page's `iframe#aptyFrame` (Salesforce user session). */
+  salesforceFrame?: SalesforceFrame;
 }
 
 interface Workflow5xInput extends GroupInputBase {

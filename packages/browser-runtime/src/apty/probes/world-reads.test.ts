@@ -39,6 +39,18 @@ describe("worldReadsInPage (SCR-09)", () => {
     expect(pageCode).not.toHaveBeenCalled();
   });
 
+  it("SCR-22/5x text5x: the path5x walk, and only text counts", () => {
+    win.app = { tenant: "acme-zq8", count: 3, nested: { language: "en_US" } };
+    expect(
+      read([
+        { kind: "text5x", path: "app.tenant" },
+        { kind: "text5x", path: "app.nested.language" },
+        { kind: "text5x", path: "app.count" },
+        { kind: "text5x", path: "app.none" },
+      ]),
+    ).toEqual(["present", "present", "absent", "absent"]);
+  });
+
   it("4.x window.var.js: only a truthy value counts, and a falsy step restarts at window.top", () => {
     win.count = 0;
     win.flag = true;

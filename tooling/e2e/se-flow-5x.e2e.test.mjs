@@ -390,6 +390,43 @@ describe("SE flow WP15, 5.x: Block B-2b world reads in the browser", () => {
   });
 });
 
+describe("SE flow WP15, 5.x: Block B-2b user session in the browser", () => {
+  it("SCR-22/5x: a Workday page without window.workday, and a Salesforce environment with user profile off and no aptyFrame, leave the session empty", async () => {
+    const appData = JSON.parse(files["app-data.json"]);
+    const caseAs = async (code) => {
+      content.overrides.set(
+        `${app}/app-data.json`,
+        JSON.stringify({ ...appData, code }),
+      );
+      const run = await caseOn("/app.html", {
+        message: "My workflow 'Take a tour' is not visible in the widget",
+        title: "Why “Take a tour” may not be visible",
+      });
+      clean(run);
+      return run;
+    };
+    try {
+      const workday = await caseAs("WORKDAY");
+      assert.ok(workday.issues.includes("SCR-22"), workday.issues.join(" "));
+      assert.match(
+        workday.text,
+        /The player reads window\.workday\.tenant and window\.workday\.language from the page for the Workday user session and needs both as text\. Here window\.workday\.tenant and window\.workday\.language are missing or not text\./,
+      );
+      const salesforce = await caseAs("SALESFORCE");
+      assert.ok(
+        salesforce.issues.includes("SCR-22"),
+        salesforce.issues.join(" "),
+      );
+      assert.match(
+        salesforce.text,
+        /The player reads the Salesforce user session from the page's iframe#aptyFrame\. There is none, and user profile is off for "UAT", so the player does not add one\./,
+      );
+    } finally {
+      content.overrides.clear();
+    }
+  });
+});
+
 describe("SE flow WP15, 5.x: Block B-2 scripts in the browser", () => {
   it("SCR-07/5x, SCR-15/5x: in Extension mode a load script's window write is lost; a domConfig function that does not parse breaks every lookup", async () => {
     const local = site.origin.replace("127.0.0.1", "localhost");

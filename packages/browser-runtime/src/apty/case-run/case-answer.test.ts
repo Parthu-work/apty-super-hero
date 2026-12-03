@@ -213,6 +213,44 @@ describe("several applications match the page (A-10)", () => {
     expect(result.issues.map((c) => c.ruleId)).toContain("SCR-09");
   });
 
+  it("SCR-22/5x: for a Salesforce application the case reads the page's aptyFrame, and for Workday the tenant and language", async () => {
+    const run = async (code: string, sources: object) =>
+      runCase5x(["S-LIST"], undefined, checked, {
+        load: async (names) =>
+          ({
+            connection: { ok: true },
+            observedNames: [],
+            files: names.includes("app-data.json")
+              ? {
+                  "app-data.json": ok("app-data.json", {
+                    code,
+                    environments: [],
+                  }),
+                }
+              : {},
+          }) as ClientEvidence,
+        pageUrl: PAGE,
+        now: 0,
+        ...sources,
+      });
+    const readSalesforceFrame = vi.fn(async () => "notUserData" as const);
+    const salesforce = await run("SALESFORCE", { readSalesforceFrame });
+    expect(readSalesforceFrame).toHaveBeenCalledOnce();
+    expect(salesforce.issues.map((c) => c.ruleId)).toContain("SCR-22");
+
+    const readWorld = vi.fn(async () => ({}));
+    const workday = await run("WORKDAY", { readWorld, readSalesforceFrame });
+    expect(readWorld).toHaveBeenCalledWith({
+      isolated: [],
+      main: [
+        { kind: "text5x", path: "workday.tenant" },
+        { kind: "text5x", path: "workday.language" },
+      ],
+    });
+    expect(readSalesforceFrame).toHaveBeenCalledOnce();
+    expect(workday.issues.map((c) => c.ruleId)).not.toContain("SCR-22");
+  });
+
   it("4.x: the case reads the second application's flow.json once and names the cause", async () => {
     const files = {
       "app-urls.json": ok("app-urls.json", [

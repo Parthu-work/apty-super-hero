@@ -6,7 +6,9 @@ import {
   scripts4x,
   scripts5x,
   scriptWorldReadRequest,
+  userSession5x,
 } from "./scripts-group";
+import { userSessionReads, wantsSalesforceFrame } from "./user-session-5x";
 
 const evidence = (...files: LoadedFile[]): ClientEvidence => ({
   connection: { ok: true },
@@ -820,5 +822,109 @@ describe("the Scripts group: Block B-2b world reads (SCR-09)", () => {
         { kind: "path5x", path: "crmRegion" },
       ],
     });
+  });
+});
+
+describe("the Scripts group: Block B-2b user session (SCR-22/5x)", () => {
+  const ENV = "0e000000-0000-7000-8000-000000000002";
+  const appData = (code: string, enableUserProfile = false) => ({
+    ...evidence({
+      name: "app-data.json",
+      status: "ok",
+      json: {
+        code,
+        environments: [{ id: ENV, name: "UAT", enableUserProfile }],
+      },
+    }),
+    envId: `env-${ENV}`,
+  });
+  const rows22 = (files: ClientEvidence, page?: Record<string, unknown>) =>
+    userSession5x
+      .run({ evidence: files, symptoms: ["S-LIST"], page, now: 0 } as never)
+      .rows.filter((r) => r.ruleId === "SCR-22")
+      .map((r) => [r.status, r.label, r.reason ?? ""]);
+  const tenant = "main\u0000text5x\u0000workday.tenant";
+  const language = "main\u0000text5x\u0000workday.language";
+
+  it("asks for app-data.json, and the page only for a Workday or Salesforce application", () => {
+    expect(userSession5x.files("5.x", "S-LIST")).toEqual(["app-data.json"]);
+    expect(userSession5x.files("4.x", "S-LIST")).toEqual([]);
+    expect(userSessionReads(appData("WORKDAY"))).toEqual([
+      { kind: "text5x", path: "workday.tenant" },
+      { kind: "text5x", path: "workday.language" },
+    ]);
+    expect(userSessionReads(appData("SALESFORCE"))).toEqual([]);
+    expect(wantsSalesforceFrame(appData("SALESFORCE"))).toBe(true);
+    expect(wantsSalesforceFrame(appData("GENERIC"))).toBe(false);
+    expect(rows22(appData("GENERIC"), { salesforceFrame: "none" })).toEqual([]);
+  });
+
+  it("SCR-22/5x Workday: the tenant or language not text fails; both set passes; unread is ?; no page read, no row", () => {
+    const files = appData("WORKDAY");
+    expect(rows22(files)).toEqual([]);
+    const [fail] = rows22(files, {
+      worldReads: {
+        [tenant]: { state: "present" },
+        [language]: { state: "absent" },
+      },
+    });
+    expect(fail?.slice(0, 2)).toEqual([
+      "fail",
+      "Workday user session: window.workday.language is not text on this page",
+    ]);
+    expect(fail?.[2]).toMatch(
+      /stays empty on this page until the page reloads/,
+    );
+    expect(
+      rows22(files, {
+        worldReads: {
+          [tenant]: { state: "unread", why: "getter" },
+          [language]: { state: "present" },
+        },
+      }).map((r) => r[0]),
+    ).toEqual(["unknown"]);
+    expect(
+      rows22(files, {
+        worldReads: {
+          [tenant]: { state: "present" },
+          [language]: { state: "present" },
+        },
+      }).map((r) => r.slice(0, 2)),
+    ).toEqual([
+      [
+        "pass",
+        "Workday user session: the tenant and language the player reads are set",
+      ],
+    ]);
+  });
+
+  it("SCR-22/5x Salesforce: no aptyFrame fails when user profile is off and is ? when on or the environment is unknown", () => {
+    const [off] = rows22(appData("SALESFORCE"), { salesforceFrame: "none" });
+    expect(off?.slice(0, 2)).toEqual([
+      "fail",
+      'Salesforce user session: user profile is off for "UAT" and the page has no aptyFrame',
+    ]);
+    expect(off?.[2]).toMatch(
+      /^The player reads the Salesforce user session from the page's iframe#aptyFrame\. There is none, and user profile is off for "UAT", so the player does not add one\. The player's Salesforce user session is then empty/,
+    );
+    expect(
+      rows22(appData("SALESFORCE", true), { salesforceFrame: "none" }).map(
+        (r) => r[0],
+      ),
+    ).toEqual(["unknown"]);
+    const { envId: _, ...noEnv } = appData("SALESFORCE");
+    expect(rows22(noEnv, { salesforceFrame: "none" }).map((r) => r[0])).toEqual(
+      ["unknown"],
+    );
+  });
+
+  it("SCR-22/5x Salesforce: the frame's state decides the row", () => {
+    const state = (salesforceFrame: string) =>
+      rows22(appData("SALESFORCE"), { salesforceFrame }).map((r) => r[0]);
+    expect(state("ok")).toEqual(["pass"]);
+    expect(state("loading")).toEqual(["unknown"]);
+    expect(state("unreadable")).toEqual(["fail"]);
+    expect(state("noData")).toEqual(["fail"]);
+    expect(state("notUserData")).toEqual(["fail"]);
   });
 });
