@@ -80,7 +80,10 @@ const isElementKind = (kind: ContentKind): kind is ElementKind =>
   ELEMENT_KINDS.has(kind);
 
 /** The selector field each identification type reads (5.x files; the picker's per `docs/development/des-engine.md`). */
-const ACTIVE: Record<string, { field: string; language: "css" | "xpath" }> = {
+export const ACTIVE: Record<
+  string,
+  { field: string; language: "css" | "xpath" }
+> = {
   ELEMENT_PICKER: { field: "pickedSelector", language: "css" },
   CSS: { field: "cssSelector", language: "css" },
   XPATH: { field: "xPath", language: "xpath" },
@@ -228,7 +231,7 @@ const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
  * Pseudo-classes only jQuery knows (`:contains`, `:eq`, `:visible`...): the
  * browser rejects them, so the check cannot say how the player runs them.
  */
-const JQUERY_ONLY =
+export const JQUERY_ONLY =
   /:(?:contains|eq|gt|lt|first|last|even|odd|visible|hidden|input|button|checkbox|radio|text|password|submit|reset|file|image|selected|header|animated|parent)(?![\w-])/;
 
 /** What the probe found where the player looks: the top document, or the frame depth the frame path names. */

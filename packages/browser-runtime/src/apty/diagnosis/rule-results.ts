@@ -6,13 +6,16 @@
  * call.
  */
 import { rules as engine, type RegexOutcome } from "@apty/agent-core";
+import { tabElementProbeOf } from "../element-probe.js";
 import {
   type PageInputFacts,
   type PageInputRequest,
   readPageInputsInPage,
 } from "../probes/page-inputs.js";
 import { type RegexRunner, regexRunner } from "../regex/runner.js";
+import type { Probe } from "./element-not-found.js";
 import { fileOf, playerVersionOf, text } from "./pack-kit.js";
+import { ruleElementStates } from "./rule-elements.js";
 import { keptRows } from "./schema-causes.js";
 import type { ClientEvidence } from "./types.js";
 
@@ -61,8 +64,7 @@ function inputsFrom(facts: PageInputFacts): engine.RuleInputs {
       ...(facts.storageBlocked
         ? { localStorage: blocked, sessionStorage: blocked }
         : {}),
-      element:
-        "an element condition is decided by the selector check, not this one",
+      element: "the rule's element is not in its element pool",
     },
   };
 }
@@ -74,7 +76,8 @@ export async function withRuleResults(
   {
     readPage = readTab,
     regex = regexRunner(),
-  }: { readPage?: ReadPage; regex?: RegexRunner } = {},
+    probe = tabElementProbeOf({ tabId }),
+  }: { readPage?: ReadPage; regex?: RegexRunner; probe?: Probe } = {},
 ): Promise<ClientEvidence> {
   const ruleFile = fileOf(evidence, "rule.json");
   if (
@@ -103,7 +106,10 @@ export async function withRuleResults(
         });
   // With no value from the page at all, the rows stay as "decided in the browser".
   if (!facts) return evidence;
-  const inputs = inputsFrom(facts);
+  const inputs = {
+    ...inputsFrom(facts),
+    elements: await ruleElementStates(rows, probe),
+  };
   const outcomes = new Map<string, RegexOutcome>();
   for (const { pattern, input } of engine.regexPairsOf(toEvaluate, inputs)) {
     const key = `${pattern}\u0000${input}`;

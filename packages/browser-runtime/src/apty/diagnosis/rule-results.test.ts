@@ -6,6 +6,7 @@ import { diagnoseContentNotVisible } from "./content-not-visible";
 import { capture, evidenceFrom } from "./diagnosis-test-utils";
 import { withRuleResults } from "./rule-results";
 import { decidingText } from "./rule-rows";
+import { startStepOf } from "./steps-5x";
 import { diagnoseWidgetNotVisible } from "./widget-not-visible";
 
 const PAGE = "https://crm.example.com/leads/42";
@@ -264,6 +265,101 @@ describe("segment and visibility rows decided on the page (SE flow WP5)", () => 
     );
     expect(rows.join(" ")).not.toContain("secretFlag");
     expect(rows.join(" ")).not.toContain("return window");
+  });
+
+  describe("element conditions, decided by the selector probe (A-4)", () => {
+    const ENTRY_RULE = "0d0d0d0d-0000-7000-8000-000000000001";
+    const elementRule = (field: string) => ({
+      id: ENTRY_RULE,
+      name: "Save button visible",
+      definition: {
+        type: "condition",
+        operator: "eq",
+        left: { kind: "var", source: "element", key: `el1.${field}` },
+        right: { kind: "literal", value: true },
+      },
+      summary: null,
+      ruleContextPool: {
+        elementPool: {
+          el1: { identificationType: "CSS", cssSelector: "#save" },
+        },
+      },
+      createdAt: "2026-10-01T00:00:00Z",
+      updatedAt: "2026-10-01T00:00:00Z",
+      createdBy: "a",
+      updatedBy: "a",
+    });
+    const frame = (matchCount: number, rendered: boolean) => ({
+      depth: 0,
+      sameOriginAsTop: true,
+      answered: true,
+      test: {
+        invalid: false,
+        matchCount,
+        renderedCount: rendered ? matchCount : 0,
+        brokenHostIndex: null,
+        shadowMatches: 0,
+        chosen: matchCount > 0 ? { rendered, inViewport: true } : null,
+      },
+    });
+    const run = async (field: string, matchCount: number, rendered = true) => {
+      const files = capture();
+      files["rule.json"] = [elementRule(field)];
+      const targets: unknown[] = [];
+      const evidence = await withRuleResults(evidenceFrom(files), 7, PAGE, {
+        readPage: async () => facts({}),
+        regex: runner(),
+        probe: async (target) => {
+          targets.push(target);
+          return { ok: true, frames: [frame(matchCount, rendered)] };
+        },
+      });
+      return { evidence, targets };
+    };
+
+    it("decides `visible` and `exists` from one unambiguous match", async () => {
+      const shown = await run("visible", 1, true);
+      expect(shown.targets).toEqual([
+        { language: "css", selector: "#save", shadowRoots: [] },
+      ]);
+      expect(shown.evidence.ruleEval?.results[ENTRY_RULE]).toBe(true);
+      const hidden = await run("visible", 1, false);
+      expect(hidden.evidence.ruleEval?.results[ENTRY_RULE]).toBe(false);
+      expect(
+        (await run("exists", 1)).evidence.ruleEval?.results[ENTRY_RULE],
+      ).toBe(true);
+    });
+
+    it("leaves several matches, no match and the text '?', with the reason", async () => {
+      for (const [field, count, why] of [
+        ["visible", 2, "matches 2 elements"],
+        ["visible", 0, "matches nothing"],
+        ["text", 1, "text is not read"],
+      ] as const) {
+        const { evidence } = await run(field, count);
+        expect(evidence.ruleEval?.results[ENTRY_RULE]).toBe("unknown");
+        expect(
+          evidence.ruleEval ? decidingText(evidence.ruleEval, ENTRY_RULE) : "",
+        ).toContain(why);
+      }
+    });
+
+    it("names the start step once the entry point's element rule is decided (W5-40)", async () => {
+      const { evidence } = await run("visible", 1, true);
+      const steps = [
+        { order: 1, stepType: "ATTACHED" },
+        {
+          order: 4,
+          stepType: "ATTACHED",
+          enableEntryPoint: true,
+          entryPointRuleId: ENTRY_RULE,
+        },
+      ];
+      expect(startStepOf(steps, evidence.ruleEval)).toMatchObject({
+        kind: "entry",
+        order: 4,
+      });
+    });
   });
 
   it("masks a value by the redaction mode before it reaches the row", async () => {

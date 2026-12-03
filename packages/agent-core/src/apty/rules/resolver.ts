@@ -170,7 +170,15 @@ export function resolveVariable(
       const entry = inputs.elements?.[key.slice(0, dot)];
       if (!entry) return unknown(reasonFor(source, inputs));
       if (!entry.known) return entry;
-      return known(getByPath(entry.value, key.slice(dot + 1)));
+      const field = key.slice(dot + 1);
+      if (
+        typeof entry.value === "object" &&
+        entry.value !== null &&
+        !Object.hasOwn(entry.value, field.split(".")[0] ?? field)
+      ) {
+        return unknown(`the element's ${field} is not read on the page`);
+      }
+      return known(getByPath(entry.value, field));
     }
     case "page":
     case "os":
