@@ -218,3 +218,33 @@ describe("withOtherApplications and the group (A-10)", () => {
     expect(readList).not.toHaveBeenCalled();
   });
 });
+
+describe("all three IDs given (WP15)", () => {
+  it("says page address matching was not checked, and reads no other list", async () => {
+    const readList = vi.fn();
+    const given = { ...evidence5x(["Other"]), files: {} };
+    for (const [pack, version, ruleId] of [
+      [otherApplications5x, "5.x", "CTX5-IDS"],
+      [otherApplications4x, "4.x", "CTX4-IDS"],
+    ] as const) {
+      const evidence = await withOtherApplications(
+        { ...given, idsGiven: { applicationId: "a", environmentId: "e" } },
+        { version, pageUrl: PAGE, query: "Take a tour", readList },
+      );
+      const out = run(
+        pack as typeof otherApplications5x,
+        evidence,
+        "Take a tour",
+      );
+      expect(out.rows).toEqual([
+        expect.objectContaining({
+          ruleId,
+          status: "unknown",
+          label: "Page address matching, because you gave the IDs",
+        }),
+      ]);
+      expect(out.causes).toEqual([]);
+    }
+    expect(readList).not.toHaveBeenCalled();
+  });
+});

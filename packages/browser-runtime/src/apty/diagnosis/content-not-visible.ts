@@ -993,12 +993,15 @@ export function diagnoseContentNotVisible(
       "filesRead",
       `${spec.file} read (${items.length} entries).`,
       { file: spec.file, count: items.length },
-      filesFor(kind).map((name) => {
-        const file = fileOf(evidence, name);
-        return `${name}: ${file.status}${file.httpStatus ? ` (HTTP ${file.httpStatus})` : ""}`;
-      }),
+      filesFor(kind)
+        .filter((name) => !(evidence.idsGiven && name === "app-urls.json"))
+        .map((name) => {
+          const file = fileOf(evidence, name);
+          return `${name}: ${file.status}${file.httpStatus ? ` (HTTP ${file.httpStatus})` : ""}`;
+        }),
     ),
-    environmentGate(evidence),
+    // WP15: with all three IDs given, app-urls.json is not read.
+    ...(evidence.idsGiven ? [] : [environmentGate(evidence)]),
   ];
   // SE flow WP8: what stops the 5.x player from starting at all.
   const load = loadGroup5x(evidence);

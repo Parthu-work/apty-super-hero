@@ -114,6 +114,10 @@ export async function runCase(
         items.map((li) => li.getAttribute("data-rule-id")),
       ),
     text: await card.innerText(),
+    // The not-checked rows sit in a closed <details>, which innerText skips.
+    notChecked: await card
+      .locator('[data-testid="case-result"] details li')
+      .evaluateAll((items) => items.map((li) => li.textContent ?? "")),
     ran: await page.evaluate(() => window.__ran),
   };
   if (!keep) {

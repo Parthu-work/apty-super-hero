@@ -1044,6 +1044,32 @@ Each test below fails with its source file stashed and passes with it
 - `apty-cdn-source.test.ts` "asks the host again for a file the case
   already read, only when the source is fresh".
 
+### D-3 (WP15) part 3: all three IDs given (owner decision, 2026-12-03)
+
+Each test below fails with the source stashed (`case-replay.ts`,
+`case-intake.ts`, `apty-content.ts`, `types.ts`, `apty-files.ts`,
+`widget-not-visible.ts`, `widget-not-visible-4x.ts`, `lookup.ts`,
+`content-not-visible.ts`, `workflow-5x.ts`, `other-applications.ts`,
+`en.json`/`zh.json`) and passes with it:
+- `apty-files.test.ts` "does not ask for app-urls.json, and says which IDs
+  the checks use";
+- `apty-content.test.ts` "marks the case as pinned from all three IDs only
+  when all three are given (WP15)";
+- `responder.test.ts` "5.x, all three IDs given…" and "4.x, all three IDs
+  given…" (no page address rows, one not-checked row);
+- `widget-not-visible.test.ts` and `widget-not-visible-4x.test.ts` "reads no
+  app-urls.json and matches no address…";
+- `lookup.test.ts` "names the given environment when all three IDs were
+  given…";
+- `other-applications.test.ts` "says page address matching was not
+  checked, and reads no other list";
+- `case-intake.test.ts` (new) "reads app-data.json of the pinned context…"
+  and "with all three IDs in the message, the intake never resolves the
+  context from the page's address" (with `case-intake.ts` alone stashed);
+- E2E `se-flow-5x` and `se-flow-4x` "WP15: all three IDs given…": with
+  `case-intake.ts` alone stashed and the runtime rebuilt, each case reads
+  `/tenant-…/app-urls.json` once; with it, none.
+
 ## 4. Owner decisions as answered (2026-11-28)
 
 Every default in master §5 and AUDIT-CORRECTIONS §E, with:
@@ -1098,6 +1124,18 @@ Every default in master §5 and AUDIT-CORRECTIONS §E, with:
   test reaches the real ai-service; `ask-dapty.e2e` asserts the built-in
   request (URL and body) with no policy. `ORG_POLICY.md`, `PRIVACY.md` and
   `se-flow-design.md` §9 updated.
+
+**Owner decisions, 2026-12-03 (D-3 questions):**
+- 4.x A-10: the second application's list may take two requests, its
+  `flow.json` and its own `content-config.json` (the version stamp the
+  4.x player puts on its files). The A-10 limit is "one list file plus its
+  version stamp". `se-flow-4x` asserts exactly those two paths.
+- A case pinned with all three IDs (tenant, application, environment) does
+  not request `app-urls.json`. The environment-match rows and A-10 are
+  dropped, and the card lists "Not checked: Page address matching, because
+  you gave the IDs" (`CTX5-IDS` for W5-03, `CTX4-IDS` for P4-06). WP15
+  asserts "no app-urls.json when all three IDs are given" for 5.x and 4.x.
+- A-5 for 4.x is finished before WP14 (see its section).
 
 ## 5. Facts found changed
 
@@ -1314,17 +1352,6 @@ Phase 1 completion (A-2, the owner's title rule):
   Client record or a capture has no root calls, so from those LD5-03 does
   not check the strings file and a theme outside `theme.json` stays "?".
 
-- D-3 (WP15), 5.x: "no app-urls.json when all three IDs are given" is not
-  met. The 5.x check reads `app-urls.json` for the environment-match rows
-  and A-10 (`CTX5-W5-03`) on every case, pinned or not. The matrix does not
-  assert it; it is a question for the owner (drop those rows for a pinned
-  case, or keep the read).
-- D-3 (WP15), 4.x A-10: the second application's list is one list read,
-  but two requests. The 4.x replay also reads that application's own
-  `content-config.json`, because the player puts each application's
-  publish timestamps on its files (`?timestamp=`). `se-flow-4x` asserts
-  exactly those two paths. Whether the one-request limit should count the
-  timestamps file is a question for the owner.
 - D-3 (WP15), 4.x S-LAUNCH: the start-step element is not checked on 4.x
   (A-5's 4.x partial), so the matrix asserts only the clean-case items
   there.
@@ -1712,8 +1739,10 @@ A-6 `99ad86a`, A-7 `751e5be`, A-8 `2a2986d`, A-9 `0ccb5dc`
 **D-3 part 1 (5.x matrix and its findings)** is the commit after A-1b
 `a79c4bc`: `tooling/e2e/se-flow-5x.e2e.test.mjs` and four fixes, see
 "D-3 (WP15) part 1" below. D-3 part 2 (the 4.x matrix and the shared
-kit) follows it. **Exact next step: the core of D-2 (WP14)**: the security
-review of page readers and fetch paths, and abort on close.
+kit) follows it, then D-3 part 3 (all three IDs given, the owner's
+2026-12-03 decisions). **Exact next step: A-5 for 4.x** (the owner put it
+before WP14), **then the core of D-2 (WP14)**: the security review of page
+readers and fetch paths, and abort on close.
 
 **Earlier next step (done for 5.x): D-3 (WP15) with a case for every Block A item, then the
 core of D-2 (WP14)** (completion prompt §4a step 3). For A-10 WP15 needs
@@ -1835,3 +1864,45 @@ cases and assertions unchanged.
 Results: `se-flow-5x` 10/10, `se-flow-4x` 9/9. The 4.x matrix found no new
 defect; see §7 for the 4.x A-10 timestamps request and the 4.x A-5
 partial.
+
+### D-3 (WP15) part 3: all three IDs given (Phase 1 completion session)
+
+Owner decision (§4, 2026-12-03): a case pinned with the tenant, application
+and environment requests no `app-urls.json`. The page's address then picks
+nothing, so the rows that compare it are dropped and one row says what was
+not checked.
+- The pin records whether all three IDs were given (`pinContext(…,
+  {idsGiven})`, from the intake and from `resolve_apty_context`), because
+  `idsFrom.environment` is "given" with the environment alone too.
+- The pinned reader leaves `app-urls.json` out of the files it asks for and
+  hands the checks `idsGiven: {applicationId, environmentId}`.
+- 5.x widget (WNV-00, WNV-02), content (the environment gate), workflow
+  (LD5-W5-77) and 4.x widget (W4X-00, W4X-02) drop their address rows. The
+  4.x widget still decides its audience (W4X-05) for the given environment.
+- A-10 (`other-applications.ts`) reads no other list and gives one
+  not-checked row: "Page address matching, because you gave the IDs"
+  (`CTX5-IDS` / `CTX4-IDS`, added to W5-03 / P4-06 in the manifest).
+- The lookup for "which environment" answers with the given environment
+  (`lookup.message.environmentGiven`, en and zh).
+
+The E2E found one more read the unit tests did not: `pageUserOf` (the
+page's user for the User history and audience rows) resolved the context
+from the page's address with `resolveContext({})`, both in the intake
+before the pin and in `pageFacts5xOnTab` after it. It now uses the context
+given to it, else the pinned one, like `readUserFile`. The intake resolves
+the named IDs before it looks up the page's user and pins after, as before.
+
+`se-flow-5x` and `se-flow-4x` each add "WP15: all three IDs given…": the
+IDs in the SE's message, no request ends in `/app-urls.json`, and the
+card's not-checked list holds the new row. The kit's `runCase` returns
+`notChecked` (the labels in the closed `<details>`, which `innerText`
+skips). Fail-then-pass: §3 "D-3 (WP15) part 3".
+
+E2E on a rebuilt `dist-e2e`:
+- `se-flow-5x` 11/11, `se-flow-4x` 10/10, `visibility-check` 16/16;
+- `intake` 3/3, `live-checklist` 1/1, `cases` 3/3, `lookup` 3/3;
+- `ask-dapty` 9/9, `dapty-cdn` 5/5, `replay-4x` 4/4, `replay-source` 4/4;
+- `rule-eval` 2/2, `request-limits` 6/6, `four-x-evidence` 2/2;
+- `case-host` 1/1, `card-to-check` 2/2.
+
+No existing assertion changed.

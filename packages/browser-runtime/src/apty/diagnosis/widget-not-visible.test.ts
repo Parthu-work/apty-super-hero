@@ -805,3 +805,26 @@ describe("widget display per environment (WNV-07, AUDIT-CORRECTIONS A6 and F1)",
     expect(result.verdict.nextCheck).toBe("askPlayerVersion");
   });
 });
+
+describe("widget-not-visible with all three IDs given (WP15)", () => {
+  it("reads no app-urls.json and matches no address, and still decides the widget's audience for the given environment", () => {
+    const evidence = files();
+    delete evidence.files["app-urls.json"];
+    const result = diagnoseWidgetNotVisible(
+      {
+        ...evidence,
+        idsGiven: {
+          applicationId: "0a000000-0000-7000-8000-000000000001",
+          environmentId: "0e000000-0000-7000-8000-000000000002",
+        },
+      },
+      UAT_PAGE,
+    );
+
+    expect(result.gates.map((g) => g.ruleId)).not.toContain("WNV-00");
+    expect(result.gates.map((g) => g.ruleId)).not.toContain("WNV-02");
+    expect(gateOf(result, "widgetLimited")?.detail).toBe(
+      "The widget is shown only to the segments Sales team, New hires; the user must be in one of them.",
+    );
+  });
+});

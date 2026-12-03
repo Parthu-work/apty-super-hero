@@ -27,6 +27,7 @@ import {
 import {
   caseReplay,
   pinnedContext,
+  pinnedFromIds,
   pinnedPlayerRelease,
   replayResourceSource,
 } from "../replay/case-replay.js";
@@ -84,7 +85,9 @@ export interface AptyFilesReaders {
    */
   replay?: (
     runContext: unknown,
-  ) => { source: ReplaySource; context: AptyContentContext } | undefined;
+  ) =>
+    | { source: ReplaySource; context: AptyContentContext; idsGiven?: boolean }
+    | undefined;
   /** The Apty content calls the tab's page network capture saw (KB-RAG K15). */
   capture?: (tabId: number) => CapturedAptyCalls | undefined;
   /**
@@ -346,14 +349,18 @@ export function createAptyFiles(readers: AptyFilesReaders) {
     }
     const pinned = readers.replay?.(runContext);
     if (pinned) {
+      // All three IDs given: the player's address match is not asked (WP15).
+      const asked = pinned.idsGiven
+        ? names.filter((name) => name !== "app-urls.json")
+        : names;
       const fromReplay = await loadEvidenceFrom(
         replayResourceSource(
           pinned.source,
           pinned.context,
-          names,
+          asked,
           fresh === undefined ? {} : { fresh },
         ),
-        names,
+        asked,
       ).catch(() => undefined);
       if (fromReplay?.connection.ok) {
         servedBy.set(servedKey(runContext), "replay");
@@ -361,6 +368,16 @@ export function createAptyFiles(readers: AptyFilesReaders) {
           ...fromReplay,
           fromCdn: true,
           fromReplay: true,
+          ...(pinned.idsGiven &&
+          pinned.context.applicationId &&
+          pinned.context.environmentId
+            ? {
+                idsGiven: {
+                  applicationId: pinned.context.applicationId,
+                  environmentId: pinned.context.environmentId,
+                },
+              }
+            : {}),
           replayVersion: pinned.context.version,
           ...(pinned.context.playerRelease
             ? { playerRelease: pinned.context.playerRelease.release }
@@ -479,6 +496,7 @@ export const DEFAULT_APTY_FILES_READERS: AptyFilesReaders = {
       ? {
           source: caseReplay(conversationId, tabOf(runContext)).source,
           context,
+          ...(pinnedFromIds(conversationId) ? { idsGiven: true } : {}),
         }
       : undefined;
   },

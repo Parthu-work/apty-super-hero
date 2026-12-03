@@ -216,6 +216,25 @@ describe("SE flow WP15, 4.x: Block A in the browser", () => {
       0,
     );
   });
+  it("WP15: all three IDs given, no app-urls.json and the page address is not checked", async () => {
+    const run = await caseOn("/crm/app.html", {
+      message: `My workflow 'Close a deal' is not visible in the widget, tenant ${TENANT} application ${APP} environment ${ENV}`,
+      title: "Why “Close a deal” may not be visible",
+    });
+    clean(run);
+    assert.deepEqual(
+      run.requests.filter((r) => r.path.endsWith("/app-urls.json")),
+      [],
+      "no app-urls.json when all three IDs are given",
+    );
+    assert.ok(
+      run.notChecked.includes(
+        "Page address matching, because you gave the IDs",
+      ),
+      run.notChecked.join(" | "),
+    );
+    assert.match(run.text, /hideInWidget = true/);
+  });
 });
 
 describe("SE flow WP15, 4.x: requests", () => {

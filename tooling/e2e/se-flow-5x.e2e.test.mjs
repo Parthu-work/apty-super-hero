@@ -237,6 +237,25 @@ describe("SE flow WP15, 5.x: Block A in the browser", () => {
       0,
     );
   });
+  it("WP15: all three IDs given, no app-urls.json and the page address is not checked", async () => {
+    const run = await caseOn("/app.html", {
+      message: `My workflow 'Take a tour' is not visible in the widget, tenant ${TENANT} application ${APP} environment ${ENV}`,
+      title: "Why “Take a tour” may not be visible",
+    });
+    clean(run);
+    assert.deepEqual(
+      run.requests.filter((r) => r.path.endsWith("/app-urls.json")),
+      [],
+      "no app-urls.json when all three IDs are given",
+    );
+    assert.ok(
+      run.notChecked.includes(
+        "Page address matching, because you gave the IDs",
+      ),
+      run.notChecked.join(" | "),
+    );
+    assert.match(run.text, /Hide from widget/);
+  });
 });
 
 describe("SE flow WP15, 5.x: requests", () => {

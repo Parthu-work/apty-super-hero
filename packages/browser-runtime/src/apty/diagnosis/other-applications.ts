@@ -161,11 +161,31 @@ export async function withOtherApplications(
 
 const appLabel = (id: string) => `application ${short(id)}`;
 
+/**
+ * WP15 (owner decision, 2026-12-03): with all three IDs given, app-urls.json
+ * is not read, so neither the environment the page's address picks nor
+ * the other applications it matches are checked.
+ */
+function idsGivenRow(version: AptyVersion): Finding {
+  return {
+    ruleId: version === "5.x" ? "CTX5-IDS" : "CTX4-IDS",
+    condition: version === "5.x" ? "W5-03" : "P4-06",
+    group: "Context",
+    label: "Page address matching, because you gave the IDs",
+    status: "unknown",
+    reason:
+      "You gave the tenant, application and environment, so the checks use them and do not read app-urls.json: which application and environment the player picks for this page's address is not checked.",
+    evidence: ["app-urls.json: not read (IDs given)"],
+    subject: "ids-given",
+  };
+}
+
 function findings(
   version: AptyVersion,
   evidence: ClientEvidence,
   query: string | undefined,
 ): Finding[] {
+  if (evidence.idsGiven) return [idsGivenRow(version)];
   const other = evidence.otherApplications;
   if (!other) return [];
   const [first, second] = other.matching as [AppMatch, AppMatch];

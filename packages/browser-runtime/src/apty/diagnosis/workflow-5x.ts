@@ -96,12 +96,15 @@ function loadFindings(input: Workflow5xInput): Finding[] {
       reason:
         "Any service that fails to start (rules, themes, segments, restriction, locale, permalink) stops the widget with no visible error.",
     },
-    {
+  );
+  // WP15: with all three IDs given, the page's address is not matched.
+  if (!input.evidence.idsGiven) {
+    out.push({
       ...row("LD5-W5-77", "W5-77", "Load", "regex"),
       label: "Environment URLs are never matched as regular expressions in 5.x",
       status: "info",
-    },
-  );
+    });
+  }
   return out;
 }
 

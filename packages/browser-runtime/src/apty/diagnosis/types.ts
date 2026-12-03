@@ -117,6 +117,12 @@ export interface ClientEvidence {
   fromCdn?: boolean;
   /** Fetched by the Agent for the IDs pinned for the case (replay), not for what the page shows. */
   fromReplay?: boolean;
+  /**
+   * The SE gave the tenant, application and environment (WP15, owner
+   * decision 2026-12-03): app-urls.json is not read and the page's address
+   * is not matched.
+   */
+  idsGiven?: { applicationId: string; environmentId: string };
   /** The Apty version of the context pinned for a replay. */
   replayVersion?: "4.x" | "5.x";
   /** The 5.x player's release (e.g. "5.4.1"), when the page or the SE gives it (WP17 C-1). */

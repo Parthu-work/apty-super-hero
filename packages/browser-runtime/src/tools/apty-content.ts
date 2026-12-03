@@ -118,7 +118,13 @@ export const resolveAptyContextTool = tool({
       ...(release ? { playerRelease: release } : {}),
     });
     if (!resolved.ok) return resolved;
-    if (given) pinContext(run?.conversationId, resolved.context);
+    if (given) {
+      pinContext(run?.conversationId, resolved.context, {
+        idsGiven: Boolean(
+          input.tenantId && input.applicationId && input.environmentId,
+        ),
+      });
+    }
     return { ok: true, pinned: given, ...describe(resolved.context) };
   },
 });

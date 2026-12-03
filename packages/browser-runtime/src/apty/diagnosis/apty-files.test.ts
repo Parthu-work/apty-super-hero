@@ -539,6 +539,63 @@ describe("the release a pinned replay context carries (WP2 review)", () => {
   });
 });
 
+describe("a case pinned with all three IDs (WP15)", () => {
+  const context = {
+    version: "5.x" as const,
+    contentURL: "https://content.apty.ai",
+    tenantId: "0f000000-0000-7000-8000-000000000000",
+    applicationId: "0a000000-0000-7000-8000-000000000001",
+    environmentId: "0e000000-0000-7000-8000-000000000002",
+    idsFrom: { tenant: "given" as const, environment: "given" as const },
+  };
+  const pinnedReads = (idsGiven: boolean) => {
+    const fetchFile = vi.fn(async (_context: unknown, file: string) => ({
+      ok: true as const,
+      file,
+      path: `x/${file}`,
+      httpStatus: 200,
+      text: '[{"id":"x"}]',
+      json: [{ id: "x" }],
+      fetchedAt: 1,
+      fromCache: false,
+    }));
+    const source = {
+      resolveContext: vi.fn(),
+      listFiles: vi.fn(() => []),
+      fetchFile,
+      clear: vi.fn(),
+    };
+    const apty = createAptyFiles({
+      clientFiles: async () => silent,
+      replay: () => ({ source, context, ...(idsGiven ? { idsGiven } : {}) }),
+    });
+    return { apty, fetchFile };
+  };
+  const NAMES = ["app-urls.json", "workflow.json"];
+
+  it("does not ask for app-urls.json, and says which IDs the checks use", async () => {
+    const { apty, fetchFile } = pinnedReads(true);
+    const read = await apty.files({ tabId: 1 }, undefined, NAMES);
+    expect(fetchFile.mock.calls.map(([, file]) => file)).not.toContain(
+      "app-urls.json",
+    );
+    expect(read.files["workflow.json"]?.status).toBe("ok");
+    expect(read.idsGiven).toEqual({
+      applicationId: context.applicationId,
+      environmentId: context.environmentId,
+    });
+  });
+
+  it("still asks for it when the context was pinned from fewer IDs", async () => {
+    const { apty, fetchFile } = pinnedReads(false);
+    const read = await apty.files({ tabId: 1 }, undefined, NAMES);
+    expect(fetchFile.mock.calls.map(([, file]) => file)).toContain(
+      "app-urls.json",
+    );
+    expect(read.idsGiven).toBeUndefined();
+  });
+});
+
 describe("another application's list (A-10, A-10b)", () => {
   const context = {
     version: "5.x" as const,

@@ -3171,6 +3171,7 @@
       "environmentUnknown4x": "The 4.x content files do not name the environment.",
       "environmentNone": "The content files' path names no environment.",
       "environmentNotListed": "The environment in the content files' path is not in app-urls.json.",
+      "environmentGiven": "The checks use the environment you gave, {{env}}; app-urls.json is not read.",
       "itemNotFound": "No workflow named \"{{item}}\" is in {{file}}.",
       "segmentNotFound": "No segment named \"{{segment}}\" is in {{file}}.",
       "itemAmbiguous": "{{count}} workflows match \"{{item}}\".",

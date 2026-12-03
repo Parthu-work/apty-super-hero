@@ -3171,6 +3171,7 @@
       "environmentUnknown4x": "4.x 内容文件没有注明环境。",
       "environmentNone": "内容文件的路径中没有环境。",
       "environmentNotListed": "内容文件路径中的环境不在 app-urls.json 中。",
+      "environmentGiven": "检查使用您提供的环境 {{env}}；不读取 app-urls.json。",
       "itemNotFound": "{{file}} 中没有名为“{{item}}”的工作流。",
       "segmentNotFound": "{{file}} 中没有名为“{{segment}}”的分段。",
       "itemAmbiguous": "有 {{count}} 个工作流与“{{item}}”匹配。",

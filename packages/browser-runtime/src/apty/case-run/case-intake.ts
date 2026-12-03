@@ -5,6 +5,7 @@
  * checks may run (D-ASKFIRST).
  */
 import {
+  type AptyContentContext,
   type Intake,
   type IntakeIds,
   type SymptomId,
@@ -44,14 +45,20 @@ async function probeTab(tabId: number | undefined) {
 /**
  * 5.x: the user's ID as the page holds it where `app-data.json` says, or
  * absent when the player keeps its own Apty ID (which only the Client can
- * read). Unknown for 4.x and when the files cannot be read.
+ * read). Unknown for 4.x and when the files cannot be read. `app-data.json`
+ * is the case's: the `context` given, else the pinned one, else the one the
+ * page's address picks (WP15: no app-urls.json when the SE gave the IDs).
  */
 export async function pageUserOf(
   conversationId: string | undefined,
   tabId: number,
+  context?: AptyContentContext,
 ): Promise<PageUser> {
   const replay = caseReplay(conversationId, tabId);
-  const resolved = await replay.source.resolveContext({});
+  const known = context ?? pinnedContext(conversationId);
+  const resolved = known
+    ? { ok: true as const, context: known }
+    : await replay.source.resolveContext({});
   if (!resolved.ok || resolved.context.version !== "5.x") return undefined;
   const appData = await replay.source.fetchFile(
     resolved.context,
@@ -90,40 +97,51 @@ export async function caseIntake(request: CaseIntakeRequest): Promise<Intake> {
     ...(given ? { given } : {}),
   };
   let intake = intakeFor(base);
+  if (!intake.ready) return intake;
+
+  // The page's user is looked up in the named context's app-data.json, so
+  // named IDs are resolved first; they do not change with the page's user.
+  const { userId, ...contentIds } = givenIdsOf(intake) ?? {};
+  let named: AptyContentContext | undefined;
+  if (
+    contentIds.tenantId ||
+    contentIds.applicationId ||
+    contentIds.environmentId
+  ) {
+    const resolved = await caseReplay(
+      conversationId,
+      tabId,
+    ).source.resolveContext(contentIds);
+    if (!resolved.ok) {
+      return { ...intake, problem: resolved.detail, ready: false };
+    }
+    named = resolved.context;
+  }
+
   const userField = intake.fields.find((field) => field.field === "userId");
   if (
-    intake.ready &&
     userField &&
     !userField.value &&
     tabId !== undefined &&
     page?.ok &&
     intake.groups.some((group) => USER_GROUPS.has(group))
   ) {
-    const pageUser = await pageUserOf(conversationId, tabId).catch(
+    const pageUser = await pageUserOf(conversationId, tabId, named).catch(
       () => undefined,
     );
     intake = intakeFor({ ...base, ...(pageUser ? { pageUser } : {}) });
+    if (!intake.ready) return intake;
   }
-  if (!intake.ready) return intake;
 
-  const ids = givenIdsOf(intake);
-  if (ids) {
-    const { userId, ...contentIds } = ids;
-    if (userId) pinUser(conversationId, userId);
-    if (
-      contentIds.tenantId ||
-      contentIds.applicationId ||
-      contentIds.environmentId
-    ) {
-      const resolved = await caseReplay(
-        conversationId,
-        tabId,
-      ).source.resolveContext(contentIds);
-      if (!resolved.ok) {
-        return { ...intake, problem: resolved.detail, ready: false };
-      }
-      pinContext(conversationId, resolved.context);
-    }
+  if (userId) pinUser(conversationId, userId);
+  if (named) {
+    pinContext(conversationId, named, {
+      idsGiven: Boolean(
+        contentIds.tenantId &&
+          contentIds.applicationId &&
+          contentIds.environmentId,
+      ),
+    });
   }
   const pinnedTenant = pinnedContext(conversationId)?.tenantId;
   if (pageTenant && pinnedTenant && pinnedTenant !== pageTenant) {

@@ -988,8 +988,11 @@ export function diagnoseWidgetNotVisible(
   }
   if (looks4x(evidence)) return diagnoseWidgetNotVisible4x(evidence, pageUrl);
 
+  // WP15: with all three IDs given, app-urls.json is not read and the
+  // page's address picks nothing.
+  const given = evidence.idsGiven;
   const appUrls = fileOf(evidence, "app-urls.json");
-  if (appUrls.status === "empty") {
+  if (!given && appUrls.status === "empty") {
     const cause: Cause = {
       ruleId: "WNV-01",
       cardPageId: CARD_APP_URLS,
@@ -1021,7 +1024,7 @@ export function diagnoseWidgetNotVisible(
       },
     );
   }
-  if (appUrls.status !== "ok") {
+  if (!given && appUrls.status !== "ok") {
     const problem = FILE_PROBLEMS[appUrls.status];
     const data = gate(
       "data",
@@ -1039,26 +1042,29 @@ export function diagnoseWidgetNotVisible(
     });
   }
 
-  const gates: GateResult[] = [
-    gate(
-      "data",
-      "pass",
-      "WNV-00",
-      "filesRead",
-      `app-urls.json read (${records(appUrls.json).length} application(s)).`,
-      { file: "app-urls.json", count: records(appUrls.json).length },
-      WIDGET_FILES.map((name) => {
-        const file = fileOf(evidence, name);
-        return `${name}: ${file.status}${file.httpStatus ? ` (HTTP ${file.httpStatus})` : ""}`;
-      }),
-    ),
-  ];
+  const gates: GateResult[] = given
+    ? []
+    : [
+        gate(
+          "data",
+          "pass",
+          "WNV-00",
+          "filesRead",
+          `app-urls.json read (${records(appUrls.json).length} application(s)).`,
+          { file: "app-urls.json", count: records(appUrls.json).length },
+          WIDGET_FILES.map((name) => {
+            const file = fileOf(evidence, name);
+            return `${name}: ${file.status}${file.httpStatus ? ` (HTTP ${file.httpStatus})` : ""}`;
+          }),
+        ),
+      ];
   const causes: Cause[] = [];
   const nexts: NextCheck[] = [];
   let matchedEnvId: string | undefined;
   let matchedEnvName: string | undefined;
 
-  if (isWebPage(pageUrl)) {
+  // With IDs given, the environment is the one the files were read for.
+  if (!given && isWebPage(pageUrl)) {
     gates.push(
       gate(
         "page",
@@ -1074,7 +1080,7 @@ export function diagnoseWidgetNotVisible(
     gates.push(...env.gates);
     causes.push(...env.causes);
     if (env.next) nexts.push(env.next);
-  } else {
+  } else if (!given) {
     gates.push(
       gate(
         "page",

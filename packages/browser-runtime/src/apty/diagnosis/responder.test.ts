@@ -1755,6 +1755,65 @@ describe("the case's files as the browser reads them (D-3 findings)", () => {
     expect(result.caseRun?.issues.map((c) => c.ruleId)).toContain("CTX5-W5-03");
   });
 
+  it.each([
+    [
+      "5.x",
+      "content-5x",
+      {
+        applicationId: "0a000000-0000-7000-8000-000000000001",
+        environmentId: "0e000000-0000-7000-8000-000000000002",
+      },
+      "My workflow 'Take a tour' is not visible in the widget",
+      ["CNV-01", "LD5-W5-77", "CTX5-W5-03"],
+    ],
+    [
+      "4.x",
+      "content-4x",
+      { applicationId: "301", environmentId: "1" },
+      "My workflow 'Close a deal' is not visible in the widget",
+      ["W4X-00", "W4X-02", "LD4-P4-06", "CTX4-P4-06"],
+    ],
+  ] as const)("%s, all three IDs given: no page address rows, one not-checked row (WP15)", async (version, set, ids, message, dropped) => {
+    const all = capture(set);
+    const filesOf = vi.fn(
+      async (_run: unknown, _id: unknown, names: readonly string[]) => ({
+        ...evidenceFrom(
+          Object.fromEntries(
+            names.flatMap((n) =>
+              n in all && n !== "app-urls.json" ? [[n, all[n]]] : [],
+            ),
+          ) as never,
+        ),
+        envId:
+          version === "5.x" ? `env-${ids.environmentId}` : ids.environmentId,
+        fromCdn: true,
+        fromReplay: true,
+        replayVersion: version,
+        idsGiven: ids,
+      }),
+    );
+    const respond = createDiagnosisResponder({
+      filesOf,
+      pageUrlOf: async () => PAGE,
+      intakeOf: async () => ({
+        ...ready,
+        fields: [{ field: "version", value: version, from: "given" }],
+      }),
+    });
+    const answer = await respond(message, {
+      runContext: { conversationId: `d3-ids-${version}`, tabId: 3 },
+    });
+    if (!isLocalAnswer(answer)) throw new Error("expected a local answer");
+    const result = ((await answer.final) ?? answer).result as DiagnosisResult;
+    const rows = result.caseRun?.rows ?? [];
+    expect(
+      rows.filter((r) => (dropped as readonly string[]).includes(r.ruleId)),
+    ).toEqual([]);
+    expect(result.caseRun?.notChecked).toContain(
+      "Page address matching, because you gave the IDs",
+    );
+  });
+
   it("Re-check reads the pass's files fresh, and a read later in the pass from the case's cache", async () => {
     const filesOf = readsOf(capture() as Record<string, unknown>);
     const respond = createDiagnosisResponder({

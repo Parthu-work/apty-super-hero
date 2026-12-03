@@ -36,6 +36,8 @@ interface CaseReplay {
   userId?: string;
   /** The page tenant the SE agreed to check another tenant from. */
   tenantConfirmedFor?: string;
+  /** The SE gave the tenant, application and environment: the page's address picks nothing (WP15). */
+  idsGiven?: boolean;
 }
 
 const UNSCOPED = "__unscoped__";
@@ -137,8 +139,16 @@ export function caseReplay(
 export function pinContext(
   conversationId: string | undefined,
   context: AptyContentContext,
+  { idsGiven = false }: { idsGiven?: boolean } = {},
 ): void {
-  caseReplay(conversationId).pinned = context;
+  const entry = caseReplay(conversationId);
+  entry.pinned = context;
+  entry.idsGiven = idsGiven;
+}
+
+/** Whether the pinned context came from all three IDs the SE gave. */
+export function pinnedFromIds(conversationId: string | undefined): boolean {
+  return cases.get(conversationId ?? UNSCOPED)?.idsGiven === true;
 }
 
 export function pinnedContext(

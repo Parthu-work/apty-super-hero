@@ -360,3 +360,24 @@ describe("routing by player version", () => {
     expect(result.verdict.status).not.toBe("out_of_scope");
   });
 });
+
+describe("4.x widget with all three IDs given (WP15)", () => {
+  it("reads no app-urls.json and matches no address, and decides the widget for the given environment", () => {
+    const evidence = files4x();
+    delete evidence.files["app-urls.json"];
+    const result = diagnoseWidgetNotVisible4x(
+      { ...evidence, idsGiven: { applicationId: "301", environmentId: "1" } },
+      "https://elsewhere.example.org/",
+    );
+
+    expect(
+      result.gates.filter(
+        (g) => g.ruleId === "W4X-00" || g.ruleId === "W4X-02",
+      ),
+    ).toEqual([]);
+    expect(result.gates.find((g) => g.ruleId === "W4X-05")).toMatchObject({
+      status: "pass",
+      detail: "The widget is shown to every user of FIXTURE CRM: Production.",
+    });
+  });
+});

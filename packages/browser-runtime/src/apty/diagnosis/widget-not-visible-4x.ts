@@ -10,6 +10,7 @@ import {
   FILE_PROBLEMS,
   fileOf,
   fileParams,
+  isRec,
   jsonOf,
   makeGate,
   type Rec,
@@ -263,6 +264,28 @@ export function diagnoseWidgetNotVisible4x(
   evidence: ClientEvidence,
   pageUrl?: string,
 ): DiagnosisResult {
+  const given = evidence.idsGiven;
+  if (given) {
+    // WP15: with all three IDs given, app-urls.json is not read and the
+    // page's address picks nothing; the given environment is the one used.
+    const data = jsonOf(evidence, "app-data.json");
+    const app: Rec = isRec(data) ? data : { id: given.applicationId };
+    const environments = isRec(app.environments) ? app.environments : {};
+    const env = isRec(environments[given.environmentId])
+      ? (environments[given.environmentId] as Rec)
+      : {};
+    return audienceFor4x(
+      evidence,
+      [],
+      {
+        app,
+        envId: given.environmentId,
+        env,
+        label: labelOf(app, given.environmentId, env),
+      },
+      () => given.environmentId,
+    );
+  }
   const appUrls = fileOf(evidence, "app-urls.json");
   if (appUrls.status === "http_error" || appUrls.status === "failed") {
     // api/http.ts:249-284: a network error, a 404 body or (injected build) any
@@ -482,6 +505,22 @@ export function diagnoseWidgetNotVisible4x(
     ),
   );
 
+  return audienceFor4x(evidence, gates, chosen, (environments) =>
+    appDataEnvironment(environments, pageUrl, regexFlag, regex),
+  );
+}
+
+/**
+ * The player and widget settings for the environment the player uses:
+ * `envIdOf` names it in app-data.json (the player's own walk, or the
+ * environment the SE gave).
+ */
+function audienceFor4x(
+  evidence: ClientEvidence,
+  gates: GateResult[],
+  chosen: Environment4x,
+  envIdOf: (environments: Rec) => string,
+): DiagnosisResult {
   const causes: Cause[] = [];
   const appDataFile = fileOf(evidence, "app-data.json");
   const data = jsonOf(evidence, "app-data.json");
@@ -534,7 +573,7 @@ export function diagnoseWidgetNotVisible4x(
       );
     }
     const environments = (appData.environments ?? {}) as Rec;
-    const envId = appDataEnvironment(environments, pageUrl, regexFlag, regex);
+    const envId = envIdOf(environments);
     const env = environments[envId] as Rec | undefined;
     const envLabel = labelOf(chosen.app, envId, env ?? chosen.env);
     if (!env?.enablePlayer && pulseOnly(evidence, appData, env)) {

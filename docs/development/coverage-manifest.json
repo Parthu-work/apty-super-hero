@@ -4037,7 +4037,7 @@
       "decidedBy": "F+P",
       "group": "Load",
       "status": "verified",
-      "ruleIds": ["LD4-P4-06", "CTX4-P4-06"],
+      "ruleIds": ["LD4-P4-06", "CTX4-P4-06", "CTX4-IDS"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -6921,7 +6921,7 @@
       "decidedBy": "F+P",
       "group": "Load",
       "status": "verified",
-      "ruleIds": ["WNV-02", "WNV-03", "CTX5-W5-03"],
+      "ruleIds": ["WNV-02", "WNV-03", "CTX5-W5-03", "CTX5-IDS"],
       "ranges": [
         {
           "repo": "apty-dap",

@@ -12,10 +12,12 @@ const settings = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
   tabs: { onRemoved: { addListener() {} } },
 };
 
+import appUrls from "../apty/diagnosis/fixtures/content-5x/app-urls.json";
 import { queryEvidenceJson } from "../apty/evidence-json-query";
 import {
   forgetCase,
   pinnedContext,
+  pinnedFromIds,
   pinnedPlayerRelease,
   setReplaySourceFactoryForTests,
 } from "../apty/replay/case-replay";
@@ -98,6 +100,23 @@ describe("resolve_apty_context", () => {
       "0e000000-0000-7000-8000-000000000002",
     );
     expect(pinnedContext("case-2")).toBeUndefined();
+  });
+
+  it("marks the case as pinned from all three IDs only when all three are given (WP15)", async () => {
+    await call(resolveAptyContextTool, IDS);
+    expect(pinnedFromIds("case-1")).toBe(true);
+
+    files[`${T}/app-urls.json`] = appUrls;
+    try {
+      await call(resolveAptyContextTool, {
+        tenantId: IDS.tenantId,
+        environmentId: IDS.environmentId,
+      });
+    } finally {
+      delete files[`${T}/app-urls.json`];
+    }
+    expect(pinnedContext("case-1")?.applicationId).toBe(IDS.applicationId);
+    expect(pinnedFromIds("case-1")).toBe(false);
   });
 
   it("cannot point the Agent at a host the policy does not name", async () => {
