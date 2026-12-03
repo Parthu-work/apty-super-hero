@@ -203,7 +203,7 @@ async function runCase({ mode, withAskDapty = true }) {
   const checks = await card.evaluate((root) => {
     const clone = root.cloneNode(true);
     for (const el of clone.querySelectorAll(
-      '[data-testid="ask-dapty-guidance"], [data-testid="ask-dapty-row"], [aria-label="KB cards that match"]',
+      '[data-testid="ask-dapty-guidance"], [data-testid="ask-dapty-row"], [aria-label="KB cards that match"], [data-testid="kb-cards-unavailable"]',
     )) {
       el.remove();
     }
@@ -238,6 +238,7 @@ async function runCase({ mode, withAskDapty = true }) {
       .then((n) =>
         n ? card.getByTestId("ask-dapty-row").textContent() : undefined,
       ),
+    cardsUnavailable: await card.getByTestId("kb-cards-unavailable").count(),
     consoleErrors: [...panel.consoleErrors],
   };
   await panel.close();
@@ -318,6 +319,13 @@ describe("Ask Dapty beside a workflow case, against a fake ai-service", () => {
     for (const run of Object.values(runs)) {
       assert.equal(run.modelRequests, 0, `${run.mode}: no model request`);
       assert.deepEqual(run.consoleErrors, [], `${run.mode}: console errors`);
+    }
+  });
+
+  it("says the KB cards are unavailable where the gate is open and no pack is loaded (A-7)", () => {
+    assert.equal(runs.kb.cardsUnavailable, 0);
+    for (const run of [runs.giveUp, runs.error, runs.stall, runs.unset]) {
+      assert.equal(run.cardsUnavailable, 1, `${run.mode}: KB cards row`);
     }
   });
 

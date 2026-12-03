@@ -1419,6 +1419,20 @@ describe("the live checklist (SE flow WP7)", () => {
       expect(run.result.askDapty?.card).toBeUndefined();
     });
 
+    it("says the KB cards are unavailable when no KB pack is loaded (A-7)", async () => {
+      kbMatchesOf = vi.fn(async () => ({
+        kind: "no_pack",
+        version: "5.x",
+      })) as never;
+      for (const key of ["gaveUp", "unset"]) {
+        const run = await runWith(OUTCOMES[key] as AskDaptyOutcome);
+        expect(run.result.askDapty?.card).toBeUndefined();
+        expect(run.result.askDapty?.cardsUnavailable).toBe("no_pack");
+      }
+      const answered = await runWith(OUTCOMES.kb as AskDaptyOutcome);
+      expect(answered.result.askDapty?.cardsUnavailable).toBeUndefined();
+    });
+
     it("shows the guidance to the SE and keeps it out of the transcript", async () => {
       const { result, final, askDaptyOf } = await runWith(
         OUTCOMES.kb as AskDaptyOutcome,

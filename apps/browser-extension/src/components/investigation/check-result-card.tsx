@@ -1120,6 +1120,14 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
         {result.askDapty && (
           <AskDaptyGuidancePanel askDapty={result.askDapty} />
         )}
+        {result.askDapty?.cardsUnavailable === "no_pack" && (
+          <p
+            className="text-xs text-muted-foreground"
+            data-testid="kb-cards-unavailable"
+          >
+            {t("checkPack.kbCardsNoPack")}
+          </p>
+        )}
         {result.askDapty?.card && (
           <KbMatchesCard
             embedded

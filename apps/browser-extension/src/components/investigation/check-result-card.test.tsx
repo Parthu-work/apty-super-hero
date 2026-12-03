@@ -169,6 +169,25 @@ describe("CheckResultCard", () => {
       expect(card).toHaveTextContent("FIXTURE workflow does not start");
     });
 
+    it("says the KB cards are unavailable, and how to load a pack, when none is loaded (A-7)", () => {
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...nothingFound(),
+            askDapty: {
+              kind: "gave_up",
+              label: "Ask Dapty asked: gave up",
+              cardsGateOpen: true,
+              cardsUnavailable: "no_pack",
+            },
+          })}
+        />,
+      );
+      expect(screen.getByTestId("kb-cards-unavailable")).toHaveTextContent(
+        "KB cards unavailable: no KB pack is loaded. To load one, open Settings, Knowledge base",
+      );
+    });
+
     it("keeps the card and names the outcome when Ask Dapty gave up", () => {
       const plain = nothingFound();
       render(

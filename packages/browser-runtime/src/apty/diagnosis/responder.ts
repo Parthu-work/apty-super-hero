@@ -1208,9 +1208,10 @@ export function createDiagnosisResponder(
           : tabVersion === "4.x" || tabVersion === "5.x"
             ? tabVersion
             : undefined;
-      const card = dapty.cardsGateOpen
+      const looked = dapty.cardsGateOpen
         ? await caseCard(input, version, sources, policy)
         : undefined;
+      const card = looked && "result" in looked ? looked : undefined;
       rememberCaseAskDapty(conversationOf(runContext) ?? "", {
         kind: dapty.kind,
         // Kept masked; Ask AI sends it only where KB text may go (D-SEC1).
@@ -1224,7 +1225,13 @@ export function createDiagnosisResponder(
           : {}),
         hasCard: card !== undefined,
       });
-      return { askDapty: card ? { ...dapty, card } : dapty };
+      return {
+        askDapty: card
+          ? { ...dapty, card }
+          : looked
+            ? { ...dapty, cardsUnavailable: "no_pack" }
+            : dapty,
+      };
     };
     const checks = (push: (row: ChecklistRow) => void = () => {}) =>
       intake
@@ -1326,13 +1333,14 @@ async function caseCard(
   version: AptyVersion | undefined,
   sources: ResponderSources,
   policy: ReturnType<typeof currentValuePolicy>,
-): Promise<AskDaptySummary["card"]> {
+): Promise<AskDaptySummary["card"] | { noPack: true }> {
   const outcome = await sources
     .kbMatchesOf?.(input, {
       modelAvailable: sources.modelAvailable?.() ?? false,
       version: version ?? "unknown",
     })
     .catch(() => undefined);
+  if (outcome?.kind === "no_pack") return { noPack: true };
   if (outcome?.kind !== "answer" && outcome?.kind !== "unknown_setting") {
     return undefined;
   }

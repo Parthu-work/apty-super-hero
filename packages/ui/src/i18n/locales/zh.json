@@ -2821,6 +2821,7 @@
     },
     "filesFromCdn": "内容文件读取自 Apty 内容 CDN，因为 Apty Client 不报告其调用。",
     "askDaptyGuidanceKb": "Ask Dapty 指导 · 知识库",
+    "kbCardsNoPack": "KB 卡片不可用：未加载 KB 包。要加载，请打开“设置”中的“知识库”，导入 KB 负责人共享的 .kbpack.json 文件。",
     "askDaptyGuidanceWeb": "Ask Dapty 指导 · 可能包含网络结果",
     "titleDapty": "Ask Dapty 聊天检查",
     "daptySource": {

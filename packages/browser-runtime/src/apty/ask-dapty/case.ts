@@ -40,6 +40,8 @@ export interface AskDaptySummary {
   cardsGateOpen: boolean;
   /** The KB card matching the SE's question, looked up only with the gate open. */
   card?: { query: string; result: KbToolResult };
+  /** A-7: the gate was open but no KB pack is loaded, so no card could answer. */
+  cardsUnavailable?: "no_pack";
 }
 
 /** "Nothing found": the checks finished with no cause in the data, or no data. */
