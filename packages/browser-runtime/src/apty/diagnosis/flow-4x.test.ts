@@ -944,6 +944,60 @@ describe("4.x flow groups: launch and steps (WP9)", () => {
     ).toContain("at step 2");
   });
 
+  it("D-34: with broken-workflow recovery a missing step still ends the run, with the broken-step card instead of the error", () => {
+    const setSteps = (f: Files) => {
+      f["flow-18515.json"] = STEPS();
+    };
+    const page = { ...basePage, elements: { "1": "present", "2": "absent" } };
+    const failReason = (out: GroupOutput) =>
+      out.rows.find((r) => r.ruleId === "FL4-F4-32" && r.status === "fail")
+        ?.reason;
+    const off = run("Create a lead", ["S-STEP"], setSteps, page as PageFacts4x);
+    expect(row(off, "FL4-D-34")).toBeUndefined();
+    const on = run(
+      "Create a lead",
+      ["S-STEP"],
+      (f) => {
+        setSteps(f);
+        flag(f, "brokenWorkflowRecovery", true);
+      },
+      page as PageFacts4x,
+    );
+    expect(row(on, "FL4-D-34")?.reason).toMatch(
+      /still ends the run\. The player shows no "WorkFlow Error" message and sends no flow error/,
+    );
+    expect(failReason(on)).toMatch(
+      /the run ends and, with broken-workflow recovery on, the player shows its broken-step card instead of "WorkFlow Error"/,
+    );
+    expect(failReason(off)).toMatch(/the player shows "WorkFlow Error"\.$/);
+  });
+
+  it("D-35: a run is not resumed after the browser closes only with the flag, the flow's setting and Extension mode", () => {
+    const reason = (
+      flagOn: boolean,
+      field: boolean,
+      mode: PageFacts4x["mode"],
+    ) =>
+      row(
+        run(
+          "Create a lead",
+          ["S-STEP"],
+          (f) => {
+            if (flagOn) flag(f, "endWorkflowOnBrowserClose", true);
+            flowOf(f, 18515).endWorkflowOnBrowserClose = field;
+          },
+          { ...basePage, mode },
+        ),
+        "FL4-F4-82",
+      )?.reason;
+    expect(reason(true, true, "extension")).toMatch(
+      /closing the browser's last tab marks it removed/,
+    );
+    expect(reason(true, false, "extension")).toBeUndefined();
+    expect(reason(false, true, "extension")).toBeUndefined();
+    expect(reason(true, true, "injected")).toBeUndefined();
+  });
+
   it("lists the files per symptom, the steps file once the flow is known", () => {
     expect(flow4x.files("4.x", "S-LIST")).toContain("tags.json");
     expect(flow4x.files("4.x", "S-STEP", { itemId: "18515" })).toEqual(

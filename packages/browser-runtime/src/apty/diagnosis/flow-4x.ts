@@ -976,6 +976,20 @@ const CSS_PARITY =
   "The player finds CSS elements with its closed selection library (extension-core `getIdentifiedElement`, element-identification.helpers.ts:110-121), which this page probe does not run (AUDIT-CORRECTIONS D6.3, O-3)";
 
 /** F4-32 / F4-71 for a CSS step: the page's `querySelector` answer, a candidate only (D6.3). */
+/**
+ * What a required step not found does (D-34, corrected per AUDIT D5):
+ * checkForStepFailure still ends the run whatever the flag
+ * (play-flow.effects.ts:319-341@bbb4cbc); with broken-workflow recovery the
+ * error modal is hidden (error-modal.component.tsx:63) and the broken-step
+ * card shows instead (broken-step-widget.component.tsx:308).
+ */
+function missingStepEnd(ctx: Ctx, would = false): string {
+  const show = would ? "would show" : "shows";
+  return flagOn(ctx.flags, "brokenWorkflowRecovery")
+    ? `after the wait time the run ends and, with broken-workflow recovery on, the player ${show} its broken-step card instead of "WorkFlow Error"`
+    : `after the wait time the player ${show} "WorkFlow Error"`;
+}
+
 function cssElementRow(
   ctx: Ctx,
   step: Rec,
@@ -1019,7 +1033,7 @@ function cssElementRow(
       reason: `${where}: the page's CSS lookup finds nothing for ${selector}. ${CSS_PARITY}, so this is likely but not certain: ${
         step.optional
           ? "the step is optional, so the player would skip it."
-          : 'the step is required, so after the wait time the player would show "WorkFlow Error".'
+          : `the step is required, so ${missingStepEnd(ctx, true)}.`
       }`,
       fix: "In 4.x Studio, re-select the step's element on this page, publish and reload.",
     };
@@ -1187,6 +1201,15 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
       : {};
     return Number(custom.workflowWaitTime) || 15;
   })();
+  if (flagOn(ctx.flags, "brokenWorkflowRecovery")) {
+    out.push({
+      ...st("D-34", ctx.id),
+      label: "Broken-workflow recovery is on",
+      status: "info",
+      reason:
+        'A required step not found still ends the run. The player shows no "WorkFlow Error" message and sends no flow error; its broken-step card shows only when the run fails before a step\'s balloon is shown.',
+    });
+  }
   if (ctx.input.symptoms.includes("S-STEP")) {
     out.push({
       ...st("F4-38", ctx.id),
@@ -1263,7 +1286,7 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
             source: "page",
             reason: step.optional
               ? `${label(i)}: its element (${kind} ${selector}) is not on this page; the step is optional, so the player skips it.`
-              : `${label(i)}: its element (${kind} ${selector}) is not on this page; the step is required, so after the wait time the player shows "WorkFlow Error".`,
+              : `${label(i)}: its element (${kind} ${selector}) is not on this page; the step is required, so ${missingStepEnd(ctx)}.`,
             fix: "In 4.x Studio, re-select the step's element on this page, publish and reload.",
             evidence: [`${kind}: ${selector}`],
           });
@@ -1413,11 +1436,14 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
           : "Saved run: not read",
     status: run ? "info" : "unknown",
     source: "page",
-    ...(flagOn(ctx.flags, "endWorkflowOnBrowserClose") ||
-    ctx.flow.endWorkflowOnBrowserClose
+    // D-35: the flag AND the flow's field, in Extension mode only
+    // (play-flow.effects.ts:667-691, index.tsx:342-344@bbb4cbc).
+    ...(flagOn(ctx.flags, "endWorkflowOnBrowserClose") &&
+    ctx.flow.endWorkflowOnBrowserClose === true &&
+    ctx.input.page.mode !== "injected"
       ? {
           reason:
-            "With end-workflow-on-browser-close, a run is not resumed in a new browser session.",
+            "With end-workflow-on-browser-close (the flag and the flow's setting, Extension mode only), a run resumes only while the Client's record of it is not marked removed; closing the browser's last tab marks it removed, so a new browser session starts over.",
         }
       : {}),
   });

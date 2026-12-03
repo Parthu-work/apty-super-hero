@@ -326,23 +326,23 @@ Phase 1. 2026-12-03: 4.x A-10 may make two requests; no `app-urls.json`
 when all three IDs are given; A-5 for 4.x before WP14.
 
 **Coverage:** 218 Phase 1 conditions, every cited range hash-matched
-(`npm run audit:apty-coverage`). 162 have `ruleIds`; 56 do not yet
-(Block B: C-6, C-7, C-10, C-14 to C-18, D-02 to D-10, D-13 to D-15,
-D-17 to D-27, D-29 to D-35, D-37 to D-39, and 15 SCR rows).
+(`npm run audit:apty-coverage`). 172 have `ruleIds`; 46 do not yet
+(Block B: C-6, C-7, C-18, D-02 to D-10, D-13, D-14, D-17 to D-27,
+D-29 to D-31, D-37 to D-39, and 15 SCR rows).
 
 | WP | State | Commit | Missing |
 |---|---|---|---|
 | WP0 Baseline | Done | `5f8fdaa` | — |
 | A1 + A2 Host gate on every path; fetch time and byte limits, abort (audit A15: first) | Done | `bd40106`, completed in WP14 (`2d4ef33`) | — |
-| WP1 Drift (WNV-07, version-gated) and coverage manifest | Done | `fe59fa4`, `6687141` | 52 conditions without `ruleIds` (Block B; `audit:apty-coverage` prints the count) |
-| WP2 Version adapters, probes, player-version reader (WP17 C-1) | Done | `7364feb`, `88d2bf3`, `7eb4589`, `5a727fe` | The 5.x release in Extension mode is asked through `resolve_apty_context playerVersion` when the widget check needs it; the dev-mode read is C-16 (Block B). Probes read the top frame only (A12 "every frame") |
+| WP1 Drift (WNV-07, version-gated) and coverage manifest | Done | `fe59fa4`, `6687141` | 46 conditions without `ruleIds` (Block B; `audit:apty-coverage` prints the count) |
+| WP2 Version adapters, probes, player-version reader (WP17 C-1) | Done | `7364feb`, `88d2bf3`, `7eb4589`, `5a727fe` | The 5.x release in Extension mode is asked through `resolve_apty_context playerVersion` when the widget check needs it; the dev-mode User Id is read before the SE is asked (C-16). Probes read the top frame only (A12 "every frame") |
 | WP3 Remove the Client dependency | Done | `90aee68` | No code path contacts the Apty Client unless the policy's `aptyClientRecord` is `optional` |
 | WP4 Schema-drop mirrors (workflow files) | Done | `a9cf994` | Inner shapes (a step's element, CTAs, screenshot) are not mirrored (PHASE-1-REVIEW §7) |
 | WP5 Rule and segment evaluation, world parity | Done | `29f23c6`, `fbd9737`; A-3 `9957859`, A-4 `55cc994`; A-3/A-4 for 4.x (each rule's inputs decided) | 4.x rule truth is the closed `ruleEvaluator`'s (AUDIT D6.7), so the visibility, auto-trigger and decision rule rows stay "?" and name each input: constant custom scripts and top-frame XPath elements decided, CSS elements likely (D6.3), framed and picked elements, window variables (D6.8, SCR-09) and inactivity timers open. A 4.x rule has no URL input (`rules-engine.types.ts:93-100@bbb4cbc`) |
 | WP6 Symptom router and intake (workflow symptoms) | Done | `975dcd9`, `ba15953`, `1b0b619`; A-1 `e5733df`, A-1b `a79c4bc`, A-2 `5b6c1c7`; A-1 send gate (union fallback, no key needed) | Dev-mode User ID read is C-16 (Block B) |
 | WP7 Live checklist | Done | `5f7c010`, `9089f78` | — (the case's abort reaches every fetch and Ask Dapty since WP14) |
 | WP8 5.x workflow check groups | Done | `841c49a`, `dbda972`, `64da9aa`, `a52f986`, `be59857`, `cfe28d8`, `d605d57`, `8cc1199`, `5283a23`, `5853aad`; A-5 `49a3747` | 5.x C-6, C-7, C-10, C-17, C-18 (Block B-3); ST5-07 container score (Block C) |
-| WP9 4.x flow check groups | Done | `5467d0a`; A-5 4.x `e7e3170` | 4.x D-02 to D-39 (D-32 and D-33 done) and feature-flag rows (Block B-4). The Frames rows run inside `flow-4x.ts` (the separate `frames4x` pack was removed as unreached in WP14) |
+| WP9 4.x flow check groups | Done | `5467d0a`; A-5 4.x `e7e3170` | 4.x D-02 to D-39 (D-15, D-32 to D-35 done) and feature-flag rows (Block B-4). The Frames rows run inside `flow-4x.ts` (the separate `frames4x` pack was removed as unreached in WP14) |
 | WP10 Case run | Done | `4233bdc`, `4158e07`, `2b17295` (copy for support); A-6 `99ad86a`, A-10 `fd56fe8`, A-10b `77ad8b5`; A-6 for 4.x (next check from the open rows) | — |
 | WP11 Ask Dapty and the cards gate | Done | `4e71d01`, `ef96442`, `8e6c4a9`, `0f6ac47`, `bdee0b5`, `5baeadd`; A-7 `751e5be`, A-9 `0ccb5dc` | — |
 | WP12 Ask AI anyway | Done | `73aaa2b`, `5eaded6` (security fixes), `b029283`, `a16384e` (text-only) | — |
@@ -350,7 +350,7 @@ D-17 to D-27, D-29 to D-35, D-37 to D-39, and 15 SCR rows).
 | WP14 Production readiness (Phase 1 code) | Done | `2d4ef33`, `cd10760`, `4746f5c` | Residuals listed in PHASE-1-REVIEW "D-2 (WP14)": a page Proxy or patched built-ins in the main world; page reads bounded, not abortable; hostnames kept as PRIVACY.md lists |
 | WP15 End-to-end matrix (workflow symptoms) | Done for the built rows | `1522fe4` (5.x), `ae368f6` (4.x), `169c697` (all three IDs) | A case for each Block B row as it lands; the full E2E suite and preflight counts at hand-over (Block E) |
 | WP16 Customer scripts (workflow kinds) | Partial | `c02da84`, `a4f7f74`, `aa01b5e`, `642fbce` (D-01 / SCR-13 candidate), `6167193` (SCR-12), `f062916` (SCR-10) | SCR-06/4x, SCR-07/5x, SCR-08/4x, SCR-08/5x, SCR-09/4x, SCR-09/5x, SCR-11/4x, SCR-13/4x, SCR-14/5x, SCR-15/5x, SCR-16/4x, SCR-17/4x, SCR-20/4x, SCR-21/4x, SCR-22/5x (Block B-1, B-2) |
-| WP17 Platform rows (workflow scope) | Partial | `2b2a7f0`, `1319e6d`, `c0f02b7`; Block B launch group (C-14, C-15, D-32, D-33) | C-6, C-7, C-10, C-16, C-17, C-18 (Block B) |
+| WP17 Platform rows (workflow scope) | Partial | `2b2a7f0`, `1319e6d`, `c0f02b7`; Block B launch group (C-14, C-15, D-32, D-33) `bcbbffe`; C-10, C-16, C-17 | C-6, C-7, C-18 (Block B) |
 
 **Phase 1 completion (2026-12-03, owner's plan):** Block A done (A-1 to
 A-10, A-1b, A-10b, A-5 for 4.x); D-3 (WP15) parts 1 to 3 done; D-2 (WP14)

@@ -4,7 +4,7 @@
  * code; the load time is read in the extension's isolated world.
  */
 import { pageUserOf } from "../case-run/case-intake.js";
-import { presenceOnTab } from "./tab-page.js";
+import { presenceOnTab, tabAptyPage } from "./tab-page.js";
 
 function loadedAtInPage(): number {
   return performance.timeOrigin;
@@ -41,13 +41,14 @@ export async function pageFacts5xOnTab(
   conversationId: string | undefined,
   tabId: number | undefined,
 ): Promise<{
+  mode?: "extension" | "injected";
   loadedAt?: number;
   pageUser?: "found" | "absent";
   augmentation?: ReturnType<typeof augmentationKeysInPage>;
   widgetPresent?: boolean;
 }> {
   if (tabId === undefined) return {};
-  const [loaded, user, augmentation, presence] = await Promise.all([
+  const [loaded, user, augmentation, presence, probe] = await Promise.all([
     chrome.scripting
       .executeScript({ target: { tabId }, func: loadedAtInPage })
       .then(([first]) => first?.result as number | undefined)
@@ -67,14 +68,22 @@ export async function pageFacts5xOnTab(
       )
       .catch(() => undefined),
     presenceOnTab(tabId),
+    // The 5.x rows need the mode (W5-02, C-17: the storage frame is injected only).
+    tabAptyPage(tabId)
+      .probe()
+      .catch(() => undefined),
   ]);
+  const mode =
+    probe?.ok && probe.config.version === "5.x" ? probe.config.mode : undefined;
   return {
+    ...(mode ? { mode } : {}),
     ...(augmentation ? { augmentation } : {}),
     ...(presence ? { widgetPresent: presence.widgetHosts > 0 } : {}),
     ...(typeof loaded === "number" && loaded > 0
       ? { loadedAt: Math.round(loaded) }
       : {}),
-    ...(user === "absent"
+    // A dev-mode ID is the player's own, so the page still lacks the user's (C-16).
+    ...(user === "absent" || (typeof user === "object" && user.devMode)
       ? { pageUser: "absent" as const }
       : typeof user === "object"
         ? { pageUser: "found" as const }

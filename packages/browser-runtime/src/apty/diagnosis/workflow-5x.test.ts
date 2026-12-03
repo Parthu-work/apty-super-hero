@@ -139,6 +139,16 @@ describe("5.x workflow rows (WP8, finished in phase1-4x)", () => {
     ).toBeUndefined();
   });
 
+  it("C-10, C-17: start-up errors go to console.debug; the storage frame's per-site storage is not verified", () => {
+    const out = run(["S-LIST"], undefined, undefined, { mode: "injected" });
+    expect(row(out, "LD5-W5-06")?.reason).toMatch(
+      /console\.debug, which the browser's default console level hides, so a clean console proves nothing/,
+    );
+    expect(row(out, "LD5-W5-02")?.reason).toMatch(
+      /may keep its storage per site \(browser behaviour, not verified\)/,
+    );
+  });
+
   it("W5-56: with the widget hidden, a run is invisible", () => {
     expect(
       row(
@@ -247,6 +257,13 @@ describe("WP17 user file and cache (C-2, C-3, C-4, C-5)", () => {
     expect(
       row(run(["S-AUTO"], name, ident, { pageUser: "found" }), "UH5-C-2"),
     ).toBeUndefined();
+  });
+
+  it("C-16: the missing-ID cause's fix says how dev mode shows the ID the player uses", () => {
+    const out = run(["S-AUTO"], name, ident, { pageUser: "absent" });
+    expect(out.causes.find((c) => c.ruleId === "UH5-C-2")?.fix).toMatch(
+      /set localStorage apty_player_dev_mode to 'true', reload and open the widget's Settings/,
+    );
   });
 
   it("C-4: an unreadable user file means the next save overwrites progress; a readable one does not", () => {

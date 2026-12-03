@@ -333,6 +333,47 @@ describe("SE flow WP15, 4.x: Block A in the browser", () => {
     }
   });
 
+  it("D-15, D-34, D-35: a clean console proves nothing; recovery shows the broken-step card; a closed browser ends the run", async () => {
+    const flags = JSON.parse(fixture("feature-flag.json"));
+    flags.brokenWorkflowRecovery = {
+      key: "BrokenWorkflowRecovery",
+      status: true,
+    };
+    flags.endWorkflowOnBrowserClose = {
+      key: "EndWorkflowOnBrowserClose",
+      status: true,
+    };
+    content.overrides.set(`${tenant}/feature-flag.json`, JSON.stringify(flags));
+    const flows = JSON.parse(fixture("flow.json"));
+    flows[0].endWorkflowOnBrowserClose = true;
+    content.overrides.set(`${env}/flow.json`, JSON.stringify(flows));
+    try {
+      const run = await caseOn("/crm/app.html", {
+        message: "workflow 'Create a lead' step 1 is stuck",
+        title: "Why “Create a lead” may be stuck or end early",
+      });
+      clean(run);
+      assert.ok(
+        run.notChecked.includes(
+          "A clean console proves nothing for the 4.x player",
+        ),
+        run.notChecked.join(" | "),
+      );
+      assert.match(
+        run.text,
+        /the run ends and, with broken-workflow recovery on, the player shows its broken-step card instead of "WorkFlow Error"/,
+      );
+      const rows = run.rowsSeen.join("\n");
+      assert.match(rows, /Broken-workflow recovery is on/);
+      assert.match(
+        rows,
+        /closing the browser's last tab marks it removed, so a new browser session starts over/,
+      );
+    } finally {
+      content.overrides.clear();
+    }
+  });
+
   it("A-10: two applications match; the flow is only in the second one's flow.json", async () => {
     const run = await caseOn("/crm/two.html", {
       message: "My workflow 'Onboard a hire' is not visible in the widget",

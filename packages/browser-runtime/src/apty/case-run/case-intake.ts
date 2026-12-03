@@ -14,7 +14,11 @@ import {
 import { loadSettings } from "../../runtime/effective-settings.js";
 import { isPathSafe, userIdentification } from "../apty-cdn-source.js";
 import { policyClientRecord } from "../client-record.js";
-import { type AptyPageProbe, tabAptyPage } from "../probes/tab-page.js";
+import {
+  type AptyPageProbe,
+  devModeUserOnTab,
+  tabAptyPage,
+} from "../probes/tab-page.js";
 import {
   caseReplay,
   confirmTenant,
@@ -43,9 +47,9 @@ async function probeTab(tabId: number | undefined) {
 }
 
 /**
- * 5.x: the user's ID as the page holds it where `app-data.json` says, or
- * absent when the player keeps its own Apty ID (which only the Client can
- * read). Unknown for 4.x and when the files cannot be read. `app-data.json`
+ * 5.x: the user's ID as the page holds it where `app-data.json` says, else
+ * the one the widget shows in dev mode (C-16), else absent: the player's
+ * own Apty ID is otherwise only in the Client's storage. Unknown for 4.x and when the files cannot be read. `app-data.json`
  * is the case's: the `context` given, else the pinned one, else the one the
  * page's address picks (WP15: no app-urls.json when the SE gave the IDs).
  */
@@ -66,11 +70,18 @@ export async function pageUserOf(
   );
   if (!appData.ok) return undefined;
   const ident = userIdentification(appData.json);
-  if (ident === "apty-id") return "absent";
-  const value = await tabAptyPage(tabId)
-    .userValue(ident.source, ident.key)
-    .catch(() => undefined);
-  return value && isPathSafe(value) ? { value } : "absent";
+  const value =
+    ident === "apty-id"
+      ? undefined
+      : await tabAptyPage(tabId)
+          .userValue(ident.source, ident.key)
+          .catch(() => undefined);
+  if (value && isPathSafe(value)) return { value };
+  // C-16: the player's own ID (or its fallback to it) shows in dev mode.
+  const dev = await devModeUserOnTab(tabId);
+  return dev?.userId && isPathSafe(dev.userId)
+    ? { value: dev.userId, devMode: true }
+    : "absent";
 }
 
 export async function caseIntake(request: CaseIntakeRequest): Promise<Intake> {

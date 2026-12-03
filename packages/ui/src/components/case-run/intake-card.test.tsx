@@ -101,6 +101,22 @@ describe("IntakeCard", () => {
     expect(await violations()).toEqual([]);
   });
 
+  it("C-16: with the copy step, it also says how dev mode shows the User Id", () => {
+    render(
+      <IntakeCard
+        intake={intakeOf({
+          askFirst: false,
+          missing: ["userId"],
+          userCopyStep: true,
+        })}
+        onRun={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText(/apty_player_dev_mode', 'true'\)/),
+    ).toHaveTextContent("open the widget's Settings");
+  });
+
   it("says specifically why an ID cannot be used, tied to its field", async () => {
     render(
       <IntakeCard

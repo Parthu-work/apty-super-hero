@@ -729,6 +729,7 @@ export interface ResponderSources {
   ) => Promise<ClientEvidence>;
   /** WP17 C-2, C-5: when the tab's page loaded, and whether it holds the external user ID app-data names. */
   page5xOf?: (runContext: unknown) => Promise<{
+    mode?: "extension" | "injected";
     loadedAt?: number;
     pageUser?: "found" | "absent";
     augmentation?: PageFacts5x["augmentation"];

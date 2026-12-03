@@ -737,7 +737,7 @@
       "decidedBy": "R",
       "group": "Platform",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD4-D-15"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -1506,7 +1506,7 @@
       "decidedBy": "F",
       "group": "Steps",
       "status": "corrected",
-      "ruleIds": [],
+      "ruleIds": ["FL4-D-34", "FL4-F4-32"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -1564,7 +1564,7 @@
       "decidedBy": "F",
       "group": "Steps",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-82"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -5327,7 +5327,7 @@
       "decidedBy": "R",
       "group": "Platform",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD5-W5-06"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -5474,7 +5474,7 @@
       "decidedBy": "P",
       "group": "Platform",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["UH5-C-2"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -5532,7 +5532,7 @@
       "decidedBy": "P",
       "group": "Load",
       "status": "inferred",
-      "ruleIds": [],
+      "ruleIds": ["LD5-W5-02"],
       "ranges": [
         {
           "repo": "apty-dap",

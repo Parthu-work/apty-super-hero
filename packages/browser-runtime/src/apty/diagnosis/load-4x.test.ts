@@ -52,6 +52,16 @@ describe("4.x Load and Widget groups (WP9)", () => {
     expect(out.rows.every((r) => r.version === "4.x")).toBe(true);
   });
 
+  it("D-15: every case says a clean console proves nothing", () => {
+    for (const symptoms of [["S-LIST"], ["S-STEP"]] as SymptomId[][]) {
+      const said = row(run(undefined, undefined, symptoms), "LD4-D-15");
+      expect(said?.status).toBe("unknown");
+      expect(said?.label).toBe(
+        "A clean console proves nothing for the 4.x player",
+      );
+    }
+  });
+
   it("D-41: a flag given without a status replaces its default and reads as off", () => {
     const out = run((f) => {
       f["feature-flag.json"] = {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readMainWorldInPage } from "./page-readers";
-import { readUserValueInPage } from "./tab-page";
+import { readDevModeUserInPage, readUserValueInPage } from "./tab-page";
 
 const win = window as unknown as Record<string, unknown>;
 
@@ -71,5 +71,42 @@ describe("the user value's world (D-2, WP14)", () => {
       ),
     ).toEqual(["ISOLATED", "ISOLATED", "MAIN", "MAIN"]);
     vi.unstubAllGlobals();
+  });
+});
+
+describe("the 5.x dev-mode User Id (C-16)", () => {
+  afterEach(() => {
+    localStorage.clear();
+    document.body.replaceChildren();
+  });
+
+  const widgetShowing = (text: string) => {
+    const host = document.createElement("div");
+    const inner = document.createElement("div");
+    host.attachShadow({ mode: "open" }).append(inner);
+    const userId = document.createElement("p");
+    userId.setAttribute("data-qa", "apty-widget-dev-mode-user-id");
+    userId.textContent = text;
+    inner.attachShadow({ mode: "open" }).append(userId);
+    document.body.append(host);
+  };
+
+  it("reads it from the widget's nested open shadow roots only with dev mode set to the literal 'true'", () => {
+    widgetShowing("ap-0001");
+    expect(readDevModeUserInPage()).toEqual({ devMode: false });
+    localStorage.setItem("apty_player_dev_mode", "TRUE");
+    expect(readDevModeUserInPage()).toEqual({ devMode: false });
+    localStorage.setItem("apty_player_dev_mode", "true");
+    expect(readDevModeUserInPage()).toEqual({
+      devMode: true,
+      userId: "ap-0001",
+    });
+  });
+
+  it("gives no ID while the panel shows its placeholder or is closed", () => {
+    localStorage.setItem("apty_player_dev_mode", "true");
+    expect(readDevModeUserInPage()).toEqual({ devMode: true });
+    widgetShowing("—");
+    expect(readDevModeUserInPage()).toEqual({ devMode: true });
   });
 });

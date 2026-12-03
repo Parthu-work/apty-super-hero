@@ -1149,6 +1149,12 @@ every listed condition names rules the runtime implements, and
 | C-15 | LC5-02 | mapped: `permalinkIn` parses as the player does | `launch-5x.test.ts` "C-15…" | `se-flow-5x` "C-14, C-15…" |
 | D-32 | FL4-F4-27 | mapped, workflows only (KC/AN links are not a workflow row) | `flow-4x.test.ts` "D-32…" | `se-flow-4x` "D-32, D-33…" |
 | D-33 | FL4-D-33, FL4-F4-78 | new info row: what autopilot does at each step | `flow-4x.test.ts` "D-33…" | `se-flow-4x` "D-32, D-33…" |
+| D-15 | LD4-D-15 | new open row in every 4.x case: a clean console proves nothing (the player logs only in development builds) | `load-4x.test.ts` "D-15…" | `se-flow-4x` "D-15, D-34, D-35…" |
+| C-10 | LD5-W5-06 | mapped; its reason now says start-up errors go to console.debug, hidden by default, so a clean console proves nothing | `workflow-5x.test.ts` "C-10, C-17…" | `se-flow-5x` "C-10, C-17…" |
+| C-17 | LD5-W5-02 | mapped (inferred: an open row, never a cause); its reason adds that per-site storage of the frame is browser behaviour, not verified. Fix: the 5.x case never received the page's mode, so this injected-only row could not show; `pageFacts5xOnTab` now returns it from the page probe | `workflow-5x.test.ts` "C-10, C-17…" | `se-flow-5x` "C-10, C-17…" |
+| D-34 | FL4-D-34, FL4-F4-32 | new info row with recovery on; a missing required step's reason says the run still ends and the broken-step card shows instead of "WorkFlow Error" (corrected per AUDIT D5) | `flow-4x.test.ts` "D-34…" | `se-flow-4x` "D-15, D-34, D-35…" |
+| D-35 | FL4-F4-82 | fix: the "not resumed after the browser closes" reason now needs the flag **and** the flow's setting **and** Extension mode (`play-flow.effects.ts:677`); before, either one sufficed | `flow-4x.test.ts` "D-35…" | `se-flow-4x` "D-15, D-34, D-35…" |
+| C-16 | UH5-C-2 | the intake reads the dev-mode User Id from the widget's open shadow roots before asking the SE (it is the player's own ID, so the page still lacks the user's: UH5-C-2 stays a fail); the intake and UH5-C-2's fix say how to turn dev mode on | `case-intake.test.ts`, `no-page-code.test.ts`, `page-5x.test.ts` (also C-17's mode), `workflow-5x.test.ts`, `intake-card.test.tsx` "C-16…" | `se-flow-5x` "C-16…" |
 
 Fail-then-pass (launch group): with `flow-4x.ts` and `launch-5x.ts`
 stashed, the C-14 and D-33 unit tests fail and both new E2E cases fail
@@ -1161,6 +1167,11 @@ checklist, and it reaches the Ask AI prompt and the support bundle. So
 `runCase` in `se-flow-kit.mjs` now also returns `rowsSeen`, each
 checklist row's last text as shown, and the D-32/D-33 case asserts on
 that. No existing assertion changed.
+
+Fail-then-pass (D-15, C-10, C-16, C-17, D-34, D-35): with the source
+files stashed (tests kept), all eleven new unit tests fail; with them,
+they pass. The three new E2E cases fail on the old build and pass on the
+new one.
 
 ## 4. Owner decisions as answered (2026-11-28)
 
@@ -1838,8 +1849,11 @@ gate, limits and abort on close, page readers and storage; see "D-2
 (WP14)" below). D-2 items 4 (docs, `cd10760`) and 5 (knip, `4746f5c`) follow, then
 D-4 (`docs/STATUS.md`). The Block A partials are closed: A-1 `39d95ad`, A-6 `73feeb5`,
 A-3/A-4 for 4.x (the commit after it). **Exact next step: Block B**. The
-launch group (C-14, C-15, D-32, D-33) is the commit after the A-3/A-4 one;
-next is the rest of B-first (D-15, D-34, D-35, C-16), then B-1 to B-4
+launch group (C-14, C-15, D-32, D-33) is `bcbbffe`; the rest of B-first
+(D-15, C-10, C-17, D-34, D-35, C-16) is the commit after it. Next is B-1
+(SCR-13/4x → LD4-SCR-13; SCR-06/4x and SCR-14/5x as candidates in the WP16
+script checks; SCR-11/4x an injected-mode read of the segment script's
+data keys, extension mode "?"), then B-2 to B-4
 to 218/218 (the "Block B" table in §3 lists each one done), Block C (ST5-07), D-1
 (WP13) and Block E, in the owner's 2026-12-03 order.
 

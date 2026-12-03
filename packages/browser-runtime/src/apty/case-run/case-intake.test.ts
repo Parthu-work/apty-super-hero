@@ -17,7 +17,14 @@ const T = "0f000000-0000-7000-8000-000000000000";
 const A = "0a000000-0000-7000-8000-000000000001";
 const E = "0e000000-0000-7000-8000-000000000002";
 
+const devModeUserOnTab = vi.hoisted(() =>
+  vi.fn(
+    async (): Promise<{ devMode: boolean; userId?: string } | undefined> =>
+      undefined,
+  ),
+);
 vi.mock("../probes/tab-page.js", () => ({
+  devModeUserOnTab,
   tabAptyPage: () => ({
     probe: async () => ({
       ok: true,
@@ -90,6 +97,23 @@ describe("the page's user for a pinned case (WP15)", () => {
     expect(await pageUserOf("pinned-1", 7)).toEqual({ value: "u-0001" });
     expect(resolveContext).not.toHaveBeenCalled();
     expect(fetchFile).toHaveBeenCalledWith(GIVEN, "app-data.json");
+  });
+
+  it("C-16: with the player's own Apty ID, the dev-mode User Id is read before the SE is asked", async () => {
+    pinContext("pinned-c16", GIVEN, { idsGiven: true });
+    const aptyId = {
+      ...APP_DATA,
+      json: { config: { userIdentificationConfig: { type: "AptyId" } } },
+    } as AptyFileResult;
+    fetchFile.mockResolvedValueOnce(aptyId);
+    devModeUserOnTab.mockResolvedValueOnce({ devMode: true, userId: "ap-77" });
+    expect(await pageUserOf("pinned-c16", 7)).toEqual({
+      value: "ap-77",
+      devMode: true,
+    });
+    fetchFile.mockResolvedValueOnce(aptyId);
+    devModeUserOnTab.mockResolvedValueOnce({ devMode: false });
+    expect(await pageUserOf("pinned-c16", 7)).toBe("absent");
   });
 
   it("with all three IDs in the message, the intake never resolves the context from the page's address", async () => {

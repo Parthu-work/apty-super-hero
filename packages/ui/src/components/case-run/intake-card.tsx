@@ -205,9 +205,14 @@ export function IntakeCard({ intake, onRun, busy = false }: IntakeCardProps) {
                   </p>
                 )}
                 {state.field === "userId" && intake.userCopyStep && (
-                  <p className="text-xs text-muted-foreground">
-                    {t("intake.userCopyStep")}
-                  </p>
+                  <>
+                    <p className="text-xs text-muted-foreground">
+                      {t("intake.userCopyStep")}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {t("intake.userDevModeStep")}
+                    </p>
+                  </>
                 )}
               </div>
             );

@@ -117,7 +117,22 @@ before(async () => {
   const page = () => `<title>CRM</title><h1>Leads</h1><script>
 window.__APTY_PLAYER_CONFIG__ = ${JSON.stringify({ contentURL: content.host.origin, tenantId: TENANT })};
 </script>`;
-  site = await startPageServer({ "/app.html": page(), "/two.html": page() });
+  // C-16: dev mode on, and the widget's Settings showing the User Id in a
+  // nested open shadow root, as DevModeSection renders it.
+  const devMode = `${page()}<script>
+localStorage.setItem("apty_player_dev_mode", "true");
+const host = document.createElement("div");
+const panel = document.createElement("div");
+host.attachShadow({ mode: "open" }).append(panel);
+panel.attachShadow({ mode: "open" }).innerHTML =
+  '<p data-qa="apty-widget-dev-mode-user-id">ap-0042</p>';
+document.body.append(host);
+</script>`;
+  site = await startPageServer({
+    "/app.html": page(),
+    "/two.html": page(),
+    "/dev.html": devMode,
+  });
   browser = await launchBrowser({ extensionDir: ensurePolicyBuild() });
   await setTestPolicy(browser, { aptyContentOrigins: [content.host.origin] });
 });
@@ -193,6 +208,47 @@ describe("SE flow WP15, 5.x: the four workflow symptoms", () => {
         title: "Why “Take a tour” may be stuck or end early",
       }),
     );
+  });
+});
+
+describe("SE flow WP15, 5.x: Block B in the browser", () => {
+  it("C-10, C-17: start-up errors are debug-only, so a clean console proves nothing; the storage frame's per-site storage is not verified", async () => {
+    const run = await caseOn("/app.html", {
+      message: "the 'Take a tour' workflow doesn't open when I click it",
+      title: "Why “Take a tour” may not open",
+    });
+    clean(run);
+    const rows = run.rowsSeen.join("\n");
+    assert.match(
+      rows,
+      /console\.debug, which the browser's default console level hides, so a clean console proves nothing/,
+    );
+    assert.match(
+      rows,
+      /may keep its storage per site \(browser behaviour, not verified\)/,
+    );
+  });
+
+  it("C-16: with dev mode on, the case takes the widget's User Id instead of asking the SE", async () => {
+    const run = await caseOn("/dev.html", {
+      message: "workflow 'Create a lead' doesn't start automatically",
+      title: "Why “Create a lead” may not start by itself",
+      userId: undefined,
+      keep: true,
+    });
+    try {
+      clean(run);
+      assert.ok(
+        run.requests.some((r) => r.path === `${app}/users/ap-0042.json`),
+        run.requests.map((r) => r.path).join(" "),
+      );
+    } finally {
+      await run.page.evaluate(() =>
+        localStorage.removeItem("apty_player_dev_mode"),
+      );
+      await run.panel.close();
+      await run.page.close();
+    }
   });
 });
 

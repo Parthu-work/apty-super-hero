@@ -74,8 +74,12 @@ export function idsFromMessage(message: string): IntakeIds {
   return ids;
 }
 
-/** What the page shows of the case's user: found (from its config or dev mode), absent, or not known yet. */
-export type PageUser = { value: string } | "absent" | undefined;
+/**
+ * What the page shows of the case's user: found (where app-data.json names
+ * it, or the player's own ID from dev mode, `devMode`), absent, or not
+ * known yet.
+ */
+export type PageUser = { value: string; devMode?: true } | "absent" | undefined;
 
 export interface IntakeInput {
   symptoms: readonly SymptomId[];

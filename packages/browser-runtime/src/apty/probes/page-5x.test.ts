@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { augmentationKeysInPage } from "./page-5x";
 
 const g = globalThis as { window?: unknown };
@@ -30,5 +30,47 @@ describe("augmentationKeysInPage (SCR-10)", () => {
     g.window = page;
     expect(augmentationKeysInPage()).toEqual({ state: "unreadable" });
     expect(called).toBe(false);
+  });
+});
+
+describe("pageFacts5xOnTab: the page's user and mode (C-16, C-17)", () => {
+  afterEach(() => {
+    vi.doUnmock("../case-run/case-intake.js");
+    vi.resetModules();
+    delete (globalThis as { chrome?: unknown }).chrome;
+  });
+
+  const factsFor = async (user: unknown, mode?: "extension" | "injected") => {
+    vi.resetModules();
+    vi.doMock("../case-run/case-intake.js", () => ({
+      pageUserOf: async () => user,
+    }));
+    vi.doMock("./tab-page.js", () => ({
+      presenceOnTab: async () => undefined,
+      tabAptyPage: () => ({
+        probe: async () =>
+          mode
+            ? { ok: true, config: { version: "5.x", mode } }
+            : { ok: false, reason: "no-apty" },
+      }),
+    }));
+    (globalThis as { chrome?: unknown }).chrome = {
+      scripting: { executeScript: async () => [] },
+    };
+    const { pageFacts5xOnTab } = await import("./page-5x");
+    return pageFacts5xOnTab("c", 1);
+  };
+  const facts = async (user: unknown) => (await factsFor(user)).pageUser;
+
+  it("an ID read from dev mode is the player's own, so the user's ID is still not on the page", async () => {
+    expect(await facts({ value: "u-1" })).toBe("found");
+    expect(await facts({ value: "ap-1", devMode: true })).toBe("absent");
+    expect(await facts("absent")).toBe("absent");
+  });
+
+  it("C-17: carries the page's 5.x mode, so the injected-only rows can show", async () => {
+    expect((await factsFor("absent", "injected")).mode).toBe("injected");
+    expect((await factsFor("absent", "extension")).mode).toBe("extension");
+    expect((await factsFor("absent")).mode).toBeUndefined();
   });
 });

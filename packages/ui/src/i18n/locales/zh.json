@@ -3399,6 +3399,7 @@
     "run": "运行检查",
     "runOtherTenant": "使用此租户并运行检查",
     "userCopyStep": "打开 chrome://extensions，然后打开 Apty Client 的 service worker，运行 chrome.storage.local.get()，并复制 {appId}-{envId} 对象下的 apty_player_local_storage_user_id 值。",
+    "userDevModeStep": "或者，在页面的控制台中运行 localStorage.setItem('apty_player_dev_mode', 'true')，重新加载，打开小部件的“设置”，然后再次运行检查：Agent 会读取其中显示的 User Id。",
     "field": {
       "version": "Apty 版本",
       "tenantId": "租户 ID",

@@ -80,7 +80,7 @@ function loadFindings(input: Workflow5xInput): Finding[] {
       label: "Injected mode: the storage frame must load within 15 s",
       status: "unknown",
       reason:
-        "In injected mode the widget starts only after the storage frame loads; a frame that does not load is never reported.",
+        "In injected mode the widget starts only after the storage frame loads; a frame that does not load is never reported. The frame is third-party on this site, so the browser may keep its storage per site (browser behaviour, not verified).",
     });
   }
   out.push(
@@ -94,7 +94,7 @@ function loadFindings(input: Workflow5xInput): Finding[] {
       label: "Start-up errors are logged only at debug level",
       status: "unknown",
       reason:
-        "Any service that fails to start (rules, themes, segments, restriction, locale, permalink) stops the widget with no visible error.",
+        "Any service that fails to start (rules, themes, segments, restriction, locale, permalink) stops the widget with no visible error: it is logged with console.debug, which the browser's default console level hides, so a clean console proves nothing.",
     },
   );
   // WP15: with all three IDs given, the page's address is not matched.
@@ -333,7 +333,8 @@ function userFileFindings(
           "The user's ID is not on the page: the player uses its own Apty ID",
         status: "fail",
         reason: `app-data.json names the user's ID in ${text(ident.type)} "${text(ident.value)}", which this page does not hold (or not as text), so the player falls back to its own Apty ID, kept per application and environment. Progress, favourites and auto-trigger records saved under the real ID are not seen here.`,
-        fix: "Make the page set the user's ID where app-data.json names it before Apty starts, or change userIdentificationConfig in Admin.",
+        // C-16: dev mode shows the ID the player uses (DevModeSection.tsx:136-145@3f3adba).
+        fix: "Make the page set the user's ID where app-data.json names it before Apty starts, or change userIdentificationConfig in Admin. To see the ID the player uses instead, set localStorage apty_player_dev_mode to 'true', reload and open the widget's Settings.",
         evidence: [
           `app-data.json: userIdentificationConfig ${text(ident.type)}`,
         ],

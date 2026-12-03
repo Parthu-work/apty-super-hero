@@ -235,6 +235,56 @@ export function readUserValueInPage(
 }
 
 /**
+ * 5.x dev mode (C-16): with `localStorage.apty_player_dev_mode` set to
+ * the literal "true", the widget's Settings shows the User Id in its open
+ * shadow root (dev-mode.ts:3-31, DevModeSection.tsx:136-145@3f3adba). Runs
+ * in the isolated world: the page's storage and open shadow roots are the
+ * same there, without the page's patched built-ins. Reads one text node;
+ * "—" is the panel before the ID has loaded.
+ * @internal
+ */
+export function readDevModeUserInPage(): {
+  devMode: boolean;
+  userId?: string;
+} {
+  let devMode = false;
+  try {
+    devMode = localStorage.getItem("apty_player_dev_mode") === "true";
+  } catch {
+    return { devMode };
+  }
+  if (!devMode) return { devMode };
+  const selector = '[data-qa="apty-widget-dev-mode-user-id"]';
+  const roots: Array<Document | ShadowRoot> = [document];
+  let visited = 0;
+  while (roots.length > 0 && visited < 20_000) {
+    const root = roots.shift() as Document | ShadowRoot;
+    const text = root.querySelector(selector)?.textContent?.trim();
+    if (text) {
+      return text === "—" || text.length > 256
+        ? { devMode }
+        : { devMode, userId: text };
+    }
+    for (const element of Array.from(root.querySelectorAll("*"))) {
+      visited += 1;
+      if (element.shadowRoot) roots.push(element.shadowRoot);
+    }
+  }
+  return { devMode };
+}
+
+/** The dev-mode User Id the widget shows, or whether dev mode is on at all. */
+export async function devModeUserOnTab(
+  tabId: number,
+): Promise<{ devMode: boolean; userId?: string } | undefined> {
+  try {
+    return await run(tabId, "ISOLATED", readDevModeUserInPage);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Runs in the tab's isolated world: only the 5.x Client's extension ID,
  * from the script it injects, so finding the Client to ping it costs no
  * request.

@@ -554,6 +554,17 @@ function infoFindings(input: Load4xInput): Finding[] {
         "The player's start waits on its background's reply and, in a popup, on the opener window; neither can be read from outside.",
       subject: "resolver",
     },
+    {
+      // letzconsole.ts:1-5 and main.bootstrap.ts:247-249@bbb4cbc.
+      ruleId: "LD4-D-15",
+      condition: "D-15",
+      group: "Platform",
+      label: "A clean console proves nothing for the 4.x player",
+      status: "unknown",
+      reason:
+        "The 4.x player logs only in development builds, so start-up, file, segment, link and validation errors never reach the console in production.",
+      subject: "console",
+    },
   ];
   if (input.symptoms.includes("S-STEP")) {
     out.push({

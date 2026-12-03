@@ -28,7 +28,18 @@ function sourcesUnder(dir: string): string[] {
 const sources = sourcesUnder(join(here, "..")).join("\n");
 
 /** Block B of the Phase 1 completion: the conditions mapped so far. */
-const BLOCK_B = ["C-14", "C-15", "D-32", "D-33"];
+const BLOCK_B = [
+  "C-14",
+  "C-15",
+  "D-32",
+  "D-33",
+  "D-15",
+  "C-10",
+  "C-17",
+  "D-34",
+  "D-35",
+  "C-16",
+];
 
 /** A 4.x rule ID built as `<group>-${condition}` names its condition in the source. */
 const implemented = (rule: string) => {
