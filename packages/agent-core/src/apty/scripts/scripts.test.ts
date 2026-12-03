@@ -284,6 +284,34 @@ describe("staticFacts: Block B-2b element lookups", () => {
   });
 });
 
+describe("staticFacts: Block B-2b world reads", () => {
+  it("SCR-09: lists getWindowVar paths and storage keys named by a constant string, and a cookie read", () => {
+    const f = facts(
+      `
+      const tier = await apty.getWindowVar("app.user.tier");
+      await apty.getWindowVar(name);
+      localStorage.getItem("cart");
+      window.sessionStorage.getItem(\`step\`);
+      localStorage.getItem("cart");
+      localStorage.setItem("seen", "1");
+      const raw = document.cookie;
+      return { tier, raw };
+    `,
+      WRAPPERS["async-5x"],
+    );
+    expect(f.windowVarPaths).toEqual(["app.user.tier"]);
+    expect(f.storageReads).toEqual([
+      { area: "localStorage", key: "cart" },
+      { area: "sessionStorage", key: "step" },
+    ]);
+    expect(f.readsCookie).toBe(true);
+  });
+
+  it("SCR-09: writing document.cookie is not a read", () => {
+    expect(facts("document.cookie = 'a=1'; return 1;").readsCookie).toBe(false);
+  });
+});
+
 describe("inventory: Block B-2 script conditions", () => {
   const appScripts: InventoryFile = {
     name: "application-script.json",

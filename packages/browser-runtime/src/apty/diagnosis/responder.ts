@@ -86,6 +86,11 @@ import {
   type ScriptLookups,
   scriptLookupsOnTab,
 } from "../probes/script-lookups.js";
+import {
+  type WorldReadRequest,
+  type WorldReads,
+  worldReadsOnTab,
+} from "../probes/world-reads.js";
 import { caseSignal, watchCaseFetches } from "../replay/case-replay.js";
 import {
   conversationOf,
@@ -773,6 +778,11 @@ export interface ResponderSources {
     runContext: unknown,
     refs: SelectorRef[],
   ) => Promise<ScriptLookups | undefined>;
+  /** SCR-09: the scripts' window paths and storage keys, looked for on the tab's top frame. */
+  worldReadsOf?: (
+    runContext: unknown,
+    request: WorldReadRequest,
+  ) => Promise<WorldReads | undefined>;
   /** A-10: another application's list file, read with the case's pinned context; undefined when it cannot be. */
   otherListOf?: (
     runContext: unknown,
@@ -817,6 +827,8 @@ const DEFAULT_SOURCES: ResponderSources = {
     readPage4xOnTab(tabOf(runContext), request),
   scriptLookupsOf: (runContext, refs) =>
     scriptLookupsOnTab(tabOf(runContext), refs),
+  worldReadsOf: (runContext, request) =>
+    worldReadsOnTab(tabOf(runContext), request),
   kbMatchesOf: (input, options) => localKbMatches(input, undefined, options),
   askDaptyOf: async (version, question, signal) => {
     const state = await loadOrgPolicy();
@@ -1521,6 +1533,13 @@ async function runCaseRoute(
             ? {
                 readLookups: (refs: SelectorRef[]) =>
                   sources.scriptLookupsOf?.(runContext, refs) ??
+                  Promise.resolve(undefined),
+              }
+            : {}),
+          ...(sources.worldReadsOf
+            ? {
+                readWorld: (request: WorldReadRequest) =>
+                  sources.worldReadsOf?.(runContext, request) ??
                   Promise.resolve(undefined),
               }
             : {}),

@@ -349,6 +349,47 @@ describe("SE flow WP15, 5.x: Block B-2b in the browser", () => {
   });
 });
 
+describe("SE flow WP15, 5.x: Block B-2b world reads in the browser", () => {
+  it("SCR-09/5x: a getWindowVar path the page lacks is an issue; a page global the injected script reads is set", async () => {
+    content.overrides.set(
+      `${env}/application-script.json`,
+      JSON.stringify([
+        {
+          id: "0c000000-0000-7000-8000-000000000004",
+          name: "Region",
+          executeOn: "DOM_CHANGE",
+          scriptContent:
+            "const r = await apty.getWindowVar('crmRegionZq8'); return { r }",
+        },
+        {
+          id: "0c000000-0000-7000-8000-000000000005",
+          name: "Config",
+          executeOn: "DOM_CHANGE",
+          scriptContent: "return { c: !!window.__APTY_PLAYER_CONFIG__ }",
+        },
+      ]),
+    );
+    try {
+      const run = await caseOn("/app.html", {
+        message: "My workflow 'Take a tour' is not visible in the widget",
+        title: "Why “Take a tour” may not be visible",
+      });
+      clean(run);
+      assert.ok(run.issues.includes("SCR-09"), run.issues.join(" "));
+      assert.match(
+        run.text,
+        /Application script "Region" → DOM_CHANGE script reads window\.crmRegionZq8 \(apty\.getWindowVar\): apty\.getWindowVar reads the page's own window, which has no such value now/,
+      );
+      assert.match(
+        run.rowsSeen.join("\n"),
+        /Application script "Config" → DOM_CHANGE script: the page values it reads are set on this page/,
+      );
+    } finally {
+      content.overrides.clear();
+    }
+  });
+});
+
 describe("SE flow WP15, 5.x: Block B-2 scripts in the browser", () => {
   it("SCR-07/5x, SCR-15/5x: in Extension mode a load script's window write is lost; a domConfig function that does not parse breaks every lookup", async () => {
     const local = site.origin.replace("127.0.0.1", "localhost");

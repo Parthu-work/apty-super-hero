@@ -33,6 +33,17 @@ export interface ScriptFacts {
   apiCalls: ApiCall[];
   /** SCR-08: the element lookups on the whole document named by a constant string, at most 20. */
   lookups: SelectorRef[];
+  /** SCR-09/5x: `apty.getWindowVar("a.b")` paths named by a constant string. */
+  windowVarPaths: string[];
+  /** SCR-09: `localStorage.getItem("k")` and `sessionStorage.getItem("k")`, also through `window`. */
+  storageReads: StorageRead[];
+  /** SCR-09: the script reads `document.cookie`. */
+  readsCookie: boolean;
+}
+
+export interface StorageRead {
+  area: "localStorage" | "sessionStorage";
+  key: string;
 }
 
 export interface SelectorRef {
@@ -52,6 +63,8 @@ const LOOKUPS: Record<string, SelectorRef["how"]> = {
 const JQUERY = new Set(["$", "jQuery"]);
 const MAX_LOOKUPS = 20;
 const MAX_SELECTOR = 500;
+const MAX_WORLD_READS = 20;
+const MAX_NAME = 200;
 
 export interface ApiCall {
   name: "sendUserAction" | "goto";
@@ -160,6 +173,35 @@ function lookupOf(
   }
   return { how, value };
 }
+
+function firstConstant(
+  call: Node & Record<string, unknown>,
+): string | undefined {
+  const first = (call.arguments as Node[])[0] as
+    | (Node & Record<string, unknown>)
+    | undefined;
+  const value = first ? constantString(first) : undefined;
+  return value && value.length <= MAX_NAME ? value : undefined;
+}
+
+const STORAGE_GET =
+  /^(?:(?:window|globalThis|self)\.)?(localStorage|sessionStorage)\.getItem$/;
+
+function storageReadOf(
+  call: Node & Record<string, unknown>,
+): StorageRead | undefined {
+  const path = memberPath(call.callee as Node);
+  const area = path ? STORAGE_GET.exec(path)?.[1] : undefined;
+  const key = area ? firstConstant(call) : undefined;
+  return area && key !== undefined
+    ? { area: area as StorageRead["area"], key }
+    : undefined;
+}
+
+const windowVarPathOf = (call: Node & Record<string, unknown>) =>
+  memberPath(call.callee as Node) === "apty.getWindowVar"
+    ? firstConstant(call)
+    : undefined;
 
 const FUNCTION_TYPES = new Set([
   "FunctionExpression",
@@ -339,7 +381,12 @@ export function staticFacts(body: Node): ScriptFacts {
     windowWrites: [],
     apiCalls: [],
     lookups: [],
+    windowVarPaths: [],
+    storageReads: [],
+    readsCookie: false,
   };
+  const windowVarPaths = new Set<string>();
+  const storageReads = new Map<string, StorageRead>();
   const lookups = new Map<string, SelectorRef>();
   const reads = new Set<string>();
   const writes = new Set<string>();
@@ -375,6 +422,21 @@ export function staticFacts(body: Node): ScriptFacts {
       if (lookup && lookups.size < MAX_LOOKUPS) {
         lookups.set(`${lookup.how}\u0000${lookup.value}`, lookup);
       }
+      const varPath = windowVarPathOf(n);
+      if (varPath && windowVarPaths.size < MAX_WORLD_READS) {
+        windowVarPaths.add(varPath);
+      }
+      const stored = storageReadOf(n);
+      if (stored && storageReads.size < MAX_WORLD_READS) {
+        storageReads.set(`${stored.area}\u0000${stored.key}`, stored);
+      }
+    }
+    if (
+      n.type === "MemberExpression" &&
+      !written.has(node) &&
+      memberPath(node) === "document.cookie"
+    ) {
+      facts.readsCookie = true;
     }
     if (n.type === "MemberExpression" && !written.has(node)) {
       const object = n.object as Node & Record<string, unknown>;
@@ -398,5 +460,7 @@ export function staticFacts(body: Node): ScriptFacts {
   facts.windowReads = [...reads];
   facts.windowWrites = [...writes];
   facts.lookups = [...lookups.values()];
+  facts.windowVarPaths = [...windowVarPaths];
+  facts.storageReads = [...storageReads.values()];
   return facts;
 }

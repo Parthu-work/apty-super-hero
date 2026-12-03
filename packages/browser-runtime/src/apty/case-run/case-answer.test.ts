@@ -176,6 +176,43 @@ describe("several applications match the page (A-10)", () => {
     expect(result.issues.map((c) => c.ruleId)).not.toContain("SCR-08");
   });
 
+  it("SCR-09/5x: the case asks the page for the scripts' window paths and shows a missing one as an issue", async () => {
+    const files = {
+      "application-script.json": ok("application-script.json", [
+        {
+          id: "s1",
+          name: "Tier",
+          executeOn: "DOM_CHANGE",
+          scriptContent:
+            "return { tier: await apty.getWindowVar('crm.tier-zq9') }",
+        },
+      ]),
+    };
+    const readWorld = vi.fn(async () => ({
+      "main\u0000path5x\u0000crm.tier-zq9": { state: "absent" as const },
+    }));
+    const result = await runCase5x(["S-LIST"], undefined, checked, {
+      load: async (names) =>
+        ({
+          connection: { ok: true },
+          observedNames: [],
+          files: Object.fromEntries(
+            names.flatMap((n) =>
+              n in files ? [[n, files[n as keyof typeof files]]] : [],
+            ),
+          ),
+        }) as ClientEvidence,
+      readWorld,
+      pageUrl: PAGE,
+      now: 0,
+    });
+    expect(readWorld).toHaveBeenCalledWith({
+      isolated: [],
+      main: [{ kind: "path5x", path: "crm.tier-zq9" }],
+    });
+    expect(result.issues.map((c) => c.ruleId)).toContain("SCR-09");
+  });
+
   it("4.x: the case reads the second application's flow.json once and names the cause", async () => {
     const files = {
       "app-urls.json": ok("app-urls.json", [

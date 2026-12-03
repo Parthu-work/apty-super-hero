@@ -623,6 +623,47 @@ describe("SE flow WP15, 4.x: Block B-2b in the browser", () => {
   });
 });
 
+describe("SE flow WP15, 4.x: Block B-2b world reads in the browser", () => {
+  it("SCR-09/4x: in Extension mode a segment's window variable is read from the player's isolated world; a DOM value there is set, a page global is not", async () => {
+    const segments = JSON.parse(fixture("segments.json"));
+    segments[0].conditions[0].push(
+      {
+        type: "FIXTURE",
+        key: "application_storageData.WINDOW_VARIABLE.crmRoleZq8",
+        value: "approver",
+        relation: "equals",
+        category: "WINDOW_VARIABLE",
+      },
+      {
+        type: "FIXTURE",
+        key: "application_storageData.WINDOW_VARIABLE.document.title",
+        value: "CRM",
+        relation: "equals",
+        category: "WINDOW_VARIABLE",
+      },
+    );
+    content.overrides.set(`${app}/segments.json`, JSON.stringify(segments));
+    try {
+      const run = await caseOn("/crm/app.html", {
+        message: "the 'Create a lead' workflow doesn't open when I click it",
+        title: "Why “Create a lead” may not open",
+      });
+      clean(run);
+      assert.ok(run.issues.includes("SCR-09"), run.issues.join(" "));
+      assert.match(
+        run.text,
+        /In Extension mode the player reads it from its content script's window\.top, where the page's own variables are undefined, so the condition never sees window variable crmRoleZq8\./,
+      );
+      assert.match(
+        run.rowsSeen.join("\n"),
+        /Segment "Sales team" reads window variable document\.title, which is set where the player reads it/,
+      );
+    } finally {
+      content.overrides.clear();
+    }
+  });
+});
+
 describe("SE flow WP15, 4.x: requests", () => {
   it("a bare how-to makes no content request", async () => {
     await assertBareHowTo(harness(), opener("/crm/app.html"));

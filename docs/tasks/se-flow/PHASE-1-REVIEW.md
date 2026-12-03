@@ -1166,6 +1166,7 @@ every listed condition names rules the runtime implements, and
 | SCR-20/4x | SCR-20 | new: a 4.x script's `letzNavApi.sendUserAction` whose literal code is not six letters or digits, and `letzNavApi.flow.goto` whose literal step is not an integer or is outside 1..N, where N counts the flow's steps that are not decision points, throw or go nowhere (`letznav-api.helpers.ts:6-27, 45-50@bbb4cbc`; `play-flow.effects.ts:605-613@bbb4cbc`). Only literals are judged (a computed argument is skipped), and no argument value is printed | `scripts.test.ts` "SCR-20/4x…" (inventory `flowSteps` and verdict), `scripts-group.test.ts` "SCR-20/4x…" | `se-flow-4x` "SCR-16/4x…" |
 | SCR-21/4x | FL4-F4-74 | mapped, with a reason added: a decision point's open row now always says what decides it (the rule engine with the rule's inputs, or the legacy conditions) and that with no match within its wait (the rule's `timeOut`, or 2 s; legacy 2 s) the flow goes to the next step (`play-flow.effects.ts:175-248@bbb4cbc`) | `flow-4x.test.ts` "SCR-21/4x…" | `se-flow-4x` "SCR-16/4x…" (`rowsSeen`) |
 | SCR-08/4x, SCR-08/5x | SCR-08 | new, inferred (a candidate, never a cause): each element lookup a script names with a constant string over the whole document (`document.querySelector(All)`, `getElementById`, `getElementsByClassName`, `getElementsByTagName`, `getElementsByName`, `document.evaluate`, jQuery `$`/`jQuery` with a selector) is counted on the tab's top frame, with a visibility test (a non-zero box, not `display: none` or `visibility: hidden`). The player never extracts selectors; the cited code shows only that a script's lookup must return a visible element (5.x `element-identification.ts:81-94@3f3adba`, `element-identification.service.ts:102-118@3f3adba`; 4.x `element-identification.helpers.ts:29-41@bbb4cbc`, `element-helpers.ts:38-57@bbb4cbc`). Nothing found or only hidden matches: a candidate; a selector the browser rejects (a jQuery-only one): "?"; all found and visible: one pass row. A row names a lookup by its place and kind ("lookup 2 of 3 (an element ID)"), never by its text. The read runs in the isolated world (the DOM is shared), returns counts only, and keeps at most 20 lookups per script and 50 per case. With no page read there is no row. The 4.x page request and the 5.x case's page facts carry the lookups (`probes/script-lookups.ts`) | `scripts.test.ts` "SCR-08…" (2), `scripts-group.test.ts` "SCR-08…" and "asks the page once…", `script-lookups.test.ts` (jsdom), `case-4x.test.ts` "SCR-08/4x…", `case-answer.test.ts` "SCR-08/5x…" | `se-flow-4x` "SCR-08/4x…", `se-flow-5x` "SCR-08/5x…" |
+| SCR-09/4x, SCR-09/5x | SCR-09 | new: each window path, storage key and segment variable a script, segment or rule reads is checked for presence in the world the player reads it from (presence only; no value leaves the page). 5.x: `apty.getWindowVar(<constant>)` and, in Injected mode, a script's bare `window.x` reads walk the page's own world as the window channel does (`readWindowPath`, `window-ipc-handles.service.ts:41-46@3f3adba`; Sval runs in the player, `script-runner.ts:18-21@3f3adba`); a path the page lacks is an issue, a getter or a function on the path is "?" (not called), a `document.cookie` read is "?" (names are not checked), all set is one pass row. 4.x segments (`WINDOW_VARIABLE`, `LOCAL_STORAGE`, `SESSION_STORAGE`) mirror `getValueFromWindowObject` exactly per D6.8 (`localstorage.helper.ts:33-58@bbb4cbc`, `segments.helpers.ts:92-120@bbb4cbc`): a text step is JSON-parsed, a falsy step restarts at `window.top`, `doubleStringifyCheck` on the result, and a read that throws stops segment detection (`segments.effects.ts:55-80@bbb4cbc`), so it is an issue. In Extension mode the read is in the player's isolated world, so a page global is absent there (the reason says so); in Injected mode the page's world; mode unknown: "?". 4.x rule window keys go through `window.var.js`, added only in Extension mode (`main.bootstrap.ts:203-207@bbb4cbc`), and count only when truthy (`rules-context-builder.service.ts:244-266@bbb4cbc`); Injected mode or no `window.var.js`: "?". 4.x scripts' storage reads are checked in Extension mode. Reads: the top frame only, at most 20 per script and 100 per case (`probes/world-reads.ts`); the isolated world reads plainly, the page's world by property descriptors. With no page read there is no row | `scripts.test.ts` "staticFacts: Block B-2b world reads" (2), `world-reads.test.ts` (jsdom, 4), `scripts-group.test.ts` "Block B-2b world reads (SCR-09)" (5), `case-4x.test.ts` "SCR-09/4x…", `case-answer.test.ts` "SCR-09/5x…" | `se-flow-4x` "SCR-09/4x…", `se-flow-5x` "SCR-09/5x…" |
 
 Fail-then-pass (launch group): with `flow-4x.ts` and `launch-5x.ts`
 stashed, the C-14 and D-33 unit tests fail and both new E2E cases fail
@@ -1208,6 +1209,16 @@ new test's type errors and still emits), ten browser-runtime tests fail
 (eight assertions and the two in `script-lookups.test.ts`, whose module is
 missing); with them, all pass. With every package change stashed and the
 old build, both new E2E cases fail; on the new build they pass.
+
+Fail-then-pass (B-2b part 2: SCR-09/4x, SCR-09/5x): with the agent-core
+sources stashed (tests kept), its two new tests fail; with every
+agent-core change and the browser-runtime sources stashed (the new
+`probes/world-reads.ts` and `scripts/world-reads.ts` moved aside,
+agent-core rebuilt: its build reports the new tests' type errors and
+still emits), thirteen browser-runtime tests fail (nine assertions and
+the four in `world-reads.test.ts`, whose module is missing); with them,
+all pass. With every package change stashed and the old build, both new
+E2E cases fail; on the new build they pass.
 
 `runCase` in `se-flow-kit.mjs` now also returns `candidates`, the rule
 IDs in the card's candidates section (`issues` keeps every
@@ -1899,11 +1910,12 @@ launch group (C-14, C-15, D-32, D-33) is `bcbbffe`; the rest of B-first
 (SCR-07/5x, SCR-15/5x, SCR-16/4x, SCR-17/4x, SCR-20/4x, SCR-21/4x) is the
 commit after that (182/218). B-2b part 1 (SCR-08/4x, SCR-08/5x: each
 script's element lookups counted on the page, candidates) is the commit
-after that (184/218). Next is B-2b part 2: SCR-09/4x and SCR-09/5x (window, storage and
-cookie reads, world parity per D6.8; the 4.x `getValueFromWindowObject`
-JSON-parse and falsy cases, `window.top`, "?" in a child frame) and
-SCR-22/5x (Workday `window.workday.tenant`, Salesforce `iframe#aptyFrame`,
-`enableUserProfile`); then B-3 and B-4
+after that (184/218). B-2b part 2 (SCR-09/4x, SCR-09/5x: window, storage
+and segment-variable reads checked in the world the player reads from) is
+the commit after that (186/218). Next is B-2b part 3: SCR-22/5x (Workday
+`window.workday.tenant` and `language` as strings, Salesforce
+`iframe#aptyFrame` or `enableUserProfile`; the `home.htmld` GET is "?");
+then B-3 and B-4
 to 218/218 (the "Block B" table in §3 lists each one done), Block C (ST5-07), D-1
 (WP13) and Block E, in the owner's 2026-12-03 order.
 

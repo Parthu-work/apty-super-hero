@@ -74,6 +74,7 @@ export {
 export {
   type ScriptFacts,
   type SelectorRef,
+  type StorageRead,
   staticFacts,
 } from "./apty/scripts/static-refs.js";
 export {

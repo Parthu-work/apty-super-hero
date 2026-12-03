@@ -34,6 +34,8 @@ import {
   lookupKey,
   MAX_CASE_LOOKUPS,
 } from "../probes/script-lookups.js";
+import type { WorldReadRequest } from "../probes/world-reads.js";
+import { worldReadRequest, worldReadRows } from "./world-reads.js";
 
 const CARD_PAGE_ID = "1496842241";
 /** The coverage-manifest condition of a rule for the version (`SCR-02/5x`); a script with no problem is SCR-02's. */
@@ -96,6 +98,34 @@ function lookupsOf(
     const { lookups } = staticFacts(parsed.body);
     return lookups.length > 0 ? [{ script, lookups }] : [];
   });
+}
+
+/** SCR-09: what to ask the page for the case's scripts, segments and rules. */
+export function scriptWorldReadRequest(
+  version: AptyVersion,
+  evidence: GroupInputBase["evidence"],
+): WorldReadRequest {
+  return worldReadRequest(
+    version,
+    evidence,
+    inventory(version, filesOf(evidence)),
+  );
+}
+
+/** SCR-09 rows for the group's scripts (and, for the 4.x Scripts group, the segments and rules). */
+function worldFindings(
+  version: AptyVersion,
+  input: GroupInputBase & { page?: unknown },
+  keep: (kind: ScriptKind) => boolean,
+  withSegmentsAndRules: boolean,
+): Finding[] {
+  const mode = (input.page as PageFacts4x | PageFacts5x | undefined)?.mode;
+  const entries = inventory(version, filesOf(input.evidence), mode).filter(
+    (s) => keep(s.kind),
+  );
+  return worldReadRows(version, input, entries, withSegmentsAndRules).map(
+    (row) => ({ ...row, cardPageId: CARD_PAGE_ID }),
+  );
 }
 
 /** The distinct element lookups of every script in the case's files, for the page read (SCR-08). */
@@ -220,6 +250,12 @@ function runScripts(
   return collect(version, [
     ...findings,
     ...lookupFindings(version, input, (kind) => !APPLICATION_SCRIPTS.has(kind)),
+    ...worldFindings(
+      version,
+      input,
+      (kind) => !APPLICATION_SCRIPTS.has(kind),
+      true,
+    ),
     ...(version === "5.x"
       ? augmentationFindings(
           input.evidence,
@@ -672,5 +708,11 @@ export const applicationScripts5x: CheckGroupPack<
     collect("5.x", [
       ...scriptFindings("5.x", input, (kind) => APPLICATION_SCRIPTS.has(kind)),
       ...lookupFindings("5.x", input, (kind) => APPLICATION_SCRIPTS.has(kind)),
+      ...worldFindings(
+        "5.x",
+        input,
+        (kind) => APPLICATION_SCRIPTS.has(kind),
+        false,
+      ),
     ]),
 };

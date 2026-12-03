@@ -15,6 +15,7 @@ import {
   type SymptomId,
 } from "@apty/agent-core";
 import type { ScriptLookups } from "../probes/script-lookups.js";
+import type { WorldReads } from "../probes/world-reads.js";
 import {
   type CheckGroupPack,
   collect,
@@ -54,6 +55,8 @@ export interface PageFacts5x {
   widgetPresent?: boolean;
   /** SCR-08: each script element lookup, counted on the top frame. */
   lookups?: ScriptLookups;
+  /** SCR-09: each window path and storage key's presence. */
+  worldReads?: WorldReads;
 }
 
 interface Workflow5xInput extends GroupInputBase {

@@ -182,4 +182,31 @@ describe("the 4.x case run (WP10)", () => {
     };
     expect(pageFacts4x(read({ lookups })).lookups).toEqual(lookups);
   });
+
+  it("SCR-09/4x: the page request asks for the segments' variables, and their presence reaches the page facts", () => {
+    const evidence = evidenceFrom(capture("content-4x"));
+    evidence.files["segments.json"] = {
+      name: "segments.json",
+      status: "ok",
+      json: [
+        {
+          id: 1,
+          name: "Approvers",
+          conditions: [
+            [{ category: "SESSION_STORAGE", key: "SESSION_STORAGE.step" }],
+          ],
+        },
+      ],
+    };
+    expect(page4xRequest(evidence, undefined).worldReads).toEqual({
+      isolated: [{ kind: "segment4x", path: "sessionStorage.step" }],
+      main: [],
+    });
+    const worldReads = {
+      "isolated\u0000segment4x\u0000sessionStorage.step": {
+        state: "absent" as const,
+      },
+    };
+    expect(pageFacts4x(read({ worldReads })).worldReads).toEqual(worldReads);
+  });
 });

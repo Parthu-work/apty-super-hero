@@ -5,6 +5,7 @@ import {
   scriptLookupRefs,
   scripts4x,
   scripts5x,
+  scriptWorldReadRequest,
 } from "./scripts-group";
 
 const evidence = (...files: LoadedFile[]): ClientEvidence => ({
@@ -599,5 +600,225 @@ describe("the Scripts group: Block B-2b element lookups (SCR-08)", () => {
       { how: "id", value: "x" },
       { how: "css", value: "li" },
     ]);
+  });
+});
+
+describe("the Scripts group: Block B-2b world reads (SCR-09)", () => {
+  const at = (world: string, kind: string, path: string) =>
+    `${world}\u0000${kind}\u0000${path}`;
+  const present = { state: "present" };
+  const absent = { state: "absent" };
+  const rows09 = (
+    pack: { run(input: never): ReturnType<typeof scripts4x.run> },
+    files: ClientEvidence,
+    page: Record<string, unknown>,
+  ) => {
+    const out = pack.run({
+      evidence: files,
+      symptoms: ["S-LIST"],
+      page,
+      now: 0,
+    } as never);
+    return {
+      out,
+      rows: out.rows
+        .filter((r) => r.ruleId === "SCR-09")
+        .map((r) => [r.status, r.label]),
+    };
+  };
+  const appScript = (scriptContent: string) =>
+    evidence({
+      name: "application-script.json",
+      status: "ok",
+      json: [
+        { id: "s1", name: "Tier", executeOn: "DOM_CHANGE", scriptContent },
+      ],
+    });
+
+  it("SCR-09/5x: a getWindowVar path or storage key the page lacks fails; a cookie read is ?", () => {
+    const files = appScript(
+      "const t = await apty.getWindowVar('crm.tier'); const c = localStorage.getItem('cart-zq9'); const k = document.cookie; return { t, c, k };",
+    );
+    const { rows } = rows09(applicationScripts5x, files, {
+      mode: "extension",
+      worldReads: {
+        [at("main", "path5x", "crm.tier")]: absent,
+        [at("isolated", "localStorage", "cart-zq9")]: present,
+      },
+    });
+    expect(rows).toEqual([
+      [
+        "fail",
+        'Application script "Tier" → DOM_CHANGE script: window.crm.tier (apty.getWindowVar) is not set on this page',
+      ],
+      [
+        "unknown",
+        'Application script "Tier" → DOM_CHANGE script: reads document.cookie',
+      ],
+    ]);
+  });
+
+  it("SCR-09/5x: a bare window read is checked in Injected mode only; all set passes; no page read, no row", () => {
+    const files = appScript("return { region: window.crmRegion };");
+    const reads = { [at("main", "path5x", "crmRegion")]: absent };
+    expect(
+      rows09(applicationScripts5x, files, {
+        mode: "injected",
+        worldReads: reads,
+      }).rows,
+    ).toEqual([
+      [
+        "fail",
+        'Application script "Tier" → DOM_CHANGE script: window.crmRegion is not set on this page',
+      ],
+    ]);
+    expect(
+      rows09(applicationScripts5x, files, {
+        mode: "extension",
+        worldReads: reads,
+      }).rows,
+    ).toEqual([]);
+    expect(
+      rows09(applicationScripts5x, files, {
+        mode: "injected",
+        worldReads: { [at("main", "path5x", "crmRegion")]: present },
+      }).rows,
+    ).toEqual([
+      [
+        "pass",
+        'Application script "Tier" → DOM_CHANGE script: the page values it reads are set on this page',
+      ],
+    ]);
+    expect(
+      rows09(applicationScripts5x, files, { mode: "injected" }).rows,
+    ).toEqual([]);
+  });
+
+  const segments4x = evidence(
+    {
+      name: "segments.json",
+      status: "ok",
+      json: [
+        {
+          id: 1,
+          name: "Approvers",
+          conditions: [
+            [
+              {
+                category: "WINDOW_VARIABLE",
+                key: "application_storageData.WINDOW_VARIABLE.crm.user.role",
+                value: "approver",
+              },
+              {
+                category: "LOCAL_STORAGE",
+                key: "application_storageData.LOCAL_STORAGE.cart",
+                value: "1",
+              },
+              { category: "WINDOW_VARIABLE", key: "crm.user.role" },
+            ],
+          ],
+        },
+      ],
+    },
+    {
+      name: "rules.json",
+      status: "ok",
+      json: [
+        {
+          id: 7,
+          name: "Has region",
+          ruleContextPool: { windowPool: { "crm.region": {} } },
+        },
+      ],
+    },
+  );
+  const csp = { eval: true, inlineScript: true, inlineStyle: true };
+
+  it("SCR-09/4x: in Extension mode a segment's window variable is read from the isolated world, and a key with no path throws", () => {
+    const { rows, out } = rows09(scripts4x, segments4x, {
+      mode: "extension",
+      cspAllows: csp,
+      windowVarJs: true,
+      worldReads: {
+        [at("isolated", "segment4x", "crm.user.role")]: absent,
+        [at("main", "segment4x", "crm.user.role")]: present,
+        [at("isolated", "segment4x", "localStorage.cart")]: present,
+        [at("main", "windowVar4x", "crm.region")]: absent,
+      },
+    });
+    expect(rows).toEqual([
+      [
+        "fail",
+        'Segment "Approvers" reads window variable crm.user.role, which is not set where the player reads it',
+      ],
+      [
+        "pass",
+        'Segment "Approvers" reads storage value localStorage.cart, which is set where the player reads it',
+      ],
+      ["fail", 'Segment "Approvers" names no window variable path'],
+      [
+        "fail",
+        'Rule "Has region" reads window variable crm.region, which is not set on this page',
+      ],
+    ]);
+    expect(
+      out.rows.find((r) => r.label.includes("crm.user.role, which"))?.reason,
+    ).toContain(
+      "In Extension mode the player reads it from its content script's window.top, where the page's own variables are undefined",
+    );
+  });
+
+  it("SCR-09/4x: in Injected mode the page's world decides, a read that throws fails, and a rule's window variable is ?", () => {
+    expect(
+      rows09(scripts4x, segments4x, {
+        mode: "injected",
+        cspAllows: csp,
+        worldReads: {
+          [at("main", "segment4x", "crm.user.role")]: { state: "throws" },
+          [at("isolated", "segment4x", "localStorage.cart")]: absent,
+        },
+      }).rows,
+    ).toEqual([
+      [
+        "fail",
+        'Segment "Approvers" reads window variable crm.user.role, and the player\'s read throws here',
+      ],
+      [
+        "fail",
+        'Segment "Approvers" reads storage value localStorage.cart, which is not set where the player reads it',
+      ],
+      ["fail", 'Segment "Approvers" names no window variable path'],
+      [
+        "unknown",
+        'Rule "Has region" reads window variable crm.region: not checked',
+      ],
+    ]);
+  });
+
+  it("asks the page for each read in the world the player uses", () => {
+    expect(scriptWorldReadRequest("4.x", segments4x)).toEqual({
+      isolated: [
+        { kind: "segment4x", path: "crm.user.role" },
+        { kind: "segment4x", path: "localStorage.cart" },
+      ],
+      main: [
+        { kind: "segment4x", path: "crm.user.role" },
+        { kind: "windowVar4x", path: "crm.region" },
+      ],
+    });
+    expect(
+      scriptWorldReadRequest(
+        "5.x",
+        appScript(
+          "const t = await apty.getWindowVar('crm.tier'); return { t, r: window.crmRegion, s: sessionStorage.getItem('step') };",
+        ),
+      ),
+    ).toEqual({
+      isolated: [{ kind: "sessionStorage", path: "step" }],
+      main: [
+        { kind: "path5x", path: "crm.tier" },
+        { kind: "path5x", path: "crmRegion" },
+      ],
+    });
   });
 });

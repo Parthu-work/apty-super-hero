@@ -4846,7 +4846,7 @@
       "decidedBy": "P",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCR-09"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -6592,7 +6592,7 @@
       "decidedBy": "F+P",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCR-09"],
       "ranges": [
         {
           "repo": "apty-dap",

@@ -14,6 +14,11 @@ import {
 } from "./page-csp.js";
 import { type ScriptLookups, scriptLookupsOnTab } from "./script-lookups.js";
 import { tabAptyPage } from "./tab-page.js";
+import {
+  type WorldReadRequest,
+  type WorldReads,
+  worldReadsOnTab,
+} from "./world-reads.js";
 
 export interface Page4xRequest {
   baseTag?: string;
@@ -21,6 +26,8 @@ export interface Page4xRequest {
   steps: Array<{ id: string; type: 3 | 4; selector: string }>;
   /** SCR-08: the scripts' element lookups, counted on the top frame. */
   lookups?: SelectorRef[];
+  /** SCR-09: the window paths, storage keys and segment variables to look for. */
+  worldReads?: WorldReadRequest;
 }
 
 export interface Page4xRead {
@@ -53,6 +60,8 @@ export interface Page4xRead {
   segmentData?: SegmentDataKeys;
   /** SCR-08: each script element lookup's count and visibility. */
   lookups?: ScriptLookups;
+  /** SCR-09: each read's presence. */
+  worldReads?: WorldReads;
 }
 
 export type SegmentDataKeys =
@@ -232,13 +241,16 @@ export async function readPage4xOnTab(
     const read = first?.result as Page4xRead | undefined;
     if (!read) return undefined;
     const { cspMeta, cspBlocksEval: _metaOnly, ...rest } = read;
-    const [blocks, allows, probe, lookups] = await Promise.all([
+    const [blocks, allows, probe, lookups, worldReads] = await Promise.all([
       pageCspBlocksEval(tabId, cspMeta),
       pageCspAllows(tabId, cspMeta),
       tabAptyPage(tabId)
         .probe()
         .catch(() => undefined),
       scriptLookupsOnTab(tabId, request.lookups ?? []),
+      request.worldReads
+        ? worldReadsOnTab(tabId, request.worldReads)
+        : Promise.resolve(undefined),
     ]);
     const mode =
       probe?.ok && probe.config.version === "4.x"
@@ -261,6 +273,7 @@ export async function readPage4xOnTab(
       ...(mode ? { mode } : {}),
       ...(segmentData ? { segmentData } : {}),
       ...(lookups ? { lookups } : {}),
+      ...(worldReads ? { worldReads } : {}),
     };
     return blocks === undefined
       ? withAllows
