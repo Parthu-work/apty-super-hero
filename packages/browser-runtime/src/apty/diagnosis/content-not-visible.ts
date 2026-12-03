@@ -71,6 +71,30 @@ const CARD_LANGUAGE = "1496678461";
 export const VERIFIED_ON =
   "5.x code, commit 4c406d5, 2026-09-22; from code, not runtime-verified";
 
+/**
+ * The next check from the rows actually left open, most decisive first
+ * (A-6): a segment test only when a segment is undecided.
+ */
+const NEXT_BY_OPEN_ROW: ReadonlyArray<[readonly GateId[], NextCheck]> = [
+  [["segments", "segment-consistency"], "testAsMember"],
+  [["visibility-rule"], "checkVisibilityRule"],
+  [["start-step"], "checkStartStep"],
+  [["element", "lookup"], "runInConsole"],
+  [["auto-trigger", "auto-trigger-rule"], "checkAutoTrigger"],
+  [["widget-audience"], "askPlayerVersion"],
+];
+
+/** @internal */
+export function nextFromOpenRows(gates: readonly GateResult[]): NextCheck {
+  const open = new Set(
+    gates.filter((g) => g.status === "unknown").map((g) => g.id),
+  );
+  for (const [ids, next] of NEXT_BY_OPEN_ROW) {
+    if (ids.some((id) => open.has(id))) return next;
+  }
+  return "checkOpenRows";
+}
+
 const NOT_CHECKED: NotChecked[] = ["membership", "runtime-rules"];
 
 export function filesFor(kind: ContentKind): string[] {
@@ -1137,7 +1161,7 @@ export function diagnoseContentNotVisible(
             status: "candidates",
             headline: `No blocker in the files for "${label}". What is left is decided in the browser.`,
             causes: [],
-            nextCheck: "testAsMember",
+            nextCheck: nextFromOpenRows(gates),
           }
         : {
             status: "no_cause_in_data",

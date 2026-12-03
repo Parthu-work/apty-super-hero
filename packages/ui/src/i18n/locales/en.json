@@ -2751,7 +2751,11 @@
       "checkTiming": "Check that the element is there when the content runs (Apty retries once a second for 5 seconds), and that the item is published here and its segment matches.",
       "askDapty": "Open the widget's Ask Dapty chat on the page in this tab, ask the question again, then check again.",
       "checkKb": "Check what this application's AI knowledge holds in Admin (documents and connected repositories), and whether it covers the question.",
-      "clickAsUser": "Ask Dapty again as the user, on the page where the item's visibility rule should pass, and click the suggestion."
+      "clickAsUser": "Ask Dapty again as the user, on the page where the item's visibility rule should pass, and click the suggestion.",
+      "checkVisibilityRule": "Open the page where the visibility rule should pass and ask again; the open row names the condition that was not decided.",
+      "checkStartStep": "Open the page where the workflow should start and ask again; the start-step row names the entry-point rule that was not decided.",
+      "checkAutoTrigger": "Open the page where the workflow should start by itself and ask again; the auto-trigger row names what was not decided.",
+      "checkOpenRows": "Look at the rows marked “?” below; each names what decides it."
     },
     "notChecked": {
       "title": "Not checked from the files",

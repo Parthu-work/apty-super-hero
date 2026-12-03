@@ -216,6 +216,14 @@ const NEXT_CHECK_TEXT: Record<NextCheck, string> = {
     "Check what this application's AI knowledge holds in Admin (documents and connected repositories), and whether it covers the question.",
   clickAsUser:
     "Ask Dapty again as the user, on the page where the item's visibility rule should pass, and click the suggestion.",
+  checkVisibilityRule:
+    "Open the page where the visibility rule should pass and ask again; the open row names the condition that was not decided.",
+  checkStartStep:
+    "Open the page where the workflow should start and ask again; the start-step row names the entry-point rule that was not decided.",
+  checkAutoTrigger:
+    "Open the page where the workflow should start by itself and ask again; the auto-trigger row names what was not decided.",
+  checkOpenRows:
+    "Look at the rows marked \u201c?\u201d below; each names what decides it.",
 };
 
 const NOT_CHECKED_TEXT: Record<NotChecked, string> = {

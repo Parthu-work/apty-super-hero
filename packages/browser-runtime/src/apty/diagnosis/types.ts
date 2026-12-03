@@ -579,7 +579,11 @@ export type NextCheck =
   | "checkTiming"
   | "askDapty"
   | "checkKb"
-  | "clickAsUser";
+  | "clickAsUser"
+  | "checkVisibilityRule"
+  | "checkStartStep"
+  | "checkAutoTrigger"
+  | "checkOpenRows";
 
 export type NotChecked =
   | "membership"
