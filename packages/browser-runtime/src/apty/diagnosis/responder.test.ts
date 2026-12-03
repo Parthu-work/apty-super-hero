@@ -928,6 +928,75 @@ describe("lookups from the content files (KB-RAG K27, E4)", () => {
     });
     expect(kbMatchesOf).not.toHaveBeenCalled();
   });
+  it.each([
+    "4.x",
+    "5.x",
+  ] as const)('%s: a workflow named with no "workflow" and a negative takes S-LAUNCH and S-AUTO, not the KB cards (A-1)', async (version) => {
+    const kbMatchesOf = vi.fn();
+    const filesOf = vi.fn(async () => evidence(version));
+    const intakeOf = vi.fn(
+      async (_context: unknown, request: { symptoms: readonly string[] }) =>
+        ({
+          symptoms: [...request.symptoms],
+          groups: [],
+          fields: [],
+          missing: [],
+          openPage: false,
+          userCopyStep: false,
+          askFirst: true,
+          ready: false,
+        }) as Intake,
+    );
+    const respond = createDiagnosisResponder({
+      kbMatchesOf,
+      filesOf,
+      intakeOf,
+      modelAvailable: () => true,
+    });
+    const answered = await respond(
+      "Alpha Ledger Page is not playing what to do?",
+      { runContext: {} },
+    );
+    expect(answered?.toolName).toBe(CASE_INTAKE);
+    expect(intakeOf).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({ symptoms: ["S-LAUNCH", "S-AUTO"] }),
+    );
+    expect(kbMatchesOf).not.toHaveBeenCalled();
+    expect(filesOf.mock.calls[0]?.[3]).toBeUndefined();
+
+    const rerun = await respond(
+      "Alpha Ledger Page is not playing what to do?",
+      {
+        runContext: {},
+        runCheck: { packId: "content-not-visible", kind: "workflow" },
+      },
+    );
+    expect(rerun?.toolName).toBe(CASE_INTAKE);
+    expect(intakeOf).toHaveBeenLastCalledWith(
+      {},
+      expect.objectContaining({ symptoms: ["S-LAUNCH", "S-AUTO"] }),
+    );
+  });
+
+  it("leaves a negative about a name no workflow has to the KB cards (A-1)", async () => {
+    const kbMatchesOf = vi.fn(async () => ({
+      kind: "no_pack" as const,
+      version: "unknown" as const,
+    }));
+    const intakeOf = vi.fn();
+    const respond = createDiagnosisResponder({
+      kbMatchesOf,
+      filesOf: async () => evidence("5.x"),
+      intakeOf,
+      modelAvailable: () => true,
+    });
+    await respond("Quarterly Close is not playing what to do?", {
+      runContext: {},
+    });
+    expect(intakeOf).not.toHaveBeenCalled();
+    expect(kbMatchesOf).toHaveBeenCalled();
+  });
 });
 
 describe("the intake (SE flow WP6)", () => {

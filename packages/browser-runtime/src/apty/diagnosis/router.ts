@@ -275,7 +275,13 @@ const NOT_HAPPENING =
   /\bnot\b|n't\b|\bnever\b|\bno longer\b|\bstopped\b|\banymore\b/;
 /** A workflow that does not open when launched: the widget, a launcher, a link, Ask Dapty (S-LAUNCH). */
 const DOES_NOT_OPEN =
-  /\b(?:does(?:n't| not)|won't|will not|did(?:n't| not)|can't|cannot|can not|fails? to|never)\s+(?:open|launch|start|play|run|begin)\b|\bclick(?:ing|ed|s)?\b[^.?!]{0,40}\bnothing\b|\bnothing happens\b|\bpermalink\b/;
+  /\b(?:does(?:n't| not)|won't|will not|did(?:n't| not)|can't|cannot|can not|fails? to|never)\s+(?:open|launch|start|play|run|begin)\b|\bclick(?:ing|ed|s)?\b[^.?!]{0,40}\bnothing\b|\bnothing happens\b|\bpermalink\b|(?:\bnot|n't)\s+(?:playing|starting|opening|launching|loading up)\b|\bwon't play\b/;
+/**
+ * A negative with no specific symptom ("is not working", "broken", "fails"):
+ * the case runs S-LAUNCH and S-AUTO together rather than the KB cards (A-1).
+ */
+const BROKEN =
+  /\bnot\b|n't\b|\bnever\b|\bno longer\b|\bstopped\b|\bbroken\b|\bfails?\b|\bfailing\b/;
 /** A step that is stuck, broken, on the wrong element, ends early or takes the wrong branch (S-STEP). */
 const STEP_PROBLEM =
   /\bstep\s*\d*\b[^.?!]{0,40}\b(?:stuck|broken|break|hangs?|freezes?|freezing|frozen|wrong (?:element|place|branch)|ends? (?:early|too soon)|skips?|jumps?|spinn)|\b(?:stuck|hangs?|ends? early|wrong branch)\b[^.?!]{0,30}\bstep\b/;
@@ -341,6 +347,10 @@ export function routeSymptoms(message: string): SymptomRoute[] {
               : KIND_SYMPTOM[single.kind];
     add(symptom, single);
   }
+  if (workflow && found.length === 0 && BROKEN.test(lower)) {
+    add("S-LAUNCH", workflowRoute);
+    add("S-AUTO", workflowRoute);
+  }
   return found;
 }
 
@@ -379,7 +389,7 @@ export function routeCheck(
     case "element-not-found":
       return kind ? elementRoute(message, kind) : undefined;
     case "content-not-visible": {
-      const query = itemName(message);
+      const query = itemName(message) ?? negativeSubject(message);
       const language = languageOf(lower);
       return {
         packId: "content-not-visible",
@@ -416,4 +426,52 @@ export function withWorkflowSymptom(route: Route, message: string): Route {
     ...(permalink ? { permalink } : {}),
     ...(query ? { query } : {}),
   };
+}
+
+/** The words before the negative: "Create a lead is not playing" names "Create a lead". */
+const NEGATIVE_SUBJECT =
+  /^\s*(?:the\s+|our\s+|my\s+)?(.{2,60}?)\s+(?:is\s+not|isn't|is\s+broken|not|doesn't|does\s+not|won't|will\s+not|stopped|never|no\s+longer|fails?)\b/i;
+const NOT_A_SUBJECT =
+  /^(?:it|this|that|nothing|everything|apty|i|we|they|he|she|the page|this page|page|widget|the widget|apty widget|the apty widget)$/i;
+
+/**
+ * A name the message puts before a negative and that names no kind of
+ * item, for the responder to look up in the workflow list (A-1): "Create a
+ * lead is not playing" with no "workflow" in it.
+ */
+export function negativeSubject(message: string): string | undefined {
+  const lower = message.toLowerCase();
+  if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return undefined;
+  if (kindIn(lower) || WIDGET.test(lower)) return undefined;
+  const raw = NEGATIVE_SUBJECT.exec(message)?.[1];
+  const name =
+    raw === undefined
+      ? undefined
+      : withoutStrayQuotes(raw)
+          .replace(/^['‘]|['’]$/g, "")
+          .trim();
+  if (
+    !name ||
+    name.length < 3 ||
+    NOT_A_SUBJECT.test(name) ||
+    CLAUSE.test(name)
+  ) {
+    return undefined;
+  }
+  return name;
+}
+
+/**
+ * The symptoms a workflow message with a negative but no specific symptom
+ * stands for: whether it does not open, or does not start by itself (A-1).
+ * A message that says the item is not visible is S-LIST, not this.
+ */
+export function workflowFallbackSymptoms(
+  message: string,
+): Array<"S-LAUNCH" | "S-AUTO"> {
+  const lower = message.toLowerCase();
+  if (HOW_TO.test(lower) || NOT_VISIBLE.test(lower) || !BROKEN.test(lower)) {
+    return [];
+  }
+  return ["S-LAUNCH", "S-AUTO"];
 }

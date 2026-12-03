@@ -388,6 +388,72 @@ describe("routeSymptoms (SE flow WP6)", () => {
     );
   });
 
+  it.each([
+    // "is not playing" / "not playing"
+    ["S-LAUNCH", "the Create a lead workflow is not playing, what to do?"],
+    ["S-LAUNCH", "workflow 'Create a lead' is not playing"],
+    ["S-LAUNCH", "our onboarding workflow is not playing for users"],
+    ["S-LAUNCH", "workflow Export a report not playing what to do"],
+    ["S-LAUNCH", "the workflow not playing when I click it"],
+    ["S-LAUNCH", "help, my workflow not playing at all"],
+    // "not starting"
+    ["S-LAUNCH", "the Create a lead workflow is not starting"],
+    ["S-LAUNCH", "workflow 'Export a report' not starting what to do?"],
+    ["S-LAUNCH", "my workflow isn't starting from the widget"],
+    // "won't play"
+    ["S-LAUNCH", "the Create a lead workflow won't play"],
+    ["S-LAUNCH", "workflow 'Export a report' won't play, what to do"],
+    ["S-LAUNCH", "our workflow won't play anymore"],
+    // "nothing happens"
+    ["S-LAUNCH", "nothing happens with the Create a lead workflow"],
+    ["S-LAUNCH", "workflow 'Export a report': nothing happens, what to do?"],
+    ["S-LAUNCH", "I open the workflow and nothing happens"],
+  ])("%s from: %s (A-1)", (symptom, message) => {
+    expect(symptoms(message)).toContain(symptom);
+  });
+
+  it.each([
+    "the Create a lead workflow is not working, what to do?",
+    "workflow 'Export a report' is not working",
+    "our onboarding workflow is not working for users",
+    "workflow Create a lead not working what to do",
+    "the workflow not working since yesterday",
+    "my workflow not working",
+    "the Create a lead workflow isn't working",
+    "workflow 'Export a report' isn't working, what to do?",
+    "our workflow isn't working anymore",
+    "the Create a lead workflow doesn't work",
+    "workflow 'Export a report' doesn't work what to do",
+    "our workflow doesn't work on the lead page",
+    "the Create a lead workflow stopped working",
+    "workflow 'Export a report' stopped working, what to do?",
+    "our workflow stopped working yesterday",
+    "the Create a lead workflow is broken",
+    "workflow 'Export a report' fails",
+    "our workflow no longer behaves",
+  ])("a workflow with a negative and no specific symptom runs S-LAUNCH and S-AUTO: %s (A-1)", (message) => {
+    const found = symptoms(message);
+    expect(found).toEqual(expect.arrayContaining(["S-LAUNCH", "S-AUTO"]));
+    expect(found).not.toContain("S-LIST");
+  });
+
+  it("keeps the item's name on the fallback route (A-1)", () => {
+    expect(
+      routeSymptoms("workflow 'Create a lead' is not working, what to do?")[0]
+        ?.route,
+    ).toEqual({
+      packId: "content-not-visible",
+      kind: "workflow",
+      query: "Create a lead",
+    });
+  });
+
+  it("leaves a bare how-to alone (A-1)", () => {
+    expect(
+      routeSymptoms("How do I make a workflow start when the page loads?"),
+    ).toEqual([]);
+  });
+
   it("keeps routeSymptom's single route for the same messages", () => {
     expect(
       routeSymptoms(

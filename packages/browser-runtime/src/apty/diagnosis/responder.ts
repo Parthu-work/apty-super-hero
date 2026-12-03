@@ -129,11 +129,13 @@ import {
 import { diagnosePageReadiness } from "./page-readiness.js";
 import { withRegexOutcomes } from "./regex-outcomes.js";
 import {
+  negativeSubject,
   type Route,
   routeCheck,
   routeSymptom,
   routeSymptoms,
   withWorkflowSymptom,
+  workflowFallbackSymptoms,
 } from "./router.js";
 import { withRuleResults } from "./rule-results.js";
 import { withStepPlay5x } from "./step-play-5x.js";
@@ -927,6 +929,14 @@ function intakeSymptoms(input: string, route: CheckRoute): SymptomId[] {
     .map((found) => found.symptom)
     .filter((symptom) => PHASE1_SYMPTOMS.has(symptom));
   if (named.length > 0) return named;
+  if (
+    route.packId === "content-not-visible" &&
+    route.kind === "workflow" &&
+    route.query
+  ) {
+    const fallback = workflowFallbackSymptoms(input);
+    if (fallback.length > 0) return fallback;
+  }
   const own = symptomOfRoute(route);
   return own ? [own] : [];
 }
@@ -1036,6 +1046,45 @@ async function lookupAnswer(
 }
 
 /**
+ * A workflow the message names with no "workflow" in it ("Create a lead is
+ * not playing"), looked up in the published workflow list (A-1). That read
+ * is the pass's fresh read: the check that follows reads from the case's
+ * cache, so each file is still asked for once.
+ */
+async function workflowNamedBy(
+  input: string,
+  sources: ResponderSources,
+  runContext: unknown,
+): Promise<{ sources: ResponderSources } | undefined> {
+  const subject = negativeSubject(input);
+  const filesOf = sources.filesOf;
+  if (!subject || !filesOf || workflowFallbackSymptoms(input).length === 0) {
+    return undefined;
+  }
+  const clientExtensionId = await sources.clientExtensionId();
+  const evidence = await contentEvidence(
+    (names) => filesOf(runContext, clientExtensionId, names),
+    "workflow",
+    undefined,
+  ).catch(() => undefined);
+  if (!evidence?.connection.ok) return undefined;
+  const wanted = subject.toLowerCase();
+  const matches = looks4x(evidence)
+    ? records(jsonOf(evidence, "flow.json")).filter((f) =>
+        flowNames(f).some((n) => n.trim().toLowerCase().includes(wanted)),
+      )
+    : resolveItems(records(jsonOf(evidence, KINDS.workflow.file)), subject);
+  if (matches.length === 0) return undefined;
+  return {
+    sources: {
+      ...sources,
+      filesOf: (context, extensionId, names) =>
+        filesOf(context, extensionId, names, { fresh: false }),
+    },
+  };
+}
+
+/**
  * Answers a message the router recognises from the Apty Client's files and
  * the page in the conversation's tab, so the chat can show the check
  * without a model call. Anything else returns undefined and goes to the
@@ -1059,6 +1108,15 @@ export function createDiagnosisResponder(
       (asksAboutDapty(input)
         ? { packId: "dapty-conversation" }
         : (routeSymptom(input) ?? routeSymptoms(input)[0]?.route));
+    const named = found
+      ? undefined
+      : await workflowNamedBy(input, sources, runContext);
+    if (named) {
+      return createDiagnosisResponder(named.sources)(input, {
+        runContext,
+        runCheck: { packId: "content-not-visible", kind: "workflow" },
+      });
+    }
     if (!found) return kbAnswer(input, sources, runContext);
     const route =
       found.packId === "dapty-conversation"
