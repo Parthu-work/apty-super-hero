@@ -18,10 +18,14 @@ const NOT_FOUND = JSON.stringify({ message: "No data found", status: 404 });
  * A content host for `routes()` (path to body), with per-path `overrides`
  * a test swaps in. Answers If-None-Match with 304. `served` keeps every
  * request: path, method, cookie, token= and whether it was conditional.
+ * A path in `stalls` gets its headers and one byte, then nothing: `held`
+ * lists those requests, when each came and when the client dropped it.
  */
 export async function startContentHost(routes) {
   const served = [];
   const overrides = new Map();
+  const stalls = new Set();
+  const held = [];
   const host = await startServer((req, res) => {
     const url = new URL(req.url, "http://x");
     served.push({
@@ -35,6 +39,17 @@ export async function startContentHost(routes) {
         req.headers["if-none-match"] || req.headers["if-modified-since"],
       ),
     });
+    if (stalls.has(url.pathname)) {
+      const entry = { path: url.pathname, at: Date.now(), closed: false };
+      held.push(entry);
+      res.on("close", () => {
+        entry.closed = true;
+        entry.closedAt = Date.now();
+      });
+      res.writeHead(200, { "content-type": "application/json" });
+      res.write("[");
+      return;
+    }
     const body =
       overrides.get(url.pathname) ?? routes()[url.pathname] ?? NOT_FOUND;
     const etag = `"${createHash("sha256").update(body).digest("hex").slice(0, 16)}"`;
@@ -46,7 +61,7 @@ export async function startContentHost(routes) {
     res.writeHead(200, { "content-type": "application/json", etag });
     res.end(body);
   });
-  return { host, served, overrides };
+  return { host, served, overrides, stalls, held };
 }
 
 /** Records, from the panel's clock, when the first row and the result card appear. */
@@ -220,4 +235,68 @@ export async function assertFollowUpAndRecheck(
     await run.panel.close();
     await run.page.close();
   }
+}
+
+/** Resolves with `test()`'s first truthy value (it may be async), polling every 50 ms; throws after `ms`. */
+export async function until(test, ms, what) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const value = await test();
+    if (value) return value;
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+/**
+ * Everything the extension keeps, as one string: chrome.storage (local,
+ * session, sync) and every IndexedDB store, read from an extension page.
+ */
+export async function extensionStorageText(extensionPage) {
+  return extensionPage.evaluate(async () => {
+    const out = {};
+    for (const area of ["local", "session", "sync"]) {
+      out[`storage.${area}`] = await chrome.storage[area].get(null);
+    }
+    const read = (req) =>
+      new Promise((resolve, reject) => {
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    for (const { name } of await indexedDB.databases()) {
+      if (!name) continue;
+      const db = await read(indexedDB.open(name));
+      for (const store of db.objectStoreNames) {
+        const rows = await read(
+          db.transaction(store, "readonly").objectStore(store).getAll(),
+        );
+        out[`idb.${name}.${store}`] = rows.map((row) =>
+          row instanceof Blob ? `[blob ${row.size}]` : row,
+        );
+      }
+      db.close();
+    }
+    return JSON.stringify(out);
+  });
+}
+
+/** Empties every IndexedDB store the extension keeps, so a test reads only what it wrote. */
+export async function clearExtensionDatabases(extensionPage) {
+  await extensionPage.evaluate(async () => {
+    const read = (req) =>
+      new Promise((resolve, reject) => {
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    for (const { name } of await indexedDB.databases()) {
+      if (!name) continue;
+      const db = await read(indexedDB.open(name));
+      for (const store of db.objectStoreNames) {
+        await read(
+          db.transaction(store, "readwrite").objectStore(store).clear(),
+        );
+      }
+      db.close();
+    }
+  });
 }

@@ -33,8 +33,12 @@ export interface MainWorldFacts {
 export function readMainWorldInPage(): MainWorldFacts {
   const cap = (v: unknown, max = 2048) =>
     typeof v === "string" ? v.slice(0, max) : undefined;
-  const raw = (window as unknown as { __APTY_PLAYER_CONFIG__?: unknown })
-    .__APTY_PLAYER_CONFIG__;
+  // A data property only: a page getter would be customer code (O-4).
+  const own = (obj: object, key: string): unknown => {
+    const descriptor = Object.getOwnPropertyDescriptor(obj, key);
+    return descriptor && "value" in descriptor ? descriptor.value : undefined;
+  };
+  const raw = own(window, "__APTY_PLAYER_CONFIG__");
   const config =
     typeof raw === "object" && raw !== null
       ? (raw as Record<string, unknown>)
@@ -47,10 +51,10 @@ export function readMainWorldInPage(): MainWorldFacts {
   return {
     five: config
       ? {
-          contentURL: cap(config.contentURL),
-          tenantId: cap(config.tenantId),
-          iframeLocalStorageURL: cap(config.iframeLocalStorageURL),
-          isSelfHosted: config.isSelfHosted === true,
+          contentURL: cap(own(config, "contentURL")),
+          tenantId: cap(own(config, "tenantId")),
+          iframeLocalStorageURL: cap(own(config, "iframeLocalStorageURL")),
+          isSelfHosted: own(config, "isSelfHosted") === true,
         }
       : null,
     four: script

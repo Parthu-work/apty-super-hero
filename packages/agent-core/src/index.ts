@@ -4,6 +4,11 @@ export { aisdk } from "@openai/agents-extensions/ai-sdk";
 export { AptyAgent } from "./agent/index.js";
 export * from "./answer/index.js";
 export {
+  CASE_CONTENT_NOT_KEPT,
+  CASE_CONTENT_TOOLS,
+  withoutCaseContent,
+} from "./apty/case-content.js";
+export {
   APTY_CONTENT_DOMAIN,
   type ContentHostVerdict,
   checkContentHost,

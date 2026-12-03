@@ -1461,6 +1461,7 @@
     "kbFlagged": "{{count}} phrases are not in the KB"
   },
   "investigation": {
+    "caseNotKept": "Not kept: what this case read from the page and Apty's content files is never stored. Ask again to run the check.",
     "componentHealth": "Apty component health",
     "welcome": {
       "title": "Apty Live Debugging",

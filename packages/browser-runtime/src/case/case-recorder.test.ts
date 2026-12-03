@@ -4,7 +4,7 @@ import type {
   SettledLocalAnswer,
   TurnDecision,
 } from "@apty/agent-core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createCaseStore, memoryCaseRecords } from "../storage/case-store.js";
 import { createCaseRecorder } from "./case-recorder.js";
 
@@ -149,7 +149,6 @@ describe("the case recorder (KB-RAG K25, L1)", () => {
       aptyVersion: "4.x",
       versionSource: "files",
       mode: "Extension",
-      environment: "Production",
       clientVersion: "4.12.0",
       checks: [
         {
@@ -178,6 +177,48 @@ describe("the case recorder (KB-RAG K25, L1)", () => {
     const stored = JSON.stringify(await store.list());
     expect(stored).not.toContain(UNIQUE);
     expect(stored).not.toContain("Studio");
+    // AUDIT A13: an environment's name is a value read from the content files.
+    expect(record?.environment).toBeUndefined();
+    expect(stored).not.toContain("Production");
+  });
+
+  it("keeps no item name in the symptom: quoted at once, and unquoted once a check is given the name (AUDIT A13)", async () => {
+    const store = createCaseStore({
+      records: memoryCaseRecords(),
+      now: () => NOW,
+    });
+    const recorder = recorderWith(store);
+    const intake = recorder.wrap(async () => ({
+      decision: decision("check"),
+    }));
+    await intake(`${UNIQUE} Tour is not working`, ctx);
+    await recorder.wrap(async () => ({
+      ...CHECK,
+      params: { kind: "workflow", name: `${UNIQUE} tour` },
+    }))("it is not visible either", ctx);
+    expect((await recorder.current("conv-1"))?.symptom).toBe(
+      "… is not working",
+    );
+
+    const quoted = recorderWith();
+    await quoted.wrap(async () => CHECK)(
+      `the '${UNIQUE}' workflow doesn't open, nor “${UNIQUE} 2”`,
+      { runContext: { conversationId: "conv-q" } },
+    );
+    expect((await quoted.current("conv-q"))?.symptom).toBe(
+      "the … workflow doesn't open, nor …",
+    );
+  });
+
+  it("keeps no ID in the symptom: UUIDs, a value after an ID word, long numbers (AUDIT A13)", async () => {
+    const recorder = recorderWith();
+    await recorder.wrap(async () => CHECK)(
+      "workflow not visible, tenant 0f000000-0000-7000-8000-000000000000 app 18515 env: 7 user id u-0001, tenant key yA87eWGa, record 1234567, step 3",
+      ctx,
+    );
+    expect((await recorder.current("conv-1"))?.symptom).toBe(
+      "workflow not visible, tenant … app … env: … user id …, tenant key …, record …, step 3",
+    );
   });
 
   it("does not record a local answer twice when the chat reports its result too, and takes a model's own check", async () => {
@@ -214,6 +255,23 @@ describe("the case recorder (KB-RAG K25, L1)", () => {
       findingRight: "no",
       rightCardId: "4003",
     });
+  });
+});
+
+describe("closing a case (D-2, WP14)", () => {
+  it("forgets the conversation's case, which stops its reads and Ask Dapty", async () => {
+    const forget = vi.fn();
+    const recorder = createCaseRecorder({
+      store: createCaseStore({ records: memoryCaseRecords(), now: () => NOW }),
+      now: () => NOW,
+      tabUrlOf: async () => "https://crm.customer-name.example/leads/42?id=7",
+      random: () => 0,
+      forget,
+    });
+    await recorder.wrap(async () => CHECK)("hi", ctx);
+    expect(forget).not.toHaveBeenCalled();
+    await recorder.close("conv-1", "resolved");
+    expect(forget).toHaveBeenCalledWith("conv-1");
   });
 });
 

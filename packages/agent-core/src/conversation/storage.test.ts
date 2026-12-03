@@ -107,3 +107,38 @@ describe("SessionStorage", () => {
     });
   });
 });
+
+describe("SessionStorage: a case's content is never stored (D-2, AUDIT A13)", () => {
+  const result = (name: string, text: string): AgentInputItem => ({
+    type: "function_call_result",
+    callId: `call-${name}`,
+    name,
+    status: "completed",
+    output: { type: "text", text },
+  });
+
+  it("stores a case tool's result as a note, keeps other tools' results, and leaves the live session whole", async () => {
+    const backing = new InMemoryStorage<SerializedSession>();
+    const storage = new SessionStorage(backing);
+    const session = new Session("case-1");
+    await session.addItems([
+      createUserMessage("the FIXTURE tour does not open"),
+      result(
+        "run_diagnosis",
+        "segment FIXTURE-SEGMENT, selector #fixture-start",
+      ),
+      result("fetch_apty_file", "FIXTURE-BODY"),
+      result("search_kb", "card 4001"),
+    ]);
+
+    await storage.save(session);
+
+    const stored = JSON.stringify(await backing.load("case-1"));
+    expect(stored).not.toMatch(/FIXTURE-SEGMENT|#fixture-start|FIXTURE-BODY/);
+    expect(stored).toContain("card 4001");
+    expect(stored).toContain("the FIXTURE tour does not open");
+    expect(JSON.stringify(await session.getItems())).toContain(
+      "FIXTURE-SEGMENT",
+    );
+  });
+});

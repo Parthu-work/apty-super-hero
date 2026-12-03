@@ -10,6 +10,7 @@
  */
 import { ChecklistProgress } from "@apty/ui/components/case-run";
 import { DefaultToolDisplay } from "@apty/ui/components/chatbot";
+import { useTranslation } from "@apty/ui/i18n/context";
 import type { ToolDisplaySlotProps } from "@apty/ui/types";
 import { OtherSiteFold } from "../cases/other-site-fold";
 import { AskAiCard, isAskAiOutput } from "./ask-ai-card";
@@ -32,7 +33,24 @@ export function AptyToolDisplay(props: ToolDisplaySlotProps) {
   return <ToolDisplay {...props} />;
 }
 
+/** A stored case tool's result: its content stayed in memory (D-2, AUDIT A13). */
+function isNotKept(output: unknown): boolean {
+  return (output as { notKept?: unknown } | null)?.notKept === true;
+}
+
+function CaseNotKept() {
+  const { t } = useTranslation();
+  return (
+    <p className="text-xs text-muted-foreground">
+      {t("investigation.caseNotKept")}
+    </p>
+  );
+}
+
 function ToolDisplay(props: ToolDisplaySlotProps) {
+  if (props.tool.state === "completed" && isNotKept(props.tool.output)) {
+    return <CaseNotKept />;
+  }
   if (
     props.tool.toolName === "analyze_element_selectors" &&
     props.tool.state === "completed"

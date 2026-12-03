@@ -202,7 +202,7 @@ export const fetchAptyFileTool = tool({
   description:
     "Fetch one of Apty's published content files for this case (the same GET the player makes, by the Agent, no credentials), e.g. 'tooltip.json', 'segment.json', 'workflow-<id>.json'. " +
     "Returns 'published now', not proof of what the Apty Client loaded. Read response.json (root type, item count, keys) first, then page with get_evidence_json(evidenceId, path). " +
-    "Named failures: not_published, http_<code>, network, timeout, schema_mismatch, host_not_allowed, ids_missing, body_denied (do not try another way), too_large, unparsable, unknown_file. Never fabricated.",
+    "Named failures: not_published, http_<code>, network, timeout, schema_mismatch, host_not_allowed, ids_missing, body_denied (do not try another way), too_large (one file over 5 MB), case_too_large (the case read 25 MB), aborted (the case was closed), unparsable, unknown_file. Never fabricated.",
   parameters: z.object({
     file: z
       .string()

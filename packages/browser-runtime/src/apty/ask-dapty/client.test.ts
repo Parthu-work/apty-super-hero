@@ -286,6 +286,32 @@ describe("createAskDaptyAsker", () => {
     await asker(policy, "5.x", "workflow stuck on step 3");
     expect(seen).toHaveLength(2);
   });
+
+  it("stops the stream when the case's signal fires, and asks afresh for a new case (D-2)", async () => {
+    mode = "stall";
+    const asker = createAskDaptyAsker({
+      redact: mask,
+      limits: { openMs: 5_000, idleMs: 5_000 },
+    });
+    const closed = new AbortController();
+    const outcome = asker(
+      policy,
+      "5.x",
+      "workflow not starting",
+      closed.signal,
+    );
+    await openThenCollect();
+    closed.abort();
+    expect(await outcome).toMatchObject({ kind: "error", reason: "network" });
+    mode = "give_up";
+    await asker(
+      policy,
+      "5.x",
+      "workflow not starting",
+      new AbortController().signal,
+    );
+    expect(seen).toHaveLength(2);
+  });
 });
 
 describe("sseData", () => {

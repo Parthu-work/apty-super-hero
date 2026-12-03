@@ -1,3 +1,4 @@
+import { withoutCaseContent } from "../apty/case-content.js";
 import type { KeyValueStorage } from "../storage/index.js";
 import type {
   SerializedSession,
@@ -11,7 +12,11 @@ export class SessionStorage implements SessionStorageAdapter {
   constructor(private storage: KeyValueStorage<SerializedSession>) {}
 
   async save(session: Session): Promise<void> {
-    await this.storage.save(session.id, session.toJSON());
+    const json = session.toJSON();
+    await this.storage.save(session.id, {
+      ...json,
+      items: withoutCaseContent(json.items),
+    });
   }
 
   async load(id: string): Promise<Session | null> {

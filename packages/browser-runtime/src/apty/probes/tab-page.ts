@@ -208,33 +208,28 @@ export function probeFromFacts(
 /**
  * Runs in the page's main world: the value the Client reads for the user
  * (`window-ipc-handles.service.ts`: a dotted window path, a storage key, or
- * a key of `window.aptyAugmentation`). Strings only.
+ * a key of `window.aptyAugmentation`). Strings only. Data properties only:
+ * a getter on the path would be customer code (O-4), so it reads nothing.
  * @internal
  */
 export function readUserValueInPage(
   source: string,
   key: string,
 ): string | undefined {
+  const own = (obj: unknown, name: string): unknown => {
+    if (typeof obj !== "object" || obj === null) return undefined;
+    const descriptor = Object.getOwnPropertyDescriptor(obj, name);
+    return descriptor && "value" in descriptor ? descriptor.value : undefined;
+  };
   let value: unknown;
   if (source === "SessionStorage") value = sessionStorage.getItem(key);
   else if (source === "LocalStorage") value = localStorage.getItem(key);
   else if (source === "Augmentation") {
-    const augmentation = (window as unknown as Record<string, unknown>)
-      .aptyAugmentation;
-    value =
-      typeof augmentation === "object" && augmentation !== null
-        ? (augmentation as Record<string, unknown>)[key]
-        : undefined;
+    value = own(own(window, "aptyAugmentation"), key);
   } else {
     value = key
       .split(".")
-      .reduce<unknown>(
-        (acc, part) =>
-          typeof acc === "object" && acc !== null
-            ? (acc as Record<string, unknown>)[part]
-            : undefined,
-        window,
-      );
+      .reduce<unknown>((acc, part) => own(acc, part), window);
   }
   return typeof value === "string" && value.length <= 256 ? value : undefined;
 }
@@ -302,7 +297,12 @@ export function tabAptyPage(tabId: number): AptyPage {
     },
     async userValue(source, key) {
       try {
-        return await run(tabId, "MAIN", readUserValueInPage, [source, key]);
+        // Storage is the origin's in either world; the isolated one has no page-patched getItem.
+        const world =
+          source === "SessionStorage" || source === "LocalStorage"
+            ? "ISOLATED"
+            : "MAIN";
+        return await run(tabId, world, readUserValueInPage, [source, key]);
       } catch {
         return undefined;
       }

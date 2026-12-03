@@ -68,6 +68,8 @@ export type AptyFetchFailure =
   | "ids_missing"
   | "body_denied"
   | "too_large"
+  /** The case has read its byte budget (A2: 25 MB per case). */
+  | "case_too_large"
   | "unparsable"
   | "unknown_file"
   /** The case or conversation closed while the request was under way. */

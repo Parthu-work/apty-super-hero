@@ -24,6 +24,7 @@ import {
   withTurn,
 } from "@apty/agent-core";
 import type { DiagnosisResult } from "../apty/diagnosis/types.js";
+import { forgetCase } from "../apty/replay/case-replay.js";
 import { siteHostOf } from "../conversation/site-host.js";
 import type { KbToolResult } from "../kb/kb-index.js";
 import { hasSymptomWord } from "../kb/kb-intent.js";
@@ -35,7 +36,6 @@ const SEARCH_KB = "search_kb";
 
 const PARAM_FIELDS = {
   mode: ["mode", "clientMode"],
-  environment: ["environment", "environmentName", "env"],
   clientVersion: ["clientVersion", "playerVersion", "version"],
 } as const;
 
@@ -104,15 +104,50 @@ function caseCheckOf(
     ruleIds: result.verdict.causes.map((cause) => cause.ruleId),
   };
   const mode = paramOf(result, PARAM_FIELDS.mode);
-  const environment = paramOf(result, PARAM_FIELDS.environment);
   const clientVersion = paramOf(result, PARAM_FIELDS.clientVersion);
   return {
     ...check,
     ...(finding ? { finding } : {}),
     ...(mode ? { mode } : {}),
-    ...(environment ? { environment } : {}),
     ...(clientVersion ? { clientVersion } : {}),
   };
+}
+
+const QUOTED = /(^|[\s(])(['"‘“])[^'"’”\n]{1,120}['"’”](?=$|[\s.,;:!?)])/g;
+const UUID =
+  /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
+/** A value with a digit after an ID word: a 4.x tenant key, an app or environment number, a user ID. */
+const NAMED_ID =
+  /\b(tenant|application|app|environment|env|user)((?:\s+(?:id|key))?\s*[:=#]?\s*)[^\s,;]*\d[^\s,;]*/gi;
+const LONG_NUMBER = /(?<![\w.])\d{4,}(?![\w.])/g;
+
+/**
+ * The SE's words with item names and IDs left out (AUDIT A13): every quoted
+ * span, each name the case's checks were given in any letter case, UUIDs,
+ * a value after an ID word, and numbers of four digits or more.
+ */
+function withoutNamesOrIds(text: string, names: readonly string[]): string {
+  let out = text
+    .replace(QUOTED, "$1…")
+    .replace(UUID, "…")
+    .replace(NAMED_ID, "$1$2…")
+    .replace(LONG_NUMBER, "…");
+  for (const name of names) {
+    const trimmed = name.trim();
+    if (!trimmed) continue;
+    const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp(escaped, "gi"), "…");
+  }
+  return out;
+}
+
+/** The item name a local answer's check or lookup was given. */
+function itemNamesOf(
+  answer: SettledLocalAnswer | LocalDecision | undefined,
+): string[] {
+  if (!isLocalAnswer(answer)) return [];
+  const name = (answer.params as { name?: unknown } | undefined)?.name;
+  return typeof name === "string" ? [name] : [];
 }
 
 /** What a KB result adds: the card ids and layers shown, never their text. */
@@ -192,11 +227,14 @@ export function createCaseRecorder({
   now = () => new Date(),
   tabUrlOf = async () => undefined,
   random,
+  forget = forgetCase,
 }: {
   store?: CaseStore;
   now?: () => Date;
   tabUrlOf?: (runContext: unknown) => Promise<string | undefined>;
   random?: () => number;
+  /** Forgets the conversation's case replay, stopping its reads and Ask Dapty (A2). */
+  forget?: (conversationId: string) => void;
 } = {}): CaseRecorder {
   const listeners = new Set<Listener>();
   let pendingContinue: string | undefined;
@@ -229,6 +267,7 @@ export function createCaseRecorder({
     turn: CaseTurn,
     starts: boolean,
     tabHost?: string,
+    itemNames: readonly string[] = [],
   ) {
     const open = await caseFor(conversationId, tabHost, { openOnly: true });
     if (!open && !starts) return undefined;
@@ -242,6 +281,10 @@ export function createCaseRecorder({
       !base.tabHost && tabHost ? { ...base, tabHost } : base,
       turn,
     );
+    // The first symptom may name the item before any check was given it.
+    if (next.symptom && itemNames.length > 0) {
+      next.symptom = withoutNamesOrIds(next.symptom, itemNames);
+    }
     await store.put(next);
     notify();
     return next;
@@ -256,11 +299,17 @@ export function createCaseRecorder({
     const at = now().toISOString();
     const decision = answer?.decision;
     const symptom = hasSymptomWord(input);
+    const itemNames = itemNamesOf(answer);
     const turn: CaseTurn = {
       at,
       ...(decision ? { decision } : {}),
       ...(symptom || decision?.route === "check"
-        ? { symptom: redactTextStrict(input).slice(0, 300) }
+        ? {
+            symptom: withoutNamesOrIds(
+              redactTextStrict(input),
+              itemNames,
+            ).slice(0, 300),
+          }
         : {}),
     };
     if (isLocalAnswer(answer)) {
@@ -286,6 +335,7 @@ export function createCaseRecorder({
       turn,
       turnStartsCase(decision, symptom),
       tabHost,
+      itemNames,
     );
   }
 
@@ -395,6 +445,7 @@ export function createCaseRecorder({
         : await store.forConversation(conversationId);
       if (!open || open.outcome !== "open") return undefined;
       const closed = closeCase(open, outcome, now(), answers);
+      forget(conversationId);
       await store.put(closed);
       notify();
       return closed;

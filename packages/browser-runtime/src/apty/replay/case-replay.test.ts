@@ -24,6 +24,7 @@ import { runPack } from "../diagnosis/responder";
 import type { ClientEvidence } from "../diagnosis/types";
 import {
   caseReplay,
+  caseSignal,
   forgetCase,
   pinContext,
   pinnedContext,
@@ -442,6 +443,16 @@ describe("the case registry", () => {
     forgetCase("case-1");
     expect(pinnedContext("case-1")).toBeUndefined();
     expect(clear).toHaveBeenCalledOnce();
+  });
+
+  it("aborts the case's signal when the case is forgotten, and gives a new case a live one (D-2)", () => {
+    setReplaySourceFactoryForTests((deps) => createReplaySource(deps));
+    const signal = caseSignal("case-close");
+    expect(caseSignal("case-close")).toBe(signal);
+    expect(signal.aborted).toBe(false);
+    forgetCase("case-close");
+    expect(signal.aborted).toBe(true);
+    expect(caseSignal("case-close").aborted).toBe(false);
   });
 
   it("keeps at most twenty open cases, forgetting the oldest", () => {

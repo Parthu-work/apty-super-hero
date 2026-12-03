@@ -1079,6 +1079,30 @@ the migrated F4-31/F4-32/F4-71 test (§6). `se-flow-4x` "S-LAUNCH: the start
 step's XPath element…" and "…a CSS start step is a candidate…" fail on a
 rebuilt `dist-e2e`. With it, all pass.
 
+### D-2 (WP14)
+
+- **A1 (one gate):** the bypass left in `bd40106`, so there is no old code
+  to fail on. Mutation: re-adding "a given host on the page's origin skips
+  the gate" to `contentBase` fails "refuses an off-domain host however it
+  arrives (D-2, WP14)" and the two earlier bypass tests; disabling the
+  `allowedBases` check in `fetchFileOnce` fails "reads nothing from a
+  context whose host never passed the gate…" and two others. Restored,
+  66/66 pass.
+- **A2 (limits, abort on close):** with `content-source.ts`,
+  `case-replay.ts`, `client.ts` and `responder.ts` stashed, 4 tests fail
+  (the per-case cap's `case_too_large`, the case signal, Ask Dapty's
+  stream stopping on the case's signal, the responder passing that
+  signal); with `case-recorder.ts` stashed, "forgets the conversation's
+  case, which stops its reads and Ask Dapty" fails.
+- **Page readers:** with `page-readers.ts` and `tab-page.ts` stashed, the
+  3 tests of `no-page-code.test.ts` fail.
+- **Nothing stored:** with `agent-core` `conversation/storage.ts`,
+  `conversation-storage.ts` and `case-recorder.ts` stashed, the new
+  `storage.test.ts`, `conversation-storage.test.ts` and three
+  `case-recorder.test.ts` tests (environment, item names, IDs) fail; on a rebuilt `dist-e2e`, E2E
+  `se-flow-5x` "keeps none of it in the extension's storage…" fails
+  ("Sales team is not stored"). With them, all pass.
+
 ## 4. Owner decisions as answered (2026-11-28)
 
 Every default in master §5 and AUDIT-CORRECTIONS §E, with:
@@ -1281,6 +1305,9 @@ Phase 1 completion (A-2, the owner's title rule):
 | `browser-runtime/src/apty/diagnosis/apty-files.test.ts` ("another application's list", added in A-10) | **Setup (A-10b):** the second application's list is read the way the run context's last files were, so the pinned test now reads the case's files first. The A-10 test "is undefined with no pinned case, or when the file is not read" became two: "reads nothing when the files came from the Client's record, or none were read" and "is undefined when the file is not read". The fake CDN source gets `fetchForApplication`. A new test covers the unpinned CDN case |
 | `browser-runtime/src/apty/diagnosis/router.test.ts` (A-1 "%s from: %s") | **Migrated (A-1b, the owner's request):** "not playing", "not starting", "won't play" and "not opening" now run S-LAUNCH and S-AUTO (was S-LAUNCH alone). The test is split: the ambiguous phrases expect both symptoms; "doesn't open when I click", "won't open", "click does nothing", "nothing happens" and an ambiguous phrase with the launch named ("…when I click it", "…from the widget") expect S-LAUNCH without S-AUTO |
 | `browser-runtime/src/apty/diagnosis/flow-4x.test.ts` ("F4-31 / F4-32 / F4-71: CSS and XPath steps are decided by the page probe") | **Migrated (AUDIT-CORRECTIONS D6.3, binding; restated by the owner for A-5 4.x):** a CSS step the page's `querySelector` finds is `unknown` (was `pass`), and a covered CSS step is an `unknown` F4-71 with a candidate cause (was `fail`), because the player selects CSS with extension-core. The XPath step stays decided (`fail` when absent); a new case keeps a covered XPath step's F4-71 `fail` |
+| `browser-runtime/src/apty/replay/content-source.test.ts` ("counts bytes across the case and stops past the per-case cap") | **Migrated (D-2, the owner's "a named failure for each" limit):** past 25 MB the failure is `case_too_large` (was `too_large`, which now names only the 5 MB file cap) |
+| `browser-runtime/src/apty/diagnosis/responder.test.ts` ("shows the guidance to the SE and keeps it out of the transcript") | **Extended (D-2, the owner's "closing the case cancels … Ask Dapty's stream"):** `askDaptyOf` is now called with a third argument, the case's signal; the test expects it and checks that forgetting the case aborts it. The other expectations are unchanged |
+| `browser-runtime/src/case/case-recorder.test.ts` ("fills every field it can from a check and a KB answer…") | **Migrated (AUDIT-CORRECTIONS A13, binding: strip values before the case record is written):** the record no longer holds `environment: "Production"`; the test now asserts it is absent and that the stored record does not contain it |
 | `tooling/e2e/visibility-check.e2e.test.mjs` ("reads a workflow's steps from its own file…") | **Migrated (A-2):** "workflow 'Take a tour' step 3 fails" is an S-STEP case, so the card is titled "Why “Take a tour” may be stuck or end early" instead of "Why Apty may not find the element of “Take a tour”". The rows and the step assertion are unchanged |
 
 ## 7. Partial, and why
@@ -1746,9 +1773,14 @@ A-6 `99ad86a`, A-7 `751e5be`, A-8 `2a2986d`, A-9 `0ccb5dc`
 `a79c4bc`: `tooling/e2e/se-flow-5x.e2e.test.mjs` and four fixes, see
 "D-3 (WP15) part 1" below. D-3 part 2 (the 4.x matrix and the shared
 kit) follows it, then D-3 part 3 (all three IDs given, the owner's
-2026-12-03 decisions), then A-5 for 4.x. **Exact next step: the core of
-D-2 (WP14)**: the security review of page readers and fetch paths, and
-abort on close.
+2026-12-03 decisions), then A-5 for 4.x, then D-2 items 1-3 (one host
+gate, limits and abort on close, page readers and storage; see "D-2
+(WP14)" below). **Exact next step: D-2 item 4, the docs** (`ORG_POLICY.md`:
+the built-in KB default, `enabled:false`, `aptyContentOrigins`;
+`PRIVACY.md`: case results not stored, the case record without the
+environment or item names; `SECURITY.md`), then D-2 item 5 (knip, delete
+what nothing reaches, full suite), then `docs/STATUS.md` (D-4) and the
+rest of the owner's 2026-12-03 plan in order.
 
 **Earlier next step (done for 5.x): D-3 (WP15) with a case for every Block A item, then the
 core of D-2 (WP14)** (completion prompt §4a step 3). For A-10 WP15 needs
@@ -1957,3 +1989,82 @@ E2E on a rebuilt `dist-e2e`:
 - `intake` 3/3, `rule-eval` 2/2, `case-host` 1/1.
 
 One existing assertion changed, as D6.3 requires (§6).
+
+### D-2 (WP14): the security review (Phase 1 completion session)
+
+**1. One host gate (A1).** The same-origin bypass left `contentBase` in
+`bd40106`; every host now meets `checkContentHost` (agent-core
+`content-host.ts`): https on the default port under `*.apty.ai` (5.x) or
+`*.apty.io` (4.x), or an origin the policy's `aptyContentOrigins` lists;
+IP literals, userinfo, a query or a fragment are refused. Every way a host
+can arrive, and where it meets the gate:
+
+| Arrives as | Meets the gate in |
+|---|---|
+| 5.x page config (`__APTY_PLAYER_CONFIG__`, `player-config.json`, `window.var.js`, `config.json`) | the probe reduces each to `AptyPageConfig.contentURL`, then `contentBase` |
+| 4.x `#letznav-script` `data-content-url` | `selfHosted4x` / `hostedContentUrl`, then `checkContentHost` |
+| `resolve_apty_context` `contentOrigin`, the intake card's IDs | `contentBase` (given) |
+| the policy's one origin | `contentBase` (no host named) |
+| pinned case, Re-check, A-10 second application, the 5.x user file | `fetchFile` reads only from a base in `allowedBases`, which only a gate pass adds |
+| the SE's message | carries IDs, never a host |
+
+New tests in `content-source.test.ts`: "refuses an off-domain host however
+it arrives (D-2, WP14)" (a private-network host the SE gives on the page's
+own origin is `host_not_allowed`) and "reads nothing from a context whose
+host never passed the gate: pinned, Re-check, A-10, the user file".
+
+**2. Limits (A2).** 10 s for the whole body, 5 MB per file
+(`too_large`), 25 MB per case (`case_too_large`, new), and `aborted` when
+the case closes. Closing a case (`case-recorder.ts` `close`) now forgets
+it (`forgetCase`), which aborts the replay's reads and the case's own
+signal (`case-replay.ts` `caseSignal`); Ask Dapty's stream takes that
+signal, so closing a case stops it too. E2E `se-flow-5x` "stops a read in
+flight at once, long before its time limit": a stalled Re-check read is
+dropped within 2 s of Close, well before 10 s.
+
+**3. Page readers and storage.**
+- No customer code runs: the page readers read data properties only (a
+  getter on `__APTY_PLAYER_CONFIG__`, its fields, `aptyAugmentation` or a
+  window path would be customer code, O-4), and Session/LocalStorage user
+  IDs are read in the isolated world, where page-patched built-ins do not
+  reach. acorn only parses; the regex worker keeps its 50 ms budget.
+- Nothing the case read is stored. A storage search after a case found the
+  content files' segment names, selectors and workflow IDs in two places,
+  both now fixed: the panel's stored conversation and the agent's stored
+  history kept the case tools' results. `withoutCaseContent` (agent-core
+  `case-content.ts` for the history, `conversation-storage.ts` for the
+  panel) replaces the result of `run_diagnosis`, `case_intake`,
+  `lookup_content`, `ask_ai_anyway`, `resolve_apty_context`,
+  `list_apty_files` and `fetch_apty_file` with a note when it is written;
+  the open panel keeps it in memory. A reopened chat shows "Not kept: …
+  Ask again to run the check." where the card was.
+- The case record (A13) held the environment's name (a value from the
+  content files), and the SE's symptom kept the item's name and any IDs the
+  SE typed. The recorder no longer records the environment (the support
+  bundle asks the SE for it, as it did when absent) and strips from the
+  symptom quoted spans, the name the check was given (also from a first
+  symptom recorded before the check named the item), UUIDs, a value with a
+  digit after "tenant", "application", "environment" or "user" (4.x keys,
+  numbers, user IDs) and numbers of four digits or more.
+- The storage search starts from emptied IndexedDB stores, so it reads only
+  what its own case wrote: an earlier test's SE typed the tenant's ID into
+  the chat, and the SE's own message is stored with the chat by design.
+- Everything sent to a model goes through the deny list and masking: file
+  bodies on the deny list are never requested (`content-source.test.ts`
+  "requests nothing on the body deny list"); Ask AI anyway's prompt goes
+  through the chat's outbound filters (`ask-ai-slots.test.ts` "sends the
+  prompt the outbound filters leave…") and frames fetched text per A8
+  (`answer.test.ts`); Ask Dapty's question is redacted (`client.ts`).
+
+**Residuals (by design or out of scope, for the owner):**
+- In the main world a page can still patch `Object.getOwnPropertyDescriptor`
+  or hand a Proxy, whose traps run on a descriptor read. The isolated world
+  cannot see page globals, so the main-world reads stay, bounded.
+- A user ID held behind a getter now reads as absent, so the SE is asked.
+- `chrome.scripting.executeScript` page reads cannot be aborted; each is
+  short and bounded.
+- Kept as PRIVACY.md documents: the site's hostname on a stored
+  conversation and a case (`siteHost`, `tabHost`), the per-host version
+  memory (`apty_kb_site_versions`), the SE's own message and the chat
+  title, and other tools' results in the agent history.
+- `diagnosticEndpoint` is a pre-Phase-1, non-Apty feature.

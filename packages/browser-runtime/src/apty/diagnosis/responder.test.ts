@@ -49,6 +49,7 @@ import { runDiagnosisTool } from "../../tools/diagnosis";
 import type { ElementProbe } from "../element-probe";
 import {
   caseReplay,
+  forgetCase,
   setReplaySourceFactoryForTests,
 } from "../replay/case-replay";
 import { createReplaySource } from "../replay/content-source";
@@ -1445,10 +1446,16 @@ describe("the live checklist (SE flow WP7)", () => {
       const { result, final, askDaptyOf } = await runWith(
         OUTCOMES.kb as AskDaptyOutcome,
       );
+      // D-2: Ask Dapty is asked with the case's signal, which closing the case fires.
       expect(askDaptyOf).toHaveBeenCalledWith(
         "5.x",
         "Apty 5.x: workflow Create a lead is missing from the widget",
+        expect.any(AbortSignal),
       );
+      const signal = askDaptyOf.mock.calls[0]?.[2] as AbortSignal;
+      expect(signal.aborted).toBe(false);
+      forgetCase("s-dapty");
+      expect(signal.aborted).toBe(true);
       expect(result.askDapty?.guidance).toEqual({
         title: "Ask Dapty guidance · KB · Apty 5.x",
         text: "Open the tab [1].",

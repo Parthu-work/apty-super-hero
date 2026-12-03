@@ -14,7 +14,11 @@ const settings = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 
 import type { AptyContentContext } from "@apty/agent-core";
 import { resetRedactionModeForTests } from "../../runtime/redaction-mode";
-import type { AptyPage, AptyPageProbe } from "../probes/tab-page";
+import type {
+  AptyPage,
+  AptyPageConfig,
+  AptyPageProbe,
+} from "../probes/tab-page";
 import { CATASTROPHIC, nodeRegexWorker } from "../regex/regex-test-utils";
 import { createRegexRunner } from "../regex/runner";
 import {
@@ -713,6 +717,85 @@ describe("one host gate on every path (AUDIT-CORRECTIONS A1)", () => {
     ).toMatchObject({ contentURL: "http://127.0.0.1:4100" });
   });
 
+  it("refuses an off-domain host however it arrives (D-2, WP14)", async () => {
+    const PRIVATE = "https://10.0.0.5";
+    const FOUR = {
+      version: "4.x" as const,
+      tenantId: "yA87eWGa",
+      applicationId: "301",
+      environmentId: "1",
+    };
+    // Every page form reaches the replay as the probe's config.contentURL.
+    const arrivals: Array<[string, Partial<AptyPageConfig>, object]> = [
+      [
+        "5.x window.__APTY_PLAYER_CONFIG__ (injected)",
+        { mode: "injected" },
+        GIVEN,
+      ],
+      ["5.x player-config.json (Extension)", { mode: "extension" }, GIVEN],
+      [
+        "4.x #letznav-script (injected)",
+        { version: "4.x", mode: "injected", tenantId: "yA87eWGa" },
+        FOUR,
+      ],
+      [
+        "4.x window.var.js config.json (Extension)",
+        { version: "4.x", mode: "extension", tenantId: "yA87eWGa" },
+        FOUR,
+      ],
+    ];
+    for (const [where, page, ids] of arrivals) {
+      for (const contentURL of [PRIVATE, "https://intranet.example"]) {
+        const { replay, calls } = source(
+          {},
+          { page: onPage({ ...page, contentURL }) },
+        );
+        expect(
+          await replay.resolveContext(ids),
+          `${where} ${contentURL}`,
+        ).toMatchObject({
+          ok: false,
+          failure: "host_not_allowed",
+        });
+        // The SE or resolve_apty_context naming the page's own host gets the same answer.
+        expect(
+          await replay.resolveContext({ ...ids, contentURL }),
+          `${where}, given ${contentURL}`,
+        ).toMatchObject({ ok: false, failure: "host_not_allowed" });
+        expect(calls, where).toHaveLength(0);
+      }
+    }
+  });
+
+  it("reads nothing from a context whose host never passed the gate: pinned, Re-check, A-10, the user file", async () => {
+    const { replay, calls } = source({});
+    const forged = {
+      version: "5.x" as const,
+      contentURL: "https://10.0.0.5",
+      tenantId: TENANT,
+      applicationId: APP,
+      environmentId: ENV,
+      idsFrom: { tenant: "given" as const, environment: "given" as const },
+    };
+    for (const read of [
+      () => replay.fetchFile(forged, "workflow.json"),
+      () => replay.fetchFile(forged, "workflow.json", {}, { fresh: true }),
+      () =>
+        replay.fetchFile(
+          { ...forged, applicationId: "0a000000-0000-7000-8000-0000000000ff" },
+          "workflow.json",
+        ),
+      () =>
+        replay.fetchFile(forged, "users/{userId}.json", { userId: "u-0001" }),
+    ]) {
+      expect(await read()).toMatchObject({
+        ok: false,
+        failure: "host_not_allowed",
+      });
+    }
+    expect(calls).toHaveLength(0);
+  });
+
   it("checks each version's ID shapes before any request", async () => {
     const { replay, calls } = source({});
     for (const input of [
@@ -843,7 +926,7 @@ describe("fetch time and byte limits, and abort (AUDIT-CORRECTIONS A2)", () => {
     });
     expect(await replay.fetchFile(context, "rule.json")).toMatchObject({
       ok: false,
-      failure: "too_large",
+      failure: "case_too_large",
       detail: expect.stringContaining("limit for one case"),
     });
   });

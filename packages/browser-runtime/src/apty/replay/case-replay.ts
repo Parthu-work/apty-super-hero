@@ -38,6 +38,8 @@ interface CaseReplay {
   tenantConfirmedFor?: string;
   /** The SE gave the tenant, application and environment: the page's address picks nothing (WP15). */
   idsGiven?: boolean;
+  /** Fires when the case is forgotten (closed, cleared or deleted): what runs beside the replay stops with it (A2). */
+  closed: AbortController;
 }
 
 const UNSCOPED = "__unscoped__";
@@ -114,7 +116,10 @@ export function caseReplay(
   const key = conversationId ?? UNSCOPED;
   let entry = cases.get(key);
   if (!entry) {
-    const created: CaseReplay = { listeners: new Set() } as CaseReplay;
+    const created: CaseReplay = {
+      listeners: new Set(),
+      closed: new AbortController(),
+    } as CaseReplay;
     created.source = observed(
       makeSource({
         page: casePage(created),
@@ -209,8 +214,15 @@ export function pinnedPlayerRelease(
 
 export function forgetCase(conversationId: string | undefined): void {
   const key = conversationId ?? UNSCOPED;
-  cases.get(key)?.source.clear();
+  const entry = cases.get(key);
+  entry?.closed.abort();
+  entry?.source.clear();
   cases.delete(key);
+}
+
+/** The case's signal, for work beside the replay (Ask Dapty): aborted when the case is forgotten. */
+export function caseSignal(conversationId: string | undefined): AbortSignal {
+  return caseReplay(conversationId).closed.signal;
 }
 
 /** How a replayed file shows in a call list the loader reads like the Client's. */

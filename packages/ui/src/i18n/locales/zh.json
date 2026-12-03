@@ -1461,6 +1461,7 @@
     "kbFlagged": "有 {{count}} 处说法不在 KB 中"
   },
   "investigation": {
+    "caseNotKept": "未保存：此案例从页面和 Apty 内容文件读取的内容从不存储。请再次提问以重新运行检查。",
     "componentHealth": "Apty 组件健康状况",
     "welcome": {
       "title": "Apty 实时调试",

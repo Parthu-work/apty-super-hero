@@ -406,20 +406,31 @@ export async function askDapty(
  * version and masked question reuse the call in flight or its outcome.
  */
 export function createAskDaptyAsker(options: AskDaptyClientOptions = {}) {
-  let last: { key: string; outcome: Promise<AskDaptyOutcome> } | undefined;
+  let last:
+    | { key: string; outcome: Promise<AskDaptyOutcome>; signal?: AbortSignal }
+    | undefined;
   const redact = options.redact ?? redactText;
   return (
     policy: Readonly<AskDaptyPolicy> | null,
     version: AptyVersion,
     question: string,
+    signal?: AbortSignal,
   ): Promise<AskDaptyOutcome> => {
     const key = JSON.stringify([
       policy,
       version,
       redact(question.trim().replace(/\s+/g, " ")),
     ]);
-    if (last?.key !== key) {
-      last = { key, outcome: askDapty(policy, version, question, options) };
+    // A closed case's answer is never handed to the next one.
+    if (last?.key !== key || last.signal?.aborted) {
+      last = {
+        key,
+        outcome: askDapty(policy, version, question, {
+          ...options,
+          ...(signal ? { signal } : {}),
+        }),
+        ...(signal ? { signal } : {}),
+      };
     }
     return last.outcome;
   };

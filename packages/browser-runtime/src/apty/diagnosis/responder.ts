@@ -81,7 +81,7 @@ import {
   readPage4xOnTab,
 } from "../probes/page-4x.js";
 import { pageFacts5xOnTab } from "../probes/page-5x.js";
-import { watchCaseFetches } from "../replay/case-replay.js";
+import { caseSignal, watchCaseFetches } from "../replay/case-replay.js";
 import {
   conversationOf,
   readAptyFilesForTab,
@@ -758,6 +758,7 @@ export interface ResponderSources {
   askDaptyOf?: (
     version: AptyVersion,
     question: string,
+    signal?: AbortSignal,
   ) => Promise<AskDaptyOutcome>;
   /** SE flow WP11 (D-DAPTY-WHEN): when a case asks Ask Dapty. */
   askDaptyWhenOf?: () => Promise<AskDaptyWhen>;
@@ -804,11 +805,11 @@ const DEFAULT_SOURCES: ResponderSources = {
   page4xOf: (runContext, request) =>
     readPage4xOnTab(tabOf(runContext), request),
   kbMatchesOf: (input, options) => localKbMatches(input, undefined, options),
-  askDaptyOf: async (version, question) => {
+  askDaptyOf: async (version, question, signal) => {
     const state = await loadOrgPolicy();
     return state.kind === "active" && askDaptySource(state) === "off"
       ? { kind: "not_set_up", reason: "off" }
-      : askDaptyOnce(askDaptyPolicy(state), version, question);
+      : askDaptyOnce(askDaptyPolicy(state), version, question, signal);
   },
   askDaptyWhenOf: async () => askDaptyWhen(await loadOrgPolicy()).when,
   loadedPacksOf: async () =>
@@ -1220,7 +1221,8 @@ export function createDiagnosisResponder(
         version,
         when: (await sources.askDaptyWhenOf?.()) ?? "parallel",
         checks: checks.then(findingOf, (): ChecksFinding => "issue"),
-        ask: askDaptyOf,
+        ask: (version, question) =>
+          askDaptyOf(version, question, caseSignal(conversationOf(runContext))),
         push,
       });
     };

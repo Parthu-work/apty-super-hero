@@ -16,7 +16,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import {
+  extensionPage,
   launchBrowser,
+  openCaseMenu,
   ROOT,
   startMockModel,
   startPageServer,
@@ -26,8 +28,11 @@ import {
   assertBareHowTo,
   assertCleanCase,
   assertFollowUpAndRecheck,
+  clearExtensionDatabases,
+  extensionStorageText,
   runCase,
   startContentHost,
+  until,
 } from "./se-flow-kit.mjs";
 
 const FIXTURES = join(
@@ -288,5 +293,126 @@ describe("SE flow WP15, 5.x: requests", () => {
         ),
       flipped: (text) => !/Hide from widget/.test(text),
     });
+  });
+});
+
+describe("SE flow WP14 (D-2): closing the case mid-read", () => {
+  it("stops a read in flight at once, long before its time limit", async () => {
+    const title = "Why “Take a tour” may not be visible";
+    const run = await caseOn("/app.html", {
+      message: "My workflow 'Take a tour' is not visible in the widget",
+      title,
+      keep: true,
+    });
+    clean(run);
+    const list = `${env}/workflow.json`;
+    content.stalls.add(list);
+    try {
+      await run.card.getByRole("button", { name: "Re-check" }).click();
+      await until(
+        () => content.held.some((h) => h.path === list),
+        20_000,
+        "Re-check's read of the list",
+      );
+      // force: the rows Re-check streams keep the panel moving, and the
+      // read must still be held when Close is pressed.
+      const menu = await openCaseMenu(run.panel);
+      await menu
+        .getByRole("menuitem", { name: "Close case…" })
+        .click({ force: true });
+      const form = run.panel.getByTestId("close-case-form");
+      await form.getByLabel("Resolved", { exact: true }).check({ force: true });
+      const close = form.getByRole("button", { name: "Close", exact: true });
+      assert.ok(
+        content.held.every((h) => !h.closed),
+        "the read is still held when the SE closes the case",
+      );
+      const pressedAt = Date.now();
+      await close.click({ force: true });
+      await until(
+        () => content.held.every((h) => h.closed),
+        5_000,
+        "every held request to be dropped",
+      );
+      for (const h of content.held) {
+        // The replay's own limit is 10 s from the request; the close comes first.
+        assert.ok(h.closedAt - pressedAt < 2_000, `${h.path} dropped on close`);
+        assert.ok(h.closedAt - h.at < 10_000, `${h.path} before its limit`);
+      }
+      assert.deepEqual(run.panel.consoleErrors, []);
+    } finally {
+      content.stalls.clear();
+      await run.panel.close();
+      await run.page.close();
+    }
+  });
+});
+
+describe("SE flow WP14 (D-2): nothing the case read is stored", () => {
+  // Strings only the content files and the page hold: segment and step
+  // names, selectors, a workflow's ID, the application's and environments'
+  // names, and the tenant the page's config names. The SE's own message is
+  // stored with the chat (PRIVACY.md); this one names none of them.
+  const FROM_CONTENT = [
+    "Sales team",
+    "New hires",
+    "Start the tour",
+    "Open reports",
+    "#tour-start",
+    "nav a.reports",
+    "0c000000-0000-7000-8000-000000000002",
+    "Example CRM",
+    '"UAT"',
+    '"Production"',
+    TENANT,
+  ];
+
+  it("keeps none of it in the extension's storage after a case and its close; the case record holds no item name (AUDIT A13)", async () => {
+    // Earlier tests' chats hold IDs their SE typed: start from empty stores.
+    const options = await extensionPage(browser);
+    await clearExtensionDatabases(options);
+    await options.close();
+    const title = "Why “Take a tour” may not open";
+    const run = await caseOn("/app.html", {
+      message: "the 'Take a tour' workflow doesn't open when I click it",
+      title,
+      keep: true,
+    });
+    try {
+      clean(run);
+      for (const text of FROM_CONTENT.slice(0, 2)) {
+        assert.ok(run.text.includes(text), `the card shows ${text}`);
+      }
+      const menu = await openCaseMenu(run.panel);
+      await menu.getByRole("menuitem", { name: "Close case…" }).click();
+      const form = run.panel.getByTestId("close-case-form");
+      await form.getByLabel("Resolved", { exact: true }).check();
+      await form.getByRole("button", { name: "Close", exact: true }).click();
+      await form.waitFor({ state: "detached" });
+
+      const stored = await until(
+        async () => {
+          const text = await extensionStorageText(run.panel);
+          return text.includes('"outcome":"resolved"') && text;
+        },
+        10_000,
+        "the closed case record",
+      );
+      const stores = Object.entries(JSON.parse(stored));
+      for (const text of FROM_CONTENT) {
+        const holders = stores.flatMap(([name, rows]) =>
+          JSON.stringify(rows).includes(text) ? [name] : [],
+        );
+        assert.deepEqual(holders, [], `${text} is not stored`);
+      }
+      const cases = JSON.parse(stored)["idb.apty-cases-db.cases"];
+      assert.equal(cases.length, 1);
+      assert.ok(cases[0].checks[0].ruleIds.includes("SEL-07"));
+      assert.doesNotMatch(JSON.stringify(cases), /take a tour/i);
+      assert.deepEqual(run.panel.consoleErrors, []);
+    } finally {
+      await run.panel.close();
+      await run.page.close();
+    }
   });
 });

@@ -1054,6 +1054,15 @@ describe("CheckResultCard", () => {
 
     expect(screen.getByText("Cause found")).toBeInTheDocument();
   });
+
+  it("shows a note, not a card, for a reopened case whose result was not stored (D-2, AUDIT A13)", () => {
+    render(<AptyToolDisplay tool={tool({ notKept: true })} />);
+
+    expect(
+      screen.getByText(/^Not kept: what this case read/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("region")).toBeNull();
+  });
 });
 
 describe("the verdict's support step (KB-RAG K25, L2)", () => {

@@ -614,3 +614,53 @@ describe("ConversationStorage", () => {
     });
   });
 });
+
+describe("a case's content is never stored (D-2, AUDIT A13)", () => {
+  beforeEach(() => {
+    for (const key of Object.keys(mockDb)) delete mockDb[key];
+  });
+
+  const turn = (
+    tool: string,
+    id: string,
+    content: string,
+  ): UIMessage["parts"] => [
+    { type: "tool_use", id, name: tool, input: { name: "FIXTURE tour" } },
+    { type: "tool_result", tool_use_id: id, content },
+  ];
+
+  it("saves and updates a case tool's result as a note; other tools' results and the SE's words stay", async () => {
+    const storage = new ConversationStorage();
+    const messages: UIMessage[] = [
+      {
+        id: "u",
+        role: "user",
+        parts: [{ type: "text", text: "the FIXTURE tour does not open" }],
+      },
+      {
+        id: "a",
+        role: "assistant",
+        parts: [
+          ...turn("run_diagnosis", "c1", '{"segment":"FIXTURE-SEGMENT"}'),
+          ...turn("search_kb", "c2", '{"cards":["4001"]}'),
+        ],
+      },
+    ];
+    const id = await storage.saveConversation(messages);
+    const later: UIMessage = {
+      id: "b",
+      role: "assistant",
+      parts: turn("fetch_apty_file", "c3", "FIXTURE-BODY"),
+    };
+    await storage.updateConversation(id, [...messages, later]);
+
+    const stored = JSON.stringify(mockDb[id]);
+    expect(stored).not.toMatch(/FIXTURE-SEGMENT|FIXTURE-BODY/);
+    expect(stored).toContain("4001");
+    expect(stored).toContain("the FIXTURE tour does not open");
+    expect(mockDb[id]?.messages[1]?.parts[1]).toMatchObject({
+      content: '{"notKept":true}',
+    });
+    expect(JSON.stringify(messages)).toContain("FIXTURE-SEGMENT");
+  });
+});

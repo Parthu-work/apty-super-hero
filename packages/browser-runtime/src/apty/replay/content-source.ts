@@ -451,7 +451,7 @@ export function createReplaySource({
         }
         return fail(
           file,
-          "too_large",
+          body.reason === "file_limit" ? "too_large" : "case_too_large",
           body.reason === "file_limit"
             ? `The file is over ${maxFileBytes} bytes, the limit for one file.`
             : `This case has read over ${maxCaseBytes} bytes of Apty content, the limit for one case.`,

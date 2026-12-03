@@ -1,4 +1,5 @@
 import {
+  CASE_CONTENT_TOOLS,
   createLogger,
   DEFAULT_RETENTION_MS,
   isExpired,
@@ -20,6 +21,30 @@ import type {
 } from "./types";
 
 const log = createLogger("ConversationStorage");
+
+/** What a stored case tool's result becomes: the panel shows a note in its place. */
+const NOT_KEPT_RESULT = JSON.stringify({ notKept: true });
+
+/** The messages as they may be stored: what a case read from the page or Apty's content stays in memory (D-2, AUDIT A13). */
+function withoutCaseContent(messages: UIMessage[]): UIMessage[] {
+  const caseCalls = new Set(
+    messages.flatMap((message) =>
+      message.parts.flatMap((part) =>
+        part.type === "tool_use" && CASE_CONTENT_TOOLS.has(part.name)
+          ? [part.id]
+          : [],
+      ),
+    ),
+  );
+  return messages.map((message) => ({
+    ...message,
+    parts: message.parts.map((part) =>
+      part.type === "tool_result" && caseCalls.has(part.tool_use_id)
+        ? { ...part, content: NOT_KEPT_RESULT }
+        : part,
+    ),
+  }));
+}
 
 /**
  * Conversation Storage Manager
@@ -86,7 +111,7 @@ export class ConversationStorage {
    * Filter out system messages
    */
   private filterMessages(messages: UIMessage[]): UIMessage[] {
-    return messages.filter((msg) => msg.role !== "system");
+    return withoutCaseContent(messages.filter((msg) => msg.role !== "system"));
   }
 
   /**
