@@ -1,0 +1,230 @@
+/**
+ * A-10: several applications match the page. Both players pick the first
+ * application in app-urls.json with an environment whose URL matches, and
+ * never look at the others (5.x: apty-dap @3f3adba
+ * `tool-items-schema/src/helpers/active-application.helpers.ts:3-45`;
+ * 4.x: apty-assist @bbb4cbc `player3.0/src/shared/helpers/injected.helpers.ts:18-49`).
+ * The case says which one the player uses and, when the named workflow is
+ * in the second application's list but not the first's, says that is why.
+ */
+import {
+  type AptyVersion,
+  adapterFor,
+  type SymptomId,
+  wildcardMatches,
+} from "@apty/agent-core";
+import {
+  type CheckGroupPack,
+  collect,
+  type Finding,
+  type GroupInputBase,
+} from "./check-group.js";
+import { resolveFlows } from "./content-not-visible-4x.js";
+import { textOrder } from "./load-4x.js";
+import {
+  fileOf,
+  isRec,
+  jsonOf,
+  type Rec,
+  records,
+  resolveItems,
+  short,
+  text,
+} from "./pack-kit.js";
+import { regexOutcomeOf } from "./regex-outcomes.js";
+import type { ClientEvidence, OtherApplications } from "./types.js";
+import { flagOn } from "./widget-not-visible-4x.js";
+
+const LIST_FILE: Record<AptyVersion, string> = {
+  "5.x": "workflow.json",
+  "4.x": "flow.json",
+};
+
+const CASE_SYMPTOMS = new Set<SymptomId>([
+  "S-LIST",
+  "S-AUTO",
+  "S-LAUNCH",
+  "S-STEP",
+]);
+
+export interface AppMatch {
+  applicationId: string;
+  environmentId: string;
+}
+
+/**
+ * Every application with an environment matching the page, in the player's
+ * order (the first is the one it uses). 4.x with the regex URL flag on reads
+ * a pattern as a RegExp only where the worker ran it; `undefined` when a
+ * pattern's outcome is not known, so the order cannot be told.
+ */
+export function matchingApplications(
+  version: AptyVersion,
+  evidence: ClientEvidence,
+  pageUrl: string,
+): AppMatch[] | undefined {
+  const apps = records(jsonOf(evidence, "app-urls.json"));
+  const found: AppMatch[] = [];
+  if (version === "5.x") {
+    for (const app of apps) {
+      const match = adapterFor("5.x").matchEnvironment([app], pageUrl, false);
+      if (match.ok) {
+        found.push({
+          applicationId: match.applicationId,
+          environmentId: match.environmentId,
+        });
+      }
+    }
+    return found;
+  }
+  const regexFlag = flagOn(jsonOf(evidence, "feature-flag.json"), "regExpUrl");
+  for (const app of apps) {
+    const envs = isRec(app.environments) ? app.environments : {};
+    for (const id of textOrder(Object.keys(envs))) {
+      const pattern = text((envs[id] as Rec | undefined)?.url);
+      if (!pattern) continue;
+      if (regexFlag) {
+        const outcome = regexOutcomeOf(evidence, pattern, pageUrl);
+        if (outcome === "match") {
+          found.push({ applicationId: String(app.id), environmentId: id });
+          break;
+        }
+        if (outcome !== "no_match") return undefined;
+      }
+      if (wildcardMatches(pattern, pageUrl)) {
+        found.push({ applicationId: String(app.id), environmentId: id });
+        break;
+      }
+    }
+  }
+  return found;
+}
+
+const bareEnv = (envId: string | undefined) => envId?.replace(/^env-/, "");
+
+function namedIn(version: AptyVersion, list: unknown, query: string): boolean {
+  const items = records(list);
+  return version === "5.x"
+    ? resolveItems(items, query).length > 0
+    : resolveFlows(items, query).length > 0;
+}
+
+/**
+ * Adds what the group reads: the matching applications and, only when the
+ * named workflow is not in the first application's list, the second
+ * application's list (one extra request, A-10).
+ */
+export async function withOtherApplications(
+  evidence: ClientEvidence,
+  {
+    version,
+    pageUrl,
+    query,
+    readList,
+  }: {
+    version: AptyVersion;
+    pageUrl: string | undefined;
+    query: string | undefined;
+    readList?: (
+      applicationId: string,
+      environmentId: string,
+      file: string,
+    ) => Promise<unknown>;
+  },
+): Promise<ClientEvidence> {
+  if (!pageUrl) return evidence;
+  const matching = matchingApplications(version, evidence, pageUrl);
+  if (!matching || matching.length < 2) return evidence;
+  const [first, second] = matching as [AppMatch, AppMatch];
+  const other: OtherApplications = { pageUrl, matching };
+  const file = LIST_FILE[version];
+  const listed = fileOf(evidence, file);
+  const loadedFirst = bareEnv(evidence.envId) === first.environmentId;
+  if (
+    query &&
+    loadedFirst &&
+    listed.status === "ok" &&
+    !namedIn(version, listed.json, query)
+  ) {
+    const list = await readList?.(
+      second.applicationId,
+      second.environmentId,
+      file,
+    ).catch(() => undefined);
+    other.second =
+      list === undefined
+        ? { file, read: false }
+        : { file, read: true, named: namedIn(version, list, query) };
+  }
+  return { ...evidence, otherApplications: other };
+}
+
+const appLabel = (id: string) => `application ${short(id)}`;
+
+function findings(
+  version: AptyVersion,
+  evidence: ClientEvidence,
+  query: string | undefined,
+): Finding[] {
+  const other = evidence.otherApplications;
+  if (!other) return [];
+  const [first, second] = other.matching as [AppMatch, AppMatch];
+  const names = other.matching.map((m) => appLabel(m.applicationId));
+  const list =
+    names.length === 2
+      ? `${names[0]} and ${names[1]}`
+      : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  const ruleId = version === "5.x" ? "CTX5-W5-03" : "CTX4-P4-06";
+  const condition = version === "5.x" ? "W5-03" : "P4-06";
+  const evidenceLines = other.matching.map(
+    (m, i) =>
+      `app-urls.json #${i + 1} matching: ${appLabel(m.applicationId)}, environment ${short(m.environmentId)}`,
+  );
+  const rows: Finding[] = [
+    {
+      ruleId,
+      condition,
+      group: "Context",
+      label: `This page matches ${list}; the player uses ${names[0]} (first in the list)`,
+      status: "info",
+      reason: `More than one application has an environment whose URL matches this page. The ${version} player takes the first one in app-urls.json and loads only its content.`,
+      evidence: evidenceLines,
+      subject: "applications",
+    },
+  ];
+  const found = other.second;
+  if (query && found?.read && found.named) {
+    rows.push({
+      ruleId,
+      condition,
+      group: "Context",
+      label: `“${query}” is in ${appLabel(second.applicationId)}, not in ${appLabel(first.applicationId)}`,
+      status: "fail",
+      reason: `“${query}” is in ${appLabel(second.applicationId)}'s ${found.file} but not in ${appLabel(first.applicationId)}'s. This page matches both, and the player uses ${appLabel(first.applicationId)}, the first in app-urls.json, so the workflow is never loaded here.`,
+      fix: `Publish the workflow in ${appLabel(first.applicationId)}, or change the environments' URL patterns so this page matches only the application that holds it, then reload.`,
+      evidence: [
+        ...evidenceLines,
+        `${appLabel(second.applicationId)} ${found.file}: lists “${query}”`,
+      ],
+      subject: "named-elsewhere",
+    });
+  }
+  return rows;
+}
+
+function pack(version: AptyVersion): CheckGroupPack<GroupInputBase> {
+  return {
+    id: `other-applications-${version}`,
+    version,
+    groups: ["Context"],
+    files: (v, symptom) =>
+      v === version && CASE_SYMPTOMS.has(symptom)
+        ? ["app-urls.json", LIST_FILE[version]]
+        : [],
+    run: (input) =>
+      collect(version, findings(version, input.evidence, input.query)),
+  };
+}
+
+export const otherApplications5x = pack("5.x");
+export const otherApplications4x = pack("4.x");

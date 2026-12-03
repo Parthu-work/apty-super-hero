@@ -519,3 +519,83 @@ describe("the release a pinned replay context carries (WP2 review)", () => {
     expect(playerRelease).not.toHaveBeenCalled();
   });
 });
+
+describe("another application's list (A-10)", () => {
+  const context = {
+    version: "5.x" as const,
+    contentURL: "https://content.apty.ai",
+    tenantId: "0f000000-0000-7000-8000-000000000000",
+    applicationId: "0a000000-0000-7000-8000-000000000001",
+    environmentId: "0e000000-0000-7000-8000-000000000002",
+    idsFrom: { tenant: "page" as const, environment: "url-match" as const },
+  };
+
+  it("reads it through the case's pinned replay with the other application's IDs", async () => {
+    const fetchFile = vi.fn(async () => ({
+      ok: true as const,
+      file: "workflow.json",
+      path: "x/workflow.json",
+      httpStatus: 200,
+      text: "[]",
+      json: [{ name: "Take a tour" }],
+      fetchedAt: 1,
+      fromCache: false,
+    }));
+    const source = {
+      resolveContext: vi.fn(),
+      listFiles: vi.fn(() => []),
+      fetchFile,
+      clear: vi.fn(),
+    };
+    const apty = createAptyFiles({
+      clientFiles: async () => silent,
+      replay: () => ({ source, context }),
+    });
+    expect(
+      await apty.otherApplicationList(
+        { tabId: 1 },
+        "app-y",
+        "env-y",
+        "workflow.json",
+      ),
+    ).toEqual([{ name: "Take a tour" }]);
+    expect(fetchFile).toHaveBeenCalledWith(
+      { ...context, applicationId: "app-y", environmentId: "env-y" },
+      "workflow.json",
+      {},
+      { fresh: false },
+    );
+  });
+
+  it("is undefined with no pinned case, or when the file is not read", async () => {
+    const none = createAptyFiles({ clientFiles: async () => silent });
+    expect(
+      await none.otherApplicationList({ tabId: 1 }, "a", "e", "workflow.json"),
+    ).toBeUndefined();
+    const failing = createAptyFiles({
+      clientFiles: async () => silent,
+      replay: () => ({
+        source: {
+          resolveContext: vi.fn(),
+          listFiles: vi.fn(() => []),
+          fetchFile: vi.fn(async () => ({
+            ok: false as const,
+            file: "workflow.json",
+            failure: "not_published" as const,
+            detail: "x",
+          })),
+          clear: vi.fn(),
+        },
+        context,
+      }),
+    });
+    expect(
+      await failing.otherApplicationList(
+        { tabId: 1 },
+        "a",
+        "e",
+        "workflow.json",
+      ),
+    ).toBeUndefined();
+  });
+});

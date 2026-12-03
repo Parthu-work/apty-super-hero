@@ -73,7 +73,7 @@ function w4xFindings(input: Load4xInput): {
 }
 
 /** `Object.keys(...).map(Number).sort()`: text order, so "10" before "2" (`app.helper.ts:81-87`). */
-const textOrder = (keys: string[]) =>
+export const textOrder = (keys: string[]) =>
   keys
     .map(Number)
     .map(String)

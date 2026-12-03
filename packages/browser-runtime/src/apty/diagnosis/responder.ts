@@ -82,7 +82,12 @@ import {
 } from "../probes/page-4x.js";
 import { pageFacts5xOnTab } from "../probes/page-5x.js";
 import { watchCaseFetches } from "../replay/case-replay.js";
-import { conversationOf, readAptyFilesForTab, tabOf } from "./apty-files.js";
+import {
+  conversationOf,
+  readAptyFilesForTab,
+  readOtherApplicationList,
+  tabOf,
+} from "./apty-files.js";
 import { checkForCard } from "./check-cards.js";
 import { diagnoseContentNotVisible, filesFor } from "./content-not-visible.js";
 import {
@@ -749,6 +754,13 @@ export interface ResponderSources {
   ) => Promise<AskDaptyOutcome>;
   /** SE flow WP11 (D-DAPTY-WHEN): when a case asks Ask Dapty. */
   askDaptyWhenOf?: () => Promise<AskDaptyWhen>;
+  /** A-10: another application's list file, read with the case's pinned context; undefined when it cannot be. */
+  otherListOf?: (
+    runContext: unknown,
+    applicationId: string,
+    environmentId: string,
+    file: string,
+  ) => Promise<unknown>;
   /** rule.json decided on the tab's page (SE flow WP5); the evidence unchanged when the page cannot be read. */
   ruleResultsOf?: (
     runContext: unknown,
@@ -769,6 +781,7 @@ const DEFAULT_SOURCES: ResponderSources = {
   daptyOf: readDaptyForTab,
   daptyFilesOf: readDaptyFilesForTab,
   filesOf: readAptyFilesForTab,
+  otherListOf: readOtherApplicationList,
   page5xOf: (runContext) =>
     pageFacts5xOnTab(conversationOf(runContext), tabOf(runContext)),
   userFileOf: (runContext) =>
@@ -1441,11 +1454,17 @@ async function runCaseRoute(
     );
     return { ...base, files };
   };
+  const readOtherList = sources.otherListOf
+    ? (applicationId: string, environmentId: string, file: string) =>
+        sources.otherListOf?.(runContext, applicationId, environmentId, file) ??
+        Promise.resolve(undefined)
+    : undefined;
   // The check's own card stays as it was; the case adds the groups' rows beside it.
   const caseRun =
     version === "4.x"
       ? await runCase4x(symptoms, query, {
           load: loadOnce,
+          ...(readOtherList ? { readOtherList } : {}),
           readPage: async (request) =>
             (await sources.page4xOf?.(runContext, request)) ?? undefined,
           ...(pageUrl ? { pageUrl } : {}),
@@ -1456,6 +1475,7 @@ async function runCaseRoute(
         })
       : await runCase5x(symptoms, query, settled.result, {
           load: loadOnce,
+          ...(readOtherList ? { readOtherList } : {}),
           ...((await sources.page5xOf?.(runContext).catch(() => undefined)) ??
             {}),
           ...(sources.ruleResultsOf

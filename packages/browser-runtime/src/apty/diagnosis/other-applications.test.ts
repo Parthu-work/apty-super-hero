@@ -1,0 +1,220 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  matchingApplications,
+  otherApplications4x,
+  otherApplications5x,
+  withOtherApplications,
+} from "./other-applications";
+import type { ClientEvidence } from "./types";
+
+const PAGE = "https://crm.example.test/leads/42";
+const APP_X = "0a000000-0000-7000-8000-00000000000a";
+const APP_Y = "0b000000-0000-7000-8000-00000000000b";
+const ENV_X = "0e000000-0000-7000-8000-00000000000a";
+const ENV_Y = "0e000000-0000-7000-8000-00000000000b";
+
+const ok = (name: string, json: unknown) => ({ name, status: "ok", json });
+
+function evidence5x(
+  workflows: string[],
+  apps = [
+    {
+      id: APP_X,
+      environments: [{ id: ENV_X, order: 1, urls: ["*crm.example.test/*"] }],
+    },
+    {
+      id: APP_Y,
+      environments: [
+        { id: ENV_Y, order: 1, urls: ["*crm.example.test/leads*"] },
+      ],
+    },
+  ],
+): ClientEvidence {
+  return {
+    connection: { ok: true },
+    observedNames: [],
+    envId: `env-${ENV_X}`,
+    files: {
+      "app-urls.json": ok("app-urls.json", apps),
+      "workflow.json": ok(
+        "workflow.json",
+        workflows.map((name, i) => ({ sourceId: `w${i}`, name })),
+      ),
+    },
+  } as ClientEvidence;
+}
+
+function evidence4x(flows: string[], regexFlag = false): ClientEvidence {
+  return {
+    connection: { ok: true },
+    observedNames: [],
+    envId: "3",
+    files: {
+      "app-urls.json": ok("app-urls.json", [
+        { id: 11, environments: { 3: { url: "*crm.example.test*" } } },
+        { id: 12, environments: { 7: { url: "*crm.example.test/leads*" } } },
+      ]),
+      "flow.json": ok(
+        "flow.json",
+        flows.map((name, i) => ({ id: i + 1, name })),
+      ),
+      ...(regexFlag
+        ? {
+            "feature-flag.json": ok("feature-flag.json", {
+              regExpUrl: { status: true },
+            }),
+          }
+        : {}),
+    },
+  } as ClientEvidence;
+}
+
+const run = (
+  pack: typeof otherApplications5x,
+  evidence: ClientEvidence,
+  query?: string,
+) =>
+  pack.run({
+    evidence,
+    symptoms: ["S-LAUNCH"],
+    ...(query ? { query } : {}),
+    now: 0,
+  });
+
+describe("matchingApplications (A-10)", () => {
+  it("lists every matching 5.x application in file order", () => {
+    expect(matchingApplications("5.x", evidence5x([]), PAGE)).toEqual([
+      { applicationId: APP_X, environmentId: ENV_X },
+      { applicationId: APP_Y, environmentId: ENV_Y },
+    ]);
+  });
+
+  it("lists every matching 4.x application in file order", () => {
+    expect(matchingApplications("4.x", evidence4x([]), PAGE)).toEqual([
+      { applicationId: "11", environmentId: "3" },
+      { applicationId: "12", environmentId: "7" },
+    ]);
+  });
+
+  it("cannot tell the 4.x order when the regex flag is on and a pattern was not run", () => {
+    expect(matchingApplications("4.x", evidence4x([], true), PAGE)).toBe(
+      undefined,
+    );
+  });
+});
+
+describe("withOtherApplications and the group (A-10)", () => {
+  it("says which application the 5.x player uses, with no extra request when the workflow is in it", async () => {
+    const readList = vi.fn();
+    const evidence = await withOtherApplications(evidence5x(["Take a tour"]), {
+      version: "5.x",
+      pageUrl: PAGE,
+      query: "Take a tour",
+      readList,
+    });
+    expect(readList).not.toHaveBeenCalled();
+    const out = run(otherApplications5x, evidence, "Take a tour");
+    expect(out.rows).toEqual([
+      expect.objectContaining({
+        ruleId: "CTX5-W5-03",
+        status: "info",
+        label:
+          "This page matches application 0a000000 and application 0b000000; the player uses application 0a000000 (first in the list)",
+      }),
+    ]);
+    expect(out.causes).toEqual([]);
+  });
+
+  it("names the cause when the 5.x workflow is only in the second application's list (one extra request)", async () => {
+    const readList = vi.fn(async () => [
+      { sourceId: "y1", name: "Take a tour" },
+    ]);
+    const evidence = await withOtherApplications(evidence5x(["Other"]), {
+      version: "5.x",
+      pageUrl: PAGE,
+      query: "Take a tour",
+      readList,
+    });
+    expect(readList).toHaveBeenCalledTimes(1);
+    expect(readList).toHaveBeenCalledWith(APP_Y, ENV_Y, "workflow.json");
+    const out = run(otherApplications5x, evidence, "Take a tour");
+    expect(out.rows.map((r) => r.status)).toEqual(["info", "fail"]);
+    expect(out.causes).toEqual([
+      expect.objectContaining({
+        ruleId: "CTX5-W5-03",
+        kind: "issue",
+        summary: expect.stringContaining(
+          "the player uses application 0a000000, the first in app-urls.json",
+        ),
+      }),
+    ]);
+  });
+
+  it("names no cause when the second application's list does not have it either, or could not be read", async () => {
+    for (const list of [[{ sourceId: "y1", name: "Else" }], undefined]) {
+      const evidence = await withOtherApplications(evidence5x(["Other"]), {
+        version: "5.x",
+        pageUrl: PAGE,
+        query: "Take a tour",
+        readList: async () => list,
+      });
+      const out = run(otherApplications5x, evidence, "Take a tour");
+      expect(out.rows.map((r) => r.status)).toEqual(["info"]);
+      expect(out.causes).toEqual([]);
+    }
+  });
+
+  it("adds nothing when one application matches", async () => {
+    const readList = vi.fn();
+    const single = evidence5x(
+      ["Other"],
+      [
+        {
+          id: APP_X,
+          environments: [
+            { id: ENV_X, order: 1, urls: ["*crm.example.test/*"] },
+          ],
+        },
+      ],
+    );
+    const evidence = await withOtherApplications(single, {
+      version: "5.x",
+      pageUrl: PAGE,
+      query: "Take a tour",
+      readList,
+    });
+    expect(readList).not.toHaveBeenCalled();
+    expect(run(otherApplications5x, evidence, "Take a tour").rows).toEqual([]);
+  });
+
+  it("names the cause for a 4.x flow in the second application's flow.json", async () => {
+    const readList = vi.fn(async () => [
+      { id: 9, name: { en: "Take a tour" } },
+    ]);
+    const evidence = await withOtherApplications(evidence4x(["Other"]), {
+      version: "4.x",
+      pageUrl: PAGE,
+      query: "Take a tour",
+      readList,
+    });
+    expect(readList).toHaveBeenCalledWith("12", "7", "flow.json");
+    const out = run(
+      otherApplications4x as typeof otherApplications5x,
+      evidence,
+      "Take a tour",
+    );
+    expect(out.rows.map((r) => [r.ruleId, r.status])).toEqual([
+      ["CTX4-P4-06", "info"],
+      ["CTX4-P4-06", "fail"],
+    ]);
+  });
+
+  it("does not read the second list when the files loaded are not the first application's", async () => {
+    const readList = vi.fn();
+    await withOtherApplications(
+      { ...evidence5x(["Other"]), envId: `env-${ENV_Y}` },
+      { version: "5.x", pageUrl: PAGE, query: "Take a tour", readList },
+    );
+    expect(readList).not.toHaveBeenCalled();
+  });
+});

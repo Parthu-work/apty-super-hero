@@ -129,6 +129,17 @@ export interface ClientEvidence {
   regex?: { pageUrl: string; outcomes: Record<string, RegexOutcome> };
   /** rule.json evaluated on the page (SE flow WP5, `rule-results.ts`). */
   ruleEval?: RuleEvaluation;
+  /** A-10: more than one application matches the page (`other-applications.ts`). */
+  otherApplications?: OtherApplications;
+}
+
+/** The applications matching the page, in the player's order, and the second one's list when it was read. */
+export interface OtherApplications {
+  pageUrl: string;
+  matching: { applicationId: string; environmentId: string }[];
+  second?:
+    | { file: string; read: false }
+    | { file: string; read: true; named: boolean };
 }
 
 /** One rule pass on the page, as the player would run it there. */
@@ -257,6 +268,8 @@ export type RuleId =
   | `UH5-${string}`
   | `WNV-W5-${string}`
   | `AT5-W5-${string}`
+  | `CTX4-${string}`
+  | `CTX5-${string}`
   | `SCR-${string}`;
 
 export type GateId =

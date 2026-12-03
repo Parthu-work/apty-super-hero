@@ -11,7 +11,13 @@ import type {
   ChecklistRow,
   SymptomId,
 } from "@apty/agent-core";
+import {
+  otherApplications4x,
+  otherApplications5x,
+  withOtherApplications,
+} from "../diagnosis/other-applications.js";
 import { jsonOf, records, resolveItems, text } from "../diagnosis/pack-kit.js";
+import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
 import { publish5x } from "../diagnosis/publish-5x.js";
 import { withRegexOutcomes } from "../diagnosis/regex-outcomes.js";
 import type {
@@ -40,8 +46,16 @@ export const CASE_SYMPTOMS: ReadonlySet<SymptomId> = new Set([
   "S-STEP",
 ]);
 
+/** A-10: another application's list file, read with the case's pinned context; undefined when it cannot be read. */
+export type ReadOtherList = (
+  applicationId: string,
+  environmentId: string,
+  file: string,
+) => Promise<unknown>;
+
 export interface CaseRun4xSources {
   load(names: readonly string[]): Promise<ClientEvidence>;
+  readOtherList?: ReadOtherList;
   readPage(request: Page4xRequest): Promise<Page4xRead | undefined>;
   pageUrl?: string;
   mode?: "extension" | "injected";
@@ -62,10 +76,19 @@ export async function runCase4x(
     version: "4.x",
     symptoms: wanted,
     ...(query ? { query } : {}),
-    groups: GROUPS_4X,
+    groups: [...GROUPS_4X, otherApplications4x as CaseGroup<PageFacts4x>],
     load: sources.load,
     itemIdOf: (evidence) => flowIdOf(evidence, query),
-    prepare: (evidence) => withRegexOutcomes(evidence, sources.pageUrl),
+    prepare: async (evidence) =>
+      withOtherApplications(
+        await withRegexOutcomes(evidence, sources.pageUrl),
+        {
+          version: "4.x",
+          pageUrl: sources.pageUrl,
+          query,
+          ...(sources.readOtherList ? { readList: sources.readOtherList } : {}),
+        },
+      ),
     noDataOf: (evidence) => noData4x(evidence, sources.online ?? true),
     pageOf: async (evidence) => {
       const read = await sources.readPage(
@@ -208,6 +231,7 @@ export function packAsGroup(result: DiagnosisResult): CaseGroup<unknown> {
 
 export interface CaseRun5xSources {
   load(names: readonly string[]): Promise<ClientEvidence>;
+  readOtherList?: ReadOtherList;
   prepare?(evidence: ClientEvidence): Promise<ClientEvidence>;
   pageUrl?: string;
   mode?: "extension" | "injected";
@@ -246,6 +270,7 @@ export async function runCase5x(
       workflow5x as CaseGroup<unknown>,
       scripts5x as CaseGroup<unknown>,
       publish5x as CaseGroup<unknown>,
+      otherApplications5x as CaseGroup<unknown>,
     ],
     load: sources.load,
     itemIdOf: (evidence) => {
@@ -258,7 +283,16 @@ export async function runCase5x(
         ? (text(item.sourceId) ?? text(item.id))
         : undefined;
     },
-    ...(sources.prepare ? { prepare: sources.prepare } : {}),
+    prepare: async (evidence) =>
+      withOtherApplications(
+        sources.prepare ? await sources.prepare(evidence) : evidence,
+        {
+          version: "5.x",
+          pageUrl: sources.pageUrl,
+          query,
+          ...(sources.readOtherList ? { readList: sources.readOtherList } : {}),
+        },
+      ),
     noDataOf: () =>
       checked.verdict.status === "no_data"
         ? checked.verdict.headline

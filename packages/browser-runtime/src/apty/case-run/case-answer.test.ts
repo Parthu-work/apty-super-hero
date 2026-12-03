@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
-import type { DiagnosisResult, GateResult } from "../diagnosis/types";
-import { packAsGroup } from "./case-answer";
+import { describe, expect, it, vi } from "vitest";
+import type {
+  ClientEvidence,
+  DiagnosisResult,
+  GateResult,
+} from "../diagnosis/types";
+import { packAsGroup, runCase4x, runCase5x } from "./case-answer";
 
 const gate = (
   id: GateResult["id"],
@@ -70,5 +74,97 @@ describe("packAsGroup (WP10 with session A's WP8 gates)", () => {
         subject: "Step 2",
       }),
     ]);
+  });
+});
+
+describe("several applications match the page (A-10)", () => {
+  const PAGE = "https://crm.example.test/leads/42";
+  const ok = (name: string, json: unknown) => ({ name, status: "ok", json });
+  const checked = {
+    packId: "content-not-visible",
+    cardPageId: "1",
+    verifiedOn: "5.x",
+    aptyVersion: "5.x",
+    subject: { kind: "workflow", matched: [] },
+    gates: [],
+    verdict: { status: "no_cause_in_data", headline: "x", causes: [] },
+    confidence: "likely",
+    files: [],
+    notChecked: [],
+  } as unknown as DiagnosisResult;
+
+  it("5.x: the case reads the second application's list once and names the cause", async () => {
+    const files = {
+      "app-urls.json": ok("app-urls.json", [
+        {
+          id: "0a00000a",
+          environments: [{ id: "e-x", order: 1, urls: ["*crm.example.test*"] }],
+        },
+        {
+          id: "0b00000b",
+          environments: [
+            { id: "e-y", order: 1, urls: ["*example.test/leads*"] },
+          ],
+        },
+      ]),
+      "workflow.json": ok("workflow.json", [{ sourceId: "w1", name: "Other" }]),
+    };
+    const readOtherList = vi.fn(async () => [
+      { sourceId: "y1", name: "Take a tour" },
+    ]);
+    const result = await runCase5x(["S-LAUNCH"], "Take a tour", checked, {
+      load: async (names) =>
+        ({
+          connection: { ok: true },
+          observedNames: [],
+          envId: "env-e-x",
+          files: Object.fromEntries(
+            names.flatMap((n) =>
+              n in files ? [[n, files[n as keyof typeof files]]] : [],
+            ),
+          ),
+        }) as ClientEvidence,
+      readOtherList,
+      pageUrl: PAGE,
+      now: 0,
+    });
+    expect(readOtherList).toHaveBeenCalledTimes(1);
+    expect(
+      result.rows.filter((r) => r.ruleId === "CTX5-W5-03").map((r) => r.status),
+    ).toEqual(["info", "fail"]);
+    expect(result.issues.map((c) => c.ruleId)).toContain("CTX5-W5-03");
+  });
+
+  it("4.x: the case reads the second application's flow.json once and names the cause", async () => {
+    const files = {
+      "app-urls.json": ok("app-urls.json", [
+        { id: 11, environments: { 3: { url: "*crm.example.test*" } } },
+        { id: 12, environments: { 7: { url: "*example.test/leads*" } } },
+      ]),
+      "flow.json": ok("flow.json", [{ id: 1, name: "Other" }]),
+    };
+    const readOtherList = vi.fn(async () => [{ id: 9, name: "Take a tour" }]);
+    const result = await runCase4x(["S-LAUNCH"], "Take a tour", {
+      load: async (names) =>
+        ({
+          connection: { ok: true },
+          observedNames: [],
+          envId: "3",
+          files: Object.fromEntries(
+            names.flatMap((n) =>
+              n in files ? [[n, files[n as keyof typeof files]]] : [],
+            ),
+          ),
+        }) as ClientEvidence,
+      readPage: async () => undefined,
+      readOtherList,
+      pageUrl: PAGE,
+      now: 0,
+    });
+    expect(readOtherList).toHaveBeenCalledWith("12", "7", "flow.json");
+    expect(readOtherList).toHaveBeenCalledTimes(1);
+    expect(
+      result.rows.filter((r) => r.ruleId === "CTX4-P4-06").map((r) => r.status),
+    ).toEqual(["info", "fail"]);
   });
 });

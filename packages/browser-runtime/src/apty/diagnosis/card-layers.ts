@@ -35,6 +35,9 @@ const FAMILY_LAYER: Record<RuleFamily, KbLayer> = {
   UH5: 3,
   // Customer scripts (WP16): what the script in Studio says.
   SCR: 1,
+  // A-10: which application matches the page, an Admin setting.
+  CTX4: 1,
+  CTX5: 1,
 };
 
 const RULE_LAYER: Partial<Record<RuleId, KbLayer>> = {

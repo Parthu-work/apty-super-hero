@@ -393,7 +393,28 @@ export function createAptyFiles(readers: AptyFilesReaders) {
     );
   }
 
-  return { cdnFor, clientIdFor, clientRecord, files };
+  /**
+   * A-10: one list file of another application, read with the case's pinned
+   * context (same host, catalogue path and limits); undefined without one.
+   */
+  async function otherApplicationList(
+    runContext: unknown,
+    applicationId: string,
+    environmentId: string,
+    file: string,
+  ): Promise<unknown> {
+    const pinned = readers.replay?.(runContext);
+    if (!pinned) return undefined;
+    const read = await pinned.source.fetchFile(
+      { ...pinned.context, applicationId, environmentId },
+      file,
+      {},
+      { fresh: false },
+    );
+    return read.ok ? read.json : undefined;
+  }
+
+  return { cdnFor, clientIdFor, clientRecord, files, otherApplicationList };
 }
 
 const RELEASE_REUSE_MS = 30_000;
@@ -485,3 +506,6 @@ const forTab = createAptyFiles(DEFAULT_APTY_FILES_READERS);
 
 /** The named content files for the conversation's tab, from the Client or the CDN. */
 export const readAptyFilesForTab = forTab.files;
+
+/** A-10: another application's list file for the conversation's pinned case. */
+export const readOtherApplicationList = forTab.otherApplicationList;
