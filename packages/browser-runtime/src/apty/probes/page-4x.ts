@@ -11,6 +11,7 @@ import {
   pageCspAllows,
   pageCspBlocksEval,
 } from "./page-csp.js";
+import { tabAptyPage } from "./tab-page.js";
 
 export interface Page4xRequest {
   baseTag?: string;
@@ -42,6 +43,44 @@ export interface Page4xRead {
   cspMeta?: string;
   /** What the page CSP allows (SCR-12); empty when no policy is known. */
   cspAllows?: CspAllows;
+  /** The 4.x player's mode, from the page probe. */
+  mode?: "extension" | "injected";
+  /** SCR-11: the keys of the injected player's segment-script result. */
+  segmentData?: SegmentDataKeys;
+}
+
+export type SegmentDataKeys =
+  | { state: "absent" }
+  | { state: "unreadable" }
+  | { state: "keys"; keys: string[] };
+
+/**
+ * SCR-11/4x: the keys of `window.__APTY_ADVANCED_JS_DATA__`, where the
+ * injected 4.x player keeps the segment script's result
+ * (common-store-utils.ts:56-63@bbb4cbc). MAIN world; keys only, never
+ * values; a getter is not called. Serialised on its own by
+ * `chrome.scripting`.
+ * @internal
+ */
+export function segmentDataKeysInPage(): SegmentDataKeys {
+  const own = Object.getOwnPropertyDescriptor(
+    window,
+    "__APTY_ADVANCED_JS_DATA__",
+  );
+  if (!own) return { state: "absent" };
+  if (!("value" in own)) return { state: "unreadable" };
+  const value = own.value as unknown;
+  if (!value || typeof value !== "object") return { state: "absent" };
+  try {
+    return {
+      state: "keys",
+      keys: Object.keys(value)
+        .filter((k) => k.length <= 200)
+        .slice(0, 500),
+    };
+  } catch {
+    return { state: "unreadable" };
+  }
 }
 
 function readPage4xInPage(request: Page4xRequest): Page4xRead {
@@ -187,11 +226,34 @@ export async function readPage4xOnTab(
     const read = first?.result as Page4xRead | undefined;
     if (!read) return undefined;
     const { cspMeta, cspBlocksEval: _metaOnly, ...rest } = read;
-    const [blocks, allows] = await Promise.all([
+    const [blocks, allows, probe] = await Promise.all([
       pageCspBlocksEval(tabId, cspMeta),
       pageCspAllows(tabId, cspMeta),
+      tabAptyPage(tabId)
+        .probe()
+        .catch(() => undefined),
     ]);
-    const withAllows = { ...rest, cspAllows: allows };
+    const mode =
+      probe?.ok && probe.config.version === "4.x"
+        ? probe.config.mode
+        : undefined;
+    const segmentData =
+      mode === "injected"
+        ? await chrome.scripting
+            .executeScript({
+              target: { tabId, frameIds: [0] },
+              world: "MAIN",
+              func: segmentDataKeysInPage,
+            })
+            .then(([first]) => first?.result as SegmentDataKeys | undefined)
+            .catch(() => undefined)
+        : undefined;
+    const withAllows = {
+      ...rest,
+      cspAllows: allows,
+      ...(mode ? { mode } : {}),
+      ...(segmentData ? { segmentData } : {}),
+    };
     return blocks === undefined
       ? withAllows
       : { ...withAllows, cspBlocksEval: blocks };

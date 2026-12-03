@@ -7,7 +7,14 @@
 import type { Node } from "acorn";
 import { childrenOf } from "./parse.js";
 
-type ReturnKind = "promise" | "function" | "dom" | "primitive" | "other";
+type ReturnKind =
+  | "promise"
+  | "function"
+  | "dom"
+  | "primitive"
+  | "null"
+  | "array"
+  | "other";
 
 export interface ScriptFacts {
   /** A `return <value>` in the script's own function. */
@@ -158,7 +165,9 @@ function returnKind(argument: Node): ReturnKind {
   const n = argument as Node & Record<string, unknown>;
   if (isPromiseLike(argument)) return "promise";
   if (FUNCTION_TYPES.has(n.type)) return "function";
+  if (n.type === "Literal" && n.value === null) return "null";
   if (n.type === "Literal" || n.type === "TemplateLiteral") return "primitive";
+  if (n.type === "ArrayExpression") return "array";
   if (
     n.type === "Identifier" &&
     (n.name === "document" || n.name === "window")

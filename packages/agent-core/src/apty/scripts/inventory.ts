@@ -3,7 +3,8 @@
  * does with it (SE flow WP16, item 1): how it wraps it, whether it waits for
  * a sync result, what the result must be, and whether `apty` and the page's
  * own globals are there. Only the kinds the workflow checks need are listed:
- * 5.x rule `customScript`, element `CUSTOM_SCRIPT` and step CTA scripts;
+ * 5.x rule `customScript`, element `CUSTOM_SCRIPT`, step CTA and DOM_CHANGE
+ * application scripts;
  * 4.x rule `customScriptPool`, type-2 element scripts, `step.script` and
  * `segment-js.js`.
  */
@@ -16,7 +17,8 @@ export type ScriptKind =
   | "click"
   | "step"
   | "segment"
-  | "activity";
+  | "activity"
+  | "augmentation";
 
 export interface ScriptEntry {
   id: string;
@@ -38,6 +40,8 @@ export interface ScriptEntry {
   isolated?: boolean;
   /** Its result is sent to the player, so it must be a plain object. */
   sentToPlayer?: boolean;
+  /** 5.x DOM_CHANGE: only a record result is merged into `window.aptyAugmentation`. */
+  mergedAsRecord?: boolean;
 }
 
 export interface InventoryFile {
@@ -136,6 +140,30 @@ function inventory5x(files: readonly InventoryFile[]): ScriptEntry[] {
       });
     }
   }
+  // DOM_CHANGE scripts: awaited, and only a record is merged into the
+  // augmentation (player-rule-evaluation.bindings.ts:150-183@3f3adba).
+  const scripts = files.find((f) => f.name === "application-script.json");
+  for (const script of recs(scripts?.json)) {
+    if (
+      script.executeOn !== "DOM_CHANGE" ||
+      typeof script.scriptContent !== "string"
+    ) {
+      continue;
+    }
+    const name = str(script.name) ?? str(script.id) ?? "?";
+    out.push({
+      id: `5x:augmentation:${str(script.id) ?? name}`,
+      version: "5.x",
+      kind: "augmentation",
+      owner: `Application script "${name}"`,
+      field: "DOM_CHANGE script",
+      file: "application-script.json",
+      source: script.scriptContent,
+      wrapper: "async-5x",
+      sync: false,
+      mergedAsRecord: true,
+    });
+  }
   return out;
 }
 
@@ -153,6 +181,9 @@ function inventory4x(
 ): ScriptEntry[] {
   const out: ScriptEntry[] = [];
   const engine = mode === "injected" ? "native-function" : "sval-4x";
+  // SCR-06/4x: Sval runs in the content script, so the page's own globals
+  // are not there (letznav-api.helpers.ts:71-76, deserialize.helpers.ts:4-17).
+  const isolated = mode === "extension" ? { isolated: true } : {};
   const rules = files.find((f) => f.name === "rules.json");
   for (const rule of recs(rules?.json)) {
     const name = str(rule.name) ?? String(rule.id ?? "?");
@@ -174,6 +205,7 @@ function inventory4x(
         wrapper: engine,
         sync: true,
         result: "boolean",
+        ...isolated,
       });
     }
   }
@@ -196,6 +228,7 @@ function inventory4x(
           wrapper: engine,
           sync: true,
           result: "element",
+          ...isolated,
         });
       }
       if (typeof step.script === "string" && step.script.trim() !== "") {
@@ -228,6 +261,7 @@ function inventory4x(
         source: entry.customJS,
         wrapper: engine,
         sync: true,
+        ...isolated,
       });
     });
   }

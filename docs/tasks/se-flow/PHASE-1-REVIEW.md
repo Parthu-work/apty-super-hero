@@ -1155,6 +1155,10 @@ every listed condition names rules the runtime implements, and
 | D-34 | FL4-D-34, FL4-F4-32 | new info row with recovery on; a missing required step's reason says the run still ends and the broken-step card shows instead of "WorkFlow Error" (corrected per AUDIT D5) | `flow-4x.test.ts` "D-34…" | `se-flow-4x` "D-15, D-34, D-35…" |
 | D-35 | FL4-F4-82 | fix: the "not resumed after the browser closes" reason now needs the flag **and** the flow's setting **and** Extension mode (`play-flow.effects.ts:677`); before, either one sufficed | `flow-4x.test.ts` "D-35…" | `se-flow-4x` "D-15, D-34, D-35…" |
 | C-16 | UH5-C-2 | the intake reads the dev-mode User Id from the widget's open shadow roots before asking the SE (it is the player's own ID, so the page still lacks the user's: UH5-C-2 stays a fail); the intake and UH5-C-2's fix say how to turn dev mode on | `case-intake.test.ts`, `no-page-code.test.ts`, `page-5x.test.ts` (also C-17's mode), `workflow-5x.test.ts`, `intake-card.test.tsx` "C-16…" | `se-flow-5x` "C-16…" |
+| SCR-13/4x | LD4-SCR-13 | mapped: the D-01 freeze row (`segment-js-freeze-4x.ts`, owner-confirmed 2026-11-29) | `segment-js-freeze-4x.test.ts`, `load-4x.test.ts` | `segment-js-freeze` "D-01…" |
+| SCR-06/4x | SCR-06 | new, inferred (a candidate, never a cause): a 4.x rule, element or activity script run by Sval reads a page global; only in Extension mode, where Sval runs in the isolated world (`letznav-api.helpers.ts:71-76@bbb4cbc`). The 4.x case now takes the mode from the page probe when none is passed | `scripts.test.ts` "SCR-06/4x…", `scripts-group.test.ts` "SCR-06/4x…", `case-4x.test.ts` | `se-flow-4x` "SCR-06/4x, SCR-11/4x…" |
+| SCR-14/5x | SCR-14 | new, inferred (a candidate): a DOM_CHANGE application script whose result is a function, page object, list or plain value is not merged into `window.aptyAugmentation` (`player-rule-evaluation.bindings.ts:158-183@3f3adba`). The 5.x case reads `application-script.json` through a new group, `augmentationScripts5x`, so the Scripts group's pinned file list is unchanged | `scripts.test.ts` "SCR-14/5x…", `scripts-group.test.ts` "SCR-14/5x…" | `se-flow-5x` "SCR-14/5x…" |
+| SCR-11/4x | SCR-11 | new: each `application_customData.<key>` a segment reads (`segment-executor.helpers.ts:167@bbb4cbc`), and a Custom user ID's key (`user-identification.effects.ts:135-151`), must be in the injected player's `window.__APTY_ADVANCED_JS_DATA__` (`common-store-utils.ts:56-63`), read in the page's main world, keys only, no getter called. Storage conditions are skipped (`segments.helpers.ts:92-113`). Extension mode: "?" (the result stays in the player's content script); unreadable: a candidate | `scripts-group.test.ts` "SCR-11/4x…", `page-4x.test.ts`, `case-4x.test.ts` | `se-flow-4x` "SCR-06/4x, SCR-11/4x…" (Extension "?"), "SCR-11/4x: an injected player's…" |
 
 Fail-then-pass (launch group): with `flow-4x.ts` and `launch-5x.ts`
 stashed, the C-14 and D-33 unit tests fail and both new E2E cases fail
@@ -1172,6 +1176,18 @@ Fail-then-pass (D-15, C-10, C-16, C-17, D-34, D-35): with the source
 files stashed (tests kept), all eleven new unit tests fail; with them,
 they pass. The three new E2E cases fail on the old build and pass on the
 new one.
+
+Fail-then-pass (B-1: SCR-06/4x, SCR-14/5x, SCR-11/4x): with the source
+files stashed (tests kept), the twelve new unit tests fail (agent-core 3,
+browser-runtime 9); with them, they pass. With every package change
+stashed and the old build, the three new E2E cases fail; on the new build
+they pass. SCR-13/4x is a mapping (its tests pass on both).
+
+`runCase` in `se-flow-kit.mjs` now also returns `candidates`, the rule
+IDs in the card's candidates section (`issues` keeps every
+`data-rule-id`, candidates included), so a case can assert that an
+inferred rule is a candidate and not an issue. No existing assertion
+changed.
 
 ## 4. Owner decisions as answered (2026-11-28)
 
@@ -1378,6 +1394,7 @@ Phase 1 completion (A-2, the owner's title rule):
 | `browser-runtime/src/apty/replay/content-source.test.ts` ("counts bytes across the case and stops past the per-case cap") | **Migrated (D-2, the owner's "a named failure for each" limit):** past 25 MB the failure is `case_too_large` (was `too_large`, which now names only the 5 MB file cap) |
 | `browser-runtime/src/apty/diagnosis/responder.test.ts` ("shows the guidance to the SE and keeps it out of the transcript") | **Extended (D-2, the owner's "closing the case cancels … Ask Dapty's stream"):** `askDaptyOf` is now called with a third argument, the case's signal; the test expects it and checks that forgetting the case aborts it. The other expectations are unchanged |
 | `browser-runtime/src/case/case-recorder.test.ts` ("fills every field it can from a check and a KB answer…") | **Migrated (AUDIT-CORRECTIONS A13, binding: strip values before the case record is written):** the record no longer holds `environment: "Production"`; the test now asserts it is absent and that the stored record does not contain it |
+| `browser-runtime/src/apty/diagnosis/block-b-coverage.test.ts` (added in Block B) | **Setup (B-1):** the sources it searches for a rule ID now include `agent-core/src/apty/scripts`, where the Scripts group's rule IDs (`SCR-06`, `SCR-14`) are emitted. The assertions are unchanged |
 | `tooling/e2e/visibility-check.e2e.test.mjs` ("reads a workflow's steps from its own file…") | **Migrated (A-2):** "workflow 'Take a tour' step 3 fails" is an S-STEP case, so the card is titled "Why “Take a tour” may be stuck or end early" instead of "Why Apty may not find the element of “Take a tour”". The rows and the step assertion are unchanged |
 
 ## 7. Partial, and why
@@ -1850,10 +1867,11 @@ gate, limits and abort on close, page readers and storage; see "D-2
 D-4 (`docs/STATUS.md`). The Block A partials are closed: A-1 `39d95ad`, A-6 `73feeb5`,
 A-3/A-4 for 4.x (the commit after it). **Exact next step: Block B**. The
 launch group (C-14, C-15, D-32, D-33) is `bcbbffe`; the rest of B-first
-(D-15, C-10, C-17, D-34, D-35, C-16) is the commit after it. Next is B-1
-(SCR-13/4x → LD4-SCR-13; SCR-06/4x and SCR-14/5x as candidates in the WP16
-script checks; SCR-11/4x an injected-mode read of the segment script's
-data keys, extension mode "?"), then B-2 to B-4
+(D-15, C-10, C-17, D-34, D-35, C-16) is the commit after it. B-1
+(SCR-13/4x, SCR-06/4x, SCR-14/5x, SCR-11/4x) is the commit after that.
+Next is B-2, the static script checks (SCR-07/5x, SCR-08/4x, SCR-08/5x,
+SCR-09/4x, SCR-09/5x per D6.8, SCR-15/5x, SCR-16/4x, SCR-17/4x,
+SCR-20/4x, SCR-21/4x, SCR-22/5x), then B-3 and B-4
 to 218/218 (the "Block B" table in §3 lists each one done), Block C (ST5-07), D-1
 (WP13) and Block E, in the owner's 2026-12-03 order.
 

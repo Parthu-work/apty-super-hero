@@ -6,6 +6,7 @@
  */
 
 import type { rules } from "@apty/agent-core";
+import type { SegmentDataKeys } from "../probes/page-4x.js";
 import type { CspAllows } from "../probes/page-csp.js";
 import { isRec, type Rec, records, text } from "./pack-kit.js";
 
@@ -39,6 +40,8 @@ export interface PageFacts4x {
   cspBlocksEval?: boolean;
   /** What the page CSP allows (SCR-12); empty when no policy is known. */
   cspAllows?: CspAllows;
+  /** SCR-11: the injected player's segment-script result keys. */
+  segmentData?: SegmentDataKeys;
 }
 
 /** The auto-trigger history the player reads (F4-67): host localStorage only, never the user file. */

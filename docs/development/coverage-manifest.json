@@ -4775,7 +4775,7 @@
       "decidedBy": "F",
       "group": "Scripts",
       "status": "inferred",
-      "ruleIds": [],
+      "ruleIds": ["SCR-06"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -4895,7 +4895,7 @@
       "decidedBy": "F+P+E",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCR-11"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -5011,7 +5011,7 @@
       "decidedBy": "P",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD4-SCR-13"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -6681,7 +6681,7 @@
       "decidedBy": "F",
       "group": "Scripts",
       "status": "inferred",
-      "ruleIds": [],
+      "ruleIds": ["SCR-14"],
       "ranges": [
         {
           "repo": "apty-dap",

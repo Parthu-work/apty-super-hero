@@ -252,6 +252,43 @@ describe("SE flow WP15, 5.x: Block B in the browser", () => {
   });
 });
 
+describe("SE flow WP15, 5.x: Block B scripts in the browser", () => {
+  it("SCR-14/5x: a DOM_CHANGE application script that returns no record is a candidate", async () => {
+    content.overrides.set(
+      `${env}/application-script.json`,
+      JSON.stringify([
+        {
+          id: "0c000000-0000-7000-8000-000000000001",
+          name: "Tier",
+          executeOn: "DOM_CHANGE",
+          scriptContent: "window.__ran = true; return 'tier-zq7'",
+        },
+      ]),
+    );
+    try {
+      const run = await caseOn("/app.html", {
+        message: "My workflow 'Take a tour' is not visible in the widget",
+        title: "Why “Take a tour” may not be visible",
+      });
+      clean(run);
+      assert.ok(
+        run.requests.some((r) => r.path === `${env}/application-script.json`),
+      );
+      assert.match(
+        run.text,
+        /Application script "Tier" → DOM_CHANGE script: the script returns a plain value, not a record of keys, so the player does not merge it into window\.aptyAugmentation/,
+      );
+      // A candidate, never a decided cause: listed under the candidates only.
+      const own = (ids) => ids.filter((id) => id === "SCR-14").length;
+      assert.equal(own(run.candidates), 1, run.candidates.join(" "));
+      assert.equal(own(run.issues), own(run.candidates), run.issues.join(" "));
+      assert.ok(!run.text.includes("tier-zq7"), "the script is not shown");
+    } finally {
+      content.overrides.clear();
+    }
+  });
+});
+
 describe("SE flow WP15, 5.x: Block A in the browser", () => {
   it("A-1: a name with no kind word runs the case for both launch symptoms", async () => {
     clean(

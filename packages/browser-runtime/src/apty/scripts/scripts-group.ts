@@ -9,6 +9,7 @@ import {
   type AptyVersion,
   type InventoryFile,
   inventory,
+  type ScriptKind,
   type SymptomId,
   scriptVerdicts,
 } from "@apty/agent-core";
@@ -31,6 +32,9 @@ const conditionOf = (ruleId: string, version: AptyVersion) =>
 
 const STEP_SYMPTOMS = new Set<SymptomId>(["S-LAUNCH", "S-STEP"]);
 
+/** Inferred conditions (coverage manifest): a fail is a candidate, never a decided cause. */
+const INFERRED = new Set(["SCR-06/4x", "SCR-14/5x"]);
+
 function filesOf(evidence: GroupInputBase["evidence"]): InventoryFile[] {
   return Object.values(evidence.files)
     .filter((f) => f.status === "ok" || f.status === "empty")
@@ -41,32 +45,45 @@ function filesOf(evidence: GroupInputBase["evidence"]): InventoryFile[] {
     }));
 }
 
-function runScripts(
+function scriptFindings(
   version: AptyVersion,
   input: GroupInputBase & { page?: PageFacts4x | unknown },
-): GroupOutput {
+  keep: (kind: ScriptKind) => boolean,
+): Finding[] {
   const mode =
     version === "4.x"
       ? (input.page as PageFacts4x | undefined)?.mode
       : undefined;
-  const findings: Finding[] = inventory(
-    version,
-    filesOf(input.evidence),
-    mode,
-  ).flatMap((script) =>
-    scriptVerdicts(script).map(
-      (verdict): Finding => ({
-        ruleId: verdict.ruleId,
-        condition: conditionOf(verdict.ruleId, version),
-        group: "Scripts",
-        label: verdict.summary,
-        status: verdict.status,
-        evidence: verdict.evidence,
-        ...(verdict.fix ? { fix: verdict.fix, reason: verdict.summary } : {}),
-        subject: `${script.id}:${verdict.ruleId}`,
-        cardPageId: CARD_PAGE_ID,
+  return inventory(version, filesOf(input.evidence), mode)
+    .filter((script) => keep(script.kind))
+    .flatMap((script) =>
+      scriptVerdicts(script).map((verdict): Finding => {
+        const condition = conditionOf(verdict.ruleId, version);
+        const candidate = verdict.status === "fail" && INFERRED.has(condition);
+        return {
+          ruleId: verdict.ruleId,
+          condition,
+          group: "Scripts",
+          label: verdict.summary,
+          status: candidate ? "unknown" : verdict.status,
+          ...(candidate ? { candidate: true } : {}),
+          evidence: verdict.evidence,
+          ...(verdict.fix ? { fix: verdict.fix, reason: verdict.summary } : {}),
+          subject: `${script.id}:${verdict.ruleId}`,
+          cardPageId: CARD_PAGE_ID,
+        };
       }),
-    ),
+    );
+}
+
+function runScripts(
+  version: AptyVersion,
+  input: GroupInputBase & { page?: PageFacts4x | unknown },
+): GroupOutput {
+  const findings = scriptFindings(
+    version,
+    input,
+    (kind) => kind !== "augmentation",
   );
   return collect(version, [
     ...findings,
@@ -77,11 +94,17 @@ function runScripts(
         )
       : []),
     ...(version === "4.x"
-      ? cspFindings(
-          scripts4xOf(input),
-          input.page as PageFacts4x | undefined,
-          input.evidence,
-        )
+      ? [
+          ...cspFindings(
+            scripts4xOf(input),
+            input.page as PageFacts4x | undefined,
+            input.evidence,
+          ),
+          ...segmentDataFindings(
+            input.evidence,
+            input.page as PageFacts4x | undefined,
+          ),
+        ]
       : []),
   ]);
 }
@@ -203,6 +226,124 @@ function augmentationFindings(
         "The widget is on the page but window.aptyAugmentation is not: the player's window script may not be running (see C-9).",
       subject: "augmentation:c-9",
       cardPageId: CARD_PAGE_ID,
+    });
+  }
+  return out;
+}
+
+/**
+ * Storage conditions are read from the page, not the segment script
+ * (setApplicationStorageData, segments.helpers.ts:92-113@bbb4cbc).
+ */
+const STORAGE_CATEGORIES = new Set([
+  "LOCAL_STORAGE",
+  "SESSION_STORAGE",
+  "WINDOW_VARIABLE",
+]);
+
+/** The segment-script keys each 4.x segment and a Custom user ID read, with who reads them. */
+function segmentDataUses(
+  evidence: GroupInputBase["evidence"],
+): Map<string, string> {
+  const uses = new Map<string, string>();
+  const segments = evidence.files["segments.json"];
+  if (segments?.status === "ok" && Array.isArray(segments.json)) {
+    for (const segment of segments.json.filter(isRec)) {
+      const owner = `segment "${String(segment.name ?? segment.id ?? "?")}"`;
+      const groups = Array.isArray(segment.conditions)
+        ? segment.conditions
+        : [];
+      for (const condition of groups.flat().filter(isRec)) {
+        if (STORAGE_CATEGORIES.has(String(condition.category))) continue;
+        const path =
+          typeof condition.key === "string"
+            ? condition.key.replace(/^\$\.?/, "")
+            : "";
+        const key = /^application_customData(?:\.|\[['"]?)([^.[\]'"]+)/.exec(
+          path,
+        )?.[1];
+        if (key && !uses.has(key)) uses.set(key, owner);
+      }
+    }
+  }
+  const appData = evidence.files["app-data.json"];
+  const ident =
+    appData?.status === "ok" && isRec(appData.json)
+      ? appData.json.userIdentification
+      : undefined;
+  if (
+    isRec(ident) &&
+    ident.type === "Custom" &&
+    typeof ident.value === "string" &&
+    ident.value &&
+    !uses.has(ident.value)
+  ) {
+    uses.set(ident.value, "the user ID (userIdentification Custom)");
+  }
+  return uses;
+}
+
+/**
+ * SCR-11/4x: each segment-script key a 4.x segment
+ * (`application_customData.<key>`, common-store-utils.ts:96-99) or a Custom
+ * user ID (top level, user-identification.effects.ts:135-138@bbb4cbc) reads
+ * must be in the script's result. Readable only from an injected player's
+ * page window; in Extension mode the result stays in the player's content
+ * script, so the row is "?".
+ */
+function segmentDataFindings(
+  evidence: GroupInputBase["evidence"],
+  page: PageFacts4x | undefined,
+): Finding[] {
+  const uses = segmentDataUses(evidence);
+  if (uses.size === 0 || !page?.mode) return [];
+  const base = {
+    ruleId: "SCR-11" as const,
+    condition: "SCR-11/4x",
+    group: "Scripts" as const,
+    cardPageId: CARD_PAGE_ID,
+  };
+  const keys = [...uses.keys()].slice(0, 5).join(", ");
+  if (page.mode === "extension") {
+    return [
+      {
+        ...base,
+        label: "The segment script's keys cannot be read in Extension mode",
+        status: "unknown",
+        reason: `In Extension mode the player keeps the segment script's result in its own content script, which the Agent cannot read, so whether it holds ${keys} is not known.`,
+        subject: "segment-data",
+      },
+    ];
+  }
+  const seen = page.segmentData;
+  if (!seen || seen.state === "unreadable") {
+    return [
+      {
+        ...base,
+        label: "The segment script's keys could not be read",
+        status: "unknown",
+        candidate: true,
+        reason: seen
+          ? "window.__APTY_ADVANCED_JS_DATA__ is a getter on this page, so its keys were not read."
+          : "The page's segment-script result was not read.",
+        subject: "segment-data",
+      },
+    ];
+  }
+  const present = new Set(seen.state === "keys" ? seen.keys : []);
+  const out: Finding[] = [];
+  for (const [key, owner] of uses) {
+    if (present.has(key)) continue;
+    out.push({
+      ...base,
+      label: `Segment-script key "${key}" is missing on this page`,
+      status: "fail",
+      reason: `Key "${key}" is read by ${owner}, but the segment script's result on this page has no such key, so it reads as undefined.`,
+      fix: "Make segment-js return this key (a top-level property of the object it returns), or fix the key's name in the segment.",
+      evidence: [
+        `window.__APTY_ADVANCED_JS_DATA__: ${seen.state === "keys" ? `${seen.keys.length} keys` : "absent"}`,
+      ],
+      subject: `segment-data:${key}`,
     });
   }
   return out;
@@ -338,4 +479,23 @@ export const scripts4x: CheckGroupPack<
             : []),
         ],
   run: (input) => runScripts("4.x", input),
+};
+
+/**
+ * The 5.x DOM_CHANGE application scripts, whose results the player merges
+ * into window.aptyAugmentation (SCR-14/5x). The scripts run on every DOM
+ * change, not per rule, so they are read as their own group beside the
+ * rule scripts.
+ */
+export const augmentationScripts5x: CheckGroupPack<GroupInputBase> = {
+  id: "augmentation-scripts-5x",
+  version: "5.x",
+  groups: ["Scripts"],
+  files: (version: AptyVersion) =>
+    version === "5.x" ? ["application-script.json"] : [],
+  run: (input) =>
+    collect(
+      "5.x",
+      scriptFindings("5.x", input, (kind) => kind === "augmentation"),
+    ),
 };

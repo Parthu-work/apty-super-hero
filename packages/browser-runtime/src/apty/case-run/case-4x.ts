@@ -106,9 +106,10 @@ export function pageFacts4x(
   mode?: PageFacts4x["mode"],
 ): PageFacts4x {
   if (!read) return mode ? { mode } : {};
+  const pageMode = mode ?? read.mode;
   return {
     url: read.url,
-    ...(mode ? { mode } : {}),
+    ...(pageMode ? { mode: pageMode } : {}),
     ...(read.htmlLang ? { htmlLang: read.htmlLang } : {}),
     ...(read.browserLanguage ? { browserLanguage: read.browserLanguage } : {}),
     ...(read.storageBlocked
@@ -130,6 +131,7 @@ export function pageFacts4x(
       ? { cspBlocksEval: read.cspBlocksEval }
       : {}),
     ...(read.cspAllows ? { cspAllows: read.cspAllows } : {}),
+    ...(read.segmentData ? { segmentData: read.segmentData } : {}),
   };
 }
 

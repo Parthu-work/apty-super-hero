@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ClientEvidence, LoadedFile } from "../diagnosis/types";
-import { scripts4x, scripts5x } from "./scripts-group";
+import { augmentationScripts5x, scripts4x, scripts5x } from "./scripts-group";
 
 const evidence = (...files: LoadedFile[]): ClientEvidence => ({
   connection: { ok: true },
@@ -168,5 +168,177 @@ describe("the Scripts group", () => {
       run({ augmentation: { state: "unreadable" } }).map((r) => r[0]),
     ).toEqual(["unknown"]);
     expect(run({})).toEqual([]);
+  });
+});
+
+describe("the Scripts group: Block B conditions", () => {
+  type Out = ReturnType<typeof scripts4x.run>;
+  /** The group's rows, each marked when the group listed it as a candidate cause. */
+  const rows = (
+    pack: { run(input: never): Out },
+    files: ClientEvidence,
+    page: Record<string, unknown> = {},
+  ) => {
+    const out = pack.run({
+      evidence: files,
+      symptoms: ["S-LIST"],
+      page,
+      now: 0,
+    } as never);
+    return out.rows.map((row) => ({
+      ...row,
+      candidate: out.causes.some(
+        (c) =>
+          c.kind === "candidate" &&
+          `${row.version}:${c.ruleId}:${c.subject}` === row.id,
+      ),
+    }));
+  };
+
+  it("SCR-06/4x: a rule script reading window state is a candidate in Extension mode, not in injected mode", () => {
+    const files = evidence({
+      name: "rules.json",
+      status: "ok",
+      json: [
+        {
+          id: 5,
+          name: "Is manager",
+          ruleContextPool: {
+            customScriptPool: {
+              a: { script: "return window.user.isManager" },
+            },
+          },
+        },
+      ],
+    });
+    const scr06 = (mode: "extension" | "injected") =>
+      rows(scripts4x, files, {
+        mode,
+        cspAllows: { eval: true, inlineScript: true, inlineStyle: true },
+      }).filter((r) => r.ruleId === "SCR-06");
+    expect(scr06("extension").map((r) => [r.status, r.candidate])).toEqual([
+      ["unknown", true],
+    ]);
+    expect(scr06("injected")).toEqual([]);
+  });
+
+  it("SCR-14/5x: asks for application-script.json and flags a DOM_CHANGE script that returns no record as a candidate", () => {
+    expect(augmentationScripts5x.files("5.x", "S-LIST")).toEqual([
+      "application-script.json",
+    ]);
+    expect(augmentationScripts5x.files("4.x", "S-LIST")).toEqual([]);
+    const files = evidence({
+      name: "application-script.json",
+      status: "ok",
+      json: [
+        {
+          id: "s1",
+          name: "Tier",
+          executeOn: "DOM_CHANGE",
+          scriptContent: "return 'gold'",
+        },
+        {
+          id: "s2",
+          name: "Region",
+          executeOn: "DOM_CHANGE",
+          scriptContent: "return { region: 'emea' }",
+        },
+      ],
+    });
+    expect(
+      rows(augmentationScripts5x, files).map((r) => [
+        r.ruleId,
+        r.status,
+        r.candidate,
+      ]),
+    ).toEqual([
+      ["SCR-14", "unknown", true],
+      ["SCR-OK", "pass", false],
+    ]);
+    expect(
+      rows(scripts5x, files).filter((r) => r.ruleId?.startsWith("SCR-1")),
+    ).toEqual([]);
+  });
+
+  describe("SCR-11/4x: segment-script keys a segment or Custom user ID reads", () => {
+    const files = evidence(
+      {
+        name: "segments.json",
+        status: "ok",
+        json: [
+          {
+            id: 1,
+            name: "Gold users",
+            conditions: [
+              [
+                {
+                  category: "CUSTOM",
+                  key: "application_customData.tier",
+                  relation: "equals",
+                  value: ["gold"],
+                },
+                {
+                  category: "WINDOW_VARIABLE",
+                  key: "application_customData.WINDOW_VARIABLE.app.region",
+                  relation: "equals",
+                  value: ["emea"],
+                },
+              ],
+            ],
+          },
+        ],
+      },
+      {
+        name: "app-data.json",
+        status: "ok",
+        json: { userIdentification: { type: "Custom", value: "empId" } },
+      },
+    );
+    const scr11 = (page: Record<string, unknown>) =>
+      rows(scripts4x, files, page)
+        .filter((r) => r.ruleId === "SCR-11")
+        .map((r) => [r.status, r.candidate, r.label]);
+
+    it("is ? in Extension mode, where the result stays in the player", () => {
+      expect(scr11({ mode: "extension" })).toEqual([
+        [
+          "unknown",
+          false,
+          "The segment script's keys cannot be read in Extension mode",
+        ],
+      ]);
+    });
+
+    it("fails for each missing key on an injected page, never for a storage condition", () => {
+      expect(
+        scr11({ mode: "injected", segmentData: { state: "keys", keys: [] } }),
+      ).toEqual([
+        ["fail", false, 'Segment-script key "tier" is missing on this page'],
+        ["fail", false, 'Segment-script key "empId" is missing on this page'],
+      ]);
+      expect(
+        scr11({
+          mode: "injected",
+          segmentData: { state: "keys", keys: ["tier", "empId"] },
+        }),
+      ).toEqual([]);
+    });
+
+    it("is a candidate when the result could not be read, and silent with no mode or no use", () => {
+      expect(
+        scr11({ mode: "injected", segmentData: { state: "unreadable" } }),
+      ).toEqual([
+        ["unknown", true, "The segment script's keys could not be read"],
+      ]);
+      expect(scr11({ mode: "injected" })).toEqual([
+        ["unknown", true, "The segment script's keys could not be read"],
+      ]);
+      expect(scr11({})).toEqual([]);
+      expect(
+        rows(scripts4x, evidence(), { mode: "extension" }).filter(
+          (r) => r.ruleId === "SCR-11",
+        ),
+      ).toEqual([]);
+    });
   });
 });

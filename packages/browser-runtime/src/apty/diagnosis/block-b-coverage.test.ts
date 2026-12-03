@@ -25,7 +25,11 @@ function sourcesUnder(dir: string): string[] {
       : [];
   });
 }
-const sources = sourcesUnder(join(here, "..")).join("\n");
+/** The Scripts group's rule IDs come from agent-core's static script verdicts. */
+const sources = [
+  ...sourcesUnder(join(here, "..")),
+  ...sourcesUnder(join(here, "../../../../agent-core/src/apty/scripts")),
+].join("\n");
 
 /** Block B of the Phase 1 completion: the conditions mapped so far. */
 const BLOCK_B = [
@@ -39,6 +43,10 @@ const BLOCK_B = [
   "D-34",
   "D-35",
   "C-16",
+  "SCR-13/4x",
+  "SCR-06/4x",
+  "SCR-14/5x",
+  "SCR-11/4x",
 ];
 
 /** A 4.x rule ID built as `<group>-${condition}` names its condition in the source. */

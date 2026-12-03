@@ -177,6 +177,76 @@ describe("inventory", () => {
   });
 });
 
+describe("inventory: Block B script conditions", () => {
+  it("SCR-06/4x: Sval scripts are isolated in Extension mode only; step and segment scripts never", () => {
+    const files: InventoryFile[] = [
+      {
+        name: "rules.json",
+        json: [
+          {
+            id: 5,
+            ruleContextPool: {
+              customScriptPool: { a: { script: "return true" } },
+            },
+          },
+        ],
+      },
+      {
+        name: "flow-9.json",
+        json: [
+          {
+            elementIdentificationType: 2,
+            customScript: "return x",
+            script: "x()",
+          },
+        ],
+      },
+      { name: "segment-js.js", text: "return { a: 1 }" },
+    ];
+    const isolated = (mode: "extension" | "injected" | undefined) =>
+      inventory("4.x", files, mode).map((s) => [s.kind, s.isolated === true]);
+    expect(isolated("extension")).toEqual([
+      ["rule", true],
+      ["element", true],
+      ["step", false],
+      ["segment", false],
+    ]);
+    expect(isolated("injected").every(([, i]) => i === false)).toBe(true);
+    expect(isolated(undefined).every(([, i]) => i === false)).toBe(true);
+  });
+
+  it("SCR-14/5x: lists the DOM_CHANGE application scripts, awaited and merged only as a record", () => {
+    const files: InventoryFile[] = [
+      {
+        name: "application-script.json",
+        json: [
+          {
+            id: "s1",
+            name: "Tier",
+            executeOn: "DOM_CHANGE",
+            scriptContent: "return { tier: 1 }",
+          },
+          {
+            id: "s2",
+            name: "Boot",
+            executeOn: "APPLICATION_LOAD",
+            scriptContent: "init()",
+          },
+        ],
+      },
+    ];
+    expect(inventory("5.x", files)).toEqual([
+      expect.objectContaining({
+        kind: "augmentation",
+        owner: 'Application script "Tier"',
+        wrapper: "async-5x",
+        sync: false,
+        mergedAsRecord: true,
+      }),
+    ]);
+  });
+});
+
 describe("scriptVerdicts", () => {
   const entry = (over: Partial<ScriptEntry>): ScriptEntry => ({
     id: "x",
@@ -263,6 +333,40 @@ describe("scriptVerdicts", () => {
         entry({ source: "return document.querySelector('#x') !== null" }),
       )[0],
     ).toMatchObject({ status: "pass" });
+  });
+
+  it("SCR-06/4x has a 4.x fix; SCR-14/5x flags a DOM_CHANGE result that is not a record", () => {
+    const [isolated4x] = scriptVerdicts(
+      entry({
+        version: "4.x",
+        wrapper: "sval-4x",
+        sync: true,
+        isolated: true,
+        aptyAbsent: false,
+        source: "return window.user.isManager",
+      }),
+    );
+    expect(isolated4x).toMatchObject({ ruleId: "SCR-06" });
+    expect(isolated4x?.fix).toMatch(/window-variable input/);
+    const augmentation = {
+      kind: "augmentation" as const,
+      wrapper: "async-5x" as const,
+      sync: false,
+      aptyAbsent: false,
+      isolated: false,
+      mergedAsRecord: true,
+    };
+    for (const source of ["return 'gold'", "return [1, 2]", "return () => 1"]) {
+      const [verdict] = scriptVerdicts(entry({ ...augmentation, source }));
+      expect(verdict?.ruleId, source).toBe("SCR-14");
+      expect(verdict?.summary).toMatch(
+        /not merge it into window\.aptyAugmentation/,
+      );
+    }
+    expect(ids({ ...augmentation, source: "return { tier: 'gold' }" })).toEqual(
+      ["SCR-OK"],
+    );
+    expect(ids({ ...augmentation, source: "return null" })).toEqual(["SCR-OK"]);
   });
 
   it("never prints the script", () => {

@@ -117,6 +117,10 @@ before(async () => {
   site = await startPageServer({
     "/crm/app.html": "<title>CRM</title><h1>Accounts</h1>",
     "/crm/two.html": "<title>CRM</title><h1>Hires</h1>",
+    // SCR-11/4x: an injected 4.x player whose segment script returned only
+    // "region" (the fake Client injects on localhost pages, not here).
+    "/inj/app.html": () =>
+      `<title>CRM</title><h1>Accounts</h1><script id="letznav-script" data-instanceid="${TENANT}" data-content-url="${content.host.origin}"></script><script>window.__APTY_ADVANCED_JS_DATA__ = { region: "emea" };</script>`,
   });
   pageOrigin = site.origin.replace("127.0.0.1", "localhost");
   content = await startContentHost(routes);
@@ -426,6 +430,85 @@ describe("SE flow WP15, 4.x: Block A in the browser", () => {
       run.notChecked.join(" | "),
     );
     assert.match(run.text, /hideInWidget = true/);
+  });
+});
+
+describe("SE flow WP15, 4.x: Block B scripts in the browser", () => {
+  const withSegmentKey = () => {
+    const segments = JSON.parse(fixture("segments.json"));
+    segments[0].conditions[0].push({
+      type: "FIXTURE",
+      key: "application_customData.tier",
+      value: ["gold"],
+      relation: "equals",
+      category: "CUSTOM",
+    });
+    content.overrides.set(`${app}/segments.json`, JSON.stringify(segments));
+  };
+
+  it("SCR-06/4x, SCR-11/4x: in Extension mode a rule script reading a page global is a candidate, and the segment script's keys are not checked", async () => {
+    const rules = JSON.parse(fixture("rules.json"));
+    rules[0].ruleContextPool = {
+      customScriptPool: {
+        manager: {
+          script: "window.__ran = true; return window.user.isManager",
+        },
+      },
+    };
+    content.overrides.set(`${app}/rules.json`, JSON.stringify(rules));
+    withSegmentKey();
+    try {
+      const run = await caseOn("/crm/app.html", {
+        message: "workflow 'Create a lead' is not in the widget",
+        title: "Why “Create a lead” may not be visible",
+      });
+      clean(run);
+      assert.match(
+        run.text,
+        /Rule "FIXTURE sales role" → custom script manager: the script reads window\.user/,
+      );
+      // A candidate, never a decided cause: listed under the candidates only.
+      const own = (ids) => ids.filter((id) => id === "SCR-06").length;
+      assert.equal(own(run.candidates), 1, run.candidates.join(" "));
+      assert.equal(own(run.issues), own(run.candidates), run.issues.join(" "));
+      assert.ok(
+        run.notChecked.includes(
+          "The segment script's keys cannot be read in Extension mode",
+        ),
+        run.notChecked.join(" | "),
+      );
+      assert.ok(!run.text.includes("isManager"), "the script is not shown");
+    } finally {
+      content.overrides.clear();
+    }
+  });
+
+  it("SCR-11/4x: an injected player's segment script lacks a key a segment reads", async () => {
+    const appUrls = JSON.parse(fixture("app-urls.json"));
+    appUrls[0].environments["1"].url = `${site.origin}/inj/*`;
+    content.overrides.set(`${tenant}/app-urls.json`, JSON.stringify(appUrls));
+    withSegmentKey();
+    try {
+      const run = await runCase(harness(), {
+        open: async () => {
+          const page = await browser.context.newPage();
+          await page.goto(`${site.origin}/inj/app.html`);
+          return page;
+        },
+        userId: "user-0001",
+        message: "workflow 'Create a lead' is not in the widget",
+        title: "Why “Create a lead” may not be visible",
+      });
+      assert.ok(run.issues.includes("SCR-11"), run.issues.join(" "));
+      assert.match(
+        run.text,
+        /Key "tier" is read by segment "Sales team", but the segment script's result on this page has no such key/,
+      );
+      assert.equal(run.modelRequests, 0);
+      assert.equal(run.ran, undefined);
+    } finally {
+      content.overrides.clear();
+    }
   });
 });
 

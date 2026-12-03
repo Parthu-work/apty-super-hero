@@ -118,6 +118,15 @@ describe("the 4.x case run (WP10)", () => {
       pageFacts4x(read({ storageBlocked: true }), "injected").storedLocale,
     ).toBeUndefined();
     expect(pageFacts4x(undefined, "extension")).toEqual({ mode: "extension" });
+    const probed = read({
+      mode: "injected",
+      segmentData: { state: "keys", keys: ["tier"] },
+    });
+    expect(pageFacts4x(probed)).toMatchObject({
+      mode: "injected",
+      segmentData: { state: "keys", keys: ["tier"] },
+    });
+    expect(pageFacts4x(probed, "extension").mode).toBe("extension");
     expect(noData4x(evidence)).toBeUndefined();
     const flows = (evidence.files["flow.json"]?.json ?? []) as Rec[];
     expect(flows.length).toBeGreaterThan(0);

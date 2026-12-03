@@ -137,6 +137,12 @@ export async function runCase(
       .evaluateAll((items) =>
         items.map((li) => li.getAttribute("data-rule-id")),
       ),
+    // The candidates' section is the result's only <section>.
+    candidates: await card
+      .locator('[data-testid="case-result"] section li[data-rule-id]')
+      .evaluateAll((items) =>
+        items.map((li) => li.getAttribute("data-rule-id")),
+      ),
     text: await card.innerText(),
     // The not-checked rows sit in a closed <details>, which innerText skips.
     notChecked: await card

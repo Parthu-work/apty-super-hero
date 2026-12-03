@@ -4,7 +4,7 @@
  * SCR-03 async where the player reads the result at once, SCR-04 returns
  * nothing where a result is needed, SCR-05 uses `apty` where there is none,
  * SCR-06 reads page globals from the isolated world, SCR-14 returns what
- * cannot be sent to the player. No row prints the script.
+ * cannot be sent to the player (4.x segment-js) or merged (5.x DOM_CHANGE). No row prints the script.
  */
 import type { ScriptEntry } from "./inventory.js";
 import { parseScript, WRAPPERS } from "./parse.js";
@@ -140,14 +140,17 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
       fail(
         "SCR-06",
         `the script reads window.${facts.windowReads[0]}${facts.windowReads.length > 1 ? " and more" : ""}, but it runs in the extension's isolated world, where the page's own variables are undefined.`,
-        "Use apty.getWindowVar in a DOM_CHANGE or click script, or read the value from the DOM.",
+        entry.version === "4.x"
+          ? "Read the value from the DOM, or use the rule's window-variable input, which the player reads in the page."
+          : "Use apty.getWindowVar in a DOM_CHANGE or click script, or read the value from the DOM.",
         [`window: ${names}`],
       ),
     );
   }
   if (entry.sentToPlayer) {
     const bad = facts.returnKinds.find(
-      (k) => k === "function" || k === "dom" || k === "primitive",
+      (k) =>
+        k === "function" || k === "dom" || k === "primitive" || k === "null",
     );
     if (bad) {
       out.push(
@@ -159,6 +162,21 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
               ? "the script returns a page object, which cannot be sent to the player, so it gets no reply."
               : "the script returns a plain value, not an object of segment data.",
           "Return a plain object of segment data, such as { role: 'sales' }.",
+        ),
+      );
+    }
+  }
+  if (entry.mergedAsRecord) {
+    const bad = facts.returnKinds.find(
+      (k) =>
+        k === "function" || k === "dom" || k === "primitive" || k === "array",
+    );
+    if (bad) {
+      out.push(
+        fail(
+          "SCR-14",
+          `the script returns ${bad === "function" ? "a function" : bad === "dom" ? "a page object" : bad === "array" ? "a list" : "a plain value"}, not a record of keys, so the player does not merge it into window.aptyAugmentation (it only logs a warning).`,
+          "Return a plain object of augmentation keys, such as { tier: 'gold' }.",
         ),
       );
     }
