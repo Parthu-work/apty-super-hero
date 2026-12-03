@@ -1192,6 +1192,12 @@ WP3 (the Client is off unless the policy says `optional`):
 | `browser-runtime` `answer/runner.test.ts` (WP12 part 1) | Slots name `kbToModel` and the runner takes `promptFor(slot)`; assertions unchanged |
 | `browser-runtime` `ask-dapty/client.test.ts` (session A, flaky fix) | "stops when the case is closed" aborts once the stalled stream is open and after a forced garbage collection (was: a 50 ms timer); "ends a stream that goes quiet as a timeout" forces the same collection. Assertions unchanged |
 
+Phase 1 completion (A-2, the owner's title rule):
+
+| File | Change |
+|---|---|
+| `tooling/e2e/visibility-check.e2e.test.mjs` ("reads a workflow's steps from its own file…") | **Migrated (A-2):** "workflow 'Take a tour' step 3 fails" is an S-STEP case, so the card is titled "Why “Take a tour” may be stuck or end early" instead of "Why Apty may not find the element of “Take a tour”". The rows and the step assertion are unchanged |
+
 ## 7. Partial, and why
 
 - WNV-07 has no source for the player's release yet (`playerRelease` on the

@@ -453,7 +453,7 @@ describe("selector and page checks, end to end", () => {
     );
 
     const card = panel.getByRole("region", {
-      name: "Why Apty may not find the element of “Take a tour”",
+      name: "Why “Take a tour” may be stuck or end early",
     });
     await card.waitFor({ timeout: 30_000 });
     await openVerdictDetails(card);

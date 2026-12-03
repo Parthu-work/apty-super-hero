@@ -986,6 +986,24 @@ function AskDaptyGuidancePanel({
   );
 }
 
+/** The card's title names the symptom the SE reported, not always "not visible" (A-2). */
+function workflowSymptomTitle(
+  symptoms: readonly string[] | undefined,
+):
+  | "checkPack.titleItemPlay"
+  | "checkPack.titleItemStep"
+  | "checkPack.titleItemLaunch"
+  | "checkPack.titleItemAuto"
+  | undefined {
+  if (!symptoms) return undefined;
+  const has = (s: string) => symptoms.includes(s);
+  if (has("S-LAUNCH") && has("S-AUTO")) return "checkPack.titleItemPlay";
+  if (has("S-STEP")) return "checkPack.titleItemStep";
+  if (has("S-LAUNCH")) return "checkPack.titleItemLaunch";
+  if (has("S-AUTO")) return "checkPack.titleItemAuto";
+  return undefined;
+}
+
 export function CheckResultCard(props: ToolDisplaySlotProps) {
   // Outside the chat (a test, a stored card) there is no session and no case.
   const sessionId = useContext(ChatContext)?.sessionId ?? null;
@@ -995,8 +1013,12 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
 
   const { verdict, subject, scan } = result;
   const kind = t(`checkPack.kind.${subject.kind}`);
-  const title =
-    result.packId === "dapty-conversation"
+  const symptomTitle = subject.query
+    ? workflowSymptomTitle(result.caseRun?.symptoms)
+    : undefined;
+  const title = symptomTitle
+    ? t(symptomTitle, { name: subject.name ?? subject.query ?? "" })
+    : result.packId === "dapty-conversation"
       ? t("checkPack.titleDapty")
       : result.packId === "page-readiness"
         ? t("checkPack.titlePage")

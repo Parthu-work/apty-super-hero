@@ -232,6 +232,24 @@ describe("CheckResultCard", () => {
       caseRun,
     };
 
+    it.each([
+      [["S-LIST"], "Why “Close a deal” may not be visible"],
+      [["S-AUTO"], "Why “Close a deal” may not start by itself"],
+      [["S-LAUNCH"], "Why “Close a deal” may not open"],
+      [["S-STEP"], "Why “Close a deal” may be stuck or end early"],
+      [
+        ["S-LAUNCH", "S-AUTO"],
+        "Why “Close a deal” may not open or start by itself",
+      ],
+    ])("titles the card by the symptom %j (A-2)", (symptoms, name) => {
+      render(
+        <CheckResultCard
+          tool={tool({ ...fourX, caseRun: { ...caseRun, symptoms } })}
+        />,
+      );
+      expect(screen.getByRole("region", { name })).toBeInTheDocument();
+    });
+
     it("shows the case result in the check's card, then the guidance once it arrives", () => {
       const { rerender } = render(<CheckResultCard tool={tool(fourX)} />);
       expect(screen.getByTestId("case-result")).toHaveAttribute(
