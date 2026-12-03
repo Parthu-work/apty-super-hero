@@ -77,5 +77,10 @@ export type Tri = true | false | "unknown";
 
 /** A value the Agent read, or why it could not. */
 export type Resolved =
-  | { known: true; value: unknown }
+  | {
+      known: true;
+      value: unknown;
+      /** How a value was found without the page, for the row (A-3). */
+      note?: string;
+    }
   | { known: false; why: string };

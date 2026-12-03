@@ -52,6 +52,7 @@ export {
   type MirrorOutcome,
   mirrorFile,
 } from "./apty/schema-mirror/index.js";
+export { constantScriptResult } from "./apty/scripts/constant.js";
 export {
   type InventoryFile,
   inventory,

@@ -227,6 +227,45 @@ describe("segment and visibility rows decided on the page (SE flow WP5)", () => 
     expect(rows[1]).toContain("characters, masked");
   });
 
+  it("says a constant script was decided by reading it, and never shows a script (A-3, A8)", async () => {
+    const ruleOf = (n: number, script: string) => ({
+      id: `0c0c0c0c-0000-7000-8000-00000000000${n}`,
+      name: `Script rule ${n}`,
+      definition: {
+        type: "condition",
+        operator: "eq",
+        left: { kind: "var", source: "customScript", key: script },
+        right: { kind: "literal", value: true },
+      },
+      summary: null,
+      ruleContextPool: { elementPool: {} },
+      createdAt: "2026-10-01T00:00:00Z",
+      updatedAt: "2026-10-01T00:00:00Z",
+      createdBy: "a",
+      updatedBy: "a",
+    });
+    const files = capture();
+    const rules = [
+      ruleOf(1, "return true"),
+      ruleOf(2, "return window.secretFlag === 'x9q'"),
+    ];
+    files["rule.json"] = rules;
+    const evidence = await withRuleResults(evidenceFrom(files), 7, PAGE, {
+      readPage: async () => facts({}),
+      regex: runner(),
+    });
+    expect(evidence.ruleEval?.results[rules[0]?.id ?? ""]).toBe(true);
+    expect(evidence.ruleEval?.results[rules[1]?.id ?? ""]).toBe("unknown");
+    const rows = rules.map((r) =>
+      evidence.ruleEval ? decidingText(evidence.ruleEval, r.id) : "",
+    );
+    expect(rows[0]).toBe(
+      "custom script: decided by reading the script: it always returns true",
+    );
+    expect(rows.join(" ")).not.toContain("secretFlag");
+    expect(rows.join(" ")).not.toContain("return window");
+  });
+
   it("masks a value by the redaction mode before it reaches the row", async () => {
     const { result } = await checked(
       "Create a lead",

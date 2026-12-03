@@ -33,6 +33,8 @@ export interface ConditionTrace {
   why?: string;
   right?: unknown;
   result: Outcome;
+  /** How the value was found without the page (A-3: a constant script). */
+  note?: string;
 }
 
 export type RegexLookup = (pattern: string, input: string) => RegexOutcome;
@@ -133,6 +135,7 @@ function condition(
     source: cond.left.source,
     key: cond.left.key,
     operator: cond.operator,
+    ...(left.known && left.note ? { note: left.note } : {}),
   };
   if (!left.known) {
     traces.push({ ...base, why: left.why, result: "unknown" });

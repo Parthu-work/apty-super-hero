@@ -137,6 +137,39 @@ const cond = (
   right: value === undefined ? null : { kind: "literal", value },
 });
 
+describe("a constant custom script is decided by reading it (A-3)", () => {
+  const script = (source: string) => ({
+    type: "condition",
+    operator: "eq",
+    left: { kind: "var", source: "customScript", key: source },
+    right: { kind: "literal", value: true },
+  });
+
+  it("decides `return true` and `return !1` without running them, and says so", () => {
+    const pass = evaluatePass(
+      [rule(script("return true"), "all"), rule(script("return !1"), "none")],
+      {},
+      directRegex,
+    );
+    expect(pass.results).toEqual({ all: true, none: false });
+    expect(pass.traces.all?.[0]?.note).toBe(
+      "decided by reading the script: it always returns true",
+    );
+    expect(pass.traces.none?.[0]?.note).toBe(
+      "decided by reading the script: it always returns false",
+    );
+  });
+
+  it("keeps a script with any other statement '?'", () => {
+    const pass = evaluatePass(
+      [rule(script("return window.isAdmin"))],
+      {},
+      directRegex,
+    );
+    expect(pass.results.r1).toBe("unknown");
+  });
+});
+
 describe("what the Agent cannot read is '?', with the reason", () => {
   it("leaves a condition on an unread source unknown, naming why", () => {
     const pass = evaluatePass(
@@ -213,7 +246,7 @@ describe("what the Agent cannot read is '?', with the reason", () => {
     const pass = evaluatePass(
       [
         rule(cond("userActivity", "lastActivityTime", "gt", 1), "a"),
-        rule(cond("customScript", "return true", "eq", true), "b"),
+        rule(cond("customScript", "return window.isAdmin", "eq", true), "b"),
       ],
       { userActivity: {} },
       directRegex,

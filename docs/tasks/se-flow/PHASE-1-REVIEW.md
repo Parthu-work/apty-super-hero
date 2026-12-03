@@ -1196,6 +1196,7 @@ Phase 1 completion (A-2, the owner's title rule):
 
 | File | Change |
 |---|---|
+| `agent-core/src/apty/rules/rules.test.ts` ("says the last activity time and a custom script are not readable") | **Setup only (A-3):** its custom script was `return true`, which A-3 now decides by reading it; the fixture is now `return window.isAdmin`, still undecided. The assertion (the reason names a custom script) is unchanged |
 | `tooling/e2e/visibility-check.e2e.test.mjs` ("reads a workflow's steps from its own file…") | **Migrated (A-2):** "workflow 'Take a tour' step 3 fails" is an S-STEP case, so the card is titled "Why “Take a tour” may be stuck or end early" instead of "Why Apty may not find the element of “Take a tour”". The rows and the step assertion are unchanged |
 
 ## 7. Partial, and why

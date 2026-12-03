@@ -66,8 +66,13 @@ function shown(value: unknown, source: string, key: string): string {
 
 /** `page.path "/accounts/7" does not contain "/leads"`. */
 function traceText(trace: rules.ConditionTrace): string {
-  const name = `${trace.source}.${trace.key}`;
+  // A custom script's key is its code, which never reaches a row or a model (A8).
+  const name =
+    trace.source === "customScript"
+      ? "custom script"
+      : `${trace.source}.${trace.key}`;
   if (trace.result === "unknown" && trace.why) return `${name}: ${trace.why}`;
+  if (trace.note) return `${name}: ${trace.note}`;
   const [yes, no] = PHRASE[trace.operator] ?? [
     trace.operator,
     `not ${trace.operator}`,

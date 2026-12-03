@@ -3,6 +3,7 @@
  * Agent read of the page. A source it did not read resolves to "unknown"
  * with the reason, never to a value the player would not see.
  */
+import { constantScriptResult } from "../scripts/constant.js";
 import type {
   Operand,
   Resolved,
@@ -193,10 +194,20 @@ export function resolveVariable(
         : unknown(reasonFor(source, inputs));
     case "dateTime":
       return known(dateTime(key, inputs.now ?? new Date()));
-    case "customScript":
-      return inputs.customScript && Object.hasOwn(inputs.customScript, key)
-        ? known(inputs.customScript[key])
-        : unknown(reasonFor(source, inputs));
+    case "customScript": {
+      if (inputs.customScript && Object.hasOwn(inputs.customScript, key)) {
+        return known(inputs.customScript[key]);
+      }
+      // 5.x keys the condition by the script itself, run as an async rule script.
+      const constant = constantScriptResult(key, "async-5x");
+      return constant === undefined
+        ? unknown(reasonFor(source, inputs))
+        : {
+            known: true,
+            value: constant,
+            note: `decided by reading the script: it always returns ${constant}`,
+          };
+    }
     case "screen":
     case "attribute":
       return known(undefined);
