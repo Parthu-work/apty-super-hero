@@ -1668,3 +1668,39 @@ before each push, including `visibility-check` for any 5.x Load change):
   a capture (they prove the player ran).
 - Players: 4.x `apty-assist` @bbb4cbc (`player3.0/src`); 5.x `apty-dap`
   @dc502c81 (manifest ranges cite `3f3adba` and still match).
+
+## Hand-off (Phase 1 completion session, 2026-12-03) — continue on `phase1-4x`
+
+**Done and pushed, one item per commit, each with its REPORT:** A-1
+`e5733df`, A-2 `5b6c1c7`, A-3 `9957859`, A-4 `55cc994`, A-5 `49a3747`,
+A-6 `99ad86a`, A-7 `751e5be`, A-8 `2a2986d`, A-9 `0ccb5dc`
+(D-KB-DEFAULT), A-10 `fd56fe8`. Block A is complete.
+
+**Exact next step: D-3 (WP15) with a case for every Block A item, then the
+core of D-2 (WP14)** (completion prompt §4a step 3). For A-10 WP15 needs
+an E2E with two applications whose patterns overlap, for each version, and
+the extra list request (exactly one, only when the workflow is not in the
+first application's list) counted in the request assertions.
+
+**Partials carried from Block A (from the REPORTs):**
+- A-1: `send-gate.ts` gates on `routeSymptom` only.
+- A-3/A-4: the 4.x rule pass is not evaluated on the page.
+- A-5: the 4.x start-step element is not wired.
+- A-6: the 4.x next check falls back to `checkOpenRows`.
+- A-10: the second application's list is read only through a pinned
+  replay context. Files from the Client record or a capture get the info
+  row only.
+
+**Facts to keep (this session).**
+- Ask Dapty is on by default (`BUILT_IN_ASK_DAPTY`). Every E2E browser
+  answers `https://api.app.apty.ai/**` with a give-up through
+  `routeBuiltInAskDapty` in `tooling/e2e/harness.mjs`. Unit tests that
+  reach the default responder sources must stub the policy with
+  `askDapty: { enabled: false }`, as `responder.test.ts` does.
+- New rule families need a `FAMILY_LAYER` entry in
+  `diagnosis/card-layers.ts`. `LD5-W5-*` / `LD4-*` rule IDs must have their
+  condition string in the WP8/WP9 pack files (`wp8-coverage.test.ts`,
+  `wp9-coverage.test.ts`), so a rule in its own module needs its own
+  family (A-10 uses `CTX4`/`CTX5`).
+- The pre-push hook needs `apps/mcp-bridge` deps:
+  `cd apps/mcp-bridge && pnpm install --ignore-workspace --frozen-lockfile`.
