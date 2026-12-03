@@ -103,6 +103,31 @@ export function startStepOf(
     : { kind: "none", entries: entries.length };
 }
 
+/**
+ * The step a launch with no requested step starts at, by its order and its
+ * place in the steps file (1-based, as the element check numbers steps),
+ * once the start is decided (A-5).
+ */
+export function startStepPart5x(
+  evidence: ClientEvidence,
+  workflow: Rec,
+): { order: number; n: number; step: Rec } | undefined {
+  const file = stepsFileOf(evidence, workflow);
+  if (file?.status !== "ok") return undefined;
+  const steps = records(file.json);
+  const start = startStepOf(steps, evidence.ruleEval);
+  const order =
+    start.kind === "entry"
+      ? start.order
+      : start.kind === "first"
+        ? 1
+        : undefined;
+  if (order === undefined) return undefined;
+  const index = steps.findIndex((s) => orderOf(s) === order);
+  const step = steps[index];
+  return step ? { order, n: index + 1, step } : undefined;
+}
+
 const gate = (
   id: GateResult["id"],
   status: GateResult["status"],

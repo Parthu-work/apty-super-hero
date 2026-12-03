@@ -109,6 +109,7 @@ import {
   stepFileFor,
 } from "./element-not-found.js";
 import { languageName } from "./languages.js";
+import { withStartStepElement5x } from "./launch-element-5x.js";
 import { rootFiles5x } from "./load-5x.js";
 import { loadClientEvidence } from "./loader.js";
 import { loadLogEvidence } from "./log-loader.js";
@@ -619,19 +620,27 @@ export async function runPack(
   const evidence = user
     ? { ...ruled, files: { ...ruled.files, [user.name]: user } }
     : ruled;
-  return fromCdn(
-    diagnoseContentNotVisible(
-      evidence,
-      route.kind,
-      route.query,
-      route.language,
-      {
-        ...(route.symptom ? { symptom: route.symptom } : {}),
-        ...(route.permalink ? { permalink: route.permalink } : {}),
-      },
-    ),
+  const checked = diagnoseContentNotVisible(
     evidence,
+    route.kind,
+    route.query,
+    route.language,
+    {
+      ...(route.symptom ? { symptom: route.symptom } : {}),
+      ...(route.permalink ? { permalink: route.permalink } : {}),
+    },
   );
+  // A-5: "nothing happens" is most often a start-step element the player cannot find.
+  const launched =
+    route.symptom === "S-LAUNCH" && !looks4x(evidence)
+      ? await withStartStepElement5x(
+          checked,
+          evidence,
+          route.query,
+          probeElement,
+        )
+      : checked;
+  return fromCdn(launched, evidence);
 }
 
 function paramsOf(route: CheckRoute) {
