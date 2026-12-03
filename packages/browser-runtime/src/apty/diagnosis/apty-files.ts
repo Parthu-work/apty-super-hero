@@ -7,7 +7,7 @@
  * or with the ID the page shows when that Client answers at all.
  */
 
-import type { AptyContentContext } from "@apty/agent-core";
+import type { AptyContentContext, AptyFileResult } from "@apty/agent-core";
 import { loadSettings } from "../../runtime/effective-settings.js";
 import {
   type CdnResourceSource,
@@ -203,6 +203,10 @@ export function createAptyFiles(readers: AptyFilesReaders) {
   const clientFiles = readers.clientFiles ?? loadClientEvidence;
   const cdnRuns = new Map<string, { at: number; source: CdnResourceSource }>();
   const answering = new Map<string, { until: number; ok: Promise<boolean> }>();
+  /** A-10b: what served the run context's last files, so another application's list is read the same way. */
+  const servedBy = new Map<string, "replay" | CdnResourceSource>();
+  const servedKey = (runContext: unknown) =>
+    `${tabOf(runContext) ?? ""}|${conversationOf(runContext) ?? ""}`;
 
   async function clientRecord(): Promise<"off" | "optional"> {
     return readers.clientRecord
@@ -295,6 +299,7 @@ export function createAptyFiles(readers: AptyFilesReaders) {
   ): Promise<ClientEvidence> {
     const started = Date.now();
     const tab = tabOf(runContext);
+    servedBy.delete(servedKey(runContext));
     const record = await clientRecord();
     const fromClient: ClientEvidence =
       record === "optional"
@@ -346,6 +351,7 @@ export function createAptyFiles(readers: AptyFilesReaders) {
         names,
       ).catch(() => undefined);
       if (fromReplay?.connection.ok) {
+        servedBy.set(servedKey(runContext), "replay");
         return done({
           ...fromReplay,
           fromCdn: true,
@@ -376,6 +382,7 @@ export function createAptyFiles(readers: AptyFilesReaders) {
     if (fromCdn?.connection.ok && !(empty && noRecord(fromCdn, names))) {
       // A source a caller builds may probe with no config.
       const version = (probe?.ok && probe.config?.version) || "5.x";
+      servedBy.set(servedKey(runContext), cdn);
       return done({ ...fromCdn, fromCdn: true, replayVersion: version });
     }
     if (record === "off") {
@@ -394,8 +401,11 @@ export function createAptyFiles(readers: AptyFilesReaders) {
   }
 
   /**
-   * A-10: one list file of another application, read with the case's pinned
-   * context (same host, catalogue path and limits); undefined without one.
+   * A-10, A-10b: one list file of another application, read the way the run
+   * context's last files were (the pinned replay, or the CDN source for the
+   * context the page shows), so with the same host gate, catalogue path,
+   * limits and case cache. Undefined when those files came from the
+   * Client's record or a capture: the Agent read nothing itself.
    */
   async function otherApplicationList(
     runContext: unknown,
@@ -403,15 +413,23 @@ export function createAptyFiles(readers: AptyFilesReaders) {
     environmentId: string,
     file: string,
   ): Promise<unknown> {
-    const pinned = readers.replay?.(runContext);
-    if (!pinned) return undefined;
-    const read = await pinned.source.fetchFile(
-      { ...pinned.context, applicationId, environmentId },
-      file,
-      {},
-      { fresh: false },
-    );
-    return read.ok ? read.json : undefined;
+    const served = servedBy.get(servedKey(runContext));
+    const ids = { applicationId, environmentId };
+    let read: AptyFileResult | undefined;
+    if (served === "replay") {
+      const pinned = readers.replay?.(runContext);
+      read = pinned
+        ? await pinned.source.fetchFile(
+            { ...pinned.context, ...ids },
+            file,
+            {},
+            { fresh: false },
+          )
+        : undefined;
+    } else if (served) {
+      read = await served.fetchForApplication(ids, file);
+    }
+    return read?.ok ? read.json : undefined;
   }
 
   return { cdnFor, clientIdFor, clientRecord, files, otherApplicationList };

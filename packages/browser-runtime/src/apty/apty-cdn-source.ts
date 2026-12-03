@@ -25,7 +25,7 @@
  * redaction as the Client's record.
  */
 
-import type { AptyFileResult } from "@apty/agent-core";
+import type { AptyContentContext, AptyFileResult } from "@apty/agent-core";
 import type { ResourceSource } from "./diagnosis/loader.js";
 import type {
   AptyPage,
@@ -52,6 +52,15 @@ export interface CdnResourceSource extends ResourceSource {
   /** Apty as the page showed it, or why it was not found. */
   probe(): Promise<AptyPageProbe>;
   storedChat(): Promise<StoredChatState>;
+  /**
+   * A-10b: one file of another application in the same tenant, read through
+   * the same replay (host gate, catalogue path, limits, case cache) with the
+   * context this source resolved; undefined when it resolved none.
+   */
+  fetchForApplication(
+    ids: { applicationId: string; environmentId: string },
+    file: string,
+  ): Promise<AptyFileResult | undefined>;
 }
 
 /** Content files read from the tenant's and the application's folder; the rest are per environment (`cdn-path.builder.ts`). */
@@ -145,6 +154,7 @@ export function createCdnResourceSource({
         bodies: Map<string, AptyResourceBody>;
         probe: AptyPageProbe;
         storedChat: StoredChatState;
+        context: AptyContentContext | undefined;
       }>
     | undefined;
 
@@ -166,6 +176,7 @@ export function createCdnResourceSource({
         bodies,
         probe,
         storedChat: noChat,
+        context: undefined,
       };
     }
     const resolved = await replay.resolveContext();
@@ -184,6 +195,7 @@ export function createCdnResourceSource({
         // Apty is on the page even when its files cannot be read.
         probe,
         storedChat: noChat,
+        context: undefined,
       };
     }
     const { context } = resolved;
@@ -247,6 +259,7 @@ export function createCdnResourceSource({
       bodies,
       probe,
       storedChat,
+      context,
     };
   }
 
@@ -272,6 +285,12 @@ export function createCdnResourceSource({
     },
     async storedChat() {
       return (await loaded()).storedChat;
+    },
+    async fetchForApplication(ids, file) {
+      const { context } = await loaded();
+      return context
+        ? replay.fetchFile({ ...context, ...ids }, file, {}, { fresh: false })
+        : undefined;
     },
   };
 }

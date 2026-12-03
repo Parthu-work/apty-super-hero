@@ -68,6 +68,7 @@ function cdnWith(json: unknown): CdnResourceSource {
     }),
     probe: async () => ({ ok: false, reason: "no-apty" }),
     storedChat: async () => "not-requested",
+    fetchForApplication: async () => undefined,
   };
 }
 
@@ -520,7 +521,7 @@ describe("the release a pinned replay context carries (WP2 review)", () => {
   });
 });
 
-describe("another application's list (A-10)", () => {
+describe("another application's list (A-10, A-10b)", () => {
   const context = {
     version: "5.x" as const,
     contentURL: "https://content.apty.ai",
@@ -529,18 +530,19 @@ describe("another application's list (A-10)", () => {
     environmentId: "0e000000-0000-7000-8000-000000000002",
     idsFrom: { tenant: "page" as const, environment: "url-match" as const },
   };
+  const listed = (json: unknown) => ({
+    ok: true as const,
+    file: "workflow.json",
+    path: "x/workflow.json",
+    httpStatus: 200,
+    text: "[]",
+    json,
+    fetchedAt: 1,
+    fromCache: false,
+  });
 
   it("reads it through the case's pinned replay with the other application's IDs", async () => {
-    const fetchFile = vi.fn(async () => ({
-      ok: true as const,
-      file: "workflow.json",
-      path: "x/workflow.json",
-      httpStatus: 200,
-      text: "[]",
-      json: [{ name: "Take a tour" }],
-      fetchedAt: 1,
-      fromCache: false,
-    }));
+    const fetchFile = vi.fn(async () => listed([{ name: "Take a tour" }]));
     const source = {
       resolveContext: vi.fn(),
       listFiles: vi.fn(() => []),
@@ -551,6 +553,8 @@ describe("another application's list (A-10)", () => {
       clientFiles: async () => silent,
       replay: () => ({ source, context }),
     });
+    await apty.files({ tabId: 1 }, undefined, ["workflow.json"]);
+    fetchFile.mockClear();
     expect(
       await apty.otherApplicationList(
         { tabId: 1 },
@@ -559,6 +563,7 @@ describe("another application's list (A-10)", () => {
         "workflow.json",
       ),
     ).toEqual([{ name: "Take a tour" }]);
+    expect(fetchFile).toHaveBeenCalledTimes(1);
     expect(fetchFile).toHaveBeenCalledWith(
       { ...context, applicationId: "app-y", environmentId: "env-y" },
       "workflow.json",
@@ -567,11 +572,46 @@ describe("another application's list (A-10)", () => {
     );
   });
 
-  it("is undefined with no pinned case, or when the file is not read", async () => {
-    const none = createAptyFiles({ clientFiles: async () => silent });
+  it("reads it through the CDN source the files came from when the case is not pinned (A-10b)", async () => {
+    const fetchForApplication = vi.fn(async () =>
+      listed([{ name: "Take a tour" }]),
+    );
+    const cdn = vi.fn(() => ({
+      ...cdnWith([{ name: "Other" }]),
+      fetchForApplication,
+    }));
+    const apty = createAptyFiles({ clientFiles: async () => silent, cdn });
+    await apty.files({ tabId: 1 }, undefined, ["workflow.json"]);
     expect(
-      await none.otherApplicationList({ tabId: 1 }, "a", "e", "workflow.json"),
+      await apty.otherApplicationList(
+        { tabId: 1 },
+        "app-y",
+        "env-y",
+        "workflow.json",
+      ),
+    ).toEqual([{ name: "Take a tour" }]);
+    expect(fetchForApplication).toHaveBeenCalledTimes(1);
+    expect(fetchForApplication).toHaveBeenCalledWith(
+      { applicationId: "app-y", environmentId: "env-y" },
+      "workflow.json",
+    );
+  });
+
+  it("reads nothing when the files came from the Client's record, or none were read", async () => {
+    const fetchForApplication = vi.fn(async () => listed([]));
+    const cdn = vi.fn(() => ({ ...cdnWith([]), fetchForApplication }));
+    const apty = createAptyFiles({ clientFiles: async () => answered, cdn });
+    expect(
+      await apty.otherApplicationList({ tabId: 1 }, "a", "e", "workflow.json"),
     ).toBeUndefined();
+    await apty.files({ tabId: 1 }, "ext", ["workflow.json"]);
+    expect(
+      await apty.otherApplicationList({ tabId: 1 }, "a", "e", "workflow.json"),
+    ).toBeUndefined();
+    expect(fetchForApplication).not.toHaveBeenCalled();
+  });
+
+  it("is undefined when the file is not read", async () => {
     const failing = createAptyFiles({
       clientFiles: async () => silent,
       replay: () => ({
@@ -589,6 +629,7 @@ describe("another application's list (A-10)", () => {
         context,
       }),
     });
+    await failing.files({ tabId: 1 }, undefined, ["workflow.json"]);
     expect(
       await failing.otherApplicationList(
         { tabId: 1 },

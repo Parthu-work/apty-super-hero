@@ -442,3 +442,58 @@ describe("createCdnResourceSource and a 4.x player (WP3)", () => {
     });
   });
 });
+
+describe("another application's list through the CDN source (A-10b)", () => {
+  const APP_Y = "0b000000-0000-7000-8000-00000000000b";
+  const ENV_Y = "0e000000-0000-7000-8000-00000000000b";
+
+  it("reads it for the page's tenant and host with the other IDs, once per case", async () => {
+    const { fetchImpl, requested } = cdn(
+      ENV_FILES({
+        [`${T}/app-${APP_Y}/env-${ENV_Y}/workflow.json`]: [
+          { id: "y1", sourceId: "y1", name: "Take a tour" },
+        ],
+      }),
+    );
+    const source = cdnSource({
+      page: page(),
+      files: ["workflow.json"],
+      fetchImpl,
+    });
+    await source.listResources();
+    const ids = { applicationId: APP_Y, environmentId: ENV_Y };
+    const read = await source.fetchForApplication(ids, "workflow.json");
+    await source.fetchForApplication(ids, "workflow.json");
+    expect(read).toMatchObject({
+      ok: true,
+      json: [{ id: "y1", sourceId: "y1", name: "Take a tour" }],
+    });
+    expect(requested.filter((u) => u.includes(`app-${APP_Y}`))).toEqual([
+      `${T}/app-${APP_Y}/env-${ENV_Y}/workflow.json`,
+    ]);
+  });
+
+  it("refuses a file outside the catalogue, and reads nothing when the page shows no context", async () => {
+    const { fetchImpl, requested } = cdn(ENV_FILES());
+    const source = cdnSource({
+      page: page(),
+      files: ["workflow.json"],
+      fetchImpl,
+    });
+    const ids = { applicationId: APP, environmentId: ENV };
+    expect(await source.fetchForApplication(ids, "secret.json")).toMatchObject({
+      ok: false,
+      failure: "unknown_file",
+    });
+    const before = requested.length;
+    const none = cdnSource({
+      page: page({ ok: false, reason: "no-apty" }),
+      files: ["workflow.json"],
+      fetchImpl,
+    });
+    expect(
+      await none.fetchForApplication(ids, "workflow.json"),
+    ).toBeUndefined();
+    expect(requested.length).toBe(before);
+  });
+});

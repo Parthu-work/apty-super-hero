@@ -1215,6 +1215,7 @@ Phase 1 completion (A-2, the owner's title rule):
 | `browser-runtime/src/apty/diagnosis/responder.test.ts` (the managed-storage stub; "streams the context row…") | **Setup (D-KB-DEFAULT, A-9):** the stub policy sets `askDapty: { enabled: false }` so no unit test reaches the built-in host (checked: none does). **Migrated:** the row that read "not set up (no KB tenant)" now reads "Ask Dapty: turned off by your organization's policy" |
 | `apps/browser-extension/src/entrypoints/options/apty-sections.test.tsx` (Ask Dapty status) | **Migrated (D-KB-DEFAULT, A-9):** no policy reads "Ask Dapty: built-in KB" (was "not set (no KB tenant); no call is made."); a set policy reads "Ask Dapty: set by policy" (was "KB tenant set"). A new test covers "off" |
 | `tooling/e2e/ask-dapty.e2e.test.mjs` ("makes no call…") and `tooling/e2e/harness.mjs` | **Setup (D-KB-DEFAULT, A-9):** the "Ask Dapty unset" run now sets an explicit policy `askDapty: { enabled: false }`, and its row reads "Ask Dapty: turned off by your organization's policy" (was "not set up (no KB tenant)"); it also asserts the built-in host got nothing. Every browser answers `https://api.app.apty.ai` with a give-up through `context.route`, so no E2E reaches the real ai-service. New test: no `askDapty` in the policy asks the built-in KB once with the built-in tenant, application and environment |
+| `browser-runtime/src/apty/diagnosis/apty-files.test.ts` ("another application's list", added in A-10) | **Setup (A-10b):** the second application's list is read the way the run context's last files were, so the pinned test now reads the case's files first. The A-10 test "is undefined with no pinned case, or when the file is not read" became two: "reads nothing when the files came from the Client's record, or none were read" and "is undefined when the file is not read". The fake CDN source gets `fetchForApplication`. A new test covers the unpinned CDN case |
 | `tooling/e2e/visibility-check.e2e.test.mjs` ("reads a workflow's steps from its own file…") | **Migrated (A-2):** "workflow 'Take a tour' step 3 fails" is an S-STEP case, so the card is titled "Why “Take a tour” may be stuck or end early" instead of "Why Apty may not find the element of “Take a tour”". The rows and the step assertion are unchanged |
 
 ## 7. Partial, and why
@@ -1687,9 +1688,10 @@ first application's list) counted in the request assertions.
 - A-3/A-4: the 4.x rule pass is not evaluated on the page.
 - A-5: the 4.x start-step element is not wired.
 - A-6: the 4.x next check falls back to `checkOpenRows`.
-- A-10: the second application's list is read only through a pinned
-  replay context. Files from the Client record or a capture get the info
-  row only.
+- A-10 (A-10b): the second application's list is read through the source
+  the case's files came from (pinned replay or the probed CDN source).
+  Files from the Client record or a capture get the info row only, by
+  design.
 
 **Facts to keep (this session).**
 - Ask Dapty is on by default (`BUILT_IN_ASK_DAPTY`). Every E2E browser
