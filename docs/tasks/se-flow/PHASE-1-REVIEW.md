@@ -1122,6 +1122,19 @@ the verdict stayed `candidates`). With it, 16/16. E2E `visibility-check`
 "A-6: the 4.x next check names the row left open…" (4.x tenant, no
 segment, a steps file for the flow) shows the visibility-rule advice.
 
+### A-3/A-4 for 4.x: each rule's inputs, decided without running anything
+
+With `flow-4x.ts` and `case-4x.ts` stashed, 4 tests fail: `flow-4x.test.ts`
+"A-3/A-4 (4.x): the visibility rule's inputs…", "…the auto-trigger rule's
+inputs…", "…a decision point's rule names its inputs" (no inputs sentence)
+and `case-4x.test.ts` "A-4 (4.x): the page request adds the flow's
+rules'…" (no `rule:` probes). With them, 38/38. On a rebuilt `dist-e2e`,
+E2E `se-flow-4x` "A-3/A-4: the auto-trigger rule's constant script and
+XPath element are decided as its inputs" fails on the old code and passes
+on the new. The rule's truth stays "?" (D6.7: `ruleEvaluator` is closed);
+a 4.x rule's context pool has no URL input
+(`rules-engine.types.ts:93-100@bbb4cbc`).
+
 ## 4. Owner decisions as answered (2026-11-28)
 
 Every default in master §5 and AUDIT-CORRECTIONS §E, with:
@@ -1796,10 +1809,10 @@ kit) follows it, then D-3 part 3 (all three IDs given, the owner's
 2026-12-03 decisions), then A-5 for 4.x, then D-2 items 1-3 (one host
 gate, limits and abort on close, page readers and storage; see "D-2
 (WP14)" below). D-2 items 4 (docs, `cd10760`) and 5 (knip, `4746f5c`) follow, then
-D-4 (`docs/STATUS.md`). The A-1 partial is closed (the commit after
-`adb773d`). The A-6 partial is closed too. **Exact next step: the remaining Block A
-partial**, A-3/A-4 (evaluate the 4.x rule pass with the
-existing probes); then Block B to 218/218, Block C (ST5-07), D-1
+D-4 (`docs/STATUS.md`). The Block A partials are closed: A-1 `39d95ad`, A-6 `73feeb5`,
+A-3/A-4 for 4.x (the commit after it). **Exact next step: Block B**,
+starting with B-first (C-16, C-14, C-15, D-15, D-32 to D-35); then Block B
+to 218/218, Block C (ST5-07), D-1
 (WP13) and Block E, in the owner's 2026-12-03 order.
 
 **Earlier next step (done for 5.x): D-3 (WP15) with a case for every Block A item, then the
@@ -1811,7 +1824,9 @@ first application's list) counted in the request assertions.
 **Partials carried from Block A (from the REPORTs):**
 - A-1: closed. `send-gate.ts` uses `routesToCheck`, the router's union
   fallback (see §3 "A-1 partial").
-- A-3/A-4: the 4.x rule pass is not evaluated on the page.
+- A-3/A-4: closed for 4.x. Each rule's inputs are decided where they can
+  be (constant scripts, top-frame XPath elements; CSS likely); the rule's
+  truth stays "?" under D6.7 (see §3 "A-3/A-4 for 4.x").
 - A-5: the 4.x start-step element is checked since A-5 4.x (below).
 - A-6: closed. The 4.x content check picks its next check from the open
   rows by rule ID (C4X-06 play the workflow, C4X-04 test as a member,

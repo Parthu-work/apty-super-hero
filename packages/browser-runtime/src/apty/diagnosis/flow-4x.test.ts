@@ -63,6 +63,73 @@ const sales = (
     ? { known: true, value: "sales" }
     : { known: false, why: "unread" };
 
+/** A-3/A-4: rule 77 with every kind of input the player resolves. */
+const RULE_77_POOL = {
+  customScriptPool: {
+    a: { script: "return true", metaData: { customScriptResult: false } },
+    b: { script: "return window.FIXTURE_flag", metaData: {} },
+  },
+  elementPool: {
+    save: {
+      elementIdentificationType: 4,
+      XPath: "//button[@id='save']",
+      label: { text: "FIXTURE Save", type: 1 },
+    },
+    cancel: {
+      elementIdentificationType: 3,
+      CSS: "#cancel",
+      label: { text: "FIXTURE Cancel", type: 1 },
+    },
+    picked: { label: { text: "FIXTURE Picked", type: 1 } },
+    framed: {
+      elementIdentificationType: 4,
+      XPath: "//a",
+      IFramePath: "frame-1",
+      label: { text: "FIXTURE Framed", type: 1 },
+    },
+  },
+  windowPool: { "FIXTURE.role": "FIXTURE.role" },
+  timeOutPool: [30],
+};
+const withRule77Pool = (f: Files) => {
+  f["rules.json"] = [
+    {
+      id: 77,
+      name: "FIXTURE sales role",
+      rule: {},
+      ruleContextPool: RULE_77_POOL,
+      executeOn: "pageLoad",
+      attachedTools: [],
+    },
+  ];
+};
+const RULE_77_PAGE: PageFacts4x = {
+  ...basePage,
+  elements: { "rule:77:save": "absent", "rule:77:cancel": "present" },
+};
+
+function expectRule77Inputs(reason: string | undefined) {
+  expect(reason).toContain(
+    "a custom script always returns true (decided by reading the script)",
+  );
+  expect(reason).toContain(
+    'element "FIXTURE Save" (XPath) is not on this page',
+  );
+  expect(reason).toContain(
+    'element "FIXTURE Cancel" (CSS, the page\'s own lookup; likely) is on the page and visible',
+  );
+  expect(reason).toContain("a custom script (code the Agent does not run)");
+  expect(reason).toContain(
+    'element "FIXTURE Picked" (found by element selection',
+  );
+  expect(reason).toContain('element "FIXTURE Framed" (in a frame');
+  expect(reason).toContain("window variable FIXTURE.role");
+  expect(reason).toContain("an inactivity timer");
+  // A8: a script's text never reaches a row.
+  expect(reason).not.toContain("return true");
+  expect(reason).not.toContain("FIXTURE_flag");
+}
+
 describe("4.x flow groups: the list (WP9)", () => {
   it("F4-01: a flow not in flow.json fails; a found one passes; several ask which", () => {
     expect(row(run("Nope", ["S-LIST"]), "FL4-F4-01")?.status).toBe("fail");
@@ -212,6 +279,23 @@ describe("4.x flow groups: the list (WP9)", () => {
     );
     expect(row(run("Create a lead", ["S-LIST"]), "FL4-F4-06")).toBeUndefined();
   });
+
+  it("A-3/A-4 (4.x): the visibility rule's inputs are decided without running anything; its truth stays the player's (D6.7)", () => {
+    const out = run("Log a call", ["S-LIST"], withRule77Pool, RULE_77_PAGE);
+    expect(row(out, "FL4-F4-06")?.status).toBe("unknown");
+    expectRule77Inputs(row(out, "FL4-F4-06")?.reason);
+    const injected = run("Log a call", ["S-LIST"], withRule77Pool, {
+      ...RULE_77_PAGE,
+      mode: "injected",
+    });
+    expect(row(injected, "FL4-F4-06")?.reason).toContain(
+      "a custom script always returns true",
+    );
+    // No pool, no inputs sentence.
+    expect(
+      row(run("Log a call", ["S-LIST"]), "FL4-F4-06")?.reason,
+    ).not.toContain("Its inputs");
+  });
 });
 
 const TRIGGER = (rule: number, frequency?: string, extra: Rec = {}) => ({
@@ -268,6 +352,20 @@ describe("4.x flow groups: auto-trigger and its history (WP9)", () => {
       f["rules.json"] = [];
     });
     expect(row(missing, "AT4-F4-20")?.status).toBe("fail");
+  });
+
+  it("A-3/A-4 (4.x): the auto-trigger rule's inputs are named on its row", () => {
+    const out = run(
+      "Create a lead",
+      ["S-AUTO"],
+      (f) => {
+        withTrigger("Once")(f);
+        withRule77Pool(f);
+      },
+      RULE_77_PAGE,
+    );
+    expect(row(out, "AT4-F4-20")?.status).toBe("unknown");
+    expectRule77Inputs(row(out, "AT4-F4-20")?.reason);
   });
 
   it("F4-21 / F4-68: a stored trigger means never again, daily included; no record passes", () => {
@@ -707,6 +805,26 @@ describe("4.x flow groups: launch and steps (WP9)", () => {
     expect(
       row(run("Create a lead", ["S-STEP"], decision(77, 1, 3)), "FL4-F4-75"),
     ).toBeUndefined();
+  });
+
+  it("A-3/A-4 (4.x): a decision point's rule names its inputs", () => {
+    const out = run(
+      "Create a lead",
+      ["S-STEP"],
+      (f) => {
+        withRule77Pool(f);
+        f["flow-18515.json"] = STEPS([
+          {
+            isDecisionPoint: true,
+            attachedRule: { id: 77 },
+            decisionPoint: { actions: [{ bounceToStep: { stepId: 2 } }] },
+          },
+        ]);
+      },
+      RULE_77_PAGE,
+    );
+    expect(row(out, "FL4-F4-74")?.status).toBe("unknown");
+    expectRule77Inputs(row(out, "FL4-F4-74")?.reason);
   });
 
   it("R4-01 / R4-02 / F4-73: milestone frames come from form.json", () => {

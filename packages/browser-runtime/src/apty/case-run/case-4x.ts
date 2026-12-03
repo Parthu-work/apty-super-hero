@@ -18,6 +18,7 @@ import {
   text,
 } from "../diagnosis/pack-kit.js";
 import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
+import { ruleProbes4x } from "../diagnosis/rule-inputs-4x.js";
 import type { ClientEvidence } from "../diagnosis/types.js";
 import type { Page4xRead, Page4xRequest } from "../probes/page-4x.js";
 import { scripts4x } from "../scripts/scripts-group.js";
@@ -39,7 +40,32 @@ export function flowIdOf(
   return matches.length === 1 ? String((matches[0] as Rec).id) : undefined;
 }
 
-/** What to ask the page: app-data's base tag and each CSS or XPath step. */
+/** The rules the flow names: its own, its auto-triggers' and its decision points'. */
+function rulesOfFlow(
+  evidence: ClientEvidence,
+  flowId: string,
+  steps: Rec[],
+): Rec[] {
+  const flow = records(jsonOf(evidence, "flow.json")).find(
+    (f) => String(f.id) === flowId,
+  );
+  const ruleIdOf = (r: Rec | undefined) =>
+    (r?.attachedRule as Rec | undefined)?.id;
+  const ids = new Set(
+    [
+      ruleIdOf(flow),
+      ...records(flow?.stepsAttachedRules).map(ruleIdOf),
+      ...steps.map(ruleIdOf),
+    ]
+      .filter((id) => id != null)
+      .map(String),
+  );
+  return records(jsonOf(evidence, "rules.json")).filter((r) =>
+    ids.has(String(r.id)),
+  );
+}
+
+/** What to ask the page: app-data's base tag, each CSS or XPath step and each rule element (A-4). */
 export function page4xRequest(
   evidence: ClientEvidence,
   flowId: string | undefined,
@@ -54,14 +80,24 @@ export function page4xRequest(
   const steps = flowId ? records(jsonOf(evidence, flowStepsFile(flowId))) : [];
   return {
     ...(baseTag ? { baseTag } : {}),
-    steps: steps.flatMap((step) => {
-      const type = Number(step.elementIdentificationType);
-      const selector =
-        type === 3 ? text(step.CSS) : type === 4 ? text(step.XPath) : undefined;
-      return selector && (type === 3 || type === 4)
-        ? [{ id: String(step.id), type, selector }]
-        : [];
-    }),
+    steps: steps
+      .flatMap((step): Page4xRequest["steps"] => {
+        const type = Number(step.elementIdentificationType);
+        const selector =
+          type === 3
+            ? text(step.CSS)
+            : type === 4
+              ? text(step.XPath)
+              : undefined;
+        return selector && (type === 3 || type === 4)
+          ? [{ id: String(step.id), type, selector }]
+          : [];
+      })
+      .concat(
+        flowId
+          ? rulesOfFlow(evidence, flowId, steps).flatMap(ruleProbes4x)
+          : [],
+      ),
   };
 }
 

@@ -122,4 +122,39 @@ describe("the 4.x case run (WP10)", () => {
     const flows = (evidence.files["flow.json"]?.json ?? []) as Rec[];
     expect(flows.length).toBeGreaterThan(0);
   });
+
+  it("A-4 (4.x): the page request adds the flow's rules' top-frame CSS and XPath elements", () => {
+    const withRule = capture("content-4x");
+    (withRule["flow.json"] as Rec[])[0] = {
+      ...(withRule["flow.json"] as Rec[])[0],
+      attachedRule: { id: 77 },
+    };
+    withRule["rules.json"] = [
+      {
+        id: 77,
+        ruleContextPool: {
+          elementPool: {
+            x: { elementIdentificationType: 4, XPath: "//h1" },
+            c: { elementIdentificationType: 3, CSS: "#c" },
+            f: { elementIdentificationType: 4, XPath: "//a", IFramePath: "f" },
+            p: { elementIdentificationType: 1 },
+          },
+        },
+      },
+      {
+        id: 78,
+        ruleContextPool: {
+          elementPool: { y: { elementIdentificationType: 4, XPath: "//p" } },
+        },
+      },
+    ];
+    expect(
+      page4xRequest(evidenceFrom(withRule), "18515").steps.filter((s) =>
+        s.id.startsWith("rule:"),
+      ),
+    ).toEqual([
+      { id: "rule:77:x", type: 4, selector: "//h1" },
+      { id: "rule:77:c", type: 3, selector: "#c" },
+    ]);
+  });
 });

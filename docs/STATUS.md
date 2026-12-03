@@ -338,7 +338,7 @@ D-17 to D-27, D-29 to D-35, D-37 to D-39, and 15 SCR rows).
 | WP2 Version adapters, probes, player-version reader (WP17 C-1) | Done | `7364feb`, `88d2bf3`, `7eb4589`, `5a727fe` | The 5.x release in Extension mode is asked through `resolve_apty_context playerVersion` when the widget check needs it; the dev-mode read is C-16 (Block B). Probes read the top frame only (A12 "every frame") |
 | WP3 Remove the Client dependency | Done | `90aee68` | No code path contacts the Apty Client unless the policy's `aptyClientRecord` is `optional` |
 | WP4 Schema-drop mirrors (workflow files) | Done | `a9cf994` | Inner shapes (a step's element, CTAs, screenshot) are not mirrored (PHASE-1-REVIEW §7) |
-| WP5 Rule and segment evaluation, world parity | Done | `29f23c6`, `fbd9737`; A-3 `9957859`, A-4 `55cc994` | **Partial (A-3/A-4):** the 4.x rule pass is not evaluated on the page; its rows say "?" with the deciding value. Constant custom scripts are decided by reading them (A-3); element conditions use the selector probe on 5.x (A-4) |
+| WP5 Rule and segment evaluation, world parity | Done | `29f23c6`, `fbd9737`; A-3 `9957859`, A-4 `55cc994`; A-3/A-4 for 4.x (each rule's inputs decided) | 4.x rule truth is the closed `ruleEvaluator`'s (AUDIT D6.7), so the visibility, auto-trigger and decision rule rows stay "?" and name each input: constant custom scripts and top-frame XPath elements decided, CSS elements likely (D6.3), framed and picked elements, window variables (D6.8, SCR-09) and inactivity timers open. A 4.x rule has no URL input (`rules-engine.types.ts:93-100@bbb4cbc`) |
 | WP6 Symptom router and intake (workflow symptoms) | Done | `975dcd9`, `ba15953`, `1b0b619`; A-1 `e5733df`, A-1b `a79c4bc`, A-2 `5b6c1c7`; A-1 send gate (union fallback, no key needed) | Dev-mode User ID read is C-16 (Block B) |
 | WP7 Live checklist | Done | `5f7c010`, `9089f78` | — (the case's abort reaches every fetch and Ask Dapty since WP14) |
 | WP8 5.x workflow check groups | Done | `841c49a`, `dbda972`, `64da9aa`, `a52f986`, `be59857`, `cfe28d8`, `d605d57`, `8cc1199`, `5283a23`, `5853aad`; A-5 `49a3747` | 5.x C-6, C-7, C-10, C-17, C-18 (Block B-3); ST5-07 container score (Block C) |
@@ -354,7 +354,7 @@ D-17 to D-27, D-29 to D-35, D-37 to D-39, and 15 SCR rows).
 
 **Phase 1 completion (2026-12-03, owner's plan):** Block A done (A-1 to
 A-10, A-1b, A-10b, A-5 for 4.x); D-3 (WP15) parts 1 to 3 done; D-2 (WP14)
-done. Next: the Block A partial above (A-3/A-4; A-1 and A-6 closed), Block B to
+done. Block A partials closed (A-1, A-6, A-3/A-4 for 4.x). Next: Block B to
 218/218, Block C (ST5-07), D-1 (WP13), then Block E (hand-over: full E2E
 and preflight, the real-tenant smoke run, the owner's hand-test script).
 

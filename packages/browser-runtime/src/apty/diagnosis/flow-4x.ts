@@ -38,6 +38,7 @@ import {
   permalinkOf,
   resumedRun,
 } from "./page-facts-4x.js";
+import { inputsSentence, ruleInputs4x } from "./rule-inputs-4x.js";
 import type { LoadedFile, RuleId } from "./types.js";
 import { flagOn } from "./widget-not-visible-4x.js";
 
@@ -66,6 +67,10 @@ const rulesOf = (input: Flow4xInput): Rec[] | undefined => {
     ? records(file.json)
     : undefined;
 };
+
+/** A-3/A-4: the rule's inputs the Agent decided and those left open, for a row's reason. */
+const inputsOf = (ctx: Ctx, rule: Rec | undefined) =>
+  rule ? inputsSentence(ruleInputs4x(rule, ctx.input.page)) : "";
 
 const unreadable = (file: LoadedFile, sso: boolean) =>
   sso && file.status !== "ok"
@@ -493,7 +498,7 @@ function visibilityFinding(ctx: Ctx): Finding | undefined {
     label: `Rule ${text(rule?.name) ?? ruleId} decides whether "${ctx.name}" is listed`,
     status: "unknown",
     candidate: true,
-    reason: `The visibility rule ${text(rule?.name) ?? ruleId}${action ? ` (action ${action})` : ""} is run by the player's rule engine; ${action === "Hide" ? "if it is true" : "if it is false"}, the flow is left out of the list.`,
+    reason: `The visibility rule ${text(rule?.name) ?? ruleId}${action ? ` (action ${action})` : ""} is run by the player's rule engine; ${action === "Hide" ? "if it is true" : "if it is false"}, the flow is left out of the list.${inputsOf(ctx, rule)}`,
     evidence: [`flow.json: attachedRule.id = ${ruleId}`],
   };
 }
@@ -552,7 +557,17 @@ function autoTriggerFindings(ctx: Ctx, steps: Rec[] | undefined): Finding[] {
           label: `Auto-trigger rule ${ruleIds.join(", ")}: decided by the player's rule engine`,
           status: "unknown",
           candidate: true,
-          reason: `"${ctx.name}" auto-starts when rule ${ruleIds.join(", ")} is true on the page; the player's rule engine decides that.`,
+          reason: `"${ctx.name}" auto-starts when rule ${ruleIds.join(", ")} is true on the page; the player's rule engine decides that.${ruleIds
+            .map((id) => {
+              const inputs = inputsOf(
+                ctx,
+                known?.find((r) => String(r.id) === id),
+              );
+              return inputs && ruleIds.length > 1
+                ? ` Rule ${id}:${inputs}`
+                : inputs;
+            })
+            .join("")}`,
           evidence: ruleIds.map((id) => `flow.json: auto-trigger rule ${id}`),
         },
   );
@@ -1276,10 +1291,19 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
           fix: "In 4.x Studio, fix the decision point's rule and branch, publish and reload.",
         });
       } else {
+        const inputs = inputsOf(
+          ctx,
+          known?.find((r) => String(r.id) === String(ruleId)),
+        );
         out.push({
           ...st("F4-74", sid),
           label: `${label(i)}: decision rule decided by the player`,
           status: "unknown",
+          ...(inputs
+            ? {
+                reason: `The player's rule engine decides rule ${String(ruleId)}.${inputs}`,
+              }
+            : {}),
         });
       }
       const timeout =

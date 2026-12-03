@@ -234,6 +234,70 @@ describe("SE flow WP15, 4.x: Block A in the browser", () => {
     clean(run);
   });
 
+  it("A-3/A-4: the auto-trigger rule's constant script and XPath element are decided as its inputs", async () => {
+    const flows = JSON.parse(fixture("flow.json"));
+    flows[0].stepsAttachedRules = [
+      {
+        id: 1,
+        isDecisionStep: false,
+        attachedRule: {
+          id: 77,
+          ruleAction: {
+            type: "AutoTrigger",
+            toolDetails: { toolId: 18515, stepId: 1 },
+            metaData: { action: "Activate", frequency: "Once" },
+          },
+        },
+      },
+    ];
+    content.overrides.set(`${env}/flow.json`, JSON.stringify(flows));
+    content.overrides.set(
+      `${app}/rules.json`,
+      JSON.stringify([
+        {
+          id: 77,
+          name: "FIXTURE sales role",
+          rule: {},
+          executeOn: "pageLoad",
+          ruleContextPool: {
+            customScriptPool: {
+              a: {
+                script: "return true",
+                metaData: { customScriptResult: false },
+              },
+            },
+            elementPool: {
+              h: {
+                elementIdentificationType: 4,
+                XPath: "//h1",
+                label: { text: "FIXTURE heading", type: 1 },
+              },
+            },
+          },
+        },
+      ]),
+    );
+    try {
+      const run = await caseOn("/crm/app.html", {
+        message: "workflow 'Create a lead' doesn't start automatically",
+        title: "Why “Create a lead” may not start by itself",
+      });
+      clean(run);
+      const text = `${run.text}\n${run.notChecked.join("\n")}`;
+      assert.match(
+        text,
+        /a custom script always returns true \(decided by reading the script\)/,
+      );
+      assert.match(
+        text,
+        /element "FIXTURE heading" \(XPath\) is on the page and visible/,
+      );
+      assert.doesNotMatch(text, /return true/, "no script text (A8)");
+    } finally {
+      content.overrides.clear();
+    }
+  });
+
   it("A-10: two applications match; the flow is only in the second one's flow.json", async () => {
     const run = await caseOn("/crm/two.html", {
       message: "My workflow 'Onboard a hire' is not visible in the widget",
