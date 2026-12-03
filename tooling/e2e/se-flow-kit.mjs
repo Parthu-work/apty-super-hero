@@ -1,0 +1,219 @@
+/**
+ * SE flow WP15 (D-3): what the 5.x and 4.x case matrices share. A fake
+ * content host that sends ETags and records each request, a case run on a
+ * page that settles the card, and the checks every case must pass.
+ */
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import {
+  openSidePanel,
+  openVerdictDetails,
+  sendChat,
+  startServer,
+} from "./harness.mjs";
+
+const NOT_FOUND = JSON.stringify({ message: "No data found", status: 404 });
+
+/**
+ * A content host for `routes()` (path to body), with per-path `overrides`
+ * a test swaps in. Answers If-None-Match with 304. `served` keeps every
+ * request: path, method, cookie, token= and whether it was conditional.
+ */
+export async function startContentHost(routes) {
+  const served = [];
+  const overrides = new Map();
+  const host = await startServer((req, res) => {
+    const url = new URL(req.url, "http://x");
+    served.push({
+      path: url.pathname,
+      method: req.method,
+      cookie: req.headers.cookie,
+      token: url.searchParams.has("token")
+        ? url.searchParams.get("token")
+        : undefined,
+      conditional: Boolean(
+        req.headers["if-none-match"] || req.headers["if-modified-since"],
+      ),
+    });
+    const body =
+      overrides.get(url.pathname) ?? routes()[url.pathname] ?? NOT_FOUND;
+    const etag = `"${createHash("sha256").update(body).digest("hex").slice(0, 16)}"`;
+    if (req.headers["if-none-match"] === etag) {
+      res.writeHead(304, { etag });
+      res.end();
+      return;
+    }
+    res.writeHead(200, { "content-type": "application/json", etag });
+    res.end(body);
+  });
+  return { host, served, overrides };
+}
+
+/** Records, from the panel's clock, when the first row and the result card appear. */
+async function watchPanel(panel, resultName) {
+  await panel.evaluate((name) => {
+    const times = {};
+    window.__wp15 = times;
+    const check = () => {
+      const now = performance.now();
+      if (document.querySelector('[data-testid="checklist-progress"] li')) {
+        times.firstRow ??= now;
+      }
+      if (document.querySelector(`[aria-label="${name}"]`)) {
+        times.result ??= now;
+      }
+    };
+    new MutationObserver(check).observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+    });
+  }, resultName);
+}
+
+/**
+ * One case on a page `open()` returns: the settled card and what it cost.
+ * S-AUTO needs the affected user's ID (WP8), which the SE gives in the
+ * intake. With `keep` the page and panel stay open for a follow-up.
+ */
+export async function runCase(
+  { browser, model, served },
+  { open, message, title, userId, keep = false },
+) {
+  const page = await open();
+  const panel = await openSidePanel(browser, model, page);
+  await watchPanel(panel, title);
+  const modelBefore = model.requests.length;
+  const servedBefore = served.length;
+  await sendChat(panel, message);
+  const card = panel.getByRole("region", { name: title });
+  const intake = panel.getByTestId("intake-card");
+  await Promise.race([
+    card.waitFor({ timeout: 45_000 }),
+    intake.waitFor({ timeout: 45_000 }),
+  ]).catch(() => undefined);
+  if (await intake.count()) {
+    const user = intake.getByLabel(/User ID/);
+    if (userId && (await user.count())) await user.fill(userId);
+    await intake.getByRole("button", { name: "Run checks" }).click();
+  }
+  await card.waitFor({ timeout: 45_000 });
+  await card.getByTestId("case-result").waitFor({ timeout: 45_000 });
+  await openVerdictDetails(card);
+  const out = {
+    page,
+    panel,
+    card,
+    requests: served.slice(servedBefore),
+    modelRequests: model.requests.length - modelBefore,
+    times: await panel.evaluate(() => window.__wp15),
+    issues: await card
+      .locator('[data-testid="case-result"] li[data-rule-id]')
+      .evaluateAll((items) =>
+        items.map((li) => li.getAttribute("data-rule-id")),
+      ),
+    text: await card.innerText(),
+    ran: await page.evaluate(() => window.__ran),
+  };
+  if (!keep) {
+    await panel.close();
+    await page.close();
+  }
+  return out;
+}
+
+/**
+ * WP15 items 3, 4, 5, 6, 8 and "no customer code ran", for any case:
+ * GET with no cookie (and the empty token= on 4.x), each path once,
+ * each publish-time file (`contentConfigs`) once, no model request, no URL in the card, no
+ * console error, and the first row before the result.
+ */
+export function assertCleanCase(run, { contentConfigs, token = false }) {
+  assert.ok(run.requests.length > 0, "the Agent read the published files");
+  for (const r of run.requests) {
+    assert.equal(r.method, "GET", r.path);
+    assert.equal(r.cookie, undefined, r.path);
+    if (token) assert.equal(r.token, "", `${r.path} carries an empty token=`);
+  }
+  const paths = run.requests.map((r) => r.path);
+  const repeated = paths.filter((p, i) => paths.indexOf(p) !== i);
+  assert.deepEqual(repeated, [], "each file once per case");
+  for (const config of contentConfigs) {
+    assert.equal(paths.filter((p) => p === config).length, 1, `${config} once`);
+  }
+  assert.equal(run.modelRequests, 0, "no model request on the check path");
+  assert.doesNotMatch(run.text, /https?:\/\//, "no URL in the card");
+  assert.deepEqual(run.panel.consoleErrors, []);
+  assert.equal(run.ran, undefined, "no customer code ran");
+  assert.ok(
+    run.times?.firstRow !== undefined &&
+      run.times.firstRow <= (run.times.result ?? Number.POSITIVE_INFINITY),
+    "the rows show before the result",
+  );
+}
+
+/** A bare how-to on `open()`'s page: answered by the model, no content request. */
+export async function assertBareHowTo({ browser, model, served }, open) {
+  model.script(() => ({ text: "RESULT: how-to answered" }));
+  const page = await open();
+  const panel = await openSidePanel(browser, model, page);
+  const before = served.length;
+  await sendChat(panel, "How do I publish a workflow?");
+  await panel.getByText("RESULT: how-to answered").waitFor({ timeout: 30_000 });
+  assert.equal(served.length, before);
+  assert.deepEqual(panel.consoleErrors, []);
+  await panel.close();
+  await page.close();
+}
+
+/**
+ * A follow-up on a settled case makes no request; after `publish()`, Re-check
+ * asks each published file once, conditionally, and `flipped(text)` holds
+ * on the new card.
+ */
+export async function assertFollowUpAndRecheck(
+  { model, served, overrides, routes },
+  run,
+  { title, listPath, publish, flipped },
+) {
+  model.script(() => ({ text: "RESULT: follow-up answered" }));
+  const before = served.length;
+  await sendChat(run.panel, "How do I fix that?");
+  await run.panel
+    .getByText("RESULT: follow-up answered")
+    .waitFor({ timeout: 30_000 });
+  assert.equal(served.length, before, "no new request for a follow-up");
+
+  publish(overrides);
+  try {
+    const recheckFrom = served.length;
+    const cards = run.panel.getByRole("region", { name: title });
+    await run.card.getByRole("button", { name: "Re-check" }).click();
+    await cards.nth(1).waitFor({ timeout: 45_000 });
+    const second = cards.nth(1);
+    await second.getByTestId("case-result").waitFor({ timeout: 45_000 });
+    await openVerdictDetails(second);
+    const recheck = served.slice(recheckFrom);
+    const paths = recheck.map((r) => r.path);
+    assert.ok(paths.includes(listPath), JSON.stringify(paths));
+    assert.deepEqual(
+      paths.filter((p, i) => paths.indexOf(p) !== i),
+      [],
+      "each file once on Re-check",
+    );
+    // A file the host had nothing for has no validator to send.
+    const published = routes();
+    const unconditional = recheck
+      .filter((r) => !r.path.endsWith("/content-config.json"))
+      .filter((r) => published[r.path] !== undefined && !r.conditional)
+      .map((r) => r.path);
+    assert.deepEqual(unconditional, [], "Re-check asks conditionally");
+    assert.ok(flipped(await second.innerText()), "the row flipped");
+    assert.deepEqual(run.panel.consoleErrors, []);
+  } finally {
+    overrides.clear();
+    await run.panel.close();
+    await run.page.close();
+  }
+}

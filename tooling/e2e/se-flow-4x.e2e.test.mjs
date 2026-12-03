@@ -1,0 +1,250 @@
+/**
+ * SE flow WP15 (Phase 1 completion D-3), 4.x: the four workflow symptoms on
+ * a page where a 4.x Client in Extension mode runs (a fake that injects
+ * window.var.js and serves config.json), with no Client record: the Agent
+ * finds the context from the page and reads the published files itself.
+ * Per case, as in `se-flow-5x`, plus the empty token= on every request.
+ * Then A-10 for 4.x (two applications match; the flow is only in the
+ * second one's flow.json), the bare how-to, a follow-up and Re-check.
+ */
+import assert from "node:assert/strict";
+import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { after, before, describe, it } from "node:test";
+import {
+  launchBrowser,
+  ROOT,
+  startMockModel,
+  startPageServer,
+  tempDir,
+} from "./harness.mjs";
+import { ensurePolicyBuild, setTestPolicy } from "./policy-build.mjs";
+import {
+  assertBareHowTo,
+  assertCleanCase,
+  assertFollowUpAndRecheck,
+  runCase,
+  startContentHost,
+} from "./se-flow-kit.mjs";
+
+const FIXTURES = join(
+  ROOT,
+  "packages/browser-runtime/src/apty/diagnosis/fixtures/content-4x",
+);
+const TENANT = "yA87eWGa";
+const APP = "301";
+const APP_Y = "302";
+const ENV = "1";
+
+const fixture = (name) => readFileSync(join(FIXTURES, name), "utf8");
+const tenant = `/tenant-${TENANT}`;
+const app = `${tenant}/app-${APP}`;
+const env = `${app}/env-${ENV}`;
+const CONTENT_CONFIGS = [
+  `${tenant}/content-config.json`,
+  `${app}/content-config.json`,
+];
+
+let browser;
+let model;
+let site;
+let content;
+let pageOrigin;
+
+function routes() {
+  // A-10: application 301 covers /crm/*, application 302 /crm/two*, so
+  // /crm/two.html matches both and the player takes 301, the first.
+  const appUrls = JSON.parse(fixture("app-urls.json"));
+  appUrls[0].environments["1"].url = `${pageOrigin}/crm/*`;
+  appUrls[1].environments["1"].url = `${pageOrigin}/crm/two*`;
+  return {
+    [`${tenant}/content-config.json`]: JSON.stringify({ latest: 100 }),
+    [`${tenant}/app-urls.json`]: JSON.stringify(appUrls),
+    [`${tenant}/feature-flag.json`]: fixture("feature-flag.json"),
+    [`${app}/content-config.json`]: JSON.stringify({
+      latest: 300,
+      "env-1": { "flow.json": 31 },
+    }),
+    [`${app}/app-data.json`]: fixture("app-data.json"),
+    [`${app}/segments.json`]: fixture("segments.json"),
+    [`${app}/rules.json`]: fixture("rules.json"),
+    [`${env}/flow.json`]: fixture("flow.json"),
+    [`${env}/flow-18515.json`]: fixture("flow-18515.json"),
+    [`${tenant}/app-${APP_Y}/env-1/flow.json`]: JSON.stringify([
+      { id: 19001, name: { 1: "Onboard a hire" }, hideInWidget: false },
+    ]),
+  };
+}
+
+function fakeClient(contentURL) {
+  const dir = join(tempDir("apty-e2e-se-flow-4x-"), "client");
+  cpSync(join(ROOT, "tooling/e2e/fixtures/fake-4x-extension-client"), dir, {
+    recursive: true,
+  });
+  writeFileSync(
+    join(dir, "config.json"),
+    JSON.stringify({
+      contentURL,
+      tenantKey: TENANT,
+      regExpUrlFlag: false,
+      isSelfHosted: false,
+      apiKey: "never-read-by-the-agent",
+    }),
+  );
+  return dir;
+}
+
+before(async () => {
+  model = await startMockModel();
+  site = await startPageServer({
+    "/crm/app.html": "<title>CRM</title><h1>Accounts</h1>",
+    "/crm/two.html": "<title>CRM</title><h1>Hires</h1>",
+  });
+  pageOrigin = site.origin.replace("127.0.0.1", "localhost");
+  content = await startContentHost(routes);
+  browser = await launchBrowser({
+    extensionDir: ensurePolicyBuild(),
+    extraExtensions: [fakeClient(content.host.origin)],
+  });
+  await setTestPolicy(browser, { aptyContentOrigins: [content.host.origin] });
+});
+
+after(async () => {
+  await browser?.close();
+  model?.close();
+  site?.close();
+  content?.host.close();
+});
+
+/** The fake Client injects only on localhost pages. */
+const opener = (path) => async () => {
+  const page = await browser.context.newPage();
+  await page.goto(`${pageOrigin}${path}`);
+  await page.waitForFunction(() =>
+    Array.from(document.scripts).some((s) => s.src.endsWith("/window.var.js")),
+  );
+  return page;
+};
+
+const harness = () => ({
+  browser,
+  model,
+  served: content.served,
+  overrides: content.overrides,
+  routes,
+});
+const clean = (run) =>
+  assertCleanCase(run, { contentConfigs: CONTENT_CONFIGS, token: true });
+const caseOn = (path, options) =>
+  runCase(harness(), { open: opener(path), userId: "user-0001", ...options });
+
+describe("SE flow WP15, 4.x: the four workflow symptoms", () => {
+  it("S-LIST: a flow hidden from the widget", async () => {
+    const run = await caseOn("/crm/app.html", {
+      message: "My workflow 'Close a deal' is not visible in the widget",
+      title: "Why “Close a deal” may not be visible",
+    });
+    clean(run);
+    assert.match(run.text, /hideInWidget = true/);
+  });
+
+  it("S-LAUNCH: a flow that does not open", async () => {
+    const run = await caseOn("/crm/app.html", {
+      message: "the 'Create a lead' workflow doesn't open when I click it",
+      title: "Why “Create a lead” may not open",
+    });
+    clean(run);
+  });
+
+  it("S-AUTO: a flow that does not start by itself", async () => {
+    const run = await caseOn("/crm/app.html", {
+      message: "workflow 'Create a lead' doesn't start automatically",
+      title: "Why “Create a lead” may not start by itself",
+    });
+    clean(run);
+  });
+
+  it("S-STEP: a step that is stuck", async () => {
+    const run = await caseOn("/crm/app.html", {
+      message: "workflow 'Create a lead' step 1 is stuck",
+      title: "Why “Create a lead” may be stuck or end early",
+    });
+    clean(run);
+  });
+});
+
+describe("SE flow WP15, 4.x: Block A in the browser", () => {
+  it("A-1: a name with no kind word runs the case for both launch symptoms", async () => {
+    const run = await caseOn("/crm/app.html", {
+      message: "Create a lead is not working",
+      title: "Why “Create a lead” may not open or start by itself",
+    });
+    clean(run);
+  });
+
+  it("A-10: two applications match; the flow is only in the second one's flow.json", async () => {
+    const run = await caseOn("/crm/two.html", {
+      message: "My workflow 'Onboard a hire' is not visible in the widget",
+      title: "Why “Onboard a hire” may not be visible",
+    });
+    clean(run);
+    assert.ok(run.issues.includes("CTX4-P4-06"), run.issues.join());
+    // One list read: the 4.x player puts the application's own publish
+    // timestamps on its files, so the list needs that application's
+    // content-config.json too.
+    assert.deepEqual(
+      run.requests
+        .filter((r) => r.path.includes(`/app-${APP_Y}/`))
+        .map((r) => r.path)
+        .sort(),
+      [
+        `${tenant}/app-${APP_Y}/content-config.json`,
+        `${tenant}/app-${APP_Y}/env-1/flow.json`,
+      ],
+    );
+  });
+
+  it("A-10: no extra request when the flow is in the first application's list", async () => {
+    const run = await caseOn("/crm/two.html", {
+      message: "My workflow 'Close a deal' is not visible in the widget",
+      title: "Why “Close a deal” may not be visible",
+    });
+    clean(run);
+    assert.ok(!run.issues.includes("CTX4-P4-06"));
+    assert.equal(
+      run.requests.filter((r) => r.path.includes(`/app-${APP_Y}/`)).length,
+      0,
+    );
+  });
+});
+
+describe("SE flow WP15, 4.x: requests", () => {
+  it("a bare how-to makes no content request", async () => {
+    await assertBareHowTo(harness(), opener("/crm/app.html"));
+  });
+
+  it("a follow-up makes no new request; Re-check asks conditionally and the row flips after a publish", async () => {
+    const title = "Why “Close a deal” may not be visible";
+    const run = await caseOn("/crm/app.html", {
+      message: "My workflow 'Close a deal' is not visible in the widget",
+      title,
+      keep: true,
+    });
+    clean(run);
+    await assertFollowUpAndRecheck(harness(), run, {
+      title,
+      listPath: `${env}/flow.json`,
+      publish: (overrides) =>
+        overrides.set(
+          `${env}/flow.json`,
+          JSON.stringify(
+            JSON.parse(fixture("flow.json")).map((f) => ({
+              ...f,
+              hideInWidget: false,
+            })),
+          ),
+        ),
+      flipped: (text) => !/hideInWidget = true/.test(text),
+    });
+  });
+});

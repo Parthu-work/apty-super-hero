@@ -1319,8 +1319,15 @@ Phase 1 completion (A-2, the owner's title rule):
   and A-10 (`CTX5-W5-03`) on every case, pinned or not. The matrix does not
   assert it; it is a question for the owner (drop those rows for a pinned
   case, or keep the read).
-- D-3 (WP15): the 4.x matrix (`se-flow-4x`, `token=`, A-10 for 4.x) is the
-  next commit.
+- D-3 (WP15), 4.x A-10: the second application's list is one list read,
+  but two requests. The 4.x replay also reads that application's own
+  `content-config.json`, because the player puts each application's
+  publish timestamps on its files (`?timestamp=`). `se-flow-4x` asserts
+  exactly those two paths. Whether the one-request limit should count the
+  timestamps file is a question for the owner.
+- D-3 (WP15), 4.x S-LAUNCH: the start-step element is not checked on 4.x
+  (A-5's 4.x partial), so the matrix asserts only the clean-case items
+  there.
 
 ## 8. Not run
 
@@ -1704,8 +1711,9 @@ A-6 `99ad86a`, A-7 `751e5be`, A-8 `2a2986d`, A-9 `0ccb5dc`
 
 **D-3 part 1 (5.x matrix and its findings)** is the commit after A-1b
 `a79c4bc`: `tooling/e2e/se-flow-5x.e2e.test.mjs` and four fixes, see
-"D-3 (WP15) part 1" below. **Exact next step: the 4.x matrix
-(`se-flow-4x`), then the core of D-2 (WP14).**
+"D-3 (WP15) part 1" below. D-3 part 2 (the 4.x matrix and the shared
+kit) follows it. **Exact next step: the core of D-2 (WP14)**: the security
+review of page readers and fetch paths, and abort on close.
 
 **Earlier next step (done for 5.x): D-3 (WP15) with a case for every Block A item, then the
 core of D-2 (WP14)** (completion prompt §4a step 3). For A-10 WP15 needs
@@ -1799,3 +1807,31 @@ E2E with the fixes, run on a rebuilt `dist-e2e`:
 - `case-host` 1/1, `card-to-check` 2/2, `lookup` 3/3.
 
 No existing assertion changed.
+
+### D-3 (WP15) part 2: the 4.x matrix (Phase 1 completion session)
+
+`tooling/e2e/se-flow-4x.e2e.test.mjs` uses a fake 4.x Client in Extension
+mode, as `replay-4x` does: it injects `window.var.js` on localhost pages and
+serves `config.json`. There is no Client record and nothing is pinned, so
+the Agent finds the context from the page and reads the files through the
+CDN source. Cases:
+- the four symptoms;
+- A-1;
+- A-10 for 4.x: application 301 covers `/crm/*` and 302 covers
+  `/crm/two*`, and the flow is only in 302's flow.json, so `CTX4-P4-06` is
+  an issue. The same page with a flow from 301's list makes no request to
+  302;
+- a bare how-to, a follow-up, and Re-check after a publish.
+
+Every request is a GET with no cookie and carries the empty `token=`.
+Every case asserts the same clean-case items as 5.x, with both
+`content-config.json` files (tenant and application) read once.
+
+What the two matrices share moved to `tooling/e2e/se-flow-kit.mjs`: the
+content host with ETags, the case run, the clean-case checks, the bare
+how-to, and the follow-up with Re-check. `se-flow-5x` uses it with its
+cases and assertions unchanged.
+
+Results: `se-flow-5x` 10/10, `se-flow-4x` 9/9. The 4.x matrix found no new
+defect; see §7 for the 4.x A-10 timestamps request and the 4.x A-5
+partial.
