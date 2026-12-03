@@ -32,7 +32,7 @@ import {
   isProviderConfigured,
 } from "./ai-provider";
 
-/** The prompt as the outbound filters leave it: the user text is the one user message. */
+/** The prompt as the outbound filters leave it: the user text is the one user message. @internal */
 export async function throughFilters(
   prompt: AskAiPrompt,
   filters: readonly OutboundFilter[],

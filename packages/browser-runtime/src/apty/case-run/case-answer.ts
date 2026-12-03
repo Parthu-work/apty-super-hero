@@ -47,7 +47,7 @@ export const CASE_SYMPTOMS: ReadonlySet<SymptomId> = new Set([
 ]);
 
 /** A-10: another application's list file, read with the case's pinned context; undefined when it cannot be read. */
-export type ReadOtherList = (
+type ReadOtherList = (
   applicationId: string,
   environmentId: string,
   file: string,
@@ -187,6 +187,7 @@ const GATE_GROUP: Partial<Record<GateId, CheckGroup>> = {
  * A finished check pack as a case group: its gates as rows, its verdict's
  * causes as issues (or candidates when the verdict is "candidates"). It
  * reads no file of its own: the pack already read them.
+ * @internal
  */
 export function packAsGroup(result: DiagnosisResult): CaseGroup<unknown> {
   const version = result.aptyVersion ?? "5.x";

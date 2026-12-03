@@ -57,6 +57,7 @@ export interface AppMatch {
  * order (the first is the one it uses). 4.x with the regex URL flag on reads
  * a pattern as a RegExp only where the worker ran it; `undefined` when a
  * pattern's outcome is not known, so the order cannot be told.
+ * @internal
  */
 export function matchingApplications(
   version: AptyVersion,

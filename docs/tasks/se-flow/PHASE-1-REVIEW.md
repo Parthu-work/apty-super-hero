@@ -1775,12 +1775,11 @@ A-6 `99ad86a`, A-7 `751e5be`, A-8 `2a2986d`, A-9 `0ccb5dc`
 kit) follows it, then D-3 part 3 (all three IDs given, the owner's
 2026-12-03 decisions), then A-5 for 4.x, then D-2 items 1-3 (one host
 gate, limits and abort on close, page readers and storage; see "D-2
-(WP14)" below). **Exact next step: D-2 item 4, the docs** (`ORG_POLICY.md`:
-the built-in KB default, `enabled:false`, `aptyContentOrigins`;
-`PRIVACY.md`: case results not stored, the case record without the
-environment or item names; `SECURITY.md`), then D-2 item 5 (knip, delete
-what nothing reaches, full suite), then `docs/STATUS.md` (D-4) and the
-rest of the owner's 2026-12-03 plan in order.
+(WP14)" below). D-2 items 4 (docs, `cd10760`) and 5 (knip) follow. **Exact next step:
+`docs/STATUS.md` (D-4)**: every Phase 1 row as it is now, partials
+included; then the Block A partials (A-1 send gate, A-6 4.x next check,
+A-3/A-4 4.x rule pass), Block B to 218/218, Block C (ST5-07), D-1
+(WP13) and Block E, in the owner's 2026-12-03 order.
 
 **Earlier next step (done for 5.x): D-3 (WP15) with a case for every Block A item, then the
 core of D-2 (WP14)** (completion prompt §4a step 3). For A-10 WP15 needs
@@ -2076,3 +2075,35 @@ dropped within 2 s of Close, well before 10 s.
   memory (`apty_kb_site_versions`), the SE's own message and the chat
   title, and other tools' results in the agent history.
 - `diagnosticEndpoint` is a pre-Phase-1, non-Apty feature.
+
+**5. Dead code (knip).** `npx knip --strict` (production mode) listed 22
+unused exports and 6 types; plain `npx knip` listed 19 exports, 4 types
+and one file. Each was checked by hand:
+- **Deleted, nothing reaches it:** the `frames4x` pack and its
+  `Frames4xInput` (`frames-4x.ts`). `flow-4x.ts` calls `frameFindings`
+  directly, and nothing imported the pack.
+- **Not dead, kept:** `runFlow4x`, `runLoad4x` and `runWorkflow5x` are
+  each pack's `run` (`flow4x`, `load4x` from `case-4x.ts`; `workflow5x`
+  from `case-answer.ts`), and `packAsGroup` is called in
+  `case-answer.ts:269`. Deleting them would delete the live rule logic.
+  These, and `throughFilters`, `MAX_PARALLEL_FILES`, `filesOfCase`,
+  `before522`, `matchingApplications`, `shortidValid` and
+  `segmentJsResultProblem`, are reached in production and imported by
+  their tests by name, so they are tagged `@internal` (knip.json's rule
+  for exports kept for tests).
+- **Export dropped, used only in its own file:** `formatDateTime`,
+  `providerSchemaMiddleware`, `KbPackFetchRecord`, `runOf` (a test
+  fixture), `readDaptyTurnsInPage`, the widget reader's duplicate
+  `RawDaptyDomTurn`, `clientIdInPage`, `MAX_REPLAY_CASE_BYTES`,
+  `FIXTURE_STUB`, `MODEL_A_DEFAULT`, `ModelAPolicy`, `askAiOffered`,
+  `versionedQuestion`, `FLOW_FILES_4X`, `LOAD_FILES_4X`,
+  `MAX_RULE_ELEMENTS`, `readPage4xInPage`, `ReadOtherList`,
+  `Flow4xInput`, `Load4xInput`, `Workflow5xInput`.
+- **Kept:** `serializeEvidence` (a test reads it through a namespace
+  import, which knip does not see; already `@internal`), and
+  `tooling/e2e/spikes/webrequest-cross-extension.spike.mjs`, a manual
+  spike its header says how to run and `docs/archive/DECISIONS.md` cites.
+
+After: `npx knip --strict` reports nothing but configuration hints; plain
+`npx knip` reports the spike only. The full unit suites pass (agent-core
+1057, browser-runtime 2908, ui 550, extension 834).

@@ -53,7 +53,7 @@ export interface PageFacts5x {
   widgetPresent?: boolean;
 }
 
-export interface Workflow5xInput extends GroupInputBase {
+interface Workflow5xInput extends GroupInputBase {
   page: PageFacts5x;
 }
 
@@ -518,6 +518,7 @@ function contextFindings(
   return out;
 }
 
+/** @internal */
 export function runWorkflow5x(input: Workflow5xInput): GroupOutput {
   const wanted = new Set(groupsForVersion(input.symptoms, V));
   const items = records(jsonOf(input.evidence, "workflow.json"));

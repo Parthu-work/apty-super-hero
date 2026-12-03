@@ -7,9 +7,7 @@
  * with the frame's inputs (AUDIT-CORRECTIONS D6.4, O-3). Paths are under
  * apty-assist `player3.0/src/` at `bbb4cbc`.
  */
-import type { AptyVersion, SymptomId } from "@apty/agent-core";
-import type { CheckGroupPack, Finding, GroupInputBase } from "./check-group.js";
-import { collect } from "./check-group.js";
+import type { Finding, GroupInputBase } from "./check-group.js";
 import { fileOf, isRec, type Rec, records, text } from "./pack-kit.js";
 
 /** `FrameIdentificationType` (editor-ui `api-models.types.ts:1005-1011`; the player's comes from extension-core). */
@@ -117,22 +115,6 @@ export function frameFindings(
   }
   return out;
 }
-
-export interface Frames4xInput extends GroupInputBase {
-  /** formId → the step that needs it, as the row names it. */
-  formIds: ReadonlyMap<string, string>;
-}
-
-export const frames4x: CheckGroupPack<Frames4xInput> = {
-  id: "frames-4x",
-  version: "4.x",
-  groups: ["Steps"],
-  files: (version: AptyVersion, symptom: SymptomId) =>
-    version === "4.x" && (symptom === "S-STEP" || symptom === "S-LAUNCH")
-      ? ["form.json"]
-      : [],
-  run: (input) => collect("4.x", frameFindings(input.evidence, input.formIds)),
-};
 
 /** The frames a flow's milestone steps need (F4-29, F4-73): formId → "Step n". */
 export function milestoneFrames(steps: readonly Rec[]): Map<string, string> {

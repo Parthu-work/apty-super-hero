@@ -44,7 +44,7 @@ export interface Page4xRead {
   cspAllows?: CspAllows;
 }
 
-export function readPage4xInPage(request: Page4xRequest): Page4xRead {
+function readPage4xInPage(request: Page4xRequest): Page4xRead {
   const MAX = 200_000;
   const get = (store: () => Storage, key: string, old?: string) => {
     const value = store().getItem(key) ?? (old ? store().getItem(old) : null);

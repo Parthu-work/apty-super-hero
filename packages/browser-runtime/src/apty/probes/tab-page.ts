@@ -240,7 +240,7 @@ export function readUserValueInPage(
  * request.
  * @internal
  */
-export function clientIdInPage(): string | undefined {
+function clientIdInPage(): string | undefined {
   const pattern =
     /^chrome-extension:\/\/([a-p]{32})\/window-script\.js(?:[?#]|$)/;
   return [

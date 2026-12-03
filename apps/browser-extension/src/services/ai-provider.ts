@@ -214,7 +214,7 @@ const openAINoStoreMiddleware: LanguageModelMiddleware = {
  * run, so nothing the model sends is accepted that was refused before.
  * @internal exported for tests
  */
-export function providerSchemaMiddleware(
+function providerSchemaMiddleware(
   provider: SchemaProvider,
 ): LanguageModelMiddleware {
   const rules = PROVIDER_SCHEMA_RULES[provider];

@@ -55,9 +55,10 @@ export interface CaseRunInput<Page> {
   previous?: readonly ChecklistRow[];
 }
 
+/** @internal */
 export const MAX_PARALLEL_FILES = 6;
 
-/** The union of the groups' files for the symptoms, in first-named order. */
+/** The union of the groups' files for the symptoms, in first-named order. @internal */
 export function filesOfCase<Page>(
   groups: readonly CaseGroup<Page>[],
   version: AptyVersion,

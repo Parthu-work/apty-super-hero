@@ -40,7 +40,7 @@ export interface KbEgressRecord {
  * One KB pack request to a policy source (K26, D2): no path, no body.
  * @internal exported for tests.
  */
-export interface KbPackFetchRecord {
+interface KbPackFetchRecord {
   at: string;
   request: "pack_fetch";
   version: string;

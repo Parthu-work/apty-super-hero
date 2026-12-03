@@ -104,7 +104,7 @@ export const FIXTURE_CARDS: FixtureCard[] = [
 ];
 
 /** A card whose text is not written yet (schema 2). */
-export const FIXTURE_STUB: FixtureCard = {
+const FIXTURE_STUB: FixtureCard = {
   pageId: "303",
   title: "FIXTURE gadget export never finishes",
   symptom: "Exporting FIXTURE gadgets hangs and never completes.",

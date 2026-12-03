@@ -142,7 +142,7 @@ const ASK_DAPTY_KEYS = [
 ] as const;
 
 /** SE flow WP12: an OpenAI or Azure OpenAI model the organization pays for, asked first. */
-export interface ModelAPolicy {
+interface ModelAPolicy {
   provider: "openai" | "azure";
   /** The origin; required for Azure (its OpenAI-compatible v1 endpoint). */
   host?: string;
@@ -150,7 +150,7 @@ export interface ModelAPolicy {
   token: string;
 }
 
-export const MODEL_A_DEFAULT = "gpt-6-luna";
+const MODEL_A_DEFAULT = "gpt-6-luna";
 const MODEL_A_KEYS = ["provider", "host", "model", "token"] as const;
 const MODEL_NAME = /^[A-Za-z0-9._:/-]{1,128}$/;
 

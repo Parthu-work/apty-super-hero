@@ -27,7 +27,7 @@ import { segmentJsFreezeFinding } from "./segment-js-freeze-4x.js";
 import type { GateResult, RuleId } from "./types.js";
 import { diagnoseWidgetNotVisible4x, flagOn } from "./widget-not-visible-4x.js";
 
-export interface Load4xInput extends GroupInputBase {
+interface Load4xInput extends GroupInputBase {
   page: PageFacts4x;
 }
 
@@ -598,6 +598,7 @@ function freezeFinding(
   });
 }
 
+/** @internal */
 export function runLoad4x(input: Load4xInput): GroupOutput {
   const wanted = new Set(groupsForVersion(input.symptoms, V));
   const { findings: w4x, widgetHidden } = w4xFindings(input);
@@ -628,7 +629,7 @@ export function runLoad4x(input: Load4xInput): GroupOutput {
   );
 }
 
-export const LOAD_FILES_4X = [
+const LOAD_FILES_4X = [
   "feature-flag.json",
   "tenant-config.json",
   "app-urls.json",

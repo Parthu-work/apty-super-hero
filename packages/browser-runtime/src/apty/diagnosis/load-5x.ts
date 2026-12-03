@@ -114,7 +114,7 @@ function newValuesIn(value: unknown, found: Set<string>): Set<string> {
   return found;
 }
 
-/** Whether `release` ("5.2.1", "5.2.1.3") is before 5.2.2; undefined when it is not a release number. */
+/** Whether `release` ("5.2.1", "5.2.1.3") is before 5.2.2; undefined when it is not a release number. @internal */
 export function before522(release: string): boolean | undefined {
   if (!/^\d+\.\d+\.\d+(\.\d+)?$/.test(release)) return undefined;
   const parts = release.split(".").map(Number);

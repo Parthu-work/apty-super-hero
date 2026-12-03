@@ -40,6 +40,7 @@ export interface SegmentJsFreezeInput {
  * SCR-14 (and SCR-03 for segment-js): a result that cannot be posted to the
  * player, evident from the source alone: an async script (the player gets a
  * Promise), or a DOM node, a function or a non-object returned.
+ * @internal
  */
 export function segmentJsResultProblem(source: string): string | undefined {
   if (/\basync\b|\bawait\b/.test(source)) {

@@ -121,7 +121,7 @@ export function resumedRun(
 
 const SHORTID = /^[0-9A-Za-z_-]{6,}$/;
 
-/** `shortid.isValid` (@letznav/shortid 2.2.13, the default alphabet): six or more of `0-9A-Za-z_-`. */
+/** `shortid.isValid` (@letznav/shortid 2.2.13, the default alphabet): six or more of `0-9A-Za-z_-`. @internal */
 export const shortidValid = (id: string | undefined): boolean =>
   !!id && SHORTID.test(id);
 

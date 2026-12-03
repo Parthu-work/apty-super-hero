@@ -23,7 +23,7 @@ export type AskAiOutput =
   | { status: "not_offered"; question: string; checksUsed: string[] };
 
 /** Whether the last case allows the question to go to a model (WP12 item 1). */
-export function askAiOffered(last: LastCase | undefined): boolean {
+function askAiOffered(last: LastCase | undefined): boolean {
   return (
     last !== undefined &&
     offersAskAi({

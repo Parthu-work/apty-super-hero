@@ -41,7 +41,7 @@ import {
 import type { LoadedFile, RuleId } from "./types.js";
 import { flagOn } from "./widget-not-visible-4x.js";
 
-export interface Flow4xInput extends GroupInputBase {
+interface Flow4xInput extends GroupInputBase {
   page: PageFacts4x;
 }
 
@@ -1334,6 +1334,7 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
   return out;
 }
 
+/** @internal */
 export function runFlow4x(input: Flow4xInput): GroupOutput {
   const wanted = new Set(groupsForVersion(input.symptoms, V));
   const flags = jsonOf(input.evidence, "feature-flag.json");
@@ -1390,7 +1391,7 @@ export function runFlow4x(input: Flow4xInput): GroupOutput {
   );
 }
 
-export const FLOW_FILES_4X = [
+const FLOW_FILES_4X = [
   "flow.json",
   "segments.json",
   "rules.json",

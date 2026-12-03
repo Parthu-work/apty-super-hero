@@ -58,7 +58,7 @@ export interface CaseAskDaptyInput {
 }
 
 /** The question as Ask Dapty gets it: prefixed with the case's version (D-KB). */
-export const versionedQuestion = (version: AptyVersion, question: string) =>
+const versionedQuestion = (version: AptyVersion, question: string) =>
   `Apty ${version}: ${question}`;
 
 export async function runCaseAskDapty({

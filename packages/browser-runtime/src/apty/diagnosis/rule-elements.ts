@@ -18,7 +18,7 @@ type Rec = Record<string, unknown>;
 type Resolved = rules.Resolved;
 
 /** At most this many elements are probed per pass; the rest stay "?". */
-export const MAX_RULE_ELEMENTS = 20;
+const MAX_RULE_ELEMENTS = 20;
 
 const unknown = (why: string): Resolved => ({ known: false, why });
 

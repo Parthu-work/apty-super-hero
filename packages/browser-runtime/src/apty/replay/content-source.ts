@@ -82,7 +82,7 @@ export interface ReplayDeps {
 /** @internal */
 export const MAX_REPLAY_FILE_BYTES = 5_000_000;
 /** @internal */
-export const MAX_REPLAY_CASE_BYTES = 25_000_000;
+const MAX_REPLAY_CASE_BYTES = 25_000_000;
 const DEFAULT_TIMEOUT_MS = 10_000;
 
 type Rec = Record<string, unknown>;
