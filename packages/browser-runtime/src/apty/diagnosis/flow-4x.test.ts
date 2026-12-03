@@ -475,8 +475,9 @@ describe("4.x flow groups: launch and steps (WP9)", () => {
       setSteps,
       page({ "1": "present", "2": "absent" }),
     );
+    // AUDIT-CORRECTIONS D6.3: a CSS match on the page is a candidate (A-5 4.x).
     expect(rowsOf(absent, "FL4-F4-32").map((r) => r.status)).toEqual([
-      "pass",
+      "unknown",
       "fail",
     ]);
     expect(
@@ -489,7 +490,17 @@ describe("4.x flow groups: launch and steps (WP9)", () => {
       setSteps,
       page({ "1": "not_visible", "2": "present" }),
     );
-    expect(row(covered, "FL4-F4-71")?.status).toBe("fail");
+    expect(row(covered, "FL4-F4-71")?.status).toBe("unknown");
+    expect(covered.causes.find((c) => c.ruleId === "FL4-F4-71")?.kind).toBe(
+      "candidate",
+    );
+    const coveredXPath = run(
+      "Create a lead",
+      ["S-STEP"],
+      setSteps,
+      page({ "1": "present", "2": "not_visible" }),
+    );
+    expect(row(coveredXPath, "FL4-F4-71")?.status).toBe("fail");
     const unprobed = run("Create a lead", ["S-STEP"], setSteps);
     expect(
       rowsOf(unprobed, "FL4-F4-31").every((r) => r.status === "unknown"),
@@ -506,6 +517,128 @@ describe("4.x flow groups: launch and steps (WP9)", () => {
     const r = rowsOf(out, "FL4-F4-31");
     expect(r[0]?.status).toBe("fail");
     expect(r[1]?.reason).toContain("does not run");
+  });
+
+  describe("A-5 (4.x): S-LAUNCH checks the start step's element", () => {
+    const launch = (
+      first: Rec,
+      elements: PageFacts4x["elements"] = {},
+      more: (f: Files) => void = () => undefined,
+    ) =>
+      run(
+        "Create a lead",
+        ["S-LAUNCH"],
+        (f) => {
+          f["flow-18515.json"] = STEPS([first]);
+          more(f);
+        },
+        { ...basePage, elements },
+      );
+    const startRows = (out: GroupOutput) =>
+      out.rows.filter((r) => r.label.startsWith("The start step (step 1)"));
+
+    it("decides an XPath start step: not on the page fails", () => {
+      const out = launch(
+        { elementIdentificationType: 4, XPath: "//a[@id='go']" },
+        { "1": "absent", "2": "present" },
+      );
+      const [element] = startRows(out).filter((r) => r.ruleId === "FL4-F4-32");
+      expect(element?.status).toBe("fail");
+      expect(element?.label).toBe(
+        "The start step (step 1): element not on this page",
+      );
+      expect(element?.evidence).toEqual(["XPath: //a[@id='go']"]);
+    });
+
+    it("leaves a CSS start step a candidate: the player selects CSS with extension-core (AUDIT D6.3)", () => {
+      const absent = startRows(launch({}, { "1": "absent" })).find(
+        (r) => r.ruleId === "FL4-F4-32",
+      );
+      expect(absent).toMatchObject({
+        status: "unknown",
+        label:
+          "The start step (step 1): CSS selector matches nothing on this page",
+      });
+      expect(absent?.reason).toContain("selection library");
+      const causeOf = (out: GroupOutput, ruleId: string) =>
+        out.causes.find((c) => c.ruleId === ruleId && c.subject === "1");
+      expect(causeOf(launch({}, { "1": "absent" }), "FL4-F4-32")?.kind).toBe(
+        "candidate",
+      );
+      const coveredRun = launch({}, { "1": "not_visible" });
+      expect(
+        startRows(coveredRun).find((r) => r.ruleId === "FL4-F4-71")?.status,
+      ).toBe("unknown");
+      expect(causeOf(coveredRun, "FL4-F4-71")?.kind).toBe("candidate");
+      const foundRun = launch({}, { "1": "present" });
+      expect(
+        startRows(foundRun).find((r) => r.ruleId === "FL4-F4-32")?.status,
+      ).toBe("unknown");
+      expect(causeOf(foundRun, "FL4-F4-32")).toBeUndefined();
+    });
+
+    it("decides a custom script start step only when the script returns a literal (A-3)", () => {
+      const constant = startRows(
+        launch({ elementIdentificationType: 2, customScript: "return null" }),
+      ).find((r) => r.ruleId === "FL4-F4-32");
+      expect(constant?.status).toBe("fail");
+      expect(constant?.reason).toContain("decided by reading the script");
+      expect(JSON.stringify(constant)).not.toContain("return null");
+      const open = startRows(
+        launch({
+          elementIdentificationType: 2,
+          customScript: "return document.querySelector('#go')",
+        }),
+      ).find((r) => r.ruleId === "FL4-F4-31");
+      expect(open?.status).toBe("unknown");
+    });
+
+    it("starts at step 1 when no milestone page can be active, else says step 1 is the start only without one (F4-29)", () => {
+      const frames = (formIdentification: unknown[]) => (f: Files) => {
+        f["flow-18515.json"] = STEPS([{}, { isMilestone: true, formId: 6 }]);
+        f["form.json"] = [
+          {
+            id: 6,
+            name: "Leads",
+            frameIdentificationType: 1,
+            formIdentification,
+          },
+        ];
+      };
+      const never = run("Create a lead", ["S-LAUNCH"], frames([]), {
+        ...basePage,
+        elements: { "1": "absent" },
+      });
+      expect(row(never, "FL4-F4-29")?.label).toBe("First step: step 1");
+      expect(startRows(never).length).toBeGreaterThan(0);
+      const open = run("Create a lead", ["S-LAUNCH"], frames([{ id: 1 }]), {
+        ...basePage,
+        elements: { "1": "absent" },
+      });
+      expect(row(open, "FL4-F4-29")?.label).toBe(
+        "First step: the last milestone whose page is active, else step 1",
+      );
+      expect(startRows(open)).toEqual([]);
+      expect(
+        open.rows.some((r) =>
+          r.label.startsWith(
+            "Step 1 (the start step when no milestone page is active)",
+          ),
+        ),
+      ).toBe(true);
+    });
+
+    it("keeps 'Step 1' outside S-LAUNCH", () => {
+      const out = run(
+        "Create a lead",
+        ["S-STEP"],
+        (f) => {
+          f["flow-18515.json"] = STEPS();
+        },
+        { ...basePage, elements: { "1": "absent", "2": "present" } },
+      );
+      expect(startRows(out)).toEqual([]);
+    });
   });
 
   it("F4-72 / F4-34: a required step whose URL-parameter condition is false stalls; optional is skipped", () => {

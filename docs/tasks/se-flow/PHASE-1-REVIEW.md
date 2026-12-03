@@ -1070,6 +1070,15 @@ Each test below fails with the source stashed (`case-replay.ts`,
   `case-intake.ts` alone stashed and the runtime rebuilt, each case reads
   `/tenant-…/app-urls.json` once; with it, none.
 
+### A-5 for 4.x
+
+With `flow-4x.ts` stashed, `flow-4x.test.ts` fails 5 tests: the four new
+"A-5 (4.x)" tests (XPath decided, CSS a candidate, a custom script decided
+only when it returns a literal, the start step from the milestones) and
+the migrated F4-31/F4-32/F4-71 test (§6). `se-flow-4x` "S-LAUNCH: the start
+step's XPath element…" and "…a CSS start step is a candidate…" fail on a
+rebuilt `dist-e2e`. With it, all pass.
+
 ## 4. Owner decisions as answered (2026-11-28)
 
 Every default in master §5 and AUDIT-CORRECTIONS §E, with:
@@ -1271,6 +1280,7 @@ Phase 1 completion (A-2, the owner's title rule):
 | `tooling/e2e/ask-dapty.e2e.test.mjs` ("makes no call…") and `tooling/e2e/harness.mjs` | **Setup (D-KB-DEFAULT, A-9):** the "Ask Dapty unset" run now sets an explicit policy `askDapty: { enabled: false }`, and its row reads "Ask Dapty: turned off by your organization's policy" (was "not set up (no KB tenant)"); it also asserts the built-in host got nothing. Every browser answers `https://api.app.apty.ai` with a give-up through `context.route`, so no E2E reaches the real ai-service. New test: no `askDapty` in the policy asks the built-in KB once with the built-in tenant, application and environment |
 | `browser-runtime/src/apty/diagnosis/apty-files.test.ts` ("another application's list", added in A-10) | **Setup (A-10b):** the second application's list is read the way the run context's last files were, so the pinned test now reads the case's files first. The A-10 test "is undefined with no pinned case, or when the file is not read" became two: "reads nothing when the files came from the Client's record, or none were read" and "is undefined when the file is not read". The fake CDN source gets `fetchForApplication`. A new test covers the unpinned CDN case |
 | `browser-runtime/src/apty/diagnosis/router.test.ts` (A-1 "%s from: %s") | **Migrated (A-1b, the owner's request):** "not playing", "not starting", "won't play" and "not opening" now run S-LAUNCH and S-AUTO (was S-LAUNCH alone). The test is split: the ambiguous phrases expect both symptoms; "doesn't open when I click", "won't open", "click does nothing", "nothing happens" and an ambiguous phrase with the launch named ("…when I click it", "…from the widget") expect S-LAUNCH without S-AUTO |
+| `browser-runtime/src/apty/diagnosis/flow-4x.test.ts` ("F4-31 / F4-32 / F4-71: CSS and XPath steps are decided by the page probe") | **Migrated (AUDIT-CORRECTIONS D6.3, binding; restated by the owner for A-5 4.x):** a CSS step the page's `querySelector` finds is `unknown` (was `pass`), and a covered CSS step is an `unknown` F4-71 with a candidate cause (was `fail`), because the player selects CSS with extension-core. The XPath step stays decided (`fail` when absent); a new case keeps a covered XPath step's F4-71 `fail` |
 | `tooling/e2e/visibility-check.e2e.test.mjs` ("reads a workflow's steps from its own file…") | **Migrated (A-2):** "workflow 'Take a tour' step 3 fails" is an S-STEP case, so the card is titled "Why “Take a tour” may be stuck or end early" instead of "Why Apty may not find the element of “Take a tour”". The rows and the step assertion are unchanged |
 
 ## 7. Partial, and why
@@ -1351,10 +1361,6 @@ Phase 1 completion (A-2, the owner's title rule):
 - Root files (B2) are read from the content CDN and a pinned case only; a
   Client record or a capture has no root calls, so from those LD5-03 does
   not check the strings file and a theme outside `theme.json` stays "?".
-
-- D-3 (WP15), 4.x S-LAUNCH: the start-step element is not checked on 4.x
-  (A-5's 4.x partial), so the matrix asserts only the clean-case items
-  there.
 
 ## 8. Not run
 
@@ -1740,9 +1746,9 @@ A-6 `99ad86a`, A-7 `751e5be`, A-8 `2a2986d`, A-9 `0ccb5dc`
 `a79c4bc`: `tooling/e2e/se-flow-5x.e2e.test.mjs` and four fixes, see
 "D-3 (WP15) part 1" below. D-3 part 2 (the 4.x matrix and the shared
 kit) follows it, then D-3 part 3 (all three IDs given, the owner's
-2026-12-03 decisions). **Exact next step: A-5 for 4.x** (the owner put it
-before WP14), **then the core of D-2 (WP14)**: the security review of page
-readers and fetch paths, and abort on close.
+2026-12-03 decisions), then A-5 for 4.x. **Exact next step: the core of
+D-2 (WP14)**: the security review of page readers and fetch paths, and
+abort on close.
 
 **Earlier next step (done for 5.x): D-3 (WP15) with a case for every Block A item, then the
 core of D-2 (WP14)** (completion prompt §4a step 3). For A-10 WP15 needs
@@ -1753,7 +1759,7 @@ first application's list) counted in the request assertions.
 **Partials carried from Block A (from the REPORTs):**
 - A-1: `send-gate.ts` gates on `routeSymptom` only.
 - A-3/A-4: the 4.x rule pass is not evaluated on the page.
-- A-5: the 4.x start-step element is not wired.
+- A-5: the 4.x start-step element is checked since A-5 4.x (below).
 - A-6: the 4.x next check falls back to `checkOpenRows`.
 - A-10 (A-10b): the second application's list is read through the source
   the case's files came from (pinned replay or the probed CDN source).
@@ -1906,3 +1912,48 @@ E2E on a rebuilt `dist-e2e`:
 - `case-host` 1/1, `card-to-check` 2/2.
 
 No existing assertion changed.
+
+### A-5 for 4.x (Phase 1 completion session)
+
+Owner decision (2026-12-03): before WP14, "doesn't open" on 4.x names the
+start step and checks its element on the page.
+- **The start step** (F4-29, apty-assist @bbb4cbc
+  `player3.0/src/components/player-ui/body/content/tool-list/flows/flows.effects.ts:280-302`):
+  the last milestone step whose frame is active, else step 1. Frame
+  activity is extension-core's (D6.4), so only a milestone whose frame
+  form.json shows can never be active (`frameVerdict`, R4-02) is ruled
+  out. With none left, F4-29 reads "First step: step 1" and S-LAUNCH names
+  step 1 "The start step (step 1)". With one left, step 1 is "Step 1 (the
+  start step when no milestone page is active)" and F4-29 keeps "the last
+  milestone whose page is active, else step 1".
+- **Its element, by identification type**
+  (`player3.0/src/shared/helpers/element-identification.helpers.ts`
+  @bbb4cbc):
+  - XPath (type 4, `:123-128`, direct `document.evaluate`): decided by
+    the page probe, as before: absent or covered fails.
+  - CSS (type 3, `:110-121`, extension-core `getIdentifiedElement`): the
+    page's `querySelector` answer is a candidate (AUDIT-CORRECTIONS
+    D6.3, O-3). Not found or covered is an `unknown` row with a candidate
+    cause; found is `unknown` with no cause. This applies to every CSS
+    step, so a step and its start-step row cannot disagree (§6).
+  - Custom script (type 2, `:29-41`): `getElementByScript` keeps a result
+    only when it is an element with a rect, so a script whose body is a
+    single `return <literal>` (A-3's `constantScriptResult`, Sval wrapper)
+    never finds an element: F4-32 fails, "decided by reading the script",
+    and the row never shows the script. Any other script stays "?".
+- Element reasons now start with where the step is ("The start step (step
+  1): its element (XPath …) is not on this page; …"), because the card
+  shows a cause by its reason.
+
+`se-flow-4x` serves synthetic steps for "Create a lead" (step 1 XPath,
+step 2 CSS, neither on the page): S-LAUNCH asserts the decided start-step
+issue (FL4-F4-32) with its XPath and that the steps file was read. A
+second S-LAUNCH case puts the CSS step first and asserts the candidate
+text and no decided start-step issue.
+
+E2E on a rebuilt `dist-e2e`:
+- `se-flow-4x` 11/11, `replay-4x` 4/4, `four-x-evidence` 2/2, `cases` 3/3;
+- `visibility-check` 16/16, `card-to-check` 2/2, `live-checklist` 1/1;
+- `intake` 3/3, `rule-eval` 2/2, `case-host` 1/1.
+
+One existing assertion changed, as D6.3 requires (§6).

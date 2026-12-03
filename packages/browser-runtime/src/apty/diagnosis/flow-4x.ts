@@ -10,6 +10,7 @@
 import {
   type AptyVersion,
   type CheckGroup,
+  constantScriptResult,
   groupsForVersion,
   rules,
   type SymptomId,
@@ -28,7 +29,7 @@ import {
   flowStepsFile,
   resolveFlows,
 } from "./content-not-visible-4x.js";
-import { frameFindings, milestoneFrames } from "./frames-4x.js";
+import { frameFindings, frameVerdict, milestoneFrames } from "./frames-4x.js";
 import { locale4x, ssoGated } from "./load-4x.js";
 import { fileOf, isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
 import {
@@ -956,6 +957,89 @@ function conditionResult(
   return all;
 }
 
+const CSS_PARITY =
+  "The player finds CSS elements with its closed selection library (extension-core `getIdentifiedElement`, element-identification.helpers.ts:110-121), which this page probe does not run (AUDIT-CORRECTIONS D6.3, O-3)";
+
+/** F4-32 / F4-71 for a CSS step: the page's `querySelector` answer, a candidate only (D6.3). */
+function cssElementRow(
+  ctx: Ctx,
+  step: Rec,
+  where: string,
+  selector: string,
+): Finding {
+  const sid = String(step.id);
+  const at = (condition: string) => ({
+    ruleId: `FL4-${condition}` as RuleId,
+    condition,
+    group: "Element" as CheckGroup,
+    subject: sid,
+    source: "page" as const,
+    evidence: [`CSS: ${selector}`],
+  });
+  const seen = ctx.input.page.elements?.[sid] ?? "unknown";
+  if (seen === "present") {
+    return {
+      ...at("F4-32"),
+      label: `${where}: CSS selector matches an element here`,
+      status: "unknown",
+      reason: `${CSS_PARITY}; the page's own CSS lookup finds the element.`,
+    };
+  }
+  if (seen === "not_visible") {
+    return {
+      ...at("F4-71"),
+      label: `${where}: element may be covered or off screen`,
+      status: "unknown",
+      candidate: true,
+      reason: `${where}: the page's CSS lookup finds the element but it fails the player's hit test, so if the player selects the same element its balloon is invisible and the flow looks stuck. ${CSS_PARITY}.`,
+      fix: "Scroll the element into view or close what covers it; if it is always covered, turn the step's hit test off in 4.x Studio.",
+    };
+  }
+  if (seen === "absent") {
+    return {
+      ...at("F4-32"),
+      label: `${where}: CSS selector matches nothing on this page`,
+      status: "unknown",
+      candidate: true,
+      reason: `${where}: the page's CSS lookup finds nothing for ${selector}. ${CSS_PARITY}, so this is likely but not certain: ${
+        step.optional
+          ? "the step is optional, so the player would skip it."
+          : 'the step is required, so after the wait time the player would show "WorkFlow Error".'
+      }`,
+      fix: "In 4.x Studio, re-select the step's element on this page, publish and reload.",
+    };
+  }
+  return {
+    ...at("F4-31"),
+    label: `${where}: CSS element not probed`,
+    status: "unknown",
+  };
+}
+
+/**
+ * F4-29 (`flows.effects.ts:280-302`): the player starts at the last milestone
+ * step whose frame is active, else at step 1. Frame activity is the closed
+ * frame service's (D6.4), so only a milestone whose frame can never be
+ * active (or every one, with form.json unread) is ruled out here.
+ */
+function milestonesThatMayStart(
+  evidence: Ctx["input"]["evidence"],
+  steps: Rec[],
+) {
+  const forms = fileOf(evidence, "form.json");
+  const frames = forms.status === "ok" ? records(forms.json) : undefined;
+  return steps.filter(
+    (step) =>
+      step.isMilestone &&
+      step.formId != null &&
+      (!frames ||
+        "open" in
+          frameVerdict(
+            frames.find((f) => String(f.id) === String(step.formId)),
+          )),
+  ).length;
+}
+
 /** Step rows (F4-29…F4-85, the frames rows). */
 function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
   const out: Finding[] = [];
@@ -970,15 +1054,22 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
     group,
     subject,
   });
-  const label = (i: number) => `Step ${i + 1}`;
   const first = steps[0] as Rec;
   const milestones = milestoneFrames(steps);
+  const startOpen = milestonesThatMayStart(ctx.input.evidence, steps) > 0;
+  // A-5: "doesn't open" names the step the player starts at.
+  const launch = ctx.input.symptoms.includes("S-LAUNCH");
+  const label = (i: number) =>
+    !launch || i !== 0
+      ? `Step ${i + 1}`
+      : startOpen
+        ? "Step 1 (the start step when no milestone page is active)"
+        : "The start step (step 1)";
   out.push({
     ...st("F4-29", ctx.id),
-    label:
-      milestones.size > 0
-        ? `First step: the last milestone whose page is active, else step 1`
-        : "First step: step 1",
+    label: startOpen
+      ? `First step: the last milestone whose page is active, else step 1`
+      : "First step: step 1",
     status: "info",
     ...(first.isMilestone && milestones.size > 0
       ? {
@@ -1055,7 +1146,9 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
           reason: `${label(i)} of "${ctx.name}" identifies its element by ${kind} but has none, so the player never finds it.`,
           fix: "In 4.x Studio, re-select the step's element, publish and reload.",
         });
-      } else if (type === 3 || type === 4) {
+      } else if (type === 3) {
+        out.push(cssElementRow(ctx, step, label(i), selector));
+      } else if (type === 4) {
         const seen = ctx.input.page.elements?.[sid] ?? "unknown";
         if (seen === "present") {
           out.push({
@@ -1081,8 +1174,8 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
             status: "fail",
             source: "page",
             reason: step.optional
-              ? `${label(i)} is optional and its element (${kind} ${selector}) is not on this page, so the player skips it.`
-              : `${label(i)}'s element (${kind} ${selector}) is not on this page; the step is required, so after the wait time the player shows "WorkFlow Error".`,
+              ? `${label(i)}: its element (${kind} ${selector}) is not on this page; the step is optional, so the player skips it.`
+              : `${label(i)}: its element (${kind} ${selector}) is not on this page; the step is required, so after the wait time the player shows "WorkFlow Error".`,
             fix: "In 4.x Studio, re-select the step's element on this page, publish and reload.",
             evidence: [`${kind}: ${selector}`],
           });
@@ -1094,6 +1187,19 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
             evidence: [`${kind}: ${selector}`],
           });
         }
+      } else if (
+        type === 2 &&
+        constantScriptResult(selector, "sval-4x") !== undefined
+      ) {
+        // element-identification.helpers.ts:29-41: only an element with a rect is kept.
+        out.push({
+          ...st("F4-32", sid, "Element"),
+          label: `${label(i)}: its custom script returns no element`,
+          status: "fail",
+          reason: `${label(i)}'s custom script returns a fixed value, never an element, so the player never finds the step's element (decided by reading the script).`,
+          fix: "In 4.x Studio, make the step's custom script return the element (or re-select the element), publish and reload.",
+          evidence: ["custom script: returns a fixed value"],
+        });
       } else {
         out.push({
           ...st("F4-31", sid, "Element"),

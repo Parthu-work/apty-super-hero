@@ -40,6 +40,24 @@ const fixture = (name) => readFileSync(join(FIXTURES, name), "utf8");
 const tenant = `/tenant-${TENANT}`;
 const app = `${tenant}/app-${APP}`;
 const env = `${app}/env-${ENV}`;
+// A-5: synthetic steps whose elements this page does not have. Step 1 is
+// found by XPath (decided), step 2 by CSS (a candidate, AUDIT D6.3).
+const STEPS_18515 = [
+  {
+    id: 1,
+    title: "Open the form",
+    stepType: "Attached",
+    elementIdentificationType: 4,
+    XPath: "//button[@id='new-lead']",
+  },
+  {
+    id: 2,
+    title: "Name the lead",
+    stepType: "Attached",
+    elementIdentificationType: 3,
+    CSS: "#lead-name",
+  },
+];
 const CONTENT_CONFIGS = [
   `${tenant}/content-config.json`,
   `${app}/content-config.json`,
@@ -69,7 +87,7 @@ function routes() {
     [`${app}/segments.json`]: fixture("segments.json"),
     [`${app}/rules.json`]: fixture("rules.json"),
     [`${env}/flow.json`]: fixture("flow.json"),
-    [`${env}/flow-18515.json`]: fixture("flow-18515.json"),
+    [`${env}/flow-18515.json`]: JSON.stringify(STEPS_18515),
     [`${tenant}/app-${APP_Y}/env-1/flow.json`]: JSON.stringify([
       { id: 19001, name: { 1: "Onboard a hire" }, hideInWidget: false },
     ]),
@@ -148,12 +166,46 @@ describe("SE flow WP15, 4.x: the four workflow symptoms", () => {
     assert.match(run.text, /hideInWidget = true/);
   });
 
-  it("S-LAUNCH: a flow that does not open", async () => {
+  it("S-LAUNCH: the start step's XPath element is not on the page (A-5)", async () => {
     const run = await caseOn("/crm/app.html", {
       message: "the 'Create a lead' workflow doesn't open when I click it",
       title: "Why “Create a lead” may not open",
     });
     clean(run);
+    assert.ok(run.issues.includes("FL4-F4-32"), run.issues.join());
+    assert.match(
+      run.text,
+      /The start step \(step 1\): its element \(XPath \/\/button\[@id='new-lead'\]\) is not on this page/,
+    );
+    assert.ok(
+      run.requests.some((r) => r.path === `${env}/flow-18515.json`),
+      "the steps file was read for the start step",
+    );
+  });
+
+  it("S-LAUNCH: a CSS start step is a candidate, not a decided cause (A-5, AUDIT D6.3)", async () => {
+    content.overrides.set(
+      `${env}/flow-18515.json`,
+      JSON.stringify([STEPS_18515[1], STEPS_18515[0]]),
+    );
+    try {
+      const run = await caseOn("/crm/app.html", {
+        message: "the 'Create a lead' workflow doesn't open when I click it",
+        title: "Why “Create a lead” may not open",
+      });
+      clean(run);
+      assert.match(
+        run.text,
+        /The start step \(step 1\): the page's CSS lookup finds nothing for #lead-name/,
+      );
+      assert.doesNotMatch(
+        run.text,
+        /The start step \(step 1\): its element/,
+        "a CSS start step is not a decided issue",
+      );
+    } finally {
+      content.overrides.clear();
+    }
   });
 
   it("S-AUTO: a flow that does not start by itself", async () => {
