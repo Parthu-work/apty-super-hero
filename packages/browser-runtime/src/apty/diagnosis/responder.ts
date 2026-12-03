@@ -3,6 +3,7 @@ import {
   type AskDaptyOutcome,
   type AskDaptyWhen,
   askDaptyPolicy,
+  askDaptySource,
   askDaptyWhen,
   type CaseRunResult,
   type ChecklistRow,
@@ -783,8 +784,12 @@ const DEFAULT_SOURCES: ResponderSources = {
   page4xOf: (runContext, request) =>
     readPage4xOnTab(tabOf(runContext), request),
   kbMatchesOf: (input, options) => localKbMatches(input, undefined, options),
-  askDaptyOf: async (version, question) =>
-    askDaptyOnce(askDaptyPolicy(await loadOrgPolicy()), version, question),
+  askDaptyOf: async (version, question) => {
+    const state = await loadOrgPolicy();
+    return state.kind === "active" && askDaptySource(state) === "off"
+      ? { kind: "not_set_up", reason: "off" }
+      : askDaptyOnce(askDaptyPolicy(state), version, question);
+  },
   askDaptyWhenOf: async () => askDaptyWhen(await loadOrgPolicy()).when,
   loadedPacksOf: async () =>
     (await sharedKbIndexSource().current())?.info.packs.map((pack) => ({

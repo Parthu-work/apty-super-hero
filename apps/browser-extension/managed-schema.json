@@ -49,9 +49,13 @@
     },
     "askDapty": {
       "title": "Ask Dapty KB tenant",
-      "description": "Where the Agent asks Ask Dapty (Apty's ai-service widget chat) for guidance while a case runs. Absent: Ask Dapty is never called. Only the SE's question, masked at the case's redaction level, is sent; no user ID, chat ID or page data.",
+      "description": "Where the Agent asks Ask Dapty (Apty's ai-service widget chat) for guidance while a case runs. Absent: the Agent uses Apty's built-in KB. Set: this KB replaces the built-in one. {\"enabled\": false} alone turns Ask Dapty off. Only the SE's question, masked at the case's redaction level, is sent; no user ID, chat ID or page data.",
       "type": "object",
       "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "false turns Ask Dapty off (no call is made); give no other keys with it. Omit to use the KB set here, or the built-in one."
+        },
         "aiBackendURL": {
           "type": "string",
           "description": "The ai-service origin, https (loopback may use http); no path."

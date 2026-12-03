@@ -1,5 +1,6 @@
 import {
-  askDaptyPolicy,
+  type AskDaptySource,
+  askDaptySource,
   type OrgPolicyState,
   policyOf,
 } from "@apty/agent-core";
@@ -22,7 +23,7 @@ import { AptyClientPanel } from "./apty-client-panel";
 interface AptyPolicyView {
   clientRecord: "off" | "optional";
   contentOrigins: readonly string[];
-  askDaptySet: boolean;
+  askDapty: AskDaptySource;
 }
 
 const viewOf = (state: OrgPolicyState): AptyPolicyView => {
@@ -30,7 +31,7 @@ const viewOf = (state: OrgPolicyState): AptyPolicyView => {
   return {
     clientRecord: policy?.aptyClientRecord ?? "off",
     contentOrigins: policy?.aptyContentOrigins ?? [],
-    askDaptySet: askDaptyPolicy(state) !== null,
+    askDapty: askDaptySource(state),
   };
 };
 
@@ -85,8 +86,14 @@ function AptyContentHostsPanel({ origins }: { origins: readonly string[] }) {
   );
 }
 
-/** Whether Ask Dapty has a KB tenant (SE flow WP11): read-only, IT sets it. */
-function AskDaptyStatusPanel({ set }: { set: boolean }) {
+const ASK_DAPTY_STATUS = {
+  "built-in": "askDaptyStatus.builtIn",
+  policy: "askDaptyStatus.set",
+  off: "askDaptyStatus.off",
+} as const;
+
+/** Where Ask Dapty's KB comes from (SE flow WP11, D-KB-DEFAULT): read-only, IT can override it. */
+function AskDaptyStatusPanel({ source }: { source: AskDaptySource }) {
   const { t } = useTranslation();
   return (
     <Card>
@@ -96,7 +103,7 @@ function AskDaptyStatusPanel({ set }: { set: boolean }) {
       </CardHeader>
       <CardContent>
         <p className="text-sm" data-testid="ask-dapty-status">
-          {t(set ? "askDaptyStatus.set" : "askDaptyStatus.notSet")}
+          {t(ASK_DAPTY_STATUS[source])}
         </p>
       </CardContent>
     </Card>
@@ -114,7 +121,7 @@ export function AptySections() {
   return (
     <>
       <AptyContentHostsPanel origins={policy.contentOrigins} />
-      <AskDaptyStatusPanel set={policy.askDaptySet} />
+      <AskDaptyStatusPanel source={policy.askDapty} />
       {policy.clientRecord === "optional" && <AptyClientPanel />}
     </>
   );

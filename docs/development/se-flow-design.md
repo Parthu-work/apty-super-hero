@@ -530,13 +530,16 @@ Each row's code citation is in `se-flow-coverage.md` §10 (5.x) and §11
 | Key | Holds | If absent | State |
 |---|---|---|---|
 | `aptyContentOrigins` | Extra content hosts | Only the page's content URL | Built |
-| `askDapty` | `aiBackendURL`, `kbTenantId`, `kbApplicationIds{4.x,5.x}`, `envId`, `applicationType` | No Ask Dapty call | New |
+| `askDapty` | `aiBackendURL`, `kbTenantId`, `kbApplicationIds{4.x,5.x}`, `envId`, `applicationType`; or `{enabled: false}` | Apty's built-in KB, fixed in the Agent's code (D-KB-DEFAULT); `{enabled: false}` turns Ask Dapty off | Built |
 | `modelA` | `openai` or `azure`, host, model (`gpt-6-luna`), token | Straight to Model B | New |
 | `aptyClientRecord` | `off` or `optional` | `off`: the Client is never contacted and its ID screens are hidden | New |
 | `kbToModel` (exists) | Whether card text may go to a model | `off` | Exists |
 
 Every new network behaviour is gated by these keys and by the existing
-"Apty content" switch in Settings.
+"Apty content" switch in Settings. Ask Dapty is the one call made with no
+policy (D-KB-DEFAULT): the built-in KB settings live in agent-core's
+`BUILT_IN_ASK_DAPTY`, never read from the page, chat or a model, and a
+policy replaces or turns them off.
 
 ## 10. Accuracy, drift and measurement
 

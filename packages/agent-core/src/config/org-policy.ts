@@ -37,8 +37,11 @@ export interface OrgPolicy {
   aptyClientRecord?: "off" | "optional";
   /** SE flow WP6 (D-ASKFIRST): sets the SE's `askFirst` setting and locks it. */
   aptyAskFirst?: boolean;
-  /** SE flow WP11 (D-KB): the Ask Dapty KB tenant; absent means Ask Dapty is never called. */
-  askDapty?: AskDaptyPolicy;
+  /**
+   * SE flow WP11 (D-KB): the Ask Dapty KB tenant. Absent: the built-in KB
+   * (D-KB-DEFAULT); `{ enabled: false }`: Ask Dapty is never called.
+   */
+  askDapty?: AskDaptyPolicy | AskDaptyOff;
   /** SE flow WP11 (D-DAPTY-WHEN): locks when a case run asks Ask Dapty. */
   askDaptyWhen?: AskDaptyWhen;
   /** SE flow WP12: Ask AI anyway's first model (slot A); absent, only the Agent's own model is asked. */
@@ -105,6 +108,28 @@ export interface AskDaptyPolicy {
   applicationType: AskDaptyApplicationType;
 }
 
+/** A policy that turns Ask Dapty off (D-KB-DEFAULT). */
+export interface AskDaptyOff {
+  enabled: false;
+}
+
+/**
+ * The KB every SE's Agent asks when no policy names one (owner decision
+ * D-KB-DEFAULT): fixed here, never read from the page, the chat or a model,
+ * so the host rule (A1, §1.6) holds. None of it is a secret: the route is
+ * public.
+ */
+export const BUILT_IN_ASK_DAPTY: Readonly<AskDaptyPolicy> = Object.freeze({
+  aiBackendURL: "https://api.app.apty.ai",
+  kbTenantId: "019d6cf3-17f2-7455-826e-2d7eec6dbec7",
+  kbApplicationIds: Object.freeze({
+    "4.x": "019d6cf4-ad14-74b9-987d-8516bbe8b5e9",
+    "5.x": "019d6cf4-ad14-74b9-987d-8516bbe8b5e9",
+  }),
+  envId: "019d6cf4-ad1a-757d-8079-b84b8921662b",
+  applicationType: "GENERIC",
+});
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENV_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const ASK_DAPTY_KEYS = [
@@ -113,6 +138,7 @@ const ASK_DAPTY_KEYS = [
   "kbApplicationIds",
   "envId",
   "applicationType",
+  "enabled",
 ] as const;
 
 /** SE flow WP12: an OpenAI or Azure OpenAI model the organization pays for, asked first. */
@@ -174,12 +200,20 @@ function parseModelA(
  */
 function parseAskDapty(
   raw: unknown,
-): { askDapty: AskDaptyPolicy } | { error: string } {
+): { askDapty: AskDaptyPolicy | AskDaptyOff } | { error: string } {
   if (!isPlainObject(raw)) return { error: "askDapty must be an object" };
   for (const key of Object.keys(raw)) {
     if (!(ASK_DAPTY_KEYS as readonly string[]).includes(key)) {
       return { error: `askDapty.${key} is not a known key` };
     }
+  }
+  if (raw.enabled !== undefined && typeof raw.enabled !== "boolean") {
+    return { error: "askDapty.enabled must be true or false" };
+  }
+  if (raw.enabled === false) {
+    return Object.keys(raw).length === 1
+      ? { askDapty: { enabled: false } }
+      : { error: "askDapty: enabled false takes no other keys" };
   }
   const { aiBackendURL, kbTenantId, kbApplicationIds, envId, applicationType } =
     raw;
@@ -724,11 +758,30 @@ export function domConfigRetentionDays(state: OrgPolicyState): number {
   return policyOf(state)?.domConfigRetentionDays ?? 30;
 }
 
-/** The Ask Dapty KB tenant, from an active policy only: an invalid policy calls nothing. */
+/** Where Ask Dapty's settings come from (D-KB-DEFAULT), for Options. */
+export type AskDaptySource = "built-in" | "policy" | "off";
+
+export function askDaptySource(state: OrgPolicyState): AskDaptySource {
+  if (state.kind === "invalid") return "off";
+  const entry = state.kind === "active" ? state.policy.askDapty : undefined;
+  if (!entry) return "built-in";
+  return "enabled" in entry && entry.enabled === false ? "off" : "policy";
+}
+
+/**
+ * The Ask Dapty KB tenant: the policy's, else the built-in one
+ * (D-KB-DEFAULT); null when a policy turns it off or is invalid (an invalid
+ * policy calls nothing).
+ */
 export function askDaptyPolicy(
   state: OrgPolicyState,
 ): Readonly<AskDaptyPolicy> | null {
-  return state.kind === "active" ? (state.policy.askDapty ?? null) : null;
+  const source = askDaptySource(state);
+  if (source === "off") return null;
+  if (source === "built-in") return BUILT_IN_ASK_DAPTY;
+  return state.kind === "active"
+    ? (state.policy.askDapty as AskDaptyPolicy)
+    : null;
 }
 
 /** When a case run asks Ask Dapty (D-DAPTY-WHEN): the policy's lock, else the SE's choice, else in parallel. */

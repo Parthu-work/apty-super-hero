@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   askDaptyPolicy,
+  askDaptySource,
   askDaptyWhen,
   auditRetentionDays,
+  BUILT_IN_ASK_DAPTY,
   customModelsAllowed,
   domConfigRetentionDays,
   kbPackCheckHours,
@@ -365,11 +367,65 @@ describe("askDapty", () => {
   });
 
   it("is read from an active policy only", () => {
-    expect(askDaptyPolicy({ kind: "none" })).toBeNull();
+    // D-KB-DEFAULT: no policy uses the built-in KB (was: null, no call).
+    expect(askDaptyPolicy({ kind: "none" })).toBe(BUILT_IN_ASK_DAPTY);
     expect(askDaptyPolicy({ kind: "invalid", reason: "x" })).toBeNull();
     expect(askDaptyPolicy(orgPolicyStateOf({ askDapty: VALID }))?.envId).toBe(
       "prod",
     );
+  });
+
+  describe("the built-in default (D-KB-DEFAULT, A-9)", () => {
+    it("uses the built-in KB with no policy, or a policy without askDapty", () => {
+      for (const state of [
+        { kind: "none" } as const,
+        orgPolicyStateOf({ aptyClientRecord: "optional" }),
+      ]) {
+        expect(askDaptyPolicy(state)).toEqual({
+          aiBackendURL: "https://api.app.apty.ai",
+          kbTenantId: "019d6cf3-17f2-7455-826e-2d7eec6dbec7",
+          kbApplicationIds: {
+            "4.x": "019d6cf4-ad14-74b9-987d-8516bbe8b5e9",
+            "5.x": "019d6cf4-ad14-74b9-987d-8516bbe8b5e9",
+          },
+          envId: "019d6cf4-ad1a-757d-8079-b84b8921662b",
+          applicationType: "GENERIC",
+        });
+        expect(askDaptySource(state)).toBe("built-in");
+      }
+    });
+
+    it("lets a policy replace it", () => {
+      const state = orgPolicyStateOf({ askDapty: VALID });
+      expect(askDaptyPolicy(state)?.envId).toBe("prod");
+      expect(askDaptySource(state)).toBe("policy");
+    });
+
+    it("lets a policy turn it off, and then nothing is called", () => {
+      const state = orgPolicyStateOf({ askDapty: { enabled: false } });
+      expect(askDaptyPolicy(state)).toBeNull();
+      expect(askDaptySource(state)).toBe("off");
+    });
+
+    it.each([
+      [{ enabled: "no" }, /enabled must be true or false/],
+      [{ ...VALID, enabled: false }, /takes no other keys/],
+    ])("refuses %j", (askDapty, reason) => {
+      const parsed = parseOrgPolicy({ askDapty });
+      expect(parsed.ok).toBe(false);
+      expect(!parsed.ok && parsed.reason).toMatch(reason);
+    });
+
+    it("accepts enabled: true with the KB settings", () => {
+      expect(parseOrgPolicy({ askDapty: { ...VALID, enabled: true } }).ok).toBe(
+        true,
+      );
+    });
+
+    it("is frozen, so nothing can change it at run time", () => {
+      expect(Object.isFrozen(BUILT_IN_ASK_DAPTY)).toBe(true);
+      expect(Object.isFrozen(BUILT_IN_ASK_DAPTY.kbApplicationIds)).toBe(true);
+    });
   });
 
   it("asks in parallel unless the SE or the policy says otherwise", () => {

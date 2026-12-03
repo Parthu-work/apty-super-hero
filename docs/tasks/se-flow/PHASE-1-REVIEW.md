@@ -1069,6 +1069,19 @@ Every default in master §5 and AUDIT-CORRECTIONS §E, with:
   reads nothing itself. This is the Phase 1 design, not a gap: read-only
   tools (with A8's fixed `userId`) may come in a later phase if real cases
   need them.
+- D-KB-DEFAULT (Phase 1 completion, A-9; supersedes "no Ask Dapty call
+  without `askDapty`"): the D-KB settings ship as a built-in default in
+  agent-core (`BUILT_IN_ASK_DAPTY` in `config/org-policy.ts`), so Ask Dapty
+  is asked with no policy. None of the values is a secret, and they are
+  fixed in code, never read from the page, chat or a model. A policy
+  `askDapty` replaces the default (same validation); `{ "enabled": false }`
+  alone turns it off (no call; the row reads "Ask Dapty: turned off by your
+  organization's policy"); an invalid policy also turns it off. Options
+  shows "Ask Dapty: built-in KB", "set by policy" or "off". The E2E harness
+  answers the built-in host with a give-up (`routeBuiltInAskDapty`), so no
+  test reaches the real ai-service; `ask-dapty.e2e` asserts the built-in
+  request (URL and body) with no policy. `ORG_POLICY.md`, `PRIVACY.md` and
+  `se-flow-design.md` §9 updated.
 
 ## 5. Facts found changed
 
@@ -1198,6 +1211,10 @@ Phase 1 completion (A-2, the owner's title rule):
 |---|---|
 | `agent-core/src/apty/rules/rules.test.ts` ("says the last activity time and a custom script are not readable") | **Setup only (A-3):** its custom script was `return true`, which A-3 now decides by reading it; the fixture is now `return window.isAdmin`, still undecided. The assertion (the reason names a custom script) is unchanged |
 | `tooling/e2e/ask-dapty.e2e.test.mjs` ("gives identical rows, causes, case issues and content requests in all five runs") | **Setup only (A-7):** the check part of the card is compared with Ask Dapty's sections removed (its row, guidance and the KB cards); the new "KB cards unavailable" row belongs to the KB cards, which depend on Ask Dapty's outcome by design, so it is removed with them. Assertions unchanged; a new test asserts that row in the four runs with the gate open and not in the KB-answer run |
+| `agent-core/src/config/org-policy.test.ts` ("is read from an active policy only") | **Migrated (D-KB-DEFAULT, A-9):** with no policy `askDaptyPolicy` is the built-in KB (`BUILT_IN_ASK_DAPTY`), not `null`. The invalid-policy case still expects `null` |
+| `browser-runtime/src/apty/diagnosis/responder.test.ts` (the managed-storage stub; "streams the context row…") | **Setup (D-KB-DEFAULT, A-9):** the stub policy sets `askDapty: { enabled: false }` so no unit test reaches the built-in host (checked: none does). **Migrated:** the row that read "not set up (no KB tenant)" now reads "Ask Dapty: turned off by your organization's policy" |
+| `apps/browser-extension/src/entrypoints/options/apty-sections.test.tsx` (Ask Dapty status) | **Migrated (D-KB-DEFAULT, A-9):** no policy reads "Ask Dapty: built-in KB" (was "not set (no KB tenant); no call is made."); a set policy reads "Ask Dapty: set by policy" (was "KB tenant set"). A new test covers "off" |
+| `tooling/e2e/ask-dapty.e2e.test.mjs` ("makes no call…") and `tooling/e2e/harness.mjs` | **Setup (D-KB-DEFAULT, A-9):** the "Ask Dapty unset" run now sets an explicit policy `askDapty: { enabled: false }`, and its row reads "Ask Dapty: turned off by your organization's policy" (was "not set up (no KB tenant)"); it also asserts the built-in host got nothing. Every browser answers `https://api.app.apty.ai` with a give-up through `context.route`, so no E2E reaches the real ai-service. New test: no `askDapty` in the policy asks the built-in KB once with the built-in tenant, application and environment |
 | `tooling/e2e/visibility-check.e2e.test.mjs` ("reads a workflow's steps from its own file…") | **Migrated (A-2):** "workflow 'Take a tour' step 3 fails" is an S-STEP case, so the card is titled "Why “Take a tour” may be stuck or end early" instead of "Why Apty may not find the element of “Take a tour”". The rows and the step assertion are unchanged |
 
 ## 7. Partial, and why

@@ -46,7 +46,11 @@ export type AskDaptyClass =
   | "web_or_unknown";
 
 export type AskDaptyOutcome =
-  | { kind: "not_set_up"; reason: "no_policy" | "no_application_for_version" }
+  | {
+      kind: "not_set_up";
+      /** `off`: the organization's policy turns Ask Dapty off (D-KB-DEFAULT). */
+      reason: "no_policy" | "no_application_for_version" | "off";
+    }
   | {
       kind: AskDaptyClass;
       route: AskDaptyReply["route"];

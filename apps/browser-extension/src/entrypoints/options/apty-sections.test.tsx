@@ -54,10 +54,21 @@ describe("AptySections", () => {
     expect(screen.queryByLabelText("Apty Client panel")).toBeNull();
   });
 
-  it("says whether Ask Dapty has a KB tenant", async () => {
+  it("says Ask Dapty uses the built-in KB with no policy (D-KB-DEFAULT)", async () => {
     render(<AptySections />);
     expect(await screen.findByTestId("ask-dapty-status")).toHaveTextContent(
-      "Ask Dapty: not set (no KB tenant); no call is made.",
+      "Ask Dapty: built-in KB",
+    );
+  });
+
+  it("says Ask Dapty is off when the policy turns it off (A-9)", async () => {
+    policy.value = {
+      kind: "active",
+      policy: { askDapty: { enabled: false } },
+    };
+    render(<AptySections />);
+    expect(await screen.findByTestId("ask-dapty-status")).toHaveTextContent(
+      "Ask Dapty: off (turned off by policy); no call is made.",
     );
   });
 
@@ -76,7 +87,7 @@ describe("AptySections", () => {
     };
     render(<AptySections />);
     expect(await screen.findByTestId("ask-dapty-status")).toHaveTextContent(
-      "Ask Dapty: KB tenant set",
+      "Ask Dapty: set by policy",
     );
   });
 });

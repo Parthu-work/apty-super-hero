@@ -55,6 +55,13 @@ export function askDaptyRow(
   } as const;
   switch (outcome.kind) {
     case "not_set_up":
+      if (outcome.reason === "off") {
+        return {
+          ...row,
+          label: "Ask Dapty: turned off by your organization's policy",
+          source: "not-checked",
+        };
+      }
       return outcome.reason === "no_policy"
         ? {
             ...row,

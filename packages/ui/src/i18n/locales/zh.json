@@ -1,9 +1,11 @@
 {
   "askDaptyStatus": {
     "title": "Ask Dapty",
-    "description": "在工作流案例运行时，Agent 可以向组织策略指定的知识库租户（askDapty）的 Ask Dapty（Apty 的 ai-service）请求指导。只发送经过遮盖的问题。",
-    "set": "Ask Dapty：已设置知识库租户",
-    "notSet": "Ask Dapty：未设置（无知识库租户）；不会发起调用。"
+    "description": "在工作流案例运行时，Agent 会向 Ask Dapty（Apty 的 ai-service）请求指导：使用 Apty 的内置知识库，或组织策略指定的知识库租户（askDapty），策略也可以将其关闭。只发送经过遮盖的问题。",
+    "set": "Ask Dapty：由策略设置",
+    "notSet": "Ask Dapty：未设置（无知识库租户）；不会发起调用。",
+    "builtIn": "Ask Dapty：内置 KB",
+    "off": "Ask Dapty：已关闭（由策略关闭）；不会发出调用。"
   },
   "aptyContentHosts": {
     "title": "Apty 内容主机",

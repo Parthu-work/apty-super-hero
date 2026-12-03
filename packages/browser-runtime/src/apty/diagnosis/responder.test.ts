@@ -27,8 +27,14 @@ const settings = vi.hoisted(() => ({
       get: vi.fn(async (key: string) => ({ [key]: settings.value })),
     },
     onChanged: { addListener: vi.fn() },
-    // These checks read the Apty Client's record, which the policy allows (SE flow WP3).
-    managed: { get: vi.fn(async () => ({ aptyClientRecord: "optional" })) },
+    // These checks read the Apty Client's record, which the policy allows (SE flow WP3);
+    // Ask Dapty is off so no test calls the built-in KB (D-KB-DEFAULT).
+    managed: {
+      get: vi.fn(async () => ({
+        aptyClientRecord: "optional",
+        askDapty: { enabled: false },
+      })),
+    },
   },
   tabs: { get: mockTabsGet },
 };
@@ -1181,13 +1187,13 @@ describe("the live checklist (SE flow WP7)", () => {
       ["load:rule.json", "unknown", true],
       ["load:rule.json", "info", false],
     ]);
-    // SE flow WP11: a workflow case reports Ask Dapty; no policy here, so not set up.
+    // SE flow WP11: a workflow case reports Ask Dapty; the policy here turns it off.
     expect(rows.filter((r) => r.id === "ask-dapty").map(status)).toEqual([
       ["ask-dapty", "info", true],
       ["ask-dapty", "info", false],
     ]);
     expect(rows.filter((r) => r.id === "ask-dapty").at(-1)?.label).toBe(
-      "Ask Dapty: not set up (no KB tenant)",
+      "Ask Dapty: turned off by your organization's policy",
     );
     expect((final.result as DiagnosisResult).packId).toBe(
       "content-not-visible",
