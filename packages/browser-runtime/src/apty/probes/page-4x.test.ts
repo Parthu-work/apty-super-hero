@@ -43,13 +43,16 @@ describe("readPage4xOnTab: the page's mode and segment-script keys", () => {
     delete (globalThis as { chrome?: unknown }).chrome;
   });
 
-  const readFor = async (mode?: "extension" | "injected") => {
+  const readFor = async (
+    mode?: "extension" | "injected",
+    config: Record<string, unknown> = {},
+  ) => {
     vi.resetModules();
     vi.doMock("./tab-page.js", () => ({
       tabAptyPage: () => ({
         probe: async () =>
           mode
-            ? { ok: true, config: { version: "4.x", mode } }
+            ? { ok: true, config: { version: "4.x", mode, ...config } }
             : { ok: false, reason: "no-apty" },
       }),
     }));
@@ -84,5 +87,13 @@ describe("readPage4xOnTab: the page's mode and segment-script keys", () => {
     expect(extension.read?.segmentData).toBeUndefined();
     expect(extension.worlds).toEqual([undefined]);
     expect((await readFor()).read?.mode).toBeUndefined();
+  });
+
+  it("D-20: says self-hosted only for an Extension-mode Client whose config says so", async () => {
+    const own = await readFor("extension", { isSelfHosted: true });
+    expect(own.read?.selfHosted).toBe(true);
+    expect((await readFor("extension")).read?.selfHosted).toBeUndefined();
+    const injected = await readFor("injected", { isSelfHosted: true });
+    expect(injected.read?.selfHosted).toBeUndefined();
   });
 });

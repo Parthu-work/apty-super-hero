@@ -62,6 +62,21 @@ export interface Page4xRead {
   lookups?: ScriptLookups;
   /** SCR-09: each read's presence. */
   worldReads?: WorldReads;
+  /** D-18: `navigator.userAgent` names Firefox. */
+  firefox?: boolean;
+  /** D-20: the Client's config says self-hosted (`isSelfHosted`). */
+  selfHosted?: boolean;
+  /** D-24, D-25: `#letznav-script`'s attributes. */
+  snippet?: SnippetAttributes;
+  /** D-23: `localStorage.apty_config.validTill` (inject/config.ts:29-34,113-121@bbb4cbc); null when there is none. */
+  configValidTill?: string | null;
+}
+
+/** D-24, D-25: the injected snippet's own attributes, as text (null when absent). */
+export interface SnippetAttributes {
+  selfHosted: string | null;
+  regExpUrl: string | null;
+  clientVersion: string | null;
 }
 
 export type SegmentDataKeys =
@@ -98,7 +113,8 @@ export function segmentDataKeysInPage(): SegmentDataKeys {
   }
 }
 
-function readPage4xInPage(request: Page4xRequest): Page4xRead {
+/** @internal */
+export function readPage4xInPage(request: Page4xRequest): Page4xRead {
   const MAX = 200_000;
   const get = (store: () => Storage, key: string, old?: string) => {
     const value = store().getItem(key) ?? (old ? store().getItem(old) : null);
@@ -128,6 +144,22 @@ function readPage4xInPage(request: Page4xRequest): Page4xRead {
   } catch {
     storageBlocked = true;
   }
+  // Only the time stamp: the cached flags and paths stay in the page.
+  let configValidTill: string | null | undefined;
+  try {
+    const raw = localStorage.getItem("apty_config");
+    const cached = raw ? (JSON.parse(raw.slice(0, MAX)) as unknown) : null;
+    const till =
+      cached && typeof cached === "object"
+        ? (cached as { validTill?: unknown }).validTill
+        : undefined;
+    configValidTill = typeof till === "string" ? till.slice(0, 64) : null;
+  } catch {
+    configValidTill = undefined;
+  }
+  const snippetScript = document.getElementById("letznav-script");
+  const attr = (name: string) =>
+    snippetScript?.getAttribute(name)?.slice(0, 64) ?? null;
   const elementOf = (type: 3 | 4, selector: string): Element | null => {
     if (type === 3) return document.querySelector(selector);
     return document.evaluate(
@@ -208,6 +240,17 @@ function readPage4xInPage(request: Page4xRequest): Page4xRead {
       : {}),
     elements,
     ...(storageBlocked ? { storageBlocked } : {}),
+    ...(configValidTill !== undefined ? { configValidTill } : {}),
+    ...(snippetScript
+      ? {
+          snippet: {
+            selfHosted: attr("data-self-hosted"),
+            regExpUrl: attr("data-reg-exp-url"),
+            clientVersion: attr("data-client-version"),
+          },
+        }
+      : {}),
+    ...(/\bFirefox\//.test(navigator.userAgent) ? { firefox: true } : {}),
     playerRoot: !root
       ? "none"
       : root.classList.contains("letznav-isolated-player")
@@ -271,6 +314,12 @@ export async function readPage4xOnTab(
       ...rest,
       cspAllows: allows,
       ...(mode ? { mode } : {}),
+      ...(probe?.ok &&
+      probe.config.version === "4.x" &&
+      probe.config.mode === "extension" &&
+      probe.config.isSelfHosted === true
+        ? { selfHosted: true }
+        : {}),
       ...(segmentData ? { segmentData } : {}),
       ...(lookups ? { lookups } : {}),
       ...(worldReads ? { worldReads } : {}),

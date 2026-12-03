@@ -388,8 +388,12 @@ function selfHostedFindings(input: Load4xInput): Finding[] {
       group: "Load",
       label: "Self-hosted test extension: not checked",
       status: "unknown",
+      // D-19: the Client asks chrome.management, which its manifest does not
+      // grant, so the lookup gives null (extension-management.helpers.ts:1-14,
+      // manifest.json:13@bbb4cbc): inferred, so a candidate.
+      candidate: true,
       reason:
-        "If the self-hosted configuration names a test extension that is enabled in this browser, the 4.x player does not load; the Agent cannot see the browser's extensions without asking.",
+        "If the self-hosted configuration names a test extension that is enabled in this browser, the 4.x player does not load; the Agent cannot see the browser's extensions without asking. This check likely never stops the player: the Client lacks the management permission it needs to see other extensions.",
       subject: "test-extension",
     },
   ];

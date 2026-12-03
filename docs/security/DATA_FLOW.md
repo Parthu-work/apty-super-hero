@@ -127,6 +127,13 @@ From the 5.x Client's `player-config.json` the probe also keeps the origins
 say when the Client's background needs CORS to reach them (C-7). Those
 hosts are never contacted, and the card names the host only.
 
+For a 4.x page the isolated-world reader also keeps the injected snippet's
+`data-self-hosted`, `data-reg-exp-url` and `data-client-version`
+attributes (64 characters at most), the `validTill` time stamp of
+`localStorage.apty_config` (the cached flags and paths in it are parsed
+in the page and never returned), and whether the browser is Firefox
+(D-18, D-23 to D-25). None of it leaves the case.
+
 ## Never sent
 
 - A HAR file picked on **Check a HAR file**: read in the panel, kept in

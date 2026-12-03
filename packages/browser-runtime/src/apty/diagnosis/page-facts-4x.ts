@@ -6,7 +6,7 @@
  */
 
 import type { rules } from "@apty/agent-core";
-import type { SegmentDataKeys } from "../probes/page-4x.js";
+import type { SegmentDataKeys, SnippetAttributes } from "../probes/page-4x.js";
 import type { CspAllows } from "../probes/page-csp.js";
 import type { ScriptLookups } from "../probes/script-lookups.js";
 import type { WorldReads } from "../probes/world-reads.js";
@@ -48,6 +48,14 @@ export interface PageFacts4x {
   lookups?: ScriptLookups;
   /** SCR-09: each window path, storage key and segment variable's presence. */
   worldReads?: WorldReads;
+  /** D-18: the page's browser is Firefox. */
+  firefox?: boolean;
+  /** D-20: the Client's config says self-hosted. */
+  selfHosted?: boolean;
+  /** D-24, D-25: the injected snippet's raw attributes. */
+  snippet?: SnippetAttributes;
+  /** D-23: `localStorage.apty_config.validTill`; null when there is none. */
+  configValidTill?: string | null;
 }
 
 /** The auto-trigger history the player reads (F4-67): host localStorage only, never the user file. */

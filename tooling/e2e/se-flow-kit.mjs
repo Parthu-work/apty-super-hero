@@ -24,6 +24,8 @@ const NOT_FOUND = JSON.stringify({ message: "No data found", status: 404 });
 export async function startContentHost(routes) {
   const served = [];
   const overrides = new Map();
+  /** path → HTTP status to answer with instead of 200 (D-26). */
+  const statuses = new Map();
   const stalls = new Set();
   const held = [];
   const host = await startServer((req, res) => {
@@ -58,10 +60,13 @@ export async function startContentHost(routes) {
       res.end();
       return;
     }
-    res.writeHead(200, { "content-type": "application/json", etag });
+    res.writeHead(statuses.get(url.pathname) ?? 200, {
+      "content-type": "application/json",
+      etag,
+    });
     res.end(body);
   });
-  return { host, served, overrides, stalls, held };
+  return { host, served, overrides, statuses, stalls, held };
 }
 
 /** Records, from the panel's clock, when the first row and the result card appear. */

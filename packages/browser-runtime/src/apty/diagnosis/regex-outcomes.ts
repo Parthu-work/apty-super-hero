@@ -30,6 +30,8 @@ export function patternsOf(evidence: ClientEvidence): string[] {
       found.push(...texts(env.urls));
       const url = text(env.url);
       if (url) found.push(url);
+      // D-25: the 4.x version-control snippet tests its own form of the pattern.
+      if (url && isRec(app.environments)) found.push(snippetPattern(url));
     }
   }
   const appData = evidence.files["app-data.json"]?.json;
@@ -43,6 +45,10 @@ export function patternsOf(evidence: ClientEvidence): string[] {
   }
   return [...new Set(found)];
 }
+
+/** The 4.x version-control snippet's RegExp for an environment URL (inject-template.js:142@bbb4cbc). */
+export const snippetPattern = (url: string) =>
+  url.replaceAll("*", ".*").replaceAll("..", ".");
 
 export async function withRegexOutcomes(
   evidence: ClientEvidence,

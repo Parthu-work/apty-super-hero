@@ -18,6 +18,7 @@ import {
   text,
 } from "../diagnosis/pack-kit.js";
 import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
+import { platform4x } from "../diagnosis/platform-4x.js";
 import { ruleProbes4x } from "../diagnosis/rule-inputs-4x.js";
 import type { ClientEvidence } from "../diagnosis/types.js";
 import type { Page4xRead, Page4xRequest } from "../probes/page-4x.js";
@@ -32,6 +33,7 @@ export const GROUPS_4X: readonly CaseGroup<PageFacts4x>[] = [
   load4x,
   flow4x,
   scripts4x,
+  platform4x,
 ];
 
 /** The flow's ID when the query names exactly one flow in flow.json. */
@@ -144,6 +146,12 @@ export function pageFacts4x(
     ...(read.segmentData ? { segmentData: read.segmentData } : {}),
     ...(read.lookups ? { lookups: read.lookups } : {}),
     ...(read.worldReads ? { worldReads: read.worldReads } : {}),
+    ...(read.firefox ? { firefox: true } : {}),
+    ...(read.selfHosted ? { selfHosted: true } : {}),
+    ...(read.snippet ? { snippet: read.snippet } : {}),
+    ...(read.configValidTill !== undefined
+      ? { configValidTill: read.configValidTill }
+      : {}),
   };
 }
 

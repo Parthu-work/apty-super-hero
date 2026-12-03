@@ -1,0 +1,45 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { readPage4xInPage } from "./page-4x";
+
+describe("readPage4xInPage: the injected snippet and its cached config (D-18, D-23, D-24, D-25)", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it("reads the snippet's raw attributes and only the cache's time stamp", () => {
+    document.body.innerHTML =
+      '<script id="letznav-script" data-self-hosted="false" data-client-version="4.21.3"></script>';
+    localStorage.setItem(
+      "apty_config",
+      JSON.stringify({
+        validTill: "Sun Nov 29 2026 13:00:00 GMT+0000",
+        featureFlags: { selfHosted: { status: true } },
+        staticFilesPath: "https://static.example.test/",
+      }),
+    );
+    const read = readPage4xInPage({ steps: [] });
+    expect(read.snippet).toEqual({
+      selfHosted: "false",
+      regExpUrl: null,
+      clientVersion: "4.21.3",
+    });
+    expect(read.configValidTill).toBe("Sun Nov 29 2026 13:00:00 GMT+0000");
+    expect(JSON.stringify(read)).not.toContain("static.example.test");
+    expect(read.firefox).toBeUndefined();
+  });
+
+  it("says when there is no snippet or no cache, and names Firefox", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0",
+    );
+    const read = readPage4xInPage({ steps: [] });
+    expect(read.snippet).toBeUndefined();
+    expect(read.configValidTill).toBeNull();
+    expect(read.firefox).toBe(true);
+    localStorage.setItem("apty_config", "{not json");
+    expect(readPage4xInPage({ steps: [] }).configValidTill).toBeUndefined();
+  });
+});

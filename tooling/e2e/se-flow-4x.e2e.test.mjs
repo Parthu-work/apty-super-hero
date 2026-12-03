@@ -121,6 +121,12 @@ before(async () => {
     // "region" (the fake Client injects on localhost pages, not here).
     "/inj/app.html": () =>
       `<title>CRM</title><h1>Accounts</h1><script id="letznav-script" data-instanceid="${TENANT}" data-content-url="${content.host.origin}"></script><script>window.__APTY_ADVANCED_JS_DATA__ = { region: "emea" };</script>`,
+    // D-23, D-24: Boolean("false") is true; the injected loader's cache, 30 min to go.
+    "/inj/self.html": () =>
+      `<title>CRM</title><h1>Accounts</h1><script id="letznav-script" data-instanceid="${TENANT}" data-content-url="${content.host.origin}" data-self-hosted="false" data-reg-exp-url="false"></script><script>localStorage.setItem("apty_config", JSON.stringify({ validTill: String(new Date(Date.now() + 30 * 60000)) }));</script>`,
+    // D-22: no inline script may run, so the loader's frame gets no player.
+    "/inj/csp.html": () =>
+      `<meta http-equiv="Content-Security-Policy" content="script-src 'self'"><title>CRM</title><h1>Accounts</h1><script id="letznav-script" data-instanceid="${TENANT}" data-content-url="${content.host.origin}"></script>`,
   });
   pageOrigin = site.origin.replace("127.0.0.1", "localhost");
   content = await startContentHost(routes);
@@ -692,5 +698,158 @@ describe("SE flow WP15, 4.x: requests", () => {
         ),
       flipped: (text) => !/hideInWidget = true/.test(text),
     });
+  });
+});
+
+describe("SE flow WP15, 4.x: Block B-4 platform rows in the browser", () => {
+  const injectedOn = (path) => async () => {
+    const page = await browser.context.newPage();
+    await page.goto(`${site.origin}${path}`);
+    return page;
+  };
+  const injectedApp = () => {
+    const appUrls = JSON.parse(fixture("app-urls.json"));
+    appUrls[0].environments["1"].url = `${site.origin}/inj/*`;
+    content.overrides.set(`${tenant}/app-urls.json`, JSON.stringify(appUrls));
+  };
+  /** A live-checklist row, shown as "<status>: <group> <label><reason>". */
+  const seen = (run, label) => run.rowsSeen.some((row) => row.includes(label));
+  const LIST = {
+    userId: "user-0001",
+    message: "workflow 'Create a lead' is not in the widget",
+    title: "Why “Create a lead” may not be visible",
+  };
+
+  it("D-17, D-18, D-19, D-20, D-21, D-26: in Extension mode, OneX is not readable, Firefox starts no player, a self-hosted host outside *.apty.io needs CORS and a 401 is read as content", async () => {
+    const flags = JSON.parse(fixture("feature-flag.json"));
+    flags.selfHosted = { key: "SelfHosted", status: true };
+    content.overrides.set(`${tenant}/feature-flag.json`, JSON.stringify(flags));
+    const appUrls = JSON.parse(fixture("app-urls.json"));
+    appUrls[0].environments["1"].url = `${pageOrigin}/crm/*`;
+    appUrls[0].environments["1"].hostedContentUrl =
+      "https://content.example.org/apty";
+    content.overrides.set(`${tenant}/app-urls.json`, JSON.stringify(appUrls));
+    content.statuses.set(`${app}/segments.json`, 401);
+    try {
+      const run = await runCase(harness(), {
+        ...LIST,
+        open: async () => {
+          const page = await browser.context.newPage();
+          const cdp = await browser.context.newCDPSession(page);
+          await cdp.send("Emulation.setUserAgentOverride", {
+            userAgent:
+              "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0",
+          });
+          await page.goto(`${pageOrigin}/crm/app.html`);
+          await page.waitForFunction(() =>
+            Array.from(document.scripts).some((s) =>
+              s.src.endsWith("/window.var.js"),
+            ),
+          );
+          return page;
+        },
+      });
+      for (const id of ["LD4-D-18", "LD4-D-20", "LD4-D-26"]) {
+        assert.ok(run.issues.includes(id), `${id}: ${run.issues.join(" ")}`);
+      }
+      assert.ok(run.candidates.includes("LD4-P4-04"), run.candidates.join(" "));
+      assert.match(
+        run.text,
+        /This environment's content comes from content\.example\.org, so every content file needs CORS headers/,
+      );
+      assert.match(run.text, /segments\.json: HTTP 401/);
+      assert.ok(
+        seen(
+          run,
+          "Self-hosted: no user file, activities, session tracking or system config",
+        ),
+        run.rowsSeen.join(" | "),
+      );
+      assert.ok(
+        run.notChecked.includes(
+          "OneX mode: whether the player waits for the OneX app is not known",
+        ),
+        run.notChecked.join(" | "),
+      );
+      assert.ok(!/https?:\/\/content\.example\.org/.test(run.text));
+    } finally {
+      content.overrides.clear();
+      content.statuses.clear();
+    }
+  });
+
+  it("D-27: with widget SSO the player may start minutes later, and a 401 may be the Agent's missing token", async () => {
+    const flags = JSON.parse(fixture("feature-flag.json"));
+    flags.widgetSSO = { key: "WidgetSSO", status: true };
+    content.overrides.set(`${tenant}/feature-flag.json`, JSON.stringify(flags));
+    content.overrides.set(
+      `${tenant}/tenant-config.json`,
+      JSON.stringify({ widgetSSOConfig: { enabled: true } }),
+    );
+    content.statuses.set(`${app}/segments.json`, 401);
+    try {
+      const run = await caseOn("/crm/app.html", LIST);
+      assert.ok(
+        seen(run, "With widget SSO the player may appear minutes later"),
+        run.rowsSeen.join(" | "),
+      );
+      assert.ok(!run.issues.includes("LD4-D-26"), run.issues.join(" "));
+    } finally {
+      content.overrides.clear();
+      content.statuses.clear();
+    }
+  });
+
+  it('D-23, D-24, D-25: an injected snippet with data-self-hosted="false", a cached config and the snippet\'s fallback version', async () => {
+    injectedApp();
+    try {
+      const run = await runCase(harness(), {
+        ...LIST,
+        open: injectedOn("/inj/self.html"),
+      });
+      assert.equal(
+        run.issues.filter((id) => id === "LD4-D-24").length,
+        2,
+        run.issues.join(" "),
+      );
+      assert.match(
+        run.text,
+        /reads data-self-hosted as Boolean\(attribute\), so any text, "false" included, turns self-hosting on/,
+      );
+      assert.ok(
+        run.rowsSeen.some((label) =>
+          /The injected player reuses its cached settings for \d+ more min/.test(
+            label,
+          ),
+        ),
+        run.rowsSeen.join(" | "),
+      );
+      assert.ok(
+        seen(
+          run,
+          "The snippet falls back to client 4.16.0 (Production sets no version)",
+        ),
+        run.rowsSeen.join(" | "),
+      );
+    } finally {
+      content.overrides.clear();
+    }
+  });
+
+  it("D-22: a page CSP with no inline scripts stops the injected loader", async () => {
+    injectedApp();
+    try {
+      const run = await runCase(harness(), {
+        ...LIST,
+        open: injectedOn("/inj/csp.html"),
+      });
+      assert.ok(run.issues.includes("LD4-D-22"), run.issues.join(" "));
+      assert.match(
+        run.text,
+        /This page's Content-Security-Policy allows no inline script, so the frame gets no player/,
+      );
+    } finally {
+      content.overrides.clear();
+    }
   });
 });
