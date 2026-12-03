@@ -275,7 +275,17 @@ const NOT_HAPPENING =
   /\bnot\b|n't\b|\bnever\b|\bno longer\b|\bstopped\b|\banymore\b/;
 /** A workflow that does not open when launched: the widget, a launcher, a link, Ask Dapty (S-LAUNCH). */
 const DOES_NOT_OPEN =
-  /\b(?:does(?:n't| not)|won't|will not|did(?:n't| not)|can't|cannot|can not|fails? to|never)\s+(?:open|launch|start|play|run|begin)\b|\bclick(?:ing|ed|s)?\b[^.?!]{0,40}\bnothing\b|\bnothing happens\b|\bpermalink\b|(?:\bnot|n't)\s+(?:playing|starting|opening|launching|loading up)\b|\bwon't play\b/;
+  /\b(?:does(?:n't| not)|won't|will not|did(?:n't| not)|can't|cannot|can not|fails? to|never)\s+(?:open|launch|run|begin)\b|\bclick(?:ing|ed|s)?\b[^.?!]{0,40}\bnothing\b|\bnothing happens\b|\bpermalink\b/;
+/**
+ * "Not playing", "not starting", "won't play", "not opening": it may not
+ * open when launched or not start by itself, so the case runs S-LAUNCH and
+ * S-AUTO together (A-1b), unless the message says how it was launched.
+ */
+const MAY_NOT_START =
+  /(?:\bnot|n't)\s+(?:playing|starting|opening|launching|loading up)\b|\b(?:does(?:n't| not)|won't|will not|did(?:n't| not)|can't|cannot|can not|fails? to|never)\s+(?:play|start)\b/;
+/** The SE says how the workflow was launched, so it is S-LAUNCH alone. */
+const LAUNCHED =
+  /\bclick(?:ing|ed|s)?\b|\btap(?:ping|ped|s)?\b|\bfrom the widget\b|\blauncher\b|\bpermalink\b|\blink\b/;
 /**
  * A negative with no specific symptom ("is not working", "broken", "fails"):
  * the case runs S-LAUNCH and S-AUTO together rather than the KB cards (A-1).
@@ -329,8 +339,17 @@ export function routeSymptoms(message: string): SymptomRoute[] {
   if (workflow && AUTO_START.test(lower) && NOT_HAPPENING.test(lower)) {
     add("S-AUTO", workflowRoute);
   }
-  if (workflow && DOES_NOT_OPEN.test(lower) && !AUTO_START.test(lower))
-    add("S-LAUNCH", workflowRoute);
+  if (workflow && !AUTO_START.test(lower)) {
+    if (
+      DOES_NOT_OPEN.test(lower) ||
+      (MAY_NOT_START.test(lower) && LAUNCHED.test(lower))
+    ) {
+      add("S-LAUNCH", workflowRoute);
+    } else if (MAY_NOT_START.test(lower)) {
+      add("S-LAUNCH", workflowRoute);
+      add("S-AUTO", workflowRoute);
+    }
+  }
   const single = routeSymptom(message);
   if (single) {
     const symptom: SymptomId =

@@ -390,26 +390,42 @@ describe("routeSymptoms (SE flow WP6)", () => {
 
   it.each([
     // "is not playing" / "not playing"
-    ["S-LAUNCH", "the Create a lead workflow is not playing, what to do?"],
-    ["S-LAUNCH", "workflow 'Create a lead' is not playing"],
-    ["S-LAUNCH", "our onboarding workflow is not playing for users"],
-    ["S-LAUNCH", "workflow Export a report not playing what to do"],
-    ["S-LAUNCH", "the workflow not playing when I click it"],
-    ["S-LAUNCH", "help, my workflow not playing at all"],
+    "the Create a lead workflow is not playing, what to do?",
+    "workflow 'Create a lead' is not playing",
+    "our onboarding workflow is not playing for users",
+    "workflow Export a report not playing what to do",
+    "help, my workflow not playing at all",
     // "not starting"
-    ["S-LAUNCH", "the Create a lead workflow is not starting"],
-    ["S-LAUNCH", "workflow 'Export a report' not starting what to do?"],
-    ["S-LAUNCH", "my workflow isn't starting from the widget"],
+    "the Create a lead workflow is not starting",
+    "workflow 'Export a report' not starting what to do?",
     // "won't play"
-    ["S-LAUNCH", "the Create a lead workflow won't play"],
-    ["S-LAUNCH", "workflow 'Export a report' won't play, what to do"],
-    ["S-LAUNCH", "our workflow won't play anymore"],
+    "the Create a lead workflow won't play",
+    "workflow 'Export a report' won't play, what to do",
+    "our workflow won't play anymore",
+    // "not opening"
+    "the Create a lead workflow is not opening",
+    "workflow 'Export a report' isn't opening",
+  ])("an ambiguous negative runs S-LAUNCH and S-AUTO: %s (A-1b)", (message) => {
+    const found = symptoms(message);
+    expect(found).toEqual(expect.arrayContaining(["S-LAUNCH", "S-AUTO"]));
+    expect(found).not.toContain("S-LIST");
+  });
+
+  it.each([
+    "the workflow doesn't open when I click it",
+    "the workflow not playing when I click it",
+    "my workflow isn't starting from the widget",
+    "the Create a lead workflow won't open",
+    "clicking the workflow does nothing",
+    "click on the Export a report workflow does nothing",
     // "nothing happens"
-    ["S-LAUNCH", "nothing happens with the Create a lead workflow"],
-    ["S-LAUNCH", "workflow 'Export a report': nothing happens, what to do?"],
-    ["S-LAUNCH", "I open the workflow and nothing happens"],
-  ])("%s from: %s (A-1)", (symptom, message) => {
-    expect(symptoms(message)).toContain(symptom);
+    "nothing happens with the Create a lead workflow",
+    "workflow 'Export a report': nothing happens, what to do?",
+    "I open the workflow and nothing happens",
+  ])("a launch that fails is S-LAUNCH alone: %s (A-1, A-1b)", (message) => {
+    const found = symptoms(message);
+    expect(found).toContain("S-LAUNCH");
+    expect(found).not.toContain("S-AUTO");
   });
 
   it.each([
