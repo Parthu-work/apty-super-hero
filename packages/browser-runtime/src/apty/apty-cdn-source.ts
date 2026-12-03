@@ -132,6 +132,8 @@ export interface CdnSourceOptions {
    * so this path has the replay's host gate, limits, cache and timestamps.
    */
   replay: Pick<ReplaySource, "resolveContext" | "fetchFile">;
+  /** Re-check: ask the host again (conditionally) for a file the case already has. */
+  fresh?: boolean;
   now?: () => number;
 }
 
@@ -146,6 +148,7 @@ export function createCdnResourceSource({
   files,
   storedChats = false,
   replay,
+  fresh = false,
   now = Date.now,
 }: CdnSourceOptions): CdnResourceSource {
   let loading:
@@ -214,7 +217,7 @@ export function createCdnResourceSource({
     };
     let appData: unknown;
     for (const name of files) {
-      const result = await replay.fetchFile(context, name);
+      const result = await replay.fetchFile(context, name, {}, { fresh });
       record(result);
       if (name === "app-data.json" && result.ok) appData = result.json;
     }

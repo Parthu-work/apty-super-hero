@@ -4,6 +4,8 @@ import {
   evidenceFrom,
 } from "@apty/browser-runtime/apty/diagnosis/diagnosis-test-utils";
 import { diagnoseElementNotFound } from "@apty/browser-runtime/apty/diagnosis/element-not-found";
+import tourSteps from "@apty/browser-runtime/apty/diagnosis/fixtures/content-5x/workflow-0c000000-0000-7000-8000-000000000002.json";
+import { withStartStepElement5x } from "@apty/browser-runtime/apty/diagnosis/launch-element-5x";
 import { diagnoseLogsAndErrors } from "@apty/browser-runtime/apty/diagnosis/logs-and-errors";
 import { diagnosePageReadiness } from "@apty/browser-runtime/apty/diagnosis/page-readiness";
 import type { ClientEvidence } from "@apty/browser-runtime/apty/diagnosis/types";
@@ -819,6 +821,74 @@ describe("CheckResultCard", () => {
         "Whether the element is on the page at the moment the content runs",
       ),
     ).toBeInTheDocument();
+  });
+
+  const startStepMissing = async () => {
+    const evidence = evidenceFrom({
+      ...capture(),
+      "workflow-0c000000-0000-7000-8000-000000000002.json": tourSteps,
+    });
+    const checked = diagnoseContentNotVisible(
+      evidence,
+      "workflow",
+      "Take a tour",
+      undefined,
+      { symptom: "S-LAUNCH" },
+    );
+    return withStartStepElement5x(
+      checked,
+      evidence,
+      "Take a tour",
+      async () => ({
+        ok: true as const,
+        frames: [
+          {
+            depth: 0,
+            sameOriginAsTop: true,
+            answered: true,
+            test: {
+              invalid: false,
+              matchCount: 0,
+              renderedCount: 0,
+              brokenHostIndex: null,
+              shadowMatches: 0,
+              chosen: null,
+            },
+          },
+        ],
+      }),
+    );
+  };
+
+  it("names the start step by its order when its element is missing (A-5, D-3)", async () => {
+    render(<CheckResultCard tool={tool(await startStepMissing())} />);
+
+    expect(
+      screen.getAllByText(
+        "The start step (step 1): the stored selector matches nothing on this page.",
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText(/^Step 2:/)).toBeNull();
+  });
+
+  it("names the start step in Chinese (A-5, D-3)", async () => {
+    const languageStorage = {
+      load: vi.fn().mockResolvedValue("zh"),
+      save: vi.fn(),
+      watch: vi.fn(() => () => {}),
+    };
+    const result = await startStepMissing();
+    render(
+      <I18nProvider storageAdapter={languageStorage as never}>
+        <CheckResultCard tool={tool(result)} />
+      </I18nProvider>,
+    );
+
+    expect(
+      (await screen.findAllByText(/^起始步骤（第 1 步）/)).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText(/^第 2 步/)).toBeNull();
+    expect(screen.queryByText(/The start step/)).toBeNull();
   });
 
   it("shows the selector check in Chinese, the element's place included", async () => {

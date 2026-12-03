@@ -2819,7 +2819,8 @@
     "part": {
       "own": "其元素",
       "disabled": "禁用元素 {{n}}",
-      "step": "第 {{n}} 步"
+      "step": "第 {{n}} 步",
+      "start": "起始步骤（第 {{n}} 步）"
     },
     "filesFromCdn": "内容文件读取自 Apty 内容 CDN，因为 Apty Client 不报告其调用。",
     "askDaptyGuidanceKb": "Ask Dapty 指导 · 知识库",

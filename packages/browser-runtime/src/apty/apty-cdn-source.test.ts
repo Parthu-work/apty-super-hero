@@ -443,6 +443,31 @@ describe("createCdnResourceSource and a 4.x player (WP3)", () => {
   });
 });
 
+describe("Re-check through the CDN source (D-3)", () => {
+  it("asks the host again for a file the case already read, only when the source is fresh", async () => {
+    const { fetchImpl, requested } = cdn(ENV_FILES());
+    const replay = createReplaySource({
+      page: page(),
+      fetchImpl: servedBy.get(fetchImpl) ?? fetchImpl,
+    });
+    const read = (fresh?: boolean) =>
+      createCdnResourceSource({
+        page: page(),
+        files: ["workflow.json"],
+        replay,
+        ...(fresh === undefined ? {} : { fresh }),
+      }).listResources();
+    const workflow = `${T}/app-${APP}/env-${ENV}/workflow.json`;
+
+    await read();
+    await read();
+    expect(requested.filter((u) => u === workflow)).toHaveLength(1);
+
+    await read(true);
+    expect(requested.filter((u) => u === workflow)).toHaveLength(2);
+  });
+});
+
 describe("another application's list through the CDN source (A-10b)", () => {
   const APP_Y = "0b000000-0000-7000-8000-00000000000b";
   const ENV_Y = "0e000000-0000-7000-8000-00000000000b";

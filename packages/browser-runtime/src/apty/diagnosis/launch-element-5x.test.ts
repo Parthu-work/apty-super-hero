@@ -77,6 +77,24 @@ describe("the start step's element for a workflow that does not open (A-5)", () 
     );
   });
 
+  it("names the start step by its order, not its place in the file, for the card to show (D-3)", async () => {
+    const { result } = await launched(0);
+    const lookup = result.gates.find((g) => g.id === "lookup");
+    const cause = result.verdict.causes.at(-1);
+    expect(lookup?.detail).toBe(
+      "The start step (step 1): the stored selector matches nothing on this page.",
+    );
+    expect(cause?.summary).toBe(lookup?.detail);
+    for (const params of [lookup?.params, cause?.params]) {
+      expect(params).toMatchObject({ part: "start", n: 1 });
+    }
+    expect(
+      [...(lookup?.evidence ?? []), ...(cause?.evidence ?? [])].some((line) =>
+        line.startsWith("Step 2"),
+      ),
+    ).toBe(false);
+  });
+
   it("says when the selector is ambiguous", async () => {
     const { result } = await launched(3);
     const lookup = result.gates.find((g) => g.id === "lookup");

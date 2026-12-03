@@ -44,13 +44,21 @@ export async function withStartStepElement5x(
     probe,
   );
   const selector = selectorOf(start.step);
+  // The check names a step by its place in the file; the start step is
+  // named by its order, as the start-step row and Studio number it.
+  const label = `The start step (step ${start.order})`;
+  const placed = `Step ${start.n}:`;
+  const relabel = (line: string) =>
+    line.startsWith(placed) ? `${label}:${line.slice(placed.length)}` : line;
+  const params = { part: "start", n: start.order };
   const gates = checked.gates
     .filter((g) => g.id === "element" || g.id === "lookup")
     .map((g) => ({
       ...g,
-      detail: `The start step (step ${start.order}): ${g.detail}`,
+      detail: relabel(g.detail),
+      params: { ...g.params, ...params },
       evidence: [
-        ...g.evidence,
+        ...g.evidence.map(relabel),
         ...(selector && g.id === "lookup" ? [`selector: ${selector}`] : []),
       ],
     }));
@@ -59,7 +67,9 @@ export async function withStartStepElement5x(
     checked.verdict.status === "cause_found"
       ? checked.verdict.causes.map((c) => ({
           ...c,
-          summary: `The start step (step ${start.order}): ${c.summary}`,
+          summary: relabel(c.summary),
+          params: { ...c.params, ...params },
+          evidence: c.evidence.map(relabel),
         }))
       : [];
   const causes = [...result.verdict.causes, ...added];

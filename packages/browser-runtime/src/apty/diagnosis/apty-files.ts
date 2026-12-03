@@ -55,7 +55,7 @@ export interface AptyFilesReaders {
   cdn?: (
     tabId: number,
     names: readonly string[],
-    options: { storedChats: boolean; conversationId?: string },
+    options: { storedChats: boolean; conversationId?: string; fresh?: true },
   ) => CdnResourceSource;
   /**
    * The organization policy's `aptyClientRecord` (SE flow WP3, D-CLIENT):
@@ -219,6 +219,7 @@ export function createAptyFiles(readers: AptyFilesReaders) {
     names: readonly string[],
     storedChats = false,
     conversationId?: string,
+    fresh?: boolean,
   ): Promise<CdnResourceSource | undefined> {
     if (tab === undefined || !readers.cdn) return undefined;
     const allowed = readers.cdnFallback
@@ -227,13 +228,17 @@ export function createAptyFiles(readers: AptyFilesReaders) {
     if (!allowed) return undefined;
     const key = `${tab}|${conversationId ?? ""}|${storedChats}|${[...names].sort().join(",")}`;
     const cached = cdnRuns.get(key);
-    if (cached && Date.now() - cached.at < CDN_REUSE_MS) return cached.source;
+    // Re-check reads again; the readers after it in the pass share its read.
+    if (fresh !== true && cached && Date.now() - cached.at < CDN_REUSE_MS) {
+      return cached.source;
+    }
     for (const [old, run] of cdnRuns) {
       if (Date.now() - run.at >= CDN_REUSE_MS) cdnRuns.delete(old);
     }
     const source = readers.cdn(tab, names, {
       storedChats,
       ...(conversationId ? { conversationId } : {}),
+      ...(fresh === true ? { fresh } : {}),
     });
     cdnRuns.set(key, { at: Date.now(), source });
     return source;
@@ -368,6 +373,7 @@ export function createAptyFiles(readers: AptyFilesReaders) {
       names,
       storedChats,
       conversationOf(runContext),
+      fresh,
     );
     if (!cdn) {
       return done(
@@ -511,12 +517,13 @@ export const DEFAULT_APTY_FILES_READERS: AptyFilesReaders = {
       )
     ).ok,
   clientRecord: policyClientRecord,
-  cdn: (tabId, names, { storedChats, conversationId }) =>
+  cdn: (tabId, names, { storedChats, conversationId, fresh }) =>
     createCdnResourceSource({
       page: tabAptyPage(tabId),
       files: names,
       storedChats,
       replay: caseReplay(conversationId, tabId).source,
+      ...(fresh ? { fresh } : {}),
     }),
 };
 

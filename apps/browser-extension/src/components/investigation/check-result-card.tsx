@@ -542,6 +542,7 @@ const PART_KEY: Record<string, TranslationKey> = {
   own: "checkPack.part.own",
   disabled: "checkPack.part.disabled",
   step: "checkPack.part.step",
+  start: "checkPack.part.start",
 };
 
 /** Which reader a log line came from, by the logs check's `source` param. */
@@ -585,19 +586,22 @@ function withWhere(t: Translate, params: GateResult["params"]) {
 }
 
 /** The selector check's evidence lines start with where the element sits, in English (`element-not-found.ts` `where`). */
-const EVIDENCE_WHERE = /^(Its element|Disabled element (\d+)|Step (\d+)):/;
+const EVIDENCE_WHERE =
+  /^(Its element|Disabled element (\d+)|Step (\d+)|The start step \(step (\d+)\)):/;
 
 function evidenceLine(t: Translate, line: string): string {
   const match = EVIDENCE_WHERE.exec(line);
   if (!match) return line;
-  const [, label, disabled, step] = match;
+  const [, label, disabled, step, start] = match;
   const key = disabled
     ? PART_KEY.disabled
     : step
       ? PART_KEY.step
-      : PART_KEY.own;
+      : start
+        ? PART_KEY.start
+        : PART_KEY.own;
   if (!key || !label) return line;
-  return `${t(key, { n: Number(disabled ?? step ?? 1) })}:${line.slice(label.length + 1)}`;
+  return `${t(key, { n: Number(disabled ?? step ?? start ?? 1) })}:${line.slice(label.length + 1)}`;
 }
 
 function gateText(t: Translate, gate: GateResult): string {

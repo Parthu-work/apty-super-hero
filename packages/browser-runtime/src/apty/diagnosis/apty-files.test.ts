@@ -170,6 +170,24 @@ describe("createAptyFiles", () => {
     expect(await apty.cdnFor(1, ["rule.json"])).toBeUndefined();
   });
 
+  it("reads again for Re-check inside the reuse window, and the reads after it share that read (D-3)", async () => {
+    const cdn = vi.fn(() => cdnWith([{ name: "Export" }]));
+    const apty = createAptyFiles({ clientFiles: async () => silent, cdn });
+
+    await apty.files({ tabId: 1 }, "ext", ["workflow.json"]);
+    await apty.files({ tabId: 1 }, "ext", ["workflow.json"], { fresh: true });
+    await apty.files({ tabId: 1 }, "ext", ["workflow.json"]);
+
+    expect(cdn).toHaveBeenCalledTimes(2);
+    expect(cdn).toHaveBeenNthCalledWith(1, 1, ["workflow.json"], {
+      storedChats: false,
+    });
+    expect(cdn).toHaveBeenNthCalledWith(2, 1, ["workflow.json"], {
+      storedChats: false,
+      fresh: true,
+    });
+  });
+
   it("reads the setting each time, so turning it back on takes effect without a reload", async () => {
     let on = false;
     const cdn = vi.fn(() => cdnWith([{ name: "Export" }]));

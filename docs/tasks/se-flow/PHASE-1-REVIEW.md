@@ -1028,6 +1028,22 @@ and on the decision paths:
   `kbToModel`) and the slot tests (filtered prompt sent; KB decision per
   destination) fail on `73aaa2b` and pass now.
 
+### D-3 (WP15) part 1: findings from the 5.x matrix
+
+Each test below fails with its source file stashed and passes with it
+(`launch-element-5x.ts`; `check-result-card.tsx` with `en.json`/`zh.json`;
+`responder.ts`, `apty-files.ts`, `apty-cdn-source.ts`):
+- `launch-element-5x.test.ts` "names the start step by its order…": old
+  detail "The start step (step 1): Step 2: the stored selector…".
+- `check-result-card.test.tsx` "names the start step by its order…" and
+  "…in Chinese": the old card says "Step 2: …" / "第 2 步: …".
+- `responder.test.ts` "A-5: the start step's element is checked when its
+  steps file came in its own read", "A-10: keeps the environment of the
+  first read…" and "Re-check reads the pass's files fresh…".
+- `apty-files.test.ts` "reads again for Re-check inside the reuse window…".
+- `apty-cdn-source.test.ts` "asks the host again for a file the case
+  already read, only when the source is fresh".
+
 ## 4. Owner decisions as answered (2026-11-28)
 
 Every default in master §5 and AUDIT-CORRECTIONS §E, with:
@@ -1297,6 +1313,14 @@ Phase 1 completion (A-2, the owner's title rule):
 - Root files (B2) are read from the content CDN and a pinned case only; a
   Client record or a capture has no root calls, so from those LD5-03 does
   not check the strings file and a theme outside `theme.json` stays "?".
+
+- D-3 (WP15), 5.x: "no app-urls.json when all three IDs are given" is not
+  met. The 5.x check reads `app-urls.json` for the environment-match rows
+  and A-10 (`CTX5-W5-03`) on every case, pinned or not. The matrix does not
+  assert it; it is a question for the owner (drop those rows for a pinned
+  case, or keep the read).
+- D-3 (WP15): the 4.x matrix (`se-flow-4x`, `token=`, A-10 for 4.x) is the
+  next commit.
 
 ## 8. Not run
 
@@ -1678,7 +1702,12 @@ before each push, including `visibility-check` for any 5.x Load change):
 A-6 `99ad86a`, A-7 `751e5be`, A-8 `2a2986d`, A-9 `0ccb5dc`
 (D-KB-DEFAULT), A-10 `fd56fe8`. Block A is complete.
 
-**Exact next step: D-3 (WP15) with a case for every Block A item, then the
+**D-3 part 1 (5.x matrix and its findings)** is the commit after A-1b
+`a79c4bc`: `tooling/e2e/se-flow-5x.e2e.test.mjs` and four fixes, see
+"D-3 (WP15) part 1" below. **Exact next step: the 4.x matrix
+(`se-flow-4x`), then the core of D-2 (WP14).**
+
+**Earlier next step (done for 5.x): D-3 (WP15) with a case for every Block A item, then the
 core of D-2 (WP14)** (completion prompt §4a step 3). For A-10 WP15 needs
 an E2E with two applications whose patterns overlap, for each version, and
 the extra list request (exactly one, only when the workflow is not in the
@@ -1707,3 +1736,66 @@ first application's list) counted in the request assertions.
   family (A-10 uses `CTX4`/`CTX5`).
 - The pre-push hook needs `apps/mcp-bridge` deps:
   `cd apps/mcp-bridge && pnpm install --ignore-workspace --frozen-lockfile`.
+
+### D-3 (WP15) part 1: the 5.x matrix (Phase 1 completion session)
+
+`tooling/e2e/se-flow-5x.e2e.test.mjs` runs each case on a page where the
+player runs, with no Client. The Agent reads the published files itself
+from a fake content host that sends ETags and records method, cookie and
+conditional headers. Cases:
+- the four symptoms: S-LIST, S-LAUNCH with the A-5 start-step element,
+  S-AUTO with the intake's User ID, and S-STEP;
+- A-1 (a name with no kind word) and A-1b ("not playing");
+- A-10/A-10b unpinned: two applications match `/two.html`, and the
+  workflow is only in the second one's list. Then the same page with a
+  workflow in the first list makes no extra request;
+- a bare how-to, which makes no request;
+- a follow-up, which makes no new request;
+- Re-check after a publish.
+
+Every case asserts: GET with no cookie, each path once, content-config.json
+once, no model request, no URL in the card, no console error,
+`window.__ran` undefined, and the first row before the result.
+
+What the matrix found, each fixed with a test that fails on the old code:
+- **A-10 never fired in the browser.** The case's recording reader replaced
+  the evidence's `envId` with the later read's, which names no environment
+  (tenant- or application-level files). `withOtherApplications` then saw
+  files that were not the first application's and read nothing. Fix: keep
+  the earlier read's `envId` (`responder.ts`).
+- **A-5 never checked the element in the browser.** `withSteps5x` merged the
+  steps file but not its observed name, and the element check finds the
+  steps file by that name. Fix: merge `observedNames`.
+- **A-5 named the step by its place in the file.** The player starts at
+  `order === 1` (apty-dap @3f3adba
+  `packages/libs/client/workflow-engine/src/run/workflow-step.service.ts:137`).
+  The element check numbers steps by file position, so with orders 0, 1, 2
+  the card said "Step 2: the stored selector matches nothing" beside "Starts
+  at step 1". It also dropped A-5's English prefix, because the card
+  rebuilds the text from `params.part`/`n`. Fix: A-5 relabels the row,
+  cause and evidence "The start step (step {order})" and sets
+  `params.part = "start"`. The card maps it through a new
+  `checkPack.part.start` key (en, zh), and its evidence-line parser reads
+  it.
+- **Re-check on an unpinned page read nothing.** Two causes:
+  - `runCheck.fresh` was never read by the responder;
+  - the CDN source read the case's replay with its default `fresh: false`,
+    so a file the case had was never asked for again, at any distance.
+    `cdnFor`'s 15 s reuse also handed back the same loaded source.
+
+  Fix: Re-check makes the pass's reads fresh unless a read says
+  `fresh: false`. A fresh read gets a new CDN source, which the reads
+  after it share, and that source asks the replay with `fresh: true`
+  (conditional requests). The case's recording reader forwards a caller's
+  options. A default pass is unchanged, so `apty-files.test.ts` "once per
+  file set" stands.
+
+E2E with the fixes, run on a rebuilt `dist-e2e`:
+- `se-flow-5x` 10/10, `visibility-check` 16/16;
+- `intake` 3/3, `live-checklist` 1/1;
+- `ask-dapty` 9/9, `ask-ai` 4/4;
+- `dapty-cdn` 5/5, `replay-4x` 4/4, `replay-source` 4/4;
+- `rule-eval` 2/2, `request-limits` 6/6;
+- `case-host` 1/1, `card-to-check` 2/2, `lookup` 3/3.
+
+No existing assertion changed.

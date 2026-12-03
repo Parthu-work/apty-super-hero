@@ -2819,7 +2819,8 @@
     "part": {
       "own": "Its element",
       "disabled": "Disabled element {{n}}",
-      "step": "Step {{n}}"
+      "step": "Step {{n}}",
+      "start": "The start step (step {{n}})"
     },
     "filesFromCdn": "Content files read from Apty's content CDN, as the Apty Client does not report its calls.",
     "askDaptyGuidanceKb": "Ask Dapty guidance · KB",

@@ -498,7 +498,14 @@ async function withSteps5x(
   const name = item && others.length === 0 ? stepsFileName5x(item) : undefined;
   if (!name) return evidence;
   const steps = await load([name, "launcher.json"]);
-  return { ...evidence, files: { ...evidence.files, ...steps.files } };
+  // The element check finds the steps file by its observed name (A-5).
+  return {
+    ...evidence,
+    observedNames: [
+      ...new Set([...evidence.observedNames, ...steps.observedNames]),
+    ],
+    files: { ...evidence.files, ...steps.files },
+  };
 }
 
 /** The gates that read Apty's content files, as opposed to the page, the console or the chat. */
@@ -1128,8 +1135,19 @@ async function workflowNamedBy(
 export function createDiagnosisResponder(
   overrides: Partial<ResponderSources> = {},
 ): LocalResponder {
-  const sources = { ...DEFAULT_SOURCES, ...overrides };
+  const given = { ...DEFAULT_SOURCES, ...overrides };
   return async (input, { runContext, runCheck }) => {
+    const filesOf = given.filesOf;
+    // Re-check (WP10): this pass asks the host again, conditionally; a read
+    // that says it comes later in the pass still uses the case's cache.
+    const sources: ResponderSources =
+      runCheck?.fresh && filesOf
+        ? {
+            ...given,
+            filesOf: (context, extensionId, names, options) =>
+              filesOf(context, extensionId, names, options ?? { fresh: true }),
+          }
+        : given;
     if (runCheck?.packId === ASK_AI_PACK) {
       return askAiAnswer(sources, runContext);
     }
@@ -1408,11 +1426,17 @@ async function runCaseRoute(
   let read: ClientEvidence | undefined;
   const recording: ResponderSources = {
     ...sources,
-    filesOf: async (context, extensionId, names) => {
-      const got = await filesOf(context, extensionId, names);
+    filesOf: async (context, extensionId, names, options) => {
+      const got = await (options
+        ? filesOf(context, extensionId, names, options)
+        : filesOf(context, extensionId, names));
+      // A later read of tenant- or application-level files names no
+      // environment: keep the one the earlier read found (A-10).
+      const envId = got.envId ?? read?.envId;
       read = read
         ? {
             ...got,
+            ...(envId ? { envId } : {}),
             files: { ...read.files, ...got.files },
             observedNames: [
               ...new Set([...read.observedNames, ...got.observedNames]),

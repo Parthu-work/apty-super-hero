@@ -46,6 +46,7 @@ import {
 } from "../../kb/kb-version";
 import { resetRedactionModeForTests } from "../../runtime/redaction-mode";
 import { runDiagnosisTool } from "../../tools/diagnosis";
+import type { ElementProbe } from "../element-probe";
 import {
   caseReplay,
   setReplaySourceFactoryForTests,
@@ -58,6 +59,7 @@ import {
   resourcesFor,
   served,
 } from "./diagnosis-test-utils";
+import tourSteps from "./fixtures/content-5x/workflow-0c000000-0000-7000-8000-000000000002.json";
 import {
   CASE_INTAKE,
   createDiagnosisResponder,
@@ -1641,5 +1643,145 @@ describe("the user's file for S-AUTO (SE flow WP8)", () => {
       runContext: { conversationId: "s-list", tabId: 3 },
     });
     expect(userFileOf).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the case's files as the browser reads them (D-3 findings)", () => {
+  const TOUR_FILE = "workflow-0c000000-0000-7000-8000-000000000002.json";
+  const PAGE = "https://uat.crm.example.com/leads/42";
+  const ready: Intake = {
+    symptoms: ["S-LIST"],
+    groups: ["Context", "Platform", "Load", "Widget", "Item"],
+    fields: [{ field: "version", value: "5.x", from: "page" }],
+    missing: [],
+    openPage: false,
+    userCopyStep: false,
+    askFirst: false,
+    ready: true,
+  };
+  /** Each read as the loader returns it: only the first read, with workflow.json, names the environment. */
+  const readsOf = (all: Record<string, unknown>) =>
+    vi.fn(async (_run: unknown, _id: unknown, names: readonly string[]) => {
+      const picked = Object.fromEntries(
+        names.flatMap((n) => (n in all ? [[n, all[n]]] : [])),
+      );
+      const evidence = evidenceFrom(picked as never);
+      // Later reads (steps, languages, locales) name no environment here.
+      const envScoped = names.includes("workflow.json");
+      if (!envScoped) delete evidence.envId;
+      return evidence;
+    });
+
+  it("A-5: the start step's element is checked when its steps file came in its own read", async () => {
+    const files = {
+      ...(capture() as Record<string, unknown>),
+      [TOUR_FILE]: tourSteps,
+    };
+    const probe = vi.fn(
+      async (): Promise<ElementProbe> => ({
+        ok: true,
+        frames: [
+          {
+            depth: 0,
+            sameOriginAsTop: true,
+            answered: true,
+            test: {
+              invalid: false,
+              matchCount: 0,
+              renderedCount: 0,
+              brokenHostIndex: null,
+              shadowMatches: 0,
+              chosen: null,
+            },
+          },
+        ],
+      }),
+    );
+    const respond = createDiagnosisResponder({
+      filesOf: readsOf(files),
+      pageUrlOf: async () => PAGE,
+      intakeOf: async () => ({ ...ready, symptoms: ["S-LAUNCH"] }),
+      elementProbeOf: () => probe,
+    });
+    const answer = await respond(
+      "the 'Take a tour' workflow doesn't open when I click it",
+      { runContext: { conversationId: "d3-a5", tabId: 3 } },
+    );
+    if (!isLocalAnswer(answer)) throw new Error("expected a local answer");
+    const result = ((await answer.final) ?? answer).result as DiagnosisResult;
+    expect(probe).toHaveBeenCalled();
+    expect(
+      result.verdict.causes.some((c) => c.summary.startsWith("The start step")),
+    ).toBe(true);
+  });
+
+  it("A-10: keeps the environment of the first read, so the second application's list is read", async () => {
+    const files = capture() as Record<string, unknown>;
+    const [first] = files["app-urls.json"] as Record<string, unknown>[];
+    files["app-urls.json"] = [
+      first,
+      {
+        id: "0a000000-0000-7000-8000-0000000000ff",
+        environments: [
+          {
+            ...((first as { environments: Record<string, unknown>[] })
+              .environments[0] as Record<string, unknown>),
+            id: "0e000000-0000-7000-8000-0000000000ff",
+            urls: ["https://uat.crm.example.com/leads"],
+          },
+        ],
+      },
+    ];
+    const otherListOf = vi.fn(async () => [
+      {
+        id: "y",
+        sourceId: "y",
+        locales: [{ locale: "en", name: "Lead tour" }],
+      },
+    ]);
+    const respond = createDiagnosisResponder({
+      filesOf: readsOf(files),
+      pageUrlOf: async () => PAGE,
+      intakeOf: async () => ready,
+      otherListOf,
+    });
+    const answer = await respond(
+      "My workflow 'Lead tour' is not visible in the widget",
+      { runContext: { conversationId: "d3-a10", tabId: 3 } },
+    );
+    if (!isLocalAnswer(answer)) throw new Error("expected a local answer");
+    const result = ((await answer.final) ?? answer).result as DiagnosisResult;
+    expect(otherListOf).toHaveBeenCalledTimes(1);
+    expect(result.caseRun?.issues.map((c) => c.ruleId)).toContain("CTX5-W5-03");
+  });
+
+  it("Re-check reads the pass's files fresh, and a read later in the pass from the case's cache", async () => {
+    const filesOf = readsOf(capture() as Record<string, unknown>);
+    const respond = createDiagnosisResponder({
+      filesOf,
+      pageUrlOf: async () => PAGE,
+      intakeOf: async () => ready,
+    });
+    const ask = async (fresh: boolean) => {
+      filesOf.mockClear();
+      const answer = await respond(
+        "My workflow 'Take a tour' is not visible in the widget",
+        {
+          runContext: { conversationId: "d3-recheck", tabId: 3 },
+          runCheck: {
+            packId: "content-not-visible",
+            kind: "workflow",
+            ...(fresh ? { fresh } : {}),
+          },
+        },
+      );
+      if (isLocalAnswer(answer)) await answer.final;
+      return filesOf.mock.calls.map((call) => call[3]);
+    };
+
+    expect(await ask(false)).not.toContainEqual({ fresh: true });
+    const recheck = await ask(true);
+    expect(recheck[0]).toEqual({ fresh: true });
+    expect(recheck.every((o) => o !== undefined)).toBe(true);
   });
 });
