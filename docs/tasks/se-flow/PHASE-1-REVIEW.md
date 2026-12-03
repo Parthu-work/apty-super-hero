@@ -1113,6 +1113,15 @@ is not playing" needed a key); on a rebuilt `dist-e2e`, E2E `se-flow-5x`
 times out waiting for the case card. With them, 5/5 and the E2E pass.
 "it is not working" (no name) still needs a key.
 
+### A-6 partial: the 4.x next check from the rows left open
+
+With `content-not-visible-4x.ts` stashed, `content-not-visible-4x.test.ts`
+"A-6: the next check comes from the 4.x rows left open…" fails (a flow
+whose only open row is its rule got "test as a member"; with no open row
+the verdict stayed `candidates`). With it, 16/16. E2E `visibility-check`
+"A-6: the 4.x next check names the row left open…" (4.x tenant, no
+segment, a steps file for the flow) shows the visibility-rule advice.
+
 ## 4. Owner decisions as answered (2026-11-28)
 
 Every default in master §5 and AUDIT-CORRECTIONS §E, with:
@@ -1788,9 +1797,8 @@ kit) follows it, then D-3 part 3 (all three IDs given, the owner's
 gate, limits and abort on close, page readers and storage; see "D-2
 (WP14)" below). D-2 items 4 (docs, `cd10760`) and 5 (knip, `4746f5c`) follow, then
 D-4 (`docs/STATUS.md`). The A-1 partial is closed (the commit after
-`adb773d`). **Exact next step: the remaining Block A partials**, in
-order: A-6 (4.x
-per-row next-check advice), A-3/A-4 (evaluate the 4.x rule pass with the
+`adb773d`). The A-6 partial is closed too. **Exact next step: the remaining Block A
+partial**, A-3/A-4 (evaluate the 4.x rule pass with the
 existing probes); then Block B to 218/218, Block C (ST5-07), D-1
 (WP13) and Block E, in the owner's 2026-12-03 order.
 
@@ -1805,7 +1813,10 @@ first application's list) counted in the request assertions.
   fallback (see §3 "A-1 partial").
 - A-3/A-4: the 4.x rule pass is not evaluated on the page.
 - A-5: the 4.x start-step element is checked since A-5 4.x (below).
-- A-6: the 4.x next check falls back to `checkOpenRows`.
+- A-6: closed. The 4.x content check picks its next check from the open
+  rows by rule ID (C4X-06 play the workflow, C4X-04 test as a member,
+  C4X-05 the visibility rule); with none open it is "no cause in the
+  files" and Send support (see §3 "A-6 partial").
 - A-10 (A-10b): the second application's list is read through the source
   the case's files came from (pinned replay or the probed CDN source).
   Files from the Client record or a capture get the info row only, by

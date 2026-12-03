@@ -343,7 +343,7 @@ D-17 to D-27, D-29 to D-35, D-37 to D-39, and 15 SCR rows).
 | WP7 Live checklist | Done | `5f7c010`, `9089f78` | — (the case's abort reaches every fetch and Ask Dapty since WP14) |
 | WP8 5.x workflow check groups | Done | `841c49a`, `dbda972`, `64da9aa`, `a52f986`, `be59857`, `cfe28d8`, `d605d57`, `8cc1199`, `5283a23`, `5853aad`; A-5 `49a3747` | 5.x C-6, C-7, C-10, C-17, C-18 (Block B-3); ST5-07 container score (Block C) |
 | WP9 4.x flow check groups | Done | `5467d0a`; A-5 4.x `e7e3170` | 4.x D-02 to D-39 and feature-flag rows (Block B-4). The Frames rows run inside `flow-4x.ts` (the separate `frames4x` pack was removed as unreached in WP14) |
-| WP10 Case run | Done | `4233bdc`, `4158e07`, `2b17295` (copy for support); A-6 `99ad86a`, A-10 `fd56fe8`, A-10b `77ad8b5` | **Partial (A-6):** the 4.x "next check" falls back to `checkOpenRows`; 5.x has per-row advice |
+| WP10 Case run | Done | `4233bdc`, `4158e07`, `2b17295` (copy for support); A-6 `99ad86a`, A-10 `fd56fe8`, A-10b `77ad8b5`; A-6 for 4.x (next check from the open rows) | — |
 | WP11 Ask Dapty and the cards gate | Done | `4e71d01`, `ef96442`, `8e6c4a9`, `0f6ac47`, `bdee0b5`, `5baeadd`; A-7 `751e5be`, A-9 `0ccb5dc` | — |
 | WP12 Ask AI anyway | Done | `73aaa2b`, `5eaded6` (security fixes), `b029283`, `a16384e` (text-only) | — |
 | WP13 Accuracy and measurement (Phase 1 rules) | Partial | `a41696d` (smoke test), A-8 `2a2986d` (5.x real-tenant results) | The "Was this right?" mark per issue, the per-rule precision registry and demotion to `candidate`; the 4.x smoke-test mode (D-1) |
@@ -354,7 +354,7 @@ D-17 to D-27, D-29 to D-35, D-37 to D-39, and 15 SCR rows).
 
 **Phase 1 completion (2026-12-03, owner's plan):** Block A done (A-1 to
 A-10, A-1b, A-10b, A-5 for 4.x); D-3 (WP15) parts 1 to 3 done; D-2 (WP14)
-done. Next: the Block A partials above (A-6, A-3/A-4; A-1 closed), Block B to
+done. Next: the Block A partial above (A-3/A-4; A-1 and A-6 closed), Block B to
 218/218, Block C (ST5-07), D-1 (WP13), then Block E (hand-over: full E2E
 and preflight, the real-tenant smoke run, the owner's hand-test script).
 

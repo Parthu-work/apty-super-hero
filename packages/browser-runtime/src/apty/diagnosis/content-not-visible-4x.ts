@@ -371,7 +371,6 @@ export function diagnoseContentNotVisible4x(
   if (ruleGate) gates.push(ruleGate);
 
   const stepsFile = fileOf(evidence, flowStepsFile(id));
-  let next: NextCheck | undefined;
   if (stepsFile.status === "ok" || stepsFile.status === "empty") {
     // flows.effects.ts:158-186, 282-285: a bare array of steps; an empty one
     // plays nothing, and anything else fails to load (loadStepsFailed).
@@ -415,20 +414,46 @@ export function diagnoseContentNotVisible4x(
         { name, file: flowStepsFile(id) },
       ),
     );
-    next = "playWorkflow";
   }
 
+  const next = nextFromOpenRows4x(gates);
   return finish(
     draft,
     gates,
-    {
-      status: "candidates",
-      headline: `No blocker for "${name}" in the 4.x files. What is left is decided in the browser.`,
-      causes: [],
-      nextCheck: next ?? "testAsMember",
-    },
+    next
+      ? {
+          status: "candidates",
+          headline: `No blocker for "${name}" in the 4.x files. What is left is decided in the browser.`,
+          causes: [],
+          nextCheck: next,
+        }
+      : {
+          status: "no_cause_in_data",
+          headline: `No cause in the 4.x files for "${name}".`,
+          causes: [],
+          nextCheck: "sendSupport",
+        },
     name,
   );
+}
+
+/**
+ * A-6 for 4.x: the next check from the rows left open. The segment and rule
+ * rows share the gate id `segments`, so this keys on the rule id.
+ */
+const NEXT_BY_OPEN_ROW_4X: ReadonlyArray<[RuleId, NextCheck]> = [
+  ["C4X-06", "playWorkflow"],
+  ["C4X-04", "testAsMember"],
+  ["C4X-05", "checkVisibilityRule"],
+];
+
+function nextFromOpenRows4x(
+  gates: readonly GateResult[],
+): NextCheck | undefined {
+  const open = new Set(
+    gates.filter((g) => g.status === "unknown").map((g) => g.ruleId),
+  );
+  return NEXT_BY_OPEN_ROW_4X.find(([ruleId]) => open.has(ruleId))?.[1];
 }
 
 /** The locale ids a flow has a name under, when `name` is per locale. */

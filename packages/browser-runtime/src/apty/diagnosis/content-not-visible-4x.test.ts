@@ -184,6 +184,34 @@ describe("content-not-visible for a 4.x tenant (K14, checked against apty-assist
     expect(unread.verdict.nextCheck).toBe("playWorkflow");
   });
 
+  it("A-6: the next check comes from the 4.x rows left open; with none open there is no cause in the files", () => {
+    const noSegments = (f: Record<string, unknown>) => {
+      f["segments.json"] = [];
+    };
+    expect(check("Create a lead").verdict).toMatchObject({
+      status: "candidates",
+      nextCheck: "testAsMember",
+    });
+    const ruleOpen = check(
+      "Log a call",
+      files4x((f) => {
+        noSegments(f);
+        f["flow-18517.json"] = [{ id: 1 }];
+      }),
+    );
+    expect(ruleOpen.verdict).toMatchObject({
+      status: "candidates",
+      nextCheck: "checkVisibilityRule",
+    });
+    const noneOpen = check("Create a lead", files4x(noSegments));
+    expect(noneOpen.gates.some((g) => g.status === "unknown")).toBe(false);
+    expect(noneOpen.verdict).toMatchObject({
+      status: "no_cause_in_data",
+      nextCheck: "sendSupport",
+      causes: [],
+    });
+  });
+
   it("reads a flow by its id too", () => {
     expect(check("18516").subject.name).toBe("Close a deal");
   });

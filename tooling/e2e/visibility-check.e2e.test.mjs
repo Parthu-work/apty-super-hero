@@ -588,6 +588,10 @@ describe("a 4.x tenant (KB-RAG K14)", () => {
     const appData = JSON.parse(files4x["app-data.json"]);
     appData.environments["2"].url = `${site.origin}/app`;
     files4x["app-data.json"] = JSON.stringify(appData);
+    // A-6: no segment and a steps file for "Log a call" leave its rule the
+    // only row the browser decides.
+    files4x["segments.json"] = "[]";
+    files4x["flow-18517.json"] = JSON.stringify([{ id: 1 }]);
     const dir = join(tempDir("apty-e2e-content-4x-"), "client");
     client4xId = unpackedExtensionId(dir);
     writeContentClient(dir, AGENT_EXTENSION_ID, files4x);
@@ -658,6 +662,31 @@ describe("a 4.x tenant (KB-RAG K14)", () => {
     assert.equal(model.requests.length, before, "the model was not asked");
     const violations = await runAxe(panel);
     assert.deepEqual(violations, [], describeViolations(violations));
+    await panel.close();
+    await app.close();
+  });
+
+  it("A-6: the 4.x next check names the row left open, not a segment test", async () => {
+    const before = model.requests.length;
+    const { app, panel } = await panel4x("/app.html");
+    await sendChat(
+      panel,
+      "My workflow 'Log a call' is not visible in the widget",
+    );
+    const card = panel
+      .getByRole("region")
+      .filter({ hasText: "Log a call" })
+      .first();
+    await card
+      .getByText(
+        "Open the page where the visibility rule should pass and ask again; the open row names the condition that was not decided.",
+      )
+      .waitFor({ timeout: 30_000 });
+    assert.equal(
+      await card.getByText(/Test as a user known to match the segment/).count(),
+      0,
+    );
+    assert.equal(model.requests.length, before, "the model was not asked");
     await panel.close();
     await app.close();
   });
