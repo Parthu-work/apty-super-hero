@@ -1417,7 +1417,7 @@
       "decidedBy": "F+P",
       "group": "Launch",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-27"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -1475,7 +1475,7 @@
       "decidedBy": "F+P",
       "group": "Launch",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-D-33", "FL4-F4-78"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -5367,7 +5367,7 @@
       "decidedBy": "F+P",
       "group": "Launch",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LC5-C-14", "LC5-02"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -5407,7 +5407,7 @@
       "decidedBy": "P",
       "group": "Launch",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LC5-02"],
       "ranges": [
         {
           "repo": "apty-dap",

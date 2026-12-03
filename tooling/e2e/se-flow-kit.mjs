@@ -68,11 +68,17 @@ export async function startContentHost(routes) {
 async function watchPanel(panel, resultName) {
   await panel.evaluate((name) => {
     const times = {};
+    const rows = {};
     window.__wp15 = times;
+    window.__wp15Rows = rows;
     const check = () => {
       const now = performance.now();
-      if (document.querySelector('[data-testid="checklist-progress"] li')) {
-        times.firstRow ??= now;
+      const shown = document.querySelectorAll(
+        '[data-testid="checklist-progress"] li[data-row-id]',
+      );
+      if (shown.length) times.firstRow ??= now;
+      for (const li of shown) {
+        rows[li.getAttribute("data-row-id")] = li.textContent ?? "";
       }
       if (document.querySelector(`[aria-label="${name}"]`)) {
         times.result ??= now;
@@ -123,6 +129,9 @@ export async function runCase(
     requests: served.slice(servedBefore),
     modelRequests: model.requests.length - modelBefore,
     times: await panel.evaluate(() => window.__wp15),
+    // Passed and info rows show only in the live checklist, which the
+    // result replaces: each row's last text as it was shown.
+    rowsSeen: await panel.evaluate(() => Object.values(window.__wp15Rows)),
     issues: await card
       .locator('[data-testid="case-result"] li[data-rule-id]')
       .evaluateAll((items) =>

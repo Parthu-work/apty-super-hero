@@ -1135,6 +1135,33 @@ on the new. The rule's truth stays "?" (D6.7: `ruleEvaluator` is closed);
 a 4.x rule's context pool has no URL input
 (`rules-engine.types.ts:93-100@bbb4cbc`).
 
+### Block B: conditions given `ruleIds` (Phase 1 completion)
+
+Each group is one commit. "Mapped" means a row already covered the
+condition, so only `ruleIds` and a test were added; "new" rows each have a
+test that fails on the old code. `block-b-coverage.test.ts` checks that
+every listed condition names rules the runtime implements, and
+`audit:apty-coverage` prints how many of the 218 have `ruleIds`.
+
+| Condition | Rules | How | Unit test | E2E (WP15) |
+|---|---|---|---|---|
+| C-14 | LC5-C-14, LC5-02 | new info row: autopilot only from a link, no widget button | `launch-5x.test.ts` "C-14…" | `se-flow-5x` "C-14, C-15…" |
+| C-15 | LC5-02 | mapped: `permalinkIn` parses as the player does | `launch-5x.test.ts` "C-15…" | `se-flow-5x` "C-14, C-15…" |
+| D-32 | FL4-F4-27 | mapped, workflows only (KC/AN links are not a workflow row) | `flow-4x.test.ts` "D-32…" | `se-flow-4x` "D-32, D-33…" |
+| D-33 | FL4-D-33, FL4-F4-78 | new info row: what autopilot does at each step | `flow-4x.test.ts` "D-33…" | `se-flow-4x` "D-32, D-33…" |
+
+Fail-then-pass (launch group): with `flow-4x.ts` and `launch-5x.ts`
+stashed, the C-14 and D-33 unit tests fail and both new E2E cases fail
+(the 4.x case at its D-33 assertion); with them, they pass. The C-15 and
+D-32 tests pass on both (mappings).
+
+A 4.x info or passed row is not on the result card (WP10 shows issues,
+candidates and the not-checked list); the SE sees it in the live
+checklist, and it reaches the Ask AI prompt and the support bundle. So
+`runCase` in `se-flow-kit.mjs` now also returns `rowsSeen`, each
+checklist row's last text as shown, and the D-32/D-33 case asserts on
+that. No existing assertion changed.
+
 ## 4. Owner decisions as answered (2026-11-28)
 
 Every default in master §5 and AUDIT-CORRECTIONS §E, with:
@@ -1810,9 +1837,10 @@ kit) follows it, then D-3 part 3 (all three IDs given, the owner's
 gate, limits and abort on close, page readers and storage; see "D-2
 (WP14)" below). D-2 items 4 (docs, `cd10760`) and 5 (knip, `4746f5c`) follow, then
 D-4 (`docs/STATUS.md`). The Block A partials are closed: A-1 `39d95ad`, A-6 `73feeb5`,
-A-3/A-4 for 4.x (the commit after it). **Exact next step: Block B**,
-starting with B-first (C-16, C-14, C-15, D-15, D-32 to D-35); then Block B
-to 218/218, Block C (ST5-07), D-1
+A-3/A-4 for 4.x (the commit after it). **Exact next step: Block B**. The
+launch group (C-14, C-15, D-32, D-33) is the commit after the A-3/A-4 one;
+next is the rest of B-first (D-15, D-34, D-35, C-16), then B-1 to B-4
+to 218/218 (the "Block B" table in §3 lists each one done), Block C (ST5-07), D-1
 (WP13) and Block E, in the owner's 2026-12-03 order.
 
 **Earlier next step (done for 5.x): D-3 (WP15) with a case for every Block A item, then the

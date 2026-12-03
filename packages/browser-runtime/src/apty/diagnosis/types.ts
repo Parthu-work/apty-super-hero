@@ -551,6 +551,7 @@ export type GateReason =
   | "permalinkOther"
   | "permalinkOpens"
   | "permalinkAutopilotOff"
+  | "autopilotLinkOnly"
   | "launchersTarget"
   | "launchersNone"
   | "launchGate"

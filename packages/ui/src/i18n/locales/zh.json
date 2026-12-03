@@ -2333,6 +2333,7 @@
       "permalinkOther": "✗ 该链接指向另一个工作流，而不是“{{name}}”",
       "permalinkOpens": "该链接会打开“{{name}}”，不检查其细分和规则",
       "permalinkAutopilotOff": "该链接会打开“{{name}}”；其自动驾驶已关闭，因此按普通引导运行",
+      "autopilotLinkOnly": "“{{name}}”已开启自动驾驶：它只能通过带 autopilot=true 的链接启动；小部件中没有自动驾驶按钮",
       "launchersTarget": "{{count}} 个启动器会打开“{{name}}”",
       "launchersNone": "没有启动器打开“{{name}}”",
       "launchGate": "启动器、Ask Dapty、公告、自动触发和步骤按钮只在其通过细分和可见性规则时打开它",

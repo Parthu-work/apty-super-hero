@@ -2333,6 +2333,7 @@
       "permalinkOther": "✗ The link names another workflow, not “{{name}}”",
       "permalinkOpens": "The link opens “{{name}}” whatever its segments and rules",
       "permalinkAutopilotOff": "The link opens “{{name}}”; autopilot is off for it, so it runs as a normal guide",
+      "autopilotLinkOnly": "Autopilot is on for “{{name}}”: it starts only from its link with autopilot=true; the widget has no autopilot button",
       "launchersTarget": "{{count}} launcher(s) open “{{name}}”",
       "launchersNone": "No launcher opens “{{name}}”",
       "launchGate": "Launchers, Ask Dapty, announcements, auto-trigger and step buttons open it only when it passes its segments and visibility rule",

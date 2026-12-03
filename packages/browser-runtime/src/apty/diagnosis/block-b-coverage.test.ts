@@ -1,0 +1,48 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+interface Condition {
+  id: string;
+  ruleIds: string[];
+}
+
+const here = fileURLToPath(new URL(".", import.meta.url));
+const manifest = JSON.parse(
+  readFileSync(
+    join(here, "../../../../../docs/development/coverage-manifest.json"),
+    "utf8",
+  ),
+) as { conditions: Condition[] };
+
+function sourcesUnder(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return sourcesUnder(path);
+    return entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts")
+      ? [readFileSync(path, "utf8")]
+      : [];
+  });
+}
+const sources = sourcesUnder(join(here, "..")).join("\n");
+
+/** Block B of the Phase 1 completion: the conditions mapped so far. */
+const BLOCK_B = ["C-14", "C-15", "D-32", "D-33"];
+
+/** A 4.x rule ID built as `<group>-${condition}` names its condition in the source. */
+const implemented = (rule: string) => {
+  if (sources.includes(`"${rule}"`)) return true;
+  const own = /^(LD4|FL4|AT4|FR4)-(.+)$/.exec(rule);
+  return own ? sources.includes(`"${own[2]}"`) : false;
+};
+
+describe("Block B coverage: each mapped condition names rules the runtime implements", () => {
+  it.each(BLOCK_B)("%s", (id) => {
+    const entry = manifest.conditions.find((c) => c.id === id);
+    expect(entry?.ruleIds.length).toBeGreaterThan(0);
+    for (const rule of entry?.ruleIds ?? []) {
+      expect(implemented(rule), rule).toBe(true);
+    }
+  });
+});

@@ -141,6 +141,21 @@ export function launchGroup5x(
     }
   }
 
+  // C-14: the widget's autopilot button is commented out (FlowItem.tsx:24-41@3f3adba),
+  // so autopilot starts only from a link (workflow-engine.service.ts:501-517).
+  if (workflow.enableAutoPilot === true) {
+    gates.push(
+      gate(
+        "permalink",
+        "info",
+        "LC5-C-14",
+        "autopilotLinkOnly",
+        `Autopilot is on for "${name}": it starts only from the workflow's link with autopilot=true; the widget has no autopilot button.`,
+        { name },
+      ),
+    );
+  }
+
   const launchers = fileOf(evidence, "launcher.json");
   if (launchers.status === "ok" || launchers.status === "empty") {
     const targeting = records(launchers.json).filter((launcher) => {

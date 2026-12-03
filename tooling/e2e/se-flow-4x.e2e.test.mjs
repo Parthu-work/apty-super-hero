@@ -298,6 +298,41 @@ describe("SE flow WP15, 4.x: Block A in the browser", () => {
     }
   });
 
+  it("D-32, D-33: a letznavref link opens the flow; on autopilot each step acts by its advance type", async () => {
+    const flows = JSON.parse(fixture("flow.json"));
+    flows[0].externalUniqueId = "WF-abc123X";
+    content.overrides.set(`${env}/flow.json`, JSON.stringify(flows));
+    content.overrides.set(
+      `${env}/flow-18515.json`,
+      JSON.stringify([
+        { ...STEPS_18515[0], multipleAdvanceOn: ["CLICK_ELEMENT"] },
+        {
+          ...STEPS_18515[1],
+          multipleAdvanceOn: ["INPUT_ELEMENT"],
+          autoPilotInputType: "No auto-fill",
+        },
+      ]),
+    );
+    try {
+      const run = await caseOn(
+        "/crm/app.html?x=1?my_letznavref=WF-abc123X&autopilot=true",
+        {
+          message: "the 'Create a lead' workflow doesn't open when I click it",
+          title: "Why “Create a lead” may not open",
+        },
+      );
+      clean(run);
+      const text = run.rowsSeen.join("\n");
+      assert.match(text, /The link opens "Create a lead"/);
+      assert.match(
+        text,
+        /On autopilot: step 1 acts by itself; step 2 waits for the user/,
+      );
+    } finally {
+      content.overrides.clear();
+    }
+  });
+
   it("A-10: two applications match; the flow is only in the second one's flow.json", async () => {
     const run = await caseOn("/crm/two.html", {
       message: "My workflow 'Onboard a hire' is not visible in the widget",

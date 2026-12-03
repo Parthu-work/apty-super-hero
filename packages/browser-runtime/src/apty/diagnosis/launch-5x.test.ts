@@ -58,6 +58,29 @@ describe("launchGroup5x", () => {
     ).toBe("permalinkAutopilotOff");
   });
 
+  it("C-14: a workflow with autopilot on starts it only from its link; the widget has no autopilot button", () => {
+    const on = { ...WORKFLOW, enableAutoPilot: true };
+    expect(
+      launchGroup5x(NONE, on, "W").gates.find((g) => g.ruleId === "LC5-C-14"),
+    ).toMatchObject({ status: "info", reason: "autopilotLinkOnly" });
+    expect(
+      launchGroup5x(NONE, WORKFLOW, "W").gates.some(
+        (g) => g.ruleId === "LC5-C-14",
+      ),
+    ).toBe(false);
+  });
+
+  it("C-15: a link the player parses opens the workflow (LC5-02)", () => {
+    const parsed = permalinkIn(
+      `https://sso.example.com/login?next=${encodeURIComponent(`/home?APTYREF=WF:${SRC}`)}`,
+    );
+    expect(parsed).toBeDefined();
+    expect(launchGroup5x(NONE, WORKFLOW, "W", parsed).gates[0]).toMatchObject({
+      ruleId: "LC5-02",
+      status: "pass",
+    });
+  });
+
   it("names a link to another workflow, or not to a workflow, as the cause", () => {
     expect(
       launchGroup5x(NONE, WORKFLOW, "W", link({ sourceId: "other" })).causes,

@@ -341,8 +341,9 @@ function main() {
     );
     process.exit(1);
   }
+  const mapped = manifest.conditions.filter((c) => c.ruleIds.length > 0).length;
   console.log(
-    `✓ ${manifest.conditions.length} conditions; every hashed range matches the checkouts`,
+    `✓ ${manifest.conditions.length} conditions; every hashed range matches the checkouts; ${mapped}/${manifest.conditions.length} have ruleIds`,
   );
 }
 

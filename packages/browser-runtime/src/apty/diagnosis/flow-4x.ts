@@ -1055,6 +1055,79 @@ function milestonesThatMayStart(
   ).length;
 }
 
+const AUTOPILOT_ACTS = new Set([
+  "CLICK_ELEMENT",
+  "MOUSE_RIGHT_CLICK",
+  "MOUSEOVER_ELEMENT",
+]);
+
+type AutopilotStep = "act" | "dropdown" | "fillWait" | "wait";
+
+/**
+ * D-33 (`play-flow.effects.ts:771-816`): on autopilot the player walks a
+ * step's advance types in order and stops at the first it performs: a
+ * click, right-click or hover; an input filled "Fill and Continue". A
+ * dropdown with its autopilot value tries it and falls back; "Fill and
+ * Wait" fills and waits; anything else (CLICK_NEXT included) waits.
+ */
+function autopilotStep(step: Rec): AutopilotStep {
+  let found: AutopilotStep = "wait";
+  for (const advance of Array.isArray(step.multipleAdvanceOn)
+    ? step.multipleAdvanceOn
+    : []) {
+    if (AUTOPILOT_ACTS.has(String(advance))) return "act";
+    if (advance === "INPUT_ELEMENT") {
+      if (step.autoPilotInputType === "Fill and Continue") return "act";
+      if (step.autoPilotInputType === "Fill and Wait" && found === "wait") {
+        found = "fillWait";
+      }
+    }
+    if (advance === "CHANGE_ELEMENT" && step.isAutoPilotDropdownEnabled) {
+      found = "dropdown";
+    }
+  }
+  return found;
+}
+
+/** D-33: what autopilot does at each step, when the flow or the page's link turns it on (`url-helpers.ts:38-47`). */
+function autopilotFinding(ctx: Ctx, steps: Rec[]): Finding | undefined {
+  const byLink = ctx.input.page.url?.includes("autopilot=true") === true;
+  if (!ctx.flow.enableAutopilot && !byLink) return undefined;
+  const by: Record<AutopilotStep, number[]> = {
+    act: [],
+    dropdown: [],
+    fillWait: [],
+    wait: [],
+  };
+  steps.forEach((step, i) => {
+    by[autopilotStep(step)].push(i + 1);
+  });
+  const named = (ns: number[], one: string, many: string) =>
+    ns.length === 0
+      ? ""
+      : ns.length === 1
+        ? `step ${ns[0]} ${one}`
+        : `steps ${ns.join(", ")} ${many}`;
+  const parts = [
+    named(by.act, "acts by itself", "act by themselves"),
+    named(by.dropdown, "tries its dropdown value", "try their dropdown value"),
+    named(
+      by.fillWait,
+      "fills its value and waits for the user",
+      "fill their value and wait for the user",
+    ),
+    named(by.wait, "waits for the user", "wait for the user"),
+  ].filter(Boolean);
+  return {
+    ruleId: "FL4-D-33",
+    condition: "D-33",
+    group: "Steps",
+    subject: ctx.id,
+    label: `On autopilot: ${parts.join("; ")}`,
+    status: "info",
+  };
+}
+
 /** Step rows (F4-29…F4-85, the frames rows). */
 function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
   const out: Finding[] = [];
@@ -1319,6 +1392,9 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
       }
     }
   });
+
+  const autopilot = autopilotFinding(ctx, steps);
+  if (autopilot) out.push(autopilot);
 
   // F4-41 / F4-84, F4-45 / F4-82, F4-46, F4-85.
   out.push({

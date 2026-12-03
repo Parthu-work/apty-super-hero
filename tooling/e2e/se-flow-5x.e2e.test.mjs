@@ -216,6 +216,32 @@ describe("SE flow WP15, 5.x: Block A in the browser", () => {
     );
   });
 
+  it("C-14, C-15: a pasted link (nested, any key case) opens the workflow; autopilot starts only from a link", async () => {
+    const workflows = JSON.parse(files["workflow.json"]);
+    workflows[1].enableAutoPilot = true;
+    content.overrides.set(`${env}/workflow.json`, JSON.stringify(workflows));
+    try {
+      const link = `https://crm.example.com/login?next=${encodeURIComponent(
+        `/home?AptyRef=WF:${workflows[1].sourceId}&autopilot=true`,
+      )}`;
+      const run = await caseOn("/app.html", {
+        message: `the 'Take a tour' workflow doesn't open from ${link}`,
+        title: "Why “Take a tour” may not open",
+      });
+      clean(run);
+      assert.match(
+        run.text,
+        /The link opens “Take a tour” whatever its segments and rules/,
+      );
+      assert.match(
+        run.text,
+        /Autopilot is on for “Take a tour”: it starts only from its link with autopilot=true/,
+      );
+    } finally {
+      content.overrides.clear();
+    }
+  });
+
   it("A-1b: 'not playing' runs S-LAUNCH and S-AUTO", async () => {
     clean(
       await caseOn("/app.html", {

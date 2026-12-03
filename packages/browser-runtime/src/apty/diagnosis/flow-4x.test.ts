@@ -560,6 +560,78 @@ describe("4.x flow groups: launch and steps (WP9)", () => {
     ).toBeUndefined();
   });
 
+  it("D-32 (workflows only): a letznavref key in the last ? part opens the flow; a KC or AN link is not a workflow row", () => {
+    const withExt = (f: Files) => {
+      flowOf(f, 18515).externalUniqueId = "WF-abc123X";
+    };
+    const legacy = run("Create a lead", ["S-LAUNCH"], withExt, {
+      ...basePage,
+      url: `${PAGE}?a=1?x_letznavref=WF-abc123X`,
+    });
+    expect(row(legacy, "FL4-F4-27")?.status).toBe("pass");
+    for (const kind of ["KC", "AN"]) {
+      expect(
+        row(
+          run("Create a lead", ["S-LAUNCH"], withExt, {
+            ...basePage,
+            url: `${PAGE}?aptyref=${kind}-abc123X`,
+          }),
+          "FL4-F4-27",
+        ),
+      ).toBeUndefined();
+    }
+  });
+
+  it("D-33: on autopilot each step acts by its first advance type; the rest wait for the user", () => {
+    const autopilot = (f: Files) => {
+      flowOf(f, 18515).enableAutopilot = true;
+      f["flow-18515.json"] = [
+        { id: 1, title: "Open", multipleAdvanceOn: ["CLICK_ELEMENT"] },
+        {
+          id: 2,
+          title: "Name",
+          multipleAdvanceOn: ["INPUT_ELEMENT"],
+          autoPilotInputType: "Fill and Continue",
+        },
+        {
+          id: 3,
+          title: "Note",
+          multipleAdvanceOn: ["INPUT_ELEMENT"],
+          autoPilotInputType: "No auto-fill",
+        },
+        {
+          id: 4,
+          title: "Type",
+          multipleAdvanceOn: ["CHANGE_ELEMENT"],
+          isAutoPilotDropdownEnabled: true,
+        },
+        { id: 5, title: "Next", multipleAdvanceOn: ["CLICK_NEXT"] },
+      ];
+    };
+    const out = run("Create a lead", ["S-STEP"], autopilot);
+    const d33 = row(out, "FL4-D-33");
+    expect(d33?.status).toBe("info");
+    expect(d33?.label).toBe(
+      "On autopilot: steps 1, 2 act by themselves; step 4 tries its dropdown value; steps 3, 5 wait for the user",
+    );
+    const off = run("Create a lead", ["S-STEP"], (f) => {
+      autopilot(f);
+      flowOf(f, 18515).enableAutopilot = false;
+    });
+    expect(row(off, "FL4-D-33")).toBeUndefined();
+    // url-helpers.ts:38-47: autopilot=true on the page's link turns it on whatever the flow's setting.
+    const byLink = run(
+      "Create a lead",
+      ["S-STEP"],
+      (f) => {
+        autopilot(f);
+        flowOf(f, 18515).enableAutopilot = false;
+      },
+      { ...basePage, url: `${PAGE}?aptyref=WF-abc123X&autopilot=true` },
+    );
+    expect(row(byLink, "FL4-D-33")?.status).toBe("info");
+  });
+
   it("F4-31 / F4-32 / F4-71: CSS and XPath steps are decided by the page probe", () => {
     const setSteps = (f: Files) => {
       f["flow-18515.json"] = STEPS();
