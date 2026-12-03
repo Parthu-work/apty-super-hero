@@ -2038,6 +2038,14 @@ dropped within 2 s of Close, well before 10 s.
   `list_apty_files` and `fetch_apty_file` with a note when it is written;
   the open panel keeps it in memory. A reopened chat shows "Not kept: …
   Ask again to run the check." where the card was.
+- Follow-up (the automated security review of `2d4ef33`): the Apty evidence
+  tools' results hold what was read from the page or the Apty Client too,
+  so `CASE_CONTENT_TOOLS` also lists `get_evidence_json`,
+  `get_apty_page_logs`, the five `get_apty_*_diagnostics` tools,
+  `inspect_extension_network` and `list_extension_network_resources`. With
+  the old list, 5 new `storage.test.ts` cases fail. Other tools' results
+  (page text, screenshots in an ordinary chat) are kept as PRIVACY.md
+  says; a deny-by-default list is a question for the owner.
 - The case record (A13) held the environment's name (a value from the
   content files), and the SE's symptom kept the item's name and any IDs the
   SE typed. The recorder no longer records the environment (the support

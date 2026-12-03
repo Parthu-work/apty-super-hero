@@ -19,6 +19,21 @@ Current, deliberate constraints on that surface:
 - **Diagnostic log output is redacted** before being returned to the model —
   the pages this extension inspects are untrusted and may contain secrets in
   console output or a host application's own logs.
+- **Apty's published files are read through one host gate**: every content
+  host, however it arrives (the page's Apty config, the SE, a tool call, a
+  pinned case or Re-check), must be `https://*.apty.ai` (5.x) or
+  `https://*.apty.io` (4.x) on the default port, or an origin the
+  organization policy's `aptyContentOrigins` lists. IP literals, userinfo,
+  queries and fragments are refused; only catalogue paths are requested,
+  GET only, with no credentials and no redirects. Each read has a 10 s
+  whole-body limit, 5 MB per file and 25 MB per case, and closing the case
+  aborts every read in flight.
+- **No customer code runs**: the page readers parse scripts (acorn) and
+  read data properties only, never a getter; a custom script's text never
+  reaches a check row or a model. What a case read from the page or the
+  content files stays in memory and is never written to storage; only the
+  stripped case record (rule IDs, statuses, citations) is kept. Changes to
+  this are security-relevant, as with permissions above.
 
 ## Reporting a vulnerability
 

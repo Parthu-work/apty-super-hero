@@ -14,6 +14,42 @@ the authoritative source; the Confluence page is a navigable summary of it.
 
 ## Fixed
 
+### WP14. Reading Apty's published files and the page for a workflow case (SE flow D-2)
+
+- **Severity**: High (was) → Fixed
+- **Affected components**: `packages/agent-core/src/apty/content-host.ts`,
+  `case-content.ts`, `conversation/storage.ts`;
+  `packages/browser-runtime/src/apty/replay/` (`content-source.ts`,
+  `case-replay.ts`), `apty/probes/` (`page-readers.ts`, `tab-page.ts`),
+  `apty/ask-dapty/client.ts`, `case/case-recorder.ts`,
+  `conversation/conversation-storage.ts`.
+- **Risk**: a host the page or the SE names could point the Agent at a
+  private-network service (A1); a slow or huge body could hold the panel
+  (A2); a page getter on the player config or a user-ID path would run
+  customer code (O-4); the stored conversation, the agent's history and
+  the case record kept segment names, selectors, IDs and item names read
+  from the content files (A13).
+- **Fix**: one host gate (`checkContentHost`) for every way a host
+  arrives, and reads only from a base that passed it; GET, catalogue paths,
+  no credentials, no redirects; 10 s for the whole body, 5 MB per file
+  (`too_large`), 25 MB per case (`case_too_large`); closing a case aborts
+  its reads and Ask Dapty's stream (`aborted`). Page reads take data
+  properties only and read Session/LocalStorage in the isolated world. A
+  case tool's or Apty evidence tool's result is replaced by a note before
+  the conversation or history is written; the case record drops the environment's name and
+  strips item names and IDs from the symptom.
+- **Verification**: `content-source.test.ts` (every arrival path, the
+  limits), `case-replay.test.ts`, `client.test.ts`, `case-recorder.test.ts`,
+  `no-page-code.test.ts`, `storage.test.ts`, `conversation-storage.test.ts`;
+  E2E `se-flow-5x` "stops a read in flight at once…" and "keeps none of it
+  in the extension's storage…".
+- **Residual risk**: in the main world a page can still patch
+  `Object.getOwnPropertyDescriptor` or hand a Proxy; page reads through
+  `chrome.scripting.executeScript` are bounded but not abortable; the
+  site's hostname is kept on a stored conversation and a case, as
+  PRIVACY.md lists.
+- **Status**: Fixed (Phase 1 completion D-2; see `docs/tasks/se-flow/PHASE-1-REVIEW.md`).
+
 ### K25. Cases, support bundles and feedback: what may leave the device
 
 - **Severity**: Medium (by design, nothing leaves without the SE)

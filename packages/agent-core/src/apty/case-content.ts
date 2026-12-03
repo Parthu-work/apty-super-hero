@@ -1,9 +1,10 @@
 import type { AgentInputItem } from "@openai/agents";
 
 /**
- * Tools whose results hold what a case read from the page or Apty's content
- * files. Their results live in memory for the open panel and are never
- * written to storage (D-2, AUDIT A13).
+ * Tools whose results hold what was read from the page, Apty's content
+ * files or the Apty Client: a case's checks and file reads, and the Apty
+ * evidence tools. Their results live in memory for the open panel and are
+ * never written to storage (D-2, AUDIT A13).
  */
 export const CASE_CONTENT_TOOLS: ReadonlySet<string> = new Set([
   "run_diagnosis",
@@ -13,6 +14,15 @@ export const CASE_CONTENT_TOOLS: ReadonlySet<string> = new Set([
   "resolve_apty_context",
   "list_apty_files",
   "fetch_apty_file",
+  "get_evidence_json",
+  "get_apty_page_logs",
+  "get_apty_widget_diagnostics",
+  "get_apty_client_diagnostics",
+  "get_apty_studio_diagnostics",
+  "get_apty_service_worker_diagnostics",
+  "get_apty_studio_service_worker_diagnostics",
+  "inspect_extension_network",
+  "list_extension_network_resources",
 ]);
 
 /** What the stored history keeps in place of such a result. */
