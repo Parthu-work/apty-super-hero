@@ -339,7 +339,7 @@ D-17 to D-27, D-29 to D-35, D-37 to D-39, and 15 SCR rows).
 | WP3 Remove the Client dependency | Done | `90aee68` | No code path contacts the Apty Client unless the policy's `aptyClientRecord` is `optional` |
 | WP4 Schema-drop mirrors (workflow files) | Done | `a9cf994` | Inner shapes (a step's element, CTAs, screenshot) are not mirrored (PHASE-1-REVIEW §7) |
 | WP5 Rule and segment evaluation, world parity | Done | `29f23c6`, `fbd9737`; A-3 `9957859`, A-4 `55cc994` | **Partial (A-3/A-4):** the 4.x rule pass is not evaluated on the page; its rows say "?" with the deciding value. Constant custom scripts are decided by reading them (A-3); element conditions use the selector probe on 5.x (A-4) |
-| WP6 Symptom router and intake (workflow symptoms) | Done | `975dcd9`, `ba15953`, `1b0b619`; A-1 `e5733df`, A-1b `a79c4bc`, A-2 `5b6c1c7` | **Partial (A-1):** `send-gate.ts` gates on `routeSymptom` only, not the router's union fallback (S-LAUNCH plus S-AUTO for "not playing / not working"). Dev-mode User ID read is C-16 (Block B) |
+| WP6 Symptom router and intake (workflow symptoms) | Done | `975dcd9`, `ba15953`, `1b0b619`; A-1 `e5733df`, A-1b `a79c4bc`, A-2 `5b6c1c7`; A-1 send gate (union fallback, no key needed) | Dev-mode User ID read is C-16 (Block B) |
 | WP7 Live checklist | Done | `5f7c010`, `9089f78` | — (the case's abort reaches every fetch and Ask Dapty since WP14) |
 | WP8 5.x workflow check groups | Done | `841c49a`, `dbda972`, `64da9aa`, `a52f986`, `be59857`, `cfe28d8`, `d605d57`, `8cc1199`, `5283a23`, `5853aad`; A-5 `49a3747` | 5.x C-6, C-7, C-10, C-17, C-18 (Block B-3); ST5-07 container score (Block C) |
 | WP9 4.x flow check groups | Done | `5467d0a`; A-5 4.x `e7e3170` | 4.x D-02 to D-39 and feature-flag rows (Block B-4). The Frames rows run inside `flow-4x.ts` (the separate `frames4x` pack was removed as unreached in WP14) |
@@ -354,7 +354,7 @@ D-17 to D-27, D-29 to D-35, D-37 to D-39, and 15 SCR rows).
 
 **Phase 1 completion (2026-12-03, owner's plan):** Block A done (A-1 to
 A-10, A-1b, A-10b, A-5 for 4.x); D-3 (WP15) parts 1 to 3 done; D-2 (WP14)
-done. Next: the Block A partials above (A-1, A-6, A-3/A-4), Block B to
+done. Next: the Block A partials above (A-6, A-3/A-4; A-1 closed), Block B to
 218/218, Block C (ST5-07), D-1 (WP13), then Block E (hand-over: full E2E
 and preflight, the real-tenant smoke run, the owner's hand-test script).
 

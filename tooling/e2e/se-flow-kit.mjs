@@ -94,10 +94,10 @@ async function watchPanel(panel, resultName) {
  */
 export async function runCase(
   { browser, model, served },
-  { open, message, title, userId, keep = false },
+  { open, message, title, userId, keep = false, settings = {} },
 ) {
   const page = await open();
-  const panel = await openSidePanel(browser, model, page);
+  const panel = await openSidePanel(browser, model, page, settings);
   await watchPanel(panel, title);
   const modelBefore = model.requests.length;
   const servedBefore = served.length;

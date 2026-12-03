@@ -27,6 +27,18 @@ describe("checkAuth", () => {
     });
   });
 
+  it("without a provider, sends a workflow message the case answers: the union of symptoms and a name before a negative (A-1, A-1b)", () => {
+    expect(
+      checkAuth({}, "the 'Take a tour' workflow is not playing").needsAuth,
+    ).toBe(false);
+    expect(
+      checkAuth({}, "workflow 'Take a tour' doesn't start automatically")
+        .needsAuth,
+    ).toBe(false);
+    expect(checkAuth({}, "Take a tour is not working").needsAuth).toBe(false);
+    expect(checkAuth({}, "it is not working").needsAuth).toBe(true);
+  });
+
   it("without a provider, sends an Ask Dapty problem, which the Ask Dapty check answers with no model", () => {
     expect(
       checkAuth({}, "Dapty suggested Export a report but nothing happens")

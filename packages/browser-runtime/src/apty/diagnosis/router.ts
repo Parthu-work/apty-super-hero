@@ -494,3 +494,18 @@ export function workflowFallbackSymptoms(
   }
   return ["S-LAUNCH", "S-AUTO"];
 }
+
+/**
+ * Whether the responder answers the message with a check, with no model
+ * call: a single route, any symptom of the union (A-1b), or a name before a
+ * negative that the case looks up in the workflow list (A-1). The send gate
+ * asks this, so it agrees with the checklist.
+ */
+export function routesToCheck(message: string): boolean {
+  return (
+    routeSymptom(message) !== undefined ||
+    routeSymptoms(message).length > 0 ||
+    (negativeSubject(message) !== undefined &&
+      workflowFallbackSymptoms(message).length > 0)
+  );
+}

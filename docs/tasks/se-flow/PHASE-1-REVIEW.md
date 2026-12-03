@@ -1103,6 +1103,16 @@ rebuilt `dist-e2e`. With it, all pass.
   `se-flow-5x` "keeps none of it in the extension's storage…" fails
   ("Sales team is not stored"). With them, all pass.
 
+### A-1 partial: the send gate uses the router's union fallback
+
+With `send-gate.ts` (and `router.ts`'s new `routesToCheck`) stashed,
+`send-gate.test.ts` "without a provider, sends a workflow message the case
+answers…" fails (`expected true to be false`: "the 'Take a tour' workflow
+is not playing" needed a key); on a rebuilt `dist-e2e`, E2E `se-flow-5x`
+"A-1: with no AI key, the send gate lets the union fallback through…"
+times out waiting for the case card. With them, 5/5 and the E2E pass.
+"it is not working" (no name) still needs a key.
+
 ## 4. Owner decisions as answered (2026-11-28)
 
 Every default in master §5 and AUDIT-CORRECTIONS §E, with:
@@ -1777,11 +1787,11 @@ kit) follows it, then D-3 part 3 (all three IDs given, the owner's
 2026-12-03 decisions), then A-5 for 4.x, then D-2 items 1-3 (one host
 gate, limits and abort on close, page readers and storage; see "D-2
 (WP14)" below). D-2 items 4 (docs, `cd10760`) and 5 (knip, `4746f5c`) follow, then
-D-4 (`docs/STATUS.md`). **Exact next step: the Block A partials**, in
-order: A-1 (`send-gate.ts` uses the router's union fallback), A-6 (4.x
+D-4 (`docs/STATUS.md`). The A-1 partial is closed (the commit after
+`adb773d`). **Exact next step: the remaining Block A partials**, in
+order: A-6 (4.x
 per-row next-check advice), A-3/A-4 (evaluate the 4.x rule pass with the
-existing probes); then the Block A partials (A-1 send gate, A-6 4.x next check,
-A-3/A-4 4.x rule pass), Block B to 218/218, Block C (ST5-07), D-1
+existing probes); then Block B to 218/218, Block C (ST5-07), D-1
 (WP13) and Block E, in the owner's 2026-12-03 order.
 
 **Earlier next step (done for 5.x): D-3 (WP15) with a case for every Block A item, then the
@@ -1791,7 +1801,8 @@ the extra list request (exactly one, only when the workflow is not in the
 first application's list) counted in the request assertions.
 
 **Partials carried from Block A (from the REPORTs):**
-- A-1: `send-gate.ts` gates on `routeSymptom` only.
+- A-1: closed. `send-gate.ts` uses `routesToCheck`, the router's union
+  fallback (see §3 "A-1 partial").
 - A-3/A-4: the 4.x rule pass is not evaluated on the page.
 - A-5: the 4.x start-step element is checked since A-5 4.x (below).
 - A-6: the 4.x next check falls back to `checkOpenRows`.

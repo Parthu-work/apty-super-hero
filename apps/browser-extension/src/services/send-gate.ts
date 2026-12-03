@@ -1,6 +1,6 @@
 import type { AppSettings } from "@apty/agent-core";
 import { asksAboutDapty } from "@apty/browser-runtime/apty/diagnosis/dapty-route";
-import { routeSymptom } from "@apty/browser-runtime/apty/diagnosis/router";
+import { routesToCheck } from "@apty/browser-runtime/apty/diagnosis/router";
 import type { AuthCheckResult } from "@apty/ui/types";
 import { isProviderConfigured } from "./ai-provider";
 
@@ -19,8 +19,7 @@ export function checkAuth(
     return { needsAuth: false, hasCustomConfig: true };
   }
   return {
-    needsAuth:
-      !asksAboutDapty(text) && routeSymptom(text) === undefined && !kbAnswers,
+    needsAuth: !asksAboutDapty(text) && !routesToCheck(text) && !kbAnswers,
     hasCustomConfig: false,
   };
 }

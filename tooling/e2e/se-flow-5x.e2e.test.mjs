@@ -206,6 +206,16 @@ describe("SE flow WP15, 5.x: Block A in the browser", () => {
     );
   });
 
+  it("A-1: with no AI key, the send gate lets the union fallback through to the checklist", async () => {
+    clean(
+      await caseOn("/app.html", {
+        message: "Take a tour is not working",
+        title: "Why “Take a tour” may not open or start by itself",
+        settings: { aiToken: "" },
+      }),
+    );
+  });
+
   it("A-1b: 'not playing' runs S-LAUNCH and S-AUTO", async () => {
     clean(
       await caseOn("/app.html", {
