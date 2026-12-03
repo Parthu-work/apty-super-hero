@@ -11,8 +11,14 @@
  *   node tooling/scripts/smoke-real-tenant.mjs --version 5.x \
  *     --host https://client.example --tenant <id> --app <id> --env <id>
  *
- * 4.x is not covered yet: its SSO-gated files (A4) and request shape (A5)
- * need a 4.x tenant to check against.
+ *   node tooling/scripts/smoke-real-tenant.mjs --version 4.x \
+ *     --host https://cdn.example --tenant <key> --app <number> --env <number>
+ *
+ * 4.x (A4, A5) is built and tested against a fake host only, until the
+ * owner gives a 4.x tenant: it reports whether the six files the SSO
+ * Lambda lets through are public, whether a flow file needs the login
+ * cookie, what `&token=` changes, and whether the player's custom header
+ * changes the answer. It never sends a cookie or a page origin.
  */
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
@@ -26,6 +32,10 @@ const REQUEST = {
   cache: "no-store",
 };
 const TIMEOUT_MS = 15_000;
+const TENANT_KEY_4X = /^[A-Za-z0-9_-]{1,64}$/;
+const NUMBER_4X = /^\d{1,9}$/;
+/** The 4.x player's one custom header (apty-assist:player3.0/src/background-scripts/send-request.ts:9-20@bbb4cbc). */
+const PLAYER_HEADER_4X = { AptyCustomHeaderKey: "AptyCustomHeaderValue" };
 
 const isRec = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -94,11 +104,15 @@ export function paths5x({ tenant, app, env }) {
   };
 }
 
-async function get(fetchImpl, host, path, query) {
-  const url = `${host}${path}${query === undefined ? "" : `?timestamp=${query}`}`;
+const stamp5x = (query) => (query === undefined ? "" : `?timestamp=${query}`);
+
+async function get(fetchImpl, host, path, query, headers) {
+  const suffix = typeof query === "object" ? query.suffix : stamp5x(query);
+  const url = `${host}${path}${suffix}`;
   try {
     const response = await fetchImpl(url, {
       ...REQUEST,
+      ...(headers ? { headers } : {}),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     const text = await response.text();
@@ -137,21 +151,16 @@ export async function smoke({
   fetchImpl = fetch,
   now = Date.now(),
 }) {
+  if (version === "4.x") {
+    return smoke4x({ host, tenant, app, env, fetchImpl, now });
+  }
   if (version !== "5.x") {
-    return { version, run: false, reason: `${version}: not run (5.x only)` };
+    return { version, run: false, reason: `${version}: not run (4.x or 5.x)` };
   }
   for (const [name, id] of Object.entries({ tenant, app, env })) {
     if (!UUID.test(id ?? "")) throw new Error(`--${name} is not a 5.x ID`);
   }
-  const base = String(host ?? "").replace(/\/+$/, "");
-  const url = new URL(base);
-  const loopback = ["127.0.0.1", "localhost"].includes(url.hostname);
-  if (url.protocol !== "https:" && !loopback) {
-    throw new Error("--host must be https");
-  }
-  if (url.pathname !== "/" || url.search || url.username) {
-    throw new Error("--host is an origin only");
-  }
+  const base = originOf(host);
   const p = paths5x({ tenant, app, env });
   const config = await get(fetchImpl, base, p.contentConfig.path, now);
   const configJson = config.named === "ok" ? config.json : undefined;
@@ -208,6 +217,198 @@ export async function smoke({
       note: "5.x CloudFront answers 403 and 404 with the same 200 body (A3), so a denied path reads as not_published; auth_required is for a 401/403 status or body",
     },
     timestamps,
+  };
+}
+
+/** The host as an origin: https, or a loopback host for the tests. */
+function originOf(host) {
+  const base = String(host ?? "").replace(/\/+$/, "");
+  const url = new URL(base);
+  const loopback = ["127.0.0.1", "localhost"].includes(url.hostname);
+  if (url.protocol !== "https:" && !loopback) {
+    throw new Error("--host must be https");
+  }
+  if (url.pathname !== "/" || url.search || url.username) {
+    throw new Error("--host is an origin only");
+  }
+  return base;
+}
+
+/**
+ * The files the 4.x SSO Lambda serves without the `apty_client_token`
+ * cookie (apty-assist:widget-authentication-lambda/src/lambda/handler.ts:51-68@bbb4cbc);
+ * every other file needs it (A4).
+ */
+export const PUBLIC_4X = [
+  "content-config.json",
+  "feature-flag.json",
+  "properties.json",
+  "app-urls.json",
+  "app-data.json",
+  "tenant-config.json",
+];
+
+/** The catalogue paths the 4.x smoke test may ask for (`catalogue.ts` `FILES_4X`). */
+export function paths4x({ tenant, app, env }) {
+  const t = `/tenant-${tenant}`;
+  const a = `${t}/app-${app}`;
+  const e = `${a}/env-${env}`;
+  return {
+    "content-config.json": `${t}/content-config.json`,
+    "feature-flag.json": `${t}/feature-flag.json`,
+    "properties.json": `${t}/properties.json`,
+    "tenant-config.json": `${t}/tenant-config.json`,
+    "app-urls.json": `${t}/app-urls.json`,
+    "app/content-config.json": `${a}/content-config.json`,
+    "app-data.json": `${a}/app-data.json`,
+    "flow.json": `${e}/flow.json`,
+    missing: `${e}/flow-0.json`,
+  };
+}
+
+/**
+ * `getFileTimeStamp` over the merged content-config: `cc[app][env][file] ||
+ * cc.latest || now` (apty-assist:player3.0/src/shared/content-config.helper.ts:5-29;
+ * main.bootstrap.ts:172-178@bbb4cbc; agent-core `fileTimestamp4x`).
+ */
+export function timestamp4x(tenantCc, appCc, { scope, env, file }, now) {
+  const t = isRec(tenantCc) ? tenantCc : {};
+  const a = isRec(appCc) ? appCc : {};
+  const num = (v) => (typeof v === "number" ? v : 0);
+  const latest = Math.max(num(a.latest), num(t.latest)) || now;
+  const holder =
+    scope === "tenant"
+      ? t
+      : scope === "application"
+        ? a
+        : isRec(a[`env-${env}`])
+          ? a[`env-${env}`]
+          : {};
+  return String(holder[file] || latest);
+}
+
+/** `?timestamp={ts}&token=` on every 4.x content GET (common-helpers.ts:90-95@bbb4cbc). */
+const query4x = (stamp, token = true) => ({
+  suffix: `?timestamp=${stamp}${token ? "&token=" : ""}`,
+});
+
+const flagOn = (flags, name) =>
+  isRec(flags) && isRec(flags[name]) && Boolean(flags[name].status);
+
+/** The 4.x smoke test: status, named failure and shape only. */
+export async function smoke4x({ host, tenant, app, env, fetchImpl, now }) {
+  if (!TENANT_KEY_4X.test(tenant ?? "")) {
+    throw new Error("--tenant is not a 4.x tenant key");
+  }
+  for (const [name, id] of Object.entries({ app, env })) {
+    if (!NUMBER_4X.test(id ?? "")) throw new Error(`--${name} is not a 4.x ID`);
+  }
+  const base = originOf(host);
+  const p = paths4x({ tenant, app, env });
+  const at = (name, stamp, token, headers) =>
+    get(fetchImpl, base, p[name], query4x(stamp, token), headers);
+
+  const tenantConfig = await at("content-config.json", now);
+  const appConfig = await at("app/content-config.json", now);
+  const tenantCc = tenantConfig.named === "ok" ? tenantConfig.json : undefined;
+  const appCc = appConfig.named === "ok" ? appConfig.json : undefined;
+  const reads = {
+    "content-config.json": { read: tenantConfig, stamp: String(now) },
+    "app/content-config.json": { read: appConfig, stamp: String(now) },
+    "app-urls.json": { stamp: new Date(now).toISOString() },
+  };
+  // feature-flag.json and properties.json are stamped before the application is known (main.bootstrap.ts:152-156).
+  for (const file of ["feature-flag.json", "properties.json"]) {
+    reads[file] = {
+      stamp: timestamp4x(tenantCc, {}, { scope: "tenant", file }, now),
+    };
+  }
+  reads["tenant-config.json"] = {
+    stamp: timestamp4x(
+      tenantCc,
+      appCc,
+      { scope: "tenant", file: "tenant-config.json" },
+      now,
+    ),
+  };
+  reads["app-data.json"] = {
+    stamp: timestamp4x(
+      tenantCc,
+      appCc,
+      { scope: "application", file: "app-data.json" },
+      now,
+    ),
+  };
+  reads["flow.json"] = {
+    stamp: timestamp4x(
+      tenantCc,
+      appCc,
+      { scope: "environment", env, file: "flow.json" },
+      now,
+    ),
+  };
+  for (const [name, entry] of Object.entries(reads)) {
+    entry.read ??= await at(name, entry.stamp);
+  }
+  const missing = await at("missing", now);
+
+  const files = Object.fromEntries(
+    Object.entries(reads).map(([name, { read, stamp }]) => [
+      name,
+      row(read, stamp),
+    ]),
+  );
+  const publicRows = Object.entries(files)
+    .filter(([name]) => PUBLIC_4X.includes(name.replace(/^app\//, "")))
+    .map(([, r]) => r);
+  const flags = reads["feature-flag.json"].read;
+  const tenantFile = reads["tenant-config.json"].read;
+  const ssoGated =
+    flags.named === "ok" &&
+    tenantFile.named === "ok" &&
+    flagOn(flags.json, "widgetSSO") &&
+    isRec(tenantFile.json?.widgetSSOConfig) &&
+    tenantFile.json.widgetSSOConfig.enabled === true;
+
+  const flow = reads["flow.json"];
+  const probe = flow.read.named === "ok" ? "flow.json" : "app-data.json";
+  const probed = reads[probe];
+  const same = (r) =>
+    r.named === probed.read.named && r.hash === probed.read.hash;
+  const noToken = await at(probe, probed.stamp, false);
+  const playerShaped = await at(probe, probed.stamp, true, PLAYER_HEADER_4X);
+
+  return {
+    version: "4.x",
+    run: true,
+    files,
+    noAuthentication: {
+      publicFilesOk: publicRows.every((r) => r.named === "ok"),
+      sentCredentials: false,
+      authRequired: publicRows.filter((r) => r.named === "auth_required")
+        .length,
+    },
+    sso: {
+      gated: ssoGated,
+      flowNeedsLogin: flow.read.named === "auth_required",
+      note: "A4: only the six public files are served without the apty_client_token cookie; the Agent never sends it",
+    },
+    missingFile: {
+      ...row(missing),
+      readsAsNotPublished: missing.named === "not_published",
+    },
+    token: {
+      file: probe,
+      withoutTokenSameAnswer: same(noToken),
+      withoutTokenNamed: noToken.named,
+    },
+    playerHeader: {
+      file: probe,
+      header: Object.keys(PLAYER_HEADER_4X)[0],
+      sameAnswer: same(playerShaped),
+      playerShapedNamed: playerShaped.named,
+      note: "A5: the Agent omits the player's custom header and never sends x-referer; a different answer goes to decision D-4XHEADERS",
+    },
   };
 }
 

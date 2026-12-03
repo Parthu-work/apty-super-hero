@@ -1368,6 +1368,35 @@ se-flow-4x 26/26, se-flow-5x 25/25, segment-js-freeze 2/2, replay-4x 4/4,
 four-x-evidence 2/2, visibility-check 17/17, scripts-static 1/1,
 replay-source 4/4, intake 3/3.
 
+### D-1 (WP13) part 2: the 4.x smoke-test mode, without a run
+
+`tooling/scripts/smoke-real-tenant.mjs --version 4.x` (A4, A5), tested
+against a fake host only until the owner gives a 4.x tenant:
+
+- the six files the SSO Lambda serves without the `apty_client_token`
+  cookie (apty-assist:widget-authentication-lambda/src/lambda/handler.ts:51-68@bbb4cbc)
+  and `flow.json`, each with the player's `?timestamp={ts}&token=`
+  (`common-helpers.ts:90-95`; `getFileTimeStamp` over the merged
+  content-config, `content-config.helper.ts:5-29`, `main.bootstrap.ts:152-178`;
+  `app-urls.json` with an ISO date, `main.bootstrap.ts:276-285`);
+- whether widget SSO is on (`widgetSSO` and `widgetSSOConfig.enabled`, as
+  the Agent's `ssoGated` reads them, as booleans only) and whether
+  `flow.json` reads `auth_required` without the cookie;
+- a missing `flow-0.json` reads `not_published`;
+- A5: the same file without `&token=`, and with the player's header
+  `AptyCustomHeaderKey: AptyCustomHeaderValue`
+  (`player3.0/src/background-scripts/send-request.ts:9-20@bbb4cbc`),
+  compared by status and body hash. `x-referer`, `Referer` and cookies
+  are never sent.
+
+The fake host covers a plain host, one with the SSO Lambda in front, and
+one that refuses requests without the player's header.
+
+Fail-then-pass: on the old script, with only a stub `timestamp4x` export
+added so the test file loads, 6 tests fail (the four 4.x tests,
+`timestamp4x`, and the migrated "…5.x IDs for 4.x", §6) and the 7
+unchanged 5.x tests pass; on the new script all 13 pass.
+
 ## 4. Owner decisions as answered (2026-11-28)
 
 Every default in master §5 and AUDIT-CORRECTIONS §E, with:
@@ -1576,6 +1605,7 @@ Phase 1 completion (A-2, the owner's title rule):
 | `browser-runtime/src/apty/diagnosis/block-b-coverage.test.ts` (added in Block B) | **Setup (B-1):** the sources it searches for a rule ID now include `agent-core/src/apty/scripts`, where the Scripts group's rule IDs (`SCR-06`, `SCR-14`) are emitted. The assertions are unchanged |
 | `browser-runtime/src/apty/scripts/scripts-group.test.ts` (B-1's SCR-14/5x test) | **Rename only (B-2a):** the group it tests, `augmentationScripts5x`, is now `applicationScripts5x` (id `application-scripts-5x`), because it also holds APPLICATION_LOAD scripts (SCR-07/5x). The expected files and rows are unchanged. `block-b-coverage.test.ts` gained the six B-2a conditions (entries added) |
 | `tooling/e2e/visibility-check.e2e.test.mjs` ("reads a workflow's steps from its own file…") | **Migrated (A-2):** "workflow 'Take a tour' step 3 fails" is an S-STEP case, so the card is titled "Why “Take a tour” may be stuck or end early" instead of "Why Apty may not find the element of “Take a tour”". The rows and the step assertion are unchanged |
+| `tooling/scripts/smoke-real-tenant.test.mjs` ("refuses a non-https host, a host with a path, a bad ID, and 5.x IDs for 4.x"; was "…and does not run 4.x") | **Migrated (D-1, binding: "the 4.x smoke-test mode"):** `smoke({ version: "4.x" })` with 5.x-shaped IDs now rejects with "--app is not a 4.x ID" (was `run: false`, because 4.x was not built). The other three refusals are unchanged |
 | `browser-runtime/src/apty/diagnosis/step-play-5x.test.ts` ("adds the frames and a split decided on the page, and always the element conditions"; was "…and always the unmeasured element conditions") | **Migrated (Block C, owner's 2026-12-03 answers to Questions 3 and 4):** the input element's frame path is `iframesPath`, the field the player maps (was `iframePath`, which the player never reads), and the expected ST5-07 status is `pass` (was `unknown`): the score is decided ✓ for a published step. The other rows and their order are unchanged |
 | `browser-runtime/src/apty/diagnosis/step-play-5x.test.ts` ("decides the screen token without running the customer's function") | **Setup (Block C, Question 4):** the input element is `{ identificationType: "ELEMENT_PICKER", screenToken }`, the shape the player maps (was `{ selection: { screenToken } }`, or `{ selection: {} }` without one). The expected results are unchanged |
 
@@ -2074,8 +2104,10 @@ and fail, D-30, D-31, D-37, D-39, with the 4.x feature-flag map rows they
 carry) is the commit after that (218/218; the "Block B" table in §3 lists
 each one done). Block C (ST5-07 ✓, ST5-08 and SEL-14 decided for a
 constant screen-token function; see §3 "Block C", and its SCR-15 finding
-that waits for the owner) is the commit after that. Next are D-1 (WP13) and Block E, in
-the owner's 2026-12-03 order.
+that waits for the owner) is the commit after that. D-1 part 2 (the 4.x
+smoke-test mode, not run) is the commit after that. Next are D-1 part 1
+(the mark, precision, registry and demotion) and Block E, in the owner's
+2026-12-03 order.
 
 **Earlier next step (done for 5.x): D-3 (WP15) with a case for every Block A item, then the
 core of D-2 (WP14)** (completion prompt §4a step 3). For A-10 WP15 needs

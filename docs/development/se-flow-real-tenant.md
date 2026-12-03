@@ -23,6 +23,21 @@ Per run (5.x):
 | Access denied | A path under a nil tenant ID: 5.x CloudFront answers 403 and 404 with the same 200 body (A3), so it reads `not_published`. A 401/403 status, or a body with `status` 401/403, reads `auth_required` (covered by the unit test against the fake host) |
 | Timestamps | The item file again with another `?timestamp=` and with none: accepted, and same body (compared by hash, never shown) |
 
+Per run (4.x, built in D-1 and tested against a fake host only):
+
+```bash
+node tooling/scripts/smoke-real-tenant.mjs --version 4.x --host https://<content host> --tenant <tenant key> --app <number> --env <number>
+```
+
+| Check | How |
+| --- | --- |
+| Files read | The tenant and application `content-config.json`, `feature-flag.json`, `properties.json`, `tenant-config.json`, `app-urls.json`, `app-data.json` and `flow.json`, each with the player's `?timestamp={ts}&token=` (`getFileTimeStamp` over the merged content-config; `app-urls.json` with an ISO date) |
+| No authentication (A4) | The six files the SSO Lambda serves without the `apty_client_token` cookie (`widget-authentication-lambda/src/lambda/handler.ts:51-68@bbb4cbc`) read `ok` with no cookie sent |
+| SSO (A4) | Whether the tenant turns widget SSO on (`widgetSSO` flag and `widgetSSOConfig.enabled`, as booleans) and whether `flow.json` reads `auth_required` without the cookie |
+| Missing file | `flow-0.json` must read `not_published` |
+| `token=` (A5) | `flow.json` (or `app-data.json` when the flow is gated) again without `&token=`: the same answer (status and body hash)? |
+| Player header (A5) | The same file with the player's `AptyCustomHeaderKey: AptyCustomHeaderValue` (`send-request.ts:9-20@bbb4cbc`): the same answer? A different one goes to decision D-4XHEADERS. `x-referer` and `Referer` are never sent |
+
 Unit test: `tooling/scripts/smoke-real-tenant.test.mjs`, against a fake
 content host (part of `npm run test:scripts`).
 
@@ -33,7 +48,7 @@ content host (part of `npm run test:scripts`).
 | 5.x | the owner's KB tenant, host `https://client.app.apty.ai` | 2026-11-30 | **Run, partly passed.** `content-config.json`, `app-urls.json` and `app-data.json` read 200 `ok` with no cookie or credentials. A missing file answered 200 `{status: 404}` and read `not_published`. A path under a wrong tenant answered the same 200 page (A3 confirmed). `workflow.json` read `not_published` because that tenant has no workflows, so the item-file and timestamp checks still need a tenant with published workflows |
 | 5.x | a live 5.x customer tenant (owner's hand test, Extension mode) | 2026-11-30 | **Read with no credentials.** The Agent found the tenant, application and environment from the page and read `workflow.json` and a 35-step `workflow-{id}.json` from the CDN with no login. Not a scripted run: no file contents, IDs or names recorded |
 | 5.x | the owner's 5.x test tenant | 2026-11-29 | Not run: network. The cloud session's network policy denied the host (the proxy refused the CONNECT tunnel with 403), so every request ended as `network` |
-| 4.x | — | — | **Not run: no 4.x tenant given.** The script does not cover 4.x yet: the SSO-gated files (A4) and the `token=` / header comparison (A5) need a 4.x tenant to check against |
+| 4.x | — | — | **Not run: no 4.x tenant given.** The 4.x mode is built (D-1) and passes against the fake host, including an SSO Lambda in front and a host that needs the player's header; it waits for a 4.x tenant, and an SSO one (A4) |
 
 "The real content host serves without authentication" is confirmed for
 the 5.x root, application and environment files (2026-11-30). The item
