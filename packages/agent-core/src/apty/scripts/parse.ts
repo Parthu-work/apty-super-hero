@@ -14,6 +14,8 @@
  *   0.4.8 with default options, so ES2018 (`ecmaVer` 9), and
  *   `exports.func = function () {…}`; step scripts add `letzNavApi` and
  *   `'use strict'` (`letznav-api.helpers.ts:71-75`).
+ * - 5.x `domConfig` functions (`SvalInterpreter.deserializeFunction`,
+ *   `sval-interpreter.ts:55-67`): `exports.func = function () {return …}`.
  * - A page `Function(script)` (4.x segment-js in Extension mode, 4.x
  *   scripts in injected mode): the browser's own wrapper, latest syntax.
  */
@@ -24,6 +26,7 @@ export type WrapperId =
   | "async-5x"
   | "sval-4x"
   | "step-4x"
+  | "expression-5x"
   | "native-function";
 
 export interface ScriptWrapper {
@@ -63,6 +66,13 @@ export const WRAPPERS: Record<WrapperId, ScriptWrapper> = {
       "exports.func = function (letzNavApi) {return (function () {'use strict'; ",
     suffix: "}).call(this)}",
     ecmaVersion: 9,
+    async: false,
+  },
+  "expression-5x": {
+    id: "expression-5x",
+    prefix: "exports.func = function () {return ",
+    suffix: "}",
+    ecmaVersion: "latest",
     async: false,
   },
   "native-function": {

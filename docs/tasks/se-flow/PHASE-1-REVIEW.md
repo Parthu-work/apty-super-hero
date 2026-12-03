@@ -1157,8 +1157,14 @@ every listed condition names rules the runtime implements, and
 | C-16 | UH5-C-2 | the intake reads the dev-mode User Id from the widget's open shadow roots before asking the SE (it is the player's own ID, so the page still lacks the user's: UH5-C-2 stays a fail); the intake and UH5-C-2's fix say how to turn dev mode on | `case-intake.test.ts`, `no-page-code.test.ts`, `page-5x.test.ts` (also C-17's mode), `workflow-5x.test.ts`, `intake-card.test.tsx` "C-16…" | `se-flow-5x` "C-16…" |
 | SCR-13/4x | LD4-SCR-13 | mapped: the D-01 freeze row (`segment-js-freeze-4x.ts`, owner-confirmed 2026-11-29) | `segment-js-freeze-4x.test.ts`, `load-4x.test.ts` | `segment-js-freeze` "D-01…" |
 | SCR-06/4x | SCR-06 | new, inferred (a candidate, never a cause): a 4.x rule, element or activity script run by Sval reads a page global; only in Extension mode, where Sval runs in the isolated world (`letznav-api.helpers.ts:71-76@bbb4cbc`). The 4.x case now takes the mode from the page probe when none is passed | `scripts.test.ts` "SCR-06/4x…", `scripts-group.test.ts` "SCR-06/4x…", `case-4x.test.ts` | `se-flow-4x` "SCR-06/4x, SCR-11/4x…" |
-| SCR-14/5x | SCR-14 | new, inferred (a candidate): a DOM_CHANGE application script whose result is a function, page object, list or plain value is not merged into `window.aptyAugmentation` (`player-rule-evaluation.bindings.ts:158-183@3f3adba`). The 5.x case reads `application-script.json` through a new group, `augmentationScripts5x`, so the Scripts group's pinned file list is unchanged | `scripts.test.ts` "SCR-14/5x…", `scripts-group.test.ts` "SCR-14/5x…" | `se-flow-5x` "SCR-14/5x…" |
+| SCR-14/5x | SCR-14 | new, inferred (a candidate): a DOM_CHANGE application script whose result is a function, page object, list or plain value is not merged into `window.aptyAugmentation` (`player-rule-evaluation.bindings.ts:158-183@3f3adba`). The 5.x case reads `application-script.json` through a new group, `applicationScripts5x`, so the Scripts group's pinned file list is unchanged | `scripts.test.ts` "SCR-14/5x…", `scripts-group.test.ts` "SCR-14/5x…" | `se-flow-5x` "SCR-14/5x…" |
 | SCR-11/4x | SCR-11 | new: each `application_customData.<key>` a segment reads (`segment-executor.helpers.ts:167@bbb4cbc`), and a Custom user ID's key (`user-identification.effects.ts:135-151`), must be in the injected player's `window.__APTY_ADVANCED_JS_DATA__` (`common-store-utils.ts:56-63`), read in the page's main world, keys only, no getter called. Storage conditions are skipped (`segments.helpers.ts:92-113`). Extension mode: "?" (the result stays in the player's content script); unreadable: a candidate | `scripts-group.test.ts` "SCR-11/4x…", `page-4x.test.ts`, `case-4x.test.ts` | `se-flow-4x` "SCR-06/4x, SCR-11/4x…" (Extension "?"), "SCR-11/4x: an injected player's…" |
+| SCR-07/5x | SCR-07 | new: an application script (DOM_CHANGE, or APPLICATION_LOAD, which runs once, `ioc.ts:38-49@3f3adba`) that writes `window.X` / `globalThis.X` / `self.X` fails in Extension mode, where application scripts run in the content script's isolated world (`script-runner.ts:5-21@3f3adba`), so the page never sees the value. APPLICATION_LOAD scripts are listed in Extension mode only, so B-1's injected-mode SCR-14 rows are unchanged. Read as text (Acorn), never run | `scripts.test.ts` "SCR-07/5x…" (inventory and verdict), `scripts-group.test.ts` "SCR-07/5x…" | `se-flow-5x` "SCR-07/5x, SCR-15/5x…" |
+| SCR-15/5x | SCR-15 | new: each non-empty `app-data.json` `config.domConfig` function the player revives on every element lookup (`application.mapper.ts:11-33@3f3adba`) is parsed with the player's expression wrapper `exports.func = function () {return …}` (`sval-interpreter.ts:55-67@3f3adba`); one that does not parse fails, since no step then finds its element. An empty value is skipped (`sval-interpreter.ts:60-62`) | `scripts.test.ts` "SCR-15/5x…" (inventory and verdict), `scripts-group.test.ts` "SCR-15/5x…" | `se-flow-5x` "SCR-07/5x, SCR-15/5x…" |
+| SCR-16/4x | FL4-SCR-16 | new, Launch group: a Template launcher (`launcherType` 5, `badge.types.ts:155-162@bbb4cbc`) whose smart-canvas template names this flow starts it only from a click whose target is a `<button>` with `data-launch-content="workflow"` and a non-zero `data-step-id` (`smart-canvas-template.component.tsx:30-66@bbb4cbc`). Each such element fails with its first problem (not a button, no launch content, no step ID, holds elements) or passes. The template HTML is read as text with a capped tag scan, never rendered. `flow4x` S-LAUNCH now reads `launcher.json` and `smart-canvas-templates.json` (S-LAUNCH is not a pinned list) | `flow-4x.test.ts` "SCR-16/4x…" | `se-flow-4x` "SCR-16/4x, SCR-17/4x, SCR-20/4x, SCR-21/4x…" |
+| SCR-17/4x | SCR-17 | new, open ("?"): a segment condition key with `*`, `..` or `[?(` is a JSON path whose result is a list, and a list value matches by `val.indexOf(i) > 0`, so the first element never matches (`segment-executor.helpers.ts:78-84@bbb4cbc`). Whether the page's value is a list is page data, so the row stays "?" and names the segment and key | `scripts-group.test.ts` "SCR-17/4x…" | `se-flow-4x` "SCR-16/4x…" (not-checked label) |
+| SCR-20/4x | SCR-20 | new: a 4.x script's `letzNavApi.sendUserAction` whose literal code is not six letters or digits, and `letzNavApi.flow.goto` whose literal step is not an integer or is outside 1..N, where N counts the flow's steps that are not decision points, throw or go nowhere (`letznav-api.helpers.ts:6-27, 45-50@bbb4cbc`; `play-flow.effects.ts:605-613@bbb4cbc`). Only literals are judged (a computed argument is skipped), and no argument value is printed | `scripts.test.ts` "SCR-20/4x…" (inventory `flowSteps` and verdict), `scripts-group.test.ts` "SCR-20/4x…" | `se-flow-4x` "SCR-16/4x…" |
+| SCR-21/4x | FL4-F4-74 | mapped, with a reason added: a decision point's open row now always says what decides it (the rule engine with the rule's inputs, or the legacy conditions) and that with no match within its wait (the rule's `timeOut`, or 2 s; legacy 2 s) the flow goes to the next step (`play-flow.effects.ts:175-248@bbb4cbc`) | `flow-4x.test.ts` "SCR-21/4x…" | `se-flow-4x` "SCR-16/4x…" (`rowsSeen`) |
 
 Fail-then-pass (launch group): with `flow-4x.ts` and `launch-5x.ts`
 stashed, the C-14 and D-33 unit tests fail and both new E2E cases fail
@@ -1182,6 +1188,16 @@ files stashed (tests kept), the twelve new unit tests fail (agent-core 3,
 browser-runtime 9); with them, they pass. With every package change
 stashed and the old build, the three new E2E cases fail; on the new build
 they pass. SCR-13/4x is a mapping (its tests pass on both).
+
+Fail-then-pass (B-2a: SCR-07/5x, SCR-15/5x, SCR-16/4x, SCR-17/4x,
+SCR-20/4x, SCR-21/4x): with the agent-core sources stashed (tests kept),
+its six new tests fail; with every agent-core change and the
+browser-runtime sources stashed (agent-core rebuilt), seven
+browser-runtime tests fail: the six new ones and B-1's SCR-14/5x test,
+which fails only because it imports the group under its new name,
+`applicationScripts5x` (the group now also holds APPLICATION_LOAD
+scripts). With them, all pass. With every package change stashed and the
+old build, both new E2E cases fail; on the new build they pass.
 
 `runCase` in `se-flow-kit.mjs` now also returns `candidates`, the rule
 IDs in the card's candidates section (`issues` keeps every
@@ -1395,6 +1411,7 @@ Phase 1 completion (A-2, the owner's title rule):
 | `browser-runtime/src/apty/diagnosis/responder.test.ts` ("shows the guidance to the SE and keeps it out of the transcript") | **Extended (D-2, the owner's "closing the case cancels … Ask Dapty's stream"):** `askDaptyOf` is now called with a third argument, the case's signal; the test expects it and checks that forgetting the case aborts it. The other expectations are unchanged |
 | `browser-runtime/src/case/case-recorder.test.ts` ("fills every field it can from a check and a KB answer…") | **Migrated (AUDIT-CORRECTIONS A13, binding: strip values before the case record is written):** the record no longer holds `environment: "Production"`; the test now asserts it is absent and that the stored record does not contain it |
 | `browser-runtime/src/apty/diagnosis/block-b-coverage.test.ts` (added in Block B) | **Setup (B-1):** the sources it searches for a rule ID now include `agent-core/src/apty/scripts`, where the Scripts group's rule IDs (`SCR-06`, `SCR-14`) are emitted. The assertions are unchanged |
+| `browser-runtime/src/apty/scripts/scripts-group.test.ts` (B-1's SCR-14/5x test) | **Rename only (B-2a):** the group it tests, `augmentationScripts5x`, is now `applicationScripts5x` (id `application-scripts-5x`), because it also holds APPLICATION_LOAD scripts (SCR-07/5x). The expected files and rows are unchanged. `block-b-coverage.test.ts` gained the six B-2a conditions (entries added) |
 | `tooling/e2e/visibility-check.e2e.test.mjs` ("reads a workflow's steps from its own file…") | **Migrated (A-2):** "workflow 'Take a tour' step 3 fails" is an S-STEP case, so the card is titled "Why “Take a tour” may be stuck or end early" instead of "Why Apty may not find the element of “Take a tour”". The rows and the step assertion are unchanged |
 
 ## 7. Partial, and why
@@ -1868,10 +1885,15 @@ D-4 (`docs/STATUS.md`). The Block A partials are closed: A-1 `39d95ad`, A-6 `73f
 A-3/A-4 for 4.x (the commit after it). **Exact next step: Block B**. The
 launch group (C-14, C-15, D-32, D-33) is `bcbbffe`; the rest of B-first
 (D-15, C-10, C-17, D-34, D-35, C-16) is the commit after it. B-1
-(SCR-13/4x, SCR-06/4x, SCR-14/5x, SCR-11/4x) is the commit after that.
-Next is B-2, the static script checks (SCR-07/5x, SCR-08/4x, SCR-08/5x,
-SCR-09/4x, SCR-09/5x per D6.8, SCR-15/5x, SCR-16/4x, SCR-17/4x,
-SCR-20/4x, SCR-21/4x, SCR-22/5x), then B-3 and B-4
+(SCR-13/4x, SCR-06/4x, SCR-14/5x, SCR-11/4x) is `0693814`. B-2a
+(SCR-07/5x, SCR-15/5x, SCR-16/4x, SCR-17/4x, SCR-20/4x, SCR-21/4x) is the
+commit after that (182/218). Next is B-2b: SCR-08/4x and SCR-08/5x
+(selectors in scripts, counted and checked for visibility on the page;
+inferred, candidates), SCR-09/4x and SCR-09/5x (window, storage and
+cookie reads, world parity per D6.8; the 4.x `getValueFromWindowObject`
+JSON-parse and falsy cases, `window.top`, "?" in a child frame) and
+SCR-22/5x (Workday `window.workday.tenant`, Salesforce `iframe#aptyFrame`,
+`enableUserProfile`); then B-3 and B-4
 to 218/218 (the "Block B" table in §3 lists each one done), Block C (ST5-07), D-1
 (WP13) and Block E, in the owner's 2026-12-03 order.
 

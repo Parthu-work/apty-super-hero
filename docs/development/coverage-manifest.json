@@ -5109,7 +5109,7 @@
       "decidedBy": "F",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-SCR-16"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -5140,7 +5140,7 @@
       "decidedBy": "F",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCR-17"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -5180,7 +5180,7 @@
       "decidedBy": "F",
       "group": "Scripts",
       "status": "corrected",
-      "ruleIds": [],
+      "ruleIds": ["SCR-20"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -5220,7 +5220,7 @@
       "decidedBy": "F+P",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["FL4-F4-74"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -6530,7 +6530,7 @@
       "decidedBy": "F",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCR-07"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -6703,7 +6703,7 @@
       "decidedBy": "F+E",
       "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["SCR-15"],
       "ranges": [
         {
           "repo": "apty-dap",

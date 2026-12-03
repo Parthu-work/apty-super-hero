@@ -1007,3 +1007,88 @@ describe("4.x flow groups: launch and steps (WP9)", () => {
     expect(flow4x.files("5.x", "S-LIST")).toEqual([]);
   });
 });
+
+describe("flow4x: Block B-2", () => {
+  it("SCR-16/4x: a launcher's smart-canvas template starts the flow only from a well-formed button", () => {
+    const withTemplate =
+      (html: string, launcherType = 5) =>
+      (f: Files) => {
+        f["launcher.json"] = [{ id: 1, launcherType, templateId: 7 }];
+        f["smart-canvas-templates.json"] = [
+          { id: 7, name: "FIXTURE welcome", templateHTML: html },
+        ];
+      };
+    const scr16 = (html: string, launcherType?: number) =>
+      rowsOf(
+        run("Create a lead", ["S-LAUNCH"], withTemplate(html, launcherType)),
+        "FL4-SCR-16",
+      ).map((r) => [r.status, r.label]);
+    const good =
+      '<p>Hi</p><button data-launch-content="workflow" data-flow-id="18515" data-step-id="1">Start</button>';
+    expect(scr16(good)).toEqual([
+      ["pass", 'Template "FIXTURE welcome" has a button that starts this flow'],
+    ]);
+    expect(
+      scr16(
+        '<a data-launch-content="workflow" data-flow-id="18515" data-step-id="1">Start</a>',
+      ),
+    ).toEqual([
+      [
+        "fail",
+        'Template "FIXTURE welcome": the element for this flow is a <a>, not a <button>',
+      ],
+    ]);
+    expect(
+      scr16('<button data-flow-id="18515" data-step-id="1">Start</button>')[0],
+    ).toEqual([
+      "fail",
+      'Template "FIXTURE welcome": the element for this flow has no data-launch-content="workflow"',
+    ]);
+    expect(
+      scr16(
+        "<button data-launch-content='workflow' data-flow-id='18515'>Start</button>",
+      )[0]?.[1],
+    ).toMatch(/has no step ID$/);
+    expect(
+      scr16(
+        '<button data-launch-content="workflow" data-flow-id="18515" data-step-id="1"><span>Start</span></button>',
+      )[0]?.[1],
+    ).toMatch(/holds other elements$/);
+    expect(scr16(good.replace("18515", "999"))).toEqual([]);
+    expect(scr16(good, 0)).toEqual([]);
+    expect(
+      rowsOf(
+        run("Create a lead", ["S-STEP"], withTemplate(good)),
+        "FL4-SCR-16",
+      ),
+    ).toEqual([]);
+    expect(flow4x.files("4.x", "S-LAUNCH")).toEqual(
+      expect.arrayContaining(["launcher.json", "smart-canvas-templates.json"]),
+    );
+  });
+
+  it("SCR-21/4x: a decision point with no matching branch goes to the next step after its wait", () => {
+    const decision = (step: Rec) => (f: Files) => {
+      f["flow-18515.json"] = STEPS([{ isDecisionPoint: true, ...step }]);
+    };
+    const reason = (step: Rec) =>
+      row(run("Create a lead", ["S-STEP"], decision(step)), "FL4-F4-74")
+        ?.reason;
+    expect(
+      reason({
+        attachedRule: { id: 77 },
+        decisionPoint: { timeOut: 5, actions: [{}] },
+      }),
+    ).toMatch(
+      /If no branch matches within 5 s, the flow goes to the next step\.$/,
+    );
+    expect(
+      reason({ attachedRule: { id: 77 }, decisionPoint: { actions: [{}] } }),
+    ).toMatch(/within 2 s/);
+    expect(
+      reason({ decisionPoint: { timeOut: 9, rules: [], actions: [{}] } }),
+    ).toBe(
+      "The player's legacy decision conditions decide the branch. If no branch matches within 2 s, the flow goes to the next step.",
+    );
+  });
+});

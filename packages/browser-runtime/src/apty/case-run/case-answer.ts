@@ -28,7 +28,7 @@ import type {
 import type { PageFacts5x } from "../diagnosis/workflow-5x.js";
 import { workflow5x } from "../diagnosis/workflow-5x.js";
 import type { Page4xRead, Page4xRequest } from "../probes/page-4x.js";
-import { augmentationScripts5x, scripts5x } from "../scripts/scripts-group.js";
+import { applicationScripts5x, scripts5x } from "../scripts/scripts-group.js";
 import {
   flowIdOf,
   GROUPS_4X,
@@ -270,7 +270,7 @@ export async function runCase5x(
       packAsGroup(checked),
       workflow5x as CaseGroup<unknown>,
       scripts5x as CaseGroup<unknown>,
-      augmentationScripts5x as CaseGroup<unknown>,
+      applicationScripts5x as CaseGroup<unknown>,
       publish5x as CaseGroup<unknown>,
       otherApplications5x as CaseGroup<unknown>,
     ],

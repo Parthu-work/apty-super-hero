@@ -3,12 +3,15 @@
  * empty or an error page, SCR-02 does not parse with the player's wrapper,
  * SCR-03 async where the player reads the result at once, SCR-04 returns
  * nothing where a result is needed, SCR-05 uses `apty` where there is none,
- * SCR-06 reads page globals from the isolated world, SCR-14 returns what
- * cannot be sent to the player (4.x segment-js) or merged (5.x DOM_CHANGE). No row prints the script.
+ * SCR-06 reads page globals from the isolated world, SCR-07 sets a page
+ * global from it, SCR-14 returns what cannot be sent to the player (4.x
+ * segment-js) or merged (5.x DOM_CHANGE), SCR-15 a 5.x `domConfig` function
+ * that does not parse, SCR-20 a 4.x `letzNavApi` call that throws or goes
+ * nowhere. No row prints the script.
  */
 import type { ScriptEntry } from "./inventory.js";
 import { parseScript, WRAPPERS } from "./parse.js";
-import { staticFacts } from "./static-refs.js";
+import { type ApiCall, staticFacts } from "./static-refs.js";
 
 export type ScriptRuleId =
   | "SCR-01"
@@ -17,7 +20,10 @@ export type ScriptRuleId =
   | "SCR-04"
   | "SCR-05"
   | "SCR-06"
-  | "SCR-14";
+  | "SCR-07"
+  | "SCR-14"
+  | "SCR-15"
+  | "SCR-20";
 
 export interface ScriptVerdict {
   ruleId: ScriptRuleId | "SCR-OK";
@@ -37,6 +43,44 @@ const RESULT_MISSING: Record<NonNullable<ScriptEntry["result"]>, string> = {
   element: "no element is found",
   object: "there is no segment data",
 };
+
+/** 4.x `letzNavApi` calls whose literal argument throws or goes nowhere (letznav-api.helpers.ts:6-27, 45-50; play-flow.effects.ts:605-613@bbb4cbc). */
+function apiCallProblems(
+  calls: readonly ApiCall[],
+  entry: ScriptEntry,
+): { summary: string; fix: string }[] {
+  if (entry.version !== "4.x") return [];
+  const out: { summary: string; fix: string }[] = [];
+  for (const call of calls) {
+    if (call.arg.kind === "computed") continue;
+    const value = call.arg.kind === "literal" ? call.arg.value : undefined;
+    if (call.name === "sendUserAction") {
+      if (typeof value === "string" && /[a-zA-Z0-9]{6}/.test(value)) continue;
+      out.push({
+        summary:
+          "letzNavApi.sendUserAction throws: its code must be a string with 6 letters or digits in a row, so the script stops there.",
+        fix: "Pass the action's code as a string of at least 6 letters or digits.",
+      });
+      continue;
+    }
+    if (typeof value !== "number" || !Number.isInteger(value)) {
+      out.push({
+        summary:
+          "letzNavApi.flow.goto throws: its step number must be an integer, so the script stops there.",
+        fix: "Pass the step's number, counted from 1.",
+      });
+      continue;
+    }
+    const steps = entry.flowSteps;
+    if (value < 1 || (steps !== undefined && value > steps)) {
+      out.push({
+        summary: `letzNavApi.flow.goto goes nowhere: it counts the flow's steps from 1, skipping decision points${steps !== undefined ? `, and this flow has ${steps} ${steps === 1 ? "such step" : "such steps"}` : ""}, so the step number is out of range.`,
+        fix: "Count the steps from 1, leaving out decision points.",
+      });
+    }
+  }
+  return out;
+}
 
 /** The checks for one script, worst first; one ✓ row when nothing is wrong. */
 export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
@@ -86,6 +130,16 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
           ),
         ];
       }
+    }
+    if (entry.kind === "domConfig") {
+      return [
+        fail(
+          "SCR-15",
+          `does not parse as the player revives it (line ${parsed.line}, column ${parsed.column}: ${parsed.message}). The player revives it outside any try on every element lookup, so no step finds its element.`,
+          "Fix the function in the application's DOM settings in Studio and publish again.",
+          [`line ${parsed.line}, column ${parsed.column}`],
+        ),
+      ];
     }
     return [
       fail(
@@ -146,6 +200,19 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
         [`window: ${names}`],
       ),
     );
+  }
+  if (entry.writesIsolated && facts.windowWrites.length > 0) {
+    out.push(
+      fail(
+        "SCR-07",
+        `the script sets window.${facts.windowWrites[0]}${facts.windowWrites.length > 1 ? " and more" : ""}, but in Extension mode it runs in the extension's isolated world, so the page's own code never sees it.`,
+        "Put the value where the page can read it (localStorage, sessionStorage or a DOM attribute); for Apty rules, return it from a DOM_CHANGE script as an augmentation key.",
+        [`window: ${facts.windowWrites.slice(0, 5).join(", ")}`],
+      ),
+    );
+  }
+  for (const problem of apiCallProblems(facts.apiCalls, entry)) {
+    out.push(fail("SCR-20", problem.summary, problem.fix));
   }
   if (entry.sentToPlayer) {
     const bad = facts.returnKinds.find(

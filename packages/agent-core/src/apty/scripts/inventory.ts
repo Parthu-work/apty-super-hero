@@ -3,8 +3,8 @@
  * does with it (SE flow WP16, item 1): how it wraps it, whether it waits for
  * a sync result, what the result must be, and whether `apty` and the page's
  * own globals are there. Only the kinds the workflow checks need are listed:
- * 5.x rule `customScript`, element `CUSTOM_SCRIPT`, step CTA and DOM_CHANGE
- * application scripts;
+ * 5.x rule `customScript`, element `CUSTOM_SCRIPT`, step CTA, DOM_CHANGE and
+ * APPLICATION_LOAD application scripts and the `domConfig` functions;
  * 4.x rule `customScriptPool`, type-2 element scripts, `step.script` and
  * `segment-js.js`.
  */
@@ -18,7 +18,9 @@ export type ScriptKind =
   | "step"
   | "segment"
   | "activity"
-  | "augmentation";
+  | "augmentation"
+  | "load"
+  | "domConfig";
 
 export interface ScriptEntry {
   id: string;
@@ -42,6 +44,10 @@ export interface ScriptEntry {
   sentToPlayer?: boolean;
   /** 5.x DOM_CHANGE: only a record result is merged into `window.aptyAugmentation`. */
   mergedAsRecord?: boolean;
+  /** 5.x application scripts in Extension mode: a `window.x = …` lands in the isolated world, which the page never sees. */
+  writesIsolated?: boolean;
+  /** 4.x step scripts: how many steps of the flow are not decision points (`letzNavApi.flow.goto` counts these). */
+  flowSteps?: number;
 }
 
 export interface InventoryFile {
@@ -73,7 +79,18 @@ function ruleScripts5x(node: unknown, out: string[]): string[] {
   return out;
 }
 
-function inventory5x(files: readonly InventoryFile[]): ScriptEntry[] {
+/** The functions the 5.x player revives from `domConfig` on every element lookup (`application.mapper.ts:11-33`). */
+const DOM_CONFIG_FUNCTIONS = [
+  "screenTokenFunction",
+  "partialSelectorsFunction",
+  "ignoreSelectorIdFunction",
+  "ignoreSelectorClassFunction",
+] as const;
+
+function inventory5x(
+  files: readonly InventoryFile[],
+  mode: "extension" | "injected" | undefined,
+): ScriptEntry[] {
   const out: ScriptEntry[] = [];
   const rules = files.find((f) => f.name === "rule.json");
   for (const rule of recs(rules?.json)) {
@@ -142,26 +159,52 @@ function inventory5x(files: readonly InventoryFile[]): ScriptEntry[] {
   }
   // DOM_CHANGE scripts: awaited, and only a record is merged into the
   // augmentation (player-rule-evaluation.bindings.ts:150-183@3f3adba).
+  // APPLICATION_LOAD scripts run once (ioc.ts:38-49). Both run in the
+  // content script's isolated world in Extension mode (script-runner.ts:5-21);
+  // a load script matters to the workflow checks only there (SCR-07).
+  const extension = mode === "extension";
+  const writesIsolated = extension ? { writesIsolated: true } : {};
   const scripts = files.find((f) => f.name === "application-script.json");
   for (const script of recs(scripts?.json)) {
+    const load = extension && script.executeOn === "APPLICATION_LOAD";
     if (
-      script.executeOn !== "DOM_CHANGE" ||
+      (script.executeOn !== "DOM_CHANGE" && !load) ||
       typeof script.scriptContent !== "string"
     ) {
       continue;
     }
     const name = str(script.name) ?? str(script.id) ?? "?";
     out.push({
-      id: `5x:augmentation:${str(script.id) ?? name}`,
+      id: `5x:${load ? "load" : "augmentation"}:${str(script.id) ?? name}`,
       version: "5.x",
-      kind: "augmentation",
+      kind: load ? "load" : "augmentation",
       owner: `Application script "${name}"`,
-      field: "DOM_CHANGE script",
+      field: load ? "APPLICATION_LOAD script" : "DOM_CHANGE script",
       file: "application-script.json",
       source: script.scriptContent,
       wrapper: "async-5x",
       sync: false,
-      mergedAsRecord: true,
+      ...(load ? {} : { mergedAsRecord: true }),
+      ...writesIsolated,
+    });
+  }
+  const appData = files.find((f) => f.name === "app-data.json");
+  const config = isRec(appData?.json) ? appData.json.config : undefined;
+  const domConfig = isRec(config) ? config.domConfig : undefined;
+  for (const field of DOM_CONFIG_FUNCTIONS) {
+    const source = isRec(domConfig) ? str(domConfig[field]) : undefined;
+    // An empty value revives as no function (sval-interpreter.ts:60-62).
+    if (!source?.trim()) continue;
+    out.push({
+      id: `5x:domConfig:${field}`,
+      version: "5.x",
+      kind: "domConfig",
+      owner: "The application's DOM settings",
+      field,
+      file: "app-data.json",
+      source,
+      wrapper: "expression-5x",
+      sync: true,
     });
   }
   return out;
@@ -211,6 +254,7 @@ function inventory4x(
   }
   for (const file of files) {
     if (!/^flow-[\w-]+\.json$/.test(file.name)) continue;
+    const flowSteps = recs(file.json).filter((s) => !s.isDecisionPoint).length;
     recs(file.json).forEach((step, index) => {
       const n = index + 1;
       if (
@@ -242,6 +286,7 @@ function inventory4x(
           source: step.script,
           wrapper: "step-4x",
           sync: true,
+          flowSteps,
         });
       }
     });
@@ -290,5 +335,7 @@ export function inventory(
   files: readonly InventoryFile[],
   mode?: "extension" | "injected",
 ): ScriptEntry[] {
-  return version === "5.x" ? inventory5x(files) : inventory4x(files, mode);
+  return version === "5.x"
+    ? inventory5x(files, mode)
+    : inventory4x(files, mode);
 }

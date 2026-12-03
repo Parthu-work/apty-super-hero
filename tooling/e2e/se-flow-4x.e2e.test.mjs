@@ -512,6 +512,81 @@ describe("SE flow WP15, 4.x: Block B scripts in the browser", () => {
   });
 });
 
+describe("SE flow WP15, 4.x: Block B-2 in the browser", () => {
+  it("SCR-16/4x, SCR-17/4x, SCR-20/4x, SCR-21/4x: a template link that is not a button, a wildcard segment key, a goto past the flow and a decision point's wait", async () => {
+    content.overrides.set(
+      `${env}/launcher.json`,
+      JSON.stringify([{ id: 41, launcherType: 5, templateId: 7 }]),
+    );
+    content.overrides.set(
+      `${env}/smart-canvas-templates.json`,
+      JSON.stringify([
+        {
+          id: 7,
+          name: "FIXTURE welcome",
+          templateHTML:
+            '<p>Welcome</p><a data-launch-content="workflow" data-flow-id="18515" data-step-id="1">Start</a>',
+        },
+      ]),
+    );
+    const segments = JSON.parse(fixture("segments.json"));
+    segments[0].conditions[0].push({
+      type: "FIXTURE",
+      key: "application_customData.roles.*",
+      value: ["approver"],
+      relation: "equals",
+      category: "CUSTOM",
+    });
+    content.overrides.set(`${app}/segments.json`, JSON.stringify(segments));
+    content.overrides.set(
+      `${env}/flow-18515.json`,
+      JSON.stringify([
+        {
+          ...STEPS_18515[0],
+          script: "window.__ran = true; letzNavApi.flow.goto(7)",
+        },
+        STEPS_18515[1],
+        {
+          id: 3,
+          title: "Pick a path",
+          isDecisionPoint: true,
+          decisionPoint: { timeOut: 4, rules: [], actions: [{}] },
+        },
+      ]),
+    );
+    try {
+      const run = await caseOn("/crm/app.html", {
+        message: "the 'Create a lead' workflow doesn't open when I click it",
+        title: "Why “Create a lead” may not open",
+      });
+      clean(run);
+      assert.ok(run.issues.includes("FL4-SCR-16"), run.issues.join(" "));
+      assert.match(
+        run.text,
+        /Template "FIXTURE welcome" names this flow, but the player starts a flow only when the click's target is a <button>/,
+      );
+      assert.ok(
+        run.notChecked.includes(
+          'Segment "Sales team" reads "application_customData.roles.*" with a wildcard',
+        ),
+        run.notChecked.join(" | "),
+      );
+      assert.ok(run.issues.includes("SCR-20"), run.issues.join(" "));
+      assert.match(
+        run.text,
+        /letzNavApi\.flow\.goto goes nowhere: it counts the flow's steps from 1, skipping decision points, and this flow has 2 such steps/,
+      );
+      assert.match(
+        run.rowsSeen.join("\n"),
+        /The player's legacy decision conditions decide the branch\. If no branch matches within 2 s, the flow goes to the next step\./,
+      );
+      assert.ok(!run.text.includes("goto(7)"), "the script is not shown");
+    } finally {
+      content.overrides.clear();
+    }
+  });
+});
+
 describe("SE flow WP15, 4.x: requests", () => {
   it("a bare how-to makes no content request", async () => {
     await assertBareHowTo(harness(), opener("/crm/app.html"));

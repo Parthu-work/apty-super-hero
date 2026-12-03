@@ -27,6 +27,71 @@ export interface ScriptFacts {
   usesApty: boolean;
   /** Page globals read through `window.x` (or `globalThis`, `self`) that are not DOM or JavaScript built-ins. */
   windowReads: string[];
+  /** Globals set through `window.x = …` (or `globalThis`, `self`). */
+  windowWrites: string[];
+  /** 4.x `letzNavApi.sendUserAction(…)` and `letzNavApi.flow.goto(…)` calls, with their first argument when it is a literal. */
+  apiCalls: ApiCall[];
+}
+
+export interface ApiCall {
+  name: "sendUserAction" | "goto";
+  /** The first argument: a literal's value, none, or computed at run time. */
+  arg:
+    | { kind: "literal"; value: unknown }
+    | { kind: "none" }
+    | { kind: "computed" };
+}
+
+const API_CALLS: Record<string, ApiCall["name"]> = {
+  "letzNavApi.sendUserAction": "sendUserAction",
+  "letzNavApi.flow.goto": "goto",
+};
+
+/** `a.b.c` for a member chain of plain names, else undefined. */
+function memberPath(node: Node): string | undefined {
+  const n = node as Node & Record<string, unknown>;
+  if (n.type === "Identifier") return n.name as string;
+  if (n.type !== "MemberExpression") return undefined;
+  const object = memberPath(n.object as Node);
+  const name = propertyName(n);
+  return object && name ? `${object}.${name}` : undefined;
+}
+
+function literalValue(
+  node: Node & Record<string, unknown>,
+): { value: unknown } | undefined {
+  if (node.type === "Literal" && !("regex" in node)) {
+    return { value: node.value };
+  }
+  const argument = node.argument as
+    | (Node & Record<string, unknown>)
+    | undefined;
+  if (
+    node.type === "UnaryExpression" &&
+    node.operator === "-" &&
+    argument?.type === "Literal" &&
+    typeof argument.value === "number"
+  ) {
+    return { value: -argument.value };
+  }
+  return undefined;
+}
+
+function apiCallOf(call: Node & Record<string, unknown>): ApiCall | undefined {
+  const path = memberPath(call.callee as Node);
+  const name = path ? API_CALLS[path] : undefined;
+  if (!name) return undefined;
+  const first = (call.arguments as Node[])[0] as
+    | (Node & Record<string, unknown>)
+    | undefined;
+  if (!first) return { name, arg: { kind: "none" } };
+  const literal = literalValue(first);
+  return {
+    name,
+    arg: literal
+      ? { kind: "literal", value: literal.value }
+      : { kind: "computed" },
+  };
 }
 
 const FUNCTION_TYPES = new Set([
@@ -204,8 +269,11 @@ export function staticFacts(body: Node): ScriptFacts {
     returnKinds: [],
     usesApty: false,
     windowReads: [],
+    windowWrites: [],
+    apiCalls: [],
   };
   const reads = new Set<string>();
+  const writes = new Set<string>();
   // `window.x = …` writes the value; it is not a read (SCR-07, not SCR-06).
   const written = new Set<Node>();
   const visit = (node: Node, own: boolean) => {
@@ -216,7 +284,25 @@ export function staticFacts(body: Node): ScriptFacts {
     }
     if (own && n.type === "AwaitExpression") facts.awaits = true;
     if (n.type === "Identifier" && n.name === "apty") facts.usesApty = true;
-    if (n.type === "AssignmentExpression") written.add(n.left as Node);
+    if (n.type === "AssignmentExpression") {
+      written.add(n.left as Node);
+      const left = n.left as Node & Record<string, unknown>;
+      const object = left.object as
+        | (Node & Record<string, unknown>)
+        | undefined;
+      const name = left.type === "MemberExpression" ? propertyName(left) : "";
+      if (
+        object?.type === "Identifier" &&
+        GLOBAL_OBJECTS.has(object.name as string) &&
+        name
+      ) {
+        writes.add(name);
+      }
+    }
+    if (n.type === "CallExpression") {
+      const call = apiCallOf(n);
+      if (call) facts.apiCalls.push(call);
+    }
     if (n.type === "MemberExpression" && !written.has(node)) {
       const object = n.object as Node & Record<string, unknown>;
       const name = propertyName(n);
@@ -237,5 +323,6 @@ export function staticFacts(body: Node): ScriptFacts {
     if (child.type === "BlockStatement") visit(child, true);
   }
   facts.windowReads = [...reads];
+  facts.windowWrites = [...writes];
   return facts;
 }

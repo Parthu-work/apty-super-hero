@@ -12,7 +12,7 @@
  * AI anyway in `ask-ai.e2e`.
  */
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { cpSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import {
@@ -22,6 +22,7 @@ import {
   ROOT,
   startMockModel,
   startPageServer,
+  tempDir,
 } from "./harness.mjs";
 import { ensurePolicyBuild, setTestPolicy } from "./policy-build.mjs";
 import {
@@ -111,6 +112,25 @@ function routes() {
   };
 }
 
+/** The fake 5.x Client in Extension mode, on localhost pages only (SCR-07/5x). */
+function fakeClient5x(contentURL) {
+  const dir = tempDir("apty-e2e-se-flow-5x-client-");
+  cpSync(join(ROOT, "tooling/e2e/fixtures/fake-5x-client"), dir, {
+    recursive: true,
+  });
+  const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+  manifest.content_scripts[0].matches = ["http://localhost/*"];
+  writeFileSync(join(dir, "manifest.json"), JSON.stringify(manifest));
+  const config = JSON.parse(
+    readFileSync(join(dir, "player-config.json"), "utf8"),
+  );
+  writeFileSync(
+    join(dir, "player-config.json"),
+    JSON.stringify({ ...config, contentURL, tenantId: TENANT }),
+  );
+  return dir;
+}
+
 before(async () => {
   model = await startMockModel();
   content = await startContentHost(routes);
@@ -132,8 +152,12 @@ document.body.append(host);
     "/app.html": page(),
     "/two.html": page(),
     "/dev.html": devMode,
+    "/ext.html": "<title>CRM</title><h1>Leads</h1>",
   });
-  browser = await launchBrowser({ extensionDir: ensurePolicyBuild() });
+  browser = await launchBrowser({
+    extensionDir: ensurePolicyBuild(),
+    extraExtensions: [fakeClient5x(content.host.origin)],
+  });
   await setTestPolicy(browser, { aptyContentOrigins: [content.host.origin] });
 });
 
@@ -283,6 +307,56 @@ describe("SE flow WP15, 5.x: Block B scripts in the browser", () => {
       assert.equal(own(run.candidates), 1, run.candidates.join(" "));
       assert.equal(own(run.issues), own(run.candidates), run.issues.join(" "));
       assert.ok(!run.text.includes("tier-zq7"), "the script is not shown");
+    } finally {
+      content.overrides.clear();
+    }
+  });
+});
+
+describe("SE flow WP15, 5.x: Block B-2 scripts in the browser", () => {
+  it("SCR-07/5x, SCR-15/5x: in Extension mode a load script's window write is lost; a domConfig function that does not parse breaks every lookup", async () => {
+    const local = site.origin.replace("127.0.0.1", "localhost");
+    const appUrls = JSON.parse(routes()[`${tenant}/app-urls.json`]);
+    appUrls[0].environments = appUrls[0].environments.map((e) =>
+      e.id === ENV ? { ...e, urls: [`${local}/`] } : e,
+    );
+    content.overrides.set(`${tenant}/app-urls.json`, JSON.stringify(appUrls));
+    const appData = JSON.parse(files["app-data.json"]);
+    appData.config.domConfig = { screenTokenFunction: "(doc) => {" };
+    content.overrides.set(`${app}/app-data.json`, JSON.stringify(appData));
+    content.overrides.set(
+      `${env}/application-script.json`,
+      JSON.stringify([
+        {
+          id: "0c000000-0000-7000-8000-000000000002",
+          name: "Boot",
+          executeOn: "APPLICATION_LOAD",
+          scriptContent: "window.__ran = true; window.tier = 'tier-zq8'",
+        },
+      ]),
+    );
+    try {
+      const run = await runCase(harness(), {
+        open: async () => {
+          const page = await browser.context.newPage();
+          await page.goto(`${local}/ext.html`);
+          return page;
+        },
+        message: "My workflow 'Take a tour' is not visible in the widget",
+        title: "Why “Take a tour” may not be visible",
+      });
+      clean(run);
+      assert.ok(run.issues.includes("SCR-07"), run.issues.join(" "));
+      assert.match(
+        run.text,
+        /Application script "Boot" → APPLICATION_LOAD script: the script sets window\.__ran and more, but in Extension mode it runs in the extension's isolated world/,
+      );
+      assert.ok(run.issues.includes("SCR-15"), run.issues.join(" "));
+      assert.match(
+        run.text,
+        /The application's DOM settings → screenTokenFunction: does not parse as the player revives it/,
+      );
+      assert.ok(!run.text.includes("tier-zq8"), "the script is not shown");
     } finally {
       content.overrides.clear();
     }

@@ -247,6 +247,81 @@ describe("inventory: Block B script conditions", () => {
   });
 });
 
+describe("inventory: Block B-2 script conditions", () => {
+  const appScripts: InventoryFile = {
+    name: "application-script.json",
+    json: [
+      {
+        id: "s1",
+        name: "Boot",
+        executeOn: "APPLICATION_LOAD",
+        scriptContent: "window.tier = 'gold'",
+      },
+      {
+        id: "s2",
+        name: "Tier",
+        executeOn: "DOM_CHANGE",
+        scriptContent: "return { tier: 1 }",
+      },
+    ],
+  };
+
+  it("SCR-07/5x: lists APPLICATION_LOAD scripts in Extension mode, where application scripts' window writes are isolated", () => {
+    expect(
+      inventory("5.x", [appScripts], "extension").map((e) => [
+        e.kind,
+        e.field,
+        e.writesIsolated,
+      ]),
+    ).toEqual([
+      ["load", "APPLICATION_LOAD script", true],
+      ["augmentation", "DOM_CHANGE script", true],
+    ]);
+    expect(
+      inventory("5.x", [appScripts], "injected").map((e) => [
+        e.kind,
+        e.writesIsolated,
+      ]),
+    ).toEqual([["augmentation", undefined]]);
+  });
+
+  it("SCR-15/5x: lists the domConfig functions the player revives, skipping empty ones", () => {
+    const appData: InventoryFile = {
+      name: "app-data.json",
+      json: {
+        config: {
+          domConfig: {
+            screenTokenFunction: "(doc) => doc.title",
+            partialSelectorsFunction: "",
+            ignoreSelectorIdFunction: "(id) => /^ember/.test(id)",
+            attributePriority: ["data-id"],
+          },
+        },
+      },
+    };
+    expect(
+      inventory("5.x", [appData]).map((e) => [e.kind, e.field, e.wrapper]),
+    ).toEqual([
+      ["domConfig", "screenTokenFunction", "expression-5x"],
+      ["domConfig", "ignoreSelectorIdFunction", "expression-5x"],
+    ]);
+  });
+
+  it("SCR-20/4x: a step script knows how many of its flow's steps are not decision points", () => {
+    const [step] = inventory("4.x", [
+      {
+        name: "flow-9.json",
+        json: [
+          { script: "letzNavApi.flow.goto(2)" },
+          { isDecisionPoint: true },
+          {},
+        ],
+      },
+    ]);
+    expect(step).toMatchObject({ kind: "step", flowSteps: 2 });
+  });
+});
+
 describe("scriptVerdicts", () => {
   const entry = (over: Partial<ScriptEntry>): ScriptEntry => ({
     id: "x",
@@ -367,6 +442,77 @@ describe("scriptVerdicts", () => {
       ["SCR-OK"],
     );
     expect(ids({ ...augmentation, source: "return null" })).toEqual(["SCR-OK"]);
+  });
+
+  it("SCR-07/5x: an application script setting a page global from the isolated world", () => {
+    const app = {
+      kind: "load" as const,
+      field: "APPLICATION_LOAD script",
+      result: undefined,
+      aptyAbsent: false,
+      isolated: false,
+    };
+    const [verdict] = scriptVerdicts(
+      entry({ ...app, writesIsolated: true, source: "window.tier = 'gold'" }),
+    );
+    expect(verdict).toMatchObject({ ruleId: "SCR-07", status: "fail" });
+    expect(verdict?.summary).toMatch(/sets window\.tier/);
+    expect(ids({ ...app, source: "window.tier = 'gold'" })).toEqual(["SCR-OK"]);
+    expect(
+      ids({ ...app, writesIsolated: true, source: "return window.tier" }),
+    ).toEqual(["SCR-OK"]);
+  });
+
+  it("SCR-15/5x: a domConfig function that does not parse breaks every lookup; one that parses passes", () => {
+    const fn = {
+      kind: "domConfig" as const,
+      field: "screenTokenFunction",
+      wrapper: "expression-5x" as const,
+      sync: true,
+      result: undefined,
+      aptyAbsent: false,
+      isolated: false,
+    };
+    const [bad] = scriptVerdicts(entry({ ...fn, source: "(doc) => {" }));
+    expect(bad).toMatchObject({ ruleId: "SCR-15", status: "fail" });
+    expect(bad?.summary).toMatch(/no step finds its element/);
+    expect(ids({ ...fn, source: "(doc) => doc.title" })).toEqual(["SCR-OK"]);
+    expect(ids({ ...fn, source: "<script>x</script>" })).toEqual(["SCR-15"]);
+  });
+
+  it("SCR-20/4x: letzNavApi calls whose literal argument throws or goes nowhere", () => {
+    const step = {
+      version: "4.x" as const,
+      kind: "step" as const,
+      field: "step script",
+      wrapper: "step-4x" as const,
+      sync: true,
+      result: undefined,
+      aptyAbsent: false,
+      isolated: false,
+      flowSteps: 3,
+    };
+    const rules = (source: string) => ids({ ...step, source });
+    expect(rules("letzNavApi.sendUserAction('abc12')")).toEqual(["SCR-20"]);
+    expect(rules("letzNavApi.sendUserAction(123456)")).toEqual(["SCR-20"]);
+    expect(rules("letzNavApi.sendUserAction('order-AB12CD')")).toEqual([
+      "SCR-OK",
+    ]);
+    expect(rules("letzNavApi.flow.goto(1.5)")).toEqual(["SCR-20"]);
+    expect(rules("letzNavApi.flow.goto(0)")).toEqual(["SCR-20"]);
+    expect(rules("letzNavApi.flow.goto(4)")).toEqual(["SCR-20"]);
+    expect(rules("letzNavApi.flow.goto(3)")).toEqual(["SCR-OK"]);
+    expect(rules("letzNavApi.flow.goto(letzNavApi.flow.step + 1)")).toEqual([
+      "SCR-OK",
+    ]);
+    const [goesNowhere] = scriptVerdicts(
+      entry({ ...step, source: "letzNavApi.flow.goto(4)" }),
+    );
+    expect(goesNowhere?.summary).toMatch(/this flow has 3 such steps/);
+    expect(JSON.stringify(goesNowhere)).not.toContain("goto(4)");
+    expect(
+      ids({ ...step, version: "5.x", source: "letzNavApi.flow.goto(0)" }),
+    ).toEqual(["SCR-OK"]);
   });
 
   it("never prints the script", () => {

@@ -32,6 +32,9 @@ const conditionOf = (ruleId: string, version: AptyVersion) =>
 
 const STEP_SYMPTOMS = new Set<SymptomId>(["S-LAUNCH", "S-STEP"]);
 
+/** application-script.json's scripts, read by their own group. */
+const APPLICATION_SCRIPTS = new Set<ScriptKind>(["augmentation", "load"]);
+
 /** Inferred conditions (coverage manifest): a fail is a candidate, never a decided cause. */
 const INFERRED = new Set(["SCR-06/4x", "SCR-14/5x"]);
 
@@ -50,10 +53,7 @@ function scriptFindings(
   input: GroupInputBase & { page?: PageFacts4x | unknown },
   keep: (kind: ScriptKind) => boolean,
 ): Finding[] {
-  const mode =
-    version === "4.x"
-      ? (input.page as PageFacts4x | undefined)?.mode
-      : undefined;
+  const mode = (input.page as PageFacts4x | PageFacts5x | undefined)?.mode;
   return inventory(version, filesOf(input.evidence), mode)
     .filter((script) => keep(script.kind))
     .flatMap((script) =>
@@ -83,7 +83,7 @@ function runScripts(
   const findings = scriptFindings(
     version,
     input,
-    (kind) => kind !== "augmentation",
+    (kind) => !APPLICATION_SCRIPTS.has(kind),
   );
   return collect(version, [
     ...findings,
@@ -104,6 +104,7 @@ function runScripts(
             input.evidence,
             input.page as PageFacts4x | undefined,
           ),
+          ...segmentPathFindings(input.evidence),
         ]
       : []),
   ]);
@@ -246,25 +247,15 @@ function segmentDataUses(
   evidence: GroupInputBase["evidence"],
 ): Map<string, string> {
   const uses = new Map<string, string>();
-  const segments = evidence.files["segments.json"];
-  if (segments?.status === "ok" && Array.isArray(segments.json)) {
-    for (const segment of segments.json.filter(isRec)) {
-      const owner = `segment "${String(segment.name ?? segment.id ?? "?")}"`;
-      const groups = Array.isArray(segment.conditions)
-        ? segment.conditions
-        : [];
-      for (const condition of groups.flat().filter(isRec)) {
-        if (STORAGE_CATEGORIES.has(String(condition.category))) continue;
-        const path =
-          typeof condition.key === "string"
-            ? condition.key.replace(/^\$\.?/, "")
-            : "";
-        const key = /^application_customData(?:\.|\[['"]?)([^.[\]'"]+)/.exec(
-          path,
-        )?.[1];
-        if (key && !uses.has(key)) uses.set(key, owner);
-      }
-    }
+  for (const { segment, condition } of segmentConditions(evidence)) {
+    const path =
+      typeof condition.key === "string"
+        ? condition.key.replace(/^\$\.?/, "")
+        : "";
+    const key = /^application_customData(?:\.|\[['"]?)([^.[\]'"]+)/.exec(
+      path,
+    )?.[1];
+    if (key && !uses.has(key)) uses.set(key, `segment "${segment}"`);
   }
   const appData = evidence.files["app-data.json"];
   const ident =
@@ -347,6 +338,54 @@ function segmentDataFindings(
     });
   }
   return out;
+}
+
+/** The 4.x segments' non-storage conditions, with their segment's name. */
+function segmentConditions(
+  evidence: GroupInputBase["evidence"],
+): { segment: string; condition: Rec }[] {
+  const segments = evidence.files["segments.json"];
+  if (segments?.status !== "ok" || !Array.isArray(segments.json)) return [];
+  return segments.json.filter(isRec).flatMap((segment) => {
+    const name = String(segment.name ?? segment.id ?? "?");
+    const groups = Array.isArray(segment.conditions) ? segment.conditions : [];
+    return groups
+      .flat()
+      .filter(isRec)
+      .filter((c) => !STORAGE_CATEGORIES.has(String(c.category)))
+      .map((condition) => ({ segment: name, condition }));
+  });
+}
+
+/**
+ * SCR-17/4x: the 4.x player's JSONPath walks a list only through items whose
+ * own index is also a value later in the list (`val.indexOf(i) > 0`,
+ * segment-executor.helpers.ts:78-84@bbb4cbc), so a `*` or `..` key over a
+ * list almost never matches. Whether the value is a list is the page's data:
+ * "?" with the key.
+ */
+function segmentPathFindings(evidence: GroupInputBase["evidence"]): Finding[] {
+  const seen = new Set<string>();
+  return segmentConditions(evidence).flatMap(({ segment, condition }) => {
+    const key = typeof condition.key === "string" ? condition.key : "";
+    if (!/\*|\.\.|\[\?\(/.test(key) || seen.has(`${segment}\n${key}`)) {
+      return [];
+    }
+    seen.add(`${segment}\n${key}`);
+    return [
+      {
+        ruleId: "SCR-17" as const,
+        condition: "SCR-17/4x",
+        group: "Scripts" as const,
+        label: `Segment "${segment}" reads "${key}" with a wildcard`,
+        status: "unknown" as const,
+        reason: `Over a list, the 4.x player's JSONPath visits an item only when its own index is also a value later in the list, so "${key}" almost never matches a list and segment "${segment}" stays inactive; over an object it works. Whether the value is a list is the page's data.`,
+        evidence: [`segments.json: segment "${segment}"`],
+        subject: `segment-path:${segment}:${key}`,
+        cardPageId: CARD_PAGE_ID,
+      },
+    ];
+  });
 }
 
 const scripts4xOf = (
@@ -482,13 +521,16 @@ export const scripts4x: CheckGroupPack<
 };
 
 /**
- * The 5.x DOM_CHANGE application scripts, whose results the player merges
- * into window.aptyAugmentation (SCR-14/5x). The scripts run on every DOM
- * change, not per rule, so they are read as their own group beside the
- * rule scripts.
+ * The 5.x application scripts (application-script.json): DOM_CHANGE
+ * scripts, whose results the player merges into window.aptyAugmentation
+ * (SCR-14/5x), and APPLICATION_LOAD scripts. They run for the application,
+ * not per rule, so they are read as their own group beside the rule scripts.
+ * In Extension mode their window writes stay in the isolated world (SCR-07/5x).
  */
-export const augmentationScripts5x: CheckGroupPack<GroupInputBase> = {
-  id: "augmentation-scripts-5x",
+export const applicationScripts5x: CheckGroupPack<
+  GroupInputBase & { page?: PageFacts5x }
+> = {
+  id: "application-scripts-5x",
   version: "5.x",
   groups: ["Scripts"],
   files: (version: AptyVersion) =>
@@ -496,6 +538,6 @@ export const augmentationScripts5x: CheckGroupPack<GroupInputBase> = {
   run: (input) =>
     collect(
       "5.x",
-      scriptFindings("5.x", input, (kind) => kind === "augmentation"),
+      scriptFindings("5.x", input, (kind) => APPLICATION_SCRIPTS.has(kind)),
     ),
 };

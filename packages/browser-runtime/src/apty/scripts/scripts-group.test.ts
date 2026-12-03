@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ClientEvidence, LoadedFile } from "../diagnosis/types";
-import { augmentationScripts5x, scripts4x, scripts5x } from "./scripts-group";
+import { applicationScripts5x, scripts4x, scripts5x } from "./scripts-group";
 
 const evidence = (...files: LoadedFile[]): ClientEvidence => ({
   connection: { ok: true },
@@ -223,10 +223,10 @@ describe("the Scripts group: Block B conditions", () => {
   });
 
   it("SCR-14/5x: asks for application-script.json and flags a DOM_CHANGE script that returns no record as a candidate", () => {
-    expect(augmentationScripts5x.files("5.x", "S-LIST")).toEqual([
+    expect(applicationScripts5x.files("5.x", "S-LIST")).toEqual([
       "application-script.json",
     ]);
-    expect(augmentationScripts5x.files("4.x", "S-LIST")).toEqual([]);
+    expect(applicationScripts5x.files("4.x", "S-LIST")).toEqual([]);
     const files = evidence({
       name: "application-script.json",
       status: "ok",
@@ -246,7 +246,7 @@ describe("the Scripts group: Block B conditions", () => {
       ],
     });
     expect(
-      rows(augmentationScripts5x, files).map((r) => [
+      rows(applicationScripts5x, files).map((r) => [
         r.ruleId,
         r.status,
         r.candidate,
@@ -340,5 +340,112 @@ describe("the Scripts group: Block B conditions", () => {
         ),
       ).toEqual([]);
     });
+  });
+});
+
+describe("the Scripts group: Block B-2 conditions", () => {
+  const ruleRows = (
+    pack: { run(input: never): ReturnType<typeof scripts4x.run> },
+    files: ClientEvidence,
+    ruleId: string,
+    page: Record<string, unknown> = {},
+  ) =>
+    pack
+      .run({ evidence: files, symptoms: ["S-LIST"], page, now: 0 } as never)
+      .rows.filter((r) => r.ruleId === ruleId)
+      .map((r) => [r.status, r.label]);
+
+  it("SCR-07/5x: an APPLICATION_LOAD script setting a page global fails in Extension mode only", () => {
+    const files = evidence({
+      name: "application-script.json",
+      status: "ok",
+      json: [
+        {
+          id: "s1",
+          name: "Boot",
+          executeOn: "APPLICATION_LOAD",
+          scriptContent: "window.tier = 'gold'",
+        },
+      ],
+    });
+    expect(
+      ruleRows(applicationScripts5x, files, "SCR-07", { mode: "extension" }),
+    ).toEqual([
+      [
+        "fail",
+        "Application script \"Boot\" → APPLICATION_LOAD script: the script sets window.tier, but in Extension mode it runs in the extension's isolated world, so the page's own code never sees it.",
+      ],
+    ]);
+    expect(
+      ruleRows(applicationScripts5x, files, "SCR-07", { mode: "injected" }),
+    ).toEqual([]);
+    expect(ruleRows(scripts5x, files, "SCR-07", { mode: "extension" })).toEqual(
+      [],
+    );
+  });
+
+  it("SCR-15/5x: a domConfig function that does not parse is an issue of the Scripts group", () => {
+    const appData = (screenTokenFunction: string) =>
+      evidence({
+        name: "app-data.json",
+        status: "ok",
+        json: { config: { domConfig: { screenTokenFunction } } },
+      });
+    const [bad] = ruleRows(scripts5x, appData("(doc) => {"), "SCR-15");
+    expect(bad?.[0]).toBe("fail");
+    expect(bad?.[1]).toMatch(
+      /^The application's DOM settings → screenTokenFunction: does not parse/,
+    );
+    expect(
+      ruleRows(scripts5x, appData("(doc) => doc.title"), "SCR-15"),
+    ).toEqual([]);
+  });
+
+  it("SCR-17/4x: a segment key walking with * or .. is ? (whether the value is a list is the page's data)", () => {
+    const files = evidence({
+      name: "segments.json",
+      status: "ok",
+      json: [
+        {
+          id: 1,
+          name: "Approvers",
+          conditions: [
+            [
+              { category: "CUSTOM", key: "application_customData.roles.*" },
+              { category: "CUSTOM", key: "application_customData..region" },
+              { category: "CUSTOM", key: "application_customData.tier" },
+              {
+                category: "WINDOW_VARIABLE",
+                key: "application_customData.WINDOW_VARIABLE.a.*",
+              },
+            ],
+          ],
+        },
+      ],
+    });
+    expect(ruleRows(scripts4x, files, "SCR-17")).toEqual([
+      [
+        "unknown",
+        'Segment "Approvers" reads "application_customData.roles.*" with a wildcard',
+      ],
+      [
+        "unknown",
+        'Segment "Approvers" reads "application_customData..region" with a wildcard',
+      ],
+    ]);
+  });
+
+  it("SCR-20/4x: a step script's goto past the flow's steps is an issue", () => {
+    const files = evidence({
+      name: "flow-9.json",
+      status: "ok",
+      json: [{ script: "letzNavApi.flow.goto(3)" }, { isDecisionPoint: true }],
+    });
+    expect(ruleRows(scripts4x, files, "SCR-20")).toEqual([
+      [
+        "fail",
+        "Step 1 of flow-9.json → step script: letzNavApi.flow.goto goes nowhere: it counts the flow's steps from 1, skipping decision points, and this flow has 1 such step, so the step number is out of range.",
+      ],
+    ]);
   });
 });

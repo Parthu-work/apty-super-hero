@@ -39,6 +39,7 @@ import {
   resumedRun,
 } from "./page-facts-4x.js";
 import { inputsSentence, ruleInputs4x } from "./rule-inputs-4x.js";
+import { smartCanvasFindings } from "./smart-canvas-4x.js";
 import type { LoadedFile, RuleId } from "./types.js";
 import { flagOn } from "./widget-not-visible-4x.js";
 
@@ -918,6 +919,7 @@ function launchFindings(ctx: Ctx): Finding[] {
     status: "info",
     subject: ctx.id,
   });
+  out.push(...smartCanvasFindings(ctx.input.evidence, ctx.id, ctx.id));
   out.push({
     ruleId: "FL4-F4-78",
     condition: "F4-78",
@@ -1391,15 +1393,16 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
           ctx,
           known?.find((r) => String(r.id) === String(ruleId)),
         );
+        // SCR-21/4x: a rule tried until its timeout (or 2 s); a legacy decision point waits 2 s (play-flow.effects.ts:175-248).
+        const wait =
+          ruleId != null
+            ? Number((step.decisionPoint as Rec | undefined)?.timeOut) || 2
+            : 2;
         out.push({
           ...st("F4-74", sid),
           label: `${label(i)}: decision rule decided by the player`,
           status: "unknown",
-          ...(inputs
-            ? {
-                reason: `The player's rule engine decides rule ${String(ruleId)}.${inputs}`,
-              }
-            : {}),
+          reason: `${ruleId != null ? `The player's rule engine decides rule ${String(ruleId)}.${inputs ?? ""}` : "The player's legacy decision conditions decide the branch."} If no branch matches within ${wait} s, the flow goes to the next step.`,
         });
       }
       const timeout =
@@ -1547,6 +1550,14 @@ export const flow4x: CheckGroupPack<Flow4xInput> = {
       case "S-AUTO":
         return [...FLOW_FILES_4X, ...steps];
       case "S-LAUNCH":
+        // SCR-16/4x: a launcher's smart-canvas template can start the flow.
+        return [
+          ...FLOW_FILES_4X,
+          ...steps,
+          "form.json",
+          "launcher.json",
+          "smart-canvas-templates.json",
+        ];
       case "S-STEP":
         return [...FLOW_FILES_4X, ...steps, "form.json"];
       default:
