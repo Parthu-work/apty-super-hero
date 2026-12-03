@@ -2235,6 +2235,8 @@
       "elementRead": "{{where}}按 {{type}} 识别；框架路径 {{frames}} 层，shadow host {{hosts}} 个",
       "screenGated": "{{where}}受屏幕限制：只有当前显示的屏幕具有选取该元素时的令牌，播放器才会找到它，而此检查无法计算该令牌。在其他任何屏幕上，即使选择器匹配，Apty 也找不到它",
       "screenTokenIgnored": "{{where}}带有屏幕令牌，但该应用没有屏幕令牌函数，因此播放器会忽略它",
+      "screenTokenConstantMatch": "{{where}}带有屏幕令牌，且应用的屏幕令牌函数在每个屏幕上都返回该令牌",
+      "screenTokenConstantOther": "✗ {{where}}带有屏幕令牌，但应用的屏幕令牌函数在每个屏幕上都返回另一个令牌，因此播放器永远找不到它",
       "screenTokenUnchecked": "{{where}}带有屏幕令牌，但无法检查：未读取 app-data.json",
       "auditUnavailable": "{{failureText}}",
       "auditScore": "DOM Health 对此页面的评分为 {{score}}（{{grade}}），基于 {{elements}} 个交互元素",
@@ -2348,6 +2350,9 @@
       "stepScreenToken": "? 第 {{step}} 步的元素必须位于其捕获时的屏幕上；不会运行应用的令牌函数",
       "stepScreenUnguarded": "第 {{step}} 步的元素未绑定到屏幕",
       "stepContainerScore": "? 未测量容器评分（至少 0.75）",
+      "stepContainersNone": "第 {{step}} 步不会被容器评分阻止：已发布的步骤不记录容器",
+      "stepScreenConstantMatch": "第 {{step}} 步的元素位于其捕获时的屏幕上：应用的令牌函数在每个屏幕上都返回该令牌",
+      "stepScreenConstantOther": "✗ 第 {{step}} 步的元素永远不在其捕获时的屏幕上：应用的令牌函数在每个屏幕上都返回另一个令牌",
       "splitJumpMissing": "✗ 第 {{step}} 步的分支跳转到工作流中不存在的步骤",
       "splitHandOffMissing": "✗ 第 {{step}} 步的分支移交给此处未发布的工作流",
       "flagsListOnly": "列表不显示它（{{count}} 条空消息），但自动触发仍会打开它"

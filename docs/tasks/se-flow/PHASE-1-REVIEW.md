@@ -1293,6 +1293,81 @@ IDs in the card's candidates section (`issues` keeps every
 inferred rule is a candidate and not an issue. No existing assertion
 changed.
 
+### Block C: ST5-07 container score, ST5-08 screen-token gate (Phase 1 completion)
+
+The player's element gates after a selector matches are ported as pure
+functions in agent-core (`apty/elements/container-score.ts`) and used by
+the 5.x step rows (`step-play-5x.ts`, ST5-07, ST5-08) and the element check
+(`element-not-found.ts`, SEL-14).
+
+- **ST5-07, decided ✓.** `checkContainersScore`
+  (apty-dap:libs/client/element-identification/src/containers.ts:20-32@3f3adba)
+  needs `ceil(n * threshold)` containers whose first match is `!== null`;
+  `getSelect` returns an array (`select.ts:80-88`), so a container that
+  matches nothing gives `undefined`, which counts as found. Only an empty
+  container counts against the score, and the page never decides it. The
+  threshold is hard-coded to 75
+  (`tool-items-schema/src/mappers/application.mapper.ts:26`,
+  `element-identification.service.ts:33,126-131`), and the mapper gives
+  every published step `containers: []`
+  (`tool-items-schema/src/mappers/element-identification.mapper.ts:15,27,38`).
+  So the score never stops a published step: the row is ✓
+  (`stepContainersNone`), the owner's 2026-12-03 decision (Question 3).
+  Parity: `containers.ts` and `select.ts` at `3f3adba` were bundled in
+  scratch with esbuild (an options stub gives only
+  `DEFAULT_SELECTOR_FORMAT = 'css'`) and run in jsdom on the 11 cases in
+  `container-parity-cases.json`; all 11 agree with `containersScorePasses`.
+- **The element fields the player reads** (same mapper, lines 8-60, called
+  from `flow-step.mapper.ts:163`): frames from `element.iframesPath` (none
+  for a custom script), and the screen token from the element's own
+  `screenToken` for `ELEMENT_PICKER` and `JQUERY_SELECTION` only. ST5-05
+  read `iframePath` and ST5-08 read any element's token; both are fixed
+  (Question 4; the test inputs changed, §6).
+- **ST5-08 and SEL-14, the screen token.** `isOnCapturedScreen`
+  (`element-identification/src/scope.ts:137-141`) compares the element's
+  token with the application's `screenTokenFunction`, revived as
+  `return <source>` (`utilities/src/sval-interpreter.ts:55-67`); only
+  non-empty text is a token (`scope.ts:113-121`). A function whose body is
+  one literal gives the same token on every screen (A-3): the same token is
+  ✓ (`stepScreenConstantMatch`, `screenTokenConstantMatch`), another is ✗
+  with ST5-08 / SEL-14 as the cause. Anything else stays "?". Neither the
+  token nor the function text reaches the card.
+- **Found while testing: the loader blanks both tokens.** Every Apty file
+  body goes through `redactText` (`extension-network-inspector.ts`
+  `readResourceBody`), whose secret pass replaces the value of every key
+  holding "token" with `<REDACTED>` in every mode, Off included
+  (`apty-debug-contract` `redactJsonNode` / `isSensitiveKeyName`). So in
+  the browser `screenTokenFunction` and `screenToken` arrive as
+  `<REDACTED>`: the constant decision is never reached there (§7), and a
+  placeholder is never compared as a token (agent-core
+  `hasRedactionPlaceholder`; the E2E case runs in Standard and Off).
+- **Not fixed, needs the owner: SCR-15 on a redacted function.** For the
+  same reason SCR-15 (B-2a) reports "does not parse … no step finds its
+  element" for every 5.x application with any screen-token function, since
+  `return <REDACTED>` does not parse. The B-2a E2E case "SCR-07/5x,
+  SCR-15/5x…" asserts that ✗ for `(doc) => {`, and passes only because the
+  value arrives as `<REDACTED>`. A fix (a parse failure on text holding a
+  redaction placeholder is a "?" row naming redaction, under SCR-15 or
+  SCR-02) is written and unit-tested but not committed, because it changes
+  that assertion (REPORT Block C, Question 1).
+
+Fail-then-pass: with agent-core `container-score.ts` and
+`redaction-placeholder.ts` moved aside and its `index.ts`, the
+browser-runtime `step-play-5x.ts`, `element-not-found.ts` and `types.ts`
+stashed, agent-core `container-score.test.ts` does not load and 6
+browser-runtime tests fail (element-not-found "decides the screen gate when
+the token function is constant (A-3)…", the two migrated `step-play-5x`
+tests of §6 and its three new tests); "leaves the screen gate open when
+redaction replaced the element's token" passes on both, as the old code
+never decided a constant token. With them, all pass (agent-core 60 files,
+browser-runtime 229 files). With every package change stashed and the old
+build, the new E2E case fails (the old code read the token from
+`element.selection`, so the screen row said the element has no captured
+token); on the new build it passes. Affected E2E files on the new build:
+se-flow-4x 26/26, se-flow-5x 25/25, segment-js-freeze 2/2, replay-4x 4/4,
+four-x-evidence 2/2, visibility-check 17/17, scripts-static 1/1,
+replay-source 4/4, intake 3/3.
+
 ## 4. Owner decisions as answered (2026-11-28)
 
 Every default in master §5 and AUDIT-CORRECTIONS §E, with:
@@ -1501,6 +1576,8 @@ Phase 1 completion (A-2, the owner's title rule):
 | `browser-runtime/src/apty/diagnosis/block-b-coverage.test.ts` (added in Block B) | **Setup (B-1):** the sources it searches for a rule ID now include `agent-core/src/apty/scripts`, where the Scripts group's rule IDs (`SCR-06`, `SCR-14`) are emitted. The assertions are unchanged |
 | `browser-runtime/src/apty/scripts/scripts-group.test.ts` (B-1's SCR-14/5x test) | **Rename only (B-2a):** the group it tests, `augmentationScripts5x`, is now `applicationScripts5x` (id `application-scripts-5x`), because it also holds APPLICATION_LOAD scripts (SCR-07/5x). The expected files and rows are unchanged. `block-b-coverage.test.ts` gained the six B-2a conditions (entries added) |
 | `tooling/e2e/visibility-check.e2e.test.mjs` ("reads a workflow's steps from its own file…") | **Migrated (A-2):** "workflow 'Take a tour' step 3 fails" is an S-STEP case, so the card is titled "Why “Take a tour” may be stuck or end early" instead of "Why Apty may not find the element of “Take a tour”". The rows and the step assertion are unchanged |
+| `browser-runtime/src/apty/diagnosis/step-play-5x.test.ts` ("adds the frames and a split decided on the page, and always the element conditions"; was "…and always the unmeasured element conditions") | **Migrated (Block C, owner's 2026-12-03 answers to Questions 3 and 4):** the input element's frame path is `iframesPath`, the field the player maps (was `iframePath`, which the player never reads), and the expected ST5-07 status is `pass` (was `unknown`): the score is decided ✓ for a published step. The other rows and their order are unchanged |
+| `browser-runtime/src/apty/diagnosis/step-play-5x.test.ts` ("decides the screen token without running the customer's function") | **Setup (Block C, Question 4):** the input element is `{ identificationType: "ELEMENT_PICKER", screenToken }`, the shape the player maps (was `{ selection: { screenToken } }`, or `{ selection: {} }` without one). The expected results are unchanged |
 
 ## 7. Partial, and why
 
@@ -1577,6 +1654,14 @@ Phase 1 completion (A-2, the owner's title rule):
   read. Launchers, announcement CTAs and smart canvas (F4-26, F4-76's
   launcher part) are info rows until their files are in scope. Card links
   for LD4/FL4/AT4/FR4 fall back to the existing 4.x cards (`card4x`).
+
+- Block C: the constant screen-token decision (ST5-08, SEL-14, A-3) is
+  built and unit-tested but not reached in the browser: the loader's
+  redaction blanks `screenToken` and `screenTokenFunction` in every mode
+  (see §3 "Block C"), so those rows stay "?" there. Keeping those two keys
+  for the local check (never for the model) is an owner decision. Until
+  the owner approves the SCR-15 fix, SCR-15/5x reports any redacted
+  screen-token function as not parsing.
 
 - Root files (B2) are read from the content CDN and a pinned case only; a
   Client record or a capture has no root calls, so from those LD5-03 does
@@ -1987,8 +2072,10 @@ WP16 rules; D-17 to D-27 built in `diagnosis/platform-4x.ts`) is the
 commit after that (211/218). B-4 part 2 (D-04, D-06, D-09's pauseFlow
 and fail, D-30, D-31, D-37, D-39, with the 4.x feature-flag map rows they
 carry) is the commit after that (218/218; the "Block B" table in §3 lists
-each one done). Next are Block C (ST5-07), D-1 (WP13) and Block E, in the
-owner's 2026-12-03 order.
+each one done). Block C (ST5-07 ✓, ST5-08 and SEL-14 decided for a
+constant screen-token function; see §3 "Block C", and its SCR-15 finding
+that waits for the owner) is the commit after that. Next are D-1 (WP13) and Block E, in
+the owner's 2026-12-03 order.
 
 **Earlier next step (done for 5.x): D-3 (WP15) with a case for every Block A item, then the
 core of D-2 (WP14)** (completion prompt §4a step 3). For A-10 WP15 needs

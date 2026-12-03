@@ -340,7 +340,7 @@ part 2 added D-04, D-06, D-09, D-30, D-31, D-37, D-39).
 | WP5 Rule and segment evaluation, world parity | Done | `29f23c6`, `fbd9737`; A-3 `9957859`, A-4 `55cc994`; A-3/A-4 for 4.x (each rule's inputs decided) | 4.x rule truth is the closed `ruleEvaluator`'s (AUDIT D6.7), so the visibility, auto-trigger and decision rule rows stay "?" and name each input: constant custom scripts and top-frame XPath elements decided, CSS elements likely (D6.3), framed and picked elements, window variables (D6.8, SCR-09) and inactivity timers open. A 4.x rule has no URL input (`rules-engine.types.ts:93-100@bbb4cbc`) |
 | WP6 Symptom router and intake (workflow symptoms) | Done | `975dcd9`, `ba15953`, `1b0b619`; A-1 `e5733df`, A-1b `a79c4bc`, A-2 `5b6c1c7`; A-1 send gate (union fallback, no key needed) | Dev-mode User ID read is C-16 (Block B) |
 | WP7 Live checklist | Done | `5f7c010`, `9089f78` | — (the case's abort reaches every fetch and Ask Dapty since WP14) |
-| WP8 5.x workflow check groups | Done | `841c49a`, `dbda972`, `64da9aa`, `a52f986`, `be59857`, `cfe28d8`, `d605d57`, `8cc1199`, `5283a23`, `5853aad`; A-5 `49a3747` | 5.x C-6, C-7, C-10, C-17, C-18 (Block B-3); ST5-07 container score (Block C) |
+| WP8 5.x workflow check groups | Done | `841c49a`, `dbda972`, `64da9aa`, `a52f986`, `be59857`, `cfe28d8`, `d605d57`, `8cc1199`, `5283a23`, `5853aad`; A-5 `49a3747`; Block C (ST5-07 container score ✓, ST5-08 constant screen token) | The constant screen-token decision (ST5-08, SEL-14) is not reached in the browser: the loader's redaction blanks `screenToken` and `screenTokenFunction` in every mode (PHASE-1-REVIEW §7) |
 | WP9 4.x flow check groups | Done | `5467d0a`; A-5 4.x `e7e3170` | 4.x D-04, D-06, D-09, D-30, D-31, D-37, D-39 and feature-flag rows (Block B-4 part 2). The Frames rows run inside `flow-4x.ts` (the separate `frames4x` pack was removed as unreached in WP14) |
 | WP10 Case run | Done | `4233bdc`, `4158e07`, `2b17295` (copy for support); A-6 `99ad86a`, A-10 `fd56fe8`, A-10b `77ad8b5`; A-6 for 4.x (next check from the open rows) | — |
 | WP11 Ask Dapty and the cards gate | Done | `4e71d01`, `ef96442`, `8e6c4a9`, `0f6ac47`, `bdee0b5`, `5baeadd`; A-7 `751e5be`, A-9 `0ccb5dc` | — |
@@ -353,9 +353,11 @@ part 2 added D-04, D-06, D-09, D-30, D-31, D-37, D-39).
 
 **Phase 1 completion (2026-12-03, owner's plan):** Block A done (A-1 to
 A-10, A-1b, A-10b, A-5 for 4.x); D-3 (WP15) parts 1 to 3 done; D-2 (WP14)
-done. Block A partials closed (A-1, A-6, A-3/A-4 for 4.x). Next: Block B to
-218/218, Block C (ST5-07), D-1 (WP13), then Block E (hand-over: full E2E
-and preflight, the real-tenant smoke run, the owner's hand-test script).
+done. Block A partials closed (A-1, A-6, A-3/A-4 for 4.x). Block B done
+(218/218). Block C done (ST5-07, ST5-08); its SCR-15 finding (a redacted
+screen-token function reads as not parsing) waits for the owner. Next: D-1 (WP13), then Block E (hand-over:
+full E2E and preflight, the real-tenant smoke run, the owner's hand-test
+script).
 
 WP0 baseline at `f6b682e`: `npm run preflight` green (unit tests:
 agent-core 724, browser-runtime 2,277, ui 535, browser-extension 790,

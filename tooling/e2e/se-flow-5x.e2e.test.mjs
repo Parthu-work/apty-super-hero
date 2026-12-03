@@ -789,3 +789,48 @@ describe("SE flow WP14 (D-2): nothing the case read is stored", () => {
     }
   });
 });
+
+describe("SE flow WP15, 5.x: Block C step element rows in the browser", () => {
+  it("ST5-07, ST5-08: the container score never stops a published step; redaction blanks both screen tokens, so the screen stays ?", async () => {
+    const stepsFile = "workflow-0c000000-0000-7000-8000-000000000002.json";
+    const steps = JSON.parse(files[stepsFile]);
+    steps[1].element = { ...steps[1].element, screenToken: "screen-zq8a" };
+    content.overrides.set(`${env}/${stepsFile}`, JSON.stringify(steps));
+    const appData = JSON.parse(files["app-data.json"]);
+    appData.config.domConfig = {
+      ...appData.config.domConfig,
+      screenTokenFunction: "(doc) => 'screen-zq8b'",
+    };
+    content.overrides.set(`${app}/app-data.json`, JSON.stringify(appData));
+    try {
+      // Off still runs the secret pass, which blanks every key holding "token".
+      for (const redactionMode of ["standard", "off"]) {
+        const run = await caseOn("/app.html", {
+          message: "workflow 'Take a tour' step 1 is stuck",
+          title: "Why “Take a tour” may be stuck or end early",
+          settings: { redactionMode },
+        });
+        clean(run);
+        assert.ok(
+          !run.issues.includes("ST5-08"),
+          `${redactionMode}: ${run.issues.join(" ")}`,
+        );
+        assert.match(
+          run.text,
+          /\? Step 1's element must be on its captured screen; the application's token function is not run/,
+        );
+        assert.match(
+          run.text,
+          /Step 1's container score does not stop it: published steps record no containers/,
+        );
+        const rows = run.rowsSeen.join("\n");
+        assert.ok(
+          !/screen-zq8/.test(run.text) && !/screen-zq8/.test(rows),
+          "no token on the card",
+        );
+      }
+    } finally {
+      content.overrides.clear();
+    }
+  });
+});

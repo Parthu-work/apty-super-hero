@@ -44,7 +44,13 @@ export {
   type SymptomId,
   USER_GROUPS,
 } from "./apty/coverage/symptoms.js";
+export {
+  CONTAINER_THRESHOLD_5X,
+  constantScreenToken,
+  containersScorePasses,
+} from "./apty/elements/container-score.js";
 export { type AptyIdKind, idShapeIssue } from "./apty/ids.js";
+export { hasRedactionPlaceholder } from "./apty/redaction-placeholder.js";
 export type { RegexOutcome, RegexOutcomes } from "./apty/regex.js";
 export {
   releaseAtLeast,

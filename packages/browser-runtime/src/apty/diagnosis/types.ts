@@ -474,6 +474,8 @@ export type GateReason =
   | "elementRead"
   | "screenGated"
   | "screenTokenIgnored"
+  | "screenTokenConstantMatch"
+  | "screenTokenConstantOther"
   | "screenTokenUnchecked"
   | "auditUnavailable"
   | "auditScore"
@@ -566,6 +568,9 @@ export type GateReason =
   | "stepScreenToken"
   | "stepScreenUnguarded"
   | "stepContainerScore"
+  | "stepContainersNone"
+  | "stepScreenConstantMatch"
+  | "stepScreenConstantOther"
   | "splitJumpMissing"
   | "splitHandOffMissing"
   | "flagsListOnly";

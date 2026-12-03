@@ -576,6 +576,57 @@ describe("diagnoseElementNotFound", () => {
       expect(screenGates(result)).toHaveLength(1);
     });
 
+    it("decides the screen gate when the token function is constant (A-3): the same token passes, another is the cause", async () => {
+      const same = await diagnoseElementNotFound(
+        gated(`() => '${TOKEN}'`),
+        { kind: "tooltip", query: "Lead source help" },
+        probe(one),
+      );
+      expect(screenGates(same)).toEqual([
+        expect.objectContaining({
+          status: "pass",
+          reason: "screenTokenConstantMatch",
+        }),
+      ]);
+      expect(same.notChecked).not.toContain("screen-token");
+
+      const other = await diagnoseElementNotFound(
+        gated("function (doc) { return 'PRG-7731:other-screen'; }"),
+        { kind: "tooltip", query: "Lead source help" },
+        probe(one),
+      );
+      expect(screenGates(other)).toEqual([
+        expect.objectContaining({
+          status: "fail",
+          reason: "screenTokenConstantOther",
+        }),
+      ]);
+      expect(other.verdict.causes.map((c) => c.ruleId)).toEqual(["SEL-14"]);
+      expectNoTokenIn(JSON.stringify(same));
+      expectNoTokenIn(JSON.stringify(other));
+      expect(JSON.stringify(other)).not.toContain("other-screen");
+    });
+
+    it("leaves the screen gate open when redaction replaced the element's token", async () => {
+      const redacted = files((all) => {
+        (tooltip(all).element as Rec).screenToken = "<REDACTED>";
+        ((all["app-data.json"] as unknown as Rec).config as Rec).domConfig = {
+          screenTokenFunction: "() => 'PRG-7731:other-screen'",
+        };
+      });
+      const result = await diagnoseElementNotFound(
+        redacted,
+        { kind: "tooltip", query: "Lead source help" },
+        probe(one),
+      );
+      expect(screenGates(result)).toEqual([
+        expect.objectContaining({ status: "unknown" }),
+      ]);
+      expect(result.verdict.causes.map((c) => c.ruleId)).not.toContain(
+        "SEL-14",
+      );
+    });
+
     it("says the player ignores the token when the application has no screen token function", async () => {
       for (const evidence of [gated(null), gated(""), gated()]) {
         const result = await diagnoseElementNotFound(

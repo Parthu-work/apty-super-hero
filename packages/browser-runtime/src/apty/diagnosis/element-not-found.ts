@@ -15,6 +15,7 @@
  * of the Ask Dapty brief), so it is "not checked here", not broken.
  */
 
+import { constantScreenToken, hasRedactionPlaceholder } from "@apty/agent-core";
 import type { StoredElementTarget } from "@apty/dom-snapshot";
 import { isValueDynamic } from "@apty/dom-snapshot";
 import type { ElementProbe, FrameProbe } from "../element-probe.js";
@@ -499,7 +500,7 @@ function lookupFinding(
 
 /** Whether the application computes screen tokens, from app-data.json's DOM config. */
 type ScreenTokens =
-  | { read: true; computed: boolean }
+  | { read: true; computed: boolean; constant?: { token: string | null } }
   | {
       read: false;
       file: LoadedFile;
@@ -515,9 +516,12 @@ function screenTokensOf(evidence: ClientEvidence): ScreenTokens {
     | Rec
     | undefined;
   const domConfig = config?.domConfig as Rec | undefined;
+  const source = text(domConfig?.screenTokenFunction);
+  const constant = source ? constantScreenToken(source) : undefined;
   return {
     read: true,
-    computed: text(domConfig?.screenTokenFunction) !== undefined,
+    computed: source !== undefined,
+    ...(constant ? { constant } : {}),
   };
 }
 
@@ -576,6 +580,54 @@ function screenFinding(part: Part, tokens: ScreenTokens): Finding | undefined {
       nexts: [],
     };
   }
+  if (tokens.constant && !hasRedactionPlaceholder(token)) {
+    const constantStored = [
+      stored,
+      `${APP_DATA}: domConfig.screenTokenFunction is constant`,
+    ];
+    if (tokens.constant.token === token) {
+      return {
+        gates: [
+          gate(
+            "screen",
+            "pass",
+            "SEL-14",
+            "screenTokenConstantMatch",
+            `${label} carries a screen token, and the application's screen-token function gives that same token on every screen, so the screen does not stop it.`,
+            base,
+            constantStored,
+          ),
+        ],
+        causes: [],
+        nexts: [],
+      };
+    }
+    const detail = `${label} carries a screen token, but the application's screen-token function gives another token on every screen, so the player never resolves it, even when the selector matches.`;
+    return {
+      gates: [
+        gate(
+          "screen",
+          "fail",
+          "SEL-14",
+          "screenTokenConstantOther",
+          detail,
+          base,
+          constantStored,
+        ),
+      ],
+      causes: [
+        cause(
+          "SEL-14",
+          SELECTOR_CARD,
+          base,
+          detail,
+          "Recapture the element so it records this application's token, or fix the screen-token function in the application's DOM settings, and publish.",
+          constantStored,
+        ),
+      ],
+      nexts: [],
+    };
+  }
   return {
     gates: [
       gate(
@@ -605,7 +657,7 @@ async function partFinding(
   if (!screen) return found;
   return {
     gates: [...found.gates, ...screen.gates],
-    causes: found.causes,
+    causes: [...found.causes, ...screen.causes],
     nexts: [...found.nexts, ...screen.nexts],
   };
 }

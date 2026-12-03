@@ -115,14 +115,14 @@ describe("stepPlayGates", () => {
     );
   });
 
-  it("adds the frames and a split decided on the page, and always the unmeasured element conditions", () => {
+  it("adds the frames and a split decided on the page, and always the element conditions", () => {
     const gates = stepPlayGates(
       evidence(
         [
           {
             order: 3,
             advanceOn: ["CLICK_NEXT"],
-            element: { iframePath: ["#outer", "#inner"] },
+            element: { iframesPath: ["#outer", "#inner"] },
             splitStep: {
               ruleId: "r1",
               waitForSplit: 1,
@@ -150,7 +150,7 @@ describe("stepPlayGates", () => {
       ["step-frames", "unknown"],
       ["step-split", "info"],
       ["step-screen-token", "pass"],
-      ["step-element-conditions", "unknown"],
+      ["step-element-conditions", "pass"],
     ]);
     expect(gates[3]?.detail).toMatch(
       /"Is admin", false on this page now: when it is true the workflow ends/,
@@ -211,14 +211,20 @@ describe("withStepPlay5x", () => {
           ...evidence([
             {
               order: 1,
-              element: { selection: screenToken ? { screenToken } : {} },
+              element: {
+                identificationType: "ELEMENT_PICKER",
+                ...(screenToken ? { screenToken } : {}),
+              },
             },
           ]),
           files: {
             ...evidence([
               {
                 order: 1,
-                element: { selection: screenToken ? { screenToken } : {} },
+                element: {
+                  identificationType: "ELEMENT_PICKER",
+                  ...(screenToken ? { screenToken } : {}),
+                },
               },
             ]).files,
             "app-data.json": {
@@ -241,6 +247,121 @@ describe("withStepPlay5x", () => {
     expect(tokenOf("t-1", "return location.pathname")).toMatchObject({
       status: "unknown",
       reason: "stepScreenToken",
+    });
+  });
+
+  it("ST5-08: a constant token function decides the screen, and only a picked or jQuery element's own token counts (element-identification.mapper.ts)", () => {
+    const evidenceWith = (element: Rec, fn: string) => {
+      const base = evidence([{ order: 1, element }]);
+      return {
+        ...base,
+        files: {
+          ...base.files,
+          "app-data.json": {
+            name: "app-data.json",
+            status: "ok" as const,
+            json: { config: { domConfig: { screenTokenFunction: fn } } },
+          },
+        },
+      };
+    };
+    const picked = { identificationType: "ELEMENT_PICKER", screenToken: "t-1" };
+    const screen = (element: Rec, fn: string) =>
+      stepPlayGates(evidenceWith(element, fn), WORKFLOW, 1).find(
+        (g) => g.id === "step-screen-token",
+      );
+    expect(screen(picked, "() => 't-1'")).toMatchObject({
+      status: "pass",
+      reason: "stepScreenConstantMatch",
+    });
+    expect(screen(picked, "function () { return 't-2'; }")).toMatchObject({
+      status: "fail",
+      reason: "stepScreenConstantOther",
+    });
+    expect(
+      screen(
+        { ...picked, identificationType: "JQUERY_SELECTION" },
+        "() => 't-2'",
+      )?.status,
+    ).toBe("fail");
+    expect(
+      screen({ ...picked, identificationType: "CSS" }, "() => 't-2'"),
+    ).toMatchObject({ status: "pass", reason: "stepScreenUnguarded" });
+    expect(
+      screen(
+        {
+          identificationType: "ELEMENT_PICKER",
+          selection: { screenToken: "t-1" },
+        },
+        "() => 't-2'",
+      )?.reason,
+    ).toBe("stepScreenUnguarded");
+
+    const result = withStepPlay5x(
+      base,
+      evidenceWith(picked, "() => 't-2'"),
+      "Create a lead",
+      1,
+    );
+    expect(result.verdict.causes.map((c) => c.ruleId)).toEqual(["ST5-08"]);
+    expect(JSON.stringify(result)).not.toContain("t-2");
+  });
+
+  it("ST5-08: a redacted element token is never compared with a constant function's", () => {
+    const base = evidence([
+      {
+        order: 1,
+        element: {
+          identificationType: "ELEMENT_PICKER",
+          screenToken: "<REDACTED>",
+        },
+      },
+    ]);
+    const screen = stepPlayGates(
+      {
+        ...base,
+        files: {
+          ...base.files,
+          "app-data.json": {
+            name: "app-data.json",
+            status: "ok",
+            json: {
+              config: { domConfig: { screenTokenFunction: "() => 't-2'" } },
+            },
+          },
+        },
+      },
+      WORKFLOW,
+      1,
+    ).find((g) => g.id === "step-screen-token");
+    expect(screen).toMatchObject({
+      status: "unknown",
+      reason: "stepScreenToken",
+    });
+  });
+
+  it("ST5-05, ST5-07: frames come from iframesPath (none for a custom script), and the container score passes with no recorded containers", () => {
+    const gates = (element: Rec) =>
+      stepPlayGates(evidence([{ order: 1, element }]), WORKFLOW, 1);
+    expect(
+      gates({ identificationType: "CSS", iframesPath: ["#outer"] }).find(
+        (g) => g.id === "step-frames",
+      )?.params,
+    ).toMatchObject({ count: 1 });
+    expect(
+      gates({
+        identificationType: "CUSTOM_SCRIPT",
+        iframesPath: ["#outer"],
+      }).some((g) => g.id === "step-frames"),
+    ).toBe(false);
+    expect(
+      gates({ identificationType: "CSS" }).find(
+        (g) => g.id === "step-element-conditions",
+      ),
+    ).toMatchObject({
+      status: "pass",
+      ruleId: "ST5-07",
+      reason: "stepContainersNone",
     });
   });
 

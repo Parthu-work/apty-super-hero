@@ -18,13 +18,25 @@
  *   never true goes to `order + 1` (W5-51);
  * - frames: each `iframePath` level must match a ready, rendered iframe
  *   (`utilities/src/dom/filter-iframe-tool-items.ts:35-102`);
+ * - the published element is mapped by `mapElementIdentification`
+ *   (`tool-items-schema/src/mappers/flow-step.mapper.ts:163`,
+ *   `element-identification.mapper.ts:8-60`): its frame path is
+ *   `iframesPath` (none for a custom script), its screen token is the
+ *   element's own `screenToken` for a picked or jQuery element only, and its
+ *   containers are always `[]`;
  * - the element must be on its captured screen when both the element has a
- *   `screenToken` and the application a `screenTokenFunction`
- *   (`element-identification/src/scope.ts:125-141`), a customer function
- *   the Agent never runs; and its containers must score at least 0.75
- *   (`tool-items-schema/src/mappers/application.mapper.ts:26-33`), which
- *   this check does not measure (W5-43).
+ *   token and the application a `screenTokenFunction`
+ *   (`element-identification/src/scope.ts:113-141`): a customer function
+ *   the Agent never runs, unless it returns one literal (A-3);
+ * - its containers must score at least 0.75 (W5-43), which an empty list
+ *   always does (agent-core `containersScorePasses`).
  */
+import {
+  CONTAINER_THRESHOLD_5X,
+  constantScreenToken,
+  containersScorePasses,
+  hasRedactionPlaceholder,
+} from "@apty/agent-core";
 import {
   fileOf,
   jsonOf,
@@ -132,9 +144,11 @@ export function stepPlayGates(
   );
 
   const element = step.element as Rec | undefined;
-  const frames = Array.isArray(element?.iframePath)
-    ? (element.iframePath as unknown[]).length
-    : 0;
+  const type = element?.identificationType;
+  const frames =
+    type !== "CUSTOM_SCRIPT" && Array.isArray(element?.iframesPath)
+      ? (element.iframesPath as unknown[]).length
+      : 0;
   if (frames > 0) {
     gates.push(
       gate(
@@ -165,39 +179,68 @@ export function stepPlayGates(
     );
   }
 
-  const selection = element?.selection as Rec | undefined;
-  const screenToken = text(selection?.screenToken);
+  const screenToken =
+    type === "ELEMENT_PICKER" || type === "JQUERY_SELECTION"
+      ? text(element?.screenToken)
+      : undefined;
   const tokenFunction = text(
     (config?.domConfig as Rec | undefined)?.screenTokenFunction,
   );
+  const constant =
+    screenToken && tokenFunction && !hasRedactionPlaceholder(screenToken)
+      ? constantScreenToken(tokenFunction)
+      : undefined;
   gates.push(
-    screenToken && tokenFunction
-      ? gate(
-          "step-screen-token",
-          "unknown",
-          "ST5-08",
-          "stepScreenToken",
-          `Step ${stepOrder}'s element was captured on a screen the application tells apart: the application's own screen-token function must give the same token on this page, or the step does not attach. The Agent does not run the customer's function.`,
-          { step: stepOrder ?? "?" },
-        )
-      : gate(
-          "step-screen-token",
-          "pass",
-          "ST5-08",
-          "stepScreenUnguarded",
-          screenToken
-            ? "The application has no screen-token function, so the element's captured screen is not checked."
-            : "The element has no captured screen token, so any screen can show it.",
-          { step: stepOrder ?? "?" },
-        ),
+    constant
+      ? constant.token === screenToken
+        ? gate(
+            "step-screen-token",
+            "pass",
+            "ST5-08",
+            "stepScreenConstantMatch",
+            `The application's screen-token function gives the same token on every screen, and it is the one step ${stepOrder}'s element was captured with, so the screen does not stop the step.`,
+            { step: stepOrder ?? "?" },
+          )
+        : gate(
+            "step-screen-token",
+            "fail",
+            "ST5-08",
+            "stepScreenConstantOther",
+            `The application's screen-token function gives the same token on every screen, and it is not the one step ${stepOrder}'s element was captured with, so the player never finds the element on any screen and the step does not attach.`,
+            { step: stepOrder ?? "?" },
+          )
+      : screenToken && tokenFunction
+        ? gate(
+            "step-screen-token",
+            "unknown",
+            "ST5-08",
+            "stepScreenToken",
+            `Step ${stepOrder}'s element was captured on a screen the application tells apart: the application's own screen-token function must give the same token on this page, or the step does not attach. The Agent does not run the customer's function.`,
+            { step: stepOrder ?? "?" },
+          )
+        : gate(
+            "step-screen-token",
+            "pass",
+            "ST5-08",
+            "stepScreenUnguarded",
+            screenToken
+              ? "The application has no screen-token function, so the element's captured screen is not checked."
+              : "The element has no captured screen token, so any screen can show it.",
+            { step: stepOrder ?? "?" },
+          ),
   );
+  // The mapper records no containers for a published step, so the score passes.
+  const containers: string[] = [];
   gates.push(
     gate(
       "step-element-conditions",
-      "unknown",
+      containersScorePasses(containers, CONTAINER_THRESHOLD_5X)
+        ? "pass"
+        : "fail",
       "ST5-07",
-      "stepContainerScore",
-      "The player also requires that the element's containers score at least 0.75 against the recorded ones; this check does not measure it.",
+      "stepContainersNone",
+      `The player maps every published step with no containers, so step ${stepOrder}'s container score (at least 0.75) does not stop it. Even recorded containers would pass when missing from the page: the player counts only an empty container against the score.`,
+      { step: stepOrder ?? "?" },
     ),
   );
   return gates;
@@ -301,13 +344,28 @@ export function withStepPlay5x(
   const name = labelOf(workflow);
   const steps = stepsGroup5x(evidence, workflow, name);
   const splits = splitTargetCauses(evidence, workflow, name);
+  const played = stepPlayGates(evidence, workflow, stepOrder);
   const gap = [
     ...steps.causes.filter((c) => c.ruleId === "ST5-01"),
     ...splits.causes,
+    ...played
+      .filter((g) => g.ruleId === "ST5-08" && g.status === "fail")
+      .map(
+        (g): Cause => ({
+          ruleId: g.ruleId,
+          cardPageId: g.cardPageId,
+          params: g.params,
+          summary: g.detail,
+          fix: "Recapture the element so it records this application's token, or fix the screen-token function in the application's DOM settings, and publish.",
+          evidence: [
+            "app-data.json: config.domConfig.screenTokenFunction is constant",
+          ],
+        }),
+      ),
   ];
   const gates = [
     ...steps.gates.filter((g) => g.id === "steps" && g.status === "fail"),
-    ...stepPlayGates(evidence, workflow, stepOrder),
+    ...played,
     ...splits.gates,
   ];
   if (gates.length === 0) return result;

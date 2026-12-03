@@ -2235,6 +2235,8 @@
       "elementRead": "{{where}} is identified by {{type}}; frame path {{frames}} level(s), shadow hosts {{hosts}}",
       "screenGated": "{{where}} is screen-gated: the player resolves it only when the screen on display has the token it was captured with, which this check cannot compute. On any other screen Apty finds nothing, even when the selector matches",
       "screenTokenIgnored": "{{where}} carries a screen token, but the application has no screen token function, so the player ignores it",
+      "screenTokenConstantMatch": "{{where}} carries a screen token, and the application's screen-token function gives that same token on every screen",
+      "screenTokenConstantOther": "✗ {{where}} carries a screen token, but the application's screen-token function gives another token on every screen, so the player never resolves it",
       "screenTokenUnchecked": "{{where}} carries a screen token that could not be checked: app-data.json was not read",
       "auditUnavailable": "{{failureText}}",
       "auditScore": "DOM Health scored this page {{score}} ({{grade}}) over {{elements}} interactive elements",
@@ -2348,6 +2350,9 @@
       "stepScreenToken": "? Step {{step}}'s element must be on its captured screen; the application's token function is not run",
       "stepScreenUnguarded": "Step {{step}}'s element is not tied to a screen",
       "stepContainerScore": "? The container score (at least 0.75) is not measured",
+      "stepContainersNone": "Step {{step}}'s container score does not stop it: published steps record no containers",
+      "stepScreenConstantMatch": "Step {{step}}'s element is on its captured screen: the application's token function gives that token on every screen",
+      "stepScreenConstantOther": "✗ Step {{step}}'s element is never on its captured screen: the application's token function gives another token on every screen",
       "splitJumpMissing": "✗ The split at step {{step}} jumps to a step that is not in the workflow",
       "splitHandOffMissing": "✗ The split at step {{step}} hands off to a workflow not published here",
       "flagsListOnly": "The list drops it ({{count}} empty message(s)), but auto-trigger still opens it"
