@@ -255,6 +255,69 @@
       "D-38",
       "D-39",
       "D-41"
+    ],
+    "2": [
+      "TI5-01",
+      "T5-01",
+      "T5-02",
+      "T5-03",
+      "T5-04",
+      "T5-05",
+      "T5-06",
+      "T5-07",
+      "L5-01",
+      "L5-02",
+      "L5-03",
+      "L5-04",
+      "L5-05",
+      "L5-06",
+      "V5-01",
+      "V5-02",
+      "V5-03",
+      "V5-04",
+      "V5-05",
+      "V5-06",
+      "V5-07",
+      "V5-08",
+      "V5-09",
+      "V5-10",
+      "V5-11",
+      "V5-12",
+      "V5-13",
+      "T4-01",
+      "T4-02",
+      "T4-03",
+      "T4-04",
+      "T4-05",
+      "T4-06",
+      "L4-01",
+      "L4-02",
+      "L4-03",
+      "L4-04",
+      "L4-05",
+      "L4-06",
+      "V4-01",
+      "V4-02",
+      "V4-03",
+      "V4-04",
+      "V4-05",
+      "V4-06",
+      "V4-07",
+      "V4-08",
+      "D-12",
+      "V4-09",
+      "V4-10",
+      "W5-16",
+      "W5-43",
+      "W5-44",
+      "P5-01",
+      "R4-01",
+      "R4-02",
+      "D-14",
+      "F4-26",
+      "F4-64",
+      "F4-65",
+      "F4-76"
     ]
   },
   "conditions": [
@@ -10011,6 +10074,1493 @@
         }
       ],
       "note": "Merged the cited cdn.service.ts lines 124-125, 129 and 133-134 into 123-134."
+    },
+    {
+      "id": "TI5-01",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Tooltips, launchers and validations load only when the application's display setting is present; with none all three lists are empty. The load also needs a default theme and a locale, else it throws and no tool item shows.",
+      "decidedBy": "F",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/messaging/tool-items-ipc.service.ts",
+          "from": 117,
+          "to": 141,
+          "what": "no display -> empty tooltips, launchers, validations; the three load in parallel",
+          "sha256": "2cebe3c0af1a710f6a08ab9962abecad1eaf2c6bdc323029d20c9818e238e5b2"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/messaging/tool-items-ipc.service.ts",
+          "from": 154,
+          "to": 159,
+          "what": "load throws without a default theme or locale",
+          "sha256": "ac6076037c3c9ba4348538bd085ff5849e46999e0be755deb6d357b1573934c0"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "T5-01",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Every tooltip locale's contentHTML must have non-empty HTML; one blank row fails the item's schema, so the tooltip is dropped in every language.",
+      "decidedBy": "F",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/shared/contracts/src/dap/tooltip/tooltip.schema.ts",
+          "from": 35,
+          "to": 42,
+          "what": "TooltipLocaleSchema: contentHTML refined by hasNonEmptyHTMLContent",
+          "sha256": "717d3ca76f0fb95b94148989e7c3e8e6aa6c1679ffd515d32b0f9f7bf36296cf"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/shared/contracts/src/dap/tooltip/tooltip.schema.ts",
+          "from": 80,
+          "to": 85,
+          "what": "TooltipResponseSchema keeps the locales",
+          "sha256": "d2fad2b1f536b8c1a32276a9d8e73716e5b0256a6d806015145aad13be6c9b31"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "T5-02",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "The tooltip's contentHTML resolved for the reader's language (falling back to the default locale) must be non-empty, else the tooltip is dropped.",
+      "decidedBy": "F",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/tooltip.mapper.ts",
+          "from": 20,
+          "to": 28,
+          "what": "resolveLocaleFields with fallback; empty contentHTML -> undefined when validating locales",
+          "sha256": "0e3d4fc32e76fdeb9425dfbe8ea52dd60adda094ded8729bc4a43189e35ab00c"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/cdn/cdn.service.ts",
+          "from": 510,
+          "to": 522,
+          "what": "getTooltipsContent validates locales with fallbackToDefaultLocale",
+          "sha256": "ebe23aa165c6285be12685f9ed0bcbce3b282d62f66d86c0af39e3f534717939"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "T5-03",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A tooltip shows only for a segment whose tooltipIds include its sourceId and when its visibility rule passes (the Phase 1 rule engine); a mapper that dropped the item never reaches the rules.",
+      "decidedBy": "F+E",
+      "group": "Audience",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/tooltip.mapper.ts",
+          "from": 29,
+          "to": 32,
+          "what": "segments by tooltipIds; visibilityRuleId to the engine",
+          "sha256": "2f6ffd3e5cefe05002fd8de826a05c35d43dcc783b6c1f74e252c55462568ed1"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/cdn/cdn.service.ts",
+          "from": 106,
+          "to": 116,
+          "what": "filterItemsByVisibility: undefined items dropped, then evaluateItemRules",
+          "sha256": "ef82f7a52769170719edca64dc3f8bceb01853d9d4a3782201cc4c904f79c989"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "T5-04",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A tooltip renders only when its element is found; a found but hidden element mounts the tooltip without showing it. Element and visibility are re-checked on every DOM change.",
+      "decidedBy": "P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-content-script/src/common/tool-items/tooltips/Tooltip.tsx",
+          "from": 105,
+          "to": 113,
+          "what": "no element -> nothing; isVisible passed through",
+          "sha256": "2be4f38099224bc536e193307c7755ec6543b0ff5ba05e6c1be9e1dd7d93957c"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-content-script/src/common/element-identification/use-element-identification.controller.ts",
+          "from": 31,
+          "to": 55,
+          "what": "visibility recomputed on each changeTimestamp",
+          "sha256": "c7a40cfa5a0bb0c34869d230aca16e36dae3d6ee99ab4720fc8f49c455dba3c5"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "T5-05",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A tool item inside frames belongs to the frame whose depth equals its iframePath length; each level's selector must match the child frame; custom-script identifications go to every frame.",
+      "decidedBy": "P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/utilities/src/dom/filter-iframe-tool-items.ts",
+          "from": 35,
+          "to": 92,
+          "what": "filterItemsAccordingToIFrame / doesIdentificationTargetIframe",
+          "sha256": "96cd60dbf30af1132a9bf5f9d8a2c6050c9bbdb1df4d82d2931eaf6ab9c30af7"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "T5-06",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Tool-item visibility: checkVisibility (opacity, visibility CSS) and at least 6 of 9 hit-test points on the element, inside it or inside its parent, in the element's own root; Apty hosts and the ignored-visibility class are skipped; a rect outside the viewport scores 0.",
+      "decidedBy": "P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/utilities/src/dom/element-visibility.service.ts",
+          "from": 7,
+          "to": 58,
+          "what": "threshold 2/3 of a 3x3 grid; host and parent rules",
+          "sha256": "e6ebc5053e40bbed79b4b9b57684e8430491962bea5c5c9a925cc761d0bf9c25"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/utilities/src/dom/element-visibility.service.ts",
+          "from": 60,
+          "to": 98,
+          "what": "isElementVisible: CSS visibility and own-root hit test",
+          "sha256": "a8c549d5362ec32bd3f06b9a7ed3673d6c941fd34168fb5601631c74559e2fed"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "T5-07",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A tooltip is FLOATING or ICON (an unknown type reads as ICON); an ICON tooltip opens by itself after inactivity only when enableAutoPilot is set and autoPilotDelay is not null.",
+      "decidedBy": "F",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/shared/contracts/src/dap/tooltip/tooltip.schema.ts",
+          "from": 28,
+          "to": 33,
+          "what": "TooltipType catch ICON",
+          "sha256": "0c00327918283a5eecb384a167978e98dd9091109d3eadc89d8d8efcc8d8bec1"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/tooltip.mapper.ts",
+          "from": 50,
+          "to": 63,
+          "what": "FLOATING vs ICON; INACTIVITY trigger from autopilot",
+          "sha256": "570b7488d5f25996a54fb85aa9a524c868cb3d89cec0ae08cca9d0339338b083"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "L5-01",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A launcher shows only for a segment whose launcherIds include its sourceId and when its visibility rule passes.",
+      "decidedBy": "F+E",
+      "group": "Audience",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/launcher.mapper.ts",
+          "from": 51,
+          "to": 55,
+          "what": "visibility rule and segments by launcherIds",
+          "sha256": "65841dc6ab0f280080ed274500c38baa0571aafa976e6a863f129bfcf67dfb40"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/cdn/cdn.service.ts",
+          "from": 106,
+          "to": 116,
+          "what": "filterItemsByVisibility",
+          "sha256": "ef82f7a52769170719edca64dc3f8bceb01853d9d4a3782201cc4c904f79c989"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "L5-02",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A launcher is kept only if its target exists: a workflow or knowledge content (URL, video, image, document) among the help items, a popup by sourceId; a custom script always; any other action type is dropped.",
+      "decidedBy": "F+E",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/cdn/cdn.service.ts",
+          "from": 524,
+          "to": 561,
+          "what": "getLaunchersContent: checkIfAttachedContentExists before mapping",
+          "sha256": "a3e4ce77e3fba1469eb7c2500946f0e9a5755b8cffbff293233e5d0ed6799f10"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "L5-03",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A BUTTON launcher whose label is empty in the reader's language and the default locale is dropped.",
+      "decidedBy": "F",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/launcher.mapper.ts",
+          "from": 18,
+          "to": 28,
+          "what": "buttonLabel resolved with fallback; BUTTON without it -> undefined (locale check on)",
+          "sha256": "c73f1b3bf9fbbfc1d85b36d0a9aedc3b4053d3c1e2ea2082e1ec9a493269a426"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "L5-04",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A launcher click opens a workflow at its stepId, knowledge content by toolId or a popup by sourceId; a custom-script launcher runs its script (5 s cap) and opens nothing; any other action does nothing.",
+      "decidedBy": "F+E",
+      "group": "Launch",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/tool-items/launcher/launcher.service.ts",
+          "from": 34,
+          "to": 65,
+          "what": "launchLauncherContentById by launcherType",
+          "sha256": "ab6e03f3122779d2a2c4a0f3f53495682da8a70864d1d0364efba03909839599"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/messaging/tool-items-ipc.service.ts",
+          "from": 184,
+          "to": 191,
+          "what": "CUSTOM_SCRIPT runs through ScriptRunner",
+          "sha256": "a5e0a409277016548a0f40513fd6541fda9eeca72a388cf2bdecd4d19208eabb"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "L5-05",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A launcher renders only when its element is found; an ELEMENT launcher has no icon and launches on a click of the page element itself.",
+      "decidedBy": "P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-content-script/src/common/tool-items/launchers/Launcher.tsx",
+          "from": 58,
+          "to": 72,
+          "what": "click handler; ELEMENT listens on the element",
+          "sha256": "ef0083dfff06c86d9aa983add774c1e75648f3d37699f597ad290c865568bb26"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-content-script/src/common/tool-items/launchers/Launcher.tsx",
+          "from": 94,
+          "to": 114,
+          "what": "no element -> nothing",
+          "sha256": "fa5cccabbe8b36ef800ef52a0c32f3df685dc9863a445f358833bbc9ad95d5f3"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "L5-06",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A launcher is BUTTON, ICON or ELEMENT; an unknown type reads as ICON; its action must parse as a workflow, content or custom-script action, else the item fails its schema and is dropped.",
+      "decidedBy": "F",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/shared/contracts/src/dap/launcher/launcher.schema.ts",
+          "from": 43,
+          "to": 47,
+          "what": "LauncherActionSchema union",
+          "sha256": "fac2013dde2fe1487b1bab74ad36155d30fcd3d8a7e50bf34acc350e4ad4f3ef"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/shared/contracts/src/dap/launcher/launcher.schema.ts",
+          "from": 140,
+          "to": 143,
+          "what": "lenient type on read",
+          "sha256": "c904e0ee8af5ddcf603c386e881ea78e4265ac3afcb0221582ef840c4aa7565b"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/shared/core/src/types/launcher.ts",
+          "from": 72,
+          "to": 72,
+          "what": "LauncherTypeEnumSchema catch ICON",
+          "sha256": "f3afdc1781865bb2844a928916d355d5824bf3656af40b3dc909094246cee6b9"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/launcher.mapper.ts",
+          "from": 30,
+          "to": 48,
+          "what": "type mapping, exhaustive",
+          "sha256": "430179ee0d51f6e055bb057ca3e60e02f0b9c027a42f703273f35dc3b11a3b3d"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V5-01",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Validations load only with an active locale; without one the list throws and no validation runs.",
+      "decidedBy": "F",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/tool-items/validation/validation.service.ts",
+          "from": 30,
+          "to": 38,
+          "what": "loadValidationList: Locale is required",
+          "sha256": "d4d75b7ecd28c40c002a7a4a7b1664d945903f9d20a50dbdf907f56e661e9230"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V5-02",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A validation runs only for a segment whose validationIds include its sourceId and when its visibility rule passes; the mapper never drops a validation.",
+      "decidedBy": "F+E",
+      "group": "Audience",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/validation.mapper.ts",
+          "from": 114,
+          "to": 128,
+          "what": "visibility rule; segments by validationIds",
+          "sha256": "64551354809b8faaacde423a0d181ec2ed9936602b856a176a519a6f2d485914"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/cdn/cdn.service.ts",
+          "from": 106,
+          "to": 116,
+          "what": "filterItemsByVisibility",
+          "sha256": "ef82f7a52769170719edca64dc3f8bceb01853d9d4a3782201cc4c904f79c989"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V5-03",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A validation mounts whenever its field is found, visible or not, and only then reports a status for its disable group.",
+      "decidedBy": "P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-content-script/src/common/tool-items/validations/Validation.tsx",
+          "from": 26,
+          "to": 46,
+          "what": "no element -> nothing; mounted with isVisible",
+          "sha256": "eb3427774093d94081803647c517db7378a3b5e72b4efa317311c488ac5c0c02"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-content-script/src/common/tool-items/validations/Validation.tsx",
+          "from": 72,
+          "to": 90,
+          "what": "status reported for the group; detached on unmount",
+          "sha256": "df755bdd4cf896d94d7e94de8cc0a657de58e4644d6dc5d33c03974264f58abe"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V5-04",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Required validator (when isRequiredValidator): the trimmed value must be non-empty.",
+      "decidedBy": "F+P",
+      "group": "Validators",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/validation.mapper.ts",
+          "from": 59,
+          "to": 65,
+          "what": "required validator built",
+          "sha256": "4c7c21d890344ad1116b86915f3d12706d0dc963786be3d1dad34bfcf61919e6"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-components/src/validation/use-validators-executor.controller.ts",
+          "from": 96,
+          "to": 96,
+          "what": "value.trim().length > 0",
+          "sha256": "c16976b0bb66a9e727daa233f5bad52aeb842adddf983043c30f0e3c35fb1ff0"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V5-05",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Length validator (when isLengthValidatorEnabled): min and/or max on the trimmed value's length; with both bounds null the validator matches no case and passes.",
+      "decidedBy": "F+P",
+      "group": "Validators",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/validation.mapper.ts",
+          "from": 67,
+          "to": 78,
+          "what": "length validator with nullable bounds",
+          "sha256": "0a7e2e63904b71043f0ec8fc273870b3fe0b42cbb1f7a80df6e39f88819fab40"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-components/src/validation/use-validators-executor.controller.ts",
+          "from": 97,
+          "to": 108,
+          "what": "min/max comparisons",
+          "sha256": "88695ed258bc6fab3d9e331fecb61009e6cd049f566a2f1bd54d44e3b2e70f19"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-components/src/validation/use-validators-executor.controller.ts",
+          "from": 119,
+          "to": 119,
+          "what": "otherwise -> valid",
+          "sha256": "4983c94f8ee08cf5e365e10110b9231bb1b6980375d09937a837d8605c2202f1"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V5-06",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Regex validator only when isRegexValidatorEnabled and regexValidator is non-empty: new RegExp(regex).test(value), no flags.",
+      "decidedBy": "F+P",
+      "group": "Validators",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/validation.mapper.ts",
+          "from": 80,
+          "to": 87,
+          "what": "regex validator built only when enabled and non-empty",
+          "sha256": "544204fe5ec9e22ffee584809fcc6d3c7552588e8f5b6e147ea11b923c0249ce"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-components/src/validation/use-validators-executor.controller.ts",
+          "from": 109,
+          "to": 109,
+          "what": "new RegExp(v.regex).test(value)",
+          "sha256": "1dcb06cb6ca5126dc638b2dfed0cab738adb8aecc7830a6034973759c06f13e9"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V5-07",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Custom validator only when enabled and its script is non-empty: run in Sval with `field`; a throw or an undefined result fails it.",
+      "decidedBy": "F+U",
+      "group": "Validators",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/validation.mapper.ts",
+          "from": 89,
+          "to": 96,
+          "what": "custom validator built only when enabled and non-empty",
+          "sha256": "dd9c87e70d1c121ff28633d93e8d47a71507d9617f1294141c8b4bed06b9dd99"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-components/src/validation/use-validators-executor.controller.ts",
+          "from": 110,
+          "to": 118,
+          "what": "Sval function; error or undefined -> false",
+          "sha256": "5e466e912ffdfff4f5a95670dbcab5bf50a45e072fc073beb1b7da00b61ba7fa"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V5-08",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A disable group is blocked while any mounted validation reporting on it is invalid. Every validator starts invalid and the first check skips an empty value, so an untouched empty field blocks its group; a validation with no validators is valid.",
+      "decidedBy": "F+P",
+      "group": "Validators",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/tool-items/validation/validation.service.ts",
+          "from": 76,
+          "to": 93,
+          "what": "pushDisabledElements: blocked set ids from failing statuses",
+          "sha256": "37a610b243c9b56cd26d046ea279d5e080a4819b1fe9e22f70d97541d495a1e0"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-components/src/validation/use-validators-executor.controller.ts",
+          "from": 59,
+          "to": 76,
+          "what": "initial invalid states; no validators; empty initial value skipped",
+          "sha256": "9bfae0d932e0de950c9d90c2612d69892e7dae874e78bd878668e9f9586086f3"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/validation.mapper.ts",
+          "from": 107,
+          "to": 112,
+          "what": "group id from disableElementId or the inline group",
+          "sha256": "635599ce2546a93ef8c044b189d2ff1344e5cd2d3b00d03e4cc702be4e9ca685"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V5-09",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "An invalid regex throws outside any try inside the check, so the validator states never update: the validation stays invalid and its group stays blocked.",
+      "decidedBy": "F",
+      "group": "Validators",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-components/src/validation/use-validators-executor.controller.ts",
+          "from": 93,
+          "to": 122,
+          "what": "validators mapped then states set; RegExp construction not caught",
+          "sha256": "906d751cd3a4484f27d7275a03dc0dbb531968d8eefb8f1e85ff787c7f02f543"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V5-10",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A validation on an element that is not a field (not select, input or textarea and no field-value attribute) never runs its validators, so it stays invalid and blocks its group.",
+      "decidedBy": "P",
+      "group": "Validators",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-components/src/validation/use-validators-executor.controller.ts",
+          "from": 14,
+          "to": 25,
+          "what": "readFieldValue: null for other elements",
+          "sha256": "c02c9805bf98c4e52f80e8bbc8af7daa392c009f8a16417d52cdf73f556817ba"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-components/src/validation/use-validators-executor.controller.ts",
+          "from": 69,
+          "to": 72,
+          "what": "null value -> no run",
+          "sha256": "fca581194033ca53e61f947b62ffb7eda4fee409cc1742e3cc27864e1dc795ba"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V5-11",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A validation whose field leaves the page stops gating its group; a validation whose field was never found never reports and never blocks.",
+      "decidedBy": "P",
+      "group": "Validators",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/tool-items/validation/validation.service.ts",
+          "from": 51,
+          "to": 65,
+          "what": "validationDetached removes the status",
+          "sha256": "da146fbb4a1aeaff8d99353ec96c7492f313d7064039ead87771e76da7631b9c"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V5-12",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Disable groups come from their own file; a validation's inline group is used only when the file has no group under that id.",
+      "decidedBy": "F",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/cdn/cdn.service.ts",
+          "from": 757,
+          "to": 776,
+          "what": "getDisableDOMElementSets: file first, inline fallback",
+          "sha256": "31c9668e9a328bcd524eab705aaaecc3906273a0166c4206c39a673920227de2"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/shared/contracts/src/dap/validation/validation.schema.ts",
+          "from": 187,
+          "to": 195,
+          "what": "disableElementId and the transition-only inline copy",
+          "sha256": "d800fe1f31f3c7558ebe79974943f06c0054bf95f17635b88f6a3fae263d5e58"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V5-13",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Validators run on change and blur, on input after 300 ms, and after every render; a value unchanged since the last check is not re-checked; an unknown validator type passes.",
+      "decidedBy": "P",
+      "group": "Validators",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-components/src/validation/use-validators-executor.controller.ts",
+          "from": 34,
+          "to": 36,
+          "what": "events and debounce",
+          "sha256": "cfb7d61d331b9e4813090a09b7dbad30c69a5e175f5241da39491572615a2547"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-components/src/validation/use-validators-executor.controller.ts",
+          "from": 78,
+          "to": 83,
+          "what": "unchanged value skipped",
+          "sha256": "d0d1c2cc352b95f5795f99524ac0f673ddb79efa084561dca22f81453ef3114a"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-components/src/validation/use-validators-executor.controller.ts",
+          "from": 165,
+          "to": 189,
+          "what": "listeners and re-run after render",
+          "sha256": "c44ee99beb7a47eedb0ef275b87543ec869744dd2610e5e5cab2983978e67f38"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "T4-01",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A scheduled tooltip (scheduleEnabled) with an empty timeZone is hidden; an invalid zone throws and drops it; 'Local' compares with the browser clock.",
+      "decidedBy": "F",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/announcement.helpers.ts",
+          "from": 29,
+          "to": 32,
+          "what": "checkDatesForNonIE: no timeZone -> false",
+          "sha256": "bccf357ef90b6c18d00bac48e647f5b0c1a974912da472142e1f0e4f37f41a06"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/announcement.helpers.ts",
+          "from": 49,
+          "to": 57,
+          "what": "checkToolSetDates: Local vs zoned",
+          "sha256": "16cd9dee3596237caeaa843925376d6341a3fcda79ac02680904759949d9dc68"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/announcement.helpers.ts",
+          "from": 59,
+          "to": 77,
+          "what": "filterToolSetByDate: a throw drops the item",
+          "sha256": "fcc712aa45caaded66cb34831873b7dfdea1cef859daeead271ece7782ca64ef"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/tooltips/tooltips.selectors.ts",
+          "from": 24,
+          "to": 24,
+          "what": "tooltips filtered by date",
+          "sha256": "de698bae7ccc6a0cd393d8cff05bb1ba9bc402fe3842e305f410b2cd7aa3b372"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "T4-02",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A tooltip shows only when its formId is an active frame.",
+      "decidedBy": "F+P",
+      "group": "Context",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/tooltips/tooltips.selectors.ts",
+          "from": 20,
+          "to": 27,
+          "what": "activeFrames includes formId",
+          "sha256": "75049bfb69855711c17966e0760ab7a1bd942cf5230a10ea7e37e239fa3765f4"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "T4-03",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A tooltip's element must be Present (visible plus hit test); NotVisible is not enough, unlike flow steps.",
+      "decidedBy": "P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/tooltips/tooltips.selectors.ts",
+          "from": 28,
+          "to": 28,
+          "what": "checkState === Present",
+          "sha256": "732d2de4f9ff1c1d09ab823ce360485ca3804e04f7845503ecd55439b858024a"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "T4-04",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A tooltip's rule hides it only when it has a visibilityResult other than Show; no result shows it (fail-open).",
+      "decidedBy": "F+P",
+      "group": "Rules",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/tooltips/tooltips.selectors.ts",
+          "from": 29,
+          "to": 30,
+          "what": "rule fail-open",
+          "sha256": "14a9456976a488d29dace174305cd6ece1ed36ba1644d501b3efa711f2d698ab"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "T4-05",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "With no active segment every tooltip passes; otherwise its id must be in the active segments' tooltips[].",
+      "decidedBy": "E",
+      "group": "Audience",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/tooltips/tooltips.selectors.ts",
+          "from": 34,
+          "to": 39,
+          "what": "segments filter",
+          "sha256": "c9e94831165cfc94b3cb93f3068cc098eeb4c9375d505a82726736573e4c1712"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "T4-06",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A tooltip needs a truthy hoverMessage to show its indicator; an object message gives the locale's text, else key 1's; an object without key 1 gives an empty balloon.",
+      "decidedBy": "F",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/publishing.helpers.ts",
+          "from": 64,
+          "to": 73,
+          "what": "getHoverMessage",
+          "sha256": "74e4ad1ac9175922dbbf0ef5a5845c47288b0998d1d3df85d97de23e5cb3a058"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/tooltips/tooltips.component.tsx",
+          "from": 149,
+          "to": 152,
+          "what": "indicator only with a truthy hoverMessage",
+          "sha256": "2f7a1898d71c618c22b904a04d78e595a3c575ec618462e76b042d8f79bd57c4"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/tooltips/tooltips.component.tsx",
+          "from": 166,
+          "to": 168,
+          "what": "balloon text",
+          "sha256": "caa3c2cedd83cd7702013dbf93bf9c3e7840f8a9cdf2dd074e5700b5fc451518"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/app/i18n/i18n.effects.ts",
+          "from": 94,
+          "to": 94,
+          "what": "defaultLocaleId = 1",
+          "sha256": "9fa876d0102c251167c9bbb87e087b2e1490114da409279310e64ef9ea46b589"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "L4-01",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A launcher is kept only if its target exists: a flow with name[locale], a smart canvas template, or a knowledge-content item.",
+      "decidedBy": "F+E",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/launchers/launchers.selectors.ts",
+          "from": 35,
+          "to": 46,
+          "what": "target existence by launcherType",
+          "sha256": "56efc7938aec8908286013f7cb79e10fc86d4643daa7491d48fffd4433175223"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "L4-02",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A launcher passes the schedule (empty timeZone hides it), its formId must be an active frame and its element Present.",
+      "decidedBy": "F+P",
+      "group": "Context",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/launchers/launchers.selectors.ts",
+          "from": 47,
+          "to": 53,
+          "what": "date filter, frame, Present",
+          "sha256": "e1c100b092d1588480448a4db09731d2dd4bb6c43bc6c7d7dea705165117f138"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "L4-03",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A launcher's rule hides it only when it has a visibilityResult other than Show.",
+      "decidedBy": "F+P",
+      "group": "Rules",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/launchers/launchers.selectors.ts",
+          "from": 55,
+          "to": 56,
+          "what": "rule fail-open",
+          "sha256": "14a9456976a488d29dace174305cd6ece1ed36ba1644d501b3efa711f2d698ab"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "L4-04",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "checkLocaleId has no fallback: no hoverMessage fails; a string message needs localeId equal to the current locale; an object needs the current locale's key.",
+      "decidedBy": "F",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/launchers/launchers.selectors.ts",
+          "from": 49,
+          "to": 54,
+          "what": "checkLocaleId with the current locale",
+          "sha256": "43ba63a74010890e395365e6e3a6c09590daf739aa47b3e718369f2142150681"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/publishing.helpers.ts",
+          "from": 75,
+          "to": 85,
+          "what": "checkLocaleId",
+          "sha256": "01d475e2e80f5e04c92de2f962670cd46a3c55bb98999055d64eceb3376ae259"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "L4-05",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A launcher shows when Present and showButton or a hoverMessage is set; a click plays the flow from its stepId, opens the template, or opens the knowledge content.",
+      "decidedBy": "F",
+      "group": "Launch",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/launchers/launchers.component.tsx",
+          "from": 122,
+          "to": 144,
+          "what": "onLauncherClick and shouldDisplay",
+          "sha256": "6a4de76022dc3ad8499efaa70cb8b9b227a2c63ce85f3bb5fd6255b0bede5159"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "L4-06",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "With active segments a flow launcher needs the launcher in launchers[] and its flow in flows[]; a template launcher only launchers[]; a knowledge-content launcher also needs the item in knowledgeContents[].",
+      "decidedBy": "E",
+      "group": "Audience",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/launchers/launchers.selectors.ts",
+          "from": 59,
+          "to": 74,
+          "what": "segments filter by launcherType",
+          "sha256": "495cd11ad4bde2bd06f4ebd75307e969fe9b946ea9eccadc3c2a9dd3cf014dac"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V4-01",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A scheduled validation passes the date filter; its time zone defaults to 'Local' when empty, so unlike tooltips and launchers it is not hidden.",
+      "decidedBy": "F",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/badges.helper.ts",
+          "from": 187,
+          "to": 190,
+          "what": "scheduleEnabled, timeZone || 'Local'",
+          "sha256": "aa2e13daadf7afa7a0b78a2f2deec3a4c535396a3882f63e308e802e6d61e1d0"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/validations/validations.selectors.ts",
+          "from": 17,
+          "to": 20,
+          "what": "validations filtered by date",
+          "sha256": "0bb4eda0ade7ebfaea1a2a87d20cd89d732cf04b3643cc7b07867bdf9fa2a3d8"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V4-02",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A validation runs only when its frameId is an active frame.",
+      "decidedBy": "F+P",
+      "group": "Context",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/validations/validations.selectors.ts",
+          "from": 18,
+          "to": 24,
+          "what": "activeFrames includes frameId",
+          "sha256": "2dc550efcea739a3615648752173e924971ddb31dedfc5d4aa36fb4aa1b58438"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V4-03",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A validation's field must be Present for its identification type (CSS, custom script, element or jQuery selection, XPath); an unknown type never passes.",
+      "decidedBy": "P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/validations/validations.selectors.ts",
+          "from": 25,
+          "to": 25,
+          "what": "getValidationCheckState",
+          "sha256": "8ab38a9288a116065a1b125fca14e512b81222f567135b108ca209fa5f2c720c"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/badges.helper.ts",
+          "from": 199,
+          "to": 224,
+          "what": "check state by identification type",
+          "sha256": "5423ff94bf9e2c3aa4105c44ae60e0a3e49c778232f95ef9d8260d5fb6700309"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V4-04",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A validation's rule hides it only when it has a visibilityResult other than Show.",
+      "decidedBy": "F+P",
+      "group": "Rules",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/validations/validations.selectors.ts",
+          "from": 26,
+          "to": 30,
+          "what": "rule fail-open",
+          "sha256": "1f342c711568075a251c70526936205d239af77cb2c177c674a2ce78ee5e4cdc"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V4-05",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "With active segments a validation's badgeId (not its id) must be in the active segments' validations[].",
+      "decidedBy": "E",
+      "group": "Audience",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/validations/validations.selectors.ts",
+          "from": 32,
+          "to": 37,
+          "what": "segments filter by badgeId",
+          "sha256": "ffd38e3f7ad077de30d45ad89862214b67e69c663b54ee95183a2b77408f76fe"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V4-06",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "With the publishing flag on, each validator's message is the locale's text, else locale 1's, else none.",
+      "decidedBy": "F",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/validations/validations.selectors.ts",
+          "from": 46,
+          "to": 55,
+          "what": "mapped only when publishing is enabled",
+          "sha256": "74f8e5247a61c0f1c3372b059343ca73378d1443be9bda5916b5ce65f5a790b2"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/publishing.helpers.ts",
+          "from": 43,
+          "to": 62,
+          "what": "mapValidationMessage",
+          "sha256": "b7e46d0c150ad22aa3ba75ac20e374780a86000b1894abaa98d14cc021d6be8d"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V4-07",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Validators run on blur and input (any event for non-form elements); a validation without validators passes once the field is blurred.",
+      "decidedBy": "P",
+      "group": "Validators",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/services/validations.service.ts",
+          "from": 297,
+          "to": 330,
+          "what": "value read and checks triggered by events",
+          "sha256": "f9a1bf4aff064f5890cb9b4476ecc1155a987b44525b2f6a88154b65c9e658a9"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/validations/validations.effects.ts",
+          "from": 164,
+          "to": 199,
+          "what": "sanitize: only shown validations; no validators -> passed",
+          "sha256": "059ce5a89f2ab266f11248d4cd7b475769e97e47007e7f8ed0b380168b63f114"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V4-08",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "An empty value fails every validator except custom (a length minimum of 0 still fails); required, regex (no flags) and min/max length on the trimmed value; custom runs as new Function(field, context), a runtime error failing it.",
+      "decidedBy": "F+P",
+      "group": "Validators",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/element-helpers.ts",
+          "from": 245,
+          "to": 292,
+          "what": "checkForValidationConditions",
+          "sha256": "13d807724f9b7ea24501cf3d49bbab700d3ada04b1f1286bd3c8062b2aedc7c4"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/badges.helper.ts",
+          "from": 335,
+          "to": 340,
+          "what": "isValidationActive: all statuses true",
+          "sha256": "d8c0ec5c2cffab38ff56b6d61dd34efccedd460e5fde19e3de020253bd8d6c3a"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "D-12",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "An invalid regex or a custom validator with a syntax error throws outside the try, aborting the whole check: the validation's status never updates and the failure is only logged.",
+      "decidedBy": "F",
+      "group": "Validators",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/element-helpers.ts",
+          "from": 259,
+          "to": 260,
+          "what": "new RegExp not caught",
+          "sha256": "e112dfb202d95cc4cf9b7999486a454c2cd4c826d6ee3da7c6e725cfb0636d8a"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/element-helpers.ts",
+          "from": 273,
+          "to": 286,
+          "what": "newFunction built outside the try",
+          "sha256": "b481a782fcbc46c9a3bd55b37b88b74d29f52067a066e0dd6871de9758d57370"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/validations/validations.effects.ts",
+          "from": 201,
+          "to": 207,
+          "what": "validators mapped in the saga",
+          "sha256": "24be39d540d80da2624af3d4a50f9866abc01f82a26940ef09caa3819fd6989d"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/validations/validations.effects.ts",
+          "from": 229,
+          "to": 234,
+          "what": "catch logs and stops",
+          "sha256": "a06af86524ef90d1ca6decc97bffd564858fd5d30d8ca56168a903231f0c3379"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V4-09",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Disable sets per active frame: validations whose field is Present or NotVisible and inside the schedule are grouped by set; a set is enabled only when every one passes (statuses start unset, so it starts blocked unless they have no validators); with no validations or sets every Apty disable is removed.",
+      "decidedBy": "P",
+      "group": "Validators",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/services/validations.service.ts",
+          "from": 366,
+          "to": 395,
+          "what": "disableElements",
+          "sha256": "a0446fc4c0c2732ff5cd79fdf5f9bab85bdc2fff2f81d634aa51a15513029b8d"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/disable-element-set.helpers.ts",
+          "from": 46,
+          "to": 56,
+          "what": "getReqValidationsSetMap",
+          "sha256": "65a4ee7183aeeb0b7e76f4ee5a9b9d18818adfe20c3413a5c61a2c0286648755"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/validations/validations.selectors.ts",
+          "from": 57,
+          "to": 78,
+          "what": "selectValidationsForDisableSets",
+          "sha256": "78fe1388a4e205ab6e4fecd1384dbe2b50bd1785689cf9617699ee133f06901b"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "V4-10",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "When a set's validations pass, the player removes `disabled` from its elements even if the host app set it; an element not found is skipped.",
+      "decidedBy": "P",
+      "group": "Validators",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/disable-element-set.helpers.ts",
+          "from": 19,
+          "to": 44,
+          "what": "disableElementsInSet",
+          "sha256": "b5220448c61c821a367b1b6982c7d6245a2cee1596789c9040b03d0b6b75484f"
+        }
+      ],
+      "note": ""
     }
   ]
 }

@@ -22,7 +22,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P1c layout | `1131796` | E2E `runAxe` finishes CSS transitions instead of waiting on them; `panel-layout` no longer hangs (step 1) |
 | P1c D-08/D-10 | `5dfd894` | D-08: the F4-74 "?" row says a framed step's custom-script condition runs in the top page only; D-10 stays partial, with the reason (step 3) |
 | P1c partials | `4d8f893` | The 4.x local-midnight stamp tested with explicit zones; WNV-07 and the MCP bridge's regex worker recorded (step 4) |
-| P1c drift | the commit after the partials | Drift against the Apty branches' heads: the release branch matches every pin; `development` changes one rule (W5-51), recorded (step 5); 5.x smoke not run (step 6) |
+| P1c drift | `9f105ec` | Drift against the Apty branches' heads: the release branch matches every pin; `development` changes one rule (W5-51), recorded (step 5); 5.x smoke not run (step 6) |
+| P2 inventory | the commit after the drift | Phase 2 condition list: 50 new conditions (5.x 28, 4.x 22) with hashed citations at the pins, and 11 Phase 1 conditions reused, under `phases["2"]` (step 1) |
 
 ## 2. Test output
 
@@ -378,6 +379,51 @@ The pins are not moved: the release branch matches all of them, and the
 Not run. The owner has not published synthetic test items on the KB
 tenant (§5 Q3: no tenants yet), and `smoke-real-tenant.mjs` needs them.
 
+### Phase 2 step 1: the inventory
+
+Read at the pins (5.x `3f3adba`, 4.x `bbb4cbc`): the 5.x list paths in
+`cdn.service.ts`, the tool-items mappers and contracts schemas, the
+tool-items content script (Tooltip, Launcher, Validation, element
+identification), `element-visibility.service.ts`,
+`use-validators-executor.controller.ts` and the player's validation and
+launcher services; the 4.x tooltips, launchers and validations selectors,
+components and effects, `publishing.helpers.ts`, `badges.helper.ts`,
+`element-helpers.ts`, `disable-element-set.helpers.ts` and
+`services/validations.service.ts`. Every range was printed and checked
+line by line before hashing; `check-apty-coverage.mjs --pinned --phase 2`
+and `--phase 1` both pass (268 conditions; the five "newer" ranges are
+the Phase 1 ones verified on `a2d73e67`).
+
+`phases["2"]` lists 61 conditions:
+
+- 5.x, new: TI5-01; T5-01…07; L5-01…06; V5-01…13.
+- 4.x, new: T4-01…06; L4-01…06; V4-01…10; D-12.
+- Reused from Phase 1: W5-16 (the list path validates a launcher's
+  workflow), W5-43 and W5-44 (the same element finder and frame filter
+  the tool items use), P5-01 (popup target), R4-01 / R4-02 (frames),
+  D-14 (smart canvas), F4-26, F4-64 (launchers hide with the widget),
+  F4-65 (frame checks need the widget shown), F4-76 (launcher's stale
+  step).
+
+What the list missed, added with new IDs:
+
+| ID | Finding | Evidence |
+|---|---|---|
+| TI5-01 | No application `display` means no tooltips, launchers or validations at all; no default theme or locale throws the load | `tool-items-ipc.service.ts:117-141,154-159@3f3adba` |
+| V5-09 | The 5.x form of D-12: an invalid regex throws outside any try, so the validation stays invalid and its group stays disabled | `use-validators-executor.controller.ts:93-122@3f3adba` |
+| V5-10 | A validation on an element that is not a field never runs, so it stays invalid and blocks its group | `use-validators-executor.controller.ts:14-25,69-72@3f3adba` |
+| V5-11 | A field that leaves the page stops gating; one never found never reports and never blocks (4.x differs: V4-09) | `validation.service.ts:51-65@3f3adba` |
+| V5-12 | Disable groups come from their own file; a validation's inline group only when the file lacks that id | `cdn.service.ts:757-776@3f3adba` |
+| V5-13 | When 5.x checks run: change, blur, input after 300 ms, every render; an unchanged value is skipped; an unknown validator type passes | `use-validators-executor.controller.ts:34-36,78-83,165-189@3f3adba` |
+| V4-08 | 4.x validator semantics: an empty value fails every validator but custom, so a length minimum of 0 still fails | `element-helpers.ts:245-292@bbb4cbc` |
+| V4-09 | 4.x disable sets: Present or NotVisible fields count; statuses start unset, so a set starts blocked | `validations.service.ts:366-395@bbb4cbc` |
+| V4-10 | A passing set removes `disabled` even when the host app set it | `disable-element-set.helpers.ts:19-44@bbb4cbc` |
+
+IDs the prompt names but se-flow-coverage did not define are defined
+here: T5-03 (audience), L5-01 (audience), L5-04 (launch action), L5-05
+(element), L5-06 (type and action schema), V5-01 (locale), V5-02
+(audience), V5-03 (element).
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -393,6 +439,21 @@ PHASE-1-COMPLETION §5) stand.
   (`window.var.js:89-92@bbb4cbc`), so a reply does come and the resolver
   does not wait on it. Not changed: D-01 is not one of the Q5 rows, and
   dropping those two cases changes asserted statuses (owner question).
+
+- se-flow-coverage §4 cites three 5.x lines that differ at the pin:
+  T5-02 `tooltip.mapper.ts:44-52` is `:20-28`; L5-03
+  `launcher.mapper.ts:107-117` is `:18-28` (the default-locale label
+  check at `launcher.schema.ts:101-123` is create-only, not read); T5-07
+  `tooltip.mapper.ts:74-87` is `:50-63`. The manifest has the lines at
+  the pin.
+- T4-03: a 4.x tooltip needs its element **Present**; NotVisible, which
+  counts as found for flow steps (F4-32), is not enough
+  (`tooltips.selectors.ts:28@bbb4cbc`).
+- V4-01: a 4.x validation's empty time zone defaults to `Local`
+  (`badges.helper.ts:189@bbb4cbc`), so unlike T4-01 and launchers it is
+  not hidden.
+- V4-05: 4.x validation segments match `badgeId`, not `id`
+  (`validations.selectors.ts:37@bbb4cbc`).
 
 ## 6. Test changes
 
@@ -447,21 +508,27 @@ Phases 2 and 3 are added as their inventories land.
 | SCR-03/5x | Partial: ✗ (Question 5) | `await` ✗ (verified); a returned Promise a candidate (Q5) |
 | SCR-14/4x | Partial: ✗ (Question 5) | Non-object → `{}` ✗ (verified); a page object a candidate (Q5) |
 
-## Hand-off (2026-12-04, after Phase 1-close)
+Phase 2 (inventory only; rules come with the check groups, step 3): the
+61 conditions of `phases["2"]` (§3, Phase 2 step 1). The 50 new ones
+have no rule yet; the 11 reused keep their Phase 1 rules.
 
-**Phase 1-close is done** except what needs the owner: the D-01 question
-(§5), the MCP bridge's regex worker (an `offscreen` permission, §3 step
-4), and W5-51 once a release contains `bc82576a` (§3 step 5). 5.x smoke
-is not run (no test items).
+## Hand-off (2026-12-04, Phase 2 under way)
 
-**Exact next step:** Phase 2, step 1: the inventory alone, first commit.
-Build the Phase 2 condition list from se-flow-coverage §4 "Other content
-types" (T5-04…07, V5-04…08, P5-01) and §5 (T4-01…06, L4-01/04/06,
-V4-01…07, R4-01/02), plus T5-01…03, L5-01…06, V5-01…03 where §4 names
-them, AUDIT-CORRECTIONS §D, D-12, D-14, F4-26 and F4-76's launcher part,
-and the SEL-* element rows. Then read the player at the pins (5.x
-`libs/client/tool-items-schema` mappers, `tool-items/{tooltip,launcher,
-validation}`, `element-visibility.service.ts`; 4.x
-`components/**/{tooltips,launchers,validations}` selectors and effects),
-add what the list missed with new IDs and citations, and add them all to
-`coverage-manifest.json` under `phases["2"]`.
+**Done:** Phase 1-close (pushed, `9f105ec`); Phase 2 step 1, the
+inventory (§3), committed alone.
+
+**Owner items, unchanged:** D-01 (§5), the MCP `offscreen` permission
+(§3 step 4), W5-51 once a release contains `bc82576a` (§3 step 5); 5.x
+smoke not run (no test items).
+
+**Exact next step:** Phase 2, step 2: schema mirrors in agent-core
+`apty/schema-mirror` (`v5.ts`, `v4.ts`, `docs/development/schema-mirror-parity.md`)
+for `tooltip.json`, `launcher.json`, `validation.json`,
+`validation-disable-element.json` (5.x) and the 4.x tooltip, launcher,
+validation and `smart-canvas-templates.json` shapes, from the response
+schemas the inventory cites (`contracts/src/dap/{tooltip,launcher,validation,validation-disable-element}`).
+The read schemas are lenient where the create schemas are strict (a
+launcher's unknown type reads as ICON; create-only refinements do not
+apply on read), so mirror the response schemas only. Then step 3, the
+check groups TP5/LN5/VD5/TP4/LN4/VD4 on `check-group.ts`, each condition
+in §3's table getting a rule ID in the manifest.
