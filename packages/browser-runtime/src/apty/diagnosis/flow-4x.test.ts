@@ -879,6 +879,43 @@ describe("4.x flow groups: launch and steps (WP9)", () => {
     ).toBeUndefined();
   });
 
+  it("D-08: a decision's custom script inside a frame is said to run in the top page only, never decided", () => {
+    const reason = (step: Rec, rules?: Rec[]) =>
+      row(
+        run("Create a lead", ["S-STEP"], (f) => {
+          f["flow-18515.json"] = STEPS([{ isDecisionPoint: true, ...step }]);
+          if (rules) f["rules.json"] = rules;
+        }),
+        "FL4-F4-74",
+      );
+    const legacy = (type: number, frames: unknown[]) => ({
+      frames,
+      decisionPoint: {
+        conditions: [{ type, script: "return true" }],
+        actions: [{}],
+      },
+    });
+    const TOP_ONLY =
+      /runs in the top page only, and this step is inside a frame/;
+    const framed = reason(legacy(3, [{ id: 4 }]));
+    expect(framed?.status).toBe("unknown");
+    expect(framed?.reason).toMatch(TOP_ONLY);
+    expect(framed?.reason).toMatch(/goes to the next step\.$/);
+    expect(reason(legacy(3, []))?.reason).not.toMatch(TOP_ONLY);
+    expect(reason(legacy(0, [{ id: 4 }]))?.reason).not.toMatch(TOP_ONLY);
+    const ruled = (pool: Rec | null) =>
+      reason(
+        {
+          frames: [{ id: 4 }],
+          attachedRule: { id: 88 },
+          decisionPoint: { actions: [{}] },
+        },
+        [{ id: 88, ruleContextPool: { customScriptPool: pool } }],
+      )?.reason;
+    expect(ruled({ a: { script: "return true" } })).toMatch(TOP_ONLY);
+    expect(ruled(null)).not.toMatch(TOP_ONLY);
+  });
+
   it("A-3/A-4 (4.x): a decision point's rule names its inputs", () => {
     const out = run(
       "Create a lead",

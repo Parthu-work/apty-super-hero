@@ -1144,6 +1144,32 @@ function autopilotFinding(ctx: Ctx, steps: Rec[]): Finding | undefined {
   };
 }
 
+/** Studio's `DecisionConditionType.CustomScript` (editor-ui api-models.types.ts:401-406@bbb4cbc). */
+const CUSTOM_SCRIPT_CONDITION = 3;
+
+/**
+ * D-08: both 4.x decision engines run a custom-script condition only in the
+ * top page (play-flow.service.ts:466-476, rules-context-builder.service.ts:
+ * 179-182@bbb4cbc), wherever the step is. Whether that matters depends on
+ * what the script reads, so it is said, never decided.
+ */
+function scriptInTopPageOnly(
+  step: Rec,
+  rule: Rec | undefined,
+  ruled: boolean,
+): boolean {
+  if (!Array.isArray(step.frames) || step.frames.length === 0) return false;
+  if (ruled) {
+    const pool = isRec(rule?.ruleContextPool)
+      ? rule.ruleContextPool.customScriptPool
+      : undefined;
+    return isRec(pool) && Object.keys(pool).length > 0;
+  }
+  return records((step.decisionPoint as Rec | undefined)?.conditions).some(
+    (condition) => Number(condition.type) === CUSTOM_SCRIPT_CONDITION,
+  );
+}
+
 /** Step rows (F4-29…F4-85, the frames rows). */
 function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
   const out: Finding[] = [];
@@ -1398,11 +1424,18 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
           ruleId != null
             ? Number((step.decisionPoint as Rec | undefined)?.timeOut) || 2
             : 2;
+        const topOnly = scriptInTopPageOnly(
+          step,
+          known?.find((r) => String(r.id) === String(ruleId)),
+          ruleId != null,
+        )
+          ? " Its custom-script condition runs in the top page only, and this step is inside a frame: a script that reads the frame's page reads the top page instead."
+          : "";
         out.push({
           ...st("F4-74", sid),
           label: `${label(i)}: decision rule decided by the player`,
           status: "unknown",
-          reason: `${ruleId != null ? `The player's rule engine decides rule ${String(ruleId)}.${inputs ?? ""}` : "The player's legacy decision conditions decide the branch."} If no branch matches within ${wait} s, the flow goes to the next step.`,
+          reason: `${ruleId != null ? `The player's rule engine decides rule ${String(ruleId)}.${inputs ?? ""}` : "The player's legacy decision conditions decide the branch."}${topOnly} If no branch matches within ${wait} s, the flow goes to the next step.`,
         });
       }
       const timeout =

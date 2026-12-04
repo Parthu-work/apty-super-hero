@@ -19,7 +19,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P1c Q5 | `e5e33ca` | Inferred → candidate in one place (agent-core `apty/coverage/inferred.ts`); D-03, D-18, D-22, SCR-03/5x and SCR-14/4x are candidates (owner Q5) |
 | P1c Q6 | `e6aee97` | `dapty-check` E2E: the follow-up asks what the card means, so it reaches the model; the routing is unchanged (owner Q6) |
 | P1c perf | `7a288fd` | KB index build in the panel: median 348 → 225 ms against the 300 ms budget, with identical results (step 1, `perf-budgets`) |
-| P1c layout | the commit after `7a288fd` | E2E `runAxe` finishes CSS transitions instead of waiting on them; `panel-layout` no longer hangs (step 1) |
+| P1c layout | `1131796` | E2E `runAxe` finishes CSS transitions instead of waiting on them; `panel-layout` no longer hangs (step 1) |
+| P1c D-08/D-10 | the commit after the full E2E run | D-08: the F4-74 "?" row says a framed step's custom-script condition runs in the top page only; D-10 stays partial, with the reason (step 3) |
 
 ## 2. Test output
 
@@ -219,6 +220,48 @@ Fail-then-pass: `panel-layout` times out on `7a288fd` (6 of 17 run, file
 timeout at 600 s) and passes 17/17 in 40 s with the fix. `runAxe` is used
 by every E2E file: the full run below covers them.
 
+### Phase 1-close step 3: D-08 and D-10
+
+**D-08 (4.x decision points), closed as a sentence on a "?" row.** The
+Phase 1 citation named `rules-context-builder.service.ts:183-217` without
+its folder; that file name exists in Studio (`editor-extension`) and in
+the player. In the player both engines run a custom-script condition in
+the top page only: the legacy conditions
+(`player3.0/src/services/play-flow.service.ts:466-476@bbb4cbc`, a
+CustomScript condition is kept only `isTopFrame()`, the others only in
+their element's frame) and the rule engine
+(`player3.0/src/services/rules-context-builder.service.ts:179-182@bbb4cbc`,
+`customScriptPool` only when `window.top === windowObject`). The condition
+is still evaluated, by the top page's player, so nothing is decided: what
+it changes depends on what the script reads, and the Agent runs no
+script. The F4-74 "decided by the player" row now adds, for a step inside
+a frame (`step.frames`) whose decision has a custom-script condition
+(legacy `type` 3, Studio's `DecisionConditionType.CustomScript`,
+`editor-ui/src/app/types/api-models.types.ts:401-406@bbb4cbc`; or a rule
+with a `customScriptPool`): "Its custom-script condition runs in the top
+page only, and this step is inside a frame: a script that reads the
+frame's page reads the top page instead." The status stays "?"
+(`unknown`), and the wait sentence stays last (SCR-21/4x).
+
+Fail-then-pass: `flow-4x.test.ts` "D-08: a decision's custom script inside
+a frame…" fails on the old source (no sentence) and passes with it; the
+F4-74, A-3/A-4 and SCR-21/4x tests are unchanged and pass.
+
+**D-10 (`custom-js.js`), stays partial, with the reason.** Its verified
+part (custom-js runs in Sval in the content script, so page globals are
+undefined in Extension mode) is SCR-06/4x. The two parts that are not
+rows cannot be:
+- "Once per frame": the Agent never runs the script, so how often it runs
+  changes nothing the Agent decides.
+- The SSO token probe: with widget SSO on and a stored token, the player
+  requests `custom-js.js` under application 1 and environment 1
+  (`player3.0/src/api/backend.ts:634-638@bbb4cbc`, not the tenant's own
+  path) with its SSO token, and only a 401 clears the token and starts the
+  login again (`player3.0/src/shared/helpers/sso.helpers.ts:119-128@bbb4cbc`).
+  The Agent does not read that path and sends no credentials (§3), so the
+  probe's answer is never visible to it. The D-26 row already says, for an
+  SSO-gated tenant, that the Agent's 401 may be its missing token.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -249,6 +292,10 @@ PHASE-1-COMPLETION §5) stand.
 
 ## 7. Partial, and why
 
+- D-08 / D-10 (PHASE-1-REVIEW §9 partials): D-08 **closed** as a
+  sentence on the F4-74 "?" row; D-10 **stays partial**, for the reason in
+  §3 (the probe's path and token are never the Agent's).
+
 - PHASE-1-REVIEW §7 Block E (§9): the five conditions whose inferred
   part was ✗ (D-03, D-18, D-22, SCR-03/5x, SCR-14/4x): **closed** by Q5.
 
@@ -269,6 +316,8 @@ Phases 2 and 3 are added as their inventories land.
 |---|---|---|
 | W5-43 (ST5-07, ST5-08) | Partial: ST5-08 not reached in the browser | ST5-07 ✓; ST5-08 decided in the browser for a constant token function (Q2) |
 | SEL-14 (screen gate) | "?" in the browser | Decided for a constant token function (Q2) |
+| D-08 | Partial: top-frame scripts not a row | F4-74 "?" says a framed step's custom script runs in the top page only (step 3) |
+| D-10 | Partial: once per frame, SSO probe not rows | Stays partial: the probe's path and token are never the Agent's (step 3) |
 | D-03 | Partial: ✗ (Question 5) | Candidate (Q5) |
 | D-18 | Partial: ✗ (Question 5) | Candidate (Q5) |
 | D-22 | Partial: ✗ (Question 5) | Candidate; allowed ✓, unread "?" (Q5) |
