@@ -88,6 +88,17 @@ function apiCallProblems(
   return out;
 }
 
+const SEGMENT_KEYS_EMPTY =
+  "the segments' keys and Custom user IDs read nothing";
+
+/**
+ * 4.x Extension mode: a segment script that throws or whose result
+ * `postMessage` refuses runs again as the inline copy, and where that is
+ * missing the reply is `{}` (apty-assist `player3.0/window.var.js:33-53@bbb4cbc`).
+ */
+const SEGMENT_FALLBACK = (what: string): string =>
+  `${what}, so the player runs the inline copy of it instead; where the page blocks inline scripts, the segments see an empty object and ${SEGMENT_KEYS_EMPTY}.`;
+
 /** The checks for one script, worst first; one ✓ row when nothing is wrong. */
 export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
   const subject = `${entry.owner} → ${entry.field}`;
@@ -145,7 +156,11 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
         return [
           fail(
             "SCR-03",
-            "the script uses await, but the player runs it as a plain function, so it does not run at all.",
+            entry.kind === "segment" && entry.sentToPlayer
+              ? SEGMENT_FALLBACK(
+                  "the script uses await, so it does not run as a plain function",
+                )
+              : "the script uses await, but the player runs it as a plain function, so it does not run at all.",
             "Remove await and return the result directly.",
             [`line ${parsed.line}, column ${parsed.column}`],
           ),
@@ -180,7 +195,11 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
     const promise = fail(
       "SCR-03",
       entry.kind === "segment"
-        ? "the script returns a Promise, so the player gets no reply."
+        ? entry.sentToPlayer
+          ? SEGMENT_FALLBACK(
+              "the script returns a Promise, which the player cannot send",
+            )
+          : "the script returns a Promise, so the player gets no segment data."
         : entry.result === "boolean"
           ? "the script returns a Promise, which the player reads as always true."
           : entry.result === "element"
@@ -246,14 +265,21 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
       const verdict = fail(
         "SCR-14",
         bad === "function"
-          ? "the script returns a function, which the player replaces with an empty object, so no segment data arrives."
+          ? `the script returns a function, which the player replaces with an empty object, so no segment data arrives: ${SEGMENT_KEYS_EMPTY}.`
           : bad === "dom"
-            ? "the script returns a page object, which likely cannot be sent to the player, so it gets no reply."
-            : "the script returns a plain value, not an object of segment data.",
+            ? "the script returns a page object, which cannot be sent to the player: with the inline copy of the script on the page both posts fail and no reply comes, so the widget may wait for good (D-01); otherwise the segments see an empty object."
+            : bad === "null"
+              ? "the script returns null, which the player passes on instead of an object of segment data, so no segment key has a value."
+              : `the script returns a plain value, which the player replaces with an empty object, so no segment data arrives: ${SEGMENT_KEYS_EMPTY}.`,
         "Return a plain object of segment data, such as { role: 'sales' }.",
       );
-      // A non-object becoming {} is verified; a non-cloneable result giving no reply is inferred (SCR-14/4x).
-      out.push(bad === "dom" ? { ...verdict, inferred: true } : verdict);
+      // A non-object becoming {} is verified (window.var.js:89-92@bbb4cbc); a
+      // non-cloneable result giving no reply, and what null does next, are inferred (SCR-14/4x).
+      out.push(
+        bad === "dom" || bad === "null"
+          ? { ...verdict, inferred: true }
+          : verdict,
+      );
     }
   }
   if (entry.mergedAsRecord) {

@@ -36,6 +36,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P2 wording, Ask Dapty, copy | `74808c9` | Routing for a validation that does not run or hold its button and a button that does nothing, the union for several kinds; Ask Dapty (and so the KB-cards gate) for every case symptom, the item's kind in the question; the en and zh card title for validations (step 4) |
 | P2 E2E matrix | `643c47f` | `se-flow-phase2-5x` (9) and `se-flow-phase2-4x` (8): a case per symptom and version, one per decided cause family, the union, A-10 for an item, IDs given against found, a bare how-to, Re-check flipping a row (step 5) |
 | Checkpoint 2 | the commit after the E2E matrix | `audit:apty-coverage` checks phases 1 and 2 (`--phase 1,2`); the uncited files under the Phase 2 directories read; the hand-test script (step 6) |
+| FINISH-ALL start | `024eafd` | `FINISH-ALL.md` (the prompt, verbatim) and its index line |
+| Step 0 D-01 | the commit after the start | The 4.x segment-js rows say what `window.var.js` does: a CSP block, a function or a plain value give the segments `{}` (keys and Custom user IDs read nothing); D-01 is a possible reason only where no reply comes (no `window.var.js`, or a non-cloneable result with the inline copy present, inferred) |
 
 ## 2. Test output
 
@@ -778,6 +780,43 @@ checklist rows; "result" is the case's answer.
 | 11 | 4.x | A form; the validation's regex saved invalid | `the 'Email field check' validation is not firing` | The D-12 row "status never updates" ✗; fix, publish, Re-check: it flips |
 | 12 | either | Any | `How do I add a tooltip?` | A how-to: no content read, no checklist |
 
+### FINISH-ALL Step 0: D-01
+
+Read at the pin (apty-assist `bbb4cbc`): `player3.0/window.var.js:15-53`
+answers `EXECUTE_ADVANCED_JS`. `executeScript` (lines 89-92) turns a
+non-object result into `{}`. A script that throws (a CSP that blocks
+`unsafe-eval` makes `new Function` throw; a top-level `await` is a syntax
+error there) or a result `postMessage` refuses (a Promise) falls into the
+`catch`, which runs the inline copy `executeAptySegmentationScript`; the
+player adds that copy whenever segment-js is not empty
+(`react.element.helper.ts:26-37`, `index.tsx:346`). Where the copy is
+missing (the page blocks inline scripts), the reference throws, the inner
+`catch` sets `{}`, and `finally` posts it (lines 40-53). The reply sets
+the custom data and `segmentJSExecuted` (`advanced-js.effects.ts:20-25`),
+so the resolver is not held. No reply comes only when `window.var.js` is
+not on the page, or when a non-cloneable result (a DOM object) fails the
+`try` post and, with the inline copy present, the `finally` post too
+(inferred, SCR-14/4x). Nothing throws before the first post.
+
+What changed:
+
+| Where | Was | Now |
+|---|---|---|
+| `segment-js-freeze-4x.ts` LD4-SCR-13 | ✗ "waits for segment-js forever" for a CSP block, an async script, a function, a plain value or a DOM object | Always "?" (candidate). D-01 is listed as a possible reason only for no `window.var.js` (with no segment active the player waits for good) or a page object (inferred). A CSP block, a function, a plain value or an async script add "segment-js.js does not hold the widget back: …, so the segments' keys and Custom user IDs (D-38) read nothing" |
+| `verdicts.ts` SCR-14 (4.x segment) | function: empty object; DOM: "likely cannot be sent … no reply"; plain value: "not an object of segment data" | function and plain value: replaced with an empty object, keys and Custom user IDs read nothing; DOM: no reply only with the inline copy present, else `{}` (candidate); `null`: passed on as is (candidate) |
+| `verdicts.ts` SCR-03 (4.x segment, Extension mode) | "returns a Promise, so the player gets no reply"; `await`: "does not run at all" | The player runs the inline copy instead; where the page blocks inline scripts the segments see an empty object |
+
+The owner's 2026-11-29 confirmation of the CSP freeze (the E2E's old
+header) is superseded by the 2026-12-04 answer "follow the evidence";
+the manifest's SCR-13/4x text already said a CSP-blocked script replies
+`{}`.
+
+Fail-then-pass: with the two source files reverted and the new tests
+kept, `segment-js-freeze-4x.test.ts` has 5 failing, `load-4x.test.ts` 1
+and `scripts.test.ts` 1; with the change, 10/10, 17/17 and 30/30
+(browser-runtime diagnosis 1112/1112, agent-core scripts 52/52). E2E
+`segment-js-freeze`: 0 of 2 against the old build, 2/2 with the change.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -786,13 +825,10 @@ PHASE-1-COMPLETION §5) stand.
 
 ## 5. Facts found changed
 
-- D-01 / SCR-13/4x (`segment-js-freeze-4x.ts` `segmentJsResultProblem`):
-  the freeze is confirmed when segment-js returns a function or a plain
-  value, as "cannot be sent to the player". The manifest's verified part
-  of SCR-14/4x says a non-object result becomes `{}`
-  (`window.var.js:89-92@bbb4cbc`), so a reply does come and the resolver
-  does not wait on it. Not changed: D-01 is not one of the Q5 rows, and
-  dropping those two cases changes asserted statuses (owner question).
+- D-01 / SCR-13/4x: **closed** (FINISH-ALL Step 0, §3). A CSP block, an
+  async script, a function or a plain value all get a reply from
+  `window.var.js` (`{}` or the inline copy's result), so none freezes the
+  player; D-01 is a possible reason only where no reply comes.
 
 - se-flow-coverage §4 cites three 5.x lines that differ at the pin:
   T5-02 `tooltip.mapper.ts:44-52` is `:20-28`; L5-03
@@ -823,6 +859,11 @@ PHASE-1-COMPLETION §5) stand.
 | `browser-runtime` `responder.test.ts` ("asks no intake for a bare how-to, a non-workflow check or Ask Dapty") | **Changed (prompt Phase 2 step 4, the enabled set grows per phase):** the not-enabled example is an announcement (Phase 3), which still asks no intake; the tooltip message (was the example) now takes the intake with S-TOOLTIP, asserted. The how-to, logs and Ask Dapty assertions are unchanged |
 | `browser-runtime` `ask-dapty/case.test.ts` ("is for the workflow symptoms only in Phase 1") | **Renamed (prompt Phase 2 step 4):** "is for the case symptoms…". Its three assertions are unchanged; added: S-TOOLTIP and S-VALIDATION ask, S-ANNOUNCE does not |
 | `tooling/e2e/se-flow-5x.e2e.test.mjs` ("SCR-07/5x, SCR-15/5x…") | **Migrated (owner Q1, 2026-12-04, approved):** the broken `domConfig` function moved from `screenTokenFunction` to `partialSelectorsFunction`, so the expected text names that field. The loader redacts every key holding "token", so the old case passed only on `<REDACTED>`. Added: a second function holding an email, which Standard redaction cuts, must be a "?" row in the not-checked list, and the email must not show |
+| `browser-runtime` `segment-js-freeze-4x.test.ts` (the two "confirmed cause" tests, "SCR-14 reads the result's shape") | **Migrated (owner D-01, 2026-12-04, approved):** a CSP block, a function, a plain value and an async script are "?" with the empty-object or inline-copy reason, never ✗ (were ✗); D-01 stays a reason for no `window.var.js` and a page object. `segmentJsResultProblem` became `segmentJsReply` (kind `empty`, `fallback`, `none`). The candidate, isolation, C-8, SSO and no-row tests are unchanged |
+| `browser-runtime` `load-4x.test.ts` ("D-01 / SCR-13: confirmed once segment-js.js is read and the page CSP blocks it") | **Migrated (owner D-01):** the row is "?" and not an issue (was ✗ and an issue); added: its reason names no `window.var.js` as the D-01 reason. The empty-file case is unchanged |
+| `agent-core` `scripts.test.ts` ("marks only the inferred part…") | **Migrated (owner D-01):** the 4.x segment DOM summary names the inline copy (was "likely cannot be sent"); the function summary adds the empty keys. Added: a plain value is `{}` and not inferred; a Promise and `await` name the inline copy |
+| `tooling/e2e/segment-js-freeze.e2e.test.mjs` ("confirms the freeze from the CSP…") | **Migrated (owner D-01):** the case shows "segment-js.js does not hold the widget back: the page's CSP blocks …, the player gets an empty object" (was "it never will"); added: no "never will" text. The read-never-run, SCR-12, no-script-text and no-model-request assertions are unchanged |
+
 
 ## 7. Partial, and why
 

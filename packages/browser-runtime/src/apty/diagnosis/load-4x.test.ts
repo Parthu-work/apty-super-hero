@@ -104,7 +104,7 @@ describe("4.x Load and Widget groups (WP9)", () => {
     expect(at({})).toBeUndefined();
   });
 
-  it("D-01 / SCR-13: confirmed once segment-js.js is read and the page CSP blocks it", () => {
+  it("D-01 / SCR-13: a read segment-js.js under a CSP that blocks it is no freeze (window.var.js replies {})", () => {
     const frozen = run(
       undefined,
       {
@@ -118,8 +118,11 @@ describe("4.x Load and Widget groups (WP9)", () => {
       ["S-WIDGET"],
       [{ name: "segment-js.js", status: "ok", text: "window.__ran = true;" }],
     );
-    expect(row(frozen, "LD4-SCR-13")?.status).toBe("fail");
-    expect(issues(frozen)).toContain("LD4-SCR-13");
+    expect(row(frozen, "LD4-SCR-13")?.status).toBe("unknown");
+    expect(issues(frozen)).not.toContain("LD4-SCR-13");
+    expect(row(frozen, "LD4-SCR-13")?.reason).toMatch(
+      /window\.var\.js is not on the page[^.]*\(D-01\)/,
+    );
     const empty = run(
       undefined,
       {

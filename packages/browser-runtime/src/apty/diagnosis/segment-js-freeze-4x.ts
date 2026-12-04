@@ -6,14 +6,22 @@
  * `segments.effects.ts:58-71`, `advanced-js.effects.ts:20-26`). No reply
  * means nothing renders.
  *
+ * `window.var.js` answers almost every script (`player3.0/window.var.js:22-53,89-92@bbb4cbc`):
+ * a non-object result becomes `{}`; a script that throws (a CSP block, a
+ * top-level `await`) or a result `postMessage` refuses (a Promise) falls
+ * back to the inline copy `CREATE_SEGMENT_SCRIPT` added
+ * (`react.element.helper.ts:26-37`), and where that is missing too the
+ * reply is `{}`. So those scripts do not freeze the player; the segments
+ * see an empty object and their keys and Custom user IDs (D-38) read
+ * nothing. No reply comes only when `window.var.js` is not on the page, or
+ * when a result that cannot be cloned (a DOM object) fails both posts with
+ * the inline copy present (inferred, SCR-14/4x).
+ *
  * "Matched application, not injected, no widget element" fits other causes
  * too: the Client is not on the page (C-8), a 4.x isolation build, a failed
  * SSO login (none inject `window.var.js`, AUDIT-CORRECTIONS A12), or a
- * player still starting. So the freeze is a confirmed cause only when
- * `segment-js.js` is published non-empty for the environment AND either the
- * page CSP blocks `unsafe-eval` and inline scripts (SCR-12) or the script's
- * result cannot reach the player (SCR-14). Otherwise it is "?" listing the
- * possible reasons. Nothing here runs the customer's script.
+ * player still starting. So the row is always "?" listing the possible
+ * reasons. Nothing here runs the customer's script.
  */
 import type { Finding } from "./check-group.js";
 
@@ -36,24 +44,42 @@ export interface SegmentJsFreezeInput {
   cspBlocksEval?: boolean;
 }
 
+/** What `window.var.js` sends back for a script, read from its source alone. */
+export interface SegmentJsReply {
+  /** `empty`: the segments see `{}`; `fallback`: the inline copy runs instead; `none`: no reply (inferred). */
+  kind: "empty" | "fallback" | "none";
+  why: string;
+}
+
 /**
- * SCR-14 (and SCR-03 for segment-js): a result that cannot be posted to the
- * player, evident from the source alone: an async script (the player gets a
- * Promise), or a DOM node, a function or a non-object returned.
+ * SCR-14 and SCR-03 for segment-js, as `window.var.js` handles each result
+ * (`player3.0/window.var.js:22-53,89-92@bbb4cbc`).
  * @internal
  */
-export function segmentJsResultProblem(source: string): string | undefined {
-  if (/\basync\b|\bawait\b/.test(source)) {
-    return "it is async, so the player gets a Promise and no reply";
-  }
+export function segmentJsReply(source: string): SegmentJsReply | undefined {
   if (/\breturn\s+(?:document\b|window\b|\w+\.querySelector)/.test(source)) {
-    return "it returns a DOM object, which cannot be sent to the player";
+    return {
+      kind: "none",
+      why: "returns a page object, which cannot be sent to the player; with the inline copy on the page both posts fail and no reply comes (inferred)",
+    };
+  }
+  if (/\basync\b|\bawait\b/.test(source)) {
+    return {
+      kind: "fallback",
+      why: "is async, so the player runs the inline copy of the script instead; where the page blocks inline scripts the segments see an empty object",
+    };
   }
   if (/\breturn\s+(?:\([^)]*\)\s*=>|function\b|\w+\s*=>)/.test(source)) {
-    return "it returns a function, which cannot be sent to the player";
+    return {
+      kind: "empty",
+      why: "returns a function, which the player replaces with an empty object",
+    };
   }
   if (/\breturn\s+(?:["'`]|\d|true\b|false\b)/.test(source)) {
-    return "it returns a plain value, not an object of segment data";
+    return {
+      kind: "empty",
+      why: "returns a plain value, which the player replaces with an empty object",
+    };
   }
   return undefined;
 }
@@ -65,39 +91,22 @@ export function segmentJsFreezeFinding(
   if (input.playerRoot !== "none") return undefined;
   const source =
     input.segmentJs.status === "ok" ? input.segmentJs.source.trim() : "";
-  const problem = source ? segmentJsResultProblem(source) : undefined;
-  const confirmed =
-    source !== "" &&
-    (input.cspBlocksEval === true || problem !== undefined) &&
-    input.clientFound !== false &&
-    !input.ssoGated;
-  if (confirmed) {
-    const why =
-      input.cspBlocksEval === true
-        ? "the page's CSP blocks unsafe-eval and inline scripts, so segment-js.js cannot run"
-        : `segment-js.js ${problem}`;
-    return {
-      ruleId: "LD4-SCR-13",
-      condition: "D-01",
-      group: "Load",
-      label: "The player waits for segment-js forever: nothing renders",
-      status: "fail",
-      reason: `The 4.x player shows nothing until segment-js.js replies, and it never will: ${why}. This blocks every flow and the widget.`,
-      fix:
-        input.cspBlocksEval === true
-          ? "Allow the Client's script in the page CSP (unsafe-eval, or inline scripts for the fallback), or remove segment-js.js and publish."
-          : "Make segment-js.js synchronous and return a plain object of segment data, publish and reload.",
-      evidence: [
-        "<letznav-app-player>: absent",
-        `window.var.js: ${input.windowVarJs ? "loaded" : "not loaded"}`,
-        "segment-js.js: published, not empty",
-        ...(input.cspBlocksEval === true
-          ? ["page CSP: no unsafe-eval, no inline scripts"]
-          : [`segment-js.js: ${problem}`]),
-      ],
-      subject: "segment-js.js",
-    };
-  }
+  const reply = source ? segmentJsReply(source) : undefined;
+  const blocked = source !== "" && input.cspBlocksEval === true;
+  const freeze = !input.windowVarJs
+    ? "window.var.js is not on the page, so nothing answers segment-js and, with no segment active, the player waits for good (D-01)"
+    : reply?.kind === "none" && !blocked
+      ? `segment-js.js ${reply.why} (D-01)`
+      : input.segmentJs.status === "unread"
+        ? "segment-js.js returns something that cannot be sent to the player (D-01; the file was not read)"
+        : "";
+  const empty = !input.windowVarJs
+    ? ""
+    : blocked
+      ? "the page's CSP blocks unsafe-eval and inline scripts, so segment-js.js cannot run and the player gets an empty object"
+      : reply && reply.kind !== "none"
+        ? `segment-js.js ${reply.why}`
+        : "";
   const reasons = [
     ...(input.clientFound === true || input.windowVarJs
       ? []
@@ -107,12 +116,11 @@ export function segmentJsFreezeFinding(
       ? ["the SSO login has not finished"]
       : []),
     "the player is still starting",
-    input.segmentJs.status === "ok" && source
-      ? "segment-js.js never replied (D-01 freeze)"
-      : input.segmentJs.status === "unread"
-        ? "segment-js.js never replied (D-01 freeze; the file was not read)"
-        : "",
+    freeze,
   ].filter(Boolean);
+  const notFreeze = empty
+    ? ` segment-js.js does not hold the widget back: ${empty}, so the segments' keys and Custom user IDs (D-38) read nothing.`
+    : "";
   return {
     ruleId: "LD4-SCR-13",
     condition: "D-01",
@@ -120,12 +128,14 @@ export function segmentJsFreezeFinding(
     label: "The page matches, but no 4.x widget is on it",
     status: "unknown",
     candidate: true,
-    reason: `The page matches an application in Extension mode, but no <letznav-app-player> is on it. Possible reasons: ${reasons.join("; ")}.`,
+    reason: `The page matches an application in Extension mode, but no <letznav-app-player> is on it. Possible reasons: ${reasons.join("; ")}.${notFreeze}`,
     fix: "Reload the page and wait a few seconds; if the widget stays away, check that the Apty Client is enabled with site access on this site.",
     evidence: [
       "<letznav-app-player>: absent",
       `window.var.js: ${input.windowVarJs ? "loaded" : "not loaded"}`,
-      `segment-js.js: ${input.segmentJs.status === "ok" ? (source ? "published" : "empty") : input.segmentJs.status}`,
+      `segment-js.js: ${input.segmentJs.status === "ok" ? (source ? "published, not empty" : "empty") : input.segmentJs.status}`,
+      ...(blocked ? ["page CSP: no unsafe-eval, no inline scripts"] : []),
+      ...(reply && !blocked ? [`segment-js.js: ${reply.why}`] : []),
     ],
     subject: "segment-js.js",
   };

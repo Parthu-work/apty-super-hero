@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   type SegmentJsFreezeInput,
   segmentJsFreezeFinding,
-  segmentJsResultProblem,
+  segmentJsReply,
 } from "./segment-js-freeze-4x";
 
 const base: SegmentJsFreezeInput = {
@@ -17,25 +17,68 @@ const run = (over: Partial<SegmentJsFreezeInput>) =>
   segmentJsFreezeFinding({ ...base, ...over });
 
 describe("D-01 / SCR-13, the 4.x segment-js freeze", () => {
-  it("is a confirmed cause only with a published segment-js and a CSP that blocks it", () => {
-    expect(run({ cspBlocksEval: true })).toMatchObject({
+  it("D-01: a CSP that blocks segment-js is not a freeze; the segments see an empty object (window.var.js:33-53)", () => {
+    const blocked = run({ cspBlocksEval: true });
+    expect(blocked).toMatchObject({
       ruleId: "LD4-SCR-13",
-      status: "fail",
+      status: "unknown",
+      candidate: true,
       evidence: expect.arrayContaining([
         "page CSP: no unsafe-eval, no inline scripts",
       ]),
     });
+    expect(blocked?.reason).toMatch(
+      /segment-js\.js does not hold the widget back: the page's CSP blocks unsafe-eval and inline scripts, so segment-js\.js cannot run and the player gets an empty object, so the segments' keys and Custom user IDs \(D-38\) read nothing/,
+    );
+    expect(blocked?.reason).not.toMatch(/D-01/);
   });
 
-  it("is a confirmed cause with a result SCR-14 says cannot reach the player", () => {
-    const async = run({
+  it("D-01: a function or a plain value becomes {} (window.var.js:89-92), so it is no freeze", () => {
+    for (const [source, what] of [
+      ["return () => ({ team: 'sales' });", "a function"],
+      ["return 'sales';", "a plain value"],
+    ] as const) {
+      const row = run({ segmentJs: { status: "ok", source } });
+      expect(row).toMatchObject({ status: "unknown", candidate: true });
+      expect(row?.reason).toContain(
+        `segment-js.js returns ${what}, which the player replaces with an empty object, so the segments' keys and Custom user IDs (D-38) read nothing`,
+      );
+      expect(row?.reason).not.toMatch(/D-01|never/);
+    }
+  });
+
+  it("D-01: an async script runs as the inline copy, so it is no freeze", () => {
+    const row = run({
       segmentJs: {
         status: "ok",
         source: "const d = await fetch('/me'); return d;",
       },
     });
-    expect(async?.status).toBe("fail");
-    expect(async?.reason).toMatch(/async/);
+    expect(row?.status).toBe("unknown");
+    expect(row?.reason).toMatch(/runs the inline copy of the script instead/);
+    expect(row?.reason).not.toMatch(/D-01/);
+  });
+
+  it("D-01 stays a possible reason only where no reply comes: window.var.js absent, or a result that cannot be cloned (inferred)", () => {
+    const absent = run({ windowVarJs: false, clientFound: true });
+    expect(absent).toMatchObject({ status: "unknown", candidate: true });
+    expect(absent?.reason).toMatch(
+      /window\.var\.js is not on the page, so nothing answers segment-js and, with no segment active, the player waits for good \(D-01\)/,
+    );
+    const dom = run({
+      segmentJs: { status: "ok", source: "return document.body;" },
+    });
+    expect(dom).toMatchObject({ status: "unknown", candidate: true });
+    expect(dom?.reason).toMatch(
+      /segment-js\.js returns a page object, which cannot be sent to the player; with the inline copy on the page both posts fail and no reply comes \(inferred\) \(D-01\)/,
+    );
+    // Under a CSP block the script never runs, so even a page object gives {}.
+    expect(
+      run({
+        segmentJs: { status: "ok", source: "return document.body;" },
+        cspBlocksEval: true,
+      })?.reason,
+    ).not.toMatch(/D-01/);
   });
 
   it("is only a candidate when segment-js is missing, empty or unread, or the CSP is not known", () => {
@@ -83,10 +126,11 @@ describe("D-01 / SCR-13, the 4.x segment-js freeze", () => {
     expect(run({ playerRoot: "rendered" })).toBeUndefined();
   });
 
-  it("SCR-14 reads the result's shape from the source alone", () => {
-    expect(segmentJsResultProblem("return document.body;")).toMatch(/DOM/);
-    expect(segmentJsResultProblem("return () => 1;")).toMatch(/function/);
-    expect(segmentJsResultProblem("return 'sales';")).toMatch(/plain value/);
-    expect(segmentJsResultProblem("return { team: 'sales' };")).toBeUndefined();
+  it("SCR-14 reads what window.var.js sends back from the source alone", () => {
+    expect(segmentJsReply("return document.body;")?.kind).toBe("none");
+    expect(segmentJsReply("return () => 1;")?.kind).toBe("empty");
+    expect(segmentJsReply("return 'sales';")?.kind).toBe("empty");
+    expect(segmentJsReply("return await x();")?.kind).toBe("fallback");
+    expect(segmentJsReply("return { team: 'sales' };")).toBeUndefined();
   });
 });

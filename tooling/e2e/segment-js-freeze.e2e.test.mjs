@@ -1,10 +1,13 @@
 /**
- * D-01 / SCR-13 confirmed (owner, 2026-11-29): a 4.x page in Extension mode
- * whose CSP (a <meta> tag here) allows neither unsafe-eval nor inline
- * scripts, with no <letznav-app-player> on it and a published, non-empty
- * segment-js.js. The Agent reads segment-js.js as text and never runs it:
- * window.__ran, which the script would set, stays undefined, and the case
- * shows the freeze as an issue.
+ * D-01 / SCR-13 (owner, 2026-12-04: follow the evidence): a 4.x page in
+ * Extension mode whose CSP (a <meta> tag here) allows neither unsafe-eval
+ * nor inline scripts, with no <letznav-app-player> on it and a published,
+ * non-empty segment-js.js. window.var.js still replies {} there
+ * (apty-assist `player3.0/window.var.js:33-53@bbb4cbc`), so the case says
+ * the script does not hold the widget back and the segments see an empty
+ * object; the row stays a possible cause, never an issue. The Agent reads
+ * segment-js.js as text and never runs it: window.__ran, which the script
+ * would set, stays undefined.
  */
 import assert from "node:assert/strict";
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
@@ -31,7 +34,7 @@ const ENV = "1";
 const SEGMENT_JS =
   "window.__ran = true;\nwindow.segmentData = { role: 'sales' };";
 const FREEZE =
-  /The 4\.x player shows nothing until segment-js\.js replies, and it never will: the page's CSP blocks unsafe-eval/;
+  /segment-js\.js does not hold the widget back: the page's CSP blocks unsafe-eval and inline scripts, so segment-js\.js cannot run and the player gets an empty object/;
 
 let browser;
 let model;
@@ -135,7 +138,7 @@ async function openApp(path) {
 }
 
 describe("D-01: segment-js.js read, never run (4.x)", () => {
-  it("confirms the freeze from the CSP and the published script, and window.__ran stays undefined", async () => {
+  it("says a CSP-blocked segment-js.js gives the segments an empty object, not a freeze, and window.__ran stays undefined", async () => {
     const app = await openApp("/crm/app.html");
     const panel = await openSidePanel(browser, model, app);
     const before = model.requests.length;
@@ -169,6 +172,10 @@ describe("D-01: segment-js.js read, never run (4.x)", () => {
     );
     const text = await panel.locator("body").innerText();
     assert.ok(!text.includes("segmentData"), "the script's text is not shown");
+    assert.ok(
+      !text.includes("and it never will"),
+      "no freeze is claimed where window.var.js replies {}",
+    );
     assert.equal(model.requests.length, before, "no model request");
     await panel.close();
     await app.close();

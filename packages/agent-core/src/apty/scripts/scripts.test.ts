@@ -499,14 +499,34 @@ describe("scriptVerdicts", () => {
       entry({ ...segment, source: "return document.body" }),
     );
     expect(dom).toMatchObject({ ruleId: "SCR-14", inferred: true });
-    expect(dom?.summary).toMatch(/likely cannot be sent/);
+    expect(dom?.summary).toMatch(
+      /cannot be sent to the player: with the inline copy of the script on the page both posts fail and no reply comes/,
+    );
     const [fn] = scriptVerdicts(
       entry({ ...segment, source: "return () => 1" }),
     );
     expect(fn).not.toHaveProperty("inferred");
     expect(fn?.summary).toMatch(
-      /returns a function, which the player replaces with an empty object, so no segment data arrives/,
+      /returns a function, which the player replaces with an empty object, so no segment data arrives: the segments' keys and Custom user IDs read nothing/,
     );
+    const [plain] = scriptVerdicts(
+      entry({ ...segment, source: "return 'sales'" }),
+    );
+    expect(plain).not.toHaveProperty("inferred");
+    expect(plain?.summary).toMatch(
+      /returns a plain value, which the player replaces with an empty object/,
+    );
+    // window.var.js:33-53: a Promise, or await, runs as the inline copy instead.
+    for (const source of [
+      "return fetch('/me').then((r) => r.json())",
+      "const r = await fetch('/me'); return r;",
+    ]) {
+      const [promise] = scriptVerdicts(entry({ ...segment, source }));
+      expect(promise).toMatchObject({ ruleId: "SCR-03" });
+      expect(promise?.summary).toMatch(
+        /so the player runs the inline copy of it instead; where the page blocks inline scripts, the segments see an empty object/,
+      );
+    }
   });
 
   it("SCR-05 apty in a rule script, SCR-06 a page global from the isolated world", () => {
