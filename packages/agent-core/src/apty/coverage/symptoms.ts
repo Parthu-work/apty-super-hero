@@ -98,14 +98,21 @@ const OWN: Record<SymptomId, readonly CheckGroup[]> = {
   "S-LINK": ["Load", "Item", "Launch"],
 };
 
-/** The symptoms Phase 1 runs in full (PHASE-1-WORKFLOWS WP6); the rest fall through to the existing checks. */
-export const PHASE1_SYMPTOMS: ReadonlySet<SymptomId> = new Set([
-  "S-WIDGET",
-  "S-LIST",
-  "S-AUTO",
-  "S-LAUNCH",
-  "S-STEP",
-]);
+/** The symptoms each phase turns on (ALL-FEATURES §Phase 1, §Phase 2). */
+const PHASE_SYMPTOMS: ReadonlyArray<readonly SymptomId[]> = [
+  ["S-WIDGET", "S-LIST", "S-AUTO", "S-LAUNCH", "S-STEP"],
+  ["S-TOOLTIP", "S-LAUNCHER", "S-VALIDATION"],
+];
+
+/** The symptoms that take the intake and run in full; the rest fall through to the existing checks. */
+export const ENABLED_SYMPTOMS: ReadonlySet<SymptomId> = new Set(
+  PHASE_SYMPTOMS.flat(),
+);
+
+/** The enabled symptoms the case run answers: the widget check answers S-WIDGET on its own. */
+export const CASE_SYMPTOMS: ReadonlySet<SymptomId> = new Set(
+  [...ENABLED_SYMPTOMS].filter((symptom) => symptom !== "S-WIDGET"),
+);
 
 /** The groups a set of symptoms runs: the union, in canonical order, always with Context and Platform. */
 export function groupsFor(symptoms: readonly SymptomId[]): CheckGroup[] {

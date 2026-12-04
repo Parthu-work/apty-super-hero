@@ -50,11 +50,12 @@ export {
   ruleStatus,
 } from "./apty/coverage/registry.js";
 export {
+  CASE_SYMPTOMS,
   type CheckGroup,
+  ENABLED_SYMPTOMS,
   GROUP_ORDER,
   groupsFor,
   groupsForVersion,
-  PHASE1_SYMPTOMS,
   type SymptomId,
   USER_GROUPS,
 } from "./apty/coverage/symptoms.js";

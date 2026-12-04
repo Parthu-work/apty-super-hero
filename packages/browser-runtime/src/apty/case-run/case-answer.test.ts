@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import tooltips from "../diagnosis/fixtures/content-5x/tooltip.json";
 import type {
   ClientEvidence,
   DiagnosisResult,
@@ -282,5 +283,43 @@ describe("several applications match the page (A-10)", () => {
     expect(
       result.rows.filter((r) => r.ruleId === "CTX4-P4-06").map((r) => r.status),
     ).toEqual(["info", "fail"]);
+  });
+});
+
+describe("the Phase 2 symptoms run as a case (ALL-FEATURES Phase 2 step 4)", () => {
+  const checked = {
+    packId: "content-not-visible",
+    cardPageId: "1",
+    verifiedOn: "5.x",
+    aptyVersion: "5.x",
+    subject: { kind: "tooltip", matched: [] },
+    gates: [],
+    verdict: { status: "no_cause_in_data", headline: "x", causes: [] },
+    confidence: "likely",
+    files: [],
+    notChecked: [],
+  } as unknown as DiagnosisResult;
+
+  it("5.x S-TOOLTIP reads the tooltip's files and content-config.json, and shows the TP5 rows", async () => {
+    const asked: string[] = [];
+    const result = await runCase5x(["S-TOOLTIP"], "Lead source help", checked, {
+      load: async (names) => {
+        asked.push(...names);
+        return {
+          connection: { ok: true },
+          observedNames: [],
+          files: Object.fromEntries(
+            names
+              .filter((n) => n === "tooltip.json")
+              .map((n) => [n, { name: n, status: "ok", json: tooltips }]),
+          ),
+        } as unknown as ClientEvidence;
+      },
+      now: 0,
+    });
+    expect(asked).toEqual(
+      expect.arrayContaining(["tooltip.json", "content-config.json"]),
+    );
+    expect(result.rows.some((r) => r.ruleId?.startsWith("TP5-"))).toBe(true);
   });
 });

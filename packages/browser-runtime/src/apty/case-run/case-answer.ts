@@ -5,12 +5,13 @@
  * `DiagnosisResult`, so the chat, the case recorder and the transcript keep
  * working unchanged.
  */
-import type {
-  CaseRunResult,
-  CheckGroup,
-  ChecklistRow,
-  SelectorRef,
-  SymptomId,
+import {
+  CASE_SYMPTOMS,
+  type CaseRunResult,
+  type CheckGroup,
+  type ChecklistRow,
+  type SelectorRef,
+  type SymptomId,
 } from "@apty/agent-core";
 import { launcher5x } from "../diagnosis/launcher-5x.js";
 import {
@@ -57,14 +58,6 @@ import {
   pageFacts4x,
 } from "./case-4x.js";
 import { type CaseGroup, runCase } from "./orchestrator.js";
-
-/** The symptoms the case run answers in Phase 1 (PHASE-1-WORKFLOWS §3). */
-export const CASE_SYMPTOMS: ReadonlySet<SymptomId> = new Set([
-  "S-LIST",
-  "S-AUTO",
-  "S-LAUNCH",
-  "S-STEP",
-]);
 
 /** A-10: another application's list file, read with the case's pinned context; undefined when it cannot be read. */
 type ReadOtherList = (

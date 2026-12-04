@@ -2,7 +2,11 @@
  * WP17 C-5 as its own group, so it adds content-config.json to the case's
  * files without changing what the workflow group reads.
  */
-import type { AptyVersion, SymptomId } from "@apty/agent-core";
+import {
+  type AptyVersion,
+  CASE_SYMPTOMS,
+  type SymptomId,
+} from "@apty/agent-core";
 import {
   type CheckGroupPack,
   collect,
@@ -59,13 +63,6 @@ function publishedAfterLoad(
     evidence: [`content-config.json: ${newestFile} ${published}`],
   };
 }
-
-const CASE_SYMPTOMS = new Set<SymptomId>([
-  "S-LIST",
-  "S-AUTO",
-  "S-LAUNCH",
-  "S-STEP",
-]);
 
 export const publish5x: CheckGroupPack<GroupInputBase & { page: PageFacts5x }> =
   {

@@ -30,7 +30,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P2 VD5 | `8eb7c0b` | 5.x validation rows (`validation-5x.ts`): the field, each validator read (regex compiled in the worker, custom script through acorn), the disable group's source and block; `validator-5x` / `validator-4x` acorn wrappers; `withValidatorRegex` (step 3) |
 | P2 TP4 | `aef0b2f` | 4.x tooltip rows (`tooltip-4x.ts`) on the shared 4.x item gates (`item-gates-4x.ts`: schedule, frame, element, rule, segments), which flow-4x now uses for its schedule and segments (step 3) |
 | P2 LN4 | `7a1ce6c` | 4.x launcher rows (`launcher-4x.ts`): the target, the schedule, page and element as three L4-02 rows, the locale with no fallback, the rule, the segments taken together, the click (step 3) |
-| P2 VD4 | the commit after LN4 | 4.x validation rows (`validation-4x.ts`): the gates (an empty zone is Local), each validator read (regex in the worker, custom script through acorn as ES2018), D-12, the message, the disable set's page and block; `withValidatorRegex` in the 4.x prepare (step 3) |
+| P2 VD4 | `0e42b9e` | 4.x validation rows (`validation-4x.ts`): the gates (an empty zone is Local), each validator read (regex in the worker, custom script through acorn as ES2018), D-12, the message, the disable set's page and block; `withValidatorRegex` in the 4.x prepare (step 3) |
+| P2 enabled symptoms | the commit after VD4 | One enabled-symptoms set (agent-core `ENABLED_SYMPTOMS`, phase by phase) replaces `PHASE1_SYMPTOMS`; `CASE_SYMPTOMS` is derived from it, so S-TOOLTIP, S-LAUNCHER and S-VALIDATION take the intake and run as a case, and C-5 (published after load) reads for them (step 4) |
 
 ## 2. Test output
 
@@ -618,6 +619,23 @@ a disable set on the frame in `form.json`.
 Fail-then-pass: `validation-4x.test.ts` failed to import before the
 source; with it, 10/10. E2E: `se-flow-4x`, `replay-4x`, `four-x-evidence`, `segment-js-freeze`, `get-evidence` and `visibility-check` (every file serving `content-4x`) **54/54** (0 fail, 0 cancelled).
 
+### Phase 2 step 4: the enabled symptoms
+
+agent-core `coverage/symptoms.ts`: `PHASE_SYMPTOMS` lists each phase's
+symptoms; `ENABLED_SYMPTOMS` is their union and `CASE_SYMPTOMS` the same
+less S-WIDGET (the widget check answers it alone). The four local copies
+are gone: the responder's intake filter, `case-answer.ts` and
+`publish-5x.ts` read the shared sets. `other-applications.ts` keeps its
+workflow list until the item kinds' A-10 lists land (next commit).
+
+C-5 (a publish after the page loaded, `cdn/cdn.service.ts:90-104,145-156,240-256@3f3adba`)
+applies to every content file the player keeps for the page's lifetime,
+so a tooltip, launcher or validation case reads `content-config.json` too.
+
+Fail-then-pass: the new symptoms test (both sets), the responder intake
+test and the 5.x S-TOOLTIP case test failed (4 tests); with the source,
+pass. Unit: agent-core 1135, browser-runtime 3174. E2E: `replay-source` 4/4, `visibility-check` 17/17, `se-flow-5x` 26/26, `se-flow-4x` 26/26 (0 fail, 0 cancelled).
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -660,6 +678,7 @@ PHASE-1-COMPLETION §5) stand.
 | `tooling/e2e/dapty-check.e2e.test.mjs` ("answers from the Client's record…") | **Changed (owner Q6, 2026-12-04):** the follow-up question is "What does the DAP-06 cause mean for Retired flow?" (was "Why does Retired flow not open?", symptom wording that runs the checks by design). The assertions are unchanged: the model's answer shows, the request carries the card and "Retired flow", no chat URL or unmasked email |
 | `tooling/e2e/se-flow-5x.e2e.test.mjs` ("ST5-07, ST5-08…"; was "…redaction blanks both screen tokens, so the screen stays ?") | **Migrated (owner Q2, 2026-12-04, approved):** the expected screen row is ✗ `stepScreenConstantOther` with ST5-08 as the cause on the card, in Standard and Off (was "?" `stepScreenToken` and no ST5-08). Added: no token in extension storage. Unchanged: the ST5-07 row, no token on the card or rows, the clean-case checks |
 | `agent-core` `schema-mirror/index.test.ts` ("mirrors no file it has no rule for") | **Changed (prompt Phase 2 step 2):** the unmirrored file is `announcement.json` (was `tooltip.json`, which step 2 mirrors). The assertion (no drops, no rejection) is unchanged; announcements are Phase 3 |
+| `browser-runtime` `responder.test.ts` ("asks no intake for a bare how-to, a non-workflow check or Ask Dapty") | **Changed (prompt Phase 2 step 4, the enabled set grows per phase):** the not-enabled example is an announcement (Phase 3), which still asks no intake; the tooltip message (was the example) now takes the intake with S-TOOLTIP, asserted. The how-to, logs and Ask Dapty assertions are unchanged |
 | `tooling/e2e/se-flow-5x.e2e.test.mjs` ("SCR-07/5x, SCR-15/5x…") | **Migrated (owner Q1, 2026-12-04, approved):** the broken `domConfig` function moved from `screenTokenFunction` to `partialSelectorsFunction`, so the expected text names that field. The loader redacts every key holding "token", so the old case passed only on `<REDACTED>`. Added: a second function holding an email, which Standard redaction cuts, must be a "?" row in the not-checked list, and the email must not show |
 
 ## 7. Partial, and why
@@ -724,16 +743,14 @@ reported there as drops, and get their rule IDs with the check groups.
 
 **Done:** Phase 1-close (pushed, `9f105ec`); Phase 2 step 1, the
 inventory (`1a3fc57`); step 2, the schema mirrors (`99863a5`); step 3
-TP5, the 5.x tooltip rows (`2d63f28`); LN5, the launcher rows (`65e3712`); VD5, the validation rows (`8eb7c0b`); TP4, the 4.x tooltip rows (`aef0b2f`); LN4, the launcher rows (`7a1ce6c`); VD4, the validation rows (§3). Step 3
-is complete.
+TP5, the 5.x tooltip rows (`2d63f28`); LN5, the launcher rows (`65e3712`); VD5, the validation rows (`8eb7c0b`); TP4, the 4.x tooltip rows (`aef0b2f`); LN4, the launcher rows (`7a1ce6c`); VD4, the validation rows (`0e42b9e`). Step 3
+is complete. Step 4: the enabled symptoms (§3).
 
 **Owner items, unchanged:** D-01 (§5), the MCP `offscreen` permission
 (§3 step 4), W5-51 once a release contains `bc82576a` (§3 step 5); 5.x
 smoke not run (no test items).
 
-**Exact next step:** Phase 2, step 4, the router: replace
-`PHASE1_SYMPTOMS` with an enabled-symptoms set and widen `CASE_SYMPTOMS`
-to S-TOOLTIP / S-LAUNCHER / S-VALIDATION; pass the element probe (4.x
+**Exact next step:** Phase 2, step 4 continued: pass the element probe (4.x
 keys `tooltip-<id>`, `launcher-<id>`, `validation-<id>`; 5.x
 `ToolPage5x.element`) and the widget's language into the groups;
 routing phrases and intake for the item kinds (A-10); the KB-cards gate;

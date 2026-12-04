@@ -5,14 +5,15 @@ import {
   askDaptyPolicy,
   askDaptySource,
   askDaptyWhen,
+  CASE_SYMPTOMS,
   type CaseRunResult,
   type ChecklistRow,
+  ENABLED_SYMPTOMS,
   type Intake,
   type IntakeIds,
   KB_NO_CARD_INSTRUCTION,
   type LocalResponder,
   namedFileVersion,
-  PHASE1_SYMPTOMS,
   packIdOf,
   type SelectorRef,
   type SymptomId,
@@ -60,7 +61,6 @@ import {
 } from "../ask-dapty/case.js";
 import { createAskDaptyAsker } from "../ask-dapty/client.js";
 import {
-  CASE_SYMPTOMS,
   lastCaseOf,
   previousCaseRows,
   rememberCase,
@@ -1002,12 +1002,12 @@ function symptomOfRoute(route: Route): SymptomId | undefined {
   return route.packId === "content-not-visible" ? "S-LIST" : "S-STEP";
 }
 
-/** The Phase 1 symptoms (widget and workflow) the message reports; only these take the intake. */
+/** The enabled symptoms the message reports; only these take the intake. */
 function intakeSymptoms(input: string, route: CheckRoute): SymptomId[] {
   if (route.packId === "dapty-conversation") return [];
   const named = routeSymptoms(input)
     .map((found) => found.symptom)
-    .filter((symptom) => PHASE1_SYMPTOMS.has(symptom));
+    .filter((symptom) => ENABLED_SYMPTOMS.has(symptom));
   if (named.length > 0) return named;
   if (
     route.packId === "content-not-visible" &&
@@ -1430,7 +1430,7 @@ async function caseCard(
 }
 
 /**
- * SE flow WP10: a Phase 1 workflow symptom runs as a case. The route's
+ * SE flow WP10: an enabled symptom (CASE_SYMPTOMS) runs as a case. The route's
  * check pack runs as today and keeps its card; the case adds its groups
  * beside it (4.x: the WP9 groups with the page facts; 5.x: the pack's gates
  * and the WP8 rows), reusing every file the pack read. Anything else is the
