@@ -139,6 +139,8 @@ export interface ClientEvidence {
   pageVersion?: "4.x" | "5.x";
   /** The environment URL patterns run as RegExps in the regex worker for one page (`regex-outcomes.ts`). */
   regex?: { pageUrl: string; outcomes: Record<string, RegexOutcome> };
+  /** Each validation's format compiled in the regex worker, by pattern (V5-09, D-12). */
+  validatorRegex?: Record<string, RegexOutcome>;
   /** rule.json evaluated on the page (SE flow WP5, `rule-results.ts`). */
   ruleEval?: RuleEvaluation;
   /** A-10: more than one application matches the page (`other-applications.ts`). */
@@ -284,7 +286,8 @@ export type RuleId =
   | `CTX5-${string}`
   | `SCR-${string}`
   | `TP5-${string}`
-  | `LN5-${string}`;
+  | `LN5-${string}`
+  | `VD5-${string}`;
 
 export type GateId =
   | "data"

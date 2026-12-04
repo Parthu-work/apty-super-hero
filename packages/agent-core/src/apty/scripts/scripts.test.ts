@@ -40,6 +40,21 @@ describe("parseScript", () => {
       true,
     );
   });
+
+  it("reads custom validators as the body of function (field), and 4.x's (field, context) as ES2018", () => {
+    expect(
+      parseScript("return field.value.length > 3", WRAPPERS["validator-5x"]).ok,
+    ).toBe(true);
+    expect(
+      parseScript("return field.value >", WRAPPERS["validator-5x"]),
+    ).toMatchObject({ ok: false, line: 1, column: 21 });
+    expect(
+      parseScript("return context && field.value", WRAPPERS["validator-4x"]).ok,
+    ).toBe(true);
+    expect(
+      parseScript("return field?.value", WRAPPERS["validator-4x"]).ok,
+    ).toBe(false);
+  });
 });
 
 describe("staticFacts", () => {

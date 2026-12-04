@@ -26,7 +26,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P2 inventory | `1a3fc57` | Phase 2 condition list: 50 new conditions (5.x 28, 4.x 22) with hashed citations at the pins, and 11 Phase 1 conditions reused, under `phases["2"]` (step 1) |
 | P2 schema mirrors | `99863a5` | Why the player drops a tooltip, launcher, validation, disable group or popup (5.x, from the read schemas), and the 4.x tooltip, validation and launcher faults that change what the player shows (step 2) |
 | P2 TP5 | `2d63f28` | 5.x tooltip rows (`tooltip-5x.ts`): TI5-01, T5-02, T5-04/T5-06, T5-05, T5-07; T5-01 through the schema cause, T5-03 through the content check; the synthetic tooltip fixture given the read-schema fields (step 3) |
-| P2 LN5 | the commit after TP5 | 5.x launcher rows (`launcher-5x.ts`): TI5-01, L5-02 (target published, its name, its own audience), L5-03, L5-04, L5-05; L5-01 and L5-06 through the content check and the schema cause; the launcher fixture given the read-schema fields (step 3) |
+| P2 LN5 | `65e3712` | 5.x launcher rows (`launcher-5x.ts`): TI5-01, L5-02 (target published, its name, its own audience), L5-03, L5-04, L5-05; L5-01 and L5-06 through the content check and the schema cause; the launcher fixture given the read-schema fields (step 3) |
+| P2 VD5 | the commit after LN5 | 5.x validation rows (`validation-5x.ts`): the field, each validator read (regex compiled in the worker, custom script through acorn), the disable group's source and block; `validator-5x` / `validator-4x` acorn wrappers; `withValidatorRegex` (step 3) |
 
 ## 2. Test output
 
@@ -503,6 +504,41 @@ Fail-then-pass: `launcher-5x.test.ts` with the rows emptied has 8 failing
 (the file list and the other-symptom test pass either way); with them,
 10/10. browser-runtime 3101/3101. E2E: `se-flow-5x` and `replay-source` **30/30** (0 fail, 0 cancelled).
 
+### Phase 2 step 3: VD5, the 5.x validation rows
+
+`validation-5x.ts`, wired into the 5.x case run; rows only for
+S-VALIDATION. The validators are read, never run (owner rule):
+
+| Condition | Rule | Decided from |
+|---|---|---|
+| TI5-01 | `VD5-TI5-01` | As TP5 |
+| V5-01 | `LD5-03` | The load check's language row: no enabled language stops the player, validations included |
+| V5-02 | `CNV-06`, `CNV-07`, `CNV-08`, `CNV-12` | The content check's segment and visibility gates (`validationIds`) |
+| V5-03, V5-11 | `VD5-V5-03` | The probe: found (visible or hidden) ✓, since the validation mounts either way; absent ✗ (it never reports and never blocks); not probed "?" |
+| V5-04 | `VD5-V5-04` | Info: the trimmed value must not be empty |
+| V5-05 | `VD5-V5-05` | Bounds: min above max ✗ (never valid); both null "always passes" (`use-validators-executor.controller.ts:97-108,119@3f3adba`) |
+| V5-06, V5-09 | `VD5-V5-09` | The format compiled in the regex worker as the player builds it (`new RegExp(regex)`, no flags, empty input): `invalid` ✗, since the player builds it outside any try (line 109); not run "?" |
+| V5-07 | `VD5-V5-07` | acorn in the player's wrapper (`function (field) {…}`, `sval-interpreter.ts:26-34`): a syntax error ✗ (the player catches it and fails the validator every time, lines 110-118); a constant false ✗, true ✓; anything else "?" |
+| V5-08 | `VD5-V5-08` | ✗ when a validator above can never pass (the group stays blocked); else info: an untouched empty field keeps the group blocked; no validator never blocks |
+| V5-10 | `VD5-V5-10` | The picked element's tag: INPUT, SELECT or TEXTAREA ✓; any other a candidate (the page may give it the field-value attribute) |
+| V5-12 | `VD5-V5-12` | The group in `validation-disable-element.json` ✓; only the inline copy, info (an older publish); neither ✗, since nothing is disabled (`cdn.service.ts:757-776@3f3adba`) |
+| V5-13 | `VD5-V5-13` | Info: when checks run |
+
+New on the way: agent-core `parse.ts` wrappers `validator-5x` (`function
+(field)`, latest syntax) and `validator-4x` (`function (field,context)`,
+ES2018, 4.x `deserialize.helpers.ts:45-52`, `element-helpers.ts:273-276@bbb4cbc`);
+`withValidatorRegex` in `regex-outcomes.ts`, run in the 5.x case's
+prepare, compiles each enabled format (5.x `regexValidator`, 4.x
+`validators[].regex`) with an empty input, so no page value is read. The
+validation fixture got the read schema's fields and its group its own
+`validation-disable-element.json` (the inline copy kept with the group's
+id, as an older publish has it).
+
+Fail-then-pass: `validation-5x.test.ts` with the rows emptied has 8 of 9
+failing; with them, 9/9. The wrapper and `withValidatorRegex` tests
+failed before the source change and pass with it. browser-runtime
+3125/3125, agent-core 1133/1133. E2E: `se-flow-5x` and `replay-source` **30/30** (0 fail, 0 cancelled).
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -566,7 +602,8 @@ PHASE-1-COMPLETION §5) stand.
   still has the tokens blanked, as the capture stores redacted bodies;
   its screen rows say "?", never a wrong ✓ or ✗.
 
-- TP5 and LN5 in a case (Phase 2 step 3): T5-04 / T5-06 / L5-05 are "?"
+- TP5, LN5 and VD5 in a case (Phase 2 step 3): T5-04 / T5-06 / L5-05 /
+  V5-03 are "?"
   (not probed) and T5-02 / L5-03 candidates until step 4 passes the element probe's result
   and the widget's language to the group (**partial**, by the step
   order).
@@ -596,7 +633,8 @@ Phases 2 and 3 are added as their inventories land.
 Phase 2 (rules come with the check groups, step 3): the 61 conditions
 of `phases["2"]` (§3, Phase 2 step 1). The 50 new ones have no rule
 yet; the 11 reused keep their Phase 1 rules. TP5 maps TI5-01 and
-T5-01…07, LN5 L5-01…06 and adds `LN5-L5-02` to W5-16 (§3, step 3).
+T5-01…07, LN5 L5-01…06 and adds `LN5-L5-02` to W5-16, VD5 V5-01…13
+(§3, step 3): every 5.x Phase 2 condition has a rule.
 Step 2 names the schema
 drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
 reported there as drops, and get their rule IDs with the check groups.
@@ -605,14 +643,15 @@ reported there as drops, and get their rule IDs with the check groups.
 
 **Done:** Phase 1-close (pushed, `9f105ec`); Phase 2 step 1, the
 inventory (`1a3fc57`); step 2, the schema mirrors (`99863a5`); step 3
-TP5, the 5.x tooltip rows (`2d63f28`); LN5, the launcher rows (§3).
+TP5, the 5.x tooltip rows (`2d63f28`); LN5, the launcher rows (`65e3712`); VD5, the validation rows (§3).
 
 **Owner items, unchanged:** D-01 (§5), the MCP `offscreen` permission
 (§3 step 4), W5-51 once a release contains `bc82576a` (§3 step 5); 5.x
 smoke not run (no test items).
 
-**Exact next step:** Phase 2, step 3 continued: VD5 (`validation-5x.ts`),
-then TP4, LN4, VD4, one commit each, each added to
+**Exact next step:** Phase 2, step 3 continued: TP4 (`tooltip-4x.ts`,
+reusing flow-4x's `scheduleFinding` and frames-4x's `frameVerdict`),
+then LN4, VD4 (`validator-4x` wrapper and `withValidatorRegex` are ready), one commit each, each added to
 `phase2-coverage.test.ts`. The check groups TP5/LN5/VD5 and
 TP4/LN4/VD4 on browser-runtime `check-group.ts`, with `FAMILY_LAYER`
 entries, en and zh copy, and a rule ID in the manifest for each condition

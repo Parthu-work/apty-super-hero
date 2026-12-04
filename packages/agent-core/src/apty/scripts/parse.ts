@@ -27,7 +27,9 @@ export type WrapperId =
   | "sval-4x"
   | "step-4x"
   | "expression-5x"
-  | "native-function";
+  | "native-function"
+  | "validator-5x"
+  | "validator-4x";
 
 export interface ScriptWrapper {
   id: WrapperId;
@@ -73,6 +75,22 @@ export const WRAPPERS: Record<WrapperId, ScriptWrapper> = {
     prefix: "exports.func = function () {return ",
     suffix: "}",
     ecmaVersion: "latest",
+    async: false,
+  },
+  // 5.x custom validators: `SvalInterpreter.createSvalFunction('field', code)` (`use-validators-executor.controller.ts:110-118`).
+  "validator-5x": {
+    id: "validator-5x",
+    prefix: "exports.func = function (field) {",
+    suffix: "}",
+    ecmaVersion: "latest",
+    async: false,
+  },
+  // 4.x custom validators: `newFunction('field', 'context', code)` (`element-helpers.ts:273-276`, `deserialize.helpers.ts:45-52@bbb4cbc`).
+  "validator-4x": {
+    id: "validator-4x",
+    prefix: "exports.func = function (field,context) {",
+    suffix: "}",
+    ecmaVersion: 9,
     async: false,
   },
   "native-function": {

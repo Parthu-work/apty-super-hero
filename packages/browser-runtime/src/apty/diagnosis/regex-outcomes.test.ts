@@ -1,7 +1,11 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { CATASTROPHIC, nodeRegexWorker } from "../regex/regex-test-utils";
 import { createRegexRunner } from "../regex/runner";
-import { regexOutcomeOf, withRegexOutcomes } from "./regex-outcomes";
+import {
+  regexOutcomeOf,
+  withRegexOutcomes,
+  withValidatorRegex,
+} from "./regex-outcomes";
 import type { ClientEvidence } from "./types";
 
 const runner = createRegexRunner({ spawn: nodeRegexWorker });
@@ -68,5 +72,43 @@ describe("withRegexOutcomes (owner decision: tenant patterns run only in the wor
     expect(
       await withRegexOutcomes(evidence(["^a"]), undefined, runner),
     ).not.toHaveProperty("regex");
+  });
+});
+
+describe("withValidatorRegex (V5-09, D-12: a validation's format compiles only in the worker)", () => {
+  const validations = (list: unknown[]): ClientEvidence => ({
+    connection: { ok: true },
+    observedNames: ["validation.json"],
+    files: {
+      "validation.json": { name: "validation.json", status: "ok", json: list },
+    },
+  });
+
+  it("compiles each enabled 5.x format in the worker, and skips a disabled or empty one", async () => {
+    const out = await withValidatorRegex(
+      validations([
+        { isRegexValidatorEnabled: true, regexValidator: "^\\d+$" },
+        { isRegexValidatorEnabled: true, regexValidator: "([a-z]" },
+        { isRegexValidatorEnabled: false, regexValidator: "(off" },
+        { isRegexValidatorEnabled: true, regexValidator: "" },
+      ]),
+      runner,
+    );
+    expect(out.validatorRegex).toEqual({
+      "^\\d+$": "no_match",
+      "([a-z]": "invalid",
+    });
+  });
+
+  it("reads 4.x validators' regex too, and leaves evidence without validations alone", async () => {
+    const out = await withValidatorRegex(
+      validations([
+        { validators: [{ type: "Regex", regex: "a(" }, { type: "Required" }] },
+      ]),
+      runner,
+    );
+    expect(out.validatorRegex).toEqual({ "a(": "invalid" });
+    const none = evidence(["https://a.example/"]);
+    expect(await withValidatorRegex(none, runner)).toBe(none);
   });
 });

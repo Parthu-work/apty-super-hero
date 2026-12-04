@@ -78,3 +78,41 @@ export function regexOutcomeOf(
     ? (evidence.regex.outcomes[pattern] ?? "unavailable")
     : "unavailable";
 }
+
+/** Each validation's enabled format: 5.x `regexValidator`, 4.x `validators[].regex` (V5-09, D-12). */
+function validatorPatternsOf(evidence: ClientEvidence): string[] {
+  const found: string[] = [];
+  for (const item of records(evidence.files["validation.json"]?.json)) {
+    const own = text(item.regexValidator);
+    if (item.isRegexValidatorEnabled === true && own) found.push(own);
+    for (const validator of records(item.validators)) {
+      const regex = text(validator.regex);
+      if (regex) found.push(regex);
+    }
+  }
+  return [...new Set(found)];
+}
+
+/**
+ * Compiles each validation's format in the regex worker, as the players
+ * build it (`new RegExp(regex)`, no flags): `invalid` is a syntax error,
+ * which stops the players' check (V5-09, D-12). The input is empty: only
+ * whether it compiles is read, never a value of the page.
+ */
+export async function withValidatorRegex(
+  evidence: ClientEvidence,
+  runner: RegexRunner = regexRunner(),
+  now: () => number = Date.now,
+): Promise<ClientEvidence> {
+  const patterns = validatorPatternsOf(evidence);
+  if (patterns.length === 0) return evidence;
+  const outcomes: Record<string, RegexOutcome> = {};
+  const started = now();
+  for (const [index, pattern] of patterns.entries()) {
+    outcomes[pattern] =
+      index >= MAX_PATTERNS || now() - started > BUDGET_MS
+        ? "timeout"
+        : await runner.test(pattern, "");
+  }
+  return { ...evidence, validatorRegex: outcomes };
+}

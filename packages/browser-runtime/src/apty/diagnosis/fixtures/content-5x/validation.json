@@ -16,8 +16,10 @@
     "name": "Email format",
     "locales": [
       {
+        "locale": "en",
         "contentHTML": "<p>Help text</p>",
-        "locale": "en"
+        "requiredValidatorMessage": "Enter an email",
+        "regexValidatorMessage": "Enter a valid email"
       }
     ],
     "element": {
@@ -29,10 +31,61 @@
       "customScript": "",
       "iframesPath": [],
       "shadowRootSelectors": [],
-      "elementDefinition": {},
+      "elementDefinition": {
+        "tagName": "INPUT",
+        "nodeType": 1,
+        "rect": {
+          "top": 200,
+          "left": 240,
+          "width": 260,
+          "height": 32
+        }
+      },
       "id": "0a100000-0000-7000-8000-000000000003"
     },
+    "toolType": "VALIDATION",
+    "applicationId": "0a000000-0000-7000-8000-000000000001",
+    "themeId": null,
+    "autoPosition": true,
+    "distance": 8,
+    "position": 0,
+    "checkoutVersionId": null,
+    "checkoutVersionNumber": null,
+    "showUntouchedIcon": false,
+    "isRequiredValidator": true,
+    "isLengthValidatorEnabled": false,
+    "minLengthValidator": null,
+    "maxLengthValidator": null,
+    "isRegexValidatorEnabled": true,
+    "regexValidator": "^[^@\\s]+@[^@\\s]+$",
+    "isCustomScriptValidatorEnabled": false,
+    "customScriptValidator": null,
+    "disableElementId": "0a200000-0000-7000-8000-000000000001",
+    "screenshotConfig": {
+      "pixelRatio": 1,
+      "screenDimension": {
+        "screenWidth": 1440,
+        "screenHeight": 900
+      },
+      "elementRect": {
+        "top": 200,
+        "left": 240,
+        "width": 260,
+        "height": 32
+      },
+      "pathName": null
+    },
+    "publish": [
+      {
+        "environmentId": "0e000000-0000-7000-8000-000000000002",
+        "versionId": "09000000-0000-7000-8000-000000000003",
+        "versionNumber": 2,
+        "publishedAt": "2026-09-15T10:00:00.000Z"
+      }
+    ],
     "disableElement": {
+      "id": "0a200000-0000-7000-8000-000000000001",
+      "name": "Submit button",
       "elements": [
         {
           "identificationType": "ELEMENT_PICKER",
@@ -43,7 +96,16 @@
           "customScript": "",
           "iframesPath": [],
           "shadowRootSelectors": [],
-          "elementDefinition": {},
+          "elementDefinition": {
+            "tagName": "BUTTON",
+            "nodeType": 1,
+            "rect": {
+              "top": 400,
+              "left": 240,
+              "width": 100,
+              "height": 32
+            }
+          },
           "id": "0a100000-0000-7000-8000-000000000004"
         }
       ]

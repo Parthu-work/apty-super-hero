@@ -21,13 +21,17 @@ import {
 import { jsonOf, records, resolveItems, text } from "../diagnosis/pack-kit.js";
 import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
 import { publish5x } from "../diagnosis/publish-5x.js";
-import { withRegexOutcomes } from "../diagnosis/regex-outcomes.js";
+import {
+  withRegexOutcomes,
+  withValidatorRegex,
+} from "../diagnosis/regex-outcomes.js";
 import { tooltip5x } from "../diagnosis/tooltip-5x.js";
 import type {
   ClientEvidence,
   DiagnosisResult,
   GateId,
 } from "../diagnosis/types.js";
+import { validation5x } from "../diagnosis/validation-5x.js";
 import type { PageFacts5x } from "../diagnosis/workflow-5x.js";
 import { workflow5x } from "../diagnosis/workflow-5x.js";
 import type { Page4xRead, Page4xRequest } from "../probes/page-4x.js";
@@ -300,6 +304,7 @@ export async function runCase5x(
       publish5x as CaseGroup<unknown>,
       tooltip5x as CaseGroup<unknown>,
       launcher5x as CaseGroup<unknown>,
+      validation5x as CaseGroup<unknown>,
       otherApplications5x as CaseGroup<unknown>,
     ],
     load: sources.load,
@@ -315,7 +320,9 @@ export async function runCase5x(
     },
     prepare: async (evidence) =>
       withOtherApplications(
-        sources.prepare ? await sources.prepare(evidence) : evidence,
+        await withValidatorRegex(
+          sources.prepare ? await sources.prepare(evidence) : evidence,
+        ),
         {
           version: "5.x",
           pageUrl: sources.pageUrl,

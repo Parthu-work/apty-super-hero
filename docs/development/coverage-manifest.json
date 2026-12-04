@@ -10083,7 +10083,7 @@
       "decidedBy": "F",
       "group": "Load",
       "status": "verified",
-      "ruleIds": ["TP5-TI5-01", "LN5-TI5-01"],
+      "ruleIds": ["TP5-TI5-01", "LN5-TI5-01", "VD5-TI5-01"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -10508,7 +10508,7 @@
       "decidedBy": "F",
       "group": "Load",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LD5-03"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -10530,7 +10530,7 @@
       "decidedBy": "F+E",
       "group": "Audience",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["CNV-06", "CNV-07", "CNV-08", "CNV-12"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -10561,7 +10561,7 @@
       "decidedBy": "P",
       "group": "Element",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD5-V5-03"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -10592,7 +10592,7 @@
       "decidedBy": "F+P",
       "group": "Validators",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD5-V5-04"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -10623,7 +10623,7 @@
       "decidedBy": "F+P",
       "group": "Validators",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD5-V5-05"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -10663,7 +10663,7 @@
       "decidedBy": "F+P",
       "group": "Validators",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD5-V5-09"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -10694,7 +10694,7 @@
       "decidedBy": "F+U",
       "group": "Validators",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD5-V5-07"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -10725,7 +10725,7 @@
       "decidedBy": "F+P",
       "group": "Validators",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD5-V5-08"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -10765,7 +10765,7 @@
       "decidedBy": "F",
       "group": "Validators",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD5-V5-09"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -10787,7 +10787,7 @@
       "decidedBy": "P",
       "group": "Validators",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD5-V5-10"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -10818,7 +10818,7 @@
       "decidedBy": "P",
       "group": "Validators",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD5-V5-03"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -10840,7 +10840,7 @@
       "decidedBy": "F",
       "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD5-V5-12"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -10871,7 +10871,7 @@
       "decidedBy": "P",
       "group": "Validators",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD5-V5-13"],
       "ranges": [
         {
           "repo": "apty-dap",
