@@ -484,7 +484,7 @@ describe("SE flow WP15, 5.x: Block B-3 platform rows in the browser", () => {
 });
 
 describe("SE flow WP15, 5.x: Block B-2 scripts in the browser", () => {
-  it("SCR-07/5x, SCR-15/5x: in Extension mode a load script's window write is lost; a domConfig function that does not parse breaks every lookup", async () => {
+  it("SCR-07/5x, SCR-15/5x: in Extension mode a load script's window write is lost; a domConfig function that does not parse breaks every lookup, and one redaction cut is ?", async () => {
     const local = site.origin.replace("127.0.0.1", "localhost");
     const appUrls = JSON.parse(routes()[`${tenant}/app-urls.json`]);
     appUrls[0].environments = appUrls[0].environments.map((e) =>
@@ -492,7 +492,12 @@ describe("SE flow WP15, 5.x: Block B-2 scripts in the browser", () => {
     );
     content.overrides.set(`${tenant}/app-urls.json`, JSON.stringify(appUrls));
     const appData = JSON.parse(files["app-data.json"]);
-    appData.config.domConfig = { screenTokenFunction: "(doc) => {" };
+    // Owner Q1 (2026-12-04): a key holding "token" is redacted on the way
+    // in, so the broken function sits on a field that is not.
+    appData.config.domConfig = {
+      partialSelectorsFunction: "(doc) => {",
+      ignoreSelectorIdFunction: "(id) => id === 'ops-zq8@example.com' &&",
+    };
     content.overrides.set(`${app}/app-data.json`, JSON.stringify(appData));
     content.overrides.set(
       `${env}/application-script.json`,
@@ -524,7 +529,19 @@ describe("SE flow WP15, 5.x: Block B-2 scripts in the browser", () => {
       assert.ok(run.issues.includes("SCR-15"), run.issues.join(" "));
       assert.match(
         run.text,
-        /The application's DOM settings → screenTokenFunction: does not parse as the player revives it/,
+        /The application's DOM settings → partialSelectorsFunction: does not parse as the player revives it/,
+      );
+      assert.ok(
+        run.notChecked.some((line) =>
+          /^The application's DOM settings → ignoreSelectorIdFunction: redaction replaced part of it before it was read/.test(
+            line,
+          ),
+        ),
+        run.notChecked.join(" | "),
+      );
+      assert.ok(
+        !`${run.text} ${run.notChecked.join(" ")}`.includes("ops-zq8"),
+        "the redacted text is not shown",
       );
       assert.ok(!run.text.includes("tier-zq8"), "the script is not shown");
     } finally {

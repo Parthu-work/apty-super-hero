@@ -545,6 +545,34 @@ describe("scriptVerdicts", () => {
     expect(ids({ ...fn, source: "<script>x</script>" })).toEqual(["SCR-15"]);
   });
 
+  it("SCR-02, SCR-15: text the extension's redaction cut is ?, never a fault of the script", () => {
+    const fn = {
+      kind: "domConfig" as const,
+      field: "screenTokenFunction",
+      wrapper: "expression-5x" as const,
+      sync: true,
+      result: undefined,
+      aptyAbsent: false,
+      isolated: false,
+    };
+    const [blanked] = scriptVerdicts(entry({ ...fn, source: "<REDACTED>" }));
+    expect(blanked).toMatchObject({ ruleId: "SCR-15", status: "unknown" });
+    expect(blanked?.summary).toMatch(/redaction replaced part of it/);
+    expect(blanked?.summary).not.toMatch(/no step finds its element/);
+    expect(
+      scriptVerdicts(
+        entry({ source: "const key = <REDACTED>; return key === 'x';" }),
+      ),
+    ).toMatchObject([{ ruleId: "SCR-02", status: "unknown" }]);
+    expect(
+      scriptVerdicts(entry({ ...fn, source: "(doc) => { <REDACTED-EMAIL>" }))[0]
+        ?.status,
+    ).toBe("unknown");
+    expect(
+      scriptVerdicts(entry({ ...fn, source: "(doc) => {" }))[0]?.status,
+    ).toBe("fail");
+  });
+
   it("SCR-20/4x: letzNavApi calls whose literal argument throws or goes nowhere", () => {
     const step = {
       version: "4.x" as const,

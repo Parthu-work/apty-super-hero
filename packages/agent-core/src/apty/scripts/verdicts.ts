@@ -9,6 +9,7 @@
  * that does not parse, SCR-20 a 4.x `letzNavApi` call that throws or goes
  * nowhere. No row prints the script.
  */
+import { hasRedactionPlaceholder } from "../redaction-placeholder.js";
 import type { ScriptEntry } from "./inventory.js";
 import { parseScript, WRAPPERS } from "./parse.js";
 import { type ApiCall, staticFacts } from "./static-refs.js";
@@ -27,7 +28,8 @@ export type ScriptRuleId =
 
 export interface ScriptVerdict {
   ruleId: ScriptRuleId | "SCR-OK";
-  status: "pass" | "fail";
+  /** `unknown`: the text was not the customer's whole script, so it was not judged. */
+  status: "pass" | "fail" | "unknown";
   /** "Rule "Is manager" → custom script". */
   subject: string;
   summary: string;
@@ -115,6 +117,18 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
   const wrapper = WRAPPERS[entry.wrapper];
   const parsed = parseScript(entry.source, wrapper);
   if (!parsed.ok) {
+    if (hasRedactionPlaceholder(entry.source)) {
+      return [
+        {
+          ruleId: entry.kind === "domConfig" ? "SCR-15" : "SCR-02",
+          status: "unknown",
+          subject,
+          summary: `${subject}: redaction replaced part of it before it was read, so whether it parses as the player runs it is not known.`,
+          fix: "Check again with redaction set to Off in Settings, or read the script in Studio.",
+          evidence: [`${entry.file}: ${entry.field} (redacted)`],
+        },
+      ];
+    }
     // A top-level `await` in a script the player runs as a sync function.
     if (!wrapper.async && /\bawait\b/.test(entry.source)) {
       const asAsync = parseScript(entry.source, {

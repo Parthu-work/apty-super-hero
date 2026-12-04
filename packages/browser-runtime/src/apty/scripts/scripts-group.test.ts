@@ -409,6 +409,20 @@ describe("the Scripts group: Block B-2 conditions", () => {
     ).toEqual([]);
   });
 
+  it('SCR-15/5x: a function the extension\'s redaction blanked is ?, not an issue (the loader redacts every key holding "token")', () => {
+    const files = evidence({
+      name: "app-data.json",
+      status: "ok",
+      json: { config: { domConfig: { screenTokenFunction: "<REDACTED>" } } },
+    });
+    expect(ruleRows(scripts5x, files, "SCR-15")).toEqual([
+      [
+        "unknown",
+        "The application's DOM settings → screenTokenFunction: redaction replaced part of it before it was read, so whether it parses as the player runs it is not known.",
+      ],
+    ]);
+  });
+
   it("SCR-17/4x: a segment key walking with * or .. is ? (whether the value is a list is the page's data)", () => {
     const files = evidence({
       name: "segments.json",
