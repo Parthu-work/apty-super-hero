@@ -1032,21 +1032,23 @@ Step 2 names the schema
 drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
 reported there as drops, and get their rule IDs with the check groups.
 
-## Hand-off (2026-12-04, Phase 2 complete)
+## Hand-off (2026-12-04, Phase 3 step 1 done)
 
-**Done:** Phase 1-close (pushed, `9f105ec`); Phase 2 step 1, the
-inventory (`1a3fc57`); step 2, the schema mirrors (`99863a5`); step 3
-TP5, the 5.x tooltip rows (`2d63f28`); LN5, the launcher rows (`65e3712`); VD5, the validation rows (`8eb7c0b`); TP4, the 4.x tooltip rows (`aef0b2f`); LN4, the launcher rows (`7a1ce6c`); VD4, the validation rows (`0e42b9e`). Step 3
-is complete. Step 4: the enabled symptoms (`044dfb3`); the element probe, the
-language and A-10 for items (`9bda515`); the wording, Ask Dapty and
-the copy (`74808c9`). Step 4 is complete. Step 5: the E2E matrix (`643c47f`). Step 6, Checkpoint 2 (§3):
-every `phases["2"]` condition mapped. **Phase 2 is complete.**
+**Done:** Phase 2 (complete, `6793fde`). FINISH-ALL: start `024eafd`;
+Step 0 D-01 `bc0f764`; Phase 3 step 1, the inventory (`0ee5ec5`,
+`ba1315b`): 63 new conditions under `phases["3"]` (90 listed), audit
+`--pinned --phase 1,2,3` passes (331 conditions).
 
-**Owner items, unchanged:** D-01 (§5), the MCP `offscreen` permission
-(§3 step 4), W5-51 once a release contains `bc82576a` (§3 step 5); 5.x
-smoke not run (no test items).
+**Owner items, unchanged:** the MCP `offscreen` permission (ask once in
+Phase 4), W5-51 once a release contains `bc82576a`; 5.x smoke not run.
 
-**Exact next step:** Phase 3, step 1: the inventory (gap hunt) as in
-Phase 2: A5-02…08, A4-01…16, C5-02…05, K5-01…11, K4-01…07, O4-01…04,
-P5-01, G5-12 / G5-14; the 5.x and 4.x gap tables; the player folders
-the prompt names. Commit the inventory alone under `phases["3"]`.
+**Exact next step:** Phase 3, step 2: schema mirrors in
+`packages/agent-core/src/apty/schema-mirror/v5.ts` for
+`announcement.json` (`announcement.schema.ts:200-245@3f3adba`),
+`checklist.json` (`checklist.schemas.ts:16-100`), `knowledge-content.json`
+(`knowledge-content.schema.ts:32-56,159-172`), `tag.json`, `labels.json`,
+`most-used-content.json`, `theme.json`, `smart-canvas-template.json`; 4.x
+in `v4.ts` for the announcement `properties` crash (A4-15) and the
+onboarding / custom-content shapes. Parity rows in
+`docs/development/schema-mirror-parity.md`; tests in
+`schema-mirror/index.test.ts`, fail-then-pass.
