@@ -416,7 +416,11 @@
       "D-38",
       "D-39",
       "D-41",
-      "G4-04"
+      "G4-04",
+      "O4-05",
+      "O4-06",
+      "G4-05",
+      "K4-08"
     ]
   },
   "conditions": [
@@ -13336,6 +13340,94 @@
         }
       ],
       "note": ""
+    },
+    {
+      "id": "O4-05",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "An onboarding task is kept only when deployable on this page; its knowledge-content items only when Published, its flows only when deployable.",
+      "decidedBy": "F",
+      "group": "Onboarding",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/onboarding/onboarding.effects.ts",
+          "from": 66,
+          "to": 87,
+          "what": "deployable tasks; KC Published; flows deployable",
+          "sha256": "de56e470573245c0036c28aea68f9afbaab3e58061b4458df7e8455a5350fd41"
+        }
+      ],
+      "note": "Found reading the uncited files under the Phase 3 folders."
+    },
+    {
+      "id": "O4-06",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Only workflow and knowledge-content items tick, from the user's completed flows and contents.",
+      "decidedBy": "U",
+      "group": "Onboarding",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/onboarding/onboarding-list/onboarding-list.component.tsx",
+          "from": 91,
+          "to": 108,
+          "what": "isCompleted per item type",
+          "sha256": "ebb2fa63998df6058be327e5e79ef03aa9330f5a7a6844ceada723ba2031cc86"
+        }
+      ],
+      "note": "Found reading the uncited files under the Phase 3 folders."
+    },
+    {
+      "id": "G4-05",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "The 4.x language picker lists only locales with showInPlayer.",
+      "decidedBy": "F",
+      "group": "Locale",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/app/locales/locales.selectors.ts",
+          "from": 7,
+          "to": 12,
+          "what": "showInPlayer filter",
+          "sha256": "906eaacdbcedf59ee4c22cb3cf074a718d88fbddd103c243604ad872c710670c"
+        }
+      ],
+      "note": "Found reading the uncited files under the Phase 3 folders."
+    },
+    {
+      "id": "K4-08",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "4.x groups: most-used needs its flag and shows a limited number of flows and knowledge contents in most-used order; favourites need their flag; a tag group needs the group flag, hides hideInWidget items (flows also need their rule) and shows only with items or child tags.",
+      "decidedBy": "F+U",
+      "group": "Widget",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/tool-list/group-content/group-content.component.tsx",
+          "from": 131,
+          "to": 209,
+          "what": "most-used, favourites, tags",
+          "sha256": "4ef2efa732f5b5ab1a362479637dd542dc1923e0a4cc2ca865d469a64283d056"
+        }
+      ],
+      "note": "Found reading the uncited files under the Phase 3 folders."
     }
   ]
 }

@@ -38,7 +38,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | Checkpoint 2 | the commit after the E2E matrix | `audit:apty-coverage` checks phases 1 and 2 (`--phase 1,2`); the uncited files under the Phase 2 directories read; the hand-test script (step 6) |
 | FINISH-ALL start | `024eafd` | `FINISH-ALL.md` (the prompt, verbatim) and its index line |
 | Step 0 D-01 | the commit after the start | The 4.x segment-js rows say what `window.var.js` does: a CSP block, a function or a plain value give the segments `{}` (keys and Custom user IDs read nothing); D-01 is a possible reason only where no reply comes (no `window.var.js`, or a non-cloneable result with the inline copy present, inferred) |
-| P3 inventory | the commit after Step 0 | Phase 3 condition list: 59 new conditions (5.x 31, 4.x 28) with hashed citations at the pins, 27 reused, under `phases["3"]`; A5-08, C-22 and K5-11 corrected (step 1, partial: uncited files) |
+| P3 inventory | `0ee5ec5` + the next commit (uncited files, 4 more conditions) | Phase 3 condition list: 59 new conditions (5.x 31, 4.x 28) with hashed citations at the pins, 27 reused, under `phases["3"]`; A5-08, C-22 and K5-11 corrected (step 1) |
 
 ## 2. Test output
 
@@ -838,7 +838,7 @@ its first and last lines checked before hashing.
 conditions; the twelve "newer" ranges are the Phase 1 ones verified on
 `a2d73e67` / `3ad61ef9`).
 
-`phases["3"]` lists 86 conditions:
+`phases["3"]` lists 90 conditions (O4-05, O4-06, G4-05 and K4-08 came from the uncited files, below):
 
 - 5.x, new (31): A5-02…08; C5-04, C5-05; K5-01…06, K5-08…11; G5-13,
   G5-14; C-11, C-13, C-19 (inferred), C-20, C-21, C-22; C-23 and C-24,
@@ -878,9 +878,53 @@ reports; an invalid event is logged and dropped,
 comes from an API call the Agent may not make (A1), so its rows can only
 say it is appended after the sorted list.
 
-**Partial:** the uncited files under the Phase 3 folders (63, listed by
-`check-apty-coverage.mjs --pinned`) are being read; each one that decides
-nothing is recorded here, with its lines, in the next commit.
+**Uncited files under the Phase 3 folders (63), read at the pins.** The
+manifest now cites four more of them (O4-05, O4-06, G4-05, K4-08, found
+here). I re-read the ones that matter (`conditions-evaluator.ts`,
+`announcement-user-preference.service.ts`, `onboarding.effects.ts`,
+`onboarding-list.component.tsx`, `locales.selectors.ts`,
+`group-content.component.tsx`) line by line before citing them.
+
+Decide nothing (actions, reducers that store what they are given,
+re-exports, stores, types, plain lookups); 4.x paths under
+`player3.0/src/components/`, 5.x under
+`packages/apps/player/src/main-content-script/`, all whole files:
+
+- 4.x: `Technical/themesV2/themes-v2.{actions,reducer}.ts`;
+  `app/group-content/group-content.{actions,reducer}.ts`;
+  `app/keywords/keywords.{actions,reducer}.ts`;
+  `app/locales/locales.actions.ts`; `onboarding/{index,onboarding.actions,onboarding.reducer}.ts`;
+  `tool-list/custom-content/{index,custom-content.actions,custom-content.reducer}.ts`;
+  `tools-ui/activities/activities.{actions,reducers,selectors}.ts`;
+  `tools-ui/announcements/{index,announcements.actions,announcements.reducer}.ts`.
+- 5.x: `locale/language-option.ts`, `locale/use-locale.controller.ts`;
+  `tool-items/checklists/checklist-content.store.ts`;
+  `tool-items/knowledge-content/knowledge-content.store.ts`;
+  `tool-items/content-aggregation/content-aggregation.types.ts`;
+  `tool-items/baseline-journey/baseline-journey-steps.mapper.ts`;
+  `visibility-rules/conditions.types.ts`.
+
+Decide something, but not whether an item is shown, or already covered:
+
+| File | Lines @pin | What it decides | Covered by |
+|---|---|---|---|
+| 5.x `visibility-rules/conditions-evaluator.ts` | 106-149 | Condition semantics (a missing value fails even NotEquals; left to right; empty is false) | Nothing: `ConditionEvaluator` is referenced nowhere in the player at `3f3adba` but in its spec, so it decides nothing today |
+| 5.x `announcement-user-preference.service.ts` | 19-25, 120-122 | A completion is "scheduled" only for REPEAT; the range key is always today's UTC date | Storage only; what shows is A5-05 / A5-06 |
+| 5.x `checklist-user-preference.service.ts` | 61-84, 220-226, 308-318 | Ticks, success dialog, completed counts | C5-05; the dialog is A5-07's checklist success dialog |
+| 5.x `reminder-user-preference.service.ts` | 18-53 | Reminder create/update/done | C-11 |
+| 5.x `checklist-success.service.ts` | 30-46 | Success dialog waits while another dialog is up, retrying each second | A5-07 (dialog gate) |
+| 5.x `popup/popup.service.ts` | 53-103 | No resolved popup shows nothing | P5-01 |
+| 5.x `help/help-content.service.ts` | 16-26 | Throws with no locale; hide-when-empty flag | W5-07; P5 hide-when-empty rows |
+| 5.x `checklist-content.service.ts` | 21-24 | Checklists read in the widget language | G5-13 |
+| 5.x `locale/locale.store.ts`, `use-tool-name-locale.controller.ts` | 13-17; 13-40 | Store default `en`; a text knowledge content is labelled "Unknown Tool" in the name helper | G5-13; cosmetic, no row |
+| 5.x `baseline-journey-store.service.ts`, `content-aggregation.service.ts`, `common-mappers/content-html.mapper.ts`, `visibility-rules/device-data.service.ts` | 170-257; 16-19; 1; 11-32 | Analytics run records; opens an aggregated item's URL; strips empty paragraphs; device data | C-23; K4-06 note; cosmetic; nothing shown |
+| 4.x `themesV2/themes-v2.selectors.ts` | 28-63 | Banner position and icons from the default theme | D-40 |
+| 4.x `app/keywords/keywords.effects.ts` | 16-27 | A failed keywords call stores an empty map, so keyword search matches nothing | D-31 |
+| 4.x `onboarding.effects.ts`, `onboarding-list*.tsx`, `onboarding-task*.tsx` | 66-87, 91-128, 16-43, 119-220 | Deployable items, ticks, pending item, counts; an empty list renders "0" | O4-05, O4-06; the rest display only |
+| 4.x `app/locales/locales.selectors.ts` | 7-37 | Picker lists `showInPlayer` locales | G4-05 |
+| 4.x `custom-content-modal.tsx` and the seven `content-*.tsx` viewers, `custom-content.selectors.ts` | 67-207; whole; 10-15 | Viewer by type (iframe/video/image/text, error text otherwise) | C-19 analogue for 4.x: viewer blanked by page CSP is NOT VERIFIED; no row |
+| 4.x `group-content.component.tsx`, `group-content-row.component.tsx`, `group-content-tags-renderer.component.tsx` | 131-265; 44-104; 20-31 | Most-used, favourites, tag groups | K4-08, D-29, D-30 |
+| 4.x `announcement-cta.effects.ts`, `actions/cta/cta-actions.component.tsx`, `actions/legacy/legacy-actions.component.tsx` | 76-161; 20-52; 23-44 | After every CTA is visited, or Hide, the announcement is removed and stored | A4-05 |
 
 ## 4. Owner decisions as answered
 
