@@ -29,6 +29,21 @@ branch `phase1-4x` (session C: WP9, the merges, WP10), started from
 | WP10 (session C) | `4233bdc`, follow-up (`phase1-4x`) | The case run: agent-core `case-run/aggregate.ts` (de-dupe by rule and subject, gate order with SCR-13 after Load, `issues` / `candidates` / `clear` / `no_data`, "Changed since last check"); browser-runtime `case-run/orchestrator.ts` (union of the groups' `files(version, symptom)`, fetched once, six at a time, then the item's files; groups via `Promise.allSettled`; a thrown group is a "?" row; abort), `case-4x.ts` + `probes/page-4x.ts` (the 4.x page facts), `case-answer.ts` (4.x case result; 5.x: the pack's gates beside the WP8 rows); responder runs Phase 1 workflow symptoms as a case; C7: the result settles with the checks, Ask Dapty arrives after (`LocalAnswer.after`, `tool_call_update`); `@apty/ui` `CaseResult`, extension `CaseRunSection` with Re-check |
 | Merges (session C) | `73959a7`, `4bd45c6` | `claude/blissful-cannon-g8o8bz` at `dbda972` (WP8 parts 1 and 2, session A) and `phase1-dapty` at `ef96442` (WP11, session B) merged into `phase1-4x`; conflicts were add/add only (`types.ts`, `card-layers.ts`, the review and STATUS tables), both sides kept |
 | WP3 | `90aee68` | The Apty Client is off by default (`aptyClientRecord`); the probed-CDN path and stored chats run on the case's replay; `inspect_extension_network` answers from `fetch_apty_file`; first-run, Options, Preflight and the settings card follow |
+| WP8 parts 3–8 (session A) | `64da9aa`, `a52f986`, `be59857`, `cfe28d8`, `d605d57`, `8cc1199`, `5283a23` | 5.x Load, Launch and Steps groups, list names and labels, the screen token from the files, split steps, CNV-05 English fallback |
+| WP8 reconciliation | `d4b51fb`, `0e9f24b`, `5853aad`, `fc88b80` | Session A and B merges; one implementation per condition; the full E2E run for WP8 |
+| WP11 (session B) | `4e71d01`, `ef96442`, `8e6c4a9`, `0e49692`, `690f666`, `e9c80f1`, `0f6ac47`, `bdee0b5`, `5baeadd` | The askDapty policy and reply classifier, the client and cards gate, the guidance panel, KB cards on a give-up, the Ask Dapty E2E, the version-prefixed question, abort after the Response is collected |
+| WP12 | `73aaa2b`, `5eaded6`, `b029283`, `a16384e` | Ask AI anyway (chain, quality check, Model A and B); security fixes; E2E against OpenAI and Anthropic fakes; text-only (owner decision) |
+| WP10 follow-ups | `2b17295`, `4158e07` | Copy for support (rule IDs, statuses, citations); one request per file per case |
+| WP16 | `a4f7f74`, `aa01b5e`, `c02da84`, `6167193`, `f062916`, `642fbce` | 4.x script files read as text; the page CSP from the response header; static checks on customer scripts, never run (acorn); SCR-12, SCR-10; D-01 / SCR-13 as a candidate |
+| WP17 | `2b2a7f0`, `1319e6d`, `c0f02b7` | D-16, D-41, C-1; C-8 and C-9 (the player on the page); the 5.x user file and cache (C-2 to C-5) |
+| WP13 | `a41696d`, `2a2986d` (A-8), `91a1d95` (D-1 part 2), `1134c2c` (D-1 part 1) | The real-tenant smoke test (5.x, then 4.x mode); the "Was this right?" mark, precision and resolution exports, the rule registry and demotion |
+| Block A | `e5733df`, `5b6c1c7`, `9957859`, `55cc994`, `49a3747`, `99ad86a`, `751e5be`, `2a2986d`, `0ccb5dc`, `fd56fe8`, `77ad8b5`, `a79c4bc`, `e7e3170`; partials `39d95ad`, `73feeb5`, `8d9e175` | A-1 to A-10, A-1b, A-10b, A-5 for 4.x; the A-1, A-6 and A-3/A-4 (4.x) partials |
+| WP15 (D-3) | `1522fe4`, `ae368f6`, `169c697` | The 5.x and 4.x case matrices and the shared kit; no `app-urls.json` when all three IDs are given |
+| WP14 (D-2) | `2d4ef33`, `cd10760`, `4746f5c` | One host gate, limits and abort on close, nothing stored; privacy and security docs; knip |
+| D-4 | `adb773d` | `docs/STATUS.md` Phase 1 rows |
+| Block B | `bcbbffe`, `5f0c392`, `0693814`, `17e3d64`, `56c229d`, `e5ae5a5`, `c0c58d1`, `1ebebad`, `34f6058`, `9b3c813` | The 56 conditions without rule IDs, to 218/218 (§3 "Block B") |
+| Block C | `de32b48` | ST5-07 container score, ST5-08 screen-token gate (SCR-15 fix waits for the owner) |
+| Block E | the commit after `1134c2c` | This file's §1–§9, the full E2E run |
 
 ## 2. Test output
 
@@ -947,6 +962,29 @@ From the review of `73aaa2b` before it was pushed:
     `reg delete "%K%" /f` or
     `sudo defaults delete "/Library/Managed Preferences/com.google.Chrome.extensions.bpiondflhhdplemamgggcdajclmoeple"`.
 
+### Block E: the full E2E suite (`1134c2c`, 2026-12-04)
+
+`npm run test:e2e` (95 files, 398 tests, 54 min): 390 pass, 3 fail, 5
+cancelled.
+- **The 5 cancelled tests and one failure** were the container, not the
+  code. `mcp.e2e` (4 tests, cancelled) and `phi-fixture.e2e` ("does not
+  reach an MCP client") need the MCP bridge built, and this container had
+  not built `apps/mcp-bridge`. After `npm run build` there, `mcp` passes
+  4/4 and `phi-fixture` 2/2.
+- **Three failures predate Phase 1 completion.** The completion prompt
+  says to record them and not change budgets:
+  - `perf-budgets`: the KB index build took 352 ms against its 300 ms
+    budget. It took 311–396 ms in this container since WP6 (§2 WP6).
+  - `panel-layout`: the file passes its sizes, then exceeds its 180 s
+    limit (§2 WP6, WP8).
+  - `dapty-check` "answers from the Client's record of the chat…": the
+    follow-up "Why does Retired flow not open?" runs a launch check
+    instead of reaching the model. It fails the same way on a build of
+    `91a1d95` (§3 "D-1 (WP13) part 1", Question 6).
+- **Result:** 395 of 398 pass with the bridge built. Every SE flow file
+  passes: se-flow-4x 26/26, se-flow-5x 26/26, intake, ask-dapty, ask-ai,
+  replay, visibility-check, scripts-static and segment-js-freeze.
+
 ## 3. Fail-then-pass proofs
 
 ### A1 + A2
@@ -1542,6 +1580,16 @@ Every default in master §5 and AUDIT-CORRECTIONS §E, with:
   you gave the IDs" (`CTX5-IDS` for W5-03, `CTX4-IDS` for P4-06). WP15
   asserts "no app-urls.json when all three IDs are given" for 5.x and 4.x.
 - A-5 for 4.x is finished before WP14 (see its section).
+- A-1b (the owner's request): ambiguous "not playing", "not starting",
+  "won't play" and "not opening" run S-LAUNCH and S-AUTO (`a79c4bc`).
+- Block C, Question 3: the container score never stops a published step,
+  because the mapper gives every published step `containers: []`, so
+  ST5-07 is ✓ (`stepContainersNone`).
+- Block C, Question 4: the element fields are the ones the player maps:
+  frames from `iframesPath`, and the screen token for `ELEMENT_PICKER`
+  and `JQUERY_SELECTION` only.
+- Order after Block C: D-1 part 2, then D-1 part 1, then Block E; then
+  "complete all of the rest … end to end".
 
 ## 5. Facts found changed
 
@@ -1782,13 +1830,282 @@ Phase 1 completion (A-2, the owner's title rule):
   `cause_found` causes only. "?" rows and KB answers keep the existing
   case-level "Was the finding right?".
 
+- Block E (§9): five conditions whose inferred part is reported as ✗
+  rather than as the candidate §5.1 asks for: D-03 (SCR-09/4x), D-18,
+  D-22, SCR-03/5x and SCR-14/4x. Making them candidates changes
+  statuses that existing tests assert, so it waits for the owner
+  (Question 5).
+
 - Root files (B2) are read from the content CDN and a pinned case only; a
   Client record or a capture has no root calls, so from those LD5-03 does
   not check the strings file and a theme outside `theme.json` stays "?".
 
 ## 8. Not run
 
-- No real tenant, Ask Dapty KB or real model (none given).
+- **Real tenant:**
+  - 5.x was run in part on 2026-11-30 (A-8, `docs/development/se-flow-real-tenant.md`). The root, application and environment files read `ok` with no credentials. The item file and the timestamp checks still need a tenant with published workflows.
+  - 4.x was not run: no 4.x tenant was given. The 4.x mode (D-1 part 2) is tested against a fake host only.
+- **Ask Dapty KB:** the built-in KB (A-9) is the default, but no E2E or unit test reaches the real ai-service. Every E2E browser answers `https://api.app.apty.ai/**` with a give-up.
+- **Real models:** none. Model A (OpenAI shape) and Model B (Anthropic shape) are fakes in every E2E.
+- **Rule precision:** the registry is empty. No pilot marks exist, so `rule-registry.mjs` has not been run on real CSVs.
+- **A hand test of this head by the owner:** it needs a person, a browser and a real tenant. The build, load and policy steps are in "Testing by hand" (§2). The last hand test was the one that produced Block A.
+
+## 9. Every §5.1 condition and its rule (Block E)
+
+`PHASE-1-WORKFLOWS.md` §5.1 lists 227 names. With aliases folded together they are 217 conditions in `docs/development/coverage-manifest.json` (`phases["1"]`; the manifest's 218th entry, SCR-14/5x, is a Block B addition outside the list), and `npm run audit:apty-coverage` checks that list. None is missing. Every condition has at least one rule ID. 8 are partial, with the reason in the last column. "Inferred" rows follow §5.1: they are a candidate or "?", and never appear under "Issues found", except the five that Question 5 names. The table is generated from the manifest, in §5.1's order.
+
+| Condition | Version | Rule IDs | Manifest status | Partial, or a note |
+|---|---|---|---|---|
+| W5-01 | 5.x | LD5-W5-01 | inferred | Inferred: a candidate or ?, never under Issues found |
+| W5-02 | 5.x | LD5-W5-02 | verified | — |
+| W5-03 | 5.x | WNV-02, WNV-03, CTX5-W5-03, CTX5-IDS | verified | — |
+| W5-04 | 5.x | SCH-02 | verified | — |
+| W5-05 | 5.x | SCH-02, LD5-01 | verified | — |
+| W5-06 / G5-05 | 5.x | LD5-W5-06 | verified | — |
+| W5-07 / G5-12 | 5.x | LD5-03 | verified | — |
+| W5-08 | 5.x | WNV-07 | verified | — |
+| W5-09 | 5.x | WNV-06, WNV-07 | verified | — |
+| W5-10 | 5.x | WNV-W5-10 | verified | — |
+| W5-11 | 5.x | WNV-06 | verified | — |
+| G5-06 | 5.x | LD5-02 | verified | — |
+| G5-10 | 5.x | LI5-G5-10 | verified | — |
+| G5-11 | 5.x | LI5-G5-11 | verified | — |
+| P5-01 | 5.x | LI5-P5-01 | verified | — |
+| W5-15 / G5-19 | 5.x | SCH-01, SCH-03, SCH-04 | verified | — |
+| W5-16 | 5.x | CNV-13, LI5-01 | verified | — |
+| W5-17 | 5.x | CNV-05 | corrected | — |
+| W5-18 | 5.x | CNV-05 | corrected | — |
+| W5-19 | 5.x | CNV-03 | verified | — |
+| W5-20 / G5-17 | 5.x | CNV-09, WNV-06 | verified | — |
+| W5-21 / G5-16 | 5.x | LI5-W5-21 | verified | — |
+| W5-22 / G5-15 | 5.x | CNV-12 | verified | — |
+| W5-24 | 5.x | LI5-W5-24 | verified | — |
+| W5-26 | 5.x | AT5-01 | verified | — |
+| W5-27 | 5.x | AT5-02 | verified | — |
+| W5-28 | 5.x | AT5-02 | verified | — |
+| W5-29 | 5.x | AT5-03 | corrected | — |
+| W5-30 | 5.x | AT5-04 | verified | — |
+| W5-31 | 5.x | AT5-05 | verified | — |
+| W5-33 | 5.x | AT5-W5-33 | verified | — |
+| W5-34 | 5.x | LC5-W5-34 | verified | — |
+| W5-35 | 5.x | LC5-03 | verified | — |
+| W5-36 | 5.x | LC5-04 | verified | — |
+| W5-37 | 5.x | LC5-04 | verified | — |
+| W5-38 | 5.x | LC5-02 | verified | — |
+| W5-40 | 5.x | LC5-01 | corrected | — |
+| W5-41 | 5.x | SCH-02 | verified | — |
+| W5-43 | 5.x | ST5-07, ST5-08 | corrected | **Partial:** ST5-07 ✓. ST5-08's constant screen-token decision is unit-tested but not reached in the browser, because the loader redacts `screenToken` and the token function in every mode (§3 Block C, Question 2) |
+| W5-44 | 5.x | ST5-05 | verified | — |
+| W5-45 | 5.x | ST5-03 | corrected | — |
+| W5-46 | 5.x | ST5-03 | corrected | — |
+| W5-48 | 5.x | ST5-W5-48 | corrected | — |
+| W5-49 | 5.x | ST5-04 | corrected | — |
+| W5-50 | 5.x | ST5-01 | verified | — |
+| W5-51 | 5.x | ST5-06 | corrected | — |
+| W5-53 | 5.x | ST5-W5-53 | verified | — |
+| W5-54 | 5.x | ST5-W5-54 | verified | — |
+| W5-56 | 5.x | ST5-W5-56 | verified | — |
+| W5-57 | 5.x | ST5-W5-57 | corrected | — |
+| W5-59 | 5.x | UH5-W5-59 | verified | — |
+| W5-60 / W5-61 | 5.x | UH5-W5-60 | verified | — |
+| G5-22 | 5.x | UH5-G5-22 | verified | — |
+| W5-62 | 5.x | UH5-W5-62 | verified | — |
+| W5-63 | 5.x | ST5-W5-63 | corrected | — |
+| W5-64 | 5.x | ST5-W5-64 | corrected | — |
+| W5-65 | 5.x | AT5-W5-65 | verified | — |
+| W5-66 | 5.x | ST5-10 | verified | — |
+| W5-67 | 5.x | ST5-09 | verified | — |
+| W5-68 | 5.x | UH5-W5-68 | verified | — |
+| W5-69 | 5.x | AT5-W5-69 | verified | — |
+| W5-70 | 5.x | AT5-W5-70 | inferred | Inferred: a candidate or ?, never under Issues found |
+| W5-71 | 5.x | AT5-W5-71 | verified | — |
+| W5-72 / C5-02 / C5-03 | 5.x | LC5-W5-72 | corrected | — |
+| W5-73 | 5.x | ST5-W5-73 | verified | — |
+| W5-74 | 5.x | LC5-02 | verified | — |
+| W5-75 | 5.x | LC5-W5-75 | inferred | Inferred: a candidate or ?, never under Issues found |
+| W5-76 | 5.x | ST5-W5-76 | inferred | Inferred: a candidate or ?, never under Issues found |
+| W5-77 | 5.x | LD5-W5-77 | verified | — |
+| K5-07 | 5.x | LI5-02 | corrected | — |
+| SCR-01/5x | 5.x | SCR-01 | verified | — |
+| SCR-02/5x | 5.x | SCR-02 | verified | — |
+| SCR-03/5x | 5.x | SCR-03 | inferred | **Partial:** The sync wrapper is verified. The effect of a returned Promise is inferred, but SCR-03 reports it as ✗; the scripts group's INFERRED set holds only SCR-06/4x and SCR-14/5x. Waits for the owner (Question 5) |
+| SCR-04/5x | 5.x | SCR-04 | verified | — |
+| SCR-05/5x | 5.x | SCR-05 | verified | — |
+| SCR-06/5x | 5.x | SCR-06 | verified | — |
+| SCR-07/5x | 5.x | SCR-07 | verified | — |
+| SCR-08/5x | 5.x | SCR-08 | inferred | Inferred: a candidate or ?, never under Issues found |
+| SCR-09/5x | 5.x | SCR-09 | verified | — |
+| SCR-10/5x | 5.x | SCR-10 | verified | — |
+| SCR-15/5x | 5.x | SCR-15 | verified | — |
+| SCR-19/5x | 5.x | LD5-C-1 | verified | — |
+| SCR-22/5x | 5.x | SCR-22 | verified | — |
+| C-1 | 5.x | LD5-C-1 | verified | — |
+| C-2 | 5.x | UH5-C-2 | verified | — |
+| C-3 / C-12 | 5.x | UH5-C-3 | verified | — |
+| C-4 | 5.x | UH5-C-4 | verified | — |
+| C-5 | 5.x | LD5-C-5 | verified | — |
+| C-6 | 5.x | UH5-C-6 | verified | — |
+| C-7 | 5.x | LD5-C-7 | verified | — |
+| C-8 | 5.x | LD5-C-8 | inferred | Inferred: a candidate or ?, never under Issues found |
+| C-9 / CS-3090 | 5.x | LD5-C-9 | corrected | — |
+| C-10 | 5.x | LD5-W5-06 | verified | — |
+| C-14 | 5.x | LC5-C-14, LC5-02 | verified | — |
+| C-15 | 5.x | LC5-02 | verified | — |
+| C-16 / O-5 | 5.x | UH5-C-2 | verified | — |
+| C-17 | 5.x | LD5-W5-02 | inferred | Inferred: a candidate or ?, never under Issues found |
+| C-18 | 5.x | ST5-C-18 | verified | — |
+| P4-01 | 4.x | LD4-P4-01 | verified | — |
+| P4-02 | 4.x | LD4-P4-02 | verified | — |
+| P4-04 | 4.x | LD4-P4-04 | verified | — |
+| P4-05 | 4.x | LD4-P4-05 | verified | — |
+| P4-06 | 4.x | LD4-P4-06, CTX4-P4-06, CTX4-IDS | verified | — |
+| P4-07 | 4.x | W4X-02, W4X-03 | corrected | — |
+| P4-08 | 4.x | W4X-04 | verified | — |
+| P4-10 | 4.x | LD4-P4-10 | verified | — |
+| P4-11 | 4.x | LD4-P4-11 | verified | — |
+| P4-12 | 4.x | W4X-06 | verified | — |
+| P4-13 | 4.x | LD4-P4-13 | verified | — |
+| P4-14 | 4.x | LD4-P4-14 | verified | — |
+| P4-15 / G4-02 | 4.x | W4X-05 | verified | — |
+| P4-16 | 4.x | LD4-F4-65 | verified | — |
+| P4-17 | 4.x | LD4-P4-17 | verified | — |
+| P4-18 | 4.x | LD4-P4-18 | verified | — |
+| G4-01 | 4.x | LD4-G4-01 | verified | — |
+| G4-04 | 4.x | LD4-G4-04 | verified | — |
+| F4-01 | 4.x | FL4-F4-01 | verified | — |
+| F4-02 | 4.x | FL4-F4-02 | verified | — |
+| F4-03 | 4.x | FL4-F4-03 | verified | — |
+| F4-04 | 4.x | FL4-F4-04 | verified | — |
+| F4-05 | 4.x | FL4-F4-05 | verified | — |
+| F4-06 | 4.x | FL4-F4-06 | verified | — |
+| F4-07 | 4.x | LD4-G4-01 | verified | — |
+| F4-08 | 4.x | FL4-F4-08 | corrected | — |
+| F4-20 | 4.x | AT4-F4-20 | verified | — |
+| F4-21 | 4.x | AT4-F4-21 | corrected | — |
+| F4-22 | 4.x | AT4-F4-70 | verified | — |
+| F4-23 | 4.x | FL4-F4-23 | corrected | — |
+| F4-26 | 4.x | FL4-F4-26 | corrected | — |
+| F4-27 | 4.x | FL4-F4-27 | corrected | — |
+| F4-29 | 4.x | FL4-F4-29 | verified | — |
+| F4-30 | 4.x | FL4-F4-30 | verified | — |
+| F4-31 | 4.x | FL4-F4-31 | verified | — |
+| F4-32 | 4.x | FL4-F4-32 | corrected | — |
+| F4-34 | 4.x | FL4-F4-34 | verified | — |
+| F4-37 | 4.x | FL4-F4-37 | corrected | — |
+| F4-38 | 4.x | FL4-F4-38 | verified | — |
+| F4-41 | 4.x | FL4-F4-84 | inferred | Inferred: a candidate or ?, never under Issues found |
+| F4-45 | 4.x | FL4-F4-82 | corrected | — |
+| F4-46 | 4.x | FL4-F4-46 | corrected | — |
+| F4-63 | 4.x | AT4-F4-63 | verified | — |
+| R4-01 | 4.x | FR4-R4-01 | verified | — |
+| R4-02 | 4.x | FR4-R4-02 | verified | — |
+| F4-64 | 4.x | LD4-F4-64 | verified | — |
+| F4-65 | 4.x | LD4-F4-65 | verified | — |
+| F4-66 | 4.x | AT4-F4-66 | verified | — |
+| F4-67 | 4.x | AT4-F4-67 | verified | — |
+| F4-68 | 4.x | AT4-F4-68 | verified | — |
+| F4-69 | 4.x | AT4-F4-69 | verified | — |
+| F4-70 | 4.x | AT4-F4-70 | verified | — |
+| F4-71 | 4.x | FL4-F4-71 | corrected | — |
+| F4-72 | 4.x | FL4-F4-72 | verified | — |
+| F4-73 | 4.x | FL4-F4-73 | verified | — |
+| F4-74 | 4.x | FL4-F4-74 | verified | — |
+| F4-75 | 4.x | FL4-F4-75 | inferred | Inferred: a candidate or ?, never under Issues found |
+| F4-76 | 4.x | FL4-F4-76 | verified | — |
+| F4-77 | 4.x | FL4-F4-77 | verified | — |
+| F4-78 | 4.x | FL4-F4-78 | verified | — |
+| F4-79 | 4.x | FL4-F4-79 | verified | — |
+| F4-80 | 4.x | LD4-F4-80, W4X-03 | verified | — |
+| F4-81 | 4.x | LD4-F4-81 | inferred | Inferred: the injected-mode throw is a candidate; Extension mode ✗ follows from the code |
+| F4-82 | 4.x | FL4-F4-82 | verified | — |
+| F4-83 | 4.x | FL4-F4-83 | inferred | Inferred: a candidate or ?, never under Issues found |
+| F4-84 | 4.x | FL4-F4-84 | verified | — |
+| F4-85 | 4.x | FL4-F4-85 | verified | — |
+| SCR-01/4x | 4.x | SCR-01 | verified | — |
+| SCR-02/4x | 4.x | SCR-02 | verified | — |
+| SCR-03/4x | 4.x | SCR-03 | verified | — |
+| SCR-04/4x | 4.x | SCR-04 | verified | — |
+| SCR-06/4x | 4.x | SCR-06 | inferred | Inferred: a candidate or ?, never under Issues found |
+| SCR-08/4x | 4.x | SCR-08 | inferred | Inferred: a candidate or ?, never under Issues found |
+| SCR-09/4x | 4.x | SCR-09 | verified | — |
+| SCR-11/4x | 4.x | SCR-11 | verified | — |
+| SCR-12/4x | 4.x | SCR-12 | verified | — |
+| SCR-13/4x | 4.x | LD4-SCR-13 | verified | — |
+| SCR-14/4x | 4.x | SCR-14 | inferred | **Partial:** A non-object result becoming {} is verified. "No reply" for a non-cloneable result is inferred, but SCR-14 reports both as ✗. Waits for the owner (Question 5) |
+| SCR-16/4x | 4.x | FL4-SCR-16 | verified | — |
+| SCR-17/4x | 4.x | SCR-17 | verified | — |
+| SCR-20/4x | 4.x | SCR-20 | corrected | — |
+| SCR-21/4x | 4.x | FL4-F4-74 | verified | — |
+| D-01 | 4.x | LD4-SCR-13 | verified | — |
+| D-02 | 4.x | SCR-12, SCR-03, SCR-14 | verified | — |
+| D-03 | 4.x | SCR-09 | inferred | **Partial:** Inferred (page globals probably undefined in the content script's window.top read), but SCR-09/4x reports a path the page lacks as ✗, not as a candidate. Waits for the owner (Question 5) |
+| D-04 | 4.x | FL4-D-04 | verified | — |
+| D-05 | 4.x | SCR-17 | verified | — |
+| D-06 | 4.x | FL4-D-06 | verified | — |
+| D-07 | 4.x | SCR-03, SCR-12 | verified | — |
+| D-08 | 4.x | FL4-F4-74 | verified | **Partial:** The legacy engine runs decision scripts in the top frame only (`rules-context-builder.service.ts:183-217@bbb4cbc`); that is not a row (§3 Block B) |
+| D-09 | 4.x | SCR-20, FL4-D-09 | corrected | — |
+| D-10 | 4.x | SCR-06 | verified | **Partial:** That custom-js runs once per frame and doubles as the SSO token probe (`backend.ts:634-638`, `sso.helpers.ts:119-128@bbb4cbc`) is not a row (§3 Block B) |
+| D-13 | 4.x | SCR-12 | verified | — |
+| D-14 | 4.x | FL4-SCR-16 | verified | — |
+| D-15 | 4.x | LD4-D-15 | verified | — |
+| D-16 | 4.x | W4X-04 | verified | — |
+| D-17 | 4.x | LD4-D-17 | verified | — |
+| D-18 | 4.x | LD4-D-18 | inferred | **Partial:** Inferred (NOT VERIFIED in Firefox), but reported ✗, not as the candidate §5.1 asks for. Changing it changes asserted statuses, so it waits for the owner (Question 5) |
+| D-19 | 4.x | LD4-P4-04 | inferred | Inferred: a candidate or ?, never under Issues found |
+| D-20 | 4.x | LD4-D-20 | verified | — |
+| D-21 | 4.x | LD4-D-21 | verified | — |
+| D-22 | 4.x | LD4-D-22 | inferred | **Partial:** Inferred (the browser's CSP in an about:blank frame), but reported ✗, not as the candidate §5.1 asks for. Waits for the owner (Question 5) |
+| D-23 | 4.x | LD4-D-23 | verified | — |
+| D-24 | 4.x | LD4-D-24 | corrected | — |
+| D-25 | 4.x | LD4-D-25 | corrected | — |
+| D-26 | 4.x | LD4-D-26 | corrected | — |
+| D-27 | 4.x | LD4-D-27 | verified | — |
+| D-28 | 4.x | LD4-G4-01 | corrected | — |
+| D-29 | 4.x | FL4-F4-08 | corrected | — |
+| D-30 | 4.x | FL4-D-30 | verified | — |
+| D-31 | 4.x | FL4-D-31 | verified | — |
+| D-32 | 4.x | FL4-F4-27 | verified | — |
+| D-33 | 4.x | FL4-D-33, FL4-F4-78 | verified | — |
+| D-34 | 4.x | FL4-D-34, FL4-F4-32 | corrected | — |
+| D-35 | 4.x | FL4-F4-82 | verified | — |
+| D-37 | 4.x | FL4-D-37 | verified | — |
+| D-38 | 4.x | SCR-11, AT4-F4-63 | corrected | — |
+| D-39 | 4.x | FL4-D-39 | verified | — |
+| D-41 | 4.x | LD4-D-41 | verified | — |
+
+## 10. What Phase 2 can reuse
+
+Phase 2 covers tooltips, launchers and validations.
+
+**Reusable as is:**
+- **Fetching:**
+  - The host gate, fetch limits and abort on close: `apty/replay/content-source.ts`, A1, A2, WP14.
+  - The catalogue already lists `tooltip.json`, `launcher.json`, `validation.json` and `validation-disable-element.json` for both versions (`replay/catalogue.ts`).
+  - The case replay and the version adapters.
+- **Rules:** the 5.x rule engine, both segment evaluators and the MAIN-world key reader (`agent-core/src/apty/rules`, WP5). A tooltip's or launcher's visibility rule uses the same grammar.
+- **Symptoms:** the router and the groups table (`apty/coverage/symptoms.ts`).
+  - `S-TOOLTIP`, `S-LAUNCHER` and `S-VALIDATION` already have their groups.
+  - Only `PHASE1_SYMPTOMS` keeps them on the existing checks.
+- **The case run:**
+  - the orchestrator (the union of the groups' `files(version, symptom)`, fetched once);
+  - `aggregate()` (issues, candidates, clear, no data; the rule registry);
+  - the live checklist rows, the intake, Re-check and the case record.
+- **Scripts:** the static checks (`apty/scripts`, WP16), which never run a script. A validator script is another wrapper kind in `inventory.ts`.
+- **Element checks:** the selector probe and the screen-token decision (`apty/elements`).
+- **Coverage:**
+  - The coverage manifest and `audit:apty-coverage` / `audit:apty-drift`; a Phase 2 list is a new `phases["2"]` entry.
+  - The WP13 mark and precision, which work for any rule ID.
+- **E2E:** the kit (`tooling/e2e/se-flow-kit.mjs`, the fake 4.x and 5.x content hosts, the fake Client, the OpenAI and Anthropic model fakes).
+
+**Needs change or new work:**
+- **Schema mirrors** (`apty/schema-mirror`): they cover the workflow files only (§7 WP4). Tooltip, launcher and validation shapes are new.
+- **New check groups** for each item kind, on the shared group shape (`check-group.ts`).
+  - The Element group so far decides workflow steps only.
+  - A launcher's target reuses the Launch group's start-step code.
+- **4.x:** launchers, announcement CTAs and smart canvas are info rows today (§7 WP9), so Phase 2 must decide them.
+- **Inferred rows:** the five reported as ✗ (Question 5) should be settled before Phase 2 adds more inferred rows, so the "inferred → candidate" rule is applied in one place, the way the scripts group's `INFERRED` set does it.
+- **Redaction:** the loader's secret pass blanks every key holding "token" (Question 2). Element checks for tooltips and launchers depend on the same `screenToken` field.
 
 ## Hand-off (WP8, 2026-11-29; stopped by the owner) — session A
 
@@ -2196,9 +2513,23 @@ constant screen-token function; see §3 "Block C", and its SCR-15 finding
 that waits for the owner) is the commit after that. D-1 part 2 (the 4.x
 smoke-test mode, not run) is `91a1d95`. D-1 part 1 (the mark, precision,
 registry and demotion; see §3 "D-1 (WP13) part 1") is the commit after
-that. Next is Block E: finish this file's §1–§8, add §9 (every §5.1
-condition with its rule ID, or why it is partial), and run the full E2E
-suite once.
+that (`1134c2c`). Block E is the commit after that: §1 completed, the
+full E2E run (§2 "Block E"), §8 extended, §9 (every §5.1 condition with
+its rule ID or why it is partial) and §10 (what Phase 2 can reuse).
+**Phase 1 completion is done.** What is left waits for the owner:
+
+1. Approve the SCR-15 fix (`scr15-redaction.patch`, kept outside the
+   repository) and the B-2a assertion change it needs (§3 "Block C").
+2. Keep `screenToken` and the token function out of the loader's secret
+   pass for the local check only, never for the model (§7 Block C).
+3. A 4.x tenant, an SSO one if possible, for the smoke test; a 5.x tenant
+   with published workflows for the item-file and timestamp checks.
+4. Export the pilot's precision CSVs and run `rule-registry.mjs` once
+   there are marks.
+5. The five inferred rows reported as ✗ (§7, §9): make them candidates?
+6. `dapty-check`'s follow-up (§2 "Block E"): should the test ask a
+   question that still goes to the model, or should "Why does X not
+   open?" after an Ask Dapty card go to the model?
 
 **Earlier next step (done for 5.x): D-3 (WP15) with a case for every Block A item, then the
 core of D-2 (WP14)** (completion prompt §4a step 3). For A-10 WP15 needs

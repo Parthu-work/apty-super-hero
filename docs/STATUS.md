@@ -347,7 +347,7 @@ part 2 added D-04, D-06, D-09, D-30, D-31, D-37, D-39).
 | WP12 Ask AI anyway | Done | `73aaa2b`, `5eaded6` (security fixes), `b029283`, `a16384e` (text-only) | — |
 | WP13 Accuracy and measurement (Phase 1 rules) | Done | `a41696d` (smoke test), A-8 `2a2986d` (5.x real-tenant results); D-1 part 2 `91a1d95` (4.x smoke-test mode, fake host only); D-1 part 1 (the "Was this right?" mark per issue, precision and resolution exports, the rule registry and demotion) | A 4.x real-tenant run waits for a 4.x tenant; the 5.x item-file and timestamp checks wait for a tenant with published workflows; no rule is demoted until the pilot's marks are exported and the owner runs `rule-registry.mjs` |
 | WP14 Production readiness (Phase 1 code) | Done | `2d4ef33`, `cd10760`, `4746f5c` | Residuals listed in PHASE-1-REVIEW "D-2 (WP14)": a page Proxy or patched built-ins in the main world; page reads bounded, not abortable; hostnames kept as PRIVACY.md lists |
-| WP15 End-to-end matrix (workflow symptoms) | Done for the built rows | `1522fe4` (5.x), `ae368f6` (4.x), `169c697` (all three IDs) | A case for each Block B row as it lands; the full E2E suite and preflight counts at hand-over (Block E) |
+| WP15 End-to-end matrix (workflow symptoms) | Done | `1522fe4` (5.x), `ae368f6` (4.x), `169c697` (all three IDs) | — (Block E: the full suite at `1134c2c`, 395 of 398 with the MCP bridge built; `perf-budgets`, `panel-layout` and one `dapty-check` test fail as before, PHASE-1-REVIEW §2 "Block E") |
 | WP16 Customer scripts (workflow kinds) | Partial | `c02da84`, `a4f7f74`, `aa01b5e`, `642fbce` (D-01 / SCR-13 candidate), `6167193` (SCR-12), `f062916` (SCR-10); Block B-1 (SCR-13/4x, SCR-06/4x, SCR-14/5x, SCR-11/4x); Block B-2a (SCR-07/5x, SCR-15/5x, SCR-16/4x, SCR-17/4x, SCR-20/4x, SCR-21/4x); Block B-2b (SCR-08/4x, SCR-08/5x, SCR-09/4x, SCR-09/5x, SCR-22/5x) | — (Block B-4 part 1 maps D-02, D-03, D-05, D-07, D-08, D-10, D-13, D-14, D-38 onto its rules; part 2 adds D-09's pauseFlow and fail) |
 | WP17 Platform rows (workflow scope) | Partial | `2b2a7f0`, `1319e6d`, `c0f02b7`; Block B launch group (C-14, C-15, D-32, D-33) `bcbbffe`; C-10, C-16, C-17; Block B-3 (C-6, C-7, C-18); Block B-4 part 1 (D-17 to D-27); Block B-4 part 2 (D-04, D-06, D-30, D-31, D-37, D-39) | — |
 
@@ -357,9 +357,11 @@ done. Block A partials closed (A-1, A-6, A-3/A-4 for 4.x). Block B done
 (218/218). Block C done (ST5-07, ST5-08); its SCR-15 finding (a redacted
 screen-token function reads as not parsing) waits for the owner. D-1 (WP13) done:
 part 2 (the 4.x smoke-test mode, not run) and part 1 (the mark, precision,
-registry and demotion). Next: Block E (hand-over:
-full E2E and preflight, the real-tenant smoke run, the owner's hand-test
-script).
+registry and demotion). Block E done: PHASE-1-REVIEW §1–§10, including
+every §5.1 condition with its rule ID or why it is partial (§9) and the
+full E2E run (§2). What waits for the owner is listed in its last
+hand-off: the SCR-15 fix, the screen-token redaction, a 4.x tenant, the
+pilot's marks, five inferred rows, and one dapty-check follow-up.
 
 WP0 baseline at `f6b682e`: `npm run preflight` green (unit tests:
 agent-core 724, browser-runtime 2,277, ui 535, browser-extension 790,
