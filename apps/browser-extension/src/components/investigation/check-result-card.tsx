@@ -999,11 +999,13 @@ function AskDaptyGuidancePanel({
 /** The card's title names the symptom the SE reported, not always "not visible" (A-2). */
 function workflowSymptomTitle(
   symptoms: readonly string[] | undefined,
+  packId: string,
 ):
   | "checkPack.titleItemPlay"
   | "checkPack.titleItemStep"
   | "checkPack.titleItemLaunch"
   | "checkPack.titleItemAuto"
+  | "checkPack.titleItemValidation"
   | undefined {
   if (!symptoms) return undefined;
   const has = (s: string) => symptoms.includes(s);
@@ -1011,6 +1013,10 @@ function workflowSymptomTitle(
   if (has("S-STEP")) return "checkPack.titleItemStep";
   if (has("S-LAUNCH")) return "checkPack.titleItemLaunch";
   if (has("S-AUTO")) return "checkPack.titleItemAuto";
+  // The element check's own title already names what it looked for.
+  if (has("S-VALIDATION") && packId !== "element-not-found") {
+    return "checkPack.titleItemValidation";
+  }
   return undefined;
 }
 
@@ -1027,7 +1033,7 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
   const { verdict, subject, scan } = result;
   const kind = t(`checkPack.kind.${subject.kind}`);
   const symptomTitle = subject.query
-    ? workflowSymptomTitle(result.caseRun?.symptoms)
+    ? workflowSymptomTitle(result.caseRun?.symptoms, result.packId)
     : undefined;
   const title = symptomTitle
     ? t(symptomTitle, { name: subject.name ?? subject.query ?? "" })

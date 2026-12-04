@@ -296,6 +296,74 @@ const BROKEN =
 const STEP_PROBLEM =
   /\bstep\s*\d*\b[^.?!]{0,40}\b(?:stuck|broken|break|hangs?|freezes?|freezing|frozen|wrong (?:element|place|branch)|ends? (?:early|too soon)|skips?|jumps?|spinn)|\b(?:stuck|hangs?|ends? early|wrong branch)\b[^.?!]{0,30}\bstep\b/;
 
+/** A validation that does not run (with "validation" in the message). */
+const VALIDATION_IDLE =
+  /(?:\bnot|n't|\bnever|\bno longer|\bstopped)\s+(?:being\s+)?(?:fir(?:e|es|ing)|trigger(?:s|ed|ing)?|run(?:s|ning)?|work(?:s|ing)?|check(?:s|ing)?|validates?|validating)\b/;
+/** A field or button whose disabling is wrong: not disabled, or disabled for good (S-VALIDATION's disable group). */
+const DISABLE_WRONG =
+  /(?:\bnot|n't|\bnever|\bno longer)\s+(?:being\s+)?(?:disabled|blocked|greyed out|grayed out)\b|\b(?:stays?|remains?|still|always|stuck|keeps? being)\s+(?:disabled|greyed out|grayed out|blocked|enabled)\b/;
+/** A field the SE says is not checked, with no kind named. */
+const NOT_VALIDATED =
+  /\bnot (?:being )?validated\b|\bno (?:error|validation) message\b/;
+const BUTTON = /\bbuttons?\b/;
+/** A click with no effect: a launcher that opens nothing, or a button a validation holds disabled. */
+const DOES_NOTHING =
+  /\bdoes nothing\b|\bdoes(?:n't| not) do anything\b|\bnothing happens\b|\b(?:does(?:n't| not)|won't|will not) (?:work|respond|click)\b|\bis(?:n't| not) (?:working|clickable|responding)\b|\bnot clickable\b/;
+const TOOL_KINDS: readonly ContentKind[] = [
+  "tooltip",
+  "launcher",
+  "validation",
+];
+
+/**
+ * Phase 2 wording (ALL-FEATURES step 4): a validation that does not run or
+ * does not hold its button, a button that does nothing, and a message
+ * naming more than one kind of tool item. Ambiguous wording runs the union.
+ */
+function toolSymptoms(
+  lower: string,
+  kind: ContentKind | undefined,
+  query: string | undefined,
+): SymptomRoute[] {
+  if (HOW_TO.test(lower) || NOT_A_SYMPTOM.test(lower) || STUDIO_UI.test(lower))
+    return [];
+  const route = (k: ContentKind, named = true): Route => ({
+    packId: "content-not-visible",
+    kind: k,
+    ...(named && query ? { query } : {}),
+  });
+  const found: SymptomRoute[] = [];
+  if (
+    (kind === "validation" && VALIDATION_IDLE.test(lower)) ||
+    ((!kind || kind === "validation") &&
+      (DISABLE_WRONG.test(lower) || NOT_VALIDATED.test(lower)))
+  ) {
+    found.push({ symptom: "S-VALIDATION", route: route("validation") });
+  }
+  if (
+    !kind &&
+    !WIDGET.test(lower) &&
+    BUTTON.test(lower) &&
+    DOES_NOTHING.test(lower)
+  ) {
+    // Which item the button is is not known, so no name is looked up: a
+    // launcher check by a validation's button name would call it unpublished.
+    found.push(
+      { symptom: "S-LAUNCHER", route: route("launcher", false) },
+      { symptom: "S-VALIDATION", route: route("validation", false) },
+    );
+  }
+  if (NOT_VISIBLE.test(lower)) {
+    for (const k of TOOL_KINDS) {
+      const pattern = KIND_WORDS.find(([w]) => w === k)?.[1];
+      if (pattern?.test(lower)) {
+        found.push({ symptom: KIND_SYMPTOM[k], route: route(k) });
+      }
+    }
+  }
+  return found;
+}
+
 /** The kind of item a route is about, as its symptom (WP6). */
 const KIND_SYMPTOM: Record<ContentKind, SymptomId> = {
   workflow: "S-LIST",
@@ -365,6 +433,11 @@ export function routeSymptoms(message: string): SymptomRoute[] {
                 : KIND_SYMPTOM[single.kind]
               : KIND_SYMPTOM[single.kind];
     add(symptom, single);
+  }
+  if (!workflow) {
+    for (const tool of toolSymptoms(lower, kind, query)) {
+      add(tool.symptom, tool.route);
+    }
   }
   if (workflow && found.length === 0 && BROKEN.test(lower)) {
     add("S-LAUNCH", workflowRoute);

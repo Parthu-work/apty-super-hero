@@ -2025,6 +2025,7 @@
     "titleItemLaunch": "Why “{{name}}” may not open",
     "titleItemPlay": "Why “{{name}}” may not open or start by itself",
     "titleItemStep": "Why “{{name}}” may be stuck or end early",
+    "titleItemValidation": "Why the “{{name}}” validation may not check its field or hold its button",
     "titleScan": "Visibility check: every {{kind}}",
     "titleGeneric": "Visibility check",
     "titleWidget": "Why the widget may not be visible",

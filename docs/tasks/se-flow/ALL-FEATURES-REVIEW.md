@@ -32,7 +32,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P2 LN4 | `7a1ce6c` | 4.x launcher rows (`launcher-4x.ts`): the target, the schedule, page and element as three L4-02 rows, the locale with no fallback, the rule, the segments taken together, the click (step 3) |
 | P2 VD4 | `0e42b9e` | 4.x validation rows (`validation-4x.ts`): the gates (an empty zone is Local), each validator read (regex in the worker, custom script through acorn as ES2018), D-12, the message, the disable set's page and block; `withValidatorRegex` in the 4.x prepare (step 3) |
 | P2 enabled symptoms | `044dfb3` | One enabled-symptoms set (agent-core `ENABLED_SYMPTOMS`, phase by phase) replaces `PHASE1_SYMPTOMS`; `CASE_SYMPTOMS` is derived from it, so S-TOOLTIP, S-LAUNCHER and S-VALIDATION take the intake and run as a case, and C-5 (published after load) reads for them (step 4) |
-| P2 element and language | the commit after the enabled symptoms | The tool groups get the element probe (5.x: the element check's lookup of the item's own element; 4.x: the page probe under `tooltip-<id>` / `launcher-<id>` / `validation-<id>`) and the language the SE named; A-10 looks in the item kind's list (step 4) |
+| P2 element and language | `9bda515` | The tool groups get the element probe (5.x: the element check's lookup of the item's own element; 4.x: the page probe under `tooltip-<id>` / `launcher-<id>` / `validation-<id>`) and the language the SE named; A-10 looks in the item kind's list (step 4) |
+| P2 wording, Ask Dapty, copy | the commit after the element probe | Routing for a validation that does not run or hold its button and a button that does nothing, the union for several kinds; Ask Dapty (and so the KB-cards gate) for every case symptom, the item's kind in the question; the en and zh card title for validations (step 4) |
 
 ## 2. Test output
 
@@ -668,6 +669,34 @@ Fail-then-pass: 8 new tests (element-not-found ×3, tooltip-5x, case-answer
 ×2, other-applications, responder) failed; with the source, pass. Unit:
 browser-runtime 3182. E2E: `replay-source` 4/4, `visibility-check` 17/17, `se-flow-5x` 26/26, `se-flow-4x` 26/26, `replay-4x` 4/4, `four-x-evidence` 2/2, `get-evidence` 3/3, `segment-js-freeze` 2/2 (0 fail, 0 cancelled).
 
+### Phase 2 step 4: wording, Ask Dapty, copy
+
+`router.ts` `toolSymptoms`, beside the Phase 1 routes (how-tos, Studio
+wording and the widget stay out):
+
+| Wording | Symptoms | Route |
+|---|---|---|
+| "the validation is not firing / doesn't trigger / not running" | S-VALIDATION | content check, validation, the name |
+| "the Save button is not disabled", "field not disabled", "stays disabled" | S-VALIDATION | the same (the disable group, V5-08 / V4-09) |
+| "not validated", "no error message" (no kind named) | S-VALIDATION | the same |
+| "the Save button does nothing", "nothing happens when I click…" | S-LAUNCHER + S-VALIDATION | content check, launcher, **no name**: which item the button is is not known, and a launcher looked up by a validation's button name would be called unpublished |
+| "the tooltip/launcher isn't showing" (several kinds, not visible) | each kind named | the first kind's content check; the others' groups run in the case |
+
+Ask Dapty: `asksDaptyFor` is `CASE_SYMPTOMS`, so a tooltip, launcher or
+validation case asks it too, and when it gives up the KB card for the
+question joins (the one cards gate, unchanged). The question is
+`Apty <version> <kind>: …` for those kinds ("launcher or validation" for
+the button union); a workflow question keeps `Apty <version>: …`, as D-KB
+decided. Copy: `checkPack.titleItemValidation` in en and zh, the card
+title for S-VALIDATION.
+
+Fail-then-pass: 14 new tests (router 10, Ask Dapty 2, the card title 2)
+failed; with the source, pass. The E2E run caught one more: an element
+check of a validation took the new title over its own ("Why Apty may not
+find the element of …"), so the validation title is for the content
+check only (the second title test, fail-then-pass). Unit: agent-core
+1135, browser-runtime 3195, ui 553, extension 843. E2E: `ask-dapty`, `kb-decision` 4/4, `kb-matches` 6/6, `replay-source` 4/4, `se-flow-5x` 26/26, `se-flow-4x` 26/26, `visibility-check` 17/17 (after the title fix), 0 fail, 0 cancelled.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -711,6 +740,7 @@ PHASE-1-COMPLETION §5) stand.
 | `tooling/e2e/se-flow-5x.e2e.test.mjs` ("ST5-07, ST5-08…"; was "…redaction blanks both screen tokens, so the screen stays ?") | **Migrated (owner Q2, 2026-12-04, approved):** the expected screen row is ✗ `stepScreenConstantOther` with ST5-08 as the cause on the card, in Standard and Off (was "?" `stepScreenToken` and no ST5-08). Added: no token in extension storage. Unchanged: the ST5-07 row, no token on the card or rows, the clean-case checks |
 | `agent-core` `schema-mirror/index.test.ts` ("mirrors no file it has no rule for") | **Changed (prompt Phase 2 step 2):** the unmirrored file is `announcement.json` (was `tooltip.json`, which step 2 mirrors). The assertion (no drops, no rejection) is unchanged; announcements are Phase 3 |
 | `browser-runtime` `responder.test.ts` ("asks no intake for a bare how-to, a non-workflow check or Ask Dapty") | **Changed (prompt Phase 2 step 4, the enabled set grows per phase):** the not-enabled example is an announcement (Phase 3), which still asks no intake; the tooltip message (was the example) now takes the intake with S-TOOLTIP, asserted. The how-to, logs and Ask Dapty assertions are unchanged |
+| `browser-runtime` `ask-dapty/case.test.ts` ("is for the workflow symptoms only in Phase 1") | **Renamed (prompt Phase 2 step 4):** "is for the case symptoms…". Its three assertions are unchanged; added: S-TOOLTIP and S-VALIDATION ask, S-ANNOUNCE does not |
 | `tooling/e2e/se-flow-5x.e2e.test.mjs` ("SCR-07/5x, SCR-15/5x…") | **Migrated (owner Q1, 2026-12-04, approved):** the broken `domConfig` function moved from `screenTokenFunction` to `partialSelectorsFunction`, so the expected text names that field. The loader redacts every key holding "token", so the old case passed only on `<REDACTED>`. Added: a second function holding an email, which Standard redaction cuts, must be a "?" row in the not-checked list, and the email must not show |
 
 ## 7. Partial, and why
@@ -777,15 +807,14 @@ reported there as drops, and get their rule IDs with the check groups.
 inventory (`1a3fc57`); step 2, the schema mirrors (`99863a5`); step 3
 TP5, the 5.x tooltip rows (`2d63f28`); LN5, the launcher rows (`65e3712`); VD5, the validation rows (`8eb7c0b`); TP4, the 4.x tooltip rows (`aef0b2f`); LN4, the launcher rows (`7a1ce6c`); VD4, the validation rows (`0e42b9e`). Step 3
 is complete. Step 4: the enabled symptoms (`044dfb3`); the element probe, the
-language and A-10 for items (§3).
+language and A-10 for items (`9bda515`); the wording, Ask Dapty and
+the copy (§3). Step 4 is complete.
 
 **Owner items, unchanged:** D-01 (§5), the MCP `offscreen` permission
 (§3 step 4), W5-51 once a release contains `bc82576a` (§3 step 5); 5.x
 smoke not run (no test items).
 
-**Exact next step:** Phase 2, step 4 continued: the routing phrases
-("validation not firing", "field not disabled", "button does nothing")
-and the union for a message naming several kinds; Ask Dapty for the case
-symptoms with the item's kind in the question (the KB-cards gate follows
-it); the en and zh card title for validations. Then step 5 (the E2E
-matrix) and step 6 (Checkpoint 2).
+**Exact next step:** Phase 2, step 5: `se-flow-phase2-5x` and
+`se-flow-phase2-4x` (a case per symptom and version, one per decided
+cause family, the IDs given against found, a bare how-to, Re-check
+flipping a row). Then step 6 (Checkpoint 2).

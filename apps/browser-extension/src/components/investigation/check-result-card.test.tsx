@@ -268,6 +268,11 @@ describe("CheckResultCard", () => {
         ["S-LAUNCH", "S-AUTO"],
         "Why “Close a deal” may not open or start by itself",
       ],
+      [
+        ["S-VALIDATION"],
+        "Why the “Close a deal” validation may not check its field or hold its button",
+      ],
+      [["S-TOOLTIP", "S-LAUNCHER"], "Why “Close a deal” may not be visible"],
     ])("titles the card by the symptom %j (A-2)", (symptoms, name) => {
       render(
         <CheckResultCard
@@ -275,6 +280,23 @@ describe("CheckResultCard", () => {
         />,
       );
       expect(screen.getByRole("region", { name })).toBeInTheDocument();
+    });
+
+    it("keeps the element check's own title for a validation case", () => {
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...fourX,
+            packId: "element-not-found",
+            caseRun: { ...caseRun, symptoms: ["S-VALIDATION"] },
+          })}
+        />,
+      );
+      expect(
+        screen.getByRole("region", {
+          name: "Why Apty may not find the element of “Close a deal”",
+        }),
+      ).toBeInTheDocument();
     });
 
     it("shows the case result in the check's card, then the guidance once it arrives", () => {

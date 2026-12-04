@@ -4,12 +4,13 @@
  * changes the checks' rows, causes or requests; it adds one Knowledge row
  * and the guidance.
  */
-import type {
-  AptyVersion,
-  AskDaptyOutcome,
-  AskDaptyWhen,
-  ChecklistRow,
-  SymptomId,
+import {
+  type AptyVersion,
+  type AskDaptyOutcome,
+  type AskDaptyWhen,
+  CASE_SYMPTOMS,
+  type ChecklistRow,
+  type SymptomId,
 } from "@apty/agent-core";
 import type { KbToolResult } from "../../kb/kb-index.js";
 import {
@@ -20,16 +21,15 @@ import {
   cardsGateOpen,
 } from "./rows.js";
 
-/** Phase 1 asks Ask Dapty for the workflow symptoms only; every other symptom keeps today's answer. */
-const ASK_DAPTY_SYMPTOMS: ReadonlySet<SymptomId> = new Set([
-  "S-LIST",
-  "S-AUTO",
-  "S-LAUNCH",
-  "S-STEP",
-]);
-
+/** Ask Dapty is asked for the symptoms a case answers; every other symptom keeps today's answer. */
 export const asksDaptyFor = (symptoms: readonly SymptomId[]): boolean =>
-  symptoms.some((symptom) => ASK_DAPTY_SYMPTOMS.has(symptom));
+  symptoms.some((symptom) => CASE_SYMPTOMS.has(symptom));
+
+const TOPIC: Partial<Record<SymptomId, string>> = {
+  "S-TOOLTIP": "tooltip",
+  "S-LAUNCHER": "launcher",
+  "S-VALIDATION": "validation",
+};
 
 /** What the result carries of Ask Dapty: for the SE only, never in the model's transcript. */
 export interface AskDaptySummary {
@@ -55,11 +55,26 @@ export interface CaseAskDaptyInput {
   checks: Promise<ChecksFinding>;
   ask: (version: AptyVersion, question: string) => Promise<AskDaptyOutcome>;
   push: (row: ChecklistRow) => void;
+  /** The case's symptoms: a tool item's kind joins the prefix. */
+  symptoms?: readonly SymptomId[];
 }
 
-/** The question as Ask Dapty gets it: prefixed with the case's version (D-KB). */
-const versionedQuestion = (version: AptyVersion, question: string) =>
-  `Apty ${version}: ${question}`;
+/**
+ * The question as Ask Dapty gets it: prefixed with the case's version
+ * (D-KB) and, for tooltips, launchers and validations, the item's kind, so
+ * retrieval finds that kind's documents rather than a workflow's.
+ */
+function versionedQuestion(
+  version: AptyVersion,
+  question: string,
+  symptoms: readonly SymptomId[],
+) {
+  const topics = [
+    ...new Set(symptoms.flatMap((s) => (TOPIC[s] ? [TOPIC[s]] : []))),
+  ];
+  const topic = topics.length > 0 ? ` ${topics.join(" or ")}` : "";
+  return `Apty ${version}${topic}: ${question}`;
+}
 
 export async function runCaseAskDapty({
   question,
@@ -68,6 +83,7 @@ export async function runCaseAskDapty({
   checks,
   ask,
   push,
+  symptoms = [],
 }: CaseAskDaptyInput): Promise<AskDaptySummary | undefined> {
   if (when === "nothing-found" && (await checks) === "issue") return undefined;
   let outcome: AskDaptyOutcome;
@@ -75,7 +91,10 @@ export async function runCaseAskDapty({
     push(askDaptyPendingRow(version));
     // D-KB: one KB application holds both versions' documents, so retrieval
     // cannot pick the version; the question names it instead.
-    outcome = await ask(version, versionedQuestion(version, question)).catch(
+    outcome = await ask(
+      version,
+      versionedQuestion(version, question, symptoms),
+    ).catch(
       (): AskDaptyOutcome => ({
         kind: "error",
         route: "stream",

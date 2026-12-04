@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { routeSymptom, routeSymptoms } from "./router";
+import { routeSymptom, routeSymptoms, routesToCheck } from "./router";
 
 describe("routeSymptom", () => {
   const routed: Array<[string, string, string | undefined]> = [
@@ -478,5 +478,54 @@ describe("routeSymptoms (SE flow WP6)", () => {
     ).toEqual(
       routeSymptom("My workflow 'Create a lead' is not visible in the widget"),
     );
+  });
+});
+
+describe("routeSymptoms: Phase 2 wording (ALL-FEATURES step 4)", () => {
+  const symptoms = (message: string) =>
+    routeSymptoms(message).map((r) => r.symptom);
+
+  it.each([
+    [["S-TOOLTIP"], "the 'Lead source help' tooltip isn't showing"],
+    [["S-LAUNCHER"], "the Start tour launcher is not visible on the lead page"],
+    [
+      ["S-TOOLTIP", "S-LAUNCHER"],
+      "the tooltip/launcher isn't showing on the lead page",
+    ],
+    [["S-VALIDATION"], "the email validation is not firing"],
+    [["S-VALIDATION"], "my validation doesn't trigger when the field is empty"],
+    [
+      ["S-VALIDATION"],
+      "the Save button is not disabled when the email is empty",
+    ],
+    [["S-VALIDATION"], "the field not disabled even though the check fails"],
+    [
+      ["S-VALIDATION"],
+      "the Submit button stays disabled after I fix the email",
+    ],
+    [["S-LAUNCHER", "S-VALIDATION"], "the Save button does nothing"],
+    [
+      ["S-LAUNCHER", "S-VALIDATION"],
+      "nothing happens when I click the Start button",
+    ],
+  ])("%j for %s", (expected, message) => {
+    expect(symptoms(message)).toEqual(expected);
+  });
+
+  it("a button that does nothing runs the content check without a name, so no item is called unpublished", () => {
+    const [first] = routeSymptoms("the 'Save' button does nothing");
+    expect(first?.route).toEqual({
+      packId: "content-not-visible",
+      kind: "launcher",
+    });
+  });
+
+  it("keeps how-tos, the widget and Studio wording out", () => {
+    expect(symptoms("How do I make a validation fire on blur?")).toEqual([]);
+    expect(symptoms("the Apty widget button does nothing")).not.toContain(
+      "S-LAUNCHER",
+    );
+    expect(symptoms("the validation is not firing in studio")).toEqual([]);
+    expect(routesToCheck("the email validation is not firing")).toBe(true);
   });
 });

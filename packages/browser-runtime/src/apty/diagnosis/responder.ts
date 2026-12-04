@@ -1256,6 +1256,7 @@ export function createDiagnosisResponder(
         (tabVersion === "4.x" || tabVersion === "5.x" ? tabVersion : undefined);
       return runCaseAskDapty({
         question: input,
+        symptoms: intake.symptoms,
         version,
         when: (await sources.askDaptyWhenOf?.()) ?? "parallel",
         checks: checks.then(findingOf, (): ChecksFinding => "issue"),
@@ -1266,8 +1267,8 @@ export function createDiagnosisResponder(
     };
     // The one cards gate (WP11 item 5, owner decision 2026-11-29): when Ask
     // Dapty gave up, errored, may have used the web or is not set up, the KB
-    // card for the question joins its summary. Only the four workflow
-    // symptoms ask Ask Dapty, so every other check still asks the KB nothing.
+    // card for the question joins its summary. Only the case symptoms ask
+    // Ask Dapty, so every other check still asks the KB nothing.
     const withCards = async (
       dapty: AskDaptySummary | undefined,
       checksDone: Promise<unknown>,

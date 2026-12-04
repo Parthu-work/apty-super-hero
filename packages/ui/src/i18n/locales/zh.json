@@ -2025,6 +2025,7 @@
     "titleItemLaunch": "“{{name}}”可能无法打开的原因",
     "titleItemPlay": "“{{name}}”可能无法打开或自动启动的原因",
     "titleItemStep": "“{{name}}”可能卡住或提前结束的原因",
+    "titleItemValidation": "验证“{{name}}”可能不检查其字段或不锁定其按钮的原因",
     "titleScan": "可见性检查：所有{{kind}}",
     "titleGeneric": "可见性检查",
     "titleWidget": "小组件为何可能不可见",

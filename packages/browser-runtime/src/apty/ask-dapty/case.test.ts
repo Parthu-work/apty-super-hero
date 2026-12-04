@@ -66,10 +66,42 @@ describe("runCaseAskDapty", () => {
 });
 
 describe("asksDaptyFor", () => {
-  it("is for the workflow symptoms only in Phase 1", () => {
+  it("is for the case symptoms: the workflow ones and, from Phase 2, tooltips, launchers and validations", () => {
     expect(asksDaptyFor(["S-AUTO"])).toBe(true);
     expect(asksDaptyFor(["S-WIDGET"])).toBe(false);
     expect(asksDaptyFor([])).toBe(false);
+    expect(asksDaptyFor(["S-TOOLTIP"])).toBe(true);
+    expect(asksDaptyFor(["S-VALIDATION"])).toBe(true);
+    expect(asksDaptyFor(["S-ANNOUNCE"])).toBe(false);
+  });
+});
+
+describe("the question names the item kind (Phase 2 step 4)", () => {
+  it("prefixes a tooltip, launcher or validation question with its kind; a workflow question is unchanged", async () => {
+    const tooltip = run({
+      question: "Save help not showing",
+      symptoms: ["S-TOOLTIP"],
+    });
+    await tooltip.result;
+    expect(tooltip.ask).toHaveBeenCalledWith(
+      "5.x",
+      "Apty 5.x tooltip: Save help not showing",
+    );
+    const both = run({
+      question: "button does nothing",
+      symptoms: ["S-LAUNCHER", "S-VALIDATION"],
+    });
+    await both.result;
+    expect(both.ask).toHaveBeenCalledWith(
+      "5.x",
+      "Apty 5.x launcher or validation: button does nothing",
+    );
+    const flow = run({ symptoms: ["S-AUTO"] });
+    await flow.result;
+    expect(flow.ask).toHaveBeenCalledWith(
+      "5.x",
+      "Apty 5.x: workflow not starting",
+    );
   });
 });
 
