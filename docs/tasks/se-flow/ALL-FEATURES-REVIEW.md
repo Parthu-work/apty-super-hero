@@ -29,7 +29,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P2 LN5 | `65e3712` | 5.x launcher rows (`launcher-5x.ts`): TI5-01, L5-02 (target published, its name, its own audience), L5-03, L5-04, L5-05; L5-01 and L5-06 through the content check and the schema cause; the launcher fixture given the read-schema fields (step 3) |
 | P2 VD5 | `8eb7c0b` | 5.x validation rows (`validation-5x.ts`): the field, each validator read (regex compiled in the worker, custom script through acorn), the disable group's source and block; `validator-5x` / `validator-4x` acorn wrappers; `withValidatorRegex` (step 3) |
 | P2 TP4 | `aef0b2f` | 4.x tooltip rows (`tooltip-4x.ts`) on the shared 4.x item gates (`item-gates-4x.ts`: schedule, frame, element, rule, segments), which flow-4x now uses for its schedule and segments (step 3) |
-| P2 LN4 | the commit after TP4 | 4.x launcher rows (`launcher-4x.ts`): the target, the schedule, page and element as three L4-02 rows, the locale with no fallback, the rule, the segments taken together, the click (step 3) |
+| P2 LN4 | `7a1ce6c` | 4.x launcher rows (`launcher-4x.ts`): the target, the schedule, page and element as three L4-02 rows, the locale with no fallback, the rule, the segments taken together, the click (step 3) |
+| P2 VD4 | the commit after LN4 | 4.x validation rows (`validation-4x.ts`): the gates (an empty zone is Local), each validator read (regex in the worker, custom script through acorn as ES2018), D-12, the message, the disable set's page and block; `withValidatorRegex` in the 4.x prepare (step 3) |
 
 ## 2. Test output
 
@@ -589,6 +590,34 @@ unchanged).
 Fail-then-pass: `launcher-4x.test.ts` failed to import before the source;
 with it, 7/7. E2E: `se-flow-4x`, `replay-4x` and `four-x-evidence` **32/32** (0 fail, 0 cancelled), serving `content-4x` with the launcher fixture.
 
+### Phase 2 step 3: VD4, the 4.x validation rows
+
+`validation-4x.ts`, in `GROUPS_4X`; rows only for S-VALIDATION,
+following `selectValidations` (`validations.selectors.ts:17-38@bbb4cbc`)
+and `checkForValidationConditions` (`element-helpers.ts:245-292`). The
+file's `id` and `formId` are the state's `badgeId` and `frameId`
+(`badges.helper.ts:152-196`).
+
+| Condition | Rule | Decided from |
+|---|---|---|
+| V4-01 | `VD4-V4-01` | The schedule with an empty zone read as `Local` (`timeZone \|\| 'Local'`, line 188), so unlike tooltips and launchers it is not hidden |
+| V4-02 | `VD4-V4-02` | The page (frame), as TP4 |
+| V4-03 | `VD4-V4-03` | An identification type `getValidationCheckState` does not know ✗ (lines 198-224); else the element row, as TP4 |
+| V4-04 | `VD4-V4-04` | Fail-open rule, as TP4 |
+| V4-05 | `VD4-V4-05` | The active segments' `validations[]`, by the validation's id (its `badgeId`) |
+| V4-06 | `VD4-V4-06` | With publishing on, each validator's message for the locale or locale 1 (`publishing.helpers.ts:43-62`); none ✗ (no text shown); the reader's locale unknown a candidate |
+| V4-07 | `VD4-V4-07` | Info: when checks run; no validator passes once the field is left |
+| V4-08 | `VD4-V4-08` per validator | Required info; length with no bound ✗ (`length <= null` is false for any value) and min above max ✗; an empty format passes any value; custom: a constant false ✗, true ✓, else "?"; an unknown type ✗ |
+| D-12 | `VD4-D-12` per validator | The format compiled in the regex worker: invalid ✗; a custom script parsed as ES2018 in `function (field,context)`: a syntax error ✗. Both throw outside the try, so the validation's status never updates |
+| V4-09, V4-10 | `VD4-V4-09` | A set no page in form.json holds ✗ (nothing disabled, `validations.effects.ts:84-95`); a validator that can never pass ✗ (blocked for good); else info: it starts blocked, and released it removes `disabled` even if the page set it (`disable-element-set.helpers.ts:19-44`) |
+
+The 4.x case's prepare now runs `withValidatorRegex` after
+`withRegexOutcomes`. Fixtures: synthetic `content-4x/validation.json` and
+a disable set on the frame in `form.json`.
+
+Fail-then-pass: `validation-4x.test.ts` failed to import before the
+source; with it, 10/10. E2E: `se-flow-4x`, `replay-4x`, `four-x-evidence`, `segment-js-freeze`, `get-evidence` and `visibility-check` (every file serving `content-4x`) **54/54** (0 fail, 0 cancelled).
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -652,8 +681,8 @@ PHASE-1-COMPLETION §5) stand.
   still has the tokens blanked, as the capture stores redacted bodies;
   its screen rows say "?", never a wrong ✓ or ✗.
 
-- TP5, LN5, VD5, TP4 and LN4 in a case (Phase 2 step 3): T5-04 / T5-06 /
-  L5-05 / V5-03 / T4-03 / L4-02 (element) are "?"
+- The Phase 2 groups in a case (step 3): T5-04 / T5-06 / L5-05 / V5-03 /
+  T4-03 / L4-02 (element) / V4-03 are "?"
   (not probed) and T5-02 / L5-03 candidates until step 4 passes the element probe's result
   and the widget's language to the group (**partial**, by the step
   order).
@@ -685,7 +714,8 @@ of `phases["2"]` (§3, Phase 2 step 1). The 50 new ones have no rule
 yet; the 11 reused keep their Phase 1 rules. TP5 maps TI5-01 and
 T5-01…07, LN5 L5-01…06 and adds `LN5-L5-02` to W5-16, VD5 V5-01…13
 (§3, step 3): every 5.x Phase 2 condition has a rule. TP4 maps
-T4-01…06, LN4 L4-01…06.
+T4-01…06, LN4 L4-01…06, VD4 V4-01…10 and D-12: every Phase 2
+condition has a rule.
 Step 2 names the schema
 drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
 reported there as drops, and get their rule IDs with the check groups.
@@ -694,22 +724,18 @@ reported there as drops, and get their rule IDs with the check groups.
 
 **Done:** Phase 1-close (pushed, `9f105ec`); Phase 2 step 1, the
 inventory (`1a3fc57`); step 2, the schema mirrors (`99863a5`); step 3
-TP5, the 5.x tooltip rows (`2d63f28`); LN5, the launcher rows (`65e3712`); VD5, the validation rows (`8eb7c0b`); TP4, the 4.x tooltip rows (`aef0b2f`); LN4, the launcher rows (§3).
+TP5, the 5.x tooltip rows (`2d63f28`); LN5, the launcher rows (`65e3712`); VD5, the validation rows (`8eb7c0b`); TP4, the 4.x tooltip rows (`aef0b2f`); LN4, the launcher rows (`7a1ce6c`); VD4, the validation rows (§3). Step 3
+is complete.
 
 **Owner items, unchanged:** D-01 (§5), the MCP `offscreen` permission
 (§3 step 4), W5-51 once a release contains `bc82576a` (§3 step 5); 5.x
 smoke not run (no test items).
 
-**Exact next step:** Phase 2, step 3 continued: VD4 (`validation-4x.ts`
-on `item-gates-4x.ts`; `validator-4x` wrapper and `withValidatorRegex`
-are ready, the 4.x prepare needs `withValidatorRegex`; V4-01's empty
-zone is `Local`; a length rule with no bound never passes in 4.x), one commit each, each added to
-`phase2-coverage.test.ts`. The check groups TP5/LN5/VD5 and
-TP4/LN4/VD4 on browser-runtime `check-group.ts`, with `FAMILY_LAYER`
-entries, en and zh copy, and a rule ID in the manifest for each condition
-of `phases["2"]` (§3, Phase 2 step 1). Validators: required and length
-decided; a tenant regex only in the 50 ms regex worker; a custom script
-"?" unless constant; regex and script syntax (D-12, V5-09) through the
-worker and acorn; disable groups by V5-11/V5-12 (5.x) and V4-09/V4-10
-(4.x). Then step 4, the router (an enabled-symptoms set replacing
-`PHASE1_SYMPTOMS`), intake, the KB-cards gate and the Ask Dapty prefix.
+**Exact next step:** Phase 2, step 4, the router: replace
+`PHASE1_SYMPTOMS` with an enabled-symptoms set and widen `CASE_SYMPTOMS`
+to S-TOOLTIP / S-LAUNCHER / S-VALIDATION; pass the element probe (4.x
+keys `tooltip-<id>`, `launcher-<id>`, `validation-<id>`; 5.x
+`ToolPage5x.element`) and the widget's language into the groups;
+routing phrases and intake for the item kinds (A-10); the KB-cards gate;
+the Ask Dapty prefix; en and zh copy where UI keys are needed. Then step
+5 (the E2E matrix) and step 6 (Checkpoint 2).

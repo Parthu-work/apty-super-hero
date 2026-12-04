@@ -11238,7 +11238,7 @@
       "decidedBy": "F",
       "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD4-V4-01"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -11269,7 +11269,7 @@
       "decidedBy": "F+P",
       "group": "Context",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD4-V4-02"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -11291,7 +11291,7 @@
       "decidedBy": "P",
       "group": "Element",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD4-V4-03"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -11322,7 +11322,7 @@
       "decidedBy": "F+P",
       "group": "Rules",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD4-V4-04"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -11344,7 +11344,7 @@
       "decidedBy": "E",
       "group": "Audience",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD4-V4-05"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -11366,7 +11366,7 @@
       "decidedBy": "F",
       "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD4-V4-06"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -11397,7 +11397,7 @@
       "decidedBy": "P",
       "group": "Validators",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD4-V4-07"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -11428,7 +11428,7 @@
       "decidedBy": "F+P",
       "group": "Validators",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD4-V4-08"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -11459,7 +11459,7 @@
       "decidedBy": "F",
       "group": "Validators",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD4-D-12"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -11508,7 +11508,7 @@
       "decidedBy": "P",
       "group": "Validators",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD4-V4-09"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -11548,7 +11548,7 @@
       "decidedBy": "P",
       "group": "Validators",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["VD4-V4-09"],
       "ranges": [
         {
           "repo": "apty-assist",

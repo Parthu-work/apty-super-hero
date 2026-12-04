@@ -101,7 +101,9 @@ export async function runCase4x(
     itemIdOf: (evidence) => flowIdOf(evidence, query),
     prepare: async (evidence) =>
       withOtherApplications(
-        await withRegexOutcomes(evidence, sources.pageUrl),
+        await withValidatorRegex(
+          await withRegexOutcomes(evidence, sources.pageUrl),
+        ),
         {
           version: "4.x",
           pageUrl: sources.pageUrl,

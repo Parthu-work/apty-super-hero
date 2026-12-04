@@ -1,0 +1,30 @@
+[
+  {
+    "id": 5301,
+    "name": "Email field check",
+    "formId": 3101,
+    "elementIdentificationType": 4,
+    "XPath": "//input[@name='email']",
+    "inputElement": null,
+    "customScript": null,
+    "CSS": null,
+    "iFramePath": null,
+    "triggers": [],
+    "indicatorPadding": 4,
+    "showPristineIndicator": false,
+    "attachDirection": "right",
+    "validators": [
+      { "id": 1, "type": 0, "errorMessage": { "1": "Enter an email." } },
+      {
+        "id": 2,
+        "type": 2,
+        "regex": "^[^@\\s]+@[^@\\s]+$",
+        "errorMessage": { "1": "Enter a valid email." }
+      }
+    ],
+    "scheduleEnabled": false,
+    "isDisableElementsEnabled": true,
+    "disableElementsSetId": 6001,
+    "attachedRule": null
+  }
+]

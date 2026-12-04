@@ -23,6 +23,7 @@ import { platform4x } from "../diagnosis/platform-4x.js";
 import { ruleProbes4x } from "../diagnosis/rule-inputs-4x.js";
 import { tooltip4x } from "../diagnosis/tooltip-4x.js";
 import type { ClientEvidence } from "../diagnosis/types.js";
+import { validation4x } from "../diagnosis/validation-4x.js";
 import type { Page4xRead, Page4xRequest } from "../probes/page-4x.js";
 import {
   scriptLookupRefs,
@@ -38,6 +39,7 @@ export const GROUPS_4X: readonly CaseGroup<PageFacts4x>[] = [
   platform4x,
   tooltip4x,
   launcher4x,
+  validation4x,
 ];
 
 /** The flow's ID when the query names exactly one flow in flow.json. */
