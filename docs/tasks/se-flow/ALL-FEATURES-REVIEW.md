@@ -24,7 +24,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P1c partials | `4d8f893` | The 4.x local-midnight stamp tested with explicit zones; WNV-07 and the MCP bridge's regex worker recorded (step 4) |
 | P1c drift | `9f105ec` | Drift against the Apty branches' heads: the release branch matches every pin; `development` changes one rule (W5-51), recorded (step 5); 5.x smoke not run (step 6) |
 | P2 inventory | `1a3fc57` | Phase 2 condition list: 50 new conditions (5.x 28, 4.x 22) with hashed citations at the pins, and 11 Phase 1 conditions reused, under `phases["2"]` (step 1) |
-| P2 schema mirrors | the commit after the inventory | Why the player drops a tooltip, launcher, validation, disable group or popup (5.x, from the read schemas), and the 4.x tooltip, validation and launcher faults that change what the player shows (step 2) |
+| P2 schema mirrors | `99863a5` | Why the player drops a tooltip, launcher, validation, disable group or popup (5.x, from the read schemas), and the 4.x tooltip, validation and launcher faults that change what the player shows (step 2) |
+| P2 TP5 | the commit after the mirrors | 5.x tooltip rows (`tooltip-5x.ts`): TI5-01, T5-02, T5-04/T5-06, T5-05, T5-07; T5-01 through the schema cause, T5-03 through the content check; the synthetic tooltip fixture given the read-schema fields (step 3) |
 
 ## 2. Test output
 
@@ -444,6 +445,39 @@ Fail-then-pass: with `v5.ts` and `v4.ts` reverted and the new tests kept,
 case); with the change, **50/50**. browser-runtime 3068/3068 against the
 rebuilt agent-core. E2E: `replay-source`, `se-flow-4x` and `se-flow-5x` **56/56** (0 fail, 0 cancelled).
 
+### Phase 2 step 3: TP5, the 5.x tooltip rows
+
+`packages/browser-runtime/src/apty/diagnosis/tooltip-5x.ts`, on
+`check-group.ts`, wired into the 5.x case run (`case-answer.ts`). It adds
+rows only for S-TOOLTIP, which the case run does not take until step 4,
+so no Phase 1 case changes.
+
+| Condition | Rule | Decided from |
+|---|---|---|
+| TI5-01 | `TP5-TI5-01` | The widget check's answer: hidden ✗ (issue), shown ✓, undecided a candidate. `display` is the widget audience (`segments.service.ts:72-81@3f3adba`), and without it the tool items are empty (`tool-items-ipc.service.ts:117-126@3f3adba`) |
+| T5-01 | `SCH-01` | The schema mirror (step 2); the cause now says one empty language drops the tooltip in every language |
+| T5-02 | `TP5-T5-02` | An `en` row passes every language; else the widget's language decides (✗ without its row), else a candidate (`locale-fallback.ts:18-33`, `tooltip.mapper.ts:20-28@3f3adba`) |
+| T5-03 | `CNV-06`, `CNV-07`, `CNV-08`, `CNV-12` | The content check's segment and visibility gates, which already read `tooltipIds` and the Phase 1 rule engine |
+| T5-04, T5-06 | `TP5-T5-04` | The element probe: shown ✓, absent ✗, hidden a candidate (the Agent's visibility test is not the player's 6-of-9 hit test), not probed "?" |
+| T5-05 | `TP5-T5-05` | Info: the frame depth, or a custom-script element that goes to every frame |
+| T5-07 | `TP5-T5-07` | Info: floating or icon, and whether an icon opens by itself (`enableAutoPilot` and a non-null `autoPilotDelay`) |
+
+Found on the way: the synthetic `content-5x/tooltip.json` fixture lacked
+the read schema's required fields (`themeId`, `screenshotConfig`,
+`publish`, `toolType`, the element's `elementDefinition` rect, …), so the
+step 2 mirror drops it once the loader applies the mirror. No test
+resolved that tooltip through the loader, so nothing failed. The fixture
+now has those fields (synthetic values); the mirror keeps it, and the
+diagnosis and replay suites pass unchanged (1146/1146). The launcher
+and validation fixtures have the same gap; each is fixed with its group
+(LN5, VD5).
+
+Fail-then-pass: `tooltip-5x.test.ts` with the rows emptied has 6 failing
+(the file-list test passes either way); with them, 8/8. The T5-01 wording
+test failed on the old summary and passes with the change.
+browser-runtime 3085/3085. `phase2-coverage.test.ts` checks that each
+mapped condition's rule is in the group's source. E2E: `se-flow-5x` and `replay-source` **30/30** (0 fail, 0 cancelled).
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -507,6 +541,11 @@ PHASE-1-COMPLETION §5) stand.
   still has the tokens blanked, as the capture stores redacted bodies;
   its screen rows say "?", never a wrong ✓ or ✗.
 
+- TP5 in a case (Phase 2 step 3): T5-04 / T5-06 are "?" (not probed)
+  and T5-02 a candidate until step 4 passes the element probe's result
+  and the widget's language to the group (**partial**, by the step
+  order).
+
 ## 8. Not run
 
 - 5.x real-tenant smoke (Phase 1-close step 6): no synthetic test items
@@ -531,20 +570,24 @@ Phases 2 and 3 are added as their inventories land.
 
 Phase 2 (rules come with the check groups, step 3): the 61 conditions
 of `phases["2"]` (§3, Phase 2 step 1). The 50 new ones have no rule
-yet; the 11 reused keep their Phase 1 rules. Step 2 names the schema
+yet; the 11 reused keep their Phase 1 rules. TP5 maps TI5-01 and
+T5-01…07 (§3, step 3). Step 2 names the schema
 drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
 reported there as drops, and get their rule IDs with the check groups.
 
 ## Hand-off (2026-12-04, Phase 2 under way)
 
 **Done:** Phase 1-close (pushed, `9f105ec`); Phase 2 step 1, the
-inventory (`1a3fc57`); step 2, the schema mirrors (§3), committed alone.
+inventory (`1a3fc57`); step 2, the schema mirrors (`99863a5`); step 3
+TP5, the 5.x tooltip rows (§3), committed alone.
 
 **Owner items, unchanged:** D-01 (§5), the MCP `offscreen` permission
 (§3 step 4), W5-51 once a release contains `bc82576a` (§3 step 5); 5.x
 smoke not run (no test items).
 
-**Exact next step:** Phase 2, step 3: the check groups TP5/LN5/VD5 and
+**Exact next step:** Phase 2, step 3 continued: LN5 (`launcher-5x.ts`),
+then VD5, TP4, LN4, VD4, one commit each, each added to
+`phase2-coverage.test.ts`. The check groups TP5/LN5/VD5 and
 TP4/LN4/VD4 on browser-runtime `check-group.ts`, with `FAMILY_LAYER`
 entries, en and zh copy, and a rule ID in the manifest for each condition
 of `phases["2"]` (§3, Phase 2 step 1). Validators: required and length

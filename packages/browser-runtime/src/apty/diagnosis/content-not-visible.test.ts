@@ -607,6 +607,29 @@ describe("what the player drops when it parses the files (SE flow WP4)", () => {
     });
   });
 
+  it("T5-01: says one blank tooltip language drops the tooltip in every language", () => {
+    const files = edit(capture(), "tooltip.json", (list: Item[]) =>
+      list.map((t) => ({
+        ...t,
+        locales: [
+          ...(t.locales as Item[]),
+          { locale: "fr", contentHTML: "<p> </p>" },
+        ],
+      })),
+    );
+    const result = diagnoseContentNotVisible(
+      withSchemaDrops(evidenceFrom(files)),
+      "tooltip",
+      "Lead source help",
+    );
+    const cause = result.verdict.causes.find((c) => c.ruleId === "SCH-01");
+
+    expect(cause?.params).toMatchObject({ field: "locales.1.contentHTML" });
+    expect(cause?.summary).toContain(
+      "One language with empty text drops the tooltip in every language.",
+    );
+  });
+
   it("adds the whole-item drop to a feedback message that is empty, after the per-language cause", () => {
     const result = checkAsLoaded("Update an account", capture());
     expect(result.verdict.causes.map((c) => c.ruleId)).toEqual([

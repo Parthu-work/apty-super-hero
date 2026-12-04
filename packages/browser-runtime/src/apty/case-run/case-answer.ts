@@ -21,6 +21,7 @@ import { jsonOf, records, resolveItems, text } from "../diagnosis/pack-kit.js";
 import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
 import { publish5x } from "../diagnosis/publish-5x.js";
 import { withRegexOutcomes } from "../diagnosis/regex-outcomes.js";
+import { tooltip5x } from "../diagnosis/tooltip-5x.js";
 import type {
   ClientEvidence,
   DiagnosisResult,
@@ -296,6 +297,7 @@ export async function runCase5x(
       applicationScripts5x as CaseGroup<unknown>,
       userSession5x as CaseGroup<unknown>,
       publish5x as CaseGroup<unknown>,
+      tooltip5x as CaseGroup<unknown>,
       otherApplications5x as CaseGroup<unknown>,
     ],
     load: sources.load,

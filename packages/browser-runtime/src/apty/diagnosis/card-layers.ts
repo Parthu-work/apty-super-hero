@@ -38,6 +38,8 @@ const FAMILY_LAYER: Record<RuleFamily, KbLayer> = {
   // A-10: which application matches the page, an Admin setting.
   CTX4: 1,
   CTX5: 1,
+  // Phase 2 tool items: their settings in Studio; the element rows read the page.
+  TP5: 1,
 };
 
 const RULE_LAYER: Partial<Record<RuleId, KbLayer>> = {
@@ -58,6 +60,8 @@ const RULE_LAYER: Partial<Record<RuleId, KbLayer>> = {
   "C4X-06": 3,
   // A CSP block is read in the page's Console.
   "LOG-04": 2,
+  "TP5-T5-04": 2,
+  "TP5-T5-05": 2,
 };
 
 export function cardLayerOf(ruleId: RuleId): KbLayer {

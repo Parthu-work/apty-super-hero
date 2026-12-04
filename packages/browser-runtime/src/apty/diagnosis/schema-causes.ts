@@ -17,6 +17,9 @@ export function keptRows(file: LoadedFile): Rec[] {
 
 const why = (field: string, reason: string) => `${field} ${reason}`;
 
+/** T5-01: every tooltip language must have text (`dap/tooltip/tooltip.schema.ts:35-42`). */
+const TOOLTIP_TEXT = /^locales\.\d+\.contentHTML$/;
+
 /** The drop the mirror found for this row of the file, if any. */
 function dropOf(file: LoadedFile, row: unknown) {
   const index = Array.isArray(file.json) ? file.json.indexOf(row) : -1;
@@ -44,7 +47,11 @@ export function droppedItemCause(
     ruleId: "SCH-01",
     cardPageId,
     params,
-    summary: `Dropped by the player: ${kind} "${name}" has ${why(drop.field, drop.reason)} (${file.name} item ${drop.index + 1}), so the player skips it.`,
+    summary: `Dropped by the player: ${kind} "${name}" has ${why(drop.field, drop.reason)} (${file.name} item ${drop.index + 1}), so the player skips it.${
+      file.name === "tooltip.json" && TOOLTIP_TEXT.test(drop.field)
+        ? " One language with empty text drops the tooltip in every language."
+        : ""
+    }`,
     fix: `In Studio, correct this ${kind}'s ${drop.field} and publish again.`,
     evidence: [
       `${file.name} item ${drop.index + 1}: ${why(drop.field, drop.reason)}`,

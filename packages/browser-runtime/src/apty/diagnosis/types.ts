@@ -282,7 +282,8 @@ export type RuleId =
   | `AT5-W5-${string}`
   | `CTX4-${string}`
   | `CTX5-${string}`
-  | `SCR-${string}`;
+  | `SCR-${string}`
+  | `TP5-${string}`;
 
 export type GateId =
   | "data"

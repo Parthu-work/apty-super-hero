@@ -20,7 +20,7 @@
         "locale": "en"
       }
     ],
-    "type": "TOOLTIP",
+    "type": "ICON",
     "element": {
       "identificationType": "ELEMENT_PICKER",
       "pickedSelector": "select[name=\"lead_source\"]",
@@ -30,8 +30,49 @@
       "customScript": "",
       "iframesPath": [],
       "shadowRootSelectors": [],
-      "elementDefinition": {},
+      "elementDefinition": {
+        "tagName": "SELECT",
+        "nodeType": 1,
+        "rect": {
+          "top": 120,
+          "left": 240,
+          "width": 200,
+          "height": 32
+        }
+      },
       "id": "0a100000-0000-7000-8000-000000000001"
-    }
+    },
+    "toolType": "TOOLTIP",
+    "applicationId": "0a000000-0000-7000-8000-000000000001",
+    "themeId": null,
+    "autoPosition": true,
+    "distance": 8,
+    "position": 0,
+    "enableAutoPilot": false,
+    "autoPilotDelay": null,
+    "checkoutVersionId": null,
+    "checkoutVersionNumber": null,
+    "screenshotConfig": {
+      "pixelRatio": 1,
+      "screenDimension": {
+        "screenWidth": 1440,
+        "screenHeight": 900
+      },
+      "elementRect": {
+        "top": 120,
+        "left": 240,
+        "width": 200,
+        "height": 32
+      },
+      "pathName": null
+    },
+    "publish": [
+      {
+        "environmentId": "0e000000-0000-7000-8000-000000000002",
+        "versionId": "09000000-0000-7000-8000-000000000001",
+        "versionNumber": 2,
+        "publishedAt": "2026-09-15T10:00:00.000Z"
+      }
+    ]
   }
 ]
