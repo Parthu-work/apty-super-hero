@@ -5,6 +5,7 @@
  * fetches. Read-only by contract: no write, no credentials, no host but the
  * page's own content URL or one the organization policy names.
  */
+import type { LocalOnlyValue } from "./local-only.js";
 
 export type AptyVersion = "4.x" | "5.x";
 
@@ -104,6 +105,8 @@ export type AptyFileResult =
       /** The body after the deny list and redaction. */
       text: string;
       json: unknown;
+      /** The screen tokens the redaction blanked, for the checks on the device only (owner Q2). */
+      localOnly?: LocalOnlyValue[];
       fetchedAt: number;
       /** "Published now": what the host serves at `fetchedAt`, not proof of what the Client loaded. */
       fromCache: boolean;

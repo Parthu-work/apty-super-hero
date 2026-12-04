@@ -212,6 +212,7 @@ export function createCdnResourceSource({
           found: true,
           body: call.body,
           base64Encoded: false,
+          ...(call.localOnly ? { localOnly: call.localOnly } : {}),
         });
       }
     };

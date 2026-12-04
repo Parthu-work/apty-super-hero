@@ -44,6 +44,7 @@
  * inventing history either way.
  */
 
+import { type LocalOnlyValue, localOnlyValuesOfText } from "@apty/agent-core";
 import { MAX_REDACT_INPUT_LENGTH } from "@apty/debug-contract";
 import { loadSettings } from "../runtime/effective-settings.js";
 import {
@@ -745,6 +746,8 @@ export type ResourceBodyRead =
   | {
       status: "ok" | "http_error";
       body: { text: string; fullLength: number; isBinary: boolean };
+      /** With `localOnly` asked for: the screen tokens the redaction blanked. */
+      localOnly?: LocalOnlyValue[];
     };
 
 /**
@@ -754,11 +757,14 @@ export type ResourceBodyRead =
  * fetched; anything else is fetched (an HTTP error's body too, since it
  * often explains the failure), decoded when textual, and redacted. Text too
  * long to redact whole is dropped rather than redacted in part and cut off.
+ * Only the check loaders ask for `localOnly`, the screen tokens read before
+ * redaction (owner Q2), which go beside the body and never into it.
  */
 export async function readResourceBody(
   provider: Pick<ConfiguredServiceWorkerDiagnosticsProvider, "getResourceBody">,
   resource: ExtensionCaptureEntry,
   denyList: readonly string[],
+  options: { localOnly?: boolean } = {},
 ): Promise<ResourceBodyRead> {
   if (resource.failed) return { status: "failed" };
   if (resource.status === undefined) return { status: "pending" };
@@ -783,6 +789,11 @@ export async function readResourceBody(
       isBinary = true;
     }
   }
+  const localOnly =
+    options.localOnly && !isBinary
+      ? (fetched.localOnly ?? localOnlyValuesOfText(text))
+      : [];
+  const kept = localOnly.length > 0 ? { localOnly } : {};
   if (!isBinary && text.length > MAX_REDACT_INPUT_LENGTH) {
     // Too long to redact as one text: a JSON body is redacted value by
     // value; anything that can't be is withheld, never redacted in part.
@@ -797,12 +808,14 @@ export async function readResourceBody(
     return {
       status: isHttpError ? "http_error" : "ok",
       body: { text: redacted, fullLength: redacted.length, isBinary: false },
+      ...kept,
     };
   }
   const redacted = isBinary ? "" : redactText(text);
   return {
     status: isHttpError ? "http_error" : "ok",
     body: { text: redacted, fullLength: redacted.length, isBinary },
+    ...kept,
   };
 }
 

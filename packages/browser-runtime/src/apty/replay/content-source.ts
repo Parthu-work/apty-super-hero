@@ -481,6 +481,7 @@ export function createReplaySource({
         mimeType: "application/json",
       },
       [],
+      { localOnly: true },
     );
     if (!("body" in read) || !read.body) {
       return fail(
@@ -526,6 +527,7 @@ export function createReplaySource({
       httpStatus: response.status,
       text: read.body.text,
       json,
+      ...(read.localOnly ? { localOnly: read.localOnly } : {}),
       fetchedAt: now(),
       fromCache: false,
     };

@@ -627,6 +627,42 @@ describe("diagnoseElementNotFound", () => {
       );
     });
 
+    it("decides on the tokens the loader kept beside the redacted JSON (owner Q2), and writes neither out", async () => {
+      const evidence = files((all) => {
+        (tooltip(all).element as Rec).screenToken = "<REDACTED>";
+        ((all["app-data.json"] as unknown as Rec).config as Rec).domConfig = {
+          screenTokenFunction: "<REDACTED>",
+        };
+      });
+      const tooltipFile = evidence.files["tooltip.json"];
+      const appData = evidence.files["app-data.json"];
+      if (!tooltipFile || !appData) throw new Error("fixture files");
+      tooltipFile.localOnly = [
+        { path: [0, "element", "screenToken"], value: TOKEN },
+      ];
+      appData.localOnly = [
+        {
+          path: ["config", "domConfig", "screenTokenFunction"],
+          value: "function (doc) { return 'PRG-7731:other-screen'; }",
+        },
+      ];
+      const result = await diagnoseElementNotFound(
+        evidence,
+        { kind: "tooltip", query: "Lead source help" },
+        probe(one),
+      );
+      expect(screenGates(result)).toEqual([
+        expect.objectContaining({
+          status: "fail",
+          reason: "screenTokenConstantOther",
+        }),
+      ]);
+      expect(result.verdict.causes.map((c) => c.ruleId)).toEqual(["SEL-14"]);
+      expectNoTokenIn(JSON.stringify(result));
+      expectNoTokenIn(transcriptOf(result));
+      expect(JSON.stringify(result)).not.toContain("other-screen");
+    });
+
     it("says the player ignores the token when the application has no screen token function", async () => {
       for (const evidence of [gated(null), gated(""), gated()]) {
         const result = await diagnoseElementNotFound(

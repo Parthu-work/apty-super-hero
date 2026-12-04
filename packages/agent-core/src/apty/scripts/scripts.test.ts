@@ -573,6 +573,27 @@ describe("scriptVerdicts", () => {
     ).toBe("fail");
   });
 
+  it("SCR-15: a blanked token field points to Studio, as redaction Off blanks it too", () => {
+    const fn = {
+      kind: "domConfig" as const,
+      wrapper: "expression-5x" as const,
+      sync: true,
+      result: undefined,
+      aptyAbsent: false,
+      isolated: false,
+      source: "<REDACTED>",
+    };
+    expect(
+      scriptVerdicts(entry({ ...fn, field: "screenTokenFunction" }))[0]?.fix,
+    ).toBe(
+      "Read the function in Studio: the extension blanks this field in every redaction mode.",
+    );
+    expect(
+      scriptVerdicts(entry({ ...fn, field: "partialSelectorsFunction" }))[0]
+        ?.fix,
+    ).toMatch(/redaction set to Off/);
+  });
+
   it("SCR-20/4x: letzNavApi calls whose literal argument throws or goes nowhere", () => {
     const step = {
       version: "4.x" as const,

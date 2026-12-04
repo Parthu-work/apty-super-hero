@@ -574,6 +574,27 @@ describe("fetchFile", () => {
     expect(result.ok && result.text).not.toContain("jane.doe@example.com");
   });
 
+  it("keeps a screen token beside the redacted body, not in its text or JSON (owner Q2)", async () => {
+    const { replay, context } = await ready({
+      [`${E}/tooltip.json`]: [
+        {
+          id: "i",
+          sourceId: "s",
+          name: "Help",
+          element: { screenToken: "screen-zq8a" },
+        },
+      ],
+    });
+    const result = await replay.fetchFile(context, "tooltip.json");
+    if (!result.ok) throw new Error(result.failure);
+    expect(JSON.stringify([result.text, result.json])).not.toContain(
+      "screen-zq8a",
+    );
+    expect(result.localOnly).toEqual([
+      { path: [0, "element", "screenToken"], value: "screen-zq8a" },
+    ]);
+  });
+
   it("names a file outside the catalogue, missing IDs and an unresolved host, with no request", async () => {
     const { replay, context, calls } = await ready({});
     expect(await replay.fetchFile(context, "../../admin.json")).toMatchObject({

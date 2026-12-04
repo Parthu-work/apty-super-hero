@@ -14,6 +14,7 @@
  * (see config.ts and the *-diagnostics.ts files in this directory for the
  * current status of each).
  */
+import type { LocalOnlyValue } from "@apty/agent-core";
 
 /** Where a piece of diagnostic evidence came from. */
 export type EvidenceSource =
@@ -208,6 +209,11 @@ export interface AptyResourceBody {
   body?: string;
   base64Encoded?: boolean;
   reason?: AptyBodyMissingReason;
+  /**
+   * The screen tokens of a body the Agent fetched and redacted itself (owner
+   * Q2); the Client's reply never carries them.
+   */
+  localOnly?: LocalOnlyValue[];
 }
 
 /**

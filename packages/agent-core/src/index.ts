@@ -59,6 +59,13 @@ export {
   containersScorePasses,
 } from "./apty/elements/container-score.js";
 export { type AptyIdKind, idShapeIssue } from "./apty/ids.js";
+export {
+  LOCAL_ONLY_KEYS,
+  type LocalOnlyValue,
+  localOnlyValues,
+  localOnlyValuesOfText,
+  withLocalOnly,
+} from "./apty/local-only.js";
 export { hasRedactionPlaceholder } from "./apty/redaction-placeholder.js";
 export type { RegexOutcome, RegexOutcomes } from "./apty/regex.js";
 export {

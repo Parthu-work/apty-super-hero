@@ -808,7 +808,7 @@ describe("SE flow WP14 (D-2): nothing the case read is stored", () => {
 });
 
 describe("SE flow WP15, 5.x: Block C step element rows in the browser", () => {
-  it("ST5-07, ST5-08: the container score never stops a published step; redaction blanks both screen tokens, so the screen stays ?", async () => {
+  it("ST5-07, ST5-08: the container score never stops a published step; the screen tokens decide on the device, and none leaves it", async () => {
     const stepsFile = "workflow-0c000000-0000-7000-8000-000000000002.json";
     const steps = JSON.parse(files[stepsFile]);
     steps[1].element = { ...steps[1].element, screenToken: "screen-zq8a" };
@@ -820,31 +820,45 @@ describe("SE flow WP15, 5.x: Block C step element rows in the browser", () => {
     };
     content.overrides.set(`${app}/app-data.json`, JSON.stringify(appData));
     try {
-      // Off still runs the secret pass, which blanks every key holding "token".
+      // Owner Q2: the secret pass still blanks both in every mode for
+      // everything shown or sent; the screen check reads them on the device.
       for (const redactionMode of ["standard", "off"]) {
         const run = await caseOn("/app.html", {
           message: "workflow 'Take a tour' step 1 is stuck",
           title: "Why “Take a tour” may be stuck or end early",
           settings: { redactionMode },
+          keep: true,
         });
-        clean(run);
-        assert.ok(
-          !run.issues.includes("ST5-08"),
-          `${redactionMode}: ${run.issues.join(" ")}`,
-        );
-        assert.match(
-          run.text,
-          /\? Step 1's element must be on its captured screen; the application's token function is not run/,
-        );
-        assert.match(
-          run.text,
-          /Step 1's container score does not stop it: published steps record no containers/,
-        );
-        const rows = run.rowsSeen.join("\n");
-        assert.ok(
-          !/screen-zq8/.test(run.text) && !/screen-zq8/.test(rows),
-          "no token on the card",
-        );
+        try {
+          clean(run);
+          // The check's own card lists the cause, so the case list leaves it out.
+          assert.match(
+            run.text,
+            /it is not the one step 1's element was captured with, so the player never finds the element on any screen[\s\S]*Rule ST5-08/,
+            redactionMode,
+          );
+          assert.match(
+            run.text,
+            /✗ Step 1's element is never on its captured screen: the application's token function gives another token on every screen/,
+          );
+          assert.match(
+            run.text,
+            /Step 1's container score does not stop it: published steps record no containers/,
+          );
+          const rows = run.rowsSeen.join("\n");
+          assert.ok(
+            !/screen-zq8/.test(run.text) && !/screen-zq8/.test(rows),
+            "no token on the card",
+          );
+          assert.doesNotMatch(
+            await extensionStorageText(run.panel),
+            /screen-zq8/,
+            "no token stored",
+          );
+        } finally {
+          await run.panel.close();
+          await run.page.close();
+        }
       }
     } finally {
       content.overrides.clear();

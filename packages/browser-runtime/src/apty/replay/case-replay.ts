@@ -3,7 +3,11 @@
  * context the SE or a tool pinned for it. In memory only; forgotten when the
  * case's evidence is cleared.
  */
-import type { AptyContentContext, AptyFileResult } from "@apty/agent-core";
+import type {
+  AptyContentContext,
+  AptyFileResult,
+  LocalOnlyValue,
+} from "@apty/agent-core";
 import { policyOf } from "@apty/agent-core";
 import { loadOrgPolicy } from "../../runtime/org-policy.js";
 import type { ResourceSource } from "../diagnosis/loader.js";
@@ -231,7 +235,13 @@ export function asCall(
   base: string,
   index: number,
   at: number,
-): { resource: AptyObservedResource; body?: string } | undefined {
+):
+  | {
+      resource: AptyObservedResource;
+      body?: string;
+      localOnly?: LocalOnlyValue[];
+    }
+  | undefined {
   if (!result.path) return undefined;
   const resource: AptyObservedResource = {
     requestId: `replay-${index}`,
@@ -248,6 +258,7 @@ export function asCall(
     return {
       resource: { ...resource, status: result.httpStatus, hasBody: true },
       body: result.text,
+      ...(result.localOnly ? { localOnly: result.localOnly } : {}),
     };
   }
   if (result.failure === "unknown_file" || result.failure === "ids_missing") {
@@ -291,20 +302,26 @@ export function replayResourceSource(
   let loading:
     | Promise<{
         resources: AptyObservedResource[];
-        bodies: Map<string, string>;
+        bodies: Map<string, AptyResourceBody>;
       }>
     | undefined;
   const load = async () => {
     const at = now();
     const resources: AptyObservedResource[] = [];
-    const bodies = new Map<string, string>();
+    const bodies = new Map<string, AptyResourceBody>();
     for (const [index, name] of publishTimesFirst(names).entries()) {
       const result = await source.fetchFile(context, name, {}, { fresh });
       const call = asCall(result, context.contentURL, index, at);
       if (!call) continue;
       resources.push(call.resource);
-      if (call.body !== undefined)
-        bodies.set(call.resource.requestId, call.body);
+      if (call.body !== undefined) {
+        bodies.set(call.resource.requestId, {
+          found: true,
+          body: call.body,
+          base64Encoded: false,
+          ...(call.localOnly ? { localOnly: call.localOnly } : {}),
+        });
+      }
     }
     return { resources, bodies };
   };
@@ -317,11 +334,10 @@ export function replayResourceSource(
       ok: true,
       resources: (await loaded()).resources,
     }),
-    getResourceBody: async (requestId): Promise<AptyResourceBody> => {
-      const body = (await loaded()).bodies.get(requestId);
-      return body === undefined
-        ? { found: false, reason: "none" }
-        : { found: true, body, base64Encoded: false };
-    },
+    getResourceBody: async (requestId): Promise<AptyResourceBody> =>
+      (await loaded()).bodies.get(requestId) ?? {
+        found: false,
+        reason: "none",
+      },
   };
 }

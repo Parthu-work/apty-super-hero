@@ -9,6 +9,7 @@
  * that does not parse, SCR-20 a 4.x `letzNavApi` call that throws or goes
  * nowhere. No row prints the script.
  */
+import { LOCAL_ONLY_KEYS } from "../local-only.js";
 import { hasRedactionPlaceholder } from "../redaction-placeholder.js";
 import type { ScriptEntry } from "./inventory.js";
 import { parseScript, WRAPPERS } from "./parse.js";
@@ -124,7 +125,10 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
           status: "unknown",
           subject,
           summary: `${subject}: redaction replaced part of it before it was read, so whether it parses as the player runs it is not known.`,
-          fix: "Check again with redaction set to Off in Settings, or read the script in Studio.",
+          // The secret pass blanks a token field in every mode, Off included.
+          fix: LOCAL_ONLY_KEYS.has(entry.field)
+            ? "Read the function in Studio: the extension blanks this field in every redaction mode."
+            : "Check again with redaction set to Off in Settings, or read the script in Studio.",
           evidence: [`${entry.file}: ${entry.field} (redacted)`],
         },
       ];

@@ -3,6 +3,7 @@
  * that could not be read, telling a 4.x tenant from a 5.x one, and building
  * a gate result.
  */
+import { withLocalOnly } from "@apty/agent-core";
 import { redactText } from "../../runtime/redaction-mode.js";
 import type {
   ClientEvidence,
@@ -92,6 +93,14 @@ export function fileOf(evidence: ClientEvidence, name: string): LoadedFile {
 export function jsonOf(evidence: ClientEvidence, name: string): unknown {
   const file = fileOf(evidence, name);
   return file.status === "ok" ? file.json : undefined;
+}
+
+/**
+ * A file's JSON with its screen tokens as published (owner Q2), for a check
+ * that compares them on the device; no row or model gets a value from it.
+ */
+export function localJsonOf(file: LoadedFile): unknown {
+  return file.localOnly ? withLocalOnly(file.json, file.localOnly) : file.json;
 }
 
 export function makeGate(

@@ -122,6 +122,17 @@ record. **Settings → Apty Integration → Apty Client: content CDN** turns it
 off: then the page is not probed for the Client's config and no CDN request
 is made.
 
+One exception stays on the device: a picked element's `screenToken` and
+the application's `screenTokenFunction`, which the secret pass blanks in
+every mode, are read from the body before redaction and kept beside the
+redacted JSON (`LoadedFile.localOnly`, agent-core `apty/local-only.ts`),
+in memory for the open case. Only the screen checks (ST5-08, SEL-14)
+compare them; rows say only whether a token exists or matches. The JSON
+every other reader gets, the card, the case record, Copy for support, Ask
+Dapty, Ask AI anyway and the model's `fetch_apty_file` among them, stays
+redacted (owner decision Q2, 2026-12-04;
+`diagnosis/screen-token-local.test.ts`).
+
 From the 5.x Client's `player-config.json` the probe also keeps the origins
 (never a path or query) of `storageURL` and `aiBackendURL`, so a case can
 say when the Client's background needs CORS to reach them (C-7). Those

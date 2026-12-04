@@ -25,6 +25,7 @@ import {
   fileOf,
   fileParams,
   labelOf,
+  localJsonOf,
   looks4x,
   makeGate,
   type Rec,
@@ -112,6 +113,8 @@ interface Part {
   part: "own" | "disabled" | "step";
   n: number;
   element: unknown;
+  /** The element's screen token as published, for the screen gate only (owner Q2). */
+  screenToken?: unknown;
 }
 
 function where(part: Part): string {
@@ -512,7 +515,7 @@ function screenTokensOf(evidence: ClientEvidence): ScreenTokens {
   if (file.status !== "ok") {
     return { read: false, file, problem: FILE_PROBLEMS[file.status] };
   }
-  const config = (file.json as Rec | null | undefined)?.config as
+  const config = (localJsonOf(file) as Rec | null | undefined)?.config as
     | Rec
     | undefined;
   const domConfig = config?.domConfig as Rec | undefined;
@@ -535,7 +538,7 @@ function screenTokensOf(evidence: ClientEvidence): ScreenTokens {
  */
 function screenFinding(part: Part, tokens: ScreenTokens): Finding | undefined {
   const element = part.element as Rec | null | undefined;
-  const token = element?.screenToken;
+  const token = part.screenToken;
   if (
     element?.identificationType !== "ELEMENT_PICKER" ||
     typeof token !== "string" ||
@@ -1044,6 +1047,7 @@ export async function diagnoseElementNotFound(
   const name = labelOf(item);
   const gates: GateResult[] = [read];
   let stepFile: unknown;
+  let localStepFile: unknown;
   if (kind === "workflow") {
     const fileName = stepFileFor(evidence, q.query);
     const file = fileName ? fileOf(evidence, fileName) : undefined;
@@ -1091,6 +1095,7 @@ export async function diagnoseElementNotFound(
       );
     }
     stepFile = file.json;
+    localStepFile = localJsonOf(file);
     gates.push(
       gate(
         "data",
@@ -1104,7 +1109,13 @@ export async function diagnoseElementNotFound(
     );
   }
 
-  const parts = partsOf(kind, item, stepFile);
+  const localItem = records(localJsonOf(kindFile))[items.indexOf(item)];
+  const localParts = partsOf(kind, localItem ?? item, localStepFile);
+  const parts = partsOf(kind, item, stepFile).map((part, i) => ({
+    ...part,
+    screenToken: (localParts[i]?.element as Rec | null | undefined)
+      ?.screenToken,
+  }));
   const chosen = q.step ? parts.filter((p) => p.n === q.step) : parts;
   if (chosen.length === 0) {
     return stopAt(

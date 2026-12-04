@@ -81,7 +81,12 @@ function toLoadedFile(
   if (Array.isArray(json) && json.length === 0) {
     return { ...base, status: "empty", json };
   }
-  return { ...base, status: "ok", json };
+  return {
+    ...base,
+    status: "ok",
+    json,
+    ...(read.localOnly ? { localOnly: read.localOnly } : {}),
+  };
 }
 
 /** A script or style sheet the player reads as text. */
@@ -263,7 +268,9 @@ export async function loadEvidenceFrom(
         : toLoadedFile(
             name,
             resource,
-            await readResourceBody(provider, resource, denyList),
+            await readResourceBody(provider, resource, denyList, {
+              localOnly: true,
+            }),
           );
       if (index === 0 || settled(loaded)) chosen = loaded;
       if (settled(loaded)) break;

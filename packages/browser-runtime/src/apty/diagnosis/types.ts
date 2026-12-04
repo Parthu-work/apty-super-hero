@@ -7,6 +7,7 @@
 import type {
   CaseRunResult,
   ItemDrop,
+  LocalOnlyValue,
   MirrorFault,
   RegexOutcome,
   rules,
@@ -100,6 +101,11 @@ export interface LoadedFile {
    * row or sent to a model (A8).
    */
   text?: string;
+  /**
+   * The screen token values the redaction blanked in `json` (owner Q2), for
+   * the screen checks on the device only through `localJsonOf`.
+   */
+  localOnly?: LocalOnlyValue[];
 }
 
 export interface ClientEvidence {

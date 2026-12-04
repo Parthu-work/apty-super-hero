@@ -160,6 +160,35 @@ describe("fetch_apty_file", () => {
     expect(requested.filter((p) => p.endsWith("segment.json"))).toHaveLength(1);
   });
 
+  it("returns and keeps the screen-token function only redacted, while the checks read it on the device (owner Q2)", async () => {
+    const appData = `${E.replace(/\/env-[^/]+$/, "")}/app-data.json`;
+    files[appData] = {
+      id: "0a000000-0000-7000-8000-000000000001",
+      config: { domConfig: { screenTokenFunction: "(doc) => 'screen-zq8b'" } },
+    };
+    try {
+      await call(resolveAptyContextTool, IDS, "case-q2");
+      const result = await call(
+        fetchAptyFileTool,
+        { file: "app-data.json" },
+        "case-q2",
+      );
+      expect(result).toMatchObject({ ok: true, httpStatus: 200 });
+      const { evidenceId } = result.response as { evidenceId: string };
+      const kept = queryEvidenceJson(
+        "case-q2",
+        evidenceId,
+        "config.domConfig.screenTokenFunction",
+        200,
+        0,
+      );
+      expect(kept).toMatchObject({ found: true });
+      expect(JSON.stringify([result, kept])).not.toContain("screen-zq8");
+    } finally {
+      delete files[appData];
+    }
+  });
+
   it("never returns or keeps a customer script's text (A8)", async () => {
     const SECRET = "var apiToken = 'tok_live_123'; window.__ran = true;";
     setReplaySourceFactoryForTests((deps) => {

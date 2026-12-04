@@ -41,6 +41,7 @@ import {
   fileOf,
   jsonOf,
   labelOf,
+  localJsonOf,
   makeGate,
   type Rec,
   records,
@@ -179,12 +180,21 @@ export function stepPlayGates(
     );
   }
 
+  // The tokens as published, compared here and never written into a row.
+  const localElement = records(localJsonOf(file)).find(
+    (s) => s.order === stepOrder,
+  )?.element as Rec | undefined;
+  const appData = fileOf(evidence, "app-data.json");
+  const localConfig =
+    appData.status === "ok"
+      ? ((localJsonOf(appData) as Rec | undefined)?.config as Rec | undefined)
+      : undefined;
   const screenToken =
     type === "ELEMENT_PICKER" || type === "JQUERY_SELECTION"
-      ? text(element?.screenToken)
+      ? text(localElement?.screenToken)
       : undefined;
   const tokenFunction = text(
-    (config?.domConfig as Rec | undefined)?.screenTokenFunction,
+    (localConfig?.domConfig as Rec | undefined)?.screenTokenFunction,
   );
   const constant =
     screenToken && tokenFunction && !hasRedactionPlaceholder(screenToken)
