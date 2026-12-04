@@ -27,7 +27,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P2 schema mirrors | `99863a5` | Why the player drops a tooltip, launcher, validation, disable group or popup (5.x, from the read schemas), and the 4.x tooltip, validation and launcher faults that change what the player shows (step 2) |
 | P2 TP5 | `2d63f28` | 5.x tooltip rows (`tooltip-5x.ts`): TI5-01, T5-02, T5-04/T5-06, T5-05, T5-07; T5-01 through the schema cause, T5-03 through the content check; the synthetic tooltip fixture given the read-schema fields (step 3) |
 | P2 LN5 | `65e3712` | 5.x launcher rows (`launcher-5x.ts`): TI5-01, L5-02 (target published, its name, its own audience), L5-03, L5-04, L5-05; L5-01 and L5-06 through the content check and the schema cause; the launcher fixture given the read-schema fields (step 3) |
-| P2 VD5 | the commit after LN5 | 5.x validation rows (`validation-5x.ts`): the field, each validator read (regex compiled in the worker, custom script through acorn), the disable group's source and block; `validator-5x` / `validator-4x` acorn wrappers; `withValidatorRegex` (step 3) |
+| P2 VD5 | `8eb7c0b` | 5.x validation rows (`validation-5x.ts`): the field, each validator read (regex compiled in the worker, custom script through acorn), the disable group's source and block; `validator-5x` / `validator-4x` acorn wrappers; `withValidatorRegex` (step 3) |
+| P2 TP4 | the commit after VD5 | 4.x tooltip rows (`tooltip-4x.ts`) on the shared 4.x item gates (`item-gates-4x.ts`: schedule, frame, element, rule, segments), which flow-4x now uses for its schedule and segments (step 3) |
 
 ## 2. Test output
 
@@ -539,6 +540,31 @@ failing; with them, 9/9. The wrapper and `withValidatorRegex` tests
 failed before the source change and pass with it. browser-runtime
 3125/3125, agent-core 1133/1133. E2E: `se-flow-5x` and `replay-source` **30/30** (0 fail, 0 cancelled).
 
+### Phase 2 step 3: TP4, the 4.x tooltip rows
+
+`tooltip-4x.ts`, wired into the 4.x case run (`GROUPS_4X`); rows only
+for S-TOOLTIP. A 4.x tooltip shows when every gate of
+`selectConnectedToolTips` passes (`tooltips.selectors.ts:20-42@bbb4cbc`):
+
+| Condition | Rule | Decided from |
+|---|---|---|
+| T4-01 | `TP4-T4-01` | The schedule as flows read it (`announcement.helpers.ts:29-32,59-92`): empty zone ✗, unreadable zone ✗, outside ✗, within a day of an edge a candidate |
+| T4-02 | `TP4-T4-02` | No frame id ✗ (`isElementInArray`, `array.helpers.ts:12`); a frame form.json lacks or can never match ✗ (frames-4x `frameVerdict`); else "?" (the closed frame service) |
+| T4-03 | `TP4-T4-03` | The element probe, keyed `tooltip-<id>`: XPath present ✓, not visible or absent ✗ (`Present` only, line 28); other kinds candidates (closed selection library, D6.3); not probed "?" |
+| T4-04 | `TP4-T4-04` | Fail-open (lines 29-30): a rule missing from rules.json ✓; else a candidate with the rule's action |
+| T4-05 | `TP4-T4-05` | The segment evaluator: no active segment ✓, an active one listing the tooltip (`tooltips[]`) ✓, active ones that do not ✗, undecided keys a candidate (`segments.selectors.ts:120-127`) |
+| T4-06 | `TP4-T4-06`, `SCH-01` | `getHoverMessage` (`publishing.helpers.ts:64-73`): no key 1 ✗ (empty balloon in every language); the reader's text or key 1's ✓ (key 1's only: info); both empty ✗; reader's language unknown with key 1 empty a candidate. An empty message is the schema drop |
+
+`item-gates-4x.ts` holds the gates the 4.x tooltips, launchers and
+validations share. flow-4x's schedule and segment code moved there
+unchanged (`schedule4x`, `activeSegments4x`); the flow-4x tests pass
+with no assertion changed. Fixtures: synthetic `content-4x/tooltip.json`
+and `form.json` (served by the 4.x E2E directory, read only when asked).
+
+Fail-then-pass: `tooltip-4x.test.ts` failed to import before the source
+(no `tooltip-4x.ts`); with it, 8/8. flow-4x and case-4x unchanged and
+passing. E2E: `se-flow-4x`, `replay-4x` and `four-x-evidence` **32/32** (0 fail, 0 cancelled), which serve the `content-4x` directory with the new fixtures.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -602,8 +628,8 @@ PHASE-1-COMPLETION §5) stand.
   still has the tokens blanked, as the capture stores redacted bodies;
   its screen rows say "?", never a wrong ✓ or ✗.
 
-- TP5, LN5 and VD5 in a case (Phase 2 step 3): T5-04 / T5-06 / L5-05 /
-  V5-03 are "?"
+- TP5, LN5, VD5 and TP4 in a case (Phase 2 step 3): T5-04 / T5-06 /
+  L5-05 / V5-03 / T4-03 are "?"
   (not probed) and T5-02 / L5-03 candidates until step 4 passes the element probe's result
   and the widget's language to the group (**partial**, by the step
   order).
@@ -634,7 +660,8 @@ Phase 2 (rules come with the check groups, step 3): the 61 conditions
 of `phases["2"]` (§3, Phase 2 step 1). The 50 new ones have no rule
 yet; the 11 reused keep their Phase 1 rules. TP5 maps TI5-01 and
 T5-01…07, LN5 L5-01…06 and adds `LN5-L5-02` to W5-16, VD5 V5-01…13
-(§3, step 3): every 5.x Phase 2 condition has a rule.
+(§3, step 3): every 5.x Phase 2 condition has a rule. TP4 maps
+T4-01…06.
 Step 2 names the schema
 drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
 reported there as drops, and get their rule IDs with the check groups.
@@ -643,15 +670,16 @@ reported there as drops, and get their rule IDs with the check groups.
 
 **Done:** Phase 1-close (pushed, `9f105ec`); Phase 2 step 1, the
 inventory (`1a3fc57`); step 2, the schema mirrors (`99863a5`); step 3
-TP5, the 5.x tooltip rows (`2d63f28`); LN5, the launcher rows (`65e3712`); VD5, the validation rows (§3).
+TP5, the 5.x tooltip rows (`2d63f28`); LN5, the launcher rows (`65e3712`); VD5, the validation rows (`8eb7c0b`); TP4, the 4.x tooltip rows (§3).
 
 **Owner items, unchanged:** D-01 (§5), the MCP `offscreen` permission
 (§3 step 4), W5-51 once a release contains `bc82576a` (§3 step 5); 5.x
 smoke not run (no test items).
 
-**Exact next step:** Phase 2, step 3 continued: TP4 (`tooltip-4x.ts`,
-reusing flow-4x's `scheduleFinding` and frames-4x's `frameVerdict`),
-then LN4, VD4 (`validator-4x` wrapper and `withValidatorRegex` are ready), one commit each, each added to
+**Exact next step:** Phase 2, step 3 continued: LN4 (`launcher-4x.ts`
+on `item-gates-4x.ts`; the schedule, frame and element rows share L4-02,
+so give them distinct subjects), then VD4 (`validator-4x` wrapper and
+`withValidatorRegex` are ready; V4-01's empty zone is `Local`), one commit each, each added to
 `phase2-coverage.test.ts`. The check groups TP5/LN5/VD5 and
 TP4/LN4/VD4 on browser-runtime `check-group.ts`, with `FAMILY_LAYER`
 entries, en and zh copy, and a rule ID in the manifest for each condition

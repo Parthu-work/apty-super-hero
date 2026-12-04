@@ -10911,7 +10911,7 @@
       "decidedBy": "F",
       "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["TP4-T4-01"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -10960,7 +10960,7 @@
       "decidedBy": "F+P",
       "group": "Context",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["TP4-T4-02"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -10982,7 +10982,7 @@
       "decidedBy": "P",
       "group": "Element",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["TP4-T4-03"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -11004,7 +11004,7 @@
       "decidedBy": "F+P",
       "group": "Rules",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["TP4-T4-04"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -11026,7 +11026,7 @@
       "decidedBy": "E",
       "group": "Audience",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["TP4-T4-05"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -11048,7 +11048,7 @@
       "decidedBy": "F",
       "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["TP4-T4-06", "SCH-01"],
       "ranges": [
         {
           "repo": "apty-assist",

@@ -1,0 +1,216 @@
+import { describe, expect, it } from "vitest";
+import type { GroupOutput } from "./check-group";
+import { capture, evidenceFrom } from "./diagnosis-test-utils";
+import forms from "./fixtures/content-4x/form.json";
+import tooltips from "./fixtures/content-4x/tooltip.json";
+import type { Rec } from "./pack-kit";
+import type { PageFacts4x } from "./page-facts-4x";
+import { runTooltip4x, tooltip4x } from "./tooltip-4x";
+
+const NOW = Date.parse("2026-11-29T12:00:00Z");
+const DAY = 86_400_000;
+const TOOLTIP = "5101";
+type Files = Record<string, unknown>;
+
+const LANGS = [
+  { id: 1, code: "en", default: true },
+  { id: 2, code: "fr" },
+];
+
+/** A sales user: every segment's key is known, so the segments are decided. */
+const salesUser: PageFacts4x["metadata"] = (key) =>
+  key === "role"
+    ? { known: true, value: "sales" }
+    : { known: true, value: "none" };
+
+function run(
+  change?: (tooltip: Rec, files: Files) => void,
+  page: PageFacts4x = { htmlLang: "en", storedLocale: null },
+): GroupOutput {
+  const files: Files = capture("content-4x");
+  files["langs.json"] = LANGS;
+  files["tooltip.json"] = JSON.parse(JSON.stringify(tooltips));
+  files["form.json"] = JSON.parse(JSON.stringify(forms));
+  change?.((files["tooltip.json"] as Rec[])[0] as Rec, files);
+  return runTooltip4x({
+    evidence: evidenceFrom(files),
+    symptoms: ["S-TOOLTIP"],
+    query: TOOLTIP,
+    page,
+    now: NOW,
+  });
+}
+
+const row = (out: GroupOutput, ruleId: string) =>
+  out.rows.find((r) => r.ruleId === ruleId);
+const candidate = (out: GroupOutput, ruleId: string) =>
+  out.rows.find((r) => r.ruleId === ruleId)?.status === "unknown" &&
+  out.causes.find((c) => c.ruleId === ruleId)?.kind === "candidate";
+const listIn = (files: Files, index: number, ids: number[]) => {
+  ((files["segments.json"] as Rec[])[index] as Rec).tooltips = ids;
+};
+
+describe("4.x tooltip rows (TP4)", () => {
+  it("reads the tooltip, its page and its audience for S-TOOLTIP on 4.x only", () => {
+    expect(tooltip4x.files("4.x", "S-TOOLTIP")).toEqual(
+      expect.arrayContaining(["tooltip.json", "form.json", "segments.json"]),
+    );
+    expect(tooltip4x.files("5.x", "S-TOOLTIP")).toEqual([]);
+    expect(
+      runTooltip4x({
+        evidence: evidenceFrom(capture("content-4x")),
+        symptoms: ["S-LIST"],
+        query: TOOLTIP,
+        page: {},
+        now: NOW,
+      }),
+    ).toEqual({ rows: [], causes: [] });
+  });
+
+  it("finds the tooltip by id or name; with no segment active and the element found, nothing is wrong", () => {
+    const out = run(undefined, {
+      htmlLang: "en",
+      storedLocale: null,
+      metadata: () => ({ known: true, value: "none" }),
+      elements: { [`tooltip-${TOOLTIP}`]: "present" },
+    });
+    expect(out.causes).toEqual([]);
+    expect(row(out, "TP4-T4-03")?.status).toBe("pass");
+    expect(row(out, "TP4-T4-05")?.label).toMatch(/matches no segment/);
+    expect(row(out, "TP4-T4-06")?.status).toBe("pass");
+    expect(row(out, "TP4-T4-02")?.status).toBe("unknown");
+    const byName = runTooltip4x({
+      evidence: evidenceFrom({ "tooltip.json": tooltips }),
+      symptoms: ["S-TOOLTIP"],
+      query: "account owner help",
+      page: {},
+      now: NOW,
+    });
+    expect(byName.rows.length).toBeGreaterThan(0);
+  });
+
+  it("T4-01: an empty time zone hides a scheduled tooltip; outside the window it is hidden; near an edge it is a candidate", () => {
+    const noZone = run((t) =>
+      Object.assign(t, { scheduleEnabled: true, timeZone: "" }),
+    );
+    expect(row(noZone, "TP4-T4-01")?.status).toBe("fail");
+    const badZone = run((t) =>
+      Object.assign(t, { scheduleEnabled: true, timeZone: "Mars/Olympus" }),
+    );
+    expect(row(badZone, "TP4-T4-01")?.reason).toMatch(/cannot read/);
+    const past = run((t) =>
+      Object.assign(t, {
+        scheduleEnabled: true,
+        timeZone: "UTC",
+        fromDate: new Date(NOW - 10 * DAY).toISOString(),
+        toDate: new Date(NOW - 5 * DAY).toISOString(),
+      }),
+    );
+    expect(row(past, "TP4-T4-01")?.status).toBe("fail");
+    const edge = run((t) =>
+      Object.assign(t, {
+        scheduleEnabled: true,
+        timeZone: "Local",
+        toDate: new Date(NOW + DAY / 2).toISOString(),
+      }),
+    );
+    expect(candidate(edge, "TP4-T4-01")).toBe(true);
+    expect(row(run(), "TP4-T4-01")).toBeUndefined();
+  });
+
+  it("T4-02: a tooltip on no page, or on a page form.json lacks or can never match, never shows", () => {
+    expect(
+      row(
+        run((t) => {
+          t.formId = null;
+        }),
+        "TP4-T4-02",
+      )?.status,
+    ).toBe("fail");
+    expect(
+      row(
+        run((t) => {
+          t.formId = 9999;
+        }),
+        "TP4-T4-02",
+      )?.status,
+    ).toBe("fail");
+    const never = run((_t, f) => {
+      ((f["form.json"] as Rec[])[0] as Rec).frameIdentificationType = 9;
+    });
+    expect(row(never, "TP4-T4-02")?.reason).toMatch(/unknown to the player/);
+  });
+
+  it("T4-03: an XPath element must be present and visible; other kinds are candidates", () => {
+    const at = (seen: string) =>
+      ({
+        htmlLang: "en",
+        storedLocale: null,
+        elements: { [`tooltip-${TOOLTIP}`]: seen },
+      }) as PageFacts4x;
+    expect(row(run(undefined, at("not_visible")), "TP4-T4-03")?.status).toBe(
+      "fail",
+    );
+    expect(row(run(undefined, at("absent")), "TP4-T4-03")?.status).toBe("fail");
+    expect(row(run(), "TP4-T4-03")?.status).toBe("unknown");
+    const css = run(
+      (t) => Object.assign(t, { elementIdentificationType: 3, CSS: "#owner" }),
+      at("absent"),
+    );
+    expect(candidate(css, "TP4-T4-03")).toBe(true);
+  });
+
+  it("T4-04: a rule is fail-open: missing from rules.json it never hides; else the engine decides", () => {
+    const missing = run((t) => {
+      t.attachedRule = { id: 404 };
+    });
+    expect(row(missing, "TP4-T4-04")?.status).toBe("pass");
+    const known = run((t) => {
+      t.attachedRule = { id: 77, ruleAction: { metaData: { action: "Hide" } } };
+    });
+    expect(candidate(known, "TP4-T4-04")).toBe(true);
+    expect(row(run(), "TP4-T4-04")).toBeUndefined();
+  });
+
+  it("T4-05: an active segment must list the tooltip", () => {
+    const page = { htmlLang: "en", storedLocale: null, metadata: salesUser };
+    const hidden = run((_t, f) => listIn(f, 1, [5101]), page);
+    expect(row(hidden, "TP4-T4-05")?.status).toBe("fail");
+    expect(row(hidden, "TP4-T4-05")?.reason).toContain("Call centre");
+    const listed = run((_t, f) => listIn(f, 0, [5101]), page);
+    expect(row(listed, "TP4-T4-05")?.status).toBe("pass");
+    const open = run((_t, f) => listIn(f, 0, [5101]));
+    expect(candidate(open, "TP4-T4-05")).toBe(true);
+  });
+
+  it("T4-06: a message per language needs the default language's key, else the balloon is empty", () => {
+    const noDefault = run((t) => {
+      t.hoverMessage = { "2": "<p>Propriétaire</p>" };
+    });
+    expect(row(noDefault, "TP4-T4-06")?.status).toBe("fail");
+    expect(row(noDefault, "TP4-T4-06")?.reason).toMatch(
+      /empty balloon in every language/,
+    );
+    const fr = { htmlLang: "fr", storedLocale: null };
+    const own = run((t) => {
+      t.hoverMessage = { "1": "", "2": "<p>Propriétaire</p>" };
+    }, fr);
+    expect(row(own, "TP4-T4-06")?.status).toBe("pass");
+    const blank = run((t) => {
+      t.hoverMessage = { "1": "", "2": "" };
+    }, fr);
+    expect(row(blank, "TP4-T4-06")?.status).toBe("fail");
+    const fallback = run((t) => {
+      t.hoverMessage = { "1": "<p>Owner</p>" };
+    }, fr);
+    expect(row(fallback, "TP4-T4-06")?.status).toBe("info");
+    expect(
+      row(
+        run((t) => {
+          t.hoverMessage = "<p>Owner</p>";
+        }),
+        "TP4-T4-06",
+      )?.status,
+    ).toBe("pass");
+  });
+});

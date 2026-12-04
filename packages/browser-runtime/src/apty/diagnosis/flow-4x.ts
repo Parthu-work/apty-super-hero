@@ -12,7 +12,6 @@ import {
   type CheckGroup,
   constantScriptResult,
   groupsForVersion,
-  rules,
   type SymptomId,
 } from "@apty/agent-core";
 import { card4x } from "./cards-4x.js";
@@ -30,6 +29,7 @@ import {
   resolveFlows,
 } from "./content-not-visible-4x.js";
 import { frameFindings, frameVerdict, milestoneFrames } from "./frames-4x.js";
+import { activeSegments4x, schedule4x } from "./item-gates-4x.js";
 import { locale4x, ssoGated } from "./load-4x.js";
 import { fileOf, isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
 import {
@@ -48,7 +48,6 @@ interface Flow4xInput extends GroupInputBase {
 }
 
 const V: AptyVersion = "4.x";
-const DAY = 86_400_000;
 
 interface Ctx {
   input: Flow4xInput;
@@ -215,86 +214,64 @@ function nameFinding(
   };
 }
 
-const validZone = (zone: string) => {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: zone });
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 /** F4-04 / F4-79 (`announcement.helpers.ts:29-32,59-92`): the schedule filters only the list. */
 function scheduleFinding(ctx: Ctx): Finding | undefined {
-  const f = ctx.flow;
-  if (!f.scheduleEnabled) return undefined;
+  const s = schedule4x(ctx.flow, ctx.input.now);
+  if (s.kind === "off") return undefined;
   const base = {
     ruleId: "FL4-F4-04" as RuleId,
     condition: "F4-04",
     group: "Item" as CheckGroup,
     subject: ctx.id,
   };
-  const zone = text(f.timeZone);
-  if (!zone) {
-    return {
-      ...base,
-      ruleId: "FL4-F4-79",
-      condition: "F4-79",
-      label: `"${ctx.name}" is scheduled with no time zone`,
-      status: "fail",
-      reason: `"${ctx.name}" is scheduled but its time zone is empty, so the 4.x player hides it from the list.`,
-      fix: "In 4.x Studio, set the schedule's time zone, publish and reload.",
-      evidence: ["flow.json: scheduleEnabled, timeZone empty"],
-    };
+  switch (s.kind) {
+    case "no-zone":
+      return {
+        ...base,
+        ruleId: "FL4-F4-79",
+        condition: "F4-79",
+        label: `"${ctx.name}" is scheduled with no time zone`,
+        status: "fail",
+        reason: `"${ctx.name}" is scheduled but its time zone is empty, so the 4.x player hides it from the list.`,
+        fix: "In 4.x Studio, set the schedule's time zone, publish and reload.",
+        evidence: ["flow.json: scheduleEnabled, timeZone empty"],
+      };
+    case "bad-zone":
+      return {
+        ...base,
+        ruleId: "FL4-F4-79",
+        condition: "F4-79",
+        label: `"${ctx.name}" has an invalid time zone`,
+        status: "fail",
+        reason: `"${ctx.name}" is scheduled in the time zone "${s.zone}", which the player cannot read, so it drops the flow from the list.`,
+        fix: "In 4.x Studio, pick a valid time zone, publish and reload.",
+        evidence: [`flow.json: timeZone = ${s.zone}`],
+      };
+    case "edge":
+      return {
+        ...base,
+        label: `"${ctx.name}" is near the edge of its schedule`,
+        status: "unknown",
+        candidate: true,
+        reason: `"${ctx.name}" is shown only ${s.window}; today is within a day of that window's edge, so it depends on the user's clock.`,
+        evidence: [`flow.json: schedule ${s.window}`],
+      };
+    case "outside":
+      return {
+        ...base,
+        label: `"${ctx.name}" is outside its schedule`,
+        status: "fail",
+        reason: `"${ctx.name}" is scheduled ${s.window}, so the widget does not list it now.`,
+        fix: "In 4.x Studio, change the flow's schedule, publish and reload.",
+        evidence: [`flow.json: schedule ${s.window}`],
+      };
+    default:
+      return {
+        ...base,
+        label: `"${ctx.name}" is within its schedule`,
+        status: "pass",
+      };
   }
-  if (zone !== "Local" && !validZone(zone)) {
-    return {
-      ...base,
-      ruleId: "FL4-F4-79",
-      condition: "F4-79",
-      label: `"${ctx.name}" has an invalid time zone`,
-      status: "fail",
-      reason: `"${ctx.name}" is scheduled in the time zone "${zone}", which the player cannot read, so it drops the flow from the list.`,
-      fix: "In 4.x Studio, pick a valid time zone, publish and reload.",
-      evidence: [`flow.json: timeZone = ${zone}`],
-    };
-  }
-  const now = ctx.input.now;
-  const from = f.fromDate ? Date.parse(String(f.fromDate)) : now - 2 * DAY;
-  const to = f.toDate ? Date.parse(String(f.toDate)) : now + 2 * DAY;
-  const window = `${f.fromDate ?? "(none)"} to ${f.toDate ?? "(none)"} (${zone})`;
-  // The player shifts "now" by the browser's offset outside "Local", so
-  // within a day of either end the answer depends on the user's clock.
-  if (
-    Number.isNaN(from) ||
-    Number.isNaN(to) ||
-    Math.abs(now - from) < DAY ||
-    Math.abs(now - to) < DAY
-  ) {
-    return {
-      ...base,
-      label: `"${ctx.name}" is near the edge of its schedule`,
-      status: "unknown",
-      candidate: true,
-      reason: `"${ctx.name}" is shown only ${window}; today is within a day of that window's edge, so it depends on the user's clock.`,
-      evidence: [`flow.json: schedule ${window}`],
-    };
-  }
-  if (now < from || now > to) {
-    return {
-      ...base,
-      label: `"${ctx.name}" is outside its schedule`,
-      status: "fail",
-      reason: `"${ctx.name}" is scheduled ${window}, so the widget does not list it now.`,
-      fix: "In 4.x Studio, change the flow's schedule, publish and reload.",
-      evidence: [`flow.json: schedule ${window}`],
-    };
-  }
-  return {
-    ...base,
-    label: `"${ctx.name}" is within its schedule`,
-    status: "pass",
-  };
 }
 
 /** F4-05 (`tool-list.component.tsx:115-123`). */
@@ -376,26 +353,6 @@ function tagsFinding(ctx: Ctx): Finding {
   };
 }
 
-type Active = { ids: Set<string>; open: string[]; known: boolean };
-
-/** Which segments are active on this page (`segments.helpers.ts:11-37`), by the WP5 evaluator. */
-function activeSegments(input: Flow4xInput, segments: Rec[]): Active {
-  const metadata =
-    input.page.metadata ??
-    ((): rules.Resolved => ({
-      known: false,
-      why: "the segment's keys come from the tenant's segment script",
-    }));
-  const ids = new Set<string>();
-  const open: string[] = [];
-  for (const s of segments) {
-    const result = rules.segmentActive4x(s.conditions, metadata);
-    if (result === true) ids.add(String(s.id));
-    if (result === "unknown") open.push(text(s.name) ?? String(s.id));
-  }
-  return { ids, open, known: open.length === 0 };
-}
-
 /** F4-02 (`segments.selectors.ts:55-70`, `tool-list.selectors.ts:31-33`). */
 function audienceFinding(ctx: Ctx, ruleId: RuleId = "FL4-F4-02"): Finding {
   const base = {
@@ -421,7 +378,7 @@ function audienceFinding(ctx: Ctx, ruleId: RuleId = "FL4-F4-02"): Finding {
       status: "pass",
     };
   }
-  const active = activeSegments(ctx.input, segments);
+  const active = activeSegments4x(ctx.input.page, segments);
   const lists = (s: Rec) =>
     (Array.isArray(s.flows) ? s.flows : []).some((f) => String(f) === ctx.id);
   const listing = segments
