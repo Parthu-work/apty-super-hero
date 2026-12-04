@@ -11,6 +11,7 @@ work [`docs/STATUS.md`](../STATUS.md) lists as open; the rest are in
 - `se-flow/IMPLEMENTATION-PROMPT.md`: the master prompt for the SE debugging flow (replay, both versions, live checklist, Ask Dapty, Ask AI anyway), from `docs/development/se-flow-architecture.md` and `se-flow-coverage.md`.
 - `se-flow/PHASE-1-WORKFLOWS.md`: Phase 1 of the master prompt — workflows only, for 4.x and 5.x, with all shared foundations. Later phases: element content (tooltips, launchers, validations), engagement content (announcements, checklists, knowledge content, onboarding), widget and the rest, then hardening.
 - `se-flow/PHASE-1-COMPLETION.md`: the prompt that finishes Phase 1 (workflows): the owner's hand-test findings, the 56 remaining conditions, WP13–15, and the REPORT format for the review session.
+- `se-flow/FINISH-ALL.md`: the prompt that finishes the SE flow: D-01, Phase 3 (announcements, checklists, knowledge content, locale, onboarding, user history and the remaining symptoms), Phase 4 (hardening, docs, pilot readiness); `ALL-FEATURES-REVIEW.md` is its running record.
 - `se-flow/AUDIT-CORRECTIONS.md`: the final audit (binding): design changes, prerequisites, resolved contradictions, new and corrected conditions, new owner decisions.
 - `00-context.md`: `widget-network.md` takes its rules from it.
 - `master/`: `DECISIONS.md` points to it for the hardening decisions.
