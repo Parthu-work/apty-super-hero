@@ -11,6 +11,7 @@ import {
 import { stem } from "./stem.js";
 import { KB_SYNONYM_GROUPS, SYNONYM_MATCH } from "./synonyms.js";
 import {
+  addTypedWords,
   analyze,
   CONTEXT_WORDS,
   createPhraseLookup,
@@ -511,6 +512,7 @@ function corpusOf(
   indexedText: (chunk: KbChunk) => { heading: string; text: string },
   synonyms: SynonymTable,
   approved: ReadonlyMap<string, string>,
+  analyzeText: (text: string) => string[] = analyze,
 ) {
   const ownText = (card: KbCard) =>
     `${card.title}\n${card.symptom ?? ""}\n${approved.get(card.pageId) ?? ""}`;
@@ -518,18 +520,20 @@ function corpusOf(
   const df = new Map<string, number>();
   /** Each word as the cards spell it, before stemming, and its stem. */
   const typedVocabulary = new Map<string, string>();
-  const addTyped = (text: string) => {
-    for (const { typed, term } of typedWords(text)) {
-      typedVocabulary.set(typed, term);
-    }
-  };
+  const addTyped = (text: string) => addTypedWords(text, typedVocabulary);
   const cardTerms = new Map<string, string[]>();
   const cardText = new Map<string, string>();
   for (const chunk of chunks) {
     const card = cards.get(chunk.pageId) as KbCard;
     const { heading, text } = indexedText(chunk);
     const own = lowest.get(chunk.pageId) === chunk.layer ? ownText(card) : "";
-    const terms = analyze(`${own}\n${heading}\n${text}`);
+    // A file name or a word never spans a line break, so this is the
+    // analysis of the joined text, reusing what the layer index tokenized.
+    const terms = [
+      ...analyzeText(own),
+      ...analyzeText(heading),
+      ...analyzeText(text),
+    ];
     addTyped(`${own}\n${heading}\n${text}`);
     for (const term of new Set(terms)) df.set(term, (df.get(term) ?? 0) + 1);
     cardTerms.set(chunk.pageId, [
@@ -856,10 +860,28 @@ function createV2Index(pack: KbPack): KbIndex {
   const { cards, chunks, vectorsByChunk } = uniqueChunks(pack);
   const byId = new Map(chunks.map((chunk) => [chunk.id, chunk]));
   const shared = sharedLayerDescriptions(chunks, cards);
-  const indexedText = (chunk: KbChunk) => ({
-    heading: headingTerms(chunk, cards.get(chunk.pageId) as KbCard, shared),
-    text: bodyTerms(chunk.text),
-  });
+  /** Read by the coverage corpus and the layer index alike, so built once per chunk. */
+  const indexedTexts = new Map(
+    chunks.map((chunk) => [
+      chunk.id,
+      {
+        heading: headingTerms(chunk, cards.get(chunk.pageId) as KbCard, shared),
+        text: bodyTerms(chunk.text),
+      },
+    ]),
+  );
+  const indexedText = (chunk: KbChunk) =>
+    indexedTexts.get(chunk.id) as { heading: string; text: string };
+  /** The corpus and the layer index analyze the same heading and text: once. */
+  const analyzed = new Map<string, string[]>();
+  const analyzeOnce = (text: string): string[] => {
+    let terms = analyzed.get(text);
+    if (!terms) {
+      terms = analyze(text);
+      analyzed.set(text, terms);
+    }
+    return terms;
+  };
   const synonyms = createSynonymTable([
     ...KB_SYNONYM_GROUPS,
     ...(pack.retrieval.synonyms ?? []),
@@ -870,7 +892,14 @@ function createV2Index(pack: KbPack): KbIndex {
       terms.join("\n"),
     ]),
   );
-  const corpus = corpusOf(chunks, cards, indexedText, synonyms, approved);
+  const corpus = corpusOf(
+    chunks,
+    cards,
+    indexedText,
+    synonyms,
+    approved,
+    analyzeOnce,
+  );
   const settings = pack.retrieval.coverage ?? KB_COVERAGE_DEFAULTS;
 
   const searchOptions = {
@@ -928,13 +957,14 @@ function createV2Index(pack: KbPack): KbIndex {
     text: string;
   }>({
     fields: ["heading", "text"],
-    tokenize: analyze,
+    tokenize: analyzeOnce,
     processTerm: asIs,
     searchOptions: { ...searchOptions, boost: { heading: 1.5 } },
   });
   chunkIndex.addAll(
     chunks.map((chunk) => ({ id: chunk.id, ...indexedText(chunk) })),
   );
+  analyzed.clear();
   const chunksOf = new Map<string, KbChunk[]>();
   for (const chunk of chunks) {
     chunksOf.set(chunk.pageId, [...(chunksOf.get(chunk.pageId) ?? []), chunk]);

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { stem } from "./stem.js";
 import { KB_SYNONYM_GROUPS } from "./synonyms.js";
 import {
+  addTypedWords,
   analyze,
   CONTEXT_WORDS,
   createPhraseLookup,
@@ -33,6 +35,30 @@ describe("analyze", () => {
 
   it("stems words, and reads doesn't as does not", () => {
     expect(analyze("The tooltips doesn't open")).toEqual(["tooltip", "open"]);
+  });
+
+  it("reads a file name the same at the start, middle or end of a line", () => {
+    expect(analyze("Tooltips\nrules.json\nfail")).toEqual([
+      ...analyze("Tooltips"),
+      ...analyze("rules.json"),
+      ...analyze("fail"),
+    ]);
+  });
+});
+
+describe("addTypedWords", () => {
+  it("adds each word once as first typed, with its stem, and no numbers or function words", () => {
+    const into = new Map([["tooltips", "kept"]]);
+    addTypedWords(
+      "The Tooltips doesn't open 2 times, tooltips opened in v5",
+      into,
+    );
+    expect([...into]).toEqual([
+      ["tooltips", "kept"],
+      ["open", "open"],
+      ["times", stem("times")],
+      ["opened", "open"],
+    ]);
   });
 });
 

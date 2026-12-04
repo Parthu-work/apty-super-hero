@@ -17,7 +17,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P1c Q1 | `8f0db93` | SCR-15 / SCR-02: a script the redaction cut is "?", never a parse fault (owner Q1) |
 | P1c Q2 | `d649b8f` | `screenToken` / `screenTokenFunction` kept beside the redacted JSON for ST5-08 and SEL-14 only; redacted on every path out (owner Q2) |
 | P1c Q5 | `e5e33ca` | Inferred → candidate in one place (agent-core `apty/coverage/inferred.ts`); D-03, D-18, D-22, SCR-03/5x and SCR-14/4x are candidates (owner Q5) |
-| P1c Q6 | the commit after `e5e33ca` | `dapty-check` E2E: the follow-up asks what the card means, so it reaches the model; the routing is unchanged (owner Q6) |
+| P1c Q6 | `e6aee97` | `dapty-check` E2E: the follow-up asks what the card means, so it reaches the model; the routing is unchanged (owner Q6) |
+| P1c perf | the commit after `e6aee97` | KB index build in the panel: median 348 → 225 ms against the 300 ms budget, with identical results (step 1, `perf-budgets`) |
 
 ## 2. Test output
 
@@ -156,6 +157,45 @@ item, and the request still carries the card. No source changed.
 
 Fail-then-pass: the old question fails ("waiting for getByText('FOLLOW-UP
 ANSWERED')"); the new one passes, `dapty-check` 4/4.
+
+### Phase 1-close step 1: the `perf-budgets` failure
+
+Cause: the KB index build (two 110-card packs, schema 3) really took
+longer than its 300 ms budget in the side panel: median 348 ms, 311 to
+459 ms over 8 cold builds on `e6aee97`, in a quiet container. Not
+contention. A CPU profile of the panel and of Node showed the time in text
+analysis and in garbage collection from it: every chunk analyzed twice
+(once for the coverage corpus, again as the layer index's tokenizer), its
+heading and body text built twice, `stem` run again on the same words,
+the file-name regex run on every text, and three short-lived arrays per
+analyzed string.
+
+Fix (agent-core `kb/stem.ts`, `kb/text.ts`, `kb/search.ts`), behaviour
+unchanged:
+- `stem` keeps a cache, cleared at 50,000 entries.
+- `analyze` skips the file-name regex when the text holds no ".js" (every
+  file name it matches ends in `.js` or `.json`), and pushes words onto
+  one array.
+- The corpus analyzes a chunk's own text, heading and body separately and
+  joins them; a word or a file name never spans a line break, so this is
+  the analysis of the joined text (unit test). The layer index reuses
+  those arrays as its tokenizer; the cache is cleared after the build.
+- Each chunk's heading and body text are built once.
+- The typed vocabulary skips words it already holds (`addTypedWords`).
+
+Same results: 1,087 queries (every card title and symptom, reworded,
+chunk text, file names, typos) on three index sets (unknown, 4.x, 5.x),
+plus IDF, phrase lookup and `analyze`, give byte-identical output on the
+old and new builds.
+
+After: median 225 ms (149 to 247) in the panel over 8 cold builds. No
+budget or test changed.
+
+Fail-then-pass: `perf-budgets` fails on `e6aee97` ("index build 338 ms",
+"321 ms") and passes twice with the fix.
+
+- Affected: agent-core 1115, browser-runtime 3067; E2E `perf-budgets`
+  1/1 (twice), `kb-answer` 4/4, `kb-matches` 6/6, `kb-unknown-setting` 1/1.
 
 ## 4. Owner decisions as answered
 

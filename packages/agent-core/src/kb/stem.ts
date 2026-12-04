@@ -78,7 +78,23 @@ function finalE(word: string): string {
     : word;
 }
 
+/**
+ * Index builds and every search stem the same few thousand words again and
+ * again; the cache is cleared when full, so a long session cannot grow it.
+ */
+const STEMS = new Map<string, string>();
+const STEMS_MAX = 50_000;
+
 export function stem(term: string): string {
+  const cached = STEMS.get(term);
+  if (cached !== undefined) return cached;
+  const stemmed = stemOf(term);
+  if (STEMS.size >= STEMS_MAX) STEMS.clear();
+  STEMS.set(term, stemmed);
+  return stemmed;
+}
+
+function stemOf(term: string): string {
   const word = COMPARATIVES.get(term) ?? term;
   if (word.length <= 3 || /[\d.]/.test(word)) return word;
   return finalE(suffix(verb(plural(word)), "ly", 4));

@@ -43,8 +43,13 @@ function normalizeFileName(name: string): string {
   return match ? `${match[1]}-id.${match[2]}` : name;
 }
 
-const words = (text: string) =>
-  text.split(WORD_SPLIT).filter(keepTerm).map(stem);
+/** Pushes the stemmed words of `text` onto `into`; no intermediate arrays, as an index build analyzes every chunk. */
+function pushWords(text: string, into: string[]): string[] {
+  for (const word of text.split(WORD_SPLIT)) {
+    if (keepTerm(word)) into.push(stem(word));
+  }
+  return into;
+}
 
 /**
  * The terms of a text, in order, repeats kept: what is indexed and
@@ -54,21 +59,30 @@ const words = (text: string) =>
 export function analyze(text: string): string[] {
   const lower = normalize(text);
   const terms: string[] = [];
+  if (!lower.includes(".js")) return pushWords(lower, terms);
   let from = 0;
   for (const match of lower.matchAll(FILE_NAME)) {
-    terms.push(...words(lower.slice(from, match.index)));
+    pushWords(lower.slice(from, match.index), terms);
     const name = normalizeFileName(match[0]);
-    terms.push(name, ...words(name));
+    terms.push(name);
+    pushWords(name, terms);
     from = match.index + match[0].length;
   }
-  terms.push(...words(lower.slice(from)));
-  return terms;
+  return pushWords(lower.slice(from), terms);
 }
 
 /** A word as typed (lower case) and its term: what typo matching compares. */
 export interface TypedWord {
   typed: string;
   term: string;
+}
+
+/** Adds the words of a text as typed, with their stems, to `into`, skipping the words it holds. */
+export function addTypedWords(text: string, into: Map<string, string>): void {
+  for (const typed of normalize(text).split(WORD_SPLIT)) {
+    if (into.has(typed) || !keepTerm(typed) || /\d/.test(typed)) continue;
+    into.set(typed, stem(typed));
+  }
 }
 
 /** The words of a text as typed, with their stems; no file names, numbers or function words. */
