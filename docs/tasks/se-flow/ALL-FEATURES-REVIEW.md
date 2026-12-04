@@ -33,7 +33,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P2 VD4 | `0e42b9e` | 4.x validation rows (`validation-4x.ts`): the gates (an empty zone is Local), each validator read (regex in the worker, custom script through acorn as ES2018), D-12, the message, the disable set's page and block; `withValidatorRegex` in the 4.x prepare (step 3) |
 | P2 enabled symptoms | `044dfb3` | One enabled-symptoms set (agent-core `ENABLED_SYMPTOMS`, phase by phase) replaces `PHASE1_SYMPTOMS`; `CASE_SYMPTOMS` is derived from it, so S-TOOLTIP, S-LAUNCHER and S-VALIDATION take the intake and run as a case, and C-5 (published after load) reads for them (step 4) |
 | P2 element and language | `9bda515` | The tool groups get the element probe (5.x: the element check's lookup of the item's own element; 4.x: the page probe under `tooltip-<id>` / `launcher-<id>` / `validation-<id>`) and the language the SE named; A-10 looks in the item kind's list (step 4) |
-| P2 wording, Ask Dapty, copy | the commit after the element probe | Routing for a validation that does not run or hold its button and a button that does nothing, the union for several kinds; Ask Dapty (and so the KB-cards gate) for every case symptom, the item's kind in the question; the en and zh card title for validations (step 4) |
+| P2 wording, Ask Dapty, copy | `74808c9` | Routing for a validation that does not run or hold its button and a button that does nothing, the union for several kinds; Ask Dapty (and so the KB-cards gate) for every case symptom, the item's kind in the question; the en and zh card title for validations (step 4) |
+| P2 E2E matrix | the commit after the wording | `se-flow-phase2-5x` (9) and `se-flow-phase2-4x` (8): a case per symptom and version, one per decided cause family, the union, A-10 for an item, IDs given against found, a bare how-to, Re-check flipping a row (step 5) |
 
 ## 2. Test output
 
@@ -697,6 +698,30 @@ find the element of …"), so the validation title is for the content
 check only (the second title test, fail-then-pass). Unit: agent-core
 1135, browser-runtime 3195, ui 553, extension 843. E2E: `ask-dapty`, `kb-decision` 4/4, `kb-matches` 6/6, `replay-source` 4/4, `se-flow-5x` 26/26, `se-flow-4x` 26/26, `visibility-check` 17/17 (after the title fix), 0 fail, 0 cancelled.
 
+### Phase 2 step 5: the E2E matrix
+
+Two files, each case through `se-flow-kit.mjs` `runCase` and
+`assertCleanCase` (the Phase 1 matrix's assertions: every content request
+a GET with no cookie, each path once and `content-config.json` once, the
+request count, no model request on the check path, no URL on the card, no
+console error, no customer code ran, the rows before the result).
+Synthetic tenant, applications, items and pages only.
+
+| Case | 5.x (`se-flow-phase2-5x`) | 4.x (`se-flow-phase2-4x`) |
+|---|---|---|
+| S-TOOLTIP, element absent | TP5-T5-04 ✗ | TP4-T4-03 ✗ |
+| S-TOOLTIP, element on the page | T5-04 not a cause | T4-03 not a cause |
+| S-LAUNCHER, element absent | LN5-L5-05 ✗ | LN4-L4-02 ✗ |
+| S-VALIDATION, a regex that does not compile, then Re-check after the fix | VD5-V5-09 ✗, flips | VD4-D-12 ✗, flips |
+| "tooltip/launcher isn't showing" (the union) | both lists read | (routing is shared; unit-tested) |
+| A-10 for an item | CTX5-W5-03, one extra request | CTX4-P4-06, that application's `content-config.json` and `tooltip.json` only |
+| IDs given | no `app-urls.json`, "Page address matching" not checked | the same |
+| IDs found on the page | `app-urls.json` read once | the same |
+| A bare how-to | no content request | the same |
+
+Fail-then-pass: against the source at `044dfb3` (before the element
+probe and the wording), `se-flow-phase2-5x` failed 6 of 9 (the TP5 and LN5 element rows were TI5-01, the validation title did not exist, the union read one list, A-10 looked only in the workflow list, the IDs-given tooltip was not decided) and `se-flow-phase2-4x` failed 4 of 8 (T4-03 / L4-02 not decided, the validation title, A-10 for an item); the cases that passed are the matrix-only ones (IDs found, the bare how-to) and the two 'not a cause' negatives. At this commit: `se-flow-phase2-5x` 9/9, `se-flow-phase2-4x` 8/8, 0 fail, 0 cancelled; slowest case 42 s, under the suite's 180 s.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -808,13 +833,13 @@ inventory (`1a3fc57`); step 2, the schema mirrors (`99863a5`); step 3
 TP5, the 5.x tooltip rows (`2d63f28`); LN5, the launcher rows (`65e3712`); VD5, the validation rows (`8eb7c0b`); TP4, the 4.x tooltip rows (`aef0b2f`); LN4, the launcher rows (`7a1ce6c`); VD4, the validation rows (`0e42b9e`). Step 3
 is complete. Step 4: the enabled symptoms (`044dfb3`); the element probe, the
 language and A-10 for items (`9bda515`); the wording, Ask Dapty and
-the copy (§3). Step 4 is complete.
+the copy (`74808c9`). Step 4 is complete. Step 5: the E2E matrix (§3).
 
 **Owner items, unchanged:** D-01 (§5), the MCP `offscreen` permission
 (§3 step 4), W5-51 once a release contains `bc82576a` (§3 step 5); 5.x
 smoke not run (no test items).
 
-**Exact next step:** Phase 2, step 5: `se-flow-phase2-5x` and
-`se-flow-phase2-4x` (a case per symptom and version, one per decided
-cause family, the IDs given against found, a bare how-to, Re-check
-flipping a row). Then step 6 (Checkpoint 2).
+**Exact next step:** Phase 2, step 6 (Checkpoint 2):
+`npm run -s audit:apty-coverage` and `check-apty-coverage.mjs --pinned
+--phase 2` report every `phases["2"]` condition mapped; print the phase
+REPORT and the hand-test script.
