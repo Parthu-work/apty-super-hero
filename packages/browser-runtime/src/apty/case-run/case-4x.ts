@@ -8,6 +8,7 @@ import {
   resolveFlows,
 } from "../diagnosis/content-not-visible-4x.js";
 import { flow4x } from "../diagnosis/flow-4x.js";
+import { launcher4x } from "../diagnosis/launcher-4x.js";
 import { load4x } from "../diagnosis/load-4x.js";
 import {
   fileOf,
@@ -36,6 +37,7 @@ export const GROUPS_4X: readonly CaseGroup<PageFacts4x>[] = [
   scripts4x,
   platform4x,
   tooltip4x,
+  launcher4x,
 ];
 
 /** The flow's ID when the query names exactly one flow in flow.json. */

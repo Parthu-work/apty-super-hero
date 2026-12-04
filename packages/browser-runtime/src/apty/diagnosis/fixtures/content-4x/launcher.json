@@ -1,0 +1,23 @@
+[
+  {
+    "id": 5201,
+    "name": "Start lead tour",
+    "type": 0,
+    "launcherType": 0,
+    "flowId": 18515,
+    "stepId": 1,
+    "customContentId": null,
+    "templateId": null,
+    "showButton": true,
+    "buttonLabelMessage": "Start",
+    "hoverMessage": { "1": "<p>Start the lead tour.</p>" },
+    "localeId": 1,
+    "indicatorPadding": 4,
+    "attachDirection": "bottom",
+    "formId": 3101,
+    "elementIdentificationType": 4,
+    "XPath": "//button[@id='new-lead']",
+    "scheduleEnabled": false,
+    "attachedRule": null
+  }
+]
