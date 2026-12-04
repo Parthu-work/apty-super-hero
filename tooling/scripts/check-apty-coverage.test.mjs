@@ -110,6 +110,33 @@ test("names a phase's conditions that have no entry, by id or alias", () => {
   ]);
 });
 
+test("the command checks each phase in a comma list", () => {
+  const { first } = fakeDap();
+  const dir = mkdtempSync(join(tmpdir(), "apty-manifest-"));
+  const runWith = (phases) => {
+    const file = join(dir, "m.json");
+    writeFileSync(
+      file,
+      JSON.stringify({ phases, conditions: [entry([range(first, 1, 2)])] }),
+    );
+    try {
+      execFileSync("node", [SCRIPT, "--manifest", file, "--phase", "1,2"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+        env: { ...process.env, APTY_DAP_DIR: "", APTY_ASSIST_DIR: "" },
+      });
+      return { code: 0, out: "" };
+    } catch (error) {
+      return { code: error.status, out: `${error.stdout}${error.stderr}` };
+    }
+  };
+
+  const gap = runWith({ 1: ["W5-08"], 2: ["T5-01"] });
+  assert.equal(gap.code, 1);
+  assert.match(gap.out, /Phase 2 conditions with no manifest entry: T5-01/);
+  assert.equal(runWith({ 1: ["W5-08"], 2: ["W5-08"] }).code, 0);
+});
+
 test("passes unchanged lines, fails changed ones naming the rules, and skips old or newer code", () => {
   const { dir, first, second } = fakeDap();
   const manifest = {

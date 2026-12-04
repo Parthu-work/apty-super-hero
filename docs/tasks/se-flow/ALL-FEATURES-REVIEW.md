@@ -34,7 +34,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P2 enabled symptoms | `044dfb3` | One enabled-symptoms set (agent-core `ENABLED_SYMPTOMS`, phase by phase) replaces `PHASE1_SYMPTOMS`; `CASE_SYMPTOMS` is derived from it, so S-TOOLTIP, S-LAUNCHER and S-VALIDATION take the intake and run as a case, and C-5 (published after load) reads for them (step 4) |
 | P2 element and language | `9bda515` | The tool groups get the element probe (5.x: the element check's lookup of the item's own element; 4.x: the page probe under `tooltip-<id>` / `launcher-<id>` / `validation-<id>`) and the language the SE named; A-10 looks in the item kind's list (step 4) |
 | P2 wording, Ask Dapty, copy | `74808c9` | Routing for a validation that does not run or hold its button and a button that does nothing, the union for several kinds; Ask Dapty (and so the KB-cards gate) for every case symptom, the item's kind in the question; the en and zh card title for validations (step 4) |
-| P2 E2E matrix | the commit after the wording | `se-flow-phase2-5x` (9) and `se-flow-phase2-4x` (8): a case per symptom and version, one per decided cause family, the union, A-10 for an item, IDs given against found, a bare how-to, Re-check flipping a row (step 5) |
+| P2 E2E matrix | `643c47f` | `se-flow-phase2-5x` (9) and `se-flow-phase2-4x` (8): a case per symptom and version, one per decided cause family, the union, A-10 for an item, IDs given against found, a bare how-to, Re-check flipping a row (step 5) |
+| Checkpoint 2 | the commit after the E2E matrix | `audit:apty-coverage` checks phases 1 and 2 (`--phase 1,2`); the uncited files under the Phase 2 directories read; the hand-test script (step 6) |
 
 ## 2. Test output
 
@@ -722,6 +723,61 @@ Synthetic tenant, applications, items and pages only.
 Fail-then-pass: against the source at `044dfb3` (before the element
 probe and the wording), `se-flow-phase2-5x` failed 6 of 9 (the TP5 and LN5 element rows were TI5-01, the validation title did not exist, the union read one list, A-10 looked only in the workflow list, the IDs-given tooltip was not decided) and `se-flow-phase2-4x` failed 4 of 8 (T4-03 / L4-02 not decided, the validation title, A-10 for an item); the cases that passed are the matrix-only ones (IDs found, the bare how-to) and the two 'not a cause' negatives. At this commit: `se-flow-phase2-5x` 9/9, `se-flow-phase2-4x` 8/8, 0 fail, 0 cancelled; slowest case 42 s, under the suite's 180 s.
 
+### Phase 2 step 6: Checkpoint 2
+
+- **The audit named only Phase 1.** `npm run audit:apty-coverage` ran
+  `--phase 1`, so the Phase 2 list was never checked by that command (it
+  passed only because every condition has a rule). `--phase` now takes a
+  comma list and the script runs `--phase 1,2`. Fail-then-pass: the new
+  script test ("checks each phase in a comma list") failed, reading
+  `1,2` as one phase; with the change it passes (script tests 8/8).
+- **Result, at the checkouts (apty-dap `9ee2dcca`, apty-assist
+  `149cfc0`), pinned:** `✓ 268 conditions; every hashed range matches the
+  checkouts; 268/268 have ruleIds`. Every `phases["2"]` condition is
+  mapped. The 12 "newer" lines are Phase 1 conditions (C-18, W5-08,
+  W5-40, W5-45, W5-46, W5-48, W5-51, W5-63) verified on `a2d73e67` /
+  `3ad61ef9`, recorded at Phase 1-close step 5; none is Phase 2.
+- **Unmapped files.** 59 files under the audit's directories are cited by
+  no range (63 at Phase 1). The 10 under the Phase 2 directories were
+  read for a missed condition; none decides whether an item shows:
+  - 4.x `tools-ui/tooltips/{index,tooltips.actions,tooltips.effects,tooltips.reducer}.ts`
+    and `tools-ui/launchers/{index,launchers.actions,launchers.effects,launchers.reducer}.ts`
+    (apty-assist `149cfc0`): plumbing. The effects send each item's
+    element fields to the content script (`tooltips.effects.ts:41-57`,
+    `launchers.effects.ts:29-43`), reset the check state of items outside
+    the active frames (`tooltips.effects.ts:71-81`, `launchers.effects.ts:66-76`;
+    the frame gate is already a row, `item-gates-4x.ts`), and default a
+    tooltip's appearance to `Icon` (`tooltips.effects.ts:95`). The
+    reducers replace items by id (`tooltips.reducer.ts:40-62`,
+    `launchers.reducer.ts:40-65`). Nothing is dropped.
+  - 5.x `tool-items/tooltip/tooltips.service.ts:18-20` (apty-dap
+    `9ee2dcca`): loads the list with the reader's language through
+    `cdn.service.ts`, which T5-02 already cites.
+  - 5.x `tool-items/validation/validation.store.ts:9-17`: validations are
+    keyed so one whose field leaves the page is dropped and cannot keep
+    its group disabled. The same at `3f3adba`, `a2d73e67` and `9ee2dcca`.
+    It removes a stale block rather than causing one, so it is no row.
+
+#### Hand-test script (Checkpoint 2)
+
+Synthetic names; map each to a real page and item. "Rows" are the
+checklist rows; "result" is the case's answer.
+
+| # | Version | Page | Type | Should see |
+|---|---|---|---|---|
+| 1 | 5.x | A page without the tooltip's element | `My tooltip 'Lead source help' isn't showing` | Title "Why “Lead source help” may not be visible"; the element row ✗ "matches nothing on this page"; the result names it |
+| 2 | 5.x | The page that holds that element | the same | The element row ✓ (its lookup sentence as evidence); the language row "?" (no language named) |
+| 3 | 5.x | The same page | `… isn't showing for French users` | The language row decided for French (✓, or ✗ with no French text) |
+| 4 | 5.x | A page without the launcher's button | `the 'Start: Create a lead' launcher is not visible` | The launcher's element row ✗ |
+| 5 | 5.x | A form with a validated field; the validation's regex saved invalid in a test tenant | `the 'Email format' validation is not firing` | Title "Why the “Email format” validation may not check its field or hold its button"; a row "not a valid regular expression" ✗. Fix and publish, then Re-check: that row is gone |
+| 6 | 5.x | Any page with a Save button | `the Save button does nothing` | Launcher and validation rows; no row calls the button "unpublished"; Ask Dapty's question starts "Apty 5.x launcher or validation:" |
+| 7 | 5.x | A page two applications match; the tooltip only in the second | `My tooltip 'Region help' isn't showing` | A row: two applications match "so the tooltip is never loaded here"; one extra read |
+| 8 | 5.x | Any | case 1 plus `tenant <id> application <id> environment <id>` | Not checked: "Page address matching, because you gave the IDs"; no `app-urls.json` read |
+| 9 | 4.x | A page without the tooltip's XPath element | `My tooltip 'Account owner help' isn't showing` | The 4.x element row ✗ |
+| 10 | 4.x | A page without the launcher's element | `the 'Start lead tour' launcher is not visible` | The launcher's element row ✗ |
+| 11 | 4.x | A form; the validation's regex saved invalid | `the 'Email field check' validation is not firing` | The D-12 row "status never updates" ✗; fix, publish, Re-check: it flips |
+| 12 | either | Any | `How do I add a tooltip?` | A how-to: no content read, no checklist |
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -826,20 +882,21 @@ Step 2 names the schema
 drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
 reported there as drops, and get their rule IDs with the check groups.
 
-## Hand-off (2026-12-04, Phase 2 under way)
+## Hand-off (2026-12-04, Phase 2 complete)
 
 **Done:** Phase 1-close (pushed, `9f105ec`); Phase 2 step 1, the
 inventory (`1a3fc57`); step 2, the schema mirrors (`99863a5`); step 3
 TP5, the 5.x tooltip rows (`2d63f28`); LN5, the launcher rows (`65e3712`); VD5, the validation rows (`8eb7c0b`); TP4, the 4.x tooltip rows (`aef0b2f`); LN4, the launcher rows (`7a1ce6c`); VD4, the validation rows (`0e42b9e`). Step 3
 is complete. Step 4: the enabled symptoms (`044dfb3`); the element probe, the
 language and A-10 for items (`9bda515`); the wording, Ask Dapty and
-the copy (`74808c9`). Step 4 is complete. Step 5: the E2E matrix (§3).
+the copy (`74808c9`). Step 4 is complete. Step 5: the E2E matrix (`643c47f`). Step 6, Checkpoint 2 (§3):
+every `phases["2"]` condition mapped. **Phase 2 is complete.**
 
 **Owner items, unchanged:** D-01 (§5), the MCP `offscreen` permission
 (§3 step 4), W5-51 once a release contains `bc82576a` (§3 step 5); 5.x
 smoke not run (no test items).
 
-**Exact next step:** Phase 2, step 6 (Checkpoint 2):
-`npm run -s audit:apty-coverage` and `check-apty-coverage.mjs --pinned
---phase 2` report every `phases["2"]` condition mapped; print the phase
-REPORT and the hand-test script.
+**Exact next step:** Phase 3, step 1: the inventory (gap hunt) as in
+Phase 2: A5-02…08, A4-01…16, C5-02…05, K5-01…11, K4-01…07, O4-01…04,
+P5-01, G5-12 / G5-14; the 5.x and 4.x gap tables; the player folders
+the prompt names. Commit the inventory alone under `phases["3"]`.

@@ -23,7 +23,7 @@
  *
  * Usage:
  *   node tooling/scripts/check-apty-coverage.mjs [--dap <dir>] [--assist <dir>]
- *       [--manifest <file>] [--phase <n>] [--pinned] [--rehash]
+ *       [--manifest <file>] [--phase <n>[,<n>…]] [--pinned] [--rehash]
  * Checkouts default to $APTY_DAP_DIR / $APTY_ASSIST_DIR, else ../apty-dap
  * and ../apty-assist next to this repository.
  * --rehash writes each range's hash from its own commit (seeding or
@@ -282,11 +282,11 @@ function main() {
     for (const problem of shape) console.error(`  ${problem}`);
     process.exit(1);
   }
-  if (options.phase !== undefined) {
-    const missing = missingForPhase(manifest, options.phase);
+  for (const phase of options.phase?.split(",") ?? []) {
+    const missing = missingForPhase(manifest, phase);
     if (missing.length > 0) {
       console.error(
-        `✗ Phase ${options.phase} conditions with no manifest entry: ${missing.join(", ")}`,
+        `✗ Phase ${phase} conditions with no manifest entry: ${missing.join(", ")}`,
       );
       process.exit(1);
     }
