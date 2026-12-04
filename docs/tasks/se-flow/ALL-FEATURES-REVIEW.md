@@ -20,7 +20,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P1c Q6 | `e6aee97` | `dapty-check` E2E: the follow-up asks what the card means, so it reaches the model; the routing is unchanged (owner Q6) |
 | P1c perf | `7a288fd` | KB index build in the panel: median 348 → 225 ms against the 300 ms budget, with identical results (step 1, `perf-budgets`) |
 | P1c layout | `1131796` | E2E `runAxe` finishes CSS transitions instead of waiting on them; `panel-layout` no longer hangs (step 1) |
-| P1c D-08/D-10 | the commit after the full E2E run | D-08: the F4-74 "?" row says a framed step's custom-script condition runs in the top page only; D-10 stays partial, with the reason (step 3) |
+| P1c D-08/D-10 | `5dfd894` | D-08: the F4-74 "?" row says a framed step's custom-script condition runs in the top page only; D-10 stays partial, with the reason (step 3) |
+| P1c partials | the commit after D-08/D-10 | The 4.x local-midnight stamp tested with explicit zones; WNV-07 and the MCP bridge's regex worker recorded (step 4) |
 
 ## 2. Test output
 
@@ -262,6 +263,55 @@ rows cannot be:
   probe's answer is never visible to it. The D-26 row already says, for an
   SSO-gated tenant, that the Agent's 401 may be its missing token.
 
+### Phase 1-close step 4: the other §7 partials
+
+**The 4.x local-midnight stamp, closed.** `most-used-content.json` is
+stamped with the 4.x `getTodayTimeStamp`, `new Date(y, m, d)` in the
+browser's zone (`src/shared/helpers/dates.helper.ts:21-27@bbb4cbc`). It was
+checked only in the container's zone (UTC), because `TZ` cannot change
+inside vitest's worker threads. agent-core `localMidnight4x(now, timeZone?)`
+is now the pure function: with no zone it is the old code (the extension
+shares the browser, and so the zone, with the player); with an IANA zone
+it gives the same answer from `Intl` wall-clock times, a skipped midnight
+starting at the first time the day shows, as `Date` does. Checked against
+`Date` under `TZ` in a separate process over a year of timestamps every 7
+hours in eight zones (Santiago and Havana, whose clocks change at
+midnight; Lord Howe's 30-minute change; Chatham; Tehran; Kolkata; London;
+Los Angeles): 9,992 checks, 0 differences. Unit tests name the zones
+(Kolkata, Kiritimati, Los Angeles on both change days, Santiago on both).
+
+Fail-then-pass: `v4.test.ts` "localMidnight4x…" fails on the old source
+(no such export) and passes; the existing stamp test is unchanged.
+
+**WNV-07 (the player's release), closed.** PHASE-1-REVIEW §7 said no
+source existed yet; WP17 C-1 added them. The release comes, in order,
+from the SE (`playerRelease` given), the injected page's
+`iframeLocalStorageURL` or widget script (`/assets/<release>/widget/`,
+`probes/player-release.ts` `releaseFromPage`), or, in Extension mode, the
+Client's version through the optional `management` permission
+(`clientReleaseByManagement`). With a release, `widget-not-visible.ts`
+applies the per-environment rule from 5.2.4 or the application-level rule
+before it; with none and the two rules disagreeing, the row is "?" naming
+both and asks for the version (`widgetDisplayVersionGated`,
+`askPlayerVersion`). Tests: `widget-not-visible.test.ts` (5.2.3 / 5.2.4),
+`apty-files.test.ts` (the reader), `probes.test.ts`, E2E
+`replay-source` "reads the 5.x player's release from the injected config…".
+The 5.x player's dev mode (`main-content-script/dev-mode/`, enabled by
+`apty_player_dev_mode` in the page's localStorage, `dev-mode.ts:3,31@3f3adba`)
+sets the log level and shows the user ID; none of its files names the
+release, so it is not a source.
+
+**The regex worker from the MCP bridge, kept "unavailable", documented.**
+Tenant and page RegExps run only in the regex worker (50 ms per match),
+which `regex/runner.ts` starts with `new Worker(...)`. An MV3 service
+worker has no `Worker` constructor, so a check reached from the service
+worker alone (the MCP bridge) gets "unavailable" and asks for the IDs, as
+on a timeout (`runner.test.ts` "says unavailable where no worker can run,
+and runs nothing"). Giving the bridge a worker would need an offscreen
+document, a new `offscreen` permission in the manifest; that is a
+permission change for the owner, not made here. The side panel, where
+checks run, is unaffected.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -291,6 +341,10 @@ PHASE-1-COMPLETION §5) stand.
 | `tooling/e2e/se-flow-5x.e2e.test.mjs` ("SCR-07/5x, SCR-15/5x…") | **Migrated (owner Q1, 2026-12-04, approved):** the broken `domConfig` function moved from `screenTokenFunction` to `partialSelectorsFunction`, so the expected text names that field. The loader redacts every key holding "token", so the old case passed only on `<REDACTED>`. Added: a second function holding an email, which Standard redaction cuts, must be a "?" row in the not-checked list, and the email must not show |
 
 ## 7. Partial, and why
+
+- PHASE-1-REVIEW §7: the 4.x midnight stamp in another zone and WNV-07
+  are **closed**; the MCP bridge's regex stays "unavailable" by design
+  (§3, step 4).
 
 - D-08 / D-10 (PHASE-1-REVIEW §9 partials): D-08 **closed** as a
   sentence on the F4-74 "?" row; D-10 **stays partial**, for the reason in

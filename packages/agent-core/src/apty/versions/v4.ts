@@ -76,11 +76,61 @@ export function mergedContentConfig4x(
   };
 }
 
-/** Local midnight as the 4.x `getTodayTimeStamp` makes it (src/shared/helpers/dates.helper.ts:21-27). */
-const localMidnight = (now: number) => {
-  const d = new Date(now);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-};
+const zoneFormats = new Map<string, Intl.DateTimeFormat>();
+
+function zoneFormat(timeZone: string): Intl.DateTimeFormat {
+  const known = zoneFormats.get(timeZone);
+  if (known) return known;
+  const format = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+  zoneFormats.set(timeZone, format);
+  return format;
+}
+
+/** The wall-clock date and time `t` shows in `timeZone`, as a UTC epoch of those fields. */
+function wallClock(t: number, timeZone: string) {
+  const parts = zoneFormat(timeZone).formatToParts(t);
+  const part = (type: string) =>
+    Number(parts.find((p) => p.type === type)?.value);
+  const [y, m, d] = [part("year"), part("month"), part("day")];
+  return {
+    day: `${y}-${m}-${d}`,
+    epoch: Date.UTC(y, m - 1, d, part("hour"), part("minute"), part("second")),
+    midnight: Date.UTC(y, m - 1, d),
+  };
+}
+
+/**
+ * Local midnight as the 4.x `getTodayTimeStamp` makes it
+ * (src/shared/helpers/dates.helper.ts:21-27): `new Date(y, m, d)` in the
+ * browser's zone, which the extension shares with the player. `timeZone`
+ * names another zone, so the rule is testable anywhere; a day whose
+ * midnight a clock change skips starts at the first time it shows, as
+ * `Date` does.
+ */
+export function localMidnight4x(now: number, timeZone?: string): number {
+  if (timeZone === undefined) {
+    const d = new Date(now);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  }
+  const { day, midnight } = wallClock(now, timeZone);
+  const offsetAt = (t: number) =>
+    wallClock(t, timeZone).epoch - Math.floor(t / 1000) * 1000;
+  const before = midnight - offsetAt(midnight);
+  const after = midnight - offsetAt(before);
+  const onDay = [before, after]
+    .filter((t) => wallClock(t, timeZone).day === day)
+    .sort((a, b) => a - b);
+  return onDay[0] ?? before;
+}
 
 /** Tenant files the player stamps from the tenant content-config alone, before it knows the application. */
 const TENANT_ONLY = new Set(["feature-flag.json", "properties.json"]);
@@ -89,7 +139,7 @@ function timestamp(input: TimestampInput): string {
   const { file, scope, configs, now } = input;
   if (file === "content-config.json" || scope === "user") return String(now);
   if (file === "app-urls.json") return new Date(now).toISOString();
-  if (file === "most-used-content.json") return String(localMidnight(now));
+  if (file === "most-used-content.json") return String(localMidnight4x(now));
   if (scope === "tenant" && TENANT_ONLY.has(file)) {
     return fileTimestamp4x(configs.tenant, file, now);
   }

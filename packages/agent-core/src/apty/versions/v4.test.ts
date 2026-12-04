@@ -4,6 +4,7 @@ import {
   adapter4x,
   environmentOrder4x,
   fileTimestamp4x,
+  localMidnight4x,
   regexPatterns4x,
 } from "./v4.js";
 
@@ -300,5 +301,47 @@ describe("4.x matching with the regex flag on and the worker's outcomes", () => 
       "https://uat.crm.example.com/*",
       "(a+)+$",
     ]);
+  });
+});
+
+describe("localMidnight4x (the 4.x most-used-content stamp)", () => {
+  const at = (iso: string, zone: string) =>
+    new Date(localMidnight4x(Date.parse(iso), zone)).toISOString();
+
+  it("is the start of the day the clock shows in the zone, not the UTC day", () => {
+    expect(at("2026-12-04T09:00:00Z", "Asia/Kolkata")).toBe(
+      "2026-12-03T18:30:00.000Z",
+    );
+    expect(at("2026-12-04T09:00:00Z", "Pacific/Kiritimati")).toBe(
+      "2026-12-03T10:00:00.000Z",
+    );
+    expect(at("2026-12-04T09:00:00Z", "America/Los_Angeles")).toBe(
+      "2026-12-04T08:00:00.000Z",
+    );
+  });
+
+  it("takes the offset in force at midnight on a day the clocks change later", () => {
+    expect(at("2026-03-08T20:00:00Z", "America/Los_Angeles")).toBe(
+      "2026-03-08T08:00:00.000Z",
+    );
+    expect(at("2026-11-01T20:00:00Z", "America/Los_Angeles")).toBe(
+      "2026-11-01T07:00:00.000Z",
+    );
+  });
+
+  it("starts a day whose midnight is skipped at its first hour, as Date does", () => {
+    expect(at("2026-09-06T12:00:00Z", "America/Santiago")).toBe(
+      "2026-09-06T04:00:00.000Z",
+    );
+    expect(at("2026-04-05T12:00:00Z", "America/Santiago")).toBe(
+      "2026-04-05T04:00:00.000Z",
+    );
+  });
+
+  it("uses the runtime's own zone when none is named", () => {
+    const d = new Date(NOW);
+    expect(localMidnight4x(NOW)).toBe(
+      new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(),
+    );
   });
 });
