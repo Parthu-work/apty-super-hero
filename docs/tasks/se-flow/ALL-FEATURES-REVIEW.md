@@ -16,7 +16,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | Start | `2e351b7` | `ALL-FEATURES.md` (the prompt, verbatim) and this review |
 | P1c Q1 | `8f0db93` | SCR-15 / SCR-02: a script the redaction cut is "?", never a parse fault (owner Q1) |
 | P1c Q2 | `d649b8f` | `screenToken` / `screenTokenFunction` kept beside the redacted JSON for ST5-08 and SEL-14 only; redacted on every path out (owner Q2) |
-| P1c Q5 | the commit after `d649b8f` | Inferred → candidate in one place (agent-core `apty/coverage/inferred.ts`); D-03, D-18, D-22, SCR-03/5x and SCR-14/4x are candidates (owner Q5) |
+| P1c Q5 | `e5e33ca` | Inferred → candidate in one place (agent-core `apty/coverage/inferred.ts`); D-03, D-18, D-22, SCR-03/5x and SCR-14/4x are candidates (owner Q5) |
+| P1c Q6 | the commit after `e5e33ca` | `dapty-check` E2E: the follow-up asks what the card means, so it reaches the model; the routing is unchanged (owner Q6) |
 
 ## 2. Test output
 
@@ -142,6 +143,20 @@ sources. With the new sources all pass.
 - Affected: agent-core 1113, browser-runtime 3067; E2E se-flow-4x 26/26,
   se-flow-5x 26/26, scripts-static 1/1, segment-js-freeze 2/2.
 
+### Phase 1-close Q6: the Ask Dapty follow-up reaches the model
+
+The `dapty-check` E2E asked "Why does Retired flow not open?" after the
+card and waited for the model's answer. That is symptom wording
+(`router.ts` `DOES_NOT_OPEN`), which always runs the checks
+(se-flow-design §4.3), so no model request was made and the test timed
+out. The owner chose to fix the test (Q6). The follow-up is now "What does
+the DAP-06 cause mean for Retired flow?": a how-to start (`router.ts`
+`HOW_TO`) with no symptom word, so it goes to the model, still names the
+item, and the request still carries the card. No source changed.
+
+Fail-then-pass: the old question fails ("waiting for getByText('FOLLOW-UP
+ANSWERED')"); the new one passes, `dapty-check` 4/4.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -165,6 +180,7 @@ PHASE-1-COMPLETION §5) stand.
 | `browser-runtime` `platform-4x.test.ts` ("D-17, D-18…", "D-22…", "shows the Load rows only…") | **Migrated (owner Q5, 2026-12-04, approved):** LD4-D-18 and LD4-D-22 rows are `unknown` and their causes candidates (were `fail` and issues). Added: each is not an issue. The reasons and the other rows are unchanged |
 | `browser-runtime` `scripts-group.test.ts` ("SCR-09/4x: in Extension mode…") | **Migrated (owner Q5):** the Extension-mode segment window-variable row is `unknown` (was `fail`) and its reason reads "probably undefined (inferred from code)" (was "undefined"). Added: its cause is a candidate. The other three rows are unchanged |
 | `tooling/e2e/se-flow-4x.e2e.test.mjs` ("SCR-09/4x…", "D-17, D-18…", "D-22…") | **Migrated (owner Q5):** SCR-09 (D-03), LD4-D-18 and LD4-D-22 are listed only under Possible causes (were issues); the D-03 text says "probably undefined (inferred from code)"; titles say "likely" / "probably". LD4-D-20, LD4-D-26 and the other assertions are unchanged |
+| `tooling/e2e/dapty-check.e2e.test.mjs` ("answers from the Client's record…") | **Changed (owner Q6, 2026-12-04):** the follow-up question is "What does the DAP-06 cause mean for Retired flow?" (was "Why does Retired flow not open?", symptom wording that runs the checks by design). The assertions are unchanged: the model's answer shows, the request carries the card and "Retired flow", no chat URL or unmasked email |
 | `tooling/e2e/se-flow-5x.e2e.test.mjs` ("ST5-07, ST5-08…"; was "…redaction blanks both screen tokens, so the screen stays ?") | **Migrated (owner Q2, 2026-12-04, approved):** the expected screen row is ✗ `stepScreenConstantOther` with ST5-08 as the cause on the card, in Standard and Off (was "?" `stepScreenToken` and no ST5-08). Added: no token in extension storage. Unchanged: the ST5-07 row, no token on the card or rows, the clean-case checks |
 | `tooling/e2e/se-flow-5x.e2e.test.mjs` ("SCR-07/5x, SCR-15/5x…") | **Migrated (owner Q1, 2026-12-04, approved):** the broken `domConfig` function moved from `screenTokenFunction` to `partialSelectorsFunction`, so the expected text names that field. The loader redacts every key holding "token", so the old case passed only on `<REDACTED>`. Added: a second function holding an email, which Standard redaction cuts, must be a "?" row in the not-checked list, and the email must not show |
 

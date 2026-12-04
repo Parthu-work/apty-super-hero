@@ -298,7 +298,9 @@ describe("Ask Dapty check, end to end", () => {
     assert.deepEqual(violations, [], describeViolations(violations));
 
     model.script(() => ({ text: "FOLLOW-UP ANSWERED" }));
-    await sendChat(panel, "Why does Retired flow not open?");
+    // Symptom wording always runs the checks (se-flow-design §4.3), so the
+    // follow-up asks what the card means, which goes to the model.
+    await sendChat(panel, "What does the DAP-06 cause mean for Retired flow?");
     await panel.getByText("FOLLOW-UP ANSWERED").waitFor({ timeout: 30_000 });
     const sent = JSON.stringify(model.requests.at(-1));
     assert.match(sent, /Ask Dapty chat check/);
