@@ -4,12 +4,14 @@
  * never look at the others (5.x: apty-dap @3f3adba
  * `tool-items-schema/src/helpers/active-application.helpers.ts:3-45`;
  * 4.x: apty-assist @bbb4cbc `player3.0/src/shared/helpers/injected.helpers.ts:18-49`).
- * The case says which one the player uses and, when the named workflow is
- * in the second application's list but not the first's, says that is why.
+ * The case says which one the player uses and, when the named workflow,
+ * tooltip, launcher or validation is in the second application's list but
+ * not the first's, says that is why.
  */
 import {
   type AptyVersion,
   adapterFor,
+  CASE_SYMPTOMS,
   type SymptomId,
   wildcardMatches,
 } from "@apty/agent-core";
@@ -20,6 +22,7 @@ import {
   type GroupInputBase,
 } from "./check-group.js";
 import { resolveFlows } from "./content-not-visible-4x.js";
+import { namedItem4x } from "./item-gates-4x.js";
 import { textOrder } from "./load-4x.js";
 import {
   fileOf,
@@ -35,17 +38,32 @@ import { regexOutcomeOf } from "./regex-outcomes.js";
 import type { ClientEvidence, OtherApplications } from "./types.js";
 import { flagOn } from "./widget-not-visible-4x.js";
 
-const LIST_FILE: Record<AptyVersion, string> = {
+const WORKFLOW_LIST: Record<AptyVersion, string> = {
   "5.x": "workflow.json",
   "4.x": "flow.json",
 };
 
-const CASE_SYMPTOMS = new Set<SymptomId>([
-  "S-LIST",
-  "S-AUTO",
-  "S-LAUNCH",
-  "S-STEP",
-]);
+const ITEM_LIST: Partial<Record<SymptomId, string>> = {
+  "S-TOOLTIP": "tooltip.json",
+  "S-LAUNCHER": "launcher.json",
+  "S-VALIDATION": "validation.json",
+};
+
+/** The list a symptom's item is published in, for each version. */
+function listFileOf(
+  version: AptyVersion,
+  symptom: SymptomId,
+): string | undefined {
+  if (!CASE_SYMPTOMS.has(symptom)) return undefined;
+  return ITEM_LIST[symptom] ?? WORKFLOW_LIST[version];
+}
+
+const NOUN: Record<string, string> = {
+  "tooltip.json": "tooltip",
+  "launcher.json": "launcher",
+  "validation.json": "validation",
+};
+const nounOf = (file: string) => NOUN[file] ?? "workflow";
 
 export interface AppMatch {
   applicationId: string;
@@ -103,11 +121,17 @@ export function matchingApplications(
 
 const bareEnv = (envId: string | undefined) => envId?.replace(/^env-/, "");
 
-function namedIn(version: AptyVersion, list: unknown, query: string): boolean {
+function namedIn(
+  version: AptyVersion,
+  file: string,
+  list: unknown,
+  query: string,
+): boolean {
   const items = records(list);
-  return version === "5.x"
-    ? resolveItems(items, query).length > 0
-    : resolveFlows(items, query).length > 0;
+  if (version === "5.x") return resolveItems(items, query).length > 0;
+  return file === WORKFLOW_LIST["4.x"]
+    ? resolveFlows(items, query).length > 0
+    : namedItem4x(items, query) !== undefined;
 }
 
 /**
@@ -121,11 +145,14 @@ export async function withOtherApplications(
     version,
     pageUrl,
     query,
+    symptoms = [],
     readList,
   }: {
     version: AptyVersion;
     pageUrl: string | undefined;
     query: string | undefined;
+    /** The case's symptoms: the first item kind's list is the one looked in. */
+    symptoms?: readonly SymptomId[];
     readList?: (
       applicationId: string,
       environmentId: string,
@@ -138,14 +165,17 @@ export async function withOtherApplications(
   if (!matching || matching.length < 2) return evidence;
   const [first, second] = matching as [AppMatch, AppMatch];
   const other: OtherApplications = { pageUrl, matching };
-  const file = LIST_FILE[version];
+  const file =
+    symptoms
+      .map((symptom) => listFileOf(version, symptom))
+      .find((f) => f !== undefined) ?? WORKFLOW_LIST[version];
   const listed = fileOf(evidence, file);
   const loadedFirst = bareEnv(evidence.envId) === first.environmentId;
   if (
     query &&
     loadedFirst &&
     listed.status === "ok" &&
-    !namedIn(version, listed.json, query)
+    !namedIn(version, file, listed.json, query)
   ) {
     const list = await readList?.(
       second.applicationId,
@@ -155,7 +185,7 @@ export async function withOtherApplications(
     other.second =
       list === undefined
         ? { file, read: false }
-        : { file, read: true, named: namedIn(version, list, query) };
+        : { file, read: true, named: namedIn(version, file, list, query) };
   }
   return { ...evidence, otherApplications: other };
 }
@@ -215,14 +245,15 @@ function findings(
   ];
   const found = other.second;
   if (query && found?.read && found.named) {
+    const noun = nounOf(found.file);
     rows.push({
       ruleId,
       condition,
       group: "Context",
       label: `“${query}” is in ${appLabel(second.applicationId)}, not in ${appLabel(first.applicationId)}`,
       status: "fail",
-      reason: `“${query}” is in ${appLabel(second.applicationId)}'s ${found.file} but not in ${appLabel(first.applicationId)}'s. This page matches both, and the player uses ${appLabel(first.applicationId)}, the first in app-urls.json, so the workflow is never loaded here.`,
-      fix: `Publish the workflow in ${appLabel(first.applicationId)}, or change the environments' URL patterns so this page matches only the application that holds it, then reload.`,
+      reason: `“${query}” is in ${appLabel(second.applicationId)}'s ${found.file} but not in ${appLabel(first.applicationId)}'s. This page matches both, and the player uses ${appLabel(first.applicationId)}, the first in app-urls.json, so the ${noun} is never loaded here.`,
+      fix: `Publish the ${noun} in ${appLabel(first.applicationId)}, or change the environments' URL patterns so this page matches only the application that holds it, then reload.`,
       evidence: [
         ...evidenceLines,
         `${appLabel(second.applicationId)} ${found.file}: lists “${query}”`,
@@ -239,8 +270,8 @@ function pack(version: AptyVersion): CheckGroupPack<GroupInputBase> {
     version,
     groups: ["Context"],
     files: (v, symptom) =>
-      v === version && CASE_SYMPTOMS.has(symptom)
-        ? ["app-urls.json", LIST_FILE[version]]
+      v === version && listFileOf(version, symptom)
+        ? ["app-urls.json", listFileOf(version, symptom) as string]
         : [],
     run: (input) =>
       collect(version, findings(version, input.evidence, input.query)),

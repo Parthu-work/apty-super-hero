@@ -36,6 +36,7 @@ import {
   texts,
 } from "./pack-kit.js";
 import { rejectedFileCause } from "./schema-causes.js";
+import type { ToolElement } from "./tooltip-5x.js";
 import {
   type Cause,
   type ClientEvidence,
@@ -1191,4 +1192,44 @@ export async function diagnoseElementNotFound(
       ...(screenOpen ? (["screen-token"] as const) : []),
     ],
   });
+}
+
+const ABSENT: ReadonlySet<string> = new Set([
+  "noMatch",
+  "frameScope",
+  "framePathOther",
+  "framePathDepth",
+  "shadowScope",
+  "brokenShadowHost",
+  "invalidSelector",
+]);
+const HIDDEN: ReadonlySet<string> = new Set(["notRendered", "outOfView"]);
+
+/**
+ * What the lookup found of a tooltip's, launcher's or validation's own
+ * element, as the tool groups read it (T5-04, L5-05, V5-03): absent where
+ * the player looks, matched but not rendered or out of view, or shown.
+ * Undefined when the probe could not tell.
+ */
+export function toolElementOf(
+  result: DiagnosisResult,
+): { element: ToolElement; seen: string } | undefined {
+  const own = result.gates.find(
+    (g) => g.id === "lookup" && g.params.part === "own",
+  );
+  if (!own) return undefined;
+  const reason = String(own.reason);
+  const element: ToolElement | undefined =
+    own.status === "pass"
+      ? "shown"
+      : reason === "severalMatches"
+        ? Number(own.params.rendered) > 0
+          ? "shown"
+          : "hidden"
+        : HIDDEN.has(reason)
+          ? "hidden"
+          : ABSENT.has(reason)
+            ? "absent"
+            : undefined;
+  return element ? { element, seen: own.detail } : undefined;
 }

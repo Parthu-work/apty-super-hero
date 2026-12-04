@@ -127,6 +127,7 @@ import {
   elementFilesFor,
   type Probe,
   stepFileFor,
+  toolElementOf,
 } from "./element-not-found.js";
 import { languageName } from "./languages.js";
 import { withStartStepElement5x } from "./launch-element-5x.js";
@@ -1526,6 +1527,29 @@ async function runCaseRoute(
         sources.otherListOf?.(runContext, applicationId, environmentId, file) ??
         Promise.resolve(undefined)
     : undefined;
+  // A 5.x tooltip, launcher or validation case asks the element check for
+  // the item's own element (the 4.x case reads it with the page facts),
+  // serving its files from what the case already read.
+  const toolKind = symptoms
+    .map((s) => TOOL_KIND[s])
+    .find((k) => k !== undefined);
+  const elementChecked =
+    version === "5.x" && toolKind && query
+      ? route.packId === "element-not-found" && route.kind === toolKind
+        ? settled.result
+        : (
+            await runRoute(
+              { packId: "element-not-found", kind: toolKind, query },
+              { ...sources, filesOf: (_c, _e, names) => loadOnce(names) },
+              runContext,
+              policy,
+            )
+          ).result
+      : undefined;
+  const toolElement = elementChecked
+    ? toolElementOf(elementChecked)
+    : undefined;
+  const language = "language" in route ? route.language : undefined;
   // The check's own card stays as it was; the case adds the groups' rows beside it.
   const caseRun =
     version === "4.x"
@@ -1576,6 +1600,8 @@ async function runCaseRoute(
                   )) ?? evidence,
               }
             : {}),
+          ...(toolElement ? { toolElement } : {}),
+          ...(language ? { language } : {}),
           ...(pageUrl ? { pageUrl } : {}),
           onRow: push,
           ...(previous ? { previous } : {}),
@@ -1600,6 +1626,14 @@ async function runCaseRoute(
         : settled.transcript,
   };
 }
+
+const TOOL_KIND: Partial<
+  Record<SymptomId, "tooltip" | "launcher" | "validation">
+> = {
+  "S-TOOLTIP": "tooltip",
+  "S-LAUNCHER": "launcher",
+  "S-VALIDATION": "validation",
+};
 
 /** Runs the route's check pack for the tab: the result as the chat shows it and the transcript the session keeps. */
 async function runRoute(

@@ -26,7 +26,7 @@ import {
   withRegexOutcomes,
   withValidatorRegex,
 } from "../diagnosis/regex-outcomes.js";
-import { tooltip5x } from "../diagnosis/tooltip-5x.js";
+import { type ToolElement, tooltip5x } from "../diagnosis/tooltip-5x.js";
 import type {
   ClientEvidence,
   DiagnosisResult,
@@ -56,6 +56,7 @@ import {
   noData4x,
   page4xRequest,
   pageFacts4x,
+  toolElements4x,
 } from "./case-4x.js";
 import { type CaseGroup, runCase } from "./orchestrator.js";
 
@@ -101,13 +102,18 @@ export async function runCase4x(
           version: "4.x",
           pageUrl: sources.pageUrl,
           query,
+          symptoms,
           ...(sources.readOtherList ? { readList: sources.readOtherList } : {}),
         },
       ),
     noDataOf: (evidence) => noData4x(evidence, sources.online ?? true),
     pageOf: async (evidence) => {
       const read = await sources.readPage(
-        page4xRequest(evidence, flowIdOf(evidence, query)),
+        page4xRequest(
+          evidence,
+          flowIdOf(evidence, query),
+          toolElements4x(evidence, wanted, query),
+        ),
       );
       return pageFacts4x(read, sources.mode);
     },
@@ -270,6 +276,10 @@ export interface CaseRun5xSources {
   configHosts?: PageFacts5x["configHosts"];
   /** SCR-22/5x: reads the state of the page's `iframe#aptyFrame`. */
   readSalesforceFrame?(): Promise<SalesforceFrame | undefined>;
+  /** The probe's answer for the named tooltip's, launcher's or validation's own element. */
+  toolElement?: { element: ToolElement; seen: string };
+  /** The reader's language as the SE named it: the 5.x widget's own is not readable on the page. */
+  language?: string;
 }
 
 /** The 5.x case: the check pack's result beside the WP8 rows it does not hold. */
@@ -322,6 +332,7 @@ export async function runCase5x(
           version: "5.x",
           pageUrl: sources.pageUrl,
           query,
+          symptoms,
           ...(sources.readOtherList ? { readList: sources.readOtherList } : {}),
         },
       ),
@@ -354,6 +365,13 @@ export async function runCase5x(
         ...(sources.pageUrl ? { url: sources.pageUrl } : {}),
         ...(sources.mode ? { mode: sources.mode } : {}),
         ...(widgetHidden !== undefined ? { widgetHidden } : {}),
+        ...(sources.toolElement
+          ? {
+              element: sources.toolElement.element,
+              elementSeen: sources.toolElement.seen,
+            }
+          : {}),
+        ...(sources.language ? { language: sources.language } : {}),
         ...(sources.loadedAt ? { loadedAt: sources.loadedAt } : {}),
         ...(sources.pageUser ? { pageUser: sources.pageUser } : {}),
         ...(sources.selfHosted ? { selfHosted: true } : {}),

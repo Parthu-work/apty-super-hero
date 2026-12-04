@@ -33,6 +33,8 @@ export interface ToolPage5x {
   /** The widget's language code, when known. */
   language?: string;
   element?: ToolElement;
+  /** The lookup's own words for the element, as the row's evidence. */
+  elementSeen?: string;
 }
 
 export interface ToolGroupInput extends GroupInputBase {
@@ -201,7 +203,10 @@ export function elementFinding(
   noun: string,
   subject: string,
 ): Finding {
-  const base = row(`${family}-${condition}`, condition, "Element", subject);
+  const base = {
+    ...row(`${family}-${condition}`, condition, "Element", subject),
+    ...(page.elementSeen ? { evidence: [page.elementSeen] } : {}),
+  };
   const label = `The ${noun}'s element is on the page and visible`;
   switch (page.element) {
     case "shown":

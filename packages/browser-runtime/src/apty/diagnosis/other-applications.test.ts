@@ -248,3 +248,43 @@ describe("all three IDs given (WP15)", () => {
     expect(readList).not.toHaveBeenCalled();
   });
 });
+
+describe("A-10 for tooltips, launchers and validations (Phase 2 step 4)", () => {
+  it("5.x: a tooltip only in the second application's tooltip.json is the cause, with one extra request", async () => {
+    const base = evidence5x([]);
+    const evidence: ClientEvidence = {
+      ...base,
+      files: {
+        ...base.files,
+        "tooltip.json": ok("tooltip.json", [{ id: "t1", name: "Other help" }]),
+      },
+    };
+    const readList = vi.fn(async () => [
+      { id: "t2", name: "Lead source help" },
+    ]);
+    const found = await withOtherApplications(evidence, {
+      version: "5.x",
+      pageUrl: PAGE,
+      query: "Lead source help",
+      symptoms: ["S-TOOLTIP"],
+      readList,
+    });
+    expect(readList).toHaveBeenCalledTimes(1);
+    expect(readList).toHaveBeenCalledWith(APP_Y, ENV_Y, "tooltip.json");
+    const out = run(otherApplications5x, found, "Lead source help");
+    expect(out.causes).toEqual([
+      expect.objectContaining({
+        ruleId: "CTX5-W5-03",
+        summary: expect.stringContaining("so the tooltip is never loaded here"),
+      }),
+    ]);
+    expect(otherApplications5x.files("5.x", "S-TOOLTIP")).toEqual([
+      "app-urls.json",
+      "tooltip.json",
+    ]);
+    expect(otherApplications4x.files("4.x", "S-VALIDATION")).toEqual([
+      "app-urls.json",
+      "validation.json",
+    ]);
+  });
+});

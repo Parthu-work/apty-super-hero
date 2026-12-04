@@ -31,7 +31,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P2 TP4 | `aef0b2f` | 4.x tooltip rows (`tooltip-4x.ts`) on the shared 4.x item gates (`item-gates-4x.ts`: schedule, frame, element, rule, segments), which flow-4x now uses for its schedule and segments (step 3) |
 | P2 LN4 | `7a1ce6c` | 4.x launcher rows (`launcher-4x.ts`): the target, the schedule, page and element as three L4-02 rows, the locale with no fallback, the rule, the segments taken together, the click (step 3) |
 | P2 VD4 | `0e42b9e` | 4.x validation rows (`validation-4x.ts`): the gates (an empty zone is Local), each validator read (regex in the worker, custom script through acorn as ES2018), D-12, the message, the disable set's page and block; `withValidatorRegex` in the 4.x prepare (step 3) |
-| P2 enabled symptoms | the commit after VD4 | One enabled-symptoms set (agent-core `ENABLED_SYMPTOMS`, phase by phase) replaces `PHASE1_SYMPTOMS`; `CASE_SYMPTOMS` is derived from it, so S-TOOLTIP, S-LAUNCHER and S-VALIDATION take the intake and run as a case, and C-5 (published after load) reads for them (step 4) |
+| P2 enabled symptoms | `044dfb3` | One enabled-symptoms set (agent-core `ENABLED_SYMPTOMS`, phase by phase) replaces `PHASE1_SYMPTOMS`; `CASE_SYMPTOMS` is derived from it, so S-TOOLTIP, S-LAUNCHER and S-VALIDATION take the intake and run as a case, and C-5 (published after load) reads for them (step 4) |
+| P2 element and language | the commit after the enabled symptoms | The tool groups get the element probe (5.x: the element check's lookup of the item's own element; 4.x: the page probe under `tooltip-<id>` / `launcher-<id>` / `validation-<id>`) and the language the SE named; A-10 looks in the item kind's list (step 4) |
 
 ## 2. Test output
 
@@ -636,6 +637,37 @@ Fail-then-pass: the new symptoms test (both sets), the responder intake
 test and the 5.x S-TOOLTIP case test failed (4 tests); with the source,
 pass. Unit: agent-core 1135, browser-runtime 3174. E2E: `replay-source` 4/4, `visibility-check` 17/17, `se-flow-5x` 26/26, `se-flow-4x` 26/26 (0 fail, 0 cancelled).
 
+### Phase 2 step 4: the element probe, the language, A-10 for items
+
+- **5.x element.** A tooltip, launcher or validation case with a named
+  item runs the element check (`element-not-found`) for that item, its
+  files served from what the case already read, and `toolElementOf` reads
+  the lookup of the item's **own** element (a validation's disabled
+  elements and a workflow's steps are not it): one rendered match in view
+  is shown; matched but not rendered or out of view is hidden (T5-04 /
+  L5-05 "?" candidate, as the player's own visibility test decides); no
+  match where the player looks (none, another frame, a shadow root, a
+  broken host, an XPath that does not parse) is absent (✗); several
+  matches are shown when one is rendered (the player takes the first
+  rendered one); anything the probe could not tell stays "?". The
+  lookup's own sentence is the row's evidence. When the route already is
+  the element check for that kind, its result is used, not run again.
+- **4.x element.** The named item's CSS or XPath joins the page probe's
+  request under the key the 4.x rows read (`elementKey`), so T4-03,
+  L4-02 (element) and V4-03 are decided as a flow step's element is.
+- **Language.** 5.x: the language the SE named ("for French users") is
+  the reader's language for T5-02 / L5-03 / L5-02; the case does not read
+  the widget's own language, so with none named those rows stay
+  candidates. 4.x already reads the page's stored locale.
+- **A-10.** The list looked in is the item kind's: `tooltip.json`,
+  `launcher.json` or `validation.json` (5.x by `resolveItems`, 4.x by
+  `namedItem4x`), with the same one extra request and the item's kind in
+  the cause's words.
+
+Fail-then-pass: 8 new tests (element-not-found ×3, tooltip-5x, case-answer
+×2, other-applications, responder) failed; with the source, pass. Unit:
+browser-runtime 3182. E2E: `replay-source` 4/4, `visibility-check` 17/17, `se-flow-5x` 26/26, `se-flow-4x` 26/26, `replay-4x` 4/4, `four-x-evidence` 2/2, `get-evidence` 3/3, `segment-js-freeze` 2/2 (0 fail, 0 cancelled).
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -700,11 +732,11 @@ PHASE-1-COMPLETION §5) stand.
   still has the tokens blanked, as the capture stores redacted bodies;
   its screen rows say "?", never a wrong ✓ or ✗.
 
-- The Phase 2 groups in a case (step 3): T5-04 / T5-06 / L5-05 / V5-03 /
-  T4-03 / L4-02 (element) / V4-03 are "?"
-  (not probed) and T5-02 / L5-03 candidates until step 4 passes the element probe's result
-  and the widget's language to the group (**partial**, by the step
-  order).
+- The Phase 2 groups in a case (step 3): the element rows are **closed**
+  by step 4 for a named item (§3). Still "?" by design: no item named,
+  or a probe that could not tell (a silent frame, a CSS the browser
+  rejects). T5-02 / L5-03 stay candidates when the SE names no language:
+  the 5.x widget's own language is not read.
 
 ## 8. Not run
 
@@ -744,15 +776,16 @@ reported there as drops, and get their rule IDs with the check groups.
 **Done:** Phase 1-close (pushed, `9f105ec`); Phase 2 step 1, the
 inventory (`1a3fc57`); step 2, the schema mirrors (`99863a5`); step 3
 TP5, the 5.x tooltip rows (`2d63f28`); LN5, the launcher rows (`65e3712`); VD5, the validation rows (`8eb7c0b`); TP4, the 4.x tooltip rows (`aef0b2f`); LN4, the launcher rows (`7a1ce6c`); VD4, the validation rows (`0e42b9e`). Step 3
-is complete. Step 4: the enabled symptoms (§3).
+is complete. Step 4: the enabled symptoms (`044dfb3`); the element probe, the
+language and A-10 for items (§3).
 
 **Owner items, unchanged:** D-01 (§5), the MCP `offscreen` permission
 (§3 step 4), W5-51 once a release contains `bc82576a` (§3 step 5); 5.x
 smoke not run (no test items).
 
-**Exact next step:** Phase 2, step 4 continued: pass the element probe (4.x
-keys `tooltip-<id>`, `launcher-<id>`, `validation-<id>`; 5.x
-`ToolPage5x.element`) and the widget's language into the groups;
-routing phrases and intake for the item kinds (A-10); the KB-cards gate;
-the Ask Dapty prefix; en and zh copy where UI keys are needed. Then step
-5 (the E2E matrix) and step 6 (Checkpoint 2).
+**Exact next step:** Phase 2, step 4 continued: the routing phrases
+("validation not firing", "field not disabled", "button does nothing")
+and the union for a message naming several kinds; Ask Dapty for the case
+symptoms with the item's kind in the question (the KB-cards gate follows
+it); the en and zh card title for validations. Then step 5 (the E2E
+matrix) and step 6 (Checkpoint 2).

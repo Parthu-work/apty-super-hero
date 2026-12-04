@@ -44,7 +44,10 @@ const row = (
 
 /** V5-03 and V5-11: the validation mounts whenever its field is found, visible or not (`Validation.tsx:26-31`; `validation.service.ts:55-65`). */
 function fieldFinding(page: ToolPage5x, subject: string): Finding {
-  const base = row("VD5-V5-03", "V5-03", "Element", subject);
+  const base = {
+    ...row("VD5-V5-03", "V5-03", "Element", subject),
+    ...(page.elementSeen ? { evidence: [page.elementSeen] } : {}),
+  };
   const label = "The validated field is on the page";
   if (page.element === "shown" || page.element === "hidden") {
     return { ...base, label, status: "pass" };

@@ -323,3 +323,89 @@ describe("the Phase 2 symptoms run as a case (ALL-FEATURES Phase 2 step 4)", () 
     expect(result.rows.some((r) => r.ruleId?.startsWith("TP5-"))).toBe(true);
   });
 });
+
+describe("the tool groups get the element probe and the language (Phase 2 step 4)", () => {
+  const checked = {
+    packId: "content-not-visible",
+    cardPageId: "1",
+    verifiedOn: "5.x",
+    aptyVersion: "5.x",
+    subject: { kind: "tooltip", matched: [] },
+    gates: [],
+    verdict: { status: "no_cause_in_data", headline: "x", causes: [] },
+    confidence: "likely",
+    files: [],
+    notChecked: [],
+  } as unknown as DiagnosisResult;
+  const load = async (names: readonly string[]) =>
+    ({
+      connection: { ok: true },
+      observedNames: [],
+      files: Object.fromEntries(
+        names
+          .filter((n) => n === "tooltip.json")
+          .map((n) => [
+            n,
+            {
+              name: n,
+              status: "ok",
+              json: [
+                {
+                  ...tooltips[0],
+                  locales: [{ contentHTML: "<p>Aide</p>", locale: "fr" }],
+                },
+              ],
+            },
+          ]),
+      ),
+    }) as unknown as ClientEvidence;
+
+  it("5.x: an element the probe did not find fails T5-04, and the SE's language decides T5-02", async () => {
+    const result = await runCase5x(["S-TOOLTIP"], "Lead source help", checked, {
+      load,
+      toolElement: { element: "absent", seen: "Its element: matches nothing" },
+      language: "de",
+      now: 0,
+    });
+    const rule = (id: string) => result.rows.find((r) => r.ruleId === id);
+    expect(rule("TP5-T5-04")?.status).toBe("fail");
+    expect(rule("TP5-T5-04")?.evidence).toEqual([
+      "Its element: matches nothing",
+    ]);
+    expect(rule("TP5-T5-02")?.status).toBe("fail");
+    expect(result.issues.map((c) => c.ruleId)).toEqual(
+      expect.arrayContaining(["TP5-T5-04", "TP5-T5-02"]),
+    );
+  });
+
+  it("4.x: the page is asked for the named tooltip's element under its own key", async () => {
+    const tooltip4x = {
+      id: 5101,
+      name: "Account owner help",
+      elementIdentificationType: 4,
+      XPath: "//select[@name='owner']",
+    };
+    const readPage = vi.fn(async () => undefined);
+    await runCase4x(["S-TOOLTIP"], "Account owner help", {
+      load: async (names) =>
+        ({
+          connection: { ok: true },
+          observedNames: [],
+          files: Object.fromEntries(
+            names
+              .filter((n) => n === "tooltip.json")
+              .map((n) => [n, { name: n, status: "ok", json: [tooltip4x] }]),
+          ),
+        }) as unknown as ClientEvidence,
+      readPage,
+      now: 0,
+    });
+    expect(readPage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        steps: [
+          { id: "tooltip-5101", type: 4, selector: "//select[@name='owner']" },
+        ],
+      }),
+    );
+  });
+});

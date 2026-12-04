@@ -3,11 +3,13 @@
  * resolved from flow.json for its own steps file, the page facts the rows
  * read, and when the case has no data at all.
  */
+import type { SymptomId } from "@apty/agent-core";
 import {
   flowStepsFile,
   resolveFlows,
 } from "../diagnosis/content-not-visible-4x.js";
 import { flow4x } from "../diagnosis/flow-4x.js";
+import { namedItem4x } from "../diagnosis/item-gates-4x.js";
 import { launcher4x } from "../diagnosis/launcher-4x.js";
 import { load4x } from "../diagnosis/load-4x.js";
 import {
@@ -21,6 +23,7 @@ import {
 import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
 import { platform4x } from "../diagnosis/platform-4x.js";
 import { ruleProbes4x } from "../diagnosis/rule-inputs-4x.js";
+import { keptRows } from "../diagnosis/schema-causes.js";
 import { tooltip4x } from "../diagnosis/tooltip-4x.js";
 import type { ClientEvidence } from "../diagnosis/types.js";
 import { validation4x } from "../diagnosis/validation-4x.js";
@@ -78,9 +81,48 @@ function rulesOfFlow(
 }
 
 /** What to ask the page: app-data's base tag, each CSS or XPath step and each rule element (A-4). */
+/** A 4.x selector the page probe runs: CSS (type 3) or XPath (type 4). */
+function probedSelector(
+  rec: Rec,
+): { type: 3 | 4; selector: string } | undefined {
+  const type = Number(rec.elementIdentificationType);
+  const selector =
+    type === 3 ? text(rec.CSS) : type === 4 ? text(rec.XPath) : undefined;
+  return selector && (type === 3 || type === 4)
+    ? { type, selector }
+    : undefined;
+}
+
+const TOOL_FILES_4X: Partial<
+  Record<SymptomId, ["tooltip" | "launcher" | "validation", string]>
+> = {
+  "S-TOOLTIP": ["tooltip", "tooltip.json"],
+  "S-LAUNCHER": ["launcher", "launcher.json"],
+  "S-VALIDATION": ["validation", "validation.json"],
+};
+
+/** The named tooltip's, launcher's or validation's element, keyed as `elementKey` reads it (`tooltip-<id>`). */
+export function toolElements4x(
+  evidence: ClientEvidence,
+  symptoms: readonly SymptomId[],
+  query: string | undefined,
+): Page4xRequest["steps"] {
+  return symptoms.flatMap((symptom): Page4xRequest["steps"] => {
+    const tool = TOOL_FILES_4X[symptom];
+    if (!tool) return [];
+    const [noun, file] = tool;
+    const item = namedItem4x(keptRows(fileOf(evidence, file)), query);
+    const probed = item ? probedSelector(item) : undefined;
+    return item && probed
+      ? [{ id: `${noun}-${String(item.id)}`, ...probed }]
+      : [];
+  });
+}
+
 export function page4xRequest(
   evidence: ClientEvidence,
   flowId: string | undefined,
+  items: Page4xRequest["steps"] = [],
 ): Page4xRequest {
   const appData = jsonOf(evidence, "app-data.json");
   const baseTag = text(
@@ -100,22 +142,15 @@ export function page4xRequest(
       : {}),
     steps: steps
       .flatMap((step): Page4xRequest["steps"] => {
-        const type = Number(step.elementIdentificationType);
-        const selector =
-          type === 3
-            ? text(step.CSS)
-            : type === 4
-              ? text(step.XPath)
-              : undefined;
-        return selector && (type === 3 || type === 4)
-          ? [{ id: String(step.id), type, selector }]
-          : [];
+        const probed = probedSelector(step);
+        return probed ? [{ id: String(step.id), ...probed }] : [];
       })
       .concat(
         flowId
           ? rulesOfFlow(evidence, flowId, steps).flatMap(ruleProbes4x)
           : [],
-      ),
+      )
+      .concat(items),
   };
 }
 

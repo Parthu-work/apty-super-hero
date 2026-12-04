@@ -1730,6 +1730,49 @@ describe("the case's files as the browser reads them (D-3 findings)", () => {
     ).toBe(true);
   });
 
+  it("Phase 2 step 4: a 5.x tooltip case probes the tooltip's own element, reading tooltip.json once", async () => {
+    const files = capture() as Record<string, unknown>;
+    const probe = vi.fn(
+      async (): Promise<ElementProbe> => ({
+        ok: true,
+        frames: [
+          {
+            depth: 0,
+            sameOriginAsTop: true,
+            answered: true,
+            test: {
+              invalid: false,
+              matchCount: 0,
+              renderedCount: 0,
+              brokenHostIndex: null,
+              shadowMatches: 0,
+              chosen: null,
+            },
+          },
+        ],
+      }),
+    );
+    const filesOf = readsOf(files);
+    const respond = createDiagnosisResponder({
+      filesOf,
+      pageUrlOf: async () => PAGE,
+      intakeOf: async () => ({ ...ready, symptoms: ["S-TOOLTIP"] }),
+      elementProbeOf: () => probe,
+    });
+    const answer = await respond(
+      "the 'Lead source help' tooltip is not showing for French users",
+      { runContext: { conversationId: "p2-tooltip", tabId: 3 } },
+    );
+    if (!isLocalAnswer(answer)) throw new Error("expected a local answer");
+    const result = ((await answer.final) ?? answer).result as DiagnosisResult;
+    expect(probe).toHaveBeenCalled();
+    const rows = result.caseRun?.rows ?? [];
+    expect(rows.find((r) => r.ruleId === "TP5-T5-04")?.status).toBe("fail");
+    expect(rows.find((r) => r.ruleId === "TP5-T5-02")?.status).toBe("pass");
+    const reads = filesOf.mock.calls.flatMap(([, , names]) => names);
+    expect(reads.filter((n) => n === "tooltip.json")).toHaveLength(1);
+  });
+
   it("A-10: keeps the environment of the first read, so the second application's list is read", async () => {
     const files = capture() as Record<string, unknown>;
     const [first] = files["app-urls.json"] as Record<string, unknown>[];

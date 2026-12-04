@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { GroupOutput } from "./check-group";
 import { capture, evidenceFrom } from "./diagnosis-test-utils";
 import type { Rec } from "./pack-kit";
-import { runTooltip5x, type ToolPage5x, tooltip5x } from "./tooltip-5x";
+import {
+  elementFinding,
+  runTooltip5x,
+  type ToolPage5x,
+  tooltip5x,
+} from "./tooltip-5x";
 import type { LoadedFile } from "./types";
 
 const TIP = "0b000000-0000-7000-8000-000000000001";
@@ -150,5 +155,25 @@ describe("5.x tooltip rows (TP5)", () => {
       (t.element as Rec).identificationType = "CUSTOM_SCRIPT";
     });
     expect(row(script, "TP5-T5-05")?.label).toMatch(/every frame/);
+  });
+});
+
+describe("the element row carries what the probe saw (Phase 2 step 4)", () => {
+  it("T5-04: the lookup's own words are the row's evidence", () => {
+    const row = elementFinding(
+      {
+        element: "absent",
+        elementSeen:
+          "Its element: the stored selector matches nothing on this page.",
+      },
+      "TP5",
+      "T5-04",
+      "tooltip",
+      "x",
+    );
+    expect(row.status).toBe("fail");
+    expect(row.evidence).toEqual([
+      "Its element: the stored selector matches nothing on this page.",
+    ]);
   });
 });

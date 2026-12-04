@@ -6,11 +6,13 @@ import {
   diagnoseElementNotFound,
   elementFilesFor,
   stepFileFor,
+  toolElementOf,
 } from "./element-not-found.js";
 import tourSteps from "./fixtures/content-5x/workflow-0c000000-0000-7000-8000-000000000002.json";
 import type { Rec } from "./pack-kit.js";
 import { transcriptOf } from "./responder.js";
 import { withSchemaDrops } from "./schema-drops";
+import type { DiagnosisResult, GateResult } from "./types.js";
 
 const TOUR_FILE = "workflow-0c000000-0000-7000-8000-000000000002.json";
 
@@ -755,5 +757,81 @@ describe("diagnoseElementNotFound", () => {
       status: "no_data",
       nextCheck: "fixConnection",
     });
+  });
+});
+
+describe("toolElementOf (Phase 2 step 4: the probe's answer for a tooltip, launcher or validation)", () => {
+  const result = (gates: Partial<GateResult>[]) =>
+    ({ packId: "element-not-found", gates }) as unknown as DiagnosisResult;
+  const lookup = (
+    status: GateResult["status"],
+    reason: string,
+    params: Record<string, unknown> = {},
+  ): Partial<GateResult> => ({
+    id: "lookup",
+    status,
+    reason: reason as GateResult["reason"],
+    detail: `Its element: ${reason}`,
+    params: { part: "own", n: 1, ...params },
+  });
+
+  it("reads the item's own element: one rendered match is shown, a match not rendered or out of view hidden", () => {
+    expect(toolElementOf(result([lookup("pass", "oneMatch")]))).toEqual({
+      element: "shown",
+      seen: "Its element: oneMatch",
+    });
+    expect(
+      toolElementOf(result([lookup("fail", "notRendered")]))?.element,
+    ).toBe("hidden");
+    expect(toolElementOf(result([lookup("fail", "outOfView")]))?.element).toBe(
+      "hidden",
+    );
+    expect(
+      toolElementOf(result([lookup("fail", "severalMatches", { rendered: 1 })]))
+        ?.element,
+    ).toBe("shown");
+    expect(
+      toolElementOf(result([lookup("fail", "severalMatches", { rendered: 0 })]))
+        ?.element,
+    ).toBe("hidden");
+  });
+
+  it("is absent when nothing matches where the player looks, and unknown when the probe could not tell", () => {
+    for (const reason of [
+      "noMatch",
+      "frameScope",
+      "framePathOther",
+      "framePathDepth",
+      "shadowScope",
+      "brokenShadowHost",
+      "invalidSelector",
+    ]) {
+      expect(toolElementOf(result([lookup("fail", reason)]))?.element).toBe(
+        "absent",
+      );
+    }
+    for (const reason of ["framesSilent", "cssRejected", "noPageToProbe"]) {
+      expect(
+        toolElementOf(result([lookup("unknown", reason)])),
+      ).toBeUndefined();
+    }
+  });
+
+  it("ignores a validation's disabled elements and a workflow's steps", () => {
+    expect(
+      toolElementOf(
+        result([
+          { ...lookup("fail", "noMatch"), params: { part: "disabled", n: 1 } },
+          lookup("pass", "oneMatch"),
+        ]),
+      )?.element,
+    ).toBe("shown");
+    expect(
+      toolElementOf(
+        result([
+          { ...lookup("pass", "oneMatch"), params: { part: "step", n: 1 } },
+        ]),
+      ),
+    ).toBeUndefined();
   });
 });
