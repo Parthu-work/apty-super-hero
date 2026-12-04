@@ -15,7 +15,10 @@
       "packages/apps/player/src/main-content-script/visibility-rules",
       "packages/apps/player/src/main-content-script/segment",
       "packages/apps/player/src/main-content-script/cdn",
-      "packages/apps/player/src/main-content-script/tool-items"
+      "packages/apps/player/src/main-content-script/tool-items",
+      "packages/apps/player/src/main-content-script/permalink",
+      "packages/apps/player/src/main-content-script/locale",
+      "packages/apps/player/src/main-content-script/widget/content/user-preference"
     ],
     "apty-assist": [
       "player3.0/src/components/tools-ui/segments",
@@ -23,7 +26,15 @@
       "player3.0/src/components/player-ui/body/content/tool-list/flows",
       "player3.0/src/components/tools-ui/tooltips",
       "player3.0/src/components/tools-ui/launchers",
-      "player3.0/src/components/tools-ui/announcements"
+      "player3.0/src/components/tools-ui/announcements",
+      "player3.0/src/components/player-ui/body/content/onboarding",
+      "player3.0/src/components/player-ui/body/content/tool-list/custom-content",
+      "player3.0/src/components/tools-ui/activities",
+      "player3.0/src/components/app/locales",
+      "player3.0/src/components/Technical/themesV2",
+      "player3.0/src/components/player-ui/body/content/tool-list/group-content",
+      "player3.0/src/components/app/keywords",
+      "player3.0/src/components/app/group-content"
     ]
   },
   "phases": {
@@ -318,6 +329,94 @@
       "F4-64",
       "F4-65",
       "F4-76"
+    ],
+    "3": [
+      "A5-02",
+      "A5-03",
+      "A5-04",
+      "A5-05",
+      "A5-06",
+      "A5-07",
+      "A5-08",
+      "C5-04",
+      "C5-05",
+      "K5-01",
+      "K5-02",
+      "K5-03",
+      "K5-04",
+      "K5-05",
+      "K5-06",
+      "K5-08",
+      "K5-09",
+      "K5-10",
+      "K5-11",
+      "G5-13",
+      "G5-14",
+      "C-11",
+      "C-13",
+      "C-19",
+      "C-20",
+      "C-21",
+      "C-22",
+      "C-23",
+      "C-24",
+      "A4-01",
+      "A4-02",
+      "A4-03",
+      "A4-04",
+      "A4-05",
+      "A4-06",
+      "A4-07",
+      "A4-08",
+      "A4-09",
+      "A4-10",
+      "A4-11",
+      "A4-12",
+      "A4-13",
+      "A4-14",
+      "A4-15",
+      "A4-16",
+      "O4-01",
+      "O4-02",
+      "O4-03",
+      "O4-04",
+      "K4-01",
+      "K4-02",
+      "K4-03",
+      "K4-04",
+      "K4-05",
+      "K4-06",
+      "K4-07",
+      "D-11",
+      "D-36",
+      "D-40",
+      "C-1",
+      "C-2",
+      "C-3",
+      "C-4",
+      "C-5",
+      "C-8",
+      "C-9",
+      "C-12",
+      "W5-72",
+      "C5-02",
+      "C5-03",
+      "P5-01",
+      "W5-07",
+      "G5-12",
+      "W5-19",
+      "K5-07",
+      "D-14",
+      "D-16",
+      "D-28",
+      "D-29",
+      "D-30",
+      "D-31",
+      "D-32",
+      "D-38",
+      "D-39",
+      "D-41",
+      "G4-04"
     ]
   },
   "conditions": [
@@ -11558,6 +11657,1682 @@
           "to": 44,
           "what": "disableElementsInSet",
           "sha256": "b5220448c61c821a367b1b6982c7d6245a2cee1596789c9040b03d0b6b75484f"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A5-02",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "An announcement needs its locale row (reader's language, en per field) or a popup resolvable by sourceId; with neither the mapper returns undefined and the announcement is dropped.",
+      "decidedBy": "F",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/announcement.mapper.ts",
+          "from": 129,
+          "to": 140,
+          "what": "locale row, else resolvePopup, else undefined",
+          "sha256": "b8bef813c93171907e77c3dc42c9613994e659b323151ba8986d92d846f41d78"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A5-03",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Announcement audience: segment membership comes from segment.json announcementIds, and every visibility rule service (segment, visibility rule, later, recurrence) must pass.",
+      "decidedBy": "F+E",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/announcement.mapper.ts",
+          "from": 169,
+          "to": 172,
+          "what": "segments by announcementIds",
+          "sha256": "d0f7507f95e2e32c880d84323868f43949e19de3807755ec709f834f96431d18"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/visibility-rules/visibility-rules.service.ts",
+          "from": 14,
+          "to": 17,
+          "what": "every rule service must pass",
+          "sha256": "601fd7173cd59f8622c000bc6670ee7b0a7a0fabb6d440ba735c2979e8729c70"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A5-04",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Later hides the announcement while host sessionStorage apty_player_session_storage_later_announcements holds its id; Later writes that key.",
+      "decidedBy": "P",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/visibility-rules/later-rule.service.ts",
+          "from": 15,
+          "to": 22,
+          "what": "later rule reads the session key",
+          "sha256": "8c98cd6b2fc75ff0b948ab773c1781cce36ffd7f3d265647d06c1be399df7fa3"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/tool-items/announcement/announcement.service.ts",
+          "from": 114,
+          "to": 121,
+          "what": "markAsLater writes the key",
+          "sha256": "36ffbc52ac6e0954cd685f4182b2c0a9b1ee771467c010412a92d1d766a8ed6e"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/announcement.mapper.ts",
+          "from": 196,
+          "to": 199,
+          "what": "later key mapped",
+          "sha256": "e28b49f7398759440e2014376bac8f47e31c7498dd809a1e1a2fd4e57089cff0"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A5-05",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "NONE/ONCE recurrence: shown only while the user file has no completion time for it; scheduleRange dates, times and time zone are not enforced.",
+      "decidedBy": "U",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/announcement.mapper.ts",
+          "from": 70,
+          "to": 120,
+          "what": "recurrence mapped; NONE/ONCE ignores scheduleRange; REPEAT uses startDate and maxOccurrences",
+          "sha256": "02f8b2999e7846a08881fcc79d213e1113be9302f86a3542ec27a6cc1cab2825"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/visibility-rules/recurrence-rule.service.ts",
+          "from": 254,
+          "to": 270,
+          "what": "NONE/ONCE shown iff no lastCompletionTime",
+          "sha256": "657a9406ae163344bae9e192670fc0d8791be14a86864b4dd7e457a55b61b914"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A5-06",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "REPEAT: not already shown this period, daily/weekly/monthly/yearly arithmetic and maxOccurrences; no start- or end-date guard; browser-local time.",
+      "decidedBy": "U",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/visibility-rules/recurrence-rule.service.ts",
+          "from": 35,
+          "to": 53,
+          "what": "daily",
+          "sha256": "4f402ee59ec8b19f502a93650fb5d8224cf3edd80ecee7c9f86005efaa5f72df"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/visibility-rules/recurrence-rule.service.ts",
+          "from": 81,
+          "to": 107,
+          "what": "weekly",
+          "sha256": "d4d32645dce527ca915812b963a2842b6e9bbc064d2dbb635190d448fa5ccc7c"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/visibility-rules/recurrence-rule.service.ts",
+          "from": 131,
+          "to": 152,
+          "what": "monthly",
+          "sha256": "e57447e2af348d4e9273e04148c4cbdc7f0f37c3e5bce6f1d9090f3c7ffb4702"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/visibility-rules/recurrence-rule.service.ts",
+          "from": 176,
+          "to": 200,
+          "what": "yearly",
+          "sha256": "1c31ca7558cdfd3e789f729db19baf3300a0fe21f0729231bb5bf8333bde84ef"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/visibility-rules/recurrence-rule.service.ts",
+          "from": 206,
+          "to": 214,
+          "what": "period",
+          "sha256": "ae18dd1e13a538a5bab5921e548b6505170f8fbab8a68ed85011eec432c7988d"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/visibility-rules/recurrence-rule.service.ts",
+          "from": 222,
+          "to": 252,
+          "what": "repeat: new Date(), maxOccurrences, no start/end guard",
+          "sha256": "62b0d36b9ae9ae92c424ad7262cbcaf15a1d5bbdfaf2fc76d5ea8f4c0e79c617"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A5-07",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Only one announcement shows: the first passing by order (null last), then name; none while any dialog (checklist success, knowledge content, workflow, announcement) is active.",
+      "decidedBy": "F+R",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/cdn/cdn.service.ts",
+          "from": 693,
+          "to": 714,
+          "what": "announcements visibility-filtered and sorted",
+          "sha256": "3ebc4f2e51826949f852245ee8dc9d4c5e672c2a01b2b69e5b4f508db21ca4d4"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/tool-items/announcement/announcement.service.ts",
+          "from": 75,
+          "to": 80,
+          "what": "first only, none if a dialog is active",
+          "sha256": "7697c0ea960aaced6f28cc38115694ab4ccca1eb39baa3b2d471db326f3105ac"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/tool-items/active-dialog.service.ts",
+          "from": 23,
+          "to": 29,
+          "what": "what counts as a dialog",
+          "sha256": "c79f6adc1db932cc550ed7b85c71ea5faa73d059b0a84fd5912672a89b235ba5"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/announcement.mapper.ts",
+          "from": 186,
+          "to": 186,
+          "what": "priority = order",
+          "sha256": "66db1455d9b79a481babb1d1a10c5806d5a629b6f1b7f76333602f90659536b0"
+        }
+      ],
+      "note": "Re-cited at line level (WP8 had these gates NOT VERIFIED)."
+    },
+    {
+      "id": "A5-08",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A permalink AN: opens the announcement by external id with no visibility rule (segments, rule, later, recurrence), but it must still survive the mapper (A5-02).",
+      "decidedBy": "F+P",
+      "group": "Announcement",
+      "status": "corrected",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/permalink/permalink.service.ts",
+          "from": 120,
+          "to": 122,
+          "what": "AN permalink",
+          "sha256": "0e4d4238fe8ebe457f5efe3017fc50e9d78d99c6f79f7252e4ea1d4b6acafb67"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/tool-items/announcement/announcement.service.ts",
+          "from": 91,
+          "to": 101,
+          "what": "activateAnnouncementByExternalId",
+          "sha256": "061e7699cd30acdc8d81eab56f7b60f6642a366d1b7efcd30ff418ae464830f7"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/cdn/cdn.service.ts",
+          "from": 924,
+          "to": 935,
+          "what": "by external id, no visibility rules",
+          "sha256": "b4ce35b2e9fe6a0f858ab449955b00f237a3fb93781e3b510e7a565efd0ff2b0"
+        }
+      ],
+      "note": "Corrected: 'bypasses every check' overstated; the mapped list is the source."
+    },
+    {
+      "id": "C5-04",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A checklist needs a name (reader's language, en fallback); without one it is dropped.",
+      "decidedBy": "F",
+      "group": "Checklist",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/checklist.mapper.ts",
+          "from": 30,
+          "to": 33,
+          "what": "name required",
+          "sha256": "76a47b14c6483f6ea50c07d41460372bd9d79f0d1a858b1d64a59987dd7fef8c"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "C5-05",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A checklist item is ticked iff its id is in the user file's flows[] or customContents[].",
+      "decidedBy": "U",
+      "group": "Checklist",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/checklist.mapper.ts",
+          "from": 10,
+          "to": 15,
+          "what": "completed ids from flows + customContents",
+          "sha256": "d543cea08322e29d6fdf6160ef73fdd13cef250d53876c5016d6ecbb586213b7"
+        }
+      ],
+      "note": "se-flow-coverage cites checklist.mapper.ts:261-298, which is past the file at the pin."
+    },
+    {
+      "id": "K5-01",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Knowledge content hideFromWidget defaults to true when absent, so such an item is not in the widget list.",
+      "decidedBy": "F",
+      "group": "Knowledge content",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/shared/contracts/src/dap/knowledge-content/knowledge-content.schema.ts",
+          "from": 52,
+          "to": 52,
+          "what": "hideFromWidget default true",
+          "sha256": "d92cf1532a919690030f618cad54b4e3d45d27cab03847ab586ba27e0e83dbc2"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "K5-02",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Knowledge content needs a name (reader's language, en per field); without one it is dropped.",
+      "decidedBy": "F",
+      "group": "Knowledge content",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/knowledge-content.mapper.ts",
+          "from": 16,
+          "to": 20,
+          "what": "name required",
+          "sha256": "523c0337d35ef27933b5da97a742ccd0368a1e934f9787f9009e306a8f6e3b40"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "K5-03",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Knowledge content audience: segment.json knowledgeContentIds and the visibility rules filter the list.",
+      "decidedBy": "F+E",
+      "group": "Knowledge content",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/knowledge-content.mapper.ts",
+          "from": 34,
+          "to": 39,
+          "what": "segments by knowledgeContentIds",
+          "sha256": "683c60fa02c074e2a8987adb015f0edc7b5fc3037b52090306fe0731ef691ccf"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/cdn/cdn.service.ts",
+          "from": 383,
+          "to": 409,
+          "what": "tool content visibility-filtered",
+          "sha256": "670c05b878cc12ac9fa960205585f3b09e800fc0bc78a9575b7f280dd6ca6705"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "K5-04",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Knowledge content hideInWidget hides it from the list only.",
+      "decidedBy": "F",
+      "group": "Knowledge content",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/knowledge-content.mapper.ts",
+          "from": 31,
+          "to": 31,
+          "what": "hideInWidget mapped",
+          "sha256": "f3a3d9f0b60db35f65dfd6a9a43576c01b738b53764130e9d1244e2dbe55cb11"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/cdn/cdn.service.ts",
+          "from": 418,
+          "to": 418,
+          "what": "list filter",
+          "sha256": "0024b29b520ba7a1ac05b8caca5e04f575ed427311d6255f910609d31a6d6bc4"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "K5-05",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A KC: permalink looks up 'KC-<id>' against content ids, which are UUIDs, so it never matches (Apty defect).",
+      "decidedBy": "F",
+      "group": "Knowledge content",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/permalink/permalink.service.ts",
+          "from": 116,
+          "to": 118,
+          "what": "builds type-id",
+          "sha256": "7cc4ee8189082459d2e220606e202037480f4f1ab2347e360cb6fccea6e99b23"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/cdn/cdn.service.ts",
+          "from": 888,
+          "to": 894,
+          "what": "compares content.id === externalId, no visibility",
+          "sha256": "c8d1a33ad3455acd884656df05dd9d7a7c30208aebdcb0f8f52e918ecf72597a"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/shared/contracts/src/dap/knowledge-content/knowledge-content.schema.ts",
+          "from": 159,
+          "to": 171,
+          "what": "id is a uuid",
+          "sha256": "76e427a3a331421ce0656b019388b7549368e1fa3cf697744eb70736b284bcba"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "K5-06",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Knowledge content opened by id (launcher, checklist, CTA) passes the visibility rules.",
+      "decidedBy": "F",
+      "group": "Knowledge content",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/cdn/cdn.service.ts",
+          "from": 468,
+          "to": 479,
+          "what": "KC by id with visibility",
+          "sha256": "b6b0c4f1055b5c890a60f614e8766c9833cf659cbfd76289e736503a0aa244bf"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "K5-08",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Most-used groups workflows only.",
+      "decidedBy": "F",
+      "group": "Widget",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/widget.mapper.ts",
+          "from": 59,
+          "to": 59,
+          "what": "most-used workflows only",
+          "sha256": "e0b5247606aac17ca62847e5b5cb9eb47c9d2816e93da4af9bc93ad0f551cb6f"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "K5-09",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Favourites come from the user file's favourites and are grouped at the top; writes follow C-3.",
+      "decidedBy": "U",
+      "group": "Widget",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/widget.mapper.ts",
+          "from": 21,
+          "to": 27,
+          "what": "favourites group",
+          "sha256": "fb50dc19929f2e02d1f2644c9de8f1a4243987a792901670d67f8fb4aa3be340"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/widget/content/user-preference/user-help-preference.controller.ts",
+          "from": 14,
+          "to": 40,
+          "what": "favourite toggle writes the user file",
+          "sha256": "e3b38c4c6bc79804f6cf124d9913eaaf949759642f14609c458b85ced4e23c13"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "K5-10",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Search needs 2+ characters and matches name and keywords; tags are not searched.",
+      "decidedBy": "F",
+      "group": "Widget",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/widget/content/search-filter/search-filter.controller.ts",
+          "from": 54,
+          "to": 67,
+          "what": "2+ chars; keys name, keywords",
+          "sha256": "ea0366bdb5c364c65809f7f108e36048f305d113f914cd6bf7eca2bb6f0f41ca"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "K5-11",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "process-group.json is in the CDN file list, but the 5.x player never asks for it, so process groups change nothing in the widget.",
+      "decidedBy": "F",
+      "group": "Widget",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/shared/cdn-api/src/application-environment-files.ts",
+          "from": 180,
+          "to": 180,
+          "what": "PROCESS_GROUP in the file config",
+          "sha256": "25b00abaa3a51a5ecf824ce40dac8d3736ac50fb0909d12ed51ecd66cb68f34e"
+        }
+      ],
+      "note": "Absence by grep at 3f3adba: PROCESS_GROUP, process-group.json and ProcessGroupList have 0 hits under packages/apps/player/src."
+    },
+    {
+      "id": "G5-13",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Widget language: stored choice, else the default enabled locale, else the <html lang> prefix, else the first enabled; the store defaults to en.",
+      "decidedBy": "F+P",
+      "group": "Locale",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/locale/locale.service.ts",
+          "from": 30,
+          "to": 54,
+          "what": "locale order",
+          "sha256": "26a8d4eb71ac3094bde0d60e2da1acb90d18270b6be601c1e81d6acdb4d69a1f"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "G5-14",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Translated fields fall back to en one field at a time, so a row can mix languages.",
+      "decidedBy": "F",
+      "group": "Locale",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/shared/core/src/utilities/locale-fallback.ts",
+          "from": 18,
+          "to": 33,
+          "what": "per-field en fallback",
+          "sha256": "2815eca022dba7da58b2f1ac7d4d418241e72c167ea37ad504b6874315074e62"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "C-11",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Reminders: only with features.reminders, completed ones skipped, only future ones scheduled (past-due never fire), one timer map per tab, skipped on a restricted URL.",
+      "decidedBy": "U",
+      "group": "User history",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/tool-items/reminder/reminder-scheduler.service.ts",
+          "from": 35,
+          "to": 57,
+          "what": "features.reminders; skip completed",
+          "sha256": "a8e2c7c89a2220f6fbf76103ccb6294d86264add96ec4385f6e1b9278755252a"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/tool-items/reminder/reminder-scheduler.service.ts",
+          "from": 59,
+          "to": 70,
+          "what": "delay > 0 only",
+          "sha256": "ed9552e0e9f8bd3321147212cf7fadaf3fc1a92b40fa6a9b5d96a5bf68f924b5"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/tool-items/reminder/reminder-scheduler.service.ts",
+          "from": 72,
+          "to": 76,
+          "what": "widgetRestricted skips",
+          "sha256": "9d1ce93993f807397a1e50a91530d8c1d870098d2a6c14015aafce91e443d412"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "C-13",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "The checklist tab shows only when there is at least one visible checklist item.",
+      "decidedBy": "F",
+      "group": "Checklist",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/widget/WidgetTabBar.tsx",
+          "from": 47,
+          "to": 54,
+          "what": "checklist tab iff items",
+          "sha256": "3ed046d91939d2a63f2119e51406674d27260fd874560af53a4a6c6a78670a31"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "C-19",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A URL knowledge content opens with window.open, which a browser may block outside a user gesture (permalink, announcement); viewers may be blanked by page CSP or X-Frame-Options (NOT VERIFIED).",
+      "decidedBy": "F+P",
+      "group": "Knowledge content",
+      "status": "inferred",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/tool-items/knowledge-content/knowledge-content.service.ts",
+          "from": 95,
+          "to": 99,
+          "what": "URL via openUrl",
+          "sha256": "d653545403246aaf78a1f9808b25660d3fc0d5d9c8336f2c02cd3f4f27d8e189"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/browser/browser.service.ts",
+          "from": 5,
+          "to": 7,
+          "what": "window.open",
+          "sha256": "b03acafffed3adb4a309affa46a19d1af23d1048cad715439efd994262cdccf5"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "C-20",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Ask Dapty chats are stored per user ID, so C-2 and C-3 apply.",
+      "decidedBy": "R",
+      "group": "Ask Dapty",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/widget/ai-chat/widget-chat-storage.service.ts",
+          "from": 26,
+          "to": 31,
+          "what": "chat paths per userId",
+          "sha256": "ef418ab6f64f8a0a1783cc3b08e85e3bc8eae18ba75034acee59bb6d5ef95adc"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "C-21",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "fontsURL is injected into the page, so a page font-src CSP falls back to system fonts; the launcher style follows theme widget.needHelp.enabled.",
+      "decidedBy": "F+P",
+      "group": "Theme",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/themes/themes.service.ts",
+          "from": 28,
+          "to": 39,
+          "what": "injectFonts(fontsURL)",
+          "sha256": "3bb802d9d67ef96fd9607a562a8ce37039802b03bd03ebdb4f32ab1c1b50b8c1"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/widget/ClosedWidget.tsx",
+          "from": 21,
+          "to": 25,
+          "what": "needHelp.enabled",
+          "sha256": "900e202581d4f5f363573a2466a6afa5b11e28236d9088b7b2c7c3dff3422e6f"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "C-22",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Widget position is stored in extension storage per app+env (not per user).",
+      "decidedBy": "R",
+      "group": "Widget",
+      "status": "corrected",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/widget/dnd/use-widget-position.controller.ts",
+          "from": 22,
+          "to": 39,
+          "what": "position saved and read",
+          "sha256": "3f593998d6c37c77fba8547e046073a385dd61ed183af12101efcec45761c00a"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/storage/local-storage.service.ts",
+          "from": 84,
+          "to": 88,
+          "what": "POSITION key",
+          "sha256": "b47e2c6ca2070e7721d7ea55019e9c215d2df72c3f4328cd96717dd9a0154d20"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/storage/local-storage.service.ts",
+          "from": 125,
+          "to": 128,
+          "what": "scoped by appId-envId",
+          "sha256": "5e6f28ffd3a3ed2b87070c4de780d65612969617129d714e65814e011def3802"
+        }
+      ],
+      "note": "Corrected: se-flow-coverage said per user; the key is scoped by app+env only."
+    },
+    {
+      "id": "C-23",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Baseline journey is analytics only (30-min inactivity); nothing visible, so no row.",
+      "decidedBy": "F",
+      "group": "Analytics",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/tool-items/baseline-journey/baseline-journey.service.ts",
+          "from": 37,
+          "to": 60,
+          "what": "journey tracking only",
+          "sha256": "25129f63158ffca3bc97669df8008ac47f887076c6e645c5995aa8c69b88a73e"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "C-24",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Analytics: a self-hosted player never reports and an invalid event is logged and dropped; nothing visible, so no row.",
+      "decidedBy": "F",
+      "group": "Analytics",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/analytics/analytics.service.ts",
+          "from": 97,
+          "to": 129,
+          "what": "self-hosted returns; invalid event logged",
+          "sha256": "7c8047192b4c7d773b3630742f30b314cdc66730d6c8f93de67580251099c758"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A4-01",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A permalink announcement (externalUniqueId) is processed first and bypasses every other check.",
+      "decidedBy": "F+P",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.effects.ts",
+          "from": 177,
+          "to": 182,
+          "what": "permalink first",
+          "sha256": "e9387f3f79ea23f79f9231af0c64cecb9c6ee4b2bc475008192087e498d0cb5c"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.effects.ts",
+          "from": 273,
+          "to": 293,
+          "what": "permalink activation",
+          "sha256": "2ae78eafe849e2b1ac5d2a857af15ce83168f0e927233b8691c42a9731b177ff"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/announcement.helpers.ts",
+          "from": 178,
+          "to": 188,
+          "what": "by externalUniqueId",
+          "sha256": "48c4f4564c9e61ceb4113f2e5726c46bffb00738344f70e86acd742fbc40d85f"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A4-02",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Announcements wait for the user's progress to load.",
+      "decidedBy": "U",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.effects.ts",
+          "from": 185,
+          "to": 190,
+          "what": "progress loaded",
+          "sha256": "ad426835fa9b08ccf3cb0f529cd5a1319649288e30082f46b1a9a6b3b2fbaee0"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A4-03",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "scheduleConfig recurrence (default config when absent) decides the date window.",
+      "decidedBy": "F",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/announcement.helpers.ts",
+          "from": 59,
+          "to": 77,
+          "what": "filterToolSetByDate",
+          "sha256": "fcc712aa45caaded66cb34831873b7dfdea1cef859daeead271ece7782ca64ef"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/recurring-announcement.helpers.ts",
+          "from": 135,
+          "to": 179,
+          "what": "default config; isValidRecurrenceDate",
+          "sha256": "284b3ceab7053018afafb6e616add73c2fa85d0807fff74deee7e007b3928bbf"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A4-04",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "An invalid schedule removes the announcement until the page reloads.",
+      "decidedBy": "F",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.effects.ts",
+          "from": 295,
+          "to": 313,
+          "what": "invalid schedule false",
+          "sha256": "d2c8fd2f2a35c111928c5993c72675cfd228ff07fa6297bf9f550f3e824c7266"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.effects.ts",
+          "from": 263,
+          "to": 269,
+          "what": "filter removes until reload",
+          "sha256": "61fde6703aebf46382adb661276c44bededea874402a4768dcebefef9ed14d5f"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A4-05",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "An accepted announcement (or one whose CTA ran) is not shown again unless it is an alert set to show again; a launched flow needs a locale name and segment, a knowledge content its segment and publishing.",
+      "decidedBy": "U+F",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.selectors.ts",
+          "from": 108,
+          "to": 118,
+          "what": "accepted / CTA",
+          "sha256": "8ecfc4ffabb3343cffb3d95e3d7c9a88876d0570e28f523193d1e046abc29d11"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.effects.ts",
+          "from": 364,
+          "to": 397,
+          "what": "launched target checks",
+          "sha256": "cb4da64ebf1bcdcd84ee8cb5649476f8dd41c73a6ba88262600a49a8fbf6daab"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A4-06",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Alerts show again per showAnnouncementAgain.",
+      "decidedBy": "F",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/announcement.helpers.ts",
+          "from": 106,
+          "to": 123,
+          "what": "showAnnouncementAgain",
+          "sha256": "512615442a4c4fe60379113ddbafebab5a1ab4c7a8ca442cf1ed8af1ecea7cf4"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A4-07",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Goals decide whether the announcement still applies.",
+      "decidedBy": "U",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/announcement.helpers.ts",
+          "from": 126,
+          "to": 157,
+          "what": "goals",
+          "sha256": "80ecbc3825799ffd5e7f0bd983f1592a1c47dd04909d499441a5a4b3b6e0d022"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A4-08",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Dismissed in this session: sessionStorage apty-user-session-data.announcements holds it.",
+      "decidedBy": "P",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/announcement.helpers.ts",
+          "from": 191,
+          "to": 194,
+          "what": "session dismissal",
+          "sha256": "a3fa31c95d22fff7a2d3582605f3a0021147e153068c232ff73b467f50a149e6"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A4-09",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "shouldProcess: cancelled, accepted/alert-again, goals, session dismissal and the rule must say Show.",
+      "decidedBy": "E",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.effects.ts",
+          "from": 234,
+          "to": 250,
+          "what": "shouldProcess",
+          "sha256": "42a702944c10b15118d9960cfc85efc58c26a1731713c3cfddf6498540acd041"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A4-10",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "The announcement's frame must be active.",
+      "decidedBy": "P",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.effects.ts",
+          "from": 228,
+          "to": 231,
+          "what": "frame",
+          "sha256": "edb24a4f7e9abf7ad4556e0860107176e63205bcf8cd255bfe880d5cfa2890b1"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A4-11",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Segments: an alert follows showAlert; others show with no active segment or when listed in an active segment; ignoreSegmentationCheck bypasses.",
+      "decidedBy": "E",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.effects.ts",
+          "from": 116,
+          "to": 141,
+          "what": "segment check, bypass",
+          "sha256": "e913f808d45811b35fab8476bb5a483994eb2a3ca708a5bf5578295cf142216a"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/announcement.helpers.ts",
+          "from": 196,
+          "to": 206,
+          "what": "bypass",
+          "sha256": "d772d8466374a5e01d8cd7c5ba8eabda1560b37374b40e297fd44ad0b2481cdd"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/segments/segments.selectors.ts",
+          "from": 133,
+          "to": 160,
+          "what": "announcement status, showAlert",
+          "sha256": "aa3455d2e614c391d3c01bff40f72812e0642401307d3ba8761bded110f42f73"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A4-12",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Every condition in conditions[] must hold; each is asked by message with a timeout.",
+      "decidedBy": "P",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.effects.ts",
+          "from": 156,
+          "to": 169,
+          "what": "message race with timeout",
+          "sha256": "9b24936581cae79b031913b59a16838e0ef3e194e0a296b2f90a884fb33eeb2b"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.effects.ts",
+          "from": 254,
+          "to": 260,
+          "what": "all must hold",
+          "sha256": "736cf31211fa6b8a7a9342aa33a98b557bcc74fce53dc25c50f73aedea09cca4"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A4-13",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Busy gate: no announcement while a step, knowledge content, another announcement or a success/feedback/onboarding balloon is up; then 1500 ms and segments visible.",
+      "decidedBy": "R",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.effects.ts",
+          "from": 411,
+          "to": 439,
+          "what": "busy gate + delay",
+          "sha256": "7d82983091fe1e961f04c77c16e1edeb34de0fb15950a2573b02e8d44be77a83"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A4-14",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Smart-canvas announcements need their template; CTAs match by button id.",
+      "decidedBy": "F",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.effects.ts",
+          "from": 504,
+          "to": 547,
+          "what": "CTAs by button id",
+          "sha256": "8a486d4edb92448aa64032400fbc3e069ae8f4689d030a6f05a216c5ae80df2a"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.effects.ts",
+          "from": 549,
+          "to": 560,
+          "what": "sorted + templates",
+          "sha256": "b7bc457eaac2eeab3fe222ac1ad66f696b77af4b2afb9d0bb202b69930b0a4d2"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A4-15",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "With publishing, properties[locale] || properties[1]; neither throws when the announcement renders (Apty defect).",
+      "decidedBy": "F",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/publishing.helpers.ts",
+          "from": 102,
+          "to": 105,
+          "what": "properties[locale] || [1]",
+          "sha256": "f83cbac555809a78ef510dbc667551e0d540d1b911e422e87e1d99150bd466a6"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/app/i18n/i18n.effects.ts",
+          "from": 94,
+          "to": 94,
+          "what": "defaultLocaleId = 1",
+          "sha256": "9fa876d0102c251167c9bbb87e087b2e1490114da409279310e64ef9ea46b589"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.tsx",
+          "from": 501,
+          "to": 503,
+          "what": "localeData.CTA read",
+          "sha256": "176ffa94412825ab5321503c3b5d928b0511304d6fc1abe8eca726673ad55017"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "A4-16",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "One at a time: the first passing announcement in priority-then-name order shows.",
+      "decidedBy": "F",
+      "group": "Announcement",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.effects.ts",
+          "from": 196,
+          "to": 217,
+          "what": "first passing breaks",
+          "sha256": "75a30a5a7967a8397fcdde2607f1369c74b0f3d71a77c55323895ae7cb3f0205"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/announcement.helpers.ts",
+          "from": 160,
+          "to": 175,
+          "what": "sort",
+          "sha256": "7315301b918560e7f367cdd265923faf8603714134a8fba6ae0ba7ade4f208d0"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "O4-01",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "An onboarding task shows only with at least one item left after filtering.",
+      "decidedBy": "F",
+      "group": "Onboarding",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/onboarding/onboarding.selector.ts",
+          "from": 28,
+          "to": 32,
+          "what": "items > 0",
+          "sha256": "b8686367a3b73f2f38aabdbd2fb12bc2e6c8639f95296b12daf12484bf960431"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/onboarding/onboarding.selector.ts",
+          "from": 72,
+          "to": 78,
+          "what": "task kept iff items",
+          "sha256": "ddb70b434650f1dac516df56830426d8d5b658d270a4ef94b2685c36493f48f5"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "O4-02",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "With publishing on, the task needs name[locale].",
+      "decidedBy": "F",
+      "group": "Onboarding",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/onboarding/onboarding.selector.ts",
+          "from": 39,
+          "to": 39,
+          "what": "name[locale]",
+          "sha256": "e1e52667cfc240d20e125cceabcf47476289dc45cdfccf87938ce3ae15473d1b"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "O4-03",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Each item: a flow in the active segments' flows, in schedule, with a locale name; a knowledge content in segment, in schedule, with a locale name.",
+      "decidedBy": "F+E",
+      "group": "Onboarding",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/onboarding/onboarding.selector.ts",
+          "from": 43,
+          "to": 68,
+          "what": "item filters",
+          "sha256": "3b0249b71757ee30e415d43e68185d3ce3190bddd66cf80562547f4e764d725f"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "O4-04",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "The task's own segments[] field decides its audience.",
+      "decidedBy": "E",
+      "group": "Onboarding",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/onboarding/onboarding.selector.ts",
+          "from": 87,
+          "to": 100,
+          "what": "task segments",
+          "sha256": "58e34d5e1e97ac2ca2ff6c68388669291886a489179717d5904ae92395e34205"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/segments/segments.selectors.ts",
+          "from": 89,
+          "to": 104,
+          "what": "onboarding ids",
+          "sha256": "9518ac1a715cc2e74fb54ef28f5cd5d9a5e83b40679e0b27edf1d0f49acfb1f0"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "K4-01",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Knowledge content schedule (filterToolSetByDate) applies to the list.",
+      "decidedBy": "F",
+      "group": "Knowledge content",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/tool-list/tool-list.selectors.ts",
+          "from": 66,
+          "to": 67,
+          "what": "filterToolSetByDate",
+          "sha256": "6aad5d8da41811492ac05ab5cc290207b96a638f3aef8d2026ebbf3c11660186"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "K4-02",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Knowledge content audience: with an active segment only its knowledgeContents ids, else every item; an active segment with none lists no knowledge content.",
+      "decidedBy": "E",
+      "group": "Knowledge content",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/segments/segments.selectors.ts",
+          "from": 37,
+          "to": 53,
+          "what": "active segments' CC ids or all",
+          "sha256": "3f60ecb17c3756e6b186cbd63eba4b9ef28314b6ec434507b0788cc6f3fbf49f"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/tool-list/tool-list.selectors.ts",
+          "from": 69,
+          "to": 72,
+          "what": "listed iff in ids",
+          "sha256": "d7d25f85b89ac2f932d34445c5f05fe0640718fb0c8676d41349063a02ab552c"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "K4-03",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "With publishing on, knowledge content needs locales[locale] (no fallback).",
+      "decidedBy": "F",
+      "group": "Knowledge content",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/tool-list/tool-list.selectors.ts",
+          "from": 73,
+          "to": 85,
+          "what": "locales[local]",
+          "sha256": "f37fb36007e5e3c8b8188f5359e362d73798b598d53cdf53ddebd13108ac4b60"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "K4-04",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "hideInWidget or membership in a tag removes knowledge content from the main list; no rule is checked for it.",
+      "decidedBy": "F",
+      "group": "Knowledge content",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/tool-list/tool-list.component.tsx",
+          "from": 113,
+          "to": 126,
+          "what": "getFilteredItems",
+          "sha256": "c79a5d86fec5bac2750d5b66e49dd971df6aa90726d3dedfc352aa48c39370a3"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "K4-05",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A URL knowledge content opens in a new tab.",
+      "decidedBy": "F",
+      "group": "Knowledge content",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/tool-list/custom-content/custom-content.effects.ts",
+          "from": 36,
+          "to": 40,
+          "what": "openInNewTab",
+          "sha256": "00c0ccf2d02e99d1fe6c61037245afb044cd64d3599ddd33b7cc87003e2a9933"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "K4-06",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Favourites need their flag and come from the user file; content aggregation is appended after the sorted list.",
+      "decidedBy": "F+U",
+      "group": "Knowledge content",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/tool-list/tool-list.selectors.ts",
+          "from": 102,
+          "to": 114,
+          "what": "favourites, sort, aggregation",
+          "sha256": "02dabd10fcc288f583e473bce9840d15940201b1046c296ef7bb27b77d941770"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "K4-07",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A KC permalink matches externalUniqueId with no segment check.",
+      "decidedBy": "F",
+      "group": "Knowledge content",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/tool-list/custom-content/custom-content.effects.ts",
+          "from": 59,
+          "to": 82,
+          "what": "permalink by externalUniqueId",
+          "sha256": "2d625b6084ebac15f5fe813886f183563e6dbd4c5da96d785534a111fbf37a38"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "D-11",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "custom-css.css is added once as a sanitized <style> (DOMPurify) and never updated; page CSP may block it.",
+      "decidedBy": "F+P",
+      "group": "Theme",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/services/custom-theme.service.ts",
+          "from": 27,
+          "to": 37,
+          "what": "style tag once",
+          "sha256": "eedc38ba58ddddca134dba4faa9294b887538e2e22c9f022b440b8983dfc8a83"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/common-helpers.ts",
+          "from": 28,
+          "to": 33,
+          "what": "DOMPurify",
+          "sha256": "16d75aff351d7a70fbe7c8921a7bc4464678f48436f7473c0947cc47a4ce0663"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "D-36",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Activities: behind the enhance-activities flag, off when self-hosted; rules and augmentation scripts attach to events; progress in localStorage.",
+      "decidedBy": "F+E",
+      "group": "Activities",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/activities/activities.effects.ts",
+          "from": 110,
+          "to": 130,
+          "what": "flag, self-hosted, start event",
+          "sha256": "75999fa62170c6c85ded11570b88471ec198bc3d11c9e566e3917c3595643b90"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/activities/helpers/activities.helper.ts",
+          "from": 124,
+          "to": 167,
+          "what": "rules, augmentation, rule result",
+          "sha256": "21b53ad010851278e0482282449d59f7964bb5a81fa6a4dca26e0d3ecfd467dd"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "D-40",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Themes v2 come from the CDN file with publishing, else the API.",
+      "decidedBy": "F",
+      "group": "Theme",
+      "status": "verified",
+      "ruleIds": [],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/Technical/themesV2/themes-v2.effects.ts",
+          "from": 94,
+          "to": 100,
+          "what": "CDN or API",
+          "sha256": "cfaaf3773cb7eab2106c5e4172e3bbafddf045df03ba80288306381d330939b0"
         }
       ],
       "note": ""

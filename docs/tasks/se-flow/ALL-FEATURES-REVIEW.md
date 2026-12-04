@@ -38,6 +38,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | Checkpoint 2 | the commit after the E2E matrix | `audit:apty-coverage` checks phases 1 and 2 (`--phase 1,2`); the uncited files under the Phase 2 directories read; the hand-test script (step 6) |
 | FINISH-ALL start | `024eafd` | `FINISH-ALL.md` (the prompt, verbatim) and its index line |
 | Step 0 D-01 | the commit after the start | The 4.x segment-js rows say what `window.var.js` does: a CSP block, a function or a plain value give the segments `{}` (keys and Custom user IDs read nothing); D-01 is a possible reason only where no reply comes (no `window.var.js`, or a non-cloneable result with the inline copy present, inferred) |
+| P3 inventory | the commit after Step 0 | Phase 3 condition list: 59 new conditions (5.x 31, 4.x 28) with hashed citations at the pins, 27 reused, under `phases["3"]`; A5-08, C-22 and K5-11 corrected (step 1, partial: uncited files) |
 
 ## 2. Test output
 
@@ -816,6 +817,70 @@ kept, `segment-js-freeze-4x.test.ts` has 5 failing, `load-4x.test.ts` 1
 and `scripts.test.ts` 1; with the change, 10/10, 17/17 and 30/30
 (browser-runtime diagnosis 1112/1112, agent-core scripts 52/52). E2E
 `segment-js-freeze`: 0 of 2 against the old build, 2/2 with the change.
+
+### Phase 3 step 1: the inventory
+
+Read at the pins (5.x `3f3adba`, 4.x `bbb4cbc`): the 5.x announcement,
+checklist, knowledge-content, popup, reminder, baseline-journey and
+`active-dialog` services under `tool-items/`; `visibility-rules/` (later,
+recurrence, the combined evaluator); `permalink.service.ts`;
+`locale.service.ts` and `locale-fallback.ts`; the announcement,
+checklist, knowledge-content and widget mappers; `cdn.service.ts`'s
+announcement, checklist and knowledge-content paths; the widget tab bar,
+search filter, favourites controller, chat storage, position controller,
+themes and launcher style. 4.x: the announcements effects, selectors,
+helpers and recurrence helpers; onboarding selectors; the tool-list
+selectors and component (knowledge content); custom-content effects;
+segments selectors; locales effects; activities effects and helper;
+themes-v2 effects; the custom-theme service. Every range was printed and
+its first and last lines checked before hashing.
+`check-apty-coverage.mjs --pinned --phase 1,2,3` passes (327
+conditions; the twelve "newer" ranges are the Phase 1 ones verified on
+`a2d73e67` / `3ad61ef9`).
+
+`phases["3"]` lists 86 conditions:
+
+- 5.x, new (31): A5-02…08; C5-04, C5-05; K5-01…06, K5-08…11; G5-13,
+  G5-14; C-11, C-13, C-19 (inferred), C-20, C-21, C-22; C-23 and C-24,
+  recorded with no rule (below).
+- 4.x, new (28): A4-01…16; O4-01…04; K4-01…07; D-11, D-36, D-40.
+- Reused (27): C-1, C-2, C-3 (alias C-12), C-4, C-5, C-8, C-9; W5-72
+  (aliases C5-02, C5-03); P5-01; W5-07 (alias G5-12); W5-19 (the
+  workflow form of K5-04); K5-07; D-14, D-16, D-28, D-29, D-30, D-31,
+  D-32, D-38, D-39, D-41; G4-04 (the 4.x language order the LO4 rows
+  use).
+
+IDs the prompt names but se-flow-coverage did not define are defined
+here: A5-03 (audience), C5-04 (name), K5-02 (name), K5-03 (audience),
+K5-06 (opened by id), K5-09 (favourites), G5-13 (the widget's language
+order), and the split of A4-01…16, O4-01…04 and K4-01…07 one condition
+each (the manifest holds the text).
+
+Re-cited before any rule uses them:
+
+| ID | Finding | Evidence |
+|---|---|---|
+| A5-07 | Line-level now (WP8 had "NOT VERIFIED"): the list is visibility-filtered and sorted by `order` (null last) then name; only `announcements[0]` shows, and none while a checklist success dialog, knowledge content, workflow or announcement is active | `cdn.service.ts:693-714`, `announcement.service.ts:75-80`, `active-dialog.service.ts:23-29`, `announcement.mapper.ts:186@3f3adba` |
+| A5-08 | **Corrected.** "Bypasses every check" overstated: `AN:` skips the visibility rules, but the item comes from the mapped list, so A5-02 still drops it | `permalink.service.ts:120-122`, `announcement.service.ts:91-101`, `cdn.service.ts:924-935@3f3adba` |
+| K5-05 | Verified defect: the permalink builds `KC-<id>` and compares it with `content.id`, which the read schema requires to be a UUID, so it never matches | `permalink.service.ts:116-118`, `cdn.service.ts:888-894`, `knowledge-content.schema.ts:159-171@3f3adba` |
+| C5-05 | se-flow-coverage cites `checklist.mapper.ts:261-298`, past the end of the file at the pin; the ticked set is `:10-15` | `checklist.mapper.ts:10-15@3f3adba` |
+| C-22 | **Corrected.** The widget position is stored per app+env, not per user: the key is scoped by `appId-envId` only | `local-storage.service.ts:84-88,125-128@3f3adba` |
+| K5-11 | **Corrected.** `process-group.json` is in the CDN file list, but the player never asks for it (0 hits for `PROCESS_GROUP` under the player) | `application-environment-files.ts:180@3f3adba` |
+| A4-15 | Located: with publishing on, `properties[locale] \|\| properties[1]`; neither present makes `localeData.CTA` throw when the announcement renders (Apty defect) | `publishing.helpers.ts:102-105`, `i18n.effects.ts:94`, `announcements.tsx:501-503@bbb4cbc` |
+| K4-02 | With an active segment the 4.x list takes only that segment's `knowledgeContents`; an active segment with none lists no knowledge content at all | `segments.selectors.ts:37-53`, `tool-list.selectors.ts:69-72@bbb4cbc` |
+| K4-04 | A 4.x knowledge content in any tag leaves the main list (as D-29 does for flows), and no rule is checked for it | `tool-list.component.tsx:113-126@bbb4cbc` |
+
+C-23 and C-24 have no row: the baseline journey only records analytics
+after 30 minutes of inactivity (`baseline-journey.service.ts:37-60`),
+and analytics never show the user anything (a self-hosted player never
+reports; an invalid event is logged and dropped,
+`analytics.service.ts:97-129@3f3adba`). Content aggregation (K4-06)
+comes from an API call the Agent may not make (A1), so its rows can only
+say it is appended after the sorted list.
+
+**Partial:** the uncited files under the Phase 3 folders (63, listed by
+`check-apty-coverage.mjs --pinned`) are being read; each one that decides
+nothing is recorded here, with its lines, in the next commit.
 
 ## 4. Owner decisions as answered
 
