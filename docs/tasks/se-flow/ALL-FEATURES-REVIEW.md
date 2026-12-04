@@ -21,9 +21,16 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P1c perf | `7a288fd` | KB index build in the panel: median 348 → 225 ms against the 300 ms budget, with identical results (step 1, `perf-budgets`) |
 | P1c layout | `1131796` | E2E `runAxe` finishes CSS transitions instead of waiting on them; `panel-layout` no longer hangs (step 1) |
 | P1c D-08/D-10 | `5dfd894` | D-08: the F4-74 "?" row says a framed step's custom-script condition runs in the top page only; D-10 stays partial, with the reason (step 3) |
-| P1c partials | the commit after D-08/D-10 | The 4.x local-midnight stamp tested with explicit zones; WNV-07 and the MCP bridge's regex worker recorded (step 4) |
+| P1c partials | `4d8f893` | The 4.x local-midnight stamp tested with explicit zones; WNV-07 and the MCP bridge's regex worker recorded (step 4) |
+| P1c drift | the commit after the partials | Drift against the Apty branches' heads: the release branch matches every pin; `development` changes one rule (W5-51), recorded (step 5); 5.x smoke not run (step 6) |
 
 ## 2. Test output
+
+- Full E2E on `1131796` (Q6, perf, layout; `npm run test:e2e`, 180 s per
+  file, the MCP bridge built): **408 tests, 408 pass, 0 fail, 0 cancelled**,
+  48.7 min. The suite grew from 398 since PHASE-1-REVIEW counted it.
+- After D-08 and the midnight stamp: agent-core 1119, browser-runtime
+  3068 passing; E2E `se-flow-4x` 26/26, `replay-source` 4/4.
 
 ## 3. Fail-then-pass proofs
 
@@ -312,6 +319,65 @@ document, a new `offscreen` permission in the manifest; that is a
 permission change for the owner, not made here. The side panel, where
 checks run, is unaffected.
 
+### Phase 1-close step 5: drift against the Apty branches
+
+Which branch releases: both repositories default to `development`.
+apty-dap's `main` was last updated on 2024-11-19 (`4aefc48d`); 5.x
+releases are cut as `rc-*` branches, the newest `rc-5.2.4` (`797f2594`,
+2026-11-30). apty-assist (4.x) has no `main` (only customer `*/main`
+branches) and its `development` is the line the pin `bbb4cbc` is on.
+
+Heads checked (2026-12-04, `git fetch`, read only; the checkouts were not
+moved, each ref was read through a scratch worktree):
+
+| Repository | Ref | Head | Commits since the pin | Result |
+|---|---|---|---|---|
+| apty-dap | `rc-5.2.4` (release) | `797f2594` | 11 since `3f3adba` | ✓ 218 conditions, every hashed range matches |
+| apty-dap | `development` (default) | `54653b9e` | 36 since `3f3adba` | 46 ranges in 28 conditions differ |
+| apty-assist | `development` (default) | `149cfc0` | 1 since `bbb4cbc` | ✓ no cited range changed |
+
+On apty-dap `development`, 40 of the 46 ranges are the same lines moved
+(found by hash at an offset): `cdn.service.ts` +1 (a doc comment on
+`getToolContentRaw`, made public, `ba895da5`), `flow-step.mapper.ts` +1,
+`AiChat.tsx` +2, `workflow-step.schema.ts` ±3, `workflow.schema.ts` +4,
+`rule-evaluation.service.ts` +6, `popup.mapper.ts` −1. The six whose lines
+changed, each re-read:
+
+- C-18, `AttachedStep.tsx:41-44@a2d73e67`: a "Done" label line was added
+  between the focus-lock lines (`21f47bc8`); the lock is still
+  `item.focusLock || !!enableFlowFocusLock`. No change to the row.
+- W5-15, `workflow.schema.ts:30-76`: two optional, nullable mobile fields
+  on a locale row (`successMessageBlocks`, `feedbackMessageBlocks`,
+  `ee5bb67e`). A web file without them parses as before; a present value
+  that is not a block document would drop the item. No change to the row.
+- W5-24, `cdn.service.ts:383-418`: the doc comment and `private` dropped
+  (`ba895da5`); the list path still applies no completion filter. No
+  change.
+- W5-41, `workflow-step.schema.ts:32-68`: `BlockNoteDocumentSchema` moved to
+  a shared module, and floating steps gained `mobileScreenId`, a nullable
+  UUID defaulting to null (`eab0d900`). A web file without it parses as
+  before. No change to the row.
+- **W5-51, `flow-step.mapper.ts:192-203` and `workflow-step.service.ts:88-127`:
+  changed behaviour** (`bc82576a`, APTY-6028, 2026-12-01). A split step's
+  timeout becomes `splitAttemptsOf(waitForSplit) * 1000` and the engine
+  tries `splitAttemptsOf(timeout / 1000)` times: the authored wait, rounded
+  up, at least 5 and at most 60 attempts, 1 s apart
+  (`packages/libs/shared/core/src/types/split-step.ts:8-26@54653b9e`). The
+  row today says the rule is tried 5 times and `waitForSplit` is ignored,
+  which is what `rc-5.2.4` and earlier players do. Not changed here: no
+  released player has it yet, and the release that will is not known.
+  When an `rc-*` branch contains `bc82576a`, W5-51 needs a release-gated
+  branch like WNV-07's (≥ that release: 5 to 60 tries from
+  `waitForSplit`).
+
+The pins are not moved: the release branch matches all of them, and the
+`development` changes above are re-read but not released.
+
+### Phase 1-close step 6: 5.x real-tenant smoke
+
+Not run. The owner has not published synthetic test items on the KB
+tenant (§5 Q3: no tenants yet), and `smoke-real-tenant.mjs` needs them.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -361,6 +427,9 @@ PHASE-1-COMPLETION §5) stand.
 
 ## 8. Not run
 
+- 5.x real-tenant smoke (Phase 1-close step 6): no synthetic test items
+  published yet (owner Q3).
+
 ## 9. Every condition and its rule
 
 Phase 1: PHASE-1-REVIEW §9, updated here as Phase 1-close changes rows.
@@ -378,13 +447,21 @@ Phases 2 and 3 are added as their inventories land.
 | SCR-03/5x | Partial: ✗ (Question 5) | `await` ✗ (verified); a returned Promise a candidate (Q5) |
 | SCR-14/4x | Partial: ✗ (Question 5) | Non-object → `{}` ✗ (verified); a page object a candidate (Q5) |
 
-## Hand-off (2026-12-04, after Q5)
+## Hand-off (2026-12-04, after Phase 1-close)
 
-**Exact next step:** Phase 1-close step 1, Q6: fix the `dapty-check`
-E2E test's follow-up question (symptom wording runs the checks; the
-routing stays), then find and handle the causes of the `perf-budgets`
-and `panel-layout` E2E failures (target 398/398). Then D-08 / D-10,
-WNV-07, the 4.x midnight stamp test, the regex worker from the MCP
-bridge, drift against the Apty default branches, 5.x smoke (not run
-without published test items). Q1, Q2 and Q5 are done; the D-01
-question (§5) is open for the owner.
+**Phase 1-close is done** except what needs the owner: the D-01 question
+(§5), the MCP bridge's regex worker (an `offscreen` permission, §3 step
+4), and W5-51 once a release contains `bc82576a` (§3 step 5). 5.x smoke
+is not run (no test items).
+
+**Exact next step:** Phase 2, step 1: the inventory alone, first commit.
+Build the Phase 2 condition list from se-flow-coverage §4 "Other content
+types" (T5-04…07, V5-04…08, P5-01) and §5 (T4-01…06, L4-01/04/06,
+V4-01…07, R4-01/02), plus T5-01…03, L5-01…06, V5-01…03 where §4 names
+them, AUDIT-CORRECTIONS §D, D-12, D-14, F4-26 and F4-76's launcher part,
+and the SEL-* element rows. Then read the player at the pins (5.x
+`libs/client/tool-items-schema` mappers, `tool-items/{tooltip,launcher,
+validation}`, `element-visibility.service.ts`; 4.x
+`components/**/{tooltips,launchers,validations}` selectors and effects),
+add what the list missed with new IDs and citations, and add them all to
+`coverage-manifest.json` under `phases["2"]`.
