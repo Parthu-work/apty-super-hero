@@ -775,15 +775,16 @@ export async function runAxe(page, { disableRules = [] } = {}) {
     await page.evaluate(axeSource);
   }
   // Contrast is only meaningful once CSS transitions have settled (a
-  // button switching variants animates through intermediate colours).
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
-        .map((a) => a.finished.catch(() => {})),
-    ),
-  );
+  // button switching variants animates through intermediate colours). They
+  // are finished, not awaited: in headless Chrome a theme switch with a
+  // menu open can leave every transition pending for minutes, frames or not.
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      if (animation.effect?.getTiming().iterations !== Infinity) {
+        animation.finish();
+      }
+    }
+  });
   const violations = await page.evaluate(async (disabled) => {
     const result = await window.axe.run(document, {
       resultTypes: ["violations"],

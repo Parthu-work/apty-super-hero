@@ -18,7 +18,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P1c Q2 | `d649b8f` | `screenToken` / `screenTokenFunction` kept beside the redacted JSON for ST5-08 and SEL-14 only; redacted on every path out (owner Q2) |
 | P1c Q5 | `e5e33ca` | Inferred → candidate in one place (agent-core `apty/coverage/inferred.ts`); D-03, D-18, D-22, SCR-03/5x and SCR-14/4x are candidates (owner Q5) |
 | P1c Q6 | `e6aee97` | `dapty-check` E2E: the follow-up asks what the card means, so it reaches the model; the routing is unchanged (owner Q6) |
-| P1c perf | the commit after `e6aee97` | KB index build in the panel: median 348 → 225 ms against the 300 ms budget, with identical results (step 1, `perf-budgets`) |
+| P1c perf | `7a288fd` | KB index build in the panel: median 348 → 225 ms against the 300 ms budget, with identical results (step 1, `perf-budgets`) |
+| P1c layout | the commit after `7a288fd` | E2E `runAxe` finishes CSS transitions instead of waiting on them; `panel-layout` no longer hangs (step 1) |
 
 ## 2. Test output
 
@@ -197,6 +198,27 @@ Fail-then-pass: `perf-budgets` fails on `e6aee97` ("index build 338 ms",
 - Affected: agent-core 1115, browser-runtime 3067; E2E `perf-budgets`
   1/1 (twice), `kb-answer` 4/4, `kb-matches` 6/6, `kb-unknown-setting` 1/1.
 
+### Phase 1-close step 1: the `panel-layout` failure
+
+Cause: not slowness. "The header by keyboard, light and dark" hung until
+whatever limit the run gave it (180 s in the full run, 600 s alone), at
+its second accessibility check, made with the case menu open. Traced
+step by step: switching to the light theme started 197 colour
+transitions that all stayed pending (no start time) for more than 10 s,
+although the page was visible and focused and `requestAnimationFrame`
+fired. `runAxe` (tooling/e2e/harness.mjs) waited on every finite
+animation's `finished` promise before scanning, so it waited with them.
+The dark-theme scan, made the same way, went through.
+
+Fix (test harness only, no product code): `runAxe` calls `finish()` on
+each finite animation instead of waiting for it. The scan still runs on
+the settled colours, which is what the wait was for; the axe rules and
+every assertion are unchanged.
+
+Fail-then-pass: `panel-layout` times out on `7a288fd` (6 of 17 run, file
+timeout at 600 s) and passes 17/17 in 40 s with the fix. `runAxe` is used
+by every E2E file: the full run below covers them.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -220,6 +242,7 @@ PHASE-1-COMPLETION §5) stand.
 | `browser-runtime` `platform-4x.test.ts` ("D-17, D-18…", "D-22…", "shows the Load rows only…") | **Migrated (owner Q5, 2026-12-04, approved):** LD4-D-18 and LD4-D-22 rows are `unknown` and their causes candidates (were `fail` and issues). Added: each is not an issue. The reasons and the other rows are unchanged |
 | `browser-runtime` `scripts-group.test.ts` ("SCR-09/4x: in Extension mode…") | **Migrated (owner Q5):** the Extension-mode segment window-variable row is `unknown` (was `fail`) and its reason reads "probably undefined (inferred from code)" (was "undefined"). Added: its cause is a candidate. The other three rows are unchanged |
 | `tooling/e2e/se-flow-4x.e2e.test.mjs` ("SCR-09/4x…", "D-17, D-18…", "D-22…") | **Migrated (owner Q5):** SCR-09 (D-03), LD4-D-18 and LD4-D-22 are listed only under Possible causes (were issues); the D-03 text says "probably undefined (inferred from code)"; titles say "likely" / "probably". LD4-D-20, LD4-D-26 and the other assertions are unchanged |
+| `tooling/e2e/harness.mjs` `runAxe` (every axe check) | **Harness, no assertion change:** CSS transitions are finished before the scan instead of awaited (they could stay pending for minutes in headless Chrome). The rules, the scanned document and the expected violations (none) are unchanged |
 | `tooling/e2e/dapty-check.e2e.test.mjs` ("answers from the Client's record…") | **Changed (owner Q6, 2026-12-04):** the follow-up question is "What does the DAP-06 cause mean for Retired flow?" (was "Why does Retired flow not open?", symptom wording that runs the checks by design). The assertions are unchanged: the model's answer shows, the request carries the card and "Retired flow", no chat URL or unmasked email |
 | `tooling/e2e/se-flow-5x.e2e.test.mjs` ("ST5-07, ST5-08…"; was "…redaction blanks both screen tokens, so the screen stays ?") | **Migrated (owner Q2, 2026-12-04, approved):** the expected screen row is ✗ `stepScreenConstantOther` with ST5-08 as the cause on the card, in Standard and Off (was "?" `stepScreenToken` and no ST5-08). Added: no token in extension storage. Unchanged: the ST5-07 row, no token on the card or rows, the clean-case checks |
 | `tooling/e2e/se-flow-5x.e2e.test.mjs` ("SCR-07/5x, SCR-15/5x…") | **Migrated (owner Q1, 2026-12-04, approved):** the broken `domConfig` function moved from `screenTokenFunction` to `partialSelectorsFunction`, so the expected text names that field. The loader redacts every key holding "token", so the old case passed only on `<REDACTED>`. Added: a second function holding an email, which Standard redaction cuts, must be a "?" row in the not-checked list, and the email must not show |
