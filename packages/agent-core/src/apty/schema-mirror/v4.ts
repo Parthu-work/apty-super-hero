@@ -72,6 +72,90 @@ function appDataFile(json: unknown): MirrorOutcome {
   };
 }
 
+const idOf = (item: unknown): string | undefined =>
+  isRec(item) && (typeof item.id === "number" || typeof item.id === "string")
+    ? String(item.id)
+    : undefined;
+
+/** Each item the player keeps, or a drop naming why it never shows. */
+function perItem(
+  json: unknown,
+  hidden: (item: unknown) => Fault | undefined,
+): MirrorOutcome {
+  if (!Array.isArray(json)) {
+    return {
+      dropped: [],
+      wholeFileRejected: { field: "(file)", reason: "not a list" },
+    };
+  }
+  const dropped: ItemDrop[] = [];
+  for (const [index, item] of json.entries()) {
+    const found = hidden(item);
+    if (!found) continue;
+    const id = idOf(item);
+    dropped.push({ index, ...(id ? { id } : {}), ...found });
+  }
+  return { dropped };
+}
+
+const NO_HOVER: Fault = {
+  field: "hoverMessage",
+  reason: "empty, so the tooltip's indicator never shows",
+};
+
+/**
+ * `tooltip.json`: a non-list payload throws in the load saga, so no tooltip
+ * loads (`tooltips.effects.ts:92-100`); an empty hoverMessage keeps the
+ * indicator hidden (`tooltips.component.tsx:149-152`).
+ */
+function tooltipsFile(json: unknown): MirrorOutcome {
+  return perItem(json, (item) =>
+    isRec(item) && item.hoverMessage ? undefined : NO_HOVER,
+  );
+}
+
+/** `validation.json`: a non-list payload throws in the load saga, so no validation runs (`validations.effects.ts:307-314`). */
+function validationsFile(json: unknown): MirrorOutcome {
+  return perItem(json, () => undefined);
+}
+
+/**
+ * `launcher.json`: `checkLocaleId` has no fallback (`publishing.helpers.ts:75-85`,
+ * `launchers.selectors.ts:49-54`): no hoverMessage hides the launcher; with
+ * the SE's locale, a text message needs that `localeId` and an object needs
+ * that key. Without the locale only the missing message is decided.
+ */
+function launchersFile(
+  json: unknown,
+  locale: string | undefined,
+): MirrorOutcome {
+  if (!Array.isArray(json)) return { dropped: [] };
+  return perItem(json, (item) => {
+    const message = isRec(item) ? item.hoverMessage : undefined;
+    if (!message) {
+      return {
+        field: "hoverMessage",
+        reason: "empty, so the launcher never shows",
+      };
+    }
+    if (locale === undefined || !isRec(item)) return undefined;
+    if (typeof message === "string") {
+      return String(item.localeId) === locale
+        ? undefined
+        : {
+            field: "localeId",
+            reason: "not this locale, and the launcher has no fallback",
+          };
+    }
+    return isRec(message) && Object.keys(message).includes(locale)
+      ? undefined
+      : {
+          field: `hoverMessage.${locale}`,
+          reason: "missing, and the launcher has no fallback",
+        };
+  });
+}
+
 const STEP_FILE = /^flow-[^/]+\.json$/;
 
 /** What the 4.x player keeps of `file`, or undefined for a file not mirrored. */
@@ -82,6 +166,9 @@ export function mirror4x(
 ): MirrorOutcome | undefined {
   if (file === "flow.json") return flowsFile(json, locale);
   if (file === "app-data.json") return appDataFile(json);
+  if (file === "tooltip.json") return tooltipsFile(json);
+  if (file === "launcher.json") return launchersFile(json, locale);
+  if (file === "validation.json") return validationsFile(json);
   if (STEP_FILE.test(file)) return stepsFile(json);
   return undefined;
 }

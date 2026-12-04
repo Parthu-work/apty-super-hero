@@ -23,7 +23,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P1c D-08/D-10 | `5dfd894` | D-08: the F4-74 "?" row says a framed step's custom-script condition runs in the top page only; D-10 stays partial, with the reason (step 3) |
 | P1c partials | `4d8f893` | The 4.x local-midnight stamp tested with explicit zones; WNV-07 and the MCP bridge's regex worker recorded (step 4) |
 | P1c drift | `9f105ec` | Drift against the Apty branches' heads: the release branch matches every pin; `development` changes one rule (W5-51), recorded (step 5); 5.x smoke not run (step 6) |
-| P2 inventory | the commit after the drift | Phase 2 condition list: 50 new conditions (5.x 28, 4.x 22) with hashed citations at the pins, and 11 Phase 1 conditions reused, under `phases["2"]` (step 1) |
+| P2 inventory | `1a3fc57` | Phase 2 condition list: 50 new conditions (5.x 28, 4.x 22) with hashed citations at the pins, and 11 Phase 1 conditions reused, under `phases["2"]` (step 1) |
+| P2 schema mirrors | the commit after the inventory | Why the player drops a tooltip, launcher, validation, disable group or popup (5.x, from the read schemas), and the 4.x tooltip, validation and launcher faults that change what the player shows (step 2) |
 
 ## 2. Test output
 
@@ -424,6 +425,25 @@ here: T5-03 (audience), L5-01 (audience), L5-04 (launch action), L5-05
 (element), L5-06 (type and action schema), V5-01 (locale), V5-02
 (audience), V5-03 (element).
 
+### Phase 2 step 2: the schema mirrors
+
+The 5.x mirrors follow the schemas the player reads with
+(`contracts/src/dap/{tooltip,launcher,validation,validation-disable-element,popup}`
+response schemas, `application-environment-files.ts:174-198@3f3adba`), not
+the stricter create schemas: a launcher's unknown `type` reads as ICON,
+launcher and validation names take any text, and create-only refinements
+do not apply. Values that fall back (`.catch`) never drop an item and are
+not checked. The 4.x mirrors add only faults whose effect is verified: a
+non-list tooltip or validation file (the load saga throws), a tooltip
+with no hover message, and a launcher `checkLocaleId` fails (no fallback
+locale). A non-list launcher or smart-canvas file is INFERRED and not
+mirrored. Each row is in `docs/development/schema-mirror-parity.md`.
+
+Fail-then-pass: with `v5.ts` and `v4.ts` reverted and the new tests kept,
+`schema-mirror/index.test.ts` has **11 failing** (every new 5.x and 4.x
+case); with the change, **50/50**. browser-runtime 3068/3068 against the
+rebuilt agent-core. E2E: `replay-source`, `se-flow-4x` and `se-flow-5x` **56/56** (0 fail, 0 cancelled).
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -465,6 +485,7 @@ PHASE-1-COMPLETION §5) stand.
 | `tooling/e2e/harness.mjs` `runAxe` (every axe check) | **Harness, no assertion change:** CSS transitions are finished before the scan instead of awaited (they could stay pending for minutes in headless Chrome). The rules, the scanned document and the expected violations (none) are unchanged |
 | `tooling/e2e/dapty-check.e2e.test.mjs` ("answers from the Client's record…") | **Changed (owner Q6, 2026-12-04):** the follow-up question is "What does the DAP-06 cause mean for Retired flow?" (was "Why does Retired flow not open?", symptom wording that runs the checks by design). The assertions are unchanged: the model's answer shows, the request carries the card and "Retired flow", no chat URL or unmasked email |
 | `tooling/e2e/se-flow-5x.e2e.test.mjs` ("ST5-07, ST5-08…"; was "…redaction blanks both screen tokens, so the screen stays ?") | **Migrated (owner Q2, 2026-12-04, approved):** the expected screen row is ✗ `stepScreenConstantOther` with ST5-08 as the cause on the card, in Standard and Off (was "?" `stepScreenToken` and no ST5-08). Added: no token in extension storage. Unchanged: the ST5-07 row, no token on the card or rows, the clean-case checks |
+| `agent-core` `schema-mirror/index.test.ts` ("mirrors no file it has no rule for") | **Changed (prompt Phase 2 step 2):** the unmirrored file is `announcement.json` (was `tooltip.json`, which step 2 mirrors). The assertion (no drops, no rejection) is unchanged; announcements are Phase 3 |
 | `tooling/e2e/se-flow-5x.e2e.test.mjs` ("SCR-07/5x, SCR-15/5x…") | **Migrated (owner Q1, 2026-12-04, approved):** the broken `domConfig` function moved from `screenTokenFunction` to `partialSelectorsFunction`, so the expected text names that field. The loader redacts every key holding "token", so the old case passed only on `<REDACTED>`. Added: a second function holding an email, which Standard redaction cuts, must be a "?" row in the not-checked list, and the email must not show |
 
 ## 7. Partial, and why
@@ -508,27 +529,27 @@ Phases 2 and 3 are added as their inventories land.
 | SCR-03/5x | Partial: ✗ (Question 5) | `await` ✗ (verified); a returned Promise a candidate (Q5) |
 | SCR-14/4x | Partial: ✗ (Question 5) | Non-object → `{}` ✗ (verified); a page object a candidate (Q5) |
 
-Phase 2 (inventory only; rules come with the check groups, step 3): the
-61 conditions of `phases["2"]` (§3, Phase 2 step 1). The 50 new ones
-have no rule yet; the 11 reused keep their Phase 1 rules.
+Phase 2 (rules come with the check groups, step 3): the 61 conditions
+of `phases["2"]` (§3, Phase 2 step 1). The 50 new ones have no rule
+yet; the 11 reused keep their Phase 1 rules. Step 2 names the schema
+drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
+reported there as drops, and get their rule IDs with the check groups.
 
 ## Hand-off (2026-12-04, Phase 2 under way)
 
 **Done:** Phase 1-close (pushed, `9f105ec`); Phase 2 step 1, the
-inventory (§3), committed alone.
+inventory (`1a3fc57`); step 2, the schema mirrors (§3), committed alone.
 
 **Owner items, unchanged:** D-01 (§5), the MCP `offscreen` permission
 (§3 step 4), W5-51 once a release contains `bc82576a` (§3 step 5); 5.x
 smoke not run (no test items).
 
-**Exact next step:** Phase 2, step 2: schema mirrors in agent-core
-`apty/schema-mirror` (`v5.ts`, `v4.ts`, `docs/development/schema-mirror-parity.md`)
-for `tooltip.json`, `launcher.json`, `validation.json`,
-`validation-disable-element.json` (5.x) and the 4.x tooltip, launcher,
-validation and `smart-canvas-templates.json` shapes, from the response
-schemas the inventory cites (`contracts/src/dap/{tooltip,launcher,validation,validation-disable-element}`).
-The read schemas are lenient where the create schemas are strict (a
-launcher's unknown type reads as ICON; create-only refinements do not
-apply on read), so mirror the response schemas only. Then step 3, the
-check groups TP5/LN5/VD5/TP4/LN4/VD4 on `check-group.ts`, each condition
-in §3's table getting a rule ID in the manifest.
+**Exact next step:** Phase 2, step 3: the check groups TP5/LN5/VD5 and
+TP4/LN4/VD4 on browser-runtime `check-group.ts`, with `FAMILY_LAYER`
+entries, en and zh copy, and a rule ID in the manifest for each condition
+of `phases["2"]` (§3, Phase 2 step 1). Validators: required and length
+decided; a tenant regex only in the 50 ms regex worker; a custom script
+"?" unless constant; regex and script syntax (D-12, V5-09) through the
+worker and acorn; disable groups by V5-11/V5-12 (5.x) and V4-09/V4-10
+(4.x). Then step 4, the router (an enabled-symptoms set replacing
+`PHASE1_SYMPTOMS`), intake, the KB-cards gate and the Ask Dapty prefix.

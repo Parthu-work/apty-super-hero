@@ -387,7 +387,292 @@ describe("the other 5.x files", () => {
   });
 
   it("mirrors no file it has no rule for", () => {
-    expect(mirrorFile("5.x", "tooltip.json", [])).toBeUndefined();
+    expect(mirrorFile("5.x", "announcement.json", [])).toBeUndefined();
+  });
+});
+
+const element = (extra: Record<string, unknown> = {}) => ({
+  identificationType: "CSS",
+  pickedSelector: "",
+  cssSelector: "#save",
+  xPath: "",
+  jquerySelector: "",
+  customScript: "",
+  iframesPath: [],
+  shadowRootSelectors: [],
+  elementDefinition: {
+    tagName: "BUTTON",
+    nodeType: 1,
+    rect: { top: 0, left: 0, width: 10, height: 10 },
+  },
+  ...extra,
+});
+
+const tool = (toolType: string, extra: Record<string, unknown> = {}) => ({
+  id: U(20),
+  sourceId: U(21),
+  name: "Save help",
+  themeId: null,
+  toolPosition: "RIGHT",
+  autoPosition: true,
+  distance: 0,
+  position: 0,
+  element: element(),
+  segmentIds: [],
+  tagIds: [],
+  isAiRecommended: false,
+  versionNumber: 1,
+  checkoutVersionId: null,
+  checkoutVersionNumber: null,
+  screenshotConfig: {
+    pixelRatio: 1,
+    screenDimension: { screenWidth: 1280, screenHeight: 800 },
+    elementRect: { top: 0, left: 0, width: 10, height: 10 },
+  },
+  publish: [{ environmentId: U(30), status: "PUBLISHED" }],
+  toolType,
+  applicationId: U(31),
+  visibilityRuleId: null,
+  visibilityRuleAction: null,
+  ...AUDIT,
+  ...extra,
+});
+
+const tooltip = (extra: Record<string, unknown> = {}) =>
+  tool("TOOLTIP", {
+    type: "ICON",
+    locales: [{ locale: "en", contentHTML: "<p>Saves the lead</p>" }],
+    enableAutoPilot: false,
+    autoPilotDelay: null,
+    autoTriggerRuleId: null,
+    autoTriggerFrequency: null,
+    autoTriggerDelay: null,
+    ...extra,
+  });
+
+const launcher = (extra: Record<string, unknown> = {}) =>
+  tool("LAUNCHER", {
+    type: "BUTTON",
+    locales: [{ locale: "en", buttonLabel: "Help" }],
+    launcherAction: {
+      launcherType: "WORKFLOW_STEP",
+      toolId: U(1),
+      stepId: U(10),
+    },
+    knowledgeContentId: null,
+    workflowStepId: null,
+    ...extra,
+  });
+
+const validation = (extra: Record<string, unknown> = {}) =>
+  tool("VALIDATION", {
+    showUntouchedIcon: false,
+    isRequiredValidator: true,
+    locales: [{ locale: "en", requiredValidatorMessage: "Required" }],
+    ...extra,
+  });
+
+const group = (extra: Record<string, unknown> = {}) => ({
+  id: U(40),
+  name: "Submit buttons",
+  elements: [element({ id: U(41) })],
+  ...AUDIT,
+  ...extra,
+});
+
+const dropIn = (file: string, item: unknown) =>
+  mirrorFile("5.x", file, [item])?.dropped[0];
+
+describe("the 5.x Phase 2 mirrors: tooltip, launcher, validation, disable group, popup", () => {
+  it("keeps valid items of each file", () => {
+    expect(dropIn("tooltip.json", tooltip())).toBeUndefined();
+    expect(dropIn("launcher.json", launcher())).toBeUndefined();
+    expect(dropIn("validation.json", validation())).toBeUndefined();
+    expect(dropIn("validation-disable-element.json", group())).toBeUndefined();
+  });
+
+  it("T5-01: drops a tooltip with one blank locale, in every language", () => {
+    const blank = tooltip({
+      locales: [
+        { locale: "en", contentHTML: "<p>Saves the lead</p>" },
+        { locale: "de", contentHTML: "<p><br></p>" },
+      ],
+    });
+    expect(dropIn("tooltip.json", blank)).toMatchObject({
+      index: 0,
+      field: "locales.1.contentHTML",
+      reason: "empty HTML",
+    });
+  });
+
+  it("lets an unknown tooltip type, position or element type pass, as the player falls back", () => {
+    const odd = tooltip({
+      type: "SPARKLE",
+      toolPosition: "NOWHERE",
+      element: element({ identificationType: "TELEPATHY" }),
+    });
+    expect(dropIn("tooltip.json", odd)).toBeUndefined();
+  });
+
+  it("drops a tool whose element, screenshot or publish entry is malformed", () => {
+    expect(
+      dropIn(
+        "tooltip.json",
+        tooltip({ element: element({ iframesPath: "x" }) }),
+      ),
+    ).toMatchObject({ field: "element.iframesPath", reason: "not a list" });
+    expect(
+      dropIn("launcher.json", launcher({ screenshotConfig: null })),
+    ).toMatchObject({ field: "screenshotConfig", reason: "not an object" });
+    expect(
+      dropIn(
+        "validation.json",
+        validation({ publish: [{ status: "PUBLISHED" }] }),
+      ),
+    ).toMatchObject({ field: "publish.0.environmentId", reason: "missing" });
+  });
+
+  it("L5-06: drops a launcher whose action the player cannot read, and lets an unknown type pass", () => {
+    expect(
+      dropIn(
+        "launcher.json",
+        launcher({ launcherAction: { launcherType: "FAX", toolId: U(1) } }),
+      ),
+    ).toMatchObject({
+      field: "launcherAction.launcherType",
+      reason: "not a launcher action the player knows",
+    });
+    expect(
+      dropIn(
+        "launcher.json",
+        launcher({
+          launcherAction: {
+            launcherType: "WORKFLOW_STEP",
+            toolId: U(1),
+            stepId: "",
+          },
+        }),
+      ),
+    ).toMatchObject({ field: "launcherAction.stepId", reason: "blank" });
+    expect(
+      dropIn(
+        "launcher.json",
+        launcher({
+          launcherAction: { launcherType: "CUSTOM_SCRIPT", script: "  " },
+        }),
+      ),
+    ).toMatchObject({ field: "launcherAction.script", reason: "blank" });
+    expect(
+      dropIn(
+        "launcher.json",
+        launcher({ launcherAction: { launcherType: "POPUP", toolId: U(50) } }),
+      ),
+    ).toBeUndefined();
+    expect(
+      dropIn("launcher.json", launcher({ type: "CAROUSEL" })),
+    ).toBeUndefined();
+  });
+
+  it("keeps a launcher with a long name, as the read schema takes any text", () => {
+    expect(
+      dropIn("launcher.json", launcher({ name: "x".repeat(300) })),
+    ).toBeUndefined();
+    expect(
+      dropIn("tooltip.json", tooltip({ name: "x".repeat(300) })),
+    ).toMatchObject({
+      field: "name",
+      reason: "longer than 255 characters",
+    });
+  });
+
+  it("names a tooltip or launcher whose auto-trigger trio does not go together", () => {
+    expect(
+      dropIn(
+        "tooltip.json",
+        tooltip({ autoTriggerRuleId: U(60), autoTriggerDelay: null }),
+      ),
+    ).toMatchObject({ field: "autoTriggerDelay" });
+  });
+
+  it("drops a validation whose required flag is missing or a defaulted field is null", () => {
+    const noRequired = validation();
+    delete (noRequired as Record<string, unknown>).isRequiredValidator;
+    expect(dropIn("validation.json", noRequired)).toMatchObject({
+      field: "isRequiredValidator",
+      reason: "missing",
+    });
+    expect(
+      dropIn("validation.json", validation({ isRegexValidatorEnabled: null })),
+    ).toMatchObject({
+      field: "isRegexValidatorEnabled",
+      reason: "not true or false",
+    });
+    expect(
+      dropIn("validation.json", validation({ minLengthValidator: 2.5 })),
+    ).toMatchObject({
+      field: "minLengthValidator",
+      reason: "not a whole number",
+    });
+    expect(
+      dropIn(
+        "validation.json",
+        validation({ isRequiredValidator: null, locales: undefined }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("drops a validation whose inline disable group has no elements", () => {
+    expect(
+      dropIn(
+        "validation.json",
+        validation({ disableElement: group({ elements: [] }) }),
+      ),
+    ).toMatchObject({
+      field: "disableElement.elements",
+      reason: "empty (at least one element is required)",
+    });
+    expect(
+      dropIn(
+        "validation.json",
+        validation({ disableElementId: U(40), disableElement: null }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("drops a disable group with a blank name or an element without its ID", () => {
+    expect(
+      dropIn("validation-disable-element.json", group({ name: "  " })),
+    ).toMatchObject({
+      field: "name",
+      reason: "blank",
+    });
+    expect(
+      dropIn(
+        "validation-disable-element.json",
+        group({ elements: [element()] }),
+      ),
+    ).toMatchObject({ field: "elements.0.id", reason: "missing" });
+  });
+
+  it("drops a popup without its definition, and keeps one with it", () => {
+    const popup = (extra: Record<string, unknown> = {}) => ({
+      id: U(70),
+      sourceId: U(50),
+      name: "Welcome",
+      definition: { blocks: [] },
+      locales: [{ locale: "en", translations: {} }],
+      isTemplate: false,
+      templateName: null,
+      ...AUDIT,
+      ...extra,
+    });
+    expect(dropIn("popup.json", popup())).toBeUndefined();
+    expect(
+      dropIn("popup.json", popup({ definition: undefined })),
+    ).toMatchObject({
+      field: "definition",
+      reason: "missing",
+    });
   });
 });
 
@@ -423,6 +708,53 @@ describe("the 4.x mirror: only the faults that change what the player does", () 
     expect(mirrorFile("4.x", "flow-7.json", [{ id: 1 }])).toEqual({
       dropped: [],
     });
+  });
+
+  it("rejects a non-list tooltip or validation file, and hides a tooltip with no hover message", () => {
+    expect(mirrorFile("4.x", "tooltip.json", {})?.wholeFileRejected).toEqual({
+      field: "(file)",
+      reason: "not a list",
+    });
+    expect(mirrorFile("4.x", "validation.json", {})?.wholeFileRejected).toEqual(
+      {
+        field: "(file)",
+        reason: "not a list",
+      },
+    );
+    expect(
+      mirrorFile("4.x", "tooltip.json", [
+        { id: 3, hoverMessage: { "1": "Saves the lead" } },
+        { id: 4, hoverMessage: "" },
+      ])?.dropped,
+    ).toEqual([
+      {
+        index: 1,
+        id: "4",
+        field: "hoverMessage",
+        reason: "empty, so the tooltip's indicator never shows",
+      },
+    ]);
+  });
+
+  it("hides a launcher checkLocaleId fails, with no fallback to another locale", () => {
+    const launchers = [
+      { id: 5, hoverMessage: { "1": "Help" } },
+      { id: 6, hoverMessage: { "2": "Hilfe" } },
+      { id: 7, hoverMessage: "Help", localeId: 2 },
+      { id: 8, hoverMessage: null, showButton: true },
+    ];
+    expect(
+      mirrorFile("4.x", "launcher.json", launchers, {
+        locale: "1",
+      })?.dropped.map((d) => [d.id, d.field]),
+    ).toEqual([
+      ["6", "hoverMessage.1"],
+      ["7", "localeId"],
+      ["8", "hoverMessage"],
+    ]);
+    expect(
+      mirrorFile("4.x", "launcher.json", launchers)?.dropped.map((d) => d.id),
+    ).toEqual(["8"]);
   });
 
   it("says app-data.json without customConfig runs on defaults", () => {

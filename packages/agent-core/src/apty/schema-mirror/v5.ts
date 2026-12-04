@@ -370,12 +370,298 @@ function userPreferenceFile(json: unknown): Fault | undefined {
   });
 }
 
+/** `z.number().int()`. */
+const int: Check = (v, f) =>
+  Number.isInteger(v)
+    ? undefined
+    : { field: f, reason: v === undefined ? "missing" : "not a whole number" };
+
+/** `z.string().trim().min(1)`. */
+const nonBlank: Check = (v, f) => {
+  const bad = str(v, f);
+  if (bad) return bad;
+  return (v as string).trim() === ""
+    ? { field: f, reason: "blank" }
+    : undefined;
+};
+
+const literal =
+  (expected: string): Check =>
+  (v, f) =>
+    v === expected
+      ? undefined
+      : { field: f, reason: v === undefined ? "missing" : `not ${expected}` };
+
+/** `EntityAuditSchema.partial()`. */
+const AUDIT_PARTIAL: Record<string, Check> = Object.fromEntries(
+  Object.entries(AUDIT).map(([key, check]) => [key, optional(check)]),
+);
+
+/** `RectSchema` (shared/core/src/types/shapes.ts:3-8). */
+const RECT = object({ top: num, left: num, width: num, height: num });
+
+const optionalTexts = (keys: string[]): Record<string, Check> =>
+  Object.fromEntries(keys.map((key) => [key, optional(str)]));
+
+/**
+ * `CreateElementSchema` (dap/element-identification/element.schema.ts:9-60).
+ * `identificationType` falls back to ELEMENT_PICKER, so any value passes;
+ * the desktop and mobile descriptors' inner shapes are not mirrored.
+ */
+const ELEMENT: Record<string, Check> = {
+  pickedSelector: str,
+  cssSelector: str,
+  xPath: str,
+  jquerySelector: str,
+  customScript: str,
+  iframesPath: listOf(str),
+  shadowRootSelectors: listOf(str),
+  screenToken: optional(nullable(str)),
+  elementDefinition: object({
+    tagName: str,
+    nodeType: num,
+    rect: RECT,
+    ...optionalTexts([
+      "id",
+      "text",
+      "role",
+      "ariaLabel",
+      "title",
+      "elementType",
+      "name",
+      "placeholder",
+      "value",
+      "href",
+      "src",
+      "alt",
+      "type",
+      "labelText",
+    ]),
+    checked: optional(bool),
+  }),
+};
+
+/** A tool's element: `CreateElementSchema.and(EntityIdSchema.partial())`. */
+const toolElement = object({ ...ELEMENT, id: optional(uuid) });
+
+/** `ScreenshotSchema` (dap/common.schema.ts:146-159). */
+const SCREENSHOT = object({
+  pixelRatio: num,
+  screenDimension: object({ screenWidth: num, screenHeight: num }),
+  elementRect: RECT,
+  pathName: optional(nullable(str)),
+});
+
+/** `ToolPublishStatusSchema` (dap/tool/tool.schema.ts:74-85); the status falls back, so any value passes. */
+const PUBLISH = listOf(
+  object({
+    id: optional(nullable(uuid)),
+    environmentId: uuid,
+    versionId: optional(nullable(uuid)),
+    versionNumber: optional(nullable(num)),
+    publishedAt: optional(nullable(date)),
+  }),
+);
+
+/** The version fields every published tool carries. */
+const TOOL_VERSION: Record<string, Check> = {
+  versionNumber: nullable(num),
+  checkoutVersionId: nullable(uuid),
+  checkoutVersionNumber: nullable(num),
+  baseVersionNumber: optional(nullable(num)),
+};
+
+/** The placement fields; `toolPosition` falls back to RIGHT, so any value passes (dap/common.schema.ts:29). */
+const PLACEMENT: Record<string, Check> = {
+  themeId: nullable(uuid),
+  autoPosition: bool,
+  distance: num,
+  position: num,
+};
+
+/** `TooltipResponseSchema` (dap/tooltip/tooltip.schema.ts:35-66,80-98); `type` falls back to ICON. */
+function tooltipItem(item: unknown): Fault | undefined {
+  return (
+    fields(item, {
+      id: uuid,
+      name,
+      ...PLACEMENT,
+      element: toolElement,
+      segmentIds: uuids,
+      processIds: optional(uuids),
+      locales: listOf(
+        object({ contentHTML: html, locale: str, ...AUDIT_PARTIAL }),
+      ),
+      isAiRecommended: bool,
+      enableAutoPilot: bool,
+      autoPilotDelay: nullable(num),
+      tagIds: uuids,
+      sourceId: uuid,
+      ...TOOL_VERSION,
+      screenshotConfig: SCREENSHOT,
+      publish: PUBLISH,
+      toolType: literal("TOOLTIP"),
+      applicationId: uuid,
+      ...AUDIT,
+    }) ??
+    visibilityPair(item as Rec) ??
+    autoTriggerTrio(item as Rec)
+  );
+}
+
+/** A launch target ID: blank reads "Launcher action is required", anything else must be a UUID. */
+const targetId: Check = (v, f) =>
+  v === "" ? { field: f, reason: "blank" } : uuid(v, f);
+
+const CONTENT_LAUNCH = new Set(["URL", "VIDEO", "IMAGE", "DOCUMENT", "POPUP"]);
+
+/** `LauncherActionSchema` (dap/launcher/launcher.schema.ts:43-47; shared/core/src/types/launcher.ts:5-59). */
+const launcherAction: Check = (v, f) => {
+  if (!isRec(v)) {
+    return { field: f, reason: v === undefined ? "missing" : "not an object" };
+  }
+  const type = v.launcherType;
+  if (type === "WORKFLOW_STEP") {
+    return fields(v, { toolId: targetId, stepId: targetId }, f);
+  }
+  if (typeof type === "string" && CONTENT_LAUNCH.has(type)) {
+    return fields(v, { toolId: targetId }, f);
+  }
+  if (type === "CUSTOM_SCRIPT") return fields(v, { script: nonBlank }, f);
+  return {
+    field: `${f}.launcherType`,
+    reason:
+      type === undefined ? "missing" : "not a launcher action the player knows",
+  };
+};
+
+/** `LauncherResponseSchema` (launcher.schema.ts:33-73,140-158); `type` falls back to ICON and `name` is any text. */
+function launcherItem(item: unknown): Fault | undefined {
+  return (
+    fields(item, {
+      id: uuid,
+      name: str,
+      ...PLACEMENT,
+      segmentIds: uuids,
+      element: toolElement,
+      processIds: optional(uuids),
+      locales: listOf(
+        object({
+          contentHTML: optional(str),
+          buttonLabel: optional(str),
+          locale: str,
+          ...AUDIT_PARTIAL,
+        }),
+      ),
+      isAiRecommended: bool,
+      tagIds: uuids,
+      screenshotConfig: SCREENSHOT,
+      launcherAction,
+      knowledgeContentId: nullable(uuid),
+      workflowStepId: nullable(uuid),
+      sourceId: uuid,
+      ...TOOL_VERSION,
+      publish: PUBLISH,
+      toolType: literal("LAUNCHER"),
+      applicationId: uuid,
+      ...AUDIT,
+    }) ??
+    visibilityPair(item as Rec) ??
+    autoTriggerTrio(item as Rec)
+  );
+}
+
+/** A disable group's fields (validation-disable-element.schema.ts:7-13): elements carry their own ID. */
+const DISABLE_GROUP: Record<string, Check> = {
+  name: nonBlank,
+  elements: (v, f) =>
+    Array.isArray(v) && v.length === 0
+      ? { field: f, reason: "empty (at least one element is required)" }
+      : listOf(object({ ...ELEMENT, id: uuid }))(v, f),
+};
+
+/** `ValidationDisableElementResponseSchema` (validation-disable-element.schema.ts:17-19). */
+function disableGroupItem(item: unknown): Fault | undefined {
+  return fields(item, { id: uuid, ...DISABLE_GROUP, ...AUDIT });
+}
+
+const VALIDATOR_LOCALE: Record<string, Check> = {
+  locale: str,
+  requiredValidatorMessage: optional(nullable(str)),
+  lengthValidatorMessage: optional(nullable(str)),
+  regexValidatorMessage: optional(nullable(str)),
+  customScriptValidatorMessage: optional(nullable(str)),
+  ...AUDIT_PARTIAL,
+};
+
+/**
+ * `ValidationResponseSchema` (dap/validation/validation.schema.ts:26-75,177-206).
+ * `displayMode` and `messageTrigger` fall back, so any value passes; a
+ * defaulted field may be absent but not null.
+ */
+function validationItem(item: unknown): Fault | undefined {
+  return (
+    fields(item, {
+      id: uuid,
+      name: str,
+      ...PLACEMENT,
+      showUntouchedIcon: bool,
+      isRequiredValidator: nullable(bool),
+      isLengthValidatorEnabled: optional(bool),
+      maxLengthValidator: optional(nullable(int)),
+      minLengthValidator: optional(nullable(int)),
+      isRegexValidatorEnabled: optional(bool),
+      regexValidator: optional(nullable(str)),
+      isCustomScriptValidatorEnabled: optional(bool),
+      customScriptValidator: optional(nullable(str)),
+      locales: optional(listOf(object(VALIDATOR_LOCALE))),
+      segmentIds: optional(uuids),
+      processIds: optional(uuids),
+      tagIds: optional(uuids),
+      element: toolElement,
+      screenshotConfig: SCREENSHOT,
+      disableElementId: optional(nullable(uuid)),
+      disableElement: optional(
+        nullable(object({ ...DISABLE_GROUP, id: optional(uuid) })),
+      ),
+      isAiRecommended: optional(bool),
+      sourceId: uuid,
+      ...TOOL_VERSION,
+      applicationId: uuid,
+      toolType: literal("VALIDATION"),
+      publish: PUBLISH,
+      ...AUDIT,
+    }) ?? visibilityPair(item as Rec)
+  );
+}
+
+/** `PopupVersionResponseSchema` (dap/popup/popup.schema.ts:18-23,46-58); the definition and translations are not mirrored inside. */
+function popupItem(item: unknown): Fault | undefined {
+  return fields(item, {
+    id: uuid,
+    sourceId: uuid,
+    name,
+    definition: present,
+    locales: listOf(
+      object({ locale: str, translations: present, ...AUDIT_PARTIAL }),
+    ),
+    isTemplate: bool,
+    templateName: nullable(str),
+    ...AUDIT,
+  });
+}
+
 /** Files parsed item by item: an item that fails is dropped, the rest are kept. */
 const PER_ITEM: Record<string, (item: unknown) => Fault | undefined> = {
   "workflow.json": workflowItem,
   "segment.json": segmentItem,
   "rule.json": ruleItem,
   "application-locales.json": applicationLocaleItem,
+  "tooltip.json": tooltipItem,
+  "launcher.json": launcherItem,
+  "validation.json": validationItem,
+  "validation-disable-element.json": disableGroupItem,
+  "popup.json": popupItem,
 };
 
 /** Files parsed whole: any fault and the player uses the empty default. */
