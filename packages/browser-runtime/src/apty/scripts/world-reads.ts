@@ -238,7 +238,7 @@ function scriptRows(
 }
 
 const MISSING_IN_ISOLATED =
-  "In Extension mode the player reads it from its content script's window.top, where the page's own variables are undefined";
+  "In Extension mode the player reads it from its content script's window.top, where the page's own variables are probably undefined (inferred from code)";
 
 /** SCR-09/4x: the segments' variables, each in the world the player reads it from. */
 function segmentRows(evidence: Evidence, seen: WorldReads, mode: Mode): Row[] {
@@ -318,18 +318,20 @@ function segmentRows(evidence: Evidence, seen: WorldReads, mode: Mode): Row[] {
         fix: "Point the condition at a value the page stores as JSON all the way down, or at the plain value, and publish.",
       };
     }
+    const isolatedWindow =
+      world === "isolated" && v.category === "WINDOW_VARIABLE";
     return {
       ...base,
+      // D-03: the player's own content-script read is inferred, so a candidate.
+      ...(isolatedWindow ? { condition: "D-03" } : {}),
       label: `Segment "${v.segment}" reads ${what}, which is not set where the player reads it`,
       status: "fail",
-      reason:
-        world === "isolated" && v.category === "WINDOW_VARIABLE"
-          ? `${MISSING_IN_ISOLATED}, so the condition never sees ${what}.`
-          : `The page has no ${what} now, so the condition never matches here.`,
-      fix:
-        world === "isolated" && v.category === "WINDOW_VARIABLE"
-          ? "Use a segment script (application_customData) or a storage value instead of a window variable in Extension mode, and publish."
-          : "Check the name and when the page sets it, fix the condition in 4.x Studio and publish.",
+      reason: isolatedWindow
+        ? `${MISSING_IN_ISOLATED}, so the condition never sees ${what}.`
+        : `The page has no ${what} now, so the condition never matches here.`,
+      fix: isolatedWindow
+        ? "Use a segment script (application_customData) or a storage value instead of a window variable in Extension mode, and publish."
+        : "Check the name and when the page sets it, fix the condition in 4.x Studio and publish.",
     };
   });
 }

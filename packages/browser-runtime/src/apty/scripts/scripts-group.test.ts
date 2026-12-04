@@ -87,6 +87,45 @@ describe("the Scripts group", () => {
     expect(run("injected")).toEqual(["SCR-OK"]);
   });
 
+  it("SCR-14/4x, SCR-03/5x: only the inferred part is a candidate; the verified part stays an issue (owner Q5)", () => {
+    const segment = (text: string) =>
+      scripts4x.run({
+        evidence: evidence({ name: "segment-js.js", status: "ok", text }),
+        symptoms: ["S-LIST"],
+        page: {
+          mode: "extension",
+          cspAllows: { eval: true, inlineScript: true, inlineStyle: true },
+        },
+        now: 0,
+      } as never);
+    const kinds = (out: ReturnType<typeof segment>, ruleId: string) =>
+      out.causes.filter((c) => c.ruleId === ruleId).map((c) => c.kind);
+    expect(kinds(segment("return document.body"), "SCR-14")).toEqual([
+      "candidate",
+    ]);
+    expect(kinds(segment("return () => 1"), "SCR-14")).toEqual(["issue"]);
+
+    const step = (customScript: string) =>
+      scripts5x.run({
+        evidence: evidence({
+          name: "workflow-w.json",
+          status: "ok",
+          json: [
+            {
+              order: 1,
+              element: { identificationType: "CUSTOM_SCRIPT", customScript },
+            },
+          ],
+        }),
+        symptoms: ["S-STEP"],
+        now: 0,
+      });
+    expect(
+      kinds(step("return fetch('/a').then((r) => r.ok)"), "SCR-03"),
+    ).toEqual(["candidate"]);
+    expect(kinds(step("await x; return 1"), "SCR-03")).toEqual(["issue"]);
+  });
+
   it("SCR-12: fails where the page CSP blocks what the 4.x script type needs, passes where it allows it, and is ? with no CSP", () => {
     const files = evidence(
       { name: "segment-js.js", status: "ok", text: "return { a: 1 }" },
@@ -794,9 +833,10 @@ describe("the Scripts group: Block B-2b world reads (SCR-09)", () => {
         [at("main", "windowVar4x", "crm.region")]: absent,
       },
     });
+    // D-03: the player's content-script read is inferred, so this is a candidate (owner Q5).
     expect(rows).toEqual([
       [
-        "fail",
+        "unknown",
         'Segment "Approvers" reads window variable crm.user.role, which is not set where the player reads it',
       ],
       [
@@ -812,8 +852,11 @@ describe("the Scripts group: Block B-2b world reads (SCR-09)", () => {
     expect(
       out.rows.find((r) => r.label.includes("crm.user.role, which"))?.reason,
     ).toContain(
-      "In Extension mode the player reads it from its content script's window.top, where the page's own variables are undefined",
+      "In Extension mode the player reads it from its content script's window.top, where the page's own variables are probably undefined (inferred from code)",
     );
+    expect(
+      out.causes.find((c) => c.summary.includes("crm.user.role"))?.kind,
+    ).toBe("candidate");
   });
 
   it("SCR-09/4x: in Injected mode the page's world decides, a read that throws fails, and a rule's window variable is ?", () => {

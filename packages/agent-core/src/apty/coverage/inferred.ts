@@ -1,0 +1,50 @@
+/**
+ * The one place an inferred condition becomes a candidate (master prompt
+ * §3: "INFERRED or NOT VERIFIED conditions report as `candidate`, never as
+ * a definite ✗"; owner Q5, 2026-12-04). Both lists mirror the coverage
+ * manifest's `inferred` conditions, which a test keeps in step.
+ */
+
+/** Conditions whose every ✗ rests on an inference: each is a candidate. */
+export const INFERRED_CONDITIONS: ReadonlySet<string> = new Set([
+  "C-8",
+  "C-17",
+  "D-03",
+  "D-18",
+  "D-19",
+  "D-22",
+  "F4-41",
+  "F4-75",
+  "F4-81",
+  "F4-83",
+  "SCR-06/4x",
+  "SCR-08/4x",
+  "SCR-08/5x",
+  "SCR-14/5x",
+  "W5-01",
+  "W5-70",
+  "W5-75",
+  "W5-76",
+]);
+
+/**
+ * Conditions with a verified part and an inferred part under one ID: the
+ * check marks the inferred finding (`inferred: true`), and only that one is
+ * a candidate. SCR-03/5x: a returned Promise's effect; SCR-14/4x: a result
+ * that cannot be cloned for postMessage.
+ */
+export const PARTLY_INFERRED_CONDITIONS: ReadonlySet<string> = new Set([
+  "SCR-03/5x",
+  "SCR-14/4x",
+]);
+
+/** Whether a finding that would be ✗ is reported as a candidate instead. */
+export function isInferredFinding(
+  condition: string | undefined,
+  marked?: boolean,
+): boolean {
+  return (
+    marked === true ||
+    (condition !== undefined && INFERRED_CONDITIONS.has(condition))
+  );
+}

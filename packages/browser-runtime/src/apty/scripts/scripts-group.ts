@@ -48,9 +48,6 @@ const STEP_SYMPTOMS = new Set<SymptomId>(["S-LAUNCH", "S-STEP"]);
 /** application-script.json's scripts, read by their own group. */
 const APPLICATION_SCRIPTS = new Set<ScriptKind>(["augmentation", "load"]);
 
-/** Inferred conditions (coverage manifest): a fail is a candidate, never a decided cause. */
-const INFERRED = new Set(["SCR-06/4x", "SCR-14/5x"]);
-
 function filesOf(evidence: GroupInputBase["evidence"]): InventoryFile[] {
   return Object.values(evidence.files)
     .filter((f) => f.status === "ok" || f.status === "empty")
@@ -71,15 +68,13 @@ function scriptFindings(
     .filter((script) => keep(script.kind))
     .flatMap((script) =>
       scriptVerdicts(script).map((verdict): Finding => {
-        const condition = conditionOf(verdict.ruleId, version);
-        const candidate = verdict.status === "fail" && INFERRED.has(condition);
         return {
           ruleId: verdict.ruleId,
-          condition,
+          condition: conditionOf(verdict.ruleId, version),
           group: "Scripts",
           label: verdict.summary,
-          status: candidate ? "unknown" : verdict.status,
-          ...(candidate ? { candidate: true } : {}),
+          status: verdict.status,
+          ...(verdict.inferred ? { inferred: true } : {}),
           evidence: verdict.evidence,
           ...(verdict.fix ? { fix: verdict.fix, reason: verdict.summary } : {}),
           subject: `${script.id}:${verdict.ruleId}`,

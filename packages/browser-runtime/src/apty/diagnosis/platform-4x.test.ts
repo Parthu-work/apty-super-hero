@@ -45,6 +45,8 @@ const rows = (out: GroupOutput, ruleId: string) =>
 const row = (out: GroupOutput, ruleId: string) => rows(out, ruleId)[0];
 const issues = (out: GroupOutput) =>
   out.causes.filter((c) => c.kind === "issue").map((c) => c.ruleId);
+const candidates = (out: GroupOutput) =>
+  out.causes.filter((c) => c.kind === "candidate").map((c) => c.ruleId);
 const flag = (f: Files, name: string, status: unknown) => {
   f["feature-flag.json"] = {
     ...(f["feature-flag.json"] as Rec),
@@ -73,9 +75,12 @@ describe("Block B-4 4.x platform rows (D-17 … D-27)", () => {
       row(run({ mode: "injected", playerRoot: "none" }), "LD4-D-17"),
     ).toBeUndefined();
 
+    // D-18 is inferred (NOT VERIFIED in Firefox): a candidate, never an issue (owner Q5).
     const firefox = run({ mode: "extension", firefox: true });
-    expect(row(firefox, "LD4-D-18")?.status).toBe("fail");
+    expect(row(firefox, "LD4-D-18")?.status).toBe("unknown");
     expect(row(firefox, "LD4-D-18")?.reason).toMatch(/NOT VERIFIED/);
+    expect(candidates(firefox)).toContain("LD4-D-18");
+    expect(issues(firefox)).not.toContain("LD4-D-18");
     expect(row(run({ mode: "extension" }), "LD4-D-18")).toBeUndefined();
   });
 
@@ -138,8 +143,10 @@ describe("Block B-4 4.x platform rows (D-17 … D-27)", () => {
       playerRoot: "none",
       cspAllows: { inlineScript: false, eval: true },
     });
-    expect(row(blocked, "LD4-D-22")?.status).toBe("fail");
-    expect(issues(blocked)).toContain("LD4-D-22");
+    // D-22 is inferred (the browser's CSP in the loader's frame): a candidate (owner Q5).
+    expect(row(blocked, "LD4-D-22")?.status).toBe("unknown");
+    expect(candidates(blocked)).toContain("LD4-D-22");
+    expect(issues(blocked)).not.toContain("LD4-D-22");
     expect(
       row(
         run({ mode: "injected", cspAllows: { inlineScript: true } }),
@@ -265,7 +272,7 @@ describe("Block B-4 4.x platform rows (D-17 … D-27)", () => {
     };
     expect(row(run(page, undefined, ["S-STEP"]), "LD4-D-22")).toBeUndefined();
     expect(row(run(page, undefined, ["S-LIST"]), "LD4-D-22")?.status).toBe(
-      "fail",
+      "unknown",
     );
   });
 });

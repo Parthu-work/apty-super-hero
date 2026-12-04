@@ -47,6 +47,20 @@ describe("aggregate (WP10)", () => {
     expect([only.status, only.issues.length]).toEqual(["candidates", 0]);
   });
 
+  it("lists an issue on an inferred condition as a possible cause, whichever group sent it (owner Q5)", () => {
+    const result = aggregate({
+      version: "4.x",
+      symptoms: ["S-LIST"],
+      rows: [],
+      causes: [
+        cause({ ruleId: "LD4-D-22", condition: "D-22" }),
+        cause({ ruleId: "SCR-09", condition: "SCR-09/4x", subject: "2" }),
+      ],
+    });
+    expect(result.issues.map((c) => c.ruleId)).toEqual(["SCR-09"]);
+    expect(result.candidates.map((c) => c.ruleId)).toEqual(["LD4-D-22"]);
+  });
+
   it("orders causes by gate, scripts that block right after load, and dedupes by rule and subject", () => {
     const result = aggregate({
       version: "4.x",

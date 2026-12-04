@@ -15,7 +15,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 |---|---|---|
 | Start | `2e351b7` | `ALL-FEATURES.md` (the prompt, verbatim) and this review |
 | P1c Q1 | `8f0db93` | SCR-15 / SCR-02: a script the redaction cut is "?", never a parse fault (owner Q1) |
-| P1c Q2 | the commit after `8f0db93` | `screenToken` / `screenTokenFunction` kept beside the redacted JSON for ST5-08 and SEL-14 only; redacted on every path out (owner Q2) |
+| P1c Q2 | `d649b8f` | `screenToken` / `screenTokenFunction` kept beside the redacted JSON for ST5-08 and SEL-14 only; redacted on every path out (owner Q2) |
+| P1c Q5 | the commit after `d649b8f` | Inferred → candidate in one place (agent-core `apty/coverage/inferred.ts`); D-03, D-18, D-22, SCR-03/5x and SCR-14/4x are candidates (owner Q5) |
 
 ## 2. Test output
 
@@ -98,6 +99,49 @@ extension storage, and that no model request was made.
   se-flow-4x 26/26, scripts-static 1/1, ask-dapty 9/9, visibility-check
   17/17.
 
+### Phase 1-close Q5: inferred conditions are candidates, in one place
+
+PHASE-1-REVIEW §9 found five conditions whose inferred part was reported
+as ✗: D-03 (SCR-09/4x), D-18, D-22, SCR-03/5x and SCR-14/4x. The rule
+had lived in the scripts group alone (`INFERRED`, two conditions).
+
+- agent-core `apty/coverage/inferred.ts` holds the rule:
+  `INFERRED_CONDITIONS` (every ✗ of the condition is a candidate) and
+  `PARTLY_INFERRED_CONDITIONS` (SCR-03/5x, SCR-14/4x: only the finding the
+  check marks `inferred` is). `isInferredFinding` is the one test. A unit
+  test keeps both lists equal to the coverage manifest's `inferred`
+  conditions (20), so a new inferred condition cannot be missed.
+- Applied where every group's findings become rows and causes
+  (`check-group.ts` `collect`: an inferred ✗ becomes a "?" row under
+  Possible causes), and in `aggregate` for any cause that carries an
+  inferred condition, whichever group sent it. The scripts group's own
+  `INFERRED` set is gone.
+- D-03: the Extension-mode segment window variable that is not set where
+  the player reads it now carries condition `D-03` (the rest of SCR-09/4x
+  stays verified), and its reason says the page's variables are
+  "probably undefined (inferred from code)", as the manifest does.
+- D-18 (NOT VERIFIED in Firefox) and D-22 (the browser's CSP in the
+  loader's frame): whole conditions, so candidates. Their labels already
+  state only what was read.
+- SCR-03/5x: `await` failing to parse in a sync script stays ✗ (the sync
+  wrapper is verified, `sval-interpreter.ts:26-37@3f3adba`); a returned
+  Promise is marked inferred. SCR-03/4x is verified and unchanged.
+- SCR-14/4x: a non-object result becomes `{}` (`window.var.js:89-92@bbb4cbc`,
+  verified), so a returned function or plain value stays ✗; the function's
+  text now says the player replaces it with an empty object (it said "no
+  reply", the inferred outcome). A page object (not cloneable, no reply)
+  is marked inferred and says "likely".
+
+Fail-then-pass: with the old sources (tests kept), agent-core
+`inferred.test.ts` (no module), aggregate "lists an issue on an inferred
+condition…" and scripts "marks only the inferred part…" fail;
+browser-runtime platform-4x (3) and scripts-group (2) fail; se-flow-4x
+"SCR-09/4x…D-03", "D-17, D-18…" and "D-22…" fail on a build of the old
+sources. With the new sources all pass.
+
+- Affected: agent-core 1113, browser-runtime 3067; E2E se-flow-4x 26/26,
+  se-flow-5x 26/26, scripts-static 1/1, segment-js-freeze 2/2.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -106,14 +150,28 @@ PHASE-1-COMPLETION §5) stand.
 
 ## 5. Facts found changed
 
+- D-01 / SCR-13/4x (`segment-js-freeze-4x.ts` `segmentJsResultProblem`):
+  the freeze is confirmed when segment-js returns a function or a plain
+  value, as "cannot be sent to the player". The manifest's verified part
+  of SCR-14/4x says a non-object result becomes `{}`
+  (`window.var.js:89-92@bbb4cbc`), so a reply does come and the resolver
+  does not wait on it. Not changed: D-01 is not one of the Q5 rows, and
+  dropping those two cases changes asserted statuses (owner question).
+
 ## 6. Test changes
 
 | File | Change |
 |---|---|
+| `browser-runtime` `platform-4x.test.ts` ("D-17, D-18…", "D-22…", "shows the Load rows only…") | **Migrated (owner Q5, 2026-12-04, approved):** LD4-D-18 and LD4-D-22 rows are `unknown` and their causes candidates (were `fail` and issues). Added: each is not an issue. The reasons and the other rows are unchanged |
+| `browser-runtime` `scripts-group.test.ts` ("SCR-09/4x: in Extension mode…") | **Migrated (owner Q5):** the Extension-mode segment window-variable row is `unknown` (was `fail`) and its reason reads "probably undefined (inferred from code)" (was "undefined"). Added: its cause is a candidate. The other three rows are unchanged |
+| `tooling/e2e/se-flow-4x.e2e.test.mjs` ("SCR-09/4x…", "D-17, D-18…", "D-22…") | **Migrated (owner Q5):** SCR-09 (D-03), LD4-D-18 and LD4-D-22 are listed only under Possible causes (were issues); the D-03 text says "probably undefined (inferred from code)"; titles say "likely" / "probably". LD4-D-20, LD4-D-26 and the other assertions are unchanged |
 | `tooling/e2e/se-flow-5x.e2e.test.mjs` ("ST5-07, ST5-08…"; was "…redaction blanks both screen tokens, so the screen stays ?") | **Migrated (owner Q2, 2026-12-04, approved):** the expected screen row is ✗ `stepScreenConstantOther` with ST5-08 as the cause on the card, in Standard and Off (was "?" `stepScreenToken` and no ST5-08). Added: no token in extension storage. Unchanged: the ST5-07 row, no token on the card or rows, the clean-case checks |
 | `tooling/e2e/se-flow-5x.e2e.test.mjs` ("SCR-07/5x, SCR-15/5x…") | **Migrated (owner Q1, 2026-12-04, approved):** the broken `domConfig` function moved from `screenTokenFunction` to `partialSelectorsFunction`, so the expected text names that field. The loader redacts every key holding "token", so the old case passed only on `<REDACTED>`. Added: a second function holding an email, which Standard redaction cuts, must be a "?" row in the not-checked list, and the email must not show |
 
 ## 7. Partial, and why
+
+- PHASE-1-REVIEW §7 Block E (§9): the five conditions whose inferred
+  part was ✗ (D-03, D-18, D-22, SCR-03/5x, SCR-14/4x): **closed** by Q5.
 
 - PHASE-1-REVIEW §7 Block C (ST5-08 / SEL-14 not reached in the browser,
   W5-43 partial): **closed** by Q2 for the Client, CDN, replay and HAR
@@ -132,12 +190,19 @@ Phases 2 and 3 are added as their inventories land.
 |---|---|---|
 | W5-43 (ST5-07, ST5-08) | Partial: ST5-08 not reached in the browser | ST5-07 ✓; ST5-08 decided in the browser for a constant token function (Q2) |
 | SEL-14 (screen gate) | "?" in the browser | Decided for a constant token function (Q2) |
+| D-03 | Partial: ✗ (Question 5) | Candidate (Q5) |
+| D-18 | Partial: ✗ (Question 5) | Candidate (Q5) |
+| D-22 | Partial: ✗ (Question 5) | Candidate; allowed ✓, unread "?" (Q5) |
+| SCR-03/5x | Partial: ✗ (Question 5) | `await` ✗ (verified); a returned Promise a candidate (Q5) |
+| SCR-14/4x | Partial: ✗ (Question 5) | Non-object → `{}` ✗ (verified); a page object a candidate (Q5) |
 
-## Hand-off (2026-12-04, after Q2)
+## Hand-off (2026-12-04, after Q5)
 
-**Exact next step:** Phase 1-close step 1, Q5: the five inferred rows
-(D-03 / SCR-09/4x, D-18, D-22, SCR-03/5x, SCR-14/4x) report as
-candidates, with the "inferred → candidate" rule in one place (today
-`scripts-group.ts` `INFERRED`). Then Q6 (the `dapty-check` test's
-follow-up question) and the `perf-budgets` / `panel-layout` E2E causes.
-Q1 and Q2 are done.
+**Exact next step:** Phase 1-close step 1, Q6: fix the `dapty-check`
+E2E test's follow-up question (symptom wording runs the checks; the
+routing stays), then find and handle the causes of the `perf-budgets`
+and `panel-layout` E2E failures (target 398/398). Then D-08 / D-10,
+WNV-07, the 4.x midnight stamp test, the regex worker from the MCP
+bridge, drift against the Apty default branches, 5.x smoke (not run
+without published test items). Q1, Q2 and Q5 are done; the D-01
+question (§5) is open for the owner.

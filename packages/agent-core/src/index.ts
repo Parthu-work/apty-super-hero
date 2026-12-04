@@ -27,6 +27,11 @@ export {
   type AptyVersion,
   httpFailure,
 } from "./apty/content-source.js";
+export {
+  INFERRED_CONDITIONS,
+  isInferredFinding,
+  PARTLY_INFERRED_CONDITIONS,
+} from "./apty/coverage/inferred.js";
 export type {
   Intake,
   IntakeField,

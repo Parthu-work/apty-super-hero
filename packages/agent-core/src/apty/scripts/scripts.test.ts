@@ -443,6 +443,57 @@ describe("scriptVerdicts", () => {
     expect(ids({ source: "document.title" })).toEqual(["SCR-04"]);
   });
 
+  it("marks only the inferred part of SCR-03/5x and SCR-14/4x (owner Q5)", () => {
+    const sync5x = {
+      wrapper: "sync-5x" as const,
+      sync: true,
+      result: "element" as const,
+    };
+    expect(
+      scriptVerdicts(entry({ ...sync5x, source: "await x; return 1" }))[0],
+    ).not.toHaveProperty("inferred");
+    expect(
+      scriptVerdicts(
+        entry({ ...sync5x, source: "return fetch('/a').then(r => r.ok)" }),
+      )[0],
+    ).toMatchObject({ ruleId: "SCR-03", inferred: true });
+    expect(
+      scriptVerdicts(
+        entry({
+          version: "4.x",
+          wrapper: "sval-4x",
+          sync: true,
+          aptyAbsent: false,
+          isolated: false,
+          source: "return fetch('/a').then(r => r.ok)",
+        }),
+      )[0],
+    ).not.toHaveProperty("inferred");
+
+    const segment = {
+      version: "4.x" as const,
+      kind: "segment" as const,
+      wrapper: "native-function" as const,
+      sync: true,
+      result: "object" as const,
+      aptyAbsent: false,
+      isolated: false,
+      sentToPlayer: true,
+    };
+    const [dom] = scriptVerdicts(
+      entry({ ...segment, source: "return document.body" }),
+    );
+    expect(dom).toMatchObject({ ruleId: "SCR-14", inferred: true });
+    expect(dom?.summary).toMatch(/likely cannot be sent/);
+    const [fn] = scriptVerdicts(
+      entry({ ...segment, source: "return () => 1" }),
+    );
+    expect(fn).not.toHaveProperty("inferred");
+    expect(fn?.summary).toMatch(
+      /returns a function, which the player replaces with an empty object, so no segment data arrives/,
+    );
+  });
+
   it("SCR-05 apty in a rule script, SCR-06 a page global from the isolated world", () => {
     expect(ids({ source: "return apty.getWindowVar('x')" })).toEqual([
       "SCR-05",

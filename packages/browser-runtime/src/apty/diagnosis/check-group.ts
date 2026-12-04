@@ -5,13 +5,14 @@
  * files the case already fetched and the facts read from the page; it never
  * fetches anything itself, so the case run can fetch the union once.
  */
-import type {
-  AptyVersion,
-  CheckGroup,
-  ChecklistRow,
-  RowSource,
-  RowStatus,
-  SymptomId,
+import {
+  type AptyVersion,
+  type CheckGroup,
+  type ChecklistRow,
+  isInferredFinding,
+  type RowSource,
+  type RowStatus,
+  type SymptomId,
 } from "@apty/agent-core";
 import type { ClientEvidence, RuleId } from "./types.js";
 
@@ -70,6 +71,8 @@ export interface Finding {
   status: RowStatus;
   /** An unknown row whose rule is inferred or decided on the page: listed under "Possible causes". */
   candidate?: boolean;
+  /** This ✗ is the inferred part of a partly inferred condition (agent-core `apty/coverage/inferred.ts`). */
+  inferred?: boolean;
   source?: RowSource;
   evidence?: string[];
   reason?: string;
@@ -84,7 +87,13 @@ export function collect(
 ): GroupOutput {
   const rows: ChecklistRow[] = [];
   const causes: GroupCause[] = [];
-  for (const f of findings) {
+  for (const finding of findings) {
+    // An inferred ✗ is a candidate, never an issue (owner Q5).
+    const f =
+      finding.status === "fail" &&
+      isInferredFinding(finding.condition, finding.inferred)
+        ? { ...finding, status: "unknown" as const, candidate: true }
+        : finding;
     rows.push({
       id: `${version}:${f.ruleId}:${f.subject ?? ""}`,
       group: f.group,

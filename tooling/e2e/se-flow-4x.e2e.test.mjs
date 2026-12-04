@@ -27,6 +27,12 @@ import {
   startContentHost,
 } from "./se-flow-kit.mjs";
 
+/** Each listing of the rule in the result is under "Possible causes" (run.issues holds both lists). */
+const onlyCandidate = (run, ruleId) =>
+  run.candidates.includes(ruleId) &&
+  run.issues.filter((id) => id === ruleId).length ===
+    run.candidates.filter((id) => id === ruleId).length;
+
 const FIXTURES = join(
   ROOT,
   "packages/browser-runtime/src/apty/diagnosis/fixtures/content-4x",
@@ -630,7 +636,7 @@ describe("SE flow WP15, 4.x: Block B-2b in the browser", () => {
 });
 
 describe("SE flow WP15, 4.x: Block B-2b world reads in the browser", () => {
-  it("SCR-09/4x: in Extension mode a segment's window variable is read from the player's isolated world; a DOM value there is set, a page global is not", async () => {
+  it("SCR-09/4x: in Extension mode a segment's window variable is read from the player's isolated world; a DOM value there is set, a page global probably is not (D-03, a candidate)", async () => {
     const segments = JSON.parse(fixture("segments.json"));
     segments[0].conditions[0].push(
       {
@@ -655,10 +661,12 @@ describe("SE flow WP15, 4.x: Block B-2b world reads in the browser", () => {
         title: "Why “Create a lead” may not open",
       });
       clean(run);
-      assert.ok(run.issues.includes("SCR-09"), run.issues.join(" "));
+      // D-03 is inferred: a possible cause, never under Issues found (owner Q5).
+      assert.ok(run.candidates.includes("SCR-09"), run.candidates.join(" "));
+      assert.ok(onlyCandidate(run, "SCR-09"), run.issues.join(" "));
       assert.match(
         run.text,
-        /In Extension mode the player reads it from its content script's window\.top, where the page's own variables are undefined, so the condition never sees window variable crmRoleZq8\./,
+        /In Extension mode the player reads it from its content script's window\.top, where the page's own variables are probably undefined \(inferred from code\), so the condition never sees window variable crmRoleZq8\./,
       );
       assert.match(
         run.rowsSeen.join("\n"),
@@ -720,7 +728,7 @@ describe("SE flow WP15, 4.x: Block B-4 platform rows in the browser", () => {
     title: "Why “Create a lead” may not be visible",
   };
 
-  it("D-17, D-18, D-19, D-20, D-21, D-26: in Extension mode, OneX is not readable, Firefox starts no player, a self-hosted host outside *.apty.io needs CORS and a 401 is read as content", async () => {
+  it("D-17, D-18, D-19, D-20, D-21, D-26: in Extension mode, OneX is not readable, Firefox likely starts no player, a self-hosted host outside *.apty.io needs CORS and a 401 is read as content", async () => {
     const flags = JSON.parse(fixture("feature-flag.json"));
     flags.selfHosted = { key: "SelfHosted", status: true };
     content.overrides.set(`${tenant}/feature-flag.json`, JSON.stringify(flags));
@@ -749,10 +757,14 @@ describe("SE flow WP15, 4.x: Block B-4 platform rows in the browser", () => {
           return page;
         },
       });
-      for (const id of ["LD4-D-18", "LD4-D-20", "LD4-D-26"]) {
+      for (const id of ["LD4-D-20", "LD4-D-26"]) {
         assert.ok(run.issues.includes(id), `${id}: ${run.issues.join(" ")}`);
       }
-      assert.ok(run.candidates.includes("LD4-P4-04"), run.candidates.join(" "));
+      // D-18 is NOT VERIFIED in Firefox: a possible cause (owner Q5).
+      for (const id of ["LD4-P4-04", "LD4-D-18"]) {
+        assert.ok(run.candidates.includes(id), `${id}: ${run.candidates}`);
+      }
+      assert.ok(onlyCandidate(run, "LD4-D-18"), run.issues.join(" "));
       assert.match(
         run.text,
         /This environment's content comes from content\.example\.org, so every content file needs CORS headers/,
@@ -836,14 +848,16 @@ describe("SE flow WP15, 4.x: Block B-4 platform rows in the browser", () => {
     }
   });
 
-  it("D-22: a page CSP with no inline scripts stops the injected loader", async () => {
+  it("D-22: a page CSP with no inline scripts likely stops the injected loader, a possible cause", async () => {
     injectedApp();
     try {
       const run = await runCase(harness(), {
         ...LIST,
         open: injectedOn("/inj/csp.html"),
       });
-      assert.ok(run.issues.includes("LD4-D-22"), run.issues.join(" "));
+      // D-22 is inferred (the browser's CSP in the loader's frame): owner Q5.
+      assert.ok(run.candidates.includes("LD4-D-22"), run.candidates.join(" "));
+      assert.ok(onlyCandidate(run, "LD4-D-22"), run.issues.join(" "));
       assert.match(
         run.text,
         /This page's Content-Security-Policy allows no inline script, so the frame gets no player/,

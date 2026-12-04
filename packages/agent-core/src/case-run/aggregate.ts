@@ -4,6 +4,7 @@
  * Pure: the orchestrator in browser-runtime runs the groups.
  */
 import type { AptyVersion } from "../apty/content-source.js";
+import { isInferredFinding } from "../apty/coverage/inferred.js";
 import {
   RULE_REGISTRY,
   type RuleRegistry,
@@ -88,7 +89,7 @@ export interface AggregateInput {
   /** Set when the files the checks need could not be read at all. */
   noData?: string;
   previous?: readonly ChecklistRow[];
-  /** WP13: a rule demoted to candidate is never an issue. */
+  /** WP13: a rule demoted to candidate is never an issue, nor is an inferred condition (owner Q5). */
   registry?: RuleRegistry;
 }
 
@@ -97,7 +98,8 @@ export function aggregate(input: AggregateInput): CaseRunResult {
   const causes = dedupe(
     input.causes.map((cause) =>
       cause.kind === "issue" &&
-      ruleStatus(cause.ruleId, registry) === "candidate"
+      (ruleStatus(cause.ruleId, registry) === "candidate" ||
+        isInferredFinding(cause.condition))
         ? { ...cause, kind: "candidate" as const }
         : cause,
     ),

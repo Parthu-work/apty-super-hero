@@ -36,6 +36,8 @@ export interface ScriptVerdict {
   summary: string;
   fix?: string;
   evidence: string[];
+  /** The ✗ rests on an inference (SCR-03/5x, SCR-14/4x): a candidate, never an issue. */
+  inferred?: true;
 }
 
 const ERROR_PAGE =
@@ -175,18 +177,20 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
   const facts = staticFacts(parsed.body);
   const out: ScriptVerdict[] = [];
   if (entry.sync && (facts.awaits || facts.returnKinds.includes("promise"))) {
+    const promise = fail(
+      "SCR-03",
+      entry.kind === "segment"
+        ? "the script returns a Promise, so the player gets no reply."
+        : entry.result === "boolean"
+          ? "the script returns a Promise, which the player reads as always true."
+          : entry.result === "element"
+            ? "the script returns a Promise, not an element, so the element is never found."
+            : "the script is async, but the player does not wait for it.",
+      "Return the result directly, without async, await or .then.",
+    );
+    // 5.x: what a returned Promise does is read from code, not verified (SCR-03/5x).
     out.push(
-      fail(
-        "SCR-03",
-        entry.kind === "segment"
-          ? "the script returns a Promise, so the player gets no reply."
-          : entry.result === "boolean"
-            ? "the script returns a Promise, which the player reads as always true."
-            : entry.result === "element"
-              ? "the script returns a Promise, not an element, so the element is never found."
-              : "the script is async, but the player does not wait for it.",
-        "Return the result directly, without async, await or .then.",
-      ),
+      entry.version === "5.x" ? { ...promise, inferred: true } : promise,
     );
   }
   if (entry.result && !facts.returnsValue) {
@@ -239,17 +243,17 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
         k === "function" || k === "dom" || k === "primitive" || k === "null",
     );
     if (bad) {
-      out.push(
-        fail(
-          "SCR-14",
-          bad === "function"
-            ? "the script returns a function, which cannot be sent to the player, so it gets no reply."
-            : bad === "dom"
-              ? "the script returns a page object, which cannot be sent to the player, so it gets no reply."
-              : "the script returns a plain value, not an object of segment data.",
-          "Return a plain object of segment data, such as { role: 'sales' }.",
-        ),
+      const verdict = fail(
+        "SCR-14",
+        bad === "function"
+          ? "the script returns a function, which the player replaces with an empty object, so no segment data arrives."
+          : bad === "dom"
+            ? "the script returns a page object, which likely cannot be sent to the player, so it gets no reply."
+            : "the script returns a plain value, not an object of segment data.",
+        "Return a plain object of segment data, such as { role: 'sales' }.",
       );
+      // A non-object becoming {} is verified; a non-cloneable result giving no reply is inferred (SCR-14/4x).
+      out.push(bad === "dom" ? { ...verdict, inferred: true } : verdict);
     }
   }
   if (entry.mergedAsRecord) {
