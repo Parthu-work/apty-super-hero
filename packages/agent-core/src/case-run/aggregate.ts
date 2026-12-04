@@ -4,6 +4,11 @@
  * Pure: the orchestrator in browser-runtime runs the groups.
  */
 import type { AptyVersion } from "../apty/content-source.js";
+import {
+  RULE_REGISTRY,
+  type RuleRegistry,
+  ruleStatus,
+} from "../apty/coverage/registry.js";
 import type { CheckGroup, SymptomId } from "../apty/coverage/symptoms.js";
 import { GROUP_ORDER } from "../apty/coverage/symptoms.js";
 import type { ChecklistRow } from "./rows.js";
@@ -83,10 +88,20 @@ export interface AggregateInput {
   /** Set when the files the checks need could not be read at all. */
   noData?: string;
   previous?: readonly ChecklistRow[];
+  /** WP13: a rule demoted to candidate is never an issue. */
+  registry?: RuleRegistry;
 }
 
 export function aggregate(input: AggregateInput): CaseRunResult {
-  const causes = dedupe(input.causes);
+  const registry = input.registry ?? RULE_REGISTRY;
+  const causes = dedupe(
+    input.causes.map((cause) =>
+      cause.kind === "issue" &&
+      ruleStatus(cause.ruleId, registry) === "candidate"
+        ? { ...cause, kind: "candidate" as const }
+        : cause,
+    ),
+  );
   const issues = causes.filter((c) => c.kind === "issue");
   const candidates = causes.filter((c) => c.kind === "candidate");
   const notChecked = input.rows

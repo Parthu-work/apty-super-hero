@@ -5,6 +5,7 @@
  * browser runtime. A record holds ids, numbers, codes and the SE's own
  * Strict-redacted symptom: never KB card text, file bodies or screenshots.
  */
+import type { RulePrecision } from "../apty/coverage/registry.js";
 import type { TurnDecision } from "../kb/decision.js";
 
 export type CaseOutcome =
@@ -28,6 +29,8 @@ export interface CaseCheck {
   at: string;
   status: string;
   ruleIds: string[];
+  /** The symptoms the case's checks ran for (`S-LIST`, …), for resolution per symptom (WP13). */
+  symptoms?: string[];
 }
 
 export interface CaseFinding {
@@ -38,6 +41,8 @@ export interface CaseFinding {
   confidence?: string;
   /** "from code, not runtime-verified" or "NOT VERIFIED". */
   verification?: string;
+  /** WP13: the SE's mark on this finding, from "Was this right?" on its issue. */
+  seMark?: "correct" | "wrong";
 }
 
 /** KB cards shown in the case: ids and layers, with the pack's version and sha256 prefix. */
@@ -68,6 +73,8 @@ export interface CaseRecord {
   kbShown: CaseKbShown[];
   decisions: Array<TurnDecision & { at: string }>;
   outcome: CaseOutcome;
+  /** WP13: the SE's mark on each issue, by rule. */
+  issueMarks?: CaseIssueMark[];
   /** L3: whether the finding was right, and which card was, when the SE said so. */
   findingRight?: "yes" | "partly" | "no";
   rightCardId?: string;
@@ -227,6 +234,102 @@ export function markFinding(
   now: Date,
 ): CaseRecord {
   return { ...record, findingRight, updatedAt: now.toISOString() };
+}
+
+/** WP13: the SE's mark on one issue. Rule IDs and marks only, never page values. */
+export interface CaseIssueMark {
+  ruleId: string;
+  seMark: "correct" | "wrong";
+}
+
+/** WP13: the SE's "Was this right?" on one issue; a second mark on the same rule replaces the first. */
+export function markIssue(
+  record: CaseRecord,
+  ruleId: string,
+  seMark: CaseIssueMark["seMark"],
+  now: Date,
+): CaseRecord {
+  const issueMarks = [
+    ...(record.issueMarks ?? []).filter((m) => m.ruleId !== ruleId),
+    { ruleId, seMark },
+  ];
+  return {
+    ...record,
+    issueMarks,
+    ...(record.finding?.ruleId === ruleId
+      ? { finding: { ...record.finding, seMark } }
+      : {}),
+    updatedAt: now.toISOString(),
+  };
+}
+
+/** WP13: each marked rule's precision over the device's cases, sorted by rule. */
+export function rulePrecision(records: readonly CaseRecord[]): RulePrecision[] {
+  const counts = new Map<string, { marks: number; correct: number }>();
+  for (const record of records) {
+    for (const mark of record.issueMarks ?? []) {
+      const had = counts.get(mark.ruleId) ?? { marks: 0, correct: 0 };
+      counts.set(mark.ruleId, {
+        marks: had.marks + 1,
+        correct: had.correct + (mark.seMark === "correct" ? 1 : 0),
+      });
+    }
+  }
+  return [...counts]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([ruleId, { marks, correct }]) => ({
+      ruleId,
+      marks,
+      correct,
+      precision: marks > 0 ? correct / marks : null,
+    }));
+}
+
+/** The precision CSV `tooling/scripts/rule-registry.mjs` reads: `rule,marks,correct,precision`. */
+export function rulePrecisionCsv(rows: readonly RulePrecision[]): string {
+  const lines = rows.map((r) =>
+    [
+      r.ruleId,
+      r.marks,
+      r.correct,
+      r.precision === null ? "" : r.precision.toFixed(3),
+    ].join(","),
+  );
+  return `${["rule,marks,correct,precision", ...lines].join("\n")}\n`;
+}
+
+/** WP13: per symptom a check ran for, how many cases and how many were resolved. */
+export interface SymptomResolution {
+  symptom: string;
+  cases: number;
+  resolved: number;
+}
+
+export function symptomResolution(
+  records: readonly CaseRecord[],
+): SymptomResolution[] {
+  const counts = new Map<string, { cases: number; resolved: number }>();
+  for (const record of records) {
+    const symptoms = new Set(record.checks.flatMap((c) => c.symptoms ?? []));
+    for (const symptom of symptoms) {
+      const had = counts.get(symptom) ?? { cases: 0, resolved: 0 };
+      counts.set(symptom, {
+        cases: had.cases + 1,
+        resolved: had.resolved + (record.outcome === "resolved" ? 1 : 0),
+      });
+    }
+  }
+  return [...counts]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([symptom, c]) => ({ symptom, ...c }));
+}
+
+/** Resolution per symptom as CSV, numbers only. */
+export function symptomResolutionCsv(
+  rows: readonly SymptomResolution[],
+): string {
+  const lines = rows.map((r) => [r.symptom, r.cases, r.resolved].join(","));
+  return `${["symptom,cases,resolved", ...lines].join("\n")}\n`;
 }
 
 /** Whether a case is past its retention: last updated more than `days` ago. */

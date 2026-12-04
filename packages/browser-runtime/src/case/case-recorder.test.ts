@@ -291,6 +291,40 @@ describe("the right-or-wrong mark on a finding (KB-RAG K27, E5)", () => {
   });
 });
 
+describe("WP13: the mark on each issue", () => {
+  it("saves a mark per issue's rule on the open case, with the symptoms its check ran for, and none on a closed case", async () => {
+    const recorder = recorderWith();
+    expect(
+      await recorder.markIssue("conv-1", "CNV-03", "wrong"),
+    ).toBeUndefined();
+    const withSymptoms: SettledLocalAnswer = {
+      ...CHECK,
+      result: {
+        ...(CHECK.result as object),
+        caseRun: { symptoms: ["S-LIST"] },
+      } as SettledLocalAnswer["result"],
+    };
+    await recorder.wrap(async () => withSymptoms)(
+      "my workflow is not visible",
+      ctx,
+    );
+    expect((await recorder.current("conv-1"))?.checks[0]?.symptoms).toEqual([
+      "S-LIST",
+    ]);
+    const marked = await recorder.markIssue("conv-1", "CNV-03", "wrong");
+    expect(marked).toMatchObject({
+      outcome: "open",
+      issueMarks: [{ ruleId: "CNV-03", seMark: "wrong" }],
+      finding: { ruleId: "CNV-03", seMark: "wrong" },
+    });
+    expect(JSON.stringify(marked)).not.toContain(UNIQUE);
+    await recorder.close("conv-1", "resolved");
+    expect(
+      await recorder.markIssue("conv-1", "CNV-03", "correct"),
+    ).toBeUndefined();
+  });
+});
+
 describe("DOM Config in a case (KB-RAG K26 C4)", () => {
   const RUN = {
     runId: "dc-1",

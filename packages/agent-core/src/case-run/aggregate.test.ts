@@ -24,6 +24,29 @@ const row = (over: Partial<ChecklistRow>): ChecklistRow => ({
 });
 
 describe("aggregate (WP10)", () => {
+  it("WP13: lists a demoted rule's issue as a possible cause, never under Issues found", () => {
+    const result = aggregate({
+      version: "5.x",
+      symptoms: ["S-STEP"],
+      rows: [],
+      causes: [
+        cause({ ruleId: "SEL-07", kind: "issue" }),
+        cause({ ruleId: "ST5-01", kind: "issue", subject: "2" }),
+      ],
+      registry: { candidates: ["SEL-07"] },
+    });
+    expect(result.issues.map((c) => c.ruleId)).toEqual(["ST5-01"]);
+    expect(result.candidates.map((c) => c.ruleId)).toEqual(["SEL-07"]);
+    const only = aggregate({
+      version: "5.x",
+      symptoms: ["S-STEP"],
+      rows: [],
+      causes: [cause({ ruleId: "SEL-07" })],
+      registry: { candidates: ["SEL-07"] },
+    });
+    expect([only.status, only.issues.length]).toEqual(["candidates", 0]);
+  });
+
   it("orders causes by gate, scripts that block right after load, and dedupes by rule and subject", () => {
     const result = aggregate({
       version: "4.x",

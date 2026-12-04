@@ -1397,6 +1397,85 @@ added so the test file loads, 6 tests fail (the four 4.x tests,
 `timestamp4x`, and the migrated "…5.x IDs for 4.x", §6) and the 7
 unchanged 5.x tests pass; on the new script all 13 pass.
 
+### D-1 (WP13) part 1: the mark, precision, registry and demotion
+
+IMPLEMENTATION-PROMPT §WP13, as the owner ordered it on 2026-12-03:
+
+- **"Was this right? Yes · No"** (`@apty/ui` `IssueMark`, one tap) sits
+  on every issue in the case result and on every cause of a `cause_found`
+  check card. It is never on a possible cause, outside a chat, or on a
+  card whose verdict is not `cause_found`. The tap goes to
+  `caseRecorder().markIssue(conversationId, ruleId, mark, siteKey)`,
+  which writes the mark to the chat's open case for the check's site. It
+  saves nothing when no case is open ("No open case to save the mark
+  to.") or the case is closed. The record keeps only
+  `issueMarks: [{ruleId, seMark}]`, one per rule, so a later tap replaces
+  the earlier one. It also sets `CaseFinding.seMark` on the finding that
+  names the rule. No text, host or item name is stored (asserted in the
+  E2E).
+- **Measures** (`agent-core/src/case/case.ts`): `rulePrecision` gives
+  marks, correct marks and precision per rule across the device's cases,
+  and `symptomResolution` gives the cases a check ran for and the resolved
+  cases per symptom. `CaseCheck.symptoms` now records the symptoms of each
+  check. Two CSV exports were added in Options → Feedback: "Export rule
+  precision (CSV)" (`rule,marks,correct,precision`) and "Export symptom
+  resolution (CSV)" (`symptom,cases,resolved`). Both hold IDs and numbers
+  only and go through the same review dialog as the other exports.
+- **Registry** (`agent-core/src/apty/coverage/registry.ts`): each rule is
+  `active` unless `registry-data.ts` lists it as `candidate`. The list
+  ships empty because no pilot marks exist yet. Wherever a candidate
+  rule's finding shows, it is a possible cause:
+  - `aggregate()` turns a candidate rule's issue into a candidate before
+    dedupe;
+  - `withRuleRegistry` (browser-runtime, applied in the responder to every
+    check result) takes it out of a `cause_found` verdict's causes, or
+    makes the verdict `candidates` when it was the only cause.
+- **Demotion** (`tooling/scripts/rule-registry.mjs --csv a.csv --csv
+  b.csv`): the owner runs it on the SEs' precision CSVs and commits the
+  result. It sums the marks per rule across the files. It demotes a rule
+  with **at least 20 marks and precision below 99%** and rewrites
+  `registry-data.ts`. A malformed CSV is refused. A unit test checks that
+  the script's thresholds equal agent-core `DEMOTION`.
+
+Fail-then-pass. The source files were stashed and the tests kept:
+
+- On the old code the new tests do not type-check: `registry.js`,
+  `markIssue`, `rulePrecision`, `AggregateInput.registry`, `MarkIssue`
+  and `CaseRecorder.markIssue` are missing.
+- Run under vitest, 11 new tests fail:
+  - agent-core 4: the demotion in `aggregate`, the marks, precision and
+    resolution; `registry.test.ts` does not load;
+  - browser-runtime 1: the recorder's `markIssue`;
+    `rule-registry.test.ts` does not load;
+  - ui 1: the mark on issues only;
+  - extension 4: the two exports, and the mark in the case section and on
+    the check card.
+- `rule-registry.test.mjs` fails because the script is missing.
+- With the sources restored, every test passes:
+  - agent-core 24/24 in the three files;
+  - browser-runtime 17/17;
+  - ui 14/14;
+  - extension 61/61 in the three files;
+  - script 4/4.
+- E2E, the new case "SE flow WP13: Was this right? in the browser"
+  (`se-flow-5x.e2e.test.mjs`):
+  - on a build of the old code it fails: there is no "Yes" in the card
+    (locator timeout);
+  - on the new build it passes: one tap saves
+    `{ruleId, seMark: "correct"}` in the open case with the check's
+    `S-LIST` symptom, no other field, and no item name.
+
+Affected E2E on the new build (19 files): se-flow-4x 26/26, se-flow-5x
+26/26, segment-js-freeze 2/2, replay-4x 4/4, four-x-evidence 2/2,
+visibility-check 17/17, scripts-static 1/1, replay-source 4/4, intake
+3/3, ask-ai 4/4, ask-dapty 9/9, card-to-check 2/2, dapty-cdn 5/5,
+feedback 2/2, get-evidence 3/3, har-check 2/2, kb-learning 3/3,
+rule-eval 2/2, and dapty-check 3/4. The `dapty-check` failure ("answers
+from the Client's record of the chat…") predates D-1. It fails the same
+way on a build of `91a1d95` without D-1. Its follow-up, "Why does
+Retired flow not open?", is now a launch symptom and runs a check, so no
+model is asked and its scripted answer never appears (Question 6).
+
 ## 4. Owner decisions as answered (2026-11-28)
 
 Every default in master §5 and AUDIT-CORRECTIONS §E, with:
@@ -1692,6 +1771,16 @@ Phase 1 completion (A-2, the owner's title rule):
   for the local check (never for the model) is an owner decision. Until
   the owner approves the SCR-15 fix, SCR-15/5x reports any redacted
   screen-token function as not parsing.
+
+- D-1 part 1 (WP13): no rule is demoted yet, because no pilot marks
+  exist. A rule is demoted only when the owner runs
+  `tooling/scripts/rule-registry.mjs` on the SEs' exported precision CSVs
+  and commits the result; nothing demotes a rule on its own. Marks stay
+  on each SE's device until exported. The resolution export counts every
+  case a check ran for, open ones included (`resolved` counts the cases
+  closed as resolved). The mark is offered on case issues and on
+  `cause_found` causes only. "?" rows and KB answers keep the existing
+  case-level "Was the finding right?".
 
 - Root files (B2) are read from the content CDN and a pinned case only; a
   Client record or a capture has no root calls, so from those LD5-03 does
@@ -2105,9 +2194,11 @@ carry) is the commit after that (218/218; the "Block B" table in §3 lists
 each one done). Block C (ST5-07 ✓, ST5-08 and SEL-14 decided for a
 constant screen-token function; see §3 "Block C", and its SCR-15 finding
 that waits for the owner) is the commit after that. D-1 part 2 (the 4.x
-smoke-test mode, not run) is the commit after that. Next are D-1 part 1
-(the mark, precision, registry and demotion) and Block E, in the owner's
-2026-12-03 order.
+smoke-test mode, not run) is `91a1d95`. D-1 part 1 (the mark, precision,
+registry and demotion; see §3 "D-1 (WP13) part 1") is the commit after
+that. Next is Block E: finish this file's §1–§8, add §9 (every §5.1
+condition with its rule ID, or why it is partial), and run the full E2E
+suite once.
 
 **Earlier next step (done for 5.x): D-3 (WP15) with a case for every Block A item, then the
 core of D-2 (WP14)** (completion prompt §4a step 3). For A-10 WP15 needs

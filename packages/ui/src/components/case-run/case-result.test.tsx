@@ -1,5 +1,5 @@
 import type { CaseRunResult } from "@apty/agent-core";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import axe from "axe-core";
 import { describe, expect, it, vi } from "vitest";
 import { CaseResult } from "./case-result";
@@ -96,5 +96,53 @@ describe("CaseResult (WP10)", () => {
       (screen.getByRole("button", { name: "Re-check" }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
+  });
+
+  it('WP13: offers "Was this right?" on each issue, never on a possible cause, and says when no case holds it', async () => {
+    const onMark = vi
+      .fn<(ruleId: string, mark: "correct" | "wrong") => Promise<boolean>>()
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    const { container } = render(
+      <CaseResult
+        result={{
+          ...base,
+          candidates: [
+            {
+              ...base.issues[0]!,
+              ruleId: "SEL-07",
+              kind: "candidate",
+              subject: "2",
+            },
+          ],
+        }}
+        onMark={onMark}
+      />,
+    );
+    expect(screen.getAllByText("Was this right?")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          "Marked right. You can change it until the case closes.",
+        ),
+      ).toBeTruthy(),
+    );
+    expect(onMark).toHaveBeenCalledWith("FL4-F4-05", "correct");
+    expect(
+      screen.getByRole("button", { name: "Yes" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "No" }));
+    await waitFor(() =>
+      expect(
+        screen.getByText("No open case to save the mark to."),
+      ).toBeTruthy(),
+    );
+    expect((await axe.run(container)).violations).toEqual([]);
+  });
+
+  it("offers no mark without a place to save it", () => {
+    render(<CaseResult result={base} />);
+    expect(screen.queryByText("Was this right?")).toBeNull();
   });
 });

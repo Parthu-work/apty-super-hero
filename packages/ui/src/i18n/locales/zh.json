@@ -3318,7 +3318,13 @@
       "seconds": "{{seconds}} 秒",
       "export": "导出试点指标（CSV）",
       "csvLabel": "试点指标",
-      "csvDescription": "按 Apty 版本和结果统计的数量，以及案例从第一条消息到首次结论的中位时间。仅包含 ID 和数字：不含问题、卡片文本或站点。"
+      "csvDescription": "按 Apty 版本和结果统计的数量，以及案例从第一条消息到首次结论的中位时间。仅包含 ID 和数字：不含问题、卡片文本或站点。",
+      "precisionExport": "导出规则准确率（CSV）",
+      "precisionLabel": "规则准确率",
+      "precisionDescription": "SE 标记过的每条规则一行：规则 ID、标记数、标记为对的数量、准确率。仅包含规则 ID 和数字。负责人对其运行注册表脚本：标记数达到 20 且准确率低于 99% 的规则会降为可能原因。",
+      "resolutionExport": "导出症状解决情况（CSV）",
+      "resolutionLabel": "症状解决情况",
+      "resolutionDescription": "每个症状一行：症状 ID、为该症状运行过检查的案例数、已解决案例数。仅包含症状 ID 和数字。"
     },
     "wrongCard": "卡片有误",
     "wrongCardFor": "卡片有误：{{pageId}}",
@@ -3479,6 +3485,16 @@
     "changed": "自上次检查后已更改",
     "notChecked": "未检查（{{count}}）",
     "recheck": "重新检查"
+  },
+  "issueMark": {
+    "label": "这条判断对吗？",
+    "correct": "对",
+    "wrong": "不对",
+    "saved": {
+      "correct": "已标记为对。结案前可以更改。",
+      "wrong": "已标记为不对。结案前可以更改。"
+    },
+    "noCase": "没有可保存标记的未结案例。"
   },
   "askAi": {
     "button": "仍然询问 AI",

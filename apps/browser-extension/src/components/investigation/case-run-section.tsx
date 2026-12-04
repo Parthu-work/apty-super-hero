@@ -9,6 +9,7 @@ import { Button } from "@apty/ui/components/ui/button";
 import { useTranslation } from "@apty/ui/i18n/context";
 import { Sparkles } from "lucide-react";
 import { useContext } from "react";
+import { useMarkIssue } from "./use-mark-issue";
 
 /** The case's findings the check's own card does not already show (same evidence line). */
 function addedTo(
@@ -39,6 +40,7 @@ export function CaseRunSection({
   kind,
   shownCauses = [],
   askDapty,
+  siteKey,
 }: {
   caseRun: CaseRunResult;
   packId: string;
@@ -47,10 +49,12 @@ export function CaseRunSection({
   shownCauses?: readonly { evidence: string[] }[];
   /** Ask Dapty's outcome, once it has settled (C7). */
   askDapty?: { kind: string; hasCard: boolean };
+  siteKey?: string;
 }) {
   const { t } = useTranslation();
   const caseRun = addedTo(full, shownCauses);
   const chat = useContext(ChatContext);
+  const onMark = useMarkIssue(siteKey);
   const busy = chat?.status !== "idle" && chat?.status !== "error";
   const question = caseRun.question;
   const offered = offersAskAi({
@@ -63,6 +67,7 @@ export function CaseRunSection({
       <CaseResult
         result={caseRun}
         busy={busy}
+        {...(onMark ? { onMark } : {})}
         {...(chat && question
           ? {
               onRecheck: () => {

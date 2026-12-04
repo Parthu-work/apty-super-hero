@@ -13,7 +13,13 @@ import { diagnoseWidgetNotVisible } from "@apty/browser-runtime/apty/diagnosis/w
 import { diagnoseWidgetNotVisible4x } from "@apty/browser-runtime/apty/diagnosis/widget-not-visible-4x";
 import { I18nProvider } from "@apty/ui/i18n/context";
 import type { UIToolPart } from "@apty/ui/types";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 // The card's steps come from a loaded pack; here, where they are placed.
@@ -1221,5 +1227,53 @@ describe("a verdict that leads with what to do (KB-RAG K29, D4)", () => {
       "Prepare support bundle",
       "Open in Confluence",
     ]);
+  });
+});
+
+describe("SE flow WP13: Was this right? on a found cause", () => {
+  async function renderInChat(output: unknown) {
+    const { ChatContext } = await import("@apty/ui/components/chatbot");
+    render(
+      <ChatContext.Provider
+        value={
+          { status: "idle", sessionId: "s-1", sendMessage: vi.fn() } as never
+        }
+      >
+        <CheckResultCard tool={tool(output)} />
+      </ChatContext.Provider>,
+    );
+  }
+
+  it("saves the mark on the cause's rule into the chat's open case for the check's site", async () => {
+    const { caseRecorder } = await import("../../services/cases");
+    const markIssue = vi
+      .spyOn(caseRecorder(), "markIssue")
+      .mockResolvedValue({} as never);
+    await renderInChat({ ...check("Take a tour"), siteKey: "site-fixture" });
+    const mark = screen.getByTestId("issue-mark");
+    fireEvent.click(within(mark).getByRole("button", { name: "Yes" }));
+    expect(
+      await within(mark).findByText(/^Marked right\./),
+    ).toBeInTheDocument();
+    expect(markIssue).toHaveBeenCalledWith(
+      "s-1",
+      "CNV-03",
+      "correct",
+      "site-fixture",
+    );
+    markIssue.mockRestore();
+  });
+
+  it("is not offered outside a chat, or when the check found no cause", async () => {
+    render(<CheckResultCard tool={tool(check("Take a tour"))} />);
+    expect(screen.queryByTestId("issue-mark")).toBeNull();
+    cleanup();
+    const found = check("Take a tour");
+    await renderInChat({
+      ...found,
+      verdict: { ...found.verdict, status: "no_data" as const },
+    });
+    expect(screen.getByText("Rule CNV-03")).toBeInTheDocument();
+    expect(screen.queryByTestId("issue-mark")).toBeNull();
   });
 });

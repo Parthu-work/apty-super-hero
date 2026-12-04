@@ -36,6 +36,15 @@ export type {
   IntakeIssue,
 } from "./apty/coverage/intake.js";
 export {
+  DEMOTION,
+  demotedRules,
+  RULE_REGISTRY,
+  type RulePrecision,
+  type RuleRegistry,
+  type RuleStatus,
+  ruleStatus,
+} from "./apty/coverage/registry.js";
+export {
   type CheckGroup,
   GROUP_ORDER,
   groupsFor,
@@ -115,6 +124,7 @@ export {
   type CaseCheck,
   type CaseDomConfig,
   type CaseFinding,
+  type CaseIssueMark,
   type CaseKbShown,
   type CaseOutcome,
   type CaseRecord,
@@ -124,13 +134,19 @@ export {
   closeCase,
   hostAlias,
   markFinding,
+  markIssue,
   newCase,
   newCaseId,
   otherSite,
   type PilotMeasures,
   pilotMeasures,
   pilotMeasuresCsv,
+  rulePrecision,
+  rulePrecisionCsv,
+  type SymptomResolution,
   siteKeyOf,
+  symptomResolution,
+  symptomResolutionCsv,
   turnStartsCase,
   withTurn,
 } from "./case/case.js";

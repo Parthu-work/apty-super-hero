@@ -158,6 +158,7 @@ import {
   withWorkflowSymptom,
   workflowFallbackSymptoms,
 } from "./router.js";
+import { withRuleRegistry } from "./rule-registry.js";
 import { withRuleResults } from "./rule-results.js";
 import { withStepPlay5x } from "./step-play-5x.js";
 import { stepsFileName5x } from "./steps-5x.js";
@@ -1308,9 +1309,13 @@ export function createDiagnosisResponder(
       };
     };
     const checks = (push: (row: ChecklistRow) => void = () => {}) =>
-      intake
+      (intake
         ? runCaseRoute(input, route, intake, sources, runContext, policy, push)
-        : runRoute(route, sources, runContext, policy);
+        : runRoute(route, sources, runContext, policy)
+      ).then((settled) => ({
+        ...settled,
+        result: withRuleRegistry(settled.result),
+      }));
     if (!sources.streamRows) {
       const running = checks();
       const [settled, extra] = await Promise.all([

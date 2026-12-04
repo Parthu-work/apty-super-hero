@@ -834,3 +834,51 @@ describe("SE flow WP15, 5.x: Block C step element rows in the browser", () => {
     }
   });
 });
+
+describe("SE flow WP13: Was this right? in the browser", () => {
+  it("one tap on a found cause saves its rule ID and the mark in the open case, with the check's symptoms; nothing else", async () => {
+    const options = await extensionPage(browser);
+    await clearExtensionDatabases(options);
+    await options.close();
+    const run = await caseOn("/app.html", {
+      message: "My workflow 'Take a tour' is not visible in the widget",
+      title: "Why “Take a tour” may not be visible",
+      keep: true,
+    });
+    try {
+      clean(run);
+      const mark = run.card.getByTestId("issue-mark").first();
+      await mark.getByRole("button", { name: "Yes" }).click();
+      await mark.getByText(/^Marked right\./).waitFor({ timeout: 10_000 });
+      assert.equal(
+        await mark
+          .getByRole("button", { name: "Yes" })
+          .getAttribute("aria-pressed"),
+        "true",
+      );
+
+      const stored = await until(
+        async () => {
+          const text = await extensionStorageText(run.panel);
+          return text.includes('"seMark":"correct"') && text;
+        },
+        10_000,
+        "the marked case record",
+      );
+      const [record, ...others] = JSON.parse(stored)["idb.apty-cases-db.cases"];
+      assert.deepEqual(others, []);
+      assert.equal(record.outcome, "open");
+      assert.equal(record.issueMarks.length, 1);
+      const [{ ruleId, seMark, ...extra }] = record.issueMarks;
+      assert.equal(seMark, "correct");
+      assert.deepEqual(extra, {});
+      assert.ok(record.checks[0].ruleIds.includes(ruleId), ruleId);
+      assert.ok(record.checks[0].symptoms.includes("S-LIST"));
+      assert.doesNotMatch(JSON.stringify(record), /take a tour/i);
+      assert.deepEqual(run.panel.consoleErrors, []);
+    } finally {
+      await run.panel.close();
+      await run.page.close();
+    }
+  });
+});

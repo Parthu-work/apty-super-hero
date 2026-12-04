@@ -199,3 +199,12 @@ request for any of them (tested in `support-bundle.e2e.test.mjs` and
 `feedback.e2e.test.mjs`). Tool schemas sent to Anthropic and Groq are
 rewritten to what those providers accept (`provider-schema.ts`); the tools
 still validate their input with their own schemas.
+
+SE flow WP13 adds two things to the case record: the SE's "Was this
+right?" mark on an issue, kept as `{ruleId, seMark}` only, and each
+check's symptom IDs. Options → Feedback builds two more CSVs from them on
+the device: rule precision (`rule,marks,correct,precision`) and symptom
+resolution (`symptom,cases,resolved`). Both hold IDs and numbers only and
+go through the same review dialog. Nothing is sent. The owner runs
+`tooling/scripts/rule-registry.mjs` on the exported precision CSVs to
+demote rules.

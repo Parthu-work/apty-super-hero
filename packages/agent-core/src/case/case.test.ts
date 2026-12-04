@@ -8,12 +8,17 @@ import {
   closeCase,
   hostAlias,
   markFinding,
+  markIssue,
   newCase,
   newCaseId,
   otherSite,
   pilotMeasures,
   pilotMeasuresCsv,
+  rulePrecision,
+  rulePrecisionCsv,
   siteKeyOf,
+  symptomResolution,
+  symptomResolutionCsv,
   turnStartsCase,
   withTurn,
 } from "./case.js";
@@ -338,5 +343,84 @@ describe("pilot measures (KB-RAG K27, R4)", () => {
       "Apty version,cases,KB card answered,check answered,not covered,wrong card,resolved,escalated,median seconds to first verdict",
     );
     expect(csv).toContain("4.x,4,2,1,1,1,1,1,180");
+  });
+});
+
+describe("WP13 marks and measures", () => {
+  const checked = (symptoms: string[]) => ({
+    packId: "workflow-steps",
+    at: NOW.toISOString(),
+    status: "cause_found",
+    ruleIds: ["SEL-07"],
+    symptoms,
+  });
+
+  it("keeps one mark per issue's rule, rule IDs and marks only, and marks the finding it names", () => {
+    const later = new Date(NOW.getTime() + 60_000);
+    const open = {
+      ...newCase("c", NOW),
+      finding: { ruleId: "SEL-07", cardPageId: "1496351578" },
+    };
+    const once = markIssue(open, "SEL-07", "wrong", later);
+    const twice = markIssue(
+      markIssue(once, "ST5-01", "correct", later),
+      "SEL-07",
+      "correct",
+      later,
+    );
+    expect(twice.issueMarks).toEqual([
+      { ruleId: "ST5-01", seMark: "correct" },
+      { ruleId: "SEL-07", seMark: "correct" },
+    ]);
+    expect(once.finding?.seMark).toBe("wrong");
+    expect(twice.finding?.seMark).toBe("correct");
+    expect(
+      markIssue(open, "ST5-01", "wrong", later).finding?.seMark,
+    ).toBeUndefined();
+    expect(twice.updatedAt).toBe(later.toISOString());
+  });
+
+  it("gives each marked rule's precision across cases, and the CSV the registry script reads", () => {
+    const marked = (marks: Array<[string, "correct" | "wrong"]>) =>
+      marks.reduce(
+        (record, [ruleId, mark]) => markIssue(record, ruleId, mark, NOW),
+        newCase("c", NOW),
+      );
+    const rows = rulePrecision([
+      marked([
+        ["SEL-07", "correct"],
+        ["ST5-01", "wrong"],
+      ]),
+      marked([["SEL-07", "wrong"]]),
+      marked([["SEL-07", "correct"]]),
+      newCase("unmarked", NOW),
+    ]);
+    expect(rows).toEqual([
+      { ruleId: "SEL-07", marks: 3, correct: 2, precision: 2 / 3 },
+      { ruleId: "ST5-01", marks: 1, correct: 0, precision: 0 },
+    ]);
+    expect(rulePrecisionCsv(rows)).toBe(
+      "rule,marks,correct,precision\nSEL-07,3,2,0.667\nST5-01,1,0,0.000\n",
+    );
+  });
+
+  it("counts cases and resolutions per symptom a check ran for", () => {
+    const resolved = closeCase(
+      {
+        ...newCase("a", NOW),
+        checks: [checked(["S-STEP", "S-LIST"]), checked(["S-STEP"])],
+      },
+      "resolved",
+      NOW,
+    );
+    const open = { ...newCase("b", NOW), checks: [checked(["S-STEP"])] };
+    const rows = symptomResolution([resolved, open, newCase("c", NOW)]);
+    expect(rows).toEqual([
+      { symptom: "S-LIST", cases: 1, resolved: 1 },
+      { symptom: "S-STEP", cases: 2, resolved: 1 },
+    ]);
+    expect(symptomResolutionCsv(rows)).toBe(
+      "symptom,cases,resolved\nS-LIST,1,1\nS-STEP,2,1\n",
+    );
   });
 });

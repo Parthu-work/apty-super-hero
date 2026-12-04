@@ -17,6 +17,7 @@ import {
   type LocalDecision,
   type LocalResponder,
   markFinding,
+  markIssue,
   newCase,
   otherSite,
   type SettledLocalAnswer,
@@ -102,6 +103,9 @@ function caseCheckOf(
     at,
     status: result.verdict.status,
     ruleIds: result.verdict.causes.map((cause) => cause.ruleId),
+    ...(result.caseRun?.symptoms.length
+      ? { symptoms: [...result.caseRun.symptoms] }
+      : {}),
   };
   const mode = paramOf(result, PARAM_FIELDS.mode);
   const clientVersion = paramOf(result, PARAM_FIELDS.clientVersion);
@@ -201,6 +205,13 @@ export interface CaseRecorder {
   markFinding(
     conversationId: string,
     findingRight: NonNullable<CaseRecord["findingRight"]>,
+    tabHost?: string,
+  ): Promise<CaseRecord | undefined>;
+  /** WP13: the SE's "Was this right?" on one issue of the open case; the case stays open. */
+  markIssue(
+    conversationId: string,
+    ruleId: string,
+    seMark: "correct" | "wrong",
     tabHost?: string,
   ): Promise<CaseRecord | undefined>;
   /** Moves a case to this conversation ("Continue CASE-…"). */
@@ -456,6 +467,16 @@ export function createCaseRecorder({
         : await store.forConversation(conversationId);
       if (!open || open.outcome !== "open") return undefined;
       const marked = markFinding(open, findingRight, now());
+      await store.put(marked);
+      notify();
+      return marked;
+    },
+    async markIssue(conversationId, ruleId, seMark, tabHost) {
+      const open = tabHost
+        ? await caseFor(conversationId, tabHost, { openOnly: true })
+        : await store.forConversation(conversationId);
+      if (!open || open.outcome !== "open") return undefined;
+      const marked = markIssue(open, ruleId, seMark, now());
       await store.put(marked);
       notify();
       return marked;

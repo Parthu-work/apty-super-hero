@@ -138,3 +138,66 @@ describe("proposed synonyms (KB-RAG K27, E7)", () => {
     expect(dialog).not.toHaveTextContent("opens twice");
   });
 });
+
+describe("SE flow WP13: rule precision and symptom resolution", () => {
+  it("exports precision per marked rule and resolution per symptom, ids and numbers only", async () => {
+    const at = new Date("2026-11-12T10:00:00.000Z");
+    const check = {
+      at: at.toISOString(),
+      packId: "content-not-visible",
+      ruleIds: ["R-FIXTURE-A"],
+      symptoms: ["S-LIST"],
+    };
+    data.cases = [
+      {
+        ...newCase("conv-1", at),
+        outcome: "resolved",
+        checks: [check],
+        issueMarks: [
+          { ruleId: "R-FIXTURE-A", seMark: "correct" },
+          { ruleId: "R-FIXTURE-B", seMark: "wrong" },
+        ],
+        question: "FIXTURE secret question",
+      },
+      {
+        ...newCase("conv-2", at),
+        checks: [check],
+        issueMarks: [{ ruleId: "R-FIXTURE-A", seMark: "wrong" }],
+      },
+    ];
+    render(<FeedbackCard />);
+    await screen.findByText(/1/, { selector: "[data-testid=feedback-count]" });
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Export rule precision (CSV)",
+      }),
+    );
+    const precision = await screen.findByRole("dialog");
+    expect(precision).toHaveTextContent(
+      "rule,marks,correct,precision R-FIXTURE-A,2,1,0.500 R-FIXTURE-B,1,0,0.000",
+    );
+    expect(precision).not.toHaveTextContent("FIXTURE secret question");
+    fireEvent.keyDown(precision, { key: "Escape" });
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Export symptom resolution (CSV)",
+      }),
+    );
+    const resolution = await screen.findByRole("dialog");
+    expect(resolution).toHaveTextContent("symptom,cases,resolved S-LIST,2,1");
+  });
+
+  it("offers neither export before any issue was marked or any check ran", async () => {
+    data.cases = [newCase("conv-1", new Date("2026-11-12T10:00:00.000Z"))];
+    render(<FeedbackCard />);
+    await screen.findByText(/1/, { selector: "[data-testid=feedback-count]" });
+    expect(
+      screen.getByRole("button", { name: "Export rule precision (CSV)" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Export symptom resolution (CSV)" }),
+    ).toBeDisabled();
+  });
+});

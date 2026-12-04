@@ -3318,7 +3318,13 @@
       "seconds": "{{seconds}} s",
       "export": "Export pilot measures (CSV)",
       "csvLabel": "Pilot measures",
-      "csvDescription": "Counts by Apty version and outcome, and the median time from a case's first message to its first verdict. Ids and numbers only: no question, card text or site."
+      "csvDescription": "Counts by Apty version and outcome, and the median time from a case's first message to its first verdict. Ids and numbers only: no question, card text or site.",
+      "precisionExport": "Export rule precision (CSV)",
+      "precisionLabel": "Rule precision",
+      "precisionDescription": "One row per rule the SEs marked: rule id, marks, marks that said right, precision. Rule ids and numbers only. The owner runs the registry script on it: a rule with 20 or more marks and precision under 99% becomes a possible cause.",
+      "resolutionExport": "Export symptom resolution (CSV)",
+      "resolutionLabel": "Symptom resolution",
+      "resolutionDescription": "One row per symptom: symptom id, cases a check ran for it, cases resolved. Symptom ids and numbers only."
     },
     "wrongCard": "Wrong card",
     "wrongCardFor": "Wrong card: {{pageId}}",
@@ -3479,6 +3485,16 @@
     "changed": "Changed since last check",
     "notChecked": "Not checked ({{count}})",
     "recheck": "Re-check"
+  },
+  "issueMark": {
+    "label": "Was this right?",
+    "correct": "Yes",
+    "wrong": "No",
+    "saved": {
+      "correct": "Marked right. You can change it until the case closes.",
+      "wrong": "Marked wrong. You can change it until the case closes."
+    },
+    "noCase": "No open case to save the mark to."
   },
   "askAi": {
     "button": "Ask AI anyway",

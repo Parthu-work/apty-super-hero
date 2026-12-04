@@ -3,12 +3,15 @@ import { CircleCheck, CircleHelp, CircleX, RefreshCw } from "lucide-react";
 import { useTranslation } from "../../i18n/context";
 import { Button } from "../ui/button";
 import { Card, CardContent } from "../ui/card";
+import { IssueMark, type MarkIssue } from "./issue-mark";
 
 export interface CaseResultProps {
   result: CaseRunResult;
   /** Re-check: the same case again, with conditional requests and the page re-read. */
   onRecheck?: () => void;
   busy?: boolean;
+  /** WP13: saves "Was this right?" on an issue; without it no mark is offered. */
+  onMark?: MarkIssue;
 }
 
 const HEADER_KEY = {
@@ -21,9 +24,11 @@ const HEADER_KEY = {
 function CauseList({
   causes,
   changed,
+  onMark,
 }: {
   causes: readonly CaseCause[];
   changed: ReadonlySet<string>;
+  onMark?: MarkIssue;
 }) {
   const { t } = useTranslation();
   return (
@@ -58,6 +63,7 @@ function CauseList({
               </span>
             )}
           </p>
+          {onMark && <IssueMark ruleId={cause.ruleId} onMark={onMark} />}
         </li>
       ))}
     </ol>
@@ -69,7 +75,12 @@ function CauseList({
  * outcomes it is; then every issue (or candidate) with its evidence and
  * fix, then what the checks could not decide.
  */
-export function CaseResult({ result, onRecheck, busy }: CaseResultProps) {
+export function CaseResult({
+  result,
+  onRecheck,
+  busy,
+  onMark,
+}: CaseResultProps) {
   const { t } = useTranslation();
   const Icon =
     result.status === "issues"
@@ -94,7 +105,11 @@ export function CaseResult({ result, onRecheck, busy }: CaseResultProps) {
           <p className="text-sm text-muted-foreground">{result.noDataReason}</p>
         )}
         {result.issues.length > 0 && (
-          <CauseList causes={result.issues} changed={changedRules} />
+          <CauseList
+            causes={result.issues}
+            changed={changedRules}
+            {...(onMark ? { onMark } : {})}
+          />
         )}
         {result.candidates.length > 0 && (
           <section

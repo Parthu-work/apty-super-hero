@@ -27,6 +27,7 @@ import {
   kbVersionForHost,
   kbVersionFromEvidence,
 } from "@apty/browser-runtime/kb/kb-version";
+import { IssueMark, type MarkIssue } from "@apty/ui/components/case-run";
 import {
   ChatContext,
   DefaultToolDisplay,
@@ -59,6 +60,7 @@ import { KbMatchesCard } from "./kb-matches-card";
 import { useKbVersionsTick } from "./kb-version-chip";
 import { useActiveSiteHost } from "./kb-version-control";
 import { NoCauseCardLayers } from "./no-cause-card-layers";
+import { useMarkIssue } from "./use-mark-issue";
 
 const PACKS = new Set([
   "content-not-visible",
@@ -737,10 +739,13 @@ function CauseItem({
   cause,
   kind,
   aptyVersion,
+  onMark,
 }: {
   cause: Cause;
   kind: string;
   aptyVersion?: KbAptyVersion;
+  /** WP13: only a found cause takes "Was this right?". */
+  onMark?: MarkIssue;
 }) {
   const t = useCheckText();
   const text = causeText(t, cause, kind);
@@ -780,6 +785,7 @@ function CauseItem({
           layer={cardLayerOf(cause.ruleId)}
         />
       )}
+      {onMark && <IssueMark ruleId={cause.ruleId} onMark={onMark} />}
     </li>
   );
 }
@@ -1013,6 +1019,9 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
   const sessionId = useContext(ChatContext)?.sessionId ?? null;
   const t = useCheckText();
   const result = props.tool.output;
+  const markIssue = useMarkIssue(
+    isDiagnosisResult(result) ? result.siteKey : undefined,
+  );
   if (!isDiagnosisResult(result)) return <DefaultToolDisplay {...props} />;
 
   const { verdict, subject, scan } = result;
@@ -1060,6 +1069,7 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
       packId={result.packId}
       kind={subject.kind}
       shownCauses={verdict.causes}
+      {...(result.siteKey ? { siteKey: result.siteKey } : {})}
       {...(result.askDapty
         ? {
             askDapty: {
@@ -1203,6 +1213,9 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
                     cause={cause}
                     kind={kind}
                     aptyVersion={result.aptyVersion}
+                    {...(markIssue && verdict.status === "cause_found"
+                      ? { onMark: markIssue }
+                      : {})}
                   />
                 ))}
               </ul>

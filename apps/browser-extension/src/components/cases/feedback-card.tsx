@@ -12,6 +12,10 @@ import {
   type PilotMeasures,
   pilotMeasures,
   pilotMeasuresCsv,
+  rulePrecision,
+  rulePrecisionCsv,
+  symptomResolution,
+  symptomResolutionCsv,
 } from "@apty/agent-core";
 import {
   feedbackCsv,
@@ -36,7 +40,13 @@ import { loadKbCatalog } from "../../services/kb-cards";
 import { BundleReviewDialog } from "../investigation/bundle-review-dialog";
 
 type Export = {
-  kind: "csv" | "questions" | "measures" | "synonyms";
+  kind:
+    | "csv"
+    | "questions"
+    | "measures"
+    | "precision"
+    | "resolution"
+    | "synonyms";
   text: string;
 } | null;
 
@@ -58,6 +68,18 @@ const EXPORTS = {
     extension: "csv",
     descriptionKey: "feedback.measures.csvDescription",
     labelKey: "feedback.measures.csvLabel",
+  },
+  precision: {
+    filename: "apty-rule-precision",
+    extension: "csv",
+    descriptionKey: "feedback.measures.precisionDescription",
+    labelKey: "feedback.measures.precisionLabel",
+  },
+  resolution: {
+    filename: "apty-symptom-resolution",
+    extension: "csv",
+    descriptionKey: "feedback.measures.resolutionDescription",
+    labelKey: "feedback.measures.resolutionLabel",
   },
   synonyms: {
     filename: "apty-kb-synonym-proposals",
@@ -178,6 +200,8 @@ export function FeedbackCard() {
     cases,
     rows.filter((row) => row.rightCardId),
   );
+  const precision = rulePrecision(cases);
+  const resolution = symptomResolution(cases);
 
   return (
     <Card id="feedback">
@@ -244,6 +268,30 @@ export function FeedbackCard() {
             }
           >
             {t("feedback.measures.export")}
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={precision.length === 0}
+            onClick={() =>
+              setExported({
+                kind: "precision",
+                text: rulePrecisionCsv(precision),
+              })
+            }
+          >
+            {t("feedback.measures.precisionExport")}
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={resolution.length === 0}
+            onClick={() =>
+              setExported({
+                kind: "resolution",
+                text: symptomResolutionCsv(resolution),
+              })
+            }
+          >
+            {t("feedback.measures.resolutionExport")}
           </Button>
           <Button
             variant="secondary"

@@ -62,3 +62,49 @@ describe("CaseRunSection, Ask AI anyway (WP12 item 1)", () => {
     expect(screen.queryByRole("button", { name: "Ask AI anyway" })).toBeNull();
   });
 });
+
+describe("CaseRunSection, Was this right? (WP13)", () => {
+  it("saves the mark on a case issue into the chat's open case for the site", async () => {
+    const { caseRecorder } = await import("../../services/cases");
+    const markIssue = vi
+      .spyOn(caseRecorder(), "markIssue")
+      .mockResolvedValue(undefined);
+    render(
+      <ChatContext.Provider
+        value={
+          { status: "idle", sessionId: "s-1", sendMessage: vi.fn() } as never
+        }
+      >
+        <CaseRunSection
+          caseRun={{
+            ...caseRun("issues"),
+            issues: [
+              {
+                ruleId: "R-FIXTURE",
+                group: "Item",
+                kind: "issue",
+                subject: "item",
+                summary: "FIXTURE summary",
+                fix: "FIXTURE fix",
+                evidence: ["FIXTURE evidence"],
+              },
+            ],
+          }}
+          packId="content-not-visible"
+          siteKey="site-fixture"
+        />
+      </ChatContext.Provider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "No" }));
+    expect(
+      await screen.findByText("No open case to save the mark to."),
+    ).toBeInTheDocument();
+    expect(markIssue).toHaveBeenCalledWith(
+      "s-1",
+      "R-FIXTURE",
+      "wrong",
+      "site-fixture",
+    );
+    markIssue.mockRestore();
+  });
+});
