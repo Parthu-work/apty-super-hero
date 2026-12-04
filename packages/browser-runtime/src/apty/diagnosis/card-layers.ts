@@ -40,6 +40,7 @@ const FAMILY_LAYER: Record<RuleFamily, KbLayer> = {
   CTX5: 1,
   // Phase 2 tool items: their settings in Studio; the element rows read the page.
   TP5: 1,
+  LN5: 1,
 };
 
 const RULE_LAYER: Partial<Record<RuleId, KbLayer>> = {
@@ -62,6 +63,7 @@ const RULE_LAYER: Partial<Record<RuleId, KbLayer>> = {
   "LOG-04": 2,
   "TP5-T5-04": 2,
   "TP5-T5-05": 2,
+  "LN5-L5-05": 2,
 };
 
 export function cardLayerOf(ruleId: RuleId): KbLayer {

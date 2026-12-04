@@ -12,6 +12,7 @@ import type {
   SelectorRef,
   SymptomId,
 } from "@apty/agent-core";
+import { launcher5x } from "../diagnosis/launcher-5x.js";
 import {
   otherApplications4x,
   otherApplications5x,
@@ -298,6 +299,7 @@ export async function runCase5x(
       userSession5x as CaseGroup<unknown>,
       publish5x as CaseGroup<unknown>,
       tooltip5x as CaseGroup<unknown>,
+      launcher5x as CaseGroup<unknown>,
       otherApplications5x as CaseGroup<unknown>,
     ],
     load: sources.load,

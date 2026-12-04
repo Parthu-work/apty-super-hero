@@ -25,7 +25,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P1c drift | `9f105ec` | Drift against the Apty branches' heads: the release branch matches every pin; `development` changes one rule (W5-51), recorded (step 5); 5.x smoke not run (step 6) |
 | P2 inventory | `1a3fc57` | Phase 2 condition list: 50 new conditions (5.x 28, 4.x 22) with hashed citations at the pins, and 11 Phase 1 conditions reused, under `phases["2"]` (step 1) |
 | P2 schema mirrors | `99863a5` | Why the player drops a tooltip, launcher, validation, disable group or popup (5.x, from the read schemas), and the 4.x tooltip, validation and launcher faults that change what the player shows (step 2) |
-| P2 TP5 | the commit after the mirrors | 5.x tooltip rows (`tooltip-5x.ts`): TI5-01, T5-02, T5-04/T5-06, T5-05, T5-07; T5-01 through the schema cause, T5-03 through the content check; the synthetic tooltip fixture given the read-schema fields (step 3) |
+| P2 TP5 | `2d63f28` | 5.x tooltip rows (`tooltip-5x.ts`): TI5-01, T5-02, T5-04/T5-06, T5-05, T5-07; T5-01 through the schema cause, T5-03 through the content check; the synthetic tooltip fixture given the read-schema fields (step 3) |
+| P2 LN5 | the commit after TP5 | 5.x launcher rows (`launcher-5x.ts`): TI5-01, L5-02 (target published, its name, its own audience), L5-03, L5-04, L5-05; L5-01 and L5-06 through the content check and the schema cause; the launcher fixture given the read-schema fields (step 3) |
 
 ## 2. Test output
 
@@ -478,6 +479,30 @@ test failed on the old summary and passes with the change.
 browser-runtime 3085/3085. `phase2-coverage.test.ts` checks that each
 mapped condition's rule is in the group's source. E2E: `se-flow-5x` and `replay-source` **30/30** (0 fail, 0 cancelled).
 
+### Phase 2 step 3: LN5, the 5.x launcher rows
+
+`launcher-5x.ts`, wired into the 5.x case run beside TP5; rows only for
+S-LAUNCHER. It shares TP5's load and element rows (`toolLoadFinding`,
+`elementFinding`).
+
+| Condition | Rule | Decided from |
+|---|---|---|
+| TI5-01 | `LN5-TI5-01` | As TP5 |
+| L5-01 | `CNV-06`, `CNV-07`, `CNV-08`, `CNV-12` | The content check's segment and visibility gates (`launcherIds`) |
+| L5-02, W5-16 | `LN5-L5-02` | The target in the file the player looks in (`cdn.service.ts:383-409,537-556@3f3adba`): a workflow or content by `sourceId` among the kept rows, a layout in `popup.json`, a custom script always; an unknown action type ✗. A target workflow without a name in English or the widget's language ✗ (the help list drops it, W5-16). A target with its own segments or visibility rule is a candidate: hidden for the user, it drops the launcher |
+| L5-03 | `LN5-L5-03` | A BUTTON launcher's `buttonLabel` in English or the widget's language (`launcher.mapper.ts:18-28@3f3adba`); without either, a candidate |
+| L5-04 | `LN5-L5-04` | Info: what a click opens; a custom script runs (5 s at most) and opens nothing |
+| L5-05 | `LN5-L5-05` | As T5-04; an ELEMENT launcher has no icon |
+| L5-06 | `SCH-01` | The schema mirror (step 2) |
+
+The launcher fixture got the read schema's fields (as the tooltip's did),
+with a workflow action on a workflow that has no audience of its own; every
+diagnosis and replay test passes with it (1156/1156).
+
+Fail-then-pass: `launcher-5x.test.ts` with the rows emptied has 8 failing
+(the file list and the other-symptom test pass either way); with them,
+10/10. browser-runtime 3101/3101. E2E: `se-flow-5x` and `replay-source` **30/30** (0 fail, 0 cancelled).
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -541,8 +566,8 @@ PHASE-1-COMPLETION §5) stand.
   still has the tokens blanked, as the capture stores redacted bodies;
   its screen rows say "?", never a wrong ✓ or ✗.
 
-- TP5 in a case (Phase 2 step 3): T5-04 / T5-06 are "?" (not probed)
-  and T5-02 a candidate until step 4 passes the element probe's result
+- TP5 and LN5 in a case (Phase 2 step 3): T5-04 / T5-06 / L5-05 are "?"
+  (not probed) and T5-02 / L5-03 candidates until step 4 passes the element probe's result
   and the widget's language to the group (**partial**, by the step
   order).
 
@@ -571,7 +596,8 @@ Phases 2 and 3 are added as their inventories land.
 Phase 2 (rules come with the check groups, step 3): the 61 conditions
 of `phases["2"]` (§3, Phase 2 step 1). The 50 new ones have no rule
 yet; the 11 reused keep their Phase 1 rules. TP5 maps TI5-01 and
-T5-01…07 (§3, step 3). Step 2 names the schema
+T5-01…07, LN5 L5-01…06 and adds `LN5-L5-02` to W5-16 (§3, step 3).
+Step 2 names the schema
 drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
 reported there as drops, and get their rule IDs with the check groups.
 
@@ -579,14 +605,14 @@ reported there as drops, and get their rule IDs with the check groups.
 
 **Done:** Phase 1-close (pushed, `9f105ec`); Phase 2 step 1, the
 inventory (`1a3fc57`); step 2, the schema mirrors (`99863a5`); step 3
-TP5, the 5.x tooltip rows (§3), committed alone.
+TP5, the 5.x tooltip rows (`2d63f28`); LN5, the launcher rows (§3).
 
 **Owner items, unchanged:** D-01 (§5), the MCP `offscreen` permission
 (§3 step 4), W5-51 once a release contains `bc82576a` (§3 step 5); 5.x
 smoke not run (no test items).
 
-**Exact next step:** Phase 2, step 3 continued: LN5 (`launcher-5x.ts`),
-then VD5, TP4, LN4, VD4, one commit each, each added to
+**Exact next step:** Phase 2, step 3 continued: VD5 (`validation-5x.ts`),
+then TP4, LN4, VD4, one commit each, each added to
 `phase2-coverage.test.ts`. The check groups TP5/LN5/VD5 and
 TP4/LN4/VD4 on browser-runtime `check-group.ts`, with `FAMILY_LAYER`
 entries, en and zh copy, and a rule ID in the manifest for each condition

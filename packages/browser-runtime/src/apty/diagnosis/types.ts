@@ -283,7 +283,8 @@ export type RuleId =
   | `CTX4-${string}`
   | `CTX5-${string}`
   | `SCR-${string}`
-  | `TP5-${string}`;
+  | `TP5-${string}`
+  | `LN5-${string}`;
 
 export type GateId =
   | "data"
