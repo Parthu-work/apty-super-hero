@@ -83,20 +83,22 @@ describe("the page readers (run in the tab, nothing else in scope)", () => {
       { name: `chrome-extension://${ID4}/window.var.js?x=1` },
     ]);
     const fetchMock = vi.fn(async (url: string) => ({
-      json: async () =>
-        url.endsWith("/player-config.json")
-          ? {
-              contentURL: "https://content.apty.ai",
-              tenantId: TENANT,
-              storageURL: "secret",
-            }
-          : {
-              contentURL: "https://cdn.apty.io",
-              tenantKey: "yA87eWGa",
-              regExpUrlFlag: "false",
-              isSelfHosted: false,
-              apiKey: "secret",
-            },
+      text: async () =>
+        JSON.stringify(
+          url.endsWith("/player-config.json")
+            ? {
+                contentURL: "https://content.apty.ai",
+                tenantId: TENANT,
+                storageURL: "secret",
+              }
+            : {
+                contentURL: "https://cdn.apty.io",
+                tenantKey: "yA87eWGa",
+                regExpUrlFlag: "false",
+                isSelfHosted: false,
+                apiKey: "secret",
+              },
+        ),
     }));
     vi.stubGlobal("fetch", fetchMock);
     const facts = await readIsolatedWorldInPage();
@@ -130,12 +132,13 @@ describe("the page readers (run in the tab, nothing else in scope)", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => ({
-        json: async () => ({
-          contentURL: "https://content.apty.ai",
-          tenantId: TENANT,
-          storageURL: "https://store.customer-zq8.test/upload?token=abc",
-          aiBackendURL: "https://ai.apty.ai/base/",
-        }),
+        text: async () =>
+          JSON.stringify({
+            contentURL: "https://content.apty.ai",
+            tenantId: TENANT,
+            storageURL: "https://store.customer-zq8.test/upload?token=abc",
+            aiBackendURL: "https://ai.apty.ai/base/",
+          }),
       })),
     );
     const facts = await readIsolatedWorldInPage();
@@ -144,6 +147,57 @@ describe("the page readers (run in the tab, nothing else in scope)", () => {
       aiBackendURL: "https://ai.apty.ai",
     });
     expect(JSON.stringify(facts)).not.toMatch(/token|upload|base/);
+  });
+
+  it("gives up on a Client config file that does not answer in 3 s, and sends no credentials", async () => {
+    vi.useFakeTimers();
+    try {
+      resources.mockReturnValue([
+        { name: `chrome-extension://${ID5}/window-script.js` },
+      ]);
+      const inits: RequestInit[] = [];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          (_url: string, init: RequestInit) =>
+            new Promise((_resolve, reject) => {
+              inits.push(init);
+              init.signal?.addEventListener("abort", () =>
+                reject(new Error("aborted")),
+              );
+            }),
+        ),
+      );
+      const facts = readIsolatedWorldInPage();
+      await vi.advanceTimersByTimeAsync(3_000);
+      // The Client is still found by its script; only its config is unread.
+      expect(await facts).toEqual({ five: { id: ID5 }, four: null });
+      expect(inits[0]).toMatchObject({ credentials: "omit" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ignores a Client config file over 256 KB", async () => {
+    resources.mockReturnValue([
+      { name: `chrome-extension://${ID5}/window-script.js` },
+    ]);
+    const big = JSON.stringify({
+      contentURL: "https://content.apty.ai",
+      tenantId: TENANT,
+      padding: "x".repeat(256 * 1024),
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        text: async () => big,
+        json: async () => JSON.parse(big),
+      })),
+    );
+    expect(await readIsolatedWorldInPage()).toEqual({
+      five: { id: ID5 },
+      four: null,
+    });
   });
 
   it("finds no Client when the page has no extension script, and fetches nothing", async () => {

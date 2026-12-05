@@ -76,6 +76,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | E2E dapty-cdn host | `f87dff77` | The test's fake content host answers a path with nothing published as the shared kit's does (a 200 with the JSON not-found page); assertions unchanged (Checkpoint 3) |
 | P3 step 5: the brief's cases | `b42c8a79` | Six cases per version: the union, A-10 with a second matching application, IDs given and found, a bare how-to, Re-check flipping a row; each with the user-file and `sessionStorage` checks |
 | P4 step 2: uncited files | the commit after Checkpoint 3 | The 90 Apty files no range cites are each read and recorded in the manifest's `examined` list (verdict, pin, whole-file hash); the audit counts them as mapped and names one that changed. No unexamined file remains |
+| P4 step 1: the Client config read | the commit after step 2 | The tab reads a Client's web-accessible config with a 3 s abort, a 256 KB cap and no credentials; before, a silent or huge file named by the page could hold the probe |
 
 ## 2. Test output
 
@@ -1801,6 +1802,21 @@ or DELETE to the content host, and no value from the page's
 | 13 | 4.x | An onboarding task not deployed | `the onboarding task 'New starter' doesn't show` | Title "Why the onboarding task “New starter” may not show or tick"; O4-05 |
 | 14 | either | Any | `Dapty is not answering my user` | The "Ask Dapty chat check" card; no model request until the SE asks |
 
+### Phase 4 step 1: the security review
+
+An independent read of the Phase 2 and Phase 3 code (the replay content
+source, case replay, the CDN source, the user file, Ask Dapty, the page
+readers and probes, and the new packs) against the rules. Each finding
+and what was done:
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | Ask Dapty POSTs a masked question to `aiBackendURL/ai-service/…/widget/chat[/stream]` (`ask-dapty/client.ts:70-77`), outside the content-host gate; on a stream timeout it falls back to the one-shot route, so a question can be sent twice | **By decision, recorded:** Ask Dapty is the owner's feature (A-9, "built-in KB default", ALL-FEATURES §5); the read-only rule is toward Apty *content*. The origin comes from the managed org policy (default `https://api.app.apty.ai`), which takes an origin only, https or loopback http (the fake ai-service, `org-policy.test.ts` "accepts a loopback http backend"). The twice-sent question is an owner question (below) |
+| 2 | `compiles()` builds `new RegExp(pattern)` on the main thread from tenant URL patterns (`agent-core` `versions/v4.ts:186-192`) | **Phase 1 decision, kept:** `7eb4589f` (WP2, owner-reviewed): compiling matches nothing, so it cannot backtrack; every match runs in the 50 ms worker. Not Phase 2 or 3 code |
+| 3 | The tab's read of a Client's web-accessible `player-config.json` / `config.json` had no timeout or size cap; the page names the extension id | **Fixed** (the commit after step 2): a 3 s abort, the body read as text and refused over 256 KB, `credentials: "omit"`. Fail-then-pass: `probes.test.ts` "gives up on a Client config file that does not answer in 3 s…" and "ignores a Client config file over 256 KB" failed on the old reader. E2E dapty-cdn and se-flow-5x 31/31 |
+| 4 | The user file is cached for one case only on success and 404; a timeout, 5xx or network failure is not, so a later pass of the same case can ask again | **Within the rule as tested:** a case's first pass reads it at most once and Re-check at most once more (the Phase 3 E2E); a failed read leaves nothing to reuse. Recorded, not changed |
+| 5 | The redaction tests did not name each new evidence field | See "Redaction across the new evidence" (below) |
+
 ### Phase 4 step 2: the uncited files
 
 The audit listed 90 Apty files under the audited roots that no range cites
@@ -1888,6 +1904,7 @@ PHASE-1-COMPLETION §5) stand.
 | `browser-runtime` `ask-dapty/case.test.ts` (`asksDaptyFor`) | **Migrated (same decision):** S-ANNOUNCE asks Ask Dapty (was false); added S-LOGS true. S-WIDGET stays false |
 | `browser-runtime` `announcement-5x.test.ts` (A5-07, "an open dialog blocks it") | **Migrated (owner, 2026-12-05: "report A5-07 as a candidate, never a definite ✗"):** the dialog row is "?" with a candidate cause (was ✗), from the dialogs read on the page (`openDialogs`; was the boolean `dialogOpen`). Added: the announcement's own marker does not count, and no dialog gives no row. The order assertions are unchanged |
 | `browser-runtime` `case-run/user-file.test.ts` ("reads nothing for 4.x, whose user history is WP10's") | **Migrated (ALL-FEATURES Phase 3 step 2: "the user file: read it (GET) only for the affected user", both versions; the 4.x player reads it, `backend.ts:385-390@bbb4cbc`):** the 4.x file is read once (was not read). The 5.x tests are unchanged |
+| `browser-runtime` `probes.test.ts` ("finds each Client by its injected script…", "C-7: keeps only the origins…") | **Fixture, no assertion changed (Phase 4 step 1, the bounded read):** the fake `fetch` answers with `text()` (was `json()`), as the reader now reads the body as text to cap its size. Every expected value is unchanged |
 
 ## 7. Partial, and why
 

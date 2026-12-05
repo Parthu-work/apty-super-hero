@@ -134,14 +134,24 @@ export async function readIsolatedWorldInPage(): Promise<IsolatedWorldFacts> {
     id: string,
     file: string,
   ): Promise<Record<string, unknown> | undefined> => {
+    // The page names the extension id, so a silent or oversized file must not hold the probe.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3_000);
     try {
-      const response = await fetch(`chrome-extension://${id}/${file}`);
-      const json = (await response.json()) as unknown;
+      const response = await fetch(`chrome-extension://${id}/${file}`, {
+        credentials: "omit",
+        signal: controller.signal,
+      });
+      const text = await response.text();
+      if (text.length > 256 * 1024) return undefined;
+      const json = JSON.parse(text) as unknown;
       return typeof json === "object" && json !== null
         ? (json as Record<string, unknown>)
         : undefined;
     } catch {
       return undefined;
+    } finally {
+      clearTimeout(timer);
     }
   };
   const cap = (v: unknown) =>
