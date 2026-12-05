@@ -101,3 +101,41 @@ proxy, set `NODE_USE_ENV_PROXY=1`. If the proxy re-signs TLS, also set
 ```bash
 NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=<proxy CA bundle> node tooling/scripts/smoke-real-tenant.mjs --version 5.x --host https://<content host> --tenant <id> --app <id> --env <id>
 ```
+
+## Ask Dapty: status and timing (opt-in)
+
+`tooling/scripts/live-ask-dapty.mjs` sends one question to Ask Dapty the
+way the Agent does:
+- the stream route first;
+- then the one-shot route, when the stream does not open in 5 s, answers
+  4xx or is not an event stream (`ask-dapty/client.ts`);
+- POST, JSON, no credentials, no referrer, no redirects.
+
+It prints, for each route it called:
+- the HTTP status;
+- whether the body was an event stream;
+- milliseconds to the headers, the first byte and the end;
+- the byte count;
+- whether a final answer came.
+
+It never prints or stores the question or the answer. It runs only with
+`APTY_LIVE_ASK_DAPTY=1`; without it, it exits 2 and sends nothing.
+
+Ask a synthetic question only (the default is "How do I create a
+workflow?"). The script is not the Agent, and nothing in it redacts.
+
+```bash
+APTY_LIVE_ASK_DAPTY=1 node tooling/scripts/live-ask-dapty.mjs --built-in --version 5.x
+```
+
+`--built-in` reads the built-in KB (`BUILT_IN_ASK_DAPTY`, agent-core
+`config/org-policy.ts`). For another KB:
+
+```bash
+APTY_LIVE_ASK_DAPTY=1 node tooling/scripts/live-ask-dapty.mjs --backend https://<ai backend> --kb-tenant <uuid> --app <uuid> --env <id> --type GENERIC --version 4.x
+```
+
+Unit test: `tooling/scripts/live-ask-dapty.test.mjs`, against a fake
+backend: the request matches the client's (the test also reads
+`client.ts`), the 4xx fallback, and that neither the question nor the
+answer reaches the report.
