@@ -1,7 +1,9 @@
 /**
- * The affected user's own file, `users/{userId}.json` (5.x), for the User
- * history rows (SE flow WP8): read through the case's replay with the user
- * ID the SE gave in the intake, else the one the page holds.
+ * The affected user's own file, `users/{userId}.json`, for the User history
+ * rows (SE flow WP8; Phase 3 on 4.x, whose player reads it too,
+ * `backend.ts:385-390@bbb4cbc`): read through the case's replay with the
+ * user ID the SE gave in the intake, else the one the page holds. GET only,
+ * once per case (the replay serves a repeat from its cache); never written.
  *
  * The player reads it with `getWithFallback`: a 404 or a file its schema
  * rejects gives empty preferences, so "no record" is what the player sees
@@ -27,7 +29,7 @@ export async function readUserFile(
   const resolved = pinned
     ? { ok: true as const, context: pinned }
     : await source.resolveContext({});
-  if (!resolved.ok || resolved.context.version !== "5.x") return undefined;
+  if (!resolved.ok) return undefined;
   const given = pinnedUser(conversationId);
   const fromPage =
     given || tabId === undefined

@@ -1739,6 +1739,45 @@ describe("the case's files as the browser reads them (D-3 findings)", () => {
     ).toBe(true);
   });
 
+  it("Phase 3: a case that runs User history reads the user's file once, and one that does not never reads it", async () => {
+    const userFileOf = vi.fn(async () => ({
+      name: "users/{userId}.json",
+      status: "ok" as const,
+      json: { toolsCompletionProgress: { announcements: [] } },
+    }));
+    const respond = createDiagnosisResponder({
+      filesOf: readsOf(capture() as Record<string, unknown>),
+      pageUrlOf: async () => PAGE,
+      intakeOf: async () => ({ ...ready, symptoms: ["S-ANNOUNCE"] }),
+      userFileOf,
+    });
+    const answer = await respond(
+      "the 'Quarter close reminder' announcement isn't showing",
+      { runContext: { conversationId: "p3-user", tabId: 3 } },
+    );
+    if (!isLocalAnswer(answer)) throw new Error("expected a local answer");
+    const result = ((await answer.final) ?? answer).result as DiagnosisResult;
+    expect(userFileOf).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(result.caseRun?.rows)).not.toContain(
+      "file was not read",
+    );
+
+    const list = createDiagnosisResponder({
+      filesOf: readsOf(capture() as Record<string, unknown>),
+      pageUrlOf: async () => PAGE,
+      intakeOf: async () => ({ ...ready, symptoms: ["S-LIST"] }),
+      userFileOf,
+    });
+    const listed = await list(
+      "workflow 'Create a lead' is missing from the widget",
+      {
+        runContext: { conversationId: "p3-list", tabId: 3 },
+      },
+    );
+    if (isLocalAnswer(listed)) await listed.final;
+    expect(userFileOf).toHaveBeenCalledTimes(1);
+  });
+
   it("Phase 2 step 4: a 5.x tooltip case probes the tooltip's own element, reading tooltip.json once", async () => {
     const files = capture() as Record<string, unknown>;
     const probe = vi.fn(

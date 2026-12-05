@@ -87,9 +87,18 @@ describe("readUserFile", () => {
     expect(await readUserFile("c3", undefined)).toBeUndefined();
   });
 
-  it("reads nothing for 4.x, whose user history is WP10's", async () => {
+  it("reads the 4.x user's file too, which the 4.x player reads (backend.ts:385-390@bbb4cbc)", async () => {
     pinContext("c4", { ...CONTEXT, version: "4.x" });
     pinUser("c4", "u-4");
-    expect(await readUserFile("c4", undefined)).toBeUndefined();
+    answer = {
+      ok: true,
+      json: { toolsCompletionProgress: {} },
+    } as AptyFileResult;
+    expect(await readUserFile("c4", undefined)).toEqual({
+      name: "users/{userId}.json",
+      status: "ok",
+      json: { toolsCompletionProgress: {} },
+    });
+    expect(fetchFile).toHaveBeenCalledTimes(1);
   });
 });

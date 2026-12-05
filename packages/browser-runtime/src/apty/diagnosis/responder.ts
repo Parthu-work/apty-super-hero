@@ -9,6 +9,7 @@ import {
   type CaseRunResult,
   type ChecklistRow,
   ENABLED_SYMPTOMS,
+  groupsForVersion,
   type Intake,
   type IntakeIds,
   KB_NO_CARD_INSTRUCTION,
@@ -20,6 +21,7 @@ import {
   siteKeyOf,
   type TabVersionSource,
   type TurnDecision,
+  USER_GROUPS,
 } from "@apty/agent-core";
 import {
   ASK_AI_PACK,
@@ -1524,6 +1526,19 @@ async function runCaseRoute(
     );
     return { ...base, files };
   };
+  // The user's file, once, for a case that runs User history (both
+  // versions): the groups read it from the case's evidence.
+  const user = groupsForVersion(symptoms, version).some((g) =>
+    USER_GROUPS.has(g),
+  )
+    ? await sources.userFileOf?.(runContext).catch(() => undefined)
+    : undefined;
+  const loadCase = user
+    ? async (names: readonly string[]): Promise<ClientEvidence> => {
+        const got = await loadOnce(names);
+        return { ...got, files: { ...got.files, [user.name]: user } };
+      }
+    : loadOnce;
   const readOtherList = sources.otherListOf
     ? (applicationId: string, environmentId: string, file: string) =>
         sources.otherListOf?.(runContext, applicationId, environmentId, file) ??
@@ -1556,7 +1571,7 @@ async function runCaseRoute(
   const caseRun =
     version === "4.x"
       ? await runCase4x(symptoms, query, {
-          load: loadOnce,
+          load: loadCase,
           ...(readOtherList ? { readOtherList } : {}),
           readPage: async (request) =>
             (await sources.page4xOf?.(runContext, request)) ?? undefined,
@@ -1567,7 +1582,7 @@ async function runCaseRoute(
             typeof navigator === "undefined" || navigator.onLine !== false,
         })
       : await runCase5x(symptoms, query, settled.result, {
-          load: loadOnce,
+          load: loadCase,
           ...(readOtherList ? { readOtherList } : {}),
           ...((await sources.page5xOf?.(runContext).catch(() => undefined)) ??
             {}),

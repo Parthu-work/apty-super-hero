@@ -65,6 +65,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 page reads | the commit after the titles | 5.x: the host page's Later key and `<html lang>` (A5-04, G5-13); 4.x: the announcements dismissed this session (A4-08). The 5.x "dialog open" is not readable (§7) |
 | P3 A-10 items | the commit after the page reads | A-10 looks in each Phase 3 kind's own list: announcement.json, knowledge-content.json, 5.x checklist.json, 4.x onboarding.json (4.x KC and tasks by their own name matchers); S-SAVE, S-REMIND and S-LINK in the workflow list; no list for a symptom with no item |
 | P3 A5-07 dialog | the commit after the step 4 hand-off | The page reads the marker of each dialog A5-07 counts inside Apty's open shadow roots; another dialog open is a candidate, never ✗; the announcement's own marker does not count |
+| P3 user file in a case | the commit after A5-07 | A case that runs User history (S-AUTO, S-ANNOUNCE, S-CHECKLIST, S-ONBOARD, S-SAVE, S-REMIND) reads `users/{userId}.json` once, on both versions, and its groups read it; before, only the 5.x S-AUTO pack read it, so the Phase 3 user-history rows always said "not read" |
 
 ## 2. Test output
 
@@ -1532,6 +1533,20 @@ a "?" row and a candidate cause when another dialog is there; no ✗. A
 smart-canvas workflow step carries the announcement prefix too, and it
 still counts as a dialog.
 
+### Phase 3: the user file in a case (found writing step 5)
+
+Writing the E2E matrix showed a gap. Only the 5.x content check read the
+user's file, and only for S-AUTO (`responder.ts`, the `route.symptom ===
+"S-AUTO"` read). The Phase 3 rows that read it (AN5 recurrence and ticks,
+CL5-C5-05, UH5 saves and reminders, AN4-A4-04, ON4-O4-06) never got it in
+a real case. `runCaseRoute` now reads it once (`userFileOf`) when the
+case's groups include User history, and adds it to every read the case's
+groups make. The replay caches each URL for the case
+(`content-source.ts:399-400`), so S-AUTO's second ask is served from
+memory: one GET. `readUserFile` now also reads the 4.x file, which the 4.x
+player reads from the same place (`player3.0/src/api/backend.ts:385-390@bbb4cbc`).
+Nothing is ever written.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -1585,6 +1600,7 @@ PHASE-1-COMPLETION §5) stand.
 | `browser-runtime` `responder.test.ts` ("asks no intake for a bare how-to, a symptom no phase has enabled yet or Ask Dapty") | **Migrated (ALL-FEATURES Phase 3 step 3: "after Phase 3 the enabled set holds every symptom"):** the console-errors message now takes the intake for S-LOGS and the announcement message for S-ANNOUNCE (both were "no intake"). The bare how-to still takes none |
 | `browser-runtime` `ask-dapty/case.test.ts` (`asksDaptyFor`) | **Migrated (same decision):** S-ANNOUNCE asks Ask Dapty (was false); added S-LOGS true. S-WIDGET stays false |
 | `browser-runtime` `announcement-5x.test.ts` (A5-07, "an open dialog blocks it") | **Migrated (owner, 2026-12-05: "report A5-07 as a candidate, never a definite ✗"):** the dialog row is "?" with a candidate cause (was ✗), from the dialogs read on the page (`openDialogs`; was the boolean `dialogOpen`). Added: the announcement's own marker does not count, and no dialog gives no row. The order assertions are unchanged |
+| `browser-runtime` `case-run/user-file.test.ts` ("reads nothing for 4.x, whose user history is WP10's") | **Migrated (ALL-FEATURES Phase 3 step 2: "the user file: read it (GET) only for the affected user", both versions; the 4.x player reads it, `backend.ts:385-390@bbb4cbc`):** the 4.x file is read once (was not read). The 5.x tests are unchanged |
 
 ## 7. Partial, and why
 
