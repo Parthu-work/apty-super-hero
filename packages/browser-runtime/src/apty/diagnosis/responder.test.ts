@@ -1093,16 +1093,25 @@ describe("the intake (SE flow WP6)", () => {
     expect(answer?.toolName).toBe(RUN_DIAGNOSIS);
   });
 
-  it("asks no intake for a bare how-to, a symptom no phase has enabled yet or Ask Dapty", async () => {
+  it("asks no intake for a bare how-to; from Phase 3 every symptom takes one", async () => {
     const intakeOf = vi.fn(async () => waiting());
     const respond = createDiagnosisResponder({ intakeOf });
 
     await respond("How do I publish a workflow?", {});
+    expect(intakeOf).not.toHaveBeenCalled();
+
     await respond("any errors in the console?", { runContext: {} });
+    expect(intakeOf).toHaveBeenLastCalledWith(
+      {},
+      expect.objectContaining({ symptoms: ["S-LOGS"] }),
+    );
     await respond("the announcement on Save is not visible", {
       runContext: {},
     });
-    expect(intakeOf).not.toHaveBeenCalled();
+    expect(intakeOf).toHaveBeenLastCalledWith(
+      {},
+      expect.objectContaining({ symptoms: ["S-ANNOUNCE"] }),
+    );
 
     await respond("the tooltip on Save is not visible", { runContext: {} });
     expect(intakeOf).toHaveBeenLastCalledWith(

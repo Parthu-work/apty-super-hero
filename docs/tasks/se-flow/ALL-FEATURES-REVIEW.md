@@ -1501,6 +1501,8 @@ PHASE-1-COMPLETION §5) stand.
 | `tooling/e2e/segment-js-freeze.e2e.test.mjs` ("confirms the freeze from the CSP…") | **Migrated (owner D-01):** the case shows "segment-js.js does not hold the widget back: the page's CSP blocks …, the player gets an empty object" (was "it never will"); added: no "never will" text. The read-never-run, SCR-12, no-script-text and no-model-request assertions are unchanged |
 | `packages/agent-core/src/apty/schema-mirror/index.test.ts` ("mirrors no file it has no rule for") | **Moved, same intent:** `announcement.json` is now mirrored (P3 step 2), so the "no rule" case uses `baseline-journey.json`, which stays unmirrored (analytics only, C-23); as Phase 2 moved it from `tooltip.json` |
 | `browser-runtime` `dapty-evidence.test.ts` (both tests) | **Fixture, no assertion changed:** S-DAPTY takes the intake from P3 step 4. The test builds the responder with no intake source, and the default intake cannot read its page, so the fixture now sets `intakeOf: undefined` (as `92c200aa` did for the WP8 responder test). Every assertion on the bundle is unchanged |
+| `browser-runtime` `responder.test.ts` ("asks no intake for a bare how-to, a symptom no phase has enabled yet or Ask Dapty") | **Migrated (ALL-FEATURES Phase 3 step 3: "after Phase 3 the enabled set holds every symptom"):** the console-errors message now takes the intake for S-LOGS and the announcement message for S-ANNOUNCE (both were "no intake"). The bare how-to still takes none |
+| `browser-runtime` `ask-dapty/case.test.ts` (`asksDaptyFor`) | **Migrated (same decision):** S-ANNOUNCE asks Ask Dapty (was false); added S-LOGS true. S-WIDGET stays false |
 
 ## 7. Partial, and why
 

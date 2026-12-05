@@ -66,13 +66,14 @@ describe("runCaseAskDapty", () => {
 });
 
 describe("asksDaptyFor", () => {
-  it("is for the case symptoms: the workflow ones and, from Phase 2, tooltips, launchers and validations", () => {
+  it("is for the case symptoms: every symptom but the widget's from Phase 3", () => {
     expect(asksDaptyFor(["S-AUTO"])).toBe(true);
     expect(asksDaptyFor(["S-WIDGET"])).toBe(false);
     expect(asksDaptyFor([])).toBe(false);
     expect(asksDaptyFor(["S-TOOLTIP"])).toBe(true);
     expect(asksDaptyFor(["S-VALIDATION"])).toBe(true);
-    expect(asksDaptyFor(["S-ANNOUNCE"])).toBe(false);
+    expect(asksDaptyFor(["S-ANNOUNCE"])).toBe(true);
+    expect(asksDaptyFor(["S-LOGS"])).toBe(true);
   });
 });
 
