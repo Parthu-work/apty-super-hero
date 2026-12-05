@@ -213,6 +213,61 @@ test("lists files under the player's visibility directories that no range cites"
   );
 });
 
+test("a file read and recorded as deciding nothing is not unmapped, and a later change to it is named", () => {
+  const { dir, first } = fakeDap();
+  const other = "packages/player/other.ts";
+  const manifest = {
+    unmappedRoots: { "apty-dap": ["packages/player"] },
+    conditions: [entry([range(first, 1, 1)])],
+    examined: [
+      {
+        repo: "apty-dap",
+        path: other,
+        commit: first,
+        verdict: "Decides nothing: re-exports (other.ts:1).",
+      },
+    ],
+  };
+  assert.deepEqual(shapeProblems(manifest), []);
+  assert.deepEqual(
+    unmappedFiles(manifest, "apty-dap", [
+      "packages/player/segments.service.ts",
+      other,
+    ]),
+    [],
+  );
+  assert.deepEqual(rehash(manifest, { "apty-dap": dir }), []);
+  assert.match(manifest.examined[0].sha256, /^[0-9a-f]{64}$/);
+  assert.deepEqual(checkRanges(manifest, { "apty-dap": dir }, {}, GIT_IO), []);
+
+  writeFileSync(join(dir, other), "x\ny\n");
+  git(dir, "commit", "-q", "-am", "three");
+  assert.deepEqual(
+    checkRanges(manifest, { "apty-dap": dir }, {}, GIT_IO).map((f) => [
+      f.id,
+      f.kind,
+    ]),
+    [[`examined apty-dap:${other}`, "changed"]],
+  );
+});
+
+test("an examined file needs a repo, a path, a commit and its verdict", () => {
+  const manifest = {
+    conditions: [],
+    examined: [
+      { repo: "apty-dap", path: "a.ts", commit: "c1" },
+      { repo: "elsewhere", path: "b.ts", commit: "c1", verdict: "x" },
+      { repo: "apty-dap", path: "/c.ts", verdict: "x" },
+    ],
+  };
+  assert.deepEqual(shapeProblems(manifest), [
+    "examined[0] (a.ts): verdict",
+    "examined[1] (b.ts): repo",
+    "examined[2] (/c.ts): commit",
+    "examined[2] (/c.ts): path",
+  ]);
+});
+
 test("the command fails on drift, passes at the pin, and skips the line check unless both checkouts are found", () => {
   const { dir, first } = fakeDap();
   const manifestFile = join(

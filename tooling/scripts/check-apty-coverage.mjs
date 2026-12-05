@@ -63,6 +63,25 @@ export function hashLines(text, from, to) {
     .digest("hex");
 }
 
+/** A whole file's hash: every line, so lines added at the end count too. */
+export function hashFile(text) {
+  return hashLines(text, 1, text.replace(/\r\n?/g, "\n").split("\n").length);
+}
+
+/**
+ * Files under `unmappedRoots` that were read and decide nothing the Agent
+ * mirrors, each as one whole-file range, so drift in them is named like a
+ * condition's.
+ */
+function examinedEntries(manifest) {
+  return (manifest.examined ?? []).map((e) => ({
+    id: `examined ${e.repo}:${e.path}`,
+    ruleIds: [],
+    ranges: [{ ...e, whole: true }],
+    source: e,
+  }));
+}
+
 /** Problems with the manifest's shape, one string each; empty when it is well formed. */
 export function shapeProblems(manifest) {
   const problems = [];
@@ -130,6 +149,27 @@ export function shapeProblems(manifest) {
       }
     });
   });
+  if (manifest.examined !== undefined && !Array.isArray(manifest.examined)) {
+    problems.push("examined: not a list");
+  }
+  (Array.isArray(manifest.examined) ? manifest.examined : []).forEach(
+    (e, i) => {
+      const at = `examined[${i}] (${e?.path})`;
+      if (typeof e?.verdict !== "string" || !e.verdict) {
+        problems.push(`${at}: verdict`);
+      }
+      if (!REPOS.includes(e?.repo)) problems.push(`${at}: repo`);
+      if (typeof e?.commit !== "string" || !e.commit) {
+        problems.push(`${at}: commit`);
+      }
+      if (typeof e?.path !== "string" || !e.path || e.path.startsWith("/")) {
+        problems.push(`${at}: path`);
+      }
+      if (e?.sha256 !== undefined && !SHA256.test(e.sha256)) {
+        problems.push(`${at}: sha256`);
+      }
+    },
+  );
   return problems;
 }
 
@@ -152,7 +192,7 @@ export function missingForPhase(manifest, phase) {
 export function checkRanges(manifest, dirs, refs, io) {
   const findings = [];
   const files = new Map();
-  for (const c of manifest.conditions) {
+  for (const c of [...manifest.conditions, ...examinedEntries(manifest)]) {
     c.ranges.forEach((r, index) => {
       const dir = dirs[r.repo];
       if (!dir || r.track === false) return;
@@ -170,7 +210,11 @@ export function checkRanges(manifest, dirs, refs, io) {
       if (!files.has(key)) files.set(key, io.show(dir, ref, r.path));
       const text = files.get(key);
       const now =
-        text === undefined ? undefined : hashLines(text, r.from, r.to);
+        text === undefined
+          ? undefined
+          : r.whole
+            ? hashFile(text)
+            : hashLines(text, r.from, r.to);
       if (now === undefined) {
         findings.push({
           ...where,
@@ -190,7 +234,7 @@ export function checkRanges(manifest, dirs, refs, io) {
 export function unmappedFiles(manifest, repo, files) {
   const roots = manifest.unmappedRoots?.[repo] ?? [];
   const cited = new Set(
-    manifest.conditions.flatMap((c) =>
+    [...manifest.conditions, ...examinedEntries(manifest)].flatMap((c) =>
       c.ranges.filter((r) => r.repo === repo).map((r) => r.path),
     ),
   );
@@ -261,6 +305,16 @@ export function rehash(manifest, dirs, io = GIT_IO) {
       } else {
         r.sha256 = sha;
       }
+    }
+  }
+  for (const e of manifest.examined ?? []) {
+    const dir = dirs[e.repo];
+    const text = dir ? io.show(dir, e.commit, e.path) : undefined;
+    if (text === undefined) {
+      problems.push(`examined ${e.repo}:${e.path}@${e.commit} cannot be read`);
+      delete e.sha256;
+    } else {
+      e.sha256 = hashFile(text);
     }
   }
   return problems;
@@ -504,7 +558,7 @@ function main() {
   }
   const mapped = manifest.conditions.filter((c) => c.ruleIds.length > 0).length;
   console.log(
-    `✓ ${manifest.conditions.length} conditions; every hashed range matches the checkouts; ${mapped}/${manifest.conditions.length} have ruleIds`,
+    `✓ ${manifest.conditions.length} conditions; every hashed range matches the checkouts; ${mapped}/${manifest.conditions.length} have ruleIds; ${manifest.examined?.length ?? 0} files read that decide nothing`,
   );
 }
 

@@ -7368,8 +7368,7 @@
           "from": 66,
           "to": 83,
           "what": "Pre-change: display from app-level widgetConfig incl. enabledForOtherUser when no segment active",
-          "track": false,
-          "sha256": "44b8ecf891ea3701fc02d4ee776949013c465af63a897b393b2fc1330b859efc"
+          "track": false
         },
         {
           "repo": "apty-dap",
@@ -13538,6 +13537,638 @@
       ],
       "note": "Found reading the uncited files under the Phase 3 folders.",
       "symptoms": ["S-KC", "S-LIST"]
+    }
+  ],
+  "examined": [
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/cdn/cdn-mapped-data.service.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Decides nothing shown: maps the baseline journey for analytics (lines 15-18); C-23 covers the journey.",
+      "sha256": "67d56dab95ff36e053ba00b6ab04d1cd1e4827aba2daf2e1dd7ccac5f7f225c2"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/cdn/cdn.store.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Decides nothing: the CDN store's shape and empty defaults (lines 29-89); the whole file read at the pin.",
+      "sha256": "bff92bf6b3d300e2c245b38cca7a1ad5356fb0c21380caa66611b34f04ce05fe"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/cdn/cnd-content.types.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Decides nothing: types only; the whole file read at the pin.",
+      "sha256": "54d147aa5d3483841c04bf1a67d0752d764f1f9b3f7046ef052b0cdbd66c7806"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/cdn/file-timestamp.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Decides each file's ?t= value from content-config, else the nearest level's latest, else Date.now() (lines 4-27); the Agent's replay reproduces it (content-source.ts), so it reads what the player reads. Which copy is fetched, not whether an item shows: no row.",
+      "sha256": "a395cc70988ee0fcfe8e8d11497eb886814dcfc531b35d06b2a2af72f5150045"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/locale/language-option.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Decides nothing: the language picker's option type; the whole file read at the pin.",
+      "sha256": "8afa294136cdc3e37eab83ae999e39ac9f7c4e00061ef7773bdaee5dd18907b2"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/locale/locale.store.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "The store defaults to en (lines 13-17); the widget language rows are G5-13.",
+      "sha256": "02b5e54756612e1fa127b0fcdfcd9157fc96c02cc5e696cccf3e1cfaf9d59f66"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/locale/use-locale.controller.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Decides nothing: a hook over the locale store; the whole file read at the pin.",
+      "sha256": "c93a42c395c53532e91bbcc93d53b9e1e84a38c52e475aafc770c88079650ab5"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/locale/use-tool-name-locale.controller.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "A text knowledge content is labelled \"Unknown Tool\" in the name helper (lines 13-40): cosmetic, no row.",
+      "sha256": "04432742bdd5273558b313ed90593ba7daf6d763cf774e60f2337b1bca75acf6"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/segment/segment.mapper.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Decides nothing: copies id, ruleId and name (lines 5-9); the isActive filter is cdn.service.ts:662; the whole file read at the pin.",
+      "sha256": "0f5b5e7b82dafcb1b7e0ccd07e718fcfe54b15212a2ecc9061b8e7d51fe8ec03"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/segment/segment.types.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Decides nothing: types only; the whole file read at the pin.",
+      "sha256": "264d7584597eb4034ac0ebf8b9ff0dc59a1ce74a1e38632f5da6ad2624e2f433"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/segment/segments-eval.store.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Decides nothing: holds the segment results; active ids are those with isActive (lines 18-23), as segments.service.ts writes them; the whole file read at the pin.",
+      "sha256": "573099c2b72dac6b84edb1995c3172fa529241597f2b3dfa1c0893da6624d190"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/segment/timezone.mapper.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Decides nothing shown: fixTimezone (lines 7-18) only normalises the device timezone for analytics and the unused ConditionEvaluator (device-data.service.ts:36; analytics-data-collector.service.ts:95, conditions-evaluator.ts:73); fixTimezoneInCondition (24-42) is called nowhere. The rules engine reads the country from the browser's zone itself (rules-engine/src/browser-context.ts:50-51).",
+      "sha256": "c44e0b411e58359cd16effd96b81f8a62efbd469e8bbfb7684956f51af81ec4e"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/tool-items/baseline-journey/baseline-journey-steps.mapper.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Decides nothing: maps journey steps for analytics; the whole file read at the pin.",
+      "sha256": "7ad67cc78c7bb10b0a86e6740799815e1089d5d5bcb573843697d627b9a2ddc0"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/tool-items/baseline-journey/baseline-journey-store.service.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Analytics run records (lines 170-257); C-23.",
+      "sha256": "e708896124c29385c3c55dc66f07be1d23a07cd086fff8695459056911ddb5e0"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/tool-items/checklists/checklist-content.service.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Checklists are read in the widget language (lines 21-24); G5-13.",
+      "sha256": "ec36fbfc3bdc67bc1c33a15cb213f8203bf4d9ed5b291216d95f108ea69a08b3"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/tool-items/checklists/checklist-content.store.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Decides nothing: a store; the whole file read at the pin.",
+      "sha256": "45342b6057bba3180b9621a1e9694fd766625d506c8a089a2e64aeae88bebd3f"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/tool-items/checklists/checklist-success.service.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "The success dialog waits while another dialog is up, retrying each second (lines 30-46); A5-07's dialog gate.",
+      "sha256": "11e76bff4fe8fc9d066ace9486c61e7651020cca14e3e057b7f0af9e61601750"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/tool-items/common-mappers/attach-direction.mapper.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Cosmetic: an unknown placement falls back to Left (lines 5-19); no row.",
+      "sha256": "133d678a870906abb181cda687fd9ffbd22f185b875363646c5104fd0afaff5a"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/tool-items/common-mappers/content-html.mapper.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Strips empty paragraphs (line 1): cosmetic, no row.",
+      "sha256": "4488fa8475f09be134bb58820d0e8b40192a17c903bfd8ca180a08c162a2c59c"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/tool-items/content-aggregation/content-aggregation.service.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Opens an aggregated item's URL (lines 16-19); the K4-06 note.",
+      "sha256": "e01d0da1b4db091b9bb564db6269003732ddf969eed192ebf8020bbc1ce1e491"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/tool-items/content-aggregation/content-aggregation.types.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Decides nothing: types only; the whole file read at the pin.",
+      "sha256": "783b58fa116b73dc7a6943d02137c642555b2fc0cb5bf1d365c3e3886b9b2b6b"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/tool-items/help/help-content.service.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Throws with no locale; the hide-when-empty flag (lines 16-26); W5-07 and the P5 hide-when-empty rows.",
+      "sha256": "99ccc3e60d0d106984554bec6b08ca9cbaf1c8da066f57f6f0e9ec561b065380"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/tool-items/knowledge-content/knowledge-content.store.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Decides nothing: a store; the whole file read at the pin.",
+      "sha256": "1601fe34d9ed6dbd9043fa845839a562c1299614b62f1d604645f49404e4902d"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/tool-items/popup/popup.service.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "No resolved popup shows nothing (lines 53-103); P5-01.",
+      "sha256": "bb452b67007ebf0565dd2d77339816061c4ea77c2697130f40a549e4b1b3f6ec"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/tool-items/rule-engine/rule.mapper.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Every rule re-runs on each DOM change (line 9): timing only, and the Agent evaluates at check time what the player sees then; no row.",
+      "sha256": "db41cd98c4e09e7330e763672704be0f961141d72205f8a3915ad6be0c56d919"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/tool-items/tool-items.service.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Decides nothing: refreshes the IPC, checklists and widget list when items change (lines 15-21); the whole file read at the pin.",
+      "sha256": "00d457b4c9887fdfc1863532ad0dc1f5ef55201686681ff0c663c66793218d92"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/tool-items/tooltip/tooltips.service.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Loads the list in the reader's language through cdn.service.ts (lines 18-20), which T5-02 cites (Checkpoint 2).",
+      "sha256": "7bf19102c586ad63d674a967b6aa63779e38db5c608a384077ceb7eaa011c0e2"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/tool-items/validation/validation.store.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Validations keyed so one whose field leaves the page is dropped (lines 9-17): removes a stale block, never causes one; no row (Checkpoint 2).",
+      "sha256": "39c9cbcca4cc8147a6032c06535cfc1463c64c4d27df8115531e0ecbf7ee4a33"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/visibility-rules/conditions-evaluator.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "ConditionEvaluator (lines 106-149) is referenced nowhere in the player but its spec, so it decides nothing today.",
+      "sha256": "3b2c1f61f894a0a5086e53a8b9c1d122882839eaad493810bf2e049c2a9c986f"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/visibility-rules/conditions.types.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Decides nothing: types only; the whole file read at the pin.",
+      "sha256": "d332010d314cecb443d58e2113131debf38ac9738316d86695b0eecc74bc806e"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/visibility-rules/device-data.service.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Device data (lines 11-32) for analytics and the unused ConditionEvaluator; nothing shown.",
+      "sha256": "625abff24e3116c403316635b0f3aca1e88ddff4c5ad68c7f550f6d3a4efdc21"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/widget/content/user-preference/announcement-user-preference.service.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Storage only: a completion is scheduled only for REPEAT, the range key is today's UTC date (lines 19-25, 120-122); what shows is A5-05 / A5-06.",
+      "sha256": "ffb583d7a6cf4cba4740bbb50e6b7bda1926b0edd3ae51805b438d97a1bb5d9c"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/widget/content/user-preference/checklist-user-preference.service.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Ticks, the success dialog and completed counts (lines 61-84, 220-226, 308-318); C5-05 and A5-07.",
+      "sha256": "3c209444648b37cceeebb631ecdcd0322f9b9c26f9284a312ed37a0b4e0b31fe"
+    },
+    {
+      "repo": "apty-dap",
+      "path": "packages/apps/player/src/main-content-script/widget/content/user-preference/reminder-user-preference.service.ts",
+      "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+      "verdict": "Reminder create, update and done (lines 18-53); C-11.",
+      "sha256": "abc9de3e0dab5d314b73684bae18fc43cd63a0aaf923397d90ed0cbdca48e8e8"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/Technical/themesV2/themes-v2.actions.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: action creators; the whole file read at the pin.",
+      "sha256": "4bcc13b6bfeafc19643083de6577fd9f485cf22137c6353785ecb281f0fb5632"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/Technical/themesV2/themes-v2.reducer.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: stores what it is given; the whole file read at the pin.",
+      "sha256": "6ca66ddc7223a9bf417cf39935081c179309b7e825ab320a31a3eb99dd8d0a38"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/Technical/themesV2/themes-v2.selectors.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Banner position and icons from the default theme (lines 28-63); D-40.",
+      "sha256": "407d5636dcb0b41796963249280939c9915058596a59c5f7045d91a76b46a501"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/app/group-content/group-content.actions.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: action creators; the whole file read at the pin.",
+      "sha256": "774ef8af1dcc89202d62c3b31f0a59fec8908d46e1efb65e33d1bf1bc2f3ee32"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/app/group-content/group-content.reducer.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: stores what it is given; the whole file read at the pin.",
+      "sha256": "72e38bf98cd0e91c8036ed1c2f9592ca32eec972d4ff6f28770bbdc78b0504dd"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/app/keywords/keywords.actions.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: action creators; the whole file read at the pin.",
+      "sha256": "f7383926b2a133cfc5198f8d7025b03d927ca5b3893fe8db77fcf93e28164c50"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/app/keywords/keywords.effects.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "A failed keywords call stores an empty map, so keyword search matches nothing (lines 16-27); D-31.",
+      "sha256": "fbf1500dcbbe5d2b9600e6ca8125217b7dfed7022f59d6f1a977e6a2ae945b07"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/app/keywords/keywords.reducer.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: stores what it is given; the whole file read at the pin.",
+      "sha256": "595b2a3ee4bfb3d689a16029517d039cf012747d6f59c8e4955d477b3f467fbe"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/app/locales/locales.actions.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: action creators; the whole file read at the pin.",
+      "sha256": "85becf5cd7bc1b832ab9c081b5b0ab9f7383f4b8bebe79eaeb452c969e83335c"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/app/rule-engine/rule-engine.actions.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: action creators; the whole file read at the pin.",
+      "sha256": "102456f317215e6dbe5f5ce36e7831a2bdcaf6c2dd9c2e88710a9908621e48c4"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/app/rule-engine/rule-engine.reducers.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: stores the rules and their context pools as given (lines 27-70); the whole file read at the pin.",
+      "sha256": "2fd1697be84106f76f6b34d33794566eb0c834f5c11a2664c47504eacb7df6e0"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/app/rule-engine/rule-engine.selector.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "A rule's inputs: element, script and window pools, active segments, and tool progress from the user's file (lines 12-34). 4.x rule conditions are decided in the browser, so the flow's rule row is \"?\" (C4X-05).",
+      "sha256": "70cfbd2fcb2fec66cd907f73ab23ac9e6600bf06584d23f9387d5dc7d2419b0f"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/onboarding/index.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: re-exports; the whole file read at the pin.",
+      "sha256": "3b1376cfdd5c5607ad9226c1eb3c113359d4fe62176b69a175cdd1e1514346dc"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/onboarding/onboarding-list/onboarding-list-row/onboarding-list-row.component.tsx",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Display only: a row's counts (lines 16-43); O4-05 and O4-06 decide the list.",
+      "sha256": "06fbdbd58651ed7a18b167823cde0115eaba500cc031952482366ebab31de12c"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/onboarding/onboarding-tasks/onboarding-task-row/onboarding-task-row.component.tsx",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Display only: ticks and the pending item; O4-05 and O4-06.",
+      "sha256": "3530eee584a0123f8ab414892d8969293f51201527f30c78677348b1597d854e"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/onboarding/onboarding-tasks/onboarding-tasks.component.tsx",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Display only: an empty list renders \"0\" (lines 119-220); O4-05 and O4-06.",
+      "sha256": "4a93c6020065ab112cd726b7196d305f605dcd40ae1fa59613bb42705947339a"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/onboarding/onboarding.actions.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: action creators; the whole file read at the pin.",
+      "sha256": "092b809f52d9b0e100bb1cc6d6693dc72f2180b083b9a2a08ced9be50cc897b6"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/onboarding/onboarding.reducer.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: stores what it is given; the whole file read at the pin.",
+      "sha256": "68afe2144373f98697166f14a50dcffe2c6bf438daf29ea0ed1bb4263af264df"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/tool-list/custom-content/custom-content-modal/content-error/content-error.tsx",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "One viewer the modal picks by type; displays what it is given. A viewer blanked by the page's CSP is NOT VERIFIED; no row.",
+      "sha256": "64781d57388652c4319a703f31b999c501236f28028fbc24cc67685025cb25b4"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/tool-list/custom-content/custom-content-modal/content-image/content-image.tsx",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "One viewer the modal picks by type; displays what it is given. A viewer blanked by the page's CSP is NOT VERIFIED; no row.",
+      "sha256": "1a2b758ee91b434545cb38167bfde7395fcdc7f576b36d5e87bf7f4727852762"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/tool-list/custom-content/custom-content-modal/content-mp4/content-mp4.tsx",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "One viewer the modal picks by type; displays what it is given. A viewer blanked by the page's CSP is NOT VERIFIED; no row.",
+      "sha256": "2941c84da6be6ea9c80538d3b0adffac8d22be612ddec1823d9729749fc35970"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/tool-list/custom-content/custom-content-modal/content-text/content-text.tsx",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "One viewer the modal picks by type; displays what it is given. A viewer blanked by the page's CSP is NOT VERIFIED; no row.",
+      "sha256": "b9f8e66c08af5a59f773cdd1a23a8a228d2205db8aea7a1815a9cf94f9adc0f8"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/tool-list/custom-content/custom-content-modal/content-video/content-video.tsx",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "One viewer the modal picks by type; displays what it is given. A viewer blanked by the page's CSP is NOT VERIFIED; no row.",
+      "sha256": "46cb6dc4cd59ff3f524e9f8f9b8a863c9e04c536efb7b9df0b4ac6403a79c3f3"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/tool-list/custom-content/custom-content-modal/content-vimeo/content-vimeo.tsx",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "One viewer the modal picks by type; displays what it is given. A viewer blanked by the page's CSP is NOT VERIFIED; no row.",
+      "sha256": "a2cec98fda9f5a9db6facfe927318d91de20fe42bb1646104813e7343d477c29"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/tool-list/custom-content/custom-content-modal/content-youtube/content-youtube.tsx",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "One viewer the modal picks by type; displays what it is given. A viewer blanked by the page's CSP is NOT VERIFIED; no row.",
+      "sha256": "72637be4ab96b1913cc4b13c5bfd9eb2b81c3cd0e1ec63a97b17632058dc6a0e"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/tool-list/custom-content/custom-content-modal/custom-content-modal.tsx",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "The viewer by type: iframe, video, image or text, error text otherwise (lines 67-207). A viewer blanked by the page's CSP is NOT VERIFIED; no row.",
+      "sha256": "cb589252cd5599d5e7cc75f0ee580772b675bcc0b4db63f2cbd80d77b11cde41"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/tool-list/custom-content/custom-content.actions.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: action creators; the whole file read at the pin.",
+      "sha256": "64736a33a4a8c16ce616aa3d5a36b280a0abea6234c363e2a39095065bb771db"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/tool-list/custom-content/custom-content.reducer.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: stores what it is given; the whole file read at the pin.",
+      "sha256": "62a875e50a771cd14fc395eac87da977cec2a93503c84c021afbca6853778b33"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/tool-list/custom-content/custom-content.selectors.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Viewer lookup (lines 10-15); the viewer by type is the modal's.",
+      "sha256": "30c2f48cbb97df8ab89b8f85078c98f7002b7926b379cc2f94475493ec7e0a90"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/tool-list/custom-content/index.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: re-exports; the whole file read at the pin.",
+      "sha256": "2171df1c5c57c2d80becd9c94d6008402ac528a351477b2aeaa3a4eb67a46bc8"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/tool-list/flows/flows.actions.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: action creators; the whole file read at the pin.",
+      "sha256": "8e29824afebf372e2c1fed50e92298c62a256f33f87ef65b10df938e21e6307e"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/tool-list/flows/flows.reducer.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Stores flows and steps as given; a failed load leaves the list empty (lines 74-86), which the load rows report; only the found step keeps its element state (94-128).",
+      "sha256": "4c56a18185a7970acf3b9fb43949e974020006604c2d05a20ed62bd10f54bbc5"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/tool-list/flows/flows.selectors.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: plain lookups (lines 5-33); the whole file read at the pin.",
+      "sha256": "c57f3cb27b868b6c3ad6f7375090f47da3863d6d62ad9889bfaa69d1ed77d9f6"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/tool-list/flows/index.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: re-exports; the whole file read at the pin.",
+      "sha256": "806f542612abf3a31a7bb2e471742708fcdf4feecb698adf4b28118d8939932f"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/tool-list/group-content/group-content-row/group-content-row.component.tsx",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Most-used and favourites rows (lines 44-104); K4-08, D-29, D-30.",
+      "sha256": "7a2770679d74dd6240690be584eca30240795768a5510b6e9c52dce5145e791f"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/player-ui/body/content/tool-list/group-content/group-content-tags-renderer.component.tsx",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Tag groups (lines 20-31); D-29, D-30.",
+      "sha256": "9b66f85a751fde7bb547db7ba5e194e8cfffb66e1495acd4b0da517dd4331f06"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/tools-ui/activities/activities.actions.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: action creators; the whole file read at the pin.",
+      "sha256": "2a694211ccdc14a9c17220592b7fcca6327fb6d8d967b9e784fdf264213a397e"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/tools-ui/activities/activities.reducers.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: stores what it is given; the whole file read at the pin.",
+      "sha256": "faac2179875cc9cdb186881778b1e328984047545d5551e3acaae97edb8bf1ac"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/tools-ui/activities/activities.selectors.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: plain lookups; the whole file read at the pin.",
+      "sha256": "a2473a2191758a92bca5c167a4ec3b66120caf911a5f28be90abc302c6f205f3"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/tools-ui/announcements/actions/cta/cta-actions.component.tsx",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Marks each CTA visited (lines 20-52); A4-05.",
+      "sha256": "4357dae499e75156c74597cd206498f758cf5b247abe5f06f99634a2789b5a9b"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/tools-ui/announcements/actions/legacy/legacy-actions.component.tsx",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Hide removes and stores the announcement (lines 23-44); A4-05.",
+      "sha256": "42a74f4a17e53ca35e5c8d0e9f3072e22bcedd5e374a1bcd4540ffd849022221"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/tools-ui/announcements/announcement-cta.effects.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "After every CTA is visited, or Hide, the announcement is removed and stored (lines 76-161); A4-05.",
+      "sha256": "c61860a90ac10240b48b74a6e409d3455d74ba6a74e738c7ababbb09a0fd8e82"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/tools-ui/announcements/announcements.actions.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: action creators; the whole file read at the pin.",
+      "sha256": "128e99a98f85917dee3317abafe283d1d9986ba3e22ed4d884f57f45f6127e23"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/tools-ui/announcements/announcements.reducer.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: stores what it is given; the whole file read at the pin.",
+      "sha256": "6c9993fc87da3d4681436c71951b13e6d14c5769cf39c895cfe2e37ab72ad703"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/tools-ui/announcements/index.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: re-exports; the whole file read at the pin.",
+      "sha256": "06ef8ccca48c38b4115d0256a6e05886a8075dee03a2bd2980af5c111649e543"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/tools-ui/launchers/index.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: re-exports; the whole file read at the pin.",
+      "sha256": "6063c897c36e462b97ea258711c82c87d7b40b5abce45e33b3e41cf93d037545"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/tools-ui/launchers/launchers.actions.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: action creators; the whole file read at the pin.",
+      "sha256": "5070d99305f55380358da2664512d42720cbd4f60307078e4929c579d3a37542"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/tools-ui/launchers/launchers.effects.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Sends element fields to the content script (lines 29-43), resets items outside the active frames (66-76; the frame gate is a row). Nothing dropped.",
+      "sha256": "2833009bbcc548a6d80719fd720674f0b98b54b99a680b27b89729292dd8fad7"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/tools-ui/launchers/launchers.reducer.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: replaces items by id (lines 40-65); the whole file read at the pin.",
+      "sha256": "2ddc477835a27d0cbe2510d04680099990028be653dfb0b14ea02de6e399e5d5"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/tools-ui/segments/index.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: re-exports; the whole file read at the pin.",
+      "sha256": "06a05874696df671e230b158c984113481cd8378fad67dc264bf306987ae4c12"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/tools-ui/segments/segments.actions.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: action creators; the whole file read at the pin.",
+      "sha256": "e82fcb8afbabad330e5fd298f8830d39b8818293cdb11c0e4cc7e4d4564c5211"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/tools-ui/segments/segments.reducers.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Stores the segments, the active ids and the segment-js flags as given (lines 21-35); the waits on them are SCR-13 and D-01.",
+      "sha256": "4fdb4af399279491b890d4ac5e517b8d51608d6c76050b24ecc1bc17a1a065db"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/tools-ui/tooltips/index.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: re-exports; the whole file read at the pin.",
+      "sha256": "4608788c8f95b210916e581e40661f802bdb69a8cc37f21e4240a9832f968b12"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/tools-ui/tooltips/tooltips.actions.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: action creators; the whole file read at the pin.",
+      "sha256": "35fe9e419a83936ccbdf44bb52a41e8857785f79a2ab561b090157ecaf0799a7"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/tools-ui/tooltips/tooltips.effects.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Sends element fields to the content script (lines 41-57), resets items outside the active frames (71-81; the frame gate is a row), defaults the appearance to Icon (95). Nothing dropped.",
+      "sha256": "9bcaa09b23d6c459176ceee82a4ee355c85f779939fc05d1d1c1d293d68ed286"
+    },
+    {
+      "repo": "apty-assist",
+      "path": "player3.0/src/components/tools-ui/tooltips/tooltips.reducer.ts",
+      "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+      "verdict": "Decides nothing: replaces items by id (lines 40-62); the whole file read at the pin.",
+      "sha256": "9f7db16853a4edfe395edb385ce5766f9823d2337d7079fb43312a4a5f49d033"
     }
   ]
 }

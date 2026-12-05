@@ -75,6 +75,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 E2E matrices | `42dc8374` | `se-flow-phase3-5x` (15 cases) and `se-flow-phase3-4x` (13): one per Phase 3 symptom and version, one per decided cause family, every reused condition's row or its covering line; each case also asserts the user file (GET at most once, never written) and that no `sessionStorage` value reaches the card, storage or a model (step 5) |
 | E2E dapty-cdn host | `f87dff77` | The test's fake content host answers a path with nothing published as the shared kit's does (a 200 with the JSON not-found page); assertions unchanged (Checkpoint 3) |
 | P3 step 5: the brief's cases | `b42c8a79` | Six cases per version: the union, A-10 with a second matching application, IDs given and found, a bare how-to, Re-check flipping a row; each with the user-file and `sessionStorage` checks |
+| P4 step 2: uncited files | the commit after Checkpoint 3 | The 90 Apty files no range cites are each read and recorded in the manifest's `examined` list (verdict, pin, whole-file hash); the audit counts them as mapped and names one that changed. No unexamined file remains |
 
 ## 2. Test output
 
@@ -1800,6 +1801,39 @@ or DELETE to the content host, and no value from the page's
 | 13 | 4.x | An onboarding task not deployed | `the onboarding task 'New starter' doesn't show` | Title "Why the onboarding task “New starter” may not show or tick"; O4-05 |
 | 14 | either | Any | `Dapty is not answering my user` | The "Ask Dapty chat check" card; no model request until the SE asks |
 
+### Phase 4 step 2: the uncited files
+
+The audit listed 90 Apty files under the audited roots that no range cites
+(34 apty-dap, 56 apty-assist; the 59 after Phase 2 plus the Phase 3
+folders). Each was read at its pin and recorded in the coverage manifest's
+new `examined` list: repository, path, the pin, a verdict, and the whole
+file's hash (`hashFile`: every line, so lines added at the end count too).
+69 verdicts were already in this file ("Uncited files under the Phase 3
+folders" and the Phase 2 list); 21 were read now. None needed a new
+condition: each is plumbing (types, stores, re-exports, action creators),
+cosmetic (a fallback label, an empty-paragraph strip, a viewer per media
+type), analytics only (C-23), or already decided by a cited condition
+(A4-05, A5-07, G5-13, K4-06, P5-01, D-29, D-30). Three verdicts read now:
+
+* `cdn/file-timestamp.ts`: which copy of a file the player fetches
+  (content-config's stamp, else the nearest level's latest, else now;
+  lines 4-27), not whether an item shows; the replay reproduces it.
+* `segment/timezone.mapper.ts`: `fixTimezone` (7-18) only normalises the
+  device zone for analytics and the unused ConditionEvaluator;
+  `fixTimezoneInCondition` (24-42) is called nowhere; the rules engine
+  reads the country from the browser's zone itself
+  (`rules-engine/src/browser-context.ts:50-51@3f3adba`).
+* `tool-items/rule-engine/rule.mapper.ts:9`: every rule re-runs on each
+  DOM change: timing only; the Agent evaluates what the player sees at
+  check time.
+
+The audit treats an examined file as mapped, and names it as changed when
+its hash no longer matches (`check-apty-coverage.test.mjs` "a file read and
+recorded as deciding nothing…" and "an examined file needs…", both failed
+first). `audit:apty-coverage` now: `✓ 331 conditions; every hashed range
+matches the checkouts; 329/331 have ruleIds; 90 files read that decide
+nothing`, and no `unmapped:` line. **No unexamined file remains.**
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -1962,9 +1996,8 @@ New question: does Apty's content host send a bare 404 or the JSON
 not-found page for a file never published?
 
 **Exact next step:** Phase 4, step by step as FINISH-ALL lists it. Step 2
-(the uncited files) is ready in the working tree: `examined` in the
-coverage manifest (90 files, each with a verdict and the whole file's
-hash) and the audit's support for it. Then the security review, knip,
+(the uncited files) is done (the commit after Checkpoint 3). Then the
+security review, knip,
 budgets, accessibility, the owner items, the live scripts, the docs,
 pilot readiness, the final review, the final full E2E and preflight,
 and the final REPORT.
