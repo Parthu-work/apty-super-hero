@@ -358,7 +358,9 @@ export function createAptyFiles(readers: AptyFilesReaders) {
           pinned.source,
           pinned.context,
           asked,
-          fresh === undefined ? {} : { fresh },
+          // A first pass reuses what the case read moments ago (its intake
+          // reads app-data.json for the page's user), as the CDN path does.
+          fresh === undefined ? { reuseWithinMs: CDN_REUSE_MS } : { fresh },
         ),
         asked,
       ).catch(() => undefined);

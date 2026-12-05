@@ -66,6 +66,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 A-10 items | the commit after the page reads | A-10 looks in each Phase 3 kind's own list: announcement.json, knowledge-content.json, 5.x checklist.json, 4.x onboarding.json (4.x KC and tasks by their own name matchers); S-SAVE, S-REMIND and S-LINK in the workflow list; no list for a symptom with no item |
 | P3 A5-07 dialog | the commit after the step 4 hand-off | The page reads the marker of each dialog A5-07 counts inside Apty's open shadow roots; another dialog open is a candidate, never ✗; the announcement's own marker does not count |
 | P3 user file in a case | the commit after A5-07 | A case that runs User history (S-AUTO, S-ANNOUNCE, S-CHECKLIST, S-ONBOARD, S-SAVE, S-REMIND) reads `users/{userId}.json` once, on both versions, and its groups read it; before, only the 5.x S-AUTO pack read it, so the Phase 3 user-history rows always said "not read" |
+| IDs given: one read per file | the commit after the union fallback | With all three IDs given, a case's first pass reuses a file the case read moments earlier (the intake reads `app-data.json` for the page's user) instead of asking again, as the page-matched path does (15 s); Re-check still asks again (found by the Phase 3 E2E) |
 | P3 router: union fallback | the commit after Checkpoint 3's audit | "the popup keeps showing", "my progress is lost" and "the link does nothing" (FINISH-ALL step 4's examples) run their union; before, no route |
 | P3 router: item name | `26dc7e0e` | The Phase 3 wording reads the message without the item's quoted name: the announcement "Quarter close reminder" no longer adds S-REMIND (found by the E2E) |
 | P3 LO4 language | `394a1d2a` | The language the SE names ("instead of French") reaches the 4.x case as the page's `language`, ahead of the item's name, so G4-05 decides it; before, only a query that was itself a language matched (found by the E2E) |
@@ -1667,6 +1668,18 @@ asserts that it ran as a case with its rows.
   `noRow` conditions, the same before the switch. The "newer" lines are
   the Phase 1 ranges verified on `a2d73e67` / `3ad61ef9`.
 - Full E2E (`npm run test:e2e`, 180 s per file): CP3_E2E_RESULT.
+
+**Found by the Checkpoint 3 run.** With all three IDs given, the 5.x
+announcement case asked for `app-data.json` twice, the second time
+conditionally. The intake had read it to find the page's user
+(`pageUserOf`), and the pinned replay path (`apty-files.ts`) turned a first
+pass's unset `fresh` into `replayResourceSource`'s default `fresh: true`,
+so the check pack revalidated it. The page-matched path reuses a copy from
+the last 15 s unless `fresh === true` (`CDN_REUSE_MS`). The pinned path now
+does the same (`reuseWithinMs`); Re-check passes `fresh: true` and still
+asks again. Fail-then-pass: `content-source.test.ts` "a fresh read with
+reuseWithinMs…" and `apty-files.test.ts` "reads a first pass through the
+pinned replay…" failed; with the change browser-runtime 3392/3392.
 
 #### Hand-test script (Checkpoint 3)
 

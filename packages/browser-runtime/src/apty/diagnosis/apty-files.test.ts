@@ -647,6 +647,36 @@ describe("another application's list (A-10, A-10b)", () => {
     );
   });
 
+  it("reads a first pass through the pinned replay reusing what the case read in the last 15 s; Re-check asks again", async () => {
+    const fetchFile = vi.fn(async () => listed([]));
+    const source = {
+      resolveContext: vi.fn(),
+      listFiles: vi.fn(() => []),
+      fetchFile,
+      clear: vi.fn(),
+    };
+    const apty = createAptyFiles({
+      clientFiles: async () => silent,
+      replay: () => ({ source, context, idsGiven: true }),
+    });
+    await apty.files({ tabId: 1 }, undefined, ["app-data.json"]);
+    expect(fetchFile).toHaveBeenLastCalledWith(
+      context,
+      "app-data.json",
+      {},
+      { fresh: true, reuseWithinMs: 15_000 },
+    );
+    await apty.files({ tabId: 1 }, undefined, ["app-data.json"], {
+      fresh: true,
+    });
+    expect(fetchFile).toHaveBeenLastCalledWith(
+      context,
+      "app-data.json",
+      {},
+      { fresh: true },
+    );
+  });
+
   it("reads it through the CDN source the files came from when the case is not pinned (A-10b)", async () => {
     const fetchForApplication = vi.fn(async () =>
       listed([{ name: "Take a tour" }]),

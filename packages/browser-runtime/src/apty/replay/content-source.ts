@@ -46,6 +46,8 @@ import { checkSchema } from "./schemas.js";
 export interface ReplayFetchOptions {
   /** Ask the host again (Re-check), with a conditional request when the cache has a validator. */
   fresh?: boolean;
+  /** With `fresh`: a copy fetched less than this long ago is reused (a case's first pass, after its intake read). */
+  reuseWithinMs?: number;
 }
 
 export interface ReplaySource extends AptyContentSource {
@@ -382,7 +384,7 @@ export function createReplaySource({
     context: AptyContentContext,
     file: string,
     extra: AptyFileExtra,
-    { fresh = false }: ReplayFetchOptions,
+    { fresh = false, reuseWithinMs }: ReplayFetchOptions,
   ): Promise<AptyFileResult> {
     const base = context.contentURL.replace(/\/+$/, "");
     if (!allowedBases.has(base)) {
@@ -397,7 +399,13 @@ export function createReplaySource({
     const { path, spec } = built;
     const key = `${base}/${path}`;
     const cached = cache.get(key);
-    if (cached && !fresh) return { ...cached.result, fromCache: true };
+    const recent =
+      cached !== undefined &&
+      reuseWithinMs !== undefined &&
+      now() - cached.result.fetchedAt < reuseWithinMs;
+    if (cached && (!fresh || recent)) {
+      return { ...cached.result, fromCache: true };
+    }
     const missing = unpublished.get(key);
     if (missing && !fresh) return missing;
     unpublished.delete(key);

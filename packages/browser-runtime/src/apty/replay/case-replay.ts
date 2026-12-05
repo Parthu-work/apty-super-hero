@@ -296,8 +296,9 @@ export function replayResourceSource(
   names: readonly string[],
   {
     fresh = true,
+    reuseWithinMs,
     now = Date.now,
-  }: { fresh?: boolean; now?: () => number } = {},
+  }: { fresh?: boolean; reuseWithinMs?: number; now?: () => number } = {},
 ): ResourceSource {
   let loading:
     | Promise<{
@@ -310,7 +311,12 @@ export function replayResourceSource(
     const resources: AptyObservedResource[] = [];
     const bodies = new Map<string, AptyResourceBody>();
     for (const [index, name] of publishTimesFirst(names).entries()) {
-      const result = await source.fetchFile(context, name, {}, { fresh });
+      const result = await source.fetchFile(
+        context,
+        name,
+        {},
+        reuseWithinMs === undefined ? { fresh } : { fresh, reuseWithinMs },
+      );
       const call = asCall(result, context.contentURL, index, at);
       if (!call) continue;
       resources.push(call.resource);

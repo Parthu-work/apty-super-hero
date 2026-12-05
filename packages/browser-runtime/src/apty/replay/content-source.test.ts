@@ -672,6 +672,38 @@ describe("fetchFile", () => {
       failure: "host_not_allowed",
     });
   });
+
+  it("a fresh read with reuseWithinMs reuses a copy fetched that recently, and asks again once it is older", async () => {
+    let clock = 1_000;
+    const { replay, context, calls } = await ready(
+      { [`${T}/app-urls.json`]: APP_URLS },
+      { now: () => clock },
+    );
+    await replay.fetchFile(context, "app-urls.json");
+    clock += 5_000;
+    expect(
+      await replay.fetchFile(
+        context,
+        "app-urls.json",
+        {},
+        { fresh: true, reuseWithinMs: 15_000 },
+      ),
+    ).toMatchObject({ ok: true, fromCache: true });
+    const asked = () =>
+      calls.filter((c) => c.url.startsWith(`${T}/app-urls.json`)).length;
+    expect(asked()).toBe(1);
+
+    clock += 15_000;
+    await replay.fetchFile(
+      context,
+      "app-urls.json",
+      {},
+      { fresh: true, reuseWithinMs: 15_000 },
+    );
+    expect(asked()).toBe(2);
+    await replay.fetchFile(context, "app-urls.json", {}, { fresh: true });
+    expect(asked()).toBe(3);
+  });
 });
 
 describe("one host gate on every path (AUDIT-CORRECTIONS A1)", () => {
