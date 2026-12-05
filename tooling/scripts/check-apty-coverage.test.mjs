@@ -16,6 +16,7 @@ import {
   shapeProblems,
   unmappedFiles,
   unreachedForPhase,
+  watchFindings,
 } from "./check-apty-coverage.mjs";
 
 const SCRIPT = fileURLToPath(
@@ -470,4 +471,125 @@ test("a condition recorded as having no row passes the reach check; one with rul
   assert.deepEqual(shapeProblems({ conditions: [{ ...quiet, noRow: "" }] }), [
     "conditions[0] (C-23): noRow",
   ]);
+});
+
+/** A throwaway repository with a release branch cut before `later`, the watched commit. */
+function fakeReleases() {
+  const dir = mkdtempSync(join(tmpdir(), "apty-watch-"));
+  git(dir, "init", "-q", "-b", "development");
+  writeFileSync(join(dir, "a.ts"), "a\n");
+  git(dir, "add", ".");
+  git(dir, "commit", "-q", "-m", "one");
+  git(dir, "branch", "rc-1.0.0");
+  writeFileSync(join(dir, "a.ts"), "b\n");
+  git(dir, "commit", "-q", "-am", "two");
+  return { dir, later: git(dir, "rev-parse", "HEAD") };
+}
+
+const watch = (commit, extra = {}) => ({
+  condition: "W5-08",
+  repo: "apty-dap",
+  commit,
+  branches: "rc-*",
+  onRelease: "change",
+  note: "The row changes once a release has it.",
+  ...extra,
+});
+
+test("a watched development-only commit is pending until a release branch contains it, then named", () => {
+  const { dir, later } = fakeReleases();
+  const manifest = {
+    conditions: [entry([], { status: "not_found" })],
+    watch: [watch(later)],
+  };
+  const dirs = { "apty-dap": dir };
+  assert.deepEqual(
+    watchFindings(manifest, dirs).map((f) => [f.kind, f.branches]),
+    [["pending", undefined]],
+  );
+  git(dir, "branch", "rc-1.1.0", later);
+  assert.deepEqual(
+    watchFindings(manifest, dirs).map((f) => [f.kind, f.branches]),
+    [["released", ["rc-1.1.0"]]],
+  );
+  const unknown = watchFindings(
+    {
+      conditions: [entry([], { status: "not_found" })],
+      watch: [watch("f".repeat(40))],
+    },
+    dirs,
+  );
+  assert.equal(unknown[0].kind, "unknown");
+  assert.match(unknown[0].detail, /not in the checkout/);
+  const noReleases = mkdtempSync(join(tmpdir(), "apty-watch-none-"));
+  git(noReleases, "init", "-q", "-b", "development");
+  git(noReleases, "commit", "-q", "--allow-empty", "-m", "one");
+  const none = watchFindings(
+    {
+      conditions: [entry([], { status: "not_found" })],
+      watch: [watch(git(noReleases, "rev-parse", "HEAD"))],
+    },
+    { "apty-dap": noReleases },
+  );
+  assert.equal(none[0].kind, "unknown");
+  assert.match(none[0].detail, /no rc-\* branch/);
+});
+
+test("the command fails once a release has a commit whose row must change, and only names one to re-read", () => {
+  const { dir, later } = fakeReleases();
+  const first = git(dir, "rev-parse", "HEAD~1");
+  const manifestFile = join(
+    mkdtempSync(join(tmpdir(), "apty-manifest-")),
+    "m.json",
+  );
+  const write = (watches) => {
+    const manifest = {
+      repos: { "apty-dap": { pinned: first } },
+      conditions: [entry([], { status: "not_found" })],
+      watch: watches,
+    };
+    writeFileSync(manifestFile, JSON.stringify(manifest));
+  };
+  const run = () => {
+    try {
+      return {
+        code: 0,
+        out: execFileSync(
+          "node",
+          [SCRIPT, "--manifest", manifestFile, "--dap", dir, "--assist", dir],
+          { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+        ),
+      };
+    } catch (error) {
+      return { code: error.status, out: `${error.stdout}${error.stderr}` };
+    }
+  };
+  write([watch(later)]);
+  const pending = run();
+  assert.equal(pending.code, 0, pending.out);
+  assert.match(pending.out, /watch: W5-08 .* in no rc-\* branch yet/);
+  git(dir, "branch", "rc-1.1.0", later);
+  const released = run();
+  assert.equal(released.code, 1);
+  assert.match(
+    released.out,
+    /W5-08: rc-1\.1\.0 contains .*The row changes once a release has it/,
+  );
+  write([watch(later, { onRelease: "re-read" })]);
+  const reread = run();
+  assert.equal(reread.code, 0, reread.out);
+  assert.match(reread.out, /released: W5-08 .* rc-1\.1\.0: re-read/);
+});
+
+test("a watch needs a known condition, a repo, a full commit, a branch prefix and what to do", () => {
+  const problems = shapeProblems({
+    conditions: [entry([], { status: "not_found" })],
+    watch: [
+      watch("f".repeat(40), { condition: "NOPE" }),
+      watch("abc", { branches: "rc*x", onRelease: "maybe", repo: "x" }),
+    ],
+  });
+  assert.equal(problems.length, 5, problems.join("\n"));
+  assert.ok(problems.some((p) => /watch\[0\].*NOPE/.test(p)));
+  assert.ok(problems.some((p) => /watch\[1\].*commit/.test(p)));
 });

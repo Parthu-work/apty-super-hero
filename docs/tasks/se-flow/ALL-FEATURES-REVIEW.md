@@ -79,6 +79,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P4 step 1: the Client config read | the commit after step 2 | The tab reads a Client's web-accessible config with a 3 s abort, a 256 KB cap and no credentials; before, a silent or huge file named by the page could hold the probe |
 | P4 step 1: redaction tests | the commit after the Client config read | A test per new evidence field (the user file, themes, the 4.x CSS, both `sessionStorage` readers) that a synthetic email and token never come out |
 | P4 step 1: knip | the commit after the redaction tests | `knip --strict` passes: three exports nothing reaches lose `export`; exports only tests import are tagged `@internal` |
+| P4 step 5: drift guard | the commit after knip | `watch` in the coverage manifest: nine development-only Apty commits; a release branch holding a "change" commit (W5-51, A5-06) fails `audit:apty-coverage` / `audit:apty-drift`. D-10 wording confirmed; the `offscreen` trade-off written |
 
 ## 2. Test output
 
@@ -1887,6 +1888,63 @@ recorded as deciding nothing…" and "an examined file needs…", both failed
 first). `audit:apty-coverage` now: `✓ 331 conditions; every hashed range
 matches the checkouts; 329/331 have ruleIds; 90 files read that decide
 nothing`, and no `unmapped:` line. **No unexamined file remains.**
+
+### Phase 4 step 5: the owner items
+
+**The MCP `offscreen` permission (trade-off; one question in the Phase 4
+REPORT).** The tenant and page RegExps run only in the 50 ms regex worker
+(`regex/runner.ts`, `new Worker(...)`). An MV3 service worker has no
+`Worker`, so a check reached from the service worker alone (the MCP
+bridge) gets "unavailable" for a 4.x URL pattern or a tenant regex and
+asks for the IDs, as on a timeout (`runner.test.ts` "says unavailable
+where no worker can run…"). The side panel, where SEs run checks, is
+unaffected. With `offscreen`, the bridge would open an offscreen document
+that hosts the worker, so the bridge answers those checks as the side
+panel does. Cost: one more manifest permission, one more extension page
+(the offscreen document) to build, review and keep inside the same
+regex limits, and its lifetime to manage. Install prompt: Chrome lists no
+warning for `offscreen` in its permission-warnings table, so an update
+should not disable the extension or ask the user again (NOT VERIFIED here:
+confirm on a packed build before release). Not added.
+
+**W5-51 drift guard.** The coverage manifest gains `watch`: an Apty commit
+found on `development` only, the condition it touches, the release
+branches to look in (`rc-*`), and whether its row must change
+(`onRelease: "change"`) or only be re-read. `audit:apty-coverage` and
+`audit:apty-drift` read every local and remote-tracking branch: a release
+branch that contains a "change" commit fails the run with the note; a
+"re-read" one is named; none is "in no rc-* branch yet"; with no release
+branch fetched, each watch says so (fetch them first, read only:
+`git fetch origin refs/heads/rc-5.2.4:refs/remotes/origin/rc-5.2.4`).
+Fail-then-pass: `check-apty-coverage.test.mjs` "a watched development-only
+commit is pending until a release branch contains it…", "the command fails
+once a release has a commit whose row must change…" and "a watch needs a
+known condition…" (they failed on the missing `watchFindings`). Checked
+on the real checkout with `rc-5.2.1` … `rc-5.2.4` fetched: every watch
+"in no rc-* branch yet (4 checked)"; `rc-5.2.4` (`797f2594`) still matches
+every hashed range.
+
+Every `development`-only change, re-read 2026-12-05 at apty-dap
+`development` `1461e102` (70 ranges differ from the pin; 53 are the same
+lines moved, found by hash at an offset):
+
+| Condition | Commit | Change | Watch |
+|---|---|---|---|
+| W5-51 (ST5-06) | `bc82576a` APTY-6028 | A split step tries `splitAttemptsOf(waitForSplit)` times, 5 to 60 (Phase 1-close step 5) | **change** |
+| A5-06 (AN5) | `e0cda3f1` APTY-5800 | The schedule moved to `lib-shared-core` `announcement-recurrence.ts`; a weekly schedule compares `getDay() + 1` (1 = Sunday) with the saved weekdays, where the pin compares `getDay()` (apty-dap `packages/apps/player/src/main-content-script/visibility-rules/recurrence-rule.service.ts:81-106@3f3adba`; `packages/libs/shared/core/src/utilities/announcement-recurrence.ts:214-232@1461e102`). New since Phase 1's list (A5-06 is a Phase 3 condition): the Agent's mirror (`announcement-5x.ts:234-241`) follows the pin | **change** |
+| A5-05 | `e0cda3f1` | The mapper calls `recurrenceRuleOf`, the same rule; `popupAcceptanceActionIds` moved unchanged | re-read |
+| C-18 | `21f47bc8` | A "Done" label line between the focus-lock lines | re-read |
+| W5-15, T5-01 | `ee5bb67e` APTY-5977 | Optional, nullable mobile fields on workflow and tooltip locale rows | re-read |
+| W5-24, K5-03 | `ba895da5` CS-3119 | `getToolContentRaw` made public with a doc comment; `help-content.service.ts` (examined) gains `loadLaunchableContentIds` for chat suggestions, which decides nothing shown | re-read |
+| W5-41 | `eab0d900` | Floating steps gain `mobileScreenId` (nullable) | re-read |
+
+apty-assist (4.x) `development`: no cited range changed.
+
+**D-10 (confirmed).** Its row is SCR-06, worded "the script reads
+window.X, but it runs in the extension's isolated world, where the page's
+own variables are undefined" (`agent-core` `scripts/verdicts.ts:233-244`).
+That is the part D-10 maps. Once per frame and the SSO token probe stay
+partial: the probe's path and token are never the Agent's. No change.
 
 ## 4. Owner decisions as answered
 

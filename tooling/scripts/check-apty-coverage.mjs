@@ -33,6 +33,11 @@
  * symptom of that phase runs: each needs a rule ID a source file names,
  * the phase's `symptoms` that run it, and a `group` one of those symptoms'
  * check groups is (agent-core `symptoms.ts`).
+ * The manifest's `watch` list names Apty commits found on `development`
+ * only (Phase 1-close step 5): a release branch (`branches`, a prefix such as
+ * `rc-*`) that contains one fails the run when its row must change
+ * (`onRelease: "change"`, W5-51) and is named to re-read otherwise. Fetch the
+ * release branches first; with none fetched, each watch says so.
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -53,6 +58,8 @@ export const REPOS = ["apty-dap", "apty-assist"];
 const VERSIONS = new Set(["4.x", "5.x"]);
 const STATUSES = new Set(["verified", "corrected", "inferred", "not_found"]);
 const SHA256 = /^[0-9a-f]{64}$/;
+const COMMIT = /^[0-9a-f]{40}$/;
+const WATCH_ACTIONS = new Set(["change", "re-read"]);
 
 /** The SHA-256 of lines `from`..`to` (1-based, inclusive) of `text`, line endings normalised. */
 export function hashLines(text, from, to) {
@@ -170,6 +177,24 @@ export function shapeProblems(manifest) {
       }
     },
   );
+  const ids = new Set(manifest.conditions.map((c) => c?.id));
+  (manifest.watch ?? []).forEach((w, i) => {
+    const at = `watch[${i}]`;
+    if (!ids.has(w?.condition)) {
+      problems.push(`${at}: condition ${w?.condition} is not in the manifest`);
+    }
+    if (!REPOS.includes(w?.repo))
+      problems.push(`${at}: unknown repo ${w?.repo}`);
+    if (!COMMIT.test(w?.commit ?? "")) {
+      problems.push(`${at}: commit must be a full 40-character hash`);
+    }
+    if (!/^[^*]+\*$/.test(w?.branches ?? "")) {
+      problems.push(`${at}: branches must be a prefix ending in * (rc-*)`);
+    }
+    if (!WATCH_ACTIONS.has(w?.onRelease)) {
+      problems.push(`${at}: onRelease must be "change" or "re-read"`);
+    }
+  });
   return problems;
 }
 
@@ -277,7 +302,48 @@ export const GIT_IO = {
       .split("\n")
       .filter(Boolean);
   },
+  /** Local and remote-tracking branches, or only those containing `commit` (undefined: the commit is not here). */
+  branches(dir, commit) {
+    const args = ["for-each-ref", "--format=%(refname:short)"];
+    if (commit) {
+      try {
+        git(dir, ["cat-file", "-e", `${commit}^{commit}`]);
+      } catch {
+        return undefined;
+      }
+      args.push("--contains", commit);
+    }
+    return git(dir, [...args, "refs/heads", "refs/remotes"])
+      .split("\n")
+      .filter(Boolean);
+  },
 };
+
+/** Each watched commit: `released` (with the release branches holding it), `pending`, or `unknown` (why). */
+export function watchFindings(manifest, dirs, io = GIT_IO) {
+  return (manifest.watch ?? []).map((watch) => {
+    const dir = dirs[watch.repo];
+    if (!dir) return { watch, kind: "unknown", detail: "checkout not found" };
+    const prefix = watch.branches.slice(0, -1);
+    const isRelease = (ref) => (ref.split("/").pop() ?? "").startsWith(prefix);
+    const releases = io.branches(dir).filter(isRelease);
+    if (releases.length === 0) {
+      return {
+        watch,
+        kind: "unknown",
+        detail: `no ${watch.branches} branch fetched`,
+      };
+    }
+    const holding = io.branches(dir, watch.commit);
+    if (holding === undefined) {
+      return { watch, kind: "unknown", detail: "commit not in the checkout" };
+    }
+    const released = holding.filter(isRelease);
+    return released.length > 0
+      ? { watch, kind: "released", branches: released }
+      : { watch, kind: "pending", checked: releases.length };
+  });
+}
 
 /** Writes each range's hash from the file at the range's own commit. */
 export function rehash(manifest, dirs, io = GIT_IO) {
@@ -540,6 +606,29 @@ function main() {
     for (const unmapped of unmappedFiles(manifest, repo, files)) {
       console.log(`  unmapped: ${repo}:${unmapped}`);
     }
+  }
+  let mustChange = 0;
+  for (const f of watchFindings(manifest, dirs)) {
+    const w = f.watch;
+    const what = `${w.condition} ${w.repo}@${w.commit.slice(0, 8)}`;
+    if (f.kind === "released" && w.onRelease === "change") {
+      mustChange++;
+      console.error(
+        `  ${w.condition}: ${f.branches.join(", ")} contains ${w.commit.slice(0, 8)}: ${w.note}`,
+      );
+    } else if (f.kind === "released") {
+      console.log(`  released: ${what} in ${f.branches.join(", ")}: re-read`);
+    } else if (f.kind === "pending") {
+      console.log(
+        `  watch: ${what} in no ${w.branches} branch yet (${f.checked} checked)`,
+      );
+    } else console.log(`  watch: ${what}: ${f.detail}`);
+  }
+  if (mustChange > 0) {
+    console.error(
+      `✗ ${mustChange} watched commit(s) reached a release; change the rows named above`,
+    );
+    process.exit(1);
   }
   const INFO = new Set(["unhashed", "newer"]);
   const failing = findings.filter((f) => !INFO.has(f.kind));

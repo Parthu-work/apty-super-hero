@@ -14170,5 +14170,79 @@
       "verdict": "Decides nothing: replaces items by id (lines 40-62); the whole file read at the pin.",
       "sha256": "9f7db16853a4edfe395edb385ce5766f9823d2337d7079fb43312a4a5f49d033"
     }
+  ],
+  "watch": [
+    {
+      "condition": "W5-51",
+      "repo": "apty-dap",
+      "commit": "bc82576a22fa4cef90d84f211cf513f1306b2658",
+      "branches": "rc-*",
+      "onRelease": "change",
+      "note": "APTY-6028: a split step is tried splitAttemptsOf(waitForSplit) times (5 to 60, 1 s apart), not 5; give ST5-06 a release-gated branch like WNV-07's (ALL-FEATURES-REVIEW, Phase 1-close step 5)."
+    },
+    {
+      "condition": "C-18",
+      "repo": "apty-dap",
+      "commit": "21f47bc8e0536edf1931faa3f9e1603177453103",
+      "branches": "rc-*",
+      "onRelease": "re-read",
+      "note": "A \"Done\" label line between the focus-lock lines; the lock was unchanged on development."
+    },
+    {
+      "condition": "W5-15",
+      "repo": "apty-dap",
+      "commit": "ee5bb67ee76e4ef4f26f0da1db1bdf20951deba3",
+      "branches": "rc-*",
+      "onRelease": "re-read",
+      "note": "Two optional mobile fields on a workflow locale row; a web file without them parses as before."
+    },
+    {
+      "condition": "W5-24",
+      "repo": "apty-dap",
+      "commit": "ba895da5c7ee84be4420c9ea365cf87935ac1004",
+      "branches": "rc-*",
+      "onRelease": "re-read",
+      "note": "getToolContentRaw made public with a doc comment; the list path still applies no completion filter."
+    },
+    {
+      "condition": "W5-41",
+      "repo": "apty-dap",
+      "commit": "eab0d90082c65505320cca49f6bbf52dd61706d4",
+      "branches": "rc-*",
+      "onRelease": "re-read",
+      "note": "Floating steps gain mobileScreenId (nullable, default null); a web file without it parses as before."
+    },
+    {
+      "condition": "A5-06",
+      "repo": "apty-dap",
+      "commit": "e0cda3f19c6bd78dcc3abc363185e0c2d8b5b11d",
+      "branches": "rc-*",
+      "onRelease": "change",
+      "note": "APTY-5800: the schedule moved to lib-shared-core announcement-recurrence.ts, and a weekly schedule compares getDay() + 1 (1 = Sunday) with the saved weekdays, not getDay(); change scheduledToday's weekday numbering (announcement-5x.ts) for that release."
+    },
+    {
+      "condition": "A5-05",
+      "repo": "apty-dap",
+      "commit": "e0cda3f19c6bd78dcc3abc363185e0c2d8b5b11d",
+      "branches": "rc-*",
+      "onRelease": "re-read",
+      "note": "The mapper calls lib-shared-core recurrenceRuleOf, which builds the same rule; popupAcceptanceActionIds moved there unchanged."
+    },
+    {
+      "condition": "T5-01",
+      "repo": "apty-dap",
+      "commit": "ee5bb67ee76e4ef4f26f0da1db1bdf20951deba3",
+      "branches": "rc-*",
+      "onRelease": "re-read",
+      "note": "An optional, nullable mobile contentBlocks field on a tooltip locale; a web file without it parses as before."
+    },
+    {
+      "condition": "K5-03",
+      "repo": "apty-dap",
+      "commit": "ba895da5c7ee84be4420c9ea365cf87935ac1004",
+      "branches": "rc-*",
+      "onRelease": "re-read",
+      "note": "getToolContentRaw made public with a doc comment (the same lines as W5-24); no filter changed."
+    }
   ]
 }
