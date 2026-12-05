@@ -45,3 +45,30 @@ describe("local-only screen tokens (owner Q2)", () => {
     expect(withLocalOnly(redacted, [])).toBe(redacted);
   });
 });
+
+describe("the 4.x session tracker flag kept for D-41 only (owner A3)", () => {
+  const flags = {
+    widgetSessionTracker: { key: "widgetSessionTracker", note: "t-zq8c" },
+    customTabOrder: { status: true },
+    nested: { widgetSessionTracker: { status: false } },
+  };
+
+  it("keeps the top-level flag whole, whatever its type; nowhere else", () => {
+    expect(localOnlyValues(flags)).toEqual([
+      {
+        path: ["widgetSessionTracker"],
+        value: JSON.stringify(flags.widgetSessionTracker),
+        json: true,
+      },
+    ]);
+    expect(localOnlyValuesOfText(JSON.stringify(flags))).toHaveLength(1);
+  });
+
+  it("puts the flag back as it was where the redaction left a string", () => {
+    const redacted = { ...flags, widgetSessionTracker: "<REDACTED>" };
+    expect(
+      (withLocalOnly(redacted, localOnlyValues(flags)) as typeof flags)
+        .widgetSessionTracker,
+    ).toEqual(flags.widgetSessionTracker);
+  });
+});

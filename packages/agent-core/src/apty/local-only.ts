@@ -5,15 +5,26 @@
  * its redacted JSON, and put back only for the screen checks (ST5-08,
  * SEL-14) and the scripts' parse (SCR-15). The JSON every other reader gets,
  * a model and Copy for support among them, stays redacted.
+ *
+ * Owner A3 (2026-12-05) adds one more: the 4.x `widgetSessionTracker` flag,
+ * a top-level key of `feature-flag.json` whose name the redaction masks, kept
+ * whole (as JSON) for D-41 alone.
  */
 export const LOCAL_ONLY_KEYS: ReadonlySet<string> = new Set([
   "screenToken",
   "screenTokenFunction",
 ]);
 
+/** Top-level keys kept whole, whatever their type (owner A3). */
+const LOCAL_ONLY_TOP_KEYS: ReadonlySet<string> = new Set([
+  "widgetSessionTracker",
+]);
+
 export interface LocalOnlyValue {
   path: ReadonlyArray<string | number>;
   value: string;
+  /** `value` is the JSON text of a value of any type. */
+  json?: true;
 }
 
 const MAX_DEPTH = 32;
@@ -29,7 +40,12 @@ export function localOnlyValues(json: unknown): LocalOnlyValue[] {
       return;
     }
     for (const [key, child] of Object.entries(node)) {
-      if (LOCAL_ONLY_KEYS.has(key) && typeof child === "string") {
+      if (path.length === 0 && LOCAL_ONLY_TOP_KEYS.has(key)) {
+        const text = JSON.stringify(child);
+        if (text !== undefined) {
+          found.push({ path: [key], value: text, json: true });
+        }
+      } else if (LOCAL_ONLY_KEYS.has(key) && typeof child === "string") {
         found.push({ path: [...path, key], value: child });
       } else {
         walk(child, [...path, key]);
@@ -42,7 +58,8 @@ export function localOnlyValues(json: unknown): LocalOnlyValue[] {
 
 /** The local-only values in a JSON text; none when it holds no such key or is not JSON. */
 export function localOnlyValuesOfText(text: string): LocalOnlyValue[] {
-  if (!text.includes("screenToken")) return [];
+  if (!text.includes("screenToken") && !text.includes("widgetSessionTracker"))
+    return [];
   try {
     return localOnlyValues(JSON.parse(text));
   } catch {
@@ -60,7 +77,7 @@ export function withLocalOnly(
 ): unknown {
   if (values.length === 0) return json;
   const copy: unknown = JSON.parse(JSON.stringify(json));
-  for (const { path, value } of values) {
+  for (const { path, value, json } of values) {
     const key = path[path.length - 1];
     let node: unknown = copy;
     for (const step of path.slice(0, -1)) {
@@ -73,7 +90,7 @@ export function withLocalOnly(
       continue;
     const holder = node as Record<string | number, unknown>;
     if (Object.hasOwn(holder, key) && typeof holder[key] === "string")
-      holder[key] = value;
+      holder[key] = json ? JSON.parse(value) : value;
   }
   return copy;
 }

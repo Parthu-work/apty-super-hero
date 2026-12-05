@@ -2299,6 +2299,32 @@ Fail-then-pass:
 The comment on the A4-05 case now says why the SE names the user there:
 that tenant's `app-data.json` sets no user identification.
 
+### Owner A3: `widgetSessionTracker` for the local D-41 check
+
+- agent-core `local-only.ts`: `widgetSessionTracker`, as a **top-level**
+  key only, is kept whole as JSON (`json: true`) beside the redacted
+  JSON, as the Q2 screen tokens are. `withLocalOnly` puts it back as it
+  was.
+- `load-4x.ts` D-41 reads `feature-flag.json` with `localJsonOf`; no
+  other check does.
+
+Fail-then-pass:
+
+- `local-only.test.ts`: two new tests failed (nothing kept), then passed
+  (5/5).
+- `session-tracker-local.test.ts` (new, modelled on
+  `screen-token-local.test.ts`): the loader keeps the flag beside the
+  redacted JSON, never in it. D-41 names it, and a marker inside its
+  value reaches neither the case, Copy for support, the Ask AI anyway
+  prompt nor Ask Dapty's request. Both tests failed first; now 2/2.
+- E2E `se-flow-phase3-4x` "owner A3: …": on the old build D-41 was not an
+  issue; on the new build it passes. The card says "widgetSessionTracker
+  has no status", and the marker is on neither the card nor a model
+  request. The file: 21/21.
+
+The comment in the Pulse-only E2E case that said why it used
+`customTabOrder` instead is removed; its assertions are unchanged.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -2403,11 +2429,10 @@ need is approved; each is recorded in §6 when made.
 - P3 step 5: on 4.x the page's user was not read. **Closed by owner A2**:
   `pageUserOf` reads it as the 4.x player identifies the user (letznavId,
   or Custom on an injected page) and asks the SE only when it can't.
-- P3 step 5: D-41 cannot see `widgetSessionTracker` published without a
-  status. The body redaction (required for everything the Agent reads)
-  replaces the value of a key whose name contains "session", so the flag
-  reads as text, not as a flag with no status. **Partial**; the redaction
-  is not weakened. The other flag on by default (`customTabOrder`) is seen.
+- P3 step 5: D-41 could not see `widgetSessionTracker` published without a
+  status, as the redaction masks a key named "session". **Closed by owner
+  A3**: that one top-level key is kept local for D-41 alone; every other
+  path stays redacted.
 - P3 step 5: C-9 has no E2E case (the E2E pages run the player in
   Injected mode, which needs no window-script); its unit test covers it.
 

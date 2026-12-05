@@ -20,7 +20,15 @@ import {
   type GroupInputBase,
   type GroupOutput,
 } from "./check-group.js";
-import { fileOf, isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
+import {
+  fileOf,
+  isRec,
+  jsonOf,
+  localJsonOf,
+  type Rec,
+  records,
+  text,
+} from "./pack-kit.js";
 import { type PageFacts4x, pickLocale4x } from "./page-facts-4x.js";
 import { regexOutcomeOf } from "./regex-outcomes.js";
 import { segmentJsFreezeFinding } from "./segment-js-freeze-4x.js";
@@ -159,10 +167,11 @@ function flagsFinding(input: Load4xInput): Finding | undefined {
  * D-41 (`main.bootstrap.ts:75-86,365-376`): the extension merges the file one
  * level over the defaults, so a flag given as an object without a boolean
  * `status` replaces its default whole and reads as off; `clientVersion` is a
- * string, not an object.
+ * string, not an object. `widgetSessionTracker` is masked by its name, so it
+ * is read from the value kept local for this check alone (owner A3).
  */
 function partialFlagsFinding(input: Load4xInput): Finding | undefined {
-  const flags = jsonOf(input.evidence, "feature-flag.json");
+  const flags = localJsonOf(fileOf(input.evidence, "feature-flag.json"));
   if (!flags || typeof flags !== "object" || Array.isArray(flags)) {
     return undefined;
   }

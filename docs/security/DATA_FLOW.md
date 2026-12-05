@@ -133,6 +133,12 @@ Dapty, Ask AI anyway and the model's `fetch_apty_file` among them, stays
 redacted (owner decision Q2, 2026-12-04;
 `diagnosis/screen-token-local.test.ts`).
 
+The same holds for one 4.x flag, `widgetSessionTracker`, a top-level key
+of `feature-flag.json` that the redaction masks by its name: it is kept
+whole beside the redacted JSON, and only D-41 reads it, to say whether it
+was published without a status. Rows name the flag, never its value
+(owner decision A3, 2026-12-05; `diagnosis/session-tracker-local.test.ts`).
+
 From the 5.x Client's `player-config.json` the probe also keeps the origins
 (never a path or query) of `storageURL` and `aiBackendURL`, so a case can
 say when the Client's background needs CORS to reach them (C-7). Those

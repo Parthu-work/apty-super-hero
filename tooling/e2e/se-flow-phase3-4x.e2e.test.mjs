@@ -280,8 +280,6 @@ describe("Phase 3, 4.x: each symptom and its decided cause", () => {
       JSON.stringify({
         ...flags,
         pulse: { key: "Pulse", status: true },
-        // Not widgetSessionTracker: the body redaction replaces a
-        // "session" key's value, so its missing status cannot be seen.
         customTabOrder: { key: "customTabOrder" },
       }),
     );
@@ -308,6 +306,30 @@ describe("Phase 3, 4.x: each symptom and its decided cause", () => {
     assertIssue(run, "W4X-04");
     assertIssue(run, "LD4-D-41");
     assert.match(run.text, /Pulse-only mode/);
+  });
+
+  it("owner A3: widgetSessionTracker published without a status is seen by D-41 on the device; its value goes nowhere", async () => {
+    const marker = "tracker-e2e-zq8c";
+    const flags = JSON.parse(fixture("feature-flag.json"));
+    content.overrides.set(
+      `${tenant}/feature-flag.json`,
+      JSON.stringify({
+        ...flags,
+        widgetSessionTracker: { key: "widgetSessionTracker", note: marker },
+      }),
+    );
+    const modelBefore = model.requests.length;
+    const run = await phase3Case("/crm/app.html", {
+      message: "the announcement 'Quarter close' isn't showing",
+      title: ANNOUNCE_TITLE,
+    });
+    assertIssue(run, "LD4-D-41");
+    assert.match(run.text, /widgetSessionTracker has no status/);
+    assert.ok(!run.text.includes(marker), "the flag's value on the card");
+    assert.ok(
+      !JSON.stringify(model.requests.slice(modelBefore)).includes(marker),
+      "the flag's value sent to a model",
+    );
   });
 
   it("S-ANNOUNCE: accepted, it is not shown again (AN4-A4-05), from the user's file read once", async () => {
