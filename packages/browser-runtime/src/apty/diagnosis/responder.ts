@@ -1005,7 +1005,7 @@ function symptomOfRoute(route: Route): SymptomId | undefined {
 
 /** The enabled symptoms the message reports; only these take the intake. */
 function intakeSymptoms(input: string, route: CheckRoute): SymptomId[] {
-  if (route.packId === "dapty-conversation") return [];
+  if (route.packId === "dapty-conversation") return ["S-DAPTY"];
   const named = routeSymptoms(input)
     .map((found) => found.symptom)
     .filter((symptom) => ENABLED_SYMPTOMS.has(symptom));
@@ -1449,11 +1449,7 @@ async function runCaseRoute(
 ): Promise<{ result: DiagnosisResult; transcript: string }> {
   const symptoms = intake.symptoms.filter((s) => CASE_SYMPTOMS.has(s));
   const filesOf = sources.filesOf;
-  if (
-    symptoms.length === 0 ||
-    !filesOf ||
-    route.packId === "dapty-conversation"
-  ) {
+  if (symptoms.length === 0 || !filesOf) {
     return runRoute(route, sources, runContext, policy);
   }
   const query = "query" in route ? route.query : undefined;

@@ -100,10 +100,24 @@ const OWN: Record<SymptomId, readonly CheckGroup[]> = {
   "S-LINK": ["Load", "Item", "Launch"],
 };
 
-/** The symptoms each phase turns on (ALL-FEATURES §Phase 1, §Phase 2). */
+/** The symptoms each phase turns on (ALL-FEATURES §Phase 1–3); after Phase 3, every symptom. */
 const PHASE_SYMPTOMS: ReadonlyArray<readonly SymptomId[]> = [
   ["S-WIDGET", "S-LIST", "S-AUTO", "S-LAUNCH", "S-STEP"],
   ["S-TOOLTIP", "S-LAUNCHER", "S-VALIDATION"],
+  [
+    "S-ANNOUNCE",
+    "S-CHECKLIST",
+    "S-KC",
+    "S-LOCALE",
+    "S-ONBOARD",
+    "S-LINK",
+    "S-SAVE",
+    "S-REMIND",
+    "S-SCRIPT",
+    "S-DAPTY",
+    "S-LOGS",
+    "S-PAGE",
+  ],
 ];
 
 /** The symptoms that take the intake and run in full; the rest fall through to the existing checks. */
@@ -111,7 +125,12 @@ export const ENABLED_SYMPTOMS: ReadonlySet<SymptomId> = new Set(
   PHASE_SYMPTOMS.flat(),
 );
 
-/** The enabled symptoms the case run answers: the widget check answers S-WIDGET on its own. */
+/**
+ * The enabled symptoms the case run answers: the widget check answers
+ * S-WIDGET on its own. S-SCRIPT, S-DAPTY, S-LOGS and S-PAGE have packs of
+ * their own but run as a case too, so every symptom gets the checklist and
+ * Ask Dapty (ALL-FEATURES Phase 3 step 2).
+ */
 export const CASE_SYMPTOMS: ReadonlySet<SymptomId> = new Set(
   [...ENABLED_SYMPTOMS].filter((symptom) => symptom !== "S-WIDGET"),
 );

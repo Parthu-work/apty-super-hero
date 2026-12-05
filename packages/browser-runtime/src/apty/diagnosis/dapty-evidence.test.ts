@@ -150,6 +150,8 @@ async function runCheck(): Promise<DiagnosisResult> {
     pageUrlOf: async () => PAGE,
     daptyOf: source.chat,
     daptyFilesOf: source.files,
+    // The bundle is under test, not the intake: S-DAPTY takes one since Phase 3.
+    intakeOf: undefined,
   });
   const answer = await respond("Dapty suggested a workflow but nothing opens", {
     runContext: { tabId: 3 },

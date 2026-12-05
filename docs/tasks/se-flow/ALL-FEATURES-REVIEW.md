@@ -59,6 +59,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 reused K5-07 | `b812178c` | WL5-K5-07 for S-KC: labels group workflows only, so knowledge content stays in the main list (the reused LI5-02 is a workflow row) |
 | P3 audit: no row | `fa71c575` | C-23 / C-24 carry `noRow` (why), which the reach check accepts |
 | P3 reused: the rest | the commit after the audit | The remaining reused conditions name the Phase 3 symptom that runs their rule (and, for W5-19, D-14 and D-32, the Phase 3 row) |
+| P3 router: enabled set | the commit after the reused conditions | Every symptom is enabled (`PHASE_SYMPTOMS` phase 3: the twelve Phase 3 symptoms); `CASE_SYMPTOMS` is every symptom but S-WIDGET; S-DAPTY takes the intake and runs as a case |
 
 ## 2. Test output
 
@@ -1404,6 +1405,25 @@ reports only "no phase 3 symptom runs" (88 conditions), which step 4
 clears by adding the Phase 3 symptoms to `PHASE_SYMPTOMS`. Each line gets
 its E2E case, or the covering case, in step 5.
 
+### Phase 3 step 4: the enabled set
+
+`PHASE_SYMPTOMS` gains phase 3: S-ANNOUNCE, S-CHECKLIST, S-KC, S-LOCALE,
+S-ONBOARD, S-LINK, S-SAVE, S-REMIND, S-SCRIPT, S-DAPTY, S-LOGS, S-PAGE.
+`ENABLED_SYMPTOMS` now holds all 20 symptoms in `symptoms.ts`.
+
+**Which symptoms are not case symptoms, and why.** Only S-WIDGET is left
+out of `CASE_SYMPTOMS`. Its own widget check answers it (Phase 1). S-SCRIPT,
+S-DAPTY, S-LOGS and S-PAGE have packs of their own (scripts, the Ask Dapty
+conversation, logs and errors, page readiness). They still run as a case
+because ALL-FEATURES Phase 3 step 2 asks that every symptom gets the
+checklist, one result, Ask Dapty in parallel and Ask AI anyway. The Ask
+Dapty conversation route used to take no intake and skip the case. Now it
+takes the intake for S-DAPTY, and the case runs its groups (Knowledge,
+Item, Launch) beside the conversation check.
+
+The audit `--pinned --phase 1,2,3` passes: no "no phase 3 symptom runs"
+line is left.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -1453,6 +1473,7 @@ PHASE-1-COMPLETION §5) stand.
 | `agent-core` `scripts.test.ts` ("marks only the inferred part…") | **Migrated (owner D-01):** the 4.x segment DOM summary names the inline copy (was "likely cannot be sent"); the function summary adds the empty keys. Added: a plain value is `{}` and not inferred; a Promise and `await` name the inline copy |
 | `tooling/e2e/segment-js-freeze.e2e.test.mjs` ("confirms the freeze from the CSP…") | **Migrated (owner D-01):** the case shows "segment-js.js does not hold the widget back: the page's CSP blocks …, the player gets an empty object" (was "it never will"); added: no "never will" text. The read-never-run, SCR-12, no-script-text and no-model-request assertions are unchanged |
 | `packages/agent-core/src/apty/schema-mirror/index.test.ts` ("mirrors no file it has no rule for") | **Moved, same intent:** `announcement.json` is now mirrored (P3 step 2), so the "no rule" case uses `baseline-journey.json`, which stays unmirrored (analytics only, C-23); as Phase 2 moved it from `tooltip.json` |
+| `browser-runtime` `dapty-evidence.test.ts` (both tests) | **Fixture, no assertion changed:** S-DAPTY takes the intake from P3 step 4. The test builds the responder with no intake source, and the default intake cannot read its page, so the fixture now sets `intakeOf: undefined` (as `92c200aa` did for the WP8 responder test). Every assertion on the bundle is unchanged |
 
 ## 7. Partial, and why
 

@@ -58,9 +58,9 @@ describe("the check groups a symptom runs (WP6, C6 order)", () => {
   });
 });
 
-describe("the enabled symptoms (ALL-FEATURES Phase 2 step 4)", () => {
-  it("Phase 2 adds tooltips, launchers and validations to Phase 1's five", () => {
-    expect([...ENABLED_SYMPTOMS]).toEqual([
+describe("the enabled symptoms (ALL-FEATURES Phase 2 and 3 step 4)", () => {
+  it("Phase 2 adds tooltips, launchers and validations to Phase 1's five, in order", () => {
+    expect([...ENABLED_SYMPTOMS].slice(0, 8)).toEqual([
       "S-WIDGET",
       "S-LIST",
       "S-AUTO",
@@ -70,7 +70,24 @@ describe("the enabled symptoms (ALL-FEATURES Phase 2 step 4)", () => {
       "S-LAUNCHER",
       "S-VALIDATION",
     ]);
-    expect(ENABLED_SYMPTOMS.has("S-ANNOUNCE")).toBe(false);
+  });
+
+  it("after Phase 3 every symptom is enabled", () => {
+    expect([...ENABLED_SYMPTOMS].slice(8)).toEqual([
+      "S-ANNOUNCE",
+      "S-CHECKLIST",
+      "S-KC",
+      "S-LOCALE",
+      "S-ONBOARD",
+      "S-LINK",
+      "S-SAVE",
+      "S-REMIND",
+      "S-SCRIPT",
+      "S-DAPTY",
+      "S-LOGS",
+      "S-PAGE",
+    ]);
+    expect(ENABLED_SYMPTOMS.size).toBe(20);
   });
 
   it("the case answers every enabled symptom but the widget's, which its own check answers", () => {
