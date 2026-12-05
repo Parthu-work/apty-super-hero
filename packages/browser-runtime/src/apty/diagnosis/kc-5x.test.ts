@@ -113,15 +113,20 @@ describe("5.x widget list rows (WL5)", () => {
     ).toEqual({ rows: [], causes: [] });
   });
 
-  it("K5-08, K5-10, K5-11 and C-22 are info rows; most-used says knowledge content never shows there", () => {
+  it("K5-08, K5-10, K5-11, C-22 and K5-07 are info rows; most-used and labels leave knowledge content out", () => {
     const out = list(["S-KC"]);
     expect(out.rows.map((r) => [r.ruleId, r.status])).toEqual([
       ["WL5-K5-08", "info"],
       ["WL5-K5-10", "info"],
       ["WL5-K5-11", "info"],
       ["WL5-C-22", "info"],
+      ["WL5-K5-07", "info"],
     ]);
     expect(out.rows[0]?.label).toContain("never knowledge content");
+    expect(out.rows[4]?.label).toContain("Labels group workflows only");
+    expect(
+      list(["S-LIST"]).rows.find((r) => r.ruleId === "WL5-K5-07"),
+    ).toBeUndefined();
     expect(out.causes).toEqual([]);
   });
 

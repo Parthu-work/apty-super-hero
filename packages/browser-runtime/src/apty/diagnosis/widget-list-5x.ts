@@ -92,6 +92,15 @@ export function runWidgetList5x(input: GroupInputBase): GroupOutput {
       status: "info",
     },
   ];
+  if (kc) {
+    out.push({
+      // K5-07: `widget.mapper.ts:12-19` groups workflows only; the knowledge-content line is commented out.
+      ...row("WL5-K5-07", "K5-07", "Widget", "labels"),
+      label:
+        "Labels group workflows only: knowledge content stays in the main list even when a label names it",
+      status: "info",
+    });
+  }
   const favourite = favouriteFinding(input);
   if (favourite) out.push(favourite);
   return collect(V, out);

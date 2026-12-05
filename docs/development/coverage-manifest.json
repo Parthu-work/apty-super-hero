@@ -6331,7 +6331,7 @@
       "decidedBy": "F",
       "group": "Widget",
       "status": "corrected",
-      "ruleIds": ["LI5-02"],
+      "ruleIds": ["LI5-02", "WL5-K5-07"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -6361,7 +6361,8 @@
           "sha256": "78bf374426914f1a20b2f90ec2ced77d4c6d677060b8f83863f95b8ab7732c48"
         }
       ],
-      "note": "D3 applied: inventory cited widget.mapper.ts:12-96 broadly; narrowed to 12-19 and 55-95 plus sorting.helpers.ts:1-12. Most-used group workflows only (line 59, knowledge line commented out) and is not sorted. Labels with no items are omitted (line 91). Item priority = workflow.order (workflow.mapper.ts:52). Inventory row is 'K5-07 / K5-08'; K5-08 not added as alias since task lists none."
+      "note": "D3 applied: inventory cited widget.mapper.ts:12-96 broadly; narrowed to 12-19 and 55-95 plus sorting.helpers.ts:1-12. Most-used group workflows only (line 59, knowledge line commented out) and is not sorted. Labels with no items are omitted (line 91). Item priority = workflow.order (workflow.mapper.ts:52). Inventory row is 'K5-07 / K5-08'; K5-08 not added as alias since task lists none.",
+      "symptoms": ["S-KC"]
     },
     {
       "id": "P5-01",

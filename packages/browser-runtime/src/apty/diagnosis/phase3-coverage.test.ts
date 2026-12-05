@@ -21,7 +21,7 @@ const GROUPS: Array<{ file: string; family: string; ids: RegExp }> = [
   {
     file: "widget-list-5x.ts",
     family: "WL5",
-    ids: /^(K5-(08|09|10|11)|C-22)$/,
+    ids: /^(K5-(07|08|09|10|11)|C-22)$/,
   },
   { file: "locale-5x.ts", family: "LO5", ids: /^G5-1[34]$/ },
   { file: "user-history-5x.ts", family: "UH5", ids: /^C-(11|20)$/ },

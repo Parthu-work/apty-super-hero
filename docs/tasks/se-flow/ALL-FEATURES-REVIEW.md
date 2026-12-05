@@ -55,7 +55,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 LO4 | `4849bb82` | The 4.x language picker (G4-05) for S-LOCALE; the reused G4-04 (LD4-G4-04, the load group's language row) is run by S-LOCALE |
 | P3 AC4 | `a2ec6364` | The 4.x activities (D-36) for S-SCRIPT: off by flag or self-hosted; on, a count, and a named activity's start event and exit-only rules and scripts (info only: the user sees nothing) |
 | P3 theme rows | `30b9d860` | D-11 custom CSS (a "<" in it breaks the rules after it, a candidate reproduced with the player's sanitizer), D-40 the theme source, C-21 5.x fonts and the closed widget's look; Platform group, for S-PAGE and S-WIDGET |
-| P3 reused D-28 / D-39 | the commit after the theme rows | LO4-D-39 (DetectLocaleOnDomChange) and LO4-D-28 (publishing off: a language change reloads content from the legacy API) for S-LOCALE: the reused flow rows were about flows and workflow play |
+| P3 reused D-28 / D-39 | `68813764` | LO4-D-39 (DetectLocaleOnDomChange) and LO4-D-28 (publishing off: a language change reloads content from the legacy API) for S-LOCALE: the reused flow rows were about flows and workflow play |
+| P3 reused K5-07 | the commit after D-28 / D-39 | WL5-K5-07 for S-KC: labels group workflows only, so knowledge content stays in the main list (the reused LI5-02 is a workflow row) |
 
 ## 2. Test output
 
@@ -1362,6 +1363,18 @@ Both run even when langs.json is empty. Fail-then-pass: the two new
 cases failed on the old source and pass (6/6). One assertion narrowed
 (§6). browser-runtime 3349/3349.
 
+### Phase 3 step 3: the reused K5-07 as a WL5 row
+
+The reused K5-07 (`LI5-02`) says where a *workflow* in a label shows. For
+S-KC, `widget-list-5x.ts` adds `WL5-K5-07` (Widget, info): labels group
+workflows only, and the knowledge-content line is commented out
+(`libs/client/tool-items-schema/src/mappers/widget.mapper.ts:12-19@3f3adba`),
+so knowledge content stays in the main list even when a label names it.
+Not for S-LIST, which LI5-02 answers.
+
+Fail-then-pass: the extended KC5 case (§6) failed on the old source and
+passes (9/9). browser-runtime 3349/3349.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -1394,6 +1407,7 @@ PHASE-1-COMPLETION §5) stand.
 
 | File | Change |
 |---|---|
+| `browser-runtime` `kc-5x.test.ts` ("K5-08, K5-10, K5-11 and C-22 are info rows…", my own WL5 test, `5604082e`) | **Extended (owner addition 2026-12-05, K5-07 must be run by a Phase 3 symptom):** the S-KC row list adds `WL5-K5-07`; added: its label, and no K5-07 row for S-LIST (LI5-02 already answers it there). The four earlier rows are unchanged |
 | `browser-runtime` `locale-4x.test.ts` ("G4-05: a language the case names…", my own LO4 test, `4849bb82`) | **Narrowed, same intent (owner addition 2026-12-05):** "an unknown language gives only the picker row" now reads only the G4-05 rows, because LO4 also emits the reused D-39 / D-28 rows the owner asked to run for S-LOCALE. The expected G4-05 rows are unchanged |
 | `browser-runtime` `platform-4x.test.ts` ("D-17, D-18…", "D-22…", "shows the Load rows only…") | **Migrated (owner Q5, 2026-12-04, approved):** LD4-D-18 and LD4-D-22 rows are `unknown` and their causes candidates (were `fail` and issues). Added: each is not an issue. The reasons and the other rows are unchanged |
 | `browser-runtime` `scripts-group.test.ts` ("SCR-09/4x: in Extension mode…") | **Migrated (owner Q5):** the Extension-mode segment window-variable row is `unknown` (was `fail`) and its reason reads "probably undefined (inferred from code)" (was "undefined"). Added: its cause is a candidate. The other three rows are unchanged |
@@ -1486,7 +1500,8 @@ Step 0 D-01 `bc0f764`; Phase 3 step 1, the inventory (`0ee5ec5`,
 `ba1315b`); C-19 inferred (`ee0e9be`); step 2, the schema mirrors
 (`49af1eda`); the reach audit (`b34baf35`); step 3, AN5 (`ed598aab`), CL5 (`f448294a`), KC5 and WL5 (`5604082e`), LO5
 (`73b95222`), the popup row (`e5f447d8`), UH5 (`5bc982e4`), the audit fix for
-helper-built rules (`d5e6f877`), AN4 (`2de967a8`), KC4 (`961e8516`), ON4 (`b96af876`), LO4 (`4849bb82`), AC4 (`a2ec6364`), the theme rows (`30b9d860`), the reused D-28 / D-39 (the commit after it).
+helper-built rules (`d5e6f877`), AN4 (`2de967a8`), KC4 (`961e8516`), ON4 (`b96af876`), LO4 (`4849bb82`), AC4 (`a2ec6364`), the theme rows (`30b9d860`), the reused D-28 / D-39 (`68813764`), the reused K5-07 (the commit
+after it).
 
 **Owner items, unchanged:** the MCP `offscreen` permission (ask once in
 Phase 4), W5-51 once a release contains `bc82576a`; 5.x smoke not run.
