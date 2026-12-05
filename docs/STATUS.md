@@ -388,7 +388,7 @@ every commit).
 | 3: announcements, checklists, knowledge content, locale, links, Save for later, reminders, onboarding tasks (4.x), scripts, Ask Dapty, logs, page | Done | `0ee5ec5` … `b42c8a79`; Checkpoint 3 `e026bfc1` | The 4.x page's user is not read (the SE names it); D-41 cannot see `widgetSessionTracker` behind the redaction; C-9 has no E2E page (unit-covered) |
 | 4 step 1: security review | Done | `ff95af58`, `f7bc05f7`, `9dd0593c` | — |
 | 4 step 2: every uncited Apty file examined | Done | `c1aaad15` | — (90 files, each with a verdict and a hash) |
-| 4 step 5: drift guard (W5-51, A5-06), D-10, `offscreen` trade-off | Done | `5da42fe0` | The `offscreen` permission: the owner's answer |
+| 4 step 5: drift guard (W5-51, A5-06), D-10, `offscreen` trade-off | Done | `5da42fe0` | `offscreen`: not added (owner, 2026-12-05) |
 | 4 steps 3, 4, 6–10 | In progress | — | See the review's hand-off |
 
 **Coverage:** 331 conditions in phases 1, 2 and 3, every hashed range

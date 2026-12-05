@@ -2016,7 +2016,9 @@ panel does. Cost: one more manifest permission, one more extension page
 regex limits, and its lifetime to manage. Install prompt: Chrome lists no
 warning for `offscreen` in its permission-warnings table, so an update
 should not disable the extension or ask the user again (NOT VERIFIED here:
-confirm on a packed build before release). Not added.
+confirm on a packed build before release). Not added. **Decided by the
+owner (A5, 2026-12-05): not added.** The bridge keeps answering
+"unavailable" for a tenant or 4.x URL regex and asks for the IDs.
 
 **W5-51 drift guard.** The coverage manifest gains `watch`: an Apty commit
 found on `development` only, the condition it touches, the release
