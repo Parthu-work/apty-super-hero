@@ -1,0 +1,35 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const read = (rel: string) =>
+  readFileSync(new URL(rel, import.meta.url), "utf8");
+
+interface Condition {
+  id: string;
+  ruleIds: string[];
+}
+
+const manifest = JSON.parse(
+  read("../../../../../docs/development/coverage-manifest.json"),
+) as { phases: Record<string, string[]>; conditions: Condition[] };
+
+/** The Phase 3 groups written so far, and the conditions each maps. */
+const GROUPS: Array<{ file: string; family: string; ids: RegExp }> = [
+  { file: "announcement-5x.ts", family: "AN5", ids: /^A5-\d+$/ },
+];
+
+describe("Phase 3 coverage: each condition a group covers has a rule in its source", () => {
+  for (const group of GROUPS) {
+    const source = read(`./${group.file}`);
+    const ids = (manifest.phases["3"] ?? []).filter((id) => group.ids.test(id));
+    it.each(ids)(`${group.family}: %s`, (id) => {
+      const entry = manifest.conditions.find((c) => c.id === id);
+      expect(entry?.ruleIds.length).toBeGreaterThan(0);
+      for (const rule of entry?.ruleIds ?? []) {
+        if (rule.startsWith(`${group.family}-`)) {
+          expect(source).toContain(rule.slice(group.family.length + 1));
+        }
+      }
+    });
+  }
+});

@@ -11671,9 +11671,9 @@
       "version": "5.x",
       "condition": "An announcement needs its locale row (reader's language, en per field) or a popup resolvable by sourceId; with neither the mapper returns undefined and the announcement is dropped.",
       "decidedBy": "F",
-      "group": "Announcement",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AN5-A5-02"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -11685,7 +11685,8 @@
           "sha256": "b8bef813c93171907e77c3dc42c9613994e659b323151ba8986d92d846f41d78"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE", "S-LINK"]
     },
     {
       "id": "A5-03",
@@ -11693,9 +11694,9 @@
       "version": "5.x",
       "condition": "Announcement audience: segment membership comes from segment.json announcementIds, and every visibility rule service (segment, visibility rule, later, recurrence) must pass.",
       "decidedBy": "F+E",
-      "group": "Announcement",
+      "group": "Audience",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["CNV-06", "CNV-07", "CNV-08", "CNV-12"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -11716,7 +11717,8 @@
           "sha256": "601fd7173cd59f8622c000bc6670ee7b0a7a0fabb6d440ba735c2979e8729c70"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "A5-04",
@@ -11724,9 +11726,9 @@
       "version": "5.x",
       "condition": "Later hides the announcement while host sessionStorage apty_player_session_storage_later_announcements holds its id; Later writes that key.",
       "decidedBy": "P",
-      "group": "Announcement",
+      "group": "Audience",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AN5-A5-04"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -11756,7 +11758,8 @@
           "sha256": "e28b49f7398759440e2014376bac8f47e31c7498dd809a1e1a2fd4e57089cff0"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "A5-05",
@@ -11764,9 +11767,9 @@
       "version": "5.x",
       "condition": "NONE/ONCE recurrence: shown only while the user file has no completion time for it; scheduleRange dates, times and time zone are not enforced.",
       "decidedBy": "U",
-      "group": "Announcement",
+      "group": "Audience",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AN5-A5-05"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -11787,7 +11790,8 @@
           "sha256": "657a9406ae163344bae9e192670fc0d8791be14a86864b4dd7e457a55b61b914"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "A5-06",
@@ -11795,9 +11799,9 @@
       "version": "5.x",
       "condition": "REPEAT: not already shown this period, daily/weekly/monthly/yearly arithmetic and maxOccurrences; no start- or end-date guard; browser-local time.",
       "decidedBy": "U",
-      "group": "Announcement",
+      "group": "Audience",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AN5-A5-06"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -11854,7 +11858,8 @@
           "sha256": "62b0d36b9ae9ae92c424ad7262cbcaf15a1d5bbdfaf2fc76d5ea8f4c0e79c617"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "A5-07",
@@ -11862,9 +11867,9 @@
       "version": "5.x",
       "condition": "Only one announcement shows: the first passing by order (null last), then name; none while any dialog (checklist success, knowledge content, workflow, announcement) is active.",
       "decidedBy": "F+R",
-      "group": "Announcement",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AN5-A5-07"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -11903,7 +11908,8 @@
           "sha256": "66db1455d9b79a481babb1d1a10c5806d5a629b6f1b7f76333602f90659536b0"
         }
       ],
-      "note": "Re-cited at line level (WP8 had these gates NOT VERIFIED)."
+      "note": "Re-cited at line level (WP8 had these gates NOT VERIFIED).",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "A5-08",
@@ -11911,9 +11917,9 @@
       "version": "5.x",
       "condition": "A permalink AN: opens the announcement by external id with no visibility rule (segments, rule, later, recurrence), but it must still survive the mapper (A5-02).",
       "decidedBy": "F+P",
-      "group": "Announcement",
+      "group": "Launch",
       "status": "corrected",
-      "ruleIds": [],
+      "ruleIds": ["AN5-A5-08"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -11943,7 +11949,8 @@
           "sha256": "b4ce35b2e9fe6a0f858ab449955b00f237a3fb93781e3b510e7a565efd0ff2b0"
         }
       ],
-      "note": "Corrected: 'bypasses every check' overstated; the mapped list is the source."
+      "note": "Corrected: 'bypasses every check' overstated; the mapped list is the source.",
+      "symptoms": ["S-LINK"]
     },
     {
       "id": "C5-04",

@@ -42,6 +42,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 C-19 inferred | `ee0e9be` | C-19 on the inferred list (its popup-blocked row is a candidate); `inferred.test.ts` failed at `5b7eb14`, the docs-only push having skipped preflight |
 | P3 schema mirrors | the commit after `ee0e9be` | Why the player drops an announcement (a button, the schedule), checklist, knowledge content, tag, label, theme or template (5.x, read schemas), and the 4.x announcement crash (A4-15), onboarding task and knowledge content without the locale (step 2) |
 | P3 reach audit | the commit after the schema mirrors | Owner addition (2026-12-05): from phase 3, `check-apty-coverage.mjs --phase` fails a listed condition with no rule, a rule no source file names, no `symptoms` of the phase, or a `group` those symptoms do not run (read from `symptoms.ts`) |
+| P3 AN5 | the commit after the reach audit | The 5.x announcement rows: A5-02 text or layout, A5-04 Later, A5-05 / A5-06 the user's record and the repeat schedule, A5-07 one at a time, A5-08 the link; A5-03 is the content check's segment and rule rows |
 
 ## 2. Test output
 
@@ -971,6 +972,53 @@ file cannot import the new functions: 0/1), and pass 11/11 with it.
 `phases["3"]` conditions, as it should until steps 3 and 4 give each a
 rule, its symptoms and the enabled Phase 3 symptoms.
 
+
+### Phase 3 step 3: AN5, the 5.x announcement rows
+
+`announcement-5x.ts`, run by the 5.x case for S-ANNOUNCE (and S-LINK for
+A5-02 and A5-08). apty-dap @3f3adba:
+
+- A5-02: the mapper renders the reader's row, else the `en` row
+  (`tool-items-schema/src/mappers/announcement.mapper.ts:129`;
+  `shared/core/src/utilities/locale-fallback.ts:18-33`), or a published
+  layout found by `popupSourceId` (`shared/contracts/src/dap/mappers/popup.mapper.ts:41-49`);
+  with neither it returns undefined (`announcement.mapper.ts:138-140`).
+  Without the reader's language named, a missing English row is a
+  candidate.
+- A5-04: Later hides it while the tab's sessionStorage Later key holds
+  its id (`visibility-rules/later-rule.service.ts:15-22`). The page read
+  of that one key is the `later` page fact; until step 4 reads it, the
+  row is a candidate.
+- A5-05: NONE/ONCE: shown while no completion by an ending action exists
+  (`announcement.mapper.ts:80-91`; `recurrence-rule.service.ts:254-264`).
+  Ending actions: the body's DONE and DISMISS buttons, or a layout's
+  dismiss and done, or its custom actions once all are played
+  (`announcement.mapper.ts:153-167`; `popup.mapper.ts:60-73`). Later is
+  never an ending action. A schedule on a one-time announcement is an info
+  row: it is not enforced.
+- A5-06: REPEAT: ended in this period hides it
+  (`recurrence-rule.service.ts:206-214,234-236`); the day and the count
+  are the player's arithmetic, ported (`recurrence-rule.service.ts:35-200`;
+  `shared/core/src/utilities/date-diff-counter.ts:5-24`). The Agent's
+  clock is not the user's, so a day off the schedule is a candidate, never
+  a ✗.
+- A5-07: the list is sorted by order (none last) then name
+  (`cdn/cdn.service.ts:702-713`); an announcement ahead of the named one
+  is a candidate. An open dialog (the `dialogOpen` page fact) is a ✗.
+- A5-08: the link opens it by external id with no visibility rule
+  (`permalink/permalink.service.ts:120-122`; `cdn/cdn.service.ts:924-935`),
+  but A5-02 still drops it.
+
+Card layers: AN5 1; AN5-A5-04 2 (the page); AN5-A5-05 and AN5-A5-06 3
+(the user's file).
+
+Fail-then-pass: `announcement-5x.test.ts` (12 tests) fails to import
+without the module, and passes 12/12 with it. `phase3-coverage.test.ts`
+(7 tests, A5-02…A5-08) fails 7/7 on the manifest before this commit (no
+rule IDs) and passes 7/7 after. browser-runtime 3216/3216, agent-core
+1145/1145. `--phase 3` now reports A5-02…08 only as "no phase 3 symptom
+runs", which step 4 clears by enabling the Phase 3 symptoms.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -1038,6 +1086,10 @@ PHASE-1-COMPLETION §5) stand.
   still has the tokens blanked, as the capture stores redacted bodies;
   its screen rows say "?", never a wrong ✓ or ✗.
 
+- P3 AN5: the `later` and `dialogOpen` page facts are inputs to the
+  group; the page reads that fill them come with step 4 (router and
+  intake). Until then A5-04 is a candidate and the dialog row is absent.
+
 - The Phase 2 groups in a case (step 3): the element rows are **closed**
   by step 4 for a named item (§3). Still "?" by design: no item named,
   or a probe that could not tell (a silent frame, a CSS the browser
@@ -1077,12 +1129,13 @@ Step 2 names the schema
 drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
 reported there as drops, and get their rule IDs with the check groups.
 
-## Hand-off (2026-12-04, Phase 3 step 1 done)
+## Hand-off (2026-12-05, Phase 3 step 3: AN5 done)
 
 **Done:** Phase 2 (complete, `6793fde`). FINISH-ALL: start `024eafd`;
 Step 0 D-01 `bc0f764`; Phase 3 step 1, the inventory (`0ee5ec5`,
-`ba1315b`); C-19 inferred (`ee0e9be`); step 2, the schema mirrors (the
-commit after `ee0e9be`).
+`ba1315b`); C-19 inferred (`ee0e9be`); step 2, the schema mirrors
+(`49af1eda`); the reach audit (`b34baf35`); step 3, AN5 (the commit after
+`b34baf35`).
 
 **Owner items, unchanged:** the MCP `offscreen` permission (ask once in
 Phase 4), W5-51 once a release contains `bc82576a`; 5.x smoke not run.
@@ -1097,8 +1150,8 @@ no Phase 3 symptom's groups reach (fail-then-pass on a synthetic
 manifest; run at Checkpoint 3 with `--phase 1,2,3`); each gets an E2E
 case or a line naming the covering case.
 
-**Exact next step:** Phase 3, step 3: the check groups, one commit each
-(AN5, CL5, KC5, LO5, popup rows, UH5 save/remind/favourites; AN4, ON4,
+**Exact next step:** Phase 3, step 3: the remaining check groups, one
+commit each (CL5, KC5, LO5, popup rows, UH5 save/remind/favourites; AN4, ON4,
 KC4, LO4, AC4, plus D-29/D-30/D-31 for S-KC and S-LIST), each with a
 `FAMILY_LAYER` entry, en and zh copy, card links; wire the reused
 conditions per the owner addition.

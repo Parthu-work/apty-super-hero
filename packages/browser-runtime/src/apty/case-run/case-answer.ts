@@ -13,6 +13,7 @@ import {
   type SelectorRef,
   type SymptomId,
 } from "@apty/agent-core";
+import { announcement5x } from "../diagnosis/announcement-5x.js";
 import { launcher5x } from "../diagnosis/launcher-5x.js";
 import {
   otherApplications4x,
@@ -280,6 +281,10 @@ export interface CaseRun5xSources {
   toolElement?: { element: ToolElement; seen: string };
   /** The reader's language as the SE named it: the 5.x widget's own is not readable on the page. */
   language?: string;
+  /** A5-04: the ids in the page's Later key, or "unknown" when it was not read. */
+  later?: readonly string[] | "unknown";
+  /** A5-07: another dialog is open on the page. */
+  dialogOpen?: boolean;
 }
 
 /** The 5.x case: the check pack's result beside the WP8 rows it does not hold. */
@@ -310,6 +315,7 @@ export async function runCase5x(
       tooltip5x as CaseGroup<unknown>,
       launcher5x as CaseGroup<unknown>,
       validation5x as CaseGroup<unknown>,
+      announcement5x as CaseGroup<unknown>,
       otherApplications5x as CaseGroup<unknown>,
     ],
     load: sources.load,
@@ -372,6 +378,8 @@ export async function runCase5x(
             }
           : {}),
         ...(sources.language ? { language: sources.language } : {}),
+        ...(sources.later ? { later: sources.later } : {}),
+        ...(sources.dialogOpen ? { dialogOpen: true } : {}),
         ...(sources.loadedAt ? { loadedAt: sources.loadedAt } : {}),
         ...(sources.pageUser ? { pageUser: sources.pageUser } : {}),
         ...(sources.selfHosted ? { selfHosted: true } : {}),
