@@ -16,6 +16,7 @@ const manifest = JSON.parse(
 /** The Phase 3 groups written so far, and the conditions each maps. */
 const GROUPS: Array<{ file: string; family: string; ids: RegExp }> = [
   { file: "announcement-5x.ts", family: "AN5", ids: /^A5-\d+$/ },
+  { file: "checklist-5x.ts", family: "CL5", ids: /^(C5-0[45]|C-13|W5-72)$/ },
 ];
 
 describe("Phase 3 coverage: each condition a group covers has a rule in its source", () => {

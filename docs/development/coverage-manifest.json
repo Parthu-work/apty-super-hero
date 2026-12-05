@@ -9899,9 +9899,9 @@
       "version": "5.x",
       "condition": "A checklist item's target comes from the visible, locale-valid tool list (missing targets are dropped). Clicking it calls activateWorkflow ungated with source WIDGET and the entry step. A checklist with 0 items is dropped.",
       "decidedBy": "F+E",
-      "group": "Launch",
+      "group": "Item",
       "status": "corrected",
-      "ruleIds": ["LC5-W5-72"],
+      "ruleIds": ["LC5-W5-72", "CL5-W5-72"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -9940,7 +9940,8 @@
           "sha256": "60b8c4cc74c1bf0a8dc2498c6ea40404b171966641e944bb82cc51102956aa97"
         }
       ],
-      "note": "checklist.mapper.ts 19-42 corrected to 10-45 (target lookup at 24-28 and 39-45, completion set at 10-15). cdn.service.ts end moved from 507 to 508 to close the method. Added getToolContentRaw:405-408, the visible and validated source list."
+      "note": "checklist.mapper.ts 19-42 corrected to 10-45 (target lookup at 24-28 and 39-45, completion set at 10-15). cdn.service.ts end moved from 507 to 508 to close the method. Added getToolContentRaw:405-408, the visible and validated source list.",
+      "symptoms": ["S-CHECKLIST"]
     },
     {
       "id": "W5-73",
@@ -11958,9 +11959,9 @@
       "version": "5.x",
       "condition": "A checklist needs a name (reader's language, en fallback); without one it is dropped.",
       "decidedBy": "F",
-      "group": "Checklist",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["CL5-C5-04"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -11972,7 +11973,8 @@
           "sha256": "76a47b14c6483f6ea50c07d41460372bd9d79f0d1a858b1d64a59987dd7fef8c"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-CHECKLIST"]
     },
     {
       "id": "C5-05",
@@ -11980,9 +11982,9 @@
       "version": "5.x",
       "condition": "A checklist item is ticked iff its id is in the user file's flows[] or customContents[].",
       "decidedBy": "U",
-      "group": "Checklist",
+      "group": "User history",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["CL5-C5-05"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -11994,7 +11996,8 @@
           "sha256": "d543cea08322e29d6fdf6160ef73fdd13cef250d53876c5016d6ecbb586213b7"
         }
       ],
-      "note": "se-flow-coverage cites checklist.mapper.ts:261-298, which is past the file at the pin."
+      "note": "se-flow-coverage cites checklist.mapper.ts:261-298, which is past the file at the pin.",
+      "symptoms": ["S-CHECKLIST"]
     },
     {
       "id": "K5-01",
@@ -12351,9 +12354,9 @@
       "version": "5.x",
       "condition": "The checklist tab shows only when there is at least one visible checklist item.",
       "decidedBy": "F",
-      "group": "Checklist",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["CL5-C-13"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -12365,7 +12368,8 @@
           "sha256": "3ed046d91939d2a63f2119e51406674d27260fd874560af53a4a6c6a78670a31"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-CHECKLIST"]
     },
     {
       "id": "C-19",

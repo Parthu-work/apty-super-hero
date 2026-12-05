@@ -43,6 +43,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 schema mirrors | the commit after `ee0e9be` | Why the player drops an announcement (a button, the schedule), checklist, knowledge content, tag, label, theme or template (5.x, read schemas), and the 4.x announcement crash (A4-15), onboarding task and knowledge content without the locale (step 2) |
 | P3 reach audit | the commit after the schema mirrors | Owner addition (2026-12-05): from phase 3, `check-apty-coverage.mjs --phase` fails a listed condition with no rule, a rule no source file names, no `symptoms` of the phase, or a `group` those symptoms do not run (read from `symptoms.ts`) |
 | P3 AN5 | the commit after the reach audit | The 5.x announcement rows: A5-02 text or layout, A5-04 Later, A5-05 / A5-06 the user's record and the repeat schedule, A5-07 one at a time, A5-08 the link; A5-03 is the content check's segment and rule rows |
+| P3 CL5 | the commit after AN5 | The 5.x checklist rows: C5-04 name, CL5-W5-72 item targets (a Phase 3 row of its own for the reused W5-72 / C5-02 / C5-03), C5-05 ticks from the user's record, C-13 the checklist tab |
 
 ## 2. Test output
 
@@ -1019,6 +1020,36 @@ rule IDs) and passes 7/7 after. browser-runtime 3216/3216, agent-core
 1145/1145. `--phase 3` now reports A5-02…08 only as "no phase 3 symptom
 runs", which step 4 clears by enabling the Phase 3 symptoms.
 
+
+### Phase 3 step 3: CL5, the 5.x checklist rows
+
+`checklist-5x.ts`, run by the 5.x case for S-CHECKLIST. apty-dap @3f3adba:
+
+- C5-04: the name in the reader's language, else English, a blank one
+  counting as none (`tool-items-schema/src/mappers/checklist.mapper.ts:30-33`;
+  `shared/core/src/utilities/locale-fallback.ts:14-31`).
+- CL5-W5-72 (owner addition, 2026-12-05): the reused W5-72 (with its
+  aliases C5-02, C5-03) gets a checklist row of its own instead of
+  stretching LC5-W5-72. An item whose target is not among the published
+  workflows and knowledge content is left out (`checklist.mapper.ts:24-45`;
+  `cdn/cdn.service.ts:484-503`), and a checklist left with no item is
+  dropped (`cdn.service.ts:501-503`). With every target found, an info row
+  says each item still follows its own target's audience.
+- C5-05: ticked iff the target's id is in the user's `flows[]` or
+  `customContents[]` (`checklist.mapper.ts:10-15,43`): an info row with the
+  count and the unticked items.
+- C-13: the tab shows only with a checklist left (`WidgetTabBar.tsx:47-54`).
+
+Decision: W5-72's manifest `group` moves from Launch to Item, the group
+symptoms.ts names for "the checklist's items" and the one S-CHECKLIST
+runs. LC5-W5-72's row keeps its own Launch group in the case.
+
+Fail-then-pass: `checklist-5x.test.ts` (6 tests) fails to import without
+the module; while writing it, the W5-72 test failed on an empty
+`workflow.json` read as "not loaded" (no cause) and passes once an empty
+file counts as read. `phase3-coverage.test.ts` CL5 cases (4) fail on the
+manifest before this commit and pass after. browser-runtime 3226/3226.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -1129,13 +1160,13 @@ Step 2 names the schema
 drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
 reported there as drops, and get their rule IDs with the check groups.
 
-## Hand-off (2026-12-05, Phase 3 step 3: AN5 done)
+## Hand-off (2026-12-05, Phase 3 step 3: AN5 and CL5 done)
 
 **Done:** Phase 2 (complete, `6793fde`). FINISH-ALL: start `024eafd`;
 Step 0 D-01 `bc0f764`; Phase 3 step 1, the inventory (`0ee5ec5`,
 `ba1315b`); C-19 inferred (`ee0e9be`); step 2, the schema mirrors
-(`49af1eda`); the reach audit (`b34baf35`); step 3, AN5 (the commit after
-`b34baf35`).
+(`49af1eda`); the reach audit (`b34baf35`); step 3, AN5 (`ed598aab`) and CL5 (the
+commit after it).
 
 **Owner items, unchanged:** the MCP `offscreen` permission (ask once in
 Phase 4), W5-51 once a release contains `bc82576a`; 5.x smoke not run.
@@ -1151,7 +1182,7 @@ manifest; run at Checkpoint 3 with `--phase 1,2,3`); each gets an E2E
 case or a line naming the covering case.
 
 **Exact next step:** Phase 3, step 3: the remaining check groups, one
-commit each (CL5, KC5, LO5, popup rows, UH5 save/remind/favourites; AN4, ON4,
+commit each (KC5, LO5, popup rows, UH5 save/remind/favourites; AN4, ON4,
 KC4, LO4, AC4, plus D-29/D-30/D-31 for S-KC and S-LIST), each with a
 `FAMILY_LAYER` entry, en and zh copy, card links; wire the reused
 conditions per the owner addition.
