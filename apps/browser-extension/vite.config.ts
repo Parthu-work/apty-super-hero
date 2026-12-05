@@ -132,6 +132,17 @@ export default defineConfig(() => ({
     // Dedupe React to ensure single instance across all chunks
     dedupe: ["react", "react-dom", "react/jsx-runtime"],
     alias: [
+      // The demotion E2E's build only (tooling/e2e/rule-demotion): the rule
+      // registry written by rule-registry.mjs --out from a synthetic CSV.
+      ...(process.env.VITE_APTY_E2E_POLICY_SEAM === "1" &&
+      process.env.APTY_E2E_RULE_REGISTRY
+        ? [
+            {
+              find: /^\.\/registry-data\.js$/,
+              replacement: path.resolve(process.env.APTY_E2E_RULE_REGISTRY),
+            },
+          ]
+        : []),
       { find: "~", replacement: path.resolve(__dirname, "./src") },
       { find: "@", replacement: path.resolve(__dirname, "./") },
       // Point to workspace packages source code directly for better dev experience
