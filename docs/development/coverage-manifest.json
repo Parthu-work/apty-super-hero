@@ -1481,7 +1481,7 @@
       "decidedBy": "F",
       "group": "Item",
       "status": "corrected",
-      "ruleIds": ["FL4-F4-08"],
+      "ruleIds": ["FL4-F4-08", "KC4-D-29"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -1511,7 +1511,8 @@
           "sha256": "4aaeddee252619f9d9163626d01e7c044cde19e7dc90f374ab8deb06315d8a7f"
         }
       ],
-      "note": "Corrected per D5: the removal location is now verified at tool-list.component.tsx:117."
+      "note": "Corrected per D5: the removal location is now verified at tool-list.component.tsx:117.",
+      "symptoms": ["S-KC", "S-LIST"]
     },
     {
       "id": "D-30",
@@ -1521,7 +1522,7 @@
       "decidedBy": "F+U",
       "group": "Item",
       "status": "verified",
-      "ruleIds": ["FL4-D-30"],
+      "ruleIds": ["FL4-D-30", "KC4-D-30"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -1542,7 +1543,8 @@
           "sha256": "a063e8f1b781dac8316ede94b28916ac22d9b78b3223c15a7c779d66447ff661"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-KC", "S-LIST"]
     },
     {
       "id": "D-31",
@@ -1552,7 +1554,7 @@
       "decidedBy": "F",
       "group": "Item",
       "status": "verified",
-      "ruleIds": ["FL4-D-31"],
+      "ruleIds": ["FL4-D-31", "KC4-D-31"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -1573,7 +1575,8 @@
           "sha256": "e567725ec73fe64d79ac5edf96f7051624c480b645251e9c0de30ee1b07ab33b"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-KC", "S-LIST"]
     },
     {
       "id": "D-32",
@@ -13147,9 +13150,9 @@
       "version": "4.x",
       "condition": "Knowledge content schedule (filterToolSetByDate) applies to the list.",
       "decidedBy": "F",
-      "group": "Knowledge content",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["KC4-K4-01"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -13161,7 +13164,8 @@
           "sha256": "6aad5d8da41811492ac05ab5cc290207b96a638f3aef8d2026ebbf3c11660186"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-KC", "S-LIST"]
     },
     {
       "id": "K4-02",
@@ -13169,9 +13173,9 @@
       "version": "4.x",
       "condition": "Knowledge content audience: with an active segment only its knowledgeContents ids, else every item; an active segment with none lists no knowledge content.",
       "decidedBy": "E",
-      "group": "Knowledge content",
+      "group": "Audience",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["KC4-K4-02"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -13192,7 +13196,8 @@
           "sha256": "d7d25f85b89ac2f932d34445c5f05fe0640718fb0c8676d41349063a02ab552c"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-KC", "S-LIST"]
     },
     {
       "id": "K4-03",
@@ -13200,9 +13205,9 @@
       "version": "4.x",
       "condition": "With publishing on, knowledge content needs locales[locale] (no fallback).",
       "decidedBy": "F",
-      "group": "Knowledge content",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["KC4-K4-03"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -13214,7 +13219,8 @@
           "sha256": "f37fb36007e5e3c8b8188f5359e362d73798b598d53cdf53ddebd13108ac4b60"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-KC", "S-LIST"]
     },
     {
       "id": "K4-04",
@@ -13222,9 +13228,9 @@
       "version": "4.x",
       "condition": "hideInWidget or membership in a tag removes knowledge content from the main list; no rule is checked for it.",
       "decidedBy": "F",
-      "group": "Knowledge content",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["KC4-K4-04"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -13236,7 +13242,8 @@
           "sha256": "c79a5d86fec5bac2750d5b66e49dd971df6aa90726d3dedfc352aa48c39370a3"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-KC", "S-LIST"]
     },
     {
       "id": "K4-05",
@@ -13244,9 +13251,9 @@
       "version": "4.x",
       "condition": "A URL knowledge content opens in a new tab.",
       "decidedBy": "F",
-      "group": "Knowledge content",
+      "group": "Launch",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["KC4-K4-05"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -13258,7 +13265,8 @@
           "sha256": "00c0ccf2d02e99d1fe6c61037245afb044cd64d3599ddd33b7cc87003e2a9933"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-KC"]
     },
     {
       "id": "K4-06",
@@ -13266,9 +13274,9 @@
       "version": "4.x",
       "condition": "Favourites need their flag and come from the user file; content aggregation is appended after the sorted list.",
       "decidedBy": "F+U",
-      "group": "Knowledge content",
+      "group": "Widget",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["KC4-K4-06"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -13280,7 +13288,8 @@
           "sha256": "02dabd10fcc288f583e473bce9840d15940201b1046c296ef7bb27b77d941770"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-KC", "S-LIST"]
     },
     {
       "id": "K4-07",
@@ -13288,9 +13297,9 @@
       "version": "4.x",
       "condition": "A KC permalink matches externalUniqueId with no segment check.",
       "decidedBy": "F",
-      "group": "Knowledge content",
+      "group": "Launch",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["KC4-K4-07"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -13302,7 +13311,8 @@
           "sha256": "2d625b6084ebac15f5fe813886f183563e6dbd4c5da96d785534a111fbf37a38"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-LINK"]
     },
     {
       "id": "D-11",
@@ -13462,7 +13472,7 @@
       "decidedBy": "F+U",
       "group": "Widget",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["KC4-K4-08"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -13474,7 +13484,8 @@
           "sha256": "4ef2efa732f5b5ab1a362479637dd542dc1923e0a4cc2ca865d469a64283d056"
         }
       ],
-      "note": "Found reading the uncited files under the Phase 3 folders."
+      "note": "Found reading the uncited files under the Phase 3 folders.",
+      "symptoms": ["S-KC", "S-LIST"]
     }
   ]
 }

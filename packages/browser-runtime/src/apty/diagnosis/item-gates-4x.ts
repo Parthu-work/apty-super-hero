@@ -14,8 +14,16 @@ import type { RuleId } from "./types.js";
 const DAY = 86_400_000;
 
 export interface Item4x {
-  family: "TP4" | "LN4" | "VD4" | "AN4";
-  noun: "tooltip" | "launcher" | "validation" | "announcement";
+  family: "TP4" | "LN4" | "VD4" | "AN4" | "KC4" | "ON4";
+  noun:
+    | "tooltip"
+    | "launcher"
+    | "validation"
+    | "announcement"
+    | "knowledge content"
+    | "onboarding task";
+  /** The file the item is read from, when it is not `<noun>.json`. */
+  file?: string;
   item: Rec;
   name: string;
   subject: string;
@@ -90,7 +98,7 @@ export function scheduleRow(
 ): Finding | undefined {
   const s = schedule4x(g.item, now, emptyZone);
   const base = at(g, condition, "Item");
-  const file = `${g.noun}.json`;
+  const file = g.file ?? `${g.noun}.json`;
   const fix = `In 4.x Studio, fix the ${g.noun}'s schedule, publish and reload.`;
   switch (s.kind) {
     case "off":

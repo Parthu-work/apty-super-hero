@@ -52,6 +52,7 @@ const FAMILY_LAYER: Record<RuleFamily, KbLayer> = {
   WL5: 1,
   LO5: 1,
   AN4: 1,
+  KC4: 1,
 };
 
 const RULE_LAYER: Partial<Record<RuleId, KbLayer>> = {
@@ -90,6 +91,7 @@ const RULE_LAYER: Partial<Record<RuleId, KbLayer>> = {
   "AN4-A4-05": 3,
   "AN4-A4-08": 2,
   "AN4-A4-10": 2,
+  "KC4-K4-06": 3,
 };
 
 export function cardLayerOf(ruleId: RuleId): KbLayer {

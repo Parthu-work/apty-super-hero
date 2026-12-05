@@ -49,7 +49,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 popup rows | the commit after LO5 | AN5-P5-01: a layout-linked announcement's layout text in the reader's language, English, or none (the reused P5-01, a Phase 3 row of its own) |
 | P3 UH5 | `5bc982e4` | Saves, reminders and chats: the reused C-2 / C-3 (C-12) / C-4 run for S-SAVE and S-REMIND; C-11 reminders; C-20 Ask Dapty chats for S-DAPTY |
 | P3 audit: helper-built rules | `d5e6f877` | The reach audit names a rule a 4.x shared helper builds from its family and condition (`ruleRow(g, "A4-09")` with `family: "AN4"`), so these rows, and Phase 2's TP4-T4-04, LN4-L4-03 and VD4-V4-04, are not read as unnamed |
-| P3 AN4 | the commit after the audit fix | The 4.x announcement rows A4-01…A4-16, wired into the 4.x case run for S-ANNOUNCE and S-LINK; A4-15, an announcement the player drops for missing text, gets its own row instead of silence |
+| P3 AN4 | `2de967a8` | The 4.x announcement rows A4-01…A4-16, wired into the 4.x case run for S-ANNOUNCE and S-LINK; A4-15, an announcement the player drops for missing text, gets its own row instead of silence |
+| P3 KC4 | the commit after AN4 | The 4.x knowledge content rows K4-01…K4-08 for S-KC, S-LIST and S-LINK, with D-29 (tags), D-30 (most-used, favourites) and D-31 (search) as knowledge content reads them: Phase 3 rows of their own (KC4-D-29…31) beside the flow rows |
 
 ## 2. Test output
 
@@ -1204,6 +1205,38 @@ announcement gave no rows): its test failed, and passes with the row
 (12/12). The phase3-coverage list gains LO5, UH5 and AN4 (43 cases).
 browser-runtime 3292/3292.
 
+### Phase 3 step 3: KC4, the 4.x knowledge content rows
+
+`kc-4x.ts`, wired into the 4.x case run (`GROUPS_4X`), for S-KC and
+S-LIST (and only K4-07 for S-LINK). The item is found by id, external
+ID, or its text in any language. apty-assist `player3.0/src/` @bbb4cbc:
+
+| Condition | Rule | Decided from |
+|---|---|---|
+| K4-01 | `KC4-K4-01` (Item) | The shared schedule row (`filterToolSetByDate`, `tool-list.selectors.ts:66-67`) |
+| K4-02 | `KC4-K4-02` (Audience) | The shared segment row on `knowledgeContents[]`: an active segment listing none hides it (`segments.selectors.ts:37-53`; `tool-list.selectors.ts:69-72`) |
+| K4-03 | `KC4-K4-03` (Item) | With publishing, `locales[locale]`, no fallback (`tool-list.selectors.ts:73-85`) ✗; one the v4 mirror drops gets this row instead of none |
+| K4-04 | `KC4-K4-04` (Item) | `hideInWidget` ✗; no rule is checked for knowledge content (`tool-list.component.tsx:113-126`) |
+| K4-05 | `KC4-K4-05` (Launch, S-KC) | Type URL (`CustomContentType.Url` = 0, `common-models.types.ts:77-82`) opens a new tab (`custom-content.effects.ts:36-40`): info |
+| K4-06 | `KC4-K4-06` (Widget) | Favourites behind `clientFavoriteContent`, from the user file's `favorites.knowledgeCenter` (read, never written; self-hosted "?") (`tool-list.selectors.ts:102-107`) |
+| K4-07 | `KC4-K4-07` (Launch, S-LINK) | A link finds it by `externalUniqueId`, no segment check (`custom-content.effects.ts:59-82`): none ✗ |
+| K4-08 | `KC4-K4-08` (Widget) | Most-used shows at most 5 knowledge contents (`group-content.component.tsx:67,131-171`): past 5, info |
+| D-29 | `KC4-D-29` (Item) | Behind `clientGroupContent`, tags.json `knowledgeContents[]`: under a named tag info; only under tags with no name for the locale ✗ (`group-content.selector.ts:9-24`; `group-content.effects.ts:50-61`) |
+| D-30 | `KC4-D-30` (Item) | Most-used behind `clientMostUsedContent`, its rank in `most-used-content.json` (`group-content.effects.ts:26-37`): info |
+| D-31 | `KC4-D-31` (Item) | Search starts at 2 characters; with publishing a keyword with no name for the locale is a candidate (`searchHelper.ts:92-118`; `keywords.selector.ts:7-21`) |
+
+D-29 / D-30 / D-31 (reused) keep their flow rules (FL4-F4-08, FL4-D-30,
+FL4-D-31); their wording is about flows, so the knowledge content reading
+is a Phase 3 row with its own ID, as the owner asked. `Item4x` gains the
+KC4 / ON4 families and an optional `file`, so the schedule row's
+evidence names `knowledge-content.json`.
+
+Fail-then-pass: `kc-4x.test.ts` failed to import before the source; with
+it 10/10. My first K4-02 assertion only checked that a row existed;
+tightened to ✗, it failed (the fixture's segment was not active), and
+passes with a segment the page facts decide active. browser-runtime
+3313/3313.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -1320,14 +1353,14 @@ Step 2 names the schema
 drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
 reported there as drops, and get their rule IDs with the check groups.
 
-## Hand-off (2026-12-05, Phase 3 step 3: AN5, CL5, KC5, WL5, LO5, the popup row, UH5 and AN4 done)
+## Hand-off (2026-12-05, Phase 3 step 3: AN5, CL5, KC5, WL5, LO5, the popup row, UH5, AN4 and KC4 done)
 
 **Done:** Phase 2 (complete, `6793fde`). FINISH-ALL: start `024eafd`;
 Step 0 D-01 `bc0f764`; Phase 3 step 1, the inventory (`0ee5ec5`,
 `ba1315b`); C-19 inferred (`ee0e9be`); step 2, the schema mirrors
 (`49af1eda`); the reach audit (`b34baf35`); step 3, AN5 (`ed598aab`), CL5 (`f448294a`), KC5 and WL5 (`5604082e`), LO5
 (`73b95222`), the popup row (`e5f447d8`), UH5 (`5bc982e4`), the audit fix for
-helper-built rules (`d5e6f877`), AN4 (the commit after it).
+helper-built rules (`d5e6f877`), AN4 (`2de967a8`), KC4 (the commit after it).
 
 **Owner items, unchanged:** the MCP `offscreen` permission (ask once in
 Phase 4), W5-51 once a release contains `bc82576a`; 5.x smoke not run.
@@ -1343,7 +1376,6 @@ manifest; run at Checkpoint 3 with `--phase 1,2,3`); each gets an E2E
 case or a line naming the covering case.
 
 **Exact next step:** Phase 3, step 3: the remaining check groups, one
-commit each (ON4,
-KC4, LO4, AC4, plus D-29/D-30/D-31 for S-KC and S-LIST), each with a
+commit each (ON4, LO4, AC4), each with a
 `FAMILY_LAYER` entry, en and zh copy, card links; wire the reused
 conditions per the owner addition.
