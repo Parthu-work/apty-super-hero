@@ -205,12 +205,13 @@ export function assertCleanCase(run, { contentConfigs, token = false }) {
  * ALL-FEATURES Phase 3 (owner addition): the user's file is read with GET
  * at most once and never written, and no `sessionStorage` value the page
  * holds (`markers`) reaches the card, the extension's storage or a model.
- * Closes the case's panel and page, which the case must have kept.
+ * Closes the case's panel and page, which the case must have kept, unless
+ * `keepOpen` (a Re-check follows).
  */
 export async function assertUserFileAndSession(
   { model, served },
   run,
-  { userPath, markers },
+  { userPath, markers, keepOpen = false },
 ) {
   try {
     const reads = run.requests.filter((r) => r.path === userPath);
@@ -235,18 +236,24 @@ export async function assertUserFileAndSession(
     }
     return reads.length;
   } finally {
-    await run.panel.close();
-    await run.page.close();
+    if (!keepOpen) {
+      await run.panel.close();
+      await run.page.close();
+    }
   }
 }
 
 /** A bare how-to on `open()`'s page: answered by the model, no content request. */
-export async function assertBareHowTo({ browser, model, served }, open) {
+export async function assertBareHowTo(
+  { browser, model, served },
+  open,
+  message = "How do I publish a workflow?",
+) {
   model.script(() => ({ text: "RESULT: how-to answered" }));
   const page = await open();
   const panel = await openSidePanel(browser, model, page);
   const before = served.length;
-  await sendChat(panel, "How do I publish a workflow?");
+  await sendChat(panel, message);
   await panel.getByText("RESULT: how-to answered").waitFor({ timeout: 30_000 });
   assert.equal(served.length, before);
   assert.deepEqual(panel.consoleErrors, []);

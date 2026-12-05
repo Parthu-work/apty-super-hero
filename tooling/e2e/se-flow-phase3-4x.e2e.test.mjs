@@ -24,7 +24,9 @@ import {
 } from "./harness.mjs";
 import { ensurePolicyBuild, setTestPolicy } from "./policy-build.mjs";
 import {
+  assertBareHowTo,
   assertCleanCase,
+  assertFollowUpAndRecheck,
   assertUserFileAndSession,
   runCase,
   startContentHost,
@@ -37,6 +39,7 @@ const FIXTURES = join(
 const TENANT = "yA87eWGa";
 const APP = "301";
 const ENV = "1";
+const APP_Y = "302";
 const USER = "user-0001";
 /** A synthetic value in the page's session data: it must never leave the page. */
 const SESSION_MARKER = "session-marker-4x-91c2";
@@ -89,8 +92,11 @@ let content;
 let pageOrigin;
 
 function routes() {
+  // A-10: application 301 covers /crm/*, application 302 /crm/two*, so
+  // /crm/two.html matches both and the player takes 301, the first.
   const appUrls = JSON.parse(fixture("app-urls.json"));
   appUrls[0].environments["1"].url = `${pageOrigin}/crm/*`;
+  appUrls[1].environments["1"].url = `${pageOrigin}/crm/two*`;
   return {
     [`${tenant}/content-config.json`]: JSON.stringify({ latest: 100 }),
     [`${tenant}/app-urls.json`]: JSON.stringify(appUrls),
@@ -111,6 +117,14 @@ function routes() {
     [`${env}/knowledge-content.json`]: JSON.stringify([KC]),
     [`${env}/onboarding.json`]: JSON.stringify([TASK]),
     [`${env}/activities.json`]: "[]",
+    [`${tenant}/app-${APP_Y}/env-1/announcement.json`]: JSON.stringify([
+      {
+        ...ANNOUNCEMENT,
+        id: 7002,
+        name: "Year end notice",
+        properties: { 1: { title: "Year end notice" } },
+      },
+    ]),
   };
 }
 
@@ -142,6 +156,7 @@ before(async () => {
   model = await startMockModel();
   site = await startPageServer({
     "/crm/app.html": `<title>CRM</title><h1>Accounts</h1>${session([])}`,
+    "/crm/two.html": `<title>CRM</title><h1>Hires</h1>${session([])}`,
     "/crm/dismissed.html": `<title>CRM</title><h1>Accounts</h1>${session([7001])}`,
   });
   pageOrigin = site.origin.replace("127.0.0.1", "localhost");
@@ -240,6 +255,10 @@ function assertRan(run, rules) {
 }
 
 const ANNOUNCE_TITLE = "Why “Quarter close” may not be visible";
+
+/** The rules a case's rows ran, by family prefix ("AN4-"). */
+const families = (run) =>
+  new Set(run.rowIds.map((id) => id.split(":")[1]?.split("-")[0]));
 
 describe("Phase 3, 4.x: each symptom and its decided cause", () => {
   it("S-ANNOUNCE: dismissed in this browser session (AN4-A4-08), only the ids read from sessionStorage; its template is not published (AN4-A4-14, the reused D-14)", async () => {
@@ -403,6 +422,121 @@ describe("Phase 3, 4.x: each symptom and its decided cause", () => {
       title: "Element selection on this page",
     });
     assert.ok(run.rowIds.length > 0, "the case's rows showed");
+  });
+});
+
+describe("Phase 3, 4.x: the union, A-10, the IDs, a how-to and Re-check", () => {
+  it("the union: 'the popup keeps showing' runs the announcement and the auto-start rows", async () => {
+    const run = await phase3Case("/crm/app.html", {
+      message: "the 'Quarter close' popup keeps showing",
+      // The workflow titles come first (Phase 3 step 4, the titles).
+      title: "Why “Quarter close” may not start by itself",
+    });
+    assert.ok(families(run).has("AN4"), seen(run));
+    // The kit's flow.json has no flow of that name, so the auto-start side
+    // decides at FL4-F4-01 and has no auto-trigger rule to read.
+    assertIssue(run, "FL4-F4-01");
+    assert.match(run.text, /No flow named "Quarter close" is in flow\.json/);
+    for (const file of ["announcement.json", "flow.json"]) {
+      assert.ok(
+        run.requests.some((r) => r.path === `${env}/${file}`),
+        `${file} read for the union`,
+      );
+    }
+  });
+
+  it("A-10: an announcement only in the second matching application's list is the cause, with that application's reads", async () => {
+    const run = await phase3Case("/crm/two.html", {
+      message: "the announcement 'Year end notice' isn't showing",
+      title: "Why “Year end notice” may not be visible",
+    });
+    assertIssue(run, "CTX4-P4-06");
+    assert.match(run.text, /so the announcement is never loaded here/);
+    assert.equal(
+      run.requests.filter(
+        (r) => r.path === `${tenant}/app-${APP_Y}/env-1/announcement.json`,
+      ).length,
+      1,
+    );
+  });
+
+  it("IDs given: all three in the message, so app-urls.json is not read and the page address is not checked", async () => {
+    const run = await phase3Case("/crm/app.html", {
+      message: `the announcement 'Quarter close' isn't showing, tenant ${TENANT} application ${APP} environment ${ENV}`,
+      title: ANNOUNCE_TITLE,
+    });
+    assert.deepEqual(
+      run.requests.filter((r) => r.path.endsWith("/app-urls.json")),
+      [],
+    );
+    assert.ok(
+      run.notChecked.includes(
+        "Page address matching, because you gave the IDs",
+      ),
+      run.notChecked.join(" | "),
+    );
+  });
+
+  it("IDs found on the page: app-urls.json is read once", async () => {
+    const run = await phase3Case("/crm/app.html", {
+      message: "the knowledge content 'Expense policy' isn't showing",
+      title: "Why “Expense policy” may not be visible",
+    });
+    assert.equal(
+      run.requests.filter((r) => r.path.endsWith("/app-urls.json")).length,
+      1,
+    );
+  });
+
+  it("a bare how-to about a Phase 3 item makes no content request", async () => {
+    await assertBareHowTo(
+      harness(),
+      opener("/crm/app.html"),
+      "How do I create an announcement?",
+    );
+  });
+
+  it("Re-check: the knowledge content shown in the widget once published flips K4-04, the user's file at most once again", async () => {
+    const path = `${env}/knowledge-content.json`;
+    const title = "Why “Expense policy” may not be visible";
+    const run = await runCase(harness(), {
+      open: opener("/crm/app.html"),
+      userId: USER,
+      keep: true,
+      message: "the knowledge content 'Expense policy' isn't showing",
+      title,
+    });
+    try {
+      assertCleanCase(run, { contentConfigs: CONTENT_CONFIGS, token: true });
+      await assertUserFileAndSession(harness(), run, {
+        userPath,
+        markers: [SESSION_MARKER],
+        keepOpen: true,
+      });
+      assertIssue(run, "KC4-K4-04");
+    } catch (error) {
+      await run.panel.close();
+      await run.page.close();
+      throw error;
+    }
+    const from = content.served.length;
+    await assertFollowUpAndRecheck(harness(), run, {
+      title,
+      listPath: path,
+      publish: (overrides) =>
+        overrides.set(path, JSON.stringify([{ ...KC, hideInWidget: false }])),
+      flipped: (text) => !/hideInWidget removes it from the widget/.test(text),
+    });
+    const again = content.served.slice(from);
+    assert.ok(
+      again.filter((r) => r.path === userPath).length <= 1,
+      "the user's file at most once on Re-check",
+    );
+    assert.deepEqual(
+      again.filter((r) => r.path.includes("/users/") && r.method !== "GET"),
+      [],
+    );
+    assert.ok(!JSON.stringify(model.requests).includes(SESSION_MARKER));
   });
 });
 

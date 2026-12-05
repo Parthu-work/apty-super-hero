@@ -22,7 +22,9 @@ import {
 } from "./harness.mjs";
 import { ensurePolicyBuild, setTestPolicy } from "./policy-build.mjs";
 import {
+  assertBareHowTo,
   assertCleanCase,
+  assertFollowUpAndRecheck,
   assertUserFileAndSession,
   runCase,
   startContentHost,
@@ -35,6 +37,8 @@ const FIXTURES = join(
 const TENANT = "0f000000-0000-7000-8000-000000000000";
 const APP = "0a000000-0000-7000-8000-000000000001";
 const ENV = "0e000000-0000-7000-8000-000000000002";
+const APP_Y = "0a000000-0000-7000-8000-0000000000ff";
+const ENV_Y = "0e000000-0000-7000-8000-0000000000ff";
 const USER = "user-0001";
 const LATER_KEY = "apty_player_session_storage_later_announcements";
 /** A synthetic id in the page's Later list: it must never leave the page. */
@@ -137,6 +141,20 @@ function routes() {
       e.id === ENV ? { ...e, urls: [`${site.origin}/`] } : e,
     ),
   }));
+  // A-10: a second application whose environment matches only /two.html.
+  const [first] = JSON.parse(files["app-urls.json"]);
+  appUrls.push({
+    id: APP_Y,
+    environments: [
+      {
+        ...first.environments[0],
+        id: ENV_Y,
+        order: 1,
+        name: "Second",
+        urls: [`${site.origin}/two`],
+      },
+    ],
+  });
   return {
     [`${tenant}/content-config.json`]: "{}",
     [`${tenant}/app-urls.json`]: JSON.stringify(appUrls),
@@ -150,6 +168,18 @@ function routes() {
     [`${env}/announcement.json`]: JSON.stringify([ANNOUNCEMENT]),
     [`${env}/knowledge-content.json`]: JSON.stringify([KNOWLEDGE_CONTENT]),
     [`${env}/checklist.json`]: JSON.stringify([CHECKLIST]),
+    [`${tenant}/app-${APP_Y}/env-${ENV_Y}/announcement.json`]: JSON.stringify([
+      {
+        ...ANNOUNCEMENT,
+        id: "09000000-0000-7000-8000-0000000000f2",
+        sourceId: "0b000000-0000-7000-8000-0000000000f2",
+        applicationId: APP_Y,
+        locales: ANNOUNCEMENT.locales.map((l) => ({
+          ...l,
+          name: "Year end notice",
+        })),
+      },
+    ]),
   };
 }
 
@@ -174,6 +204,7 @@ document.querySelector("[data-apty-root]").attachShadow({ mode: "open" }).innerH
     "/later.html": `<title>CRM</title><h1>Leads</h1>${session([announcement.sourceId, LATER_MARKER])}${config}`,
     "/dialog.html": `<title>CRM</title><h1>Leads</h1>${session([LATER_MARKER])}${dialog}${config}`,
     // C-8: two Apty widget hosts, as when two Client builds inject.
+    "/two.html": `<title>CRM</title><h1>Leads</h1>${session([LATER_MARKER])}${config}`,
     "/two-widgets.html": `<title>CRM</title><h1>Leads</h1>${session([LATER_MARKER])}<apty-widget></apty-widget><apty-widget></apty-widget>${config}`,
   });
   browser = await launchBrowser({ extensionDir: ensurePolicyBuild() });
@@ -265,6 +296,10 @@ function assertRan(run, rules) {
 }
 
 const ANNOUNCE_TITLE = "Why “Quarter close reminder” may not be visible";
+
+/** The rules a case's rows ran, by family prefix ("AN5-"). */
+const families = (run) =>
+  new Set(run.rowIds.map((id) => id.split(":")[1]?.split("-")[0]));
 
 describe("Phase 3, 5.x: each symptom and its decided cause", () => {
   it("S-ANNOUNCE: Later in this tab hides it (AN5-A5-04), read from sessionStorage and never kept", async () => {
@@ -480,6 +515,123 @@ describe("Phase 3, 5.x: each symptom and its decided cause", () => {
       title: "Element selection on this page",
     });
     assert.ok(run.rowIds.length > 0, "the case's rows showed");
+  });
+});
+
+describe("Phase 3, 5.x: the union, A-10, the IDs, a how-to and Re-check", () => {
+  it("the union: 'the popup keeps showing' runs the announcement and the auto-start rows", async () => {
+    const run = await phase3Case("/app.html", {
+      message: "the 'Quarter close reminder' popup keeps showing",
+      // The workflow titles come first (Phase 3 step 4, the titles).
+      title: "Why “Quarter close reminder” may not start by itself",
+    });
+    const shown = families(run);
+    assert.ok(shown.has("AN5") && shown.has("AT5"), seen(run));
+    for (const file of ["announcement.json", "workflow.json"]) {
+      assert.ok(
+        run.requests.some((r) => r.path === `${env}/${file}`),
+        `${file} read for the union`,
+      );
+    }
+  });
+
+  it("A-10: an announcement only in the second matching application's list is the cause, with one extra request", async () => {
+    const run = await phase3Case("/two.html", {
+      message: "the announcement 'Year end notice' isn't showing",
+      title: "Why “Year end notice” may not be visible",
+    });
+    assertIssue(run, "CTX5-W5-03");
+    assert.match(run.text, /so the announcement is never loaded here/);
+    assert.equal(
+      run.requests.filter((r) =>
+        r.path.endsWith(`/app-${APP_Y}/env-${ENV_Y}/announcement.json`),
+      ).length,
+      1,
+    );
+  });
+
+  it("IDs given: all three in the message, so app-urls.json is not read and the page address is not checked", async () => {
+    const run = await phase3Case("/app.html", {
+      message: `the announcement 'Quarter close reminder' isn't showing, tenant ${TENANT} application ${APP} environment ${ENV}`,
+      title: ANNOUNCE_TITLE,
+    });
+    assert.ok(
+      !run.requests.some((r) => r.path.endsWith("/app-urls.json")),
+      "no app-urls.json with the IDs given",
+    );
+    assert.ok(
+      run.notChecked.includes(
+        "Page address matching, because you gave the IDs",
+      ),
+      run.notChecked.join(" | "),
+    );
+  });
+
+  it("IDs found on the page: app-urls.json is read once", async () => {
+    const run = await phase3Case("/app.html", {
+      message: "the knowledge content 'Sales playbook' isn't showing",
+      title: "Why “Sales playbook” may not be visible",
+    });
+    assert.equal(
+      run.requests.filter((r) => r.path.endsWith("/app-urls.json")).length,
+      1,
+    );
+  });
+
+  it("a bare how-to about a Phase 3 item makes no content request", async () => {
+    await assertBareHowTo(
+      harness(),
+      opener("/app.html"),
+      "How do I create an announcement?",
+    );
+  });
+
+  it("Re-check: the knowledge content shown in the widget once published flips K5-04, the user's file at most once again", async () => {
+    const path = `${env}/knowledge-content.json`;
+    const title = "Why “Sales playbook” may not be visible";
+    const run = await runCase(harness(), {
+      open: opener("/app.html"),
+      userId: USER,
+      keep: true,
+      message: "the knowledge content 'Sales playbook' isn't showing",
+      title,
+    });
+    try {
+      assertCleanCase(run, {
+        contentConfigs: [`${tenant}/content-config.json`],
+      });
+      await assertUserFileAndSession(harness(), run, {
+        userPath,
+        markers: [LATER_MARKER],
+        keepOpen: true,
+      });
+      assertIssue(run, "KC5-K5-04");
+    } catch (error) {
+      await run.panel.close();
+      await run.page.close();
+      throw error;
+    }
+    const from = content.served.length;
+    await assertFollowUpAndRecheck(harness(), run, {
+      title,
+      listPath: path,
+      publish: (overrides) =>
+        overrides.set(
+          path,
+          JSON.stringify([{ ...KNOWLEDGE_CONTENT, hideFromWidget: false }]),
+        ),
+      flipped: (text) => !/It is set to hide from the widget/.test(text),
+    });
+    const again = content.served.slice(from);
+    assert.ok(
+      again.filter((r) => r.path === userPath).length <= 1,
+      "the user's file at most once on Re-check",
+    );
+    assert.deepEqual(
+      again.filter((r) => r.path.includes("/users/") && r.method !== "GET"),
+      [],
+    );
+    assert.ok(!JSON.stringify(model.requests).includes(LATER_MARKER));
   });
 });
 
