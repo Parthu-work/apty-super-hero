@@ -2902,32 +2902,31 @@ commit, in `phases` order:
 | G4-05 | 4.x | 3 | LO4-G4-05 | F | verified |  |
 | K4-08 | 4.x | 3 | KC4-K4-08 | F+U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
 
-## Hand-off (2026-12-05, Phase 4 complete: the final review)
+## Hand-off (2026-12-05, after the owner's A–D list)
 
-**Done:** Phases 1, 2 and 3; Phase 4 steps 1 to 9.
+**Done:** Phases 1 to 4 (the final review above), and from the owner's
+2026-12-05 list:
 
-- Step 1, security: the Client config read bounded, redaction tests,
-  knip.
-- Step 2: the 90 uncited files examined.
-- Step 3: the budgets.
-- Step 4: accessibility, and the long-name wrap.
-- Step 5, the owner items: the drift guard, D-10, `offscreen`.
-- Step 6: the live scripts (not run: no tenant items, no 4.x tenant, no
-  keys in this session).
-- Step 7: the docs.
-- Step 8: the marks in every case, `rule-registry.mjs` documented, and
-  demotion end to end (`3840400f` … `2d5ea76a`).
-- Step 9: §9 for all 331 conditions; the final full E2E (471/471);
-  `npm run preflight` (7000 tests); the final hand-test script (Phase 4
-  step 9).
+- A1 the unpublished 5.x file, verified live (`402518ff`);
+- A2 the 4.x page's user, read as the 4.x player identifies it
+  (`85fa3159`);
+- A3 `widgetSessionTracker` kept local for D-41 (`31af7357`);
+- A4 no re-POST after an accepted Ask Dapty stream, and Retry
+  (`92f25aee`);
+- A5 `offscreen` not added (`2b7589a7`);
+- A6 Re-check under ask-first skips the intake (`180d03f6`).
 
-**Partial (§7):**
+**Open, in the owner's order:**
 
-- the 5.x intake keeps Run checks disabled about 2 s (cause not found);
-- the 4.x page's user is not read (the SE names it);
-- D-41 cannot see `widgetSessionTracker` behind the redaction;
-- C-9 has no E2E page (unit-covered);
-- D-10 partial by design.
+- B7: the 5.x intake keeps Run checks disabled about 2 s;
+- B8: W5-46, W5-48, W5-51, W5-63 against `rc-5.2.4` and the pin;
+- C9 to C15 (U-1 to U-7);
+- D: the full E2E with budgets, preflight, §9 and the parity table, the
+  final REPORT and hand-test script.
+
+**Partial (§7):** C-9 has no E2E page (unit-covered); D-10 partial by
+design. §9 rows A4-02, A4-05 and A4-07 still say 4.x reads the user only
+when the SE names it; corrected with D's §9 update.
 
 **Not run (owner):**
 
@@ -2936,17 +2935,6 @@ commit, in `phases` order:
 - a hand test on a real tenant;
 - the rule registry on real pilot CSVs.
 
-**Owner questions open:**
-
-1. Does Apty's content host send a bare 404 or the JSON not-found page
-   for a file never published?
-2. Should the 4.x page user be read automatically?
-3. Should D-41 / `widgetSessionTracker` get a redaction exception?
-4. Should the Ask Dapty stream timeout re-POST the question?
-5. The `offscreen` permission (asked once).
-6. Under ask-first, should Re-check skip the intake?
-
 W5-51 waits for a release with `bc82576a`.
 
-**Exact next step:** the final REPORT (FINISH-ALL step 10). After it, the
-owner's hand test with the final hand-test script, and the live scripts.
+**Exact next step:** B7, the 5.x intake's busy turn.
