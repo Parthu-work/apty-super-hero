@@ -47,6 +47,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 KC5 + WL5 | the commit after CL5 | The 5.x knowledge content rows (K5-01, K5-02, K5-04, K5-05, K5-06, C-19; K5-03 is the content check's) and the widget list rows for S-KC and S-LIST (K5-08…K5-11, C-22); S-KC also runs the Widget and Launch groups |
 | P3 LO5 | the commit after KC5 + WL5 | The 5.x widget language (G5-13) and the per-field English fallback (G5-14); the case run hands the decided language to T5-02 and L5-03, closing the Phase 2 language gap |
 | P3 popup rows | the commit after LO5 | AN5-P5-01: a layout-linked announcement's layout text in the reader's language, English, or none (the reused P5-01, a Phase 3 row of its own) |
+| P3 UH5 | the commit after the popup row | Saves, reminders and chats: the reused C-2 / C-3 (C-12) / C-4 run for S-SAVE and S-REMIND; C-11 reminders; C-20 Ask Dapty chats for S-DAPTY |
 
 ## 2. Test output
 
@@ -1137,6 +1138,34 @@ the reader's language, info with English, ✗ with neither.
 Fail-then-pass: the new announcement-5x test "P5-01: a layout's text…"
 fails without the row (12/13) and passes with it (13/13).
 
+
+### Phase 3 step 3: UH5, saves, reminders and Ask Dapty chats
+
+`user-history-5x.ts`, for S-SAVE, S-REMIND and S-DAPTY. The user file is
+only read (GET, once per case); C-3 and C-4 are named from what it shows,
+never by testing a write. apty-dap @3f3adba:
+
+- C-2 / C-4 (reused): the workflow group's user-file risks
+  (`userFileFindings`, now exported from `workflow-5x.ts`) run for S-SAVE
+  and S-REMIND with no workflow, so C-3's workflow row stays out.
+- C-3 (reused, alias C-12), the same rule ID UH5-C-3 as the owner asked:
+  for S-SAVE, a named workflow or knowledge content missing from the
+  user's `favorites` is a candidate failed save
+  (`user-help-preference.controller.ts:14-40`; `axios-client.ts:143-157`);
+  for S-REMIND, a file with no reminder is a candidate failed save.
+- C-11: `features.reminders` off schedules none; a done reminder or one
+  whose time has passed never fires; one ahead fires from one timer per
+  tab and not on a restricted URL
+  (`tool-items/reminder/reminder-scheduler.service.ts:35-76`). More than
+  2^31-1 ms ahead (24.8 days) is a candidate, NOT VERIFIED in the player.
+- C-20: chats are kept under `users/{id}/widget-chat/`
+  (`widget/ai-chat/widget-chat-storage.service.ts:26-31`), so C-2 and C-3
+  apply: an info row for S-DAPTY, group Knowledge (the group S-DAPTY runs).
+
+Fail-then-pass: `user-history-5x.test.ts` (7 tests) fails to import
+without the module and passes 7/7; the phase3-coverage UH5 cases pass
+after the manifest change. browser-runtime 3260/3260.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -1250,13 +1279,13 @@ Step 2 names the schema
 drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
 reported there as drops, and get their rule IDs with the check groups.
 
-## Hand-off (2026-12-05, Phase 3 step 3: AN5, CL5, KC5, WL5, LO5 and the popup row done)
+## Hand-off (2026-12-05, Phase 3 step 3: AN5, CL5, KC5, WL5, LO5, the popup row and UH5 done)
 
 **Done:** Phase 2 (complete, `6793fde`). FINISH-ALL: start `024eafd`;
 Step 0 D-01 `bc0f764`; Phase 3 step 1, the inventory (`0ee5ec5`,
 `ba1315b`); C-19 inferred (`ee0e9be`); step 2, the schema mirrors
 (`49af1eda`); the reach audit (`b34baf35`); step 3, AN5 (`ed598aab`), CL5 (`f448294a`), KC5 and WL5 (`5604082e`), LO5
-(`73b95222`), the popup row (the commit after it).
+(`73b95222`), the popup row (`e5f447d8`), UH5 (the commit after it).
 
 **Owner items, unchanged:** the MCP `offscreen` permission (ask once in
 Phase 4), W5-51 once a release contains `bc82576a`; 5.x smoke not run.
@@ -1272,7 +1301,7 @@ manifest; run at Checkpoint 3 with `--phase 1,2,3`); each gets an E2E
 case or a line naming the covering case.
 
 **Exact next step:** Phase 3, step 3: the remaining check groups, one
-commit each (UH5 save/remind/favourites; AN4, ON4,
+commit each (AN4, ON4,
 KC4, LO4, AC4, plus D-29/D-30/D-31 for S-KC and S-LIST), each with a
 `FAMILY_LAYER` entry, en and zh copy, card links; wire the reused
 conditions per the owner addition.

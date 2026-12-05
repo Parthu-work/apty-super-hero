@@ -36,6 +36,7 @@ import type {
   DiagnosisResult,
   GateId,
 } from "../diagnosis/types.js";
+import { userHistory5x } from "../diagnosis/user-history-5x.js";
 import { validation5x } from "../diagnosis/validation-5x.js";
 import { widgetList5x } from "../diagnosis/widget-list-5x.js";
 import type { PageFacts5x } from "../diagnosis/workflow-5x.js";
@@ -326,6 +327,7 @@ export async function runCase5x(
       kc5x as CaseGroup<unknown>,
       widgetList5x as CaseGroup<unknown>,
       locale5x as CaseGroup<unknown>,
+      userHistory5x as CaseGroup<unknown>,
       otherApplications5x as CaseGroup<unknown>,
     ],
     load: sources.load,

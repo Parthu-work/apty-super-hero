@@ -72,7 +72,7 @@ export interface PageFacts5x {
   configHosts?: ConfigHost[];
 }
 
-interface Workflow5xInput extends GroupInputBase {
+export interface Workflow5xInput extends GroupInputBase {
   page: PageFacts5x;
 }
 
@@ -334,7 +334,7 @@ function historyFindings(
  *   (`axios-client.ts:143-157`; `user-preference.service.ts:13-19`): only a
  *   candidate when the file holds no record of this workflow.
  */
-function userFileFindings(
+export function userFileFindings(
   input: Workflow5xInput,
   workflow: Rec | undefined,
   user: LoadedFile | undefined,

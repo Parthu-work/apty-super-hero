@@ -5827,7 +5827,8 @@
           "sha256": "4e31f308930cb56f9e13a72d26c8b59f156b2668d5f12133b9dbd9c6292fe592"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-SAVE", "S-REMIND"]
     },
     {
       "id": "C-3",
@@ -5885,7 +5886,8 @@
           "sha256": "349dc6c79aa3b0610f3f498c8727883601bc24667ff4312094895121cdddee98"
         }
       ],
-      "note": "Added storage-api.ts:23-28, which shows that the failed post's result is passed through and never thrown."
+      "note": "Added storage-api.ts:23-28, which shows that the failed post's result is passed through and never thrown.",
+      "symptoms": ["S-SAVE", "S-REMIND"]
     },
     {
       "id": "C-4",
@@ -5934,7 +5936,8 @@
           "sha256": "df3717bdfa1e5e54e67437ca123e7e200d9eaaec15519ed348a4a3c2937ae3ed"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-SAVE", "S-REMIND"]
     },
     {
       "id": "C-5",
@@ -12329,7 +12332,7 @@
       "decidedBy": "U",
       "group": "User history",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["UH5-C-11"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -12359,7 +12362,8 @@
           "sha256": "9d1ce93993f807397a1e50a91530d8c1d870098d2a6c14015aafce91e443d412"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-REMIND"]
     },
     {
       "id": "C-13",
@@ -12422,9 +12426,9 @@
       "version": "5.x",
       "condition": "Ask Dapty chats are stored per user ID, so C-2 and C-3 apply.",
       "decidedBy": "R",
-      "group": "Ask Dapty",
+      "group": "Knowledge",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["UH5-C-20"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -12436,7 +12440,8 @@
           "sha256": "ef418ab6f64f8a0a1783cc3b08e85e3bc8eae18ba75034acee59bb6d5ef95adc"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-DAPTY"]
     },
     {
       "id": "C-21",
