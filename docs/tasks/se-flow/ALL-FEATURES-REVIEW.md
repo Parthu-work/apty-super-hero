@@ -87,6 +87,10 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P4 step 6: every content kind | the commit after Ask AI by keyboard | `smoke-real-tenant.mjs --every-kind` reads each application and environment content kind, 5.x and 4.x, once with the player's stamp; status, name and shape only, a script only its length; the lists are tested equal to the catalogue |
 | P4 step 6: Ask Dapty live | the commit after every content kind | `live-ask-dapty.mjs` (opt-in, `APTY_LIVE_ASK_DAPTY=1`): one synthetic question as the Agent sends it; status, timing, bytes and whether an answer came |
 | P4 step 6: Model A/B live | the commit after Ask Dapty live | `live-model-ab.mjs` (opt-in, `APTY_LIVE_MODELS=1`, keys from the environment): the Agent's prompt to both slots, agent-core's quality check and fallback reasons; counts and timing only |
+| P4 step 8: registry `--out` | the commit after Model A/B live | `rule-registry.mjs --out <file>` writes the registry elsewhere and leaves agent-core's `registry-data.ts` untouched (the demotion E2E builds from it) |
+| P4 step 8: marks in every case | the commit after `--out` | `assertCleanCase` asserts "Was this right?" on each issue of the case result and on no possible cause, in every SE-flow case (106 cases, 76 with a marked issue) |
+| P4 step 8: demotion end to end | the commit after the marks | `rule-demotion.e2e`: a synthetic precision CSV through the owner's script, a test build from its registry (Vite alias, E2E seam build only); TP5-T5-04 becomes a possible cause with no mark and leaves the check card's causes, LN5-L5-05 stays an issue with its mark |
+| P4 step 8: the owner's page | the commit after the demotion E2E | `docs/development/se-flow-rule-registry.md`: export, thresholds, command, `--out`, commit, what a demoted rule looks like |
 
 ## 2. Test output
 
@@ -2068,6 +2072,83 @@ CI; each has a unit test against a fake host in `npm run test:scripts`
   makes a live call; the owner runs it.
 - **Model A and Model B:** `live-model-ab.mjs`. Not run here: no keys in
   this session, by design (the owner's keys).
+
+### Phase 4 step 8: pilot readiness
+
+**The registry script for the owner.** `docs/development/se-flow-rule-registry.md`:
+
+- the export (Settings → General, Pilot measures on this device, Export
+  rule precision);
+- the thresholds (at least 20 marks, precision below 99%: agent-core
+  `DEMOTION`, `registry.ts:19`);
+- the command, with every SE's CSV, every time: the list is rebuilt from
+  the files passed;
+- `--out` to try it without changing the registry;
+- committing and releasing;
+- what a demoted rule looks like on the card.
+
+The script's comment named "Settings → Cases"; the card is in Settings →
+General (`options/index.tsx:244-249`, inside the General tab,
+`settings/index.tsx:1106-1213`). Corrected.
+
+**`--out`.** Fail-then-pass: the new test, "with --out, writes the
+registry to that file and leaves agent-core's untouched", failed on the
+old script (it wrote agent-core's file), then passed (5/5).
+
+**The mark on every rule family.**
+
+- The mark is drawn for every cause, whatever its rule: `CauseList`
+  (`case-result.tsx:66`) and the check card (`check-result-card.tsx:788`)
+  render `IssueMark` with no filter on the rule family.
+- `assertCleanCase` now asserts it in every SE-flow case: each issue in
+  the case result has the mark and no possible cause has one
+  (`run.markErrors`).
+- Fail-then-pass: with `case-result.tsx` changed to mark the possible
+  causes too, both demotion cases failed on "Was this right? on each
+  issue only" (TP5-TI5-01, TP5-T5-04, LN5-TI5-01 listed). With the file
+  restored, they passed.
+- The seven SE-flow files with the assertion: 112/112 tests, 106 cases,
+  76 with a marked issue.
+
+Families seen with a marked issue, by phase (manifest `phases`, rule IDs
+the budget log recorded as `marked`):
+
+| Phase | Marked in an E2E case | No issue in any E2E case |
+| --- | --- | --- |
+| 2 | AN4, AN5, FL4, LN4, LN5, TP4, TP5, VD4, VD5 | CNV (on the check card, not the case result: CNV-09 in the demotion run), FR4, LD4, LD5, LI5, SCH, ST5 |
+| 3 | AN4, AN5, CL5, FL4, KC4, KC5, LD4, LD5, LO4, LO5, ON4, SCR, UH5, W4X | AC4 (info only, never an issue), AT4, CNV, LC5, LI5, TH4, TH5, WL5 |
+
+A family with no issue in an E2E case raises its issues through the same
+`CauseList`, so it carries the same mark. Its rows pass, or stay "?", on
+the synthetic tenants.
+
+**Demotion end to end.** `tooling/e2e/rule-demotion.e2e.test.mjs`:
+
+1. It writes a synthetic CSV (TP5-T5-04: 15 of 20 right; LN5-L5-05: 25
+   of 25).
+2. It runs `rule-registry.mjs --csv … --out …`, which prints "1 rule(s)
+   demoted to candidate: TP5-T5-04".
+3. It builds the extension from that registry. The Vite alias
+   (`vite.config.ts`) applies only with `VITE_APTY_E2E_POLICY_SEAM=1`
+   and `APTY_E2E_RULE_REGISTRY` set.
+4. It runs two cases on the synthetic 5.x tenant:
+   - the tooltip: TP5-T5-04 is among the possible causes, not the issues,
+     with no mark, and the check card names CNV-09 (the segment the user
+     does not match) and not TP5-T5-04;
+   - the launcher: LN5-L5-05 is an issue with its mark.
+
+Fail-then-pass: with the CSV at 20 of 20 (nothing demoted), the tooltip
+case fails (the possible causes are only TP5-TI5-01). With the CSV
+restored, both pass (2/2).
+
+The case header on the tooltip stays "Cause found". CNV-09 is a real
+issue on the synthetic tenant, and the header follows the issues that
+remain (`aggregate.ts`), so the test does not assert "Possible causes to
+check" there.
+
+Budgets from this run (`report:se-flow-budgets`): 106 cases, all within
+§3.2; at most 19 requests, 25.8 KB, 2 at once; the slowest first row
+2503 ms and the slowest result 2819 ms.
 
 ## 4. Owner decisions as answered
 
