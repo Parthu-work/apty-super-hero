@@ -870,9 +870,9 @@
       "version": "4.x",
       "condition": "4.x smart canvas: only a BUTTON click target counts; launcher buttons need flowId and stepId (or kcId); announcement CTAs are keyed by button id.",
       "decidedBy": "F",
-      "group": "Launch",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": ["FL4-SCR-16"],
+      "ruleIds": ["FL4-SCR-16", "AN4-A4-14"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -893,7 +893,8 @@
           "sha256": "693d2fe50299854e07ec59b50761d2620e86a51972d2b499ba97cac9d6290adb"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "D-15",
@@ -973,7 +974,16 @@
           "sha256": "c703a2f6efa7f0621d8e3bfdd0ec0f7c58ec00a85831e9b823a9e8d76a8aace6"
         }
       ],
-      "note": "index.tsx range widened to :299-325 to include the noUI argument."
+      "note": "index.tsx range widened to :299-325 to include the noUI argument.",
+      "symptoms": [
+        "S-ANNOUNCE",
+        "S-KC",
+        "S-LOCALE",
+        "S-ONBOARD",
+        "S-LINK",
+        "S-SCRIPT",
+        "S-LOGS"
+      ]
     },
     {
       "id": "D-17",
@@ -1587,7 +1597,7 @@
       "decidedBy": "F+P",
       "group": "Launch",
       "status": "verified",
-      "ruleIds": ["FL4-F4-27"],
+      "ruleIds": ["FL4-F4-27", "KC4-K4-07", "AN4-A4-01"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -1635,7 +1645,8 @@
           "sha256": "9027d2e1495f7fc603cd2383b7050741c7e4183a5be050de70bd3e3e0c488ae0"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-LINK"]
     },
     {
       "id": "D-33",
@@ -1812,7 +1823,7 @@
       "version": "4.x",
       "condition": "4.x Custom user ID reads a top-level key of the segment-js result only, so it depends on the segment-js reply.",
       "decidedBy": "E",
-      "group": "User history",
+      "group": "Scripts",
       "status": "corrected",
       "ruleIds": ["SCR-11", "AT4-F4-63"],
       "ranges": [
@@ -1835,7 +1846,8 @@
           "sha256": "dea52bc14537fadc14afa16d9e8e31c92b26bf648b161bbb461a893a5c4726e2"
         }
       ],
-      "note": "The lines are :135-138 and :150-151, not :131-134 and :147-148."
+      "note": "The lines are :135-138 and :150-151, not :131-134 and :147-148.",
+      "symptoms": ["S-SCRIPT"]
     },
     {
       "id": "D-39",
@@ -1916,7 +1928,16 @@
           "sha256": "a9c146f6b30766896632d653d48f35e939b82ed70bf73c703c1288b6d83f0fa4"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": [
+        "S-ANNOUNCE",
+        "S-KC",
+        "S-LOCALE",
+        "S-ONBOARD",
+        "S-LINK",
+        "S-SCRIPT",
+        "S-LOGS"
+      ]
     },
     {
       "id": "F4-01",
@@ -5489,7 +5510,8 @@
           "sha256": "77056c564602f1e6444df15a9ca2bfb7b2f9c1a6055727a3eedaf8b98be7ab3b"
         }
       ],
-      "note": "Added the index.tsx:22 and index-injected.tsx:52 version sources. Old-player behaviour is shown only by the Studio-side comment."
+      "note": "Added the index.tsx:22 and index-injected.tsx:52 version sources. Old-player behaviour is shown only by the Studio-side comment.",
+      "symptoms": ["S-ANNOUNCE", "S-CHECKLIST", "S-KC"]
     },
     {
       "id": "C-10",
@@ -5983,7 +6005,16 @@
           "sha256": "f2f0dbde411364332e95aefe40e9655de35e7acf2eb3e5212fcd25175ef6998d"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": [
+        "S-ANNOUNCE",
+        "S-CHECKLIST",
+        "S-KC",
+        "S-LOCALE",
+        "S-LINK",
+        "S-SAVE",
+        "S-REMIND"
+      ]
     },
     {
       "id": "C-6",
@@ -6121,7 +6152,8 @@
           "sha256": "1968de24a82635b0297c4d993aef8d812e41e64ff91c420a9fc3f7a719cd889e"
         }
       ],
-      "note": "The two-build case and the window-script.js injection marker are verified. Site access 'on click', file:// and 'context invalidated' are Chrome behaviour, NOT VERIFIED in code."
+      "note": "The two-build case and the window-script.js injection marker are verified. Site access 'on click', file:// and 'context invalidated' are Chrome behaviour, NOT VERIFIED in code.",
+      "symptoms": ["S-ANNOUNCE", "S-CHECKLIST", "S-KC"]
     },
     {
       "id": "C-9",
@@ -6152,7 +6184,8 @@
           "sha256": "2c6876ae4d658830979f0623e20a103c0a14257e2e75eb3e55915ed456fe40a2"
         }
       ],
-      "note": "Inventory cited :26-31,104-131; the decisive lines are :27-33 and :105-134."
+      "note": "Inventory cited :26-31,104-131; the decisive lines are :27-33 and :105-134.",
+      "symptoms": ["S-ANNOUNCE", "S-CHECKLIST", "S-KC"]
     },
     {
       "id": "G5-06",
@@ -7297,7 +7330,8 @@
           "sha256": "63d4bc4befe2cd4f70889a03180834d7b554077404222f774664c85346ca8746"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE", "S-CHECKLIST", "S-KC"]
     },
     {
       "id": "W5-08",
@@ -7718,7 +7752,7 @@
       "decidedBy": "F",
       "group": "Widget",
       "status": "verified",
-      "ruleIds": ["CNV-03"],
+      "ruleIds": ["CNV-03", "KC5-K5-04"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -7757,7 +7791,8 @@
           "sha256": "5abfc0339cad7850d0481f51e7370d33c2f23edfa37643aec24cd02cbacae5c5"
         }
       ],
-      "note": "Inventory row is 'W5-19 / K5-04'; K5-04 (knowledge content hideInWidget) not added as alias since task lists none. Added supporting ranges for the unfiltered launch paths."
+      "note": "Inventory row is 'W5-19 / K5-04'; K5-04 (knowledge content hideInWidget) not added as alias since task lists none. Added supporting ranges for the unfiltered launch paths.",
+      "symptoms": ["S-KC"]
     },
     {
       "id": "W5-20",
