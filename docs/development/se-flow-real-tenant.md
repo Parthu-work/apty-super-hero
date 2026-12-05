@@ -1,4 +1,11 @@
-# SE flow: real-tenant smoke test (WP13)
+# SE flow: the owner's live checks (WP13, Phase 4 step 6)
+
+Scripts the owner runs by hand against a real tenant, an Ask Dapty
+backend or a model provider. None runs in CI, none is part of
+`npm run test:scripts` except its unit test against a fake host, and none
+prints file contents, answers, user IDs or item names.
+
+## Real-tenant smoke test (WP13)
 
 `tooling/scripts/smoke-real-tenant.mjs` checks that a real content host
 serves a tenant's files the way the Agent reads them (master prompt WP13,
@@ -38,10 +45,40 @@ node tooling/scripts/smoke-real-tenant.mjs --version 4.x --host https://<content
 | `token=` (A5) | `flow.json` (or `app-data.json` when the flow is gated) again without `&token=`: the same answer (status and body hash)? |
 | Player header (A5) | The same file with the player's `AptyCustomHeaderKey: AptyCustomHeaderValue` (`send-request.ts:9-20@bbb4cbc`): the same answer? A different one goes to decision D-4XHEADERS. `x-referer` and `Referer` are never sent |
 
+### Every content kind (`--every-kind`)
+
+Add `--every-kind` to either version's command to read the file for each
+content kind the Agent reads at the application and environment scopes,
+once each, with the player's stamp:
+
+- 5.x: `application-locales.json`, then `tooltip.json`, `workflow.json`,
+  `launcher.json`, `announcement.json`, `validation.json`, `checklist.json`,
+  `knowledge-content.json`, `segment.json`, `rule.json`, `tag.json`,
+  `application-script.json`, `validation-disable-element.json`,
+  `theme.json`, `baseline-journey.json`, `popup.json`, `labels.json` and
+  `most-used-content.json`;
+- 4.x: `segments.json`, `rules.json`, `langs.json`, `tags.json`,
+  `keywords.json`, `styles.json`, `themes.json`, then `tooltip.json`,
+  `flow.json`, `launcher.json`, `validation.json`, `announcement.json`,
+  `form.json`, `onboarding.json`, `knowledge-content.json`,
+  `smart-canvas-templates.json`, `activities.json`, `segment-js.js`,
+  `custom-js.js` and `custom-css.css`.
+
+The report gains `contentKinds`: each file's status, the Agent's name for
+the response and its shape. A script or style sheet is never parsed: it
+reports its length only. A kind the tenant has not published reads
+`not_published`. On an SSO 4.x tenant, every file past the six public ones
+reads `auth_required` (A4). The unit test keeps both lists equal to the
+Agent's catalogue (`replay/catalogue.ts`).
+
+```bash
+node tooling/scripts/smoke-real-tenant.mjs --version 5.x --host https://<content host> --tenant <id> --app <id> --env <id> --every-kind
+```
+
 Unit test: `tooling/scripts/smoke-real-tenant.test.mjs`, against a fake
 content host (part of `npm run test:scripts`).
 
-## Results
+### Results
 
 | Version | Tenant | Date | Result |
 | --- | --- | --- | --- |

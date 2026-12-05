@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { after, before, describe, it } from "node:test";
 import {
+  argsOf,
   classify,
+  KINDS_4X,
+  KINDS_5X,
   shapeOf,
   smoke,
   timestamp4x,
@@ -141,6 +145,53 @@ describe("smoke-real-tenant (WP13)", () => {
     assert.ok(!text.includes(SECRET_NAME));
     assert.ok(!text.includes(SECRET_USER));
     assert.ok(!text.includes('"config"'));
+  });
+
+  it("--every-kind reads each content kind once with the player's stamp, and reports status and shape only", async () => {
+    seen = [];
+    deny = false;
+    const report = await smoke({
+      version: "5.x",
+      host,
+      tenant: TENANT,
+      app: APP,
+      env: ENV,
+      everyKind: true,
+      now: 1000,
+    });
+    const kinds = [...KINDS_5X.application, ...KINDS_5X.environment];
+    assert.deepEqual(Object.keys(report.contentKinds), kinds);
+    assert.deepEqual(report.contentKinds["workflow.json"], {
+      httpStatus: 200,
+      named: "ok",
+      timestamp: 1234,
+      shape: { type: "array", length: 1 },
+    });
+    assert.deepEqual(
+      [
+        report.contentKinds["tooltip.json"].named,
+        report.contentKinds["tooltip.json"].timestamp,
+      ],
+      ["not_published", 5],
+      "a kind with nothing published, stamped with the nearest latest",
+    );
+    const paths = seen.map((r) => r.path);
+    for (const file of KINDS_5X.environment) {
+      const path = `${e}/${file}`;
+      // workflow.json is also the timestamp probe's file (read three times).
+      if (file !== "workflow.json") {
+        assert.equal(paths.filter((p) => p === path).length, 1, path);
+      }
+    }
+    assert.equal(
+      paths.filter((p) => p === `${a}/application-locales.json`).length,
+      1,
+    );
+    assert.ok(seen.every((r) => r.method === "GET" && !r.cookie && !r.auth));
+    const text = JSON.stringify(report);
+    assert.ok(!text.includes(SECRET_NAME) && !text.includes(SECRET_USER));
+    const plain = await run();
+    assert.equal(plain.contentKinds, undefined, "only with --every-kind");
   });
 
   it("refuses a non-https host, a host with a path, a bad ID, and 5.x IDs for 4.x", async () => {
@@ -338,6 +389,50 @@ describe("smoke-real-tenant 4.x (WP13 D-1: A4, A5; not yet run on a real tenant)
     assert.equal(report.files["content-config.json"].named, "auth_required");
   });
 
+  it("--every-kind reads each 4.x kind once with the player's query; a script is its length, never its text", async () => {
+    seen4 = [];
+    lambda = false;
+    needsHeader = false;
+    const script = `${e4}/custom-js.js`;
+    files4[script] = `window.secret("${SECRET_NAME}");`;
+    try {
+      const report = await smoke({
+        version: "4.x",
+        host: host4,
+        tenant: KEY,
+        app: "12",
+        env: "3",
+        everyKind: true,
+        now: 1000,
+      });
+      const kinds = [...KINDS_4X.application, ...KINDS_4X.environment];
+      assert.deepEqual(Object.keys(report.contentKinds), kinds);
+      assert.deepEqual(report.contentKinds["custom-js.js"], {
+        httpStatus: 200,
+        named: "ok",
+        timestamp: "50",
+        shape: { type: "text", length: files4[script].length },
+      });
+      assert.equal(
+        report.contentKinds["custom-css.css"].named,
+        "not_published",
+      );
+      assert.equal(report.contentKinds["segments.json"].timestamp, "50");
+      for (const file of kinds.filter((f) => f !== "flow.json")) {
+        const dir = KINDS_4X.application.includes(file) ? a4 : e4;
+        const reads = seen4.filter((r) => r.path === `${dir}/${file}`);
+        assert.equal(reads.length, 1, file);
+        assert.equal(reads[0].query, "?timestamp=50&token=", file);
+      }
+      assert.ok(
+        seen4.every((r) => r.method === "GET" && !r.cookie && !r.referer),
+      );
+      assert.ok(!JSON.stringify(report).includes(SECRET_NAME));
+    } finally {
+      delete files4[script];
+    }
+  });
+
   it("never puts file contents, user IDs or item names in the report, and takes only 4.x IDs", async () => {
     const text = JSON.stringify(await run4());
     assert.ok(!text.includes(SECRET_NAME) && !text.includes(SECRET_USER));
@@ -381,5 +476,43 @@ describe("timestamp4x", () => {
       timestamp4x(undefined, undefined, { scope: "application", file: "f" }, 1),
       "1",
     );
+  });
+});
+
+describe("the kinds, the catalogue and the flags", () => {
+  it("lists every application and environment content kind the Agent's catalogue holds", () => {
+    const catalogue = readFileSync(
+      new URL(
+        "../../packages/browser-runtime/src/apty/replay/catalogue.ts",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const names = (re) => [...catalogue.matchAll(re)].map((m) => m[1]);
+    const env5 = names(/env5\("([^"]+)"/g);
+    const env4 = names(/env4\("([^"]+)"/g);
+    const app4 = names(/app4\("([^"]+)"/g);
+    const app5 = names(/spec\(\s*"5\.x",\s*"application",\s*"([^"]+)"/g).filter(
+      (n) => n !== "app-data.json",
+    );
+    assert.deepEqual([...KINDS_5X.environment].sort(), [...env5].sort());
+    assert.deepEqual([...KINDS_5X.application].sort(), [...app5].sort());
+    assert.deepEqual([...KINDS_4X.environment].sort(), [...env4].sort());
+    assert.deepEqual(
+      [...KINDS_4X.application].sort(),
+      app4.filter((n) => n !== "app-data.json").sort(),
+    );
+  });
+
+  it("reads a bare --flag as true and keeps --name value pairs", () => {
+    assert.deepEqual(
+      argsOf(["--version", "4.x", "--every-kind", "--host", "h"]),
+      {
+        version: "4.x",
+        "every-kind": true,
+        host: "h",
+      },
+    );
+    assert.deepEqual(argsOf(["--every-kind"]), { "every-kind": true });
   });
 });

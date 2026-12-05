@@ -14,6 +14,10 @@
  *   node tooling/scripts/smoke-real-tenant.mjs --version 4.x \
  *     --host https://cdn.example --tenant <key> --app <number> --env <number>
  *
+ * With `--every-kind`, it also reads each content kind's file once (the
+ * Agent's catalogue, `replay/catalogue.ts`), with the player's stamp, and
+ * reports its status and shape; a script or style sheet only its length.
+ *
  * 4.x (A4, A5) is built and tested against a fake host only, until the
  * owner gives a 4.x tenant: it reports whether the six files the SSO
  * Lambda lets through are public, whether a flow file needs the login
@@ -104,9 +108,67 @@ export function paths5x({ tenant, app, env }) {
   };
 }
 
+/**
+ * Every content kind the Agent reads at the application and environment
+ * scopes, by version: the JSON files of `replay/catalogue.ts` (FILES_5X,
+ * FILES_4X) without a per-item or per-user name, and on 4.x the three text
+ * bodies. The unit test keeps these equal to the catalogue.
+ */
+export const KINDS_5X = {
+  application: ["application-locales.json"],
+  environment: [
+    "tooltip.json",
+    "workflow.json",
+    "launcher.json",
+    "announcement.json",
+    "validation.json",
+    "checklist.json",
+    "knowledge-content.json",
+    "segment.json",
+    "rule.json",
+    "tag.json",
+    "application-script.json",
+    "validation-disable-element.json",
+    "theme.json",
+    "baseline-journey.json",
+    "popup.json",
+    "labels.json",
+    "most-used-content.json",
+  ],
+};
+
+export const KINDS_4X = {
+  application: [
+    "segments.json",
+    "rules.json",
+    "langs.json",
+    "tags.json",
+    "keywords.json",
+    "styles.json",
+    "themes.json",
+  ],
+  environment: [
+    "tooltip.json",
+    "flow.json",
+    "launcher.json",
+    "validation.json",
+    "announcement.json",
+    "form.json",
+    "onboarding.json",
+    "knowledge-content.json",
+    "smart-canvas-templates.json",
+    "activities.json",
+    "segment-js.js",
+    "custom-js.js",
+    "custom-css.css",
+  ],
+};
+
+const isText = (file) => /\.(?:js|css)$/.test(file);
+
 const stamp5x = (query) => (query === undefined ? "" : `?timestamp=${query}`);
 
-async function get(fetchImpl, host, path, query, headers) {
+async function get(fetchImpl, host, path, query, headers, text = false) {
   const suffix = typeof query === "object" ? query.suffix : stamp5x(query);
   const url = `${host}${path}${suffix}`;
   try {
@@ -115,18 +177,24 @@ async function get(fetchImpl, host, path, query, headers) {
       ...(headers ? { headers } : {}),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    const text = await response.text();
+    const body = await response.text();
     let json;
     try {
-      json = JSON.parse(text);
+      json = JSON.parse(body);
     } catch {
       json = undefined;
     }
+    // A script or style sheet is never parsed for its content: a 200 that
+    // is not the JSON not-found page is the file, kept as its length.
+    const named =
+      text && response.status === 200 && errorStatusOf(json) === undefined
+        ? "ok"
+        : classify(response.status, json);
     return {
       httpStatus: response.status,
-      named: classify(response.status, json),
-      json,
-      hash: createHash("sha256").update(text).digest("hex"),
+      named,
+      json: text ? { textLength: body.length } : json,
+      hash: createHash("sha256").update(body).digest("hex"),
     };
   } catch (error) {
     const timedOut = error?.name === "TimeoutError";
@@ -138,7 +206,14 @@ const row = (read, stamped) => ({
   httpStatus: read.httpStatus,
   named: read.named,
   ...(stamped === undefined ? {} : { timestamp: stamped }),
-  ...(read.named === "ok" ? { shape: shapeOf(read.json) } : {}),
+  ...(read.named === "ok"
+    ? {
+        shape:
+          typeof read.json?.textLength === "number"
+            ? { type: "text", length: read.json.textLength }
+            : shapeOf(read.json),
+      }
+    : {}),
 });
 
 /** Runs the smoke test; the report holds statuses, names and shapes only. */
@@ -148,11 +223,12 @@ export async function smoke({
   tenant,
   app,
   env,
+  everyKind = false,
   fetchImpl = fetch,
   now = Date.now(),
 }) {
   if (version === "4.x") {
-    return smoke4x({ host, tenant, app, env, fetchImpl, now });
+    return smoke4x({ host, tenant, app, env, everyKind, fetchImpl, now });
   }
   if (version !== "5.x") {
     return { version, run: false, reason: `${version}: not run (4.x or 5.x)` };
@@ -199,10 +275,34 @@ export async function smoke({
     };
   }
 
+  let contentKinds;
+  if (everyKind) {
+    contentKinds = {};
+    const scopes = [
+      ["application", `/tenant-${tenant}/app-${app}`, [`app-${app}`]],
+      [
+        "environment",
+        `/tenant-${tenant}/app-${app}/env-${env}`,
+        [`app-${app}`, `env-${env}`],
+      ],
+    ];
+    for (const [scope, dir, keys] of scopes) {
+      for (const file of KINDS_5X[scope]) {
+        const stamped = timestamp5x(configJson, [...keys, file], now);
+        const read =
+          file === "workflow.json"
+            ? item.result
+            : await get(fetchImpl, base, `${dir}/${file}`, stamped);
+        contentKinds[file] = row(read, stamped);
+      }
+    }
+  }
+
   return {
     version,
     run: true,
     files,
+    ...(contentKinds ? { contentKinds } : {}),
     noAuthentication: {
       ok: reads.every((r) => r.named === "ok"),
       sentCredentials: false,
@@ -296,7 +396,15 @@ const flagOn = (flags, name) =>
   isRec(flags) && isRec(flags[name]) && Boolean(flags[name].status);
 
 /** The 4.x smoke test: status, named failure and shape only. */
-export async function smoke4x({ host, tenant, app, env, fetchImpl, now }) {
+export async function smoke4x({
+  host,
+  tenant,
+  app,
+  env,
+  everyKind = false,
+  fetchImpl,
+  now,
+}) {
   if (!TENANT_KEY_4X.test(tenant ?? "")) {
     throw new Error("--tenant is not a 4.x tenant key");
   }
@@ -378,10 +486,38 @@ export async function smoke4x({ host, tenant, app, env, fetchImpl, now }) {
   const noToken = await at(probe, probed.stamp, false);
   const playerShaped = await at(probe, probed.stamp, true, PLAYER_HEADER_4X);
 
+  let contentKinds;
+  if (everyKind) {
+    contentKinds = {};
+    const t = `/tenant-${tenant}`;
+    const scopes = [
+      ["application", `${t}/app-${app}`],
+      ["environment", `${t}/app-${app}/env-${env}`],
+    ];
+    for (const [scope, dir] of scopes) {
+      for (const file of KINDS_4X[scope]) {
+        const stamp = timestamp4x(tenantCc, appCc, { scope, env, file }, now);
+        const read =
+          file === "flow.json"
+            ? flow.read
+            : await get(
+                fetchImpl,
+                base,
+                `${dir}/${file}`,
+                query4x(stamp),
+                undefined,
+                isText(file),
+              );
+        contentKinds[file] = row(read, stamp);
+      }
+    }
+  }
+
   return {
     version: "4.x",
     run: true,
     files,
+    ...(contentKinds ? { contentKinds } : {}),
     noAuthentication: {
       publicFilesOk: publicRows.every((r) => r.named === "ok"),
       sentCredentials: false,
@@ -412,11 +548,19 @@ export async function smoke4x({ host, tenant, app, env, fetchImpl, now }) {
   };
 }
 
-function argsOf(argv) {
+/** `--name value` pairs; a `--flag` with no value is true. */
+export function argsOf(argv) {
   const out = {};
-  for (let i = 0; i < argv.length; i += 2) {
+  for (let i = 0; i < argv.length; i++) {
     const key = argv[i]?.replace(/^--/, "");
-    if (key) out[key] = argv[i + 1];
+    if (!key) continue;
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith("--")) {
+      out[key] = true;
+    } else {
+      out[key] = next;
+      i++;
+    }
   }
   return out;
 }
@@ -429,6 +573,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     tenant: args.tenant,
     app: args.app,
     env: args.env,
+    everyKind: args["every-kind"] === true,
   })
     .then((report) => {
       process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
