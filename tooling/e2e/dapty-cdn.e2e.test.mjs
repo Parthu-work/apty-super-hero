@@ -203,12 +203,12 @@ before(async () => {
   cdn = await startServer((req, res) => {
     const path = new URL(req.url, "http://x").pathname;
     served.push({ path, cookie: req.headers.cookie, at: Date.now() });
-    if (routes[path] === undefined) {
-      res.writeHead(404).end();
-      return;
-    }
+    // As Apty's content host: a path with nothing published gets its JSON
+    // not-found page with a 200, which the replay reads as not published.
     res.writeHead(200, { "content-type": "application/json" });
-    res.end(routes[path]);
+    res.end(
+      routes[path] ?? JSON.stringify({ message: "No data found", status: 404 }),
+    );
   });
   const clientDir = writeUnpatchedClient(
     join(tempDir("apty-e2e-dapty-cdn-"), "client"),

@@ -1681,6 +1681,23 @@ asks again. Fail-then-pass: `content-source.test.ts` "a fresh read with
 reuseWithinMs…" and `apty-files.test.ts` "reads a first pass through the
 pinned replay…" failed; with the change browser-runtime 3392/3392.
 
+**dapty-cdn's content host (Checkpoint 3 run).** "checks with an
+unpatched Apty Client" failed 2 of 5 on a panel console line, "Failed to
+load resource: … 404", for `application-script.json`. Since Phase 3 step 4
+(`33fec822`) the Ask Dapty check runs as a case, and every 5.x case reads
+the application scripts (the Scripts packs read their files for any
+symptom, by design: scripts feed every item's audience). That test's fake
+host answered a path with nothing published with a bare 404, while the
+shared kit's host (`se-flow-kit.mjs`) and ask-dapty's answer with the JSON
+not-found page and a 200, which the replay reads as not published
+(`content-source.ts`; the 4.x player's own handling of that page,
+`http.ts:278-284@bbb4cbc`). The fake host now answers the same way; the
+assertion is unchanged. dapty-cdn 5/5. **Decision:** a fixture alignment,
+not an assertion change. Which of the two Apty's host sends for a file
+never published is NOT VERIFIED (`replay-network-source.md`); with a bare
+404, each unpublished file the Agent reads adds one line to the side
+panel's DevTools console, nothing the SE sees (owner question).
+
 #### Hand-test script (Checkpoint 3)
 
 Synthetic names; map each to a real page and item of a test tenant. Keep
