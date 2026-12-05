@@ -28,7 +28,7 @@ const GROUPS: Array<{ file: string; family: string; ids: RegExp }> = [
   { file: "announcement-4x.ts", family: "AN4", ids: /^A4-\d+$/ },
   { file: "kc-4x.ts", family: "KC4", ids: /^(K4-0[1-8]|D-(29|30|31))$/ },
   { file: "onboarding-4x.ts", family: "ON4", ids: /^O4-0[1-6]$/ },
-  { file: "locale-4x.ts", family: "LO4", ids: /^G4-05$/ },
+  { file: "locale-4x.ts", family: "LO4", ids: /^(G4-05|D-28|D-39)$/ },
   { file: "activities-4x.ts", family: "AC4", ids: /^D-36$/ },
   { file: "theme-rows.ts", family: "TH4", ids: /^D-(11|40)$/ },
   { file: "theme-rows.ts", family: "TH5", ids: /^C-21$/ },

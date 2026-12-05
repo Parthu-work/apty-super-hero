@@ -16,6 +16,7 @@ import type { Tool4xInput } from "./item-gates-4x.js";
 import { jsonOf, type Rec, records, text } from "./pack-kit.js";
 import { pickLocale4x } from "./page-facts-4x.js";
 import type { RuleId } from "./types.js";
+import { flagOn } from "./widget-not-visible-4x.js";
 
 const V: AptyVersion = "4.x";
 
@@ -47,12 +48,57 @@ function namedLocale(
   return found.length === 1 ? found[0] : undefined;
 }
 
+/**
+ * D-39 and D-28 as the language reads them: with DetectLocaleOnDomChange
+ * the language is detected again after every page change
+ * (`locales.effects.ts:150-157`; `feature-flag.selector.ts:32-34`); with
+ * publishing off, a language change reloads knowledge content and
+ * onboarding from Apty's legacy API, not the published files
+ * (`resolver.effects.ts:177-204`).
+ */
+function switchFindings(input: Locale4xInput): Finding[] {
+  const flags = jsonOf(input.evidence, "feature-flag.json");
+  return [
+    {
+      ruleId: "LO4-D-39" as RuleId,
+      condition: "D-39",
+      group: "Platform",
+      subject: "detect-locale",
+      label: flagOn(flags, "detectLocaleOnDomChange")
+        ? "The language is detected again after every page change"
+        : "The language is detected once per page load",
+      status: "info",
+      ...(flagOn(flags, "detectLocaleOnDomChange")
+        ? {
+            reason:
+              "With DetectLocaleOnDomChange the 4.x player reads the page's language again after each change, so a page that changes its language switches Apty's too.",
+          }
+        : {}),
+    },
+    ...(flagOn(flags, "publishingSystem")
+      ? []
+      : [
+          {
+            ruleId: "LO4-D-28" as RuleId,
+            condition: "D-28",
+            group: "Platform" as const,
+            subject: "legacy-api",
+            label:
+              "After a language change, content comes from Apty's legacy API",
+            status: "info" as const,
+            reason:
+              "Publishing is off: when the user changes the language, the 4.x player reloads knowledge content, onboarding tasks and keywords from Apty's legacy API instead of the published files, so the file checks here describe the page only until then.",
+          },
+        ]),
+  ];
+}
+
 /** @internal */
 export function runLocale4x(input: Locale4xInput): GroupOutput {
   if (!input.symptoms.includes("S-LOCALE")) return { rows: [], causes: [] };
   const langs = jsonOf(input.evidence, "langs.json");
   const locales = records(langs);
-  if (locales.length === 0) return { rows: [], causes: [] };
+  if (locales.length === 0) return collect(V, switchFindings(input));
   const listed = locales.filter((l) => l.showInPlayer === true);
   const out: Finding[] = [
     {
@@ -105,16 +151,17 @@ export function runLocale4x(input: Locale4xInput): GroupOutput {
           },
     );
   }
+  out.push(...switchFindings(input));
   return collect(V, out);
 }
 
 export const language4x: CheckGroupPack<Locale4xInput> = {
   id: "locale-4x",
   version: V,
-  groups: ["Item"],
+  groups: ["Item", "Platform"],
   files: (version: AptyVersion, symptom: SymptomId) =>
     version === "4.x" && symptom === "S-LOCALE"
-      ? ["langs.json", "app-data.json"]
+      ? ["langs.json", "app-data.json", "feature-flag.json"]
       : [],
   run: runLocale4x,
 };

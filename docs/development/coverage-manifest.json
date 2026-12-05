@@ -1405,7 +1405,7 @@
       "decidedBy": "F",
       "group": "Platform",
       "status": "corrected",
-      "ruleIds": ["LD4-G4-01"],
+      "ruleIds": ["LD4-G4-01", "LO4-D-28"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -1471,7 +1471,8 @@
           "sha256": "4127016f30e593cd708c9192f793894aba086c907b8092559b3c9fb14bf56ef4"
         }
       ],
-      "note": "Corrected per D5: keep the flow, auto-trigger and launch file groups, and mark only the steps-file group as 'uses the legacy API'."
+      "note": "Corrected per D5: keep the flow, auto-trigger and launch file groups, and mark only the steps-file group as 'uses the legacy API'.",
+      "symptoms": ["S-LOCALE"]
     },
     {
       "id": "D-29",
@@ -1844,7 +1845,7 @@
       "decidedBy": "F",
       "group": "Platform",
       "status": "verified",
-      "ruleIds": ["FL4-D-39"],
+      "ruleIds": ["FL4-D-39", "LO4-D-39"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -1874,7 +1875,8 @@
           "sha256": "c83fea8a84296ad01c59dde13839da049152ab3ff2d0fd5bf02dda2caf29e879"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-LOCALE"]
     },
     {
       "id": "D-41",

@@ -44,13 +44,49 @@ describe("4.x language rows (LO4)", () => {
     expect(row(run("French"), "wanted:2")?.status).toBe("fail");
     expect(row(run("fr-CA"), "wanted:2")?.status).toBe("fail");
     expect(row(run("de"), "wanted:3")?.status).toBe("pass");
-    expect(run("Klingon").rows.map((r) => r.id)).toEqual([
-      "4.x:LO4-G4-05:picker",
-    ]);
+    expect(
+      run("Klingon")
+        .rows.filter((r) => r.ruleId === "LO4-G4-05")
+        .map((r) => r.id),
+    ).toEqual(["4.x:LO4-G4-05:picker"]);
   });
 
   it("G4-05: the language in use, when the picker lacks it, cannot be picked again", () => {
     expect(row(run(undefined, 2), "current:2")?.status).toBe("info");
     expect(row(run(undefined, 1), "current:1")).toBeUndefined();
+  });
+});
+
+describe("4.x language rows for the reused D-39 and D-28 (LO4)", () => {
+  const runFlags = (flags: Rec, langs: Rec[] = LANGS) =>
+    runLocale4x({
+      evidence: evidenceFrom({
+        "langs.json": langs,
+        "app-data.json": { playerDefaultLocaleId: 1 },
+        "feature-flag.json": flags,
+      }),
+      symptoms: ["S-LOCALE"],
+      page: { storedLocale: "" },
+      now: 0,
+    });
+
+  it("D-39: with DetectLocaleOnDomChange the language follows every page change", () => {
+    expect(
+      row(
+        runFlags({ detectLocaleOnDomChange: { status: true } }),
+        "detect-locale",
+      )?.label,
+    ).toBe("The language is detected again after every page change");
+    expect(row(runFlags({}), "detect-locale")?.label).toBe(
+      "The language is detected once per page load",
+    );
+  });
+
+  it("D-28: with publishing off, a language change reloads content from the legacy API", () => {
+    expect(row(runFlags({}), "legacy-api")?.status).toBe("info");
+    expect(
+      row(runFlags({ publishingSystem: { status: true } }), "legacy-api"),
+    ).toBeUndefined();
+    expect(row(runFlags({}, []), "legacy-api")?.status).toBe("info");
   });
 });

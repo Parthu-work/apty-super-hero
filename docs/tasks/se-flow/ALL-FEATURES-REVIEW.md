@@ -54,7 +54,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 ON4 | `b96af876` | The 4.x onboarding rows O4-01…O4-06 for S-ONBOARD; S-ONBOARD also runs the Audience and User history groups |
 | P3 LO4 | `4849bb82` | The 4.x language picker (G4-05) for S-LOCALE; the reused G4-04 (LD4-G4-04, the load group's language row) is run by S-LOCALE |
 | P3 AC4 | `a2ec6364` | The 4.x activities (D-36) for S-SCRIPT: off by flag or self-hosted; on, a count, and a named activity's start event and exit-only rules and scripts (info only: the user sees nothing) |
-| P3 theme rows | the commit after AC4 | D-11 custom CSS (a "<" in it breaks the rules after it, a candidate reproduced with the player's sanitizer), D-40 the theme source, C-21 5.x fonts and the closed widget's look; Platform group, for S-PAGE and S-WIDGET |
+| P3 theme rows | `30b9d860` | D-11 custom CSS (a "<" in it breaks the rules after it, a candidate reproduced with the player's sanitizer), D-40 the theme source, C-21 5.x fonts and the closed widget's look; Platform group, for S-PAGE and S-WIDGET |
+| P3 reused D-28 / D-39 | the commit after the theme rows | LO4-D-39 (DetectLocaleOnDomChange) and LO4-D-28 (publishing off: a language change reloads content from the legacy API) for S-LOCALE: the reused flow rows were about flows and workflow play |
 
 ## 2. Test output
 
@@ -1342,6 +1343,25 @@ Platform group, for S-PAGE and S-WIDGET. Files are read as text only.
 Fail-then-pass: `theme-rows.test.ts` failed to import before the source;
 4/4 with it. browser-runtime 3345/3345.
 
+### Phase 3 step 3: the reused D-28 and D-39 as LO4 rows
+
+The reused D-28 (`LD4-G4-01`, "no flow is listed", S-LIST only) and D-39
+(`FL4-D-39`, run only for workflow play) are worded about flows, so
+S-LOCALE gets Phase 3 rows of their own in `locale-4x.ts`:
+
+- `LO4-D-39` (Platform): DetectLocaleOnDomChange on, the language is
+  detected again after every page change; off, once per load
+  (`locales.effects.ts:150-157`; `feature-flag.selector.ts:32-34@bbb4cbc`).
+- `LO4-D-28` (Platform), publishing off only: a language change reloads
+  knowledge content, onboarding tasks and keywords from the legacy API
+  instead of the files (`resolver.effects.ts:177-204@bbb4cbc`; at start
+  they still come from the files, `:118-135`), so the file rows describe
+  the page until then.
+
+Both run even when langs.json is empty. Fail-then-pass: the two new
+cases failed on the old source and pass (6/6). One assertion narrowed
+(§6). browser-runtime 3349/3349.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -1374,6 +1394,7 @@ PHASE-1-COMPLETION §5) stand.
 
 | File | Change |
 |---|---|
+| `browser-runtime` `locale-4x.test.ts` ("G4-05: a language the case names…", my own LO4 test, `4849bb82`) | **Narrowed, same intent (owner addition 2026-12-05):** "an unknown language gives only the picker row" now reads only the G4-05 rows, because LO4 also emits the reused D-39 / D-28 rows the owner asked to run for S-LOCALE. The expected G4-05 rows are unchanged |
 | `browser-runtime` `platform-4x.test.ts` ("D-17, D-18…", "D-22…", "shows the Load rows only…") | **Migrated (owner Q5, 2026-12-04, approved):** LD4-D-18 and LD4-D-22 rows are `unknown` and their causes candidates (were `fail` and issues). Added: each is not an issue. The reasons and the other rows are unchanged |
 | `browser-runtime` `scripts-group.test.ts` ("SCR-09/4x: in Extension mode…") | **Migrated (owner Q5):** the Extension-mode segment window-variable row is `unknown` (was `fail`) and its reason reads "probably undefined (inferred from code)" (was "undefined"). Added: its cause is a candidate. The other three rows are unchanged |
 | `tooling/e2e/se-flow-4x.e2e.test.mjs` ("SCR-09/4x…", "D-17, D-18…", "D-22…") | **Migrated (owner Q5):** SCR-09 (D-03), LD4-D-18 and LD4-D-22 are listed only under Possible causes (were issues); the D-03 text says "probably undefined (inferred from code)"; titles say "likely" / "probably". LD4-D-20, LD4-D-26 and the other assertions are unchanged |
@@ -1465,7 +1486,7 @@ Step 0 D-01 `bc0f764`; Phase 3 step 1, the inventory (`0ee5ec5`,
 `ba1315b`); C-19 inferred (`ee0e9be`); step 2, the schema mirrors
 (`49af1eda`); the reach audit (`b34baf35`); step 3, AN5 (`ed598aab`), CL5 (`f448294a`), KC5 and WL5 (`5604082e`), LO5
 (`73b95222`), the popup row (`e5f447d8`), UH5 (`5bc982e4`), the audit fix for
-helper-built rules (`d5e6f877`), AN4 (`2de967a8`), KC4 (`961e8516`), ON4 (`b96af876`), LO4 (`4849bb82`), AC4 (`a2ec6364`), the theme rows (the commit after it).
+helper-built rules (`d5e6f877`), AN4 (`2de967a8`), KC4 (`961e8516`), ON4 (`b96af876`), LO4 (`4849bb82`), AC4 (`a2ec6364`), the theme rows (`30b9d860`), the reused D-28 / D-39 (the commit after it).
 
 **Owner items, unchanged:** the MCP `offscreen` permission (ask once in
 Phase 4), W5-51 once a release contains `bc82576a`; 5.x smoke not run.
