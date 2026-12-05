@@ -25,6 +25,8 @@ export interface PageFacts4x {
   oneX?: boolean;
   /** `localStorage['apty_player_local_storage_locale']`. */
   storedLocale?: string | null;
+  /** A4-08: the ids in sessionStorage `apty-user-session-data`.announcements, or "unknown". */
+  dismissedAnnouncements?: readonly string[] | "unknown";
   /** `<html lang>` and the browser's language. */
   htmlLang?: string;
   browserLanguage?: string;

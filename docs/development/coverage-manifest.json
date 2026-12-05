@@ -12565,9 +12565,9 @@
       "version": "4.x",
       "condition": "A permalink announcement (externalUniqueId) is processed first and bypasses every other check.",
       "decidedBy": "F+P",
-      "group": "Announcement",
+      "group": "Launch",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AN4-A4-01"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -12597,7 +12597,8 @@
           "sha256": "48c4f4564c9e61ceb4113f2e5726c46bffb00738344f70e86acd742fbc40d85f"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-LINK"]
     },
     {
       "id": "A4-02",
@@ -12605,9 +12606,9 @@
       "version": "4.x",
       "condition": "Announcements wait for the user's progress to load.",
       "decidedBy": "U",
-      "group": "Announcement",
+      "group": "User history",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AN4-A4-02"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -12619,7 +12620,8 @@
           "sha256": "ad426835fa9b08ccf3cb0f529cd5a1319649288e30082f46b1a9a6b3b2fbaee0"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "A4-03",
@@ -12627,9 +12629,9 @@
       "version": "4.x",
       "condition": "scheduleConfig recurrence (default config when absent) decides the date window.",
       "decidedBy": "F",
-      "group": "Announcement",
+      "group": "Audience",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AN4-A4-03"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -12650,7 +12652,8 @@
           "sha256": "284b3ceab7053018afafb6e616add73c2fa85d0807fff74deee7e007b3928bbf"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "A4-04",
@@ -12658,9 +12661,9 @@
       "version": "4.x",
       "condition": "An invalid schedule removes the announcement until the page reloads.",
       "decidedBy": "F",
-      "group": "Announcement",
+      "group": "Audience",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AN4-A4-04"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -12681,7 +12684,8 @@
           "sha256": "61fde6703aebf46382adb661276c44bededea874402a4768dcebefef9ed14d5f"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "A4-05",
@@ -12689,9 +12693,9 @@
       "version": "4.x",
       "condition": "An accepted announcement (or one whose CTA ran) is not shown again unless it is an alert set to show again; a launched flow needs a locale name and segment, a knowledge content its segment and publishing.",
       "decidedBy": "U+F",
-      "group": "Announcement",
+      "group": "User history",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AN4-A4-05"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -12712,7 +12716,8 @@
           "sha256": "cb4da64ebf1bcdcd84ee8cb5649476f8dd41c73a6ba88262600a49a8fbf6daab"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "A4-06",
@@ -12720,9 +12725,9 @@
       "version": "4.x",
       "condition": "Alerts show again per showAnnouncementAgain.",
       "decidedBy": "F",
-      "group": "Announcement",
+      "group": "User history",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AN4-A4-05"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -12734,7 +12739,8 @@
           "sha256": "512615442a4c4fe60379113ddbafebab5a1ab4c7a8ca442cf1ed8af1ecea7cf4"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "A4-07",
@@ -12742,9 +12748,9 @@
       "version": "4.x",
       "condition": "Goals decide whether the announcement still applies.",
       "decidedBy": "U",
-      "group": "Announcement",
+      "group": "Audience",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AN4-A4-07"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -12756,7 +12762,8 @@
           "sha256": "80ecbc3825799ffd5e7f0bd983f1592a1c47dd04909d499441a5a4b3b6e0d022"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "A4-08",
@@ -12764,9 +12771,9 @@
       "version": "4.x",
       "condition": "Dismissed in this session: sessionStorage apty-user-session-data.announcements holds it.",
       "decidedBy": "P",
-      "group": "Announcement",
+      "group": "Audience",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AN4-A4-08"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -12778,7 +12785,8 @@
           "sha256": "a3fa31c95d22fff7a2d3582605f3a0021147e153068c232ff73b467f50a149e6"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "A4-09",
@@ -12786,9 +12794,9 @@
       "version": "4.x",
       "condition": "shouldProcess: cancelled, accepted/alert-again, goals, session dismissal and the rule must say Show.",
       "decidedBy": "E",
-      "group": "Announcement",
+      "group": "Rules",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AN4-A4-09"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -12800,7 +12808,8 @@
           "sha256": "42a702944c10b15118d9960cfc85efc58c26a1731713c3cfddf6498540acd041"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "A4-10",
@@ -12808,9 +12817,9 @@
       "version": "4.x",
       "condition": "The announcement's frame must be active.",
       "decidedBy": "P",
-      "group": "Announcement",
+      "group": "Context",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AN4-A4-10"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -12822,7 +12831,8 @@
           "sha256": "edb24a4f7e9abf7ad4556e0860107176e63205bcf8cd255bfe880d5cfa2890b1"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "A4-11",
@@ -12830,9 +12840,9 @@
       "version": "4.x",
       "condition": "Segments: an alert follows showAlert; others show with no active segment or when listed in an active segment; ignoreSegmentationCheck bypasses.",
       "decidedBy": "E",
-      "group": "Announcement",
+      "group": "Audience",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AN4-A4-11"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -12862,7 +12872,8 @@
           "sha256": "aa3455d2e614c391d3c01bff40f72812e0642401307d3ba8761bded110f42f73"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "A4-12",
@@ -12870,9 +12881,9 @@
       "version": "4.x",
       "condition": "Every condition in conditions[] must hold; each is asked by message with a timeout.",
       "decidedBy": "P",
-      "group": "Announcement",
+      "group": "Rules",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AN4-A4-12"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -12893,7 +12904,8 @@
           "sha256": "736cf31211fa6b8a7a9342aa33a98b557bcc74fce53dc25c50f73aedea09cca4"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "A4-13",
@@ -12901,9 +12913,9 @@
       "version": "4.x",
       "condition": "Busy gate: no announcement while a step, knowledge content, another announcement or a success/feedback/onboarding balloon is up; then 1500 ms and segments visible.",
       "decidedBy": "R",
-      "group": "Announcement",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AN4-A4-13"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -12915,7 +12927,8 @@
           "sha256": "7d82983091fe1e961f04c77c16e1edeb34de0fb15950a2573b02e8d44be77a83"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "A4-14",
@@ -12923,9 +12936,9 @@
       "version": "4.x",
       "condition": "Smart-canvas announcements need their template; CTAs match by button id.",
       "decidedBy": "F",
-      "group": "Announcement",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AN4-A4-14"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -12946,7 +12959,8 @@
           "sha256": "b7bc457eaac2eeab3fe222ac1ad66f696b77af4b2afb9d0bb202b69930b0a4d2"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "A4-15",
@@ -12954,9 +12968,9 @@
       "version": "4.x",
       "condition": "With publishing, properties[locale] || properties[1]; neither throws when the announcement renders (Apty defect).",
       "decidedBy": "F",
-      "group": "Announcement",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AN4-A4-15"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -12986,7 +13000,8 @@
           "sha256": "176ffa94412825ab5321503c3b5d928b0511304d6fc1abe8eca726673ad55017"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "A4-16",
@@ -12994,9 +13009,9 @@
       "version": "4.x",
       "condition": "One at a time: the first passing announcement in priority-then-name order shows.",
       "decidedBy": "F",
-      "group": "Announcement",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AN4-A4-16"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -13017,7 +13032,8 @@
           "sha256": "7315301b918560e7f367cdd265923faf8603714134a8fba6ae0ba7ade4f208d0"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "O4-01",

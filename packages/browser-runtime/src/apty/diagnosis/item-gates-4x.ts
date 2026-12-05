@@ -14,8 +14,8 @@ import type { RuleId } from "./types.js";
 const DAY = 86_400_000;
 
 export interface Item4x {
-  family: "TP4" | "LN4" | "VD4";
-  noun: "tooltip" | "launcher" | "validation";
+  family: "TP4" | "LN4" | "VD4" | "AN4";
+  noun: "tooltip" | "launcher" | "validation" | "announcement";
   item: Rec;
   name: string;
   subject: string;

@@ -47,7 +47,9 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 KC5 + WL5 | the commit after CL5 | The 5.x knowledge content rows (K5-01, K5-02, K5-04, K5-05, K5-06, C-19; K5-03 is the content check's) and the widget list rows for S-KC and S-LIST (K5-08…K5-11, C-22); S-KC also runs the Widget and Launch groups |
 | P3 LO5 | the commit after KC5 + WL5 | The 5.x widget language (G5-13) and the per-field English fallback (G5-14); the case run hands the decided language to T5-02 and L5-03, closing the Phase 2 language gap |
 | P3 popup rows | the commit after LO5 | AN5-P5-01: a layout-linked announcement's layout text in the reader's language, English, or none (the reused P5-01, a Phase 3 row of its own) |
-| P3 UH5 | the commit after the popup row | Saves, reminders and chats: the reused C-2 / C-3 (C-12) / C-4 run for S-SAVE and S-REMIND; C-11 reminders; C-20 Ask Dapty chats for S-DAPTY |
+| P3 UH5 | `5bc982e4` | Saves, reminders and chats: the reused C-2 / C-3 (C-12) / C-4 run for S-SAVE and S-REMIND; C-11 reminders; C-20 Ask Dapty chats for S-DAPTY |
+| P3 audit: helper-built rules | `d5e6f877` | The reach audit names a rule a 4.x shared helper builds from its family and condition (`ruleRow(g, "A4-09")` with `family: "AN4"`), so these rows, and Phase 2's TP4-T4-04, LN4-L4-03 and VD4-V4-04, are not read as unnamed |
+| P3 AN4 | the commit after the audit fix | The 4.x announcement rows A4-01…A4-16, wired into the 4.x case run for S-ANNOUNCE and S-LINK; A4-15, an announcement the player drops for missing text, gets its own row instead of silence |
 
 ## 2. Test output
 
@@ -1166,6 +1168,42 @@ Fail-then-pass: `user-history-5x.test.ts` (7 tests) fails to import
 without the module and passes 7/7; the phase3-coverage UH5 cases pass
 after the manifest change. browser-runtime 3260/3260.
 
+### Phase 3 step 3: AN4, the 4.x announcement rows
+
+`announcement-4x.ts`, wired into the 4.x case run (`GROUPS_4X`); rows for
+S-ANNOUNCE, and only A4-01 for S-LINK. It reuses the 4.x shared gates
+(`item-gates-4x.ts`: `frameRow`, `audienceRow`, `ruleRow`, now with the
+AN4 family). apty-assist `player3.0/src/` @bbb4cbc:
+
+| Condition | Rule | Decided from |
+|---|---|---|
+| A4-01 | `AN4-A4-01` (Launch, S-LINK) | A link finds it by `externalUniqueId` and skips every other check (`announcement.helpers.ts:178-188`; `announcements.effects.ts:177-182,273-293`): none ✗ |
+| A4-02 | `AN4-A4-02` (User history) | Info: announcements wait for the user's progress (`announcements.effects.ts:185-190`) |
+| A4-03 | `AN4-A4-03` (Audience) | `scheduleConfig`, or a One Time built from `scheduleEnabled` / `fromDate` / `toDate` (`recurring-announcement.helpers.ts:135-151`): outside ✗, within a day of an edge a candidate (the Agent's clock is not the user's), Repeat inside "?" |
+| A4-04 | `AN4-A4-04` (Audience) | Info: a failed schedule check drops it until reload (`announcements.effects.ts:263-269,295-313`) |
+| A4-05, A4-06 | `AN4-A4-05` (User history) | The user file's `toolsCompletionProgress.announcements` (read, never written): accepted with no CTA ✗; an alert republished after acceptance ✓ (A4-06); CTAs a candidate; no file "?" (`announcements.selectors.ts:108-118`; `announcement.helpers.ts:106-123`) |
+| A4-07 | `AN4-A4-07` (Audience) | A goal alert's audience (`announcement.helpers.ts:126-157`): a candidate |
+| A4-08 | `AN4-A4-08` (Audience) | Dismissed this session (`announcement.helpers.ts:191-194`): the page fact `dismissedAnnouncements` (read in step 4); unread a candidate |
+| A4-09 | `AN4-A4-09` (Rules) | The shared rule row |
+| A4-10 | `AN4-A4-10` (Context) | The shared frame row on `formId` |
+| A4-11 | `AN4-A4-11` (Audience) | `ignoreSegmentationCheck` ✓; an alert follows its own `krDetails.segmentIds`; else the shared segment row on `announcements[]` (`segments.selectors.ts:153-161`; `announcement.helpers.ts:196-206`; `announcements.effects.ts:116-141`) |
+| A4-12 | `AN4-A4-12` (Rules) | Each condition is asked of the page with a timeout (`announcements.effects.ts:156-169,254-260`): a candidate |
+| A4-13 | `AN4-A4-13` (Item) | Info: the busy gate (`announcements.effects.ts:411-439`) |
+| A4-14 | `AN4-A4-14` (Item) | A smart-canvas template `smart-canvas-templates.json` lacks gives no buttons (`announcements.effects.ts:504-560`) ✗ |
+| A4-15 | `AN4-A4-15` (Item) | With no text for the locale or key 1 the player throws when it shows it (`announcements.tsx:501-503`); the v4 mirror drops it, and the row names the drop |
+| A4-16 | `AN4-A4-16` (Item) | One at a time by priority then name (`announcement.helpers.ts:160-175`): one ahead a candidate |
+
+Manifest: A4-01…A4-16 move from the group "Announcement" (no symptom runs
+it) to the groups S-ANNOUNCE runs (Item, Audience, Rules, User history)
+plus Context; A4-01 to Launch for S-LINK. The reach audit's remaining
+message for them is the expected "no phase 3 symptom runs" until step 4.
+
+Fail-then-pass: `announcement-4x.test.ts` failed to import before the
+source; with it, 11/11. A4-15 was then found silent (a dropped
+announcement gave no rows): its test failed, and passes with the row
+(12/12). The phase3-coverage list gains LO5, UH5 and AN4 (43 cases).
+browser-runtime 3292/3292.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -1236,6 +1274,9 @@ PHASE-1-COMPLETION §5) stand.
 - P3 AN5: the `later` and `dialogOpen` page facts are inputs to the
   group; the page reads that fill them come with step 4 (router and
   intake). Until then A5-04 is a candidate and the dialog row is absent.
+- P3 AN4: the `dismissedAnnouncements` page fact (sessionStorage
+  `apty-user-session-data.announcements`, read only) comes with step 4;
+  until then A4-08 is a candidate.
 
 - The Phase 2 groups in a case (step 3): the element rows are **closed**
   by step 4 for a named item (§3). Still "?" by design: no item named,
@@ -1279,13 +1320,14 @@ Step 2 names the schema
 drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
 reported there as drops, and get their rule IDs with the check groups.
 
-## Hand-off (2026-12-05, Phase 3 step 3: AN5, CL5, KC5, WL5, LO5, the popup row and UH5 done)
+## Hand-off (2026-12-05, Phase 3 step 3: AN5, CL5, KC5, WL5, LO5, the popup row, UH5 and AN4 done)
 
 **Done:** Phase 2 (complete, `6793fde`). FINISH-ALL: start `024eafd`;
 Step 0 D-01 `bc0f764`; Phase 3 step 1, the inventory (`0ee5ec5`,
 `ba1315b`); C-19 inferred (`ee0e9be`); step 2, the schema mirrors
 (`49af1eda`); the reach audit (`b34baf35`); step 3, AN5 (`ed598aab`), CL5 (`f448294a`), KC5 and WL5 (`5604082e`), LO5
-(`73b95222`), the popup row (`e5f447d8`), UH5 (the commit after it).
+(`73b95222`), the popup row (`e5f447d8`), UH5 (`5bc982e4`), the audit fix for
+helper-built rules (`d5e6f877`), AN4 (the commit after it).
 
 **Owner items, unchanged:** the MCP `offscreen` permission (ask once in
 Phase 4), W5-51 once a release contains `bc82576a`; 5.x smoke not run.
@@ -1301,7 +1343,7 @@ manifest; run at Checkpoint 3 with `--phase 1,2,3`); each gets an E2E
 case or a line naming the covering case.
 
 **Exact next step:** Phase 3, step 3: the remaining check groups, one
-commit each (AN4, ON4,
+commit each (ON4,
 KC4, LO4, AC4, plus D-29/D-30/D-31 for S-KC and S-LIST), each with a
 `FAMILY_LAYER` entry, en and zh copy, card links; wire the reused
 conditions per the owner addition.
