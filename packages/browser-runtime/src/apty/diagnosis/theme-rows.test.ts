@@ -39,6 +39,16 @@ describe("theme, custom CSS and font rows", () => {
     });
   });
 
+  it("D-11: no row or cause carries the style sheet's text (A8: read, never shown or sent)", () => {
+    const out = run4x(
+      '.x::before { content: "<b>Ask jane.doe@example.com tok-zq81</b>"; }',
+    );
+    expect(row(out, "TH4-D-11")).toBeDefined();
+    const shown = JSON.stringify(out);
+    expect(shown).not.toContain("jane.doe@example.com");
+    expect(shown).not.toContain("tok-zq81");
+  });
+
   it('D-11: custom CSS with a "<" is a candidate for broken rules; without one it applies once per load', () => {
     const broken = run4x(
       '.x::before { content: "<b>"; } .w > span { color: red; }',

@@ -77,6 +77,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 step 5: the brief's cases | `b42c8a79` | Six cases per version: the union, A-10 with a second matching application, IDs given and found, a bare how-to, Re-check flipping a row; each with the user-file and `sessionStorage` checks |
 | P4 step 2: uncited files | the commit after Checkpoint 3 | The 90 Apty files no range cites are each read and recorded in the manifest's `examined` list (verdict, pin, whole-file hash); the audit counts them as mapped and names one that changed. No unexamined file remains |
 | P4 step 1: the Client config read | the commit after step 2 | The tab reads a Client's web-accessible config with a 3 s abort, a 256 KB cap and no credentials; before, a silent or huge file named by the page could hold the probe |
+| P4 step 1: redaction tests | the commit after the Client config read | A test per new evidence field (the user file, themes, the 4.x CSS, both `sessionStorage` readers) that a synthetic email and token never come out |
 
 ## 2. Test output
 
@@ -1815,7 +1816,27 @@ and what was done:
 | 2 | `compiles()` builds `new RegExp(pattern)` on the main thread from tenant URL patterns (`agent-core` `versions/v4.ts:186-192`) | **Phase 1 decision, kept:** `7eb4589f` (WP2, owner-reviewed): compiling matches nothing, so it cannot backtrack; every match runs in the 50 ms worker. Not Phase 2 or 3 code |
 | 3 | The tab's read of a Client's web-accessible `player-config.json` / `config.json` had no timeout or size cap; the page names the extension id | **Fixed** (the commit after step 2): a 3 s abort, the body read as text and refused over 256 KB, `credentials: "omit"`. Fail-then-pass: `probes.test.ts` "gives up on a Client config file that does not answer in 3 s…" and "ignores a Client config file over 256 KB" failed on the old reader. E2E dapty-cdn and se-flow-5x 31/31 |
 | 4 | The user file is cached for one case only on success and 404; a timeout, 5xx or network failure is not, so a later pass of the same case can ask again | **Within the rule as tested:** a case's first pass reads it at most once and Re-check at most once more (the Phase 3 E2E); a failed read leaves nothing to reuse. Recorded, not changed |
-| 5 | The redaction tests did not name each new evidence field | See "Redaction across the new evidence" (below) |
+| 5 | The redaction tests did not name each new evidence field | **Covered:** a test per field (below, "Redaction across the new evidence") |
+
+**Redaction across the new evidence** (step 1, third bullet). Each new
+evidence field now has a test that a synthetic email and a `sessionToken`
+value placed in it never come out:
+
+* the user file and 5.x themes, read through the replay
+  (`content-source.test.ts` "redacts the user file / 5.x themes (Phase 4:
+  the new evidence files)…"); with the body passed raw past the redaction
+  as a mutation, both fail, so they test the redaction, not the fixture;
+* the 4.x custom CSS, kept raw on purpose and never shown or sent (A8):
+  no D-11 row or cause carries its text (`theme-rows.test.ts`);
+* `sessionStorage`: the 5.x reader returns only the Later key's ids, the
+  4.x reader only the dismissed ids, and neither returns another key or
+  the user's name beside the ids (`page-5x-dom.test.ts`,
+  `page-4x-dom.test.ts`). The Phase 3 E2E asserts the same in the browser
+  for the card, storage and every model request.
+
+They pass as written: the code already holds; they guard it. Announcement,
+checklist and knowledge-content bodies take the same redaction call
+(`readResourceBody`, `content-source.ts:475`) as the files above.
 
 ### Phase 4 step 2: the uncited files
 

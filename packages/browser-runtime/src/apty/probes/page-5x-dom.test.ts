@@ -20,6 +20,21 @@ describe("laterAndLangInPage (A5-04, G5-13)", () => {
     });
   });
 
+  it("reads only the Later key's ids: no other session value leaves the page", () => {
+    sessionStorage.setItem(
+      "apty_player_session_storage_later_announcements",
+      JSON.stringify(["a1"]),
+    );
+    sessionStorage.setItem("auth_token", "tok-zq81");
+    sessionStorage.setItem(
+      "apty_player_session_user",
+      JSON.stringify({ email: "jane.doe@example.com" }),
+    );
+    const read = JSON.stringify(laterAndLangInPage());
+    expect(read).not.toContain("tok-zq81");
+    expect(read).not.toContain("jane.doe@example.com");
+  });
+
   it("no key, or a value the player's schema rejects, is no Later; text that is not JSON is not known", () => {
     expect(laterAndLangInPage()).toEqual({ later: [] });
     sessionStorage.setItem(

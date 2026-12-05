@@ -574,6 +574,38 @@ describe("fetchFile", () => {
     expect(result.ok && result.text).not.toContain("jane.doe@example.com");
   });
 
+  it.each([
+    [
+      "the user file",
+      "users/{userId}.json",
+      "../users/u-0001.json",
+      {
+        favorites: [],
+        note: "Ask jane.doe@example.com",
+        sessionToken: "tok-zq81",
+      },
+    ],
+    [
+      "5.x themes",
+      "theme.json",
+      "theme.json",
+      [{ id: "t", name: "Ask jane.doe@example.com", sessionToken: "tok-zq81" }],
+    ],
+  ])("redacts %s (Phase 4: the new evidence files) before anyone reads it", async (_kind, file, path, body) => {
+    const { replay, context, calls } = await ready({
+      [new URL(path, `${E}/`).href]: body,
+    });
+    const result = await replay.fetchFile(context, file, { userId: "u-0001" });
+    // A row the schema mirror drops must not carry the value either.
+    const seen = JSON.stringify(result);
+    expect(seen).not.toContain("jane.doe@example.com");
+    expect(seen).not.toContain("tok-zq81");
+    expect(calls.some((c) => c.url.includes(path.replace("../", "")))).toBe(
+      true,
+    );
+    expect(result.ok || result.failure).not.toBe("not_published");
+  });
+
   it("keeps a screen token beside the redacted body, not in its text or JSON (owner Q2)", async () => {
     const { replay, context } = await ready({
       [`${E}/tooltip.json`]: [

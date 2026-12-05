@@ -60,6 +60,20 @@ describe("readPage4xInPage: announcements dismissed this session (A4-08)", () =>
     ]);
   });
 
+  it("keeps only the dismissed ids: the user's name beside them and other keys stay in the page", () => {
+    sessionStorage.setItem(
+      "apty-user-session-data",
+      JSON.stringify({
+        announcements: [12],
+        userName: "jane.doe@example.com",
+      }),
+    );
+    sessionStorage.setItem("auth_token", "tok-zq81");
+    const read = JSON.stringify(readPage4xInPage({ steps: [] }));
+    expect(read).not.toContain("jane.doe@example.com");
+    expect(read).not.toContain("tok-zq81");
+  });
+
   it("no key is none dismissed; an unreadable value is not known", () => {
     expect(readPage4xInPage({ steps: [] }).dismissedAnnouncements).toEqual([]);
     sessionStorage.setItem("apty-user-session-data", "{not json");
