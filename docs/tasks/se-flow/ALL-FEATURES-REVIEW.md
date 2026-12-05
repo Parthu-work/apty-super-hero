@@ -51,7 +51,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 audit: helper-built rules | `d5e6f877` | The reach audit names a rule a 4.x shared helper builds from its family and condition (`ruleRow(g, "A4-09")` with `family: "AN4"`), so these rows, and Phase 2's TP4-T4-04, LN4-L4-03 and VD4-V4-04, are not read as unnamed |
 | P3 AN4 | `2de967a8` | The 4.x announcement rows A4-01…A4-16, wired into the 4.x case run for S-ANNOUNCE and S-LINK; A4-15, an announcement the player drops for missing text, gets its own row instead of silence |
 | P3 KC4 | `961e8516` | The 4.x knowledge content rows K4-01…K4-08 for S-KC, S-LIST and S-LINK, with D-29 (tags), D-30 (most-used, favourites) and D-31 (search) as knowledge content reads them: Phase 3 rows of their own (KC4-D-29…31) beside the flow rows |
-| P3 ON4 | the commit after KC4 | The 4.x onboarding rows O4-01…O4-06 for S-ONBOARD; S-ONBOARD also runs the Audience and User history groups |
+| P3 ON4 | `b96af876` | The 4.x onboarding rows O4-01…O4-06 for S-ONBOARD; S-ONBOARD also runs the Audience and User history groups |
+| P3 LO4 | the commit after ON4 | The 4.x language picker (G4-05) for S-LOCALE; the reused G4-04 (LD4-G4-04, the load group's language row) is run by S-LOCALE |
 
 ## 2. Test output
 
@@ -1268,6 +1269,26 @@ source; with it, two cases failed on the fixture (a segment with no
 conditions is not active) and pass with a segment the page facts decide
 active: 10/10. agent-core 1145/1145, browser-runtime 3329/3329.
 
+### Phase 3 step 3: LO4, the 4.x language picker
+
+`locale-4x.ts` (the pack is `language4x`: load-4x already exports a
+`locale4x` function), wired into the 4.x case run for S-LOCALE.
+apty-assist `player3.0/src/` @bbb4cbc:
+
+- G4-05 (`LO4-G4-05`, Item): the picker lists only locales with
+  `showInPlayer` (`locales.selectors.ts:7-12`;
+  `change-language.component.tsx:155-160`). An info row lists them; a
+  language the case names (code, alias or name) that the picker lacks is
+  ✗, one it lists ✓; the language in use, when the picker lacks it, is an
+  info row (once the user switches, it cannot be picked again).
+- G4-04 (reused, `LD4-G4-04`): the load group runs for S-LOCALE (it has
+  the Load group) and its language row is in the Context group, which
+  always runs; the manifest adds S-LOCALE. Its E2E line comes with step 5.
+
+Fail-then-pass: `locale-4x.test.ts` failed to import before the source;
+4/4 with it. browser-runtime 3334/3334. E2E after KC4 and ON4:
+`se-flow-4x` + `se-flow-phase2-4x` 34/34.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -1384,14 +1405,14 @@ Step 2 names the schema
 drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
 reported there as drops, and get their rule IDs with the check groups.
 
-## Hand-off (2026-12-05, Phase 3 step 3: AN5, CL5, KC5, WL5, LO5, the popup row, UH5, AN4, KC4 and ON4 done)
+## Hand-off (2026-12-05, Phase 3 step 3: AN5, CL5, KC5, WL5, LO5, the popup row, UH5, AN4, KC4, ON4 and LO4 done)
 
 **Done:** Phase 2 (complete, `6793fde`). FINISH-ALL: start `024eafd`;
 Step 0 D-01 `bc0f764`; Phase 3 step 1, the inventory (`0ee5ec5`,
 `ba1315b`); C-19 inferred (`ee0e9be`); step 2, the schema mirrors
 (`49af1eda`); the reach audit (`b34baf35`); step 3, AN5 (`ed598aab`), CL5 (`f448294a`), KC5 and WL5 (`5604082e`), LO5
 (`73b95222`), the popup row (`e5f447d8`), UH5 (`5bc982e4`), the audit fix for
-helper-built rules (`d5e6f877`), AN4 (`2de967a8`), KC4 (`961e8516`), ON4 (the commit after it).
+helper-built rules (`d5e6f877`), AN4 (`2de967a8`), KC4 (`961e8516`), ON4 (`b96af876`), LO4 (the commit after it).
 
 **Owner items, unchanged:** the MCP `offscreen` permission (ask once in
 Phase 4), W5-51 once a release contains `bc82576a`; 5.x smoke not run.
@@ -1407,6 +1428,8 @@ manifest; run at Checkpoint 3 with `--phase 1,2,3`); each gets an E2E
 case or a line naming the covering case.
 
 **Exact next step:** Phase 3, step 3: the remaining check groups, one
-commit each (LO4, AC4, the theme rows D-11 / D-40 / C-21), each with a
+commit each (AC4, the theme rows D-11 / D-40 / C-21), then the
+remaining reused conditions (C-1, C-5, C-8, C-9, W5-07 / G5-12, W5-19,
+K5-07, D-14, D-16, D-28, D-32, D-38, D-39, D-41), each with a
 `FAMILY_LAYER` entry, en and zh copy, card links; wire the reused
 conditions per the owner addition.

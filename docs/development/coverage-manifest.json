@@ -4054,7 +4054,8 @@
           "sha256": "edcd9e3221ad37110fcd13ec9ecae73ddeda871cdf980ad7bf64a03a482ec24b"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-LOCALE"]
     },
     {
       "id": "P4-01",
@@ -13454,9 +13455,9 @@
       "version": "4.x",
       "condition": "The 4.x language picker lists only locales with showInPlayer.",
       "decidedBy": "F",
-      "group": "Locale",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LO4-G4-05"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -13468,7 +13469,8 @@
           "sha256": "906eaacdbcedf59ee4c22cb3cf074a718d88fbddd103c243604ad872c710670c"
         }
       ],
-      "note": "Found reading the uncited files under the Phase 3 folders."
+      "note": "Found reading the uncited files under the Phase 3 folders.",
+      "symptoms": ["S-LOCALE"]
     },
     {
       "id": "K4-08",
