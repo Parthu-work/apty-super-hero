@@ -169,6 +169,33 @@ export async function runCase(
       .evaluateAll((items) =>
         items.map((li) => li.getAttribute("data-rule-id")),
       ),
+    // WP13: the rule IDs whose row offers "Was this right?", and where a
+    // mark is missing on an issue or present on a possible cause.
+    marked: await card
+      .locator(
+        '[data-testid="case-result"] li[data-rule-id]:has([data-testid="issue-mark"])',
+      )
+      .evaluateAll((items) =>
+        items.map((li) => li.getAttribute("data-rule-id")),
+      ),
+    markErrors: await card
+      .locator('[data-testid="case-result"] li[data-rule-id]')
+      .evaluateAll((items) =>
+        items.flatMap((li) => {
+          // The card is a <section> too: only the result's own section holds candidates.
+          const section = li.closest("section");
+          const candidate =
+            section !== null &&
+            li.closest('[data-testid="case-result"]')?.contains(section) ===
+              true;
+          const marked =
+            li.querySelector('[data-testid="issue-mark"]') !== null;
+          const id = li.getAttribute("data-rule-id");
+          if (candidate && marked) return [`${id}: a possible cause is marked`];
+          if (!candidate && !marked) return [`${id}: an issue has no mark`];
+          return [];
+        }),
+      ),
     // The candidates' section is the result's only <section>.
     candidates: await card
       .locator('[data-testid="case-result"] section li[data-rule-id]')
@@ -240,6 +267,8 @@ function recordBudget(message, title, run) {
     message,
     title,
     ...run.budget,
+    issues: run.issues.filter((id) => !run.candidates.includes(id)),
+    marked: run.marked,
   };
   appendFileSync(file, `${JSON.stringify(line)}\n`);
 }
@@ -295,6 +324,7 @@ export function assertCleanCase(run, { contentConfigs, token = false }) {
   assert.doesNotMatch(run.text, /https?:\/\//, "no URL in the card");
   assert.deepEqual(run.panel.consoleErrors, []);
   assert.equal(run.ran, undefined, "no customer code ran");
+  assert.deepEqual(run.markErrors, [], "Was this right? on each issue only");
   assert.ok(
     run.times?.firstRow !== undefined &&
       run.times.firstRow <= (run.times.result ?? Number.POSITIVE_INFINITY),
