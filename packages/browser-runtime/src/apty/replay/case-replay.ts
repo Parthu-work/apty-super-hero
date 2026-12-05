@@ -6,6 +6,7 @@
 import type {
   AptyContentContext,
   AptyFileResult,
+  IntakeIds,
   LocalOnlyValue,
 } from "@apty/agent-core";
 import { policyOf } from "@apty/agent-core";
@@ -42,6 +43,8 @@ interface CaseReplay {
   tenantConfirmedFor?: string;
   /** The SE gave the tenant, application and environment: the page's address picks nothing (WP15). */
   idsGiven?: boolean;
+  /** The values the SE confirmed with Run checks; Re-check reuses them (owner A6). */
+  confirmedIds?: IntakeIds;
   /** Fires when the case is forgotten (closed, cleared or deleted): what runs beside the replay stops with it (A2). */
   closed: AbortController;
 }
@@ -175,6 +178,19 @@ export function pinnedUser(
   conversationId: string | undefined,
 ): string | undefined {
   return cases.get(conversationId ?? UNSCOPED)?.userId;
+}
+
+export function confirmIntake(
+  conversationId: string | undefined,
+  ids: IntakeIds,
+): void {
+  caseReplay(conversationId).confirmedIds = { ...ids };
+}
+
+export function confirmedIntake(
+  conversationId: string | undefined,
+): IntakeIds | undefined {
+  return cases.get(conversationId ?? UNSCOPED)?.confirmedIds;
 }
 
 /** The SE agreed to check the pinned tenant from a page that serves `pageTenantId`. */

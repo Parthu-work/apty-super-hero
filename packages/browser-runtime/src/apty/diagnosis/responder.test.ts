@@ -1999,4 +1999,31 @@ describe("the case's files as the browser reads them (D-3 findings)", () => {
     expect(recheck[0]).toEqual({ fresh: true });
     expect(recheck.every((o) => o !== undefined)).toBe(true);
   });
+
+  it("Re-check asks the intake as a re-check, so ask-first does not wait again (owner A6)", async () => {
+    const intakeOf = vi.fn(async () => ready);
+    const respond = createDiagnosisResponder({
+      filesOf: readsOf(capture() as Record<string, unknown>),
+      pageUrlOf: async () => PAGE,
+      intakeOf,
+    });
+    for (const fresh of [false, true]) {
+      const answer = await respond(
+        "My workflow 'Take a tour' is not visible in the widget",
+        {
+          runContext: { conversationId: "a6-recheck", tabId: 3 },
+          runCheck: {
+            packId: "content-not-visible",
+            kind: "workflow",
+            ...(fresh ? { fresh } : {}),
+          },
+        },
+      );
+      if (isLocalAnswer(answer)) await answer.final;
+    }
+    expect(intakeOf.mock.calls.map(([, request]) => request.recheck)).toEqual([
+      undefined,
+      true,
+    ]);
+  });
 });

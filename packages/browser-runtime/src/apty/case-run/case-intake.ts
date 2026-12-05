@@ -25,6 +25,8 @@ import {
 } from "../probes/tab-page.js";
 import {
   caseReplay,
+  confirmedIntake,
+  confirmIntake,
   confirmTenant,
   pinContext,
   pinnedContext,
@@ -41,6 +43,8 @@ export interface CaseIntakeRequest {
   symptoms: readonly SymptomId[];
   /** The card's values, when the SE pressed Run checks. */
   given?: IntakeIds;
+  /** Re-check (owner A6): no intake again; the IDs confirmed with Run checks are reused. */
+  recheck?: boolean;
 }
 
 async function probeTab(tabId: number | undefined) {
@@ -118,7 +122,10 @@ async function pageUser4x(tabId: number, appData: unknown): Promise<PageUser> {
 }
 
 export async function caseIntake(request: CaseIntakeRequest): Promise<Intake> {
-  const { conversationId, tabId, symptoms, given } = request;
+  const { conversationId, tabId, symptoms } = request;
+  const given =
+    request.given ??
+    (request.recheck ? confirmedIntake(conversationId) : undefined);
   const [page, settings, record] = await Promise.all([
     probeTab(tabId),
     loadSettings().catch(() => undefined),
@@ -130,6 +137,7 @@ export async function caseIntake(request: CaseIntakeRequest): Promise<Intake> {
     message: request.message,
     page,
     askFirst: settings?.askFirst === true,
+    ...(request.recheck ? { recheck: true } : {}),
     clientRecord: record === "optional",
     tenantConfirmed: tenantConfirmed(conversationId, pageTenant),
     ...(pinnedContext(conversationId)
@@ -177,6 +185,7 @@ export async function caseIntake(request: CaseIntakeRequest): Promise<Intake> {
     if (!intake.ready) return intake;
   }
 
+  if (request.given) confirmIntake(conversationId, request.given);
   if (userId) pinUser(conversationId, userId);
   if (named) {
     pinContext(conversationId, named, {

@@ -2369,6 +2369,29 @@ Fail-then-pass:
   one more POST to the stream route, the guidance shows, no model
   request.
 
+### Owner A6: Re-check under ask-first
+
+- Re-check (`runCheck.fresh`) asks the intake as a re-check
+  (`responder.ts`: `recheck: true`). `intake.ts`: ask-first does not wait
+  on a re-check. `case-intake.ts`: the values the SE confirmed with Run
+  checks are kept with the case (`confirmIntake`, in memory, forgotten
+  with the case) and reused as the given IDs; the user ID among them is
+  not looked up on the page again. The files are read fresh, as every
+  Re-check reads them.
+- A case that ran before ask-first was turned on also re-checks without
+  the card; a new question still shows it.
+
+Fail-then-pass:
+
+- `case-intake.test.ts` "Re-check under ask-first (owner A6)": two tests
+  failed (the card again, `ready: false`), then passed; 8/8.
+- `responder.test.ts` "Re-check asks the intake as a re-check…": failed
+  (no `recheck`), then passed.
+- E2E `intake` "owner A6: …": on the old build Re-check showed no second
+  result (the card asked again); on the new build 4/4: one intake card,
+  a second result, the confirmed environment's `workflow.json` read
+  again, no model request.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,

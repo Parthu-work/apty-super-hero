@@ -166,6 +166,48 @@ describe("the intake (SE flow WP6)", () => {
     await app.close();
   });
 
+  it("owner A6: Re-check under ask-first shows no intake, keeps the confirmed IDs and reads the files again", async () => {
+    await setTestPolicy(browser, {
+      aptyContentOrigins: [cdn.origin],
+      aptyAskFirst: true,
+    });
+    const { app, panel } = await panelOnApp();
+    const before = model.requests.length;
+
+    await sendChat(panel, SYMPTOM);
+    const card = panel.getByTestId("intake-card");
+    await card.waitFor({ timeout: 30_000 });
+    await card.getByRole("button", { name: "Run checks" }).click();
+    const first = verdictCard(panel);
+    await first.waitFor({ timeout: 30_000 });
+    contentRequests.length = 0;
+
+    await first.getByRole("button", { name: "Re-check" }).click();
+    const verdicts = panel.getByRole("region", {
+      name: "Why “Create a lead” may not be visible",
+    });
+    const deadline = Date.now() + 30_000;
+    while ((await verdicts.count()) < 2 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.equal(await verdicts.count(), 2, "Re-check ran the checks again");
+    assert.equal(
+      await panel.getByTestId("intake-card").count(),
+      1,
+      "no second intake card",
+    );
+    assert.ok(
+      contentRequests.some((path) =>
+        path.endsWith(`/env-${ENV}/workflow.json`),
+      ),
+      "Re-check read the confirmed environment's files again",
+    );
+    assert.equal(model.requests.length, before, "no model request");
+    assert.deepEqual(panel.consoleErrors, []);
+    await panel.close();
+    await app.close();
+  });
+
   it("with the mode off, a symptom on a page where Apty runs asks nothing", async () => {
     await setTestPolicy(browser, { aptyContentOrigins: [cdn.origin] });
     const { app, panel } = await panelOnApp();

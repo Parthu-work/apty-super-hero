@@ -45,8 +45,9 @@ vi.mock("../probes/tab-page.js", () => ({
     userValue: page.userValue,
   }),
 }));
+const settings = vi.hoisted(() => ({ askFirst: false }));
 vi.mock("../../runtime/effective-settings.js", () => ({
-  loadSettings: async () => ({}),
+  loadSettings: async () => ({ ...settings }),
 }));
 vi.mock("../client-record.js", () => ({
   policyClientRecord: async () => "off",
@@ -89,6 +90,7 @@ const resolveContext = vi.fn(
 const fetchFile = vi.fn(async () => APP_DATA);
 
 beforeEach(() => {
+  settings.askFirst = false;
   resolveContext.mockClear();
   fetchFile.mockReset();
   fetchFile.mockImplementation(async () => APP_DATA);
@@ -189,5 +191,75 @@ describe("the 4.x page's user, as the 4.x player identifies it (owner A2)", () =
     page.userValue.mockResolvedValueOnce(undefined);
     expect(await pageUserOf("p4-ext", 7)).toBe("absent");
     expect(page.userValue).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Re-check under ask-first (owner A6)", () => {
+  const message = "workflow 'Create a lead' doesn't start automatically";
+  const confirmed = {
+    tenantId: T,
+    applicationId: A,
+    environmentId: E,
+    userId: "u-0042",
+  };
+
+  it("skips the intake and reuses the IDs the SE confirmed with Run checks", async () => {
+    settings.askFirst = true;
+    const first = await caseIntake({
+      conversationId: "ask-first-1",
+      tabId: 7,
+      symptoms: ["S-AUTO"],
+      message,
+    });
+    expect(first).toMatchObject({ askFirst: true, ready: false });
+
+    const run = await caseIntake({
+      conversationId: "ask-first-1",
+      tabId: 7,
+      symptoms: ["S-AUTO"],
+      message,
+      given: confirmed,
+    });
+    expect(run.ready).toBe(true);
+
+    page.userValue.mockClear();
+    const recheck = await caseIntake({
+      conversationId: "ask-first-1",
+      tabId: 7,
+      symptoms: ["S-AUTO"],
+      message,
+      recheck: true,
+    });
+    expect(recheck.ready).toBe(true);
+    expect(
+      Object.fromEntries(recheck.fields.map((f) => [f.field, f.value])),
+    ).toMatchObject(confirmed);
+    expect(page.userValue).not.toHaveBeenCalled();
+  });
+
+  it("skips it on Re-check even when the case ran before ask-first was on", async () => {
+    const first = await caseIntake({
+      conversationId: "ask-first-2",
+      tabId: 7,
+      symptoms: ["S-AUTO"],
+      message,
+    });
+    expect(first.ready).toBe(true);
+    settings.askFirst = true;
+    const recheck = await caseIntake({
+      conversationId: "ask-first-2",
+      tabId: 7,
+      symptoms: ["S-AUTO"],
+      message,
+      recheck: true,
+    });
+    expect(recheck).toMatchObject({ askFirst: true, ready: true });
+    const asked = await caseIntake({
+      conversationId: "ask-first-2",
+      tabId: 7,
+      symptoms: ["S-AUTO"],
+      message,
+    });
+    expect(asked.ready).toBe(false);
   });
 });

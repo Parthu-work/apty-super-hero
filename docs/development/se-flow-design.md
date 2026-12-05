@@ -186,7 +186,9 @@ for words such as "not", "missing", "nothing happens".
    or a question to the SE.
 6. The context is **pinned for the case**.
 7. An optional **ask-first mode** (decision D-ASKFIRST) always confirms
-   the IDs in the intake card before the first request.
+   the IDs in the intake card before the first request. Re-check shows no
+   intake again: it reuses the IDs confirmed with Run checks and still
+   reads the files fresh (owner A6, 2026-12-05).
 
 ### 4.5 Inside one question
 

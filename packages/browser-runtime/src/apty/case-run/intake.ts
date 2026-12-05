@@ -91,6 +91,8 @@ export interface IntakeInput {
   /** The values the SE left in the card when pressing Run checks. */
   given?: IntakeIds;
   askFirst: boolean;
+  /** Re-check of a case that already ran: ask-first does not wait again (owner A6). */
+  recheck?: boolean;
   /** The SE already confirmed using a tenant other than the page's. */
   tenantConfirmed?: boolean;
   pageUser?: PageUser;
@@ -250,7 +252,7 @@ export function intakeFor(input: IntakeInput): Intake {
       : undefined;
 
   const hasIssue = fields.some((field) => field.issue);
-  const waiting = input.askFirst && !confirmed;
+  const waiting = input.askFirst && !confirmed && !input.recheck;
   return {
     symptoms: [...input.symptoms],
     groups,

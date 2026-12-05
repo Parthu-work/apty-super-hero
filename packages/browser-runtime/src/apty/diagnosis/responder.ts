@@ -773,6 +773,7 @@ export interface ResponderSources {
       message: string;
       symptoms: readonly SymptomId[];
       given?: IntakeIds;
+      recheck?: boolean;
     },
   ) => Promise<Intake>;
   /** SE flow WP10: the 4.x facts the case's rows read from the tab (storage keys, language, base tag, step elements). */
@@ -1234,6 +1235,7 @@ export function createDiagnosisResponder(
         message: input,
         symptoms,
         ...(runCheck?.context ? { given: runCheck.context } : {}),
+        ...(runCheck?.fresh ? { recheck: true } : {}),
       });
       if (!intake.ready) {
         return intakeAnswer(input, intake, route as Route, sources, runContext);
