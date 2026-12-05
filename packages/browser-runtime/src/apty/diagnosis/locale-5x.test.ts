@@ -101,6 +101,32 @@ describe("5.x widget language (LO5)", () => {
     expect(rowOf(run([]), "LO5-G5-13")).toBeUndefined();
   });
 
+  it("G5-14: an item named exactly wins over one whose name only contains it", () => {
+    const out = runLocale5x({
+      evidence: evidenceFrom({
+        "application-locales.json": [locale("de")],
+        "workflow.json": [
+          {
+            sourceId: "0c000000-0000-7000-8000-000000000041",
+            locales: [{ locale: "en", name: "Create a lead" }],
+          },
+        ],
+        "launcher.json": [
+          {
+            sourceId: "0b000000-0000-7000-8000-000000000042",
+            name: "Start: Create a lead",
+            locales: [{ locale: "en", contentHTML: "<p>Go</p>" }],
+          },
+        ],
+      }),
+      symptoms: ["S-LOCALE"],
+      query: "Create a lead",
+      page: {},
+      now: 0,
+    });
+    expect(rowOf(out, "LO5-G5-14")?.status).toBe("fail");
+  });
+
   it("G5-14: fields the reader's row lacks show in English beside it", () => {
     const mixed = tooltip([
       { locale: "en", contentHTML: "<p>Help</p>", title: "Lead source" },

@@ -1131,7 +1131,10 @@ case's page language. apty-dap @3f3adba:
 - G5-14: each field falls back to English on its own
   (`shared/core/src/utilities/locale-fallback.ts:18-33`): for the item the
   SE names (any 5.x kind), the text fields the reader's row lacks and
-  English has are a ✗ with the fields named.
+  English has are a ✗ with the fields named. When the name matches items
+  in several files, an exact match (ID or full name) wins over one whose
+  name only contains it: "Create a lead" is the workflow, not the launcher
+  "Start: Create a lead" (found by the Phase 3 E2E, step 5).
 
 The Phase 2 gap (owner-approved assertion changes): the case run now hands
 `widgetLanguage5x(...).code` to the groups, and the tooltip and launcher

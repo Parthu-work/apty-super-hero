@@ -10,7 +10,15 @@ import {
   type GroupInputBase,
   type GroupOutput,
 } from "./check-group.js";
-import { fileOf, isRec, labelOf, type Rec, records, text } from "./pack-kit.js";
+import {
+  fileOf,
+  isRec,
+  labelOf,
+  namesOf,
+  type Rec,
+  records,
+  text,
+} from "./pack-kit.js";
 import { namedItem } from "./tooltip-5x.js";
 import type { ClientEvidence, RuleId } from "./types.js";
 
@@ -160,7 +168,16 @@ function namedAcrossFiles(
     const { item } = namedItem(input, file);
     return item && isRec(item) ? [{ item, file }] : [];
   });
-  return found.length === 1 ? found[0] : undefined;
+  if (found.length === 1) return found[0];
+  // "Create a lead" names the workflow, not the launcher "Start: Create a lead".
+  const wanted = input.query?.trim().toLowerCase();
+  const exact = found.filter(
+    ({ item }) =>
+      text(item.sourceId)?.toLowerCase() === wanted ||
+      text(item.id)?.toLowerCase() === wanted ||
+      namesOf(item).some((n) => n.trim().toLowerCase() === wanted),
+  );
+  return exact.length === 1 ? exact[0] : undefined;
 }
 
 /** @internal */
