@@ -28,6 +28,16 @@ Current, deliberate constraints on that surface:
   GET only, with no credentials and no redirects. Each read has a 10 s
   whole-body limit, 5 MB per file and 25 MB per case, and closing the case
   aborts every read in flight.
+- **The user's own file is read, never written**: a check of one user's
+  history reads `users/{id}.json` from the same host, through the same
+  gate, at most once per case (Re-check asks once more, conditionally),
+  and the ID must be a plain path segment.
+- **Page reads are bounded and narrow**: the tab's read of an Apty
+  Client's web-accessible config gives up after 3 s, refuses a body over
+  256 KB and sends no credentials; from the page's storage only Apty's own
+  keys are read (the "Later" and dismissed announcement IDs, and on 5.x
+  the user ID where the tenant's settings put it), reduced before they
+  leave the page.
 - **No customer code runs**: the page readers parse scripts (acorn) and
   read data properties only, never a getter; a custom script's text never
   reaches a check row or a model. What a case read from the page or the

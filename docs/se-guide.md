@@ -23,6 +23,60 @@ has a button to the Options page that fixes it.
   asks "Which version does this tenant run?", answer once for that site.
 - One problem per message; one site per case.
 
+## Checks: what to type for each symptom
+
+Type the symptom as the user said it, with the item's name in quotes. The
+Agent picks the checks, reads only the files the player reads, with GET and
+no cookies, and runs no model until you ask.
+
+| The user's problem | Type, for example |
+| --- | --- |
+| The widget does not show | `the Apty widget is not appearing` |
+| A workflow is missing from the widget list | `workflow 'Create a lead' is not in the widget` |
+| A workflow should start by itself | `workflow 'Create a lead' doesn't start automatically` |
+| A workflow does not open | `the 'Create a lead' workflow doesn't open when I click it` |
+| A workflow stops at a step | `workflow 'Create a lead' step 1 is stuck` |
+| A tooltip, launcher or validation | `My tooltip 'Lead source help' isn't showing`, `the 'Start: Create a lead' launcher is not visible`, `the 'Email format' validation is not firing` |
+| An announcement, checklist or knowledge content | `the announcement 'Quarter close reminder' isn't showing`, `the checklist 'Getting started' isn't showing`, `the knowledge content 'Sales playbook' isn't showing` |
+| A popup keeps coming back | `the 'Quarter close reminder' popup keeps showing` (runs the announcement and the auto-start checks together) |
+| The wrong language | `the workflow 'Create a lead' shows in English instead of German` |
+| An Apty link does nothing | `the Apty link to the announcement 'Quarter close reminder' doesn't open` |
+| Saved workflows or reminders | `the workflow 'Create a lead' doesn't stay in saved workflows`, `the reminder for 'Create a lead' never showed` |
+| Onboarding tasks (4.x) | `the onboarding task 'New starter' doesn't show` |
+| A custom script | `our custom script is not running on the page` |
+| Dapty (Ask Dapty) | `Dapty is not answering my user` |
+| Console errors | `any errors in the console?` |
+| A question, not a problem | `How do I create an announcement?` (no check runs) |
+
+**IDs.** On the customer's tab the Agent finds the tenant, application and
+environment from the page. Give all three only when the page cannot tell,
+for example a link that opens on another site:
+`…isn't showing, tenant <id> application <id> environment <id>`. With all
+three, the Agent skips matching the page address and says so under **Not
+checked**. **User ID**: when the problem is one user's, the Agent reads
+that user's own file once, read-only. On 5.x it finds the user on the page;
+on 4.x, or for another user, give it in the intake (or "for user ID <id>").
+Without it, the user-history rows say "not read".
+
+## Reading a check
+
+| You see | It means |
+| --- | --- |
+| ✓ | The player's own rule passes for this item on this page |
+| ✗ | The player's rule fails: this is a cause, with the fix under it |
+| ? | The Agent cannot tell from what it may read (for example a value only the user's browser holds); the row says why |
+| **Possible causes to check** | Causes the files allow but cannot prove; check each one on the page or in Studio |
+| **Not checked (n)** | What the Agent did not check, and why: open it before you tell the customer "nothing is wrong" |
+
+**Re-check** after the customer or Studio changes something: it asks the
+host once per file whether it changed (a conditional request) and shows the
+case again with the new answers. A follow-up question about the same case reads
+nothing again.
+
+**Ask the AI anyway** is for a general answer when no check or card fits. It
+sends your question as text only, through redaction, never the page or the
+files, and only if your organization's policy approves a model.
+
 ## How to read the answer
 
 The line above each answer, and **Why this answer** under it, say where the

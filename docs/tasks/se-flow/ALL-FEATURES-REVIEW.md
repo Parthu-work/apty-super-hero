@@ -80,6 +80,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P4 step 1: redaction tests | the commit after the Client config read | A test per new evidence field (the user file, themes, the 4.x CSS, both `sessionStorage` readers) that a synthetic email and token never come out |
 | P4 step 1: knip | the commit after the redaction tests | `knip --strict` passes: three exports nothing reaches lose `export`; exports only tests import are tagged `@internal` |
 | P4 step 5: drift guard | the commit after knip | `watch` in the coverage manifest: nine development-only Apty commits; a release branch holding a "change" commit (W5-51, A5-06) fails `audit:apty-coverage` / `audit:apty-drift`. D-10 wording confirmed; the `offscreen` trade-off written |
+| P4 step 7: docs | the commit after the drift guard | The SE guide (what to type per symptom, ✓ ✗ ?, possible causes, IDs, user ID, Re-check, Ask AI anyway); `release.md`; STATUS (Phases 2 to 4, two stale K26 rows); PRIVACY (the user file's path holds the user's ID; what a case reads on the page; Ask Dapty for every case but the widget check); SECURITY (the user file, bounded page reads); ORG_POLICY (Ask Dapty scope) |
 
 ## 2. Test output
 

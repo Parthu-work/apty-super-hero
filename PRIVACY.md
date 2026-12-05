@@ -4,18 +4,28 @@ Apty Agent is a Chrome extension for debugging web applications and Apty's
 own products. It has no Apty server behind it: everything it does runs in
 your browser, and the data that leaves the device goes to services you
 configure yourself, plus Ask Dapty (Apty's ai-service), which the Agent asks
-about workflow cases unless your organization's policy turns it off.
+about cases unless your organization's policy turns it off.
 
 ## What leaves your browser
 
 | Destination | What is sent | When |
 |---|---|---|
 | The AI provider you configure (your own API key) | Your messages, and the results of the tools the agent runs: page text and structure, console output, network request details, screenshots you ask the agent to look at, DOM Health findings. A check answered without the model (such as "my workflow is not visible") sends nothing itself; its result goes with your next message, masked like a tool result. **Apty KB card text is not sent** (see [KB card text](#kb-card-text-and-your-organizations-policy)): a KB matches answer goes with your next message as "KB card text withheld by organization policy. Cards shown to the user: <ids>.", and `search_kb` is not offered, unless your organization's policy approves the destination or only demo packs are loaded. With **Summarize earlier turns** on (Settings → AI → Request size; off by default), one more request asks the model to summarize a long chat's earlier messages, masked the same way | Only while you chat. Nothing is sent before you configure a provider; checks that need no model run without one. |
-| Ask Dapty, Apty's ai-service: Apty's built-in KB (`https://api.app.apty.ai`), or the one your organization's policy names (`askDapty`) | Your question about a workflow, masked at the case's redaction level, with the KB tenant's own environment ID and application type. No user ID, chat ID, cookie, page data, check result or Apty file is sent, and the request carries no credentials | Only while a workflow case runs (in parallel with the checks, or after they find nothing if the policy sets `askDaptyWhen`), once per changed question, by default. Never when the policy sets `askDapty` to `{ "enabled": false }`, or the policy is invalid. |
-| Apty's content host: `https://*.apty.ai` (5.x) or `https://*.apty.io` (4.x) on the default port, or a host your organization's policy lists in `aptyContentOrigins` | GET requests for the published files a workflow case needs, by their catalogue path (the tenant, application and environment IDs are in the path; 4.x requests carry an empty `token=`). No cookie, credentials, page data, user ID or chat text, and no redirect is followed. A host the page or you name that is not one of these is never contacted | Only while a case runs, on Re-check, or when you ask about a file: each file once per case (Re-check asks again conditionally). A read stops after 10 seconds; a file over 5 MB, or reads past 25 MB in one case, are not read; closing the case stops every read in flight, and Ask Dapty's answer with them |
+| Ask Dapty, Apty's ai-service: Apty's built-in KB (`https://api.app.apty.ai`), or the one your organization's policy names (`askDapty`) | Your question about the case, masked at the case's redaction level, with the KB tenant's own environment ID and application type. No user ID, chat ID, cookie, page data, check result or Apty file is sent, and the request carries no credentials | Only while a case runs, for any symptom but "the widget is not showing" (in parallel with the checks, or after they find nothing if the policy sets `askDaptyWhen`), once per changed question, by default. Never when the policy sets `askDapty` to `{ "enabled": false }`, or the policy is invalid. |
+| Apty's content host: `https://*.apty.ai` (5.x) or `https://*.apty.io` (4.x) on the default port, or a host your organization's policy lists in `aptyContentOrigins` | GET requests for the published files a case needs, by their catalogue path (the tenant, application and environment IDs are in the path; 4.x requests carry an empty `token=`). When a check reads one user's history (announcements, checklists, saved workflows, reminders, onboarding tasks, auto-start), it also reads that user's own published file, `users/{id}.json`, whose path holds the user's ID: once per case, GET only, never written. No cookie, credentials, page data or chat text, and no redirect is followed. A host the page or you name that is not one of these is never contacted | Only while a case runs, on Re-check, or when you ask about a file: each file once per case (Re-check asks again conditionally). A read stops after 10 seconds; a file over 5 MB, or reads past 25 MB in one case, are not read; closing the case stops every read in flight, and Ask Dapty's answer with them |
 | The Apty Client extension you connect | Requests for its own service-worker logs, status and observed resources | Only when the agent investigates the Client. |
 | A local MCP daemon you connect (`localhost` only) | Tool results for the MCP client you run, such as Claude Code, filtered exactly like the results sent to the AI provider (see below). A KB result arrives as "KB result withheld by policy" with its card ids unless your organization's policy sets `kbToMcp` | Only while you keep the bridge connected, and never when your organization's policy turns the bridge off. |
 | A diagnostic HTTP endpoint built into your build (`VITE_APTY_SERVICE_WORKER_DIAGNOSTIC_ENDPOINT`) | Requests for service-worker diagnostics | Only if your build sets it; empty by default. |
+
+What a case reads on the customer's page stays in the side panel's memory
+for that case and is never stored or sent: Apty's configuration on the
+page, its scripts (parsed, never run), the page's `<html lang>`, the
+markers of Apty's own open dialogs, the two Apty session-storage keys
+reduced to item IDs (the 5.x announcements the user put off with "Later"
+in that tab, the 4.x announcements dismissed in that browser session),
+and on 5.x the user's ID from the one place the tenant's Apty settings
+name for it (a window variable, or a local or session storage key), as
+the player reads it. Nothing else in the page's storage is read.
 
 There is no analytics, telemetry, crash reporting or advertising. Apty does
 not receive your conversations, keys or page data.

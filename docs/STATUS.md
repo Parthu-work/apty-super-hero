@@ -286,8 +286,8 @@ extension (see [`tooling/e2e/README.md`](../tooling/e2e/README.md)).
 | Automatic KB pack delivery, first real run (KB-RAG K26 Part D, partial) | IT chooses the pack host, creates the CI key, the publish token, the secrets and variables, adds `kbPackSources` and the CI key to the managed policy, and runs the workflow by hand once ([`KB_PACK_DELIVERY.md`](release/KB_PACK_DELIVERY.md)); then one SE's Preflight shows "KB packs up to date" |
 | DOM Config open questions and real-tenant run (KB-RAG K26 C3, C5, partial) | The max z-index ceiling, the unconfirmed noise entries and Apty's persistence across restarts need apty-dap at 4c406d5 ([`dom-config.md`](development/dom-config.md#open-questions)); the SE pilot runs [`dom-config-runbook.md`](development/dom-config-runbook.md) on one real 5.x tenant and records it in [`real-tenant-validation.md`](development/real-tenant-validation.md) |
 | KB-RAG K26 owner decisions | D-DEL1 to D-DEL8, D-CHK1 to D-CHK3 and D-DOM1 are Proposed; the owner confirms or changes each ([`decisions.md`](tasks/kb-rag/decisions.md)) |
-| Tooltip, launcher and validation checks (KB-RAG K26 Part T, partial) | Waiting on read access to apty-dap at 4c406d5: [`item-display-rules.md`](development/item-display-rules.md); the published tooltip, launcher and validation cards each rule can cite are listed in [`docs/kb-drafts/README.md`](kb-drafts/README.md) |
-| 4.x element and page-readiness checks (KB-RAG K26 Part E, partial) | Waiting on read access to apty-assist `player3.0`: [`4x-element-rules.md`](development/4x-element-rules.md) lists what to find and the commands that finish it |
+| Tooltip, launcher and validation checks (KB-RAG K26 Part T) | Built by the SE flow, Phase 2, on both versions from the pinned checkouts (apty-dap `3f3adba`, apty-assist `bbb4cbc`): TP5, LN5, VD5 and TP4, LN4, VD4 (see "SE debugging flow, Phases 2 to 4" below). [`item-display-rules.md`](development/item-display-rules.md) was written before read access; its list is not re-walked item by item here |
+| 4.x element and page-readiness checks (KB-RAG K26 Part E) | Built by the SE flow (Phase 2 element rows; S-PAGE on both versions) from apty-assist `bbb4cbc`. [`4x-element-rules.md`](development/4x-element-rules.md) was written before read access; its list is not re-walked item by item here |
 | KB retrieval (KB-RAG) (partial) | Built and tested on synthetic cards (see Working above; [`FIXES.md`](tasks/kb-rag/FIXES.md#status)). Still open: the KB owner builds the real 4.x (A4PKH, root 1509720081) and 5.x (A5PKH, root 1496711169) packs, writes 60-question sets per version and runs `pnpm kb:eval --calibrate --by-category`; the D-KB8 numbers (ids only) go on the handbook page F15. The 4.x check packs' apty-assist citations are to be confirmed against a checkout, and the KB owner confirms the card each 4.x rule cites (`CARD_4X` in `cards-4x.ts`, K21 F3); the 4.x Client bridge ships in apty-assist ([`4X-BRIDGE.md`](integrations/apty/4X-BRIDGE.md)). K7 (dense vectors) waits on the real sets ([`kb-rag.md`](development/kb-rag.md)) |
 
 
@@ -373,6 +373,29 @@ the replay slice used only by its tests (`catalogue.ts`, `content-source.ts`,
 `policy:check` passes on each file in
 `tooling/scripts/policy/fixtures/expected/`. Running record:
 [`PHASE-1-REVIEW.md`](tasks/se-flow/PHASE-1-REVIEW.md).
+
+### SE debugging flow, Phases 2 to 4 (every feature, 4.x and 5.x)
+
+Scope: [`ALL-FEATURES.md`](tasks/se-flow/ALL-FEATURES.md) and the finish
+plan [`FINISH-ALL.md`](tasks/se-flow/FINISH-ALL.md). Branch `phase1-4x`; no
+pull request. Running record and hand-off:
+[`ALL-FEATURES-REVIEW.md`](tasks/se-flow/ALL-FEATURES-REVIEW.md) (§1 lists
+every commit).
+
+| Phase | State | Commits | Missing |
+| --- | --- | --- | --- |
+| 2: tooltips, launchers, validations (TP, LN, VD on both versions), the element rows | Done | `6793fde` (complete) | — |
+| 3: announcements, checklists, knowledge content, locale, links, Save for later, reminders, onboarding tasks (4.x), scripts, Ask Dapty, logs, page | Done | `0ee5ec5` … `b42c8a79`; Checkpoint 3 `e026bfc1` | The 4.x page's user is not read (the SE names it); D-41 cannot see `widgetSessionTracker` behind the redaction; C-9 has no E2E page (unit-covered) |
+| 4 step 1: security review | Done | `ff95af58`, `f7bc05f7`, `9dd0593c` | — |
+| 4 step 2: every uncited Apty file examined | Done | `c1aaad15` | — (90 files, each with a verdict and a hash) |
+| 4 step 5: drift guard (W5-51, A5-06), D-10, `offscreen` trade-off | Done | `5da42fe0` | The `offscreen` permission: the owner's answer |
+| 4 steps 3, 4, 6–10 | In progress | — | See the review's hand-off |
+
+**Coverage:** 331 conditions in phases 1, 2 and 3, every hashed range
+matching the pins; 329 have `ruleIds`, the other two are recorded as
+deciding nothing visible (`npm run audit:apty-coverage`, phases 1, 2, 3).
+Release `rc-5.2.4` matches every range; the commits found on `development`
+only are watched (`watch` in the manifest).
 
 ## Known limitations
 
