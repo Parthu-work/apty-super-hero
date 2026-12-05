@@ -78,6 +78,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P4 step 2: uncited files | the commit after Checkpoint 3 | The 90 Apty files no range cites are each read and recorded in the manifest's `examined` list (verdict, pin, whole-file hash); the audit counts them as mapped and names one that changed. No unexamined file remains |
 | P4 step 1: the Client config read | the commit after step 2 | The tab reads a Client's web-accessible config with a 3 s abort, a 256 KB cap and no credentials; before, a silent or huge file named by the page could hold the probe |
 | P4 step 1: redaction tests | the commit after the Client config read | A test per new evidence field (the user file, themes, the 4.x CSS, both `sessionStorage` readers) that a synthetic email and token never come out |
+| P4 step 1: knip | the commit after the redaction tests | `knip --strict` passes: three exports nothing reaches lose `export`; exports only tests import are tagged `@internal` |
 
 ## 2. Test output
 
@@ -1837,6 +1838,22 @@ value placed in it never come out:
 They pass as written: the code already holds; they guard it. Announcement,
 checklist and knowledge-content bodies take the same redaction call
 (`readResourceBody`, `content-source.ts:475`) as the files above.
+
+**knip** (step 1, fourth bullet). `npm run lint:dependencies`
+(`knip --strict`) failed with 20 items, none run by preflight. Deleted
+only what nothing reaches: the `export` of `validZone` and `elementKey`
+(`item-gates-4x.ts`), each used only in its own file, and
+`IssueMarkValue` from the `@apty/ui` case-run index (used only inside
+`issue-mark.tsx`). Plain `knip` also names `serializeEvidence`, but
+`session-snapshot.test.ts` loads `evidence-store` with a dynamic
+`import()`, which knip does not follow; it stays exported and
+`@internal` (removing it failed that test in the pre-push preflight). The 17 exports only
+tests import (Phase 3 group inputs, `scheduledToday`, `runTheme5x`,
+`openDialogsInPage`, `localMidnight4x`, `SegmentJsReply`) are tagged
+`@internal`, the convention `knip.json` records. `knip --strict` now
+passes; `typecheck` clean. Plain `knip` still lists
+`tooling/e2e/spikes/webrequest-cross-extension.spike.mjs`, kept: the
+decision it records cites it (`docs/archive/DECISIONS.md`).
 
 ### Phase 4 step 2: the uncited files
 

@@ -31,6 +31,7 @@ import { flagOn } from "./widget-not-visible-4x.js";
 const V: AptyVersion = "4.x";
 const DAY = 86_400_000;
 
+/** @internal */
 export type Announcement4xInput = Tool4xInput;
 
 const row = (

@@ -29,6 +29,7 @@ export interface LocalePage5x {
   htmlLang?: string;
 }
 
+/** @internal */
 export interface LocaleGroupInput extends GroupInputBase {
   page: LocalePage5x;
 }

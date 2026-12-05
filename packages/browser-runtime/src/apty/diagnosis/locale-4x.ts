@@ -20,6 +20,7 @@ import { flagOn } from "./widget-not-visible-4x.js";
 
 const V: AptyVersion = "4.x";
 
+/** @internal */
 export type Locale4xInput = Tool4xInput;
 
 const base = (subject: string) => ({

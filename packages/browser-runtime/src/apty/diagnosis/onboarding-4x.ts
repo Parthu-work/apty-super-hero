@@ -35,6 +35,7 @@ const KNOWLEDGE = 5;
 const READY = 1;
 const PUBLISHED = 2;
 
+/** @internal */
 export type Onboarding4xInput = Tool4xInput;
 
 const row = (

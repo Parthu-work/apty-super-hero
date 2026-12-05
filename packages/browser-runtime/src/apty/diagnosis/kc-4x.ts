@@ -33,6 +33,7 @@ const URL_TYPE = 0;
 /** `MOST_USED_CONTENT_LIMIT` (`group-content.component.tsx:67`). */
 const MOST_USED_LIMIT = 5;
 
+/** @internal */
 export type Kc4xInput = Tool4xInput;
 
 const row = (

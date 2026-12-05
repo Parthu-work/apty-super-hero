@@ -81,6 +81,7 @@ export type OpenDialog =
  * workflow step (`AttachedWorkflowStep.tsx:183`, `FloatingStep.tsx:157,177`).
  * Read only; only the kinds and an announcement's test-id suffix leave the
  * page. Serialised on its own by `chrome.scripting`.
+ * @internal
  */
 export function openDialogsInPage(): OpenDialog[] {
   const ANNOUNCEMENT = "studio-extension-announcement-";

@@ -40,7 +40,7 @@ const at = (g: Item4x, condition: string, group: CheckGroup) => ({
   subject: g.subject,
 });
 
-export const validZone = (zone: string) => {
+const validZone = (zone: string) => {
   try {
     new Intl.DateTimeFormat("en", { timeZone: zone });
     return true;
@@ -222,7 +222,7 @@ const ELEMENT_TYPES: Record<number, string> = {
 };
 
 /** The key the page probe answers an item's element under. */
-export const elementKey = (g: Item4x) => `${g.noun}-${String(g.item.id)}`;
+const elementKey = (g: Item4x) => `${g.noun}-${String(g.item.id)}`;
 
 /**
  * The element must be `Present`, visible and passing the hit test

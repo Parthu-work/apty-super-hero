@@ -115,6 +115,7 @@ function wallClock(t: number, timeZone: string) {
  * names another zone, so the rule is testable anywhere; a day whose
  * midnight a clock change skips starts at the first time it shows, as
  * `Date` does.
+ * @internal
  */
 export function localMidnight4x(now: number, timeZone?: string): number {
   if (timeZone === undefined) {

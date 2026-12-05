@@ -44,7 +44,7 @@ export interface SegmentJsFreezeInput {
   cspBlocksEval?: boolean;
 }
 
-/** What `window.var.js` sends back for a script, read from its source alone. */
+/** What `window.var.js` sends back for a script, read from its source alone. @internal */
 export interface SegmentJsReply {
   /** `empty`: the segments see `{}`; `fallback`: the inline copy runs instead; `none`: no reply (inferred). */
   kind: "empty" | "fallback" | "none";

@@ -16,11 +16,13 @@ import { keptRows } from "./schema-causes.js";
 import { namedItem } from "./tooltip-5x.js";
 import type { RuleId } from "./types.js";
 
+/** @internal */
 export interface ChecklistPage5x {
   /** The reader's language, as the SE named it. */
   language?: string;
 }
 
+/** @internal */
 export interface ChecklistGroupInput extends GroupInputBase {
   page: ChecklistPage5x;
 }

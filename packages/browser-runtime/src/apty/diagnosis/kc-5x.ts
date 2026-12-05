@@ -15,11 +15,13 @@ import { labelOf, type Rec, records, text } from "./pack-kit.js";
 import { namedItem } from "./tooltip-5x.js";
 import type { RuleId } from "./types.js";
 
+/** @internal */
 export interface KcPage5x {
   /** The reader's language, as the SE named it. */
   language?: string;
 }
 
+/** @internal */
 export interface KcGroupInput extends GroupInputBase {
   page: KcPage5x;
 }

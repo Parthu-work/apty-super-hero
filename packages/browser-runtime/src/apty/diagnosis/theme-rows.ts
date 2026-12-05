@@ -97,6 +97,7 @@ export function runTheme4x(input: GroupInputBase): GroupOutput {
  * so a page CSP that blocks inline styles or that host shows system
  * fonts; the closed widget is the Need Help pill when the theme's
  * `widget.needHelp.enabled` is on, else the star (`ClosedWidget.tsx:21-25`).
+ * @internal
  */
 export function runTheme5x(input: GroupInputBase): GroupOutput {
   if (!runs(input)) return { rows: [], causes: [] };

@@ -17,6 +17,7 @@ import { keptRows } from "./schema-causes.js";
 import { namedItem } from "./tooltip-5x.js";
 import type { LoadedFile, RuleId } from "./types.js";
 
+/** @internal */
 export interface AnnouncementPage5x {
   /** The reader's language, as the SE named it. */
   language?: string;
@@ -26,6 +27,7 @@ export interface AnnouncementPage5x {
   openDialogs?: readonly OpenDialog[];
 }
 
+/** @internal */
 export interface AnnouncementGroupInput extends GroupInputBase {
   page: AnnouncementPage5x;
 }
@@ -206,6 +208,7 @@ function dayOf(option: Rec, today: Date, withMonth: boolean): boolean {
  * Whether today is a scheduled day within maxOccurrences
  * (`visibility-rules/recurrence-rule.service.ts:35-200`;
  * `shared/core/src/utilities/date-diff-counter.ts:5-24`).
+ * @internal
  */
 export function scheduledToday(
   props: Rec,
