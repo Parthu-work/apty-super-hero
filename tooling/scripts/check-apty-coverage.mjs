@@ -24,10 +24,15 @@
  * Usage:
  *   node tooling/scripts/check-apty-coverage.mjs [--dap <dir>] [--assist <dir>]
  *       [--manifest <file>] [--phase <n>[,<n>…]] [--pinned] [--rehash]
+ *       [--symptoms <symptoms.ts>]
  * Checkouts default to $APTY_DAP_DIR / $APTY_ASSIST_DIR, else ../apty-dap
  * and ../apty-assist next to this repository.
  * --rehash writes each range's hash from its own commit (seeding or
  * re-verifying).
+ * From phase 3 on, --phase also fails a listed condition whose rule no
+ * symptom of that phase runs: each needs a rule ID a source file names,
+ * the phase's `symptoms` that run it, and a `group` one of those symptoms'
+ * check groups is (agent-core `symptoms.ts`).
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -39,6 +44,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 export const DEFAULT_MANIFEST = join(
   ROOT,
   "docs/development/coverage-manifest.json",
+);
+export const DEFAULT_SYMPTOMS = join(
+  ROOT,
+  "packages/agent-core/src/apty/coverage/symptoms.ts",
 );
 export const REPOS = ["apty-dap", "apty-assist"];
 const VERSIONS = new Set(["4.x", "5.x"]);
@@ -75,6 +84,15 @@ export function shapeProblems(manifest) {
       problems.push(`${at}: no condition text`);
     }
     if (!Array.isArray(c?.ruleIds)) problems.push(`${at}: ruleIds`);
+    if (
+      c?.symptoms !== undefined &&
+      !(
+        Array.isArray(c.symptoms) &&
+        c.symptoms.every((s) => typeof s === "string")
+      )
+    ) {
+      problems.push(`${at}: symptoms`);
+    }
     if (!Array.isArray(c?.ranges)) {
       problems.push(`${at}: ranges`);
       return;
@@ -240,13 +258,111 @@ export function rehash(manifest, dirs, io = GIT_IO) {
   return problems;
 }
 
+/** From this phase on, every condition a phase lists must be run by one of that phase's symptoms (owner, 2026-12-05). */
+export const REACH_FROM_PHASE = 3;
+
+/**
+ * The symptom table in agent-core `symptoms.ts`, read as text so the audit
+ * needs no build: each symptom's own check groups (`OWN`) and the symptoms
+ * each phase turns on (`PHASE_SYMPTOMS`, phase 1 first).
+ */
+export function parseSymptomTable(source) {
+  const block = (start, end) => {
+    const from = source.indexOf(start);
+    if (from < 0) return "";
+    const to = source.indexOf(end, from);
+    return source.slice(from, to < 0 ? undefined : to);
+  };
+  const strings = (text) => [...text.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  const own = {};
+  for (const m of block("const OWN", "\n};").matchAll(
+    /"(S-[A-Z]+)":\s*\[([^\]]*)\]/g,
+  )) {
+    own[m[1]] = strings(m[2]);
+  }
+  const phaseBlock = block("const PHASE_SYMPTOMS", "\n];");
+  const body = phaseBlock.slice(phaseBlock.indexOf("= [") + 3);
+  const phases = [...body.matchAll(/\[([^[\]]*)\]/g)].map((m) => strings(m[1]));
+  return { own, phases };
+}
+
+/** Context and Platform run for every symptom (`groupsFor`). */
+const ALWAYS_RUN = ["Context", "Platform"];
+
+/**
+ * The conditions `phase` lists whose rule no symptom of that phase runs:
+ * no rule ID, a rule ID no source file names, no `symptoms` of the phase,
+ * or a `group` none of those symptoms' check groups is.
+ */
+export function unreachedForPhase(manifest, phase, table, namesRule) {
+  const listed = manifest.phases?.[String(phase)] ?? [];
+  const phaseSymptoms = new Set(table.phases[Number(phase) - 1] ?? []);
+  const byName = new Map();
+  for (const c of manifest.conditions) {
+    for (const name of [c.id, ...(c.aliases ?? [])]) byName.set(name, c);
+  }
+  const problems = [];
+  for (const id of listed) {
+    const c = byName.get(id);
+    if (!c) continue;
+    const at = c.id === id ? id : `${id} (${c.id})`;
+    if (c.ruleIds.length === 0) {
+      problems.push(`${at}: no rule`);
+      continue;
+    }
+    const unnamed = c.ruleIds.filter((rule) => !namesRule(rule));
+    if (unnamed.length === c.ruleIds.length) {
+      problems.push(`${at}: no source file names ${unnamed.join(", ")}`);
+      continue;
+    }
+    const symptoms = (c.symptoms ?? []).filter((s) => phaseSymptoms.has(s));
+    if (symptoms.length === 0) {
+      problems.push(
+        `${at}: no phase ${phase} symptom runs ${c.ruleIds.join(", ")}`,
+      );
+      continue;
+    }
+    const runs = symptoms.some((s) =>
+      [...ALWAYS_RUN, ...(table.own[s] ?? [])].includes(c.group),
+    );
+    if (!runs) {
+      problems.push(
+        `${at}: ${symptoms.join(", ")} do not run the ${c.group} group`,
+      );
+    }
+  }
+  return problems;
+}
+
+const RULE_SOURCES = [
+  "packages/agent-core/src",
+  "packages/browser-runtime/src",
+];
+
+/** Whether a non-test source file under RULE_SOURCES names `rule` as a string literal. */
+export function sourceRuleNamer(root = ROOT) {
+  const texts = [];
+  for (const dir of RULE_SOURCES) {
+    const out = execFileSync("git", ["-C", root, "ls-files", dir], {
+      encoding: "utf8",
+    });
+    for (const file of out.split("\n")) {
+      if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file)) continue;
+      texts.push(readFileSync(join(root, file), "utf8"));
+    }
+  }
+  return (rule) => texts.some((text) => text.includes(`"${rule}"`));
+}
+
 function parseArgs(argv) {
   const options = { rehash: false, pinned: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--rehash") options.rehash = true;
     else if (arg === "--pinned") options.pinned = true;
-    else if (["--dap", "--assist", "--manifest", "--phase"].includes(arg)) {
+    else if (
+      ["--dap", "--assist", "--manifest", "--phase", "--symptoms"].includes(arg)
+    ) {
       options[arg.slice(2)] = argv[++i];
     } else throw new Error(`Unknown argument: ${arg}`);
   }
@@ -289,6 +405,24 @@ function main() {
         `✗ Phase ${phase} conditions with no manifest entry: ${missing.join(", ")}`,
       );
       process.exit(1);
+    }
+    if (Number(phase) >= REACH_FROM_PHASE) {
+      const table = parseSymptomTable(
+        readFileSync(options.symptoms ?? DEFAULT_SYMPTOMS, "utf8"),
+      );
+      const unreached = unreachedForPhase(
+        manifest,
+        phase,
+        table,
+        sourceRuleNamer(),
+      );
+      if (unreached.length > 0) {
+        console.error(
+          `✗ Phase ${phase} conditions no phase ${phase} symptom runs:`,
+        );
+        for (const problem of unreached) console.error(`  ${problem}`);
+        process.exit(1);
+      }
     }
   }
   const dirs = checkoutDirs(options);

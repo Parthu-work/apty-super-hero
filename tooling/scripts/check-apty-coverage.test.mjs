@@ -10,9 +10,11 @@ import {
   GIT_IO,
   hashLines,
   missingForPhase,
+  parseSymptomTable,
   rehash,
   shapeProblems,
   unmappedFiles,
+  unreachedForPhase,
 } from "./check-apty-coverage.mjs";
 
 const SCRIPT = fileURLToPath(
@@ -261,4 +263,117 @@ test("the command fails on drift, passes at the pin, and skips the line check un
 
   const pinned = run("--dap", dir, "--assist", assistCheckout, "--pinned");
   assert.equal(pinned.code, 0, pinned.out);
+});
+
+const SYMPTOMS_TS = `
+const OWN: Record<SymptomId, readonly CheckGroup[]> = {
+  "S-LIST": ["Load", "Widget", "Item"],
+  "S-SAVE": ["Load", "User history"],
+  "S-CHECKLIST": ["Load", "Item", "User history"],
+};
+
+const PHASE_SYMPTOMS: ReadonlyArray<readonly SymptomId[]> = [
+  ["S-LIST"],
+  [],
+  ["S-SAVE", "S-CHECKLIST"],
+];
+`;
+
+test("reads each symptom's groups and each phase's symptoms from symptoms.ts", () => {
+  assert.deepEqual(parseSymptomTable(SYMPTOMS_TS), {
+    own: {
+      "S-LIST": ["Load", "Widget", "Item"],
+      "S-SAVE": ["Load", "User history"],
+      "S-CHECKLIST": ["Load", "Item", "User history"],
+    },
+    phases: [["S-LIST"], [], ["S-SAVE", "S-CHECKLIST"]],
+  });
+});
+
+test("names a phase 3 condition whose rule no phase 3 symptom runs, and passes one that is run", () => {
+  const table = parseSymptomTable(SYMPTOMS_TS);
+  const named = (rule) => rule !== "GHOST-01";
+  const condition = (id, extra) =>
+    entry([range("c1", 1, 2)], { id, group: "User history", ...extra });
+  const manifest = {
+    phases: { 3: ["C-3", "C-12", "C-4", "C-5", "C-6", "C-7", "C-9"] },
+    conditions: [
+      condition("C-3", {
+        aliases: ["C-12"],
+        ruleIds: ["UH5-C-3"],
+        symptoms: ["S-SAVE"],
+      }),
+      condition("C-4", { ruleIds: [] }),
+      condition("C-5", { ruleIds: ["GHOST-01"], symptoms: ["S-SAVE"] }),
+      condition("C-6", { ruleIds: ["LD5-C-6"] }),
+      condition("C-7", { ruleIds: ["LD5-C-7"], symptoms: ["S-LIST"] }),
+      condition("C-9", {
+        ruleIds: ["LI5-C-9"],
+        group: "Widget",
+        symptoms: ["S-SAVE"],
+      }),
+    ],
+  };
+  assert.deepEqual(unreachedForPhase(manifest, 3, table, named), [
+    "C-4: no rule",
+    "C-5: no source file names GHOST-01",
+    "C-6: no phase 3 symptom runs LD5-C-6",
+    "C-7: no phase 3 symptom runs LD5-C-7",
+    "C-9: S-SAVE do not run the Widget group",
+  ]);
+  const reached = condition("C-9", {
+    ruleIds: ["LI5-C-9"],
+    group: "Platform",
+    symptoms: ["S-SAVE"],
+  });
+  assert.deepEqual(
+    unreachedForPhase(
+      { phases: { 3: ["C-9"] }, conditions: [reached] },
+      3,
+      table,
+      named,
+    ),
+    [],
+  );
+});
+
+test("the command fails --phase 3 on an unreached condition and passes once a phase 3 symptom runs it", () => {
+  const dir = mkdtempSync(join(tmpdir(), "apty-reach-"));
+  const symptoms = join(dir, "symptoms.ts");
+  writeFileSync(symptoms, SYMPTOMS_TS);
+  const runWith = (extra) => {
+    const file = join(dir, "m.json");
+    writeFileSync(
+      file,
+      JSON.stringify({
+        phases: { 3: ["C-3"] },
+        conditions: [
+          entry([range("c1", 1, 2)], {
+            id: "C-3",
+            group: "User history",
+            ruleIds: ["UH5-C-3"],
+            ...extra,
+          }),
+        ],
+      }),
+    );
+    try {
+      execFileSync(
+        "node",
+        [SCRIPT, "--manifest", file, "--phase", "3", "--symptoms", symptoms],
+        {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+          env: { ...process.env, APTY_DAP_DIR: "", APTY_ASSIST_DIR: "" },
+        },
+      );
+      return { code: 0, out: "" };
+    } catch (error) {
+      return { code: error.status, out: `${error.stdout}${error.stderr}` };
+    }
+  };
+  const unreached = runWith({ symptoms: ["S-LIST"] });
+  assert.equal(unreached.code, 1);
+  assert.match(unreached.out, /C-3: no phase 3 symptom runs UH5-C-3/);
+  assert.equal(runWith({ symptoms: ["S-SAVE"] }).code, 0);
 });

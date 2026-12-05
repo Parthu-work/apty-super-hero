@@ -41,6 +41,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 inventory | `0ee5ec5` + the next commit (uncited files, 4 more conditions) | Phase 3 condition list: 59 new conditions (5.x 31, 4.x 28) with hashed citations at the pins, 27 reused, under `phases["3"]`; A5-08, C-22 and K5-11 corrected (step 1) |
 | P3 C-19 inferred | `ee0e9be` | C-19 on the inferred list (its popup-blocked row is a candidate); `inferred.test.ts` failed at `5b7eb14`, the docs-only push having skipped preflight |
 | P3 schema mirrors | the commit after `ee0e9be` | Why the player drops an announcement (a button, the schedule), checklist, knowledge content, tag, label, theme or template (5.x, read schemas), and the 4.x announcement crash (A4-15), onboarding task and knowledge content without the locale (step 2) |
+| P3 reach audit | the commit after the schema mirrors | Owner addition (2026-12-05): from phase 3, `check-apty-coverage.mjs --phase` fails a listed condition with no rule, a rule no source file names, no `symptoms` of the phase, or a `group` those symptoms do not run (read from `symptoms.ts`) |
 
 ## 2. Test output
 
@@ -951,6 +952,24 @@ browser-runtime 3197/3197 on the rebuilt packages.
 Found on the way: the step 1 push skipped preflight (docs only), and
 `inferred.test.ts` then failed: the manifest marks C-19 inferred, the
 candidate list did not hold it. Fixed in its own commit (`ee0e9be`).
+
+### Phase 3: the reach audit (owner addition, 2026-12-05)
+
+`check-apty-coverage.mjs` reads agent-core `symptoms.ts` as text
+(`OWN`, `PHASE_SYMPTOMS`) and, for a phase from 3 on, fails each listed
+condition (by ID or alias) that has no rule ID, whose rule IDs no
+non-test source file under agent-core or browser-runtime names as a
+string, that lists none of the phase's symptoms in its new `symptoms`
+field, or whose `group` none of those symptoms' check groups (with
+Context and Platform) is. Phases 1 and 2 are not held to it.
+
+Fail-then-pass: the three new tests (the table parser, the five
+failure kinds plus a pass on a synthetic manifest, the command on a
+synthetic manifest and `symptoms.ts`) fail against the old script (the
+file cannot import the new functions: 0/1), and pass 11/11 with it.
+`--pinned --phase 1,2` still passes; `--phase 3` now fails all 90
+`phases["3"]` conditions, as it should until steps 3 and 4 give each a
+rule, its symptoms and the enabled Phase 3 symptoms.
 
 ## 4. Owner decisions as answered
 
