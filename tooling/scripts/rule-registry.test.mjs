@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   demoted,
   MIN_MARKS,
@@ -84,5 +88,28 @@ describe("rule-registry (WP13 demotion)", () => {
         .replace(/,\s*\]/, "]"),
     );
     assert.equal(data, registrySource(ids));
+  });
+
+  it("with --out, writes the registry to that file and leaves agent-core's untouched (the demotion E2E's build)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "rule-registry-"));
+    const file = join(dir, "precision.csv");
+    writeFileSync(
+      file,
+      csv([
+        ["TP5-T5-04", 20, 15],
+        ["LN5-L5-05", 25, 25],
+      ]),
+    );
+    const out = join(dir, "registry-data.ts");
+    const before = readFileSync(REGISTRY_DATA, "utf8");
+    const script = fileURLToPath(
+      new URL("./rule-registry.mjs", import.meta.url),
+    );
+    const stdout = execFileSync("node", [script, "--csv", file, "--out", out], {
+      encoding: "utf8",
+    });
+    assert.match(stdout, /1 rule\(s\) demoted to candidate: TP5-T5-04/);
+    assert.equal(readFileSync(out, "utf8"), registrySource(["TP5-T5-04"]));
+    assert.equal(readFileSync(REGISTRY_DATA, "utf8"), before);
   });
 });

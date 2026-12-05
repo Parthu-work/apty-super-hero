@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 /**
  * SE flow WP13: writes the rule registry from the pilot's exported
- * precision CSVs (Settings → Cases → Export rule precision, one file per
+ * precision CSVs (Settings → General → Export rule precision, one file per
  * SE). Marks are summed per rule across the files; a rule with at least 20
  * marks and a precision below 99% is demoted to `candidate`, so its finding
  * shows as a possible cause and never under "Issues found". Every other
  * rule is active. The owner runs it and commits the result.
  *
  *   node tooling/scripts/rule-registry.mjs --csv a.csv --csv b.csv
+ *
+ * `--out <file>` writes the registry there instead (the demotion E2E builds
+ * a test extension from it; agent-core's file is left as it is).
  *
  * The thresholds equal agent-core `DEMOTION` (`apty/coverage/registry.ts`);
  * the unit test checks that they stay equal.
@@ -85,15 +88,21 @@ export function registrySource(ruleIds) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const files = process.argv
-    .slice(2)
-    .flatMap((arg, at, all) => (all[at - 1] === "--csv" ? [arg] : []));
+  const args = process.argv.slice(2);
+  const files = args.flatMap((arg, at, all) =>
+    all[at - 1] === "--csv" ? [arg] : [],
+  );
+  const out = args[args.indexOf("--out") + 1];
   try {
     if (files.length === 0) throw new Error("give at least one --csv file");
     const ruleIds = demoted(
       files.map((file) => parsePrecisionCsv(readFileSync(file, "utf8"))),
     );
-    writeFileSync(REGISTRY_DATA, registrySource(ruleIds));
+    if (args.includes("--out") && !out) throw new Error("give --out a file");
+    writeFileSync(
+      args.includes("--out") ? out : REGISTRY_DATA,
+      registrySource(ruleIds),
+    );
     process.stdout.write(
       `${ruleIds.length} rule(s) demoted to candidate${ruleIds.length ? `: ${ruleIds.join(", ")}` : ""}\n`,
     );
