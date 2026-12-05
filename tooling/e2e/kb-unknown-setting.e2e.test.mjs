@@ -134,4 +134,32 @@ describe("a setting no KB card has (KB-RAG K27, F2)", () => {
     await panel.close();
     await app.close();
   });
+
+  it("Ask the AI anyway works from the keyboard alone (Phase 4 step 4)", async () => {
+    const app = await browser.context.newPage();
+    await app.goto(`${site.origin}/app.html`);
+    const panel = await openSidePanel(browser, model, app);
+    const before = model.requests.length;
+    await sendChat(
+      panel,
+      "the banner never glows after I turn on the FIXTURE Glow Pulse Switch",
+    );
+    const card = panel.getByTestId("kb-unknown-setting");
+    await card.waitFor({ timeout: 30_000 });
+    const ask = card.getByRole("button", { name: "Ask the AI anyway" });
+    let reached = false;
+    for (let i = 0; i < 80 && !reached; i++) {
+      reached = await ask.evaluate((el) => el === document.activeElement);
+      if (!reached) await panel.keyboard.press("Shift+Tab");
+    }
+    assert.ok(reached, "Ask the AI anyway is reachable with Shift+Tab");
+    await panel.keyboard.press("Enter");
+    await panel
+      .getByText(/^RESULT:/)
+      .last()
+      .waitFor({ timeout: 30_000 });
+    assert.equal(model.requests.length, before + 1, "one model request");
+    await panel.close();
+    await app.close();
+  });
 });

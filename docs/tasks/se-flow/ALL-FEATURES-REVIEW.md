@@ -82,6 +82,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P4 step 5: drift guard | the commit after knip | `watch` in the coverage manifest: nine development-only Apty commits; a release branch holding a "change" commit (W5-51, A5-06) fails `audit:apty-coverage` / `audit:apty-drift`. D-10 wording confirmed; the `offscreen` trade-off written |
 | P4 step 7: docs | the commit after the drift guard | The SE guide (what to type per symptom, ✓ ✗ ?, possible causes, IDs, user ID, Re-check, Ask AI anyway); `release.md`; STATUS (Phases 2 to 4, two stale K26 rows); PRIVACY (the user file's path holds the user's ID; what a case reads on the page; Ask Dapty for every case but the widget check); SECURITY (the user file, bounded page reads); ORG_POLICY (Ask Dapty scope) |
 | P4 step 3: budgets | the commit after the docs | Each SE-flow case measures requests, bytes, the largest file, the most at once and the times to the intake, first row and result. `assertCleanCase` asserts §3.2 (40 requests, 6 at once, 5 MB / 25 MB) and loose time bounds; `report:se-flow-budgets` prints the table from a run with `SE_FLOW_BUDGETS` |
+| P4 step 4: long names | the commit after the budgets | At 320 px, an 80-character unbroken item name wrapped nowhere in the check card's title and gate rows and ran past the card; both break words now. The new `se-flow-a11y-5x` E2E: the checklist, the intake and the result with axe in both themes, the whole case by keyboard, every control named |
+| P4 step 4: Ask AI anyway by keyboard | the commit after the long names | `kb-unknown-setting`: Shift+Tab to Ask the AI anyway and Enter make the one model request |
 
 ## 2. Test output
 
@@ -1945,6 +1947,50 @@ and the one-at-a-time reads are the Agent's own.
 - "I can't select any elements in Studio" takes about 2.4 s to the
   result on both versions, after a first row at 0.2 s. Not investigated:
   no limit is near.
+
+### Phase 4 step 4: accessibility
+
+What already covered it:
+- the unit tests run axe on the intake card, the checklist and the
+  result in every state (jsdom, no contrast);
+- `card-to-check` drives a KB card → Run the check → the mark by
+  keyboard, with axe in both themes;
+- `locales.test.ts` checks a zh key for every en key, non-empty, with the
+  same placeholders.
+
+New, `se-flow-a11y-5x.e2e.test.mjs`, on the synthetic 5.x tenant in the
+real panel:
+
+- **The live checklist** (one file held open) passes axe in light and
+  dark. Its list has a name and its summary is announced. Closing the
+  panel drops the held read.
+- **The whole case by keyboard only**, with ask-first on:
+  - Shift+Tab to the intake's Run checks, then Enter;
+  - the verdict's details;
+  - "Was this right?" → No (`aria-pressed`, the status line);
+  - the not-checked list;
+  - Re-check, and the intake ask-first shows again.
+
+  Every input, button and summary in the intake and the card has a name.
+  axe is clean on the intake and on the result, in both themes. There is
+  no model request and no console error.
+- **Long names at 320 px**, the narrowest side panel. The tab the panel
+  opens in is 1280 px wide, so the case resizes it. An 80-character
+  unbroken name (the longest the router takes in quotes,
+  `router.ts:77`) must not run past the card's edge.
+
+  It did: the check card's title and the gate row text
+  (`check-result-card.tsx`) had no word breaking. Fixed with
+  `break-words` on both; the case failed before the fix and passes after
+  it. A mutation (wrapping turned off) fails it.
+
+In `kb-unknown-setting`: **Ask the AI anyway by keyboard**, Shift+Tab
+from the composer and Enter, makes one model request.
+
+Ask-first and Re-check: D-ASKFIRST holds every content request until Run
+checks (IMPLEMENTATION-PROMPT WP6 item 4), so Re-check shows the intake
+again. That follows the spec as written; it is a question for the owner,
+not changed.
 
 ### Phase 4 step 5: the owner items
 
