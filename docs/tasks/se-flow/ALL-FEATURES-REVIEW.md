@@ -66,10 +66,12 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 A-10 items | the commit after the page reads | A-10 looks in each Phase 3 kind's own list: announcement.json, knowledge-content.json, 5.x checklist.json, 4.x onboarding.json (4.x KC and tasks by their own name matchers); S-SAVE, S-REMIND and S-LINK in the workflow list; no list for a symptom with no item |
 | P3 A5-07 dialog | the commit after the step 4 hand-off | The page reads the marker of each dialog A5-07 counts inside Apty's open shadow roots; another dialog open is a candidate, never ✗; the announcement's own marker does not count |
 | P3 user file in a case | the commit after A5-07 | A case that runs User history (S-AUTO, S-ANNOUNCE, S-CHECKLIST, S-ONBOARD, S-SAVE, S-REMIND) reads `users/{userId}.json` once, on both versions, and its groups read it; before, only the 5.x S-AUTO pack read it, so the Phase 3 user-history rows always said "not read" |
+| P3 router: union fallback | the commit after Checkpoint 3's audit | "the popup keeps showing", "my progress is lost" and "the link does nothing" (FINISH-ALL step 4's examples) run their union; before, no route |
 | P3 router: item name | `26dc7e0e` | The Phase 3 wording reads the message without the item's quoted name: the announcement "Quarter close reminder" no longer adds S-REMIND (found by the E2E) |
 | P3 LO4 language | `394a1d2a` | The language the SE names ("instead of French") reaches the 4.x case as the page's `language`, ahead of the item's name, so G4-05 decides it; before, only a query that was itself a language matched (found by the E2E) |
 | P3 LO5 exact name | `b6a331b7` | G5-14: with matches in several item files, the one exact match (ID or full name) is the item: "Create a lead" is the workflow, not the launcher "Start: Create a lead" (found by the E2E) |
-| P3 E2E matrices | the commit after LO5 | `se-flow-phase3-5x` (15 cases) and `se-flow-phase3-4x` (13): one per Phase 3 symptom and version, one per decided cause family, every reused condition's row or its covering line; each case also asserts the user file (GET at most once, never written) and that no `sessionStorage` value reaches the card, storage or a model (step 5) |
+| Checkpoint 3 | `4de0272d` | `audit:apty-coverage` checks phases 1, 2 and 3 (`--phase 1,2,3 --pinned`); the full E2E; the hand-test script (step 6) |
+| P3 E2E matrices | `42dc8374` | `se-flow-phase3-5x` (15 cases) and `se-flow-phase3-4x` (13): one per Phase 3 symptom and version, one per decided cause family, every reused condition's row or its covering line; each case also asserts the user file (GET at most once, never written) and that no `sessionStorage` value reaches the card, storage or a model (step 5) |
 
 ## 2. Test output
 
@@ -1466,7 +1468,18 @@ open", "missing" and the like. The phrases:
   message names.
 * the union fallback: when none of the above matched, an announcement,
   checklist or knowledge content named with any negative, or one that
-  "keeps showing", runs that kind's symptom.
+  "keeps showing", runs that kind's symptom. Three of FINISH-ALL step 4's
+  own examples routed nowhere until the checkpoint found it: "the popup
+  keeps showing" now runs S-ANNOUNCE and S-AUTO (an announcement shows as a
+  popup on both versions, `announcement.schema.ts:216-222@3f3adba`,
+  `.letznav-overlay__popup` `announcements.tsx:130,537@bbb4cbc`; an
+  auto-started workflow "pops up"); "my progress is lost" runs S-CHECKLIST
+  and S-ONBOARD (their progress is what the user's file keeps), and a named
+  checklist whose progress is lost runs S-CHECKLIST; "the link does
+  nothing" runs S-LINK for a kind a link opens (workflow, announcement, KC,
+  or none named), never a tooltip's. "progress" is not an item's name
+  ("the checklist progress was reset"). Fail-then-pass: 7 of the new
+  router cases failed (no route); with the change router 154/154.
 
 The item's own name is not wording: the phrases read the message with the
 quoted name taken out, so the announcement "Quarter close reminder" is not
@@ -1644,6 +1657,41 @@ Pulse-only and a partial flag; accepted A4-05), S-KC (K4-04), S-ONBOARD
 (D-36 info, SCR-11), S-DAPTY, S-LOGS, S-PAGE. S-SCRIPT, S-DAPTY, S-LOGS
 and S-PAGE have no decided cause of their own in these files: each case
 asserts that it ran as a case with its rows.
+
+### Checkpoint 3 (Phase 3 step 6)
+
+- `audit:apty-coverage` runs `--phase 1,2,3 --pinned` (`4de0272d`):
+  `✓ 331 conditions; every hashed range matches the checkouts; 329/331
+  have ruleIds`. Every `phases["3"]` condition names a rule a source file
+  runs and a Phase 3 symptom that reaches it. The two without a rule are
+  `noRow` conditions, the same before the switch. The "newer" lines are
+  the Phase 1 ranges verified on `a2d73e67` / `3ad61ef9`.
+- Full E2E (`npm run test:e2e`, 180 s per file): CP3_E2E_RESULT.
+
+#### Hand-test script (Checkpoint 3)
+
+Synthetic names; map each to a real page and item of a test tenant. Keep
+DevTools' Network tab open on the page for every case: the only request
+to `users/…json` is one GET (cases 2, 8, 9, 11), there is no POST, PUT
+or DELETE to the content host, and no value from the page's
+`sessionStorage` shows on the card.
+
+| # | Version | Set-up | Type | Should see |
+|---|---|---|---|---|
+| 1 | 5.x | Click "Later" on announcement "Quarter close reminder", stay in the tab | `the announcement 'Quarter close reminder' isn't showing` | Title "Why “Quarter close reminder” may not be visible"; an Issue "Later in this tab" (A5-04); the Later row (LD5-03). In a new tab: no such Issue |
+| 2 | 5.x | A one-time announcement the user closed, user ID in the intake | the same | An Issue: dismissed once, from the user's file (A5-05); one GET of the user file |
+| 3 | 5.x | Open a knowledge content item, then ask about an announcement | the same | A5-07 "?" (another Apty dialog open), a candidate, never ✗ |
+| 4 | 5.x | A checklist whose second item's workflow is unpublished | `the checklist 'Getting started' isn't showing` | "1 of 2" items can show (W5-72) |
+| 5 | 5.x | A knowledge content item hidden from the widget | `the knowledge content 'Sales playbook' isn't showing` | An Issue: hidden from the widget (K5-04); the K5-07 row |
+| 6 | 5.x | The workflow has no German text | `the workflow 'Create a lead' shows in English instead of German` | Title "… may not show in the reader's language"; G5-14 ✗ with the fallback language |
+| 7 | 5.x | An announcement with no text and no layout | `the Apty link to the announcement 'Quarter close reminder' doesn't open` | An Issue: dropped even from its link (A5-08) |
+| 8 | 5.x | A workflow set to show every time, user ID given | `the workflow 'Create a lead' doesn't stay in saved workflows` | Title "… may not stay in Saved"; a candidate cause (C-3), the C-2 and C-4 rows; one GET of the user file |
+| 9 | 5.x | The reminder's workflow already completed by the user, user ID given | `the reminder for 'Create a lead' never showed` | Title "Why the reminder for “Create a lead” may not show"; an Issue (C-11); one GET of the user file |
+| 10 | 4.x | Close the announcement "Quarter close" in this browser session | `the announcement 'Quarter close' isn't showing` | An Issue: dismissed in this browser session (A4-08) |
+| 11 | 4.x | The user accepted the announcement | `the announcement 'Quarter close' isn't showing for user ID <id>` | An Issue: accepted (A4-05); one GET of the user file. Without "user ID": no user-file read (§7) |
+| 12 | 4.x | An application in Pulse-only mode | `the announcement 'Quarter close' isn't showing` | An Issue naming Pulse-only mode (W4X-04) |
+| 13 | 4.x | An onboarding task not deployed | `the onboarding task 'New starter' doesn't show` | Title "Why the onboarding task “New starter” may not show or tick"; O4-05 |
+| 14 | either | Any | `Dapty is not answering my user` | The "Ask Dapty chat check" card; no model request until the SE asks |
 
 ## 4. Owner decisions as answered
 

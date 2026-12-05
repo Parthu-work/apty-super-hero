@@ -107,7 +107,8 @@ const AFTER_KIND = new RegExp(
   `\\b(?:${KIND_NOUN})\\s+(?!is\\b|isn't\\b|are\\b|was\\b|does\\b|doesn't\\b|not\\b|in\\b|on\\b|for\\b|that\\b|which\\b)(.{2,60}?)\\s+(?:is|isn't|was|does|doesn't|did|didn't|won't|has|are)\\b`,
   "i",
 );
-const NOT_A_NAME = /^(?:my|our|the|a|an|this|that|new|published|apty|its)$/i;
+const NOT_A_NAME =
+  /^(?:my|our|the|a|an|this|that|new|published|apty|its|progress)$/i;
 const POSSESSIVE = /['’]s?$/;
 /** A trailing "step 3" on a name; one leading whitespace, so the scan stays linear on free text. */
 const TRAILING_STEP = /(?:^|\s)(?:at\s{1,5})?step\s{1,5}\d{1,3}$/i;
@@ -379,6 +380,23 @@ const LOCALE_PROBLEM = new RegExp(
 const ONBOARDING = /\bonboarding\b/;
 const LINK =
   /\b(?:perma ?links?|apty links?|deep links?|share(?:d|able)? links?|aptyref)\b|\blinks? (?:we|i|they) (?:shared|sent)\b/;
+/** A plain "link", for a kind a link opens (`PERMALINK_KIND`): the union fallback. */
+const BARE_LINK = /\blinks?\b/;
+const LINKABLE: ReadonlySet<ContentKind | undefined> = new Set([
+  undefined,
+  "workflow",
+  "announcement",
+  "knowledgeContent",
+]);
+/**
+ * An announcement shows as a popup on both versions (5.x
+ * `announcement.schema.ts:216-222`, 4.x `.letznav-overlay__popup`
+ * `announcements.tsx:130,537`), and an auto-started workflow "pops up".
+ */
+const POPUP = /\bpop-?ups?\b/;
+/** Lost progress: a checklist's or an onboarding task's, kept in the user's file. */
+const PROGRESS_LOST =
+  /\bprogress\b[^.?!]{0,40}\b(?:lost|gone|reset|wiped|disappear(?:ed|s)?|missing)\b|\b(?:lose|loses|losing|lost|resets?|wipes?)\b[^.?!]{0,30}\bprogress\b/;
 const SAVED =
   /\bsaved? for later\b|\bsaved (?:workflows?|items?|list)\b|\bbookmark(?:s|ed)?\b/;
 const REMINDER = /\breminders?\b|\bremind(?:ed|s)?\b/;
@@ -399,8 +417,11 @@ function wantedLanguage(lower: string): string | undefined {
 /**
  * Phase 3 wording (ALL-FEATURES Phase 3 step 3): a link, a saved item, a
  * reminder, a script or activity, an onboarding task or the language, each
- * with a negative; else an announcement, checklist or knowledge content
- * named with any negative, or one that keeps showing (the union fallback).
+ * with a negative; else the union fallback for ambiguous wording: an
+ * announcement, checklist or knowledge content named with any negative, one
+ * that keeps showing or a checklist whose progress is lost; with no kind, a
+ * popup (an announcement or an auto-started workflow) or lost progress (a
+ * checklist or an onboarding task).
  */
 function phase3Symptoms(
   message: string,
@@ -425,7 +446,9 @@ function phase3Symptoms(
     DOES_NOT_OPEN.test(wording);
   const found: SymptomRoute[] = [];
   const permalink = permalinkIn(message);
-  if (permalink || (LINK.test(wording) && negative)) {
+  const linkWording =
+    LINK.test(wording) || (BARE_LINK.test(wording) && LINKABLE.has(kind));
+  if (permalink || (linkWording && negative)) {
     const linked = kind ?? PERMALINK_KIND[permalink?.type ?? ""] ?? "workflow";
     found.push({
       symptom: "S-LINK",
@@ -447,14 +470,26 @@ function phase3Symptoms(
       route: content(kind ?? "workflow", language ? { language } : {}),
     });
   }
+  if (found.length > 0) return found;
+  const lost = PROGRESS_LOST.test(wording);
+  const again = SHOWS_AGAIN.test(wording);
   if (
-    found.length === 0 &&
     (kind === "announcement" ||
       kind === "checklist" ||
       kind === "knowledgeContent") &&
-    (negative || SHOWS_AGAIN.test(wording))
+    (negative || again || lost)
   ) {
     found.push({ symptom: KIND_SYMPTOM[kind], route: content(kind) });
+  } else if (!kind && POPUP.test(wording) && (negative || again)) {
+    found.push(
+      { symptom: "S-ANNOUNCE", route: content("announcement") },
+      { symptom: "S-AUTO", route: content("workflow") },
+    );
+  } else if (!kind && lost) {
+    found.push(
+      { symptom: "S-CHECKLIST", route: content("checklist") },
+      { symptom: "S-ONBOARD", route: content("workflow") },
+    );
   }
   return found;
 }

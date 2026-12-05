@@ -556,6 +556,25 @@ describe("routeSymptoms: Phase 3 wording (ALL-FEATURES Phase 3 step 3)", () => {
     expect(symptoms(message)).toEqual(expected);
   });
 
+  it.each([
+    [["S-ANNOUNCE", "S-AUTO"], "the popup keeps showing"],
+    [["S-ANNOUNCE", "S-AUTO"], "the pop-up is not appearing for new users"],
+    [["S-CHECKLIST", "S-ONBOARD"], "my progress is lost"],
+    [["S-CHECKLIST", "S-ONBOARD"], "users lose their progress every day"],
+    [["S-CHECKLIST"], "the checklist progress was reset"],
+    [["S-LINK"], "the link does nothing"],
+    [["S-LINK"], "the link to the announcement doesn't open"],
+  ])("the union fallback for ambiguous wording: %j for %s", (expected, message) => {
+    expect(symptoms(message)).toEqual(expected);
+  });
+
+  it("the union fallback adds nothing without a negative, for a kind no link opens, or to a how-to", () => {
+    expect(symptoms("the popup looks great")).toEqual([]);
+    expect(symptoms("my progress bar is green")).toEqual([]);
+    expect(symptoms("the tooltip link does nothing")).not.toContain("S-LINK");
+    expect(symptoms("How do I add a link to a popup?")).toEqual([]);
+  });
+
   it("the item's own name is not wording: a 'reminder' or 'saved' in it adds no symptom", () => {
     expect(
       symptoms("the announcement 'Quarter close reminder' isn't showing"),
