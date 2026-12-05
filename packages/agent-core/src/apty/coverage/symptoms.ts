@@ -86,7 +86,8 @@ const OWN: Record<SymptomId, readonly CheckGroup[]> = {
   "S-VALIDATION": ["Load", "Item", "Audience", "Rules", "Element"],
   "S-ANNOUNCE": ["Load", "Item", "Audience", "Rules", "User history"],
   "S-CHECKLIST": ["Load", "Item", "User history"],
-  "S-KC": ["Load", "Item", "Audience", "Rules"],
+  // Knowledge content shows only in the widget list and opens by launch (Phase 3, KC5 and WL5).
+  "S-KC": ["Load", "Widget", "Item", "Audience", "Rules", "Launch"],
   "S-LOCALE": ["Load", "Item"],
   "S-ONBOARD": ["Load", "Item"],
   "S-DAPTY": ["Knowledge", "Item", "Launch"],

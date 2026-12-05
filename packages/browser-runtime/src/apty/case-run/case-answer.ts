@@ -15,6 +15,7 @@ import {
 } from "@apty/agent-core";
 import { announcement5x } from "../diagnosis/announcement-5x.js";
 import { checklist5x } from "../diagnosis/checklist-5x.js";
+import { kc5x } from "../diagnosis/kc-5x.js";
 import { launcher5x } from "../diagnosis/launcher-5x.js";
 import {
   otherApplications4x,
@@ -35,6 +36,7 @@ import type {
   GateId,
 } from "../diagnosis/types.js";
 import { validation5x } from "../diagnosis/validation-5x.js";
+import { widgetList5x } from "../diagnosis/widget-list-5x.js";
 import type { PageFacts5x } from "../diagnosis/workflow-5x.js";
 import { workflow5x } from "../diagnosis/workflow-5x.js";
 import type { Page4xRead, Page4xRequest } from "../probes/page-4x.js";
@@ -318,6 +320,8 @@ export async function runCase5x(
       validation5x as CaseGroup<unknown>,
       announcement5x as CaseGroup<unknown>,
       checklist5x as CaseGroup<unknown>,
+      kc5x as CaseGroup<unknown>,
+      widgetList5x as CaseGroup<unknown>,
       otherApplications5x as CaseGroup<unknown>,
     ],
     load: sources.load,

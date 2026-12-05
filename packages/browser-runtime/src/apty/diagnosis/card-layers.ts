@@ -48,6 +48,8 @@ const FAMILY_LAYER: Record<RuleFamily, KbLayer> = {
   // Phase 3 announcements: settings in Studio; Later and the user's record are listed by rule.
   AN5: 1,
   CL5: 1,
+  KC5: 1,
+  WL5: 1,
 };
 
 const RULE_LAYER: Partial<Record<RuleId, KbLayer>> = {
@@ -82,6 +84,7 @@ const RULE_LAYER: Partial<Record<RuleId, KbLayer>> = {
   "AN5-A5-05": 3,
   "AN5-A5-06": 3,
   "CL5-C5-05": 3,
+  "WL5-K5-09": 3,
 };
 
 export function cardLayerOf(ruleId: RuleId): KbLayer {

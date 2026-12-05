@@ -12005,9 +12005,9 @@
       "version": "5.x",
       "condition": "Knowledge content hideFromWidget defaults to true when absent, so such an item is not in the widget list.",
       "decidedBy": "F",
-      "group": "Knowledge content",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["KC5-K5-01"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -12019,7 +12019,8 @@
           "sha256": "d92cf1532a919690030f618cad54b4e3d45d27cab03847ab586ba27e0e83dbc2"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-KC"]
     },
     {
       "id": "K5-02",
@@ -12027,9 +12028,9 @@
       "version": "5.x",
       "condition": "Knowledge content needs a name (reader's language, en per field); without one it is dropped.",
       "decidedBy": "F",
-      "group": "Knowledge content",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["KC5-K5-02"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -12041,7 +12042,8 @@
           "sha256": "523c0337d35ef27933b5da97a742ccd0368a1e934f9787f9009e306a8f6e3b40"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-KC", "S-LINK"]
     },
     {
       "id": "K5-03",
@@ -12049,9 +12051,9 @@
       "version": "5.x",
       "condition": "Knowledge content audience: segment.json knowledgeContentIds and the visibility rules filter the list.",
       "decidedBy": "F+E",
-      "group": "Knowledge content",
+      "group": "Audience",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["CNV-06", "CNV-07", "CNV-08", "CNV-12"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -12072,7 +12074,8 @@
           "sha256": "670c05b878cc12ac9fa960205585f3b09e800fc0bc78a9575b7f280dd6ca6705"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-KC"]
     },
     {
       "id": "K5-04",
@@ -12080,9 +12083,9 @@
       "version": "5.x",
       "condition": "Knowledge content hideInWidget hides it from the list only.",
       "decidedBy": "F",
-      "group": "Knowledge content",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["KC5-K5-04"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -12103,7 +12106,8 @@
           "sha256": "0024b29b520ba7a1ac05b8caca5e04f575ed427311d6255f910609d31a6d6bc4"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-KC"]
     },
     {
       "id": "K5-05",
@@ -12111,9 +12115,9 @@
       "version": "5.x",
       "condition": "A KC: permalink looks up 'KC-<id>' against content ids, which are UUIDs, so it never matches (Apty defect).",
       "decidedBy": "F",
-      "group": "Knowledge content",
+      "group": "Launch",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["KC5-K5-05"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -12143,7 +12147,8 @@
           "sha256": "76e427a3a331421ce0656b019388b7549368e1fa3cf697744eb70736b284bcba"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-LINK"]
     },
     {
       "id": "K5-06",
@@ -12151,9 +12156,9 @@
       "version": "5.x",
       "condition": "Knowledge content opened by id (launcher, checklist, CTA) passes the visibility rules.",
       "decidedBy": "F",
-      "group": "Knowledge content",
+      "group": "Launch",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["KC5-K5-06"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -12165,7 +12170,8 @@
           "sha256": "b6b0c4f1055b5c890a60f614e8766c9833cf659cbfd76289e736503a0aa244bf"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-KC"]
     },
     {
       "id": "K5-08",
@@ -12175,7 +12181,7 @@
       "decidedBy": "F",
       "group": "Widget",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["WL5-K5-08"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -12187,7 +12193,8 @@
           "sha256": "e0b5247606aac17ca62847e5b5cb9eb47c9d2816e93da4af9bc93ad0f551cb6f"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-KC", "S-LIST"]
     },
     {
       "id": "K5-09",
@@ -12197,7 +12204,7 @@
       "decidedBy": "U",
       "group": "Widget",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["WL5-K5-09"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -12218,7 +12225,8 @@
           "sha256": "e3b38c4c6bc79804f6cf124d9913eaaf949759642f14609c458b85ced4e23c13"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-KC", "S-LIST"]
     },
     {
       "id": "K5-10",
@@ -12228,7 +12236,7 @@
       "decidedBy": "F",
       "group": "Widget",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["WL5-K5-10"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -12240,7 +12248,8 @@
           "sha256": "ea0366bdb5c364c65809f7f108e36048f305d113f914cd6bf7eca2bb6f0f41ca"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-KC", "S-LIST"]
     },
     {
       "id": "K5-11",
@@ -12250,7 +12259,7 @@
       "decidedBy": "F",
       "group": "Widget",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["WL5-K5-11"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -12262,7 +12271,8 @@
           "sha256": "25b00abaa3a51a5ecf824ce40dac8d3736ac50fb0909d12ed51ecd66cb68f34e"
         }
       ],
-      "note": "Absence by grep at 3f3adba: PROCESS_GROUP, process-group.json and ProcessGroupList have 0 hits under packages/apps/player/src."
+      "note": "Absence by grep at 3f3adba: PROCESS_GROUP, process-group.json and ProcessGroupList have 0 hits under packages/apps/player/src.",
+      "symptoms": ["S-KC", "S-LIST"]
     },
     {
       "id": "G5-13",
@@ -12377,9 +12387,9 @@
       "version": "5.x",
       "condition": "A URL knowledge content opens with window.open, which a browser may block outside a user gesture (permalink, announcement); viewers may be blanked by page CSP or X-Frame-Options (NOT VERIFIED).",
       "decidedBy": "F+P",
-      "group": "Knowledge content",
+      "group": "Launch",
       "status": "inferred",
-      "ruleIds": [],
+      "ruleIds": ["KC5-C-19"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -12400,7 +12410,8 @@
           "sha256": "b03acafffed3adb4a309affa46a19d1af23d1048cad715439efd994262cdccf5"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-KC", "S-LINK"]
     },
     {
       "id": "C-20",
@@ -12463,7 +12474,7 @@
       "decidedBy": "R",
       "group": "Widget",
       "status": "corrected",
-      "ruleIds": [],
+      "ruleIds": ["WL5-C-22"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -12493,7 +12504,8 @@
           "sha256": "5e6f28ffd3a3ed2b87070c4de780d65612969617129d714e65814e011def3802"
         }
       ],
-      "note": "Corrected: se-flow-coverage said per user; the key is scoped by app+env only."
+      "note": "Corrected: se-flow-coverage said per user; the key is scoped by app+env only.",
+      "symptoms": ["S-KC", "S-LIST"]
     },
     {
       "id": "C-23",

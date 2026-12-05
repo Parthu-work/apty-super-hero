@@ -17,6 +17,12 @@ const manifest = JSON.parse(
 const GROUPS: Array<{ file: string; family: string; ids: RegExp }> = [
   { file: "announcement-5x.ts", family: "AN5", ids: /^A5-\d+$/ },
   { file: "checklist-5x.ts", family: "CL5", ids: /^(C5-0[45]|C-13|W5-72)$/ },
+  { file: "kc-5x.ts", family: "KC5", ids: /^(K5-0[1-6]|C-19)$/ },
+  {
+    file: "widget-list-5x.ts",
+    family: "WL5",
+    ids: /^(K5-(08|09|10|11)|C-22)$/,
+  },
 ];
 
 describe("Phase 3 coverage: each condition a group covers has a rule in its source", () => {

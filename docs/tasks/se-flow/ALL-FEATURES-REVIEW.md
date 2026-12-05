@@ -44,6 +44,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 reach audit | the commit after the schema mirrors | Owner addition (2026-12-05): from phase 3, `check-apty-coverage.mjs --phase` fails a listed condition with no rule, a rule no source file names, no `symptoms` of the phase, or a `group` those symptoms do not run (read from `symptoms.ts`) |
 | P3 AN5 | the commit after the reach audit | The 5.x announcement rows: A5-02 text or layout, A5-04 Later, A5-05 / A5-06 the user's record and the repeat schedule, A5-07 one at a time, A5-08 the link; A5-03 is the content check's segment and rule rows |
 | P3 CL5 | the commit after AN5 | The 5.x checklist rows: C5-04 name, CL5-W5-72 item targets (a Phase 3 row of its own for the reused W5-72 / C5-02 / C5-03), C5-05 ticks from the user's record, C-13 the checklist tab |
+| P3 KC5 + WL5 | the commit after CL5 | The 5.x knowledge content rows (K5-01, K5-02, K5-04, K5-05, K5-06, C-19; K5-03 is the content check's) and the widget list rows for S-KC and S-LIST (K5-08…K5-11, C-22); S-KC also runs the Widget and Launch groups |
 
 ## 2. Test output
 
@@ -1050,6 +1051,48 @@ the module; while writing it, the W5-72 test failed on an empty
 file counts as read. `phase3-coverage.test.ts` CL5 cases (4) fail on the
 manifest before this commit and pass after. browser-runtime 3226/3226.
 
+
+### Phase 3 step 3: KC5 and WL5, 5.x knowledge content and the widget list
+
+`kc-5x.ts` (S-KC; S-LINK for K5-02, K5-05, C-19) and `widget-list-5x.ts`
+(S-KC and S-LIST). apty-dap @3f3adba:
+
+- K5-02: the name in the reader's language, else English
+  (`tool-items-schema/src/mappers/knowledge-content.mapper.ts:16-20`); with
+  none it is dropped everywhere.
+- K5-01 / K5-04: `hideFromWidget` defaults to true when absent
+  (`shared/contracts/src/dap/knowledge-content/knowledge-content.schema.ts:52`);
+  hidden, it leaves the widget list only (`knowledge-content.mapper.ts:31`;
+  `cdn/cdn.service.ts:418`). One row: K5-01 when the field is absent, else
+  K5-04.
+- K5-06: opened by id it passes the visibility rules (`cdn.service.ts:468-479`):
+  info.
+- K5-05: the `KC:` link looks up `KC-<key>` against UUID ids
+  (`permalink/permalink.service.ts:116-118`; `cdn.service.ts:888-894`;
+  `knowledge-content.schema.ts:159-171`): a candidate Apty defect.
+- C-19 (inferred): a URL item opens with `window.open`
+  (`tool-items/knowledge-content/knowledge-content.service.ts:95-99`;
+  `browser/browser.service.ts:5-7`): a candidate.
+- WL5: K5-08 most-used reads workflows only (`widget.mapper.ts:59`); K5-09
+  a favourite is the id in the user's `favorites` for its kind
+  (`widget.mapper.ts:21-27`; `user-help-preference.controller.ts:14-40`),
+  shown when the user's file was read; K5-10 search from 2 characters on
+  names and keywords (`search-filter.controller.ts:54-67`); K5-11 process
+  groups are never read (`application-environment-files.ts:180`); C-22 the
+  position per application and environment
+  (`use-widget-position.controller.ts:22-39`; `local-storage.service.ts:84-88,125-128`).
+  All info rows.
+
+Decision: S-KC's groups gain Widget and Launch in `symptoms.ts`.
+Knowledge content shows only in the widget list and opens by launch, and
+the prompt puts the list rows (D-29…D-31) under "S-KC and S-LIST". S-KC is
+not enabled until step 4, so no Phase 1–2 case changes.
+
+Fail-then-pass: `kc-5x.test.ts` (9 tests) fails to import without the
+modules and passes 9/9; the phase3-coverage KC5/WL5 cases (12) fail on the
+manifest before this commit and pass after. agent-core 1145/1145,
+browser-runtime 3247/3247.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -1160,13 +1203,13 @@ Step 2 names the schema
 drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
 reported there as drops, and get their rule IDs with the check groups.
 
-## Hand-off (2026-12-05, Phase 3 step 3: AN5 and CL5 done)
+## Hand-off (2026-12-05, Phase 3 step 3: AN5, CL5, KC5 and WL5 done)
 
 **Done:** Phase 2 (complete, `6793fde`). FINISH-ALL: start `024eafd`;
 Step 0 D-01 `bc0f764`; Phase 3 step 1, the inventory (`0ee5ec5`,
 `ba1315b`); C-19 inferred (`ee0e9be`); step 2, the schema mirrors
-(`49af1eda`); the reach audit (`b34baf35`); step 3, AN5 (`ed598aab`) and CL5 (the
-commit after it).
+(`49af1eda`); the reach audit (`b34baf35`); step 3, AN5 (`ed598aab`), CL5 (`f448294a`), KC5 and WL5 (the commit
+after it).
 
 **Owner items, unchanged:** the MCP `offscreen` permission (ask once in
 Phase 4), W5-51 once a release contains `bc82576a`; 5.x smoke not run.
@@ -1182,7 +1225,7 @@ manifest; run at Checkpoint 3 with `--phase 1,2,3`); each gets an E2E
 case or a line naming the covering case.
 
 **Exact next step:** Phase 3, step 3: the remaining check groups, one
-commit each (KC5, LO5, popup rows, UH5 save/remind/favourites; AN4, ON4,
+commit each (LO5, popup rows, UH5 save/remind/favourites; AN4, ON4,
 KC4, LO4, AC4, plus D-29/D-30/D-31 for S-KC and S-LIST), each with a
 `FAMILY_LAYER` entry, en and zh copy, card links; wire the reused
 conditions per the owner addition.
