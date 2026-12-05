@@ -139,3 +139,49 @@ Unit test: `tooling/scripts/live-ask-dapty.test.mjs`, against a fake
 backend: the request matches the client's (the test also reads
 `client.ts`), the 4xx fallback, and that neither the question nor the
 answer reaches the report.
+
+## Model A and Model B (opt-in)
+
+`tooling/scripts/live-model-ab.mjs` checks Ask AI anyway's two slots
+(WP12) with the owner's own keys:
+1. It builds the Agent's prompt (agent-core `askAiPrompt`) for one
+   synthetic 5.x case with no issue.
+2. It sends that prompt to Model A, the organization's OpenAI or Azure
+   model (OpenAI-compatible chat API), and to Model B, the Agent's
+   Anthropic model (Messages API).
+3. It grades each answer with agent-core's `qualityCheck`, and names a
+   failed call with `fallbackReasonOf`, as the chain does.
+
+It prints:
+- each slot's HTTP status, milliseconds and token counts;
+- the reason the slot would give way (`no_key`, `model_unavailable`,
+  `auth`, `rate_limited`, `server`, `timeout`, `quality_failed`);
+- the quality result as counts per reason;
+- what the chain would do ("answered by A", "answered by B" or
+  `not_enough_evidence`).
+
+It never prints the prompt, an answer or a key. It runs only with
+`APTY_LIVE_MODELS=1`, and needs `npm run build` first: the prompt and the
+quality check are agent-core's compiled code, not copies.
+
+Keys come from the environment only and are never written to disk:
+
+| Variable | Meaning |
+| --- | --- |
+| `MODEL_A_PROVIDER` | `openai` (default) or `azure` |
+| `MODEL_A_HOST` | The API base; required for Azure (`https://<resource>.openai.azure.com/openai/v1`) |
+| `MODEL_A_KEY` | Model A's key (else `OPENAI_API_KEY`) |
+| `MODEL_A_MODEL` | Model A's model, or the Azure deployment's name |
+| `MODEL_B_KEY` | Model B's key (else `ANTHROPIC_API_KEY`) |
+| `MODEL_B_MODEL` | The Agent's configured Anthropic model |
+
+```bash
+APTY_LIVE_MODELS=1 MODEL_A_MODEL=<model> MODEL_B_MODEL=<model> node tooling/scripts/live-model-ab.mjs
+```
+
+Unit test: `tooling/scripts/live-model-ab.test.mjs`, against fake
+providers:
+- each slot's request and headers;
+- a refused model and a missing key, named as the chain names them;
+- no key, prompt or answer in the report;
+- that the agent-core functions it uses exist.

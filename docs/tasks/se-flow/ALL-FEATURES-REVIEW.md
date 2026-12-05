@@ -84,6 +84,9 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P4 step 3: budgets | the commit after the docs | Each SE-flow case measures requests, bytes, the largest file, the most at once and the times to the intake, first row and result. `assertCleanCase` asserts §3.2 (40 requests, 6 at once, 5 MB / 25 MB) and loose time bounds; `report:se-flow-budgets` prints the table from a run with `SE_FLOW_BUDGETS` |
 | P4 step 4: long names | the commit after the budgets | At 320 px, an 80-character unbroken item name wrapped nowhere in the check card's title and gate rows and ran past the card; both break words now. The new `se-flow-a11y-5x` E2E: the checklist, the intake and the result with axe in both themes, the whole case by keyboard, every control named |
 | P4 step 4: Ask AI anyway by keyboard | the commit after the long names | `kb-unknown-setting`: Shift+Tab to Ask the AI anyway and Enter make the one model request |
+| P4 step 6: every content kind | the commit after Ask AI by keyboard | `smoke-real-tenant.mjs --every-kind` reads each application and environment content kind, 5.x and 4.x, once with the player's stamp; status, name and shape only, a script only its length; the lists are tested equal to the catalogue |
+| P4 step 6: Ask Dapty live | the commit after every content kind | `live-ask-dapty.mjs` (opt-in, `APTY_LIVE_ASK_DAPTY=1`): one synthetic question as the Agent sends it; status, timing, bytes and whether an answer came |
+| P4 step 6: Model A/B live | the commit after Ask Dapty live | `live-model-ab.mjs` (opt-in, `APTY_LIVE_MODELS=1`, keys from the environment): the Agent's prompt to both slots, agent-core's quality check and fallback reasons; counts and timing only |
 
 ## 2. Test output
 
@@ -2048,6 +2051,23 @@ window.X, but it runs in the extension's isolated world, where the page's
 own variables are undefined" (`agent-core` `scripts/verdicts.ts:233-244`).
 That is the part D-10 maps. Once per frame and the SSO token probe stay
 partial: the probe's path and token are never the Agent's. No change.
+
+### Phase 4 step 6: the live scripts
+
+All four are in `docs/development/se-flow-real-tenant.md`. None runs in
+CI; each has a unit test against a fake host in `npm run test:scripts`
+(356/356).
+
+- **Every content kind:** `smoke-real-tenant.mjs --every-kind`. Not run
+  against a real tenant here: there is no synthetic item of each kind
+  published yet (FINISH-ALL step 6). A kind with nothing published reads
+  `not_published`.
+- **The 4.x smoke mode:** built in D-1, now with `--every-kind`. Not run:
+  no 4.x tenant given.
+- **Ask Dapty:** `live-ask-dapty.mjs`. Not run here: it is opt-in and
+  makes a live call; the owner runs it.
+- **Model A and Model B:** `live-model-ab.mjs`. Not run here: no keys in
+  this session, by design (the owner's keys).
 
 ## 4. Owner decisions as answered
 
