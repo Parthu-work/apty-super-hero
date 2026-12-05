@@ -60,6 +60,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 audit: no row | `fa71c575` | C-23 / C-24 carry `noRow` (why), which the reach check accepts |
 | P3 reused: the rest | the commit after the audit | The remaining reused conditions name the Phase 3 symptom that runs their rule (and, for W5-19, D-14 and D-32, the Phase 3 row) |
 | P3 router: enabled set | the commit after the reused conditions | Every symptom is enabled (`PHASE_SYMPTOMS` phase 3: the twelve Phase 3 symptoms); `CASE_SYMPTOMS` is every symptom but S-WIDGET; S-DAPTY takes the intake and runs as a case |
+| P3 router: wording | the commit after the enabled set | Routes the Phase 3 wording: a link or permalink (S-LINK), Save for later (S-SAVE), a reminder (S-REMIND), a custom script or activity (S-SCRIPT), onboarding tasks (S-ONBOARD), the language (S-LOCALE); else an announcement, checklist or KC named with any negative, or one that keeps showing (the union fallback). "KC" names knowledge content |
 
 ## 2. Test output
 
@@ -1423,6 +1424,32 @@ Item, Launch) beside the conversation check.
 
 The audit `--pinned --phase 1,2,3` passes: no "no phase 3 symptom runs"
 line is left.
+
+### Phase 3 step 4: the router's wording
+
+`phase3Symptoms` (router.ts) runs after the Phase 1 and Phase 2 wording.
+Each phrase needs a negative: "not", "never", "does nothing", "doesn't
+open", "missing" and the like. The phrases:
+
+* a link: a permalink URL (its `aptyref` type picks announcement, KC or
+  workflow), or "permalink", "Apty link", "deep link", "shared link" → S-LINK.
+  A workflow permalink also keeps S-LAUNCH.
+* "save for later", "saved workflows", "bookmarks" → S-SAVE.
+* "reminder", "reminded" → S-REMIND.
+* "custom / augmentation / segment / advanced script", "activity" → S-SCRIPT.
+  It routes to the logs pack, beside the Scripts group.
+* "onboarding" with no item kind named → S-ONBOARD. "our onboarding
+  workflow" stays a workflow (A-1).
+* the language: "wrong language", "instead of French", "language picker",
+  "not translated" → S-LOCALE. The wanted language is the last one the
+  message names.
+* the union fallback: when none of the above matched, an announcement,
+  checklist or knowledge content named with any negative, or one that
+  "keeps showing", runs that kind's symptom.
+
+S-SAVE, S-REMIND, S-ONBOARD and S-LOCALE run the workflow content check
+(the item's name when given), because their items are workflows or the
+widget list. How-tos, Studio wording and `NOT_A_SYMPTOM` stay out.
 
 ## 4. Owner decisions as answered
 

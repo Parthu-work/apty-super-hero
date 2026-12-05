@@ -54,7 +54,7 @@ const KIND_WORDS: Array<[ContentKind, RegExp]> = [
   ["checklist", /\b(checklists?|learning paths?)\b/],
   [
     "knowledgeContent",
-    /\b(knowledge (content|centre|center)|help library|resource library)\b/,
+    /\b(knowledge (content|centre|center)|help library|resource library|kc)\b/,
   ],
 ];
 
@@ -364,6 +364,99 @@ function toolSymptoms(
   return found;
 }
 
+const SHOWS_AGAIN =
+  /\b(?:keeps?|still) (?:showing|appearing|popping up|coming back)\b|\b(?:shows?|appears?|pops? up) again\b/;
+const LANGUAGE_NAME = new RegExp(`\\b(${LANGUAGE_NAMES})\\b`, "g");
+const LOCALE_PROBLEM = new RegExp(
+  [
+    "\\b(?:wrong|different) language\\b",
+    `\\binstead of (?:the )?(?:${LANGUAGE_NAMES})\\b`,
+    "\\blanguage (?:picker|selector|switcher|menu|list)\\b",
+    "\\b(?:not|n't) (?:being )?translated\\b",
+    "\\btranslations?\\b[^.?!]{0,30}\\b(?:missing|wrong|not)\\b",
+  ].join("|"),
+);
+const ONBOARDING = /\bonboarding\b/;
+const LINK =
+  /\b(?:perma ?links?|apty links?|deep links?|share(?:d|able)? links?|aptyref)\b|\blinks? (?:we|i|they) (?:shared|sent)\b/;
+const SAVED =
+  /\bsaved? for later\b|\bsaved (?:workflows?|items?|list)\b|\bbookmark(?:s|ed)?\b/;
+const REMINDER = /\breminders?\b|\bremind(?:ed|s)?\b/;
+const SCRIPT =
+  /\b(?:custom|augmentation|segment|advanced)\s+(?:js|javascript|scripts?|code)\b|\bactivit(?:y|ies)\b/;
+const PERMALINK_KIND: Record<string, ContentKind> = {
+  AN: "announcement",
+  KC: "knowledgeContent",
+};
+
+/** The language the SE wants: the last one the message names ("English instead of French"). */
+function wantedLanguage(lower: string): string | undefined {
+  const names = [...lower.matchAll(LANGUAGE_NAME)].map((m) => m[1] ?? "");
+  const last = names.at(-1);
+  return last ? LANGUAGE_CODES[last] : undefined;
+}
+
+/**
+ * Phase 3 wording (ALL-FEATURES Phase 3 step 3): a link, a saved item, a
+ * reminder, a script or activity, an onboarding task or the language, each
+ * with a negative; else an announcement, checklist or knowledge content
+ * named with any negative, or one that keeps showing (the union fallback).
+ */
+function phase3Symptoms(
+  message: string,
+  lower: string,
+  kind: ContentKind | undefined,
+  query: string | undefined,
+): SymptomRoute[] {
+  if (NOT_A_SYMPTOM.test(lower) || STUDIO_UI.test(lower)) return [];
+  const content = (k: ContentKind, extra: Partial<Route> = {}): Route =>
+    ({
+      packId: "content-not-visible",
+      kind: k,
+      ...(query ? { query } : {}),
+      ...extra,
+    }) as Route;
+  const negative =
+    BROKEN.test(lower) ||
+    NOT_VISIBLE.test(lower) ||
+    DOES_NOTHING.test(lower) ||
+    DOES_NOT_OPEN.test(lower);
+  const found: SymptomRoute[] = [];
+  const permalink = permalinkIn(message);
+  if (permalink || (LINK.test(lower) && negative)) {
+    const linked = kind ?? PERMALINK_KIND[permalink?.type ?? ""] ?? "workflow";
+    found.push({
+      symptom: "S-LINK",
+      route: content(linked, permalink ? { permalink } : {}),
+    });
+  }
+  if (SAVED.test(lower) && negative)
+    found.push({ symptom: "S-SAVE", route: content("workflow") });
+  if (REMINDER.test(lower) && negative)
+    found.push({ symptom: "S-REMIND", route: content("workflow") });
+  if (SCRIPT.test(lower) && negative)
+    found.push({ symptom: "S-SCRIPT", route: { packId: "logs-and-errors" } });
+  if (ONBOARDING.test(lower) && negative && !kind)
+    found.push({ symptom: "S-ONBOARD", route: content("workflow") });
+  if (LOCALE_PROBLEM.test(lower)) {
+    const language = wantedLanguage(lower);
+    found.push({
+      symptom: "S-LOCALE",
+      route: content(kind ?? "workflow", language ? { language } : {}),
+    });
+  }
+  if (
+    found.length === 0 &&
+    (kind === "announcement" ||
+      kind === "checklist" ||
+      kind === "knowledgeContent") &&
+    (negative || SHOWS_AGAIN.test(lower))
+  ) {
+    found.push({ symptom: KIND_SYMPTOM[kind], route: content(kind) });
+  }
+  return found;
+}
+
 /** The kind of item a route is about, as its symptom (WP6). */
 const KIND_SYMPTOM: Record<ContentKind, SymptomId> = {
   workflow: "S-LIST",
@@ -438,6 +531,9 @@ export function routeSymptoms(message: string): SymptomRoute[] {
     for (const tool of toolSymptoms(lower, kind, query)) {
       add(tool.symptom, tool.route);
     }
+  }
+  for (const more of phase3Symptoms(message, lower, kind, query)) {
+    add(more.symptom, more.route);
   }
   if (workflow && found.length === 0 && BROKEN.test(lower)) {
     add("S-LAUNCH", workflowRoute);

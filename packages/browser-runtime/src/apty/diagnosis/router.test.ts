@@ -529,3 +529,78 @@ describe("routeSymptoms: Phase 2 wording (ALL-FEATURES step 4)", () => {
     expect(routesToCheck("the email validation is not firing")).toBe(true);
   });
 });
+
+describe("routeSymptoms: Phase 3 wording (ALL-FEATURES Phase 3 step 3)", () => {
+  const symptoms = (message: string) =>
+    routeSymptoms(message).map((r) => r.symptom);
+  const routeOf = (message: string, symptom: string) =>
+    routeSymptoms(message).find((r) => r.symptom === symptom)?.route;
+
+  it.each([
+    [["S-ANNOUNCE"], "the 'Holiday hours' announcement isn't showing"],
+    [["S-ANNOUNCE"], "the announcement keeps showing after users dismiss it"],
+    [["S-ANNOUNCE"], "our announcement is not working"],
+    [["S-CHECKLIST"], "the Getting started checklist is not visible"],
+    [["S-CHECKLIST"], "checklist items do not get ticked off when completed"],
+    [["S-KC"], "the help library article is not showing"],
+    [["S-KC"], "the KC article 'Expense policy' is missing"],
+    [["S-LOCALE"], "the widget shows English instead of French"],
+    [["S-LOCALE"], "the language picker does not list German"],
+    [["S-ONBOARD"], "the onboarding tasks are not showing"],
+    [["S-LINK"], "the Apty link we shared does not open the announcement"],
+    [["S-SAVE"], "Save for later is not keeping anything"],
+    [["S-REMIND"], "the reminder never fires"],
+    [["S-SCRIPT"], "our custom script is not running on the page"],
+    [["S-SCRIPT"], "the augmentation script doesn't run"],
+  ])("%j for %s", (expected, message) => {
+    expect(symptoms(message)).toEqual(expected);
+  });
+
+  it("a workflow permalink runs S-LAUNCH and S-LINK together", () => {
+    expect(
+      symptoms("the permalink for the Create a lead workflow does nothing"),
+    ).toEqual(["S-LAUNCH", "S-LINK"]);
+  });
+
+  it("each Phase 3 symptom runs the check its items need", () => {
+    expect(
+      routeOf("the KC article 'Expense policy' is missing", "S-KC"),
+    ).toEqual({
+      packId: "content-not-visible",
+      kind: "knowledgeContent",
+      query: "Expense policy",
+    });
+    expect(
+      routeOf("the widget shows English instead of French", "S-LOCALE"),
+    ).toEqual({
+      packId: "content-not-visible",
+      kind: "workflow",
+      language: "fr",
+    });
+    expect(routeOf("the reminder never fires", "S-REMIND")).toEqual({
+      packId: "content-not-visible",
+      kind: "workflow",
+    });
+    expect(
+      routeOf("our custom script is not running on the page", "S-SCRIPT"),
+    ).toEqual({ packId: "logs-and-errors" });
+    const link = routeOf(
+      "this link https://crm.example.test/lead?aptyref=AN:a1 does not open",
+      "S-LINK",
+    );
+    expect(link).toMatchObject({
+      packId: "content-not-visible",
+      kind: "announcement",
+      permalink: { type: "AN", sourceId: "a1" },
+    });
+  });
+
+  it("keeps how-tos and Studio wording out", () => {
+    expect(symptoms("How do I set a reminder for a workflow?")).toEqual([]);
+    expect(symptoms("what is an onboarding task?")).toEqual([]);
+    expect(
+      symptoms("the announcement preview is not showing in studio"),
+    ).toEqual([]);
+    expect(routesToCheck("the reminder never fires")).toBe(true);
+  });
+});
