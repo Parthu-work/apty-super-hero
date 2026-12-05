@@ -490,6 +490,43 @@ function linkFinding(text02: Finding, subject: string): Finding {
     : { ...base, label, status: "pass" };
 }
 
+/**
+ * P5-01 for the announcement: the layout's text in the reader's language,
+ * else English, else none, when its buttons read their canonical names
+ * (`shared/contracts/src/dap/mappers/popup.mapper.ts:46-49`).
+ */
+function layoutTextFinding(
+  popup: Rec,
+  page: AnnouncementPage5x,
+  subject: string,
+): Finding {
+  const base = row("AN5-P5-01", "P5-01", "Item", `${subject}:layout`);
+  const language = page.language ?? DEFAULT_LOCALE;
+  const codes = records(popup.locales).flatMap((l) => text(l.locale) ?? []);
+  const label = `The layout has text in ${language}`;
+  const evidence = [`popup.json languages: ${codes.join(", ") || "(none)"}`];
+  if (codes.includes(language)) {
+    return { ...base, label, status: "pass", evidence };
+  }
+  if (codes.includes(DEFAULT_LOCALE)) {
+    return {
+      ...base,
+      label,
+      status: "info",
+      reason: `The layout has no ${language} text, so it shows its English text.`,
+      evidence,
+    };
+  }
+  return {
+    ...base,
+    label,
+    status: "fail",
+    reason: `The layout has no ${language} or English text, so it shows with no text of its own and its buttons read their default names.`,
+    fix: `In Studio, add the layout's ${language} or English text and publish it again.`,
+    evidence,
+  };
+}
+
 /** @internal */
 export function runAnnouncement5x(input: AnnouncementGroupInput): GroupOutput {
   const shown = input.symptoms.includes("S-ANNOUNCE");
@@ -501,6 +538,7 @@ export function runAnnouncement5x(input: AnnouncementGroupInput): GroupOutput {
   const popup = popupOf(input, item);
   const text02 = textFinding(item, popup, input.page, subject);
   const out: Finding[] = [text02];
+  if (popup) out.push(layoutTextFinding(popup, input.page, subject));
   if (shown) {
     out.push(
       laterFinding(input.page, text(item.sourceId) ?? "", subject),

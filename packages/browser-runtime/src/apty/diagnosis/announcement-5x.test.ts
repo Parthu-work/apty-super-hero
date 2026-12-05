@@ -143,6 +143,40 @@ describe("5.x announcement rows (AN5)", () => {
     expect(cause(gone, "AN5-A5-02")?.fix).toContain("layout");
   });
 
+  it("P5-01: a layout's text in the reader's language, else English, else none", () => {
+    const linked = announcement({ popupSourceId: POPUP });
+    const layout = (codes: string[]) => [
+      {
+        sourceId: POPUP,
+        definition: {
+          footer: {
+            dismiss: { id: DISMISS },
+            doneActionId: DONE,
+            customActions: [],
+          },
+        },
+        locales: codes.map((locale) => ({ locale, translations: {} })),
+      },
+    ];
+    const de = { language: "de" };
+    expect(
+      status(
+        run({ ann: linked, popups: layout(["de"]), page: de }),
+        "AN5-P5-01",
+      ),
+    ).toBe("pass");
+    expect(
+      status(
+        run({ ann: linked, popups: layout(["en"]), page: de }),
+        "AN5-P5-01",
+      ),
+    ).toBe("info");
+    const none = run({ ann: linked, popups: layout(["fr"]), page: de });
+    expect(status(none, "AN5-P5-01")).toBe("fail");
+    expect(cause(none, "AN5-P5-01")?.summary).toContain("default names");
+    expect(status(run(), "AN5-P5-01")).toBeUndefined();
+  });
+
   it("A5-04: Later in this tab's session hides it", () => {
     const hidden = run({ page: { later: [ANN] } });
     expect(status(hidden, "AN5-A5-04")).toBe("fail");

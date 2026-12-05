@@ -6362,7 +6362,7 @@
       "decidedBy": "F",
       "group": "Item",
       "status": "verified",
-      "ruleIds": ["LI5-P5-01"],
+      "ruleIds": ["LI5-P5-01", "AN5-P5-01"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -6383,7 +6383,8 @@
           "sha256": "58977ec8c75871414e3e3db64921802b9649441ce4e885cb808b4480ca361897"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ANNOUNCE"]
     },
     {
       "id": "SCR-01/5x",
