@@ -23,9 +23,12 @@ page, its scripts (parsed, never run), the page's `<html lang>`, the
 markers of Apty's own open dialogs, the two Apty session-storage keys
 reduced to item IDs (the 5.x announcements the user put off with "Later"
 in that tab, the 4.x announcements dismissed in that browser session),
-and on 5.x the user's ID from the one place the tenant's Apty settings
-name for it (a window variable, or a local or session storage key), as
-the player reads it. Nothing else in the page's storage is read.
+and the user's ID as the player reads it: on 5.x from the one place the
+tenant's Apty settings name for it (a window variable, or a local or
+session storage key); on 4.x the player's own ID (local storage
+`apty-user-id`) or, on a page with the injected player, the segment
+script's key the settings name. Nothing else in the page's storage is
+read.
 
 There is no analytics, telemetry, crash reporting or advertising. Apty does
 not receive your conversations, keys or page data.

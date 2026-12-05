@@ -158,6 +158,9 @@ before(async () => {
     "/crm/app.html": `<title>CRM</title><h1>Accounts</h1>${session([])}`,
     "/crm/two.html": `<title>CRM</title><h1>Hires</h1>${session([])}`,
     "/crm/dismissed.html": `<title>CRM</title><h1>Accounts</h1>${session([7001])}`,
+    // The 4.x player's own user ID, JSON in the top page's localStorage
+    // (aptyId.helper.ts:5-17, storage.helpers.ts:70-71@bbb4cbc).
+    "/crm/letz.html": `<title>CRM</title><h1>Accounts</h1>${session([])}<script>localStorage.setItem("apty-user-id", ${JSON.stringify(JSON.stringify(USER))});</script>`,
   });
   pageOrigin = site.origin.replace("127.0.0.1", "localhost");
   content = await startContentHost(routes);
@@ -316,13 +319,38 @@ describe("Phase 3, 4.x: each symptom and its decided cause", () => {
         },
       }),
     );
-    // On 4.x the page's user is not read (WP8), so the SE names the user.
+    // This tenant's app-data.json sets no user identification, so the SE
+    // names the user; the next case reads it from the page.
     const run = await phase3Case("/crm/app.html", {
       message: `the announcement 'Quarter close' isn't showing for user ID ${USER}`,
       title: ANNOUNCE_TITLE,
     });
     assertIssue(run, "AN4-A4-05");
     assert.equal(run.userReads, 1, "the user's file read once");
+  });
+
+  it("owner A2: the page's user, as the 4.x player identifies it (letznavId), is read without asking the SE", async () => {
+    const data = JSON.parse(fixture("app-data.json"));
+    content.overrides.set(
+      `${app}/app-data.json`,
+      JSON.stringify({ ...data, userIdentification: { type: "letznavId" } }),
+    );
+    content.overrides.set(
+      userPath,
+      JSON.stringify({
+        toolsCompletionProgress: {
+          announcements: [{ id: 7001, completionTime: "2026-11-20T09:00:00Z" }],
+        },
+      }),
+    );
+    const run = await phase3Case("/crm/letz.html", {
+      message: "the announcement 'Quarter close' isn't showing",
+      title: ANNOUNCE_TITLE,
+      userId: undefined,
+    });
+    assert.equal(run.times.intake, undefined, "no intake: nothing to ask");
+    assertIssue(run, "AN4-A4-05");
+    assert.equal(run.userReads, 1, "the page's user's file read once");
   });
 
   it("S-KC: hidden from the widget (KC4-K4-04); the reused D-29, D-30 and D-31 rows run", async () => {

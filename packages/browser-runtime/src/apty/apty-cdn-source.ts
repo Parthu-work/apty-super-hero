@@ -121,6 +121,36 @@ export function userIdentification(
   return { source: type as PageUserSource, key };
 }
 
+/**
+ * Where the 4.x player takes the user's ID (owner A2;
+ * `user-identification.effects.ts:140-153@bbb4cbc`): `letznavId` is its own
+ * ID, JSON in the top page's `localStorage["apty-user-id"]`
+ * (`aptyId.helper.ts:5-17`, `localstorage.helper.ts:5-6`,
+ * `storage.helpers.ts:15,70-71`, `constants.ts:92`); `Custom` is a key of
+ * the segment script's data, `window.__APTY_ADVANCED_JS_DATA__`, in the
+ * player's own window (`common-store-utils.ts:57-58`, `constants.ts:84`),
+ * which is the page's in Injected mode only. `ApplicationID` comes from the
+ * host application's session, which the page probe cannot read.
+ */
+export function userIdentification4x(
+  appData: unknown,
+  mode: "injected" | "extension" | undefined,
+): { source: PageUserSource; key: string; json?: true } | undefined {
+  const ident =
+    isRec(appData) && isRec(appData.userIdentification)
+      ? appData.userIdentification
+      : {};
+  const type = str(ident.type);
+  if (type === "letznavId") {
+    return { source: "LocalStorage", key: "apty-user-id", json: true };
+  }
+  const key = str(ident.value);
+  if (type === "Custom" && key && !key.includes(".") && mode === "injected") {
+    return { source: "WindowStorage", key: `__APTY_ADVANCED_JS_DATA__.${key}` };
+  }
+  return undefined;
+}
+
 export interface CdnSourceOptions {
   page: AptyPage;
   /** The content files to read, by name. */

@@ -23,19 +23,26 @@ const devModeUserOnTab = vi.hoisted(() =>
       undefined,
   ),
 );
+const page = vi.hoisted(() => ({
+  mode: "injected" as "injected" | "extension",
+  userValue: vi.fn(
+    async (_source: string, _key: string): Promise<string | undefined> =>
+      "u-0001",
+  ),
+}));
 vi.mock("../probes/tab-page.js", () => ({
   devModeUserOnTab,
   tabAptyPage: () => ({
     probe: async () => ({
       ok: true,
       config: {
-        mode: "injected",
+        mode: page.mode,
         contentURL: "https://content.example.test",
         tenantId: T,
         pageUrl: "https://app.example.test/home",
       },
     }),
-    userValue: async () => "u-0001",
+    userValue: page.userValue,
   }),
 }));
 vi.mock("../../runtime/effective-settings.js", () => ({
@@ -83,7 +90,11 @@ const fetchFile = vi.fn(async () => APP_DATA);
 
 beforeEach(() => {
   resolveContext.mockClear();
-  fetchFile.mockClear();
+  fetchFile.mockReset();
+  fetchFile.mockImplementation(async () => APP_DATA);
+  page.mode = "injected";
+  page.userValue.mockReset();
+  page.userValue.mockResolvedValue("u-0001");
   setReplaySourceFactoryForTests((deps) => ({
     ...createReplaySource(deps),
     resolveContext,
@@ -133,5 +144,50 @@ describe("the page's user for a pinned case (WP15)", () => {
       });
     }
     expect(pinnedContext("intake-1")).toEqual(GIVEN);
+  });
+});
+
+describe("the 4.x page's user, as the 4.x player identifies it (owner A2)", () => {
+  const GIVEN_4X: AptyContentContext = { ...GIVEN, version: "4.x" };
+  const appData4x = (userIdentification: unknown) =>
+    ({ ...APP_DATA, json: { userIdentification } }) as AptyFileResult;
+
+  it("letznavId: the player's own ID, JSON in the top page's localStorage apty-user-id", async () => {
+    pinContext("p4-letz", GIVEN_4X, { idsGiven: true });
+    fetchFile.mockResolvedValueOnce(appData4x({ type: "letznavId" }));
+    page.userValue.mockResolvedValueOnce('"4u-0042"');
+    expect(await pageUserOf("p4-letz", 7)).toEqual({ value: "4u-0042" });
+    expect(page.userValue).toHaveBeenCalledWith("LocalStorage", "apty-user-id");
+  });
+
+  it("Custom, Injected mode: the key of the segment script's data in the player's window", async () => {
+    pinContext("p4-custom", GIVEN_4X, { idsGiven: true });
+    fetchFile.mockResolvedValueOnce(
+      appData4x({ type: "Custom", value: "employeeId" }),
+    );
+    page.userValue.mockResolvedValueOnce("E-17");
+    expect(await pageUserOf("p4-custom", 7)).toEqual({ value: "E-17" });
+    expect(page.userValue).toHaveBeenCalledWith(
+      "WindowStorage",
+      "__APTY_ADVANCED_JS_DATA__.employeeId",
+    );
+  });
+
+  it("asks the SE when the page cannot show it: Custom in Extension mode, ApplicationID, no identification, nothing stored", async () => {
+    page.mode = "extension";
+    pinContext("p4-ext", GIVEN_4X, { idsGiven: true });
+    fetchFile.mockResolvedValueOnce(
+      appData4x({ type: "Custom", value: "employeeId" }),
+    );
+    expect(await pageUserOf("p4-ext", 7)).toBe("absent");
+    page.mode = "injected";
+    fetchFile.mockResolvedValueOnce(appData4x({ type: "ApplicationID" }));
+    expect(await pageUserOf("p4-ext", 7)).toBe("absent");
+    fetchFile.mockResolvedValueOnce(appData4x(undefined));
+    expect(await pageUserOf("p4-ext", 7)).toBe("absent");
+    fetchFile.mockResolvedValueOnce(appData4x({ type: "letznavId" }));
+    page.userValue.mockResolvedValueOnce(undefined);
+    expect(await pageUserOf("p4-ext", 7)).toBe("absent");
+    expect(page.userValue).toHaveBeenCalledTimes(1);
   });
 });

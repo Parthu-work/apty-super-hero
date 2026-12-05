@@ -2264,6 +2264,41 @@ a bare 404 as `not_published`.
 - `replay-network-source.md` §2 records the 5.x body as verified. Its §7
   keeps the 4.x body (`window.var.js:20`) as NOT VERIFIED.
 
+### Owner A2: the 4.x page's user
+
+`pageUserOf` (`case-intake.ts`) now reads a 4.x page's user as the 4.x
+player identifies it (`userIdentification4x`, `apty-cdn-source.ts`):
+
+- `letznavId`: the player's own ID, JSON in the top page's
+  `localStorage["apty-user-id"]` (`user-identification.effects.ts:145-146`,
+  `aptyId.helper.ts:5-17`, `localstorage.helper.ts:5-6`,
+  `storage.helpers.ts:15,70-71`, `constants.ts:92`, all `@bbb4cbc`).
+- `Custom`: the named key of `window.__APTY_ADVANCED_JS_DATA__`
+  (`user-identification.effects.ts:135-137,150-151`,
+  `common-store-utils.ts:57-58`, `constants.ts:84`). It is the player's
+  own window, so only an injected player's page shows it. In Extension
+  mode it is Apty's isolated world, as SCR-11 already says.
+- `ApplicationID` (`:147-149`): the host application's session, not
+  read.
+- Not readable, or no identification: "absent", so the intake asks the
+  SE, as on 5.x.
+
+Read only: the value goes to the user file's path and the intake's user
+field, as on 5.x; nothing stores it.
+
+Fail-then-pass:
+
+- `case-intake.test.ts`: three new tests (letznavId; Custom in Injected
+  mode; asked when the page can't show it) failed on the old code
+  (`undefined` for every 4.x page), then passed (6/6).
+- E2E `se-flow-phase3-4x` "owner A2: the page's user…": on the old
+  build, A4-05 was not an issue (no user file read); on the new build it
+  passes. No intake shows, and the user file is read once. The whole
+  file and `se-flow-4x`: 46/46.
+
+The comment on the A4-05 case now says why the SE names the user there:
+that tenant's `app-data.json` sets no user identification.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -2365,10 +2400,9 @@ need is approved; each is recorded in §6 when made.
   renders no marker, and a running workflow may have no step on the top
   frame.
 - P3 AN4: `dismissedAnnouncements` is **closed** by step 4 (read only).
-- P3 step 5: on 4.x the page's user is not read (`pageUserOf` reads a 5.x
-  page only), so a 4.x case reads `users/{id}.json` only when the SE
-  names the user ("user ID …") or gives it in the intake. **Partial**,
-  WP8's scope; not changed here.
+- P3 step 5: on 4.x the page's user was not read. **Closed by owner A2**:
+  `pageUserOf` reads it as the 4.x player identifies the user (letznavId,
+  or Custom on an injected page) and asks the SE only when it can't.
 - P3 step 5: D-41 cannot see `widgetSessionTracker` published without a
   status. The body redaction (required for everything the Agent reads)
   replaces the value of a key whose name contains "session", so the flag

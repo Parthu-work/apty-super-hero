@@ -12,7 +12,11 @@ import {
   USER_GROUPS,
 } from "@apty/agent-core";
 import { loadSettings } from "../../runtime/effective-settings.js";
-import { isPathSafe, userIdentification } from "../apty-cdn-source.js";
+import {
+  isPathSafe,
+  userIdentification,
+  userIdentification4x,
+} from "../apty-cdn-source.js";
 import { policyClientRecord } from "../client-record.js";
 import {
   type AptyPageProbe,
@@ -47,11 +51,14 @@ async function probeTab(tabId: number | undefined) {
 }
 
 /**
- * 5.x: the user's ID as the page holds it where `app-data.json` says, else
- * the one the widget shows in dev mode (C-16), else absent: the player's
- * own Apty ID is otherwise only in the Client's storage. Unknown for 4.x and when the files cannot be read. `app-data.json`
- * is the case's: the `context` given, else the pinned one, else the one the
- * page's address picks (WP15: no app-urls.json when the SE gave the IDs).
+ * The user's ID as the page holds it, read only and never stored.
+ * 5.x: where `app-data.json` says, else the one the widget shows in dev
+ * mode (C-16), else absent: the player's own Apty ID is otherwise only in
+ * the Client's storage. 4.x (owner A2): as the 4.x player identifies the
+ * user (`userIdentification4x`), else absent, so the SE is asked. Unknown
+ * when the files cannot be read. `app-data.json` is the case's: the
+ * `context` given, else the pinned one, else the one the page's address
+ * picks (WP15: no app-urls.json when the SE gave the IDs).
  */
 export async function pageUserOf(
   conversationId: string | undefined,
@@ -63,12 +70,15 @@ export async function pageUserOf(
   const resolved = known
     ? { ok: true as const, context: known }
     : await replay.source.resolveContext({});
-  if (!resolved.ok || resolved.context.version !== "5.x") return undefined;
+  if (!resolved.ok) return undefined;
   const appData = await replay.source.fetchFile(
     resolved.context,
     "app-data.json",
   );
   if (!appData.ok) return undefined;
+  if (resolved.context.version === "4.x") {
+    return pageUser4x(tabId, appData.json);
+  }
   const ident = userIdentification(appData.json);
   const value =
     ident === "apty-id"
@@ -82,6 +92,29 @@ export async function pageUserOf(
   return dev?.userId && isPathSafe(dev.userId)
     ? { value: dev.userId, devMode: true }
     : "absent";
+}
+
+async function pageUser4x(tabId: number, appData: unknown): Promise<PageUser> {
+  const page = tabAptyPage(tabId);
+  const probe = await page.probe().catch(() => undefined);
+  const where = userIdentification4x(
+    appData,
+    probe?.ok ? probe.config.mode : undefined,
+  );
+  if (!where) return "absent";
+  const raw = await page
+    .userValue(where.source, where.key)
+    .catch(() => undefined);
+  let value = raw;
+  if (where.json && raw !== undefined) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      value = typeof parsed === "string" ? parsed : undefined;
+    } catch {
+      value = undefined;
+    }
+  }
+  return value && isPathSafe(value) ? { value } : "absent";
 }
 
 export async function caseIntake(request: CaseIntakeRequest): Promise<Intake> {

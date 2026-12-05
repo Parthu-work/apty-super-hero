@@ -35,9 +35,10 @@ Current, deliberate constraints on that surface:
 - **Page reads are bounded and narrow**: the tab's read of an Apty
   Client's web-accessible config gives up after 3 s, refuses a body over
   256 KB and sends no credentials; from the page's storage only Apty's own
-  keys are read (the "Later" and dismissed announcement IDs, and on 5.x
-  the user ID where the tenant's settings put it), reduced before they
-  leave the page.
+  keys are read (the "Later" and dismissed announcement IDs, and the user
+  ID where the player takes it: on 5.x where the tenant's settings put
+  it, on 4.x `apty-user-id` or the injected player's segment-script
+  key), reduced before they leave the page.
 - **No customer code runs**: the page readers parse scripts (acorn) and
   read data properties only, never a getter; a custom script's text never
   reaches a check row or a model. What a case read from the page or the
