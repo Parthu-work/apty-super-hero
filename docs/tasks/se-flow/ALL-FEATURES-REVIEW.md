@@ -1293,7 +1293,11 @@ apty-assist `player3.0/src/` @bbb4cbc:
   `change-language.component.tsx:155-160`). An info row lists them; a
   language the case names (code, alias or name) that the picker lacks is
   ✗, one it lists ✓; the language in use, when the picker lacks it, is an
-  info row (once the user switches, it cannot be picked again).
+  info row (once the user switches, it cannot be picked again). The
+  language the router reads from the message ("instead of French") reaches
+  the 4.x case as the page's `language`, ahead of the item's name, as on
+  5.x (found by the Phase 3 E2E, step 5: before, only a query that was
+  itself a language was matched).
 - G4-04 (reused, `LD4-G4-04`): the load group runs for S-LOCALE (it has
   the Load group) and its language row is in the Context group, which
   always runs; the manifest adds S-LOCALE. Its E2E line comes with step 5.

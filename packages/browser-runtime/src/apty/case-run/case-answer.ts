@@ -81,6 +81,8 @@ export interface CaseRun4xSources {
   readPage(request: Page4xRequest): Promise<Page4xRead | undefined>;
   pageUrl?: string;
   mode?: "extension" | "injected";
+  /** G4-05: the reader's language as the SE named it. */
+  language?: string;
   signal?: AbortSignal;
   onRow?(row: ChecklistRow): void;
   previous?: readonly ChecklistRow[];
@@ -123,7 +125,10 @@ export async function runCase4x(
           toolElements4x(evidence, wanted, query),
         ),
       );
-      return pageFacts4x(read, sources.mode);
+      const facts = pageFacts4x(read, sources.mode);
+      return sources.language
+        ? { ...facts, language: sources.language }
+        : facts;
     },
     now: sources.now ?? Date.now(),
     ...(sources.signal ? { signal: sources.signal } : {}),

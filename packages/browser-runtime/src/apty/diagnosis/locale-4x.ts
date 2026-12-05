@@ -129,7 +129,7 @@ export function runLocale4x(input: Locale4xInput): GroupOutput {
         "The player chose it without the picker; once the user picks another language, they cannot pick this one again.",
     });
   }
-  const wanted = namedLocale(locales, input.query);
+  const wanted = namedLocale(locales, input.page.language ?? input.query);
   if (wanted) {
     const name = nameOf(wanted);
     out.push(

@@ -286,6 +286,37 @@ describe("several applications match the page (A-10)", () => {
   });
 });
 
+describe("the 4.x language case (Phase 3, LO4)", () => {
+  it("G4-05: the language the SE named reaches the 4.x case beside the item's name", async () => {
+    const ok = (name: string, json: unknown) => ({ name, status: "ok", json });
+    const files = {
+      "langs.json": ok("langs.json", [
+        { id: 1, code: "en", name: "English", showInPlayer: true },
+        { id: 2, code: "fr", name: "French", aliasCodes: ["fr-ca"] },
+      ]),
+      "app-data.json": ok("app-data.json", { playerDefaultLocaleId: 1 }),
+    };
+    const result = await runCase4x(["S-LOCALE"], "Create a lead", {
+      load: async (names) =>
+        ({
+          connection: { ok: true },
+          observedNames: [],
+          files: Object.fromEntries(
+            names.flatMap((n) =>
+              n in files ? [[n, files[n as keyof typeof files]]] : [],
+            ),
+          ),
+        }) as ClientEvidence,
+      readPage: async () => undefined,
+      language: "fr",
+      now: 0,
+    });
+    expect(
+      result.rows.find((r) => r.id === "4.x:LO4-G4-05:wanted:2")?.status,
+    ).toBe("fail");
+  });
+});
+
 describe("the Phase 2 symptoms run as a case (ALL-FEATURES Phase 2 step 4)", () => {
   const checked = {
     packId: "content-not-visible",

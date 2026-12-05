@@ -1576,6 +1576,7 @@ async function runCaseRoute(
           readPage: async (request) =>
             (await sources.page4xOf?.(runContext, request)) ?? undefined,
           ...(pageUrl ? { pageUrl } : {}),
+          ...(language ? { language } : {}),
           onRow: push,
           ...(previous ? { previous } : {}),
           online:

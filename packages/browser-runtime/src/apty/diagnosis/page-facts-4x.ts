@@ -27,6 +27,8 @@ export interface PageFacts4x {
   storedLocale?: string | null;
   /** A4-08: the ids in sessionStorage `apty-user-session-data`.announcements, or "unknown". */
   dismissedAnnouncements?: readonly string[] | "unknown";
+  /** G4-05: the reader's language as the SE named it (a code, alias or name). */
+  language?: string;
   /** `<html lang>` and the browser's language. */
   htmlLang?: string;
   browserLanguage?: string;
