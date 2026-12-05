@@ -66,13 +66,15 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 A-10 items | the commit after the page reads | A-10 looks in each Phase 3 kind's own list: announcement.json, knowledge-content.json, 5.x checklist.json, 4.x onboarding.json (4.x KC and tasks by their own name matchers); S-SAVE, S-REMIND and S-LINK in the workflow list; no list for a symptom with no item |
 | P3 A5-07 dialog | the commit after the step 4 hand-off | The page reads the marker of each dialog A5-07 counts inside Apty's open shadow roots; another dialog open is a candidate, never ✗; the announcement's own marker does not count |
 | P3 user file in a case | the commit after A5-07 | A case that runs User history (S-AUTO, S-ANNOUNCE, S-CHECKLIST, S-ONBOARD, S-SAVE, S-REMIND) reads `users/{userId}.json` once, on both versions, and its groups read it; before, only the 5.x S-AUTO pack read it, so the Phase 3 user-history rows always said "not read" |
-| IDs given: one read per file | the commit after the union fallback | With all three IDs given, a case's first pass reuses a file the case read moments earlier (the intake reads `app-data.json` for the page's user) instead of asking again, as the page-matched path does (15 s); Re-check still asks again (found by the Phase 3 E2E) |
-| P3 router: union fallback | the commit after Checkpoint 3's audit | "the popup keeps showing", "my progress is lost" and "the link does nothing" (FINISH-ALL step 4's examples) run their union; before, no route |
+| IDs given: one read per file | `4d274009` | With all three IDs given, a case's first pass reuses a file the case read moments earlier (the intake reads `app-data.json` for the page's user) instead of asking again, as the page-matched path does (15 s); Re-check still asks again (found by the Phase 3 E2E) |
+| P3 router: union fallback | `e06842a7` | "the popup keeps showing", "my progress is lost" and "the link does nothing" (FINISH-ALL step 4's examples) run their union; before, no route |
 | P3 router: item name | `26dc7e0e` | The Phase 3 wording reads the message without the item's quoted name: the announcement "Quarter close reminder" no longer adds S-REMIND (found by the E2E) |
 | P3 LO4 language | `394a1d2a` | The language the SE names ("instead of French") reaches the 4.x case as the page's `language`, ahead of the item's name, so G4-05 decides it; before, only a query that was itself a language matched (found by the E2E) |
 | P3 LO5 exact name | `b6a331b7` | G5-14: with matches in several item files, the one exact match (ID or full name) is the item: "Create a lead" is the workflow, not the launcher "Start: Create a lead" (found by the E2E) |
 | Checkpoint 3 | `4de0272d` | `audit:apty-coverage` checks phases 1, 2 and 3 (`--phase 1,2,3 --pinned`); the full E2E; the hand-test script (step 6) |
 | P3 E2E matrices | `42dc8374` | `se-flow-phase3-5x` (15 cases) and `se-flow-phase3-4x` (13): one per Phase 3 symptom and version, one per decided cause family, every reused condition's row or its covering line; each case also asserts the user file (GET at most once, never written) and that no `sessionStorage` value reaches the card, storage or a model (step 5) |
+| E2E dapty-cdn host | `f87dff77` | The test's fake content host answers a path with nothing published as the shared kit's does (a 200 with the JSON not-found page); assertions unchanged (Checkpoint 3) |
+| P3 step 5: the brief's cases | `b42c8a79` | Six cases per version: the union, A-10 with a second matching application, IDs given and found, a bare how-to, Re-check flipping a row; each with the user-file and `sessionStorage` checks |
 
 ## 2. Test output
 
@@ -86,6 +88,12 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
   (`se-flow-4x`, `se-flow-phase2-4x`, `se-flow-5x`, `se-flow-phase2-5x`)
   re-run after the router, LO4 and LO5 fixes: **69/69**;
   browser-runtime **3382/3382** (251 files), `tsc` clean.
+- Checkpoint 3 (step 6): the full E2E on `4de0272d` 465 / 459 pass / 5
+  fail / 1 cancelled, each closed ("Checkpoint 3" in §3); the affected
+  set re-run on `b42c8a79`, rebuilt: **123/123** (both Phase 3 files
+  21/21 and 19/19, the four Phase 1 and 2 se-flow files, dapty-cdn 5/5,
+  ask-dapty); browser-runtime **3392/3392** after `4d274009`; router
+  154/154; `audit:apty-coverage` (phases 1, 2, 3, pinned) ✓.
 
 ## 3. Fail-then-pass proofs
 
@@ -1623,6 +1631,33 @@ message. The body redaction replaces the value of a flag whose name
 contains "session" (`widgetSessionTracker`), so D-41 cannot see that
 flag's missing status (§7).
 
+**The step 5 brief's own cases** (`b42c8a79`), six per version, under
+"Phase 3, 5.x / 4.x: the union, A-10, the IDs, a how-to and Re-check":
+
+* the union: "the '…' popup keeps showing" runs S-ANNOUNCE and S-AUTO
+  (the router's fallback, `e06842a7`); the title is the workflow's ("may
+  not start by itself", the workflow titles come first). 5.x shows AN5
+  and AT5 rows and reads `announcement.json` and `workflow.json`. On 4.x
+  the kit's `flow.json` holds no flow of that name, so the auto-start
+  side decides at `FL4-F4-01` ("No flow named … is in flow.json") and
+  has no auto-trigger rule to read: no AT4 row, as the evidence says
+  (my first draft asserted AT4; corrected before the commit);
+* A-10: a second application matching the page (`/two`) holds the
+  announcement only in its own list; the cause is A-10 (`CTX5-W5-03`,
+  `CTX4-P4-06`, "so the announcement is never loaded here"), and that
+  application's `announcement.json` is read once;
+* IDs given: tenant, application and environment in the message, so
+  `app-urls.json` is not read and the page address is a "not checked"
+  line; IDs found: `app-urls.json` read once;
+* a bare how-to ("How do I create an announcement?") is answered with
+  no request to the content host and no console error;
+* Re-check: the knowledge content's hide flag is cleared on the host
+  between passes, and Re-check flips "It is set to hide from the widget"
+  (5.x `KC5-K5-04`) / "hideInWidget removes it from the widget" (4.x
+  `KC4-K4-04`). A follow-up before it makes no request; on Re-check the
+  user file is read at most once more and never written, and the session
+  marker reaches no model request.
+
 **Each reused condition and its E2E case** (owner addition, item 3):
 
 | Reused | Rule | Case |
@@ -1667,7 +1702,25 @@ asserts that it ran as a case with its rows.
   runs and a Phase 3 symptom that reaches it. The two without a rule are
   `noRow` conditions, the same before the switch. The "newer" lines are
   the Phase 1 ranges verified on `a2d73e67` / `3ad61ef9`.
-- Full E2E (`npm run test:e2e`, 180 s per file): CP3_E2E_RESULT.
+- Full E2E (`npm run test:e2e`, 180 s per file) on `4de0272d`, with the
+  step 5 brief's cases still uncommitted: **465 tests, 459 pass, 5 fail,
+  1 cancelled** (52.5 min). Each failure and what closed it:
+  * dapty-cdn "checks with an unpatched Apty Client" (2 of its checks): a
+    console 404 for `application-script.json`; the fake host now answers
+    as the kit's does (`f87dff77`, below);
+  * the union, both versions: the build predated the router's union
+    fallback (`e06842a7`); rebuilt, 5.x passes, and the 4.x case's
+    expectation was corrected to the evidence before its commit (no flow
+    of that name, so `FL4-F4-01`, "Phase 3 step 5: the E2E matrices");
+  * 5.x "IDs given": `app-data.json` read twice (`4d274009`, below);
+  * cancelled: `se-flow-phase3-5x`, past the 180 s per-file limit
+    because each failing case waited 45 s for its card. Passing, both
+    Phase 3 files take 162 s together. Its process stayed up after the
+    run's summary and held `npm run test:e2e` open until stopped by hand.
+  
+  Targeted re-run on `b42c8a79`, rebuilt (both Phase 3 files, the four
+  Phase 1 and 2 se-flow files, dapty-cdn and ask-dapty): **123 tests, 123 pass, 0 fail, 0 cancelled**
+  (9.2 min); `se-flow-phase3-5x` 21/21, `se-flow-phase3-4x` 19/19.
 
 **Found by the Checkpoint 3 run.** With all three IDs given, the 5.x
 announcement case asked for `app-data.json` twice, the second time
@@ -1697,6 +1750,30 @@ not an assertion change. Which of the two Apty's host sends for a file
 never published is NOT VERIFIED (`replay-network-source.md`); with a bare
 404, each unpublished file the Agent reads adds one line to the side
 panel's DevTools console, nothing the SE sees (owner question).
+
+#### Review (Checkpoint 3)
+
+* **Coverage.** Every `phases["3"]` condition names a rule a source file
+  runs and a Phase 3 symptom that reaches it (the audit); the two
+  without a rule are `noRow` with a reason. Every reused condition has a
+  Phase 3 E2E case or, for C-9 only, a covering unit test (the table in
+  "Phase 3 step 5").
+* **Symptoms.** Each of the twelve Phase 3 symptoms runs as a case on
+  both versions in the matrices; S-SCRIPT, S-DAPTY, S-LOGS and S-PAGE
+  have no decided cause of their own and assert their rows.
+* **Read-only.** Every case asserts GET only, no cookie, each file once
+  per pass, the user file with GET at most once and never written, and
+  no `sessionStorage` value on the card, in storage or in a model
+  request; Re-check asks again only conditionally and reads the user
+  file at most once more.
+* **Found and fixed by the checkpoint** (each fail-then-pass, own
+  commit): FINISH-ALL step 4's ambiguous wording routed nowhere
+  (`e06842a7`); a first pass with the IDs given read `app-data.json`
+  twice (`4d274009`). One fixture alignment (`f87dff77`), no assertion
+  changed.
+* **Open (§7, owner questions):** whether Apty's host sends a bare 404
+  for a file never published; the 4.x page's user; D-41 behind the
+  "session" redaction; C-9 without an E2E page.
 
 #### Hand-test script (Checkpoint 3)
 
@@ -1858,7 +1935,7 @@ Step 2 names the schema
 drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
 reported there as drops, and get their rule IDs with the check groups.
 
-## Hand-off (2026-12-05, Phase 3 step 5 complete: the E2E matrices)
+## Hand-off (2026-12-05, Phase 3 complete: Checkpoint 3)
 
 **Done:** Phase 2 (complete, `6793fde`). FINISH-ALL: start `024eafd`;
 Step 0 D-01 `bc0f764`; Phase 3 step 1, the inventory (`0ee5ec5`,
@@ -1868,9 +1945,12 @@ the reused conditions `aa2f530a`); step 4 (`377ab5d3` … `051d0fac`,
 reviewed OK by the owner up to `c12a559`). Owner addition: A5-07 as a
 candidate (`a7df21de`). Step 5: the user file once per case (`36890aea`),
 the router ignores the item's name (`26dc7e0e`), the 4.x language
-(`394a1d2a`), G5-14 exact name (`b6a331b7`), the E2E matrices (the commit
-after). **Step 5 is done**, and with it owner addition item 3 (the table in
-§3, "Phase 3 step 5").
+(`394a1d2a`), G5-14 exact name (`b6a331b7`), the E2E matrices
+(`42dc8374`), the brief's own cases (`b42c8a79`). Step 6, Checkpoint 3:
+the audit for phases 1, 2 and 3 (`4de0272d`), the union fallback
+(`e06842a7`), one read per file with the IDs given (`4d274009`), the
+dapty-cdn host (`f87dff77`); the full E2E, its review and the hand-test
+script ("Checkpoint 3" in §3). **Phase 3 is done.**
 
 **Partial (§7):** the 4.x page's user is not read (the SE names it); D-41
 cannot see `widgetSessionTracker` behind the redaction; C-9 has no E2E
@@ -1878,8 +1958,13 @@ page (unit-covered).
 
 **Owner items, unchanged:** the MCP `offscreen` permission (ask once in
 Phase 4), W5-51 once a release contains `bc82576a`; 5.x smoke not run.
+New question: does Apty's content host send a bare 404 or the JSON
+not-found page for a file never published?
 
-**Exact next step:** Checkpoint 3 (step 6): set `audit:apty-coverage` to
-`--phase 1,2,3 --pinned`, run the full E2E (`npm run test:e2e`), write the
-REVIEW section, the phase REPORT and a 10–14 case hand-test script. Then
-Phase 4.
+**Exact next step:** Phase 4, step by step as FINISH-ALL lists it. Step 2
+(the uncited files) is ready in the working tree: `examined` in the
+coverage manifest (90 files, each with a verdict and the whole file's
+hash) and the audit's support for it. Then the security review, knip,
+budgets, accessibility, the owner items, the live scripts, the docs,
+pilot readiness, the final review, the final full E2E and preflight,
+and the final REPORT.
