@@ -14,6 +14,7 @@ import { namedItem4x } from "../diagnosis/item-gates-4x.js";
 import { kc4x } from "../diagnosis/kc-4x.js";
 import { launcher4x } from "../diagnosis/launcher-4x.js";
 import { load4x } from "../diagnosis/load-4x.js";
+import { onboarding4x } from "../diagnosis/onboarding-4x.js";
 import {
   fileOf,
   isRec,
@@ -47,6 +48,7 @@ export const GROUPS_4X: readonly CaseGroup<PageFacts4x>[] = [
   validation4x,
   announcement4x,
   kc4x,
+  onboarding4x,
 ];
 
 /** The flow's ID when the query names exactly one flow in flow.json. */

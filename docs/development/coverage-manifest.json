@@ -13044,9 +13044,9 @@
       "version": "4.x",
       "condition": "An onboarding task shows only with at least one item left after filtering.",
       "decidedBy": "F",
-      "group": "Onboarding",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["ON4-O4-01"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -13067,7 +13067,8 @@
           "sha256": "ddb70b434650f1dac516df56830426d8d5b658d270a4ef94b2685c36493f48f5"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ONBOARD"]
     },
     {
       "id": "O4-02",
@@ -13075,9 +13076,9 @@
       "version": "4.x",
       "condition": "With publishing on, the task needs name[locale].",
       "decidedBy": "F",
-      "group": "Onboarding",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["ON4-O4-02"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -13089,7 +13090,8 @@
           "sha256": "e1e52667cfc240d20e125cceabcf47476289dc45cdfccf87938ce3ae15473d1b"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ONBOARD"]
     },
     {
       "id": "O4-03",
@@ -13097,9 +13099,9 @@
       "version": "4.x",
       "condition": "Each item: a flow in the active segments' flows, in schedule, with a locale name; a knowledge content in segment, in schedule, with a locale name.",
       "decidedBy": "F+E",
-      "group": "Onboarding",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["ON4-O4-03"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -13111,7 +13113,8 @@
           "sha256": "3b0249b71757ee30e415d43e68185d3ce3190bddd66cf80562547f4e764d725f"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ONBOARD"]
     },
     {
       "id": "O4-04",
@@ -13119,9 +13122,9 @@
       "version": "4.x",
       "condition": "The task's own segments[] field decides its audience.",
       "decidedBy": "E",
-      "group": "Onboarding",
+      "group": "Audience",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["ON4-O4-04"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -13142,7 +13145,8 @@
           "sha256": "9518ac1a715cc2e74fb54ef28f5cd5d9a5e83b40679e0b27edf1d0f49acfb1f0"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-ONBOARD"]
     },
     {
       "id": "K4-01",
@@ -13404,9 +13408,9 @@
       "version": "4.x",
       "condition": "An onboarding task is kept only when deployable on this page; its knowledge-content items only when Published, its flows only when deployable.",
       "decidedBy": "F",
-      "group": "Onboarding",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["ON4-O4-05"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -13418,7 +13422,8 @@
           "sha256": "de56e470573245c0036c28aea68f9afbaab3e58061b4458df7e8455a5350fd41"
         }
       ],
-      "note": "Found reading the uncited files under the Phase 3 folders."
+      "note": "Found reading the uncited files under the Phase 3 folders.",
+      "symptoms": ["S-ONBOARD"]
     },
     {
       "id": "O4-06",
@@ -13426,9 +13431,9 @@
       "version": "4.x",
       "condition": "Only workflow and knowledge-content items tick, from the user's completed flows and contents.",
       "decidedBy": "U",
-      "group": "Onboarding",
+      "group": "User history",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["ON4-O4-06"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -13440,7 +13445,8 @@
           "sha256": "ebb2fa63998df6058be327e5e79ef03aa9330f5a7a6844ceada723ba2031cc86"
         }
       ],
-      "note": "Found reading the uncited files under the Phase 3 folders."
+      "note": "Found reading the uncited files under the Phase 3 folders.",
+      "symptoms": ["S-ONBOARD"]
     },
     {
       "id": "G4-05",

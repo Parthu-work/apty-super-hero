@@ -89,7 +89,8 @@ const OWN: Record<SymptomId, readonly CheckGroup[]> = {
   // Knowledge content shows only in the widget list and opens by launch (Phase 3, KC5 and WL5).
   "S-KC": ["Load", "Widget", "Item", "Audience", "Rules", "Launch"],
   "S-LOCALE": ["Load", "Item"],
-  "S-ONBOARD": ["Load", "Item"],
+  // A 4.x task has its own segments and ticks from the user's record (Phase 3, ON4).
+  "S-ONBOARD": ["Load", "Item", "Audience", "User history"],
   "S-DAPTY": ["Knowledge", "Item", "Launch"],
   "S-LOGS": ["Load"],
   "S-PAGE": ["Element"],

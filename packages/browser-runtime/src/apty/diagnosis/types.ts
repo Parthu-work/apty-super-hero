@@ -297,7 +297,8 @@ export type RuleId =
   | `WL5-${string}`
   | `LO5-${string}`
   | `AN4-${string}`
-  | `KC4-${string}`;
+  | `KC4-${string}`
+  | `ON4-${string}`;
 
 export type GateId =
   | "data"

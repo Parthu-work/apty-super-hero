@@ -27,6 +27,7 @@ const GROUPS: Array<{ file: string; family: string; ids: RegExp }> = [
   { file: "user-history-5x.ts", family: "UH5", ids: /^C-(11|20)$/ },
   { file: "announcement-4x.ts", family: "AN4", ids: /^A4-\d+$/ },
   { file: "kc-4x.ts", family: "KC4", ids: /^(K4-0[1-8]|D-(29|30|31))$/ },
+  { file: "onboarding-4x.ts", family: "ON4", ids: /^O4-0[1-6]$/ },
 ];
 
 describe("Phase 3 coverage: each condition a group covers has a rule in its source", () => {

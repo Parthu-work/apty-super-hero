@@ -50,7 +50,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 UH5 | `5bc982e4` | Saves, reminders and chats: the reused C-2 / C-3 (C-12) / C-4 run for S-SAVE and S-REMIND; C-11 reminders; C-20 Ask Dapty chats for S-DAPTY |
 | P3 audit: helper-built rules | `d5e6f877` | The reach audit names a rule a 4.x shared helper builds from its family and condition (`ruleRow(g, "A4-09")` with `family: "AN4"`), so these rows, and Phase 2's TP4-T4-04, LN4-L4-03 and VD4-V4-04, are not read as unnamed |
 | P3 AN4 | `2de967a8` | The 4.x announcement rows A4-01…A4-16, wired into the 4.x case run for S-ANNOUNCE and S-LINK; A4-15, an announcement the player drops for missing text, gets its own row instead of silence |
-| P3 KC4 | the commit after AN4 | The 4.x knowledge content rows K4-01…K4-08 for S-KC, S-LIST and S-LINK, with D-29 (tags), D-30 (most-used, favourites) and D-31 (search) as knowledge content reads them: Phase 3 rows of their own (KC4-D-29…31) beside the flow rows |
+| P3 KC4 | `961e8516` | The 4.x knowledge content rows K4-01…K4-08 for S-KC, S-LIST and S-LINK, with D-29 (tags), D-30 (most-used, favourites) and D-31 (search) as knowledge content reads them: Phase 3 rows of their own (KC4-D-29…31) beside the flow rows |
+| P3 ON4 | the commit after KC4 | The 4.x onboarding rows O4-01…O4-06 for S-ONBOARD; S-ONBOARD also runs the Audience and User history groups |
 
 ## 2. Test output
 
@@ -1237,6 +1238,36 @@ tightened to ✗, it failed (the fixture's segment was not active), and
 passes with a segment the page facts decide active. browser-runtime
 3313/3313.
 
+### Phase 3 step 3: ON4, the 4.x onboarding rows
+
+`onboarding-4x.ts`, wired into the 4.x case run (`GROUPS_4X`), for
+S-ONBOARD. The task is found by id or its name in any language.
+apty-assist `player3.0/src/` @bbb4cbc:
+
+| Condition | Rule | Decided from |
+|---|---|---|
+| O4-01 | `ON4-O4-01` (Item) | No item left after the load and the filter never shows the task (`onboarding.selector.ts:28-32,72-78`) ✗; one the v4 mirror drops for no items gets this row |
+| O4-02 | `ON4-O4-02` (Item) | With publishing, `name[locale]` (`onboarding.selector.ts:39`) ✗; publishing off, info; dropped by the mirror, this row |
+| O4-03 | `ON4-O4-03` (Item) | Each item (`onboarding.selector.ts:43-68`): its flow or knowledge content in flow.json / knowledge-content.json, listed by an active segment, in schedule, named for the locale; left out ✗, undecided (segments decided in the browser, a schedule edge, no language) a candidate |
+| O4-04 | `ON4-O4-04` (Audience) | The shared segment row on the task's own `segments[]` (`onboarding.selector.ts:87-100`) |
+| O4-05 | `ON4-O4-05` (Item) | `filterDeployableItems` (`onboarding.effects.ts:66-87`; `publish-filter.helpers.ts:5-43`): the task and a workflow item Published, or Ready (a candidate: only off production); a knowledge-content item Published only; other items are dropped |
+| O4-06 | `ON4-O4-06` (User history) | Ticks from the user file's `toolsCompletionProgress.flows` / `customContents` (read, never written) (`onboarding-list.component.tsx:91-108`; `user-identification.selectors.ts:36-54`): info |
+
+The item types are `ToolType` from the closed `@apty/extension-core`;
+the values used (workflow 4, knowledge content 5) are the Studio's
+(`editor-ui/src/app/types/api-models.types.ts:1100-1101`@bbb4cbc), NOT
+VERIFIED in the player. `DeploymentStatus` (Draft 0, Ready 1, Published
+2) is `common-models.types.ts:65-69,84-87`.
+
+Decision: S-ONBOARD's own groups add Audience and User history
+(`symptoms.ts`), as the task's own segments and the user's ticks decide
+it; the reach audit needs a condition's group among them.
+
+Fail-then-pass: `onboarding-4x.test.ts` failed to import before the
+source; with it, two cases failed on the fixture (a segment with no
+conditions is not active) and pass with a segment the page facts decide
+active: 10/10. agent-core 1145/1145, browser-runtime 3329/3329.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -1353,14 +1384,14 @@ Step 2 names the schema
 drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
 reported there as drops, and get their rule IDs with the check groups.
 
-## Hand-off (2026-12-05, Phase 3 step 3: AN5, CL5, KC5, WL5, LO5, the popup row, UH5, AN4 and KC4 done)
+## Hand-off (2026-12-05, Phase 3 step 3: AN5, CL5, KC5, WL5, LO5, the popup row, UH5, AN4, KC4 and ON4 done)
 
 **Done:** Phase 2 (complete, `6793fde`). FINISH-ALL: start `024eafd`;
 Step 0 D-01 `bc0f764`; Phase 3 step 1, the inventory (`0ee5ec5`,
 `ba1315b`); C-19 inferred (`ee0e9be`); step 2, the schema mirrors
 (`49af1eda`); the reach audit (`b34baf35`); step 3, AN5 (`ed598aab`), CL5 (`f448294a`), KC5 and WL5 (`5604082e`), LO5
 (`73b95222`), the popup row (`e5f447d8`), UH5 (`5bc982e4`), the audit fix for
-helper-built rules (`d5e6f877`), AN4 (`2de967a8`), KC4 (the commit after it).
+helper-built rules (`d5e6f877`), AN4 (`2de967a8`), KC4 (`961e8516`), ON4 (the commit after it).
 
 **Owner items, unchanged:** the MCP `offscreen` permission (ask once in
 Phase 4), W5-51 once a release contains `bc82576a`; 5.x smoke not run.
@@ -1376,6 +1407,6 @@ manifest; run at Checkpoint 3 with `--phase 1,2,3`); each gets an E2E
 case or a line naming the covering case.
 
 **Exact next step:** Phase 3, step 3: the remaining check groups, one
-commit each (ON4, LO4, AC4), each with a
+commit each (LO4, AC4, the theme rows D-11 / D-40 / C-21), each with a
 `FAMILY_LAYER` entry, en and zh copy, card links; wire the reused
 conditions per the owner addition.
