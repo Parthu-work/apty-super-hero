@@ -300,7 +300,9 @@ export type RuleId =
   | `KC4-${string}`
   | `ON4-${string}`
   | `LO4-${string}`
-  | `AC4-${string}`;
+  | `AC4-${string}`
+  | `TH4-${string}`
+  | `TH5-${string}`;
 
 export type GateId =
   | "data"

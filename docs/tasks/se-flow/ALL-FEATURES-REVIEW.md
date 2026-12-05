@@ -53,7 +53,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 KC4 | `961e8516` | The 4.x knowledge content rows K4-01…K4-08 for S-KC, S-LIST and S-LINK, with D-29 (tags), D-30 (most-used, favourites) and D-31 (search) as knowledge content reads them: Phase 3 rows of their own (KC4-D-29…31) beside the flow rows |
 | P3 ON4 | `b96af876` | The 4.x onboarding rows O4-01…O4-06 for S-ONBOARD; S-ONBOARD also runs the Audience and User history groups |
 | P3 LO4 | `4849bb82` | The 4.x language picker (G4-05) for S-LOCALE; the reused G4-04 (LD4-G4-04, the load group's language row) is run by S-LOCALE |
-| P3 AC4 | the commit after LO4 | The 4.x activities (D-36) for S-SCRIPT: off by flag or self-hosted; on, a count, and a named activity's start event and exit-only rules and scripts (info only: the user sees nothing) |
+| P3 AC4 | `a2ec6364` | The 4.x activities (D-36) for S-SCRIPT: off by flag or self-hosted; on, a count, and a named activity's start event and exit-only rules and scripts (info only: the user sees nothing) |
+| P3 theme rows | the commit after AC4 | D-11 custom CSS (a "<" in it breaks the rules after it, a candidate reproduced with the player's sanitizer), D-40 the theme source, C-21 5.x fonts and the closed widget's look; Platform group, for S-PAGE and S-WIDGET |
 
 ## 2. Test output
 
@@ -1313,6 +1314,34 @@ IDs as unbound (`records()` keeps objects only); the named-activity case
 would have read "2" and is fixed before the commit. browser-runtime
 3338/3338.
 
+### Phase 3 step 3: the theme, custom CSS and font rows
+
+`theme-rows.ts`: `theme4x` (4.x case run) and `theme5x` (5.x case run),
+Platform group, for S-PAGE and S-WIDGET. Files are read as text only.
+
+- D-11 (`TH4-D-11`): custom-css.css goes into one `<style>` through
+  `sanitizeHTML` (DOMPurify; `common-helpers.ts:28-33@bbb4cbc`), added
+  once and never replaced (`custom-theme.service.ts:27-37@bbb4cbc`).
+  **Found and reproduced:** with DOMPurify 3.1.7 (the player's,
+  `player3.0/package.json@bbb4cbc`) in the session's Chromium, CSS with no
+  `<` comes back unchanged and applies; CSS with a `<` anywhere (a comment
+  or a `content` string) is parsed as HTML, `>` becomes `&gt;`, and the
+  rules after it stop applying (the test rule's colour was lost). Not run
+  in the player, so the row is a candidate. Without a `<`: info, applied
+  once per page load (a republished file shows after reload). The
+  inline-style CSP stays the scripts group's SCR-12 row.
+- D-40 (`TH4-D-40`): themes from themes.json with publishing on, else the
+  API (`themes-v2.effects.ts:94-100@bbb4cbc`): info.
+- C-21 (`TH5-C-21`): 5.x fonts are an inline `<style>` of `@font-face`
+  rules on the fonts URL (`apps/player/…/themes/themes.service.ts:28-39`,
+  `libs/client/tool-items-theme/src/use-fonts.ts:8-30@3f3adba`); the Agent
+  does not read the page CSP on 5.x, so "?" (no candidate). The closed
+  widget is the Need Help pill when the theme's `widget.needHelp.enabled`
+  is on, else the star (`widget/ClosedWidget.tsx:21-25@3f3adba`): info.
+
+Fail-then-pass: `theme-rows.test.ts` failed to import before the source;
+4/4 with it. browser-runtime 3345/3345.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -1429,14 +1458,14 @@ Step 2 names the schema
 drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
 reported there as drops, and get their rule IDs with the check groups.
 
-## Hand-off (2026-12-05, Phase 3 step 3: AN5, CL5, KC5, WL5, LO5, the popup row, UH5, AN4, KC4, ON4, LO4 and AC4 done)
+## Hand-off (2026-12-05, Phase 3 step 3: AN5, CL5, KC5, WL5, LO5, the popup row, UH5, AN4, KC4, ON4, LO4, AC4 and the theme rows done)
 
 **Done:** Phase 2 (complete, `6793fde`). FINISH-ALL: start `024eafd`;
 Step 0 D-01 `bc0f764`; Phase 3 step 1, the inventory (`0ee5ec5`,
 `ba1315b`); C-19 inferred (`ee0e9be`); step 2, the schema mirrors
 (`49af1eda`); the reach audit (`b34baf35`); step 3, AN5 (`ed598aab`), CL5 (`f448294a`), KC5 and WL5 (`5604082e`), LO5
 (`73b95222`), the popup row (`e5f447d8`), UH5 (`5bc982e4`), the audit fix for
-helper-built rules (`d5e6f877`), AN4 (`2de967a8`), KC4 (`961e8516`), ON4 (`b96af876`), LO4 (`4849bb82`), AC4 (the commit after it).
+helper-built rules (`d5e6f877`), AN4 (`2de967a8`), KC4 (`961e8516`), ON4 (`b96af876`), LO4 (`4849bb82`), AC4 (`a2ec6364`), the theme rows (the commit after it).
 
 **Owner items, unchanged:** the MCP `offscreen` permission (ask once in
 Phase 4), W5-51 once a release contains `bc82576a`; 5.x smoke not run.
@@ -1451,9 +1480,11 @@ no Phase 3 symptom's groups reach (fail-then-pass on a synthetic
 manifest; run at Checkpoint 3 with `--phase 1,2,3`); each gets an E2E
 case or a line naming the covering case.
 
-**Exact next step:** Phase 3, step 3: the remaining check groups, one
-commit each (the theme rows D-11 / D-40 / C-21), then the
-remaining reused conditions (C-1, C-5, C-8, C-9, W5-07 / G5-12, W5-19,
-K5-07, D-14, D-16, D-28, D-32, D-38, D-39, D-41), each with a
-`FAMILY_LAYER` entry, en and zh copy, card links; wire the reused
-conditions per the owner addition.
+**Exact next step:** Phase 3, step 3, the last item: wire the remaining
+reused conditions to Phase 3 symptoms per the owner addition (C-1, C-5,
+C-8, C-9, W5-07 / G5-12, W5-19, K5-07, D-14, D-16, D-28, D-32, D-38,
+D-39, D-41), with a Phase 3 row of its own where the old wording is about
+a workflow; record C-23 / C-24 as "no row" so the reach audit accepts
+them. Then step 4 (router, intake, cards gate, Ask Dapty prefix, en/zh
+titles, the page reads for Later, dialogOpen, htmlLang and
+dismissedAnnouncements).

@@ -30,6 +30,7 @@ import {
   withRegexOutcomes,
   withValidatorRegex,
 } from "../diagnosis/regex-outcomes.js";
+import { theme5x } from "../diagnosis/theme-rows.js";
 import { type ToolElement, tooltip5x } from "../diagnosis/tooltip-5x.js";
 import type {
   ClientEvidence,
@@ -328,6 +329,7 @@ export async function runCase5x(
       widgetList5x as CaseGroup<unknown>,
       locale5x as CaseGroup<unknown>,
       userHistory5x as CaseGroup<unknown>,
+      theme5x as CaseGroup<unknown>,
       otherApplications5x as CaseGroup<unknown>,
     ],
     load: sources.load,

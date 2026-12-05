@@ -12453,9 +12453,9 @@
       "version": "5.x",
       "condition": "fontsURL is injected into the page, so a page font-src CSP falls back to system fonts; the launcher style follows theme widget.needHelp.enabled.",
       "decidedBy": "F+P",
-      "group": "Theme",
+      "group": "Platform",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["TH5-C-21"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -12476,7 +12476,8 @@
           "sha256": "900e202581d4f5f363573a2466a6afa5b11e28236d9088b7b2c7c3dff3422e6f"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-PAGE", "S-WIDGET"]
     },
     {
       "id": "C-22",
@@ -13325,9 +13326,9 @@
       "version": "4.x",
       "condition": "custom-css.css is added once as a sanitized <style> (DOMPurify) and never updated; page CSP may block it.",
       "decidedBy": "F+P",
-      "group": "Theme",
+      "group": "Platform",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["TH4-D-11"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -13348,7 +13349,8 @@
           "sha256": "16d75aff351d7a70fbe7c8921a7bc4464678f48436f7473c0947cc47a4ce0663"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-PAGE", "S-WIDGET"]
     },
     {
       "id": "D-36",
@@ -13388,9 +13390,9 @@
       "version": "4.x",
       "condition": "Themes v2 come from the CDN file with publishing, else the API.",
       "decidedBy": "F",
-      "group": "Theme",
+      "group": "Platform",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["TH4-D-40"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -13402,7 +13404,8 @@
           "sha256": "cfaaf3773cb7eab2106c5e4172e3bbafddf045df03ba80288306381d330939b0"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-PAGE", "S-WIDGET"]
     },
     {
       "id": "O4-05",

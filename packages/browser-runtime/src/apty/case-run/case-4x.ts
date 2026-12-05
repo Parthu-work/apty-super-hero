@@ -29,6 +29,7 @@ import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
 import { platform4x } from "../diagnosis/platform-4x.js";
 import { ruleProbes4x } from "../diagnosis/rule-inputs-4x.js";
 import { keptRows } from "../diagnosis/schema-causes.js";
+import { theme4x } from "../diagnosis/theme-rows.js";
 import { tooltip4x } from "../diagnosis/tooltip-4x.js";
 import type { ClientEvidence } from "../diagnosis/types.js";
 import { validation4x } from "../diagnosis/validation-4x.js";
@@ -53,6 +54,7 @@ export const GROUPS_4X: readonly CaseGroup<PageFacts4x>[] = [
   onboarding4x,
   language4x,
   activities4x,
+  theme4x,
 ];
 
 /** The flow's ID when the query names exactly one flow in flow.json. */
