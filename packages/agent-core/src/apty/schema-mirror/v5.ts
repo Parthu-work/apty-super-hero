@@ -651,6 +651,422 @@ function popupItem(item: unknown): Fault | undefined {
   });
 }
 
+/** `SmartCanvasPositionSchema` (shared/core/src/types/smart-canvas.ts:12-17). */
+const CANVAS_POSITION: Record<string, Check> = {
+  x: num,
+  y: num,
+  width: num,
+  height: num,
+};
+
+/** `ImageConfigSchema` (smart-canvas.ts:19-25). */
+const IMAGE_CONFIG = optional(
+  object({
+    pathName: str,
+    croppedPathName: optional(str),
+    crop: optional(object(CANVAS_POSITION)),
+    scale: num,
+    alt: str,
+  }),
+);
+
+const CANVAS_BOX: Record<string, Check> = {
+  imageConfig: IMAGE_CONFIG,
+  width: num,
+  height: num,
+};
+
+const INTERNAL_CTA = new Set(["DONE", "DISMISS", "LATER"]);
+const NAVIGATION_CTA = new Set(["PREVIOUS", "NEXT"]);
+
+/**
+ * `SmartCanvasCTASchema` (smart-canvas.ts:33-80). Button style, alignment
+ * and `displayAs` fall back, so any value passes; a launch CTA's `toolId`
+ * is a plain UUID, unlike a launcher's.
+ */
+const canvasCta: Check = (v, f) => {
+  if (!isRec(v)) {
+    return { field: f, reason: v === undefined ? "missing" : "not an object" };
+  }
+  const type = v.actionType;
+  if (typeof type === "string" && INTERNAL_CTA.has(type)) {
+    return fields(v, { id: uuid, label: nonBlank }, f);
+  }
+  if (typeof type === "string" && NAVIGATION_CTA.has(type)) {
+    return fields(v, { id: uuid }, f);
+  }
+  if (type !== "LAUNCH_CONTENT") {
+    return {
+      field: `${f}.actionType`,
+      reason:
+        type === undefined ? "missing" : "not a button action the player knows",
+    };
+  }
+  const base = fields(v, { id: uuid, label: nonBlank }, f);
+  if (base) return base;
+  const launch = v.type;
+  if (launch === "WORKFLOW_STEP") {
+    return fields(v, { toolId: uuid, stepId: uuid }, f);
+  }
+  if (typeof launch === "string" && CONTENT_LAUNCH.has(launch)) {
+    return fields(v, { toolId: uuid }, f);
+  }
+  if (launch === "CUSTOM_SCRIPT") return fields(v, { script: nonBlank }, f);
+  return {
+    field: `${f}.type`,
+    reason:
+      launch === undefined ? "missing" : "not content the player can launch",
+  };
+};
+
+/** `SmartCanvasColumnSchema` / `SmartCanvasRowSchema` (smart-canvas.ts:82-98). */
+const CANVAS_ROW = object({
+  columns: listOf(
+    object({
+      contentHTML: str,
+      ctas: object({ actions: listOf(canvasCta) }),
+      ...CANVAS_BOX,
+    }),
+  ),
+  ...CANVAS_BOX,
+});
+
+/** `SmartCanvasDescriptionSchema` (dap/announcement/announcement.schema.ts:22-27). */
+const CANVAS = object({
+  imageConfig: IMAGE_CONFIG,
+  rows: listOf(CANVAS_ROW),
+  ...CANVAS_POSITION,
+});
+
+const hhmm: Check = (v, f) =>
+  typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)
+    ? undefined
+    : { field: f, reason: v === undefined ? "missing" : "not HH:MM" };
+
+/** The schedule range (announcement.schema.ts:53-89); `withEnd` false is the start-only form. */
+function scheduleRange(v: unknown, f: string, withEnd: boolean) {
+  if (!isRec(v)) {
+    return { field: f, reason: v === undefined ? "missing" : "not an object" };
+  }
+  const timed = v.displayBetweenTimeEnabled;
+  if (typeof timed !== "boolean") {
+    return {
+      field: `${f}.displayBetweenTimeEnabled`,
+      reason: timed === undefined ? "missing" : "not true or false",
+    };
+  }
+  return fields(
+    v,
+    {
+      startDate: str,
+      ...(withEnd ? { endDate: str } : {}),
+      timeZone: str,
+      ...(timed ? { fromTime: hhmm, toTime: hhmm } : {}),
+    },
+    f,
+  );
+}
+
+const MONTH_OPTION: Record<string, Record<string, Check>> = {
+  DATE: { date: num },
+  WEEK: { day: num, week: num },
+  FIRST_VISIT: {},
+};
+
+const repeatOption =
+  (withMonth: boolean): Check =>
+  (v, f) => {
+    if (!isRec(v)) {
+      return {
+        field: f,
+        reason: v === undefined ? "missing" : "not an object",
+      };
+    }
+    const checks = MONTH_OPTION[v.type as string];
+    if (!checks) {
+      return {
+        field: `${f}.type`,
+        reason:
+          v.type === undefined
+            ? "missing"
+            : "not a repeat option the player knows",
+      };
+    }
+    return fields(
+      v,
+      withMonth && v.type !== "FIRST_VISIT"
+        ? { ...checks, month: num }
+        : checks,
+      f,
+    );
+  };
+
+const REPEAT_TYPE: Record<string, Record<string, Check>> = {
+  DAILY: {},
+  WEEKLY: { selectedWeekDays: listOf(num) },
+  MONTHLY: { selectedRepeatOption: repeatOption(false) },
+  YEARLY: { selectedRepeatOption: repeatOption(true) },
+};
+
+/**
+ * `AnnouncementRecurrenceConfigSchema` (announcement.schema.ts:91-198): a
+ * summary, then NONE, ONCE with a full range, or REPEAT whose range has an
+ * end date only when it ends on a date.
+ */
+const recurrenceConfig: Check = (v, f) => {
+  if (!isRec(v)) {
+    return { field: f, reason: v === undefined ? "missing" : "not an object" };
+  }
+  const summary = str(v.summary, `${f}.summary`);
+  if (summary) return summary;
+  if (v.type === "NONE") return undefined;
+  if (v.type === "ONCE") {
+    return scheduleRange(v.scheduleRange, `${f}.scheduleRange`, true);
+  }
+  if (v.type !== "REPEAT") {
+    return {
+      field: `${f}.type`,
+      reason: v.type === undefined ? "missing" : "not NONE, ONCE or REPEAT",
+    };
+  }
+  const props = v.repeatProperties;
+  const at = `${f}.repeatProperties`;
+  if (!isRec(props)) {
+    return {
+      field: at,
+      reason: props === undefined ? "missing" : "not an object",
+    };
+  }
+  const repeat = REPEAT_TYPE[props.repeatType as string];
+  if (!repeat) {
+    return {
+      field: `${at}.repeatType`,
+      reason:
+        props.repeatType === undefined
+          ? "missing"
+          : "not DAILY, WEEKLY, MONTHLY or YEARLY",
+    };
+  }
+  const shape = fields(props, { repeatFrequency: num, ...repeat }, at);
+  if (shape) return shape;
+  if (props.endType === "DATE") {
+    return scheduleRange(v.scheduleRange, `${f}.scheduleRange`, true);
+  }
+  if (props.endType === "OCCURRENCES") {
+    return (
+      num(props.occurrences, `${at}.occurrences`) ??
+      scheduleRange(v.scheduleRange, `${f}.scheduleRange`, false)
+    );
+  }
+  return {
+    field: `${at}.endType`,
+    reason: props.endType === undefined ? "missing" : "not DATE or OCCURRENCES",
+  };
+};
+
+/** `AnnouncementResponseSchema` (announcement.schema.ts:200-245); a bad button or schedule drops the announcement in every language. */
+function announcementItem(item: unknown): Fault | undefined {
+  return (
+    fields(item, {
+      id: uuid,
+      themeId: nullable(uuid),
+      name,
+      order: orderingRank,
+      segmentIds: uuids,
+      processIds: optional(uuids),
+      isAiRecommended: bool,
+      locales: listOf(
+        object({
+          contentHTML: optional(nullable(str)),
+          contentJSON: CANVAS,
+          locale: str,
+          ...AUDIT_PARTIAL,
+        }),
+      ),
+      tagIds: uuids,
+      versionNumber: nullable(num),
+      sourceId: uuid,
+      recurrenceConfig,
+      popupSourceId: optional(nullable(uuid)),
+      position: optional(nullable(object({ x: num, y: num }))),
+      publish: PUBLISH,
+      toolType: literal("ANNOUNCEMENT"),
+      applicationId: uuid,
+      checkoutVersionId: nullable(uuid),
+      checkoutVersionNumber: nullable(num),
+      baseVersionNumber: optional(nullable(num)),
+      ...AUDIT,
+    }) ??
+    visibilityPair(item as Rec) ??
+    autoTriggerTrio(item as Rec)
+  );
+}
+
+/** `commonSchemas.order` (dap/common.schema.ts:91): a number from 1 to 9999. */
+const order: Check = (v, f) =>
+  typeof v === "number" && v >= 1 && v <= 9999
+    ? undefined
+    : { field: f, reason: v === undefined ? "missing" : "outside 1 to 9999" };
+
+const nonEmptyListOf =
+  (check: Check): Check =>
+  (v, f) =>
+    listOf(check)(v, f) ??
+    ((v as unknown[]).length === 0 ? { field: f, reason: "empty" } : undefined);
+
+/** `ChecklistResponseSchema` (dap/checklist/checklist.schemas.ts:16-100); an item's `type` falls back to WORKFLOW. */
+function checklistItem(item: unknown): Fault | undefined {
+  return (
+    fields(item, {
+      id: uuid,
+      sourceId: uuid,
+      themeId: nullable(uuid),
+      locales: nonEmptyListOf(
+        object({ name, successMessage: str, locale: str, ...AUDIT_PARTIAL }),
+      ),
+      segmentIds: uuids,
+      items: nonEmptyListOf(
+        object({
+          targetId: uuid,
+          order,
+          id: optional(uuid),
+          ...AUDIT_PARTIAL,
+        }),
+      ),
+      order: nullable(order),
+      enableSuccessMessage: bool,
+      popupSourceId: optional(nullable(uuid)),
+      isAiRecommended: bool,
+      tagIds: uuids,
+      versionNumber: nullable(num),
+      publish: PUBLISH,
+      toolType: literal("CHECKLIST"),
+      applicationId: uuid,
+      checkoutVersionId: nullable(uuid),
+      checkoutVersionNumber: nullable(num),
+      baseVersionNumber: optional(nullable(num)),
+      ...AUDIT,
+    }) ??
+    visibilityPair(item as Rec) ??
+    autoTriggerTrio(item as Rec)
+  );
+}
+
+/** `KnowledgeContentResponseSchema` (dap/knowledge-content/knowledge-content.schema.ts:32-56,159-172); `type` falls back to URL. */
+function knowledgeContentItem(item: unknown): Fault | undefined {
+  return (
+    fields(item, {
+      id: uuid,
+      order: orderingRank,
+      themeId: nullable(uuid),
+      tagIds: uuids,
+      segmentIds: uuids,
+      locales: listOf(object({ name, locale: str, ...AUDIT_PARTIAL })),
+      versionNumber: nullable(num),
+      sourceId: uuid,
+      contentURL: str,
+      description: nullable(str),
+      hideFromWidget: optional(bool),
+      altText: nullable(str),
+      isAiRecommended: optional(bool),
+      publish: PUBLISH,
+      toolType: literal("KNOWLEDGE_CONTENT"),
+      applicationId: uuid,
+      checkoutVersionId: nullable(uuid),
+      checkoutVersionNumber: nullable(num),
+      baseVersionNumber: optional(nullable(num)),
+      ...AUDIT,
+    }) ?? visibilityPair(item as Rec)
+  );
+}
+
+/** `TagResponseSchema` (dap/tag/tag.schema.ts:6-13,26). */
+function tagItem(item: unknown): Fault | undefined {
+  return fields(item, {
+    id: uuid,
+    locales: listOf(object({ name, locale: str, ...AUDIT_PARTIAL })),
+    ...AUDIT,
+  });
+}
+
+const textRecord: Check = (v, f) => {
+  if (!isRec(v))
+    return { field: f, reason: v === undefined ? "missing" : "not an object" };
+  for (const [key, value] of Object.entries(v)) {
+    const found = str(value, `${f}.${key}`);
+    if (found) return found;
+  }
+  return undefined;
+};
+
+/** `LabelSchema` (dap/label/label.schema.ts:3-15). */
+function labelItem(item: unknown): Fault | undefined {
+  return fields(item, {
+    id: str,
+    name: textRecord,
+    locale: listOf(object({ code: str, name: str })),
+    priority: nullable(num),
+    workflows: listOf(str),
+    knowledgeContents: listOf(str),
+  });
+}
+
+const objectPresent: Check = (v, f) =>
+  isRec(v)
+    ? undefined
+    : { field: f, reason: v === undefined ? "missing" : "not an object" };
+
+/** `ThemeResponseSchema` (dap/theme/theme.schema.ts:224-255); the sections' inner fields are not mirrored. */
+function themeItem(item: unknown): Fault | undefined {
+  return fields(item, {
+    id: uuid,
+    name,
+    dialog: objectPresent,
+    workflow: objectPresent,
+    validation: objectPresent,
+    tooltip: objectPresent,
+    launcher: objectPresent,
+    widget: objectPresent,
+    palette: objectPresent,
+    typography: objectPresent,
+    button: objectPresent,
+    customCSS: nullable(str),
+    isSystem: optional(bool),
+    ...AUDIT,
+  });
+}
+
+/** `SmartCanvasTemplateResponseSchema` (dap/smart-canvas-template/smart-canvas-template.schema.ts:22-45; `ContentJSONSchema` common.schema.ts:45-51); `type` falls back. */
+function smartCanvasTemplateItem(item: unknown): Fault | undefined {
+  return fields(item, {
+    id: uuid,
+    name,
+    isSystem: bool,
+    contentHTML: str,
+    contentCSS: str,
+    contentJSON: object({
+      assets: listOf(objectPresent),
+      dataSources: listOf(objectPresent),
+      pages: listOf(objectPresent),
+      styles: listOf(objectPresent),
+      symbols: listOf(objectPresent),
+    }),
+    ...AUDIT,
+  });
+}
+
+/** `MostUsedContentSchema` (client/tool-items-schema/src/schemas/widget.schema.ts:15-18), parsed whole. */
+function mostUsedContentFile(json: unknown): Fault | undefined {
+  return fields(
+    json,
+    {
+      workflows: optional(listOf(str)),
+      knowledgeCenter: optional(listOf(str)),
+    },
+    "(file)",
+  );
+}
+
 /** Files parsed item by item: an item that fails is dropped, the rest are kept. */
 const PER_ITEM: Record<string, (item: unknown) => Fault | undefined> = {
   "workflow.json": workflowItem,
@@ -662,6 +1078,13 @@ const PER_ITEM: Record<string, (item: unknown) => Fault | undefined> = {
   "validation.json": validationItem,
   "validation-disable-element.json": disableGroupItem,
   "popup.json": popupItem,
+  "announcement.json": announcementItem,
+  "checklist.json": checklistItem,
+  "knowledge-content.json": knowledgeContentItem,
+  "tag.json": tagItem,
+  "labels.json": labelItem,
+  "theme.json": themeItem,
+  "smart-canvas-template.json": smartCanvasTemplateItem,
 };
 
 /** Files parsed whole: any fault and the player uses the empty default. */
@@ -669,6 +1092,7 @@ const WHOLE: Record<string, (json: unknown) => Fault | undefined> = {
   "app-urls.json": appUrlsFile,
   "app-data.json": appDataFile,
   "content-config.json": contentConfigFile,
+  "most-used-content.json": mostUsedContentFile,
 };
 
 export interface ItemDrop {

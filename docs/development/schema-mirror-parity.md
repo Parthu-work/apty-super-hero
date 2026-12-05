@@ -18,6 +18,7 @@ the check mirrors, at the pinned commits: apty-dap `3f3adba`, apty-assist
 | `content-config.json` is parsed whole | `contentConfigFile` | `cdn-api/src/types/content-config.ts` (`ContentConfigSchema`) |
 | A `{status: 404}` body is "not published", not a fault | the loader's `isNotFoundBody` | `axios-client.ts:45-54` |
 | `tooltip.json`, `launcher.json`, `validation.json`, `validation-disable-element.json` and `popup.json` are parsed item by item (Phase 2) | `mirror5x` per-item files | `shared/cdn-api/src/application-environment-files.ts:174-179,187,194,198`; `cdn-reader-api.ts:48-56` |
+| `announcement.json`, `checklist.json`, `knowledge-content.json`, `tag.json`, `labels.json`, `theme.json` and `smart-canvas-template.json` are parsed item by item; `most-used-content.json` whole (Phase 3) | `mirror5x` per-item / whole files | `shared/cdn-api/src/application-environment-files.ts:165-201` |
 
 ## 5.x causes
 
@@ -58,6 +59,17 @@ the check mirrors, at the pinned commits: apty-dap `3f3adba`, apty-assist
 | A validation's inline disable group with no elements, a blank name, or an element without its UUID | `DISABLE_GROUP` | `dap/validation-disable-element/validation-disable-element.schema.ts:7-13`; `validation.schema.ts:195` |
 | A `validation-disable-element.json` group without its UUID or audit fields | `disableGroupItem` | `validation-disable-element.schema.ts:17-19` |
 | A popup without a definition, translations, `isTemplate` or a valid name | `popupItem` | `dap/popup/popup.schema.ts:18-23,46-58` |
+| An announcement button the player cannot read: a blank `label`, a non-UUID `id`, an unknown `actionType`, a launch button without a UUID `toolId` (and `stepId` for a step), a blank custom script; style, alignment and `displayAs` fall back | `canvasCta` | `shared/core/src/types/smart-canvas.ts:33-80` |
+| An announcement canvas row, column or image without its numbers, or `contentHTML` that is not text | `CANVAS`, `CANVAS_ROW`, `IMAGE_CONFIG` | `smart-canvas.ts:12-31,82-98`; `dap/announcement/announcement.schema.ts:22-27,42-48` |
+| An announcement `recurrenceConfig` without `summary`; ONCE without a full range; REPEAT whose range lacks the end date it ends on, with a bad `HH:MM` time, or a repeat option missing its day, week or month | `recurrenceConfig` | `announcement.schema.ts:53-198` |
+| An announcement name blank or over 255, `order` outside 1–9999, or a non-UUID `popupSourceId` / `themeId` | `announcementItem` | `announcement.schema.ts:200-225,230-245` |
+| A checklist with no tasks or no locale, a blank name, a task whose `targetId` is not a UUID or whose `order` is outside 1–9999; an unknown task `type` passes (falls back to WORKFLOW) | `checklistItem` | `dap/checklist/checklist.schemas.ts:16-58,86-100`; `dap/common.schema.ts:88-91` |
+| A knowledge content with a blank name, a non-boolean `hideFromWidget` (absent passes: it defaults to true, K5-01) or no `contentURL` text; an unknown `type` passes (falls back to URL) | `knowledgeContentItem` | `dap/knowledge-content/knowledge-content.schema.ts:32-56,159-172`; `shared/core/src/types/knowledge-content.ts:10` |
+| A tag with a blank name | `tagItem` | `dap/tag/tag.schema.ts:6-13,26` |
+| A label whose names are not text, or whose lists are not lists of text | `labelItem` | `dap/label/label.schema.ts:3-15` |
+| A theme without a section object, a name, or `customCSS` as text or null (`mode` and `platform` fall back) | `themeItem` | `dap/theme/theme.schema.ts:224-255` |
+| A smart-canvas template without its HTML, CSS or `contentJSON` lists | `smartCanvasTemplateItem` | `dap/smart-canvas-template/smart-canvas-template.schema.ts:22-45`; `dap/common.schema.ts:45-51` |
+| `most-used-content.json` with a non-text ID: the player uses `{}` | `mostUsedContentFile` | `client/tool-items-schema/src/schemas/widget.schema.ts:15-18` |
 | Values that fall back and never drop an item: tooltip `type` (ICON), launcher `type` (ICON), `toolPosition` (RIGHT), element `identificationType` (ELEMENT_PICKER), publish `status`, validation `displayMode` / `messageTrigger` | not checked | `tooltip.schema.ts:33`; `shared/core/src/types/launcher.ts:72`; `dap/common.schema.ts:29`; `shared/core/src/types/element.ts:21-23`; `shared/core/src/types/publish.ts:9`; `shared/core/src/types/validation.ts:18,26` |
 | Launcher and validation names take any text on read (the 255 cap is for writes) | `str` | `launcher.schema.ts:144-145`; `validation.schema.ts:179-180` |
 
@@ -75,6 +87,10 @@ the reducers as it is (4.x `player3.0/src/api/http.ts:249-285`).
 | A tooltip with an empty `hoverMessage` never shows its indicator | `tooltipsFile` | `tooltips/tooltips.component.tsx:149-152` |
 | A non-list `validation.json` throws in the load saga: no validation runs | `validationsFile` | `tools-ui/validations/validations.effects.ts:307-314` |
 | A launcher `checkLocaleId` fails: no hoverMessage; with the SE's locale, a text message whose `localeId` differs or an object without that key (no fallback, L4-04) | `launchersFile` | `player3.0/src/shared/helpers/publishing.helpers.ts:75-85`; `tools-ui/launchers/launchers.selectors.ts:49-54` |
+| A non-list `announcement.json` throws in the sort: no announcement loads | `announcementsFile` | `tools-ui/announcements/announcements.effects.ts:549-563`; `shared/helpers/array.helpers.ts:77-81` |
+| An announcement with no `properties`, or (with the SE's locale) neither `properties[locale]` nor `properties[1]`: the player throws when it shows it (A4-15) | `announcementsFile` | `shared/helpers/publishing.helpers.ts:102-105`; `app/i18n/i18n.effects.ts:94`; `announcements/announcements.tsx:501-503` |
+| An onboarding task with no items, or (with the SE's locale) no `name[locale]` (any non-empty value counts) | `onboardingFile` | `player-ui/body/content/onboarding/onboarding.selector.ts:30,39` |
+| A knowledge content with no `locales[locale]` (with the SE's locale; no fallback) | `knowledgeContentFile` | `tool-list/tool-list.selectors.ts:73-85` |
 
 ## Not mirrored (partial), and why
 
@@ -82,7 +98,9 @@ the reducers as it is (4.x `player3.0/src/api/http.ts:249-285`).
   CTAs and screenshot, `app-data.json`'s `config`, a rule's `definition`
   (WP5 mirrors the rule grammar), `widgetDisplayConfig`. A fault there is
   not named; the player may still drop the item.
-- Announcement, checklist and knowledge files: Phase 3.
+- Inside the Phase 3 files: a theme's sections and a template's `contentJSON` entries (only their presence is checked), an announcement's `contentHTML` (any text). The user file is mirrored at its top level only. A fault there is not named.
+- 5.x `baseline-journey.json` and its step files: analytics only (C-23), nothing shown.
+- 4.x `onboarding.json` and `knowledge-content.json` as a non-list: what the selectors do with it is NOT VERIFIED, so only per-item faults are mirrored. `activities.json`, `themes.json`, `custom-css.css` and `tags.json` stop nothing in a list.
 - Inside the Phase 2 files: an element's desktop and mobile descriptors,
   a popup's `definition` block tree and `translations` (only their
   presence is checked). A fault there is not named.

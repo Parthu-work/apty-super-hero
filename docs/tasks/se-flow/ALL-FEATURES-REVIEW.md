@@ -39,6 +39,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | FINISH-ALL start | `024eafd` | `FINISH-ALL.md` (the prompt, verbatim) and its index line |
 | Step 0 D-01 | the commit after the start | The 4.x segment-js rows say what `window.var.js` does: a CSP block, a function or a plain value give the segments `{}` (keys and Custom user IDs read nothing); D-01 is a possible reason only where no reply comes (no `window.var.js`, or a non-cloneable result with the inline copy present, inferred) |
 | P3 inventory | `0ee5ec5` + the next commit (uncited files, 4 more conditions) | Phase 3 condition list: 59 new conditions (5.x 31, 4.x 28) with hashed citations at the pins, 27 reused, under `phases["3"]`; A5-08, C-22 and K5-11 corrected (step 1) |
+| P3 C-19 inferred | `ee0e9be` | C-19 on the inferred list (its popup-blocked row is a candidate); `inferred.test.ts` failed at `5b7eb14`, the docs-only push having skipped preflight |
+| P3 schema mirrors | the commit after `ee0e9be` | Why the player drops an announcement (a button, the schedule), checklist, knowledge content, tag, label, theme or template (5.x, read schemas), and the 4.x announcement crash (A4-15), onboarding task and knowledge content without the locale (step 2) |
 
 ## 2. Test output
 
@@ -926,6 +928,30 @@ Decide something, but not whether an item is shown, or already covered:
 | 4.x `group-content.component.tsx`, `group-content-row.component.tsx`, `group-content-tags-renderer.component.tsx` | 131-265; 44-104; 20-31 | Most-used, favourites, tag groups | K4-08, D-29, D-30 |
 | 4.x `announcement-cta.effects.ts`, `actions/cta/cta-actions.component.tsx`, `actions/legacy/legacy-actions.component.tsx` | 76-161; 20-52; 23-44 | After every CTA is visited, or Hide, the announcement is removed and stored | A4-05 |
 
+### Phase 3 step 2: the schema mirrors
+
+5.x (`v5.ts`), mirrored from the read schemas at `3f3adba`, item by
+item: `announcement.json` (the canvas rows, columns, images and buttons;
+the recurrence union with its summary, ranges and repeat options),
+`checklist.json`, `knowledge-content.json`, `tag.json`, `labels.json`,
+`theme.json` and `smart-canvas-template.json` (sections and template
+lists by presence only); `most-used-content.json` whole. Values that fall
+back are let through: button style, alignment and `displayAs`, checklist
+task `type`, knowledge-content `type`, theme `mode`. 4.x (`v4.ts`): a
+non-list `announcement.json` (the sort throws), A4-15 (no
+`properties[locale]` or `[1]`), O4-01 / O4-02, K4-03. 4.x name checks use
+the player's truthiness, so a name of one space counts, as it does
+there. Parity rows in `schema-mirror-parity.md`.
+
+Fail-then-pass: with `v5.ts` at HEAD the seven new 5.x tests fail
+(57 run, 7 failed), with it 57/57; with `v4.ts` at HEAD the three new
+4.x tests fail, with it 60/60. agent-core 1145/1145 (after `ee0e9be`),
+browser-runtime 3197/3197 on the rebuilt packages.
+
+Found on the way: the step 1 push skipped preflight (docs only), and
+`inferred.test.ts` then failed: the manifest marks C-19 inferred, the
+candidate list did not hold it. Fixed in its own commit (`ee0e9be`).
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -972,7 +998,7 @@ PHASE-1-COMPLETION §5) stand.
 | `browser-runtime` `load-4x.test.ts` ("D-01 / SCR-13: confirmed once segment-js.js is read and the page CSP blocks it") | **Migrated (owner D-01):** the row is "?" and not an issue (was ✗ and an issue); added: its reason names no `window.var.js` as the D-01 reason. The empty-file case is unchanged |
 | `agent-core` `scripts.test.ts` ("marks only the inferred part…") | **Migrated (owner D-01):** the 4.x segment DOM summary names the inline copy (was "likely cannot be sent"); the function summary adds the empty keys. Added: a plain value is `{}` and not inferred; a Promise and `await` name the inline copy |
 | `tooling/e2e/segment-js-freeze.e2e.test.mjs` ("confirms the freeze from the CSP…") | **Migrated (owner D-01):** the case shows "segment-js.js does not hold the widget back: the page's CSP blocks …, the player gets an empty object" (was "it never will"); added: no "never will" text. The read-never-run, SCR-12, no-script-text and no-model-request assertions are unchanged |
-
+| `packages/agent-core/src/apty/schema-mirror/index.test.ts` ("mirrors no file it has no rule for") | **Moved, same intent:** `announcement.json` is now mirrored (P3 step 2), so the "no rule" case uses `baseline-journey.json`, which stays unmirrored (analytics only, C-23); as Phase 2 moved it from `tooltip.json` |
 
 ## 7. Partial, and why
 
@@ -1036,19 +1062,24 @@ reported there as drops, and get their rule IDs with the check groups.
 
 **Done:** Phase 2 (complete, `6793fde`). FINISH-ALL: start `024eafd`;
 Step 0 D-01 `bc0f764`; Phase 3 step 1, the inventory (`0ee5ec5`,
-`ba1315b`): 63 new conditions under `phases["3"]` (90 listed), audit
-`--pinned --phase 1,2,3` passes (331 conditions).
+`ba1315b`); C-19 inferred (`ee0e9be`); step 2, the schema mirrors (the
+commit after `ee0e9be`).
 
 **Owner items, unchanged:** the MCP `offscreen` permission (ask once in
 Phase 4), W5-51 once a release contains `bc82576a`; 5.x smoke not run.
 
-**Exact next step:** Phase 3, step 2: schema mirrors in
-`packages/agent-core/src/apty/schema-mirror/v5.ts` for
-`announcement.json` (`announcement.schema.ts:200-245@3f3adba`),
-`checklist.json` (`checklist.schemas.ts:16-100`), `knowledge-content.json`
-(`knowledge-content.schema.ts:32-56,159-172`), `tag.json`, `labels.json`,
-`most-used-content.json`, `theme.json`, `smart-canvas-template.json`; 4.x
-in `v4.ts` for the announcement `properties` crash (A4-15) and the
-onboarding / custom-content shapes. Parity rows in
-`docs/development/schema-mirror-parity.md`; tests in
-`schema-mirror/index.test.ts`, fail-then-pass.
+**Owner addition (2026-12-05), for steps 3–6:** the 23 reused
+`phases["3"]` conditions (C-1…C-5, C-8, C-9, W5-72 / C5-02 / C5-03,
+P5-01, W5-07 / G5-12, W5-19, K5-07, D-14, D-16, D-28…D-32, D-38, D-39,
+D-41, G4-04, C-3 / C-12) must be run by a Phase 3 symptom (a new Phase 3
+row with its own ID where the old wording is about a workflow);
+`check-apty-coverage.mjs` must fail a `phases["3"]` condition whose rule
+no Phase 3 symptom's groups reach (fail-then-pass on a synthetic
+manifest; run at Checkpoint 3 with `--phase 1,2,3`); each gets an E2E
+case or a line naming the covering case.
+
+**Exact next step:** Phase 3, step 3: the check groups, one commit each
+(AN5, CL5, KC5, LO5, popup rows, UH5 save/remind/favourites; AN4, ON4,
+KC4, LO4, AC4, plus D-29/D-30/D-31 for S-KC and S-LIST), each with a
+`FAMILY_LAYER` entry, en and zh copy, card links; wire the reused
+conditions per the owner addition.

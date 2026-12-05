@@ -156,6 +156,78 @@ function launchersFile(
   });
 }
 
+/**
+ * `announcement.json`: a non-list payload throws in the sort, so no
+ * announcement loads (`announcements.effects.ts:549-563`,
+ * `array.helpers.ts:77-81`). With publishing the text is
+ * `properties[locale] || properties[1]` (`publishing.helpers.ts:102-105`,
+ * `i18n.effects.ts:94`); neither throws when it renders
+ * (`announcements.tsx:501-503`, A4-15). Without the locale only missing
+ * properties are decided.
+ */
+function announcementsFile(
+  json: unknown,
+  locale: string | undefined,
+): MirrorOutcome {
+  return perItem(json, (item) => {
+    const properties = isRec(item) ? item.properties : undefined;
+    if (!isRec(properties)) {
+      return {
+        field: "properties",
+        reason: "missing, so the player throws when it shows the announcement",
+      };
+    }
+    if (locale === undefined || properties[locale] || properties["1"]) {
+      return undefined;
+    }
+    return {
+      field: `properties.${locale}`,
+      reason:
+        "missing, and so is locale 1, so the player throws when it shows the announcement",
+    };
+  });
+}
+
+/**
+ * `onboarding.json`: a task with no items never shows; with publishing it
+ * needs `name[locale]` (`onboarding.selector.ts:30,39`, O4-01 / O4-02).
+ */
+function onboardingFile(
+  json: unknown,
+  locale: string | undefined,
+): MirrorOutcome {
+  return perItem(json, (task) => {
+    if (!isRec(task) || !Array.isArray(task.items) || task.items.length === 0) {
+      return { field: "items", reason: "none, so the task never shows" };
+    }
+    if (locale === undefined || (isRec(task.name) && task.name[locale])) {
+      return undefined;
+    }
+    return {
+      field: `name.${locale}`,
+      reason: "missing, so the task never shows in this locale",
+    };
+  });
+}
+
+/** `knowledge-content.json`: with publishing an item needs `locales[locale]`, with no fallback (`tool-list.selectors.ts:73-85`, K4-03). */
+function knowledgeContentFile(
+  json: unknown,
+  locale: string | undefined,
+): MirrorOutcome {
+  return perItem(json, (item) => {
+    if (locale === undefined) return undefined;
+    const locales = isRec(item) ? item.locales : undefined;
+    return isRec(locales) && locales[locale]
+      ? undefined
+      : {
+          field: `locales.${locale}`,
+          reason:
+            "missing, and knowledge content has no fallback, so it is not listed",
+        };
+  });
+}
+
 const STEP_FILE = /^flow-[^/]+\.json$/;
 
 /** What the 4.x player keeps of `file`, or undefined for a file not mirrored. */
@@ -169,6 +241,10 @@ export function mirror4x(
   if (file === "tooltip.json") return tooltipsFile(json);
   if (file === "launcher.json") return launchersFile(json, locale);
   if (file === "validation.json") return validationsFile(json);
+  if (file === "announcement.json") return announcementsFile(json, locale);
+  if (file === "onboarding.json") return onboardingFile(json, locale);
+  if (file === "knowledge-content.json")
+    return knowledgeContentFile(json, locale);
   if (STEP_FILE.test(file)) return stepsFile(json);
   return undefined;
 }

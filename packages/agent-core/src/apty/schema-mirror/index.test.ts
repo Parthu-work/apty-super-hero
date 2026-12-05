@@ -387,7 +387,7 @@ describe("the other 5.x files", () => {
   });
 
   it("mirrors no file it has no rule for", () => {
-    expect(mirrorFile("5.x", "announcement.json", [])).toBeUndefined();
+    expect(mirrorFile("5.x", "baseline-journey.json", [])).toBeUndefined();
   });
 });
 
@@ -676,7 +676,412 @@ describe("the 5.x Phase 2 mirrors: tooltip, launcher, validation, disable group,
   });
 });
 
+const PUBLISHED = {
+  publish: [{ environmentId: U(30), status: "PUBLISHED" }],
+  applicationId: U(31),
+  versionNumber: 1,
+  checkoutVersionId: null,
+  checkoutVersionNumber: null,
+  visibilityRuleId: null,
+  visibilityRuleAction: null,
+};
+const NO_AUTO_TRIGGER = {
+  autoTriggerRuleId: null,
+  autoTriggerFrequency: null,
+  autoTriggerDelay: null,
+};
+
+const canvas = (actions: unknown[] = []) => ({
+  x: 0,
+  y: 0,
+  width: 400,
+  height: 300,
+  rows: [
+    {
+      width: 400,
+      height: 300,
+      columns: [
+        {
+          width: 400,
+          height: 300,
+          contentHTML: "<p>New dashboard</p>",
+          ctas: { buttonAlignment: "RIGHT", actions },
+        },
+      ],
+    },
+  ],
+});
+
+const announcement = (extra: Record<string, unknown> = {}) => ({
+  id: U(60),
+  sourceId: U(61),
+  themeId: null,
+  name: "Release notes",
+  order: 1,
+  segmentIds: [],
+  tagIds: [],
+  isAiRecommended: false,
+  locales: [{ locale: "en", contentJSON: canvas() }],
+  recurrenceConfig: { type: "NONE", summary: "Once" },
+  toolType: "ANNOUNCEMENT",
+  ...PUBLISHED,
+  ...NO_AUTO_TRIGGER,
+  ...AUDIT,
+  ...extra,
+});
+
+const checklist = (extra: Record<string, unknown> = {}) => ({
+  id: U(70),
+  sourceId: U(71),
+  themeId: null,
+  locales: [{ locale: "en", name: "Getting started", successMessage: "" }],
+  segmentIds: [],
+  items: [{ targetId: U(1), type: "WORKFLOW", order: 1 }],
+  order: null,
+  enableSuccessMessage: false,
+  isAiRecommended: false,
+  tagIds: [],
+  toolType: "CHECKLIST",
+  ...PUBLISHED,
+  ...NO_AUTO_TRIGGER,
+  ...AUDIT,
+  ...extra,
+});
+
+const knowledgeContent = (extra: Record<string, unknown> = {}) => ({
+  id: U(80),
+  sourceId: U(81),
+  type: "URL",
+  order: 1,
+  themeId: null,
+  tagIds: [],
+  segmentIds: [],
+  locales: [{ locale: "en", name: "Pricing guide" }],
+  contentURL: "https://docs.example.com/pricing",
+  description: null,
+  altText: null,
+  toolType: "KNOWLEDGE_CONTENT",
+  ...PUBLISHED,
+  ...AUDIT,
+  ...extra,
+});
+
+const recurrence = (recurrenceConfig: unknown) =>
+  dropIn("announcement.json", announcement({ recurrenceConfig }));
+
+describe("the 5.x Phase 3 mirrors: announcement, checklist, knowledge content, tags, labels, themes, templates", () => {
+  it("keeps valid items of each file", () => {
+    expect(mirrorFile("5.x", "announcement.json", [announcement()])).toEqual({
+      dropped: [],
+    });
+    expect(mirrorFile("5.x", "checklist.json", [checklist()])).toEqual({
+      dropped: [],
+    });
+    expect(
+      mirrorFile("5.x", "knowledge-content.json", [knowledgeContent()]),
+    ).toEqual({ dropped: [] });
+  });
+
+  it("drops an announcement with a blank button label or a launch button without its target, in every language", () => {
+    const button = (extra: Record<string, unknown>) =>
+      dropIn(
+        "announcement.json",
+        announcement({
+          locales: [
+            {
+              locale: "en",
+              contentJSON: canvas([
+                { id: U(62), actionType: "DONE", label: "Got it", ...extra },
+              ]),
+            },
+          ],
+        }),
+      );
+    expect(button({})).toBeUndefined();
+    expect(button({ label: "  " })).toMatchObject({
+      field: "locales.0.contentJSON.rows.0.columns.0.ctas.actions.0.label",
+      reason: "blank",
+    });
+    expect(
+      button({ actionType: "LAUNCH_CONTENT", type: "URL", toolId: "" }),
+    ).toMatchObject({ reason: "not a UUID" });
+    expect(
+      button({
+        actionType: "LAUNCH_CONTENT",
+        type: "WORKFLOW_STEP",
+        toolId: U(1),
+      }),
+    ).toMatchObject({ field: expect.stringMatching(/stepId$/) });
+    expect(button({ actionType: "SNOOZE" })).toMatchObject({
+      reason: "not a button action the player knows",
+    });
+    expect(button({ buttonStyle: "NEON" })).toBeUndefined();
+  });
+
+  it("drops an announcement whose schedule the player cannot read, and keeps each valid form", () => {
+    const range = {
+      displayBetweenTimeEnabled: false,
+      startDate: "2026-12-01",
+      timeZone: "UTC",
+    };
+    expect(recurrence({ type: "NONE" })).toMatchObject({
+      field: "recurrenceConfig.summary",
+      reason: "missing",
+    });
+    expect(
+      recurrence({
+        type: "ONCE",
+        summary: "s",
+        scheduleRange: { ...range, endDate: "2026-12-31" },
+      }),
+    ).toBeUndefined();
+    expect(
+      recurrence({ type: "ONCE", summary: "s", scheduleRange: range }),
+    ).toMatchObject({ field: "recurrenceConfig.scheduleRange.endDate" });
+    expect(
+      recurrence({
+        type: "ONCE",
+        summary: "s",
+        scheduleRange: {
+          ...range,
+          endDate: "2026-12-31",
+          displayBetweenTimeEnabled: true,
+          fromTime: "9:00",
+          toTime: "17:00",
+        },
+      }),
+    ).toMatchObject({
+      field: "recurrenceConfig.scheduleRange.fromTime",
+      reason: "not HH:MM",
+    });
+    const repeat = (props: Record<string, unknown>, scheduleRange: unknown) =>
+      recurrence({
+        type: "REPEAT",
+        summary: "s",
+        scheduleRange,
+        repeatProperties: { repeatType: "DAILY", repeatFrequency: 1, ...props },
+      });
+    expect(
+      repeat({ endType: "OCCURRENCES", occurrences: 3 }, range),
+    ).toBeUndefined();
+    expect(repeat({ endType: "DATE" }, range)).toMatchObject({
+      field: "recurrenceConfig.scheduleRange.endDate",
+    });
+    expect(
+      repeat(
+        {
+          repeatType: "MONTHLY",
+          endType: "OCCURRENCES",
+          occurrences: 2,
+          selectedRepeatOption: { type: "WEEK", day: 1 },
+        },
+        range,
+      ),
+    ).toMatchObject({
+      field: "recurrenceConfig.repeatProperties.selectedRepeatOption.week",
+    });
+    expect(
+      repeat(
+        {
+          repeatType: "YEARLY",
+          endType: "OCCURRENCES",
+          occurrences: 2,
+          selectedRepeatOption: { type: "DATE", date: 4 },
+        },
+        range,
+      ),
+    ).toMatchObject({
+      field: "recurrenceConfig.repeatProperties.selectedRepeatOption.month",
+    });
+    expect(recurrence({ type: "WEEKLY", summary: "s" })).toMatchObject({
+      reason: "not NONE, ONCE or REPEAT",
+    });
+  });
+
+  it("drops a checklist with no tasks, no locale or a blank name; lets an unknown task type pass", () => {
+    expect(dropIn("checklist.json", checklist({ items: [] }))).toMatchObject({
+      field: "items",
+      reason: "empty",
+    });
+    expect(dropIn("checklist.json", checklist({ locales: [] }))).toMatchObject({
+      field: "locales",
+      reason: "empty",
+    });
+    expect(
+      dropIn(
+        "checklist.json",
+        checklist({
+          locales: [{ locale: "en", name: " ", successMessage: "" }],
+        }),
+      ),
+    ).toMatchObject({ field: "locales.0.name", reason: "blank" });
+    expect(
+      dropIn(
+        "checklist.json",
+        checklist({ items: [{ targetId: U(1), type: "SURVEY", order: 1 }] }),
+      ),
+    ).toBeUndefined();
+    expect(
+      dropIn(
+        "checklist.json",
+        checklist({ items: [{ targetId: U(1), order: 0 }] }),
+      ),
+    ).toMatchObject({ field: "items.0.order", reason: "outside 1 to 9999" });
+  });
+
+  it("K5-01: keeps knowledge content without hideFromWidget (it defaults to hidden) and drops one with a blank name", () => {
+    expect(
+      dropIn("knowledge-content.json", knowledgeContent()),
+    ).toBeUndefined();
+    expect(
+      dropIn(
+        "knowledge-content.json",
+        knowledgeContent({ hideFromWidget: "no" }),
+      ),
+    ).toMatchObject({ field: "hideFromWidget" });
+    expect(
+      dropIn(
+        "knowledge-content.json",
+        knowledgeContent({ locales: [{ locale: "en", name: "" }] }),
+      ),
+    ).toMatchObject({ field: "locales.0.name", reason: "blank" });
+    expect(
+      dropIn("knowledge-content.json", knowledgeContent({ type: "PODCAST" })),
+    ).toBeUndefined();
+    expect(
+      dropIn("knowledge-content.json", knowledgeContent({ id: "kc-1" })),
+    ).toMatchObject({ field: "id", reason: "not a UUID" });
+  });
+
+  it("drops a tag with a blank name, a label whose name is not text, a theme without a section, a template without content", () => {
+    expect(
+      dropIn("tag.json", {
+        id: U(90),
+        locales: [{ locale: "en", name: "" }],
+        ...AUDIT,
+      }),
+    ).toMatchObject({ field: "locales.0.name", reason: "blank" });
+    const label = {
+      id: "l1",
+      name: { en: "Sales" },
+      locale: [{ code: "en", name: "English" }],
+      priority: null,
+      workflows: [],
+      knowledgeContents: [],
+    };
+    expect(dropIn("labels.json", label)).toBeUndefined();
+    expect(dropIn("labels.json", { ...label, name: { en: 3 } })).toMatchObject({
+      field: "name.en",
+      reason: "not text",
+    });
+    const sections = Object.fromEntries(
+      [
+        "dialog",
+        "workflow",
+        "validation",
+        "tooltip",
+        "launcher",
+        "widget",
+        "palette",
+        "typography",
+        "button",
+      ].map((k) => [k, {}]),
+    );
+    const theme = {
+      id: U(91),
+      name: "Brand",
+      mode: "LIGHT",
+      ...sections,
+      customCSS: null,
+      ...AUDIT,
+    };
+    expect(dropIn("theme.json", theme)).toBeUndefined();
+    expect(dropIn("theme.json", { ...theme, widget: undefined })).toMatchObject(
+      {
+        field: "widget",
+        reason: "missing",
+      },
+    );
+    const contentJSON = {
+      assets: [],
+      dataSources: [],
+      pages: [],
+      styles: [],
+      symbols: [],
+    };
+    const template = {
+      id: U(92),
+      name: "Card",
+      type: "ANNOUNCEMENT",
+      isSystem: false,
+      contentHTML: "",
+      contentCSS: "",
+      contentJSON,
+      ...AUDIT,
+    };
+    expect(dropIn("smart-canvas-template.json", template)).toBeUndefined();
+    expect(
+      dropIn("smart-canvas-template.json", {
+        ...template,
+        contentJSON: { ...contentJSON, pages: undefined },
+      }),
+    ).toMatchObject({ field: "contentJSON.pages", reason: "missing" });
+  });
+
+  it("reads most-used-content.json whole: a non-text ID and the player uses {}", () => {
+    expect(
+      mirrorFile("5.x", "most-used-content.json", { workflows: [U(1)] }),
+    ).toEqual({ dropped: [] });
+    expect(
+      mirrorFile("5.x", "most-used-content.json", { knowledgeCenter: [1] })
+        ?.wholeFileRejected,
+    ).toEqual({ field: "(file).knowledgeCenter.0", reason: "not text" });
+  });
+});
+
 describe("the 4.x mirror: only the faults that change what the player does", () => {
+  it("A4-15: drops an announcement with no text for the locale or locale 1, and rejects a non-list file", () => {
+    const ann = (properties: unknown) => ({ id: 5, name: "News", properties });
+    const at = (properties: unknown, locale?: string) =>
+      mirrorFile("4.x", "announcement.json", [ann(properties)], { locale })
+        ?.dropped[0];
+    expect(at({ "1": { content: "Hi" } }, "3")).toBeUndefined();
+    expect(at({ "3": { content: "Salut" } }, "3")).toBeUndefined();
+    expect(at({ "2": { content: "Hola" } }, "3")).toMatchObject({
+      id: "5",
+      field: "properties.3",
+    });
+    expect(at({ "2": { content: "Hola" } })).toBeUndefined();
+    expect(at(undefined)).toMatchObject({ field: "properties" });
+    expect(
+      mirrorFile("4.x", "announcement.json", { id: 5 })?.wholeFileRejected,
+    ).toEqual({ field: "(file)", reason: "not a list" });
+  });
+
+  it("O4-01 / O4-02: drops an onboarding task with no items, or no name in the locale", () => {
+    const task = (extra: Record<string, unknown>) => ({
+      id: 9,
+      name: { "1": "Day one" },
+      items: [{ id: 1, type: "WorkFlow" }],
+      ...extra,
+    });
+    const at = (t: unknown, locale?: string) =>
+      mirrorFile("4.x", "onboarding.json", [t], { locale })?.dropped[0];
+    expect(at(task({}), "1")).toBeUndefined();
+    expect(at(task({ items: [] }))).toMatchObject({ field: "items" });
+    expect(at(task({}), "3")).toMatchObject({ field: "name.3" });
+    expect(at(task({ name: { "3": " " } }), "3")).toBeUndefined();
+  });
+
+  it("K4-03: drops knowledge content with no row for the locale, deciding nothing without one", () => {
+    const kc = { id: 4, locales: { "1": { message: "Guide" } } };
+    const at = (locale?: string) =>
+      mirrorFile("4.x", "knowledge-content.json", [kc], { locale })?.dropped;
+    expect(at("1")).toEqual([]);
+    expect(at("3")?.[0]).toMatchObject({ field: "locales.3" });
+    expect(at()).toEqual([]);
+  });
+
   it("hides a flow with no name in the SE's locale", () => {
     const flows = [
       { id: 7, name: { "1": "Create a lead" } },
