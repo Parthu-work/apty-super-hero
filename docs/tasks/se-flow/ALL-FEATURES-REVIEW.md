@@ -81,6 +81,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P4 step 1: knip | the commit after the redaction tests | `knip --strict` passes: three exports nothing reaches lose `export`; exports only tests import are tagged `@internal` |
 | P4 step 5: drift guard | the commit after knip | `watch` in the coverage manifest: nine development-only Apty commits; a release branch holding a "change" commit (W5-51, A5-06) fails `audit:apty-coverage` / `audit:apty-drift`. D-10 wording confirmed; the `offscreen` trade-off written |
 | P4 step 7: docs | the commit after the drift guard | The SE guide (what to type per symptom, ✓ ✗ ?, possible causes, IDs, user ID, Re-check, Ask AI anyway); `release.md`; STATUS (Phases 2 to 4, two stale K26 rows); PRIVACY (the user file's path holds the user's ID; what a case reads on the page; Ask Dapty for every case but the widget check); SECURITY (the user file, bounded page reads); ORG_POLICY (Ask Dapty scope) |
+| P4 step 3: budgets | the commit after the docs | Each SE-flow case measures requests, bytes, the largest file, the most at once and the times to the intake, first row and result. `assertCleanCase` asserts §3.2 (40 requests, 6 at once, 5 MB / 25 MB) and loose time bounds; `report:se-flow-budgets` prints the table from a run with `SE_FLOW_BUDGETS` |
 
 ## 2. Test output
 
@@ -1890,6 +1891,61 @@ first). `audit:apty-coverage` now: `✓ 331 conditions; every hashed range
 matches the checkouts; 329/331 have ruleIds; 90 files read that decide
 nothing`, and no `unmapped:` line. **No unexamined file remains.**
 
+### Phase 4 step 3: the budgets
+
+`se-flow-kit.mjs` now measures every case `runCase` drives:
+
+- the requests;
+- the body bytes each one carried;
+- the largest file;
+- the most requests held open at once;
+- the time from the message being sent to the intake (when one showed),
+  the first row and the result, on the panel's clock.
+
+`assertCleanCase` asserts IMPLEMENTATION-PROMPT §3.2 on each case:
+
+- at most 40 requests and 6 at once;
+- 5 MB per file and 25 MB per case;
+- loose time bounds: the first row within 20 s and the result within 45 s.
+
+§3.2 sets no time target, so the time bounds only catch a hang. With
+`SE_FLOW_BUDGETS=<file>`, each case appends a JSON line, and
+`npm run report:se-flow-budgets -- <file>` prints the table. It exits 1
+when a case is over a request, byte or concurrency limit. A mutation
+check (a limit of 1 request) failed the first case; the script's own
+tests failed with `>=` for `>`.
+
+The run of all six SE-flow files (every symptom × version, 109 tests, 105
+cases measured), per suite:
+
+| Version | Suite | Cases | Requests | Most KB | Largest file KB | Most at once | Slowest first row ms | Slowest result ms |
+| --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 4.x | se-flow-4x | 25 | 14–18 | 2.9 | 0.6 | 1 | 259 | 792 |
+| 4.x | se-flow-phase2-4x | 7 | 14–17 | 3.4 | 0.6 | 1 | 214 | 588 |
+| 4.x | se-flow-phase3-4x | 18 | 11–19 | 3.0 | 0.6 | 1 | 310 | 2419 |
+| 5.x | se-flow-5x | 27 | 7–16 | 25.8 | 10.3 | 1 | 2407 | 2796 |
+| 5.x | se-flow-phase2-5x | 8 | 9–14 | 23.9 | 10.3 | 1 | 193 | 496 |
+| 5.x | se-flow-phase3-5x | 20 | 5–16 | 25.6 | 10.3 | 1 | 2369 | 2741 |
+
+Every case is within §3.2. The kit's fake hosts serve small synthetic
+files, so the bytes say nothing about a real tenant. The request counts
+and the one-at-a-time reads are the Agent's own.
+
+- **The reads are sequential.** Each case reads one file at a time, which
+  is under the 6-at-once ceiling but not using it. The slowest case was
+  under 3 s on the fake host. Not changed: on a real tenant, the
+  request count, not the parallelism, drives the time.
+- **Finding: the 5.x intake holds Run checks for about 2 s.** On 5.x, a
+  case whose intake shows (a user-history symptom on a page with no user)
+  displays the card at about 0.3 s. Its turn then stays busy until about
+  2.3 s, and the intake's `busy` keeps Run checks disabled until then
+  (`intake-display.tsx:29-33`). The kit timed its own steps: the click
+  waited 2.0 s. 4.x intakes do not wait. The cause is not found yet.
+  **Partial**; recorded in §7.
+- "I can't select any elements in Studio" takes about 2.4 s to the
+  result on both versions, after a first row at 0.2 s. Not investigated:
+  no limit is near.
+
 ### Phase 4 step 5: the owner items
 
 **The MCP `offscreen` permission (trade-off; one question in the Phase 4
@@ -2049,6 +2105,10 @@ PHASE-1-COMPLETION §5) stand.
   application has one enabled language, so they stay candidates only with
   several enabled languages and none named (the user's stored choice is
   not readable).
+
+- P4 step 3: on 5.x, an intake's turn stays busy about 2 s after the card
+  shows, so Run checks is disabled for that time. 4.x does not wait.
+  **Partial**: the cause is not found yet.
 
 ## 8. Not run
 

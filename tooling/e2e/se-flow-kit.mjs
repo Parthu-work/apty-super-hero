@@ -5,6 +5,8 @@
  */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { appendFileSync } from "node:fs";
+import { basename } from "node:path";
 import {
   openSidePanel,
   openVerdictDetails,
@@ -17,7 +19,8 @@ const NOT_FOUND = JSON.stringify({ message: "No data found", status: 404 });
 /**
  * A content host for `routes()` (path to body), with per-path `overrides`
  * a test swaps in. Answers If-None-Match with 304. `served` keeps every
- * request: path, method, cookie, token= and whether it was conditional.
+ * request: path, method, cookie, token=, whether it was conditional, the
+ * body bytes sent, and when it opened and finished (host clock).
  * A path in `stalls` gets its headers and one byte, then nothing: `held`
  * lists those requests, when each came and when the client dropped it.
  */
@@ -30,7 +33,7 @@ export async function startContentHost(routes) {
   const held = [];
   const host = await startServer((req, res) => {
     const url = new URL(req.url, "http://x");
-    served.push({
+    const record = {
       path: url.pathname,
       method: req.method,
       cookie: req.headers.cookie,
@@ -40,6 +43,13 @@ export async function startContentHost(routes) {
       conditional: Boolean(
         req.headers["if-none-match"] || req.headers["if-modified-since"],
       ),
+      bytes: 0,
+      openedAt: Date.now(),
+      endedAt: undefined,
+    };
+    served.push(record);
+    res.on("close", () => {
+      record.endedAt = Date.now();
     });
     if (stalls.has(url.pathname)) {
       const entry = { path: url.pathname, at: Date.now(), closed: false };
@@ -64,6 +74,7 @@ export async function startContentHost(routes) {
       "content-type": "application/json",
       etag,
     });
+    record.bytes = Buffer.byteLength(body);
     res.end(body);
   });
   return { host, served, overrides, statuses, stalls, held };
@@ -82,6 +93,9 @@ async function watchPanel(panel, resultName) {
         '[data-testid="checklist-progress"] li[data-row-id]',
       );
       if (shown.length) times.firstRow ??= now;
+      if (document.querySelector('[data-testid="intake-card"]')) {
+        times.intake ??= now;
+      }
       for (const li of shown) {
         rows[li.getAttribute("data-row-id")] = li.textContent ?? "";
       }
@@ -112,6 +126,7 @@ export async function runCase(
   await watchPanel(panel, title);
   const modelBefore = model.requests.length;
   const servedBefore = served.length;
+  const sentAt = await panel.evaluate(() => performance.now());
   await sendChat(panel, message);
   const card = panel.getByRole("region", { name: title });
   const intake = panel.getByTestId("intake-card");
@@ -134,13 +149,16 @@ export async function runCase(
   });
   await card.getByTestId("case-result").waitFor({ timeout: 45_000 });
   await openVerdictDetails(card);
+  const requests = served.slice(servedBefore);
+  const times = await panel.evaluate(() => window.__wp15);
   const out = {
     page,
     panel,
     card,
-    requests: served.slice(servedBefore),
+    requests,
     modelRequests: model.requests.length - modelBefore,
-    times: await panel.evaluate(() => window.__wp15),
+    times,
+    budget: caseBudget(requests, times, sentAt),
     // Passed and info rows show only in the live checklist, which the
     // result replaces: each row's last text as it was shown.
     rowsSeen: await panel.evaluate(() => Object.values(window.__wp15Rows)),
@@ -164,11 +182,94 @@ export async function runCase(
       .evaluateAll((items) => items.map((li) => li.textContent ?? "")),
     ran: await page.evaluate(() => window.__ran),
   };
+  recordBudget(message, title, out);
   if (!keep) {
     await panel.close();
     await page.close();
   }
   return out;
+}
+
+/** The most requests the host held open at one time. */
+function peakConcurrency(requests) {
+  // Each request lasts at least 1 ms, so one opened and closed within the
+  // same millisecond still counts.
+  const edges = requests.flatMap((r) => [
+    [r.openedAt, 1],
+    [Math.max(r.endedAt ?? Number.POSITIVE_INFINITY, r.openedAt + 1), -1],
+  ]);
+  // A close and an open at the same millisecond do not overlap.
+  edges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  let open = 0;
+  let peak = 0;
+  for (const [, step] of edges) {
+    open += step;
+    peak = Math.max(peak, open);
+  }
+  return peak;
+}
+
+/**
+ * Phase 4 step 3: what a case cost against IMPLEMENTATION-PROMPT §3.2.
+ * Times are from the message being sent, on the panel's clock. `intakeMs`
+ * is when an intake card showed; the first row and the result then also
+ * hold the intake and the SE's answer to it.
+ */
+function caseBudget(requests, times, sentAt) {
+  const since = (at) =>
+    at === undefined ? undefined : Math.round(at - sentAt);
+  return {
+    requests: requests.length,
+    bytes: requests.reduce((sum, r) => sum + r.bytes, 0),
+    largestFile: Math.max(0, ...requests.map((r) => r.bytes)),
+    peakConcurrent: peakConcurrency(requests),
+    intakeMs: since(times?.intake),
+    firstRowMs: since(times?.firstRow),
+    resultMs: since(times?.result),
+  };
+}
+
+/** With SE_FLOW_BUDGETS=<file>, each case appends one JSON line (`se-flow-budgets.mjs` prints the table). */
+function recordBudget(message, title, run) {
+  const file = process.env.SE_FLOW_BUDGETS;
+  if (!file) return;
+  const suite = basename(process.argv[1] ?? "");
+  const line = {
+    suite,
+    version: /([45])x\.e2e\./.exec(suite)?.[1]?.concat(".x"),
+    message,
+    title,
+    ...run.budget,
+  };
+  appendFileSync(file, `${JSON.stringify(line)}\n`);
+}
+
+/** §3.2's case limits, with room for timing on a loaded CI machine. */
+export const CASE_BUDGET = {
+  requests: 40,
+  bytes: 25_000_000,
+  fileBytes: 5_000_000,
+  concurrent: 6,
+  firstRowMs: 20_000,
+  resultMs: 45_000,
+};
+
+/** Phase 4 step 3: the case stayed inside §3.2 (`limits` lets a test tighten one). */
+export function assertBudget(run, limits = CASE_BUDGET) {
+  const b = run.budget;
+  const show = JSON.stringify(b);
+  assert.ok(b.requests <= limits.requests, `requests over budget: ${show}`);
+  assert.ok(b.bytes <= limits.bytes, `bytes over budget: ${show}`);
+  assert.ok(b.largestFile <= limits.fileBytes, `a file over 5 MB: ${show}`);
+  assert.ok(b.peakConcurrent <= limits.concurrent, `concurrency: ${show}`);
+  assert.ok(
+    b.firstRowMs !== undefined && b.firstRowMs <= limits.firstRowMs,
+    `time to first row: ${show}`,
+  );
+  assert.ok(
+    b.resultMs !== undefined && b.resultMs <= limits.resultMs,
+    `time to result: ${show}`,
+  );
 }
 
 /**
@@ -199,6 +300,7 @@ export function assertCleanCase(run, { contentConfigs, token = false }) {
       run.times.firstRow <= (run.times.result ?? Number.POSITIVE_INFINITY),
     "the rows show before the result",
   );
+  assertBudget(run);
 }
 
 /**
