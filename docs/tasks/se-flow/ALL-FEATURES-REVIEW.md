@@ -1626,33 +1626,33 @@ Step 2 names the schema
 drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
 reported there as drops, and get their rule IDs with the check groups.
 
-## Hand-off (2026-12-05, Phase 3 step 3: AN5, CL5, KC5, WL5, LO5, the popup row, UH5, AN4, KC4, ON4, LO4, AC4, the theme rows and the reused conditions done: step 3 complete)
+## Hand-off (2026-12-05, Phase 3 step 4 complete: the enabled set, the router's wording, Ask Dapty and titles, the page reads, A-10 per kind)
 
 **Done:** Phase 2 (complete, `6793fde`). FINISH-ALL: start `024eafd`;
 Step 0 D-01 `bc0f764`; Phase 3 step 1, the inventory (`0ee5ec5`,
 `ba1315b`); C-19 inferred (`ee0e9be`); step 2, the schema mirrors
-(`49af1eda`); the reach audit (`b34baf35`); step 3, AN5 (`ed598aab`), CL5 (`f448294a`), KC5 and WL5 (`5604082e`), LO5
-(`73b95222`), the popup row (`e5f447d8`), UH5 (`5bc982e4`), the audit fix for
-helper-built rules (`d5e6f877`), AN4 (`2de967a8`), KC4 (`961e8516`), ON4 (`b96af876`), LO4 (`4849bb82`), AC4 (`a2ec6364`), the theme rows (`30b9d860`), the reused D-28 / D-39 (`68813764`), the reused K5-07 (`b812178c`), the no-row audit (`fa71c575`), the
-rest of the reused conditions (the commit after it). **Step 3 is done.**
+(`49af1eda`); the reach audit (`b34baf35`); step 3 (AN5 `ed598aab` …
+the reused conditions `aa2f530a`). Step 4: the enabled set (`377ab5d3`),
+the wording (`c64c41b0`), the tests that assumed Phase 3 was off
+(`de4b5c1c`), Ask Dapty and the titles (`33fec822`), the page reads
+(`ded098c4`), A-10 per kind (`051d0fac`). **Step 4 is done.** The audit
+`--pinned --phase 1,2,3` passes.
+
+**Partial:** the 5.x "dialog open" (A5-07) is not read (§7, by evidence).
 
 **Owner items, unchanged:** the MCP `offscreen` permission (ask once in
 Phase 4), W5-51 once a release contains `bc82576a`; 5.x smoke not run.
 
-**Owner addition (2026-12-05), for steps 3–6:** the 23 reused
-`phases["3"]` conditions (C-1…C-5, C-8, C-9, W5-72 / C5-02 / C5-03,
-P5-01, W5-07 / G5-12, W5-19, K5-07, D-14, D-16, D-28…D-32, D-38, D-39,
-D-41, G4-04, C-3 / C-12) must be run by a Phase 3 symptom (a new Phase 3
-row with its own ID where the old wording is about a workflow);
-`check-apty-coverage.mjs` must fail a `phases["3"]` condition whose rule
-no Phase 3 symptom's groups reach (fail-then-pass on a synthetic
-manifest; run at Checkpoint 3 with `--phase 1,2,3`); each gets an E2E
-case or a line naming the covering case.
+**Owner addition (2026-12-05):** items 1 and 2 are done (every reused
+condition names the Phase 3 symptom that runs its rule; the reach audit).
+Item 3 remains: each reused condition gets a Phase 3 E2E case, or a line
+naming the case that covers it (step 5).
 
-**Exact next step:** Phase 3, step 4: add the Phase 3 symptoms to
-`PHASE_SYMPTOMS` (phase 3) and to `ENABLED_SYMPTOMS` / `CASE_SYMPTOMS`
-(record which are not case symptoms, and why); router phrases plus the
-union fallbacks; item resolution by name or ID per kind with A-10; the
-item kind in the Ask Dapty question; en and zh titles; the page reads for
-Later, dialogOpen, htmlLang and dismissedAnnouncements. Then the audit
-`--phase 3` must pass.
+**Exact next step:** Phase 3, step 5: `tooling/e2e/se-flow-phase3-5x` and
+`se-flow-phase3-4x`, written failing first. One case per Phase 3 symptom ×
+version (S-ONBOARD 4.x only; S-SAVE and S-REMIND 5.x only), plus one per
+decided cause family. Each case asserts the Phase 2 hygiene set and "the
+user file is read with GET at most once and never written". Each reused
+condition gets a case, or a line naming its covering case. Then Checkpoint
+3 (step 6): set `audit:apty-coverage` to `--phase 1,2,3`, run the full E2E,
+write the REVIEW section, the phase REPORT and a 10–14 case hand-test script.
