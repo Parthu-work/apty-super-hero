@@ -2249,6 +2249,19 @@ neither.
 | 22 | Keyboard and 320 px | 5.x | Window 320 px wide; an 80-character item name | case 6 by keyboard alone | Every control named; no text past the card's edge |
 
 
+### Owner A1: the unpublished 5.x file, verified
+
+No code change: the reader already reads both the 200 not-found page and
+a bare 404 as `not_published`.
+
+- A test pins the live body: "names the 5.x host's not-found page as
+  served live". It sends a 200 with `{"status":404,"message":"Not
+  Found"}` and expects `not_published` with HTTP status 200.
+- Mutation check: with `isNotFoundBody` matching only "No data found",
+  the test fails; restored, it passes (12/12 in its block).
+- `replay-network-source.md` §2 records the 5.x body as verified. Its §7
+  keeps the 4.x body (`window.var.js:20`) as NOT VERIFIED.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,

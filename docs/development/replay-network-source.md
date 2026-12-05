@@ -57,7 +57,9 @@ tenant, application and environment, and runs its checks on the answers.
 - **Unpublished files.** CloudFront answers a missing file with **HTTP 200**
   and a body of `{status: 404}`; MinIO answers with a real 404. The player
   treats both as `FILE_NOT_FOUND` and silently uses a fallback
-  (`axios-client.ts:45-54,84-88`).
+  (`axios-client.ts:45-54,84-88`). **Verified live** (owner, KB tenant,
+  2026-12-05): the body is `{"status":404,"message":"Not Found"}`. The
+  Agent reads it, and a bare 404, as not published.
 
 **Timestamp**
 
@@ -351,8 +353,8 @@ segment and rule results, and what it actually rendered.
 ## 7. NOT VERIFIED
 
 - Whether Apty's CDN accepts any `timestamp` value, or only the published one.
-- The server side of the 404 bodies (5.x CloudFront `default_response.json`,
-  4.x `window.var.js:20`).
+- The server side of the 4.x 404 body (`window.var.js:20`). The 5.x one is
+  verified (§2): `200` with `{"status":404,"message":"Not Found"}`.
 - Whether 4.x `token=` is ever filled or checked at the edge, and whether a
   CDN checks `Referer` or `x-referer`.
 - Whether provider-side web search ever appears in Ask Dapty's stream.

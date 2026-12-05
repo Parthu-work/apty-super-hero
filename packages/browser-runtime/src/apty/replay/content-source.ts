@@ -108,7 +108,7 @@ const hasEnvironment = (app: Rec, environmentId: string) =>
     ? app.environments.some((e) => isRec(e) && e.id === environmentId)
     : isRec(app.environments) && environmentId in app.environments;
 
-/** CloudFront answers an unpublished file with 200 and a `status: 404` body (5.x `axios-client.ts`). */
+/** 5.x CloudFront answers an unpublished file with 200 and `{"status":404,"message":"Not Found"}` (`axios-client.ts`; verified live 2026-12-05); a bare 404 is handled apart, as 4.x's server side is NOT VERIFIED. */
 export const isNotFoundBody = (json: unknown) =>
   isRec(json) && json.status === 404;
 

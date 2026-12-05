@@ -501,6 +501,12 @@ describe("fetchFile", () => {
       "not_published",
       200,
     ],
+    [
+      "the 5.x host's not-found page as served live (owner, 2026-12-05)",
+      { status: 200, body: '{"status":404,"message":"Not Found"}' },
+      "not_published",
+      200,
+    ],
     ["a 500", { status: 500, body: "oops" }, "http_500", 500],
     ["a 403", { status: 403, body: "" }, "http_403", 403],
     ["a body that is not JSON", "<html>", "unparsable", 200],
