@@ -2255,6 +2255,25 @@ The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
 Ask Dapty, Ask AI anyway). Phase 1's decisions (PHASE-1-REVIEW §4,
 PHASE-1-COMPLETION §5) stand.
 
+**2026-12-05, after REPORTs 14 to 21.** Every assertion change these
+need is approved; each is recorded in §6 when made.
+
+| # | Question | Answer |
+|---|---|---|
+| A1 | Unpublished file | The 5.x host answers `200` with `{"status":404,"message":"Not Found"}`, verified live on the KB tenant (2026-12-05). The bare 404 stays handled: 4.x is NOT VERIFIED |
+| A2 | The 4.x page user | Read it automatically, as the 4.x player identifies the user (`user-identification.effects.ts`). Read only, never stored. Ask the SE only when it can't be read. A 4.x E2E case |
+| A3 | D-41 `widgetSessionTracker` | A narrow redaction exception for that one key, for the local check only. Still redacted on every path to a model, Ask Dapty and Copy for support, with a test, as `screenToken` (Q2) |
+| A4 | Ask Dapty timeout | Never re-POST once the server accepted the stream (2xx headers). The one-shot route only on a failure before that. After a timeout: "Ask Dapty didn't answer in time" and a Retry button the SE presses |
+| A5 | `offscreen` | Not added. Decided |
+| A6 | Re-check under ask-first | Skip the intake, reuse the confirmed IDs, still read fresh |
+| U-1 | The checklist | Stays above the result after `run_diagnosis`, with a summary line, grouped by area, stored on the tool output (masked), updated by Re-check, in Copy for support |
+| U-2 | Ask Dapty source | Built-in only (`BUILT_IN_ASK_DAPTY`); the policy's `askDapty` / `askDaptyWhen` override is removed |
+| U-3 | The local KB pack system | Removed. Ask Dapty is the only KB; on its failure, the checks' result and Ask AI anyway. KB card links only where Ask Dapty supplies sources |
+| U-4 | Unused UI | Removed when nothing reaches it; one question for UI reached only by a fallback |
+| U-5 | The Agent's UI languages | English only; `zh` removed, the i18n framework kept. Apty widgets' S-LOCALE checks unchanged |
+| U-6 | Flow walk | Every symptom on 4.x and 5.x, walked and fixed, recorded as a table |
+| U-7 | Parity | A symptom × version table; wrong "5.x only" text fixed; S-SAVE on 4.x; `notInVersion` for version-only features; the version from the page, shown on the result |
+
 ## 5. Facts found changed
 
 - D-01 / SCR-13/4x: **closed** (FINISH-ALL Step 0, §3). A CSP block, an

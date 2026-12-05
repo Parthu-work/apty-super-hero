@@ -342,6 +342,24 @@ and ALL-FEATURES-REVIEW §4 stand. New, 2026-12-04:
   5.x KB application with the version and item-kind prefix on the question.
 - **Ask AI anyway:** text only (D-ASKAI-TOOLS).
 
+New, 2026-12-05 (ALL-FEATURES-REVIEW §4 has the full list). These
+supersede the lines above where they differ:
+
+- **The MCP `offscreen` permission:** not added. Decided; not asked again.
+- **Ask Dapty:** the built-in KB is the **only** source. The policy's
+  `askDapty` / `askDaptyWhen` override is removed (U-2).
+- **The KB cards fallback:** removed with the local KB pack system (U-3).
+  When Ask Dapty gives up or fails, the case shows the checks' result and
+  Ask AI anyway.
+- **The Agent's UI languages:** English only; the `zh` copy is removed
+  and the i18n framework kept (U-5).
+- **Unpublished 5.x file:** `200` with `{"status":404,"message":"Not
+  Found"}`, verified live; the bare 404 stays handled (4.x NOT VERIFIED).
+- **The 4.x page user:** read automatically (A2). **D-41:** a local-only
+  redaction exception for `widgetSessionTracker` (A3). **Ask Dapty
+  timeout:** no re-POST after acceptance; Retry by the SE (A4).
+  **Re-check under ask-first:** no intake (A6).
+
 ## 7. Owner findings (hand testing)
 
 Exactly as PHASE-1-COMPLETION §4b:
