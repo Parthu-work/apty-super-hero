@@ -84,6 +84,14 @@ export function shapeProblems(manifest) {
       problems.push(`${at}: no condition text`);
     }
     if (!Array.isArray(c?.ruleIds)) problems.push(`${at}: ruleIds`);
+    // A condition nothing visible decides (analytics) is recorded with why it has no row.
+    if (c?.noRow !== undefined) {
+      if (typeof c.noRow !== "string" || !c.noRow) {
+        problems.push(`${at}: noRow`);
+      } else if (c.ruleIds?.length) {
+        problems.push(`${at}: noRow with ruleIds`);
+      }
+    }
     if (
       c?.symptoms !== undefined &&
       !(
@@ -306,6 +314,7 @@ export function unreachedForPhase(manifest, phase, table, namesRule) {
     const c = byName.get(id);
     if (!c) continue;
     const at = c.id === id ? id : `${id} (${c.id})`;
+    if (c.noRow) continue;
     if (c.ruleIds.length === 0) {
       problems.push(`${at}: no rule`);
       continue;

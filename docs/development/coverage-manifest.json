@@ -12543,7 +12543,8 @@
           "sha256": "25129f63158ffca3bc97669df8008ac47f887076c6e645c5995aa8c69b88a73e"
         }
       ],
-      "note": ""
+      "note": "",
+      "noRow": "The baseline journey only records analytics after 30 minutes of inactivity; the user sees nothing."
     },
     {
       "id": "C-24",
@@ -12565,7 +12566,8 @@
           "sha256": "7c8047192b4c7d773b3630742f30b314cdc66730d6c8f93de67580251099c758"
         }
       ],
-      "note": ""
+      "note": "",
+      "noRow": "Analytics never show the user anything: a self-hosted player never reports and an invalid event is logged and dropped."
     },
     {
       "id": "A4-01",

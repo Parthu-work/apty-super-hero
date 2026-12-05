@@ -389,3 +389,30 @@ test("names a rule written out, or built by a shared helper from its family and 
   assert.equal(names("AN4-A4-99"), false);
   assert.equal(names("TP4-A4-09"), false);
 });
+
+test("a condition recorded as having no row passes the reach check; one with rules may not say so", () => {
+  const table = parseSymptomTable(SYMPTOMS_TS);
+  const quiet = entry([range("c1", 1, 2)], {
+    id: "C-23",
+    group: "Analytics",
+    ruleIds: [],
+    noRow: "analytics only: nothing visible",
+  });
+  assert.deepEqual(
+    unreachedForPhase(
+      { phases: { 3: ["C-23"] }, conditions: [quiet] },
+      3,
+      table,
+      () => true,
+    ),
+    [],
+  );
+  assert.deepEqual(shapeProblems({ conditions: [quiet] }), []);
+  assert.deepEqual(
+    shapeProblems({ conditions: [{ ...quiet, ruleIds: ["LD5-C-23"] }] }),
+    ["conditions[0] (C-23): noRow with ruleIds"],
+  );
+  assert.deepEqual(shapeProblems({ conditions: [{ ...quiet, noRow: "" }] }), [
+    "conditions[0] (C-23): noRow",
+  ]);
+});
