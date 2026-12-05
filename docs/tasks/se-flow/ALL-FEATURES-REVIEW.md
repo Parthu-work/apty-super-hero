@@ -63,6 +63,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 router: wording | the commit after the enabled set | Routes the Phase 3 wording: a link or permalink (S-LINK), Save for later (S-SAVE), a reminder (S-REMIND), a custom script or activity (S-SCRIPT), onboarding tasks (S-ONBOARD), the language (S-LOCALE); else an announcement, checklist or KC named with any negative, or one that keeps showing (the union fallback). "KC" names knowledge content |
 | P3 router: Ask Dapty and titles | the commit after the wording | The Ask Dapty question names each Phase 3 kind or feature; the card titles name S-LINK, S-SAVE, S-REMIND, S-LOCALE and S-ONBOARD (en, zh), with an item named or not |
 | P3 page reads | the commit after the titles | 5.x: the host page's Later key and `<html lang>` (A5-04, G5-13); 4.x: the announcements dismissed this session (A4-08). The 5.x "dialog open" is not readable (§7) |
+| P3 A-10 items | the commit after the page reads | A-10 looks in each Phase 3 kind's own list: announcement.json, knowledge-content.json, 5.x checklist.json, 4.x onboarding.json (4.x KC and tasks by their own name matchers); S-SAVE, S-REMIND and S-LINK in the workflow list; no list for a symptom with no item |
 
 ## 2. Test output
 
@@ -1488,6 +1489,18 @@ workflow permalink (S-LAUNCH with S-LINK) stays "may not open".
   `indexOf` against the numeric `id`, so only numbers are kept. No key
   means none. Text that is not JSON, or blocked storage, is "unknown".
 * **5.x dialog open (A5-07).** Not read (§7).
+
+### Phase 3 step 4: item resolution and A-10
+
+Each group resolves its item by ID or name, as Phase 3 step 3 built it
+(`namedItem` on 5.x; `namedItem4x`, `namedKc4x`, `namedTask4x` on 4.x).
+For A-10, the second application's list is now each kind's own:
+`announcement.json`, `knowledge-content.json`, 5.x `checklist.json`, 4.x
+`onboarding.json`. On 4.x, KC is matched by ID, external ID, name or locale
+title, and a task by its name. S-SAVE, S-REMIND and S-LINK look in the
+workflow list. S-LOCALE, S-SCRIPT, S-DAPTY, S-LOGS and S-PAGE name no
+item, so A-10 reads no list for them (`app-urls.json` only). The cause names
+the kind ("so the announcement is never loaded here").
 
 ## 4. Owner decisions as answered
 

@@ -288,3 +288,83 @@ describe("A-10 for tooltips, launchers and validations (Phase 2 step 4)", () => 
     ]);
   });
 });
+
+describe("A-10 for the Phase 3 items (Phase 3 step 4)", () => {
+  it("5.x: an announcement only in the second application's announcement.json is the cause", async () => {
+    const base = evidence5x([]);
+    const evidence: ClientEvidence = {
+      ...base,
+      files: {
+        ...base.files,
+        "announcement.json": ok("announcement.json", [
+          { sourceId: "a1", name: "Other news" },
+        ]),
+      },
+    };
+    const readList = vi.fn(async () => [
+      { sourceId: "a2", name: "Holiday hours" },
+    ]);
+    const found = await withOtherApplications(evidence, {
+      version: "5.x",
+      pageUrl: PAGE,
+      query: "Holiday hours",
+      symptoms: ["S-ANNOUNCE"],
+      readList,
+    });
+    expect(readList).toHaveBeenCalledWith(APP_Y, ENV_Y, "announcement.json");
+    expect(
+      run(otherApplications5x, found, "Holiday hours").causes[0]?.summary,
+    ).toContain("so the announcement is never loaded here");
+  });
+
+  it("4.x: knowledge content only in the second application's list, matched by its locale title", async () => {
+    const base = evidence4x([]);
+    const evidence: ClientEvidence = {
+      ...base,
+      files: {
+        ...base.files,
+        "knowledge-content.json": ok("knowledge-content.json", []),
+      },
+    };
+    const readList = vi.fn(async () => [
+      { id: 5, locales: { en: { message: "Expense policy" } } },
+    ]);
+    const found = await withOtherApplications(evidence, {
+      version: "4.x",
+      pageUrl: PAGE,
+      query: "Expense policy",
+      symptoms: ["S-KC"],
+      readList,
+    });
+    expect(readList).toHaveBeenCalledWith("12", "7", "knowledge-content.json");
+    expect(
+      run(otherApplications4x, found, "Expense policy").causes[0]?.summary,
+    ).toContain("so the knowledge content is never loaded here");
+  });
+
+  it("each kind looks in its own list; a symptom with no item looks in none", () => {
+    const filesOf = (
+      v: "4.x" | "5.x",
+      s: Parameters<typeof otherApplications5x.files>[1],
+    ) => (v === "5.x" ? otherApplications5x : otherApplications4x).files(v, s);
+    expect(filesOf("5.x", "S-CHECKLIST")).toEqual([
+      "app-urls.json",
+      "checklist.json",
+    ]);
+    expect(filesOf("5.x", "S-KC")).toEqual([
+      "app-urls.json",
+      "knowledge-content.json",
+    ]);
+    expect(filesOf("4.x", "S-ONBOARD")).toEqual([
+      "app-urls.json",
+      "onboarding.json",
+    ]);
+    expect(filesOf("5.x", "S-REMIND")).toEqual([
+      "app-urls.json",
+      "workflow.json",
+    ]);
+    expect(filesOf("5.x", "S-LOGS")).toEqual([]);
+    expect(filesOf("4.x", "S-LOCALE")).toEqual([]);
+    expect(filesOf("4.x", "S-CHECKLIST")).toEqual([]);
+  });
+});

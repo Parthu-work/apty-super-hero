@@ -5,8 +5,8 @@
  * `tool-items-schema/src/helpers/active-application.helpers.ts:3-45`;
  * 4.x: apty-assist @bbb4cbc `player3.0/src/shared/helpers/injected.helpers.ts:18-49`).
  * The case says which one the player uses and, when the named workflow,
- * tooltip, launcher or validation is in the second application's list but
- * not the first's, says that is why.
+ * tool item, announcement, checklist, knowledge content or onboarding task
+ * is in the second application's list but not the first's, says that is why.
  */
 import {
   type AptyVersion,
@@ -23,7 +23,9 @@ import {
 } from "./check-group.js";
 import { resolveFlows } from "./content-not-visible-4x.js";
 import { namedItem4x } from "./item-gates-4x.js";
+import { namedKc4x } from "./kc-4x.js";
 import { textOrder } from "./load-4x.js";
+import { namedTask4x } from "./onboarding-4x.js";
 import {
   fileOf,
   isRec,
@@ -47,21 +49,51 @@ const ITEM_LIST: Partial<Record<SymptomId, string>> = {
   "S-TOOLTIP": "tooltip.json",
   "S-LAUNCHER": "launcher.json",
   "S-VALIDATION": "validation.json",
+  "S-ANNOUNCE": "announcement.json",
+  "S-KC": "knowledge-content.json",
 };
 
-/** The list a symptom's item is published in, for each version. */
+/** Items one version has only: 5.x checklists, 4.x onboarding tasks. */
+const VERSION_ITEM_LIST: Record<
+  AptyVersion,
+  Partial<Record<SymptomId, string>>
+> = {
+  "5.x": { "S-CHECKLIST": "checklist.json" },
+  "4.x": { "S-ONBOARD": "onboarding.json" },
+};
+
+/** Symptoms about a workflow: a saved one, its reminder or its link included. */
+const WORKFLOW_SYMPTOMS: ReadonlySet<SymptomId> = new Set([
+  "S-LIST",
+  "S-AUTO",
+  "S-LAUNCH",
+  "S-STEP",
+  "S-SAVE",
+  "S-REMIND",
+  "S-LINK",
+]);
+
+/** The list a symptom's item is published in, for each version; none for a symptom with no item. */
 function listFileOf(
   version: AptyVersion,
   symptom: SymptomId,
 ): string | undefined {
   if (!CASE_SYMPTOMS.has(symptom)) return undefined;
-  return ITEM_LIST[symptom] ?? WORKFLOW_LIST[version];
+  return (
+    ITEM_LIST[symptom] ??
+    VERSION_ITEM_LIST[version][symptom] ??
+    (WORKFLOW_SYMPTOMS.has(symptom) ? WORKFLOW_LIST[version] : undefined)
+  );
 }
 
 const NOUN: Record<string, string> = {
   "tooltip.json": "tooltip",
   "launcher.json": "launcher",
   "validation.json": "validation",
+  "announcement.json": "announcement",
+  "checklist.json": "checklist",
+  "knowledge-content.json": "knowledge content",
+  "onboarding.json": "onboarding task",
 };
 const nounOf = (file: string) => NOUN[file] ?? "workflow";
 
@@ -129,9 +161,13 @@ function namedIn(
 ): boolean {
   const items = records(list);
   if (version === "5.x") return resolveItems(items, query).length > 0;
-  return file === WORKFLOW_LIST["4.x"]
-    ? resolveFlows(items, query).length > 0
-    : namedItem4x(items, query) !== undefined;
+  if (file === WORKFLOW_LIST["4.x"])
+    return resolveFlows(items, query).length > 0;
+  if (file === "knowledge-content.json")
+    return namedKc4x(items, query) !== undefined;
+  if (file === "onboarding.json")
+    return namedTask4x(items, query) !== undefined;
+  return namedItem4x(items, query) !== undefined;
 }
 
 /**
