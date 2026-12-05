@@ -1006,6 +1006,7 @@ function workflowSymptomTitle(
   | "checkPack.titleItemLaunch"
   | "checkPack.titleItemAuto"
   | "checkPack.titleItemValidation"
+  | (typeof PHASE3_TITLE)[number][1]["named"]
   | undefined {
   if (!symptoms) return undefined;
   const has = (s: string) => symptoms.includes(s);
@@ -1017,7 +1018,54 @@ function workflowSymptomTitle(
   if (has("S-VALIDATION") && packId !== "element-not-found") {
     return "checkPack.titleItemValidation";
   }
-  return undefined;
+  return PHASE3_TITLE.find(([s]) => has(s))?.[1].named;
+}
+
+/** Phase 3 symptoms whose item is not "not visible": a link, Saved, a reminder, the language, an onboarding task. */
+const PHASE3_TITLE: ReadonlyArray<
+  [
+    string,
+    {
+      named:
+        | "checkPack.titleItemLink"
+        | "checkPack.titleItemSave"
+        | "checkPack.titleItemRemind"
+        | "checkPack.titleItemLocale"
+        | "checkPack.titleItemOnboard";
+      unnamed:
+        | "checkPack.titleLink"
+        | "checkPack.titleSave"
+        | "checkPack.titleRemind"
+        | "checkPack.titleLocale"
+        | "checkPack.titleOnboard";
+    },
+  ]
+> = [
+  [
+    "S-LINK",
+    { named: "checkPack.titleItemLink", unnamed: "checkPack.titleLink" },
+  ],
+  [
+    "S-SAVE",
+    { named: "checkPack.titleItemSave", unnamed: "checkPack.titleSave" },
+  ],
+  [
+    "S-REMIND",
+    { named: "checkPack.titleItemRemind", unnamed: "checkPack.titleRemind" },
+  ],
+  [
+    "S-LOCALE",
+    { named: "checkPack.titleItemLocale", unnamed: "checkPack.titleLocale" },
+  ],
+  [
+    "S-ONBOARD",
+    { named: "checkPack.titleItemOnboard", unnamed: "checkPack.titleOnboard" },
+  ],
+];
+
+/** The title of a case that names no item, for a Phase 3 symptom that is not "not visible". */
+function unnamedSymptomTitle(symptoms: readonly string[] | undefined) {
+  return PHASE3_TITLE.find(([s]) => symptoms?.includes(s))?.[1].unnamed;
 }
 
 export function CheckResultCard(props: ToolDisplaySlotProps) {
@@ -1035,29 +1083,35 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
   const symptomTitle = subject.query
     ? workflowSymptomTitle(result.caseRun?.symptoms, result.packId)
     : undefined;
+  const unnamedTitle =
+    subject.query || result.packId !== "content-not-visible"
+      ? undefined
+      : unnamedSymptomTitle(result.caseRun?.symptoms);
   const title = symptomTitle
     ? t(symptomTitle, { name: subject.name ?? subject.query ?? "" })
-    : result.packId === "dapty-conversation"
-      ? t("checkPack.titleDapty")
-      : result.packId === "page-readiness"
-        ? t("checkPack.titlePage")
-        : result.packId === "element-not-found"
-          ? subject.query
-            ? t("checkPack.titleElement", {
-                name: subject.name ?? subject.query,
-              })
-            : t("checkPack.titleElementGeneric")
-          : subject.kind === "logs"
-            ? t("checkPack.titleLogs")
-            : subject.kind === "widget"
-              ? t("checkPack.titleWidget")
-              : scan
-                ? t("checkPack.titleScan", { kind })
-                : subject.query
-                  ? t("checkPack.titleItem", {
-                      name: subject.name ?? subject.query,
-                    })
-                  : t("checkPack.titleGeneric");
+    : unnamedTitle
+      ? t(unnamedTitle)
+      : result.packId === "dapty-conversation"
+        ? t("checkPack.titleDapty")
+        : result.packId === "page-readiness"
+          ? t("checkPack.titlePage")
+          : result.packId === "element-not-found"
+            ? subject.query
+              ? t("checkPack.titleElement", {
+                  name: subject.name ?? subject.query,
+                })
+              : t("checkPack.titleElementGeneric")
+            : subject.kind === "logs"
+              ? t("checkPack.titleLogs")
+              : subject.kind === "widget"
+                ? t("checkPack.titleWidget")
+                : scan
+                  ? t("checkPack.titleScan", { kind })
+                  : subject.query
+                    ? t("checkPack.titleItem", {
+                        name: subject.name ?? subject.query,
+                      })
+                    : t("checkPack.titleGeneric");
   const blockedRows = scan?.rows.filter((r) => r.blockers.length > 0) ?? [];
   const summary = headline(t, result, kind);
   // Recording the chat is what to do when it was not observed or not answered.

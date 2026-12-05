@@ -78,7 +78,7 @@ describe("asksDaptyFor", () => {
 });
 
 describe("the question names the item kind (Phase 2 step 4)", () => {
-  it("prefixes a tooltip, launcher or validation question with its kind; a workflow question is unchanged", async () => {
+  it("prefixes a tool item's or Phase 3 feature's question with its kind; a workflow question is unchanged", async () => {
     const tooltip = run({
       question: "Save help not showing",
       symptoms: ["S-TOOLTIP"],
@@ -96,6 +96,21 @@ describe("the question names the item kind (Phase 2 step 4)", () => {
     expect(both.ask).toHaveBeenCalledWith(
       "5.x",
       "Apty 5.x launcher or validation: button does nothing",
+    );
+    const announcement = run({
+      question: "it keeps showing",
+      symptoms: ["S-ANNOUNCE"],
+    });
+    await announcement.result;
+    expect(announcement.ask).toHaveBeenCalledWith(
+      "5.x",
+      "Apty 5.x announcement: it keeps showing",
+    );
+    const kc = run({ question: "article missing", symptoms: ["S-KC"] });
+    await kc.result;
+    expect(kc.ask).toHaveBeenCalledWith(
+      "5.x",
+      "Apty 5.x knowledge content: article missing",
     );
     const flow = run({ symptoms: ["S-AUTO"] });
     await flow.result;

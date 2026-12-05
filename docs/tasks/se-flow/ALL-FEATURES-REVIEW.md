@@ -61,6 +61,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 reused: the rest | the commit after the audit | The remaining reused conditions name the Phase 3 symptom that runs their rule (and, for W5-19, D-14 and D-32, the Phase 3 row) |
 | P3 router: enabled set | the commit after the reused conditions | Every symptom is enabled (`PHASE_SYMPTOMS` phase 3: the twelve Phase 3 symptoms); `CASE_SYMPTOMS` is every symptom but S-WIDGET; S-DAPTY takes the intake and runs as a case |
 | P3 router: wording | the commit after the enabled set | Routes the Phase 3 wording: a link or permalink (S-LINK), Save for later (S-SAVE), a reminder (S-REMIND), a custom script or activity (S-SCRIPT), onboarding tasks (S-ONBOARD), the language (S-LOCALE); else an announcement, checklist or KC named with any negative, or one that keeps showing (the union fallback). "KC" names knowledge content |
+| P3 router: Ask Dapty and titles | the commit after the wording | The Ask Dapty question names each Phase 3 kind or feature; the card titles name S-LINK, S-SAVE, S-REMIND, S-LOCALE and S-ONBOARD (en, zh), with an item named or not |
 
 ## 2. Test output
 
@@ -1450,6 +1451,22 @@ open", "missing" and the like. The phrases:
 S-SAVE, S-REMIND, S-ONBOARD and S-LOCALE run the workflow content check
 (the item's name when given), because their items are workflows or the
 widget list. How-tos, Studio wording and `NOT_A_SYMPTOM` stay out.
+
+### Phase 3 step 4: Ask Dapty and the titles
+
+Ask Dapty is asked for every case symptom, which is every symptom but
+S-WIDGET. Ask Dapty's question takes the topic after the version: announcement,
+checklist, knowledge content, language, onboarding, permalink, save for
+later, reminder, script, console errors, element selection. The workflow
+symptoms and S-DAPTY take none, as before. The KB-cards gate follows the
+same set (`asksDaptyFor`).
+
+Card titles: S-LINK, S-SAVE, S-REMIND, S-LOCALE and S-ONBOARD are not "not
+visible". Each gets an en and zh title with the item's name, and one with no
+name for a content check that names no item. S-ANNOUNCE, S-CHECKLIST and
+S-KC keep "Why “X” may not be visible". S-SCRIPT, S-LOGS, S-PAGE and
+S-DAPTY keep their packs' titles. The workflow titles come first, so a
+workflow permalink (S-LAUNCH with S-LINK) stays "may not open".
 
 ## 4. Owner decisions as answered
 

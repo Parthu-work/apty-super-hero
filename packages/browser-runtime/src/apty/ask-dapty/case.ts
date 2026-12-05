@@ -29,6 +29,17 @@ const TOPIC: Partial<Record<SymptomId, string>> = {
   "S-TOOLTIP": "tooltip",
   "S-LAUNCHER": "launcher",
   "S-VALIDATION": "validation",
+  "S-ANNOUNCE": "announcement",
+  "S-CHECKLIST": "checklist",
+  "S-KC": "knowledge content",
+  "S-LOCALE": "language",
+  "S-ONBOARD": "onboarding",
+  "S-LINK": "permalink",
+  "S-SAVE": "save for later",
+  "S-REMIND": "reminder",
+  "S-SCRIPT": "script",
+  "S-LOGS": "console errors",
+  "S-PAGE": "element selection",
 };
 
 /** What the result carries of Ask Dapty: for the SE only, never in the model's transcript. */
@@ -61,8 +72,9 @@ export interface CaseAskDaptyInput {
 
 /**
  * The question as Ask Dapty gets it: prefixed with the case's version
- * (D-KB) and, for tooltips, launchers and validations, the item's kind, so
- * retrieval finds that kind's documents rather than a workflow's.
+ * (D-KB) and, for every symptom but the workflow ones and Ask Dapty's own,
+ * the item's kind or feature, so retrieval finds its documents rather than
+ * a workflow's.
  */
 function versionedQuestion(
   version: AptyVersion,

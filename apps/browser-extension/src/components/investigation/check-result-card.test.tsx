@@ -282,6 +282,47 @@ describe("CheckResultCard", () => {
       expect(screen.getByRole("region", { name })).toBeInTheDocument();
     });
 
+    it.each([
+      [["S-LINK"], "Why “Close a deal” may not open from its link"],
+      [["S-SAVE"], "Why “Close a deal” may not stay in Saved"],
+      [["S-REMIND"], "Why the reminder for “Close a deal” may not show"],
+      [
+        ["S-LOCALE"],
+        "Why “Close a deal” may not show in the reader's language",
+      ],
+      [
+        ["S-ONBOARD"],
+        "Why the onboarding task “Close a deal” may not show or tick",
+      ],
+      [["S-LAUNCH", "S-LINK"], "Why “Close a deal” may not open"],
+    ])("titles a Phase 3 case by the symptom %j", (symptoms, name) => {
+      render(
+        <CheckResultCard
+          tool={tool({ ...fourX, caseRun: { ...caseRun, symptoms } })}
+        />,
+      );
+      expect(screen.getByRole("region", { name })).toBeInTheDocument();
+    });
+
+    it.each([
+      [["S-LINK"], "Why the Apty link may not open"],
+      [["S-SAVE"], "Why saved items may not stay saved"],
+      [["S-REMIND"], "Why the reminder may not show"],
+      [["S-LOCALE"], "Why Apty may show the wrong language"],
+      [["S-ONBOARD"], "Why the onboarding tasks may not show or tick"],
+    ])("titles a Phase 3 case with no item named by the symptom %j", (symptoms, name) => {
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...fourX,
+            subject: { kind: "workflow", matched: [] },
+            caseRun: { ...caseRun, symptoms },
+          })}
+        />,
+      );
+      expect(screen.getByRole("region", { name })).toBeInTheDocument();
+    });
+
     it("keeps the element check's own title for a validation case", () => {
       render(
         <CheckResultCard
