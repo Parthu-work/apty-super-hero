@@ -13356,9 +13356,9 @@
       "version": "4.x",
       "condition": "Activities: behind the enhance-activities flag, off when self-hosted; rules and augmentation scripts attach to events; progress in localStorage.",
       "decidedBy": "F+E",
-      "group": "Activities",
+      "group": "Scripts",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["AC4-D-36"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -13379,7 +13379,8 @@
           "sha256": "21b53ad010851278e0482282449d59f7964bb5a81fa6a4dca26e0d3ecfd467dd"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-SCRIPT"]
     },
     {
       "id": "D-40",

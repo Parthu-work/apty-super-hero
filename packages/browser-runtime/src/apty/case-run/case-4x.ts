@@ -4,6 +4,7 @@
  * read, and when the case has no data at all.
  */
 import type { SymptomId } from "@apty/agent-core";
+import { activities4x } from "../diagnosis/activities-4x.js";
 import { announcement4x } from "../diagnosis/announcement-4x.js";
 import {
   flowStepsFile,
@@ -51,6 +52,7 @@ export const GROUPS_4X: readonly CaseGroup<PageFacts4x>[] = [
   kc4x,
   onboarding4x,
   language4x,
+  activities4x,
 ];
 
 /** The flow's ID when the query names exactly one flow in flow.json. */
