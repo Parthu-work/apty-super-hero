@@ -556,6 +556,18 @@ describe("routeSymptoms: Phase 3 wording (ALL-FEATURES Phase 3 step 3)", () => {
     expect(symptoms(message)).toEqual(expected);
   });
 
+  it("the item's own name is not wording: a 'reminder' or 'saved' in it adds no symptom", () => {
+    expect(
+      symptoms("the announcement 'Quarter close reminder' isn't showing"),
+    ).toEqual(["S-ANNOUNCE"]);
+    expect(
+      symptoms("the knowledge content 'Saved searches guide' is missing"),
+    ).toEqual(["S-KC"]);
+    expect(
+      symptoms("the reminder for 'Quarter close reminder' never showed"),
+    ).toEqual(["S-REMIND"]);
+  });
+
   it("a workflow permalink runs S-LAUNCH and S-LINK together", () => {
     expect(
       symptoms("the permalink for the Create a lead workflow does nothing"),

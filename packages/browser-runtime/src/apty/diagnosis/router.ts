@@ -408,7 +408,9 @@ function phase3Symptoms(
   kind: ContentKind | undefined,
   query: string | undefined,
 ): SymptomRoute[] {
-  if (NOT_A_SYMPTOM.test(lower) || STUDIO_UI.test(lower)) return [];
+  // "Quarter close reminder" names an announcement, not a reminder problem.
+  const wording = query ? lower.split(query.toLowerCase()).join(" ") : lower;
+  if (NOT_A_SYMPTOM.test(wording) || STUDIO_UI.test(wording)) return [];
   const content = (k: ContentKind, extra: Partial<Route> = {}): Route =>
     ({
       packId: "content-not-visible",
@@ -417,29 +419,29 @@ function phase3Symptoms(
       ...extra,
     }) as Route;
   const negative =
-    BROKEN.test(lower) ||
-    NOT_VISIBLE.test(lower) ||
-    DOES_NOTHING.test(lower) ||
-    DOES_NOT_OPEN.test(lower);
+    BROKEN.test(wording) ||
+    NOT_VISIBLE.test(wording) ||
+    DOES_NOTHING.test(wording) ||
+    DOES_NOT_OPEN.test(wording);
   const found: SymptomRoute[] = [];
   const permalink = permalinkIn(message);
-  if (permalink || (LINK.test(lower) && negative)) {
+  if (permalink || (LINK.test(wording) && negative)) {
     const linked = kind ?? PERMALINK_KIND[permalink?.type ?? ""] ?? "workflow";
     found.push({
       symptom: "S-LINK",
       route: content(linked, permalink ? { permalink } : {}),
     });
   }
-  if (SAVED.test(lower) && negative)
+  if (SAVED.test(wording) && negative)
     found.push({ symptom: "S-SAVE", route: content("workflow") });
-  if (REMINDER.test(lower) && negative)
+  if (REMINDER.test(wording) && negative)
     found.push({ symptom: "S-REMIND", route: content("workflow") });
-  if (SCRIPT.test(lower) && negative)
+  if (SCRIPT.test(wording) && negative)
     found.push({ symptom: "S-SCRIPT", route: { packId: "logs-and-errors" } });
-  if (ONBOARDING.test(lower) && negative && !kind)
+  if (ONBOARDING.test(wording) && negative && !kind)
     found.push({ symptom: "S-ONBOARD", route: content("workflow") });
-  if (LOCALE_PROBLEM.test(lower)) {
-    const language = wantedLanguage(lower);
+  if (LOCALE_PROBLEM.test(wording)) {
+    const language = wantedLanguage(wording);
     found.push({
       symptom: "S-LOCALE",
       route: content(kind ?? "workflow", language ? { language } : {}),
@@ -450,7 +452,7 @@ function phase3Symptoms(
     (kind === "announcement" ||
       kind === "checklist" ||
       kind === "knowledgeContent") &&
-    (negative || SHOWS_AGAIN.test(lower))
+    (negative || SHOWS_AGAIN.test(wording))
   ) {
     found.push({ symptom: KIND_SYMPTOM[kind], route: content(kind) });
   }

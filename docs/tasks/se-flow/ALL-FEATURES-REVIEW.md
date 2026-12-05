@@ -1452,6 +1452,10 @@ open", "missing" and the like. The phrases:
   checklist or knowledge content named with any negative, or one that
   "keeps showing", runs that kind's symptom.
 
+The item's own name is not wording: the phrases read the message with the
+quoted name taken out, so the announcement "Quarter close reminder" is not
+a reminder problem (found by the Phase 3 E2E, step 5).
+
 S-SAVE, S-REMIND, S-ONBOARD and S-LOCALE run the workflow content check
 (the item's name when given), because their items are workflows or the
 widget list. How-tos, Studio wording and `NOT_A_SYMPTOM` stay out.
