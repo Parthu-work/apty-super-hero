@@ -124,7 +124,14 @@ export async function runCase(
     if (userId && (await user.count())) await user.fill(userId);
     await intake.getByRole("button", { name: "Run checks" }).click();
   }
-  await card.waitFor({ timeout: 45_000 });
+  await card.waitFor({ timeout: 45_000 }).catch(async (error) => {
+    const shown = await panel
+      .getByRole("region")
+      .evaluateAll((regions) =>
+        regions.map((r) => r.getAttribute("aria-label")),
+      );
+    throw new Error(`${error.message}\ncards shown: ${JSON.stringify(shown)}`);
+  });
   await card.getByTestId("case-result").waitFor({ timeout: 45_000 });
   await openVerdictDetails(card);
   const out = {
@@ -137,6 +144,8 @@ export async function runCase(
     // Passed and info rows show only in the live checklist, which the
     // result replaces: each row's last text as it was shown.
     rowsSeen: await panel.evaluate(() => Object.values(window.__wp15Rows)),
+    // Each row's id, `version:ruleId:subject`, as the live checklist showed it.
+    rowIds: await panel.evaluate(() => Object.keys(window.__wp15Rows)),
     issues: await card
       .locator('[data-testid="case-result"] li[data-rule-id]')
       .evaluateAll((items) =>
@@ -190,6 +199,45 @@ export function assertCleanCase(run, { contentConfigs, token = false }) {
       run.times.firstRow <= (run.times.result ?? Number.POSITIVE_INFINITY),
     "the rows show before the result",
   );
+}
+
+/**
+ * ALL-FEATURES Phase 3 (owner addition): the user's file is read with GET
+ * at most once and never written, and no `sessionStorage` value the page
+ * holds (`markers`) reaches the card, the extension's storage or a model.
+ * Closes the case's panel and page, which the case must have kept.
+ */
+export async function assertUserFileAndSession(
+  { model, served },
+  run,
+  { userPath, markers },
+) {
+  try {
+    const reads = run.requests.filter((r) => r.path === userPath);
+    assert.ok(reads.length <= 1, `${userPath} read ${reads.length} times`);
+    const writes = served.filter(
+      (r) => r.path.includes("/users/") && r.method !== "GET",
+    );
+    assert.deepEqual(writes, [], "the user's file is never written");
+    const stored = await extensionStorageText(run.panel);
+    const sent = JSON.stringify(model.requests);
+    for (const marker of markers) {
+      assert.ok(!run.text.includes(marker), `${marker} on the card`);
+      assert.ok(
+        !run.rowsSeen.some((row) => row.includes(marker)),
+        `${marker} in a row`,
+      );
+      assert.ok(
+        !stored.includes(marker),
+        `${marker} in the extension's storage`,
+      );
+      assert.ok(!sent.includes(marker), `${marker} sent to a model`);
+    }
+    return reads.length;
+  } finally {
+    await run.panel.close();
+    await run.page.close();
+  }
 }
 
 /** A bare how-to on `open()`'s page: answered by the model, no content request. */

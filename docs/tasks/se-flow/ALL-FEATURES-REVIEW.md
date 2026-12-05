@@ -66,6 +66,10 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 A-10 items | the commit after the page reads | A-10 looks in each Phase 3 kind's own list: announcement.json, knowledge-content.json, 5.x checklist.json, 4.x onboarding.json (4.x KC and tasks by their own name matchers); S-SAVE, S-REMIND and S-LINK in the workflow list; no list for a symptom with no item |
 | P3 A5-07 dialog | the commit after the step 4 hand-off | The page reads the marker of each dialog A5-07 counts inside Apty's open shadow roots; another dialog open is a candidate, never ✗; the announcement's own marker does not count |
 | P3 user file in a case | the commit after A5-07 | A case that runs User history (S-AUTO, S-ANNOUNCE, S-CHECKLIST, S-ONBOARD, S-SAVE, S-REMIND) reads `users/{userId}.json` once, on both versions, and its groups read it; before, only the 5.x S-AUTO pack read it, so the Phase 3 user-history rows always said "not read" |
+| P3 router: item name | `26dc7e0e` | The Phase 3 wording reads the message without the item's quoted name: the announcement "Quarter close reminder" no longer adds S-REMIND (found by the E2E) |
+| P3 LO4 language | `394a1d2a` | The language the SE names ("instead of French") reaches the 4.x case as the page's `language`, ahead of the item's name, so G4-05 decides it; before, only a query that was itself a language matched (found by the E2E) |
+| P3 LO5 exact name | `b6a331b7` | G5-14: with matches in several item files, the one exact match (ID or full name) is the item: "Create a lead" is the workflow, not the launcher "Start: Create a lead" (found by the E2E) |
+| P3 E2E matrices | the commit after LO5 | `se-flow-phase3-5x` (15 cases) and `se-flow-phase3-4x` (13): one per Phase 3 symptom and version, one per decided cause family, every reused condition's row or its covering line; each case also asserts the user file (GET at most once, never written) and that no `sessionStorage` value reaches the card, storage or a model (step 5) |
 
 ## 2. Test output
 
@@ -74,6 +78,11 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
   48.7 min. The suite grew from 398 since PHASE-1-REVIEW counted it.
 - After D-08 and the midnight stamp: agent-core 1119, browser-runtime
   3068 passing; E2E `se-flow-4x` 26/26, `replay-source` 4/4.
+- Phase 3 step 5 (the E2E matrices): `se-flow-phase3-5x` **15/15**,
+  `se-flow-phase3-4x` **13/13**; the affected Phase 1 and 2 files
+  (`se-flow-4x`, `se-flow-phase2-4x`, `se-flow-5x`, `se-flow-phase2-5x`)
+  re-run after the router, LO4 and LO5 fixes: **69/69**;
+  browser-runtime **3382/3382** (251 files), `tsc` clean.
 
 ## 3. Fail-then-pass proofs
 
@@ -1501,7 +1510,8 @@ workflow permalink (S-LAUNCH with S-LINK) stays "may not open".
   `storage.helpers.ts:10-23,55-67@bbb4cbc`). The player compares ids with
   `indexOf` against the numeric `id`, so only numbers are kept. No key
   means none. Text that is not JSON, or blocked storage, is "unknown".
-* **5.x dialog open (A5-07).** Not read (§7).
+* **5.x dialog open (A5-07).** Read since the owner's addition (below):
+  the dialogs' markers in Apty's open shadow roots, a candidate only.
 
 ### Phase 3 step 4: item resolution and A-10
 
@@ -1557,6 +1567,83 @@ groups make. The replay caches each URL for the case
 memory: one GET. `readUserFile` now also reads the 4.x file, which the 4.x
 player reads from the same place (`player3.0/src/api/backend.ts:385-390@bbb4cbc`).
 Nothing is ever written.
+
+### Phase 3 step 5: the E2E matrices
+
+`tooling/e2e/se-flow-phase3-5x.e2e.test.mjs` (15 cases) and
+`se-flow-phase3-4x.e2e.test.mjs` (13 cases). Each case runs on a page the
+player runs on (5.x injected config; 4.x the fake Client), with the Agent
+reading the published files from a fake content host, and makes:
+
+* the Phase 1 checks (`assertCleanCase`): GET only, no cookie (4.x: the
+  empty `token=`), each file once, each content-config once, no model
+  request, no URL on the card, no console error, no customer code ran,
+  the rows before the result;
+* the owner's Phase 3 checks (`assertUserFileAndSession`, new in
+  `se-flow-kit.mjs`): `users/user-0001.json` read with GET at most once
+  (exactly once where a case's rows need it), no non-GET to any
+  `/users/` path on the host for the whole run, and a synthetic marker
+  in the page's `sessionStorage` (5.x: an extra id in the Later key;
+  4.x: a `userName` beside the dismissed ids in `apty-user-session-data`)
+  absent from the card, its rows, everything the extension keeps
+  (chrome.storage and IndexedDB) and every model request.
+
+`runCase` now also returns each row's id (`version:ruleId:subject`), and a
+card that does not appear names the cards that did. A decided cause is
+asserted from the case result, or, when the check's own card already
+lists it (the case result leaves those out, `case-run-section.tsx`), from
+its row shown as an Issue.
+
+**What the matrices found** (each fixed fail-then-pass in its own commit,
+above): the item's own name triggered Phase 3 wording (`26dc7e0e`); the
+4.x language was never handed to the case (`394a1d2a`); G5-14 lost an item
+whose name another file's item contains (`b6a331b7`). And three facts:
+the 5.x fixtures for announcement, checklist and knowledge content lack
+fields the 5.x schema mirror requires (`themeId`, `order`, `publish`,
+`toolType`, `applicationId`, and per kind `recurrenceConfig`,
+`contentJSON`, `contentURL`, `items`), so the player would drop them; the
+matrices build schema-valid synthetic rows, and one case keeps the
+fixture to show the drop is named (SCH-01). On 4.x the page's user is not
+read (WP8 reads it on 5.x only), so the 4.x case names the user in the
+message. The body redaction replaces the value of a flag whose name
+contains "session" (`widgetSessionTracker`), so D-41 cannot see that
+flag's missing status (§7).
+
+**Each reused condition and its E2E case** (owner addition, item 3):
+
+| Reused | Rule | Case |
+|---|---|---|
+| C-1 | `LD5-C-1` ("?", release unknown) | 5.x "S-SAVE: a saved workflow missing…" (a workflow with `EVERY_TIME`) |
+| C-2, C-4 | `UH5-C-2`, `UH5-C-4` | 5.x "S-SAVE: …" |
+| C-3 (C-12) | `UH5-C-3` | 5.x "S-SAVE: …" (candidate) |
+| C-5 | `LD5-C-5` | 5.x "S-KC on a page with two Apty widgets, published after the page loaded…" |
+| C-8 | `LD5-C-8` | the same case (two `<apty-widget>` hosts) |
+| C-9 | `LD5-C-9` | **covered by** `load-5x.test.ts` "C-9: the widget without window-script": the E2E pages run the player in Injected mode with no Client, which needs no window-script, so no E2E page here can show it. S-ANNOUNCE, S-CHECKLIST and S-KC run the same load group (`content-not-visible.ts:1007`) |
+| W5-72 (C5-02, C5-03) | `CL5-W5-72` | 5.x "S-CHECKLIST: an item whose workflow is not published…" |
+| P5-01 | `AN5-P5-01` | 5.x "S-ANNOUNCE: a one-time announcement the user dismissed…" (layout text only in French) |
+| W5-07 (G5-12) | `LD5-03` | 5.x "S-ANNOUNCE: Later in this tab…" |
+| W5-19 | `KC5-K5-04` | 5.x "S-KC: hidden from the widget…" |
+| K5-07 | `WL5-K5-07` | the same case |
+| D-14 | `AN4-A4-14` | 4.x "S-ANNOUNCE: dismissed in this browser session…" (template not published) |
+| D-16 | `W4X-04` | 4.x "S-ANNOUNCE in Pulse-only mode…" |
+| D-41 | `LD4-D-41` | the same case (`customTabOrder` without a status) |
+| D-28 | `LO4-D-28` | 4.x "S-LOCALE: …" (publishing off) |
+| D-39 | `LO4-D-39` | the same case |
+| G4-04 | `LD4-G4-04` | the same case |
+| D-29, D-30, D-31 | `KC4-D-29`, `KC4-D-30`, `KC4-D-31` | 4.x "S-KC: hidden from the widget…" |
+| D-32 | `AN4-A4-01`, `KC4-K4-07` | 4.x, both "S-LINK" cases |
+| D-38 | `SCR-11` | 4.x "S-SCRIPT: …" (a Custom user ID key, Extension mode: "?") |
+
+**Cases per symptom.** 5.x: S-ANNOUNCE (Later A5-04; dismissed once A5-05
+with P5-01; another dialog open A5-07 as a candidate; a dropped item
+named by SCH-01), S-CHECKLIST (W5-72), S-KC (K5-04; C-8 and C-5),
+S-LOCALE (G5-14), S-LINK (A5-08), S-SAVE (C-3 candidate), S-REMIND (C-11),
+S-SCRIPT, S-DAPTY, S-LOGS, S-PAGE. 4.x: S-ANNOUNCE (A4-08 with A4-14;
+Pulse-only and a partial flag; accepted A4-05), S-KC (K4-04), S-ONBOARD
+(O4-05), S-LOCALE (G4-05), S-LINK (A4-01; K4-07), S-CHECKLIST, S-SCRIPT
+(D-36 info, SCR-11), S-DAPTY, S-LOGS, S-PAGE. S-SCRIPT, S-DAPTY, S-LOGS
+and S-PAGE have no decided cause of their own in these files: each case
+asserts that it ran as a case with its rows.
 
 ## 4. Owner decisions as answered
 
@@ -1639,6 +1726,17 @@ PHASE-1-COMPLETION §5) stand.
   renders no marker, and a running workflow may have no step on the top
   frame.
 - P3 AN4: `dismissedAnnouncements` is **closed** by step 4 (read only).
+- P3 step 5: on 4.x the page's user is not read (`pageUserOf` reads a 5.x
+  page only), so a 4.x case reads `users/{id}.json` only when the SE
+  names the user ("user ID …") or gives it in the intake. **Partial**,
+  WP8's scope; not changed here.
+- P3 step 5: D-41 cannot see `widgetSessionTracker` published without a
+  status. The body redaction (required for everything the Agent reads)
+  replaces the value of a key whose name contains "session", so the flag
+  reads as text, not as a flag with no status. **Partial**; the redaction
+  is not weakened. The other flag on by default (`customTabOrder`) is seen.
+- P3 step 5: C-9 has no E2E case (the E2E pages run the player in
+  Injected mode, which needs no window-script); its unit test covers it.
 
 - The Phase 2 groups in a case (step 3): the element rows are **closed**
   by step 4 for a named item (§3). Still "?" by design: no item named,
@@ -1682,33 +1780,28 @@ Step 2 names the schema
 drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
 reported there as drops, and get their rule IDs with the check groups.
 
-## Hand-off (2026-12-05, Phase 3 step 4 complete: the enabled set, the router's wording, Ask Dapty and titles, the page reads, A-10 per kind)
+## Hand-off (2026-12-05, Phase 3 step 5 complete: the E2E matrices)
 
 **Done:** Phase 2 (complete, `6793fde`). FINISH-ALL: start `024eafd`;
 Step 0 D-01 `bc0f764`; Phase 3 step 1, the inventory (`0ee5ec5`,
 `ba1315b`); C-19 inferred (`ee0e9be`); step 2, the schema mirrors
 (`49af1eda`); the reach audit (`b34baf35`); step 3 (AN5 `ed598aab` …
-the reused conditions `aa2f530a`). Step 4: the enabled set (`377ab5d3`),
-the wording (`c64c41b0`), the tests that assumed Phase 3 was off
-(`de4b5c1c`), Ask Dapty and the titles (`33fec822`), the page reads
-(`ded098c4`), A-10 per kind (`051d0fac`). **Step 4 is done.** The audit
-`--pinned --phase 1,2,3` passes.
+the reused conditions `aa2f530a`); step 4 (`377ab5d3` … `051d0fac`,
+reviewed OK by the owner up to `c12a559`). Owner addition: A5-07 as a
+candidate (`a7df21de`). Step 5: the user file once per case (`36890aea`),
+the router ignores the item's name (`26dc7e0e`), the 4.x language
+(`394a1d2a`), G5-14 exact name (`b6a331b7`), the E2E matrices (the commit
+after). **Step 5 is done**, and with it owner addition item 3 (the table in
+§3, "Phase 3 step 5").
 
-**Partial:** the 5.x "dialog open" (A5-07) is not read (§7, by evidence).
+**Partial (§7):** the 4.x page's user is not read (the SE names it); D-41
+cannot see `widgetSessionTracker` behind the redaction; C-9 has no E2E
+page (unit-covered).
 
 **Owner items, unchanged:** the MCP `offscreen` permission (ask once in
 Phase 4), W5-51 once a release contains `bc82576a`; 5.x smoke not run.
 
-**Owner addition (2026-12-05):** items 1 and 2 are done (every reused
-condition names the Phase 3 symptom that runs its rule; the reach audit).
-Item 3 remains: each reused condition gets a Phase 3 E2E case, or a line
-naming the case that covers it (step 5).
-
-**Exact next step:** Phase 3, step 5: `tooling/e2e/se-flow-phase3-5x` and
-`se-flow-phase3-4x`, written failing first. One case per Phase 3 symptom ×
-version (S-ONBOARD 4.x only; S-SAVE and S-REMIND 5.x only), plus one per
-decided cause family. Each case asserts the Phase 2 hygiene set and "the
-user file is read with GET at most once and never written". Each reused
-condition gets a case, or a line naming its covering case. Then Checkpoint
-3 (step 6): set `audit:apty-coverage` to `--phase 1,2,3`, run the full E2E,
-write the REVIEW section, the phase REPORT and a 10–14 case hand-test script.
+**Exact next step:** Checkpoint 3 (step 6): set `audit:apty-coverage` to
+`--phase 1,2,3 --pinned`, run the full E2E (`npm run test:e2e`), write the
+REVIEW section, the phase REPORT and a 10–14 case hand-test script. Then
+Phase 4.

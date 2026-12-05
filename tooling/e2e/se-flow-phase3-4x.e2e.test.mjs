@@ -1,0 +1,417 @@
+/**
+ * ALL-FEATURES Phase 3 step 5, 4.x: announcements, knowledge content,
+ * onboarding, the language, links, checklists, scripts, Ask Dapty, logs and
+ * element selection as cases on a page the fake 4.x Client injects into,
+ * the Agent reading the published files itself. Each case makes the Phase 1
+ * matrix's assertions (`assertCleanCase`, with the empty token=) and the
+ * owner's Phase 3 ones (`assertUserFileAndSession`): the user's file read
+ * with GET at most once and never written, and nothing from the page's
+ * `apty-user-session-data` (sessionStorage) on a card, in storage or in a
+ * model request. One case per Phase 3 symptom, one per decided cause family
+ * (AN4, KC4, ON4, LO4), and each reused condition's row (`assertRan`).
+ * The Phase 3 files are synthetic: the 4.x fixtures have none.
+ */
+import assert from "node:assert/strict";
+import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { after, before, describe, it } from "node:test";
+import {
+  launchBrowser,
+  ROOT,
+  startMockModel,
+  startPageServer,
+  tempDir,
+} from "./harness.mjs";
+import { ensurePolicyBuild, setTestPolicy } from "./policy-build.mjs";
+import {
+  assertCleanCase,
+  assertUserFileAndSession,
+  runCase,
+  startContentHost,
+} from "./se-flow-kit.mjs";
+
+const FIXTURES = join(
+  ROOT,
+  "packages/browser-runtime/src/apty/diagnosis/fixtures/content-4x",
+);
+const TENANT = "yA87eWGa";
+const APP = "301";
+const ENV = "1";
+const USER = "user-0001";
+/** A synthetic value in the page's session data: it must never leave the page. */
+const SESSION_MARKER = "session-marker-4x-91c2";
+
+const fixture = (name) => readFileSync(join(FIXTURES, name), "utf8");
+const tenant = `/tenant-${TENANT}`;
+const app = `${tenant}/app-${APP}`;
+const env = `${app}/env-${ENV}`;
+const userPath = `${app}/users/${USER}.json`;
+const CONTENT_CONFIGS = [
+  `${tenant}/content-config.json`,
+  `${app}/content-config.json`,
+];
+
+/** D-14: a smart canvas whose template smart-canvas-templates.json lacks. */
+const ANNOUNCEMENT = {
+  id: 7001,
+  name: "Quarter close",
+  priority: 2,
+  formId: 3101,
+  isAlert: false,
+  conditions: [],
+  templateId: 5,
+  properties: { 1: { title: "Quarter close" } },
+};
+const KC = {
+  id: 9101,
+  name: "Expense policy",
+  type: 3,
+  keywords: [],
+  locales: { 1: { message: "Expense policy" } },
+  hideInWidget: true,
+};
+const TASK = {
+  id: 77,
+  name: { 1: "New starter" },
+  deployment: 0,
+  segments: [],
+  items: [{ id: 18515, type: 4, itemDeployment: 2 }],
+};
+const LANGS = [
+  { id: 1, code: "en", name: "English", showInPlayer: true, aliasCodes: [] },
+  { id: 2, code: "fr", name: "French", aliasCodes: ["fr-ca"] },
+];
+
+let browser;
+let model;
+let site;
+let content;
+let pageOrigin;
+
+function routes() {
+  const appUrls = JSON.parse(fixture("app-urls.json"));
+  appUrls[0].environments["1"].url = `${pageOrigin}/crm/*`;
+  return {
+    [`${tenant}/content-config.json`]: JSON.stringify({ latest: 100 }),
+    [`${tenant}/app-urls.json`]: JSON.stringify(appUrls),
+    [`${tenant}/feature-flag.json`]: fixture("feature-flag.json"),
+    [`${app}/content-config.json`]: JSON.stringify({ latest: 300 }),
+    [`${app}/app-data.json`]: fixture("app-data.json"),
+    [`${app}/segments.json`]: fixture("segments.json"),
+    [`${app}/rules.json`]: fixture("rules.json"),
+    [`${app}/langs.json`]: JSON.stringify(LANGS),
+    [userPath]: "{}",
+    [`${env}/flow.json`]: fixture("flow.json"),
+    [`${env}/form.json`]: fixture("form.json"),
+    [`${env}/tooltip.json`]: fixture("tooltip.json"),
+    [`${env}/launcher.json`]: fixture("launcher.json"),
+    [`${env}/validation.json`]: fixture("validation.json"),
+    [`${env}/announcement.json`]: JSON.stringify([ANNOUNCEMENT]),
+    [`${env}/smart-canvas-templates.json`]: JSON.stringify([{ id: 6 }]),
+    [`${env}/knowledge-content.json`]: JSON.stringify([KC]),
+    [`${env}/onboarding.json`]: JSON.stringify([TASK]),
+    [`${env}/activities.json`]: "[]",
+  };
+}
+
+function fakeClient(contentURL) {
+  const dir = join(tempDir("apty-e2e-se-flow-p3-4x-"), "client");
+  cpSync(join(ROOT, "tooling/e2e/fixtures/fake-4x-extension-client"), dir, {
+    recursive: true,
+  });
+  writeFileSync(
+    join(dir, "config.json"),
+    JSON.stringify({
+      contentURL,
+      tenantKey: TENANT,
+      regExpUrlFlag: false,
+      isSelfHosted: false,
+      apiKey: "never-read-by-the-agent",
+    }),
+  );
+  return dir;
+}
+
+/** The player's session data (`announcement.helpers.ts:191-194@bbb4cbc`), with the marker in it. */
+const session = (announcements) =>
+  `<script>sessionStorage.setItem("apty-user-session-data", ${JSON.stringify(
+    JSON.stringify({ announcements, userName: SESSION_MARKER }),
+  )});</script>`;
+
+before(async () => {
+  model = await startMockModel();
+  site = await startPageServer({
+    "/crm/app.html": `<title>CRM</title><h1>Accounts</h1>${session([])}`,
+    "/crm/dismissed.html": `<title>CRM</title><h1>Accounts</h1>${session([7001])}`,
+  });
+  pageOrigin = site.origin.replace("127.0.0.1", "localhost");
+  content = await startContentHost(routes);
+  browser = await launchBrowser({
+    extensionDir: ensurePolicyBuild(),
+    extraExtensions: [fakeClient(content.host.origin)],
+  });
+  await setTestPolicy(browser, { aptyContentOrigins: [content.host.origin] });
+});
+
+after(async () => {
+  await browser?.close();
+  model?.close();
+  site?.close();
+  content?.host.close();
+});
+
+/** The fake Client injects only on localhost pages. */
+const opener = (path) => async () => {
+  const page = await browser.context.newPage();
+  await page.goto(`${pageOrigin}${path}`);
+  await page.waitForFunction(() =>
+    Array.from(document.scripts).some((s) => s.src.endsWith("/window.var.js")),
+  );
+  return page;
+};
+
+const harness = () => ({
+  browser,
+  model,
+  served: content.served,
+  overrides: content.overrides,
+  routes,
+});
+
+/** One Phase 3 case: the Phase 1 checks, then the owner's Phase 3 checks. */
+async function phase3Case(path, options) {
+  const run = await runCase(harness(), {
+    open: opener(path),
+    userId: USER,
+    keep: true,
+    ...options,
+  });
+  try {
+    assertCleanCase(run, { contentConfigs: CONTENT_CONFIGS, token: true });
+  } catch (error) {
+    await run.panel.close();
+    await run.page.close();
+    throw error;
+  }
+  const userReads = await assertUserFileAndSession(harness(), run, {
+    userPath,
+    markers: [SESSION_MARKER],
+  });
+  content.overrides.clear();
+  return { ...run, userReads };
+}
+
+/** What the case showed, for a failing assertion's message. */
+const seen = (run) =>
+  JSON.stringify({
+    issues: run.issues,
+    candidates: run.candidates,
+    rows: run.rowIds,
+  });
+
+/** The rows the checklist showed for `rule`, as their last text. */
+const rowsOf = (run, rule) =>
+  run.rowIds.flatMap((id, i) =>
+    id.split(":")[1] === rule ? [run.rowsSeen[i]] : [],
+  );
+
+/**
+ * `rule` is a decided cause: in the case's result, or, when the check's own
+ * card already lists it (the case result leaves those out), a row shown as
+ * an issue.
+ */
+function assertIssue(run, rule) {
+  assert.ok(
+    run.issues.includes(rule) ||
+      rowsOf(run, rule).some((text) => text.startsWith("Issue")),
+    `${rule} is an issue: ${seen(run)}`,
+  );
+}
+
+/** Each rule ran in the case: a row the checklist showed, or a result line. */
+function assertRan(run, rules) {
+  const shown = new Set(run.rowIds.map((id) => id.split(":")[1]));
+  for (const rule of rules) {
+    assert.ok(
+      shown.has(rule) || run.issues.includes(rule),
+      `${rule} ran: ${seen(run)}`,
+    );
+  }
+}
+
+const ANNOUNCE_TITLE = "Why “Quarter close” may not be visible";
+
+describe("Phase 3, 4.x: each symptom and its decided cause", () => {
+  it("S-ANNOUNCE: dismissed in this browser session (AN4-A4-08), only the ids read from sessionStorage; its template is not published (AN4-A4-14, the reused D-14)", async () => {
+    const run = await phase3Case("/crm/dismissed.html", {
+      message: "the announcement 'Quarter close' isn't showing",
+      title: ANNOUNCE_TITLE,
+    });
+    assertIssue(run, "AN4-A4-08");
+    assertIssue(run, "AN4-A4-14");
+  });
+
+  it("S-ANNOUNCE in Pulse-only mode with a flag published without its status: the reused D-16 (W4X-04) and D-41 (LD4-D-41)", async () => {
+    const flags = JSON.parse(fixture("feature-flag.json"));
+    content.overrides.set(
+      `${tenant}/feature-flag.json`,
+      JSON.stringify({
+        ...flags,
+        pulse: { key: "Pulse", status: true },
+        // Not widgetSessionTracker: the body redaction replaces a
+        // "session" key's value, so its missing status cannot be seen.
+        customTabOrder: { key: "customTabOrder" },
+      }),
+    );
+    const data = JSON.parse(fixture("app-data.json"));
+    content.overrides.set(
+      `${app}/app-data.json`,
+      JSON.stringify({
+        ...data,
+        pulseConfig: { isEnabled: true },
+        environments: {
+          ...data.environments,
+          1: {
+            ...data.environments["1"],
+            enablePlayer: false,
+            pulseConfig: { isEnabled: true },
+          },
+        },
+      }),
+    );
+    const run = await phase3Case("/crm/app.html", {
+      message: "the announcement 'Quarter close' isn't showing",
+      title: ANNOUNCE_TITLE,
+    });
+    assertIssue(run, "W4X-04");
+    assertIssue(run, "LD4-D-41");
+    assert.match(run.text, /Pulse-only mode/);
+  });
+
+  it("S-ANNOUNCE: accepted, it is not shown again (AN4-A4-05), from the user's file read once", async () => {
+    content.overrides.set(
+      userPath,
+      JSON.stringify({
+        toolsCompletionProgress: {
+          announcements: [{ id: 7001, completionTime: "2026-11-20T09:00:00Z" }],
+        },
+      }),
+    );
+    // On 4.x the page's user is not read (WP8), so the SE names the user.
+    const run = await phase3Case("/crm/app.html", {
+      message: `the announcement 'Quarter close' isn't showing for user ID ${USER}`,
+      title: ANNOUNCE_TITLE,
+    });
+    assertIssue(run, "AN4-A4-05");
+    assert.equal(run.userReads, 1, "the user's file read once");
+  });
+
+  it("S-KC: hidden from the widget (KC4-K4-04); the reused D-29, D-30 and D-31 rows run", async () => {
+    const run = await phase3Case("/crm/app.html", {
+      message: "the knowledge content 'Expense policy' isn't showing",
+      title: "Why “Expense policy” may not be visible",
+    });
+    assertIssue(run, "KC4-K4-04");
+    assertRan(run, ["KC4-D-29", "KC4-D-30", "KC4-D-31"]);
+  });
+
+  it("S-ONBOARD: an undeployed task is dropped (ON4-O4-05)", async () => {
+    const run = await phase3Case("/crm/app.html", {
+      message: "the onboarding task 'New starter' doesn't show",
+      title: "Why the onboarding task “New starter” may not show or tick",
+    });
+    assertIssue(run, "ON4-O4-05");
+  });
+
+  it("S-LOCALE: the picker does not list French (LO4-G4-05); with publishing off, the reused D-28, D-39 and G4-04 rows run", async () => {
+    content.overrides.set(
+      `${tenant}/feature-flag.json`,
+      JSON.stringify({
+        regExpUrl: { key: "RegExpURL", status: false },
+        publishingSystem: { key: "PublishingSystem", status: false },
+      }),
+    );
+    const run = await phase3Case("/crm/app.html", {
+      message:
+        "the workflow 'Create a lead' shows in English instead of French",
+      title: "Why “Create a lead” may not show in the reader's language",
+    });
+    assertIssue(run, "LO4-G4-05");
+    assertRan(run, ["LO4-D-28", "LO4-D-39", "LD4-G4-04"]);
+  });
+
+  it("S-LINK: an announcement link needs its external ID (AN4-A4-01, the reused D-32)", async () => {
+    const run = await phase3Case("/crm/app.html", {
+      message: "the Apty link to the announcement 'Quarter close' doesn't open",
+      title: "Why “Quarter close” may not open from its link",
+    });
+    assertIssue(run, "AN4-A4-01");
+  });
+
+  it("S-LINK: a knowledge content link needs its external ID (KC4-K4-07, the reused D-32)", async () => {
+    const run = await phase3Case("/crm/app.html", {
+      message:
+        "the Apty link to the knowledge content 'Expense policy' doesn't open",
+      title: "Why “Expense policy” may not open from its link",
+    });
+    assertIssue(run, "KC4-K4-07");
+  });
+
+  it("S-CHECKLIST: the checklist case runs on 4.x", async () => {
+    const run = await phase3Case("/crm/app.html", {
+      message: "the checklist 'Getting started' isn't showing",
+      title: "Why “Getting started” may not be visible",
+    });
+    assert.ok(run.rowIds.length > 0, "the case's rows showed");
+  });
+
+  it("S-SCRIPT: activities are off (AC4-D-36); a Custom user ID key is not readable in Extension mode (SCR-11, the reused D-38)", async () => {
+    const data = JSON.parse(fixture("app-data.json"));
+    content.overrides.set(
+      `${app}/app-data.json`,
+      JSON.stringify({
+        ...data,
+        userIdentification: { type: "Custom", value: "employeeId" },
+      }),
+    );
+    const run = await phase3Case("/crm/app.html", {
+      message: "our custom script is not running on the page",
+      title: "Errors and logs",
+    });
+    assertRan(run, ["AC4-D-36", "SCR-11"]);
+  });
+
+  it("S-DAPTY: the Ask Dapty check runs as a case", async () => {
+    const run = await phase3Case("/crm/app.html", {
+      message: "Dapty is not answering my user",
+      title: "Ask Dapty chat check",
+    });
+    assert.ok(run.rowIds.length > 0, "the case's rows showed");
+  });
+
+  it("S-LOGS: errors and logs run as a case", async () => {
+    const run = await phase3Case("/crm/app.html", {
+      message: "any errors in the console?",
+      title: "Errors and logs",
+    });
+    assert.ok(run.rowIds.length > 0, "the case's rows showed");
+  });
+
+  it("S-PAGE: element selection runs as a case", async () => {
+    const run = await phase3Case("/crm/app.html", {
+      message: "I can't select any elements in Studio",
+      title: "Element selection on this page",
+    });
+    assert.ok(run.rowIds.length > 0, "the case's rows showed");
+  });
+});
+
+/*
+ * Reused conditions on 4.x and the case that runs each one's row:
+ * D-14: "S-ANNOUNCE: dismissed in this browser session…".
+ * D-16, D-41: "S-ANNOUNCE in Pulse-only mode…".
+ * D-29, D-30, D-31: "S-KC: …".
+ * D-28, D-39, G4-04: "S-LOCALE: …".
+ * D-32: both "S-LINK" cases (AN4-A4-01, KC4-K4-07).
+ * D-38: "S-SCRIPT: …" (SCR-11).
+ */
