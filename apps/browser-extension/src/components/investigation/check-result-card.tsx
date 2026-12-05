@@ -796,7 +796,7 @@ function GateRow({ gate }: { gate: GateResult }) {
   return (
     <li className="flex items-start gap-2 py-1">
       <Icon aria-hidden="true" className={cn("mt-0.5 size-4", className)} />
-      <span className="min-w-0 text-sm">
+      <span className="min-w-0 break-words text-sm">
         <span className="font-medium text-foreground">
           {t(`checkPack.gate.${gate.id}`)}
         </span>
@@ -1146,7 +1146,9 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
       className="space-y-3 rounded-lg border border-border p-3"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 className="min-w-0 text-sm font-medium text-foreground">{title}</h3>
+        <h3 className="min-w-0 break-words text-sm font-medium text-foreground">
+          {title}
+        </h3>
         <StatusBadge tone={VERDICT_TONE[verdict.status]}>
           {t(`checkPack.status.${verdict.status}`)}
         </StatusBadge>
