@@ -8,13 +8,16 @@
  * to the default display so failures are never hidden behind a
  * specialized view that doesn't know how to render them.
  */
+
+import type { DiagnosisResult } from "@apty/browser-runtime";
+import { ASK_DAPTY_RETRY_TOOL } from "@apty/browser-runtime/apty/ask-dapty/case";
 import { ChecklistProgress } from "@apty/ui/components/case-run";
 import { DefaultToolDisplay } from "@apty/ui/components/chatbot";
 import { useTranslation } from "@apty/ui/i18n/context";
 import type { ToolDisplaySlotProps } from "@apty/ui/types";
 import { OtherSiteFold } from "../cases/other-site-fold";
 import { AskAiCard, isAskAiOutput } from "./ask-ai-card";
-import { CheckResultCard } from "./check-result-card";
+import { AskDaptyGuidancePanel, CheckResultCard } from "./check-result-card";
 import { IntakeDisplay, isIntakeOutput } from "./intake-display";
 import { isKbMatches, KbMatchesCard } from "./kb-matches-card";
 import { isLookupResult, LookupCard } from "./lookup-card";
@@ -31,6 +34,17 @@ export function AptyToolDisplay(props: ToolDisplaySlotProps) {
     );
   }
   return <ToolDisplay {...props} />;
+}
+
+function isAskDaptyRetryOutput(
+  output: unknown,
+): output is { askDapty: NonNullable<DiagnosisResult["askDapty"]> } {
+  const askDapty = (output as { askDapty?: unknown } | null)?.askDapty;
+  return (
+    typeof askDapty === "object" &&
+    askDapty !== null &&
+    typeof (askDapty as { label?: unknown }).label === "string"
+  );
 }
 
 /** A stored case tool's result: its content stayed in memory (D-2, AUDIT A13). */
@@ -85,6 +99,26 @@ function ToolDisplay(props: ToolDisplaySlotProps) {
     props.tool.progress?.length
   ) {
     return <ChecklistProgress rows={props.tool.progress} />;
+  }
+  // Owner A4: the SE's Retry after Ask Dapty timed out.
+  if (
+    props.tool.toolName === ASK_DAPTY_RETRY_TOOL &&
+    props.tool.state === "executing" &&
+    props.tool.progress?.length
+  ) {
+    return <ChecklistProgress rows={props.tool.progress} />;
+  }
+  if (
+    props.tool.toolName === ASK_DAPTY_RETRY_TOOL &&
+    props.tool.state === "completed" &&
+    isAskDaptyRetryOutput(props.tool.output)
+  ) {
+    return (
+      <AskDaptyGuidancePanel
+        askDapty={props.tool.output.askDapty}
+        question={(props.tool.input as { question?: string } | null)?.question}
+      />
+    );
   }
   if (
     props.tool.toolName === "case_intake" &&

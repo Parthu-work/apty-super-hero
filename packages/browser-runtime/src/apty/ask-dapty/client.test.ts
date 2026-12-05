@@ -235,8 +235,7 @@ describe("askDapty", () => {
   it.each([
     "never_opens",
     "stream_400",
-    "non_sse",
-  ] as const)("falls back to the one-shot route once when the stream %s", async (m) => {
+  ] as const)("falls back to the one-shot route once when the stream fails before it is accepted (%s)", async (m) => {
     mode = m;
     const outcome = await ask();
     // The one-shot reply carries no tool rounds, so it cannot count as a KB answer.
@@ -248,6 +247,20 @@ describe("askDapty", () => {
     expect(seen.map((s) => s.path)).toEqual([
       expect.stringContaining("/widget/chat/stream?"),
       `/ai-service/api/v1/ai/${TENANT}/widget/chat?applicationId=${APP_5X}`,
+    ]);
+  });
+
+  // Owner A4 (2026-12-05): once 2xx headers arrive, the server has the question; a second POST would ask it twice.
+  it.each([
+    ["sends a 200 that is not a stream", "non_sse", "no_done"],
+    ["accepts the stream and then goes quiet", "stall", "timeout"],
+  ] as const)("never posts again when the server %s", async (_what, m, reason) => {
+    mode = m;
+    const outcome = ask();
+    if (m === "stall") await openThenCollect();
+    expect(await outcome).toEqual({ kind: "error", route: "stream", reason });
+    expect(seen.map((s) => s.path)).toEqual([
+      expect.stringContaining("/widget/chat/stream?"),
     ]);
   });
 
@@ -284,6 +297,25 @@ describe("createAskDaptyAsker", () => {
     await asker(policy, "5.x", "  workflow   not starting ");
     expect(seen).toHaveLength(1);
     await asker(policy, "5.x", "workflow stuck on step 3");
+    expect(seen).toHaveLength(2);
+  });
+
+  it("asks again only when the SE presses Retry, after a timeout (owner A4)", async () => {
+    mode = "stall";
+    const asker = createAskDaptyAsker({ redact: mask, limits: FAST });
+    const first = asker(policy, "5.x", "workflow not starting");
+    await openThenCollect();
+    expect(await first).toMatchObject({ kind: "error", reason: "timeout" });
+    expect(await asker(policy, "5.x", "workflow not starting")).toMatchObject({
+      reason: "timeout",
+    });
+    expect(seen).toHaveLength(1);
+    mode = "give_up";
+    expect(
+      await asker(policy, "5.x", "workflow not starting", undefined, {
+        retry: true,
+      }),
+    ).toMatchObject({ kind: "gave_up" });
     expect(seen).toHaveLength(2);
   });
 

@@ -19,7 +19,12 @@ import {
   askDaptyPendingRow,
   askDaptyRow,
   cardsGateOpen,
+  offersAskDaptyRetry,
 } from "./rows.js";
+
+/** The SE's Retry after a timeout (owner A4): `runCheck.packId`, and the tool its answer shows as. */
+export const ASK_DAPTY_RETRY_PACK = "ask-dapty";
+export const ASK_DAPTY_RETRY_TOOL = "ask_dapty_retry";
 
 /** Ask Dapty is asked for the symptoms a case answers; every other symptom keeps today's answer. */
 export const asksDaptyFor = (symptoms: readonly SymptomId[]): boolean =>
@@ -53,6 +58,8 @@ export interface AskDaptySummary {
   card?: { query: string; result: KbToolResult };
   /** A-7: the gate was open but no KB pack is loaded, so no card could answer. */
   cardsUnavailable?: "no_pack";
+  /** Owner A4: no answer in time; the card offers Retry. */
+  retry?: true;
 }
 
 /** "Nothing found": the checks finished with no cause in the data, or no data. */
@@ -128,5 +135,6 @@ export async function runCaseAskDapty({
     label: row.label,
     ...(guidance ? { guidance } : {}),
     cardsGateOpen: cardsGateOpen(outcome),
+    ...(offersAskDaptyRetry(outcome) ? { retry: true as const } : {}),
   };
 }

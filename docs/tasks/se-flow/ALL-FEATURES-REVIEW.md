@@ -1826,7 +1826,7 @@ and what was done:
 
 | # | Finding | Disposition |
 |---|---|---|
-| 1 | Ask Dapty POSTs a masked question to `aiBackendURL/ai-service/…/widget/chat[/stream]` (`ask-dapty/client.ts:70-77`), outside the content-host gate; on a stream timeout it falls back to the one-shot route, so a question can be sent twice | **By decision, recorded:** Ask Dapty is the owner's feature (A-9, "built-in KB default", ALL-FEATURES §5); the read-only rule is toward Apty *content*. The origin comes from the managed org policy (default `https://api.app.apty.ai`), which takes an origin only, https or loopback http (the fake ai-service, `org-policy.test.ts` "accepts a loopback http backend"). The twice-sent question is an owner question (below) |
+| 1 | Ask Dapty POSTs a masked question to `aiBackendURL/ai-service/…/widget/chat[/stream]` (`ask-dapty/client.ts:70-77`), outside the content-host gate; on a stream timeout it falls back to the one-shot route, so a question can be sent twice | **By decision, recorded:** Ask Dapty is the owner's feature (A-9, "built-in KB default", ALL-FEATURES §5); the read-only rule is toward Apty *content*. The origin comes from the managed org policy (default `https://api.app.apty.ai`), which takes an origin only, https or loopback http (the fake ai-service, `org-policy.test.ts` "accepts a loopback http backend"). The twice-sent question is **closed by the owner's A4 (2026-12-05)**: once the stream is accepted (2xx headers) the client never posts again; only a failure before that (no headers in 5 s, or a 4xx) takes the one-shot route |
 | 2 | `compiles()` builds `new RegExp(pattern)` on the main thread from tenant URL patterns (`agent-core` `versions/v4.ts:186-192`) | **Phase 1 decision, kept:** `7eb4589f` (WP2, owner-reviewed): compiling matches nothing, so it cannot backtrack; every match runs in the 50 ms worker. Not Phase 2 or 3 code |
 | 3 | The tab's read of a Client's web-accessible `player-config.json` / `config.json` had no timeout or size cap; the page names the extension id | **Fixed** (the commit after step 2): a 3 s abort, the body read as text and refused over 256 KB, `credentials: "omit"`. Fail-then-pass: `probes.test.ts` "gives up on a Client config file that does not answer in 3 s…" and "ignores a Client config file over 256 KB" failed on the old reader. E2E dapty-cdn and se-flow-5x 31/31 |
 | 4 | The user file is cached for one case only on success and 404; a timeout, 5xx or network failure is not, so a later pass of the same case can ask again | **Within the rule as tested:** a case's first pass reads it at most once and Re-check at most once more (the Phase 3 E2E); a failed read leaves nothing to reuse. Recorded, not changed |
@@ -2325,6 +2325,50 @@ Fail-then-pass:
 The comment in the Pulse-only E2E case that said why it used
 `customTabOrder` instead is removed; its assertions are unchanged.
 
+### Owner A4: the Ask Dapty timeout
+
+- `ask-dapty/client.ts`: a 2xx reply that is not an event stream, or has
+  no body, ends as an error (`no_done`) with no second POST (it took the
+  one-shot route). The one-shot route stays only for a failure before
+  acceptance: no headers in 5 s, or a 4xx. A timeout after the headers
+  was already final.
+- `ask-dapty/rows.ts`: a timeout reads "Ask Dapty didn't answer in time"
+  (was "Ask Dapty asked: error: no answer in 20 seconds");
+  `offersAskDaptyRetry` is true only after a timeout, and the summary
+  carries `retry: true`.
+- The card shows **Retry Ask Dapty** beside that row. Pressing it sends
+  the case's question with `runCheck.packId = "ask-dapty"`; the responder
+  asks the last case's question again for its version and symptoms
+  (`askDaptyRetryAnswer`), past the asker's one-per-question cache
+  (`retry: true`), and rejoins the outcome to the case. Its result shows
+  as `ask_dapty_retry` (the guidance, or the row and Retry again). The
+  guidance stays out of the model's transcript. `ask_dapty_retry` is a
+  case-content tool, so its result is never stored (D-2).
+- `live-ask-dapty.mjs` mirrors the client: no one-shot call once the
+  stream was accepted.
+
+Fail-then-pass:
+
+- `client.test.ts`: "never posts again when the server sends a 200 that
+  is not a stream" and "asks again only when the SE presses Retry" failed
+  (a second POST; no `retry` option), then passed; 18/18.
+- `rows.test.ts`: the timeout label and "offers Retry only after a
+  timeout" failed, then passed; 12/12.
+- `responder.test.ts` "after a timeout offers Retry, and asks again only
+  when the SE presses it": failed (no `retry` on the summary), then
+  passed.
+- `check-result-card.test.tsx` "after a timeout says so and offers
+  Retry…": failed (no button), then passed; 63/63.
+- `storage.test.ts`: `ask_dapty_retry`'s result is stored as a note;
+  failed, then passed.
+- `live-ask-dapty.test.mjs` "never calls the one-shot route once the
+  stream was accepted": failed, then passed; 6/6.
+- E2E `ask-dapty`: on the old build the stall case had no Retry and the
+  200-not-a-stream case posted to `/widget/chat` a second time; on the
+  new build 10/10. The stall case: one POST for the case, Retry pressed,
+  one more POST to the stream route, the guidance shows, no model
+  request.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -2398,6 +2442,10 @@ need is approved; each is recorded in §6 when made.
 | `browser-runtime` `ask-dapty/case.test.ts` (`asksDaptyFor`) | **Migrated (same decision):** S-ANNOUNCE asks Ask Dapty (was false); added S-LOGS true. S-WIDGET stays false |
 | `browser-runtime` `announcement-5x.test.ts` (A5-07, "an open dialog blocks it") | **Migrated (owner, 2026-12-05: "report A5-07 as a candidate, never a definite ✗"):** the dialog row is "?" with a candidate cause (was ✗), from the dialogs read on the page (`openDialogs`; was the boolean `dialogOpen`). Added: the announcement's own marker does not count, and no dialog gives no row. The order assertions are unchanged |
 | `browser-runtime` `case-run/user-file.test.ts` ("reads nothing for 4.x, whose user history is WP10's") | **Migrated (ALL-FEATURES Phase 3 step 2: "the user file: read it (GET) only for the affected user", both versions; the 4.x player reads it, `backend.ts:385-390@bbb4cbc`):** the 4.x file is read once (was not read). The 5.x tests are unchanged |
+| `browser-runtime` `ask-dapty/client.test.ts` ("falls back to the one-shot route once when the stream %s") | **Migrated (owner A4, 2026-12-05, approved):** `non_sse` (a 200 that is not a stream) no longer falls back; it moved to the new "never posts again…" test (one POST, `no_done`). `never_opens` and `stream_400` still fall back, unchanged |
+| `browser-runtime` `ask-dapty/rows.test.ts` (`cardsGateOpen`) | **Extended (owner A4):** the outcome table adds a timeout, which keeps the gate open. The other five entries are unchanged |
+| `tooling/e2e/ask-dapty.e2e.test.mjs` ("stalls: …") | **Migrated (owner A4, approved):** the row reads "Ask Dapty didn't answer in time" (was "no answer in 20 seconds"). Added: Retry is offered, the case made one POST, Retry makes one more to the stream route and shows the guidance. The result-first timing is unchanged |
+| `tooling/e2e/ask-dapty.e2e.test.mjs` ("gives identical rows…", the check part of the card) | **Same intent (owner A4):** the Retry button (`ask-dapty-retry`) is part of the Ask Dapty section, so it is left out of the check comparison with the row and the guidance. The compared check text is unchanged |
 | `browser-runtime` `probes.test.ts` ("finds each Client by its injected script…", "C-7: keeps only the origins…") | **Fixture, no assertion changed (Phase 4 step 1, the bounded read):** the fake `fetch` answers with `text()` (was `json()`), as the reader now reads the body as text to cap its size. Every expected value is unchanged |
 
 ## 7. Partial, and why

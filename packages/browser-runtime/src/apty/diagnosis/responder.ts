@@ -56,6 +56,8 @@ import { getRedactionMode } from "../../runtime/redaction-mode.js";
 import { applyResultPrivacy } from "../../runtime/result-privacy.js";
 import { currentValuePolicy } from "../../runtime/value-policy.js";
 import {
+  ASK_DAPTY_RETRY_PACK,
+  ASK_DAPTY_RETRY_TOOL,
   type AskDaptySummary,
   asksDaptyFor,
   type ChecksFinding,
@@ -785,6 +787,7 @@ export interface ResponderSources {
     version: AptyVersion,
     question: string,
     signal?: AbortSignal,
+    options?: { retry?: boolean },
   ) => Promise<AskDaptyOutcome>;
   /** SE flow WP11 (D-DAPTY-WHEN): when a case asks Ask Dapty. */
   askDaptyWhenOf?: () => Promise<AskDaptyWhen>;
@@ -850,11 +853,11 @@ const DEFAULT_SOURCES: ResponderSources = {
     worldReadsOnTab(tabOf(runContext), request),
   salesforceFrameOf: (runContext) => salesforceFrameOnTab(tabOf(runContext)),
   kbMatchesOf: (input, options) => localKbMatches(input, undefined, options),
-  askDaptyOf: async (version, question, signal) => {
+  askDaptyOf: async (version, question, signal, options) => {
     const state = await loadOrgPolicy();
     return state.kind === "active" && askDaptySource(state) === "off"
       ? { kind: "not_set_up", reason: "off" }
-      : askDaptyOnce(askDaptyPolicy(state), version, question, signal);
+      : askDaptyOnce(askDaptyPolicy(state), version, question, signal, options);
   },
   askDaptyWhenOf: async () => askDaptyWhen(await loadOrgPolicy()).when,
   loadedPacksOf: async () =>
@@ -1197,6 +1200,9 @@ export function createDiagnosisResponder(
     if (runCheck?.packId === ASK_AI_PACK) {
       return askAiAnswer(sources, runContext);
     }
+    if (runCheck?.packId === ASK_DAPTY_RETRY_PACK) {
+      return askDaptyRetryAnswer(sources, runContext);
+    }
     const requested = runCheck ? routeCheck(input, runCheck) : undefined;
     const lookup = requested ? undefined : routeLookup(input);
     if (lookup && sources.filesOf) {
@@ -1396,6 +1402,70 @@ async function askAiAnswer(sources: ResponderSources, runContext: unknown) {
     decision: {
       route: "model",
       ...tabVersionOf(pageUrl),
+      packs: [],
+    } satisfies TurnDecision,
+    progress: channel.rows,
+    final,
+  };
+}
+
+/**
+ * Owner A4: the SE's Retry after Ask Dapty timed out. Asks the last case's
+ * question once more, for its version and symptoms; nothing else asks again.
+ */
+async function askDaptyRetryAnswer(
+  sources: ResponderSources,
+  runContext: unknown,
+) {
+  const conversation = conversationOf(runContext) ?? "";
+  const last = lastCaseOf(conversation);
+  const version =
+    last && last.caseRun.version !== "unknown"
+      ? last.caseRun.version
+      : undefined;
+  const askDaptyOf = sources.askDaptyOf;
+  const policy = currentValuePolicy();
+  const channel = createRowChannel();
+  const final = runCaseAskDapty({
+    question: last?.question ?? "",
+    symptoms: last?.caseRun.symptoms ?? [],
+    version: askDaptyOf ? version : undefined,
+    when: "parallel",
+    checks: Promise.resolve("nothing"),
+    ask: (v, question) =>
+      askDaptyOf
+        ? askDaptyOf(v, question, caseSignal(conversation), { retry: true })
+        : Promise.resolve({ kind: "not_set_up", reason: "no_policy" }),
+    push: (row) => channel.push(row),
+  })
+    .then((summary) => {
+      if (summary) {
+        rememberCaseAskDapty(conversation, {
+          kind: summary.kind,
+          ...(summary.guidance
+            ? {
+                guidanceText: applyResultPrivacy(
+                  summary.guidance.text,
+                  policy,
+                ) as string,
+              }
+            : {}),
+          hasCard: false,
+        });
+      }
+      return {
+        result: { askDapty: summary },
+        // Guidance is for the SE only, never the model's transcript (WP11 item 6).
+        transcript: summary?.label ?? "",
+      };
+    })
+    .finally(() => channel.close());
+  return {
+    toolName: ASK_DAPTY_RETRY_TOOL,
+    params: { question: (last?.question ?? "").slice(0, 300) },
+    decision: {
+      route: "check",
+      ...tabVersionOf(await sources.pageUrlOf(runContext)),
       packs: [],
     } satisfies TurnDecision,
     progress: channel.rows,

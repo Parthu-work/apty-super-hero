@@ -2,8 +2,11 @@
  * The Ask Dapty client (SE flow WP11): one question to the ai-service
  * widget chat, read the way the player reads it
  * (apty-dap: apps/player/src/common/widget-chat-stream.ts:18-64@dc502c81),
- * with the one-shot route as the fallback when the stream never opens
+ * with the one-shot route as the fallback when the stream fails before the
+ * server accepts it
  * (apps/player/src/main-content-script/api-client/widget-chat-api-client.service.ts:55-88@dc502c81).
+ * Owner A4 (2026-12-05): once 2xx headers arrive the question is never posted
+ * again; the SE asks again with Retry.
  *
  * Only the masked question leaves: no user ID, chat ID, cookie or page data.
  */
@@ -263,7 +266,7 @@ async function readStream(
     // A proxy error page can come back as a 200 (the player's check, widget-chat-stream.ts:35-38).
     if (!isSse || !response.body) {
       response.body?.cancel().catch(() => undefined);
-      return { fallback: true };
+      return { ...reply, error: { reason: "no_done" } };
     }
     for await (const data of sseData(
       response.body,
@@ -344,7 +347,7 @@ async function readOneShot(
   }
 }
 
-/** One Ask Dapty call: the stream, or the one-shot route once when the stream never opens. */
+/** One Ask Dapty call: the stream, or the one-shot route once when the stream fails before it is accepted. */
 async function fetchAskDaptyReply(
   request: AskDaptyRequest,
   options: AskDaptyClientOptions = {},
@@ -415,6 +418,7 @@ export function createAskDaptyAsker(options: AskDaptyClientOptions = {}) {
     version: AptyVersion,
     question: string,
     signal?: AbortSignal,
+    { retry = false }: { retry?: boolean } = {},
   ): Promise<AskDaptyOutcome> => {
     const key = JSON.stringify([
       policy,
@@ -422,7 +426,7 @@ export function createAskDaptyAsker(options: AskDaptyClientOptions = {}) {
       redact(question.trim().replace(/\s+/g, " ")),
     ]);
     // A closed case's answer is never handed to the next one.
-    if (last?.key !== key || last.signal?.aborted) {
+    if (retry || last?.key !== key || last.signal?.aborted) {
       last = {
         key,
         outcome: askDapty(policy, version, question, {

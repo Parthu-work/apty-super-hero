@@ -1,6 +1,11 @@
 import type { AskDaptyOutcome } from "@apty/agent-core";
 import { describe, expect, it } from "vitest";
-import { askDaptyGuidance, askDaptyRow, cardsGateOpen } from "./rows.js";
+import {
+  askDaptyGuidance,
+  askDaptyRow,
+  cardsGateOpen,
+  offersAskDaptyRetry,
+} from "./rows.js";
 
 const OUTCOMES: Record<string, AskDaptyOutcome> = {
   kb: { kind: "kb_answer", route: "stream", reply: "Open the tab [1]." },
@@ -11,6 +16,7 @@ const OUTCOMES: Record<string, AskDaptyOutcome> = {
   },
   gaveUp: { kind: "gave_up", route: "stream" },
   error: { kind: "error", route: "stream", reason: "http", status: 503 },
+  timeout: { kind: "error", route: "stream", reason: "timeout" },
   unset: { kind: "not_set_up", reason: "no_policy" },
 };
 
@@ -23,12 +29,21 @@ describe("askDaptyRow", () => {
       "error",
       "Ask Dapty asked: error: the ai-service refused the request (503)",
     ],
+    ["timeout", "Ask Dapty didn't answer in time"],
     ["unset", "Ask Dapty: not set up (no KB tenant)"],
   ])("labels %s", (key, label) => {
     const row = askDaptyRow(OUTCOMES[key] as AskDaptyOutcome, "5.x");
     expect(row).toMatchObject({ id: "ask-dapty", group: "Knowledge", label });
     // Guidance, never a cause.
     expect(row.status).toBe("info");
+  });
+
+  it("offers Retry only after a timeout (owner A4)", () => {
+    expect(
+      Object.keys(OUTCOMES).filter((key) =>
+        offersAskDaptyRetry(OUTCOMES[key] as AskDaptyOutcome),
+      ),
+    ).toEqual(["timeout"]);
   });
 
   it("points at the KB setup when the first call after setup gives up", () => {
@@ -62,7 +77,14 @@ describe("cardsGateOpen", () => {
           cardsGateOpen(outcome),
         ]),
       ),
-    ).toEqual({ kb: false, web: true, gaveUp: true, error: true, unset: true });
+    ).toEqual({
+      kb: false,
+      web: true,
+      gaveUp: true,
+      error: true,
+      timeout: true,
+      unset: true,
+    });
   });
 });
 

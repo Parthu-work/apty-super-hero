@@ -196,6 +196,75 @@ describe("CheckResultCard", () => {
       );
     });
 
+    it("after a timeout says so and offers Retry, which asks Ask Dapty again for the case (owner A4)", async () => {
+      const { ChatContext } = await import("@apty/ui/components/chatbot");
+      const sendMessage = vi.fn(async () => {});
+      const timedOut = {
+        kind: "error",
+        label: "Ask Dapty didn't answer in time",
+        cardsGateOpen: true,
+        retry: true,
+      };
+      const { rerender } = render(
+        <ChatContext.Provider value={{ status: "idle", sendMessage } as never}>
+          <CheckResultCard
+            tool={tool({
+              ...nothingFound(),
+              caseRun: {
+                status: "clear",
+                headline: "No issue found in Apty's data",
+                version: "5.x",
+                symptoms: ["S-LIST"],
+                issues: [],
+                candidates: [],
+                notChecked: [],
+                rows: [],
+                question: "Create a lead is missing",
+              },
+              askDapty: timedOut,
+            })}
+          />
+        </ChatContext.Provider>,
+      );
+      expect(screen.getByTestId("ask-dapty-row")).toHaveTextContent(
+        "Ask Dapty didn't answer in time",
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Retry Ask Dapty" }));
+      expect(sendMessage).toHaveBeenCalledWith(
+        "Create a lead is missing",
+        undefined,
+        undefined,
+        { runCheck: { packId: "ask-dapty" } },
+      );
+
+      rerender(
+        <ChatContext.Provider value={{ status: "idle", sendMessage } as never}>
+          <AptyToolDisplay
+            tool={{
+              ...tool({
+                askDapty: {
+                  kind: "kb_answer",
+                  label: "Ask Dapty asked: answered from the KB",
+                  guidance: {
+                    title: "Ask Dapty guidance · KB · Apty 5.x",
+                    text: "Open the tab [1].",
+                  },
+                  cardsGateOpen: false,
+                },
+              }),
+              toolName: "ask_dapty_retry",
+            }}
+          />
+        </ChatContext.Provider>,
+      );
+      expect(
+        screen.getByRole("region", { name: "Ask Dapty guidance · KB" }),
+      ).toHaveTextContent("Open the tab [1].");
+      expect(
+        screen.queryByRole("button", { name: "Retry Ask Dapty" }),
+      ).toBeNull();
+    });
+
     it("keeps the card and names the outcome when Ask Dapty gave up", () => {
       const plain = nothingFound();
       render(

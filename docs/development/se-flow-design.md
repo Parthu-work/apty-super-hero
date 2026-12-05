@@ -225,7 +225,9 @@ for words such as "not", "missing", "nothing happens".
 - **The request:** `POST {aiBackendURL}/ai-service/api/v1/ai/{kbTenantId}/widget/chat/stream?applicationId={KB app for the case's version}`.
   - The body is `{message: redacted, context: [], envId, applicationType}`,
     with no `userId` and no `chatId`.
-  - If the stream does not open, fall back once to the one-shot route.
+  - If the stream fails before it is accepted (no headers in 5 s, or a
+    4xx), fall back once to the one-shot route. Never after 2xx headers:
+    a timeout then offers Retry (owner A4).
 - **The classes:**
 
   | Class | When | Result |

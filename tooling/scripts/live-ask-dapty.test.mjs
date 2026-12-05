@@ -43,6 +43,11 @@ before(async () => {
         res.end();
         return;
       }
+      if (streamMode === "html") {
+        res.writeHead(200, { "content-type": "text/html" });
+        res.end("<html>proxy</html>");
+        return;
+      }
       res.writeHead(200, { "content-type": "text/event-stream" });
       res.write(`data: ${JSON.stringify({ type: "token", text: "Sec" })}\n\n`);
       res.end(
@@ -118,6 +123,26 @@ describe("live-ask-dapty (Phase 4 step 6)", () => {
       assert.equal(report.oneShot.status, 200);
       assert.equal(report.oneShot.answered, true);
       assert.ok(!JSON.stringify(report).includes(SECRET_ANSWER));
+    } finally {
+      streamMode = "sse";
+    }
+  });
+
+  it("never calls the one-shot route once the stream was accepted, as the client does (owner A4)", async () => {
+    seen = [];
+    streamMode = "html";
+    try {
+      const report = await liveAskDapty({
+        policy: policy(),
+        version: "5.x",
+        question: "Synthetic: where is the publish button?",
+      });
+      assert.equal(report.fallback, undefined);
+      assert.equal(report.oneShot, undefined);
+      assert.deepEqual(
+        seen.map((r) => r.path.split("/").pop()),
+        ["stream"],
+      );
     } finally {
       streamMode = "sse";
     }

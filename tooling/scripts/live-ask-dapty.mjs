@@ -3,8 +3,8 @@
  * Phase 4 step 6: the owner's live check of Ask Dapty. Never in CI: it
  * runs only with APTY_LIVE_ASK_DAPTY=1 set. It sends one question, as the
  * Agent sends it (browser-runtime `ask-dapty/client.ts`: the stream route,
- * then the one-shot route when the stream does not open, gives a 4xx or
- * is not an event stream), and prints status and timing only: HTTP status,
+ * then the one-shot route when the stream does not open or gives a 4xx,
+ * never once it was accepted: owner A4), and prints status and timing only: HTTP status,
  * whether the body was an event stream, milliseconds to the headers, the
  * first byte and the end, the byte count, and whether a final answer came.
  * The question and the answer are never printed or stored.
@@ -202,8 +202,6 @@ function fallbackOf(stream) {
     return "the stream did not open in 5 s";
   if (stream.status >= 400 && stream.status < 500)
     return `stream HTTP ${stream.status}`;
-  if (stream.status === 200 && !stream.eventStream)
-    return "not an event stream";
   return undefined;
 }
 

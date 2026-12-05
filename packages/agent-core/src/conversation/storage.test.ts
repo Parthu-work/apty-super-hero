@@ -149,6 +149,7 @@ describe("SessionStorage: a case's content is never stored (D-2, AUDIT A13)", ()
     "get_apty_client_diagnostics",
     "inspect_extension_network",
     "list_extension_network_resources",
+    "ask_dapty_retry",
   ])("stores %s's result as a note: it holds what was read from the page or the Client", async (tool) => {
     expect(CASE_CONTENT_TOOLS.has(tool)).toBe(true);
     const backing = new InMemoryStorage<SerializedSession>();

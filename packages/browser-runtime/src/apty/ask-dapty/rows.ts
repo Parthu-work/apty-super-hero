@@ -14,7 +14,7 @@ import { redactText } from "../../runtime/redaction-mode.js";
 const ASK_DAPTY_ROW_ID = "ask-dapty";
 
 const ERROR_TEXT: Record<AskDaptyErrorReason, string> = {
-  timeout: "no answer in 20 seconds",
+  timeout: "no answer in time",
   http: "the ai-service refused the request",
   error_event: "the ai-service reported an error",
   error_reply: "the ai-service could not generate a reply",
@@ -89,6 +89,9 @@ export function askDaptyRow(
           : {}),
       };
     case "error": {
+      if (outcome.reason === "timeout") {
+        return { ...row, label: "Ask Dapty didn't answer in time" };
+      }
       const reason = outcome.reason ?? "no_done";
       const status = outcome.status ? ` (${outcome.status})` : "";
       return {
@@ -97,6 +100,11 @@ export function askDaptyRow(
       };
     }
   }
+}
+
+/** Owner A4: after a timeout the SE may ask once more; nothing asks again on its own. */
+export function offersAskDaptyRetry(outcome: AskDaptyOutcome): boolean {
+  return outcome.kind === "error" && outcome.reason === "timeout";
 }
 
 /** Whether the KB cards run: only when Ask Dapty did not answer from the KB (WP11 item 5). */

@@ -1562,6 +1562,56 @@ describe("the live checklist (SE flow WP7)", () => {
       });
     });
 
+    it("after a timeout offers Retry, and asks again only when the SE presses it (owner A4)", async () => {
+      const timeout: AskDaptyOutcome = {
+        kind: "error",
+        route: "stream",
+        reason: "timeout",
+      };
+      const timedOut = await runWith(timeout);
+      expect(timedOut.result.askDapty).toMatchObject({
+        label: "Ask Dapty didn't answer in time",
+        retry: true,
+      });
+      expect(timedOut.askDaptyOf).toHaveBeenCalledTimes(1);
+
+      const askDaptyOf = vi.fn(async () => OUTCOMES.kb as AskDaptyOutcome);
+      const respond = createDiagnosisResponder({
+        askDaptyOf,
+        pageUrlOf: async () => "https://crm.example.com/leads/42",
+      });
+      const answer = await respond(
+        "workflow Create a lead is missing from the widget",
+        {
+          runContext: { conversationId: "s-dapty", tabId: 3 },
+          runCheck: { packId: "ask-dapty" },
+        },
+      );
+      if (!isLocalAnswer(answer) || !answer.final) {
+        throw new Error("expected a streamed Retry answer");
+      }
+      expect(answer.toolName).toBe("ask_dapty_retry");
+      const settled = await answer.final;
+      expect(askDaptyOf).toHaveBeenCalledWith(
+        "5.x",
+        "Apty 5.x: workflow Create a lead is missing from the widget",
+        expect.any(AbortSignal),
+        { retry: true },
+      );
+      expect(settled.result).toMatchObject({
+        askDapty: {
+          kind: "kb_answer",
+          guidance: { title: "Ask Dapty guidance · KB · Apty 5.x" },
+        },
+      });
+      expect(settled.transcript).not.toContain("Open the tab");
+      const { lastCaseOf } = await import("../case-run/case-answer.js");
+      expect(lastCaseOf("s-dapty")?.askDapty).toMatchObject({
+        kind: "kb_answer",
+        guidanceText: "Open the tab [1].",
+      });
+    });
+
     it("is not asked for a non-workflow symptom", async () => {
       const askDaptyOf = vi.fn(async () => OUTCOMES.kb as AskDaptyOutcome);
       const respond = createDiagnosisResponder({

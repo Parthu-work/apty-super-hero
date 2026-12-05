@@ -2843,6 +2843,7 @@
     "filesFromCdn": "Content files read from Apty's content CDN, as the Apty Client does not report its calls.",
     "askDaptyGuidanceKb": "Ask Dapty guidance · KB",
     "kbCardsNoPack": "KB cards unavailable: no KB pack is loaded. To load one, open Settings, Knowledge base, and import the .kbpack.json file your KB owner shared.",
+    "askDaptyRetry": "Retry Ask Dapty",
     "askDaptyGuidanceWeb": "Ask Dapty guidance · may include web results",
     "titleDapty": "Ask Dapty chat check",
     "daptySource": {

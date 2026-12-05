@@ -60,6 +60,12 @@ const frame = (value) => `data: ${JSON.stringify(value)}\n\n`;
 
 /** The ai-service's stream route (ai-chat-widget.controller.ts:49-94@dc502c81). */
 function answerChat(res) {
+  // Accepted (2xx), but a proxy's page rather than a stream (owner A4).
+  if (aiMode === "non_sse") {
+    res.writeHead(200, { "content-type": "text/html" });
+    res.end("<html>proxy</html>");
+    return;
+  }
   res.writeHead(200, {
     "content-type": "text/event-stream",
     "cache-control": "no-cache",
@@ -169,7 +175,7 @@ const policyFor = (askDapty) => ({
 });
 
 /** One workflow case: pin the IDs, ask the symptom, read the settled card. */
-async function runCase({ mode, askDapty = "set" }) {
+async function runCase({ mode, askDapty = "set", retryWith }) {
   aiMode = mode;
   await setTestPolicy(browser, policyFor(askDapty));
   const page = await browser.context.newPage();
@@ -212,7 +218,7 @@ async function runCase({ mode, askDapty = "set" }) {
   const checks = await card.evaluate((root) => {
     const clone = root.cloneNode(true);
     for (const el of clone.querySelectorAll(
-      '[data-testid="ask-dapty-guidance"], [data-testid="ask-dapty-row"], [aria-label="KB cards that match"], [data-testid="kb-cards-unavailable"]',
+      '[data-testid="ask-dapty-guidance"], [data-testid="ask-dapty-row"], [data-testid="ask-dapty-retry"], [aria-label="KB cards that match"], [data-testid="kb-cards-unavailable"]',
     )) {
       el.remove();
     }
@@ -248,8 +254,24 @@ async function runCase({ mode, askDapty = "set" }) {
         n ? card.getByTestId("ask-dapty-row").textContent() : undefined,
       ),
     cardsUnavailable: await card.getByTestId("kb-cards-unavailable").count(),
-    consoleErrors: [...panel.consoleErrors],
+    retryOffered: await card
+      .getByRole("button", { name: "Retry Ask Dapty" })
+      .count(),
   };
+  // Owner A4: the SE presses Retry; nothing asks again before that.
+  if (retryWith) {
+    aiMode = retryWith;
+    const askedBeforeRetry = asked.length;
+    await card.getByRole("button", { name: "Retry Ask Dapty" }).click();
+    const guidance = panel.getByTestId("ask-dapty-guidance").last();
+    await guidance.waitFor({ timeout: 30_000 });
+    outcome.retry = {
+      guidance: await guidance.textContent(),
+      aiRequests: asked.slice(askedBeforeRetry),
+      modelRequests: model.requests.length - modelBefore,
+    };
+  }
+  outcome.consoleErrors = [...panel.consoleErrors];
   await panel.close();
   await page.close();
   return outcome;
@@ -279,14 +301,44 @@ describe("Ask Dapty beside a workflow case, against a fake ai-service", () => {
     );
   });
 
-  it("stalls: the result shows first, and the row says so after the 20 s limit (C7)", async () => {
-    runs.stall = await runCase({ mode: "stall" });
+  it("stalls: the result shows first, the row says so after the 20 s limit (C7), and Retry asks again only when pressed (owner A4)", async () => {
+    runs.stall = await runCase({ mode: "stall", retryWith: "kb" });
     assert.ok(
       runs.stall.firstShown < 10_000,
       `result after ${runs.stall.firstShown} ms`,
     );
-    assert.match(runs.stall.row ?? "", /no answer in 20 seconds/);
+    assert.equal(runs.stall.row, "Ask Dapty didn't answer in time");
     assert.equal(runs.stall.guidance, undefined);
+    assert.equal(runs.stall.retryOffered, 1);
+    // The stream was accepted, so the question was not posted again.
+    assert.equal(runs.stall.aiRequests.length, 1);
+    assert.equal(runs.stall.retry.aiRequests.length, 1);
+    assert.match(
+      runs.stall.retry.aiRequests[0].path,
+      /\/widget\/chat\/stream\?/,
+    );
+    assert.equal(
+      runs.stall.retry.aiRequests[0].body.message,
+      `Apty 5.x: ${QUESTION}`,
+    );
+    assert.match(runs.stall.retry.guidance ?? "", /Clear Hide from widget/);
+    assert.equal(runs.stall.retry.modelRequests, 0);
+  });
+
+  it("never posts again after an accepted reply that is not a stream (owner A4)", async () => {
+    const run = await runCase({ mode: "non_sse" });
+    assert.deepEqual(
+      run.aiRequests.map((r) => r.path),
+      [
+        `/ai-service/api/v1/ai/${KB_TENANT}/widget/chat/stream?applicationId=${KB_APP_5X}`,
+      ],
+    );
+    assert.equal(
+      run.row,
+      "Ask Dapty asked: error: the reply ended before it was complete",
+    );
+    assert.equal(run.retryOffered, 0);
+    assert.deepEqual(run.consoleErrors, []);
   });
 
   it("makes no call when the policy turns Ask Dapty off", async () => {

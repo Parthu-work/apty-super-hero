@@ -11,6 +11,7 @@ export const CASE_CONTENT_TOOLS: ReadonlySet<string> = new Set([
   "case_intake",
   "lookup_content",
   "ask_ai_anyway",
+  "ask_dapty_retry",
   "resolve_apty_context",
   "list_apty_files",
   "fetch_apty_file",

@@ -257,6 +257,9 @@ recorder and transcript keep only the final result.
   (`apps/ai-service/src/api/ai-chat-widget/ai-chat-widget.controller.ts:61,97-105`).
 - If the stream never opens, fall back to the one-shot route, as the player
   does (`apps/player/src/main-content-script/api-client/widget-chat-api-client.service.ts:71-88`).
+- Owner A4 (2026-12-05): once the stream is accepted (2xx headers), the
+  question is never posted again. A timeout after that shows "Ask Dapty
+  didn't answer in time" with a Retry button; only the SE's press asks again.
 
 **Classification (`DaptyAnswer.kind`)**
 

@@ -107,8 +107,9 @@ NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=<proxy CA bundle> node tooling/scripts/
 `tooling/scripts/live-ask-dapty.mjs` sends one question to Ask Dapty the
 way the Agent does:
 - the stream route first;
-- then the one-shot route, when the stream does not open in 5 s, answers
-  4xx or is not an event stream (`ask-dapty/client.ts`);
+- then the one-shot route, when the stream does not open in 5 s or
+  answers 4xx (`ask-dapty/client.ts`); never once the stream was accepted
+  with 2xx headers (owner A4, 2026-12-05);
 - POST, JSON, no credentials, no referrer, no redirects.
 
 It prints, for each route it called:

@@ -16,6 +16,7 @@ import type {
   RuleId,
   VerdictStatus,
 } from "@apty/browser-runtime";
+import { ASK_DAPTY_RETRY_PACK } from "@apty/browser-runtime/apty/ask-dapty/case";
 import { caseSupportText } from "@apty/browser-runtime/apty/case-run/support-copy";
 import { recordDaptyChat } from "@apty/browser-runtime/apty/dapty-page-capture";
 import { cardLayerOf } from "@apty/browser-runtime/apty/diagnosis/card-layers";
@@ -958,18 +959,45 @@ function DaptySection({
  * Ask Dapty's guidance (SE flow WP11 item 6): beside the result, never in
  * the issues list. Plain text: links and images in the reply are not rendered.
  */
-function AskDaptyGuidancePanel({
+export function AskDaptyGuidancePanel({
   askDapty,
+  question,
 }: {
   askDapty: NonNullable<DiagnosisResult["askDapty"]>;
+  /** The case's question, which Retry asks again (owner A4). */
+  question?: string | undefined;
 }) {
   const t = useCheckText();
+  const chat = useContext(ChatContext);
   const { guidance } = askDapty;
   if (!guidance) {
+    const busy = chat?.status !== "idle" && chat?.status !== "error";
     return (
-      <p className="text-xs text-muted-foreground" data-testid="ask-dapty-row">
-        {askDapty.label}
-      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <p
+          className="text-xs text-muted-foreground"
+          data-testid="ask-dapty-row"
+        >
+          {askDapty.label}
+        </p>
+        {askDapty.retry && chat && question && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            aria-label={t("checkPack.askDaptyRetry")}
+            data-testid="ask-dapty-retry"
+            onClick={() => {
+              void chat.sendMessage(question, undefined, undefined, {
+                runCheck: { packId: ASK_DAPTY_RETRY_PACK },
+              });
+            }}
+          >
+            {t("checkPack.askDaptyRetry")}
+          </Button>
+        )}
+      </div>
     );
   }
   return (
@@ -1194,7 +1222,10 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
             <NoCauseCardLayers pageId={result.cardPageId} />
           )}
         {result.askDapty && (
-          <AskDaptyGuidancePanel askDapty={result.askDapty} />
+          <AskDaptyGuidancePanel
+            askDapty={result.askDapty}
+            question={result.caseRun?.question}
+          />
         )}
         {result.askDapty?.cardsUnavailable === "no_pack" && (
           <p
