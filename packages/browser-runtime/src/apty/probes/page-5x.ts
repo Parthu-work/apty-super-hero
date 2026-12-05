@@ -67,6 +67,61 @@ export function laterAndLangInPage(): {
   return { later, ...(lang ? { htmlLang: lang.slice(0, 32) } : {}) };
 }
 
+export type OpenDialog =
+  | { kind: "announcement"; key: string }
+  | { kind: "knowledgeContent" | "checklistSuccess" | "workflowStep" };
+
+/**
+ * A5-07: the markers the 5.x player renders for each dialog
+ * `active-dialog.service.ts:23-29@3f3adba` counts, found inside Apty's open
+ * shadow roots (`shadow-dom.ts:20`; `apty-root.ts:10` marks each root):
+ * an announcement's `data-qa` (`SmartCanvasPreview.tsx:108`,
+ * `Announcement.tsx:38`), knowledge content's preview (`MediaPreview.tsx:245`),
+ * the checklist success dialog (`SuccessMessage.tsx:49-55,113`) and a
+ * workflow step (`AttachedWorkflowStep.tsx:183`, `FloatingStep.tsx:157,177`).
+ * Read only; only the kinds and an announcement's test-id suffix leave the
+ * page. Serialised on its own by `chrome.scripting`.
+ */
+export function openDialogsInPage(): OpenDialog[] {
+  const ANNOUNCEMENT = "studio-extension-announcement-";
+  const roots: ShadowRoot[] = [];
+  const visit = (root: ShadowRoot, depth: number) => {
+    if (roots.length >= 50 || depth > 4) return;
+    roots.push(root);
+    for (const el of Array.from(root.querySelectorAll("*")).slice(0, 5000)) {
+      if (el.shadowRoot) visit(el.shadowRoot, depth + 1);
+    }
+  };
+  for (const host of Array.from(
+    document.querySelectorAll("[data-apty-root]"),
+  )) {
+    if (host.shadowRoot) visit(host.shadowRoot, 0);
+  }
+  const keys = new Set<string>();
+  let kc = false;
+  let checklist = false;
+  let step = false;
+  for (const root of roots) {
+    for (const el of Array.from(
+      root.querySelectorAll(`[data-qa^="${ANNOUNCEMENT}"]`),
+    ).slice(0, 20)) {
+      keys.add(
+        (el.getAttribute("data-qa") ?? "").slice(ANNOUNCEMENT.length, 200),
+      );
+    }
+    kc ||= root.querySelector('[data-qa^="studio-media-preview-"]') !== null;
+    checklist ||=
+      root.querySelector('[role="dialog"] #success-message-body') !== null;
+    step ||= root.querySelector("[data-apty-workflow-step]") !== null;
+  }
+  return [
+    ...[...keys].map((key) => ({ kind: "announcement" as const, key })),
+    ...(kc ? [{ kind: "knowledgeContent" as const }] : []),
+    ...(checklist ? [{ kind: "checklistSuccess" as const }] : []),
+    ...(step ? [{ kind: "workflowStep" as const }] : []),
+  ];
+}
+
 export async function pageFacts5xOnTab(
   conversationId: string | undefined,
   tabId: number | undefined,
@@ -80,9 +135,10 @@ export async function pageFacts5xOnTab(
   configHosts?: ConfigHost[];
   later?: string[] | "unknown";
   htmlLang?: string;
+  openDialogs?: OpenDialog[];
 }> {
   if (tabId === undefined) return {};
-  const [loaded, user, augmentation, presence, probe, laterAndLang] =
+  const [loaded, user, augmentation, presence, probe, laterAndLang, dialogs] =
     await Promise.all([
       chrome.scripting
         .executeScript({ target: { tabId }, func: loadedAtInPage })
@@ -114,6 +170,10 @@ export async function pageFacts5xOnTab(
             first?.result as ReturnType<typeof laterAndLangInPage> | undefined,
         )
         .catch(() => undefined),
+      chrome.scripting
+        .executeScript({ target: { tabId }, func: openDialogsInPage })
+        .then(([first]) => first?.result as OpenDialog[] | undefined)
+        .catch(() => undefined),
     ]);
   const config =
     probe?.ok && probe.config.version === "5.x" ? probe.config : undefined;
@@ -122,6 +182,7 @@ export async function pageFacts5xOnTab(
     mode === "extension" && config ? configHostsOf(config) : [];
   return {
     later: laterAndLang?.later ?? "unknown",
+    ...(dialogs ? { openDialogs: dialogs } : {}),
     ...(laterAndLang?.htmlLang ? { htmlLang: laterAndLang.htmlLang } : {}),
     ...(mode ? { mode } : {}),
     ...(config?.isSelfHosted === true ? { selfHosted: true } : {}),

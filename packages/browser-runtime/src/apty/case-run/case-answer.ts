@@ -43,6 +43,7 @@ import { widgetList5x } from "../diagnosis/widget-list-5x.js";
 import type { PageFacts5x } from "../diagnosis/workflow-5x.js";
 import { workflow5x } from "../diagnosis/workflow-5x.js";
 import type { Page4xRead, Page4xRequest } from "../probes/page-4x.js";
+import type { OpenDialog } from "../probes/page-5x.js";
 import type { SalesforceFrame } from "../probes/salesforce-frame.js";
 import type { ScriptLookups } from "../probes/script-lookups.js";
 import type { WorldReadRequest, WorldReads } from "../probes/world-reads.js";
@@ -289,8 +290,8 @@ export interface CaseRun5xSources {
   language?: string;
   /** A5-04: the ids in the page's Later key, or "unknown" when it was not read. */
   later?: readonly string[] | "unknown";
-  /** A5-07: another dialog is open on the page. */
-  dialogOpen?: boolean;
+  /** A5-07: the Apty dialogs whose markers are on the page. */
+  openDialogs?: readonly OpenDialog[];
   /** G5-13: the page's `<html lang>`. */
   htmlLang?: string;
 }
@@ -399,7 +400,7 @@ export async function runCase5x(
         ...(language ? { language } : {}),
         ...(sources.htmlLang ? { htmlLang: sources.htmlLang } : {}),
         ...(sources.later ? { later: sources.later } : {}),
-        ...(sources.dialogOpen ? { dialogOpen: true } : {}),
+        ...(sources.openDialogs ? { openDialogs: sources.openDialogs } : {}),
         ...(sources.loadedAt ? { loadedAt: sources.loadedAt } : {}),
         ...(sources.pageUser ? { pageUser: sources.pageUser } : {}),
         ...(sources.selfHosted ? { selfHosted: true } : {}),

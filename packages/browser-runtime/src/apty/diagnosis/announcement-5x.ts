@@ -4,6 +4,7 @@
  * drop (SCH-01). Paths are under apty-dap `packages/` at `3f3adba`.
  */
 import type { AptyVersion, CheckGroup, SymptomId } from "@apty/agent-core";
+import type { OpenDialog } from "../probes/page-5x.js";
 import {
   type CheckGroupPack,
   collect,
@@ -21,8 +22,8 @@ export interface AnnouncementPage5x {
   language?: string;
   /** The ids in the host page's Later key, or "unknown" when it could not be read. */
   later?: readonly string[] | "unknown";
-  /** A checklist success message, knowledge content, workflow or announcement is open on the page. */
-  dialogOpen?: boolean;
+  /** A5-07: the Apty dialogs whose markers are on the page (an announcement by its test-id suffix). */
+  openDialogs?: readonly OpenDialog[];
 }
 
 export interface AnnouncementGroupInput extends GroupInputBase {
@@ -460,17 +461,51 @@ function orderFindings(
   } else {
     out.push({ ...base, label, status: "pass" });
   }
-  if (input.page.dialogOpen) {
+  const others = otherDialogs(input.page.openDialogs, labelOf(item));
+  if (others.length > 0) {
     out.push({
       ...row("AN5-A5-07", "A5-07", "Item", `${subject}:dialog`),
-      label: "No other dialog is open",
-      status: "fail",
-      reason:
-        "A checklist success message, knowledge content, workflow or another announcement is open, and the player shows no announcement over it.",
-      fix: "Close the open dialog and reload.",
+      label: "No other Apty dialog is open",
+      status: "unknown",
+      candidate: true,
+      reason: `The page shows ${others.join(", ")} from Apty, and the player shows no announcement while one is open. Whether it was open when the announcement was due is not known, and a running workflow can hold it back with no step on screen.`,
+      fix: "Close the open dialog, reload and look again.",
+      evidence: others.map((d) => `${d}: open in Apty's tool items`),
     });
   }
   return out;
+}
+
+const DIALOG_LABEL: Record<OpenDialog["kind"], string> = {
+  announcement: "another announcement",
+  knowledgeContent: "knowledge content",
+  checklistSuccess: "a checklist success message",
+  workflowStep: "a workflow step",
+};
+
+/** The player's test-id suffix for a name (`test-id-helper.ts:6-13@3f3adba`). */
+function testIdSuffix(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[_\s]+/g, "-")
+    .replace(/[^a-z0-9-]/g, "")
+    .replace(/^-+|(^|[^-])-+$/g, "$1")
+    .replace(/-+/g, "-");
+}
+
+/** The open dialogs but the announcement itself, as their labels. */
+function otherDialogs(
+  open: readonly OpenDialog[] | undefined,
+  name: string,
+): string[] {
+  const own = testIdSuffix(name);
+  return [
+    ...new Set(
+      (open ?? [])
+        .filter((d) => !(d.kind === "announcement" && d.key === own))
+        .map((d) => DIALOG_LABEL[d.kind]),
+    ),
+  ];
 }
 
 /** A5-08: a link opens it with no visibility rule, but it must survive the mapper (`permalink/permalink.service.ts:120-122`; `cdn/cdn.service.ts:924-935`). */

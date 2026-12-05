@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { laterAndLangInPage } from "./page-5x";
+import { laterAndLangInPage, openDialogsInPage } from "./page-5x";
 
 describe("laterAndLangInPage (A5-04, G5-13)", () => {
   afterEach(() => {
@@ -32,5 +32,47 @@ describe("laterAndLangInPage (A5-04, G5-13)", () => {
       "{not json",
     );
     expect(laterAndLangInPage().later).toBe("unknown");
+  });
+});
+
+describe("openDialogsInPage (A5-07)", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  const toolItems = () => {
+    const host = document.createElement("apty-content-items");
+    host.setAttribute("data-apty-root", "");
+    document.body.appendChild(host);
+    const root = host.attachShadow({ mode: "open" });
+    const body = document.createElement("body");
+    root.appendChild(body);
+    return body;
+  };
+
+  it("finds each dialog's marker inside Apty's open shadow roots, nested ones included", () => {
+    const body = toolItems();
+    body.innerHTML =
+      '<div data-qa="studio-extension-announcement-release-notes"></div>' +
+      '<div role="dialog"><div id="success-message-body"></div></div>' +
+      '<div data-apty-workflow-step="Step 1"></div>';
+    const nested = document.createElement("div");
+    body.appendChild(nested);
+    nested.attachShadow({ mode: "open" }).innerHTML =
+      '<div data-qa="studio-media-preview-expense-policy"></div>';
+    expect(openDialogsInPage()).toEqual([
+      { kind: "announcement", key: "release-notes" },
+      { kind: "knowledgeContent" },
+      { kind: "checklistSuccess" },
+      { kind: "workflowStep" },
+    ]);
+  });
+
+  it("ignores the same markers outside an Apty root, and finds none on a plain page", () => {
+    document.body.innerHTML =
+      '<div data-qa="studio-media-preview-x"></div><div data-apty-workflow-step="x"></div>';
+    expect(openDialogsInPage()).toEqual([]);
+    toolItems();
+    expect(openDialogsInPage()).toEqual([]);
   });
 });

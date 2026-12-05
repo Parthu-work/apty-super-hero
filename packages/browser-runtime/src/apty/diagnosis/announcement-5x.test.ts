@@ -390,10 +390,24 @@ describe("5.x announcement rows (AN5)", () => {
       order: null,
     });
     expect(status(run({ others: [unordered] }), "AN5-A5-07")).toBe("pass");
-    const dialog = run({ page: { dialogOpen: true } });
-    expect(
-      dialog.rows.filter((r) => r.ruleId === "AN5-A5-07").map((r) => r.status),
-    ).toEqual(["pass", "fail"]);
+  });
+
+  it("A5-07: another Apty dialog on the page is a candidate, never a definite cause; its own marker does not count", () => {
+    const dialogRows = (out: ReturnType<typeof run>) =>
+      out.rows.filter((r) => r.id.endsWith(":dialog"));
+    const open = run({
+      page: { openDialogs: [{ kind: "knowledgeContent" }] },
+    });
+    expect(dialogRows(open).map((r) => r.status)).toEqual(["unknown"]);
+    expect(open.causes.find((c) => c.subject.endsWith(":dialog"))?.kind).toBe(
+      "candidate",
+    );
+    expect(open.rows.some((r) => r.status === "fail")).toBe(false);
+    const own = run({
+      page: { openDialogs: [{ kind: "announcement", key: "release-notes" }] },
+    });
+    expect(dialogRows(own)).toEqual([]);
+    expect(dialogRows(run({ page: { openDialogs: [] } }))).toEqual([]);
   });
 
   it("A5-08: a link skips the audience and rules but not the missing text", () => {

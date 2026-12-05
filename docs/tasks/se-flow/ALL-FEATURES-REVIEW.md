@@ -64,6 +64,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 router: Ask Dapty and titles | the commit after the wording | The Ask Dapty question names each Phase 3 kind or feature; the card titles name S-LINK, S-SAVE, S-REMIND, S-LOCALE and S-ONBOARD (en, zh), with an item named or not |
 | P3 page reads | the commit after the titles | 5.x: the host page's Later key and `<html lang>` (A5-04, G5-13); 4.x: the announcements dismissed this session (A4-08). The 5.x "dialog open" is not readable (§7) |
 | P3 A-10 items | the commit after the page reads | A-10 looks in each Phase 3 kind's own list: announcement.json, knowledge-content.json, 5.x checklist.json, 4.x onboarding.json (4.x KC and tasks by their own name matchers); S-SAVE, S-REMIND and S-LINK in the workflow list; no list for a symptom with no item |
+| P3 A5-07 dialog | the commit after the step 4 hand-off | The page reads the marker of each dialog A5-07 counts inside Apty's open shadow roots; another dialog open is a candidate, never ✗; the announcement's own marker does not count |
 
 ## 2. Test output
 
@@ -1502,6 +1503,35 @@ workflow list. S-LOCALE, S-SCRIPT, S-DAPTY, S-LOGS and S-PAGE name no
 item, so A-10 reads no list for them (`app-urls.json` only). The cause names
 the kind ("so the announcement is never loaded here").
 
+### Phase 3: A5-07, another dialog open (owner addition, 2026-12-05)
+
+The player shows no announcement while it counts a dialog as active: the
+checklist success dialog, an open KC item, an active workflow or another
+announcement (`active-dialog.service.ts:23-29@3f3adba`). The tool items
+render in their own shadow root, `apty-content-items`
+(`define-main-content-script.tsx:41,54`). Each root is opened with
+`attachShadow({ mode: 'open' })` (`shadow-dom.ts:20`) and marked
+`data-apty-root` (`apty-root.ts:10-16`). The nested `ThemeOverride` roots
+are open too (`ThemeOverride.tsx:18-21`), and dialogs portal into the
+root's own body (`WithTheme.tsx:49-56`; lib `ThemeOverride.tsx:84-116`).
+The player's build strips no `data-qa` (`wxt.config.ts:108-120`,
+`vite.injected-config.ts:93-97`). The markers:
+
+| Dialog | Marker | Citation @3f3adba |
+|---|---|---|
+| Announcement | `data-qa="studio-extension-announcement-<name>"` | `SmartCanvasPreview.tsx:105-110`, `Announcement.tsx:38`; prefix `test-id-registry.ts:50`, form `test-id-helper.ts:6-24` |
+| Knowledge content | `data-qa="studio-media-preview-<name>"` | `MediaPreview.tsx:223-249` (`disablePortal`); `media-locators.ts:26`, `test-id-registry.ts:76` |
+| Checklist success | `role="dialog"` holding `#success-message-body` | `SuccessMessage.tsx:49-55,113` |
+| Workflow step | `data-apty-workflow-step` | `AttachedWorkflowStep.tsx:183`, `FloatingStep.tsx:157,177`; `recording.locators.ts:83` |
+
+`openDialogsInPage` (probes/page-5x.ts) walks the open shadow roots under
+each `data-apty-root` host on the top frame. The walk is bounded (50 roots,
+depth 4). It returns the kinds found, plus an announcement's test-id suffix
+so the announcement's own marker is left out. Nothing is stored. A5-07 adds
+a "?" row and a candidate cause when another dialog is there; no ✗. A
+smart-canvas workflow step carries the announcement prefix too, and it
+still counts as a dialog.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -1554,6 +1584,7 @@ PHASE-1-COMPLETION §5) stand.
 | `browser-runtime` `dapty-evidence.test.ts` (both tests) | **Fixture, no assertion changed:** S-DAPTY takes the intake from P3 step 4. The test builds the responder with no intake source, and the default intake cannot read its page, so the fixture now sets `intakeOf: undefined` (as `92c200aa` did for the WP8 responder test). Every assertion on the bundle is unchanged |
 | `browser-runtime` `responder.test.ts` ("asks no intake for a bare how-to, a symptom no phase has enabled yet or Ask Dapty") | **Migrated (ALL-FEATURES Phase 3 step 3: "after Phase 3 the enabled set holds every symptom"):** the console-errors message now takes the intake for S-LOGS and the announcement message for S-ANNOUNCE (both were "no intake"). The bare how-to still takes none |
 | `browser-runtime` `ask-dapty/case.test.ts` (`asksDaptyFor`) | **Migrated (same decision):** S-ANNOUNCE asks Ask Dapty (was false); added S-LOGS true. S-WIDGET stays false |
+| `browser-runtime` `announcement-5x.test.ts` (A5-07, "an open dialog blocks it") | **Migrated (owner, 2026-12-05: "report A5-07 as a candidate, never a definite ✗"):** the dialog row is "?" with a candidate cause (was ✗), from the dialogs read on the page (`openDialogs`; was the boolean `dialogOpen`). Added: the announcement's own marker does not count, and no dialog gives no row. The order assertions are unchanged |
 
 ## 7. Partial, and why
 
@@ -1574,14 +1605,12 @@ PHASE-1-COMPLETION §5) stand.
   still has the tokens blanked, as the capture stores redacted bodies;
   its screen rows say "?", never a wrong ✓ or ✗.
 
-- P3 AN5: `later` is **closed** by step 4: the page reads the Later key.
-  `dialogOpen` stays **partial, by evidence**. A5-07's "a dialog is
-  active" is the player's own state: the checklist success dialog and
-  the open KC item from its stores, the active workflow and the
-  announcement (`active-dialog.service.ts:23-29@3f3adba`). That state
-  lives in the content script, and the page exposes no verified signal
-  for it. The Agent does not guess one from the DOM, so the dialog row
-  stays absent. A5-07's order rows are unchanged.
+- P3 AN5: `later` is **closed** by step 4. `dialogOpen` is **closed as a
+  candidate** (owner, 2026-12-05): the page reads each dialog's marker in
+  Apty's open shadow roots, and A5-07 says "?" when one is there, never ✗.
+  Two gaps keep it a candidate: a layout-linked checklist success message
+  renders no marker, and a running workflow may have no step on the top
+  frame.
 - P3 AN4: `dismissedAnnouncements` is **closed** by step 4 (read only).
 
 - The Phase 2 groups in a case (step 3): the element rows are **closed**

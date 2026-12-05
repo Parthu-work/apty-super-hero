@@ -81,7 +81,7 @@ import {
   type Page4xRequest,
   readPage4xOnTab,
 } from "../probes/page-4x.js";
-import { pageFacts5xOnTab } from "../probes/page-5x.js";
+import { type OpenDialog, pageFacts5xOnTab } from "../probes/page-5x.js";
 import {
   type SalesforceFrame,
   salesforceFrameOnTab,
@@ -755,6 +755,8 @@ export interface ResponderSources {
     /** A5-04, G5-13: the Later key's ids and `<html lang>`. */
     later?: readonly string[] | "unknown";
     htmlLang?: string;
+    /** A5-07: the Apty dialogs whose markers are on the page. */
+    openDialogs?: readonly OpenDialog[];
   }>;
   /** SE flow WP8: the affected user's `users/{userId}.json`, read for a workflow that does not start by itself. */
   userFileOf?: (runContext: unknown) => Promise<LoadedFile | undefined>;
