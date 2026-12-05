@@ -91,6 +91,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P4 step 8: marks in every case | the commit after `--out` | `assertCleanCase` asserts "Was this right?" on each issue of the case result and on no possible cause, in every SE-flow case (106 cases, 76 with a marked issue) |
 | P4 step 8: demotion end to end | the commit after the marks | `rule-demotion.e2e`: a synthetic precision CSV through the owner's script, a test build from its registry (Vite alias, E2E seam build only); TP5-T5-04 becomes a possible cause with no mark and leaves the check card's causes, LN5-L5-05 stays an issue with its mark |
 | P4 step 8: the owner's page | the commit after the demotion E2E | `docs/development/se-flow-rule-registry.md`: export, thresholds, command, `--out`, commit, what a demoted rule looks like |
+| P4 step 9: the final review | the commit after step 8 | §9 lists all 331 conditions of phases 1, 2 and 3 with their rule IDs or "?" reason; the final full E2E (471/471), its budgets, `npm run preflight` (7000 tests) and the final hand-test script |
 
 ## 2. Test output
 
@@ -2150,6 +2151,104 @@ Budgets from this run (`report:se-flow-budgets`): 106 cases, all within
 §3.2; at most 19 requests, 25.8 KB, 2 at once; the slowest first row
 2503 ms and the slowest result 2819 ms.
 
+### Phase 4 step 9: the final review
+
+**§9.** All 331 conditions of phases 1, 2 and 3 are in §9, with their rule
+IDs, how each is decided, its status, and its "?" reason or what is still
+open. The table is generated from the manifest:
+
+- 329 have a rule ID;
+- C-23 and C-24 carry `noRow` (analytics only: the user sees nothing).
+
+`npm run audit:apty-coverage` (`--phase 1,2,3 --pinned`): "✓ 331
+conditions; every hashed range matches the checkouts; 329/331 have
+ruleIds; 90 files read that decide nothing". Its "newer" lines are the
+ranges cited at `development` commits not in the pinned release, as
+§5 and the drift guard (step 5) record.
+
+**The final full E2E** (`npm run build`, then `npm run test:e2e` with
+`SE_FLOW_BUDGETS`, at the step 8 head `2d5ea76a`):
+
+- 101 files, 149 suites, **471 tests: 471 pass, 0 fail, 0 skipped, 0
+  cancelled**;
+- 51 minutes.
+
+Budgets, per suite (108 cases measured):
+
+| Version | Suite | Cases | Requests | Most KB | Largest file KB | Most at once | Slowest first row ms | Slowest result ms | Cases with a marked issue |
+| --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4.x | se-flow-4x | 25 | 14–18 | 2.9 | 0.6 | 2 | 287 | 672 | 24 |
+| 4.x | se-flow-phase2-4x | 7 | 14–17 | 3.4 | 0.6 | 1 | 274 | 638 | 6 |
+| 4.x | se-flow-phase3-4x | 18 | 11–19 | 3.0 | 0.6 | 2 | 284 | 2339 | 13 |
+| 5.x | se-flow-5x | 27 | 7–16 | 25.8 | 10.3 | 1 | 2464 | 2806 | 12 |
+| 5.x | se-flow-a11y-5x | 1 | 9 | 9.9 | 3.0 | 1 | 236 | 543 | 1 |
+| 5.x | se-flow-phase2-5x | 8 | 9–14 | 23.9 | 10.3 | 1 | 210 | 663 | 7 |
+| 5.x | se-flow-phase3-5x | 20 | 5–16 | 25.6 | 10.3 | 1 | 2395 | 2869 | 13 |
+| 5.x | rule-demotion | 2 | 10–13 | 21.5 | 10.3 | 1 | 171 | 492 | 1 |
+
+Every case is within §3.2. A 4.x case now holds two reads open at once
+(it was one in step 3), well under the limit of 6. `report:se-flow-budgets`
+leaves the version blank for `rule-demotion`: it reads the version from a
+suite's file name, and that file has none. The slow 5.x first rows
+(about 2.4 s) are the intake wait in §7.
+
+**`npm run preflight`** (at the same head, exit 0):
+
+| Step | Result |
+| --- | --- |
+| `format:check` | 1651 files, no fixes |
+| `lint` | 1657 files, no errors (639 warnings and 3 infos, as before) |
+| `typecheck` | every package and the MCP bridge |
+| agent-core | 63 files, 1146 tests |
+| debug-contract | 4 files, 151 tests |
+| dom-snapshot | 25 files, 468 tests |
+| browser-runtime | 251 files, 3399 tests |
+| ui | 60 files, 553 tests |
+| browser-extension | 119 files, 854 tests |
+| MCP bridge | 6 files, 72 tests |
+| `test:scripts` | 357 tests |
+| `test:coverage` | passes, with the same files |
+
+All 7000 tests pass.
+
+#### Final hand-test script (every symptom)
+
+Synthetic names: map each to a real page and item of a test tenant. Keep
+DevTools' Network tab open on the page for every case:
+
+- the only request to `users/…json` is one GET (cases 14 and 15);
+- there is no POST, PUT or DELETE to the content host;
+- no value from the page's `sessionStorage` shows on the card.
+
+On every issue, "Was this right?" offers Yes and No. A possible cause has
+neither.
+
+| # | Symptom | Version | Set-up | Type | Should see |
+|---|---|---|---|---|---|
+| 1 | S-WIDGET | 5.x | A page whose application hides the widget | `the Apty widget is not appearing on this page` | Card "Why the widget may not be visible", "Cause found", with a KB card link |
+| 2 | S-LIST | 5.x | A workflow set to hide from the widget | `My workflow 'Take a tour' is not visible in the widget` | Title "Why “Take a tour” may not be visible"; "Hide from widget" named |
+| 3 | S-LAUNCH | 5.x | A page without the start step's element | `the 'Take a tour' workflow doesn't open when I click it` | "The start step (step 1): the stored selector matches nothing on this page" |
+| 4 | S-AUTO | 4.x | A flow with an auto-trigger rule | `workflow 'Create a lead' doesn't start automatically` | Title "Why “Create a lead” may not start by itself"; the rule's script and element decided as its inputs |
+| 5 | S-STEP | 5.x | A workflow with a step whose element is missing | `workflow 'Take a tour' step 1 is stuck` | Title "Why “Take a tour” may be stuck or end early" |
+| 6 | S-TOOLTIP | 5.x | A page without the tooltip's element | `My tooltip 'Lead source help' isn't showing` | The element row ✗ "matches nothing on this page"; on the page that holds it, not a cause |
+| 7 | S-LAUNCHER | 4.x | A page without the launcher's XPath element | `the 'Start lead tour' launcher is not visible` | The 4.x element row ✗ |
+| 8 | S-VALIDATION | 5.x | The validation's regex saved invalid | `the 'Email format' validation is not firing` | "not a valid regular expression" ✗; fix, publish, Re-check: it flips |
+| 9 | S-ANNOUNCE | 5.x | Click "Later" on the announcement, stay in the tab | `the announcement 'Quarter close reminder' isn't showing` | An Issue "Later in this tab" (A5-04); in a new tab, none |
+| 10 | S-CHECKLIST | 5.x | A checklist whose second item's workflow is unpublished | `the checklist 'Getting started' isn't showing` | "1 of 2" items can show (W5-72) |
+| 11 | S-KC | 4.x | A knowledge content item hidden from the widget | `the knowledge content 'Expense policy' isn't showing` | An Issue: hidden from the widget (K4-04); the D-29…D-31 rows |
+| 12 | S-LOCALE | 5.x | The workflow has no German text | `the workflow 'Create a lead' shows in English instead of German` | G5-14 ✗ with the fallback language |
+| 13 | S-ONBOARD | 4.x | An onboarding task not deployed | `the onboarding task 'New starter' doesn't show` | Title "Why the onboarding task “New starter” may not show or tick"; an Issue (O4-05) |
+| 14 | S-SAVE | 5.x | A workflow set to show every time, user ID given | `the workflow 'Create a lead' doesn't stay in saved workflows` | A possible cause (C-3) with no mark, the C-2 and C-4 rows; one GET of the user file |
+| 15 | S-REMIND | 5.x | The reminder's workflow already completed, user ID given | `the reminder for 'Create a lead' never showed` | An Issue (C-11) with its mark; one GET of the user file |
+| 16 | S-LINK | 4.x | An announcement with no external ID | `the Apty link to the announcement 'Quarter close' doesn't open` | An Issue: the link needs its external ID (A4-01) |
+| 17 | S-SCRIPT | 4.x | Activities off; Custom user ID key, Extension mode | `our custom script is not running on the page` | Title "Errors and logs"; the AC4-D-36 and SCR-11 rows |
+| 18 | S-DAPTY | either | Any | `Dapty is not answering my user` | "Ask Dapty chat check"; no model request until the SE asks |
+| 19 | S-LOGS | 5.x | Any | `any errors in the console?` | "Errors and logs", with the checklist |
+| 20 | S-PAGE | 5.x | Any | `I can't select any elements in Studio` | "Element selection on this page", with the checklist |
+| 21 | Rule demotion | 5.x | A test build from `rule-registry.mjs --out` with TP5-T5-04 at 15 of 20 | case 6 | TP5-T5-04 among the possible causes, with no mark, and absent from the check card |
+| 22 | Keyboard and 320 px | 5.x | Window 320 px wide; an 80-character item name | case 6 by keyboard alone | Every control named; no text past the card's edge |
+
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -2279,46 +2378,411 @@ Phases 2 and 3 are added as their inventories land.
 | SCR-03/5x | Partial: ✗ (Question 5) | `await` ✗ (verified); a returned Promise a candidate (Q5) |
 | SCR-14/4x | Partial: ✗ (Question 5) | Non-object → `{}` ✗ (verified); a page object a candidate (Q5) |
 
-Phase 2 (rules come with the check groups, step 3): the 61 conditions
-of `phases["2"]` (§3, Phase 2 step 1). The 50 new ones have no rule
-yet; the 11 reused keep their Phase 1 rules. TP5 maps TI5-01 and
-T5-01…07, LN5 L5-01…06 and adds `LN5-L5-02` to W5-16, VD5 V5-01…13
-(§3, step 3): every 5.x Phase 2 condition has a rule. TP4 maps
-T4-01…06, LN4 L4-01…06, VD4 V4-01…10 and D-12: every Phase 2
-condition has a rule.
-Step 2 names the schema
-drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
-reported there as drops, and get their rule IDs with the check groups.
+### Every condition in phases 1, 2 and 3 (Phase 4 step 9)
 
-## Hand-off (2026-12-05, Phase 3 complete: Checkpoint 3)
+Generated from `docs/development/coverage-manifest.json` at the step 9
+commit, in `phases` order:
 
-**Done:** Phase 2 (complete, `6793fde`). FINISH-ALL: start `024eafd`;
-Step 0 D-01 `bc0f764`; Phase 3 step 1, the inventory (`0ee5ec5`,
-`ba1315b`); C-19 inferred (`ee0e9be`); step 2, the schema mirrors
-(`49af1eda`); the reach audit (`b34baf35`); step 3 (AN5 `ed598aab` …
-the reused conditions `aa2f530a`); step 4 (`377ab5d3` … `051d0fac`,
-reviewed OK by the owner up to `c12a559`). Owner addition: A5-07 as a
-candidate (`a7df21de`). Step 5: the user file once per case (`36890aea`),
-the router ignores the item's name (`26dc7e0e`), the 4.x language
-(`394a1d2a`), G5-14 exact name (`b6a331b7`), the E2E matrices
-(`42dc8374`), the brief's own cases (`b42c8a79`). Step 6, Checkpoint 3:
-the audit for phases 1, 2 and 3 (`4de0272d`), the union fallback
-(`e06842a7`), one read per file with the IDs given (`4d274009`), the
-dapty-cdn host (`f87dff77`); the full E2E, its review and the hand-test
-script ("Checkpoint 3" in §3). **Phase 3 is done.**
+- Phase 1 in §5.1's order (227 names, 217 conditions with the aliases
+  folded), then SCR-14/5x, the Block B addition outside the list.
+- Then Phase 2's new conditions: 50 of its 61. The 11 it reuses from
+  Phase 1 are marked "1, 2" (two of them "1, 2, 3").
+- Then Phase 3's new conditions: 63 of its 86 (90 names). The 23 it
+  reuses from Phase 1 are marked "1, 3" or "1, 2, 3".
 
-**Partial (§7):** the 4.x page's user is not read (the SE names it); D-41
-cannot see `widgetSessionTracker` behind the redaction; C-9 has no E2E
-page (unit-covered).
+331 conditions in all:
 
-**Owner items, unchanged:** the MCP `offscreen` permission (ask once in
-Phase 4), W5-51 once a release contains `bc82576a`; 5.x smoke not run.
-New question: does Apty's content host send a bare 404 or the JSON
-not-found page for a file never published?
+- **Every condition has a rule ID except two.** C-23 and C-24 carry
+  `noRow`: analytics only, so the user sees nothing.
+- **Decided by** uses the codes of `se-flow-coverage.md`: F files, U the
+  user's file, P the page, E the Agent's own evaluation on the page,
+  R runtime-only.
+  - 19 conditions are R only. Their row always says "?" with the reason.
+  - A condition with R beside other codes says "?" for that part.
+- **21 are inferred.** Their findings are a possible cause or "?", never
+  an issue. `aggregate()` demotes them, as it demotes a rule the registry
+  demotes.
+- **Partial** marks what is still open; §7 says why.
 
-**Exact next step:** Phase 4, step by step as FINISH-ALL lists it. Step 2
-(the uncited files) is done (the commit after Checkpoint 3). Then the
-security review, knip,
-budgets, accessibility, the owner items, the live scripts, the docs,
-pilot readiness, the final review, the final full E2E and preflight,
-and the final REPORT.
+| Condition | Version | Phase | Rule IDs | Decided by | Status | "?" reason, or a note |
+|---|---|---|---|---|---|---|
+| W5-01 | 5.x | 1 | LD5-W5-01 | P | inferred | Inferred: a possible cause or "?", never an issue |
+| W5-02 | 5.x | 1 | LD5-W5-02 | P | verified |  |
+| W5-03 | 5.x | 1 | WNV-02, WNV-03, CTX5-W5-03, CTX5-IDS | F+P | verified |  |
+| W5-04 | 5.x | 1 | SCH-02 | F | verified |  |
+| W5-05 | 5.x | 1 | SCH-02, LD5-01 | F | verified |  |
+| W5-06 / G5-05 | 5.x | 1 | LD5-W5-06 | R | verified | "?" always: the value lives only in the running Client |
+| W5-07 / G5-12 | 5.x | 1, 3 | LD5-03 | F+P | verified |  |
+| W5-08 | 5.x | 1 | WNV-07 | F | verified |  |
+| W5-09 | 5.x | 1 | WNV-06, WNV-07 | E | verified |  |
+| W5-10 | 5.x | 1 | WNV-W5-10 | R | verified | "?" always: the value lives only in the running Client |
+| W5-11 | 5.x | 1 | WNV-06 | F+P | verified |  |
+| G5-06 | 5.x | 1 | LD5-02 | F | verified |  |
+| G5-10 | 5.x | 1 | LI5-G5-10 | F | verified |  |
+| G5-11 | 5.x | 1 | LI5-G5-11 | F | verified |  |
+| P5-01 | 5.x | 1, 2, 3 | LI5-P5-01, AN5-P5-01 | F | verified |  |
+| W5-15 / G5-19 | 5.x | 1 | SCH-01, SCH-03, SCH-04 | F | verified |  |
+| W5-16 | 5.x | 1, 2 | CNV-13, LI5-01, LN5-L5-02 | F | verified |  |
+| W5-17 | 5.x | 1 | CNV-05 | F | corrected |  |
+| W5-18 | 5.x | 1 | CNV-05 | F | corrected |  |
+| W5-19 | 5.x | 1, 3 | CNV-03, KC5-K5-04 | F | verified |  |
+| W5-20 / G5-17 | 5.x | 1 | CNV-09, WNV-06 | F+E | verified |  |
+| W5-21 / G5-16 | 5.x | 1 | LI5-W5-21 | R | verified | "?" always: the value lives only in the running Client |
+| W5-22 / G5-15 | 5.x | 1 | CNV-12 | F+E | verified |  |
+| W5-24 | 5.x | 1 | LI5-W5-24 | F | verified |  |
+| W5-26 | 5.x | 1 | AT5-01 | F | verified |  |
+| W5-27 | 5.x | 1 | AT5-02 | E | verified |  |
+| W5-28 | 5.x | 1 | AT5-02 | E+R | verified | "?" for the runtime part |
+| W5-29 | 5.x | 1 | AT5-03 | U | corrected | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| W5-30 | 5.x | 1 | AT5-04 | F+P | verified |  |
+| W5-31 | 5.x | 1 | AT5-05 | R | verified | "?" always: the value lives only in the running Client |
+| W5-33 | 5.x | 1 | AT5-W5-33 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| W5-34 | 5.x | 1 | LC5-W5-34 | F | verified |  |
+| W5-35 | 5.x | 1 | LC5-03 | F+E | verified |  |
+| W5-36 | 5.x | 1 | LC5-04 | F+E | verified |  |
+| W5-37 | 5.x | 1 | LC5-04 | F+E | verified |  |
+| W5-38 | 5.x | 1 | LC5-02 | F+P | verified |  |
+| W5-40 | 5.x | 1 | LC5-01 | F+E | corrected |  |
+| W5-41 | 5.x | 1 | SCH-02 | F | verified |  |
+| W5-43 | 5.x | 1, 2 | ST5-07, ST5-08 | P | corrected |  |
+| W5-44 | 5.x | 1, 2 | ST5-05 | P | verified |  |
+| W5-45 | 5.x | 1 | ST5-03 | F+P | corrected |  |
+| W5-46 | 5.x | 1 | ST5-03 | F+P | corrected |  |
+| W5-48 | 5.x | 1 | ST5-W5-48 | P | corrected |  |
+| W5-49 | 5.x | 1 | ST5-04 | F+P | corrected |  |
+| W5-50 | 5.x | 1 | ST5-01 | F | verified |  |
+| W5-51 | 5.x | 1 | ST5-06 | E | corrected |  |
+| W5-53 | 5.x | 1 | ST5-W5-53 | F+P+R | verified | "?" for the runtime part |
+| W5-54 | 5.x | 1 | ST5-W5-54 | F | verified |  |
+| W5-56 | 5.x | 1 | ST5-W5-56 | F+P | verified |  |
+| W5-57 | 5.x | 1 | ST5-W5-57 | F | corrected |  |
+| W5-59 | 5.x | 1 | UH5-W5-59 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| W5-60 / W5-61 | 5.x | 1 | UH5-W5-60 | U+E | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| G5-22 | 5.x | 1 | UH5-G5-22 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| W5-62 | 5.x | 1 | UH5-W5-62 | F+U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| W5-63 | 5.x | 1 | ST5-W5-63 | F+P | corrected |  |
+| W5-64 | 5.x | 1 | ST5-W5-64 | R+P | corrected | "?" for the runtime part |
+| W5-65 | 5.x | 1 | AT5-W5-65 | R | verified | "?" always: the value lives only in the running Client |
+| W5-66 | 5.x | 1 | ST5-10 | F | verified |  |
+| W5-67 | 5.x | 1 | ST5-09 | F | verified |  |
+| W5-68 | 5.x | 1 | UH5-W5-68 | F | verified |  |
+| W5-69 | 5.x | 1 | AT5-W5-69 | E+R | verified | "?" for the runtime part |
+| W5-70 | 5.x | 1 | AT5-W5-70 | U | inferred | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user); Inferred: a possible cause or "?", never an issue |
+| W5-71 | 5.x | 1 | AT5-W5-71 | R | verified | "?" always: the value lives only in the running Client |
+| W5-72 / C5-02 / C5-03 | 5.x | 1, 3 | LC5-W5-72, CL5-W5-72 | F+E | corrected |  |
+| W5-73 | 5.x | 1 | ST5-W5-73 | P | verified |  |
+| W5-74 | 5.x | 1 | LC5-02 | F+P | verified |  |
+| W5-75 | 5.x | 1 | LC5-W5-75 | R | inferred | "?" always: the value lives only in the running Client; Inferred: a possible cause or "?", never an issue |
+| W5-76 | 5.x | 1 | ST5-W5-76 | R | inferred | "?" always: the value lives only in the running Client; Inferred: a possible cause or "?", never an issue |
+| W5-77 | 5.x | 1 | LD5-W5-77 | F | verified |  |
+| K5-07 | 5.x | 1, 3 | LI5-02, WL5-K5-07 | F | corrected |  |
+| SCR-01/5x | 5.x | 1 | SCR-01 | F | verified |  |
+| SCR-02/5x | 5.x | 1 | SCR-02 | F | verified |  |
+| SCR-03/5x | 5.x | 1 | SCR-03 | F | inferred | Inferred: a possible cause or "?", never an issue |
+| SCR-04/5x | 5.x | 1 | SCR-04 | F | verified |  |
+| SCR-05/5x | 5.x | 1 | SCR-05 | F | verified |  |
+| SCR-06/5x | 5.x | 1 | SCR-06 | F | verified |  |
+| SCR-07/5x | 5.x | 1 | SCR-07 | F | verified |  |
+| SCR-08/5x | 5.x | 1 | SCR-08 | F+P | inferred | Inferred: a possible cause or "?", never an issue |
+| SCR-09/5x | 5.x | 1 | SCR-09 | F+P | verified |  |
+| SCR-10/5x | 5.x | 1 | SCR-10 | F+P | verified |  |
+| SCR-15/5x | 5.x | 1 | SCR-15 | F+E | verified |  |
+| SCR-19/5x | 5.x | 1 | LD5-C-1 | F+P | verified |  |
+| SCR-22/5x | 5.x | 1 | SCR-22 | F+P | verified |  |
+| C-1 | 5.x | 1, 3 | LD5-C-1 | P+R | verified | "?" for the runtime part |
+| C-2 | 5.x | 1, 3 | UH5-C-2 | F+P | verified |  |
+| C-3 / C-12 | 5.x | 1, 3 | UH5-C-3 | U+R | verified | "?" for the runtime part; "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| C-4 | 5.x | 1, 3 | UH5-C-4 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| C-5 | 5.x | 1, 3 | LD5-C-5 | R | verified | "?" always: the value lives only in the running Client |
+| C-6 | 5.x | 1 | UH5-C-6 | P | verified |  |
+| C-7 | 5.x | 1 | LD5-C-7 | P | verified |  |
+| C-8 | 5.x | 1, 3 | LD5-C-8 | P+R | inferred | "?" for the runtime part; Inferred: a possible cause or "?", never an issue |
+| C-9 / CS-3090 | 5.x | 1, 3 | LD5-C-9 | P | corrected | No E2E (the E2E pages run Injected mode, which needs no window-script); the unit test covers it |
+| C-10 | 5.x | 1 | LD5-W5-06 | R | verified | "?" always: the value lives only in the running Client |
+| C-14 | 5.x | 1 | LC5-C-14, LC5-02 | F+P | verified |  |
+| C-15 | 5.x | 1 | LC5-02 | P | verified |  |
+| C-16 / O-5 | 5.x | 1 | UH5-C-2 | P | verified |  |
+| C-17 | 5.x | 1 | LD5-W5-02 | P | inferred | Inferred: a possible cause or "?", never an issue |
+| C-18 | 5.x | 1 | ST5-C-18 | F | verified |  |
+| P4-01 | 4.x | 1 | LD4-P4-01 | P | verified |  |
+| P4-02 | 4.x | 1 | LD4-P4-02 | R | verified | "?" always: the value lives only in the running Client |
+| P4-04 | 4.x | 1 | LD4-P4-04 | R | verified | "?" always: the value lives only in the running Client |
+| P4-05 | 4.x | 1 | LD4-P4-05 | F | verified |  |
+| P4-06 | 4.x | 1 | LD4-P4-06, CTX4-P4-06, CTX4-IDS | F+P | verified |  |
+| P4-07 | 4.x | 1 | W4X-02, W4X-03 | F+P | corrected |  |
+| P4-08 | 4.x | 1 | W4X-04 | F+P | verified |  |
+| P4-10 | 4.x | 1 | LD4-P4-10 | F | verified |  |
+| P4-11 | 4.x | 1 | LD4-P4-11 | F+R | verified | "?" for the runtime part |
+| P4-12 | 4.x | 1 | W4X-06 | F | verified |  |
+| P4-13 | 4.x | 1 | LD4-P4-13 | F+P | verified |  |
+| P4-14 | 4.x | 1 | LD4-P4-14 | F+P | verified |  |
+| P4-15 / G4-02 | 4.x | 1 | W4X-05 | F+E | verified |  |
+| P4-16 | 4.x | 1 | LD4-F4-65 | F+E | verified |  |
+| P4-17 | 4.x | 1 | LD4-P4-17 | F | verified |  |
+| P4-18 | 4.x | 1 | LD4-P4-18 | P | verified |  |
+| G4-01 | 4.x | 1 | LD4-G4-01 | F | verified |  |
+| G4-04 | 4.x | 1, 3 | LD4-G4-04 | F+P | verified |  |
+| F4-01 | 4.x | 1 | FL4-F4-01 | F | verified |  |
+| F4-02 | 4.x | 1 | FL4-F4-02 | F+E | verified |  |
+| F4-03 | 4.x | 1 | FL4-F4-03 | F+P | verified |  |
+| F4-04 | 4.x | 1 | FL4-F4-04 | F | verified |  |
+| F4-05 | 4.x | 1 | FL4-F4-05 | F | verified |  |
+| F4-06 | 4.x | 1 | FL4-F4-06 | R | verified | "?" always: the value lives only in the running Client |
+| F4-07 | 4.x | 1 | LD4-G4-01 | F | verified |  |
+| F4-08 | 4.x | 1 | FL4-F4-08 | F | corrected |  |
+| F4-20 | 4.x | 1 | AT4-F4-20 | F+R | verified | "?" for the runtime part |
+| F4-21 | 4.x | 1 | AT4-F4-21 | P | corrected |  |
+| F4-22 | 4.x | 1 | AT4-F4-70 | F+R | verified | "?" for the runtime part |
+| F4-23 | 4.x | 1 | FL4-F4-23 | F | corrected |  |
+| F4-26 | 4.x | 1, 2 | FL4-F4-26 | F+E | corrected |  |
+| F4-27 | 4.x | 1 | FL4-F4-27 | F+P | corrected |  |
+| F4-29 | 4.x | 1 | FL4-F4-29 | F+P | verified |  |
+| F4-30 | 4.x | 1 | FL4-F4-30 | P+R | verified | "?" for the runtime part |
+| F4-31 | 4.x | 1 | FL4-F4-31 | P+R | verified | "?" for the runtime part |
+| F4-32 | 4.x | 1 | FL4-F4-32 | P | corrected |  |
+| F4-34 | 4.x | 1 | FL4-F4-34 | F+P | verified |  |
+| F4-37 | 4.x | 1 | FL4-F4-37 | F+P | corrected |  |
+| F4-38 | 4.x | 1 | FL4-F4-38 | F+P | verified |  |
+| F4-41 | 4.x | 1 | FL4-F4-84 | P | inferred | Inferred: a possible cause or "?", never an issue |
+| F4-45 | 4.x | 1 | FL4-F4-82 | P | corrected |  |
+| F4-46 | 4.x | 1 | FL4-F4-46 | P | corrected |  |
+| F4-63 | 4.x | 1 | AT4-F4-63 | P+R | verified | "?" for the runtime part |
+| R4-01 | 4.x | 1, 2 | FR4-R4-01 | F+R | verified | "?" for the runtime part |
+| R4-02 | 4.x | 1, 2 | FR4-R4-02 | F | verified |  |
+| F4-64 | 4.x | 1, 2 | LD4-F4-64 | F+E | verified |  |
+| F4-65 | 4.x | 1, 2 | LD4-F4-65 | F+E | verified |  |
+| F4-66 | 4.x | 1 | AT4-F4-66 | F+P | verified |  |
+| F4-67 | 4.x | 1 | AT4-F4-67 | P | verified |  |
+| F4-68 | 4.x | 1 | AT4-F4-68 | F+P | verified |  |
+| F4-69 | 4.x | 1 | AT4-F4-69 | F | verified |  |
+| F4-70 | 4.x | 1 | AT4-F4-70 | F+R | verified | "?" for the runtime part |
+| F4-71 | 4.x | 1 | FL4-F4-71 | P | corrected |  |
+| F4-72 | 4.x | 1 | FL4-F4-72 | F+P | verified |  |
+| F4-73 | 4.x | 1 | FL4-F4-73 | F+P | verified |  |
+| F4-74 | 4.x | 1 | FL4-F4-74 | F+R | verified | "?" for the runtime part |
+| F4-75 | 4.x | 1 | FL4-F4-75 | F | inferred | Inferred: a possible cause or "?", never an issue |
+| F4-76 | 4.x | 1, 2 | FL4-F4-76 | F | verified |  |
+| F4-77 | 4.x | 1 | FL4-F4-77 | F+E | verified |  |
+| F4-78 | 4.x | 1 | FL4-F4-78 | F+P | verified |  |
+| F4-79 | 4.x | 1 | FL4-F4-79 | F | verified |  |
+| F4-80 | 4.x | 1 | LD4-F4-80, W4X-03 | F+R | verified | "?" for the runtime part |
+| F4-81 | 4.x | 1 | LD4-F4-81 | F+P | inferred | Inferred: a possible cause or "?", never an issue |
+| F4-82 | 4.x | 1 | FL4-F4-82 | P | verified |  |
+| F4-83 | 4.x | 1 | FL4-F4-83 | P | inferred | Inferred: a possible cause or "?", never an issue |
+| F4-84 | 4.x | 1 | FL4-F4-84 | P | verified |  |
+| F4-85 | 4.x | 1 | FL4-F4-85 | F+P | verified |  |
+| SCR-01/4x | 4.x | 1 | SCR-01 | F | verified |  |
+| SCR-02/4x | 4.x | 1 | SCR-02 | F | verified |  |
+| SCR-03/4x | 4.x | 1 | SCR-03 | F | verified |  |
+| SCR-04/4x | 4.x | 1 | SCR-04 | F | verified |  |
+| SCR-06/4x | 4.x | 1 | SCR-06 | F | inferred | Inferred: a possible cause or "?", never an issue |
+| SCR-08/4x | 4.x | 1 | SCR-08 | P | inferred | Inferred: a possible cause or "?", never an issue |
+| SCR-09/4x | 4.x | 1 | SCR-09 | P | verified |  |
+| SCR-11/4x | 4.x | 1 | SCR-11 | F+P+E | verified |  |
+| SCR-12/4x | 4.x | 1 | SCR-12 | P | verified |  |
+| SCR-13/4x | 4.x | 1 | LD4-SCR-13 | P | verified |  |
+| SCR-14/4x | 4.x | 1 | SCR-14 | F | inferred | Inferred: a possible cause or "?", never an issue |
+| SCR-14/5x | 5.x | 1 (Block B) | SCR-14 | F | inferred | Inferred: a possible cause or "?", never an issue |
+| SCR-16/4x | 4.x | 1 | FL4-SCR-16 | F | verified |  |
+| SCR-17/4x | 4.x | 1 | SCR-17 | F | verified |  |
+| SCR-20/4x | 4.x | 1 | SCR-20 | F | corrected |  |
+| SCR-21/4x | 4.x | 1 | FL4-F4-74 | F+P | verified |  |
+| D-01 | 4.x | 1 | LD4-SCR-13 | P+R | verified | "?" for the runtime part |
+| D-02 | 4.x | 1 | SCR-12, SCR-03, SCR-14 | F+P+E | verified |  |
+| D-03 | 4.x | 1 | SCR-09 | P | inferred | Inferred: a possible cause or "?", never an issue |
+| D-04 | 4.x | 1 | FL4-D-04 | R | verified | "?" always: the value lives only in the running Client |
+| D-05 | 4.x | 1 | SCR-17 | F | verified |  |
+| D-06 | 4.x | 1 | FL4-D-06 | P | verified |  |
+| D-07 | 4.x | 1 | SCR-03, SCR-12 | F+E | verified |  |
+| D-08 | 4.x | 1 | FL4-F4-74 | F+P | verified |  |
+| D-09 | 4.x | 1 | SCR-20, FL4-D-09 | F | corrected |  |
+| D-10 | 4.x | 1 | SCR-06 | F+E | verified | **Partial:** once per frame and the SSO probe are not rows; the probe's path and token are never the Agent's |
+| D-13 | 4.x | 1 | SCR-12 | P | verified |  |
+| D-14 | 4.x | 1, 2, 3 | FL4-SCR-16, AN4-A4-14 | F | verified |  |
+| D-15 | 4.x | 1 | LD4-D-15 | R | verified | "?" always: the value lives only in the running Client |
+| D-16 | 4.x | 1, 3 | W4X-04 | F | verified |  |
+| D-17 | 4.x | 1 | LD4-D-17 | R | verified | "?" always: the value lives only in the running Client |
+| D-18 | 4.x | 1 | LD4-D-18 | F | inferred | Inferred: a possible cause or "?", never an issue |
+| D-19 | 4.x | 1 | LD4-P4-04 | F | inferred | Inferred: a possible cause or "?", never an issue |
+| D-20 | 4.x | 1 | LD4-D-20 | F+P | verified |  |
+| D-21 | 4.x | 1 | LD4-D-21 | F | verified |  |
+| D-22 | 4.x | 1 | LD4-D-22 | P | inferred | Inferred: a possible cause or "?", never an issue |
+| D-23 | 4.x | 1 | LD4-D-23 | P | verified |  |
+| D-24 | 4.x | 1 | LD4-D-24 | P | corrected |  |
+| D-25 | 4.x | 1 | LD4-D-25 | F+P | corrected |  |
+| D-26 | 4.x | 1 | LD4-D-26 | F | corrected |  |
+| D-27 | 4.x | 1 | LD4-D-27 | F+R | verified | "?" for the runtime part |
+| D-28 | 4.x | 1, 3 | LD4-G4-01, LO4-D-28 | F | corrected |  |
+| D-29 | 4.x | 1, 3 | FL4-F4-08, KC4-D-29 | F | corrected |  |
+| D-30 | 4.x | 1, 3 | FL4-D-30, KC4-D-30 | F+U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| D-31 | 4.x | 1, 3 | FL4-D-31, KC4-D-31 | F | verified |  |
+| D-32 | 4.x | 1, 3 | FL4-F4-27, KC4-K4-07, AN4-A4-01 | F+P | verified |  |
+| D-33 | 4.x | 1 | FL4-D-33, FL4-F4-78 | F+P | verified |  |
+| D-34 | 4.x | 1 | FL4-D-34, FL4-F4-32 | F | corrected |  |
+| D-35 | 4.x | 1 | FL4-F4-82 | F | verified |  |
+| D-37 | 4.x | 1 | FL4-D-37 | F+P | verified |  |
+| D-38 | 4.x | 1, 3 | SCR-11, AT4-F4-63 | E | corrected |  |
+| D-39 | 4.x | 1, 3 | FL4-D-39, LO4-D-39 | F | verified |  |
+| D-41 | 4.x | 1, 3 | LD4-D-41 | F | verified | **Partial:** `widgetSessionTracker` published without a status reads as text, as the redaction masks a key named "session"; `customTabOrder` is seen |
+| TI5-01 | 5.x | 2 | TP5-TI5-01, LN5-TI5-01, VD5-TI5-01 | F | verified |  |
+| T5-01 | 5.x | 2 | SCH-01 | F | verified |  |
+| T5-02 | 5.x | 2 | TP5-T5-02 | F | verified | A candidate only with several enabled languages and none named |
+| T5-03 | 5.x | 2 | CNV-06, CNV-07, CNV-08, CNV-12 | F+E | verified |  |
+| T5-04 | 5.x | 2 | TP5-T5-04 | P | verified |  |
+| T5-05 | 5.x | 2 | TP5-T5-05 | P | verified |  |
+| T5-06 | 5.x | 2 | TP5-T5-04 | P | verified |  |
+| T5-07 | 5.x | 2 | TP5-T5-07 | F | verified |  |
+| L5-01 | 5.x | 2 | CNV-06, CNV-07, CNV-08, CNV-12 | F+E | verified |  |
+| L5-02 | 5.x | 2 | LN5-L5-02 | F+E | verified |  |
+| L5-03 | 5.x | 2 | LN5-L5-03 | F | verified | A candidate only with several enabled languages and none named |
+| L5-04 | 5.x | 2 | LN5-L5-04 | F+E | verified |  |
+| L5-05 | 5.x | 2 | LN5-L5-05 | P | verified |  |
+| L5-06 | 5.x | 2 | SCH-01 | F | verified |  |
+| V5-01 | 5.x | 2 | LD5-03 | F | verified |  |
+| V5-02 | 5.x | 2 | CNV-06, CNV-07, CNV-08, CNV-12 | F+E | verified |  |
+| V5-03 | 5.x | 2 | VD5-V5-03 | P | verified |  |
+| V5-04 | 5.x | 2 | VD5-V5-04 | F+P | verified |  |
+| V5-05 | 5.x | 2 | VD5-V5-05 | F+P | verified |  |
+| V5-06 | 5.x | 2 | VD5-V5-09 | F+P | verified |  |
+| V5-07 | 5.x | 2 | VD5-V5-07 | F+U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| V5-08 | 5.x | 2 | VD5-V5-08 | F+P | verified |  |
+| V5-09 | 5.x | 2 | VD5-V5-09 | F | verified |  |
+| V5-10 | 5.x | 2 | VD5-V5-10 | P | verified |  |
+| V5-11 | 5.x | 2 | VD5-V5-03 | P | verified |  |
+| V5-12 | 5.x | 2 | VD5-V5-12 | F | verified |  |
+| V5-13 | 5.x | 2 | VD5-V5-13 | P | verified |  |
+| T4-01 | 4.x | 2 | TP4-T4-01 | F | verified |  |
+| T4-02 | 4.x | 2 | TP4-T4-02 | F+P | verified |  |
+| T4-03 | 4.x | 2 | TP4-T4-03 | P | verified |  |
+| T4-04 | 4.x | 2 | TP4-T4-04 | F+P | verified |  |
+| T4-05 | 4.x | 2 | TP4-T4-05 | E | verified |  |
+| T4-06 | 4.x | 2 | TP4-T4-06, SCH-01 | F | verified |  |
+| L4-01 | 4.x | 2 | LN4-L4-01 | F+E | verified |  |
+| L4-02 | 4.x | 2 | LN4-L4-02 | F+P | verified |  |
+| L4-03 | 4.x | 2 | LN4-L4-03 | F+P | verified |  |
+| L4-04 | 4.x | 2 | LN4-L4-04, SCH-01 | F | verified |  |
+| L4-05 | 4.x | 2 | LN4-L4-05 | F | verified |  |
+| L4-06 | 4.x | 2 | LN4-L4-06 | E | verified |  |
+| V4-01 | 4.x | 2 | VD4-V4-01 | F | verified |  |
+| V4-02 | 4.x | 2 | VD4-V4-02 | F+P | verified |  |
+| V4-03 | 4.x | 2 | VD4-V4-03 | P | verified |  |
+| V4-04 | 4.x | 2 | VD4-V4-04 | F+P | verified |  |
+| V4-05 | 4.x | 2 | VD4-V4-05 | E | verified |  |
+| V4-06 | 4.x | 2 | VD4-V4-06 | F | verified |  |
+| V4-07 | 4.x | 2 | VD4-V4-07 | P | verified |  |
+| V4-08 | 4.x | 2 | VD4-V4-08 | F+P | verified |  |
+| D-12 | 4.x | 2 | VD4-D-12 | F | verified |  |
+| V4-09 | 4.x | 2 | VD4-V4-09 | P | verified |  |
+| V4-10 | 4.x | 2 | VD4-V4-09 | P | verified |  |
+| A5-02 | 5.x | 3 | AN5-A5-02 | F | verified |  |
+| A5-03 | 5.x | 3 | CNV-06, CNV-07, CNV-08, CNV-12 | F+E | verified |  |
+| A5-04 | 5.x | 3 | AN5-A5-04 | P | verified |  |
+| A5-05 | 5.x | 3 | AN5-A5-05 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| A5-06 | 5.x | 3 | AN5-A5-06 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| A5-07 | 5.x | 3 | AN5-A5-07 | F+R | verified | A candidate: "?" when an Apty dialog's marker is on the page; a layout-linked success message and a step off the top frame show no marker; "?" for the runtime part |
+| A5-08 | 5.x | 3 | AN5-A5-08 | F+P | corrected |  |
+| C5-04 | 5.x | 3 | CL5-C5-04 | F | verified |  |
+| C5-05 | 5.x | 3 | CL5-C5-05 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| K5-01 | 5.x | 3 | KC5-K5-01 | F | verified |  |
+| K5-02 | 5.x | 3 | KC5-K5-02 | F | verified |  |
+| K5-03 | 5.x | 3 | CNV-06, CNV-07, CNV-08, CNV-12 | F+E | verified |  |
+| K5-04 | 5.x | 3 | KC5-K5-04 | F | verified |  |
+| K5-05 | 5.x | 3 | KC5-K5-05 | F | verified |  |
+| K5-06 | 5.x | 3 | KC5-K5-06 | F | verified |  |
+| K5-08 | 5.x | 3 | WL5-K5-08 | F | verified |  |
+| K5-09 | 5.x | 3 | WL5-K5-09 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| K5-10 | 5.x | 3 | WL5-K5-10 | F | verified |  |
+| K5-11 | 5.x | 3 | WL5-K5-11 | F | verified |  |
+| G5-13 | 5.x | 3 | LO5-G5-13 | F+P | verified |  |
+| G5-14 | 5.x | 3 | LO5-G5-14 | F | verified |  |
+| C-11 | 5.x | 3 | UH5-C-11 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| C-13 | 5.x | 3 | CL5-C-13 | F | verified |  |
+| C-19 | 5.x | 3 | KC5-C-19 | F+P | inferred | Inferred: a possible cause or "?", never an issue |
+| C-20 | 5.x | 3 | UH5-C-20 | R | verified | "?" always: the value lives only in the running Client |
+| C-21 | 5.x | 3 | TH5-C-21 | F+P | verified |  |
+| C-22 | 5.x | 3 | WL5-C-22 | R | corrected | "?" always: the value lives only in the running Client |
+| C-23 | 5.x | 3 | — | F | verified | No row: The baseline journey only records analytics after 30 minutes of inactivity; the user sees nothing. |
+| C-24 | 5.x | 3 | — | F | verified | No row: Analytics never show the user anything: a self-hosted player never reports and an invalid event is logged and dropped. |
+| A4-01 | 4.x | 3 | AN4-A4-01 | F+P | verified |  |
+| A4-02 | 4.x | 3 | AN4-A4-02 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| A4-03 | 4.x | 3 | AN4-A4-03 | F | verified |  |
+| A4-04 | 4.x | 3 | AN4-A4-04 | F | verified |  |
+| A4-05 | 4.x | 3 | AN4-A4-05 | U+F | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| A4-06 | 4.x | 3 | AN4-A4-05 | F | verified |  |
+| A4-07 | 4.x | 3 | AN4-A4-07 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| A4-08 | 4.x | 3 | AN4-A4-08 | P | verified |  |
+| A4-09 | 4.x | 3 | AN4-A4-09 | E | verified |  |
+| A4-10 | 4.x | 3 | AN4-A4-10 | P | verified |  |
+| A4-11 | 4.x | 3 | AN4-A4-11 | E | verified |  |
+| A4-12 | 4.x | 3 | AN4-A4-12 | P | verified |  |
+| A4-13 | 4.x | 3 | AN4-A4-13 | R | verified | "?" always: the value lives only in the running Client |
+| A4-14 | 4.x | 3 | AN4-A4-14 | F | verified |  |
+| A4-15 | 4.x | 3 | AN4-A4-15 | F | verified |  |
+| A4-16 | 4.x | 3 | AN4-A4-16 | F | verified |  |
+| O4-01 | 4.x | 3 | ON4-O4-01 | F | verified |  |
+| O4-02 | 4.x | 3 | ON4-O4-02 | F | verified |  |
+| O4-03 | 4.x | 3 | ON4-O4-03 | F+E | verified |  |
+| O4-04 | 4.x | 3 | ON4-O4-04 | E | verified |  |
+| K4-01 | 4.x | 3 | KC4-K4-01 | F | verified |  |
+| K4-02 | 4.x | 3 | KC4-K4-02 | E | verified |  |
+| K4-03 | 4.x | 3 | KC4-K4-03 | F | verified |  |
+| K4-04 | 4.x | 3 | KC4-K4-04 | F | verified |  |
+| K4-05 | 4.x | 3 | KC4-K4-05 | F | verified |  |
+| K4-06 | 4.x | 3 | KC4-K4-06 | F+U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| K4-07 | 4.x | 3 | KC4-K4-07 | F | verified |  |
+| D-11 | 4.x | 3 | TH4-D-11 | F+P | verified |  |
+| D-36 | 4.x | 3 | AC4-D-36 | F+E | verified |  |
+| D-40 | 4.x | 3 | TH4-D-40 | F | verified |  |
+| O4-05 | 4.x | 3 | ON4-O4-05 | F | verified |  |
+| O4-06 | 4.x | 3 | ON4-O4-06 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| G4-05 | 4.x | 3 | LO4-G4-05 | F | verified |  |
+| K4-08 | 4.x | 3 | KC4-K4-08 | F+U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+
+## Hand-off (2026-12-05, Phase 4 complete: the final review)
+
+**Done:** Phases 1, 2 and 3; Phase 4 steps 1 to 9.
+
+- Step 1, security: the Client config read bounded, redaction tests,
+  knip.
+- Step 2: the 90 uncited files examined.
+- Step 3: the budgets.
+- Step 4: accessibility, and the long-name wrap.
+- Step 5, the owner items: the drift guard, D-10, `offscreen`.
+- Step 6: the live scripts (not run: no tenant items, no 4.x tenant, no
+  keys in this session).
+- Step 7: the docs.
+- Step 8: the marks in every case, `rule-registry.mjs` documented, and
+  demotion end to end (`3840400f` … `2d5ea76a`).
+- Step 9: §9 for all 331 conditions; the final full E2E (471/471);
+  `npm run preflight` (7000 tests); the final hand-test script (Phase 4
+  step 9).
+
+**Partial (§7):**
+
+- the 5.x intake keeps Run checks disabled about 2 s (cause not found);
+- the 4.x page's user is not read (the SE names it);
+- D-41 cannot see `widgetSessionTracker` behind the redaction;
+- C-9 has no E2E page (unit-covered);
+- D-10 partial by design.
+
+**Not run (owner):**
+
+- the live scripts (every content kind, the 4.x smoke, Ask Dapty, Model
+  A/B);
+- a hand test on a real tenant;
+- the rule registry on real pilot CSVs.
+
+**Owner questions open:**
+
+1. Does Apty's content host send a bare 404 or the JSON not-found page
+   for a file never published?
+2. Should the 4.x page user be read automatically?
+3. Should D-41 / `widgetSessionTracker` get a redaction exception?
+4. Should the Ask Dapty stream timeout re-POST the question?
+5. The `offscreen` permission (asked once).
+6. Under ask-first, should Re-check skip the intake?
+
+W5-51 waits for a release with `bc82576a`.
+
+**Exact next step:** the final REPORT (FINISH-ALL step 10). After it, the
+owner's hand test with the final hand-test script, and the live scripts.
