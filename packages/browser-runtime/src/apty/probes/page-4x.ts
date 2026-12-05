@@ -70,6 +70,8 @@ export interface Page4xRead {
   snippet?: SnippetAttributes;
   /** D-23: `localStorage.apty_config.validTill` (inject/config.ts:29-34,113-121@bbb4cbc); null when there is none. */
   configValidTill?: string | null;
+  /** A4-08: the numeric ids in sessionStorage `apty-user-session-data`.announcements; absent when unreadable. */
+  dismissedAnnouncements?: string[];
 }
 
 /** D-24, D-25: the injected snippet's own attributes, as text (null when absent). */
@@ -143,6 +145,26 @@ export function readPage4xInPage(request: Page4xRequest): Page4xRead {
     );
   } catch {
     storageBlocked = true;
+  }
+  // A4-08: the top window's session data, read as the player does
+  // (announcement.helpers.ts:191-194, localstorage.helper.ts:13-15@bbb4cbc);
+  // its indexOf matches the numeric ids only. Only the ids leave the page.
+  let dismissedAnnouncements: string[] | undefined;
+  try {
+    const raw = sessionStorage.getItem("apty-user-session-data");
+    const data = raw ? (JSON.parse(raw.slice(0, MAX)) as unknown) : null;
+    const ids =
+      data && typeof data === "object"
+        ? (data as { announcements?: unknown }).announcements
+        : undefined;
+    dismissedAnnouncements = Array.isArray(ids)
+      ? ids
+          .filter((id): id is number => typeof id === "number")
+          .slice(0, 500)
+          .map(String)
+      : [];
+  } catch {
+    dismissedAnnouncements = undefined;
   }
   // Only the time stamp: the cached flags and paths stay in the page.
   let configValidTill: string | null | undefined;
@@ -231,6 +253,7 @@ export function readPage4xInPage(request: Page4xRequest): Page4xRead {
     storedLocale,
     persistentFractions,
     sessionFractions,
+    ...(dismissedAnnouncements ? { dismissedAnnouncements } : {}),
     ...(request.baseTag
       ? {
           baseTagPresent:

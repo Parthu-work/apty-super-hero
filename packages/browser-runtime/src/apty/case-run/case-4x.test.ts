@@ -118,6 +118,15 @@ describe("the 4.x case run (WP10)", () => {
       pageFacts4x(read({ storageBlocked: true }), "injected").storedLocale,
     ).toBeUndefined();
     expect(pageFacts4x(undefined, "extension")).toEqual({ mode: "extension" });
+    expect(
+      pageFacts4x(read({ dismissedAnnouncements: ["12"] }))
+        .dismissedAnnouncements,
+    ).toEqual(["12"]);
+    expect(pageFacts4x(read({})).dismissedAnnouncements).toBe("unknown");
+    expect(
+      pageFacts4x(read({ storageBlocked: true, dismissedAnnouncements: [] }))
+        .dismissedAnnouncements,
+    ).toBe("unknown");
     const probed = read({
       mode: "injected",
       segmentData: { state: "keys", keys: ["tier"] },

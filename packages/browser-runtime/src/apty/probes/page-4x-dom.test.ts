@@ -43,3 +43,28 @@ describe("readPage4xInPage: the injected snippet and its cached config (D-18, D-
     expect(readPage4xInPage({ steps: [] }).configValidTill).toBeUndefined();
   });
 });
+
+describe("readPage4xInPage: announcements dismissed this session (A4-08)", () => {
+  afterEach(() => {
+    sessionStorage.clear();
+  });
+
+  it("reads the numeric ids in apty-user-session-data.announcements, as the player compares them", () => {
+    sessionStorage.setItem(
+      "apty-user-session-data",
+      JSON.stringify({ announcements: [12, "13", 14], flows: [3] }),
+    );
+    expect(readPage4xInPage({ steps: [] }).dismissedAnnouncements).toEqual([
+      "12",
+      "14",
+    ]);
+  });
+
+  it("no key is none dismissed; an unreadable value is not known", () => {
+    expect(readPage4xInPage({ steps: [] }).dismissedAnnouncements).toEqual([]);
+    sessionStorage.setItem("apty-user-session-data", "{not json");
+    expect(
+      readPage4xInPage({ steps: [] }).dismissedAnnouncements,
+    ).toBeUndefined();
+  });
+});

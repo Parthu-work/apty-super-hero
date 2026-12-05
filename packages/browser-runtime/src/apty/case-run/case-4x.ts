@@ -177,6 +177,10 @@ export function pageFacts4x(
     ...(pageMode ? { mode: pageMode } : {}),
     ...(read.htmlLang ? { htmlLang: read.htmlLang } : {}),
     ...(read.browserLanguage ? { browserLanguage: read.browserLanguage } : {}),
+    dismissedAnnouncements:
+      !read.storageBlocked && read.dismissedAnnouncements
+        ? read.dismissedAnnouncements
+        : "unknown",
     ...(read.storageBlocked
       ? {}
       : {

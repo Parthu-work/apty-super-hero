@@ -62,6 +62,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 router: enabled set | the commit after the reused conditions | Every symptom is enabled (`PHASE_SYMPTOMS` phase 3: the twelve Phase 3 symptoms); `CASE_SYMPTOMS` is every symptom but S-WIDGET; S-DAPTY takes the intake and runs as a case |
 | P3 router: wording | the commit after the enabled set | Routes the Phase 3 wording: a link or permalink (S-LINK), Save for later (S-SAVE), a reminder (S-REMIND), a custom script or activity (S-SCRIPT), onboarding tasks (S-ONBOARD), the language (S-LOCALE); else an announcement, checklist or KC named with any negative, or one that keeps showing (the union fallback). "KC" names knowledge content |
 | P3 router: Ask Dapty and titles | the commit after the wording | The Ask Dapty question names each Phase 3 kind or feature; the card titles name S-LINK, S-SAVE, S-REMIND, S-LOCALE and S-ONBOARD (en, zh), with an item named or not |
+| P3 page reads | the commit after the titles | 5.x: the host page's Later key and `<html lang>` (A5-04, G5-13); 4.x: the announcements dismissed this session (A4-08). The 5.x "dialog open" is not readable (§7) |
 
 ## 2. Test output
 
@@ -1468,6 +1469,26 @@ S-KC keep "Why “X” may not be visible". S-SCRIPT, S-LOGS, S-PAGE and
 S-DAPTY keep their packs' titles. The workflow titles come first, so a
 workflow permalink (S-LAUNCH with S-LINK) stays "may not open".
 
+### Phase 3 step 4: the page reads
+
+* **5.x Later (A5-04).** `laterAndLangInPage` (probes/page-5x.ts) reads
+  only `apty_player_session_storage_later_announcements` from the top
+  window's sessionStorage and never stores it. The player keeps the value
+  when its schema (an array of strings) accepts it, else it counts as no
+  Later (`window-session-storage.service.ts:8-17,48-61@3f3adba`). Text that
+  is not JSON makes the player's read throw, so the Agent says "unknown".
+  No key means none. The ids go to the AN5 group as `later`.
+* **5.x `<html lang>` (G5-13).** The same read returns it, and it reaches
+  the LO5 rows as `htmlLang`.
+* **4.x dismissed (A4-08).** `readPage4xInPage` reads
+  `apty-user-session-data`.announcements from the top window's
+  sessionStorage, as `isAnnouncementDismissedInSession` does
+  (`announcement.helpers.ts:191-194`, `localstorage.helper.ts:13-15`,
+  `storage.helpers.ts:10-23,55-67@bbb4cbc`). The player compares ids with
+  `indexOf` against the numeric `id`, so only numbers are kept. No key
+  means none. Text that is not JSON, or blocked storage, is "unknown".
+* **5.x dialog open (A5-07).** Not read (§7).
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -1540,12 +1561,15 @@ PHASE-1-COMPLETION §5) stand.
   still has the tokens blanked, as the capture stores redacted bodies;
   its screen rows say "?", never a wrong ✓ or ✗.
 
-- P3 AN5: the `later` and `dialogOpen` page facts are inputs to the
-  group; the page reads that fill them come with step 4 (router and
-  intake). Until then A5-04 is a candidate and the dialog row is absent.
-- P3 AN4: the `dismissedAnnouncements` page fact (sessionStorage
-  `apty-user-session-data.announcements`, read only) comes with step 4;
-  until then A4-08 is a candidate.
+- P3 AN5: `later` is **closed** by step 4: the page reads the Later key.
+  `dialogOpen` stays **partial, by evidence**. A5-07's "a dialog is
+  active" is the player's own state: the checklist success dialog and
+  the open KC item from its stores, the active workflow and the
+  announcement (`active-dialog.service.ts:23-29@3f3adba`). That state
+  lives in the content script, and the page exposes no verified signal
+  for it. The Agent does not guess one from the DOM, so the dialog row
+  stays absent. A5-07's order rows are unchanged.
+- P3 AN4: `dismissedAnnouncements` is **closed** by step 4 (read only).
 
 - The Phase 2 groups in a case (step 3): the element rows are **closed**
   by step 4 for a named item (§3). Still "?" by design: no item named,

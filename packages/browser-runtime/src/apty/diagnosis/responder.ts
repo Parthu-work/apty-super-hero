@@ -752,6 +752,9 @@ export interface ResponderSources {
     widgetPresent?: boolean;
     selfHosted?: boolean;
     configHosts?: PageFacts5x["configHosts"];
+    /** A5-04, G5-13: the Later key's ids and `<html lang>`. */
+    later?: readonly string[] | "unknown";
+    htmlLang?: string;
   }>;
   /** SE flow WP8: the affected user's `users/{userId}.json`, read for a workflow that does not start by itself. */
   userFileOf?: (runContext: unknown) => Promise<LoadedFile | undefined>;
