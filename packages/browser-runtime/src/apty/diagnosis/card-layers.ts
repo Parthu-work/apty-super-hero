@@ -50,6 +50,7 @@ const FAMILY_LAYER: Record<RuleFamily, KbLayer> = {
   CL5: 1,
   KC5: 1,
   WL5: 1,
+  LO5: 1,
 };
 
 const RULE_LAYER: Partial<Record<RuleId, KbLayer>> = {

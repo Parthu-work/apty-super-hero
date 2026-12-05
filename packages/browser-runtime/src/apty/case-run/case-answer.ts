@@ -17,6 +17,7 @@ import { announcement5x } from "../diagnosis/announcement-5x.js";
 import { checklist5x } from "../diagnosis/checklist-5x.js";
 import { kc5x } from "../diagnosis/kc-5x.js";
 import { launcher5x } from "../diagnosis/launcher-5x.js";
+import { locale5x, widgetLanguage5x } from "../diagnosis/locale-5x.js";
 import {
   otherApplications4x,
   otherApplications5x,
@@ -288,6 +289,8 @@ export interface CaseRun5xSources {
   later?: readonly string[] | "unknown";
   /** A5-07: another dialog is open on the page. */
   dialogOpen?: boolean;
+  /** G5-13: the page's `<html lang>`. */
+  htmlLang?: string;
 }
 
 /** The 5.x case: the check pack's result beside the WP8 rows it does not hold. */
@@ -322,6 +325,7 @@ export async function runCase5x(
       checklist5x as CaseGroup<unknown>,
       kc5x as CaseGroup<unknown>,
       widgetList5x as CaseGroup<unknown>,
+      locale5x as CaseGroup<unknown>,
       otherApplications5x as CaseGroup<unknown>,
     ],
     load: sources.load,
@@ -353,6 +357,11 @@ export async function runCase5x(
         ? checked.verdict.headline
         : undefined,
     pageOf: async (evidence) => {
+      // G5-13: the SE's language, else the one the files decide (T5-02, L5-03, the Phase 3 groups).
+      const language = widgetLanguage5x(evidence, {
+        ...(sources.language ? { language: sources.language } : {}),
+        ...(sources.htmlLang ? { htmlLang: sources.htmlLang } : {}),
+      }).code;
       const refs = scriptLookupRefs("5.x", evidence);
       const scripts = scriptWorldReadRequest("5.x", evidence);
       const world = {
@@ -383,7 +392,8 @@ export async function runCase5x(
               elementSeen: sources.toolElement.seen,
             }
           : {}),
-        ...(sources.language ? { language: sources.language } : {}),
+        ...(language ? { language } : {}),
+        ...(sources.htmlLang ? { htmlLang: sources.htmlLang } : {}),
         ...(sources.later ? { later: sources.later } : {}),
         ...(sources.dialogOpen ? { dialogOpen: true } : {}),
         ...(sources.loadedAt ? { loadedAt: sources.loadedAt } : {}),

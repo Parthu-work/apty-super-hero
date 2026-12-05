@@ -233,6 +233,7 @@ export const launcher5x: CheckGroupPack<ToolGroupInput> = {
     version === "5.x" && symptom === "S-LAUNCHER"
       ? [
           "app-data.json",
+          "application-locales.json",
           "launcher.json",
           "workflow.json",
           "knowledge-content.json",

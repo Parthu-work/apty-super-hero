@@ -378,6 +378,48 @@ describe("the tool groups get the element probe and the language (Phase 2 step 4
     );
   });
 
+  it("5.x: with one enabled language the widget's language decides T5-02; with several it stays a candidate", async () => {
+    const withLocales =
+      (codes: string[]) => async (names: readonly string[]) => {
+        const base = await load(names);
+        return {
+          ...base,
+          files: {
+            ...base.files,
+            ...(names.includes("application-locales.json")
+              ? {
+                  "application-locales.json": {
+                    name: "application-locales.json",
+                    status: "ok",
+                    json: codes.map((localeCode) => ({
+                      localeCode,
+                      enabled: true,
+                      isDefault: false,
+                    })),
+                  },
+                }
+              : {}),
+          },
+        } as ClientEvidence;
+      };
+    const only = await runCase5x(["S-TOOLTIP"], "Lead source help", checked, {
+      load: withLocales(["de"]),
+      now: 0,
+    });
+    expect(only.rows.find((r) => r.ruleId === "TP5-T5-02")?.status).toBe(
+      "fail",
+    );
+    const several = await runCase5x(
+      ["S-TOOLTIP"],
+      "Lead source help",
+      checked,
+      { load: withLocales(["de", "ja"]), now: 0 },
+    );
+    expect(several.rows.find((r) => r.ruleId === "TP5-T5-02")?.status).toBe(
+      "unknown",
+    );
+  });
+
   it("4.x: the page is asked for the named tooltip's element under its own key", async () => {
     const tooltip4x = {
       id: 5101,

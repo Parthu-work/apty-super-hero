@@ -45,6 +45,7 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P3 AN5 | the commit after the reach audit | The 5.x announcement rows: A5-02 text or layout, A5-04 Later, A5-05 / A5-06 the user's record and the repeat schedule, A5-07 one at a time, A5-08 the link; A5-03 is the content check's segment and rule rows |
 | P3 CL5 | the commit after AN5 | The 5.x checklist rows: C5-04 name, CL5-W5-72 item targets (a Phase 3 row of its own for the reused W5-72 / C5-02 / C5-03), C5-05 ticks from the user's record, C-13 the checklist tab |
 | P3 KC5 + WL5 | the commit after CL5 | The 5.x knowledge content rows (K5-01, K5-02, K5-04, K5-05, K5-06, C-19; K5-03 is the content check's) and the widget list rows for S-KC and S-LIST (K5-08…K5-11, C-22); S-KC also runs the Widget and Launch groups |
+| P3 LO5 | the commit after KC5 + WL5 | The 5.x widget language (G5-13) and the per-field English fallback (G5-14); the case run hands the decided language to T5-02 and L5-03, closing the Phase 2 language gap |
 
 ## 2. Test output
 
@@ -1093,6 +1094,35 @@ modules and passes 9/9; the phase3-coverage KC5/WL5 cases (12) fail on the
 manifest before this commit and pass after. agent-core 1145/1145,
 browser-runtime 3247/3247.
 
+
+### Phase 3 step 3: LO5, the 5.x widget language
+
+`locale-5x.ts`, for S-LOCALE; `widgetLanguage5x` also feeds every 5.x
+case's page language. apty-dap @3f3adba:
+
+- G5-13: the stored choice, else the enabled default, else the
+  `<html lang>` prefix, else the first enabled
+  (`locale/locale.service.ts:30-54`), over enabled rows only
+  (`cdn/cdn.service.ts:224-225`). The stored choice is in the extension's
+  storage, which the Agent does not read, so the language is decided only
+  when the SE names it or the application has one enabled language;
+  otherwise the row is "?" and names the likely language. The
+  `<html lang>` page read is the `htmlLang` page fact (step 4 wires it).
+- G5-14: each field falls back to English on its own
+  (`shared/core/src/utilities/locale-fallback.ts:18-33`): for the item the
+  SE names (any 5.x kind), the text fields the reader's row lacks and
+  English has are a ✗ with the fields named.
+
+The Phase 2 gap (owner-approved assertion changes): the case run now hands
+`widgetLanguage5x(...).code` to the groups, and the tooltip and launcher
+groups load `application-locales.json`. Fail-then-pass: the new
+case-answer test "with one enabled language the widget's language decides
+T5-02" fails before (T5-02 `unknown`) and passes after; with two languages
+and none named it stays `unknown`. No existing assertion changed.
+
+Fail-then-pass for LO5 itself: `locale-5x.test.ts` (4 tests) fails to
+import without the module and passes 4/4.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -1167,8 +1197,11 @@ PHASE-1-COMPLETION §5) stand.
 - The Phase 2 groups in a case (step 3): the element rows are **closed**
   by step 4 for a named item (§3). Still "?" by design: no item named,
   or a probe that could not tell (a silent frame, a CSS the browser
-  rejects). T5-02 / L5-03 stay candidates when the SE names no language:
-  the 5.x widget's own language is not read.
+  rejects). T5-02 / L5-03 stayed candidates when the SE named no language;
+  **closed** by P3 LO5: the files now decide the language when the
+  application has one enabled language, so they stay candidates only with
+  several enabled languages and none named (the user's stored choice is
+  not readable).
 
 ## 8. Not run
 
@@ -1203,13 +1236,13 @@ Step 2 names the schema
 drops (SCH-01 / SCH-02) for the Phase 2 files; T5-01 and L5-06 are
 reported there as drops, and get their rule IDs with the check groups.
 
-## Hand-off (2026-12-05, Phase 3 step 3: AN5, CL5, KC5 and WL5 done)
+## Hand-off (2026-12-05, Phase 3 step 3: AN5, CL5, KC5, WL5 and LO5 done)
 
 **Done:** Phase 2 (complete, `6793fde`). FINISH-ALL: start `024eafd`;
 Step 0 D-01 `bc0f764`; Phase 3 step 1, the inventory (`0ee5ec5`,
 `ba1315b`); C-19 inferred (`ee0e9be`); step 2, the schema mirrors
-(`49af1eda`); the reach audit (`b34baf35`); step 3, AN5 (`ed598aab`), CL5 (`f448294a`), KC5 and WL5 (the commit
-after it).
+(`49af1eda`); the reach audit (`b34baf35`); step 3, AN5 (`ed598aab`), CL5 (`f448294a`), KC5 and WL5 (`5604082e`), LO5
+(the commit after it).
 
 **Owner items, unchanged:** the MCP `offscreen` permission (ask once in
 Phase 4), W5-51 once a release contains `bc82576a`; 5.x smoke not run.
@@ -1225,7 +1258,7 @@ manifest; run at Checkpoint 3 with `--phase 1,2,3`); each gets an E2E
 case or a line naming the covering case.
 
 **Exact next step:** Phase 3, step 3: the remaining check groups, one
-commit each (LO5, popup rows, UH5 save/remind/favourites; AN4, ON4,
+commit each (popup rows, UH5 save/remind/favourites; AN4, ON4,
 KC4, LO4, AC4, plus D-29/D-30/D-31 for S-KC and S-LIST), each with a
 `FAMILY_LAYER` entry, en and zh copy, card links; wire the reused
 conditions per the owner addition.

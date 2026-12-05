@@ -260,7 +260,13 @@ export const tooltip5x: CheckGroupPack<ToolGroupInput> = {
   groups: ["Load", "Item", "Element"],
   files: (version: AptyVersion, symptom: SymptomId) =>
     version === "5.x" && symptom === "S-TOOLTIP"
-      ? ["app-data.json", "tooltip.json", "segment.json", "rule.json"]
+      ? [
+          "app-data.json",
+          "application-locales.json",
+          "tooltip.json",
+          "segment.json",
+          "rule.json",
+        ]
       : [],
   run: runTooltip5x,
 };

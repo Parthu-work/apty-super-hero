@@ -12280,9 +12280,9 @@
       "version": "5.x",
       "condition": "Widget language: stored choice, else the default enabled locale, else the <html lang> prefix, else the first enabled; the store defaults to en.",
       "decidedBy": "F+P",
-      "group": "Locale",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LO5-G5-13"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -12294,7 +12294,8 @@
           "sha256": "26a8d4eb71ac3094bde0d60e2da1acb90d18270b6be601c1e81d6acdb4d69a1f"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-LOCALE"]
     },
     {
       "id": "G5-14",
@@ -12302,9 +12303,9 @@
       "version": "5.x",
       "condition": "Translated fields fall back to en one field at a time, so a row can mix languages.",
       "decidedBy": "F",
-      "group": "Locale",
+      "group": "Item",
       "status": "verified",
-      "ruleIds": [],
+      "ruleIds": ["LO5-G5-14"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -12316,7 +12317,8 @@
           "sha256": "2815eca022dba7da58b2f1ac7d4d418241e72c167ea37ad504b6874315074e62"
         }
       ],
-      "note": ""
+      "note": "",
+      "symptoms": ["S-LOCALE"]
     },
     {
       "id": "C-11",
