@@ -12,6 +12,7 @@ import {
   missingForPhase,
   parseSymptomTable,
   rehash,
+  ruleNamerFor,
   shapeProblems,
   unmappedFiles,
   unreachedForPhase,
@@ -376,4 +377,15 @@ test("the command fails --phase 3 on an unreached condition and passes once a ph
   assert.equal(unreached.code, 1);
   assert.match(unreached.out, /C-3: no phase 3 symptom runs UH5-C-3/);
   assert.equal(runWith({ symptoms: ["S-SAVE"] }).code, 0);
+});
+
+test("names a rule written out, or built by a shared helper from its family and condition", () => {
+  const names = ruleNamerFor([
+    'const a = { ruleId: "CL5-C5-04" };',
+    'const g = { family: "AN4", noun: "announcement" };\nruleRow(g, "A4-09", evidence);',
+  ]);
+  assert.equal(names("CL5-C5-04"), true);
+  assert.equal(names("AN4-A4-09"), true);
+  assert.equal(names("AN4-A4-99"), false);
+  assert.equal(names("TP4-A4-09"), false);
 });

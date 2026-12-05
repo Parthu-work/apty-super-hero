@@ -351,7 +351,25 @@ export function sourceRuleNamer(root = ROOT) {
       texts.push(readFileSync(join(root, file), "utf8"));
     }
   }
-  return (rule) => texts.some((text) => text.includes(`"${rule}"`));
+  return ruleNamerFor(texts);
+}
+
+/**
+ * A rule is named when a file writes it out, or when one file declares its
+ * family (`family: "AN4"`) and names its condition: the 4.x shared helpers
+ * (`ruleRow(g, "A4-09")`) build the ID from both.
+ */
+export function ruleNamerFor(texts) {
+  return (rule) =>
+    texts.some((text) => {
+      if (text.includes(`"${rule}"`)) return true;
+      const dash = rule.indexOf("-");
+      if (dash < 0) return false;
+      return (
+        text.includes(`family: "${rule.slice(0, dash)}"`) &&
+        text.includes(`"${rule.slice(dash + 1)}"`)
+      );
+    });
 }
 
 function parseArgs(argv) {
