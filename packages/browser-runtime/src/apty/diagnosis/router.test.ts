@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { routeSymptom, routeSymptoms, routesToCheck } from "./router";
+import {
+  kindChoicesIn,
+  routeCheck,
+  routeSymptom,
+  routeSymptoms,
+  routesToCheck,
+} from "./router";
 
 describe("routeSymptom", () => {
   const routed: Array<[string, string, string | undefined]> = [
@@ -646,5 +652,77 @@ describe("an item's name does not decide its type (owner C15)", () => {
     // As the responder picks it: the single route, else the first symptom's.
     const route = routeSymptom(message) ?? routeSymptoms(message)[0]?.route;
     expect(route && "kind" in route ? route.kind : undefined).toBe(kind);
+  });
+});
+
+describe("an unquoted message naming two kinds asks which (owner 3b)", () => {
+  const AMBIGUOUS = "the Sales workflow basics checklist isn't showing";
+
+  it.each([
+    [AMBIGUOUS, ["workflow", "checklist"]],
+    [
+      "the onboarding checklist tooltip isn't showing",
+      ["tooltip", "checklist"],
+    ],
+    // Owner C15-R2: a quoted name keeps its rule.
+    ["the checklist 'Sales workflow basics' isn't showing", []],
+    ["the 'Sales workflow basics' checklist isn't showing", []],
+    // "onboarding" names no kind (KIND_WORDS has no onboarding entry).
+    ["Employee onboarding workflow doesn't start", []],
+    // The same kind twice is one kind.
+    ["the workflow, the flow I built, isn't showing", []],
+    ["my checklist, a learning path, isn't showing", []],
+    // A step belongs to its workflow: the other kind word names the step.
+    ["the tooltip on the workflow step isn't showing", []],
+    ["the tooltip on the workflow step", []],
+  ])("%s → %j", (message, kinds) => {
+    expect(kindChoicesIn(message)).toEqual(kinds);
+  });
+
+  it("the chosen kind decides the symptom and the item's name", () => {
+    expect(routeSymptoms(AMBIGUOUS, "checklist")).toEqual([
+      {
+        symptom: "S-CHECKLIST",
+        route: {
+          packId: "content-not-visible",
+          kind: "checklist",
+          query: "Sales workflow basics",
+        },
+      },
+    ]);
+    expect(routeSymptom(AMBIGUOUS, "workflow")).toEqual({
+      packId: "content-not-visible",
+      kind: "workflow",
+      query: "Sales",
+    });
+    expect(
+      routeCheck(AMBIGUOUS, {
+        packId: "content-not-visible",
+        kind: "checklist",
+      }),
+    ).toEqual({
+      packId: "content-not-visible",
+      kind: "checklist",
+      query: "Sales workflow basics",
+    });
+  });
+
+  it("the chosen kind runs that kind's symptom only", () => {
+    const message = "the onboarding checklist tooltip isn't showing";
+    expect(routeSymptoms(message, "checklist").map((s) => s.symptom)).toEqual([
+      "S-CHECKLIST",
+    ]);
+    expect(routeSymptoms(message, "tooltip").map((s) => s.symptom)).toEqual([
+      "S-TOOLTIP",
+    ]);
+  });
+
+  it("a kind the message does not name leaves the name as before", () => {
+    expect(
+      routeCheck("the Create a lead workflow is missing", {
+        packId: "content-not-visible",
+        kind: "tooltip",
+      }),
+    ).toMatchObject({ kind: "tooltip", query: "Create a lead" });
   });
 });

@@ -6,15 +6,14 @@ and `CONTINUE.md` §3 (rules). Open other docs by section only; never read
 
 ## Head
 
-`phase1-4x` after C15 push 3a: owner C15-R1 (two close features for the
-4.x reminder, `745f35cb`) and C15-R2 (a name never decides the type,
-`f850f38d`). Push 2: the version names (review "C15 (U-7):
-one feature, two names"; mapping in agent-core
-`apty/coverage/version-names.ts`). Push 1: B7 follow-up, F1, §4 answers.
+`phase1-4x` during C15 push 3b: owner 3b (an unquoted message naming two
+kinds asks "Which kind of item is it?"; router `kindChoicesIn`,
+`Intake.kindChoices`; review §4 "3b", "3b-1"). Push 3a: C15-R1, C15-R2.
+Push 2: the version names (agent-core `apty/coverage/version-names.ts`).
 
 ## Exact next step
 
-C15 push 3b:
+C15 push 3b, after the owner-3b commit:
 - 4.x edge-case E2E in `se-flow-phase3-4x` (empty file, over 5 MB, an
   app-urls override no environment matches; 4.x environments use `url`,
   e.g. `appUrls[0].environments["1"].url`), mirroring "owner C14: edge
@@ -28,8 +27,8 @@ C15 push 3b:
   pages (get-evidence.tsx:517).
 - 4.x S-SAVE rows (users/{id}.json favourites, completed items, a failed
   read or write; cite bbb4cbc5), phase 3 manifest, FAMILY_LAYER, E2E.
-Push 4: the parity table (symptom × version, with the name mappings and the
-C15-R1/R2 cases) and one parity E2E per symptom × version. Then D.
+Push 4: the parity table (symptom × version, with the name mappings, the
+C15-R1/R2 cases and the 3b kind question) and one parity E2E per symptom × version. Then D.
 
 ## Open owner items (CONTINUE.md §6)
 

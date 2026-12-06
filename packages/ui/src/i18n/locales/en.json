@@ -3024,6 +3024,16 @@
     "needed": "(needed)",
     "run": "Run checks",
     "runOtherTenant": "Use this tenant and run checks",
+    "kindQuestion": "Which kind of item is it?",
+    "kind": {
+      "workflow": "Workflow",
+      "tooltip": "Tooltip",
+      "launcher": "Launcher",
+      "announcement": "Announcement",
+      "validation": "Validation",
+      "checklist": "Checklist",
+      "knowledgeContent": "Knowledge content"
+    },
     "userCopyStep": "Open chrome://extensions, then the Apty Client's service worker, then run chrome.storage.local.get() and copy the apty_player_local_storage_user_id value under the {appId}-{envId} object.",
     "userDevModeStep": "Or, in the page's console, run localStorage.setItem('apty_player_dev_mode', 'true'), reload, open the widget's Settings and run the check again: the Agent reads the User Id it shows.",
     "field": {

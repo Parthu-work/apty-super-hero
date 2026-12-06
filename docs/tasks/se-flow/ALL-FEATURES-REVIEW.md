@@ -2667,6 +2667,21 @@ only when nothing else names a kind:
 | "the checklist 'Sales workflow basics' isn't showing" | onboarding checks + note (was: the workflow check) | checklist checks (was: the workflow check) |
 | "the onboarding tasks aren't showing" | onboarding checks | checklist checks + note |
 
+**An unquoted message naming two kinds asks which (owner 3b).** With no
+quoted name and two or more different kind words outside quotes, the router
+does not guess (`kindChoicesIn`). The intake card asks "Which kind of item
+is it?" with only the kinds found, before any intake, item, user or content
+read and with no model call. The answer comes back as `runCheck.kind`; the
+item's name is then read before that kind's noun, and the version mapping
+applies:
+
+| Message | Asks | Checklist chosen, 5.x | Checklist chosen, 4.x |
+|---|---|---|---|
+| "the Sales workflow basics checklist isn't showing" | Workflow / Checklist | S-CHECKLIST (CL5), "Sales workflow basics" | S-ONBOARD (ON4) + "In Apty 4.x this is called onboarding." |
+| "Employee onboarding workflow doesn't start" | no ("onboarding" is not a kind word) | (workflow: S-LAUNCH, S-AUTO) | same |
+| "the tooltip on the workflow step isn't showing" | no: "workflow step" keeps the workflow (decision 3b-1) | (workflow, as before) | same |
+| "the checklist 'Sales workflow basics' isn't showing" | no: the quoted name keeps C15-R2 | S-CHECKLIST | S-ONBOARD + note |
+
 **What the SE sees.** The version is the intake's (given, message, pinned
 or page), else the tab's.
 
@@ -2929,6 +2944,14 @@ citations checked at both pins.
 | C15-R1 | The 4.x reminder's close features | Two, in order: the workflow auto-trigger frequency (apty-assist:player3.0/src/components/app/rule-engine/rule-engine.effects.ts:286-300@bbb4cbc5, `checkFlowAutoTriggerFrequency`, `RuleFrequency.OnceADay` / `OnceAWeek`), then recurring announcements; each NOT VERIFIED; suggest the S-AUTO question for a workflow that keeps coming back. **As done:** `closest` is an ordered list with `suggest: "S-AUTO"`; the card lists both and offers "ask: “the workflow '<name>' keeps starting by itself”" |
 | C15-R2 | Names must not override the item type | The mapping applies only when the SE is talking about the feature. **As done:** the three named cases already routed right (now tested, mutation-proven); the mirror case "the checklist 'Sales workflow basics'" ran the workflow check and is fixed: the router prefers a kind word outside quoted names (`kindIn`) |
 
+**2026-12-06, the owner's review of `52b1aa84..40c5bff7`.** R1 and R2
+(with the mirror-case fix) verified. One gap, fixed first in push 3b:
+
+| # | Question | Answer |
+|---|---|---|
+| 3b | An unquoted name holding another kind word ("the Sales workflow basics checklist isn't showing" ran the workflow checks) | With no quoted item and two or more different kind words outside quotes, the kind is ambiguous: the intake card asks "Which kind of item is it?" with only the kinds found, before any item, user or content read; the answer runs that kind's route with the version mapping. One kind word, or the same one repeated, as before; quoted names keep C15-R2. **As done:** `kindChoicesIn` (router), `Intake.kindChoices` and the card's radio group; the chosen kind decides the symptoms (only that kind's tool symptom), the name (read before that kind's noun) and, on 4.x, checklist → onboarding + note |
+| 3b-1 (my decision, owner rule: "if it now asks, decide with a citation from the symptom table") | "the tooltip on the workflow step" names a tooltip and a workflow | The workflow wins and nothing is asked, as before: the symptom table gives steps to workflows (S-STEP "Step stuck, broken, wrong element, ends early, wrong branch", IMPLEMENTATION-PROMPT.md:1046) while S-TOOLTIP is a tooltip item of its own ("Tooltip not visible", :1047), so "the workflow step" names the item and "tooltip" names what the step shows. Rule: "(work)flow step(s)" in the message → no question (`WORKFLOW_STEP`) |
+
 **C13 (U-5) as done, 2026-12-06.** The zh copy requirement is removed from
 the live prompts: `FINISH-ALL.md` (Phase 3 step 3 and step 4 titles,
 Phase 4 step 4), `ALL-FEATURES.md` (items 3 and 4),
@@ -3124,6 +3147,8 @@ relevance) are behaviour, not copy, and stay.
 | `tooling` `e2e se-flow-phase3-4x`, `-5x` "owner C15: …" ((new, 5 cases)), `se-flow-kit.mjs` (`copiedAnswer` exported) | **Added (owner C15 step 4):** "checklist" and "onboarding" wording on both versions (the note shown and copied only where the version renames it), and the 4.x reminder card. Run against the old build: the three new-behaviour cases fail, the two no-note controls pass; all 5 pass after |
 | `agent-core` `version-names.test.ts`, `browser-runtime` `responder.test.ts`, `extension` `check-result-card.test.tsx`, `tooling` `e2e se-flow-phase3-4x` (the 4.x reminder: one closest feature, recurring announcements) | **Changed (owner C15-R1, 2026-12-06, approved):** two close features in order, auto-trigger frequency first, each NOT VERIFIED, and the S-AUTO suggestion (with the item's name on the card). Each failed on the old source; 4.x C15 E2E 3/3 after |
 | `browser-runtime` `responder.test.ts` (6 new), `router.test.ts` (4 new), `tooling` `e2e se-flow-phase3-5x` (1 new: a workflow named "Employee onboarding") | **Added (owner C15-R2):** names holding "onboarding" or "checklist" keep the workflow type on both versions, with no note (they passed before; mutation-proven: matching "onboarding" in the whole message, or listing "checklist" before "workflow", fails them); the mirror case (a checklist whose name holds "workflow") failed on the old router, on both versions, and passes after |
+| `browser-runtime` `router.test.ts` (12 new), `responder.test.ts` (7 new), `ui` `intake-card.test.tsx` (1 new), `extension` `intake-display.test.tsx` (2 new; `renderDisplay` takes the tool part, default unchanged), `tooling` `e2e se-flow-phase3-5x` (1 new) | **Added (owner 3b):** the kind question and its answer on both versions; "Employee onboarding workflow" and "the tooltip on the workflow step" stay without a question (guards, pass before and after). New-behaviour cases fail on the old source; the workflow-step rule and "only the chosen kind's symptom" are mutation-proven; the E2E fails on a build with the question off (no radio group) and passes after. No existing assertion changed |
+| `tooling/e2e/se-flow-kit.mjs` `runCase` | **Harness, option added (owner 3b):** `kind` picks the answer on the kind card and returns `kindAsked` (the choices, the files and model calls before the choice). The B7 "Run checks within 500 ms" assertion now runs after either card's press and still times the first card shown; the IDs card is the intake card without a radio group. Existing cases pass no `kind` and behave as before (re-run: 5.x C15 and WP15 blocks, 4.x C15 and A2) |
 | `extension` `connections-page.test.tsx` ((new cases)) | **Added (owner F1):** with the Client record off or not yet read, no Client card and Open all goes to `apty-studio`; with it optional, the card and `apty-client`. Existing cases run with it optional (mocked hook); no assertion changed. Fails on the old page |
 | `tooling/e2e/a11y-suite.mjs` options ((new case)) | **Added (owner F1):** with the policy cleared, Options has no `#apty-client`, the Connections page has no Apty Client region and no serious axe violation, and Open all opens `?tab=connection#apty-studio`; the policy is restored after. Failed on the old build (the card was there); 4/4 per theme after |
 

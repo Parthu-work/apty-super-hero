@@ -34,14 +34,14 @@ const assistant = (id: string, part: UIToolPart): UIMessage => ({
 });
 const ownTurnLast = [assistant("m1", tool)];
 
-function renderDisplay(status: ChatStatus, initial = ownTurnLast) {
+function renderDisplay(status: ChatStatus, initial = ownTurnLast, part = tool) {
   let messages = initial;
   const sendMessage = vi.fn(async () => {});
   const view = (now: ChatStatus) => (
     <ChatContext.Provider
       value={{ status: now, sendMessage, messages } as never}
     >
-      <IntakeDisplay tool={tool} />
+      <IntakeDisplay tool={part} />
     </ChatContext.Provider>
   );
   const { rerender } = render(view(status));
@@ -111,5 +111,64 @@ describe("IntakeDisplay, Run checks during the turn's save (owner B7)", () => {
     fireEvent.click(runButton());
     setStatus("idle");
     expect(sendMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe("IntakeDisplay, the kind question (owner 3b)", () => {
+  const kindTool = {
+    ...tool,
+    toolCallId: "call-kind",
+    input: { query: "the Sales workflow basics checklist isn't showing" },
+    output: {
+      intake: {
+        ...intake,
+        symptoms: [],
+        groups: [],
+        fields: [],
+        askFirst: false,
+        kindChoices: ["workflow", "checklist"],
+      },
+      runCheck: { packId: "content-not-visible" },
+    },
+  } as unknown as UIToolPart;
+  const sent = {
+    runCheck: {
+      packId: "content-not-visible",
+      kind: "checklist",
+      context: {},
+    },
+  };
+
+  it("sends the chosen kind with Run checks", () => {
+    const { sendMessage } = renderDisplay(
+      "idle",
+      [assistant("m1", kindTool)],
+      kindTool,
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "Checklist" }));
+    fireEvent.click(runButton());
+    expect(sendMessage).toHaveBeenCalledWith(
+      "the Sales workflow basics checklist isn't showing",
+      undefined,
+      undefined,
+      sent,
+    );
+  });
+
+  it("a press held during the turn's save keeps the chosen kind", () => {
+    const { sendMessage, setStatus } = renderDisplay(
+      "streaming",
+      [assistant("m1", kindTool)],
+      kindTool,
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "Checklist" }));
+    fireEvent.click(runButton());
+    setStatus("idle");
+    expect(sendMessage).toHaveBeenCalledWith(
+      "the Sales workflow basics checklist isn't showing",
+      undefined,
+      undefined,
+      sent,
+    );
   });
 });

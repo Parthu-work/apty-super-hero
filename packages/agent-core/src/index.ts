@@ -47,6 +47,7 @@ export type {
   IntakeFrom,
   IntakeIds,
   IntakeIssue,
+  ItemKind,
 } from "./apty/coverage/intake.js";
 export {
   DEMOTION,

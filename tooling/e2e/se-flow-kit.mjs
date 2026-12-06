@@ -126,7 +126,16 @@ async function watchPanel(panel, resultName) {
  */
 export async function runCase(
   { browser, model, served },
-  { open, message, title, userId, keep = false, settings = {}, beforeSend },
+  {
+    open,
+    message,
+    title,
+    userId,
+    keep = false,
+    settings = {},
+    beforeSend,
+    kind,
+  },
 ) {
   const page = await open();
   const panel = await openSidePanel(browser, model, page, settings);
@@ -137,18 +146,20 @@ export async function runCase(
   const sentAt = await panel.evaluate(() => performance.now());
   await sendChat(panel, message);
   const card = panel.getByRole("region", { name: title });
-  const intake = panel.getByTestId("intake-card");
-  await Promise.race([
-    card.waitFor({ timeout: 45_000 }),
-    intake.waitFor({ timeout: 45_000 }),
-  ]).catch(() => undefined);
-  if (await intake.count()) {
-    const user = intake.getByLabel(/User ID/);
-    if (userId && (await user.count())) await user.fill(userId);
-    await intake.getByRole("button", { name: "Run checks" }).click();
-    // Owner B7 (2026-12-05): Run checks is usable within 500 ms of the card.
-    // Playwright's click itself can wait ~2 s here: the panel is a
-    // background tab, which headless Chrome gives no animation frames.
+  const cards = panel.getByTestId("intake-card");
+  // The kind question (owner 3b) is an intake card too; the IDs card is the one without it.
+  const intake = cards
+    .filter({ hasNot: panel.getByRole("radiogroup") })
+    .first();
+  const appears = (other) =>
+    Promise.race([
+      card.waitFor({ timeout: 45_000 }),
+      other.waitFor({ timeout: 45_000 }),
+    ]).catch(() => undefined);
+  // Owner B7 (2026-12-05): Run checks is usable within 500 ms of the first
+  // card. Playwright's click itself can wait ~2 s here: the panel is a
+  // background tab, which headless Chrome gives no animation frames.
+  const assertRunSoon = async () => {
     const { intake: shownAt, runEnabled } = await panel.evaluate(
       () => window.__wp15,
     );
@@ -156,6 +167,33 @@ export async function runCase(
       runEnabled !== undefined && runEnabled - shownAt <= 500,
       `Run checks enabled ${Math.round(runEnabled - shownAt)} ms after the intake card`,
     );
+  };
+  await appears(cards.first());
+  let kindAsked;
+  if (kind) {
+    const ask = cards.first();
+    await ask
+      .getByRole("radiogroup", { name: "Which kind of item is it?" })
+      .waitFor({ timeout: 45_000 });
+    kindAsked = {
+      choices: await ask
+        .getByRole("radio")
+        .evaluateAll((radios) =>
+          radios.map((r) => r.closest("label")?.textContent ?? ""),
+        ),
+      readBefore: served.slice(servedBefore).map((r) => r.path),
+      modelBefore: model.requests.length - modelBefore,
+    };
+    await ask.getByRole("radio", { name: kind }).check();
+    await ask.getByRole("button", { name: "Run checks" }).click();
+    await assertRunSoon();
+    await appears(intake);
+  }
+  if (await intake.count()) {
+    const user = intake.getByLabel(/User ID/);
+    if (userId && (await user.count())) await user.fill(userId);
+    await intake.getByRole("button", { name: "Run checks" }).click();
+    await assertRunSoon();
   }
   await card.waitFor({ timeout: 45_000 }).catch(async (error) => {
     const shown = await panel
@@ -183,6 +221,7 @@ export async function runCase(
     page,
     panel,
     card,
+    kindAsked,
     requests,
     modelRequests: model.requests.length - modelBefore,
     times,

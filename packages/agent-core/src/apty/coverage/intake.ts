@@ -6,6 +6,16 @@
 import type { AptyVersion } from "../content-source.js";
 import type { CheckGroup, SymptomId } from "./symptoms.js";
 
+/** The kinds of Apty item a check looks up. */
+export type ItemKind =
+  | "workflow"
+  | "tooltip"
+  | "launcher"
+  | "announcement"
+  | "validation"
+  | "checklist"
+  | "knowledgeContent";
+
 export type IntakeField =
   | "version"
   | "tenantId"
@@ -51,5 +61,10 @@ export interface Intake {
   askFirst: boolean;
   /** Why the given IDs could not be resolved, as the replay said it. */
   problem?: string;
+  /**
+   * Owner 3b: the message names these kinds and no quoted item, so the card
+   * asks which one before anything is read; Run checks sends the choice.
+   */
+  kindChoices?: ItemKind[];
   ready: boolean;
 }

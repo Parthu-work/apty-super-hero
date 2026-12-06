@@ -87,12 +87,27 @@ const FAILS_AT_STEP =
 const NAME_FAILING_AT_STEP =
   /^\s*(?:the\s+)?(.{2,60}?)\s+(?:fails?|failing|failed|breaks?|broke)\s+(?:at|on|in)\s+step\b/i;
 
+/** One kind's own nouns, for a message that names two kinds and the SE chose one (owner 3b). */
+const NOUN_OF: Partial<Record<ContentKind, RegExp>> = {
+  workflow: /(?<=\s)(?:work)?flows?\b/i,
+  tooltip: /(?<=\s)tool-?tips?\b/i,
+  launcher: /(?<=\s)launchers?\b/i,
+  announcement: /(?<=\s)announcements?\b/i,
+  validation: /(?<=\s)validations?\b/i,
+  checklist: /(?<=\s)(?:checklists?|learning paths?)\b/i,
+};
+
 /**
  * The words between the kind noun and the nearest "the" or "our" before it:
  * "the selector for the Save tooltip" names "Save", not "selector for the Save".
+ * With a kind, that kind's noun when the message has one.
  */
-function nameBeforeKind(message: string): string | undefined {
-  const kindAt = KIND_AFTER_NAME.exec(message)?.index;
+function nameBeforeKind(
+  message: string,
+  kind?: ContentKind,
+): string | undefined {
+  const own = kind ? NOUN_OF[kind]?.exec(message)?.index : undefined;
+  const kindAt = own ?? KIND_AFTER_NAME.exec(message)?.index;
   if (kindAt === undefined) return undefined;
   const before = message.slice(0, kindAt);
   let start: number | undefined;
@@ -128,18 +143,19 @@ function withoutStrayQuotes(name: string): string {
 /** Words of a clause, not a name: "the selector is green in Studio but the launcher". */
 const CLAUSE = /\b(?:is|are|was|were|but|when|if|because)\b/i;
 
-function itemName(message: string): string | undefined {
+function itemName(message: string, kind?: ContentKind): string | undefined {
+  const beforeKind = (m: string) => nameBeforeKind(m, kind);
   const readers: Array<(m: string) => string | undefined> = [
     (m) => QUOTED.exec(m)?.[1],
     (m) => CALLED.exec(m)?.[1],
-    nameBeforeKind,
+    beforeKind,
     (m) => AFTER_KIND.exec(m)?.[1],
     (m) => NAME_FAILING_AT_STEP.exec(m)?.[1],
   ];
   for (const read of readers) {
     const raw = read(message)?.trim().replace(TRAILING_STEP, "");
     const name = raw === undefined ? undefined : withoutStrayQuotes(raw).trim();
-    if (read === nameBeforeKind && name && CLAUSE.test(name)) continue;
+    if (read === beforeKind && name && CLAUSE.test(name)) continue;
     if (
       name &&
       !NOT_A_NAME.test(name) &&
@@ -200,8 +216,12 @@ const STEP_NUMBER = /\bstep\s+(\d{1,3})\b/;
 const PAGE_SELECTION =
   /\b(?:cannot|can't|can not|unable to|not able to|could not|couldn't)\s+(?:select|pick|capture)\s+(?:the |any )?elements?\b|\bapty\b[^.?!]{0,30}\b(?:cannot|can't|can not|unable to|not able to|could not|couldn't)\s+(?:select|pick|capture)\s+any(?:thing)?\b|\belement picker\b[^.?!]{0,40}\b(?:doesn't|does not|can't|cannot|won't|not|fails?)\b|\bonly (?:the )?header and footer\b|\bis (?:this|the) page apty[- ]?(?:ready|supported)\b|\bis (?:this|the) page (?:ready|supported) for apty\b/;
 
-function elementRoute(message: string, kind: ContentKind): Route {
-  const query = itemName(message);
+function elementRoute(
+  message: string,
+  kind: ContentKind,
+  chosen?: ContentKind,
+): Route {
+  const query = itemName(message, chosen);
   const step = Number(STEP_NUMBER.exec(message.toLowerCase())?.[1] ?? 0);
   return {
     packId: "element-not-found",
@@ -221,8 +241,15 @@ const NOT_A_SYMPTOM =
 const STUDIO_UI = /\bin studio\b|\bstudio (?:says|shows|editor)\b/;
 const GREEN_IN_STUDIO = /\b(?:green|valid(?:ates)?) in studio\b/;
 
-/** The pack, kind and item a message asks about, or undefined to leave it to the model. */
-export function routeSymptom(message: string): Route | undefined {
+/**
+ * The pack, kind and item a message asks about, or undefined to leave it to
+ * the model. `chosen` is the kind the SE picked for a message that names two
+ * (`kindChoicesIn`).
+ */
+export function routeSymptom(
+  message: string,
+  chosen?: ContentKind,
+): Route | undefined {
   const lower = message.toLowerCase();
   // A request to investigate wants the model's investigation, not a fixed check.
   if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return undefined;
@@ -238,8 +265,11 @@ export function routeSymptom(message: string): Route | undefined {
     return { packId: "logs-and-errors", about404: true };
   if (LOG_EVIDENCE.test(lower)) return { packId: "logs-and-errors" };
   const kind =
-    kindIn(lower) ?? (FAILS_AT_STEP.test(lower) ? "workflow" : undefined);
-  if (kind && ELEMENT_PROBLEM.test(lower)) return elementRoute(message, kind);
+    chosen ??
+    kindIn(lower) ??
+    (FAILS_AT_STEP.test(lower) ? "workflow" : undefined);
+  if (kind && ELEMENT_PROBLEM.test(lower))
+    return elementRoute(message, kind, chosen);
   if (!kind) {
     if (PAGE_SELECTION.test(lower)) return { packId: "page-readiness" };
     const widgetMissing =
@@ -257,7 +287,7 @@ export function routeSymptom(message: string): Route | undefined {
   if (!NOT_VISIBLE.test(lower)) {
     return asksForLogs(lower);
   }
-  const query = itemName(message);
+  const query = itemName(message, chosen);
   const language = languageOf(lower);
   return {
     packId: "content-not-visible",
@@ -324,6 +354,7 @@ function toolSymptoms(
   lower: string,
   kind: ContentKind | undefined,
   query: string | undefined,
+  chosen?: ContentKind,
 ): SymptomRoute[] {
   if (HOW_TO.test(lower) || NOT_A_SYMPTOM.test(lower) || STUDIO_UI.test(lower))
     return [];
@@ -355,6 +386,7 @@ function toolSymptoms(
   }
   if (NOT_VISIBLE.test(lower)) {
     for (const k of TOOL_KINDS) {
+      if (chosen && k !== chosen) continue;
       const pattern = KIND_WORDS.find(([w]) => w === k)?.[1];
       if (pattern?.test(lower)) {
         found.push({ symptom: KIND_SYMPTOM[k], route: route(k) });
@@ -515,7 +547,10 @@ export interface SymptomRoute {
  * union of their groups. `routeSymptom` stays the single route the chat
  * runs today.
  */
-export function routeSymptoms(message: string): SymptomRoute[] {
+export function routeSymptoms(
+  message: string,
+  chosen?: ContentKind,
+): SymptomRoute[] {
   const lower = message.toLowerCase();
   if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return [];
   const found: SymptomRoute[] = [];
@@ -523,16 +558,16 @@ export function routeSymptoms(message: string): SymptomRoute[] {
     if (!found.some((f) => f.symptom === symptom))
       found.push({ symptom, route });
   };
-  const kind = kindIn(lower);
+  const kind = chosen ?? kindIn(lower);
   const workflow = kind === "workflow" || (!kind && FAILS_AT_STEP.test(lower));
-  const query = itemName(message);
+  const query = itemName(message, chosen);
   const workflowRoute: Route = {
     packId: "content-not-visible",
     kind: "workflow",
     ...(query ? { query } : {}),
   };
   if (workflow && STEP_PROBLEM.test(lower))
-    add("S-STEP", elementRoute(message, "workflow"));
+    add("S-STEP", elementRoute(message, "workflow", chosen));
   if (workflow && AUTO_START.test(lower) && NOT_HAPPENING.test(lower)) {
     add("S-AUTO", workflowRoute);
   }
@@ -547,7 +582,7 @@ export function routeSymptoms(message: string): SymptomRoute[] {
       add("S-AUTO", workflowRoute);
     }
   }
-  const single = routeSymptom(message);
+  const single = routeSymptom(message, chosen);
   if (single) {
     const symptom: SymptomId =
       single.packId === "widget-not-visible"
@@ -564,7 +599,7 @@ export function routeSymptoms(message: string): SymptomRoute[] {
     add(symptom, single);
   }
   if (!workflow) {
-    for (const tool of toolSymptoms(lower, kind, query)) {
+    for (const tool of toolSymptoms(lower, kind, query, chosen)) {
       add(tool.symptom, tool.route);
     }
   }
@@ -590,6 +625,23 @@ const firstKind = (text: string): ContentKind | undefined =>
  */
 function kindIn(lower: string): ContentKind | undefined {
   return firstKind(lower.replace(QUOTED_ALL, " ")) ?? firstKind(lower);
+}
+
+/** "The tooltip on the workflow step": the step's workflow is the item, the other kind word names the step. */
+const WORKFLOW_STEP = /\b(?:work)?flow steps?\b/;
+
+/**
+ * Owner 3b: the kinds an unquoted message names when it names two or more
+ * ("the Sales workflow basics checklist"), in KIND_WORDS order, for the SE
+ * to choose from; otherwise none. A quoted name keeps owner C15-R2's rule.
+ */
+export function kindChoicesIn(message: string): ContentKind[] {
+  const lower = message.toLowerCase();
+  if (QUOTED.test(lower) || WORKFLOW_STEP.test(lower)) return [];
+  const kinds = KIND_WORDS.filter(([, pattern]) => pattern.test(lower)).map(
+    ([kind]) => kind,
+  );
+  return kinds.length > 1 ? kinds : [];
 }
 
 /** The content kind a message names, if any (K27, E5). */
@@ -621,9 +673,13 @@ export function routeCheck(
         ? { packId: "logs-and-errors", about404: true }
         : { packId: "logs-and-errors" };
     case "element-not-found":
-      return kind ? elementRoute(message, kind) : undefined;
+      return kind
+        ? elementRoute(message, kind, request.kind ? kind : undefined)
+        : undefined;
     case "content-not-visible": {
-      const query = itemName(message) ?? negativeSubject(message);
+      const query =
+        itemName(message, request.kind ? kind : undefined) ??
+        negativeSubject(message);
       const language = languageOf(lower);
       return {
         packId: "content-not-visible",
@@ -641,12 +697,16 @@ export function routeCheck(
  * The route with the workflow symptom the message reports (S-AUTO, S-LAUNCH),
  * so the content check adds that symptom's groups (SE flow WP8).
  */
-export function withWorkflowSymptom(route: Route, message: string): Route {
+export function withWorkflowSymptom(
+  route: Route,
+  message: string,
+  chosen?: ContentKind,
+): Route {
   if (route.packId !== "content-not-visible" || route.kind !== "workflow") {
     return route;
   }
   const permalink = permalinkIn(message);
-  const found = routeSymptoms(message).find(
+  const found = routeSymptoms(message, chosen).find(
     (s) => s.symptom === "S-AUTO" || s.symptom === "S-LAUNCH",
   );
   const symptom = (found?.symptom ?? (permalink ? "S-LAUNCH" : undefined)) as

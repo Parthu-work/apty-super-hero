@@ -1,4 +1,9 @@
-import type { Intake, IntakeIds, RunCheckRequest } from "@apty/agent-core";
+import type {
+  Intake,
+  IntakeIds,
+  ItemKind,
+  RunCheckRequest,
+} from "@apty/agent-core";
 import { IntakeCard } from "@apty/ui/components/case-run";
 import { ChatContext } from "@apty/ui/components/chatbot";
 import type { ToolDisplaySlotProps, UIMessage } from "@apty/ui/types";
@@ -35,6 +40,18 @@ function isLastMessage(
   );
 }
 
+/** What Run checks sends: the card's IDs and, for the kind question (owner 3b), the kind chosen. */
+interface Press {
+  context: IntakeIds;
+  kind?: ItemKind;
+}
+
+const runCheckOf = (base: RunCheckRequest, press: Press): RunCheckRequest => ({
+  ...base,
+  ...(press.kind ? { kind: press.kind } : {}),
+  context: press.context,
+});
+
 /** SE flow WP6: the intake card; Run checks asks the same question again with the card's values. */
 export function IntakeDisplay({ tool }: ToolDisplaySlotProps) {
   const chat = useContext(ChatContext);
@@ -47,7 +64,7 @@ export function IntakeDisplay({ tool }: ToolDisplaySlotProps) {
   // older card shown again during a later turn follows "disabled while busy".
   const ownTurnRunning =
     chatBusy && isLastMessage(chat?.messages, tool.toolCallId);
-  const [held, setHeld] = useState<IntakeIds>();
+  const [held, setHeld] = useState<Press>();
   const sendMessage = chat?.sendMessage;
 
   useEffect(() => {
@@ -55,7 +72,7 @@ export function IntakeDisplay({ tool }: ToolDisplaySlotProps) {
     if (!held || !output || typeof question !== "string") return;
     setHeld(undefined);
     void sendMessage?.(question, undefined, undefined, {
-      runCheck: { ...output.runCheck, context: held },
+      runCheck: runCheckOf(output.runCheck, held),
     });
   }, [chatBusy, held, output, question, sendMessage]);
 
@@ -65,14 +82,15 @@ export function IntakeDisplay({ tool }: ToolDisplaySlotProps) {
     <IntakeCard
       intake={output.intake}
       busy={busy || typeof question !== "string"}
-      onRun={(context) => {
+      onRun={(context, kind) => {
         if (typeof question !== "string") return;
+        const press = { context, ...(kind ? { kind } : {}) };
         if (ownTurnRunning) {
-          setHeld(context);
+          setHeld(press);
           return;
         }
         void sendMessage?.(question, undefined, undefined, {
-          runCheck: { ...output.runCheck, context },
+          runCheck: runCheckOf(output.runCheck, press),
         });
       }}
     />

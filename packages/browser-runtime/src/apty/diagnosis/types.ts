@@ -8,6 +8,7 @@ import type {
   CaseRunResult,
   ChecklistRow,
   ItemDrop,
+  ItemKind,
   LocalOnlyValue,
   MirrorFault,
   RegexOutcome,
@@ -18,14 +19,7 @@ import type { AskDaptySummary } from "../ask-dapty/case.js";
 import type { PagePresence } from "../probes/page-readers.js";
 import type { DaptyEvidenceSummary } from "./dapty-evidence.js";
 
-export type ContentKind =
-  | "workflow"
-  | "tooltip"
-  | "launcher"
-  | "announcement"
-  | "validation"
-  | "checklist"
-  | "knowledgeContent";
+export type ContentKind = ItemKind;
 
 export interface KindSpec {
   file: string;

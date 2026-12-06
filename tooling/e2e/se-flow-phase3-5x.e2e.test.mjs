@@ -354,6 +354,41 @@ describe("owner C15: one feature, two names", () => {
     await run.page.close();
   });
 
+  it("owner 3b: an unquoted name holding two kinds asks which kind first, then Checklist runs the checklist checks", async () => {
+    content.overrides.set(
+      `${env}/checklist.json`,
+      JSON.stringify([{ ...CHECKLIST, name: "Sales workflow basics" }]),
+    );
+    const run = await runCase(harness(), {
+      open: opener("/app.html"),
+      userId: USER,
+      keep: true,
+      kind: "Checklist",
+      message: "the Sales workflow basics checklist isn't showing",
+      title: "Why “Sales workflow basics” may not be visible",
+    });
+    content.overrides.clear();
+    assert.deepEqual(run.kindAsked.choices, ["Workflow", "Checklist"]);
+    assert.deepEqual(
+      run.kindAsked.readBefore,
+      [],
+      "nothing read before the choice",
+    );
+    assert.equal(run.kindAsked.modelBefore, 0);
+    assert.ok(
+      run.rowIds.some((id) => id.split(":")[1]?.startsWith("CL5-")),
+      JSON.stringify(run.rowIds),
+    );
+    // The workflow route would add the auto-trigger rows and name "Sales".
+    assert.ok(
+      !run.rowIds.some((id) => id.split(":")[1]?.startsWith("AT5-")),
+      JSON.stringify(run.rowIds),
+    );
+    assert.equal(await run.card.getByText(/this is called/).count(), 0);
+    await run.panel.close();
+    await run.page.close();
+  });
+
   it("'checklist' wording runs the same checks with no note", async () => {
     const run = await runCase(harness(), {
       open: opener("/app.html"),

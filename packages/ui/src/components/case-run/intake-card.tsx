@@ -5,6 +5,7 @@ import type {
   IntakeFieldState,
   IntakeIds,
   IntakeIssue,
+  ItemKind,
 } from "@apty/agent-core";
 import { ClipboardList } from "lucide-react";
 import { useId, useState } from "react";
@@ -17,8 +18,11 @@ import { Label } from "../ui/label";
 
 export interface IntakeCardProps {
   intake: Intake;
-  /** Run checks with the values the SE named or changed; the page's own values are left to the page. */
-  onRun: (given: IntakeIds) => void;
+  /**
+   * Run checks with the values the SE named or changed; the page's own
+   * values are left to the page. `kind` is the SE's answer to `kindChoices`.
+   */
+  onRun: (given: IntakeIds, kind?: ItemKind) => void;
   busy?: boolean;
 }
 
@@ -66,6 +70,7 @@ export function IntakeCard({ intake, onRun, busy = false }: IntakeCardProps) {
       Object.fromEntries(intake.fields.map((f) => [f.field, f.value ?? ""])),
   );
   const [edited, setEdited] = useState<ReadonlySet<IntakeField>>(new Set());
+  const [kind, setKind] = useState<ItemKind>();
 
   const edit = (field: IntakeField, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
@@ -87,9 +92,10 @@ export function IntakeCard({ intake, onRun, busy = false }: IntakeCardProps) {
     return ids;
   };
 
-  const stillMissing = intake.missing.some(
-    (field) => !(values[field] ?? "").trim(),
-  );
+  const kindChoices = intake.kindChoices ?? [];
+  const stillMissing =
+    intake.missing.some((field) => !(values[field] ?? "").trim()) ||
+    (kindChoices.length > 0 && !kind);
   const shown = intake.fields.filter(
     (f) => f.field === "version" || ID_FIELDS.includes(f.field),
   );
@@ -127,9 +133,37 @@ export function IntakeCard({ intake, onRun, busy = false }: IntakeCardProps) {
           aria-busy={busy}
           onSubmit={(event) => {
             event.preventDefault();
-            onRun(given());
+            onRun(given(), ...(kind ? [kind] : []));
           }}
         >
+          {kindChoices.length > 0 && (
+            <div
+              role="radiogroup"
+              aria-labelledby={`${baseId}-kind`}
+              className="space-y-1"
+            >
+              <p id={`${baseId}-kind`} className="text-sm font-medium">
+                {t("intake.kindQuestion")}
+              </p>
+              <div className="flex flex-wrap gap-4">
+                {kindChoices.map((choice) => (
+                  <label
+                    key={choice}
+                    className="flex items-center gap-1 text-sm"
+                  >
+                    <input
+                      type="radio"
+                      name={`${baseId}-kind`}
+                      value={choice}
+                      checked={kind === choice}
+                      onChange={() => setKind(choice)}
+                    />
+                    {t(`intake.kind.${choice}`)}
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
           {shown.map((state) => {
             const inputId = `${baseId}-${state.field}`;
             const noteId = `${inputId}-note`;

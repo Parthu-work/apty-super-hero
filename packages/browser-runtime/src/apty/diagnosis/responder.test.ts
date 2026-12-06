@@ -1930,4 +1930,105 @@ describe("a feature this version names differently, or lacks (owner C15 step 4)"
     expect(result.caseRun?.symptoms).toEqual(["S-REMIND"]);
     expect(result.caseRun?.versionNotes).toBeUndefined();
   });
+
+  describe("an unquoted message naming two kinds (owner 3b)", () => {
+    const AMBIGUOUS = "the Sales workflow basics checklist isn't showing";
+    const respondFor = (version: "4.x" | "5.x") => {
+      const filesOf = vi.fn(async () =>
+        evidenceFrom(capture(version === "5.x" ? "content-5x" : "content-4x")),
+      );
+      const pageUrlOf = vi.fn(async () => PAGE);
+      const intakeOf = vi.fn(intakeFor(version));
+      return {
+        respond: createDiagnosisResponder({ filesOf, pageUrlOf, intakeOf }),
+        filesOf,
+        intakeOf,
+      };
+    };
+
+    it.each([
+      "5.x",
+      "4.x",
+    ] as const)("%s: asks which kind before any intake or file read", async (version) => {
+      const { respond, filesOf, intakeOf } = respondFor(version);
+      const answer = await respond(AMBIGUOUS, {
+        runContext: { conversationId: `3b-ask-${version}`, tabId: 3 },
+      });
+      expect(answer?.toolName).toBe(CASE_INTAKE);
+      const result = (
+        answer as {
+          result: { intake: Intake; runCheck: { packId: string } };
+        }
+      ).result;
+      expect(result.intake).toMatchObject({
+        kindChoices: ["workflow", "checklist"],
+        symptoms: [],
+        fields: [],
+        ready: false,
+      });
+      expect(result.runCheck).toEqual({ packId: "content-not-visible" });
+      expect(intakeOf).not.toHaveBeenCalled();
+      expect(filesOf).not.toHaveBeenCalled();
+      expect((answer as { transcript?: string }).transcript).toBe(
+        "Asks which kind of item it is: workflow or checklist. No file was read.",
+      );
+    });
+
+    it.each([
+      ["5.x", "checklist", "S-CHECKLIST", undefined],
+      ["4.x", "workflow", "S-ONBOARD", "onboarding"],
+    ] as const)("%s: choosing Checklist runs that version's checklist feature", async (version, kind, symptom, name) => {
+      const { respond, intakeOf } = respondFor(version);
+      const result = await settledOf(
+        await respond(AMBIGUOUS, {
+          runContext: { conversationId: `3b-checklist-${version}`, tabId: 3 },
+          runCheck: {
+            packId: "content-not-visible",
+            kind: "checklist",
+            context: {},
+          },
+        }),
+      );
+      expect(intakeOf.mock.calls[0]?.[1].symptoms).toEqual(["S-CHECKLIST"]);
+      expect(result.subject).toMatchObject({ kind });
+      expect(result.caseRun?.symptoms).toEqual([symptom]);
+      expect(result.caseRun?.versionNotes?.map((n) => n.name)).toEqual(
+        name ? [name] : undefined,
+      );
+    });
+
+    it("5.x: choosing Workflow runs the workflow checks, with no question again", async () => {
+      const { respond, intakeOf } = respondFor("5.x");
+      const answer = await respond(AMBIGUOUS, {
+        runContext: { conversationId: "3b-workflow-5x", tabId: 3 },
+        runCheck: { packId: "content-not-visible", kind: "workflow" },
+      });
+      expect(answer?.toolName).toBe(RUN_DIAGNOSIS);
+      const result = await settledOf(answer);
+      expect(result.subject.kind).toBe("workflow");
+      expect(intakeOf.mock.calls[0]?.[1].symptoms).toEqual(["S-LIST"]);
+    });
+
+    it.each([
+      [
+        "Employee onboarding workflow doesn't start",
+        "workflow",
+        ["S-LAUNCH", "S-AUTO"],
+      ],
+      [
+        "the tooltip on the workflow step isn't showing",
+        "workflow",
+        ["S-LIST"],
+      ],
+    ] as const)("%s: one kind, no question", async (message, kind, symptoms) => {
+      const { respond, intakeOf } = respondFor("5.x");
+      const answer = await respond(message, {
+        runContext: { conversationId: "3b-one-kind", tabId: 3 },
+      });
+      expect(answer?.toolName).toBe(RUN_DIAGNOSIS);
+      const result = await settledOf(answer);
+      expect(result.subject.kind).toBe(kind);
+      expect(intakeOf.mock.calls[0]?.[1].symptoms).toEqual(symptoms);
+    });
+  });
 });

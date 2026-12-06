@@ -49,6 +49,35 @@ describe("IntakeCard", () => {
     expect(onRun).toHaveBeenCalledWith({});
   });
 
+  it("asks which kind of item it is, with only the kinds found, and sends the choice (owner 3b)", async () => {
+    const onRun = vi.fn();
+    render(
+      <IntakeCard
+        intake={intakeOf({
+          symptoms: [],
+          groups: [],
+          fields: [],
+          askFirst: false,
+          kindChoices: ["workflow", "checklist"],
+        })}
+        onRun={onRun}
+      />,
+    );
+    const group = screen.getByRole("radiogroup", {
+      name: "Which kind of item is it?",
+    });
+    expect(
+      Array.from(group.querySelectorAll("label")).map((l) => l.textContent),
+    ).toEqual(["Workflow", "Checklist"]);
+    const run = screen.getByRole("button", { name: "Run checks" });
+    expect(run).toBeDisabled();
+    expect(await violations()).toEqual([]);
+
+    fireEvent.click(screen.getByRole("radio", { name: "Checklist" }));
+    fireEvent.click(run);
+    expect(onRun).toHaveBeenCalledWith({}, "checklist");
+  });
+
   it("marks its form busy only while the chat is busy, not while a value is missing (owner B7)", () => {
     const { rerender } = render(
       <IntakeCard intake={intakeOf({ missing: ["userId"] })} onRun={vi.fn()} />,

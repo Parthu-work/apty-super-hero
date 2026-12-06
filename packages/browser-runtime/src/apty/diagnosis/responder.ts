@@ -148,6 +148,7 @@ import {
 import { diagnosePageReadiness } from "./page-readiness.js";
 import { withRegexOutcomes } from "./regex-outcomes.js";
 import {
+  kindChoicesIn,
   negativeSubject,
   type Route,
   routeCheck,
@@ -1001,9 +1002,13 @@ function symptomOfRoute(route: Route): SymptomId | undefined {
 }
 
 /** The enabled symptoms the message reports; only these take the intake. */
-function intakeSymptoms(input: string, route: CheckRoute): SymptomId[] {
+function intakeSymptoms(
+  input: string,
+  route: CheckRoute,
+  chosen?: ContentKind,
+): SymptomId[] {
   if (route.packId === "dapty-conversation") return ["S-DAPTY"];
-  const named = routeSymptoms(input)
+  const named = routeSymptoms(input, chosen)
     .map((found) => found.symptom)
     .filter((symptom) => ENABLED_SYMPTOMS.has(symptom));
   if (named.length > 0) return named;
@@ -1077,6 +1082,48 @@ async function intakeAnswer(
     ) as { symptoms: SymptomId[]; query: string },
     result: { intake: shownIntake(intake), runCheck },
     transcript: intakeTranscript(intake),
+    decision: {
+      route: "check",
+      ...tabVersionOf(pageUrl),
+      checkPackId: route.packId,
+    } satisfies TurnDecision,
+  };
+}
+
+/**
+ * Owner 3b: the message names two kinds and no quoted item, so the intake
+ * card asks which before any intake, item, user or content read; the
+ * choice comes back as `runCheck.kind`.
+ */
+async function kindQuestionAnswer(
+  input: string,
+  kinds: ContentKind[],
+  route: Route,
+  sources: ResponderSources,
+  runContext: unknown,
+) {
+  const pageUrl = await sources.pageUrlOf(runContext);
+  await getRedactionMode();
+  const policy = currentValuePolicy();
+  const intake: Intake = {
+    symptoms: [],
+    groups: [],
+    fields: [],
+    missing: [],
+    openPage: false,
+    userCopyStep: false,
+    askFirst: false,
+    kindChoices: kinds,
+    ready: false,
+  };
+  return {
+    toolName: CASE_INTAKE,
+    params: applyResultPrivacy(
+      { symptoms: [], query: input.slice(0, 300) },
+      policy,
+    ) as { symptoms: SymptomId[]; query: string },
+    result: { intake, runCheck: { packId: route.packId } },
+    transcript: `Asks which kind of item it is: ${kinds.join(" or ")}. No file was read.`,
     decision: {
       route: "check",
       ...tabVersionOf(pageUrl),
@@ -1208,11 +1255,16 @@ export function createDiagnosisResponder(
       });
     }
     if (!found) return modelRoute(input, sources, runContext);
+    const kinds = kindChoicesIn(input);
+    if (kinds.length > 0 && !runCheck?.kind && "kind" in found) {
+      return kindQuestionAnswer(input, kinds, found, sources, runContext);
+    }
+    const chosen = kinds.find((kind) => kind === runCheck?.kind);
     let route: CheckRoute =
       found.packId === "dapty-conversation"
         ? found
-        : withWorkflowSymptom(found, input);
-    const symptoms = intakeSymptoms(input, route);
+        : withWorkflowSymptom(found, input, chosen);
+    const symptoms = intakeSymptoms(input, route, chosen);
     let intake: Intake | undefined;
     let versionNotes: VersionNote[] = [];
     const intakeOf = sources.intakeOf;
