@@ -2700,6 +2700,20 @@ a definite ✗ ("no workflow named …"); 4.x S-CHECKLIST answered "the 4.x
 checks cover flows and the widget so far, not a checklist"; 4.x S-REMIND
 ran the intake and gave candidates.
 
+### C15 S-SAVE 4.x: research (citations only, 2026-12-06)
+
+All at apty-assist `bbb4cbc5`, under `player3.0/src/`:
+
+| What | Where |
+|---|---|
+| The user file is read with a GET of `users/{userId}.json` under the application (timestamped), default `{}` | `api/backend.ts:384-387` (`getUserPreferencesAPI`) |
+| Not read for the default user, nor when self-hosted; a failed read is caught and logged, then treated as empty | `components/app/user-identification/user-identification.effects.ts:412-441` (`retrieveCompletionProgressServer`; 417, 421-422, 425) |
+| The file's shape: `favorites.workflows`, `favorites.knowledgeCenter`; `toolsCompletionProgress.flows`, `announcements`, `customContents`, `activities`, `workflowsFeedback`, `checklists`, `flowsProgress`, `checklistsProgress` | `user-identification.effects.ts:366-410` (`sanitizeUserPreferences`) |
+| On load, the page's favourites and progress are merged with the file's | `user-identification.effects.ts:431`; `helpers/user-identification.helpers.ts:68-73` (`getMergedFavoritesData`); `user-identification.effects.ts:341-358` (`mergeToolsProgress`) |
+| A favourite is saved by POSTing the whole file to `client-user-preference/` | `api/backend.ts:389-398` (`updateUserPreferences`); `user-identification.effects.ts:467-475`, `498` (`UPDATE_FAVORITE_CONTENT`) |
+| A failed save is only logged (`console.error`): silent to the user | `user-identification.effects.ts:473` |
+| The star shows only with the `clientFavoriteContent` feature flag | `components/Technical/feature-flag/feature-flag.selector.ts:84-86`; `components/player-ui/body/content/common/list-item-row/list-item-row.component.tsx:96, 133, 170` |
+
 ### Owner B8: the ST5 rows against the released player
 
 **Branches.** `rc-5.2.4` (`797f25945`) contains the pin `3f3adba` and
@@ -2951,6 +2965,18 @@ citations checked at both pins.
 |---|---|---|
 | 3b | An unquoted name holding another kind word ("the Sales workflow basics checklist isn't showing" ran the workflow checks) | With no quoted item and two or more different kind words outside quotes, the kind is ambiguous: the intake card asks "Which kind of item is it?" with only the kinds found, before any item, user or content read; the answer runs that kind's route with the version mapping. One kind word, or the same one repeated, as before; quoted names keep C15-R2. **As done:** `kindChoicesIn` (router), `Intake.kindChoices` and the card's radio group; the chosen kind decides the symptoms (only that kind's tool symptom), the name (read before that kind's noun) and, on 4.x, checklist → onboarding + note |
 | 3b-1 (my decision, owner rule: "if it now asks, decide with a citation from the symptom table") | "the tooltip on the workflow step" names a tooltip and a workflow | The workflow wins and nothing is asked, as before: the symptom table gives steps to workflows (S-STEP "Step stuck, broken, wrong element, ends early, wrong branch", IMPLEMENTATION-PROMPT.md:1046) while S-TOOLTIP is a tooltip item of its own ("Tooltip not visible", :1047), so "the workflow step" names the item and "tooltip" names what the step shows. Rule: "(work)flow step(s)" in the message → no question (`WORKFLOW_STEP`) |
+
+**2026-12-06, the owner's review of `40c5bff7..7528f28e`.** `kindChoicesIn`,
+3b-1, the 4.x no-data fix, the text fixes and the stale S-CHECKLIST fix
+verified.
+
+| # | Question | Answer |
+|---|---|---|
+| 3b-Q1 | A 4.x item name that matches nothing gives no row | YES: a not-found row for every 4.x item kind (onboarding, announcement, tooltip, launcher, validation, knowledge content), mirroring 5.x's "No {{kind}} named “{{name}}” is published in this environment." and the 4.x flow row; the same name matching the 4.x workflow check uses; definite only when the item's file was read OK, else the C14 no-data rule; cite each kind's 4.x file at `bbb4cbc5`; unit fail-then-pass per kind, 4.x E2E for onboarding ("Getting started" vs "New starter") and one other kind |
+| 3b-Q2 | "Use the manual paste path for 4.x." | YES: remove `manual4x`; each use gets the row-specific next check, as 5.x does (A-6); where a 4.x check truly does not run, the next check says what is not checked and why, and offers Get evidence (4.x); remove the key from `responder.ts`, `types.ts` and `en.json`; fail-then-pass |
+| 3b-F1 | Whole-file E2E | Run `se-flow-phase3-5x` and `se-flow-5x` whole (push 2 changed 5.x S-ONBOARD); per-file counts in every REPORT from now on |
+| 3b-F2 | The S-SAVE notes | Into this doc as "C15 S-SAVE 4.x: research", citations only |
+| 3b-F3 | The kind question, follow-up | Re-check reuses the chosen kind from the pinned case (no second question, no intake under ask-first); reopening shows the chosen kind's kept checklist and the version note; a new two-kind message in the same chat asks again. A 5.x E2E: choose Checklist → Re-check → no question |
 
 **C13 (U-5) as done, 2026-12-06.** The zh copy requirement is removed from
 the live prompts: `FINISH-ALL.md` (Phase 3 step 3 and step 4 titles,
