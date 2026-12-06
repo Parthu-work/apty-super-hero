@@ -9,6 +9,8 @@
  * cannot set managed storage.
  */
 import {
+  type AskDaptyPolicy,
+  askDaptyPolicy,
   type OrgPolicyParseOptions,
   type OrgPolicyState,
   orgPolicyStateOf,
@@ -20,6 +22,8 @@ export interface OrgPolicySource {
   watch(onChange: () => void): () => void;
   /** How its policy is parsed; only the E2E seam sets this (KB-RAG K26, D7). */
   parseOptions?: OrgPolicyParseOptions;
+  /** A fake ai-service in place of the built-in KB: only the E2E seam sets this (owner U-2). */
+  askDaptyKb?: () => Promise<AskDaptyPolicy | undefined>;
 }
 
 const NOT_READ: OrgPolicyState = {
@@ -81,6 +85,18 @@ function ensureWatching(): void {
       for (const listener of listeners) listener(state);
     });
   });
+}
+
+/**
+ * The KB Ask Dapty is asked from: the built-in one (owner U-2), or the E2E
+ * build's fake ai-service; nothing when the policy is invalid.
+ */
+export async function askDaptyKbOf(
+  state: OrgPolicyState,
+): Promise<Readonly<AskDaptyPolicy> | null> {
+  const kb = askDaptyPolicy(state);
+  if (!kb) return null;
+  return (await source.askDaptyKb?.()) ?? kb;
 }
 
 /** The policy state, read on first use and kept current after. */

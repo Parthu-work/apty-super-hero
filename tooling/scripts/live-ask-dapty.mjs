@@ -12,10 +12,9 @@
  * Ask only a synthetic question (the default is one): this script is not
  * the Agent, and nothing here redacts.
  *
- *   APTY_LIVE_ASK_DAPTY=1 node tooling/scripts/live-ask-dapty.mjs --built-in --version 5.x
- *   APTY_LIVE_ASK_DAPTY=1 node tooling/scripts/live-ask-dapty.mjs \
- *     --backend https://<ai backend> --kb-tenant <uuid> --app <uuid> \
- *     --env <id> --type GENERIC --version 4.x
+ * It asks the built-in KB, the only one the Agent asks (owner U-2):
+ *
+ *   APTY_LIVE_ASK_DAPTY=1 node tooling/scripts/live-ask-dapty.mjs --version 5.x
  */
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -232,18 +231,6 @@ export async function liveAskDapty({
   };
 }
 
-function policyOf(args) {
-  if (args["built-in"] === true) return builtInPolicy();
-  const version = args.version ?? "5.x";
-  return {
-    aiBackendURL: args.backend,
-    kbTenantId: args["kb-tenant"],
-    kbApplicationIds: { [version]: args.app },
-    envId: args.env,
-    applicationType: args.type ?? "GENERIC",
-  };
-}
-
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   if (process.env[OPT_IN] !== "1") {
     process.stderr.write(
@@ -255,7 +242,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   Promise.resolve()
     .then(() =>
       liveAskDapty({
-        policy: policyOf(args),
+        policy: builtInPolicy(),
         version: args.version ?? "5.x",
         ...(typeof args.question === "string"
           ? { question: args.question }

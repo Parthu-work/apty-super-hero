@@ -319,9 +319,9 @@ Running record and hand-off:
 Owner decisions: every default in master §5 and audit §E (2026-11-28), with
 D-RELEASES = player 5.2.4 for the per-environment widget display (§F1); the
 release containing `a2d73e67` (step wait time, §F2) is unknown, so those
-rows stay `candidate` and show both values. D-KB-DEFAULT (A-9): with no
-`askDapty` in the policy the Agent asks Apty's built-in KB;
-`{ "enabled": false }` turns it off. Ask AI anyway is text-only for
+rows stay `candidate` and show both values. D-KB-DEFAULT (A-9), and owner
+U-2 (2026-12-05): the Agent asks only Apty's built-in KB; the policy's
+`askDapty` and `askDaptyWhen` were removed. Ask AI anyway is text-only for
 Phase 1. 2026-12-03: 4.x A-10 may make two requests; no `app-urls.json`
 when all three IDs are given; A-5 for 4.x before WP14.
 

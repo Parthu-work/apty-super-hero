@@ -7,6 +7,15 @@ import {
 } from "@apty/agent-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// Owner U-2: Ask Dapty is always the built-in KB; no test calls it, it gives up here.
+vi.mock("../ask-dapty/client.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ask-dapty/client.js")>()),
+  createAskDaptyAsker: () => async () => ({
+    kind: "gave_up" as const,
+    route: "stream" as const,
+  }),
+}));
+
 const EXT_ID = "abcdefghijklmnopabcdefghijklmnop";
 const ATTACKER_ID = "p".repeat(32);
 
@@ -27,13 +36,9 @@ const settings = vi.hoisted(() => ({
       get: vi.fn(async (key: string) => ({ [key]: settings.value })),
     },
     onChanged: { addListener: vi.fn() },
-    // These checks read the Apty Client's record, which the policy allows (SE flow WP3);
-    // Ask Dapty is off so no test calls the built-in KB (D-KB-DEFAULT).
+    // These checks read the Apty Client's record, which the policy allows (SE flow WP3).
     managed: {
-      get: vi.fn(async () => ({
-        aptyClientRecord: "optional",
-        askDapty: { enabled: false },
-      })),
+      get: vi.fn(async () => ({ aptyClientRecord: "optional" })),
     },
   },
   tabs: { get: mockTabsGet },
@@ -1207,13 +1212,13 @@ describe("the live checklist (SE flow WP7)", () => {
       ["load:rule.json", "unknown", true],
       ["load:rule.json", "info", false],
     ]);
-    // SE flow WP11: a workflow case reports Ask Dapty; the policy here turns it off.
+    // SE flow WP11: a workflow case reports Ask Dapty; the built-in KB gives up here (owner U-2).
     expect(rows.filter((r) => r.id === "ask-dapty").map(status)).toEqual([
       ["ask-dapty", "info", true],
       ["ask-dapty", "info", false],
     ]);
     expect(rows.filter((r) => r.id === "ask-dapty").at(-1)?.label).toBe(
-      "Ask Dapty: turned off by your organization's policy",
+      "Ask Dapty asked: gave up",
     );
     expect((final.result as DiagnosisResult).packId).toBe(
       "content-not-visible",
@@ -1362,17 +1367,13 @@ describe("the live checklist (SE flow WP7)", () => {
     beforeEach(() => {
       kbMatchesOf = vi.fn(async () => CARD);
     });
-    const runWith = async (
-      outcome: AskDaptyOutcome,
-      when: "parallel" | "nothing-found" = "parallel",
-    ) => {
+    const runWith = async (outcome: AskDaptyOutcome) => {
       const askDaptyOf = vi.fn(async () => outcome);
       const respond = createDiagnosisResponder({
         kbMatchesOf,
         filesOf: async () => evidenceFrom(capture()),
         intakeOf: async () => ready,
         askDaptyOf,
-        askDaptyWhenOf: async () => when,
         streamRows: true,
       });
       const answer = await respond(
@@ -1499,18 +1500,6 @@ describe("the live checklist (SE flow WP7)", () => {
       expect(final.transcript).not.toContain("Open the tab");
     });
 
-    it("in nothing-found mode, asks only when the checks found no issue", async () => {
-      const { result, askDaptyOf } = await runWith(
-        OUTCOMES.gaveUp as AskDaptyOutcome,
-        "nothing-found",
-      );
-      const nothingFound = ["no_cause_in_data", "no_data"].includes(
-        result.verdict.status,
-      );
-      expect(askDaptyOf).toHaveBeenCalledTimes(nothingFound ? 1 : 0);
-      expect(result.askDapty !== undefined).toBe(nothingFound);
-    });
-
     it("settles the result before Ask Dapty answers, and adds the guidance after (C7)", async () => {
       let answerNow: (o: AskDaptyOutcome) => void = () => {};
       const askDaptyOf = vi.fn(
@@ -1523,7 +1512,6 @@ describe("the live checklist (SE flow WP7)", () => {
         filesOf: async () => evidenceFrom(capture()),
         intakeOf: async () => ready,
         askDaptyOf,
-        askDaptyWhenOf: async () => "parallel",
         streamRows: true,
       });
       const answer = await respond(
@@ -1561,7 +1549,6 @@ describe("the live checklist (SE flow WP7)", () => {
         },
         intakeOf: async () => ready,
         askDaptyOf,
-        askDaptyWhenOf: async () => "parallel",
         streamRows: true,
       });
       const answer = await respond(

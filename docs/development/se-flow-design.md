@@ -72,7 +72,7 @@ Apty widget, no Client extension ID, and no action from Apty per case.
   ask-dapty                  DaptyAnswer, classify()
   answer                     provider chain, FallbackReason, qualityCheck()
   agent/types                LocalAnswer.progress, AgentEvent "tool_call_progress"
-  config/org-policy          aptyContentOrigins (built), askDapty, modelA, aptyClientRecord
+  config/org-policy          aptyContentOrigins (built), modelA, aptyClientRecord; BUILT_IN_ASK_DAPTY
 
 @apty/browser-runtime  Chrome
   apty/replay                file catalogue, fetch pipeline, per-case cache     (built)
@@ -355,7 +355,8 @@ read (D-2), so a rule's row reads "Rule <ruleId>" and the context row
    the player gets. **Keep.**
 2. **Ask Dapty in parallel, even when the checks find the cause.** One
    POST. It buys speed and KB guidance beside the fix. The alternative is
-   to call it only when the checks find nothing (decision D-DAPTY-WHEN).
+   to call it only when the checks find nothing (decision D-DAPTY-WHEN;
+   the `askDaptyWhen` key that offered it was removed, owner U-2).
 3. **Re-check asks again**, with conditional requests.
 
 ## 7. Both versions
@@ -545,7 +546,7 @@ Each row's code citation is in `se-flow-coverage.md` §10 (5.x) and §11
 | Key | Holds | If absent | State |
 |---|---|---|---|
 | `aptyContentOrigins` | Extra content hosts | Only the page's content URL | Built |
-| `askDapty` | `aiBackendURL`, `kbTenantId`, `kbApplicationIds{4.x,5.x}`, `envId`, `applicationType`; or `{enabled: false}` | Apty's built-in KB, fixed in the Agent's code (D-KB-DEFAULT); `{enabled: false}` turns Ask Dapty off | Built |
+| `askDapty`, `askDaptyWhen` | removed (owner U-2) | Apty's built-in KB only (`BUILT_IN_ASK_DAPTY`); a policy that sets either key is invalid | Removed |
 | `modelA` | `openai` or `azure`, host, model (`gpt-6-luna`), token | Straight to Model B | New |
 | `aptyClientRecord` | `off` or `optional` | `off`: the Client is never contacted and its ID screens are hidden | New |
 | `kbToModel` (exists) | Whether card text may go to a model | `off` | Exists |

@@ -2513,6 +2513,52 @@ the A6 migration in §6), `se-flow-phase2-4x` 8/8, `se-flow-phase2-5x` 9/9,
 failed once, at 530 ms, while the unit suites ran on the same machine; run
 alone, the suite passes.
 
+### Owner C10 (U-2): built-in Ask Dapty only
+
+**What changed.**
+
+- `BUILT_IN_ASK_DAPTY` (agent-core `config/org-policy.ts`) is the only
+  Ask Dapty source. `askDaptyPolicy(state)` returns it for no policy and
+  for any valid policy, and `null` for an invalid one (fail closed: an
+  invalid policy calls nothing, as before).
+- Removed from the policy: the `askDapty` and `askDaptyWhen` keys, their
+  parser, `askDaptySource`, `askDaptyWhen` and their types. **Decision
+  C10-1:** a policy that still sets either key is invalid, with the
+  message "`<key>` was removed: Ask Dapty always asks Apty's built-in KB",
+  rather than ignored. Every unknown key already fails closed; the named
+  message tells the admin why their policy stopped applying.
+- Removed with `askDaptyWhen`: the "nothing found" mode in the Ask Dapty
+  question (`ask-dapty/case.ts`) and in the responder. Ask Dapty is asked
+  in parallel with the checks, always (D-DAPTY-WHEN).
+- Removed from the UI: the Options "Ask Dapty source" panel
+  (`AskDaptyStatusPanel`) and its `askDaptyStatus` copy.
+- Removed from `managed-schema.json`: both keys (edited as text, so the
+  rest of the file is byte-identical).
+- The E2E build's fake KB: the E2E suites still point Ask Dapty at a local
+  fake. It moved from the policy to the E2E-only seam (`askDaptyKb`,
+  chrome.storage.local `apty-e2e-ask-dapty`), read only where
+  `VITE_APTY_E2E_POLICY_SEAM=1`. `check-dist-policy.mjs` now also fails a
+  production build that holds that key; the build passed it.
+- `live-ask-dapty.mjs` always asks the built-in KB.
+- Docs: ORG_POLICY (the keys are listed as removed), PRIVACY, release,
+  STATUS, the store listing, se-flow-architecture and se-flow-design.
+
+The rest of the org-policy mechanism is unchanged: content hosts,
+`aptyClientRecord`, Model A, redaction, the deny list and fail-closed
+parsing.
+
+**Fail-then-pass.**
+
+| Test | Before | After |
+|---|---|---|
+| agent-core `org-policy.test.ts` "Ask Dapty: the built-in KB only (owner U-2)" | 3 fail (the keys parse; no `askDaptyPolicy`) | 71/71 |
+| browser-runtime `runtime/org-policy.test.ts` (`askDaptyKbOf`) | 2 fail (not a function) | pass |
+| browser-runtime `responder.test.ts` | 23 fail on the old mock (`askDapty` now makes its policy invalid, so no case runs) | 66/66 |
+| extension `services/org-policy.test.ts` (the seam's fake KB; production ignores local) | 1 fail | 4/4 |
+| extension `apty-sections.test.tsx` | 4 fail on the old panel (it imports the removed `askDaptySource`) | 4/4 |
+| E2E `ask-dapty` (old build, fake KB in the seam) | 2 pass, 7 fail | 9/9 |
+| E2E `ask-ai` | (same build) | 4/4 |
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -2531,7 +2577,7 @@ need is approved; each is recorded in §6 when made.
 | A5 | `offscreen` | Not added. Decided |
 | A6 | Re-check under ask-first | Skip the intake, reuse the confirmed IDs, still read fresh |
 | U-1 | The checklist | Stays above the result after `run_diagnosis`, with a summary line, grouped by area, stored on the tool output (masked), updated by Re-check, in Copy for support. **C9-1:** stored without the text the case read (D-2): rule rows by rule ID, every row's area and status kept |
-| U-2 | Ask Dapty source | Built-in only (`BUILT_IN_ASK_DAPTY`); the policy's `askDapty` / `askDaptyWhen` override is removed |
+| U-2 | Ask Dapty source | Built-in only (`BUILT_IN_ASK_DAPTY`); the policy's `askDapty` / `askDaptyWhen` override is removed. **C10-1:** a policy that still sets either key is invalid, with a message naming the removal; the E2E fake KB lives only in the E2E build's seam |
 | U-3 | The local KB pack system | Removed. Ask Dapty is the only KB; on its failure, the checks' result and Ask AI anyway. KB card links only where Ask Dapty supplies sources |
 | U-4 | Unused UI | Removed when nothing reaches it; one question for UI reached only by a fallback |
 | U-5 | The Agent's UI languages | English only; `zh` removed, the i18n framework kept. Apty widgets' S-LOCALE checks unchanged |
@@ -2595,6 +2641,12 @@ need is approved; each is recorded in §6 when made.
 | `browser-runtime` `responder.test.ts` ("streams the context row and a row per file…") | **Migrated (owner U-1, approved):** `JSON.stringify(final)` not containing a row id now reads `final.transcript` (what the model reads); the result now carries the checklist, by design. Added: the kept rows settled and without evidence, and Ask Dapty's row in the `after` patch. The streamed rows' assertions are unchanged |
 | `tooling/e2e/se-flow-kit.mjs` (`runCase`, every case) | **Extended (owner U-1):** each row the live checklist showed must be in the kept checklist above the result. `rowIds` is unchanged |
 | `tooling/e2e/se-flow-a11y-5x.e2e.test.mjs` ("from the intake to Re-check by keyboard only…") | **Migrated (owner A6, approved):** Re-check under ask-first no longer shows a second intake card, so the test no longer tabs to its Run checks; it waits for the second result and asserts one intake card. Found while running the suites after U-1: the suite was not re-run after A6 (`180d03f6`). The keyboard, naming and axe assertions are unchanged |
+| `agent-core` `org-policy.test.ts` (`describe("askDapty")`) | **Replaced (owner U-2, approved):** the tests that parsed `askDapty` / `askDaptyWhen` now assert both keys make the policy invalid with the removal message, and that the source is the frozen built-in KB for no policy or a valid one and none for an invalid one |
+| `browser-runtime` `ask-dapty/case.test.ts` ("in nothing-found mode…") | **Removed (owner U-2):** the nothing-found mode was `askDaptyWhen`'s. The `run` helper no longer passes `when` / `checks`; the other question assertions are unchanged |
+| `browser-runtime` `responder.test.ts` (managed policy mock; the nothing-found test; the streamed answer's Ask Dapty row) | **Migrated (owner U-2):** the mock policy is `{ aptyClientRecord: "optional" }` (was `askDapty: {enabled: false}`, now invalid) and the Ask Dapty client is mocked to give up, so the row reads "Ask Dapty asked: gave up" (was "turned off by your organization's policy"). The nothing-found test is removed with the mode. Every other assertion is unchanged |
+| `extension` `apty-sections.test.tsx` (the three Ask Dapty source tests) | **Replaced (owner U-2):** one test asserts no Ask Dapty source panel. The Client and content-host tests are unchanged |
+| `tooling/e2e/ask-dapty.e2e.test.mjs` ("turned off by policy"; the absent-sources test) | **Replaced (owner U-2):** with no fake set, the case asks the built-in KB (`runs.builtIn`); the old absent assertions (no KB cards, no model request) run on it. The fake KB is set with `setTestAskDapty` (was the policy). The other runs are unchanged |
+| `tooling/e2e/ask-ai.e2e.test.mjs` | **Fixture (owner U-2):** the fake KB is set with `setTestAskDapty`; the policy keeps content hosts and Model A. Assertions unchanged |
 | `browser-runtime` `probes.test.ts` ("finds each Client by its injected script…", "C-7: keeps only the origins…") | **Fixture, no assertion changed (Phase 4 step 1, the bounded read):** the fake `fetch` answers with `text()` (was `json()`), as the reader now reads the body as text to cap its size. Every expected value is unchanged |
 
 ## 7. Partial, and why
@@ -3051,11 +3103,13 @@ commit, in `phases` order:
   (`workflowWaitTime` or 8 s, older 5 s); W5-48, W5-51, W5-63 unchanged;
 - C9 (U-1) the checklist stays above the result, grouped, in Copy for
   support, and reopens with each row's area and status (stored without
-  the case's text, C9-1, a question in §7).
+  the case's text, C9-1, a question in §7) (`08751b4a`);
+- C10 (U-2) Ask Dapty asks only the built-in KB; the policy's
+  `askDapty` / `askDaptyWhen` are removed and fail closed (C10-1).
 
 **Open, in the owner's order:**
 
-- C10 to C15 (U-2 to U-7);
+- C11 to C15 (U-3 to U-7);
 - D: the full E2E with budgets, preflight, §9 and the parity table, the
   final REPORT and hand-test script.
 
@@ -3072,4 +3126,5 @@ when the SE names it; corrected with D's §9 update.
 
 W5-51 waits for a release with `bc82576a`.
 
-**Exact next step:** C10 (U-2), built-in Ask Dapty only.
+**Exact next step:** C11 (U-3): print the KB pack removal list in one
+REPORT, then remove the pack system.

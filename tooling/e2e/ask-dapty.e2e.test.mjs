@@ -3,13 +3,14 @@
  * ai-service that answers the widget chat stream the way the real one does.
  * The same workflow symptom on the same published files runs five times: Ask
  * Dapty answers from the KB, gives up, reports an error, stalls, and is
- * turned off by the policy. The check's rows, causes, the case's issues and the content
+ * asked from the built-in KB (owner U-2: the only one; the harness answers
+ * it with a give-up). The check's rows, causes, the case's issues and the content
  * requests (one per file) must be identical in all five; only the Ask Dapty
  * part differs (guidance, the KB card, or the row), and it arrives after the
  * result (AUDIT-CORRECTIONS C7): with a stalled ai-service the result still
  * shows at once. No request to the ai-service carries a user ID, chat ID,
- * cookie or credentials, and with Ask Dapty turned off none is made. With
- * no askDapty in the policy, the built-in KB is asked (D-KB-DEFAULT).
+ * cookie or credentials. The E2E build points Ask Dapty at the fake with
+ * its own storage key (`setTestAskDapty`), which a production build lacks.
  * (Sessions B and C each wrote one; this file combines them.)
  */
 import assert from "node:assert/strict";
@@ -28,7 +29,11 @@ import {
   startPageServer,
   startServer,
 } from "./harness.mjs";
-import { ensurePolicyBuild, setTestPolicy } from "./policy-build.mjs";
+import {
+  ensurePolicyBuild,
+  setTestAskDapty,
+  setTestPolicy,
+} from "./policy-build.mjs";
 
 const FIXTURES = join(
   ROOT,
@@ -155,29 +160,19 @@ after(async () => {
   ai?.close();
 });
 
-const ASK_DAPTY_POLICY = {
-  set: () => ({
-    askDapty: {
-      aiBackendURL: ai.origin,
-      kbTenantId: KB_TENANT,
-      kbApplicationIds: { "5.x": KB_APP_5X },
-      envId: "prod",
-      applicationType: "GENERIC",
-    },
-  }),
-  off: () => ({ askDapty: { enabled: false } }),
-  absent: () => ({}),
-};
-
-const policyFor = (askDapty) => ({
-  aptyContentOrigins: [cdn.origin],
-  ...ASK_DAPTY_POLICY[askDapty](),
+const FAKE_KB = () => ({
+  aiBackendURL: ai.origin,
+  kbTenantId: KB_TENANT,
+  kbApplicationIds: { "5.x": KB_APP_5X },
+  envId: "prod",
+  applicationType: "GENERIC",
 });
 
 /** One workflow case: pin the IDs, ask the symptom, read the settled card. */
 async function runCase({ mode, askDapty = "set", retryWith }) {
   aiMode = mode;
-  await setTestPolicy(browser, policyFor(askDapty));
+  await setTestPolicy(browser, { aptyContentOrigins: [cdn.origin] });
+  await setTestAskDapty(browser, askDapty === "set" ? FAKE_KB() : null);
   const page = await browser.context.newPage();
   await page.goto(`${site.origin}/app.html`);
   const panel = await openSidePanel(browser, model, page);
@@ -341,15 +336,24 @@ describe("Ask Dapty beside a workflow case, against a fake ai-service", () => {
     assert.deepEqual(run.consoleErrors, []);
   });
 
-  it("makes no call when the policy turns Ask Dapty off", async () => {
+  it("asks the built-in KB with no fake set (owner U-2, D-KB-DEFAULT, A-9)", async () => {
     const builtInBefore = browser.builtInAskDapty.length;
-    runs.unset = await runCase({ mode: "kb", askDapty: "off" });
+    runs.builtIn = await runCase({ mode: "kb", askDapty: "built-in" });
+    const sent = browser.builtInAskDapty.slice(builtInBefore);
+    assert.deepEqual(runs.builtIn.aiRequests, []);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].method, "POST");
     assert.equal(
-      runs.unset.row,
-      "Ask Dapty: turned off by your organization's policy",
+      sent[0].url,
+      `${BUILT_IN_ASK_DAPTY_ORIGIN}/ai-service/api/v1/ai/${BUILT_IN_KB_TENANT}/widget/chat/stream?applicationId=${BUILT_IN_KB_APP}`,
     );
-    assert.deepEqual(runs.unset.aiRequests, []);
-    assert.equal(browser.builtInAskDapty.length, builtInBefore);
+    assert.deepEqual(JSON.parse(sent[0].body), {
+      message: `Apty 5.x: ${QUESTION}`,
+      context: [],
+      envId: BUILT_IN_KB_ENV,
+      applicationType: "GENERIC",
+    });
+    assert.equal(runs.builtIn.row, "Ask Dapty asked: gave up");
   });
 
   it("gives identical rows, causes, case issues and content requests in all five runs", () => {
@@ -390,7 +394,7 @@ describe("Ask Dapty beside a workflow case, against a fake ai-service", () => {
 
   it("says the KB cards are unavailable where the gate is open and no pack is loaded (A-7)", () => {
     assert.equal(runs.kb.cardsUnavailable, 0);
-    for (const run of [runs.giveUp, runs.error, runs.stall, runs.unset]) {
+    for (const run of [runs.giveUp, runs.error, runs.stall, runs.builtIn]) {
       assert.equal(run.cardsUnavailable, 1, `${run.mode}: KB cards row`);
     }
   });
@@ -417,25 +421,5 @@ describe("Ask Dapty beside a workflow case, against a fake ai-service", () => {
       assert.equal(request.body.message, `Apty 5.x: ${QUESTION}`);
       assert.deepEqual(request.body.context, []);
     }
-  });
-
-  it("asks the built-in KB when the policy sets no askDapty (D-KB-DEFAULT, A-9)", async () => {
-    const builtInBefore = browser.builtInAskDapty.length;
-    const run = await runCase({ mode: "kb", askDapty: "absent" });
-    const sent = browser.builtInAskDapty.slice(builtInBefore);
-    assert.deepEqual(run.aiRequests, []);
-    assert.equal(sent.length, 1);
-    assert.equal(sent[0].method, "POST");
-    assert.equal(
-      sent[0].url,
-      `${BUILT_IN_ASK_DAPTY_ORIGIN}/ai-service/api/v1/ai/${BUILT_IN_KB_TENANT}/widget/chat/stream?applicationId=${BUILT_IN_KB_APP}`,
-    );
-    assert.deepEqual(JSON.parse(sent[0].body), {
-      message: `Apty 5.x: ${QUESTION}`,
-      context: [],
-      envId: BUILT_IN_KB_ENV,
-      applicationType: "GENERIC",
-    });
-    assert.equal(run.row, "Ask Dapty asked: gave up");
   });
 });

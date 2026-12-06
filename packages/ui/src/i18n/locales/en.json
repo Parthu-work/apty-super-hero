@@ -1,12 +1,4 @@
 {
-  "askDaptyStatus": {
-    "title": "Ask Dapty",
-    "description": "While a workflow case runs, the Agent asks Ask Dapty (Apty's ai-service) for guidance from Apty's built-in KB, or from the KB tenant your organization's policy names (askDapty), which can also turn it off. Only your question, masked, is sent.",
-    "set": "Ask Dapty: set by policy",
-    "notSet": "Ask Dapty: not set (no KB tenant); no call is made.",
-    "builtIn": "Ask Dapty: built-in KB",
-    "off": "Ask Dapty: off (turned off by policy); no call is made."
-  },
   "aptyContentHosts": {
     "title": "Apty content hosts",
     "description": "The Agent reads Apty's published files itself, only from the content host of the page's player on *.apty.ai (5.x) or *.apty.io (4.x), and from the hosts your organization's policy adds (aptyContentOrigins). IT manages this list.",

@@ -161,8 +161,9 @@ views take `CaseRunEvent` and `CaseRunResult` from agent-core types.
 ```
 page (untrusted) ──probe──► tenantId, contentURL (vetted: https, not private network)
 SE ───────────────────────► IDs (pinned per case), question (redacted before leaving)
-org policy (managed) ─────► aptyContentOrigins, askDapty {aiBackendURL, kbTenantId, kbApplicationId,
-                             envId, applicationType}, modelA {provider, host, model, key}, modelB
+org policy (managed) ─────► aptyContentOrigins, modelA {provider, host, model, key}, modelB
+built in (agent-core) ────► BUILT_IN_ASK_DAPTY {aiBackendURL, kbTenantId, kbApplicationIds, envId,
+                             applicationType}: the only Ask Dapty KB (owner U-2)
                                   │
 Agent service worker ──GET──► content host (catalogue paths only, no credentials)
                      ──POST─► ai-service widget/chat/stream (KB tenant only, redacted question)
@@ -372,9 +373,9 @@ New org-policy keys, parsed strictly like the existing ones and added to
 `managed-schema.json`:
 
 - `aptyContentOrigins` (**built**).
-- `askDapty`: `{ aiBackendURL, kbTenantId, kbApplicationId, envId, applicationType }`
-  (uuid / https checks). It is absent by default, which means no Ask Dapty
-  call.
+- `askDapty` and `askDaptyWhen`: **removed** (owner U-2, 2026-12-05). Ask
+  Dapty always asks the built-in KB (`BUILT_IN_ASK_DAPTY`); a policy that
+  still sets either key is invalid.
 - `modelA`: `{ provider: "openai" | "azure", host?, model = "gpt-6-luna", token }`,
   next to the existing preset (`org-policy.ts:15-21`). Settings shows it
   locked when set by policy.
@@ -419,7 +420,7 @@ The old probed-CDN path merges into replay (§6, step 2).
 4. **Case run orchestrator.** The router returns all routes, packs run in
    parallel on one replay, aggregation, and the combined result card with
    Re-check.
-5. **Ask Dapty client.** Org policy `askDapty`, the SSE client, the
+5. **Ask Dapty client.** The built-in KB (owner U-2), the SSE client, the
    classifier, the guidance panel, and the cards gate after a give-up.
 6. **Ask AI anyway.** The provider chain (A, then B), error classification,
    the deterministic quality check, and the "Not enough evidence" card.
@@ -436,7 +437,7 @@ The old probed-CDN path merges into replay (§6, step 2).
 | # | Item | Proposal |
 |---|---|---|
 | 1 | Web answers from Ask Dapty cannot be detected for certain | Use the heuristic in §4.2. Label the answer "may include web results" and never treat it as evidence. Detecting it properly needs an Apty change (out of scope). |
-| 2 | The SE's question leaves the Agent for Apty's ai-service | Redact first. It goes only to the KB tenant from the org policy, and is off until the policy sets `askDapty`. |
+| 2 | The SE's question leaves the Agent for Apty's ai-service | Redact first. It goes only to the built-in KB tenant (owner U-2), never under an invalid policy. |
 | 3 | Someone must own the KB tenant: ingesting the Confluence/KB docs into Qdrant under it, tenant-wide | **Owner decision.** Without documents every answer is a give-up, which is safe. |
 | 4 | No rate limit was found on the public chat route (NOT VERIFIED at ingress); usage is logged in ClickHouse under the KB tenant | One call per question, not per Re-check unless the question changed. |
 | 5 | `gpt-6-luna` on the org's OpenAI/Azure key is NOT VERIFIED | Configurable model name. A model 400/404 falls through to B. |
@@ -507,7 +508,7 @@ packs. `replayVersion` (built) already carries it into `playerVersionOf`.
 - **Ask Dapty** answers 4.x and 5.x questions from the same ai-service.
   Retrieval filters on `applicationId` or tenant-wide documents
   (`apps/ai-service/src/vector-store/vector-store.service.ts:175-185`).
-  So the KB tenant holds **one application per version**: `askDapty.kbApplicationIds: { "4.x", "5.x" }`.
+  So the KB tenant holds **one application per version**: `BUILT_IN_ASK_DAPTY.kbApplicationIds: { "4.x", "5.x" }`.
   Common documents are loaded tenant-wide, and each version's documents
   under its own application. The Agent calls with the case's version. This
   matches the Agent's own KB packs, which are already keyed `4.x | 5.x | common`.
@@ -573,8 +574,8 @@ every diagram, is the architecture artifact linked from the case notes.
     `:203-207`);
   - the SE wants another environment.
 - The KB tenant and its per-version application IDs for Ask Dapty are fixed
-  in the org policy (`askDapty.kbApplicationIds`). They never come from the
-  page or the chat.
+  in the Agent's code (`BUILT_IN_ASK_DAPTY.kbApplicationIds`, owner U-2).
+  They never come from a policy, the page or the chat.
 
 **The checklist shows every step the Agent takes**
 

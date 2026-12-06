@@ -17,10 +17,13 @@ vi.stubGlobal("chrome", {
   },
 });
 
+import { BUILT_IN_ASK_DAPTY } from "@apty/agent-core";
 import {
+  askDaptyKbOf,
   currentOrgPolicy,
   loadOrgPolicy,
   resetOrgPolicyForTests,
+  setOrgPolicySource,
   watchOrgPolicy,
 } from "./org-policy";
 
@@ -86,6 +89,37 @@ describe("org policy reader", () => {
     expect(currentOrgPolicy()).toEqual({
       kind: "active",
       policy: { kbToMcp: true },
+    });
+  });
+
+  describe("askDaptyKbOf (owner U-2)", () => {
+    const FAKE = {
+      aiBackendURL: "http://127.0.0.1:4005",
+      kbTenantId: "0b7c2a2e-4c1d-4e59-9a55-1f7e1e3c0a11",
+      kbApplicationIds: { "5.x": "6f9d1c3e-2b4a-4c8d-9e7f-0a1b2c3d4e5f" },
+      envId: "prod",
+      applicationType: "GENERIC" as const,
+    };
+
+    it("is the built-in KB, and nothing for an invalid policy", async () => {
+      expect(await askDaptyKbOf({ kind: "none" })).toBe(BUILT_IN_ASK_DAPTY);
+      expect(await askDaptyKbOf({ kind: "invalid", reason: "x" })).toBeNull();
+    });
+
+    it("is the E2E seam's fake ai-service only when the source names one", async () => {
+      setOrgPolicySource({
+        read: async () => ({}),
+        watch: () => () => {},
+        askDaptyKb: async () => FAKE,
+      });
+      expect(await askDaptyKbOf({ kind: "none" })).toBe(FAKE);
+      expect(await askDaptyKbOf({ kind: "invalid", reason: "x" })).toBeNull();
+      setOrgPolicySource({
+        read: async () => ({}),
+        watch: () => () => {},
+        askDaptyKb: async () => undefined,
+      });
+      expect(await askDaptyKbOf({ kind: "none" })).toBe(BUILT_IN_ASK_DAPTY);
     });
   });
 });

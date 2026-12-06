@@ -47,62 +47,6 @@
       "description": "When true, the intake card always shows the tenant, application and environment a check will use, those read from the page included, and no Apty content file is requested until the SE presses Run checks. Sets the SE's own setting and locks it, either way. Absent: the SE chooses; off by default.",
       "type": "boolean"
     },
-    "askDapty": {
-      "title": "Ask Dapty KB tenant",
-      "description": "Where the Agent asks Ask Dapty (Apty's ai-service widget chat) for guidance while a case runs. Absent: the Agent uses Apty's built-in KB. Set: this KB replaces the built-in one. {\"enabled\": false} alone turns Ask Dapty off. Only the SE's question, masked at the case's redaction level, is sent; no user ID, chat ID or page data.",
-      "type": "object",
-      "properties": {
-        "enabled": {
-          "type": "boolean",
-          "description": "false turns Ask Dapty off (no call is made); give no other keys with it. Omit to use the KB set here, or the built-in one."
-        },
-        "aiBackendURL": {
-          "type": "string",
-          "description": "The ai-service origin, https (loopback may use http); no path."
-        },
-        "kbTenantId": {
-          "type": "string",
-          "description": "The KB tenant's UUID."
-        },
-        "kbApplicationIds": {
-          "type": "object",
-          "description": "The KB application UUID for each Apty version.",
-          "properties": {
-            "4.x": { "type": "string" },
-            "5.x": { "type": "string" }
-          }
-        },
-        "envId": {
-          "type": "string",
-          "description": "The KB application's environment ID."
-        },
-        "applicationType": {
-          "type": "string",
-          "description": "The KB tenant's own application type; it steers the ai-service's web-search domains.",
-          "enum": [
-            "SALESFORCE",
-            "WORKDAY",
-            "ORACLE",
-            "GENERIC",
-            "DYNAMICS365",
-            "SERVICE_NOW",
-            "INFOR_M3",
-            "INFOR_CSI",
-            "INFOR_ONR",
-            "INFOR_LN",
-            "INFOR_FSM",
-            "INFOR_HRT",
-            "INFOR_CSD"
-          ]
-        }
-      }
-    },
-    "askDaptyWhen": {
-      "title": "When to ask Ask Dapty",
-      "description": "\"parallel\": Ask Dapty is asked while the checks run. \"nothing-found\": only after the checks finish with no issue or no data. Locks the SE's setting. Absent: the SE chooses; parallel by default.",
-      "type": "string",
-      "enum": ["parallel", "nothing-found"]
-    },
     "modelA": {
       "title": "Ask AI anyway: first model",
       "description": "SE flow WP12. An OpenAI or Azure OpenAI model asked first when the SE asks the AI after a case found nothing; the Agent's own configured model is asked next. Absent: only the Agent's own model is asked. Its destination must also pass allowedProviders, allowedOrigins and allowedModels.",

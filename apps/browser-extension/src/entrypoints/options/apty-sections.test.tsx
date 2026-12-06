@@ -54,40 +54,9 @@ describe("AptySections", () => {
     expect(screen.queryByLabelText("Apty Client panel")).toBeNull();
   });
 
-  it("says Ask Dapty uses the built-in KB with no policy (D-KB-DEFAULT)", async () => {
+  it("shows no Ask Dapty source: it is always the built-in KB (owner U-2)", async () => {
     render(<AptySections />);
-    expect(await screen.findByTestId("ask-dapty-status")).toHaveTextContent(
-      "Ask Dapty: built-in KB",
-    );
-  });
-
-  it("says Ask Dapty is off when the policy turns it off (A-9)", async () => {
-    policy.value = {
-      kind: "active",
-      policy: { askDapty: { enabled: false } },
-    };
-    render(<AptySections />);
-    expect(await screen.findByTestId("ask-dapty-status")).toHaveTextContent(
-      "Ask Dapty: off (turned off by policy); no call is made.",
-    );
-  });
-
-  it("says the KB tenant is set when the policy names one", async () => {
-    policy.value = {
-      kind: "active",
-      policy: {
-        askDapty: {
-          aiBackendURL: "https://ai.example.com",
-          kbTenantId: "0b7c2a2e-4c1d-4e59-9a55-1f7e1e3c0a11",
-          kbApplicationIds: { "5.x": "6f9d1c3e-2b4a-4c8d-9e7f-0a1b2c3d4e5f" },
-          envId: "prod",
-          applicationType: "GENERIC",
-        },
-      },
-    };
-    render(<AptySections />);
-    expect(await screen.findByTestId("ask-dapty-status")).toHaveTextContent(
-      "Ask Dapty: set by policy",
-    );
+    await screen.findByText("Apty content hosts");
+    expect(screen.queryByTestId("ask-dapty-status")).toBeNull();
   });
 });

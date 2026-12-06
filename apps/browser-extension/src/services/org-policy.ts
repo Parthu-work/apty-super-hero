@@ -10,6 +10,7 @@
  * branch, key included, is dropped; tooling/scripts/check-dist-policy.mjs
  * (run by `npm run build`) checks dist/.
  */
+import type { AskDaptyPolicy } from "@apty/agent-core";
 import { setOrgPolicySource } from "@apty/browser-runtime/runtime/org-policy";
 
 /** Call once at the start of each extension page and the service worker. */
@@ -22,6 +23,12 @@ export function installOrgPolicySource(): void {
       async read() {
         const stored = await chrome.storage.local.get(key);
         return stored[key] ?? {};
+      },
+      // Owner U-2: a fake ai-service in place of the built-in KB.
+      async askDaptyKb() {
+        const fake = "apty-e2e-ask-dapty";
+        const stored = await chrome.storage.local.get(fake);
+        return stored[fake] as AskDaptyPolicy | undefined;
       },
       watch(onChange) {
         const listener = (changes: object, area: string) => {

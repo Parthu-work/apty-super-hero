@@ -1,9 +1,4 @@
-import {
-  type AskDaptySource,
-  askDaptySource,
-  type OrgPolicyState,
-  policyOf,
-} from "@apty/agent-core";
+import { type OrgPolicyState, policyOf } from "@apty/agent-core";
 import {
   loadOrgPolicy,
   watchOrgPolicy,
@@ -23,7 +18,6 @@ import { AptyClientPanel } from "./apty-client-panel";
 interface AptyPolicyView {
   clientRecord: "off" | "optional";
   contentOrigins: readonly string[];
-  askDapty: AskDaptySource;
 }
 
 const viewOf = (state: OrgPolicyState): AptyPolicyView => {
@@ -31,7 +25,6 @@ const viewOf = (state: OrgPolicyState): AptyPolicyView => {
   return {
     clientRecord: policy?.aptyClientRecord ?? "off",
     contentOrigins: policy?.aptyContentOrigins ?? [],
-    askDapty: askDaptySource(state),
   };
 };
 
@@ -86,30 +79,6 @@ function AptyContentHostsPanel({ origins }: { origins: readonly string[] }) {
   );
 }
 
-const ASK_DAPTY_STATUS = {
-  "built-in": "askDaptyStatus.builtIn",
-  policy: "askDaptyStatus.set",
-  off: "askDaptyStatus.off",
-} as const;
-
-/** Where Ask Dapty's KB comes from (SE flow WP11, D-KB-DEFAULT): read-only, IT can override it. */
-function AskDaptyStatusPanel({ source }: { source: AskDaptySource }) {
-  const { t } = useTranslation();
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("askDaptyStatus.title")}</CardTitle>
-        <CardDescription>{t("askDaptyStatus.description")}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <p className="text-sm" data-testid="ask-dapty-status">
-          {t(ASK_DAPTY_STATUS[source])}
-        </p>
-      </CardContent>
-    </Card>
-  );
-}
-
 /**
  * The Apty sections of Options (SE flow WP3): the content hosts always, and
  * the Client's ID, connection and network calls only when the policy lets
@@ -121,7 +90,6 @@ export function AptySections() {
   return (
     <>
       <AptyContentHostsPanel origins={policy.contentOrigins} />
-      <AskDaptyStatusPanel source={policy.askDapty} />
       {policy.clientRecord === "optional" && <AptyClientPanel />}
     </>
   );

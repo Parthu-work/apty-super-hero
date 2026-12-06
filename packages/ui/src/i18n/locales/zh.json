@@ -1,12 +1,4 @@
 {
-  "askDaptyStatus": {
-    "title": "Ask Dapty",
-    "description": "在工作流案例运行时，Agent 会向 Ask Dapty（Apty 的 ai-service）请求指导：使用 Apty 的内置知识库，或组织策略指定的知识库租户（askDapty），策略也可以将其关闭。只发送经过遮盖的问题。",
-    "set": "Ask Dapty：由策略设置",
-    "notSet": "Ask Dapty：未设置（无知识库租户）；不会发起调用。",
-    "builtIn": "Ask Dapty：内置 KB",
-    "off": "Ask Dapty：已关闭（由策略关闭）；不会发出调用。"
-  },
   "aptyContentHosts": {
     "title": "Apty 内容主机",
     "description": "Agent 自行读取 Apty 已发布的文件，仅从页面播放器在 *.apty.ai（5.x）或 *.apty.io（4.x）上的内容主机，以及贵组织策略添加的主机（aptyContentOrigins）读取。此列表由 IT 管理。",

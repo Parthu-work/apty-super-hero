@@ -22,7 +22,11 @@ import {
   startPageServer,
   startServer,
 } from "./harness.mjs";
-import { ensurePolicyBuild, setTestPolicy } from "./policy-build.mjs";
+import {
+  ensurePolicyBuild,
+  setTestAskDapty,
+  setTestPolicy,
+} from "./policy-build.mjs";
 
 const FIXTURES = join(
   ROOT,
@@ -181,15 +185,16 @@ before(async () => {
     )};</script>`,
   });
   browser = await launchBrowser({ extensionDir: ensurePolicyBuild() });
+  // Owner U-2: the E2E build's own key points Ask Dapty at the fake.
+  await setTestAskDapty(browser, {
+    aiBackendURL: ai.origin,
+    kbTenantId: KB_TENANT,
+    kbApplicationIds: { "5.x": "6f9d1c3e-2b4a-4c8d-9e7f-0a1b2c3d4e5f" },
+    envId: "prod",
+    applicationType: "GENERIC",
+  });
   await setTestPolicy(browser, {
     aptyContentOrigins: [cdn.origin],
-    askDapty: {
-      aiBackendURL: ai.origin,
-      kbTenantId: KB_TENANT,
-      kbApplicationIds: { "5.x": "6f9d1c3e-2b4a-4c8d-9e7f-0a1b2c3d4e5f" },
-      envId: "prod",
-      applicationType: "GENERIC",
-    },
     modelA: {
       provider: "openai",
       host: openai.origin,

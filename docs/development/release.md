@@ -44,11 +44,9 @@ are in [`RELEASING.md`](RELEASING.md).
       `edge://extensions`, Developer mode, **Load unpacked** on the unzipped
       `apty-agent-vX.Y.Z.zip`; the ID shown is the one above. Run
       [`docs/release/SMOKE_TEST.md`](../release/SMOKE_TEST.md) in both.
-- [ ] **The built-in KB.** With no organization policy, Options shows
-      "Ask Dapty: built-in KB" and a workflow case asks Apty's own KB
-      (D-KB-DEFAULT, `BUILT_IN_ASK_DAPTY` in agent-core `org-policy.ts`). A
-      policy's `askDapty` replaces it ("set by policy"), and
-      `{ "enabled": false }` turns it off ("off"):
+- [ ] **The built-in KB.** A workflow case asks Apty's own KB, the only
+      one (owner U-2; `BUILT_IN_ASK_DAPTY` in agent-core `org-policy.ts`).
+      A policy that still sets `askDapty` or `askDaptyWhen` is refused:
       [`ORG_POLICY.md`](../security/ORG_POLICY.md).
 - [ ] **The suites.** `npm run preflight` and `npm run test:e2e` on the
       release build, and the Ask Dapty checklist in

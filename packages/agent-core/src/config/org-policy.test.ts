@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   askDaptyPolicy,
-  askDaptySource,
-  askDaptyWhen,
   auditRetentionDays,
   BUILT_IN_ASK_DAPTY,
   customModelsAllowed,
@@ -308,140 +306,41 @@ describe("domConfigRetentionDays (KB-RAG K26 D-DOM1)", () => {
   });
 });
 
-describe("askDapty", () => {
-  const TENANT = "0B7C2A2E-4C1D-4E59-9A55-1F7E1E3C0A11";
-  const APP_5X = "6f9d1c3e-2b4a-4c8d-9e7f-0a1b2c3d4e5f";
-  const VALID = {
-    aiBackendURL: "https://AI.Example.com/",
-    kbTenantId: TENANT,
-    kbApplicationIds: { "5.x": APP_5X },
-    envId: "prod",
-    applicationType: "GENERIC",
-  };
-
-  it("parses the KB tenant, normalizing the origin and the UUIDs", () => {
-    const parsed = parseOrgPolicy({
-      askDapty: VALID,
-      askDaptyWhen: "nothing-found",
-    });
-    expect(parsed).toEqual({
-      ok: true,
-      policy: {
-        askDapty: {
-          ...VALID,
-          aiBackendURL: "https://ai.example.com",
-          kbTenantId: TENANT.toLowerCase(),
+describe("Ask Dapty: the built-in KB only (owner U-2)", () => {
+  it("asks the built-in KB with no policy or any valid policy; an invalid policy calls nothing", () => {
+    for (const state of [
+      { kind: "none" } as const,
+      orgPolicyStateOf({ aptyClientRecord: "optional" }),
+    ]) {
+      expect(askDaptyPolicy(state)).toEqual({
+        aiBackendURL: "https://api.app.apty.ai",
+        kbTenantId: "019d6cf3-17f2-7455-826e-2d7eec6dbec7",
+        kbApplicationIds: {
+          "4.x": "019d6cf4-ad14-74b9-987d-8516bbe8b5e9",
+          "5.x": "019d6cf4-ad14-74b9-987d-8516bbe8b5e9",
         },
-        askDaptyWhen: "nothing-found",
-      },
-    });
+        envId: "019d6cf4-ad1a-757d-8079-b84b8921662b",
+        applicationType: "GENERIC",
+      });
+    }
+    expect(askDaptyPolicy({ kind: "invalid", reason: "x" })).toBeNull();
   });
 
   it.each([
-    [{ ...VALID, kbTenantId: "tenant-1" }, /kbTenantId must be a UUID/],
-    [
-      { ...VALID, kbApplicationIds: { "5.x": "app-5" } },
-      /kbApplicationIds.5.x must be a UUID/,
-    ],
-    [{ ...VALID, kbApplicationIds: {} }, /must name 4.x or 5.x/],
-    [
-      { ...VALID, kbApplicationIds: { "6.x": APP_5X } },
-      /"6.x" is not "4.x" or "5.x"/,
-    ],
-    [{ ...VALID, aiBackendURL: "http://ai.example.com" }, /not https/],
-    [{ ...VALID, aiBackendURL: "https://ai.example.com/v1" }, /has a path/],
-    [{ ...VALID, applicationType: "salesforce" }, /not an application type/],
-    [{ ...VALID, envId: "" }, /envId must be/],
-    [{ ...VALID, userId: "u1" }, /askDapty.userId is not a known key/],
-  ])("refuses %j", (askDapty, reason) => {
-    const parsed = parseOrgPolicy({ askDapty });
+    ["askDapty", { aiBackendURL: "https://ai.example.com" }],
+    ["askDapty", { enabled: false }],
+    ["askDaptyWhen", "nothing-found"],
+  ])("refuses a policy that still sets %s, saying it was removed", (key, value) => {
+    const parsed = parseOrgPolicy({ [key]: value });
     expect(parsed.ok).toBe(false);
-    expect(!parsed.ok && parsed.reason).toMatch(reason);
-  });
-
-  it("accepts a loopback http backend (the fake ai-service)", () => {
-    const parsed = parseOrgPolicy({
-      askDapty: { ...VALID, aiBackendURL: "http://127.0.0.1:4005" },
-    });
-    expect(parsed.ok).toBe(true);
-  });
-
-  it("is read from an active policy only", () => {
-    // D-KB-DEFAULT: no policy uses the built-in KB (was: null, no call).
-    expect(askDaptyPolicy({ kind: "none" })).toBe(BUILT_IN_ASK_DAPTY);
-    expect(askDaptyPolicy({ kind: "invalid", reason: "x" })).toBeNull();
-    expect(askDaptyPolicy(orgPolicyStateOf({ askDapty: VALID }))?.envId).toBe(
-      "prod",
+    expect(!parsed.ok && parsed.reason).toBe(
+      `"${key}" was removed: Ask Dapty always asks Apty's built-in KB`,
     );
   });
 
-  describe("the built-in default (D-KB-DEFAULT, A-9)", () => {
-    it("uses the built-in KB with no policy, or a policy without askDapty", () => {
-      for (const state of [
-        { kind: "none" } as const,
-        orgPolicyStateOf({ aptyClientRecord: "optional" }),
-      ]) {
-        expect(askDaptyPolicy(state)).toEqual({
-          aiBackendURL: "https://api.app.apty.ai",
-          kbTenantId: "019d6cf3-17f2-7455-826e-2d7eec6dbec7",
-          kbApplicationIds: {
-            "4.x": "019d6cf4-ad14-74b9-987d-8516bbe8b5e9",
-            "5.x": "019d6cf4-ad14-74b9-987d-8516bbe8b5e9",
-          },
-          envId: "019d6cf4-ad1a-757d-8079-b84b8921662b",
-          applicationType: "GENERIC",
-        });
-        expect(askDaptySource(state)).toBe("built-in");
-      }
-    });
-
-    it("lets a policy replace it", () => {
-      const state = orgPolicyStateOf({ askDapty: VALID });
-      expect(askDaptyPolicy(state)?.envId).toBe("prod");
-      expect(askDaptySource(state)).toBe("policy");
-    });
-
-    it("lets a policy turn it off, and then nothing is called", () => {
-      const state = orgPolicyStateOf({ askDapty: { enabled: false } });
-      expect(askDaptyPolicy(state)).toBeNull();
-      expect(askDaptySource(state)).toBe("off");
-    });
-
-    it.each([
-      [{ enabled: "no" }, /enabled must be true or false/],
-      [{ ...VALID, enabled: false }, /takes no other keys/],
-    ])("refuses %j", (askDapty, reason) => {
-      const parsed = parseOrgPolicy({ askDapty });
-      expect(parsed.ok).toBe(false);
-      expect(!parsed.ok && parsed.reason).toMatch(reason);
-    });
-
-    it("accepts enabled: true with the KB settings", () => {
-      expect(parseOrgPolicy({ askDapty: { ...VALID, enabled: true } }).ok).toBe(
-        true,
-      );
-    });
-
-    it("is frozen, so nothing can change it at run time", () => {
-      expect(Object.isFrozen(BUILT_IN_ASK_DAPTY)).toBe(true);
-      expect(Object.isFrozen(BUILT_IN_ASK_DAPTY.kbApplicationIds)).toBe(true);
-    });
-  });
-
-  it("asks in parallel unless the SE or the policy says otherwise", () => {
-    expect(askDaptyWhen({ kind: "none" })).toEqual({
-      when: "parallel",
-      locked: false,
-    });
-    expect(askDaptyWhen({ kind: "none" }, "nothing-found").when).toBe(
-      "nothing-found",
-    );
-    expect(
-      askDaptyWhen(
-        orgPolicyStateOf({ askDaptyWhen: "parallel" }),
-        "nothing-found",
-      ),
-    ).toEqual({ when: "parallel", locked: true });
+  it("is frozen, so nothing can change it at run time", () => {
+    expect(Object.isFrozen(BUILT_IN_ASK_DAPTY)).toBe(true);
+    expect(Object.isFrozen(BUILT_IN_ASK_DAPTY.kbApplicationIds)).toBe(true);
   });
 });
 

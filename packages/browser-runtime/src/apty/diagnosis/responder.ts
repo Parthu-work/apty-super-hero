@@ -1,10 +1,6 @@
 import {
   type AptyVersion,
   type AskDaptyOutcome,
-  type AskDaptyWhen,
-  askDaptyPolicy,
-  askDaptySource,
-  askDaptyWhen,
   CASE_SYMPTOMS,
   type CaseRunResult,
   type ChecklistRow,
@@ -52,7 +48,7 @@ import {
   touchKbVersion,
   whenKbVersionsLoaded,
 } from "../../kb/kb-version.js";
-import { loadOrgPolicy } from "../../runtime/org-policy.js";
+import { askDaptyKbOf, loadOrgPolicy } from "../../runtime/org-policy.js";
 import { getRedactionMode } from "../../runtime/redaction-mode.js";
 import { applyResultPrivacy } from "../../runtime/result-privacy.js";
 import { currentValuePolicy } from "../../runtime/value-policy.js";
@@ -61,7 +57,6 @@ import {
   ASK_DAPTY_RETRY_TOOL,
   type AskDaptySummary,
   asksDaptyFor,
-  type ChecksFinding,
   runCaseAskDapty,
 } from "../ask-dapty/case.js";
 import { createAskDaptyAsker } from "../ask-dapty/client.js";
@@ -183,7 +178,6 @@ import type {
   LogEvidence,
   NextCheck,
   NotChecked,
-  VerdictStatus,
 } from "./types.js";
 import { KINDS } from "./types.js";
 import {
@@ -796,8 +790,6 @@ export interface ResponderSources {
     signal?: AbortSignal,
     options?: { retry?: boolean },
   ) => Promise<AskDaptyOutcome>;
-  /** SE flow WP11 (D-DAPTY-WHEN): when a case asks Ask Dapty. */
-  askDaptyWhenOf?: () => Promise<AskDaptyWhen>;
   /** SCR-08: the scripts' element lookups, counted on the tab's top frame. */
   scriptLookupsOf?: (
     runContext: unknown,
@@ -862,11 +854,17 @@ const DEFAULT_SOURCES: ResponderSources = {
   kbMatchesOf: (input, options) => localKbMatches(input, undefined, options),
   askDaptyOf: async (version, question, signal, options) => {
     const state = await loadOrgPolicy();
-    return state.kind === "active" && askDaptySource(state) === "off"
+    // Owner U-2: always the built-in KB; an invalid policy calls nothing.
+    return state.kind === "invalid"
       ? { kind: "not_set_up", reason: "off" }
-      : askDaptyOnce(askDaptyPolicy(state), version, question, signal, options);
+      : askDaptyOnce(
+          await askDaptyKbOf(state),
+          version,
+          question,
+          signal,
+          options,
+        );
   },
-  askDaptyWhenOf: async () => askDaptyWhen(await loadOrgPolicy()).when,
   loadedPacksOf: async () =>
     (await sharedKbIndexSource().current())?.info.packs.map((pack) => ({
       version: pack.aptyVersion,
@@ -1266,7 +1264,6 @@ export function createDiagnosisResponder(
     // Ask Dapty runs beside the checks and only adds to the result: its
     // outcome never reaches the checks, their rows or the transcript.
     const askDapty = async (
-      checks: Promise<{ result: DiagnosisResult }>,
       push: (row: ChecklistRow) => void,
     ): Promise<AskDaptySummary | undefined> => {
       if (!askDaptyOf || !intake) return undefined;
@@ -1279,8 +1276,6 @@ export function createDiagnosisResponder(
         question: input,
         symptoms: intake.symptoms,
         version,
-        when: (await sources.askDaptyWhenOf?.()) ?? "parallel",
-        checks: checks.then(findingOf, (): ChecksFinding => "issue"),
         ask: (version, question) =>
           askDaptyOf(version, question, caseSignal(conversationOf(runContext))),
         push,
@@ -1343,7 +1338,7 @@ export function createDiagnosisResponder(
       const running = checks();
       const [settled, extra] = await Promise.all([
         running,
-        askDapty(running, () => {}).then((d) => withCards(d, running)),
+        askDapty(() => {}).then((d) => withCards(d, running)),
       ]);
       return {
         toolName: RUN_DIAGNOSIS,
@@ -1383,7 +1378,7 @@ export function createDiagnosisResponder(
         channel.close();
       });
     // Ask Dapty's row settles after the result: the kept checklist is sent again with it.
-    const after = askDapty(running, push)
+    const after = askDapty(push)
       .then((d) => withCards(d, running))
       .then((extra) => ({ ...extra, ...checklist() }));
     return {
@@ -1451,8 +1446,6 @@ async function askDaptyRetryAnswer(
     question: last?.question ?? "",
     symptoms: last?.caseRun.symptoms ?? [],
     version: askDaptyOf ? version : undefined,
-    when: "parallel",
-    checks: Promise.resolve("nothing"),
     ask: (v, question) =>
       askDaptyOf
         ? askDaptyOf(v, question, caseSignal(conversation), { retry: true })
@@ -1492,15 +1485,6 @@ async function askDaptyRetryAnswer(
     progress: channel.rows,
     final,
   };
-}
-
-const NOTHING_FOUND: ReadonlySet<VerdictStatus> = new Set([
-  "no_cause_in_data",
-  "no_data",
-]);
-
-function findingOf(settled: { result: DiagnosisResult }): ChecksFinding {
-  return NOTHING_FOUND.has(settled.result.verdict.status) ? "nothing" : "issue";
 }
 
 /**

@@ -7,7 +7,6 @@
 import {
   type AptyVersion,
   type AskDaptyOutcome,
-  type AskDaptyWhen,
   CASE_SYMPTOMS,
   type ChecklistRow,
   type SymptomId,
@@ -62,15 +61,9 @@ export interface AskDaptySummary {
   retry?: true;
 }
 
-/** "Nothing found": the checks finished with no cause in the data, or no data. */
-export type ChecksFinding = "issue" | "nothing";
-
 export interface CaseAskDaptyInput {
   question: string;
   version: AptyVersion | undefined;
-  when: AskDaptyWhen;
-  /** Settles when the checks do; read only in `nothing-found` mode. */
-  checks: Promise<ChecksFinding>;
   ask: (version: AptyVersion, question: string) => Promise<AskDaptyOutcome>;
   push: (row: ChecklistRow) => void;
   /** The case's symptoms: a tool item's kind joins the prefix. */
@@ -98,13 +91,10 @@ function versionedQuestion(
 export async function runCaseAskDapty({
   question,
   version,
-  when,
-  checks,
   ask,
   push,
   symptoms = [],
 }: CaseAskDaptyInput): Promise<AskDaptySummary | undefined> {
-  if (when === "nothing-found" && (await checks) === "issue") return undefined;
   let outcome: AskDaptyOutcome;
   if (version) {
     push(askDaptyPendingRow(version));

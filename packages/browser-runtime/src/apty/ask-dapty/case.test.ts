@@ -10,8 +10,6 @@ const run = (overrides: Partial<Parameters<typeof runCaseAskDapty>[0]>) => {
   const result = runCaseAskDapty({
     question: "workflow not starting",
     version: "5.x",
-    when: "parallel",
-    checks: new Promise(() => {}),
     ask,
     push: (row) => rows.push(row),
     ...overrides,
@@ -32,22 +30,6 @@ describe("runCaseAskDapty", () => {
       ["Ask Dapty: asking…", true],
       ["Ask Dapty asked: gave up", false],
     ]);
-  });
-
-  it("in nothing-found mode, asks only after the checks find nothing", async () => {
-    const issue = run({
-      when: "nothing-found",
-      checks: Promise.resolve("issue"),
-    });
-    expect(await issue.result).toBeUndefined();
-    expect(issue.ask).not.toHaveBeenCalled();
-    expect(issue.rows).toEqual([]);
-
-    const nothing = run({
-      when: "nothing-found",
-      checks: Promise.resolve("nothing"),
-    });
-    expect((await nothing.result)?.kind).toBe("gave_up");
   });
 
   it("does not ask while the Apty version is unknown", async () => {
