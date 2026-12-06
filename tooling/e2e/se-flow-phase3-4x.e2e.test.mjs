@@ -718,12 +718,17 @@ describe("Phase 3, 4.x: each symptom and its decided cause", () => {
     assertIssue(run, "KC4-K4-07");
   });
 
-  it("S-CHECKLIST: the checklist case runs on 4.x", async () => {
+  // Owner C15 step 4: a 4.x checklist is the onboarding feature.
+  it("S-CHECKLIST: the checklist case runs on 4.x, as onboarding", async () => {
     const run = await phase3Case("/crm/app.html", {
       message: "the checklist 'Getting started' isn't showing",
-      title: "Why “Getting started” may not be visible",
+      title: "Why the onboarding task “Getting started” may not show or tick",
     });
     assert.ok(run.rowIds.length > 0, "the case's rows showed");
+    assert.ok(
+      run.rowIds.some((id) => id.split(":")[1]?.startsWith("ON4-")),
+      seen(run),
+    );
   });
 
   it("S-SCRIPT: activities are off (AC4-D-36); a Custom user ID key is not readable in Extension mode (SCR-11, the reused D-38)", async () => {
