@@ -1,6 +1,6 @@
 import type { Intake } from "@apty/agent-core";
 import { ChatContext } from "@apty/ui/components/chatbot";
-import type { ChatStatus, UIToolPart } from "@apty/ui/types";
+import type { ChatStatus, UIMessage, UIToolPart } from "@apty/ui/types";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { IntakeDisplay } from "./intake-display";
@@ -20,20 +20,39 @@ const intake: Intake = {
 };
 
 const tool = {
+  type: "tool",
+  toolCallId: "call-intake",
   toolName: "case_intake",
   input: { query: "The tour does not start" },
   output: { intake, runCheck: { packId: "content-not-visible" } },
 } as unknown as UIToolPart;
 
-function renderDisplay(status: ChatStatus) {
+const assistant = (id: string, part: UIToolPart): UIMessage => ({
+  id,
+  role: "assistant",
+  parts: [part],
+});
+const ownTurnLast = [assistant("m1", tool)];
+
+function renderDisplay(status: ChatStatus, initial = ownTurnLast) {
+  let messages = initial;
   const sendMessage = vi.fn(async () => {});
   const view = (now: ChatStatus) => (
-    <ChatContext.Provider value={{ status: now, sendMessage } as never}>
+    <ChatContext.Provider
+      value={{ status: now, sendMessage, messages } as never}
+    >
       <IntakeDisplay tool={tool} />
     </ChatContext.Provider>
   );
   const { rerender } = render(view(status));
-  return { sendMessage, setStatus: (now: ChatStatus) => rerender(view(now)) };
+  return {
+    sendMessage,
+    setStatus: (now: ChatStatus) => rerender(view(now)),
+    startLaterTurn: () => {
+      messages = [...messages, { id: "m-later", role: "user", parts: [] }];
+      rerender(view("submitted"));
+    },
+  };
 }
 
 const runButton = () => screen.getByRole("button", { name: "Run checks" });
@@ -69,10 +88,28 @@ describe("IntakeDisplay, Run checks during the turn's save (owner B7)", () => {
   });
 
   it("sends at once when the chat is idle, and is disabled while a later turn runs", () => {
-    const { sendMessage, setStatus } = renderDisplay("idle");
+    const { sendMessage, startLaterTurn } = renderDisplay("idle");
     fireEvent.click(runButton());
     expect(sendMessage).toHaveBeenCalledTimes(1);
-    setStatus("streaming");
+    startLaterTurn();
     expect(runButton()).toBeDisabled();
+  });
+
+  it("an older card mounted again during a later busy turn is disabled and holds no press", () => {
+    const later = assistant("m3", {
+      ...tool,
+      toolCallId: "call-later",
+      toolName: "run_check",
+    });
+    const user: UIMessage = { id: "m2", role: "user", parts: [] };
+    const { sendMessage, setStatus } = renderDisplay("streaming", [
+      ...ownTurnLast,
+      user,
+      later,
+    ]);
+    expect(runButton()).toBeDisabled();
+    fireEvent.click(runButton());
+    setStatus("idle");
+    expect(sendMessage).not.toHaveBeenCalled();
   });
 });
