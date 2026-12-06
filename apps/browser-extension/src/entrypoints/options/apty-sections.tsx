@@ -1,8 +1,3 @@
-import { type OrgPolicyState, policyOf } from "@apty/agent-core";
-import {
-  loadOrgPolicy,
-  watchOrgPolicy,
-} from "@apty/browser-runtime/runtime/org-policy";
 import {
   Card,
   CardContent,
@@ -12,38 +7,8 @@ import {
 } from "@apty/ui/components/ui/card";
 import { useTranslation } from "@apty/ui/i18n/context";
 import { Globe } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useAptyPolicy } from "../../hooks/use-apty-policy";
 import { AptyClientPanel } from "./apty-client-panel";
-
-interface AptyPolicyView {
-  clientRecord: "off" | "optional";
-  contentOrigins: readonly string[];
-}
-
-const viewOf = (state: OrgPolicyState): AptyPolicyView => {
-  const policy = policyOf(state);
-  return {
-    clientRecord: policy?.aptyClientRecord ?? "off",
-    contentOrigins: policy?.aptyContentOrigins ?? [],
-  };
-};
-
-/** The Apty part of the policy, kept current; undefined until read. */
-function useAptyPolicy(): AptyPolicyView | undefined {
-  const [view, setView] = useState<AptyPolicyView>();
-  useEffect(() => {
-    let live = true;
-    void loadOrgPolicy().then((state) => {
-      if (live) setView(viewOf(state));
-    });
-    const stop = watchOrgPolicy((state) => setView(viewOf(state)));
-    return () => {
-      live = false;
-      stop();
-    };
-  }, []);
-  return view;
-}
 
 /** The hosts the Agent may read Apty's published files from (A1): read-only, IT sets them. */
 function AptyContentHostsPanel({ origins }: { origins: readonly string[] }) {
