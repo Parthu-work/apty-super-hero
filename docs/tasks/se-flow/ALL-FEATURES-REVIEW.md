@@ -1951,7 +1951,9 @@ and the one-at-a-time reads are the Agent's own.
   2.3 s, and the intake's `busy` keeps Run checks disabled until then
   (`intake-display.tsx:29-33`). The kit timed its own steps: the click
   waited 2.0 s. 4.x intakes do not wait. The cause is not found yet.
-  **Partial**; recorded in §7.
+  **Partial**; recorded in §7. **Corrected by owner B7 (below): the
+  turn is idle 30 to 50 ms after the card, on both versions; the 2 s was
+  the kit's click waiting for animation frames in a background tab.**
 - "I can't select any elements in Studio" takes about 2.4 s to the
   result on both versions, after a first row at 0.2 s. Not investigated:
   no limit is near.
@@ -2392,6 +2394,44 @@ Fail-then-pass:
   a second result, the confirmed environment's `workflow.json` read
   again, no model request.
 
+### Owner B7: Run checks after the intake card
+
+**Cause.** No Agent bug: Run checks is enabled 30 to 50 ms after the card
+shows, on 4.x and 5.x. Measured on the panel's clock with temporary logs
+(removed) in `runLocalAnswer` and the chat's status, for the 5.x S-AUTO
+case:
+
+| Step | ms |
+|---|---|
+| intake result (`tool_call_complete`) | 768 |
+| card in the DOM | 791 |
+| session saved | 821 |
+| chat idle (Run checks enabled) | 822 |
+| user ID filled, button enabled | 876 |
+| click lands (`submitted`) | 2601 |
+
+Playwright's log for the click: "waiting for element to be visible,
+enabled and stable" took 1.95 s. Its stability check needs two animation
+frames, and the harness keeps the panel as a background tab with the app
+page in front (`openSidePanel`, so the case binds to the app's tab as the
+docked panel does). Headless Chrome gives that tab one frame a second
+(measured: 1 `requestAnimationFrame` tick in 1 s, while the tab reports
+itself visible and focused). The same 2 s wait shows on the 4.x S-AUTO
+case once timed this way; the earlier "4.x does not wait" compared a
+different measure. Nothing covers the button (`elementFromPoint` is the
+button), and no transition moves it. Chrome's background-throttling flags
+did not change the frame rate, so the harness is unchanged.
+
+**What changed.** `se-flow-kit.mjs` records when the card's Run checks
+button is enabled (its own `disabled` attribute, on the panel's clock)
+and asserts it is within 500 ms of the card, for every case with an
+intake on both versions. `runEnabledMs` joins the case's budget line.
+
+Fail-then-pass: with the button held disabled for 1 s after the card
+(a temporary mutation in `intake-display.tsx`, reverted) the 5.x S-AUTO
+case failed: "Run checks enabled 1001 ms after the intake card". Without
+it, `se-flow-5x` 26/26 and `se-flow-4x` 26/26.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -2516,9 +2556,6 @@ need is approved; each is recorded in §6 when made.
   several enabled languages and none named (the user's stored choice is
   not readable).
 
-- P4 step 3: on 5.x, an intake's turn stays busy about 2 s after the card
-  shows, so Run checks is disabled for that time. 4.x does not wait.
-  **Partial**: the cause is not found yet.
 
 ## 8. Not run
 
@@ -2914,11 +2951,13 @@ commit, in `phases` order:
 - A4 no re-POST after an accepted Ask Dapty stream, and Retry
   (`92f25aee`);
 - A5 `offscreen` not added (`2b7589a7`);
-- A6 Re-check under ask-first skips the intake (`180d03f6`).
+- A6 Re-check under ask-first skips the intake (`180d03f6`);
+- B7 Run checks: no Agent bug (the kit's click waited for frames in a
+  background tab); the kit asserts the button is enabled within 500 ms
+  of the card on both versions.
 
 **Open, in the owner's order:**
 
-- B7: the 5.x intake keeps Run checks disabled about 2 s;
 - B8: W5-46, W5-48, W5-51, W5-63 against `rc-5.2.4` and the pin;
 - C9 to C15 (U-1 to U-7);
 - D: the full E2E with budgets, preflight, §9 and the parity table, the
@@ -2937,4 +2976,4 @@ when the SE names it; corrected with D's §9 update.
 
 W5-51 waits for a release with `bc82576a`.
 
-**Exact next step:** B7, the 5.x intake's busy turn.
+**Exact next step:** B8, the four ST5 rows against `rc-5.2.4`.

@@ -96,6 +96,12 @@ async function watchPanel(panel, resultName) {
       if (document.querySelector('[data-testid="intake-card"]')) {
         times.intake ??= now;
       }
+      // B7: when the card's Run checks can be pressed (the SE's typing
+      // aside), seen through the button's own disabled attribute.
+      const run = document.querySelector(
+        '[data-testid="intake-card"] button[type="submit"]',
+      );
+      if (run && !run.disabled) times.runEnabled ??= now;
       for (const li of shown) {
         rows[li.getAttribute("data-row-id")] = li.textContent ?? "";
       }
@@ -138,6 +144,16 @@ export async function runCase(
     const user = intake.getByLabel(/User ID/);
     if (userId && (await user.count())) await user.fill(userId);
     await intake.getByRole("button", { name: "Run checks" }).click();
+    // Owner B7 (2026-12-05): Run checks is usable within 500 ms of the card.
+    // Playwright's click itself can wait ~2 s here: the panel is a
+    // background tab, which headless Chrome gives no animation frames.
+    const { intake: shownAt, runEnabled } = await panel.evaluate(
+      () => window.__wp15,
+    );
+    assert.ok(
+      runEnabled !== undefined && runEnabled - shownAt <= 500,
+      `Run checks enabled ${Math.round(runEnabled - shownAt)} ms after the intake card`,
+    );
   }
   await card.waitFor({ timeout: 45_000 }).catch(async (error) => {
     const shown = await panel
@@ -251,6 +267,7 @@ function caseBudget(requests, times, sentAt) {
     largestFile: Math.max(0, ...requests.map((r) => r.bytes)),
     peakConcurrent: peakConcurrency(requests),
     intakeMs: since(times?.intake),
+    runEnabledMs: since(times?.runEnabled),
     firstRowMs: since(times?.firstRow),
     resultMs: since(times?.result),
   };
