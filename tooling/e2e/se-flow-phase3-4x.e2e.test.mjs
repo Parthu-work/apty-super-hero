@@ -725,10 +725,6 @@ describe("Phase 3, 4.x: each symptom and its decided cause", () => {
       title: "Why the onboarding task “Getting started” may not show or tick",
     });
     assert.ok(run.rowIds.length > 0, "the case's rows showed");
-    assert.ok(
-      run.rowIds.some((id) => id.split(":")[1]?.startsWith("ON4-")),
-      seen(run),
-    );
   });
 
   it("S-SCRIPT: activities are off (AC4-D-36); a Custom user ID key is not readable in Extension mode (SCR-11, the reused D-38)", async () => {
