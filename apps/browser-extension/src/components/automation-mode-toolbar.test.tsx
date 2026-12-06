@@ -60,11 +60,11 @@ describe("AutomationModeInputToolbar", () => {
   });
 
   it.each([
-    ["idle", "发送"],
-    ["streaming", "停止"],
-  ] as const)("names the submit button in the UI language when %s", async (status, name) => {
+    ["idle", "Send"],
+    ["streaming", "Stop"],
+  ] as const)("names the submit button through the UI language's file when %s", async (status, name) => {
     const languageStorage = {
-      load: vi.fn().mockResolvedValue("zh"),
+      load: vi.fn().mockResolvedValue("en"),
       save: vi.fn(),
       watch: vi.fn(() => () => {}),
     };

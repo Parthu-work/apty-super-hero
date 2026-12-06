@@ -11,7 +11,6 @@ import { diagnosePageReadiness } from "@apty/browser-runtime/apty/diagnosis/page
 import type { ClientEvidence } from "@apty/browser-runtime/apty/diagnosis/types";
 import { diagnoseWidgetNotVisible } from "@apty/browser-runtime/apty/diagnosis/widget-not-visible";
 import { diagnoseWidgetNotVisible4x } from "@apty/browser-runtime/apty/diagnosis/widget-not-visible-4x";
-import { I18nProvider } from "@apty/ui/i18n/context";
 import type { UIToolPart } from "@apty/ui/types";
 import {
   cleanup,
@@ -644,25 +643,6 @@ describe("CheckResultCard", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows the card in Chinese when the language is zh", async () => {
-    const languageStorage = {
-      load: vi.fn().mockResolvedValue("zh"),
-      save: vi.fn(),
-      watch: vi.fn(() => () => {}),
-    };
-    render(
-      <I18nProvider storageAdapter={languageStorage as never}>
-        <CheckResultCard tool={tool(check("Take a tour"))} />
-      </I18nProvider>,
-    );
-
-    expect(await screen.findByText("已找到原因")).toBeInTheDocument();
-    expect(
-      screen.getAllByText("“Take a tour”开启了“在小组件中隐藏”。"),
-    ).toHaveLength(2);
-    expect(screen.queryByText("Cause found")).toBeNull();
-  });
-
   it("shows a 4.x widget check with its rule text and its 4.x card (K14)", () => {
     const result = diagnoseWidgetNotVisible4x(
       evidenceFrom(capture("content-4x")),
@@ -799,44 +779,6 @@ describe("CheckResultCard", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows the widget check and a missing translation in Chinese", async () => {
-    const languageStorage = {
-      load: vi.fn().mockResolvedValue("zh"),
-      save: vi.fn(),
-      watch: vi.fn(() => () => {}),
-    };
-    const widget = diagnoseWidgetNotVisible(
-      evidenceFrom(capture()),
-      "https://other.example.org/x",
-    );
-    const language = diagnoseContentNotVisible(
-      evidenceFrom(capture()),
-      "workflow",
-      "Create a lead",
-      "fr",
-    );
-    render(
-      <I18nProvider storageAdapter={languageStorage as never}>
-        <CheckResultCard tool={tool(widget)} />
-        <CheckResultCard tool={tool(language)} />
-      </I18nProvider>,
-    );
-
-    expect(
-      await screen.findByRole("region", { name: "小组件为何可能不可见" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getAllByText(
-        "没有环境的 URL 模式匹配此页面，因此 Apty 在这里不加载任何内容。",
-      ),
-    ).toHaveLength(2);
-    expect(
-      screen.getAllByText(
-        "“Create a lead”没有法语（fr）名称，因此小组件不会向法语用户显示它。",
-      ),
-    ).toHaveLength(2);
-  });
-
   const logsResult = () =>
     diagnoseLogsAndErrors({
       connection: { ok: true },
@@ -874,76 +816,6 @@ describe("CheckResultCard", () => {
         "CORS blocks, which the browser does not report to the page",
       ),
     ).toBeInTheDocument();
-  });
-
-  it("shows the logs check in Chinese", async () => {
-    const languageStorage = {
-      load: vi.fn().mockResolvedValue("zh"),
-      save: vi.fn(),
-      watch: vi.fn(() => () => {}),
-    };
-    render(
-      <I18nProvider storageAdapter={languageStorage as never}>
-        <CheckResultCard tool={tool(logsResult())} />
-      </I18nProvider>,
-    );
-
-    expect(
-      await screen.findByRole("region", { name: "错误与日志" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getAllByText(
-        "Apty Client 请求 segment.json 失败，因此其中的内容无法到达播放器。",
-      ).length,
-    ).toBeGreaterThan(0);
-  });
-
-  it("shows the Chinese card in Chinese: where a line was read and why logs, the console or an audit could not be read (10)", async () => {
-    const languageStorage = {
-      load: vi.fn().mockResolvedValue("zh"),
-      save: vi.fn(),
-      watch: vi.fn(() => () => {}),
-    };
-    const logs = diagnoseLogsAndErrors({
-      connection: { ok: true },
-      clientLogs: {
-        ok: false,
-        failure: "no_response",
-        message: "The Apty Client did not answer the logs request.",
-      },
-      calls: [],
-      page: {
-        ok: true,
-        lines: [{ level: "debug", message: "No active application found" }],
-        framesRead: 1,
-        framesDisabled: 0,
-      },
-    });
-    const { unmount } = render(
-      <I18nProvider storageAdapter={languageStorage as never}>
-        <CheckResultCard tool={tool(logs)} />
-      </I18nProvider>,
-    );
-    await screen.findByRole("region", { name: "错误与日志" });
-    const card = screen.getByRole("region", { name: "错误与日志" });
-    expect(card).not.toHaveTextContent("did not answer");
-    expect(
-      within(card).getAllByText(
-        "页面控制台：没有环境匹配此页面（“No active application found”）",
-      ).length,
-    ).toBeGreaterThan(0);
-    unmount();
-
-    render(
-      <I18nProvider storageAdapter={languageStorage as never}>
-        <CheckResultCard tool={tool(diagnosePageReadiness(undefined))} />
-      </I18nProvider>,
-    );
-    expect(
-      (await screen.findAllByText("此标签页中没有打开网页，因此未进行审计。"))
-        .length,
-    ).toBeGreaterThan(0);
-    expect(screen.queryByText(/No web page is open/)).toBeNull();
   });
 
   const twoMatches = async () => ({
@@ -1035,51 +907,6 @@ describe("CheckResultCard", () => {
       ).length,
     ).toBeGreaterThan(0);
     expect(screen.queryByText(/^Step 2:/)).toBeNull();
-  });
-
-  it("names the start step in Chinese (A-5, D-3)", async () => {
-    const languageStorage = {
-      load: vi.fn().mockResolvedValue("zh"),
-      save: vi.fn(),
-      watch: vi.fn(() => () => {}),
-    };
-    const result = await startStepMissing();
-    render(
-      <I18nProvider storageAdapter={languageStorage as never}>
-        <CheckResultCard tool={tool(result)} />
-      </I18nProvider>,
-    );
-
-    expect(
-      (await screen.findAllByText(/^起始步骤（第 1 步）/)).length,
-    ).toBeGreaterThan(0);
-    expect(screen.queryByText(/^第 2 步/)).toBeNull();
-    expect(screen.queryByText(/The start step/)).toBeNull();
-  });
-
-  it("shows the selector check in Chinese, the element's place included", async () => {
-    const languageStorage = {
-      load: vi.fn().mockResolvedValue("zh"),
-      save: vi.fn(),
-      watch: vi.fn(() => () => {}),
-    };
-    const result = await selectorResult();
-    render(
-      <I18nProvider storageAdapter={languageStorage as never}>
-        <CheckResultCard tool={tool(result)} />
-      </I18nProvider>,
-    );
-
-    expect(
-      await screen.findByRole("region", {
-        name: "Apty 可能找不到“Email format”元素的原因",
-      }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getAllByText(
-        "禁用元素 1：选择器匹配 2 个元素（2 个已渲染）。Apty 使用第一个已渲染的元素，它可能不是你要的那个。",
-      ).length,
-    ).toBeGreaterThan(0);
   });
 
   it("shows a screen-gated element as an open check without its token or the application's function (N9)", async () => {

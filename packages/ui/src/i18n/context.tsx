@@ -10,7 +10,6 @@ import {
 import {
   createTranslationFunction,
   DEFAULT_LANGUAGE,
-  detectBrowserLanguage,
   isValidLanguage,
   LANGUAGE_STORAGE_KEY,
 } from "./index";
@@ -34,12 +33,7 @@ export const I18nProvider: React.FC<I18nProviderProps> = ({
     const initializeLanguage = async () => {
       try {
         const storedLanguage = await storageAdapter.load(LANGUAGE_STORAGE_KEY);
-        if (isValidLanguage(storedLanguage)) {
-          setLanguage(storedLanguage);
-        } else {
-          const browserLanguage = detectBrowserLanguage();
-          setLanguage(browserLanguage);
-        }
+        if (isValidLanguage(storedLanguage)) setLanguage(storedLanguage);
       } catch (error) {
         console.error("Failed to initialize language:", error);
         setLanguage(DEFAULT_LANGUAGE);

@@ -136,10 +136,6 @@
     "focusDescription": "Visual feedback and window focus enabled",
     "backgroundDescription": "Silent operation, no window focus changes"
   },
-  "language": {
-    "en": "English",
-    "zh": "中文"
-  },
   "input": {
     "model": "Model",
     "placeholder1": "Search or Ask anything"
@@ -3133,6 +3129,59 @@
       "ungrounded": "the cited card does not say it",
       "contradicts": "contradicts a check",
       "other_version": "cites only the other version's cards"
+    }
+  },
+  "troubleshooting": {
+    "title": "Troubleshooting",
+    "description": "Turn this on when reporting a problem. Detailed logs go to the extension's DevTools consoles and are never sent anywhere. They can include page content, so read them before sharing.",
+    "verbose": "Verbose logging",
+    "ignoredRoots": {
+      "label": "DOM Health: content to leave out",
+      "description": "Third-party overlays (guidance tools, chat widgets) are not the application. One per line: id:prefix, class:prefix or tag:name."
+    },
+    "pageHooks": {
+      "label": "Track client-side routing and capture console output from page load",
+      "description": "Runs a small script in each page that wraps history.pushState and buffers console output. Pages can notice it. Off: console logs start only when you ask, and DOM Health cannot measure routing."
+    },
+    "excludedSites": {
+      "label": "Sites where that script never runs",
+      "description": "One host (its subdomains included) or match pattern per line. Applies to pages loaded after the change; reload tabs that are already open."
+    },
+    "developerTools": {
+      "label": "Developer tools",
+      "description": "Shows the route probe in the DOM Health card, for onboarding a new application."
+    },
+    "thresholds": {
+      "label": "DOM Health: threshold overrides (JSON)",
+      "description": "For real-tenant validation only. Names and ranges are checked when an audit runs; every override in effect is listed in the result and the validation bundle. Leave empty for the defaults.",
+      "invalid": "Needs a JSON object whose values are all numbers. Not saved."
+    }
+  },
+  "redactionControl": {
+    "mode": {
+      "strict": {
+        "label": "Strict (recommended)",
+        "description": "Masks secrets and personal-data fields (usernames, emails, patient fields); tabs show only their origin and URLs lose their query. Values typed into form fields are not sent at all. Page text is sent as shown."
+      },
+      "standard": {
+        "label": "Standard",
+        "description": "Masks secrets and personal-data fields; keeps page titles and paths, with URL query values masked. Values typed into form fields are replaced with [masked]. Page text is sent as shown."
+      },
+      "off": {
+        "label": "Off (development only)",
+        "description": "Masks only secrets recognised by their shape (tokens, API keys, JWTs, emails) in tool results; what you type and form values are sent as they are. Never use it with real customer or patient data."
+      }
+    },
+    "title": "Redaction",
+    "description": "Applies to diagnostic data sent to your AI provider, shown in the side panel and exported.",
+    "preview": "Preview",
+    "before": "Before (sample data)",
+    "after": "After",
+    "confirmOff": {
+      "title": "Turn redaction off?",
+      "body": "Off is for development with test data only. Personal data, page titles and paths will reach your AI provider, the side panel and exports unmasked. Password or token values in a tool result can reach your AI provider too. Values that look like tokens, API keys, JWTs, bearer credentials or emails, and credential header lines, are still masked.",
+      "cancel": "Keep current mode",
+      "confirm": "Turn redaction off"
     }
   }
 }

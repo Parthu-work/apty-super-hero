@@ -153,7 +153,7 @@ function itemName(message: string): string | undefined {
 }
 
 const WIDGET = /\bwidget\b/;
-/** "The widget is not showing" in Chinese, so the Home preset routes the same in both languages. */
+/** "The widget is not showing" typed in Chinese: the UI is English only (owner U-5), what the SE types is not. */
 const WIDGET_NOT_SHOWING_ZH =
   /(?:小组件|widget)[^。？！?!]{0,12}(?:没有|没|未|不)(?:显示|出现|加载)/;
 const ONE_ENVIRONMENT_ONLY =

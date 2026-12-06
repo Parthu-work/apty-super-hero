@@ -205,7 +205,7 @@ proven. Read it end to end before you change anything.
 ### 1.7 UI, copy and accessibility
 
 - Every user-visible string goes in `packages/ui/src/i18n/locales/en.json`
-  **and** `zh.json`, and `audit:i18n` passes.
+  (English only, owner U-5), and `audit:i18n` passes.
 - Use the existing design tokens only (`audit:design-tokens`) and the
   existing components:
   - `GateRow`, `CheckResultCard`, `VerdictFooter`;
@@ -590,7 +590,7 @@ Condition IDs (W5-xx, F4-xx and so on) refer to
 
 - `packages/browser-runtime/src/apty/diagnosis/widget-not-visible.ts`
   (WNV-07 and its tests), `types.ts` (new reasons), and
-  `packages/ui/src/i18n/locales/{en,zh}.json`.
+  `packages/ui/src/i18n/locales/en.json`.
 - New: `docs/development/coverage-manifest.json`,
   `tooling/scripts/check-apty-coverage.mjs` (and its `.test.mjs`), and an
   `audit:apty-coverage` script in `package.json`.
@@ -1197,7 +1197,7 @@ runs.
 - Extend `content-not-visible.ts` and `element-not-found.ts`.
 - `types.ts` gets new `RuleId`, `GateId` and `GateReason` values.
 - `check-cards.ts` (card links where a KB card exists).
-- i18n en and zh.
+- i18n: English (owner U-5).
 
 Each new rule cites its apty-dap line and records `verifiedOn`.
 
@@ -1417,7 +1417,7 @@ only as "candidate", with the citation.
 
 - Per rule: one synthetic fixture where the rule fires and one where it
   does not.
-- Per group: an evidence and fix copy test (en and zh keys present).
+- Per group: an evidence and fix copy test (English keys present).
 - A coverage-manifest entry per rule.
 
 ### WP9: New 4.x check groups
@@ -1940,7 +1940,7 @@ Do each item and record its evidence:
      (`model.requests.length` unchanged).
 5. **Request and tool budgets.** `tooling/e2e/request-budgets.json` and
    `tool-budget.e2e.test.mjs` stay green; `audit:tools` passes.
-6. **i18n and accessibility.** en and zh for every string; the axe suites
+6. **i18n and accessibility.** English for every string (owner U-5); the axe suites
    light and dark; keyboard paths through the intake, the checklist and
    the result.
 7. **Code quality.**

@@ -162,7 +162,7 @@ export class ConversationStorage {
   private generateTitle(messages: UIMessage[]): string {
     const firstUserMessage = messages.find((msg) => msg.role === "user");
     if (!firstUserMessage) {
-      return "新对话";
+      return "New chat";
     }
 
     const textPart = firstUserMessage.parts.find(
@@ -173,7 +173,7 @@ export class ConversationStorage {
       return text.length > 30 ? `${text.slice(0, 30)}...` : text;
     }
 
-    return "新对话";
+    return "New chat";
   }
 
   /**

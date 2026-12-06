@@ -57,7 +57,7 @@ cannot see your terminal can judge it.
   Load or content-check change). The pre-push hook runs the full
   preflight. Delete `apps/browser-extension/dist-e2e` to force an E2E
   rebuild.
-- Shared files (`types.ts`, `en.json`/`zh.json`, `coverage-manifest.json`,
+- Shared files (`types.ts`, `en.json`, `coverage-manifest.json`,
   `managed-schema.json`): add entries; do not reorder or rewrite existing
   ones. `managed-schema.json` only uses Chrome policy-schema keywords
   (guard test `src/lib/managed-schema.test.ts`).

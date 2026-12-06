@@ -27,7 +27,6 @@ import { ScreenshotPolicyControl } from "./screenshot-policy-control";
 export interface DataHandlingCardProps {
   settings: AppSettings;
   onChange: (patch: Partial<AppSettings>) => void;
-  language?: string;
   /** Redacts the Preview sample in a given mode (supplied by the host app). */
   redactionPreview?: (text: string, mode: RedactionModeSetting) => string;
   /** The last requests sent to the AI provider, when the host app can read them. */
@@ -46,7 +45,6 @@ function parseDenyList(text: string): string[] {
 export function DataHandlingCard({
   settings,
   onChange,
-  language,
   redactionPreview,
   recentRequests,
   redactionFloor,
@@ -90,7 +88,6 @@ export function DataHandlingCard({
           mode={settings.redactionMode ?? "strict"}
           onChange={(redactionMode) => onChange({ redactionMode })}
           preview={redactionPreview}
-          language={language}
           floor={redactionFloor}
         />
         <ScreenshotPolicyControl

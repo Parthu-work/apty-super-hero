@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import type { ChangeEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LANGUAGES, languageName } from "../../i18n";
 import { useTranslation } from "../../i18n/context";
 import type { I18nContextValue, TranslationKey } from "../../i18n/types";
 import { downloadText, timestampedFilename } from "../../lib/download";
@@ -1066,37 +1067,34 @@ export function SettingsPage({
           {/* General Tab */}
           <TabsContent value="general" className="mt-0 space-y-4">
             <div className="grid gap-4">
-              {/* Language Selection */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Globe className="h-5 w-5" />
-                    {t("settings.language")}
-                  </CardTitle>
-                  <CardDescription>
-                    {t("settings.languageHint")}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-2 gap-3">
-                    {(["en", "zh"] as const).map((lang) => (
-                      <Button
-                        key={lang}
-                        variant={language === lang ? "default" : "outline"}
-                        onClick={() => changeLanguage(lang)}
-                        className="h-auto p-4 flex flex-col items-center gap-2"
-                      >
-                        <span className="text-title">
-                          {lang === "en" ? "🇺🇸" : "🇨🇳"}
-                        </span>
-                        <span className="font-medium">
-                          {t(`language.${lang}`)}
-                        </span>
-                      </Button>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
+              {LANGUAGES.length > 1 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Globe className="h-5 w-5" />
+                      {t("settings.language")}
+                    </CardTitle>
+                    <CardDescription>
+                      {t("settings.languageHint")}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-2 gap-3">
+                      {LANGUAGES.map((lang) => (
+                        <Button
+                          key={lang}
+                          variant={language === lang ? "default" : "outline"}
+                          onClick={() => changeLanguage(lang)}
+                          lang={lang}
+                          className="h-auto p-4 font-medium"
+                        >
+                          {languageName(lang)}
+                        </Button>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
 
               {/* Theme Selection */}
               <Card>
@@ -1156,7 +1154,6 @@ export function SettingsPage({
 
             <DataHandlingCard
               settings={settings}
-              language={language}
               onChange={saveGeneralSetting}
               redactionPreview={redactionPreview}
               recentRequests={recentRequests}
@@ -1165,7 +1162,6 @@ export function SettingsPage({
 
             <TroubleshootingCard
               settings={settings}
-              language={language}
               onChange={saveGeneralSetting}
             />
 

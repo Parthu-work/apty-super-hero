@@ -97,7 +97,7 @@ describe("ConversationStorage", () => {
 
       const title = (storage as any).generateTitle(messages);
 
-      expect(title).toBe("新对话");
+      expect(title).toBe("New chat");
     });
 
     it("should return default title when user message has no text", () => {
@@ -112,7 +112,7 @@ describe("ConversationStorage", () => {
 
       const title = (storage as any).generateTitle(messages);
 
-      expect(title).toBe("新对话");
+      expect(title).toBe("New chat");
     });
   });
 

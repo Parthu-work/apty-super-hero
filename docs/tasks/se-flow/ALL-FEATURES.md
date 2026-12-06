@@ -63,7 +63,7 @@ Symptoms: S-TOOLTIP, S-LAUNCHER, S-VALIDATION. Files: `tooltip.json`, `launcher.
 3. Check groups on the shared group shape (`check-group.ts`):
    * 5.x: `tooltip-5x.ts` (TP5), `launcher-5x.ts` (LN5), `validation-5x.ts` (VD5).
    * 4.x: `tooltip-4x.ts` (TP4), `launcher-4x.ts` (LN4), `validation-4x.ts` (VD4).
-   * Each needs a `FAMILY_LAYER` entry, en and zh copy, and card links where a KB card exists.
+   * Each needs a `FAMILY_LAYER` entry, English copy, and card links where a KB card exists.
    * Reuse the existing code: Audience and Rules (WP5 engine, both segment evaluators), Element (selector probe, screen-token decision, 4.x frames F4-29 and R4-01/02, D6.3 CSS as candidate), and Launch (the start-step code for a launcher's workflow target).
    * Validators: read statically, never run. Required and length are decided. Regex is decided only in the regex worker. A custom validator is "?" unless constant (A-3). A syntax error that freezes validation is a decided cause (D-12, acorn parse).
    * The disable-group rule (blocked while any validation on it is invalid, including empty at mount) is a decided row when the inputs are on the page.
@@ -101,7 +101,7 @@ Symptoms: S-ANNOUNCE, S-CHECKLIST, S-KC, S-LOCALE, S-ONBOARD (4.x), S-LINK, S-SA
 1. Security review of all Phase 2 and 3 code (WP14 again): every new page reader and fetch path goes through the one gate and the limits. Nothing new is stored. The redaction test covers the new evidence fields. Run knip and delete what nothing reaches.
 2. Full matrix: every symptom × version in one E2E run, plus the request budget per symptom (record files and bytes per case, against §3.2).
 3. Performance: time to first row and to the result, per symptom, on the fake hosts. Record budgets and assert them loosely in E2E (no flaky timing).
-4. UI and accessibility (§8 of the master prompt): keyboard-only use of the intake, checklist, result and Ask AI anyway; screen-reader labels; zh copy for every new key; long-name and RTL-safe layout. Run the existing UI tests plus axe on the side panel.
+4. UI and accessibility (§8 of the master prompt): keyboard-only use of the intake, checklist, result and Ask AI anyway; screen-reader labels; English copy only (owner U-5); long-name and RTL-safe layout. Run the existing UI tests plus axe on the side panel.
 5. Live checks the owner runs (scripts only, never in CI, never stored):
    * `smoke-real-tenant.mjs` for every content kind on the KB tenant;
    * the 4.x smoke mode once a 4.x tenant is given;

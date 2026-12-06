@@ -508,7 +508,7 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
 
 type Translate = ReturnType<typeof useTranslation>["t"];
 
-/** `t` that names a language by its code in the reader's language ("法语", not "French"). */
+/** `t` that names a language by its code, in the reader's language. */
 function useCheckText(): Translate {
   const { t, language } = useTranslation();
   return (key, rawParams) => {

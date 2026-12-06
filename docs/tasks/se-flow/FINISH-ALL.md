@@ -143,7 +143,7 @@ at most once per case, never written).
 2. **Schema mirrors** for the Phase 3 files, both versions: the fields the
    player's schemas reject on, so a silent drop becomes a cause.
 3. **Check groups,** one commit each, on the shared group shape. Each needs
-   a `FAMILY_LAYER` entry, en and zh copy, and card links where a KB card
+   a `FAMILY_LAYER` entry, English copy, and card links where a KB card
    exists.
    - **5.x:** `announcement-5x.ts` (AN5), `checklist-5x.ts` (CL5),
      `kc-5x.ts` (KC5), `locale-5x.ts` (LO5), `popup` rows, and the
@@ -221,7 +221,7 @@ at most once per case, never written).
      ticking", "wrong language", "the link does nothing");
    - item resolution by name or ID for each kind, with A-10 for items;
    - the item kind in the Ask Dapty question;
-   - en and zh titles.
+   - English titles.
 5. **E2E matrix:** `se-flow-phase3-5x` and `se-flow-phase3-4x`. Give each
    symptom × version a case, plus one per decided cause family, the union,
    A-10 for an item, IDs given vs found, a bare how-to, and Re-check flipping
@@ -257,7 +257,8 @@ at most once per case, never written).
    - keyboard-only use of the intake, checklist, result, KB cards and Ask AI
      anyway;
    - screen-reader labels;
-   - zh copy for every key (add a test that every en key has a zh key);
+   - English copy only (owner U-5); `locales.test.ts` holds any added
+     locale file to `en.json`;
    - layout safe with long names;
    - axe on the side panel for each card type.
 5. **Owner items to settle and record:**

@@ -2763,6 +2763,18 @@ assertion change the items need is approved; each is recorded in §6.
 | Branch | | `phase1-4x` for all work; no PR |
 | Ask AI anyway | Tools | Text only (D-ASKAI-TOOLS) |
 
+**C13 (U-5) as done, 2026-12-06.** The zh copy requirement is removed from
+the live prompts: `FINISH-ALL.md` (Phase 3 step 3 and step 4 titles,
+Phase 4 step 4), `ALL-FEATURES.md` (items 3 and 4),
+`IMPLEMENTATION-PROMPT.md` (§1.7 and four checklist lines),
+`PHASE-1-COMPLETION.md` (shared files) and `audit:i18n`'s messages.
+`STATUS.md` and `docs/release/` required none (STATUS row W9 is a merged
+item's history). Completed task records (`docs/tasks/kb-rag`, `prod`,
+`llm`, `widget-network.md`) and review logs keep their wording as history.
+"English only" is the Agent's own UI: the matchers that understand a
+question typed in Chinese (router, Ask Dapty route, KB intent, tool
+relevance) are behaviour, not copy, and stay.
+
 ## 5. Facts found changed
 
 - D-01 / SCR-13/4x: **closed** (FINISH-ALL Step 0, §3). A CSP block, an
@@ -2931,6 +2943,11 @@ assertion change the items need is approved; each is recorded in §6.
 | `browser-runtime` `apty/probes/no-page-code.test.ts`, `apty/case-run/case-intake.test.ts` ((new cases)) | **Added (owner A2):** the in-page reader never writes the key (mutation-proven); top frame, isolated world; the same key in both 4.x modes |
 | `tooling/e2e/se-flow-kit.mjs` B7 measure (the submit button's `disabled`) | **Harness, same limit (owner B7 hardening, CONTINUE step 4):** "enabled" is now the first time the card's form is not `aria-busy`, so typing is left out; the 500 ms limit and every case using it are unchanged. 1 s hold fails (1002 ms) |
 | `extension` `intake-display.test.tsx`, `ui` `intake-card.test.tsx` ((new)) | **Added (owner B7):** Run checks can be pressed while the turn that showed the card is still saving; a press then is held and sent once at idle or error; the form is busy only with the chat |
+| `ui` `i18n/locales.test.ts` ("same keys in English and Chinese", "same {placeholders} in both languages") | **Replaced (owner C13 / U-5, approved):** a framework test: the languages offered are exactly the files in `locales/` (fails on the old module, which had no list), every file has en.json's keys as non-empty strings with English's placeholders, unknown names are no language, and the shipped set is `en.json` only. A dropped-in `fr.json` became a language with no code change (temporary; only the English-only case failed) |
+| `extension` `check-result-card.zh.test.tsx` (2 tests); `check-result-card.test.tsx` (6 "…in Chinese"); `preflight-panel.test.tsx`, `dapty-check-card.test.tsx`, `dom-health-page.test.tsx` (1 each) | **Removed (owner C13 / U-5, approved):** zh copy no longer exists. The English cases of the same cards are unchanged |
+| `extension` `automation-mode-toolbar.test.tsx` ("names the submit button in the UI language", zh 发送/停止) | **Migrated (owner C13):** the same path through `I18nProvider` with the stored language `en` (Send / Stop) |
+| `extension` `investigation-prompts.test.ts` ("routes each preset the same in English and Chinese") | **Narrowed (owner C13):** the widget preset's English text routes to `widget-not-visible`; the language comparison has no second language |
+| `browser-runtime` `conversation-storage.test.ts` (default title "新对话", 2 tests) | **Migrated (owner C13):** "New chat", the menu's own wording; fails on the old source |
 
 ## 7. Partial, and why
 
