@@ -6,38 +6,37 @@ and `CONTINUE.md` §3 (rules). Open other docs by section only; never read
 
 ## Head
 
-`phase1-4x` after the C14 push. Done: C11-1, C9-1, A2, B7 hardening
-(`cf318a3e`), C12 removals (`a2bd350c`), C13 (`a8fada55`), C14 walk and
-fixes (`eda2d023`, `c0ca8290`, `ba3b04f7`, `eca9e1cd`, then the harness).
+`phase1-4x` after C15 push 1: the B7 follow-up (`ea407322`), F1 Client
+card hidden with the record off (`7358a87e`), the owner's 2026-12-06
+answers in review §4. Earlier: C11-1, C9-1, A2, B7, C12, C13, C14.
 
 ## Exact next step
 
-Step 8, C15 (U-7) parity. The C14 walk left these for C15 (review doc
-"C14 (U-6)", "result is wrong for the version"):
-- 5.x S-ONBOARD runs a case (issues): make it notInVersion;
-- 4.x S-REMIND gives candidates: make it notInVersion;
-- 4.x S-SAVE gives candidates: add the S-SAVE rows (bbb4cbc, phase 3 manifest, E2E);
-- Get evidence on a 5.x page heads "A 4.x tenant's files can still be read"
-  (`checkPack.getFiles`).
-Then the "5.x only" texts, version display, the parity table, and E2E per
-symptom × version. Walk harness: `walkCase` / `walkWidget` in
-`tooling/e2e/se-flow-kit.mjs`; `SE_FLOW_WALK=<file>` records rows; a
-Phase 3 file needs `--test-timeout=1800000`.
+C15 push 2, the version names (owner C15 step 4, review §4):
+- 4.x "onboarding" ≡ 5.x "checklists", cited: 4.x `onboarding.json`
+  (apty-assist `player3.0/src/shared/helpers/cdn-helpers.ts:13`),
+  `OnBoardingTask` (`common-models.types.ts:219-229`), progress kept as
+  `checklists`/`checklistsProgress` (`user-identification.effects.ts:236-270`);
+  5.x `checklist.json` (apty-dap `cdn-api/.../application-environment-files.ts:197`),
+  `checklist.schemas.ts:20-48`, `checklist-user-preference.service.ts:50-56`.
+  The earlier "4.x has checklists" was this onboarding feature.
+- 5.x S-ONBOARD → the S-CHECKLIST checks, "In Apty 5.x this is called
+  checklists"; 4.x S-CHECKLIST → the S-ONBOARD checks. Version shown.
+  Fail-then-pass for 5.x S-ONBOARD's definite ✗; E2E for "checklist" and
+  "onboarding" wording on both versions.
+- 4.x S-REMIND: no reminder/nudge/snooze in `player3.0/src` @bbb4cbc5 →
+  `notInVersion`, closest NOT VERIFIED (recurring announcements,
+  `announcements.effects.ts:295-312`); no checks, no model call; E2E.
+Push 3: 4.x edge-case E2E (empty, huge, no matching environment) in
+`se-flow-phase3-4x`; "5.x only" texts; `checkPack.getFiles` on 5.x pages;
+4.x S-SAVE rows. Push 4: the parity table (with the name mappings) and
+parity E2E. Then D.
 
 ## Open owner items (CONTINUE.md §6)
 
-1–5. ~~C9-1, C11-1, A2, B7, C12 removals~~ done.
-   C12 owner question (F1 Client record UI, F2 Get evidence, F3 HAR
-   check page) asked in the C12 REPORT; keep that UI until answered.
-6. ~~C13 (U-5) English only~~ done (`a8fada55`).
-7. ~~C14 (U-6) flow walk~~ done: 42/42 rows ✓, 4 fixes, edge cases.
-8. C15 (U-7) parity, S-SAVE on 4.x, `notInVersion`. Verified read-only:
-   4.x has NO reminders (no "remind" in apty-assist @bbb4cbc5); 5.x player
-   has NO onboarding (none in app-player, tool-items-components,
-   contracts/dap @3f3adba8); 4.x HAS checklists
-   (`player3.0/src/shared/types/common-models.types.ts:310-319`
-   `ToolsCompletion.Checklists`, `user-identification.effects.ts:236`),
-   so no `notInVersion` for 4.x checklists.
+1–7. ~~C9-1, C11-1, A2, B7, C12, C13, C14~~ done and verified. C12
+   F1/F2/F3: KEEP (review §4); F1's hide done.
+8. C15 (U-7): in progress (push 1 done).
 9. D: full E2E with budgets, preflight, coverage audit, §9, hand-test.
 
 ## Doc sections

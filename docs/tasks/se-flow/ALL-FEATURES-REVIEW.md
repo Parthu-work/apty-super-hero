@@ -2856,6 +2856,18 @@ assertion change the items need is approved; each is recorded in §6.
 | Branch | | `phase1-4x` for all work; no PR |
 | Ask AI anyway | Tools | Text only (D-ASKAI-TOOLS) |
 
+**2026-12-06, the owner's review of `b4d37499..54b90bfa`.** A2, C9-1,
+C11-1, B7, the C12 removals, C13 and C14 verified.
+
+| # | Question | Answer |
+|---|---|---|
+| F1 | The Apty Client record UI (C12) | KEEP. The Connections page's Client card is hidden while `aptyClientRecord` is off, since its link goes to an Options section that is not rendered. **As done:** the card and Options read one policy view (`hooks/use-apty-policy.ts`); while it is off or not yet read, Open all connection settings goes to the Studio section |
+| F2 | Get evidence (C12) | KEEP: the fallback when the Agent's own read fails, and the 4.x host is NOT VERIFIED (A1) |
+| F3 | The HAR check page (C12) | KEEP |
+| B7 follow-up | An older intake card mounted again during a later busy turn | Held only while this tool's message is the last assistant message and the chat is busy; otherwise disabled while busy. **As done:** "the last message is this card's assistant message", since every later turn adds its user message before going busy (`use-chat.ts` `runSendMessage`, `continueConversation`) and regenerate removes the card's message first; "last assistant message" alone would still read the moment after a press, before the next answer, as the card's own turn |
+| C14 gap | The empty, huge and no-matching-environment cases | Add the 4.x cases (another content host and paths) in C15's E2E |
+| C15 step 4 | Version-only features | 4.x "onboarding" and 5.x "checklists": cite whether they are one feature before any `notInVersion`; if they are, say "In Apty <version> this is called <name>" and run that version's checks; if not citable, `notInVersion` naming the closest feature as NOT VERIFIED, never a definite ✗. The same for 4.x S-REMIND. Name mappings go in the parity table |
+
 **C13 (U-5) as done, 2026-12-06.** The zh copy requirement is removed from
 the live prompts: `FINISH-ALL.md` (Phase 3 step 3 and step 4 titles,
 Phase 4 step 4), `ALL-FEATURES.md` (items 3 and 4),
@@ -3044,6 +3056,9 @@ relevance) are behaviour, not copy, and stay.
 | `tooling/e2e/se-flow-kit.mjs` `assertChecklistAfterReload` | **Harness, option added (owner C14):** `ruleRows: false` skips "the case kept rule rows" for the widget check, which is not a case; every existing call keeps the default (true) and its assertions |
 | `tooling/e2e/se-flow-kit.mjs` `runCase` | **Harness, option added (owner C14):** `beforeSend(panel)` runs after the panel opens; no existing case passes it |
 | `tooling/e2e` six `se-flow-*` files, `widget-not-visible.test.ts` ("names missing data…") and four other pack tests, `case-checklist.test.tsx`, `support-copy.test.ts`, `case-replay.test.ts`, `apty-files.test.ts` | **Added (owner C14):** the walk describes, the edge cases, and one fail-then-pass case per fix. In `widget-not-visible.test.ts` one assertion is added to an existing case (an own-read failure's next check); no existing assertion changed |
+| `extension` `intake-display.test.tsx` (fixture) | **Fixture only (owner B7 follow-up, 2026-12-06):** the chat context now carries `messages` with the card's tool call last, and "a later turn runs" adds that turn's user message before going busy, as `use-chat.ts` does; every assertion is unchanged. New case: an older card mounted during a later busy turn is disabled and holds no press (fails on the old source) |
+| `extension` `connections-page.test.tsx` ((new cases)) | **Added (owner F1):** with the Client record off or not yet read, no Client card and Open all goes to `apty-studio`; with it optional, the card and `apty-client`. Existing cases run with it optional (mocked hook); no assertion changed. Fails on the old page |
+| `tooling/e2e/a11y-suite.mjs` options ((new case)) | **Added (owner F1):** with the policy cleared, Options has no `#apty-client`, the Connections page has no Apty Client region and no serious axe violation, and Open all opens `?tab=connection#apty-studio`; the policy is restored after. Failed on the old build (the card was there); 4/4 per theme after |
 
 ## 7. Partial, and why
 
