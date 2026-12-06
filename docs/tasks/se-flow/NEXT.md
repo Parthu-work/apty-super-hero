@@ -6,19 +6,23 @@ and `CONTINUE.md` §3 (rules). Open other docs by section only; never read
 
 ## Head
 
-`phase1-4x` after `a8fada55` (C13). Done this session: C11-1, C9-1, A2,
-B7 hardening (`cf318a3e`), C12 removals (`a2bd350c`), C13 (`a8fada55`).
+`phase1-4x` after the C14 push. Done: C11-1, C9-1, A2, B7 hardening
+(`cf318a3e`), C12 removals (`a2bd350c`), C13 (`a8fada55`), C14 walk and
+fixes (`eda2d023`, `c0ca8290`, `ba3b04f7`, `eca9e1cd`, then the harness).
 
 ## Exact next step
 
-Step 7, C14 (U-6) flow walk: every symptom in
-`packages/agent-core/src/apty/coverage/symptoms.ts` on 4.x and 5.x
-through message, intake (automatic IDs), persistent checklist, result,
-Ask Dapty in parallel, Ask AI anyway, Re-check, reopen, Copy for
-support. Table in the review doc; each bug fail-then-pass, one commit
-each. Edge cases: empty/huge files, missing application/environment,
-A-10, all three IDs, unpublished item, no regex worker, Ask Dapty
-timeout + Retry, abort, 320 px panel, keyboard only.
+Step 8, C15 (U-7) parity. The C14 walk left these for C15 (review doc
+"C14 (U-6)", "result is wrong for the version"):
+- 5.x S-ONBOARD runs a case (issues): make it notInVersion;
+- 4.x S-REMIND gives candidates: make it notInVersion;
+- 4.x S-SAVE gives candidates: add the S-SAVE rows (bbb4cbc, phase 3 manifest, E2E);
+- Get evidence on a 5.x page heads "A 4.x tenant's files can still be read"
+  (`checkPack.getFiles`).
+Then the "5.x only" texts, version display, the parity table, and E2E per
+symptom × version. Walk harness: `walkCase` / `walkWidget` in
+`tooling/e2e/se-flow-kit.mjs`; `SE_FLOW_WALK=<file>` records rows; a
+Phase 3 file needs `--test-timeout=1800000`.
 
 ## Open owner items (CONTINUE.md §6)
 
@@ -26,7 +30,7 @@ timeout + Retry, abort, 320 px panel, keyboard only.
    C12 owner question (F1 Client record UI, F2 Get evidence, F3 HAR
    check page) asked in the C12 REPORT; keep that UI until answered.
 6. ~~C13 (U-5) English only~~ done (`a8fada55`).
-7. C14 (U-6) flow walk, symptom × version × step.
+7. ~~C14 (U-6) flow walk~~ done: 42/42 rows ✓, 4 fixes, edge cases.
 8. C15 (U-7) parity, S-SAVE on 4.x, `notInVersion`. Verified read-only:
    4.x has NO reminders (no "remind" in apty-assist @bbb4cbc5); 5.x player
    has NO onboarding (none in app-player, tool-items-components,
@@ -38,7 +42,8 @@ timeout + Retry, abort, 320 px panel, keyboard only.
 
 ## Doc sections
 
-- `ALL-FEATURES-REVIEW.md` "B7 hardening", "C12 (U-4) inventory", §4, §6.
+- `ALL-FEATURES-REVIEW.md` "B7 hardening", "C12 (U-4) inventory",
+  "C14 (U-6)", §4, §6.
 
 ## Facts to keep (CONTINUE.md §4)
 

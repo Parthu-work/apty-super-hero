@@ -2540,6 +2540,99 @@ entrypoint; the N items are props never passed or exports never used.
 
 **Found in passing:** with the Client record off, the Connections page still shows the Client card, and its "Open" link goes to an options section that is not rendered.
 
+### C14 (U-6): the flow walk, every symptom on both versions (CONTINUE step 7, 2026-12-06)
+
+**How.** `se-flow-kit.mjs` `walkCase` runs one case through each step the
+SE takes, recording each step as ✓ (with a note) or what went wrong:
+- the message;
+- the intake (Run checks within 500 ms, owner B7);
+- the kept checklist (owner U-1);
+- one result;
+- the Ask Dapty row (asked beside the checks);
+- Copy for support (the ⋯ menu's Copy answer: the `Case: <status> · Apty <version>` line with the case's version, and no URL other than `kb://`, no UUID and no user ID, WP10 item 5);
+- Ask AI anyway, which must be offered exactly when the status is clear or no data, and then answer;
+- Re-check, a fresh read with no second intake;
+- reopen after a panel reload (owner U-1 and C9-1: the same summary and rows, generic labels, none of the content's names stored).
+
+S-WIDGET has no case (`CASE_SYMPTOMS`, agent-core `symptoms.ts:128-133`), so `walkWidget` checks the widget card itself: no Ask Dapty, no Ask AI anyway, and no Re-check button, while asking again gives a fresh card. Its kept checklist is the context row only, and the checks it ran are in the card's details.
+
+The walk describes are in `se-flow-5x`, `se-flow-4x`, `se-flow-phase2-5x`, `se-flow-phase2-4x`, `se-flow-phase3-5x` and `se-flow-phase3-4x` (`--test-name-pattern="owner C14"`, `--test-timeout=1800000` for a Phase 3 file). With `SE_FLOW_WALK=<file>`, each walk appends its row.
+
+**What the cells mean.** "Ask Dapty gave up": the E2E ai-service always gives up, so Ask AI anyway is offered whenever the checks found nothing. "IDs asked": the intake card showed.
+
+| Symptom | Ver | Message | Intake | Checklist (rows kept) | Result | Ask Dapty | Copy (status) | Ask AI anyway | Re-check | Reopen |
+|---|---|---|---|---|---|---|---|---|---|---|
+| S-WIDGET | 5.x | ✓ | ✓ none | ✓ 1 | ✓ | ✓ n/a (no case) | ✓ card | ✓ not offered | ✓ asked again | ✓ |
+| S-WIDGET | 4.x | ✓ | ✓ none | ✓ 1 | ✓ | ✓ n/a (no case) | ✓ card | ✓ not offered | ✓ asked again | ✓ |
+| S-LIST | 5.x | ✓ | ✓ none | ✓ 36 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-LIST | 4.x | ✓ | ✓ none | ✓ 42 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-AUTO | 5.x | ✓ | ✓ IDs asked | ✓ 37 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-AUTO | 4.x | ✓ | ✓ IDs asked | ✓ 32 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-LAUNCH | 5.x | ✓ | ✓ none | ✓ 44 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-LAUNCH | 4.x | ✓ | ✓ none | ✓ 46 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-STEP | 5.x | ✓ | ✓ none | ✓ 26 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-STEP | 4.x | ✓ | ✓ none | ✓ 36 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-TOOLTIP | 5.x | ✓ | ✓ none | ✓ 28 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-TOOLTIP | 4.x | ✓ | ✓ none | ✓ 31 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-LAUNCHER | 5.x | ✓ | ✓ none | ✓ 31 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-LAUNCHER | 4.x | ✓ | ✓ none | ✓ 35 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-VALIDATION | 5.x | ✓ | ✓ none | ✓ 33 | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
+| S-VALIDATION | 4.x | ✓ | ✓ none | ✓ 35 | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
+| S-ANNOUNCE | 5.x | ✓ | ✓ IDs asked | ✓ 30 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-ANNOUNCE | 4.x | ✓ | ✓ IDs asked | ✓ 38 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-CHECKLIST | 5.x | ✓ | ✓ IDs asked | ✓ 32 | ✓ | ✓ gave up | ✓ clear | ✓ answered | ✓ | ✓ |
+| S-CHECKLIST | 4.x | ✓ | ✓ IDs asked | ✓ 27 | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
+| S-KC | 5.x | ✓ | ✓ none | ✓ 33 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-KC | 4.x | ✓ | ✓ none | ✓ 39 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-LOCALE | 5.x | ✓ | ✓ none | ✓ 33 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-LOCALE | 4.x | ✓ | ✓ none | ✓ 30 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-ONBOARD | 5.x | ✓ | ✓ IDs asked | ✓ 22 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-ONBOARD | 4.x | ✓ | ✓ IDs asked | ✓ 34 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-DAPTY | 5.x | ✓ | ✓ none | ✓ 11 | ✓ | ✓ gave up | ✓ no_data | ✓ answered | ✓ | ✓ |
+| S-DAPTY | 4.x | ✓ | ✓ none | ✓ 18 | ✓ | ✓ gave up | ✓ clear | ✓ answered | ✓ | ✓ |
+| S-LOGS | 5.x | ✓ | ✓ none | ✓ 11 | ✓ | ✓ gave up | ✓ no_data | ✓ answered | ✓ | ✓ |
+| S-LOGS | 4.x | ✓ | ✓ none | ✓ 21 | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
+| S-PAGE | 5.x | ✓ | ✓ none | ✓ 15 | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
+| S-PAGE | 4.x | ✓ | ✓ none | ✓ 15 | ✓ | ✓ gave up | ✓ clear | ✓ answered | ✓ | ✓ |
+| S-SCRIPT | 5.x | ✓ | ✓ none | ✓ 11 | ✓ | ✓ gave up | ✓ no_data | ✓ answered | ✓ | ✓ |
+| S-SCRIPT | 4.x | ✓ | ✓ none | ✓ 22 | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
+| S-SAVE | 5.x | ✓ | ✓ IDs asked | ✓ 30 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-SAVE | 4.x | ✓ | ✓ IDs asked | ✓ 27 | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
+| S-REMIND | 5.x | ✓ | ✓ IDs asked | ✓ 30 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-REMIND | 4.x | ✓ | ✓ IDs asked | ✓ 27 | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
+| S-LINK | 5.x | ✓ | ✓ none | ✓ 29 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-LINK | 4.x | ✓ | ✓ none | ✓ 33 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+
+**Bugs the walk found, each fixed fail-then-pass in its own commit:**
+- the kept checklist and the copy said "Checked 1 areas" (`eda2d023`);
+- a file the Agent could not read showed the replay's failure code: "The request for announcement.json failed (too_large: …)" (`c0ca8290`);
+- a page no environment's URL matches said only "Apty's published files could not be read for this page", where WNV-02 names the cause (`ba3b04f7`);
+- with no Client asked, the next check read "Fix the connection to the Apty Client first", in all five packs (`eca9e1cd`).
+
+**Every walk passes, but the result is wrong for the version (C15).** These walk clean because the flow works; C15 fixes the answers:
+- **5.x S-ONBOARD** runs a case and reports issues, though the 5.x player has no onboarding: notInVersion.
+- **4.x S-REMIND** gives candidates, though 4.x has no reminders: notInVersion.
+- **4.x S-SAVE** gives candidates: the 4.x S-SAVE rows.
+- **Get evidence** on a 5.x page heads "A 4.x tenant's files can still be read" (`checkPack.getFiles`).
+
+**The other checks CONTINUE step 7 lists:**
+
+| Check | Where | Result |
+|---|---|---|
+| Empty file | `se-flow-phase3-5x` "an empty announcement.json…" | ✓ no data, "The body is not JSON.", no model request |
+| Huge file (over 5,000,000 bytes) | `se-flow-phase3-5x` "…over the 5 MB limit…"; unit `case-replay.test.ts` | ✓ not read, "The file is over 5000000 bytes, the limit for one file" |
+| Page matching no application or environment | `se-flow-phase3-5x` "a page no environment's URL matches…"; unit `apty-files.test.ts` | ✓ after `ba3b04f7` and `eca9e1cd` (before: generic text and the Client next check) |
+| A-10 | `se-flow-phase3-5x` / `-4x` "A-10: …", `se-flow-5x` A-10, A-10b | ✓ (existing) |
+| All three IDs given | `se-flow-phase3-5x` "IDs given…", `se-flow-5x` | ✓ (existing) |
+| Unpublished item | `se-flow-phase3-5x` CL5-W5-72; `replay-source` | ✓ (existing) |
+| No regex worker | `se-flow-phase2-5x` "with no regex worker…" (new E2E); unit `runner.test.ts:54` | ✓ the format row is "Not decided" and listed under Not checked, never VD5-V5-09 |
+| Ask Dapty timeout and Retry | `ask-dapty.e2e` (owner A4) | ✓ (existing) |
+| Abort | `se-flow-5x` "stops a read in flight at once" | ✓ (existing) |
+| 320 px panel | `se-flow-phase2-5x` "a 320 px panel…" (the whole walk at 320 px; nothing scrolls sideways); `panel-layout-suite` | ✓ |
+| Keyboard only | `se-flow-a11y-5x`, `keyboard.e2e` | ✓ (existing) |
+
+Runs (each file alone): Phase 1 walks 4/4 + 4/4; Phase 2 3/3 + 3/3; Phase 3 12/12 + 12/12; S-WIDGET 1/1 + 1/1; edge cases 2/2 (`phase2-5x`) and 3/3 (`phase3-5x`).
+
 ### Owner B8: the ST5 rows against the released player
 
 **Branches.** `rc-5.2.4` (`797f25945`) contains the pin `3f3adba` and
@@ -2948,6 +3041,9 @@ relevance) are behaviour, not copy, and stay.
 | `extension` `automation-mode-toolbar.test.tsx` ("names the submit button in the UI language", zh 发送/停止) | **Migrated (owner C13):** the same path through `I18nProvider` with the stored language `en` (Send / Stop) |
 | `extension` `investigation-prompts.test.ts` ("routes each preset the same in English and Chinese") | **Narrowed (owner C13):** the widget preset's English text routes to `widget-not-visible`; the language comparison has no second language |
 | `browser-runtime` `conversation-storage.test.ts` (default title "新对话", 2 tests) | **Migrated (owner C13):** "New chat", the menu's own wording; fails on the old source |
+| `tooling/e2e/se-flow-kit.mjs` `assertChecklistAfterReload` | **Harness, option added (owner C14):** `ruleRows: false` skips "the case kept rule rows" for the widget check, which is not a case; every existing call keeps the default (true) and its assertions |
+| `tooling/e2e/se-flow-kit.mjs` `runCase` | **Harness, option added (owner C14):** `beforeSend(panel)` runs after the panel opens; no existing case passes it |
+| `tooling/e2e` six `se-flow-*` files, `widget-not-visible.test.ts` ("names missing data…") and four other pack tests, `case-checklist.test.tsx`, `support-copy.test.ts`, `case-replay.test.ts`, `apty-files.test.ts` | **Added (owner C14):** the walk describes, the edge cases, and one fail-then-pass case per fix. In `widget-not-visible.test.ts` one assertion is added to an existing case (an own-read failure's next check); no existing assertion changed |
 
 ## 7. Partial, and why
 

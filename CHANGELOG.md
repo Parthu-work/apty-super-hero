@@ -6,6 +6,12 @@ full commit-level history.
 
 ## Unreleased
 
+- **Owner C14 (U-6, 2026-12-06): the flow walk, and four fixes it found**: every symptom on both versions walked through message, intake, kept checklist, result, Ask Dapty, Copy for support, Ask AI anyway, Re-check and reopen, all passing (`ALL-FEATURES-REVIEW.md` "C14 (U-6)"). Fixed:
+  - one checked area reads "Checked 1 area" (was "1 areas"), in the checklist and the copy;
+  - a file the Agent could not read says why in words, without the failure code ("too_large: …");
+  - a page that no environment's URL matches says so, as the widget check's WNV-02 does;
+  - when the Agent's own read of Apty's files fails, the next check is to fix that read, not "Fix the connection to the Apty Client".
+
 - **Owner C13 (U-5, 2026-12-06): the Agent's UI is English only**: `zh.json`, the Chinese copy in the Troubleshooting and Redaction settings, browser-language detection and the Settings language picker are removed (the picker returns by itself when a second locale file exists). A language is now one file in `packages/ui/src/i18n/locales/`, found at build time. The default chat title is "New chat" (was Chinese). A stored language other than English falls back to English. What the SE types is still understood in Chinese where it was before; Apty widgets' language checks (S-LOCALE) are unchanged.
 
 - **Owner C12 (U-4, 2026-12-06): UI nothing reaches is removed**: the Options "ElevenLabs Speech-to-Text" card (no host passed its adapter; voice input was removed earlier), the unused `@apty/ui` `FileExplorer` (the Options Skills tab keeps its own), `SettingsPage`'s ignored `initialSkill` prop, and 78 translation keys no code used. UI reached only by a fallback path (the Apty Client record, Get evidence, the HAR check page) is kept until the owner decides.
