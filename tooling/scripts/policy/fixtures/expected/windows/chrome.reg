@@ -3,7 +3,7 @@ Windows Registry Editor Version 5.00
 [-HKEY_LOCAL_MACHINE\Software\Policies\Google\Chrome\3rdparty\extensions\bpiondflhhdplemamgggcdajclmoeple\policy]
 
 [HKEY_LOCAL_MACHINE\Software\Policies\Google\Chrome\3rdparty\extensions\bpiondflhhdplemamgggcdajclmoeple\policy]
-"kbToModel"="approved"
+"aptyClientRecord"="optional"
 "redactionFloor"="strict"
 "allowMcpBridge"=dword:00000000
 "caseRetentionDays"=dword:0000003c

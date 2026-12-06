@@ -23,12 +23,12 @@ Preflight names the reason (fail closed).
 
 | Key | Type | Default | Effect |
 | --- | --- | --- | --- |
-| `kbToModel` | `"off"` or `"approved"` | `"off"` | Still a valid key (decision C11-1). `"approved"` would let Ask Dapty's text go to a destination the allow-lists permit, but no current path sends it: Ask AI anyway runs only when Ask Dapty gave no answer, and Ask Dapty's guidance never enters the chat model's transcript. So with either value no Ask Dapty or KB text reaches a model. |
 | `allowedProviders` | string array | any | Provider keys the user may use: `openai`, `anthropic`, `google`, `azure`, `openrouter`, `requesty`, `deepseek`, `groq`, `together`, `mistral`, `cohere`, `perplexity`, `fireworks`, `replicate`, `custom`. |
 | `allowedOrigins` | string array | any | Base URL origins, compared exactly on scheme, host and port: `https://` only, or `http://` for a loopback host (`localhost`, `127.x.x.x`, `[::1]`) for a local model. No path. |
 | `aptyContentOrigins` | string array | Apty's own content domains only | Apty content hosts the Agent may read published files from, besides `https://*.apty.ai` (5.x) and `https://*.apty.io` (4.x) on the default port. A self-hosted, on-premises or other content host the page names is read only when listed here; so is a loopback host. Same origin rules as `allowedOrigins`. A host that arrives any other way (the SE, a tool call, a pinned case, Re-check) meets the same rule, and reads from a listed host keep the same limits: GET only, no credentials or redirects, 10 s per body, 5 MB per file, 25 MB per case. |
 | `aptyClientRecord` | `"off"` or `"optional"` | `"off"` | `"off"`: the Agent never contacts the Apty Client extension and hides its ID settings; it reads Apty's published files itself. `"optional"`: the Client's record is read first, as before SE flow WP3 (needs the Client to allow-list the Agent). |
 | `aptyAskFirst` | boolean | the SE chooses (off) | Sets the SE's "Ask before reading Apty's files" setting and locks it (SE flow WP6, D-ASKFIRST). `true`: the intake card always shows the tenant, application and environment a check will use, the page's included, and no Apty content file is requested until the SE presses Run checks. |
+| `kbToModel` | removed (owner C11-1, 2026-12-06) | — | Ask Dapty's text is never sent to a model: it never enters the chat model's transcript, and Ask AI anyway's prompt never carries it. A policy that still sets the key, with any value, is invalid, with the reason `"kbToModel" was removed: Ask Dapty's text is never sent to a model`. |
 | `askDapty`, `askDaptyWhen` | removed (owner U-2, 2026-12-05) | — | Ask Dapty always asks Apty's built-in KB, fixed in the Agent's code (`BUILT_IN_ASK_DAPTY`: `https://api.app.apty.ai`, Apty's own KB tenant; none of its values is a secret), in parallel with the checks. A policy that still sets either key is invalid, with the reason `"askDapty" was removed: Ask Dapty always asks Apty's built-in KB`; under an invalid policy Ask Dapty, like every other call, is off. The values never come from a policy, the page, the chat or a model. |
 | `allowedModels` | string array | any | Model ids the user may use; also what Fetch models lists. |
 | `preset` | object: `aiProvider`, `aiHost`, `aiModel`, `aiToken`, `aiWorkspaceId` (strings) | none | Written into the user's settings and locked: Options shows them read-only with "Set by your organization". |
@@ -65,7 +65,6 @@ gateway) in `allowedOrigins`:
 
 ```json
 {
-  "kbToModel": "approved",
   "allowedProviders": ["azure"],
   "allowedOrigins": ["https://<apty-tenant>.openai.azure.com"],
   "redactionFloor": "strict",
@@ -90,7 +89,7 @@ Registry, per machine (`HKEY_LOCAL_MACHINE`) or per user
 - Edge: `Software\Policies\Microsoft\Edge\3rdparty\extensions\<extension-id>\policy`
 
 A string or a whole number is a value of that type under `policy`
-(`REG_SZ` for `kbToModel`, `REG_DWORD` for `caseRetentionDays` and for a
+(`REG_SZ` for `redactionFloor`, `REG_DWORD` for `caseRetentionDays` and for a
 boolean, 0 or 1). A list is a subkey with values named `1`, `2`, …; an
 object such as `preset` is a subkey with one value per field. Group Policy
 can deploy the same keys.
@@ -113,7 +112,6 @@ A JSON file in Chrome's managed policy directory, for example
   "3rdparty": {
     "extensions": {
       "<extension-id>": {
-        "kbToModel": "off",
         "redactionFloor": "strict",
         "allowedProviders": ["openai"],
         "allowedOrigins": ["https://api.openai.com"]
@@ -141,7 +139,6 @@ The config names the extension and holds the policy itself:
     "updateUrl": "https://clients2.google.com/service/update2/crx"
   },
   "policy": {
-    "kbToModel": "approved",
     "allowedProviders": ["azure"],
     "allowedOrigins": ["https://<apty-tenant>.openai.azure.com"]
   }
@@ -226,8 +223,6 @@ they ship that, the store-installed Agent cannot read Client or Studio data.
    - **Organization policy**: none, active, or invalid with the reason;
    - **AI destination**: the provider, origin and model in use, and whether
      the policy allows them;
-   - **Ask Dapty text to AI**: withheld, or allowed to a named destination
-     by `kbToModel` (which no current path uses; see the key table).
 3. Options → AI provider shows what the policy presets as read-only, and
    Data handling shows the redaction modes below the floor disabled.
 

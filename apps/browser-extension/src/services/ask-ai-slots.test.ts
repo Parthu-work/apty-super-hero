@@ -8,13 +8,6 @@ import { describe, expect, it, vi } from "vitest";
 import { AiDestinationRefusedError } from "./ai-provider";
 import { type AskAiSlotDeps, askAiSlots, throughFilters } from "./ask-ai-slots";
 
-const kbEgressAllowed = vi.hoisted(() => vi.fn());
-vi.mock("@apty/agent-core", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@apty/agent-core")>();
-  kbEgressAllowed.mockImplementation(actual.kbEgressAllowed);
-  return { ...actual, kbEgressAllowed };
-});
-
 const configured: AppSettings = {
   aiProvider: "anthropic",
   aiToken: "sk-ant",
@@ -131,11 +124,7 @@ describe("askAiSlots (WP12)", () => {
     );
   });
 
-  it("decides KB text per slot, from that slot's own destination", async () => {
-    kbEgressAllowed.mockImplementation((_policy, destination) => ({
-      allowed: destination.provider === "anthropic",
-      reason: "approved",
-    }));
+  it("gives no slot a KB-text flag: Ask Dapty's text never goes to a model (owner C11-1)", async () => {
     const { d } = deps({
       policy: async () =>
         ({
@@ -146,15 +135,8 @@ describe("askAiSlots (WP12)", () => {
         }) as unknown as OrgPolicyState,
     });
     const slots = await askAiSlots(d);
-    expect(slots.map((s) => [s.id, s.kbToModel])).toEqual([
-      ["A", false],
-      ["B", true],
-    ]);
-    const actual =
-      await vi.importActual<typeof import("@apty/agent-core")>(
-        "@apty/agent-core",
-      );
-    kbEgressAllowed.mockImplementation(actual.kbEgressAllowed);
+    expect(slots.map((s) => s.id)).toEqual(["A", "B"]);
+    for (const slot of slots) expect(slot).not.toHaveProperty("kbToModel");
   });
 });
 

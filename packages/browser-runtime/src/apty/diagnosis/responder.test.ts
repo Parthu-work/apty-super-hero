@@ -1307,10 +1307,8 @@ describe("the live checklist (SE flow WP7)", () => {
       });
       expect(settled.transcript).not.toContain("Open the tab");
       const { lastCaseOf } = await import("../case-run/case-answer.js");
-      expect(lastCaseOf("s-dapty")?.askDapty).toMatchObject({
-        kind: "kb_answer",
-        guidanceText: "Open the tab [1].",
-      });
+      // Owner C11-1: Ask Dapty's text is never kept for a model.
+      expect(lastCaseOf("s-dapty")?.askDapty).toEqual({ kind: "kb_answer" });
     });
 
     it("is not asked for a non-workflow symptom", async () => {

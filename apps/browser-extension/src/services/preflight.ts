@@ -10,7 +10,6 @@ import {
   type AppSettings,
   destinationAllowed,
   destinationOf,
-  type KbEgressDecision,
   type OrgPolicyState,
   policyOf,
   type ToolCallingSupport,
@@ -32,7 +31,6 @@ export interface PreflightCheck {
   id:
     | "org-policy"
     | "ai-destination"
-    | "kb-to-ai"
     | "ai-provider"
     | "apty-client"
     | "agent-id"
@@ -85,11 +83,6 @@ export interface PreflightDeps {
   ): Promise<"blocked" | "readable" | "unknown">;
   /** The organization policy (KB-RAG K22). */
   orgPolicy(): Promise<OrgPolicyState>;
-  /** Whether the policy lets Ask Dapty's text reach the destination (C11-1); no current path sends it. */
-  kbEgress(): Promise<{
-    decision: KbEgressDecision;
-    destination?: AiDestination;
-  }>;
 }
 
 function hostOf(url: string): string {
@@ -223,35 +216,6 @@ function aiDestinationCheck(
         : "preflight.checks.aiDestination.noPolicy",
       { destination: shown },
     ),
-  };
-}
-
-async function kbToAiCheck(
-  deps: PreflightDeps,
-  t: Translate,
-): Promise<PreflightCheck> {
-  const base = {
-    id: "kb-to-ai" as const,
-    label: t("preflight.checks.kbToAi.label"),
-    section: "data-handling",
-  };
-  const { decision, destination } = await deps.kbEgress().catch(() => ({
-    decision: { allowed: false, reason: "check-failed" as const },
-    destination: undefined,
-  }));
-  if (decision.allowed && destination) {
-    return {
-      ...base,
-      status: "pass",
-      detail: t("preflight.checks.kbToAi.allowed", {
-        destination: describeDestination(destination),
-      }),
-    };
-  }
-  return {
-    ...base,
-    status: "pass",
-    detail: t("preflight.checks.kbToAi.withheld"),
   };
 }
 
@@ -413,7 +377,6 @@ export async function runPreflight(
   const checks: PreflightCheck[] = [
     orgPolicyCheck(policy, t),
     aiDestinationCheck(policy, settings, t),
-    await kbToAiCheck(deps, t),
     await aiProviderCheck(deps, settings, t),
     client.check,
     {

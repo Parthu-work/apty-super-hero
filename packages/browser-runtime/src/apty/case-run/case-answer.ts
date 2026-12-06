@@ -157,7 +157,7 @@ export interface LastCase {
   question: string;
   caseRun: CaseRunResult;
   /** Ask Dapty's outcome, added when it settles (C7). */
-  askDapty?: { kind: string; guidanceText?: string };
+  askDapty?: { kind: string };
 }
 
 const lastCases = new Map<string, LastCase>();

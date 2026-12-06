@@ -116,11 +116,10 @@ describe("preflight (C2)", () => {
         Object.entries(checks).map(([id, c]) => [id, c.status]),
       ),
       {
-        // KB-RAG K22: no organization policy is not a fault. With no KB pack
-        // (owner U-3), Ask Dapty's text is withheld from AI: a pass.
+        // KB-RAG K22: no organization policy is not a fault. Ask Dapty's
+        // text never goes to a model, so there is no row for it (owner C11-1).
         "org-policy": "info",
         "ai-destination": "info",
-        "kb-to-ai": "pass",
         "ai-provider": "pass",
         "apty-client": "info",
         "agent-id": "pass",
@@ -140,10 +139,6 @@ describe("preflight (C2)", () => {
     assert.match(checks["bound-tab"].text, /all 2 frame\(s\) answer/);
     assert.match(checks["org-policy"].text, /no policy is set/);
     assert.match(
-      checks["kb-to-ai"].text,
-      /Withheld: Ask Dapty's answer is shown in the panel only/,
-    );
-    assert.match(
       checks["ai-destination"].text,
       /custom, http:\/\/127\.0\.0\.1:\d+, mock-model: no policy restricts it/,
     );
@@ -161,6 +156,23 @@ describe("preflight (C2)", () => {
     assert.equal(again.checks["apty-client"].status, "pass");
     assert.equal(again.checks["check-files"].status, "pass");
     await again.options.close();
+  });
+
+  it("names the removal for a policy that still sets kbToModel (owner C11-1)", async () => {
+    await setTestPolicy(browser, { kbToModel: "approved" });
+    try {
+      const { options, checks } = await runChecks();
+      assert.equal(checks["org-policy"].status, "fail");
+      assert.match(
+        checks["org-policy"].text,
+        /Invalid: "kbToModel" was removed: Ask Dapty's text is never sent to a model\./,
+      );
+      assert.equal(checks["kb-to-ai"], undefined);
+      await options.close();
+    } finally {
+      // The first case leaves the Client record allowed; the next cases need it.
+      await setTestPolicy(browser, { aptyClientRecord: "optional" });
+    }
   });
 
   it("without an API key: the AI provider check says where to add one", async () => {

@@ -255,8 +255,8 @@ for words such as "not", "missing", "nothing happens".
 - **What the model gets:**
   - every checklist row, masked;
   - the causes;
-  - Ask Dapty's text, marked as guidance;
-  - the cards, only if `kbToModel` is `approved`;
+  - never Ask Dapty's text, and no cards (owner U-3, C11-1: `kbToModel`
+    was removed);
   - read-only tools.
 - **The quality check** needs no model. Every Apty claim cites
   `kb://card#L`, `check://ruleId` or `code://repo:path:line`, and it
@@ -549,7 +549,7 @@ Each row's code citation is in `se-flow-coverage.md` §10 (5.x) and §11
 | `askDapty`, `askDaptyWhen` | removed (owner U-2) | Apty's built-in KB only (`BUILT_IN_ASK_DAPTY`); a policy that sets either key is invalid | Removed |
 | `modelA` | `openai` or `azure`, host, model (`gpt-6-luna`), token | Straight to Model B | New |
 | `aptyClientRecord` | `off` or `optional` | `off`: the Client is never contacted and its ID screens are hidden | New |
-| `kbToModel` (exists) | Whether card text may go to a model | `off` | Exists |
+| `kbToModel` | Removed (owner C11-1): a policy that sets it is invalid | — | Removed |
 
 Every new network behaviour is gated by these keys and by the existing
 "Apty content" switch in Settings. Ask Dapty is the one call made with no

@@ -112,9 +112,6 @@ describe("PreflightPanel", () => {
       bridgeRegistered: async () => true,
       clipboardPermission: async () => "granted",
       orgPolicy: async () => ({ kind: "none" }),
-      kbEgress: async () => ({
-        decision: { allowed: false, reason: "policy-off" },
-      }),
     } as unknown as PreflightDeps;
     const languageStorage = {
       load: vi.fn().mockResolvedValue("zh"),

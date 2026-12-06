@@ -5,7 +5,7 @@
   "3rdparty": {
     "extensions": {
       "bpiondflhhdplemamgggcdajclmoeple": {
-        "kbToModel": "approved",
+        "aptyClientRecord": "optional",
         "allowedProviders": ["azure"],
         "allowedOrigins": ["https://example-tenant.openai.azure.com"],
         "allowedModels": ["example-model-1", "example-model-2"],

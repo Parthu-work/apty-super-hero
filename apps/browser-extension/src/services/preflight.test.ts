@@ -45,17 +45,8 @@ function deps(overrides: Partial<PreflightDeps> = {}): PreflightDeps {
       kind: "active",
       // The Client checks below need the record allowed (SE flow WP3).
       policy: {
-        kbToModel: "approved",
         allowedProviders: ["openai"],
         aptyClientRecord: "optional",
-      },
-    }),
-    kbEgress: async () => ({
-      decision: { allowed: true, reason: "approved" },
-      destination: {
-        provider: "openai",
-        origin: "https://api.openai.com",
-        model: "model-x",
       },
     }),
     ...overrides,
@@ -76,9 +67,6 @@ describe("runPreflight: the organization policy rows (KB-RAG K22)", () => {
         kind: "invalid" as const,
         reason: '"typo" is not a policy key',
       }),
-      kbEgress: async () => ({
-        decision: { allowed: false, reason: "invalid-policy" as const },
-      }),
     };
     const org = await check("org-policy", policy);
     expect(org.status).toBe("fail");
@@ -88,26 +76,19 @@ describe("runPreflight: the organization policy rows (KB-RAG K22)", () => {
     const destination = await check("ai-destination", policy);
     expect(destination.status).toBe("fail");
     expect(destination.detail).toMatch(/cannot be used/);
-    expect((await check("kb-to-ai", policy)).detail).toMatch(/^Withheld/);
   });
 
   it("says when there is no policy, and that the destination is not restricted", async () => {
     const none = {
       orgPolicy: async () => ({ kind: "none" as const }),
-      kbEgress: async () => ({
-        decision: { allowed: false, reason: "policy-off" as const },
-      }),
     };
     expect((await check("org-policy", none)).status).toBe("info");
     expect((await check("ai-destination", none)).detail).toBe(
       "openai, https://api.openai.com, model-x: no policy restricts it.",
     );
-    expect((await check("kb-to-ai", none)).detail).toBe(
-      "Withheld: Ask Dapty's answer is shown in the panel only; Ask AI anyway does not send it.",
-    );
   });
 
-  it("names a destination off the allow-lists, and where KB text may go", async () => {
+  it("names a destination off the allow-lists", async () => {
     const refused = await check("ai-destination", {
       orgPolicy: async () => ({
         kind: "active" as const,
@@ -118,18 +99,11 @@ describe("runPreflight: the organization policy rows (KB-RAG K22)", () => {
     expect(refused.detail).toBe(
       "openai, https://api.openai.com, model-x: This AI provider is not allowed by your organization. Allowed: azure.",
     );
-    expect((await check("kb-to-ai")).detail).toBe(
-      "Allowed to openai, https://api.openai.com, model-x by your organization's policy. No current path sends Ask Dapty's answer: Ask AI anyway runs only when Ask Dapty gave none.",
-    );
-    expect(
-      (
-        await check("kb-to-ai", {
-          kbEgress: async () => ({
-            decision: { allowed: false, reason: "policy-off" as const },
-          }),
-        })
-      ).detail,
-    ).toMatch(/^Withheld: Ask Dapty's answer is shown in the panel only/);
+  });
+
+  it("has no Ask Dapty text to AI row: that text never goes to a model (owner C11-1)", async () => {
+    const checks = await runPreflight(deps());
+    expect(checks.map((c) => c.id)).not.toContain("kb-to-ai");
   });
 });
 
@@ -160,7 +134,6 @@ describe("runPreflight", () => {
     expect(checks.map((c) => [c.id, c.status])).toEqual([
       ["org-policy", "pass"],
       ["ai-destination", "pass"],
-      ["kb-to-ai", "pass"],
       ["ai-provider", "pass"],
       ["apty-client", "pass"],
       ["agent-id", "pass"],
@@ -170,10 +143,10 @@ describe("runPreflight", () => {
       ["storage-access", "pass"],
       ["data-handling", "pass"],
     ]);
-    expect(checks[3]?.detail).toBe(
+    expect(checks[2]?.detail).toBe(
       "model-x answered in 120 ms and calls tools.",
     );
-    expect(checks[5]?.fix).toBe(AGENT_ID);
+    expect(checks[4]?.fix).toBe(AGENT_ID);
   });
 
   it("fails without an API key, before calling the provider", async () => {
@@ -346,7 +319,7 @@ describe("no KB pack rows (owner U-3)", () => {
       deps({
         orgPolicy: async () => ({
           kind: "active",
-          policy: { kbToModel: "approved", aptyClientRecord: "optional" },
+          policy: { aptyClientRecord: "optional" },
         }),
       }),
     );
@@ -427,6 +400,6 @@ describe("preflightJson", () => {
     expect(json.generatedAt).toBe("1970-01-01T00:00:00.000Z");
     expect(JSON.stringify(json)).not.toContain("example.com");
     expect(json.checks[0]).toMatchObject({ id: "org-policy", status: "pass" });
-    expect(json.checks[3]).toMatchObject({ id: "ai-provider", status: "pass" });
+    expect(json.checks[2]).toMatchObject({ id: "ai-provider", status: "pass" });
   });
 });

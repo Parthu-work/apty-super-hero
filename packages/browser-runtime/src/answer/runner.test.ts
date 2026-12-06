@@ -15,7 +15,6 @@ const slot = (
 ): AskAiSlot => ({
   id,
   label: id === "A" ? "gpt-6-luna" : "Anthropic",
-  kbToModel: false,
   complete,
   ...extra,
 });

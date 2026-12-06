@@ -166,12 +166,12 @@ describe("check-policy", () => {
       for (const key of Object.keys(CONFIG.policy)) {
         assert.match(text, new RegExp(`^- ${key}: `, "m"), key);
       }
-      assert.match(text, /Ask Dapty text to the AI model/);
+      assert.match(text, /Apty Client record/);
       assert.match(text, new RegExp(`Force-installed: ${ID}`));
     }
   });
 
-  it("fails an unknown key, a non-https origin and a removed KB pack key with the parser's reason (owner U-3, C11-2)", async () => {
+  it("fails an unknown key, a non-https origin and a removed KB pack key or kbToModel with the parser's reason (owner U-3, C11-2, C11-1)", async () => {
     const cases = [
       [
         { ...CONFIG.policy, kbToCloud: true },
@@ -190,6 +190,10 @@ describe("check-policy", () => {
           kbPackSources: { "5.x": "https://packs.example.invalid/5x.json" },
         },
         /"kbPackSources" was removed with the local KB packs: Ask Dapty is the only KB/,
+      ],
+      [
+        { ...CONFIG.policy, kbToModel: "approved" },
+        /"kbToModel" was removed: Ask Dapty's text is never sent to a model/,
       ],
     ];
     for (const [policy, reason] of cases) {

@@ -95,9 +95,8 @@ extension (see [`tooling/e2e/README.md`](../tooling/e2e/README.md)).
   Chrome's managed storage ([`ORG_POLICY.md`](security/ORG_POLICY.md)) is
   read, validated and applied to every settings reader; a request to a
   provider, origin or model off the policy's lists is not sent. Ask Dapty's
-  answer stays in the panel: `kbToModel` is still a valid key, but no
-  current path sends Ask Dapty's text to a model (Ask AI anyway runs only
-  when Ask Dapty gave no answer). Tested in Chromium through an E2E-only policy build
+  answer stays in the panel and never goes to a model; `kbToModel` was
+  removed, and a policy that still sets it is invalid (owner C11-1). Tested in Chromium through an E2E-only policy build
   (`tooling/e2e/policy-build.mjs`); not yet run with a real Chrome policy
   file (FIXES-K22 "How to test").
 - Ask Dapty is the only KB (owner U-3, 2026-12-05): the local KB packs,

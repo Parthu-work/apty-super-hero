@@ -2643,6 +2643,18 @@ need is approved; each is recorded in §6 when made.
 | U-6 | Flow walk | Every symptom on 4.x and 5.x, walked and fixed, recorded as a table |
 | U-7 | Parity | A symptom × version table; wrong "5.x only" text fixed; S-SAVE on 4.x; `notInVersion` for version-only features; the version from the page, shown on the result |
 
+**2026-12-06, the continuation prompt (`CONTINUE.md` §5).** Every
+assertion change the items need is approved; each is recorded in §6.
+
+| # | Question | Answer |
+|---|---|---|
+| C9-1 (new) | Stored checklist rows | Free of customer names (item, segment, environment, user), and not bare "Rule <id>": each row stores its rule's generic, name-free label, its area and its status. Supersedes the 2026-12-05 C9-1 |
+| C11-1 (new) | `kbToModel` | Removed. A policy that sets it fails closed with "\"kbToModel\" was removed: Ask Dapty's text is never sent to a model". Supersedes the 2026-12-05 C11-1 |
+| C11 links | The check rules' Confluence KB card links | Kept (`kbCardUrl` from the rule registry). Answers the §7 question |
+| U-5 | The Agent's UI language | English only; the i18n framework stays, so a language is one file. Apty widgets' S-LOCALE checks unchanged. No document or prompt requires zh copy any more |
+| Branch | | `phase1-4x` for all work; no PR |
+| Ask AI anyway | Tools | Text only (D-ASKAI-TOOLS) |
+
 ## 5. Facts found changed
 
 - D-01 / SCR-13/4x: **closed** (FINISH-ALL Step 0, §3). A CSP block, an
@@ -2789,6 +2801,18 @@ need is approved; each is recorded in §6 when made.
 | `tooling` `e2e ask-ai (new case)` (first written as "sends Ask Dapty's answer as guidance when the policy approves…" — FAILED: the prompt said "Ask Dapty gave no guidance.") | **Migrated (owner U-3, 2026-12-05, approved):** rewritten to the verified behaviour: under an approving policy Ask AI anyway still answers and sends no Ask Dapty text, since it runs only when Ask Dapty gave none (guidance exists only for kb_answer / web_or_unknown, rows.ts askDaptyGuidance; Ask AI is offered only after gave_up / error / not_set_up, chain.ts OFFER_AFTER) |
 | `tooling` `e2e chat-scroll-suite` (U2: the KB answer's ⋯ menu → Why this answer, and the Card layers tabs) | **Migrated (owner U-3, 2026-12-05, approved):** the stored model turn's own Why this answer disclosure and its Copy; no layer tabs; axe unchanged |
 | `tooling` `e2e first-run` (after Use without an AI key: the AI row turns ok while the KB pack rows keep the card) | **Changed (owner U-3, 2026-12-05, approved):** the AI row is the last to-do, so the card goes at once (it is gone once every row is ready, by design); the reload check that it stays away is unchanged |
+
+| `agent-core` `config/org-policy.test.ts` (FULL with `kbToModel: "approved"`; `{ kbToModel: "on" }` → "must be off or approved"; active with `kbToModel: "off"`; RESTRICTIVE has `kbToModel` off) | **Migrated (owner C11-1, 2026-12-06, approved):** FULL without it; the sample active key is `aptyAskFirst`; new: a policy setting `kbToModel` (off, approved, on) is invalid with "\"kbToModel\" was removed: Ask Dapty's text is never sent to a model" (3 fail on the old parser) |
+| `agent-core` `config/destination.test.ts` ("kbEgressAllowed (D-SEC1, owner U-3)", 2 tests) | **Removed (owner C11-1, 2026-12-06, approved):** `kbEgressAllowed` removed with the key |
+| `agent-core` `answer/answer.test.ts` ("frames fetched text…": `askDaptyText` 5000 chars, "UNTRUSTED Ask Dapty guidance") | **Migrated (owner C11-1, 2026-12-06, approved):** the cap is shown on a 5000-character question; new: the prompt never carries Ask Dapty's text ("Ask Dapty gave no guidance.", no guidance block) |
+| `browser-runtime` `answer/ask-ai.test.ts` ("gives Ask Dapty's reply only to a slot whose destination may receive KB text") | **Migrated (owner C11-1, 2026-12-06, approved):** "gives Ask Dapty's reply to no slot" |
+| `browser-runtime` `apty/diagnosis/responder.test.ts` (the last case keeps `guidanceText`) | **Migrated (owner C11-1, 2026-12-06, approved):** the last case keeps `{ kind }` only |
+| `browser-runtime` `runtime/org-policy.test.ts`, `extension` `services/org-policy.test.ts` (sample key `kbToModel`) | **Migrated (owner C11-1, 2026-12-06, approved):** sample key `aptyAskFirst` |
+| `extension` `services/preflight.test.ts` (the `kb-to-ai` row in four tests and the all-green list; indexes 3 and 5) | **Migrated (owner C11-1, 2026-12-06, approved):** no `kb-to-ai` row (new test, fails on the old code); indexes 2 and 4 |
+| `extension` `services/ask-ai-slots.test.ts` ("decides KB text per slot…") | **Migrated (owner C11-1, 2026-12-06, approved):** "gives no slot a KB-text flag" |
+| `tooling` `scripts policy.test.mjs` (fixture `kbToModel: "approved"`; output names "Ask Dapty text to the AI model") | **Migrated (owner C11-1, 2026-12-06, approved):** fixture `aptyClientRecord: "optional"`, output names "Apty Client record"; new case: `kbToModel` refused with the named reason |
+| `tooling` `e2e preflight` ("kb-to-ai": pass, withheld text) | **Migrated (owner C11-1, 2026-12-06, approved):** no `kb-to-ai` row; new case: a policy setting `kbToModel` shows "Invalid: \"kbToModel\" was removed…" (7/7) |
+| `tooling` `e2e ask-ai` ("under a policy that approves KB text for the destination…") | **Migrated (owner C11-1, 2026-12-06, approved):** "with the destinations allowed, still sends no Ask Dapty text"; same assertions on the request |
 
 ## 7. Partial, and why
 

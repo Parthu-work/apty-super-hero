@@ -15,8 +15,8 @@
 			<integer>1</integer>
 			<key>PayloadDisplayName</key>
 			<string>com.microsoft.Edge.extensions.bpiondflhhdplemamgggcdajclmoeple</string>
-			<key>kbToModel</key>
-			<string>approved</string>
+			<key>aptyClientRecord</key>
+			<string>optional</string>
 			<key>allowedProviders</key>
 			<array>
 				<string>azure</string>

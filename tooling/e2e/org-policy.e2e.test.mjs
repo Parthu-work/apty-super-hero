@@ -7,8 +7,9 @@
  * origins gets no request, and the chat says why. S6: with the bridge
  * forbidden, Options shows it locked off and a connect is refused. S4 and
  * S7 (KB card text to an approved destination, and its record) went with
- * the local KB packs (owner U-3); Ask Dapty's text under an approved
- * kbToModel is covered in ask-ai.e2e.
+ * the local KB packs (owner U-3); `kbToModel` was removed (owner C11-1):
+ * preflight.e2e shows its named removal, ask-ai.e2e that no Ask Dapty text
+ * reaches a model.
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";

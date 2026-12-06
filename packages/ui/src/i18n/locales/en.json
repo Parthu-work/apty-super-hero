@@ -1171,11 +1171,6 @@
         "allowed": "{{destination}}: allowed by your organization.",
         "refused": "{{destination}}: {{reason}}",
         "refusedFix": "Choose a provider, host and model your organization allows in Settings → AI provider."
-      },
-      "kbToAi": {
-        "label": "Ask Dapty text to AI",
-        "withheld": "Withheld: Ask Dapty's answer is shown in the panel only; Ask AI anyway does not send it.",
-        "allowed": "Allowed to {{destination}} by your organization's policy. No current path sends Ask Dapty's answer: Ask AI anyway runs only when Ask Dapty gave none."
       }
     }
   },

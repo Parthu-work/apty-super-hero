@@ -21,8 +21,6 @@ export interface AskAiSlot {
   label: string;
   /** Why the slot cannot be used before any call (no key, refused by the policy). */
   unavailable?: FallbackReason;
-  /** The policy lets KB-derived text (cards, Ask Dapty's reply) go to this slot's destination (D-SEC1). */
-  kbToModel: boolean;
   complete(prompt: AskAiPrompt, signal?: AbortSignal): Promise<string>;
 }
 

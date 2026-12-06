@@ -4,7 +4,7 @@
     "updateUrl": "https://clients2.google.com/service/update2/crx"
   },
   "policy": {
-    "kbToModel": "approved",
+    "aptyClientRecord": "optional",
     "allowedProviders": ["azure"],
     "allowedOrigins": ["https://example-tenant.openai.azure.com"],
     "allowedModels": ["example-model-1", "example-model-2"],

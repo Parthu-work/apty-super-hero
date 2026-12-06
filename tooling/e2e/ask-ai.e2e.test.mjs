@@ -318,11 +318,10 @@ describe("Ask AI anyway (SE flow WP12)", () => {
     await page.close();
   });
 
-  it("under a policy that approves KB text for the destination, still answers and sends no Ask Dapty text: Ask AI anyway runs only when Ask Dapty gave none (owner U-3, C11-1)", async () => {
+  it("with the destinations allowed, still sends no Ask Dapty text: it never goes to a model (owner C11-1)", async () => {
     reset("pass", "pass");
     await setTestPolicy(browser, {
       ...basePolicy(),
-      kbToModel: "approved",
       allowedOrigins: [openai.origin, anthropic.origin],
     });
     try {

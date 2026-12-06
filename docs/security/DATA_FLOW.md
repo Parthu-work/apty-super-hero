@@ -24,14 +24,11 @@ and passes the same steps, in this order, before it leaves the browser:
    packs were removed (owner U-3, 2026-12-05). It is masked with
    `applyResultPrivacy` and shown in the panel as guidance, for the SE
    only: it never enters the chat model's transcript
-   (`packages/browser-runtime/src/apty/diagnosis/responder.ts`). Ask AI
-   anyway (`packages/browser-runtime/src/answer/ask-ai.ts`) would add it to
-   its prompt, as untrusted guidance, when an organization policy sets
-   `kbToModel: "approved"` and allows the destination (`kbEgressAllowed`,
-   decision C11-1, [ORG_POLICY.md](ORG_POLICY.md)); but Ask AI anyway runs
-   only when Ask Dapty gave up, errored or is not set up, so there is no
-   Ask Dapty text to send, and its prompt carries the case's checks only.
-   With either value, no Ask Dapty or KB text reaches a model. A check rule
+   (`packages/browser-runtime/src/apty/diagnosis/responder.ts`), and Ask
+   AI anyway (`packages/browser-runtime/src/answer/ask-ai.ts`) never adds
+   it: its prompt carries the case's checks only. No policy changes this:
+   `kbToModel` was removed (decision C11-1, [ORG_POLICY.md](ORG_POLICY.md)).
+   No Ask Dapty or KB text reaches a model. A check rule
    names its KB card by id and links to its Confluence page; no card text
    is in any request.
 4. **Attached contexts** (page, tab, HAR or DOM Health chips) are worded under

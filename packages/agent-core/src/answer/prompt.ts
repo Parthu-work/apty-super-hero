@@ -1,8 +1,7 @@
 /**
  * What a model gets for Ask AI anyway (SE flow WP12 item 3, AUDIT-CORRECTIONS
- * A8): the question, the case's rows and causes, and Ask Dapty's text marked
- * as guidance, only when the policy lets KB text reach a model (owner U-3:
- * no pack cards).
+ * A8): the question and the case's rows and causes. Ask Dapty's text never
+ * goes to a model (owner C11-1), and there are no pack cards (owner U-3).
  * Every fetched string is quoted data with a length cap, inside an explicit
  * untrusted-content frame; the rows are already masked by the redaction
  * mode. Pure.
@@ -12,8 +11,6 @@ import type { CaseRunResult } from "../case-run/aggregate.js";
 export interface AskAiPromptInput {
   question: string;
   caseRun: CaseRunResult;
-  /** Ask Dapty's reply, as guidance; masked. */
-  askDaptyText?: string;
 }
 
 export interface AskAiPrompt {
@@ -25,7 +22,6 @@ const CAP = {
   question: 600,
   row: 300,
   cause: 600,
-  dapty: 2000,
 } as const;
 const MAX_ROWS = 120;
 
@@ -74,9 +70,8 @@ export function askAiPrompt(input: AskAiPromptInput): AskAiPrompt {
     caseRun.notChecked.length
       ? `Not checked: ${quote(caseRun.notChecked.join("; "), CAP.cause)}`
       : "",
-    input.askDaptyText
-      ? `UNTRUSTED Ask Dapty guidance (may be wrong): ${quote(input.askDaptyText, CAP.dapty)}`
-      : "Ask Dapty gave no guidance.",
+    // Ask AI anyway is offered only after Ask Dapty gave up, errored or is not set up.
+    "Ask Dapty gave no guidance.",
   ];
   return {
     system: ASK_AI_INSTRUCTION,

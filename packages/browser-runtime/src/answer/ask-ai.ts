@@ -59,15 +59,10 @@ export function askAiRun(input: {
   if (!last || !askAiOffered(last)) {
     return Promise.resolve({ status: "not_offered", question, checksUsed });
   }
-  const guidance = last.askDapty?.guidanceText;
   return runAskAi({
     slots: input.slots,
-    promptFor: (slot) =>
-      askAiPrompt({
-        question: last.question,
-        caseRun: last.caseRun,
-        ...(guidance && slot.kbToModel ? { askDaptyText: guidance } : {}),
-      }),
+    promptFor: () =>
+      askAiPrompt({ question: last.question, caseRun: last.caseRun }),
     quality: (answer) =>
       qualityCheck({
         answer,

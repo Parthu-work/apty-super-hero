@@ -1,4 +1,3 @@
-import { destinationOf, kbEgressAllowed } from "@apty/agent-core";
 import { getAptyIntegrationConfig } from "@apty/browser-runtime";
 import {
   getFrameTree,
@@ -109,12 +108,4 @@ export const browserPreflightDeps: PreflightDeps = {
     }
   },
   orgPolicy: loadOrgPolicy,
-  kbEgress: async () => {
-    const [policy, settings] = await Promise.all([
-      loadOrgPolicy(),
-      loadSettings(),
-    ]);
-    const destination = destinationOf(settings);
-    return { decision: kbEgressAllowed(policy, destination), destination };
-  },
 };

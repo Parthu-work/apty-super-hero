@@ -283,9 +283,9 @@ the authoritative source; the Confluence page is a navigable summary of it.
 - **Fix**: since the local KB packs were removed (owner U-3, 2026-12-05),
   the only KB text the Agent holds is Ask Dapty's answer, and it stays in
   the panel: it never enters the chat model's transcript, and Ask AI
-  anyway, the one path that would send it under `kbToModel: "approved"`
-  and an allowed destination (D-SEC1, C11-1), runs only when Ask Dapty
-  gave no answer. So no Ask Dapty or KB text reaches a model today. `createAIProvider` refuses, when built,
+  anyway's prompt never carries it; the `kbToModel` key that once allowed
+  it (D-SEC1) was removed, and a policy that sets it is invalid (C11-1).
+  So no Ask Dapty or KB text reaches a model. `createAIProvider` refuses, when built,
   for each model id and in `fetch` on every request, a destination off the
   policy's allow-lists (D-SEC4); an invalid policy allows none. The
   effective redaction mode is never weaker than the policy's floor

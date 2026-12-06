@@ -6,6 +6,8 @@ full commit-level history.
 
 ## Unreleased
 
+- **Owner C11-1 (2026-12-06): `kbToModel` is removed**: Ask Dapty's text is never sent to a model. A policy that still sets `kbToModel` is invalid with the reason `"kbToModel" was removed: Ask Dapty's text is never sent to a model`. Removed with it: Preflight's "Ask Dapty text to AI" row, the per-slot KB-text flag in Ask AI anyway, `kbEgressAllowed`, and the key in `managed-schema.json`.
+
 - **Owner U-3 (2026-12-05): the local KB packs are removed; Ask Dapty is the only KB**:
   - Removed from the extension: KB pack import (Options → Settings → Knowledge base), signed packs, trusted keys and the demo signing key, automatic pack delivery (the `kb-pack-sync` alarm), pack freshness (the header's pack icon, the update banner), KB version chips, the first-run checklist's pack rows, and the Preflight rows "Knowledge base" and "KB delivery".
   - Removed from the side panel and the model: the `search_kb` tool, the "KB cards that match" card, the KB-card fallback after Ask Dapty gives up, the closest cards, the layer switcher, the "unknown setting" card, Wrong card and "This helped" marks, synonym proposals, the questions export for kb:eval, and the record of requests that carried KB card text.

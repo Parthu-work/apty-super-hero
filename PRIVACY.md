@@ -56,10 +56,9 @@ Confluence (the card's id and link, never its text).
 
 Ask Dapty's answer is never sent to your AI model: it does not enter the
 chat model's history, and **Ask AI anyway** runs only when Ask Dapty gave
-no answer. Your organization's policy
-([docs/security/ORG_POLICY.md](docs/security/ORG_POLICY.md)) still has a
-`kbToModel` key that would allow Ask Dapty's text to an approved
-destination, but no current path sends it.
+no answer. No policy setting changes that: the `kbToModel` key was removed,
+and a policy that still sets it is refused
+([docs/security/ORG_POLICY.md](docs/security/ORG_POLICY.md)).
 
 A policy set by your organization also wins over your own settings: a field
 it sets is shown read-only with "Set by your organization", a request to a

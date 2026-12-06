@@ -90,10 +90,9 @@ Where the KB shows in the side panel:
   card's Confluence page, and **Open in Confluence** in the result card's
   ⋯ menu. Only the link: no card text.
 - **Ask AI anyway** when Ask Dapty gave up, errored or is not set up and
-  the checks found nothing; there is then no Ask Dapty answer to send. The
-  policy key `kbToModel` (Preflight row "Ask Dapty text to AI") would allow
-  Ask Dapty's text to an approved destination, but no current path sends
-  it.
+  the checks found nothing. Ask Dapty's text never goes to a model; the
+  policy key `kbToModel` was removed, and a policy that still sets it is
+  invalid (owner C11-1).
 - A 4.x verdict with no files offers **Capture and reload** and the steps
   to save a HAR from the 4.x Client's service worker.
 

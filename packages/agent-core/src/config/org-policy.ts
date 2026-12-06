@@ -9,8 +9,6 @@
 import { AI_PROVIDERS, type AIProviderKey } from "./ai-providers.js";
 import type { RedactionModeSetting } from "./settings.js";
 
-export type KbToModel = "off" | "approved";
-
 /** Settings a policy writes into the effective settings and locks. */
 export interface OrgPolicyPreset {
   aiProvider?: AIProviderKey;
@@ -21,7 +19,6 @@ export interface OrgPolicyPreset {
 }
 
 export interface OrgPolicy {
-  kbToModel?: KbToModel;
   allowedProviders?: AIProviderKey[];
   /** Normalized origins: lower-case host, no default port, no path. */
   allowedOrigins?: string[];
@@ -158,13 +155,11 @@ export type OrgPolicyState =
   | { kind: "invalid"; reason: string };
 
 export const ORG_POLICY_DEFAULTS = {
-  kbToModel: "off",
   allowMcpBridge: true,
 } as const satisfies Partial<OrgPolicy>;
 
-/** What an invalid or unread policy means: no KB text anywhere, no model destination, the strictest masking. */
+/** What an invalid or unread policy means: no model destination, the strictest masking. */
 export const RESTRICTIVE_ORG_POLICY: Readonly<OrgPolicy> = Object.freeze({
-  kbToModel: "off",
   allowedProviders: [],
   allowedOrigins: [],
   allowedModels: [],
@@ -284,12 +279,6 @@ export function parseOrgPolicy(raw: unknown): Parsed {
   const fail = (reason: string): Parsed => ({ ok: false, reason });
   for (const [key, value] of Object.entries(raw)) {
     switch (key) {
-      case "kbToModel":
-        if (value !== "off" && value !== "approved") {
-          return fail('kbToModel must be "off" or "approved"');
-        }
-        policy.kbToModel = value;
-        break;
       case "aptyAskFirst":
       case "allowCustomModels":
       case "allowMcpBridge":
@@ -363,6 +352,10 @@ export function parseOrgPolicy(raw: unknown): Parsed {
         }
         policy.aptyClientRecord = value;
         break;
+      case "kbToModel":
+        return fail(
+          `"kbToModel" was removed: Ask Dapty's text is never sent to a model`,
+        );
       case "askDapty":
       case "askDaptyWhen":
         return fail(

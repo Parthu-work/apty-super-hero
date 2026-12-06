@@ -30,14 +30,14 @@ describe("installOrgPolicySource", () => {
   });
 
   it("keeps managed storage as the source outside an E2E build", async () => {
-    managedGet.mockResolvedValue({ kbToModel: "approved" });
+    managedGet.mockResolvedValue({ aptyAskFirst: true });
     localGet.mockResolvedValue({
-      "apty-e2e-org-policy": { kbToModel: "off" },
+      "apty-e2e-org-policy": { aptyAskFirst: false },
     });
     installOrgPolicySource();
     expect(await loadOrgPolicy()).toEqual({
       kind: "active",
-      policy: { kbToModel: "approved" },
+      policy: { aptyAskFirst: true },
     });
     expect(localGet).not.toHaveBeenCalled();
   });

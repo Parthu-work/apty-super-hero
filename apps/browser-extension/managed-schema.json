@@ -1,12 +1,6 @@
 {
   "type": "object",
   "properties": {
-    "kbToModel": {
-      "title": "Ask Dapty text to the AI model",
-      "description": "\"approved\": Ask Dapty's text may reach an AI destination the allow-lists permit; no current path sends it, as Ask AI anyway runs only when Ask Dapty gave no answer. \"off\" (the default): it is shown in the panel only.",
-      "type": "string",
-      "enum": ["off", "approved"]
-    },
     "allowedProviders": {
       "title": "Allowed AI providers",
       "description": "Provider keys the user may choose, for example \"azure\". Absent: any provider.",

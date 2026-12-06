@@ -14,13 +14,12 @@ const caseRun: CaseRunResult = {
   rows: [],
 };
 
-describe("askAiRun and KB-derived text (D-SEC1)", () => {
-  it("gives Ask Dapty's reply only to a slot whose destination may receive KB text", async () => {
+describe("askAiRun and Ask Dapty's text (owner C11-1)", () => {
+  it("gives Ask Dapty's reply to no slot", async () => {
     const sent: Record<string, AskAiPrompt> = {};
-    const slot = (id: "A" | "B", kbToModel: boolean): AskAiSlot => ({
+    const slot = (id: "A" | "B"): AskAiSlot => ({
       id,
       label: id,
-      kbToModel,
       complete: async (prompt) => {
         sent[id] = prompt;
         if (id === "A")
@@ -32,17 +31,14 @@ describe("askAiRun and KB-derived text (D-SEC1)", () => {
       last: {
         question: "Create a lead is missing",
         caseRun,
-        askDapty: {
-          kind: "gave_up",
-          guidanceText: "Check the segment rules.",
-        },
+        askDapty: { kind: "gave_up" },
       },
-      slots: [slot("A", false), slot("B", true)],
+      slots: [slot("A"), slot("B")],
       push: () => {},
     });
     expect(result.status).toBe("answered");
-    expect(sent.A?.user).not.toContain("Check the segment rules.");
     expect(sent.A?.user).toContain("Ask Dapty gave no guidance.");
-    expect(sent.B?.user).toContain("Check the segment rules.");
+    expect(sent.B?.user).toContain("Ask Dapty gave no guidance.");
+    expect(sent.B?.user).not.toContain("UNTRUSTED Ask Dapty guidance");
   });
 });

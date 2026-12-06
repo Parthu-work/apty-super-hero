@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   destinationAllowed,
   destinationOf,
-  kbEgressAllowed,
   requestUrlAllowed,
 } from "./destination.js";
 import type { OrgPolicy, OrgPolicyState } from "./org-policy.js";
@@ -94,7 +93,7 @@ describe("destinationAllowed", () => {
   });
 
   it("does not restrict with a list left out, or with no policy", () => {
-    expect(destinationAllowed(active({ kbToModel: "approved" }), ok)).toEqual({
+    expect(destinationAllowed(active({ aptyAskFirst: true }), ok)).toEqual({
       allowed: true,
     });
     expect(destinationAllowed(NONE, ok)).toEqual({ allowed: true });
@@ -116,42 +115,5 @@ describe("destinationAllowed", () => {
       requestUrlAllowed(policy, "https://ai.example.com.evil.test/v1"),
     ).toBe(false);
     expect(requestUrlAllowed(NONE, "https://anything.test")).toBe(true);
-  });
-});
-
-describe("kbEgressAllowed (D-SEC1, owner U-3)", () => {
-  const dest = {
-    provider: "azure" as const,
-    origin: "https://ai.example.com",
-    model: "gpt-5",
-  };
-
-  it("withholds KB text with no policy, with kbToModel off, and under an invalid policy", () => {
-    expect(kbEgressAllowed(NONE, dest)).toEqual({
-      allowed: false,
-      reason: "policy-off",
-    });
-    expect(kbEgressAllowed(active({ kbToModel: "off" }), dest)).toEqual({
-      allowed: false,
-      reason: "policy-off",
-    });
-    expect(kbEgressAllowed(INVALID, dest)).toEqual({
-      allowed: false,
-      reason: "invalid-policy",
-    });
-  });
-
-  it("sends KB text only to a destination an approving policy allows", () => {
-    const approved = active({
-      kbToModel: "approved",
-      allowedOrigins: ["https://ai.example.com"],
-    });
-    expect(kbEgressAllowed(approved, dest)).toEqual({
-      allowed: true,
-      reason: "approved",
-    });
-    expect(
-      kbEgressAllowed(approved, { ...dest, origin: "https://other.test" }),
-    ).toEqual({ allowed: false, reason: "destination" });
   });
 });

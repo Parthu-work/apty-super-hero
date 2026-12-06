@@ -12,7 +12,6 @@ import {
 } from "./org-policy.js";
 
 const FULL = {
-  kbToModel: "approved",
   allowedProviders: ["azure", "openai"],
   allowedOrigins: [
     "https://AI-Gateway.example.com:443/",
@@ -50,7 +49,6 @@ describe("parseOrgPolicy", () => {
   });
 
   it.each([
-    [{ kbToModel: "on" }, /kbToModel/],
     [{ allowedProviders: "openai" }, /string list/],
     [{ allowedProviders: ["skynet"] }, /not a provider/],
     [{ allowedOrigins: ["http://ai.example.com"] }, /not https/],
@@ -106,9 +104,9 @@ describe("orgPolicyStateOf", () => {
   });
 
   it("is active for a policy that parses", () => {
-    expect(orgPolicyStateOf({ kbToModel: "off" })).toEqual({
+    expect(orgPolicyStateOf({ aptyAskFirst: true })).toEqual({
       kind: "active",
-      policy: { kbToModel: "off" },
+      policy: { aptyAskFirst: true },
     });
   });
 });
@@ -121,7 +119,6 @@ describe("what a policy state means", () => {
     expect(policyOf(invalid)).toBe(RESTRICTIVE_ORG_POLICY);
     expect(mcpBridgeAllowed(invalid)).toBe(false);
     expect(customModelsAllowed(invalid)).toBe(false);
-    expect(RESTRICTIVE_ORG_POLICY.kbToModel).toBe("off");
     expect(RESTRICTIVE_ORG_POLICY.redactionFloor).toBe("strict");
   });
 
@@ -133,7 +130,7 @@ describe("what a policy state means", () => {
 
   it("forbids custom models by default once an allow-list is set", () => {
     const active = (policy: object) => ({ kind: "active" as const, policy });
-    expect(customModelsAllowed(active({ kbToModel: "off" }))).toBe(true);
+    expect(customModelsAllowed(active({ aptyAskFirst: true }))).toBe(true);
     expect(customModelsAllowed(active({ allowedModels: ["m"] }))).toBe(false);
     expect(
       customModelsAllowed(
@@ -158,6 +155,17 @@ describe("the local KB pack keys, removed (owner U-3)", () => {
     expect(orgPolicyStateOf({ [key]: value })).toEqual({
       kind: "invalid",
       reason: `"${key}" was removed with the local KB packs: Ask Dapty is the only KB`,
+    });
+  });
+
+  it.each([
+    "off",
+    "approved",
+    "on",
+  ])("makes a policy that still sets kbToModel (%s) invalid, naming the removal (owner C11-1)", (value) => {
+    expect(orgPolicyStateOf({ kbToModel: value })).toEqual({
+      kind: "invalid",
+      reason: `"kbToModel" was removed: Ask Dapty's text is never sent to a model`,
     });
   });
 });

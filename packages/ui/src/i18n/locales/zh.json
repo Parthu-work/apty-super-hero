@@ -1171,11 +1171,6 @@
         "allowed": "{{destination}}：您的组织允许。",
         "refused": "{{destination}}：{{reason}}",
         "refusedFix": "在“设置 → AI 提供商”中选择您的组织允许的提供商、主机和模型。"
-      },
-      "kbToAi": {
-        "label": "Ask Dapty 文本发送给 AI",
-        "withheld": "已保留：Ask Dapty 的回答仅在面板中显示；“仍然询问 AI”不会发送它。",
-        "allowed": "您组织的策略允许发送到 {{destination}}：“仍然询问 AI”可能会发送 Ask Dapty 的回答。"
       }
     }
   },

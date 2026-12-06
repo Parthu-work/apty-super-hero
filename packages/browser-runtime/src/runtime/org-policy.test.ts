@@ -45,15 +45,15 @@ describe("org policy reader", () => {
   });
 
   it("parses an active policy", async () => {
-    managedGet.mockResolvedValue({ kbToModel: "approved" });
+    managedGet.mockResolvedValue({ aptyAskFirst: true });
     expect(await loadOrgPolicy()).toEqual({
       kind: "active",
-      policy: { kbToModel: "approved" },
+      policy: { aptyAskFirst: true },
     });
   });
 
   it("fails closed when the policy is malformed or cannot be read", async () => {
-    managedGet.mockResolvedValue({ kbToModel: "approved", typo: true });
+    managedGet.mockResolvedValue({ aptyAskFirst: true, typo: true });
     expect(await loadOrgPolicy()).toEqual({
       kind: "invalid",
       reason: '"typo" is not a policy key',
@@ -76,19 +76,19 @@ describe("org policy reader", () => {
     await loadOrgPolicy();
     const seen = vi.fn();
     watchOrgPolicy(seen);
-    managedGet.mockResolvedValue({ kbToModel: "approved" });
+    managedGet.mockResolvedValue({ aptyAskFirst: true });
     for (const listener of changeListeners) listener({}, "local");
     expect(seen).not.toHaveBeenCalled();
     for (const listener of changeListeners) listener({}, "managed");
     await vi.waitFor(() =>
       expect(seen).toHaveBeenCalledWith({
         kind: "active",
-        policy: { kbToModel: "approved" },
+        policy: { aptyAskFirst: true },
       }),
     );
     expect(currentOrgPolicy()).toEqual({
       kind: "active",
-      policy: { kbToModel: "approved" },
+      policy: { aptyAskFirst: true },
     });
   });
 

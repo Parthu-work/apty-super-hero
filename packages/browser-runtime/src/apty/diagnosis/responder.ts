@@ -1196,15 +1196,6 @@ export function createDiagnosisResponder(
       await checksDone.catch(() => undefined);
       rememberCaseAskDapty(conversationOf(runContext) ?? "", {
         kind: dapty.kind,
-        // Kept masked; Ask AI sends it only where KB text may go (D-SEC1).
-        ...(dapty.guidance
-          ? {
-              guidanceText: applyResultPrivacy(
-                dapty.guidance.text,
-                policy,
-              ) as string,
-            }
-          : {}),
       });
       return { askDapty: dapty };
     };
@@ -1321,7 +1312,6 @@ async function askDaptyRetryAnswer(
       ? last.caseRun.version
       : undefined;
   const askDaptyOf = sources.askDaptyOf;
-  const policy = currentValuePolicy();
   const channel = createRowChannel();
   const final = runCaseAskDapty({
     question: last?.question ?? "",
@@ -1335,17 +1325,7 @@ async function askDaptyRetryAnswer(
   })
     .then((summary) => {
       if (summary) {
-        rememberCaseAskDapty(conversation, {
-          kind: summary.kind,
-          ...(summary.guidance
-            ? {
-                guidanceText: applyResultPrivacy(
-                  summary.guidance.text,
-                  policy,
-                ) as string,
-              }
-            : {}),
-        });
+        rememberCaseAskDapty(conversation, { kind: summary.kind });
       }
       return {
         result: { askDapty: summary },

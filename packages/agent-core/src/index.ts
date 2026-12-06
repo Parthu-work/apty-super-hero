@@ -200,9 +200,6 @@ export {
   type DestinationVerdict,
   destinationAllowed,
   destinationOf,
-  type KbEgressDecision,
-  type KbEgressReason,
-  kbEgressAllowed,
   requestUrlAllowed,
 } from "./config/destination.js";
 export {
@@ -265,7 +262,6 @@ export {
   domConfigRetentionDays,
   hasAllowList,
   isLoopbackHost,
-  type KbToModel,
   mcpBridgeAllowed,
   ORG_POLICY_DEFAULTS,
   type OrgPolicy,

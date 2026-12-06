@@ -311,11 +311,9 @@ type FallbackReason = "no_key" | "model_unavailable" | "auth" | "rate_limited" |
 
 - The SE's question.
 - The case result: every gate row, its source and status, and the causes.
-- Ask Dapty's reply, marked as untrusted guidance, only if the org
-  policy's `kbToModel` is `approved` and the slot's destination is allowed
-  (`agent-core/src/config/destination.ts`, decision C11-1). Since Ask AI
-  anyway is offered only when Ask Dapty gave no answer, there is no reply
-  to send, so no current path uses this.
+- Never Ask Dapty's reply (decision C11-1: `kbToModel` was removed, and a
+  policy that sets it is invalid). Ask AI anyway is offered only when Ask
+  Dapty gave no answer anyway.
 - The read-only tools: `fetch_apty_file`, `list_apty_files`,
   `resolve_apty_context`, `run_diagnosis`, and the element tools.
 - The instruction: every Apty claim must cite `kb://card#L`,
@@ -444,7 +442,7 @@ The old probed-CDN path merges into replay (§6, step 2).
 | 3 | Someone must own the KB tenant: ingesting the Confluence/KB docs into Qdrant under it, tenant-wide | **Owner decision.** Without documents every answer is a give-up, which is safe. |
 | 4 | No rate limit was found on the public chat route (NOT VERIFIED at ingress); usage is logged in ClickHouse under the KB tenant | One call per question, not per Re-check unless the question changed. |
 | 5 | `gpt-6-luna` on the org's OpenAI/Azure key is NOT VERIFIED | Configurable model name. A model 400/404 falls through to B. |
-| 6 | `kbToModel: off` (the policy default) means the model cannot see cards, so "Ask AI anyway" can cite only checks and code (since U-3 there are no pack cards, and no Ask Dapty text reaches the model with either value) | Expected. Answers will more often end in "Not enough evidence"; the org decides. |
+| 6 | The model sees no cards and no Ask Dapty text (U-3; `kbToModel` removed, C11-1), so "Ask AI anyway" can cite only checks and code | Expected. Answers will more often end in "Not enough evidence"; the org decides. |
 | 7 | Whether the Client's content-script console reaches `Runtime.consoleAPICalled` on the tab (NOT VERIFIED) | A spike in step 2. If not, logs-and-errors in Extension mode covers the page only. |
 | 8 | Removing the Client record loses "loaded by the Client" | Rows say "published now". In Injected mode, page capture keeps real observation. |
 | 9 | Loopback and DNS-to-private page content hosts (replay doc §3.3) | Trust only policy and known Apty origins once `aptyContentOrigins` is set. |

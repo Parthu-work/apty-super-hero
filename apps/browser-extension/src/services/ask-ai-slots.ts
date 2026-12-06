@@ -8,14 +8,12 @@
  * request budget and report). Ask Dapty's text goes to a slot only when the
  * policy lets KB text reach that slot's destination (D-SEC1, C11-1).
  */
-import {
-  type AgentInputItem,
-  type AppSettings,
-  type AskAiPrompt,
-  destinationOf,
-  kbEgressAllowed,
-  type OrgPolicyState,
-  type OutboundFilter,
+import type {
+  AgentInputItem,
+  AppSettings,
+  AskAiPrompt,
+  OrgPolicyState,
+  OutboundFilter,
 } from "@apty/agent-core";
 import type { AskAiSlot } from "@apty/browser-runtime/answer/runner";
 import { loadSettings } from "@apty/browser-runtime/runtime/effective-settings";
@@ -80,11 +78,9 @@ function slotFor(
   policy: OrgPolicyState,
   deps: AskAiSlotDeps,
 ): AskAiSlot {
-  const kbToModel = kbEgressAllowed(policy, destinationOf(settings)).allowed;
   const none = (unavailable: AskAiSlot["unavailable"]): AskAiSlot => ({
     id,
     label,
-    kbToModel: false,
     ...(unavailable ? { unavailable } : {}),
     complete: async () => {
       throw new Error("unavailable");
@@ -103,7 +99,6 @@ function slotFor(
   return {
     id,
     label,
-    kbToModel,
     complete: async (prompt: AskAiPrompt, signal?: AbortSignal) => {
       const sent = await deps.outbound(prompt);
       return (
