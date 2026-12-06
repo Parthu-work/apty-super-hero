@@ -198,7 +198,8 @@ function ownReadFailed(why: string): ClientEvidence {
 
 /**
  * A connected Client that observed none of the named files has no record for
- * this tab's site. A 4.x record is a record: the CDN is 5.x only.
+ * this tab's site. A 4.x record is a record: it holds 4.x names (flow.json),
+ * never the 5.x names asked here.
  */
 const noRecord = (evidence: ClientEvidence, names: readonly string[]) =>
   !looks4x(evidence) &&

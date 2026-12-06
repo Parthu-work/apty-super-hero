@@ -454,7 +454,11 @@ interface Segment {
   id: string;
   name: string;
   members: string[];
-  /** 5.x only; undefined where the files do not say. */
+  /**
+   * 5.x only: the 4.x segment has no `isActive`
+   * (apty-assist:player3.0/src/shared/types/segment.types.ts:31-36@bbb4cbc5);
+   * undefined where the files do not say.
+   */
   active?: boolean;
 }
 

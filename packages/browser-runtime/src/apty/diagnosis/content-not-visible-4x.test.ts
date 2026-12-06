@@ -226,6 +226,9 @@ describe("content-not-visible for a 4.x tenant (K14, checked against apty-assist
       ruleId: "CNV-V5",
       reason: "version4x",
     });
+    expect(result.gates[0]?.detail).toContain(
+      "the case's 4.x rows check the tooltip",
+    );
   });
 });
 

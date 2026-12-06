@@ -440,8 +440,7 @@ async function noteVersion(
 
 /**
  * A source's 4.x files, asked for only once its calls show a 4.x tenant
- * (KB-RAG K14): the content CDN is 5.x only, and asking it for a 4.x name
- * would fail in the page.
+ * (KB-RAG K14), so a 5.x tenant's read never asks for a 4.x name.
  */
 async function withFiles4x(
   load: (names: readonly string[]) => Promise<ClientEvidence>,

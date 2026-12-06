@@ -310,6 +310,18 @@ describe("the routes the site's Apty version allows (KB-RAG K29, B4)", () => {
     expect(remember).not.toHaveBeenCalledWith(expect.any(String), "har");
   });
 
+  it("names a 4.x tenant only on a 4.x site (C15)", async () => {
+    rememberKbVersion("uat.crm.example.com", "5.x", "evidence");
+    show();
+    await screen.findByText("Route: Capture and reload this tab.");
+    expect(
+      screen.getByText(
+        "No Apty file could be read. The files can still be read from this page:",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/A 4\.x tenant's files/)).toBeNull();
+  });
+
   it("offers the HAR route on a 4.x site", async () => {
     rememberKbVersion("uat.crm.example.com", "4.x", "evidence");
     facts.mockResolvedValue({ ...NO_SIGNS, clientScript: true });
@@ -317,6 +329,11 @@ describe("the routes the site's Apty version allows (KB-RAG K29, B4)", () => {
     await screen.findByText("Route: a HAR from the Client's service worker.");
     expect(
       screen.getByRole("button", { name: "Use Capture and reload instead" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "No Apty file could be read. A 4.x tenant's files can still be read:",
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByTestId("evidence-version-hint")).toBeNull();
   });

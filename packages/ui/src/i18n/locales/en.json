@@ -1920,7 +1920,7 @@
       "denied": "{{file}} matches the body deny list entry “{{detail}}”",
       "bodyUnavailable": "The Apty Client has no body for {{file}}",
       "unparsable": "{{file}} is not valid JSON",
-      "version4x": "This tenant uses 4.x content files; the checks are verified for 5.x only",
+      "version4x": "This tenant uses 4.x content files: this check has no 4.x version. On the page, the case's 4.x rows check this item",
       "envLoaded": "The Apty Client loaded {{env}} (order {{order}})",
       "envUnknown": "The environment is not in app-urls.json",
       "found": "“{{name}}” is in {{file}}",
@@ -2654,7 +2654,8 @@
       "agent": "published file, fetched by the Agent",
       "capture": "page capture"
     },
-    "getFiles": "No Apty file could be read. A 4.x tenant's files can still be read:",
+    "getFiles": "No Apty file could be read. The files can still be read from this page:",
+    "getFiles4x": "No Apty file could be read. A 4.x tenant's files can still be read:",
     "capturing": "Capturing the page's network while it reloads…",
     "captureNone": "The page made no Apty content call. In Extension mode the 4.x Client makes them: save a HAR from its service worker.",
     "captureFailed": "The capture could not run on this tab. Save a HAR instead.",
@@ -2710,7 +2711,7 @@
     "noFileInCalls": "Apty's calls in this HAR brought no file",
     "noFileInCallsHelp": "{{count}} call(s) for Apty content failed or were recorded without a body. A check names each file's status; record again with Preserve log on and reload the page, so the calls finish.",
     "environments": "This HAR holds calls from {{count}} Apty environments; the checks read the newest one's files.",
-    "version4x": "This HAR holds 4.x content files; the checks are verified for 5.x only.",
+    "version4x": "This HAR holds 4.x content files: the HAR check covers 4.x workflows and the widget. Check other 4.x items in a case on the page.",
     "target": "What is missing?",
     "targets": {
       "workflow": "A workflow",

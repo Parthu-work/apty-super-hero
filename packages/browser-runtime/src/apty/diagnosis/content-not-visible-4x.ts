@@ -204,7 +204,7 @@ export function diagnoseContentNotVisible4x(
       "fail",
       "CNV-V5",
       "version4x",
-      `This tenant uses 4.x content files. The 4.x checks cover flows (workflows) and the widget so far, not a ${kind}.`,
+      `This tenant uses 4.x content files. This check covers 4.x flows only, not a ${kind}; on the page, the case's 4.x rows check the ${kind}.`,
     );
     return finish(draft, [version], {
       status: "out_of_scope",

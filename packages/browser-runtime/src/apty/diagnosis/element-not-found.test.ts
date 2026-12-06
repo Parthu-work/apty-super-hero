@@ -58,6 +58,19 @@ function files(edit?: (files: Record<string, Rec[]>) => void) {
 const tooltip = (all: Record<string, Rec[]>) => all["tooltip.json"]?.[0] as Rec;
 
 describe("diagnoseElementNotFound", () => {
+  it("on 4.x files stops at the version gate and says the case's 4.x rows check the element (C15)", async () => {
+    const result = await diagnoseElementNotFound(
+      evidenceFrom(capture("content-4x")),
+      { kind: "tooltip", query: "Lead source help" },
+      probe({}),
+    );
+    expect(result.verdict.status).toBe("out_of_scope");
+    const version = result.gates.find((g) => g.ruleId === "SEL-00");
+    expect(version?.reason).toBe("version4x");
+    expect(version?.detail).toContain("the case's 4.x Element rows");
+    expect(version?.detail).not.toMatch(/5\.x only|future work/);
+  });
+
   it("runs the picker's selector and finds nothing wrong when it matches one rendered element in view", async () => {
     const run = probe({ 'select[name="lead_source"]': [top(test(1))] });
 

@@ -138,8 +138,9 @@ runtime-verified.
    fetches from the page): a running capture, or one stopped in the last 15
    minutes; the verdict card's **Capture and reload** makes one
    (`apty/diagnosis/capture-check.ts`).
-3. Apty's **content CDN** (5.x only), unless Settings → Apty Integration
-   turns it off.
+3. Apty's **content host**, for both versions (`*.apty.ai` for 5.x,
+   `*.apty.io` for 4.x, or the policy's `aptyContentOrigins`), unless
+   Settings → Apty Integration turns it off.
 4. A **HAR file** on the HAR page (`apty/diagnosis/har-check.ts`), including
    one saved from the 4.x Client's service worker, which has no page entry
    and is checked against the tab's page once the user confirms it.
