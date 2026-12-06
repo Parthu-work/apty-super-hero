@@ -585,6 +585,8 @@ export type GateReason =
   | "launchGate"
   | "stepWaitOptional"
   | "stepWaitBroken"
+  | "stepWaitBrokenByRelease"
+  | "stepWaitOptionalByRelease"
   | "stepAdvance"
   | "stepInFrames"
   | "stepSplit"

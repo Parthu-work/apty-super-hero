@@ -2352,6 +2352,8 @@
       "launchGate": "启动器、Ask Dapty、公告、自动触发和步骤按钮只在其通过细分和可见性规则时打开它",
       "stepWaitOptional": "第 {{step}} 步等待其元素 {{seconds}} 秒，然后跳过",
       "stepWaitBroken": "第 {{step}} 步等待其元素 {{seconds}} 秒，然后显示“步骤损坏”，直到元素出现",
+      "stepWaitBrokenByRelease": "在 5.2.4 及以上版本的播放器上，第 {{step}} 步等待其元素 {{seconds}} 秒（旧版本为 {{olderSeconds}} 秒），然后显示“步骤损坏”，直到元素出现",
+      "stepWaitOptionalByRelease": "在 5.2.4 及以上版本的播放器上，第 {{step}} 步等待其元素 {{seconds}} 秒（旧版本为 {{olderSeconds}} 秒），然后跳过",
       "stepAdvance": "第 {{step}} 步的推进方式：{{how}}",
       "stepInFrames": "? 第 {{step}} 步的元素位于 {{count}} 层框架中",
       "stepSplit": "第 {{step}} 步根据规则“{{rule}}”分支",

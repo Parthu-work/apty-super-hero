@@ -2352,6 +2352,8 @@
       "launchGate": "Launchers, Ask Dapty, announcements, auto-trigger and step buttons open it only when it passes its segments and visibility rule",
       "stepWaitOptional": "Step {{step}} waits {{seconds}} s for its element, then is skipped",
       "stepWaitBroken": "Step {{step}} waits {{seconds}} s for its element, then shows “Step broken” until it appears",
+      "stepWaitBrokenByRelease": "Step {{step}} waits {{seconds}} s for its element on players from 5.2.4 ({{olderSeconds}} s on older ones), then shows “Step broken” until it appears",
+      "stepWaitOptionalByRelease": "Step {{step}} waits {{seconds}} s for its element on players from 5.2.4 ({{olderSeconds}} s on older ones), then is skipped",
       "stepAdvance": "Step {{step}} moves on with {{how}}",
       "stepInFrames": "? Step {{step}}'s element is inside {{count}} frame level(s)",
       "stepSplit": "Step {{step}} branches on the rule “{{rule}}”",

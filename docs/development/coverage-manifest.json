@@ -8878,6 +8878,24 @@
           "to": 50,
           "what": "Post-pin wait time (workflowWaitTime*1000 or optionalTimeOut) feeding the attempt count before the broken verdict",
           "sha256": "e72cb07cfd7d5668bcf43481c30187fcdc5f225d18577bf10735e67fecdd263c"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/application.mapper.ts",
+          "from": 54,
+          "to": 54,
+          "what": "The step wait setting: widgetConfig.workflow.workflowWaitTime, else DEFAULT_WORKFLOW_WAIT_TIME; flow-step.mapper.ts reads it from 5.2.4 (owner B8)",
+          "sha256": "d819966cd385595b4dd06c6564f3d7845319af0e4b480eaedd87ac4e89dd3385"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-schema/src/constants/workflow.ts",
+          "from": 5,
+          "to": 5,
+          "what": "DEFAULT_WORKFLOW_WAIT_TIME = 8: a 5.2.4 step's wait in seconds when workflowWaitTime is unset (owner B8)",
+          "sha256": "0870c692b5bd9b9f4cd021f6377717dd5faff9afd7ca33b2ec4bda609311eabc"
         }
       ],
       "note": "Inventory ipc.service.ts:330-365 ends mid-call; the broken branch runs to 369. Added recovery and engine handling ranges, plus the a2d73e67 mapper range per F2."

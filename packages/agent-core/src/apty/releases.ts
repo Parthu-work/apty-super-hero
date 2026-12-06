@@ -14,6 +14,16 @@
  */
 export const WIDGET_DISPLAY_PER_ENVIRONMENT_FROM = "5.2.4";
 
+/**
+ * The first 5.x player whose non-optional steps wait the application's
+ * `workflowWaitTime` (8 s when unset) instead of a fixed 5 s, and that also
+ * locks a step whose own focus lock is on: apty-dap a2d73e67, which
+ * `rc-5.2.4` contains and `rc-5.2.3` does not
+ * (packages/libs/client/tool-items-schema/src/mappers/flow-step.mapper.ts:47-50@a2d73e67;
+ * `application.mapper.ts:54` and `constants/workflow.ts:5`@3f3adba).
+ */
+export const STEP_WAIT_TIME_FROM = "5.2.4";
+
 const parts = (release: string): number[] | undefined => {
   const match = /^v?(\d+)\.(\d+)\.(\d+)/.exec(release.trim());
   return match ? match.slice(1, 4).map(Number) : undefined;

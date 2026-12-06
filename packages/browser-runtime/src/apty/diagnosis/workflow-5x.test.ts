@@ -455,7 +455,7 @@ describe("Block B-3 platform rows (C-6, C-7, C-18)", () => {
       ],
       [
         "unknown",
-        "A step waits 12 s for its element on players from a2d73e67, 5 s on older ones",
+        "A step waits 12 s for its element on players from 5.2.4, 5 s on older ones",
       ],
     ]);
     expect(

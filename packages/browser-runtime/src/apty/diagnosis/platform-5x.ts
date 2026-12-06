@@ -1,6 +1,7 @@
 /**
  * WP17 platform rows for the 5.x workflow symptoms (Block B-3), apty-dap
- * @3f3adba unless a row says `a2d73e67`:
+ * @3f3adba unless a row says `a2d73e67` (first released in 5.2.4: `rc-5.2.4`
+ * contains it, `rc-5.2.3` does not; owner B8):
  *
  * - C-6: a self-hosted player (`isSelfHosted` in its config) keeps the
  *   user's preferences in the browser's storage, never in
@@ -20,7 +21,7 @@
  *   `utilities/src/dom/dom-change.service.ts:24-29,75-127,129-153`; focus lock:
  *   `utilities/src/dom/wcag/use-focus-trap.ts:12-35`).
  */
-import type { CheckGroup } from "@apty/agent-core";
+import { type CheckGroup, STEP_WAIT_TIME_FROM } from "@apty/agent-core";
 import type { Finding } from "./check-group.js";
 import { isRec, jsonOf, type Rec } from "./pack-kit.js";
 import type { ClientEvidence, RuleId } from "./types.js";
@@ -216,19 +217,18 @@ export function domConfigFindings(evidence: ClientEvidence): Finding[] {
         "Focus lock is on for every step: focus moves to the step's element and stays within it and the balloon",
       status: "info",
       // FlowsFocusTrap.tsx:13-22@3f3adba; AttachedStep.tsx:41-44@a2d73e67 adds the step's own focusLock.
-      reason:
-        "The user cannot Tab to the rest of the page while a step shows. Players from a2d73e67 also lock a step whose own focus lock is on.",
+      reason: `The user cannot Tab to the rest of the page while a step shows. Players from ${STEP_WAIT_TIME_FROM} also lock a step whose own focus lock is on.`,
     });
   }
   if (typeof workflow.workflowWaitTime === "number") {
     const seconds = workflow.workflowWaitTime;
     out.push({
       ...base("widgetConfig.workflow.workflowWaitTime"),
-      label: `A step waits ${seconds} s for its element on players from a2d73e67, ${STEP_TIMEOUT_BEFORE_F2_S} s on older ones`,
+      label: `A step waits ${seconds} s for its element on players from ${STEP_WAIT_TIME_FROM}, ${STEP_TIMEOUT_BEFORE_F2_S} s on older ones`,
       status: "unknown",
       candidate: true,
-      // flow-step.mapper.ts:47-50@a2d73e67 (AUDIT-CORRECTIONS F2): which release carries it is not known.
-      reason: `A step that is not optional waits workflowWaitTime × 1000 ms for its element from a2d73e67 and a fixed ${STEP_TIMEOUT_BEFORE_F2_S} s before; then it shows as broken. Which release this player is decides which wait applies.`,
+      // flow-step.mapper.ts:47-50@a2d73e67 (AUDIT-CORRECTIONS F2), first released in 5.2.4.
+      reason: `A step that is not optional waits workflowWaitTime × 1000 ms for its element from ${STEP_WAIT_TIME_FROM} and a fixed ${STEP_TIMEOUT_BEFORE_F2_S} s before; then it shows as broken. Which release this player is decides which wait applies.`,
     });
   }
   return out;

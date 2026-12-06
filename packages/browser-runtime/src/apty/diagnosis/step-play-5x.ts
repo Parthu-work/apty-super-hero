@@ -6,7 +6,11 @@
  * - waiting: one attempt, then `timeout / 1000` attempts 1 s apart; the
  *   timeout is `optionalTimeOut` only when `enableOptional`, else 5 s
  *   (`tool-items-schema/src/mappers/flow-step.mapper.ts:47-48`;
- *   `tool-items-content-script/src/main/messaging/ipc.service.ts:331-353`);
+ *   `tool-items-content-script/src/main/messaging/ipc.service.ts:331-353`).
+ *   Owner B8: from 5.2.4 (a2d73e67, in `rc-5.2.4`) the "else" is the
+ *   application's `widgetConfig.workflow.workflowWaitTime`, 8 s when unset
+ *   (`flow-step.mapper.ts:47-50@a2d73e67`; `application.mapper.ts:54`,
+ *   `constants/workflow.ts:5`);
  * - then an optional step is skipped, any other shows as broken, and the
  *   broken card recovers once the element appears (`ipc.service.ts:354-369`);
  * - advance: each `advanceOn` value listens for its event; a click listens
@@ -36,6 +40,8 @@ import {
   constantScreenToken,
   containersScorePasses,
   hasRedactionPlaceholder,
+  releaseAtLeast,
+  STEP_WAIT_TIME_FROM,
 } from "@apty/agent-core";
 import {
   fileOf,
@@ -58,6 +64,33 @@ import type {
 
 const CARD_PAGE_ID = "1496842241";
 const DEFAULT_TIMEOUT_S = 5;
+/** `DEFAULT_WORKFLOW_WAIT_TIME`, the 5.2.4 player's wait with no workflowWaitTime (`constants/workflow.ts:5`). */
+const DEFAULT_WORKFLOW_WAIT_S = 8;
+
+/** The default step wait: one number when the release decides it, else the 5.2.4 one and the older one. */
+function requiredStepWait(evidence: ClientEvidence): {
+  seconds: number;
+  olderSeconds?: number;
+} {
+  const workflow = (
+    (
+      (jsonOf(evidence, "app-data.json") as Rec | undefined)?.config as
+        | Rec
+        | undefined
+    )?.widgetConfig as Rec | undefined
+  )?.workflow as Rec | undefined;
+  const authored = workflow?.workflowWaitTime;
+  const current =
+    typeof authored === "number" ? authored : DEFAULT_WORKFLOW_WAIT_S;
+  const fromRelease = evidence.playerRelease
+    ? releaseAtLeast(evidence.playerRelease, STEP_WAIT_TIME_FROM)
+    : undefined;
+  if (fromRelease === true) return { seconds: current };
+  if (fromRelease === false || current === DEFAULT_TIMEOUT_S) {
+    return { seconds: DEFAULT_TIMEOUT_S };
+  }
+  return { seconds: current, olderSeconds: DEFAULT_TIMEOUT_S };
+}
 
 const EVENT: Record<string, string> = {
   MOUSE_RIGHT_CLICK: "a right-click on the element",
@@ -108,20 +141,37 @@ export function stepPlayGates(
   if (!step) return gates;
 
   const optional = step.enableOptional === true;
-  const timeout =
+  // flow-step.mapper.ts:47-50: an optional step's own timeout, when set, replaces the default wait.
+  const wait =
     optional && typeof step.optionalTimeOut === "number"
-      ? step.optionalTimeOut
-      : DEFAULT_TIMEOUT_S;
+      ? { seconds: step.optionalTimeOut }
+      : requiredStepWait(evidence);
+  const timeout = wait.seconds;
+  const after = optional
+    ? "the step is skipped"
+    : 'it shows "Step broken", which clears as soon as the element appears';
   gates.push(
     gate(
       "step-timing",
       "info",
       "ST5-03",
-      optional ? "stepWaitOptional" : "stepWaitBroken",
-      optional
-        ? `Step ${stepOrder} is tried once, then every second for ${timeout} s; if its element is not found, the step is skipped.`
-        : `Step ${stepOrder} is tried once, then every second for ${timeout} s; if its element is not found, it shows "Step broken", which clears as soon as the element appears.`,
-      { step: stepOrder ?? "?", seconds: timeout },
+      wait.olderSeconds !== undefined
+        ? optional
+          ? "stepWaitOptionalByRelease"
+          : "stepWaitBrokenByRelease"
+        : optional
+          ? "stepWaitOptional"
+          : "stepWaitBroken",
+      wait.olderSeconds === undefined
+        ? `Step ${stepOrder} is tried once, then every second for ${timeout} s; if its element is not found, ${after}.`
+        : `Step ${stepOrder} is tried once, then every second for ${timeout} s on players from ${STEP_WAIT_TIME_FROM} (${wait.olderSeconds} s on older ones); if its element is not found, ${after}. Which applies depends on the Apty player's version.`,
+      {
+        step: stepOrder ?? "?",
+        seconds: timeout,
+        ...(wait.olderSeconds === undefined
+          ? {}
+          : { olderSeconds: wait.olderSeconds }),
+      },
     ),
   );
 

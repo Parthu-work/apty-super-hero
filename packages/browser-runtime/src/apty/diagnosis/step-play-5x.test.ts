@@ -106,13 +106,82 @@ describe("stepPlayGates", () => {
       WORKFLOW,
       2,
     );
+    // Owner B8: with the player's release unknown, the 5.2.4 wait (8 s
+    // with no workflowWaitTime) and the older 5 s are both named.
     expect(required[0]).toMatchObject({
-      reason: "stepWaitBroken",
-      params: { seconds: 5 },
+      reason: "stepWaitBrokenByRelease",
+      params: { seconds: 8, olderSeconds: 5 },
     });
     expect(required[1]?.detail).toBe(
       "Step 2 moves on with a mousedown on the element.",
     );
+  });
+
+  it("waits as the player's release does: workflowWaitTime (or 8 s) from 5.2.4, 5 s before (owner B8)", () => {
+    const required = [
+      { order: 2, enableOptional: false, advanceOn: ["CLICK_NEXT"] },
+    ];
+    const withWait = (wait: number | undefined, release?: string) =>
+      stepPlayGates(
+        {
+          ...evidence(required, release ? { playerRelease: release } : {}),
+          files: {
+            ...evidence(required).files,
+            "app-data.json": {
+              name: "app-data.json",
+              status: "ok",
+              json: {
+                config: {
+                  widgetConfig: {
+                    workflow:
+                      wait === undefined ? {} : { workflowWaitTime: wait },
+                  },
+                },
+              },
+            },
+          },
+        },
+        WORKFLOW,
+        2,
+      )[0];
+    expect(withWait(20, "5.2.4")).toMatchObject({
+      reason: "stepWaitBroken",
+      params: { seconds: 20 },
+    });
+    expect(withWait(undefined, "5.3.0")).toMatchObject({
+      reason: "stepWaitBroken",
+      params: { seconds: 8 },
+    });
+    expect(withWait(20, "5.2.3")).toMatchObject({
+      reason: "stepWaitBroken",
+      params: { seconds: 5 },
+    });
+    expect(withWait(20)).toMatchObject({
+      reason: "stepWaitBrokenByRelease",
+      params: { seconds: 20, olderSeconds: 5 },
+    });
+    expect(withWait(20)?.detail).toContain("players from 5.2.4");
+    expect(withWait(5)).toMatchObject({
+      reason: "stepWaitBroken",
+      params: { seconds: 5 },
+    });
+    const optional = stepPlayGates(
+      evidence([{ order: 2, enableOptional: true, optionalTimeOut: 12 }], {
+        playerRelease: "5.2.4",
+      }),
+      WORKFLOW,
+      2,
+    )[0];
+    expect(optional).toMatchObject({ params: { seconds: 12 } });
+    const optionalDefault = stepPlayGates(
+      evidence([{ order: 2, enableOptional: true, optionalTimeOut: null }]),
+      WORKFLOW,
+      2,
+    )[0];
+    expect(optionalDefault).toMatchObject({
+      reason: "stepWaitOptionalByRelease",
+      params: { seconds: 8, olderSeconds: 5 },
+    });
   });
 
   it("adds the frames and a split decided on the page, and always the element conditions", () => {

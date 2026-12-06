@@ -2432,6 +2432,31 @@ Fail-then-pass: with the button held disabled for 1 s after the card
 case failed: "Run checks enabled 1001 ms after the intake card". Without
 it, `se-flow-5x` 26/26 and `se-flow-4x` 26/26.
 
+### Owner B8: the ST5 rows against the released player
+
+**Branches.** `rc-5.2.4` (`797f25945`) contains the pin `3f3adba` and
+`a2d73e67`. `rc-5.2.1` to `rc-5.2.3` contain neither. No `rc-*` branch
+contains `bc82576a` (W5-51's watched commit). A `checkRanges` run of the
+audit against `origin/rc-5.2.4` matches every tracked apty-dap range,
+including the `a2d73e67` ones.
+
+| Row (rule) | `a2d73e67` range | Released (`rc-5.2.4`) vs the pin | Result |
+|---|---|---|---|
+| W5-46 (ST5-03) | `flow-step.mapper.ts:47-50` | **Differs.** 5.2.4 waits the app's `workflowWaitTime` seconds for a required step's element, or 8 s when unset (`application.mapper.ts:54`, `constants/workflow.ts:5`@3f3adba). The pin waits `WORKFLOW_STEP_TIMEOUT_MS` = 5 s (`flow-step.mapper.ts:48`, `workflow-step.ts:59`@3f3adba); `rc-5.2.3` has the same line 48. An optional step's `optionalTimeOut` is unchanged | **Gated:** `STEP_WAIT_TIME_FROM = "5.2.4"`. A known player release gives its own wait; an unknown release with a wait other than 5 s names both ("X s on players from 5.2.4, 5 s on older ones"). The C-18 / focus-lock wording names 5.2.4 in place of the commit |
+| W5-48 (ST5-W5-48) | `flow-step.mapper.ts:171`, `AttachedStep.tsx:72-115` | Same behaviour; the lines moved | Unchanged |
+| W5-51 (ST5-06) | none (`bc82576a` watched) | Released = pin: 5 tries | Unchanged; the drift guard still fails when an `rc-*` branch holds `bc82576a` |
+| W5-63 (ST5-W5-63) | `flow-step.mapper.ts:65-71` | Same behaviour; the lines moved | Unchanged |
+
+**Development drift.** `audit:apty-drift` against `development`
+(`1461e1022`) reports 70 changed ranges. They are unreleased (no `rc-*`
+branch holds them), so no row changes for them; each will be
+re-checked when a release branch takes them.
+
+Fail-then-pass: on the pre-B8 `step-play-5x.ts` (a fixed 5 s wait), 2 of
+the 13 step-play tests fail (the migrated "required" case and the new
+release table); with the gate, 13/13. Diagnosis tests
+1304/1304, `browser-runtime` 2355, `ui` 553, `se-flow-5x` 26/26.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -2509,6 +2534,8 @@ need is approved; each is recorded in §6 when made.
 | `browser-runtime` `ask-dapty/rows.test.ts` (`cardsGateOpen`) | **Extended (owner A4):** the outcome table adds a timeout, which keeps the gate open. The other five entries are unchanged |
 | `tooling/e2e/ask-dapty.e2e.test.mjs` ("stalls: …") | **Migrated (owner A4, approved):** the row reads "Ask Dapty didn't answer in time" (was "no answer in 20 seconds"). Added: Retry is offered, the case made one POST, Retry makes one more to the stream route and shows the guidance. The result-first timing is unchanged |
 | `tooling/e2e/ask-dapty.e2e.test.mjs` ("gives identical rows…", the check part of the card) | **Same intent (owner A4):** the Retry button (`ask-dapty-retry`) is part of the Ask Dapty section, so it is left out of the check comparison with the row and the guidance. The compared check text is unchanged |
+| `browser-runtime` `step-play-5x.test.ts` ("says how long a step waits…", the required step) | **Migrated (owner B8, 2026-12-05, approved):** with no player release known and no `workflowWaitTime`, a required step reads `stepWaitBrokenByRelease` `{seconds: 8, olderSeconds: 5}` (was `stepWaitBroken` `{seconds: 5}`): 5.2.4 waits 8 s, older players 5 s. Added: the release table (5.2.4 / 5.3.0 / 5.2.3 / unknown, a 5 s wait not gated, optional steps). The optional-step and after-the-wait assertions are unchanged |
+| `browser-runtime` `workflow-5x.test.ts` (C-18 label) | **Migrated (owner B8, approved):** the label names "on players from 5.2.4, 5 s on older ones" (was the commit `a2d73e67`). The row, its status and its cause are unchanged |
 | `browser-runtime` `probes.test.ts` ("finds each Client by its injected script…", "C-7: keeps only the origins…") | **Fixture, no assertion changed (Phase 4 step 1, the bounded read):** the fake `fetch` answers with `text()` (was `json()`), as the reader now reads the body as text to cap its size. Every expected value is unchanged |
 
 ## 7. Partial, and why
@@ -2648,7 +2675,7 @@ commit, in `phases` order:
 | W5-43 | 5.x | 1, 2 | ST5-07, ST5-08 | P | corrected |  |
 | W5-44 | 5.x | 1, 2 | ST5-05 | P | verified |  |
 | W5-45 | 5.x | 1 | ST5-03 | F+P | corrected |  |
-| W5-46 | 5.x | 1 | ST5-03 | F+P | corrected |  |
+| W5-46 | 5.x | 1 | ST5-03 | F+P | corrected | gated on 5.2.4 (B8) |
 | W5-48 | 5.x | 1 | ST5-W5-48 | P | corrected |  |
 | W5-49 | 5.x | 1 | ST5-04 | F+P | corrected |  |
 | W5-50 | 5.x | 1 | ST5-01 | F | verified |  |
@@ -2954,11 +2981,12 @@ commit, in `phases` order:
 - A6 Re-check under ask-first skips the intake (`180d03f6`);
 - B7 Run checks: no Agent bug (the kit's click waited for frames in a
   background tab); the kit asserts the button is enabled within 500 ms
-  of the card on both versions.
+  of the card on both versions;
+- B8 the ST5 rows against `rc-5.2.4`: W5-46 (ST5-03) gated on 5.2.4
+  (`workflowWaitTime` or 8 s, older 5 s); W5-48, W5-51, W5-63 unchanged.
 
 **Open, in the owner's order:**
 
-- B8: W5-46, W5-48, W5-51, W5-63 against `rc-5.2.4` and the pin;
 - C9 to C15 (U-1 to U-7);
 - D: the full E2E with budgets, preflight, §9 and the parity table, the
   final REPORT and hand-test script.
@@ -2976,4 +3004,5 @@ when the SE names it; corrected with D's §9 update.
 
 W5-51 waits for a release with `bc82576a`.
 
-**Exact next step:** B8, the four ST5 rows against `rc-5.2.4`.
+**Exact next step:** C9 (U-1), the persistent checklist above the result
+card.
