@@ -248,16 +248,8 @@ describe("Phase 4 step 4, 5.x: the case cards by keyboard and screen reader", ()
       const recheck = result.getByRole("button", { name: "Re-check" });
       await tabTo(panel, recheck, "Re-check");
       await panel.keyboard.press("Enter");
-      // Ask-first holds every content request until Run checks
-      // (D-ASKFIRST), so Re-check asks again; that card works by keyboard too.
-      const again = panel.getByTestId("intake-card").nth(1);
-      await again.waitFor({ timeout: 30_000 });
-      await shiftTabTo(
-        panel,
-        again.getByRole("button", { name: "Run checks" }),
-        "Run checks on Re-check",
-      );
-      await panel.keyboard.press("Enter");
+      // Owner A6: Re-check under ask-first reuses the confirmed IDs, so no
+      // second intake card; the checks read fresh and the result follows.
       await panel
         .getByRole("region", { name: TITLE })
         .nth(1)
@@ -272,6 +264,7 @@ describe("Phase 4 step 4, 5.x: the case cards by keyboard and screen reader", ()
             `${error.message}\ncards: ${JSON.stringify(shown)}; intakes: ${intakes}`,
           );
         });
+      assert.equal(await panel.getByTestId("intake-card").count(), 1);
       assert.equal(model.requests.length, 0, "no model request");
       assert.deepEqual(panel.consoleErrors, []);
     } finally {
