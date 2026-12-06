@@ -219,6 +219,30 @@ describe("replayResourceSource", () => {
     expect(evidence.files["segment.json"]?.detail).toContain("network");
   });
 
+  it("says why a file was not read in words, without the failure's code (owner C14)", async () => {
+    const source = createReplaySource({
+      fetchImpl: (async () =>
+        new Response("[1,2,3,4,5]", {
+          headers: { "content-type": "application/json" },
+        })) as unknown as typeof fetch,
+      policyOrigins: async () => [CDN],
+      maxFileBytes: 4,
+    });
+    const resolved = await source.resolveContext({
+      tenantId: TENANT,
+      applicationId: APP,
+      environmentId: ENV,
+    });
+    if (!resolved.ok) throw new Error(resolved.detail);
+    const evidence = await loadEvidenceFrom(
+      replayResourceSource(source, resolved.context, ["segment.json"]),
+      ["segment.json"],
+    );
+    const detail = evidence.files["segment.json"]?.detail ?? "";
+    expect(detail).toMatch(/^The file is over 4 bytes/);
+    expect(detail).not.toMatch(/too_large/);
+  });
+
   it("keeps a denied file's body out, through the loader's own deny-list check", async () => {
     settings.value = {
       redactionMode: "strict",

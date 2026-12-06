@@ -296,7 +296,13 @@ export function asCall(
       ...resource,
       failed: true,
       status: 0,
-      errorText: `${result.failure}: ${result.detail}`,
+      // The SE reads this: a network failure's detail is the browser's own
+      // message ("Failed to fetch"), which needs the lead; every other
+      // detail is already a sentence, and the failure code is not for them.
+      errorText:
+        result.failure === "network"
+          ? `network error: ${result.detail}`
+          : result.detail,
     },
   };
 }
