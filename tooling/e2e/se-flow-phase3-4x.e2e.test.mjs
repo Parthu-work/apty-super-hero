@@ -423,6 +423,71 @@ describe("owner C14: the flow walk, 4.x, Phase 3 symptoms", () => {
   }
 });
 
+describe("owner C14: edge cases, 4.x", () => {
+  /** An S-ANNOUNCE case with `setup` swapped in for its files. */
+  const announceCase = async (setup) => {
+    setup();
+    try {
+      return await runCase(harness(), {
+        open: opener("/crm/app.html"),
+        userId: USER,
+        message: "the announcement 'Quarter close' isn't showing",
+        title: ANNOUNCE_TITLE,
+      });
+    } finally {
+      content.overrides.clear();
+    }
+  };
+  /** No data, the reason in words (no failure code), and no model request. */
+  const noDataSaying = (run, reason) => {
+    assert.match(run.text, /Could not read Apty's data/);
+    assert.match(run.text, reason);
+    assert.doesNotMatch(run.text, /\b(?:too_large|unparsable)\b/);
+    assert.equal(run.modelRequests, 0);
+  };
+
+  it("an empty announcement.json is no data, read as not JSON", async () => {
+    const run = await announceCase(() =>
+      content.overrides.set(`${env}/announcement.json`, ""),
+    );
+    noDataSaying(run, /announcement\.json failed \(The body is not JSON\.\)/);
+  });
+
+  it("an announcement.json over the 5 MB limit is not read, and says so", async () => {
+    const run = await announceCase(() =>
+      content.overrides.set(
+        `${env}/announcement.json`,
+        JSON.stringify([ANNOUNCEMENT, { pad: "x".repeat(5_100_000) }]),
+      ),
+    );
+    noDataSaying(run, /The file is over 5000000 bytes, the limit for one file/);
+  });
+
+  it("a page no environment's URL matches says so, and never sends the SE to the Client", async () => {
+    // 4.x keeps one `url` per environment, keyed by the environment's id.
+    const appUrls = JSON.parse(routes()[`${tenant}/app-urls.json`]).map(
+      (application) => ({
+        ...application,
+        environments: Object.fromEntries(
+          Object.entries(application.environments).map(([id, e]) => [
+            id,
+            { ...e, url: "https://unmatched.invalid/*" },
+          ]),
+        ),
+      }),
+    );
+    const run = await announceCase(() =>
+      content.overrides.set(`${tenant}/app-urls.json`, JSON.stringify(appUrls)),
+    );
+    noDataSaying(
+      run,
+      /no environment's URL pattern in app-urls\.json matches this page, so nothing from Apty loads here/,
+    );
+    assert.match(run.text, /Fix what stopped the Agent reading Apty's files/);
+    assert.doesNotMatch(run.text, /connection to the Apty Client/);
+  });
+});
+
 describe("Phase 3, 4.x: each symptom and its decided cause", () => {
   it("S-ANNOUNCE: dismissed in this browser session (AN4-A4-08), only the ids read from sessionStorage; its template is not published (AN4-A4-14, the reused D-14)", async () => {
     const run = await phase3Case("/crm/dismissed.html", {

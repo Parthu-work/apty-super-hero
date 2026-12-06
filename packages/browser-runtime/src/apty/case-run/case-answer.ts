@@ -116,7 +116,7 @@ export async function runCase4x(
           ...(sources.readOtherList ? { readList: sources.readOtherList } : {}),
         },
       ),
-    noDataOf: (evidence) => noData4x(evidence, sources.online ?? true),
+    noDataOf: (evidence) => noData4x(evidence, sources.online ?? true, wanted),
     pageOf: async (evidence) => {
       const read = await sources.readPage(
         page4xRequest(

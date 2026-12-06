@@ -219,3 +219,64 @@ describe("the 4.x case run (WP10)", () => {
     expect(pageFacts4x(read({ worldReads })).worldReads).toEqual(worldReads);
   });
 });
+
+describe("noData4x: a file the case cannot read (owner C14 gap, 4.x)", () => {
+  const withFile = (name: string, file: Record<string, unknown>) => {
+    const evidence = evidenceFrom(capture("content-4x"));
+    return {
+      ...evidence,
+      files: { ...evidence.files, [name]: { name, ...file } },
+    } as ClientEvidence;
+  };
+
+  it("the symptom's own file, unread, is no data, said in words", () => {
+    const evidence = withFile("announcement.json", {
+      status: "failed",
+      detail: "The body is not JSON.",
+    });
+    expect(noData4x(evidence, true, ["S-ANNOUNCE"])).toBe(
+      "The request for announcement.json failed (The body is not JSON.).",
+    );
+    expect(noData4x(evidence, true, ["S-TOOLTIP"])).toBeUndefined();
+  });
+
+  it("a workflow's flow.json, unread, is no data even with app-urls.json read", () => {
+    const evidence = withFile("flow.json", {
+      status: "http_error",
+      httpStatus: 500,
+    });
+    expect(noData4x(evidence, true, ["S-LIST"])).toBe(
+      "flow.json failed to load (HTTP 500).",
+    );
+  });
+
+  it("an empty list stays the groups' finding", () => {
+    const evidence = withFile("announcement.json", {
+      status: "empty",
+      httpStatus: 200,
+      json: [],
+    });
+    expect(noData4x(evidence, true, ["S-ANNOUNCE"])).toBeUndefined();
+  });
+
+  it("with neither flow.json nor app-urls.json read, the reason is in words, with no failure code", () => {
+    const evidence = withFile("app-urls.json", {
+      status: "failed",
+      detail: "The body is not JSON.",
+    });
+    const both = {
+      ...evidence,
+      files: {
+        ...evidence.files,
+        "flow.json": {
+          name: "flow.json",
+          status: "body_unavailable",
+          detail: "The file is over 5000000 bytes, the limit for one file.",
+        },
+      },
+    } as ClientEvidence;
+    const reason = noData4x(both, true, ["S-ANNOUNCE"]);
+    expect(reason).not.toMatch(/\b(?:body_unavailable|failed:)/);
+    expect(reason).toContain("flow.json");
+  });
+});

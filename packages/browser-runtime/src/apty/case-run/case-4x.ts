@@ -18,6 +18,7 @@ import { load4x } from "../diagnosis/load-4x.js";
 import { language4x } from "../diagnosis/locale-4x.js";
 import { onboarding4x } from "../diagnosis/onboarding-4x.js";
 import {
+  FILE_PROBLEMS,
   fileOf,
   isRec,
   jsonOf,
@@ -31,7 +32,7 @@ import { ruleProbes4x } from "../diagnosis/rule-inputs-4x.js";
 import { keptRows } from "../diagnosis/schema-causes.js";
 import { theme4x } from "../diagnosis/theme-rows.js";
 import { tooltip4x } from "../diagnosis/tooltip-4x.js";
-import type { ClientEvidence } from "../diagnosis/types.js";
+import type { ClientEvidence, LoadedFile } from "../diagnosis/types.js";
 import { validation4x } from "../diagnosis/validation-4x.js";
 import type { Page4xRead, Page4xRequest } from "../probes/page-4x.js";
 import {
@@ -212,16 +213,50 @@ export function pageFacts4x(
   };
 }
 
-/** No issue can be found when neither app-urls.json nor flow.json was read. */
+/** The 4.x file that holds each item symptom's item. */
+const OWN_FILE_4X: Partial<Record<SymptomId, string>> = {
+  "S-LIST": "flow.json",
+  "S-AUTO": "flow.json",
+  "S-LAUNCH": "flow.json",
+  "S-STEP": "flow.json",
+  "S-TOOLTIP": "tooltip.json",
+  "S-LAUNCHER": "launcher.json",
+  "S-VALIDATION": "validation.json",
+  "S-ANNOUNCE": "announcement.json",
+  "S-KC": "knowledge-content.json",
+  "S-ONBOARD": "onboarding.json",
+};
+
+const read = (file: LoadedFile) =>
+  file.status === "ok" || file.status === "empty";
+
+const problemOf = (file: LoadedFile) =>
+  file.status === "ok" ? "" : FILE_PROBLEMS[file.status].text(file);
+
+/**
+ * No issue can be found when neither app-urls.json nor flow.json was read,
+ * or when the file holding the symptom's item was not (owner C14, as 5.x
+ * does). An empty list stays the groups' finding.
+ */
 export function noData4x(
   evidence: ClientEvidence,
   online = true,
+  symptoms: readonly SymptomId[] = [],
 ): string | undefined {
   const flows = fileOf(evidence, "flow.json");
   const urls = fileOf(evidence, "app-urls.json");
-  const read = (s: string) => s === "ok" || s === "empty";
-  if (read(flows.status) || read(urls.status)) return undefined;
-  if (!online)
-    return "You're offline: the Agent couldn't reach Apty's content host.";
-  return `flow.json: ${flows.status}${flows.detail ? ` (${flows.detail})` : ""}`;
+  if (!read(flows) && !read(urls)) {
+    return online
+      ? problemOf(flows)
+      : "You're offline: the Agent couldn't reach Apty's content host.";
+  }
+  const own = symptoms
+    .map((symptom) => OWN_FILE_4X[symptom])
+    .find((name) => name !== undefined);
+  const file = own ? fileOf(evidence, own) : undefined;
+  // A file the case never asked for is no failure of the item's own file.
+  if (!file || read(file) || file.status === "not_observed") return undefined;
+  return online
+    ? problemOf(file)
+    : "You're offline: the Agent couldn't reach Apty's content host.";
 }
