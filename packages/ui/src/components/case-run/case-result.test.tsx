@@ -146,3 +146,33 @@ describe("CaseResult (WP10)", () => {
     expect(screen.queryByText("Was this right?")).toBeNull();
   });
 });
+
+describe("CaseResult, a feature this version names differently (owner C15 step 4)", () => {
+  it("says what the version calls it, with the version, under the header", () => {
+    render(
+      <CaseResult
+        result={{
+          ...base,
+          version: "5.x",
+          versionNotes: [
+            {
+              kind: "renamed",
+              version: "5.x",
+              asked: "S-ONBOARD",
+              feature: "onboarding",
+              name: "checklists",
+            },
+          ],
+        }}
+      />,
+    );
+    expect(
+      screen.getByText("In Apty 5.x this is called checklists."),
+    ).toBeTruthy();
+  });
+
+  it("shows no note when the version uses the asked name", () => {
+    render(<CaseResult result={base} />);
+    expect(screen.queryByText(/this is called/)).toBeNull();
+  });
+});

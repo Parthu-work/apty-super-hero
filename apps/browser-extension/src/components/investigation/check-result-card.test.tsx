@@ -1315,3 +1315,46 @@ describe("SE flow WP13: Was this right? on a found cause", () => {
     expect(screen.queryByTestId("issue-mark")).toBeNull();
   });
 });
+
+describe("CheckResultCard, a feature not in this version (owner C15 step 4)", () => {
+  const notInVersion = {
+    packId: "content-not-visible",
+    cardPageId: "",
+    verifiedOn: "",
+    aptyVersion: "4.x",
+    subject: { kind: "workflow", query: "Create a lead", matched: [] },
+    gates: [],
+    verdict: {
+      status: "out_of_scope",
+      headline: "Apty 4.x has no reminders.",
+      causes: [],
+    },
+    confidence: "unknown",
+    files: [],
+    notChecked: [],
+    notInVersion: {
+      kind: "notInVersion",
+      version: "4.x",
+      asked: "S-REMIND",
+      feature: "reminders",
+      closest: "recurringAnnouncements",
+    },
+  };
+
+  it("says the version has no such feature, names the closest as not verified, and shows no check", () => {
+    render(<CheckResultCard tool={tool(notInVersion)} />);
+    const card = screen.getByRole("region", { name: "Reminders in Apty 4.x" });
+    expect(within(card).getByText("Not in Apty 4.x")).toBeInTheDocument();
+    expect(
+      within(card).getByText(
+        "Apty 4.x has no reminders: the released 4.x player has none, so no check ran.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(card).getByText(
+        "The closest 4.x feature is recurring announcements. NOT VERIFIED: it may not be the same feature.",
+      ),
+    ).toBeInTheDocument();
+    expect(card.textContent).not.toMatch(/✗|Cause found|Get evidence|Fix:/);
+  });
+});

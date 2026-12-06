@@ -69,6 +69,13 @@ export {
   USER_GROUPS,
 } from "./apty/coverage/symptoms.js";
 export {
+  symptomsForVersion,
+  VERSION_NAMED,
+  type VersionFeature,
+  type VersionNote,
+  versionNoteText,
+} from "./apty/coverage/version-names.js";
+export {
   CONTAINER_THRESHOLD_5X,
   constantScreenToken,
   containersScorePasses,

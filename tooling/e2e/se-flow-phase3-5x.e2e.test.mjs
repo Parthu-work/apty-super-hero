@@ -26,6 +26,7 @@ import {
   assertCleanCase,
   assertFollowUpAndRecheck,
   assertUserFileAndSession,
+  copiedAnswer,
   recordWalk,
   runCase,
   startContentHost,
@@ -303,6 +304,45 @@ const ANNOUNCE_TITLE = "Why “Quarter close reminder” may not be visible";
 const families = (run) =>
   new Set(run.rowIds.map((id) => id.split(":")[1]?.split("-")[0]));
 
+describe("owner C15: one feature, two names", () => {
+  it("'onboarding' wording runs the 5.x checklist checks and says what 5.x calls it, with no workflow finding", async () => {
+    const run = await runCase(harness(), {
+      open: opener("/app.html"),
+      userId: USER,
+      keep: true,
+      message: "the onboarding task 'Getting started' doesn't show",
+      title: "Why “Getting started” may not be visible",
+    });
+    const note = "In Apty 5.x this is called checklists.";
+    await run.card.getByText(note).waitFor();
+    assert.ok(
+      run.rowIds.some((id) => id.split(":")[1]?.startsWith("CL5-")),
+      JSON.stringify(run.rowIds),
+    );
+    assert.ok((await copiedAnswer(run.panel)).includes(note));
+    assert.doesNotMatch(
+      (await run.card.textContent()) ?? "",
+      /No workflow|workflow “Getting started”/,
+    );
+    await run.panel.close();
+    await run.page.close();
+  });
+
+  it("'checklist' wording runs the same checks with no note", async () => {
+    const run = await runCase(harness(), {
+      open: opener("/app.html"),
+      userId: USER,
+      keep: true,
+      message: "the checklist 'Getting started' isn't showing",
+      title: "Why “Getting started” may not be visible",
+    });
+    assert.ok(run.rowIds.some((id) => id.split(":")[1]?.startsWith("CL5-")));
+    assert.equal(await run.card.getByText(/this is called/).count(), 0);
+    await run.panel.close();
+    await run.page.close();
+  });
+});
+
 describe("owner C14: the flow walk, 5.x, Phase 3 symptoms", () => {
   for (const [symptom, message, title] of [
     [
@@ -325,10 +365,11 @@ describe("owner C14: the flow walk, 5.x, Phase 3 symptoms", () => {
       "the workflow 'Create a lead' shows in English instead of German",
       "Why “Create a lead” may not show in the reader's language",
     ],
+    // Owner C15 step 4: 5.x onboarding is the checklist feature.
     [
       "S-ONBOARD",
-      "the onboarding task 'New starter' doesn't show",
-      "Why the onboarding task “New starter” may not show or tick",
+      "the onboarding task 'Getting started' doesn't show",
+      "Why “Getting started” may not be visible",
     ],
     ["S-DAPTY", "Dapty is not answering my user", "Ask Dapty chat check"],
     ["S-LOGS", "any errors in the console?", "Errors and logs"],

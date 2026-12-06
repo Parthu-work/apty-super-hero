@@ -11,6 +11,7 @@ import {
   ruleStatus,
 } from "../apty/coverage/registry.js";
 import type { CheckGroup, SymptomId } from "../apty/coverage/symptoms.js";
+import type { VersionNote } from "../apty/coverage/version-names.js";
 import { GROUP_ORDER } from "../apty/coverage/symptoms.js";
 import type { ChecklistRow } from "./rows.js";
 
@@ -46,6 +47,8 @@ export interface CaseRunResult {
   changed?: string[];
   /** The SE's question as the chat shows it (masked), so Re-check can ask it again. */
   question?: string;
+  /** Owner C15: a feature this version calls by another name, shown with the version. */
+  versionNotes?: VersionNote[];
 }
 
 export const CASE_HEADLINES: Record<CaseStatus, string> = {

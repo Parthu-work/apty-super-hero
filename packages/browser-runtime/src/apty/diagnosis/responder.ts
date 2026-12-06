@@ -14,9 +14,13 @@ import {
   type SelectorRef,
   type SymptomId,
   siteKeyOf,
+  symptomsForVersion,
   type TabVersionSource,
   type TurnDecision,
   USER_GROUPS,
+  VERSION_NAMED,
+  type VersionNote,
+  versionNoteText,
   withRow,
 } from "@apty/agent-core";
 import {
@@ -916,6 +920,76 @@ async function modelRoute(
     : { decision };
 }
 
+function intakeVersionOf(intake: Intake): AptyVersion | undefined {
+  const value = intake.fields.find((f) => f.field === "version")?.value;
+  return value === "4.x" || value === "5.x" ? value : undefined;
+}
+
+/** The content kind each version's own symptom checks, as the router routes it. */
+const VERSION_SYMPTOM_KIND: Partial<Record<SymptomId, ContentKind>> = {
+  "S-CHECKLIST": "checklist",
+  "S-ONBOARD": "workflow",
+};
+
+/** The route of the symptom a version runs in place of the one asked. */
+function routeForVersion(
+  route: CheckRoute,
+  symptoms: readonly SymptomId[],
+): CheckRoute {
+  const kind = symptoms
+    .map((s) => VERSION_SYMPTOM_KIND[s])
+    .find((k) => k !== undefined);
+  if (route.packId !== "content-not-visible" || !kind) return route;
+  return {
+    packId: "content-not-visible",
+    kind,
+    ...(route.query ? { query: route.query } : {}),
+  } as Route;
+}
+
+/**
+ * Owner C15 step 4: the feature is not in this version. No check runs and
+ * nothing is read; the answer names the closest feature as NOT VERIFIED.
+ */
+async function notInVersionAnswer(
+  notes: readonly VersionNote[],
+  route: CheckRoute,
+  sources: ResponderSources,
+  runContext: unknown,
+) {
+  const note = notes[0] as VersionNote;
+  const text = notes.map(versionNoteText).join(" ");
+  const query = "query" in route ? route.query : undefined;
+  const result: DiagnosisResult = {
+    packId: "content-not-visible",
+    cardPageId: "",
+    verifiedOn: "",
+    aptyVersion: note.version,
+    subject: { kind: "workflow", ...(query ? { query } : {}), matched: [] },
+    gates: [],
+    verdict: { status: "out_of_scope", headline: text, causes: [] },
+    confidence: "unknown",
+    files: [],
+    notChecked: [],
+    notInVersion: note,
+  };
+  await getRedactionMode();
+  return {
+    toolName: RUN_DIAGNOSIS,
+    params: applyResultPrivacy(
+      paramsOf(route),
+      currentValuePolicy(),
+    ) as ReturnType<typeof paramsOf>,
+    result,
+    transcript: `${text} No check ran.`,
+    decision: {
+      route: "check",
+      ...tabVersionOf(await sources.pageUrlOf(runContext)),
+      checkPackId: route.packId,
+    } satisfies TurnDecision,
+  };
+}
+
 /** @internal */
 export const CASE_INTAKE = "case_intake";
 
@@ -1134,19 +1208,40 @@ export function createDiagnosisResponder(
       });
     }
     if (!found) return modelRoute(input, sources, runContext);
-    const route =
+    let route: CheckRoute =
       found.packId === "dapty-conversation"
         ? found
         : withWorkflowSymptom(found, input);
     const symptoms = intakeSymptoms(input, route);
     let intake: Intake | undefined;
-    if (symptoms.length > 0 && sources.intakeOf) {
-      intake = await sources.intakeOf(runContext, {
-        message: input,
-        symptoms,
-        ...(runCheck?.context ? { given: runCheck.context } : {}),
-        ...(runCheck?.fresh ? { recheck: true } : {}),
-      });
+    let versionNotes: VersionNote[] = [];
+    const intakeOf = sources.intakeOf;
+    if (symptoms.length > 0 && intakeOf) {
+      const askIntake = (wanted: readonly SymptomId[]) =>
+        intakeOf(runContext, {
+          message: input,
+          symptoms: wanted,
+          ...(runCheck?.context ? { given: runCheck.context } : {}),
+          ...(runCheck?.fresh ? { recheck: true } : {}),
+        });
+      intake = await askIntake(symptoms);
+      // Owner C15 step 4: once the version is known, a feature it names
+      // differently runs that version's checks, and one it lacks runs none.
+      const named = intake.symptoms.some((s) => VERSION_NAMED.has(s))
+        ? symptomsForVersion(
+            intake.symptoms,
+            intakeVersionOf(intake) ??
+              tabVersionOf(await sources.pageUrlOf(runContext)).version,
+          )
+        : { symptoms: intake.symptoms, notes: [] };
+      if (named.notes.length > 0) {
+        if (named.symptoms.length === 0) {
+          return notInVersionAnswer(named.notes, route, sources, runContext);
+        }
+        versionNotes = named.notes;
+        route = routeForVersion(route, named.symptoms);
+        intake = await askIntake(named.symptoms);
+      }
       if (!intake.ready) {
         return intakeAnswer(input, intake, route as Route, sources, runContext);
       }
@@ -1203,7 +1298,16 @@ export function createDiagnosisResponder(
     };
     const checks = (push: (row: ChecklistRow) => void = () => {}) =>
       (intake
-        ? runCaseRoute(input, route, intake, sources, runContext, policy, push)
+        ? runCaseRoute(
+            input,
+            route,
+            intake,
+            sources,
+            runContext,
+            policy,
+            push,
+            versionNotes,
+          )
         : runRoute(route, sources, runContext, policy)
       ).then((settled) => ({
         ...settled,
@@ -1363,6 +1467,7 @@ async function runCaseRoute(
   runContext: unknown,
   policy: ReturnType<typeof currentValuePolicy>,
   push: (row: ChecklistRow) => void,
+  versionNotes: readonly VersionNote[] = [],
 ): Promise<{ result: DiagnosisResult; transcript: string }> {
   const symptoms = intake.symptoms.filter((s) => CASE_SYMPTOMS.has(s));
   const filesOf = sources.filesOf;
@@ -1536,7 +1641,11 @@ async function runCaseRoute(
         });
   rememberCaseRows(conversation, key, caseRun.rows);
   const shownCase = applyResultPrivacy(
-    { ...caseRun, question: input.slice(0, 300) },
+    {
+      ...caseRun,
+      question: input.slice(0, 300),
+      ...(versionNotes.length > 0 ? { versionNotes: [...versionNotes] } : {}),
+    },
     policy,
   ) as CaseRunResult;
   rememberCase(conversation, {
@@ -1546,12 +1655,15 @@ async function runCaseRoute(
   const added = shownCase.issues.filter(
     (c) => !settled.result.verdict.causes.some((k) => k.ruleId === c.ruleId),
   );
+  const notes = versionNotes.map(versionNoteText);
   return {
     result: { ...settled.result, caseRun: shownCase },
-    transcript:
+    transcript: [
+      ...notes,
       added.length > 0
         ? `${settled.transcript}\nAlso found: ${added.map((c) => `[${c.ruleId}] ${c.summary}`).join(" ")}`
         : settled.transcript,
+    ].join("\n"),
   };
 }
 

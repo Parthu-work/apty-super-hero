@@ -4,6 +4,7 @@ import {
   type Intake,
   isLocalAnswer,
   KB_NO_CARD_INSTRUCTION,
+  type SymptomId,
 } from "@apty/agent-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -1724,5 +1725,136 @@ describe("the case's files as the browser reads them (D-3 findings)", () => {
       undefined,
       true,
     ]);
+  });
+});
+
+describe("a feature this version names differently, or lacks (owner C15 step 4)", () => {
+  const PAGE = "https://uat.crm.example.com/leads/42";
+  const intakeFor =
+    (version: "4.x" | "5.x", ready = true) =>
+    async (_context: unknown, request: { symptoms: readonly SymptomId[] }) =>
+      ({
+        symptoms: [...request.symptoms],
+        groups: [],
+        fields: [{ field: "version", value: version, from: "page" }],
+        missing: ready ? [] : ["userId"],
+        openPage: false,
+        userCopyStep: false,
+        askFirst: false,
+        ready,
+      }) as Intake;
+  const settledOf = async (answer: unknown) => {
+    if (!isLocalAnswer(answer as never)) throw new Error("expected an answer");
+    const local = answer as { final?: Promise<{ result: unknown }> };
+    return ((await local.final) ?? (answer as { result: unknown }))
+      .result as DiagnosisResult;
+  };
+
+  it("5.x: onboarding runs the checklist checks and says what 5.x calls it", async () => {
+    const intakeOf = vi.fn(intakeFor("5.x"));
+    const respond = createDiagnosisResponder({
+      filesOf: async () => evidenceFrom(capture()),
+      pageUrlOf: async () => PAGE,
+      intakeOf,
+    });
+    const result = await settledOf(
+      await respond("the onboarding task 'Getting started' doesn't show", {
+        runContext: { conversationId: "c15-onboard-5x", tabId: 3 },
+      }),
+    );
+    expect(intakeOf).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ symptoms: ["S-CHECKLIST"] }),
+    );
+    expect(result.subject.kind).toBe("checklist");
+    expect(result.caseRun?.symptoms).toEqual(["S-CHECKLIST"]);
+    expect(result.caseRun?.versionNotes).toEqual([
+      expect.objectContaining({
+        kind: "renamed",
+        version: "5.x",
+        name: "checklists",
+      }),
+    ]);
+    expect(result.verdict.causes.map((c) => c.summary).join(" ")).not.toMatch(
+      /workflow/i,
+    );
+  });
+
+  it("4.x: a checklist runs the onboarding checks and says what 4.x calls it", async () => {
+    const intakeOf = vi.fn(intakeFor("4.x"));
+    const respond = createDiagnosisResponder({
+      filesOf: async () => evidenceFrom(capture("content-4x")),
+      pageUrlOf: async () => PAGE,
+      intakeOf,
+    });
+    const result = await settledOf(
+      await respond("the checklist 'New starter' isn't showing", {
+        runContext: { conversationId: "c15-checklist-4x", tabId: 3 },
+      }),
+    );
+    expect(intakeOf).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ symptoms: ["S-ONBOARD"] }),
+    );
+    expect(result.subject.kind).toBe("workflow");
+    expect(result.caseRun?.symptoms).toEqual(["S-ONBOARD"]);
+    expect(result.caseRun?.versionNotes).toEqual([
+      expect.objectContaining({
+        kind: "renamed",
+        version: "4.x",
+        name: "onboarding",
+      }),
+    ]);
+  });
+
+  it("4.x: a reminder is not in the version: no checks, no files, no case, no intake card, the closest feature not verified", async () => {
+    const filesOf = vi.fn(async () => evidenceFrom(capture("content-4x")));
+    const intakeOf = vi.fn(intakeFor("4.x", false));
+    const respond = createDiagnosisResponder({
+      filesOf,
+      pageUrlOf: async () => PAGE,
+      intakeOf,
+    });
+    const answer = await respond(
+      "the reminder for 'Create a lead' never showed",
+      { runContext: { conversationId: "c15-remind-4x", tabId: 3 } },
+    );
+    expect(answer?.toolName).toBe(RUN_DIAGNOSIS);
+    expect(answer).not.toHaveProperty("progress");
+    const result = await settledOf(answer);
+    expect(result.notInVersion).toMatchObject({
+      kind: "notInVersion",
+      version: "4.x",
+      feature: "reminders",
+      closest: "recurringAnnouncements",
+    });
+    expect(result.verdict).toMatchObject({
+      status: "out_of_scope",
+      causes: [],
+    });
+    expect(result.caseRun).toBeUndefined();
+    expect(result.checklist).toBeUndefined();
+    expect(filesOf).not.toHaveBeenCalled();
+    expect(intakeOf).toHaveBeenCalledTimes(1);
+    expect((answer as { transcript?: string }).transcript).toContain(
+      "Apty 4.x has no reminders. The closest 4.x feature is recurring announcements (NOT VERIFIED as the same).",
+    );
+  });
+
+  it("5.x: a reminder keeps its own checks", async () => {
+    const intakeOf = vi.fn(intakeFor("5.x"));
+    const respond = createDiagnosisResponder({
+      filesOf: async () => evidenceFrom(capture()),
+      pageUrlOf: async () => PAGE,
+      intakeOf,
+    });
+    const result = await settledOf(
+      await respond("the reminder for 'Create a lead' never showed", {
+        runContext: { conversationId: "c15-remind-5x", tabId: 3 },
+      }),
+    );
+    expect(result.notInVersion).toBeUndefined();
+    expect(result.caseRun?.symptoms).toEqual(["S-REMIND"]);
+    expect(result.caseRun?.versionNotes).toBeUndefined();
   });
 });

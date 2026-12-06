@@ -101,6 +101,16 @@ export function CaseResult({
           <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
           {t(HEADER_KEY[result.status])}
         </h3>
+        {result.versionNotes?.map((note) =>
+          note.kind === "renamed" && note.name ? (
+            <p key={note.asked} className="text-sm text-muted-foreground">
+              {t("caseResult.versionName", {
+                version: note.version,
+                name: t(`versionFeature.${note.name}`),
+              })}
+            </p>
+          ) : null,
+        )}
         {result.status === "no_data" && result.noDataReason && (
           <p className="text-sm text-muted-foreground">{result.noDataReason}</p>
         )}

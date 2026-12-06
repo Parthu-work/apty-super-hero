@@ -678,7 +678,8 @@ function walkSteps() {
   return { steps, step };
 }
 
-async function copiedAnswer(panel) {
+/** The text Copy for support writes, with the clipboard captured. */
+export async function copiedAnswer(panel) {
   await panel.evaluate(() => {
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,

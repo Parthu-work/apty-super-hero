@@ -17,7 +17,9 @@ import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import {
   launchBrowser,
+  openSidePanel,
   ROOT,
+  sendChat,
   startMockModel,
   startPageServer,
   tempDir,
@@ -28,6 +30,7 @@ import {
   assertCleanCase,
   assertFollowUpAndRecheck,
   assertUserFileAndSession,
+  copiedAnswer,
   recordWalk,
   runCase,
   startContentHost,
@@ -273,6 +276,75 @@ const ANNOUNCE_TITLE = "Why “Quarter close” may not be visible";
 const families = (run) =>
   new Set(run.rowIds.map((id) => id.split(":")[1]?.split("-")[0]));
 
+describe("owner C15: one feature, two names, and one 4.x lacks", () => {
+  it("'checklist' wording runs the 4.x onboarding checks and says what 4.x calls it", async () => {
+    const run = await runCase(harness(), {
+      open: opener("/crm/app.html"),
+      userId: USER,
+      keep: true,
+      message: "the checklist 'New starter' isn't showing",
+      title: "Why the onboarding task “New starter” may not show or tick",
+    });
+    const note = "In Apty 4.x this is called onboarding.";
+    await run.card.getByText(note).waitFor();
+    assert.ok(families(run).has("ON4"), seen(run));
+    assert.ok((await copiedAnswer(run.panel)).includes(note));
+    await run.panel.close();
+    await run.page.close();
+  });
+
+  it("'onboarding' wording runs the same checks with no note", async () => {
+    const run = await runCase(harness(), {
+      open: opener("/crm/app.html"),
+      userId: USER,
+      keep: true,
+      message: "the onboarding task 'New starter' doesn't show",
+      title: "Why the onboarding task “New starter” may not show or tick",
+    });
+    assert.ok(families(run).has("ON4"), seen(run));
+    assert.equal(await run.card.getByText(/this is called/).count(), 0);
+    await run.panel.close();
+    await run.page.close();
+  });
+
+  it("a reminder: not in 4.x, the closest feature not verified; no check, intake card, item read or model call", async () => {
+    const page = await opener("/crm/app.html")();
+    const panel = await openSidePanel(browser, model, page);
+    const servedBefore = content.served.length;
+    const modelBefore = model.requests.length;
+    await sendChat(panel, "the reminder for 'Create a lead' never showed");
+    const card = panel.getByRole("region", { name: "Reminders in Apty 4.x" });
+    await card.waitFor({ timeout: 45_000 });
+    await card.getByText("Not in Apty 4.x").waitFor();
+    await card
+      .getByText(
+        "Apty 4.x has no reminders: the released 4.x player has none, so no check ran.",
+      )
+      .waitFor();
+    await card
+      .getByText(
+        "The closest 4.x feature is recurring announcements. NOT VERIFIED: it may not be the same feature.",
+      )
+      .waitFor();
+    assert.equal(await panel.getByTestId("intake-card").count(), 0);
+    assert.equal(await panel.getByTestId("case-result").count(), 0);
+    assert.doesNotMatch((await card.textContent()) ?? "", /✗/);
+    // The intake settles the version and the page's user from the tenant's
+    // and application's own files; no item, environment or user file is read.
+    const read = content.served.slice(servedBefore).map((r) => r.path);
+    assert.deepEqual(
+      read.filter(
+        (path) => path.includes(`/env-${ENV}/`) || path.includes("/users/"),
+      ),
+      [],
+      JSON.stringify(read),
+    );
+    assert.equal(model.requests.length, modelBefore, "no model request");
+    await panel.close();
+    await page.close();
+  });
+});
+
 describe("owner C14: the flow walk, 4.x, Phase 3 symptoms", () => {
   for (const [symptom, message, title] of [
     [
@@ -280,10 +352,11 @@ describe("owner C14: the flow walk, 4.x, Phase 3 symptoms", () => {
       "the announcement 'Quarter close' isn't showing",
       "Why “Quarter close” may not be visible",
     ],
+    // Owner C15 step 4: a 4.x checklist is the onboarding feature.
     [
       "S-CHECKLIST",
-      "the checklist 'Getting started' isn't showing",
-      "Why “Getting started” may not be visible",
+      "the checklist 'New starter' isn't showing",
+      "Why the onboarding task “New starter” may not show or tick",
     ],
     [
       "S-KC",
@@ -317,11 +390,7 @@ describe("owner C14: the flow walk, 4.x, Phase 3 symptoms", () => {
       "the workflow 'Create a lead' doesn't stay in saved workflows",
       "Why “Create a lead” may not stay in Saved",
     ],
-    [
-      "S-REMIND",
-      "the reminder for 'Create a lead' never showed",
-      "Why the reminder for “Create a lead” may not show",
-    ],
+    // S-REMIND is not in 4.x (owner C15 step 4): "owner C15: …" below.
     [
       "S-LINK",
       "the Apty link to the announcement 'Quarter close' doesn't open",

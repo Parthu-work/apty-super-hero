@@ -12,6 +12,7 @@ import {
   type ChecklistRow,
   type RowStatus,
   rowAreas,
+  versionNoteText,
 } from "@apty/agent-core";
 import { redactText } from "../../runtime/redaction-mode.js";
 
@@ -72,6 +73,7 @@ export function caseSupportText(
   );
   return [
     `Case: ${caseRun.status} · Apty ${caseRun.version} · ${caseRun.headline}`,
+    ...(caseRun.versionNotes ?? []).map(versionNoteText),
     ...(caseRun.noDataReason
       ? [`Why: ${supportClean(caseRun.noDataReason)}`]
       : []),

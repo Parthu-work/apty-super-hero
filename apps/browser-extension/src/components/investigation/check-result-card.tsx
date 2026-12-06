@@ -7,7 +7,11 @@
  * names and file facts only; no raw conditions or URLs.
  */
 
-import { type KbAptyVersion, kbCardUrl } from "@apty/agent-core";
+import {
+  type KbAptyVersion,
+  kbCardUrl,
+  type VersionNote,
+} from "@apty/agent-core";
 import type {
   Cause,
   DiagnosisResult,
@@ -1093,6 +1097,45 @@ function unnamedSymptomTitle(symptoms: readonly string[] | undefined) {
   return PHASE3_TITLE.find(([s]) => symptoms?.includes(s))?.[1].unnamed;
 }
 
+/**
+ * Owner C15 step 4: the feature asked about is not in this version. No
+ * check ran, so the card holds no verdict, only what the version lacks and
+ * the closest feature, which is NOT VERIFIED as the same.
+ */
+function NotInVersionCard({ note }: { note: VersionNote }) {
+  const t = useCheckText();
+  const values = {
+    version: note.version,
+    feature: t(`versionFeature.${note.feature}`),
+    featureTitle: t(`versionFeatureTitle.${note.feature}`),
+    ...(note.closest ? { closest: t(`versionFeature.${note.closest}`) } : {}),
+  };
+  const title = t("checkPack.notInVersion.title", values);
+  return (
+    <section
+      aria-label={title}
+      className="space-y-2 rounded-lg border border-border p-3"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h3 className="min-w-0 break-words text-sm font-medium text-foreground">
+          {title}
+        </h3>
+        <StatusBadge tone="neutral">
+          {t("checkPack.notInVersion.status", values)}
+        </StatusBadge>
+      </div>
+      <p className="text-sm text-foreground">
+        {t("checkPack.notInVersion.body", values)}
+      </p>
+      {note.closest && (
+        <p className="text-sm text-muted-foreground">
+          {t("checkPack.notInVersion.closest", values)}
+        </p>
+      )}
+    </section>
+  );
+}
+
 export function CheckResultCard(props: ToolDisplaySlotProps) {
   // Outside the chat (a test, a stored card) there is no session and no case.
   const sessionId = useContext(ChatContext)?.sessionId ?? null;
@@ -1102,6 +1145,8 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
     isDiagnosisResult(result) ? result.siteKey : undefined,
   );
   if (!isDiagnosisResult(result)) return <DefaultToolDisplay {...props} />;
+  if (result.notInVersion)
+    return <NotInVersionCard note={result.notInVersion} />;
 
   const { verdict, subject, scan } = result;
   const kind = t(`checkPack.kind.${subject.kind}`);

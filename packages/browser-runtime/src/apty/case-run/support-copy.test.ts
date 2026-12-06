@@ -82,6 +82,27 @@ describe("caseSupportText (WP10 item 5)", () => {
   });
 });
 
+describe("caseSupportText with a version's own name (owner C15 step 4)", () => {
+  it("says what the version calls the feature, right after the case line", () => {
+    const text = caseSupportText({
+      ...caseRun,
+      versionNotes: [
+        {
+          kind: "renamed",
+          version: "5.x",
+          asked: "S-ONBOARD",
+          feature: "onboarding",
+          name: "checklists",
+        },
+      ],
+    });
+    expect(text.split("\n").slice(0, 2)).toEqual([
+      "Case: issues · Apty 5.x · Issues found, please fix all of these",
+      "In Apty 5.x this is called checklists.",
+    ]);
+  });
+});
+
 describe("caseSupportText with the checklist (owner U-1)", () => {
   const text = caseSupportText(caseRun, [
     {

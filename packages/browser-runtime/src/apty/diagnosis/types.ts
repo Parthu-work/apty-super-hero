@@ -12,6 +12,7 @@ import type {
   MirrorFault,
   RegexOutcome,
   rules,
+  VersionNote,
 } from "@apty/agent-core";
 import type { AskDaptySummary } from "../ask-dapty/case.js";
 import type { PagePresence } from "../probes/page-readers.js";
@@ -801,6 +802,11 @@ export interface DiagnosisResult {
   dapty?: DaptySummary;
   /** The content files came from Apty's content CDN, as the Apty Client does not report its calls. */
   filesFromCdn?: boolean;
+  /**
+   * Owner C15: the feature asked about does not exist in this version; no
+   * check ran, so nothing here is a finding.
+   */
+  notInVersion?: VersionNote;
   /** The content files were read from the page's network capture (KB-RAG K15). */
   filesFromCapture?: boolean;
   /** The content files were fetched by the Agent for IDs pinned for the case. */

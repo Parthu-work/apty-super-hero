@@ -1779,6 +1779,12 @@
     "scoreGrade": "{{score}} · {{grade}}"
   },
   "checkPack": {
+    "notInVersion": {
+      "title": "{{featureTitle}} in Apty {{version}}",
+      "status": "Not in Apty {{version}}",
+      "body": "Apty {{version}} has no {{feature}}: the released {{version}} player has none, so no check ran.",
+      "closest": "The closest {{version}} feature is {{closest}}. NOT VERIFIED: it may not be the same feature."
+    },
     "provenanceNoCause": "From 5.x code at 4c406d5, not runtime-verified. The rules read these files correctly; no cause found in them.",
     "titleItem": "Why “{{name}}” may not be visible",
     "titleItemAuto": "Why “{{name}}” may not start by itself",
@@ -3094,7 +3100,20 @@
     "candidates": "Possible causes to check",
     "changed": "Changed since last check",
     "notChecked": "Not checked ({{count}})",
-    "recheck": "Re-check"
+    "recheck": "Re-check",
+    "versionName": "In Apty {{version}} this is called {{name}}."
+  },
+  "versionFeature": {
+    "onboarding": "onboarding",
+    "checklists": "checklists",
+    "reminders": "reminders",
+    "recurringAnnouncements": "recurring announcements"
+  },
+  "versionFeatureTitle": {
+    "onboarding": "Onboarding",
+    "checklists": "Checklists",
+    "reminders": "Reminders",
+    "recurringAnnouncements": "Recurring announcements"
   },
   "issueMark": {
     "label": "Was this right?",
