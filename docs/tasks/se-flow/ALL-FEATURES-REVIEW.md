@@ -2656,6 +2656,17 @@ has no 4.x equivalent that can be cited. Closest, NOT VERIFIED as the same:
 recurring announcements (author-scheduled, `announcements.effects.ts:293-313`,
 `recurring-announcement.helpers.ts`).
 
+**An item's name never decides the feature (owner C15-R2).** A kind word
+in the SE's own words wins over one inside a quoted name; a name decides
+only when nothing else names a kind:
+
+| Message | 4.x | 5.x |
+|---|---|---|
+| "the 'Employee onboarding' workflow doesn't start" | workflow (S-LAUNCH, S-AUTO), no note | same |
+| "the 'Month-end checklist' workflow doesn't start" | workflow, no note | same |
+| "the checklist 'Sales workflow basics' isn't showing" | onboarding checks + note (was: the workflow check) | checklist checks (was: the workflow check) |
+| "the onboarding tasks aren't showing" | onboarding checks | checklist checks + note |
+
 **What the SE sees.** The version is the intake's (given, message, pinned
 or page), else the tab's.
 
@@ -2663,7 +2674,7 @@ or page), else the tab's.
 |---|---|---|
 | S-ONBOARD ("onboarding") | ON4 checks, no note | CL5 checks (route `content("checklist")`), "In Apty 5.x this is called checklists." on the result and in Copy for support |
 | S-CHECKLIST ("checklist") | ON4 checks (route `content("workflow")`, as 4.x S-ONBOARD), "In Apty 4.x this is called onboarding." | CL5 checks, no note |
-| S-REMIND ("reminder") | "Reminders in Apty 4.x" card: "Not in Apty 4.x", "Apty 4.x has no reminders…", the closest feature NOT VERIFIED. No intake card, no case, no checklist, no item, environment or user file, no Ask Dapty, no model call. The intake still reads the tenant's and application's own files to settle the version and page user | UH5 checks, no note |
+| S-REMIND ("reminder") | "Reminders in Apty 4.x" card: "Not in Apty 4.x", "Apty 4.x has no reminders…", the close features in order (workflow auto-trigger frequency, then recurring announcements; owner C15-R1), each NOT VERIFIED, and the S-AUTO question suggested. No intake card, no case, no checklist, no item, environment or user file, no Ask Dapty, no model call. The intake still reads the tenant's and application's own files to settle the version and page user | UH5 checks, no note |
 
 The table lives in `agent-core/src/apty/coverage/version-names.ts`
 (`VERSION_NAMES`, with the citations above); `symptomsForVersion` maps the
@@ -2909,6 +2920,15 @@ C11-1, B7, the C12 removals, C13 and C14 verified.
 | C14 gap | The empty, huge and no-matching-environment cases | Add the 4.x cases (another content host and paths) in C15's E2E |
 | C15 step 4 | Version-only features | 4.x "onboarding" and 5.x "checklists": cite whether they are one feature before any `notInVersion`; if they are, say "In Apty <version> this is called <name>" and run that version's checks; if not citable, `notInVersion` naming the closest feature as NOT VERIFIED, never a definite ✗. The same for 4.x S-REMIND. Name mappings go in the parity table **As done (push 2):** see "C15 (U-7): one feature, two names" |
 
+**2026-12-06, the owner's review of `54b90bfa..52b1aa84`.** The B7
+follow-up, F1, `version-names.ts` and the not-in-version card verified; the
+citations checked at both pins.
+
+| # | Question | Answer |
+|---|---|---|
+| C15-R1 | The 4.x reminder's close features | Two, in order: the workflow auto-trigger frequency (apty-assist:player3.0/src/components/app/rule-engine/rule-engine.effects.ts:286-300@bbb4cbc5, `checkFlowAutoTriggerFrequency`, `RuleFrequency.OnceADay` / `OnceAWeek`), then recurring announcements; each NOT VERIFIED; suggest the S-AUTO question for a workflow that keeps coming back. **As done:** `closest` is an ordered list with `suggest: "S-AUTO"`; the card lists both and offers "ask: “the workflow '<name>' keeps starting by itself”" |
+| C15-R2 | Names must not override the item type | The mapping applies only when the SE is talking about the feature. **As done:** the three named cases already routed right (now tested, mutation-proven); the mirror case "the checklist 'Sales workflow basics'" ran the workflow check and is fixed: the router prefers a kind word outside quoted names (`kindIn`) |
+
 **C13 (U-5) as done, 2026-12-06.** The zh copy requirement is removed from
 the live prompts: `FINISH-ALL.md` (Phase 3 step 3 and step 4 titles,
 Phase 4 step 4), `ALL-FEATURES.md` (items 3 and 4),
@@ -3102,6 +3122,8 @@ relevance) are behaviour, not copy, and stay.
 | `tooling` `e2e se-flow-phase3-4x` walk rows (S-CHECKLIST "the checklist 'Getting started'", title "Why “Getting started” may not be visible"; S-REMIND in the walk) | **Changed (owner C15 step 4, 2026-12-06, approved by that instruction):** S-CHECKLIST names the 4.x fixture's onboarding task ("New starter") and expects the onboarding title, as 4.x now runs the onboarding checks for it; S-REMIND leaves the walk (it has no intake, checklist or case on 4.x) for the new "owner C15" case. The other ten rows and every step assertion are unchanged |
 | `tooling` `e2e se-flow-phase3-5x` walk row (S-ONBOARD "the onboarding task 'New starter'", onboarding title) | **Changed (owner C15 step 4, approved):** names the 5.x fixture's checklist ("Getting started") and expects the checklist title, as 5.x now runs the checklist checks; every step assertion unchanged |
 | `tooling` `e2e se-flow-phase3-4x`, `-5x` "owner C15: …" ((new, 5 cases)), `se-flow-kit.mjs` (`copiedAnswer` exported) | **Added (owner C15 step 4):** "checklist" and "onboarding" wording on both versions (the note shown and copied only where the version renames it), and the 4.x reminder card. Run against the old build: the three new-behaviour cases fail, the two no-note controls pass; all 5 pass after |
+| `agent-core` `version-names.test.ts`, `browser-runtime` `responder.test.ts`, `extension` `check-result-card.test.tsx`, `tooling` `e2e se-flow-phase3-4x` (the 4.x reminder: one closest feature, recurring announcements) | **Changed (owner C15-R1, 2026-12-06, approved):** two close features in order, auto-trigger frequency first, each NOT VERIFIED, and the S-AUTO suggestion (with the item's name on the card). Each failed on the old source; 4.x C15 E2E 3/3 after |
+| `browser-runtime` `responder.test.ts` (6 new), `router.test.ts` (4 new), `tooling` `e2e se-flow-phase3-5x` (1 new: a workflow named "Employee onboarding") | **Added (owner C15-R2):** names holding "onboarding" or "checklist" keep the workflow type on both versions, with no note (they passed before; mutation-proven: matching "onboarding" in the whole message, or listing "checklist" before "workflow", fails them); the mirror case (a checklist whose name holds "workflow") failed on the old router, on both versions, and passes after |
 | `extension` `connections-page.test.tsx` ((new cases)) | **Added (owner F1):** with the Client record off or not yet read, no Client card and Open all goes to `apty-studio`; with it optional, the card and `apty-client`. Existing cases run with it optional (mocked hook); no assertion changed. Fails on the old page |
 | `tooling/e2e/a11y-suite.mjs` options ((new case)) | **Added (owner F1):** with the policy cleared, Options has no `#apty-client`, the Connections page has no Apty Client region and no serious axe violation, and Open all opens `?tab=connection#apty-studio`; the policy is restored after. Failed on the old build (the card was there); 4/4 per theme after |
 
