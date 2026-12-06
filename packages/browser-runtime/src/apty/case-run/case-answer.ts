@@ -34,6 +34,7 @@ import { theme5x } from "../diagnosis/theme-rows.js";
 import { type ToolElement, tooltip5x } from "../diagnosis/tooltip-5x.js";
 import type {
   ClientEvidence,
+  ContentKind,
   DiagnosisResult,
   GateId,
 } from "../diagnosis/types.js";
@@ -150,6 +151,25 @@ export function rememberCaseRows(
 ) {
   if (lastRows.size > 50) lastRows.clear();
   lastRows.set(`${conversation}\u0000${key}`, rows);
+}
+
+/**
+ * Owner 3b: the kind the SE chose for a question that names two, by
+ * conversation and the question as the case keeps it (masked), so Re-check
+ * runs that kind again without asking.
+ */
+const chosenKinds = new Map<string, ContentKind>();
+
+export const chosenKindOf = (conversation: string, question: string) =>
+  chosenKinds.get(`${conversation}\u0000${question}`);
+
+export function rememberChosenKind(
+  conversation: string,
+  question: string,
+  kind: ContentKind,
+) {
+  if (chosenKinds.size > 50) chosenKinds.clear();
+  chosenKinds.set(`${conversation}\u0000${question}`, kind);
 }
 
 /** The conversation's last case, as shown (masked), for Ask AI anyway (WP12). */

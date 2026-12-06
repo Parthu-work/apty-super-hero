@@ -5,7 +5,10 @@ import {
   DEFAULT_RETENTION_MS,
   isExpired,
   RULE_LABELS,
+  type SymptomId,
   selectForEviction,
+  symptomsForVersion,
+  type VersionNote,
 } from "@apty/agent-core";
 import { supportClean } from "../apty/case-run/support-copy";
 import { forgetCase } from "../apty/replay/case-replay";
@@ -70,21 +73,37 @@ function storedRow(row: ChecklistRow, index: number): ChecklistRow {
   };
 }
 
+/**
+ * Owner 3b-F2: a version note is rebuilt from the version table by its
+ * version and the symptom asked, so nothing else the stored result held is kept.
+ */
+function storedVersionNotes(notes: unknown): VersionNote[] {
+  if (!Array.isArray(notes)) return [];
+  return notes.flatMap((note) => {
+    const { version, asked } = (note ?? {}) as Partial<VersionNote>;
+    if (version !== "4.x" && version !== "5.x") return [];
+    if (typeof asked !== "string") return [];
+    return symptomsForVersion([asked as SymptomId], version).notes;
+  });
+}
+
 function notKeptResult(toolName: string | undefined, content: string): string {
   if (toolName !== "run_diagnosis") return NOT_KEPT_RESULT;
-  let checklist: unknown;
+  let result: { checklist?: unknown; caseRun?: { versionNotes?: unknown } };
   try {
-    checklist = (JSON.parse(content) as { checklist?: unknown } | null)
-      ?.checklist;
+    result = JSON.parse(content) ?? {};
   } catch {
     return NOT_KEPT_RESULT;
   }
+  const { checklist } = result;
   if (!Array.isArray(checklist) || checklist.length === 0) {
     return NOT_KEPT_RESULT;
   }
+  const versionNotes = storedVersionNotes(result.caseRun?.versionNotes);
   return JSON.stringify({
     notKept: true,
     checklist: (checklist as ChecklistRow[]).map(storedRow),
+    ...(versionNotes.length > 0 ? { caseRun: { versionNotes } } : {}),
   });
 }
 

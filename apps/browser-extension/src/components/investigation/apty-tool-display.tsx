@@ -9,7 +9,7 @@
  * specialized view that doesn't know how to render them.
  */
 
-import type { ChecklistRow } from "@apty/agent-core";
+import type { ChecklistRow, VersionNote } from "@apty/agent-core";
 import type { DiagnosisResult } from "@apty/browser-runtime";
 import { ASK_DAPTY_RETRY_TOOL } from "@apty/browser-runtime/apty/ask-dapty/case";
 import { CaseChecklist, ChecklistProgress } from "@apty/ui/components/case-run";
@@ -78,10 +78,29 @@ function KeptChecklist(props: ToolDisplaySlotProps) {
   return <CaseChecklist rows={rows} {...(changed ? { changed } : {})} />;
 }
 
+/** Owner 3b-F2: a reopened case still says what the asked kind is called in its version. */
+function KeptVersionNotes(props: ToolDisplaySlotProps) {
+  const { t } = useTranslation();
+  const notes = (
+    props.tool.output as { caseRun?: { versionNotes?: VersionNote[] } } | null
+  )?.caseRun?.versionNotes;
+  return notes?.map((note) =>
+    note.kind === "renamed" && note.name ? (
+      <p key={note.asked} className="text-sm text-muted-foreground">
+        {t("caseResult.versionName", {
+          version: note.version,
+          name: t(`versionFeature.${note.name}`),
+        })}
+      </p>
+    ) : null,
+  );
+}
+
 function ToolDisplay(props: ToolDisplaySlotProps) {
   if (props.tool.state === "completed" && isNotKept(props.tool.output)) {
     return props.tool.toolName === "run_diagnosis" ? (
       <div className="space-y-2">
+        <KeptVersionNotes {...props} />
         <KeptChecklist {...props} />
         <CaseNotKept />
       </div>

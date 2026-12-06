@@ -27,6 +27,7 @@ import {
 import { ensurePolicyBuild, setTestPolicy } from "./policy-build.mjs";
 import {
   assertBareHowTo,
+  assertChecklistAfterReload,
   assertCleanCase,
   assertFollowUpAndRecheck,
   assertUserFileAndSession,
@@ -725,6 +726,45 @@ describe("Phase 3, 4.x: each symptom and its decided cause", () => {
       title: "Why the onboarding task “Getting started” may not show or tick",
     });
     assert.ok(run.rowIds.length > 0, "the case's rows showed");
+  });
+
+  it("owner 3b-F1/F2: choose Checklist on 4.x, then Re-check runs onboarding again with no question; the reopened chat keeps the version note", async () => {
+    const title =
+      "Why the onboarding task “Sales workflow basics” may not show or tick";
+    const run = await runCase(harness(), {
+      open: opener("/crm/app.html"),
+      userId: USER,
+      keep: true,
+      kind: "Checklist",
+      message: "the Sales workflow basics checklist isn't showing",
+      title,
+    });
+    const { panel } = run;
+    const note = "In Apty 4.x this is called onboarding.";
+    try {
+      assert.deepEqual(run.kindAsked.choices, ["Workflow", "Checklist"]);
+      await run.card.getByText(note).waitFor();
+      const intakes = await panel.getByTestId("intake-card").count();
+      const cards = panel.getByRole("region", { name: title });
+      const before = await cards.count();
+      const modelBefore = model.requests.length;
+      await run.card.getByRole("button", { name: "Re-check" }).click();
+      const again = cards.nth(before);
+      await again.getByTestId("case-result").waitFor({ timeout: 45_000 });
+      assert.equal(
+        await panel.getByTestId("intake-card").count(),
+        intakes,
+        "Re-check showed no kind question and no intake",
+      );
+      assert.equal(await panel.getByRole("radiogroup").count(), 1);
+      assert.equal(model.requests.length, modelBefore);
+      await again.getByText(note).waitFor();
+      await assertChecklistAfterReload(run, /^the Sales workflow basics/);
+      await panel.getByText(note).last().waitFor({ timeout: 10_000 });
+    } finally {
+      await panel.close().catch(() => {});
+      await run.page.close().catch(() => {});
+    }
   });
 
   it("S-SCRIPT: activities are off (AC4-D-36); a Custom user ID key is not readable in Extension mode (SCR-11, the reused D-38)", async () => {

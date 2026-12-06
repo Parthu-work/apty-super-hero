@@ -1,3 +1,4 @@
+import { symptomsForVersion } from "@apty/agent-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConversationData, UIMessage } from "../types";
 
@@ -775,5 +776,61 @@ describe("a case's content is never stored (D-2, AUDIT A13)", () => {
     // Only the check's own result keeps rows.
     expect(parts[3]).toMatchObject({ content: '{"notKept":true}' });
     expect(parts[5]).toMatchObject({ content: '{"notKept":true}' });
+  });
+
+  it("keeps a check's version note, rebuilt from the version table, so a reopened chat still names the chosen kind's version name (owner 3b-F2)", async () => {
+    const storage = new ConversationStorage();
+    const id = await storage.saveConversation([
+      {
+        id: "a",
+        role: "assistant",
+        parts: [
+          ...turn(
+            "run_diagnosis",
+            "c1",
+            JSON.stringify({
+              checklist: [
+                {
+                  id: "context",
+                  group: "Context",
+                  label: "Apty 4.x, tenant FIXTURE-TENANT",
+                  source: "page",
+                  version: "4.x",
+                  status: "pass",
+                },
+              ],
+              caseRun: {
+                versionNotes: [
+                  {
+                    kind: "renamed",
+                    version: "4.x",
+                    asked: "S-CHECKLIST",
+                    feature: "FIXTURE-FEATURE",
+                    name: "FIXTURE-NAME",
+                  },
+                  { kind: "renamed", version: "4.x", asked: "FIXTURE-ASKED" },
+                  {
+                    kind: "renamed",
+                    version: "FIXTURE-V",
+                    asked: "S-CHECKLIST",
+                  },
+                ],
+              },
+            }),
+          ),
+        ],
+      },
+    ]);
+    const stored = JSON.stringify(mockDb[id]);
+    expect(stored).not.toMatch(/FIXTURE-/);
+    const parts = mockDb[id]?.messages[0]?.parts ?? [];
+    const kept = JSON.parse((parts[1] as { content: string }).content);
+    expect(kept.caseRun).toEqual({
+      versionNotes: symptomsForVersion(["S-CHECKLIST"], "4.x").notes,
+    });
+    expect(kept.caseRun.versionNotes[0]).toMatchObject({
+      kind: "renamed",
+      name: "onboarding",
+    });
   });
 });

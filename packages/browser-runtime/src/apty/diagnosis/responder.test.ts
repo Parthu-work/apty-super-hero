@@ -2009,6 +2009,94 @@ describe("a feature this version names differently, or lacks (owner C15 step 4)"
       expect(intakeOf.mock.calls[0]?.[1].symptoms).toEqual(["S-LIST"]);
     });
 
+    it("4.x, ask-first: the IDs card after the choice sends the chosen kind, not the onboarding route's", async () => {
+      const intakeOf = vi.fn(intakeFor("4.x", false));
+      const respond = createDiagnosisResponder({
+        filesOf: async () => evidenceFrom(capture("content-4x")),
+        pageUrlOf: async () => PAGE,
+        intakeOf,
+      });
+      const answer = await respond(AMBIGUOUS, {
+        runContext: { conversationId: "3b-ids-4x", tabId: 3 },
+        runCheck: { packId: "content-not-visible", kind: "checklist" },
+      });
+      expect(answer?.toolName).toBe(CASE_INTAKE);
+      expect(
+        (answer as { result: { runCheck: { kind?: string } } }).result.runCheck,
+      ).toEqual({ packId: "content-not-visible", kind: "checklist" });
+    });
+
+    it("4.x: Re-check reuses the chosen kind, though the card sends the onboarding route's kind", async () => {
+      const { respond, intakeOf } = respondFor("4.x");
+      const runContext = { conversationId: "3b-recheck-4x", tabId: 3 };
+      await settledOf(
+        await respond(AMBIGUOUS, {
+          runContext,
+          runCheck: { packId: "content-not-visible", kind: "checklist" },
+        }),
+      );
+      intakeOf.mockClear();
+      const again = await respond(AMBIGUOUS, {
+        runContext,
+        runCheck: {
+          packId: "content-not-visible",
+          kind: "workflow",
+          fresh: true,
+        },
+      });
+      expect(again?.toolName).toBe(RUN_DIAGNOSIS);
+      const result = await settledOf(again);
+      expect(intakeOf.mock.calls[0]?.[1].symptoms).toEqual(["S-CHECKLIST"]);
+      expect(result.caseRun?.symptoms).toEqual(["S-ONBOARD"]);
+      expect(result.caseRun?.versionNotes?.map((n) => n.name)).toEqual([
+        "onboarding",
+      ]);
+    });
+
+    it("the pin is the conversation's: another chat's Re-check of the same words keeps the kind it sends", async () => {
+      const { respond, intakeOf } = respondFor("5.x");
+      await settledOf(
+        await respond(AMBIGUOUS, {
+          runContext: { conversationId: "3b-pin-a", tabId: 3 },
+          runCheck: { packId: "content-not-visible", kind: "checklist" },
+        }),
+      );
+      intakeOf.mockClear();
+      await settledOf(
+        await respond(AMBIGUOUS, {
+          runContext: { conversationId: "3b-pin-b", tabId: 3 },
+          runCheck: {
+            packId: "content-not-visible",
+            kind: "workflow",
+            fresh: true,
+          },
+        }),
+      );
+      expect(intakeOf.mock.calls[0]?.[1].symptoms).toEqual(["S-LIST"]);
+    });
+
+    it.each([
+      [AMBIGUOUS, ["workflow", "checklist"]],
+      [
+        "the Payroll workflow setup tooltip isn't showing",
+        ["workflow", "tooltip"],
+      ],
+    ] as const)("after a choice, a new two-kind message in the same chat asks again: %s", async (message, kinds) => {
+      const { respond } = respondFor("5.x");
+      const runContext = { conversationId: "3b-ask-again", tabId: 3 };
+      await settledOf(
+        await respond(AMBIGUOUS, {
+          runContext,
+          runCheck: { packId: "content-not-visible", kind: "checklist" },
+        }),
+      );
+      const answer = await respond(message, { runContext });
+      expect(answer?.toolName).toBe(CASE_INTAKE);
+      expect(
+        (answer as { result: { intake: Intake } }).result.intake.kindChoices,
+      ).toEqual(kinds);
+    });
+
     it.each([
       [
         "Employee onboarding workflow doesn't start",

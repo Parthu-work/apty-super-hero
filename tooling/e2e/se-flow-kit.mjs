@@ -309,7 +309,7 @@ function keptRowStates(panel) {
 }
 
 /** Each kept row's rule ID, from its live row ID (`<version>:<ruleId>:…`). */
-function keptRowRules(panel) {
+export function keptRowRules(panel) {
   return panel
     .getByTestId("case-checklist")
     .last()

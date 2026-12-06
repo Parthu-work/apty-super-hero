@@ -23,10 +23,12 @@ import {
 import { ensurePolicyBuild, setTestPolicy } from "./policy-build.mjs";
 import {
   assertBareHowTo,
+  assertChecklistAfterReload,
   assertCleanCase,
   assertFollowUpAndRecheck,
   assertUserFileAndSession,
   copiedAnswer,
+  keptRowRules,
   recordWalk,
   runCase,
   startContentHost,
@@ -387,6 +389,63 @@ describe("owner C15: one feature, two names", () => {
     assert.equal(await run.card.getByText(/this is called/).count(), 0);
     await run.panel.close();
     await run.page.close();
+  });
+
+  it("owner 3b-F1: under ask-first, choose Checklist, then Re-check runs the checklist checks again with no question and no intake; the reopened chat keeps them", async () => {
+    content.overrides.set(
+      `${env}/checklist.json`,
+      JSON.stringify([{ ...CHECKLIST, name: "Sales workflow basics" }]),
+    );
+    await setTestPolicy(browser, {
+      aptyContentOrigins: [content.host.origin],
+      aptyAskFirst: true,
+    });
+    const title = "Why “Sales workflow basics” may not be visible";
+    const message = "the Sales workflow basics checklist isn't showing";
+    try {
+      const run = await runCase(harness(), {
+        open: opener("/app.html"),
+        userId: USER,
+        keep: true,
+        kind: "Checklist",
+        message,
+        title,
+      });
+      const { panel } = run;
+      assert.deepEqual(run.kindAsked.choices, ["Workflow", "Checklist"]);
+      const intakes = await panel.getByTestId("intake-card").count();
+      const cards = panel.getByRole("region", { name: title });
+      const before = await cards.count();
+      const modelBefore = harness().model.requests.length;
+      await run.card.getByRole("button", { name: "Re-check" }).click();
+      const again = cards.nth(before);
+      await again.getByTestId("case-result").waitFor({ timeout: 45_000 });
+      assert.equal(
+        await panel.getByTestId("intake-card").count(),
+        intakes,
+        "Re-check showed no kind question and no intake",
+      );
+      assert.equal(await panel.getByRole("radiogroup").count(), 1);
+      assert.equal(harness().model.requests.length, modelBefore);
+      const rules = await keptRowRules(panel);
+      assert.ok(
+        rules.some((rule) => rule?.startsWith("CL5-")),
+        JSON.stringify(rules),
+      );
+      assert.ok(
+        !rules.some((rule) => rule?.startsWith("AT5-")),
+        JSON.stringify(rules),
+      );
+      // The reopened rows match the Re-check's checklist, row for row.
+      await assertChecklistAfterReload(run, /^the Sales workflow basics/);
+      await panel.close();
+      await run.page.close();
+    } finally {
+      content.overrides.clear();
+      await setTestPolicy(browser, {
+        aptyContentOrigins: [content.host.origin],
+      });
+    }
   });
 
   it("'checklist' wording runs the same checks with no note", async () => {

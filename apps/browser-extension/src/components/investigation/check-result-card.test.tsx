@@ -1102,6 +1102,33 @@ describe("CheckResultCard", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows a reopened case's kept version note above its checklist (owner 3b-F2)", () => {
+    render(
+      <AptyToolDisplay
+        tool={tool({
+          notKept: true,
+          checklist: CHECKLIST,
+          caseRun: {
+            versionNotes: [
+              {
+                kind: "renamed",
+                version: "4.x",
+                asked: "S-CHECKLIST",
+                feature: "checklists",
+                name: "onboarding",
+              },
+            ],
+          },
+        })}
+      />,
+    );
+    const note = screen.getByText("In Apty 4.x this is called onboarding.");
+    expect(
+      note.compareDocumentPosition(screen.getByTestId("case-checklist")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("shows a note, not a card, for a reopened case whose result was not stored (D-2, AUDIT A13)", () => {
     render(<AptyToolDisplay tool={tool({ notKept: true })} />);
 

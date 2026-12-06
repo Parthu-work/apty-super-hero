@@ -54,11 +54,13 @@ import {
 } from "../ask-dapty/case.js";
 import { createAskDaptyAsker } from "../ask-dapty/client.js";
 import {
+  chosenKindOf,
   lastCaseOf,
   previousCaseRows,
   rememberCase,
   rememberCaseAskDapty,
   rememberCaseRows,
+  rememberChosenKind,
   runCase4x,
   runCase5x,
 } from "../case-run/case-answer.js";
@@ -1065,14 +1067,14 @@ async function intakeAnswer(
   route: Route,
   sources: ResponderSources,
   runContext: unknown,
+  chosen?: ContentKind,
 ) {
   const pageUrl = await sources.pageUrlOf(runContext);
   await getRedactionMode();
   const policy = currentValuePolicy();
-  const runCheck = {
-    packId: route.packId,
-    ...("kind" in route ? { kind: route.kind } : {}),
-  };
+  // Owner 3b: the kind the SE chose, not the route a version maps it to.
+  const kind = chosen ?? ("kind" in route ? route.kind : undefined);
+  const runCheck = { packId: route.packId, ...(kind ? { kind } : {}) };
   return {
     toolName: CASE_INTAKE,
     params: applyResultPrivacy(
@@ -1234,7 +1236,15 @@ export function createDiagnosisResponder(
     if (runCheck?.packId === ASK_DAPTY_RETRY_PACK) {
       return askDaptyRetryAnswer(sources, runContext);
     }
-    const requested = runCheck ? routeCheck(input, runCheck) : undefined;
+    const conversation = conversationOf(runContext) ?? "";
+    // Owner 3b: Re-check sends the result's kind, which a version may have
+    // mapped (a 4.x checklist runs as onboarding); the SE's choice wins.
+    const pinned = runCheck?.fresh
+      ? chosenKindOf(conversation, input)
+      : undefined;
+    const request =
+      pinned && runCheck ? { ...runCheck, kind: pinned } : runCheck;
+    const requested = request ? routeCheck(input, request) : undefined;
     const lookup = requested ? undefined : routeLookup(input);
     if (lookup && sources.filesOf) {
       return lookupAnswer(lookup, sources, runContext);
@@ -1255,10 +1265,10 @@ export function createDiagnosisResponder(
     }
     if (!found) return modelRoute(input, sources, runContext);
     const kinds = kindChoicesIn(input);
-    if (kinds.length > 0 && !runCheck?.kind && "kind" in found) {
+    if (kinds.length > 0 && !request?.kind && "kind" in found) {
       return kindQuestionAnswer(input, kinds, found, sources, runContext);
     }
-    const chosen = kinds.find((kind) => kind === runCheck?.kind);
+    const chosen = kinds.find((kind) => kind === request?.kind);
     let route: CheckRoute =
       found.packId === "dapty-conversation"
         ? found
@@ -1294,13 +1304,27 @@ export function createDiagnosisResponder(
         intake = await askIntake(named.symptoms);
       }
       if (!intake.ready) {
-        return intakeAnswer(input, intake, route as Route, sources, runContext);
+        return intakeAnswer(
+          input,
+          intake,
+          route as Route,
+          sources,
+          runContext,
+          chosen,
+        );
       }
     }
     // The URL policy every tool result gets on its way to the model
     // (tools/index.ts): the answer is kept in the session and read next turn.
     await getRedactionMode();
     const policy = currentValuePolicy();
+    if (chosen) {
+      const asked = applyResultPrivacy(
+        { question: input.slice(0, 300) },
+        policy,
+      ) as { question: string };
+      rememberChosenKind(conversation, asked.question, chosen);
+    }
     const params = applyResultPrivacy(paramsOf(route), policy) as ReturnType<
       typeof paramsOf
     >;
