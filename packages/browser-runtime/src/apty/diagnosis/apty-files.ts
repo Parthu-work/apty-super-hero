@@ -179,10 +179,16 @@ function ownReadFailed(why: string): ClientEvidence {
               "apty_files_unread",
               "reading Apty's published files is turned off in Settings → Apty Integration.",
             ]
-          : [
-              "apty_files_unread",
-              "Apty's published files could not be read for this page. Give the tenant, application and environment to check another environment.",
-            ];
+          : why === "no_environment_match"
+            ? [
+                "apty_files_unread",
+                // WNV-02's own wording: the widget check decides the same cause.
+                "no environment's URL pattern in app-urls.json matches this page, so nothing from Apty loads here. Open a page of the application, or give the tenant, application and environment to check another environment.",
+              ]
+            : [
+                "apty_files_unread",
+                "Apty's published files could not be read for this page. Give the tenant, application and environment to check another environment.",
+              ];
   return {
     connection: { ok: false, failure, message },
     observedNames: [],

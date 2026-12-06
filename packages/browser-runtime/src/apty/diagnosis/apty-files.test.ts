@@ -350,6 +350,20 @@ describe("the Client record setting (SE flow WP3)", () => {
     });
   });
 
+  it("off: names a page no environment's URL matches, as the widget check's WNV-02 does (owner C14)", async () => {
+    const { connection } = await createAptyFiles({
+      clientRecord: async () => "off",
+      cdn: () => listFails("no_environment_match"),
+    }).files({ tabId: 1 }, undefined, ["workflow.json"]);
+    expect(connection).toMatchObject({
+      ok: false,
+      failure: "apty_files_unread",
+      message: expect.stringMatching(
+        /^no environment's URL pattern in app-urls\.json matches this page, so nothing from Apty loads here\./,
+      ),
+    });
+  });
+
   it("off: keeps the version the page shows when the files cannot be read", async () => {
     const evidence = await createAptyFiles({
       clientRecord: async () => "off",
