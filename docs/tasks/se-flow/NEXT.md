@@ -6,26 +6,31 @@ and `CONTINUE.md` §3 (rules). Open other docs by section only; never read
 
 ## Head
 
-`phase1-4x` after C15 push 3b: owner 3b (an unquoted message naming two
-kinds asks "Which kind of item is it?"; router `kindChoicesIn`,
-`Intake.kindChoices`; review §4 "3b", "3b-1"); 4.x `noData4x` checks the
-item's own file (C14 gap); the 4.x texts. Push 3a: C15-R1, C15-R2.
-Push 2: the version names (agent-core `apty/coverage/version-names.ts`).
+`phase1-4x` after C15 push 3c: owner 3b answers (review §4 3b-Q1, 3b-Q2,
+3b-F1..F3): 4.x not-published rows D-42 for six kinds
+(`item-gates-4x.ts` `notPublishedRows4x`; KC and onboarding candidates
+when publishing is off), `manual4x` removed (`caseOnPage4x`,
+`evidence4x` + Get evidence), Re-check keeps the chosen kind
+(`case-answer.ts` `chosenKindOf`), reopen keeps the version note
+(`conversation-storage.ts` `storedVersionNotes`). Push 3b: the kind
+question (router `kindChoicesIn`), 4.x `noData4x` own file.
 
 ## Exact next step
 
-C15 push 3c (push 3b pushed: owner 3b, the 4.x no-data fix with the
-4.x edge-case E2E, the "5.x only" texts and `checkPack.getFiles4x`):
-- 4.x S-SAVE rows (users/{id}.json favourites, completed items, a failed
-  read or write; cite bbb4cbc5), phase 3 manifest, FAMILY_LAYER, E2E.
-Push 4: the parity table (symptom × version, with the name mappings, the
-C15-R1/R2 cases and the 3b kind question) and one parity E2E per symptom × version. Then D.
+C15 push 3d:
+- 4.x S-SAVE rows: research is in review "C15 S-SAVE 4.x: research"
+  (users/{id}.json read and sanitize, merge, silent save failure, star
+  behind clientFavoriteContent). Rows, phase 3 manifest, labels, unit
+  fail-then-pass, E2E. Read-only: never replay the POST.
+Push 4: the parity table (symptom × version, the name mappings, C15-R1/R2,
+the 3b kind question, D-42) and one parity E2E per symptom × version.
+Then D.
 
 ## Open owner items (CONTINUE.md §6)
 
 1–7. ~~C9-1, C11-1, A2, B7, C12, C13, C14~~ done and verified. C12
    F1/F2/F3: KEEP (review §4); F1's hide done.
-8. C15 (U-7): in progress (pushes 1, 2, 3a, 3b done).
+8. C15 (U-7): in progress (pushes 1, 2, 3a, 3b, 3c done).
 9. D: full E2E with budgets, preflight, coverage audit, §9, hand-test.
 
 ## Doc sections

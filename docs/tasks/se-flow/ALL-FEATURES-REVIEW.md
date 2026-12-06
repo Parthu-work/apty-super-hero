@@ -2978,6 +2978,20 @@ verified.
 | 3b-F2 | The S-SAVE notes | Into this doc as "C15 S-SAVE 4.x: research", citations only |
 | 3b-F3 | The kind question, follow-up | Re-check reuses the chosen kind from the pinned case (no second question, no intake under ask-first); reopening shows the chosen kind's kept checklist and the version note; a new two-kind message in the same chat asks again. A 5.x E2E: choose Checklist → Re-check → no question |
 
+**3b answers as done, 2026-12-06 (push 3c).** 3b-F1: `se-flow-phase3-5x`
+40/40 and `se-flow-5x` 32/32 as whole files, on the push 3b build; no
+stale 5.x case. 3b-F2: done in `c8dfc07f`. 3b-F3: the pin is
+per chat and per question (`case-answer.ts` `chosenKindOf`), so a new
+two-kind message asks again; the 5.x E2E is a guard (the 5.x card
+already sends `checklist`), the 4.x one is the fail-then-pass. 3b-Q2:
+`caseOnPage4x` and `evidence4x`. 3b-Q1: condition D-42, with one finding
+the owner's rule did not foresee and the code decides: with publishing
+off, a locale change reloads knowledge content and onboarding tasks from
+the Assist server (`apty-assist:player3.0/src/components/Technical/resolver/resolver.effects.ts:185-203@bbb4cbc5`),
+so for those two kinds the row is a candidate unless `publishingSystem`
+was read and on. Tooltips, launchers, validations and announcements load
+only from their CDN files (`resolver.effects.ts:122-126`).
+
 **C13 (U-5) as done, 2026-12-06.** The zh copy requirement is removed from
 the live prompts: `FINISH-ALL.md` (Phase 3 step 3 and step 4 titles,
 Phase 4 step 4), `ALL-FEATURES.md` (items 3 and 4),
@@ -3180,6 +3194,10 @@ relevance) are behaviour, not copy, and stay.
 | `browser-runtime` `content-not-visible-4x.test.ts` (1 assertion added to "keeps the version gate…"), `element-not-found.test.ts` (1 new), `extension` `har-check-page.test.tsx` (1 new), `get-evidence.test.tsx` (1 new, 1 assertion added to "offers the HAR route on a 4.x site") | **Added (C15, the "5.x only" texts):** the 4.x version gate says the case's 4.x rows check the item, the HAR notice says what a 4.x HAR is checked for, and "A 4.x tenant's files can still be read" shows on 4.x sites only. Each fails on the old text; no existing assertion changed |
 | `extension` `connections-page.test.tsx` ((new cases)) | **Added (owner F1):** with the Client record off or not yet read, no Client card and Open all goes to `apty-studio`; with it optional, the card and `apty-client`. Existing cases run with it optional (mocked hook); no assertion changed. Fails on the old page |
 | `tooling/e2e/a11y-suite.mjs` options ((new case)) | **Added (owner F1):** with the policy cleared, Options has no `#apty-client`, the Connections page has no Apty Client region and no serious axe violation, and Open all opens `?tab=connection#apty-studio`; the policy is restored after. Failed on the old build (the card was there); 4/4 per theme after |
+| `browser-runtime` `responder.test.ts` (3 new: the IDs card after the choice, the 4.x Re-check pin, the pin per chat; 1 `it.each` of 2: a new two-kind message asks again), `conversation-storage.test.ts` (1 new), `extension` `check-result-card.test.tsx` (1 new), `tooling` `e2e se-flow-phase3-5x` (1 new), `se-flow-phase3-4x` (1 new), `se-flow-kit.mjs` (`keptRowRules` exported) | **Added (owner 3b-F3):** Re-check keeps the chosen kind (no question, no intake under ask-first), the reopened chat keeps the version note, a new two-kind message asks again (guard). The 4.x Re-check unit case and the storage/display cases fail on the old source. E2E by mutation: with the pin off, the 4.x Re-check stops at the kind question again (no second result); with the note not kept, the reopened 4.x chat shows no "In Apty 4.x this is called onboarding."; both pass after. The 5.x E2E is a guard: in 5.x the card already sends `checklist` |
+| `browser-runtime` `content-not-visible-4x.test.ts` ("F4: with the publishing flag off…", "keeps the version gate…"), `element-not-found.test.ts` (1 assertion added), `extension` `get-evidence.test.tsx` (1 `it.each` of 2) | **Changed (owner 3b-Q2, 2026-12-06, approved):** the next check is `evidence4x` (flows from the Assist server: not checked, Get evidence offered) and `caseOnPage4x` (no 4.x version: the case's 4.x rows on the page check it), was `manual4x`; the status and gate assertions are unchanged. Each failed on the old source |
+| `browser-runtime` `kc-4x.test.ts` ("finds it by id, external ID or its text in any language"), `onboarding-4x.test.ts` ("finds a task by id or its name in any language") | **Changed (owner 3b-Q1, 2026-12-06, approved):** an unmatched name gives exactly the not-published row (`KC4-D-42`, `ON4-D-42`, ✗), was no row. The match assertions are unchanged |
+| `browser-runtime` `not-published-4x.test.ts` ((new, 36 cases)), `tooling` `e2e se-flow-phase3-4x` (2 new) | **Added (owner 3b-Q1):** per kind (tooltip, launcher, validation, announcement, knowledge content, onboarding): the row on a read file and on an empty one (18 failed on the old source); guards: no row by id, exact name or part of a name, none for an unread file or no name; knowledge content and onboarding are candidates with publishing off or unread; the other four ignore the flag. E2E: 4.x onboarding "Getting started" (only ON4-D-42) against "New starter" (no D-42), and announcement "Getting started"; both fail on a build with the row off and pass after |
 
 ## 7. Partial, and why
 
