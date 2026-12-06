@@ -8,13 +8,12 @@ const files = import.meta.glob<TranslationResources>("./locales/*.json", {
   import: "default",
 });
 
-const translations: Record<Language, TranslationResources> =
-  Object.fromEntries(
-    Object.entries(files).map(([path, resources]) => [
-      path.replace(/^.*\/([\w-]+)\.json$/, "$1"),
-      resources,
-    ]),
-  );
+const translations: Record<Language, TranslationResources> = Object.fromEntries(
+  Object.entries(files).map(([path, resources]) => [
+    path.replace(/^.*\/([\w-]+)\.json$/, "$1"),
+    resources,
+  ]),
+);
 
 export const LANGUAGES: readonly Language[] = Object.keys(translations).sort();
 export const DEFAULT_LANGUAGE: Language = "en";

@@ -41,7 +41,9 @@ describe("locales (owner C13: a locale file is all a language needs)", () => {
     expect(files).toEqual(["en.json"]);
   });
 
-  it.each(files)("%s has every English key, each a non-empty string with English's {placeholders}", (name) => {
+  it.each(
+    files,
+  )("%s has every English key, each a non-empty string with English's {placeholders}", (name) => {
     const locale = read(name);
     expect([...locale.keys()].sort()).toEqual([...en.keys()].sort());
     for (const [key, value] of locale) {
