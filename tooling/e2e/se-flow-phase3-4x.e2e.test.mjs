@@ -161,6 +161,14 @@ before(async () => {
     // The 4.x player's own user ID, JSON in the top page's localStorage
     // (aptyId.helper.ts:5-17, storage.helpers.ts:70-71@bbb4cbc).
     "/crm/letz.html": `<title>CRM</title><h1>Accounts</h1>${session([])}<script>localStorage.setItem("apty-user-id", ${JSON.stringify(JSON.stringify(USER))});</script>`,
+    // Injected mode (127.0.0.1, where the fake Client does not inject): the
+    // player's isolation iframe reads the top page's localStorage too
+    // (localstorage.helper.ts:5-7, inject/elements.ts:31-55@bbb4cbc).
+    "/inj/letz.html": () =>
+      `<title>CRM</title><h1>Accounts</h1><script id="letznav-script" data-instanceid="${TENANT}" data-content-url="${content.host.origin}"></script>${session([])}<script>localStorage.setItem("apty-user-id", ${JSON.stringify(JSON.stringify(USER))});</script>`,
+    "/inj/nobody.html": () =>
+      `<title>CRM</title><h1>Accounts</h1><script id="letznav-script" data-instanceid="${TENANT}" data-content-url="${content.host.origin}"></script>${session([])}<script>localStorage.removeItem("apty-user-id");</script>`,
+    "/blank.html": "<title>Blank</title>",
   });
   pageOrigin = site.origin.replace("127.0.0.1", "localhost");
   content = await startContentHost(routes);
@@ -373,6 +381,73 @@ describe("Phase 3, 4.x: each symptom and its decided cause", () => {
     assert.equal(run.times.intake, undefined, "no intake: nothing to ask");
     assertIssue(run, "AN4-A4-05");
     assert.equal(run.userReads, 1, "the page's user's file read once");
+    assert.equal(
+      await storedUserKey(pageOrigin),
+      JSON.stringify(USER),
+      "the key is left as the page had it",
+    );
+  });
+
+  /** The origin's apty-user-id after a case, read from a page that sets nothing. */
+  async function storedUserKey(origin) {
+    const page = await browser.context.newPage();
+    try {
+      await page.goto(`${origin}/blank.html`);
+      return await page.evaluate(() => localStorage.getItem("apty-user-id"));
+    } finally {
+      await page.close();
+    }
+  }
+
+  /** An injected 4.x page that identifies the user by letznavId, under /inj/. */
+  async function injectedLetznavCase(path, options) {
+    const appUrls = JSON.parse(fixture("app-urls.json"));
+    appUrls[0].environments["1"].url = `${site.origin}/inj/*`;
+    content.overrides.set(`${tenant}/app-urls.json`, JSON.stringify(appUrls));
+    const data = JSON.parse(fixture("app-data.json"));
+    content.overrides.set(
+      `${app}/app-data.json`,
+      JSON.stringify({ ...data, userIdentification: { type: "letznavId" } }),
+    );
+    content.overrides.set(
+      userPath,
+      JSON.stringify({
+        toolsCompletionProgress: {
+          announcements: [{ id: 7001, completionTime: "2026-11-20T09:00:00Z" }],
+        },
+      }),
+    );
+    return phase3Case(path, {
+      open: async () => {
+        const page = await browser.context.newPage();
+        await page.goto(`${site.origin}${path}`);
+        return page;
+      },
+      message: "the announcement 'Quarter close' isn't showing",
+      title: ANNOUNCE_TITLE,
+      ...options,
+    });
+  }
+
+  it("owner A2, Injected mode: the player's own ID is the top page's apty-user-id, read without asking and never written", async () => {
+    const run = await injectedLetznavCase("/inj/letz.html", {
+      userId: undefined,
+    });
+    assert.equal(run.times.intake, undefined, "no intake: nothing to ask");
+    assertIssue(run, "AN4-A4-05");
+    assert.equal(run.userReads, 1, "the page's user's file read once");
+    assert.equal(await storedUserKey(site.origin), JSON.stringify(USER));
+  });
+
+  it("owner A2, Injected mode: with no apty-user-id the SE is asked, and the Agent creates none", async () => {
+    const run = await injectedLetznavCase("/inj/nobody.html", {});
+    assert.notEqual(run.times.intake, undefined, "the SE is asked");
+    assertIssue(run, "AN4-A4-05");
+    assert.equal(
+      await storedUserKey(site.origin),
+      null,
+      "the Agent never writes the player's key",
+    );
   });
 
   it("S-KC: hidden from the widget (KC4-K4-04); the reused D-29, D-30 and D-31 rows run", async () => {

@@ -162,6 +162,26 @@ describe("the 4.x page's user, as the 4.x player identifies it (owner A2)", () =
     expect(page.userValue).toHaveBeenCalledWith("LocalStorage", "apty-user-id");
   });
 
+  // localstorage.helper.ts:5-7 and storage.helpers.ts:70-72@bbb4cbc: the
+  // player reads and writes window.top.localStorage from every frame, the
+  // isolation iframe of Injected mode included (inject/elements.ts:31-55).
+  it("letznavId: the same top page key in Injected and Extension mode", async () => {
+    for (const mode of ["injected", "extension"] as const) {
+      page.mode = mode;
+      pinContext(`p4-letz-${mode}`, GIVEN_4X, { idsGiven: true });
+      fetchFile.mockResolvedValueOnce(appData4x({ type: "letznavId" }));
+      page.userValue.mockResolvedValueOnce('"4u-0043"');
+      expect(await pageUserOf(`p4-letz-${mode}`, 7)).toEqual({
+        value: "4u-0043",
+      });
+      expect(page.userValue).toHaveBeenLastCalledWith(
+        "LocalStorage",
+        "apty-user-id",
+      );
+    }
+    page.mode = "injected";
+  });
+
   it("Custom, Injected mode: the key of the segment script's data in the player's window", async () => {
     pinContext("p4-custom", GIVEN_4X, { idsGiven: true });
     fetchFile.mockResolvedValueOnce(

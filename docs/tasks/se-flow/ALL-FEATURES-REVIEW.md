@@ -2301,6 +2301,40 @@ Fail-then-pass:
 The comment on the A4-05 case now says why the SE names the user there:
 that tenant's `app-data.json` sets no user identification.
 
+**The A2 check (CONTINUE.md step 3, 2026-12-06): which frame's storage.**
+The question was whether Injected mode runs `getAptyID()` inside the
+isolation iframe, so that the top page's key would not be the player's ID.
+It does run there, but it reads the top page's storage all the same:
+
+- `getAptyID()` → `getID(TRACK_USER_ID_KEY)` → `retrieveLocalStorage`
+  (`shared/helpers/aptyId.helper.ts:5-17@bbb4cbc`), which reads
+  `getLocalStorageItem` = `window.top.localStorage.getItem`
+  (`shared/helpers/localstorage.helper.ts:5-7`); a new ID is written with
+  `saveToLocalStorage` = `window.top.localStorage.setItem`
+  (`shared/helpers/storage.helpers.ts:70-72`). Both name `window.top`
+  explicitly, so the frame the code runs in does not matter.
+- Injected mode: the player's `main` bundle runs in an `about:blank`
+  iframe (`#aptyFrame`) that the loader creates in `window.top.document`
+  and writes its scripts into (`inject/elements.ts:31-55`); its
+  `window.top` is the page. Extension mode: the content script runs in the
+  page's top frame, whose `window.top` is the page itself.
+
+So the top page's `localStorage["apty-user-id"]` (JSON, `constants.ts:92`)
+is the player's ID in both modes, and the Agent keeps reading it there
+(top frame only, `frameIds: [0]`, isolated world, `getItem` only). It
+never writes: when the key is absent the SE is asked; the Agent does not
+create one as the player's `getID` would.
+
+Tests: `no-page-code.test.ts` "the 4.x player's own ID is read, never
+written" (a mutation that writes a new ID when absent fails it) and "reads
+the top frame only, in the isolated world"; `case-intake.test.ts` "the
+same top page key in Injected and Extension mode"; E2E
+`se-flow-phase3-4x`: the extension-mode case now checks the key is left as
+the page had it, and two Injected-mode cases (127.0.0.1, where the fake
+Client does not inject): with the key, no intake and the user's file read
+once, the key unchanged; without it, the SE is asked and no key exists
+after the case. 3/3.
+
 ### Owner A3: `widgetSessionTracker` for the local D-41 check
 
 - agent-core `local-only.ts`: `widgetSessionTracker`, as a **top-level**
@@ -2818,6 +2852,9 @@ assertion change the items need is approved; each is recorded in §6.
 | `agent-core` `apty/coverage/rule-labels.test.ts` ((new)) | **Added (owner C9-1):** every manifest rule has a label; no label holds quotes, an ellipsis, a template or a data number, or a bare rule ID |
 | `browser-runtime` `apty/diagnosis/rule-registry.test.ts` ((new case)) | **Added (owner C9-1):** every rule ID in the checks' source and in `RuleId` has a label |
 | `tooling` `e2e se-flow-5x`, `se-flow-4x` ("owner U-1: … after a panel reload") | **Extended (owner C9-1, 2026-12-06, approved):** after the reload each rule row reads its rule's generic label, none reads "Rule <id>", and the stored chat holds none of the content's names (D-2 scan of `apty-conversations-db`). Failed first on 4.x with LD4-G4-04 stored as "Apty 4.x"; fixed. 54/54 |
+
+| `tooling` `e2e se-flow-phase3-4x` ("owner A2: … letznavId …") | **Extended (owner A2, CONTINUE step 3, approved):** also asserts the page's `apty-user-id` is unchanged after the case; two new Injected-mode cases (with the key: no intake, read once; without: the SE is asked and no key is created) |
+| `browser-runtime` `apty/probes/no-page-code.test.ts`, `apty/case-run/case-intake.test.ts` ((new cases)) | **Added (owner A2):** the in-page reader never writes the key (mutation-proven); top frame, isolated world; the same key in both 4.x modes |
 
 ## 7. Partial, and why
 

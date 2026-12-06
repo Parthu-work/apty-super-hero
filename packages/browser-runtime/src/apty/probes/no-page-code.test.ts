@@ -74,6 +74,45 @@ describe("the user value's world (D-2, WP14)", () => {
   });
 });
 
+describe("the 4.x player's own ID is read, never written (owner A2)", () => {
+  afterEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it("reads apty-user-id as it is and creates nothing when it is absent, unlike the player's getID", () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    const removeItem = vi.spyOn(Storage.prototype, "removeItem");
+    expect(readUserValueInPage("LocalStorage", "apty-user-id")).toBeUndefined();
+    expect(localStorage.getItem("apty-user-id")).toBeNull();
+    expect(localStorage.length).toBe(0);
+    setItem.mockRestore();
+    localStorage.setItem("apty-user-id", JSON.stringify("ap-4x-0001"));
+    const writes = vi.spyOn(Storage.prototype, "setItem");
+    expect(readUserValueInPage("LocalStorage", "apty-user-id")).toBe(
+      '"ap-4x-0001"',
+    );
+    expect(writes).not.toHaveBeenCalled();
+    expect(removeItem).not.toHaveBeenCalled();
+    expect(localStorage.getItem("apty-user-id")).toBe('"ap-4x-0001"');
+  });
+
+  it("reads the top frame only, in the isolated world, for both 4.x modes", async () => {
+    const { tabAptyPage } = await import("./tab-page");
+    const executeScript = vi.fn(async () => [{ result: '"ap-4x-0001"' }]);
+    vi.stubGlobal("chrome", { scripting: { executeScript } });
+    await tabAptyPage(7).userValue("LocalStorage", "apty-user-id");
+    expect(executeScript).toHaveBeenCalledWith(
+      expect.objectContaining({
+        target: { tabId: 7, frameIds: [0] },
+        world: "ISOLATED",
+        args: ["LocalStorage", "apty-user-id"],
+      }),
+    );
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("the 5.x dev-mode User Id (C-16)", () => {
   afterEach(() => {
     localStorage.clear();
