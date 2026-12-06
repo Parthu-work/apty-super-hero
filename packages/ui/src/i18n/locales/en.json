@@ -2506,6 +2506,7 @@
     "ruleLabel": "Rule {{ruleId}}",
     "next": {
       "fixConnection": "Fix the connection to the Apty Client first; this says nothing about the content.",
+      "fixOwnRead": "Fix what stopped the Agent reading Apty's files first (the reason is above); this says nothing about the content.",
       "reload": "Reload the problem page, then ask again.",
       "readStatus": "An empty list has several causes: read its status code and the Console next.",
       "fixRequest": "Fix the failing request first.",

@@ -606,6 +606,7 @@ export type GateReason =
 
 export type NextCheck =
   | "fixConnection"
+  | "fixOwnRead"
   | "reload"
   | "readStatus"
   | "fixRequest"

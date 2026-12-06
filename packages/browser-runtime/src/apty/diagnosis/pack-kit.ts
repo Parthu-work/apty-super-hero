@@ -240,18 +240,27 @@ export const OWN_READ_FAILURES: ReadonlySet<string> = new Set([
   "apty_files_unread",
 ]);
 
-/** The data gate's reason and text for a failed connection. */
+/**
+ * The data gate's reason and text for a failed connection, and the next
+ * check: the Agent's own read failing never asks to fix the Client.
+ */
 export function connectionProblem(connection: {
   failure: string;
   message: string;
-}): { reason: "clientUnreachable" | "aptyDataUnread"; detail: string } {
+}): {
+  reason: "clientUnreachable" | "aptyDataUnread";
+  detail: string;
+  next: NextCheck;
+} {
   return OWN_READ_FAILURES.has(connection.failure)
     ? {
         reason: "aptyDataUnread",
         detail: `Could not read Apty's data: ${connection.message}`,
+        next: "fixOwnRead",
       }
     : {
         reason: "clientUnreachable",
         detail: `Could not reach the Apty Client: ${connection.message}`,
+        next: "fixConnection",
       };
 }

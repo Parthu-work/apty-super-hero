@@ -922,7 +922,7 @@ export async function diagnoseElementNotFound(
         { message, failure },
       ),
       "no_data",
-      "fixConnection",
+      connectionProblem({ failure, message }).next,
     );
   }
   if (looks4x(evidence)) {

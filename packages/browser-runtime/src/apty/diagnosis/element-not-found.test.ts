@@ -742,6 +742,24 @@ describe("diagnoseElementNotFound", () => {
     });
   });
 
+  it("asks to fix the Agent's own read when no Client was asked (owner C14)", async () => {
+    const result = await diagnoseElementNotFound(
+      {
+        connection: {
+          ok: false,
+          failure: "apty_files_unread",
+          message: "Apty's published files were not read.",
+        },
+        observedNames: [],
+        files: {},
+      },
+      { kind: "tooltip", query: "Lead source help" },
+      probe(),
+    );
+
+    expect(result.verdict.nextCheck).toBe("fixOwnRead");
+  });
+
   it("names a Client it cannot reach", async () => {
     const result = await diagnoseElementNotFound(
       {

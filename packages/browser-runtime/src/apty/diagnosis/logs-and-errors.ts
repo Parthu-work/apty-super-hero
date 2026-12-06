@@ -413,7 +413,7 @@ export function diagnoseLogsAndErrors(
       status: "no_data",
       headline: data.detail,
       causes: [],
-      nextCheck: "fixConnection",
+      nextCheck: connectionProblem({ failure, message }).next,
     });
   }
 

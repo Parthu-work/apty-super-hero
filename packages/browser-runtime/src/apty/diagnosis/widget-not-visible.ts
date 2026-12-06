@@ -983,7 +983,7 @@ export function diagnoseWidgetNotVisible(
       status: "no_data",
       headline: data.detail,
       causes: [],
-      nextCheck: "fixConnection",
+      nextCheck: connectionProblem({ failure, message }).next,
     });
   }
   if (looks4x(evidence)) return diagnoseWidgetNotVisible4x(evidence, pageUrl);

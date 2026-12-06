@@ -323,6 +323,20 @@ describe("widget-not-visible", () => {
     expect(diagnoseWidgetNotVisible(unreachable, UAT_PAGE).verdict.status).toBe(
       "no_data",
     );
+    expect(
+      diagnoseWidgetNotVisible(
+        {
+          connection: {
+            ok: false,
+            failure: "apty_files_unread",
+            message: "Apty's published files were not read.",
+          },
+          observedNames: [],
+          files: {},
+        },
+        UAT_PAGE,
+      ).verdict.nextCheck,
+    ).toBe("fixOwnRead");
 
     const fourX = diagnoseWidgetNotVisible(
       evidenceFrom(capture("content-4x")),

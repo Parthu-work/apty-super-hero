@@ -182,6 +182,8 @@ const MAX_SCAN_ROWS_IN_TRANSCRIPT = 30;
 const NEXT_CHECK_TEXT: Record<NextCheck, string> = {
   fixConnection:
     "Fix the connection to the Apty Client first; this is not evidence about the content.",
+  fixOwnRead:
+    "Fix what stopped the Agent reading Apty's files first (the reason is above); this is not evidence about the content.",
   reload: "Reload the problem page, then check again.",
   readStatus:
     "An empty list has several causes (nothing published here, a failed load, a failed schema check): read its status code and the Console next.",

@@ -356,6 +356,25 @@ describe("content-not-visible: when the data is not there", () => {
     expect(result.gates[0]?.reason).toBe("clientUnreachable");
   });
 
+  it("asks to fix the Agent's own read, not the Client's connection, when no Client was asked (owner C14)", () => {
+    const result = diagnoseContentNotVisible(
+      {
+        connection: {
+          ok: false,
+          failure: "apty_files_unread",
+          message: "Apty's published files were not read.",
+        },
+        observedNames: [],
+        files: {},
+      },
+      "workflow",
+      "x",
+    );
+
+    expect(result.verdict.nextCheck).toBe("fixOwnRead");
+    expect(result.gates[0]?.reason).toBe("aptyDataUnread");
+  });
+
   it("judges a 4.x tenant with the 4.x pack (K14)", () => {
     const result = diagnoseContentNotVisible(
       evidenceFrom(capture("content-4x")),

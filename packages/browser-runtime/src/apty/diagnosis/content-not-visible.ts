@@ -944,7 +944,7 @@ export function diagnoseContentNotVisible(
         connectionProblem({ failure, message }).detail,
         { message, failure },
       ),
-      "fixConnection",
+      connectionProblem({ failure, message }).next,
     );
   }
   if (looks4x(evidence)) {
