@@ -86,68 +86,32 @@ extension (see [`tooling/e2e/README.md`](../tooling/e2e/README.md)).
   did not wait for; a run held while a case is open goes into the case, and
   its support bundle carries the counts, with the exported settings file
   only when the SE ticks it.
-- Automatic KB pack delivery (KB-RAG K26 Part D, tested in Chromium,
-  [`FIXES-K26.md`](tasks/kb-rag/FIXES-K26.md)): the organization policy can
-  name where each version's pack comes from (`kbPackSources`,
-  `kbPackCheckHours`, `allowManualPackImport`); the fetcher checks each
-  source, stores a newer trusted pack through the import path and never
-  downgrades; the background runs it at start-up, on its alarm and on Check
-  now. Options, Preflight ("KB packs up to date") and the chat's KB line
-  show where a delivered pack comes from and why its last update failed.
-  A nightly job (`kb-packs.yml`, passing actionlint) builds, gates, signs
-  and publishes the packs; its gate reads the last published pack and the
-  customer-name list into memory, never to a file. Its first real run waits
-  on IT (see Open).
-- What the first real packs asked for, and cases (KB-RAG K25,
-  [`FIXES-K25.md`](tasks/kb-rag/FIXES-K25.md)): Anthropic works with every
-  tool offered; every KB decision is visible (a line above the reply, "Why
-  this answer"); `kb:eval --self-check`, honest "not covered" reasons, a
-  builder with progress, `other_format` and timeouts; "not in this version"
-  cards; a case per debugging session with a support bundle and wrong-card
-  feedback, all on the device. Partial: the real packs' self-check totals
-  are the KB owner's to run.
-- Only signed, current KB packs are used (KB-RAG K23, implemented in K25
-  A7, [`FIXES-K23.md`](tasks/kb-rag/FIXES-K23.md)): schema 3 packs carry an
-  ECDSA P-256 signature and an expiry; trust comes from the built-in keys
-  and the policy, and is checked at import and at every use. The KB owner's
-  built-in key is empty until they run `pnpm kb:keygen`; until then SEs can
-  use demo packs, packs a policy's `trustedPackKeys` covers, or unsigned
-  packs under `allowUnsignedPacks`.
-- Application names and page places do not lower KB coverage (KB-RAG
-  K24, [`FIXES-K24.md`](tasks/kb-rag/FIXES-K24.md)): a context word (a
-  customer application or a place on the page, `CONTEXT_WORDS`) counts only
-  when the top card holds it, once the card already matches the question's
-  own topic; off-topic words keep their full weight. Both demo packs pass
-  every question, including the new `names` category; the real-card
-  evaluation is still the KB owner's.
-- KB text leaves only to an approved destination (KB-RAG K22,
+- Cases (KB-RAG K25, [`FIXES-K25.md`](tasks/kb-rag/FIXES-K25.md)):
+  Anthropic works with every tool offered; each turn's decision is visible
+  ("Why this answer"); a case per debugging session with a support bundle
+  and outcome feedback, all on the device.
+- Organization policy (KB-RAG K22,
   [`FIXES-K22.md`](tasks/kb-rag/FIXES-K22.md)): an organization policy in
   Chrome's managed storage ([`ORG_POLICY.md`](security/ORG_POLICY.md)) is
-  read, validated and applied to every settings reader; KB card text stays
-  in the panel unless only demo packs are loaded or the policy approves the
-  destination; a request to a provider, origin or model off the policy's
-  lists is not sent; redaction is never weaker than Standard while an Apty
-  KB pack is loaded; the MCP bridge gets no KB text without `kbToMcp`; each
-  request that carried KB text is recorded (ids only). Tested in Chromium
-  through an E2E-only policy build (`tooling/e2e/policy-build.mjs`); not yet
-  run with a real Chrome policy file (FIXES-K22 "How to test").
-- KB retrieval (KB-RAG, K0 to K6, K8, K10 to K20): Options → Settings →
-  General → Knowledge base imports one KB pack per Apty version (4.x, 5.x,
-  common) that the KB owner builds with `pnpm kb:pack` (never in this
-  public repository: `npm run audit:kb-pack`); `pnpm kb:demo-pack` builds
-  synthetic demo packs to try it. A check-pack cause shows its card's text,
-  any message no check pack claims gets a KB matches card (or a "not yet
-  written" stub), both with no model request and no AI key; `search_kb`
-  grounds answers with citations to each card's own page, a grounding note
-  marks setting names the cited cards lack. Coverage, not a score
-  threshold, decides "not covered"; a setting no card holds is named. The
-  tab's version comes from a check's files or the user's choice. The
-  widget and flow checks run on 4.x tenants (checked against apty-assist
-  `player3.0` at `bbb4cbc` (player 4.30.0), not runtime-verified), reading a 4.x tenant's files from the page's network
+  read, validated and applied to every settings reader; a request to a
+  provider, origin or model off the policy's lists is not sent. Ask Dapty's
+  answer stays in the panel: `kbToModel` is still a valid key, but no
+  current path sends Ask Dapty's text to a model (Ask AI anyway runs only
+  when Ask Dapty gave no answer). Tested in Chromium through an E2E-only policy build
+  (`tooling/e2e/policy-build.mjs`); not yet run with a real Chrome policy
+  file (FIXES-K22 "How to test").
+- Ask Dapty is the only KB (owner U-3, 2026-12-05): the local KB packs,
+  their import, signing and delivery, `search_kb` and the KB cards in the
+  side panel were removed. A check cause links to its KB card's Confluence
+  page (the card's id and link, never its text). A model turn with no KB
+  is labelled "AI answer, not from the KB or a check" and its ungrounded
+  phrases are marked; a turn that explains the checks above is labelled
+  "Explains the checks above". A policy that still sets a removed pack key
+  is invalid. The widget and flow checks run on 4.x tenants (checked
+  against apty-assist `player3.0` at `bbb4cbc` (player 4.30.0), not
+  runtime-verified), reading a 4.x tenant's files from the page's network
   capture ("Capture and reload") or a HAR saved from the 4.x Client's
-  service worker. Synthetic set: every question passes for both versions.
-  Tested in Chromium with synthetic cards and a mock model, not a real pack
-  or provider ([`kb-rag.md`](development/kb-rag.md)).
+  service worker.
 - The dependency check (`knip --strict`) blocks CI; exports kept only for
   tests are tagged `@internal`, which it skips.
 - Data stored under the AIPex names is no longer migrated: a developer
@@ -283,12 +247,11 @@ extension (see [`tooling/e2e/README.md`](../tooling/e2e/README.md)).
 | Ask Dapty production readiness (W1-W9) | See the table below: W2's captures wait on the SE's evidence, W8's Web Store ID on the first store upload |
 | GitHub secret scanning and push protection | A repository admin turns them on in Settings → Code security |
 | Organization policy on a real deployment (KB-RAG K22, partial) | Apty IT writes the policy (the recommended one is in [`ORG_POLICY.md`](security/ORG_POLICY.md)), deploys it to SE machines, and someone runs FIXES-K22's manual steps with a real Chrome policy file. The organization gateway (D-SEC7) is Apty IT's to build |
-| Automatic KB pack delivery, first real run (KB-RAG K26 Part D, partial) | IT chooses the pack host, creates the CI key, the publish token, the secrets and variables, adds `kbPackSources` and the CI key to the managed policy, and runs the workflow by hand once ([`KB_PACK_DELIVERY.md`](release/KB_PACK_DELIVERY.md)); then one SE's Preflight shows "KB packs up to date" |
 | DOM Config open questions and real-tenant run (KB-RAG K26 C3, C5, partial) | The max z-index ceiling, the unconfirmed noise entries and Apty's persistence across restarts need apty-dap at 4c406d5 ([`dom-config.md`](development/dom-config.md#open-questions)); the SE pilot runs [`dom-config-runbook.md`](development/dom-config-runbook.md) on one real 5.x tenant and records it in [`real-tenant-validation.md`](development/real-tenant-validation.md) |
-| KB-RAG K26 owner decisions | D-DEL1 to D-DEL8, D-CHK1 to D-CHK3 and D-DOM1 are Proposed; the owner confirms or changes each ([`decisions.md`](tasks/kb-rag/decisions.md)) |
+| KB-RAG K26 owner decisions | D-CHK1 to D-CHK3 and D-DOM1 are Proposed (D-DEL1 to D-DEL8 went with the KB packs); the owner confirms or changes each ([`decisions.md`](tasks/kb-rag/decisions.md)) |
 | Tooltip, launcher and validation checks (KB-RAG K26 Part T) | Built by the SE flow, Phase 2, on both versions from the pinned checkouts (apty-dap `3f3adba`, apty-assist `bbb4cbc`): TP5, LN5, VD5 and TP4, LN4, VD4 (see "SE debugging flow, Phases 2 to 4" below). [`item-display-rules.md`](development/item-display-rules.md) was written before read access; its list is not re-walked item by item here |
 | 4.x element and page-readiness checks (KB-RAG K26 Part E) | Built by the SE flow (Phase 2 element rows; S-PAGE on both versions) from apty-assist `bbb4cbc`. [`4x-element-rules.md`](development/4x-element-rules.md) was written before read access; its list is not re-walked item by item here |
-| KB retrieval (KB-RAG) (partial) | Built and tested on synthetic cards (see Working above; [`FIXES.md`](tasks/kb-rag/FIXES.md#status)). Still open: the KB owner builds the real 4.x (A4PKH, root 1509720081) and 5.x (A5PKH, root 1496711169) packs, writes 60-question sets per version and runs `pnpm kb:eval --calibrate --by-category`; the D-KB8 numbers (ids only) go on the handbook page F15. The 4.x check packs' apty-assist citations are to be confirmed against a checkout, and the KB owner confirms the card each 4.x rule cites (`CARD_4X` in `cards-4x.ts`, K21 F3); the 4.x Client bridge ships in apty-assist ([`4X-BRIDGE.md`](integrations/apty/4X-BRIDGE.md)). K7 (dense vectors) waits on the real sets ([`kb-rag.md`](development/kb-rag.md)) |
+| 4.x check citations (KB-RAG K21) | The 4.x check packs' apty-assist citations are to be confirmed against a checkout, and the KB owner confirms the card each 4.x rule cites (`CARD_4X` in `cards-4x.ts`, K21 F3); the 4.x Client bridge ships in apty-assist ([`4X-BRIDGE.md`](integrations/apty/4X-BRIDGE.md)) |
 
 
 ### Ask Dapty production readiness
@@ -321,8 +284,9 @@ D-RELEASES = player 5.2.4 for the per-environment widget display (§F1); the
 release containing `a2d73e67` (step wait time, §F2) is unknown, so those
 rows stay `candidate` and show both values. D-KB-DEFAULT (A-9), and owner
 U-2 (2026-12-05): the Agent asks only Apty's built-in KB; the policy's
-`askDapty` and `askDaptyWhen` were removed. Ask AI anyway is text-only for
-Phase 1. 2026-12-03: 4.x A-10 may make two requests; no `app-urls.json`
+`askDapty` and `askDaptyWhen` were removed; owner U-3 (2026-12-05): the
+local KB packs were removed, and Ask Dapty is the only KB. Ask AI anyway is
+text-only for Phase 1. 2026-12-03: 4.x A-10 may make two requests; no `app-urls.json`
 when all three IDs are given; A-5 for 4.x before WP14.
 
 **Coverage:** 218 Phase 1 conditions, every cited range hash-matched

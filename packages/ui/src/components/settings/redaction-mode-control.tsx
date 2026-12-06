@@ -79,7 +79,7 @@ export interface RedactionModeControlProps {
   /** Redacts the preview sample in a given mode; Preview is hidden without it. */
   preview?: (text: string, mode: RedactionModeSetting) => string;
   language?: string;
-  /** The weakest mode allowed (KB-RAG K22, D-SEC3); weaker ones are disabled. */
+  /** The weakest mode the policy allows (D-SEC3); weaker ones are disabled. */
   floor?: RedactionFloor;
 }
 
@@ -130,11 +130,7 @@ export function RedactionModeControl({
           className="text-xs font-medium"
           data-testid="redaction-floor-note"
         >
-          {t(
-            floor.reason === "policy"
-              ? "orgPolicy.redactionFloorPolicy"
-              : "orgPolicy.redactionFloorKbPack",
-          )}
+          {t("orgPolicy.redactionFloorPolicy")}
         </p>
       )}
       {modeOptions(zh).map((option) => {

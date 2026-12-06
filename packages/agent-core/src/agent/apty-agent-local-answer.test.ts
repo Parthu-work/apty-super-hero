@@ -3,11 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { ChecklistRow } from "../case-run/rows.js";
 import { ConversationManager } from "../conversation/manager.js";
 import { SessionStorage } from "../conversation/storage.js";
-import {
-  KB_EXPLAIN_INSTRUCTION,
-  KB_NO_CARD_INSTRUCTION,
-  kbUnknownSettingInstruction,
-} from "../kb/decision.js";
 import { InMemoryStorage } from "../storage/memory.js";
 import {
   type AgentEvent,
@@ -16,6 +11,10 @@ import {
   settledAnswer,
 } from "../types.js";
 import { AptyAgent } from "./apty-agent.js";
+import {
+  KB_EXPLAIN_INSTRUCTION,
+  KB_NO_CARD_INSTRUCTION,
+} from "./turn-decision.js";
 
 function recordingModel() {
   const requests: ModelRequest[] = [];
@@ -259,8 +258,6 @@ describe("the turn's decision record (KB-RAG K25, A2)", () => {
     route: "model" as const,
     version: "4.x" as const,
     versionSource: "user" as const,
-    packs: [],
-    kb: { kind: "no_pack" as const, version: "4.x" as const },
   };
 
   it("a decision with no answer sends the turn to the model and reports the decision first", async () => {
@@ -278,7 +275,7 @@ describe("the turn's decision record (KB-RAG K25, A2)", () => {
   });
 
   it("a local answer carries its decision, and the model never sees it", async () => {
-    const decision = { ...DECISION, route: "kb" as const, kb: undefined };
+    const decision = { ...DECISION, route: "check" as const };
     const { agent, requests } = agentWith(() => ({ ...ANSWER, decision }));
     const events = await collect(agent.chat("the banner is gone"));
     expect(requests).toHaveLength(0);
@@ -286,13 +283,11 @@ describe("the turn's decision record (KB-RAG K25, A2)", () => {
   });
 });
 
-describe("an instruction for a turn with no KB card (KB-RAG K27, F2)", () => {
+describe("an instruction for a model turn (KB-RAG K27, F2)", () => {
   const DECISION = {
     route: "model" as const,
     version: "4.x" as const,
     versionSource: "user" as const,
-    packs: [],
-    kb: { kind: "no_pack" as const, version: "4.x" as const },
   };
 
   it("adds the decision's instruction to the system prompt of that turn only", async () => {
@@ -325,37 +320,12 @@ describe("an instruction for a turn with no KB card (KB-RAG K27, F2)", () => {
         route: "model",
         version: "unknown",
         versionSource: "unknown",
-        packs: [],
       },
     });
     expect(responder).not.toHaveBeenCalled();
     expect(requests).toHaveLength(1);
     expect(requests[0]?.systemInstructions).toBe(
       "test\n\nFIXTURE: say you do not know.",
-    );
-  });
-
-  it("Ask the AI anyway after an unknown setting: the record holds the KB outcome it follows (KB-RAG K29, B6)", async () => {
-    const { agent, requests } = agentWith(vi.fn(() => ANSWER));
-    const events = await collect(
-      agent.chat("where is the FIXTURE Glow toggle", {
-        skipLocalResponder: true,
-        turnInstruction: kbUnknownSettingInstruction(["FIXTURE Glow"]),
-        followsKb: { kind: "unknown_setting", phrases: ["FIXTURE Glow"] },
-      }),
-    );
-    expect(events).toContainEqual({
-      type: "turn_decision",
-      decision: {
-        route: "model",
-        version: "unknown",
-        versionSource: "unknown",
-        packs: [],
-        follows: { kind: "unknown_setting", phrases: ["FIXTURE Glow"] },
-      },
-    });
-    expect(requests[0]?.systemInstructions).toContain(
-      "The Apty KB has no setting named 'FIXTURE Glow'.",
     );
   });
 
@@ -376,20 +346,12 @@ describe("an instruction for a turn with no KB card (KB-RAG K27, F2)", () => {
   });
 });
 
-describe("a model turn after a check or KB card explains it (KB-RAG K27, E6)", () => {
+describe("a model turn after a check explains it (KB-RAG K27, E6)", () => {
   const NO_CARD = {
     decision: {
       route: "model" as const,
       version: "4.x" as const,
       versionSource: "user" as const,
-      packs: [],
-      kb: {
-        kind: "not_covered" as const,
-        reason: "low_coverage" as const,
-        coverage: 0,
-        min: 0.4,
-        version: "4.x" as const,
-      },
     },
     modelInstruction: KB_NO_CARD_INSTRUCTION,
   };

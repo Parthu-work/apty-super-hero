@@ -4,7 +4,6 @@ export type OptionsTab = "general" | "ai" | "skills" | "connection";
 export const OPTIONS_SECTIONS = {
   "data-handling": "general",
   troubleshooting: "general",
-  "knowledge-base": "general",
   cases: "general",
   "ai-provider": "ai",
   "apty-client": "connection",

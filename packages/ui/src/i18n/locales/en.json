@@ -150,109 +150,6 @@
       "summaryModelLabel": "Summary model",
       "summaryModelSameAsChat": "Same as the chat model",
       "summaryModelHint": "The model id that writes the summaries, with the same provider and key as the chat. Empty: claude-haiku-5-5 with Anthropic, the chat model with any other provider."
-    },
-    "knowledgeBase": {
-      "title": "Knowledge base",
-      "description": "The KB packs your KB owner shared, one per Apty version (4.x, 5.x, common): the RAG Answer Cards the checks and answers quote. It stays in this browser; card text goes to your AI provider only when an answer uses it.",
-      "notLoaded": "No knowledge base loaded. Import the .kbpack.json file from the internal page your KB owner shared.",
-      "loadedLabelVersion": "Loaded knowledge base ({{version}})",
-      "versionHeading": "Apty {{version}}",
-      "replaceVersion": "Replace {{version}} pack…",
-      "removeVersion": "Remove {{version}} pack",
-      "space": "Space",
-      "cards": "Cards",
-      "cardsWithStubs": "{{count}}, {{stubs}} not yet written",
-      "built": "Built",
-      "imported": "Imported",
-      "retrieval": "Retrieval",
-      "modeBm25": "Keyword (BM25)",
-      "modeHybrid": "Keyword and vectors",
-      "calibrated": "calibrated",
-      "uncalibrated": "not calibrated: default coverage settings",
-      "stale": "This pack was built {{days}} days ago. Ask the KB owner for a newer one and import it.",
-      "rebuild": "Built before the latest card rules: rebuild this pack for the best answers. It is still used.",
-      "import": "Import pack…",
-      "remove": "Remove",
-      "fileLabel": "KB pack file",
-      "removeTitle": "Remove the {{version}} knowledge base?",
-      "removeDescription": "The pack is deleted from this browser; the packs of other versions stay. Questions about this version then link to the cards without their text until you import its pack again.",
-      "importedStatus": "Imported {{count}} cards for Apty {{version}} from space {{space}}.",
-      "removedStatus": "The {{version}} knowledge base was removed.",
-      "errors": {
-        "tooLarge": "This file is too large for a KB pack (over 25 MB or 5,000 chunks).",
-        "notJson": "This file is not JSON, so it is not a KB pack.",
-        "wrongKind": "This JSON file is not a KB pack.",
-        "wrongSchemaVersion": "This KB pack uses a schema version this Agent does not read. Update the Agent or ask for a pack built for it.",
-        "invalid": "This KB pack is malformed. Ask the KB owner to build it again.",
-        "checksumMismatch": "This KB pack's checksum does not match its contents: it was changed or cut short. Download it again.",
-        "readFailed": "The file could not be read. Try again.",
-        "notTrusted": "This pack is not signed by a key this extension trusts.",
-        "revokedKey": "This pack is signed by a key your organization revoked.",
-        "badSignature": "This pack's signature does not match its content.",
-        "expired": "This pack expired on {{date}}.",
-        "notYetValid": "This pack was built in the future ({{date}}); check this device's clock.",
-        "versionMismatch": "This pack is for another Apty version than its source names.",
-        "unchanged": "This pack is the one already in use.",
-        "older": "This pack is older than the one in use, so the one in use was kept.",
-        "policyManaged": "Your organization delivers this version's pack, so it cannot be imported by hand."
-      },
-      "signature": "Signature",
-      "signedBy": "Signed by {{name}} (key {{keyId}})",
-      "notSigned": "Not signed",
-      "signedByUnknown": "Signed by key {{keyId}}, which this extension does not trust",
-      "expires": "Expires",
-      "noExpiry": "No expiry date (built before signing)",
-      "stateLabel": "State",
-      "state": {
-        "current": "Current",
-        "expiring": "Expires in {{days}} days",
-        "expired": "Expired on {{date}}",
-        "notYetValid": "Built in the future ({{date}})",
-        "unsigned": "Not signed",
-        "untrusted": "Signed by a key this extension does not trust",
-        "revoked": "Signed by a revoked key"
-      },
-      "notUsed": "This pack is not used. Ask the KB owner for a new pack.",
-      "expiringSoon": "This pack expires in {{days}} days. Ask the KB owner for a new one.",
-      "routingCards": "{{routing}} routing, never shown as an answer",
-      "skippedPages": "{{skipped}} pages skipped by the builder",
-      "absentCards": "{{absent}} not in this version",
-      "sync": {
-        "outcome": {
-          "updated": "Updated to a newer pack.",
-          "unchanged": "Up to date: the host has the same pack.",
-          "notModified": "Up to date: the pack has not changed on the host.",
-          "older": "The host's pack is older than the one in use; the one in use was kept.",
-          "http": "HTTP {{status}} from the pack host.",
-          "httpAuth": "HTTP {{status}}: sign in to the pack host.",
-          "httpNotFound": "HTTP 404: the pack host has no pack at this address yet.",
-          "network": "The pack host could not be reached.",
-          "timeout": "The pack host did not answer within 60 seconds.",
-          "tooLarge": "The host's file is larger than 25 MB, so it is not a pack.",
-          "wrongType": "The host did not send a JSON file (it may have shown a sign-in page): sign in to the pack host.",
-          "versionMismatch": "The host's pack is for another Apty version than this source."
-        }
-      },
-      "delivery": {
-        "by": "Delivered by your organization",
-        "from": "From",
-        "lastCheck": "Last check",
-        "lastUpdate": "Last update",
-        "latest": "Latest check",
-        "never": "Not checked yet",
-        "notYet": "No pack delivered yet",
-        "checkNow": "Check now",
-        "checked": "Every delivered pack was checked.",
-        "checkFailed": "The check could not run. Reload the extension and try again."
-      },
-      "selfCheck": {
-        "label": "Self-check",
-        "running": "Checking each card against the pack…",
-        "failed": "The self-check could not run.",
-        "totals": "Titles: {{top3}} of {{titles}} find their own card in the top 3; symptom lines: {{symptomsTop3}} of {{symptoms}}.",
-        "failing": "Not in the top 3: {{ids}}",
-        "allFound": "Every title finds its own card in the top 3."
-      }
     }
   },
   "theme": {
@@ -435,8 +332,7 @@
     "stop_investigation": "🛑 Stopping investigation",
     "get_investigation_status": "📋 Checking investigation status",
     "run_diagnosis": "Visibility check",
-    "case_intake": "Before the checks run",
-    "search_kb": "Knowledge base search"
+    "case_intake": "Before the checks run"
   },
   "chatErrors": {
     "title": "Couldn't get an answer",
@@ -1262,29 +1158,9 @@
         "blocked": "The body deny list entry {{entries}} hides {{files}}, so the visibility checks cannot read them.",
         "fix": "In Settings → Data handling, remove {{entries}} from the body deny list, or narrow it to the paths you mean."
       },
-      "knowledgeBase": {
-        "label": "Knowledge base",
-        "labelVersion": "Knowledge base ({{version}})",
-        "loaded": "Loaded: {{count}} cards from space {{space}}, built {{date}}.",
-        "notLoaded": "Not loaded. Checks link to the KB cards without their text.",
-        "notLoadedFix": "Import the KB pack your KB owner shared in Settings → General → Knowledge base.",
-        "stale": "Loaded: {{count}} cards from space {{space}}, built {{date}}, {{days}} days ago.",
-        "staleFix": "Ask the KB owner for a newer pack and import it in Settings → General → Knowledge base.",
-        "rebuild": "Loaded: {{count}} cards from space {{space}}, built {{date}}. Built before the latest card rules: rebuild this pack for the best answers.",
-        "rebuildFix": "The pack is still used. Ask the KB owner to rebuild it with the current pnpm kb:pack.",
-        "expiring": "Loaded: {{count}} cards from space {{space}}, built {{date}}; it expires in {{days}} days.",
-        "unusable": {
-          "expired": "Not used: the {{version}} pack expired on {{until}}.",
-          "not_yet_valid": "Not used: the {{version}} pack was built in the future ({{until}}); check this device's clock.",
-          "unsigned": "Not used: the {{version}} pack is not signed.",
-          "untrusted": "Not used: the {{version}} pack is not signed by a key this extension trusts.",
-          "revoked": "Not used: the {{version}} pack is signed by a revoked key."
-        },
-        "unusableFix": "Ask the KB owner for a new, signed pack and import it in Settings → General → Knowledge base."
-      },
       "orgPolicy": {
         "label": "Organization policy",
-        "none": "None: no policy is set for this extension. KB text stays in the panel unless only demo packs are loaded.",
+        "none": "None: no policy is set for this extension. Ask Dapty's answer stays in the panel.",
         "active": "Active: set by your organization.",
         "invalid": "Invalid: {{reason}}. No AI request is made and KB text is withheld until it is fixed.",
         "invalidFix": "Ask IT to fix the policy for this extension (check chrome://policy), then reload policies."
@@ -1297,23 +1173,9 @@
         "refusedFix": "Choose a provider, host and model your organization allows in Settings → AI provider."
       },
       "kbToAi": {
-        "label": "KB text to AI",
-        "withheld": "Withheld: card text is shown in the panel only; the model gets the card ids.",
-        "allowed": "Allowed to {{destination}} by your organization's policy, and recorded in Data handling.",
-        "demo": "Demo packs only: card text goes to the model, as no Apty KB pack is loaded.",
-        "noPack": "No KB pack is loaded."
-      },
-      "kbDelivery": {
-        "label": "KB packs up to date",
-        "current": "{{version}}: current, checked {{when}} (UTC).",
-        "noPack": "{{version}}: no usable pack ({{reason}}).",
-        "notDelivered": "nothing delivered yet",
-        "expiring": "{{version}}: the pack expires in {{days}} days.",
-        "neverChecked": "{{version}}: not checked yet.",
-        "checkFailed": "{{version}}: the last check failed ({{reason}}); the stored pack still works.",
-        "stale": "{{version}}: no successful check since {{when}} (UTC).",
-        "fix": "Press Check now. If it still fails, sign in to the pack host in this browser, or ask IT to check the pack host and the policy (docs/release/KB_PACK_DELIVERY.md).",
-        "checkNow": "Check now"
+        "label": "Ask Dapty text to AI",
+        "withheld": "Withheld: Ask Dapty's answer is shown in the panel only; Ask AI anyway does not send it.",
+        "allowed": "Allowed to {{destination}} by your organization's policy. No current path sends Ask Dapty's answer: Ask AI anyway runs only when Ask Dapty gave none."
       }
     }
   },
@@ -1381,7 +1243,7 @@
   },
   "chat": {
     "showEarlier": "Show earlier messages",
-    "explainsEvidence": "Explains the checks and KB cards above",
+    "explainsEvidence": "Explains the checks above",
     "kbNotFoundTitle": "Not found in the KB",
     "copy": "Copy",
     "saveAsSkill": "Save as skill",
@@ -1441,9 +1303,6 @@
     "tokensOf": "{{used}} / {{max}} tokens",
     "promptCompletion": "Prompt: {{prompt}} | Completion: {{completion}}",
     "summarizing": "Summarizing...",
-    "kbUnknownCitation": "unknown citation",
-    "kbUngroundedTitle": "Not found in the cited KB cards",
-    "kbCitation": "KB card {{pageId}}, layer {{layer}}",
     "moreQuestions": "More questions ({{count}})",
     "newAnswers": "{{count}} new",
     "scrollToBottomNew": "Scroll to the latest message ({{count}} new)",
@@ -2011,7 +1870,6 @@
   },
   "checkPack": {
     "provenanceNoCause": "From 5.x code at 4c406d5, not runtime-verified. The rules read these files correctly; no cause found in them.",
-    "noCauseCard": "What the KB card checks next",
     "titleItem": "Why “{{name}}” may not be visible",
     "titleItemAuto": "Why “{{name}}” may not start by itself",
     "titleItemLaunch": "Why “{{name}}” may not open",
@@ -2836,7 +2694,6 @@
     },
     "filesFromCdn": "Content files read from Apty's content CDN, as the Apty Client does not report its calls.",
     "askDaptyGuidanceKb": "Ask Dapty guidance · KB",
-    "kbCardsNoPack": "KB cards unavailable: no KB pack is loaded. To load one, open Settings, Knowledge base, and import the .kbpack.json file your KB owner shared.",
     "askDaptyRetry": "Retry Ask Dapty",
     "askDaptyGuidanceWeb": "Ask Dapty guidance · may include web results",
     "titleDapty": "Ask Dapty chat check",
@@ -2871,12 +2728,6 @@
     "daptyRecord": "Record the next Ask Dapty chat (2 minutes)",
     "daptyRecording": "Recording this tab: ask Dapty the question again on the page, then ask me to check again.",
     "daptyRecordFailed": "This tab could not be recorded. Open the page with the widget in this window and try again.",
-    "kbCard": {
-      "from": "From the KB card",
-      "notVerified": "Not verified",
-      "layer": "Layer {{layer}} of “{{title}}”",
-      "noVerifiedLine": "The card has no “Verified on” line."
-    },
     "filesFromCapture": "Read from the page's network capture.",
     "filesFromReplay": "Content files fetched by the Agent from Apty's content host for the IDs given for this case: what is published now, not proof of what the Apty Client loaded.",
     "source": {
@@ -2973,73 +2824,6 @@
     "noDapty": "This HAR holds no Ask Dapty chat call. Record one with the widget's chat open, asking the question again.",
     "useTabPage": "Use the page open in this tab: {{page}}"
   },
-  "kbVersion": {
-    "label": "Apty version",
-    "notSure": "Not sure",
-    "fromCheck": "Apty version: {{version}}, from the check's files.",
-    "question": "Which Apty version does {{host}} run?",
-    "chipName": "Apty version for {{host}}: {{state}}",
-    "notKnown": "not known",
-    "menuLabel": "Apty version for {{host}}"
-  },
-  "kbMatches": {
-    "whichOne": "Which of these is it?",
-    "choiceMissing": "That card is not in the loaded pack.",
-    "layerName": {
-      "1": "Settings",
-      "2": "Console and Elements",
-      "3": "Network data",
-      "4": "Contact support"
-    },
-    "nextLayer": "Next: {{name}}",
-    "versionChip": {
-      "client": "{{version}}, from the Client's files",
-      "evidence": "{{version}}, from a check's files",
-      "user": "{{version}}, your choice",
-      "question": "{{version}}, from a file name in your question",
-      "unknown": "Apty version?"
-    },
-    "layers": "Card layers",
-    "layerMissing": "This layer is not in the loaded pack.",
-    "unknownSetting": "The KB has no setting called \"{{phrase}}\".",
-    "closestCards": "Closest cards, they may not mention it:",
-    "checkStudio": "Check Studio or Admin, or ask the KB owner.",
-    "askAiAnyway": "Ask the AI anyway",
-    "title": "KB cards that match",
-    "layer": "Layer {{layer}} of the card",
-    "stub": "The KB has a card for this, but its {{version}} text is not written yet.",
-    "nonEnglish": "The KB cards are in English. Ask in English, or send the question to the model.",
-    "noneForVersion": "The KB has no card that covers this for Apty {{version}}.",
-    "provenance": "Each title opens its card in Confluence.",
-    "notSent": "Shown here only; not sent to the AI model.",
-    "sentTo": "Also sent to the AI model at {{destination}}.",
-    "askForNewPack": "Ask the KB owner for a new one.",
-    "notInVersion": "This does not exist in Apty {{version}}.",
-    "otherVersions": "Cards for other Apty versions:",
-    "fileVersion": "{{file}} is a {{version}} file. On Apty {{siteVersion}} the {{what}} is {{counterpart}}.",
-    "fileKinds": {
-      "workflows": "workflow list",
-      "workflowSteps": "workflow's steps file",
-      "segments": "segment list",
-      "rules": "rule list"
-    },
-    "layerTab": {
-      "1": "Settings",
-      "2": "Console",
-      "3": "Network",
-      "4": "Support"
-    },
-    "layerDescription": "L{{layer}}, {{name}}",
-    "otherCards": "{{count}} other possible cards",
-    "otherCardsOne": "1 other possible card",
-    "notVerifiedStatement": "Not verified statement",
-    "fromKb": "From the KB",
-    "verifiedOnShort": "verified on {{what}}",
-    "aboutSource": "About this source",
-    "moreActions": "More actions for this answer",
-    "copyAnswer": "Copy answer",
-    "openInConfluence": "Open in Confluence"
-  },
   "orgPolicy": {
     "setByOrg": "Set by your organization",
     "invalid": "Your organization's policy for this extension cannot be used: {{reason}}. Until IT fixes it, no AI request is made and KB text is withheld.",
@@ -3051,18 +2835,9 @@
     "saved": "Saved",
     "provider": "Provider",
     "redactionFloorPolicy": "Required by your organization: weaker modes cannot be chosen.",
-    "redactionFloorKbPack": "Required while an Apty KB pack is loaded: Off cannot be chosen.",
     "destinationRefused": "This AI provider is not allowed by your organization. Allowed: {{allowed}}.",
     "invalidNoRequests": "Your organization's policy for this extension cannot be used ({{reason}}), so no AI request is made until IT fixes it.",
     "none": "none"
-  },
-  "kbEgressLog": {
-    "title": "KB text sent to AI",
-    "count": "Requests that carried KB card text in the last 30 days: {{count}}.",
-    "what": "Each record holds the time, the AI provider, origin and model, and the card ids and layers sent: never the card text, your question or the answer.",
-    "export": "Export (JSON)",
-    "clear": "Clear",
-    "clearLocked": "Your organization keeps this record, so it cannot be cleared here."
   },
   "turnDecision": {
     "chip": {
@@ -3071,28 +2846,14 @@
       "kb": "KB card",
       "file_fetch": "Apty Client file",
       "model": "Model",
-      "modelWithCards": "Model, with KB cards",
-      "modelExplains": "Model, explaining the checks and cards above",
+      "modelExplains": "Model, explaining the checks above",
       "versionUnknown": "Apty version unknown",
       "versionFiles": "{{version}}, from the files",
       "versionChosen": "{{version}}, your choice",
-      "packExpiresInOne": "Pack expires in {{count}} day",
-      "packExpiresIn": "Pack expires in {{count}} days",
-      "packExpired": "Pack expired",
       "versionQuestion": "{{version}}, from a file name in the question"
     },
     "copy": "Copy why this answer",
-    "kbNotSearched": "KB not searched: a check answered ({{packs}} loaded)",
-    "noPacksLoaded": "no packs",
     "why": "Why this answer",
-    "notCovered": "No KB card matched (coverage {{coverage}}, needs {{min}}).",
-    "noStrongTerm": "No KB card matched: only common words matched.",
-    "unknownSetting": "No KB card names that setting.",
-    "noPack": "No {{version}} pack is loaded.",
-    "noPackAny": "No KB pack is loaded.",
-    "error": "The KB could not be searched ({{code}}).",
-    "askedModel": "Asked the AI model.",
-    "noModel": "Connect an AI provider to ask the AI model.",
     "routeLine": "Answered by: {{route}}",
     "route": {
       "check": "the check pack {{pack}}",
@@ -3107,29 +2868,15 @@
       "unknown": "not known",
       "question": "from a file name in the question"
     },
-    "packsLine": "Packs searched: {{packs}}",
-    "packsNone": "Packs searched: none",
-    "kbLine": "KB: {{outcome}}",
-    "explainsLine": "The model explained the checks and KB cards earlier in this chat, and was told to state no Apty fact they do not hold.",
-    "outcome": {
-      "answer": "{{status}}, cards {{pageIds}}",
-      "notCovered": "not covered ({{reason}}), coverage {{coverage}}, needs {{min}}, closest card {{top}}",
-      "noPack": "no pack for {{version}}",
-      "error": "could not be searched ({{code}})",
-      "howTo": "a how-to question, left to the AI model",
-      "nonEnglish": "not in English, left to the AI model",
-      "packUnusable": "pack for {{version}} not used ({{reason}})",
-      "deliveryFailed": ", last update failed ({{outcome}})"
-    },
-    "packUnusable": {
-      "expired": "The {{version}} pack expired on {{date}}.",
-      "not_yet_valid": "The {{version}} pack was built in the future ({{date}}).",
-      "unsigned": "The {{version}} pack is not signed.",
-      "untrusted": "The {{version}} pack is not signed by a key this extension trusts.",
-      "revoked": "The {{version}} pack is signed by a revoked key."
-    },
-    "deliveryFailed": "The last update of the {{version}} pack from your organization failed ({{reason}}).",
-    "followsUnknownSetting": "KB: no setting named {{phrases}}"
+    "explainsLine": "The model explained the checks earlier in this chat, and was told to state no Apty fact they do not hold.",
+    "howToLine": "A how-to question: left to the AI model."
+  },
+  "answerFooter": {
+    "aboutSource": "About this source",
+    "moreActions": "More actions for this answer",
+    "copyAnswer": "Copy answer",
+    "openInConfluence": "Open in Confluence",
+    "versionFromCheck": "Apty version: {{version}}, from the check's files."
   },
   "firstRun": {
     "title": "Before you start",
@@ -3139,8 +2886,6 @@
     "noKey": "Use without an AI key",
     "fixLabel": "Fix: {{item}}",
     "label": {
-      "kb-4.x": "KB pack for Apty 4.x",
-      "kb-5.x": "KB pack for Apty 5.x",
       "ai": "AI model",
       "apty": "Apty on this page",
       "client": "Apty Client",
@@ -3154,10 +2899,6 @@
     },
     "rows": {
       "checking": "Checking…",
-      "packMissing": "No {{version}} pack is imported.",
-      "packUnusable": "The {{version}} pack is not used ({{reason}}).",
-      "packReady": "Signed and trusted; expires {{expires}}.",
-      "packReadyNoExpiry": "Loaded and trusted.",
       "aiKey": "An AI key is set.",
       "aiNoKey": "No-key mode: the KB and the checks answer; nothing goes to an AI model.",
       "aiMissing": "No AI key yet. Set one, or work with the KB and checks only.",
@@ -3267,7 +3008,7 @@
       "abandoned": "Abandoned"
     },
     "title": "Cases",
-    "description": "One case per debugging conversation: its id, symptom, Apty version, checks, finding, KB cards shown (ids only) and how it ended. Kept on this device only, for {{days}} days; nothing is sent anywhere.",
+    "description": "One case per debugging conversation: its id, symptom, Apty version, checks, finding, the finding's KB card (id only) and how it ended. Kept on this device only, for {{days}} days; nothing is sent anywhere.",
     "empty": "No cases yet.",
     "open": "Open {{id}}",
     "delete": "Delete {{id}}",
@@ -3284,7 +3025,6 @@
     "details": {
       "checks": "Checks",
       "finding": "Finding",
-      "kbShown": "KB cards shown",
       "decisions": "Turns",
       "none": "None",
       "close": "Close details"
@@ -3299,7 +3039,7 @@
     "closeDialogDescription": "How did the case end? The answer stays on this device."
   },
   "supportBundle": {
-    "nothingYet": "Nothing to bundle yet: run a check or open a KB card",
+    "nothingYet": "Nothing to bundle yet: run a check",
     "prepare": "Prepare support bundle",
     "label": "Support bundle",
     "description": "What Apty support needs for this case, with Strict redaction: KB cards as ids and links only, and no customer names, user ids, emails or tokens. Review it, then copy or download it; the extension sends nothing.",
@@ -3314,10 +3054,8 @@
       "title": "Pilot measures on this device",
       "version": "Version",
       "cases": "Cases",
-      "kbAnswered": "KB card answered",
       "checkAnswered": "Check answered",
       "notCovered": "Not covered",
-      "wrongCard": "Wrong card",
       "resolved": "Resolved",
       "escalated": "Escalated",
       "median": "Median time to first verdict",
@@ -3332,11 +3070,7 @@
       "resolutionLabel": "Symptom resolution",
       "resolutionDescription": "One row per symptom: symptom id, cases a check ran for it, cases resolved. Symptom ids and numbers only."
     },
-    "wrongCard": "Wrong card",
-    "wrongCardFor": "Wrong card: {{pageId}}",
     "rightCard": "Which card was right? (page id, optional)",
-    "save": "Save",
-    "recorded": "Recorded. Thank you.",
     "closeCase": "Close case",
     "outcomeLabel": "How did it end?",
     "findingRight": "Was the finding right?",
@@ -3347,52 +3081,13 @@
     },
     "confirmClose": "Close",
     "title": "Feedback",
-    "description": "Wrong-card marks and how cases ended, for the KB owner: ids, numbers and codes; your questions only if you include them. Kept on this device; nothing is sent.",
+    "description": "How cases ended and the pilot measures, for the KB owner: ids, numbers and codes. Kept on this device; nothing is sent.",
     "count": "{{count}} entries",
-    "includeQuestion": "Include my question",
     "exportCsv": "Export tracking sheet (CSV)",
-    "exportQuestions": "Export questions for kb:eval",
     "clear": "Clear",
     "clearLocked": "Your organization's policy is set: the feedback log cannot be cleared here.",
     "csvLabel": "Tracking sheet",
-    "csvDescription": "One row per entry: date, case id, Apty version, pack built, card shown, right card, outcome, coverage, reason, note, mark (wrong card or helped). Review it, then copy or download it.",
-    "questionsLabel": "Questions for kb:eval",
-    "questionsDescription": "Entries whose right card is known and whose question you included, in the kb:eval questions format. Review it, then copy or download it.",
-    "rightCardPick": "Which card was right? (search titles or ids, optional)",
-    "pickerNone": "No card title matches.",
-    "pickerCount": "{{count}} cards match. Use the arrow keys to choose, Enter to pick.",
-    "picked": "Right card: {{title}} ({{pageId}})",
-    "helped": "Helpful",
-    "helpedFor": "Helpful: {{pageId}}",
-    "helpedRecorded": "Marked as helpful. Thank you.",
-    "exportSynonyms": "Export proposed synonyms",
-    "synonymsLabel": "Proposed synonyms",
-    "synonymsDescription": "Words from your wrong-card questions that the right card does not contain, by card. Proposals only: the KB owner decides, and nothing changes a pack.",
-    "synonymsNeedQuestion": "Proposed synonyms come from your questions: tick Include my question to export them.",
-    "synonymsNote": "Proposals only. The KB owner decides; nothing here is applied to a pack.",
-    "pickerList": "Matching cards"
-  },
-  "kbClosest": {
-    "title": "Closest KB cards, may not match",
-    "description": "The KB did not cover this question. These cards came closest; check them before you rely on them."
-  },
-  "packFreshness": {
-    "line": "Packs: {{list}}",
-    "none": "Packs: none loaded",
-    "item": {
-      "ok": "{{version}} ok",
-      "expires": "{{version}} expires in {{count}} days",
-      "expiresOne": "{{version}} expires in 1 day",
-      "expired": "{{version}} expired",
-      "notUsed": "{{version}} not used"
-    },
-    "banner": {
-      "title": "New KB pack delivered",
-      "pack": "{{version}}: built {{date}}. New answers use it.",
-      "gotIt": "Got it",
-      "open": "Open Knowledge base"
-    },
-    "status": "KB packs"
+    "csvDescription": "One row per closed case: date, case id, Apty version, card shown, right card, outcome, note. Review it, then copy or download it."
   },
   "turnActions": {
     "runCheck": "Run the check",
@@ -3513,7 +3208,7 @@
     "notEnoughTitle": "Not enough evidence",
     "notEnoughBody": "No model answer passed the citation check. Check these yourself:",
     "nextCheck": "Next: run the check again on the affected user's page, or send the case to support.",
-    "notOffered": "Ask AI anyway is offered only after a case that found nothing, when Ask Dapty gave up, errored or is not set up and no KB card covers the question.",
+    "notOffered": "Ask AI anyway is offered only after a case that found nothing, when Ask Dapty gave up, errored or is not set up.",
     "reason": {
       "no_key": "no key set",
       "model_unavailable": "the model is not available",

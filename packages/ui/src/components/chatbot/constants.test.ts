@@ -61,51 +61,18 @@ describe("composeSystemPrompt", () => {
   });
 });
 
-describe("the KB section (KB-RAG K4)", () => {
-  it("is sent only with search_kb, and tells the model to cite cards and never invent a setting", () => {
-    const KB = "\n=== APTY PRODUCT FACTS COME FROM THE KB CARDS ===";
-    expect(composeSystemPrompt(tools("run_diagnosis"))).not.toContain(KB);
-    const prompt = composeSystemPrompt(tools("search_kb"));
-    expect(prompt).toContain(KB);
-    expect(prompt).toContain("kb://<pageId>#L<layer>");
-    expect(prompt).toMatch(
-      /Never name an Apty setting.*not in a returned chunk/,
-    );
-    expect(prompt).toMatch(
-      /not_covered or no_pack.*Apty product documentation or the KB owner/,
-    );
-    expect(prompt).toMatch(/notVerified true or says NOT VERIFIED/);
-  });
-});
-
-describe("the KB section (KB-RAG K16)", () => {
-  it("tells the model what to do with an unknown setting, a stub, two versions and another language", () => {
-    const prompt = composeSystemPrompt(tools("search_kb"));
-    expect(prompt).toContain(
-      "On unknown_setting, say the KB has no setting with that name, name the missing phrase, and do not suggest a similar one.",
-    );
-    expect(prompt).toContain(
-      "On stub, say the card exists but its text is not written yet and give its link.",
-    );
-    expect(prompt).toContain(
-      "Never merge statements from cards of two versions into one instruction.",
-    );
-    expect(prompt).toContain("call search_kb with an English query");
-    expect(composeSystemPrompt(tools("click"))).not.toContain(
-      "unknown_setting",
-    );
-  });
-});
-
-describe("F11: the KB section sends how-to questions to the docs, not Ask Dapty", () => {
-  it("names the Apty product documentation and the KB owner, and never Ask Dapty", () => {
-    const KB = "\n=== APTY PRODUCT FACTS COME FROM THE KB CARDS ===";
-    const prompt = composeSystemPrompt(tools("search_kb"));
-    const section = prompt.slice(prompt.indexOf(KB));
-    expect(section).toContain(
-      "The KB answers symptoms, not how-to questions: for a general 'how do I configure X' with no finding or symptom, point to the Apty product documentation or the KB owner.",
-    );
-    expect(section).not.toMatch(/Ask Dapty/);
+describe("the KB cards section, removed with search_kb (owner U-3)", () => {
+  it("is in no prompt, whatever the tools", () => {
+    for (const offered of [
+      tools("run_diagnosis"),
+      tools("search_kb"),
+      SYSTEM_PROMPT_SECTIONS.flatMap((section) => tools(...section.tools)),
+    ]) {
+      const prompt = composeSystemPrompt(offered);
+      expect(prompt).not.toContain("APTY PRODUCT FACTS COME FROM THE KB CARDS");
+      expect(prompt).not.toContain("search_kb");
+      expect(prompt).not.toContain("kb://");
+    }
   });
 });
 

@@ -4,10 +4,10 @@ import type {
   Agent as OpenAIAgent,
 } from "@openai/agents";
 import type { AiSdkModel } from "@openai/agents-extensions/ai-sdk";
+import type { TurnDecision } from "./agent/turn-decision.js";
 import type { IntakeIds } from "./apty/coverage/intake.js";
 import type { ChecklistRow } from "./case-run/rows.js";
 import type { Context, ContextManager } from "./context/index.js";
-import type { KbFollowUp, TurnDecision } from "./kb/decision.js";
 import type { AgentError } from "./utils/errors.js";
 
 // Re-export types from @openai/agents for convenient access
@@ -197,7 +197,7 @@ export async function settledAnswer(
 /** No local answer: the model takes the turn, and the chat shows why. */
 export interface LocalDecision {
   decision: TurnDecision;
-  /** A fixed instruction added to this turn's system prompt, such as `KB_NO_CARD_INSTRUCTION` (K27, F2). */
+  /** A fixed instruction added to this turn's system prompt, (K27, F2). */
   modelInstruction?: string;
 }
 
@@ -330,8 +330,6 @@ export interface ChatOptions {
   skipLocalResponder?: boolean;
   /** A fixed instruction added to this turn's system prompt. */
   turnInstruction?: string;
-  /** With `skipLocalResponder`: the KB outcome the turn follows, for its decision record (K29, B6). */
-  followsKb?: KbFollowUp;
   /** Run this check on the message instead of routing it by its words (K27, E5). */
   runCheck?: RunCheckRequest;
 }

@@ -1,8 +1,8 @@
 /**
  * Tool-display dispatcher: gives `analyze_element_selectors`,
- * `run_diagnosis`, `case_intake` and a `search_kb` result with cards dedicated visuals (see
- * `selector-analysis-display.tsx`, `check-result-card.tsx` and
- * `kb-matches-card.tsx`) and every other tool the existing default
+ * `run_diagnosis` and `case_intake` dedicated visuals (see
+ * `selector-analysis-display.tsx` and `check-result-card.tsx`) and every
+ * other tool the existing default
  * rendering. Only dispatches once the tool call has
  * actually completed with output — in-flight/error states always fall back
  * to the default display so failures are never hidden behind a
@@ -20,7 +20,6 @@ import { OtherSiteFold } from "../cases/other-site-fold";
 import { AskAiCard, isAskAiOutput } from "./ask-ai-card";
 import { AskDaptyGuidancePanel, CheckResultCard } from "./check-result-card";
 import { IntakeDisplay, isIntakeOutput } from "./intake-display";
-import { isKbMatches, KbMatchesCard } from "./kb-matches-card";
 import { isLookupResult, LookupCard } from "./lookup-card";
 import { evidenceIdOf, ResponseBodyViewer } from "./response-body-viewer";
 import { SelectorAnalysisDisplay } from "./selector-analysis-display";
@@ -164,13 +163,6 @@ function ToolDisplay(props: ToolDisplaySlotProps) {
     isLookupResult(props.tool.output)
   ) {
     return <LookupCard {...props} />;
-  }
-  if (
-    props.tool.toolName === "search_kb" &&
-    props.tool.state === "completed" &&
-    isKbMatches(props.tool.output)
-  ) {
-    return <KbMatchesCard {...props} />;
   }
   return <DefaultToolDisplay {...props} />;
 }

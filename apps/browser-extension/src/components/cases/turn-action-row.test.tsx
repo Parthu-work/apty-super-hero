@@ -35,12 +35,7 @@ const verdict = (nextCheck?: string) => {
 };
 
 describe("the turn's action row (KB-RAG K27, E1)", () => {
-  it("leaves Prepare support bundle to the ⋯ menu of a KB answer (K29, D2) and of a verdict (K29, D4)", () => {
-    expect(
-      turnActions([
-        tool("search_kb", { status: "ok", cards: [{ pageId: "101" }] }),
-      ]).supportBundle,
-    ).toBe(false);
+  it("leaves Prepare support bundle to the ⋯ menu of a verdict (K29, D4)", () => {
     expect(turnActions([tool("run_diagnosis", verdict())]).supportBundle).toBe(
       false,
     );
@@ -52,27 +47,10 @@ describe("the turn's action row (KB-RAG K27, E1)", () => {
         .supportBundle,
     ).toBe(false);
     expect(
-      turnActions([tool("search_kb", { status: "not_covered", cards: [] })]),
-    ).toEqual({ supportBundle: false, markFinding: false });
-    expect(
       turnActions([{ type: "text", text: "FIXTURE model answer" }]),
     ).toEqual({ supportBundle: false, markFinding: false });
   });
 });
-
-const KB_FOR_CHECK = {
-  status: "ok",
-  source: "kb",
-  cards: [{ pageId: "1496842241", layer: 1 }],
-  results: [{ cite: "kb://1496842241#L1" }],
-  runCheck: { packId: "content-not-visible", kind: "workflow" },
-};
-
-const kbTool = (output: unknown) =>
-  ({
-    ...tool("search_kb", output),
-    input: { query: "the FIXTURE tour vanished", topK: 3 },
-  }) as UIMessage["parts"][number];
 
 function renderRow(parts: UIMessage["parts"], status = "idle") {
   const sendMessage = vi.fn(async () => {});
@@ -86,36 +64,24 @@ function renderRow(parts: UIMessage["parts"], status = "idle") {
   return sendMessage;
 }
 
-describe("from the card to the check (KB-RAG K27, E5)", () => {
+describe("the row's actions (KB-RAG K27, E5)", () => {
   beforeEach(() => {
     markFinding.mockReset();
     markFinding.mockResolvedValue({});
   });
 
-  it("offers Run the check under a KB card a check pack covers, and runs that check on the SE's question", () => {
-    expect(turnActions([kbTool(KB_FOR_CHECK)])).toEqual({
-      supportBundle: false,
-      runCheck: { packId: "content-not-visible", kind: "workflow" },
-      markFinding: false,
-    });
-    const sendMessage = renderRow([kbTool(KB_FOR_CHECK)]);
-    fireEvent.click(screen.getByRole("button", { name: "Run the check" }));
-    expect(sendMessage).toHaveBeenCalledWith(
-      "the FIXTURE tour vanished",
-      undefined,
-      undefined,
-      { runCheck: { packId: "content-not-visible", kind: "workflow" } },
-    );
-  });
-
-  it("does not offer Run the check for a card no check reads, and holds it while a turn is running", () => {
-    expect(
-      turnActions([kbTool({ ...KB_FOR_CHECK, runCheck: undefined })]).runCheck,
-    ).toBeUndefined();
-    renderRow([kbTool(KB_FOR_CHECK)], "streaming");
-    expect(
-      screen.getByRole("button", { name: "Run the check" }),
-    ).toBeDisabled();
+  it("offers no Run the check: no KB card offers one (owner U-3)", () => {
+    renderRow([
+      {
+        ...tool("search_kb", {
+          status: "ok",
+          cards: [{ pageId: "1496842241" }],
+          runCheck: { packId: "content-not-visible", kind: "workflow" },
+        }),
+        input: { query: "the FIXTURE tour vanished" },
+      } as UIMessage["parts"][number],
+    ]);
+    expect(screen.queryByRole("button", { name: "Run the check" })).toBeNull();
   });
 
   it("after a confirmed cause, offers a right-or-wrong mark the SE can change until the case closes (the bundle is in the verdict's ⋯ menu)", async () => {

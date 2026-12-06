@@ -29,7 +29,6 @@ function askAiOffered(last: LastCase | undefined): boolean {
     offersAskAi({
       status: last.caseRun.status,
       ...(last.askDapty ? { askDaptyKind: last.askDapty.kind } : {}),
-      hasCard: last.askDapty?.hasCard ?? false,
     })
   );
 }
@@ -98,7 +97,7 @@ export function askAiTranscript(output: AskAiOutput): string {
     return `AI answer (${output.label}), checked against the case's citations:\n${output.answer}`;
   }
   if (output.status === "not_offered") {
-    return "Ask AI anyway is offered only after a case that found nothing, when Ask Dapty gave up, errored or is not set up and no KB card covers the question.";
+    return "Ask AI anyway is offered only after a case that found nothing, when Ask Dapty gave up, errored or is not set up.";
   }
   return `Not enough evidence: no model answer passed the citation check (${output.attempts
     .map((a) => `${a.label}: ${a.reason ?? "ok"}`)

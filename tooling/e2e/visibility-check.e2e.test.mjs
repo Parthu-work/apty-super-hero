@@ -27,7 +27,6 @@ import {
   unpackedExtensionId,
   writeContentClient,
 } from "./harness.mjs";
-import { fixturePage, importPack, writeFixturePack } from "./kb-fixture.mjs";
 import { launchWithClientRecord } from "./policy-build.mjs";
 
 const FIXTURES = join(
@@ -501,25 +500,9 @@ describe("selector and page checks, end to end", () => {
   });
 });
 
-describe("with a KB pack loaded (KB-RAG K5)", () => {
-  const LAYER_1 = "FIXTURE: clear the Hide From Widget switch, then publish.";
-
-  before(async () => {
-    const { file } = writeFixturePack(tempDir("apty-kb-visibility-"), {
-      pages: [
-        fixturePage("1496842241", "FIXTURE workflow not in the widget", [
-          LAYER_1,
-          "FIXTURE page checks.",
-          "FIXTURE data to read.",
-          "Send support: the FIXTURE version.",
-        ]),
-      ],
-    });
-    await importPack(browser, file);
-  });
-
+describe("the cause's KB card link, with no pack text (KB-RAG K5; owner U-3)", () => {
   for (const theme of ["light", "dark"]) {
-    it(`shows the cause's settings layer under it, by keyboard and axe clean, in the ${theme} theme, with no model request`, async () => {
+    it(`links the cause's KB card with no pack text, axe clean in the ${theme} theme, with no model request`, async () => {
       await connectClient();
       const settings = await extensionPage(browser);
       await settings.evaluate(
@@ -543,15 +526,15 @@ describe("with a KB pack loaded (KB-RAG K5)", () => {
       });
       await card.waitFor({ timeout: 30_000 });
       await openVerdictDetails(card);
-      const expander = card.getByRole("button", { name: "From the KB card" });
-      await expander.waitFor();
-      await expander.focus();
-      await panel.keyboard.press("Enter");
-      await card.getByText(LAYER_1).waitFor();
       await card
-        .getByText("Layer 1 of “FIXTURE workflow not in the widget”")
+        .getByRole("link", { name: /KB card 1496842241/ })
+        .first()
         .waitFor();
-      await card.getByText("Verified on: FIXTURE code, 2026-01-01.").waitFor();
+      assert.equal(
+        await card.getByRole("button", { name: "From the KB card" }).count(),
+        0,
+      );
+      assert.equal(await card.getByText(/^FIXTURE: clear/).count(), 0);
       assert.ok(
         (await card.getByRole("link", { name: /KB card 1496842241/ }).count()) >
           0,
@@ -567,7 +550,6 @@ describe("with a KB pack loaded (KB-RAG K5)", () => {
 });
 
 describe("a 4.x tenant (KB-RAG K14)", () => {
-  const HIDDEN_4X_LAYER_1 = "FIXTURE: clear the 4.x hide-in-widget option.";
   const FOUR_X = join(
     ROOT,
     "packages/browser-runtime/src/apty/diagnosis/fixtures/content-4x",
@@ -606,19 +588,6 @@ describe("a 4.x tenant (KB-RAG K14)", () => {
       .click();
     await options.getByText("Answering").waitFor({ timeout: 30_000 });
     await options.close();
-    const { file } = writeFixturePack(tempDir("apty-kb-visibility-4x-"), {
-      aptyVersion: "4.x",
-      space: "A4PKH",
-      pages: [
-        fixturePage("1509720308", "FIXTURE 4.x flow not in the widget", [
-          HIDDEN_4X_LAYER_1,
-          "FIXTURE 4.x page checks.",
-          "FIXTURE 4.x data to read.",
-          "Send support: the FIXTURE 4.x version.",
-        ]),
-      ],
-    });
-    await importPack(browser4x, file);
   });
 
   after(async () => {
@@ -706,10 +675,12 @@ describe("a 4.x tenant (KB-RAG K14)", () => {
       .getByText("“Close a deal” is hidden from the widget.")
       .first()
       .waitFor({ timeout: 30_000 });
-    // F3: the cause cites its own 4.x card, so the loaded pack's text shows.
+    // F3: the cause cites its own 4.x card; no pack text (owner U-3).
     await openVerdictDetails(card);
-    await card.getByRole("button", { name: "From the KB card" }).click();
-    await card.getByText(HIDDEN_4X_LAYER_1).waitFor();
+    assert.equal(
+      await card.getByRole("button", { name: "From the KB card" }).count(),
+      0,
+    );
     assert.ok(
       (await card.getByRole("link", { name: /KB card 1509720308/ }).count()) >
         0,

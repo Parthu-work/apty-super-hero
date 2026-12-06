@@ -1,8 +1,10 @@
 /**
  * KB-RAG K27, R3: from a fresh profile, the side panel shows one "Before
  * you start" card with a row per thing the Agent needs; choosing to work
- * without an AI key and importing both packs turn their rows ready, and
- * the card passes axe in light and dark. Synthetic cards only.
+ * without an AI key turns its row ready and the card goes, and the card
+ * passes axe in light and dark. No KB pack rows: the local KB packs were
+ * removed (owner U-3), so the AI row is the last to-do and the card goes as
+ * soon as it is ready.
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
@@ -13,9 +15,7 @@ import {
   runAxe,
   startMockModel,
   startPageServer,
-  tempDir,
 } from "./harness.mjs";
-import { importPack, writeFixturePack } from "./kb-fixture.mjs";
 
 let browser;
 let model;
@@ -55,8 +55,10 @@ describe("the first-run checklist (KB-RAG K27, R3)", () => {
       .getByText("No Apty on this page: the Agent will ask for IDs when needed")
       .waitFor();
     assert.equal(await panel.getByTestId("first-run-client").count(), 0);
-    assert.equal(await state(panel, "kb-4.x"), "todo");
-    assert.equal(await state(panel, "kb-5.x"), "todo");
+    assert.equal(
+      await panel.locator('[data-testid^="first-run-kb"]').count(),
+      0,
+    );
     assert.equal(await state(panel, "ai"), "todo");
     assert.equal(await state(panel, "policy"), "ok");
 
@@ -74,16 +76,7 @@ describe("the first-run checklist (KB-RAG K27, R3)", () => {
     }
 
     await card.getByRole("button", { name: "Use without an AI key" }).click();
-    await panel
-      .getByTestId("first-run-ai")
-      .and(panel.locator("[data-state=ok]"))
-      .waitFor();
-
-    const dir = tempDir("apty-kb-first-run-");
-    for (const aptyVersion of ["4.x", "5.x"]) {
-      const { file } = writeFixturePack(dir, { aptyVersion });
-      await importPack(browser, file);
-    }
+    await card.waitFor({ state: "detached" });
     await panel.reload();
     // Every row is now ready, so the card is gone (SE flow WP3: no Client to-do keeps it).
     await panel.getByRole("textbox").first().waitFor({ timeout: 30_000 });

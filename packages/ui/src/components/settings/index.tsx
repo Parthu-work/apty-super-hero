@@ -68,7 +68,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { AptyAskFirstCard } from "./apty-ask-first-card";
 import { AptyCdnCard } from "./apty-cdn-card";
 import { DataHandlingCard } from "./data-handling-card";
-import { KnowledgeBaseCard } from "./knowledge-base-card";
 import {
   aiFieldsLocked,
   LockedAiCard,
@@ -380,10 +379,8 @@ export function SettingsPage({
   initialSkill: _initialSkill,
   redactionPreview,
   recentRequests,
-  knowledgeBase,
   orgPolicy,
-  kbEgressLog,
-  knowledgeBaseExtras,
+  casesContent,
 }: SettingsPageProps) {
   // initialSkill is reserved for future use (pre-select a skill when initialTab="skills")
   void _initialSkill;
@@ -1200,7 +1197,6 @@ export function SettingsPage({
               redactionPreview={redactionPreview}
               recentRequests={recentRequests}
               redactionFloor={orgPolicy?.redactionFloor}
-              kbEgressLog={kbEgressLog}
             />
 
             <TroubleshootingCard
@@ -1209,8 +1205,7 @@ export function SettingsPage({
               onChange={saveGeneralSetting}
             />
 
-            {knowledgeBase && <KnowledgeBaseCard adapter={knowledgeBase} />}
-            {knowledgeBaseExtras}
+            {casesContent}
 
             {/* Skill execution toggle — off by default. Running a skill
                 script executes untrusted, author-supplied code in a QuickJS
@@ -2001,9 +1996,6 @@ export function SettingsPage({
 }
 
 export type {
-  KbDeliveryView,
-  KbEgressLogAdapter,
-  KnowledgeBaseAdapter,
   OrgPolicyView,
   SettingsPageProps,
   STTConfigAdapter,

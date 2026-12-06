@@ -119,41 +119,26 @@ describe("destinationAllowed", () => {
   });
 });
 
-describe("kbEgressAllowed (D-SEC1)", () => {
+describe("kbEgressAllowed (D-SEC1, owner U-3)", () => {
   const dest = {
     provider: "azure" as const,
     origin: "https://ai.example.com",
     model: "gpt-5",
   };
-  const validity = { state: "current" as const, date: null };
-  const signedBy = (demoKey: boolean) => ({
-    usable: true,
-    validity,
-    trust: {
-      status: "trusted" as const,
-      keyId: demoKey ? "8db33081c3ea74eb" : "0123456789abcdef",
-      name: demoKey ? "Apty demo key" : "KB owner",
-      demo: demoKey,
-    },
-  });
-  const real = [
-    { site: "synthetic.atlassian.example", usability: signedBy(false) },
-  ];
-  const demo = [{ site: "demo.atlassian.invalid", usability: signedBy(true) }];
 
-  it("withholds KB text with no policy and a non-demo pack", () => {
-    expect(kbEgressAllowed(NONE, dest, real)).toEqual({
+  it("withholds KB text with no policy, with kbToModel off, and under an invalid policy", () => {
+    expect(kbEgressAllowed(NONE, dest)).toEqual({
       allowed: false,
       reason: "policy-off",
     });
-  });
-
-  it("sends KB text when every pack is a demo pack", () => {
-    expect(kbEgressAllowed(NONE, dest, demo)).toEqual({
-      allowed: true,
-      reason: "demo",
+    expect(kbEgressAllowed(active({ kbToModel: "off" }), dest)).toEqual({
+      allowed: false,
+      reason: "policy-off",
     });
-    expect(kbEgressAllowed(NONE, dest, [...demo, ...real]).allowed).toBe(false);
+    expect(kbEgressAllowed(INVALID, dest)).toEqual({
+      allowed: false,
+      reason: "invalid-policy",
+    });
   });
 
   it("sends KB text only to a destination an approving policy allows", () => {
@@ -161,56 +146,12 @@ describe("kbEgressAllowed (D-SEC1)", () => {
       kbToModel: "approved",
       allowedOrigins: ["https://ai.example.com"],
     });
-    expect(kbEgressAllowed(approved, dest, real)).toEqual({
+    expect(kbEgressAllowed(approved, dest)).toEqual({
       allowed: true,
       reason: "approved",
     });
     expect(
-      kbEgressAllowed(
-        approved,
-        { ...dest, origin: "https://other.test" },
-        real,
-      ),
+      kbEgressAllowed(approved, { ...dest, origin: "https://other.test" }),
     ).toEqual({ allowed: false, reason: "destination" });
-    expect(kbEgressAllowed(active({ kbToModel: "off" }), dest, real)).toEqual({
-      allowed: false,
-      reason: "policy-off",
-    });
-  });
-
-  it("a .invalid site signed with a key that is not the demo key gets no demo exception (D-SEC10)", () => {
-    const named = [
-      { site: "demo.atlassian.invalid", usability: signedBy(false) },
-    ];
-    expect(kbEgressAllowed(NONE, dest, named)).toEqual({
-      allowed: false,
-      reason: "policy-off",
-    });
-  });
-
-  it("counts only packs in use: an unusable pack sends nothing and blocks nothing (K23 P4)", () => {
-    const expired = {
-      site: "synthetic.atlassian.example",
-      usability: { ...signedBy(false), usable: false },
-    };
-    expect(kbEgressAllowed(NONE, dest, [expired])).toEqual({
-      allowed: false,
-      reason: "no-pack",
-    });
-    expect(kbEgressAllowed(NONE, dest, [...demo, expired])).toEqual({
-      allowed: true,
-      reason: "demo",
-    });
-  });
-
-  it("withholds under an invalid policy, and has nothing to send with no pack", () => {
-    expect(kbEgressAllowed(INVALID, dest, real)).toEqual({
-      allowed: false,
-      reason: "invalid-policy",
-    });
-    expect(kbEgressAllowed(NONE, dest, [])).toEqual({
-      allowed: false,
-      reason: "no-pack",
-    });
   });
 });

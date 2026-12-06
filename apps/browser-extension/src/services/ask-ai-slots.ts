@@ -5,8 +5,8 @@
  * (D-MODELB). Each is one `generateText` call through `createAIProvider`, so
  * the policy's destination checks and the same-provider retries apply, and
  * its prompt goes through the chat's outbound filters first (masking, the
- * request budget and report). KB-derived text goes to a slot only when the
- * policy lets KB text reach that slot's destination (D-SEC1).
+ * request budget and report). Ask Dapty's text goes to a slot only when the
+ * policy lets KB text reach that slot's destination (D-SEC1, C11-1).
  */
 import {
   type AgentInputItem,
@@ -18,11 +18,7 @@ import {
   type OutboundFilter,
 } from "@apty/agent-core";
 import type { AskAiSlot } from "@apty/browser-runtime/answer/runner";
-import type { KbPackState } from "@apty/browser-runtime/kb/kb-trust";
-import {
-  loadKbPackInfos,
-  loadSettings,
-} from "@apty/browser-runtime/runtime/effective-settings";
+import { loadSettings } from "@apty/browser-runtime/runtime/effective-settings";
 import { loadOrgPolicy } from "@apty/browser-runtime/runtime/org-policy";
 import { generateText } from "ai";
 import { createOutboundFilters } from "../hooks/outbound-filters";
@@ -55,7 +51,6 @@ export async function throughFilters(
 export interface AskAiSlotDeps {
   settings(): Promise<AppSettings>;
   policy(): Promise<OrgPolicyState>;
-  kbPacks(): Promise<KbPackState[]>;
   outbound(prompt: AskAiPrompt): Promise<AskAiPrompt>;
   createProvider: typeof createAIProvider;
   generate(input: {
@@ -69,7 +64,6 @@ export interface AskAiSlotDeps {
 const defaultDeps: AskAiSlotDeps = {
   settings: loadSettings,
   policy: loadOrgPolicy,
-  kbPacks: () => loadKbPackInfos(),
   outbound: (prompt) => throughFilters(prompt, createOutboundFilters()),
   createProvider: createAIProvider,
   generate: (input) =>
@@ -84,14 +78,9 @@ function slotFor(
   label: string,
   settings: AppSettings,
   policy: OrgPolicyState,
-  packs: KbPackState[],
   deps: AskAiSlotDeps,
 ): AskAiSlot {
-  const kbToModel = kbEgressAllowed(
-    policy,
-    destinationOf(settings),
-    packs,
-  ).allowed;
+  const kbToModel = kbEgressAllowed(policy, destinationOf(settings)).allowed;
   const none = (unavailable: AskAiSlot["unavailable"]): AskAiSlot => ({
     id,
     label,
@@ -132,10 +121,9 @@ function slotFor(
 export async function askAiSlots(
   deps: AskAiSlotDeps = defaultDeps,
 ): Promise<AskAiSlot[]> {
-  const [settings, policy, packs] = await Promise.all([
+  const [settings, policy] = await Promise.all([
     deps.settings(),
     deps.policy(),
-    deps.kbPacks().catch(() => []),
   ]);
   const slots: AskAiSlot[] = [];
   const modelA = policy.kind === "active" ? policy.policy.modelA : undefined;
@@ -160,7 +148,6 @@ export async function askAiSlots(
           aiModel: modelA.model,
         },
         policy,
-        packs,
         deps,
       ),
     );
@@ -173,7 +160,6 @@ export async function askAiSlots(
         : (settings.aiModel ?? "the configured model"),
       settings,
       policy,
-      packs,
       deps,
     ),
   );

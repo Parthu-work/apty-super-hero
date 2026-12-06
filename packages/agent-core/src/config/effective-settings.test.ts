@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   effectiveSettings,
-  isDemoKbPack,
   settingsForWrite,
   strongerRedaction,
 } from "./effective-settings.js";
@@ -84,28 +83,6 @@ describe("effectiveSettings", () => {
     );
   });
 
-  it("raises redaction to Standard while a non-demo pack is loaded (D-SEC3)", () => {
-    const result = effectiveSettings(LOCAL, NONE, { nonDemoPackLoaded: true });
-    expect(result.settings.redactionMode).toBe("standard");
-    expect(result.redactionFloor).toEqual({
-      mode: "standard",
-      reason: "kb-pack",
-    });
-    expect(result.locked.has("redactionMode")).toBe(false);
-    expect(
-      effectiveSettings({ ...LOCAL, redactionMode: "strict" }, NONE, {
-        nonDemoPackLoaded: true,
-      }).settings.redactionMode,
-    ).toBe("strict");
-  });
-
-  it("restores the SE's choice once the pack is gone", () => {
-    expect(
-      effectiveSettings(LOCAL, NONE, { nonDemoPackLoaded: false }).settings
-        .redactionMode,
-    ).toBe("off");
-  });
-
   it("applies a policy floor, and locks the mode when the floor is strict", () => {
     const standard = effectiveSettings(
       LOCAL,
@@ -119,7 +96,6 @@ describe("effectiveSettings", () => {
     const strict = effectiveSettings(
       LOCAL,
       active({ redactionFloor: "strict" }),
-      { nonDemoPackLoaded: true },
     );
     expect(strict.settings.redactionMode).toBe("strict");
     expect(strict.redactionFloor).toEqual({ mode: "strict", reason: "policy" });
@@ -128,7 +104,7 @@ describe("effectiveSettings", () => {
 
   it("reads an unset or unknown stored mode as strict", () => {
     expect(
-      effectiveSettings({}, NONE, { nonDemoPackLoaded: true }).settings
+      effectiveSettings({}, active({ redactionFloor: "standard" })).settings
         .redactionMode,
     ).toBe("strict");
   });
@@ -192,10 +168,11 @@ describe("settingsForWrite", () => {
     expect(settings.redactionMode).toBe("off");
   });
 
-  it("keeps the stored choice for a field the KB-pack floor raised, unless the write changes it", () => {
-    const effective = effectiveSettings(LOCAL, NONE, {
-      nonDemoPackLoaded: true,
-    });
+  it("keeps the stored choice for a field a Standard floor raised, unless the write changes it", () => {
+    const effective = effectiveSettings(
+      LOCAL,
+      active({ redactionFloor: "standard" }),
+    );
     expect(effective.settings.redactionMode).toBe("standard");
     // Saving another setting from the effective settings, as Options does.
     const unchanged = settingsForWrite(
@@ -227,38 +204,5 @@ describe("helpers", () => {
     expect(strongerRedaction("off", "standard")).toBe("standard");
     expect(strongerRedaction("strict", "standard")).toBe("strict");
     expect(strongerRedaction("off", "off")).toBe("off");
-  });
-
-  it("knows a demo pack by its verified demo-key signature on a .invalid site (D-SEC10)", () => {
-    const demoKey = {
-      trust: {
-        status: "trusted" as const,
-        keyId: "8db33081c3ea74eb",
-        name: "Apty demo key",
-        demo: true,
-      },
-    };
-    const ownerKey = {
-      trust: { ...demoKey.trust, keyId: "0123456789abcdef", demo: false },
-    };
-    expect(
-      isDemoKbPack({ site: "demo.atlassian.invalid", usability: demoKey }),
-    ).toBe(true);
-    expect(
-      isDemoKbPack({ site: "Demo.Atlassian.INVALID.", usability: demoKey }),
-    ).toBe(true);
-    expect(isDemoKbPack({ site: "demo.atlassian.invalid" })).toBe(false);
-    expect(
-      isDemoKbPack({ site: "demo.atlassian.invalid", usability: ownerKey }),
-    ).toBe(false);
-    expect(
-      isDemoKbPack({
-        site: "demo.atlassian.invalid",
-        usability: { trust: { status: "unsigned" } },
-      }),
-    ).toBe(false);
-    expect(
-      isDemoKbPack({ site: "invalid.atlassian.net", usability: demoKey }),
-    ).toBe(false);
   });
 });

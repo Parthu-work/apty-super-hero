@@ -14,17 +14,11 @@ how its size is measured and gated. Sizes are estimated tokens: characters
 | Tool results | Each cut to 2,000 tokens; results older than the newest 4 become stubs | `createRequestBudgetFilter` in `packages/browser-runtime/src/runtime/request-budget.ts` |
 | Request budget | The one set in Settings, else the chat provider's cap (`providerRequestCap`, K27 E6): older results, messages and turns give way until the request fits, or it stops before it is sent | `createContextBudgetFilter` in `packages/browser-runtime/src/runtime/context-budget.ts` |
 
-`search_kb` (KB-RAG K4, K16) and its prompt section ("APTY PRODUCT FACTS
-COME FROM THE KB CARDS") are offered with any Apty, network, DevTools,
-selector or check-pack question, any message naming a symptom, a question
-mostly in another script, and a product follow-up ("setting", "in Studio",
-"send support"); not with a bare "how do I configure X" (D-KB1), a request
-to fetch a file or casual chat (`tool-relevance.ts`, `kb/kb-intent.ts`).
-That costs about 690 tokens on an Apty question (7,174 before): `apty-question` is 7,866
-(budget 8,653 since K16), under an 8,000-token request budget, and a
-10-turn investigation 11,306. Its result is
-at most 4,000 characters of card text. The `kb-followup` scenario measures
-a follow-up after a full result.
+No KB tool is offered: `search_kb` and its prompt section ("APTY PRODUCT
+FACTS COME FROM THE KB CARDS") went with the local KB packs (owner U-3,
+2026-12-05). A model turn on a product question gets a one-line
+instruction that it has no KB source instead (`KB_NO_CARD_INSTRUCTION` in
+`packages/agent-core/src/agent/turn-decision.ts`).
 
 ### Tool routes and the strict cap (KB-RAG K27, F1)
 
@@ -34,7 +28,7 @@ safeguards:
 
 - **Routes** (`toolRouteOf`, `TOOL_ROUTE_BUDGETS` in `tool-relevance.ts`).
   A question about a content file's meaning or contents (`file`) gets
-  `search_kb` and the Client file-read tools only, at most 8. A symptom
+  the Client file-read tools only, at most 11. A symptom
   (`symptom`) gets the investigation basics, at most 12: the Apty and
   investigation groups are cut to `SYMPTOM_TOOLS`. The whole investigation
   set (`investigation`) is offered once the SE asks for one ("investigate",
@@ -46,7 +40,8 @@ safeguards:
   with its own schema when it runs.
 
 `tool-schemas.test.ts` checks every probe question of the K27 grid on every
-provider against both. Before and after, as sent:
+provider against both. Before and after K27, as sent (measured while
+`search_kb` was still offered):
 
 | Scenario | Tools before | Schema tokens before | Tools after | Schema tokens after |
 |---|---|---|---|---|

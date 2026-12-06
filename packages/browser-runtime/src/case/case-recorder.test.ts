@@ -13,13 +13,12 @@ const UNIQUE = "Zorblaxian";
 
 const decision = (
   route: TurnDecision["route"],
-  kb?: TurnDecision["kb"],
+  extra: Partial<TurnDecision> = {},
 ): TurnDecision => ({
   route,
   version: "4.x",
   versionSource: "files",
-  packs: [{ version: "4.x", sha256: "0123456789ab" }],
-  ...(kb ? { kb } : {}),
+  ...extra,
 });
 
 const CHECK: SettledLocalAnswer = {
@@ -68,24 +67,7 @@ const CHECK: SettledLocalAnswer = {
   decision: decision("check"),
 };
 
-const KB: SettledLocalAnswer = {
-  toolName: "search_kb",
-  params: { query: "q", topK: 3 },
-  result: {
-    status: "ok",
-    source: "kb",
-    cards: [{ pageId: "4002", layer: 1 }],
-    results: [
-      {
-        cite: "kb://4002#L1",
-        title: "FIXTURE",
-        text: `- In Studio, turn on the ${UNIQUE} setting.`,
-      },
-    ],
-  },
-  transcript: `card text ${UNIQUE}`,
-  decision: decision("kb", { kind: "answer", status: "ok", pageIds: ["4002"] }),
-};
+const MODEL_TURN = { decision: decision("model") };
 
 function recorderWith(
   store = createCaseStore({ records: memoryCaseRecords(), now: () => NOW }),
@@ -101,23 +83,15 @@ function recorderWith(
 const ctx = { runContext: { conversationId: "conv-1", tabId: 3 } };
 
 describe("the case recorder (KB-RAG K25, L1)", () => {
-  it("starts on a symptom, a check or a KB card, and not on a how-to", async () => {
+  it("starts on a symptom or a check, and not on a how-to or chat", async () => {
     const recorder = recorderWith();
     const howTo = recorder.wrap(async () => ({
-      decision: decision("model", { kind: "how_to" }),
+      decision: decision("model", { howTo: true }),
     }));
     await howTo("how do I configure the widget", ctx);
     expect(await recorder.current("conv-1")).toBeUndefined();
 
-    const symptom = recorder.wrap(async () => ({
-      decision: decision("model", {
-        kind: "not_covered",
-        reason: "low_coverage",
-        coverage: 0.2,
-        min: 0.5,
-        version: "4.x",
-      }),
-    }));
+    const symptom = recorder.wrap(async () => MODEL_TURN);
     await symptom("the tooltip does not show on the page", ctx);
     expect((await recorder.current("conv-1"))?.id).toBe("CASE-20261112-0000");
 
@@ -126,13 +100,13 @@ describe("the case recorder (KB-RAG K25, L1)", () => {
       runContext: { conversationId: "conv-2" },
     });
     expect(await fresh.current("conv-2")).toBeDefined();
-    await fresh.wrap(async () => KB)("hi", {
+    await fresh.wrap(async () => MODEL_TURN)("hi", {
       runContext: { conversationId: "conv-3" },
     });
-    expect(await fresh.current("conv-3")).toBeDefined();
+    expect(await fresh.current("conv-3")).toBeUndefined();
   });
 
-  it("fills every field it can from a check and a KB answer, with no card text or file body", async () => {
+  it("fills every field it can from a check and a model turn, with no file body", async () => {
     const store = createCaseStore({
       records: memoryCaseRecords(),
       now: () => NOW,
@@ -142,7 +116,7 @@ describe("the case recorder (KB-RAG K25, L1)", () => {
       "my workflow is not visible, email me at se@apty.example",
       ctx,
     );
-    await recorder.wrap(async () => KB)("the tooltip opens twice", ctx);
+    await recorder.wrap(async () => MODEL_TURN)("the tooltip opens twice", ctx);
     const record = await recorder.current("conv-1");
     expect(record).toMatchObject({
       tabHost: "crm.customer-name.example",
@@ -164,12 +138,6 @@ describe("the case recorder (KB-RAG K25, L1)", () => {
         confidence: "likely",
         verification: "from code, not runtime-verified",
       },
-      kbShown: [
-        {
-          cards: [{ pageId: "4002", layer: 1 }],
-          packs: [{ version: "4.x", sha256: "0123456789ab" }],
-        },
-      ],
       outcome: "open",
     });
     expect(record?.decisions).toHaveLength(2);
@@ -241,7 +209,7 @@ describe("the case recorder (KB-RAG K25, L1)", () => {
     const id = (await first.current("conv-1"))?.id;
 
     const reloaded = recorderWith(createCaseStore({ records, now: () => NOW }));
-    await reloaded.wrap(async () => KB)("the tooltip opens twice", ctx);
+    await reloaded.wrap(async () => MODEL_TURN)("the tooltip opens twice", ctx);
     const record = await reloaded.current("conv-1");
     expect(record?.id).toBe(id);
     expect(record?.checks).toHaveLength(1);
@@ -389,9 +357,8 @@ describe("a case belongs to one site (KB-RAG K27, F4)", () => {
     await recorder.wrap(async () => CHECK)("my workflow is not visible", ctx);
     url = "https://two.example.com/app";
     await recorder.wrap(async () => ({
-      ...KB,
-      decision: { ...decision("kb"), version: "5.x" as const },
-    }))("the tooltip opens twice", ctx);
+      decision: { ...decision("model"), version: "5.x" as const },
+    }))("the tooltip is not showing", ctx);
     await recorder.wrap(async () => ({
       decision: { ...decision("model"), version: "5.x" as const },
     }))("thanks", ctx);
@@ -403,13 +370,11 @@ describe("a case belongs to one site (KB-RAG K27, F4)", () => {
       tabHost: "one.example.com",
       aptyVersion: "4.x",
       checks: [{ packId: "content-not-visible" }],
-      kbShown: [],
     });
     expect(two).toMatchObject({
       tabHost: "two.example.com",
       aptyVersion: "5.x",
       checks: [],
-      kbShown: [{ cards: [{ pageId: "4002" }] }],
     });
     expect(one?.decisions).toHaveLength(1);
 
@@ -438,7 +403,8 @@ describe("a case belongs to one site (KB-RAG K27, F4)", () => {
       "crm.customer-name.example",
     );
     expect(fresh.id).not.toBe(first?.id);
-    expect(fresh).toMatchObject({ checks: [], kbShown: [], outcome: "open" });
+    expect(fresh).toMatchObject({ checks: [], outcome: "open" });
+    expect(fresh).not.toHaveProperty("kbShown");
     expect((await recorder.store.get(first?.id ?? ""))?.checks).toHaveLength(1);
   });
 

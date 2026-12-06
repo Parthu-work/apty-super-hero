@@ -1,16 +1,11 @@
 /**
  * The first-run checklist's rows (KB-RAG K27, R3), from the same facts
- * Preflight reads: a usable KB pack per version with its expiry, an AI key
- * or the choice to work without one, whether Apty runs on the page, the Apty
+ * Preflight reads: an AI key or the choice to work without one, whether Apty runs on the page, the Apty
  * Client answering (only when the policy lets the Agent read it, SE flow
  * WP3), and the organization policy. Pure, so each row's states are tested
  * here.
  */
-import {
-  type KbPackState,
-  type OrgPolicyState,
-  policyOf,
-} from "@apty/agent-core";
+import { type OrgPolicyState, policyOf } from "@apty/agent-core";
 import type { OptionsSection } from "../../lib/open-options";
 import type { PeerStatus } from "../../state/readiness-store";
 
@@ -18,10 +13,6 @@ export type FirstRunState = "ok" | "todo" | "problem" | "checking";
 
 export type FirstRunDetail =
   | "checking"
-  | "packMissing"
-  | "packUnusable"
-  | "packReady"
-  | "packReadyNoExpiry"
   | "aiKey"
   | "aiNoKey"
   | "aiMissing"
@@ -36,7 +27,7 @@ export type FirstRunDetail =
   | "policyInvalid";
 
 export interface FirstRunRow {
-  id: "kb-4.x" | "kb-5.x" | "ai" | "apty" | "client" | "policy";
+  id: "ai" | "apty" | "client" | "policy";
   state: FirstRunState;
   /** i18n key under firstRun.rows, and its values. */
   detail: FirstRunDetail;
@@ -46,8 +37,6 @@ export interface FirstRunRow {
 }
 
 export interface FirstRunFacts {
-  /** undefined while the packs are read. */
-  packs: readonly KbPackState[] | undefined;
   providerConfigured: boolean;
   noKeyMode: boolean;
   client: PeerStatus;
@@ -58,42 +47,6 @@ export interface FirstRunFacts {
     | { version: string; mode: "extension" | "injected" }
     | null
     | undefined;
-}
-
-const VERSIONS = ["4.x", "5.x"] as const;
-
-function packRow(
-  version: (typeof VERSIONS)[number],
-  packs: FirstRunFacts["packs"],
-): FirstRunRow {
-  const base = {
-    id: `kb-${version}` as const,
-    section: "knowledge-base" as const,
-  };
-  if (!packs) return { ...base, state: "checking", detail: "checking" };
-  const pack = packs.find((p) => p.aptyVersion === version);
-  if (!pack) {
-    return {
-      ...base,
-      state: "todo",
-      detail: "packMissing",
-      values: { version },
-    };
-  }
-  if (!pack.usability.usable) {
-    return {
-      ...base,
-      state: "problem",
-      detail: "packUnusable",
-      values: { version, reason: pack.usability.reason ?? "untrusted" },
-    };
-  }
-  return {
-    ...base,
-    state: "ok",
-    detail: pack.expiresAt ? "packReady" : "packReadyNoExpiry",
-    values: { version, expires: (pack.expiresAt ?? "").slice(0, 10) },
-  };
 }
 
 /** Information only: the Agent asks for IDs when it finds no Apty, so this row is never a to-do. */
@@ -139,7 +92,6 @@ export function firstRunRows(facts: FirstRunFacts): FirstRunRow[] {
           : { state: "ok", detail: "policyNone" }),
   };
   return [
-    ...VERSIONS.map((version) => packRow(version, facts.packs)),
     {
       id: "ai",
       section: "ai-provider",

@@ -5,7 +5,6 @@ vi.mock("../../services/preflight-browser", () => ({
   browserPreflightDeps: {},
 }));
 vi.mock("../../services/stored-data", () => ({ purgeStoredData: vi.fn() }));
-vi.mock("../../services/kb-pack-sync", () => ({ requestKbPackCheck: vi.fn() }));
 vi.mock("@apty/browser-runtime/runtime/redaction-mode", () => ({
   redactTextStrict: (text: string) => text,
 }));
@@ -80,25 +79,6 @@ describe("PreflightPanel", () => {
     expect(writeText).toHaveBeenCalledWith("Add the ID");
   });
 
-  it("runs Check now from KB packs up to date, then the checks again (K26 D4)", async () => {
-    runPreflight.mockReset();
-    runPreflight.mockResolvedValue([
-      {
-        id: "kb-delivery",
-        label: "KB packs up to date",
-        status: "warn",
-        detail: "5.x: the last check failed (network).",
-        fix: "Press Check now.",
-      },
-    ]);
-    const checkKbPacks = vi.fn(async () => {});
-    render(<PreflightPanel deps={{} as never} checkKbPacks={checkKbPacks} />);
-    fireEvent.click(screen.getByRole("button", { name: "Run all checks" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Check now" }));
-    await vi.waitFor(() => expect(runPreflight).toHaveBeenCalledTimes(2));
-    expect(checkKbPacks).toHaveBeenCalledTimes(1);
-  });
-
   it("resets demo data only after confirmation", async () => {
     const purge = vi.fn(async () => {});
     render(<PreflightPanel deps={{} as never} purge={purge} />);
@@ -133,7 +113,7 @@ describe("PreflightPanel", () => {
       clipboardPermission: async () => "granted",
       orgPolicy: async () => ({ kind: "none" }),
       kbEgress: async () => ({
-        decision: { allowed: false, reason: "no-pack" },
+        decision: { allowed: false, reason: "policy-off" },
       }),
     } as unknown as PreflightDeps;
     const languageStorage = {
@@ -161,14 +141,11 @@ describe("PreflightPanel", () => {
       screen.getByRole("button", { name: "复制 Apty Client 的修复方法" }),
     ).toBeInTheDocument();
     expect(screen.getByText("没有打开的网页。")).toBeInTheDocument();
-    const knowledgeBase = within(results)
-      .getAllByRole("listitem")
-      .find((item) => item.dataset.check === "knowledge-base");
-    expect(knowledgeBase).toHaveAttribute("data-status", "info");
-    expect(knowledgeBase).toHaveTextContent("信息");
-    expect(knowledgeBase).toHaveTextContent(
-      "未加载。检查会链接到 KB 卡片，但不显示其文本。",
-    );
+    expect(
+      within(results)
+        .getAllByRole("listitem")
+        .map((item) => item.dataset.check),
+    ).not.toContain("knowledge-base");
     expect(screen.queryByText("AI provider", { exact: false })).toBeNull();
   });
 });

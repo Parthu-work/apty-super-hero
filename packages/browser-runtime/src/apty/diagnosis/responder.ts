@@ -11,7 +11,6 @@ import {
   KB_NO_CARD_INSTRUCTION,
   type LocalResponder,
   namedFileVersion,
-  packIdOf,
   type SelectorRef,
   type SymptomId,
   siteKeyOf,
@@ -28,19 +27,9 @@ import {
 } from "../../answer/ask-ai.js";
 import type { AskAiSlot } from "../../answer/runner.js";
 import { siteHostOf } from "../../conversation/site-host.js";
+import { isBareHowTo, looksLikeProductQuestion } from "../../kb/kb-intent.js";
 import {
   type KbTabVersion,
-  type KbToolResult,
-  sharedKbIndexSource,
-} from "../../kb/kb-index.js";
-import { looksLikeProductQuestion } from "../../kb/kb-intent.js";
-import {
-  type KbMatchesOptions,
-  type KbOutcome,
-  kbDecisionOf,
-  localKbMatches,
-} from "../../kb/kb-matches.js";
-import {
   kbVersionForHost,
   kbVersionSourceForHost,
   rememberKbVersion,
@@ -107,7 +96,6 @@ import {
   readOtherApplicationList,
   tabOf,
 } from "./apty-files.js";
-import { checkForCard } from "./check-cards.js";
 import { diagnoseContentNotVisible, filesFor } from "./content-not-visible.js";
 import {
   CONTENT_FILES_4X,
@@ -727,15 +715,6 @@ export interface ResponderSources {
     clientExtensionId: string | undefined,
     trace?: DaptyTrace,
   ) => Promise<ClientEvidence>;
-  /** The KB pack's cards for a message no check pack claims (KB-RAG K6, K16). */
-  kbMatchesOf?: (
-    input: string,
-    options: KbMatchesOptions,
-  ) => Promise<KbOutcome>;
-  /** Whether a model is configured: a question the cards cannot match then goes to it. */
-  modelAvailable?: () => boolean;
-  /** K27, F8: the KB packs in use, named on a check's record (the KB was not searched). */
-  loadedPacksOf?: () => Promise<TurnDecision["packs"]>;
   /** K27, F7: the file names the Apty Client observed for the conversation, or undefined while none answers. */
   observedNamesOf?: (
     runContext: unknown,
@@ -851,7 +830,6 @@ const DEFAULT_SOURCES: ResponderSources = {
   worldReadsOf: (runContext, request) =>
     worldReadsOnTab(tabOf(runContext), request),
   salesforceFrameOf: (runContext) => salesforceFrameOnTab(tabOf(runContext)),
-  kbMatchesOf: (input, options) => localKbMatches(input, undefined, options),
   askDaptyOf: async (version, question, signal, options) => {
     const state = await loadOrgPolicy();
     // Owner U-2: always the built-in KB; an invalid policy calls nothing.
@@ -865,13 +843,6 @@ const DEFAULT_SOURCES: ResponderSources = {
           options,
         );
   },
-  loadedPacksOf: async () =>
-    (await sharedKbIndexSource().current())?.info.packs.map((pack) => ({
-      version: pack.aptyVersion,
-      sha256: packIdOf(pack.sha256),
-      ...(pack.keyId ? { keyId: pack.keyId } : {}),
-      ...(pack.expiresAt ? { expiresAt: pack.expiresAt } : {}),
-    })) ?? [],
   observedNamesOf: async (runContext) => {
     const id = (runContext as { conversationId?: unknown } | undefined)
       ?.conversationId;
@@ -883,8 +854,6 @@ const DEFAULT_SOURCES: ResponderSources = {
       : undefined;
   },
 };
-
-const SEARCH_KB = "search_kb";
 
 /** The tab's Apty version and what decided it (KB-RAG K12, K25 A2). */
 export function tabVersionOf(url: string | undefined): {
@@ -906,42 +875,18 @@ export function tabVersionOf(url: string | undefined): {
   };
 }
 
-const PRODUCT_OUTCOMES: ReadonlySet<KbOutcome["kind"]> = new Set([
-  "no_pack",
-  "pack_unusable",
-  "error",
-  "how_to",
-  "non_english",
-]);
-
-/**
- * K27, F2: the KB searched and returned no card, or could not search and
- * the question asks about Apty's configuration, menus or prices. The model
- * then must not describe Apty settings, menus, paths, prices or features.
- */
-function needsNoCardInstruction(outcome: KbOutcome, input: string): boolean {
-  if (outcome.kind === "not_covered") return true;
-  return PRODUCT_OUTCOMES.has(outcome.kind) && looksLikeProductQuestion(input);
-}
-
 /** K27, F4: the tab's site as a key, so an answer never holds the host. */
 function siteKeyFor(url: string | undefined): string | undefined {
   const host = siteHostOf(url);
   return host ? siteKeyOf(host) : undefined;
 }
 
-/** K27, E5: the check the top card's symptom belongs to, offered as "Run the check". */
-function topCardCheck(result: KbToolResult, input: string) {
-  if (result.status !== "ok" || result.choices) return undefined;
-  const pageId = /^kb:\/\/(\d+)/.exec(result.results[0]?.cite ?? "")?.[1];
-  return pageId ? checkForCard(pageId, input) : undefined;
-}
-
 /**
- * A message no check pack claims: answered from the KB pack's cards with no
- * model call, or left to the model with the KB's outcome as the decision.
+ * A message no check pack claims: the model takes it. The tab's version is
+ * learned on the way (from the Client's file names or a file the question
+ * names), and a product question gets `KB_NO_CARD_INSTRUCTION` (K27, F2).
  */
-async function kbAnswer(
+async function modelRoute(
   input: string,
   sources: ResponderSources,
   runContext: unknown,
@@ -959,53 +904,14 @@ async function kbAnswer(
   if (named && kbVersionForHost(siteHostOf(pageUrl)) === "unknown") {
     rememberKbVersion(siteHostOf(pageUrl), named.version, "question");
   }
-  const tab = tabVersionOf(pageUrl);
-  const siteKey = siteKeyFor(pageUrl);
-  const outcome = (await sources.kbMatchesOf?.(input, {
-    modelAvailable: sources.modelAvailable?.() ?? false,
-    version: tab.version,
-  })) ?? { kind: "no_pack" as const, version: tab.version };
-  const answered =
-    outcome.kind === "answer" || outcome.kind === "unknown_setting";
   const decision: TurnDecision = {
-    route: answered ? "kb" : "model",
-    ...tab,
-    packs:
-      outcome.kind === "answer" ||
-      outcome.kind === "not_covered" ||
-      outcome.kind === "unknown_setting"
-        ? outcome.packs.map((pack) => ({
-            version: pack.version as TurnDecision["packs"][number]["version"],
-            sha256: pack.sha256,
-            ...(pack.keyId ? { keyId: pack.keyId } : {}),
-            ...(pack.expiresAt ? { expiresAt: pack.expiresAt } : {}),
-          }))
-        : [],
-    kb: kbDecisionOf(outcome),
+    route: "model",
+    ...tabVersionOf(pageUrl),
+    ...(isBareHowTo(input) ? { howTo: true as const } : {}),
   };
-  if (!answered) {
-    return needsNoCardInstruction(outcome, input)
-      ? { decision, modelInstruction: KB_NO_CARD_INSTRUCTION }
-      : { decision };
-  }
-  await getRedactionMode();
-  const policy = currentValuePolicy();
-  const shown = applyResultPrivacy(outcome.result, policy) as KbToolResult;
-  const runCheck = topCardCheck(shown, input);
-  return {
-    toolName: SEARCH_KB,
-    params: applyResultPrivacy(
-      { query: input.slice(0, 300), topK: 3 },
-      policy,
-    ) as { query: string; topK: number },
-    result: {
-      ...shown,
-      ...(siteKey ? { siteKey } : {}),
-      ...(runCheck ? { runCheck } : {}),
-    },
-    transcript: JSON.stringify(shown),
-    decision,
-  };
+  return looksLikeProductQuestion(input)
+    ? { decision, modelInstruction: KB_NO_CARD_INSTRUCTION }
+    : { decision };
 }
 
 /** @internal */
@@ -1098,7 +1004,6 @@ async function intakeAnswer(
     decision: {
       route: "check",
       ...tabVersionOf(pageUrl),
-      packs: [],
       checkPackId: route.packId,
     } satisfies TurnDecision,
   };
@@ -1136,7 +1041,6 @@ async function lookupAnswer(
     decision: {
       route: "file_fetch",
       ...tabVersionOf(pageUrl),
-      packs: [],
     } satisfies TurnDecision,
   };
 }
@@ -1227,7 +1131,7 @@ export function createDiagnosisResponder(
         runCheck: { packId: "content-not-visible", kind: "workflow" },
       });
     }
-    if (!found) return kbAnswer(input, sources, runContext);
+    if (!found) return modelRoute(input, sources, runContext);
     const route =
       found.packId === "dapty-conversation"
         ? found
@@ -1256,7 +1160,6 @@ export function createDiagnosisResponder(
       ({
         route: "check",
         ...tabVersionOf(await sources.pageUrlOf(runContext)),
-        packs: (await sources.loadedPacksOf?.().catch(() => [])) ?? [],
         checkPackId: route.packId,
       }) satisfies TurnDecision;
     const askDaptyOf =
@@ -1281,11 +1184,9 @@ export function createDiagnosisResponder(
         push,
       });
     };
-    // The one cards gate (WP11 item 5, owner decision 2026-11-29): when Ask
-    // Dapty gave up, errored, may have used the web or is not set up, the KB
-    // card for the question joins its summary. Only the case symptoms ask
-    // Ask Dapty, so every other check still asks the KB nothing.
-    const withCards = async (
+    // Ask Dapty's outcome joins the case for Ask AI anyway (owner U-3: no
+    // KB card fallback; on give-up or failure, the result and Ask AI anyway).
+    const withOutcome = async (
       dapty: AskDaptySummary | undefined,
       checksDone: Promise<unknown>,
     ): Promise<{ askDapty: AskDaptySummary } | undefined> => {
@@ -1293,18 +1194,6 @@ export function createDiagnosisResponder(
       // Ask Dapty can settle before the case is remembered; its outcome
       // joins the case only once the checks have settled (WP12).
       await checksDone.catch(() => undefined);
-      const given = intake?.fields.find((f) => f.field === "version")?.value;
-      const tabVersion = (await decisionNow()).version;
-      const version =
-        given === "4.x" || given === "5.x"
-          ? given
-          : tabVersion === "4.x" || tabVersion === "5.x"
-            ? tabVersion
-            : undefined;
-      const looked = dapty.cardsGateOpen
-        ? await caseCard(input, version, sources, policy)
-        : undefined;
-      const card = looked && "result" in looked ? looked : undefined;
       rememberCaseAskDapty(conversationOf(runContext) ?? "", {
         kind: dapty.kind,
         // Kept masked; Ask AI sends it only where KB text may go (D-SEC1).
@@ -1316,15 +1205,8 @@ export function createDiagnosisResponder(
               ) as string,
             }
           : {}),
-        hasCard: card !== undefined,
       });
-      return {
-        askDapty: card
-          ? { ...dapty, card }
-          : looked
-            ? { ...dapty, cardsUnavailable: "no_pack" }
-            : dapty,
-      };
+      return { askDapty: dapty };
     };
     const checks = (push: (row: ChecklistRow) => void = () => {}) =>
       (intake
@@ -1338,7 +1220,7 @@ export function createDiagnosisResponder(
       const running = checks();
       const [settled, extra] = await Promise.all([
         running,
-        askDapty(() => {}).then((d) => withCards(d, running)),
+        askDapty(() => {}).then((d) => withOutcome(d, running)),
       ]);
       return {
         toolName: RUN_DIAGNOSIS,
@@ -1379,7 +1261,7 @@ export function createDiagnosisResponder(
       });
     // Ask Dapty's row settles after the result: the kept checklist is sent again with it.
     const after = askDapty(push)
-      .then((d) => withCards(d, running))
+      .then((d) => withOutcome(d, running))
       .then((extra) => ({ ...extra, ...checklist() }));
     return {
       toolName: RUN_DIAGNOSIS,
@@ -1418,7 +1300,6 @@ async function askAiAnswer(sources: ResponderSources, runContext: unknown) {
     decision: {
       route: "model",
       ...tabVersionOf(pageUrl),
-      packs: [],
     } satisfies TurnDecision,
     progress: channel.rows,
     final,
@@ -1464,7 +1345,6 @@ async function askDaptyRetryAnswer(
                 ) as string,
               }
             : {}),
-          hasCard: false,
         });
       }
       return {
@@ -1480,36 +1360,9 @@ async function askDaptyRetryAnswer(
     decision: {
       route: "check",
       ...tabVersionOf(await sources.pageUrlOf(runContext)),
-      packs: [],
     } satisfies TurnDecision,
     progress: channel.rows,
     final,
-  };
-}
-
-/**
- * The KB card for the SE's question, when Ask Dapty did not answer from the
- * KB (WP11 item 5): shown as the cards answer it, never a cause.
- */
-async function caseCard(
-  input: string,
-  version: AptyVersion | undefined,
-  sources: ResponderSources,
-  policy: ReturnType<typeof currentValuePolicy>,
-): Promise<AskDaptySummary["card"] | { noPack: true }> {
-  const outcome = await sources
-    .kbMatchesOf?.(input, {
-      modelAvailable: sources.modelAvailable?.() ?? false,
-      version: version ?? "unknown",
-    })
-    .catch(() => undefined);
-  if (outcome?.kind === "no_pack") return { noPack: true };
-  if (outcome?.kind !== "answer" && outcome?.kind !== "unknown_setting") {
-    return undefined;
-  }
-  return {
-    query: applyResultPrivacy(input.slice(0, 300), policy) as string,
-    result: applyResultPrivacy(outcome.result, policy) as KbToolResult,
   };
 }
 

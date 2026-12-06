@@ -116,10 +116,11 @@ describe("preflight (C2)", () => {
         Object.entries(checks).map(([id, c]) => [id, c.status]),
       ),
       {
-        // KB-RAG K22: no organization policy and no KB pack are not faults.
+        // KB-RAG K22: no organization policy is not a fault. With no KB pack
+        // (owner U-3), Ask Dapty's text is withheld from AI: a pass.
         "org-policy": "info",
         "ai-destination": "info",
-        "kb-to-ai": "info",
+        "kb-to-ai": "pass",
         "ai-provider": "pass",
         "apty-client": "info",
         "agent-id": "pass",
@@ -129,7 +130,6 @@ describe("preflight (C2)", () => {
         "storage-access": "pass",
         "data-handling": "pass",
         // check-files (C5) checks the URLs the Client reported, so it shows only when the Client is read.
-        "knowledge-base": "info",
       },
       JSON.stringify(checks, null, 1),
     );
@@ -139,6 +139,10 @@ describe("preflight (C2)", () => {
     );
     assert.match(checks["bound-tab"].text, /all 2 frame\(s\) answer/);
     assert.match(checks["org-policy"].text, /no policy is set/);
+    assert.match(
+      checks["kb-to-ai"].text,
+      /Withheld: Ask Dapty's answer is shown in the panel only/,
+    );
     assert.match(
       checks["ai-destination"].text,
       /custom, http:\/\/127\.0\.0\.1:\d+, mock-model: no policy restricts it/,

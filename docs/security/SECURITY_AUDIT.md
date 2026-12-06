@@ -55,7 +55,7 @@ the authoritative source; the Confluence page is a navigable summary of it.
 - **Severity**: Medium (by design, nothing leaves without the SE)
 - **Affected component**: `packages/browser-runtime/src/case/*`,
   `storage/case-store.ts`, the review dialog
-- **Risk**: a case or bundle could carry KB card text, customer names, user
+- **Risk**: a case or bundle could carry KB text, customer names, user
   ids, emails or tokens to wherever the SE pastes it.
 - **Fix** (D-CASE1, D-CASE2): records hold ids, numbers, codes and the SE's
   own Strict-redacted symptom; bundles pass Strict redaction, the content
@@ -69,28 +69,24 @@ the authoritative source; the Confluence page is a navigable summary of it.
 
 ### K23. A KB pack proved it was whole, not who built it, and never expired
 
-- **Severity**: High
-- **Affected component**: `packages/agent-core/src/kb/pack.ts`,
-  `effective-settings.ts` (`isDemoKbPack`), the KB store and index source
+- **Severity**: High (was) → Closed by removal
+- **Affected component**: the local KB packs (removed).
 - **Risk** (G1 to G4 in `docs/tasks/kb-rag/FIXES-K23.md`): anyone could edit
-  a pack and recompute its checksum, so a pack with changed card text (wrong
-  settings, or text written to steer the model) imported like the KB
-  owner's own; any pack naming a `.invalid` site got the demo exception
-  (its text to the model with no policy, D-SEC1, and no redaction floor,
-  D-SEC3); a pack was used forever; IT could not say whose packs to trust.
-- **Fix** (KB-RAG K25, A7; D-SEC8 to D-SEC11): schema 3 packs carry an
-  ECDSA P-256 signature over their checksum and an `expiresAt`. A pack is
-  used only when signed by a trusted key (built-in, or the policy's
-  `trustedPackKeys`, less `revokedPackKeyIds`) and within its dates
-  (`maxPackAgeDays` can shorten them), checked at import and at every read;
-  a check that throws counts as a failure. A demo pack is one signed with
-  the published demo key on a `.invalid` site. Unsigned packs are used only
-  under `allowUnsignedPacks`. `npm run audit:kb-pack` fails on any PEM
-  private key in the tree but the demo key.
-- **Verification**: `packages/agent-core/src/kb/pack-signature.test.ts`,
-  `packages/browser-runtime/src/kb/kb-trust.test.ts`,
-  `tooling/scripts/check-no-kb-pack.test.mjs`,
-  `tooling/e2e/kb-signing.e2e.test.mjs`.
+  a pack and recompute its checksum, so a pack with changed card text
+  imported like the KB owner's own; a pack was used forever; IT could not
+  say whose packs to trust.
+- **Fix**: K25 signed the packs (D-SEC8 to D-SEC11). Then the owner removed
+  the local KB packs altogether (U-3, 2026-12-05): Ask Dapty is the only KB.
+  The Agent imports, fetches and reads no pack; the signing keys, the demo
+  key and the trust policy keys are gone, and a policy that still sets one
+  is invalid. At start-up the background deletes the old `apty-kb-db` and
+  `apty-kb-egress-db` databases. `npm run audit:kb-pack` still fails on any
+  PEM private key in the tree, now with no exemption.
+- **Verification**: `packages/agent-core/src/config/org-policy.test.ts`
+  (removed keys fail closed), `packages/browser-runtime/src/storage/removed-databases.test.ts`,
+  `apps/browser-extension/src/entrypoints/background/removed-kb-packs.test.ts`,
+  `tooling/scripts/check-no-kb-pack.test.mjs`.
+- **Status**: Closed (owner U-3).
 
 ### 0. Risky-action approval could be granted by the model itself
 
@@ -272,10 +268,11 @@ the authoritative source; the Confluence page is a navigable summary of it.
 
 - **Severity**: High (was) → Fixed
 - **Affected components**: `packages/agent-core/src/config/` (`org-policy.ts`,
-  `effective-settings.ts`, `destination.ts`), `packages/agent-core/src/kb/egress.ts`,
+  `effective-settings.ts`, `destination.ts`),
   `packages/browser-runtime/src/runtime/` (`org-policy.ts`,
-  `effective-settings.ts`, `kb-egress.ts`), `apps/browser-extension/src/services/`
-  (`ai-provider.ts`, `kb-egress-log.ts`, `org-policy.ts`),
+  `effective-settings.ts`), `packages/browser-runtime/src/answer/ask-ai.ts`,
+  `apps/browser-extension/src/services/` (`ai-provider.ts`,
+  `ask-ai-slots.ts`, `org-policy.ts`),
   `packages/browser-runtime/src/ws-bridge/ws-mcp-server.ts`, the manifest's
   `storage.managed_schema`.
 - **Risk**: masking targets secrets and personal data, so internal KB card
@@ -283,20 +280,20 @@ the authoritative source; the Confluence page is a navigable summary of it.
   (G2), to any of 15 providers, any custom host or custom model (G3), with
   redaction possibly Off (G4), to the MCP bridge too (G6), with no admin
   control (G5) and no record of what was sent (G7).
-- **Fix**: KB results carry a source tag set where they are made; the first
-  outbound filter (also run over the summary request's source) withholds
-  their text unless only demo packs are loaded or a managed policy approves
-  the destination (D-SEC1), failing closed when the check cannot run or the
-  send cannot be recorded. `createAIProvider` refuses, when built, for each
-  model id and in `fetch` on every request, a destination off the policy's
-  allow-lists (D-SEC4); an invalid policy allows none. The effective
-  redaction mode is never weaker than Standard while a non-demo pack is
-  loaded, nor than the policy's floor (D-SEC3). Every settings reader goes
-  through `loadEffectiveSettings()` (`npm run audit:settings-readers`), so a
-  policy-set field cannot be changed in Options or by writing storage
-  (D-SEC2). The MCP bridge gets no KB text without `kbToMcp`, and no
-  connection with `allowMcpBridge: false` (D-SEC5). Each request that carried
-  KB text is recorded on the device, ids only (D-SEC6).
+- **Fix**: since the local KB packs were removed (owner U-3, 2026-12-05),
+  the only KB text the Agent holds is Ask Dapty's answer, and it stays in
+  the panel: it never enters the chat model's transcript, and Ask AI
+  anyway, the one path that would send it under `kbToModel: "approved"`
+  and an allowed destination (D-SEC1, C11-1), runs only when Ask Dapty
+  gave no answer. So no Ask Dapty or KB text reaches a model today. `createAIProvider` refuses, when built,
+  for each model id and in `fetch` on every request, a destination off the
+  policy's allow-lists (D-SEC4); an invalid policy allows none. The
+  effective redaction mode is never weaker than the policy's floor
+  (D-SEC3). Every settings reader goes through `loadEffectiveSettings()`
+  (`npm run audit:settings-readers`), so a policy-set field cannot be
+  changed in Options or by writing storage (D-SEC2). The MCP bridge gets no
+  connection with `allowMcpBridge: false` (D-SEC5). The on-device record of
+  requests that carried KB card text (D-SEC6) went with the packs.
 - **Test-only seam**: E2E tests set a policy through
   `chrome.storage.local` only in a build made with
   `VITE_APTY_E2E_POLICY_SEAM=1` (`tooling/e2e/policy-build.mjs`); in a
@@ -304,9 +301,8 @@ the authoritative source; the Confluence page is a navigable summary of it.
   `dist/` holds it (`check-dist-policy.mjs`).
 - **Residual risk**: a key pushed by `preset.aiToken` is visible to the user
   in chrome://policy (D-SEC7 prefers a gateway that needs no shared key);
-  anyone with the browser profile can read the imported pack and the
-  record; a user who can uninstall the extension or edit the machine's
-  policy files is outside what an extension can enforce.
+  a user who can uninstall the extension or edit the machine's policy files
+  is outside what an extension can enforce.
 - **Status**: Fixed. See [ORG_POLICY.md](ORG_POLICY.md).
 
 ### 18. Clicks and new tabs ran without approval
@@ -450,68 +446,20 @@ diagnostic isolation) is now Fixed above.
 
 ### 14. KB retrieval: KB packs, `search_kb` and the KB cards in the side panel (KB-RAG, 2026-11-06)
 
-- **Affected components**: `tooling/scripts/kb/build-kb-pack.mjs`,
-  `packages/agent-core/src/kb/`, `packages/browser-runtime/src/storage/kb-store.ts`,
-  `packages/browser-runtime/src/kb/`, `packages/browser-runtime/src/tools/kb.ts`,
-  the Options Knowledge base card, the verdict card's "From the KB card", the
-  KB matches card ([`kb-rag.md`](../development/kb-rag.md)).
-- **Internal KB text on SE machines**: an imported pack's card text sits in
-  the extension origin's IndexedDB (`apty-kb-db`), like conversations: other
-  extensions and web pages cannot read it; anyone with the browser profile
-  can. **Remove** in Options deletes it.
-- **The public repository** (MASTER.md rules 2 and 4): no pack, card text or
-  Confluence credential is committed, built in CI or bundled.
-  `.gitignore` ignores `*.kbpack.json` and `kb-pack*/`, and
-  `npm run audit:kb-pack` fails CI, the release workflow and the release
-  dry run on those names or on a file carrying the pack's kind marker, the
-  built extension included; it prints paths only. Tests build synthetic
-  packs at run time from FIXTURE cards.
-- **The pack is untrusted input**: `parseKbPack` checks the size before
-  parsing (25 MB), then the kind, the schema version, the shape (zod), the
-  limits (5,000 chunks, 1,000 characters a chunk), the internal references,
-  card URLs (Confluence page URLs only) and the sha256. A refused file keeps
-  the loaded pack. Card text is rendered as React text, never as HTML or
-  Markdown, on the Options, verdict and KB matches cards; the model's answer
-  quoting it goes through the usual sanitized Markdown renderer, whose links
-  ask before opening.
-- **Card text to the AI provider**: only through `search_kb` results and the
-  KB matches answer kept in the session, both through `applyResultPrivacy`
-  and the outbound filters like every tool result (DATA_FLOW.md). The one
-  change near the URL policy: a whole value of exactly
-  `kb://<digits>#L<1-4>` (the tool's own citation) is kept as it is; it holds
-  no page data, and every other value, including `kb:` values of any other
-  shape, is masked as before (`result-privacy.test.ts`).
-- **The model's reach**: `search_kb` takes a query (at most 300
-  characters), `topK` (1 to 5) and layers; it cannot name a pack, a URL or a
-  page to fetch, and nothing is fetched. No permission, host or
-  `externally_connectable` entry was added.
-- **The builder's token**: a read-only service account's classic API token,
-  read from `CONFLUENCE_EMAIL` and `CONFLUENCE_TOKEN`, sent only as Basic
-  auth to the configured Atlassian site, never written to disk or printed
-  (tested); the pack is written outside the repository with mode 600.
-- **Conclusion**: no new permission or network path from the extension;
-  internal text is kept to the SE's own browser and the provider they chose,
-  under the existing masking. Accepted as reviewed, no new finding.
+Reviewed with no new finding in K9 and K10–K20. Removed since (owner U-3,
+2026-12-05): the pack builder and its Confluence token, the pack store, the
+`search_kb` tool and the KB cards in the side panel are gone, so no
+internal card text is kept on SE machines or sent from them. Ask Dapty is
+the only KB (finding 19). At start-up the background deletes the old
+`apty-kb-db` and `apty-kb-egress-db` databases, the `kb-pack-sync` alarm and
+the `apty_kb_packs_changed` storage key.
 
-- **K10–K20 (2026-11-09), reviewed, no new finding.** Packs now carry an
-  Apty version and are stored one per version (`pack:<version>`,
-  `meta:<version>`); the earlier single pack moves to 5.x, its body checked
-  against its meta's sha256 before the move. A schema 2 pack is untrusted
-  input like schema 1 (size, kind, schema, shape, references, checksum, and
-  chunks refused on stub and routing cards); the owner's synonym groups are
-  bounded (200 groups, 30 members, 60 characters). Card links are built
-  from a site and space key validated against `[a-z0-9.-]` and
-  `[A-Za-z0-9~_-]`, falling back to the version's Apty space. Tool results
-  name the card's site and space instead of a URL, so the Strict URL policy
-  keeps the card's title (it had read `{ url, title }` as a browser tab);
-  redaction semantics are unchanged. The grounding check marks text in the
-  rendered answer without changing it or injecting markup through Markdown.
-  The page capture a check uses keeps whole Apty content bodies (a
-  `tenant-…` path only, deny list and redaction applied) in memory, never
-  in a tool result, for 15 minutes; Capture and reload runs only on a
-  click. The 4.x Client bridge (`docs/integrations/apty/4X-BRIDGE.md`)
-  requires the Client to check `sender.id` against the Agent's two IDs and
-  apply the same deny list and size caps; it is not in this repository.
+What stays is the public-repository guard (MASTER.md rules 2 and 4):
+`.gitignore` ignores `*.kbpack.json` and `kb-pack*/`, and
+`npm run audit:kb-pack` fails CI, the release workflow and the release dry
+run on those names, on a file carrying the pack's kind marker, on a source
+comment that quotes a card title next to its page id, and on any PEM
+private key, the built extension included; it prints paths only.
 
 ### 13. Apty Client extension Service Worker network inspection (this session)
 

@@ -1,38 +1,15 @@
 /**
  * A stored chat of `turns` turns for the scrolling suite (KB-RAG K27, U1):
  * each turn mixes what makes a chat heavy, in the panel's own storage
- * format (`ConversationData`): KB cards, tool calls, a 40,000-character
- * response, "Why this answer" and "Show thinking details". Synthetic data.
+ * format (`ConversationData`): tool calls, a 37,000-character tool output,
+ * markdown with code, and "Why this answer". No KB cards: the local KB
+ * packs were removed (owner U-3). Synthetic data.
  */
 const DECISION = {
-  route: "kb",
+  route: "model",
   version: "4.x",
   versionSource: "files",
-  packs: [{ version: "4.x", sha256: "0123456789ab" }],
-  kb: { kind: "answer", status: "ok", pageIds: ["101"] },
 };
-
-const kbResult = (n) => ({
-  status: "ok",
-  source: "kb",
-  cards: [{ pageId: "101", layer: 1 }],
-  mixedVersions: false,
-  results: [
-    {
-      cite: "kb://101#L1",
-      title: `FIXTURE banner never glows ${n}`,
-      site: "fixture.atlassian.invalid",
-      space: "FX",
-      aptyVersion: "4.x",
-      layer: 1,
-      heading: "Layer 1: FIXTURE",
-      verifiedOn: "Verified on: FIXTURE.",
-      notVerified: n % 3 === 0,
-      score: 2,
-      text: `- In Studio, turn on the FIXTURE Glowing Banner setting (${n}).`,
-    },
-  ],
-});
 
 const BIG = {
   items: Array.from({ length: 37 }, (_, i) => ({
@@ -78,16 +55,8 @@ function turn(n) {
     decision: DECISION,
     parts: [
       {
-        type: "tool",
-        toolName: "search_kb",
-        toolCallId: `k-${n}`,
-        input: { query: "banner never glows", topK: 3 },
-        output: kbResult(n),
-        state: "completed",
-      },
-      {
         type: "text",
-        text: `RESULT ${n}: turn on the Glowing Banner setting (kb://101#L1).\n\n- one\n- two\n\n\`\`\`js\nconsole.log(${n});\n\`\`\``,
+        text: `RESULT ${n}: turn on the FIXTURE Glowing Banner setting.\n\n- one\n- two\n\n\`\`\`js\nconsole.log(${n});\n\`\`\``,
       },
     ],
   });

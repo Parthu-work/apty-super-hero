@@ -10,18 +10,7 @@ import {
   type AppSettings,
   destinationAllowed,
   destinationOf,
-  isKbSyncSuccess,
-  KB_PACK_SOURCE_VERSIONS,
-  KB_PACK_STALE_DAYS,
   type KbEgressDecision,
-  type KbPackInfo,
-  type KbPackSourceVersion,
-  type KbPackUsability,
-  type KbSyncRecord,
-  kbPackAgeDays,
-  kbPackCheckHours,
-  kbPackNeedsRebuild,
-  kbPackSources,
   type OrgPolicyState,
   policyOf,
   type ToolCallingSupport,
@@ -33,11 +22,10 @@ import {
 } from "@apty/browser-runtime/apty/resource-body-utils";
 import type { AptyServiceWorkerStatus } from "@apty/browser-runtime/apty/types";
 import type { TranslationKey } from "@apty/ui/i18n/types";
-import { kbSyncOutcomeMessage } from "@apty/ui/lib/kb-sync-outcome";
 import { destinationRefusalMessage, isProviderConfigured } from "./ai-provider";
 import { englishTranslate, type Translate } from "./model-list";
 
-/** `info` reports a choice, such as no knowledge base, that is not a fault. */
+/** `info` reports a choice that is not a fault. */
 export type CheckStatus = "pass" | "warn" | "fail" | "info";
 
 export interface PreflightCheck {
@@ -53,9 +41,7 @@ export interface PreflightCheck {
     | "clipboard"
     | "storage-access"
     | "data-handling"
-    | "check-files"
-    | "knowledge-base"
-    | "kb-delivery";
+    | "check-files";
   label: string;
   status: CheckStatus;
   detail: string;
@@ -97,18 +83,13 @@ export interface PreflightDeps {
   contentScriptStorage(
     tabId: number,
   ): Promise<"blocked" | "readable" | "unknown">;
-  /** The loaded KB packs, one per Apty version. */
-  knowledgeBase(): Promise<Array<KbPackInfo & { usability?: KbPackUsability }>>;
   /** The organization policy (KB-RAG K22). */
   orgPolicy(): Promise<OrgPolicyState>;
-  /** Whether KB text may go with a chat request, and where. */
+  /** Whether the policy lets Ask Dapty's text reach the destination (C11-1); no current path sends it. */
   kbEgress(): Promise<{
     decision: KbEgressDecision;
     destination?: AiDestination;
   }>;
-  /** K26 (D4): the last check of each version the policy delivers. */
-  kbSyncRecords?(): Promise<Partial<Record<KbPackSourceVersion, KbSyncRecord>>>;
-  now?(): Date;
 }
 
 function hostOf(url: string): string {
@@ -258,20 +239,6 @@ async function kbToAiCheck(
     decision: { allowed: false, reason: "check-failed" as const },
     destination: undefined,
   }));
-  if (decision.reason === "no-pack") {
-    return {
-      ...base,
-      status: "info",
-      detail: t("preflight.checks.kbToAi.noPack"),
-    };
-  }
-  if (decision.reason === "demo") {
-    return {
-      ...base,
-      status: "info",
-      detail: t("preflight.checks.kbToAi.demo"),
-    };
-  }
   if (decision.allowed && destination) {
     return {
       ...base,
@@ -622,201 +589,8 @@ export async function runPreflight(
       : {}),
   });
   if (client.urls) checks.push(checkFilesCheck(client.urls, denyList, t));
-  const packs = await Promise.resolve()
-    .then(() => deps.knowledgeBase())
-    .catch(() => []);
-  const now = deps.now?.() ?? new Date();
-  if (packs.length === 0) checks.push(knowledgeBaseCheck(null, now, t));
-  for (const info of packs) checks.push(knowledgeBaseCheck(info, now, t));
-  const records = await Promise.resolve()
-    .then(() => deps.kbSyncRecords?.() ?? {})
-    .catch(() => ({}));
-  const delivery = kbDeliveryCheck(policy, packs, records, now, t);
-  if (delivery) checks.push(delivery);
 
   return checks;
-}
-
-function knowledgeBaseCheck(
-  info: (KbPackInfo & { usability?: KbPackUsability }) | null,
-  now: Date,
-  t: Translate,
-): PreflightCheck {
-  const base = {
-    id: "knowledge-base" as const,
-    label: info
-      ? t("preflight.checks.knowledgeBase.labelVersion", {
-          version: info.aptyVersion,
-        })
-      : t("preflight.checks.knowledgeBase.label"),
-    section: "knowledge-base",
-  };
-  if (!info) {
-    return {
-      ...base,
-      status: "info",
-      detail: t("preflight.checks.knowledgeBase.notLoaded"),
-      fix: t("preflight.checks.knowledgeBase.notLoadedFix"),
-    };
-  }
-  const params = {
-    count: info.cardCount,
-    space: info.space,
-    date: info.builtAt.slice(0, 10),
-  };
-  const usability = info.usability;
-  if (usability && !usability.usable) {
-    return {
-      ...base,
-      status: "fail",
-      detail: t(
-        `preflight.checks.knowledgeBase.unusable.${usability.reason ?? "untrusted"}`,
-        {
-          ...params,
-          version: info.aptyVersion,
-          until: usability.validity.date?.slice(0, 10) ?? "",
-        },
-      ),
-      fix: t("preflight.checks.knowledgeBase.unusableFix"),
-    };
-  }
-  if (usability?.validity.state === "expiring") {
-    return {
-      ...base,
-      status: "warn",
-      detail: t("preflight.checks.knowledgeBase.expiring", {
-        ...params,
-        days: usability.validity.daysLeft ?? 0,
-      }),
-      fix: t("preflight.checks.knowledgeBase.staleFix"),
-    };
-  }
-  // The 30-day stale warning stays only for packs with no expiry date (K23 P5).
-  const days = kbPackAgeDays(info, now);
-  if (!info.expiresAt && days !== undefined && days > KB_PACK_STALE_DAYS) {
-    return {
-      ...base,
-      status: "warn",
-      detail: t("preflight.checks.knowledgeBase.stale", { ...params, days }),
-      fix: t("preflight.checks.knowledgeBase.staleFix"),
-    };
-  }
-  if (kbPackNeedsRebuild(info)) {
-    return {
-      ...base,
-      status: "warn",
-      detail: t("preflight.checks.knowledgeBase.rebuild", params),
-      fix: t("preflight.checks.knowledgeBase.rebuildFix"),
-    };
-  }
-  return {
-    ...base,
-    status: "pass",
-    detail: t("preflight.checks.knowledgeBase.loaded", params),
-  };
-}
-
-const minute = (iso: string) => iso.slice(0, 16).replace("T", " ");
-
-/** Why a stored pack is not used, in the words Options uses. */
-function unusableWords(usability: KbPackUsability, t: Translate): string {
-  const date = usability.validity.date?.slice(0, 10) ?? "";
-  switch (usability.reason) {
-    case "expired":
-      return t("settings.knowledgeBase.state.expired", { date });
-    case "not_yet_valid":
-      return t("settings.knowledgeBase.state.notYetValid", { date });
-    case "revoked":
-      return t("settings.knowledgeBase.state.revoked");
-    case "unsigned":
-      return t("settings.knowledgeBase.state.unsigned");
-    default:
-      return t("settings.knowledgeBase.state.untrusted");
-  }
-}
-
-/**
- * "KB packs up to date" (K26, D4): only when the policy delivers a version.
- * Red when a delivered version has no usable pack; amber when one is
- * expiring, its last check failed, or it has not been checked successfully
- * in twice the check interval; green otherwise. Each line names the version
- * and the reason.
- */
-function kbDeliveryCheck(
-  policy: OrgPolicyState,
-  packs: Array<KbPackInfo & { usability?: KbPackUsability }>,
-  records: Partial<Record<KbPackSourceVersion, KbSyncRecord>>,
-  now: Date,
-  t: Translate,
-): PreflightCheck | undefined {
-  const sources = kbPackSources(policy);
-  const versions = KB_PACK_SOURCE_VERSIONS.filter(
-    (version) => sources[version],
-  );
-  if (versions.length === 0) return undefined;
-  const fresh = 2 * kbPackCheckHours(policy) * 3_600_000;
-  const rank = { pass: 0, warn: 1, fail: 2 } as const;
-  let status: keyof typeof rank = "pass";
-  const lines = versions.map((version) => {
-    const info = packs.find((pack) => pack.aptyVersion === version);
-    const record = records[version];
-    const failed =
-      record && !isKbSyncSuccess(record.outcome)
-        ? kbSyncOutcomeMessage(record.outcome, t).replace(/[.。]$/u, "")
-        : undefined;
-    const raise = (next: keyof typeof rank) => {
-      if (rank[next] > rank[status]) status = next;
-    };
-    if (!info || info.usability?.usable === false) {
-      raise("fail");
-      const reason = [
-        info?.usability ? unusableWords(info.usability, t) : undefined,
-        failed ??
-          (info ? undefined : t("preflight.checks.kbDelivery.notDelivered")),
-      ]
-        .filter(Boolean)
-        .join("; ");
-      return t("preflight.checks.kbDelivery.noPack", { version, reason });
-    }
-    if (info.usability?.validity.state === "expiring") {
-      raise("warn");
-      return t("preflight.checks.kbDelivery.expiring", {
-        version,
-        days: info.usability.validity.daysLeft ?? 0,
-      });
-    }
-    if (!record) {
-      raise("warn");
-      return t("preflight.checks.kbDelivery.neverChecked", { version });
-    }
-    if (failed) {
-      raise("warn");
-      return t("preflight.checks.kbDelivery.checkFailed", {
-        version,
-        reason: failed,
-      });
-    }
-    const success = Date.parse(record.lastSuccessAt ?? record.lastCheckAt);
-    if (now.getTime() - success > fresh) {
-      raise("warn");
-      return t("preflight.checks.kbDelivery.stale", {
-        version,
-        when: minute(record.lastSuccessAt ?? record.lastCheckAt),
-      });
-    }
-    return t("preflight.checks.kbDelivery.current", {
-      version,
-      when: minute(record.lastCheckAt),
-    });
-  });
-  return {
-    id: "kb-delivery",
-    label: t("preflight.checks.kbDelivery.label"),
-    status,
-    detail: lines.join(" "),
-    section: "knowledge-base",
-    ...(status === "pass" ? {} : { fix: t("preflight.checks.kbDelivery.fix") }),
-  };
 }
 
 /** Results as JSON for sharing: every string through the given redaction (strict in the app). */

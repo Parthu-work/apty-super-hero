@@ -27,13 +27,11 @@ import {
 import type { DiagnosisResult } from "../apty/diagnosis/types.js";
 import { forgetCase } from "../apty/replay/case-replay.js";
 import { siteHostOf } from "../conversation/site-host.js";
-import type { KbToolResult } from "../kb/kb-index.js";
 import { hasSymptomWord } from "../kb/kb-intent.js";
 import { redactTextStrict } from "../runtime/redaction-mode.js";
 import { type CaseStore, createCaseStore } from "../storage/case-store.js";
 
 const RUN_DIAGNOSIS = "run_diagnosis";
-const SEARCH_KB = "search_kb";
 
 const PARAM_FIELDS = {
   mode: ["mode", "clientMode"],
@@ -66,16 +64,6 @@ function isDiagnosis(value: unknown): value is DiagnosisResult {
     result !== null &&
     typeof result.packId === "string" &&
     typeof result.verdict === "object"
-  );
-}
-
-function isKbResult(value: unknown): value is KbToolResult {
-  const result = value as Partial<KbToolResult> | null;
-  return (
-    typeof result === "object" &&
-    result !== null &&
-    result.source === "kb" &&
-    Array.isArray(result.cards)
   );
 }
 
@@ -152,21 +140,6 @@ function itemNamesOf(
   if (!isLocalAnswer(answer)) return [];
   const name = (answer.params as { name?: unknown } | undefined)?.name;
   return typeof name === "string" ? [name] : [];
-}
-
-/** What a KB result adds: the card ids and layers shown, never their text. */
-function caseKbOf(
-  result: KbToolResult,
-  packs: Array<{ version: string; sha256: string }> = [],
-): NonNullable<CaseTurn["kb"]> {
-  return {
-    cards: result.cards.map((card) => ({
-      pageId: card.pageId,
-      ...(card.layer !== undefined ? { layer: card.layer } : {}),
-    })),
-    status: result.status,
-    packs,
-  };
 }
 
 type Listener = () => void;
@@ -330,15 +303,6 @@ export function createCaseRecorder({
       if (answer.toolName === RUN_DIAGNOSIS && isDiagnosis(answer.result)) {
         turn.check = caseCheckOf(answer.result, at);
       }
-      if (answer.toolName === SEARCH_KB && isKbResult(answer.result)) {
-        turn.kb = caseKbOf(
-          answer.result,
-          (decision?.packs ?? []).map(({ version, sha256 }) => ({
-            version,
-            sha256,
-          })),
-        );
-      }
     }
     const tabHost = siteHostOf(tabUrl);
     return apply(
@@ -409,9 +373,6 @@ export function createCaseRecorder({
           true,
           tabHost,
         );
-      } else if (toolName === SEARCH_KB && isKbResult(result)) {
-        const kb = caseKbOf(result);
-        await apply(conversationId, { at, kb }, kb.cards.length > 0, tabHost);
       }
     },
     current: (conversationId, tabHost) =>

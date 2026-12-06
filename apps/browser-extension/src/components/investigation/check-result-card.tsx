@@ -7,7 +7,7 @@
  * names and file facts only; no raw conditions or URLs.
  */
 
-import type { KbAptyVersion } from "@apty/agent-core";
+import { type KbAptyVersion, kbCardUrl } from "@apty/agent-core";
 import type {
   Cause,
   DiagnosisResult,
@@ -22,7 +22,6 @@ import {
   checklistSupportText,
 } from "@apty/browser-runtime/apty/case-run/support-copy";
 import { recordDaptyChat } from "@apty/browser-runtime/apty/dapty-page-capture";
-import { cardLayerOf } from "@apty/browser-runtime/apty/diagnosis/card-layers";
 import type {
   DaptyRow,
   DaptySummary,
@@ -54,16 +53,12 @@ import {
 import { useContext, useState } from "react";
 import { caseRecorder } from "../../services/cases";
 import { SupportBundleButton } from "../cases/support-bundle-button";
+import { AnswerFooter } from "./answer-footer";
 import { CaseRunSection } from "./case-run-section";
 import { ClientVersionAccess } from "./client-version-access";
 import { DaptyEvidenceExport } from "./dapty-evidence-export";
 import { GetEvidence } from "./get-evidence";
-import { KbAnswerFooter } from "./kb-answer-footer";
-import { KbCardExcerpt, useKbCardUrl } from "./kb-card-excerpt";
-import { KbMatchesCard } from "./kb-matches-card";
-import { useKbVersionsTick } from "./kb-version-chip";
-import { useActiveSiteHost } from "./kb-version-control";
-import { NoCauseCardLayers } from "./no-cause-card-layers";
+import { useActiveSiteHost, useKbVersionsTick } from "./kb-version-control";
 import { useMarkIssue } from "./use-mark-issue";
 
 const PACKS = new Set([
@@ -674,7 +669,9 @@ function VerdictFooter({
   const t = useCheckText();
   const host = useActiveSiteHost();
   useKbVersionsTick();
-  const url = useKbCardUrl(result.cardPageId ?? "", result.aptyVersion);
+  const url = kbCardUrl(result.cardPageId ?? "", {
+    aptyVersion: result.aptyVersion,
+  });
   const turnVersion = useTurn()?.decision?.version;
   const version =
     result.aptyVersion ??
@@ -689,8 +686,7 @@ function VerdictFooter({
       )
     : t("checkPack.provenanceDapty");
   return (
-    <KbAnswerFooter
-      question={copyBody}
+    <AnswerFooter
       copyBody={copyBody}
       whyRoute="check"
       source={[
@@ -703,7 +699,11 @@ function VerdictFooter({
           ? [`${t("checkPack.card")} ${result.cardPageId}`]
           : []),
         ...(kbVersionFromEvidence(host)
-          ? [t("kbVersion.fromCheck", { version: kbVersionForHost(host) })]
+          ? [
+              t("answerFooter.versionFromCheck", {
+                version: kbVersionForHost(host),
+              }),
+            ]
           : []),
       ]}
       {...(result.cardPageId ? { openUrl: url } : {})}
@@ -728,7 +728,7 @@ function KbCardLink({
   const { t } = useTranslation();
   return (
     <a
-      href={useKbCardUrl(pageId, aptyVersion)}
+      href={kbCardUrl(pageId, { aptyVersion })}
       target="_blank"
       rel="noopener noreferrer"
       className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -783,12 +783,6 @@ function CauseItem({
           <KbCardLink pageId={cause.cardPageId} aptyVersion={aptyVersion} />
         )}
       </p>
-      {cause.cardPageId && (
-        <KbCardExcerpt
-          pageId={cause.cardPageId}
-          layer={cardLayerOf(cause.ruleId)}
-        />
-      )}
       {onMark && <IssueMark ruleId={cause.ruleId} onMark={onMark} />}
     </li>
   );
@@ -1161,14 +1155,7 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
       kind={subject.kind}
       shownCauses={verdict.causes}
       {...(result.siteKey ? { siteKey: result.siteKey } : {})}
-      {...(result.askDapty
-        ? {
-            askDapty: {
-              kind: result.askDapty.kind,
-              hasCard: result.askDapty.card !== undefined,
-            },
-          }
-        : {})}
+      {...(result.askDapty ? { askDapty: { kind: result.askDapty.kind } } : {})}
     />
   );
   return (
@@ -1218,37 +1205,10 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
             </ul>
           </div>
         )}
-        {(verdict.status === "no_cause_in_data" ||
-          verdict.status === "no_data") &&
-          result.cardPageId &&
-          result.askDapty?.cardsGateOpen !== false && (
-            <NoCauseCardLayers pageId={result.cardPageId} />
-          )}
         {result.askDapty && (
           <AskDaptyGuidancePanel
             askDapty={result.askDapty}
             question={result.caseRun?.question}
-          />
-        )}
-        {result.askDapty?.cardsUnavailable === "no_pack" && (
-          <p
-            className="text-xs text-muted-foreground"
-            data-testid="kb-cards-unavailable"
-          >
-            {t("checkPack.kbCardsNoPack")}
-          </p>
-        )}
-        {result.askDapty?.card && (
-          <KbMatchesCard
-            embedded
-            tool={{
-              type: "tool",
-              toolName: "search_kb",
-              toolCallId: `${props.tool.toolCallId}-card`,
-              input: { query: result.askDapty.card.query },
-              output: result.askDapty.card.result,
-              state: "completed",
-            }}
           />
         )}
         {verdict.nextCheck && (

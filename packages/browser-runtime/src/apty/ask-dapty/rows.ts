@@ -107,11 +107,6 @@ export function offersAskDaptyRetry(outcome: AskDaptyOutcome): boolean {
   return outcome.kind === "error" && outcome.reason === "timeout";
 }
 
-/** Whether the KB cards run: only when Ask Dapty did not answer from the KB (WP11 item 5). */
-export function cardsGateOpen(outcome: AskDaptyOutcome): boolean {
-  return outcome.kind !== "kb_answer";
-}
-
 export interface AskDaptyGuidance {
   /** "Ask Dapty guidance · KB" or "… · may include web results", then the case's version (D-KB). */
   title: string;

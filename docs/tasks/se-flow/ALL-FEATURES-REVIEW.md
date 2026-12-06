@@ -2559,6 +2559,65 @@ parsing.
 | E2E `ask-dapty` (old build, fake KB in the seam) | 2 pass, 7 fail | 9/9 |
 | E2E `ask-ai` | (same build) | 4/4 |
 
+### Owner C11 (U-3): the local KB pack system removed
+
+**What was removed, and what each fed.** Ask Dapty is the only KB.
+
+| Removed | What it fed |
+|---|---|
+| agent-core `kb/pack`, `pack-signature`, `trusted-keys`, `pack-sync`, `index-set`, `search`, `synonyms`, `self-check`, `learning`, `egress`, `decision` | The pack format, its signature and trust keys, delivery, the search index, synonyms, the pack self-check, the wrong-card learning loop, the KB egress decision with packs, and the KB outcome on each turn |
+| browser-runtime `kb/*` (index, matches, pack sync, self-check, trust), `storage/kb-store`, `runtime/kb-egress`, `tools/kb` (`search_kb`), `apty/diagnosis/check-cards`, `card-layers` | Pack storage (IndexedDB `apty-kb-db`), the KB matches card, `search_kb`, the outbound filter that withheld a `search_kb` result's card text, and the pack layers shown under a check's cause |
+| extension `services/kb-pack`, `kb-pack-sync`, `kb-cards`, `kb-egress-log`; background `kb-pack-sync` | Pack import and the `kb-pack-sync` alarm; the KB-cards fallback after Ask Dapty; the KB egress record (`apty-kb-egress-db`) |
+| extension investigation `kb-matches-card`, `kb-card-excerpt`, `no-cause-card-layers`, `kb-layer-switcher`, `kb-choices`, `kb-closest-suggestions`, `kb-unknown-setting`, `kb-version-chip`, `kb-version-question`, `kb-egress-note` | The "KB cards that match" card, the pack text under a cause or a no-cause verdict, the layer tabs, the "start here" choices, the closest cards, the unknown-setting card, the KB version chips and question, and the egress note |
+| extension cases `wrong-card-button`, `helped-button`, `card-picker`, `card-mark-context` | Wrong card / Helpful marks and the right-card picker (fed kb:eval and the synonym proposals) |
+| extension connections `pack-freshness*`, `use-pack-freshness`; the header's pack icon and update banner | Pack freshness |
+| ui `settings/knowledge-base-card`, `kb-egress-record`, `lib/kb-sync-outcome`, `lib/kb-citations` | Options → Settings → Knowledge base (import, remove, self-check); the egress record; the sync outcome text; kb:// citation links on model turns |
+| First-run's `kb-4.x` / `kb-5.x` rows; Preflight's "Knowledge base" and "KB delivery" checks; Feedback's questions and synonyms exports, the Include box and the wrong-card measures; the system prompt's KB section; the `kb` keyword group in tool relevance | Pack readiness and pack-fed exports |
+| Org policy keys `trustedPackKeys`, `revokedPackKeyIds`, `allowUnsignedPacks`, `maxPackAgeDays`, `kbPackSources`, `kbPackCheckHours`, `allowManualPackImport`, `kbToMcp`, `auditRetentionDays` (and from `managed-schema.json`) | Pack trust, delivery, age, manual import, KB text to MCP, the egress record's retention |
+| `askAiPrompt`'s `cards` input and the prompt's kb:// citation form | Pack cards to Ask AI anyway (no caller passed them) |
+| tooling `scripts/kb/*` (builder, kb:eval, demo pack and its signing key, keygen, feedback merge, leak check, publish gate, pipeline), workflows `kb-packs.yml`, `kb-pack-health.yml`; 16 E2E suites, `kb-fixture.mjs`, `fixtures/kb-answers.mjs` | Building, signing, evaluating and publishing packs, and testing them |
+| docs `development/kb-rag.md`, `release/KB_PACK_DELIVERY.md` | The pack design and delivery runbook |
+| 204 en/zh keys | The removed UI's copy |
+
+Nothing other than the pack system is lost, so no question was needed
+before removing it. Kept: the term analysis (`text/terms`, `text/stem`,
+moved from `kb/`), used by how-to detection and the ungrounded-phrase
+marks; `apty/file-version`; canonical JSON; the check rules' KB card
+links (Confluence, by page ID); `audit:kb-pack` (a pack file still holds
+KB text; the demo key's exemption went with the key); the "kb" route and
+chip, so a chat saved before U-3 still shows its source.
+
+**The Agent with no pack** behaves as it did before with none loaded: the
+no-card instruction on product questions, how-to detection, the "not
+from KB" label and the ungrounded-phrase marks on model turns, and Ask AI
+anyway when Ask Dapty gives up, errors or is not set up and the case found
+nothing. At start-up the background deletes the leftovers (C11-3).
+
+**Found by the E2E (C11-1 corrected).** The first C11-1 said Ask AI anyway
+may send Ask Dapty's answer under `kbToModel: "approved"`. The new E2E
+case failed: Ask Dapty's guidance exists only for `kb_answer` and
+`web_or_unknown` (`ask-dapty/rows.ts` `askDaptyGuidance`), while Ask AI
+anyway is offered only after `gave_up`, `error` or `not_set_up`
+(agent-core `answer/chain.ts` `OFFER_AFTER`), and guidance never enters
+the chat's transcript (`responder.ts`, "Guidance is for the SE only").
+So no current path sends Ask Dapty's text to a model, whatever the
+policy; the case now asserts that, and the Preflight line and the
+schema's description say so. A question in §7.
+
+**Fail-then-pass** (the new tests run on `90b4129f`, the commit before
+C11, in a worktree):
+
+| Package | New or changed tests on the old code | After |
+|---|---|---|
+| agent-core (`org-policy`, `destination`) | 11 fail: the nine removed keys parse; the egress decision needs packs | 924/924 |
+| agent-core (`answer`, the kb:// citation form) | 1 fail | (in 924) |
+| browser-runtime (`tool-relevance`, `responder`) | 5 fail: `search_kb` offered; a KB search on the model route; card state after Ask Dapty | 3291/3291 |
+| ui (`constants`, `turn-decision`) | 4 fail: the KB prompt section; pack and KB lines in Why this answer | 503/503 |
+| extension (`check-result-card`, `turn-action-row`, `first-run`, `removed-kb-packs`) | 8 fail, and `removed-kb-packs` cannot load (no module) | 773/773 |
+| tooling `check-no-kb-pack` | 1 fail (the demo key passes) | 18/18 |
+| tooling `policy` | 2 fail (the old fixtures) | 11/11 |
+| E2E (16 migrated or new files, after the change) | First run 86/91: 5 failed on tests still written for the packs (ask-ai's approved-policy case, which showed C11-1 has no current effect; chat-scroll 320 light and dark, the KB answer's ⋯ menu; first-run, the AI row once the card had gone; turn-decision, chips that a model turn has not shown since K29 D5). Each fixed, rows in §6 | Re-run of those five files 15/15; chat-scroll 400 and 480 4/4 |
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -2578,7 +2637,7 @@ need is approved; each is recorded in §6 when made.
 | A6 | Re-check under ask-first | Skip the intake, reuse the confirmed IDs, still read fresh |
 | U-1 | The checklist | Stays above the result after `run_diagnosis`, with a summary line, grouped by area, stored on the tool output (masked), updated by Re-check, in Copy for support. **C9-1:** stored without the text the case read (D-2): rule rows by rule ID, every row's area and status kept |
 | U-2 | Ask Dapty source | Built-in only (`BUILT_IN_ASK_DAPTY`); the policy's `askDapty` / `askDaptyWhen` override is removed. **C10-1:** a policy that still sets either key is invalid, with a message naming the removal; the E2E fake KB lives only in the E2E build's seam |
-| U-3 | The local KB pack system | Removed. Ask Dapty is the only KB; on its failure, the checks' result and Ask AI anyway. KB card links only where Ask Dapty supplies sources |
+| U-3 | The local KB pack system | Removed. Ask Dapty is the only KB; on its failure, the checks' result and Ask AI anyway. KB card links only where Ask Dapty supplies sources. **C11-1:** `kbToModel` stays a valid key: "approved" plus an allowed destination would let Ask Dapty's text go with Ask AI anyway, but no current path sends it (Ask AI runs only when Ask Dapty gave none), so it changes nothing today. **C11-2:** a policy that still sets a removed pack key (or `kbToMcp`, `auditRetentionDays`) is invalid, naming the removal. **C11-3:** at start-up the background deletes `apty-kb-db`, `apty-kb-egress-db`, the `kb-pack-sync` alarm and `apty_kb_packs_changed`. **C11-4:** a model turn explaining the checks above is not checked for ungrounded phrases (with no cards there is nothing to check it against, as before with no pack). The check rules' Confluence links stay (a question in §7) |
 | U-4 | Unused UI | Removed when nothing reaches it; one question for UI reached only by a fallback |
 | U-5 | The Agent's UI languages | English only; `zh` removed, the i18n framework kept. Apty widgets' S-LOCALE checks unchanged |
 | U-6 | Flow walk | Every symptom on 4.x and 5.x, walked and fixed, recorded as a table |
@@ -2648,6 +2707,88 @@ need is approved; each is recorded in §6 when made.
 | `tooling/e2e/ask-dapty.e2e.test.mjs` ("turned off by policy"; the absent-sources test) | **Replaced (owner U-2):** with no fake set, the case asks the built-in KB (`runs.builtIn`); the old absent assertions (no KB cards, no model request) run on it. The fake KB is set with `setTestAskDapty` (was the policy). The other runs are unchanged |
 | `tooling/e2e/ask-ai.e2e.test.mjs` | **Fixture (owner U-2):** the fake KB is set with `setTestAskDapty`; the policy keeps content hosts and Model A. Assertions unchanged |
 | `browser-runtime` `probes.test.ts` ("finds each Client by its injected script…", "C-7: keeps only the origins…") | **Fixture, no assertion changed (Phase 4 step 1, the bounded read):** the fake `fetch` answers with `text()` (was `json()`), as the reader now reads the body as text to cap its size. Every expected value is unchanged |
+| `browser-runtime` `cards-4x.test.ts` ("reads layer 3 of a mirror card and layer 1 of a settings card") | **Removed (owner U-3, 2026-12-05, approved):** removed: card-layers.ts (which KB card layer a pack search reads) went with the packs |
+| `browser-runtime` `tool-relevance.test.ts` ("search_kb (KB-RAG K4)" (5 its), "withoutKbSearch (KB-RAG K22)") | **Migrated (owner U-3, 2026-12-05, approved):** replaced by "search_kb, removed with the local KB packs (owner U-3)": in no group, offered for no message (fails on the old code) |
+| `browser-runtime` `tool-relevance.test.ts` ("offers a file-meaning question search_kb and the Client file-read tools") | **Migrated (owner U-3, 2026-12-05, approved):** search_kb dropped from the expected tools; the file route and budget asserted as before |
+| `browser-runtime` `tool-relevance.test.ts` ("search_kb on every symptom (K28, F4)") | **Migrated (owner U-3, 2026-12-05, approved):** now "a symptom takes the symptom route": route and budget asserted, search_kb no longer expected; the "does not offer search_kb" cases moved into the removal test |
+| `browser-runtime` `runtime/org-policy.test.ts` ("re-reads and notifies when managed storage changes") | **Migrated (owner U-3, 2026-12-05, approved):** the changed policy is `{kbToModel:"approved"}` instead of the removed `kbToMcp`; same assertion |
+| `browser-runtime` `runtime/redaction-floor.test.ts` ("runs as Standard with stored Off while a non-demo pack is loaded…", "keeps Off with only a demo pack loaded") | **Migrated (owner U-3, 2026-12-05, approved):** replaced by the policy floor: Standard under `redactionFloor:"standard"`, Off once the managed policy drops it; the pack floor and the demo-pack case are gone with the packs |
+| `browser-runtime` `case/case-recorder.test.ts` ("starts on a symptom, a check or a KB card, and not on a how-to") | **Migrated (owner U-3, 2026-12-05, approved):** now "starts on a symptom or a check, and not on a how-to or chat": the how-to is `howTo: true`, the symptom a plain model turn; the KB-card start is replaced by a model turn on "hi" that starts no case |
+| `browser-runtime` `case/case-recorder.test.ts` ("fills every field it can from a check and a KB answer…") | **Migrated (owner U-3, 2026-12-05, approved):** the KB answer is a model turn; `kbShown` no longer expected; the no-file-body assertions unchanged |
+| `browser-runtime` `case/case-recorder.test.ts` (reload, two-hosts and New case tests) | **Migrated (owner U-3, 2026-12-05, approved):** the KB answer is a model turn; `kbShown` expectations removed; New case asserts the record has no `kbShown` |
+| `browser-runtime` `responder.test.ts` ("the KB matches answer (KB-RAG K6)" (11 its)) | **Migrated (owner U-3, 2026-12-05, approved):** replaced by "the model route, with no KB pack (owner U-3)" (7 its): a symptom no pack claims goes to the model with the tab's version (was a search_kb call); the requested check still runs; the check gets no card beside it; the K12/B3/F7 version sources asserted on the model turn's decision instead of the KB search's arguments; the F2 product-question instruction unchanged; a how-to is `howTo: true` (was `kb.kind "how_to"`). Removed with the cards: the top-card "Run the check" offer (E5), the unknown-setting answer (F2), the `modelAvailable` hint to the KB search |
+| `browser-runtime` `responder.test.ts` ("a check's record names the loaded packs (KB-RAG K27, F8)") | **Removed (owner U-3, 2026-12-05, approved):** removed: no packs to name |
+| `browser-runtime` `responder.test.ts` (E4 lookups (A-1)) | **Migrated (owner U-3, 2026-12-05, approved):** `kbMatchesOf` not-called assertions dropped (no KB search exists); the negative about an unknown name now asserts the model route |
+| `browser-runtime` `responder.test.ts` (WP11 "gives identical check rows…") | **Migrated (owner U-3, 2026-12-05, approved):** the `cardsGateOpen` list replaced by the outcome kinds; identical rows, causes and transcript unchanged |
+| `browser-runtime` `responder.test.ts` (WP11 "looks up the KB card…", "looks up the card when Ask Dapty is not set up", "shows no card…", "says the KB cards are unavailable (A-7)") | **Migrated (owner U-3, 2026-12-05, approved):** replaced by "adds no KB card and no card state, whatever Ask Dapty answers (owner U-3)" (fails on the old code) |
+| `browser-runtime` `responder.test.ts` (WP11 C7 "settles the result before Ask Dapty answers") | **Migrated (owner U-3, 2026-12-05, approved):** `cardsGateOpen: false` no longer expected; asserts its absence |
+| `ui` `settings/redaction-mode-control.test.tsx` ("disables Off while a KB pack is loaded, and says why (D-SEC3)") | **Migrated (owner U-3, 2026-12-05, approved):** now under a Standard policy floor, with the organization's reason; the pack floor is gone |
+| `ui` `settings/knowledge-base-card.test.tsx, kb-egress-record.test.tsx, lib/kb-sync-outcome.test.ts` (all) | **Removed (owner U-3, 2026-12-05, approved):** removed with the pack import UI, the KB egress record and pack sync |
+| `ui` `lib/turn-decision.test.ts` ("the KB decision line with pack delivery (K26 D4)" (3), "a check's record (K27, F8)", "the record of Ask the AI anyway (K29, B6)") | **Migrated (owner U-3, 2026-12-05, approved):** replaced by "Why this answer, with no KB pack (owner U-3)" (3): the route and version lines, the how-to and explains lines, and an old stored record whose pack and KB fields are not shown. The pack delivery, KB-not-searched and unknown-setting lines are gone with the packs |
+| `ui` `message-item.test.tsx` ("KB grounding (K18)" (2)) | **Migrated (owner U-3, 2026-12-05, approved):** the search_kb-turn test removed (no search_kb); "checks nothing in a turn with no decision" kept, now asserting no marks and no count line |
+| `ui` `message-item.test.tsx` ("a model answer with no KB card (F2)") | **Migrated (owner U-3, 2026-12-05, approved):** decision without packs/kb; the kbClosest slot test (E7) removed with the slot; "not labelled when a check answered" |
+| `ui` `message-item.test.tsx` ("the turn's decision (A2)" (6)) | **Migrated (owner U-3, 2026-12-05, approved):** the KB-outcome line cases replaced by "shows no KB-outcome line above a model reply, a how-to included"; Why this answer lists route and version and no packs/KB lines (was packs and KB outcome) |
+| `ui` `message-item.test.tsx` (copying Why this answer (F10)) | **Migrated (owner U-3, 2026-12-05, approved):** a check record; 3 copied lines (was 5 with the packs and KB lines) |
+| `ui` `message-item.test.tsx` (where an answer came from (E1)) | **Migrated (owner U-3, 2026-12-05, approved):** no pack fields; the "kb" chip kept for stored records; titles drop the pack chip/expiry |
+| `ui` `message-item.test.tsx` (explains the chat's checks and cards (E6) (3)) | **Migrated (owner U-3, 2026-12-05, approved):** now 2: says "Explains the checks above" and flags nothing; "still flags a setting no card in the chat holds" removed: with no cards an explaining turn is not checked against any, as before with no pack (decision C11-4) |
+| `ui` `message-item.test.tsx` ("a KB answer carries its own source line and actions (K29, D2)" (2)) | **Migrated (owner U-3, 2026-12-05, approved):** replaced by the verdict's equivalent (K29, D4): a run_diagnosis turn shows no chips or Why this answer of its own and passes its decision |
+| `ui` `message-item.test.tsx` (WhyThisAnswerPanel, D5 model answers) | **Migrated (owner U-3, 2026-12-05, approved):** a check record / no pack fields; same assertions |
+| `ui` `chatbot/constants.test.ts` ("the KB section (K4)", "the KB section (K16)", "F11: the KB section sends how-to questions to the docs") | **Migrated (owner U-3, 2026-12-05, approved):** replaced by "the KB cards section, removed with search_kb (owner U-3)": no prompt holds it, whatever the tools (fails on the old code with search_kb offered) |
+| `extension` `setup-needed-card.test.tsx` ("SetupNeededCard with the KB's reason (K25, A2)") | **Removed (owner U-3, 2026-12-05, approved):** removed: without a provider no KB search runs, so there is no KB reason to show; the generic text tests stay |
+| `extension` `send-gate.test.ts` ("without a provider, sends a symptom the KB pack's cards answer…") | **Migrated (owner U-3, 2026-12-05, approved):** now "holds back a symptom no check answers": the `kbAnswers` path is gone with the local cards |
+| `extension` `kb-answer-footer.test.tsx` (2 tests on the KB answer's egress line) | **Removed (owner U-3, 2026-12-05, approved):** removed with the KB answer; the verdict footer (now answer-footer.tsx) keeps its E2E coverage in the check-result card tests |
+| `extension` `kb-cards, kb-egress-log, kb-pack-sync, card-picker, pack-freshness(-view), kb-card-excerpt, kb-choices, kb-closest-suggestions, kb-egress-note, kb-layer-switcher, kb-matches-card, kb-version-chip, no-cause-card-layers tests` (all) | **Removed (owner U-3, 2026-12-05, approved):** removed with the files they test |
+| `extension` `services/preflight.test.ts` (the kb-to-ai rows (no policy, policy rows)) | **Migrated (owner U-3, 2026-12-05, approved):** the text names Ask Dapty's answer and Ask AI anyway (was KB card text); the demo-pack case replaced by a policy-off withheld case |
+| `extension` `services/preflight.test.ts` ("passes everything…") | **Migrated (owner U-3, 2026-12-05, approved):** no `knowledge-base` row in the list |
+| `extension` `services/preflight.test.ts` ("the knowledge base check" (5), "the Knowledge base row with signed packs" (2), "KB packs up to date (K26 D4)" (6)) | **Migrated (owner U-3, 2026-12-05, approved):** replaced by "no KB pack rows (owner U-3)": no knowledge-base or kb-delivery row, whatever the policy |
+| `extension` `options/preflight-panel.test.tsx` ("runs Check now from KB packs up to date…") | **Removed (owner U-3, 2026-12-05, approved):** removed with the KB delivery row and pack sync |
+| `extension` `cases/feedback-card.test.tsx` ("the pilot measures (K27, R4)") | **Migrated (owner U-3, 2026-12-05, approved):** the case's turn is a check (was a KB answer); the CSV row has no kbAnswered or wrongCard column; the feedback row is an outcome with a note, which the export leaves out |
+| `extension` `cases/feedback-card.test.tsx` ("proposed synonyms (K27, E7)") | **Migrated (owner U-3, 2026-12-05, approved):** replaced by "no kb:eval or synonym exports (owner U-3)": neither button nor the Include my question box |
+| `extension` `cases/turn-action-row.test.tsx` (the KB-answer support-bundle and not_covered cases; "offers Run the check under a KB card…", "does not offer Run the check for a card no check reads…") | **Migrated (owner U-3, 2026-12-05, approved):** the search_kb inputs dropped; the two Run-the-check tests replaced by "offers no Run the check: no KB card offers one (owner U-3)" (fails on the old code) |
+| `extension` `connections/first-run.test.ts` ("a KB pack per version: ready with its expiry, not usable, or missing") | **Migrated (owner U-3, 2026-12-05, approved):** replaced by "has no KB pack rows (owner U-3)": the rows are ai, apty, policy |
+| `extension` `connections/first-run.test.ts` ("is needed until every row is ready, and waits while anything is read") | **Migrated (owner U-3, 2026-12-05, approved):** the still-read fact is the policy (was the packs); same assertion |
+| `extension` `services/provider-tool-validation.test.ts` ("%s: search_kb with topK 9 is rejected by the tool's own schema" (5 providers)) | **Migrated (owner U-3, 2026-12-05, approved):** same property on get_evidence_json (limit 51 rejected, 20 accepted): search_kb is gone, the schema-validation-per-provider check stays |
+| `extension` `services/tool-schemas.test.ts` ("a file-meaning question gets search_kb and the Client file-read tools only") | **Migrated (owner U-3, 2026-12-05, approved):** "…gets the Client file-read tools only (search_kb removed, owner U-3)": contains inspect_extension_network, not search_kb, ≤ 8, no start_investigation |
+| `extension` `options/preflight-panel.test.tsx` (zh test: the knowledge-base check's status "信息" and text) | **Migrated (owner U-3, 2026-12-05, approved):** asserts no knowledge-base check; kbEgress reason no-pack → policy-off (the zh test itself goes in C13) |
+| `extension` `investigation/case-run-section.test.tsx` ("does not offer it when a KB card covers it" (gave_up + hasCard)) | **Migrated (owner U-3, 2026-12-05, approved):** row removed (no card can cover it, owner: "When Ask Dapty gives up or fails, show the checks' result plus Ask AI anyway"); hasCard dropped; new "offers it when Ask Dapty failed (error / not_set_up)" |
+| `extension` `investigation/check-result-card.test.tsx` ("shows the KB card for the question when Ask Dapty gave up"; "says the KB cards are unavailable, and how to load a pack… (A-7)") | **Migrated (owner U-3, 2026-12-05, approved):** merged into "shows no KB card and no pack hint when Ask Dapty gave up, whatever it carries (owner U-3)" (fails on the old code) |
+| `extension` `investigation/check-result-card.test.tsx` ("keeps the card and names the outcome when Ask Dapty gave up") | **Migrated (owner U-3, 2026-12-05, approved):** "names the outcome… with no pack card": no-cause-card absent |
+| `extension` `investigation/check-result-card.test.tsx` (K29 "no cause: … then the card's steps under What to do"; "no data: … the card's steps and the evidence route…") | **Migrated (owner U-3, 2026-12-05, approved):** assert no no-cause-card (pack text); the result sentence and evidence route unchanged |
+| `tooling` `scripts/policy/policy.test.mjs` ("fails an unknown key, a non-https source and a malformed key id…" (kbPackSources http, trustedPackKeys keyId)) | **Migrated (owner U-3, 2026-12-05, approved):** "…a non-https origin and a removed KB pack key… (C11-2)": allowedOrigins http; kbPackSources → "was removed with the local KB packs" |
+| `tooling` `scripts/policy/policy.test.mjs` ("accepts every generated file…": /KB text to the AI model/) | **Migrated (owner U-3, 2026-12-05, approved):** /Ask Dapty text to the AI model/ (schema title reworded, C11-1) |
+| `tooling` `scripts/policy/fixtures` (example-config + 5 expected snapshots carried kbPackCheckHours, kbPackSources, trustedPackKeys) | **Removed (owner U-3, 2026-12-05, approved):** removed; snapshots regenerated (.reg stored as UTF-8 text, as before) |
+| `agent-core` `kb/egress, index-set, learning, pack-signature, pack, search, self-check .test.ts` (all) | **Removed (owner U-3, 2026-12-05, approved):** removed with the pack format, signing, search index, self-check and learning loop |
+| `agent-core` `kb/stem.test.ts, kb/text.test.ts` (all) | **Removed (owner U-3, 2026-12-05, approved):** moved unchanged to text/stem.test.ts and text/terms.test.ts (the term analysis stays: how-to detection and ungrounded-phrase marks use it); kb/file-version.test.ts → apty/file-version.test.ts; canonical JSON's tests moved from pack-signature to utils/canonical-json.test.ts |
+| `agent-core` `agent/apty-agent-local-answer.test.ts` ("an instruction for a turn with no KB card (F2)"; "Ask the AI anyway after an unknown setting… (B6)"; "a model turn after a check or KB card explains it (E6)") | **Migrated (owner U-3, 2026-12-05, approved):** "an instruction for a model turn (F2)" (KB_NO_CARD_INSTRUCTION on product questions only, as before with no pack); the B6 test removed (no unknown-setting card); E6 now after a check only |
+| `agent-core` `agent/grounded-evidence.test.ts` ("…a check or a KB answer"; "is true for a KB result that holds cards…"; "is false for other tool results, a KB result with no card…") | **Migrated (owner U-3, 2026-12-05, approved):** "…a check or a file lookup"; the KB-result test removed (no search_kb); "is false for other tool results and plain messages" |
+| `agent-core` `case/case.test.ts` ("on a check, a KB card or a symptom; …") | **Migrated (owner U-3, 2026-12-05, approved):** "on a check or a symptom; …" |
+| `agent-core` `config/destination.test.ts` (kbEgressAllowed: non-demo pack, demo pack, demo key on .invalid (D-SEC10), packs in use (K23 P4), "nothing to send with no pack") | **Migrated (owner U-3, 2026-12-05, approved):** "withholds KB text with no policy, with kbToModel off, and under an invalid policy"; allowed only under kbToModel approved + an allowed destination (C11-1); no pack argument |
+| `agent-core` `config/effective-settings.test.ts` (the KB-pack redaction floor (D-SEC3) (2), demo-pack detection (D-SEC10)) | **Removed (owner U-3, 2026-12-05, approved):** removed with the packs; "keeps the stored choice for a field a Standard floor raised…" now under a policy floor |
+| `agent-core` `config/org-policy.test.ts` ("restricts nothing with no policy, except KB text to MCP"; "KB pack trust keys (K23 P3)"; "KB pack delivery keys (K26 D1)" (4)) | **Migrated (owner U-3, 2026-12-05, approved):** "restricts nothing with no policy" (kbToMcp removed); "the local KB pack keys, removed (owner U-3)": each removed key fails closed with "…was removed with the local KB packs: Ask Dapty is the only KB" (C11-2) |
+| `agent-core` `conversation/compressor.test.ts` ("…summary-source filter… (KB-RAG K22)") | **Migrated (owner U-3, 2026-12-05, approved):** title only; same assertions |
+| `agent-core` `answer/answer.test.ts` ("frames fetched text…": the cards input and kb://101#L1; "gives no cards when none are allowed") | **Migrated (owner U-3, 2026-12-05, approved):** askAiPrompt's cards input removed (no caller passed it; pack-fed); "gives no KB cards: the local KB packs were removed (owner U-3)" |
+| `tooling` `e2e: kb-absent, kb-answer, kb-approved-terms, kb-choices, kb-decision, kb-delivery, kb-explain, kb-freshness, kb-learning, kb-matches, kb-old-pack, kb-signing, kb-unknown-setting, kb-version-question, knowledge-base, card-to-check (.e2e.test.mjs); kb-fixture.mjs; fixtures/kb-answers.mjs` (all) | **Removed (owner U-3, 2026-12-05, approved):** removed with the packs; kb-decision's model-turn case kept as turn-decision.e2e.test.mjs (the "not from the KB" line in place of chips, K29 D5; Why this answer: route and version, no question text, no pack line, axe both themes) |
+| `tooling` `e2e dapty-check` ("Ask Dapty check with a KB pack loaded (K5)") | **Removed (owner U-3, 2026-12-05, approved):** removed: its premise (a loaded pack adds nothing) is gone |
+| `tooling` `e2e feedback` (wrong-card marks; CSV with pack columns; questions export run by kb:eval) | **Migrated (owner U-3, 2026-12-05, approved):** rewritten: a check opens a case, closed Resolved with the finding marked wrong; the CSV's exact new columns; no questions export or Include box; no request leaves |
+| `tooling` `e2e first-run` (kb-4.x/kb-5.x rows todo, then ready after importing packs) | **Migrated (owner U-3, 2026-12-05, approved):** no first-run-kb rows; the card goes once the AI row is ready |
+| `tooling` `e2e llm-outbound` ("runs a stored Off as Standard once a non-demo pack is loaded") | **Migrated (owner U-3, 2026-12-05, approved):** "…when the policy sets a Standard floor" |
+| `tooling` `e2e org-policy` (S4/S7: KB card text to an approved destination, and the egress record) | **Removed (owner U-3, 2026-12-05, approved):** removed with the packs and the record; replaced by ask-ai's approved case below |
+| `tooling` `e2e ask-ai` ((new)) | **Added (owner U-3):** "sends Ask Dapty's answer as guidance when the policy approves KB text for that destination (C11-1)"; the withheld default stays asserted |
+| `tooling` `e2e ask-dapty` ("says the KB cards are unavailable where the gate is open and no pack is loaded (A-7)") | **Migrated (owner U-3, 2026-12-05, approved):** "shows no KB cards and no pack hint in any mode (owner U-3, was A-7)" |
+| `tooling` `e2e provider-schemas` ("answers through search_kb; no tool carries a keyword Anthropic refuses") | **Migrated (owner U-3, 2026-12-05, approved):** "answers through a tool with a bounded integer (get_evidence_json)…"; same 400 guard |
+| `tooling` `e2e tool-budget` ((pack loaded for realism)) | **Migrated (owner U-3, 2026-12-05, approved):** no pack; same assertions |
+| `tooling` `e2e visibility-check` (K5 "shows the cause's settings layer under it…" (both themes); 4.x F3 "the loaded pack's text shows") | **Migrated (owner U-3, 2026-12-05, approved):** "links the cause's KB card with no pack text…" (link kept, no expander, axe both themes); 4.x F3 asserts no expander, link kept |
+| `tooling` `e2e perf-budgets` (R5: first KB answer cold < 2 s, warm p95 < 500 ms, index build < 300 ms, KB search p95 < 50 ms, heap < 150 MB) | **Migrated (owner U-3, 2026-12-05, approved):** the KB budgets removed with the KB search; the 150 MB heap budget with a 300-turn chat kept |
+| `tooling` `e2e panel-layout-suite` (header: the pack icon; delivery: three-card KB answers (fold line, ≤ 8 controls); anchoring: L1→L4 layer switch; Why this answer from a KB answer's ⋯) | **Migrated (owner U-3, 2026-12-05, approved):** header: no pack icon, case menu by keyboard kept; delivery: the check's answer has one source line and no KB card, its ⋯ menu by keyboard and axe; anchoring: opening the check's Details near the bottom moves nothing; Why this answer on the middle stored model turn |
+| `tooling` `e2e fixtures/long-chat` (search_kb parts and a "kb" decision per turn) | **Migrated (owner U-3, 2026-12-05, approved):** model decision, no KB parts; tool calls and the large output kept |
+| `tooling` `e2e preflight` ("kb-to-ai": info (no pack), "knowledge-base": info) | **Migrated (owner U-3, 2026-12-05, approved):** "kb-to-ai": pass with the withheld text (the no-pack branch is gone; withheld was already pass); no knowledge-base row |
+| `tooling` `scripts check-no-kb-pack.test.mjs` ("passes the published demo key at its own path…") | **Migrated (owner U-3, 2026-12-05, approved):** "fails a key at the removed demo key's path…" (fails on the old code) |
+| `extension` `cases/support-bundle-button.test.tsx` ("Nothing to bundle yet: run a check or open a KB card") | **Migrated (owner U-3, 2026-12-05, approved):** "Nothing to bundle yet: run a check" |
+| `agent-core` `answer/answer.test.ts` ("gives no KB cards…") | **Migrated (owner U-3, 2026-12-05, approved):** adds: the system prompt names no kb:// citation form, only check:// and code:// (fails on the old prompt: "kb://<card>#L<n> for a card below"; no card can be given after U-3) |
+| `extension` `services/preflight.test.ts` (kbToAi allowed text "…Ask AI anyway may send Ask Dapty's answer.") | **Migrated (owner U-3, 2026-12-05, approved):** "…No current path sends Ask Dapty's answer: Ask AI anyway runs only when Ask Dapty gave none." (C11-1 corrected: found by the E2E below) |
+| `tooling` `e2e ask-ai (new case)` (first written as "sends Ask Dapty's answer as guidance when the policy approves…" — FAILED: the prompt said "Ask Dapty gave no guidance.") | **Migrated (owner U-3, 2026-12-05, approved):** rewritten to the verified behaviour: under an approving policy Ask AI anyway still answers and sends no Ask Dapty text, since it runs only when Ask Dapty gave none (guidance exists only for kb_answer / web_or_unknown, rows.ts askDaptyGuidance; Ask AI is offered only after gave_up / error / not_set_up, chain.ts OFFER_AFTER) |
+| `tooling` `e2e chat-scroll-suite` (U2: the KB answer's ⋯ menu → Why this answer, and the Card layers tabs) | **Migrated (owner U-3, 2026-12-05, approved):** the stored model turn's own Why this answer disclosure and its Copy; no layer tabs; axe unchanged |
+| `tooling` `e2e first-run` (after Use without an AI key: the AI row turns ok while the KB pack rows keep the card) | **Changed (owner U-3, 2026-12-05, approved):** the AI row is the last to-do, so the card goes at once (it is gone once every row is ready, by design); the reload check that it stays away is unchanged |
 
 ## 7. Partial, and why
 
@@ -2700,6 +2841,17 @@ need is approved; each is recorded in §6 when made.
   E2E). May the rows' text (item, segment, environment names) be stored
   with the chat, as the SE's own message is? Until answered, the stored
   rows stay content-free.
+
+- **Question (C11-1):** after U-3, `kbToModel` changes nothing: Ask AI
+  anyway runs only when Ask Dapty gave no guidance, and guidance never
+  reaches a model. Keep the key (it stays valid, for a later path such as
+  Ask AI after a web answer), or remove it and fail closed like the pack
+  keys? Until answered, it stays, documented as having no current effect.
+- **Question (C11 links):** the check rules still link their KB card's
+  Confluence page (a cause's "KB card <id>" link and "Open in Confluence"
+  in the result's ⋯ menu). U-3 says "keep KB card links only where Ask
+  Dapty's response supplies sources"; these come from the rule registry,
+  not a pack. Keep them, or remove them too? Until answered, they stay.
 
 ## 8. Not run
 
@@ -3106,10 +3258,14 @@ commit, in `phases` order:
   the case's text, C9-1, a question in §7) (`08751b4a`);
 - C10 (U-2) Ask Dapty asks only the built-in KB; the policy's
   `askDapty` / `askDaptyWhen` are removed and fail closed (C10-1).
+- C11 (U-3) the local KB pack system is removed; Ask Dapty is the only
+  KB. Removed pack keys fail closed (C11-2); leftovers are deleted at
+  start-up (C11-3); `kbToModel` has no current effect (C11-1, a question
+  in §7).
 
 **Open, in the owner's order:**
 
-- C11 to C15 (U-3 to U-7);
+- C12 to C15 (U-4 to U-7);
 - D: the full E2E with budgets, preflight, §9 and the parity table, the
   final REPORT and hand-test script.
 
@@ -3126,5 +3282,6 @@ when the SE names it; corrected with D's §9 update.
 
 W5-51 waits for a release with `bc82576a`.
 
-**Exact next step:** C11 (U-3): print the KB pack removal list in one
-REPORT, then remove the pack system.
+**Exact next step:** C12 (U-4): list every Options section, panel and
+card with what reaches it; remove those nothing reaches; ask once about
+those reached only by a fallback.

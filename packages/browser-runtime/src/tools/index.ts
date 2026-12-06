@@ -18,7 +18,6 @@ import {
 import { extensionNetworkTools } from "./extension-network.js";
 import { interventionTools } from "./interventions/index.js";
 import { investigationTools } from "./investigation.js";
-import { kbTools } from "./kb.js";
 import { networkCaptureTools } from "./network-capture.js";
 import {
   getPageMetadataTool,
@@ -59,8 +58,7 @@ import { uploadFileToInputTool } from "./tools/upload-file";
  * 4 intervention + 6 skill + 3 devtools + 2 DOM Health + 6 apty +
  * 9 investigation + 1 selector + 3 investigation-aware network capture +
  * 7 Apty Client extension network inspection + 3 Apty published content
- * (replay) + 1 diagnosis (check packs) +
- * 1 KB pack search.
+ * (replay) + 1 diagnosis (check packs).
  * Recompute this from the arrays below
  * rather than trusting this comment when auditing — it has gone stale
  * before (see docs/archive/PROJECT_PROGRESS.md's tool-registry audit).
@@ -198,11 +196,6 @@ const diagnosisToolGroup: BrowserFunctionTool[] = privateGroup(
   diagnosisTools as unknown as BrowserFunctionTool[],
 );
 
-// The KB pack imported in Options: RAG Answer Cards (1 tool)
-const kbToolGroup: BrowserFunctionTool[] = privateGroup(
-  kbTools as unknown as BrowserFunctionTool[],
-);
-
 const browserFunctionTools: BrowserFunctionTool[] = [
   ...tabToolGroup,
   ...uiToolGroup,
@@ -220,7 +213,6 @@ const browserFunctionTools: BrowserFunctionTool[] = [
   ...extensionNetworkToolGroup,
   ...aptyContentToolGroup,
   ...diagnosisToolGroup,
-  ...kbToolGroup,
 ] as const;
 
 export const allBrowserTools: FunctionTool[] =
@@ -250,7 +242,6 @@ export const browserToolGroups = {
   extensionNetwork: extensionNetworkToolGroup,
   aptyContent: aptyContentToolGroup,
   diagnosis: diagnosisToolGroup,
-  kb: kbToolGroup,
 } as const;
 
 export type BrowserToolGroupName = keyof typeof browserToolGroups;

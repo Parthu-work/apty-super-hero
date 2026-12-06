@@ -420,81 +420,24 @@ describe("DefaultMessageItem — actions on every answer", () => {
   });
 });
 
-describe("DefaultMessageItem — KB grounding (K18)", () => {
-  const searched: UIMessage = {
-    id: "msg-kb",
-    role: "assistant",
-    timestamp: Date.now(),
-    parts: [
-      {
-        type: "tool",
-        toolName: "search_kb",
-        toolCallId: "c1",
-        state: "completed",
-        input: { query: "banner" },
-        output: {
-          status: "ok",
-          results: [
-            {
-              cite: "kb://101#L1",
-              site: "fixture.atlassian.net",
-              space: "FX",
-              text: "- In Studio, turn on the FIXTURE Glowing Banner setting.",
-            },
-          ],
-        },
-      },
-      {
-        type: "text",
-        text: "Turn on Glowing Banner (kb://101#L1), then open Widget Activation (kb://999#L2).",
-      },
-    ],
-  };
-
-  it("names and underlines a setting no returned card holds, and does not link a citation the turn did not return", async () => {
-    render(<DefaultMessageItem message={searched} isLast />);
-    expect(await screen.findByTestId("kb-ungrounded-line")).toHaveTextContent(
-      "1 phrase is not in the KB",
-    );
-    await waitFor(() =>
-      expect(document.querySelector("[data-kb-ungrounded]")?.textContent).toBe(
-        "Widget Activation",
-      ),
-    );
-    expect(
-      document.querySelector("[data-kb-ungrounded]")?.getAttribute("title"),
-    ).toBe("Not found in the cited KB cards");
-    expect(screen.getByText(/unknown citation/)).toBeInTheDocument();
-    expect(
-      screen.queryByRole("link", { name: /999/ }) ??
-        screen.queryByRole("button", { name: /999/ }),
-    ).toBeNull();
-  });
-
-  it("checks nothing in a turn that did not search the KB", () => {
+describe("DefaultMessageItem — grounding marks (K18)", () => {
+  it("checks nothing in a turn with no decision", () => {
     render(
       <DefaultMessageItem
         message={assistantMessage("Open Widget Activation in Admin.")}
         isLast
       />,
     );
-    expect(screen.queryByText(/Not found in the cited KB cards/)).toBeNull();
+    expect(screen.queryByTestId("kb-ungrounded-line")).toBeNull();
+    expect(document.querySelector("[data-kb-ungrounded]")).toBeNull();
   });
 });
 
-describe("DefaultMessageItem — a model answer with no KB card (KB-RAG K27, F2)", () => {
+describe("DefaultMessageItem — a model answer (KB-RAG K27, F2)", () => {
   const decision = {
     route: "model" as const,
     version: "unknown" as const,
     versionSource: "unknown" as const,
-    packs: [],
-    kb: {
-      kind: "not_covered" as const,
-      reason: "no_match" as const,
-      coverage: 0,
-      min: 0.5,
-      version: "unknown" as const,
-    },
   };
 
   it("is labelled, and a menu path in it is flagged as not found in the KB", async () => {
@@ -525,55 +468,7 @@ describe("DefaultMessageItem — a model answer with no KB card (KB-RAG K27, F2)
     );
   });
 
-  it("offers the closest cards through the kbClosest slot, only on a model turn the KB did not cover (K27, E7)", () => {
-    const kbClosest = ({ pageIds }: { pageIds: string[] }) => (
-      <span>closest {pageIds.join(" ")}</span>
-    );
-    const withClosest = {
-      ...decision,
-      kb: {
-        ...decision.kb,
-        reason: "low_coverage" as const,
-        closestPageIds: ["101", "202"],
-      },
-    };
-    const { rerender } = render(
-      <ComponentsContext.Provider
-        value={{ components: {}, slots: { kbClosest } }}
-      >
-        <DefaultMessageItem
-          message={{
-            ...assistantMessage("I do not know."),
-            metadata: { decision: withClosest },
-          }}
-          isLast
-        />
-      </ComponentsContext.Provider>,
-    );
-    expect(screen.getByText("closest 101 202")).toBeInTheDocument();
-    for (const other of [
-      { ...withClosest, route: "kb" as const },
-      { ...withClosest, kb: { ...withClosest.kb, closestPageIds: [] } },
-      decision,
-    ]) {
-      rerender(
-        <ComponentsContext.Provider
-          value={{ components: {}, slots: { kbClosest } }}
-        >
-          <DefaultMessageItem
-            message={{
-              ...assistantMessage("I do not know."),
-              metadata: { decision: other },
-            }}
-            isLast
-          />
-        </ComponentsContext.Provider>,
-      );
-      expect(screen.queryByText(/^closest/)).toBeNull();
-    }
-  });
-
-  it("is not labelled when the KB or a check answered", () => {
+  it("is not labelled when a check answered", () => {
     render(
       <DefaultMessageItem
         message={{
@@ -588,11 +483,6 @@ describe("DefaultMessageItem — a model answer with no KB card (KB-RAG K27, F2)
 });
 
 describe("DefaultMessageItem — the turn's decision (KB-RAG K25, A2)", () => {
-  const base = {
-    version: "4.x" as const,
-    versionSource: "user" as const,
-    packs: [{ version: "4.x" as const, sha256: "0123456789ab" }],
-  };
   const withDecision = (
     decision: NonNullable<UIMessage["metadata"]>["decision"],
   ) => ({
@@ -600,80 +490,26 @@ describe("DefaultMessageItem — the turn's decision (KB-RAG K25, A2)", () => {
     metadata: { decision },
   });
 
-  it.each([
-    [
-      {
-        kind: "not_covered",
-        reason: "low_coverage",
-        coverage: 0.42,
-        min: 0.5,
-        version: "4.x",
-      },
-      "No KB card matched (coverage 0.42, needs 0.50). Asked the AI model.",
-    ],
-    [
-      { kind: "no_pack", version: "4.x" },
-      "No 4.x pack is loaded. Asked the AI model.",
-    ],
-    [
-      {
-        kind: "pack_unusable",
-        reason: "expired",
-        version: "4.x",
-        date: "2027-01-10T00:00:00.000Z",
-      },
-      "The 4.x pack expired on 2027-01-10. Asked the AI model.",
-    ],
-    [
-      { kind: "error", code: "pack_read_failed" },
-      "The KB could not be searched (pack_read_failed). Asked the AI model.",
-    ],
-  ] as const)("the model's reply shows why the KB did not answer: %j", (kb, line) => {
-    render(
-      <DefaultMessageItem
-        message={withDecision({ ...base, route: "model", kb })}
-      />,
-    );
-    expect(screen.getByTestId("kb-decision-line")).toHaveTextContent(line);
+  it("shows no KB-outcome line above a model reply, a how-to included (owner U-3)", () => {
+    for (const decision of [
+      { route: "model", version: "4.x", versionSource: "user" },
+      { route: "model", version: "4.x", versionSource: "user", howTo: true },
+    ] as const) {
+      const { unmount } = render(
+        <DefaultMessageItem message={withDecision(decision)} />,
+      );
+      expect(screen.queryByTestId("kb-decision-line")).toBeNull();
+      unmount();
+    }
   });
 
-  it("a how-to shows no line, and a KB answer none either", () => {
-    const { rerender } = render(
-      <DefaultMessageItem
-        message={withDecision({
-          ...base,
-          route: "model",
-          kb: { kind: "how_to" },
-        })}
-      />,
-    );
-    expect(screen.queryByTestId("kb-decision-line")).toBeNull();
-    rerender(
-      <DefaultMessageItem
-        message={withDecision({
-          ...base,
-          route: "kb",
-          kb: { kind: "answer", status: "ok", pageIds: ["202"] },
-        })}
-      />,
-    );
-    expect(screen.queryByTestId("kb-decision-line")).toBeNull();
-  });
-
-  it("Why this answer is collapsed and lists the route, version, packs and KB outcome", () => {
+  it("Why this answer is collapsed and lists the route and version, and no packs", () => {
     render(
       <DefaultMessageItem
         message={withDecision({
-          ...base,
           route: "model",
-          kb: {
-            kind: "not_covered",
-            reason: "low_coverage",
-            coverage: 0.42,
-            min: 0.5,
-            topPageId: "202",
-            version: "4.x",
-          },
+          version: "4.x",
+          versionSource: "user",
         })}
       />,
     );
@@ -682,20 +518,16 @@ describe("DefaultMessageItem — the turn's decision (KB-RAG K25, A2)", () => {
     expect(within(details).getByText("Why this answer")).toBeInTheDocument();
     expect(details).toHaveTextContent("Answered by: the AI model");
     expect(details).toHaveTextContent("Apty version: 4.x (your choice)");
-    expect(details).toHaveTextContent("Packs searched: 4.x 0123456789ab");
-    expect(details).toHaveTextContent(
-      "KB: not covered (low_coverage), coverage 0.42, needs 0.50, closest card 202",
-    );
+    expect(details).not.toHaveTextContent(/Packs|KB:/);
   });
 });
 
 describe('DefaultMessageItem — copying "Why this answer" (KB-RAG K27, F10)', () => {
   const decision = {
-    route: "kb" as const,
+    route: "check" as const,
     version: "4.x" as const,
     versionSource: "files" as const,
-    packs: [{ version: "4.x" as const, sha256: "0123456789ab" }],
-    kb: { kind: "answer" as const, status: "ok", pageIds: ["101"] },
+    checkPackId: "content-not-visible",
   };
 
   it("copies the record's lines while the disclosure is collapsed, with no question or card text", async () => {
@@ -716,7 +548,7 @@ describe('DefaultMessageItem — copying "Why this answer" (KB-RAG K27, F10)', (
     );
     await waitFor(() => expect(writeText).toHaveBeenCalled());
     const copied = String(writeText.mock.calls[0]?.[0 as never]);
-    expect(copied.split("\n")).toHaveLength(5);
+    expect(copied.split("\n")).toHaveLength(3);
     expect(copied.startsWith("Why this answer\n- ")).toBe(true);
     expect(copied).not.toContain("FIXTURE answer text");
   });
@@ -767,13 +599,6 @@ describe("DefaultMessageItem — where an answer came from (KB-RAG K27, E1)", ()
     route,
     version: "4.x" as const,
     versionSource: "files" as const,
-    packs: [
-      {
-        version: "4.x" as const,
-        sha256: "0123456789ab",
-        expiresAt: new Date(Date.now() + 59.5 * 86_400_000).toISOString(),
-      },
-    ],
     ...extra,
   });
   const chips = () =>
@@ -787,7 +612,7 @@ describe("DefaultMessageItem — where an answer came from (KB-RAG K27, E1)", ()
   it.each([
     ["check", "Check"],
     ["kb", "KB card"],
-  ] as const)("%s: names its source and the version and how it was decided; the pack's expiry is in the header (K29, D2)", (route, source) => {
+  ] as const)("%s: names its source and the version and how it was decided, and no pack expiry", (route, source) => {
     render(
       <DefaultMessageItem
         message={{
@@ -823,7 +648,7 @@ describe("DefaultMessageItem — where an answer came from (KB-RAG K27, E1)", ()
     );
   });
 
-  it("says the version is the SE's choice, or unknown, and shows no pack chip without a pack", () => {
+  it("says the version is unknown", () => {
     render(
       <DefaultMessageItem
         message={{
@@ -832,7 +657,6 @@ describe("DefaultMessageItem — where an answer came from (KB-RAG K27, E1)", ()
             decision: decision("check", {
               version: "unknown",
               versionSource: "unknown",
-              packs: [],
             }) as never,
           },
         }}
@@ -843,68 +667,41 @@ describe("DefaultMessageItem — where an answer came from (KB-RAG K27, E1)", ()
   });
 });
 
-describe("DefaultMessageItem — a model answer that explains the chat's checks and cards (KB-RAG K27, E6)", () => {
+describe("DefaultMessageItem — a model answer that explains the chat's checks (KB-RAG K27, E6)", () => {
   const decision = {
     route: "model" as const,
     version: "4.x" as const,
     versionSource: "files" as const,
-    packs: [],
-    kb: {
-      kind: "not_covered" as const,
-      reason: "no_match" as const,
-      coverage: 0,
-      min: 0.5,
-      version: "4.x" as const,
-    },
     grounding: "conversation" as const,
-  };
-  const earlierCards = {
-    searched: true,
-    urls: new Map([["101", "https://fixture.atlassian.net/wiki/101"]]),
-    texts: ["- In Studio, turn on the FIXTURE Glowing Banner setting."],
   };
   const explained = (text: string) => (
     <DefaultMessageItem
       message={{ ...assistantMessage(text), metadata: { decision } }}
-      kbCards={earlierCards}
       isLast
     />
   );
 
-  it("flags nothing a card in the chat holds, and says what it explains instead of 'Not from the KB'", async () => {
+  it("says what it explains instead of 'Not from the KB', and flags nothing", async () => {
     render(
       explained(
-        "The check found the banner off. Turn on Glowing Banner (kb://101#L1). Does the banner glow now?",
+        "The check found the banner off. Turn on Glowing Banner. Does the banner glow now?",
       ),
     );
     expect(screen.getByTestId("explains-evidence")).toHaveTextContent(
-      "Explains the checks and KB cards above",
+      "Explains the checks above",
     );
     expect(screen.queryByTestId("not-from-kb")).toBeNull();
     expect(
       screen.getByTestId("turn-source-chips").querySelector("li")?.textContent,
-    ).toBe("Model, explaining the checks and cards above");
-    expect(screen.queryByText(/unknown citation/)).toBeNull();
+    ).toBe("Model, explaining the checks above");
     expect(document.querySelector("[data-kb-ungrounded]")).toBeNull();
     expect(screen.queryByText(/Not found in/)).toBeNull();
-  });
-
-  it("still flags a setting no card in the chat holds", async () => {
-    render(explained("Then open Widget Activation in Admin."));
-    expect(await screen.findByTestId("kb-ungrounded-line")).toHaveTextContent(
-      "1 phrase is not in the KB",
-    );
-    await waitFor(() =>
-      expect(document.querySelector("[data-kb-ungrounded]")?.textContent).toBe(
-        "Widget Activation",
-      ),
-    );
   });
 
   it("adds a line to Why this answer", () => {
     render(explained("FIXTURE answer"));
     expect(screen.getByTestId("turn-decision")).toHaveTextContent(
-      "The model explained the checks and KB cards earlier in this chat",
+      "The model explained the checks earlier in this chat",
     );
   });
 });
@@ -954,35 +751,23 @@ describe("DefaultMessageItem — one question per turn (KB-RAG K28, F5)", () => 
   });
 });
 
-describe("DefaultMessageItem — a KB answer carries its own source line and actions (KB-RAG K29, D2)", () => {
+describe("DefaultMessageItem — a verdict carries its own source line and actions (KB-RAG K29, D4)", () => {
   const decision = {
-    route: "kb" as const,
+    route: "check" as const,
     version: "5.x" as const,
     versionSource: "user" as const,
-    packs: [{ version: "5.x" as const, sha256: "0123456789ab" }],
-    kb: { kind: "answer" as const, status: "ok", pageIds: ["101"] },
+    checkPackId: "content-not-visible",
   };
-  const kbTurn: UIMessage = {
-    id: "a-kb",
+  const checkTurn: UIMessage = {
+    id: "a-check",
     role: "assistant",
     parts: [
       {
         type: "tool",
-        toolName: "search_kb",
-        toolCallId: "call-kb",
-        input: { query: "FIXTURE question" },
-        output: {
-          status: "ok",
-          results: [
-            {
-              cite: "kb://101#L1",
-              title: "FIXTURE card",
-              site: "fixture.atlassian.net",
-              space: "FX",
-              text: "- In Studio, turn on the FIXTURE setting.",
-            },
-          ],
-        },
+        toolName: "run_diagnosis",
+        toolCallId: "call-check",
+        input: { kind: "workflow" },
+        output: { verdict: { status: "cause_found" } },
         state: "completed",
       },
     ],
@@ -995,40 +780,19 @@ describe("DefaultMessageItem — a KB answer carries its own source line and act
     const seen: unknown[] = [];
     function Slot() {
       seen.push(useContext(TurnContext)?.decision);
-      return <p>FIXTURE card</p>;
+      return <p>FIXTURE verdict</p>;
     }
     render(
       <ComponentsContext.Provider
         value={{ components: {}, slots: { toolDisplay: () => <Slot /> } }}
       >
-        <DefaultMessageItem message={kbTurn} isLast />
+        <DefaultMessageItem message={checkTurn} isLast />
       </ComponentsContext.Provider>,
     );
-    expect(screen.getByText("FIXTURE card")).toBeInTheDocument();
+    expect(screen.getByText("FIXTURE verdict")).toBeInTheDocument();
     expect(screen.queryByTestId("turn-source-chips")).toBeNull();
     expect(screen.queryByTestId("turn-decision")).toBeNull();
     expect(seen.at(-1)).toEqual(decision);
-  });
-
-  it("keeps the chips and Why this answer for a model turn that searched the KB", () => {
-    render(
-      <ComponentsContext.Provider
-        value={{ components: {}, slots: { toolDisplay: () => <p>card</p> } }}
-      >
-        <DefaultMessageItem
-          message={{
-            ...kbTurn,
-            parts: [...kbTurn.parts, { type: "text", text: "FIXTURE model" }],
-            metadata: {
-              decision: { ...decision, route: "model" } as never,
-            },
-          }}
-          isLast
-        />
-      </ComponentsContext.Provider>,
-    );
-    expect(screen.getByTestId("turn-source-chips")).toBeInTheDocument();
-    expect(screen.getByTestId("turn-decision")).toBeInTheDocument();
   });
 });
 
@@ -1041,17 +805,18 @@ describe("WhyThisAnswerPanel (KB-RAG K29, D2)", () => {
     render(
       <WhyThisAnswerPanel
         decision={{
-          route: "kb",
+          route: "check",
           version: "5.x",
           versionSource: "user",
-          packs: [{ version: "5.x", sha256: "0123456789ab" }],
-          kb: { kind: "answer", status: "ok", pageIds: ["101"] },
+          checkPackId: "content-not-visible",
         }}
         onClose={onClose}
       />,
     );
     const panel = screen.getByRole("region", { name: "Why this answer" });
-    expect(panel).toHaveTextContent("Answered by: the KB cards");
+    expect(panel).toHaveTextContent(
+      "Answered by: the check pack content-not-visible",
+    );
     expect(
       screen.getByRole("heading", { name: "Why this answer" }),
     ).toHaveFocus();
@@ -1072,14 +837,6 @@ describe("DefaultMessageItem — model answers that say what they are (KB-RAG K2
     route: "model" as const,
     version: "5.x" as const,
     versionSource: "user" as const,
-    packs: [{ version: "5.x" as const, sha256: "0123456789ab" }],
-    kb: {
-      kind: "not_covered" as const,
-      reason: "unknown_setting" as const,
-      coverage: 0,
-      min: 0.5,
-      version: "5.x" as const,
-    },
   };
   const REPLY = [
     'I could not find a "Widget Activation" setting in the Apty KB.',

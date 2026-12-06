@@ -22,11 +22,7 @@
 
 import type { FunctionTool } from "@apty/agent-core";
 import { getInvestigation } from "../apty/investigation-session.js";
-import {
-  hasSymptomWord,
-  isBareHowTo,
-  isMostlyNonLatin,
-} from "../kb/kb-intent.js";
+import { hasSymptomWord, isMostlyNonLatin } from "../kb/kb-intent.js";
 import { type BrowserToolGroupName, browserToolGroups } from "./index.js";
 
 const GROUP_KEYWORDS: Record<BrowserToolGroupName, string[]> = {
@@ -202,22 +198,6 @@ const GROUP_KEYWORDS: Record<BrowserToolGroupName, string[]> = {
     "chatbot",
     "助手",
   ],
-  // Product facts behind a finding (KB-RAG K4): the card's settings,
-  // checks, data and support contacts.
-  kb: [
-    "turn off",
-    "turn on",
-    "turn it off",
-    "turn it on",
-    "switch off",
-    "setting",
-    "in studio",
-    "in admin",
-    "kb card",
-    "knowledge base",
-    "contact support",
-    "send support",
-  ],
   extensionNetwork: [
     "segments.json",
     "app.json",
@@ -258,18 +238,6 @@ const DEFAULT_FALLBACK_GROUPS: BrowserToolGroupName[] = ["tabs", "page"];
 // pulled in by these categories even when the wording doesn't literally
 // say "investigate" — an Apty/network/extension question about *why*
 // something happens is a debugging request either way.
-// Apty product facts come from the KB cards (KB-RAG K4, K16): any Apty,
-// network, DevTools, selector or symptom question gets search_kb, so the
-// model does not answer it from general knowledge. A bare how-to does not
-// (D-KB1: Ask Dapty answers those), nor a request to fetch a file.
-const GROUPS_THAT_IMPLY_KB: BrowserToolGroupName[] = [
-  "apty",
-  "extensionNetwork",
-  "devtools",
-  "selector",
-  "diagnosis",
-];
-
 const GROUPS_THAT_IMPLY_INVESTIGATION: BrowserToolGroupName[] = [
   "apty",
   "devtools",
@@ -348,17 +316,6 @@ function selectRelevantGroups(userMessage: string): Set<BrowserToolGroupName> {
     matchedGroups.add("investigation");
   }
 
-  if (
-    !RETRIEVAL_REQUEST.test(text.trim()) &&
-    !isBareHowTo(userMessage) &&
-    !isLikelyCasualMessage(text) &&
-    (GROUPS_THAT_IMPLY_KB.some((g) => matchedGroups.has(g)) ||
-      hasSymptomWord(userMessage) ||
-      isMostlyNonLatin(userMessage))
-  ) {
-    matchedGroups.add("kb");
-  }
-
   if (matchedGroups.size === 0 && !isLikelyCasualMessage(text)) {
     for (const group of DEFAULT_FALLBACK_GROUPS) {
       matchedGroups.add(group);
@@ -417,7 +374,6 @@ const APTY_GROUPS: ReadonlySet<BrowserToolGroupName> = new Set([
   "aptyContent",
   "diagnosis",
   "selector",
-  "kb",
 ]);
 
 /** A symptom question gets only the basics of these large groups. */
@@ -431,12 +387,10 @@ const TRIMMED_FOR_SYMPTOM: ReadonlySet<BrowserToolGroupName> = new Set([
 const FILE_ROUTE_GROUPS: ReadonlySet<BrowserToolGroupName> = new Set([
   "extensionNetwork",
   "aptyContent",
-  "kb",
 ]);
 
 /** Symptom basics, most relevant first; at most `TOOL_ROUTE_BUDGETS.symptom`. */
 const SYMPTOM_TOOLS: readonly string[] = [
-  "search_kb",
   "run_diagnosis",
   "get_apty_widget_diagnostics",
   "get_apty_client_diagnostics",
@@ -468,7 +422,7 @@ function routeOf(
   if (groups.has("extensionNetwork") && symptom.length === 0 && !asksWhy) {
     return "file";
   }
-  if (SYMPTOM_GROUPS.some((g) => groups.has(g)) || groups.has("kb")) {
+  if (SYMPTOM_GROUPS.some((g) => groups.has(g))) {
     return "symptom";
   }
   return "other";
@@ -618,13 +572,4 @@ export function createStickyToolSelector({
     }
     return toolsOfRoute(groups, routeOf(groups, investigation, why));
   };
-}
-
-/**
- * `tools` without search_kb, for a turn where KB text may not reach the
- * model (KB-RAG K22, D-SEC1): its prompt section goes with it, since the
- * system prompt is composed from the tools offered.
- */
-export function withoutKbSearch(tools: FunctionTool[]): FunctionTool[] {
-  return tools.filter((tool) => tool.name !== "search_kb");
 }

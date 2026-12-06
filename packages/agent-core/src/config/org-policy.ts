@@ -22,7 +22,6 @@ export interface OrgPolicyPreset {
 
 export interface OrgPolicy {
   kbToModel?: KbToModel;
-  kbToMcp?: boolean;
   allowedProviders?: AIProviderKey[];
   /** Normalized origins: lower-case host, no default port, no path. */
   allowedOrigins?: string[];
@@ -43,23 +42,8 @@ export interface OrgPolicy {
   redactionFloor?: Exclude<RedactionModeSetting, "off">;
   allowCustomModels?: boolean;
   allowMcpBridge?: boolean;
-  auditRetentionDays?: number;
-  /** KB-RAG K23 (D-SEC9): keys trusted for packs besides the built-in ones. An entry whose keyId does not match its spki trusts nothing. */
-  trustedPackKeys?: Array<{ keyId: string; spki: string; name: string }>;
-  /** Key ids never trusted, built-in ones included. */
-  revokedPackKeyIds?: string[];
-  /** Use unsigned packs (schema 1 and 2, or built with --unsigned), for a transition. */
-  allowUnsignedPacks?: boolean;
-  /** No pack is used more than this many days after it was built (D-SEC11). */
-  maxPackAgeDays?: number;
   /** KB-RAG K25 (L1, D-CASE1): how many days a case record is kept on the device. */
   caseRetentionDays?: number;
-  /** KB-RAG K26 (D-DEL1): where each version's pack is fetched from; absent means manual import only. */
-  kbPackSources?: Partial<Record<KbPackSourceVersion, string>>;
-  /** K26 (D-DEL7): hours between checks of each source, 1 to 168. */
-  kbPackCheckHours?: number;
-  /** K26 (D-DEL5): whether an SE may import by hand a version the policy sources. */
-  allowManualPackImport?: boolean;
   /** K26 (D-DOM1): how many days a held DOM Config capture is kept on the device. */
   domConfigRetentionDays?: number;
 }
@@ -167,18 +151,6 @@ function parseModelA(
   };
 }
 
-/** The versions a pack source may name (K26, D1). */
-export const KB_PACK_SOURCE_VERSIONS = ["4.x", "5.x", "common"] as const;
-export type KbPackSourceVersion = (typeof KB_PACK_SOURCE_VERSIONS)[number];
-export const KB_PACK_CHECK_HOURS = { min: 1, max: 168, default: 6 } as const;
-const KB_PACK_SOURCE_MAX_CHARS = 2048;
-
-/** How a policy is parsed; only the E2E policy build changes it. */
-export interface OrgPolicyParseOptions {
-  /** Accept `http://127.0.0.1` pack sources: set by the E2E policy seam only (K26, D7). */
-  allowLoopbackPackSources?: boolean;
-}
-
 /** What the extension knows of the policy: none set, one in force, or one it could not use. */
 export type OrgPolicyState =
   | { kind: "none" }
@@ -187,27 +159,18 @@ export type OrgPolicyState =
 
 export const ORG_POLICY_DEFAULTS = {
   kbToModel: "off",
-  kbToMcp: false,
   allowMcpBridge: true,
-  auditRetentionDays: 30,
 } as const satisfies Partial<OrgPolicy>;
-
-export const AUDIT_RETENTION_RANGE = { min: 1, max: 365 } as const;
-export const MAX_PACK_AGE_RANGE = { min: 1, max: 365 } as const;
-const PACK_KEY_ID = /^[0-9a-f]{16}$/;
-const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 /** What an invalid or unread policy means: no KB text anywhere, no model destination, the strictest masking. */
 export const RESTRICTIVE_ORG_POLICY: Readonly<OrgPolicy> = Object.freeze({
   kbToModel: "off",
-  kbToMcp: false,
   allowedProviders: [],
   allowedOrigins: [],
   allowedModels: [],
   redactionFloor: "strict",
   allowCustomModels: false,
   allowMcpBridge: false,
-  auditRetentionDays: ORG_POLICY_DEFAULTS.auditRetentionDays,
 });
 
 const PRESET_KEYS = [
@@ -267,36 +230,6 @@ function parseOrigin(value: string): { origin: string } | { error: string } {
   return { error: `"${value}" is not https (only loopback may use http)` };
 }
 
-/** A pack source URL, or why it is refused: https only, no user info or fragment, at most 2,048 characters. */
-function parsePackSource(
-  value: unknown,
-  { allowLoopbackPackSources = false }: OrgPolicyParseOptions,
-): { url: string } | { error: string } {
-  if (typeof value !== "string") return { error: "must be a string" };
-  if (value.length > KB_PACK_SOURCE_MAX_CHARS) {
-    return { error: "is longer than 2,048 characters" };
-  }
-  let parsed: URL;
-  try {
-    parsed = new URL(value);
-  } catch {
-    return { error: "is not a URL" };
-  }
-  if (parsed.username || parsed.password) {
-    return { error: "carries user info" };
-  }
-  if (value.includes("#")) return { error: "has a fragment" };
-  if (parsed.protocol === "https:") return { url: parsed.href };
-  if (
-    allowLoopbackPackSources &&
-    parsed.protocol === "http:" &&
-    parsed.hostname === "127.0.0.1"
-  ) {
-    return { url: parsed.href };
-  }
-  return { error: "is not https" };
-}
-
 const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string");
 
@@ -343,10 +276,7 @@ type Parsed = { ok: true; policy: OrgPolicy } | { ok: false; reason: string };
  * A managed-storage object as an `OrgPolicy`. Strict: an unknown key, a
  * wrong type or a value out of range makes the whole policy invalid.
  */
-export function parseOrgPolicy(
-  raw: unknown,
-  options: OrgPolicyParseOptions = {},
-): Parsed {
+export function parseOrgPolicy(raw: unknown): Parsed {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return { ok: false, reason: "the policy is not an object" };
   }
@@ -360,7 +290,6 @@ export function parseOrgPolicy(
         }
         policy.kbToModel = value;
         break;
-      case "kbToMcp":
       case "aptyAskFirst":
       case "allowCustomModels":
       case "allowMcpBridge":
@@ -404,66 +333,6 @@ export function parseOrgPolicy(
         }
         policy.redactionFloor = value;
         break;
-      case "auditRetentionDays":
-        if (
-          typeof value !== "number" ||
-          !Number.isInteger(value) ||
-          value < AUDIT_RETENTION_RANGE.min ||
-          value > AUDIT_RETENTION_RANGE.max
-        ) {
-          return fail("auditRetentionDays must be a whole number, 1 to 365");
-        }
-        policy.auditRetentionDays = value;
-        break;
-      case "trustedPackKeys": {
-        if (!Array.isArray(value))
-          return fail("trustedPackKeys must be a list");
-        const keys: NonNullable<OrgPolicy["trustedPackKeys"]> = [];
-        for (const entry of value) {
-          if (typeof entry !== "object" || entry === null) {
-            return fail("trustedPackKeys entries must be objects");
-          }
-          const { keyId, spki, name, ...extra } = entry as Record<
-            string,
-            unknown
-          >;
-          if (Object.keys(extra).length > 0) {
-            return fail(
-              `trustedPackKeys: "${Object.keys(extra)[0]}" is not a key field`,
-            );
-          }
-          if (typeof keyId !== "string" || !PACK_KEY_ID.test(keyId)) {
-            return fail("trustedPackKeys: keyId must be 16 hex characters");
-          }
-          if (
-            typeof spki !== "string" ||
-            spki.length < 40 ||
-            spki.length > 400 ||
-            !BASE64.test(spki)
-          ) {
-            return fail("trustedPackKeys: spki must be a base64 public key");
-          }
-          if (typeof name !== "string" || !name.trim() || name.length > 100) {
-            return fail("trustedPackKeys: name must be 1 to 100 characters");
-          }
-          keys.push({ keyId, spki, name });
-        }
-        policy.trustedPackKeys = keys;
-        break;
-      }
-      case "revokedPackKeyIds":
-        if (
-          !isStringArray(value) ||
-          !value.every((id) => PACK_KEY_ID.test(id))
-        ) {
-          return fail("revokedPackKeyIds must be a list of 16-hex key ids");
-        }
-        policy.revokedPackKeyIds = value;
-        break;
-      case "allowUnsignedPacks":
-        if (typeof value !== "boolean") return fail(`${key} must be a boolean`);
-        policy.allowUnsignedPacks = value;
-        break;
       case "caseRetentionDays":
         if (
           typeof value !== "number" ||
@@ -474,43 +343,6 @@ export function parseOrgPolicy(
           return fail("caseRetentionDays must be a whole number, 1 to 365");
         }
         policy.caseRetentionDays = value;
-        break;
-      case "kbPackSources": {
-        if (
-          typeof value !== "object" ||
-          value === null ||
-          Array.isArray(value)
-        ) {
-          return fail("kbPackSources must be an object");
-        }
-        const sources: NonNullable<OrgPolicy["kbPackSources"]> = {};
-        for (const [version, url] of Object.entries(value)) {
-          if (
-            !(KB_PACK_SOURCE_VERSIONS as readonly string[]).includes(version)
-          ) {
-            return fail(
-              `kbPackSources: "${version}" is not "4.x", "5.x" or "common"`,
-            );
-          }
-          const parsed = parsePackSource(url, options);
-          if ("error" in parsed) {
-            return fail(`kbPackSources.${version} ${parsed.error}`);
-          }
-          sources[version as KbPackSourceVersion] = parsed.url;
-        }
-        policy.kbPackSources = sources;
-        break;
-      }
-      case "kbPackCheckHours":
-        if (
-          typeof value !== "number" ||
-          !Number.isInteger(value) ||
-          value < KB_PACK_CHECK_HOURS.min ||
-          value > KB_PACK_CHECK_HOURS.max
-        ) {
-          return fail("kbPackCheckHours must be a whole number, 1 to 168");
-        }
-        policy.kbPackCheckHours = value;
         break;
       case "domConfigRetentionDays":
         if (
@@ -525,10 +357,6 @@ export function parseOrgPolicy(
         }
         policy.domConfigRetentionDays = value;
         break;
-      case "allowManualPackImport":
-        if (typeof value !== "boolean") return fail(`${key} must be a boolean`);
-        policy.allowManualPackImport = value;
-        break;
       case "aptyClientRecord":
         if (value !== "off" && value !== "optional") {
           return fail('aptyClientRecord must be "off" or "optional"');
@@ -540,23 +368,24 @@ export function parseOrgPolicy(
         return fail(
           `"${key}" was removed: Ask Dapty always asks Apty's built-in KB`,
         );
+      case "trustedPackKeys":
+      case "revokedPackKeyIds":
+      case "allowUnsignedPacks":
+      case "maxPackAgeDays":
+      case "kbPackSources":
+      case "kbPackCheckHours":
+      case "allowManualPackImport":
+      case "kbToMcp":
+      case "auditRetentionDays":
+        return fail(
+          `"${key}" was removed with the local KB packs: Ask Dapty is the only KB`,
+        );
       case "modelA": {
         const parsed = parseModelA(value);
         if ("error" in parsed) return fail(parsed.error);
         policy.modelA = parsed.modelA;
         break;
       }
-      case "maxPackAgeDays":
-        if (
-          typeof value !== "number" ||
-          !Number.isInteger(value) ||
-          value < MAX_PACK_AGE_RANGE.min ||
-          value > MAX_PACK_AGE_RANGE.max
-        ) {
-          return fail("maxPackAgeDays must be a whole number, 1 to 365");
-        }
-        policy.maxPackAgeDays = value;
-        break;
       default:
         return fail(`"${key}" is not a policy key`);
     }
@@ -565,10 +394,7 @@ export function parseOrgPolicy(
 }
 
 /** What managed storage held, as a state: empty is `none`. */
-export function orgPolicyStateOf(
-  raw: unknown,
-  options: OrgPolicyParseOptions = {},
-): OrgPolicyState {
+export function orgPolicyStateOf(raw: unknown): OrgPolicyState {
   if (
     typeof raw === "object" &&
     raw !== null &&
@@ -577,7 +403,7 @@ export function orgPolicyStateOf(
   ) {
     return { kind: "none" };
   }
-  const parsed = parseOrgPolicy(raw, options);
+  const parsed = parseOrgPolicy(raw);
   return parsed.ok
     ? { kind: "active", policy: parsed.policy }
     : { kind: "invalid", reason: parsed.reason };
@@ -610,41 +436,9 @@ export function mcpBridgeAllowed(state: OrgPolicyState): boolean {
   return policyOf(state)?.allowMcpBridge ?? ORG_POLICY_DEFAULTS.allowMcpBridge;
 }
 
-/** Whether KB text may reach the MCP bridge. */
-export function kbToMcpAllowed(state: OrgPolicyState): boolean {
-  return policyOf(state)?.kbToMcp ?? ORG_POLICY_DEFAULTS.kbToMcp;
-}
-
-/** How many days the KB send record is kept. */
-export function auditRetentionDays(state: OrgPolicyState): number {
-  return (
-    policyOf(state)?.auditRetentionDays ??
-    ORG_POLICY_DEFAULTS.auditRetentionDays
-  );
-}
-
 /** How many days a case record is kept (KB-RAG K25, L1): the policy's, or 90. */
 export function caseRetentionDays(state: OrgPolicyState): number {
   return policyOf(state)?.caseRetentionDays ?? 90;
-}
-
-/** The pack sources the policy names (K26, D-DEL1): none without an active policy. */
-export function kbPackSources(
-  state: OrgPolicyState,
-): Partial<Record<KbPackSourceVersion, string>> {
-  return state.kind === "active" ? (state.policy.kbPackSources ?? {}) : {};
-}
-
-/** Hours between pack checks (K26, D-DEL7): the policy's, or 6. */
-export function kbPackCheckHours(state: OrgPolicyState): number {
-  return policyOf(state)?.kbPackCheckHours ?? KB_PACK_CHECK_HOURS.default;
-}
-
-/** Whether a version's pack is policy-managed, so manual import is off for it (K26, D-DEL5). */
-export function kbPackManaged(state: OrgPolicyState, version: string): boolean {
-  const sources = kbPackSources(state);
-  if (!Object.hasOwn(sources, version)) return false;
-  return !(policyOf(state)?.allowManualPackImport ?? false);
 }
 
 /** Days a held DOM Config capture is kept on the device (K26, D-DOM1): the policy's, or 30. */

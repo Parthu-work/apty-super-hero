@@ -11,7 +11,6 @@
 import {
   type AskDaptyPolicy,
   askDaptyPolicy,
-  type OrgPolicyParseOptions,
   type OrgPolicyState,
   orgPolicyStateOf,
 } from "@apty/agent-core";
@@ -20,8 +19,6 @@ import {
 export interface OrgPolicySource {
   read(): Promise<unknown>;
   watch(onChange: () => void): () => void;
-  /** How its policy is parsed; only the E2E seam sets this (KB-RAG K26, D7). */
-  parseOptions?: OrgPolicyParseOptions;
   /** A fake ai-service in place of the built-in KB: only the E2E seam sets this (owner U-2). */
   askDaptyKb?: () => Promise<AskDaptyPolicy | undefined>;
 }
@@ -67,7 +64,7 @@ export function setOrgPolicySource(next: OrgPolicySource): void {
 
 async function readState(): Promise<OrgPolicyState> {
   try {
-    return orgPolicyStateOf(await source.read(), source.parseOptions);
+    return orgPolicyStateOf(await source.read());
   } catch (error) {
     return {
       kind: "invalid",

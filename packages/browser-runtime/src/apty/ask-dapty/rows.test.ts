@@ -1,11 +1,6 @@
 import type { AskDaptyOutcome } from "@apty/agent-core";
 import { describe, expect, it } from "vitest";
-import {
-  askDaptyGuidance,
-  askDaptyRow,
-  cardsGateOpen,
-  offersAskDaptyRetry,
-} from "./rows.js";
+import { askDaptyGuidance, askDaptyRow, offersAskDaptyRetry } from "./rows.js";
 
 const OUTCOMES: Record<string, AskDaptyOutcome> = {
   kb: { kind: "kb_answer", route: "stream", reply: "Open the tab [1]." },
@@ -65,26 +60,6 @@ describe("askDaptyRow", () => {
     expect(askDaptyRow(noApp, "unknown").label).toBe(
       "Ask Dapty: not asked (the Apty version is not known)",
     );
-  });
-});
-
-describe("cardsGateOpen", () => {
-  it("runs the cards unless Ask Dapty answered from the KB", () => {
-    expect(
-      Object.fromEntries(
-        Object.entries(OUTCOMES).map(([key, outcome]) => [
-          key,
-          cardsGateOpen(outcome),
-        ]),
-      ),
-    ).toEqual({
-      kb: false,
-      web: true,
-      gaveUp: true,
-      error: true,
-      timeout: true,
-      unset: true,
-    });
   });
 });
 

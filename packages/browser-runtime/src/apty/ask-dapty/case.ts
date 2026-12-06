@@ -11,13 +11,11 @@ import {
   type ChecklistRow,
   type SymptomId,
 } from "@apty/agent-core";
-import type { KbToolResult } from "../../kb/kb-index.js";
 import {
   type AskDaptyGuidance,
   askDaptyGuidance,
   askDaptyPendingRow,
   askDaptyRow,
-  cardsGateOpen,
   offersAskDaptyRetry,
 } from "./rows.js";
 
@@ -51,12 +49,6 @@ export interface AskDaptySummary {
   kind: AskDaptyOutcome["kind"];
   label: string;
   guidance?: AskDaptyGuidance;
-  /** Whether the KB cards may answer (WP11 item 5). */
-  cardsGateOpen: boolean;
-  /** The KB card matching the SE's question, looked up only with the gate open. */
-  card?: { query: string; result: KbToolResult };
-  /** A-7: the gate was open but no KB pack is loaded, so no card could answer. */
-  cardsUnavailable?: "no_pack";
   /** Owner A4: no answer in time; the card offers Retry. */
   retry?: true;
 }
@@ -124,7 +116,6 @@ export async function runCaseAskDapty({
     kind: outcome.kind,
     label: row.label,
     ...(guidance ? { guidance } : {}),
-    cardsGateOpen: cardsGateOpen(outcome),
     ...(offersAskDaptyRetry(outcome) ? { retry: true as const } : {}),
   };
 }

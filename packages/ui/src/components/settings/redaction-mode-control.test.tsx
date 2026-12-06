@@ -13,20 +13,18 @@ afterEach(() => {
 const fakePreview = (text: string, mode: string) => `[${mode}] ${text.length}`;
 
 describe("RedactionModeControl", () => {
-  it("disables Off while a KB pack is loaded, and says why (D-SEC3)", () => {
+  it("disables Off under a Standard policy floor, and says why (D-SEC3)", () => {
     const onChange = vi.fn();
     render(
       <RedactionModeControl
         mode="standard"
         onChange={onChange}
-        floor={{ mode: "standard", reason: "kb-pack" }}
+        floor={{ mode: "standard", reason: "policy" }}
       />,
     );
     const off = screen.getByLabelText("Off (development only)");
     expect(off).toBeDisabled();
-    expect(off).toHaveAccessibleDescription(
-      /Required while an Apty KB pack is loaded/,
-    );
+    expect(off).toHaveAccessibleDescription(/Required by your organization/);
     expect(screen.getByLabelText("Strict (recommended)")).toBeEnabled();
     fireEvent.click(off);
     expect(onChange).not.toHaveBeenCalled();

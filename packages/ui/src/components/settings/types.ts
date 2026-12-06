@@ -1,11 +1,5 @@
 import type {
   AppSettings,
-  KbAptyVersion,
-  KbImportResult,
-  KbPackInfo,
-  KbPackUsability,
-  KbSelfCheckSummary,
-  KbSyncRecord,
   KeyValueStorage,
   RedactionFloor,
   RedactionModeSetting,
@@ -61,22 +55,10 @@ export interface SettingsPageProps {
   redactionPreview?: (text: string, mode: RedactionModeSetting) => string;
   /** The last requests sent to the AI provider, shown in the Data-handling card. */
   recentRequests?: RequestReport[];
-  /** The KB pack store; when provided the Knowledge base card is shown. */
-  knowledgeBase?: KnowledgeBaseAdapter;
   /** What the organization policy sets (KB-RAG K22); absent shows nothing locked. */
   orgPolicy?: OrgPolicyView;
-  /** The record of KB text sent to AI (KB-RAG K22, S7); shown in Data handling when given. */
-  kbEgressLog?: KbEgressLogAdapter;
-  /** The host app's cards after the Knowledge base card: cases and feedback (KB-RAG K25, L1, L3). */
-  knowledgeBaseExtras?: ReactNode;
-}
-
-/** The record of requests that carried KB text; the host app keeps it. */
-export interface KbEgressLogAdapter {
-  countLast30Days(): Promise<number>;
-  exportJson(): Promise<string>;
-  clearAllowed(): Promise<boolean>;
-  clear(): Promise<void>;
+  /** The host app's cases and feedback cards (KB-RAG K25, L1, L3). */
+  casesContent?: ReactNode;
 }
 
 /** The organization policy as Options shows it; the host app reads it. */
@@ -89,31 +71,6 @@ export interface OrgPolicyView {
   invalidReason?: string;
   /** The weakest redaction mode allowed, and why. */
   redactionFloor?: RedactionFloor;
-}
-
-/** Reads, imports and removes the KB packs this browser holds, one per Apty version; supplied by the host app. */
-export interface KnowledgeBaseAdapter {
-  /** Each loaded pack, with whether it is used when the host judges it (K23). */
-  info(): Promise<Array<KbPackInfo & { usability?: KbPackUsability }>>;
-  /** Stores the file's pack under the version it names. */
-  importPack(text: string): Promise<KbImportResult>;
-  remove(version: KbAptyVersion): Promise<void>;
-  /** K26 (D4): the versions the organization delivers, with their last check. */
-  delivery?(): Promise<KbDeliveryView[]>;
-  /** K26 (D3): check every delivered version now. */
-  checkNow?(): Promise<void>;
-  /** K27 (E9): the loaded pack's self-check, as `pnpm kb:eval --self-check` reports it; null when none is loaded. */
-  selfCheck?(version: KbAptyVersion): Promise<KbSelfCheckSummary | null>;
-}
-
-/** A version the organization policy delivers (KB-RAG K26, D-DEL1). */
-export interface KbDeliveryView {
-  version: KbAptyVersion;
-  /** The source's host only. */
-  host: string;
-  /** Import, Replace and Remove are off for it (D-DEL5). */
-  managed: boolean;
-  record?: KbSyncRecord;
 }
 
 export interface ConnectionTestResult {

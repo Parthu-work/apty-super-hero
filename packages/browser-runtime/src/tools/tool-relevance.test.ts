@@ -20,7 +20,6 @@ const {
   selectRelevantTools,
   TOOL_ROUTE_BUDGETS,
   toolRouteOf,
-  withoutKbSearch,
 } = await import("./tool-relevance.js");
 
 function names(tools: { name: string }[]): string[] {
@@ -266,73 +265,26 @@ describe("a file request after an investigation (P1-1)", () => {
   });
 });
 
-describe("search_kb (KB-RAG K4)", () => {
-  it("is offered with a check pack's symptom and a product follow-up", () => {
+describe("search_kb, removed with the local KB packs (owner U-3)", () => {
+  it("is in no tool group and is offered for no message", () => {
+    expect(names(allBrowserTools as { name: string }[])).not.toContain(
+      "search_kb",
+    );
+    const select = createStickyToolSelector();
     for (const message of [
       "the widget is not showing for this user",
-      "the workflow is not showing in the widget",
-      "how do I turn that off in Studio?",
       "which setting in Admin hides it",
-      "what should I send support",
-    ]) {
-      expect(names(selectRelevantTools(message))).toContain("search_kb");
-    }
-  });
-
-  it("is not offered for casual chat or a page task with no Apty symptom", () => {
-    for (const message of [
-      "hi",
-      "click the login button",
-      "check dom health",
-      "get the data from segments.json",
-    ]) {
-      expect(names(selectRelevantTools(message))).not.toContain("search_kb");
-    }
-  });
-
-  it("is offered for any Apty question or symptom, a file's meaning and a question in another script (K16)", () => {
-    for (const message of [
-      "the tooltip flickers on the page",
-      "the page freezes after I click save",
       "what does flow.json mean",
-      "segments.json returned 403, what does that mean",
-      "which selector does the launcher use",
-      "小部件没有显示出来",
-    ]) {
-      expect(names(selectRelevantTools(message)), message).toContain(
-        "search_kb",
-      );
-    }
-  });
-
-  it("is not offered for a bare how-to or a request to fetch a file (D-KB1)", () => {
-    for (const message of [
-      "how do I configure a launcher for my app",
-      "how to create a workflow in this application",
-      "give me segments.json",
+      "the tooltip flickers on the page",
+      "how do I add a workflow to a segment",
     ]) {
       expect(names(selectRelevantTools(message)), message).not.toContain(
         "search_kb",
       );
+      expect(names(select(message, "s-kb")), message).not.toContain(
+        "search_kb",
+      );
     }
-  });
-
-  it("stays offered for a short follow-up to a check", () => {
-    const select = createStickyToolSelector();
-    select("the workflow is not showing in the widget", "s-kb");
-    expect(names(select("ok, and then?", "s-kb"))).toContain("search_kb");
-  });
-});
-
-describe("withoutKbSearch (KB-RAG K22)", () => {
-  it("drops search_kb and keeps every other tool", () => {
-    const tools = selectRelevantTools(
-      "the Apty widget does not show on this page",
-    );
-    expect(tools.map((t) => t.name)).toContain("search_kb");
-    const without = withoutKbSearch(tools);
-    expect(without.map((t) => t.name)).not.toContain("search_kb");
-    expect(without).toHaveLength(tools.length - 1);
   });
 });
 
@@ -341,7 +293,7 @@ describe("tool routes (KB-RAG K27, F1)", () => {
     names(browserToolGroups.investigation as { name: string }[]),
   );
 
-  it("offers a file-meaning question search_kb and the Client file-read tools, 8 or fewer", () => {
+  it("offers a file-meaning question the Client file-read tools, within the file budget", () => {
     for (const message of [
       "what does flow.json mean",
       "from flows.json check if workflow Alpha is in segment Beta",
@@ -350,7 +302,7 @@ describe("tool routes (KB-RAG K27, F1)", () => {
       expect(toolRouteOf(message)).toBe("file");
       expect(offered.length).toBeLessThanOrEqual(TOOL_ROUTE_BUDGETS.file ?? 0);
       expect(offered).toEqual(
-        expect.arrayContaining(["search_kb", "inspect_extension_network"]),
+        expect.arrayContaining(["inspect_extension_network"]),
       );
       expect(offered.filter((n) => investigationNames.has(n))).toEqual([]);
     }
@@ -444,24 +396,16 @@ describe("content lookups (KB-RAG K27, F5)", () => {
   });
 });
 
-describe("search_kb on every symptom (KB-RAG K28, F4)", () => {
+describe("a symptom takes the symptom route (KB-RAG K28, F4)", () => {
   it.each([
     "widget is missing",
     "workflow not working",
     "the tooltip balloon flickers",
     "the widget is not showing",
-  ])("offers search_kb within the symptom budget: %s", (message) => {
+  ])("within the symptom budget: %s", (message) => {
     const offered = names(selectRelevantTools(message));
-    expect(offered).toContain("search_kb");
+    expect(toolRouteOf(message)).toBe("symptom");
     expect(offered.length).toBeLessThanOrEqual(TOOL_ROUTE_BUDGETS.symptom ?? 0);
     expect(hasSymptomWord(message)).toBe(true);
-  });
-
-  it.each([
-    "how do I add a workflow to a segment",
-    "thanks",
-    "ok sounds good",
-  ])("does not offer search_kb: %s", (message) => {
-    expect(names(selectRelevantTools(message))).not.toContain("search_kb");
   });
 });

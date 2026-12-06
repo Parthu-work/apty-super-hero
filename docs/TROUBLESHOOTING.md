@@ -171,17 +171,15 @@ check, and the HAR page offers "The Ask Dapty chat". See
 
 ## Knowledge base
 
+Ask Dapty, Apty's built-in KB, is the only KB (owner U-3, 2026-12-05); the
+local KB packs were removed.
+
 | Symptom | Cause | Fix |
 |---|---|---|
-| Import refused (too large, not a pack, schema version, malformed, checksum) | The file is not a pack this Agent reads, or was changed or cut | See the error table in [`kb-rag.md`](development/kb-rag.md#troubleshooting) |
-| Every question is "not covered" | Coverage settings too strict, or no pack for the tab's Apty version | Ask the KB owner for a calibrated pack; import the tab's version, or pick "Not sure" |
-| Cards of the wrong Apty version | The tab's version is unknown or was picked wrongly | Pick the version on the KB matches or verdict card |
-| No KB card although no AI key is needed | The message reads as a bare how-to, or nothing covers it | Name the symptom. The KB answers symptoms, not how-to questions (D-KB1); for how to configure something, use the Apty product documentation or ask the KB owner. |
-| "Not found in the cited KB cards: …" under an answer | The model named a setting no returned card holds | Treat that setting as unverified; ask again naming the card's own words |
-| "unknown citation" in an answer | The model cited a card its search did not return | Ignore that citation |
-
-The full table, with the cause of each import error and the KB owner's
-side, is in [`docs/development/kb-rag.md`](development/kb-rag.md#troubleshooting).
+| Preflight's Organization policy row: "Invalid: "<key>" was removed with the local KB packs: Ask Dapty is the only KB" | The managed policy still sets a KB pack key (`trustedPackKeys`, `kbPackSources`, `kbToMcp`, `auditRetentionDays` and others); the policy is invalid, so no AI request is made | Ask IT to remove the key ([ORG_POLICY.md](security/ORG_POLICY.md#removed-keys)) |
+| Options has no Knowledge base card, and the panel header no pack icon | The KB packs were removed | Nothing to do: Ask Dapty answers in the case's result |
+| "AI answer, not from the KB or a check" on a reply | The model answered with no KB source; it was told not to describe Apty settings | Treat it as general advice; marked phrases were not found in any source. Name the symptom so a check runs |
+| Ask Dapty gave up or errored, and the checks found nothing | Nothing in the KB or the files explains it | The result offers **Ask AI anyway**; otherwise ask the KB owner with the case id |
 
 ## 4.x tenant
 

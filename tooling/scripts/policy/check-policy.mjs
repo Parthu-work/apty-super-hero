@@ -14,7 +14,7 @@
 import { readFileSync } from "node:fs";
 import { extname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadAgentCore } from "../kb/eval-kb.mjs";
+import { loadAgentCore } from "../load-packages.mjs";
 
 const SCHEMA = JSON.parse(
   readFileSync(

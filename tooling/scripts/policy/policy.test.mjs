@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
-import { loadAgentCore } from "../kb/eval-kb.mjs";
+import { loadAgentCore } from "../load-packages.mjs";
 import { run as check, readPolicyFile } from "./check-policy.mjs";
 import { run as generate, renderPolicyFiles } from "./generate-policy.mjs";
 
@@ -166,12 +166,12 @@ describe("check-policy", () => {
       for (const key of Object.keys(CONFIG.policy)) {
         assert.match(text, new RegExp(`^- ${key}: `, "m"), key);
       }
-      assert.match(text, /KB text to the AI model/);
+      assert.match(text, /Ask Dapty text to the AI model/);
       assert.match(text, new RegExp(`Force-installed: ${ID}`));
     }
   });
 
-  it("fails an unknown key, a non-https source and a malformed key id with the parser's reason", async () => {
+  it("fails an unknown key, a non-https origin and a removed KB pack key with the parser's reason (owner U-3, C11-2)", async () => {
     const cases = [
       [
         { ...CONFIG.policy, kbToCloud: true },
@@ -180,18 +180,16 @@ describe("check-policy", () => {
       [
         {
           ...CONFIG.policy,
-          kbPackSources: { "5.x": "http://packs.example.invalid/5x.json" },
+          allowedOrigins: ["http://example-tenant.openai.azure.com"],
         },
-        /kbPackSources\.5\.x is not https/,
+        /allowedOrigins: "http:\/\/example-tenant\.openai\.azure\.com" is not https/,
       ],
       [
         {
           ...CONFIG.policy,
-          trustedPackKeys: [
-            { ...CONFIG.policy.trustedPackKeys[0], keyId: "XYZ" },
-          ],
+          kbPackSources: { "5.x": "https://packs.example.invalid/5x.json" },
         },
-        /trustedPackKeys: keyId must be 16 hex characters/,
+        /"kbPackSources" was removed with the local KB packs: Ask Dapty is the only KB/,
       ],
     ];
     for (const [policy, reason] of cases) {

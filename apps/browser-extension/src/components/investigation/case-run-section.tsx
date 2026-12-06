@@ -30,9 +30,9 @@ function addedTo(
  * SE flow WP10: the case's one result in the check's card. Re-check asks the
  * same question again as a check: the files are read again with
  * conditional requests, the page is read again, and rows whose status
- * changed are marked. WP12: when nothing was found, Ask Dapty gave up,
- * errored or is not set up, and no KB card covers the question, "Ask AI
- * anyway" is the one question put to the SE.
+ * changed are marked. WP12: when nothing was found and Ask Dapty gave up,
+ * errored or is not set up, "Ask AI anyway" is the one question put to the
+ * SE.
  */
 export function CaseRunSection({
   caseRun: full,
@@ -48,7 +48,7 @@ export function CaseRunSection({
   /** The causes the check's own card lists, left out of the case section. */
   shownCauses?: readonly { evidence: string[] }[];
   /** Ask Dapty's outcome, once it has settled (C7). */
-  askDapty?: { kind: string; hasCard: boolean };
+  askDapty?: { kind: string };
   siteKey?: string;
 }) {
   const { t } = useTranslation();
@@ -60,7 +60,6 @@ export function CaseRunSection({
   const offered = offersAskAi({
     status: full.status,
     ...(askDapty ? { askDaptyKind: askDapty.kind } : {}),
-    hasCard: askDapty?.hasCard ?? false,
   });
   return (
     <>

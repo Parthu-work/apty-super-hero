@@ -35,7 +35,6 @@ describe("askAiRun and KB-derived text (D-SEC1)", () => {
         askDapty: {
           kind: "gave_up",
           guidanceText: "Check the segment rules.",
-          hasCard: false,
         },
       },
       slots: [slot("A", false), slot("B", true)],

@@ -25,7 +25,7 @@ wrote it, and nothing stops a pack from being used for years.
 1. `CLAUDE.md`, `AGENTS.md`, `docs/STATUS.md`.
 2. [`FIXES-K22.md`](FIXES-K22.md) and [`decisions.md`](decisions.md)
    (D-KB1 to D-KB9, D-SEC1 to D-SEC7). K22's hard rules still apply.
-3. [`docs/development/kb-rag.md`](../../development/kb-rag.md) (the pack, the
+3. `docs/development/kb-rag.md` (removed with the KB packs, owner U-3) (the pack, the
    lifecycle) and [`docs/security/ORG_POLICY.md`](../../security/ORG_POLICY.md)
    (the policy keys this prompt extends).
 

@@ -16,7 +16,6 @@ import { EphemeralSession } from "../conversation/ephemeral-session.js";
 import { ConversationManager } from "../conversation/manager.js";
 import type { Session } from "../conversation/session.js";
 import { SessionStorage } from "../conversation/storage.js";
-import { KB_EXPLAIN_INSTRUCTION, type TurnDecision } from "../kb/decision.js";
 import { InMemoryStorage } from "../storage/memory.js";
 import type {
   AfterResponsePayload,
@@ -43,6 +42,7 @@ import { sanitizeReasoningItemsForModel } from "../utils/model-input-sanitizer.j
 import { estimateRequestTokens } from "../utils/request-size.js";
 import { shapeScreenshotItems } from "../utils/screenshot-shaping.js";
 import { holdsGroundedEvidence } from "./grounded-evidence.js";
+import { KB_EXPLAIN_INSTRUCTION, type TurnDecision } from "./turn-decision.js";
 
 const log = createLogger("AptyAgent");
 
@@ -688,15 +688,12 @@ export class AptyAgent {
     }
 
     let local: LocalAnswer | undefined;
-    // The SE sent it past the local answer: the model takes it, with no
-    // KB card (K27, F2).
+    // The SE sent it past the local answer: the model takes it (K27, F2).
     let decision: TurnDecision | undefined = chatOptions?.skipLocalResponder
       ? {
           route: "model",
           version: "unknown",
           versionSource: "unknown",
-          packs: [],
-          ...(chatOptions.followsKb ? { follows: chatOptions.followsKb } : {}),
         }
       : undefined;
     let turnInstruction = chatOptions?.turnInstruction;

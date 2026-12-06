@@ -213,7 +213,7 @@ async function runCase({ mode, askDapty = "set", retryWith }) {
   const checks = await card.evaluate((root) => {
     const clone = root.cloneNode(true);
     for (const el of clone.querySelectorAll(
-      '[data-testid="ask-dapty-guidance"], [data-testid="ask-dapty-row"], [data-testid="ask-dapty-retry"], [aria-label="KB cards that match"], [data-testid="kb-cards-unavailable"]',
+      '[data-testid="ask-dapty-guidance"], [data-testid="ask-dapty-row"], [data-testid="ask-dapty-retry"]',
     )) {
       el.remove();
     }
@@ -248,7 +248,9 @@ async function runCase({ mode, askDapty = "set", retryWith }) {
       .then((n) =>
         n ? card.getByTestId("ask-dapty-row").textContent() : undefined,
       ),
-    cardsUnavailable: await card.getByTestId("kb-cards-unavailable").count(),
+    kbCards:
+      (await card.getByTestId("kb-cards-unavailable").count()) +
+      (await card.getByRole("region", { name: "KB cards that match" }).count()),
     retryOffered: await card
       .getByRole("button", { name: "Retry Ask Dapty" })
       .count(),
@@ -392,10 +394,9 @@ describe("Ask Dapty beside a workflow case, against a fake ai-service", () => {
     }
   });
 
-  it("says the KB cards are unavailable where the gate is open and no pack is loaded (A-7)", () => {
-    assert.equal(runs.kb.cardsUnavailable, 0);
-    for (const run of [runs.giveUp, runs.error, runs.stall, runs.builtIn]) {
-      assert.equal(run.cardsUnavailable, 1, `${run.mode}: KB cards row`);
+  it("shows no KB cards and no pack hint in any mode: Ask Dapty is the only KB (owner U-3, was A-7)", () => {
+    for (const run of Object.values(runs)) {
+      assert.equal(run.kbCards, 0, `${run.mode}: KB cards`);
     }
   });
 

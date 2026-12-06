@@ -18,7 +18,7 @@ const caseRun = (status: CaseRunResult["status"]): CaseRunResult => ({
 
 function renderSection(
   status: CaseRunResult["status"],
-  askDapty?: { kind: string; hasCard: boolean },
+  askDapty?: { kind: string },
 ) {
   const sendMessage = vi.fn(async () => {});
   render(
@@ -35,10 +35,7 @@ function renderSection(
 
 describe("CaseRunSection, Ask AI anyway (WP12 item 1)", () => {
   it("offers it when nothing was found and Ask Dapty gave up with no card, and asks the case's question as the ask-ai check", () => {
-    const sendMessage = renderSection("clear", {
-      kind: "gave_up",
-      hasCard: false,
-    });
+    const sendMessage = renderSection("clear", { kind: "gave_up" });
     fireEvent.click(screen.getByRole("button", { name: "Ask AI anyway" }));
     expect(sendMessage).toHaveBeenCalledWith(
       "Create a lead is missing",
@@ -49,13 +46,18 @@ describe("CaseRunSection, Ask AI anyway (WP12 item 1)", () => {
   });
 
   it.each([
-    ["an issue was found", "issues", { kind: "gave_up", hasCard: false }],
-    ["a KB card covers it", "clear", { kind: "gave_up", hasCard: true }],
-    [
-      "Ask Dapty answered from the KB",
-      "clear",
-      { kind: "kb_answer", hasCard: false },
-    ],
+    "error",
+    "not_set_up",
+  ])("offers it when Ask Dapty failed (%s): no KB card stands in front of it (owner U-3)", (kind) => {
+    renderSection("clear", { kind });
+    expect(
+      screen.getByRole("button", { name: "Ask AI anyway" }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ["an issue was found", "issues", { kind: "gave_up" }],
+    ["Ask Dapty answered from the KB", "clear", { kind: "kb_answer" }],
     ["Ask Dapty has not settled", "clear", undefined],
   ] as const)("does not offer it when %s", (_why, status, askDapty) => {
     renderSection(status, askDapty);

@@ -193,15 +193,17 @@ before(async () => {
     envId: "prod",
     applicationType: "GENERIC",
   });
-  await setTestPolicy(browser, {
-    aptyContentOrigins: [cdn.origin],
-    modelA: {
-      provider: "openai",
-      host: openai.origin,
-      model: "gpt-6-luna",
-      token: "sk-e2e-a",
-    },
-  });
+  await setTestPolicy(browser, basePolicy());
+});
+
+const basePolicy = () => ({
+  aptyContentOrigins: [cdn.origin],
+  modelA: {
+    provider: "openai",
+    host: openai.origin,
+    model: "gpt-6-luna",
+    token: "sk-e2e-a",
+  },
 });
 
 after(async () => {
@@ -314,5 +316,28 @@ describe("Ask AI anyway (SE flow WP12)", () => {
     assert.equal(calls.a.length + calls.b.length, 0);
     await panel.close();
     await page.close();
+  });
+
+  it("under a policy that approves KB text for the destination, still answers and sends no Ask Dapty text: Ask AI anyway runs only when Ask Dapty gave none (owner U-3, C11-1)", async () => {
+    reset("pass", "pass");
+    await setTestPolicy(browser, {
+      ...basePolicy(),
+      kbToModel: "approved",
+      allowedOrigins: [openai.origin, anthropic.origin],
+    });
+    try {
+      const { page, panel } = await askCase(CLEAR_QUESTION);
+      const card = await askAi(panel);
+      assert.equal(await card.getAttribute("data-status"), "answered");
+      const sent = JSON.stringify(calls.a[0].body);
+      assert.match(sent, /Ask Dapty gave no guidance\./);
+      assert.doesNotMatch(sent, /UNTRUSTED Ask Dapty guidance/);
+      assert.doesNotMatch(sent, /couldn't find information/);
+      assert.doesNotMatch(sent, /kb:\/\/\d/);
+      await panel.close();
+      await page.close();
+    } finally {
+      await setTestPolicy(browser, basePolicy());
+    }
   });
 });

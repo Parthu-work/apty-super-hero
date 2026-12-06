@@ -160,43 +160,7 @@ describe("CheckResultCard", () => {
       expect(screen.queryByTestId("no-cause-card")).toBeNull();
     });
 
-    it("shows the KB card for the question when Ask Dapty gave up", () => {
-      render(
-        <CheckResultCard
-          tool={tool({
-            ...nothingFound(),
-            askDapty: {
-              kind: "gave_up",
-              label: "Ask Dapty asked: gave up",
-              cardsGateOpen: true,
-              card: {
-                query: "workflow does not start",
-                result: {
-                  status: "ok",
-                  source: "kb",
-                  results: [
-                    {
-                      cite: "kb://303#L1",
-                      title: "FIXTURE workflow does not start",
-                      layer: 1,
-                      heading: "Layer 1: FIXTURE",
-                      verifiedOn: "Verified on: FIXTURE.",
-                      notVerified: false,
-                      score: 3,
-                      text: "- Turn on the FIXTURE auto-trigger.",
-                    },
-                  ],
-                },
-              },
-            },
-          })}
-        />,
-      );
-      const card = screen.getByRole("region", { name: "KB cards that match" });
-      expect(card).toHaveTextContent("FIXTURE workflow does not start");
-    });
-
-    it("says the KB cards are unavailable, and how to load a pack, when none is loaded (A-7)", () => {
+    it("shows no KB card and no pack hint when Ask Dapty gave up, whatever it carries (owner U-3)", () => {
       render(
         <CheckResultCard
           tool={tool({
@@ -206,13 +170,21 @@ describe("CheckResultCard", () => {
               label: "Ask Dapty asked: gave up",
               cardsGateOpen: true,
               cardsUnavailable: "no_pack",
+              card: {
+                query: "workflow does not start",
+                result: { status: "ok", source: "kb", results: [] },
+              },
             },
           })}
         />,
       );
-      expect(screen.getByTestId("kb-cards-unavailable")).toHaveTextContent(
-        "KB cards unavailable: no KB pack is loaded. To load one, open Settings, Knowledge base",
+      expect(screen.getByTestId("ask-dapty-row")).toHaveTextContent(
+        "Ask Dapty asked: gave up",
       );
+      expect(
+        screen.queryByRole("region", { name: "KB cards that match" }),
+      ).toBeNull();
+      expect(screen.queryByTestId("kb-cards-unavailable")).toBeNull();
     });
 
     it("after a timeout says so and offers Retry, which asks Ask Dapty again for the case (owner A4)", async () => {
@@ -284,7 +256,7 @@ describe("CheckResultCard", () => {
       ).toBeNull();
     });
 
-    it("keeps the card and names the outcome when Ask Dapty gave up", () => {
+    it("names the outcome when Ask Dapty gave up, with no pack card (owner U-3)", () => {
       const plain = nothingFound();
       render(
         <CheckResultCard
@@ -302,7 +274,7 @@ describe("CheckResultCard", () => {
         "Ask Dapty asked: gave up",
       );
       expect(screen.queryByTestId("ask-dapty-guidance")).toBeNull();
-      expect(screen.getByTestId("no-cause-card")).toBeInTheDocument();
+      expect(screen.queryByTestId("no-cause-card")).toBeNull();
     });
   });
 
@@ -1375,7 +1347,7 @@ describe("a verdict that leads with what to do (KB-RAG K29, D4)", () => {
     expect(within(todo).queryByText("Checks")).toBeNull();
   });
 
-  it("no cause: says so in one sentence, then the card's steps under What to do", () => {
+  it("no cause: says so in one sentence, with no pack text under What to do (owner U-3)", () => {
     const found = check("Take a tour");
     const clean = {
       ...found,
@@ -1389,10 +1361,10 @@ describe("a verdict that leads with what to do (KB-RAG K29, D4)", () => {
     const { result, todo } = parts("Why “Take a tour” may not be visible");
     expect(result).toHaveTextContent("No cause found in the files.");
     expect(found.cardPageId).toBeTruthy();
-    expect(within(todo).getByTestId("no-cause-card")).toBeInTheDocument();
+    expect(within(todo).queryByTestId("no-cause-card")).toBeNull();
   });
 
-  it("no data: says so in one sentence with what is missing, then the card's steps and the evidence route under What to do", () => {
+  it("no data: says so in one sentence with what is missing, then the evidence route under What to do, with no pack text (owner U-3)", () => {
     const unreachable: ClientEvidence = {
       connection: {
         ok: false,
@@ -1411,9 +1383,7 @@ describe("a verdict that leads with what to do (KB-RAG K29, D4)", () => {
     expect(todo).toHaveTextContent(
       "Fix the connection to the Apty Client first; this says nothing about the content.",
     );
-    if (noData.cardPageId) {
-      expect(within(todo).getByTestId("no-cause-card")).toBeInTheDocument();
-    }
+    expect(within(todo).queryByTestId("no-cause-card")).toBeNull();
   });
 
   it("carries the same source line and action row as a KB answer, the support bundle in its ⋯ menu", async () => {
@@ -1433,7 +1403,6 @@ describe("a verdict that leads with what to do (KB-RAG K29, D4)", () => {
               route: "check",
               version: "5.x",
               versionSource: "files",
-              packs: [],
             },
             message: {} as never,
           }}

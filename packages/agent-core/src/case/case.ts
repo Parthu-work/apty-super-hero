@@ -5,8 +5,9 @@
  * browser runtime. A record holds ids, numbers, codes and the SE's own
  * Strict-redacted symptom: never KB card text, file bodies or screenshots.
  */
+
+import type { TurnDecision } from "../agent/turn-decision.js";
 import type { RulePrecision } from "../apty/coverage/registry.js";
-import type { TurnDecision } from "../kb/decision.js";
 
 export type CaseOutcome =
   | "open"
@@ -45,14 +46,6 @@ export interface CaseFinding {
   seMark?: "correct" | "wrong";
 }
 
-/** KB cards shown in the case: ids and layers, with the pack's version and sha256 prefix. */
-export interface CaseKbShown {
-  at: string;
-  cards: Array<{ pageId: string; layer?: number }>;
-  status: string;
-  packs: Array<{ version: string; sha256: string }>;
-}
-
 export interface CaseRecord {
   id: string;
   createdAt: string;
@@ -70,7 +63,6 @@ export interface CaseRecord {
   clientVersion?: string;
   checks: CaseCheck[];
   finding?: CaseFinding;
-  kbShown: CaseKbShown[];
   decisions: Array<TurnDecision & { at: string }>;
   outcome: CaseOutcome;
   /** WP13: the SE's mark on each issue, by rule. */
@@ -82,9 +74,9 @@ export interface CaseRecord {
   note?: string;
   /** K26 (C4): the last DOM Config run held while the case was open. */
   domConfig?: CaseDomConfig;
-  /** K27, R4: when the case got its first answer from a check or a KB card, and which. */
+  /** K27, R4: when the case got its first answer from a check. */
   firstVerdictAt?: string;
-  firstVerdictRoute?: "check" | "kb";
+  firstVerdictRoute?: "check";
 }
 
 /** A DOM Config run in a case: counts and the export's hash; the settings file only as the export holds it. */
@@ -122,9 +114,8 @@ export function newCaseId(now: Date, random: () => number = Math.random) {
 }
 
 /**
- * Whether a turn opens a case: it ran a check, showed a KB card, or the
- * message names a symptom. A plain how-to (D-KB1) or a casual message does
- * not.
+ * Whether a turn opens a case: it ran a check, or the message names a
+ * symptom. A plain how-to (D-KB1) or a casual message does not.
  */
 export function turnStartsCase(
   decision: TurnDecision | undefined,
@@ -132,8 +123,7 @@ export function turnStartsCase(
 ): boolean {
   if (!decision) return symptom;
   if (decision.route === "check") return true;
-  if (decision.route === "kb") return true;
-  if (decision.kb?.kind === "how_to") return false;
+  if (decision.howTo) return false;
   return symptom;
 }
 
@@ -149,7 +139,6 @@ export interface CaseTurn {
     environment?: string;
     clientVersion?: string;
   };
-  kb?: Omit<CaseKbShown, "at">;
 }
 
 /** The case after `turn`: never shortens what was recorded, and keeps the first symptom. */
@@ -161,7 +150,7 @@ export function withTurn(record: CaseRecord, turn: CaseTurn): CaseRecord {
   if (turn.decision) {
     next.decisions = [...record.decisions, { ...turn.decision, at: turn.at }];
     const route = turn.decision.route;
-    if (!next.firstVerdictAt && (route === "check" || route === "kb")) {
+    if (!next.firstVerdictAt && route === "check") {
       next.firstVerdictAt = turn.at;
       next.firstVerdictRoute = route;
     }
@@ -177,9 +166,6 @@ export function withTurn(record: CaseRecord, turn: CaseTurn): CaseRecord {
     if (mode) next.mode = mode;
     if (environment) next.environment = environment;
     if (clientVersion) next.clientVersion = clientVersion;
-  }
-  if (turn.kb && turn.kb.cards.length > 0) {
-    next.kbShown = [...record.kbShown, { ...turn.kb, at: turn.at }];
   }
   return next;
 }
@@ -198,7 +184,6 @@ export function newCase(
     conversationId,
     ...(tabHost ? { tabHost } : {}),
     checks: [],
-    kbShown: [],
     decisions: [],
     outcome: "open",
   };
@@ -413,18 +398,14 @@ export function hostAlias(
   return `customer-${name}`;
 }
 
-/** K27, R4: the pilot's measures for one Apty version, from the device's cases and feedback. */
+/** K27, R4: the pilot's measures for one Apty version, from the device's cases. */
 export interface PilotMeasures {
   version: "4.x" | "5.x" | "unknown";
   cases: number;
-  /** Cases a KB card answered first. */
-  kbAnswered: number;
   /** Cases a check answered first. */
   checkAnswered: number;
-  /** Cases with a turn the KB did not cover, or closed as not covered. */
+  /** Cases closed as not covered. */
   notCovered: number;
-  /** Wrong card reports. */
-  wrongCard: number;
   resolved: number;
   escalated: number;
   /** Median seconds from the case's first message to its first verdict; null with none. */
@@ -446,10 +427,7 @@ function median(values: number[]): number | null {
  * Counts by version and outcome, and the median time to a first verdict
  * (K27, R4). Ids and numbers only; nothing here is sent anywhere.
  */
-export function pilotMeasures(
-  records: readonly CaseRecord[],
-  wrongCards: readonly { aptyVersion?: string }[],
-): PilotMeasures[] {
+export function pilotMeasures(records: readonly CaseRecord[]): PilotMeasures[] {
   const versions = ["4.x", "5.x", "unknown"] as const;
   const versionOf = (v: string | undefined) =>
     v === "4.x" || v === "5.x" ? v : "unknown";
@@ -466,23 +444,15 @@ export function pilotMeasures(
       return {
         version,
         cases: cases.length,
-        kbAnswered: cases.filter((r) => r.firstVerdictRoute === "kb").length,
         checkAnswered: cases.filter((r) => r.firstVerdictRoute === "check")
           .length,
-        notCovered: cases.filter(
-          (r) =>
-            r.outcome === "not_covered" ||
-            r.decisions.some((d) => d.kb?.kind === "not_covered"),
-        ).length,
-        wrongCard: wrongCards.filter(
-          (w) => versionOf(w.aptyVersion) === version,
-        ).length,
+        notCovered: cases.filter((r) => r.outcome === "not_covered").length,
         resolved: cases.filter((r) => r.outcome === "resolved").length,
         escalated: cases.filter((r) => r.outcome === "escalated").length,
         medianSecondsToVerdict: median(seconds),
       };
     })
-    .filter((m) => m.cases > 0 || m.wrongCard > 0);
+    .filter((m) => m.cases > 0);
 }
 
 /** The measures as CSV: a header row and one row per version, numbers only. */
@@ -490,10 +460,8 @@ export function pilotMeasuresCsv(measures: readonly PilotMeasures[]): string {
   const header = [
     "Apty version",
     "cases",
-    "KB card answered",
     "check answered",
     "not covered",
-    "wrong card",
     "resolved",
     "escalated",
     "median seconds to first verdict",
@@ -502,10 +470,8 @@ export function pilotMeasuresCsv(measures: readonly PilotMeasures[]): string {
     [
       m.version,
       m.cases,
-      m.kbAnswered,
       m.checkAnswered,
       m.notCovered,
-      m.wrongCard,
       m.resolved,
       m.escalated,
       m.medianSecondsToVerdict ?? "",

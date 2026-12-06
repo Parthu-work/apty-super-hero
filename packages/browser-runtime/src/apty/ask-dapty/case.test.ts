@@ -23,7 +23,6 @@ describe("runCaseAskDapty", () => {
     expect(await result).toEqual({
       kind: "gave_up",
       label: "Ask Dapty asked: gave up",
-      cardsGateOpen: true,
     });
     expect(ask).toHaveBeenCalledWith("5.x", "Apty 5.x: workflow not starting");
     expect(rows.map((r) => [r.label, r.pending ?? false])).toEqual([

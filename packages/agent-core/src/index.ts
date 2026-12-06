@@ -2,6 +2,14 @@
 export { aisdk } from "@openai/agents-extensions/ai-sdk";
 // Agent
 export { AptyAgent } from "./agent/index.js";
+export {
+  KB_EXPLAIN_INSTRUCTION,
+  KB_NO_CARD_INSTRUCTION,
+  type TabVersion,
+  type TabVersionSource,
+  type TurnDecision,
+  type TurnRoute,
+} from "./agent/turn-decision.js";
 export * from "./answer/index.js";
 export {
   CASE_CONTENT_NOT_KEPT,
@@ -64,6 +72,11 @@ export {
   constantScreenToken,
   containersScorePasses,
 } from "./apty/elements/container-score.js";
+export {
+  type NamedFileKind,
+  type NamedFileVersion,
+  namedFileVersion,
+} from "./apty/file-version.js";
 export { type AptyIdKind, idShapeIssue } from "./apty/ids.js";
 export {
   LOCAL_ONLY_KEYS,
@@ -139,7 +152,6 @@ export {
   type CaseDomConfig,
   type CaseFinding,
   type CaseIssueMark,
-  type CaseKbShown,
   type CaseOutcome,
   type CaseRecord,
   type CaseTurn,
@@ -196,7 +208,6 @@ export {
 export {
   type EffectiveSettings,
   effectiveSettings,
-  isDemoKbPack,
   isUserCustomModel,
   type RedactionFloor,
   type RedactionFloorReason,
@@ -247,28 +258,17 @@ export {
   ASK_DAPTY_APPLICATION_TYPES,
   type AskDaptyApplicationType,
   type AskDaptyPolicy,
-  AUDIT_RETENTION_RANGE,
   askDaptyPolicy,
-  auditRetentionDays,
   BUILT_IN_ASK_DAPTY,
   caseRetentionDays,
   customModelsAllowed,
   domConfigRetentionDays,
   hasAllowList,
   isLoopbackHost,
-  KB_PACK_CHECK_HOURS,
-  KB_PACK_SOURCE_VERSIONS,
-  type KbPackSourceVersion,
   type KbToModel,
-  kbPackCheckHours,
-  kbPackManaged,
-  kbPackSources,
-  kbToMcpAllowed,
-  MAX_PACK_AGE_RANGE,
   mcpBridgeAllowed,
   ORG_POLICY_DEFAULTS,
   type OrgPolicy,
-  type OrgPolicyParseOptions,
   type OrgPolicyPreset,
   type OrgPolicyState,
   orgPolicyStateOf,
@@ -298,141 +298,8 @@ export { ConversationManager } from "./conversation/manager.js";
 export { Session } from "./conversation/session.js";
 export { SessionStorage } from "./conversation/storage.js";
 export { isSummaryItem } from "./conversation/summary-item.js";
-export {
-  type DecisionPack,
-  KB_EXPLAIN_INSTRUCTION,
-  KB_NO_CARD_INSTRUCTION,
-  type KbDecision,
-  type KbDeliveryFailure,
-  type KbFollowUp,
-  kbUnknownSettingInstruction,
-  packIdOf,
-  type TabVersion,
-  type TabVersionSource,
-  type TurnDecision,
-  type TurnRoute,
-} from "./kb/decision.js";
-export {
-  KB_SOURCE,
-  type KbCardRef,
-  type KbSourceTag,
-  kbCardIds,
-  kbCardsIn,
-  kbSourceTag,
-  kbTagOf,
-  kbWithheldForMcp,
-  kbWithheldText,
-  withholdKbText,
-} from "./kb/egress.js";
-export {
-  type NamedFileKind,
-  type NamedFileVersion,
-  namedFileVersion,
-} from "./kb/file-version.js";
-export { createKbIndexSet } from "./kb/index-set.js";
-export {
-  type KbCardTitle,
-  proposeSynonyms,
-  type SynonymProposal,
-  type SynonymSource,
-  searchCardTitles,
-} from "./kb/learning.js";
-// KB packs and search
-export {
-  canonicalJson,
-  describeKbPack,
-  KB_APTY_VERSIONS,
-  KB_CLASSIFIER_REVISION,
-  KB_LAYERS,
-  KB_PACK_KIND,
-  KB_PACK_LIMITS,
-  KB_PACK_SCHEMA_VERSION,
-  KB_PACK_STALE_DAYS,
-  type KbAptyVersion,
-  type KbCard,
-  type KbChunk,
-  type KbImportResult,
-  type KbLayer,
-  type KbPack,
-  type KbPackErrorCode,
-  type KbPackInfo,
-  type KbPackParseResult,
-  type KbPackState,
-  type KbReplaceStop,
-  kbCardLocation,
-  kbCardUrl,
-  kbPackAgeDays,
-  kbPackNeedsRebuild,
-  parseKbPack,
-  type Sha256Hex,
-} from "./kb/pack.js";
-export {
-  base64ToBytes,
-  isInvalidSite,
-  KB_PACK_EXPIRING_DAYS,
-  KB_SIGNATURE_ALG,
-  KB_SIGNATURE_CONTEXT,
-  type KbPackSignature,
-  type KbPackUnusableReason,
-  type KbPackUsability,
-  type KbPackValidity,
-  type KbPackValidityState,
-  type KbSignatureCrypto,
-  type KbSignedFields,
-  type KbTrustResult,
-  kbKeyIdOf,
-  kbPackUsability,
-  kbPackValidity,
-  kbSignedMessage,
-  type TrustedPackKey,
-  verifyKbPackSignature,
-} from "./kb/pack-signature.js";
-export {
-  isKbSyncSuccess,
-  type KbPackSync,
-  type KbSyncOutcome,
-  type KbSyncReason,
-  type KbSyncRecord,
-  type KbSyncResult,
-  type KbSyncSendRow,
-  kbSyncBackoffMs,
-} from "./kb/pack-sync.js";
-export {
-  createKbIndex,
-  hasLayerHint,
-  KB_COVERAGE_DEFAULTS,
-  type KbCoverageSettings,
-  type KbIndex,
-  type KbIndexInfo,
-  type KbNotCoveredReason,
-  type KbRoutingChoices,
-  type KbSearchHit,
-  type KbSearchOptions,
-  type KbSearchResult,
-  layerHint,
-} from "./kb/search.js";
-export {
-  type KbSelfCheckReport,
-  type KbSelfCheckSummary,
-  kbSelfCheck,
-  kbSelfCheckSummary,
-} from "./kb/self-check.js";
-export { stem } from "./kb/stem.js";
-export { KB_SYNONYM_GROUPS } from "./kb/synonyms.js";
-export {
-  analyze as kbTerms,
-  CONTEXT_WORDS,
-  containsPhrase as kbContainsPhrase,
-  NOT_A_SETTING,
-  namedPhrases,
-} from "./kb/text.js";
-export {
-  BUILT_IN_PACK_KEYS,
-  DEMO_PACK_KEY,
-  KB_OWNER_PACK_KEYS,
-  type KbTrustPolicy,
-  kbTrustPolicyOf,
-} from "./kb/trusted-keys.js";
+// Links to Apty's KB cards (check rules name them by page id)
+export { type KbAptyVersion, kbCardUrl } from "./kb/card-url.js";
 // Generic Storage
 export type {
   BaseKeyValueStorage,
@@ -440,6 +307,13 @@ export type {
   WatchCallback,
 } from "./storage/index.js";
 export { InMemoryStorage } from "./storage/memory.js";
+export { stem } from "./text/stem.js";
+export {
+  analyze as kbTerms,
+  containsPhrase as kbContainsPhrase,
+  NOT_A_SETTING,
+  namedPhrases,
+} from "./text/terms.js";
 // Tools
 export { calculatorTool } from "./tools/calculator.js";
 export { httpFetchTool } from "./tools/http-fetch.js";
@@ -503,6 +377,7 @@ export {
   CancellationError,
   CancellationToken,
 } from "./utils/cancellation-token.js";
+export { canonicalJson } from "./utils/canonical-json.js";
 export type { ClassifiedLlmError } from "./utils/errors.js";
 // Utils
 export {

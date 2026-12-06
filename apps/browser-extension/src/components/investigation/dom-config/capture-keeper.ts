@@ -13,8 +13,8 @@ import { loadOrgPolicy } from "@apty/browser-runtime/runtime/org-policy";
 import { DOM_CONFIG_DB } from "@apty/browser-runtime/storage/database-names";
 import {
   indexedDbRecords,
-  type KbRecords,
-} from "@apty/browser-runtime/storage/kb-store";
+  type KeyValueRecords,
+} from "@apty/browser-runtime/storage/indexed-db-records";
 import type {
   CompletedCapture,
   CoverageMarks,
@@ -53,7 +53,7 @@ export function createCaptureKeeper({
   now = () => new Date(),
   policy = loadOrgPolicy,
 }: {
-  records: KbRecords;
+  records: KeyValueRecords;
   now?: () => Date;
   policy?: () => Promise<OrgPolicyState>;
 }): CaptureKeeper {

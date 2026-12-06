@@ -66,18 +66,17 @@ const OFFER_AFTER: ReadonlySet<string> = new Set([
 
 /**
  * WP12 item 1: offered only when the case found nothing (clear, or no
- * data), Ask Dapty gave up, errored or is not set up, and no KB card covers
- * the question. It is then the only question put to the SE.
+ * data) and Ask Dapty gave up, errored or is not set up (owner U-3: no KB
+ * card fallback stands in front of it). It is then the only question put
+ * to the SE.
  */
 export function offersAskAi(input: {
   status: CaseStatus;
   askDaptyKind?: string;
-  hasCard: boolean;
 }): boolean {
   return (
     (input.status === "clear" || input.status === "no_data") &&
     // Not before Ask Dapty has answered (C7: it arrives after the result).
-    OFFER_AFTER.has(input.askDaptyKind ?? "") &&
-    !input.hasCard
+    OFFER_AFTER.has(input.askDaptyKind ?? "")
   );
 }

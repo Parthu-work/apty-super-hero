@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { cardLayerOf } from "./card-layers";
 import { CARD_4X, KNOWN_4X_CARD_IDS, NOT_A_4X_CARD } from "./cards-4x";
 import { diagnoseContentNotVisible } from "./content-not-visible";
 import { diagnoseContentNotVisible4x } from "./content-not-visible-4x";
@@ -128,20 +127,6 @@ describe("F3: every 4.x cause cites a 4.x card", () => {
           CARD_4X[cause.ruleId as keyof typeof CARD_4X],
         );
       }
-    }
-  });
-
-  it("reads layer 3 of a mirror card and layer 1 of a settings card", () => {
-    const mirrors = new Set([
-      "1509786000",
-      "1509786022",
-      "1509753805",
-      "1509622325",
-    ]);
-    for (const [ruleId, pageId] of Object.entries(CARD_4X)) {
-      expect(cardLayerOf(ruleId as keyof typeof CARD_4X), ruleId).toBe(
-        mirrors.has(pageId) ? 3 : 1,
-      );
     }
   });
 });

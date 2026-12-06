@@ -76,19 +76,19 @@ describe("org policy reader", () => {
     await loadOrgPolicy();
     const seen = vi.fn();
     watchOrgPolicy(seen);
-    managedGet.mockResolvedValue({ kbToMcp: true });
+    managedGet.mockResolvedValue({ kbToModel: "approved" });
     for (const listener of changeListeners) listener({}, "local");
     expect(seen).not.toHaveBeenCalled();
     for (const listener of changeListeners) listener({}, "managed");
     await vi.waitFor(() =>
       expect(seen).toHaveBeenCalledWith({
         kind: "active",
-        policy: { kbToMcp: true },
+        policy: { kbToModel: "approved" },
       }),
     );
     expect(currentOrgPolicy()).toEqual({
       kind: "active",
-      policy: { kbToMcp: true },
+      policy: { kbToModel: "approved" },
     });
   });
 

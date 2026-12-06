@@ -68,18 +68,6 @@ function CaseDetails({
                 .join(" · ")
             : none}
         </dd>
-        <dt className="text-muted-foreground">{t("cases.details.kbShown")}</dt>
-        <dd>
-          {record.kbShown.length
-            ? record.kbShown
-                .flatMap((shown) =>
-                  shown.cards.map((c) =>
-                    c.layer ? `${c.pageId}#L${c.layer}` : c.pageId,
-                  ),
-                )
-                .join(", ")
-            : none}
-        </dd>
         <dt className="text-muted-foreground">
           {t("cases.details.decisions")}
         </dt>

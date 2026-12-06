@@ -74,35 +74,33 @@ Load the built extension by selecting the build output directory in `chrome://ex
 ## Reload after a rebuild
 
 After every `pnpm build`, open `chrome://extensions` and click the reload
-icon on the Apty Agent's card; reopen the side panel. A loaded KB pack and
-your settings survive the reload.
+icon on the Apty Agent's card; reopen the side panel. Your settings survive
+the reload.
 
 ## Knowledge base
 
-The KB packs (KB-RAG, [`docs/development/kb-rag.md`](../../docs/development/kb-rag.md))
-live in the extension origin's IndexedDB database `apty-kb-db`, object
-store `records`: `pack:<version>` holds a pack's cards and chunks and
-`meta:<version>` what Options shows about it, for each of `4.x`, `5.x` and
-`common`. Nothing of a pack is in `chrome.storage`.
+Ask Dapty, Apty's built-in KB, is the only KB (owner U-3, 2026-12-05); see
+[`docs/development/ask-dapty.md`](../../docs/development/ask-dapty.md). The
+extension keeps no KB packs or card text.
 
-To inspect or clear it: open Options (or the side panel), open DevTools
-(right-click → Inspect), **Application** → **IndexedDB** → `apty-kb-db` →
-`records`. Remove a pack from Options → Settings → General → Knowledge base
-rather than deleting records by hand; the store keeps each pack and its
-meta record together.
+Where the KB shows in the side panel:
 
-Where the KB shows:
+- Ask Dapty's answer, as guidance, in a case's result.
+- Under each cause of a check's verdict card, a "KB card <id>" link to the
+  card's Confluence page, and **Open in Confluence** in the result card's
+  ⋯ menu. Only the link: no card text.
+- **Ask AI anyway** when Ask Dapty gave up, errored or is not set up and
+  the checks found nothing; there is then no Ask Dapty answer to send. The
+  policy key `kbToModel` (Preflight row "Ask Dapty text to AI") would allow
+  Ask Dapty's text to an approved destination, but no current path sends
+  it.
+- A 4.x verdict with no files offers **Capture and reload** and the steps
+  to save a HAR from the 4.x Client's service worker.
 
-- **Options → Settings → General → Knowledge base**: Import pack… (the file
-  names its version), one row per loaded pack with Replace and Remove, and
-  the age warning. **Connection → Preflight** has a row per version.
-- **Side panel**: the KB matches card for a message no check pack claims
-  (no AI key needed), "From the KB card" under each cause of a check's
-  verdict card, "Apty version: 4.x / 5.x / Not sure" on both, the model's
-  `search_kb` calls with citations that link to each card, and the
-  grounding note under an answer that names a setting the cited cards do
-  not hold. A 4.x verdict with no files offers **Capture and reload** and
-  the steps to save a HAR from the 4.x Client's service worker.
+At background start-up the extension deletes what the removed KB packs
+left behind: the IndexedDB databases `apty-kb-db` and `apty-kb-egress-db`,
+the `kb-pack-sync` alarm and the `apty_kb_packs_changed` storage key
+(`src/entrypoints/background/removed-kb-packs.ts`).
 
 ## Project structure
 

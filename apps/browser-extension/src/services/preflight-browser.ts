@@ -1,3 +1,4 @@
+import { destinationOf, kbEgressAllowed } from "@apty/agent-core";
 import { getAptyIntegrationConfig } from "@apty/browser-runtime";
 import {
   getFrameTree,
@@ -5,7 +6,6 @@ import {
 } from "@apty/browser-runtime/apty/frame-tree";
 import { ConfiguredServiceWorkerDiagnosticsProvider } from "@apty/browser-runtime/apty/service-worker-diagnostics";
 import { loadSettings } from "@apty/browser-runtime/runtime/effective-settings";
-import { decideKbEgress } from "@apty/browser-runtime/runtime/kb-egress";
 import { loadOrgPolicy } from "@apty/browser-runtime/runtime/org-policy";
 import {
   CONSOLE_BRIDGE_SCRIPT_ID,
@@ -13,8 +13,6 @@ import {
 } from "@apty/browser-runtime/runtime/page-hooks-registration";
 import { isInstalledAndEnabled } from "./apty-client-check";
 import { testConnection } from "./connection-check";
-import { kbPackStore } from "./kb-pack";
-import { kbSyncRecords } from "./kb-pack-sync";
 import type { FrameAnswer, PreflightDeps } from "./preflight";
 
 const client = (extensionId: string) =>
@@ -110,8 +108,13 @@ export const browserPreflightDeps: PreflightDeps = {
       return "unknown";
     }
   },
-  knowledgeBase: () => kbPackStore().info(),
-  kbSyncRecords,
   orgPolicy: loadOrgPolicy,
-  kbEgress: () => decideKbEgress("chat"),
+  kbEgress: async () => {
+    const [policy, settings] = await Promise.all([
+      loadOrgPolicy(),
+      loadSettings(),
+    ]);
+    const destination = destinationOf(settings);
+    return { decision: kbEgressAllowed(policy, destination), destination };
+  },
 };

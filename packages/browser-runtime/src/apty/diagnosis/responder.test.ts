@@ -533,99 +533,24 @@ describe("run_diagnosis", () => {
   });
 });
 
-describe("the KB matches answer (KB-RAG K6)", () => {
-  const matches = {
-    status: "ok" as const,
-    results: [
-      {
-        cite: "kb://202#L1",
-        title: "FIXTURE tooltip opens twice",
-        layer: 1 as const,
-        heading: "Layer 1: FIXTURE",
-        verifiedOn: "Verified on: FIXTURE.",
-        notVerified: false,
-        score: 3.2,
-        text: "- In Studio, clear the FIXTURE Double Trigger setting.",
-      },
-    ],
-  };
-
-  const answer = {
-    kind: "answer" as const,
-    result: {
-      ...matches,
-      source: "kb" as const,
-      cards: [{ pageId: "202", layer: 1 as const }],
-    },
-    packs: [{ version: "5.x", sha256: "0123456789ab" }],
-  };
-  const noMatch = {
-    kind: "not_covered" as const,
-    reason: "low_coverage" as const,
-    coverage: 0.42,
-    min: 0.5,
-    topPageId: "202",
-    version: "unknown" as const,
-    packs: [{ version: "5.x", sha256: "0123456789ab" }],
-  };
-
-  it("answers a symptom no check pack claims from the KB pack, as a search_kb call", async () => {
-    const kbMatchesOf = vi.fn(async () => answer);
-    const respond = createDiagnosisResponder({ kbMatchesOf });
-    const answered = await respond("the tooltip opens twice on the page", {});
-    expect(kbMatchesOf).toHaveBeenCalledWith(
+describe("the model route, with no KB pack (owner U-3)", () => {
+  it("leaves a symptom no check pack claims to the model, with the tab's version and no KB search", async () => {
+    const answered = await createDiagnosisResponder({})(
       "the tooltip opens twice on the page",
-      { modelAvailable: false, version: "unknown" },
+      {},
     );
-    expect(answered).toMatchObject({
-      toolName: "search_kb",
-      params: { query: "the tooltip opens twice on the page", topK: 3 },
-      result: answer.result,
+    expect(answered).toEqual({
       decision: {
-        route: "kb",
+        route: "model",
         version: "unknown",
         versionSource: "unknown",
-        packs: [{ version: "5.x", sha256: "0123456789ab" }],
-        kb: { kind: "answer", status: "ok", pageIds: ["202"] },
       },
     });
-    expect(
-      JSON.parse((answered as { transcript?: string })?.transcript ?? "{}"),
-    ).toEqual(answer.result);
   });
 
-  it("offers the check a top card belongs to beside the cards, never in what the model reads (K27, E5)", async () => {
-    const checkCard = {
-      kind: "answer" as const,
-      result: {
-        ...answer.result,
-        results: [{ ...matches.results[0], cite: "kb://1496842241#L1" }],
-        cards: [{ pageId: "1496842241", layer: 1 as const }],
-      },
-      packs: answer.packs,
-    };
-    const respond = createDiagnosisResponder({
-      kbMatchesOf: async () => checkCard,
-    });
-    const answered = await respond("the tour vanished from the list", {});
-    expect((answered as { result?: unknown })?.result).toMatchObject({
-      runCheck: { packId: "content-not-visible", kind: "workflow" },
-    });
-    expect((answered as { transcript?: string })?.transcript).not.toContain(
-      "runCheck",
-    );
-    const other = await createDiagnosisResponder({
-      kbMatchesOf: async () => answer,
-    })("the tooltip opens twice on the page", {});
-    expect((other as { result?: object })?.result).not.toHaveProperty(
-      "runCheck",
-    );
-  });
-
-  it("runs the check the SE asked for from a card, on words the router would leave to the KB (K27, E5)", async () => {
+  it("runs the check the SE asked for, on words the router would leave to the model (K27, E5)", async () => {
     serveCapture();
-    const kbMatchesOf = vi.fn(async () => answer);
-    const respond = createDiagnosisResponder({ kbMatchesOf });
+    const respond = createDiagnosisResponder({});
     const answered = await respond(
       "the 'Take a tour' workflow vanished after Friday",
       { runCheck: { packId: "content-not-visible", kind: "workflow" } },
@@ -635,19 +560,16 @@ describe("the KB matches answer (KB-RAG K6)", () => {
       params: { kind: "workflow", name: "Take a tour" },
       decision: { route: "check", checkPackId: "content-not-visible" },
     });
-    // Owner decision (WP11): a workflow case with Ask Dapty not set up looks
-    // up the card for the question, beside the check, never instead of it.
-    expect(kbMatchesOf).toHaveBeenCalledTimes(1);
     const unknown = await respond("the tour vanished", {
       runCheck: { packId: "dapty-conversation" },
     });
-    expect(unknown).toMatchObject({ toolName: "search_kb" });
+    expect(unknown).toMatchObject({ decision: { route: "model" } });
+    expect(unknown).not.toHaveProperty("toolName");
   });
 
-  it("never answers in place of a check pack", async () => {
+  it("answers a check pack's symptom with the check, and no KB card beside it", async () => {
     serveCapture();
-    const kbMatchesOf = vi.fn(async () => answer);
-    const respond = createDiagnosisResponder({ kbMatchesOf });
+    const respond = createDiagnosisResponder({});
     const answered = await respond(
       "My workflow 'Take a tour' is not visible in the widget",
       {},
@@ -656,149 +578,46 @@ describe("the KB matches answer (KB-RAG K6)", () => {
       toolName: RUN_DIAGNOSIS,
       decision: { route: "check", checkPackId: "content-not-visible" },
     });
-    // Owner decision (WP11): the workflow case shows the card beside the
-    // check's result; it is never the answer and never in the transcript.
-    const settled = answered as {
-      result: DiagnosisResult;
-      transcript: string;
-    };
-    expect(settled.result.askDapty?.card?.result).toEqual(answer.result);
-    expect(settled.transcript).not.toContain("FIXTURE");
-
-    kbMatchesOf.mockClear();
-    const widget = await respond("the widget is not visible", {});
-    expect(widget).toMatchObject({ toolName: RUN_DIAGNOSIS });
-    expect(kbMatchesOf).not.toHaveBeenCalled();
-  });
-
-  it("tells the KB search whether a model can take what the cards cannot match", async () => {
-    const kbMatchesOf = vi.fn(async () => noMatch);
-    const respond = createDiagnosisResponder({
-      kbMatchesOf,
-      modelAvailable: () => true,
-    });
-    await respond("小部件没有显示", {});
-    expect(kbMatchesOf).toHaveBeenCalledWith("小部件没有显示", {
-      modelAvailable: true,
-      version: "unknown",
+    const settled = answered as { result: DiagnosisResult };
+    expect(settled.result.askDapty ?? {}).not.toHaveProperty("card");
+    expect(await respond("the widget is not visible", {})).toMatchObject({
+      toolName: RUN_DIAGNOSIS,
     });
   });
 
-  it("searches the KB for the version a check's files showed on this site (K12)", async () => {
+  it("takes the version a check's files showed on this site (K12)", async () => {
     forgetKbVersions();
     const pageUrlOf = async () => "https://crm.example.com/leads/42";
-    const kbMatchesOf = vi.fn(async () => noMatch);
-    const respond = createDiagnosisResponder({ pageUrlOf, kbMatchesOf });
-    await respond("the tooltip opens twice", {});
-    expect(kbMatchesOf).toHaveBeenLastCalledWith("the tooltip opens twice", {
-      modelAvailable: false,
-      version: "unknown",
-    });
+    const respond = createDiagnosisResponder({ pageUrlOf });
+    expect(
+      (await respond("the tooltip opens twice", {}))?.decision,
+    ).toMatchObject({ route: "model", version: "unknown" });
     await respond("the widget is not showing", {});
     expect(kbVersionForHost("crm.example.com")).toBe("5.x");
-    await respond("the tooltip opens twice", {});
-    expect(kbMatchesOf).toHaveBeenLastCalledWith("the tooltip opens twice", {
-      modelAvailable: false,
-      version: "5.x",
-    });
+    expect(
+      (await respond("the tooltip opens twice", {}))?.decision,
+    ).toMatchObject({ route: "model", version: "5.x", versionSource: "files" });
   });
 
   it("takes the version a named content file says when the site's is unknown, below every other source (KB-RAG K29, B3)", async () => {
     forgetKbVersions();
     const pageUrlOf = async () => "https://acc.tenant.example/home";
-    const kbMatchesOf = vi.fn(async () => noMatch);
-    const respond = createDiagnosisResponder({ pageUrlOf, kbMatchesOf });
+    const respond = createDiagnosisResponder({ pageUrlOf });
 
     const answer = await respond("what does flow.json mean", {});
 
-    expect(kbMatchesOf).toHaveBeenLastCalledWith("what does flow.json mean", {
-      modelAvailable: false,
-      version: "4.x",
-    });
     expect(answer?.decision).toMatchObject({
       version: "4.x",
       versionSource: "question",
     });
     rememberKbVersion("acc.tenant.example", "5.x", "user");
-    await respond("what does flow.json mean", {});
-    expect(kbMatchesOf).toHaveBeenLastCalledWith("what does flow.json mean", {
-      modelAvailable: false,
-      version: "5.x",
-    });
+    expect(
+      (await respond("what does flow.json mean", {}))?.decision,
+    ).toMatchObject({ version: "5.x", versionSource: "user" });
   });
 
-  it("leaves the message to the model when the KB has nothing above its threshold, with the reason", async () => {
-    const respond = createDiagnosisResponder({
-      kbMatchesOf: async () => noMatch,
-    });
-    expect(await respond("the tooltip opens twice", {})).toEqual({
-      decision: {
-        route: "model",
-        version: "unknown",
-        versionSource: "unknown",
-        packs: [{ version: "5.x", sha256: "0123456789ab" }],
-        kb: {
-          kind: "not_covered",
-          reason: "low_coverage",
-          coverage: 0.42,
-          min: 0.5,
-          topPageId: "202",
-          version: "unknown",
-        },
-      },
-      modelInstruction: KB_NO_CARD_INSTRUCTION,
-    });
-  });
-
-  it("answers a setting no card has from the KB, with no model call (K27, F2)", async () => {
-    const unknownSetting = {
-      kind: "unknown_setting" as const,
-      result: {
-        status: "not_covered" as const,
-        source: "kb" as const,
-        cards: [],
-        reason: "unknown_setting" as const,
-        missingPhrases: ["FIXTURE Glow Pulse Switch"],
-        closest: [
-          {
-            cite: "kb://202",
-            title: "FIXTURE tooltip opens twice",
-            site: "fixture.atlassian.net",
-            space: "FX",
-            aptyVersion: "5.x" as const,
-          },
-        ],
-        results: [],
-      },
-      coverage: 0.6,
-      min: 0.5,
-      topPageId: "202",
-      version: "unknown" as const,
-      packs: [{ version: "5.x", sha256: "0123456789ab" }],
-    };
-    const respond = createDiagnosisResponder({
-      kbMatchesOf: async () => unknownSetting,
-      modelAvailable: () => true,
-    });
-    const answered = await respond(
-      "where is the FIXTURE Glow Pulse Switch",
-      {},
-    );
-    expect(answered).toMatchObject({
-      toolName: "search_kb",
-      result: unknownSetting.result,
-      decision: {
-        route: "kb",
-        kb: { kind: "not_covered", reason: "unknown_setting" },
-      },
-    });
-  });
-
-  it("tells the model not to describe Apty settings on a product question the KB could not search, and only then (K27, F2)", async () => {
-    const noPack = { kind: "no_pack" as const, version: "unknown" as const };
-    const respond = createDiagnosisResponder({
-      kbMatchesOf: async () => noPack,
-    });
+  it("tells the model not to describe Apty settings on a product question, and only then (K27, F2)", async () => {
+    const respond = createDiagnosisResponder({});
     expect(
       await respond("how much does an Apty licence cost", {}),
     ).toMatchObject({ modelInstruction: KB_NO_CARD_INSTRUCTION });
@@ -810,20 +629,13 @@ describe("the KB matches answer (KB-RAG K6)", () => {
     ).not.toHaveProperty("modelInstruction");
   });
 
-  it("names the version's source: a check's files, then the user's choice", async () => {
+  it("names the version's source: a check's files, then the user's choice, and marks a how-to", async () => {
     forgetKbVersions();
     const pageUrlOf = async () => "https://crm.example.com/leads/42";
-    const respond = createDiagnosisResponder({
-      pageUrlOf,
-      kbMatchesOf: async () => ({ kind: "how_to" }),
-    });
+    const respond = createDiagnosisResponder({ pageUrlOf });
     rememberKbVersion("crm.example.com", "4.x", "user");
     expect(await respond("how do I set X", {})).toMatchObject({
-      decision: {
-        version: "4.x",
-        versionSource: "user",
-        kb: { kind: "how_to" },
-      },
+      decision: { version: "4.x", versionSource: "user", howTo: true },
     });
     rememberKbVersion("crm.example.com", "5.x", "evidence");
     expect(await respond("how do I set X", {})).toMatchObject({
@@ -833,48 +645,17 @@ describe("the KB matches answer (KB-RAG K6)", () => {
 });
 
 describe("the version from the Client's files (KB-RAG K27, F7)", () => {
-  it("a Client reporting flow.json sets 4.x before the KB search, with no check run", async () => {
+  it("a Client reporting flow.json sets 4.x for the model turn, with no check run", async () => {
     forgetKbVersions();
-    const kbMatchesOf = vi.fn(async () => ({
-      kind: "no_pack" as const,
-      version: "4.x" as const,
-    }));
     const respond = createDiagnosisResponder({
       pageUrlOf: async () => "https://ln.customer.example/app",
       observedNamesOf: async () => ["app.json", "flow.json"],
-      kbMatchesOf,
     });
     const answered = await respond("the tooltip opens twice", {});
-    expect(kbMatchesOf).toHaveBeenCalledWith("the tooltip opens twice", {
-      modelAvailable: false,
-      version: "4.x",
-    });
     expect(answered?.decision).toMatchObject({
+      route: "model",
       version: "4.x",
       versionSource: "files",
-    });
-  });
-});
-
-describe("a check's record names the loaded packs (KB-RAG K27, F8)", () => {
-  it("lists the packs in use, not none", async () => {
-    serveCapture();
-    const respond = createDiagnosisResponder({
-      loadedPacksOf: async () => [
-        { version: "4.x", sha256: "0123456789ab" },
-        { version: "5.x", sha256: "fedcba987654" },
-      ],
-    });
-    const answered = await respond(
-      "My workflow 'Take a tour' is not visible in the widget",
-      {},
-    );
-    expect(answered?.decision).toMatchObject({
-      route: "check",
-      packs: [
-        { version: "4.x", sha256: "0123456789ab" },
-        { version: "5.x", sha256: "fedcba987654" },
-      ],
     });
   });
 });
@@ -919,12 +700,9 @@ describe("lookups from the content files (KB-RAG K27, E4)", () => {
   it.each([
     "4.x",
     "5.x",
-  ] as const)("%s: answers the General Ledger question in a table, with no KB search and no model", async (version) => {
-    const kbMatchesOf = vi.fn();
+  ] as const)("%s: answers the General Ledger question in a table, with no model", async (version) => {
     const respond = createDiagnosisResponder({
-      kbMatchesOf,
       filesOf: async () => evidence(version),
-      modelAvailable: () => true,
     });
     const answered = await respond(
       "check if Alpha Ledger Page workflow is present in all-users segment",
@@ -940,13 +718,11 @@ describe("lookups from the content files (KB-RAG K27, E4)", () => {
       },
       decision: { route: "file_fetch" },
     });
-    expect(kbMatchesOf).not.toHaveBeenCalled();
   });
   it.each([
     "4.x",
     "5.x",
-  ] as const)('%s: a workflow named with no "workflow" and a negative takes S-LAUNCH and S-AUTO, not the KB cards (A-1)', async (version) => {
-    const kbMatchesOf = vi.fn();
+  ] as const)('%s: a workflow named with no "workflow" and a negative takes S-LAUNCH and S-AUTO, not the model (A-1)', async (version) => {
     const filesOf = vi.fn(async () => evidence(version));
     const intakeOf = vi.fn(
       async (_context: unknown, request: { symptoms: readonly string[] }) =>
@@ -962,10 +738,8 @@ describe("lookups from the content files (KB-RAG K27, E4)", () => {
         }) as Intake,
     );
     const respond = createDiagnosisResponder({
-      kbMatchesOf,
       filesOf,
       intakeOf,
-      modelAvailable: () => true,
     });
     const answered = await respond(
       "Alpha Ledger Page is not playing what to do?",
@@ -976,7 +750,6 @@ describe("lookups from the content files (KB-RAG K27, E4)", () => {
       {},
       expect.objectContaining({ symptoms: ["S-LAUNCH", "S-AUTO"] }),
     );
-    expect(kbMatchesOf).not.toHaveBeenCalled();
     expect(filesOf.mock.calls[0]?.[3]).toBeUndefined();
 
     const rerun = await respond(
@@ -993,23 +766,18 @@ describe("lookups from the content files (KB-RAG K27, E4)", () => {
     );
   });
 
-  it("leaves a negative about a name no workflow has to the KB cards (A-1)", async () => {
-    const kbMatchesOf = vi.fn(async () => ({
-      kind: "no_pack" as const,
-      version: "unknown" as const,
-    }));
+  it("leaves a negative about a name no workflow has to the model (A-1)", async () => {
     const intakeOf = vi.fn();
     const respond = createDiagnosisResponder({
-      kbMatchesOf,
       filesOf: async () => evidence("5.x"),
       intakeOf,
-      modelAvailable: () => true,
     });
-    await respond("Quarterly Close is not playing what to do?", {
-      runContext: {},
-    });
+    const answered = await respond(
+      "Quarterly Close is not playing what to do?",
+      { runContext: {} },
+    );
     expect(intakeOf).not.toHaveBeenCalled();
-    expect(kbMatchesOf).toHaveBeenCalled();
+    expect(answered?.decision).toMatchObject({ route: "model" });
   });
 });
 
@@ -1342,35 +1110,9 @@ describe("the live checklist (SE flow WP7)", () => {
       error: { kind: "error", route: "stream", reason: "timeout" },
       unset: { kind: "not_set_up", reason: "no_policy" },
     };
-    const CARD = {
-      kind: "answer" as const,
-      result: {
-        status: "ok" as const,
-        source: "kb" as const,
-        results: [
-          {
-            cite: "kb://303#L1",
-            title: "FIXTURE workflow does not start",
-            layer: 1 as const,
-            heading: "Layer 1: FIXTURE",
-            verifiedOn: "Verified on: FIXTURE.",
-            notVerified: false,
-            score: 3,
-            text: "- Turn on the FIXTURE auto-trigger.",
-          },
-        ],
-        cards: [{ pageId: "303", layer: 1 as const }],
-      },
-      packs: [{ version: "5.x", sha256: "0123456789ab" }],
-    };
-    let kbMatchesOf = vi.fn(async () => CARD);
-    beforeEach(() => {
-      kbMatchesOf = vi.fn(async () => CARD);
-    });
     const runWith = async (outcome: AskDaptyOutcome) => {
       const askDaptyOf = vi.fn(async () => outcome);
       const respond = createDiagnosisResponder({
-        kbMatchesOf,
         filesOf: async () => evidenceFrom(capture()),
         intakeOf: async () => ready,
         askDaptyOf,
@@ -1411,72 +1153,25 @@ describe("the live checklist (SE flow WP7)", () => {
           checksOf(runs[0] as (typeof runs)[number]),
         );
       }
-      expect(runs.map((run) => run.result.askDapty?.cardsGateOpen)).toEqual([
-        false,
-        true,
-        true,
-        true,
+      expect(runs.map((run) => run.result.askDapty?.kind)).toEqual([
+        "kb_answer",
+        "gave_up",
+        "error",
+        "not_set_up",
       ]);
     });
 
-    it("looks up the KB card for the question only when Ask Dapty did not answer from the KB", async () => {
-      const kb = await runWith(OUTCOMES.kb as AskDaptyOutcome);
-      expect(kbMatchesOf).not.toHaveBeenCalled();
-      expect(kb.result.askDapty?.card).toBeUndefined();
-
-      for (const key of ["gaveUp", "error", "web"]) {
-        kbMatchesOf.mockClear();
-        const run = await runWith(
-          (OUTCOMES[key] ?? {
-            kind: "web_or_unknown",
-            route: "stream",
-            reply: "See the docs.",
-          }) as AskDaptyOutcome,
-        );
-        expect(kbMatchesOf).toHaveBeenCalledWith(
-          "workflow Create a lead is missing from the widget",
-          expect.objectContaining({ version: "5.x" }),
-        );
-        expect(run.result.askDapty?.card).toEqual({
-          query: "workflow Create a lead is missing from the widget",
-          result: CARD.result,
-        });
-        // A card is guidance beside the result, never a cause or model text.
-        expect(run.final.transcript).not.toContain("FIXTURE");
+    it("adds no KB card and no card state, whatever Ask Dapty answers (owner U-3)", async () => {
+      for (const outcome of [
+        ...Object.values(OUTCOMES),
+        { kind: "web_or_unknown", route: "stream", reply: "See the docs." },
+      ] as AskDaptyOutcome[]) {
+        const run = await runWith(outcome);
+        expect(run.result.askDapty?.kind).toBe(outcome.kind);
+        for (const removed of ["card", "cardsUnavailable", "cardsGateOpen"]) {
+          expect(run.result.askDapty, outcome.kind).not.toHaveProperty(removed);
+        }
       }
-    });
-
-    it("looks up the card when Ask Dapty is not set up, as for a give-up", async () => {
-      const run = await runWith(OUTCOMES.unset as AskDaptyOutcome);
-      expect(kbMatchesOf).toHaveBeenCalledTimes(1);
-      expect(run.result.askDapty?.card?.result).toEqual(CARD.result);
-    });
-
-    it("shows no card when the cards have none for the question", async () => {
-      kbMatchesOf = vi.fn(async () => ({
-        kind: "not_covered",
-        reason: "low_coverage",
-        coverage: 0.1,
-        min: 0.5,
-        version: "5.x",
-        packs: [],
-      })) as never;
-      const run = await runWith(OUTCOMES.gaveUp as AskDaptyOutcome);
-      expect(run.result.askDapty?.card).toBeUndefined();
-    });
-
-    it("says the KB cards are unavailable when no KB pack is loaded (A-7)", async () => {
-      kbMatchesOf = vi.fn(async () => ({
-        kind: "no_pack",
-        version: "5.x",
-      })) as never;
-      for (const key of ["gaveUp", "unset"]) {
-        const run = await runWith(OUTCOMES[key] as AskDaptyOutcome);
-        expect(run.result.askDapty?.card).toBeUndefined();
-        expect(run.result.askDapty?.cardsUnavailable).toBe("no_pack");
-      }
-      const answered = await runWith(OUTCOMES.kb as AskDaptyOutcome);
-      expect(answered.result.askDapty?.cardsUnavailable).toBeUndefined();
     });
 
     it("shows the guidance to the SE and keeps it out of the transcript", async () => {
@@ -1527,9 +1222,9 @@ describe("the live checklist (SE flow WP7)", () => {
       const final = await answer.final;
       expect((final.result as DiagnosisResult).askDapty).toBeUndefined();
       answerNow(OUTCOMES.kb as AskDaptyOutcome);
-      expect(await answer.after).toMatchObject({
-        askDapty: { kind: "kb_answer", cardsGateOpen: false },
-      });
+      const after = await answer.after;
+      expect(after).toMatchObject({ askDapty: { kind: "kb_answer" } });
+      expect(after?.askDapty).not.toHaveProperty("cardsGateOpen");
     });
 
     it("joins Ask Dapty's outcome to the remembered case even when Ask Dapty settles first (WP12)", async () => {

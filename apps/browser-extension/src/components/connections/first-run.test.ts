@@ -1,22 +1,7 @@
-import type { KbPackState } from "@apty/agent-core";
 import { describe, expect, it } from "vitest";
 import { type FirstRunFacts, firstRunNeeded, firstRunRows } from "./first-run";
 
-const pack = (
-  version: "4.x" | "5.x",
-  usable = true,
-  expiresAt: string | null = "2027-01-15T00:00:00.000Z",
-) =>
-  ({
-    aptyVersion: version,
-    expiresAt,
-    usability: usable
-      ? { usable: true, validity: { state: "valid" } }
-      : { usable: false, reason: "expired", validity: { state: "expired" } },
-  }) as unknown as KbPackState;
-
 const READY: FirstRunFacts = {
-  packs: [pack("4.x"), pack("5.x")],
   providerConfigured: true,
   noKeyMode: false,
   client: { kind: "connected", extensionId: "x" },
@@ -33,20 +18,12 @@ const row = (facts: FirstRunFacts, id: string) =>
   firstRunRows(facts).find((r) => r.id === id);
 
 describe("the first-run checklist rows (KB-RAG K27, R3)", () => {
-  it("a KB pack per version: ready with its expiry, not usable, or missing", () => {
-    expect(row(READY, "kb-4.x")).toMatchObject({
-      state: "ok",
-      detail: "packReady",
-      values: { expires: "2027-01-15" },
-    });
-    expect(
-      row({ ...READY, packs: [pack("4.x", false), pack("5.x")] }, "kb-4.x"),
-    ).toMatchObject({ state: "problem", values: { reason: "expired" } });
-    expect(row({ ...READY, packs: [pack("4.x")] }, "kb-5.x")).toMatchObject({
-      state: "todo",
-      detail: "packMissing",
-      section: "knowledge-base",
-    });
+  it("has no KB pack rows (owner U-3)", () => {
+    expect(firstRunRows(READY).map((r) => r.id)).toEqual([
+      "ai",
+      "apty",
+      "policy",
+    ]);
   });
 
   it("the AI model: a key, no-key mode chosen, or neither", () => {
@@ -134,7 +111,11 @@ describe("the first-run checklist rows (KB-RAG K27, R3)", () => {
     ).toBe(true);
     expect(
       firstRunNeeded(
-        firstRunRows({ ...READY, providerConfigured: false, packs: undefined }),
+        firstRunRows({
+          ...READY,
+          providerConfigured: false,
+          policy: undefined,
+        }),
       ),
     ).toBe(false);
   });

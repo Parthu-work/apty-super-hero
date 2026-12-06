@@ -33,7 +33,6 @@ function deps(
   const d: AskAiSlotDeps = {
     settings: async () => configured,
     policy: async () => ({ kind: "none" }),
-    kbPacks: async () => [],
     outbound: async (prompt) => prompt,
     createProvider: ((settings: AppSettings) => {
       created.push(settings);

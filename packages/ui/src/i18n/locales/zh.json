@@ -150,109 +150,6 @@
       "summaryModelLabel": "摘要模型",
       "summaryModelSameAsChat": "与聊天模型相同",
       "summaryModelHint": "编写摘要的模型 ID，使用与聊天相同的提供商和密钥。留空：Anthropic 使用 claude-haiku-5-5，其他提供商使用聊天模型。"
-    },
-    "knowledgeBase": {
-      "title": "知识库",
-      "description": "知识库负责人共享的 KB 包，每个 Apty 版本一个（4.x、5.x、common）：检查和回答所引用的 RAG 答案卡片。它只保存在此浏览器中；只有当回答用到卡片时，卡片文本才会发送给你的 AI 提供方。",
-      "notLoaded": "尚未加载知识库。请从知识库负责人共享的内部页面导入 .kbpack.json 文件。",
-      "loadedLabelVersion": "已加载的知识库（{{version}}）",
-      "versionHeading": "Apty {{version}}",
-      "replaceVersion": "替换 {{version}} 包…",
-      "removeVersion": "移除 {{version}} 包",
-      "space": "空间",
-      "cards": "卡片",
-      "cardsWithStubs": "{{count}}，其中 {{stubs}} 张尚未编写",
-      "built": "构建于",
-      "imported": "导入于",
-      "retrieval": "检索方式",
-      "modeBm25": "关键词（BM25）",
-      "modeHybrid": "关键词和向量",
-      "calibrated": "已校准",
-      "uncalibrated": "未校准：使用默认覆盖设置",
-      "stale": "此包构建于 {{days}} 天前。请向知识库负责人索取更新的包并导入。",
-      "rebuild": "此包构建于最新卡片规则之前：请重新构建此包以获得最佳答案。它仍在使用中。",
-      "import": "导入包…",
-      "remove": "移除",
-      "fileLabel": "KB 包文件",
-      "removeTitle": "移除 {{version}} 知识库？",
-      "removeDescription": "该包将从此浏览器中删除，其他版本的包保留。在你再次导入此版本的包之前，关于此版本的问题只会链接到卡片，不显示卡片文本。",
-      "importedStatus": "已从空间 {{space}} 导入 Apty {{version}} 的 {{count}} 张卡片。",
-      "removedStatus": "{{version}} 知识库已移除。",
-      "errors": {
-        "tooLarge": "此文件对于 KB 包来说过大（超过 25 MB 或 5,000 个片段）。",
-        "notJson": "此文件不是 JSON，因此不是 KB 包。",
-        "wrongKind": "此 JSON 文件不是 KB 包。",
-        "wrongSchemaVersion": "此 KB 包使用的架构版本此 Agent 无法读取。请更新 Agent，或索取为其构建的包。",
-        "invalid": "此 KB 包格式错误。请让知识库负责人重新构建。",
-        "checksumMismatch": "此 KB 包的校验和与其内容不符：它已被更改或被截断。请重新下载。",
-        "readFailed": "无法读取该文件。请重试。",
-        "notTrusted": "此知识包未由本扩展信任的密钥签名。",
-        "revokedKey": "此知识包由贵组织已吊销的密钥签名。",
-        "badSignature": "此知识包的签名与其内容不符。",
-        "expired": "此知识包已于 {{date}} 到期。",
-        "notYetValid": "此知识包的构建日期在未来（{{date}}）；请检查本设备的时钟。",
-        "versionMismatch": "此知识包的 Apty 版本与其来源指定的版本不同。",
-        "unchanged": "此知识包就是正在使用的那个。",
-        "older": "此知识包比正在使用的旧，因此保留了正在使用的知识包。",
-        "policyManaged": "此版本的知识包由你的组织下发，不能手动导入。"
-      },
-      "signature": "签名",
-      "signedBy": "由 {{name}} 签名（密钥 {{keyId}}）",
-      "notSigned": "未签名",
-      "signedByUnknown": "由本扩展不信任的密钥 {{keyId}} 签名",
-      "expires": "到期",
-      "noExpiry": "无到期日期（签名前构建）",
-      "stateLabel": "状态",
-      "state": {
-        "current": "有效",
-        "expiring": "{{days}} 天后到期",
-        "expired": "已于 {{date}} 到期",
-        "notYetValid": "构建日期在未来（{{date}}）",
-        "unsigned": "未签名",
-        "untrusted": "由本扩展不信任的密钥签名",
-        "revoked": "由已吊销的密钥签名"
-      },
-      "notUsed": "此知识包未被使用。请向 KB 负责人索取新的知识包。",
-      "expiringSoon": "此知识包将在 {{days}} 天后到期。请向 KB 负责人索取新的知识包。",
-      "routingCards": "{{routing}} 张导航卡片，不作为答案显示",
-      "skippedPages": "构建时跳过了 {{skipped}} 个页面",
-      "absentCards": "{{absent}} 张在此版本中不存在",
-      "sync": {
-        "outcome": {
-          "updated": "已更新为较新的知识包。",
-          "unchanged": "已是最新：主机上是同一个知识包。",
-          "notModified": "已是最新：主机上的知识包没有变化。",
-          "older": "主机上的知识包比正在使用的旧；保留了正在使用的知识包。",
-          "http": "知识包主机返回 HTTP {{status}}。",
-          "httpAuth": "HTTP {{status}}：请登录知识包主机。",
-          "httpNotFound": "HTTP 404：知识包主机在此地址上还没有知识包。",
-          "network": "无法连接知识包主机。",
-          "timeout": "知识包主机在 60 秒内没有响应。",
-          "tooLarge": "主机上的文件超过 25 MB，不是知识包。",
-          "wrongType": "主机没有发送 JSON 文件（可能显示了登录页面）：请登录知识包主机。",
-          "versionMismatch": "主机上的知识包与此来源的 Apty 版本不同。"
-        }
-      },
-      "delivery": {
-        "by": "由你的组织下发",
-        "from": "来源",
-        "lastCheck": "上次检查",
-        "lastUpdate": "上次更新",
-        "latest": "最近一次检查",
-        "never": "尚未检查",
-        "notYet": "尚未下发知识包",
-        "checkNow": "立即检查",
-        "checked": "已检查所有下发的知识包。",
-        "checkFailed": "无法运行检查。请重新加载扩展后重试。"
-      },
-      "selfCheck": {
-        "label": "自检",
-        "running": "正在用知识包检查每张卡片…",
-        "failed": "无法运行自检。",
-        "totals": "标题：{{titles}} 个中有 {{top3}} 个在前 3 名中找到自己的卡片；症状行：{{symptoms}} 个中有 {{symptomsTop3}} 个。",
-        "failing": "未进入前 3 名：{{ids}}",
-        "allFound": "每个标题都在前 3 名中找到了自己的卡片。"
-      }
     }
   },
   "theme": {
@@ -435,8 +332,7 @@
     "stop_investigation": "🛑 停止调查",
     "get_investigation_status": "📋 检查调查状态",
     "run_diagnosis": "可见性检查",
-    "case_intake": "运行检查之前",
-    "search_kb": "知识库搜索"
+    "case_intake": "运行检查之前"
   },
   "chatErrors": {
     "title": "无法获取回答",
@@ -1262,26 +1158,6 @@
         "blocked": "正文拒绝列表条目 {{entries}} 隐藏了 {{files}}，因此可见性检查无法读取它们。",
         "fix": "在“设置 → 数据处理”中，从正文拒绝列表删除 {{entries}}，或将其缩小到您要排除的路径。"
       },
-      "knowledgeBase": {
-        "label": "知识库",
-        "labelVersion": "知识库（{{version}}）",
-        "loaded": "已加载：来自空间 {{space}} 的 {{count}} 张卡片，构建于 {{date}}。",
-        "notLoaded": "未加载。检查会链接到 KB 卡片，但不显示其文本。",
-        "notLoadedFix": "在 设置 → 通用 → 知识库 中导入知识库负责人共享的 KB 包。",
-        "stale": "已加载：来自空间 {{space}} 的 {{count}} 张卡片，构建于 {{date}}，{{days}} 天前。",
-        "staleFix": "请向知识库负责人索取更新的包，并在 设置 → 通用 → 知识库 中导入。",
-        "rebuild": "已加载：来自空间 {{space}} 的 {{count}} 张卡片，构建于 {{date}}。此包构建于最新卡片规则之前：请重新构建此包以获得最佳答案。",
-        "rebuildFix": "此包仍在使用中。请知识库负责人使用当前的 pnpm kb:pack 重新构建。",
-        "expiring": "已加载：来自空间 {{space}} 的 {{count}} 张卡片，构建于 {{date}}；将在 {{days}} 天后到期。",
-        "unusable": {
-          "expired": "未使用：{{version}} 知识包已于 {{until}} 到期。",
-          "not_yet_valid": "未使用：{{version}} 知识包的构建日期在未来（{{until}}）；请检查本设备的时钟。",
-          "unsigned": "未使用：{{version}} 知识包未签名。",
-          "untrusted": "未使用：{{version}} 知识包未由本扩展信任的密钥签名。",
-          "revoked": "未使用：{{version}} 知识包由已吊销的密钥签名。"
-        },
-        "unusableFix": "请向 KB 负责人索取新的已签名知识包，并在 设置 → 常规 → 知识库 中导入。"
-      },
       "orgPolicy": {
         "label": "组织策略",
         "none": "无：此扩展未设置策略。除非只加载了演示包，否则 KB 文本只显示在面板中。",
@@ -1297,23 +1173,9 @@
         "refusedFix": "在“设置 → AI 提供商”中选择您的组织允许的提供商、主机和模型。"
       },
       "kbToAi": {
-        "label": "发送给 AI 的 KB 文本",
-        "withheld": "已保留：卡片文本只显示在面板中；模型只获得卡片 ID。",
-        "allowed": "根据您的组织策略允许发送到 {{destination}}，并记录在“数据处理”中。",
-        "demo": "仅演示包：卡片文本会发送给模型，因为未加载 Apty KB 包。",
-        "noPack": "未加载 KB 包。"
-      },
-      "kbDelivery": {
-        "label": "知识包为最新",
-        "current": "{{version}}：最新，检查于 {{when}}（UTC）。",
-        "noPack": "{{version}}：没有可用的知识包（{{reason}}）。",
-        "notDelivered": "尚未下发",
-        "expiring": "{{version}}：知识包将在 {{days}} 天后过期。",
-        "neverChecked": "{{version}}：尚未检查。",
-        "checkFailed": "{{version}}：上次检查失败（{{reason}}）；已存储的知识包仍可使用。",
-        "stale": "{{version}}：自 {{when}}（UTC）以来没有成功的检查。",
-        "fix": "点击“立即检查”。如果仍然失败，请在此浏览器中登录知识包主机，或请 IT 检查知识包主机和策略（docs/release/KB_PACK_DELIVERY.md）。",
-        "checkNow": "立即检查"
+        "label": "Ask Dapty 文本发送给 AI",
+        "withheld": "已保留：Ask Dapty 的回答仅在面板中显示；“仍然询问 AI”不会发送它。",
+        "allowed": "您组织的策略允许发送到 {{destination}}：“仍然询问 AI”可能会发送 Ask Dapty 的回答。"
       }
     }
   },
@@ -1381,7 +1243,7 @@
   },
   "chat": {
     "showEarlier": "显示更早的消息",
-    "explainsEvidence": "解释上方的检查和 KB 卡片",
+    "explainsEvidence": "解释上方的检查",
     "kbNotFoundTitle": "在 KB 中未找到",
     "copy": "复制",
     "saveAsSkill": "保存为技能",
@@ -1441,9 +1303,6 @@
     "tokensOf": "{{used}} / {{max}} 个令牌",
     "promptCompletion": "提示：{{prompt}} | 补全：{{completion}}",
     "summarizing": "正在总结...",
-    "kbUnknownCitation": "未知引用",
-    "kbUngroundedTitle": "在引用的 KB 卡片中未找到",
-    "kbCitation": "KB 卡片 {{pageId}}，第 {{layer}} 层",
     "moreQuestions": "更多问题（{{count}}）",
     "newAnswers": "{{count}} 条新",
     "scrollToBottomNew": "滚动到最新消息（{{count}} 条新）",
@@ -2011,7 +1870,6 @@
   },
   "checkPack": {
     "provenanceNoCause": "来自 4c406d5 版 5.x 代码，未在运行时验证。规则已正确读取这些文件；其中未发现原因。",
-    "noCauseCard": "KB 卡片接下来检查的内容",
     "titleItem": "“{{name}}”可能不可见的原因",
     "titleItemAuto": "“{{name}}”可能不会自动启动的原因",
     "titleItemLaunch": "“{{name}}”可能无法打开的原因",
@@ -2836,7 +2694,6 @@
     },
     "filesFromCdn": "内容文件读取自 Apty 内容 CDN，因为 Apty Client 不报告其调用。",
     "askDaptyGuidanceKb": "Ask Dapty 指导 · 知识库",
-    "kbCardsNoPack": "KB 卡片不可用：未加载 KB 包。要加载，请打开“设置”中的“知识库”，导入 KB 负责人共享的 .kbpack.json 文件。",
     "askDaptyRetry": "重试 Ask Dapty",
     "askDaptyGuidanceWeb": "Ask Dapty 指导 · 可能包含网络结果",
     "titleDapty": "Ask Dapty 聊天检查",
@@ -2871,12 +2728,6 @@
     "daptyRecord": "录制下一次 Ask Dapty 聊天（2 分钟）",
     "daptyRecording": "正在录制此标签页：请在页面上再问 Dapty 一次，然后让我重新检查。",
     "daptyRecordFailed": "无法录制此标签页。请在此窗口中打开带有小组件的页面后重试。",
-    "kbCard": {
-      "from": "来自 KB 卡片",
-      "notVerified": "未验证",
-      "layer": "“{{title}}”的第 {{layer}} 层",
-      "noVerifiedLine": "该卡片没有“验证于”行。"
-    },
     "filesFromCapture": "从页面的网络捕获中读取。",
     "filesFromReplay": "内容文件由 Agent 按本案例给定的 ID 从 Apty 内容主机获取：这是当前已发布的内容，不能证明 Apty Client 实际加载了它。",
     "source": {
@@ -2973,73 +2824,6 @@
     "noDapty": "此 HAR 不包含 Ask Dapty 聊天请求。请在打开小组件聊天并重新提问时录制。",
     "useTabPage": "使用此标签页中打开的页面：{{page}}"
   },
-  "kbVersion": {
-    "label": "Apty 版本",
-    "notSure": "不确定",
-    "fromCheck": "Apty 版本：{{version}}，来自检查读取的文件。",
-    "question": "{{host}} 运行的是哪个 Apty 版本？",
-    "chipName": "{{host}} 的 Apty 版本：{{state}}",
-    "notKnown": "未知",
-    "menuLabel": "{{host}} 的 Apty 版本"
-  },
-  "kbMatches": {
-    "whichOne": "是以下哪一种？",
-    "choiceMissing": "已加载的包中没有这张卡片。",
-    "layerName": {
-      "1": "设置",
-      "2": "控制台和元素",
-      "3": "网络数据",
-      "4": "联系支持"
-    },
-    "nextLayer": "下一步：{{name}}",
-    "versionChip": {
-      "client": "{{version}}，来自 Client 的文件",
-      "evidence": "{{version}}，来自检查的文件",
-      "user": "{{version}}，你的选择",
-      "question": "{{version}}，来自你问题中的文件名",
-      "unknown": "Apty 版本？"
-    },
-    "layers": "卡片层",
-    "layerMissing": "已加载的包中没有这一层。",
-    "unknownSetting": "KB 中没有名为“{{phrase}}”的设置。",
-    "closestCards": "最接近的卡片，可能未提及该设置：",
-    "checkStudio": "请在 Studio 或 Admin 中查看，或询问 KB 负责人。",
-    "askAiAnyway": "仍然询问 AI",
-    "title": "匹配的 KB 卡片",
-    "layer": "卡片的第 {{layer}} 层",
-    "stub": "KB 中有这张卡片，但其 {{version}} 版本的内容尚未编写。",
-    "nonEnglish": "KB 卡片是英文的。请用英文提问，或把问题发送给模型。",
-    "noneForVersion": "KB 中没有覆盖 Apty {{version}} 此问题的卡片。",
-    "provenance": "每个标题都会在 Confluence 中打开对应的卡片。",
-    "notSent": "仅在此处显示；不会发送给 AI 模型。",
-    "sentTo": "也会发送给位于 {{destination}} 的 AI 模型。",
-    "askForNewPack": "请向 KB 负责人索取新的知识包。",
-    "notInVersion": "Apty {{version}} 中没有此功能。",
-    "otherVersions": "其他 Apty 版本的卡片：",
-    "fileVersion": "{{file}} 是 {{version}} 的文件。在 Apty {{siteVersion}} 中，{{what}}是 {{counterpart}}。",
-    "fileKinds": {
-      "workflows": "工作流列表",
-      "workflowSteps": "工作流的步骤文件",
-      "segments": "分段列表",
-      "rules": "规则列表"
-    },
-    "layerTab": {
-      "1": "设置",
-      "2": "控制台",
-      "3": "网络",
-      "4": "支持"
-    },
-    "layerDescription": "L{{layer}}，{{name}}",
-    "otherCards": "其他 {{count}} 张可能的卡片",
-    "otherCardsOne": "其他 1 张可能的卡片",
-    "notVerifiedStatement": "未验证的说法",
-    "fromKb": "来自 KB",
-    "verifiedOnShort": "已在 {{what}} 上验证",
-    "aboutSource": "关于此来源",
-    "moreActions": "此回答的更多操作",
-    "copyAnswer": "复制回答",
-    "openInConfluence": "在 Confluence 中打开"
-  },
   "orgPolicy": {
     "setByOrg": "由您的组织设置",
     "invalid": "无法使用您的组织为此扩展设置的策略：{{reason}}。在 IT 修复之前，不会发出任何 AI 请求，KB 文本也会被保留。",
@@ -3051,18 +2835,9 @@
     "saved": "已保存",
     "provider": "提供商",
     "redactionFloorPolicy": "您的组织要求：无法选择更弱的模式。",
-    "redactionFloorKbPack": "加载 Apty KB 包时必需：无法选择“关闭”。",
     "destinationRefused": "您的组织不允许使用此 AI 提供商。允许：{{allowed}}。",
     "invalidNoRequests": "无法使用您的组织为此扩展设置的策略（{{reason}}），因此在 IT 修复之前不会发出任何 AI 请求。",
     "none": "无"
-  },
-  "kbEgressLog": {
-    "title": "发送给 AI 的 KB 文本",
-    "count": "过去 30 天内携带 KB 卡片文本的请求：{{count}}。",
-    "what": "每条记录包含时间、AI 提供商、来源和模型，以及发送的卡片 ID 和层级：从不包含卡片文本、您的问题或回答。",
-    "export": "导出（JSON）",
-    "clear": "清除",
-    "clearLocked": "您的组织保留此记录，因此无法在此清除。"
   },
   "turnDecision": {
     "chip": {
@@ -3071,28 +2846,14 @@
       "kb": "KB 卡片",
       "file_fetch": "Apty Client 文件",
       "model": "模型",
-      "modelWithCards": "模型（含 KB 卡片）",
-      "modelExplains": "模型（解释上方的检查和卡片）",
+      "modelExplains": "模型，解释上方的检查",
       "versionUnknown": "Apty 版本未知",
       "versionFiles": "{{version}}，来自文件",
       "versionChosen": "{{version}}，你的选择",
-      "packExpiresInOne": "包将在 {{count}} 天后到期",
-      "packExpiresIn": "包将在 {{count}} 天后到期",
-      "packExpired": "包已过期",
       "versionQuestion": "{{version}}，来自问题中的文件名"
     },
     "copy": "复制回答依据",
-    "kbNotSearched": "未搜索 KB：由检查回答（已加载 {{packs}}）",
-    "noPacksLoaded": "无包",
     "why": "为什么是这个回答",
-    "notCovered": "没有匹配的 KB 卡片（覆盖率 {{coverage}}，需要 {{min}}）。",
-    "noStrongTerm": "没有匹配的 KB 卡片：只匹配到常用词。",
-    "unknownSetting": "没有 KB 卡片提到该设置。",
-    "noPack": "未加载 {{version}} 知识包。",
-    "noPackAny": "未加载任何 KB 知识包。",
-    "error": "无法搜索 KB（{{code}}）。",
-    "askedModel": "已询问 AI 模型。",
-    "noModel": "连接 AI 提供商即可询问 AI 模型。",
     "routeLine": "回答来源：{{route}}",
     "route": {
       "check": "检查包 {{pack}}",
@@ -3107,29 +2868,15 @@
       "unknown": "未知",
       "question": "来自问题中的文件名"
     },
-    "packsLine": "已搜索的知识包：{{packs}}",
-    "packsNone": "已搜索的知识包：无",
-    "kbLine": "KB：{{outcome}}",
-    "explainsLine": "模型解释了此对话中较早的检查和 KB 卡片，并被要求不陈述其中没有的 Apty 事实。",
-    "outcome": {
-      "answer": "{{status}}，卡片 {{pageIds}}",
-      "notCovered": "未覆盖（{{reason}}），覆盖率 {{coverage}}，需要 {{min}}，最接近的卡片 {{top}}",
-      "noPack": "没有 {{version}} 的知识包",
-      "error": "无法搜索（{{code}}）",
-      "howTo": "操作类问题，交给 AI 模型",
-      "nonEnglish": "非英文，交给 AI 模型",
-      "packUnusable": "{{version}} 知识包未使用（{{reason}}）",
-      "deliveryFailed": "，上次更新失败（{{outcome}}）"
-    },
-    "packUnusable": {
-      "expired": "{{version}} 知识包已于 {{date}} 到期。",
-      "not_yet_valid": "{{version}} 知识包的构建日期在未来（{{date}}）。",
-      "unsigned": "{{version}} 知识包未签名。",
-      "untrusted": "{{version}} 知识包未由本扩展信任的密钥签名。",
-      "revoked": "{{version}} 知识包由已吊销的密钥签名。"
-    },
-    "deliveryFailed": "你的组织下发的 {{version}} 知识包上次更新失败（{{reason}}）。",
-    "followsUnknownSetting": "KB：没有名为 {{phrases}} 的设置"
+    "explainsLine": "模型在此对话前面解释了检查结果，并被要求不陈述其中没有的 Apty 事实。",
+    "howToLine": "操作方法问题：交给 AI 模型回答。"
+  },
+  "answerFooter": {
+    "aboutSource": "关于此来源",
+    "moreActions": "此回答的更多操作",
+    "copyAnswer": "复制回答",
+    "openInConfluence": "在 Confluence 中打开",
+    "versionFromCheck": "Apty 版本：{{version}}，来自检查读取的文件。"
   },
   "firstRun": {
     "title": "开始之前",
@@ -3139,8 +2886,6 @@
     "noKey": "不使用 AI 密钥",
     "fixLabel": "修复：{{item}}",
     "label": {
-      "kb-4.x": "Apty 4.x 的 KB 包",
-      "kb-5.x": "Apty 5.x 的 KB 包",
       "ai": "AI 模型",
       "apty": "此页面上的 Apty",
       "client": "Apty Client",
@@ -3154,10 +2899,6 @@
     },
     "rows": {
       "checking": "检查中…",
-      "packMissing": "尚未导入 {{version}} 包。",
-      "packUnusable": "{{version}} 包未被使用（{{reason}}）。",
-      "packReady": "已签名且受信任；{{expires}} 到期。",
-      "packReadyNoExpiry": "已加载且受信任。",
       "aiKey": "已设置 AI 密钥。",
       "aiNoKey": "无密钥模式：由 KB 和检查回答；不会发送任何内容给 AI 模型。",
       "aiMissing": "尚未设置 AI 密钥。请设置，或仅使用 KB 和检查。",
@@ -3284,7 +3025,6 @@
     "details": {
       "checks": "检查",
       "finding": "结论",
-      "kbShown": "显示过的 KB 卡片",
       "decisions": "回合",
       "none": "无",
       "close": "关闭详情"
@@ -3314,10 +3054,8 @@
       "title": "本设备上的试点指标",
       "version": "版本",
       "cases": "案例",
-      "kbAnswered": "KB 卡片回答",
       "checkAnswered": "检查回答",
       "notCovered": "未覆盖",
-      "wrongCard": "卡片错误",
       "resolved": "已解决",
       "escalated": "已升级",
       "median": "首次结论的中位时间",
@@ -3332,11 +3070,7 @@
       "resolutionLabel": "症状解决情况",
       "resolutionDescription": "每个症状一行：症状 ID、为该症状运行过检查的案例数、已解决案例数。仅包含症状 ID 和数字。"
     },
-    "wrongCard": "卡片有误",
-    "wrongCardFor": "卡片有误：{{pageId}}",
     "rightCard": "哪张卡片是正确的？（页面编号，可选）",
-    "save": "保存",
-    "recorded": "已记录，谢谢。",
     "closeCase": "结束案例",
     "outcomeLabel": "结果如何？",
     "findingRight": "结论正确吗？",
@@ -3349,50 +3083,11 @@
     "title": "反馈",
     "description": "给 KB 负责人的卡片有误标记和案例结果：仅编号、数字和代码；只有在您选择包含时才含有您的问题。保存在本设备上，不会发送。",
     "count": "{{count}} 条",
-    "includeQuestion": "包含我的问题",
     "exportCsv": "导出跟踪表（CSV）",
-    "exportQuestions": "导出 kb:eval 问题",
     "clear": "清除",
     "clearLocked": "已设置贵组织的策略：无法在此清除反馈记录。",
     "csvLabel": "跟踪表",
-    "csvDescription": "每条一行：日期、案例编号、Apty 版本、知识包构建日期、显示的卡片、正确的卡片、结果、覆盖率、原因、备注、标记（卡片不对或有帮助）。请先查看，再复制或下载。",
-    "questionsLabel": "kb:eval 问题",
-    "questionsDescription": "已知正确卡片且您选择包含问题的条目，采用 kb:eval 问题格式。请先查看，再复制或下载。",
-    "rightCardPick": "哪张卡片是正确的？（搜索标题或 ID，可选）",
-    "pickerNone": "没有匹配的卡片标题。",
-    "pickerCount": "{{count}} 张卡片匹配。使用方向键选择，按 Enter 确定。",
-    "picked": "正确的卡片：{{title}}（{{pageId}}）",
-    "helped": "有帮助",
-    "helpedFor": "有帮助：{{pageId}}",
-    "helpedRecorded": "已标记为有帮助。谢谢。",
-    "exportSynonyms": "导出建议的同义词",
-    "synonymsLabel": "建议的同义词",
-    "synonymsDescription": "按卡片列出：您在“卡片不对”问题中使用、而正确卡片中没有的词。仅为建议：由 KB 负责人决定，不会自动更改任何知识包。",
-    "synonymsNeedQuestion": "建议的同义词来自您的问题：勾选“包含我的问题”后才能导出。",
-    "synonymsNote": "仅为建议。由 KB 负责人决定；此处内容不会应用到任何知识包。",
-    "pickerList": "匹配的卡片"
-  },
-  "kbClosest": {
-    "title": "最接近的 KB 卡片，可能不匹配",
-    "description": "KB 未覆盖此问题。以下卡片最接近；使用前请先核对。"
-  },
-  "packFreshness": {
-    "line": "知识包：{{list}}",
-    "none": "知识包：未加载",
-    "item": {
-      "ok": "{{version}} 正常",
-      "expires": "{{version}} 将在 {{count}} 天后过期",
-      "expiresOne": "{{version}} 将在 1 天后过期",
-      "expired": "{{version}} 已过期",
-      "notUsed": "{{version}} 未使用"
-    },
-    "banner": {
-      "title": "已送达新的知识包",
-      "pack": "{{version}}：构建于 {{date}}。新的回答将使用它。",
-      "gotIt": "知道了",
-      "open": "打开知识库"
-    },
-    "status": "知识包"
+    "csvDescription": "每条一行：日期、案例编号、Apty 版本、知识包构建日期、显示的卡片、正确的卡片、结果、覆盖率、原因、备注、标记（卡片不对或有帮助）。请先查看，再复制或下载。"
   },
   "turnActions": {
     "runCheck": "运行检查",

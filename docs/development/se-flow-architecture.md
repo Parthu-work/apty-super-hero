@@ -2,6 +2,12 @@
 
 > **Superseded for decisions by [se-flow-design.md](se-flow-design.md)**, the consolidated final design. This document is the design history; its citations still hold.
 
+> **Owner U-3 (2026-12-05):** the local KB packs were removed; Ask Dapty is
+> the only KB. The cards gate, `localKbMatches`, `search_kb` and the
+> pack cards below are gone. When Ask Dapty gives up, errors or is not set
+> up and the case found nothing, the result shows the checks' result and
+> Ask AI anyway. Check rules still link to their KB card's Confluence page.
+
 Status: **design**. Nothing in this document is built yet, except where it
 says **exists** or **built**.
 
@@ -43,9 +49,9 @@ diagrams.
    (`apps/ai-service/src/vector-store/vector-store.service.ts:175-185`).
    A **dedicated KB tenant** whose documents are ingested tenant-wide
    therefore answers from those documents only.
-4. **The cards, the checks and the model path exist.** The cards are
-   `localKbMatches` (`packages/browser-runtime/src/kb/kb-matches.ts:178`).
-   The check packs are in `apty/diagnosis/`. The providers include OpenAI,
+4. **The checks and the model path exist.** The check packs are in
+   `apty/diagnosis/`. (The pack cards, `localKbMatches`, were removed by
+   owner U-3.) The providers include OpenAI,
    Azure OpenAI and Anthropic
    (`packages/agent-core/src/config/ai-providers.ts:30,40,178`).
 
@@ -79,24 +85,24 @@ SE types the question in the Agent's chat
    page config → tenant + contentURL; app-urls.json + page URL → app + env
    or the IDs the SE gave, pinned for the case
    │
-   ├───────────────────────────────┬──────────────────────────────────────┐
-   ▼                               ▼                                      ▼
-1. Ask Dapty (streaming)     2. Checks (parallel, live rows)       2b. Cards
-   dedicated KB tenant          replay files once per case            in memory, only if
-   ├─ KB answer ─► guidance     every matching pack:                  Ask Dapty gave up or
-   └─ gave up / web? ─────┐     content, widget, element,            may be a web answer
-                          │     logs (page), page readiness           ├─ covered ─► card as written
-                          │     ✓/✗ rows appear as they resolve        └─ not covered
-                          └───────────────┬──────────────────────────────┘
+   ├───────────────────────────────┐
+   ▼                               ▼
+1. Ask Dapty (streaming)     2. Checks (parallel, live rows)
+   dedicated KB tenant          replay files once per case
+   ├─ KB answer ─► guidance     every matching pack:
+   └─ gave up / error ────┐     content, widget, element,
+                          │     logs (page), page readiness
+                          │     ✓/✗ rows appear as they resolve
+                          └───────────────┬
                                           ▼
 3. ONE result:
    "Issues found, please fix all of these"
       1. What's wrong · evidence (file, field, element) · how to fix · source
       2. …
-   Ask Dapty guidance (labelled)   or   the card as written
+   Ask Dapty guidance (labelled)
    [Re-check] [Copy for support]
                                           │
-               no issue found, no KB answer, and no card covers it
+           no issue found, and Ask Dapty gave up, errored or is not set up
                                           ▼
 4. [ Ask AI anyway ]   (the only question to the SE)
           │
@@ -141,7 +147,7 @@ Nothing waits on the model unless the SE presses **Ask AI anyway**.
 @apty/browser-runtime       Chrome implementations (service worker / side panel)
   apty/replay/                replay source, catalogue, schemas, case registry (built)
   apty/ask-dapty/             SSE client over fetch, redaction of the question, classifier
-  apty/case-run/              orchestrator: context → {Ask Dapty ∥ packs ∥ cards} → result
+  apty/case-run/              orchestrator: context → {Ask Dapty ∥ packs} → result
   apty/diagnosis/             packs (exist); router returns every matching route
   answer/                     provider chain runner, error classification, quality checker
 
@@ -188,7 +194,6 @@ type CaseRunEvent =
   | { type: "context"; context: AptyContentContext | { failure: AptyContextFailure } }
   | { type: "row"; packId: PackId; gate: GateResult }          // live ✓/✗ row, with source
   | { type: "dapty"; state: "streaming" | DaptyAnswer }         // guidance, labelled
-  | { type: "card"; outcome: KbOutcome }                        // only if Ask Dapty gave up
   | { type: "result"; result: CaseRunResult };
 ```
 
@@ -208,9 +213,8 @@ type CaseRunEvent =
    - each pack's gates when that pack finishes.
 
    That is enough for the timeline in §2, with no rewrite of the packs.
-4. **Cards gate.** `localKbMatches` runs only when Ask Dapty returns
-   `gave_up` or `web_or_unknown` (§4.2). It already exists, with its
-   outcomes and "card as written" rendering.
+4. **Cards gate.** Removed (owner U-3): no pack cards are searched after
+   Ask Dapty gives up.
 5. **Aggregate** (`agent-core/case-run/aggregate.ts`):
    - merge `verdict.causes` from every pack;
    - de-duplicate by `ruleId` + subject;
@@ -246,7 +250,6 @@ recorder and transcript keep only the final result.
   user.
 - `credentials: "omit"`.
 - The question is redacted at the case's redaction level before it is sent.
-  It goes through the same egress decision as KB text (`kbEgressAllowed`).
 
 **SSE parsing**
 
@@ -273,8 +276,7 @@ recorder and transcript keep only the final result.
   carries `[n]` markers or no URL outside the KB tenant's docs domains.
 - `web_or_unknown`: anything else, for example a reply with URLs but no
   `knowledge_retrieve` round. This is a **heuristic**: it is shown as
-  guidance labelled "may include web results", and it also opens the cards
-  gate.
+  guidance labelled "may include web results".
 
 **Shown as:** "Ask Dapty guidance · KB" or "Ask Dapty guidance · may include
 web results". It is never a cause in the issues list. The answer's text goes
@@ -282,11 +284,10 @@ through the same output privacy as other results.
 
 ### 4.3 Ask AI anyway (`agent-core/answer/`, `browser-runtime/answer/`)
 
-**When it is offered.** The result is `clear` or `no_data`, Ask Dapty gave
-up or errored, and no card covers the question. Today it is offered only on
-`unknown_setting` (`packages/browser-runtime/src/kb/kb-matches.ts:266-275`).
-The new rule supersedes that, and `not_covered` no longer goes to the model
-by itself (`responder.ts:686-689`).
+**When it is offered.** The result is `clear` or `no_data`, and Ask Dapty
+gave up, errored or is not set up (`offersAskAi`,
+`agent-core/src/answer/chain.ts`). There is no card check any more (owner
+U-3).
 
 **Provider chain** (pure decision in agent-core, runner in browser-runtime):
 
@@ -310,12 +311,13 @@ type FallbackReason = "no_key" | "model_unavailable" | "auth" | "rate_limited" |
 
 - The SE's question.
 - The case result: every gate row, its source and status, and the causes.
-- Ask Dapty's reply, marked as guidance.
-- The cards that matched, only if the org policy's `kbToModel` is
-  `approved` (`agent-core/src/config/org-policy.ts`, KB-to-model egress).
+- Ask Dapty's reply, marked as untrusted guidance, only if the org
+  policy's `kbToModel` is `approved` and the slot's destination is allowed
+  (`agent-core/src/config/destination.ts`, decision C11-1). Since Ask AI
+  anyway is offered only when Ask Dapty gave no answer, there is no reply
+  to send, so no current path uses this.
 - The read-only tools: `fetch_apty_file`, `list_apty_files`,
-  `resolve_apty_context`, `run_diagnosis`, `search_kb`, and the element
-  tools.
+  `resolve_apty_context`, `run_diagnosis`, and the element tools.
 - The instruction: every Apty claim must cite `kb://card#L`,
   `check://<ruleId>` or `code://<repo>:<path>:<line>`.
 
@@ -325,10 +327,11 @@ runs before anything is shown.
 1. **Citations.** Split the answer into claims (sentences naming an Apty
    setting, file, field, item, rule or menu). Each needs a citation that
    resolves:
-   - `kb://` must be a card returned this turn;
+   - `kb://` must be a card returned this turn (no card is returned since
+     owner U-3);
    - `check://` must be a gate or cause in this case's result;
-   - `code://` must be in an allow-list of Apty code locations that ships
-     with the KB pack.
+   - `code://` must be in an allow-list of Apty code locations
+     (`agent-core/src/answer/code-allowlist.ts`).
 2. **Grounding.** Reuse `ungroundedPhrases` / `ungroundedLocations`
    (`packages/ui/src/lib/kb-grounding.ts:45,89`). This means moving them, or
    a pure copy, into agent-core so the check does not depend on UI.
@@ -359,8 +362,7 @@ Model B runs only if A errors or fails the check. If B fails too, the
   - its card link.
 - **Live rows above the issues:** the existing `GateRow`
   (`check-result-card.tsx:624`), streamed.
-- **Guidance panel:** Ask Dapty (labelled), or the card as written (the
-  existing `kb-matches-card.tsx`).
+- **Guidance panel:** Ask Dapty (labelled).
 - **Buttons:**
   - Re-check (§4.1);
   - Copy for support (the existing `VerdictFooter` copy, plus the case
@@ -421,7 +423,8 @@ The old probed-CDN path merges into replay (§6, step 2).
    parallel on one replay, aggregation, and the combined result card with
    Re-check.
 5. **Ask Dapty client.** The built-in KB (owner U-2), the SSE client, the
-   classifier, the guidance panel, and the cards gate after a give-up.
+   classifier and the guidance panel (the cards gate after a give-up went
+   with the KB packs, owner U-3).
 6. **Ask AI anyway.** The provider chain (A, then B), error classification,
    the deterministic quality check, and the "Not enough evidence" card.
 7. **E2E** with the existing harness:
@@ -441,7 +444,7 @@ The old probed-CDN path merges into replay (§6, step 2).
 | 3 | Someone must own the KB tenant: ingesting the Confluence/KB docs into Qdrant under it, tenant-wide | **Owner decision.** Without documents every answer is a give-up, which is safe. |
 | 4 | No rate limit was found on the public chat route (NOT VERIFIED at ingress); usage is logged in ClickHouse under the KB tenant | One call per question, not per Re-check unless the question changed. |
 | 5 | `gpt-6-luna` on the org's OpenAI/Azure key is NOT VERIFIED | Configurable model name. A model 400/404 falls through to B. |
-| 6 | `kbToModel: off` (the policy default) means the model cannot see cards, so "Ask AI anyway" can cite only checks and code | Expected. Answers will more often end in "Not enough evidence"; the org decides. |
+| 6 | `kbToModel: off` (the policy default) means the model cannot see cards, so "Ask AI anyway" can cite only checks and code (since U-3 there are no pack cards, and no Ask Dapty text reaches the model with either value) | Expected. Answers will more often end in "Not enough evidence"; the org decides. |
 | 7 | Whether the Client's content-script console reaches `Runtime.consoleAPICalled` on the tab (NOT VERIFIED) | A spike in step 2. If not, logs-and-errors in Extension mode covers the page only. |
 | 8 | Removing the Client record loses "loaded by the Client" | Rows say "published now". In Injected mode, page capture keeps real observation. |
 | 9 | Loopback and DNS-to-private page content hosts (replay doc §3.3) | Trust only policy and known Apty origins once `aptyContentOrigins` is set. |
@@ -510,9 +513,8 @@ packs. `replayVersion` (built) already carries it into `playerVersionOf`.
   (`apps/ai-service/src/vector-store/vector-store.service.ts:175-185`).
   So the KB tenant holds **one application per version**: `BUILT_IN_ASK_DAPTY.kbApplicationIds: { "4.x", "5.x" }`.
   Common documents are loaded tenant-wide, and each version's documents
-  under its own application. The Agent calls with the case's version. This
-  matches the Agent's own KB packs, which are already keyed `4.x | 5.x | common`.
-- **Cards** are already per version (`packages/browser-runtime/src/kb/kb-version.ts`).
+  under its own application. The Agent calls with the case's version.
+- **The tab's version** is kept per site (`packages/browser-runtime/src/kb/kb-version.ts`).
 - **Hosts.** A 4.x self-hosted `hostedContentUrl` comes from a file on an
   allowed host, but it names another host. It is used only when its origin
   is in `aptyContentOrigins`; otherwise the row says

@@ -9,7 +9,7 @@ import {
   containsPhrase as kbContainsPhrase,
   analyze as kbTerms,
   namedPhrases,
-} from "../kb/text.js";
+} from "../text/terms.js";
 
 const CODE = /```[\s\S]*?(?:```|$)|`[^`\n]*`/g;
 const MARKDOWN_LINK = /\[([^\]\n]*)\]\([^)\n]*\)/g;
