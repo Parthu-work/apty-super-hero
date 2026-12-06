@@ -26,8 +26,10 @@ import {
   assertCleanCase,
   assertFollowUpAndRecheck,
   assertUserFileAndSession,
+  recordWalk,
   runCase,
   startContentHost,
+  walkCase,
 } from "./se-flow-kit.mjs";
 
 const FIXTURES = join(
@@ -300,6 +302,80 @@ const ANNOUNCE_TITLE = "Why “Quarter close reminder” may not be visible";
 /** The rules a case's rows ran, by family prefix ("AN5-"). */
 const families = (run) =>
   new Set(run.rowIds.map((id) => id.split(":")[1]?.split("-")[0]));
+
+describe("owner C14: the flow walk, 5.x, Phase 3 symptoms", () => {
+  for (const [symptom, message, title] of [
+    [
+      "S-ANNOUNCE",
+      "the announcement 'Quarter close reminder' isn't showing",
+      "Why “Quarter close reminder” may not be visible",
+    ],
+    [
+      "S-CHECKLIST",
+      "the checklist 'Getting started' isn't showing",
+      "Why “Getting started” may not be visible",
+    ],
+    [
+      "S-KC",
+      "the knowledge content 'Sales playbook' isn't showing",
+      "Why “Sales playbook” may not be visible",
+    ],
+    [
+      "S-LOCALE",
+      "the workflow 'Create a lead' shows in English instead of German",
+      "Why “Create a lead” may not show in the reader's language",
+    ],
+    [
+      "S-ONBOARD",
+      "the onboarding task 'New starter' doesn't show",
+      "Why the onboarding task “New starter” may not show or tick",
+    ],
+    ["S-DAPTY", "Dapty is not answering my user", "Ask Dapty chat check"],
+    ["S-LOGS", "any errors in the console?", "Errors and logs"],
+    [
+      "S-PAGE",
+      "I can't select any elements in Studio",
+      "Element selection on this page",
+    ],
+    [
+      "S-SCRIPT",
+      "our custom script is not running on the page",
+      "Errors and logs",
+    ],
+    [
+      "S-SAVE",
+      "the workflow 'Create a lead' doesn't stay in saved workflows",
+      "Why “Create a lead” may not stay in Saved",
+    ],
+    [
+      "S-REMIND",
+      "the reminder for 'Create a lead' never showed",
+      "Why the reminder for “Create a lead” may not show",
+    ],
+    [
+      "S-LINK",
+      "the Apty link to the announcement 'Quarter close reminder' doesn't open",
+      "Why “Quarter close reminder” may not open from its link",
+    ],
+  ]) {
+    it(`${symptom}: message, intake, checklist, result, Ask Dapty, copy, Ask AI anyway, Re-check, reopen`, async () => {
+      const { steps } = await walkCase(harness(), {
+        open: opener("/app.html"),
+        userId: USER,
+        message,
+        title,
+        version: "5.x",
+        fromContent: [TENANT],
+      });
+      content.overrides.clear();
+      recordWalk(symptom, "5.x", steps);
+      assert.deepEqual(
+        Object.entries(steps).filter(([, v]) => !v.startsWith("✓")),
+        [],
+      );
+    });
+  }
+});
 
 describe("Phase 3, 5.x: each symptom and its decided cause", () => {
   it("S-ANNOUNCE: Later in this tab hides it (AN5-A5-04), read from sessionStorage and never kept", async () => {
@@ -632,6 +708,68 @@ describe("Phase 3, 5.x: the union, A-10, the IDs, a how-to and Re-check", () => 
       [],
     );
     assert.ok(!JSON.stringify(model.requests).includes(LATER_MARKER));
+  });
+});
+
+describe("owner C14: edge cases, 5.x", () => {
+  /** An S-ANNOUNCE case with `setup` swapped in for its files. */
+  const announceCase = async (setup) => {
+    setup();
+    try {
+      return await runCase(harness(), {
+        open: opener("/app.html"),
+        userId: USER,
+        message: "the announcement 'Quarter close reminder' isn't showing",
+        title: ANNOUNCE_TITLE,
+      });
+    } finally {
+      content.overrides.clear();
+    }
+  };
+  /** No data, the reason in words (no failure code), and no model request. */
+  const noDataSaying = (run, reason) => {
+    assert.match(run.text, /Could not read Apty's data/);
+    assert.match(run.text, reason);
+    assert.doesNotMatch(run.text, /\b(?:too_large|unparsable)\b/);
+    assert.equal(run.modelRequests, 0);
+  };
+
+  it("an empty announcement.json is no data, read as not JSON", async () => {
+    const run = await announceCase(() =>
+      content.overrides.set(`${env}/announcement.json`, ""),
+    );
+    noDataSaying(run, /announcement\.json failed \(The body is not JSON\.\)/);
+  });
+
+  it("an announcement.json over the 5 MB limit is not read, and says so", async () => {
+    const run = await announceCase(() =>
+      content.overrides.set(
+        `${env}/announcement.json`,
+        JSON.stringify([ANNOUNCEMENT, { pad: "x".repeat(5_100_000) }]),
+      ),
+    );
+    noDataSaying(run, /The file is over 5000000 bytes, the limit for one file/);
+  });
+
+  it("a page no environment's URL matches says so, and never sends the SE to the Client", async () => {
+    const appUrls = JSON.parse(routes()[`${tenant}/app-urls.json`]).map(
+      (application) => ({
+        ...application,
+        environments: application.environments.map((e) => ({
+          ...e,
+          urls: ["https://unmatched.invalid/"],
+        })),
+      }),
+    );
+    const run = await announceCase(() =>
+      content.overrides.set(`${tenant}/app-urls.json`, JSON.stringify(appUrls)),
+    );
+    noDataSaying(
+      run,
+      /no environment's URL pattern in app-urls\.json matches this page, so nothing from Apty loads here/,
+    );
+    assert.match(run.text, /Fix what stopped the Agent reading Apty's files/);
+    assert.doesNotMatch(run.text, /connection to the Apty Client/);
   });
 });
 

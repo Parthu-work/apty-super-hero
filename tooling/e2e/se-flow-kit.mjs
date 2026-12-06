@@ -126,11 +126,12 @@ async function watchPanel(panel, resultName) {
  */
 export async function runCase(
   { browser, model, served },
-  { open, message, title, userId, keep = false, settings = {} },
+  { open, message, title, userId, keep = false, settings = {}, beforeSend },
 ) {
   const page = await open();
   const panel = await openSidePanel(browser, model, page, settings);
   await watchPanel(panel, title);
+  await beforeSend?.(panel);
   const modelBefore = model.requests.length;
   const servedBefore = served.length;
   const sentAt = await panel.evaluate(() => performance.now());
@@ -299,18 +300,21 @@ function keptRowLabels(panel) {
  * kept checklist shows the same summary and every row's area and status.
  * Owner C9-1: each rule's row reads its rule's generic label, and the stored
  * chat holds none of `fromContent` (names only the content files hold, D-2).
+ * `ruleRows: false` for a check that is not a case (the widget check), whose
+ * checklist holds only its context row.
  */
 export async function assertChecklistAfterReload(
   run,
   conversationName,
   fromContent = [],
+  { ruleRows = true } = {},
 ) {
   const { panel } = run;
   const list = panel.getByTestId("case-checklist").last();
   const summary = await list.locator("p").first().innerText();
   const states = await keptRowStates(panel);
   const rules = await keptRowRules(panel);
-  assert.ok(rules.some(Boolean), "the case kept rule rows");
+  if (ruleRows) assert.ok(rules.some(Boolean), "the case kept rule rows");
   // The chat is saved once its turn ends: reload only once the menu lists it.
   await panel.getByRole("button", { name: "Menu", exact: true }).click();
   const before = panel.getByRole("dialog", { name: "Menu" });
@@ -642,4 +646,244 @@ export async function clearExtensionDatabases(extensionPage) {
       db.close();
     }
   });
+}
+
+const WALK_STEPS = [
+  "message",
+  "intake",
+  "checklist",
+  "result",
+  "askDapty",
+  "copyForSupport",
+  "askAiAnyway",
+  "recheck",
+  "reopen",
+];
+
+const WIDGET_TITLE = "Why the widget may not be visible";
+
+/** Each step's outcome, "✓ note" or "✗ what went wrong", for the walk table. */
+function walkSteps() {
+  const steps = Object.fromEntries(WALK_STEPS.map((s) => [s, "not reached"]));
+  const step = async (name, fn) => {
+    try {
+      const note = await fn();
+      steps[name] = note ? `✓ ${note}` : "✓";
+      return true;
+    } catch (error) {
+      steps[name] = `✗ ${String(error.message).split("\n")[0].slice(0, 160)}`;
+      return false;
+    }
+  };
+  return { steps, step };
+}
+
+async function copiedAnswer(panel) {
+  await panel.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          window.__copied = text;
+        },
+      },
+    });
+  });
+  await panel
+    .getByRole("button", { name: "More actions for this answer" })
+    .last()
+    .click();
+  await panel.getByRole("menuitem", { name: "Copy answer" }).click();
+  return until(() => panel.evaluate(() => window.__copied), 5_000, "the copy");
+}
+
+/** WP10 item 5: no URL, page value or ID; content names and kb:// citations may stay. */
+function assertNoLeak(copied, userId) {
+  const leak =
+    /.{0,40}(?:(?<!\bkb):\/\/|\b[0-9a-f]{8}-[0-9a-f]{4}-).{0,30}/i.exec(copied);
+  assert.equal(leak, null, `the copy holds ${leak?.[0]}`);
+  if (userId) assert.ok(!copied.includes(userId), "user ID");
+}
+
+/**
+ * Owner C14 for S-WIDGET: the widget check answers it on its own, with no
+ * case (`CASE_SYMPTOMS`, agent-core symptoms.ts), so the walk checks that
+ * Ask Dapty, Ask AI anyway and Re-check are not offered, and that asking
+ * again gives a fresh card. Its checklist is the context row alone: the
+ * checks it ran are in the card's details.
+ */
+export async function walkWidget(
+  { browser, model },
+  { open, message = "the Apty widget is not appearing", fromContent = [] },
+) {
+  const { steps, step } = walkSteps();
+  const page = await open();
+  const panel = await openSidePanel(browser, model, page);
+  const cards = panel.getByRole("region", { name: WIDGET_TITLE });
+  const modelBefore = model.requests.length;
+  try {
+    const ran = await step("message", async () => {
+      await sendChat(panel, message);
+      await cards.first().waitFor({ timeout: 45_000 });
+    });
+    if (!ran) return { steps };
+    const card = cards.first();
+    await step("intake", async () => {
+      assert.equal(await panel.getByTestId("intake-card").count(), 0);
+      return "none needed";
+    });
+    await step("result", async () => {
+      await openVerdictDetails(card);
+      assert.ok((await card.getByTestId("verdict-details").count()) > 0);
+      assert.equal(model.requests.length, modelBefore, "the model was asked");
+    });
+    await step("checklist", async () => {
+      const kept = await keptChecklistIds(panel);
+      assert.ok(kept.length > 0, "no kept rows");
+      return `${kept.length} rows kept`;
+    });
+    await step("askDapty", async () => {
+      assert.equal(await card.getByText(/Ask Dapty/).count(), 0);
+      return "n/a: no case (CASE_SYMPTOMS)";
+    });
+    await step("copyForSupport", async () => {
+      const copied = await copiedAnswer(panel);
+      assert.ok(copied.startsWith(WIDGET_TITLE), copied.slice(0, 80));
+      assertNoLeak(copied);
+    });
+    await step("askAiAnyway", async () => {
+      assert.equal(
+        await panel.getByRole("button", { name: "Ask AI anyway" }).count(),
+        0,
+      );
+      return "not offered (no case)";
+    });
+    await step("recheck", async () => {
+      assert.equal(
+        await card.getByRole("button", { name: "Re-check" }).count(),
+        0,
+      );
+      await sendChat(panel, message);
+      await cards.nth(1).waitFor({ timeout: 45_000 });
+      return "asked again: a fresh card";
+    });
+    await step("reopen", () =>
+      assertChecklistAfterReload({ panel }, /^the Apty widget/, fromContent, {
+        ruleRows: false,
+      }),
+    );
+  } finally {
+    await panel.close().catch(() => {});
+    await page.close().catch(() => {});
+  }
+  return { steps };
+}
+
+/**
+ * Owner C14 (U-6): one case through every step the SE takes, each step
+ * recorded as "✓" or what went wrong, so a walk table shows every bug at
+ * once. `fromContent` are names only the content files hold, which the
+ * stored chat may not carry (C9-1); the copy for support may (WP10 item 5).
+ * With `width`, the panel is that many pixels wide and must not scroll
+ * sideways.
+ */
+export async function walkCase(h, spec) {
+  const { steps, step } = walkSteps();
+  let run;
+  const ran = await step("message", async () => {
+    run = await runCase(h, {
+      ...spec,
+      keep: true,
+      ...(spec.width && {
+        beforeSend: (panel) =>
+          panel.setViewportSize({ width: spec.width, height: 640 }),
+      }),
+    });
+  });
+  if (!ran) return { steps, run };
+  const { panel, card } = run;
+  try {
+    await step("intake", async () =>
+      run.times.intake === undefined
+        ? "none needed"
+        : `Run checks after ${Math.round(run.times.runEnabled - run.times.intake)} ms`,
+    );
+    await step("checklist", async () => {
+      assert.ok(run.keptRowIds.length > 0, "no kept rows");
+      return `${run.keptRowIds.length} rows kept`;
+    });
+    await step("result", async () => {
+      assert.equal(await card.getByTestId("case-result").count(), 1);
+      if (!spec.width) return undefined;
+      const wide = await panel.evaluate(
+        () => document.documentElement.scrollWidth,
+      );
+      assert.ok(
+        wide <= spec.width,
+        `${wide} px wide in a ${spec.width} px panel`,
+      );
+      return `fits ${spec.width} px`;
+    });
+    await step("askDapty", async () => {
+      assert.ok(run.rowIds.includes("ask-dapty"), "no Ask Dapty row");
+      const row = run.rowsSeen.find((text) => /Ask Dapty/.test(text)) ?? "";
+      return row.replace(/\s+/g, " ").slice(0, 60);
+    });
+    let status;
+    await step("copyForSupport", async () => {
+      const copied = await copiedAnswer(panel);
+      const head = /^Case: (\w+) · Apty ([45]\.x)/m.exec(copied);
+      assert.ok(head, `no case line in: ${copied.slice(0, 80)}`);
+      status = head[1];
+      assert.equal(head[2], spec.version, "the copy's version");
+      assertNoLeak(copied, spec.userId);
+      return status;
+    });
+    await step("askAiAnyway", async () => {
+      const button = panel.getByRole("button", { name: "Ask AI anyway" });
+      const offered = (await button.count()) > 0;
+      const expected = status === "clear" || status === "no_data";
+      assert.equal(offered, expected, `offered on a ${status} case`);
+      if (!offered) return "not offered (found something)";
+      await button.last().click();
+      const answer = panel.getByTestId("ask-ai-card").last();
+      await answer.waitFor({ timeout: 30_000 });
+      return `card ${await answer.getAttribute("data-status")}`;
+    });
+    await step("recheck", async () => {
+      const intakes = await panel.getByTestId("intake-card").count();
+      const cards = panel.getByRole("region", { name: spec.title });
+      const before = await cards.count();
+      await card.getByRole("button", { name: "Re-check" }).click();
+      await cards.nth(before).getByTestId("case-result").waitFor({
+        timeout: 45_000,
+      });
+      assert.equal(
+        await panel.getByTestId("intake-card").count(),
+        intakes,
+        "Re-check asked for the IDs again",
+      );
+    });
+    await step("reopen", async () => {
+      await assertChecklistAfterReload(
+        run,
+        new RegExp(
+          `^${spec.message.slice(0, 30).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`,
+        ),
+        spec.fromContent ?? [],
+      );
+    });
+  } finally {
+    await panel.close().catch(() => {});
+    await run.page.close().catch(() => {});
+  }
+  return { steps, run };
+}
+
+/** With SE_FLOW_WALK=<file>, each walk appends one JSON line for the review table. */
+export function recordWalk(symptom, version, steps) {
+  const file = process.env.SE_FLOW_WALK;
+  if (file) {
+    appendFileSync(file, `${JSON.stringify({ symptom, version, steps })}\n`);
+  }
 }

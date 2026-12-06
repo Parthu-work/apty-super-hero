@@ -24,8 +24,11 @@ import {
   assertChecklistAfterReload,
   assertCleanCase,
   assertFollowUpAndRecheck,
+  recordWalk,
   runCase,
   startContentHost,
+  walkCase,
+  walkWidget,
 } from "./se-flow-kit.mjs";
 
 /** Each listing of the rule in the result is under "Possible causes" (run.issues holds both lists). */
@@ -172,6 +175,61 @@ const clean = (run) =>
   assertCleanCase(run, { contentConfigs: CONTENT_CONFIGS, token: true });
 const caseOn = (path, options) =>
   runCase(harness(), { open: opener(path), userId: "user-0001", ...options });
+
+describe("owner C14: the flow walk, 4.x, S-WIDGET", () => {
+  it("S-WIDGET: the widget check card through every step", async () => {
+    const { steps } = await walkWidget(harness(), {
+      open: opener("/crm/app.html"),
+      fromContent: ["Sales team", "Call centre", "FIXTURE CRM", TENANT],
+    });
+    recordWalk("S-WIDGET", "4.x", steps);
+    assert.deepEqual(
+      Object.entries(steps).filter(([, v]) => !v.startsWith("✓")),
+      [],
+    );
+  });
+});
+
+describe("owner C14: the flow walk, 4.x, Phase 1 symptoms", () => {
+  for (const [symptom, message, title] of [
+    [
+      "S-LIST",
+      "My workflow 'Close a deal' is not visible in the widget",
+      "Why “Close a deal” may not be visible",
+    ],
+    [
+      "S-AUTO",
+      "workflow 'Create a lead' doesn't start automatically",
+      "Why “Create a lead” may not start by itself",
+    ],
+    [
+      "S-LAUNCH",
+      "the 'Create a lead' workflow doesn't open when I click it",
+      "Why “Create a lead” may not open",
+    ],
+    [
+      "S-STEP",
+      "workflow 'Create a lead' step 1 is stuck",
+      "Why “Create a lead” may be stuck or end early",
+    ],
+  ]) {
+    it(`${symptom}: message, intake, checklist, result, Ask Dapty, copy, Ask AI anyway, Re-check, reopen`, async () => {
+      const { steps } = await walkCase(harness(), {
+        open: opener("/crm/app.html"),
+        userId: "user-0001",
+        message,
+        title,
+        version: "4.x",
+        fromContent: ["Sales team", "Call centre", "FIXTURE CRM", TENANT],
+      });
+      recordWalk(symptom, "4.x", steps);
+      assert.deepEqual(
+        Object.entries(steps).filter(([, v]) => !v.startsWith("✓")),
+        [],
+      );
+    });
+  }
+});
 
 describe("SE flow WP15, 4.x: the four workflow symptoms", () => {
   it("S-LIST: a flow hidden from the widget", async () => {

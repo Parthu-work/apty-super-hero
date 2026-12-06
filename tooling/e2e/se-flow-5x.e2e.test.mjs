@@ -32,9 +32,12 @@ import {
   assertFollowUpAndRecheck,
   clearExtensionDatabases,
   extensionStorageText,
+  recordWalk,
   runCase,
   startContentHost,
   until,
+  walkCase,
+  walkWidget,
 } from "./se-flow-kit.mjs";
 
 const FIXTURES = join(
@@ -188,6 +191,69 @@ const clean = (run) =>
   assertCleanCase(run, { contentConfigs: [`${tenant}/content-config.json`] });
 const caseOn = (path, options) =>
   runCase(harness(), { open: opener(path), userId: "user-0001", ...options });
+
+const FROM_CONTENT_5X = [
+  "Sales team",
+  "New hires",
+  "Start the tour",
+  "#tour-start",
+  TENANT,
+];
+
+describe("owner C14: the flow walk, 5.x, S-WIDGET", () => {
+  it("S-WIDGET: the widget check card through every step", async () => {
+    const { steps } = await walkWidget(harness(), {
+      open: opener("/app.html"),
+      fromContent: FROM_CONTENT_5X,
+    });
+    recordWalk("S-WIDGET", "5.x", steps);
+    assert.deepEqual(
+      Object.entries(steps).filter(([, v]) => !v.startsWith("✓")),
+      [],
+    );
+  });
+});
+
+describe("owner C14: the flow walk, 5.x, Phase 1 symptoms", () => {
+  for (const [symptom, message, title] of [
+    [
+      "S-LIST",
+      "My workflow 'Take a tour' is not visible in the widget",
+      "Why “Take a tour” may not be visible",
+    ],
+    [
+      "S-AUTO",
+      "workflow 'Create a lead' doesn't start automatically",
+      "Why “Create a lead” may not start by itself",
+    ],
+    [
+      "S-LAUNCH",
+      "the 'Take a tour' workflow doesn't open when I click it",
+      "Why “Take a tour” may not open",
+    ],
+    [
+      "S-STEP",
+      "workflow 'Take a tour' step 1 is stuck",
+      "Why “Take a tour” may be stuck or end early",
+    ],
+  ]) {
+    it(`${symptom}: message, intake, checklist, result, Ask Dapty, copy, Ask AI anyway, Re-check, reopen`, async () => {
+      const { steps } = await walkCase(harness(), {
+        open: opener("/app.html"),
+        userId: "user-0001",
+        message,
+        title,
+        version: "5.x",
+        fromContent: FROM_CONTENT_5X,
+      });
+      recordWalk(symptom, "5.x", steps);
+      assert.deepEqual(
+        Object.entries(steps).filter(([, v]) => !v.startsWith("✓")),
+        [],
+      );
+    });
+  }
+});
 
 describe("SE flow WP15, 5.x: the four workflow symptoms", () => {
   it("S-LIST: a workflow hidden from the widget", async () => {

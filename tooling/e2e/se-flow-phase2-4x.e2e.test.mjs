@@ -23,8 +23,10 @@ import {
   assertBareHowTo,
   assertCleanCase,
   assertFollowUpAndRecheck,
+  recordWalk,
   runCase,
   startContentHost,
+  walkCase,
 } from "./se-flow-kit.mjs";
 
 const FIXTURES = join(
@@ -185,6 +187,45 @@ const caseOn = (path, options) =>
   runCase(harness(), { open: opener(path), userId: "user-0001", ...options });
 
 const validations = JSON.parse(fixture("validation.json"));
+
+describe("owner C14: the flow walk, 4.x, Phase 2 symptoms", () => {
+  for (const [symptom, path, message, title] of [
+    [
+      "S-TOOLTIP",
+      "/crm/app.html",
+      "My tooltip 'Account owner help' isn't showing",
+      "Why “Account owner help” may not be visible",
+    ],
+    [
+      "S-LAUNCHER",
+      "/crm/app.html",
+      "the 'Start lead tour' launcher is not visible",
+      "Why “Start lead tour” may not be visible",
+    ],
+    [
+      "S-VALIDATION",
+      "/crm/form.html",
+      "the 'Email field check' validation is not firing",
+      "Why the “Email field check” validation may not check its field or hold its button",
+    ],
+  ]) {
+    it(`${symptom}: message, intake, checklist, result, Ask Dapty, copy, Ask AI anyway, Re-check, reopen`, async () => {
+      const { steps } = await walkCase(harness(), {
+        open: opener(path),
+        userId: "user-0001",
+        message,
+        title,
+        version: "4.x",
+        fromContent: [TENANT],
+      });
+      recordWalk(symptom, "4.x", steps);
+      assert.deepEqual(
+        Object.entries(steps).filter(([, v]) => !v.startsWith("✓")),
+        [],
+      );
+    });
+  }
+});
 
 describe("Phase 2, 4.x: each symptom", () => {
   it("S-TOOLTIP: the tooltip's XPath element is not on the page (TP4)", async () => {

@@ -28,8 +28,10 @@ import {
   assertCleanCase,
   assertFollowUpAndRecheck,
   assertUserFileAndSession,
+  recordWalk,
   runCase,
   startContentHost,
+  walkCase,
 } from "./se-flow-kit.mjs";
 
 const FIXTURES = join(
@@ -270,6 +272,80 @@ const ANNOUNCE_TITLE = "Why “Quarter close” may not be visible";
 /** The rules a case's rows ran, by family prefix ("AN4-"). */
 const families = (run) =>
   new Set(run.rowIds.map((id) => id.split(":")[1]?.split("-")[0]));
+
+describe("owner C14: the flow walk, 4.x, Phase 3 symptoms", () => {
+  for (const [symptom, message, title] of [
+    [
+      "S-ANNOUNCE",
+      "the announcement 'Quarter close' isn't showing",
+      "Why “Quarter close” may not be visible",
+    ],
+    [
+      "S-CHECKLIST",
+      "the checklist 'Getting started' isn't showing",
+      "Why “Getting started” may not be visible",
+    ],
+    [
+      "S-KC",
+      "the knowledge content 'Expense policy' isn't showing",
+      "Why “Expense policy” may not be visible",
+    ],
+    [
+      "S-LOCALE",
+      "the workflow 'Create a lead' shows in English instead of French",
+      "Why “Create a lead” may not show in the reader's language",
+    ],
+    [
+      "S-ONBOARD",
+      "the onboarding task 'New starter' doesn't show",
+      "Why the onboarding task “New starter” may not show or tick",
+    ],
+    ["S-DAPTY", "Dapty is not answering my user", "Ask Dapty chat check"],
+    ["S-LOGS", "any errors in the console?", "Errors and logs"],
+    [
+      "S-PAGE",
+      "I can't select any elements in Studio",
+      "Element selection on this page",
+    ],
+    [
+      "S-SCRIPT",
+      "our custom script is not running on the page",
+      "Errors and logs",
+    ],
+    [
+      "S-SAVE",
+      "the workflow 'Create a lead' doesn't stay in saved workflows",
+      "Why “Create a lead” may not stay in Saved",
+    ],
+    [
+      "S-REMIND",
+      "the reminder for 'Create a lead' never showed",
+      "Why the reminder for “Create a lead” may not show",
+    ],
+    [
+      "S-LINK",
+      "the Apty link to the announcement 'Quarter close' doesn't open",
+      "Why “Quarter close” may not open from its link",
+    ],
+  ]) {
+    it(`${symptom}: message, intake, checklist, result, Ask Dapty, copy, Ask AI anyway, Re-check, reopen`, async () => {
+      const { steps } = await walkCase(harness(), {
+        open: opener("/crm/app.html"),
+        userId: USER,
+        message,
+        title,
+        version: "4.x",
+        fromContent: [TENANT],
+      });
+      content.overrides.clear();
+      recordWalk(symptom, "4.x", steps);
+      assert.deepEqual(
+        Object.entries(steps).filter(([, v]) => !v.startsWith("✓")),
+        [],
+      );
+    });
+  }
+});
 
 describe("Phase 3, 4.x: each symptom and its decided cause", () => {
   it("S-ANNOUNCE: dismissed in this browser session (AN4-A4-08), only the ids read from sessionStorage; its template is not published (AN4-A4-14, the reused D-14)", async () => {

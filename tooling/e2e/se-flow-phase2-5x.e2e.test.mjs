@@ -25,8 +25,10 @@ import {
   assertBareHowTo,
   assertCleanCase,
   assertFollowUpAndRecheck,
+  recordWalk,
   runCase,
   startContentHost,
+  walkCase,
 } from "./se-flow-kit.mjs";
 
 const FIXTURES = join(
@@ -152,6 +154,44 @@ const caseOn = (path, options) =>
   runCase(harness(), { open: opener(path), ...options });
 const TOOLTIP_TITLE = "Why “Lead source help” may not be visible";
 
+describe("owner C14: the flow walk, 5.x, Phase 2 symptoms", () => {
+  for (const [symptom, path, message, title] of [
+    [
+      "S-TOOLTIP",
+      "/app.html",
+      "My tooltip 'Lead source help' isn't showing",
+      "Why “Lead source help” may not be visible",
+    ],
+    [
+      "S-LAUNCHER",
+      "/app.html",
+      "the 'Start: Create a lead' launcher is not visible",
+      "Why “Start: Create a lead” may not be visible",
+    ],
+    [
+      "S-VALIDATION",
+      "/form.html",
+      "the 'Email format' validation is not firing",
+      "Why the “Email format” validation may not check its field or hold its button",
+    ],
+  ]) {
+    it(`${symptom}: message, intake, checklist, result, Ask Dapty, copy, Ask AI anyway, Re-check, reopen`, async () => {
+      const { steps } = await walkCase(harness(), {
+        open: opener(path),
+        message,
+        title,
+        version: "5.x",
+        fromContent: [TENANT],
+      });
+      recordWalk(symptom, "5.x", steps);
+      assert.deepEqual(
+        Object.entries(steps).filter(([, v]) => !v.startsWith("✓")),
+        [],
+      );
+    });
+  }
+});
+
 describe("Phase 2, 5.x: each symptom", () => {
   it("S-TOOLTIP: the tooltip's element is not on the page (TP5)", async () => {
     const run = await caseOn("/app.html", {
@@ -270,5 +310,53 @@ describe("Phase 2, 5.x: wording and context", () => {
 
   it("a bare how-to makes no content request", async () => {
     await assertBareHowTo(harness(), opener("/app.html"));
+  });
+});
+
+describe("owner C14: edge cases, 5.x", () => {
+  const message = "the 'Email format' validation is not firing";
+  const title =
+    "Why the “Email format” validation may not check its field or hold its button";
+
+  it("with no regex worker the format row is not decided, never a cause", async () => {
+    const run = await caseOn("/form.html", {
+      message,
+      title,
+      // The worker starts at the first match, so removing it first leaves
+      // the runner none to start (runner.ts `extensionWorker`).
+      beforeSend: (panel) =>
+        panel.evaluate(() => {
+          delete window.Worker;
+        }),
+    });
+    clean(run);
+    assert.ok(
+      run.rowsSeen.some((text) =>
+        /^Not decided: .*The format \(regular expression\) compilesThe regex worker did not check the format\./.test(
+          text,
+        ),
+      ),
+      run.rowsSeen.join(" | "),
+    );
+    assert.ok(!run.issues.includes("VD5-V5-09"), run.issues.join());
+    assert.ok(
+      run.notChecked.includes("The format (regular expression) compiles"),
+      run.notChecked.join(" | "),
+    );
+  });
+
+  it("a 320 px panel: every step of the walk, with nothing scrolling sideways", async () => {
+    const { steps } = await walkCase(harness(), {
+      open: opener("/form.html"),
+      message,
+      title,
+      version: "5.x",
+      fromContent: [TENANT],
+      width: 320,
+    });
+    assert.deepEqual(
+      Object.entries(steps).filter(([, v]) => !v.startsWith("✓")),
+      [],
+    );
   });
 });
