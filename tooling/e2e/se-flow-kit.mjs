@@ -97,12 +97,12 @@ async function watchPanel(panel, resultName) {
       if (document.querySelector('[data-testid="intake-card"]')) {
         times.intake ??= now;
       }
-      // B7: when the card's Run checks can be pressed (the SE's typing
-      // aside), seen through the button's own disabled attribute.
-      const run = document.querySelector(
-        '[data-testid="intake-card"] button[type="submit"]',
-      );
-      if (run && !run.disabled) times.runEnabled ??= now;
+      // B7: when the card's Run checks can be pressed. The form's aria-busy
+      // leaves out a value the SE still has to type.
+      const form = document.querySelector('[data-testid="intake-card"] form');
+      if (form && form.getAttribute("aria-busy") === "false") {
+        times.runEnabled ??= now;
+      }
       for (const li of shown) {
         rows[li.getAttribute("data-row-id")] = li.textContent ?? "";
       }

@@ -49,6 +49,24 @@ describe("IntakeCard", () => {
     expect(onRun).toHaveBeenCalledWith({});
   });
 
+  it("marks its form busy only while the chat is busy, not while a value is missing (owner B7)", () => {
+    const { rerender } = render(
+      <IntakeCard intake={intakeOf({ missing: ["userId"] })} onRun={vi.fn()} />,
+    );
+    const form = screen
+      .getByRole("button", { name: "Run checks" })
+      .closest("form");
+    expect(form).toHaveAttribute("aria-busy", "false");
+    rerender(
+      <IntakeCard
+        intake={intakeOf({ missing: ["userId"] })}
+        onRun={vi.fn()}
+        busy
+      />,
+    );
+    expect(form).toHaveAttribute("aria-busy", "true");
+  });
+
   it("sends what the SE changed, and a value that did not come from the page", () => {
     const onRun = vi.fn();
     render(

@@ -124,6 +124,7 @@ export function IntakeCard({ intake, onRun, busy = false }: IntakeCardProps) {
         )}
         <form
           className="space-y-3"
+          aria-busy={busy}
           onSubmit={(event) => {
             event.preventDefault();
             onRun(given());

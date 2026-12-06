@@ -2466,6 +2466,31 @@ Fail-then-pass: with the button held disabled for 1 s after the card
 case failed: "Run checks enabled 1001 ms after the intake card". Without
 it, `se-flow-5x` 26/26 and `se-flow-4x` 26/26.
 
+### B7 hardening (CONTINUE step 4, 2026-12-06)
+
+**Cause of the 530 ms failure.** The card renders mid-turn: the turn that
+showed it still saves the session (`apty-agent.ts` `saveSession` before
+`execution_complete`), and Run checks stayed disabled until the chat was
+idle. Under parallel load that save tail passed 500 ms.
+
+**What changed.** Run checks is usable as soon as the card renders.
+`intake-display.tsx` holds a press made during that turn's tail and sends
+it once the turn ends (idle or error), so the press never lands in a
+second concurrent turn. Once the turn has ended, the button follows the
+chat's status as before. The card's form carries `aria-busy` with the
+chat's busy state, so the measure leaves out a value the SE still has to
+type. `se-flow-kit.mjs` takes both times on the panel's clock in a
+MutationObserver: the card's first render, and the first time its form is
+not busy. The limit stays 500 ms.
+
+Fail-then-pass:
+- unit: `intake-display.test.tsx` (3 of 4 fail on the old source) and the
+  `aria-busy` case in `intake-card.test.tsx` (fails without the attribute);
+- E2E: with the button held for 1 s after mount (a temporary mutation in
+  `intake-display.tsx`, reverted), the 5.x S-AUTO case failed with "Run
+  checks enabled 1002 ms after the intake card";
+- without the mutation: `se-flow-5x` 27/27 and `se-flow-4x` 27/27.
+
 ### Owner B8: the ST5 rows against the released player
 
 **Branches.** `rc-5.2.4` (`797f25945`) contains the pin `3f3adba` and
@@ -2855,6 +2880,8 @@ assertion change the items need is approved; each is recorded in §6.
 
 | `tooling` `e2e se-flow-phase3-4x` ("owner A2: … letznavId …") | **Extended (owner A2, CONTINUE step 3, approved):** also asserts the page's `apty-user-id` is unchanged after the case; two new Injected-mode cases (with the key: no intake, read once; without: the SE is asked and no key is created) |
 | `browser-runtime` `apty/probes/no-page-code.test.ts`, `apty/case-run/case-intake.test.ts` ((new cases)) | **Added (owner A2):** the in-page reader never writes the key (mutation-proven); top frame, isolated world; the same key in both 4.x modes |
+| `tooling/e2e/se-flow-kit.mjs` B7 measure (the submit button's `disabled`) | **Harness, same limit (owner B7 hardening, CONTINUE step 4):** "enabled" is now the first time the card's form is not `aria-busy`, so typing is left out; the 500 ms limit and every case using it are unchanged. 1 s hold fails (1002 ms) |
+| `extension` `intake-display.test.tsx`, `ui` `intake-card.test.tsx` ((new)) | **Added (owner B7):** Run checks can be pressed while the turn that showed the card is still saving; a press then is held and sent once at idle or error; the form is busy only with the chat |
 
 ## 7. Partial, and why
 
