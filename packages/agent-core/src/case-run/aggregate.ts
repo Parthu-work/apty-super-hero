@@ -11,8 +11,8 @@ import {
   ruleStatus,
 } from "../apty/coverage/registry.js";
 import type { CheckGroup, SymptomId } from "../apty/coverage/symptoms.js";
-import type { VersionNote } from "../apty/coverage/version-names.js";
 import { GROUP_ORDER } from "../apty/coverage/symptoms.js";
+import type { VersionNote } from "../apty/coverage/version-names.js";
 import type { ChecklistRow } from "./rows.js";
 
 export interface CaseCause {
