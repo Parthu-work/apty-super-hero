@@ -6,37 +6,34 @@ and `CONTINUE.md` §3 (rules). Open other docs by section only; never read
 
 ## Head
 
-`phase1-4x` after C15 push 1: the B7 follow-up (`ea407322`), F1 Client
-card hidden with the record off (`7358a87e`), the owner's 2026-12-06
-answers in review §4. Earlier: C11-1, C9-1, A2, B7, C12, C13, C14.
+`phase1-4x` after C15 push 2: the version names (review "C15 (U-7):
+one feature, two names"; mapping in agent-core
+`apty/coverage/version-names.ts`). Push 1: B7 follow-up, F1, §4 answers.
 
 ## Exact next step
 
-C15 push 2, the version names (owner C15 step 4, review §4):
-- 4.x "onboarding" ≡ 5.x "checklists", cited: 4.x `onboarding.json`
-  (apty-assist `player3.0/src/shared/helpers/cdn-helpers.ts:13`),
-  `OnBoardingTask` (`common-models.types.ts:219-229`), progress kept as
-  `checklists`/`checklistsProgress` (`user-identification.effects.ts:236-270`);
-  5.x `checklist.json` (apty-dap `cdn-api/.../application-environment-files.ts:197`),
-  `checklist.schemas.ts:20-48`, `checklist-user-preference.service.ts:50-56`.
-  The earlier "4.x has checklists" was this onboarding feature.
-- 5.x S-ONBOARD → the S-CHECKLIST checks, "In Apty 5.x this is called
-  checklists"; 4.x S-CHECKLIST → the S-ONBOARD checks. Version shown.
-  Fail-then-pass for 5.x S-ONBOARD's definite ✗; E2E for "checklist" and
-  "onboarding" wording on both versions.
-- 4.x S-REMIND: no reminder/nudge/snooze in `player3.0/src` @bbb4cbc5 →
-  `notInVersion`, closest NOT VERIFIED (recurring announcements,
-  `announcements.effects.ts:295-312`); no checks, no model call; E2E.
-Push 3: 4.x edge-case E2E (empty, huge, no matching environment) in
-`se-flow-phase3-4x`; "5.x only" texts; `checkPack.getFiles` on 5.x pages;
-4.x S-SAVE rows. Push 4: the parity table (with the name mappings) and
-parity E2E. Then D.
+C15 push 3:
+- 4.x edge-case E2E in `se-flow-phase3-4x` (empty file, over 5 MB, an
+  app-urls override no environment matches; 4.x environments use `url`,
+  e.g. `appUrls[0].environments["1"].url`), mirroring "owner C14: edge
+  cases, 5.x" in `se-flow-phase3-5x`.
+- "5.x only" texts and comments: en.json `version4x` (about line 1915) and
+  `harCheck.version4x` (about 2705), `element-not-found.ts:936`,
+  `content-not-visible-4x.ts:201-214` (now unreachable for checklists but
+  still for other kinds), responder/apty-files/lookup comments, the
+  browser-runtime README (about line 141). `grep -rn "5.x only"`.
+- `checkPack.getFiles` ("A 4.x tenant's files can still be read") on 5.x
+  pages (get-evidence.tsx:517).
+- 4.x S-SAVE rows (users/{id}.json favourites, completed items, a failed
+  read or write; cite bbb4cbc5), phase 3 manifest, FAMILY_LAYER, E2E.
+Push 4: the parity table (symptom × version, with the name mappings above)
+and one parity E2E per symptom × version. Then D.
 
 ## Open owner items (CONTINUE.md §6)
 
 1–7. ~~C9-1, C11-1, A2, B7, C12, C13, C14~~ done and verified. C12
    F1/F2/F3: KEEP (review §4); F1's hide done.
-8. C15 (U-7): in progress (push 1 done).
+8. C15 (U-7): in progress (pushes 1 and 2 done).
 9. D: full E2E with budgets, preflight, coverage audit, §9, hand-test.
 
 ## Doc sections

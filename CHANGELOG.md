@@ -6,6 +6,7 @@ full commit-level history.
 
 ## Unreleased
 
+- **Owner C15 step 4 (U-7, 2026-12-06): one feature, two names**: 4.x "onboarding" and 5.x "checklists" are one feature (cited in `ALL-FEATURES-REVIEW.md` "C15 (U-7)"). Asking about onboarding on 5.x runs the checklist checks, and a checklist on 4.x runs the onboarding checks, each with "In Apty <version> this is called <name>." on the result and in Copy for support. A reminder on 4.x, which has none, gets a "Not in Apty 4.x" card naming recurring announcements as the closest feature (NOT VERIFIED), with no checks, case or model call. Also: the Connections page hides the Apty Client card while the policy keeps the Client record off (owner F1), and an older intake card shown again during a later turn holds no press (B7 follow-up).
 - **Owner C14 (U-6, 2026-12-06): the flow walk, and four fixes it found**: every symptom on both versions walked through message, intake, kept checklist, result, Ask Dapty, Copy for support, Ask AI anyway, Re-check and reopen, all passing (`ALL-FEATURES-REVIEW.md` "C14 (U-6)"). Fixed:
   - one checked area reads "Checked 1 area" (was "1 areas"), in the checklist and the copy;
   - a file the Agent could not read says why in words, without the failure code ("too_large: …");

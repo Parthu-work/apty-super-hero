@@ -2633,6 +2633,47 @@ The walk describes are in `se-flow-5x`, `se-flow-4x`, `se-flow-phase2-5x`, `se-f
 
 Runs (each file alone): Phase 1 walks 4/4 + 4/4; Phase 2 3/3 + 3/3; Phase 3 12/12 + 12/12; S-WIDGET 1/1 + 1/1; edge cases 2/2 (`phase2-5x`) and 3/3 (`phase3-5x`).
 
+### C15 (U-7): one feature, two names, and one 4.x lacks (CONTINUE step 8, 2026-12-06)
+
+**4.x onboarding and 5.x checklists are one feature** (same role, item
+list, own segments, completion kept in the user's record):
+
+| | 4.x "onboarding" | 5.x "checklists" |
+|---|---|---|
+| Data file | `onboarding.json`, apty-assist:player3.0/src/shared/helpers/cdn-helpers.ts:13@bbb4cbc5 | `checklist.json`, apty-dap:packages/libs/shared/cdn-api/src/application-environment-files.ts:197@3f3adba8 |
+| Item shape | `OnBoardingTask` (items, segments), player3.0/src/shared/types/common-models.types.ts:219-229@bbb4cbc5 | items (targetId, type, order), segmentIds, packages/libs/shared/contracts/src/dap/checklist/checklist.schemas.ts:20-48@3f3adba8 |
+| Completion | `ToolType.OnBoarding` with subtype `ToolsCompletion.Checklists` → `checklists`; initiated/completed → `checklistsProgress`, player3.0/src/components/app/user-identification/user-identification.effects.ts:236-270@bbb4cbc5; `ToolsCompletion.Checklists` common-models.types.ts:310-319 | `checklistsProgress`, `checklists`, packages/apps/player/src/main-content-script/widget/content/user-preference/checklist-user-preference.service.ts:50-56@3f3adba8 |
+
+The earlier note "4.x has checklists" (NEXT, C14 hand-off) was this
+onboarding feature: its progress key is named `checklists`; there is no
+checklist file in `player3.0/src`. The 5.x admin tenant-onboarding screen is
+not a player feature and plays no part.
+
+**4.x has no reminders.** `git grep -i -E "remind|nudge|snooze"
+bbb4cbc5 -- player3.0/src` gives 0 lines. The 5.x reminder
+(`user-preference.schema.ts:79-87@3f3adba8`, `reminder-scheduler.service.ts:41`)
+has no 4.x equivalent that can be cited. Closest, NOT VERIFIED as the same:
+recurring announcements (author-scheduled, `announcements.effects.ts:293-313`,
+`recurring-announcement.helpers.ts`).
+
+**What the SE sees.** The version is the intake's (given, message, pinned
+or page), else the tab's.
+
+| Asked | 4.x | 5.x |
+|---|---|---|
+| S-ONBOARD ("onboarding") | ON4 checks, no note | CL5 checks (route `content("checklist")`), "In Apty 5.x this is called checklists." on the result and in Copy for support |
+| S-CHECKLIST ("checklist") | ON4 checks (route `content("workflow")`, as 4.x S-ONBOARD), "In Apty 4.x this is called onboarding." | CL5 checks, no note |
+| S-REMIND ("reminder") | "Reminders in Apty 4.x" card: "Not in Apty 4.x", "Apty 4.x has no reminders…", the closest feature NOT VERIFIED. No intake card, no case, no checklist, no item, environment or user file, no Ask Dapty, no model call. The intake still reads the tenant's and application's own files to settle the version and page user | UH5 checks, no note |
+
+The table lives in `agent-core/src/apty/coverage/version-names.ts`
+(`VERSION_NAMES`, with the citations above); `symptomsForVersion` maps the
+asked symptoms, and the responder asks the intake again with the mapped
+ones, so the card's groups and missing fields are the version's own. Before
+the fix, 5.x S-ONBOARD searched workflows for the task's name and could show
+a definite ✗ ("no workflow named …"); 4.x S-CHECKLIST answered "the 4.x
+checks cover flows and the widget so far, not a checklist"; 4.x S-REMIND
+ran the intake and gave candidates.
+
 ### Owner B8: the ST5 rows against the released player
 
 **Branches.** `rc-5.2.4` (`797f25945`) contains the pin `3f3adba` and
@@ -2866,7 +2907,7 @@ C11-1, B7, the C12 removals, C13 and C14 verified.
 | F3 | The HAR check page (C12) | KEEP |
 | B7 follow-up | An older intake card mounted again during a later busy turn | Held only while this tool's message is the last assistant message and the chat is busy; otherwise disabled while busy. **As done:** "the last message is this card's assistant message", since every later turn adds its user message before going busy (`use-chat.ts` `runSendMessage`, `continueConversation`) and regenerate removes the card's message first; "last assistant message" alone would still read the moment after a press, before the next answer, as the card's own turn |
 | C14 gap | The empty, huge and no-matching-environment cases | Add the 4.x cases (another content host and paths) in C15's E2E |
-| C15 step 4 | Version-only features | 4.x "onboarding" and 5.x "checklists": cite whether they are one feature before any `notInVersion`; if they are, say "In Apty <version> this is called <name>" and run that version's checks; if not citable, `notInVersion` naming the closest feature as NOT VERIFIED, never a definite ✗. The same for 4.x S-REMIND. Name mappings go in the parity table |
+| C15 step 4 | Version-only features | 4.x "onboarding" and 5.x "checklists": cite whether they are one feature before any `notInVersion`; if they are, say "In Apty <version> this is called <name>" and run that version's checks; if not citable, `notInVersion` naming the closest feature as NOT VERIFIED, never a definite ✗. The same for 4.x S-REMIND. Name mappings go in the parity table **As done (push 2):** see "C15 (U-7): one feature, two names" |
 
 **C13 (U-5) as done, 2026-12-06.** The zh copy requirement is removed from
 the live prompts: `FINISH-ALL.md` (Phase 3 step 3 and step 4 titles,
@@ -3057,6 +3098,10 @@ relevance) are behaviour, not copy, and stay.
 | `tooling/e2e/se-flow-kit.mjs` `runCase` | **Harness, option added (owner C14):** `beforeSend(panel)` runs after the panel opens; no existing case passes it |
 | `tooling/e2e` six `se-flow-*` files, `widget-not-visible.test.ts` ("names missing data…") and four other pack tests, `case-checklist.test.tsx`, `support-copy.test.ts`, `case-replay.test.ts`, `apty-files.test.ts` | **Added (owner C14):** the walk describes, the edge cases, and one fail-then-pass case per fix. In `widget-not-visible.test.ts` one assertion is added to an existing case (an own-read failure's next check); no existing assertion changed |
 | `extension` `intake-display.test.tsx` (fixture) | **Fixture only (owner B7 follow-up, 2026-12-06):** the chat context now carries `messages` with the card's tool call last, and "a later turn runs" adds that turn's user message before going busy, as `use-chat.ts` does; every assertion is unchanged. New case: an older card mounted during a later busy turn is disabled and holds no press (fails on the old source) |
+| `agent-core` `apty/coverage/version-names.test.ts` ((new)), `browser-runtime` `responder.test.ts` (4 new), `support-copy.test.ts` (1 new), `ui` `case-result.test.tsx` (2 new), `extension` `check-result-card.test.tsx` (1 new) | **Added (owner C15 step 4):** the mapping and its citations; 5.x onboarding → the checklist route and symptoms with the note and no workflow finding; 4.x checklist → onboarding; 4.x reminder → no intake card, no read by the checks, no case, the closest feature NOT VERIFIED; 5.x reminder unchanged; the note in Copy for support and on the result; the not-in-version card has no ✗, no cause, no Get evidence. Each new-behaviour case fails on the old source |
+| `tooling` `e2e se-flow-phase3-4x` walk rows (S-CHECKLIST "the checklist 'Getting started'", title "Why “Getting started” may not be visible"; S-REMIND in the walk) | **Changed (owner C15 step 4, 2026-12-06, approved by that instruction):** S-CHECKLIST names the 4.x fixture's onboarding task ("New starter") and expects the onboarding title, as 4.x now runs the onboarding checks for it; S-REMIND leaves the walk (it has no intake, checklist or case on 4.x) for the new "owner C15" case. The other ten rows and every step assertion are unchanged |
+| `tooling` `e2e se-flow-phase3-5x` walk row (S-ONBOARD "the onboarding task 'New starter'", onboarding title) | **Changed (owner C15 step 4, approved):** names the 5.x fixture's checklist ("Getting started") and expects the checklist title, as 5.x now runs the checklist checks; every step assertion unchanged |
+| `tooling` `e2e se-flow-phase3-4x`, `-5x` "owner C15: …" ((new, 5 cases)), `se-flow-kit.mjs` (`copiedAnswer` exported) | **Added (owner C15 step 4):** "checklist" and "onboarding" wording on both versions (the note shown and copied only where the version renames it), and the 4.x reminder card. Run against the old build: the three new-behaviour cases fail, the two no-note controls pass; all 5 pass after |
 | `extension` `connections-page.test.tsx` ((new cases)) | **Added (owner F1):** with the Client record off or not yet read, no Client card and Open all goes to `apty-studio`; with it optional, the card and `apty-client`. Existing cases run with it optional (mocked hook); no assertion changed. Fails on the old page |
 | `tooling/e2e/a11y-suite.mjs` options ((new case)) | **Added (owner F1):** with the policy cleared, Options has no `#apty-client`, the Connections page has no Apty Client region and no serious axe violation, and Open all opens `?tab=connection#apty-studio`; the policy is restored after. Failed on the old build (the card was there); 4/4 per theme after |
 
