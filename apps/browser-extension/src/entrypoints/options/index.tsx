@@ -166,7 +166,6 @@ function OptionsPageContent() {
       }
       activeTab={tab}
       onTabChange={setTab}
-      initialSkill={initialSkill}
       redactionPreview={previewRedaction}
       recentRequests={requestReports}
       casesContent={

@@ -2491,6 +2491,55 @@ Fail-then-pass:
   checks enabled 1002 ms after the intake card";
 - without the mutation: `se-flow-5x` 27/27 and `se-flow-4x` 27/27.
 
+### C12 (U-4) inventory: what reaches each piece of UI (CONTINUE step 5, 2026-12-06)
+
+Reached by: **R** a route, tab, menu row or tool; **S** a setting or
+policy; **F** a fallback path only; **N** nothing. Paths are under
+`apps/browser-extension/src/` unless they name a package; SP is
+`packages/ui/src/components/settings/index.tsx`. Every component file under
+`components/**` and `entrypoints/options/**` is imported from an
+entrypoint; the N items are props never passed or exports never used.
+
+**Options page** (tabs general, ai, skills, connection: all R, `entrypoints/options/index.tsx:38`)
+
+| UI | Reached by |
+|---|---|
+| Language, Theme, Privacy, Data handling (+ redaction, screenshots, recent requests), Troubleshooting, Cases (+ support bundle), Feedback, Skill execution, Permissions, Approval grants, Stored data | R (General tab) |
+| Troubleshooting: excluded sites / threshold overrides | S (`pageHooksEnabled`, `developerTools`) |
+| Org policy banner | S (an invalid policy) |
+| **ElevenLabs speech-to-text card** (SP:1246) | **N**: needs `sttConfig`, which no host passes |
+| Default model, provider list and editor (+ Workspace ID for Anthropic), request limits | R (AI tab); locked card S (policy locks an AI field) |
+| Skills tab: uploader, list, details, Files sub-tab (`file-explorer-wrapper.tsx`, `file-components/*`) | R |
+| **`packages/ui` `FileExplorer`** (`components/file-manager/*`) | **N**: exported, never imported (the options page has its own) |
+| Preflight panel; its rows after Run all | R; the check-files row is F (below) |
+| Apty content hosts, Studio panel, CDN card, Ask-first card | R |
+| MCP bridge panel | R; controls S (`allowMcpBridge`) |
+| Apty Client panel + client network calls | S/F: policy `aptyClientRecord: "optional"` (default off) |
+| `SettingsPage` `initialSkill` prop (SP:379) | **N**: the Options page passed it, `SettingsPage` ignored it; the deep link reaches the skills tab directly (`options/index.tsx:151`) |
+
+**Side panel** (`components/app-root.tsx`)
+
+| UI | Reached by |
+|---|---|
+| Header, context bar, menu drawer (New chat, DOM Health, DOM Config, HAR check, Selector checker, Network inspector, Connections, Settings), recent chats, message list, input, automation toolbar, welcome screen | R |
+| Case chip, job bar, setup badge, summary bar (+ plan, component health, evidence timeline, diagnosis), intervention, approval prompt, turn actions | R (shown while their state exists) |
+| Provider chip, setup-needed card | S (no AI provider) |
+| First-run checklist | R (empty chat with a row not ok) |
+| Redaction-off banner | S (`redactionMode: "off"`) |
+| DOM Health / DOM Config / HAR check / Connections pages and their sub-views (incl. manual capture and the DOM-config import panel) | R; route probe S (`developerTools`) |
+| Tool displays (checklist progress, result card, kept checklist, Ask AI, Ask Dapty guidance, intake, lookup, selector analysis, other-site fold, default) | R (their tools) |
+| Result card: case result, client-version access, support bundle, Dapty section and export, answer footer | R |
+| **Get evidence** (`check-result-card.tsx:1237`) | **F**: only for a no-data widget/content-not-visible result with no capture and no CDN file read; network capture, or a HAR on 4.x Extension mode |
+| `inspect_extension_network` footer | F (Client record off answers `record_off`) |
+
+**First-run rows** (`components/connections/first-run.ts:66-109`): ai R, apty R, policy R; **client S/F** (`aptyClientRecord: "optional"`).
+
+**Preflight checks** (`services/preflight.ts`): org-policy, ai-destination, ai-provider, apty-client, agent-id, bound-tab, clipboard, storage-access, data-handling, console-bridge R; **check-files F** (only when apty-client passes with resources, so the Client record is on).
+
+**i18n:** 65 of 2,620 `en.json` leaf keys are used by no source (exact key in quotes, no dynamic prefix, no plural base), incl. `chat.searchingSkills` and `cases.label`. The speech-to-text keys become unused with its card.
+
+**Found in passing:** with the Client record off, the Connections page still shows the Client card, and its "Open" link goes to an options section that is not rendered.
+
 ### Owner B8: the ST5 rows against the released player
 
 **Branches.** `rc-5.2.4` (`797f25945`) contains the pin `3f3adba` and

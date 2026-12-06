@@ -6,10 +6,8 @@
     "none": "No content host is added by the policy."
   },
   "common": {
-    "title": "AI Chat",
     "settings": "Settings",
     "newChat": "New chat",
-    "back": "Back",
     "close": "Close",
     "save": "Save Settings",
     "saving": "Saving...",
@@ -17,9 +15,7 @@
     "send": "Send",
     "stop": "Stop",
     "processing": "Processing...",
-    "noActions": "No actions",
     "showThinkingDetails": "Show thinking details",
-    "clickToExpand": "Click to expand",
     "loading": "Loading...",
     "copy": "Copy",
     "copied": "Copied",
@@ -34,7 +30,6 @@
   },
   "settings": {
     "title": "Settings",
-    "subtitle": "AI configuration",
     "language": "Language",
     "theme": "Theme",
     "aiHost": "AI Host",
@@ -43,8 +38,6 @@
     "aiWorkspaceIdHint": "Only for an API key not scoped to a workspace. Find it in Claude Console → Settings → Workspaces (wrkspc_…).",
     "aiModel": "AI Model",
     "phiProviderWarning": "Before you use this provider on pages that show patient information, check that your agreement with it covers health or other regulated data (for example, a Business Associate Agreement).",
-    "hostPlaceholder": "https://api.deepseek.com/v1",
-    "tokenPlaceholder": "Enter your API token",
     "modelPlaceholder": "deepseek-chat",
     "saveSuccess": "Settings saved successfully!",
     "saveError": "Error saving settings",
@@ -55,19 +48,9 @@
     "reset": "Reset",
     "resetConfirm": "Are you sure you want to reset all settings?",
     "privacy": "Privacy",
-    "aboutUs": "About Apty",
-    "aboutDescription": "Apty AI Agent helps you investigate and debug Apty and web application issues directly from your browser.",
-    "starOnGithub": "Star us on GitHub",
-    "joinDiscord": "Join Discord Community",
-    "joinWechat": "Join WeChat Group",
-    "sendEmail": "Send Email",
-    "followTwitter": "Follow on Twitter",
-    "feedback": "Feedback",
     "general": "General",
     "aiConfiguration": "AI",
-    "skills": "Skills",
     "skillsTab": "Skills",
-    "selectProvider": "Select AI Provider",
     "searchProviders": "Search providers...",
     "noProvidersFound": "No providers found",
     "getApiKey": "Get API Key",
@@ -80,7 +63,6 @@
     "screenshotPolicyAllowHint": "Screenshots are sent without asking. They can show anything on screen, including patient data.",
     "screenshotPolicyNever": "Never",
     "screenshotPolicyNeverHint": "Screenshots are never sent; the agent reads the page as text instead.",
-    "saveConfiguration": "Save Configuration",
     "importFailed": "Import failed:",
     "experimental": "Experimental:",
     "importedModels": "Imported {{count}} model config(s) (disabled — save to persist, then enable).",
@@ -104,16 +86,6 @@
     "skillExecutionHint": "Allow skill scripts to run in a sandbox. Off by default.",
     "enableSkillExecution": "Enable skill execution",
     "skillExecutionWarning": "When enabled, scripts that come with your installed skills run in a sandbox and can make network requests through a restricted bridge. Only enable this if you trust the skills you've installed.",
-    "sttTitle": "ElevenLabs Speech-to-Text",
-    "sttDescription": "Configure ElevenLabs API key to enable voice annotation feature",
-    "sttApiKey": "API Key",
-    "sttGetKey": "Get your API key from ElevenLabs:",
-    "sttModelId": "Model ID (Optional)",
-    "sttModelPlaceholder": "Leave blank to use default model",
-    "sttModelHint": "Default uses the general multilingual model. Specify a model ID if needed.",
-    "cleared": "Cleared. Click Save to apply.",
-    "clear": "Clear",
-    "sttKeyConfigured": "API key is configured",
     "defaultModel": "Default model",
     "defaultModelHint": "New chats start with this model; otherwise use the first available",
     "useFirstAvailable": "Use first available",
@@ -157,15 +129,6 @@
     "dark": "Dark",
     "system": "System"
   },
-  "tooltip": {
-    "back": "Back to Welcome",
-    "newChat": "New chat",
-    "settings": "Settings",
-    "close": "Close",
-    "stopResponse": "Stop AI response",
-    "switchToVoice": "Switch to voice mode",
-    "switchToText": "Switch to text mode"
-  },
   "mode": {
     "focus": "Focus Mode",
     "background": "Background Mode",
@@ -173,29 +136,13 @@
     "focusDescription": "Visual feedback and window focus enabled",
     "backgroundDescription": "Silent operation, no window focus changes"
   },
-  "ai": {
-    "thinking": "AI is thinking...",
-    "streamingResponse": "Streaming AI Response",
-    "realtimeExecution": "Real-time tool execution and reasoning",
-    "planningAgent": "Planning Agent",
-    "enhancedPlanning": "Enhanced AI Planning with ReAct Framework"
-  },
   "language": {
     "en": "English",
     "zh": "中文"
   },
-  "images": {
-    "currentPageScreenshot": "Current Page Screenshot",
-    "tabScreenshot": "Tab Screenshot",
-    "clipboardImage": "Clipboard Image",
-    "genericImage": "Image"
-  },
   "input": {
     "model": "Model",
-    "newLine": "Shift+Enter for new line",
-    "placeholder1": "Search or Ask anything",
-    "placeholder2": "Try mention a tab with @tab",
-    "placeholder3": "Organize your tabs"
+    "placeholder1": "Search or Ask anything"
   },
   "tools": {
     "get_all_tabs": "Get All Tabs",
@@ -354,12 +301,8 @@
     "destinationRefused": "Your organization does not allow this AI destination, so nothing was sent."
   },
   "conversationHistory": {
-    "title": "Conversation History",
     "loading": "Loading...",
     "noHistory": "No conversation history",
-    "recentConversations": "Recent conversations",
-    "messagesCount": "messages",
-    "newConversation": "New conversation",
     "deleteConversation": "Delete conversation",
     "timeFormat": {
       "justNow": "Just now",
@@ -392,18 +335,6 @@
       "cancelled": "Monitoring cancelled",
       "timeout": "Monitoring timed out. Please try again.",
       "error": "An error occurred during monitoring"
-    },
-    "voice": {
-      "title": "Voice Input",
-      "recognizing": "Recognizing...",
-      "silence": "Silence detected",
-      "stopRecording": "Stop Recording",
-      "speakPrompt": "Please speak now",
-      "initializingMic": "Initializing microphone...",
-      "completed": "Recording Completed",
-      "cancelled": "Recording cancelled",
-      "timeout": "Recording timed out",
-      "error": "An error occurred during recording"
     },
     "selection": {
       "title": "User selection",
@@ -1252,11 +1183,7 @@
     "defaultPlaceholder": "What would you like to know?",
     "searchingFor": "Searching for:",
     "found": "({{count}} found)",
-    "searchingSkills": "Searching skills:",
-    "skillsAvailable": "{{count}} skills available",
-    "skillBadge": "skill",
     "moreActions": "More actions",
-    "submit": "Submit",
     "thinking": "Thinking...",
     "thoughtBriefly": "Thought for a few seconds",
     "thoughtFor": "Thought for {{duration}} seconds",
@@ -1290,9 +1217,6 @@
     "selectModel": "Select model",
     "toolLabel": "Tool:",
     "durationMs": "{{duration}}ms",
-    "input": "Input:",
-    "output": "Output:",
-    "errorLabel": "Error:",
     "tokenUsageProgress": "Token usage progress",
     "contextUsage": "Context Usage",
     "tokensOf": "{{used}} / {{max}} tokens",
@@ -1310,7 +1234,6 @@
     "caseNotKept": "Not kept: what this case read from the page and Apty's content files is never stored. Ask again to run the check.",
     "componentHealth": "Apty component health",
     "welcome": {
-      "title": "Apty Live Debugging",
       "subtitle": "Investigate Apty issues with evidence from this page.",
       "start": "Start an investigation",
       "widget": "Widget",
@@ -1627,9 +1550,7 @@
     "browser": "File Browser",
     "none": "No files found",
     "adjustSearch": "Try adjusting your search query",
-    "empty": "The file system is empty",
-    "comingSoon": "File browser UI will be available in a future update",
-    "basePath": "Base path:"
+    "empty": "The file system is empty"
   },
   "mcpBridge": {
     "status": {
@@ -1674,9 +1595,7 @@
     "failed": "Deleting stored data failed. Try again."
   },
   "ui": {
-    "virtualCursor": "Virtual cursor",
-    "previousSlide": "Previous slide",
-    "nextSlide": "Next slide"
+    "virtualCursor": "Virtual cursor"
   },
   "errorBoundary": {
     "title": "Something went wrong",
@@ -2731,7 +2650,6 @@
       "capture": "page capture"
     },
     "getFiles": "No Apty file could be read. A 4.x tenant's files can still be read:",
-    "captureReload": "Capture and reload",
     "capturing": "Capturing the page's network while it reloads…",
     "captureNone": "The page made no Apty content call. In Extension mode the 4.x Client makes them: save a HAR from its service worker.",
     "captureFailed": "The capture could not run on this tab. Save a HAR instead.",
@@ -2992,8 +2910,6 @@
     "siteAliases": "Show sites as customer-a, customer-b",
     "fromSite": "From {{site}}",
     "otherSiteNote": "This came from another site than the current tab.",
-    "label": "Case",
-    "continue": "Continue {{id}}",
     "continueText": "A case on this site is still open from the last 24 hours: {{id}}.",
     "outcome": {
       "open": "Open",
@@ -3066,7 +2982,6 @@
       "resolutionDescription": "One row per symptom: symptom id, cases a check ran for it, cases resolved. Symptom ids and numbers only."
     },
     "rightCard": "Which card was right? (page id, optional)",
-    "closeCase": "Close case",
     "outcomeLabel": "How did it end?",
     "findingRight": "Was the finding right?",
     "answer": {
@@ -3085,7 +3000,6 @@
     "csvDescription": "One row per closed case: date, case id, Apty version, card shown, right card, outcome, note. Review it, then copy or download it."
   },
   "turnActions": {
-    "runCheck": "Run the check",
     "markLabel": "Was this cause right?",
     "mark": {
       "yes": "Right",

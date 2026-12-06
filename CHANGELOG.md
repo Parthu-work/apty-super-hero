@@ -6,6 +6,8 @@ full commit-level history.
 
 ## Unreleased
 
+- **Owner C12 (U-4, 2026-12-06): UI nothing reaches is removed**: the Options "ElevenLabs Speech-to-Text" card (no host passed its adapter; voice input was removed earlier), the unused `@apty/ui` `FileExplorer` (the Options Skills tab keeps its own), `SettingsPage`'s ignored `initialSkill` prop, and 78 translation keys no code used. UI reached only by a fallback path (the Apty Client record, Get evidence, the HAR check page) is kept until the owner decides.
+
 - **Owner C11-1 (2026-12-06): `kbToModel` is removed**: Ask Dapty's text is never sent to a model. A policy that still sets `kbToModel` is invalid with the reason `"kbToModel" was removed: Ask Dapty's text is never sent to a model`. Removed with it: Preflight's "Ask Dapty text to AI" row, the per-slot KB-text flag in Ask AI anyway, `kbEgressAllowed`, and the key in `managed-schema.json`.
 
 - **Owner U-3 (2026-12-05): the local KB packs are removed; Ask Dapty is the only KB**:
