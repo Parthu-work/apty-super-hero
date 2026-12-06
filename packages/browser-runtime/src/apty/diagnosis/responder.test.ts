@@ -1842,6 +1842,78 @@ describe("a feature this version names differently, or lacks (owner C15 step 4)"
     );
   });
 
+  it.each([
+    ["5.x", "the 'Employee onboarding' workflow doesn't start"],
+    ["4.x", "the 'Employee onboarding' workflow doesn't start"],
+    ["5.x", "the 'Month-end checklist' workflow doesn't start"],
+    ["4.x", "the 'Month-end checklist' workflow doesn't start"],
+  ] as const)("%s: a name holding the feature's word does not change the item's type: %s", async (version, message) => {
+    const intakeOf = vi.fn(intakeFor(version));
+    const respond = createDiagnosisResponder({
+      filesOf: async () =>
+        evidenceFrom(capture(version === "5.x" ? "content-5x" : "content-4x")),
+      pageUrlOf: async () => PAGE,
+      intakeOf,
+    });
+    const result = await settledOf(
+      await respond(message, {
+        runContext: { conversationId: `c15-name-${version}`, tabId: 3 },
+      }),
+    );
+    const asked = intakeOf.mock.calls.map(([, request]) => request.symptoms);
+    expect(asked.flat()).not.toEqual(expect.arrayContaining(["S-ONBOARD"]));
+    expect(asked.flat()).not.toEqual(expect.arrayContaining(["S-CHECKLIST"]));
+    expect(asked.flat().some((s) => s === "S-AUTO" || s === "S-LAUNCH")).toBe(
+      true,
+    );
+    expect(result.subject.kind).toBe("workflow");
+    expect(result.caseRun?.versionNotes).toBeUndefined();
+  });
+
+  it.each([
+    ["5.x", "checklist", undefined],
+    ["4.x", "workflow", "onboarding"],
+  ] as const)("%s: a checklist whose name holds 'workflow' still runs the checklist feature's checks", async (version, kind, name) => {
+    const intakeOf = vi.fn(intakeFor(version));
+    const respond = createDiagnosisResponder({
+      filesOf: async () =>
+        evidenceFrom(capture(version === "5.x" ? "content-5x" : "content-4x")),
+      pageUrlOf: async () => PAGE,
+      intakeOf,
+    });
+    const result = await settledOf(
+      await respond("the checklist 'Sales workflow basics' isn't showing", {
+        runContext: { conversationId: `c15-wfname-${version}`, tabId: 3 },
+      }),
+    );
+    expect(result.subject.kind).toBe(kind);
+    expect(result.caseRun?.symptoms).toEqual([
+      version === "5.x" ? "S-CHECKLIST" : "S-ONBOARD",
+    ]);
+    expect(result.caseRun?.versionNotes?.map((n) => n.name)).toEqual(
+      name ? [name] : undefined,
+    );
+  });
+
+  it("5.x: 'the onboarding tasks aren't showing' runs the checklist checks with the note", async () => {
+    const intakeOf = vi.fn(intakeFor("5.x"));
+    const respond = createDiagnosisResponder({
+      filesOf: async () => evidenceFrom(capture()),
+      pageUrlOf: async () => PAGE,
+      intakeOf,
+    });
+    const result = await settledOf(
+      await respond("the onboarding tasks aren't showing", {
+        runContext: { conversationId: "c15-tasks-5x", tabId: 3 },
+      }),
+    );
+    expect(result.subject.kind).toBe("checklist");
+    expect(result.caseRun?.symptoms).toEqual(["S-CHECKLIST"]);
+    expect(result.caseRun?.versionNotes).toEqual([
+      expect.objectContaining({ kind: "renamed", name: "checklists" }),
+    ]);
+  });
+
   it("5.x: a reminder keeps its own checks", async () => {
     const intakeOf = vi.fn(intakeFor("5.x"));
     const respond = createDiagnosisResponder({

@@ -328,6 +328,32 @@ describe("owner C15: one feature, two names", () => {
     await run.page.close();
   });
 
+  it("a workflow named 'Employee onboarding' runs the workflow checks, with no version note", async () => {
+    content.overrides.set(
+      `${env}/workflow.json`,
+      JSON.stringify(
+        workflows.map((w, i) =>
+          i === 0 ? { ...w, name: "Employee onboarding" } : w,
+        ),
+      ),
+    );
+    const run = await runCase(harness(), {
+      open: opener("/app.html"),
+      userId: USER,
+      keep: true,
+      message: "the 'Employee onboarding' workflow doesn't start",
+      title: "Why “Employee onboarding” may not open or start by itself",
+    });
+    content.overrides.clear();
+    assert.equal(await run.card.getByText(/this is called/).count(), 0);
+    assert.ok(
+      !run.rowIds.some((id) => id.split(":")[1]?.startsWith("CL5-")),
+      JSON.stringify(run.rowIds),
+    );
+    await run.panel.close();
+    await run.page.close();
+  });
+
   it("'checklist' wording runs the same checks with no note", async () => {
     const run = await runCase(harness(), {
       open: opener("/app.html"),

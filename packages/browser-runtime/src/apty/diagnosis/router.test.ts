@@ -635,3 +635,16 @@ describe("routeSymptoms: Phase 3 wording (ALL-FEATURES Phase 3 step 3)", () => {
     expect(routesToCheck("the reminder never fires")).toBe(true);
   });
 });
+
+describe("an item's name does not decide its type (owner C15)", () => {
+  it.each([
+    ["the checklist 'Sales workflow basics' isn't showing", "checklist"],
+    ["the 'Month-end checklist' workflow doesn't start", "workflow"],
+    ["the workflow 'New hire checklist' is not visible", "workflow"],
+    ["'New hire checklist' is not showing in the widget", "checklist"],
+  ])("%s → %s", (message, kind) => {
+    // As the responder picks it: the single route, else the first symptom's.
+    const route = routeSymptom(message) ?? routeSymptoms(message)[0]?.route;
+    expect(route && "kind" in route ? route.kind : undefined).toBe(kind);
+  });
+});

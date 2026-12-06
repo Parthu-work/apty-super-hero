@@ -238,8 +238,7 @@ export function routeSymptom(message: string): Route | undefined {
     return { packId: "logs-and-errors", about404: true };
   if (LOG_EVIDENCE.test(lower)) return { packId: "logs-and-errors" };
   const kind =
-    KIND_WORDS.find(([, pattern]) => pattern.test(lower))?.[0] ??
-    (FAILS_AT_STEP.test(lower) ? "workflow" : undefined);
+    kindIn(lower) ?? (FAILS_AT_STEP.test(lower) ? "workflow" : undefined);
   if (kind && ELEMENT_PROBLEM.test(lower)) return elementRoute(message, kind);
   if (!kind) {
     if (PAGE_SELECTION.test(lower)) return { packId: "page-readiness" };
@@ -579,8 +578,18 @@ export function routeSymptoms(message: string): SymptomRoute[] {
   return found;
 }
 
+const QUOTED_ALL = new RegExp(QUOTED.source, "g");
+
+const firstKind = (text: string): ContentKind | undefined =>
+  KIND_WORDS.find(([, pattern]) => pattern.test(text))?.[0];
+
+/**
+ * Owner C15: a kind word in the SE's own words wins over one inside a quoted
+ * item name ("the checklist 'Sales workflow basics'"); a name decides only
+ * when nothing else names a kind ("'New hire checklist' is not showing").
+ */
 function kindIn(lower: string): ContentKind | undefined {
-  return KIND_WORDS.find(([, pattern]) => pattern.test(lower))?.[0];
+  return firstKind(lower.replace(QUOTED_ALL, " ")) ?? firstKind(lower);
 }
 
 /** The content kind a message names, if any (K27, E5). */
