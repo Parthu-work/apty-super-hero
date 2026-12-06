@@ -1337,11 +1337,12 @@ describe("CheckResultCard, a feature not in this version (owner C15 step 4)", ()
       version: "4.x",
       asked: "S-REMIND",
       feature: "reminders",
-      closest: "recurringAnnouncements",
+      closest: ["autoTriggerFrequency", "recurringAnnouncements"],
+      suggest: "S-AUTO",
     },
   };
 
-  it("says the version has no such feature, names the closest as not verified, and shows no check", () => {
+  it("says the version has no such feature, names both close features in order as not verified, suggests the auto-start question, and shows no check", () => {
     render(<CheckResultCard tool={tool(notInVersion)} />);
     const card = screen.getByRole("region", { name: "Reminders in Apty 4.x" });
     expect(within(card).getByText("Not in Apty 4.x")).toBeInTheDocument();
@@ -1352,7 +1353,17 @@ describe("CheckResultCard, a feature not in this version (owner C15 step 4)", ()
     ).toBeInTheDocument();
     expect(
       within(card).getByText(
-        "The closest 4.x feature is recurring announcements. NOT VERIFIED: it may not be the same feature.",
+        "Close 4.x features, each NOT VERIFIED as the same feature:",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(card)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["workflow auto-trigger frequency", "recurring announcements"]);
+    expect(
+      within(card).getByText(
+        "If you mean a workflow that keeps coming back, ask: “the workflow 'Create a lead' keeps starting by itself”.",
       ),
     ).toBeInTheDocument();
     expect(card.textContent).not.toMatch(/✗|Cause found|Get evidence|Fix:/);

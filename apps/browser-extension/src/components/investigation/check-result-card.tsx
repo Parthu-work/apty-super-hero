@@ -1102,15 +1102,21 @@ function unnamedSymptomTitle(symptoms: readonly string[] | undefined) {
  * check ran, so the card holds no verdict, only what the version lacks and
  * the closest feature, which is NOT VERIFIED as the same.
  */
-function NotInVersionCard({ note }: { note: VersionNote }) {
+function NotInVersionCard({
+  note,
+  query,
+}: {
+  note: VersionNote;
+  query?: string;
+}) {
   const t = useCheckText();
   const values = {
     version: note.version,
     feature: t(`versionFeature.${note.feature}`),
     featureTitle: t(`versionFeatureTitle.${note.feature}`),
-    ...(note.closest ? { closest: t(`versionFeature.${note.closest}`) } : {}),
   };
   const title = t("checkPack.notInVersion.title", values);
+  const close = note.closest ?? [];
   return (
     <section
       aria-label={title}
@@ -1127,9 +1133,21 @@ function NotInVersionCard({ note }: { note: VersionNote }) {
       <p className="text-sm text-foreground">
         {t("checkPack.notInVersion.body", values)}
       </p>
-      {note.closest && (
+      {close.length > 0 && (
+        <div className="space-y-1 text-sm text-muted-foreground">
+          <p>{t("checkPack.notInVersion.closestList", values)}</p>
+          <ol className="list-decimal pl-5">
+            {close.map((feature) => (
+              <li key={feature}>{t(`versionFeature.${feature}`)}</li>
+            ))}
+          </ol>
+        </div>
+      )}
+      {note.suggest === "S-AUTO" && (
         <p className="text-sm text-muted-foreground">
-          {t("checkPack.notInVersion.closest", values)}
+          {query
+            ? t("checkPack.notInVersion.suggestAuto", { name: query })
+            : t("checkPack.notInVersion.suggestAutoGeneric")}
         </p>
       )}
     </section>
@@ -1146,7 +1164,12 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
   );
   if (!isDiagnosisResult(result)) return <DefaultToolDisplay {...props} />;
   if (result.notInVersion)
-    return <NotInVersionCard note={result.notInVersion} />;
+    return (
+      <NotInVersionCard
+        note={result.notInVersion}
+        {...(result.subject.query ? { query: result.subject.query } : {})}
+      />
+    );
 
   const { verdict, subject, scan } = result;
   const kind = t(`checkPack.kind.${subject.kind}`);

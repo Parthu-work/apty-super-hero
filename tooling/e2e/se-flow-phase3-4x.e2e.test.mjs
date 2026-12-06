@@ -307,7 +307,7 @@ describe("owner C15: one feature, two names, and one 4.x lacks", () => {
     await run.page.close();
   });
 
-  it("a reminder: not in 4.x, the closest feature not verified; no check, intake card, item read or model call", async () => {
+  it("a reminder: not in 4.x, both close features not verified, the auto-start question suggested; no check, intake card, item read or model call", async () => {
     const page = await opener("/crm/app.html")();
     const panel = await openSidePanel(browser, model, page);
     const servedBefore = content.served.length;
@@ -322,8 +322,15 @@ describe("owner C15: one feature, two names, and one 4.x lacks", () => {
       )
       .waitFor();
     await card
+      .getByText("Close 4.x features, each NOT VERIFIED as the same feature:")
+      .waitFor();
+    assert.deepEqual(await card.getByRole("listitem").allTextContents(), [
+      "workflow auto-trigger frequency",
+      "recurring announcements",
+    ]);
+    await card
       .getByText(
-        "The closest 4.x feature is recurring announcements. NOT VERIFIED: it may not be the same feature.",
+        "If you mean a workflow that keeps coming back, ask: “the workflow 'Create a lead' keeps starting by itself”.",
       )
       .waitFor();
     assert.equal(await panel.getByTestId("intake-card").count(), 0);

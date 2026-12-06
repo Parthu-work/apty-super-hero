@@ -11,6 +11,7 @@ export type VersionFeature =
   | "onboarding"
   | "checklists"
   | "reminders"
+  | "autoTriggerFrequency"
   | "recurringAnnouncements";
 
 /** The feature's own words, for transcripts and Copy for support. */
@@ -18,6 +19,7 @@ const FEATURE_LABEL: Record<VersionFeature, string> = {
   onboarding: "onboarding",
   checklists: "checklists",
   reminders: "reminders",
+  autoTriggerFrequency: "workflow auto-trigger frequency",
   recurringAnnouncements: "recurring announcements",
 };
 
@@ -35,8 +37,10 @@ interface Missing {
   kind: "notInVersion";
   asked: SymptomId;
   feature: VersionFeature;
-  /** NOT VERIFIED as the same feature. */
-  closest: VersionFeature;
+  /** Each NOT VERIFIED as the same feature, closest first. */
+  closest: readonly VersionFeature[];
+  /** The question to ask instead when one of them is meant. */
+  suggest?: SymptomId;
   evidence: readonly string[];
 }
 
@@ -81,10 +85,12 @@ export const VERSION_NAMES: Record<
       kind: "notInVersion",
       asked: "S-REMIND",
       feature: "reminders",
-      closest: "recurringAnnouncements",
+      closest: ["autoTriggerFrequency", "recurringAnnouncements"],
+      suggest: "S-AUTO",
       evidence: [
         "apty-assist:player3.0/src@bbb4cbc5: no remind, nudge, snooze or follow-up",
         "apty-dap:packages/libs/client/tool-items-schema/src/schemas/user-preference.schema.ts:79-87@3f3adba8 (the 5.x reminder)",
+        "apty-assist:player3.0/src/components/app/rule-engine/rule-engine.effects.ts:286-300@bbb4cbc5 (checkFlowAutoTriggerFrequency: OnceADay, OnceAWeek re-show a workflow)",
         "apty-assist:player3.0/src/components/tools-ui/announcements/announcements.effects.ts:293-313@bbb4cbc5 (recurring announcements, author-scheduled)",
       ],
     },
@@ -103,8 +109,10 @@ export interface VersionNote {
   feature: VersionFeature;
   /** renamed: this version's name for it. */
   name?: VersionFeature;
-  /** notInVersion: the closest feature, NOT VERIFIED as the same. */
-  closest?: VersionFeature;
+  /** notInVersion: close features, each NOT VERIFIED as the same, closest first. */
+  closest?: readonly VersionFeature[];
+  /** notInVersion: the question to ask instead when one of them is meant. */
+  suggest?: SymptomId;
 }
 
 /**
@@ -142,6 +150,7 @@ export function symptomsForVersion(
         asked: symptom,
         feature: entry.feature,
         closest: entry.closest,
+        ...(entry.suggest ? { suggest: entry.suggest } : {}),
       });
     }
   }
@@ -150,11 +159,23 @@ export function symptomsForVersion(
 
 /** The note's sentence, as the transcript and Copy for support give it. */
 export function versionNoteText(note: VersionNote): string {
-  return note.kind === "renamed" && note.name
-    ? `In Apty ${note.version} this is called ${FEATURE_LABEL[note.name]}.`
-    : `Apty ${note.version} has no ${FEATURE_LABEL[note.feature]}.${
-        note.closest
-          ? ` The closest ${note.version} feature is ${FEATURE_LABEL[note.closest]} (NOT VERIFIED as the same).`
-          : ""
-      }`;
+  if (note.kind === "renamed" && note.name) {
+    return `In Apty ${note.version} this is called ${FEATURE_LABEL[note.name]}.`;
+  }
+  const close = note.closest ?? [];
+  return [
+    `Apty ${note.version} has no ${FEATURE_LABEL[note.feature]}.`,
+    ...(close.length > 0
+      ? [
+          `Close ${note.version} features, each NOT VERIFIED as the same: ${close
+            .map((f) => FEATURE_LABEL[f])
+            .join(", then ")}.`,
+        ]
+      : []),
+    ...(note.suggest === "S-AUTO"
+      ? [
+          "For a workflow that keeps coming back, ask about it as a workflow that starts by itself.",
+        ]
+      : []),
+  ].join(" ");
 }

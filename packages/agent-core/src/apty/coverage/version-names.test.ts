@@ -31,16 +31,17 @@ describe("symptomsForVersion (owner C15 step 4)", () => {
     );
   });
 
-  it("runs nothing for a 4.x reminder and names the closest feature as not verified", () => {
+  it("runs nothing for a 4.x reminder and names both close features, auto-trigger frequency first, as not verified", () => {
     const { symptoms, notes } = symptomsForVersion(["S-REMIND"], "4.x");
     expect(symptoms).toEqual([]);
     expect(notes[0]).toMatchObject({
       kind: "notInVersion",
       feature: "reminders",
-      closest: "recurringAnnouncements",
+      closest: ["autoTriggerFrequency", "recurringAnnouncements"],
+      suggest: "S-AUTO",
     });
     expect(versionNoteText(notes[0]!)).toBe(
-      "Apty 4.x has no reminders. The closest 4.x feature is recurring announcements (NOT VERIFIED as the same).",
+      "Apty 4.x has no reminders. Close 4.x features, each NOT VERIFIED as the same: workflow auto-trigger frequency, then recurring announcements. For a workflow that keeps coming back, ask about it as a workflow that starts by itself.",
     );
   });
 

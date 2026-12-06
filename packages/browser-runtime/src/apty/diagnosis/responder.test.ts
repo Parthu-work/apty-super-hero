@@ -1826,7 +1826,8 @@ describe("a feature this version names differently, or lacks (owner C15 step 4)"
       kind: "notInVersion",
       version: "4.x",
       feature: "reminders",
-      closest: "recurringAnnouncements",
+      closest: ["autoTriggerFrequency", "recurringAnnouncements"],
+      suggest: "S-AUTO",
     });
     expect(result.verdict).toMatchObject({
       status: "out_of_scope",
@@ -1837,7 +1838,7 @@ describe("a feature this version names differently, or lacks (owner C15 step 4)"
     expect(filesOf).not.toHaveBeenCalled();
     expect(intakeOf).toHaveBeenCalledTimes(1);
     expect((answer as { transcript?: string }).transcript).toContain(
-      "Apty 4.x has no reminders. The closest 4.x feature is recurring announcements (NOT VERIFIED as the same).",
+      "Apty 4.x has no reminders. Close 4.x features, each NOT VERIFIED as the same: workflow auto-trigger frequency, then recurring announcements. For a workflow that keeps coming back, ask about it as a workflow that starts by itself.",
     );
   });
 
