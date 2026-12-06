@@ -767,7 +767,7 @@ describe("Phase 3, 4.x: each symptom and its decided cause", () => {
     assert.ok(run.rowIds.length > 0, "the case's rows showed");
   });
 
-  it("owner 3b-F1/F2: choose Checklist on 4.x, then Re-check runs onboarding again with no question; the reopened chat keeps the version note", async () => {
+  it("owner 3b-F3: choose Checklist on 4.x, then Re-check runs onboarding again with no question; the reopened chat keeps the version note", async () => {
     const title =
       "Why the onboarding task “Sales workflow basics” may not show or tick";
     const run = await runCase(harness(), {

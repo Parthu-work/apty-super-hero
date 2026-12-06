@@ -78,7 +78,7 @@ function KeptChecklist(props: ToolDisplaySlotProps) {
   return <CaseChecklist rows={rows} {...(changed ? { changed } : {})} />;
 }
 
-/** Owner 3b-F2: a reopened case still says what the asked kind is called in its version. */
+/** Owner 3b-F3: a reopened case still says what the asked kind is called in its version. */
 function KeptVersionNotes(props: ToolDisplaySlotProps) {
   const { t } = useTranslation();
   const notes = (

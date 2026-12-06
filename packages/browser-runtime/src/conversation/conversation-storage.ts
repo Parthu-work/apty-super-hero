@@ -74,7 +74,7 @@ function storedRow(row: ChecklistRow, index: number): ChecklistRow {
 }
 
 /**
- * Owner 3b-F2: a version note is rebuilt from the version table by its
+ * Owner 3b-F3: a version note is rebuilt from the version table by its
  * version and the symptom asked, so nothing else the stored result held is kept.
  */
 function storedVersionNotes(notes: unknown): VersionNote[] {

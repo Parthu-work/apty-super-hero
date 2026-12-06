@@ -778,7 +778,7 @@ describe("a case's content is never stored (D-2, AUDIT A13)", () => {
     expect(parts[5]).toMatchObject({ content: '{"notKept":true}' });
   });
 
-  it("keeps a check's version note, rebuilt from the version table, so a reopened chat still names the chosen kind's version name (owner 3b-F2)", async () => {
+  it("keeps a check's version note, rebuilt from the version table, so a reopened chat still names the chosen kind's version name (owner 3b-F3)", async () => {
     const storage = new ConversationStorage();
     const id = await storage.saveConversation([
       {

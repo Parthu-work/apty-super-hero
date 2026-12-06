@@ -1102,7 +1102,7 @@ describe("CheckResultCard", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows a reopened case's kept version note above its checklist (owner 3b-F2)", () => {
+  it("shows a reopened case's kept version note above its checklist (owner 3b-F3)", () => {
     render(
       <AptyToolDisplay
         tool={tool({

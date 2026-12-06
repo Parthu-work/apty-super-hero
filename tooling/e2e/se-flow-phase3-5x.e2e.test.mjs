@@ -391,7 +391,7 @@ describe("owner C15: one feature, two names", () => {
     await run.page.close();
   });
 
-  it("owner 3b-F1: under ask-first, choose Checklist, then Re-check runs the checklist checks again with no question and no intake; the reopened chat keeps them", async () => {
+  it("owner 3b-F3: under ask-first, choose Checklist, then Re-check runs the checklist checks again with no question and no intake; the reopened chat keeps them", async () => {
     content.overrides.set(
       `${env}/checklist.json`,
       JSON.stringify([{ ...CHECKLIST, name: "Sales workflow basics" }]),
