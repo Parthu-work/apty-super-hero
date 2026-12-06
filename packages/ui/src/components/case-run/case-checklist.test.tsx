@@ -58,6 +58,13 @@ describe("CaseChecklist (owner U-1)", () => {
     expect(violations.map((v) => v.id)).toEqual([]);
   });
 
+  it("says 'area', not 'areas', when one area was checked", () => {
+    render(<CaseChecklist rows={[row({ id: "load:workflow.json" })]} />);
+    expect(
+      screen.getByText("Checked 1 area: 1 ✓, 0 ✗, 0 ?"),
+    ).toBeInTheDocument();
+  });
+
   it("collapses an area", () => {
     render(<CaseChecklist rows={ROWS} />);
     const load = screen.getAllByTestId("checklist-area")[1] as HTMLElement;

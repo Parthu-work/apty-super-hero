@@ -43,7 +43,7 @@ export function checklistSupportText(rows: readonly ChecklistRow[]): string[] {
   const { areas, pass, fail, unknown } = rowAreas(rows);
   if (areas.length === 0) return [];
   return [
-    `Checklist: Checked ${areas.length} areas: ${pass} ✓, ${fail} ✗, ${unknown} ?`,
+    `Checklist: Checked ${areas.length === 1 ? "1 area" : `${areas.length} areas`}: ${pass} ✓, ${fail} ✗, ${unknown} ?`,
     ...areas.flatMap((area) => [
       `  ${area.group} ${MARK[area.status]}`,
       ...area.rows.map(

@@ -1,6 +1,6 @@
 import type { CaseRunResult } from "@apty/agent-core";
 import { describe, expect, it } from "vitest";
-import { caseSupportText } from "./support-copy.js";
+import { caseSupportText, checklistSupportText } from "./support-copy.js";
 
 const ID = "0d000000-0000-7000-8000-000000000002";
 const caseRun: CaseRunResult = {
@@ -124,6 +124,21 @@ describe("caseSupportText with the checklist (owner U-1)", () => {
       ].join("\n"),
     );
     expect(text).not.toContain("0f00");
+  });
+
+  it("says 'area', not 'areas', for one area", () => {
+    expect(
+      checklistSupportText([
+        {
+          id: "s",
+          group: "Audience",
+          label: "Segment",
+          status: "unknown",
+          source: "agent",
+          version: "5.x",
+        },
+      ])[0],
+    ).toBe("Checklist: Checked 1 area: 0 ✓, 0 ✗, 1 ?");
   });
 
   it("has no checklist section without rows", () => {

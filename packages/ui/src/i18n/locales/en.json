@@ -3052,6 +3052,7 @@
   "checklist": {
     "listLabel": "Checks",
     "areasSummary": "Checked {{areas}} areas: {{pass}} ✓, {{fail}} ✗, {{unknown}} ?",
+    "areasSummaryOne": "Checked 1 area: {{pass}} ✓, {{fail}} ✗, {{unknown}} ?",
     "changed": "Changed",
     "summaryNone": "{{done}} of {{total}} checks done",
     "summaryOne": "{{done}} of {{total}} checks done, 1 issue",

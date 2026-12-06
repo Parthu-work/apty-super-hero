@@ -26,12 +26,17 @@ export function CaseChecklist({ rows, changed = [] }: CaseChecklistProps) {
     <Card data-testid="case-checklist">
       <CardContent className="space-y-2 py-3">
         <p className="text-sm font-medium">
-          {t("checklist.areasSummary", {
-            areas: areas.length,
-            pass,
-            fail,
-            unknown,
-          })}
+          {t(
+            areas.length === 1
+              ? "checklist.areasSummaryOne"
+              : "checklist.areasSummary",
+            {
+              areas: areas.length,
+              pass,
+              fail,
+              unknown,
+            },
+          )}
         </p>
         {areas.map((area) => {
           const Icon = STATUS_ICON[area.status];
