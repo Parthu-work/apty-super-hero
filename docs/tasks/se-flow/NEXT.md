@@ -6,35 +6,40 @@ and `CONTINUE.md` §3 (rules). Open other docs by section only; never read
 
 ## Head
 
-`phase1-4x` after `4f440869` (A2 check). Done this session: C11-1
-(`444f06fc`), C9-1 (`65e903e7`), the A2 check (`4f440869`).
+`phase1-4x` after `a2bd350c` (C12). Done this session: C11-1
+(`444f06fc`), C9-1 (`65e903e7`), A2 (`4f440869`), B7 hardening
+(`cf318a3e`), C12 removals (`a2bd350c`).
 
 ## Exact next step
 
-Step 4, B7 hardening: Run checks waits for the chat to go idle, which
-follows the session save (`apty-agent.ts` local answer, then
-`execution_complete`). Measure in the card itself (layout-effect
-timestamps) and let a click during that save tail queue (use-chat's
-queue), keeping the 500 ms limit; prove with a 1 s hold.
+Step 6, C13 (U-5) English only: remove `packages/ui/src/i18n/locales/zh.json`,
+`SUPPORTED_LANGUAGES` (`packages/ui/src/i18n/index.ts:7`), browser-language
+detection, the zh tests (`*.zh.test.tsx`) and the zh parts of the
+preflight tests; make the Chinese default chat title in
+`conversation-storage.ts` English; replace the en/zh parity test with a
+framework test (also fail on an unused en key: the C12 scan is
+`/tmp`-only, see the C12 inventory); drop zh-copy requirements from docs
+and prompts (record in review §4); run the i18n audit.
 
 ## Open owner items (CONTINUE.md §6)
 
-1. ~~C9-1~~ done. 2. ~~C11-1~~ done. 3. ~~A2 check~~ done (the player
-   reads `window.top.localStorage` in every frame).
-4. B7 hardening: measure the 500 ms in the panel.
-5. C12 (U-4) unused UI: inventory REPORT first; one question for
-   fallback-only UI.
+1–5. ~~C9-1, C11-1, A2, B7, C12 removals~~ done.
+   C12 owner question (F1 Client record UI, F2 Get evidence, F3 HAR
+   check page) asked in the C12 REPORT; keep that UI until answered.
 6. C13 (U-5) English only.
 7. C14 (U-6) flow walk, symptom × version × step.
-8. C15 (U-7) parity, S-SAVE on 4.x, `notInVersion`.
+8. C15 (U-7) parity, S-SAVE on 4.x, `notInVersion`. Verified read-only:
+   4.x has NO reminders (no "remind" in apty-assist @bbb4cbc5); 5.x player
+   has NO onboarding (none in app-player, tool-items-components,
+   contracts/dap @3f3adba8); 4.x HAS checklists
+   (`player3.0/src/shared/types/common-models.types.ts:310-319`
+   `ToolsCompletion.Checklists`, `user-identification.effects.ts:236`),
+   so no `notInVersion` for 4.x checklists.
 9. D: full E2E with budgets, preflight, coverage audit, §9, hand-test.
 
-## Doc sections for step 4
+## Doc sections
 
-- `ALL-FEATURES-REVIEW.md` "Owner B7: Run checks after the intake card".
-- Code: `packages/ui/src/components/case-run/intake-card.tsx`,
-  `apps/browser-extension/src/components/investigation/intake-display.tsx`,
-  `tooling/e2e/se-flow-kit.mjs` (`watchPanel`, `runCase`).
+- `ALL-FEATURES-REVIEW.md` "B7 hardening", "C12 (U-4) inventory", §4, §6.
 
 ## Facts to keep (CONTINUE.md §4)
 
