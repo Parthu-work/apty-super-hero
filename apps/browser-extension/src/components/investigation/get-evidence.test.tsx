@@ -124,6 +124,29 @@ describe("where the check card offers Get the evidence (KB-RAG K27, E8)", () => 
     ).toBeInTheDocument();
   });
 
+  // Owner 3b-Q2: where a 4.x check does not run, the card offers the 4.x evidence.
+  it.each([
+    ["evidence4x", true],
+    ["caseOnPage4x", false],
+  ] as const)("4.x next check %s: offered %s", async (nextCheck, offered) => {
+    const base = diagnoseWidgetNotVisible(unreachable, PAGE);
+    render(
+      <CheckResultCard
+        tool={tool({
+          ...base,
+          packId: "content-not-visible",
+          files: [{ name: "flow.json", status: "not_observed" }],
+          verdict: { ...base.verdict, status: "out_of_scope", nextCheck },
+        })}
+      />,
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryAllByRole("button", { name: "Get the evidence" }),
+      ).toHaveLength(offered ? 1 : 0),
+    );
+  });
+
   it("does not when the CDN gave a file", () => {
     render(<CheckResultCard tool={tool(cdn("ok"))} />);
     expect(

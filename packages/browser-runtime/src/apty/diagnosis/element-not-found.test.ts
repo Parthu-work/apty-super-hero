@@ -69,6 +69,7 @@ describe("diagnoseElementNotFound", () => {
     expect(version?.reason).toBe("version4x");
     expect(version?.detail).toContain("the case's 4.x Element rows");
     expect(version?.detail).not.toMatch(/5\.x only|future work/);
+    expect(result.verdict.nextCheck).toBe("caseOnPage4x");
   });
 
   it("runs the picker's selector and finds nothing wrong when it matches one rendered element in view", async () => {

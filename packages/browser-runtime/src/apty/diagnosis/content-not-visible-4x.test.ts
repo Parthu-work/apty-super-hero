@@ -57,9 +57,10 @@ describe("content-not-visible for a 4.x tenant (K14, checked against apty-assist
         };
       }),
     );
+    // Owner 3b-Q2: the flows are not checked; Get evidence (4.x) is offered.
     expect(result.verdict).toMatchObject({
       status: "out_of_scope",
-      nextCheck: "manual4x",
+      nextCheck: "evidence4x",
     });
     expect(result.gates[0]?.reason).toBe("flowsFromServer4x");
   });
@@ -218,9 +219,10 @@ describe("content-not-visible for a 4.x tenant (K14, checked against apty-assist
 
   it("keeps the version gate for a kind the 4.x pack does not cover yet", () => {
     const result = diagnoseContentNotVisible4x(files4x(), "tooltip", "x");
+    // Owner 3b-Q2: the next check sends the SE to the case on the page.
     expect(result.verdict).toMatchObject({
       status: "out_of_scope",
-      nextCheck: "manual4x",
+      nextCheck: "caseOnPage4x",
     });
     expect(result.gates[0]).toMatchObject({
       ruleId: "CNV-V5",

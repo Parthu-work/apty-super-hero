@@ -937,7 +937,7 @@ export async function diagnoseElementNotFound(
         "This tenant uses 4.x content files (flow.json, segments.json). The selector check has no 4.x version; on the page, the case's 4.x Element rows check the element.",
       ),
       "out_of_scope",
-      "manual4x",
+      "caseOnPage4x",
     );
   }
   if (!isElementKind(q.kind)) {

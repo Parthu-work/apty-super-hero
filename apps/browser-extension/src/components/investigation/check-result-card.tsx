@@ -879,6 +879,7 @@ function RecordDaptyChat() {
  * none (K27, E8).
  */
 function needsFiles(result: DiagnosisResult): boolean {
+  if (result.verdict.nextCheck === "evidence4x") return true;
   return (
     (result.packId === "widget-not-visible" ||
       result.packId === "content-not-visible") &&

@@ -201,7 +201,10 @@ const NEXT_CHECK_TEXT: Record<NextCheck, string> = {
   bodyLimit:
     "The Client did not keep this body (size limit or eviction). Reload and check again, or paste the file.",
   openResponse: "Open the response and see what the server returned.",
-  manual4x: "Use the manual paste path for 4.x.",
+  caseOnPage4x:
+    "Not checked here: this check has no 4.x version for this item. Ask about the item in the chat with its page open in this tab: the case's 4.x rows check it.",
+  evidence4x:
+    "Not checked: the flows. With the publishing flag off, the 4.x player reads them from the Assist server, which the Agent never calls. Get the 4.x evidence below for support.",
   nameItem: "Name the item that is missing to check it in full.",
   whichOne: "Give the full name or the sourceId of the one that is missing.",
   testAsMember:

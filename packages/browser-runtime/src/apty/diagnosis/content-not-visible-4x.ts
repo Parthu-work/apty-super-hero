@@ -210,7 +210,7 @@ export function diagnoseContentNotVisible4x(
       status: "out_of_scope",
       headline: version.detail,
       causes: [],
-      nextCheck: "manual4x",
+      nextCheck: "caseOnPage4x",
     });
   }
 
@@ -234,7 +234,7 @@ export function diagnoseContentNotVisible4x(
       status: "out_of_scope",
       headline: server.detail,
       causes: [],
-      nextCheck: "manual4x",
+      nextCheck: "evidence4x",
     });
   }
   if (flowFile.status === "empty") {
