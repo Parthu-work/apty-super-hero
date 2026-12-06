@@ -6,22 +6,21 @@ and `CONTINUE.md` §3 (rules). Open other docs by section only; never read
 
 ## Head
 
-`phase1-4x` at the commit that adds this file (after `b4d37499`).
+`phase1-4x` after `4f440869` (A2 check). Done this session: C11-1
+(`444f06fc`), C9-1 (`65e903e7`), the A2 check (`4f440869`).
 
 ## Exact next step
 
-Step 1, C9-1: stored checklist rows keep each rule's generic, name-free
-label (the rule's description key), area and status; never item, segment,
-environment or user names. Fail-then-pass on `conversation-storage` and
-`keptChecklist`; extend the reload E2E in `se-flow-5x` and `se-flow-4x`
-with the D-2 storage scan.
+Step 4, B7 hardening: Run checks waits for the chat to go idle, which
+follows the session save (`apty-agent.ts` local answer, then
+`execution_complete`). Measure in the card itself (layout-effect
+timestamps) and let a click during that save tail queue (use-chat's
+queue), keeping the 500 ms limit; prove with a 1 s hold.
 
 ## Open owner items (CONTINUE.md §6)
 
-1. C9-1 generic stored labels.
-2. C11-1 remove `kbToModel` (fails closed, named message).
-3. A2 check: where the 4.x `getAptyID()` runs (top page vs isolation
-   iframe); never write `apty-user-id`.
+1. ~~C9-1~~ done. 2. ~~C11-1~~ done. 3. ~~A2 check~~ done (the player
+   reads `window.top.localStorage` in every frame).
 4. B7 hardening: measure the 500 ms in the panel.
 5. C12 (U-4) unused UI: inventory REPORT first; one question for
    fallback-only UI.
@@ -30,13 +29,12 @@ with the D-2 storage scan.
 8. C15 (U-7) parity, S-SAVE on 4.x, `notInVersion`.
 9. D: full E2E with budgets, preflight, coverage audit, §9, hand-test.
 
-## Doc sections for step 1
+## Doc sections for step 4
 
-- `ALL-FEATURES-REVIEW.md` "Owner C9 (U-1): the checklist stays"
-  (`grep -n 'Owner C9' docs/tasks/se-flow/ALL-FEATURES-REVIEW.md`).
-- `ALL-FEATURES-REVIEW.md` §6 (test changes) to add rows.
-- Code: `packages/browser-runtime/src/apty/case-run/rows.ts`
-  (`keptChecklist`), `conversation-storage.ts`.
+- `ALL-FEATURES-REVIEW.md` "Owner B7: Run checks after the intake card".
+- Code: `packages/ui/src/components/case-run/intake-card.tsx`,
+  `apps/browser-extension/src/components/investigation/intake-display.tsx`,
+  `tooling/e2e/se-flow-kit.mjs` (`watchPanel`, `runCase`).
 
 ## Facts to keep (CONTINUE.md §4)
 
