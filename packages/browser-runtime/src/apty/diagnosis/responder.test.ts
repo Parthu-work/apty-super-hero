@@ -1222,7 +1222,26 @@ describe("the live checklist (SE flow WP7)", () => {
       /^Visibility check of workflow "Create a lead"/,
     );
     expect(final.decision?.route).toBe("check");
-    expect(JSON.stringify(final)).not.toContain("load:workflow.json");
+    // The model reads only the transcript: no row reaches it.
+    expect(final.transcript).not.toContain("load:workflow.json");
+    // Owner U-1: the completed result keeps the checklist, settled and without evidence.
+    const kept = (final.result as DiagnosisResult).checklist ?? [];
+    expect(
+      kept
+        .filter((r) => !r.id.startsWith("5.x:") && r.id !== "ask-dapty")
+        .map(status),
+    ).toEqual([
+      ["context", "pass", false],
+      ["load:workflow.json", "pass", false],
+      ["load:rule.json", "info", false],
+    ]);
+    expect(kept.some((r) => r.id.startsWith("5.x:"))).toBe(true);
+    expect(kept.every((r) => r.evidence === undefined)).toBe(true);
+    // Ask Dapty settles after the result: its row joins the kept checklist then.
+    const after = (await answer.after) as { checklist?: ChecklistRow[] };
+    expect(
+      after.checklist?.filter((r) => r.id === "ask-dapty").map(status),
+    ).toEqual([["ask-dapty", "info", false]]);
   });
 
   describe("the case run (SE flow WP10)", () => {

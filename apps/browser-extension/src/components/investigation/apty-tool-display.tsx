@@ -9,9 +9,10 @@
  * specialized view that doesn't know how to render them.
  */
 
+import type { ChecklistRow } from "@apty/agent-core";
 import type { DiagnosisResult } from "@apty/browser-runtime";
 import { ASK_DAPTY_RETRY_TOOL } from "@apty/browser-runtime/apty/ask-dapty/case";
-import { ChecklistProgress } from "@apty/ui/components/case-run";
+import { CaseChecklist, ChecklistProgress } from "@apty/ui/components/case-run";
 import { DefaultToolDisplay } from "@apty/ui/components/chatbot";
 import { useTranslation } from "@apty/ui/i18n/context";
 import type { ToolDisplaySlotProps } from "@apty/ui/types";
@@ -61,9 +62,33 @@ function CaseNotKept() {
   );
 }
 
+/** Owner U-1: the rows a completed check keeps, or, before that output arrives, the streamed ones. */
+function keptRows(props: ToolDisplaySlotProps): readonly ChecklistRow[] {
+  const kept = (props.tool.output as { checklist?: unknown } | null)?.checklist;
+  return Array.isArray(kept) && kept.length > 0
+    ? (kept as ChecklistRow[])
+    : (props.tool.progress ?? []);
+}
+
+function KeptChecklist(props: ToolDisplaySlotProps) {
+  const rows = keptRows(props);
+  if (rows.length === 0) return null;
+  const changed = (
+    props.tool.output as { caseRun?: { changed?: string[] } } | null
+  )?.caseRun?.changed;
+  return <CaseChecklist rows={rows} {...(changed ? { changed } : {})} />;
+}
+
 function ToolDisplay(props: ToolDisplaySlotProps) {
   if (props.tool.state === "completed" && isNotKept(props.tool.output)) {
-    return <CaseNotKept />;
+    return props.tool.toolName === "run_diagnosis" ? (
+      <div className="space-y-2">
+        <KeptChecklist {...props} />
+        <CaseNotKept />
+      </div>
+    ) : (
+      <CaseNotKept />
+    );
   }
   if (
     props.tool.toolName === "analyze_element_selectors" &&
@@ -71,13 +96,19 @@ function ToolDisplay(props: ToolDisplaySlotProps) {
   ) {
     return <SelectorAnalysisDisplay {...props} />;
   }
+  // Owner U-1: the checklist stays above the result card.
   if (
     props.tool.toolName === "run_diagnosis" &&
     props.tool.state === "completed"
   ) {
-    return <CheckResultCard {...props} />;
+    return (
+      <div className="space-y-2">
+        <KeptChecklist {...props} />
+        <CheckResultCard {...props} />
+      </div>
+    );
   }
-  // SE flow WP7: the rows stream in while the check runs; the result card replaces them.
+  // SE flow WP7: the rows stream in while the check runs.
   if (
     props.tool.toolName === "run_diagnosis" &&
     props.tool.state === "executing" &&

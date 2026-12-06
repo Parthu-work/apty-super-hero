@@ -6,6 +6,7 @@
 
 import type {
   CaseRunResult,
+  ChecklistRow,
   ItemDrop,
   LocalOnlyValue,
   MirrorFault,
@@ -813,4 +814,6 @@ export interface DiagnosisResult {
   askDapty?: AskDaptySummary;
   /** SE flow WP10: the case run's one result for a workflow symptom (rows, issues, candidates, not checked). */
   caseRun?: CaseRunResult;
+  /** Owner U-1: every row the checks streamed, settled and masked, kept above the result. */
+  checklist?: ChecklistRow[];
 }

@@ -1,6 +1,11 @@
 import type { ChecklistRow, Intake } from "@apty/agent-core";
 import { describe, expect, it } from "vitest";
-import { contextRow, createRowChannel, loadRow } from "./rows.js";
+import {
+  contextRow,
+  createRowChannel,
+  keptChecklist,
+  loadRow,
+} from "./rows.js";
 
 const row = (id: string): ChecklistRow => ({
   id,
@@ -120,5 +125,28 @@ describe("contextRow", () => {
         ]),
       ),
     ).toMatchObject({ source: "agent", reason: "IDs given for this case." });
+  });
+});
+
+describe("keptChecklist (owner U-1)", () => {
+  it("keeps every row as the result card shows it: masked, without its evidence", () => {
+    const kept = keptChecklist(
+      [
+        {
+          ...row("load:x"),
+          label: "Read https://crm.example.com/leads?token=s3cret",
+          evidence: ["x.json: hidden = true"],
+        },
+        { ...row("item"), status: "fail", reason: "Hidden from the widget." },
+      ],
+      "withhold",
+    );
+    expect(kept.map((r) => r.id)).toEqual(["load:x", "item"]);
+    expect(kept[0]).not.toHaveProperty("evidence");
+    expect(kept[0]?.label).not.toContain("s3cret");
+    expect(kept[1]).toMatchObject({
+      status: "fail",
+      reason: "Hidden from the widget.",
+    });
   });
 });

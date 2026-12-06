@@ -164,6 +164,16 @@ export async function runCase(
     throw new Error(`${error.message}\ncards shown: ${JSON.stringify(shown)}`);
   });
   await card.getByTestId("case-result").waitFor({ timeout: 45_000 });
+  // Owner U-1: every row the live checklist showed stays above the result.
+  const liveIds = await panel.evaluate(() => Object.keys(window.__wp15Rows));
+  const keptRowIds = await until(
+    async () => {
+      const kept = await keptChecklistIds(panel);
+      return liveIds.every((id) => kept.includes(id)) ? kept : undefined;
+    },
+    5_000,
+    "every live checklist row kept above the result",
+  );
   await openVerdictDetails(card);
   const requests = served.slice(servedBefore);
   const times = await panel.evaluate(() => window.__wp15);
@@ -179,7 +189,8 @@ export async function runCase(
     // result replaces: each row's last text as it was shown.
     rowsSeen: await panel.evaluate(() => Object.values(window.__wp15Rows)),
     // Each row's id, `version:ruleId:subject`, as the live checklist showed it.
-    rowIds: await panel.evaluate(() => Object.keys(window.__wp15Rows)),
+    rowIds: liveIds,
+    keptRowIds,
     issues: await card
       .locator('[data-testid="case-result"] li[data-rule-id]')
       .evaluateAll((items) =>
@@ -231,6 +242,64 @@ export async function runCase(
     await page.close();
   }
   return out;
+}
+
+/** The row ids of the panel's last kept checklist (owner U-1). */
+export function keptChecklistIds(panel) {
+  return panel
+    .getByTestId("case-checklist")
+    .last()
+    .locator("li[data-row-id]")
+    .evaluateAll((items) => items.map((li) => li.getAttribute("data-row-id")));
+}
+
+/** Each kept row's area and status, in order. */
+function keptRowStates(panel) {
+  return panel
+    .getByTestId("case-checklist")
+    .last()
+    .locator("li[data-row-id]")
+    .evaluateAll((items) =>
+      items.map(
+        (li) =>
+          `${li.closest("[data-area]")?.getAttribute("data-area")} ${li.getAttribute("data-status")}`,
+      ),
+    );
+}
+
+/**
+ * Owner U-1: after the panel reloads and the conversation is reopened, the
+ * kept checklist shows the same summary and every row's area and status
+ * (its text is stored without what the case read, D-2).
+ */
+export async function assertChecklistAfterReload(run, conversationName) {
+  const { panel } = run;
+  const list = panel.getByTestId("case-checklist").last();
+  const summary = await list.locator("p").first().innerText();
+  const states = await keptRowStates(panel);
+  // The chat is saved once its turn ends: reload only once the menu lists it.
+  await panel.getByRole("button", { name: "Menu", exact: true }).click();
+  const before = panel.getByRole("dialog", { name: "Menu" });
+  await before
+    .getByRole("button", { name: conversationName })
+    .first()
+    .waitFor({ timeout: 30_000 });
+  await panel.keyboard.press("Escape");
+  await before.waitFor({ state: "hidden" });
+  await panel.reload();
+  await panel.locator("textarea").first().waitFor();
+  await panel.getByRole("button", { name: "Menu", exact: true }).click();
+  const menu = panel.getByRole("dialog", { name: "Menu" });
+  await menu.getByRole("button", { name: conversationName }).first().click();
+  await menu.waitFor({ state: "hidden" });
+  const reopened = panel.getByTestId("case-checklist").last();
+  await reopened.waitFor({ timeout: 15_000 });
+  assert.equal(await reopened.locator("p").first().innerText(), summary);
+  assert.deepEqual(await keptRowStates(panel), states);
+  await panel
+    .getByText(/^Not kept: what this case read/)
+    .first()
+    .waitFor();
 }
 
 /** The most requests the host held open at one time. */

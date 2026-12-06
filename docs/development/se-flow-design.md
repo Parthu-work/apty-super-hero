@@ -36,7 +36,7 @@ about Apty cites `repo:path:line` at:
    user's identifier, but only when a user-specific check needs it and the
    page does not show it.
 3. A **live checklist** fills in. Each row is a step the Agent took, with
-   its status and its source.
+   its status and its source. It **stays** above the result (owner U-1).
 4. **One result** follows: "Issues found, please fix all of these". Each
    issue gives the cause, the evidence and the fix. It also shows Ask
    Dapty's guidance (labelled) or the KB card as written, with
@@ -280,6 +280,17 @@ for words such as "not", "missing", "nothing happens".
   Rules, Element, User history, Not checked.
 - They are de-duplicated by `id`, and a later status replaces an earlier
   one.
+
+**After the result (owner U-1):** the checklist stays above the result
+card. A summary line, "Checked N areas: x ✓, y ✗, z ?", counts each area
+by its worst row (any ✗ fails the area; an undecided or running row
+leaves it "?"; info counts as checked). Each area is a `<details>`, open
+by default. The completed result carries the rows (`checklist`, masked as
+the card is, without evidence); Re-check marks the rows whose status
+changed; Copy for support adds them under their areas. A reopened chat
+shows each row's area and status: the stored copy holds no text the case
+read (D-2), so a rule's row reads "Rule <ruleId>" and the context row
+"Apty <version>".
 
 **Accessibility:**
 

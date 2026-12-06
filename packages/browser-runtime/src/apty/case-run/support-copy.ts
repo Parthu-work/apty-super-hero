@@ -7,7 +7,12 @@
  * redacted in the current mode (AUDIT-CORRECTIONS A8: user IDs inside paths
  * are masked too).
  */
-import type { CaseRunResult } from "@apty/agent-core";
+import {
+  type CaseRunResult,
+  type ChecklistRow,
+  type RowStatus,
+  rowAreas,
+} from "@apty/agent-core";
 import { redactText } from "../../runtime/redaction-mode.js";
 
 const URL_IN_TEXT = /\b[a-z][a-z0-9+.-]*:\/\/[^\s)"']+/gi;
@@ -17,7 +22,8 @@ const SCOPED_ID = /\b(tenant|app|env)-[\w-]+/g;
 const USER_PATH = /\busers\/[^/\s:]+/g;
 const CHAT_FILE = /\bwidget-chat\/[^/\s]+\.json/g;
 
-const clean = (text: string) =>
+/** A string as it may leave the panel or be stored: redacted, and no URL or tenant, application, environment, user, chat or item ID. */
+export const supportClean = (text: string) =>
   redactText(text)
     .replace(URL_IN_TEXT, "[url]")
     .replace(SCOPED_ID, "$1-[id]")
@@ -25,24 +31,55 @@ const clean = (text: string) =>
     .replace(CHAT_FILE, "widget-chat/[id].json")
     .replace(UUID, "[id]");
 
-export function caseSupportText(caseRun: CaseRunResult): string {
+const MARK: Record<RowStatus, string> = {
+  pass: "✓",
+  fail: "✗",
+  unknown: "?",
+  info: "i",
+};
+
+/** Owner U-1: the checklist under its areas, as the panel keeps it. */
+export function checklistSupportText(rows: readonly ChecklistRow[]): string[] {
+  const { areas, pass, fail, unknown } = rowAreas(rows);
+  if (areas.length === 0) return [];
+  return [
+    `Checklist: Checked ${areas.length} areas: ${pass} ✓, ${fail} ✗, ${unknown} ?`,
+    ...areas.flatMap((area) => [
+      `  ${area.group} ${MARK[area.status]}`,
+      ...area.rows.map(
+        (row) =>
+          `    ${row.pending ? "?" : MARK[row.status]} ${supportClean(row.label)}${
+            row.reason ? `: ${supportClean(row.reason)}` : ""
+          }`,
+      ),
+    ]),
+  ];
+}
+
+export function caseSupportText(
+  caseRun: CaseRunResult,
+  checklist: readonly ChecklistRow[] = [],
+): string {
   const causes = [...caseRun.issues, ...caseRun.candidates].flatMap((cause) => [
     `${cause.kind === "issue" ? "Issue" : "Candidate"} ${cause.ruleId}${
       cause.cardPageId ? ` (kb://${cause.cardPageId})` : ""
-    }: ${clean(cause.summary)}`,
-    ...cause.evidence.map((line) => `  Evidence: ${clean(line)}`),
-    `  Fix: ${clean(cause.fix)}`,
+    }: ${supportClean(cause.summary)}`,
+    ...cause.evidence.map((line) => `  Evidence: ${supportClean(line)}`),
+    `  Fix: ${supportClean(cause.fix)}`,
   ]);
   const rows = caseRun.rows.flatMap((row) =>
     row.ruleId ? [`${row.ruleId} ${row.status}`] : [],
   );
   return [
     `Case: ${caseRun.status} · Apty ${caseRun.version} · ${caseRun.headline}`,
-    ...(caseRun.noDataReason ? [`Why: ${clean(caseRun.noDataReason)}`] : []),
+    ...(caseRun.noDataReason
+      ? [`Why: ${supportClean(caseRun.noDataReason)}`]
+      : []),
     ...causes,
     ...(rows.length > 0 ? [`Checks: ${[...new Set(rows)].join("; ")}`] : []),
     ...(caseRun.notChecked.length > 0
-      ? [`Not checked: ${caseRun.notChecked.map(clean).join("; ")}`]
+      ? [`Not checked: ${caseRun.notChecked.map(supportClean).join("; ")}`]
       : []),
+    ...checklistSupportText(checklist),
   ].join("\n");
 }

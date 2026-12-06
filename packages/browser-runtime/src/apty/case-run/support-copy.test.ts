@@ -81,3 +81,52 @@ describe("caseSupportText (WP10 item 5)", () => {
     );
   });
 });
+
+describe("caseSupportText with the checklist (owner U-1)", () => {
+  const text = caseSupportText(caseRun, [
+    {
+      id: "ctx",
+      group: "Context",
+      label: "Apty 5.x, tenant tenant-0f00",
+      status: "pass",
+      source: "page",
+      version: "5.x",
+    },
+    {
+      id: "a",
+      group: "Item",
+      label: "Hidden",
+      status: "fail",
+      source: "agent",
+      reason: `Workflow ${ID} is hidden.`,
+      version: "5.x",
+    },
+    {
+      id: "s",
+      group: "Audience",
+      label: "Segment",
+      status: "unknown",
+      source: "agent",
+      version: "5.x",
+    },
+  ]);
+
+  it("adds every row under its area, with the area summary", () => {
+    expect(text).toContain(
+      [
+        "Checklist: Checked 3 areas: 1 ✓, 1 ✗, 1 ?",
+        "  Context ✓",
+        "    ✓ Apty 5.x, tenant tenant-[id]",
+        "  Item ✗",
+        "    ✗ Hidden: Workflow [id] is hidden.",
+        "  Audience ?",
+        "    ? Segment",
+      ].join("\n"),
+    );
+    expect(text).not.toContain("0f00");
+  });
+
+  it("has no checklist section without rows", () => {
+    expect(caseSupportText(caseRun, [])).not.toContain("Checklist:");
+  });
+});

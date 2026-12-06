@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type ChecklistRow, rowSummary, withRow } from "./rows.js";
+import { type ChecklistRow, rowAreas, rowSummary, withRow } from "./rows.js";
 
 const row = (over: Partial<ChecklistRow>): ChecklistRow => ({
   id: "x",
@@ -52,5 +52,31 @@ describe("rowSummary", () => {
         row({ id: "c", status: "unknown" }),
       ]),
     ).toEqual({ done: 2, total: 3, issues: 1 });
+  });
+});
+
+describe("rowAreas (owner U-1)", () => {
+  it("groups the rows by area in the checklist's order and marks each area by its worst row", () => {
+    const areas = rowAreas([
+      row({ id: "ctx", group: "Context", status: "info" }),
+      row({ id: "l1", group: "Load", status: "pass" }),
+      row({ id: "l2", group: "Load", status: "fail" }),
+      row({ id: "w1", group: "Widget", status: "pass" }),
+      row({ id: "w2", group: "Widget", status: "unknown" }),
+      row({ id: "i1", group: "Item", status: "pass", pending: true }),
+    ]);
+    expect(
+      areas.areas.map((a) => [a.group, a.status, a.rows.map((r) => r.id)]),
+    ).toEqual([
+      ["Context", "pass", ["ctx"]],
+      ["Load", "fail", ["l1", "l2"]],
+      ["Widget", "unknown", ["w1", "w2"]],
+      ["Item", "unknown", ["i1"]],
+    ]);
+    expect([areas.pass, areas.fail, areas.unknown]).toEqual([1, 1, 2]);
+  });
+
+  it("has no areas for no rows", () => {
+    expect(rowAreas([])).toEqual({ areas: [], pass: 0, fail: 0, unknown: 0 });
   });
 });

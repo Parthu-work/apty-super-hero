@@ -9,6 +9,8 @@ import type {
   ChecklistRow,
   Intake,
 } from "@apty/agent-core";
+import type { ValuePolicy } from "@apty/dom-snapshot";
+import { applyResultPrivacy } from "../../runtime/result-privacy.js";
 import type { CaseFetchEvent } from "../replay/case-replay.js";
 
 export interface RowChannel {
@@ -108,4 +110,19 @@ export function contextRow(intake: Intake): ChecklistRow {
     ...(fromPage ? {} : { reason: "IDs given for this case." }),
     version: version ?? "unknown",
   };
+}
+
+/**
+ * Owner U-1: the rows the completed result keeps, as the result card shows
+ * them (masked in the redaction mode). A row's evidence stays in memory with
+ * the check's own card.
+ */
+export function keptChecklist(
+  rows: readonly ChecklistRow[],
+  policy: ValuePolicy,
+): ChecklistRow[] {
+  return rows.map(
+    ({ evidence: _evidence, ...row }) =>
+      applyResultPrivacy(row, policy) as ChecklistRow,
+  );
 }

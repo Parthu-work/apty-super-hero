@@ -174,9 +174,12 @@ export {
   changedRows,
 } from "./case-run/aggregate.js";
 export {
+  type AreaStatus,
   type ChecklistRow,
+  type RowArea,
   type RowSource,
   type RowStatus,
+  rowAreas,
   rowSummary,
   withRow,
 } from "./case-run/rows.js";

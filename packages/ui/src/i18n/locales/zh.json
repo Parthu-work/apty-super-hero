@@ -3459,6 +3459,8 @@
   },
   "checklist": {
     "listLabel": "检查项",
+    "areasSummary": "已检查 {{areas}} 个方面：{{pass}} ✓，{{fail}} ✗，{{unknown}} ?",
+    "changed": "已变化",
     "summaryNone": "已完成 {{done}}/{{total}} 项检查",
     "summaryOne": "已完成 {{done}}/{{total}} 项检查，1 个问题",
     "summaryMany": "已完成 {{done}}/{{total}} 项检查，{{issues}} 个问题",

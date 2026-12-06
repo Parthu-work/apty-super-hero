@@ -2457,6 +2457,62 @@ the 13 step-play tests fail (the migrated "required" case and the new
 release table); with the gate, 13/13. Diagnosis tests
 1304/1304, `browser-runtime` 2355, `ui` 553, `se-flow-5x` 26/26.
 
+### Owner C9 (U-1): the checklist stays
+
+**What changed.**
+
+- The completed `run_diagnosis` result carries `checklist`: every row the
+  checks streamed (context, each file read, each group's rows), settled,
+  without evidence, masked by `applyResultPrivacy` as the result card is
+  (`keptChecklist`, `case-run/rows.ts`). Ask Dapty's row settles after the
+  result, so the `after` patch sends the checklist again with it. The
+  model still reads only the transcript; the old "no row in the final"
+  assertion now checks the transcript (§6).
+- The panel shows it above the result card (`CaseChecklist`,
+  `@apty/ui`): "Checked N areas: x ✓, y ✗, z ?", then one `<details>` per
+  area, open by default and collapsible, each row with its status. An
+  area is ✗ when any row is, "?" when a row is undecided or still running,
+  ✓ otherwise (an info row counts as checked; `rowAreas`, agent-core).
+- Re-check: the new result's checklist marks the rows whose status changed
+  ("Changed", from `caseRun.changed`).
+- Copy for support adds the checklist under its areas
+  (`checklistSupportText`), cleaned as the rest of the copy.
+- Reopening the conversation (owner U-1 within D-2): the stored result
+  keeps the checklist beside the "Not kept" note. **Decision C9-1:** the
+  stored rows hold no text the case read. The D-2 E2E caught segment,
+  environment and item names in rule rows' labels and item IDs in row
+  IDs, which no text cleaning can find reliably. So a stored rule row is
+  named "Rule <ruleId>", the context row "Apty <version>", a file row by
+  its file name with IDs cleaned (`supportClean`), Ask Dapty's row keeps
+  its fixed text, any other row reads "Not kept". Every row keeps its area
+  and status, so the summary and the areas reopen unchanged; the full text
+  stays in memory for the open case. Question 1 below asks whether full
+  text may be stored instead.
+
+**Fail-then-pass.**
+
+| Test | Before | After |
+|---|---|---|
+| agent-core `rows.test.ts` "rowAreas" (2) | `rowAreas is not a function` | pass |
+| ui `case-checklist.test.tsx` (3) | module missing | pass |
+| browser-runtime `rows.test.ts` "keptChecklist", `support-copy.test.ts` (checklist) | fail (2) | pass |
+| browser-runtime `responder.test.ts` (streamed answer) | no `checklist` on the result | pass |
+| browser-runtime `conversation-storage.test.ts` (kept rows) | `{"notKept":true}` only | pass |
+| extension `check-result-card.test.tsx` (4) | no checklist, no copy section | pass |
+| E2E `se-flow-5x` "owner U-1" (old build) | "timed out waiting for every live checklist row kept above the result" | pass |
+| E2E `se-flow-5x` D-2 "keeps none of it…" | with full rows stored: "Sales team is not stored" (`idb.apty-conversations-db.conversations`) | pass with the content-free rows |
+
+The kit asserts, for every case, that each row the live checklist showed
+is in the kept checklist above the result. `se-flow-5x` 27/27,
+`se-flow-4x` 27/27, each with a new case: the checklist is grouped with
+its summary, and after a panel reload and reopening the chat the summary
+and every row's area and status are the same. The other suites that run
+cases: `ask-dapty` 10/10, `rule-demotion` 2/2, `se-flow-a11y-5x` 3/3 (after
+the A6 migration in §6), `se-flow-phase2-4x` 8/8, `se-flow-phase2-5x` 9/9,
+`se-flow-phase3-4x` 21/21, `se-flow-phase3-5x` 21/21. B7's 500 ms check
+failed once, at 530 ms, while the unit suites ran on the same machine; run
+alone, the suite passes.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -2474,7 +2530,7 @@ need is approved; each is recorded in §6 when made.
 | A4 | Ask Dapty timeout | Never re-POST once the server accepted the stream (2xx headers). The one-shot route only on a failure before that. After a timeout: "Ask Dapty didn't answer in time" and a Retry button the SE presses |
 | A5 | `offscreen` | Not added. Decided |
 | A6 | Re-check under ask-first | Skip the intake, reuse the confirmed IDs, still read fresh |
-| U-1 | The checklist | Stays above the result after `run_diagnosis`, with a summary line, grouped by area, stored on the tool output (masked), updated by Re-check, in Copy for support |
+| U-1 | The checklist | Stays above the result after `run_diagnosis`, with a summary line, grouped by area, stored on the tool output (masked), updated by Re-check, in Copy for support. **C9-1:** stored without the text the case read (D-2): rule rows by rule ID, every row's area and status kept |
 | U-2 | Ask Dapty source | Built-in only (`BUILT_IN_ASK_DAPTY`); the policy's `askDapty` / `askDaptyWhen` override is removed |
 | U-3 | The local KB pack system | Removed. Ask Dapty is the only KB; on its failure, the checks' result and Ask AI anyway. KB card links only where Ask Dapty supplies sources |
 | U-4 | Unused UI | Removed when nothing reaches it; one question for UI reached only by a fallback |
@@ -2536,6 +2592,9 @@ need is approved; each is recorded in §6 when made.
 | `tooling/e2e/ask-dapty.e2e.test.mjs` ("gives identical rows…", the check part of the card) | **Same intent (owner A4):** the Retry button (`ask-dapty-retry`) is part of the Ask Dapty section, so it is left out of the check comparison with the row and the guidance. The compared check text is unchanged |
 | `browser-runtime` `step-play-5x.test.ts` ("says how long a step waits…", the required step) | **Migrated (owner B8, 2026-12-05, approved):** with no player release known and no `workflowWaitTime`, a required step reads `stepWaitBrokenByRelease` `{seconds: 8, olderSeconds: 5}` (was `stepWaitBroken` `{seconds: 5}`): 5.2.4 waits 8 s, older players 5 s. Added: the release table (5.2.4 / 5.3.0 / 5.2.3 / unknown, a 5 s wait not gated, optional steps). The optional-step and after-the-wait assertions are unchanged |
 | `browser-runtime` `workflow-5x.test.ts` (C-18 label) | **Migrated (owner B8, approved):** the label names "on players from 5.2.4, 5 s on older ones" (was the commit `a2d73e67`). The row, its status and its cause are unchanged |
+| `browser-runtime` `responder.test.ts` ("streams the context row and a row per file…") | **Migrated (owner U-1, approved):** `JSON.stringify(final)` not containing a row id now reads `final.transcript` (what the model reads); the result now carries the checklist, by design. Added: the kept rows settled and without evidence, and Ask Dapty's row in the `after` patch. The streamed rows' assertions are unchanged |
+| `tooling/e2e/se-flow-kit.mjs` (`runCase`, every case) | **Extended (owner U-1):** each row the live checklist showed must be in the kept checklist above the result. `rowIds` is unchanged |
+| `tooling/e2e/se-flow-a11y-5x.e2e.test.mjs` ("from the intake to Re-check by keyboard only…") | **Migrated (owner A6, approved):** Re-check under ask-first no longer shows a second intake card, so the test no longer tabs to its Run checks; it waits for the second result and asserts one intake card. Found while running the suites after U-1: the suite was not re-run after A6 (`180d03f6`). The keyboard, naming and axe assertions are unchanged |
 | `browser-runtime` `probes.test.ts` ("finds each Client by its injected script…", "C-7: keeps only the origins…") | **Fixture, no assertion changed (Phase 4 step 1, the bounded read):** the fake `fetch` answers with `text()` (was `json()`), as the reader now reads the body as text to cap its size. Every expected value is unchanged |
 
 ## 7. Partial, and why
@@ -2583,6 +2642,12 @@ need is approved; each is recorded in §6 when made.
   several enabled languages and none named (the user's stored choice is
   not readable).
 
+
+- **Question (C9-1):** a reopened chat's checklist shows rule IDs, not the
+  rows' text, because the stored rows hold nothing the case read (D-2, its
+  E2E). May the rows' text (item, segment, environment names) be stored
+  with the chat, as the SE's own message is? Until answered, the stored
+  rows stay content-free.
 
 ## 8. Not run
 
@@ -2983,11 +3048,14 @@ commit, in `phases` order:
   background tab); the kit asserts the button is enabled within 500 ms
   of the card on both versions;
 - B8 the ST5 rows against `rc-5.2.4`: W5-46 (ST5-03) gated on 5.2.4
-  (`workflowWaitTime` or 8 s, older 5 s); W5-48, W5-51, W5-63 unchanged.
+  (`workflowWaitTime` or 8 s, older 5 s); W5-48, W5-51, W5-63 unchanged;
+- C9 (U-1) the checklist stays above the result, grouped, in Copy for
+  support, and reopens with each row's area and status (stored without
+  the case's text, C9-1, a question in §7).
 
 **Open, in the owner's order:**
 
-- C9 to C15 (U-1 to U-7);
+- C10 to C15 (U-2 to U-7);
 - D: the full E2E with budgets, preflight, §9 and the parity table, the
   final REPORT and hand-test script.
 
@@ -3004,5 +3072,4 @@ when the SE names it; corrected with D's §9 update.
 
 W5-51 waits for a release with `bc82576a`.
 
-**Exact next step:** C9 (U-1), the persistent checklist above the result
-card.
+**Exact next step:** C10 (U-2), built-in Ask Dapty only.

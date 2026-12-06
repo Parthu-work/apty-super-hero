@@ -46,6 +46,25 @@ function tool(output: unknown): UIToolPart {
 const check = (query?: string, evidence = evidenceFrom(capture())) =>
   diagnoseContentNotVisible(evidence, "workflow", query);
 
+const CHECKLIST = [
+  {
+    id: "context",
+    group: "Context" as const,
+    label: "Apty 5.x",
+    status: "pass" as const,
+    source: "page" as const,
+    version: "5.x" as const,
+  },
+  {
+    id: "item",
+    group: "Item" as const,
+    label: "Hidden from the widget",
+    status: "fail" as const,
+    source: "agent" as const,
+    version: "5.x" as const,
+  },
+];
+
 describe("CheckResultCard", () => {
   it("shows the cause with its fix, evidence, rule and KB card", () => {
     render(<CheckResultCard tool={tool(check("Take a tour"))} />);
@@ -502,6 +521,43 @@ describe("CheckResultCard", () => {
       expect(text).toContain("Checks: ST5-W5-50 fail");
       expect(text).toContain("workflow-[id].json: steps go 1, 2, 4");
       expect(text).not.toContain("0d000000-0000-7000-8000-000000000002");
+    });
+
+    it("copies the kept checklist for support under its areas (owner U-1)", async () => {
+      const { ChatContext } = await import("@apty/ui/components/chatbot");
+      const { waitFor } = await import("@testing-library/react");
+      const writeText = vi.fn(async () => {});
+      Object.assign(navigator, { clipboard: { writeText } });
+      render(
+        <ChatContext.Provider
+          value={
+            { status: "idle", sessionId: "s-1", sendMessage: vi.fn() } as never
+          }
+        >
+          <CheckResultCard
+            tool={tool({
+              ...check("Take a tour"),
+              caseRun,
+              checklist: CHECKLIST,
+            })}
+          />
+        </ChatContext.Provider>,
+      );
+      fireEvent.keyDown(
+        screen.getAllByRole("button", {
+          name: "More actions for this answer",
+        })[0] as HTMLElement,
+        { key: "Enter" },
+      );
+      fireEvent.click(
+        within(screen.getByRole("menu")).getByRole("menuitem", {
+          name: "Copy answer",
+        }),
+      );
+      await waitFor(() => expect(writeText).toHaveBeenCalled());
+      const text = String((writeText.mock.calls as unknown[][])[0]?.[0]);
+      expect(text).toContain("Checklist: Checked 2 areas: 1 ✓, 1 ✗, 0 ?");
+      expect(text).toContain("    ✗ Hidden from the widget");
     });
 
     it("leaves out of the case section what the check's own card already shows", () => {
@@ -1191,6 +1247,60 @@ describe("CheckResultCard", () => {
     render(<AptyToolDisplay tool={tool(check("Take a tour"))} />);
 
     expect(screen.getByText("Cause found")).toBeInTheDocument();
+  });
+
+  it("keeps the checklist above the result card once the checks finish (owner U-1)", () => {
+    render(
+      <AptyToolDisplay
+        tool={tool({
+          ...check("Take a tour"),
+          checklist: CHECKLIST,
+          caseRun: {
+            status: "clear",
+            headline: "No issue found in Apty's data",
+            version: "5.x",
+            symptoms: ["S-LIST"],
+            issues: [],
+            candidates: [],
+            notChecked: [],
+            rows: [],
+            changed: ["item"],
+          },
+        })}
+      />,
+    );
+    const list = screen.getByTestId("case-checklist");
+    expect(list).toHaveTextContent("Checked 2 areas: 1 ✓, 1 ✗, 0 ?");
+    expect(
+      list.compareDocumentPosition(screen.getByText("Cause found")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      list.querySelector('[data-row-id="item"][data-changed]'),
+    ).not.toBeNull();
+  });
+
+  it("falls back to the streamed rows when the result has no kept checklist", () => {
+    render(
+      <AptyToolDisplay
+        tool={{ ...tool(check("Take a tour")), progress: CHECKLIST }}
+      />,
+    );
+    expect(screen.getByTestId("case-checklist")).toHaveTextContent(
+      "Hidden from the widget",
+    );
+  });
+
+  it("shows a reopened case's kept checklist above the note (owner U-1)", () => {
+    render(
+      <AptyToolDisplay tool={tool({ notKept: true, checklist: CHECKLIST })} />,
+    );
+    expect(screen.getByTestId("case-checklist")).toHaveTextContent(
+      "Checked 2 areas: 1 ✓, 1 ✗, 0 ?",
+    );
+    expect(
+      screen.getByText(/^Not kept: what this case read/),
+    ).toBeInTheDocument();
   });
 
   it("shows a note, not a card, for a reopened case whose result was not stored (D-2, AUDIT A13)", () => {

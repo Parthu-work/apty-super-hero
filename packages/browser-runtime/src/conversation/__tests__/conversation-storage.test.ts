@@ -663,4 +663,91 @@ describe("a case's content is never stored (D-2, AUDIT A13)", () => {
     });
     expect(JSON.stringify(messages)).toContain("FIXTURE-SEGMENT");
   });
+
+  it("keeps a check's checklist beside the note with no text the case read (owner U-1 within D-2)", async () => {
+    const storage = new ConversationStorage();
+    const base = { source: "agent", version: "5.x", status: "pass" };
+    const id = await storage.saveConversation([
+      {
+        id: "a",
+        role: "assistant",
+        parts: [
+          ...turn(
+            "run_diagnosis",
+            "c1",
+            JSON.stringify({
+              segment: "FIXTURE-SEGMENT",
+              checklist: [
+                {
+                  ...base,
+                  id: "context",
+                  group: "Context",
+                  label: "Apty 5.x, tenant FIXTURE-TENANT",
+                  source: "page",
+                },
+                {
+                  ...base,
+                  id: "load:workflow-0d000000-0000-7000-8000-000000000002.json",
+                  group: "Load",
+                  label: "workflow-0d000000-0000-7000-8000-000000000002.json",
+                  status: "unknown",
+                  reason: "Not published (404).",
+                },
+                {
+                  ...base,
+                  id: "5.x:CNV-09:0d000000-0000-7000-8000-000000000002",
+                  group: "Audience",
+                  label: "The user matches none of FIXTURE-SEGMENT",
+                  status: "fail",
+                  ruleId: "CNV-09",
+                  reason: "FIXTURE-SEGMENT",
+                  evidence: ["FIXTURE-BODY"],
+                },
+                {
+                  ...base,
+                  id: "ask-dapty",
+                  group: "Knowledge",
+                  label: "Ask Dapty asked: gave up",
+                  status: "info",
+                },
+                {
+                  ...base,
+                  id: "not-checked:0",
+                  group: "Not checked",
+                  label: "Whether FIXTURE-SEGMENT applies",
+                  status: "unknown",
+                },
+              ],
+            }),
+          ),
+          ...turn("case_intake", "c2", JSON.stringify({ checklist: [] })),
+          ...turn("run_diagnosis", "c3", "not json"),
+        ],
+      },
+    ]);
+    const stored = JSON.stringify(mockDb[id]);
+    expect(stored).not.toMatch(/FIXTURE-|0d000000/);
+    const parts = mockDb[id]?.messages[0]?.parts ?? [];
+    const kept = JSON.parse((parts[1] as { content: string }).content);
+    expect(kept.notKept).toBe(true);
+    expect(
+      kept.checklist.map(
+        (r: {
+          group: string;
+          label: string;
+          status: string;
+          reason?: string;
+        }) => [r.group, r.label, r.status, r.reason],
+      ),
+    ).toEqual([
+      ["Context", "Apty 5.x", "pass", undefined],
+      ["Load", "workflow-[id].json", "unknown", "Not published (404)."],
+      ["Audience", "Rule CNV-09", "fail", undefined],
+      ["Knowledge", "Ask Dapty asked: gave up", "info", undefined],
+      ["Not checked", "Not kept", "unknown", undefined],
+    ]);
+    // Only the check's own result keeps rows.
+    expect(parts[3]).toMatchObject({ content: '{"notKept":true}' });
+    expect(parts[5]).toMatchObject({ content: '{"notKept":true}' });
+  });
 });

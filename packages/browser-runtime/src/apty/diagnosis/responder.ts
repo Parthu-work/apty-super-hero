@@ -22,6 +22,7 @@ import {
   type TabVersionSource,
   type TurnDecision,
   USER_GROUPS,
+  withRow,
 } from "@apty/agent-core";
 import {
   ASK_AI_PACK,
@@ -74,7 +75,12 @@ import {
   runCase5x,
 } from "../case-run/case-answer.js";
 import { caseIntake } from "../case-run/case-intake.js";
-import { contextRow, createRowChannel, loadRow } from "../case-run/rows.js";
+import {
+  contextRow,
+  createRowChannel,
+  keptChecklist,
+  loadRow,
+} from "../case-run/rows.js";
 import { readUserFile } from "../case-run/user-file.js";
 import { getAptyIntegrationConfig } from "../config.js";
 import type { DomHealthAuditOutcome } from "../dom-health.js";
@@ -1352,21 +1358,34 @@ export function createDiagnosisResponder(
     // the final result carries it again.
     const decision = await decisionNow();
     const channel = createRowChannel();
-    if (intake) channel.push(contextRow(intake));
+    let rows: ChecklistRow[] = [];
+    const push = (row: ChecklistRow) => {
+      rows = withRow(rows, row);
+      channel.push(row);
+    };
+    const checklist = () =>
+      rows.length > 0 ? { checklist: keptChecklist(rows, policy) } : {};
+    if (intake) push(contextRow(intake));
     const unwatch = watchCaseFetches(conversationOf(runContext), (event) =>
-      channel.push(loadRow(event, decision.version)),
+      push(loadRow(event, decision.version)),
     );
-    const push = (row: ChecklistRow) => channel.push(row);
     const running = checks(push);
     // C7: the result shows as soon as the checks finish; Ask Dapty's
     // guidance is added to it when it settles.
     const final = running
-      .then(async (settled) => ({ ...settled, decision: await decisionNow() }))
+      .then(async (settled) => ({
+        ...settled,
+        result: { ...settled.result, ...checklist() },
+        decision: await decisionNow(),
+      }))
       .finally(() => {
         unwatch();
         channel.close();
       });
-    const after = askDapty(running, push).then((d) => withCards(d, running));
+    // Ask Dapty's row settles after the result: the kept checklist is sent again with it.
+    const after = askDapty(running, push)
+      .then((d) => withCards(d, running))
+      .then((extra) => ({ ...extra, ...checklist() }));
     return {
       toolName: RUN_DIAGNOSIS,
       params,

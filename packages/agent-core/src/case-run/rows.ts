@@ -63,3 +63,43 @@ export function rowSummary(rows: readonly ChecklistRow[]): {
     issues: rows.filter((row) => !row.pending && row.status === "fail").length,
   };
 }
+
+export type AreaStatus = "pass" | "fail" | "unknown";
+
+export interface RowArea {
+  group: CheckGroup;
+  /** The worst row: any issue fails the area; a row still undecided or running leaves it "?"; info counts as checked. */
+  status: AreaStatus;
+  rows: ChecklistRow[];
+}
+
+/** Owner U-1: the rows grouped by area, for "Checked N areas: x ✓, y ✗, z ?". */
+export function rowAreas(rows: readonly ChecklistRow[]): {
+  areas: RowArea[];
+  pass: number;
+  fail: number;
+  unknown: number;
+} {
+  const byGroup = new Map<CheckGroup, ChecklistRow[]>();
+  for (const r of rows)
+    byGroup.set(r.group, [...(byGroup.get(r.group) ?? []), r]);
+  const areas = [...byGroup]
+    .sort(([a], [b]) => GROUP_ORDER.indexOf(a) - GROUP_ORDER.indexOf(b))
+    .map(([group, members]): RowArea => {
+      const done = members.filter((r) => !r.pending);
+      const status: AreaStatus = done.some((r) => r.status === "fail")
+        ? "fail"
+        : members.some((r) => r.pending || r.status === "unknown")
+          ? "unknown"
+          : "pass";
+      return { group, status, rows: members };
+    });
+  const count = (status: AreaStatus) =>
+    areas.filter((a) => a.status === status).length;
+  return {
+    areas,
+    pass: count("pass"),
+    fail: count("fail"),
+    unknown: count("unknown"),
+  };
+}

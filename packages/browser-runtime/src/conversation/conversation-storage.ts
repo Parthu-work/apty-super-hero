@@ -1,10 +1,12 @@
 import {
   CASE_CONTENT_TOOLS,
+  type ChecklistRow,
   createLogger,
   DEFAULT_RETENTION_MS,
   isExpired,
   selectForEviction,
 } from "@apty/agent-core";
+import { supportClean } from "../apty/case-run/support-copy";
 import { forgetCase } from "../apty/replay/case-replay";
 import {
   deleteAgentSessions,
@@ -25,13 +27,65 @@ const log = createLogger("ConversationStorage");
 /** What a stored case tool's result becomes: the panel shows a note in its place. */
 const NOT_KEPT_RESULT = JSON.stringify({ notKept: true });
 
+/**
+ * Owner U-1 within D-2: a check's result keeps its checklist beside the note,
+ * so a reopened chat still shows each area and row status. The stored row
+ * holds no text the case read (item, segment, step or environment names,
+ * selectors, IDs): a rule's row is named by its rule ID, the context by the
+ * version, and a file's row by its name with IDs cleaned. The rows' full
+ * text stays in memory for the open case.
+ */
+function storedRow(row: ChecklistRow, index: number): ChecklistRow {
+  const label =
+    row.group === "Context"
+      ? `Apty ${row.version}`
+      : row.ruleId
+        ? `Rule ${row.ruleId}`
+        : row.group === "Load" || row.id === "ask-dapty"
+          ? supportClean(String(row.label ?? ""))
+          : "Not kept";
+  const reason =
+    row.group === "Load" && !row.ruleId && row.reason
+      ? supportClean(row.reason)
+      : undefined;
+  return {
+    id: `kept-${index}`,
+    group: row.group,
+    label,
+    status: row.status,
+    source: row.source,
+    version: row.version,
+    ...(row.pending ? { pending: true } : {}),
+    ...(row.ruleId ? { ruleId: row.ruleId } : {}),
+    ...(reason ? { reason } : {}),
+  };
+}
+
+function notKeptResult(toolName: string | undefined, content: string): string {
+  if (toolName !== "run_diagnosis") return NOT_KEPT_RESULT;
+  let checklist: unknown;
+  try {
+    checklist = (JSON.parse(content) as { checklist?: unknown } | null)
+      ?.checklist;
+  } catch {
+    return NOT_KEPT_RESULT;
+  }
+  if (!Array.isArray(checklist) || checklist.length === 0) {
+    return NOT_KEPT_RESULT;
+  }
+  return JSON.stringify({
+    notKept: true,
+    checklist: (checklist as ChecklistRow[]).map(storedRow),
+  });
+}
+
 /** The messages as they may be stored: what a case read from the page or Apty's content stays in memory (D-2, AUDIT A13). */
 function withoutCaseContent(messages: UIMessage[]): UIMessage[] {
-  const caseCalls = new Set(
+  const caseCalls = new Map(
     messages.flatMap((message) =>
       message.parts.flatMap((part) =>
         part.type === "tool_use" && CASE_CONTENT_TOOLS.has(part.name)
-          ? [part.id]
+          ? [[part.id, part.name] as const]
           : [],
       ),
     ),
@@ -40,7 +94,13 @@ function withoutCaseContent(messages: UIMessage[]): UIMessage[] {
     ...message,
     parts: message.parts.map((part) =>
       part.type === "tool_result" && caseCalls.has(part.tool_use_id)
-        ? { ...part, content: NOT_KEPT_RESULT }
+        ? {
+            ...part,
+            content: notKeptResult(
+              caseCalls.get(part.tool_use_id),
+              part.content,
+            ),
+          }
         : part,
     ),
   }));

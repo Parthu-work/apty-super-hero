@@ -21,6 +21,7 @@ import {
 import { ensurePolicyBuild, setTestPolicy } from "./policy-build.mjs";
 import {
   assertBareHowTo,
+  assertChecklistAfterReload,
   assertCleanCase,
   assertFollowUpAndRecheck,
   runCase,
@@ -180,6 +181,29 @@ describe("SE flow WP15, 4.x: the four workflow symptoms", () => {
     });
     clean(run);
     assert.match(run.text, /hideInWidget = true/);
+  });
+
+  it("owner U-1: the checklist stays above the result, grouped, and after a panel reload", async () => {
+    const message = "My workflow 'Close a deal' is missing from the widget";
+    const run = await caseOn("/crm/app.html", {
+      message,
+      title: "Why “Close a deal” may not be visible",
+      keep: true,
+    });
+    assert.ok(run.keptRowIds.length > 0);
+    const list = run.panel.getByTestId("case-checklist");
+    assert.match(
+      await list.locator("p").first().innerText(),
+      /^Checked \d+ areas: \d+ ✓, \d+ ✗, \d+ \?$/,
+    );
+    assert.ok((await list.getByTestId("checklist-area").count()) > 1);
+    // The menu names a chat by its first 30 characters.
+    await assertChecklistAfterReload(
+      run,
+      new RegExp(`^${message.slice(0, 30)}`),
+    );
+    await run.panel.close();
+    await run.page.close();
   });
 
   it("S-LAUNCH: the start step's XPath element is not on the page (A-5)", async () => {

@@ -17,7 +17,10 @@ import type {
   VerdictStatus,
 } from "@apty/browser-runtime";
 import { ASK_DAPTY_RETRY_PACK } from "@apty/browser-runtime/apty/ask-dapty/case";
-import { caseSupportText } from "@apty/browser-runtime/apty/case-run/support-copy";
+import {
+  caseSupportText,
+  checklistSupportText,
+} from "@apty/browser-runtime/apty/case-run/support-copy";
 import { recordDaptyChat } from "@apty/browser-runtime/apty/dapty-page-capture";
 import { cardLayerOf } from "@apty/browser-runtime/apty/diagnosis/card-layers";
 import type {
@@ -1395,7 +1398,11 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
             (cause) =>
               `${t("checkPack.fix")}: ${causeText(t, cause, kind).fix}`,
           ),
-          ...(result.caseRun ? ["", caseSupportText(result.caseRun)] : []),
+          ...(result.caseRun
+            ? ["", caseSupportText(result.caseRun, result.checklist)]
+            : result.checklist?.length
+              ? ["", ...checklistSupportText(result.checklist)]
+              : []),
         ].join("\n")}
       />
     </section>
