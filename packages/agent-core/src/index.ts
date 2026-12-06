@@ -57,6 +57,7 @@ export {
   type RuleStatus,
   ruleStatus,
 } from "./apty/coverage/registry.js";
+export { RULE_LABELS } from "./apty/coverage/rule-labels.js";
 export {
   CASE_SYMPTOMS,
   type CheckGroup,

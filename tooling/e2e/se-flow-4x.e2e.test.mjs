@@ -183,7 +183,7 @@ describe("SE flow WP15, 4.x: the four workflow symptoms", () => {
     assert.match(run.text, /hideInWidget = true/);
   });
 
-  it("owner U-1: the checklist stays above the result, grouped, and after a panel reload", async () => {
+  it("owner U-1, C9-1: the checklist stays above the result, grouped, and after a panel reload with generic labels and no content name stored", async () => {
     const message = "My workflow 'Close a deal' is missing from the widget";
     const run = await caseOn("/crm/app.html", {
       message,
@@ -201,6 +201,7 @@ describe("SE flow WP15, 4.x: the four workflow symptoms", () => {
     await assertChecklistAfterReload(
       run,
       new RegExp(`^${message.slice(0, 30)}`),
+      ["Sales team", "Call centre", "FIXTURE CRM", TENANT],
     );
     await run.panel.close();
     await run.page.close();

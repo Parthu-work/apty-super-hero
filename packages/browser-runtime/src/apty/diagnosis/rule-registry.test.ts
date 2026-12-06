@@ -49,3 +49,29 @@ describe("withRuleRegistry (WP13)", () => {
     expect(withRuleRegistry(result(["SEL-07"]))).toEqual(result(["SEL-07"]));
   });
 });
+
+describe("every rule a check names has a generic label (owner C9-1)", () => {
+  it("covers each rule ID in the checks' source and in RuleId", async () => {
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const { fileURLToPath } = await import("node:url");
+    const { RULE_LABELS } = await import("@apty/agent-core");
+    const root = fileURLToPath(new URL("../..", import.meta.url));
+    const sources = (readdirSync(root, { recursive: true }) as string[])
+      .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
+      .map((f) => readFileSync(join(root, f), "utf8"));
+    const named = new Set<string>();
+    for (const text of sources) {
+      for (const m of text.matchAll(
+        /ruleId: "([A-Z0-9/-]+)"|"([A-Z0-9]{2,5}(?:-[A-Z0-9/]+){1,3})" as RuleId/g,
+      )) {
+        named.add(m[1] ?? m[2] ?? "");
+      }
+    }
+    const types = readFileSync(join(root, "apty/diagnosis/types.ts"), "utf8");
+    const union = types.match(/export type RuleId =([^;]+);/)?.[1] ?? "";
+    for (const m of union.matchAll(/"([^"]+)"/g)) named.add(m[1] ?? "");
+    expect(named.size).toBeGreaterThan(100);
+    expect([...named].filter((ruleId) => !RULE_LABELS[ruleId])).toEqual([]);
+  });
+});

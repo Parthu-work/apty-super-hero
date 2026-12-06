@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { appendFileSync } from "node:fs";
 import { basename } from "node:path";
+import { loadAgentCore } from "../scripts/load-packages.mjs";
 import {
   openSidePanel,
   openVerdictDetails,
@@ -267,16 +268,49 @@ function keptRowStates(panel) {
     );
 }
 
+/** Each kept row's rule ID, from its live row ID (`<version>:<ruleId>:…`). */
+function keptRowRules(panel) {
+  return panel
+    .getByTestId("case-checklist")
+    .last()
+    .locator("li[data-row-id]")
+    .evaluateAll((items) =>
+      items.map((li) => {
+        const [version, ruleId] = (li.getAttribute("data-row-id") ?? "").split(
+          ":",
+        );
+        return /^[45]\.x$/.test(version ?? "") && ruleId && ruleId !== "group"
+          ? ruleId
+          : null;
+      }),
+    );
+}
+
+function keptRowLabels(panel) {
+  return panel
+    .getByTestId("case-checklist")
+    .last()
+    .locator("li[data-row-id] span.break-words")
+    .allInnerTexts();
+}
+
 /**
  * Owner U-1: after the panel reloads and the conversation is reopened, the
- * kept checklist shows the same summary and every row's area and status
- * (its text is stored without what the case read, D-2).
+ * kept checklist shows the same summary and every row's area and status.
+ * Owner C9-1: each rule's row reads its rule's generic label, and the stored
+ * chat holds none of `fromContent` (names only the content files hold, D-2).
  */
-export async function assertChecklistAfterReload(run, conversationName) {
+export async function assertChecklistAfterReload(
+  run,
+  conversationName,
+  fromContent = [],
+) {
   const { panel } = run;
   const list = panel.getByTestId("case-checklist").last();
   const summary = await list.locator("p").first().innerText();
   const states = await keptRowStates(panel);
+  const rules = await keptRowRules(panel);
+  assert.ok(rules.some(Boolean), "the case kept rule rows");
   // The chat is saved once its turn ends: reload only once the menu lists it.
   await panel.getByRole("button", { name: "Menu", exact: true }).click();
   const before = panel.getByRole("dialog", { name: "Menu" });
@@ -300,6 +334,22 @@ export async function assertChecklistAfterReload(run, conversationName) {
     .getByText(/^Not kept: what this case read/)
     .first()
     .waitFor();
+  const { RULE_LABELS } = await loadAgentCore();
+  const labels = await keptRowLabels(panel);
+  rules.forEach((ruleId, index) => {
+    if (ruleId) assert.equal(labels[index], RULE_LABELS[ruleId], ruleId);
+  });
+  for (const label of labels) assert.doesNotMatch(label, /^Rule [A-Z0-9]/);
+  const conversations = JSON.parse(await extensionStorageText(panel))[
+    "idb.apty-conversations-db.conversations"
+  ];
+  assert.ok(conversations?.length > 0, "the chat is stored");
+  for (const text of fromContent) {
+    assert.ok(
+      !JSON.stringify(conversations).includes(text),
+      `${text} is not stored`,
+    );
+  }
 }
 
 /** The most requests the host held open at one time. */

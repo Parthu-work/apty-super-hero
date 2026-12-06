@@ -2814,6 +2814,11 @@ assertion change the items need is approved; each is recorded in §6.
 | `tooling` `e2e preflight` ("kb-to-ai": pass, withheld text) | **Migrated (owner C11-1, 2026-12-06, approved):** no `kb-to-ai` row; new case: a policy setting `kbToModel` shows "Invalid: \"kbToModel\" was removed…" (7/7) |
 | `tooling` `e2e ask-ai` ("under a policy that approves KB text for the destination…") | **Migrated (owner C11-1, 2026-12-06, approved):** "with the destinations allowed, still sends no Ask Dapty text"; same assertions on the request |
 
+| `browser-runtime` `conversation/__tests__/conversation-storage.test.ts` (kept rows: "Rule CNV-09", "Not kept") | **Migrated (owner C9-1, 2026-12-06, approved):** each rule's row keeps its generic label ("Segment membership of the item"), a group that could not run reads "This check could not run", any other row "<area>: details not kept"; new rows: a rule row in the Context area keeps its rule's label (found by the 4.x reload E2E: it was stored as "Apty 4.x"), and an unlisted rule ID; the stored chat never holds "Rule CNV-09". Fails on the old code |
+| `agent-core` `apty/coverage/rule-labels.test.ts` ((new)) | **Added (owner C9-1):** every manifest rule has a label; no label holds quotes, an ellipsis, a template or a data number, or a bare rule ID |
+| `browser-runtime` `apty/diagnosis/rule-registry.test.ts` ((new case)) | **Added (owner C9-1):** every rule ID in the checks' source and in `RuleId` has a label |
+| `tooling` `e2e se-flow-5x`, `se-flow-4x` ("owner U-1: … after a panel reload") | **Extended (owner C9-1, 2026-12-06, approved):** after the reload each rule row reads its rule's generic label, none reads "Rule <id>", and the stored chat holds none of the content's names (D-2 scan of `apty-conversations-db`). Failed first on 4.x with LD4-G4-04 stored as "Apty 4.x"; fixed. 54/54 |
+
 ## 7. Partial, and why
 
 - PHASE-1-REVIEW §7: the 4.x midnight stamp in another zone and WNV-07

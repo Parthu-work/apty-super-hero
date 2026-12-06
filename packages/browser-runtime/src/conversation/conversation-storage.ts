@@ -4,6 +4,7 @@ import {
   createLogger,
   DEFAULT_RETENTION_MS,
   isExpired,
+  RULE_LABELS,
   selectForEviction,
 } from "@apty/agent-core";
 import { supportClean } from "../apty/case-run/support-copy";
@@ -28,22 +29,30 @@ const log = createLogger("ConversationStorage");
 const NOT_KEPT_RESULT = JSON.stringify({ notKept: true });
 
 /**
+ * Owner C9-1: the label a stored row keeps. Never text the case read (item,
+ * segment, step, environment or user names, selectors, IDs): a rule's row
+ * takes its rule's generic label, the context its version, and a file's row
+ * its name with IDs cleaned.
+ */
+function storedLabel(row: ChecklistRow): string {
+  if (row.ruleId) {
+    return RULE_LABELS[row.ruleId] ?? `${row.group}: details not kept`;
+  }
+  if (row.group === "Context") return `Apty ${row.version}`;
+  if (row.group === "Load" || row.id === "ask-dapty") {
+    return supportClean(String(row.label ?? ""));
+  }
+  if (row.id.includes(":group:")) return "This check could not run";
+  return `${row.group}: details not kept`;
+}
+
+/**
  * Owner U-1 within D-2: a check's result keeps its checklist beside the note,
- * so a reopened chat still shows each area and row status. The stored row
- * holds no text the case read (item, segment, step or environment names,
- * selectors, IDs): a rule's row is named by its rule ID, the context by the
- * version, and a file's row by its name with IDs cleaned. The rows' full
- * text stays in memory for the open case.
+ * so a reopened chat still shows each row's label, area and status. The rows'
+ * full text stays in memory for the open case.
  */
 function storedRow(row: ChecklistRow, index: number): ChecklistRow {
-  const label =
-    row.group === "Context"
-      ? `Apty ${row.version}`
-      : row.ruleId
-        ? `Rule ${row.ruleId}`
-        : row.group === "Load" || row.id === "ask-dapty"
-          ? supportClean(String(row.label ?? ""))
-          : "Not kept";
+  const label = storedLabel(row);
   const reason =
     row.group === "Load" && !row.ruleId && row.reason
       ? supportClean(row.reason)

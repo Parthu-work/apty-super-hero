@@ -664,7 +664,7 @@ describe("a case's content is never stored (D-2, AUDIT A13)", () => {
     expect(JSON.stringify(messages)).toContain("FIXTURE-SEGMENT");
   });
 
-  it("keeps a check's checklist beside the note with no text the case read (owner U-1 within D-2)", async () => {
+  it("keeps a check's checklist beside the note with each rule's generic label and no text the case read (owner U-1 within D-2, C9-1)", async () => {
     const storage = new ConversationStorage();
     const base = { source: "agent", version: "5.x", status: "pass" };
     const id = await storage.saveConversation([
@@ -684,6 +684,13 @@ describe("a case's content is never stored (D-2, AUDIT A13)", () => {
                   group: "Context",
                   label: "Apty 5.x, tenant FIXTURE-TENANT",
                   source: "page",
+                },
+                {
+                  ...base,
+                  id: "5.x:LD4-G4-04:locale",
+                  group: "Context",
+                  label: "The page's language is FIXTURE-LANGUAGE",
+                  ruleId: "LD4-G4-04",
                 },
                 {
                   ...base,
@@ -712,10 +719,24 @@ describe("a case's content is never stored (D-2, AUDIT A13)", () => {
                 },
                 {
                   ...base,
+                  id: "5.x:group:workflow",
+                  group: "Not checked",
+                  label: "This check could not run: FIXTURE-ERROR",
+                  status: "unknown",
+                },
+                {
+                  ...base,
                   id: "not-checked:0",
                   group: "Not checked",
                   label: "Whether FIXTURE-SEGMENT applies",
                   status: "unknown",
+                },
+                {
+                  ...base,
+                  id: "5.x:XX-UNLISTED:FIXTURE-ITEM",
+                  group: "Item",
+                  label: "FIXTURE-ITEM is listed",
+                  ruleId: "XX-UNLISTED",
                 },
               ],
             }),
@@ -741,11 +762,16 @@ describe("a case's content is never stored (D-2, AUDIT A13)", () => {
       ),
     ).toEqual([
       ["Context", "Apty 5.x", "pass", undefined],
+      ["Context", "The language the 4.x player picks", "pass", undefined],
       ["Load", "workflow-[id].json", "unknown", "Not published (404)."],
-      ["Audience", "Rule CNV-09", "fail", undefined],
+      ["Audience", "Segment membership of the item", "fail", undefined],
       ["Knowledge", "Ask Dapty asked: gave up", "info", undefined],
-      ["Not checked", "Not kept", "unknown", undefined],
+      ["Not checked", "This check could not run", "unknown", undefined],
+      ["Not checked", "Not checked: details not kept", "unknown", undefined],
+      ["Item", "Item: details not kept", "pass", undefined],
     ]);
+    // Owner C9-1: a rule's row is never stored as a bare rule ID.
+    expect(stored).not.toMatch(/Rule CNV-09/);
     // Only the check's own result keeps rows.
     expect(parts[3]).toMatchObject({ content: '{"notKept":true}' });
     expect(parts[5]).toMatchObject({ content: '{"notKept":true}' });
