@@ -109,7 +109,10 @@ describe("4.x onboarding rows (ON4)", () => {
 
   it("finds a task by id or its name in any language", () => {
     expect(run({ query: "new starter" }).rows.length).toBeGreaterThan(0);
-    expect(run({ query: "unknown task" }).rows).toEqual([]);
+    // Owner 3b-Q1: an unmatched name gives the not-published row, and only it.
+    expect(
+      run({ query: "unknown task" }).rows.map((r) => [r.ruleId, r.status]),
+    ).toEqual([["ON4-D-42", "fail"]]);
   });
 
   it("a deployed, named task whose items all pass shows", () => {

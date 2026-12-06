@@ -92,7 +92,10 @@ describe("4.x knowledge content rows (KC4)", () => {
       run({ item: kc({ externalUniqueId: "exp-1" }), query: "exp-1" }).rows
         .length,
     ).toBeGreaterThan(0);
-    expect(run({ query: "nothing like it" }).rows).toEqual([]);
+    // Owner 3b-Q1: an unmatched name gives the not-published row, and only it.
+    expect(
+      run({ query: "nothing like it" }).rows.map((r) => [r.ruleId, r.status]),
+    ).toEqual([["KC4-D-42", "fail"]]);
   });
 
   it("K4-03: with publishing it needs text for the locale, with no fallback", () => {

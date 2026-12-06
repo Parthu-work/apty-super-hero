@@ -20,6 +20,7 @@ import {
   type Item4x,
   listedIn,
   namedItem4x,
+  notPublishedRows4x,
   ruleRow,
   type Tool4xInput,
 } from "./item-gates-4x.js";
@@ -430,8 +431,20 @@ export function runAnnouncement4x(input: Announcement4xInput): GroupOutput {
   const file = fileOf(input.evidence, "announcement.json");
   const kept = keptRows(file);
   const item = namedItem4x(kept, input.query);
-  if (!item)
-    return shown ? droppedFinding(file, input.query) : { rows: [], causes: [] };
+  if (!item) {
+    if (!shown) return { rows: [], causes: [] };
+    const dropped = droppedFinding(file, input.query);
+    return dropped.rows.length > 0
+      ? dropped
+      : collect(
+          V,
+          notPublishedRows4x(
+            input.evidence,
+            { family: "AN4", noun: "announcement", file: "announcement.json" },
+            input.query,
+          ),
+        );
+  }
   const name = text(item.name) ?? String(item.id);
   const subject = String(item.id);
   const out: Finding[] = [];

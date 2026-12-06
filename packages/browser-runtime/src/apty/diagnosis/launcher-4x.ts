@@ -21,6 +21,7 @@ import {
   type Item4x,
   listedIn,
   namedItem4x,
+  notPublishedRows4x,
   ruleRow,
   scheduleRow,
   type Tool4xInput,
@@ -197,7 +198,16 @@ export function runLauncher4x(input: Tool4xInput): GroupOutput {
     keptRows(fileOf(input.evidence, "launcher.json")),
     input.query,
   );
-  if (!item) return { rows: [], causes: [] };
+  if (!item) {
+    return collect(
+      V,
+      notPublishedRows4x(
+        input.evidence,
+        { family: "LN4", noun: "launcher", file: "launcher.json" },
+        input.query,
+      ),
+    );
+  }
   const id = String(item.id);
   const g: Item4x = {
     family: "LN4",

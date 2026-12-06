@@ -18,6 +18,7 @@ import {
   activeSegments4x,
   audienceRow,
   type Item4x,
+  notPublishedRows4x,
   schedule4x,
   type Tool4xInput,
 } from "./item-gates-4x.js";
@@ -422,7 +423,20 @@ export function runOnboarding4x(input: Onboarding4xInput): GroupOutput {
   if (!input.symptoms.includes("S-ONBOARD")) return { rows: [], causes: [] };
   const file = fileOf(input.evidence, FILE);
   const task = namedTask4x(keptRows(file), input.query);
-  if (!task) return droppedFinding(file, input.query);
+  if (!task) {
+    const dropped = droppedFinding(file, input.query);
+    return dropped.rows.length > 0
+      ? dropped
+      : collect(
+          V,
+          notPublishedRows4x(
+            input.evidence,
+            { family: "ON4", noun: "onboarding task", file: FILE },
+            input.query,
+            namesOf,
+          ),
+        );
+  }
   const flags = jsonOf(input.evidence, "feature-flag.json");
   const ctx: Ctx = {
     input,

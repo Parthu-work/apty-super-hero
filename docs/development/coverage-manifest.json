@@ -328,7 +328,8 @@
       "F4-26",
       "F4-64",
       "F4-65",
-      "F4-76"
+      "F4-76",
+      "D-42"
     ],
     "3": [
       "A5-02",
@@ -420,7 +421,8 @@
       "O4-05",
       "O4-06",
       "G4-05",
-      "K4-08"
+      "K4-08",
+      "D-42"
     ]
   },
   "conditions": [
@@ -1937,6 +1939,70 @@
         "S-LINK",
         "S-SCRIPT",
         "S-LOGS"
+      ]
+    },
+    {
+      "id": "D-42",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A 4.x tooltip, launcher, validation or announcement shows only if its environment's CDN file (tooltip.json, launcher.json, validation.json, announcement.json) holds it: the player loads each at start, [] on error. Knowledge content and onboarding tasks load from knowledge-content.json and onboarding.json too, but with publishing off a locale change reloads them from the Assist server.",
+      "decidedBy": "F",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": [
+        "TP4-D-42",
+        "LN4-D-42",
+        "VD4-D-42",
+        "AN4-D-42",
+        "KC4-D-42",
+        "ON4-D-42"
+      ],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/Technical/resolver/resolver.effects.ts",
+          "from": 122,
+          "to": 130,
+          "what": "preFetchAllData dispatches the launcher, tooltip, validation, announcement, frames, onboarding, custom content and flow CDN loads",
+          "sha256": "e849349a29840f449c7447353d6b2fb0c0088bdce360b3fefc986eff47fabfa6"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/api/backend.ts",
+          "from": 323,
+          "to": 356,
+          "what": "getLaunchersAPI, getTooltipsAPI, getAnnouncementsAPI, getValidationsAPI, getOnBoardingAPI, getCustomContentAPI: each reads its published file, [] by default",
+          "sha256": "30d1900ade76157855a2ad9441f82f48b24635509e6d2c9d56095491d3e7e90b"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/cdn-helpers.ts",
+          "from": 7,
+          "to": 15,
+          "what": "PUBLISH_FILE_NAMES: tooltip.json, launcher.json, validation.json, announcement.json, onboarding.json, knowledge-content.json",
+          "sha256": "2cc1d399718106532b296cd800ccd3d873f868c3bec4a0522cdf0e966388617c"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/Technical/resolver/resolver.effects.ts",
+          "from": 185,
+          "to": 203,
+          "what": "fetchDataOnLocaleChange: publishing off loads contents, onBoardingList and flows from the server (fetchTranslatedData)",
+          "sha256": "7dd3a40cf06825618919d3d874a3aebd834672329c51bead6c240e9564de9ef7"
+        }
+      ],
+      "note": "Owner 3b-Q1: the name rule is the 4.x workflow check's (resolveFlows: id, exact name, part of a name). Definite only when the file was read; KC and onboarding only with publishingSystem read and on, else a candidate.",
+      "symptoms": [
+        "S-TOOLTIP",
+        "S-LAUNCHER",
+        "S-VALIDATION",
+        "S-ANNOUNCE",
+        "S-KC",
+        "S-ONBOARD"
       ]
     },
     {

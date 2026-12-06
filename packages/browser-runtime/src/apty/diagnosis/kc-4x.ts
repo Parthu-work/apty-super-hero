@@ -17,6 +17,7 @@ import {
   audienceRow,
   type Item4x,
   listedIn,
+  notPublishedRows4x,
   scheduleRow,
   type Tool4xInput,
 } from "./item-gates-4x.js";
@@ -380,10 +381,20 @@ export function runKc4x(input: Kc4xInput): GroupOutput {
   if (!kc && !list && !link) return { rows: [], causes: [] };
   const file = fileOf(input.evidence, FILE);
   const item = namedKc4x(keptRows(file), input.query);
-  if (!item)
-    return kc || list
-      ? droppedFinding(file, input.query)
-      : { rows: [], causes: [] };
+  if (!item) {
+    if (!kc && !list) return { rows: [], causes: [] };
+    const dropped = droppedFinding(file, input.query);
+    if (dropped.rows.length > 0 || !kc) return dropped;
+    return collect(
+      V,
+      notPublishedRows4x(
+        input.evidence,
+        { family: "KC4", noun: "knowledge content", file: FILE },
+        input.query,
+        (i) => [...namesOf(i), text(i.externalUniqueId) ?? ""].filter(Boolean),
+      ),
+    );
+  }
   const flags = jsonOf(input.evidence, "feature-flag.json");
   const g: Item4x = {
     family: "KC4",

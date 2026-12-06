@@ -719,6 +719,45 @@ describe("Phase 3, 4.x: each symptom and its decided cause", () => {
     assertIssue(run, "KC4-K4-07");
   });
 
+  // Owner 3b-Q1: the name rule is the 4.x workflow check's; onboarding.json holds only "New starter".
+  it("owner 3b-Q1: an onboarding task named in no row of onboarding.json is not published (ON4-D-42); “New starter” is", async () => {
+    const run = await phase3Case("/crm/app.html", {
+      message: "the onboarding task 'Getting started' doesn't show",
+      title: "Why the onboarding task “Getting started” may not show or tick",
+    });
+    assertIssue(run, "ON4-D-42");
+    assert.match(
+      run.text,
+      /No onboarding task named “Getting started” is published in this environment/,
+    );
+    const onboarding = run.rowIds.filter((id) => id.includes(":ON4-"));
+    assert.deepEqual(
+      onboarding.map((id) => id.split(":")[1]),
+      ["ON4-D-42"],
+      seen(run),
+    );
+    const found = await phase3Case("/crm/app.html", {
+      message: "the onboarding task 'New starter' doesn't show",
+      title: "Why the onboarding task “New starter” may not show or tick",
+    });
+    assert.ok(
+      !found.rowIds.some((id) => id.includes(":ON4-D-42")),
+      seen(found),
+    );
+  });
+
+  it("owner 3b-Q1: an announcement named in no row of announcement.json is not published (AN4-D-42)", async () => {
+    const run = await phase3Case("/crm/app.html", {
+      message: "the announcement 'Getting started' isn't showing",
+      title: "Why “Getting started” may not be visible",
+    });
+    assertIssue(run, "AN4-D-42");
+    assert.match(
+      run.text,
+      /No announcement named “Getting started” is published in this environment/,
+    );
+  });
+
   // Owner C15 step 4: a 4.x checklist is the onboarding feature.
   it("S-CHECKLIST: the checklist case runs on 4.x, as onboarding", async () => {
     const run = await phase3Case("/crm/app.html", {

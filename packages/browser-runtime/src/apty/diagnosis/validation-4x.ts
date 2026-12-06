@@ -27,6 +27,7 @@ import {
   type Item4x,
   listedIn,
   namedItem4x,
+  notPublishedRows4x,
   ruleRow,
   scheduleRow,
   type Tool4xInput,
@@ -315,7 +316,16 @@ export function runValidation4x(input: Tool4xInput): GroupOutput {
     keptRows(fileOf(input.evidence, "validation.json")),
     input.query,
   );
-  if (!item) return { rows: [], causes: [] };
+  if (!item) {
+    return collect(
+      V,
+      notPublishedRows4x(
+        input.evidence,
+        { family: "VD4", noun: "validation", file: "validation.json" },
+        input.query,
+      ),
+    );
+  }
   const g: Item4x = {
     family: "VD4",
     noun: "validation",

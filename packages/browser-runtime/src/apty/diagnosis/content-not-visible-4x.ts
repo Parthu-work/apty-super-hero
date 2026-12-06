@@ -83,16 +83,21 @@ export function flowNames(flow: Rec): string[] {
   return [];
 }
 
-export function resolveFlows(flows: Rec[], query: string): Rec[] {
+/** By id, then by exact name, then by part of a name: the 4.x workflow check's rule, which owner 3b-Q1 applies to every 4.x kind. */
+export function resolveFlows(
+  flows: Rec[],
+  query: string,
+  namesOf: (item: Rec) => string[] = flowNames,
+): Rec[] {
   const wanted = query.trim().toLowerCase();
   const byId = flows.filter((flow) => String(flow.id) === query.trim());
   if (byId.length > 0) return byId;
   const exact = flows.filter((flow) =>
-    flowNames(flow).some((n) => n.trim().toLowerCase() === wanted),
+    namesOf(flow).some((n) => n.trim().toLowerCase() === wanted),
   );
   if (exact.length > 0) return exact;
   return flows.filter((flow) =>
-    flowNames(flow).some((n) => n.toLowerCase().includes(wanted)),
+    namesOf(flow).some((n) => n.toLowerCase().includes(wanted)),
   );
 }
 
