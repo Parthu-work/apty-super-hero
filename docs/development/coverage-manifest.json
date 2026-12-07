@@ -2015,14 +2015,10 @@
       "version": "4.x",
       "group": "User history",
       "status": "verified",
-      "symptoms": [
-        "S-SAVE"
-      ],
+      "symptoms": ["S-SAVE"],
       "decidedBy": "F",
       "condition": "The 4.x widget shows the star that saves an item for later only with the ClientFavoriteContent feature flag, which is off by default.",
-      "ruleIds": [
-        "UH4-U4-01"
-      ],
+      "ruleIds": ["UH4-U4-01"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2069,14 +2065,10 @@
       "version": "4.x",
       "group": "User history",
       "status": "verified",
-      "symptoms": [
-        "S-SAVE"
-      ],
+      "symptoms": ["S-SAVE"],
       "decidedBy": "F",
       "condition": "With the self-hosted flag the 4.x player never reads users/{userId}.json, so favourites saved earlier are not loaded from it after a reload.",
-      "ruleIds": [
-        "UH4-U4-02"
-      ],
+      "ruleIds": ["UH4-U4-02"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2096,14 +2088,10 @@
       "version": "4.x",
       "group": "User history",
       "status": "verified",
-      "symptoms": [
-        "S-SAVE"
-      ],
+      "symptoms": ["S-SAVE"],
       "decidedBy": "P",
       "condition": "A 4.x player that runs as its default user (defaultLetznavUser) never loads a user file, but still saves every star under that shared ID.",
-      "ruleIds": [
-        "UH4-U4-03"
-      ],
+      "ruleIds": ["UH4-U4-03"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -2141,14 +2129,10 @@
       "version": "4.x",
       "group": "User history",
       "status": "verified",
-      "symptoms": [
-        "S-SAVE"
-      ],
+      "symptoms": ["S-SAVE"],
       "decidedBy": "U",
       "condition": "A 4.x star stores the item's id under favorites.workflows or favorites.knowledgeCenter and saves the whole user file with a POST whose failure is only logged.",
-      "ruleIds": [
-        "UH4-U4-04"
-      ],
+      "ruleIds": ["UH4-U4-04"],
       "ranges": [
         {
           "repo": "apty-assist",
