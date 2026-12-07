@@ -13,7 +13,8 @@ full commit-level history.
   - A model's answer is checked in linear time and at most 20 000 characters; a longer answer fails the check ("the answer goes on past what the check reads"), so unread text is never shown as checked.
   - The empty-HTML check strips tags until nothing changes (it reads every value as before), and the regex worker answers only its own well-formed messages.
   - After CodeQL's re-scan still flagged them, the URL parameters are gathered in a Map and the local-only put-back compares each key with `__proto__`, `constructor` and `prototype` where it reads it, forms CodeQL reads as safe. Behaviour is unchanged.
-  - Dependencies: ws is at least 8.23.0 and cross-spawn at least 7.1.1 (four advisories of 2026-12-01 to 04, reached through @openai/agents and the MCP SDK), in the workspace and the MCP bridge; minisearch, unused since the local KB was removed (C11), is gone.
+  - Dependencies: ws is at least 8.23.0 and cross-spawn at least 7.1.1, both within their major version (four advisories of 2026-12-01 to 04, reached through @openai/agents and the MCP SDK), in the workspace and the MCP bridge; minisearch, unused since the local KB was removed (C11), is gone.
+  - The smart-canvas scan does its work once per run of white space instead of once per character, about twice as fast; the findings are the same.
 
 - **Owner P4-Q3 (2026-12-07): copy a "Not in this version" card**: the card for a feature the page's version lacks (the widget's Ask Dapty chat or reminders on 4.x) now has a ⋯ menu with Copy answer alone, which copies its title and sentence, cleaned as Copy for support is. It has no source line, Why this answer or support bundle, as no check ran.
 
