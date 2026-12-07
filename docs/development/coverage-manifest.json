@@ -2200,6 +2200,24 @@
           "to": 361,
           "what": "getFlowAPI fetches the published flow file (empty array default)",
           "sha256": "aa79b7e8d3fd48fa8c7948f829b9faa5cee6c5883a0147acc7813bb6fe78d377"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/Technical/resolver/resolver.effects.ts",
+          "from": 130,
+          "to": 130,
+          "what": "getFlowDataFromCDN is put at start whatever publishingSystem says",
+          "sha256": "8eb9f9380e812931b4f1cc84ae271da41ce7cd11ec7b6e2ca1bd0a7c109c167e"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/Technical/resolver/resolver.effects.ts",
+          "from": 185,
+          "to": 203,
+          "what": "with publishingSystem off a locale change reloads flows (and KC, onboarding) from the Assist server",
+          "sha256": "7dd3a40cf06825618919d3d874a3aebd834672329c51bead6c240e9564de9ef7"
         }
       ],
       "note": "Contrast: getFlowsEffect (flows.effects.ts:144-156) applies filterDeployableItems only on the LOAD_FLOWS (API) path."
@@ -2622,6 +2640,15 @@
           "to": 119,
           "what": "isStepBrokenOn = selectIsBrokenWorkflowRecovery",
           "sha256": "66b83124ddd97dc3a04ba7307dae88fbf0f6de80ac3be28e9952cc5b13933a53"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/tool-list/flows/flows.effects.ts",
+          "from": 165,
+          "to": 171,
+          "what": "getFLowSteps: steps file with publishingSystem on, the Assist server (flows/v5) with it off",
+          "sha256": "c9c0670ea1bde271f1a093428c54dae0ef93e9439c1f163d195a0662c7c02dc8"
         }
       ],
       "note": "AUDIT D5: silent when BrokenWorkflowRecovery is on. Original range 561-617 is still correct."
@@ -4621,6 +4648,15 @@
           "to": 247,
           "what": "customTabOrder defaults true",
           "sha256": "9bc2861d409d8386ad9689391694b8aa12f90561514325919d797dec82131404"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/Technical/feature-flag/feature-flag.types.ts",
+          "from": 100,
+          "to": 103,
+          "what": "publishingSystem defaults to status false",
+          "sha256": "d2c53db32032f1881dbf15561bc6674d190578a19ffa1fb117b57649ba3201a6"
         }
       ],
       "note": "D-41: the defaults also include ClientVersion (a string), and the merge is shallow per flag key, so a fetched flag object replaces its default entry. The other AllFeatureFlags entries (95-260) are status false."

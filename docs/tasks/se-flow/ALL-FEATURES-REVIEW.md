@@ -3040,6 +3040,48 @@ not in flow.json is still ✗ (F4-01, C4X-02), though
 locale change, as it does knowledge content and onboarding (D-42
 candidates). Should flows follow?
 
+**2026-12-07, the owner's review of `8f8226d2..0cf7793d`.** 3d-P, UH4
+(citations checked at `bbb4cbc5`), the whole-file counts and the
+`FAMILY_LAYER` correction verified.
+
+| # | Question | Answer |
+|---|---|---|
+| 3d-Q1 | P4-10 and 3d-P's "unknown" | Split by how the read failed (`main.bootstrap.ts:75-86,365-376`: `getWithDefault` merges any JSON over `AllFeatureFlags` and falls back to them on any error; `feature-flag.types.ts:100-103`: `publishingSystem` defaults off). A failure the player gets too (HTTP 4xx, a body that is not JSON, the 5.x-style 200 `{"status":404}` body, which merges over the defaults; the 4.x host's real answer is NOT VERIFIED, A1): defaults, publishing off, P4-10 ✗, the dependent rows as with publishing off. One that may be temporary or the Agent's own (network error, timeout, HTTP 5xx, over the 5 MB limit): P4-10 a candidate ("the Agent's read failed; the player's may not have"), the dependent rows as 3d-P made them. In `publishing4x()`; unit fail-then-pass for 404, non-JSON, 500, timeout, over-limit; E2E: 500 stays a candidate, a 404 gives P4-10 ✗ and publishing-off rows |
+| 3d-Q2 | Flows with publishing off | Candidate, like D-42: the player loads flow.json at start whatever the flag (`flows.effects.ts:732-741`, put from `resolver.effects.ts:130`) and with publishing off reloads flows from the Assist server after a language change (`resolver.effects.ts:185-203`). So with publishing off, "no flow named X in flow.json" (F4-01, C4X-02) is a candidate citing both; with it on, ✗. Fix `content-not-visible-4x.ts:236` and the `evidence4x` wording; word the steps row by `flows.effects.ts:165` |
+
+**3d-Q1 as done, 2026-12-07.** `publishing-4x.ts` `flagsRead4x`: `read`
+(ok); `defaults` (HTTP 4xx, `unparsable`, `empty`, and a replayed body
+that is not JSON, which reaches the loader as `failed` with
+`content-source.ts` `NOT_JSON` as its detail; the host's not-found body
+already loads as HTTP 404); `unread` (anything else: HTTP 5xx, `failed`
+for a network error, timeout or the 5 MB limit, `too_large_to_redact`,
+`body_denied`, `pending`, `not_observed`). `publishing4x` maps `defaults`
+to off, so every 3d-P site follows. P4-10: `defaults` ✗ (as before for
+4xx and empty; now also non-JSON); HTTP 5xx, `failed` and
+`too_large_to_redact` a candidate; `not_observed`, `pending`,
+`body_denied`, `body_unavailable` stay open (no answer the player could
+share was seen). U4-01 follows the same split (defaults: the favourites
+flag is off, ✗). The empty list is `defaults` (my decision: `[]` is JSON
+and merges to the defaults, and P4-10 already read it so).
+
+**3d-Q2 as done, 2026-12-07.** `publishing-4x.ts` `flowsFromServer4x`
+and `stepsFromServer4x`. With publishing off: F4-01 not found and F4-01
+empty flow.json → candidates citing the reload; `content-not-visible-4x`
+C4X-02 and C4X-01 → candidates (gate reason `flowsFromServer4x`, next
+check `evidence4x`), and C4X-06 (an empty or non-list steps file) → a
+candidate, because with publishing off `getFLowSteps` never reads the
+steps file (`flows.effects.ts:165-171`). Empty flow.json and C4X-06 are
+my extension of the answer (the same two citations decide them). C4X-00
+(flow.json not seen, publishing off) now says the player loads flow.json
+at start and reloads from the server after a language change; `evidence4x`
+(responder and `en.json`) and the `flowsFromServer4x` reason likewise.
+F4-23 at `flow-4x.ts` (publishing off): checked against
+`flows.effects.ts:165-171`, which calls `getFlowStepsAPI` (`backend.ts:52`,
+`flows/v5`, the Assist server) when the flag is off; the label was right,
+the reason now says the player asks the server each time the flow plays,
+never the steps file. Manifest: F4-01 + `resolver.effects.ts:130,185-203`,
+F4-23 + `flows.effects.ts:165-171`, P4-10 + `feature-flag.types.ts:100-103`.
+
 **C13 (U-5) as done, 2026-12-06.** The zh copy requirement is removed from
 the live prompts: `FINISH-ALL.md` (Phase 3 step 3 and step 4 titles,
 Phase 4 step 4), `ALL-FEATURES.md` (items 3 and 4),
@@ -3248,6 +3290,8 @@ relevance) are behaviour, not copy, and stay.
 | `browser-runtime` `not-published-4x.test.ts` ((new, 36 cases)), `tooling` `e2e se-flow-phase3-4x` (2 new) | **Added (owner 3b-Q1):** per kind (tooltip, launcher, validation, announcement, knowledge content, onboarding): the row on a read file and on an empty one (18 failed on the old source); guards: no row by id, exact name or part of a name, none for an unread file or no name; knowledge content and onboarding are candidates with publishing off or unread; the other four ignore the flag. E2E: 4.x onboarding "Getting started" (only ON4-D-42) against "New starter" (no D-42), and announcement "Getting started"; both fail on a build with the row off and pass after |
 | `browser-runtime` `publishing-unread-4x.test.ts` ((new, 26 cases: 13 × HTTP 500 and a failed request)), `extension` `get-evidence.test.tsx` (1 `it.each` row), `tooling` `e2e se-flow-4x` (3 new) | **Added (owner 3d-P, "never fabricate": an unread flag isn't evidence):** with feature-flag.json unread, the publishing-dependent 4.x rows are candidates or open (F4-01, F4-03, F4-23 and steps, F4-76, C4X-01/02/06, D-42, O4-02/O4-01, K4-03, D-31, V4-06), and D-28 / D-40 no longer say publishing is off. 26/26 failed on the old source. E2E on a build of the old source: the control (flags read: F4-01 an issue) passed, both read failures (HTTP 500, a body that is not JSON) failed with F4-01 an issue; 3/3 after. No existing assertion changed |
 | `browser-runtime` `user-history-4x.test.ts` ((new, 10)), `phase3-coverage.test.ts` (4 new by its `GROUPS`), `agent-core` `rule-labels.test.ts` (guards the 4 labels), `tooling` `e2e se-flow-phase3-4x` (3 new) | **Added (owner 3d, 4.x S-SAVE):** U4-01 flag off / unread, U4-02 self-hosted, U4-03 default user, U4-04 saved / missing / not read. A new module: 7 mutations (unread → pass, default user ignored, a missing star ✗, ids by type, flag off not stopping, self-hosted ignored, no file a candidate) each fail one case; the label test fails without the 4 labels. E2E on the 3d-P build (no UH4): 0/3 (no UH4 row: the cases fail on their first assertion); after: 3/3 |
+| `browser-runtime` `publishing-defaults-4x.test.ts` ((new, 43)), `responder.ts` `NEXT_CHECK_TEXT` exported `@internal` for it | **Added (owner 3d-Q1 and 3d-Q2):** publishing4x by how the read failed (4 permanent: 404, 403, non-JSON, a replayed non-JSON; 4 temporary: 500, a timeout, over 5 MB, too large to redact); P4-10 ✗ or a candidate; the flow, language, theme and onboarding rows on a permanent failure equal those with the flags read and publishing off; U4-01; F4-01, F4-23, C4X-01/02/06 and C4X-00 with publishing off; the `evidence4x` text. On the old source 37 of 43 failed; the 6 that passed are behaviour unchanged (temporary → unknown; P4-10 ✗ on a 4xx), kept as guards |
+| `tooling` `e2e se-flow-4x` "owner push 3d" block | **Changed (owner 3d-Q1):** the "a body that is not JSON" case moved from "the same flow is a candidate (flags unread)" to "P4-10 is an issue and the rows read as publishing off"; the HTTP 500 case now also requires P4-10 a candidate; its guard against the `evidence4x` text now matches the new text ("With the publishing flag off"), as the old pattern matched text that no longer exists. **Added (3d-Q1, 3d-Q2):** a 404 case (P4-10 ✗, F4-01 a candidate citing the reload) and flags read with publishing off (F4-01 a candidate). On a build of the old source: 1/5 (the control); after: 5/5 |
 
 ## 7. Partial, and why
 

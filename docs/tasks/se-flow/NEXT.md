@@ -6,25 +6,24 @@ and `CONTINUE.md` §3 (rules). Open other docs by section only; never read
 
 ## Head
 
-`phase1-4x` after C15 push 3d: owner 3d-P (an unread feature-flag.json
-is no evidence: `publishing-4x.ts`, every 4.x `publishingSystem` use
-listed in review §4 "3d-P as done") and 4.x S-SAVE (`user-history-4x.ts`,
-family UH4, conditions U4-01..U4-04). Push 3c: D-42, `caseOnPage4x` /
-`evidence4x`, the kept kind (`case-answer.ts` `chosenKindOf`).
+`phase1-4x` after C15 push 3e: owner 3d-Q1 (`publishing-4x.ts`
+`flagsRead4x`: a 4xx / non-JSON / empty feature-flag.json is the
+player's defaults, publishing off; 5xx / network / timeout / size leave
+it unknown; P4-10 and U4-01 follow) and 3d-Q2 (publishing off: F4-01,
+C4X-01/02/06 are candidates citing `resolver.effects.ts:130,185-203`
+and `flows.effects.ts:165-171`). Push 3d: 3d-P and UH4.
 
 ## Exact next step
 
-Wait for the owner's answers to the push 3d questions (P4-10 on an
-HTTP 500, and flows with publishing off; REPORT 3d). Then push 4: the
-parity table (symptom × version, the name mappings, C15-R1/R2, the 3b
-kind question, D-42, UH4) and one parity E2E per symptom × version.
-Then D.
+Push 4: the parity table (every symptom × version, the name mappings,
+C15-R1/R2, the 3b kind question, `notInVersion`, D-42, UH4, no blank
+cells) and one parity E2E per symptom × version. Then D.
 
 ## Open owner items (CONTINUE.md §6)
 
 1–7. ~~C9-1, C11-1, A2, B7, C12, C13, C14~~ done and verified. C12
    F1/F2/F3: KEEP (review §4); F1's hide done.
-8. C15 (U-7): in progress (pushes 1, 2, 3a, 3b, 3c, 3d done).
+8. C15 (U-7): in progress (pushes 1, 2, 3a, 3b, 3c, 3d, 3e done).
 9. D: full E2E with budgets, preflight, coverage audit, §9, hand-test.
 
 ## Doc sections
