@@ -47,6 +47,7 @@ const MAX_SITES = 500;
  * The sites whose version question (K29, D3) was answered, kept by an
  * earlier version for the KB version chip, removed with it (owner U-3):
  * still cleared by Delete stored data.
+ * @internal
  */
 export const KB_VERSION_QUESTIONS_KEY = "apty_kb_version_questions";
 
@@ -234,7 +235,7 @@ export function kbVersionFromEvidence(host: string | undefined): boolean {
   return host !== undefined && known.get(host)?.source === "evidence";
 }
 
-export function kbVersionForUrl(url: string | undefined): KbTabVersion {
+function kbVersionForUrl(url: string | undefined): KbTabVersion {
   return kbVersionForHost(siteHostOf(url));
 }
 

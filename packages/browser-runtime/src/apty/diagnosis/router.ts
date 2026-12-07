@@ -645,7 +645,7 @@ export function kindChoicesIn(message: string): ContentKind[] {
 }
 
 /** The content kind a message names, if any (K27, E5). */
-export function contentKindOf(message: string): ContentKind | undefined {
+function contentKindOf(message: string): ContentKind | undefined {
   return kindIn(message.toLowerCase());
 }
 

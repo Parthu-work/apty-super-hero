@@ -28,7 +28,7 @@ function keepTerm(term: string): boolean {
 }
 
 /** Lower case, "doesn't" as "does not", "user's" as "user". */
-export function normalize(text: string): string {
+function normalize(text: string): string {
   return text.toLowerCase().replace(NEGATION, " not").replace(POSSESSIVE, "");
 }
 

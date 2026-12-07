@@ -871,7 +871,7 @@ const DEFAULT_SOURCES: ResponderSources = {
 };
 
 /** The tab's Apty version and what decided it (KB-RAG K12, K25 A2). */
-export function tabVersionOf(url: string | undefined): {
+function tabVersionOf(url: string | undefined): {
   version: KbTabVersion;
   versionSource: TabVersionSource;
 } {

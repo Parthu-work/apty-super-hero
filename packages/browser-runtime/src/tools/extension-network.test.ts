@@ -157,7 +157,9 @@ describe("inspect_extension_network with the Client record off (SE flow WP3)", (
     setOrgPolicySource({ read: async () => ({}), watch: () => () => {} });
     try {
       const raw = await inspectExtensionNetworkTool.invoke(
-        { context: { conversationId: "conv-off" } } as any,
+        { context: { conversationId: "conv-off" } } as Parameters<
+          typeof inspectExtensionNetworkTool.invoke
+        >[0],
         JSON.stringify({ resourceQuery: "/api/segment" }),
       );
       const result = typeof raw === "string" ? JSON.parse(raw) : raw;

@@ -12,6 +12,7 @@ full commit-level history.
   - No local-only value (screen token, the 4.x session tracker flag) is put back through a `__proto__`, `constructor` or `prototype` key.
   - A model's answer is checked in linear time and at most 20 000 characters; a longer answer fails the check ("the answer goes on past what the check reads"), so unread text is never shown as checked.
   - The empty-HTML check strips tags until nothing changes (it reads every value as before), and the regex worker answers only its own well-formed messages.
+  - Dependencies: ws is at least 8.23.0 and cross-spawn at least 7.1.1 (four advisories of 2026-12-01 to 04, reached through @openai/agents and the MCP SDK), in the workspace and the MCP bridge; minisearch, unused since the local KB was removed (C11), is gone.
 
 - **Owner P4-Q3 (2026-12-07): copy a "Not in this version" card**: the card for a feature the page's version lacks (the widget's Ask Dapty chat or reminders on 4.x) now has a ⋯ menu with Copy answer alone, which copies its title and sentence, cleaned as Copy for support is. It has no source line, Why this answer or support bundle, as no check ran.
 
