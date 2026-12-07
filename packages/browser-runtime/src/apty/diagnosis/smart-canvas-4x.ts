@@ -19,24 +19,170 @@ interface Tag {
   holdsElements: boolean;
 }
 
-const TAG =
-  /<([a-zA-Z][\w-]*)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>/g;
-const ATTR = /([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+const NAME = /[a-zA-Z][\w-]*/y;
+const SPACE = /\s*/y;
+const ATTR_NAME = /[^\s=>/]+/y;
+const VALUE = /"([^"]*)"|'([^']*)'|([^\s>]+)/y;
+const ELEMENT_START = /<[a-zA-Z]/g;
+const WHITE = /\s/;
+const DOUBLE = '"'.charCodeAt(0);
+const SINGLE = "'".charCodeAt(0);
+const SLASH = "/".charCodeAt(0);
+const EQUALS = "=".charCodeAt(0);
+const GT = ">".charCodeAt(0);
+
+function tokenAt(re: RegExp, text: string, at: number) {
+  re.lastIndex = at;
+  return re.exec(text);
+}
+
+/**
+ * For each position p just after a tag name: where the old TAG regex
+ * (`<name((?:\s+attr(?:\s*=\s*value)?)*)\s*\/?>`) ended the attribute list
+ * and the tag, or -1. Its backtracking from p never depends on where the tag
+ * opened, so each position is settled once, right to left, in constant time
+ * from the run ends below: linear in the markup (CodeQL js/redos).
+ */
+function tagEnds(text: string) {
+  const n = text.length;
+  const spaceEnd = new Int32Array(n + 2).fill(n);
+  const attrNameEnd = new Int32Array(n + 1).fill(n);
+  const bareEnd = new Int32Array(n + 1).fill(n);
+  const nextDouble = new Int32Array(n + 2).fill(-1);
+  const nextSingle = new Int32Array(n + 2).fill(-1);
+  for (let i = n - 1; i >= 0; i--) {
+    const c = text.charCodeAt(i);
+    const white =
+      c === 32 ||
+      (c >= 9 && c <= 13) ||
+      (c > 127 && WHITE.test(String.fromCharCode(c)));
+    spaceEnd[i] = white ? (spaceEnd[i + 1] as number) : i;
+    bareEnd[i] = white || c === GT ? i : (bareEnd[i + 1] as number);
+    attrNameEnd[i] =
+      white || c === EQUALS || c === GT || c === SLASH
+        ? i
+        : (attrNameEnd[i + 1] as number);
+    nextDouble[i] = c === DOUBLE ? i : (nextDouble[i + 1] as number);
+    nextSingle[i] = c === SINGLE ? i : (nextSingle[i + 1] as number);
+  }
+  const listEnd = new Int32Array(n + 1).fill(-1);
+  const tagEnd = new Int32Array(n + 1).fill(-1);
+  const continueAt = (p: number, next: number) => {
+    if (next < 0 || (tagEnd[next] as number) < 0) return false;
+    listEnd[p] = listEnd[next] as number;
+    tagEnd[p] = tagEnd[next] as number;
+    return true;
+  };
+  for (let p = n; p >= 0; p--) {
+    const s = spaceEnd[p] as number;
+    const name = s < n ? (attrNameEnd[s] as number) : s;
+    if (s > p && name > s) {
+      const equals = spaceEnd[name] as number;
+      if (text.charCodeAt(equals) === EQUALS) {
+        const v = spaceEnd[equals + 1] as number;
+        const quote = text.charCodeAt(v);
+        const close =
+          quote === DOUBLE
+            ? (nextDouble[v + 1] as number)
+            : quote === SINGLE
+              ? (nextSingle[v + 1] as number)
+              : -1;
+        if (close >= 0 && continueAt(p, close + 1)) continue;
+        const bare = v < n ? (bareEnd[v] as number) : v;
+        if (bare > v && continueAt(p, bare)) continue;
+      }
+      if (continueAt(p, name)) continue;
+    }
+    const at = text.charCodeAt(s);
+    if (at === GT) {
+      listEnd[p] = p;
+      tagEnd[p] = s + 1;
+    } else if (at === SLASH && text.charCodeAt(s + 1) === GT) {
+      listEnd[p] = p;
+      tagEnd[p] = s + 2;
+    }
+  }
+  return { listEnd, tagEnd };
+}
+
+/** The attributes as the old ATTR regex read a tag's attribute list. */
+function attrsOf(list: string): Map<string, string> {
+  const attrs = new Map<string, string>();
+  for (let at = 0; at < list.length; ) {
+    const name = tokenAt(ATTR_NAME, list, at);
+    if (!name) {
+      at += 1;
+      continue;
+    }
+    at += name[0].length;
+    let value = "";
+    const equals = at + (tokenAt(SPACE, list, at)?.[0].length ?? 0);
+    if (list[equals] === "=") {
+      const from = equals + 1;
+      const found = tokenAt(
+        VALUE,
+        list,
+        from + (tokenAt(SPACE, list, from)?.[0].length ?? 0),
+      );
+      if (found) {
+        value = found[1] ?? found[2] ?? found[3] ?? "";
+        at = VALUE.lastIndex;
+      }
+    }
+    attrs.set(name[0].toLowerCase(), value);
+  }
+  return attrs;
+}
+
+/** The first of `sorted` at or after `at`, walking `cursor` forward only. */
+function nextFrom(
+  sorted: readonly number[],
+  cursor: { i: number },
+  at: number,
+) {
+  while (cursor.i < sorted.length && (sorted[cursor.i] ?? 0) < at)
+    cursor.i += 1;
+  return sorted[cursor.i] ?? Number.POSITIVE_INFINITY;
+}
 
 function tagsOf(html: string): Tag[] {
   const text = html.slice(0, MAX_HTML);
+  const lower = text.toLowerCase();
+  const closes: number[] = [];
+  for (
+    let at = lower.indexOf("</button");
+    at >= 0;
+    at = lower.indexOf("</button", at + 1)
+  ) {
+    closes.push(at);
+  }
+  const elements = [...text.matchAll(ELEMENT_START)].map((m) => m.index ?? 0);
+  const { listEnd, tagEnd } = tagEnds(text);
+  const closeCursor = { i: 0 };
+  const elementCursor = { i: 0 };
   const out: Tag[] = [];
-  for (const match of text.matchAll(TAG)) {
-    const name = (match[1] ?? "").toLowerCase();
-    const attrs = new Map<string, string>();
-    for (const a of (match[2] ?? "").matchAll(ATTR)) {
-      attrs.set((a[1] ?? "").toLowerCase(), a[2] ?? a[3] ?? a[4] ?? "");
-    }
-    const after = (match.index ?? 0) + match[0].length;
-    const close = text.toLowerCase().indexOf("</button", after);
-    const inner =
-      name === "button" && close >= 0 ? text.slice(after, close) : "";
-    out.push({ name, attrs, holdsElements: /<[a-zA-Z]/.test(inner) });
+  for (
+    let open = text.indexOf("<");
+    open >= 0;
+    open = text.indexOf("<", open + 1)
+  ) {
+    const name = tokenAt(NAME, text, open + 1);
+    if (!name) continue;
+    const afterName = open + 1 + name[0].length;
+    const end = tagEnd[afterName] ?? -1;
+    if (end < 0) continue;
+    const tagName = name[0].toLowerCase();
+    const close = nextFrom(closes, closeCursor, end);
+    const holdsElements =
+      tagName === "button" &&
+      close !== Number.POSITIVE_INFINITY &&
+      nextFrom(elements, elementCursor, end) < close;
+    out.push({
+      name: tagName,
+      attrs: attrsOf(text.slice(afterName, listEnd[afterName])),
+      holdsElements,
+    });
+    open = end - 1;
   }
   return out;
 }
