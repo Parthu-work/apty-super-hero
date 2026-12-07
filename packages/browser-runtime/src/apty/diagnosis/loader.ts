@@ -61,7 +61,11 @@ function toLoadedFile(
   }
   if (!("body" in read) || read.body === undefined) {
     if ("tooLargeToRedact" in read && read.tooLargeToRedact) {
-      return { ...base, status: "too_large_to_redact" };
+      return {
+        ...base,
+        status: "too_large_to_redact",
+        ...(read.refusal ? { detail: read.refusal } : {}),
+      };
     }
     return {
       ...base,
@@ -271,6 +275,7 @@ export async function loadEvidenceFrom(
             resource,
             await readResourceBody(provider, resource, denyList, {
               localOnly: true,
+              withholdLongValues: true,
             }),
           );
       if (index === 0 || settled(loaded)) chosen = loaded;

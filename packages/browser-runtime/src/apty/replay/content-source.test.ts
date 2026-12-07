@@ -559,6 +559,70 @@ describe("fetchFile", () => {
     });
   });
 
+  it("reads a tooltip.json over 2 MB of rich text with the rich text withheld, and says so (live case 2)", async () => {
+    const tooltips = Array.from({ length: 600 }, (_, i) => ({
+      id: `i${i}`,
+      sourceId: `s${i}`,
+      name: i === 0 ? "Code Hint" : `Hint ${i}`,
+      ...(i === 0 ? { note: "password=Hunter2Secret" } : {}),
+      contentHTML: `<p>HTML-MARKER-${i} ${"lorem ".repeat(700)}</p>`,
+    }));
+    expect(JSON.stringify(tooltips).length).toBeGreaterThan(2_000_000);
+    const { replay, context } = await ready({
+      [`${E}/tooltip.json`]: tooltips,
+    });
+    const result = await replay.fetchFile(context, "tooltip.json");
+    expect(result).toMatchObject({
+      ok: true,
+      withheld: { values: 600 },
+    });
+    if (!result.ok) return;
+    const [first] = result.json as Array<Record<string, string>>;
+    expect(first).toMatchObject({ sourceId: "s0", name: "Code Hint" });
+    expect(first?.contentHTML).toMatch(/^\[withheld: \d+ characters\]$/);
+    expect(result.text).not.toContain("HTML-MARKER");
+    expect(result.text).not.toContain("Hunter2Secret");
+  });
+
+  it("withholds one value too long to redact and keeps the rest", async () => {
+    const { replay, context } = await ready({
+      [`${E}/tooltip.json`]: [
+        {
+          id: "i1",
+          sourceId: "s1",
+          name: "Code Hint",
+          contentHTML: "x".repeat(150_000),
+        },
+      ],
+    });
+    expect(await replay.fetchFile(context, "tooltip.json")).toMatchObject({
+      ok: true,
+      json: [
+        {
+          name: "Code Hint",
+          contentHTML: "[withheld: 150000 characters]",
+        },
+      ],
+      withheld: { values: 1, characters: 150_000 },
+    });
+  });
+
+  it("names the size and the reason when a body still cannot be redacted", async () => {
+    const crossing = JSON.stringify([
+      "see http://x",
+      "user:pw@host",
+      "x".repeat(120_000),
+    ]);
+    const { replay, context } = await ready({
+      [`${E}/tooltip.json`]: crossing,
+    });
+    const result = await replay.fetchFile(context, "tooltip.json");
+    expect(result).toMatchObject({ ok: false, failure: "too_large" });
+    expect(!result.ok && result.detail).toMatch(
+      /^The file \([\d,]+ characters\) was not read because a secret-like value could run from one field into the next/,
+    );
+  });
+
   it("names a host that does not answer in time", async () => {
     const fetchImpl = vi.fn(
       (_url: RequestInfo | URL, init?: RequestInit) =>

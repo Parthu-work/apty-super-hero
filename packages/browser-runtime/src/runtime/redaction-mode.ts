@@ -331,10 +331,122 @@ export function redactLargeJsonText(
   }
 }
 
-/** A JSON body too long for `redactText`, redacted member by member in the current mode; undefined when it cannot be (see `redactLargeJsonText`). */
-export function redactLargeJson(text: string): string | undefined {
-  const redacted = redactLargeJsonText(text, currentRedactionMode());
-  return redacted.ok ? redacted.text : undefined;
+/** The most text a content file read withholds values from: the 5 MB file limit of a content read. */
+const MAX_WITHHOLD_CHARS = 5_000_000;
+/** A value longer than this is withheld from a content file too large to redact whole. */
+const LONG_VALUE_CHARS = MAX_REDACT_INPUT_LENGTH / 2;
+/** An item's rich text (`contentHTML`, apty-dap tooltip.schema.ts:37@3f3adba8): what the checks need least. */
+const HTML_KEY = /html$/i;
+
+export interface WithheldValues {
+  values: number;
+  characters: number;
+}
+
+export type ContentJsonRedaction =
+  | { ok: true; text: string; withheld?: WithheldValues }
+  | {
+      ok: false;
+      reason: Exclude<LargeJsonRedaction, { ok: true }>["reason"];
+      length: number;
+    };
+
+const withheldText = (value: string) =>
+  `[withheld: ${value.length} characters]`;
+
+/** `node` with each string `withhold` picks replaced by its length; `count` tallies them. */
+function withholding(
+  node: unknown,
+  withhold: (value: string, key: string | undefined) => boolean,
+  count: WithheldValues,
+  key?: string,
+): unknown {
+  if (typeof node === "string") {
+    if (!withhold(node, key)) return node;
+    count.values += 1;
+    count.characters += node.length;
+    return withheldText(node);
+  }
+  if (Array.isArray(node)) {
+    return node.map((item) => withholding(item, withhold, count, key));
+  }
+  if (typeof node === "object" && node !== null) {
+    return Object.fromEntries(
+      Object.entries(node).map(([k, v]) => [
+        k,
+        withholding(v, withhold, count, k),
+      ]),
+    );
+  }
+  return node;
+}
+
+/**
+ * A content file (`tooltip.json`, `announcement.json` …) too large to
+ * redact whole. Every item's rich text sits inline in one such file, so a
+ * tenant with much content passes the limits of `redactLargeJsonText` and
+ * the whole file was refused. Here an over-long value, then if the file is
+ * still too long every `…HTML` value, is withheld (replaced by its length)
+ * before the same member-by-member redaction runs: less of the file leaves
+ * than before, never more, and nothing withheld is read. A refusal keeps
+ * its reason and the file's length, for the answer to say. Without
+ * `withhold`, a body is redacted whole or refused, with its reason.
+ */
+export function redactLargeContentJson(
+  text: string,
+  { withhold }: { withhold: boolean },
+): ContentJsonRedaction {
+  const mode = currentRedactionMode();
+  const whole = redactLargeJsonText(text, mode);
+  if (whole.ok) return whole;
+  const refused = { ok: false as const, length: text.length };
+  if (
+    !withhold ||
+    (whole.reason !== "too-large" && whole.reason !== "string-too-large") ||
+    text.length > MAX_WITHHOLD_CHARS
+  ) {
+    return { ...refused, reason: whole.reason };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ...refused, reason: "not-json" };
+  }
+  const count: WithheldValues = { values: 0, characters: 0 };
+  let reduced = JSON.stringify(
+    withholding(parsed, (v) => v.length > LONG_VALUE_CHARS, count),
+  );
+  if (reduced.length > MAX_LARGE_JSON_CHARS) {
+    reduced = JSON.stringify(
+      withholding(
+        JSON.parse(reduced),
+        (v, key) => key !== undefined && HTML_KEY.test(key) && v.length > 0,
+        count,
+      ),
+    );
+  }
+  const redacted = redactLargeJsonText(reduced, mode);
+  if (!redacted.ok) return { ...refused, reason: redacted.reason };
+  return { ok: true, text: redacted.text, withheld: count };
+}
+
+const REFUSALS: Record<
+  Extract<ContentJsonRedaction, { ok: false }>["reason"],
+  string
+> = {
+  "too-large": "it is too long to redact",
+  "string-too-large": "one value is too long to redact",
+  "not-json": "it is not JSON",
+  "crosses-members":
+    "a secret-like value could run from one field into the next, which redacting field by field might miss",
+};
+
+/** Why a content file was not read, for the SE: its size and the reason. */
+export function largeJsonRefusal(
+  refusal: Extract<ContentJsonRedaction, { ok: false }>,
+): string {
+  return `The file (${refusal.length.toLocaleString("en")} characters) was not read because ${REFUSALS[refusal.reason]}.`;
 }
 
 /**
