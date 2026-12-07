@@ -6,26 +6,24 @@ and `CONTINUE.md` §3 (rules). Open other docs by section only; never read
 
 ## Head
 
-`phase1-4x` after the owner's P4-Q1/P4-Q2 answers (review §4 "Owner
-answers P4-Q1, P4-Q2 and test hygiene"): 4.x S-DAPTY is
-`notInVersion` named as the widget's chat (`widgetAiChat`), KB feedback
-doesn't route to S-DAPTY, 5.x S-LOGS shows LD5-W5-06 (`logs-5x.ts`), and
-every "IDs given" E2E test forgets its own chat. Before: C15 push 4 (the
-parity table, the `parity` walk step).
+`phase1-4x` after D (CONTINUE step 9): the full E2E (496/496 on the
+`306bcf34` build), budgets, preflight, audit (336), review §9 / parity /
+walk tables / §6–§8, the hand-test script ("D: the final run") and the
+hand-off "after D". D found and fixed the evidence bundle's tenant leak
+(`306bcf34`) and corrected the push-4 LD5-W5-06 note.
 
 ## Exact next step
 
-D (CONTINUE step 9): full E2E with budgets (`report:se-flow-budgets`),
-full preflight, `npm run audit:apty-coverage`; review §9 (4.x S-SAVE
-included), the parity and walk tables, §6–§8, hand-off, the hand-test
-script (~25 cases); final REPORT listing the owner-run steps as not run.
+Wait for the owner: P4-Q3 (Copy answer on a `notInVersion` card, review
+§7) and hand-test findings (CONTINUE §7: synthetic repro, citation,
+FINDING block, fix as F-n). Owner-run steps are listed in review §8.
 
 ## Open owner items (CONTINUE.md §6)
 
 1–7. ~~C9-1, C11-1, A2, B7, C12, C13, C14~~ done and verified. C12
    F1/F2/F3: KEEP (review §4); F1's hide done.
 8. C15 (U-7): done (pushes 1–4); P4-Q1, P4-Q2 and hygiene done.
-9. D: full E2E with budgets, preflight, coverage audit, §9, hand-test.
+9. D: done (review "D: the final run", hand-off "after D").
 
 ## Doc sections
 

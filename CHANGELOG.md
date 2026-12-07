@@ -6,6 +6,8 @@ full commit-level history.
 
 ## Unreleased
 
+- **D (2026-12-07): the Ask Dapty evidence bundle names no tenant**: since the checklist stays with the result, the bundle exported from the Ask Dapty check card held the checklist's Context row ("Apty 5.x, tenant <id>") and the case's question. It now leaves both out, as it promises (no tenant, application, user or chat ID, no conversation text).
+
 - **Owner P4-Q1, P4-Q2 (2026-12-07): two Ask Daptys, and 5.x logs**:
   - On a 4.x page, asking about the widget's AI chat now gets "The widget's Ask Dapty chat in Apty 4.x": "The released 4.x player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49), so no check ran." The same sentence is in the transcript (was "Apty 4.x has no Ask Dapty", which read as if the Agent's own Ask Dapty lookup were missing; it still runs beside every 4.x case).
   - Feedback on the Agent's own Ask Dapty answer ("Ask Dapty's answer above was wrong") no longer starts the widget-chat check, on either version.

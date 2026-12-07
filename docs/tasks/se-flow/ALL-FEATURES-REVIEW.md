@@ -2560,6 +2560,8 @@ The walk describes are in `se-flow-5x`, `se-flow-4x`, `se-flow-phase2-5x`, `se-f
 
 **What the cells mean.** "Ask Dapty gave up": the E2E ai-service always gives up, so Ask AI anyway is offered whenever the checks found nothing. "IDs asked": the intake card showed.
 
+**D (2026-12-07): regenerated again** from D's full E2E (`SE_FLOW_WALK`, the `306bcf34` build): the same 40 cells, every walk ✓; 4.x S-DAPTY now points to the renamed test. 5.x S-LOGS keeps 11 rows: LD5-W5-06 was already one of them (see P4-Q1 in §4).
+
 **Push 4 (2026-12-07): regenerated** from `SE_FLOW_WALK` on the push-4 build, with the parity step (`versionParity`, `widgetParity`: no other version's rows, rule families or rules; the version on the kept checklist and the source line). 4.x S-DAPTY and S-REMIND answer `notInVersion` (no case to walk); 5.x S-ONBOARD now runs the checklist checks (as S-CHECKLIST) and 4.x S-SAVE the UH4 rows.
 
 | Symptom | Ver | Message | Intake | Checklist (rows kept) | Parity | Result | Ask Dapty | Copy (status) | Ask AI anyway | Re-check | Reopen |
@@ -2591,7 +2593,7 @@ The walk describes are in `se-flow-5x`, `se-flow-4x`, `se-flow-phase2-5x`, `se-f
 | S-ONBOARD | 5.x | ✓ | ✓ IDs asked | ✓ 32 | ✓ 17 rows, version shown | ✓ | ✓ gave up | ✓ clear | ✓ answered | ✓ | ✓ |
 | S-ONBOARD | 4.x | ✓ | ✓ IDs asked | ✓ 34 | ✓ 15 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
 | S-DAPTY | 5.x | ✓ | ✓ none | ✓ 11 | ✓ 2 rows, version shown | ✓ | ✓ gave up | ✓ no_data | ✓ answered | ✓ | ✓ |
-| S-DAPTY | 4.x | notInVersion, no case: `se-flow-phase3-4x` "owner C15 … Ask Dapty: not in 4.x" | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| S-DAPTY | 4.x | notInVersion, no case: `se-flow-phase3-4x` "owner C15 … the widget's Ask Dapty chat: not in 4.x" | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
 | S-LOGS | 5.x | ✓ | ✓ none | ✓ 11 | ✓ 5 rows, version shown | ✓ | ✓ gave up | ✓ no_data | ✓ answered | ✓ | ✓ |
 | S-LOGS | 4.x | ✓ | ✓ none | ✓ 21 | ✓ 9 rows, version shown | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
 | S-PAGE | 5.x | ✓ | ✓ none | ✓ 15 | ✓ 9 rows, version shown | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
@@ -2988,7 +2990,65 @@ C11, in a worktree):
 
 ### D: the final run (CONTINUE step 9, 2026-12-07)
 
-@@RUNS@@
+**The full E2E** (`npm run build`, then all 86 files with
+`--test-timeout=1800000 --test-concurrency=1`, `SE_FLOW_BUDGETS` and
+`SE_FLOW_WALK`). The Phase 3 walk files need the longer timeout;
+`npm run test:e2e` uses 180 000 ms.
+
+- **Run 1 (`f18b1b43` build), stopped by a container restart after 40
+  top-level suites:** 144 pass, **1 fail**. `dapty-cdn` "exports the evidence bundle
+  from the card…": "the bundle holds 0f000000-…". Since owner U-1 the
+  result keeps the case's checklist, and its Context row reads
+  "Apty 5.x, tenant <id>". The Ask Dapty evidence bundle exported the
+  whole result. Fixed in `306bcf34`, fail-then-pass (§6).
+- **Run 2 (`306bcf34` build):** files 1–76 in glob order, then a container
+  restart during file 77. Files 77–86 ran again whole on the same build
+  (`se-flow-phase3-4x` from its start; its partial budget and walk lines
+  were dropped). **496 tests: 496 pass, 0 fail, 0 skipped, 0 cancelled**
+  (376 in files 1–76, 120 in files 77–86; 146 suites). Part 2 took 19 min.
+- Whole-file counts: `se-flow-4x` 39/39, `se-flow-5x` 32/32,
+  `se-flow-phase2-4x` 11/11, `se-flow-phase2-5x` 14/14,
+  `se-flow-phase3-4x` 45/45, `se-flow-phase3-5x` 41/41,
+  `se-flow-a11y-5x` 3/3, `replay-4x` 4/4, `four-x-evidence` 2/2,
+  `dapty-cdn` 5/5, `rule-demotion` 2/2.
+
+**Budgets** (`report:se-flow-budgets`, 178 cases measured; Phase 4 step 9
+measured 108):
+
+| Version | Suite | Cases | Requests | Most KB | Largest file KB | Most at once | Slowest first row ms | Slowest result ms | Cases with a marked issue |
+| --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4.x | se-flow-4x | 37 | 15–21 | 3.1 | 0.6 | 1 | 2307 | 2600 | 36 |
+| 4.x | se-flow-phase2-4x | 10 | 14–17 | 3.4 | 0.7 | 2 | 160 | 454 | 8 |
+| 4.x | se-flow-phase3-4x | 43 | 3–19 | 4983.2 * | 4980.6 * | 1 | 6545 | 6961 | 33 |
+| 5.x | se-flow-5x | 32 | 7–16 | 25.8 | 10.3 | 1 | 2428 | 2791 | 13 |
+| 5.x | se-flow-a11y-5x | 1 | 9 | 9.9 | 3.0 | 1 | 81 | 372 | 1 |
+| 5.x | se-flow-phase2-5x | 13 | 9–14 | 23.9 | 10.3 | 1 | 111 | 531 | 9 |
+| 5.x | se-flow-phase3-5x | 40 | 2–16 | 4990.1 * | 4981.2 * | 1 | 6389 | 6735 | 18 |
+|  | rule-demotion | 2 | 10–13 | 21.5 | 10.3 | 1 | 119 | 536 | 1 |
+
+\* The oversized-file edge case below. Without it, the largest file in any case is 10.3 KB and the most read in a case 25.8 KB.
+
+`report:se-flow-budgets` exits 1 on two cases: "an announcement.json over
+the 5 MB limit is not read, and says so", on 4.x and 5.x (C14's oversized
+file, 5 100 000 characters of padding). The kit records the size the test
+server offers (`Buffer.byteLength(body)`), not what the Agent reads. The
+Agent stops at the limit, on a Content-Length over 5 000 000 bytes or once
+its count passes it (`replay/content-source.ts:218-242`). The case asserts
+that refusal ("The file is over 5000000 bytes, the limit for one file").
+Without these two, the largest file is 10.3 KB and every case is within
+§3.2: at most 21 requests and 2 reads at once. The slowest first rows,
+about 6.5 s, are Phase 3 cases whose time includes the intake and the
+SE's answer to it (limit 20 s).
+
+**`npm run preflight`**: exit 0 in 7 minutes at `306bcf34` (format,
+lint, typecheck including the MCP bridge, tests, coverage): agent-core
+935, debug-contract 151, dom-snapshot 468, browser-runtime 3489, ui 509,
+extension 783, mcp-bridge 72, scripts 212: **6619 tests, 0 fail**. The
+coverage step runs the mcp-bridge suite again: 72/72. Phase 4 had about
+7000; owner U-3 removed the local KB pack system and its tests.
+
+**`npm run audit:apty-coverage`**: 336 conditions; every hashed range
+matches the checkouts; 334/336 have rule IDs (C-23, C-24 `noRow`).
 
 #### Final hand-test script (D, 2026-12-07; replaces the Phase 4 step 9 script)
 
@@ -3275,6 +3335,12 @@ pack reads error entries only (`logs-and-errors.ts:145`), and the row
 saying a clean console proves nothing (LD5-W5-06) runs only for the
 workflow symptoms. Not changed: whether S-LOGS should show LD5-W5-06 is
 owner question P4-Q1. 4.x S-LOGS already shows LD4-D-15.
+**Corrected in D (2026-12-07):** "runs only for the workflow symptoms" was
+wrong. `workflow-5x`'s load rows (`loadFindings`) run on every 5.x case
+whose groups include Load, S-LOGS included, so the 5.x logs case already
+showed LD5-W5-06, under the shorter label "Start-up errors are logged
+only at debug level". The D walk's row dump shows it (11 rows kept, as at
+push 4); see P4-Q1 below for what changed.
 Version handling needed no product change. The kept checklist's Context
 row already reads "Apty <version>", live and after a reload (C9-1), and
 the card's source line names the version. The parity E2E now proves both
@@ -3303,7 +3369,11 @@ on every case.
   are logged only at debug level, so a clean console doesn't prove the
   widget started", `unknown`, `define-widget-content-script.tsx:74-84@3f3adba8`),
   from a new `logs-5x` case group, mirroring 4.x LD4-D-15. The parity cell
-  is "full (with the debug-level caveat shown)". Found walking it alone: a
+  is "full (with the debug-level caveat shown)". **Corrected in D:** the
+  row was already on 5.x S-LOGS from `workflow-5x`'s load rows (the push-4
+  note above was wrong). What `logs-5x` changes is the S-LOGS row's text:
+  it replaces that row, by its ID, with the owner's sentence. The other
+  symptoms keep the shorter label. Found walking it alone: a
   logs (or page) case's source line read "From a check" with no version,
   because those packs set no `aptyVersion` and the footer fell back to
   what earlier tests had left (the turn or the host). The footer now takes
@@ -3538,7 +3608,7 @@ relevance) are behaviour, not copy, and stay.
 | `agent-core` `version-names.test.ts` (the push-4 4.x case), `browser-runtime` `responder.test.ts` (the push-4 4.x case), `extension` `check-result-card.test.tsx` (the push-4 card case) | **Changed (owner P4-Q2: name the widget feature, never "no Ask Dapty"):** feature `askDapty` → `widgetAiChat`; the note text, verdict headline and transcript are now "The released 4.x player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49)." (transcript + " No check ran."); the card region is "The widget's Ask Dapty chat in Apty 4.x" with the body "…so no check ran."; each also asserts no text matches /no Ask Dapty/. Each fails on the `957d4035` source |
 | `tooling` `e2e se-flow-phase3-4x` ("owner C15 … Ask Dapty: not in 4.x") | **Changed (owner P4-Q2):** renamed "the widget's Ask Dapty chat: not in 4.x, …"; waits for the new region and body; **added** that the card doesn't match /no Ask Dapty/. Fails on the push-4 build (no such region), passes after. A Copy for support assertion was tried and removed before commit: the `notInVersion` card has no Copy answer (P4-Q3) |
 | `browser-runtime` `responder.test.ts` (3 new: KB-feedback routing × 4.x / 5.x, the 4.x workflow case's Ask Dapty lookup), `dapty-route.test.ts` (10 new), `tooling` `e2e se-flow-4x` (the Phase 1 4.x walk: 1 assertion added) | **Added (owner P4-Q2):** "Ask Dapty's answer above was wrong" routes to no widget-chat check and no `notInVersion` on either version (2/2 failed with the `957d4035` `dapty-route.ts`); 7 own-answer phrasings → not the widget chat (failed before), 3 that name the widget or a user → still the widget chat. A 4.x S-AUTO case calls the Agent's Ask Dapty lookup with "4.x" and the case text; the walk asserts its Ask Dapty step reads "Ask Dapty asked". Mutation (the lookup gated off for 4.x, kept in the source during the run): the unit fails, and the walk fails at the new assertion ("Ask Dapty: not asked (the Apty version…") with every other step passing, so the old step accepted "not asked" |
-| `browser-runtime` `logs-5x.test.ts` (new, 2), `responder.test.ts` (2 new: the logs case's clean-console row × 4.x / 5.x), `tooling` `e2e se-flow-phase3-4x` / `-5x` (the C14 S-LOGS walk: 2 assertions each) | **Added (owner P4-Q1):** the 5.x logs case keeps LD5-W5-06 `unknown` with the owner's label (no cause; nothing for S-LIST); the 4.x one keeps LD4-D-15. Without `logs5x` in `case-answer.ts`: the 5.x unit fails, and the 5.x S-LOGS walk fails at its row assertion (`se-flow-phase3-5x.e2e.test.mjs:547`); passes after. The 4.x pair guards LD4-D-15 |
+| `browser-runtime` `logs-5x.test.ts` (new, 2), `responder.test.ts` (2 new: the logs case's clean-console row × 4.x / 5.x), `tooling` `e2e se-flow-phase3-4x` / `-5x` (the C14 S-LOGS walk: 2 assertions each) | **Added (owner P4-Q1):** the 5.x logs case keeps LD5-W5-06 `unknown` with the owner's label (no cause; nothing for S-LIST); the 4.x one keeps LD4-D-15. Without `logs5x` in `case-answer.ts`: the 5.x unit fails, and the 5.x S-LOGS walk fails at its label assertion (`se-flow-phase3-5x.e2e.test.mjs:547`); its row-ID assertion passed, as `workflow-5x` already emitted the row with the shorter label (corrected in D). Passes after. The 4.x pair guards LD4-D-15 |
 | `extension` `check-result-card.test.tsx` (2 new: "names the case's version, %s, on a logs case's source line") | **Added (P4-Q1, found walking 5.x S-LOGS alone):** the source line of a pack that sets no version reads "From a check · <case version>". Both failed on the old `VerdictFooter` (it read "From a check" with no turn or host version) |
 | `tooling` `e2e se-flow-4x`, `se-flow-5x`, `se-flow-phase2-4x`, `se-flow-phase3-4x`, `se-flow-phase3-5x` ("IDs given" tests) | **Setup only, no assertion changed (owner, test hygiene before D):** each keeps its panel open and calls `forgetChatsWith(panel, TENANT)` in a `finally`, as `se-flow-phase2-5x` does, so a later stored-text check can't see the SE's typed tenant if the order changes. `phase3Case` takes `keepOpen` |
 | `browser-runtime` `dapty-evidence.test.ts` (1 new: "holds no ID or question from the case's kept checklist or run") | **Added (D, found by the full E2E):** the Ask Dapty evidence bundle carried the kept checklist's Context row ("Apty 5.x, tenant <id>", owner U-1) and the case's question. `dapty-cdn` "exports the evidence bundle…" failed in D's first full run (`f18b1b43` build: "the bundle holds 0f000000-…"); the new unit failed on the same source. Fixed in `306bcf34` (the bundle drops `checklist` and `caseRun.question`); no existing assertion changed |
@@ -4064,3 +4134,34 @@ W5-51 waits for a release with `bc82576a`.
 **Exact next step:** C12 (U-4): list every Options section, panel and
 card with what reaches it; remove those nothing reaches; ask once about
 those reached only by a fallback.
+
+## Hand-off (2026-12-07, after D)
+
+**Done:** CONTINUE steps 1–9. Steps 1–8: C9-1, C11-1, A2, B7, C12, C13,
+C14, C15 (pushes 1–4, then P4-Q1, P4-Q2 and the test hygiene). Step 9
+(D): the full E2E with budgets, the preflight, the coverage audit, §9
+(336 conditions, D-42 and U4-01..04 added, the user-reading notes
+corrected), the parity and walk tables, §6–§8 and the hand-test script.
+All are in "D: the final run" above.
+
+**Found in D:**
+- the Ask Dapty evidence bundle exported the case's kept checklist, whose
+  Context row names the tenant (fixed in `306bcf34`, fail-then-pass);
+- push 4's note that LD5-W5-06 ran only for the workflow symptoms was
+  wrong (corrected in §4; P4-Q1's change is the S-LOGS row's text).
+
+**Partial, explained (§7):**
+- P4-Q3: a `notInVersion` card has no Copy answer (an owner question);
+- the parity partials (4.x with publishing off, 4.x and 5.x logging, 4.x
+  S-SAVE);
+- D-10 by design;
+- C-9 unit-covered only.
+
+**Not run (owner):** the live scripts in
+`docs/development/se-flow-real-tenant.md`; a 4.x tenant; synthetic test
+items on the KB tenant; the hand test (28 cases); pilot precision CSVs.
+W5-51 waits for a release with `bc82576a`.
+
+**Exact next step:** the owner's answer to P4-Q3 and their hand-test
+findings (CONTINUE §7: reproduce with a synthetic fixture, cite, classify,
+FINDING block, fix as the next F-n).
