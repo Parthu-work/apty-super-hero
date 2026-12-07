@@ -6,6 +6,12 @@ full commit-level history.
 
 ## Unreleased
 
+- **Owner P4-Q1, P4-Q2 (2026-12-07): two Ask Daptys, and 5.x logs**:
+  - On a 4.x page, asking about the widget's AI chat now gets "The widget's Ask Dapty chat in Apty 4.x": "The released 4.x player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49), so no check ran." The same sentence is in the transcript (was "Apty 4.x has no Ask Dapty", which read as if the Agent's own Ask Dapty lookup were missing; it still runs beside every 4.x case).
+  - Feedback on the Agent's own Ask Dapty answer ("Ask Dapty's answer above was wrong") no longer starts the widget-chat check, on either version.
+  - The 5.x logs case now says "Start-up errors are logged only at debug level, so a clean console doesn't prove the widget started", as the 4.x one says a clean console proves nothing.
+  - A logs or page case's source line names the case's version ("From a check · 5.x"); it could read "From a check" alone.
+
 - **C15 push 4 (2026-12-07): version parity**: asking about Ask Dapty on a 4.x page now gets an "Ask Dapty in Apty 4.x" card ("Apty 4.x has no Ask Dapty"), as the 4.x player has no AI chat, with no checks, case or model call (was: the 4.x load checks, reported clear). The review doc has the parity table: every symptom on each version, full, partial (and why) or not in the version, with the player cited. The flow walk now checks on every case that no other version's check ran and that the version shows on the result and the kept checklist.
 
 - **Owner push 3d answers (2026-12-07): how the 4.x flags failed, and flows with publishing off**:

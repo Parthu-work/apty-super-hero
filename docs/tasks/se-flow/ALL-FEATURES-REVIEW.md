@@ -2746,8 +2746,8 @@ walk's `parity` step (below).
 | S-KC | full: KC4, `tool-list.selectors.ts:66-114` | full: KC5 + WL5, `knowledge-content.mapper.ts:16-20` | `se-flow-phase3-4x` / `-5x` C14 walk |
 | S-LOCALE | full: LO4, `locales.selectors.ts:7-12` | full: LO5, `locale/locale.service.ts:30-54` | `se-flow-phase3-4x` / `-5x` C14 walk |
 | S-ONBOARD | full: ON4, `onboarding.effects.ts:66-87`, `onboarding.selector.ts:28-85` | renamed: the 5.x feature is "checklists". CL5 checks and "In Apty 5.x this is called checklists." (see "C15 (U-7)" above) | `se-flow-phase3-4x` C14 walk / `-5x` C14 walk and "owner C15 … onboarding" |
-| S-DAPTY | doesn't exist in this version: the 4.x player has no AI chat (`git grep -i -E "dapty\|chatbot\|assistant\|genai\|llm\|openai" bbb4cbc5 -- player3.0/src` matches only `getAttachedAptyElements`, `aptyElementsToBeFocused` and `componentWillMount`). `notInVersion` with no close feature | full: the Ask Dapty check (DAP) and UH5-C-20; the AI chat route `widget/OpenedWidget.tsx:49` (`features.aiAssistant`), chat storage `widget/ai-chat/widget-chat-storage.service.ts:26-31` | `se-flow-phase3-4x` "owner C15 … Ask Dapty: not in 4.x" / `-5x` C14 walk |
-| S-LOGS | partial: the 4.x player logs only in development builds (`shared/helpers/letzconsole.ts:1-5`, `main.bootstrap.ts:247-249`), so a clean console proves nothing; the case says so (LD4-D-15, load-4x) | partial: start-up failures are logged with `logger.debug` (`define-widget-content-script.tsx:74-84`), which the logs pack doesn't read (it reads errors only, `logs-and-errors.ts:145`). The row saying so (LD5-W5-06) is under the workflow symptoms, not S-LOGS (owner question P4-Q1) | `se-flow-phase3-4x` / `-5x` C14 walk |
+| S-DAPTY (the widget's Ask Dapty chat) | doesn't exist in this version: the 4.x player has no AI chat in the widget (`git grep -i -E "dapty\|chatbot\|assistant\|genai\|llm\|openai" bbb4cbc5 -- player3.0/src` matches only `getAttachedAptyElements`, `aptyElementsToBeFocused` and `componentWillMount`). `notInVersion` with no close feature, card "The widget's Ask Dapty chat in Apty 4.x" (owner P4-Q2). The Agent's own Ask Dapty KB lookup still runs beside every 4.x case | full: the Ask Dapty check (DAP) and UH5-C-20; the AI chat route `widget/OpenedWidget.tsx:49` (`features.aiAssistant`), chat storage `widget/ai-chat/widget-chat-storage.service.ts:26-31` | `se-flow-phase3-4x` "owner C15 … the widget's Ask Dapty chat: not in 4.x" / `-5x` C14 walk |
+| S-LOGS | partial: the 4.x player logs only in development builds (`shared/helpers/letzconsole.ts:1-5`, `main.bootstrap.ts:247-249`), so a clean console proves nothing; the case says so (LD4-D-15, load-4x) | full (with the debug-level caveat shown): start-up failures are logged with `logger.debug` (`define-widget-content-script.tsx:74-84`), which the logs pack doesn't read (it reads errors only, `logs-and-errors.ts:145`); the S-LOGS case shows LD5-W5-06 "Start-up errors are logged only at debug level, so a clean console doesn't prove the widget started" (`unknown`, `logs-5x.ts`, owner P4-Q1) | `se-flow-phase3-4x` / `-5x` C14 walk (both assert their row) |
 | S-PAGE | full: the page check (Agent-only) and TH4 (`services/custom-theme.service.ts:27-37`) | full: the page check (Agent-only) and TH5 (`themes/themes.service.ts:28-39`) | `se-flow-phase3-4x` / `-5x` C14 walk |
 | S-SCRIPT | full: SCR (`player3.0/window.var.js:15-53`) and AC4 activities (`activities.effects.ts:110-130`) | full: SCR (`packages/libs/shared/contracts/src/dap/application-script/application-script.schema.ts:65-74`), application scripts, user session | `se-flow-phase3-4x` / `-5x` C14 walk |
 | S-SAVE | partial: favourites (UH4 U4-01..04, `user-identification.effects.ts:412-441, 467-475`). Not rows: a failed read that empties the preferences, after which the next save overwrites them (`user-identification.effects.ts:412-443`), and completed flows. Onboarding progress is under S-ONBOARD and accepted announcements under S-ANNOUNCE | full: UH5 C-2, C-3, C-4 (`user-tracking/user-tracking.service.ts:46-76`) and favourites | `se-flow-phase3-4x` / `-5x` C14 walk |
@@ -2770,7 +2770,9 @@ evidence lines. The name mappings and the kind question (owner 3b) are in
 - A page's case runs only its version's groups (`case-4x.ts` `GROUPS_4X` vs
   the 5.x groups).
 - The version shows on the result (the card's source line "From a check ·
-  <version>", the copy's `Case: … · Apty <version>`, `support-copy.ts:75`)
+  <version>", the copy's `Case: … · Apty <version>`, `support-copy.ts:75`;
+  for a pack that sets no version, such as logs or page, the source line
+  takes the case's version, P4-Q1 below)
   and on the kept checklist (its Context row "Apty <version>", kept as that
   after a reload, `conversation-storage.ts` `storedLabel`, owner C9-1).
 
@@ -2783,8 +2785,8 @@ evidence lines. The name mappings and the kind question (owner 3b) are in
 - `widgetParity`, the `parity` step of `walkWidget`: the same version
   checks, and no "Rule <id>" in the card from the other version's families.
 - The `notInVersion` answers have their own tests: "owner C15" in
-  `se-flow-phase3-4x` (reminder, Ask Dapty) and the renamed tests (4.x
-  checklist, 5.x onboarding).
+  `se-flow-phase3-4x` (reminder, the widget's Ask Dapty chat) and the
+  renamed tests (4.x checklist, 5.x onboarding).
 
 **Proof and runs (push 4 build, each file whole).** By mutation, with each
 parity step given the other version, the 4.x widget and Phase 1 walks fail
@@ -3217,6 +3219,45 @@ row already reads "Apty <version>", live and after a reload (C9-1), and
 the card's source line names the version. The parity E2E now proves both
 on every case.
 
+**Owner answers P4-Q1, P4-Q2 and test hygiene, 2026-12-07 (as done).**
+- **P4-Q2: keep 4.x S-DAPTY as `notInVersion`, without the name clash.**
+  "Ask Dapty" is both the customer's 5.x widget AI chat (S-DAPTY) and the
+  Agent's own KB lookup, which runs beside every case on both versions.
+  The feature is now `widgetAiChat`, "the widget's Ask Dapty chat"
+  (`FEATURE_LABEL`, en.json `versionFeature` / `versionFeatureTitle`). The
+  card is "The widget's Ask Dapty chat in Apty 4.x", its body "The released
+  4.x player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49),
+  so no check ran.", and the transcript carries the same sentence. No text
+  says "no Ask Dapty". Copy for support: a `notInVersion` card (this one and
+  the 4.x reminder) has no ⋯ menu, so there is no Copy answer to carry it;
+  question P4-Q3 (§7). The Agent's own lookup on a 4.x
+  case had no version gate; a unit test and the 4.x Phase 1 walk now prove
+  it ran (mutation: gate the lookup on 4.x, both fail). **Routing:**
+  feedback on the Agent's own answer ("Ask Dapty's answer above was wrong")
+  went to the widget-chat check (`asksAboutDapty` true) on both versions.
+  `dapty-route.ts` now treats a message that names the answer shown here
+  ("above", "guidance", "your answer", "that answer"…) and names neither
+  the widget nor a user as not about the widget's chat.
+- **P4-Q1: yes.** The 5.x S-LOGS case shows LD5-W5-06 ("Start-up errors
+  are logged only at debug level, so a clean console doesn't prove the
+  widget started", `unknown`, `define-widget-content-script.tsx:74-84@3f3adba8`),
+  from a new `logs-5x` case group, mirroring 4.x LD4-D-15. The parity cell
+  is "full (with the debug-level caveat shown)". Found walking it alone: a
+  logs (or page) case's source line read "From a check" with no version,
+  because those packs set no `aptyVersion` and the footer fell back to
+  what earlier tests had left (the turn or the host). The footer now takes
+  the case's version first.
+- **Hygiene:** the "IDs given" tests in `se-flow-4x`, `se-flow-5x`,
+  `se-flow-phase2-4x`, `se-flow-phase3-4x` and `se-flow-phase3-5x` delete
+  their own stored chat in a `finally`, as `se-flow-phase2-5x` does. Setup
+  only, no assertion changed.
+- **Runs (commits `71af834a`, `1cd9a259`; each file whole, final build).**
+  Units: agent-core 935, browser-runtime 3488, ui 509, extension 783.
+  E2E: `se-flow-4x` 39/39, `se-flow-5x` 32/32, `se-flow-phase2-4x` 11/11,
+  `se-flow-phase2-5x` 14/14, `se-flow-phase3-4x` 45/45 (44/45 on the first
+  run, with the Copy for support assertion P4-Q3 removed before commit),
+  `se-flow-phase3-5x` 41/41. `audit:apty-coverage`: 336 conditions OK.
+
 **C13 (U-5) as done, 2026-12-06.** The zh copy requirement is removed from
 the live prompts: `FINISH-ALL.md` (Phase 3 step 3 and step 4 titles,
 Phase 4 step 4), `ALL-FEATURES.md` (items 3 and 4),
@@ -3433,6 +3474,12 @@ relevance) are behaviour, not copy, and stay.
 | `tooling` `e2e se-flow-phase3-4x` (the C14 4.x walk; "S-DAPTY: the Ask Dapty check runs as a case"; "owner C15" 1 new) | **Changed (C15 step 8, push 4: 4.x S-DAPTY is `notInVersion`; flagged to the owner as P4-Q2):** S-DAPTY is removed from the 4.x walk (it no longer runs a case to walk), and the "runs as a case" test is replaced by "Ask Dapty: not in 4.x, no close feature claimed; no check, intake card, item read or model call" (the reminder test's assertions). On the old build (`d43c0523`) the new test fails (no "Ask Dapty in Apty 4.x" card within 45 s) |
 | `tooling` `se-flow-kit.mjs` (`versionParity`, `widgetParity`: a `parity` step in `walkCase` and `walkWidget`), `e2e se-flow-phase3-4x` / `-5x` (the renamed tests call `versionParity`), `se-flow-4x` / `-5x` (`walkWidget` gets the version) | **Added (C15 step 8, push 4 parity E2E):** on every walked case, no row from the other version's packs or rule families, at least one of the page's version, "Apty <version>" on the kept checklist and "From a check · <version>" as the source line; on the widget card, the version shown and no other-version rule. No existing assertion changed. Proven able to fail by mutation: 0/5 4.x walks with the other version given ("C15 parity" above) |
 | `tooling` `se-flow-kit.mjs` (`forgetChatsWith`, new), `e2e se-flow-phase2-5x` ("IDs given…" keeps its panel and deletes its own stored chat in a `finally`) | **Fixture only, no assertion changed (test isolation):** run whole, the file failed 13/14. The 320 px walk's reopen check ("no stored chat holds content the case read") found the synthetic tenant ID, which the earlier "IDs given" test had typed into the SE's own message. The SE's own words are kept by design, and the check passes alone (2/2). C14 ran these edge cases by name only, so the order was never hit. Now the IDs test deletes its own chat after its assertions, and the check still scans every stored chat. Before: 13/14 twice; after: 14/14. The other files' "IDs given" tests run after their walks and are unchanged |
+| `agent-core` `version-names.test.ts` (the push-4 4.x case), `browser-runtime` `responder.test.ts` (the push-4 4.x case), `extension` `check-result-card.test.tsx` (the push-4 card case) | **Changed (owner P4-Q2: name the widget feature, never "no Ask Dapty"):** feature `askDapty` → `widgetAiChat`; the note text, verdict headline and transcript are now "The released 4.x player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49)." (transcript + " No check ran."); the card region is "The widget's Ask Dapty chat in Apty 4.x" with the body "…so no check ran."; each also asserts no text matches /no Ask Dapty/. Each fails on the `957d4035` source |
+| `tooling` `e2e se-flow-phase3-4x` ("owner C15 … Ask Dapty: not in 4.x") | **Changed (owner P4-Q2):** renamed "the widget's Ask Dapty chat: not in 4.x, …"; waits for the new region and body; **added** that the card doesn't match /no Ask Dapty/. Fails on the push-4 build (no such region), passes after. A Copy for support assertion was tried and removed before commit: the `notInVersion` card has no Copy answer (P4-Q3) |
+| `browser-runtime` `responder.test.ts` (3 new: KB-feedback routing × 4.x / 5.x, the 4.x workflow case's Ask Dapty lookup), `dapty-route.test.ts` (10 new), `tooling` `e2e se-flow-4x` (the Phase 1 4.x walk: 1 assertion added) | **Added (owner P4-Q2):** "Ask Dapty's answer above was wrong" routes to no widget-chat check and no `notInVersion` on either version (2/2 failed with the `957d4035` `dapty-route.ts`); 7 own-answer phrasings → not the widget chat (failed before), 3 that name the widget or a user → still the widget chat. A 4.x S-AUTO case calls the Agent's Ask Dapty lookup with "4.x" and the case text; the walk asserts its Ask Dapty step reads "Ask Dapty asked". Mutation (the lookup gated off for 4.x, kept in the source during the run): the unit fails, and the walk fails at the new assertion ("Ask Dapty: not asked (the Apty version…") with every other step passing, so the old step accepted "not asked" |
+| `browser-runtime` `logs-5x.test.ts` (new, 2), `responder.test.ts` (2 new: the logs case's clean-console row × 4.x / 5.x), `tooling` `e2e se-flow-phase3-4x` / `-5x` (the C14 S-LOGS walk: 2 assertions each) | **Added (owner P4-Q1):** the 5.x logs case keeps LD5-W5-06 `unknown` with the owner's label (no cause; nothing for S-LIST); the 4.x one keeps LD4-D-15. Without `logs5x` in `case-answer.ts`: the 5.x unit fails, and the 5.x S-LOGS walk fails at its row assertion (`se-flow-phase3-5x.e2e.test.mjs:547`); passes after. The 4.x pair guards LD4-D-15 |
+| `extension` `check-result-card.test.tsx` (2 new: "names the case's version, %s, on a logs case's source line") | **Added (P4-Q1, found walking 5.x S-LOGS alone):** the source line of a pack that sets no version reads "From a check · <case version>". Both failed on the old `VerdictFooter` (it read "From a check" with no turn or host version) |
+| `tooling` `e2e se-flow-4x`, `se-flow-5x`, `se-flow-phase2-4x`, `se-flow-phase3-4x`, `se-flow-phase3-5x` ("IDs given" tests) | **Setup only, no assertion changed (owner, test hygiene before D):** each keeps its panel open and calls `forgetChatsWith(panel, TENANT)` in a `finally`, as `se-flow-phase2-5x` does, so a later stored-text check can't see the SE's typed tenant if the order changes. `phase3Case` takes `keepOpen` |
 
 ## 7. Partial, and why
 
@@ -3502,15 +3549,15 @@ relevance) are behaviour, not copy, and stay.
   called (by rule). 4.x S-LOGS: development-only logging, said by
   LD4-D-15. 4.x S-SAVE: a failed read that empties the preferences, then
   overwrites them on the next save, and completed flows are not rows.
-  5.x S-LOGS: debug-level start-up errors, not read.
-- **Question P4-Q1 (5.x S-LOGS):** should the 5.x logs case show
-  LD5-W5-06 ("Start-up errors are logged only at debug level", `unknown`),
-  as 4.x S-LOGS shows LD4-D-15? Today it runs only for the workflow
-  symptoms. Until answered, the cell stays partial.
-- **Question P4-Q2 (4.x S-DAPTY):** 4.x Ask Dapty now answers
-  `notInVersion` (CONTINUE step 8 names reminders, onboarding and
-  checklists; the player shows Ask Dapty is absent too). Keep it, or keep
-  4.x S-DAPTY as a case of the 4.x load packs (the previous "clear")?
+  5.x S-LOGS is **closed** by P4-Q1 (full, with the debug-level caveat
+  shown); P4-Q2 is answered (§4).
+- **Question P4-Q3 (Copy for support on a `notInVersion` card):** the
+  card ("The widget's Ask Dapty chat in Apty 4.x", "Not in Apty 4.x" for a
+  reminder) has no ⋯ menu, so the SE can't copy it for support (Copy
+  answer is in `AnswerFooter`, which only checked answers render). Add a ⋯
+  menu with Copy answer only (the title and the sentence; no "From a
+  check", Why this answer or support bundle, as no check ran)? Until
+  answered, the sentence is on the card and in the transcript only.
 
 ## 8. Not run
 

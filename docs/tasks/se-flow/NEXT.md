@@ -6,11 +6,12 @@ and `CONTINUE.md` §3 (rules). Open other docs by section only; never read
 
 ## Head
 
-`phase1-4x` after C15 push 4: the parity table (review doc "C15
-parity"), 4.x S-DAPTY → `notInVersion` (`askDapty`, P4-Q2), and the
-`parity` step in `walkCase` / `walkWidget` (`se-flow-kit.mjs`
-`versionParity`, `widgetParity`). Open: P4-Q1 (5.x S-LOGS and
-LD5-W5-06), P4-Q2 (review §7). Push 3e: owner 3d-Q1/Q2, 3e-1..3.
+`phase1-4x` after the owner's P4-Q1/P4-Q2 answers (review §4 "Owner
+answers P4-Q1, P4-Q2 and test hygiene"): 4.x S-DAPTY is
+`notInVersion` named as the widget's chat (`widgetAiChat`), KB feedback
+doesn't route to S-DAPTY, 5.x S-LOGS shows LD5-W5-06 (`logs-5x.ts`), and
+every "IDs given" E2E test forgets its own chat. Before: C15 push 4 (the
+parity table, the `parity` walk step).
 
 ## Exact next step
 
@@ -23,7 +24,7 @@ script (~25 cases); final REPORT listing the owner-run steps as not run.
 
 1–7. ~~C9-1, C11-1, A2, B7, C12, C13, C14~~ done and verified. C12
    F1/F2/F3: KEEP (review §4); F1's hide done.
-8. C15 (U-7): done (pushes 1–4); P4-Q1 and P4-Q2 open.
+8. C15 (U-7): done (pushes 1–4); P4-Q1, P4-Q2 and hygiene done.
 9. D: full E2E with budgets, preflight, coverage audit, §9, hand-test.
 
 ## Doc sections
