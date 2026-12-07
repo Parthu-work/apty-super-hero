@@ -16,6 +16,7 @@ import type { Tool4xInput } from "./item-gates-4x.js";
 import { namedKc4x } from "./kc-4x.js";
 import { fileOf, isRec, jsonOf, type Rec, records } from "./pack-kit.js";
 import { autoTriggerHistory } from "./page-facts-4x.js";
+import { flagsRead4x } from "./publishing-4x.js";
 import type { RuleId } from "./types.js";
 import { flagOn } from "./widget-not-visible-4x.js";
 
@@ -41,7 +42,7 @@ const row = (condition: string, subject: string) => ({
 function starFinding(input: UserHistory4xInput): Finding {
   const base = row("U4-01", "favourites");
   const flags = fileOf(input.evidence, "feature-flag.json");
-  if (flags.status !== "ok") {
+  if (flagsRead4x(flags) === "unread") {
     return {
       ...base,
       label: "The widget shows the star to save an item",
@@ -62,9 +63,15 @@ function starFinding(input: UserHistory4xInput): Finding {
         label: "The widget shows the star to save an item",
         status: "fail",
         reason:
-          "The favourites flag is off (its default), so the 4.x widget shows no star and nothing can be saved for later.",
+          flags.status === "ok"
+            ? "The favourites flag is off (its default), so the 4.x widget shows no star and nothing can be saved for later."
+            : "feature-flag.json could not be loaded, so the 4.x player uses its defaults, with the favourites flag off: the widget shows no star and nothing can be saved for later.",
         fix: "Turn on the tenant's ClientFavoriteContent feature flag, publish and reload.",
-        evidence: ["feature-flag.json: clientFavoriteContent off"],
+        evidence: [
+          flags.status === "ok"
+            ? "feature-flag.json: clientFavoriteContent off"
+            : `feature-flag.json: ${flags.status}`,
+        ],
       };
 }
 

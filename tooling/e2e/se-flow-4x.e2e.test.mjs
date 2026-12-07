@@ -1126,6 +1126,8 @@ describe("owner push 3d: an unread feature-flag.json is no evidence of publishin
   const title = "Why “Approve an invoice” may not be visible";
   const UNREAD =
     "The feature flags could not be read, so whether the player uses flow.json or the Assist server isn't known.";
+  const SERVER =
+    "reloads its flows from the Assist server after a language change";
   const notInFlowJson = (run, mark) =>
     run.rowsSeen.find((row) =>
       row.startsWith(`${mark}: Item "Approve an invoice" is not in flow.json`),
@@ -1137,35 +1139,58 @@ describe("owner push 3d: an unread feature-flag.json is no evidence of publishin
     assert.ok(!run.text.includes(UNREAD));
   });
 
+  // Owner push 3d Q1: HTTP 5xx may be the Agent's own failure; a 4xx or a
+  // body that is not JSON the player gets too, so it uses the defaults.
+  it("feature-flag.json answers HTTP 500: the same flow is a candidate, and P4-10 too", async () => {
+    content.statuses.set(`${tenant}/feature-flag.json`, 500);
+    try {
+      const run = await caseOn("/crm/app.html", { message, title });
+      const row = notInFlowJson(run, "Not decided");
+      assert.ok(row?.includes(UNREAD), run.rowsSeen.join(" | "));
+      assert.ok(onlyCandidate(run, "FL4-F4-01"), run.issues.join(" "));
+      assert.ok(onlyCandidate(run, "LD4-P4-10"), run.issues.join(" "));
+      assert.match(
+        run.text,
+        /Not checked: where this 4\.x player reads the flows from\. The feature flags could not be read/,
+      );
+      assert.doesNotMatch(run.text, /With the publishing flag off/);
+      assert.match(run.text, /Get the evidence/);
+      assert.ok(
+        run.requests.some((r) => r.path === `${tenant}/feature-flag.json`),
+      );
+      assert.deepEqual(
+        run.requests.filter((r) => r.method !== "GET"),
+        [],
+        "the Agent only reads",
+      );
+    } finally {
+      content.statuses.clear();
+    }
+  });
+
   for (const [failure, serve] of [
     [
-      "HTTP 500",
-      () => content.statuses.set(`${tenant}/feature-flag.json`, 500),
+      "HTTP 404",
+      () => content.statuses.set(`${tenant}/feature-flag.json`, 404),
     ],
     [
       "a body that is not JSON",
       () => content.overrides.set(`${tenant}/feature-flag.json`, "{"),
     ],
   ]) {
-    it(`feature-flag.json answers ${failure}: the same flow is a candidate, and nothing says publishing is off for it`, async () => {
+    it(`feature-flag.json answers ${failure}: P4-10 is an issue and the rows read as publishing off`, async () => {
       serve();
       try {
         const run = await caseOn("/crm/app.html", { message, title });
-        const row = notInFlowJson(run, "Not decided");
-        assert.ok(row?.includes(UNREAD), run.rowsSeen.join(" | "));
-        assert.ok(onlyCandidate(run, "FL4-F4-01"), run.issues.join(" "));
-        assert.match(
-          run.text,
-          /Not checked: where this 4\.x player reads the flows from\. The feature flags could not be read/,
-        );
-        assert.doesNotMatch(
-          run.text,
-          /Assist server \(the publishing flag is off\)/,
-        );
-        assert.match(run.text, /Get the evidence/);
         assert.ok(
-          run.requests.some((r) => r.path === `${tenant}/feature-flag.json`),
+          run.issues.includes("LD4-P4-10") &&
+            !run.candidates.includes("LD4-P4-10"),
+          run.rowsSeen.join(" | "),
         );
+        const row = notInFlowJson(run, "Not decided");
+        assert.ok(row?.includes(SERVER), run.rowsSeen.join(" | "));
+        assert.ok(onlyCandidate(run, "FL4-F4-01"), run.issues.join(" "));
+        assert.ok(!run.text.includes(UNREAD));
         assert.deepEqual(
           run.requests.filter((r) => r.method !== "GET"),
           [],
@@ -1177,4 +1202,25 @@ describe("owner push 3d: an unread feature-flag.json is no evidence of publishin
       }
     });
   }
+
+  // Owner push 3d Q2: with publishing off the player loads flow.json at
+  // start but reloads its flows from the Assist server after a language change.
+  it("with the flags read and publishing off, a flow not in flow.json is a candidate citing the reload", async () => {
+    content.overrides.set(
+      `${tenant}/feature-flag.json`,
+      JSON.stringify({
+        ...JSON.parse(fixture("feature-flag.json")),
+        publishingSystem: { key: "PublishingSystem", status: false },
+      }),
+    );
+    try {
+      const run = await caseOn("/crm/app.html", { message, title });
+      const row = notInFlowJson(run, "Not decided");
+      assert.ok(row?.includes(SERVER), run.rowsSeen.join(" | "));
+      assert.ok(onlyCandidate(run, "FL4-F4-01"), run.issues.join(" "));
+      assert.ok(!run.issues.includes("LD4-P4-10"), run.issues.join(" "));
+    } finally {
+      content.overrides.clear();
+    }
+  });
 });

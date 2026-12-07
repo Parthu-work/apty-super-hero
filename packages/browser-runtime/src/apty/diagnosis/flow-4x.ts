@@ -38,7 +38,13 @@ import {
   permalinkOf,
   resumedRun,
 } from "./page-facts-4x.js";
-import { openUnlessFlagsRead, publishing4x } from "./publishing-4x.js";
+import {
+  flowsFromServer4x,
+  openUnlessFlagsRead,
+  type Publishing4x,
+  publishing4x,
+  stepsFromServer4x,
+} from "./publishing-4x.js";
 import { inputsSentence, ruleInputs4x } from "./rule-inputs-4x.js";
 import { smartCanvasFindings } from "./smart-canvas-4x.js";
 import type { LoadedFile, RuleId } from "./types.js";
@@ -78,9 +84,14 @@ const unreadable = (file: LoadedFile, sso: boolean) =>
     ? "This tenant's content is login-protected; the Agent sends no cookies."
     : `${file.name} was not read (${file.status}).`;
 
+/**
+ * F4-01. With publishing off a flow missing from flow.json is a candidate:
+ * the player may have it from the Assist server after a language change.
+ */
 function flowFileFindings(
   input: Flow4xInput,
   sso: boolean,
+  publishing: Publishing4x,
 ): { findings: Finding[]; flow?: Rec } {
   const file = fileOf(input.evidence, "flow.json");
   const base = {
@@ -95,9 +106,17 @@ function flowFileFindings(
         {
           ...base,
           label: "flow.json is empty",
-          status: "fail",
-          reason:
-            "flow.json is an empty list: no flow is published in this environment.",
+          ...(publishing === "off"
+            ? {
+                status: "unknown",
+                candidate: true,
+                reason: `flow.json is an empty list. ${flowsFromServer4x("any flow")}`,
+              }
+            : {
+                status: "fail",
+                reason:
+                  "flow.json is an empty list: no flow is published in this environment.",
+              }),
           fix: "In 4.x Studio, publish the flow to this environment, then reload.",
           evidence: ["flow.json: []"],
         },
@@ -135,8 +154,16 @@ function flowFileFindings(
         {
           ...base,
           label: `"${input.query}" is not in flow.json`,
-          status: "fail",
-          reason: `No flow named "${input.query}" is in flow.json: it is not published in this environment.`,
+          ...(publishing === "off"
+            ? {
+                status: "unknown",
+                candidate: true,
+                reason: `No flow named "${input.query}" is in flow.json. ${flowsFromServer4x("it")}`,
+              }
+            : {
+                status: "fail",
+                reason: `No flow named "${input.query}" is in flow.json: it is not published in this environment.`,
+              }),
           fix: "In 4.x Studio, publish the flow to this environment (check its name), then reload.",
           evidence: [
             `flow.json: ${flows.length} flow(s), none named "${input.query}"`,
@@ -718,8 +745,7 @@ function stepsFileFindings(ctx: Ctx): { findings: Finding[]; steps?: Rec[] } {
           group: "Steps",
           label: "Steps come from the legacy server (publishing off)",
           status: "unknown",
-          reason:
-            "With publishing off the 4.x player reads the flow's steps from the Assist server, not the published files.",
+          reason: stepsFromServer4x(flowStepsFile(ctx.id)),
         },
       ],
     };
@@ -1460,7 +1486,7 @@ export function runFlow4x(input: Flow4xInput): GroupOutput {
   const flags = jsonOf(input.evidence, "feature-flag.json");
   const publishing = publishing4x(input.evidence);
   const sso = ssoGated(input.evidence);
-  const { findings, flow } = flowFileFindings(input, sso);
+  const { findings, flow } = flowFileFindings(input, sso, publishing);
   // The flow lookup decides every other row, so it shows in the first group the symptoms run.
   const lookupGroup =
     (["Item", "Auto-trigger", "Launch", "Steps"] as const).find((g) =>

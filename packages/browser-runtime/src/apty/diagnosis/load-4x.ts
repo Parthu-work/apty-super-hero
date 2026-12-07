@@ -30,6 +30,7 @@ import {
   text,
 } from "./pack-kit.js";
 import { type PageFacts4x, pickLocale4x } from "./page-facts-4x.js";
+import { flagsRead4x } from "./publishing-4x.js";
 import { regexOutcomeOf } from "./regex-outcomes.js";
 import { segmentJsFreezeFinding } from "./segment-js-freeze-4x.js";
 import type { GateResult, RuleId } from "./types.js";
@@ -142,25 +143,49 @@ function envOrderFinding(input: Load4xInput): Finding | undefined {
   return undefined;
 }
 
+/** P4-10 (`main.bootstrap.ts:75-86,365-376`): `flagsRead4x` says whether the player has the defaults too. */
 function flagsFinding(input: Load4xInput): Finding | undefined {
   const flags = fileOf(input.evidence, "feature-flag.json");
-  if (flags.status === "ok") return undefined;
-  // main.bootstrap.ts:75-86,365-376: a failed feature-flag.json leaves the
-  // defaults, all off but widgetSessionTracker and customTabOrder.
-  const playerFails = flags.status === "http_error" || flags.status === "empty";
-  return {
-    ruleId: "LD4-P4-10",
+  const read = flagsRead4x(flags);
+  if (read === "read") return undefined;
+  const how = flags.httpStatus
+    ? ` (HTTP ${flags.httpStatus})`
+    : flags.detail
+      ? ` (${flags.detail})`
+      : "";
+  const base = {
+    ruleId: "LD4-P4-10" as RuleId,
     condition: "P4-10",
-    group: "Load",
+    group: "Load" as const,
     label: "Feature flags: defaults apply",
-    status: playerFails ? "fail" : "unknown",
-    reason: playerFails
-      ? `feature-flag.json could not be loaded${flags.httpStatus ? ` (HTTP ${flags.httpStatus})` : ""}, so the 4.x player uses its defaults: every flag off except the session tracker and custom tab order, so publishing is off and no flow is listed.`
-      : "feature-flag.json was not read, so which flags the player uses is not known.",
     fix: "Publish the tenant's feature flags again so feature-flag.json loads, then reload.",
     evidence: [`feature-flag.json: ${flags.status}`],
     subject: "feature-flag.json",
   };
+  if (read === "defaults") {
+    return {
+      ...base,
+      status: "fail",
+      reason: `feature-flag.json could not be loaded${how}, so the 4.x player uses its defaults: every flag off except the session tracker and custom tab order, so publishing is off and no flow is listed.`,
+    };
+  }
+  const agentFailed =
+    flags.status === "failed" ||
+    flags.status === "http_error" ||
+    flags.status === "too_large_to_redact";
+  return agentFailed
+    ? {
+        ...base,
+        status: "unknown",
+        candidate: true,
+        reason: `The Agent's read of feature-flag.json failed${how}; the player's may not have. If the player's failed too, it uses its defaults: publishing off and no flow listed.`,
+      }
+    : {
+        ...base,
+        status: "unknown",
+        reason:
+          "feature-flag.json was not read, so which flags the player uses is not known.",
+      };
 }
 
 /**

@@ -186,7 +186,8 @@ export const RUN_DIAGNOSIS = "run_diagnosis";
 
 const MAX_SCAN_ROWS_IN_TRANSCRIPT = 30;
 
-const NEXT_CHECK_TEXT: Record<NextCheck, string> = {
+/** @internal */
+export const NEXT_CHECK_TEXT: Record<NextCheck, string> = {
   fixConnection:
     "Fix the connection to the Apty Client first; this is not evidence about the content.",
   fixOwnRead:
@@ -204,7 +205,7 @@ const NEXT_CHECK_TEXT: Record<NextCheck, string> = {
   caseOnPage4x:
     "Not checked here: this check has no 4.x version for this item. Ask about the item in the chat with its page open in this tab: the case's 4.x rows check it.",
   evidence4x:
-    "Not checked: the flows. With the publishing flag off, the 4.x player reads them from the Assist server, which the Agent never calls. Get the 4.x evidence below for support.",
+    "Not checked: what the Assist server has. With the publishing flag off, the 4.x player loads flow.json at start, but reloads its flows from the Assist server after a language change and asks that server for a flow's steps; the Agent never calls it. Get the 4.x evidence below for support.",
   flagsUnread4x:
     "Not checked: where this 4.x player reads the flows from. The feature flags could not be read, so whether it uses flow.json or the Assist server isn't known. Get the 4.x evidence below for support.",
   nameItem: "Name the item that is missing to check it in full.",

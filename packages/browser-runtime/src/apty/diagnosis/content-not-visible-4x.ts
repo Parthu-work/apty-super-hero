@@ -21,7 +21,12 @@ import {
   short,
   text,
 } from "./pack-kit.js";
-import { flagsUnread4x, publishing4x } from "./publishing-4x.js";
+import {
+  flagsUnread4x,
+  flowsFromServer4x,
+  publishing4x,
+  stepsFromServer4x,
+} from "./publishing-4x.js";
 import type {
   Cause,
   ClientEvidence,
@@ -39,7 +44,6 @@ import type {
 import {
   FOUR_X_CONFIDENCE,
   FOUR_X_VERIFIED_ON,
-  flagOn,
 } from "./widget-not-visible-4x.js";
 
 export const CONTENT_FILES_4X = [
@@ -177,8 +181,10 @@ const found = (
   );
 
 /**
- * C4X-01, C4X-02 and C4X-06 read flow.json and the steps files, which the
- * player uses only with publishing on; unread flags leave them open.
+ * C4X-01, C4X-02 and C4X-06 read flow.json and the steps files. With the
+ * flags unread they are open; with publishing off the player may have the
+ * flow from the Assist server after a language change, and never reads a
+ * steps file, so they are candidates (owner push 3d Q2).
  */
 function foundOrOpen(
   draft: Draft,
@@ -187,10 +193,25 @@ function foundOrOpen(
   name?: string,
   nextCheck?: NextCheck,
 ): DiagnosisResult {
-  if (publishing4x(draft.evidence) !== "unknown")
-    return found(draft, gates, cause, name, nextCheck);
+  const publishing = publishing4x(draft.evidence);
+  if (publishing === "on") return found(draft, gates, cause, name, nextCheck);
   const file = String(cause.params?.file ?? "flow.json");
-  const detail = `${flagsUnread4x(file)} ${cause.summary}`;
+  const [reason, detail, next] =
+    publishing === "unknown"
+      ? ([
+          "flagsUnread4x",
+          `${flagsUnread4x(file)} ${cause.summary}`,
+          "flagsUnread4x",
+        ] as const)
+      : ([
+          "flowsFromServer4x",
+          cause.ruleId === "C4X-06"
+            ? `${cause.summary} ${stepsFromServer4x(file)}`
+            : cause.ruleId === "C4X-01"
+              ? `flow.json is an empty list. ${flowsFromServer4x("any flow")}`
+              : `No flow named "${draft.query}" is in flow.json. ${flowsFromServer4x("it")}`,
+          "evidence4x",
+        ] as const);
   return finish(
     draft,
     [
@@ -199,7 +220,7 @@ function foundOrOpen(
         "published",
         "unknown",
         cause.ruleId,
-        "flagsUnread4x",
+        reason,
         detail,
         { file },
         cause.evidence,
@@ -209,7 +230,7 @@ function foundOrOpen(
       status: "candidates",
       headline: detail,
       causes: [],
-      nextCheck: "flagsUnread4x",
+      nextCheck: next,
     },
     name,
   );
@@ -260,20 +281,13 @@ export function diagnoseContentNotVisible4x(
   }
 
   const flowFile = fileOf(evidence, "flow.json");
-  const flags = fileOf(evidence, "feature-flag.json");
-  if (
-    flowFile.status === "not_observed" &&
-    flags.status === "ok" &&
-    !flagOn(flags.json, "publishingSystem")
-  ) {
-    // cdn-helpers.ts, feature-flag.types.ts:100-103: without publishingSystem
-    // the flows and their steps come from the Assist server, not flow.json.
+  if (flowFile.status === "not_observed" && publishing4x(evidence) === "off") {
     const server = gate(
       "data",
       "info",
       "C4X-00",
       "flowsFromServer4x",
-      "This tenant's publishing flag is off, so the 4.x player reads its flows from the Assist server, not from flow.json; the files cannot show them.",
+      `flow.json was not read. ${flowsFromServer4x("the flow")}`,
     );
     return finish(draft, [server], {
       status: "out_of_scope",
