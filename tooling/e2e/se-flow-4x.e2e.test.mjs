@@ -879,7 +879,15 @@ describe("SE flow WP15, 4.x: Block B-4 platform rows in the browser", () => {
         ),
         run.notChecked.join(" | "),
       );
-      assert.ok(!run.text.includes("://content.example.org"));
+      const urlHosts = [
+        ...run.text.matchAll(/\b[a-z][\w+.-]*:\/\/[^\s"'<>]+/gi),
+      ]
+        .filter((match) => URL.canParse(match[0]))
+        .map((match) => new URL(match[0]).hostname);
+      assert.ok(
+        !urlHosts.some((host) => host === "content.example.org"),
+        urlHosts.join(" | "),
+      );
     } finally {
       content.overrides.clear();
       content.statuses.clear();
