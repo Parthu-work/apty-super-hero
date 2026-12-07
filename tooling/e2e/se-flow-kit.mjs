@@ -671,6 +671,26 @@ export async function forgetChatsWith(panel, text) {
             tx.oncomplete = resolve;
             tx.onerror = () => reject(tx.error);
           });
+          // As the panel's own delete does: the agent's session keeps the
+          // SE's words too, and is saved before the chat.
+          const sessions = await read(indexedDB.open("apty-sessions"));
+          try {
+            const all = await read(
+              sessions.transaction("sessions").objectStore("sessions").getAll(),
+            );
+            const stx = sessions.transaction("sessions", "readwrite");
+            for (const row of all) {
+              if (JSON.stringify(row).includes(text)) {
+                stx.objectStore("sessions").delete(row.id);
+              }
+            }
+            await new Promise((resolve, reject) => {
+              stx.oncomplete = resolve;
+              stx.onerror = () => reject(stx.error);
+            });
+          } finally {
+            sessions.close();
+          }
           return ids.length;
         }
         await new Promise((resolve) => setTimeout(resolve, 100));
