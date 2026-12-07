@@ -35,6 +35,7 @@ import {
   recordWalk,
   runCase,
   startContentHost,
+  versionParity,
   walkCase,
 } from "./se-flow-kit.mjs";
 
@@ -289,6 +290,7 @@ describe("owner C15: one feature, two names, and one 4.x lacks", () => {
     const note = "In Apty 4.x this is called onboarding.";
     await run.card.getByText(note).waitFor();
     assert.ok(families(run).has("ON4"), seen(run));
+    await versionParity(run, "4.x");
     assert.ok((await copiedAnswer(run.panel)).includes(note));
     await run.panel.close();
     await run.page.close();
@@ -351,6 +353,38 @@ describe("owner C15: one feature, two names, and one 4.x lacks", () => {
     await panel.close();
     await page.close();
   });
+
+  // Push 4 parity: S-DAPTY is the widget's AI chat; player3.0 has none.
+  it("Ask Dapty: not in 4.x, no close feature claimed; no check, intake card, item read or model call", async () => {
+    const page = await opener("/crm/app.html")();
+    const panel = await openSidePanel(browser, model, page);
+    const servedBefore = content.served.length;
+    const modelBefore = model.requests.length;
+    await sendChat(panel, "Dapty is not answering my user");
+    const card = panel.getByRole("region", { name: "Ask Dapty in Apty 4.x" });
+    await card.waitFor({ timeout: 45_000 });
+    await card.getByText("Not in Apty 4.x").waitFor();
+    await card
+      .getByText(
+        "Apty 4.x has no Ask Dapty: the released 4.x player has none, so no check ran.",
+      )
+      .waitFor();
+    assert.equal(await card.getByRole("listitem").count(), 0);
+    assert.equal(await panel.getByTestId("intake-card").count(), 0);
+    assert.equal(await panel.getByTestId("case-result").count(), 0);
+    assert.doesNotMatch((await card.textContent()) ?? "", /✗|NOT VERIFIED/);
+    const read = content.served.slice(servedBefore).map((r) => r.path);
+    assert.deepEqual(
+      read.filter(
+        (path) => path.includes(`/env-${ENV}/`) || path.includes("/users/"),
+      ),
+      [],
+      JSON.stringify(read),
+    );
+    assert.equal(model.requests.length, modelBefore, "no model request");
+    await panel.close();
+    await page.close();
+  });
 });
 
 describe("owner C14: the flow walk, 4.x, Phase 3 symptoms", () => {
@@ -381,7 +415,7 @@ describe("owner C14: the flow walk, 4.x, Phase 3 symptoms", () => {
       "the onboarding task 'New starter' doesn't show",
       "Why the onboarding task “New starter” may not show or tick",
     ],
-    ["S-DAPTY", "Dapty is not answering my user", "Ask Dapty chat check"],
+    // S-DAPTY is not in 4.x (push 4 parity): "owner C15: …" above.
     ["S-LOGS", "any errors in the console?", "Errors and logs"],
     [
       "S-PAGE",
@@ -878,14 +912,6 @@ describe("Phase 3, 4.x: each symptom and its decided cause", () => {
       title: "Errors and logs",
     });
     assertRan(run, ["AC4-D-36", "SCR-11"]);
-  });
-
-  it("S-DAPTY: the Ask Dapty check runs as a case", async () => {
-    const run = await phase3Case("/crm/app.html", {
-      message: "Dapty is not answering my user",
-      title: "Ask Dapty chat check",
-    });
-    assert.ok(run.rowIds.length > 0, "the case's rows showed");
   });
 
   it("S-LOGS: errors and logs run as a case", async () => {

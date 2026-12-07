@@ -754,7 +754,12 @@ function assertNoLeak(copied, userId) {
  */
 export async function walkWidget(
   { browser, model },
-  { open, message = "the Apty widget is not appearing", fromContent = [] },
+  {
+    open,
+    version,
+    message = "the Apty widget is not appearing",
+    fromContent = [],
+  },
 ) {
   const { steps, step } = walkSteps();
   const page = await open();
@@ -782,6 +787,7 @@ export async function walkWidget(
       assert.ok(kept.length > 0, "no kept rows");
       return `${kept.length} rows kept`;
     });
+    await step("parity", () => widgetParity(panel, card, version));
     await step("askDapty", async () => {
       assert.equal(await card.getByText(/Ask Dapty/).count(), 0);
       return "n/a: no case (CASE_SYMPTOMS)";
@@ -852,6 +858,7 @@ export async function walkCase(h, spec) {
       assert.ok(run.keptRowIds.length > 0, "no kept rows");
       return `${run.keptRowIds.length} rows kept`;
     });
+    await step("parity", () => versionParity(run, spec.version));
     await step("result", async () => {
       assert.equal(await card.getByTestId("case-result").count(), 1);
       if (!spec.width) return undefined;
@@ -918,6 +925,61 @@ export async function walkCase(h, spec) {
     await run.page.close().catch(() => {});
   }
   return { steps, run };
+}
+
+function otherVersion(version) {
+  const other = version === "4.x" ? "5.x" : "4.x";
+  const family = new RegExp(
+    other === "4.x" ? "^(?:[A-Z]+4|C4X|W4X)$" : "^[A-Z]+5$",
+  );
+  return { other, isOther: (name) => family.test(name) };
+}
+
+/** The kept checklist's context row and the card's source line name the version. */
+async function versionShown(panel, card, version) {
+  const kept =
+    (await panel.getByTestId("case-checklist").last().textContent()) ?? "";
+  assert.ok(
+    kept.includes(`Apty ${version}`),
+    "no version on the kept checklist",
+  );
+  assert.equal(
+    await card.getByTestId("kb-source-line").textContent(),
+    `From a check · ${version}`,
+  );
+  return (await card.textContent()) ?? "";
+}
+
+/**
+ * Push 4 parity: a case's check rows carry the version of the pack that
+ * made them (`<version>:<ruleId>:<subject>`). On a page of one version no
+ * row may come from the other version's packs or rule families, at least
+ * one row must come from this version's, and the version is shown.
+ */
+export async function versionParity(run, version) {
+  const { other, isOther } = otherVersion(version);
+  const family = (id) => id.split(":")[1]?.split("-")[0] ?? "";
+  const wrong = run.rowIds.filter(
+    (id) => id.startsWith(`${other}:`) || isOther(family(id)),
+  );
+  assert.deepEqual(wrong, [], `${other} rows on a ${version} page`);
+  const own = run.rowIds.filter((id) => id.startsWith(`${version}:`));
+  assert.ok(own.length > 0, `no ${version} rows: ${run.rowIds.join(" ")}`);
+  await versionShown(run.panel, run.card, version);
+  return `${own.length} ${version} rows, none from ${other}; ${version} shown`;
+}
+
+/** The widget card has no case rows: no rule in its details may be the other version's. */
+async function widgetParity(panel, card, version) {
+  const { other, isOther } = otherVersion(version);
+  const text = await versionShown(panel, card, version);
+  const rules = [...text.matchAll(/Rule ([A-Z0-9]+)-[\w-]+/g)].map((m) => m[1]);
+  assert.deepEqual(
+    rules.filter(isOther),
+    [],
+    `${other} rules on a ${version} page`,
+  );
+  return `${version} shown, ${rules.length} rules, none from ${other}`;
 }
 
 /** With SE_FLOW_WALK=<file>, each walk appends one JSON line for the review table. */

@@ -203,6 +203,7 @@ const FROM_CONTENT_5X = [
 describe("owner C14: the flow walk, 5.x, S-WIDGET", () => {
   it("S-WIDGET: the widget check card through every step", async () => {
     const { steps } = await walkWidget(harness(), {
+      version: "5.x",
       open: opener("/app.html"),
       fromContent: FROM_CONTENT_5X,
     });

@@ -179,6 +179,7 @@ const caseOn = (path, options) =>
 describe("owner C14: the flow walk, 4.x, S-WIDGET", () => {
   it("S-WIDGET: the widget check card through every step", async () => {
     const { steps } = await walkWidget(harness(), {
+      version: "4.x",
       open: opener("/crm/app.html"),
       fromContent: ["Sales team", "Call centre", "FIXTURE CRM", TENANT],
     });

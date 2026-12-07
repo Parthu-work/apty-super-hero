@@ -3125,14 +3125,16 @@
     "checklists": "checklists",
     "reminders": "reminders",
     "autoTriggerFrequency": "workflow auto-trigger frequency",
-    "recurringAnnouncements": "recurring announcements"
+    "recurringAnnouncements": "recurring announcements",
+    "askDapty": "Ask Dapty"
   },
   "versionFeatureTitle": {
     "onboarding": "Onboarding",
     "checklists": "Checklists",
     "reminders": "Reminders",
     "autoTriggerFrequency": "Workflow auto-trigger frequency",
-    "recurringAnnouncements": "Recurring announcements"
+    "recurringAnnouncements": "Recurring announcements",
+    "askDapty": "Ask Dapty"
   },
   "issueMark": {
     "label": "Was this right?",

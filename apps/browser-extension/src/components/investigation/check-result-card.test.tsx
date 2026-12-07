@@ -1395,4 +1395,34 @@ describe("CheckResultCard, a feature not in this version (owner C15 step 4)", ()
     ).toBeInTheDocument();
     expect(card.textContent).not.toMatch(/✗|Cause found|Get evidence|Fix:/);
   });
+
+  it("4.x Ask Dapty: says the version has none and lists no close feature (push 4 parity)", () => {
+    render(
+      <CheckResultCard
+        tool={tool({
+          ...notInVersion,
+          subject: { kind: "workflow", matched: [] },
+          verdict: {
+            ...notInVersion.verdict,
+            headline: "Apty 4.x has no Ask Dapty.",
+          },
+          notInVersion: {
+            kind: "notInVersion",
+            version: "4.x",
+            asked: "S-DAPTY",
+            feature: "askDapty",
+            closest: [],
+          },
+        })}
+      />,
+    );
+    const card = screen.getByRole("region", { name: "Ask Dapty in Apty 4.x" });
+    expect(
+      within(card).getByText(
+        "Apty 4.x has no Ask Dapty: the released 4.x player has none, so no check ran.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(card).queryAllByRole("listitem")).toEqual([]);
+    expect(card.textContent).not.toMatch(/NOT VERIFIED|keeps coming back/);
+  });
 });

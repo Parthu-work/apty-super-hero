@@ -32,6 +32,7 @@ import {
   recordWalk,
   runCase,
   startContentHost,
+  versionParity,
   walkCase,
 } from "./se-flow-kit.mjs";
 
@@ -317,6 +318,7 @@ describe("owner C15: one feature, two names", () => {
     });
     const note = "In Apty 5.x this is called checklists.";
     await run.card.getByText(note).waitFor();
+    await versionParity(run, "5.x");
     assert.ok(
       run.rowIds.some((id) => id.split(":")[1]?.startsWith("CL5-")),
       JSON.stringify(run.rowIds),

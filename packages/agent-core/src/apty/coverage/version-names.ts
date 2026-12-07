@@ -12,7 +12,8 @@ export type VersionFeature =
   | "checklists"
   | "reminders"
   | "autoTriggerFrequency"
-  | "recurringAnnouncements";
+  | "recurringAnnouncements"
+  | "askDapty";
 
 /** The feature's own words, for transcripts and Copy for support. */
 const FEATURE_LABEL: Record<VersionFeature, string> = {
@@ -21,6 +22,7 @@ const FEATURE_LABEL: Record<VersionFeature, string> = {
   reminders: "reminders",
   autoTriggerFrequency: "workflow auto-trigger frequency",
   recurringAnnouncements: "recurring announcements",
+  askDapty: "Ask Dapty",
 };
 
 interface Renamed {
@@ -92,6 +94,17 @@ export const VERSION_NAMES: Record<
         "apty-dap:packages/libs/client/tool-items-schema/src/schemas/user-preference.schema.ts:79-87@3f3adba8 (the 5.x reminder)",
         "apty-assist:player3.0/src/components/app/rule-engine/rule-engine.effects.ts:286-300@bbb4cbc5 (checkFlowAutoTriggerFrequency: OnceADay, OnceAWeek re-show a workflow)",
         "apty-assist:player3.0/src/components/tools-ui/announcements/announcements.effects.ts:293-313@bbb4cbc5 (recurring announcements, author-scheduled)",
+      ],
+    },
+    // Push 4 parity: S-DAPTY is the widget's AI chat, which 4.x lacks.
+    "S-DAPTY": {
+      kind: "notInVersion",
+      asked: "S-DAPTY",
+      feature: "askDapty",
+      closest: [],
+      evidence: [
+        "apty-assist:player3.0/src@bbb4cbc5: no dapty, chat, assistant, genai, openai or LLM",
+        "apty-dap:packages/apps/player/src/main-content-script/widget/OpenedWidget.tsx:49@3f3adba8 (the 5.x AI chat route, features.aiAssistant)",
       ],
     },
   },

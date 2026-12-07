@@ -45,6 +45,25 @@ describe("symptomsForVersion (owner C15 step 4)", () => {
     );
   });
 
+  it("runs nothing for Ask Dapty on 4.x: the 4.x player has no AI chat, and no close feature is claimed", () => {
+    const { symptoms, notes } = symptomsForVersion(["S-DAPTY"], "4.x");
+    expect(symptoms).toEqual([]);
+    expect(notes).toEqual([
+      {
+        kind: "notInVersion",
+        version: "4.x",
+        asked: "S-DAPTY",
+        feature: "askDapty",
+        closest: [],
+      },
+    ]);
+    expect(versionNoteText(notes[0]!)).toBe("Apty 4.x has no Ask Dapty.");
+    expect(symptomsForVersion(["S-DAPTY"], "5.x")).toEqual({
+      symptoms: ["S-DAPTY"],
+      notes: [],
+    });
+  });
+
   it("keeps each version's own features, the other symptoms, and an unknown version as asked", () => {
     expect(symptomsForVersion(["S-CHECKLIST", "S-REMIND"], "5.x")).toEqual({
       symptoms: ["S-CHECKLIST", "S-REMIND"],

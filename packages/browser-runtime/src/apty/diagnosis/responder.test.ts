@@ -1842,6 +1842,43 @@ describe("a feature this version names differently, or lacks (owner C15 step 4)"
     );
   });
 
+  it("4.x: Ask Dapty is not in the version: the conversation and files are never read, and no close feature is claimed", async () => {
+    const filesOf = vi.fn(async () => evidenceFrom(capture("content-4x")));
+    const daptyOf = vi.fn();
+    const daptyFilesOf = vi.fn();
+    const intakeOf = vi.fn(intakeFor("4.x", false));
+    const respond = createDiagnosisResponder({
+      filesOf,
+      daptyOf,
+      daptyFilesOf,
+      pageUrlOf: async () => PAGE,
+      intakeOf,
+    });
+    const answer = await respond("Dapty is not answering my user", {
+      runContext: { conversationId: "parity-dapty-4x", tabId: 3 },
+    });
+    expect(answer?.toolName).toBe(RUN_DIAGNOSIS);
+    const result = await settledOf(answer);
+    expect(result.notInVersion).toEqual({
+      kind: "notInVersion",
+      version: "4.x",
+      asked: "S-DAPTY",
+      feature: "askDapty",
+      closest: [],
+    });
+    expect(result.verdict).toMatchObject({
+      status: "out_of_scope",
+      causes: [],
+    });
+    expect(result.caseRun).toBeUndefined();
+    expect(filesOf).not.toHaveBeenCalled();
+    expect(daptyOf).not.toHaveBeenCalled();
+    expect(daptyFilesOf).not.toHaveBeenCalled();
+    expect((answer as { transcript?: string }).transcript).toBe(
+      "Apty 4.x has no Ask Dapty. No check ran.",
+    );
+  });
+
   it.each([
     ["5.x", "the 'Employee onboarding' workflow doesn't start"],
     ["4.x", "the 'Employee onboarding' workflow doesn't start"],
