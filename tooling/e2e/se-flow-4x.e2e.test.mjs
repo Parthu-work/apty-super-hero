@@ -24,6 +24,7 @@ import {
   assertChecklistAfterReload,
   assertCleanCase,
   assertFollowUpAndRecheck,
+  forgetChatsWith,
   recordWalk,
   runCase,
   startContentHost,
@@ -514,20 +515,28 @@ describe("SE flow WP15, 4.x: Block A in the browser", () => {
     const run = await caseOn("/crm/app.html", {
       message: `My workflow 'Close a deal' is not visible in the widget, tenant ${TENANT} application ${APP} environment ${ENV}`,
       title: "Why “Close a deal” may not be visible",
+      keep: true,
     });
-    clean(run);
-    assert.deepEqual(
-      run.requests.filter((r) => r.path.endsWith("/app-urls.json")),
-      [],
-      "no app-urls.json when all three IDs are given",
-    );
-    assert.ok(
-      run.notChecked.includes(
-        "Page address matching, because you gave the IDs",
-      ),
-      run.notChecked.join(" | "),
-    );
-    assert.match(run.text, /hideInWidget = true/);
+    try {
+      clean(run);
+      assert.deepEqual(
+        run.requests.filter((r) => r.path.endsWith("/app-urls.json")),
+        [],
+        "no app-urls.json when all three IDs are given",
+      );
+      assert.ok(
+        run.notChecked.includes(
+          "Page address matching, because you gave the IDs",
+        ),
+        run.notChecked.join(" | "),
+      );
+      assert.match(run.text, /hideInWidget = true/);
+    } finally {
+      // The SE typed the tenant; a later "not stored" check is for content read.
+      await forgetChatsWith(run.panel, TENANT);
+      await run.panel.close();
+      await run.page.close();
+    }
   });
 });
 

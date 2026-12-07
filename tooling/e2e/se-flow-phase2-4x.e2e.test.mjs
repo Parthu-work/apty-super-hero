@@ -23,6 +23,7 @@ import {
   assertBareHowTo,
   assertCleanCase,
   assertFollowUpAndRecheck,
+  forgetChatsWith,
   recordWalk,
   runCase,
   startContentHost,
@@ -311,18 +312,26 @@ describe("Phase 2, 4.x: context", () => {
     const run = await caseOn("/crm/app.html", {
       message: `My tooltip 'Account owner help' isn't showing, tenant ${TENANT} application ${APP} environment ${ENV}`,
       title: "Why “Account owner help” may not be visible",
+      keep: true,
     });
-    clean(run);
-    assert.deepEqual(
-      run.requests.filter((r) => r.path.endsWith("/app-urls.json")),
-      [],
-    );
-    assert.ok(
-      run.notChecked.includes(
-        "Page address matching, because you gave the IDs",
-      ),
-      run.notChecked.join(" | "),
-    );
+    try {
+      clean(run);
+      assert.deepEqual(
+        run.requests.filter((r) => r.path.endsWith("/app-urls.json")),
+        [],
+      );
+      assert.ok(
+        run.notChecked.includes(
+          "Page address matching, because you gave the IDs",
+        ),
+        run.notChecked.join(" | "),
+      );
+    } finally {
+      // The SE typed the tenant; a later "not stored" check is for content read.
+      await forgetChatsWith(run.panel, TENANT);
+      await run.panel.close();
+      await run.page.close();
+    }
   });
 
   it("IDs found on the page: app-urls.json is read once", async () => {

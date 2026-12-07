@@ -28,6 +28,7 @@ import {
   assertFollowUpAndRecheck,
   assertUserFileAndSession,
   copiedAnswer,
+  forgetChatsWith,
   keptRowRules,
   recordWalk,
   runCase,
@@ -241,7 +242,7 @@ const opener = (path) => async () => {
  * One Phase 3 case: the Phase 1 checks, then the owner's Phase 3 checks.
  * Returns the run and how many times the user's file was read.
  */
-async function phase3Case(path, options) {
+async function phase3Case(path, { keepOpen = false, ...options }) {
   const run = await runCase(harness(), {
     open: opener(path),
     userId: USER,
@@ -258,6 +259,7 @@ async function phase3Case(path, options) {
   const userReads = await assertUserFileAndSession(harness(), run, {
     userPath,
     markers: [LATER_MARKER],
+    keepOpen,
   });
   content.overrides.clear();
   return { ...run, userReads };
@@ -807,17 +809,25 @@ describe("Phase 3, 5.x: the union, A-10, the IDs, a how-to and Re-check", () => 
     const run = await phase3Case("/app.html", {
       message: `the announcement 'Quarter close reminder' isn't showing, tenant ${TENANT} application ${APP} environment ${ENV}`,
       title: ANNOUNCE_TITLE,
+      keepOpen: true,
     });
-    assert.ok(
-      !run.requests.some((r) => r.path.endsWith("/app-urls.json")),
-      "no app-urls.json with the IDs given",
-    );
-    assert.ok(
-      run.notChecked.includes(
-        "Page address matching, because you gave the IDs",
-      ),
-      run.notChecked.join(" | "),
-    );
+    try {
+      assert.ok(
+        !run.requests.some((r) => r.path.endsWith("/app-urls.json")),
+        "no app-urls.json with the IDs given",
+      );
+      assert.ok(
+        run.notChecked.includes(
+          "Page address matching, because you gave the IDs",
+        ),
+        run.notChecked.join(" | "),
+      );
+    } finally {
+      // The SE typed the tenant; a later "not stored" check is for content read.
+      await forgetChatsWith(run.panel, TENANT);
+      await run.panel.close();
+      await run.page.close();
+    }
   });
 
   it("IDs found on the page: app-urls.json is read once", async () => {
