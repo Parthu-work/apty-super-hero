@@ -23,6 +23,7 @@ import {
 } from "./item-gates-4x.js";
 import { fileOf, isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
 import { pickLocale4x } from "./page-facts-4x.js";
+import { openUnlessFlagsRead, publishing4x } from "./publishing-4x.js";
 import { droppedItemCause, keptRows } from "./schema-causes.js";
 import type { LoadedFile, RuleId } from "./types.js";
 import { flagOn } from "./widget-not-visible-4x.js";
@@ -404,11 +405,12 @@ export function runKc4x(input: Kc4xInput): GroupOutput {
     name: namesOf(item)[0] ?? String(item.id),
     subject: String(item.id),
   };
+  const publishing = publishing4x(input.evidence);
   const ctx: Ctx = {
     input,
     g,
     flags,
-    publishing: flagOn(flags, "publishingSystem"),
+    publishing: publishing !== "off",
     locale: pickLocale4x(
       jsonOf(input.evidence, "langs.json"),
       jsonOf(input.evidence, "app-data.json"),
@@ -418,7 +420,7 @@ export function runKc4x(input: Kc4xInput): GroupOutput {
   const out: Finding[] = [];
   if (link) out.push(linkFinding(g));
   if (kc || list) {
-    out.push(localeFinding(ctx));
+    out.push(...openUnlessFlagsRead([localeFinding(ctx)], publishing, FILE));
     const schedule = scheduleRow(g, "K4-01", input.now);
     if (schedule) out.push(schedule);
     out.push(
@@ -431,7 +433,11 @@ export function runKc4x(input: Kc4xInput): GroupOutput {
       ),
       ...listFindings(ctx),
       ...sectionFindings(ctx),
-      ...searchFindings(ctx),
+      ...searchFindings(ctx).map((f, i) =>
+        i === 0
+          ? f
+          : (openUnlessFlagsRead([f], publishing, FILE)[0] as Finding),
+      ),
     );
   }
   if (kc) {

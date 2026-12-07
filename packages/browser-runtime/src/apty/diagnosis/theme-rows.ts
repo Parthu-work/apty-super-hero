@@ -12,9 +12,9 @@ import {
   type GroupInputBase,
   type GroupOutput,
 } from "./check-group.js";
-import { fileOf, jsonOf } from "./pack-kit.js";
+import { fileOf } from "./pack-kit.js";
+import { flagsUnread4x, publishing4x } from "./publishing-4x.js";
 import type { RuleId } from "./types.js";
-import { flagOn } from "./widget-not-visible-4x.js";
 
 const THEME_SYMPTOMS: ReadonlySet<SymptomId> = new Set(["S-PAGE", "S-WIDGET"]);
 
@@ -69,15 +69,21 @@ function customCssFindings(input: GroupInputBase): Finding[] {
 
 /** D-40: themes come from themes.json with publishing on, else the API (`themes-v2.effects.ts:94-100`). */
 function themeSourceFinding(input: GroupInputBase): Finding {
-  const publishing = flagOn(
-    jsonOf(input.evidence, "feature-flag.json"),
-    "publishingSystem",
-  );
+  const publishing = publishing4x(input.evidence);
+  if (publishing === "unknown") {
+    return {
+      ...row("TH4-D-40", "D-40", "themes"),
+      label: "Where the themes come from: not known",
+      status: "unknown",
+      reason: flagsUnread4x("themes.json"),
+    };
+  }
   return {
     ...row("TH4-D-40", "D-40", "themes"),
-    label: publishing
-      ? "Themes come from the published themes.json"
-      : "Themes come from Apty's API (publishing is off)",
+    label:
+      publishing === "on"
+        ? "Themes come from the published themes.json"
+        : "Themes come from Apty's API (publishing is off)",
     status: "info",
   };
 }

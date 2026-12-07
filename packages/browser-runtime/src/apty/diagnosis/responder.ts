@@ -205,6 +205,8 @@ const NEXT_CHECK_TEXT: Record<NextCheck, string> = {
     "Not checked here: this check has no 4.x version for this item. Ask about the item in the chat with its page open in this tab: the case's 4.x rows check it.",
   evidence4x:
     "Not checked: the flows. With the publishing flag off, the 4.x player reads them from the Assist server, which the Agent never calls. Get the 4.x evidence below for support.",
+  flagsUnread4x:
+    "Not checked: where this 4.x player reads the flows from. The feature flags could not be read, so whether it uses flow.json or the Assist server isn't known. Get the 4.x evidence below for support.",
   nameItem: "Name the item that is missing to check it in full.",
   whichOne: "Give the full name or the sourceId of the one that is missing.",
   testAsMember:

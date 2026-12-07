@@ -38,6 +38,7 @@ import {
   permalinkOf,
   resumedRun,
 } from "./page-facts-4x.js";
+import { openUnlessFlagsRead, publishing4x } from "./publishing-4x.js";
 import { inputsSentence, ruleInputs4x } from "./rule-inputs-4x.js";
 import { smartCanvasFindings } from "./smart-canvas-4x.js";
 import type { LoadedFile, RuleId } from "./types.js";
@@ -1457,7 +1458,7 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
 export function runFlow4x(input: Flow4xInput): GroupOutput {
   const wanted = new Set(groupsForVersion(input.symptoms, V));
   const flags = jsonOf(input.evidence, "feature-flag.json");
-  const flagsRead = fileOf(input.evidence, "feature-flag.json").status === "ok";
+  const publishing = publishing4x(input.evidence);
   const sso = ssoGated(input.evidence);
   const { findings, flow } = flowFileFindings(input, sso);
   // The flow lookup decides every other row, so it shows in the first group the symptoms run.
@@ -1465,7 +1466,12 @@ export function runFlow4x(input: Flow4xInput): GroupOutput {
     (["Item", "Auto-trigger", "Launch", "Steps"] as const).find((g) =>
       wanted.has(g),
     ) ?? "Item";
-  const all: Finding[] = findings.map((f) => ({ ...f, group: lookupGroup }));
+  const all: Finding[] = findings.flatMap((f) =>
+    (f.status === "fail"
+      ? openUnlessFlagsRead([f], publishing, "flow.json")
+      : [f]
+    ).map((g) => ({ ...g, group: lookupGroup })),
+  );
   if (flow) {
     const locale = locale4x({ ...input, page: input.page });
     const ctx: Ctx = {
@@ -1475,7 +1481,7 @@ export function runFlow4x(input: Flow4xInput): GroupOutput {
       name: flowNames(flow)[0] ?? String(flow.id),
       ...(locale ? { locale: locale.id } : {}),
       flags,
-      publishing: !flagsRead || flagOn(flags, "publishingSystem"),
+      publishing: publishing !== "off",
       sso,
     };
     const listing = input.symptoms.includes("S-LIST");
@@ -1484,7 +1490,13 @@ export function runFlow4x(input: Flow4xInput): GroupOutput {
     const auto = input.symptoms.includes("S-AUTO");
     if (listing) {
       if (ctx.publishing)
-        all.push(nameFinding(ctx, "Item", "FL4-F4-03", "F4-03"));
+        all.push(
+          ...openUnlessFlagsRead(
+            [nameFinding(ctx, "Item", "FL4-F4-03", "F4-03")],
+            publishing,
+            "flow.json",
+          ),
+        );
       const schedule = scheduleFinding(ctx);
       if (schedule) all.push(schedule);
       all.push(hideFinding(ctx), tagsFinding(ctx));
@@ -1494,11 +1506,19 @@ export function runFlow4x(input: Flow4xInput): GroupOutput {
     if (listing || launching) all.push(audienceFinding(ctx));
     const stepsRead =
       launching || stepping || auto ? stepsFileFindings(ctx) : { findings: [] };
-    if (launching || stepping) all.push(...stepsRead.findings);
+    const fromSteps = (rows: Finding[]) =>
+      openUnlessFlagsRead(rows, publishing, flowStepsFile(ctx.id));
+    if (launching || stepping) all.push(...fromSteps(stepsRead.findings));
     if (launching) all.push(...launchFindings(ctx));
-    if (auto) all.push(...autoTriggerFindings(ctx, stepsRead.steps));
+    if (auto) {
+      all.push(
+        ...autoTriggerFindings(ctx, stepsRead.steps).flatMap((f) =>
+          f.ruleId === "FL4-F4-76" ? fromSteps([f]) : [f],
+        ),
+      );
+    }
     if ((launching || stepping) && stepsRead.steps) {
-      all.push(...stepFindings(ctx, stepsRead.steps));
+      all.push(...fromSteps(stepFindings(ctx, stepsRead.steps)));
     }
   }
   const groups = new Set<CheckGroup>([...wanted, "Element"]);

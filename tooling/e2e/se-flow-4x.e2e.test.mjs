@@ -1119,3 +1119,62 @@ describe("SE flow WP15, 4.x: Block B-4 flow, list and step rows in the browser",
     }
   });
 });
+
+describe("owner push 3d: an unread feature-flag.json is no evidence of publishingSystem", () => {
+  const message =
+    "My workflow 'Approve an invoice' is not visible in the widget";
+  const title = "Why “Approve an invoice” may not be visible";
+  const UNREAD =
+    "The feature flags could not be read, so whether the player uses flow.json or the Assist server isn't known.";
+  const notInFlowJson = (run, mark) =>
+    run.rowsSeen.find((row) =>
+      row.startsWith(`${mark}: Item "Approve an invoice" is not in flow.json`),
+    );
+
+  it("with the flags read, a flow not in flow.json is an issue", async () => {
+    const run = await caseOn("/crm/app.html", { message, title });
+    assert.ok(notInFlowJson(run, "Issue"), run.rowsSeen.join(" | "));
+    assert.ok(!run.text.includes(UNREAD));
+  });
+
+  for (const [failure, serve] of [
+    [
+      "HTTP 500",
+      () => content.statuses.set(`${tenant}/feature-flag.json`, 500),
+    ],
+    [
+      "a body that is not JSON",
+      () => content.overrides.set(`${tenant}/feature-flag.json`, "{"),
+    ],
+  ]) {
+    it(`feature-flag.json answers ${failure}: the same flow is a candidate, and nothing says publishing is off for it`, async () => {
+      serve();
+      try {
+        const run = await caseOn("/crm/app.html", { message, title });
+        const row = notInFlowJson(run, "Not decided");
+        assert.ok(row?.includes(UNREAD), run.rowsSeen.join(" | "));
+        assert.ok(onlyCandidate(run, "FL4-F4-01"), run.issues.join(" "));
+        assert.match(
+          run.text,
+          /Not checked: where this 4\.x player reads the flows from\. The feature flags could not be read/,
+        );
+        assert.doesNotMatch(
+          run.text,
+          /Assist server \(the publishing flag is off\)/,
+        );
+        assert.match(run.text, /Get the evidence/);
+        assert.ok(
+          run.requests.some((r) => r.path === `${tenant}/feature-flag.json`),
+        );
+        assert.deepEqual(
+          run.requests.filter((r) => r.method !== "GET"),
+          [],
+          "the Agent only reads",
+        );
+      } finally {
+        content.statuses.clear();
+        content.overrides.clear();
+      }
+    });
+  }
+});

@@ -34,9 +34,9 @@ import {
 } from "./item-gates-4x.js";
 import { locale4x } from "./load-4x.js";
 import { fileOf, isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
+import { openUnlessFlagsRead, publishing4x } from "./publishing-4x.js";
 import { keptRows } from "./schema-causes.js";
 import type { RuleId } from "./types.js";
-import { flagOn } from "./widget-not-visible-4x.js";
 
 const V: AptyVersion = "4.x";
 /** `ValidatorType` (`shared/types/badge.types.ts`). */
@@ -227,9 +227,10 @@ function messageRow(
   input: Tool4xInput,
   validators: Rec[],
 ): Finding | undefined {
-  const flags = fileOf(input.evidence, "feature-flag.json");
-  if (flags.status !== "ok" || !flagOn(flags.json, "publishingSystem"))
-    return undefined;
+  const publishing = publishing4x(input.evidence);
+  if (publishing === "off") return undefined;
+  const open = (finding: Finding) =>
+    openUnlessFlagsRead([finding], publishing, "validation.json")[0];
   const locale = locale4x(input)?.id;
   const base = { ...at(g, "V4-06"), group: "Item" as const };
   const silent = validators.filter((v) => {
@@ -241,20 +242,20 @@ function messageRow(
     );
   });
   if (silent.length === 0) {
-    return {
+    return open({
       ...base,
       label: "Each validator has a message to show",
       status: "pass",
-    };
+    });
   }
-  return {
+  return open({
     ...base,
     label: "Each validator has a message to show",
     status: locale ? "fail" : "unknown",
     ...(locale ? {} : { candidate: true }),
     reason: `${silent.length} validator(s) have no message ${locale ? `for locale ${locale}` : "in the page's language (not read)"} nor in the default language, so a failed check shows no text.`,
     fix: "In 4.x Studio, give each validator a message in the default language, publish and reload.",
-  };
+  });
 }
 
 /**

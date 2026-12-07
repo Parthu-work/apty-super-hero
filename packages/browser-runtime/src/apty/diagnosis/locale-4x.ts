@@ -15,6 +15,11 @@ import {
 import type { Tool4xInput } from "./item-gates-4x.js";
 import { jsonOf, type Rec, records, text } from "./pack-kit.js";
 import { pickLocale4x } from "./page-facts-4x.js";
+import {
+  flagsUnread4x,
+  type Publishing4x,
+  publishing4x,
+} from "./publishing-4x.js";
 import type { RuleId } from "./types.js";
 import { flagOn } from "./widget-not-visible-4x.js";
 
@@ -76,21 +81,35 @@ function switchFindings(input: Locale4xInput): Finding[] {
           }
         : {}),
     },
-    ...(flagOn(flags, "publishingSystem")
-      ? []
-      : [
-          {
-            ruleId: "LO4-D-28" as RuleId,
-            condition: "D-28",
-            group: "Platform" as const,
-            subject: "legacy-api",
-            label:
-              "After a language change, content comes from Apty's legacy API",
-            status: "info" as const,
-            reason:
-              "Publishing is off: when the user changes the language, the 4.x player reloads knowledge content, onboarding tasks and keywords from Apty's legacy API instead of the published files, so the file checks here describe the page only until then.",
-          },
-        ]),
+    ...legacyFindings(publishing4x(input.evidence)),
+  ];
+}
+
+function legacyFindings(publishing: Publishing4x): Finding[] {
+  if (publishing === "on") return [];
+  const base = {
+    ruleId: "LO4-D-28" as RuleId,
+    condition: "D-28",
+    group: "Platform" as const,
+    subject: "legacy-api",
+  };
+  return [
+    publishing === "off"
+      ? {
+          ...base,
+          label:
+            "After a language change, content comes from Apty's legacy API",
+          status: "info",
+          reason:
+            "Publishing is off: when the user changes the language, the 4.x player reloads knowledge content, onboarding tasks and keywords from Apty's legacy API instead of the published files, so the file checks here describe the page only until then.",
+        }
+      : {
+          ...base,
+          label:
+            "After a language change, content may come from Apty's legacy API",
+          status: "unknown",
+          reason: `${flagsUnread4x("the published files")} With publishing off, a language change reloads knowledge content, onboarding tasks and keywords from Apty's legacy API.`,
+        },
   ];
 }
 

@@ -8,10 +8,10 @@ import { type CheckGroup, rules } from "@apty/agent-core";
 import type { Finding, GroupInputBase } from "./check-group.js";
 import { flowNames, resolveFlows } from "./content-not-visible-4x.js";
 import { frameVerdict } from "./frames-4x.js";
-import { fileOf, jsonOf, type Rec, records, text } from "./pack-kit.js";
+import { fileOf, type Rec, records, text } from "./pack-kit.js";
 import type { ElementOnPage, PageFacts4x } from "./page-facts-4x.js";
+import { flagsUnread4x, publishing4x } from "./publishing-4x.js";
 import type { ClientEvidence, RuleId } from "./types.js";
-import { flagOn } from "./widget-not-visible-4x.js";
 
 const DAY = 86_400_000;
 
@@ -480,17 +480,17 @@ export function notPublishedRows4x(
     label: `“${wanted}” is in ${g.file}`,
     evidence: [`${g.file}: ${items.length} row(s), none named “${wanted}”`],
   };
-  const flags = fileOf(evidence, "feature-flag.json");
-  const publishing =
-    flags.status === "ok" &&
-    flagOn(jsonOf(evidence, "feature-flag.json"), "publishingSystem");
-  if (SERVER_TOO.has(g.family) && !publishing) {
+  const publishing = publishing4x(evidence);
+  if (SERVER_TOO.has(g.family) && publishing !== "on") {
     return [
       {
         ...base,
         status: "unknown",
         candidate: true,
-        reason: `No ${g.noun} named “${wanted}” is in ${g.file}, but this tenant's publishing flag is ${flags.status === "ok" ? "off" : "not read"}, so the 4.x player can load its ${g.noun}s from the Assist server instead. Whether it is published there is NOT VERIFIED.`,
+        reason:
+          publishing === "off"
+            ? `No ${g.noun} named “${wanted}” is in ${g.file}, but this tenant's publishing flag is off, so the 4.x player can load its ${g.noun}s from the Assist server instead. Whether it is published there is NOT VERIFIED.`
+            : `${flagsUnread4x(g.file)} No ${g.noun} named “${wanted}” is in ${g.file}; whether it is published on the Assist server is NOT VERIFIED.`,
       },
     ];
   }

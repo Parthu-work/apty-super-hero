@@ -21,6 +21,7 @@ import {
   short,
   text,
 } from "./pack-kit.js";
+import { flagsUnread4x, publishing4x } from "./publishing-4x.js";
 import type {
   Cause,
   ClientEvidence,
@@ -175,6 +176,45 @@ const found = (
     name,
   );
 
+/**
+ * C4X-01, C4X-02 and C4X-06 read flow.json and the steps files, which the
+ * player uses only with publishing on; unread flags leave them open.
+ */
+function foundOrOpen(
+  draft: Draft,
+  gates: GateResult[],
+  cause: Cause,
+  name?: string,
+  nextCheck?: NextCheck,
+): DiagnosisResult {
+  if (publishing4x(draft.evidence) !== "unknown")
+    return found(draft, gates, cause, name, nextCheck);
+  const file = String(cause.params?.file ?? "flow.json");
+  const detail = `${flagsUnread4x(file)} ${cause.summary}`;
+  return finish(
+    draft,
+    [
+      ...gates,
+      gate(
+        "published",
+        "unknown",
+        cause.ruleId,
+        "flagsUnread4x",
+        detail,
+        { file },
+        cause.evidence,
+      ),
+    ],
+    {
+      status: "candidates",
+      headline: detail,
+      causes: [],
+      nextCheck: "flagsUnread4x",
+    },
+    name,
+  );
+}
+
 const REASON: Partial<Record<RuleId, GateReason>> = {
   "C4X-01": "emptyList",
   "C4X-02": "notPublished",
@@ -243,7 +283,7 @@ export function diagnoseContentNotVisible4x(
     });
   }
   if (flowFile.status === "empty") {
-    return found(
+    return foundOrOpen(
       draft,
       [],
       causeOf(
@@ -296,7 +336,7 @@ export function diagnoseContentNotVisible4x(
   }
   const matches = resolveFlows(flows, draft.query);
   if (matches.length === 0) {
-    return found(
+    return foundOrOpen(
       draft,
       gates,
       causeOf(
@@ -381,7 +421,7 @@ export function diagnoseContentNotVisible4x(
     // plays nothing, and anything else fails to load (loadStepsFailed).
     const steps = stepsFile.json;
     if (!Array.isArray(steps)) {
-      return found(
+      return foundOrOpen(
         draft,
         gates,
         causeOf(
@@ -395,7 +435,7 @@ export function diagnoseContentNotVisible4x(
       );
     }
     if (steps.length === 0) {
-      return found(
+      return foundOrOpen(
         draft,
         gates,
         causeOf(

@@ -127,6 +127,7 @@ describe("where the check card offers Get the evidence (KB-RAG K27, E8)", () => 
   // Owner 3b-Q2: where a 4.x check does not run, the card offers the 4.x evidence.
   it.each([
     ["evidence4x", true],
+    ["flagsUnread4x", true],
     ["caseOnPage4x", false],
   ] as const)("4.x next check %s: offered %s", async (nextCheck, offered) => {
     const base = diagnoseWidgetNotVisible(unreachable, PAGE);

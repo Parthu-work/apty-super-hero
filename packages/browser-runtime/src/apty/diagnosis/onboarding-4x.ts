@@ -24,9 +24,9 @@ import {
 } from "./item-gates-4x.js";
 import { fileOf, isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
 import { pickLocale4x } from "./page-facts-4x.js";
+import { openUnlessFlagsRead, publishing4x } from "./publishing-4x.js";
 import { droppedItemCause, keptRows } from "./schema-causes.js";
 import type { LoadedFile, RuleId } from "./types.js";
-import { flagOn } from "./widget-not-visible-4x.js";
 
 const V: AptyVersion = "4.x";
 const FILE = "onboarding.json";
@@ -437,13 +437,13 @@ export function runOnboarding4x(input: Onboarding4xInput): GroupOutput {
           ),
         );
   }
-  const flags = jsonOf(input.evidence, "feature-flag.json");
+  const publishing = publishing4x(input.evidence);
   const ctx: Ctx = {
     input,
     task,
     name: namesOf(task)[0] ?? String(task.id),
     subject: String(task.id),
-    publishing: flagOn(flags, "publishingSystem"),
+    publishing: publishing !== "off",
     locale: pickLocale4x(
       jsonOf(input.evidence, "langs.json"),
       jsonOf(input.evidence, "app-data.json"),
@@ -461,9 +461,9 @@ export function runOnboarding4x(input: Onboarding4xInput): GroupOutput {
   const own = Array.isArray(task.segments) ? task.segments.map(String) : [];
   const { findings, kept } = deploymentFindings(ctx);
   return collect(V, [
-    nameFinding(ctx),
+    ...openUnlessFlagsRead([nameFinding(ctx)], publishing, FILE),
     ...findings,
-    ...itemsFindings(ctx, kept),
+    ...openUnlessFlagsRead(itemsFindings(ctx, kept), publishing, FILE),
     // O4-04: the task's own `segments[]` decide (`onboarding.selector.ts:87-100`).
     audienceRow(
       g,

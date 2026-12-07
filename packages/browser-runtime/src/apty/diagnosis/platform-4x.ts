@@ -76,6 +76,7 @@ import { flowNames, resolveFlows } from "./content-not-visible-4x.js";
 import { textOrder } from "./load-4x.js";
 import { isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
 import { type PageFacts4x, pickLocale4x } from "./page-facts-4x.js";
+import { openUnlessFlagsRead, publishing4x } from "./publishing-4x.js";
 import { regexOutcomeOf, snippetPattern } from "./regex-outcomes.js";
 import type { RuleId } from "./types.js";
 import { flagOn } from "./widget-not-visible-4x.js";
@@ -513,9 +514,10 @@ function searchRows(input: Platform4xInput): Finding[] {
   ];
   const flow = namedFlow(input);
   const ids = Array.isArray(flow?.keywords) ? flow.keywords.map(String) : [];
-  if (!flow || ids.length === 0 || !flagOn(flags(input), "publishingSystem")) {
-    return out;
-  }
+  const publishing = publishing4x(input.evidence);
+  if (!flow || ids.length === 0 || publishing === "off") return out;
+  const open = (finding: Finding): Finding[] =>
+    openUnlessFlagsRead([finding], publishing, "flow.json");
   const locale = pickLocale4x(
     jsonOf(input.evidence, "langs.json"),
     jsonOf(input.evidence, "app-data.json"),
@@ -540,23 +542,25 @@ function searchRows(input: Platform4xInput): Finding[] {
     return !text(names[locale]);
   });
   out.push(
-    unnamed.length === 0
-      ? {
-          ...row("FL4-D-31", "D-31", "Item", `keywords:${String(flow.id)}`),
-          label: `"${name}"'s keywords all have a name in this language`,
-          status: "pass",
-        }
-      : {
-          ...row("FL4-D-31", "D-31", "Item", `keywords:${String(flow.id)}`),
-          label: `${unnamed.length} of "${name}"'s ${ids.length} keywords have no name in this language`,
-          status: "unknown",
-          candidate: true,
-          reason: `With publishing on, the 4.x player keeps a keyword only with a name for locale ${locale}, so searching for one of these words does not find "${name}".`,
-          fix: "In 4.x Studio, translate the keywords, publish and reload.",
-          evidence: unnamed
-            .slice(0, 5)
-            .map((id) => `keywords.json: keyword ${id}`),
-        },
+    ...open(
+      unnamed.length === 0
+        ? {
+            ...row("FL4-D-31", "D-31", "Item", `keywords:${String(flow.id)}`),
+            label: `"${name}"'s keywords all have a name in this language`,
+            status: "pass",
+          }
+        : {
+            ...row("FL4-D-31", "D-31", "Item", `keywords:${String(flow.id)}`),
+            label: `${unnamed.length} of "${name}"'s ${ids.length} keywords have no name in this language`,
+            status: "unknown",
+            candidate: true,
+            reason: `With publishing on, the 4.x player keeps a keyword only with a name for locale ${locale}, so searching for one of these words does not find "${name}".`,
+            fix: "In 4.x Studio, translate the keywords, publish and reload.",
+            evidence: unnamed
+              .slice(0, 5)
+              .map((id) => `keywords.json: keyword ${id}`),
+          },
+    ),
   );
   return out;
 }
