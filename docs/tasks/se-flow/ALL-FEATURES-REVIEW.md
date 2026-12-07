@@ -2560,48 +2560,50 @@ The walk describes are in `se-flow-5x`, `se-flow-4x`, `se-flow-phase2-5x`, `se-f
 
 **What the cells mean.** "Ask Dapty gave up": the E2E ai-service always gives up, so Ask AI anyway is offered whenever the checks found nothing. "IDs asked": the intake card showed.
 
-| Symptom | Ver | Message | Intake | Checklist (rows kept) | Result | Ask Dapty | Copy (status) | Ask AI anyway | Re-check | Reopen |
-|---|---|---|---|---|---|---|---|---|---|---|
-| S-WIDGET | 5.x | ✓ | ✓ none | ✓ 1 | ✓ | ✓ n/a (no case) | ✓ card | ✓ not offered | ✓ asked again | ✓ |
-| S-WIDGET | 4.x | ✓ | ✓ none | ✓ 1 | ✓ | ✓ n/a (no case) | ✓ card | ✓ not offered | ✓ asked again | ✓ |
-| S-LIST | 5.x | ✓ | ✓ none | ✓ 36 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-LIST | 4.x | ✓ | ✓ none | ✓ 42 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-AUTO | 5.x | ✓ | ✓ IDs asked | ✓ 37 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-AUTO | 4.x | ✓ | ✓ IDs asked | ✓ 32 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-LAUNCH | 5.x | ✓ | ✓ none | ✓ 44 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-LAUNCH | 4.x | ✓ | ✓ none | ✓ 46 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-STEP | 5.x | ✓ | ✓ none | ✓ 26 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-STEP | 4.x | ✓ | ✓ none | ✓ 36 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-TOOLTIP | 5.x | ✓ | ✓ none | ✓ 28 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-TOOLTIP | 4.x | ✓ | ✓ none | ✓ 31 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-LAUNCHER | 5.x | ✓ | ✓ none | ✓ 31 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-LAUNCHER | 4.x | ✓ | ✓ none | ✓ 35 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-VALIDATION | 5.x | ✓ | ✓ none | ✓ 33 | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
-| S-VALIDATION | 4.x | ✓ | ✓ none | ✓ 35 | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
-| S-ANNOUNCE | 5.x | ✓ | ✓ IDs asked | ✓ 30 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-ANNOUNCE | 4.x | ✓ | ✓ IDs asked | ✓ 38 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-CHECKLIST | 5.x | ✓ | ✓ IDs asked | ✓ 32 | ✓ | ✓ gave up | ✓ clear | ✓ answered | ✓ | ✓ |
-| S-CHECKLIST | 4.x | ✓ | ✓ IDs asked | ✓ 27 | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
-| S-KC | 5.x | ✓ | ✓ none | ✓ 33 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-KC | 4.x | ✓ | ✓ none | ✓ 39 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-LOCALE | 5.x | ✓ | ✓ none | ✓ 33 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-LOCALE | 4.x | ✓ | ✓ none | ✓ 30 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-ONBOARD | 5.x | ✓ | ✓ IDs asked | ✓ 22 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-ONBOARD | 4.x | ✓ | ✓ IDs asked | ✓ 34 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-DAPTY | 5.x | ✓ | ✓ none | ✓ 11 | ✓ | ✓ gave up | ✓ no_data | ✓ answered | ✓ | ✓ |
-| S-DAPTY | 4.x | ✓ | ✓ none | ✓ 18 | ✓ | ✓ gave up | ✓ clear | ✓ answered | ✓ | ✓ |
-| S-LOGS | 5.x | ✓ | ✓ none | ✓ 11 | ✓ | ✓ gave up | ✓ no_data | ✓ answered | ✓ | ✓ |
-| S-LOGS | 4.x | ✓ | ✓ none | ✓ 21 | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
-| S-PAGE | 5.x | ✓ | ✓ none | ✓ 15 | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
-| S-PAGE | 4.x | ✓ | ✓ none | ✓ 15 | ✓ | ✓ gave up | ✓ clear | ✓ answered | ✓ | ✓ |
-| S-SCRIPT | 5.x | ✓ | ✓ none | ✓ 11 | ✓ | ✓ gave up | ✓ no_data | ✓ answered | ✓ | ✓ |
-| S-SCRIPT | 4.x | ✓ | ✓ none | ✓ 22 | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
-| S-SAVE | 5.x | ✓ | ✓ IDs asked | ✓ 30 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-SAVE | 4.x | ✓ | ✓ IDs asked | ✓ 27 | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
-| S-REMIND | 5.x | ✓ | ✓ IDs asked | ✓ 30 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-REMIND | 4.x | ✓ | ✓ IDs asked | ✓ 27 | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
-| S-LINK | 5.x | ✓ | ✓ none | ✓ 29 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
-| S-LINK | 4.x | ✓ | ✓ none | ✓ 33 | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+**Push 4 (2026-12-07): regenerated** from `SE_FLOW_WALK` on the push-4 build, with the parity step (`versionParity`, `widgetParity`: no other version's rows, rule families or rules; the version on the kept checklist and the source line). 4.x S-DAPTY and S-REMIND answer `notInVersion` (no case to walk); 5.x S-ONBOARD now runs the checklist checks (as S-CHECKLIST) and 4.x S-SAVE the UH4 rows.
+
+| Symptom | Ver | Message | Intake | Checklist (rows kept) | Parity | Result | Ask Dapty | Copy (status) | Ask AI anyway | Re-check | Reopen |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| S-WIDGET | 5.x | ✓ | ✓ none | ✓ 1 | ✓ 1 rule, version shown | ✓ | ✓ n/a (no case) | ✓ card | ✓ not offered | ✓ asked again | ✓ |
+| S-WIDGET | 4.x | ✓ | ✓ none | ✓ 1 | ✓ 0 rules, version shown | ✓ | ✓ n/a (no case) | ✓ card | ✓ not offered | ✓ asked again | ✓ |
+| S-LIST | 5.x | ✓ | ✓ none | ✓ 36 | ✓ 22 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-LIST | 4.x | ✓ | ✓ none | ✓ 42 | ✓ 21 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-AUTO | 5.x | ✓ | ✓ IDs asked | ✓ 37 | ✓ 23 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-AUTO | 4.x | ✓ | ✓ IDs asked | ✓ 32 | ✓ 14 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-LAUNCH | 5.x | ✓ | ✓ none | ✓ 44 | ✓ 29 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-LAUNCH | 4.x | ✓ | ✓ none | ✓ 46 | ✓ 26 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-STEP | 5.x | ✓ | ✓ none | ✓ 26 | ✓ 17 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-STEP | 4.x | ✓ | ✓ none | ✓ 36 | ✓ 20 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-TOOLTIP | 5.x | ✓ | ✓ none | ✓ 28 | ✓ 16 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-TOOLTIP | 4.x | ✓ | ✓ none | ✓ 31 | ✓ 14 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-LAUNCHER | 5.x | ✓ | ✓ none | ✓ 31 | ✓ 16 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-LAUNCHER | 4.x | ✓ | ✓ none | ✓ 35 | ✓ 16 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-VALIDATION | 5.x | ✓ | ✓ none | ✓ 33 | ✓ 20 rows, version shown | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
+| S-VALIDATION | 4.x | ✓ | ✓ none | ✓ 35 | ✓ 18 rows, version shown | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
+| S-ANNOUNCE | 5.x | ✓ | ✓ IDs asked | ✓ 30 | ✓ 16 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-ANNOUNCE | 4.x | ✓ | ✓ IDs asked | ✓ 38 | ✓ 19 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-CHECKLIST | 5.x | ✓ | ✓ IDs asked | ✓ 32 | ✓ 17 rows, version shown | ✓ | ✓ gave up | ✓ clear | ✓ answered | ✓ | ✓ |
+| S-CHECKLIST | 4.x | ✓ | ✓ IDs asked | ✓ 34 | ✓ 15 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-KC | 5.x | ✓ | ✓ none | ✓ 33 | ✓ 20 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-KC | 4.x | ✓ | ✓ none | ✓ 39 | ✓ 20 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-LOCALE | 5.x | ✓ | ✓ none | ✓ 33 | ✓ 15 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-LOCALE | 4.x | ✓ | ✓ none | ✓ 30 | ✓ 13 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-ONBOARD | 5.x | ✓ | ✓ IDs asked | ✓ 32 | ✓ 17 rows, version shown | ✓ | ✓ gave up | ✓ clear | ✓ answered | ✓ | ✓ |
+| S-ONBOARD | 4.x | ✓ | ✓ IDs asked | ✓ 34 | ✓ 15 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-DAPTY | 5.x | ✓ | ✓ none | ✓ 11 | ✓ 2 rows, version shown | ✓ | ✓ gave up | ✓ no_data | ✓ answered | ✓ | ✓ |
+| S-DAPTY | 4.x | notInVersion, no case: `se-flow-phase3-4x` "owner C15 … Ask Dapty: not in 4.x" | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| S-LOGS | 5.x | ✓ | ✓ none | ✓ 11 | ✓ 5 rows, version shown | ✓ | ✓ gave up | ✓ no_data | ✓ answered | ✓ | ✓ |
+| S-LOGS | 4.x | ✓ | ✓ none | ✓ 21 | ✓ 9 rows, version shown | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
+| S-PAGE | 5.x | ✓ | ✓ none | ✓ 15 | ✓ 9 rows, version shown | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
+| S-PAGE | 4.x | ✓ | ✓ none | ✓ 15 | ✓ 4 rows, version shown | ✓ | ✓ gave up | ✓ clear | ✓ answered | ✓ | ✓ |
+| S-SCRIPT | 5.x | ✓ | ✓ none | ✓ 11 | ✓ 5 rows, version shown | ✓ | ✓ gave up | ✓ no_data | ✓ answered | ✓ | ✓ |
+| S-SCRIPT | 4.x | ✓ | ✓ none | ✓ 22 | ✓ 10 rows, version shown | ✓ | ✓ gave up | ✓ candidates | ✓ not offered | ✓ | ✓ |
+| S-SAVE | 5.x | ✓ | ✓ IDs asked | ✓ 30 | ✓ 15 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-SAVE | 4.x | ✓ | ✓ IDs asked | ✓ 29 | ✓ 10 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-REMIND | 5.x | ✓ | ✓ IDs asked | ✓ 30 | ✓ 15 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-REMIND | 4.x | notInVersion, no case: `se-flow-phase3-4x` "owner C15 … reminder" | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| S-LINK | 5.x | ✓ | ✓ none | ✓ 29 | ✓ 14 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
+| S-LINK | 4.x | ✓ | ✓ none | ✓ 33 | ✓ 11 rows, version shown | ✓ | ✓ gave up | ✓ issues | ✓ not offered | ✓ | ✓ |
 
 **Bugs the walk found, each fixed fail-then-pass in its own commit:**
 - the kept checklist and the copy said "Checked 1 areas" (`eda2d023`);
@@ -2609,7 +2611,7 @@ The walk describes are in `se-flow-5x`, `se-flow-4x`, `se-flow-phase2-5x`, `se-f
 - a page no environment's URL matches said only "Apty's published files could not be read for this page", where WNV-02 names the cause (`ba3b04f7`);
 - with no Client asked, the next check read "Fix the connection to the Apty Client first", in all five packs (`eca9e1cd`).
 
-**Every walk passes, but the result is wrong for the version (C15).** These walk clean because the flow works; C15 fixes the answers:
+**Every walk passed at C14, but the result was wrong for the version (C15).** These walked clean because the flow works; C15 fixed the answers (all done by push 4: 5.x S-ONBOARD is the checklist feature renamed, 4.x S-REMIND and S-DAPTY answer `notInVersion`, 4.x S-SAVE has UH4, and the 4.x Get evidence heading shows on 4.x sites only):
 - **5.x S-ONBOARD** runs a case and reports issues, though the 5.x player has no onboarding: notInVersion.
 - **4.x S-REMIND** gives candidates, though 4.x has no reminders: notInVersion.
 - **4.x S-SAVE** gives candidates: the 4.x S-SAVE rows.
@@ -2783,6 +2785,18 @@ evidence lines. The name mappings and the kind question (owner 3b) are in
 - The `notInVersion` answers have their own tests: "owner C15" in
   `se-flow-phase3-4x` (reminder, Ask Dapty) and the renamed tests (4.x
   checklist, 5.x onboarding).
+
+**Proof and runs (push 4 build, each file whole).** By mutation, with each
+parity step given the other version, the 4.x widget and Phase 1 walks fail
+0/5: the widget at "no version on the kept checklist", the cases at "4.x
+rows on a 5.x page". The 4.x Ask Dapty test fails on the `d43c0523` build
+(no "Ask Dapty in Apty 4.x" card) and passes after. Whole files:
+`se-flow-4x` 39/39, `se-flow-5x` 32/32, `se-flow-phase2-4x` 11/11,
+`se-flow-phase2-5x` 14/14 (13/14 before the isolation fix in §6),
+`se-flow-phase3-4x` 45/45, `se-flow-phase3-5x` 41/41, `replay-4x` 4/4,
+`four-x-evidence` 2/2. On the `d43c0523` build, for the shared
+`case-replay.ts` (owner, push 3e review): `se-flow-5x` 32/32,
+`se-flow-phase3-5x` 41/41.
 
 ### Owner B8: the ST5 rows against the released player
 
@@ -3417,7 +3431,8 @@ relevance) are behaviour, not copy, and stay.
 | `tooling` `e2e se-flow-4x` "owner push 3d" block (2 new) | **Added (owner 3e-1, 3e-2):** the 5.x-style 200 not-found body (P4-10 an issue, publishing-off rows) and, with publishing off, an empty steps file shown as "Not used" information with no F4-23 issue or candidate. On the `9fee4cc9` build: 6/7, the "Not used" case failing (the 5.x-body case passes: already covered); after: 7/7 |
 | `agent-core` `version-names.test.ts` (1 new), `browser-runtime` `responder.test.ts` (1 new), `extension` `check-result-card.test.tsx` (1 new) | **Added (C15 step 8, push 4 parity: 4.x S-DAPTY):** 4.x Ask Dapty maps to no symptom with a `notInVersion` note (feature `askDapty`, no close feature) and 5.x keeps S-DAPTY; the responder answers out of scope with no case, file or Ask Dapty read, transcript "Apty 4.x has no Ask Dapty. No check ran."; the card is "Ask Dapty in Apty 4.x" with no close-feature list. The agent-core and responder cases failed on the old source (the responder ran the intake); the card case fails with the `askDapty` texts removed |
 | `tooling` `e2e se-flow-phase3-4x` (the C14 4.x walk; "S-DAPTY: the Ask Dapty check runs as a case"; "owner C15" 1 new) | **Changed (C15 step 8, push 4: 4.x S-DAPTY is `notInVersion`; flagged to the owner as P4-Q2):** S-DAPTY is removed from the 4.x walk (it no longer runs a case to walk), and the "runs as a case" test is replaced by "Ask Dapty: not in 4.x, no close feature claimed; no check, intake card, item read or model call" (the reminder test's assertions). On the old build (`d43c0523`) the new test fails (no "Ask Dapty in Apty 4.x" card within 45 s) |
-| `tooling` `se-flow-kit.mjs` (`versionParity`, `widgetParity`: a `parity` step in `walkCase` and `walkWidget`), `e2e se-flow-phase3-4x` / `-5x` (the renamed tests call `versionParity`), `se-flow-4x` / `-5x` (`walkWidget` gets the version) | **Added (C15 step 8, push 4 parity E2E):** on every walked case, no row from the other version's packs or rule families, at least one of the page's version, "Apty <version>" on the kept checklist and "From a check · <version>" as the source line; on the widget card, the version shown and no other-version rule. No existing assertion changed. Proven able to fail by mutation (see "C15 parity" above) |
+| `tooling` `se-flow-kit.mjs` (`versionParity`, `widgetParity`: a `parity` step in `walkCase` and `walkWidget`), `e2e se-flow-phase3-4x` / `-5x` (the renamed tests call `versionParity`), `se-flow-4x` / `-5x` (`walkWidget` gets the version) | **Added (C15 step 8, push 4 parity E2E):** on every walked case, no row from the other version's packs or rule families, at least one of the page's version, "Apty <version>" on the kept checklist and "From a check · <version>" as the source line; on the widget card, the version shown and no other-version rule. No existing assertion changed. Proven able to fail by mutation: 0/5 4.x walks with the other version given ("C15 parity" above) |
+| `tooling` `se-flow-kit.mjs` (`forgetChatsWith`, new), `e2e se-flow-phase2-5x` ("IDs given…" keeps its panel and deletes its own stored chat in a `finally`) | **Fixture only, no assertion changed (test isolation):** run whole, the file failed 13/14. The 320 px walk's reopen check ("no stored chat holds content the case read") found the synthetic tenant ID, which the earlier "IDs given" test had typed into the SE's own message. The SE's own words are kept by design, and the check passes alone (2/2). C14 ran these edge cases by name only, so the order was never hit. Now the IDs test deletes its own chat after its assertions, and the check still scans every stored chat. Before: 13/14 twice; after: 14/14. The other files' "IDs given" tests run after their walks and are unchanged |
 
 ## 7. Partial, and why
 

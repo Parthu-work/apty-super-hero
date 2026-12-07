@@ -46,6 +46,8 @@ script (~25 cases); final REPORT listing the owner-run steps as not run.
   `types.ts` `RuleId`, `phase3-coverage.test.ts`, `RULE_LABELS`, the
   version's group list (`case-4x.ts` `GROUPS_4X`) and the manifest.
 - `npm run audit:apty-coverage` must pass (reach audit included).
+- Run E2E files whole: tests share one browser's storage. A test whose
+  SE types IDs deletes its own chat (`forgetChatsWith`).
 - Knip: test-only exports get `@internal`; never delete them.
 - `BUILT_IN_ASK_DAPTY` (agent-core `config/org-policy.ts`) is the only KB.
 - Extension ID `bpiondflhhdplemamgggcdajclmoeple`.
