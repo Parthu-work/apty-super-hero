@@ -108,11 +108,15 @@ export const url: Check = (v, f) => {
 function hasNonEmptyHtml(value: unknown): boolean {
   if (typeof value !== "string" || value === "") return false;
   if (/<(img|video|iframe)[^>]*>/i.test(value)) return true;
-  const text = value
-    .replace(/<[^>]*>/g, "")
-    .replace(/&nbsp;/gi, " ")
-    .trim();
-  return text !== "";
+  // One pass leaves no tag; repeating until nothing changes says so to
+  // CodeQL (js/incomplete-multi-character-sanitization). Bounded all the same.
+  let text = value;
+  for (let pass = 0; pass < 8; pass++) {
+    const stripped = text.replace(/<[^>]*>/g, "");
+    if (stripped === text) break;
+    text = stripped;
+  }
+  return text.replace(/&nbsp;/gi, " ").trim() !== "";
 }
 
 export const html: Check = (v, f) =>
