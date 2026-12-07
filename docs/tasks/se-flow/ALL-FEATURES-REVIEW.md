@@ -2714,6 +2714,76 @@ All at apty-assist `bbb4cbc5`, under `player3.0/src/`:
 | A failed save is only logged (`console.error`): silent to the user | `user-identification.effects.ts:473` |
 | The star shows only with the `clientFavoriteContent` feature flag | `components/Technical/feature-flag/feature-flag.selector.ts:84-86`; `components/player-ui/body/content/common/list-item-row/list-item-row.component.tsx:96, 133, 170` |
 
+### C15 parity: every symptom × version (push 4, 2026-12-07)
+
+**How to read it.** "full": the version's own packs check what its player
+does for this symptom. "partial (why)": they check it, but part of it can't
+be seen from outside the player. "doesn't exist in this version": the SE
+gets the `notInVersion` answer. That answer runs no case, shows no
+checklist, makes no model call, and runs no other version's checks. Packs
+come from `files(version, symptom)` and the case groups (`case-4x.ts`
+`GROUPS_4X`, `case-answer.ts`). The shared Load, script and platform packs
+run on almost every case and aren't listed again. Player citations are
+apty-assist `@bbb4cbc5` (paths under `player3.0/src/`) and apty-dap
+`@3f3adba8` (paths under `packages/apps/player/src/main-content-script/`
+unless given in full). The E2E column names the test; every case runs the
+walk's `parity` step (below).
+
+| Symptom | 4.x | 5.x | E2E (4.x / 5.x) |
+|---|---|---|---|
+| S-WIDGET | full: the 4.x widget check (W4X, `widget-not-visible-4x.ts`), the start-up gate `main.bootstrap.ts:227-229`, feature flags `feature-flag.types.ts:50-53`, the theme (TH4, `services/custom-theme.service.ts:27-37`) | full: the widget check (WNV), `cdn/cdn.service.ts:122-143`, segments `segment/segments.service.ts:67-79` | `se-flow-4x` / `se-flow-5x` "owner C14 … S-WIDGET" (`walkWidget` parity step) |
+| S-LIST | full with publishing on (FL4, `group-content/group-content.effects.ts:26-37`, `tool-list.selectors.ts:34-35`; KC4); partial with publishing off: after a language change the player reloads its flows from the Assist server, which the Agent never calls (`resolver.effects.ts:130,185-203`; F4-01, C4X-01/02 are candidates, owner 3d-Q2) | full: workflow5x, WL5 (`tool-items-schema/src/mappers/widget.mapper.ts:12-27`), publish | `se-flow-4x` / `se-flow-5x` C14 Phase 1 walk |
+| S-AUTO | full with publishing on (FL4 auto-start, segments `segments/segments.effects.ts:49-68`); partial with publishing off: the steps come from the Assist server (`flows.effects.ts:165-171`; C4X-06 / F4-23 "Not used", owner 3e-1) | full: workflow5x (`user-tracking/user-tracking.service.ts:46-76`) | `se-flow-4x` / `se-flow-5x` C14 Phase 1 walk |
+| S-LAUNCH | full with publishing on (FL4); partial with publishing off, as S-AUTO (`flows.effects.ts:165-171`) | full: workflow5x | `se-flow-4x` / `se-flow-5x` C14 Phase 1 walk |
+| S-STEP | full with publishing on (FL4); partial with publishing off, as S-AUTO | full: workflow5x | `se-flow-4x` / `se-flow-5x` C14 Phase 1 walk |
+| S-TOOLTIP | full: TP4, `tooltips.selectors.ts:20-42`, gate `resolver.effects.ts:122-130` | full: TP5, `tool-items-ipc.service.ts:117-126` | `se-flow-phase2-4x` / `-5x` C14 walk |
+| S-LAUNCHER | full: LN4, `launchers.selectors.ts:26-78` | full: LN5, `cdn/cdn.service.ts:383-409` | `se-flow-phase2-4x` / `-5x` C14 walk |
+| S-VALIDATION | full: VD4, `validations.selectors.ts:17-38` | full: VD5, `use-validators-executor.controller.ts:14-25` | `se-flow-phase2-4x` / `-5x` C14 walk |
+| S-ANNOUNCE | full: AN4, `announcements.effects.ts:172-225` | full: AN5, `announcement.mapper.ts:129` | `se-flow-phase3-4x` / `-5x` C14 walk |
+| S-CHECKLIST | renamed: the 4.x feature is "onboarding". ON4 checks (`onboarding.effects.ts:66-87`) and "In Apty 4.x this is called onboarding." (see "C15 (U-7)" above) | full: CL5, `tool-items-schema/src/mappers/checklist.mapper.ts:30-33` | `se-flow-phase3-4x` C14 walk and "owner C15 … checklist" / `-5x` C14 walk |
+| S-KC | full: KC4, `tool-list.selectors.ts:66-114` | full: KC5 + WL5, `knowledge-content.mapper.ts:16-20` | `se-flow-phase3-4x` / `-5x` C14 walk |
+| S-LOCALE | full: LO4, `locales.selectors.ts:7-12` | full: LO5, `locale/locale.service.ts:30-54` | `se-flow-phase3-4x` / `-5x` C14 walk |
+| S-ONBOARD | full: ON4, `onboarding.effects.ts:66-87`, `onboarding.selector.ts:28-85` | renamed: the 5.x feature is "checklists". CL5 checks and "In Apty 5.x this is called checklists." (see "C15 (U-7)" above) | `se-flow-phase3-4x` C14 walk / `-5x` C14 walk and "owner C15 … onboarding" |
+| S-DAPTY | doesn't exist in this version: the 4.x player has no AI chat (`git grep -i -E "dapty\|chatbot\|assistant\|genai\|llm\|openai" bbb4cbc5 -- player3.0/src` matches only `getAttachedAptyElements`, `aptyElementsToBeFocused` and `componentWillMount`). `notInVersion` with no close feature | full: the Ask Dapty check (DAP) and UH5-C-20; the AI chat route `widget/OpenedWidget.tsx:49` (`features.aiAssistant`), chat storage `widget/ai-chat/widget-chat-storage.service.ts:26-31` | `se-flow-phase3-4x` "owner C15 … Ask Dapty: not in 4.x" / `-5x` C14 walk |
+| S-LOGS | partial: the 4.x player logs only in development builds (`shared/helpers/letzconsole.ts:1-5`, `main.bootstrap.ts:247-249`), so a clean console proves nothing; the case says so (LD4-D-15, load-4x) | partial: start-up failures are logged with `logger.debug` (`define-widget-content-script.tsx:74-84`), which the logs pack doesn't read (it reads errors only, `logs-and-errors.ts:145`). The row saying so (LD5-W5-06) is under the workflow symptoms, not S-LOGS (owner question P4-Q1) | `se-flow-phase3-4x` / `-5x` C14 walk |
+| S-PAGE | full: the page check (Agent-only) and TH4 (`services/custom-theme.service.ts:27-37`) | full: the page check (Agent-only) and TH5 (`themes/themes.service.ts:28-39`) | `se-flow-phase3-4x` / `-5x` C14 walk |
+| S-SCRIPT | full: SCR (`player3.0/window.var.js:15-53`) and AC4 activities (`activities.effects.ts:110-130`) | full: SCR (`packages/libs/shared/contracts/src/dap/application-script/application-script.schema.ts:65-74`), application scripts, user session | `se-flow-phase3-4x` / `-5x` C14 walk |
+| S-SAVE | partial: favourites (UH4 U4-01..04, `user-identification.effects.ts:412-441, 467-475`). Not rows: a failed read that empties the preferences, after which the next save overwrites them (`user-identification.effects.ts:412-443`), and completed flows. Onboarding progress is under S-ONBOARD and accepted announcements under S-ANNOUNCE | full: UH5 C-2, C-3, C-4 (`user-tracking/user-tracking.service.ts:46-76`) and favourites | `se-flow-phase3-4x` / `-5x` C14 walk |
+| S-REMIND | doesn't exist in this version: `git grep -i -E "remind\|nudge\|snooze" bbb4cbc5 -- player3.0/src` gives 0 lines. `notInVersion`, close features NOT VERIFIED (owner C15-R1) | full: UH5-C-11, `tool-items/reminder/reminder-scheduler.service.ts:35-70` | `se-flow-phase3-4x` "owner C15 … reminder" / `-5x` C14 walk |
+| S-LINK | full: AN4 and KC4 links (`main.bootstrap.ts:227-229`); a workflow link runs S-LAUNCH with S-LINK (`router.test.ts:596-599`) | full: AN5 and KC5 links, `cdn/cdn.service.ts:90-104`; workflow links as 4.x | `se-flow-phase3-4x` / `-5x` C14 walk |
+
+No cell is blank. The three "doesn't exist" and the two renamed answers are
+in `VERSION_NAMES` (agent-core `coverage/version-names.ts`), each with its
+evidence lines. The name mappings and the kind question (owner 3b) are in
+"C15 (U-7)" above.
+
+**Version handling.**
+- The version is the intake's (given, from the message, pinned, or from the
+  page's files). The intake card asks for it only when it is unknown: when
+  the page can't be read, or runs both players, and the IDs' shape doesn't
+  settle it (unit `case-run/intake.test.ts` "asks for the tenant and
+  environment, and the version…", "takes the version from the IDs' shape…",
+  "asks for the version when the page runs both players"). In every walk
+  the page gives the version and no version is asked.
+- A page's case runs only its version's groups (`case-4x.ts` `GROUPS_4X` vs
+  the 5.x groups).
+- The version shows on the result (the card's source line "From a check ·
+  <version>", the copy's `Case: … · Apty <version>`, `support-copy.ts:75`)
+  and on the kept checklist (its Context row "Apty <version>", kept as that
+  after a reload, `conversation-storage.ts` `storedLabel`, owner C9-1).
+
+**The parity E2E (`se-flow-kit.mjs`).**
+- `versionParity`, the `parity` step of every `walkCase`, and the C15 renamed
+  tests. No row ID may start with the other version or carry the other
+  version's rule family (`[A-Z]+4`, `C4X`, `W4X` vs `[A-Z]+5`). At least one
+  row must be the page's version. The kept checklist must contain "Apty
+  <version>" and the source line must equal "From a check · <version>".
+- `widgetParity`, the `parity` step of `walkWidget`: the same version
+  checks, and no "Rule <id>" in the card from the other version's families.
+- The `notInVersion` answers have their own tests: "owner C15" in
+  `se-flow-phase3-4x` (reminder, Ask Dapty) and the renamed tests (4.x
+  checklist, 5.x onboarding).
+
 ### Owner B8: the ST5 rows against the released player
 
 **Branches.** `rc-5.2.4` (`797f25945`) contains the pin `3f3adba` and
@@ -3108,6 +3178,31 @@ that drops it) → `LoadedFile.notJson` (`loader.ts`); `flagsRead4x` reads
 the flag. Status and detail are unchanged ("failed (The body is not
 JSON.)"), so the phase-3 assertions stand; `NOT_JSON` is gone.
 
+**C15 push 4 (parity) as done, 2026-12-07.** The table is "C15 parity:
+every symptom × version" above. Two findings while filling it:
+(1) **4.x S-DAPTY is not in the version.** The 4.x player has no AI chat:
+`git grep -i -E "dapty|chatbot|assistant|genai|llm|openai" bbb4cbc5 --
+player3.0/src` matches only `getAttachedAptyElements`,
+`aptyElementsToBeFocused` and `componentWillMount`; the 5.x route is
+`OpenedWidget.tsx:49@3f3adba8` (`features.aiAssistant`). Under CONTINUE
+step 8 (a cell that "doesn't exist in this version" answers with
+`notInVersion`, verified against the player), `VERSION_NAMES["4.x"]` gains
+S-DAPTY → `notInVersion`, feature `askDapty`, no close feature. The 4.x
+Ask Dapty walk ran the 4.x load packs and said "clear"; now the SE gets the
+"Ask Dapty in Apty 4.x" card, with no case, intake, item read or model call.
+Step 8 names reminders, onboarding and checklists, not Ask Dapty, so this
+is flagged for the owner (P4-Q2).
+(2) **5.x S-LOGS is partial.** The 5.x player logs its start-up failures
+with `logger.debug` (`define-widget-content-script.tsx:74-84`). The logs
+pack reads error entries only (`logs-and-errors.ts:145`), and the row
+saying a clean console proves nothing (LD5-W5-06) runs only for the
+workflow symptoms. Not changed: whether S-LOGS should show LD5-W5-06 is
+owner question P4-Q1. 4.x S-LOGS already shows LD4-D-15.
+Version handling needed no product change. The kept checklist's Context
+row already reads "Apty <version>", live and after a reload (C9-1), and
+the card's source line names the version. The parity E2E now proves both
+on every case.
+
 **C13 (U-5) as done, 2026-12-06.** The zh copy requirement is removed from
 the live prompts: `FINISH-ALL.md` (Phase 3 step 3 and step 4 titles,
 Phase 4 step 4), `ALL-FEATURES.md` (items 3 and 4),
@@ -3320,6 +3415,9 @@ relevance) are behaviour, not copy, and stay.
 | `tooling` `e2e se-flow-4x` "owner push 3d" block | **Changed (owner 3d-Q1):** the "a body that is not JSON" case moved from "the same flow is a candidate (flags unread)" to "P4-10 is an issue and the rows read as publishing off"; the HTTP 500 case now also requires P4-10 a candidate; its guard against the `evidence4x` text now matches the new text ("With the publishing flag off"), as the old pattern matched text that no longer exists. **Added (3d-Q1, 3d-Q2):** a 404 case (P4-10 ✗, F4-01 a candidate citing the reload) and flags read with publishing off (F4-01 a candidate). On a build of the old source (`0cf7793d`): 1/5 (the control); on `9fee4cc9`: 5/5 |
 | `browser-runtime` `publishing-defaults-4x.test.ts` (2 cases of the unpushed 3e commit changed, 1 added), `loader.test.ts` (2 new) | **Changed (owner 3e-1):** my F4-23 case ("asks the Assist server … each time it plays") now expects an information row with the owner's sentence and no cause, for the flags off and an empty steps file; the C4X-01 / C4X-06 case is split: C4X-01 stays a candidate, C4X-06 (empty, non-list, unread) is one info gate `stepsFromServer4x`, no cause, next check `evidence4x`. **Added (3e-2, 3e-3):** the Client's 5.x-style not-found body → HTTP 404 → publishing off (fails on the pre-Q1 rule); a replayed non-JSON body carries `notJson`, a network failure does not. On the `9fee4cc9` source: 3 fail (notJson, F4-23, C4X-06), the 5.x-body case passes (already covered, as answered) |
 | `tooling` `e2e se-flow-4x` "owner push 3d" block (2 new) | **Added (owner 3e-1, 3e-2):** the 5.x-style 200 not-found body (P4-10 an issue, publishing-off rows) and, with publishing off, an empty steps file shown as "Not used" information with no F4-23 issue or candidate. On the `9fee4cc9` build: 6/7, the "Not used" case failing (the 5.x-body case passes: already covered); after: 7/7 |
+| `agent-core` `version-names.test.ts` (1 new), `browser-runtime` `responder.test.ts` (1 new), `extension` `check-result-card.test.tsx` (1 new) | **Added (C15 step 8, push 4 parity: 4.x S-DAPTY):** 4.x Ask Dapty maps to no symptom with a `notInVersion` note (feature `askDapty`, no close feature) and 5.x keeps S-DAPTY; the responder answers out of scope with no case, file or Ask Dapty read, transcript "Apty 4.x has no Ask Dapty. No check ran."; the card is "Ask Dapty in Apty 4.x" with no close-feature list. The agent-core and responder cases failed on the old source (the responder ran the intake); the card case fails with the `askDapty` texts removed |
+| `tooling` `e2e se-flow-phase3-4x` (the C14 4.x walk; "S-DAPTY: the Ask Dapty check runs as a case"; "owner C15" 1 new) | **Changed (C15 step 8, push 4: 4.x S-DAPTY is `notInVersion`; flagged to the owner as P4-Q2):** S-DAPTY is removed from the 4.x walk (it no longer runs a case to walk), and the "runs as a case" test is replaced by "Ask Dapty: not in 4.x, no close feature claimed; no check, intake card, item read or model call" (the reminder test's assertions). On the old build (`d43c0523`) the new test fails (no "Ask Dapty in Apty 4.x" card within 45 s) |
+| `tooling` `se-flow-kit.mjs` (`versionParity`, `widgetParity`: a `parity` step in `walkCase` and `walkWidget`), `e2e se-flow-phase3-4x` / `-5x` (the renamed tests call `versionParity`), `se-flow-4x` / `-5x` (`walkWidget` gets the version) | **Added (C15 step 8, push 4 parity E2E):** on every walked case, no row from the other version's packs or rule families, at least one of the page's version, "Apty <version>" on the kept checklist and "From a check · <version>" as the source line; on the widget card, the version shown and no other-version rule. No existing assertion changed. Proven able to fail by mutation (see "C15 parity" above) |
 
 ## 7. Partial, and why
 
@@ -3383,6 +3481,21 @@ relevance) are behaviour, not copy, and stay.
   in the result's ⋯ menu). U-3 says "keep KB card links only where Ask
   Dapty's response supplies sources"; these come from the rule registry,
   not a pack. Keep them, or remove them too? Until answered, they stay.
+
+- **Parity partials (push 4, "C15 parity").** 4.x S-LIST, S-AUTO,
+  S-LAUNCH and S-STEP with publishing off: the Assist server is never
+  called (by rule). 4.x S-LOGS: development-only logging, said by
+  LD4-D-15. 4.x S-SAVE: a failed read that empties the preferences, then
+  overwrites them on the next save, and completed flows are not rows.
+  5.x S-LOGS: debug-level start-up errors, not read.
+- **Question P4-Q1 (5.x S-LOGS):** should the 5.x logs case show
+  LD5-W5-06 ("Start-up errors are logged only at debug level", `unknown`),
+  as 4.x S-LOGS shows LD4-D-15? Today it runs only for the workflow
+  symptoms. Until answered, the cell stays partial.
+- **Question P4-Q2 (4.x S-DAPTY):** 4.x Ask Dapty now answers
+  `notInVersion` (CONTINUE step 8 names reminders, onboarding and
+  checklists; the player shows Ask Dapty is absent too). Keep it, or keep
+  4.x S-DAPTY as a case of the 4.x load packs (the previous "clear")?
 
 ## 8. Not run
 

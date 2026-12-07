@@ -6,6 +6,8 @@ full commit-level history.
 
 ## Unreleased
 
+- **C15 push 4 (2026-12-07): version parity**: asking about Ask Dapty on a 4.x page now gets an "Ask Dapty in Apty 4.x" card ("Apty 4.x has no Ask Dapty"), as the 4.x player has no AI chat, with no checks, case or model call (was: the 4.x load checks, reported clear). The review doc has the parity table: every symptom on each version, full, partial (and why) or not in the version, with the player cited. The flow walk now checks on every case that no other version's check ran and that the version shows on the result and the kept checklist.
+
 - **Owner push 3d answers (2026-12-07): how the 4.x flags failed, and flows with publishing off**:
   - A feature-flag.json the player cannot load either (HTTP 4xx, not JSON, an empty list) now means the player's defaults: "Feature flags: defaults apply" is an issue and the rows read as publishing off. A failure that may be the Agent's own (HTTP 5xx, a network error, a timeout, over 5 MB) makes it a candidate ("the Agent's read failed; the player's may not have"), and the publishing rows stay open.
   - With publishing off, a flow missing from flow.json (or an empty flow.json) is a candidate, not a definite cause: the 4.x player loads flow.json at start but reloads its flows from the Assist server after a language change. The texts that said the player never reads flow.json with publishing off are corrected.

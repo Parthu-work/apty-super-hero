@@ -6,31 +6,30 @@ and `CONTINUE.md` §3 (rules). Open other docs by section only; never read
 
 ## Head
 
-`phase1-4x` after C15 push 3e: owner 3d-Q1 (`publishing-4x.ts`
-`flagsRead4x`: a 4xx / non-JSON / empty feature-flag.json is the
-player's defaults, publishing off; 5xx / network / timeout / size leave
-it unknown; P4-10 and U4-01 follow) and 3d-Q2 (publishing off: F4-01,
-C4X-01/02 are candidates citing `resolver.effects.ts:130,185-203`;
-3e-1: C4X-06 / F4-23 "Not used", `flows.effects.ts:165-171`; 3e-3:
-`LoadedFile.notJson`). Push 3d: 3d-P and UH4.
+`phase1-4x` after C15 push 4: the parity table (review doc "C15
+parity"), 4.x S-DAPTY → `notInVersion` (`askDapty`, P4-Q2), and the
+`parity` step in `walkCase` / `walkWidget` (`se-flow-kit.mjs`
+`versionParity`, `widgetParity`). Open: P4-Q1 (5.x S-LOGS and
+LD5-W5-06), P4-Q2 (review §7). Push 3e: owner 3d-Q1/Q2, 3e-1..3.
 
 ## Exact next step
 
-Push 4: the parity table (every symptom × version, the name mappings,
-C15-R1/R2, the 3b kind question, `notInVersion`, D-42, UH4, no blank
-cells) and one parity E2E per symptom × version. Then D.
+D (CONTINUE step 9): full E2E with budgets (`report:se-flow-budgets`),
+full preflight, `npm run audit:apty-coverage`; review §9 (4.x S-SAVE
+included), the parity and walk tables, §6–§8, hand-off, the hand-test
+script (~25 cases); final REPORT listing the owner-run steps as not run.
 
 ## Open owner items (CONTINUE.md §6)
 
 1–7. ~~C9-1, C11-1, A2, B7, C12, C13, C14~~ done and verified. C12
    F1/F2/F3: KEEP (review §4); F1's hide done.
-8. C15 (U-7): in progress (pushes 1, 2, 3a, 3b, 3c, 3d, 3e done).
+8. C15 (U-7): done (pushes 1–4); P4-Q1 and P4-Q2 open.
 9. D: full E2E with budgets, preflight, coverage audit, §9, hand-test.
 
 ## Doc sections
 
 - `ALL-FEATURES-REVIEW.md` "B7 hardening", "C12 (U-4) inventory",
-  "C14 (U-6)", §4, §6.
+  "C14 (U-6)", "C15 parity", §4, §6, §7.
 
 ## Facts to keep (CONTINUE.md §4)
 
