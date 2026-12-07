@@ -411,6 +411,7 @@ async function copiedFromCopyOnlyMenu(panel, card) {
     "Copy answer",
   ]);
   await panel.keyboard.press("Escape");
+  await panel.getByRole("menu").waitFor({ state: "detached" });
   return copiedAnswer(panel);
 }
 
