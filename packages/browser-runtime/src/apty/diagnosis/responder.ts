@@ -1283,6 +1283,33 @@ function readingOncePerPass(sources: ResponderSources): ResponderSources {
   };
 }
 
+/**
+ * What the first pass found by name for a question. The passes that repeat
+ * it (a kind chosen, Run checks, Re-check) reuse it and read no file before
+ * their intake pins the case's IDs and context.
+ */
+const namedItems = new Map<string, NamedItem[]>();
+
+function rememberNamed(
+  conversation: string,
+  question: string,
+  items: NamedItem[],
+): void {
+  if (namedItems.size > 50) namedItems.clear();
+  namedItems.set(`${conversation}\u0000${question}`, items);
+}
+
+function namedBefore(
+  conversation: string,
+  question: string,
+  kind: ContentKind,
+): NamedItem[] | undefined {
+  const items = namedItems
+    .get(`${conversation}\u0000${question}`)
+    ?.filter((item) => item.kind === kind);
+  return items && items.length > 0 ? items : undefined;
+}
+
 /** A route the words leave without the item: none, the widget's, or a kind with no name. */
 function wantsItem(found: CheckRoute | undefined): boolean {
   if (!found) return true;
@@ -1357,13 +1384,16 @@ export function createDiagnosisResponder(
     // decide it: a name with no kind word, a typo or a name the patterns
     // miss still picks its kind's check, on 4.x and 5.x alike.
     const wordKind = found && "kind" in found ? found.kind : undefined;
-    const named =
-      !daptyRoute &&
-      (requested
+    const named = daptyRoute
+      ? undefined
+      : requested
         ? "kind" in requested
-        : wantsItem(found) && reportsProblem(input))
-        ? await namedInContent(input, sources, runContext, wordKind)
-        : undefined;
+          ? namedBefore(conversation, input, requested.kind)
+          : undefined
+        : wantsItem(found) && reportsProblem(input)
+          ? await namedInContent(input, sources, runContext, wordKind)
+          : undefined;
+    if (named && !requested) rememberNamed(conversation, input, named);
     let grounded: ContentKind | undefined;
     if (named) {
       const [first] = named;

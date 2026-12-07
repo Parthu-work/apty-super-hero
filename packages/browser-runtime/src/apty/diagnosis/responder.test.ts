@@ -832,9 +832,38 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
       }) as Intake,
   );
 
+  it.each([
+    "4.x",
+    "5.x",
+  ] as const)("%s: Run checks reads no file before its intake pins the IDs the message gives", async (version) => {
+    const order: string[] = [];
+    const read = published(version, { announcement: ["Quarter Close"] });
+    const filesOf = vi.fn(async (...args: Parameters<typeof read>) => {
+      order.push("files");
+      return read(...args);
+    });
+    const intakeOf = vi.fn(
+      async (context: unknown, request: { symptoms: readonly string[] }) => {
+        order.push("intake");
+        return waiting(context, request);
+      },
+    );
+    await createDiagnosisResponder({ filesOf, intakeOf })(
+      "the announcement 'Quarter Close' isn't showing, tenant t-1 application a-1 environment e-1",
+      {
+        runContext: { conversationId: `ids-given-${version}` },
+        runCheck: { packId: "content-not-visible", kind: "announcement" },
+      },
+    );
+    expect(order[0]).toBe("intake");
+  });
+
   it("a request's kind is chosen from the words, so 5.x 'onboarding' still gets its version note when the content names a checklist", async () => {
     const filesOf = published("5.x", { checklist: ["Getting started"] });
-    const intakeOf = vi.fn(waiting);
+    const intakeOf = vi.fn(
+      (context: unknown, request: { symptoms: readonly string[] }) =>
+        waiting(context, request),
+    );
     await createDiagnosisResponder({ filesOf, intakeOf })(
       "the onboarding task 'Getting started' doesn't show",
       {
