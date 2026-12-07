@@ -409,3 +409,39 @@ describe("a symptom takes the symptom route (KB-RAG K28, F4)", () => {
     expect(hasSymptomWord(message)).toBe(true);
   });
 });
+
+describe("an Apty question gets the tools that read the published content", () => {
+  it.each([
+    "why quarter close review is not visible in the widget?",
+    "why code hint tooltip is not appearing on ledger page?",
+    "explain the entry point rule for Open Vendor Claim",
+    "why I am not able to see worklfow error review in finance segment",
+    "the tooltip balloon flickers",
+  ])("within the symptom budget: %s", (message) => {
+    const offered = names(selectRelevantTools(message));
+    expect(toolRouteOf(message)).toBe("symptom");
+    expect(offered.length).toBeLessThanOrEqual(TOOL_ROUTE_BUDGETS.symptom ?? 0);
+    expect(offered).toEqual(
+      expect.arrayContaining([
+        "run_diagnosis",
+        "resolve_apty_context",
+        "list_apty_files",
+        "fetch_apty_file",
+      ]),
+    );
+  });
+
+  it("and the whole set when the SE asks for an investigation", () => {
+    expect(
+      names(
+        selectRelevantTools("investigate why the code hint tooltip is missing"),
+      ),
+    ).toEqual(expect.arrayContaining(["list_apty_files", "fetch_apty_file"]));
+  });
+
+  it("not a message about something other than Apty", () => {
+    expect(
+      names(selectRelevantTools("the weather in the region is nice")),
+    ).not.toContain("fetch_apty_file");
+  });
+});

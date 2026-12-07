@@ -122,6 +122,12 @@ const GROUP_KEYWORDS: Record<BrowserToolGroupName, string[]> = {
     "flow",
     "segment",
     "content loading",
+    "entry point",
+    "visibility rule",
+    "display rule",
+    "rules for",
+    "checklist",
+    "knowledge content",
   ],
   investigation: [
     "investigate",
@@ -304,10 +310,25 @@ function isContentLookup(text: string): boolean {
   );
 }
 
+/**
+ * A question about Apty content gets the tools that read it: the published
+ * files and the check. Before, they waited for an exact word ("tenant id",
+ * "published file"), so the model answered about a tooltip or a rule with
+ * tab tools only. A question about a Client file keeps the file route.
+ */
+const READS_CONTENT: readonly BrowserToolGroupName[] = ["apty", "diagnosis"];
+
 function selectRelevantGroups(userMessage: string): Set<BrowserToolGroupName> {
   const text = userMessage.toLowerCase();
   const matchedGroups = keywordGroups(text);
   if (isContentLookup(text)) matchedGroups.add("extensionNetwork");
+  if (
+    READS_CONTENT.some((g) => matchedGroups.has(g)) &&
+    !matchedGroups.has("extensionNetwork")
+  ) {
+    matchedGroups.add("aptyContent");
+    matchedGroups.add("diagnosis");
+  }
 
   if (
     !RETRIEVAL_REQUEST.test(text.trim()) &&
@@ -392,6 +413,9 @@ const FILE_ROUTE_GROUPS: ReadonlySet<BrowserToolGroupName> = new Set([
 /** Symptom basics, most relevant first; at most `TOOL_ROUTE_BUDGETS.symptom`. */
 const SYMPTOM_TOOLS: readonly string[] = [
   "run_diagnosis",
+  "resolve_apty_context",
+  "list_apty_files",
+  "fetch_apty_file",
   "get_apty_widget_diagnostics",
   "get_apty_client_diagnostics",
   "get_apty_page_logs",

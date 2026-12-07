@@ -561,7 +561,22 @@ function classificationHintForSource(
   }
 }
 
-const getAptyWidgetDiagnosticsTool = tool({
+/**
+ * The Widget and Client have no diagnostic bridge yet, so a status of
+ * `not_configured` tells nothing about them: the answer points the model at
+ * the published content, which it can read, instead of a dead end.
+ */
+const READ_CONTENT_INSTEAD =
+  "No diagnostic bridge on this page, so this says nothing about the item. Check the published content instead: run_diagnosis, or resolve_apty_context, then list_apty_files and fetch_apty_file.";
+
+const withNextStep = <T extends { status: unknown }>(result: T) =>
+  (result.status as { status?: string } | undefined)?.status ===
+  "not_configured"
+    ? { ...result, instead: READ_CONTENT_INSTEAD }
+    : result;
+
+/** @internal */
+export const getAptyWidgetDiagnosticsTool = tool({
   name: "get_apty_widget_diagnostics",
   description:
     "Get the Apty Widget's status (loaded, initialized, visible, last error) and recent logs on the current page. " +
@@ -604,11 +619,12 @@ const getAptyWidgetDiagnosticsTool = tool({
     });
     recordAptyLogsAsEvidence(logs, "apty-widget", runContext, tabId);
 
-    return { status, logs };
+    return withNextStep({ status, logs });
   },
 });
 
-const getAptyClientDiagnosticsTool = tool({
+/** @internal */
+export const getAptyClientDiagnosticsTool = tool({
   name: "get_apty_client_diagnostics",
   description:
     "Get the Apty Client's status (loaded, initialized, version) and recent logs on the current page. " +
@@ -651,7 +667,7 @@ const getAptyClientDiagnosticsTool = tool({
     });
     recordAptyLogsAsEvidence(logs, "apty-client", runContext, tabId);
 
-    return { status, logs };
+    return withNextStep({ status, logs });
   },
 });
 
