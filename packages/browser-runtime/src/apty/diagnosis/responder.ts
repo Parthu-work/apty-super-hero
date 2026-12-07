@@ -65,6 +65,7 @@ import {
   runCase5x,
 } from "../case-run/case-answer.js";
 import { caseIntake } from "../case-run/case-intake.js";
+import { rememberCaseIds } from "../case-run/known-ids.js";
 import {
   contextRow,
   createRowChannel,
@@ -1284,13 +1285,20 @@ export function createDiagnosisResponder(
     let versionNotes: VersionNote[] = [];
     const intakeOf = sources.intakeOf;
     if (symptoms.length > 0 && intakeOf) {
-      const askIntake = (wanted: readonly SymptomId[]) =>
-        intakeOf(runContext, {
+      const askIntake = async (wanted: readonly SymptomId[]) => {
+        const asked = await intakeOf(runContext, {
           message: input,
           symptoms: wanted,
           ...(runCheck?.context ? { given: runCheck.context } : {}),
           ...(runCheck?.fresh ? { recheck: true } : {}),
         });
+        rememberCaseIds(
+          ...asked.fields.flatMap((f) =>
+            f.field === "version" ? [] : [f.value],
+          ),
+        );
+        return asked;
+      };
       intake = await askIntake(symptoms);
       // Owner C15 step 4: once the version is known, a feature it names
       // differently runs that version's checks, and one it lacks runs none.

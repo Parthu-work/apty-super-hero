@@ -24,6 +24,7 @@ import { ASK_DAPTY_RETRY_PACK } from "@apty/browser-runtime/apty/ask-dapty/case"
 import {
   caseSupportText,
   checklistSupportText,
+  supportClean,
 } from "@apty/browser-runtime/apty/case-run/support-copy";
 import { recordDaptyChat } from "@apty/browser-runtime/apty/dapty-page-capture";
 import type {
@@ -1430,11 +1431,11 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
         result={result}
         sessionId={sessionId}
         copyBody={[
-          title,
-          summary,
+          supportClean(title),
+          supportClean(summary),
           ...verdict.causes.map(
             (cause) =>
-              `${t("checkPack.fix")}: ${causeText(t, cause, kind).fix}`,
+              `${t("checkPack.fix")}: ${supportClean(causeText(t, cause, kind).fix)}`,
           ),
           ...(result.caseRun
             ? ["", caseSupportText(result.caseRun, result.checklist)]

@@ -6,6 +6,8 @@ full commit-level history.
 
 ## Unreleased
 
+- **Owner review of D (2026-12-07): no 4.x tenant key leaves the panel**: Copy for support on a 4.x case held "Apty 4.x, tenant <key>", as a 4.x tenant key is an 8-character code no ID pattern catches. The checklist's Context row now reads "Apty <version>" in the copy, as in a saved chat, and the IDs a case used (tenant, application, environment, user, chat; 3 characters or more) are removed by value from Copy for support, the Ask Dapty evidence bundle, the support bundle, the Ask AI anyway prompt, the closed case's symptom and the feedback note (pilot CSV).
+
 - **D (2026-12-07): the Ask Dapty evidence bundle names no tenant**: since the checklist stays with the result, the bundle exported from the Ask Dapty check card held the checklist's Context row ("Apty 5.x, tenant <id>") and the case's question. It now leaves both out, as it promises (no tenant, application, user or chat ID, no conversation text).
 
 - **Owner P4-Q1, P4-Q2 (2026-12-07): two Ask Daptys, and 5.x logs**:

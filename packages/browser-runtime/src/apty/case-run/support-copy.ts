@@ -5,7 +5,8 @@
  * Dapty evidence bundle does (`dapty-evidence.ts`), no URL and no tenant,
  * application, environment, user or chat ID goes out, and every string is
  * redacted in the current mode (AUDIT-CORRECTIONS A8: user IDs inside paths
- * are masked too).
+ * are masked too). The case's own IDs go by value as well as by shape
+ * (`known-ids.ts`): a 4.x tenant key has no shape to catch.
  */
 import {
   type CaseRunResult,
@@ -15,6 +16,7 @@ import {
   versionNoteText,
 } from "@apty/agent-core";
 import { redactText } from "../../runtime/redaction-mode.js";
+import { withoutKnownIds } from "./known-ids.js";
 
 const URL_IN_TEXT = /\b[a-z][a-z0-9+.-]*:\/\/[^\s)"']+/gi;
 const UUID =
@@ -25,7 +27,7 @@ const CHAT_FILE = /\bwidget-chat\/[^/\s]+\.json/g;
 
 /** A string as it may leave the panel or be stored: redacted, and no URL or tenant, application, environment, user, chat or item ID. */
 export const supportClean = (text: string) =>
-  redactText(text)
+  withoutKnownIds(redactText(text))
     .replace(URL_IN_TEXT, "[url]")
     .replace(SCOPED_ID, "$1-[id]")
     .replace(USER_PATH, "users/[id]")
@@ -49,9 +51,11 @@ export function checklistSupportText(rows: readonly ChecklistRow[]): string[] {
       `  ${area.group} ${MARK[area.status]}`,
       ...area.rows.map(
         (row) =>
-          `    ${row.pending ? "?" : MARK[row.status]} ${supportClean(row.label)}${
-            row.reason ? `: ${supportClean(row.reason)}` : ""
-          }`,
+          `    ${row.pending ? "?" : MARK[row.status]} ${
+            row.group === "Context"
+              ? `Apty ${row.version}`
+              : supportClean(row.label)
+          }${row.reason ? `: ${supportClean(row.reason)}` : ""}`,
       ),
     ]),
   ];

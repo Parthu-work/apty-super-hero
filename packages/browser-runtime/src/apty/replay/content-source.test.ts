@@ -14,6 +14,7 @@ const settings = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 
 import type { AptyContentContext } from "@apty/agent-core";
 import { resetRedactionModeForTests } from "../../runtime/redaction-mode";
+import { forgetCaseIds, withoutKnownIds } from "../case-run/known-ids";
 import type {
   AptyPage,
   AptyPageConfig,
@@ -417,6 +418,27 @@ describe("4.x script and style files (D-01, WP16)", () => {
       ok: false,
       failure: "not_published",
     });
+  });
+});
+
+// Owner review of 42b4cd6c: a read's IDs are what every export drops by value.
+describe("the IDs a read used", () => {
+  afterAll(() => forgetCaseIds());
+
+  it("are remembered, so an export drops a 4.x tenant key by value", async () => {
+    const { replay } = source(
+      { [`${CDN}/tenant-yA87eWGa/app-301/env-1/flow.json`]: [] },
+      { policyOrigins: async () => [CDN] },
+    );
+    const context = await resolved(replay, {
+      version: "4.x",
+      tenantId: "yA87eWGa",
+      applicationId: "301",
+      environmentId: "1",
+    });
+    await replay.fetchFile(context, "flow.json");
+
+    expect(withoutKnownIds("yA87eWGa 301 1")).toBe("[id] [id] 1");
   });
 });
 

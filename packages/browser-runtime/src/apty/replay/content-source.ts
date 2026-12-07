@@ -35,6 +35,7 @@ import {
   regexPatterns4x,
   versionFromIds,
 } from "@apty/agent-core";
+import { rememberCaseIds } from "../case-run/known-ids.js";
 import { readResourceBody } from "../extension-network-inspector.js";
 import { asRelease, type PlayerRelease } from "../probes/player-release.js";
 import type { AptyPage, AptyPageConfig } from "../probes/tab-page.js";
@@ -396,6 +397,13 @@ export function createReplaySource({
     }
     const built = filePath(context, file, extra);
     if (!built.ok) return fail(file, built.failure, built.detail);
+    rememberCaseIds(
+      context.tenantId,
+      context.applicationId,
+      context.environmentId,
+      extra.userId,
+      extra.chatId,
+    );
     const { path, spec } = built;
     const key = `${base}/${path}`;
     const cached = cache.get(key);

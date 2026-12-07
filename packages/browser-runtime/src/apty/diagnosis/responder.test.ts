@@ -52,6 +52,7 @@ import {
 } from "../../kb/kb-version";
 import { resetRedactionModeForTests } from "../../runtime/redaction-mode";
 import { runDiagnosisTool } from "../../tools/diagnosis";
+import { forgetCaseIds, withoutKnownIds } from "../case-run/known-ids";
 import type { ElementProbe } from "../element-probe";
 import {
   caseReplay,
@@ -846,6 +847,23 @@ describe("the intake (SE flow WP6)", () => {
     expect(user).toEqual({ field: "userId", from: "page" });
   });
 
+  // Owner review of 42b4cd6c: every export drops the intake's IDs by value.
+  it("remembers the intake's IDs, so an export drops them by value", async () => {
+    const respond = createDiagnosisResponder({
+      intakeOf: async () => waiting(),
+    });
+    await respond("workflow X is missing from the widget", {
+      runContext: { conversationId: "s-k", tabId: 3 },
+    });
+    try {
+      expect(withoutKnownIds(`${TENANT} jane@example.com 5.x`)).toBe(
+        "[id] [id] 5.x",
+      );
+    } finally {
+      forgetCaseIds();
+    }
+  });
+
   it("passes the card's values on Run checks, and runs the check once ready", async () => {
     const intakeOf = vi.fn(async () => waiting({ ready: true }));
     const respond = createDiagnosisResponder({ intakeOf });
@@ -1398,7 +1416,8 @@ describe("the user's file for S-AUTO (SE flow WP8)", () => {
     };
     const respond = createDiagnosisResponder({
       filesOf: async () => evidence,
-      intakeOf: async () => ({ ready: true, symptoms: [] }) as Intake,
+      intakeOf: async () =>
+        ({ ready: true, symptoms: [], fields: [] }) as Intake,
       userFileOf,
     });
 

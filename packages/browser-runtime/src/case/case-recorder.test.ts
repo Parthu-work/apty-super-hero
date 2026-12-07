@@ -5,6 +5,7 @@ import type {
   TurnDecision,
 } from "@apty/agent-core";
 import { describe, expect, it, vi } from "vitest";
+import { forgetCaseIds, rememberCaseIds } from "../apty/case-run/known-ids.js";
 import { createCaseStore, memoryCaseRecords } from "../storage/case-store.js";
 import { createCaseRecorder } from "./case-recorder.js";
 
@@ -187,6 +188,23 @@ describe("the case recorder (KB-RAG K25, L1)", () => {
     expect((await recorder.current("conv-1"))?.symptom).toBe(
       "workflow not visible, tenant … app … env: … user id …, tenant key …, record …, step 3",
     );
+  });
+
+  // Owner review of 42b4cd6c: a bare 4.x tenant key follows no ID word.
+  it("keeps none of the case's own IDs in the symptom, with no ID word before them", async () => {
+    const recorder = recorderWith();
+    rememberCaseIds("yA87eWGa");
+    try {
+      await recorder.wrap(async () => CHECK)(
+        "workflow not visible on yA87eWGa",
+        ctx,
+      );
+      expect((await recorder.current("conv-1"))?.symptom).toBe(
+        "workflow not visible on [id]",
+      );
+    } finally {
+      forgetCaseIds();
+    }
   });
 
   it("does not record a local answer twice when the chat reports its result too, and takes a model's own check", async () => {

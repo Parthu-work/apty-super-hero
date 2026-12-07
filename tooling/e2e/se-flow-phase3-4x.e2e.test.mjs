@@ -453,6 +453,7 @@ describe("owner C14: the flow walk, 4.x, Phase 3 symptoms", () => {
         title,
         version: "4.x",
         fromContent: [TENANT],
+        ids: [TENANT, APP, ENV, USER],
       });
       content.overrides.clear();
       recordWalk(symptom, "4.x", steps);

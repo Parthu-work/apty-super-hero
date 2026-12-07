@@ -1,5 +1,6 @@
 import { closeCase, newCase } from "@apty/agent-core";
 import { describe, expect, it } from "vitest";
+import { forgetCaseIds, rememberCaseIds } from "../apty/case-run/known-ids.js";
 import {
   createCaseStore,
   type FeedbackRow,
@@ -30,6 +31,21 @@ describe("case outcomes (KB-RAG K25, L3)", () => {
       rightCardId: "4003",
       outcome: "resolved",
     });
+  });
+
+  // Owner review of 42b4cd6c: the note goes into the pilot CSV.
+  it("keeps none of the case's own IDs in the SE's note", async () => {
+    rememberCaseIds("yA87eWGa");
+    try {
+      const row = await recordOutcome(
+        store(),
+        { ...record(), outcome: "resolved", note: "fixed on yA87eWGa" },
+        NOW,
+      );
+      expect(row.note).toBe("fixed on [id]");
+    } finally {
+      forgetCaseIds();
+    }
   });
 
   it("the tracking sheet has the exact columns, quotes what needs it, and never runs a formula", () => {

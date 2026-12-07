@@ -223,6 +223,7 @@ describe("owner C14: the flow walk, 4.x, Phase 1 symptoms", () => {
         title,
         version: "4.x",
         fromContent: ["Sales team", "Call centre", "FIXTURE CRM", TENANT],
+        ids: [TENANT, APP, ENV, "user-0001"],
       });
       recordWalk(symptom, "4.x", steps);
       // Owner P4-Q2: only the widget's chat is missing in 4.x; the Agent's own Ask Dapty runs.

@@ -218,6 +218,7 @@ describe("owner C14: the flow walk, 4.x, Phase 2 symptoms", () => {
         title,
         version: "4.x",
         fromContent: [TENANT],
+        ids: [TENANT, APP, ENV, "user-0001"],
       });
       recordWalk(symptom, "4.x", steps);
       assert.deepEqual(

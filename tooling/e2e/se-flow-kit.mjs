@@ -346,7 +346,7 @@ export async function assertChecklistAfterReload(
   run,
   conversationName,
   fromContent = [],
-  { ruleRows = true } = {},
+  { ruleRows = true, ids = [] } = {},
 ) {
   const { panel } = run;
   const list = panel.getByTestId("case-checklist").last();
@@ -383,9 +383,8 @@ export async function assertChecklistAfterReload(
     if (ruleId) assert.equal(labels[index], RULE_LABELS[ruleId], ruleId);
   });
   for (const label of labels) assert.doesNotMatch(label, /^Rule [A-Z0-9]/);
-  const conversations = JSON.parse(await extensionStorageText(panel))[
-    "idb.apty-conversations-db.conversations"
-  ];
+  const stored = JSON.parse(await extensionStorageText(panel));
+  const conversations = stored["idb.apty-conversations-db.conversations"];
   assert.ok(conversations?.length > 0, "the chat is stored");
   for (const text of fromContent) {
     assert.ok(
@@ -393,6 +392,11 @@ export async function assertChecklistAfterReload(
       `${text} is not stored`,
     );
   }
+  const holders = Object.entries(stored).flatMap(([name, rows]) => {
+    const held = heldIds(JSON.stringify(rows), ids);
+    return held.length > 0 ? [`${name}: ${held.join(", ")}`] : [];
+  });
+  assert.deepEqual(holders, [], "the extension's storage holds the case's IDs");
 }
 
 /** The most requests the host held open at one time. */
@@ -778,12 +782,29 @@ export async function copiedAnswer(panel) {
   return until(() => panel.evaluate(() => window.__copied), 5_000, "the copy");
 }
 
+/**
+ * The case's own IDs, each as a whole token. A shorter ID (a 4.x
+ * environment "1") is not looked for by value: it would match any count;
+ * the Agent removes it only in its scoped form (`env-1`).
+ */
+function heldIds(text, ids = []) {
+  return ids.filter(
+    (id) =>
+      id.length >= 3 &&
+      new RegExp(
+        `(?<![A-Za-z0-9])${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`,
+      ).test(text),
+  );
+}
+
 /** WP10 item 5: no URL, page value or ID; content names and kb:// citations may stay. */
-function assertNoLeak(copied, userId) {
+function assertNoLeak(copied, userId, ids = []) {
   const leak =
     /.{0,40}(?:(?<!\bkb):\/\/|\b[0-9a-f]{8}-[0-9a-f]{4}-).{0,30}/i.exec(copied);
   assert.equal(leak, null, `the copy holds ${leak?.[0]}`);
   if (userId) assert.ok(!copied.includes(userId), "user ID");
+  const held = heldIds(copied, ids);
+  assert.deepEqual(held, [], `the copy holds ${held.join(", ")}`);
 }
 
 /**
@@ -924,7 +945,7 @@ export async function walkCase(h, spec) {
       assert.ok(head, `no case line in: ${copied.slice(0, 80)}`);
       status = head[1];
       assert.equal(head[2], spec.version, "the copy's version");
-      assertNoLeak(copied, spec.userId);
+      assertNoLeak(copied, spec.userId, spec.ids);
       return status;
     });
     await step("askAiAnyway", async () => {
@@ -959,6 +980,7 @@ export async function walkCase(h, spec) {
           `^${spec.message.slice(0, 30).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`,
         ),
         spec.fromContent ?? [],
+        { ids: spec.ids },
       );
     });
   } finally {

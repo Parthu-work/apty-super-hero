@@ -17,6 +17,7 @@
 import { redactText } from "../../runtime/redaction-mode.js";
 import type { StoredChatState } from "../apty-cdn-source.js";
 import { APP_FILES, TENANT_FILES } from "../apty-cdn-source.js";
+import { withoutKnownIds } from "../case-run/known-ids.js";
 import type { AptyPageProbe } from "../probes/tab-page.js";
 import type {
   DaptyEvidence,
@@ -364,10 +365,10 @@ export function summarizeDaptyTrace(
 
 const URL_IN_TEXT = /\b[a-z][a-z0-9+.-]*:\/\/[^\s)"']+/gi;
 
-/** Every string, recursively, redacted in the current mode and with no URL. */
+/** Every string, recursively, redacted in the current mode, with no URL and none of the case's IDs. */
 function redactStrings(value: unknown): unknown {
   if (typeof value === "string") {
-    return redactText(value).replace(URL_IN_TEXT, "[url]");
+    return withoutKnownIds(redactText(value)).replace(URL_IN_TEXT, "[url]");
   }
   if (Array.isArray(value)) return value.map(redactStrings);
   if (isRec(value)) {

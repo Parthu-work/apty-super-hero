@@ -1,10 +1,11 @@
 /**
  * Case outcomes for the KB owner (K25, L3): each row holds ids, numbers and
- * codes, and the SE's note Strict-redacted. Kept in apty-cases-db on this
+ * codes, and the SE's note Strict-redacted, with none of the case's IDs. Kept in apty-cases-db on this
  * device; the export is a file the SE reviews, then copies or downloads.
  * Nothing is sent.
  */
 import type { CaseRecord } from "@apty/agent-core";
+import { withoutKnownIds } from "../apty/case-run/known-ids.js";
 import { redactTextStrict } from "../runtime/redaction-mode.js";
 import type { CaseStore, FeedbackRow } from "../storage/case-store.js";
 
@@ -24,7 +25,7 @@ export async function recordOutcome(
     ...(record.rightCardId ? { rightCardId: record.rightCardId } : {}),
     outcome: record.outcome,
     ...(record.note
-      ? { note: redactTextStrict(record.note).slice(0, 1000) }
+      ? { note: withoutKnownIds(redactTextStrict(record.note)).slice(0, 1000) }
       : {}),
   };
   await store.addFeedback(row);

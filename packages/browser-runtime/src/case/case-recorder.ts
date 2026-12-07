@@ -24,6 +24,7 @@ import {
   turnStartsCase,
   withTurn,
 } from "@apty/agent-core";
+import { withoutKnownIds } from "../apty/case-run/known-ids.js";
 import type { DiagnosisResult } from "../apty/diagnosis/types.js";
 import { forgetCase } from "../apty/replay/case-replay.js";
 import { siteHostOf } from "../conversation/site-host.js";
@@ -119,7 +120,7 @@ const LONG_NUMBER = /(?<![\w.])\d{4,}(?![\w.])/g;
  * a value after an ID word, and numbers of four digits or more.
  */
 function withoutNamesOrIds(text: string, names: readonly string[]): string {
-  let out = text
+  let out = withoutKnownIds(text)
     .replace(QUOTED, "$1…")
     .replace(UUID, "…")
     .replace(NAMED_ID, "$1$2…")

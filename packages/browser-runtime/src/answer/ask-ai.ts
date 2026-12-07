@@ -3,7 +3,8 @@
  * `runCheck.packId = "ask-ai"`; the conversation's last case (masked, as
  * shown) and Ask Dapty's outcome become the prompt, the runner asks slot A
  * then slot B, and the result is an AI answer that passed the quality
- * check, or "Not enough evidence" with the claims to check.
+ * check, or "Not enough evidence" with the claims to check. The case's
+ * own IDs go by value before the chat's outbound filters see the prompt.
  */
 import {
   askAiPrompt,
@@ -13,6 +14,7 @@ import {
   qualityCheck,
 } from "@apty/agent-core";
 import type { LastCase } from "../apty/case-run/case-answer.js";
+import { withoutKnownIds } from "../apty/case-run/known-ids.js";
 import { type AskAiResult, type AskAiSlot, runAskAi } from "./runner.js";
 
 export const ASK_AI_TOOL = "ask_ai_anyway";
@@ -61,8 +63,16 @@ export function askAiRun(input: {
   }
   return runAskAi({
     slots: input.slots,
-    promptFor: () =>
-      askAiPrompt({ question: last.question, caseRun: last.caseRun }),
+    promptFor: () => {
+      const prompt = askAiPrompt({
+        question: last.question,
+        caseRun: last.caseRun,
+      });
+      return {
+        system: withoutKnownIds(prompt.system),
+        user: withoutKnownIds(prompt.user),
+      };
+    },
     quality: (answer) =>
       qualityCheck({
         answer,

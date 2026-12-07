@@ -1,6 +1,12 @@
-import type { CaseRunResult } from "@apty/agent-core";
-import { describe, expect, it } from "vitest";
-import { caseSupportText, checklistSupportText } from "./support-copy.js";
+import type { CaseRunResult, Intake } from "@apty/agent-core";
+import { afterEach, describe, expect, it } from "vitest";
+import { forgetCaseIds, rememberCaseIds } from "./known-ids.js";
+import { contextRow } from "./rows.js";
+import {
+  caseSupportText,
+  checklistSupportText,
+  supportClean,
+} from "./support-copy.js";
 
 const ID = "0d000000-0000-7000-8000-000000000002";
 const caseRun: CaseRunResult = {
@@ -137,7 +143,7 @@ describe("caseSupportText with the checklist (owner U-1)", () => {
       [
         "Checklist: Checked 3 areas: 1 ✓, 1 ✗, 1 ?",
         "  Context ✓",
-        "    ✓ Apty 5.x, tenant tenant-[id]",
+        "    ✓ Apty 5.x",
         "  Item ✗",
         "    ✗ Hidden: Workflow [id] is hidden.",
         "  Audience ?",
@@ -164,5 +170,48 @@ describe("caseSupportText with the checklist (owner U-1)", () => {
 
   it("has no checklist section without rows", () => {
     expect(caseSupportText(caseRun, [])).not.toContain("Checklist:");
+  });
+});
+
+// Owner review of 42b4cd6c: a 4.x tenant key is an 8-character code, which
+// no shape rule catches (apty-assist player3.0/src/inject-template.js:17@bbb4cbc5).
+describe("Copy for support with a 4.x context (owner review of 42b4cd6c)", () => {
+  const KEY = "yA87eWGa";
+  const intake: Intake = {
+    symptoms: ["S-LIST"],
+    groups: [],
+    fields: [
+      { field: "version", value: "4.x", from: "page" },
+      { field: "tenantId", value: KEY, from: "page" },
+      { field: "applicationId", value: "301", from: "page" },
+      { field: "environmentId", value: "1", from: "page" },
+    ],
+    missing: [],
+    openPage: false,
+    userCopyStep: false,
+    askFirst: false,
+  };
+
+  afterEach(() => forgetCaseIds());
+
+  it("reads the Context row as the version alone, as the stored chat does", () => {
+    const text = caseSupportText({ ...caseRun, version: "4.x" }, [
+      contextRow(intake),
+    ]);
+
+    expect(text).toContain("  Context ✓\n    ✓ Apty 4.x");
+    expect(text).not.toContain(KEY);
+  });
+
+  it("drops the case's IDs by value, as whole tokens, beside the shape rules", () => {
+    rememberCaseIds(KEY, "301", "1", "user-0001", undefined);
+
+    expect(
+      supportClean(
+        `${KEY} app 301 env 1 for user-0001; tenant-${KEY}/app-301/env-1/flow.json; 3010 ${KEY}x`,
+      ),
+    ).toBe(
+      `[id] app [id] env 1 for [id]; tenant-[id]/app-[id]/env-[id]/flow.json; 3010 ${KEY}x`,
+    );
   });
 });
