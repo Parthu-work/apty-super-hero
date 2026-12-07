@@ -149,7 +149,9 @@ export function readPageInputsInPage(
     return { ok: true, value: cur };
   };
 
-  const windowValues: Record<string, ReadValue> = {};
+  // Keyed by names from Apty content or the page's URL: no prototype, so
+  // "__proto__" or "constructor" is an own key like any other.
+  const windowValues: Record<string, ReadValue> = Object.create(null);
   for (const path of request.window.slice(0, 200)) {
     const read = walk(window, path);
     windowValues[path] = read.ok
@@ -159,7 +161,7 @@ export function readPageInputsInPage(
 
   let storageBlocked = false;
   const storage = (kind: "localStorage" | "sessionStorage", keys: string[]) => {
-    const out: Record<string, string | null> = {};
+    const out: Record<string, string | null> = Object.create(null);
     try {
       const area = window[kind];
       for (const key of keys.slice(0, 200)) {
@@ -172,7 +174,7 @@ export function readPageInputsInPage(
     return out;
   };
 
-  const cookies: Record<string, string | undefined> = {};
+  const cookies: Record<string, string | undefined> = Object.create(null);
   const jar = (() => {
     try {
       return document.cookie.split("; ");
@@ -213,7 +215,7 @@ export function readPageInputsInPage(
         )
       : null;
 
-  const params: Record<string, string | string[]> = {};
+  const params: Record<string, string | string[]> = Object.create(null);
   new URLSearchParams(location.search).forEach((value, key) => {
     const was = params[key];
     params[key] =

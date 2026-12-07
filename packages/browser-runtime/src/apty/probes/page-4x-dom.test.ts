@@ -82,3 +82,19 @@ describe("readPage4xInPage: announcements dismissed this session (A4-08)", () =>
     ).toBeUndefined();
   });
 });
+
+describe("readPage4xInPage: step IDs are Apty content's", () => {
+  it("keeps a step ID such as __proto__ as an own key (CodeQL js/prototype-polluting-assignment)", () => {
+    const read = readPage4xInPage({
+      steps: ["__proto__", "constructor"].map((id) => ({
+        id,
+        type: 3 as const,
+        selector: "#absent",
+      })),
+    });
+    expect(Object.entries(read.elements)).toEqual([
+      ["__proto__", "absent"],
+      ["constructor", "absent"],
+    ]);
+  });
+});

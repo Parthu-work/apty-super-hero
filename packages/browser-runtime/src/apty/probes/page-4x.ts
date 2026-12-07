@@ -210,7 +210,8 @@ export function readPage4xInPage(request: Page4xRequest): Page4xRead {
     }
     return hits >= 6 ? "present" : "not_visible";
   };
-  const elements: Page4xRead["elements"] = {};
+  // Step IDs are Apty content's: no prototype, so any ID is an own key.
+  const elements: Page4xRead["elements"] = Object.create(null);
   for (const step of request.steps.slice(0, 200)) {
     try {
       elements[step.id] = stateOf(

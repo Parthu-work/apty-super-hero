@@ -133,4 +133,41 @@ describe("readPageInputsInPage (MAIN world, D-WIN: properties only)", () => {
     });
     expect(facts.userAgent).toContain("jsdom");
   });
+
+  // CodeQL js/prototype-polluting-assignment: the names below are the page's
+  // (its URL) or Apty content's (request keys), never ours.
+  it("keeps page and request names such as __proto__ and constructor as own keys", () => {
+    const prototypeKeys = Object.getOwnPropertyNames(Object.prototype);
+    window.history.replaceState(
+      {},
+      "",
+      "/leads?__proto__=x&__proto__=w&constructor=y&toString=z",
+    );
+    localStorage.setItem("__proto__", "stored");
+    const names = ["__proto__", "constructor"];
+    const facts = readPageInputsInPage({
+      ...none,
+      window: names,
+      localStorage: names,
+      sessionStorage: names,
+      cookie: names,
+    });
+
+    expect(Object.entries(facts.page.params)).toEqual([
+      ["__proto__", ["x", "w"]],
+      ["constructor", "y"],
+      ["toString", "z"],
+    ]);
+    for (const record of [
+      facts.window,
+      facts.localStorage,
+      facts.sessionStorage,
+      facts.cookie,
+    ]) {
+      expect(Object.keys(record)).toEqual(names);
+    }
+    expect(facts.localStorage.__proto__).toBe("stored");
+    expect(Object.getOwnPropertyNames(Object.prototype)).toEqual(prototypeKeys);
+    expect(({} as Record<string, unknown>).x).toBeUndefined();
+  });
 });
