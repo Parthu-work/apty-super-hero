@@ -389,11 +389,19 @@ export function buildDaptyEvidenceBundle({
   versions,
   generatedAt = new Date(),
 }: DaptyEvidenceBundleInput) {
-  const { daptyEvidence, ...rest } = result;
+  // The kept checklist's Context row names the tenant; the case's rows are
+  // in `caseRun` without it.
+  const { daptyEvidence, checklist: _checklist, ...rest } = result;
   // The user's question is their own words: the bundle keeps no conversation text.
-  const shown = rest.dapty
-    ? { ...rest, dapty: { ...rest.dapty, lastQuestion: undefined } }
-    : rest;
+  const shown = {
+    ...rest,
+    ...(rest.dapty
+      ? { dapty: { ...rest.dapty, lastQuestion: undefined } }
+      : {}),
+    ...(rest.caseRun
+      ? { caseRun: { ...rest.caseRun, question: undefined } }
+      : {}),
+  };
   return redactStrings({
     bundleVersion: DAPTY_EVIDENCE_BUNDLE_VERSION,
     generatedAt: generatedAt.toISOString(),
@@ -404,7 +412,7 @@ export function buildDaptyEvidenceBundle({
     bundleVersion: string;
     generatedAt: string;
     versions: DaptyEvidenceBundleInput["versions"];
-    result: Omit<DiagnosisResult, "daptyEvidence">;
+    result: Omit<DiagnosisResult, "daptyEvidence" | "checklist">;
     evidence: DaptyEvidenceSummary | null;
   };
 }

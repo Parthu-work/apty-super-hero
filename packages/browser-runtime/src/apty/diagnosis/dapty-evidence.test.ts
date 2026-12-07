@@ -14,7 +14,9 @@ const settings = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 };
 
 import { resetRedactionModeForTests } from "../../runtime/redaction-mode";
+import { currentValuePolicy } from "../../runtime/value-policy";
 import { createCdnResourceSource } from "../apty-cdn-source";
+import { contextRow, keptChecklist } from "../case-run/rows";
 import type { AptyPage } from "../probes/tab-page";
 import { createReplaySource } from "../replay/content-source";
 import {
@@ -240,6 +242,47 @@ describe("the Ask Dapty evidence bundle", () => {
     ]) {
       expect(json, secret).not.toContain(secret);
     }
+  });
+
+  // The case's kept checklist (owner U-1) opens with "Apty 5.x, tenant <id>".
+  it("holds no ID or question from the case's kept checklist or run", async () => {
+    const result = await runCheck();
+    const context = contextRow({
+      symptoms: ["S-DAPTY"],
+      groups: [],
+      fields: [
+        { field: "version", value: "5.x", from: "page" },
+        { field: "tenantId", value: TENANT, from: "page" },
+      ],
+      missing: [],
+      openPage: false,
+      userCopyStep: false,
+      askFirst: false,
+    });
+    const question = "Dapty suggested a workflow but nothing opens";
+    const bundle = buildDaptyEvidenceBundle({
+      result: {
+        ...result,
+        checklist: keptChecklist([context], currentValuePolicy()),
+        caseRun: {
+          status: "clear",
+          headline: "No issue found in Apty's data",
+          version: "5.x",
+          symptoms: ["S-DAPTY"],
+          issues: [],
+          candidates: [],
+          notChecked: [],
+          rows: [],
+          question,
+        },
+      },
+      versions: { agent: "0.1.0", commit: "abc1234", chrome: "130.0.0.0" },
+    });
+    const json = JSON.stringify(bundle);
+
+    expect(json).not.toContain(TENANT);
+    expect(json).not.toContain(question);
+    expect(bundle.result.caseRun?.status).toBe("clear");
   });
 
   it("summarizes the chat call and the chat panel's markers, with no text", () => {
