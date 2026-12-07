@@ -172,7 +172,8 @@ function flagsFinding(input: Load4xInput): Finding | undefined {
   const agentFailed =
     flags.status === "failed" ||
     flags.status === "http_error" ||
-    flags.status === "too_large_to_redact";
+    flags.status === "too_large_to_redact" ||
+    flags.status === "not_read";
   return agentFailed
     ? {
         ...base,

@@ -297,6 +297,9 @@ export function asCall(
       failed: true,
       status: 0,
       ...(result.failure === "unparsable" ? { notJson: true } : {}),
+      ...(result.failure === "too_large" || result.failure === "case_too_large"
+        ? { notRead: true }
+        : {}),
       // The SE reads this: a network failure's detail is the browser's own
       // message ("Failed to fetch"), which needs the lead; every other
       // detail is already a sentence, and the failure code is not for them.

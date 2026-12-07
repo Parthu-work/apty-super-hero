@@ -308,6 +308,29 @@ describe("owner push 3e: a feature-flag.json the 4.x player cannot load either",
     expect(network.files["feature-flag.json"]?.notJson).toBeUndefined();
     expect(publishing4x(network)).toBe("unknown");
   });
+
+  it.each([
+    ["too_large", "The file is over 5242880 bytes, the limit for one file."],
+    [
+      "case_too_large",
+      "This case has read over 26214400 bytes of Apty content, the limit for one case.",
+    ],
+  ] as const)("a replayed file the Agent did not read (%s) is not read, with why; the request did not fail (live case 2)", async (failure, detail) => {
+    const resource = asCall(
+      { ok: false, file: "feature-flag.json", path, failure, detail },
+      CDN4,
+      0,
+      1,
+    )?.resource as AptyObservedResource;
+    const evidence = await loadEvidenceFrom(one(resource), [
+      "feature-flag.json",
+    ]);
+    expect(evidence.files["feature-flag.json"]).toMatchObject({
+      status: "not_read",
+      detail,
+    });
+    expect(publishing4x(evidence)).toBe("unknown");
+  });
 });
 
 describe("loadEvidenceFrom and root files (AUDIT-CORRECTIONS B2)", () => {

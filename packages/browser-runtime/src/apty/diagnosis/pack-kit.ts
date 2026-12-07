@@ -165,6 +165,11 @@ export const FILE_PROBLEMS: Record<
     text: (f) =>
       `${f.name} is too large to redact, so it was not read.${f.detail ? ` ${f.detail}` : ""}`,
   },
+  not_read: {
+    reason: "notRead",
+    nextCheck: "fileNotRead",
+    text: (f) => `${f.name} was not read.${f.detail ? ` ${f.detail}` : ""}`,
+  },
   unparsable: {
     reason: "unparsable",
     nextCheck: "openResponse",

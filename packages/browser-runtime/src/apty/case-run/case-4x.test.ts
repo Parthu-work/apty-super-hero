@@ -250,6 +250,17 @@ describe("noData4x: a file the case cannot read (owner C14 gap, 4.x)", () => {
     );
   });
 
+  it("a tooltip.json the Agent did not read is no data, with why, not a failed request", () => {
+    const evidence = withFile("tooltip.json", {
+      status: "not_read",
+      httpStatus: 200,
+      detail: "The file is over 5242880 bytes, the limit for one file.",
+    });
+    expect(noData4x(evidence, true, ["S-TOOLTIP"])).toBe(
+      "tooltip.json was not read. The file is over 5242880 bytes, the limit for one file.",
+    );
+  });
+
   it("an empty list stays the groups' finding", () => {
     const evidence = withFile("announcement.json", {
       status: "empty",

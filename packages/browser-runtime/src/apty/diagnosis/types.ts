@@ -76,6 +76,8 @@ export type FileStatus =
   | "body_denied"
   | "body_unavailable"
   | "too_large_to_redact"
+  /** The content host answered, but the Agent did not use the body; `detail` says why. */
+  | "not_read"
   | "unparsable";
 
 export interface LoadedFile {
@@ -404,6 +406,7 @@ export type GateReason =
   | "pending"
   | "denied"
   | "bodyUnavailable"
+  | "notRead"
   | "unparsable"
   | "version4x"
   | "envLoaded"
@@ -613,6 +616,7 @@ export type NextCheck =
   | "waitForLoad"
   | "denyList"
   | "bodyLimit"
+  | "fileNotRead"
   | "openResponse"
   | "caseOnPage4x"
   | "evidence4x"

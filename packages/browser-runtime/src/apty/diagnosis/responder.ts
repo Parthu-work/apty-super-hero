@@ -212,6 +212,8 @@ export const NEXT_CHECK_TEXT: Record<NextCheck, string> = {
     "Remove the entry from Settings > Data handling > body deny list to let this file be checked.",
   bodyLimit:
     "The Client did not keep this body (size limit or eviction). Reload and check again, or paste the file.",
+  fileNotRead:
+    "The file was not read (the reason is above), so this answer says nothing about what it holds. Send support the file's name and the reason.",
   openResponse: "Open the response and see what the server returned.",
   caseOnPage4x:
     "Not checked here: this check has no 4.x version for this item. Ask about the item in the chat with its page open in this tab: the case's 4.x rows check it.",
