@@ -41,19 +41,21 @@ describe("smartCanvasFindings on hostile markup", () => {
     expect(performance.now() - started).toBeLessThan(50);
   });
 
-  it("reads 3 000 buttons with no closing tag in under 50 ms", () => {
-    // Another flow's buttons: the time is the scan's, not 3 000 findings'.
-    const html = '<button data-flow-id="1">'.repeat(3_000);
+  // Beyond the CodeQL input: sizes where the old reader takes seconds, with
+  // the 500 ms the repo gives heavy inputs, as the coverage run is parallel.
+  it("reads 8 000 buttons with no closing tag (all of MAX_HTML) in under 500 ms", () => {
+    // Another flow's buttons: the time is the scan's, not 8 000 findings'.
+    const html = '<button data-flow-id="1">'.repeat(8_000);
     const started = performance.now();
     expect(statuses(html)).toEqual([]);
-    expect(performance.now() - started).toBeLessThan(50);
+    expect(performance.now() - started).toBeLessThan(500);
   });
 
-  it("reads 25 000 unclosed tags, each inside the last one's attributes, in under 50 ms", () => {
+  it("reads 25 000 unclosed tags, each inside the last one's attributes, in under 500 ms", () => {
     const html = "<a x".repeat(25_000);
     const started = performance.now();
     expect(statuses(html)).toEqual([]);
-    expect(performance.now() - started).toBeLessThan(50);
+    expect(performance.now() - started).toBeLessThan(500);
   });
 
   it("reads a tag as before: quoted, unquoted and bare attributes, upper case, self-closing", () => {

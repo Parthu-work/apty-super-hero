@@ -45,35 +45,49 @@ function tokenAt(re: RegExp, text: string, at: number) {
  */
 function tagEnds(text: string) {
   const n = text.length;
-  const spaceEnd = new Int32Array(n + 2).fill(n);
-  const attrNameEnd = new Int32Array(n + 1).fill(n);
-  const bareEnd = new Int32Array(n + 1).fill(n);
-  const nextDouble = new Int32Array(n + 2).fill(-1);
-  const nextSingle = new Int32Array(n + 2).fill(-1);
-  for (let i = n - 1; i >= 0; i--) {
-    const c = text.charCodeAt(i);
-    const white =
-      c === 32 ||
-      (c >= 9 && c <= 13) ||
-      (c > 127 && WHITE.test(String.fromCharCode(c)));
-    spaceEnd[i] = white ? (spaceEnd[i + 1] as number) : i;
-    bareEnd[i] = white || c === GT ? i : (bareEnd[i + 1] as number);
-    attrNameEnd[i] =
-      white || c === EQUALS || c === GT || c === SLASH
-        ? i
-        : (attrNameEnd[i + 1] as number);
-    nextDouble[i] = c === DOUBLE ? i : (nextDouble[i + 1] as number);
-    nextSingle[i] = c === SINGLE ? i : (nextSingle[i + 1] as number);
-  }
-  const listEnd = new Int32Array(n + 1).fill(-1);
-  const tagEnd = new Int32Array(n + 1).fill(-1);
+  // Run ends at or after each position; n (or -1 for a quote) past the text.
+  const spaceEnd = new Int32Array(n + 2);
+  const attrNameEnd = new Int32Array(n + 1);
+  const bareEnd = new Int32Array(n + 1);
+  const nextDouble = new Int32Array(n + 2);
+  const nextSingle = new Int32Array(n + 2);
+  spaceEnd[n] = n;
+  spaceEnd[n + 1] = n;
+  attrNameEnd[n] = n;
+  bareEnd[n] = n;
+  nextDouble[n] = -1;
+  nextDouble[n + 1] = -1;
+  nextSingle[n] = -1;
+  nextSingle[n + 1] = -1;
+  // Where the attribute list and the tag end from each position, or -1.
+  const listEnd = new Int32Array(n + 1);
+  const tagEnd = new Int32Array(n + 1);
+  listEnd[n] = -1;
+  tagEnd[n] = -1;
   const continueAt = (p: number, next: number) => {
     if (next < 0 || (tagEnd[next] as number) < 0) return false;
     listEnd[p] = listEnd[next] as number;
     tagEnd[p] = tagEnd[next] as number;
     return true;
   };
-  for (let p = n; p >= 0; p--) {
+  // One pass from the end: position p reads only what lies at or after it.
+  for (let p = n - 1; p >= 0; p--) {
+    const c = text.charCodeAt(p);
+    const white =
+      c === 32 ||
+      (c >= 9 && c <= 13) ||
+      (c > 127 && WHITE.test(String.fromCharCode(c)));
+    spaceEnd[p] = white ? (spaceEnd[p + 1] as number) : p;
+    bareEnd[p] = white || c === GT ? p : (bareEnd[p + 1] as number);
+    attrNameEnd[p] =
+      white || c === EQUALS || c === GT || c === SLASH
+        ? p
+        : (attrNameEnd[p + 1] as number);
+    nextDouble[p] = c === DOUBLE ? p : (nextDouble[p + 1] as number);
+    nextSingle[p] = c === SINGLE ? p : (nextSingle[p + 1] as number);
+
+    listEnd[p] = -1;
+    tagEnd[p] = -1;
     const s = spaceEnd[p] as number;
     const name = s < n ? (attrNameEnd[s] as number) : s;
     if (s > p && name > s) {
