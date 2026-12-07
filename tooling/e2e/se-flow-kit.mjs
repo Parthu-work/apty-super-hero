@@ -635,6 +635,47 @@ export async function until(test, ms, what) {
 }
 
 /**
+ * Deletes the stored chats holding `text` once the panel has saved them. A
+ * test whose SE types IDs into the message uses it, as their own words are
+ * kept by design, so that a later "content is not stored" check in the same
+ * browser reads only its own case.
+ */
+export async function forgetChatsWith(panel, text) {
+  const removed = await panel.evaluate(async (text) => {
+    const read = (req) =>
+      new Promise((resolve, reject) => {
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    const db = await read(indexedDB.open("apty-conversations-db"));
+    try {
+      for (let tries = 0; tries < 300; tries += 1) {
+        const rows = await read(
+          db.transaction("conversations").objectStore("conversations").getAll(),
+        );
+        const ids = rows
+          .filter((row) => JSON.stringify(row).includes(text))
+          .map((row) => row.id);
+        if (ids.length > 0) {
+          const tx = db.transaction("conversations", "readwrite");
+          for (const id of ids) tx.objectStore("conversations").delete(id);
+          await new Promise((resolve, reject) => {
+            tx.oncomplete = resolve;
+            tx.onerror = () => reject(tx.error);
+          });
+          return ids.length;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      return 0;
+    } finally {
+      db.close();
+    }
+  }, text);
+  assert.ok(removed > 0, "the chat was never stored");
+}
+
+/**
  * Everything the extension keeps, as one string: chrome.storage (local,
  * session, sync) and every IndexedDB store, read from an extension page.
  */

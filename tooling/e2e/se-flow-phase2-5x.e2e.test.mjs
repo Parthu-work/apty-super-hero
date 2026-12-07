@@ -25,6 +25,7 @@ import {
   assertBareHowTo,
   assertCleanCase,
   assertFollowUpAndRecheck,
+  forgetChatsWith,
   recordWalk,
   runCase,
   startContentHost,
@@ -281,19 +282,27 @@ describe("Phase 2, 5.x: wording and context", () => {
     const run = await caseOn("/app.html", {
       message: `My tooltip 'Lead source help' isn't showing, tenant ${TENANT} application ${APP} environment ${ENV}`,
       title: TOOLTIP_TITLE,
+      keep: true,
     });
-    clean(run);
-    assert.ok(
-      !run.requests.some((r) => r.path.endsWith("/app-urls.json")),
-      "no app-urls.json with the IDs given",
-    );
-    assert.ok(
-      run.notChecked.includes(
-        "Page address matching, because you gave the IDs",
-      ),
-      run.notChecked.join(" | "),
-    );
-    assert.ok(run.issues.includes("TP5-T5-04"), run.issues.join());
+    try {
+      clean(run);
+      assert.ok(
+        !run.requests.some((r) => r.path.endsWith("/app-urls.json")),
+        "no app-urls.json with the IDs given",
+      );
+      assert.ok(
+        run.notChecked.includes(
+          "Page address matching, because you gave the IDs",
+        ),
+        run.notChecked.join(" | "),
+      );
+      assert.ok(run.issues.includes("TP5-T5-04"), run.issues.join());
+    } finally {
+      // The SE typed the tenant: the later walks' "not stored" check is for content read.
+      await forgetChatsWith(run.panel, TENANT);
+      await run.panel.close();
+      await run.page.close();
+    }
   });
 
   it("IDs found on the page: app-urls.json is read once and the environment comes from the page's address", async () => {
