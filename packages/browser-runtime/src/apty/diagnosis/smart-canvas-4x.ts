@@ -24,13 +24,12 @@ const SPACE = /\s*/y;
 const ATTR_NAME = /[^\s=>/]+/y;
 const VALUE = /"([^"]*)"|'([^']*)'|([^\s>]+)/y;
 const BARE = /[^\s>]+/y;
-const WHITE_RUN = /\s+/g;
+const WHITE = /\s/g;
 const ELEMENT_START = /<[a-zA-Z]/g;
 const DOUBLE = '"'.charCodeAt(0);
 const SINGLE = "'".charCodeAt(0);
 const SLASH = "/".charCodeAt(0);
 const EQUALS = "=".charCodeAt(0);
-const GT = ">".charCodeAt(0);
 
 function tokenAt(re: RegExp, text: string, at: number) {
   re.lastIndex = at;
@@ -59,55 +58,59 @@ function tagEnds(text: string) {
   // At the start of each run of white space, where the run ends; 0 elsewhere.
   const runEnd = new Int32Array(n + 1);
   const starts: number[] = [];
-  WHITE_RUN.lastIndex = 0;
-  for (let run = WHITE_RUN.exec(text); run; run = WHITE_RUN.exec(text)) {
-    runEnd[run.index] = run.index + run[0].length;
-    starts.push(run.index);
+  WHITE.lastIndex = 0;
+  while (WHITE.test(text)) {
+    const start = WHITE.lastIndex - 1;
+    const stop = tokenEnd(SPACE, text, start);
+    runEnd[start] = stop;
+    starts.push(start);
+    WHITE.lastIndex = stop;
   }
-  const spaceEnd = (at: number) => runEnd[at] || at;
+  // Where the attribute list and the tag end from a position, or -1: set
+  // first where `\/?>` ends a tag, then for each run's start.
   const listEnd = new Int32Array(n + 1).fill(-1);
   const tagEnd = new Int32Array(n + 1).fill(-1);
-  const tagEndAt = (at: number): number => {
-    if (runEnd[at]) return tagEnd[at] as number;
-    const c = text.charCodeAt(at);
-    if (c === GT) return at + 1;
-    return c === SLASH && text.charCodeAt(at + 1) === GT ? at + 2 : -1;
-  };
-  const listEndAt = (at: number): number =>
-    runEnd[at] ? (listEnd[at] as number) : at;
-  const continueAt = (p: number, next: number) => {
-    const end = tagEndAt(next);
-    if (end < 0) return false;
-    tagEnd[p] = end;
-    listEnd[p] = listEndAt(next);
-    return true;
-  };
+  for (let gt = text.indexOf(">"); gt >= 0; gt = text.indexOf(">", gt + 1)) {
+    listEnd[gt] = gt;
+    tagEnd[gt] = gt + 1;
+    if (text.charCodeAt(gt - 1) === SLASH) {
+      listEnd[gt - 1] = gt - 1;
+      tagEnd[gt - 1] = gt + 1;
+    }
+  }
   for (let i = starts.length - 1; i >= 0; i--) {
     const p = starts[i] as number;
     const s = runEnd[p] as number;
+    // Where the match goes on after one more attribute, or -1.
+    let next = -1;
     const name = tokenEnd(ATTR_NAME, text, s);
     if (name > s) {
-      const equals = spaceEnd(name);
+      const equals = (runEnd[name] as number) || name;
       if (text.charCodeAt(equals) === EQUALS) {
-        const v = spaceEnd(equals + 1);
+        const v = (runEnd[equals + 1] as number) || equals + 1;
         const quote = text.charCodeAt(v);
         const close =
           quote === DOUBLE || quote === SINGLE
             ? text.indexOf(text.charAt(v), v + 1)
             : -1;
-        if (close >= 0 && continueAt(p, close + 1)) continue;
-        const bare = tokenEnd(BARE, text, v);
-        if (bare > v && continueAt(p, bare)) continue;
+        if (close >= 0 && (tagEnd[close + 1] as number) >= 0) {
+          next = close + 1;
+        } else {
+          const bare = tokenEnd(BARE, text, v);
+          if (bare > v && (tagEnd[bare] as number) >= 0) next = bare;
+        }
       }
-      if (continueAt(p, name)) continue;
+      if (next < 0 && (tagEnd[name] as number) >= 0) next = name;
     }
-    const end = tagEndAt(s);
-    if (end >= 0) {
-      tagEnd[p] = end;
+    if (next >= 0) {
+      listEnd[p] = listEnd[next] as number;
+      tagEnd[p] = tagEnd[next] as number;
+    } else if ((tagEnd[s] as number) >= 0) {
       listEnd[p] = p;
+      tagEnd[p] = tagEnd[s] as number;
     }
   }
-  return { listEndAt, tagEndAt };
+  return { listEnd, tagEnd };
 }
 
 /** The attributes as the old ATTR regex read a tag's attribute list. */
@@ -162,7 +165,7 @@ function tagsOf(html: string): Tag[] {
     closes.push(at);
   }
   const elements = [...text.matchAll(ELEMENT_START)].map((m) => m.index ?? 0);
-  const { listEndAt, tagEndAt } = tagEnds(text);
+  const { listEnd, tagEnd } = tagEnds(text);
   const closeCursor = { i: 0 };
   const elementCursor = { i: 0 };
   const out: Tag[] = [];
@@ -174,7 +177,7 @@ function tagsOf(html: string): Tag[] {
     const name = tokenAt(NAME, text, open + 1);
     if (!name) continue;
     const afterName = open + 1 + name[0].length;
-    const end = tagEndAt(afterName);
+    const end = tagEnd[afterName] ?? -1;
     if (end < 0) continue;
     const tagName = name[0].toLowerCase();
     const close = nextFrom(closes, closeCursor, end);
@@ -184,7 +187,7 @@ function tagsOf(html: string): Tag[] {
       nextFrom(elements, elementCursor, end) < close;
     out.push({
       name: tagName,
-      attrs: attrsOf(text.slice(afterName, listEndAt(afterName))),
+      attrs: attrsOf(text.slice(afterName, listEnd[afterName])),
       holdsElements,
     });
     open = end - 1;
