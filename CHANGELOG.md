@@ -6,6 +6,13 @@ full commit-level history.
 
 ## Unreleased
 
+- **Owner CodeQL review of PR #138 (2026-12-07): security fixes**:
+  - A smart-canvas template's markup (SCR-16/4x) is read in linear time: hostile markup could make the old tag regexes backtrack for minutes. The findings are the same.
+  - The page's URL parameters, and the window paths, storage keys, cookie names and 4.x step IDs Apty content names, are kept in records with no prototype, so a name such as `__proto__` or `constructor` is an own key and can't change a record's prototype.
+  - No local-only value (screen token, the 4.x session tracker flag) is put back through a `__proto__`, `constructor` or `prototype` key.
+  - A model's answer is checked in linear time and at most 20 000 characters; a longer answer fails the check ("the answer goes on past what the check reads"), so unread text is never shown as checked.
+  - The empty-HTML check strips tags until nothing changes (it reads every value as before), and the regex worker answers only its own well-formed messages.
+
 - **Owner P4-Q3 (2026-12-07): copy a "Not in this version" card**: the card for a feature the page's version lacks (the widget's Ask Dapty chat or reminders on 4.x) now has a ⋯ menu with Copy answer alone, which copies its title and sentence, cleaned as Copy for support is. It has no source line, Why this answer or support bundle, as no check ran.
 
 - **Owner review of D (2026-12-07): no 4.x tenant key leaves the panel**: Copy for support on a 4.x case held "Apty 4.x, tenant <key>", as a 4.x tenant key is an 8-character code no ID pattern catches. The checklist's Context row now reads "Apty <version>" in the copy, as in a saved chat, and the IDs a case used (tenant, application, environment, user, chat; 3 characters or more) are removed by value from Copy for support, the Ask Dapty evidence bundle, the support bundle, the Ask AI anyway prompt, the closed case's symptom and the feedback note (pilot CSV).

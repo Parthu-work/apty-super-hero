@@ -11,6 +11,9 @@ value from every export (`e2cbdc63`; the 4.x tenant key leaked through
 Copy for support), P4-Q3 (`704a5aaf`, Copy answer on a `notInVersion`
 card), three test-tool fixes, and the affected E2E files whole (187/187).
 Review: §4 "Owner review of D" (every exit), §6, "D: the final run".
+Then the owner's CodeQL review of PR #138: alerts 1-9 fixed on
+`phase1-4x` (one commit per group, §6 rows "owner CodeQL"); the
+regex-worker alert is the owner's to dismiss as a false positive.
 
 ## Exact next step
 
