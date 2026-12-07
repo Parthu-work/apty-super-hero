@@ -34,9 +34,9 @@ export const STATUS_ICON: Record<RowStatus, typeof CircleCheck> = {
 };
 
 export const STATUS_TONE: Record<RowStatus, string> = {
-  pass: "text-emerald-600 dark:text-emerald-400",
+  pass: "text-success",
   fail: "text-destructive",
-  unknown: "text-amber-600 dark:text-amber-400",
+  unknown: "text-warning",
   info: "text-muted-foreground",
 };
 

@@ -103,7 +103,7 @@ export function IntakeCard({ intake, onRun, busy = false }: IntakeCardProps) {
   return (
     <Card data-testid="intake-card">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
+        <CardTitle className="flex items-center gap-2">
           <ClipboardList aria-hidden="true" className="h-4 w-4" />
           {t("intake.title")}
         </CardTitle>
