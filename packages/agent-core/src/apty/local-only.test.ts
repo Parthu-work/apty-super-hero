@@ -72,3 +72,37 @@ describe("the 4.x session tracker flag kept for D-41 only (owner A3)", () => {
     ).toEqual(flags.widgetSessionTracker);
   });
 });
+
+// CodeQL js/prototype-polluting-assignment: JSON.parse makes "__proto__" an
+// own key, so a path can name it.
+describe("withLocalOnly and prototype names in a path", () => {
+  it("puts nothing back through a __proto__, constructor or prototype step", () => {
+    const text =
+      '{"__proto__":{"screenToken":"t-1"},"constructor":{"prototype":{"screenToken":"t-2"}},"a":{"screenToken":"t-3"}}';
+    const redacted = JSON.parse(
+      text.replace(/"t-\d"/g, '"<REDACTED>"'),
+    ) as Record<string, unknown>;
+    const values = localOnlyValuesOfText(text);
+    expect(values.map((v) => v.path)).toEqual([
+      ["__proto__", "screenToken"],
+      ["constructor", "prototype", "screenToken"],
+      ["a", "screenToken"],
+    ]);
+
+    const restored = withLocalOnly(redacted, values);
+
+    expect(JSON.stringify(restored)).toBe(
+      '{"__proto__":{"screenToken":"<REDACTED>"},"constructor":{"prototype":{"screenToken":"<REDACTED>"}},"a":{"screenToken":"t-3"}}',
+    );
+    expect(Object.getPrototypeOf(restored)).toBe(Object.prototype);
+    expect(({} as Record<string, unknown>).screenToken).toBeUndefined();
+  });
+
+  it("writes no key named __proto__, even where the redaction left a string", () => {
+    const restored = withLocalOnly(JSON.parse('{"__proto__":"<REDACTED>"}'), [
+      { path: ["__proto__"], value: '{"polluted":true}', json: true },
+    ]) as Record<string, unknown>;
+    expect(Object.getPrototypeOf(restored)).toBe(Object.prototype);
+    expect(JSON.stringify(restored)).toBe('{"__proto__":"<REDACTED>"}');
+  });
+});

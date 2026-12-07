@@ -29,6 +29,16 @@ export interface LocalOnlyValue {
 
 const MAX_DEPTH = 32;
 
+/**
+ * JSON.parse makes these own keys, so a path can name them; no value is put
+ * back through one (CodeQL js/prototype-polluting-assignment).
+ */
+const PROTOTYPE_NAMES: ReadonlySet<string | number> = new Set([
+  "__proto__",
+  "constructor",
+  "prototype",
+]);
+
 export function localOnlyValues(json: unknown): LocalOnlyValue[] {
   const found: LocalOnlyValue[] = [];
   const walk = (node: unknown, path: Array<string | number>) => {
@@ -78,6 +88,7 @@ export function withLocalOnly(
   if (values.length === 0) return json;
   const copy: unknown = JSON.parse(JSON.stringify(json));
   for (const { path, value, json } of values) {
+    if (path.some((step) => PROTOTYPE_NAMES.has(step))) continue;
     const key = path[path.length - 1];
     let node: unknown = copy;
     for (const step of path.slice(0, -1)) {
