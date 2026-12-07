@@ -1458,4 +1458,62 @@ describe("CheckResultCard, a feature not in this version (owner C15 step 4)", ()
     expect(within(card).queryAllByRole("listitem")).toEqual([]);
     expect(card.textContent).not.toMatch(/NOT VERIFIED|keeps coming back/);
   });
+
+  // Owner P4-Q3: only Copy answer, with the title and the sentence.
+  it.each([
+    [
+      "reminders",
+      notInVersion,
+      "Reminders in Apty 4.x\nApty 4.x has no reminders: the released 4.x player has none, so no check ran.",
+    ],
+    [
+      "the widget's chat",
+      {
+        ...notInVersion,
+        notInVersion: {
+          kind: "notInVersion",
+          version: "4.x",
+          asked: "S-DAPTY",
+          feature: "widgetAiChat",
+          closest: [],
+        },
+      },
+      "The widget's Ask Dapty chat in Apty 4.x\nThe released 4.x player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49), so no check ran.",
+    ],
+  ])("%s: a ⋯ menu with only Copy answer, which copies the title and the sentence", async (_name, output, copied) => {
+    const { ChatContext } = await import("@apty/ui/components/chatbot");
+    const { waitFor } = await import("@testing-library/react");
+    const writeText = vi.fn(async () => {});
+    Object.assign(navigator, { clipboard: { writeText } });
+    render(
+      <ChatContext.Provider
+        value={
+          { status: "idle", sessionId: "s-1", sendMessage: vi.fn() } as never
+        }
+      >
+        <CheckResultCard tool={tool(output)} />
+      </ChatContext.Provider>,
+    );
+    const card = screen.getByRole("region", {
+      name: copied.split("\n")[0],
+    });
+    expect(within(card).queryByTestId("kb-source-line")).toBeNull();
+    fireEvent.keyDown(
+      within(card).getByRole("button", {
+        name: "More actions for this answer",
+      }),
+      { key: "Enter" },
+    );
+    const menu = screen.getByRole("menu");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Copy answer"]);
+    fireEvent.click(
+      within(menu).getByRole("menuitem", { name: "Copy answer" }),
+    );
+    await waitFor(() => expect(writeText).toHaveBeenCalled());
+    expect((writeText.mock.calls as unknown[][])[0]?.[0]).toBe(copied);
+  });
 });

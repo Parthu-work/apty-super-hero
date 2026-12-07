@@ -58,7 +58,7 @@ import {
 import { useContext, useState } from "react";
 import { caseRecorder } from "../../services/cases";
 import { SupportBundleButton } from "../cases/support-bundle-button";
-import { AnswerFooter } from "./answer-footer";
+import { AnswerFooter, CopyAnswerMenu } from "./answer-footer";
 import { CaseRunSection } from "./case-run-section";
 import { ClientVersionAccess } from "./client-version-access";
 import { DaptyEvidenceExport } from "./dapty-evidence-export";
@@ -1122,6 +1122,12 @@ function NotInVersionCard({
     featureTitle: t(`versionFeatureTitle.${note.feature}`),
   };
   const title = t("checkPack.notInVersion.title", values);
+  const sentence = t(
+    note.feature === "widgetAiChat"
+      ? "checkPack.notInVersion.bodyWidgetAiChat"
+      : "checkPack.notInVersion.body",
+    values,
+  );
   const close = note.closest ?? [];
   return (
     <section
@@ -1136,14 +1142,7 @@ function NotInVersionCard({
           {t("checkPack.notInVersion.status", values)}
         </StatusBadge>
       </div>
-      <p className="text-sm text-foreground">
-        {t(
-          note.feature === "widgetAiChat"
-            ? "checkPack.notInVersion.bodyWidgetAiChat"
-            : "checkPack.notInVersion.body",
-          values,
-        )}
-      </p>
+      <p className="text-sm text-foreground">{sentence}</p>
       {close.length > 0 && (
         <div className="space-y-1 text-sm text-muted-foreground">
           <p>{t("checkPack.notInVersion.closestList", values)}</p>
@@ -1161,6 +1160,9 @@ function NotInVersionCard({
             : t("checkPack.notInVersion.suggestAutoGeneric")}
         </p>
       )}
+      <CopyAnswerMenu
+        copyBody={`${supportClean(title)}\n${supportClean(sentence)}`}
+      />
     </section>
   );
 }

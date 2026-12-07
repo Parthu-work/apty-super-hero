@@ -2,7 +2,8 @@
  * Under a verdict (KB-RAG K29, D4): one muted source line, "From a check ·
  * 5.x", whose (i) holds where the rules come from; then one action row: a ⋯
  * menu with Copy answer, Why this answer, Prepare support bundle and Open in
- * Confluence.
+ * Confluence. A card no check stands behind gets the ⋯ menu with Copy answer
+ * alone (`CopyAnswerMenu`).
  */
 import type { CaseRecord, TurnDecision } from "@apty/agent-core";
 import type { DiagnosisResult } from "@apty/browser-runtime/apty/diagnosis/types";
@@ -155,6 +156,38 @@ export function AnswerFooter({
         <WhyThisAnswerPanel decision={why} onClose={() => setWhyOpen(false)} />
       )}
       {bundle.view}
+    </div>
+  );
+}
+
+/** Owner P4-Q3: a card no check stands behind (a feature not in this version) offers only Copy answer. */
+export function CopyAnswerMenu({ copyBody }: { copyBody: string }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 w-7 p-0"
+            aria-label={t("answerFooter.moreActions")}
+          >
+            <MoreHorizontalIcon aria-hidden="true" className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuItem
+            onSelect={() => void copyText(copyBody).then(setCopied)}
+          >
+            {t("answerFooter.copyAnswer")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <span role="status" className="text-xs text-muted-foreground">
+        {copied ? t("common.copied") : ""}
+      </span>
     </div>
   );
 }

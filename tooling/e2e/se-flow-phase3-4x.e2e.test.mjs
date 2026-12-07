@@ -352,6 +352,10 @@ describe("owner C15: one feature, two names, and one 4.x lacks", () => {
       JSON.stringify(read),
     );
     assert.equal(model.requests.length, modelBefore, "no model request");
+    assert.equal(
+      await copiedFromCopyOnlyMenu(panel, card),
+      "Reminders in Apty 4.x\nApty 4.x has no reminders: the released 4.x player has none, so no check ran.",
+    );
     await panel.close();
     await page.close();
   });
@@ -388,10 +392,27 @@ describe("owner C15: one feature, two names, and one 4.x lacks", () => {
       JSON.stringify(read),
     );
     assert.equal(model.requests.length, modelBefore, "no model request");
+    assert.equal(
+      await copiedFromCopyOnlyMenu(panel, card),
+      "The widget's Ask Dapty chat in Apty 4.x\nThe released 4.x player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49), so no check ran.",
+    );
     await panel.close();
     await page.close();
   });
 });
+
+/** Owner P4-Q3: a card no check stands behind offers Copy answer alone, which copies its title and sentence. */
+async function copiedFromCopyOnlyMenu(panel, card) {
+  assert.equal(await card.getByTestId("kb-source-line").count(), 0);
+  await card
+    .getByRole("button", { name: "More actions for this answer" })
+    .click();
+  assert.deepEqual(await panel.getByRole("menuitem").allTextContents(), [
+    "Copy answer",
+  ]);
+  await panel.keyboard.press("Escape");
+  return copiedAnswer(panel);
+}
 
 describe("owner C14: the flow walk, 4.x, Phase 3 symptoms", () => {
   for (const [symptom, message, title] of [
