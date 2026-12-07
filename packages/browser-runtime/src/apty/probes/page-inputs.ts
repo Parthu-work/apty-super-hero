@@ -215,16 +215,23 @@ export function readPageInputsInPage(
         )
       : null;
 
-  const params: Record<string, string | string[]> = Object.create(null);
+  // A Map, as the names come from the URL (CodeQL js/remote-property-injection).
+  const paramsByName = new Map<string, string | string[]>();
   new URLSearchParams(location.search).forEach((value, key) => {
-    const was = params[key];
-    params[key] =
+    const was = paramsByName.get(key);
+    paramsByName.set(
+      key,
       was === undefined
         ? cap(value)
         : Array.isArray(was)
           ? [...was, cap(value)]
-          : [was, cap(value)];
+          : [was, cap(value)],
+    );
   });
+  const params: Record<string, string | string[]> = Object.setPrototypeOf(
+    Object.fromEntries(paramsByName),
+    null,
+  );
 
   let timezone: string | undefined;
   try {

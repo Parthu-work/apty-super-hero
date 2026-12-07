@@ -29,16 +29,6 @@ export interface LocalOnlyValue {
 
 const MAX_DEPTH = 32;
 
-/**
- * JSON.parse makes these own keys, so a path can name them; no value is put
- * back through one (CodeQL js/prototype-polluting-assignment).
- */
-const PROTOTYPE_NAMES: ReadonlySet<string | number> = new Set([
-  "__proto__",
-  "constructor",
-  "prototype",
-]);
-
 export function localOnlyValues(json: unknown): LocalOnlyValue[] {
   const found: LocalOnlyValue[] = [];
   const walk = (node: unknown, path: Array<string | number>) => {
@@ -88,16 +78,33 @@ export function withLocalOnly(
   if (values.length === 0) return json;
   const copy: unknown = JSON.parse(JSON.stringify(json));
   for (const { path, value, json } of values) {
-    if (path.some((step) => PROTOTYPE_NAMES.has(step))) continue;
+    // JSON.parse makes these own keys, so a path can name them; no value is
+    // put back through one. The checks stay inline: CodeQL
+    // (js/prototype-polluting-assignment) reads only a comparison guarding
+    // the access as a sanitizer.
     const key = path[path.length - 1];
     let node: unknown = copy;
     for (const step of path.slice(0, -1)) {
-      node =
-        node !== null && typeof node === "object"
-          ? (node as Record<string | number, unknown>)[step]
-          : undefined;
+      if (
+        step === "__proto__" ||
+        step === "constructor" ||
+        step === "prototype" ||
+        node === null ||
+        typeof node !== "object"
+      ) {
+        node = undefined;
+        break;
+      }
+      node = (node as Record<string | number, unknown>)[step];
     }
-    if (key === undefined || node === null || typeof node !== "object")
+    if (
+      key === undefined ||
+      key === "__proto__" ||
+      key === "constructor" ||
+      key === "prototype" ||
+      node === null ||
+      typeof node !== "object"
+    )
       continue;
     const holder = node as Record<string | number, unknown>;
     if (Object.hasOwn(holder, key) && typeof holder[key] === "string")
