@@ -1170,11 +1170,30 @@ async function lookupAnswer(
   const clientExtensionId = await sources.clientExtensionId();
   const filesOf = sources.filesOf as NonNullable<ResponderSources["filesOf"]>;
   const pageUrl = await sources.pageUrlOf(runContext);
-  const evidence = await contentEvidence(
-    (names) => filesOf(runContext, clientExtensionId, names),
-    "workflow",
-    undefined,
-  );
+  const load = (names: readonly string[]) =>
+    filesOf(runContext, clientExtensionId, names);
+  const read = await contentEvidence(load, "workflow", undefined);
+  // The item may be any kind: each kind's file, and the segments list them all.
+  const evidence = read.connection.ok
+    ? {
+        ...read,
+        files: {
+          ...(
+            await load(
+              lookup.itemKind
+                ? [
+                    kindFiles(looks4x(read) ? "4.x" : "5.x", lookup.itemKind)
+                      .file,
+                  ]
+                : looks4x(read)
+                  ? NAME_FILES_4X
+                  : NAME_FILES_5X,
+            )
+          ).files,
+          ...read.files,
+        },
+      }
+    : read;
   await noteVersion(evidence, async () => pageUrl);
   await getRedactionMode();
   const policy = currentValuePolicy();
