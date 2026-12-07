@@ -3051,9 +3051,8 @@ candidates). Should flows follow?
 
 **3d-Q1 as done, 2026-12-07.** `publishing-4x.ts` `flagsRead4x`: `read`
 (ok); `defaults` (HTTP 4xx, `unparsable`, `empty`, and a replayed body
-that is not JSON, which reaches the loader as `failed` with
-`content-source.ts` `NOT_JSON` as its detail; the host's not-found body
-already loads as HTTP 404); `unread` (anything else: HTTP 5xx, `failed`
+that is not JSON, which reaches the loader as `failed` with `notJson`
+set, see 3e-3; the host's not-found body already loads as HTTP 404); `unread` (anything else: HTTP 5xx, `failed`
 for a network error, timeout or the 5 MB limit, `too_large_to_redact`,
 `body_denied`, `pending`, `not_observed`). `publishing4x` maps `defaults`
 to off, so every 3d-P site follows. P4-10: `defaults` ✗ (as before for
@@ -3068,10 +3067,9 @@ and merges to the defaults, and P4-10 already read it so).
 and `stepsFromServer4x`. With publishing off: F4-01 not found and F4-01
 empty flow.json → candidates citing the reload; `content-not-visible-4x`
 C4X-02 and C4X-01 → candidates (gate reason `flowsFromServer4x`, next
-check `evidence4x`), and C4X-06 (an empty or non-list steps file) → a
-candidate, because with publishing off `getFLowSteps` never reads the
-steps file (`flows.effects.ts:165-171`). Empty flow.json and C4X-06 are
-my extension of the answer (the same two citations decide them). C4X-00
+check `evidence4x`). Empty flow.json is my extension of the answer (the
+same two citations decide it). C4X-06 was a candidate here too; the
+owner's 3e-1 replaced that (below). C4X-00
 (flow.json not seen, publishing off) now says the player loads flow.json
 at start and reloads from the server after a language change; `evidence4x`
 (responder and `en.json`) and the `flowsFromServer4x` reason likewise.
@@ -3081,6 +3079,34 @@ F4-23 at `flow-4x.ts` (publishing off): checked against
 the reason now says the player asks the server each time the flow plays,
 never the steps file. Manifest: F4-01 + `resolver.effects.ts:130,185-203`,
 F4-23 + `flows.effects.ts:165-171`, P4-10 + `feature-flag.types.ts:100-103`.
+
+**2026-12-07, the owner's follow-up before the push-3e REPORT.**
+
+| # | Question | Answer |
+|---|---|---|
+| 3e-1 | C4X-06 with publishing off | Not a candidate: `getFLowSteps` (`flows.effects.ts:165-171`) takes the steps from the Assist server on every play with publishing off, so flow-{id}.json is never read and an empty steps file is no possible cause. With publishing off (flags read, or a permanent failure per 3d-Q1) the row says "Not used: with publishing off the 4.x player gets the steps from the Assist server (flows.effects.ts:165-171), so flow-{id}.json doesn't affect this flow." No ✗, no candidate; next check `evidence4x`. Flags unknown: a candidate as now. F4-01 and C4X-02 stay candidates (3d-Q2) |
+| 3e-2 | The 5.x-style 200 `{"status":404,"message":"Not Found"}` feature-flag.json | Confirm it is permanent (publishing off, P4-10 ✗); add a unit case if not covered |
+| 3e-3 | `flagsRead4x` matching the `NOT_JSON` text | Prefer a reason code on the loaded file if the phase-3 assertions stay; else leave it with a comment |
+
+**3e as done, 2026-12-07.** (1) `content-not-visible-4x.ts`: with
+`publishing4x` off, the steps file is not read for the verdict: one info
+gate C4X-06, reason `stepsFromServer4x`, the owner's sentence, for an
+empty, non-list or unread steps file alike; the next check is
+`evidence4x` whatever else is open (status `candidates` when a row is
+open, else `no_cause_in_data`). `flow-4x.ts` F4-23 (the case card's same
+condition) is now information, "Not used: flow-{id}.json (the steps come
+from the legacy server with publishing off)", with the same sentence
+(was an open row). Unknown flags: C4X-06 and F4-23 a candidate, as 3d-P.
+(2) Covered already: both loaders read that body as HTTP 404
+(`loader.ts` `isNotFoundBody`; the replay's `not_published` → 404), which
+`flagsRead4x` counts as defaults. Now explicit: `loader.test.ts` (the
+Client's 200 with that body → HTTP 404 → publishing off; fails on the
+pre-Q1 `publishing-4x.ts`) and an E2E case (P4-10 an issue). (3) Done:
+`AptyObservedResource.notJson` (set only by `case-replay.ts` `asCall` for
+the replay's `unparsable`; the Client's answer is parsed by a zod schema
+that drops it) → `LoadedFile.notJson` (`loader.ts`); `flagsRead4x` reads
+the flag. Status and detail are unchanged ("failed (The body is not
+JSON.)"), so the phase-3 assertions stand; `NOT_JSON` is gone.
 
 **C13 (U-5) as done, 2026-12-06.** The zh copy requirement is removed from
 the live prompts: `FINISH-ALL.md` (Phase 3 step 3 and step 4 titles,
@@ -3291,7 +3317,9 @@ relevance) are behaviour, not copy, and stay.
 | `browser-runtime` `publishing-unread-4x.test.ts` ((new, 26 cases: 13 × HTTP 500 and a failed request)), `extension` `get-evidence.test.tsx` (1 `it.each` row), `tooling` `e2e se-flow-4x` (3 new) | **Added (owner 3d-P, "never fabricate": an unread flag isn't evidence):** with feature-flag.json unread, the publishing-dependent 4.x rows are candidates or open (F4-01, F4-03, F4-23 and steps, F4-76, C4X-01/02/06, D-42, O4-02/O4-01, K4-03, D-31, V4-06), and D-28 / D-40 no longer say publishing is off. 26/26 failed on the old source. E2E on a build of the old source: the control (flags read: F4-01 an issue) passed, both read failures (HTTP 500, a body that is not JSON) failed with F4-01 an issue; 3/3 after. No existing assertion changed |
 | `browser-runtime` `user-history-4x.test.ts` ((new, 10)), `phase3-coverage.test.ts` (4 new by its `GROUPS`), `agent-core` `rule-labels.test.ts` (guards the 4 labels), `tooling` `e2e se-flow-phase3-4x` (3 new) | **Added (owner 3d, 4.x S-SAVE):** U4-01 flag off / unread, U4-02 self-hosted, U4-03 default user, U4-04 saved / missing / not read. A new module: 7 mutations (unread → pass, default user ignored, a missing star ✗, ids by type, flag off not stopping, self-hosted ignored, no file a candidate) each fail one case; the label test fails without the 4 labels. E2E on the 3d-P build (no UH4): 0/3 (no UH4 row: the cases fail on their first assertion); after: 3/3 |
 | `browser-runtime` `publishing-defaults-4x.test.ts` ((new, 43)), `responder.ts` `NEXT_CHECK_TEXT` exported `@internal` for it | **Added (owner 3d-Q1 and 3d-Q2):** publishing4x by how the read failed (4 permanent: 404, 403, non-JSON, a replayed non-JSON; 4 temporary: 500, a timeout, over 5 MB, too large to redact); P4-10 ✗ or a candidate; the flow, language, theme and onboarding rows on a permanent failure equal those with the flags read and publishing off; U4-01; F4-01, F4-23, C4X-01/02/06 and C4X-00 with publishing off; the `evidence4x` text. On the old source 37 of 43 failed; the 6 that passed are behaviour unchanged (temporary → unknown; P4-10 ✗ on a 4xx), kept as guards |
-| `tooling` `e2e se-flow-4x` "owner push 3d" block | **Changed (owner 3d-Q1):** the "a body that is not JSON" case moved from "the same flow is a candidate (flags unread)" to "P4-10 is an issue and the rows read as publishing off"; the HTTP 500 case now also requires P4-10 a candidate; its guard against the `evidence4x` text now matches the new text ("With the publishing flag off"), as the old pattern matched text that no longer exists. **Added (3d-Q1, 3d-Q2):** a 404 case (P4-10 ✗, F4-01 a candidate citing the reload) and flags read with publishing off (F4-01 a candidate). On a build of the old source: 1/5 (the control); after: 5/5 |
+| `tooling` `e2e se-flow-4x` "owner push 3d" block | **Changed (owner 3d-Q1):** the "a body that is not JSON" case moved from "the same flow is a candidate (flags unread)" to "P4-10 is an issue and the rows read as publishing off"; the HTTP 500 case now also requires P4-10 a candidate; its guard against the `evidence4x` text now matches the new text ("With the publishing flag off"), as the old pattern matched text that no longer exists. **Added (3d-Q1, 3d-Q2):** a 404 case (P4-10 ✗, F4-01 a candidate citing the reload) and flags read with publishing off (F4-01 a candidate). On a build of the old source (`0cf7793d`): 1/5 (the control); on `9fee4cc9`: 5/5 |
+| `browser-runtime` `publishing-defaults-4x.test.ts` (2 cases of the unpushed 3e commit changed, 1 added), `loader.test.ts` (2 new) | **Changed (owner 3e-1):** my F4-23 case ("asks the Assist server … each time it plays") now expects an information row with the owner's sentence and no cause, for the flags off and an empty steps file; the C4X-01 / C4X-06 case is split: C4X-01 stays a candidate, C4X-06 (empty, non-list, unread) is one info gate `stepsFromServer4x`, no cause, next check `evidence4x`. **Added (3e-2, 3e-3):** the Client's 5.x-style not-found body → HTTP 404 → publishing off (fails on the pre-Q1 rule); a replayed non-JSON body carries `notJson`, a network failure does not. On the `9fee4cc9` source: 3 fail (notJson, F4-23, C4X-06), the 5.x-body case passes (already covered, as answered) |
+| `tooling` `e2e se-flow-4x` "owner push 3d" block (2 new) | **Added (owner 3e-1, 3e-2):** the 5.x-style 200 not-found body (P4-10 an issue, publishing-off rows) and, with publishing off, an empty steps file shown as "Not used" information with no F4-23 issue or candidate. On the `9fee4cc9` build: 6/7, the "Not used" case failing (the 5.x-body case passes: already covered); after: 7/7 |
 
 ## 7. Partial, and why
 

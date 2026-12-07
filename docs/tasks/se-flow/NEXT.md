@@ -10,8 +10,9 @@ and `CONTINUE.md` §3 (rules). Open other docs by section only; never read
 `flagsRead4x`: a 4xx / non-JSON / empty feature-flag.json is the
 player's defaults, publishing off; 5xx / network / timeout / size leave
 it unknown; P4-10 and U4-01 follow) and 3d-Q2 (publishing off: F4-01,
-C4X-01/02/06 are candidates citing `resolver.effects.ts:130,185-203`
-and `flows.effects.ts:165-171`). Push 3d: 3d-P and UH4.
+C4X-01/02 are candidates citing `resolver.effects.ts:130,185-203`;
+3e-1: C4X-06 / F4-23 "Not used", `flows.effects.ts:165-171`; 3e-3:
+`LoadedFile.notJson`). Push 3d: 3d-P and UH4.
 
 ## Exact next step
 

@@ -8,7 +8,8 @@ full commit-level history.
 
 - **Owner push 3d answers (2026-12-07): how the 4.x flags failed, and flows with publishing off**:
   - A feature-flag.json the player cannot load either (HTTP 4xx, not JSON, an empty list) now means the player's defaults: "Feature flags: defaults apply" is an issue and the rows read as publishing off. A failure that may be the Agent's own (HTTP 5xx, a network error, a timeout, over 5 MB) makes it a candidate ("the Agent's read failed; the player's may not have"), and the publishing rows stay open.
-  - With publishing off, a flow missing from flow.json (or an empty flow.json, or an empty steps file) is a candidate, not a definite cause: the 4.x player loads flow.json at start but reloads its flows from the Assist server after a language change, and asks that server for a flow's steps. The texts that said the player never reads flow.json with publishing off are corrected.
+  - With publishing off, a flow missing from flow.json (or an empty flow.json) is a candidate, not a definite cause: the 4.x player loads flow.json at start but reloads its flows from the Assist server after a language change. The texts that said the player never reads flow.json with publishing off are corrected.
+  - With publishing off, a flow's steps file is shown as "Not used": the 4.x player gets the steps from the Assist server on every play, so an empty steps file is no longer reported as a cause; Get evidence (4.x) is the next check.
 
 - **Owner push 3d (2026-12-07): unread 4.x flags are no evidence; 4.x save for later**:
   - When feature-flag.json could not be read, a 4.x row that depends on the publishing flag is an open candidate that says so ("The feature flags could not be read, so whether the player uses flow.json or the Assist server isn't known."), never a definite ✗ (was: the flow rows assumed publishing on, and the language and theme rows said publishing was off). A missing flow then offers Get evidence (4.x).
