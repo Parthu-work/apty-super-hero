@@ -2215,7 +2215,7 @@ suite's file name, and that file has none. The slow 5.x first rows
 
 All 7000 tests pass.
 
-#### Final hand-test script (every symptom)
+#### Final hand-test script (every symptom; superseded by "D: the final run")
 
 Synthetic names: map each to a real page and item of a test tenant. Keep
 DevTools' Network tab open on the page for every case:
@@ -2986,6 +2986,67 @@ C11, in a worktree):
 | tooling `policy` | 2 fail (the old fixtures) | 11/11 |
 | E2E (16 migrated or new files, after the change) | First run 86/91: 5 failed on tests still written for the packs (ask-ai's approved-policy case, which showed C11-1 has no current effect; chat-scroll 320 light and dark, the KB answer's ⋯ menu; first-run, the AI row once the card had gone; turn-decision, chips that a model turn has not shown since K29 D5). Each fixed, rows in §6 | Re-run of those five files 15/15; chat-scroll 400 and 480 4/4 |
 
+### D: the final run (CONTINUE step 9, 2026-12-07)
+
+@@RUNS@@
+
+#### Final hand-test script (D, 2026-12-07; replaces the Phase 4 step 9 script)
+
+Synthetic names: map each to a real page and item of a test tenant (the
+owner runs this; nothing here is a customer name). Keep DevTools' Network
+tab open on the page for every case and check, each time:
+
+- no POST, PUT or DELETE to the content host; the only POST is Ask Dapty
+  to the built-in ai-service;
+- a user file (`users/…json`) is read with one GET, only in cases that
+  need it (6, 16, 17);
+- no value from the page's `sessionStorage` shows on the card.
+
+On every case that runs checks, check, without being told:
+
+- **Persistent checklist:** the checklist that appears while the checks
+  run stays in the chat after the result; its Context row reads
+  "Apty <version>" and its summary "Checked N areas: x ✓, y ✗, z ?"
+  ("1 area" for one).
+- **Parity:** every row is the page's version (no `…4`, `C4X`, `W4X` rule
+  on a 5.x page, no `…5` on a 4.x page); the card's source line reads
+  "From a check · <version>".
+- **Ask Dapty (the Agent's own KB lookup):** a row "Ask Dapty asked"
+  beside the checks, on 4.x as on 5.x.
+- **English only:** every Agent text is English, whatever the page's or
+  browser's language.
+
+| # | Symptom | Version | Set-up | Type | Should see |
+|---|---|---|---|---|---|
+| 1 | S-WIDGET | 5.x | An application that hides the widget on this page | `the Apty widget is not appearing on this page` | "Why the widget may not be visible", "Cause found"; no Ask Dapty, no Ask AI anyway, no Re-check button |
+| 2 | S-LIST | 4.x | A flow absent from flow.json, publishing on | `My workflow 'Take a tour' is not visible in the widget` | Title "Why “Take a tour” may not be visible"; only 4.x rows |
+| 3 | S-AUTO | 5.x | A workflow with an auto-trigger rule, user ID on the page | `workflow 'Create a lead' doesn't start automatically` | Title "Why “Create a lead” may not start by itself"; the rule's inputs decided |
+| 4 | S-LAUNCH | 4.x | A page without the start step's element | `the 'Take a tour' workflow doesn't open when I click it` | The start step's element row ✗ |
+| 5 | S-STEP | 5.x | A workflow whose step 1 element is missing | `workflow 'Take a tour' step 1 is stuck` | Title "Why “Take a tour” may be stuck or end early" |
+| 6 | Automatic 4.x user | 4.x | A 4.x page with `letznavId` (the player's own ID in `localStorage`) | `workflow 'Create a lead' doesn't stay in saved workflows` (S-SAVE) | No question for the user ID; the U4 rows; one GET of the user file |
+| 7 | S-TOOLTIP | 5.x | A page without the tooltip's element | `My tooltip 'Lead source help' isn't showing` | The element row ✗ "matches nothing on this page"; on the page that holds it, not a cause |
+| 8 | S-LAUNCHER | 4.x | A page without the launcher's XPath element | `the 'Start lead tour' launcher is not visible` | The 4.x element row ✗ |
+| 9 | S-VALIDATION | 5.x | The validation's regex saved invalid | `the 'Email format' validation is not firing` | "not a valid regular expression" ✗ |
+| 10 | S-ANNOUNCE | 5.x | Click "Later" on the announcement, stay in the tab | `the announcement 'Quarter close reminder' isn't showing` | An Issue "Later in this tab" (A5-04); in a new tab, none |
+| 11 | S-CHECKLIST on 4.x | 4.x | An onboarding task not deployed | `the checklist 'Getting started' isn't showing` | "In Apty 4.x this is called onboarding."; the ON4 rows, in the card and in Copy for support |
+| 12 | S-ONBOARD on 5.x | 5.x | A checklist whose second item's workflow is unpublished | `the onboarding 'Getting started' doesn't show` | "In Apty 5.x this is called checklists."; "1 of 2" items can show (W5-72) |
+| 13 | S-KC | 4.x | A knowledge content item hidden from the widget | `the knowledge content 'Expense policy' isn't showing` | An Issue: hidden from the widget (K4-04) |
+| 14 | S-LOCALE | 5.x | The workflow has no German text | `the workflow 'Create a lead' shows in English instead of German` | G5-14 ✗ with the fallback language |
+| 15 | S-LINK | 4.x | An announcement with no external ID | `the Apty link to the announcement 'Quarter close' doesn't open` | An Issue: the link needs its external ID (A4-01) |
+| 16 | S-SAVE | 5.x | A workflow set to show every time, user ID given | `the workflow 'Create a lead' doesn't stay in saved workflows` | A possible cause (C-3) with no mark; one GET of the user file |
+| 17 | S-REMIND | 5.x | The reminder's workflow already completed, user ID given | `the reminder for 'Create a lead' never showed` | An Issue (C-11) with its mark |
+| 18 | S-REMIND on 4.x | 4.x | Any | `the reminder for 'Create a lead' never showed` | A "Not in Apty 4.x" card; no checklist, no request to the content host, no model call |
+| 19 | The widget's chat on 4.x | 4.x | Any | `Ask Dapty in the widget is not answering my users` | Card "The widget's Ask Dapty chat in Apty 4.x": "The released 4.x player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49), so no check ran."; nowhere "no Ask Dapty"; no checklist, no model call |
+| 20 | S-DAPTY | 5.x | Any | `Dapty is not answering my user` | "Ask Dapty chat check"; no model request until the SE asks |
+| 21 | KB feedback | 4.x, then 5.x | After case 2 (or 3) shows its Ask Dapty answer | `Ask Dapty's answer above was wrong` | Not the widget-chat check (no "Ask Dapty chat check") and no "The widget's Ask Dapty chat in Apty 4.x" card |
+| 22 | S-LOGS | 5.x | Any | `any errors in the console?` | "Errors and logs"; the row "Start-up errors are logged only at debug level, so a clean console doesn't prove the widget started" (?) |
+| 23 | S-LOGS / S-SCRIPT | 4.x | Activities off; Custom user ID key, Extension mode | `our custom script is not running on the page` | "Errors and logs"; the AC4-D-36 and SCR-11 rows; "A clean console proves nothing for the 4.x player" on `any errors in the console?` |
+| 24 | S-PAGE | 4.x | Any | `I can't select any elements in Studio` | "Element selection on this page"; source line "From a check · 4.x" |
+| 25 | Re-check | 5.x | Case 9; fix the regex and publish | Re-check | A fresh read, no second intake; the row flips to ✓ |
+| 26 | Reopen | either | Case 3; reload the panel, open the chat from the list | — | The same summary and rows, generic labels, no item, segment or environment name stored |
+| 27 | Copy for support | either | Case 2 | ⋯ → Copy answer | `Case: <status> · Apty <version>`; no URL but `kb://`, no UUID, no user ID |
+| 28 | 320 px and keyboard | 5.x | Panel 320 px wide; an 80-character item name | Case 7 by keyboard alone | Every control named and reachable; nothing past the card's edge; nothing scrolls sideways |
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -3480,6 +3541,7 @@ relevance) are behaviour, not copy, and stay.
 | `browser-runtime` `logs-5x.test.ts` (new, 2), `responder.test.ts` (2 new: the logs case's clean-console row × 4.x / 5.x), `tooling` `e2e se-flow-phase3-4x` / `-5x` (the C14 S-LOGS walk: 2 assertions each) | **Added (owner P4-Q1):** the 5.x logs case keeps LD5-W5-06 `unknown` with the owner's label (no cause; nothing for S-LIST); the 4.x one keeps LD4-D-15. Without `logs5x` in `case-answer.ts`: the 5.x unit fails, and the 5.x S-LOGS walk fails at its row assertion (`se-flow-phase3-5x.e2e.test.mjs:547`); passes after. The 4.x pair guards LD4-D-15 |
 | `extension` `check-result-card.test.tsx` (2 new: "names the case's version, %s, on a logs case's source line") | **Added (P4-Q1, found walking 5.x S-LOGS alone):** the source line of a pack that sets no version reads "From a check · <case version>". Both failed on the old `VerdictFooter` (it read "From a check" with no turn or host version) |
 | `tooling` `e2e se-flow-4x`, `se-flow-5x`, `se-flow-phase2-4x`, `se-flow-phase3-4x`, `se-flow-phase3-5x` ("IDs given" tests) | **Setup only, no assertion changed (owner, test hygiene before D):** each keeps its panel open and calls `forgetChatsWith(panel, TENANT)` in a `finally`, as `se-flow-phase2-5x` does, so a later stored-text check can't see the SE's typed tenant if the order changes. `phase3Case` takes `keepOpen` |
+| `browser-runtime` `dapty-evidence.test.ts` (1 new: "holds no ID or question from the case's kept checklist or run") | **Added (D, found by the full E2E):** the Ask Dapty evidence bundle carried the kept checklist's Context row ("Apty 5.x, tenant <id>", owner U-1) and the case's question. `dapty-cdn` "exports the evidence bundle…" failed in D's first full run (`f18b1b43` build: "the bundle holds 0f000000-…"); the new unit failed on the same source. Fixed in `306bcf34` (the bundle drops `checklist` and `caseRun.question`); no existing assertion changed |
 
 ## 7. Partial, and why
 
@@ -3527,22 +3589,10 @@ relevance) are behaviour, not copy, and stay.
   not readable).
 
 
-- **Question (C9-1):** a reopened chat's checklist shows rule IDs, not the
-  rows' text, because the stored rows hold nothing the case read (D-2, its
-  E2E). May the rows' text (item, segment, environment names) be stored
-  with the chat, as the SE's own message is? Until answered, the stored
-  rows stay content-free.
-
-- **Question (C11-1):** after U-3, `kbToModel` changes nothing: Ask AI
-  anyway runs only when Ask Dapty gave no guidance, and guidance never
-  reaches a model. Keep the key (it stays valid, for a later path such as
-  Ask AI after a web answer), or remove it and fail closed like the pack
-  keys? Until answered, it stays, documented as having no current effect.
-- **Question (C11 links):** the check rules still link their KB card's
-  Confluence page (a cause's "KB card <id>" link and "Open in Confluence"
-  in the result's ⋯ menu). U-3 says "keep KB card links only where Ask
-  Dapty's response supplies sources"; these come from the rule registry,
-  not a pack. Keep them, or remove them too? Until answered, they stay.
+- **Answered (§4):** C9-1 (stored rows carry each rule's generic label,
+  no customer names), C11-1 (`kbToModel`
+  removed, fails closed) and C11 links (kept). Their questions are
+  closed.
 
 - **Parity partials (push 4, "C15 parity").** 4.x S-LIST, S-AUTO,
   S-LAUNCH and S-STEP with publishing off: the Assist server is never
@@ -3563,6 +3613,17 @@ relevance) are behaviour, not copy, and stay.
 
 - 5.x real-tenant smoke (Phase 1-close step 6): no synthetic test items
   published yet (owner Q3).
+
+Owner-run, not run by the Agent (D, 2026-12-07):
+
+- the live scripts in `docs/development/se-flow-real-tenant.md` (every
+  content kind, the 4.x smoke, Ask Dapty, Model A/B);
+- a 4.x tenant: every 4.x case here ran on synthetic E2E fixtures only;
+- synthetic test items on the KB tenant;
+- the hand test ("D: the final run" below, 28 cases);
+- pilot precision CSVs through the rule registry
+  (`docs/development/se-flow-rule-registry.md`);
+- W5-51: waits for a release that contains `bc82576a`.
 
 ## 9. Every condition and its rule
 
@@ -3592,8 +3653,15 @@ commit, in `phases` order:
   Phase 1 are marked "1, 2" (two of them "1, 2, 3").
 - Then Phase 3's new conditions: 63 of its 86 (90 names). The 23 it
   reuses from Phase 1 are marked "1, 3" or "1, 2, 3".
+- **D (2026-12-07): five added since, at the end of the table.** D-42
+  (Phase 2, reused by Phase 3: owner 3b-Q1) and U4-01..04 (Phase 3, 4.x
+  S-SAVE: owner 3d). Phase 2 now has 51 new of 62; Phase 3 67 new of 91
+  (95 names), reusing 24 (D-42 marked "2, 3"). The table was checked
+  against the manifest by script: every other row's phases, rule IDs,
+  codes and status match.
 
-331 conditions in all:
+336 conditions in all (`audit:apty-coverage`: 336, every hashed range
+matching):
 
 - **Every condition has a rule ID except two.** C-23 and C-24 carry
   `noRow`: analytics only, so the user sees nothing.
@@ -3636,10 +3704,10 @@ commit, in `phases` order:
 | W5-26 | 5.x | 1 | AT5-01 | F | verified |  |
 | W5-27 | 5.x | 1 | AT5-02 | E | verified |  |
 | W5-28 | 5.x | 1 | AT5-02 | E+R | verified | "?" for the runtime part |
-| W5-29 | 5.x | 1 | AT5-03 | U | corrected | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| W5-29 | 5.x | 1 | AT5-03 | U | corrected | "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once) |
 | W5-30 | 5.x | 1 | AT5-04 | F+P | verified |  |
 | W5-31 | 5.x | 1 | AT5-05 | R | verified | "?" always: the value lives only in the running Client |
-| W5-33 | 5.x | 1 | AT5-W5-33 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| W5-33 | 5.x | 1 | AT5-W5-33 | U | verified | "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once) |
 | W5-34 | 5.x | 1 | LC5-W5-34 | F | verified |  |
 | W5-35 | 5.x | 1 | LC5-03 | F+E | verified |  |
 | W5-36 | 5.x | 1 | LC5-04 | F+E | verified |  |
@@ -3659,10 +3727,10 @@ commit, in `phases` order:
 | W5-54 | 5.x | 1 | ST5-W5-54 | F | verified |  |
 | W5-56 | 5.x | 1 | ST5-W5-56 | F+P | verified |  |
 | W5-57 | 5.x | 1 | ST5-W5-57 | F | corrected |  |
-| W5-59 | 5.x | 1 | UH5-W5-59 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
-| W5-60 / W5-61 | 5.x | 1 | UH5-W5-60 | U+E | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
-| G5-22 | 5.x | 1 | UH5-G5-22 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
-| W5-62 | 5.x | 1 | UH5-W5-62 | F+U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| W5-59 | 5.x | 1 | UH5-W5-59 | U | verified | "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once) |
+| W5-60 / W5-61 | 5.x | 1 | UH5-W5-60 | U+E | verified | "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once) |
+| G5-22 | 5.x | 1 | UH5-G5-22 | U | verified | "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once) |
+| W5-62 | 5.x | 1 | UH5-W5-62 | F+U | verified | "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once) |
 | W5-63 | 5.x | 1 | ST5-W5-63 | F+P | corrected |  |
 | W5-64 | 5.x | 1 | ST5-W5-64 | R+P | corrected | "?" for the runtime part |
 | W5-65 | 5.x | 1 | AT5-W5-65 | R | verified | "?" always: the value lives only in the running Client |
@@ -3670,7 +3738,7 @@ commit, in `phases` order:
 | W5-67 | 5.x | 1 | ST5-09 | F | verified |  |
 | W5-68 | 5.x | 1 | UH5-W5-68 | F | verified |  |
 | W5-69 | 5.x | 1 | AT5-W5-69 | E+R | verified | "?" for the runtime part |
-| W5-70 | 5.x | 1 | AT5-W5-70 | U | inferred | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user); Inferred: a possible cause or "?", never an issue |
+| W5-70 | 5.x | 1 | AT5-W5-70 | U | inferred | "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once); Inferred: a possible cause or "?", never an issue |
 | W5-71 | 5.x | 1 | AT5-W5-71 | R | verified | "?" always: the value lives only in the running Client |
 | W5-72 / C5-02 / C5-03 | 5.x | 1, 3 | LC5-W5-72, CL5-W5-72 | F+E | corrected |  |
 | W5-73 | 5.x | 1 | ST5-W5-73 | P | verified |  |
@@ -3694,8 +3762,8 @@ commit, in `phases` order:
 | SCR-22/5x | 5.x | 1 | SCR-22 | F+P | verified |  |
 | C-1 | 5.x | 1, 3 | LD5-C-1 | P+R | verified | "?" for the runtime part |
 | C-2 | 5.x | 1, 3 | UH5-C-2 | F+P | verified |  |
-| C-3 / C-12 | 5.x | 1, 3 | UH5-C-3 | U+R | verified | "?" for the runtime part; "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
-| C-4 | 5.x | 1, 3 | UH5-C-4 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| C-3 / C-12 | 5.x | 1, 3 | UH5-C-3 | U+R | verified | "?" for the runtime part; "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once) |
+| C-4 | 5.x | 1, 3 | UH5-C-4 | U | verified | "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once) |
 | C-5 | 5.x | 1, 3 | LD5-C-5 | R | verified | "?" always: the value lives only in the running Client |
 | C-6 | 5.x | 1 | UH5-C-6 | P | verified |  |
 | C-7 | 5.x | 1 | LD5-C-7 | P | verified |  |
@@ -3817,7 +3885,7 @@ commit, in `phases` order:
 | D-27 | 4.x | 1 | LD4-D-27 | F+R | verified | "?" for the runtime part |
 | D-28 | 4.x | 1, 3 | LD4-G4-01, LO4-D-28 | F | corrected |  |
 | D-29 | 4.x | 1, 3 | FL4-F4-08, KC4-D-29 | F | corrected |  |
-| D-30 | 4.x | 1, 3 | FL4-D-30, KC4-D-30 | F+U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| D-30 | 4.x | 1, 3 | FL4-D-30, KC4-D-30 | F+U | verified | "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once) |
 | D-31 | 4.x | 1, 3 | FL4-D-31, KC4-D-31 | F | verified |  |
 | D-32 | 4.x | 1, 3 | FL4-F4-27, KC4-K4-07, AN4-A4-01 | F+P | verified |  |
 | D-33 | 4.x | 1 | FL4-D-33, FL4-F4-78 | F+P | verified |  |
@@ -3847,7 +3915,7 @@ commit, in `phases` order:
 | V5-04 | 5.x | 2 | VD5-V5-04 | F+P | verified |  |
 | V5-05 | 5.x | 2 | VD5-V5-05 | F+P | verified |  |
 | V5-06 | 5.x | 2 | VD5-V5-09 | F+P | verified |  |
-| V5-07 | 5.x | 2 | VD5-V5-07 | F+U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| V5-07 | 5.x | 2 | VD5-V5-07 | F+U | verified | "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once) |
 | V5-08 | 5.x | 2 | VD5-V5-08 | F+P | verified |  |
 | V5-09 | 5.x | 2 | VD5-V5-09 | F | verified |  |
 | V5-10 | 5.x | 2 | VD5-V5-10 | P | verified |  |
@@ -3880,12 +3948,12 @@ commit, in `phases` order:
 | A5-02 | 5.x | 3 | AN5-A5-02 | F | verified |  |
 | A5-03 | 5.x | 3 | CNV-06, CNV-07, CNV-08, CNV-12 | F+E | verified |  |
 | A5-04 | 5.x | 3 | AN5-A5-04 | P | verified |  |
-| A5-05 | 5.x | 3 | AN5-A5-05 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
-| A5-06 | 5.x | 3 | AN5-A5-06 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| A5-05 | 5.x | 3 | AN5-A5-05 | U | verified | "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once) |
+| A5-06 | 5.x | 3 | AN5-A5-06 | U | verified | "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once) |
 | A5-07 | 5.x | 3 | AN5-A5-07 | F+R | verified | A candidate: "?" when an Apty dialog's marker is on the page; a layout-linked success message and a step off the top frame show no marker; "?" for the runtime part |
 | A5-08 | 5.x | 3 | AN5-A5-08 | F+P | corrected |  |
 | C5-04 | 5.x | 3 | CL5-C5-04 | F | verified |  |
-| C5-05 | 5.x | 3 | CL5-C5-05 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| C5-05 | 5.x | 3 | CL5-C5-05 | U | verified | "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once) |
 | K5-01 | 5.x | 3 | KC5-K5-01 | F | verified |  |
 | K5-02 | 5.x | 3 | KC5-K5-02 | F | verified |  |
 | K5-03 | 5.x | 3 | CNV-06, CNV-07, CNV-08, CNV-12 | F+E | verified |  |
@@ -3893,12 +3961,12 @@ commit, in `phases` order:
 | K5-05 | 5.x | 3 | KC5-K5-05 | F | verified |  |
 | K5-06 | 5.x | 3 | KC5-K5-06 | F | verified |  |
 | K5-08 | 5.x | 3 | WL5-K5-08 | F | verified |  |
-| K5-09 | 5.x | 3 | WL5-K5-09 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| K5-09 | 5.x | 3 | WL5-K5-09 | U | verified | "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once) |
 | K5-10 | 5.x | 3 | WL5-K5-10 | F | verified |  |
 | K5-11 | 5.x | 3 | WL5-K5-11 | F | verified |  |
 | G5-13 | 5.x | 3 | LO5-G5-13 | F+P | verified |  |
 | G5-14 | 5.x | 3 | LO5-G5-14 | F | verified |  |
-| C-11 | 5.x | 3 | UH5-C-11 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| C-11 | 5.x | 3 | UH5-C-11 | U | verified | "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once) |
 | C-13 | 5.x | 3 | CL5-C-13 | F | verified |  |
 | C-19 | 5.x | 3 | KC5-C-19 | F+P | inferred | Inferred: a possible cause or "?", never an issue |
 | C-20 | 5.x | 3 | UH5-C-20 | R | verified | "?" always: the value lives only in the running Client |
@@ -3907,12 +3975,12 @@ commit, in `phases` order:
 | C-23 | 5.x | 3 | — | F | verified | No row: The baseline journey only records analytics after 30 minutes of inactivity; the user sees nothing. |
 | C-24 | 5.x | 3 | — | F | verified | No row: Analytics never show the user anything: a self-hosted player never reports and an invalid event is logged and dropped. |
 | A4-01 | 4.x | 3 | AN4-A4-01 | F+P | verified |  |
-| A4-02 | 4.x | 3 | AN4-A4-02 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| A4-02 | 4.x | 3 | AN4-A4-02 | U | verified | "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once) |
 | A4-03 | 4.x | 3 | AN4-A4-03 | F | verified |  |
 | A4-04 | 4.x | 3 | AN4-A4-04 | F | verified |  |
-| A4-05 | 4.x | 3 | AN4-A4-05 | U+F | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| A4-05 | 4.x | 3 | AN4-A4-05 | U+F | verified | "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once) |
 | A4-06 | 4.x | 3 | AN4-A4-05 | F | verified |  |
-| A4-07 | 4.x | 3 | AN4-A4-07 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| A4-07 | 4.x | 3 | AN4-A4-07 | U | verified | "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once) |
 | A4-08 | 4.x | 3 | AN4-A4-08 | P | verified |  |
 | A4-09 | 4.x | 3 | AN4-A4-09 | E | verified |  |
 | A4-10 | 4.x | 3 | AN4-A4-10 | P | verified |  |
@@ -3931,15 +3999,20 @@ commit, in `phases` order:
 | K4-03 | 4.x | 3 | KC4-K4-03 | F | verified |  |
 | K4-04 | 4.x | 3 | KC4-K4-04 | F | verified |  |
 | K4-05 | 4.x | 3 | KC4-K4-05 | F | verified |  |
-| K4-06 | 4.x | 3 | KC4-K4-06 | F+U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| K4-06 | 4.x | 3 | KC4-K4-06 | F+U | verified | "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once) |
 | K4-07 | 4.x | 3 | KC4-K4-07 | F | verified |  |
 | D-11 | 4.x | 3 | TH4-D-11 | F+P | verified |  |
 | D-36 | 4.x | 3 | AC4-D-36 | F+E | verified |  |
 | D-40 | 4.x | 3 | TH4-D-40 | F | verified |  |
 | O4-05 | 4.x | 3 | ON4-O4-05 | F | verified |  |
-| O4-06 | 4.x | 3 | ON4-O4-06 | U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| O4-06 | 4.x | 3 | ON4-O4-06 | U | verified | "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once) |
 | G4-05 | 4.x | 3 | LO4-G4-05 | F | verified |  |
-| K4-08 | 4.x | 3 | KC4-K4-08 | F+U | verified | "?" until the user is known (5.x reads it from the page; 4.x only when the SE names the user) |
+| K4-08 | 4.x | 3 | KC4-K4-08 | F+U | verified | "?" until the user is known (read from the page: 5.x by the configured key, 4.x as its player identifies the user, `letznavId` or an injected page's Custom key, owner A2; otherwise the SE is asked once) |
+| D-42 | 4.x | 2, 3 | TP4-D-42, LN4-D-42, VD4-D-42, AN4-D-42, KC4-D-42, ON4-D-42 | F | verified | Added in C15 (owner 3b-Q1): a named item in no row of its read file. Knowledge content and onboarding are candidates with publishing off or unread |
+| U4-01 | 4.x | 3 | UH4-U4-01 | F | verified | Added in C15 (owner 3d, 4.x S-SAVE): the favourites flag, off by default; unread is "?" |
+| U4-02 | 4.x | 3 | UH4-U4-02 | F | verified | Added in C15 (owner 3d): a self-hosted player |
+| U4-03 | 4.x | 3 | UH4-U4-03 | P | verified | Added in C15 (owner 3d): the player running as its default user |
+| U4-04 | 4.x | 3 | UH4-U4-04 | U | verified | Added in C15 (owner 3d): the item saved, missing or not read in the user's file |
 
 ## Hand-off (2026-12-05, after the owner's A–D list)
 
@@ -3976,8 +4049,8 @@ commit, in `phases` order:
   final REPORT and hand-test script.
 
 **Partial (§7):** C-9 has no E2E page (unit-covered); D-10 partial by
-design. §9 rows A4-02, A4-05 and A4-07 still say 4.x reads the user only
-when the SE names it; corrected with D's §9 update.
+design. §9's user-dependent rows (A4-02, A4-05, A4-07 and the other 19)
+now say how each version reads the user (corrected in D).
 
 **Not run (owner):**
 
