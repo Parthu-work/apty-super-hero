@@ -3050,7 +3050,31 @@ coverage step runs the mcp-bridge suite again: 72/72. Phase 4 had about
 **`npm run audit:apty-coverage`**: 336 conditions; every hashed range
 matches the checkouts; 334/336 have rule IDs (C-23, C-24 `noRow`).
 
-#### Final hand-test script (D, 2026-12-07; replaces the Phase 4 step 9 script)
+**After the owner's review of D (2026-12-07).** The owner reproduced a
+leak D missed: Copy for support on a 4.x case held the tenant key (§4,
+"Owner review of D"). Fixed in `e2cbdc63` with P4-Q3 in `704a5aaf`, then
+three test-tool fixes (`e200a7d3`, `c2039590`, `3363c990`, §6). The
+affected files, each run whole on the build of `e2cbdc63` + `704a5aaf`:
+
+| File | Before (the `306bcf34` build, new assertions) | After |
+| --- | --- | --- |
+| `se-flow-4x` | walk 0/4: "the copy holds IDs" | 39/39 |
+| `se-flow-5x` | walk 4/4 (UUIDs were removed by shape) | 32/32 |
+| `se-flow-phase2-4x` | not run | 11/11 |
+| `se-flow-phase2-5x` | not run | 14/14 |
+| `se-flow-phase3-4x` | P4-Q3 0/2 (no ⋯ on the card) | 45/45 |
+| `se-flow-phase3-5x` | not run | 41/41 |
+| `dapty-cdn` | not run | 5/5 |
+
+187 tests, 187 pass. The walk table is unchanged: every cell ✓. The
+copy step now also proves the exact synthetic tenant, application,
+environment and user IDs are absent, and the reopen step scans every
+store the extension keeps for them, on 4.x and 5.x. The preflight ran in
+the pre-push hook of this push (see the REPORT).
+`npm run audit:apty-coverage`: 336 conditions, every hashed range
+matches, 334/336 with rule IDs (no Apty range changed).
+
+#### Final hand-test script (D, 2026-12-07, case 29 added after the owner's review; replaces the Phase 4 step 9 script)
 
 Synthetic names: map each to a real page and item of a test tenant (the
 owner runs this; nothing here is a customer name). Keep DevTools' Network
@@ -3095,8 +3119,8 @@ On every case that runs checks, check, without being told:
 | 15 | S-LINK | 4.x | An announcement with no external ID | `the Apty link to the announcement 'Quarter close' doesn't open` | An Issue: the link needs its external ID (A4-01) |
 | 16 | S-SAVE | 5.x | A workflow set to show every time, user ID given | `the workflow 'Create a lead' doesn't stay in saved workflows` | A possible cause (C-3) with no mark; one GET of the user file |
 | 17 | S-REMIND | 5.x | The reminder's workflow already completed, user ID given | `the reminder for 'Create a lead' never showed` | An Issue (C-11) with its mark |
-| 18 | S-REMIND on 4.x | 4.x | Any | `the reminder for 'Create a lead' never showed` | A "Not in Apty 4.x" card; no checklist, no request to the content host, no model call |
-| 19 | The widget's chat on 4.x | 4.x | Any | `Ask Dapty in the widget is not answering my users` | Card "The widget's Ask Dapty chat in Apty 4.x": "The released 4.x player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49), so no check ran."; nowhere "no Ask Dapty"; no checklist, no model call |
+| 18 | S-REMIND on 4.x | 4.x | Any | `the reminder for 'Create a lead' never showed` | A "Not in Apty 4.x" card; no checklist, no request to the content host, no model call; ⋯ has Copy answer alone, which copies the title and the sentence |
+| 19 | The widget's chat on 4.x | 4.x | Any | `Ask Dapty in the widget is not answering my users` | Card "The widget's Ask Dapty chat in Apty 4.x": "The released 4.x player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49), so no check ran."; nowhere "no Ask Dapty"; no checklist, no model call; ⋯ has Copy answer alone, no source line |
 | 20 | S-DAPTY | 5.x | Any | `Dapty is not answering my user` | "Ask Dapty chat check"; no model request until the SE asks |
 | 21 | KB feedback | 4.x, then 5.x | After case 2 (or 3) shows its Ask Dapty answer | `Ask Dapty's answer above was wrong` | Not the widget-chat check (no "Ask Dapty chat check") and no "The widget's Ask Dapty chat in Apty 4.x" card |
 | 22 | S-LOGS | 5.x | Any | `any errors in the console?` | "Errors and logs"; the row "Start-up errors are logged only at debug level, so a clean console doesn't prove the widget started" (?) |
@@ -3104,8 +3128,9 @@ On every case that runs checks, check, without being told:
 | 24 | S-PAGE | 4.x | Any | `I can't select any elements in Studio` | "Element selection on this page"; source line "From a check · 4.x" |
 | 25 | Re-check | 5.x | Case 9; fix the regex and publish | Re-check | A fresh read, no second intake; the row flips to ✓ |
 | 26 | Reopen | either | Case 3; reload the panel, open the chat from the list | — | The same summary and rows, generic labels, no item, segment or environment name stored |
-| 27 | Copy for support | either | Case 2 | ⋯ → Copy answer | `Case: <status> · Apty <version>`; no URL but `kb://`, no UUID, no user ID |
+| 27 | Copy for support | either | Case 2 | ⋯ → Copy answer | `Case: <status> · Apty <version>`; the checklist's Context row reads "Apty <version>"; no URL but `kb://`, no UUID, no tenant, application or user ID |
 | 28 | 320 px and keyboard | 5.x | Panel 320 px wide; an 80-character item name | Case 7 by keyboard alone | Every control named and reachable; nothing past the card's edge; nothing scrolls sideways |
+| 29 | 4.x: Copy for support | 4.x | Case 2, on a tenant whose key is visible in DevTools (`tenantKey` in the player's inject script) | ⋯ → Copy answer, then paste into a text editor | No tenant key anywhere in the pasted text (search for it); the Context row reads "Apty 4.x"; no application or user ID either (IDs under 3 characters, such as a 4.x environment "1", stay unless scoped: `env-[id]`) |
 
 ## 4. Owner decisions as answered
 
@@ -3389,6 +3414,54 @@ on every case.
   run, with the Copy for support assertion P4-Q3 removed before commit),
   `se-flow-phase3-5x` 41/41. `audit:apty-coverage`: 336 conditions OK.
 
+**Owner review of D (`f18b1b43..42b4cd6c`), 2026-12-07 (as done).**
+- **The 4.x tenant key in Copy for support (owner bug).** `contextRow`
+  (`case-run/rows.ts:106`) reads "Apty 4.x, tenant <key>", and
+  `supportClean` removed only shapes (UUIDs, `tenant-…` path IDs). A 4.x
+  tenant key is an 8-character code (apty-assist
+  `player3.0/src/inject-template.js:17@bbb4cbc5`, `'JRp77aAT'`), so it went
+  out unchanged. Fixed in `e2cbdc63`:
+  - the Context row in Copy for support reads "Apty <version>", as the
+    stored chat's does (`conversation-storage.ts:44`); its source stays
+    "from the page" or "IDs given for this case";
+  - `case-run/known-ids.ts` keeps, in memory for the open panel, the IDs
+    the case used: the intake's tenant (5.x `tenantId`, 4.x `tenantKey`),
+    application, environment and user, and every content read's tenant,
+    application, environment, user and chat ID (`content-source.ts`,
+    after `filePath`). `withoutKnownIds` replaces each, as a whole token,
+    with `[id]`. The shape rules stay.
+  - **Decision (mine): only IDs of 3 characters or more go by value.** A
+    4.x environment ID is "1" (the E2E's `ENV`); removing "1" from every
+    string would corrupt counts and statuses. Such an ID goes only in its
+    scoped form (`env-[id]`). The E2E's exact-ID assertions skip IDs under
+    3 characters for the same reason.
+  - **Decision (mine): the chat model's transcripts keep the IDs.** The
+    model's own `apty-content` tool takes a tenant ID
+    (`tools/apty-content.ts:74`), and the SE's own message holds the IDs they
+    typed. Transcripts stay in memory; the stored session replaces every
+    case tool's output with "Not kept" (`agent-core` `case-content.ts`),
+    and the outbound filters redact what goes to the model.
+- **Every exit, and how a 4.x key is handled now:**
+
+  | Exit | Before | Now |
+  | --- | --- | --- |
+  | Copy for support (case card) | Context row "Apty 4.x, tenant <key>" | Context row "Apty 4.x"; every line through `supportClean` (title, summary and fixes too, which skipped it), IDs removed by value |
+  | Copy answer on a `notInVersion` card (P4-Q3) | none | title and sentence through `supportClean` |
+  | Ask Dapty evidence bundle | checklist dropped (`306bcf34`); other strings redacted, no ID rule | also IDs removed by value (`redactStrings`) |
+  | Prepare support bundle | Strict redaction, emails, long numbers | also IDs removed by value (`clean`); `workflowId` stays, as support needs it |
+  | Ask AI anyway prompt | the outbound filters only | IDs removed by value from the system and user text before the filters |
+  | Closed case record (`apty-cases-db`, symptom) | a key after an ID word ("tenant key …") | also a bare key, by value |
+  | Feedback note (pilot CSV) | Strict redaction | also IDs removed by value |
+  | Stored chat (`apty-conversations-db`) | safe: Context row "Apty <version>", case tool results not kept | unchanged; now scanned for the exact IDs |
+  | Agent session store (`apty-sessions`) | case tool outputs replaced by "Not kept" | unchanged; now scanned with every other store |
+  | Export evidence / HAR | input only: the SE drops a HAR, the check reads it; nothing exported | unchanged |
+  | DOM Health validation bundle | allow-list, no case IDs | unchanged |
+  | Transcripts to the chat model | in memory, through the outbound filters | unchanged (decision above) |
+- **P4-Q3: yes.** A `notInVersion` card gets a ⋯ menu with only Copy
+  answer: the title and the sentence, cleaned with `supportClean`. No
+  source line, Why this answer or support bundle (`answer-footer.tsx`
+  `CopyAnswerMenu`; `704a5aaf`).
+
 **C13 (U-5) as done, 2026-12-06.** The zh copy requirement is removed from
 the live prompts: `FINISH-ALL.md` (Phase 3 step 3 and step 4 titles,
 Phase 4 step 4), `ALL-FEATURES.md` (items 3 and 4),
@@ -3612,6 +3685,13 @@ relevance) are behaviour, not copy, and stay.
 | `extension` `check-result-card.test.tsx` (2 new: "names the case's version, %s, on a logs case's source line") | **Added (P4-Q1, found walking 5.x S-LOGS alone):** the source line of a pack that sets no version reads "From a check · <case version>". Both failed on the old `VerdictFooter` (it read "From a check" with no turn or host version) |
 | `tooling` `e2e se-flow-4x`, `se-flow-5x`, `se-flow-phase2-4x`, `se-flow-phase3-4x`, `se-flow-phase3-5x` ("IDs given" tests) | **Setup only, no assertion changed (owner, test hygiene before D):** each keeps its panel open and calls `forgetChatsWith(panel, TENANT)` in a `finally`, as `se-flow-phase2-5x` does, so a later stored-text check can't see the SE's typed tenant if the order changes. `phase3Case` takes `keepOpen` |
 | `browser-runtime` `dapty-evidence.test.ts` (1 new: "holds no ID or question from the case's kept checklist or run") | **Added (D, found by the full E2E):** the Ask Dapty evidence bundle carried the kept checklist's Context row ("Apty 5.x, tenant <id>", owner U-1) and the case's question. `dapty-cdn` "exports the evidence bundle…" failed in D's first full run (`f18b1b43` build: "the bundle holds 0f000000-…"); the new unit failed on the same source. Fixed in `306bcf34` (the bundle drops `checklist` and `caseRun.question`); no existing assertion changed |
+| `browser-runtime` `support-copy.test.ts` ("caseSupportText with the checklist (owner U-1)": 1 line of the expected text) | **Changed (owner review of D, item 2: the Context row in Copy for support reads "Apty <version>", like storage):** `"    ✓ Apty 5.x, tenant tenant-[id]"` → `"    ✓ Apty 5.x"`; the test's other lines and its `not.toContain("0f00")` are unchanged. Fails on the `42b4cd6c` source |
+| `browser-runtime` `support-copy.test.ts` (2 new: a 4.x context; IDs by value), `dapty-evidence.test.ts` (1 new, 4.x), `ask-ai.test.ts` (1 new), `support-bundle.test.ts` (1 new), `case-recorder.test.ts` (1 new), `feedback-store.test.ts` (1 new), `content-source.test.ts` (1 new), `responder.test.ts` (1 new) | **Added (owner review of D, the 4.x tenant key):** Copy for support with a 4.x `contextRow` holds no "yA87eWGa" and reads "Apty 4.x" (failed on `42b4cd6c`: "Apty 4.x, tenant yA87eWGa"); `supportClean`, the evidence bundle, the support bundle, the Ask AI prompt, the case symptom and the feedback note drop remembered IDs as whole tokens (each failed on the old source; "env 1" and "3010" stay). The two registration points by mutation: with the content read remembering another value, or the intake remembering none, their tests fail |
+| `browser-runtime` `responder.test.ts` ("the user's file for S-AUTO": its `intakeOf` stub) | **Fixture only, no assertion changed:** the stub returned an `Intake` cast with no `fields`, which no real intake lacks; it now has `fields: []`, as the intake's IDs are read once it settles |
+| `tooling` `se-flow-kit.mjs` (`assertNoLeak`, `assertChecklistAfterReload`, `walkCase`: `ids`), the six walk files (`ids: [TENANT, APP, ENV, USER]`) | **Added (owner review of D, item 4):** the walk's copy step asserts the exact synthetic tenant, application, environment and user IDs are absent (3 characters or more: the 4.x `ENV` "1" can't be looked for by value, §4), and the reopen step scans every store the extension keeps (was the stored chats only) for them. On the `306bcf34` build (code-identical to `42b4cd6c`): `se-flow-4x` walk 0/4 ("the copy holds IDs", all four symptoms), `se-flow-5x` walk 4/4 (its UUIDs were already removed by shape). After (each file whole, the build of `e2cbdc63` + `704a5aaf`): `se-flow-4x` 39/39, `se-flow-5x` 32/32, `se-flow-phase2-4x` 11/11, `se-flow-phase2-5x` 14/14, `se-flow-phase3-4x` 45/45, `se-flow-phase3-5x` 41/41; every walk's copy and reopen steps ✓ |
+| `tooling` `se-flow-kit.mjs` (`extensionStorageText`: bytes as `[bytes N]`; the scan's message names the store and ID) | **Tool fix, no assertion changed (`e200a7d3`):** the first run of the new whole-storage scan failed the four 4.x walks with "301" in `idb.apty-skills-fs`: a binary file there serialized as `{"0":…,"301":…}`, so a byte index read as the application ID. Bytes are now written as a placeholder, as Blobs were; their numbers never matched an ID as text, so no scan loses a real match. Before: `se-flow-4x` 35/39; after: the 4.x walk 4/4 |
+| `tooling` `se-flow-kit.mjs` (`forgetChatsWith` also deletes the matching agent sessions) | **Setup only, no assertion changed:** the new whole-storage scan failed `se-flow-phase2-5x`'s 320 px walk (13/14): "IDs given", earlier in the file, types all three IDs, and its agent session (`apty-sessions`) kept that message after the test deleted its chat. The SE's own words are kept by design; the helper now deletes the session too, as the panel's own delete does (`agent-session-store.ts`). After: 14/14 |
+| `extension` `check-result-card.test.tsx` (1 `it.each` of 2), `tooling` `e2e se-flow-phase3-4x` (the reminder and widget-chat `notInVersion` tests: 1 assertion each, via `copiedFromCopyOnlyMenu`) | **Added (owner P4-Q3):** on both cards, no source line, a ⋯ menu whose only item is Copy answer, and the copy is exactly the title and the sentence. Both units failed on the old card (no ⋯ button); the E2E on the `306bcf34` build: 0/2 (`locator.click` timed out on the ⋯ button); after: 2/2. The helper first reopened the menu while it was still closing (1 whole run in 2 failed on a detached item); it now waits for the menu to close (`3363c990`): 10/10 in five runs, then 45/45 whole |
 
 ## 7. Partial, and why
 
@@ -3671,13 +3751,8 @@ relevance) are behaviour, not copy, and stay.
   overwrites them on the next save, and completed flows are not rows.
   5.x S-LOGS is **closed** by P4-Q1 (full, with the debug-level caveat
   shown); P4-Q2 is answered (§4).
-- **Question P4-Q3 (Copy for support on a `notInVersion` card):** the
-  card ("The widget's Ask Dapty chat in Apty 4.x", "Not in Apty 4.x" for a
-  reminder) has no ⋯ menu, so the SE can't copy it for support (Copy
-  answer is in `AnswerFooter`, which only checked answers render). Add a ⋯
-  menu with Copy answer only (the title and the sentence; no "From a
-  check", Why this answer or support bundle, as no check ran)? Until
-  answered, the sentence is on the card and in the transcript only.
+- **P4-Q3 (Copy for support on a `notInVersion` card): closed.** Answered
+  yes (§4); a ⋯ menu with Copy answer alone (`704a5aaf`).
 
 ## 8. Not run
 
@@ -3690,7 +3765,7 @@ Owner-run, not run by the Agent (D, 2026-12-07):
   content kind, the 4.x smoke, Ask Dapty, Model A/B);
 - a 4.x tenant: every 4.x case here ran on synthetic E2E fixtures only;
 - synthetic test items on the KB tenant;
-- the hand test ("D: the final run" below, 28 cases);
+- the hand test ("D: the final run" below, 29 cases);
 - pilot precision CSVs through the rule registry
   (`docs/development/se-flow-rule-registry.md`);
 - W5-51: waits for a release that contains `bc82576a`.
@@ -4151,7 +4226,6 @@ All are in "D: the final run" above.
   wrong (corrected in §4; P4-Q1's change is the S-LOGS row's text).
 
 **Partial, explained (§7):**
-- P4-Q3: a `notInVersion` card has no Copy answer (an owner question);
 - the parity partials (4.x with publishing off, 4.x and 5.x logging, 4.x
   S-SAVE);
 - D-10 by design;
@@ -4159,9 +4233,13 @@ All are in "D: the final run" above.
 
 **Not run (owner):** the live scripts in
 `docs/development/se-flow-real-tenant.md`; a 4.x tenant; synthetic test
-items on the KB tenant; the hand test (28 cases); pilot precision CSVs.
+items on the KB tenant; the hand test (29 cases); pilot precision CSVs.
 W5-51 waits for a release with `bc82576a`.
 
-**Exact next step:** the owner's answer to P4-Q3 and their hand-test
+**After the owner's review of D:** the 4.x tenant key leak is fixed (the
+case's IDs go by value from every export, §4) and P4-Q3 is done (Copy
+answer on a `notInVersion` card); hand-test case 29 added.
+
+**Exact next step:** the owner's hand-test
 findings (CONTINUE §7: reproduce with a synthetic fixture, cite, classify,
 FINDING block, fix as the next F-n).

@@ -6,24 +6,25 @@ and `CONTINUE.md` §3 (rules). Open other docs by section only; never read
 
 ## Head
 
-`phase1-4x` after D (CONTINUE step 9): the full E2E (496/496 on the
-`306bcf34` build), budgets, preflight, audit (336), review §9 / parity /
-walk tables / §6–§8, the hand-test script ("D: the final run") and the
-hand-off "after D". D found and fixed the evidence bundle's tenant leak
-(`306bcf34`) and corrected the push-4 LD5-W5-06 note.
+`phase1-4x` after D and the owner's review of it: the case's IDs go by
+value from every export (`e2cbdc63`; the 4.x tenant key leaked through
+Copy for support), P4-Q3 (`704a5aaf`, Copy answer on a `notInVersion`
+card), three test-tool fixes, and the affected E2E files whole (187/187).
+Review: §4 "Owner review of D" (every exit), §6, "D: the final run".
 
 ## Exact next step
 
-Wait for the owner: P4-Q3 (Copy answer on a `notInVersion` card, review
-§7) and hand-test findings (CONTINUE §7: synthetic repro, citation,
-FINDING block, fix as F-n). Owner-run steps are listed in review §8.
+Wait for the owner's hand-test findings (29 cases; CONTINUE §7:
+synthetic repro, citation, FINDING block, fix as F-n). Owner-run steps
+are listed in review §8.
 
 ## Open owner items (CONTINUE.md §6)
 
 1–7. ~~C9-1, C11-1, A2, B7, C12, C13, C14~~ done and verified. C12
    F1/F2/F3: KEEP (review §4); F1's hide done.
 8. C15 (U-7): done (pushes 1–4); P4-Q1, P4-Q2 and hygiene done.
-9. D: done (review "D: the final run", hand-off "after D").
+9. D: done (review "D: the final run", hand-off "after D"); the
+   owner's review of D (the 4.x key, P4-Q3) done.
 
 ## Doc sections
 
@@ -54,5 +55,7 @@ FINDING block, fix as F-n). Owner-run steps are listed in review §8.
   4.x NOT VERIFIED.
 - The kept checklist rides on the completed `run_diagnosis` output,
   masked, stored without customer text.
+- Every export cleans with `supportClean` or `withoutKnownIds`
+  (`case-run/known-ids.ts`): IDs of 3+ characters go by value.
 - Apty pins: apty-dap `3f3adba8` (= `rc-5.2.4` ranges), apty-assist
   `bbb4cbc5`. Read with `git show <pin>:<path>`.
