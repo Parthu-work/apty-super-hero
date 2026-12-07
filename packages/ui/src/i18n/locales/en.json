@@ -1783,6 +1783,7 @@
       "title": "{{featureTitle}} in Apty {{version}}",
       "status": "Not in Apty {{version}}",
       "body": "Apty {{version}} has no {{feature}}: the released {{version}} player has none, so no check ran.",
+      "bodyWidgetAiChat": "The released {{version}} player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49), so no check ran.",
       "closestList": "Close {{version}} features, each NOT VERIFIED as the same feature:",
       "suggestAuto": "If you mean a workflow that keeps coming back, ask: “the workflow '{{name}}' keeps starting by itself”.",
       "suggestAutoGeneric": "If you mean a workflow that keeps coming back, ask about it as a workflow that starts by itself."
@@ -3126,7 +3127,7 @@
     "reminders": "reminders",
     "autoTriggerFrequency": "workflow auto-trigger frequency",
     "recurringAnnouncements": "recurring announcements",
-    "askDapty": "Ask Dapty"
+    "widgetAiChat": "the widget's Ask Dapty chat"
   },
   "versionFeatureTitle": {
     "onboarding": "Onboarding",
@@ -3134,7 +3135,7 @@
     "reminders": "Reminders",
     "autoTriggerFrequency": "Workflow auto-trigger frequency",
     "recurringAnnouncements": "Recurring announcements",
-    "askDapty": "Ask Dapty"
+    "widgetAiChat": "The widget's Ask Dapty chat"
   },
   "issueMark": {
     "label": "Was this right?",

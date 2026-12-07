@@ -18,6 +18,7 @@ import { checklist5x } from "../diagnosis/checklist-5x.js";
 import { kc5x } from "../diagnosis/kc-5x.js";
 import { launcher5x } from "../diagnosis/launcher-5x.js";
 import { locale5x, widgetLanguage5x } from "../diagnosis/locale-5x.js";
+import { logs5x } from "../diagnosis/logs-5x.js";
 import {
   otherApplications4x,
   otherApplications5x,
@@ -356,6 +357,7 @@ export async function runCase5x(
       locale5x as CaseGroup<unknown>,
       userHistory5x as CaseGroup<unknown>,
       theme5x as CaseGroup<unknown>,
+      logs5x as CaseGroup<unknown>,
       otherApplications5x as CaseGroup<unknown>,
     ],
     load: sources.load,

@@ -224,6 +224,8 @@ describe("owner C14: the flow walk, 4.x, Phase 1 symptoms", () => {
         fromContent: ["Sales team", "Call centre", "FIXTURE CRM", TENANT],
       });
       recordWalk(symptom, "4.x", steps);
+      // Owner P4-Q2: only the widget's chat is missing in 4.x; the Agent's own Ask Dapty runs.
+      assert.match(steps.askDapty ?? "", /Ask Dapty asked/);
       assert.deepEqual(
         Object.entries(steps).filter(([, v]) => !v.startsWith("✓")),
         [],

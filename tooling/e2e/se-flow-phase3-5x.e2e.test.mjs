@@ -522,7 +522,7 @@ describe("owner C14: the flow walk, 5.x, Phase 3 symptoms", () => {
     ],
   ]) {
     it(`${symptom}: message, intake, checklist, result, Ask Dapty, copy, Ask AI anyway, Re-check, reopen`, async () => {
-      const { steps } = await walkCase(harness(), {
+      const { steps, run } = await walkCase(harness(), {
         open: opener("/app.html"),
         userId: USER,
         message,
@@ -536,6 +536,20 @@ describe("owner C14: the flow walk, 5.x, Phase 3 symptoms", () => {
         Object.entries(steps).filter(([, v]) => !v.startsWith("✓")),
         [],
       );
+      // Owner P4-Q1 (decision D-15): a clean console proves nothing.
+      if (symptom === "S-LOGS") {
+        assert.ok(
+          run.rowIds.includes("5.x:LD5-W5-06:init"),
+          run.rowIds.join(" "),
+        );
+        assert.ok(
+          run.rowsSeen.some((text) =>
+            text.includes(
+              "Start-up errors are logged only at debug level, so a clean console doesn't prove the widget started",
+            ),
+          ),
+        );
+      }
     });
   }
 });

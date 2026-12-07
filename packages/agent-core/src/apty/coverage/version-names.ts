@@ -13,7 +13,7 @@ export type VersionFeature =
   | "reminders"
   | "autoTriggerFrequency"
   | "recurringAnnouncements"
-  | "askDapty";
+  | "widgetAiChat";
 
 /** The feature's own words, for transcripts and Copy for support. */
 const FEATURE_LABEL: Record<VersionFeature, string> = {
@@ -22,7 +22,16 @@ const FEATURE_LABEL: Record<VersionFeature, string> = {
   reminders: "reminders",
   autoTriggerFrequency: "workflow auto-trigger frequency",
   recurringAnnouncements: "recurring announcements",
-  askDapty: "Ask Dapty",
+  widgetAiChat: "the widget's Ask Dapty chat",
+};
+
+/**
+ * Owner P4-Q2: the widget's AI chat shares its name with the Agent's own Ask
+ * Dapty lookup, which runs on both versions, so its absence names the widget.
+ */
+const ABSENT: Partial<Record<VersionFeature, (version: string) => string>> = {
+  widgetAiChat: (version) =>
+    `The released ${version} player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49).`,
 };
 
 interface Renamed {
@@ -100,7 +109,7 @@ export const VERSION_NAMES: Record<
     "S-DAPTY": {
       kind: "notInVersion",
       asked: "S-DAPTY",
-      feature: "askDapty",
+      feature: "widgetAiChat",
       closest: [],
       evidence: [
         "apty-assist:player3.0/src@bbb4cbc5: no dapty, chat, assistant, genai, openai or LLM",
@@ -177,7 +186,8 @@ export function versionNoteText(note: VersionNote): string {
   }
   const close = note.closest ?? [];
   return [
-    `Apty ${note.version} has no ${FEATURE_LABEL[note.feature]}.`,
+    ABSENT[note.feature]?.(note.version) ??
+      `Apty ${note.version} has no ${FEATURE_LABEL[note.feature]}.`,
     ...(close.length > 0
       ? [
           `Close ${note.version} features, each NOT VERIFIED as the same: ${close

@@ -355,20 +355,24 @@ describe("owner C15: one feature, two names, and one 4.x lacks", () => {
   });
 
   // Push 4 parity: S-DAPTY is the widget's AI chat; player3.0 has none.
-  it("Ask Dapty: not in 4.x, no close feature claimed; no check, intake card, item read or model call", async () => {
+  // Owner P4-Q2: it is named as the widget's chat, never "no Ask Dapty".
+  it("the widget's Ask Dapty chat: not in 4.x, no close feature claimed; no check, intake card, item read or model call", async () => {
     const page = await opener("/crm/app.html")();
     const panel = await openSidePanel(browser, model, page);
     const servedBefore = content.served.length;
     const modelBefore = model.requests.length;
     await sendChat(panel, "Dapty is not answering my user");
-    const card = panel.getByRole("region", { name: "Ask Dapty in Apty 4.x" });
+    const card = panel.getByRole("region", {
+      name: "The widget's Ask Dapty chat in Apty 4.x",
+    });
     await card.waitFor({ timeout: 45_000 });
     await card.getByText("Not in Apty 4.x").waitFor();
     await card
       .getByText(
-        "Apty 4.x has no Ask Dapty: the released 4.x player has none, so no check ran.",
+        "The released 4.x player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49), so no check ran.",
       )
       .waitFor();
+    assert.doesNotMatch((await card.textContent()) ?? "", /no Ask Dapty/);
     assert.equal(await card.getByRole("listitem").count(), 0);
     assert.equal(await panel.getByTestId("intake-card").count(), 0);
     assert.equal(await panel.getByTestId("case-result").count(), 0);
@@ -440,7 +444,7 @@ describe("owner C14: the flow walk, 4.x, Phase 3 symptoms", () => {
     ],
   ]) {
     it(`${symptom}: message, intake, checklist, result, Ask Dapty, copy, Ask AI anyway, Re-check, reopen`, async () => {
-      const { steps } = await walkCase(harness(), {
+      const { steps, run } = await walkCase(harness(), {
         open: opener("/crm/app.html"),
         userId: USER,
         message,
@@ -454,6 +458,18 @@ describe("owner C14: the flow walk, 4.x, Phase 3 symptoms", () => {
         Object.entries(steps).filter(([, v]) => !v.startsWith("✓")),
         [],
       );
+      // Owner P4-Q1 (decision D-15): a clean console proves nothing.
+      if (symptom === "S-LOGS") {
+        assert.ok(
+          run.rowIds.includes("4.x:LD4-D-15:console"),
+          run.rowIds.join(" "),
+        );
+        assert.ok(
+          run.rowsSeen.some((text) =>
+            text.includes("A clean console proves nothing for the 4.x player"),
+          ),
+        );
+      }
     });
   }
 });

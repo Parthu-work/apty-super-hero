@@ -90,6 +90,18 @@ const row = (
   subject,
 });
 
+/**
+ * W5-06 / C-10: a failed start is logged with `logger.debug`
+ * (`define-widget-content-script.tsx:74-84`), so the console shows nothing.
+ */
+export const startUpLoggedAtDebug5x = (label: string): Finding => ({
+  ...row("LD5-W5-06", "W5-06", "Load", "init"),
+  label,
+  status: "unknown",
+  reason:
+    "Any service that fails to start (rules, themes, segments, restriction, locale, permalink) stops the widget with no visible error: it is logged with console.debug, which the browser's default console level hides, so a clean console proves nothing.",
+});
+
 /** Load rows A's `load-5x.ts` does not hold (W5-01, W5-02, W5-06, W5-77); app-data, languages and theme are LD5-01…03 there. */
 function loadFindings(input: Workflow5xInput): Finding[] {
   const out: Finding[] = [];
@@ -108,13 +120,7 @@ function loadFindings(input: Workflow5xInput): Finding[] {
       label: "The widget runs only in the top frame (extension mode)",
       status: "info",
     },
-    {
-      ...row("LD5-W5-06", "W5-06", "Load", "init"),
-      label: "Start-up errors are logged only at debug level",
-      status: "unknown",
-      reason:
-        "Any service that fails to start (rules, themes, segments, restriction, locale, permalink) stops the widget with no visible error: it is logged with console.debug, which the browser's default console level hides, so a clean console proves nothing.",
-    },
+    startUpLoggedAtDebug5x("Start-up errors are logged only at debug level"),
   );
   out.push(...extensionHostFindings(input.page));
   // WP15: with all three IDs given, the page's address is not matched.

@@ -45,7 +45,7 @@ describe("symptomsForVersion (owner C15 step 4)", () => {
     );
   });
 
-  it("runs nothing for Ask Dapty on 4.x: the 4.x player has no AI chat, and no close feature is claimed", () => {
+  it("runs nothing for the widget's Ask Dapty chat on 4.x: the 4.x player has no AI chat, and no close feature is claimed", () => {
     const { symptoms, notes } = symptomsForVersion(["S-DAPTY"], "4.x");
     expect(symptoms).toEqual([]);
     expect(notes).toEqual([
@@ -53,11 +53,16 @@ describe("symptomsForVersion (owner C15 step 4)", () => {
         kind: "notInVersion",
         version: "4.x",
         asked: "S-DAPTY",
-        feature: "askDapty",
+        feature: "widgetAiChat",
         closest: [],
       },
     ]);
-    expect(versionNoteText(notes[0]!)).toBe("Apty 4.x has no Ask Dapty.");
+    // Owner P4-Q2: the Agent's own Ask Dapty runs on 4.x, so never "no Ask Dapty".
+    const text = versionNoteText(notes[0]!);
+    expect(text).toBe(
+      "The released 4.x player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49).",
+    );
+    expect(text).not.toMatch(/no Ask Dapty/);
     expect(symptomsForVersion(["S-DAPTY"], "5.x")).toEqual({
       symptoms: ["S-DAPTY"],
       notes: [],

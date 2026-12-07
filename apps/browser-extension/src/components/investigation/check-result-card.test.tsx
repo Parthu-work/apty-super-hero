@@ -792,6 +792,32 @@ describe("CheckResultCard", () => {
       page: undefined,
     });
 
+  // Push 4 parity: a case's card names the case's version even when its pack sets none
+  // and nothing else in the chat has told the panel this site's version.
+  it.each(["4.x", "5.x"] as const)("names the case's version, %s, on a logs case's source line", (version) => {
+    render(
+      <CheckResultCard
+        tool={tool({
+          ...logsResult(),
+          caseRun: {
+            status: "no_data",
+            headline: "Could not read Apty's data",
+            version,
+            symptoms: ["S-LOGS"],
+            issues: [],
+            candidates: [],
+            notChecked: [],
+            rows: [],
+            question: "any errors in the console?",
+          },
+        })}
+      />,
+    );
+    expect(screen.getByTestId("kb-source-line")).toHaveTextContent(
+      `From a check · ${version}`,
+    );
+  });
+
   it("shows the logs check: each message the cards name, a failed content request, and what it could not read", () => {
     render(<CheckResultCard tool={tool(logsResult())} />);
 
@@ -1396,7 +1422,7 @@ describe("CheckResultCard, a feature not in this version (owner C15 step 4)", ()
     expect(card.textContent).not.toMatch(/✗|Cause found|Get evidence|Fix:/);
   });
 
-  it("4.x Ask Dapty: says the version has none and lists no close feature (push 4 parity)", () => {
+  it("4.x: names the widget's Ask Dapty chat as missing, never Ask Dapty itself, and lists no close feature (owner P4-Q2)", () => {
     render(
       <CheckResultCard
         tool={tool({
@@ -1404,24 +1430,28 @@ describe("CheckResultCard, a feature not in this version (owner C15 step 4)", ()
           subject: { kind: "workflow", matched: [] },
           verdict: {
             ...notInVersion.verdict,
-            headline: "Apty 4.x has no Ask Dapty.",
+            headline:
+              "The released 4.x player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49).",
           },
           notInVersion: {
             kind: "notInVersion",
             version: "4.x",
             asked: "S-DAPTY",
-            feature: "askDapty",
+            feature: "widgetAiChat",
             closest: [],
           },
         })}
       />,
     );
-    const card = screen.getByRole("region", { name: "Ask Dapty in Apty 4.x" });
+    const card = screen.getByRole("region", {
+      name: "The widget's Ask Dapty chat in Apty 4.x",
+    });
     expect(
       within(card).getByText(
-        "Apty 4.x has no Ask Dapty: the released 4.x player has none, so no check ran.",
+        "The released 4.x player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49), so no check ran.",
       ),
     ).toBeInTheDocument();
+    expect(card.textContent).not.toMatch(/no Ask Dapty/);
     expect(within(card).queryAllByRole("listitem")).toEqual([]);
     expect(card.textContent).not.toMatch(/NOT VERIFIED|keeps coming back/);
   });

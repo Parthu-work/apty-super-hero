@@ -677,8 +677,11 @@ function VerdictFooter({
     aptyVersion: result.aptyVersion,
   });
   const turnVersion = useTurn()?.decision?.version;
+  // A case knows its version even when its pack (logs, page) sets none.
+  const caseVersion = result.caseRun?.version;
   const version =
     result.aptyVersion ??
+    (caseVersion && caseVersion !== "unknown" ? caseVersion : undefined) ??
     (turnVersion && turnVersion !== "unknown"
       ? turnVersion
       : kbVersionForHost(host));
@@ -1133,7 +1136,12 @@ function NotInVersionCard({
         </StatusBadge>
       </div>
       <p className="text-sm text-foreground">
-        {t("checkPack.notInVersion.body", values)}
+        {t(
+          note.feature === "widgetAiChat"
+            ? "checkPack.notInVersion.bodyWidgetAiChat"
+            : "checkPack.notInVersion.body",
+          values,
+        )}
       </p>
       {close.length > 0 && (
         <div className="space-y-1 text-sm text-muted-foreground">

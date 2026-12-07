@@ -1780,6 +1780,34 @@ describe("a feature this version names differently, or lacks (owner C15 step 4)"
     );
   });
 
+  // Owner P4-Q1 (decision D-15): a clean console proves nothing on either version.
+  it.each([
+    [
+      "5.x",
+      "LD5-W5-06",
+      "Start-up errors are logged only at debug level, so a clean console doesn't prove the widget started",
+    ],
+    ["4.x", "LD4-D-15", "A clean console proves nothing for the 4.x player"],
+  ] as const)("%s: the logs case says a clean console proves nothing (%s)", async (version, ruleId, label) => {
+    const respond = createDiagnosisResponder({
+      filesOf: async () =>
+        evidenceFrom(capture(version === "4.x" ? "content-4x" : undefined)),
+      pageUrlOf: async () => PAGE,
+      intakeOf: vi.fn(intakeFor(version)),
+      streamRows: true,
+    });
+    const result = await settledOf(
+      await respond("any errors in the console?", {
+        runContext: { conversationId: `logs-${version}`, tabId: 3 },
+      }),
+    );
+    expect(result.caseRun?.symptoms).toEqual(["S-LOGS"]);
+    const rows = (result as { checklist?: ChecklistRow[] }).checklist ?? [];
+    expect(rows.filter((row) => row.ruleId === ruleId)).toEqual([
+      expect.objectContaining({ label, status: "unknown" }),
+    ]);
+  });
+
   it("4.x: a checklist runs the onboarding checks and says what 4.x calls it", async () => {
     const intakeOf = vi.fn(intakeFor("4.x"));
     const respond = createDiagnosisResponder({
@@ -1842,7 +1870,7 @@ describe("a feature this version names differently, or lacks (owner C15 step 4)"
     );
   });
 
-  it("4.x: Ask Dapty is not in the version: the conversation and files are never read, and no close feature is claimed", async () => {
+  it("4.x: the widget's Ask Dapty chat is not in the version: the conversation and files are never read, and no close feature is claimed", async () => {
     const filesOf = vi.fn(async () => evidenceFrom(capture("content-4x")));
     const daptyOf = vi.fn();
     const daptyFilesOf = vi.fn();
@@ -1863,11 +1891,13 @@ describe("a feature this version names differently, or lacks (owner C15 step 4)"
       kind: "notInVersion",
       version: "4.x",
       asked: "S-DAPTY",
-      feature: "askDapty",
+      feature: "widgetAiChat",
       closest: [],
     });
     expect(result.verdict).toMatchObject({
       status: "out_of_scope",
+      headline:
+        "The released 4.x player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49).",
       causes: [],
     });
     expect(result.caseRun).toBeUndefined();
@@ -1875,7 +1905,58 @@ describe("a feature this version names differently, or lacks (owner C15 step 4)"
     expect(daptyOf).not.toHaveBeenCalled();
     expect(daptyFilesOf).not.toHaveBeenCalled();
     expect((answer as { transcript?: string }).transcript).toBe(
-      "Apty 4.x has no Ask Dapty. No check ran.",
+      "The released 4.x player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49). No check ran.",
+    );
+  });
+
+  it.each(["4.x", "5.x"] as const)("%s: feedback on the Agent's own Ask Dapty answer is not routed to the widget's chat (owner P4-Q2)", async (version) => {
+    const daptyOf = vi.fn();
+    const intakeOf = vi.fn(intakeFor(version));
+    const respond = createDiagnosisResponder({
+      filesOf: async () => evidenceFrom(capture()),
+      daptyOf,
+      pageUrlOf: async () => PAGE,
+      intakeOf,
+    });
+    const answer = await respond("Ask Dapty's answer above was wrong", {
+      runContext: { conversationId: `kb-feedback-${version}`, tabId: 3 },
+    });
+    const result = isLocalAnswer(answer as never)
+      ? await settledOf(answer)
+      : undefined;
+    expect(result?.packId).not.toBe("dapty-conversation");
+    expect(result?.notInVersion).toBeUndefined();
+    expect(daptyOf).not.toHaveBeenCalled();
+    for (const [, request] of intakeOf.mock.calls) {
+      expect(request.symptoms).not.toContain("S-DAPTY");
+    }
+  });
+
+  // Owner P4-Q2: only the widget's chat is missing in 4.x; the Agent's own Ask Dapty runs.
+  it("4.x: a workflow case still asks the Agent's own Ask Dapty beside the checks", async () => {
+    const askDaptyOf = vi.fn(
+      async (): Promise<AskDaptyOutcome> => ({
+        kind: "gave_up",
+        route: "stream",
+      }),
+    );
+    const respond = createDiagnosisResponder({
+      filesOf: async () => evidenceFrom(capture("content-4x")),
+      pageUrlOf: async () => PAGE,
+      intakeOf: vi.fn(intakeFor("4.x")),
+      askDaptyOf,
+    });
+    const answer = await respond(
+      "workflow 'Create a lead' doesn't start automatically",
+      { runContext: { conversationId: "parity-kb-4x", tabId: 3 } },
+    );
+    const result = await settledOf(answer);
+    expect(result.notInVersion).toBeUndefined();
+    expect(result.caseRun?.version).toBe("4.x");
+    expect(askDaptyOf).toHaveBeenCalledWith(
+      "4.x",
+      "Apty 4.x: workflow 'Create a lead' doesn't start automatically",
+      expect.any(AbortSignal),
     );
   });
 
