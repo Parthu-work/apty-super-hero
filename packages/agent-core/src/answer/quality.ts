@@ -19,22 +19,93 @@ export interface Claim {
 const KB_CITE = /kb:\/\/(\d+)(?:#L([1-4]))?/g;
 const CHECK_CITE = /check:\/\/([A-Za-z0-9/_-]+)/g;
 const CODE_CITE = /code:\/\/([\w-]+):([\w./@-]+):(\d+)/g;
-/** A sentence ends at . ! ? followed by space or the end, so a citation's "a.ts:12" stays whole. */
-const SENTENCE = /[^\n]+?(?:[.!?]+(?=\s|$)|$)/g;
 const ANY_CITE = /\b(?:kb|check|code):\/\//;
 
-/** What makes a sentence a claim about Apty: a file, a quoted name, a menu path, or a setting word. */
+/** What makes a sentence a claim about Apty: a file, a quoted name ({@link hasQuotedName}), a menu path, or a setting word. */
 const APTY_TERMS =
-  /\.json\b|["“][^"”]{2,}["”]|(?:→|->|›)|\b(?:setting|toggle|option|rule|segment|field|file|menu|tab|publish(?:ed|ing)?|studio|admin|widget|workflow|flow|step|launcher|tooltip|environment|locale|language|frequency|trigger)s?\b/i;
+  /\.json\b|(?:→|->|›)|\b(?:setting|toggle|option|rule|segment|field|file|menu|tab|publish(?:ed|ing)?|studio|admin|widget|workflow|flow|step|launcher|tooltip|environment|locale|language|frequency|trigger)s?\b/i;
 
 const all = (re: RegExp, text: string, group = 0) =>
   [...text.matchAll(re)].map((m) => m[group] ?? m[0]);
 
+/** The most of a model's answer the check reads; an answer past it fails. */
+const MAX_ANSWER = 20_000;
+const END_MARKS = ".!?";
+const WHITE = /\s/;
+
+/**
+ * The sentences as `/[^\n]+?(?:[.!?]+(?=\s|$)|$)/g` matched them, in linear
+ * time (CodeQL js/polynomial-redos): a sentence ends after a run of . ! ?
+ * followed by a space or the end, so a citation's "a.ts:12" stays whole; a
+ * line with no such end, other than the last, gives none.
+ */
+function sentencesOf(text: string): string[] {
+  const n = text.length;
+  const isMark = (i: number) => END_MARKS.includes(text[i] ?? "\n");
+  // runEnd: just past the run of marks a mark is in. endMark: the first mark
+  // at or after a position whose run ends a sentence, or -1.
+  const runEnd = new Int32Array(n + 1);
+  const endMark = new Int32Array(n + 2).fill(-1);
+  for (let i = n - 1; i >= 0; i--) {
+    if (!isMark(i)) {
+      endMark[i] = endMark[i + 1] as number;
+      continue;
+    }
+    const end = isMark(i + 1) ? (runEnd[i + 1] as number) : i + 1;
+    runEnd[i] = end;
+    endMark[i] =
+      end === n || WHITE.test(text[end] ?? "") ? i : (endMark[i + 1] as number);
+  }
+  const sentences: string[] = [];
+  let newline = -1;
+  for (let start = 0; start < n; ) {
+    if (newline < start) {
+      newline = text.indexOf("\n", start);
+      if (newline < 0) newline = n;
+    }
+    if (start === newline) {
+      start += 1;
+      continue;
+    }
+    // The lazy part holds at least one character, so the end mark comes after `start`.
+    const mark = endMark[start + 1] as number;
+    if (mark >= 0 && mark < newline) {
+      const end = runEnd[mark] as number;
+      sentences.push(text.slice(start, end));
+      start = end;
+    } else if (newline === n) {
+      sentences.push(text.slice(start));
+      break;
+    } else {
+      start = newline + 1;
+    }
+  }
+  return sentences;
+}
+
+/**
+ * A quoted name: an opening " or “, two or more characters, then a closing
+ * " or ”, as `["“][^"”]{2,}["”]` matched it, in one pass from the end.
+ */
+function hasQuotedName(text: string): boolean {
+  let close = -1;
+  for (let i = text.length - 1; i >= 0; i--) {
+    const c = text[i];
+    if ((c === '"' || c === "“") && close - i > 2) return true;
+    if (c === '"' || c === "”") close = i;
+  }
+  return false;
+}
+
 /** The answer's claims, each with the citations written in it. */
 export function claimsOf(answer: string): Claim[] {
-  return (answer.match(SENTENCE) ?? [])
+  return sentencesOf(answer.slice(0, MAX_ANSWER))
     .map((s) => s.trim())
-    .filter((s) => s.length > 0 && (APTY_TERMS.test(s) || ANY_CITE.test(s)))
+    .filter(
+      (s) =>
+        s.length > 0 &&
+        (APTY_TERMS.test(s) || hasQuotedName(s) || ANY_CITE.test(s)),
+    )
     .map((text) => ({
       text,
       kb: all(KB_CITE, text, 1),
@@ -79,7 +150,9 @@ export interface QualityResult {
       | "unresolved"
       | "ungrounded"
       | "contradicts"
-      | "other_version";
+      | "other_version"
+      /** Past what the check reads: the claim is where the unread part starts. */
+      | "too_long";
   }>;
 }
 
@@ -138,6 +211,13 @@ export function qualityCheck(input: QualityInput): QualityResult {
       if (ungrounded.length > 0)
         unsupported.push({ claim: claim.text, why: "ungrounded" });
     }
+  }
+  const unread = input.answer.slice(MAX_ANSWER).trim();
+  if (unread.length > 0) {
+    unsupported.push({
+      claim: unread.length > 200 ? `${unread.slice(0, 200)}…` : unread,
+      why: "too_long",
+    });
   }
   return { passed: unsupported.length === 0, unsupported };
 }

@@ -3171,7 +3171,8 @@
       "unresolved": "its citation is not in this case",
       "ungrounded": "the cited card does not say it",
       "contradicts": "contradicts a check",
-      "other_version": "cites only the other version's cards"
+      "other_version": "cites only the other version's cards",
+      "too_long": "the answer goes on past what the check reads"
     }
   },
   "troubleshooting": {
