@@ -296,6 +296,7 @@ export function asCall(
       ...resource,
       failed: true,
       status: 0,
+      ...(result.failure === "unparsable" ? { notJson: true } : {}),
       // The SE reads this: a network failure's detail is the browser's own
       // message ("Failed to fetch"), which needs the lead; every other
       // detail is already a sentence, and the failure code is not for them.

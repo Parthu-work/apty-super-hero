@@ -183,8 +183,9 @@ const found = (
 /**
  * C4X-01, C4X-02 and C4X-06 read flow.json and the steps files. With the
  * flags unread they are open; with publishing off the player may have the
- * flow from the Assist server after a language change, and never reads a
- * steps file, so they are candidates (owner push 3d Q2).
+ * flow from the Assist server after a language change, so C4X-01 and C4X-02
+ * are candidates (owner push 3d Q2). C4X-06 never gets here with publishing
+ * off: the steps file is not used then.
  */
 function foundOrOpen(
   draft: Draft,
@@ -205,11 +206,9 @@ function foundOrOpen(
         ] as const)
       : ([
           "flowsFromServer4x",
-          cause.ruleId === "C4X-06"
-            ? `${cause.summary} ${stepsFromServer4x(file)}`
-            : cause.ruleId === "C4X-01"
-              ? `flow.json is an empty list. ${flowsFromServer4x("any flow")}`
-              : `No flow named "${draft.query}" is in flow.json. ${flowsFromServer4x("it")}`,
+          cause.ruleId === "C4X-01"
+            ? `flow.json is an empty list. ${flowsFromServer4x("any flow")}`
+            : `No flow named "${draft.query}" is in flow.json. ${flowsFromServer4x("it")}`,
           "evidence4x",
         ] as const);
   return finish(
@@ -430,7 +429,19 @@ export function diagnoseContentNotVisible4x(
   if (ruleGate) gates.push(ruleGate);
 
   const stepsFile = fileOf(evidence, flowStepsFile(id));
-  if (stepsFile.status === "ok" || stepsFile.status === "empty") {
+  const publishingOff = publishing4x(evidence) === "off";
+  if (publishingOff) {
+    gates.push(
+      gate(
+        "published",
+        "info",
+        "C4X-06",
+        "stepsFromServer4x",
+        stepsFromServer4x(flowStepsFile(id)),
+        { name, file: flowStepsFile(id) },
+      ),
+    );
+  } else if (stepsFile.status === "ok" || stepsFile.status === "empty") {
     // flows.effects.ts:158-186, 282-285: a bare array of steps; an empty one
     // plays nothing, and anything else fails to load (loadStepsFailed).
     const steps = stepsFile.json;
@@ -475,11 +486,14 @@ export function diagnoseContentNotVisible4x(
     );
   }
 
-  const next = nextFromOpenRows4x(gates);
+  // Owner push 3e: with publishing off the steps come from the Assist
+  // server, so Get evidence (4.x) is the next check whatever else is open.
+  const next = publishingOff ? "evidence4x" : nextFromOpenRows4x(gates);
+  const open = gates.some((g) => g.status === "unknown");
   return finish(
     draft,
     gates,
-    next
+    next && (open || !publishingOff)
       ? {
           status: "candidates",
           headline: `No blocker for "${name}" in the 4.x files. What is left is decided in the browser.`,
@@ -490,7 +504,7 @@ export function diagnoseContentNotVisible4x(
           status: "no_cause_in_data",
           headline: `No cause in the 4.x files for "${name}".`,
           causes: [],
-          nextCheck: "sendSupport",
+          nextCheck: next ?? "sendSupport",
         },
     name,
   );

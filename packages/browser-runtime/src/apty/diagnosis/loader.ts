@@ -49,6 +49,7 @@ function toLoadedFile(
       return {
         ...base,
         status: "failed",
+        ...(resource.notJson ? { notJson: true } : {}),
         ...(resource.errorText !== undefined
           ? { detail: quotedErrorText(resource.errorText) }
           : {}),

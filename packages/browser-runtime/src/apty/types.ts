@@ -189,6 +189,11 @@ export interface AptyObservedResource {
   mimeType?: string;
   failed?: boolean;
   errorText?: string;
+  /**
+   * Set by the case replay alone (the Client's answer is parsed without it):
+   * the host's body was not JSON, so the call failed for the player too.
+   */
+  notJson?: boolean;
   timestamp: number;
   /** True when the Client keeps this exact call's body; absent when the Client does not say. */
   hasBody?: boolean;

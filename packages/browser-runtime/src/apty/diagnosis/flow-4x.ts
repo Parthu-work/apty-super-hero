@@ -743,8 +743,8 @@ function stepsFileFindings(ctx: Ctx): { findings: Finding[]; steps?: Rec[] } {
         {
           ...base,
           group: "Steps",
-          label: "Steps come from the legacy server (publishing off)",
-          status: "unknown",
+          label: `Not used: ${flowStepsFile(ctx.id)} (the steps come from the legacy server with publishing off)`,
+          status: "info",
           reason: stepsFromServer4x(flowStepsFile(ctx.id)),
         },
       ],

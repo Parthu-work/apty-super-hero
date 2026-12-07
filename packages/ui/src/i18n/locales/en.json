@@ -2063,6 +2063,7 @@
       "flowHidden4x": "“{{name}}” is hidden from the widget",
       "flowSteps4x": "{{file}} has no steps",
       "flowStepsUnread4x": "{{file}} was not read: the player loads it when the flow plays",
+      "stepsFromServer4x": "Not used: with publishing off the 4.x player gets the steps from the Assist server, so {{file}} doesn't affect this flow",
       "appUrlsFromSnippet4x": "The 4.x player fetches app-urls.json only when the page's Apty script tag has no data-app-urls list",
       "appDataOtherApp4x": "The app-data.json read is for application {{app}}, not this page's",
       "appDataIncomplete4x": "app-data.json has no config.customConfig, so the 4.x player stops while it starts",

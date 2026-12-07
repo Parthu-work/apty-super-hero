@@ -1177,6 +1177,14 @@ describe("owner push 3d: an unread feature-flag.json is no evidence of publishin
       "a body that is not JSON",
       () => content.overrides.set(`${tenant}/feature-flag.json`, "{"),
     ],
+    [
+      "the 5.x-style 200 not-found body",
+      () =>
+        content.overrides.set(
+          `${tenant}/feature-flag.json`,
+          JSON.stringify({ status: 404, message: "Not Found" }),
+        ),
+    ],
   ]) {
     it(`feature-flag.json answers ${failure}: P4-10 is an issue and the rows read as publishing off`, async () => {
       serve();
@@ -1202,6 +1210,37 @@ describe("owner push 3d: an unread feature-flag.json is no evidence of publishin
       }
     });
   }
+
+  // Owner push 3e: with publishing off getFLowSteps takes the steps from
+  // the Assist server on every play, so the steps file is no possible cause.
+  it("with publishing off, an empty steps file is not used: no issue or candidate for it", async () => {
+    content.overrides.set(
+      `${tenant}/feature-flag.json`,
+      JSON.stringify({
+        ...JSON.parse(fixture("feature-flag.json")),
+        publishingSystem: { key: "PublishingSystem", status: false },
+      }),
+    );
+    content.overrides.set(`${env}/flow-18515.json`, "[]");
+    try {
+      const run = await caseOn("/crm/app.html", {
+        message: "the 'Create a lead' workflow doesn't open when I click it",
+        title: "Why “Create a lead” may not open",
+      });
+      const notUsed = run.rowsSeen.find((row) =>
+        row.includes("Not used: flow-18515.json"),
+      );
+      assert.ok(notUsed?.startsWith("Information:"), run.rowsSeen.join(" | "));
+      assert.ok(
+        notUsed.includes("gets the steps from the Assist server"),
+        notUsed,
+      );
+      assert.ok(!run.issues.includes("FL4-F4-23"), run.issues.join(" "));
+      assert.ok(!run.candidates.includes("FL4-F4-23"), run.issues.join(" "));
+    } finally {
+      content.overrides.clear();
+    }
+  });
 
   // Owner push 3d Q2: with publishing off the player loads flow.json at
   // start but reloads its flows from the Assist server after a language change.

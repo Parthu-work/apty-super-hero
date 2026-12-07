@@ -10,7 +10,6 @@
  * and a row whose meaning depends on it is computed as with publishing on
  * and then left open, never a definite result.
  */
-import { NOT_JSON } from "../replay/content-source.js";
 import type { Finding } from "./check-group.js";
 import { fileOf } from "./pack-kit.js";
 import type { ClientEvidence, LoadedFile } from "./types.js";
@@ -31,7 +30,7 @@ export function flagsRead4x(file: LoadedFile): FlagsRead4x {
   if (
     file.status === "unparsable" ||
     file.status === "empty" ||
-    (file.status === "failed" && file.detail === NOT_JSON)
+    (file.status === "failed" && file.notJson)
   ) {
     return "defaults";
   }
@@ -61,9 +60,13 @@ export const flagsUnread4x = (file: string) =>
 export const flowsFromServer4x = (what: string) =>
   `With publishing off, the 4.x player loads flow.json at start but reloads its flows from the Assist server after a language change; the Agent never calls that server, so whether ${what} is published there is NOT VERIFIED.`;
 
-/** `flows.effects.ts:165-171`: with publishing off, getFLowSteps calls the Assist server. */
+/**
+ * `flows.effects.ts:165-171`: with publishing off, getFLowSteps takes the
+ * steps from the Assist server on every play and never reads the steps file,
+ * so the file is no possible cause (owner, push 3e).
+ */
 export const stepsFromServer4x = (file: string) =>
-  `With publishing off, the 4.x player asks the Assist server for a flow's steps each time it plays, not ${file}; the Agent never calls that server.`;
+  `Not used: with publishing off the 4.x player gets the steps from the Assist server (flows.effects.ts:165-171), so ${file} doesn't affect this flow.`;
 
 /**
  * With the flags unread, a ✗ or an existing candidate is an open candidate

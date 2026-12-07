@@ -1,6 +1,5 @@
 import type { SymptomId } from "@apty/agent-core";
 import { describe, expect, it } from "vitest";
-import { NOT_JSON } from "../replay/content-source";
 import type { GroupOutput } from "./check-group";
 import { diagnoseContentNotVisible4x } from "./content-not-visible-4x";
 import { capture, evidenceFrom, withTestRegex } from "./diagnosis-test-utils";
@@ -21,6 +20,8 @@ const FLAGS = "feature-flag.json";
 const SERVER =
   "reloads its flows from the Assist server after a language change";
 const UNREAD = "The feature flags could not be read";
+const NOT_USED =
+  "Not used: with publishing off the 4.x player gets the steps from the Assist server (flows.effects.ts:165-171), so flow-18515.json doesn't affect this flow.";
 
 type Files = Record<string, unknown>;
 
@@ -30,7 +31,13 @@ const PERMANENT: LoadedFile[] = [
   { name: FLAGS, status: "http_error", httpStatus: 403 },
   { name: FLAGS, status: "unparsable", httpStatus: 200 },
   // A replayed body that is not JSON reaches the loader as a failed call.
-  { name: FLAGS, status: "failed", httpStatus: 0, detail: NOT_JSON },
+  {
+    name: FLAGS,
+    status: "failed",
+    httpStatus: 0,
+    detail: "The body is not JSON.",
+    notJson: true,
+  },
 ];
 
 /** Failures that may be temporary or the Agent's own. */
@@ -260,11 +267,21 @@ describe("owner push 3d Q2: with publishing off the player may have flows from t
     ).toBe("issue");
   });
 
-  it("F4-23: with publishing off the steps come from the Assist server each time the flow plays", () => {
-    const out = flow("Create a lead", ["S-LAUNCH"], flagsOff);
-    expect(row(out, "FL4-F4-23")?.reason).toContain(
-      "asks the Assist server for a flow's steps each time it plays, not flow-18515.json",
-    );
+  it("F4-23: with publishing off the steps file is not used: information, no issue or candidate", () => {
+    for (const change of [
+      flagsOff,
+      (f: Files) => {
+        flagsOff(f);
+        f["flow-18515.json"] = [];
+      },
+    ]) {
+      const out = flow("Create a lead", ["S-LAUNCH"], change);
+      expect(row(out, "FL4-F4-23")).toMatchObject({
+        status: "info",
+        reason: NOT_USED,
+      });
+      expect(causeKind(out, "FL4-F4-23")).toBeUndefined();
+    }
   });
 
   const cnv = (query: string, change?: (f: Files) => void) =>
@@ -291,25 +308,46 @@ describe("owner push 3d Q2: with publishing off the player may have flows from t
     ).toEqual(["C4X-02"]);
   });
 
-  it("C4X-01 / C4X-06: an empty flow.json or steps file is a candidate with publishing off", () => {
-    for (const [change, ruleId, text] of [
-      [(f: Files) => Object.assign(f, { "flow.json": [] }), "C4X-01", SERVER],
-      [
-        (f: Files) => Object.assign(f, { "flow-18515.json": [] }),
-        "C4X-06",
-        "asks the Assist server for a flow's steps",
-      ],
-    ] as const) {
+  it("C4X-01: an empty flow.json is a candidate with publishing off, found with it on", () => {
+    const empty = (f: Files) => Object.assign(f, { "flow.json": [] });
+    const off = cnv("Create a lead", (f) => {
+      empty(f);
+      flagsOff(f);
+    });
+    expect(off.verdict.status).toBe("candidates");
+    expect(off.verdict.headline).toContain(SERVER);
+    expect(cnv("Create a lead", empty).verdict.causes[0]?.ruleId).toBe(
+      "C4X-01",
+    );
+  });
+
+  it("C4X-06: with publishing off an empty, non-list or unread steps file is not used, and Get evidence is next", () => {
+    for (const change of [
+      (f: Files) => Object.assign(f, { "flow-18515.json": [] }),
+      (f: Files) => Object.assign(f, { "flow-18515.json": { steps: 1 } }),
+      (f: Files) => {
+        delete f["flow-18515.json"];
+      },
+    ]) {
       const off = cnv("Create a lead", (f) => {
         change(f);
         flagsOff(f);
       });
-      expect(off.verdict.status, ruleId).toBe("candidates");
-      expect(off.verdict.headline, ruleId).toContain(text);
-      expect(cnv("Create a lead", change).verdict.causes[0]?.ruleId).toBe(
-        ruleId,
-      );
+      expect(off.verdict.causes).toEqual([]);
+      expect(off.verdict.nextCheck).toBe("evidence4x");
+      const steps = off.gates.filter((g) => g.ruleId === "C4X-06");
+      expect(steps).toEqual([
+        expect.objectContaining({
+          status: "info",
+          reason: "stepsFromServer4x",
+          detail: NOT_USED,
+        }),
+      ]);
     }
+    const on = cnv("Create a lead", (f) =>
+      Object.assign(f, { "flow-18515.json": [] }),
+    );
+    expect(on.verdict.causes[0]?.ruleId).toBe("C4X-06");
   });
 
   it("C4X-00 and the next check say the player reads flow.json at start", () => {

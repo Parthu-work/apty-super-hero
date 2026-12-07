@@ -109,9 +109,6 @@ const hasEnvironment = (app: Rec, environmentId: string) =>
     : isRec(app.environments) && environmentId in app.environments;
 
 /** 5.x CloudFront answers an unpublished file with 200 and `{"status":404,"message":"Not Found"}` (`axios-client.ts`; verified live 2026-12-05); a bare 404 is handled apart, as 4.x's server side is NOT VERIFIED. */
-/** A replayed body that is not JSON: the case loader reads it as a failed call with this detail. */
-export const NOT_JSON = "The body is not JSON.";
-
 export const isNotFoundBody = (json: unknown) =>
   isRec(json) && json.status === 404;
 
@@ -509,7 +506,7 @@ export function createReplaySource({
     try {
       json = JSON.parse(read.body.text);
     } catch {
-      return fail(file, "unparsable", NOT_JSON, {
+      return fail(file, "unparsable", "The body is not JSON.", {
         path,
         httpStatus: response.status,
       });

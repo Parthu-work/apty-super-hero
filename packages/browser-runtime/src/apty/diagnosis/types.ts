@@ -85,6 +85,8 @@ export interface LoadedFile {
   json?: unknown;
   /** The deny-list entry, the Client's reason for a missing body, or a request error. */
   detail?: string;
+  /** A replayed body that was not JSON: `failed`, not `unparsable`, so the phase-3 "failed (The body is not JSON.)" wording stays. */
+  notJson?: boolean;
   /** Items the player drops when it parses the file, the rest kept (SE flow WP4). */
   dropped?: ItemDrop[];
   /** Why the player reads the whole file as empty. */
@@ -392,6 +394,7 @@ export type GateReason =
   | "ruleDecides4x"
   | "flowSteps4x"
   | "flowStepsUnread4x"
+  | "stepsFromServer4x"
   | "clientUnreachable"
   | "aptyDataUnread"
   | "notObserved"
