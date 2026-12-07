@@ -1909,7 +1909,10 @@ describe("a feature this version names differently, or lacks (owner C15 step 4)"
     );
   });
 
-  it.each(["4.x", "5.x"] as const)("%s: feedback on the Agent's own Ask Dapty answer is not routed to the widget's chat (owner P4-Q2)", async (version) => {
+  it.each([
+    "4.x",
+    "5.x",
+  ] as const)("%s: feedback on the Agent's own Ask Dapty answer is not routed to the widget's chat (owner P4-Q2)", async (version) => {
     const daptyOf = vi.fn();
     const intakeOf = vi.fn(intakeFor(version));
     const respond = createDiagnosisResponder({

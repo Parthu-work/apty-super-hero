@@ -794,7 +794,10 @@ describe("CheckResultCard", () => {
 
   // Push 4 parity: a case's card names the case's version even when its pack sets none
   // and nothing else in the chat has told the panel this site's version.
-  it.each(["4.x", "5.x"] as const)("names the case's version, %s, on a logs case's source line", (version) => {
+  it.each([
+    "4.x",
+    "5.x",
+  ] as const)("names the case's version, %s, on a logs case's source line", (version) => {
     render(
       <CheckResultCard
         tool={tool({
