@@ -6,31 +6,25 @@ and `CONTINUE.md` §3 (rules). Open other docs by section only; never read
 
 ## Head
 
-`phase1-4x` after C15 push 3c: owner 3b answers (review §4 3b-Q1, 3b-Q2,
-3b-F1..F3): 4.x not-published rows D-42 for six kinds
-(`item-gates-4x.ts` `notPublishedRows4x`; KC and onboarding candidates
-when publishing is off), `manual4x` removed (`caseOnPage4x`,
-`evidence4x` + Get evidence), Re-check keeps the chosen kind
-(`case-answer.ts` `chosenKindOf`), reopen keeps the version note
-(`conversation-storage.ts` `storedVersionNotes`). Push 3b: the kind
-question (router `kindChoicesIn`), 4.x `noData4x` own file.
+`phase1-4x` after C15 push 3d: owner 3d-P (an unread feature-flag.json
+is no evidence: `publishing-4x.ts`, every 4.x `publishingSystem` use
+listed in review §4 "3d-P as done") and 4.x S-SAVE (`user-history-4x.ts`,
+family UH4, conditions U4-01..U4-04). Push 3c: D-42, `caseOnPage4x` /
+`evidence4x`, the kept kind (`case-answer.ts` `chosenKindOf`).
 
 ## Exact next step
 
-C15 push 3d:
-- 4.x S-SAVE rows: research is in review "C15 S-SAVE 4.x: research"
-  (users/{id}.json read and sanitize, merge, silent save failure, star
-  behind clientFavoriteContent). Rows, phase 3 manifest, labels, unit
-  fail-then-pass, E2E. Read-only: never replay the POST.
-Push 4: the parity table (symptom × version, the name mappings, C15-R1/R2,
-the 3b kind question, D-42) and one parity E2E per symptom × version.
+Wait for the owner's answers to the push 3d questions (P4-10 on an
+HTTP 500, and flows with publishing off; REPORT 3d). Then push 4: the
+parity table (symptom × version, the name mappings, C15-R1/R2, the 3b
+kind question, D-42, UH4) and one parity E2E per symptom × version.
 Then D.
 
 ## Open owner items (CONTINUE.md §6)
 
 1–7. ~~C9-1, C11-1, A2, B7, C12, C13, C14~~ done and verified. C12
    F1/F2/F3: KEEP (review §4); F1's hide done.
-8. C15 (U-7): in progress (pushes 1, 2, 3a, 3b, 3c done).
+8. C15 (U-7): in progress (pushes 1, 2, 3a, 3b, 3c, 3d done).
 9. D: full E2E with budgets, preflight, coverage audit, §9, hand-test.
 
 ## Doc sections
@@ -49,7 +43,9 @@ Then D.
 - E2E browsers get a give-up from `https://api.app.apty.ai/**`; the fake
   KB only via the seam key `apty-e2e-ask-dapty` (production build fails
   if it contains it).
-- New rule families: a `FAMILY_LAYER` entry and a manifest entry.
+- New rule families: no `FAMILY_LAYER` exists in code; register in
+  `types.ts` `RuleId`, `phase3-coverage.test.ts`, `RULE_LABELS`, the
+  version's group list (`case-4x.ts` `GROUPS_4X`) and the manifest.
 - `npm run audit:apty-coverage` must pass (reach audit included).
 - Knip: test-only exports get `@internal`; never delete them.
 - `BUILT_IN_ASK_DAPTY` (agent-core `config/org-policy.ts`) is the only KB.

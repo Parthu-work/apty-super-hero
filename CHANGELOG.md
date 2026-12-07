@@ -6,6 +6,10 @@ full commit-level history.
 
 ## Unreleased
 
+- **Owner push 3d (2026-12-07): unread 4.x flags are no evidence; 4.x save for later**:
+  - When feature-flag.json could not be read, a 4.x row that depends on the publishing flag is an open candidate that says so ("The feature flags could not be read, so whether the player uses flow.json or the Assist server isn't known."), never a definite ✗ (was: the flow rows assumed publishing on, and the language and theme rows said publishing was off). A missing flow then offers Get evidence (4.x).
+  - 4.x "save for later" (the widget's star) is checked: the favourites flag (off by default), a self-hosted player, a player running as its default user, and whether the named workflow or knowledge content is in the user's file. The file is only read.
+
 - **Owner 3b answers (2026-12-06): 4.x not-published rows, no "manual paste", the kind kept**:
   - A 4.x tooltip, launcher, validation, announcement, knowledge content or onboarding task named in no row of its file now gets "No <kind> named “<name>” is published in this environment" (was no row), by the 4.x workflow check's name rule, only when that file was read. Knowledge content and onboarding are open candidates when the publishing flag is off or unread, as the 4.x player then reloads them from the Assist server.
   - "Use the manual paste path for 4.x." is gone: a check with no 4.x version says the item is not checked here and that the case's 4.x rows on the page check it; flows served by the Assist server say they are not checked, and why, and the card offers Get evidence (4.x).

@@ -2992,6 +2992,54 @@ so for those two kinds the row is a candidate unless `publishingSystem`
 was read and on. Tooltips, launchers, validations and announcements load
 only from their CDN files (`resolver.effects.ts:122-126`).
 
+**2026-12-06, the owner's review of `7528f28e..8f8226d2`.** Q1 (D-42, with
+the KC and onboarding narrowing at `resolver.effects.ts:185-203`), Q2, 3b-F3,
+the whole-file counts and the audit verified.
+
+| # | Question | Answer |
+|---|---|---|
+| 3d-P | flow-4x took unread flags as publishing on; D-42 as unknown | Make both cautious: with the flags unread, every row whose meaning depends on `publishingSystem` is a candidate, saying "The feature flags could not be read, so whether the player uses flow.json or the Assist server isn't known." List every 4.x use; unit fail-then-pass and one 4.x E2E with feature-flag.json failing. Owner decision for any changed assertion: "never fabricate" (an unread flag isn't evidence) |
+
+**3d-P as done, 2026-12-07.** One rule, `publishing-4x.ts` (`publishing4x`:
+on / off / unknown, unknown for any status but ok; `openUnlessFlagsRead`:
+✗ → candidate, ✓ → open, each with the sentence). The 4.x uses:
+- `flow-4x.ts` (was `!flagsRead || flagOn`): F4-01 not found or empty
+  flow.json, F4-03, F4-23 and the step rows, F4-76 → open.
+- `content-not-visible-4x.ts`: C4X-01, C4X-02, C4X-06 → candidates, gate
+  reason `flagsUnread4x`, next check `flagsUnread4x` (Get evidence). The
+  publishing-off gate (`flowsFromServer4x`) unchanged.
+- `item-gates-4x.ts` D-42: the unread reason is now the sentence.
+- `onboarding-4x.ts` O4-02, O4-01; `kc-4x.ts` K4-03, D-31;
+  `platform-4x.ts` D-31; `validation-4x.ts` V4-06 (was no row when unread):
+  computed as with publishing on, then open.
+- `locale-4x.ts` D-28 and `theme-rows.ts` D-40: said "publishing is off"
+  when unread; now say it isn't known.
+- Unchanged: `load-4x.ts` P4-10 (question below), G4-01 (runs only on a
+  read file), `tooltip-4x.ts` and `launcher-4x.ts` (no flag read).
+
+**3d (4.x S-SAVE, UH4) as done, 2026-12-07.** `user-history-4x.ts`,
+conditions U4-01..U4-04 (phase 3, manifest ranges hashed at `bbb4cbc5`):
+the star behind `clientFavoriteContent` (✗ when off, its default; a
+candidate when the flags are unread), self-hosted (candidate), the default
+user from the page's persistent fractions (✗; the ID never shown), the
+named flow or knowledge content in `favorites.*` by id (✓, or a candidate
+failed save). Read-only: the user file is a GET once per case; the POST is
+never replayed. There is no `FAMILY_LAYER` in the code (CONTINUE §4 names
+`diagnosis/card-layers.ts`, which does not exist); a family is registered
+in `types.ts` `RuleId`, `phase3-coverage.test.ts` `GROUPS`, `RULE_LABELS`,
+`case-4x.ts` `GROUPS_4X` and the manifest.
+
+**Open for the owner (push 3d).** (1) P4-10 (`load-4x.ts`, cited
+`main.bootstrap.ts:75-86,365-376`) still says an HTTP error or empty
+feature-flag.json means the player's defaults, so publishing off (✗),
+while the rows that depend on the flag now say it isn't known: the
+Agent's failed read is not proof the player's read failed. Should P4-10
+be a candidate too? (2) With the flags read and publishing off, a flow
+not in flow.json is still ✗ (F4-01, C4X-02), though
+`resolver.effects.ts:185-203` reloads flows from the Assist server on a
+locale change, as it does knowledge content and onboarding (D-42
+candidates). Should flows follow?
+
 **C13 (U-5) as done, 2026-12-06.** The zh copy requirement is removed from
 the live prompts: `FINISH-ALL.md` (Phase 3 step 3 and step 4 titles,
 Phase 4 step 4), `ALL-FEATURES.md` (items 3 and 4),
@@ -3198,6 +3246,8 @@ relevance) are behaviour, not copy, and stay.
 | `browser-runtime` `content-not-visible-4x.test.ts` ("F4: with the publishing flag off…", "keeps the version gate…"), `element-not-found.test.ts` (1 assertion added), `extension` `get-evidence.test.tsx` (1 `it.each` of 2) | **Changed (owner 3b-Q2, 2026-12-06, approved):** the next check is `evidence4x` (flows from the Assist server: not checked, Get evidence offered) and `caseOnPage4x` (no 4.x version: the case's 4.x rows on the page check it), was `manual4x`; the status and gate assertions are unchanged. Each failed on the old source |
 | `browser-runtime` `kc-4x.test.ts` ("finds it by id, external ID or its text in any language"), `onboarding-4x.test.ts` ("finds a task by id or its name in any language") | **Changed (owner 3b-Q1, 2026-12-06, approved):** an unmatched name gives exactly the not-published row (`KC4-D-42`, `ON4-D-42`, ✗), was no row. The match assertions are unchanged |
 | `browser-runtime` `not-published-4x.test.ts` ((new, 36 cases)), `tooling` `e2e se-flow-phase3-4x` (2 new) | **Added (owner 3b-Q1):** per kind (tooltip, launcher, validation, announcement, knowledge content, onboarding): the row on a read file and on an empty one (18 failed on the old source); guards: no row by id, exact name or part of a name, none for an unread file or no name; knowledge content and onboarding are candidates with publishing off or unread; the other four ignore the flag. E2E: 4.x onboarding "Getting started" (only ON4-D-42) against "New starter" (no D-42), and announcement "Getting started"; both fail on a build with the row off and pass after |
+| `browser-runtime` `publishing-unread-4x.test.ts` ((new, 26 cases: 13 × HTTP 500 and a failed request)), `extension` `get-evidence.test.tsx` (1 `it.each` row), `tooling` `e2e se-flow-4x` (3 new) | **Added (owner 3d-P, "never fabricate": an unread flag isn't evidence):** with feature-flag.json unread, the publishing-dependent 4.x rows are candidates or open (F4-01, F4-03, F4-23 and steps, F4-76, C4X-01/02/06, D-42, O4-02/O4-01, K4-03, D-31, V4-06), and D-28 / D-40 no longer say publishing is off. 26/26 failed on the old source. E2E on a build of the old source: the control (flags read: F4-01 an issue) passed, both read failures (HTTP 500, a body that is not JSON) failed with F4-01 an issue; 3/3 after. No existing assertion changed |
+| `browser-runtime` `user-history-4x.test.ts` ((new, 10)), `phase3-coverage.test.ts` (4 new by its `GROUPS`), `agent-core` `rule-labels.test.ts` (guards the 4 labels), `tooling` `e2e se-flow-phase3-4x` (3 new) | **Added (owner 3d, 4.x S-SAVE):** U4-01 flag off / unread, U4-02 self-hosted, U4-03 default user, U4-04 saved / missing / not read. A new module: 7 mutations (unread → pass, default user ignored, a missing star ✗, ids by type, flag off not stopping, self-hosted ignored, no file a candidate) each fail one case; the label test fails without the 4 labels. E2E on the 3d-P build (no UH4): 0/3 (no UH4 row: the cases fail on their first assertion); after: 3/3 |
 
 ## 7. Partial, and why
 
