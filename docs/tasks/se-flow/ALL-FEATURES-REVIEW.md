@@ -93,6 +93,16 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P4 step 8: the owner's page | the commit after the demotion E2E | `docs/development/se-flow-rule-registry.md`: export, thresholds, command, `--out`, commit, what a demoted rule looks like |
 | P4 step 9: the final review | the commit after step 8 | §9 lists all 331 conditions of phases 1, 2 and 3 with their rule IDs or "?" reason; the final full E2E (471/471), its budgets, `npm run preflight` (7000 tests) and the final hand-test script |
 
+### The live-case fix (2026-12-07, owner: "fix all these issues")
+
+| Item | Commit | What |
+|---|---|---|
+| A: the item named in the published content | `cb4fe7eb` | The subject is looked up by name in every kind's file (5.x `KINDS`; 4.x flow, tooltip, launcher, announcement, validation, onboarding, knowledge-content) before the words decide it; a name in several kinds asks which; kind-word typos ("launhcer") and "can't see" read as their words (`named-item.ts`, `router.ts`, `responder.ts`) |
+| A2: segment lookups for every kind | `1233d8a5` | "Which segments list <item>", "what is in segment <S>" and the item-ID lookups answer for tooltips, launchers, validations, announcements and knowledge content on both versions; a kind its segments do not list (4.x onboarding) says so (`lookup.ts`) |
+| B: content tools for the model | `bd81380f` | An Apty question routed to the model gets `resolve_apty_context`, `list_apty_files` and `fetch_apty_file` (and the diagnosis tools) on the symptom and investigation routes; a missing Client bridge points to the content tools (`tool-relevance.ts`, `apty.ts`) |
+| C: content files too large to redact | `72ac5f27` | A content read withholds values over 50 000 characters and, if still over 2 000 000, each item's `…HTML` rich text as `[withheld: N characters]`, then redacts the rest; a refusal names the size and the reason (`redaction-mode.ts`, `content-source.ts`, loader); `inspect_extension_network` unchanged |
+| D: a file not read says so | `e04d5360` | A replayed file over the one-file or case limit, or not safe to redact, is `not_read`: "<file> was not read." and why, next step `fileNotRead` (was "The request for <file> failed", "Fix the failing request first") |
+
 ## 2. Test output
 
 - Full E2E on `1131796` (Q6, perf, layout; `npm run test:e2e`, 180 s per
@@ -3132,6 +3142,16 @@ On every case that runs checks, check, without being told:
 | 28 | 320 px and keyboard | 5.x | Panel 320 px wide; an 80-character item name | Case 7 by keyboard alone | Every control named and reachable; nothing past the card's edge; nothing scrolls sideways |
 | 29 | 4.x: Copy for support | 4.x | Case 2, on a tenant whose key is visible in DevTools (`tenantKey` in the player's inject script) | ⋯ → Copy answer, then paste into a text editor | No tenant key anywhere in the pasted text (search for it); the Context row reads "Apty 4.x"; no application or user ID either (IDs under 3 characters, such as a 4.x environment "1", stay unless scoped: `env-[id]`) |
 
+### The live-case fix (A–D)
+
+Each new test was run against the source before its fix (`git show HEAD:<path>` into the tree, then restored):
+
+- A: `named-item.test.ts` (26, new file), `responder.test.ts` "the item named in the published content…" (14 of 16 fail on the old source), `router.test.ts` "wording the live cases used" (7 of 8 fail).
+- A2: `lookup.test.ts` "lookups for every kind of item, 4.x and 5.x" (12 of 12 fail).
+- B: `tool-relevance.test.ts` "an Apty question gets the tools…" (7) and `apty.test.ts` "Widget and Client diagnostics with no bridge" (2): 8 fail on the old source.
+- C: `content-source.test.ts` fetchFile: the 2 MB rich-text tooltip.json (with a secret in another field, still redacted), one 150 000-character value, the crossing body: 3 of 3 fail.
+- D: `loader.test.ts` (2), `content-not-visible.test.ts` (1), `case-4x.test.ts` (1): 4 of 4 fail.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -3474,6 +3494,11 @@ item's history). Completed task records (`docs/tasks/kb-rag`, `prod`,
 question typed in Chinese (router, Ask Dapty route, KB intent, tool
 relevance) are behaviour, not copy, and stay.
 
+### The live-case fix (2026-12-07)
+
+- **C is approved by the owner's "go ahead and fix all these issues".** Withholding is limited to content reads (diagnosis loader, `fetch_apty_file`, the case replay) through `readResourceBody`'s `withholdLongValues`; `inspect_extension_network` still refuses a body it cannot redact whole, so the five `too-large-to-redact.test.ts` assertions stand. A withheld value is never read or shown; the model is told not to say what it holds.
+- **D keeps `too_large_to_redact` for a body the Apty Client kept**: its next step (`bodyLimit`) and the existing `content-not-visible.test.ts` table are unchanged; the new `not_read` status is for a file the Agent fetched and chose not to read.
+
 ## 5. Facts found changed
 
 - D-01 / SCR-13/4x: **closed** (FINISH-ALL Step 0, §3). A CSP block, an
@@ -3702,6 +3727,7 @@ relevance) are behaviour, not copy, and stay.
 | `browser-runtime` `replay/content-source.test.ts` (line 1450, the hosted 4.x calls) | **Changed (owner CodeQL item 8, js/incomplete-url-substring-sanitization):** each call's `new URL(url).origin` equals the hosted origin (was `startsWith(HOSTED)`). `HOSTED` has no path, so this asserts the same, and is stricter: `startsWith` also took `https://apty.customer.example.evil.com` |
 | `tooling` `e2e se-flow-4x` (line 882, the self-hosted case) | **Changed (owner CodeQL item 9, js/regex/missing-regexp-anchor):** `!run.text.includes("://content.example.org")` (was an unanchored `/https?:\/\/content\.example\.org/`); it catches every scheme the regex did, and more. **Changed again (CodeQL re-scan of 17b6bb04 flagged the `includes` as js/incomplete-url-substring-sanitization):** every URL in the text is parsed and no hostname may equal `content.example.org`. Difference from the regex: `https://content.example.org.evil.com` no longer counts (its host is another), while `https://user@content.example.org` and upper case now do. Checked on sample texts: the case's own sentence passes, a URL to the host fails |
 | `browser-runtime` `runtime/perf-marks.test.ts` (deleted with `perf-marks.ts`), `storage/memory-records.ts` (renamed `memory-records-test-utils.ts`), `tools/extension-network.test.ts` (1 cast typed) | **Removed with dead code / renamed / typed, no assertion changed (ci on PR #138: knip and audit:any):** `perf-marks.ts` timed only the local KB index and search, whose code C11 (U-3, `077baeb6`) removed, so nothing in production used it and knip --strict failed; its test tested only that helper. **Deletion confirmed by the owner (2026-12-07).** The in-memory records helper is a test helper and is now named like the others (`*-test-utils.ts`, which knip exempts). The WP3 test's run-context cast is typed from the tool's own `invoke` parameter (was `as any`). Their tests pass unchanged |
+| (none) The live-case fix A–D (`cb4fe7eb`…`e04d5360`) | **No assertion changed.** Every test is new; the file-route tool budget, the too-large refusal in `inspect_extension_network` and the `too_large_to_redact → bodyLimit` table pass unchanged |
 
 ## 7. Partial, and why
 
@@ -3763,6 +3789,11 @@ relevance) are behaviour, not copy, and stay.
   shown); P4-Q2 is answered (§4).
 - **P4-Q3 (Copy for support on a `notInVersion` card): closed.** Answered
   yes (§4); a ⋯ menu with Copy answer alone (`704a5aaf`).
+
+- **The live-case fix: partial points.**
+  - The send gate's `routesToCheck` is synchronous and does not know a name the published content gives: a BYOK user with no provider may be asked for a key for a message that the lookup would route to a check.
+  - 4.x segment membership decided by a segment script cannot be run; whether live case 4's segment is script-based is NOT VERIFIED.
+  - The empty bullets in the pasted answers sit under collapsed `<details>` (Not checked, Details, Passed); copying a closed `<details>` keeps the markers and drops the text, so they are not empty in the panel. No change made.
 
 ## 8. Not run
 

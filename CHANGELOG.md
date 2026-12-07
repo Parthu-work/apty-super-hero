@@ -6,6 +6,13 @@ full commit-level history.
 
 ## Unreleased
 
+- **Live-case fix (2026-12-07): every kind of item, on 4.x and 5.x, as workflows were**:
+  - The item a question names is looked up in the published content of every kind (workflows, tooltips, launchers, announcements, validations, checklists, knowledge content) before the wording picks the check, so "why <name> is not visible in the widget" checks that workflow and "<name> tooltip is not appearing" that tooltip; a name in two kinds asks which. Typos in kind words and "can't see" are understood.
+  - Segment lookups ("which segments list…", "what is in segment…") answer for every kind; 4.x checklists, which no segment lists, say so.
+  - A question the checks do not answer gives the model the tools that read Apty's published files.
+  - A content file too large to redact whole (one tooltip.json with every item's rich text) is read with over-long values and each item's rich text withheld; a file that still cannot be read names its size and why.
+  - A file the Agent did not read says "<file> was not read." and why, not "The request for <file> failed".
+
 - **Owner CodeQL review of PR #138 (2026-12-07): security fixes**:
   - A smart-canvas template's markup (SCR-16/4x) is read in linear time: hostile markup could make the old tag regexes backtrack for minutes. The findings are the same.
   - The page's URL parameters, and the window paths, storage keys, cookie names and 4.x step IDs Apty content names, are kept in records with no prototype, so a name such as `__proto__` or `constructor` is an own key and can't change a record's prototype.
