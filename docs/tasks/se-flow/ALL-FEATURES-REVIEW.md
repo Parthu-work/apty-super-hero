@@ -102,6 +102,8 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | B: content tools for the model | `bd81380f` | An Apty question routed to the model gets `resolve_apty_context`, `list_apty_files` and `fetch_apty_file` (and the diagnosis tools) on the symptom and investigation routes; a missing Client bridge points to the content tools (`tool-relevance.ts`, `apty.ts`) |
 | C: content files too large to redact | `72ac5f27` | A content read withholds values over 50 000 characters and, if still over 2 000 000, each item's `…HTML` rich text as `[withheld: N characters]`, then redacts the rest; a refusal names the size and the reason (`redaction-mode.ts`, `content-source.ts`, loader); `inspect_extension_network` unchanged |
 | D: a file not read says so | `e04d5360` | A replayed file over the one-file or case limit, or not safe to redact, is `not_read`: "<file> was not read." and why, next step `fileNotRead` (was "The request for <file> failed", "Fix the failing request first") |
+| A, found by the E2E: Re-check and the version note | `2b658fef` | Each pass asks for each file once with its own freshness (`readingOncePerPass`; 4.x Re-check asked twice for the item's file); the check's reads are no longer cache-only after the lookup (5.x Re-check missed a new publish); a kind the request carries is chosen from the words, so "onboarding" on 5.x keeps "In Apty 5.x this is called checklists." |
+| A, found by the E2E: IDs given | `4284c18c` | The first pass remembers what it found by name for the question (in memory, per conversation); a kind chosen, Run checks and Re-check reuse it and read no file before their intake pins the IDs the message gives (was: app-urls.json read with all three IDs given) |
 
 ## 2. Test output
 
@@ -3151,6 +3153,7 @@ Each new test was run against the source before its fix (`git show HEAD:<path>` 
 - B: `tool-relevance.test.ts` "an Apty question gets the tools…" (7) and `apty.test.ts` "Widget and Client diagnostics with no bridge" (2): 8 fail on the old source.
 - C: `content-source.test.ts` fetchFile: the 2 MB rich-text tooltip.json (with a secret in another field, still redacted), one 150 000-character value, the crossing body: 3 of 3 fail.
 - D: `loader.test.ts` (2), `content-not-visible.test.ts` (1), `case-4x.test.ts` (1): 4 of 4 fail.
+- The E2E-found fixes (`responder.test.ts`): "Re-check keeps the name and reads each file fresh once" fails on the old responder on 4.x (the 5.x staleness needs the real replay cache: the E2E VD5 Re-check flip is its proof); "a request's kind is chosen from the words…" (5.x) and "Run checks reads no file before its intake…" (4.x, 5.x) fail on the old responder.
 
 ## 4. Owner decisions as answered
 
@@ -3793,6 +3796,7 @@ relevance) are behaviour, not copy, and stay.
 - **The live-case fix: partial points.**
   - The send gate's `routesToCheck` is synchronous and does not know a name the published content gives: a BYOK user with no provider may be asked for a key for a message that the lookup would route to a check.
   - 4.x segment membership decided by a segment script cannot be run; whether live case 4's segment is script-based is NOT VERIFIED.
+  - E2E file limit on this container: the npm script's 180 s per-file limit stops `se-flow-4x`, `se-flow-5x`, `se-flow-phase3-4x` and `se-flow-phase3-5x` part-way, on the pre-fix base (`763ef8f6`, `se-flow-4x`: 15 subtests then cancelled, none failed) as on this branch. The runs that decide are with `--test-timeout=1200000`, every subtest run; the 180 s limit is unchanged.
   - The empty bullets in the pasted answers sit under collapsed `<details>` (Not checked, Details, Passed); copying a closed `<details>` keeps the markers and drops the text, so they are not empty in the panel. No change made.
 
 ## 8. Not run
