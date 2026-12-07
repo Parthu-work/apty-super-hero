@@ -15,6 +15,18 @@ export interface RegexAnswer {
   outcome: "match" | "no_match" | "invalid";
 }
 
+/** A request as the runner posts it; anything else gets no answer. */
+export function isRegexRequest(data: unknown): data is RegexRequest {
+  if (data === null || typeof data !== "object" || Array.isArray(data))
+    return false;
+  const { id, pattern, input } = data as Record<string, unknown>;
+  return (
+    Number.isSafeInteger(id) &&
+    typeof pattern === "string" &&
+    typeof input === "string"
+  );
+}
+
 export function answerRegexRequest(request: RegexRequest): RegexAnswer {
   let regex: RegExp;
   try {
