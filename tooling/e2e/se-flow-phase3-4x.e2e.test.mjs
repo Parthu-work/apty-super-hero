@@ -668,6 +668,64 @@ describe("Phase 3, 4.x: each symptom and its decided cause", () => {
     );
   });
 
+  // Owner push 3d: 4.x save for later is the widget's star (UH4).
+  const SAVE = {
+    message: "the workflow 'Create a lead' doesn't stay in saved workflows",
+    title: "Why “Create a lead” may not stay in Saved",
+  };
+  const favouritesOn = () =>
+    content.overrides.set(
+      `${tenant}/feature-flag.json`,
+      JSON.stringify({
+        ...JSON.parse(fixture("feature-flag.json")),
+        clientFavoriteContent: { key: "ClientFavoriteContent", status: true },
+      }),
+    );
+
+  it("S-SAVE: with the favourites flag off (its default) the widget has no star (UH4-U4-01), and no other save row runs", async () => {
+    const run = await phase3Case("/crm/app.html", SAVE);
+    assertIssue(run, "UH4-U4-01");
+    assert.deepEqual(
+      run.rowIds
+        .filter((id) => id.includes(":UH4-"))
+        .map((id) => id.split(":")[1]),
+      ["UH4-U4-01"],
+      seen(run),
+    );
+  });
+
+  it("S-SAVE: with the flag on, a starred workflow missing from the user's file is a candidate failed save (UH4-U4-04), the file read once and never written", async () => {
+    favouritesOn();
+    content.overrides.set(
+      userPath,
+      JSON.stringify({ favorites: { workflows: [77], knowledgeCenter: [] } }),
+    );
+    const run = await phase3Case("/crm/app.html", SAVE);
+    assert.ok(run.candidates.includes("UH4-U4-04"), seen(run));
+    assert.ok(
+      !run.issues
+        .filter((id) => !run.candidates.includes(id))
+        .includes("UH4-U4-04"),
+    );
+    assert.match(run.text, /the save failed silently/);
+    assertRan(run, ["UH4-U4-01"]);
+    assert.equal(run.userReads, 1, "the user's file read once");
+  });
+
+  it("S-SAVE: a workflow the user's file holds by id is saved (UH4-U4-04 passes)", async () => {
+    favouritesOn();
+    content.overrides.set(
+      userPath,
+      JSON.stringify({ favorites: { workflows: [18515] } }),
+    );
+    const run = await phase3Case("/crm/app.html", SAVE);
+    assert.ok(
+      rowsOf(run, "UH4-U4-04").some((text) => text.startsWith("Passed")),
+      seen(run),
+    );
+    assert.ok(!run.candidates.includes("UH4-U4-04"), seen(run));
+  });
+
   it("S-KC: hidden from the widget (KC4-K4-04); the reused D-29, D-30 and D-31 rows run", async () => {
     const run = await phase3Case("/crm/app.html", {
       message: "the knowledge content 'Expense policy' isn't showing",

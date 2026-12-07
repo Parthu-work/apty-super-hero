@@ -276,6 +276,7 @@ export type RuleId =
   | `ST5-${string}`
   | `LI5-${string}`
   | `UH5-${string}`
+  | `UH4-${string}`
   | `WNV-W5-${string}`
   | `AT5-W5-${string}`
   | `CTX4-${string}`

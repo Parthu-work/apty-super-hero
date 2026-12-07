@@ -422,7 +422,11 @@
       "O4-06",
       "G4-05",
       "K4-08",
-      "D-42"
+      "D-42",
+      "U4-01",
+      "U4-02",
+      "U4-03",
+      "U4-04"
     ]
   },
   "conditions": [
@@ -2004,6 +2008,186 @@
         "S-KC",
         "S-ONBOARD"
       ]
+    },
+    {
+      "id": "U4-01",
+      "aliases": [],
+      "version": "4.x",
+      "group": "User history",
+      "status": "verified",
+      "symptoms": [
+        "S-SAVE"
+      ],
+      "decidedBy": "F",
+      "condition": "The 4.x widget shows the star that saves an item for later only with the ClientFavoriteContent feature flag, which is off by default.",
+      "ruleIds": [
+        "UH4-U4-01"
+      ],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/common/list-item-row/list-item-row.component.tsx",
+          "from": 133,
+          "to": 133,
+          "what": "the star renders only when isFavoriteContentEnabled",
+          "sha256": "f8cfa23f7717b190f5ee7e0ec59015542ec0c7240c8e6b1fa10144ccf30c2903"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/common/list-item-row/list-item-row.component.tsx",
+          "from": 170,
+          "to": 170,
+          "what": "isFavoriteContentEnabled from selectIsClientFavoriteContentEnabled",
+          "sha256": "7a2b6abb6e33d95b3116355b3914d8e0bc96d2995ebc14ef41f7bbba581d43a9"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/Technical/feature-flag/feature-flag.selector.ts",
+          "from": 84,
+          "to": 87,
+          "what": "selectIsClientFavoriteContentEnabled reads clientFavoriteContent.status",
+          "sha256": "f76272f1826f49e85609e64268becb0ba5d888a485a8622914b537d6aa9a5a93"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/Technical/feature-flag/feature-flag.types.ts",
+          "from": 176,
+          "to": 179,
+          "what": "clientFavoriteContent defaults to status false",
+          "sha256": "969326f062e3738c76b0938961610c5e377ae2d2fc69cfe9da41b80a56ac3d4a"
+        }
+      ],
+      "note": "Owner push 3d. Unread flags leave the row a candidate (owner: an unread flag is no evidence)."
+    },
+    {
+      "id": "U4-02",
+      "aliases": [],
+      "version": "4.x",
+      "group": "User history",
+      "status": "verified",
+      "symptoms": [
+        "S-SAVE"
+      ],
+      "decidedBy": "F",
+      "condition": "With the self-hosted flag the 4.x player never reads users/{userId}.json, so favourites saved earlier are not loaded from it after a reload.",
+      "ruleIds": [
+        "UH4-U4-02"
+      ],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/app/user-identification/user-identification.effects.ts",
+          "from": 412,
+          "to": 443,
+          "what": "retrieveCompletionProgressServer: no getUserPreferencesAPI when self-hosted; a failed read becomes empty preferences",
+          "sha256": "450d646b2600f282097270450f26b671c119e48a3fe0f6b32a234f169f491d91"
+        }
+      ],
+      "note": "Owner push 3d. Whether the browser keeps the star across a reload is NOT VERIFIED, so the row is a candidate."
+    },
+    {
+      "id": "U4-03",
+      "aliases": [],
+      "version": "4.x",
+      "group": "User history",
+      "status": "verified",
+      "symptoms": [
+        "S-SAVE"
+      ],
+      "decidedBy": "P",
+      "condition": "A 4.x player that runs as its default user (defaultLetznavUser) never loads a user file, but still saves every star under that shared ID.",
+      "ruleIds": [
+        "UH4-U4-03"
+      ],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/app/user-identification/user-identification.effects.ts",
+          "from": 417,
+          "to": 417,
+          "what": "the user file is read only for a user other than DEFAULT_PLAYER_USER_ID",
+          "sha256": "99d52e1e5177fb29eceae982f04e8841657283e9840e7dd5853f19ab937dd17c"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/app/user-identification/user-identification.effects.ts",
+          "from": 466,
+          "to": 475,
+          "what": "onUpdateUserPreferences saves for whatever user ID is selected",
+          "sha256": "ab99ba16f2505d65292ea5830ecf3615d08aace4f42db3f5e32339a8af87bbc5"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/types/common-models.types.ts",
+          "from": 915,
+          "to": 915,
+          "what": "DEFAULT_PLAYER_USER_ID = defaultLetznavUser",
+          "sha256": "0a41428bf4848aa978a4e5498b45b214d2339b3b735a761f8ae73338eb92ff03"
+        }
+      ],
+      "note": "Owner push 3d. Read from the page's persistent fractions (userDetailsState.userData.id); the ID is never shown."
+    },
+    {
+      "id": "U4-04",
+      "aliases": [],
+      "version": "4.x",
+      "group": "User history",
+      "status": "verified",
+      "symptoms": [
+        "S-SAVE"
+      ],
+      "decidedBy": "U",
+      "condition": "A 4.x star stores the item's id under favorites.workflows or favorites.knowledgeCenter and saves the whole user file with a POST whose failure is only logged.",
+      "ruleIds": [
+        "UH4-U4-04"
+      ],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/common/list-item-row/list-item-row.component.tsx",
+          "from": 82,
+          "to": 96,
+          "what": "the star adds or removes item.id in favoriteContent.workflows or knowledgeCenter",
+          "sha256": "9410a95cdfdb1682fa291a4ecead71841ad0c56f000fac9a22f2cf75641ea543"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/api/backend.ts",
+          "from": 389,
+          "to": 398,
+          "what": "updateUserPreferences POSTs the whole file to client-user-preference/",
+          "sha256": "3d3171844f7caa8476d4a9157ec0bead4bf41ea950caa4831e2a758b10f10b67"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/app/user-identification/user-identification.effects.ts",
+          "from": 466,
+          "to": 475,
+          "what": "onUpdateUserPreferences: a failed save only logs",
+          "sha256": "ab99ba16f2505d65292ea5830ecf3615d08aace4f42db3f5e32339a8af87bbc5"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/app/user-identification/user-identification.effects.ts",
+          "from": 498,
+          "to": 498,
+          "what": "UPDATE_FAVORITE_CONTENT runs onUpdateUserPreferences",
+          "sha256": "147d424254e571f974c43d45135be8419dd823cf46c04d1fed438b441fada81f"
+        }
+      ],
+      "note": "Owner push 3d. A star missing from the file is a candidate; the Agent only reads the file (GET) and never replays the POST."
     },
     {
       "id": "F4-01",
