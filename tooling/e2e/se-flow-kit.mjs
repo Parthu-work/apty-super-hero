@@ -396,7 +396,11 @@ export async function assertChecklistAfterReload(
     const held = heldIds(JSON.stringify(rows), ids);
     return held.length > 0 ? [`${name}: ${held.join(", ")}`] : [];
   });
-  assert.deepEqual(holders, [], "the extension's storage holds the case's IDs");
+  assert.deepEqual(
+    holders,
+    [],
+    `the extension's storage holds the case's IDs: ${holders.join("; ")}`,
+  );
 }
 
 /** The most requests the host held open at one time. */
@@ -707,7 +711,12 @@ export async function extensionStorageText(extensionPage) {
       }
       db.close();
     }
-    return JSON.stringify(out);
+    // Bytes would serialize as `{"0":…,"1":…}`, whose indexes read as IDs.
+    return JSON.stringify(out, (_key, value) =>
+      ArrayBuffer.isView(value) || value instanceof ArrayBuffer
+        ? `[bytes ${value.byteLength}]`
+        : value,
+    );
   });
 }
 
