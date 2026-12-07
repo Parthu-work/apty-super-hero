@@ -879,7 +879,7 @@ describe("SE flow WP15, 4.x: Block B-4 platform rows in the browser", () => {
         ),
         run.notChecked.join(" | "),
       );
-      assert.ok(!/https?:\/\/content\.example\.org/.test(run.text));
+      assert.ok(!run.text.includes("://content.example.org"));
     } finally {
       content.overrides.clear();
       content.statuses.clear();

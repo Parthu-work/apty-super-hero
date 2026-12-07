@@ -628,7 +628,7 @@ describe("fetchFile", () => {
     const seen = JSON.stringify(result);
     expect(seen).not.toContain("jane.doe@example.com");
     expect(seen).not.toContain("tok-zq81");
-    expect(calls.some((c) => c.url.includes(path.replace("../", "")))).toBe(
+    expect(calls.some((c) => c.url.includes(path.replaceAll("../", "")))).toBe(
       true,
     );
     expect(result.ok || result.failure).not.toBe("not_published");
@@ -1447,7 +1447,7 @@ describe("the WP2 review fixes", () => {
     expect(
       calls
         .filter((c) => !c.url.includes("/app-urls.json"))
-        .every((c) => c.url.startsWith(HOSTED)),
+        .every((c) => new URL(c.url).origin === new URL(HOSTED).origin),
     ).toBe(true);
     const regexHosted = source(
       {
