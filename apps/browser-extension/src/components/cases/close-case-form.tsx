@@ -35,12 +35,7 @@ export function CloseCaseForm({
   );
   const [card, setCard] = useState("");
   const asks = outcome === "resolved" || outcome === "escalated";
-  const shown = [
-    ...new Set([
-      ...(record.finding?.cardPageId ? [record.finding.cardPageId] : []),
-      ...record.kbShown.flatMap((s) => s.cards.map((c) => c.pageId)),
-    ]),
-  ];
+  const shown = record.finding?.cardPageId ? [record.finding.cardPageId] : [];
 
   const close = async () => {
     const closed = await caseRecorder().close(

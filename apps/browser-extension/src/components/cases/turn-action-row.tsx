@@ -1,14 +1,12 @@
 /**
- * Under a reply, the actions that apply to that turn (KB-RAG K27, E1, E5).
+ * Under a reply, the actions that apply to that turn (KB-RAG K27, E1).
  * Only actions that can run are offered, and none the turn's own card
- * already shows: Run the check under a KB card whose symptom a check pack
- * reads (Prepare support bundle is in the ⋯ menu of a KB answer and of a
- * verdict, K29 D2 and D4); and, after a confirmed cause, the SE's
- * right-or-wrong mark on it. Wrong card stays on each KB card and Get the
- * evidence on the verdict that needs files, so the row does not repeat them.
+ * already shows: after a confirmed cause, the SE's right-or-wrong mark on
+ * it. Prepare support bundle is in the verdict's ⋯ menu (K29, D4) and Get
+ * the evidence on the verdict that needs files, so the row does not repeat
+ * them.
  */
-import type { CaseRecord, RunCheckRequest } from "@apty/agent-core";
-import type { KbToolResult } from "@apty/browser-runtime/kb/kb-index";
+import type { CaseRecord } from "@apty/agent-core";
 import { ChatContext } from "@apty/ui/components/chatbot";
 import { Button } from "@apty/ui/components/ui/button";
 import { useTranslation } from "@apty/ui/i18n/context";
@@ -38,18 +36,12 @@ function partOf(
  */
 export function turnActions(parts: UIMessage["parts"]): {
   supportBundle: boolean;
-  runCheck?: RunCheckRequest;
   markFinding: boolean;
 } {
   const verdict = partOf(parts, "run_diagnosis")?.output;
-  const kb = partOf(parts, "search_kb")?.output as
-    | Partial<KbToolResult>
-    | undefined;
-  const kbCards = Array.isArray(kb?.cards) && kb.cards.length > 0;
   const result = isDiagnosisResult(verdict) ? verdict : undefined;
   return {
     supportBundle: false,
-    ...(kbCards && kb?.runCheck ? { runCheck: kb.runCheck } : {}),
     markFinding:
       result?.verdict.status === "cause_found" &&
       result.verdict.causes.length > 0,
@@ -107,43 +99,20 @@ function FindingMark({
 }
 
 export function TurnActionRow({ parts }: { parts: UIMessage["parts"] }) {
-  const { t } = useTranslation();
   const chat = useContext(ChatContext);
   const sessionId = chat?.sessionId ?? null;
   const actions = turnActions(parts);
-  if (
-    !sessionId ||
-    (!actions.supportBundle && !actions.runCheck && !actions.markFinding)
-  ) {
+  if (!sessionId || (!actions.supportBundle && !actions.markFinding)) {
     return null;
   }
   const verdict = partOf(parts, "run_diagnosis")?.output;
   const result = isDiagnosisResult(verdict) ? verdict : undefined;
-  const kbPart = partOf(parts, "search_kb");
-  const siteKey =
-    result?.siteKey ?? (kbPart?.output as { siteKey?: string })?.siteKey;
-  const question = (kbPart?.input as { query?: unknown } | undefined)?.query;
-  const runCheck = actions.runCheck;
-  const busy = chat?.status !== "idle" && chat?.status !== "error";
+  const siteKey = result?.siteKey;
   return (
     <div
       className="flex flex-wrap items-center gap-2"
       data-testid="turn-actions"
     >
-      {runCheck && typeof question === "string" && question && (
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={busy}
-          onClick={() =>
-            void chat?.sendMessage(question, undefined, undefined, {
-              runCheck,
-            })
-          }
-        >
-          {t("turnActions.runCheck")}
-        </Button>
-      )}
       {actions.supportBundle && (
         <SupportBundleButton
           {...(result ? { result } : {})}

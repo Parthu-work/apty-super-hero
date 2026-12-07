@@ -12,15 +12,8 @@ import {
   openSidePanel,
   startMockModel,
   startPageServer,
-  tempDir,
   toolResults,
 } from "./harness.mjs";
-import {
-  importPack,
-  NON_DEMO_SITE,
-  TEST_KEY_POLICY,
-  writeFixturePack,
-} from "./kb-fixture.mjs";
 import { ensurePolicyBuild, setTestPolicy } from "./policy-build.mjs";
 
 const PAGE_TOKEN = `ghp_${"Ab12Cd34Ef".repeat(3)}`;
@@ -57,8 +50,7 @@ before(async () => {
     "/medium.html": MEDIUM_PAGE,
     "/form.html": FORM_PAGE,
   });
-  // The E2E policy build, with no policy until a test sets one: the floor
-  // test trusts the run-time key its non-demo pack is signed with (K23 P2).
+  // The E2E policy build, with no policy until the floor test sets one.
   browser = await launchBrowser({ extensionDir: ensurePolicyBuild() });
 });
 
@@ -379,13 +371,9 @@ describe("what was sent (O5)", () => {
   });
 });
 
-describe("redaction floor while an Apty KB pack is loaded (KB-RAG K22, D-SEC3)", () => {
-  it("runs a stored Off as Standard once a non-demo pack is loaded", async () => {
-    await setTestPolicy(browser, TEST_KEY_POLICY);
-    const { file } = writeFixturePack(tempDir("apty-kb-floor-"), {
-      site: NON_DEMO_SITE,
-    });
-    await importPack(browser, file);
+describe("redaction floor from the organization's policy (KB-RAG K22, D-SEC3; owner U-3)", () => {
+  it("runs a stored Off as Standard when the policy sets a Standard floor", async () => {
+    await setTestPolicy(browser, { redactionFloor: "standard" });
     const { search, editor } = await readForm("off");
     for (const marker of VALUE_MARKERS) {
       assert.ok(!search.includes(marker), `${marker} reached the model`);

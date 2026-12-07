@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { routeSymptom } from "./router";
+import {
+  kindChoicesIn,
+  routeCheck,
+  routeSymptom,
+  routeSymptoms,
+  routesToCheck,
+} from "./router";
 
 describe("routeSymptom", () => {
   const routed: Array<[string, string, string | undefined]> = [
@@ -328,5 +334,395 @@ describe("routeSymptom", () => {
       expect(routeSymptom(message)).toEqual({ packId: "widget-not-visible" });
     }
     expect(routeSymptom("为什么这个工作流停止了？")).toBeUndefined();
+  });
+});
+
+describe("routeSymptoms (SE flow WP6)", () => {
+  const symptoms = (message: string) =>
+    routeSymptoms(message).map((r) => r.symptom);
+
+  it.each([
+    ["S-LIST", "My workflow 'Create a lead' is not visible in the widget"],
+    ["S-LIST", "the Create a lead workflow is missing from the widget list"],
+    ["S-LIST", "users can't find the workflow Export a report"],
+    ["S-AUTO", "the onboarding workflow doesn't start automatically anymore"],
+    ["S-AUTO", "my workflow no longer auto-triggers on the lead page"],
+    ["S-AUTO", "the workflow should pop up by itself but it never does"],
+    ["S-LAUNCH", "clicking the workflow in the widget does nothing"],
+    ["S-LAUNCH", "the workflow won't open from the launcher"],
+    ["S-LAUNCH", "our workflow permalink doesn't open the workflow"],
+    ["S-STEP", "the workflow is stuck on step 3"],
+    [
+      "S-STEP",
+      "step 2 of the Create a lead workflow points to the wrong element",
+    ],
+    ["S-STEP", "the workflow ends early at step 4"],
+    ["S-WIDGET", "the Apty widget is not appearing"],
+  ])("%s from: %s", (symptom, message) => {
+    expect(symptoms(message)[0]).toBe(symptom);
+  });
+
+  it("gives every symptom of a mixed message, each once", () => {
+    expect(
+      symptoms(
+        "the Create a lead workflow is not in the widget list and doesn't start automatically either",
+      ),
+    ).toEqual(expect.arrayContaining(["S-AUTO", "S-LIST"]));
+  });
+
+  it("routes S-AUTO and S-LAUNCH to the workflow's content check, with its name", () => {
+    expect(
+      routeSymptoms(
+        "the workflow 'Take a tour' won't open from the launcher",
+      )[0],
+    ).toEqual({
+      symptom: "S-LAUNCH",
+      route: {
+        packId: "content-not-visible",
+        kind: "workflow",
+        query: "Take a tour",
+      },
+    });
+  });
+
+  it("gives no route for a bare how-to, nor for a request to investigate", () => {
+    expect(
+      routeSymptoms("How do I configure a workflow to start automatically?"),
+    ).toEqual([]);
+    expect(routeSymptoms("investigate why the workflow does nothing")).toEqual(
+      [],
+    );
+  });
+
+  it.each([
+    // "is not playing" / "not playing"
+    "the Create a lead workflow is not playing, what to do?",
+    "workflow 'Create a lead' is not playing",
+    "our onboarding workflow is not playing for users",
+    "workflow Export a report not playing what to do",
+    "help, my workflow not playing at all",
+    // "not starting"
+    "the Create a lead workflow is not starting",
+    "workflow 'Export a report' not starting what to do?",
+    // "won't play"
+    "the Create a lead workflow won't play",
+    "workflow 'Export a report' won't play, what to do",
+    "our workflow won't play anymore",
+    // "not opening"
+    "the Create a lead workflow is not opening",
+    "workflow 'Export a report' isn't opening",
+  ])("an ambiguous negative runs S-LAUNCH and S-AUTO: %s (A-1b)", (message) => {
+    const found = symptoms(message);
+    expect(found).toEqual(expect.arrayContaining(["S-LAUNCH", "S-AUTO"]));
+    expect(found).not.toContain("S-LIST");
+  });
+
+  it.each([
+    "the workflow doesn't open when I click it",
+    "the workflow not playing when I click it",
+    "my workflow isn't starting from the widget",
+    "the Create a lead workflow won't open",
+    "clicking the workflow does nothing",
+    "click on the Export a report workflow does nothing",
+    // "nothing happens"
+    "nothing happens with the Create a lead workflow",
+    "workflow 'Export a report': nothing happens, what to do?",
+    "I open the workflow and nothing happens",
+  ])("a launch that fails is S-LAUNCH alone: %s (A-1, A-1b)", (message) => {
+    const found = symptoms(message);
+    expect(found).toContain("S-LAUNCH");
+    expect(found).not.toContain("S-AUTO");
+  });
+
+  it.each([
+    "the Create a lead workflow is not working, what to do?",
+    "workflow 'Export a report' is not working",
+    "our onboarding workflow is not working for users",
+    "workflow Create a lead not working what to do",
+    "the workflow not working since yesterday",
+    "my workflow not working",
+    "the Create a lead workflow isn't working",
+    "workflow 'Export a report' isn't working, what to do?",
+    "our workflow isn't working anymore",
+    "the Create a lead workflow doesn't work",
+    "workflow 'Export a report' doesn't work what to do",
+    "our workflow doesn't work on the lead page",
+    "the Create a lead workflow stopped working",
+    "workflow 'Export a report' stopped working, what to do?",
+    "our workflow stopped working yesterday",
+    "the Create a lead workflow is broken",
+    "workflow 'Export a report' fails",
+    "our workflow no longer behaves",
+  ])("a workflow with a negative and no specific symptom runs S-LAUNCH and S-AUTO: %s (A-1)", (message) => {
+    const found = symptoms(message);
+    expect(found).toEqual(expect.arrayContaining(["S-LAUNCH", "S-AUTO"]));
+    expect(found).not.toContain("S-LIST");
+  });
+
+  it("keeps the item's name on the fallback route (A-1)", () => {
+    expect(
+      routeSymptoms("workflow 'Create a lead' is not working, what to do?")[0]
+        ?.route,
+    ).toEqual({
+      packId: "content-not-visible",
+      kind: "workflow",
+      query: "Create a lead",
+    });
+  });
+
+  it("leaves a bare how-to alone (A-1)", () => {
+    expect(
+      routeSymptoms("How do I make a workflow start when the page loads?"),
+    ).toEqual([]);
+  });
+
+  it("keeps routeSymptom's single route for the same messages", () => {
+    expect(
+      routeSymptoms(
+        "My workflow 'Create a lead' is not visible in the widget",
+      )[0]?.route,
+    ).toEqual(
+      routeSymptom("My workflow 'Create a lead' is not visible in the widget"),
+    );
+  });
+});
+
+describe("routeSymptoms: Phase 2 wording (ALL-FEATURES step 4)", () => {
+  const symptoms = (message: string) =>
+    routeSymptoms(message).map((r) => r.symptom);
+
+  it.each([
+    [["S-TOOLTIP"], "the 'Lead source help' tooltip isn't showing"],
+    [["S-LAUNCHER"], "the Start tour launcher is not visible on the lead page"],
+    [
+      ["S-TOOLTIP", "S-LAUNCHER"],
+      "the tooltip/launcher isn't showing on the lead page",
+    ],
+    [["S-VALIDATION"], "the email validation is not firing"],
+    [["S-VALIDATION"], "my validation doesn't trigger when the field is empty"],
+    [
+      ["S-VALIDATION"],
+      "the Save button is not disabled when the email is empty",
+    ],
+    [["S-VALIDATION"], "the field not disabled even though the check fails"],
+    [
+      ["S-VALIDATION"],
+      "the Submit button stays disabled after I fix the email",
+    ],
+    [["S-LAUNCHER", "S-VALIDATION"], "the Save button does nothing"],
+    [
+      ["S-LAUNCHER", "S-VALIDATION"],
+      "nothing happens when I click the Start button",
+    ],
+  ])("%j for %s", (expected, message) => {
+    expect(symptoms(message)).toEqual(expected);
+  });
+
+  it("a button that does nothing runs the content check without a name, so no item is called unpublished", () => {
+    const [first] = routeSymptoms("the 'Save' button does nothing");
+    expect(first?.route).toEqual({
+      packId: "content-not-visible",
+      kind: "launcher",
+    });
+  });
+
+  it("keeps how-tos, the widget and Studio wording out", () => {
+    expect(symptoms("How do I make a validation fire on blur?")).toEqual([]);
+    expect(symptoms("the Apty widget button does nothing")).not.toContain(
+      "S-LAUNCHER",
+    );
+    expect(symptoms("the validation is not firing in studio")).toEqual([]);
+    expect(routesToCheck("the email validation is not firing")).toBe(true);
+  });
+});
+
+describe("routeSymptoms: Phase 3 wording (ALL-FEATURES Phase 3 step 3)", () => {
+  const symptoms = (message: string) =>
+    routeSymptoms(message).map((r) => r.symptom);
+  const routeOf = (message: string, symptom: string) =>
+    routeSymptoms(message).find((r) => r.symptom === symptom)?.route;
+
+  it.each([
+    [["S-ANNOUNCE"], "the 'Holiday hours' announcement isn't showing"],
+    [["S-ANNOUNCE"], "the announcement keeps showing after users dismiss it"],
+    [["S-ANNOUNCE"], "our announcement is not working"],
+    [["S-CHECKLIST"], "the Getting started checklist is not visible"],
+    [["S-CHECKLIST"], "checklist items do not get ticked off when completed"],
+    [["S-KC"], "the help library article is not showing"],
+    [["S-KC"], "the KC article 'Expense policy' is missing"],
+    [["S-LOCALE"], "the widget shows English instead of French"],
+    [["S-LOCALE"], "the language picker does not list German"],
+    [["S-ONBOARD"], "the onboarding tasks are not showing"],
+    [["S-LINK"], "the Apty link we shared does not open the announcement"],
+    [["S-SAVE"], "Save for later is not keeping anything"],
+    [["S-REMIND"], "the reminder never fires"],
+    [["S-SCRIPT"], "our custom script is not running on the page"],
+    [["S-SCRIPT"], "the augmentation script doesn't run"],
+  ])("%j for %s", (expected, message) => {
+    expect(symptoms(message)).toEqual(expected);
+  });
+
+  it.each([
+    [["S-ANNOUNCE", "S-AUTO"], "the popup keeps showing"],
+    [["S-ANNOUNCE", "S-AUTO"], "the pop-up is not appearing for new users"],
+    [["S-CHECKLIST", "S-ONBOARD"], "my progress is lost"],
+    [["S-CHECKLIST", "S-ONBOARD"], "users lose their progress every day"],
+    [["S-CHECKLIST"], "the checklist progress was reset"],
+    [["S-LINK"], "the link does nothing"],
+    [["S-LINK"], "the link to the announcement doesn't open"],
+  ])("the union fallback for ambiguous wording: %j for %s", (expected, message) => {
+    expect(symptoms(message)).toEqual(expected);
+  });
+
+  it("the union fallback adds nothing without a negative, for a kind no link opens, or to a how-to", () => {
+    expect(symptoms("the popup looks great")).toEqual([]);
+    expect(symptoms("my progress bar is green")).toEqual([]);
+    expect(symptoms("the tooltip link does nothing")).not.toContain("S-LINK");
+    expect(symptoms("How do I add a link to a popup?")).toEqual([]);
+  });
+
+  it("the item's own name is not wording: a 'reminder' or 'saved' in it adds no symptom", () => {
+    expect(
+      symptoms("the announcement 'Quarter close reminder' isn't showing"),
+    ).toEqual(["S-ANNOUNCE"]);
+    expect(
+      symptoms("the knowledge content 'Saved searches guide' is missing"),
+    ).toEqual(["S-KC"]);
+    expect(
+      symptoms("the reminder for 'Quarter close reminder' never showed"),
+    ).toEqual(["S-REMIND"]);
+  });
+
+  it("a workflow permalink runs S-LAUNCH and S-LINK together", () => {
+    expect(
+      symptoms("the permalink for the Create a lead workflow does nothing"),
+    ).toEqual(["S-LAUNCH", "S-LINK"]);
+  });
+
+  it("each Phase 3 symptom runs the check its items need", () => {
+    expect(
+      routeOf("the KC article 'Expense policy' is missing", "S-KC"),
+    ).toEqual({
+      packId: "content-not-visible",
+      kind: "knowledgeContent",
+      query: "Expense policy",
+    });
+    expect(
+      routeOf("the widget shows English instead of French", "S-LOCALE"),
+    ).toEqual({
+      packId: "content-not-visible",
+      kind: "workflow",
+      language: "fr",
+    });
+    expect(routeOf("the reminder never fires", "S-REMIND")).toEqual({
+      packId: "content-not-visible",
+      kind: "workflow",
+    });
+    expect(
+      routeOf("our custom script is not running on the page", "S-SCRIPT"),
+    ).toEqual({ packId: "logs-and-errors" });
+    const link = routeOf(
+      "this link https://crm.example.test/lead?aptyref=AN:a1 does not open",
+      "S-LINK",
+    );
+    expect(link).toMatchObject({
+      packId: "content-not-visible",
+      kind: "announcement",
+      permalink: { type: "AN", sourceId: "a1" },
+    });
+  });
+
+  it("keeps how-tos and Studio wording out", () => {
+    expect(symptoms("How do I set a reminder for a workflow?")).toEqual([]);
+    expect(symptoms("what is an onboarding task?")).toEqual([]);
+    expect(
+      symptoms("the announcement preview is not showing in studio"),
+    ).toEqual([]);
+    expect(routesToCheck("the reminder never fires")).toBe(true);
+  });
+});
+
+describe("an item's name does not decide its type (owner C15)", () => {
+  it.each([
+    ["the checklist 'Sales workflow basics' isn't showing", "checklist"],
+    ["the 'Month-end checklist' workflow doesn't start", "workflow"],
+    ["the workflow 'New hire checklist' is not visible", "workflow"],
+    ["'New hire checklist' is not showing in the widget", "checklist"],
+  ])("%s → %s", (message, kind) => {
+    // As the responder picks it: the single route, else the first symptom's.
+    const route = routeSymptom(message) ?? routeSymptoms(message)[0]?.route;
+    expect(route && "kind" in route ? route.kind : undefined).toBe(kind);
+  });
+});
+
+describe("an unquoted message naming two kinds asks which (owner 3b)", () => {
+  const AMBIGUOUS = "the Sales workflow basics checklist isn't showing";
+
+  it.each([
+    [AMBIGUOUS, ["workflow", "checklist"]],
+    [
+      "the onboarding checklist tooltip isn't showing",
+      ["tooltip", "checklist"],
+    ],
+    // Owner C15-R2: a quoted name keeps its rule.
+    ["the checklist 'Sales workflow basics' isn't showing", []],
+    ["the 'Sales workflow basics' checklist isn't showing", []],
+    // "onboarding" names no kind (KIND_WORDS has no onboarding entry).
+    ["Employee onboarding workflow doesn't start", []],
+    // The same kind twice is one kind.
+    ["the workflow, the flow I built, isn't showing", []],
+    ["my checklist, a learning path, isn't showing", []],
+    // A step belongs to its workflow: the other kind word names the step.
+    ["the tooltip on the workflow step isn't showing", []],
+    ["the tooltip on the workflow step", []],
+  ])("%s → %j", (message, kinds) => {
+    expect(kindChoicesIn(message)).toEqual(kinds);
+  });
+
+  it("the chosen kind decides the symptom and the item's name", () => {
+    expect(routeSymptoms(AMBIGUOUS, "checklist")).toEqual([
+      {
+        symptom: "S-CHECKLIST",
+        route: {
+          packId: "content-not-visible",
+          kind: "checklist",
+          query: "Sales workflow basics",
+        },
+      },
+    ]);
+    expect(routeSymptom(AMBIGUOUS, "workflow")).toEqual({
+      packId: "content-not-visible",
+      kind: "workflow",
+      query: "Sales",
+    });
+    expect(
+      routeCheck(AMBIGUOUS, {
+        packId: "content-not-visible",
+        kind: "checklist",
+      }),
+    ).toEqual({
+      packId: "content-not-visible",
+      kind: "checklist",
+      query: "Sales workflow basics",
+    });
+  });
+
+  it("the chosen kind runs that kind's symptom only", () => {
+    const message = "the onboarding checklist tooltip isn't showing";
+    expect(routeSymptoms(message, "checklist").map((s) => s.symptom)).toEqual([
+      "S-CHECKLIST",
+    ]);
+    expect(routeSymptoms(message, "tooltip").map((s) => s.symptom)).toEqual([
+      "S-TOOLTIP",
+    ]);
+  });
+
+  it("a kind the message does not name leaves the name as before", () => {
+    expect(
+      routeCheck("the Create a lead workflow is missing", {
+        packId: "content-not-visible",
+        kind: "tooltip",
+      }),
+    ).toMatchObject({ kind: "tooltip", query: "Create a lead" });
   });
 });

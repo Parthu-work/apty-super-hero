@@ -375,13 +375,12 @@ describe("tool budget per question and provider (KB-RAG K27, F1)", () => {
     }
   });
 
-  it("a file-meaning question gets search_kb and the Client file-read tools only", () => {
+  it("a file-meaning question gets the Client file-read tools only (search_kb removed, owner U-3)", () => {
     const names = selectRelevantTools("what does flow.json mean").map(
       (t) => t.name,
     );
-    expect(names).toEqual(
-      expect.arrayContaining(["search_kb", "inspect_extension_network"]),
-    );
+    expect(names).toContain("inspect_extension_network");
+    expect(names).not.toContain("search_kb");
     expect(names.length).toBeLessThanOrEqual(8);
     expect(names).not.toContain("start_investigation");
   });

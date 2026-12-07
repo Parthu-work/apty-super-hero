@@ -7,13 +7,13 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import {
   extensionPage,
-  launchBrowser,
   openSidePanel,
   openToolPage,
   sendChat,
   startMockModel,
   startPageServer,
 } from "./harness.mjs";
+import { launchWithClientRecord } from "./policy-build.mjs";
 
 let browser;
 let model;
@@ -24,7 +24,8 @@ before(async () => {
   site = await startPageServer({
     "/app.html": "<!doctype html><title>App</title><h1>App</h1>",
   });
-  browser = await launchBrowser();
+  // These tests show the Apty Client's status, which the policy allows (SE flow WP3).
+  browser = await launchWithClientRecord();
 });
 
 after(async () => {

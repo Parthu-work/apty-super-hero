@@ -1,5 +1,8 @@
 # Releasing the extension
 
+The checklist to tick for a release with the SE checks (Apty drift first,
+the ID, Chrome and Edge, the built-in KB) is [`release.md`](release.md).
+
 0. Rehearse first: `npm run release:dry-run` (or
    `tooling/scripts/release-dry-run.sh --skip-e2e` for a quick pass) runs
    the workflow's build job locally and leaves the packages in

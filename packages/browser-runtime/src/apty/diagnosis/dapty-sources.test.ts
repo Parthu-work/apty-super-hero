@@ -280,6 +280,44 @@ describe("createDaptySource", () => {
       expect(evidence.storedChatUnread).toBe("apty-id");
     });
 
+    it("with the Client record off, reads the stored chat and never asks the Client (SE flow WP3)", async () => {
+      const client = vi.fn(async () => recorded(2));
+      const widgetChat = vi.fn();
+      const detectClient = vi.fn(async () => "p".repeat(32));
+      const cdn = vi.fn((..._args: unknown[]) => stored);
+      const read = createDaptySource({
+        clientRecord: async () => "off",
+        client,
+        widgetChat,
+        detectClient,
+        cdn,
+      }).chat;
+
+      const evidence = await read({ tabId: 4, conversationId: "c-9" }, "saved");
+
+      expect(evidence.source).toBe("cdn");
+      expect(client).not.toHaveBeenCalled();
+      expect(widgetChat).not.toHaveBeenCalled();
+      expect(detectClient).not.toHaveBeenCalled();
+      expect(cdn).toHaveBeenCalledWith(4, expect.any(Array), {
+        storedChats: true,
+        conversationId: "c-9",
+      });
+    });
+
+    it("with the Client record off and nothing else to read, says the chat was not found", async () => {
+      const read = createDaptySource({
+        clientRecord: async () => "off",
+        cdn: () => fakeCdn([], {}, "no-chats"),
+        widgetTurns: async () => ({ ok: false, reason: "no-widget" }),
+      }).chat;
+
+      expect((await read({ tabId: 4 }, undefined)).connection).toMatchObject({
+        ok: false,
+        failure: "apty_files_unread",
+      });
+    });
+
     it("uses the Client ID the page shows when none is saved", async () => {
       const client = vi.fn(async () => recorded(1));
       const read = createDaptySource({

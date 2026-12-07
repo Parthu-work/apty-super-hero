@@ -2,9 +2,10 @@
  * KB-RAG K25, A1: Anthropic's strict tool use refuses `minimum`, `maximum`
  * and the other limits its JSON Schema subset does not support, with a 400
  * for the whole request. A fake Anthropic Messages endpoint answers exactly
- * that when any tool in the request carries one; with a demo pack loaded
- * and an Anthropic key, a product question still gets the model's answer,
- * through search_kb, not the error. Synthetic cards only.
+ * that when any tool in the request carries one; with an Anthropic key, a
+ * file question still gets the model's answer through get_evidence_json (an
+ * integer with a limit), not the error. search_kb, the tool this used to
+ * call, went with the local KB packs (owner U-3).
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
@@ -14,9 +15,7 @@ import {
   openSidePanel,
   startPageServer,
   startServer,
-  tempDir,
 } from "./harness.mjs";
-import { importPack, writeFixturePack } from "./kb-fixture.mjs";
 
 const UNSUPPORTED = [
   "minimum",
@@ -123,7 +122,7 @@ before(async () => {
               content_block: {
                 type: "tool_use",
                 id: "toolu_e2e",
-                name: "search_kb",
+                name: "get_evidence_json",
                 input: {},
               },
             },
@@ -133,10 +132,10 @@ before(async () => {
               delta: {
                 type: "input_json_delta",
                 partial_json: JSON.stringify({
-                  query: "turn on banner glow",
-                  topK: 2,
-                  layers: null,
-                  aptyVersion: null,
+                  evidenceId: "ev-FIXTURE",
+                  path: "",
+                  limit: 3,
+                  offset: 0,
                 }),
               },
             },
@@ -151,7 +150,7 @@ before(async () => {
       typeof toolResult.content === "string"
         ? toolResult.content
         : JSON.stringify(toolResult.content);
-    const cite = /kb:\/\/\d+#L\d/.exec(text)?.[0] ?? "no cite";
+    const found = /"found":\s*false/.test(text) ? "not found" : "found";
     sse(
       res,
       message(
@@ -166,7 +165,7 @@ before(async () => {
             index: 0,
             delta: {
               type: "text_delta",
-              text: `RESULT: turn on the Glowing Banner setting (${cite}).`,
+              text: `RESULT: the evidence was ${found}.`,
             },
           },
           { type: "content_block_stop", index: 0 },
@@ -179,8 +178,6 @@ before(async () => {
     "/app.html": "<!doctype html><title>App</title><main>FIXTURE app</main>",
   });
   browser = await launchBrowser();
-  const { file } = writeFixturePack(tempDir("apty-kb-anthropic-"));
-  await importPack(browser, file);
 });
 
 after(async () => {
@@ -189,8 +186,8 @@ after(async () => {
   site?.close();
 });
 
-describe("Anthropic with a KB pack loaded (KB-RAG K25, A1)", () => {
-  it("answers through search_kb; no tool carries a keyword Anthropic refuses", async () => {
+describe("Anthropic's strict tool schemas (KB-RAG K25, A1)", () => {
+  it("answers through a tool with a bounded integer; no tool carries a keyword Anthropic refuses", async () => {
     const app = await browser.context.newPage();
     await app.goto(`${site.origin}/app.html`);
     const panel = await openSidePanel(
@@ -204,12 +201,9 @@ describe("Anthropic with a KB pack loaded (KB-RAG K25, A1)", () => {
         aiModel: "claude-sonnet-4-5",
       },
     );
-    const reply = await chatAndWait(
-      panel,
-      "how do I turn the banner glow on in Studio?",
-    );
+    const reply = await chatAndWait(panel, "what does flow.json mean");
 
-    assert.match(reply, /Glowing Banner setting \(KB card 101, layer 1\)/);
+    assert.match(reply, /RESULT: the evidence was not found\./);
     assert.equal(
       await panel.getByText(/are not supported/).count(),
       0,
@@ -219,8 +213,12 @@ describe("Anthropic with a KB pack loaded (KB-RAG K25, A1)", () => {
     for (const request of requests) {
       assert.equal(firstUnsupported(request.tools), undefined);
     }
-    const searchKb = requests[0].tools.find((t) => t.name === "search_kb");
-    assert.ok(searchKb, "search_kb is offered");
+    const tool = requests[0].tools.find((t) => t.name === "get_evidence_json");
+    assert.ok(tool, "get_evidence_json is offered");
+    assert.equal(
+      requests[0].tools.some((t) => t.name === "search_kb"),
+      false,
+    );
     await panel.close();
     await app.close();
   });

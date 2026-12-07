@@ -4,16 +4,22 @@
  * the transcript, and rule IDs plus parameters for the card to localize.
  */
 
+import type {
+  CaseRunResult,
+  ChecklistRow,
+  ItemDrop,
+  ItemKind,
+  LocalOnlyValue,
+  MirrorFault,
+  RegexOutcome,
+  rules,
+  VersionNote,
+} from "@apty/agent-core";
+import type { AskDaptySummary } from "../ask-dapty/case.js";
+import type { PagePresence } from "../probes/page-readers.js";
 import type { DaptyEvidenceSummary } from "./dapty-evidence.js";
 
-export type ContentKind =
-  | "workflow"
-  | "tooltip"
-  | "launcher"
-  | "announcement"
-  | "validation"
-  | "checklist"
-  | "knowledgeContent";
+export type ContentKind = ItemKind;
 
 export interface KindSpec {
   file: string;
@@ -79,6 +85,25 @@ export interface LoadedFile {
   json?: unknown;
   /** The deny-list entry, the Client's reason for a missing body, or a request error. */
   detail?: string;
+  /** A replayed body that was not JSON: `failed`, not `unparsable`, so the phase-3 "failed (The body is not JSON.)" wording stays. */
+  notJson?: boolean;
+  /** Items the player drops when it parses the file, the rest kept (SE flow WP4). */
+  dropped?: ItemDrop[];
+  /** Why the player reads the whole file as empty. */
+  wholeFileRejected?: MirrorFault & { index?: number };
+  /** A part of the file that falls back to the player's defaults. */
+  defaulted?: MirrorFault;
+  /**
+   * A script or style sheet's raw text (`segment-js.js`, `custom-js.js`,
+   * `custom-css.css`), for the checks on the device only: never shown in a
+   * row or sent to a model (A8).
+   */
+  text?: string;
+  /**
+   * The screen token values the redaction blanked in `json` (owner Q2), for
+   * the screen checks on the device only through `localJsonOf`.
+   */
+  localOnly?: LocalOnlyValue[];
 }
 
 export interface ClientEvidence {
@@ -94,6 +119,49 @@ export interface ClientEvidence {
   environments?: number;
   /** Read from Apty's content CDN, because the Client does not report its calls. */
   fromCdn?: boolean;
+  /** Fetched by the Agent for the IDs pinned for the case (replay), not for what the page shows. */
+  fromReplay?: boolean;
+  /**
+   * The SE gave the tenant, application and environment (WP15, owner
+   * decision 2026-12-03): app-urls.json is not read and the page's address
+   * is not matched.
+   */
+  idsGiven?: { applicationId: string; environmentId: string };
+  /** The Apty version of the context pinned for a replay. */
+  replayVersion?: "4.x" | "5.x";
+  /** The 5.x player's release (e.g. "5.4.1"), when the page or the SE gives it (WP17 C-1). */
+  playerRelease?: string;
+  /** The 5.x player's presence on the tab (WP17 C-8, C-9), when the tab could be read. */
+  presence?: PagePresence;
+  /** The version of the player the page shows, when its files could not be read (SE flow WP3). */
+  pageVersion?: "4.x" | "5.x";
+  /** The environment URL patterns run as RegExps in the regex worker for one page (`regex-outcomes.ts`). */
+  regex?: { pageUrl: string; outcomes: Record<string, RegexOutcome> };
+  /** Each validation's format compiled in the regex worker, by pattern (V5-09, D-12). */
+  validatorRegex?: Record<string, RegexOutcome>;
+  /** rule.json evaluated on the page (SE flow WP5, `rule-results.ts`). */
+  ruleEval?: RuleEvaluation;
+  /** A-10: more than one application matches the page (`other-applications.ts`). */
+  otherApplications?: OtherApplications;
+}
+
+/** The applications matching the page, in the player's order, and the second one's list when it was read. */
+export interface OtherApplications {
+  pageUrl: string;
+  matching: { applicationId: string; environmentId: string }[];
+  second?:
+    | { file: string; read: false }
+    | { file: string; read: true; named: boolean };
+}
+
+/** One rule pass on the page, as the player would run it there. */
+export interface RuleEvaluation {
+  pageUrl: string;
+  results: Record<string, rules.Tri>;
+  traces: Record<string, rules.ConditionTrace[]>;
+  names: Record<string, string>;
+  /** The rule whose pattern is invalid: the player fails every rule in the pass. */
+  invalid?: { id: string; name?: string };
 }
 
 export type RuleId =
@@ -172,7 +240,68 @@ export type RuleId =
   | "DAP-03"
   | "DAP-04"
   | "DAP-05"
-  | "DAP-06";
+  | "DAP-06"
+  | "SCH-01"
+  | "SCH-02"
+  | "SCH-03"
+  | "SCH-04"
+  | `LD4-${string}`
+  | `FL4-${string}`
+  | `AT4-${string}`
+  | `FR4-${string}`
+  | "ST5-01"
+  | "ST5-02"
+  | "LC5-01"
+  | "AT5-01"
+  | "AT5-02"
+  | "AT5-03"
+  | "AT5-04"
+  | "AT5-05"
+  | "LD5-01"
+  | "LD5-02"
+  | "LD5-03"
+  | "LC5-02"
+  | "LC5-03"
+  | "LC5-04"
+  | "ST5-03"
+  | "ST5-04"
+  | "ST5-05"
+  | "ST5-06"
+  | "ST5-07"
+  | "LI5-01"
+  | "LI5-02"
+  | "ST5-08"
+  | "ST5-09"
+  | "ST5-10"
+  | `LD5-${string}`
+  | `LC5-${string}`
+  | `ST5-${string}`
+  | `LI5-${string}`
+  | `UH5-${string}`
+  | `UH4-${string}`
+  | `WNV-W5-${string}`
+  | `AT5-W5-${string}`
+  | `CTX4-${string}`
+  | `CTX5-${string}`
+  | `SCR-${string}`
+  | `TP5-${string}`
+  | `LN5-${string}`
+  | `VD5-${string}`
+  | `TP4-${string}`
+  | `LN4-${string}`
+  | `VD4-${string}`
+  | `AN5-${string}`
+  | `CL5-${string}`
+  | `KC5-${string}`
+  | `WL5-${string}`
+  | `LO5-${string}`
+  | `AN4-${string}`
+  | `KC4-${string}`
+  | `ON4-${string}`
+  | `LO4-${string}`
+  | `AC4-${string}`
+  | `TH4-${string}`
+  | `TH5-${string}`;
 
 export type GateId =
   | "data"
@@ -205,12 +334,46 @@ export type GateId =
   | "chat-call"
   | "chat-origin"
   | "chat-answer"
-  | "chat-suggestions";
+  | "chat-suggestions"
+  | "schema"
+  | "steps"
+  | "start-step"
+  | "auto-trigger"
+  | "auto-trigger-rule"
+  | "auto-trigger-frequency"
+  | "auto-trigger-dialog"
+  | "load-app-data"
+  | "load-theme"
+  | "load-player-version"
+  | "load-player-presence"
+  | "load-locales"
+  | "permalink"
+  | "launcher"
+  | "launch-gate"
+  | "step-timing"
+  | "step-advance"
+  | "step-frames"
+  | "step-split"
+  | "step-element-conditions"
+  | "list-name"
+  | "list-label"
+  | "step-screen-token";
 
 export type GateStatus = "pass" | "fail" | "unknown" | "info";
 
 export type GateReason =
   | "filesRead"
+  | "itemDropped"
+  | "segmentMatched"
+  | "segmentsFalse"
+  | "segmentsUndecided"
+  | "visibilityTrue"
+  | "visibilityFalse"
+  | "visibilityUndecided"
+  | "rulePassInvalid"
+  | "fileRejected"
+  | "segmentDropped"
+  | "ruleDropped"
   | "appUrlsFailed4x"
   | "envRegexInvalid4x"
   | "playerOff4x"
@@ -223,6 +386,7 @@ export type GateReason =
   | "widgetSegments4x"
   | "widgetSegmentsOrNone4x"
   | "flowsFromServer4x"
+  | "flagsUnread4x"
   | "flowLocales4x"
   | "flowInNoSegment4x"
   | "flowSegments4x"
@@ -230,7 +394,9 @@ export type GateReason =
   | "ruleDecides4x"
   | "flowSteps4x"
   | "flowStepsUnread4x"
+  | "stepsFromServer4x"
   | "clientUnreachable"
+  | "aptyDataUnread"
   | "notObserved"
   | "emptyList"
   | "httpError"
@@ -273,12 +439,21 @@ export type GateReason =
   | "envRegexFlip"
   | "envRegexInvalid"
   | "envRegexInvalidNoMatch"
+  | "envRegexUnchecked"
+  | "envRegexUnchecked4x"
   | "emptyPatternMatch"
   | "otherEnvLoaded"
   | "envVisibilityRule"
   | "widgetOtherUsers"
   | "widgetNoActiveSegment"
   | "widgetNoSegmentChosen"
+  | "widgetDisplayNone"
+  | "widgetEnvNoSetting"
+  | "widgetEnvUnknown"
+  | "widgetDisplayVersionGated"
+  | "widgetAppLevelIgnored"
+  | "widgetFollowsProduction"
+  | "widgetMirrorPending"
   | "ambiguousSelectors"
   | "framePathOther"
   | "jquerySyntax"
@@ -326,6 +501,8 @@ export type GateReason =
   | "elementRead"
   | "screenGated"
   | "screenTokenIgnored"
+  | "screenTokenConstantMatch"
+  | "screenTokenConstantOther"
   | "screenTokenUnchecked"
   | "auditUnavailable"
   | "auditScore"
@@ -363,10 +540,73 @@ export type GateReason =
   | "suggestionsNone"
   | "suggestionsMissing"
   | "suggestionsOpen"
-  | "suggestionsLaunch";
+  | "suggestionsLaunch"
+  | "stepsRead"
+  | "stepsUnread"
+  | "stepsEmpty"
+  | "stepOrderGap"
+  | "startStepEntry"
+  | "startStepFirst"
+  | "startStepNone"
+  | "autoTriggerSteps"
+  | "autoTriggerNone"
+  | "autoTriggerUnused"
+  | "autoTriggerRuleTrue"
+  | "autoTriggerRuleFalse"
+  | "autoTriggerRuleUndecided"
+  | "autoTriggerEveryTime"
+  | "autoTriggerNoRecord"
+  | "autoTriggerDue"
+  | "autoTriggerSpent"
+  | "autoTriggerUserUnread"
+  | "autoTriggerRestricted"
+  | "autoTriggerDialog"
+  | "appDataMissing"
+  | "themeFound"
+  | "themeNotInApp"
+  | "localesEnabled"
+  | "localesNoneEnabled"
+  | "localesMissing"
+  | "localeStringsMissing"
+  | "themeSystem"
+  | "themeMissing"
+  | "oldPlayerDropsFiles"
+  | "oldPlayerVersionUnknown"
+  | "playerAbsent"
+  | "playerTwice"
+  | "windowScriptDead"
+  | "presenceUnsure"
+  | "permalinkNotWorkflow"
+  | "permalinkOther"
+  | "permalinkOpens"
+  | "permalinkAutopilotOff"
+  | "autopilotLinkOnly"
+  | "launchersTarget"
+  | "launchersNone"
+  | "launchGate"
+  | "stepWaitOptional"
+  | "stepWaitBroken"
+  | "stepWaitBrokenByRelease"
+  | "stepWaitOptionalByRelease"
+  | "stepAdvance"
+  | "stepInFrames"
+  | "stepSplit"
+  | "stepElementConditions"
+  | "listTextMissing"
+  | "listUnderLabel"
+  | "stepScreenToken"
+  | "stepScreenUnguarded"
+  | "stepContainerScore"
+  | "stepContainersNone"
+  | "stepScreenConstantMatch"
+  | "stepScreenConstantOther"
+  | "splitJumpMissing"
+  | "splitHandOffMissing"
+  | "flagsListOnly";
 
 export type NextCheck =
   | "fixConnection"
+  | "fixOwnRead"
   | "reload"
   | "readStatus"
   | "fixRequest"
@@ -374,10 +614,13 @@ export type NextCheck =
   | "denyList"
   | "bodyLimit"
   | "openResponse"
-  | "manual4x"
+  | "caseOnPage4x"
+  | "evidence4x"
+  | "flagsUnread4x"
   | "nameItem"
   | "whichOne"
   | "testAsMember"
+  | "askPlayerVersion"
   | "openAppPage"
   | "comparePatterns"
   | "askRegexFlag"
@@ -393,7 +636,11 @@ export type NextCheck =
   | "checkTiming"
   | "askDapty"
   | "checkKb"
-  | "clickAsUser";
+  | "clickAsUser"
+  | "checkVisibilityRule"
+  | "checkStartStep"
+  | "checkAutoTrigger"
+  | "checkOpenRows";
 
 export type NotChecked =
   | "membership"
@@ -457,7 +704,11 @@ export interface GateResult {
   detail: string;
   evidence: string[];
   cardPageId: string;
+  /** Where a content-file gate read its files: the Client's record, the page's capture, or the Agent's own fetch of the published file. */
+  source?: FileSource;
 }
+
+export type FileSource = "client" | "capture" | "agent";
 
 export interface Cause {
   ruleId: RuleId;
@@ -486,7 +737,7 @@ export interface Verdict {
 export interface ScanRow {
   name: string;
   sourceId: string;
-  blockers: Array<"hidden" | "no-name" | "inactive-segments">;
+  blockers: Array<"hidden" | "no-name" | "inactive-segments" | "dropped">;
 }
 
 /** What a click on one of Dapty's suggestions would do, by the files. */
@@ -552,12 +803,25 @@ export interface DiagnosisResult {
   dapty?: DaptySummary;
   /** The content files came from Apty's content CDN, as the Apty Client does not report its calls. */
   filesFromCdn?: boolean;
+  /**
+   * Owner C15: the feature asked about does not exist in this version; no
+   * check ran, so nothing here is a finding.
+   */
+  notInVersion?: VersionNote;
   /** The content files were read from the page's network capture (KB-RAG K15). */
   filesFromCapture?: boolean;
+  /** The content files were fetched by the Agent for IDs pinned for the case. */
+  filesFromReplay?: boolean;
   /**
    * Ask Dapty only, when the chat answered it without the model: how each
    * source was read, as counts and reasons, for the evidence bundle. Never
    * in the transcript or a tool result the model reads.
    */
   daptyEvidence?: DaptyEvidenceSummary;
+  /** SE flow WP11: Ask Dapty's row, guidance and the cards gate; for the SE, never in the transcript. */
+  askDapty?: AskDaptySummary;
+  /** SE flow WP10: the case run's one result for a workflow symptom (rows, issues, candidates, not checked). */
+  caseRun?: CaseRunResult;
+  /** Owner U-1: every row the checks streamed, settled and masked, kept above the result. */
+  checklist?: ChecklistRow[];
 }

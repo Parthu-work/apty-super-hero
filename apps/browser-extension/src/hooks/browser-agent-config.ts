@@ -29,18 +29,17 @@ import {
   IndexedDBStorage,
 } from "@apty/browser-runtime";
 import { useStorage } from "@apty/browser-runtime/hooks";
-import { decideKbEgress } from "@apty/browser-runtime/runtime/kb-egress";
 import { AGENT_SESSION_DB } from "@apty/browser-runtime/storage/agent-session-store";
 import { tabConsoleOf } from "@apty/browser-runtime/tools/apty";
 import { tabDomHealthOf } from "@apty/browser-runtime/tools/dom-health";
-import { withoutKbSearch } from "@apty/browser-runtime/tools/tool-relevance";
 import { SYSTEM_PROMPT_CORE } from "@apty/ui/components/chatbot/constants";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   AiDestinationRefusedError,
   createAIProvider,
   isProviderConfigured,
 } from "../services/ai-provider";
+import { askAiSlots } from "../services/ask-ai-slots";
 import { caseRecorder } from "../services/cases";
 import type { Translate } from "../services/model-list";
 import { createOutboundFilters } from "./outbound-filters";
@@ -180,16 +179,8 @@ export function useSelectRelevantTools() {
   const [selectSticky] = useState(createStickyToolSelector);
 
   return useCallback(
-    async (text: string, sessionId: string | null) => {
-      const tools = filterToolsByMode(
-        selectSticky(text, sessionId),
-        automationMode,
-      );
-      if (!tools.some((tool) => tool.name === "search_kb")) return tools;
-      // Not offered when its result's text could not reach the model.
-      const { decision } = await decideKbEgress("chat");
-      return decision.allowed ? tools : withoutKbSearch(tools);
-    },
+    async (text: string, sessionId: string | null) =>
+      filterToolsByMode(selectSticky(text, sessionId), automationMode),
     [selectSticky, automationMode],
   );
 }
@@ -200,17 +191,14 @@ export function useOutboundFilters(): OutboundFilter[] {
 }
 
 /** Answers a recognised visibility, logs, selector or page question, or a bare request for one of the Apty Client's files, with no model call. Stable across renders. */
-export function useLocalResponder(
-  modelAvailable: () => boolean = () => false,
-): LocalResponder {
-  const modelAvailableRef = useRef(modelAvailable);
-  modelAvailableRef.current = modelAvailable;
+export function useLocalResponder(): LocalResponder {
   return useMemo(() => {
     const responders = [
       createDiagnosisResponder({
         pageConsoleOf: tabConsoleOf,
         domHealthOf: tabDomHealthOf,
-        modelAvailable: () => modelAvailableRef.current(),
+        streamRows: true,
+        askAiSlotsOf: () => askAiSlots(),
       }),
       createFileFetchResponder(),
     ];

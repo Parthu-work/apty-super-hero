@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 /** The chrome.storage.local key the E2E build reads its policy from. */
 export const SEAM_MARKERS = [
   "apty-e2e-org-policy",
+  "apty-e2e-ask-dapty",
   "VITE_APTY_E2E_POLICY_SEAM",
 ];
 

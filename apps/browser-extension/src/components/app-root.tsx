@@ -4,11 +4,6 @@
  */
 
 import { ChromeStorageAdapter } from "@apty/browser-runtime";
-import { tabVersionOf } from "@apty/browser-runtime/apty/diagnosis/responder";
-import {
-  kbDecisionOf,
-  localKbMatches,
-} from "@apty/browser-runtime/kb/kb-matches";
 import { useAgent, useChatConfig } from "@apty/ui";
 import ChatBot from "@apty/ui/components/chatbot";
 import { composeSystemPrompt } from "@apty/ui/components/chatbot/constants";
@@ -16,7 +11,6 @@ import { ErrorBoundary } from "@apty/ui/components/error/ErrorBoundary";
 import type { InterventionMode } from "@apty/ui/components/intervention";
 import { I18nProvider, useTranslation } from "@apty/ui/i18n/context";
 import type { Language } from "@apty/ui/i18n/types";
-import { kbOutcomeLine } from "@apty/ui/lib/turn-decision";
 import { ThemeProvider } from "@apty/ui/theme/context";
 import type { Theme } from "@apty/ui/theme/types";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -66,7 +60,6 @@ import { DomConfigPage } from "./investigation/dom-config/dom-config-page";
 import { DomHealthPage } from "./investigation/dom-health/dom-health-page";
 import { HarCheckPage } from "./investigation/har-check/har-check-page";
 import { InvestigationSummaryBar } from "./investigation/investigation-summary-bar";
-import { KbClosestSuggestions } from "./investigation/kb-closest-suggestions";
 import { RedactionOffBanner } from "./redaction-off-banner";
 import { SetupNeededCard } from "./setup-needed-card";
 import { PageLayer } from "./shell/page-layer";
@@ -129,19 +122,6 @@ function useConversationHeartbeat() {
   return { start, stop };
 }
 
-/** The URL of the tab the side panel sits beside, when Chrome gives it. */
-async function activeTabUrl(): Promise<string | undefined> {
-  try {
-    const [tab] = await chrome.tabs.query({
-      active: true,
-      currentWindow: true,
-    });
-    return tab?.url;
-  } catch {
-    return undefined;
-  }
-}
-
 function ChatApp() {
   const { t } = useTranslation();
   const { settings, isLoading } = useChatConfig({
@@ -159,9 +139,7 @@ function ChatApp() {
   const tools = useBrowserTools();
   const selectTools = useSelectRelevantTools();
   const outboundFilters = useOutboundFilters();
-  const localResponder = useLocalResponder(() =>
-    isProviderConfigured(settingsRef.current),
-  );
+  const localResponder = useLocalResponder();
 
   const { agent, error } = useAgent({
     settings,
@@ -184,32 +162,17 @@ function ChatApp() {
 
   const heartbeat = useConversationHeartbeat();
 
-  // Without a provider, the KB's reason for not answering (KB-RAG K25,
-  // A2) takes the generic setup text's place on the card.
-  const kbLineRef = useRef<string | undefined>(undefined);
   const handleCheckAuth = useCallback(
-    async (text: string) => {
-      kbLineRef.current = undefined;
-      if (isProviderConfigured(settingsRef.current)) {
-        return checkAuth(settingsRef.current, text);
-      }
-      const outcome = await localKbMatches(text, undefined, {
-        version: tabVersionOf(await activeTabUrl()).version,
-      });
-      kbLineRef.current = kbOutcomeLine(kbDecisionOf(outcome), t);
-      return checkAuth(settingsRef.current, text, outcome.kind === "answer");
-    },
-    [t],
+    async (text: string) => checkAuth(settingsRef.current, text),
+    [],
   );
 
   // First-run / not-configured dead end: instead of injecting messages into
   // the conversation, show one dismissible setup card that carries the
   // draft the user tried to send.
   const [authDraft, setAuthDraft] = useState<string | null>(null);
-  const [authKbLine, setAuthKbLine] = useState<string | undefined>();
   const handleNeedsAuth = useCallback((draftText: string) => {
     setAuthDraft(draftText);
-    setAuthKbLine(kbLineRef.current);
   }, []);
   const handleOpenProviderSettings = useCallback(() => {
     void openOptions({ section: "ai-provider" });
@@ -292,7 +255,6 @@ function ChatApp() {
               authDraft !== null ? (
                 <SetupNeededCard
                   draftText={authDraft}
-                  kbLine={authKbLine}
                   onOpenSettings={handleOpenProviderSettings}
                   onDismiss={() => setAuthDraft(null)}
                 />
@@ -308,9 +270,6 @@ function ChatApp() {
             ),
             messageActions: (props) => <BrowserMessageActions {...props} />,
             turnActions: ({ parts }) => <TurnActionRow parts={parts} />,
-            kbClosest: ({ pageIds }) => (
-              <KbClosestSuggestions pageIds={pageIds} />
-            ),
             inputToolbar: (props) => <AutomationModeInputToolbar {...props} />,
             promptExtras: () => (
               <>

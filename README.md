@@ -2,7 +2,7 @@
 
 An AI agent, packaged as a Chrome extension, that helps an Apty engineer debug a live issue in their actual browser — "why isn't the Apty widget showing?", "why can't Studio select this element?" — by inspecting the current page's DOM, console, network activity, and Apty's own runtime state, then giving an evidence-first diagnosis.
 
-Forked from [the AIPex project](https://github.com/AIPexStudio/AIPex) (MIT licensed), which already solved the hard browser-control infrastructure problems (Manifest V3 extension, MCP bridge, DOM snapshotting, CDP automation). **This is not a generic browser agent or a general RAG/knowledge-base system**: its one retrieval feature finds the RAG Answer Card for a finding or symptom (owner decision D-KB1; see [Knowledge base](#knowledge-base-kb-rag)). See [`DECISIONS.md`](DECISIONS.md) for the reasoning behind that scope.
+Forked from [the AIPex project](https://github.com/AIPexStudio/AIPex) (MIT licensed), which already solved the hard browser-control infrastructure problems (Manifest V3 extension, MCP bridge, DOM snapshotting, CDP automation). **This is not a generic browser agent or a general RAG/knowledge-base system**: its only knowledge base is Ask Dapty, Apty's built-in KB (owner decision U-3; see [Knowledge base](#knowledge-base)). See [`DECISIONS.md`](DECISIONS.md) for the reasoning behind that scope.
 
 **Start here for the real state of the project**: [`docs/STATUS.md`](docs/STATUS.md) (what works and what's open), `ARCHITECTURE.md` (what's actually implemented), `docs/security/SECURITY_AUDIT.md`, `DECISIONS.md`, `CHANGELOG.md`. Those files, not this README, are the source of truth across coding sessions. Something not working? See [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md). What data goes where: [`PRIVACY.md`](PRIVACY.md).
 
@@ -48,15 +48,15 @@ Load `apps/browser-extension/dist` as an unpacked extension via `chrome://extens
 
 On first use, open the side panel: the composer's "Set up AI provider" chip and the Connections page (Menu › Connections) link to the AI provider settings, where you add your own API key and model (BYOK) — there is no login/proxy fallback.
 
-## Knowledge base (KB-RAG)
+## Knowledge base
 
-- Finds the Apty RAG Answer Card (4.x, 5.x or common) for a check's finding or a symptom you type, and shows its text in the side panel, with no AI key needed.
-- Grounds the model's answers in the cards: `search_kb`, citations that link to each card, and a check that marks setting names the cited cards do not hold.
-- Says "not covered" for a question the cards do not answer, names a setting no card has, and points to a card whose text is not written yet.
-- Runs entirely in the browser from a pack file each SE imports per Apty version; no card text is ever in this public repository.
-- Keeps card text in the side panel: it reaches an AI model only when your organization's policy approves the destination (or only demo packs are loaded), and each request that carries it is recorded. IT sets the policy in Chrome's managed storage: [`docs/security/ORG_POLICY.md`](docs/security/ORG_POLICY.md).
+- Ask Dapty, Apty's built-in KB, is the only KB (owner U-3, 2026-12-05). For most symptoms a case asks it in parallel with the checks, and its answer is shown in the side panel as guidance.
+- The extension keeps no KB packs or card text; no card text is ever in this public repository.
+- A check's cause links to its KB card's Confluence page (the card's id and link only).
+- A model turn with no KB is labelled "AI answer, not from the KB or a check", and phrases it cannot ground are marked.
+- When Ask Dapty gives up, errors or is not set up and the checks found nothing, the result offers **Ask AI anyway**. It sends the question and the checks' result; no Ask Dapty or KB text reaches a model. IT sets the AI policy in Chrome's managed storage: [`docs/security/ORG_POLICY.md`](docs/security/ORG_POLICY.md).
 
-Design, lifecycle, evaluation and troubleshooting: [`docs/development/kb-rag.md`](docs/development/kb-rag.md). The extension's KB surfaces: [`apps/browser-extension/README.md`](apps/browser-extension/README.md#knowledge-base). 4.x tenants: [`docs/integrations/apty/README.md`](docs/integrations/apty/README.md#4x-tenants).
+Ask Dapty in detail: [`docs/development/ask-dapty.md`](docs/development/ask-dapty.md). 4.x tenants: [`docs/integrations/apty/README.md`](docs/integrations/apty/README.md#4x-tenants).
 
 ### Try it locally in 10 minutes
 
@@ -94,25 +94,7 @@ pnpm build
 
 Load the extension: open `chrome://extensions`, turn on **Developer mode** (top right), click **Load unpacked** and choose `apps/browser-extension/dist`. After every later `pnpm build`, click the reload icon on the extension's card.
 
-Build the two demo packs (synthetic DEMO cards only; written to `~/apty-kb/`, outside the repository):
-
-```bash
-pnpm kb:demo-pack --version 4.x
-```
-
-```bash
-pnpm kb:demo-pack --version 5.x
-```
-
-Import them: right-click the toolbar icon → **Options** → **Settings** → **General** → **Knowledge base** → **Import pack…**, once for `apty-kb-DEMO-4.x.kbpack.json` and once for `apty-kb-DEMO-5.x.kbpack.json`. Two rows appear, "Apty 4.x" and "Apty 5.x", each "Signed by Apty demo key" with its expiry date (demo packs are signed with the published demo key, which the extension trusts only for demo `.invalid` sites; a real pack must be signed by the KB owner's key, KB-RAG K23). A question no card covers says why in one line ("No KB card matched (coverage …)"), and each reply has "Why this answer". The KB owner checks a pack with `pnpm kb:eval --self-check --pack <file>`. A debugging conversation gets a case id (Settings → General → Cases), a **Prepare support bundle** button on the verdict, and **Wrong card** on each KB card; Settings → General → Feedback exports them for the KB owner. Nothing of this leaves the browser unless you copy or download it. Options → **Connection** → **Preflight** → **Run all checks** shows a "Knowledge base (4.x)" and a "Knowledge base (5.x)" row, both passing.
-
-Open any web page, open the side panel and ask, with or without an AI key:
-
-| Ask | You should see |
-|---|---|
-| `the help bubble keeps blinking when I rest the mouse on the field` | A **KB cards that match** card: "DEMO tooltip flickers on hover" first, labelled 5.x, its layer text and "Verified on" line, and "Apty version: 4.x / 5.x / Not sure"; no request to any model |
-| `does Apty support SAML single sign-on with Okta` | No KB card (not covered). With no AI key the panel asks you to connect a provider; with one, the model says the KB does not cover it |
-| `bulk export of guides never finishes` | "The KB has a card for this, but its 5.x text is not written yet." and the card's link |
+Each reply has "Why this answer". A debugging conversation gets a case id (Settings → General → Cases) and a **Prepare support bundle** button on the verdict; Settings → General → Feedback exports case outcomes and pilot measures for the KB owner. Nothing of this leaves the browser unless you copy or download it. Options → **Connection** → **Preflight** → **Run all checks** shows each row with its fix.
 
 ## Configuring Apty Studio/Widget/Client/Service-Worker integration
 

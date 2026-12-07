@@ -1,0 +1,33 @@
+[
+  {
+    "id": "0a200000-0000-7000-8000-000000000001",
+    "name": "Submit button",
+    "elements": [
+      {
+        "identificationType": "ELEMENT_PICKER",
+        "pickedSelector": "button[type=\"submit\"]",
+        "cssSelector": "button[type=\"submit\"]",
+        "xPath": "",
+        "jquerySelector": "",
+        "customScript": "",
+        "iframesPath": [],
+        "shadowRootSelectors": [],
+        "elementDefinition": {
+          "tagName": "BUTTON",
+          "nodeType": 1,
+          "rect": {
+            "top": 400,
+            "left": 240,
+            "width": 100,
+            "height": 32
+          }
+        },
+        "id": "0a100000-0000-7000-8000-000000000004"
+      }
+    ],
+    "createdAt": "2026-09-01T10:00:00.000Z",
+    "updatedAt": "2026-09-15T10:00:00.000Z",
+    "createdBy": "Content Author",
+    "updatedBy": "Content Author"
+  }
+]

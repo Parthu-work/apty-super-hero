@@ -3,6 +3,7 @@
  * that could not be read, telling a 4.x tenant from a 5.x one, and building
  * a gate result.
  */
+import { withLocalOnly } from "@apty/agent-core";
 import { redactText } from "../../runtime/redaction-mode.js";
 import type {
   ClientEvidence,
@@ -18,6 +19,9 @@ import type {
 } from "./types.js";
 
 export type Rec = Record<string, unknown>;
+
+export const isRec = (v: unknown): v is Rec =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
 
 const URL_IN_TEXT = /\bhttps?:\/\/[^\s)"']+/g;
 const MAX_ERROR_CHARS = 160;
@@ -89,6 +93,14 @@ export function fileOf(evidence: ClientEvidence, name: string): LoadedFile {
 export function jsonOf(evidence: ClientEvidence, name: string): unknown {
   const file = fileOf(evidence, name);
   return file.status === "ok" ? file.json : undefined;
+}
+
+/**
+ * A file's JSON with its screen tokens as published (owner Q2), for a check
+ * that compares them on the device; no row or model gets a value from it.
+ */
+export function localJsonOf(file: LoadedFile): unknown {
+  return file.localOnly ? withLocalOnly(file.json, file.localOnly) : file.json;
 }
 
 export function makeGate(
@@ -200,18 +212,55 @@ const isFourX = (name: string) =>
  * `cdn-api/src/types/feature-flags.ts` and `player/.../cdn/cdn.service.ts:933`,
  * Appendix A1 and A2 of the Ask Dapty brief); the 4.x player fetches them
  * per tenant (apty-assist `feature-flag.effects.ts`, A4). Files read from
- * the content CDN are always 5.x: only the 5.x Client is found that way.
+ * the content CDN are always 5.x: only the 5.x Client is found that way,
+ * unless they were replayed for a context pinned with its version.
  */
 export function playerVersionOf(
   evidence: ClientEvidence,
 ): "5.x" | "4.x" | "unknown" {
-  if (evidence.fromCdn) return "5.x";
+  if (evidence.fromCdn) return evidence.replayVersion ?? "5.x";
   const five = evidence.observedNames.some(isFiveX);
   const four = evidence.observedNames.some(isFourX);
-  if (five === four) return "unknown";
+  if (five === four) return evidence.pageVersion ?? "unknown";
   return five ? "5.x" : "4.x";
 }
 
 export function looks4x(evidence: ClientEvidence): boolean {
   return playerVersionOf(evidence) === "4.x";
+}
+
+/**
+ * Connection failures of the Agent's own read of Apty's files (SE flow
+ * WP3), as opposed to the Apty Client's: with the Client record off, the
+ * Agent never contacts the Client, so a failure names the page or the host.
+ */
+export const OWN_READ_FAILURES: ReadonlySet<string> = new Set([
+  "no_apty_on_page",
+  "content_host_not_allowed",
+  "apty_files_unread",
+]);
+
+/**
+ * The data gate's reason and text for a failed connection, and the next
+ * check: the Agent's own read failing never asks to fix the Client.
+ */
+export function connectionProblem(connection: {
+  failure: string;
+  message: string;
+}): {
+  reason: "clientUnreachable" | "aptyDataUnread";
+  detail: string;
+  next: NextCheck;
+} {
+  return OWN_READ_FAILURES.has(connection.failure)
+    ? {
+        reason: "aptyDataUnread",
+        detail: `Could not read Apty's data: ${connection.message}`,
+        next: "fixOwnRead",
+      }
+    : {
+        reason: "clientUnreachable",
+        detail: `Could not reach the Apty Client: ${connection.message}`,
+        next: "fixConnection",
+      };
 }

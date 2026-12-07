@@ -146,6 +146,23 @@ describe("answerLookup (KB-RAG K27, E4)", () => {
     );
   });
 
+  it("names the given environment when all three IDs were given, as app-urls.json is not read (WP15)", () => {
+    const { "app-urls.json": _skipped, ...files } = FIVE_X.files;
+    expect(
+      answerLookup(
+        { kind: "environment" },
+        {
+          ...FIVE_X,
+          files,
+          idsGiven: { applicationId: "a1", environmentId: "e1" },
+        },
+      ),
+    ).toMatchObject({
+      status: "answered",
+      message: { key: "environmentGiven", values: { env: "e1" } },
+    });
+  });
+
   it("says the file could not be read rather than answer without it", () => {
     const missing = answerLookup(
       { kind: "show", item: "Beta Intake" },

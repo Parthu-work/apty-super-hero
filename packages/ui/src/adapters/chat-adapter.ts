@@ -1,5 +1,5 @@
-import type { AgentError, AgentEvent } from "@apty/agent-core";
-import { generateId } from "@apty/agent-core";
+import type { AgentError, AgentEvent, ChecklistRow } from "@apty/agent-core";
+import { generateId, withRow } from "@apty/agent-core";
 import { chatErrorInfo } from "../lib/chat-error";
 import { ScreenshotStorage } from "../lib/screenshot-storage";
 import {
@@ -35,6 +35,8 @@ export class ChatAdapter {
   };
 
   private pendingToolCalls = new Map<string, string[]>();
+  /** The last completed call per tool, for a `tool_call_update` that arrives after it (C7). */
+  private completedToolCalls = new Map<string, string>();
   private fileObjectUrls = new Map<string, string[]>();
   private toolsAddedSinceLastText = false;
 
@@ -173,9 +175,17 @@ export class ChatAdapter {
         this.updateStatus("executing_tools");
         break;
 
+      case "tool_call_progress":
+        this.updateToolProgress(event.toolName, event.progress);
+        break;
+
       case "tool_call_complete":
         this.updateToolComplete(event.toolName, event.result);
         this.updateStatus("streaming");
+        break;
+
+      case "tool_call_update":
+        this.updateToolOutput(event.toolName, event.patch);
         break;
 
       case "tool_call_error":
@@ -437,11 +447,38 @@ export class ChatAdapter {
     return undefined;
   }
 
+  /** A streamed checklist row for the running call: added, or replacing the row with its id. */
+  private updateToolProgress(toolName: string, row: ChecklistRow): void {
+    const callId = this.pendingToolCalls.get(toolName)?.[0];
+    if (!callId) return;
+    this.updateToolPart(callId, (toolPart) => ({
+      ...toolPart,
+      progress: withRow(toolPart.progress ?? [], row),
+    }));
+  }
+
+  /** SE flow WP10 (C7): fields that settled after the result, merged into its shown output. */
+  private updateToolOutput(
+    toolName: string,
+    patch: Record<string, unknown>,
+  ): void {
+    const callId = this.completedToolCalls.get(toolName);
+    if (!callId) return;
+    this.updateToolPart(callId, (toolPart) =>
+      toolPart.state === "completed" &&
+      typeof toolPart.output === "object" &&
+      toolPart.output !== null
+        ? { ...toolPart, output: { ...toolPart.output, ...patch } }
+        : toolPart,
+    );
+  }
+
   private updateToolComplete(toolName: string, result: unknown): void {
     const callId = this.dequeueToolCall(toolName);
     if (!callId) {
       return;
     }
+    this.completedToolCalls.set(toolName, callId);
 
     // Check if result indicates a business-level failure (success: false pattern)
     const failureInfo = this.extractBusinessFailure(result);

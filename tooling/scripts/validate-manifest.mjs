@@ -188,6 +188,32 @@ if (!existsSync(PERMISSIONS_DOC_PATH)) {
   }
 }
 
+// Tenant and page regular expressions run only in the regex worker, which
+// the build emits at the path the runner starts it from.
+{
+  const constantIn = (file, name) =>
+    readFileSync(join(ROOT, file), "utf8").match(
+      new RegExp(`const ${name} = "([^"]+)"`),
+    )?.[1];
+  const started = constantIn(
+    "packages/browser-runtime/src/apty/regex/runner.ts",
+    "REGEX_WORKER_FILE",
+  );
+  const emitted = constantIn(
+    "apps/browser-extension/vite.config.ts",
+    "REGEX_WORKER_FILE",
+  );
+  if (!started || started !== emitted) {
+    errors.push(
+      `the regex worker path differs between regex/runner.ts (${started}) and vite.config.ts (${emitted})`,
+    );
+  }
+  const built = join(EXT_DIR, "dist", started ?? "");
+  if (existsSync(join(EXT_DIR, "dist/manifest.json")) && !existsSync(built)) {
+    errors.push(`the build has no regex worker at dist/${started}`);
+  }
+}
+
 if (errors.length > 0) {
   console.error(
     `\n✗ manifest.json validation failed (${errors.length} issue(s)):\n`,

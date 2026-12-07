@@ -1,4 +1,3 @@
-import type { KbPackUsability } from "@apty/agent-core";
 import { describe, expect, it, vi } from "vitest";
 import { type PreflightDeps, preflightJson, runPreflight } from "./preflight";
 
@@ -42,39 +41,17 @@ function deps(overrides: Partial<PreflightDeps> = {}): PreflightDeps {
     bridgeAllowedOn: () => true,
     clipboardPermission: async () => "granted",
     contentScriptStorage: async () => "blocked",
-    knowledgeBase: async () => [PACK_INFO],
     orgPolicy: async () => ({
       kind: "active",
-      policy: { kbToModel: "approved", allowedProviders: ["openai"] },
-    }),
-    kbEgress: async () => ({
-      decision: { allowed: true, reason: "approved" },
-      destination: {
-        provider: "openai",
-        origin: "https://api.openai.com",
-        model: "model-x",
+      // The Client checks below need the record allowed (SE flow WP3).
+      policy: {
+        allowedProviders: ["openai"],
+        aptyClientRecord: "optional",
       },
     }),
-    now: () => new Date("2026-03-10T00:00:00.000Z"),
     ...overrides,
   };
 }
-
-const PACK_INFO = {
-  aptyVersion: "5.x" as const,
-  site: "fixture.atlassian.net",
-  space: "FX",
-  label: "rag-card",
-  cardCount: 12,
-  stubCount: 0,
-  chunkCount: 48,
-  builtAt: "2026-03-01T00:00:00.000Z",
-  importedAt: "2026-03-02T00:00:00.000Z",
-  mode: "bm25" as const,
-  calibrated: true,
-  sha256: "a".repeat(64),
-  classifierRevision: 2,
-};
 
 async function check(id: string, overrides: Partial<PreflightDeps> = {}) {
   const checks = await runPreflight(deps(overrides));
@@ -90,9 +67,6 @@ describe("runPreflight: the organization policy rows (KB-RAG K22)", () => {
         kind: "invalid" as const,
         reason: '"typo" is not a policy key',
       }),
-      kbEgress: async () => ({
-        decision: { allowed: false, reason: "invalid-policy" as const },
-      }),
     };
     const org = await check("org-policy", policy);
     expect(org.status).toBe("fail");
@@ -102,26 +76,19 @@ describe("runPreflight: the organization policy rows (KB-RAG K22)", () => {
     const destination = await check("ai-destination", policy);
     expect(destination.status).toBe("fail");
     expect(destination.detail).toMatch(/cannot be used/);
-    expect((await check("kb-to-ai", policy)).detail).toMatch(/^Withheld/);
   });
 
   it("says when there is no policy, and that the destination is not restricted", async () => {
     const none = {
       orgPolicy: async () => ({ kind: "none" as const }),
-      kbEgress: async () => ({
-        decision: { allowed: false, reason: "policy-off" as const },
-      }),
     };
     expect((await check("org-policy", none)).status).toBe("info");
     expect((await check("ai-destination", none)).detail).toBe(
       "openai, https://api.openai.com, model-x: no policy restricts it.",
     );
-    expect((await check("kb-to-ai", none)).detail).toBe(
-      "Withheld: card text is shown in the panel only; the model gets the card ids.",
-    );
   });
 
-  it("names a destination off the allow-lists, and where KB text may go", async () => {
+  it("names a destination off the allow-lists", async () => {
     const refused = await check("ai-destination", {
       orgPolicy: async () => ({
         kind: "active" as const,
@@ -132,18 +99,32 @@ describe("runPreflight: the organization policy rows (KB-RAG K22)", () => {
     expect(refused.detail).toBe(
       "openai, https://api.openai.com, model-x: This AI provider is not allowed by your organization. Allowed: azure.",
     );
-    expect((await check("kb-to-ai")).detail).toBe(
-      "Allowed to openai, https://api.openai.com, model-x by your organization's policy, and recorded in Data handling.",
+  });
+
+  it("has no Ask Dapty text to AI row: that text never goes to a model (owner C11-1)", async () => {
+    const checks = await runPreflight(deps());
+    expect(checks.map((c) => c.id)).not.toContain("kb-to-ai");
+  });
+});
+
+describe("runPreflight: the Apty Client with its record off (SE flow WP3)", () => {
+  it("says the Client is not used, and asks it nothing", async () => {
+    const clientId = vi.fn(async () => "a".repeat(32));
+    const clientStatus = vi.fn();
+    const checks = await runPreflight(
+      deps({
+        orgPolicy: async () => ({ kind: "active", policy: {} }),
+        clientId,
+        clientStatus,
+      }),
     );
-    expect(
-      (
-        await check("kb-to-ai", {
-          kbEgress: async () => ({
-            decision: { allowed: true, reason: "demo" as const },
-          }),
-        })
-      ).detail,
-    ).toMatch(/^Demo packs only/);
+
+    expect(checks.find((c) => c.id === "apty-client")).toMatchObject({
+      status: "info",
+      detail: "Not used: the Agent reads Apty's published files itself.",
+    });
+    expect(clientId).not.toHaveBeenCalled();
+    expect(clientStatus).not.toHaveBeenCalled();
   });
 });
 
@@ -153,7 +134,6 @@ describe("runPreflight", () => {
     expect(checks.map((c) => [c.id, c.status])).toEqual([
       ["org-policy", "pass"],
       ["ai-destination", "pass"],
-      ["kb-to-ai", "pass"],
       ["ai-provider", "pass"],
       ["apty-client", "pass"],
       ["agent-id", "pass"],
@@ -162,12 +142,11 @@ describe("runPreflight", () => {
       ["clipboard", "pass"],
       ["storage-access", "pass"],
       ["data-handling", "pass"],
-      ["knowledge-base", "pass"],
     ]);
-    expect(checks[3]?.detail).toBe(
+    expect(checks[2]?.detail).toBe(
       "model-x answered in 120 ms and calls tools.",
     );
-    expect(checks[5]?.fix).toBe(AGENT_ID);
+    expect(checks[4]?.fix).toBe(AGENT_ID);
   });
 
   it("fails without an API key, before calling the provider", async () => {
@@ -334,88 +313,19 @@ describe("runPreflight", () => {
   });
 });
 
-describe("the knowledge base check", () => {
-  it("names the loaded pack, with its version, card count, space and build date", async () => {
-    expect(await check("knowledge-base")).toMatchObject({
-      status: "pass",
-      label: "Knowledge base (5.x)",
-      detail: "Loaded: 12 cards from space FX, built 2026-03-01.",
-      section: "knowledge-base",
-    });
-  });
-
-  it("gives each loaded version its own row", async () => {
+describe("no KB pack rows (owner U-3)", () => {
+  it("has no knowledge base or KB delivery row, whatever the policy", async () => {
     const checks = await runPreflight(
       deps({
-        knowledgeBase: async () => [
-          { ...PACK_INFO, aptyVersion: "4.x", space: "A4PKH", stubCount: 3 },
-          PACK_INFO,
-        ],
+        orgPolicy: async () => ({
+          kind: "active",
+          policy: { aptyClientRecord: "optional" },
+        }),
       }),
     );
-    expect(
-      checks
-        .filter((c) => c.id === "knowledge-base")
-        .map((c) => [c.label, c.status, c.detail]),
-    ).toEqual([
-      [
-        "Knowledge base (4.x)",
-        "pass",
-        "Loaded: 12 cards from space A4PKH, built 2026-03-01.",
-      ],
-      [
-        "Knowledge base (5.x)",
-        "pass",
-        "Loaded: 12 cards from space FX, built 2026-03-01.",
-      ],
-    ]);
-  });
-
-  it("reports no pack as information, not a fault, with where to import one", async () => {
-    for (const knowledgeBase of [
-      async () => [],
-      async () => {
-        throw new Error("IndexedDB blocked");
-      },
-    ]) {
-      const result = await check("knowledge-base", { knowledgeBase });
-      expect(result.status).toBe("info");
-      expect(result.detail).toMatch(/^Not loaded\./);
-      expect(result.fix).toMatch(/Settings → General → Knowledge base/);
-    }
-  });
-
-  it("says a pack built before the latest card rules needs a rebuild, and still uses it (KB-RAG K29, P3)", async () => {
-    const { classifierRevision: _current, ...old } = PACK_INFO;
-    for (const info of [old, { ...PACK_INFO, classifierRevision: 1 }]) {
-      const result = await check("knowledge-base", {
-        knowledgeBase: async () => [info],
-      });
-      expect(result).toMatchObject({
-        status: "warn",
-        detail:
-          "Loaded: 12 cards from space FX, built 2026-03-01. Built before the latest card rules: rebuild this pack for the best answers.",
-      });
-      expect(result.fix).toMatch(/rebuild/);
-    }
-  });
-
-  it("warns when the pack is older than 30 days", async () => {
-    const result = await check("knowledge-base", {
-      now: () => new Date("2026-04-01T00:00:00.000Z"),
-    });
-    expect(result).toMatchObject({
-      status: "warn",
-      detail: "Loaded: 12 cards from space FX, built 2026-03-01, 31 days ago.",
-    });
-    expect(result.fix).toMatch(/newer pack/);
-    expect(
-      (
-        await check("knowledge-base", {
-          now: () => new Date("2026-03-31T00:00:00.000Z"),
-        })
-      ).status,
-    ).toBe("pass");
+    const ids = checks.map((c) => c.id as string);
+    expect(ids).not.toContain("knowledge-base");
+    expect(ids).not.toContain("kb-delivery");
   });
 });
 
@@ -490,229 +400,6 @@ describe("preflightJson", () => {
     expect(json.generatedAt).toBe("1970-01-01T00:00:00.000Z");
     expect(JSON.stringify(json)).not.toContain("example.com");
     expect(json.checks[0]).toMatchObject({ id: "org-policy", status: "pass" });
-    expect(json.checks[3]).toMatchObject({ id: "ai-provider", status: "pass" });
-  });
-});
-
-describe("the Knowledge base row with signed packs (KB-RAG K23 P5)", () => {
-  const trusted = {
-    status: "trusted" as const,
-    keyId: "0123456789abcdef",
-    name: "Apty KB owner",
-    demo: false,
-  };
-
-  it("fails for a pack that is not used, with the reason", async () => {
-    const result = await check("knowledge-base", {
-      knowledgeBase: async () => [
-        {
-          ...PACK_INFO,
-          expiresAt: "2026-03-05T00:00:00.000Z",
-          usability: {
-            trust: trusted,
-            validity: { state: "expired", date: "2026-03-05T00:00:00.000Z" },
-            usable: false,
-            reason: "expired",
-          },
-        },
-      ],
-    });
-    expect(result).toMatchObject({
-      status: "fail",
-      detail: "Not used: the 5.x pack expired on 2026-03-05.",
-    });
-    expect(result.fix).toMatch(/new, signed pack/);
-  });
-
-  it("warns when a pack expires within 7 days, and drops the 30-day warning for a pack with an expiry date", async () => {
-    const expiring = await check("knowledge-base", {
-      knowledgeBase: async () => [
-        {
-          ...PACK_INFO,
-          expiresAt: "2026-04-05T00:00:00.000Z",
-          usability: {
-            trust: trusted,
-            validity: {
-              state: "expiring",
-              date: "2026-04-05T00:00:00.000Z",
-              daysLeft: 4,
-            },
-            usable: true,
-          },
-        },
-      ],
-      now: () => new Date("2026-04-01T00:00:00.000Z"),
-    });
-    expect(expiring).toMatchObject({
-      status: "warn",
-      detail:
-        "Loaded: 12 cards from space FX, built 2026-03-01; it expires in 4 days.",
-    });
-    const current = await check("knowledge-base", {
-      knowledgeBase: async () => [
-        {
-          ...PACK_INFO,
-          expiresAt: "2026-06-01T00:00:00.000Z",
-          usability: {
-            trust: trusted,
-            validity: { state: "current", date: "2026-06-01T00:00:00.000Z" },
-            usable: true,
-          },
-        },
-      ],
-      now: () => new Date("2026-04-15T00:00:00.000Z"),
-    });
-    expect(current.status).toBe("pass");
-  });
-});
-
-describe("KB packs up to date (KB-RAG K26 D4)", () => {
-  const NOW = new Date("2026-03-10T00:00:00.000Z");
-  const sourced =
-    (extra = {}) =>
-    async () =>
-      ({
-        kind: "active",
-        policy: {
-          kbPackSources: { "5.x": "https://packs.example.com/5x.json" },
-          ...extra,
-        },
-      }) as const;
-  const usable: KbPackUsability = {
-    usable: true,
-    trust: {
-      status: "trusted",
-      keyId: "0123456789abcdef",
-      name: "CI",
-      demo: false,
-    },
-    validity: { state: "current", date: null, daysLeft: 50 },
-  };
-  const record = (outcome: string, at = "2026-03-09T20:00:00.000Z") => ({
-    "5.x": {
-      version: "5.x" as const,
-      host: "packs.example.com",
-      lastCheckAt: at,
-      lastSuccessAt: "2026-03-09T20:00:00.000Z",
-      outcome: outcome as never,
-      failures: 0,
-    },
-  });
-
-  it("is absent with no delivered version", async () => {
-    const checks = await runPreflight(
-      deps({ kbSyncRecords: async () => ({}) }),
-    );
-    expect(checks.find((c) => c.id === "kb-delivery")).toBeUndefined();
-  });
-
-  it("passes when the delivered pack is current and was checked recently", async () => {
-    const result = await check("kb-delivery", {
-      orgPolicy: sourced(),
-      knowledgeBase: async () => [{ ...PACK_INFO, usability: usable }],
-      kbSyncRecords: async () => record("not_modified"),
-      now: () => NOW,
-    });
-    expect(result).toMatchObject({
-      label: "KB packs up to date",
-      status: "pass",
-      detail: "5.x: current, checked 2026-03-09 20:00 (UTC).",
-    });
-    expect(result.fix).toBeUndefined();
-  });
-
-  it("warns when the last check failed while the stored pack works, naming why", async () => {
-    const result = await check("kb-delivery", {
-      orgPolicy: sourced(),
-      knowledgeBase: async () => [{ ...PACK_INFO, usability: usable }],
-      kbSyncRecords: async () => record("http_403"),
-      now: () => NOW,
-    });
-    expect(result.status).toBe("warn");
-    expect(result.detail).toBe(
-      "5.x: the last check failed (HTTP 403: sign in to the pack host); the stored pack still works.",
-    );
-    expect(result.fix).toMatch(/Check now/);
-  });
-
-  it("warns when the pack is expiring, or no check succeeded in twice the interval", async () => {
-    expect(
-      (
-        await check("kb-delivery", {
-          orgPolicy: sourced(),
-          knowledgeBase: async () => [
-            {
-              ...PACK_INFO,
-              usability: {
-                ...usable,
-                validity: { state: "expiring", date: null, daysLeft: 4 },
-              },
-            },
-          ],
-          kbSyncRecords: async () => record("not_modified"),
-          now: () => NOW,
-        })
-      ).detail,
-    ).toBe("5.x: the pack expires in 4 days.");
-    const stale = await check("kb-delivery", {
-      orgPolicy: sourced({ kbPackCheckHours: 1 }),
-      knowledgeBase: async () => [{ ...PACK_INFO, usability: usable }],
-      kbSyncRecords: async () => record("unchanged"),
-      now: () => NOW,
-    });
-    expect(stale).toMatchObject({
-      status: "warn",
-      detail: "5.x: no successful check since 2026-03-09 20:00 (UTC).",
-    });
-  });
-
-  it("fails when a delivered version has no usable pack, with the pack's and the check's reasons", async () => {
-    expect(
-      (
-        await check("kb-delivery", {
-          orgPolicy: sourced(),
-          knowledgeBase: async () => [],
-          kbSyncRecords: async () => record("timeout"),
-          now: () => NOW,
-        })
-      ).detail,
-    ).toBe(
-      "5.x: no usable pack (The pack host did not answer within 60 seconds).",
-    );
-    const expired = await check("kb-delivery", {
-      orgPolicy: sourced(),
-      knowledgeBase: async () => [
-        {
-          ...PACK_INFO,
-          usability: {
-            ...usable,
-            usable: false,
-            reason: "expired",
-            validity: {
-              state: "expired",
-              date: "2026-03-01T00:00:00.000Z",
-              daysLeft: 0,
-            },
-          },
-        },
-      ],
-      kbSyncRecords: async () => record("http_403"),
-      now: () => NOW,
-    });
-    expect(expired).toMatchObject({
-      status: "fail",
-      detail:
-        "5.x: no usable pack (Expired on 2026-03-01; HTTP 403: sign in to the pack host).",
-    });
-    expect(
-      (
-        await check("kb-delivery", {
-          orgPolicy: sourced(),
-          knowledgeBase: async () => [],
-          kbSyncRecords: async () => ({}),
-          now: () => NOW,
-        })
-      ).detail,
-    ).toBe("5.x: no usable pack (nothing delivered yet).");
+    expect(json.checks[2]).toMatchObject({ id: "ai-provider", status: "pass" });
   });
 });

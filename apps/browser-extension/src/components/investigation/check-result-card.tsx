@@ -7,7 +7,11 @@
  * names and file facts only; no raw conditions or URLs.
  */
 
-import type { KbAptyVersion } from "@apty/agent-core";
+import {
+  type KbAptyVersion,
+  kbCardUrl,
+  type VersionNote,
+} from "@apty/agent-core";
 import type {
   Cause,
   DiagnosisResult,
@@ -16,8 +20,13 @@ import type {
   RuleId,
   VerdictStatus,
 } from "@apty/browser-runtime";
+import { ASK_DAPTY_RETRY_PACK } from "@apty/browser-runtime/apty/ask-dapty/case";
+import {
+  caseSupportText,
+  checklistSupportText,
+  supportClean,
+} from "@apty/browser-runtime/apty/case-run/support-copy";
 import { recordDaptyChat } from "@apty/browser-runtime/apty/dapty-page-capture";
-import { cardLayerOf } from "@apty/browser-runtime/apty/diagnosis/card-layers";
 import type {
   DaptyRow,
   DaptySummary,
@@ -26,6 +35,7 @@ import {
   kbVersionForHost,
   kbVersionFromEvidence,
 } from "@apty/browser-runtime/kb/kb-version";
+import { IssueMark, type MarkIssue } from "@apty/ui/components/case-run";
 import {
   ChatContext,
   DefaultToolDisplay,
@@ -48,13 +58,13 @@ import {
 import { useContext, useState } from "react";
 import { caseRecorder } from "../../services/cases";
 import { SupportBundleButton } from "../cases/support-bundle-button";
+import { AnswerFooter, CopyAnswerMenu } from "./answer-footer";
+import { CaseRunSection } from "./case-run-section";
+import { ClientVersionAccess } from "./client-version-access";
 import { DaptyEvidenceExport } from "./dapty-evidence-export";
 import { GetEvidence } from "./get-evidence";
-import { KbAnswerFooter } from "./kb-answer-footer";
-import { KbCardExcerpt, useKbCardUrl } from "./kb-card-excerpt";
-import { useKbVersionsTick } from "./kb-version-chip";
-import { useActiveSiteHost } from "./kb-version-control";
-import { NoCauseCardLayers } from "./no-cause-card-layers";
+import { useActiveSiteHost, useKbVersionsTick } from "./kb-version-control";
+import { useMarkIssue } from "./use-mark-issue";
 
 const PACKS = new Set([
   "content-not-visible",
@@ -120,6 +130,12 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
   "W4X-04": {
     summary: "checkPack.rule.W4X-04.summary",
     fix: "checkPack.rule.W4X-04.fix",
+    variants: {
+      pulse: {
+        summary: "checkPack.rule.W4X-04-pulse.summary",
+        fix: "checkPack.rule.W4X-04-pulse.fix",
+      },
+    },
   },
   "W4X-05": {
     summary: "checkPack.rule.W4X-05-nobody.summary",
@@ -173,6 +189,132 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
     summary: "checkPack.rule.CNV-05.summary",
     fix: "checkPack.rule.CNV-05.fix",
   },
+  "CNV-09": {
+    summary: "checkPack.rule.CNV-09.summary",
+    fix: "checkPack.rule.CNV-09.fix",
+  },
+  "CNV-12": {
+    summary: "checkPack.rule.CNV-12.summary",
+    fix: "checkPack.rule.CNV-12.fix",
+  },
+  "WNV-06": {
+    summary: "checkPack.rule.WNV-06.summary",
+    fix: "checkPack.rule.WNV-06.fix",
+  },
+  "SCH-01": {
+    summary: "checkPack.rule.SCH-01.summary",
+    fix: "checkPack.rule.SCH-01.fix",
+  },
+  "SCH-02": {
+    summary: "checkPack.rule.SCH-02.summary",
+    fix: "checkPack.rule.SCH-02.fix",
+  },
+  "SCH-03": {
+    summary: "checkPack.rule.SCH-03.summary",
+    fix: "checkPack.rule.SCH-03.fix",
+  },
+  "SCH-04": {
+    summary: "checkPack.rule.SCH-04.summary",
+    fix: "checkPack.rule.SCH-04.fix",
+  },
+  "ST5-01": {
+    summary: "checkPack.rule.ST5-01.summary",
+    fix: "checkPack.rule.ST5-01.fix",
+  },
+  "ST5-02": {
+    summary: "checkPack.rule.ST5-02.summary",
+    fix: "checkPack.rule.ST5-02.fix",
+  },
+  "LC5-01": {
+    summary: "checkPack.rule.LC5-01.summary",
+    fix: "checkPack.rule.LC5-01.fix",
+    variants: {
+      rulesFalse: {
+        summary: "checkPack.rule.LC5-01-rulesFalse.summary",
+        fix: "checkPack.rule.LC5-01-rulesFalse.fix",
+      },
+    },
+  },
+  "LC5-02": {
+    summary: "checkPack.rule.LC5-02.summary",
+    fix: "checkPack.rule.LC5-02.fix",
+    variants: {
+      notWorkflow: {
+        summary: "checkPack.rule.LC5-02-notWorkflow.summary",
+        fix: "checkPack.rule.LC5-02-notWorkflow.fix",
+      },
+    },
+  },
+  "AT5-02": {
+    summary: "checkPack.rule.AT5-02.summary",
+    fix: "checkPack.rule.AT5-02.fix",
+  },
+  "AT5-03": {
+    summary: "checkPack.rule.AT5-03.summary",
+    fix: "checkPack.rule.AT5-03.fix",
+  },
+  "ST5-09": {
+    summary: "checkPack.rule.ST5-09.summary",
+    fix: "checkPack.rule.ST5-09.fix",
+  },
+  "ST5-10": {
+    summary: "checkPack.rule.ST5-10.summary",
+    fix: "checkPack.rule.ST5-10.fix",
+  },
+  "LI5-01": {
+    summary: "checkPack.rule.LI5-01.summary",
+    fix: "checkPack.rule.LI5-01.fix",
+  },
+  "LD5-01": {
+    summary: "checkPack.rule.LD5-01.summary",
+    fix: "checkPack.rule.LD5-01.fix",
+  },
+  "LD5-03": {
+    summary: "checkPack.rule.LD5-03.summary",
+    fix: "checkPack.rule.LD5-03.fix",
+    variants: {
+      missing: {
+        summary: "checkPack.rule.LD5-03-missing.summary",
+        fix: "checkPack.rule.LD5-03-missing.fix",
+      },
+      strings: {
+        summary: "checkPack.rule.LD5-03-strings.summary",
+        fix: "checkPack.rule.LD5-03-strings.fix",
+      },
+    },
+  },
+  "LD5-C-8": {
+    summary: "checkPack.rule.LD5-C-8.summary",
+    fix: "checkPack.rule.LD5-C-8.fix",
+    variants: {
+      two: {
+        summary: "checkPack.rule.LD5-C-8-two.summary",
+        fix: "checkPack.rule.LD5-C-8-two.fix",
+      },
+    },
+  },
+  "LD5-C-9": {
+    summary: "checkPack.rule.LD5-C-9.summary",
+    fix: "checkPack.rule.LD5-C-9.fix",
+  },
+  "LD5-C-1": {
+    summary: "checkPack.rule.LD5-C-1.summary",
+    fix: "checkPack.rule.LD5-C-1.fix",
+  },
+  "LD5-02": {
+    summary: "checkPack.rule.LD5-02.summary",
+    fix: "checkPack.rule.LD5-02.fix",
+  },
+  "AT5-01": {
+    summary: "checkPack.rule.AT5-01.summary",
+    fix: "checkPack.rule.AT5-01.fix",
+    variants: {
+      unused: {
+        summary: "checkPack.rule.AT5-01-unused.summary",
+        fix: "checkPack.rule.AT5-01-unused.fix",
+      },
+    },
+  },
   "CNV-07": {
     summary: "checkPack.rule.CNV-07.summary",
     fix: "checkPack.rule.CNV-07.fix",
@@ -204,6 +346,26 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
       noneChosen: {
         summary: "checkPack.rule.WNV-07-noneChosen.summary",
         fix: "checkPack.rule.WNV-07-noneChosen.fix",
+      },
+      displayNone: {
+        summary: "checkPack.rule.WNV-07-displayNone.summary",
+        fix: "checkPack.rule.WNV-07-displayNone.fix",
+      },
+      envDisplayNone: {
+        summary: "checkPack.rule.WNV-07-envDisplayNone.summary",
+        fix: "checkPack.rule.WNV-07-envDisplayNone.fix",
+      },
+      envNoneChosen: {
+        summary: "checkPack.rule.WNV-07-envNoneChosen.summary",
+        fix: "checkPack.rule.WNV-07-envNoneChosen.fix",
+      },
+      envNoActiveSegment: {
+        summary: "checkPack.rule.WNV-07-envNoActiveSegment.summary",
+        fix: "checkPack.rule.WNV-07-envNoActiveSegment.fix",
+      },
+      envNoSetting: {
+        summary: "checkPack.rule.WNV-07-envNoSetting.summary",
+        fix: "checkPack.rule.WNV-07-envNoSetting.fix",
       },
     },
   },
@@ -351,7 +513,7 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
 
 type Translate = ReturnType<typeof useTranslation>["t"];
 
-/** `t` that names a language by its code in the reader's language ("法语", not "French"). */
+/** `t` that names a language by its code, in the reader's language. */
 function useCheckText(): Translate {
   const { t, language } = useTranslation();
   return (key, rawParams) => {
@@ -386,6 +548,7 @@ const PART_KEY: Record<string, TranslationKey> = {
   own: "checkPack.part.own",
   disabled: "checkPack.part.disabled",
   step: "checkPack.part.step",
+  start: "checkPack.part.start",
 };
 
 /** Which reader a log line came from, by the logs check's `source` param. */
@@ -406,6 +569,9 @@ const FAILURE_KEY: Record<string, TranslationKey> = {
   no_page: "checkPack.failure.no_page",
   audit_error: "checkPack.failure.audit_error",
   no_frame_answered: "checkPack.failure.no_frame_answered",
+  no_apty_on_page: "checkPack.failure.no_apty_on_page",
+  content_host_not_allowed: "checkPack.failure.content_host_not_allowed",
+  apty_files_unread: "checkPack.failure.apty_files_unread",
 };
 
 /**
@@ -426,19 +592,22 @@ function withWhere(t: Translate, params: GateResult["params"]) {
 }
 
 /** The selector check's evidence lines start with where the element sits, in English (`element-not-found.ts` `where`). */
-const EVIDENCE_WHERE = /^(Its element|Disabled element (\d+)|Step (\d+)):/;
+const EVIDENCE_WHERE =
+  /^(Its element|Disabled element (\d+)|Step (\d+)|The start step \(step (\d+)\)):/;
 
 function evidenceLine(t: Translate, line: string): string {
   const match = EVIDENCE_WHERE.exec(line);
   if (!match) return line;
-  const [, label, disabled, step] = match;
+  const [, label, disabled, step, start] = match;
   const key = disabled
     ? PART_KEY.disabled
     : step
       ? PART_KEY.step
-      : PART_KEY.own;
+      : start
+        ? PART_KEY.start
+        : PART_KEY.own;
   if (!key || !label) return line;
-  return `${t(key, { n: Number(disabled ?? step ?? 1) })}:${line.slice(label.length + 1)}`;
+  return `${t(key, { n: Number(disabled ?? step ?? start ?? 1) })}:${line.slice(label.length + 1)}`;
 }
 
 function gateText(t: Translate, gate: GateResult): string {
@@ -505,10 +674,15 @@ function VerdictFooter({
   const t = useCheckText();
   const host = useActiveSiteHost();
   useKbVersionsTick();
-  const url = useKbCardUrl(result.cardPageId ?? "", result.aptyVersion);
+  const url = kbCardUrl(result.cardPageId ?? "", {
+    aptyVersion: result.aptyVersion,
+  });
   const turnVersion = useTurn()?.decision?.version;
+  // A case knows its version even when its pack (logs, page) sets none.
+  const caseVersion = result.caseRun?.version;
   const version =
     result.aptyVersion ??
+    (caseVersion && caseVersion !== "unknown" ? caseVersion : undefined) ??
     (turnVersion && turnVersion !== "unknown"
       ? turnVersion
       : kbVersionForHost(host));
@@ -520,8 +694,7 @@ function VerdictFooter({
       )
     : t("checkPack.provenanceDapty");
   return (
-    <KbAnswerFooter
-      question={copyBody}
+    <AnswerFooter
       copyBody={copyBody}
       whyRoute="check"
       source={[
@@ -534,7 +707,11 @@ function VerdictFooter({
           ? [`${t("checkPack.card")} ${result.cardPageId}`]
           : []),
         ...(kbVersionFromEvidence(host)
-          ? [t("kbVersion.fromCheck", { version: kbVersionForHost(host) })]
+          ? [
+              t("answerFooter.versionFromCheck", {
+                version: kbVersionForHost(host),
+              }),
+            ]
           : []),
       ]}
       {...(result.cardPageId ? { openUrl: url } : {})}
@@ -559,7 +736,7 @@ function KbCardLink({
   const { t } = useTranslation();
   return (
     <a
-      href={useKbCardUrl(pageId, aptyVersion)}
+      href={kbCardUrl(pageId, { aptyVersion })}
       target="_blank"
       rel="noopener noreferrer"
       className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -574,10 +751,13 @@ function CauseItem({
   cause,
   kind,
   aptyVersion,
+  onMark,
 }: {
   cause: Cause;
   kind: string;
   aptyVersion?: KbAptyVersion;
+  /** WP13: only a found cause takes "Was this right?". */
+  onMark?: MarkIssue;
 }) {
   const t = useCheckText();
   const text = causeText(t, cause, kind);
@@ -611,12 +791,7 @@ function CauseItem({
           <KbCardLink pageId={cause.cardPageId} aptyVersion={aptyVersion} />
         )}
       </p>
-      {cause.cardPageId && (
-        <KbCardExcerpt
-          pageId={cause.cardPageId}
-          layer={cardLayerOf(cause.ruleId)}
-        />
-      )}
+      {onMark && <IssueMark ruleId={cause.ruleId} onMark={onMark} />}
     </li>
   );
 }
@@ -627,7 +802,7 @@ function GateRow({ gate }: { gate: GateResult }) {
   return (
     <li className="flex items-start gap-2 py-1">
       <Icon aria-hidden="true" className={cn("mt-0.5 size-4", className)} />
-      <span className="min-w-0 text-sm">
+      <span className="min-w-0 break-words text-sm">
         <span className="font-medium text-foreground">
           {t(`checkPack.gate.${gate.id}`)}
         </span>
@@ -636,6 +811,12 @@ function GateRow({ gate }: { gate: GateResult }) {
           ({t(`checkPack.gateStatus.${gate.status}`)})
         </span>
         <span className="text-muted-foreground"> {gateText(t, gate)}</span>
+        {gate.source && (
+          <span className="text-xs text-muted-foreground">
+            {" "}
+            ({t(`checkPack.source.${gate.source}`)})
+          </span>
+        )}
       </span>
     </li>
   );
@@ -702,6 +883,8 @@ function RecordDaptyChat() {
  * none (K27, E8).
  */
 function needsFiles(result: DiagnosisResult): boolean {
+  const next = result.verdict.nextCheck;
+  if (next === "evidence4x" || next === "flagsUnread4x") return true;
   return (
     (result.packId === "widget-not-visible" ||
       result.packId === "content-not-visible") &&
@@ -779,37 +962,262 @@ function DaptySection({
   );
 }
 
+/**
+ * Ask Dapty's guidance (SE flow WP11 item 6): beside the result, never in
+ * the issues list. Plain text: links and images in the reply are not rendered.
+ */
+export function AskDaptyGuidancePanel({
+  askDapty,
+  question,
+}: {
+  askDapty: NonNullable<DiagnosisResult["askDapty"]>;
+  /** The case's question, which Retry asks again (owner A4). */
+  question?: string | undefined;
+}) {
+  const t = useCheckText();
+  const chat = useContext(ChatContext);
+  const { guidance } = askDapty;
+  if (!guidance) {
+    const busy = chat?.status !== "idle" && chat?.status !== "error";
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <p
+          className="text-xs text-muted-foreground"
+          data-testid="ask-dapty-row"
+        >
+          {askDapty.label}
+        </p>
+        {askDapty.retry && chat && question && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            aria-label={t("checkPack.askDaptyRetry")}
+            data-testid="ask-dapty-retry"
+            onClick={() => {
+              void chat.sendMessage(question, undefined, undefined, {
+                runCheck: { packId: ASK_DAPTY_RETRY_PACK },
+              });
+            }}
+          >
+            {t("checkPack.askDaptyRetry")}
+          </Button>
+        )}
+      </div>
+    );
+  }
+  return (
+    <section
+      aria-label={t(
+        askDapty.kind === "kb_answer"
+          ? "checkPack.askDaptyGuidanceKb"
+          : "checkPack.askDaptyGuidanceWeb",
+      )}
+      className="space-y-1 rounded-md border border-border px-2.5 py-1.5"
+      data-testid="ask-dapty-guidance"
+    >
+      <h4 className="text-xs font-medium text-muted-foreground">
+        {t(
+          askDapty.kind === "kb_answer"
+            ? "checkPack.askDaptyGuidanceKb"
+            : "checkPack.askDaptyGuidanceWeb",
+        )}
+      </h4>
+      <p className="whitespace-pre-wrap break-words text-sm text-foreground">
+        {guidance.text}
+      </p>
+    </section>
+  );
+}
+
+/** The card's title names the symptom the SE reported, not always "not visible" (A-2). */
+function workflowSymptomTitle(
+  symptoms: readonly string[] | undefined,
+  packId: string,
+):
+  | "checkPack.titleItemPlay"
+  | "checkPack.titleItemStep"
+  | "checkPack.titleItemLaunch"
+  | "checkPack.titleItemAuto"
+  | "checkPack.titleItemValidation"
+  | (typeof PHASE3_TITLE)[number][1]["named"]
+  | undefined {
+  if (!symptoms) return undefined;
+  const has = (s: string) => symptoms.includes(s);
+  if (has("S-LAUNCH") && has("S-AUTO")) return "checkPack.titleItemPlay";
+  if (has("S-STEP")) return "checkPack.titleItemStep";
+  if (has("S-LAUNCH")) return "checkPack.titleItemLaunch";
+  if (has("S-AUTO")) return "checkPack.titleItemAuto";
+  // The element check's own title already names what it looked for.
+  if (has("S-VALIDATION") && packId !== "element-not-found") {
+    return "checkPack.titleItemValidation";
+  }
+  return PHASE3_TITLE.find(([s]) => has(s))?.[1].named;
+}
+
+/** Phase 3 symptoms whose item is not "not visible": a link, Saved, a reminder, the language, an onboarding task. */
+const PHASE3_TITLE: ReadonlyArray<
+  [
+    string,
+    {
+      named:
+        | "checkPack.titleItemLink"
+        | "checkPack.titleItemSave"
+        | "checkPack.titleItemRemind"
+        | "checkPack.titleItemLocale"
+        | "checkPack.titleItemOnboard";
+      unnamed:
+        | "checkPack.titleLink"
+        | "checkPack.titleSave"
+        | "checkPack.titleRemind"
+        | "checkPack.titleLocale"
+        | "checkPack.titleOnboard";
+    },
+  ]
+> = [
+  [
+    "S-LINK",
+    { named: "checkPack.titleItemLink", unnamed: "checkPack.titleLink" },
+  ],
+  [
+    "S-SAVE",
+    { named: "checkPack.titleItemSave", unnamed: "checkPack.titleSave" },
+  ],
+  [
+    "S-REMIND",
+    { named: "checkPack.titleItemRemind", unnamed: "checkPack.titleRemind" },
+  ],
+  [
+    "S-LOCALE",
+    { named: "checkPack.titleItemLocale", unnamed: "checkPack.titleLocale" },
+  ],
+  [
+    "S-ONBOARD",
+    { named: "checkPack.titleItemOnboard", unnamed: "checkPack.titleOnboard" },
+  ],
+];
+
+/** The title of a case that names no item, for a Phase 3 symptom that is not "not visible". */
+function unnamedSymptomTitle(symptoms: readonly string[] | undefined) {
+  return PHASE3_TITLE.find(([s]) => symptoms?.includes(s))?.[1].unnamed;
+}
+
+/**
+ * Owner C15 step 4: the feature asked about is not in this version. No
+ * check ran, so the card holds no verdict, only what the version lacks and
+ * the closest feature, which is NOT VERIFIED as the same.
+ */
+function NotInVersionCard({
+  note,
+  query,
+}: {
+  note: VersionNote;
+  query?: string;
+}) {
+  const t = useCheckText();
+  const values = {
+    version: note.version,
+    feature: t(`versionFeature.${note.feature}`),
+    featureTitle: t(`versionFeatureTitle.${note.feature}`),
+  };
+  const title = t("checkPack.notInVersion.title", values);
+  const sentence = t(
+    note.feature === "widgetAiChat"
+      ? "checkPack.notInVersion.bodyWidgetAiChat"
+      : "checkPack.notInVersion.body",
+    values,
+  );
+  const close = note.closest ?? [];
+  return (
+    <section
+      aria-label={title}
+      className="space-y-2 rounded-lg border border-border p-3"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h3 className="min-w-0 break-words text-sm font-medium text-foreground">
+          {title}
+        </h3>
+        <StatusBadge tone="neutral">
+          {t("checkPack.notInVersion.status", values)}
+        </StatusBadge>
+      </div>
+      <p className="text-sm text-foreground">{sentence}</p>
+      {close.length > 0 && (
+        <div className="space-y-1 text-sm text-muted-foreground">
+          <p>{t("checkPack.notInVersion.closestList", values)}</p>
+          <ol className="list-decimal pl-5">
+            {close.map((feature) => (
+              <li key={feature}>{t(`versionFeature.${feature}`)}</li>
+            ))}
+          </ol>
+        </div>
+      )}
+      {note.suggest === "S-AUTO" && (
+        <p className="text-sm text-muted-foreground">
+          {query
+            ? t("checkPack.notInVersion.suggestAuto", { name: query })
+            : t("checkPack.notInVersion.suggestAutoGeneric")}
+        </p>
+      )}
+      <CopyAnswerMenu
+        copyBody={`${supportClean(title)}\n${supportClean(sentence)}`}
+      />
+    </section>
+  );
+}
+
 export function CheckResultCard(props: ToolDisplaySlotProps) {
   // Outside the chat (a test, a stored card) there is no session and no case.
   const sessionId = useContext(ChatContext)?.sessionId ?? null;
   const t = useCheckText();
   const result = props.tool.output;
+  const markIssue = useMarkIssue(
+    isDiagnosisResult(result) ? result.siteKey : undefined,
+  );
   if (!isDiagnosisResult(result)) return <DefaultToolDisplay {...props} />;
+  if (result.notInVersion)
+    return (
+      <NotInVersionCard
+        note={result.notInVersion}
+        {...(result.subject.query ? { query: result.subject.query } : {})}
+      />
+    );
 
   const { verdict, subject, scan } = result;
   const kind = t(`checkPack.kind.${subject.kind}`);
-  const title =
-    result.packId === "dapty-conversation"
-      ? t("checkPack.titleDapty")
-      : result.packId === "page-readiness"
-        ? t("checkPack.titlePage")
-        : result.packId === "element-not-found"
-          ? subject.query
-            ? t("checkPack.titleElement", {
-                name: subject.name ?? subject.query,
-              })
-            : t("checkPack.titleElementGeneric")
-          : subject.kind === "logs"
-            ? t("checkPack.titleLogs")
-            : subject.kind === "widget"
-              ? t("checkPack.titleWidget")
-              : scan
-                ? t("checkPack.titleScan", { kind })
-                : subject.query
-                  ? t("checkPack.titleItem", {
-                      name: subject.name ?? subject.query,
-                    })
-                  : t("checkPack.titleGeneric");
+  const symptomTitle = subject.query
+    ? workflowSymptomTitle(result.caseRun?.symptoms, result.packId)
+    : undefined;
+  const unnamedTitle =
+    subject.query || result.packId !== "content-not-visible"
+      ? undefined
+      : unnamedSymptomTitle(result.caseRun?.symptoms);
+  const title = symptomTitle
+    ? t(symptomTitle, { name: subject.name ?? subject.query ?? "" })
+    : unnamedTitle
+      ? t(unnamedTitle)
+      : result.packId === "dapty-conversation"
+        ? t("checkPack.titleDapty")
+        : result.packId === "page-readiness"
+          ? t("checkPack.titlePage")
+          : result.packId === "element-not-found"
+            ? subject.query
+              ? t("checkPack.titleElement", {
+                  name: subject.name ?? subject.query,
+                })
+              : t("checkPack.titleElementGeneric")
+            : subject.kind === "logs"
+              ? t("checkPack.titleLogs")
+              : subject.kind === "widget"
+                ? t("checkPack.titleWidget")
+                : scan
+                  ? t("checkPack.titleScan", { kind })
+                  : subject.query
+                    ? t("checkPack.titleItem", {
+                        name: subject.name ?? subject.query,
+                      })
+                    : t("checkPack.titleGeneric");
   const blockedRows = scan?.rows.filter((r) => r.blockers.length > 0) ?? [];
   const summary = headline(t, result, kind);
   // Recording the chat is what to do when it was not observed or not answered.
@@ -821,17 +1229,30 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
     );
   const several = subject.matched.length > 1;
 
+  const caseSection = result.caseRun && (
+    <CaseRunSection
+      caseRun={result.caseRun}
+      packId={result.packId}
+      kind={subject.kind}
+      shownCauses={verdict.causes}
+      {...(result.siteKey ? { siteKey: result.siteKey } : {})}
+      {...(result.askDapty ? { askDapty: { kind: result.askDapty.kind } } : {})}
+    />
+  );
   return (
     <section
       aria-label={title}
       className="space-y-3 rounded-lg border border-border p-3"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 className="min-w-0 text-sm font-medium text-foreground">{title}</h3>
+        <h3 className="min-w-0 break-words text-sm font-medium text-foreground">
+          {title}
+        </h3>
         <StatusBadge tone={VERDICT_TONE[verdict.status]}>
           {t(`checkPack.status.${verdict.status}`)}
         </StatusBadge>
       </div>
+      {caseSection}
 
       <p className="text-sm text-foreground" data-testid="verdict-result">
         {summary}
@@ -865,15 +1286,19 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
             </ul>
           </div>
         )}
-        {(verdict.status === "no_cause_in_data" ||
-          verdict.status === "no_data") &&
-          result.cardPageId && <NoCauseCardLayers pageId={result.cardPageId} />}
+        {result.askDapty && (
+          <AskDaptyGuidancePanel
+            askDapty={result.askDapty}
+            question={result.caseRun?.question}
+          />
+        )}
         {verdict.nextCheck && (
           <p className="text-sm text-foreground">
             <span className="font-medium">{t("checkPack.nextCheck")}: </span>
             {t(`checkPack.next.${verdict.nextCheck}`)}
           </p>
         )}
+        {verdict.nextCheck === "askPlayerVersion" && <ClientVersionAccess />}
         {verdict.nextCheck === "sendSupport" && (
           <div className="flex flex-wrap items-center gap-2">
             <SupportBundleButton
@@ -925,6 +1350,9 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
                     cause={cause}
                     kind={kind}
                     aptyVersion={result.aptyVersion}
+                    {...(markIssue && verdict.status === "cause_found"
+                      ? { onMark: markIssue }
+                      : {})}
                   />
                 ))}
               </ul>
@@ -986,7 +1414,11 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
 
           {result.filesFromCdn && (
             <p className="text-xs text-muted-foreground">
-              {t("checkPack.filesFromCdn")}
+              {t(
+                result.filesFromReplay
+                  ? "checkPack.filesFromReplay"
+                  : "checkPack.filesFromCdn",
+              )}
             </p>
           )}
           {result.filesFromCapture && (
@@ -1001,12 +1433,17 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
         result={result}
         sessionId={sessionId}
         copyBody={[
-          title,
-          summary,
+          supportClean(title),
+          supportClean(summary),
           ...verdict.causes.map(
             (cause) =>
-              `${t("checkPack.fix")}: ${causeText(t, cause, kind).fix}`,
+              `${t("checkPack.fix")}: ${supportClean(causeText(t, cause, kind).fix)}`,
           ),
+          ...(result.caseRun
+            ? ["", caseSupportText(result.caseRun, result.checklist)]
+            : result.checklist?.length
+              ? ["", ...checklistSupportText(result.checklist)]
+              : []),
         ].join("\n")}
       />
     </section>

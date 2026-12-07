@@ -20,7 +20,6 @@ import { CaseChip } from "../cases/case-chip";
 import { useSiteLabels } from "../cases/use-site-label";
 import { SetupBadge } from "../connections/setup-badge";
 import { useReadiness } from "../connections/use-readiness";
-import { KbVersionChip } from "./kb-version-chip";
 import { describeInvestigationStatus, isTerminalStatus } from "./status-meta";
 import { toneBadgeClass, toneDotClass, toneTextClass } from "./tone-classes";
 import { useInvestigationData } from "./use-investigation-data";
@@ -145,7 +144,6 @@ export function InvestigationContextBar() {
       >
         {site}
       </span>
-      <KbVersionChip host={target.hostname ?? undefined} />
       <CaseChip />
       {meta ? (
         <Button

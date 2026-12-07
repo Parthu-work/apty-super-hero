@@ -14,6 +14,7 @@
  * (see config.ts and the *-diagnostics.ts files in this directory for the
  * current status of each).
  */
+import type { LocalOnlyValue } from "@apty/agent-core";
 
 /** Where a piece of diagnostic evidence came from. */
 export type EvidenceSource =
@@ -124,7 +125,9 @@ export type AptyPeerFailure =
   | "no_response"
   | "timeout"
   | "send_failed"
-  | "malformed_response";
+  | "malformed_response"
+  /** The policy does not allow contacting the Client (SE flow WP3); nothing was sent. */
+  | "record_off";
 
 /** What `readLogs` returns; `failure` names why it is `ok: false`. */
 export interface AptyLogRead {
@@ -186,6 +189,11 @@ export interface AptyObservedResource {
   mimeType?: string;
   failed?: boolean;
   errorText?: string;
+  /**
+   * Set by the case replay alone (the Client's answer is parsed without it):
+   * the host's body was not JSON, so the call failed for the player too.
+   */
+  notJson?: boolean;
   timestamp: number;
   /** True when the Client keeps this exact call's body; absent when the Client does not say. */
   hasBody?: boolean;
@@ -206,6 +214,11 @@ export interface AptyResourceBody {
   body?: string;
   base64Encoded?: boolean;
   reason?: AptyBodyMissingReason;
+  /**
+   * The screen tokens of a body the Agent fetched and redacted itself (owner
+   * Q2); the Client's reply never carries them.
+   */
+  localOnly?: LocalOnlyValue[];
 }
 
 /**

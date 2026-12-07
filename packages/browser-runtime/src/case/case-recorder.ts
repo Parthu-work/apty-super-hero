@@ -14,28 +14,28 @@ import {
   type CaseTurn,
   closeCase,
   isLocalAnswer,
-  type LocalAnswer,
   type LocalDecision,
   type LocalResponder,
   markFinding,
+  markIssue,
   newCase,
   otherSite,
+  type SettledLocalAnswer,
   turnStartsCase,
   withTurn,
 } from "@apty/agent-core";
+import { withoutKnownIds } from "../apty/case-run/known-ids.js";
 import type { DiagnosisResult } from "../apty/diagnosis/types.js";
+import { forgetCase } from "../apty/replay/case-replay.js";
 import { siteHostOf } from "../conversation/site-host.js";
-import type { KbToolResult } from "../kb/kb-index.js";
 import { hasSymptomWord } from "../kb/kb-intent.js";
 import { redactTextStrict } from "../runtime/redaction-mode.js";
 import { type CaseStore, createCaseStore } from "../storage/case-store.js";
 
 const RUN_DIAGNOSIS = "run_diagnosis";
-const SEARCH_KB = "search_kb";
 
 const PARAM_FIELDS = {
   mode: ["mode", "clientMode"],
-  environment: ["environment", "environmentName", "env"],
   clientVersion: ["clientVersion", "playerVersion", "version"],
 } as const;
 
@@ -68,16 +68,6 @@ function isDiagnosis(value: unknown): value is DiagnosisResult {
   );
 }
 
-function isKbResult(value: unknown): value is KbToolResult {
-  const result = value as Partial<KbToolResult> | null;
-  return (
-    typeof result === "object" &&
-    result !== null &&
-    result.source === "kb" &&
-    Array.isArray(result.cards)
-  );
-}
-
 /** What a check's result adds to the case: the pack, status, rules and the finding. */
 function caseCheckOf(
   result: DiagnosisResult,
@@ -102,32 +92,55 @@ function caseCheckOf(
     at,
     status: result.verdict.status,
     ruleIds: result.verdict.causes.map((cause) => cause.ruleId),
+    ...(result.caseRun?.symptoms.length
+      ? { symptoms: [...result.caseRun.symptoms] }
+      : {}),
   };
   const mode = paramOf(result, PARAM_FIELDS.mode);
-  const environment = paramOf(result, PARAM_FIELDS.environment);
   const clientVersion = paramOf(result, PARAM_FIELDS.clientVersion);
   return {
     ...check,
     ...(finding ? { finding } : {}),
     ...(mode ? { mode } : {}),
-    ...(environment ? { environment } : {}),
     ...(clientVersion ? { clientVersion } : {}),
   };
 }
 
-/** What a KB result adds: the card ids and layers shown, never their text. */
-function caseKbOf(
-  result: KbToolResult,
-  packs: Array<{ version: string; sha256: string }> = [],
-): NonNullable<CaseTurn["kb"]> {
-  return {
-    cards: result.cards.map((card) => ({
-      pageId: card.pageId,
-      ...(card.layer !== undefined ? { layer: card.layer } : {}),
-    })),
-    status: result.status,
-    packs,
-  };
+const QUOTED = /(^|[\s(])(['"‘“])[^'"’”\n]{1,120}['"’”](?=$|[\s.,;:!?)])/g;
+const UUID =
+  /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
+/** A value with a digit after an ID word: a 4.x tenant key, an app or environment number, a user ID. */
+const NAMED_ID =
+  /\b(tenant|application|app|environment|env|user)((?:\s+(?:id|key))?\s*[:=#]?\s*)[^\s,;]*\d[^\s,;]*/gi;
+const LONG_NUMBER = /(?<![\w.])\d{4,}(?![\w.])/g;
+
+/**
+ * The SE's words with item names and IDs left out (AUDIT A13): every quoted
+ * span, each name the case's checks were given in any letter case, UUIDs,
+ * a value after an ID word, and numbers of four digits or more.
+ */
+function withoutNamesOrIds(text: string, names: readonly string[]): string {
+  let out = withoutKnownIds(text)
+    .replace(QUOTED, "$1…")
+    .replace(UUID, "…")
+    .replace(NAMED_ID, "$1$2…")
+    .replace(LONG_NUMBER, "…");
+  for (const name of names) {
+    const trimmed = name.trim();
+    if (!trimmed) continue;
+    const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp(escaped, "gi"), "…");
+  }
+  return out;
+}
+
+/** The item name a local answer's check or lookup was given. */
+function itemNamesOf(
+  answer: SettledLocalAnswer | LocalDecision | undefined,
+): string[] {
+  if (!isLocalAnswer(answer)) return [];
+  const name = (answer.params as { name?: unknown } | undefined)?.name;
+  return typeof name === "string" ? [name] : [];
 }
 
 type Listener = () => void;
@@ -168,6 +181,13 @@ export interface CaseRecorder {
     findingRight: NonNullable<CaseRecord["findingRight"]>,
     tabHost?: string,
   ): Promise<CaseRecord | undefined>;
+  /** WP13: the SE's "Was this right?" on one issue of the open case; the case stays open. */
+  markIssue(
+    conversationId: string,
+    ruleId: string,
+    seMark: "correct" | "wrong",
+    tabHost?: string,
+  ): Promise<CaseRecord | undefined>;
   /** Moves a case to this conversation ("Continue CASE-…"). */
   continueIn(caseId: string, conversationId: string): Promise<void>;
   /** Continues `caseId` in the conversation of the next recorded turn: for a chat with no message yet. */
@@ -192,11 +212,14 @@ export function createCaseRecorder({
   now = () => new Date(),
   tabUrlOf = async () => undefined,
   random,
+  forget = forgetCase,
 }: {
   store?: CaseStore;
   now?: () => Date;
   tabUrlOf?: (runContext: unknown) => Promise<string | undefined>;
   random?: () => number;
+  /** Forgets the conversation's case replay, stopping its reads and Ask Dapty (A2). */
+  forget?: (conversationId: string) => void;
 } = {}): CaseRecorder {
   const listeners = new Set<Listener>();
   let pendingContinue: string | undefined;
@@ -229,6 +252,7 @@ export function createCaseRecorder({
     turn: CaseTurn,
     starts: boolean,
     tabHost?: string,
+    itemNames: readonly string[] = [],
   ) {
     const open = await caseFor(conversationId, tabHost, { openOnly: true });
     if (!open && !starts) return undefined;
@@ -242,6 +266,10 @@ export function createCaseRecorder({
       !base.tabHost && tabHost ? { ...base, tabHost } : base,
       turn,
     );
+    // The first symptom may name the item before any check was given it.
+    if (next.symptom && itemNames.length > 0) {
+      next.symptom = withoutNamesOrIds(next.symptom, itemNames);
+    }
     await store.put(next);
     notify();
     return next;
@@ -251,16 +279,22 @@ export function createCaseRecorder({
     conversationId: string,
     input: string,
     tabUrl: string | undefined,
-    answer: LocalAnswer | LocalDecision | undefined,
+    answer: SettledLocalAnswer | LocalDecision | undefined,
   ) {
     const at = now().toISOString();
     const decision = answer?.decision;
     const symptom = hasSymptomWord(input);
+    const itemNames = itemNamesOf(answer);
     const turn: CaseTurn = {
       at,
       ...(decision ? { decision } : {}),
       ...(symptom || decision?.route === "check"
-        ? { symptom: redactTextStrict(input).slice(0, 300) }
+        ? {
+            symptom: withoutNamesOrIds(
+              redactTextStrict(input),
+              itemNames,
+            ).slice(0, 300),
+          }
         : {}),
     };
     if (isLocalAnswer(answer)) {
@@ -270,15 +304,6 @@ export function createCaseRecorder({
       if (answer.toolName === RUN_DIAGNOSIS && isDiagnosis(answer.result)) {
         turn.check = caseCheckOf(answer.result, at);
       }
-      if (answer.toolName === SEARCH_KB && isKbResult(answer.result)) {
-        turn.kb = caseKbOf(
-          answer.result,
-          (decision?.packs ?? []).map(({ version, sha256 }) => ({
-            version,
-            sha256,
-          })),
-        );
-      }
     }
     const tabHost = siteHostOf(tabUrl);
     return apply(
@@ -286,6 +311,7 @@ export function createCaseRecorder({
       turn,
       turnStartsCase(decision, symptom),
       tabHost,
+      itemNames,
     );
   }
 
@@ -298,7 +324,10 @@ export function createCaseRecorder({
           context.runContext,
           context.sessionId,
         );
-        if (conversationId) {
+        if (!conversationId) return answer;
+        const record = async (
+          settled: SettledLocalAnswer | LocalDecision | undefined,
+        ) => {
           try {
             if (pendingContinue) {
               const caseId = pendingContinue;
@@ -309,12 +338,26 @@ export function createCaseRecorder({
               conversationId,
               input,
               await tabUrlOf(context.runContext),
-              answer,
+              settled,
             );
           } catch (error) {
             console.error("[case] the turn could not be recorded", error);
           }
+        };
+        // A streamed answer is recorded from its final result only (WP7):
+        // the agent awaits this promise, so the record lands before the chat
+        // shows the result.
+        if (isLocalAnswer(answer) && answer.final) {
+          const { progress: _rows, final, ...base } = answer;
+          return {
+            ...answer,
+            final: final.then(async (settled) => {
+              await record({ ...base, ...settled });
+              return settled;
+            }),
+          };
         }
+        await record(answer);
         return answer;
       };
     },
@@ -331,9 +374,6 @@ export function createCaseRecorder({
           true,
           tabHost,
         );
-      } else if (toolName === SEARCH_KB && isKbResult(result)) {
-        const kb = caseKbOf(result);
-        await apply(conversationId, { at, kb }, kb.cards.length > 0, tabHost);
       }
     },
     current: (conversationId, tabHost) =>
@@ -378,6 +418,7 @@ export function createCaseRecorder({
         : await store.forConversation(conversationId);
       if (!open || open.outcome !== "open") return undefined;
       const closed = closeCase(open, outcome, now(), answers);
+      forget(conversationId);
       await store.put(closed);
       notify();
       return closed;
@@ -388,6 +429,16 @@ export function createCaseRecorder({
         : await store.forConversation(conversationId);
       if (!open || open.outcome !== "open") return undefined;
       const marked = markFinding(open, findingRight, now());
+      await store.put(marked);
+      notify();
+      return marked;
+    },
+    async markIssue(conversationId, ruleId, seMark, tabHost) {
+      const open = tabHost
+        ? await caseFor(conversationId, tabHost, { openOnly: true })
+        : await store.forConversation(conversationId);
+      if (!open || open.outcome !== "open") return undefined;
+      const marked = markIssue(open, ruleId, seMark, now());
       await store.put(marked);
       notify();
       return marked;

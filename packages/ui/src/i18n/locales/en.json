@@ -1,9 +1,13 @@
 {
+  "aptyContentHosts": {
+    "title": "Apty content hosts",
+    "description": "The Agent reads Apty's published files itself, only from the content host of the page's player on *.apty.ai (5.x) or *.apty.io (4.x), and from the hosts your organization's policy adds (aptyContentOrigins). IT manages this list.",
+    "listLabel": "Content hosts the policy adds",
+    "none": "No content host is added by the policy."
+  },
   "common": {
-    "title": "AI Chat",
     "settings": "Settings",
     "newChat": "New chat",
-    "back": "Back",
     "close": "Close",
     "save": "Save Settings",
     "saving": "Saving...",
@@ -11,9 +15,7 @@
     "send": "Send",
     "stop": "Stop",
     "processing": "Processing...",
-    "noActions": "No actions",
     "showThinkingDetails": "Show thinking details",
-    "clickToExpand": "Click to expand",
     "loading": "Loading...",
     "copy": "Copy",
     "copied": "Copied",
@@ -28,7 +30,6 @@
   },
   "settings": {
     "title": "Settings",
-    "subtitle": "AI configuration",
     "language": "Language",
     "theme": "Theme",
     "aiHost": "AI Host",
@@ -37,8 +38,6 @@
     "aiWorkspaceIdHint": "Only for an API key not scoped to a workspace. Find it in Claude Console → Settings → Workspaces (wrkspc_…).",
     "aiModel": "AI Model",
     "phiProviderWarning": "Before you use this provider on pages that show patient information, check that your agreement with it covers health or other regulated data (for example, a Business Associate Agreement).",
-    "hostPlaceholder": "https://api.deepseek.com/v1",
-    "tokenPlaceholder": "Enter your API token",
     "modelPlaceholder": "deepseek-chat",
     "saveSuccess": "Settings saved successfully!",
     "saveError": "Error saving settings",
@@ -49,19 +48,9 @@
     "reset": "Reset",
     "resetConfirm": "Are you sure you want to reset all settings?",
     "privacy": "Privacy",
-    "aboutUs": "About Apty",
-    "aboutDescription": "Apty AI Agent helps you investigate and debug Apty and web application issues directly from your browser.",
-    "starOnGithub": "Star us on GitHub",
-    "joinDiscord": "Join Discord Community",
-    "joinWechat": "Join WeChat Group",
-    "sendEmail": "Send Email",
-    "followTwitter": "Follow on Twitter",
-    "feedback": "Feedback",
     "general": "General",
     "aiConfiguration": "AI",
-    "skills": "Skills",
     "skillsTab": "Skills",
-    "selectProvider": "Select AI Provider",
     "searchProviders": "Search providers...",
     "noProvidersFound": "No providers found",
     "getApiKey": "Get API Key",
@@ -74,7 +63,6 @@
     "screenshotPolicyAllowHint": "Screenshots are sent without asking. They can show anything on screen, including patient data.",
     "screenshotPolicyNever": "Never",
     "screenshotPolicyNeverHint": "Screenshots are never sent; the agent reads the page as text instead.",
-    "saveConfiguration": "Save Configuration",
     "importFailed": "Import failed:",
     "experimental": "Experimental:",
     "importedModels": "Imported {{count}} model config(s) (disabled — save to persist, then enable).",
@@ -82,9 +70,14 @@
     "extensionSubtitle": "Configure your Apty Agent extension",
     "aptyIntegration": "Connection",
     "aptyCdn": {
-      "title": "Apty Client: content CDN",
-      "label": "When the Apty Client doesn't answer, read the same public files it reads from Apty's content CDN",
-      "help": "The checks then read the content files (app-urls.json, app-data.json, workflow.json and the others a check names) and, when the page holds the user's ID, the user's stored Ask Dapty chat, from the content URL the Apty Client's own configuration names. No credentials are sent, and every file goes through the body deny list and redaction. Off: only the Apty Client's own record is read, and a check says why when the Client doesn't answer."
+      "title": "The Agent reads Apty's published files itself",
+      "label": "Read Apty's published files for the page",
+      "help": "The checks read the content files a check names (app-urls.json, app-data.json, workflow.json and the others) and, when the page holds the user's ID, the user's stored Ask Dapty chat, with the same GET requests the Apty player makes, from the player's own content host or one your organization's policy adds. No credentials are sent, nothing is written, and every file goes through the body deny list and redaction. Off: the checks read only what the page's network capture shows, and say what they could not read."
+    },
+    "aptyAskFirst": {
+      "title": "Ask before reading Apty's files",
+      "label": "Show the IDs and wait for Run checks",
+      "help": "For a symptom, the intake card always shows the tenant, application, environment and version the checks will use, those read from the page included, and no Apty content file is requested until you press Run checks. Off: IDs the page shows are used at once, and the card asks only for what is missing."
     },
     "languageHint": "Choose your preferred language",
     "themeHint": "Choose your preferred theme",
@@ -93,16 +86,6 @@
     "skillExecutionHint": "Allow skill scripts to run in a sandbox. Off by default.",
     "enableSkillExecution": "Enable skill execution",
     "skillExecutionWarning": "When enabled, scripts that come with your installed skills run in a sandbox and can make network requests through a restricted bridge. Only enable this if you trust the skills you've installed.",
-    "sttTitle": "ElevenLabs Speech-to-Text",
-    "sttDescription": "Configure ElevenLabs API key to enable voice annotation feature",
-    "sttApiKey": "API Key",
-    "sttGetKey": "Get your API key from ElevenLabs:",
-    "sttModelId": "Model ID (Optional)",
-    "sttModelPlaceholder": "Leave blank to use default model",
-    "sttModelHint": "Default uses the general multilingual model. Specify a model ID if needed.",
-    "cleared": "Cleared. Click Save to apply.",
-    "clear": "Clear",
-    "sttKeyConfigured": "API key is configured",
     "defaultModel": "Default model",
     "defaultModelHint": "New chats start with this model; otherwise use the first available",
     "useFirstAvailable": "Use first available",
@@ -139,124 +122,12 @@
       "summaryModelLabel": "Summary model",
       "summaryModelSameAsChat": "Same as the chat model",
       "summaryModelHint": "The model id that writes the summaries, with the same provider and key as the chat. Empty: claude-haiku-5-5 with Anthropic, the chat model with any other provider."
-    },
-    "knowledgeBase": {
-      "title": "Knowledge base",
-      "description": "The KB packs your KB owner shared, one per Apty version (4.x, 5.x, common): the RAG Answer Cards the checks and answers quote. It stays in this browser; card text goes to your AI provider only when an answer uses it.",
-      "notLoaded": "No knowledge base loaded. Import the .kbpack.json file from the internal page your KB owner shared.",
-      "loadedLabelVersion": "Loaded knowledge base ({{version}})",
-      "versionHeading": "Apty {{version}}",
-      "replaceVersion": "Replace {{version}} pack…",
-      "removeVersion": "Remove {{version}} pack",
-      "space": "Space",
-      "cards": "Cards",
-      "cardsWithStubs": "{{count}}, {{stubs}} not yet written",
-      "built": "Built",
-      "imported": "Imported",
-      "retrieval": "Retrieval",
-      "modeBm25": "Keyword (BM25)",
-      "modeHybrid": "Keyword and vectors",
-      "calibrated": "calibrated",
-      "uncalibrated": "not calibrated: default coverage settings",
-      "stale": "This pack was built {{days}} days ago. Ask the KB owner for a newer one and import it.",
-      "rebuild": "Built before the latest card rules: rebuild this pack for the best answers. It is still used.",
-      "import": "Import pack…",
-      "remove": "Remove",
-      "fileLabel": "KB pack file",
-      "removeTitle": "Remove the {{version}} knowledge base?",
-      "removeDescription": "The pack is deleted from this browser; the packs of other versions stay. Questions about this version then link to the cards without their text until you import its pack again.",
-      "importedStatus": "Imported {{count}} cards for Apty {{version}} from space {{space}}.",
-      "removedStatus": "The {{version}} knowledge base was removed.",
-      "errors": {
-        "tooLarge": "This file is too large for a KB pack (over 25 MB or 5,000 chunks).",
-        "notJson": "This file is not JSON, so it is not a KB pack.",
-        "wrongKind": "This JSON file is not a KB pack.",
-        "wrongSchemaVersion": "This KB pack uses a schema version this Agent does not read. Update the Agent or ask for a pack built for it.",
-        "invalid": "This KB pack is malformed. Ask the KB owner to build it again.",
-        "checksumMismatch": "This KB pack's checksum does not match its contents: it was changed or cut short. Download it again.",
-        "readFailed": "The file could not be read. Try again.",
-        "notTrusted": "This pack is not signed by a key this extension trusts.",
-        "revokedKey": "This pack is signed by a key your organization revoked.",
-        "badSignature": "This pack's signature does not match its content.",
-        "expired": "This pack expired on {{date}}.",
-        "notYetValid": "This pack was built in the future ({{date}}); check this device's clock.",
-        "versionMismatch": "This pack is for another Apty version than its source names.",
-        "unchanged": "This pack is the one already in use.",
-        "older": "This pack is older than the one in use, so the one in use was kept.",
-        "policyManaged": "Your organization delivers this version's pack, so it cannot be imported by hand."
-      },
-      "signature": "Signature",
-      "signedBy": "Signed by {{name}} (key {{keyId}})",
-      "notSigned": "Not signed",
-      "signedByUnknown": "Signed by key {{keyId}}, which this extension does not trust",
-      "expires": "Expires",
-      "noExpiry": "No expiry date (built before signing)",
-      "stateLabel": "State",
-      "state": {
-        "current": "Current",
-        "expiring": "Expires in {{days}} days",
-        "expired": "Expired on {{date}}",
-        "notYetValid": "Built in the future ({{date}})",
-        "unsigned": "Not signed",
-        "untrusted": "Signed by a key this extension does not trust",
-        "revoked": "Signed by a revoked key"
-      },
-      "notUsed": "This pack is not used. Ask the KB owner for a new pack.",
-      "expiringSoon": "This pack expires in {{days}} days. Ask the KB owner for a new one.",
-      "routingCards": "{{routing}} routing, never shown as an answer",
-      "skippedPages": "{{skipped}} pages skipped by the builder",
-      "absentCards": "{{absent}} not in this version",
-      "sync": {
-        "outcome": {
-          "updated": "Updated to a newer pack.",
-          "unchanged": "Up to date: the host has the same pack.",
-          "notModified": "Up to date: the pack has not changed on the host.",
-          "older": "The host's pack is older than the one in use; the one in use was kept.",
-          "http": "HTTP {{status}} from the pack host.",
-          "httpAuth": "HTTP {{status}}: sign in to the pack host.",
-          "httpNotFound": "HTTP 404: the pack host has no pack at this address yet.",
-          "network": "The pack host could not be reached.",
-          "timeout": "The pack host did not answer within 60 seconds.",
-          "tooLarge": "The host's file is larger than 25 MB, so it is not a pack.",
-          "wrongType": "The host did not send a JSON file (it may have shown a sign-in page): sign in to the pack host.",
-          "versionMismatch": "The host's pack is for another Apty version than this source."
-        }
-      },
-      "delivery": {
-        "by": "Delivered by your organization",
-        "from": "From",
-        "lastCheck": "Last check",
-        "lastUpdate": "Last update",
-        "latest": "Latest check",
-        "never": "Not checked yet",
-        "notYet": "No pack delivered yet",
-        "checkNow": "Check now",
-        "checked": "Every delivered pack was checked.",
-        "checkFailed": "The check could not run. Reload the extension and try again."
-      },
-      "selfCheck": {
-        "label": "Self-check",
-        "running": "Checking each card against the pack…",
-        "failed": "The self-check could not run.",
-        "totals": "Titles: {{top3}} of {{titles}} find their own card in the top 3; symptom lines: {{symptomsTop3}} of {{symptoms}}.",
-        "failing": "Not in the top 3: {{ids}}",
-        "allFound": "Every title finds its own card in the top 3."
-      }
     }
   },
   "theme": {
     "light": "Light",
     "dark": "Dark",
     "system": "System"
-  },
-  "tooltip": {
-    "back": "Back to Welcome",
-    "newChat": "New chat",
-    "settings": "Settings",
-    "close": "Close",
-    "stopResponse": "Stop AI response",
-    "switchToVoice": "Switch to voice mode",
-    "switchToText": "Switch to text mode"
   },
   "mode": {
     "focus": "Focus Mode",
@@ -265,29 +136,9 @@
     "focusDescription": "Visual feedback and window focus enabled",
     "backgroundDescription": "Silent operation, no window focus changes"
   },
-  "ai": {
-    "thinking": "AI is thinking...",
-    "streamingResponse": "Streaming AI Response",
-    "realtimeExecution": "Real-time tool execution and reasoning",
-    "planningAgent": "Planning Agent",
-    "enhancedPlanning": "Enhanced AI Planning with ReAct Framework"
-  },
-  "language": {
-    "en": "English",
-    "zh": "中文"
-  },
-  "images": {
-    "currentPageScreenshot": "Current Page Screenshot",
-    "tabScreenshot": "Tab Screenshot",
-    "clipboardImage": "Clipboard Image",
-    "genericImage": "Image"
-  },
   "input": {
     "model": "Model",
-    "newLine": "Shift+Enter for new line",
-    "placeholder1": "Search or Ask anything",
-    "placeholder2": "Try mention a tab with @tab",
-    "placeholder3": "Organize your tabs"
+    "placeholder1": "Search or Ask anything"
   },
   "tools": {
     "get_all_tabs": "Get All Tabs",
@@ -424,7 +275,7 @@
     "stop_investigation": "🛑 Stopping investigation",
     "get_investigation_status": "📋 Checking investigation status",
     "run_diagnosis": "Visibility check",
-    "search_kb": "Knowledge base search"
+    "case_intake": "Before the checks run"
   },
   "chatErrors": {
     "title": "Couldn't get an answer",
@@ -446,12 +297,8 @@
     "destinationRefused": "Your organization does not allow this AI destination, so nothing was sent."
   },
   "conversationHistory": {
-    "title": "Conversation History",
     "loading": "Loading...",
     "noHistory": "No conversation history",
-    "recentConversations": "Recent conversations",
-    "messagesCount": "messages",
-    "newConversation": "New conversation",
     "deleteConversation": "Delete conversation",
     "timeFormat": {
       "justNow": "Just now",
@@ -484,18 +331,6 @@
       "cancelled": "Monitoring cancelled",
       "timeout": "Monitoring timed out. Please try again.",
       "error": "An error occurred during monitoring"
-    },
-    "voice": {
-      "title": "Voice Input",
-      "recognizing": "Recognizing...",
-      "silence": "Silence detected",
-      "stopRecording": "Stop Recording",
-      "speakPrompt": "Please speak now",
-      "initializingMic": "Initializing microphone...",
-      "completed": "Recording Completed",
-      "cancelled": "Recording cancelled",
-      "timeout": "Recording timed out",
-      "error": "An error occurred during recording"
     },
     "selection": {
       "title": "User selection",
@@ -1177,6 +1012,8 @@
       },
       "aptyClient": {
         "label": "Apty Client",
+        "recordOff": "Not used: the Agent reads Apty's published files itself.",
+        "recordOffFix": "Only if your organization needs the Client's own record, IT sets aptyClientRecord to \"optional\" in the policy.",
         "notConnected": "No Apty Client is connected.",
         "notConnectedFix": "Open Settings → Apty Integration, click Detect (or paste the Client's extension ID) and click Connect.",
         "notInstalled": "No enabled extension has the ID {{id}}.",
@@ -1248,29 +1085,9 @@
         "blocked": "The body deny list entry {{entries}} hides {{files}}, so the visibility checks cannot read them.",
         "fix": "In Settings → Data handling, remove {{entries}} from the body deny list, or narrow it to the paths you mean."
       },
-      "knowledgeBase": {
-        "label": "Knowledge base",
-        "labelVersion": "Knowledge base ({{version}})",
-        "loaded": "Loaded: {{count}} cards from space {{space}}, built {{date}}.",
-        "notLoaded": "Not loaded. Checks link to the KB cards without their text.",
-        "notLoadedFix": "Import the KB pack your KB owner shared in Settings → General → Knowledge base.",
-        "stale": "Loaded: {{count}} cards from space {{space}}, built {{date}}, {{days}} days ago.",
-        "staleFix": "Ask the KB owner for a newer pack and import it in Settings → General → Knowledge base.",
-        "rebuild": "Loaded: {{count}} cards from space {{space}}, built {{date}}. Built before the latest card rules: rebuild this pack for the best answers.",
-        "rebuildFix": "The pack is still used. Ask the KB owner to rebuild it with the current pnpm kb:pack.",
-        "expiring": "Loaded: {{count}} cards from space {{space}}, built {{date}}; it expires in {{days}} days.",
-        "unusable": {
-          "expired": "Not used: the {{version}} pack expired on {{until}}.",
-          "not_yet_valid": "Not used: the {{version}} pack was built in the future ({{until}}); check this device's clock.",
-          "unsigned": "Not used: the {{version}} pack is not signed.",
-          "untrusted": "Not used: the {{version}} pack is not signed by a key this extension trusts.",
-          "revoked": "Not used: the {{version}} pack is signed by a revoked key."
-        },
-        "unusableFix": "Ask the KB owner for a new, signed pack and import it in Settings → General → Knowledge base."
-      },
       "orgPolicy": {
         "label": "Organization policy",
-        "none": "None: no policy is set for this extension. KB text stays in the panel unless only demo packs are loaded.",
+        "none": "None: no policy is set for this extension. Ask Dapty's answer stays in the panel.",
         "active": "Active: set by your organization.",
         "invalid": "Invalid: {{reason}}. No AI request is made and KB text is withheld until it is fixed.",
         "invalidFix": "Ask IT to fix the policy for this extension (check chrome://policy), then reload policies."
@@ -1281,25 +1098,6 @@
         "allowed": "{{destination}}: allowed by your organization.",
         "refused": "{{destination}}: {{reason}}",
         "refusedFix": "Choose a provider, host and model your organization allows in Settings → AI provider."
-      },
-      "kbToAi": {
-        "label": "KB text to AI",
-        "withheld": "Withheld: card text is shown in the panel only; the model gets the card ids.",
-        "allowed": "Allowed to {{destination}} by your organization's policy, and recorded in Data handling.",
-        "demo": "Demo packs only: card text goes to the model, as no Apty KB pack is loaded.",
-        "noPack": "No KB pack is loaded."
-      },
-      "kbDelivery": {
-        "label": "KB packs up to date",
-        "current": "{{version}}: current, checked {{when}} (UTC).",
-        "noPack": "{{version}}: no usable pack ({{reason}}).",
-        "notDelivered": "nothing delivered yet",
-        "expiring": "{{version}}: the pack expires in {{days}} days.",
-        "neverChecked": "{{version}}: not checked yet.",
-        "checkFailed": "{{version}}: the last check failed ({{reason}}); the stored pack still works.",
-        "stale": "{{version}}: no successful check since {{when}} (UTC).",
-        "fix": "Press Check now. If it still fails, sign in to the pack host in this browser, or ask IT to check the pack host and the policy (docs/release/KB_PACK_DELIVERY.md).",
-        "checkNow": "Check now"
       }
     }
   },
@@ -1367,7 +1165,7 @@
   },
   "chat": {
     "showEarlier": "Show earlier messages",
-    "explainsEvidence": "Explains the checks and KB cards above",
+    "explainsEvidence": "Explains the checks above",
     "kbNotFoundTitle": "Not found in the KB",
     "copy": "Copy",
     "saveAsSkill": "Save as skill",
@@ -1381,11 +1179,7 @@
     "defaultPlaceholder": "What would you like to know?",
     "searchingFor": "Searching for:",
     "found": "({{count}} found)",
-    "searchingSkills": "Searching skills:",
-    "skillsAvailable": "{{count}} skills available",
-    "skillBadge": "skill",
     "moreActions": "More actions",
-    "submit": "Submit",
     "thinking": "Thinking...",
     "thoughtBriefly": "Thought for a few seconds",
     "thoughtFor": "Thought for {{duration}} seconds",
@@ -1419,17 +1213,11 @@
     "selectModel": "Select model",
     "toolLabel": "Tool:",
     "durationMs": "{{duration}}ms",
-    "input": "Input:",
-    "output": "Output:",
-    "errorLabel": "Error:",
     "tokenUsageProgress": "Token usage progress",
     "contextUsage": "Context Usage",
     "tokensOf": "{{used}} / {{max}} tokens",
     "promptCompletion": "Prompt: {{prompt}} | Completion: {{completion}}",
     "summarizing": "Summarizing...",
-    "kbUnknownCitation": "unknown citation",
-    "kbUngroundedTitle": "Not found in the cited KB cards",
-    "kbCitation": "KB card {{pageId}}, layer {{layer}}",
     "moreQuestions": "More questions ({{count}})",
     "newAnswers": "{{count}} new",
     "scrollToBottomNew": "Scroll to the latest message ({{count}} new)",
@@ -1439,9 +1227,9 @@
     "kbFlagged": "{{count}} phrases are not in the KB"
   },
   "investigation": {
+    "caseNotKept": "Not kept: what this case read from the page and Apty's content files is never stored. Ask again to run the check.",
     "componentHealth": "Apty component health",
     "welcome": {
-      "title": "Apty Live Debugging",
       "subtitle": "Investigate Apty issues with evidence from this page.",
       "start": "Start an investigation",
       "widget": "Widget",
@@ -1758,9 +1546,7 @@
     "browser": "File Browser",
     "none": "No files found",
     "adjustSearch": "Try adjusting your search query",
-    "empty": "The file system is empty",
-    "comingSoon": "File browser UI will be available in a future update",
-    "basePath": "Base path:"
+    "empty": "The file system is empty"
   },
   "mcpBridge": {
     "status": {
@@ -1805,9 +1591,7 @@
     "failed": "Deleting stored data failed. Try again."
   },
   "ui": {
-    "virtualCursor": "Virtual cursor",
-    "previousSlide": "Previous slide",
-    "nextSlide": "Next slide"
+    "virtualCursor": "Virtual cursor"
   },
   "errorBoundary": {
     "title": "Something went wrong",
@@ -1995,9 +1779,32 @@
     "scoreGrade": "{{score}} · {{grade}}"
   },
   "checkPack": {
+    "notInVersion": {
+      "title": "{{featureTitle}} in Apty {{version}}",
+      "status": "Not in Apty {{version}}",
+      "body": "Apty {{version}} has no {{feature}}: the released {{version}} player has none, so no check ran.",
+      "bodyWidgetAiChat": "The released {{version}} player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49), so no check ran.",
+      "closestList": "Close {{version}} features, each NOT VERIFIED as the same feature:",
+      "suggestAuto": "If you mean a workflow that keeps coming back, ask: “the workflow '{{name}}' keeps starting by itself”.",
+      "suggestAutoGeneric": "If you mean a workflow that keeps coming back, ask about it as a workflow that starts by itself."
+    },
     "provenanceNoCause": "From 5.x code at 4c406d5, not runtime-verified. The rules read these files correctly; no cause found in them.",
-    "noCauseCard": "What the KB card checks next",
     "titleItem": "Why “{{name}}” may not be visible",
+    "titleItemAuto": "Why “{{name}}” may not start by itself",
+    "titleItemLaunch": "Why “{{name}}” may not open",
+    "titleItemPlay": "Why “{{name}}” may not open or start by itself",
+    "titleItemStep": "Why “{{name}}” may be stuck or end early",
+    "titleItemValidation": "Why the “{{name}}” validation may not check its field or hold its button",
+    "titleItemLink": "Why “{{name}}” may not open from its link",
+    "titleItemSave": "Why “{{name}}” may not stay in Saved",
+    "titleItemRemind": "Why the reminder for “{{name}}” may not show",
+    "titleItemLocale": "Why “{{name}}” may not show in the reader's language",
+    "titleItemOnboard": "Why the onboarding task “{{name}}” may not show or tick",
+    "titleLink": "Why the Apty link may not open",
+    "titleSave": "Why saved items may not stay saved",
+    "titleRemind": "Why the reminder may not show",
+    "titleLocale": "Why Apty may show the wrong language",
+    "titleOnboard": "Why the onboarding tasks may not show or tick",
     "titleScan": "Visibility check: every {{kind}}",
     "titleGeneric": "Visibility check",
     "titleWidget": "Why the widget may not be visible",
@@ -2030,6 +1837,7 @@
       "noDataBare": "No data yet."
     },
     "gate": {
+      "schema": "What the player drops",
       "data": "Files read",
       "version": "Apty version",
       "environment": "Environment",
@@ -2060,7 +1868,29 @@
       "chat-call": "Chat call",
       "chat-origin": "Allowed origin",
       "chat-answer": "Answer",
-      "chat-suggestions": "Suggestions"
+      "chat-suggestions": "Suggestions",
+      "steps": "Steps file",
+      "start-step": "Start step",
+      "auto-trigger": "Auto-trigger steps",
+      "auto-trigger-rule": "Auto-trigger rule",
+      "auto-trigger-frequency": "Already auto-started",
+      "auto-trigger-dialog": "Open Apty dialog",
+      "load-app-data": "Application settings",
+      "load-theme": "Default theme",
+      "load-player-version": "Player version",
+      "load-player-presence": "Apty player on the page",
+      "load-locales": "Languages",
+      "permalink": "Link",
+      "launcher": "Launchers",
+      "launch-gate": "Who checks the rules",
+      "step-timing": "Step wait",
+      "step-advance": "Step advance",
+      "step-frames": "Step frames",
+      "step-split": "Step split",
+      "step-element-conditions": "Element conditions",
+      "list-name": "Name in this language",
+      "list-label": "Label",
+      "step-screen-token": "Screen token"
     },
     "gateStatus": {
       "pass": "Passed",
@@ -2070,7 +1900,19 @@
     },
     "reason": {
       "filesRead": "{{file}} read, {{count}} entries",
+      "segmentMatched": "✓ Segment “{{segment}}” active: {{values}}",
+      "segmentsFalse": "✗ On this page the user matches none of the active segments ({{segments}})",
+      "segmentsUndecided": "? Segment “{{segment}}” not decided: {{why}}",
+      "visibilityTrue": "✓ Visibility rule “{{rule}}” true: {{values}}",
+      "visibilityFalse": "✗ Visibility rule “{{rule}}” false: {{values}}",
+      "visibilityUndecided": "? Visibility rule “{{rule}}” not decided: {{why}}",
+      "rulePassInvalid": "? Visibility rule “{{rule}}” not decided: {{why}}",
+      "itemDropped": "Dropped by the player: {{kind}} “{{name}}” has {{field}} {{reason}} ({{file}} item {{item}})",
+      "fileRejected": "Rejected by the player: {{file}} has {{field}} {{reason}}, so {{means}}",
+      "segmentDropped": "The player dropped segment “{{segment}}” (segment.json item {{item}}: {{field}} {{reason}}), so it does not limit who sees “{{name}}”",
+      "ruleDropped": "The player dropped the visibility rule “{{rule}}” (rule.json item {{item}}: {{field}} {{reason}}), so “{{name}}” is hidden",
       "clientUnreachable": "Could not reach the Apty Client: {{failureText}}",
+      "aptyDataUnread": "Could not read Apty's published files: {{failureText}}",
       "notObserved": "The Apty Client did not report loading {{file}}",
       "emptyList": "{{file}} loaded but is an empty list",
       "httpError": "{{file}} failed to load (HTTP {{httpStatus}})",
@@ -2079,7 +1921,7 @@
       "denied": "{{file}} matches the body deny list entry “{{detail}}”",
       "bodyUnavailable": "The Apty Client has no body for {{file}}",
       "unparsable": "{{file}} is not valid JSON",
-      "version4x": "This tenant uses 4.x content files; the checks are verified for 5.x only",
+      "version4x": "This tenant uses 4.x content files: this check has no 4.x version. On the page, the case's 4.x rows check this item",
       "envLoaded": "The Apty Client loaded {{env}} (order {{order}})",
       "envUnknown": "The environment is not in app-urls.json",
       "found": "“{{name}}” is in {{file}}",
@@ -2113,12 +1955,20 @@
       "envRegexFlip": "With the regex URL flags off this page gets {{flagsOff}}; with them on, {{flagsOn}} matches as a regular expression and comes first",
       "envRegexInvalid": "{{env}} has a URL pattern that is not a valid regular expression: with the regex URL flags on, the widget does not load for this application; with them off, this page gets {{flagsOff}}",
       "envRegexInvalidNoMatch": "{{env}} has a URL pattern that is not a valid regular expression: with the regex URL flags on, the widget does not load for this application; with them off, no environment matches",
+      "envRegexUnchecked": "{{env}} has a URL pattern that took too long to evaluate as a regular expression, so the environment the player picks with the regex URL flags on is not known",
       "emptyPatternMatch": "{{env}} matches this page only through an empty URL pattern, which matches every page",
       "otherEnvLoaded": "The files read are for {{loaded}}, not {{env}}",
       "envVisibilityRule": "{{env}} has its own visibility rule “{{rule}}” ({{action}}), decided in the browser",
       "widgetOtherUsers": "For selected segments, and for users in no active segment too",
       "widgetNoActiveSegment": "The widget's segments can never be active here: {{segments}}",
       "widgetNoSegmentChosen": "The widget is set to specific segments, but none is chosen",
+      "widgetDisplayNone": "The widget is turned off (display {{display}})",
+      "widgetEnvNoSetting": "No widget display setting is saved for {{env}}, so the widget is hidden there",
+      "widgetEnvUnknown": "Which environment this page uses is not known, so its widget display setting was not read",
+      "widgetDisplayVersionGated": "Players from 5.2.4 and older players decide the widget's audience differently here; which applies depends on the Apty player's version",
+      "widgetAppLevelIgnored": "The application-level widget audience has no effect in players from 5.2.4",
+      "widgetFollowsProduction": "Players before 5.2.4 show the widget on {{env}} by Production's display setting",
+      "widgetMirrorPending": "The application-level widget setting ({{app}}) differs from Production's ({{production}}); players before 5.2.4 still use the older one",
       "widgetSegmentsMissing": "Not all of the widget's segments are in segment.json here: {{segments}}",
       "restrictionPatterns": "{{count}} restriction pattern(s) set; they can hide the whole widget",
       "logsUnavailable": "The Apty Client's logs could not be read: {{failureText}}",
@@ -2165,6 +2015,8 @@
       "elementRead": "{{where}} is identified by {{type}}; frame path {{frames}} level(s), shadow hosts {{hosts}}",
       "screenGated": "{{where}} is screen-gated: the player resolves it only when the screen on display has the token it was captured with, which this check cannot compute. On any other screen Apty finds nothing, even when the selector matches",
       "screenTokenIgnored": "{{where}} carries a screen token, but the application has no screen token function, so the player ignores it",
+      "screenTokenConstantMatch": "{{where}} carries a screen token, and the application's screen-token function gives that same token on every screen",
+      "screenTokenConstantOther": "✗ {{where}} carries a screen token, but the application's screen-token function gives another token on every screen, so the player never resolves it",
       "screenTokenUnchecked": "{{where}} carries a screen token that could not be checked: app-data.json was not read",
       "auditUnavailable": "{{failureText}}",
       "auditScore": "DOM Health scored this page {{score}} ({{grade}}) over {{elements}} interactive elements",
@@ -2206,25 +2058,118 @@
       "suggestionsLaunch": "All {{count}} suggestion(s) are published here with no visibility rule, so a click opens them.",
       "appUrlsFailed4x": "app-urls.json failed (HTTP {{httpStatus}}); the 4.x player reads it as an empty list",
       "envRegexInvalid4x": "{{env}} has the URL pattern “{{pattern}}”, not a valid regular expression; the tenant's regex URL flag is on",
+      "envRegexUnchecked4x": "{{env}}'s URL pattern took too long to evaluate as a regular expression, so the environment the 4.x player picks for this page is not known",
       "playerOff4x": "The player is not switched on for {{env}}",
       "widgetOff4x": "Nobody sees the widget in {{env}}",
       "flowHidden4x": "“{{name}}” is hidden from the widget",
       "flowSteps4x": "{{file}} has no steps",
       "flowStepsUnread4x": "{{file}} was not read: the player loads it when the flow plays",
+      "stepsFromServer4x": "Not used: with publishing off the 4.x player gets the steps from the Assist server, so {{file}} doesn't affect this flow",
       "appUrlsFromSnippet4x": "The 4.x player fetches app-urls.json only when the page's Apty script tag has no data-app-urls list",
       "appDataOtherApp4x": "The app-data.json read is for application {{app}}, not this page's",
       "appDataIncomplete4x": "app-data.json has no config.customConfig, so the 4.x player stops while it starts",
       "widgetForAll4x": "The widget is shown to every user of {{env}}",
       "widgetSegments4x": "The widget is shown only to users of {{segments}}",
       "widgetSegmentsOrNone4x": "The widget is shown to users of {{segments}}, and to users who match no segment",
-      "flowsFromServer4x": "The publishing flag is off, so the 4.x player reads its flows from the Assist server, not flow.json",
+      "flowsFromServer4x": "The publishing flag is off: the 4.x player loads flow.json at start, but reloads its flows from the Assist server after a language change and asks it for a flow's steps",
+      "flagsUnread4x": "The feature flags could not be read, so whether the player uses {{file}} or the Assist server isn't known",
       "flowLocales4x": "“{{name}}” is listed only for users whose language is one of locale {{locales}}",
       "flowInNoSegment4x": "No segment lists “{{name}}”, so only users who match no segment get it",
       "flowSegments4x": "“{{name}}” is for users of {{segments}}, and for users who match no segment",
       "ruleNotInRules4x": "“{{name}}” names rule {{rule}}, which rules.json does not hold, so it never runs and the flow stays visible",
-      "ruleDecides4x": "Rule {{rule}} decides in the browser whether “{{name}}” is shown"
+      "ruleDecides4x": "Rule {{rule}} decides in the browser whether “{{name}}” is shown",
+      "stepsRead": "{{count}} steps, in order",
+      "stepsUnread": "? The steps of “{{name}}” were not read ({{file}})",
+      "stepsEmpty": "✗ “{{name}}” has no steps in {{file}}",
+      "stepOrderGap": "✗ The steps of “{{name}}” go {{orders}}, so the run ends after step {{endsAfter}}",
+      "startStepEntry": "Starts at an entry point whose rule is true on the page ({{count}} entry points)",
+      "startStepFirst": "Starts at step 1",
+      "startStepNone": "✗ “{{name}}” has no step 1 and no entry point",
+      "autoTriggerSteps": "{{count}} auto-trigger step(s)",
+      "autoTriggerNone": "✗ “{{name}}” has no auto-trigger step",
+      "autoTriggerUnused": "✗ “{{name}}” has auto-trigger fields on the workflow, which the 5.x player does not read, and no auto-trigger step",
+      "autoTriggerRuleTrue": "✓ Auto-trigger rule “{{rule}}” true on this page",
+      "autoTriggerRuleFalse": "✗ Auto-trigger rule “{{rule}}” false on this page",
+      "autoTriggerRuleUndecided": "? Auto-trigger rule “{{rule}}” not decided on this page",
+      "autoTriggerEveryTime": "? Auto-trigger rule “{{rule}}” is true now; with “every time” it starts the workflow only when it becomes true",
+      "autoTriggerNoRecord": "Not auto-started for this user before",
+      "autoTriggerDue": "Last auto-started on {{date}}; with {{frequency}} it may start again",
+      "autoTriggerSpent": "✗ Already auto-started for this user on {{date}} (frequency {{frequency}})",
+      "autoTriggerUserUnread": "? Whether it already started for this user needs the user's ID",
+      "autoTriggerRestricted": "? {{count}} restriction pattern(s) set: where one matches, auto-trigger is off too",
+      "autoTriggerDialog": "? An open Apty dialog or running workflow stops it: close it and reload",
+      "appDataMissing": "✗ app-data.json is not published: the player stops",
+      "themeFound": "Default theme found in theme.json",
+      "themeNotInApp": "? The default theme is not in theme.json; it must be an Apty system theme",
+      "localesEnabled": "Enabled languages: {{languages}}",
+      "localesNoneEnabled": "✗ No enabled language: the player stops",
+      "localesMissing": "✗ application-locales.json is not published: the player stops",
+      "localeStringsMissing": "✗ {{file}} is not published: the player stops",
+      "themeSystem": "Default theme is one of Apty's built-in themes",
+      "themeMissing": "✗ The default theme is in neither theme.json nor Apty's built-in themes: the player stops",
+      "oldPlayerDropsFiles": "✗ Player {{release}} rejects all of {{files}}: values older players do not know",
+      "oldPlayerVersionUnknown": "? {{files}} need player 5.2.2 or later; the player's release is not known",
+      "playerAbsent": "✗ No Apty player runs on this page: the Client's scripts did not load",
+      "playerTwice": "✗ {{count}} Apty widgets: two Client builds inject",
+      "windowScriptDead": "✗ The widget is here but window-script.js is not: window variables read undefined",
+      "presenceUnsure": "? The page's resource list is full: whether window-script.js loaded is not known",
+      "permalinkNotWorkflow": "✗ The link is not a workflow link (type {{type}})",
+      "permalinkOther": "✗ The link names another workflow, not “{{name}}”",
+      "permalinkOpens": "The link opens “{{name}}” whatever its segments and rules",
+      "permalinkAutopilotOff": "The link opens “{{name}}”; autopilot is off for it, so it runs as a normal guide",
+      "autopilotLinkOnly": "Autopilot is on for “{{name}}”: it starts only from its link with autopilot=true; the widget has no autopilot button",
+      "launchersTarget": "{{count}} launcher(s) open “{{name}}”",
+      "launchersNone": "No launcher opens “{{name}}”",
+      "launchGate": "Launchers, Ask Dapty, announcements, auto-trigger and step buttons open it only when it passes its segments and visibility rule",
+      "stepWaitOptional": "Step {{step}} waits {{seconds}} s for its element, then is skipped",
+      "stepWaitBroken": "Step {{step}} waits {{seconds}} s for its element, then shows “Step broken” until it appears",
+      "stepWaitBrokenByRelease": "Step {{step}} waits {{seconds}} s for its element on players from 5.2.4 ({{olderSeconds}} s on older ones), then shows “Step broken” until it appears",
+      "stepWaitOptionalByRelease": "Step {{step}} waits {{seconds}} s for its element on players from 5.2.4 ({{olderSeconds}} s on older ones), then is skipped",
+      "stepAdvance": "Step {{step}} moves on with {{how}}",
+      "stepInFrames": "? Step {{step}}'s element is inside {{count}} frame level(s)",
+      "stepSplit": "Step {{step}} branches on the rule “{{rule}}”",
+      "stepElementConditions": "? The screen token and the container score (at least 0.75) are not measured",
+      "listTextMissing": "✗ “{{name}}” has no name in “{{language}}” or English",
+      "listUnderLabel": "“{{name}}” is under the label {{labels}}, not in the main list",
+      "stepScreenToken": "? Step {{step}}'s element must be on its captured screen; the application's token function is not run",
+      "stepScreenUnguarded": "Step {{step}}'s element is not tied to a screen",
+      "stepContainerScore": "? The container score (at least 0.75) is not measured",
+      "stepContainersNone": "Step {{step}}'s container score does not stop it: published steps record no containers",
+      "stepScreenConstantMatch": "Step {{step}}'s element is on its captured screen: the application's token function gives that token on every screen",
+      "stepScreenConstantOther": "✗ Step {{step}}'s element is never on its captured screen: the application's token function gives another token on every screen",
+      "splitJumpMissing": "✗ The split at step {{step}} jumps to a step that is not in the workflow",
+      "splitHandOffMissing": "✗ The split at step {{step}} hands off to a workflow not published here",
+      "flagsListOnly": "The list drops it ({{count}} empty message(s)), but auto-trigger still opens it"
     },
     "rule": {
+      "CNV-09": {
+        "summary": "On this page the user matches none of the active segments that list this {{kind}} ({{segments}}), so it is hidden for them.",
+        "fix": "Check the segments' conditions against this user, or add the user to one of them, and publish."
+      },
+      "CNV-12": {
+        "summary": "The visibility rule “{{rule}}” is false on this page: {{values}}.",
+        "fix": "Check the rule against this page and user, and publish."
+      },
+      "WNV-06": {
+        "summary": "On this page the user is in none of the widget's segments ({{segments}}), so the widget does not show for them.",
+        "fix": "Check the segments' conditions against this user, or show the widget to more users, and publish."
+      },
+      "SCH-01": {
+        "summary": "Dropped by the player: {{kind}} “{{name}}” has {{field}} {{reason}} ({{file}} item {{item}}), so the player skips it.",
+        "fix": "In Studio, correct this field and publish again."
+      },
+      "SCH-02": {
+        "summary": "Rejected by the player: {{file}} has {{field}} {{reason}}, so {{means}}.",
+        "fix": "Correct it in Studio or Admin and publish again."
+      },
+      "SCH-03": {
+        "summary": "The player dropped segment “{{segment}}”, so it does not limit who sees “{{name}}”.",
+        "fix": "In Studio, open the segment, save it, and publish again."
+      },
+      "SCH-04": {
+        "summary": "The player dropped the visibility rule “{{rule}}” ({{field}} {{reason}}), so “{{name}}” is hidden.",
+        "fix": "In Studio, open the rule, save it, and publish again."
+      },
       "CNV-02": {
         "summary": "No {{kind}} named “{{name}}” is published in this environment.",
         "fix": "Publish it to the environment the user is on, or give its exact name or sourceId."
@@ -2272,6 +2217,26 @@
       "WNV-07-noneChosen": {
         "summary": "The widget is set to show only to specific segments, but none is chosen, and the option for other users is off: nobody sees it.",
         "fix": "In Admin, under “TARGET AUDIENCE”, choose the widget's segments or enable the widget for all users. Publish and reload."
+      },
+      "WNV-07-displayNone": {
+        "summary": "The widget is turned off (display {{display}}): nobody sees it.",
+        "fix": "In Admin, under “TARGET AUDIENCE”, show the widget to all users or to specific segments. Publish and reload."
+      },
+      "WNV-07-envDisplayNone": {
+        "summary": "The widget is turned off for {{env}} (display {{display}}): nobody sees it there.",
+        "fix": "In Admin, open {{env}}'s widget display setting and choose All or specific segments. Publish and reload."
+      },
+      "WNV-07-envNoneChosen": {
+        "summary": "{{env}}'s widget display is set to specific segments, but none is chosen: nobody sees the widget there.",
+        "fix": "In Admin, open {{env}}'s widget display setting and choose its segments, or show the widget to all users. Publish and reload."
+      },
+      "WNV-07-envNoActiveSegment": {
+        "summary": "{{env}}'s widget display is limited to segments that can never be active here ({{segments}}): nobody sees the widget there.",
+        "fix": "In Admin, turn one of the segments in {{env}}'s widget display setting on or fix its rule, or show the widget to all users. Publish and reload."
+      },
+      "WNV-07-envNoSetting": {
+        "summary": "The widget is turned off for {{env}}: no widget display setting is saved for it, and the player hides the widget then.",
+        "fix": "In Admin, open {{env}}'s widget display setting, choose All or specific segments and save. Publish and reload."
       },
       "LOG-01": {
         "summary": "Apty found no environment whose URL pattern matches the page, so nothing loads there.",
@@ -2416,6 +2381,10 @@
         "summary": "No environment's URL pattern matches this page, so the 4.x player loads nothing here.",
         "fix": "In 4.x Admin, give the right environment a URL that covers this page (a * covers any run of characters), publish and reload."
       },
+      "W4X-04-pulse": {
+        "summary": "Apty is in Pulse-only mode for {{env}}: the player is off and Pulse is on, so there is no widget by design.",
+        "fix": "If this environment should show the widget, turn the player on for it in 4.x Admin, publish and reload."
+      },
       "W4X-04": {
         "summary": "The player is not switched on for {{env}}, so the widget does not show.",
         "fix": "In 4.x Admin, turn the player on for this environment, publish and reload."
@@ -2455,11 +2424,100 @@
       "C4X-06-notList": {
         "summary": "{{file}} is not a list of steps, so the 4.x player fails to load “{{name}}”.",
         "fix": "In 4.x Studio, publish the flow again so its steps file is rebuilt, then reload."
+      },
+      "ST5-01": {
+        "summary": "The steps of “{{name}}” go {{orders}}, so the run ends after step {{endsAfter}}: the player looks for the next order only.",
+        "fix": "In Studio, reorder the steps so they follow on without a gap, and publish again."
+      },
+      "ST5-02": {
+        "summary": "“{{name}}” has no steps in {{file}}, so nothing opens when it is launched.",
+        "fix": "In Studio, add the workflow's steps and publish again."
+      },
+      "LC5-01": {
+        "summary": "“{{name}}” has no step 1 and no entry point, so launching it opens nothing.",
+        "fix": "In Studio, make one step the first, or mark an entry point, and publish again."
+      },
+      "AT5-01": {
+        "summary": "“{{name}}” has no auto-trigger step, so the player never starts it by itself.",
+        "fix": "In Studio, attach an auto-trigger rule to the step that should open, and publish again."
+      },
+      "AT5-01-unused": {
+        "summary": "“{{name}}” has auto-trigger fields on the workflow itself, but the 5.x player reads only auto-trigger steps, and it has none.",
+        "fix": "In Studio, attach an auto-trigger rule to the step that should open, and publish again."
+      },
+      "AT5-02": {
+        "summary": "The auto-trigger rule “{{rule}}” of “{{name}}” is false on this page, so it does not start.",
+        "fix": "Check the rule's conditions against this page and user, and publish."
+      },
+      "AT5-03": {
+        "summary": "“{{name}}” already auto-started for this user on {{date}}, and its frequency is {{frequency}}, so it does not start again yet.",
+        "fix": "This is expected for the frequency. To test again, use another user, or change the frequency in Studio."
+      },
+      "LD5-01": {
+        "summary": "app-data.json is not published for this application, so the player stops (“No application found”) and shows nothing.",
+        "fix": "Publish the application from Admin, then reload the page."
+      },
+      "LD5-03": {
+        "summary": "The application has no enabled language in application-locales.json, so the player stops (“No language found”) and shows nothing.",
+        "fix": "In Admin, enable at least one language for the application and publish."
+      },
+      "LD5-03-missing": {
+        "summary": "application-locales.json is not published, so the player has no language and stops (“No language found”).",
+        "fix": "In Admin, check the application's languages and publish again."
+      },
+      "LD5-C-8": {
+        "summary": "No Apty player runs on this page: the Apty Client's scripts did not load here (site access “on click”, a blocking policy, a file:// page, or an update without a reload).",
+        "fix": "Reload the page; if it stays, check the Apty Client's site access in chrome://extensions (“On all sites”) and that it is enabled."
+      },
+      "LD5-C-8-two": {
+        "summary": "This page has two Apty widgets: two builds of the Apty Client inject into it.",
+        "fix": "Keep one Apty Client enabled in chrome://extensions, then reload the page."
+      },
+      "LD5-C-9": {
+        "summary": "The widget is on the page but the Client's window-script.js is not, so window-variable rules fail and the external user ID reads as undefined (the Apty ID is used).",
+        "fix": "Reload the page. If it stays, the page blocks the Client's window script; report it to Apty with this case."
+      },
+      "LD5-C-1": {
+        "summary": "This page runs player {{release}}, which rejects all of {{files}}: they hold values players before 5.2.2 do not know (EVERY_TIME, CUSTOM_SCRIPT), so everything in those files is missing.",
+        "fix": "Update the player to 5.2.2 or later (republish the extension through GPO, or pin a newer version for the injected environments), or remove those values from the content and publish."
+      },
+      "LD5-03-strings": {
+        "summary": "The default language's player strings ({{file}}) are not published, so the player stops (“No locale resources found”) and shows nothing.",
+        "fix": "Ask Apty to publish the language's player strings to the content CDN, or set a default language that has them, then reload the page."
+      },
+      "LD5-02": {
+        "summary": "The application's default theme is in neither theme.json nor Apty's built-in themes, so the player stops (“No Default Theme available”) and shows nothing.",
+        "fix": "In Admin, set the application's default theme to an existing theme and publish."
+      },
+      "LC5-01-rulesFalse": {
+        "summary": "“{{name}}” has no step 1, and none of its entry points has a rule true on this page, so launching it opens nothing.",
+        "fix": "Check the entry points' rules against this page, or make one step the first, and publish again."
+      },
+      "LC5-02": {
+        "summary": "The link names another workflow, not “{{name}}”, so it does not open it.",
+        "fix": "Copy the workflow's own link from Studio and try again."
+      },
+      "LC5-02-notWorkflow": {
+        "summary": "The link is not a workflow link (aptyref type “{{type}}”), so it does not open “{{name}}”.",
+        "fix": "Copy the workflow's own link from Studio (it starts aptyref=WF:)."
+      },
+      "LI5-01": {
+        "summary": "“{{name}}” has no name in “{{language}}” or in English, so the widget list drops it in that language; a launcher, auto-trigger or link still opens it.",
+        "fix": "In Studio, add the name in this language or in English, and publish again."
+      },
+      "ST5-09": {
+        "summary": "The split at step {{step}} of “{{name}}” jumps to a step that is not in the workflow, so the run restarts at the start step instead.",
+        "fix": "In Studio, point the split at an existing step and publish again."
+      },
+      "ST5-10": {
+        "summary": "The split at step {{step}} of “{{name}}” hands off to a workflow that is not published here, so the run stays on step {{step}}.",
+        "fix": "In Studio, point the split at a published workflow, or publish that workflow here."
       }
     },
     "ruleLabel": "Rule {{ruleId}}",
     "next": {
       "fixConnection": "Fix the connection to the Apty Client first; this says nothing about the content.",
+      "fixOwnRead": "Fix what stopped the Agent reading Apty's files first (the reason is above); this says nothing about the content.",
       "reload": "Reload the problem page, then ask again.",
       "readStatus": "An empty list has several causes: read its status code and the Console next.",
       "fixRequest": "Fix the failing request first.",
@@ -2467,10 +2525,13 @@
       "denyList": "Remove the entry from Settings, Data handling, to let this file be checked.",
       "bodyLimit": "The Apty Client did not keep this file. Reload and ask again, or paste the file.",
       "openResponse": "Open the response and see what the server returned.",
-      "manual4x": "Use the manual paste path for 4.x.",
+      "caseOnPage4x": "Not checked here: this check has no 4.x version for this item. Ask about it in the chat with its page open: the case's 4.x rows check it.",
+      "evidence4x": "Not checked: what the Assist server has. With the publishing flag off, the 4.x player loads flow.json at start, but reloads its flows from the Assist server after a language change and asks that server for a flow's steps; the Agent never calls it. Get the 4.x evidence below for support.",
+      "flagsUnread4x": "Not checked: where this 4.x player reads the flows from. The feature flags could not be read, so whether it uses flow.json or the Assist server isn't known. Get the 4.x evidence below for support.",
       "nameItem": "Name the one that is missing to check it in full.",
       "whichOne": "Which one? Give the full name or the sourceId.",
       "testAsMember": "Test as a user known to match the segment, and confirm the widget shows for that user.",
+      "askPlayerVersion": "Tell me the Apty Client's version shown on chrome://extensions, or let the Agent read it with the button below.",
       "openItems": "Then look at the open checks below; the files cannot decide them.",
       "sendSupport": "Send support the Apty version, the environment, the sourceId, a screenshot of the open widget and the trimmed entry.",
       "openAppPage": "Open the application page where the widget is missing in this tab, then ask again.",
@@ -2486,7 +2547,11 @@
       "checkTiming": "Check that the element is there when the content runs (Apty retries once a second for 5 seconds), and that the item is published here and its segment matches.",
       "askDapty": "Open the widget's Ask Dapty chat on the page in this tab, ask the question again, then check again.",
       "checkKb": "Check what this application's AI knowledge holds in Admin (documents and connected repositories), and whether it covers the question.",
-      "clickAsUser": "Ask Dapty again as the user, on the page where the item's visibility rule should pass, and click the suggestion."
+      "clickAsUser": "Ask Dapty again as the user, on the page where the item's visibility rule should pass, and click the suggestion.",
+      "checkVisibilityRule": "Open the page where the visibility rule should pass and ask again; the open row names the condition that was not decided.",
+      "checkStartStep": "Open the page where the workflow should start and ask again; the start-step row names the entry-point rule that was not decided.",
+      "checkAutoTrigger": "Open the page where the workflow should start by itself and ask again; the auto-trigger row names what was not decided.",
+      "checkOpenRows": "Look at the rows marked “?” below; each names what decides it."
     },
     "notChecked": {
       "title": "Not checked from the files",
@@ -2504,6 +2569,7 @@
       "player-filters-4x": "The 4.x player's own filters: widget sign-in, a flow's schedule and tags, a widget hidden when it has no content, and frames other than the top window"
     },
     "blocker": {
+      "dropped": "Dropped by the player",
       "hidden": "Hidden from the widget",
       "no-name": "No name",
       "inactive-segments": "Only in turned-off segments"
@@ -2525,12 +2591,18 @@
       "no_page": "No web page is open in this tab, so it was not audited.",
       "audit_error": "DOM Health could not audit this page.",
       "no_frame_answered": "No frame of this page answered, so nothing was audited.",
+      "no_apty_on_page": "this page doesn't show Apty. Give the tenant, application and environment, or open a page where Apty runs.",
+      "content_host_not_allowed": "Apty's content host isn't allowed by your organization's policy (IT adds it to aptyContentOrigins).",
+      "apty_files_unread": "Apty's published files could not be read for this page.",
       "other": "it could not be read"
     },
     "causes": "Causes",
     "evidence": "Evidence",
     "fix": "Fix",
     "nextCheck": "Next check",
+    "clientVersionAllow": "Let the Agent read the Apty Client's version",
+    "clientVersionGranted": "The Agent can read the Apty Client's version: ask again to re-check.",
+    "clientVersionRefused": "Not allowed: tell me the Apty Client's version shown on chrome://extensions.",
     "checks": "Checks",
     "matches": "Matching items",
     "card": "KB card",
@@ -2541,9 +2613,13 @@
     "part": {
       "own": "Its element",
       "disabled": "Disabled element {{n}}",
-      "step": "Step {{n}}"
+      "step": "Step {{n}}",
+      "start": "The start step (step {{n}})"
     },
     "filesFromCdn": "Content files read from Apty's content CDN, as the Apty Client does not report its calls.",
+    "askDaptyGuidanceKb": "Ask Dapty guidance · KB",
+    "askDaptyRetry": "Retry Ask Dapty",
+    "askDaptyGuidanceWeb": "Ask Dapty guidance · may include web results",
     "titleDapty": "Ask Dapty chat check",
     "daptySource": {
       "client": "From the Apty Client's record of the chat: {{turns}} turn(s).",
@@ -2576,15 +2652,15 @@
     "daptyRecord": "Record the next Ask Dapty chat (2 minutes)",
     "daptyRecording": "Recording this tab: ask Dapty the question again on the page, then ask me to check again.",
     "daptyRecordFailed": "This tab could not be recorded. Open the page with the widget in this window and try again.",
-    "kbCard": {
-      "from": "From the KB card",
-      "notVerified": "Not verified",
-      "layer": "Layer {{layer}} of “{{title}}”",
-      "noVerifiedLine": "The card has no “Verified on” line."
-    },
     "filesFromCapture": "Read from the page's network capture.",
-    "getFiles": "No Apty file could be read. A 4.x tenant's files can still be read:",
-    "captureReload": "Capture and reload",
+    "filesFromReplay": "Content files fetched by the Agent from Apty's content host for the IDs given for this case: what is published now, not proof of what the Apty Client loaded.",
+    "source": {
+      "client": "Client record",
+      "agent": "published file, fetched by the Agent",
+      "capture": "page capture"
+    },
+    "getFiles": "No Apty file could be read. The files can still be read from this page:",
+    "getFiles4x": "No Apty file could be read. A 4.x tenant's files can still be read:",
     "capturing": "Capturing the page's network while it reloads…",
     "captureNone": "The page made no Apty content call. In Extension mode the 4.x Client makes them: save a HAR from its service worker.",
     "captureFailed": "The capture could not run on this tab. Save a HAR instead.",
@@ -2640,7 +2716,7 @@
     "noFileInCalls": "Apty's calls in this HAR brought no file",
     "noFileInCallsHelp": "{{count}} call(s) for Apty content failed or were recorded without a body. A check names each file's status; record again with Preserve log on and reload the page, so the calls finish.",
     "environments": "This HAR holds calls from {{count}} Apty environments; the checks read the newest one's files.",
-    "version4x": "This HAR holds 4.x content files; the checks are verified for 5.x only.",
+    "version4x": "This HAR holds 4.x content files: the HAR check covers 4.x workflows and the widget. Check other 4.x items in a case on the page.",
     "target": "What is missing?",
     "targets": {
       "workflow": "A workflow",
@@ -2672,73 +2748,6 @@
     "noDapty": "This HAR holds no Ask Dapty chat call. Record one with the widget's chat open, asking the question again.",
     "useTabPage": "Use the page open in this tab: {{page}}"
   },
-  "kbVersion": {
-    "label": "Apty version",
-    "notSure": "Not sure",
-    "fromCheck": "Apty version: {{version}}, from the check's files.",
-    "question": "Which Apty version does {{host}} run?",
-    "chipName": "Apty version for {{host}}: {{state}}",
-    "notKnown": "not known",
-    "menuLabel": "Apty version for {{host}}"
-  },
-  "kbMatches": {
-    "whichOne": "Which of these is it?",
-    "choiceMissing": "That card is not in the loaded pack.",
-    "layerName": {
-      "1": "Settings",
-      "2": "Console and Elements",
-      "3": "Network data",
-      "4": "Contact support"
-    },
-    "nextLayer": "Next: {{name}}",
-    "versionChip": {
-      "client": "{{version}}, from the Client's files",
-      "evidence": "{{version}}, from a check's files",
-      "user": "{{version}}, your choice",
-      "question": "{{version}}, from a file name in your question",
-      "unknown": "Apty version?"
-    },
-    "layers": "Card layers",
-    "layerMissing": "This layer is not in the loaded pack.",
-    "unknownSetting": "The KB has no setting called \"{{phrase}}\".",
-    "closestCards": "Closest cards, they may not mention it:",
-    "checkStudio": "Check Studio or Admin, or ask the KB owner.",
-    "askAiAnyway": "Ask the AI anyway",
-    "title": "KB cards that match",
-    "layer": "Layer {{layer}} of the card",
-    "stub": "The KB has a card for this, but its {{version}} text is not written yet.",
-    "nonEnglish": "The KB cards are in English. Ask in English, or send the question to the model.",
-    "noneForVersion": "The KB has no card that covers this for Apty {{version}}.",
-    "provenance": "Each title opens its card in Confluence.",
-    "notSent": "Shown here only; not sent to the AI model.",
-    "sentTo": "Also sent to the AI model at {{destination}}.",
-    "askForNewPack": "Ask the KB owner for a new one.",
-    "notInVersion": "This does not exist in Apty {{version}}.",
-    "otherVersions": "Cards for other Apty versions:",
-    "fileVersion": "{{file}} is a {{version}} file. On Apty {{siteVersion}} the {{what}} is {{counterpart}}.",
-    "fileKinds": {
-      "workflows": "workflow list",
-      "workflowSteps": "workflow's steps file",
-      "segments": "segment list",
-      "rules": "rule list"
-    },
-    "layerTab": {
-      "1": "Settings",
-      "2": "Console",
-      "3": "Network",
-      "4": "Support"
-    },
-    "layerDescription": "L{{layer}}, {{name}}",
-    "otherCards": "{{count}} other possible cards",
-    "otherCardsOne": "1 other possible card",
-    "notVerifiedStatement": "Not verified statement",
-    "fromKb": "From the KB",
-    "verifiedOnShort": "verified on {{what}}",
-    "aboutSource": "About this source",
-    "moreActions": "More actions for this answer",
-    "copyAnswer": "Copy answer",
-    "openInConfluence": "Open in Confluence"
-  },
   "orgPolicy": {
     "setByOrg": "Set by your organization",
     "invalid": "Your organization's policy for this extension cannot be used: {{reason}}. Until IT fixes it, no AI request is made and KB text is withheld.",
@@ -2750,18 +2759,9 @@
     "saved": "Saved",
     "provider": "Provider",
     "redactionFloorPolicy": "Required by your organization: weaker modes cannot be chosen.",
-    "redactionFloorKbPack": "Required while an Apty KB pack is loaded: Off cannot be chosen.",
     "destinationRefused": "This AI provider is not allowed by your organization. Allowed: {{allowed}}.",
     "invalidNoRequests": "Your organization's policy for this extension cannot be used ({{reason}}), so no AI request is made until IT fixes it.",
     "none": "none"
-  },
-  "kbEgressLog": {
-    "title": "KB text sent to AI",
-    "count": "Requests that carried KB card text in the last 30 days: {{count}}.",
-    "what": "Each record holds the time, the AI provider, origin and model, and the card ids and layers sent: never the card text, your question or the answer.",
-    "export": "Export (JSON)",
-    "clear": "Clear",
-    "clearLocked": "Your organization keeps this record, so it cannot be cleared here."
   },
   "turnDecision": {
     "chip": {
@@ -2770,28 +2770,14 @@
       "kb": "KB card",
       "file_fetch": "Apty Client file",
       "model": "Model",
-      "modelWithCards": "Model, with KB cards",
-      "modelExplains": "Model, explaining the checks and cards above",
+      "modelExplains": "Model, explaining the checks above",
       "versionUnknown": "Apty version unknown",
       "versionFiles": "{{version}}, from the files",
       "versionChosen": "{{version}}, your choice",
-      "packExpiresInOne": "Pack expires in {{count}} day",
-      "packExpiresIn": "Pack expires in {{count}} days",
-      "packExpired": "Pack expired",
       "versionQuestion": "{{version}}, from a file name in the question"
     },
     "copy": "Copy why this answer",
-    "kbNotSearched": "KB not searched: a check answered ({{packs}} loaded)",
-    "noPacksLoaded": "no packs",
     "why": "Why this answer",
-    "notCovered": "No KB card matched (coverage {{coverage}}, needs {{min}}).",
-    "noStrongTerm": "No KB card matched: only common words matched.",
-    "unknownSetting": "No KB card names that setting.",
-    "noPack": "No {{version}} pack is loaded.",
-    "noPackAny": "No KB pack is loaded.",
-    "error": "The KB could not be searched ({{code}}).",
-    "askedModel": "Asked the AI model.",
-    "noModel": "Connect an AI provider to ask the AI model.",
     "routeLine": "Answered by: {{route}}",
     "route": {
       "check": "the check pack {{pack}}",
@@ -2806,29 +2792,15 @@
       "unknown": "not known",
       "question": "from a file name in the question"
     },
-    "packsLine": "Packs searched: {{packs}}",
-    "packsNone": "Packs searched: none",
-    "kbLine": "KB: {{outcome}}",
-    "explainsLine": "The model explained the checks and KB cards earlier in this chat, and was told to state no Apty fact they do not hold.",
-    "outcome": {
-      "answer": "{{status}}, cards {{pageIds}}",
-      "notCovered": "not covered ({{reason}}), coverage {{coverage}}, needs {{min}}, closest card {{top}}",
-      "noPack": "no pack for {{version}}",
-      "error": "could not be searched ({{code}})",
-      "howTo": "a how-to question, left to the AI model",
-      "nonEnglish": "not in English, left to the AI model",
-      "packUnusable": "pack for {{version}} not used ({{reason}})",
-      "deliveryFailed": ", last update failed ({{outcome}})"
-    },
-    "packUnusable": {
-      "expired": "The {{version}} pack expired on {{date}}.",
-      "not_yet_valid": "The {{version}} pack was built in the future ({{date}}).",
-      "unsigned": "The {{version}} pack is not signed.",
-      "untrusted": "The {{version}} pack is not signed by a key this extension trusts.",
-      "revoked": "The {{version}} pack is signed by a revoked key."
-    },
-    "deliveryFailed": "The last update of the {{version}} pack from your organization failed ({{reason}}).",
-    "followsUnknownSetting": "KB: no setting named {{phrases}}"
+    "explainsLine": "The model explained the checks earlier in this chat, and was told to state no Apty fact they do not hold.",
+    "howToLine": "A how-to question: left to the AI model."
+  },
+  "answerFooter": {
+    "aboutSource": "About this source",
+    "moreActions": "More actions for this answer",
+    "copyAnswer": "Copy answer",
+    "openInConfluence": "Open in Confluence",
+    "versionFromCheck": "Apty version: {{version}}, from the check's files."
   },
   "firstRun": {
     "title": "Before you start",
@@ -2838,9 +2810,8 @@
     "noKey": "Use without an AI key",
     "fixLabel": "Fix: {{item}}",
     "label": {
-      "kb-4.x": "KB pack for Apty 4.x",
-      "kb-5.x": "KB pack for Apty 5.x",
       "ai": "AI model",
+      "apty": "Apty on this page",
       "client": "Apty Client",
       "policy": "Organization policy"
     },
@@ -2852,16 +2823,15 @@
     },
     "rows": {
       "checking": "Checking…",
-      "packMissing": "No {{version}} pack is imported.",
-      "packUnusable": "The {{version}} pack is not used ({{reason}}).",
-      "packReady": "Signed and trusted; expires {{expires}}.",
-      "packReadyNoExpiry": "Loaded and trusted.",
       "aiKey": "An AI key is set.",
       "aiNoKey": "No-key mode: the KB and the checks answer; nothing goes to an AI model.",
       "aiMissing": "No AI key yet. Set one, or work with the KB and checks only.",
       "clientConnected": "Connected and answering.",
       "clientNotAnswering": "Set up, but not answering.",
       "clientNotSet": "Not connected yet.",
+      "aptyFoundExtension": "Apty found on this page: {{version}}, Extension mode",
+      "aptyFoundInjected": "Apty found on this page: {{version}}, Injected mode",
+      "aptyNone": "No Apty on this page: the Agent will ask for IDs when needed",
       "policyActive": "Set by your organization.",
       "policyNone": "No organization policy: the defaults apply.",
       "policyInvalid": "Your organization's policy cannot be used; ask IT."
@@ -2879,6 +2849,7 @@
       "environmentUnknown4x": "The 4.x content files do not name the environment.",
       "environmentNone": "The content files' path names no environment.",
       "environmentNotListed": "The environment in the content files' path is not in app-urls.json.",
+      "environmentGiven": "The checks use the environment you gave, {{env}}; app-urls.json is not read.",
       "itemNotFound": "No workflow named \"{{item}}\" is in {{file}}.",
       "segmentNotFound": "No segment named \"{{segment}}\" is in {{file}}.",
       "itemAmbiguous": "{{count}} workflows match \"{{item}}\".",
@@ -2950,8 +2921,6 @@
     "siteAliases": "Show sites as customer-a, customer-b",
     "fromSite": "From {{site}}",
     "otherSiteNote": "This came from another site than the current tab.",
-    "label": "Case",
-    "continue": "Continue {{id}}",
     "continueText": "A case on this site is still open from the last 24 hours: {{id}}.",
     "outcome": {
       "open": "Open",
@@ -2961,7 +2930,7 @@
       "abandoned": "Abandoned"
     },
     "title": "Cases",
-    "description": "One case per debugging conversation: its id, symptom, Apty version, checks, finding, KB cards shown (ids only) and how it ended. Kept on this device only, for {{days}} days; nothing is sent anywhere.",
+    "description": "One case per debugging conversation: its id, symptom, Apty version, checks, finding, the finding's KB card (id only) and how it ended. Kept on this device only, for {{days}} days; nothing is sent anywhere.",
     "empty": "No cases yet.",
     "open": "Open {{id}}",
     "delete": "Delete {{id}}",
@@ -2978,7 +2947,6 @@
     "details": {
       "checks": "Checks",
       "finding": "Finding",
-      "kbShown": "KB cards shown",
       "decisions": "Turns",
       "none": "None",
       "close": "Close details"
@@ -2993,7 +2961,7 @@
     "closeDialogDescription": "How did the case end? The answer stays on this device."
   },
   "supportBundle": {
-    "nothingYet": "Nothing to bundle yet: run a check or open a KB card",
+    "nothingYet": "Nothing to bundle yet: run a check",
     "prepare": "Prepare support bundle",
     "label": "Support bundle",
     "description": "What Apty support needs for this case, with Strict redaction: KB cards as ids and links only, and no customer names, user ids, emails or tokens. Review it, then copy or download it; the extension sends nothing.",
@@ -3008,24 +2976,23 @@
       "title": "Pilot measures on this device",
       "version": "Version",
       "cases": "Cases",
-      "kbAnswered": "KB card answered",
       "checkAnswered": "Check answered",
       "notCovered": "Not covered",
-      "wrongCard": "Wrong card",
       "resolved": "Resolved",
       "escalated": "Escalated",
       "median": "Median time to first verdict",
       "seconds": "{{seconds}} s",
       "export": "Export pilot measures (CSV)",
       "csvLabel": "Pilot measures",
-      "csvDescription": "Counts by Apty version and outcome, and the median time from a case's first message to its first verdict. Ids and numbers only: no question, card text or site."
+      "csvDescription": "Counts by Apty version and outcome, and the median time from a case's first message to its first verdict. Ids and numbers only: no question, card text or site.",
+      "precisionExport": "Export rule precision (CSV)",
+      "precisionLabel": "Rule precision",
+      "precisionDescription": "One row per rule the SEs marked: rule id, marks, marks that said right, precision. Rule ids and numbers only. The owner runs the registry script on it: a rule with 20 or more marks and precision under 99% becomes a possible cause.",
+      "resolutionExport": "Export symptom resolution (CSV)",
+      "resolutionLabel": "Symptom resolution",
+      "resolutionDescription": "One row per symptom: symptom id, cases a check ran for it, cases resolved. Symptom ids and numbers only."
     },
-    "wrongCard": "Wrong card",
-    "wrongCardFor": "Wrong card: {{pageId}}",
     "rightCard": "Which card was right? (page id, optional)",
-    "save": "Save",
-    "recorded": "Recorded. Thank you.",
-    "closeCase": "Close case",
     "outcomeLabel": "How did it end?",
     "findingRight": "Was the finding right?",
     "answer": {
@@ -3035,55 +3002,15 @@
     },
     "confirmClose": "Close",
     "title": "Feedback",
-    "description": "Wrong-card marks and how cases ended, for the KB owner: ids, numbers and codes; your questions only if you include them. Kept on this device; nothing is sent.",
+    "description": "How cases ended and the pilot measures, for the KB owner: ids, numbers and codes. Kept on this device; nothing is sent.",
     "count": "{{count}} entries",
-    "includeQuestion": "Include my question",
     "exportCsv": "Export tracking sheet (CSV)",
-    "exportQuestions": "Export questions for kb:eval",
     "clear": "Clear",
     "clearLocked": "Your organization's policy is set: the feedback log cannot be cleared here.",
     "csvLabel": "Tracking sheet",
-    "csvDescription": "One row per entry: date, case id, Apty version, pack built, card shown, right card, outcome, coverage, reason, note, mark (wrong card or helped). Review it, then copy or download it.",
-    "questionsLabel": "Questions for kb:eval",
-    "questionsDescription": "Entries whose right card is known and whose question you included, in the kb:eval questions format. Review it, then copy or download it.",
-    "rightCardPick": "Which card was right? (search titles or ids, optional)",
-    "pickerNone": "No card title matches.",
-    "pickerCount": "{{count}} cards match. Use the arrow keys to choose, Enter to pick.",
-    "picked": "Right card: {{title}} ({{pageId}})",
-    "helped": "Helpful",
-    "helpedFor": "Helpful: {{pageId}}",
-    "helpedRecorded": "Marked as helpful. Thank you.",
-    "exportSynonyms": "Export proposed synonyms",
-    "synonymsLabel": "Proposed synonyms",
-    "synonymsDescription": "Words from your wrong-card questions that the right card does not contain, by card. Proposals only: the KB owner decides, and nothing changes a pack.",
-    "synonymsNeedQuestion": "Proposed synonyms come from your questions: tick Include my question to export them.",
-    "synonymsNote": "Proposals only. The KB owner decides; nothing here is applied to a pack.",
-    "pickerList": "Matching cards"
-  },
-  "kbClosest": {
-    "title": "Closest KB cards, may not match",
-    "description": "The KB did not cover this question. These cards came closest; check them before you rely on them."
-  },
-  "packFreshness": {
-    "line": "Packs: {{list}}",
-    "none": "Packs: none loaded",
-    "item": {
-      "ok": "{{version}} ok",
-      "expires": "{{version}} expires in {{count}} days",
-      "expiresOne": "{{version}} expires in 1 day",
-      "expired": "{{version}} expired",
-      "notUsed": "{{version}} not used"
-    },
-    "banner": {
-      "title": "New KB pack delivered",
-      "pack": "{{version}}: built {{date}}. New answers use it.",
-      "gotIt": "Got it",
-      "open": "Open Knowledge base"
-    },
-    "status": "KB packs"
+    "csvDescription": "One row per closed case: date, case id, Apty version, card shown, right card, outcome, note. Review it, then copy or download it."
   },
   "turnActions": {
-    "runCheck": "Run the check",
     "markLabel": "Was this cause right?",
     "mark": {
       "yes": "Right",
@@ -3094,5 +3021,211 @@
       "no": "Marked wrong. You can change it until the case closes."
     },
     "noCase": "No open case to mark."
+  },
+  "intake": {
+    "title": "Before the checks run",
+    "askFirst": "Ask-first mode is on: no Apty file is read until you press Run checks.",
+    "openPage": "Open the page where it fails, then ask again, or give the IDs below.",
+    "confirmTenant": "Use tenant {{tenant}} instead of this page's tenant ({{page}})?",
+    "needed": "(needed)",
+    "run": "Run checks",
+    "runOtherTenant": "Use this tenant and run checks",
+    "kindQuestion": "Which kind of item is it?",
+    "kind": {
+      "workflow": "Workflow",
+      "tooltip": "Tooltip",
+      "launcher": "Launcher",
+      "announcement": "Announcement",
+      "validation": "Validation",
+      "checklist": "Checklist",
+      "knowledgeContent": "Knowledge content"
+    },
+    "userCopyStep": "Open chrome://extensions, then the Apty Client's service worker, then run chrome.storage.local.get() and copy the apty_player_local_storage_user_id value under the {appId}-{envId} object.",
+    "userDevModeStep": "Or, in the page's console, run localStorage.setItem('apty_player_dev_mode', 'true'), reload, open the widget's Settings and run the check again: the Agent reads the User Id it shows.",
+    "field": {
+      "version": "Apty version",
+      "tenantId": "Tenant ID",
+      "applicationId": "Application ID",
+      "environmentId": "Environment ID",
+      "userId": "User ID"
+    },
+    "noun": {
+      "version": "The version",
+      "tenantId": "A tenant ID",
+      "applicationId": "An application ID",
+      "environmentId": "An environment ID",
+      "userId": "A user ID"
+    },
+    "from": {
+      "page": "from page",
+      "pageUrl": "from the page URL",
+      "pageUser": "found on the page",
+      "message": "from your message",
+      "pinned": "kept for this case",
+      "given": "entered here"
+    },
+    "placeholder": {
+      "page": "Matched from the page URL when the checks run"
+    },
+    "issue": {
+      "uuid": "{{noun}} is a UUID in {{version}}.",
+      "key": "{{noun}} is a short key of letters, digits, - or _ in {{version}}.",
+      "number": "{{noun}} is a number in {{version}}.",
+      "user": "A user ID cannot hold /, ?, #, %, \\ or spaces."
+    }
+  },
+  "checklist": {
+    "listLabel": "Checks",
+    "areasSummary": "Checked {{areas}} areas: {{pass}} ✓, {{fail}} ✗, {{unknown}} ?",
+    "areasSummaryOne": "Checked 1 area: {{pass}} ✓, {{fail}} ✗, {{unknown}} ?",
+    "changed": "Changed",
+    "summaryNone": "{{done}} of {{total}} checks done",
+    "summaryOne": "{{done}} of {{total}} checks done, 1 issue",
+    "summaryMany": "{{done}} of {{total}} checks done, {{issues}} issues",
+    "status": {
+      "pass": "Passed",
+      "fail": "Issue",
+      "unknown": "Not decided",
+      "info": "Information",
+      "pending": "Checking"
+    },
+    "group": {
+      "context": "Context",
+      "platform": "Platform",
+      "load": "Load",
+      "widget": "Widget",
+      "item": "Item",
+      "audience": "Audience",
+      "rules": "Rules",
+      "autoTrigger": "Auto-trigger",
+      "launch": "Launch",
+      "steps": "Steps",
+      "element": "Element",
+      "scripts": "Scripts",
+      "userHistory": "User history",
+      "knowledge": "Knowledge",
+      "notChecked": "Not checked"
+    }
+  },
+  "caseResult": {
+    "header": {
+      "issues": "Issues found, please fix all of these",
+      "candidates": "Possible causes to check",
+      "clear": "No issue found in Apty's data",
+      "noData": "Could not read Apty's data"
+    },
+    "fix": "Fix",
+    "candidates": "Possible causes to check",
+    "changed": "Changed since last check",
+    "notChecked": "Not checked ({{count}})",
+    "recheck": "Re-check",
+    "versionName": "In Apty {{version}} this is called {{name}}."
+  },
+  "versionFeature": {
+    "onboarding": "onboarding",
+    "checklists": "checklists",
+    "reminders": "reminders",
+    "autoTriggerFrequency": "workflow auto-trigger frequency",
+    "recurringAnnouncements": "recurring announcements",
+    "widgetAiChat": "the widget's Ask Dapty chat"
+  },
+  "versionFeatureTitle": {
+    "onboarding": "Onboarding",
+    "checklists": "Checklists",
+    "reminders": "Reminders",
+    "autoTriggerFrequency": "Workflow auto-trigger frequency",
+    "recurringAnnouncements": "Recurring announcements",
+    "widgetAiChat": "The widget's Ask Dapty chat"
+  },
+  "issueMark": {
+    "label": "Was this right?",
+    "correct": "Yes",
+    "wrong": "No",
+    "saved": {
+      "correct": "Marked right. You can change it until the case closes.",
+      "wrong": "Marked wrong. You can change it until the case closes."
+    },
+    "noCase": "No open case to save the mark to."
+  },
+  "askAi": {
+    "button": "Ask AI anyway",
+    "answerTitle": "AI answer · {{label}}",
+    "whyTitle": "Why this answer",
+    "whyChecks": "Checks used: {{checks}}",
+    "fellBack": "{{label}} was not used: {{reason}}",
+    "notEnoughTitle": "Not enough evidence",
+    "notEnoughBody": "No model answer passed the citation check. Check these yourself:",
+    "nextCheck": "Next: run the check again on the affected user's page, or send the case to support.",
+    "notOffered": "Ask AI anyway is offered only after a case that found nothing, when Ask Dapty gave up, errored or is not set up.",
+    "reason": {
+      "no_key": "no key set",
+      "model_unavailable": "the model is not available",
+      "auth": "not allowed (key or policy)",
+      "rate_limited": "rate limited",
+      "server": "the service failed",
+      "timeout": "timed out",
+      "quality_failed": "its answer did not pass the citation check"
+    },
+    "why": {
+      "uncited": "no citation",
+      "unresolved": "its citation is not in this case",
+      "ungrounded": "the cited card does not say it",
+      "contradicts": "contradicts a check",
+      "other_version": "cites only the other version's cards",
+      "too_long": "the answer goes on past what the check reads"
+    }
+  },
+  "troubleshooting": {
+    "title": "Troubleshooting",
+    "description": "Turn this on when reporting a problem. Detailed logs go to the extension's DevTools consoles and are never sent anywhere. They can include page content, so read them before sharing.",
+    "verbose": "Verbose logging",
+    "ignoredRoots": {
+      "label": "DOM Health: content to leave out",
+      "description": "Third-party overlays (guidance tools, chat widgets) are not the application. One per line: id:prefix, class:prefix or tag:name."
+    },
+    "pageHooks": {
+      "label": "Track client-side routing and capture console output from page load",
+      "description": "Runs a small script in each page that wraps history.pushState and buffers console output. Pages can notice it. Off: console logs start only when you ask, and DOM Health cannot measure routing."
+    },
+    "excludedSites": {
+      "label": "Sites where that script never runs",
+      "description": "One host (its subdomains included) or match pattern per line. Applies to pages loaded after the change; reload tabs that are already open."
+    },
+    "developerTools": {
+      "label": "Developer tools",
+      "description": "Shows the route probe in the DOM Health card, for onboarding a new application."
+    },
+    "thresholds": {
+      "label": "DOM Health: threshold overrides (JSON)",
+      "description": "For real-tenant validation only. Names and ranges are checked when an audit runs; every override in effect is listed in the result and the validation bundle. Leave empty for the defaults.",
+      "invalid": "Needs a JSON object whose values are all numbers. Not saved."
+    }
+  },
+  "redactionControl": {
+    "mode": {
+      "strict": {
+        "label": "Strict (recommended)",
+        "description": "Masks secrets and personal-data fields (usernames, emails, patient fields); tabs show only their origin and URLs lose their query. Values typed into form fields are not sent at all. Page text is sent as shown."
+      },
+      "standard": {
+        "label": "Standard",
+        "description": "Masks secrets and personal-data fields; keeps page titles and paths, with URL query values masked. Values typed into form fields are replaced with [masked]. Page text is sent as shown."
+      },
+      "off": {
+        "label": "Off (development only)",
+        "description": "Masks only secrets recognised by their shape (tokens, API keys, JWTs, emails) in tool results; what you type and form values are sent as they are. Never use it with real customer or patient data."
+      }
+    },
+    "title": "Redaction",
+    "description": "Applies to diagnostic data sent to your AI provider, shown in the side panel and exported.",
+    "preview": "Preview",
+    "before": "Before (sample data)",
+    "after": "After",
+    "confirmOff": {
+      "title": "Turn redaction off?",
+      "body": "Off is for development with test data only. Personal data, page titles and paths will reach your AI provider, the side panel and exports unmasked. Password or token values in a tool result can reach your AI provider too. Values that look like tokens, API keys, JWTs, bearer credentials or emails, and credential header lines, are still masked.",
+      "cancel": "Keep current mode",
+      "confirm": "Turn redaction off"
+    }
   }
 }

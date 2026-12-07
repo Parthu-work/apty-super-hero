@@ -198,6 +198,18 @@ describe("HarCheckPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("says what a 4.x HAR is checked for, not that the checks are 5.x only (C15)", async () => {
+    render(<HarCheckPage />);
+
+    choose(harFile(harOf(harEntriesOf(capture("content-4x")))));
+
+    expect(
+      await screen.findByText(
+        "This HAR holds 4.x content files: the HAR check covers 4.x workflows and the widget. Check other 4.x items in a case on the page.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("forgets the file when cleared", async () => {
     render(<HarCheckPage />);
     choose(harFile(harOf(harEntriesOf(capture()))));

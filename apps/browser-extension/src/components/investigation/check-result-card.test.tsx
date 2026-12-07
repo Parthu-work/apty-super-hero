@@ -4,14 +4,21 @@ import {
   evidenceFrom,
 } from "@apty/browser-runtime/apty/diagnosis/diagnosis-test-utils";
 import { diagnoseElementNotFound } from "@apty/browser-runtime/apty/diagnosis/element-not-found";
+import tourSteps from "@apty/browser-runtime/apty/diagnosis/fixtures/content-5x/workflow-0c000000-0000-7000-8000-000000000002.json";
+import { withStartStepElement5x } from "@apty/browser-runtime/apty/diagnosis/launch-element-5x";
 import { diagnoseLogsAndErrors } from "@apty/browser-runtime/apty/diagnosis/logs-and-errors";
 import { diagnosePageReadiness } from "@apty/browser-runtime/apty/diagnosis/page-readiness";
 import type { ClientEvidence } from "@apty/browser-runtime/apty/diagnosis/types";
 import { diagnoseWidgetNotVisible } from "@apty/browser-runtime/apty/diagnosis/widget-not-visible";
 import { diagnoseWidgetNotVisible4x } from "@apty/browser-runtime/apty/diagnosis/widget-not-visible-4x";
-import { I18nProvider } from "@apty/ui/i18n/context";
 import type { UIToolPart } from "@apty/ui/types";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 // The card's steps come from a loaded pack; here, where they are placed.
@@ -37,6 +44,25 @@ function tool(output: unknown): UIToolPart {
 
 const check = (query?: string, evidence = evidenceFrom(capture())) =>
   diagnoseContentNotVisible(evidence, "workflow", query);
+
+const CHECKLIST = [
+  {
+    id: "context",
+    group: "Context" as const,
+    label: "Apty 5.x",
+    status: "pass" as const,
+    source: "page" as const,
+    version: "5.x" as const,
+  },
+  {
+    id: "item",
+    group: "Item" as const,
+    label: "Hidden from the widget",
+    status: "fail" as const,
+    source: "agent" as const,
+    version: "5.x" as const,
+  },
+];
 
 describe("CheckResultCard", () => {
   it("shows the cause with its fix, evidence, rule and KB card", () => {
@@ -97,6 +123,459 @@ describe("CheckResultCard", () => {
         "From 5.x code at 4c406d5, not runtime-verified. Confidence: likely.",
       ),
     ).toBeInTheDocument();
+  });
+
+  describe("Ask Dapty (SE flow WP11)", () => {
+    const nothingFound = () => {
+      const result = check("Create a lead");
+      return {
+        ...result,
+        cardPageId: result.cardPageId || "123",
+        verdict: { ...result.verdict, status: "no_cause_in_data" as const },
+      };
+    };
+
+    it("shows a KB answer as guidance, outside the issues, and holds the card back", () => {
+      const result = {
+        ...nothingFound(),
+        askDapty: {
+          kind: "kb_answer",
+          label: "Ask Dapty asked: answered from the KB",
+          guidance: {
+            title: "Ask Dapty guidance · KB",
+            text: "Open the tab [1]. ![x](https://img.example.com/a.png)",
+          },
+          cardsGateOpen: false,
+        },
+      };
+      render(<CheckResultCard tool={tool(result)} />);
+
+      const guidance = screen.getByRole("region", {
+        name: "Ask Dapty guidance · KB",
+      });
+      expect(guidance).toHaveTextContent("Open the tab [1].");
+      expect(within(guidance).queryByRole("img")).toBeNull();
+      expect(within(guidance).queryByRole("link")).toBeNull();
+      expect(screen.queryByTestId("no-cause-card")).toBeNull();
+    });
+
+    it("shows no KB card and no pack hint when Ask Dapty gave up, whatever it carries (owner U-3)", () => {
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...nothingFound(),
+            askDapty: {
+              kind: "gave_up",
+              label: "Ask Dapty asked: gave up",
+              cardsGateOpen: true,
+              cardsUnavailable: "no_pack",
+              card: {
+                query: "workflow does not start",
+                result: { status: "ok", source: "kb", results: [] },
+              },
+            },
+          })}
+        />,
+      );
+      expect(screen.getByTestId("ask-dapty-row")).toHaveTextContent(
+        "Ask Dapty asked: gave up",
+      );
+      expect(
+        screen.queryByRole("region", { name: "KB cards that match" }),
+      ).toBeNull();
+      expect(screen.queryByTestId("kb-cards-unavailable")).toBeNull();
+    });
+
+    it("after a timeout says so and offers Retry, which asks Ask Dapty again for the case (owner A4)", async () => {
+      const { ChatContext } = await import("@apty/ui/components/chatbot");
+      const sendMessage = vi.fn(async () => {});
+      const timedOut = {
+        kind: "error",
+        label: "Ask Dapty didn't answer in time",
+        cardsGateOpen: true,
+        retry: true,
+      };
+      const { rerender } = render(
+        <ChatContext.Provider value={{ status: "idle", sendMessage } as never}>
+          <CheckResultCard
+            tool={tool({
+              ...nothingFound(),
+              caseRun: {
+                status: "clear",
+                headline: "No issue found in Apty's data",
+                version: "5.x",
+                symptoms: ["S-LIST"],
+                issues: [],
+                candidates: [],
+                notChecked: [],
+                rows: [],
+                question: "Create a lead is missing",
+              },
+              askDapty: timedOut,
+            })}
+          />
+        </ChatContext.Provider>,
+      );
+      expect(screen.getByTestId("ask-dapty-row")).toHaveTextContent(
+        "Ask Dapty didn't answer in time",
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Retry Ask Dapty" }));
+      expect(sendMessage).toHaveBeenCalledWith(
+        "Create a lead is missing",
+        undefined,
+        undefined,
+        { runCheck: { packId: "ask-dapty" } },
+      );
+
+      rerender(
+        <ChatContext.Provider value={{ status: "idle", sendMessage } as never}>
+          <AptyToolDisplay
+            tool={{
+              ...tool({
+                askDapty: {
+                  kind: "kb_answer",
+                  label: "Ask Dapty asked: answered from the KB",
+                  guidance: {
+                    title: "Ask Dapty guidance · KB · Apty 5.x",
+                    text: "Open the tab [1].",
+                  },
+                  cardsGateOpen: false,
+                },
+              }),
+              toolName: "ask_dapty_retry",
+            }}
+          />
+        </ChatContext.Provider>,
+      );
+      expect(
+        screen.getByRole("region", { name: "Ask Dapty guidance · KB" }),
+      ).toHaveTextContent("Open the tab [1].");
+      expect(
+        screen.queryByRole("button", { name: "Retry Ask Dapty" }),
+      ).toBeNull();
+    });
+
+    it("names the outcome when Ask Dapty gave up, with no pack card (owner U-3)", () => {
+      const plain = nothingFound();
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...plain,
+            askDapty: {
+              kind: "gave_up",
+              label: "Ask Dapty asked: gave up",
+              cardsGateOpen: true,
+            },
+          })}
+        />,
+      );
+      expect(screen.getByTestId("ask-dapty-row")).toHaveTextContent(
+        "Ask Dapty asked: gave up",
+      );
+      expect(screen.queryByTestId("ask-dapty-guidance")).toBeNull();
+      expect(screen.queryByTestId("no-cause-card")).toBeNull();
+    });
+  });
+
+  describe("the case result (SE flow WP10)", () => {
+    const caseRun = {
+      status: "issues" as const,
+      headline: "Issues found, please fix all of these",
+      version: "4.x" as const,
+      symptoms: ["S-LIST" as const],
+      issues: [
+        {
+          ruleId: "FL4-F4-05",
+          group: "Item" as const,
+          kind: "issue" as const,
+          summary:
+            "“Close a deal” is hidden from the widget (flow.json hideInWidget).",
+          fix: "In 4.x Studio, clear the flow's hide-in-widget option, publish and reload.",
+          evidence: ["flow.json: hideInWidget = true"],
+          subject: "18516",
+        },
+      ],
+      candidates: [],
+      notChecked: [],
+      rows: [],
+      question: "Close a deal is missing from the widget",
+    };
+    const fourX = {
+      packId: "content-not-visible",
+      cardPageId: "",
+      verifiedOn: "4.x code",
+      aptyVersion: "4.x",
+      subject: { kind: "workflow", query: "Close a deal", matched: [] },
+      gates: [],
+      verdict: {
+        status: "cause_found",
+        headline: caseRun.headline,
+        causes: [],
+      },
+      confidence: "likely",
+      files: [],
+      notChecked: [],
+      caseRun,
+    };
+
+    it.each([
+      [["S-LIST"], "Why “Close a deal” may not be visible"],
+      [["S-AUTO"], "Why “Close a deal” may not start by itself"],
+      [["S-LAUNCH"], "Why “Close a deal” may not open"],
+      [["S-STEP"], "Why “Close a deal” may be stuck or end early"],
+      [
+        ["S-LAUNCH", "S-AUTO"],
+        "Why “Close a deal” may not open or start by itself",
+      ],
+      [
+        ["S-VALIDATION"],
+        "Why the “Close a deal” validation may not check its field or hold its button",
+      ],
+      [["S-TOOLTIP", "S-LAUNCHER"], "Why “Close a deal” may not be visible"],
+    ])("titles the card by the symptom %j (A-2)", (symptoms, name) => {
+      render(
+        <CheckResultCard
+          tool={tool({ ...fourX, caseRun: { ...caseRun, symptoms } })}
+        />,
+      );
+      expect(screen.getByRole("region", { name })).toBeInTheDocument();
+    });
+
+    it.each([
+      [["S-LINK"], "Why “Close a deal” may not open from its link"],
+      [["S-SAVE"], "Why “Close a deal” may not stay in Saved"],
+      [["S-REMIND"], "Why the reminder for “Close a deal” may not show"],
+      [
+        ["S-LOCALE"],
+        "Why “Close a deal” may not show in the reader's language",
+      ],
+      [
+        ["S-ONBOARD"],
+        "Why the onboarding task “Close a deal” may not show or tick",
+      ],
+      [["S-LAUNCH", "S-LINK"], "Why “Close a deal” may not open"],
+    ])("titles a Phase 3 case by the symptom %j", (symptoms, name) => {
+      render(
+        <CheckResultCard
+          tool={tool({ ...fourX, caseRun: { ...caseRun, symptoms } })}
+        />,
+      );
+      expect(screen.getByRole("region", { name })).toBeInTheDocument();
+    });
+
+    it.each([
+      [["S-LINK"], "Why the Apty link may not open"],
+      [["S-SAVE"], "Why saved items may not stay saved"],
+      [["S-REMIND"], "Why the reminder may not show"],
+      [["S-LOCALE"], "Why Apty may show the wrong language"],
+      [["S-ONBOARD"], "Why the onboarding tasks may not show or tick"],
+    ])("titles a Phase 3 case with no item named by the symptom %j", (symptoms, name) => {
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...fourX,
+            subject: { kind: "workflow", matched: [] },
+            caseRun: { ...caseRun, symptoms },
+          })}
+        />,
+      );
+      expect(screen.getByRole("region", { name })).toBeInTheDocument();
+    });
+
+    it("keeps the element check's own title for a validation case", () => {
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...fourX,
+            packId: "element-not-found",
+            caseRun: { ...caseRun, symptoms: ["S-VALIDATION"] },
+          })}
+        />,
+      );
+      expect(
+        screen.getByRole("region", {
+          name: "Why Apty may not find the element of “Close a deal”",
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it("shows the case result in the check's card, then the guidance once it arrives", () => {
+      const { rerender } = render(<CheckResultCard tool={tool(fourX)} />);
+      expect(screen.getByTestId("case-result")).toHaveAttribute(
+        "data-status",
+        "issues",
+      );
+      expect(
+        screen.getByText("flow.json: hideInWidget = true"),
+      ).toBeInTheDocument();
+      expect(screen.queryByTestId("ask-dapty-guidance")).toBeNull();
+      rerender(
+        <CheckResultCard
+          tool={tool({
+            ...fourX,
+            askDapty: {
+              kind: "kb_answer",
+              label: "Ask Dapty asked: answered from the KB",
+              guidance: {
+                title: "Ask Dapty guidance · KB",
+                text: "Open Studio.",
+              },
+              cardsGateOpen: false,
+            },
+          })}
+        />,
+      );
+      expect(screen.getByTestId("ask-dapty-guidance")).toHaveTextContent(
+        "Open Studio.",
+      );
+    });
+
+    it("copies the case for support with Copy answer: rule IDs, statuses and citations, with no item ID", async () => {
+      const { ChatContext } = await import("@apty/ui/components/chatbot");
+      const { waitFor } = await import("@testing-library/react");
+      const writeText = vi.fn(async () => {});
+      Object.assign(navigator, { clipboard: { writeText } });
+      const checked = check("Take a tour");
+      render(
+        <ChatContext.Provider
+          value={
+            { status: "idle", sessionId: "s-1", sendMessage: vi.fn() } as never
+          }
+        >
+          <CheckResultCard
+            tool={tool({
+              ...checked,
+              caseRun: {
+                ...caseRun,
+                version: "5.x",
+                issues: [
+                  {
+                    ...caseRun.issues[0],
+                    ruleId: "ST5-W5-50",
+                    cardPageId: "1496842241",
+                    evidence: [
+                      "workflow-0d000000-0000-7000-8000-000000000002.json: steps go 1, 2, 4",
+                    ],
+                  },
+                ],
+                rows: [
+                  {
+                    id: "r1",
+                    group: "Step",
+                    label: "Step order",
+                    status: "fail",
+                    source: "agent",
+                    ruleId: "ST5-W5-50",
+                    version: "5.x",
+                  },
+                ],
+              },
+            })}
+          />
+        </ChatContext.Provider>,
+      );
+      fireEvent.keyDown(
+        screen.getAllByRole("button", {
+          name: "More actions for this answer",
+        })[0] as HTMLElement,
+        { key: "Enter" },
+      );
+      fireEvent.click(
+        within(screen.getByRole("menu")).getByRole("menuitem", {
+          name: "Copy answer",
+        }),
+      );
+      await waitFor(() => expect(writeText).toHaveBeenCalled());
+      const text = String((writeText.mock.calls as unknown[][])[0]?.[0]);
+      expect(text).toContain("Case: issues · Apty 5.x");
+      expect(text).toContain("Issue ST5-W5-50 (kb://1496842241)");
+      expect(text).toContain("Checks: ST5-W5-50 fail");
+      expect(text).toContain("workflow-[id].json: steps go 1, 2, 4");
+      expect(text).not.toContain("0d000000-0000-7000-8000-000000000002");
+    });
+
+    it("copies the kept checklist for support under its areas (owner U-1)", async () => {
+      const { ChatContext } = await import("@apty/ui/components/chatbot");
+      const { waitFor } = await import("@testing-library/react");
+      const writeText = vi.fn(async () => {});
+      Object.assign(navigator, { clipboard: { writeText } });
+      render(
+        <ChatContext.Provider
+          value={
+            { status: "idle", sessionId: "s-1", sendMessage: vi.fn() } as never
+          }
+        >
+          <CheckResultCard
+            tool={tool({
+              ...check("Take a tour"),
+              caseRun,
+              checklist: CHECKLIST,
+            })}
+          />
+        </ChatContext.Provider>,
+      );
+      fireEvent.keyDown(
+        screen.getAllByRole("button", {
+          name: "More actions for this answer",
+        })[0] as HTMLElement,
+        { key: "Enter" },
+      );
+      fireEvent.click(
+        within(screen.getByRole("menu")).getByRole("menuitem", {
+          name: "Copy answer",
+        }),
+      );
+      await waitFor(() => expect(writeText).toHaveBeenCalled());
+      const text = String((writeText.mock.calls as unknown[][])[0]?.[0]);
+      expect(text).toContain("Checklist: Checked 2 areas: 1 ✓, 1 ✗, 0 ?");
+      expect(text).toContain("    ✗ Hidden from the widget");
+    });
+
+    it("leaves out of the case section what the check's own card already shows", () => {
+      const checked = check("Take a tour");
+      const shown = checked.verdict.causes[0];
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...checked,
+            caseRun: {
+              ...caseRun,
+              version: "5.x",
+              issues: [
+                {
+                  ...caseRun.issues[0],
+                  ruleId: "LI5-X",
+                  evidence: shown?.evidence ?? [],
+                },
+                {
+                  ...caseRun.issues[0],
+                  ruleId: "ST5-W5-50",
+                  evidence: ["steps go 1, 2, 4"],
+                },
+              ],
+            },
+          })}
+        />,
+      );
+      const section = screen.getByTestId("case-result");
+      expect(section.querySelector('[data-rule-id="LI5-X"]')).toBeNull();
+      expect(
+        section.querySelector('[data-rule-id="ST5-W5-50"]'),
+      ).not.toBeNull();
+    });
+
+    it("adds the case above a 5.x check's own card", () => {
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...check("Take a tour"),
+            caseRun: { ...caseRun, version: "5.x" },
+          })}
+        />,
+      );
+      expect(screen.getByTestId("case-result")).toBeInTheDocument();
+      expect(screen.getByTestId("verdict-what-to-do")).toBeInTheDocument();
+    });
   });
 
   it("lists every blocked item when no item was named", () => {
@@ -162,25 +641,6 @@ describe("CheckResultCard", () => {
         "Fix the connection to the Apty Client first; this says nothing about the content.",
       ),
     ).toBeInTheDocument();
-  });
-
-  it("shows the card in Chinese when the language is zh", async () => {
-    const languageStorage = {
-      load: vi.fn().mockResolvedValue("zh"),
-      save: vi.fn(),
-      watch: vi.fn(() => () => {}),
-    };
-    render(
-      <I18nProvider storageAdapter={languageStorage as never}>
-        <CheckResultCard tool={tool(check("Take a tour"))} />
-      </I18nProvider>,
-    );
-
-    expect(await screen.findByText("已找到原因")).toBeInTheDocument();
-    expect(
-      screen.getAllByText("“Take a tour”开启了“在小组件中隐藏”。"),
-    ).toHaveLength(2);
-    expect(screen.queryByText("Cause found")).toBeNull();
   });
 
   it("shows a 4.x widget check with its rule text and its 4.x card (K14)", () => {
@@ -263,8 +723,9 @@ describe("CheckResultCard", () => {
     };
     appData.config.widgetConfig.enabledForOtherUser = false;
     appData.config.widgetConfig.selectedSegments = [];
+    // The application-level audience decides only for players before 5.2.4.
     const result = diagnoseWidgetNotVisible(
-      evidenceFrom(files),
+      { ...evidenceFrom(files), playerRelease: "5.2.3" },
       "https://uat.crm.example.com/leads/42",
     );
 
@@ -276,6 +737,31 @@ describe("CheckResultCard", () => {
       ).length,
     ).toBeGreaterThan(0);
     expect(screen.queryByText(/\(\)/)).toBeNull();
+  });
+
+  it("words an environment with no widget display setting, from player 5.2.4", () => {
+    const files = capture() as Record<string, unknown>;
+    const appData = files["app-data.json"] as {
+      environments: Array<Record<string, unknown>>;
+    };
+    delete appData.environments[1]?.widgetDisplayConfig;
+    const result = diagnoseWidgetNotVisible(
+      { ...evidenceFrom(files), playerRelease: "5.2.4" },
+      "https://uat.crm.example.com/leads/42",
+    );
+
+    render(<CheckResultCard tool={tool(result)} />);
+
+    expect(
+      screen.getAllByText(
+        "The widget is turned off for UAT: no widget display setting is saved for it, and the player hides the widget then.",
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(
+        "In Admin, open UAT's widget display setting, choose All or specific segments and save. Publish and reload.",
+      ).length,
+    ).toBeGreaterThan(0);
   });
 
   it("lists the open widget checks when the files show no blocker", () => {
@@ -293,44 +779,6 @@ describe("CheckResultCard", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows the widget check and a missing translation in Chinese", async () => {
-    const languageStorage = {
-      load: vi.fn().mockResolvedValue("zh"),
-      save: vi.fn(),
-      watch: vi.fn(() => () => {}),
-    };
-    const widget = diagnoseWidgetNotVisible(
-      evidenceFrom(capture()),
-      "https://other.example.org/x",
-    );
-    const language = diagnoseContentNotVisible(
-      evidenceFrom(capture()),
-      "workflow",
-      "Create a lead",
-      "fr",
-    );
-    render(
-      <I18nProvider storageAdapter={languageStorage as never}>
-        <CheckResultCard tool={tool(widget)} />
-        <CheckResultCard tool={tool(language)} />
-      </I18nProvider>,
-    );
-
-    expect(
-      await screen.findByRole("region", { name: "小组件为何可能不可见" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getAllByText(
-        "没有环境的 URL 模式匹配此页面，因此 Apty 在这里不加载任何内容。",
-      ),
-    ).toHaveLength(2);
-    expect(
-      screen.getAllByText(
-        "“Create a lead”没有法语（fr）名称，因此小组件不会向法语用户显示它。",
-      ),
-    ).toHaveLength(2);
-  });
-
   const logsResult = () =>
     diagnoseLogsAndErrors({
       connection: { ok: true },
@@ -343,6 +791,35 @@ describe("CheckResultCard", () => {
       ],
       page: undefined,
     });
+
+  // Push 4 parity: a case's card names the case's version even when its pack sets none
+  // and nothing else in the chat has told the panel this site's version.
+  it.each([
+    "4.x",
+    "5.x",
+  ] as const)("names the case's version, %s, on a logs case's source line", (version) => {
+    render(
+      <CheckResultCard
+        tool={tool({
+          ...logsResult(),
+          caseRun: {
+            status: "no_data",
+            headline: "Could not read Apty's data",
+            version,
+            symptoms: ["S-LOGS"],
+            issues: [],
+            candidates: [],
+            notChecked: [],
+            rows: [],
+            question: "any errors in the console?",
+          },
+        })}
+      />,
+    );
+    expect(screen.getByTestId("kb-source-line")).toHaveTextContent(
+      `From a check · ${version}`,
+    );
+  });
 
   it("shows the logs check: each message the cards name, a failed content request, and what it could not read", () => {
     render(<CheckResultCard tool={tool(logsResult())} />);
@@ -368,76 +845,6 @@ describe("CheckResultCard", () => {
         "CORS blocks, which the browser does not report to the page",
       ),
     ).toBeInTheDocument();
-  });
-
-  it("shows the logs check in Chinese", async () => {
-    const languageStorage = {
-      load: vi.fn().mockResolvedValue("zh"),
-      save: vi.fn(),
-      watch: vi.fn(() => () => {}),
-    };
-    render(
-      <I18nProvider storageAdapter={languageStorage as never}>
-        <CheckResultCard tool={tool(logsResult())} />
-      </I18nProvider>,
-    );
-
-    expect(
-      await screen.findByRole("region", { name: "错误与日志" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getAllByText(
-        "Apty Client 请求 segment.json 失败，因此其中的内容无法到达播放器。",
-      ).length,
-    ).toBeGreaterThan(0);
-  });
-
-  it("shows the Chinese card in Chinese: where a line was read and why logs, the console or an audit could not be read (10)", async () => {
-    const languageStorage = {
-      load: vi.fn().mockResolvedValue("zh"),
-      save: vi.fn(),
-      watch: vi.fn(() => () => {}),
-    };
-    const logs = diagnoseLogsAndErrors({
-      connection: { ok: true },
-      clientLogs: {
-        ok: false,
-        failure: "no_response",
-        message: "The Apty Client did not answer the logs request.",
-      },
-      calls: [],
-      page: {
-        ok: true,
-        lines: [{ level: "debug", message: "No active application found" }],
-        framesRead: 1,
-        framesDisabled: 0,
-      },
-    });
-    const { unmount } = render(
-      <I18nProvider storageAdapter={languageStorage as never}>
-        <CheckResultCard tool={tool(logs)} />
-      </I18nProvider>,
-    );
-    await screen.findByRole("region", { name: "错误与日志" });
-    const card = screen.getByRole("region", { name: "错误与日志" });
-    expect(card).not.toHaveTextContent("did not answer");
-    expect(
-      within(card).getAllByText(
-        "页面控制台：没有环境匹配此页面（“No active application found”）",
-      ).length,
-    ).toBeGreaterThan(0);
-    unmount();
-
-    render(
-      <I18nProvider storageAdapter={languageStorage as never}>
-        <CheckResultCard tool={tool(diagnosePageReadiness(undefined))} />
-      </I18nProvider>,
-    );
-    expect(
-      (await screen.findAllByText("此标签页中没有打开网页，因此未进行审计。"))
-        .length,
-    ).toBeGreaterThan(0);
-    expect(screen.queryByText(/No web page is open/)).toBeNull();
   });
 
   const twoMatches = async () => ({
@@ -483,29 +890,52 @@ describe("CheckResultCard", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows the selector check in Chinese, the element's place included", async () => {
-    const languageStorage = {
-      load: vi.fn().mockResolvedValue("zh"),
-      save: vi.fn(),
-      watch: vi.fn(() => () => {}),
-    };
-    const result = await selectorResult();
-    render(
-      <I18nProvider storageAdapter={languageStorage as never}>
-        <CheckResultCard tool={tool(result)} />
-      </I18nProvider>,
+  const startStepMissing = async () => {
+    const evidence = evidenceFrom({
+      ...capture(),
+      "workflow-0c000000-0000-7000-8000-000000000002.json": tourSteps,
+    });
+    const checked = diagnoseContentNotVisible(
+      evidence,
+      "workflow",
+      "Take a tour",
+      undefined,
+      { symptom: "S-LAUNCH" },
     );
+    return withStartStepElement5x(
+      checked,
+      evidence,
+      "Take a tour",
+      async () => ({
+        ok: true as const,
+        frames: [
+          {
+            depth: 0,
+            sameOriginAsTop: true,
+            answered: true,
+            test: {
+              invalid: false,
+              matchCount: 0,
+              renderedCount: 0,
+              brokenHostIndex: null,
+              shadowMatches: 0,
+              chosen: null,
+            },
+          },
+        ],
+      }),
+    );
+  };
+
+  it("names the start step by its order when its element is missing (A-5, D-3)", async () => {
+    render(<CheckResultCard tool={tool(await startStepMissing())} />);
 
     expect(
-      await screen.findByRole("region", {
-        name: "Apty 可能找不到“Email format”元素的原因",
-      }),
-    ).toBeInTheDocument();
-    expect(
       screen.getAllByText(
-        "禁用元素 1：选择器匹配 2 个元素（2 个已渲染）。Apty 使用第一个已渲染的元素，它可能不是你要的那个。",
+        "The start step (step 1): the stored selector matches nothing on this page.",
       ).length,
     ).toBeGreaterThan(0);
+    expect(screen.queryByText(/^Step 2:/)).toBeNull();
   });
 
   it("shows a screen-gated element as an open check without its token or the application's function (N9)", async () => {
@@ -646,6 +1076,96 @@ describe("CheckResultCard", () => {
 
     expect(screen.getByText("Cause found")).toBeInTheDocument();
   });
+
+  it("keeps the checklist above the result card once the checks finish (owner U-1)", () => {
+    render(
+      <AptyToolDisplay
+        tool={tool({
+          ...check("Take a tour"),
+          checklist: CHECKLIST,
+          caseRun: {
+            status: "clear",
+            headline: "No issue found in Apty's data",
+            version: "5.x",
+            symptoms: ["S-LIST"],
+            issues: [],
+            candidates: [],
+            notChecked: [],
+            rows: [],
+            changed: ["item"],
+          },
+        })}
+      />,
+    );
+    const list = screen.getByTestId("case-checklist");
+    expect(list).toHaveTextContent("Checked 2 areas: 1 ✓, 1 ✗, 0 ?");
+    expect(
+      list.compareDocumentPosition(screen.getByText("Cause found")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      list.querySelector('[data-row-id="item"][data-changed]'),
+    ).not.toBeNull();
+  });
+
+  it("falls back to the streamed rows when the result has no kept checklist", () => {
+    render(
+      <AptyToolDisplay
+        tool={{ ...tool(check("Take a tour")), progress: CHECKLIST }}
+      />,
+    );
+    expect(screen.getByTestId("case-checklist")).toHaveTextContent(
+      "Hidden from the widget",
+    );
+  });
+
+  it("shows a reopened case's kept checklist above the note (owner U-1)", () => {
+    render(
+      <AptyToolDisplay tool={tool({ notKept: true, checklist: CHECKLIST })} />,
+    );
+    expect(screen.getByTestId("case-checklist")).toHaveTextContent(
+      "Checked 2 areas: 1 ✓, 1 ✗, 0 ?",
+    );
+    expect(
+      screen.getByText(/^Not kept: what this case read/),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a reopened case's kept version note above its checklist (owner 3b-F3)", () => {
+    render(
+      <AptyToolDisplay
+        tool={tool({
+          notKept: true,
+          checklist: CHECKLIST,
+          caseRun: {
+            versionNotes: [
+              {
+                kind: "renamed",
+                version: "4.x",
+                asked: "S-CHECKLIST",
+                feature: "checklists",
+                name: "onboarding",
+              },
+            ],
+          },
+        })}
+      />,
+    );
+    const note = screen.getByText("In Apty 4.x this is called onboarding.");
+    expect(
+      note.compareDocumentPosition(screen.getByTestId("case-checklist")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("shows a note, not a card, for a reopened case whose result was not stored (D-2, AUDIT A13)", () => {
+    render(<AptyToolDisplay tool={tool({ notKept: true })} />);
+
+    expect(
+      screen.getByText(/^Not kept: what this case read/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("region")).toBeNull();
+  });
 });
 
 describe("the verdict's support step (KB-RAG K25, L2)", () => {
@@ -710,7 +1230,7 @@ describe("a verdict that leads with what to do (KB-RAG K29, D4)", () => {
     expect(within(todo).queryByText("Checks")).toBeNull();
   });
 
-  it("no cause: says so in one sentence, then the card's steps under What to do", () => {
+  it("no cause: says so in one sentence, with no pack text under What to do (owner U-3)", () => {
     const found = check("Take a tour");
     const clean = {
       ...found,
@@ -724,10 +1244,10 @@ describe("a verdict that leads with what to do (KB-RAG K29, D4)", () => {
     const { result, todo } = parts("Why “Take a tour” may not be visible");
     expect(result).toHaveTextContent("No cause found in the files.");
     expect(found.cardPageId).toBeTruthy();
-    expect(within(todo).getByTestId("no-cause-card")).toBeInTheDocument();
+    expect(within(todo).queryByTestId("no-cause-card")).toBeNull();
   });
 
-  it("no data: says so in one sentence with what is missing, then the card's steps and the evidence route under What to do", () => {
+  it("no data: says so in one sentence with what is missing, then the evidence route under What to do, with no pack text (owner U-3)", () => {
     const unreachable: ClientEvidence = {
       connection: {
         ok: false,
@@ -746,9 +1266,7 @@ describe("a verdict that leads with what to do (KB-RAG K29, D4)", () => {
     expect(todo).toHaveTextContent(
       "Fix the connection to the Apty Client first; this says nothing about the content.",
     );
-    if (noData.cardPageId) {
-      expect(within(todo).getByTestId("no-cause-card")).toBeInTheDocument();
-    }
+    expect(within(todo).queryByTestId("no-cause-card")).toBeNull();
   });
 
   it("carries the same source line and action row as a KB answer, the support bundle in its ⋯ menu", async () => {
@@ -768,7 +1286,6 @@ describe("a verdict that leads with what to do (KB-RAG K29, D4)", () => {
               route: "check",
               version: "5.x",
               versionSource: "files",
-              packs: [],
             },
             message: {} as never,
           }}
@@ -804,5 +1321,199 @@ describe("a verdict that leads with what to do (KB-RAG K29, D4)", () => {
       "Prepare support bundle",
       "Open in Confluence",
     ]);
+  });
+});
+
+describe("SE flow WP13: Was this right? on a found cause", () => {
+  async function renderInChat(output: unknown) {
+    const { ChatContext } = await import("@apty/ui/components/chatbot");
+    render(
+      <ChatContext.Provider
+        value={
+          { status: "idle", sessionId: "s-1", sendMessage: vi.fn() } as never
+        }
+      >
+        <CheckResultCard tool={tool(output)} />
+      </ChatContext.Provider>,
+    );
+  }
+
+  it("saves the mark on the cause's rule into the chat's open case for the check's site", async () => {
+    const { caseRecorder } = await import("../../services/cases");
+    const markIssue = vi
+      .spyOn(caseRecorder(), "markIssue")
+      .mockResolvedValue({} as never);
+    await renderInChat({ ...check("Take a tour"), siteKey: "site-fixture" });
+    const mark = screen.getByTestId("issue-mark");
+    fireEvent.click(within(mark).getByRole("button", { name: "Yes" }));
+    expect(
+      await within(mark).findByText(/^Marked right\./),
+    ).toBeInTheDocument();
+    expect(markIssue).toHaveBeenCalledWith(
+      "s-1",
+      "CNV-03",
+      "correct",
+      "site-fixture",
+    );
+    markIssue.mockRestore();
+  });
+
+  it("is not offered outside a chat, or when the check found no cause", async () => {
+    render(<CheckResultCard tool={tool(check("Take a tour"))} />);
+    expect(screen.queryByTestId("issue-mark")).toBeNull();
+    cleanup();
+    const found = check("Take a tour");
+    await renderInChat({
+      ...found,
+      verdict: { ...found.verdict, status: "no_data" as const },
+    });
+    expect(screen.getByText("Rule CNV-03")).toBeInTheDocument();
+    expect(screen.queryByTestId("issue-mark")).toBeNull();
+  });
+});
+
+describe("CheckResultCard, a feature not in this version (owner C15 step 4)", () => {
+  const notInVersion = {
+    packId: "content-not-visible",
+    cardPageId: "",
+    verifiedOn: "",
+    aptyVersion: "4.x",
+    subject: { kind: "workflow", query: "Create a lead", matched: [] },
+    gates: [],
+    verdict: {
+      status: "out_of_scope",
+      headline: "Apty 4.x has no reminders.",
+      causes: [],
+    },
+    confidence: "unknown",
+    files: [],
+    notChecked: [],
+    notInVersion: {
+      kind: "notInVersion",
+      version: "4.x",
+      asked: "S-REMIND",
+      feature: "reminders",
+      closest: ["autoTriggerFrequency", "recurringAnnouncements"],
+      suggest: "S-AUTO",
+    },
+  };
+
+  it("says the version has no such feature, names both close features in order as not verified, suggests the auto-start question, and shows no check", () => {
+    render(<CheckResultCard tool={tool(notInVersion)} />);
+    const card = screen.getByRole("region", { name: "Reminders in Apty 4.x" });
+    expect(within(card).getByText("Not in Apty 4.x")).toBeInTheDocument();
+    expect(
+      within(card).getByText(
+        "Apty 4.x has no reminders: the released 4.x player has none, so no check ran.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(card).getByText(
+        "Close 4.x features, each NOT VERIFIED as the same feature:",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(card)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["workflow auto-trigger frequency", "recurring announcements"]);
+    expect(
+      within(card).getByText(
+        "If you mean a workflow that keeps coming back, ask: “the workflow 'Create a lead' keeps starting by itself”.",
+      ),
+    ).toBeInTheDocument();
+    expect(card.textContent).not.toMatch(/✗|Cause found|Get evidence|Fix:/);
+  });
+
+  it("4.x: names the widget's Ask Dapty chat as missing, never Ask Dapty itself, and lists no close feature (owner P4-Q2)", () => {
+    render(
+      <CheckResultCard
+        tool={tool({
+          ...notInVersion,
+          subject: { kind: "workflow", matched: [] },
+          verdict: {
+            ...notInVersion.verdict,
+            headline:
+              "The released 4.x player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49).",
+          },
+          notInVersion: {
+            kind: "notInVersion",
+            version: "4.x",
+            asked: "S-DAPTY",
+            feature: "widgetAiChat",
+            closest: [],
+          },
+        })}
+      />,
+    );
+    const card = screen.getByRole("region", {
+      name: "The widget's Ask Dapty chat in Apty 4.x",
+    });
+    expect(
+      within(card).getByText(
+        "The released 4.x player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49), so no check ran.",
+      ),
+    ).toBeInTheDocument();
+    expect(card.textContent).not.toMatch(/no Ask Dapty/);
+    expect(within(card).queryAllByRole("listitem")).toEqual([]);
+    expect(card.textContent).not.toMatch(/NOT VERIFIED|keeps coming back/);
+  });
+
+  // Owner P4-Q3: only Copy answer, with the title and the sentence.
+  it.each([
+    [
+      "reminders",
+      notInVersion,
+      "Reminders in Apty 4.x\nApty 4.x has no reminders: the released 4.x player has none, so no check ran.",
+    ],
+    [
+      "the widget's chat",
+      {
+        ...notInVersion,
+        notInVersion: {
+          kind: "notInVersion",
+          version: "4.x",
+          asked: "S-DAPTY",
+          feature: "widgetAiChat",
+          closest: [],
+        },
+      },
+      "The widget's Ask Dapty chat in Apty 4.x\nThe released 4.x player has no AI chat in the widget (5.x has it: OpenedWidget.tsx:49), so no check ran.",
+    ],
+  ])("%s: a ⋯ menu with only Copy answer, which copies the title and the sentence", async (_name, output, copied) => {
+    const { ChatContext } = await import("@apty/ui/components/chatbot");
+    const { waitFor } = await import("@testing-library/react");
+    const writeText = vi.fn(async () => {});
+    Object.assign(navigator, { clipboard: { writeText } });
+    render(
+      <ChatContext.Provider
+        value={
+          { status: "idle", sessionId: "s-1", sendMessage: vi.fn() } as never
+        }
+      >
+        <CheckResultCard tool={tool(output)} />
+      </ChatContext.Provider>,
+    );
+    const card = screen.getByRole("region", {
+      name: copied.split("\n")[0],
+    });
+    expect(within(card).queryByTestId("kb-source-line")).toBeNull();
+    fireEvent.keyDown(
+      within(card).getByRole("button", {
+        name: "More actions for this answer",
+      }),
+      { key: "Enter" },
+    );
+    const menu = screen.getByRole("menu");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Copy answer"]);
+    fireEvent.click(
+      within(menu).getByRole("menuitem", { name: "Copy answer" }),
+    );
+    await waitFor(() => expect(writeText).toHaveBeenCalled());
+    expect((writeText.mock.calls as unknown[][])[0]?.[0]).toBe(copied);
   });
 });

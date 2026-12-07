@@ -35,6 +35,7 @@ const mockManagementGet = vi.hoisted(() => vi.fn());
   },
 };
 
+import { setOrgPolicySource } from "../runtime/org-policy";
 import { queryEvidenceJson } from "./evidence-json-query";
 import { clearEvidence, getEvidence } from "./evidence-store";
 import {
@@ -43,6 +44,12 @@ import {
   inspectResource,
   listServiceWorkerLogs,
 } from "./extension-network-inspector";
+
+// These tests cover the Apty Client's record, which the policy must allow (SE flow WP3).
+setOrgPolicySource({
+  read: async () => ({ aptyClientRecord: "optional" }),
+  watch: () => () => {},
+});
 
 const OK_STATUS = { running: true, lastActivity: 1 };
 const CONV = "wp1-acceptance";

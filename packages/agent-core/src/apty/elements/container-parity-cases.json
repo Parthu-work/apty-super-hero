@@ -1,0 +1,82 @@
+{
+  "source": "apty-dap@3f3adba packages/libs/client/element-identification/src/containers.ts:20-32 with select.ts, bundled as they are (options.ts reduced to DEFAULT_SELECTOR_FORMAT) and run in jsdom on each case's page",
+  "cases": [
+    {
+      "name": "no containers passes at once (containers.ts:21-23; every published 5.x step, element-identification.mapper.ts:15,27,38)",
+      "containers": [],
+      "threshold": 0.75,
+      "page": "<div id='main'></div>",
+      "expected": true
+    },
+    {
+      "name": "every container on the page",
+      "containers": ["#main", ".row"],
+      "threshold": 0.75,
+      "page": "<div id='main'><p class='row'></p></div>",
+      "expected": true
+    },
+    {
+      "name": "no container on the page still passes: a missing match is undefined, which is !== null",
+      "containers": ["#gone", ".absent", "section.x", "#nope"],
+      "threshold": 0.75,
+      "page": "<div id='main'></div>",
+      "expected": true
+    },
+    {
+      "name": "an invalid selector counts as found (select falls back to jQuery, then [])",
+      "containers": ["[[bad"],
+      "threshold": 0.75,
+      "page": "<div id='main'></div>",
+      "expected": true
+    },
+    {
+      "name": "one empty of four meets ceil(4 * 0.75) = 3",
+      "containers": ["#main", "", "#gone", ".absent"],
+      "threshold": 0.75,
+      "page": "<div id='main'></div>",
+      "expected": true
+    },
+    {
+      "name": "two empty of four fall short of 3",
+      "containers": ["#main", "", "", ".row"],
+      "threshold": 0.75,
+      "page": "<div id='main'><p class='row'></p></div>",
+      "expected": false
+    },
+    {
+      "name": "all empty fails",
+      "containers": ["", ""],
+      "threshold": 0.75,
+      "page": "<div id='main'></div>",
+      "expected": false
+    },
+    {
+      "name": "one empty of one fails: ceil(0.75) = 1",
+      "containers": [""],
+      "threshold": 0.75,
+      "page": "<div id='main'></div>",
+      "expected": false
+    },
+    {
+      "name": "one empty of three falls short of ceil(2.25) = 3",
+      "containers": ["#main", "", ".row"],
+      "threshold": 0.75,
+      "page": "<div id='main'><p class='row'></p></div>",
+      "expected": false
+    },
+    {
+      "name": "a lower threshold: one empty of three meets ceil(1.5) = 2",
+      "containers": ["#main", "", ".row"],
+      "threshold": 0.5,
+      "page": "<div id='main'><p class='row'></p></div>",
+      "expected": true
+    },
+    {
+      "name": "threshold 1 needs every container non-empty",
+      "containers": ["#main", ""],
+      "threshold": 1,
+      "page": "<div id='main'></div>",
+      "expected": false
+    }
+  ]
+}

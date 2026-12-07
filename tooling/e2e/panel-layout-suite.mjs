@@ -1,11 +1,11 @@
 /**
  * KB-RAG K29, L1 to L4: the panel at the side panel's real sizes (320, 400
  * and 480 px wide; 600 and 900 px tall) with the real header, a case open
- * (by a visibility check answered without the model) and three KB answers
- * of three cards each. Everything above the chat is at most 96 px, the
- * chat is at least 65% of the panel, the document never scrolls and only
- * the message list can. The Close case dialog leaves the chat as it was,
- * a layer switch or a disclosure moves nothing, a new answer moves the
+ * (by a visibility check answered without the model) and three stored
+ * model answers (they were KB answers before owner U-3). Everything above
+ * the chat is at most 96 px, the chat is at least 65% of the panel, the
+ * document never scrolls and only the message list can. The Close case
+ * dialog leaves the chat as it was, a disclosure moves nothing, a new answer moves the
  * view only for an SE at the bottom, and the scroll button covers no text.
  * No model call; synthetic data only.
  *
@@ -16,7 +16,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { kbAnswers } from "./fixtures/kb-answers.mjs";
+import { storedAnswers } from "./fixtures/stored-answers.mjs";
 import {
   axeInBothThemes,
   caseChip,
@@ -204,7 +204,7 @@ export function panelLayoutSuite(names) {
     app = await browser.context.newPage();
     await app.goto(`${site.origin}/app.html`);
     panel = await openSidePanel(browser, model, app, { aiToken: "" });
-    await openStoredConversation(panel, kbAnswers(3));
+    await openStoredConversation(panel, storedAnswers(3));
     await panel.getByText("ANSWER 2:").waitFor({ timeout: 30_000 });
     await sendChat(panel, SYMPTOM);
     await panel
@@ -254,16 +254,9 @@ export function panelLayoutSuite(names) {
 
   if (names.includes("header")) {
     describe("the header by keyboard, light and dark (KB-RAG K29, L1)", () => {
-      it("the pack icon names every pack, and the case menu opens, moves and closes by keyboard", async () => {
+      it("has no pack icon (owner U-3), and the case menu opens, moves and closes by keyboard", async () => {
         await atSize(400, 900);
-        const packs = panel
-          .getByTestId("kb-pack-status")
-          .filter({ visible: true });
-        assert.match(await packs.getAttribute("data-tone"), /^(none|ok)$/);
-        await packs.focus();
-        const tooltip = panel.getByTestId("kb-pack-status-tooltip").first();
-        await tooltip.waitFor();
-        assert.match(await tooltip.innerText(), /none loaded/);
+        assert.equal(await panel.getByTestId("kb-pack-status").count(), 0);
         let violations = await axeInBothThemes(panel);
         assert.deepEqual(violations, [], describeViolations(violations));
 
@@ -290,39 +283,29 @@ export function panelLayoutSuite(names) {
   }
 
   if (names.includes("delivery")) {
-    describe("one clear answer at a glance (KB-RAG K29, D1, D2)", () => {
+    describe("one clear answer at a glance (KB-RAG K29, D1, D2; owner U-3)", () => {
+      const verdict = () =>
+        panel
+          .getByRole("region", { name: "Why “Take a tour” may not be visible" })
+          .first();
+
       for (const width of WIDTHS) {
-        it(`each three-card answer shows one open card, one fold line, one source line and at most 8 controls at ${width} px`, async () => {
+        it(`the check's answer shows one source line and no KB card at ${width} px`, async () => {
           await atSize(width, 900);
-          const answers = panel.getByRole("region", {
-            name: "KB cards that match",
-          });
-          assert.equal(await answers.count(), 3);
-          for (const answer of await answers.all()) {
-            assert.equal(await answer.getByRole("article").count(), 1);
-            assert.equal(
-              await answer
-                .getByRole("button", { name: /other possible cards?$/ })
-                .count(),
-              1,
-            );
-            assert.equal(await answer.getByTestId("kb-source-line").count(), 1);
-            const stops = await answer.evaluate(
-              (root) =>
-                [
-                  ...root.querySelectorAll("a[href], button, input, select"),
-                ].filter((el) => el.tabIndex >= 0 && !el.disabled).length,
-            );
-            assert.ok(stops <= 8, `${stops} controls`);
-          }
+          const answer = verdict();
+          assert.equal(await answer.getByTestId("kb-source-line").count(), 1);
+          assert.equal(
+            await panel
+              .getByRole("region", { name: "KB cards that match" })
+              .count(),
+            0,
+          );
         });
       }
 
-      it("the folded answer and its ⋯ menu pass axe in light and dark, by keyboard", async () => {
+      it("the answer's ⋯ menu passes axe in light and dark, by keyboard", async () => {
         await atSize(400, 900);
-        const answer = panel
-          .getByRole("region", { name: "KB cards that match" })
-          .first();
+        const answer = verdict();
         let violations = await axeInBothThemes(panel);
         assert.deepEqual(violations, [], describeViolations(violations));
         await answer
@@ -420,68 +403,54 @@ export function panelLayoutSuite(names) {
         [320, 600],
         [400, 900],
       ]) {
-        it(`switching L1 to L4 on the second of three cards keeps that card in place at ${width}x${height}`, async () => {
+        it(`opening the check's Details near the bottom keeps the card in place at ${width}x${height}`, async () => {
           await atSize(width, height);
-          const answer = panel
-            .getByRole("region", { name: "KB cards that match" })
-            .nth(1);
-          // K29, D1: the second card opens from the fold, in place of the first.
-          const second = /^FIXTURE banner glows for some users/;
-          if (
-            (await answer.getByRole("link", { name: second }).count()) === 0
-          ) {
-            await answer
-              .getByRole("button", { name: "2 other possible cards" })
-              .click();
-            await answer.getByRole("button", { name: second }).click();
-          }
-          const layers = answer
-            .getByRole("article")
-            .getByRole("tablist", { name: "Card layers" });
-          await bringNearBottom(layers, 12);
-          const before = await layers.boundingBox();
-          const support = layers.getByRole("tab", { name: "Support" });
-          await support.focus();
+          const summary = panel
+            .getByRole("region", {
+              name: "Why “Take a tour” may not be visible",
+            })
+            .first()
+            .getByTestId("verdict-details")
+            .locator("summary");
+          await bringNearBottom(summary, 12);
+          const before = await summary.boundingBox();
+          await summary.focus();
           await panel.keyboard.press("Enter");
-          await panel.waitForFunction(
-            (el) => el.getAttribute("aria-selected") === "true",
-            await support.elementHandle(),
-          );
           await settled();
-          const after = await layers.boundingBox();
+          const after = await summary.boundingBox();
           assert.ok(
             Math.abs(after.y - before.y) <= 2,
             `the card moved from ${before.y} to ${after.y}`,
           );
-          await layers.getByRole("tab", { name: "Settings" }).click();
+          await summary.click();
           await settled();
         });
       }
 
       it('opening "Why this answer" on a middle turn does not scroll', async () => {
         await atSize(400, 900);
-        // K29, D2: "Why this answer" opens from the answer's ⋯ menu.
-        const answer = panel
-          .getByRole("region", { name: "KB cards that match" })
-          .nth(1);
-        const more = answer.getByRole("button", {
-          name: "More actions for this answer",
-        });
-        await bringNearBottom(more, 8);
+        // The middle stored answer's own "Why this answer" (owner U-3: no KB answers).
+        const summary = panel
+          .getByTestId("turn-decision")
+          .nth(1)
+          .locator("summary");
+        await bringNearBottom(summary, 8);
         const top = await scrollerTop();
-        const before = await more.boundingBox();
-        await more.click();
-        await panel.getByRole("menuitem", { name: "Why this answer" }).click();
-        const why = answer.getByRole("region", { name: "Why this answer" });
-        await why.waitFor();
+        const before = await summary.boundingBox();
+        await summary.click();
+        await panel
+          .getByTestId("turn-decision")
+          .nth(1)
+          .getByText("Answered by: the AI model")
+          .waitFor();
         await settled();
         assert.equal(await scrollerTop(), top);
-        const after = await more.boundingBox();
+        const after = await summary.boundingBox();
         assert.ok(
           Math.abs(after.y - before.y) <= 2,
           `${before.y} → ${after.y}`,
         );
-        await why.getByRole("button", { name: "Close" }).click();
+        await summary.click();
         await settled();
       });
 

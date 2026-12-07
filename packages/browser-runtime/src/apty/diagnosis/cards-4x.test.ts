@@ -1,13 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { cardLayerOf } from "./card-layers";
 import { CARD_4X, KNOWN_4X_CARD_IDS, NOT_A_4X_CARD } from "./cards-4x";
 import { diagnoseContentNotVisible } from "./content-not-visible";
 import { diagnoseContentNotVisible4x } from "./content-not-visible-4x";
-import { capture, evidenceFrom } from "./diagnosis-test-utils";
+import { capture, evidenceFrom, withTestRegex } from "./diagnosis-test-utils";
 import type { Rec } from "./pack-kit";
 import type { DiagnosisResult } from "./types";
-import { diagnoseWidgetNotVisible } from "./widget-not-visible";
-import { diagnoseWidgetNotVisible4x } from "./widget-not-visible-4x";
+import { diagnoseWidgetNotVisible as diagnoseWidgetNotVisibleChecked } from "./widget-not-visible";
+import { diagnoseWidgetNotVisible4x as diagnoseWidgetNotVisible4xChecked } from "./widget-not-visible-4x";
+
+// The regex worker's outcomes for the page, as the responder adds them before the check.
+const diagnoseWidgetNotVisible: typeof diagnoseWidgetNotVisibleChecked = (
+  evidence,
+  pageUrl,
+) => diagnoseWidgetNotVisibleChecked(withTestRegex(evidence, pageUrl), pageUrl);
+const diagnoseWidgetNotVisible4x: typeof diagnoseWidgetNotVisible4xChecked = (
+  evidence,
+  pageUrl,
+) =>
+  diagnoseWidgetNotVisible4xChecked(withTestRegex(evidence, pageUrl), pageUrl);
 
 type Files = Record<string, unknown>;
 
@@ -117,20 +127,6 @@ describe("F3: every 4.x cause cites a 4.x card", () => {
           CARD_4X[cause.ruleId as keyof typeof CARD_4X],
         );
       }
-    }
-  });
-
-  it("reads layer 3 of a mirror card and layer 1 of a settings card", () => {
-    const mirrors = new Set([
-      "1509786000",
-      "1509786022",
-      "1509753805",
-      "1509622325",
-    ]);
-    for (const [ruleId, pageId] of Object.entries(CARD_4X)) {
-      expect(cardLayerOf(ruleId as keyof typeof CARD_4X), ruleId).toBe(
-        mirrors.has(pageId) ? 3 : 1,
-      );
     }
   });
 });

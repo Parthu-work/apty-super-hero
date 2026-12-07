@@ -9,7 +9,6 @@ import { fileURLToPath } from "node:url";
 import {
   cardTitleCommentProblems,
   cardTitleQuoteLines,
-  DEMO_KEY_PATH,
   hasPackMarker,
   hasPrivateKeyBlock,
   kbPackProblems,
@@ -265,12 +264,17 @@ describe("private keys (KB-RAG K23 P2)", () => {
     ]);
   });
 
-  it("passes the published demo key at its own path, and a redaction test's fake marker", () => {
+  it("fails a key at the removed demo key's path, and passes a redaction test's fake marker (owner U-3)", () => {
     const root = tree({
-      [DEMO_KEY_PATH]: pem(),
+      "tooling/scripts/kb/demo-signing-key.pem": pem(),
       "src/redact.test.ts": `const x = "-----BEGIN PRIVATE KEY-----\\nMIIE\\n-----END PRIVATE KEY-----";`,
     });
-    assert.deepEqual(kbPackProblems(root), []);
+    assert.deepEqual(kbPackProblems(root), [
+      {
+        path: "tooling/scripts/kb/demo-signing-key.pem",
+        reason: "holds a PEM private key block",
+      },
+    ]);
     assert.equal(hasPrivateKeyBlock(pem()), true);
   });
 

@@ -1,0 +1,264 @@
+/**
+ * The 4.x case run (SE flow WP10): the WP9 groups, the flow the SE named
+ * resolved from flow.json for its own steps file, the page facts the rows
+ * read, and when the case has no data at all.
+ */
+import type { SymptomId } from "@apty/agent-core";
+import { activities4x } from "../diagnosis/activities-4x.js";
+import { announcement4x } from "../diagnosis/announcement-4x.js";
+import {
+  flowStepsFile,
+  resolveFlows,
+} from "../diagnosis/content-not-visible-4x.js";
+import { flow4x } from "../diagnosis/flow-4x.js";
+import { namedItem4x } from "../diagnosis/item-gates-4x.js";
+import { kc4x } from "../diagnosis/kc-4x.js";
+import { launcher4x } from "../diagnosis/launcher-4x.js";
+import { load4x } from "../diagnosis/load-4x.js";
+import { language4x } from "../diagnosis/locale-4x.js";
+import { onboarding4x } from "../diagnosis/onboarding-4x.js";
+import {
+  FILE_PROBLEMS,
+  fileOf,
+  isRec,
+  jsonOf,
+  type Rec,
+  records,
+  text,
+} from "../diagnosis/pack-kit.js";
+import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
+import { platform4x } from "../diagnosis/platform-4x.js";
+import { ruleProbes4x } from "../diagnosis/rule-inputs-4x.js";
+import { keptRows } from "../diagnosis/schema-causes.js";
+import { theme4x } from "../diagnosis/theme-rows.js";
+import { tooltip4x } from "../diagnosis/tooltip-4x.js";
+import type { ClientEvidence, LoadedFile } from "../diagnosis/types.js";
+import { userHistory4x } from "../diagnosis/user-history-4x.js";
+import { validation4x } from "../diagnosis/validation-4x.js";
+import type { Page4xRead, Page4xRequest } from "../probes/page-4x.js";
+import {
+  scriptLookupRefs,
+  scripts4x,
+  scriptWorldReadRequest,
+} from "../scripts/scripts-group.js";
+import type { CaseGroup } from "./orchestrator.js";
+
+export const GROUPS_4X: readonly CaseGroup<PageFacts4x>[] = [
+  load4x,
+  flow4x,
+  scripts4x,
+  platform4x,
+  tooltip4x,
+  launcher4x,
+  validation4x,
+  announcement4x,
+  kc4x,
+  onboarding4x,
+  language4x,
+  activities4x,
+  theme4x,
+  userHistory4x,
+];
+
+/** The flow's ID when the query names exactly one flow in flow.json. */
+export function flowIdOf(
+  evidence: ClientEvidence,
+  query: string | undefined,
+): string | undefined {
+  if (!query) return undefined;
+  const matches = resolveFlows(records(jsonOf(evidence, "flow.json")), query);
+  return matches.length === 1 ? String((matches[0] as Rec).id) : undefined;
+}
+
+/** The rules the flow names: its own, its auto-triggers' and its decision points'. */
+function rulesOfFlow(
+  evidence: ClientEvidence,
+  flowId: string,
+  steps: Rec[],
+): Rec[] {
+  const flow = records(jsonOf(evidence, "flow.json")).find(
+    (f) => String(f.id) === flowId,
+  );
+  const ruleIdOf = (r: Rec | undefined) =>
+    (r?.attachedRule as Rec | undefined)?.id;
+  const ids = new Set(
+    [
+      ruleIdOf(flow),
+      ...records(flow?.stepsAttachedRules).map(ruleIdOf),
+      ...steps.map(ruleIdOf),
+    ]
+      .filter((id) => id != null)
+      .map(String),
+  );
+  return records(jsonOf(evidence, "rules.json")).filter((r) =>
+    ids.has(String(r.id)),
+  );
+}
+
+/** What to ask the page: app-data's base tag, each CSS or XPath step and each rule element (A-4). */
+/** A 4.x selector the page probe runs: CSS (type 3) or XPath (type 4). */
+function probedSelector(
+  rec: Rec,
+): { type: 3 | 4; selector: string } | undefined {
+  const type = Number(rec.elementIdentificationType);
+  const selector =
+    type === 3 ? text(rec.CSS) : type === 4 ? text(rec.XPath) : undefined;
+  return selector && (type === 3 || type === 4)
+    ? { type, selector }
+    : undefined;
+}
+
+const TOOL_FILES_4X: Partial<
+  Record<SymptomId, ["tooltip" | "launcher" | "validation", string]>
+> = {
+  "S-TOOLTIP": ["tooltip", "tooltip.json"],
+  "S-LAUNCHER": ["launcher", "launcher.json"],
+  "S-VALIDATION": ["validation", "validation.json"],
+};
+
+/** The named tooltip's, launcher's or validation's element, keyed as `elementKey` reads it (`tooltip-<id>`). */
+export function toolElements4x(
+  evidence: ClientEvidence,
+  symptoms: readonly SymptomId[],
+  query: string | undefined,
+): Page4xRequest["steps"] {
+  return symptoms.flatMap((symptom): Page4xRequest["steps"] => {
+    const tool = TOOL_FILES_4X[symptom];
+    if (!tool) return [];
+    const [noun, file] = tool;
+    const item = namedItem4x(keptRows(fileOf(evidence, file)), query);
+    const probed = item ? probedSelector(item) : undefined;
+    return item && probed
+      ? [{ id: `${noun}-${String(item.id)}`, ...probed }]
+      : [];
+  });
+}
+
+export function page4xRequest(
+  evidence: ClientEvidence,
+  flowId: string | undefined,
+  items: Page4xRequest["steps"] = [],
+): Page4xRequest {
+  const appData = jsonOf(evidence, "app-data.json");
+  const baseTag = text(
+    (
+      (isRec(appData) ? (appData.config as Rec | undefined) : undefined)
+        ?.customConfig as Rec | undefined
+    )?.baseTag,
+  );
+  const steps = flowId ? records(jsonOf(evidence, flowStepsFile(flowId))) : [];
+  const lookups = scriptLookupRefs("4.x", evidence);
+  const worldReads = scriptWorldReadRequest("4.x", evidence);
+  return {
+    ...(baseTag ? { baseTag } : {}),
+    ...(lookups.length > 0 ? { lookups } : {}),
+    ...(worldReads.isolated.length + worldReads.main.length > 0
+      ? { worldReads }
+      : {}),
+    steps: steps
+      .flatMap((step): Page4xRequest["steps"] => {
+        const probed = probedSelector(step);
+        return probed ? [{ id: String(step.id), ...probed }] : [];
+      })
+      .concat(
+        flowId
+          ? rulesOfFlow(evidence, flowId, steps).flatMap(ruleProbes4x)
+          : [],
+      )
+      .concat(items),
+  };
+}
+
+export function pageFacts4x(
+  read: Page4xRead | undefined,
+  mode?: PageFacts4x["mode"],
+): PageFacts4x {
+  if (!read) return mode ? { mode } : {};
+  const pageMode = mode ?? read.mode;
+  return {
+    url: read.url,
+    ...(pageMode ? { mode: pageMode } : {}),
+    ...(read.htmlLang ? { htmlLang: read.htmlLang } : {}),
+    ...(read.browserLanguage ? { browserLanguage: read.browserLanguage } : {}),
+    dismissedAnnouncements:
+      !read.storageBlocked && read.dismissedAnnouncements
+        ? read.dismissedAnnouncements
+        : "unknown",
+    ...(read.storageBlocked
+      ? {}
+      : {
+          storedLocale: read.storedLocale,
+          persistentFractions: read.persistentFractions,
+          sessionFractions: read.sessionFractions,
+        }),
+    ...(read.baseTagPresent !== undefined
+      ? { baseTagPresent: read.baseTagPresent }
+      : {}),
+    elements: read.elements,
+    ...(read.playerRoot ? { playerRoot: read.playerRoot } : {}),
+    ...(read.windowVarJs !== undefined
+      ? { windowVarJs: read.windowVarJs }
+      : {}),
+    ...(read.cspBlocksEval !== undefined
+      ? { cspBlocksEval: read.cspBlocksEval }
+      : {}),
+    ...(read.cspAllows ? { cspAllows: read.cspAllows } : {}),
+    ...(read.segmentData ? { segmentData: read.segmentData } : {}),
+    ...(read.lookups ? { lookups: read.lookups } : {}),
+    ...(read.worldReads ? { worldReads: read.worldReads } : {}),
+    ...(read.firefox ? { firefox: true } : {}),
+    ...(read.selfHosted ? { selfHosted: true } : {}),
+    ...(read.snippet ? { snippet: read.snippet } : {}),
+    ...(read.configValidTill !== undefined
+      ? { configValidTill: read.configValidTill }
+      : {}),
+  };
+}
+
+/** The 4.x file that holds each item symptom's item. */
+const OWN_FILE_4X: Partial<Record<SymptomId, string>> = {
+  "S-LIST": "flow.json",
+  "S-AUTO": "flow.json",
+  "S-LAUNCH": "flow.json",
+  "S-STEP": "flow.json",
+  "S-TOOLTIP": "tooltip.json",
+  "S-LAUNCHER": "launcher.json",
+  "S-VALIDATION": "validation.json",
+  "S-ANNOUNCE": "announcement.json",
+  "S-KC": "knowledge-content.json",
+  "S-ONBOARD": "onboarding.json",
+};
+
+const read = (file: LoadedFile) =>
+  file.status === "ok" || file.status === "empty";
+
+const problemOf = (file: LoadedFile) =>
+  file.status === "ok" ? "" : FILE_PROBLEMS[file.status].text(file);
+
+/**
+ * No issue can be found when neither app-urls.json nor flow.json was read,
+ * or when the file holding the symptom's item was not (owner C14, as 5.x
+ * does). An empty list stays the groups' finding.
+ */
+export function noData4x(
+  evidence: ClientEvidence,
+  online = true,
+  symptoms: readonly SymptomId[] = [],
+): string | undefined {
+  const flows = fileOf(evidence, "flow.json");
+  const urls = fileOf(evidence, "app-urls.json");
+  if (!read(flows) && !read(urls)) {
+    return online
+      ? problemOf(flows)
+      : "You're offline: the Agent couldn't reach Apty's content host.";
+  }
+  const own = symptoms
+    .map((symptom) => OWN_FILE_4X[symptom])
+    .find((name) => name !== undefined);
+  const file = own ? fileOf(evidence, own) : undefined;
+  // A file the case never asked for is no failure of the item's own file.
+  if (!file || read(file) || file.status === "not_observed") return undefined;
+  return online
+    ? problemOf(file)
+    : "You're offline: the Agent couldn't reach Apty's content host.";
+}

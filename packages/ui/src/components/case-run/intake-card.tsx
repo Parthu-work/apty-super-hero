@@ -1,0 +1,264 @@
+import type {
+  AptyVersion,
+  Intake,
+  IntakeField,
+  IntakeFieldState,
+  IntakeIds,
+  IntakeIssue,
+  ItemKind,
+} from "@apty/agent-core";
+import { ClipboardList } from "lucide-react";
+import { useId, useState } from "react";
+import { useTranslation } from "../../i18n/context";
+import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
+import { Input } from "../ui/input";
+import { Label } from "../ui/label";
+
+export interface IntakeCardProps {
+  intake: Intake;
+  /**
+   * Run checks with the values the SE named or changed; the page's own
+   * values are left to the page. `kind` is the SE's answer to `kindChoices`.
+   */
+  onRun: (given: IntakeIds, kind?: ItemKind) => void;
+  busy?: boolean;
+}
+
+type Translate = ReturnType<typeof useTranslation>["t"];
+
+const ID_FIELDS: readonly IntakeField[] = [
+  "tenantId",
+  "applicationId",
+  "environmentId",
+  "userId",
+];
+
+function issueText(
+  t: Translate,
+  field: IntakeField,
+  issue: IntakeIssue,
+): string {
+  if (issue.kind === "user") return t("intake.issue.user");
+  return t(`intake.issue.${issue.expected}`, {
+    noun: t(`intake.noun.${field}`),
+    version: issue.version,
+  });
+}
+
+function sourceText(t: Translate, state: IntakeFieldState): string | undefined {
+  if (!state.from) return undefined;
+  if (state.from === "page" && state.value === undefined) {
+    return t(
+      state.field === "userId" ? "intake.from.pageUser" : "intake.from.pageUrl",
+    );
+  }
+  return t(`intake.from.${state.from}`);
+}
+
+/**
+ * SE flow WP6: the IDs a symptom's checks will use, each editable and
+ * marked with where it came from, what is still needed, and one button.
+ */
+export function IntakeCard({ intake, onRun, busy = false }: IntakeCardProps) {
+  const { t } = useTranslation();
+  const baseId = useId();
+  const initial = new Map(intake.fields.map((f) => [f.field, f]));
+  const [values, setValues] = useState<Partial<Record<IntakeField, string>>>(
+    () =>
+      Object.fromEntries(intake.fields.map((f) => [f.field, f.value ?? ""])),
+  );
+  const [edited, setEdited] = useState<ReadonlySet<IntakeField>>(new Set());
+  const [kind, setKind] = useState<ItemKind>();
+
+  const edit = (field: IntakeField, value: string) => {
+    setValues((current) => ({ ...current, [field]: value }));
+    setEdited((current) => new Set(current).add(field));
+  };
+
+  const given = (): IntakeIds => {
+    const ids: IntakeIds = {};
+    for (const [field, raw] of Object.entries(values) as Array<
+      [IntakeField, string]
+    >) {
+      const value = raw.trim();
+      const was = initial.get(field);
+      if (!value) continue;
+      if (was?.from === "page" && !edited.has(field)) continue;
+      if (field === "version") ids.version = value as AptyVersion;
+      else ids[field] = value;
+    }
+    return ids;
+  };
+
+  const kindChoices = intake.kindChoices ?? [];
+  const stillMissing =
+    intake.missing.some((field) => !(values[field] ?? "").trim()) ||
+    (kindChoices.length > 0 && !kind);
+  const shown = intake.fields.filter(
+    (f) => f.field === "version" || ID_FIELDS.includes(f.field),
+  );
+
+  return (
+    <Card data-testid="intake-card">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <ClipboardList aria-hidden="true" className="h-4 w-4" />
+          {t("intake.title")}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {intake.askFirst && (
+          <p className="text-sm text-muted-foreground">
+            {t("intake.askFirst")}
+          </p>
+        )}
+        {intake.openPage && <p className="text-sm">{t("intake.openPage")}</p>}
+        {intake.problem && (
+          <p role="alert" className="text-sm text-destructive">
+            {intake.problem}
+          </p>
+        )}
+        {intake.confirmTenant && (
+          <p className="text-sm font-medium">
+            {t("intake.confirmTenant", {
+              tenant: intake.confirmTenant.tenantId,
+              page: intake.confirmTenant.pageTenantId,
+            })}
+          </p>
+        )}
+        <form
+          className="space-y-3"
+          aria-busy={busy}
+          onSubmit={(event) => {
+            event.preventDefault();
+            onRun(given(), ...(kind ? [kind] : []));
+          }}
+        >
+          {kindChoices.length > 0 && (
+            <div
+              role="radiogroup"
+              aria-labelledby={`${baseId}-kind`}
+              className="space-y-1"
+            >
+              <p id={`${baseId}-kind`} className="text-sm font-medium">
+                {t("intake.kindQuestion")}
+              </p>
+              <div className="flex flex-wrap gap-4">
+                {kindChoices.map((choice) => (
+                  <label
+                    key={choice}
+                    className="flex items-center gap-1 text-sm"
+                  >
+                    <input
+                      type="radio"
+                      name={`${baseId}-kind`}
+                      value={choice}
+                      checked={kind === choice}
+                      onChange={() => setKind(choice)}
+                    />
+                    {t(`intake.kind.${choice}`)}
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+          {shown.map((state) => {
+            const inputId = `${baseId}-${state.field}`;
+            const noteId = `${inputId}-note`;
+            const issue =
+              state.issue && !edited.has(state.field)
+                ? issueText(t, state.field, state.issue)
+                : undefined;
+            const source = edited.has(state.field)
+              ? undefined
+              : sourceText(t, state);
+            const needed = intake.missing.includes(state.field);
+            if (state.field === "version") {
+              return (
+                <fieldset key={state.field} className="space-y-1">
+                  <legend className="text-sm font-medium">
+                    {t("intake.field.version")}
+                    {source && (
+                      <Badge variant="secondary" className="ml-2">
+                        {source}
+                      </Badge>
+                    )}
+                  </legend>
+                  <div className="flex gap-4">
+                    {(["5.x", "4.x"] as const).map((version) => (
+                      <label
+                        key={version}
+                        className="flex items-center gap-1 text-sm"
+                      >
+                        <input
+                          type="radio"
+                          name={`${baseId}-version`}
+                          value={version}
+                          checked={values.version === version}
+                          onChange={() => edit("version", version)}
+                        />
+                        {version}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              );
+            }
+            const pageMatched =
+              state.from === "page" && state.value === undefined;
+            return (
+              <div key={state.field} className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Label htmlFor={inputId} className="text-sm">
+                    {t(`intake.field.${state.field}`)}
+                    {needed && (
+                      <span className="text-muted-foreground">
+                        {" "}
+                        {t("intake.needed")}
+                      </span>
+                    )}
+                  </Label>
+                  {source && <Badge variant="secondary">{source}</Badge>}
+                </div>
+                <Input
+                  id={inputId}
+                  value={values[state.field] ?? ""}
+                  placeholder={
+                    pageMatched ? t("intake.placeholder.page") : undefined
+                  }
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={issue ? true : undefined}
+                  aria-describedby={issue ? noteId : undefined}
+                  onChange={(event) => edit(state.field, event.target.value)}
+                />
+                {issue && (
+                  <p id={noteId} className="text-xs text-destructive">
+                    {issue}
+                  </p>
+                )}
+                {state.field === "userId" && intake.userCopyStep && (
+                  <>
+                    <p className="text-xs text-muted-foreground">
+                      {t("intake.userCopyStep")}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {t("intake.userDevModeStep")}
+                    </p>
+                  </>
+                )}
+              </div>
+            );
+          })}
+          <Button type="submit" size="sm" disabled={busy || stillMissing}>
+            {intake.confirmTenant
+              ? t("intake.runOtherTenant")
+              : t("intake.run")}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}

@@ -32,6 +32,27 @@ describe("asksAboutDapty", () => {
     expect(asksAboutDapty(message)).toBe(false);
   });
 
+  // Owner P4-Q2: the Agent's own Ask Dapty answer, shown beside a case, is not the widget's chat.
+  it.each([
+    "Ask Dapty's answer above was wrong",
+    "the Ask Dapty answer above is wrong",
+    "Dapty's answer above was wrong",
+    "that Ask Dapty guidance was wrong",
+    "the Ask Dapty guidance you gave is wrong",
+    "this Ask Dapty answer is wrong",
+    "Ask Dapty's earlier answer didn't help",
+  ])("leaves feedback on the Agent's own answer, %j, out of the chat check", (message) => {
+    expect(asksAboutDapty(message)).toBe(false);
+  });
+
+  it.each([
+    "Ask Dapty in the widget gave the answer above to my user, and it was wrong",
+    "the widget's Ask Dapty chat gives wrong answers",
+    "Ask Dapty gave my user a wrong answer",
+  ])("still checks the chat when the widget or a user is named: %j", (message) => {
+    expect(asksAboutDapty(message)).toBe(true);
+  });
+
   it("scans long input in linear time", () => {
     const long = `dapty ${"not ".repeat(25_000)}`;
     const started = performance.now();

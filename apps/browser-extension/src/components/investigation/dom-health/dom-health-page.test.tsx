@@ -60,7 +60,6 @@ import type {
   ApplicationAuditOutcome,
   DomHealthAuditOutcome,
 } from "@apty/browser-runtime";
-import { I18nProvider } from "@apty/ui/i18n/context";
 import { chatHandoff } from "../../../state/chat-handoff";
 import { navigationStore } from "../../../state/navigation-store";
 import { acquireTabLock, releaseTabLock } from "../dom-config/tab-lock";
@@ -1149,24 +1148,5 @@ describe("DomHealthPage", () => {
     expect(
       screen.getByRole("img", { name: "Score 72 out of 100" }),
     ).toBeInTheDocument();
-  });
-
-  it("shows the page in Chinese when the language is set to zh", async () => {
-    const languageStorage = {
-      load: vi.fn().mockResolvedValue("zh"),
-      save: vi.fn(),
-      watch: vi.fn(() => () => {}),
-    };
-    render(
-      <I18nProvider storageAdapter={languageStorage as never}>
-        <DomHealthPage store={store} />
-      </I18nProvider>,
-    );
-
-    expect(await screen.findByText("尚未检查")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "检查此页面" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("Not checked yet")).toBeNull();
   });
 });

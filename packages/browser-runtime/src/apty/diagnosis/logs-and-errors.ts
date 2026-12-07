@@ -16,7 +16,7 @@
  */
 
 import { CHECK_PACK_FILES } from "./pack-files.js";
-import { makeGate, quotedErrorText } from "./pack-kit.js";
+import { connectionProblem, makeGate, quotedErrorText } from "./pack-kit.js";
 import type {
   Cause,
   DiagnosisResult,
@@ -405,15 +405,15 @@ export function diagnoseLogsAndErrors(
       "data",
       "fail",
       "LOG-00",
-      "clientUnreachable",
-      `Could not reach the Apty Client: ${message}`,
+      connectionProblem({ failure, message }).reason,
+      connectionProblem({ failure, message }).detail,
       { message, failure },
     );
     return finish(evidence, [data], {
       status: "no_data",
       headline: data.detail,
       causes: [],
-      nextCheck: "fixConnection",
+      nextCheck: connectionProblem({ failure, message }).next,
     });
   }
 

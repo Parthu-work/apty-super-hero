@@ -12,7 +12,6 @@ import {
   axeInBothThemes,
   describeViolations,
   extensionPage,
-  launchBrowser,
   openSidePanel,
   sendChat,
   startMockModel,
@@ -21,6 +20,7 @@ import {
   unpackedExtensionId,
   writeContentClient,
 } from "./harness.mjs";
+import { launchWithClientRecord } from "./policy-build.mjs";
 
 const QUESTION =
   "check if Alpha Ledger Page workflow is present in all-users segment";
@@ -83,7 +83,9 @@ describe("lookups from the content files (KB-RAG K27, E4)", () => {
     it(`${version}: answers in a table, from the Client's files, with no model request`, async () => {
       const clientDir = join(tempDir(`apty-e2e-lookup-${version}-`), "client");
       writeContentClient(clientDir, AGENT_EXTENSION_ID, CLIENTS[version]);
-      const browser = await launchBrowser({ extraExtensions: [clientDir] });
+      const browser = await launchWithClientRecord({
+        extraExtensions: [clientDir],
+      });
       try {
         const options = await extensionPage(browser);
         await options.getByRole("tab", { name: "Connection" }).click();
@@ -151,7 +153,9 @@ describe("lookups from the content files (KB-RAG K27, E4)", () => {
         { sourceId: "wf-9", name: "Alpha Ledger Page", hideFromWidget: true },
       ]),
     });
-    const browser = await launchBrowser({ extraExtensions: [clientDir] });
+    const browser = await launchWithClientRecord({
+      extraExtensions: [clientDir],
+    });
     try {
       const options = await extensionPage(browser);
       await options.getByRole("tab", { name: "Connection" }).click();

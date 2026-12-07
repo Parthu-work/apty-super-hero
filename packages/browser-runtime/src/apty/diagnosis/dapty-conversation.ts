@@ -21,12 +21,15 @@
  * Every rule is from code, not runtime-verified, so nothing here is more
  * certain than "likely". The conversation's text is already redacted.
  */
+import { wildcardMatchesWhole } from "@apty/agent-core";
 import type { DaptyEvidence, DaptySuggestion } from "./dapty-types.js";
 import {
+  connectionProblem,
   fileOf,
   jsonOf,
   labelOf,
   makeGate,
+  OWN_READ_FAILURES,
   type Rec,
   records,
   resolveItems,
@@ -198,13 +201,9 @@ function originPattern(url: string): string | undefined {
   return /^(https?:\/\/[^/]+)/i.exec(url.trim())?.[1]?.toLowerCase();
 }
 
+/** The ai-service's `*` origin pattern, matched without a RegExp (many `*` would backtrack). */
 function originMatches(pattern: string, origin: string): boolean {
-  if (!pattern.includes("*")) return pattern === origin;
-  const source = pattern
-    .split("*")
-    .map((part) => part.replace(/[.+?^${}()|[\]\\/]/g, "\\$&"))
-    .join(".*");
-  return new RegExp(`^${source}$`).test(origin);
+  return wildcardMatchesWhole(pattern, origin);
 }
 
 /**
@@ -565,8 +564,10 @@ export function diagnoseDaptyConversation(
       "data",
       "fail",
       "DAP-00",
-      "clientUnreachable",
-      `Could not read the chat: ${message}`,
+      connectionProblem({ failure, message }).reason,
+      OWN_READ_FAILURES.has(failure)
+        ? connectionProblem({ failure, message }).detail
+        : `Could not read the chat: ${message}`,
       { message, failure },
     );
     return finish(
@@ -577,7 +578,7 @@ export function diagnoseDaptyConversation(
         status: "no_data",
         headline: data.detail,
         causes: [],
-        nextCheck: "fixConnection",
+        nextCheck: connectionProblem({ failure, message }).next,
       },
       [],
       notChecked,

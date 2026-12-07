@@ -514,7 +514,13 @@ export function GetEvidence({
       data-testid="get-evidence"
       data-route={plan?.route}
     >
-      <p className="text-sm text-foreground">{t("checkPack.getFiles")}</p>
+      <p className="text-sm text-foreground">
+        {t(
+          plan?.version === "4.x"
+            ? "checkPack.getFiles4x"
+            : "checkPack.getFiles",
+        )}
+      </p>
       {plan && <ModeLine plan={plan} />}
       {plan && (
         <p id={routeId} className="text-xs text-muted-foreground">

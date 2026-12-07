@@ -1,9 +1,17 @@
 import {
+  CASE_CONTENT_TOOLS,
+  type ChecklistRow,
   createLogger,
   DEFAULT_RETENTION_MS,
   isExpired,
+  RULE_LABELS,
+  type SymptomId,
   selectForEviction,
+  symptomsForVersion,
+  type VersionNote,
 } from "@apty/agent-core";
+import { supportClean } from "../apty/case-run/support-copy";
+import { forgetCase } from "../apty/replay/case-replay";
 import {
   deleteAgentSessions,
   deleteOrphanAgentSessions,
@@ -19,6 +27,112 @@ import type {
 } from "./types";
 
 const log = createLogger("ConversationStorage");
+
+/** What a stored case tool's result becomes: the panel shows a note in its place. */
+const NOT_KEPT_RESULT = JSON.stringify({ notKept: true });
+
+/**
+ * Owner C9-1: the label a stored row keeps. Never text the case read (item,
+ * segment, step, environment or user names, selectors, IDs): a rule's row
+ * takes its rule's generic label, the context its version, and a file's row
+ * its name with IDs cleaned.
+ */
+function storedLabel(row: ChecklistRow): string {
+  if (row.ruleId) {
+    return RULE_LABELS[row.ruleId] ?? `${row.group}: details not kept`;
+  }
+  if (row.group === "Context") return `Apty ${row.version}`;
+  if (row.group === "Load" || row.id === "ask-dapty") {
+    return supportClean(String(row.label ?? ""));
+  }
+  if (row.id.includes(":group:")) return "This check could not run";
+  return `${row.group}: details not kept`;
+}
+
+/**
+ * Owner U-1 within D-2: a check's result keeps its checklist beside the note,
+ * so a reopened chat still shows each row's label, area and status. The rows'
+ * full text stays in memory for the open case.
+ */
+function storedRow(row: ChecklistRow, index: number): ChecklistRow {
+  const label = storedLabel(row);
+  const reason =
+    row.group === "Load" && !row.ruleId && row.reason
+      ? supportClean(row.reason)
+      : undefined;
+  return {
+    id: `kept-${index}`,
+    group: row.group,
+    label,
+    status: row.status,
+    source: row.source,
+    version: row.version,
+    ...(row.pending ? { pending: true } : {}),
+    ...(row.ruleId ? { ruleId: row.ruleId } : {}),
+    ...(reason ? { reason } : {}),
+  };
+}
+
+/**
+ * Owner 3b-F3: a version note is rebuilt from the version table by its
+ * version and the symptom asked, so nothing else the stored result held is kept.
+ */
+function storedVersionNotes(notes: unknown): VersionNote[] {
+  if (!Array.isArray(notes)) return [];
+  return notes.flatMap((note) => {
+    const { version, asked } = (note ?? {}) as Partial<VersionNote>;
+    if (version !== "4.x" && version !== "5.x") return [];
+    if (typeof asked !== "string") return [];
+    return symptomsForVersion([asked as SymptomId], version).notes;
+  });
+}
+
+function notKeptResult(toolName: string | undefined, content: string): string {
+  if (toolName !== "run_diagnosis") return NOT_KEPT_RESULT;
+  let result: { checklist?: unknown; caseRun?: { versionNotes?: unknown } };
+  try {
+    result = JSON.parse(content) ?? {};
+  } catch {
+    return NOT_KEPT_RESULT;
+  }
+  const { checklist } = result;
+  if (!Array.isArray(checklist) || checklist.length === 0) {
+    return NOT_KEPT_RESULT;
+  }
+  const versionNotes = storedVersionNotes(result.caseRun?.versionNotes);
+  return JSON.stringify({
+    notKept: true,
+    checklist: (checklist as ChecklistRow[]).map(storedRow),
+    ...(versionNotes.length > 0 ? { caseRun: { versionNotes } } : {}),
+  });
+}
+
+/** The messages as they may be stored: what a case read from the page or Apty's content stays in memory (D-2, AUDIT A13). */
+function withoutCaseContent(messages: UIMessage[]): UIMessage[] {
+  const caseCalls = new Map(
+    messages.flatMap((message) =>
+      message.parts.flatMap((part) =>
+        part.type === "tool_use" && CASE_CONTENT_TOOLS.has(part.name)
+          ? [[part.id, part.name] as const]
+          : [],
+      ),
+    ),
+  );
+  return messages.map((message) => ({
+    ...message,
+    parts: message.parts.map((part) =>
+      part.type === "tool_result" && caseCalls.has(part.tool_use_id)
+        ? {
+            ...part,
+            content: notKeptResult(
+              caseCalls.get(part.tool_use_id),
+              part.content,
+            ),
+          }
+        : part,
+    ),
+  }));
+}
 
 /**
  * Conversation Storage Manager
@@ -67,7 +181,7 @@ export class ConversationStorage {
   private generateTitle(messages: UIMessage[]): string {
     const firstUserMessage = messages.find((msg) => msg.role === "user");
     if (!firstUserMessage) {
-      return "新对话";
+      return "New chat";
     }
 
     const textPart = firstUserMessage.parts.find(
@@ -78,14 +192,14 @@ export class ConversationStorage {
       return text.length > 30 ? `${text.slice(0, 30)}...` : text;
     }
 
-    return "新对话";
+    return "New chat";
   }
 
   /**
    * Filter out system messages
    */
   private filterMessages(messages: UIMessage[]): UIMessage[] {
-    return messages.filter((msg) => msg.role !== "system");
+    return withoutCaseContent(messages.filter((msg) => msg.role !== "system"));
   }
 
   /**
@@ -249,6 +363,7 @@ export class ConversationStorage {
       const conversation = await this.storage.load(conversationId);
       await this.storage.delete(conversationId);
       if (conversation) await this.removeAgentSessionsOf([conversation]);
+      forgetCase(conversationId);
       log.debug("🗑️ Conversation deleted:", conversationId);
     } catch (error) {
       console.error(

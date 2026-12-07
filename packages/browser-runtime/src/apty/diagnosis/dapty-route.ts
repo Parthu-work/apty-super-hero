@@ -22,10 +22,17 @@ const PROBLEM_ZH = /没有|不能|无法|错误|失败|打不开|没反应/;
 const HOW_TO =
   /^\s*(?:how (?:do|does|can|could|would|will|to|should|is|are)|what (?:is|are|does)|where (?:do|does|can|is|are)|explain|tell me (?:how|about)|(?:can|could) you explain|(?:should|would|could|can) (?:i|we)\b|is it possible|write|draft|give me)\b/;
 const INVESTIGATE = /\binvestigat(?:e|ion)\b/;
+// Owner P4-Q2: the Agent's own Ask Dapty answer is shown here as guidance;
+// feedback on it names that answer and neither the widget nor a user.
+const OWN_ANSWER =
+  /\b(?:above|guidance|earlier|previous|you gave|your answer|(?:this|that) (?:ask dapty )?answer)\b/;
+const WIDGET_OR_USER =
+  /\b(?:widget|users?|end users?|customers?|employees?|chat ?bot|chat)\b/;
 
 /** The message is about what Ask Dapty did for a user, so the check reads the chat. */
 export function asksAboutDapty(message: string): boolean {
   const lower = message.toLowerCase();
   if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return false;
+  if (OWN_ANSWER.test(lower) && !WIDGET_OR_USER.test(lower)) return false;
   return DAPTY.test(lower) && (PROBLEM.test(lower) || PROBLEM_ZH.test(lower));
 }

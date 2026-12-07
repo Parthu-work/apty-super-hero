@@ -2,8 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AptyCdnCard } from "./apty-cdn-card";
 
-const LABEL =
-  "When the Apty Client doesn't answer, read the same public files it reads from Apty's content CDN";
+const LABEL = "Read Apty's published files for the page";
 
 describe("AptyCdnCard", () => {
   it("is on when the setting was never saved, and saves it off", () => {

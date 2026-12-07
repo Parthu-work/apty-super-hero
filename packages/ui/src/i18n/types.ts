@@ -1,8 +1,9 @@
 import type en from "./locales/en.json";
 
-export type Language = "en" | "zh";
+/** A locale file's name in `./locales`, such as `"en"`. */
+export type Language = string;
 
-/** The English resources define the shape; `locales.test.ts` holds zh.json to it. */
+/** The English resources define the shape; `locales.test.ts` holds every locale file to it. */
 export type TranslationResources = typeof en;
 
 /** Every dotted path to a string in `T`, such as `"common.save"`. */

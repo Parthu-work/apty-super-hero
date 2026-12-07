@@ -7,7 +7,6 @@ import {
   capture,
   evidenceFrom,
 } from "@apty/browser-runtime/apty/diagnosis/diagnosis-test-utils";
-import { I18nProvider } from "@apty/ui/i18n/context";
 import type { UIToolPart } from "@apty/ui/types";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -173,27 +172,6 @@ describe("CheckResultCard for the Ask Dapty check", () => {
         "Content files read from Apty's content CDN, as the Apty Client does not report its calls.",
       ),
     ).toBeInTheDocument();
-  });
-
-  it("shows the Ask Dapty card in Chinese", async () => {
-    const languageStorage = {
-      load: vi.fn().mockResolvedValue("zh"),
-      save: vi.fn(),
-      watch: vi.fn(() => () => {}),
-    };
-    render(
-      <I18nProvider storageAdapter={languageStorage as never}>
-        <CheckResultCard tool={tool(checked(SUGGESTED))} />
-      </I18nProvider>,
-    );
-
-    expect(
-      await screen.findByRole("region", { name: "Ask Dapty 聊天检查" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("未在此发布：点击后什么也不会打开"),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("Not published here: opens nothing")).toBeNull();
   });
   it("records the next chat in this tab when no answer was captured", async () => {
     recordDaptyChat.mockResolvedValue({ ok: true, until: 1 });

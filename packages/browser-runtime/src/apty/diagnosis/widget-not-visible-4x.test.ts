@@ -1,9 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { capture, evidenceFrom } from "./diagnosis-test-utils";
+import { capture, evidenceFrom, withTestRegex } from "./diagnosis-test-utils";
 import type { Rec } from "./pack-kit";
 import type { ClientEvidence, LoadedFile } from "./types";
-import { diagnoseWidgetNotVisible } from "./widget-not-visible";
-import { diagnoseWidgetNotVisible4x } from "./widget-not-visible-4x";
+import { diagnoseWidgetNotVisible as diagnoseWidgetNotVisibleChecked } from "./widget-not-visible";
+import { diagnoseWidgetNotVisible4x as diagnoseWidgetNotVisible4xChecked } from "./widget-not-visible-4x";
+
+// The regex worker's outcomes for the page, as the responder adds them before the check.
+const diagnoseWidgetNotVisible: typeof diagnoseWidgetNotVisibleChecked = (
+  evidence,
+  pageUrl,
+) => diagnoseWidgetNotVisibleChecked(withTestRegex(evidence, pageUrl), pageUrl);
+const diagnoseWidgetNotVisible4x: typeof diagnoseWidgetNotVisible4xChecked = (
+  evidence,
+  pageUrl,
+) =>
+  diagnoseWidgetNotVisible4xChecked(withTestRegex(evidence, pageUrl), pageUrl);
 
 const UAT_PAGE = "https://uat.crm.example.com/leads/42";
 const PROD_PAGE = "https://crm.example.com/leads/42";
@@ -192,6 +203,51 @@ describe("widget-not-visible for a 4.x tenant (K14, checked against apty-assist 
     ).toEqual([]);
   });
 
+  it("leaves the environment open, naming it, when the worker could not finish the pattern in time", () => {
+    const slow = files4x((f) => {
+      envOf(f, 0, "1").url = "(a+)+$";
+      regexOn(f);
+    });
+    const result = diagnoseWidgetNotVisible4xChecked(
+      {
+        ...slow,
+        regex: { pageUrl: UAT_PAGE, outcomes: { "(a+)+$": "timeout" } },
+      },
+      UAT_PAGE,
+    );
+    expect(result.verdict).toMatchObject({ status: "candidates", causes: [] });
+    expect(
+      result.gates.find((g) => g.reason === "envRegexUnchecked4x"),
+    ).toMatchObject({
+      status: "unknown",
+      params: { env: "FIXTURE CRM: Production" },
+      detail: expect.stringContaining("took too long to evaluate"),
+    });
+  });
+
+  it("D-16: the player off with Pulse on for the tenant, the application and the environment is Pulse-only, by design", () => {
+    const pulse = (envPulse: boolean) =>
+      diagnoseWidgetNotVisible4x(
+        files4x((f) => {
+          dataEnv(f, "2").enablePlayer = false;
+          dataEnv(f, "2").pulseConfig = { isEnabled: envPulse };
+          appData(f).pulseConfig = { isEnabled: true };
+          f["feature-flag.json"] = {
+            ...(f["feature-flag.json"] as Rec),
+            pulse: { key: "pulse", status: true },
+          };
+        }),
+        UAT_PAGE,
+      );
+    const only = pulse(true).verdict.causes[0];
+    expect(only).toMatchObject({
+      ruleId: "W4X-04",
+      params: { variant: "pulse" },
+    });
+    expect(only?.summary).toMatch(/Pulse-only mode for FIXTURE CRM: UAT/);
+    expect(pulse(false).verdict.causes[0]?.params.variant).toBeUndefined();
+  });
+
   it("W4X-04 (F4): enablePlayer must be truthy for the page's environment in app-data.json, else production's", () => {
     for (const value of [false, undefined, 0]) {
       const result = diagnoseWidgetNotVisible4x(
@@ -302,5 +358,26 @@ describe("routing by player version", () => {
     const result = diagnoseWidgetNotVisible(unknown, UAT_PAGE);
     expect(result.aptyVersion).toBeUndefined();
     expect(result.verdict.status).not.toBe("out_of_scope");
+  });
+});
+
+describe("4.x widget with all three IDs given (WP15)", () => {
+  it("reads no app-urls.json and matches no address, and decides the widget for the given environment", () => {
+    const evidence = files4x();
+    delete evidence.files["app-urls.json"];
+    const result = diagnoseWidgetNotVisible4x(
+      { ...evidence, idsGiven: { applicationId: "301", environmentId: "1" } },
+      "https://elsewhere.example.org/",
+    );
+
+    expect(
+      result.gates.filter(
+        (g) => g.ruleId === "W4X-00" || g.ruleId === "W4X-02",
+      ),
+    ).toEqual([]);
+    expect(result.gates.find((g) => g.ruleId === "W4X-05")).toMatchObject({
+      status: "pass",
+      detail: "The widget is shown to every user of FIXTURE CRM: Production.",
+    });
   });
 });

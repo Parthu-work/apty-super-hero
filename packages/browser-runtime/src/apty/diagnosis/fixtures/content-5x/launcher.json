@@ -20,7 +20,7 @@
         "locale": "en"
       }
     ],
-    "type": "LAUNCHER",
+    "type": "ICON",
     "element": {
       "identificationType": "CSS",
       "pickedSelector": "",
@@ -30,8 +30,54 @@
       "customScript": "",
       "iframesPath": [],
       "shadowRootSelectors": [],
-      "elementDefinition": {},
+      "elementDefinition": {
+        "tagName": "BUTTON",
+        "nodeType": 1,
+        "rect": {
+          "top": 40,
+          "left": 900,
+          "width": 120,
+          "height": 32
+        }
+      },
       "id": "0a100000-0000-7000-8000-000000000002"
-    }
+    },
+    "toolType": "LAUNCHER",
+    "applicationId": "0a000000-0000-7000-8000-000000000001",
+    "launcherAction": {
+      "launcherType": "WORKFLOW_STEP",
+      "toolId": "0c000000-0000-7000-8000-000000000003",
+      "stepId": "0c100000-0000-7000-8000-000000000001"
+    },
+    "knowledgeContentId": null,
+    "workflowStepId": null,
+    "themeId": null,
+    "autoPosition": true,
+    "distance": 8,
+    "position": 0,
+    "checkoutVersionId": null,
+    "checkoutVersionNumber": null,
+    "screenshotConfig": {
+      "pixelRatio": 1,
+      "screenDimension": {
+        "screenWidth": 1440,
+        "screenHeight": 900
+      },
+      "elementRect": {
+        "top": 40,
+        "left": 900,
+        "width": 120,
+        "height": 32
+      },
+      "pathName": null
+    },
+    "publish": [
+      {
+        "environmentId": "0e000000-0000-7000-8000-000000000002",
+        "versionId": "09000000-0000-7000-8000-000000000001",
+        "versionNumber": 2,
+        "publishedAt": "2026-09-15T10:00:00.000Z"
+      }
+    ]
   }
 ]

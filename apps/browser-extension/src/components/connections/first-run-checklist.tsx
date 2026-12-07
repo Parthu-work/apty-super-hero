@@ -5,7 +5,8 @@
  * once every row is ready, or once the chat has a message, so it never moves
  * a conversation the reader is in.
  */
-import type { KbPackState, OrgPolicyState } from "@apty/agent-core";
+import type { OrgPolicyState } from "@apty/agent-core";
+import { tabAptyPage } from "@apty/browser-runtime/apty/probes/tab-page";
 import { loadOrgPolicy } from "@apty/browser-runtime/runtime/org-policy";
 import { useChatContext } from "@apty/ui/components/chatbot";
 import { Button } from "@apty/ui/components/ui/button";
@@ -18,7 +19,6 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { openOptions } from "../../lib/open-options";
-import { kbPackStore } from "../../services/kb-pack";
 import {
   type FirstRunFacts,
   type FirstRunRow,
@@ -27,7 +27,7 @@ import {
 } from "./first-run";
 import { useReadiness } from "./use-readiness";
 
-/** The SE chose to work with the KB and checks only, no AI model. */
+/** The SE chose to work with Ask Dapty and the checks only, no AI model. */
 const NO_KEY_MODE_KEY = "apty_no_key_mode";
 
 function useNoKeyMode(): [boolean, () => void] {
@@ -46,18 +46,32 @@ function useNoKeyMode(): [boolean, () => void] {
   return [on, choose];
 }
 
+/** The player on the active tab's page, read with the same probe the checks use. */
+async function aptyOnActivePage(): Promise<FirstRunFacts["aptyOnPage"]> {
+  try {
+    const [tab] = await chrome.tabs.query({
+      active: true,
+      currentWindow: true,
+    });
+    if (tab?.id === undefined) return null;
+    const probe = await tabAptyPage(tab.id).probe();
+    return probe.ok
+      ? { version: probe.config.version ?? "5.x", mode: probe.config.mode }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 function useFacts(): Omit<
   FirstRunFacts,
   "providerConfigured" | "client" | "noKeyMode"
 > {
-  const [packs, setPacks] = useState<KbPackState[] | undefined>();
   const [policy, setPolicy] = useState<OrgPolicyState | undefined>();
+  const [aptyOnPage, setAptyOnPage] = useState<FirstRunFacts["aptyOnPage"]>();
   useEffect(() => {
     let live = true;
-    kbPackStore()
-      .info()
-      .then((list) => live && setPacks(list))
-      .catch(() => live && setPacks([]));
+    void aptyOnActivePage().then((found) => live && setAptyOnPage(found));
     loadOrgPolicy()
       .then((state) => live && setPolicy(state))
       .catch(
@@ -68,7 +82,7 @@ function useFacts(): Omit<
       live = false;
     };
   }, []);
-  return { packs, policy };
+  return { policy, aptyOnPage };
 }
 
 const TONE: Record<FirstRunRow["state"], string> = {
@@ -136,10 +150,10 @@ function Checklist() {
   const { t } = useTranslation();
   const readiness = useReadiness();
   const [noKeyMode, chooseNoKey] = useNoKeyMode();
-  const { packs, policy } = useFacts();
+  const { policy, aptyOnPage } = useFacts();
   const rows = firstRunRows({
-    packs,
     policy,
+    aptyOnPage,
     noKeyMode,
     providerConfigured: readiness.states.provider === "ok",
     client: readiness.peers.client,

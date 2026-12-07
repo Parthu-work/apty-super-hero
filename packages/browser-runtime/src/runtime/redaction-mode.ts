@@ -1,14 +1,14 @@
 /**
  * The one place diagnostic data is redacted with the effective mode: the
  * user's choice (Settings → Data handling → Redaction), raised to the
- * organization policy's floor and to Standard while a non-demo KB pack is
- * loaded (KB-RAG K22, D-SEC3).
+ * organization policy's floor (KB-RAG K22). The pack floor (D-SEC3) went
+ * with the local KB packs (owner U-3).
  *
  * Every caller in the side panel and the service worker goes through
  * `redactText` / `redactLogEntries` instead of calling `@apty/debug-contract`
  * directly; `redaction-mode.test.ts` fails if one does not. The mode is read
  * once (`loadEffectiveSettings`), kept in memory, and updated on every
- * change to the settings, the policy or the packs, so redaction stays
+ * change to the settings or the policy, so redaction stays
  * synchronous. Until the first
  * read completes it is "strict", the most protective mode.
  */
@@ -48,8 +48,7 @@ function listenForChanges(): void {
 
 /**
  * The current mode, read on first use and cached after: the effective
- * mode (KB-RAG K22, S5), never weaker than the policy's floor or than
- * Standard while a non-demo KB pack is loaded.
+ * mode (KB-RAG K22, S5), never weaker than the policy's floor.
  */
 export function getRedactionMode(): Promise<RedactionMode> {
   listenForChanges();

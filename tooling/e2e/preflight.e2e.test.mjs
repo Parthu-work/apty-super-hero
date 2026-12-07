@@ -10,13 +10,13 @@ import { after, before, describe, it } from "node:test";
 import {
   AGENT_EXTENSION_ID,
   extensionPage,
-  launchBrowser,
   startMockModel,
   startPageServer,
   tempDir,
   unpackedExtensionId,
   writeFakeClient,
 } from "./harness.mjs";
+import { launchWithClientRecord, setTestPolicy } from "./policy-build.mjs";
 
 const base = tempDir("apty-e2e-preflight-");
 const clients = Object.fromEntries(
@@ -52,7 +52,7 @@ before(async () => {
       '<title>App</title><main><h1>Orders</h1><iframe src="/inner.html"></iframe></main>',
     "/inner.html": "<p>inner frame</p>",
   });
-  browser = await launchBrowser({
+  browser = await launchWithClientRecord({
     extraExtensions: Object.values(clients).map((c) => c.dir),
   });
 });
@@ -106,6 +106,8 @@ describe("preflight (C2)", () => {
     await store({ apty_settings: SETTINGS() });
     await useClient("working");
     await openApp();
+    // No policy at all, as K22 wants; then the Client is not used (SE flow WP3).
+    await setTestPolicy(browser, {});
 
     const { options, checks } = await runChecks();
 
@@ -114,20 +116,19 @@ describe("preflight (C2)", () => {
         Object.entries(checks).map(([id, c]) => [id, c.status]),
       ),
       {
-        // KB-RAG K22: no organization policy and no KB pack are not faults.
+        // KB-RAG K22: no organization policy is not a fault. Ask Dapty's
+        // text never goes to a model, so there is no row for it (owner C11-1).
         "org-policy": "info",
         "ai-destination": "info",
-        "kb-to-ai": "info",
         "ai-provider": "pass",
-        "apty-client": "pass",
+        "apty-client": "info",
         "agent-id": "pass",
         "bound-tab": "pass",
         "console-bridge": "pass",
         clipboard: "pass",
         "storage-access": "pass",
         "data-handling": "pass",
-        "check-files": "pass",
-        "knowledge-base": "info",
+        // check-files (C5) checks the URLs the Client reported, so it shows only when the Client is read.
       },
       JSON.stringify(checks, null, 1),
     );
@@ -142,8 +143,36 @@ describe("preflight (C2)", () => {
       /custom, http:\/\/127\.0\.0\.1:\d+, mock-model: no policy restricts it/,
     );
     assert.match(checks["agent-id"].text, new RegExp(AGENT_EXTENSION_ID));
+    assert.match(
+      checks["apty-client"].text,
+      /Not used: the Agent reads Apty's published files itself/,
+    );
     await options.getByText("All checks passed.").waitFor();
     await options.close();
+
+    // The working Client passes once the policy lets the Agent read it.
+    await setTestPolicy(browser, { aptyClientRecord: "optional" });
+    const again = await runChecks();
+    assert.equal(again.checks["apty-client"].status, "pass");
+    assert.equal(again.checks["check-files"].status, "pass");
+    await again.options.close();
+  });
+
+  it("names the removal for a policy that still sets kbToModel (owner C11-1)", async () => {
+    await setTestPolicy(browser, { kbToModel: "approved" });
+    try {
+      const { options, checks } = await runChecks();
+      assert.equal(checks["org-policy"].status, "fail");
+      assert.match(
+        checks["org-policy"].text,
+        /Invalid: "kbToModel" was removed: Ask Dapty's text is never sent to a model\./,
+      );
+      assert.equal(checks["kb-to-ai"], undefined);
+      await options.close();
+    } finally {
+      // The first case leaves the Client record allowed; the next cases need it.
+      await setTestPolicy(browser, { aptyClientRecord: "optional" });
+    }
   });
 
   it("without an API key: the AI provider check says where to add one", async () => {

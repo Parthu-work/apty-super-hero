@@ -1,16 +1,12 @@
 /**
- * KB-RAG K25, L3: outcomes and wrong-card feedback. With a demo pack and no
- * AI key, the SE marks a KB matches card wrong and names the right one,
- * closes the case as Resolved with "Was the finding right?" set to no, then
- * exports from Options → Feedback: the tracking sheet (CSV, exact columns)
- * and, with "Include my question" ticked, the questions file, which kb:eval
- * runs on the demo pack. No request leaves the extension while exporting.
- * Synthetic cards only.
+ * KB-RAG K25, L3, after owner U-3: case outcomes. With no AI key, a
+ * visibility check opens a case; the SE closes it as Resolved with "Was the
+ * finding right?" set to no, then exports the tracking sheet (CSV, exact
+ * columns) from Options → Feedback. No request leaves the extension while
+ * exporting. The wrong-card marks and the questions export went with the
+ * local KB packs. Synthetic data only.
  */
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import {
   axeInBothThemes,
@@ -20,31 +16,25 @@ import {
   launchBrowser,
   openCaseMenu,
   openSidePanel,
-  ROOT,
   runAxe,
   sendChat,
   startMockModel,
   startPageServer,
-  tempDir,
 } from "./harness.mjs";
-import { importPack, writeFixturePack } from "./kb-fixture.mjs";
 
-const QUESTION = "the tooltip opens twice when I hover the help icon";
+const SYMPTOM = "My workflow 'Take a tour' is not visible in the widget";
 
 let browser;
 let model;
 let site;
-let packFile;
 
 before(async () => {
   model = await startMockModel();
   model.script(() => ({ text: "MODEL WAS CALLED" }));
   site = await startPageServer({
-    "/app.html": "<!doctype html><title>App</title><main>FIXTURE app</main>",
+    "/app.html": "<title>CRM</title><h1>Leads</h1>",
   });
   browser = await launchBrowser();
-  packFile = writeFixturePack(tempDir("apty-kb-feedback-")).file;
-  await importPack(browser, packFile);
 });
 
 after(async () => {
@@ -53,18 +43,19 @@ after(async () => {
   site?.close();
 });
 
-describe("wrong-card feedback (KB-RAG K25, L3)", () => {
-  it("marks a card wrong with the right one, and closes the case as Resolved", async () => {
+describe("case outcomes (KB-RAG K25, L3; owner U-3)", () => {
+  it("closes the case a check opened as Resolved, the finding marked wrong", async () => {
     const app = await browser.context.newPage();
     await app.goto(`${site.origin}/app.html`);
     const panel = await openSidePanel(browser, model, app, { aiToken: "" });
-    await sendChat(panel, QUESTION);
-    const card = panel.getByRole("region", { name: "KB cards that match" });
-    await card.waitFor({ timeout: 30_000 });
-    await card.getByRole("button", { name: "Wrong card: 202" }).click();
-    await card.getByLabel(/Which card was right/).fill("101");
-    await card.getByRole("button", { name: "Save" }).click();
-    await card.getByText("Recorded. Thank you.").waitFor();
+    await sendChat(panel, SYMPTOM);
+    await panel
+      .getByRole("region", { name: "Why “Take a tour” may not be visible" })
+      .waitFor({ timeout: 60_000 });
+    assert.equal(
+      await panel.getByRole("button", { name: /^Wrong card/ }).count(),
+      0,
+    );
 
     const menu = await openCaseMenu(panel);
     await menu.getByRole("menuitem", { name: "Close case…" }).click();
@@ -73,7 +64,6 @@ describe("wrong-card feedback (KB-RAG K25, L3)", () => {
     const formViolations = await axeInBothThemes(panel);
     assert.deepEqual(formViolations, [], describeViolations(formViolations));
     await form.getByLabel("No", { exact: true }).check();
-    await form.getByLabel(/Which card was right/).fill("101");
     await form.getByRole("button", { name: "Close", exact: true }).click();
     await caseChip(panel).getByTestId("case-outcome").waitFor();
     assert.equal(
@@ -85,7 +75,7 @@ describe("wrong-card feedback (KB-RAG K25, L3)", () => {
     await app.close();
   });
 
-  it("exports the tracking sheet and, with the question included, questions kb:eval runs on", async () => {
+  it("exports the tracking sheet with no request leaving the extension, and offers no questions export", async () => {
     const options = await extensionPage(
       browser,
       "src/entrypoints/options/index.html?tab=general#feedback",
@@ -98,10 +88,13 @@ describe("wrong-card feedback (KB-RAG K25, L3)", () => {
     });
     const card = options.locator("#feedback");
     // The card reads the log after it renders: wait for the count, not the element.
-    await card.getByTestId("feedback-count").getByText("2 entries").waitFor();
+    await card.getByTestId("feedback-count").getByText("1 entries").waitFor();
+    assert.equal(await card.getByLabel("Include my question").count(), 0);
     assert.equal(
-      await card.getByTestId("feedback-count").innerText(),
-      "2 entries",
+      await card
+        .getByRole("button", { name: "Export questions for kb:eval" })
+        .count(),
+      0,
     );
     for (const theme of ["light", "dark"]) {
       await options.evaluate(
@@ -123,70 +116,21 @@ describe("wrong-card feedback (KB-RAG K25, L3)", () => {
     await card
       .getByRole("button", { name: "Export tracking sheet (CSV)" })
       .click();
-    let dialog = options.getByRole("dialog");
+    const dialog = options.getByRole("dialog");
     const csv = await dialog
       .getByRole("region", { name: "Tracking sheet" })
       .innerText();
+    const [header, row] = csv.split("\n");
     assert.equal(
-      csv.split("\n")[0],
-      "date,case id,Apty version,pack built,card shown,right card,outcome,coverage,reason,note,mark",
+      header,
+      "date,case id,Apty version,card shown,right card,outcome,note",
     );
-    assert.match(csv, /,202#L\d,101,open,/);
-    assert.match(csv, /,resolved,/);
-    await dialog.getByRole("button", { name: "Cancel" }).click();
-
-    await card
-      .getByRole("button", { name: "Export questions for kb:eval" })
-      .click();
-    dialog = options.getByRole("dialog");
-    assert.equal(
-      (
-        await dialog
-          .getByRole("region", { name: "Questions for kb:eval" })
-          .innerText()
-      ).trim(),
-      "[]",
-    );
-    await dialog.getByRole("button", { name: "Cancel" }).click();
-
-    await card.getByLabel("Include my question").check();
-    await card
-      .getByRole("button", { name: "Export questions for kb:eval" })
-      .click();
-    dialog = options.getByRole("dialog");
-    const [download] = await Promise.all([
-      options.waitForEvent("download"),
-      dialog.getByRole("button", { name: "Download" }).click(),
-    ]);
     assert.match(
-      download.suggestedFilename(),
-      /^apty-kb-questions-\d{4}-\d{2}-\d{2}\.json$/,
+      row,
+      /^\d{4}-\d{2}-\d{2},CASE-\d{8}-\w{4},[^,]*,[^,]*,,resolved,$/,
     );
-    const file = join(tempDir("apty-kb-questions-"), "questions.json");
-    await download.saveAs(file);
-    const questions = JSON.parse(readFileSync(file, "utf8"));
-    assert.deepEqual(questions, [
-      {
-        id: "field-001",
-        category: "field",
-        q: QUESTION,
-        expectedPageIds: ["101"],
-      },
-    ]);
+    await dialog.getByRole("button", { name: "Cancel" }).click();
     assert.deepEqual(requests, []);
     await options.close();
-
-    const out = execFileSync(
-      "node",
-      [
-        join(ROOT, "tooling/scripts/kb/eval-kb.mjs"),
-        "--pack",
-        packFile,
-        "--questions",
-        file,
-      ],
-      { encoding: "utf8" },
-    );
-    assert.match(out, /^1 questions \(1 the KB should cover\)/);
   });
 });

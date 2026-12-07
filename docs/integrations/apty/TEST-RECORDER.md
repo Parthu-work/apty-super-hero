@@ -1,5 +1,11 @@
 # 5.x Apty Client test-recorder build
 
+> **Legacy: needed only with `aptyClientRecord: optional`.** By default the
+> Agent reads Apty's published files itself and never contacts the Apty
+> Client (SE flow WP3; see [`docs/security/ORG_POLICY.md`](../../security/ORG_POLICY.md)).
+> The Client-side work described here matters only to an organization whose
+> policy turns the Client's record on.
+
 **For testing only. Never give this build to a customer.**
 
 A copy of a 5.x Apty Client (WXT Chrome build) that reports its own calls

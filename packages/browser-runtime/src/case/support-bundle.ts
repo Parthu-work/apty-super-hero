@@ -8,6 +8,7 @@
  * or downloads it.
  */
 import { type CaseRecord, otherSite } from "@apty/agent-core";
+import { withoutKnownIds } from "../apty/case-run/known-ids.js";
 import {
   type SupportField,
   supportFieldsFor,
@@ -126,13 +127,13 @@ export function safePageUrl(url: string): string {
   return `${parsed.protocol}//${host}${path === "/" ? "" : path}`;
 }
 
-/** Every URL in `text` made safe, then the text Strict-redacted. */
+/** Every URL in `text` made safe, then the text Strict-redacted, with none of the case's IDs. */
 function clean(text: string, redact: (text: string) => string): string {
   const urls = text.replace(/\bhttps?:\/\/[^\s"'<>)]+/gi, (url) =>
     safePageUrl(url),
   );
   // Emails and long numbers (user and record ids) go, whatever redaction left.
-  return redact(urls)
+  return withoutKnownIds(redact(urls))
     .replace(/\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/g, "[email]")
     .replace(/(?<![\w.])\d{7,}(?![\w.])/g, "[id]");
 }

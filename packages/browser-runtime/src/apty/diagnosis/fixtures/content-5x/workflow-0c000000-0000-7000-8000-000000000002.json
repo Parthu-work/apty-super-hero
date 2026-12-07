@@ -1,52 +1,161 @@
 [
   {
-    "sourceId": "0c000000-0000-7000-8000-000000000002",
-    "steps": [
+    "id": "0a200000-0000-7000-8000-000000000001",
+    "sourceId": "0a300000-0000-7000-8000-000000000001",
+    "stepType": "ATTACHED",
+    "order": 0,
+    "enableEntryPoint": false,
+    "focusLock": false,
+    "locales": [
       {
-        "id": "0a200000-0000-7000-8000-000000000001",
-        "element": {
-          "identificationType": "ELEMENT_PICKER",
-          "pickedSelector": "#tour-start",
-          "cssSelector": "#tour-start",
-          "xPath": "",
-          "jquerySelector": "",
-          "customScript": "",
-          "iframesPath": [],
-          "shadowRootSelectors": [],
-          "elementDefinition": {},
-          "id": "0a100000-0000-7000-8000-000000000005"
-        }
-      },
-      {
-        "id": "0a200000-0000-7000-8000-000000000002",
-        "element": {
-          "identificationType": "ELEMENT_PICKER",
-          "pickedSelector": "nav a.reports",
-          "cssSelector": "nav a.reports",
-          "xPath": "",
-          "jquerySelector": "",
-          "customScript": "",
-          "iframesPath": [],
-          "shadowRootSelectors": [],
-          "elementDefinition": {},
-          "id": "0a100000-0000-7000-8000-000000000006"
-        }
-      },
-      {
-        "id": "0a200000-0000-7000-8000-000000000003",
-        "element": {
-          "identificationType": "CSS",
-          "pickedSelector": "",
-          "cssSelector": "#panel-4711 button",
-          "xPath": "",
-          "jquerySelector": "",
-          "customScript": "",
-          "iframesPath": [],
-          "shadowRootSelectors": [],
-          "elementDefinition": {},
-          "id": "0a100000-0000-7000-8000-000000000007"
-        }
+        "locale": "en",
+        "name": "Start the tour",
+        "contentHTML": "<p>Start the tour</p>",
+        "contentJSON": null,
+        "additionalDescription": ""
       }
-    ]
+    ],
+    "workflowId": "0c000000-0000-7000-8000-000000000002",
+    "scrollToElement": true,
+    "autoPosition": true,
+    "showWhenOutsideViewPort": false,
+    "enableOptional": false,
+    "optionalTimeOut": null,
+    "distance": 8,
+    "position": 0,
+    "highlightType": "HIGHLIGHT_ELEMENT",
+    "highlightColor": "COLOR_1",
+    "advanceOn": ["CLICK_ELEMENT"],
+    "entryPointRuleId": null,
+    "element": {
+      "identificationType": "ELEMENT_PICKER",
+      "pickedSelector": "#tour-start",
+      "cssSelector": "#tour-start",
+      "xPath": "",
+      "jquerySelector": "",
+      "customScript": "",
+      "iframesPath": [],
+      "shadowRootSelectors": [],
+      "elementDefinition": {},
+      "id": "0a100000-0000-7000-8000-000000000005"
+    },
+    "toolPosition": "BOTTOM",
+    "ctas": [],
+    "screenshotConfig": null,
+    "visibilityRuleId": null,
+    "visibilityRuleAction": null,
+    "autoTriggerRuleId": null,
+    "autoTriggerFrequency": null,
+    "autoTriggerDelay": null,
+    "createdAt": "2026-10-01T00:00:00.000Z",
+    "updatedAt": "2026-10-01T00:00:00.000Z",
+    "createdBy": "author",
+    "updatedBy": "author"
+  },
+  {
+    "id": "0a200000-0000-7000-8000-000000000002",
+    "sourceId": "0a300000-0000-7000-8000-000000000002",
+    "stepType": "ATTACHED",
+    "order": 1,
+    "enableEntryPoint": false,
+    "focusLock": false,
+    "locales": [
+      {
+        "locale": "en",
+        "name": "Open reports",
+        "contentHTML": "<p>Open reports</p>",
+        "contentJSON": null,
+        "additionalDescription": ""
+      }
+    ],
+    "workflowId": "0c000000-0000-7000-8000-000000000002",
+    "scrollToElement": true,
+    "autoPosition": true,
+    "showWhenOutsideViewPort": false,
+    "enableOptional": false,
+    "optionalTimeOut": null,
+    "distance": 8,
+    "position": 0,
+    "highlightType": "HIGHLIGHT_ELEMENT",
+    "highlightColor": "COLOR_1",
+    "advanceOn": ["CLICK_ELEMENT"],
+    "entryPointRuleId": null,
+    "element": {
+      "identificationType": "ELEMENT_PICKER",
+      "pickedSelector": "nav a.reports",
+      "cssSelector": "nav a.reports",
+      "xPath": "",
+      "jquerySelector": "",
+      "customScript": "",
+      "iframesPath": [],
+      "shadowRootSelectors": [],
+      "elementDefinition": {},
+      "id": "0a100000-0000-7000-8000-000000000006"
+    },
+    "toolPosition": "BOTTOM",
+    "ctas": [],
+    "screenshotConfig": null,
+    "visibilityRuleId": null,
+    "visibilityRuleAction": null,
+    "autoTriggerRuleId": null,
+    "autoTriggerFrequency": null,
+    "autoTriggerDelay": null,
+    "createdAt": "2026-10-01T00:00:00.000Z",
+    "updatedAt": "2026-10-01T00:00:00.000Z",
+    "createdBy": "author",
+    "updatedBy": "author"
+  },
+  {
+    "id": "0a200000-0000-7000-8000-000000000003",
+    "sourceId": "0a300000-0000-7000-8000-000000000003",
+    "stepType": "ATTACHED",
+    "order": 2,
+    "enableEntryPoint": false,
+    "focusLock": false,
+    "locales": [
+      {
+        "locale": "en",
+        "name": "Use the panel",
+        "contentHTML": "<p>Use the panel</p>",
+        "contentJSON": null,
+        "additionalDescription": ""
+      }
+    ],
+    "workflowId": "0c000000-0000-7000-8000-000000000002",
+    "scrollToElement": true,
+    "autoPosition": true,
+    "showWhenOutsideViewPort": false,
+    "enableOptional": false,
+    "optionalTimeOut": null,
+    "distance": 8,
+    "position": 0,
+    "highlightType": "HIGHLIGHT_ELEMENT",
+    "highlightColor": "COLOR_1",
+    "advanceOn": ["CLICK_ELEMENT"],
+    "entryPointRuleId": null,
+    "element": {
+      "identificationType": "CSS",
+      "pickedSelector": "",
+      "cssSelector": "#panel-4711 button",
+      "xPath": "",
+      "jquerySelector": "",
+      "customScript": "",
+      "iframesPath": [],
+      "shadowRootSelectors": [],
+      "elementDefinition": {},
+      "id": "0a100000-0000-7000-8000-000000000007"
+    },
+    "toolPosition": "BOTTOM",
+    "ctas": [],
+    "screenshotConfig": null,
+    "visibilityRuleId": null,
+    "visibilityRuleAction": null,
+    "autoTriggerRuleId": null,
+    "autoTriggerFrequency": null,
+    "autoTriggerDelay": null,
+    "createdAt": "2026-10-01T00:00:00.000Z",
+    "updatedAt": "2026-10-01T00:00:00.000Z",
+    "createdBy": "author",
+    "updatedBy": "author"
   }
 ]

@@ -1,5 +1,5 @@
 /**
- * Where cases and wrong-card feedback live (KB-RAG K25, L1, L3, D-CASE1):
+ * Where cases and their outcomes live (KB-RAG K25, L1, L3, D-CASE1):
  * the extension's IndexedDB `apty-cases-db`, stores `cases` and `feedback`,
  * on this device only. Nothing here is sent anywhere; an SE copies or
  * downloads what they choose after reviewing it.
@@ -11,26 +11,17 @@ import {
 } from "@apty/agent-core";
 import { CASES_DB } from "./database-names.js";
 
-/** One wrong-card mark or closed case's answer, for the KB owner (L3): ids, numbers and codes. */
+/** One closed case's answer, for the KB owner (L3): ids, numbers and codes. */
 export interface FeedbackRow {
   id?: number;
   at: string;
   caseId?: string;
   aptyVersion?: string;
-  /** The pack's build date and sha256 prefix. */
-  packBuilt?: string;
-  packSha256?: string;
+  /** The card the case's finding named. */
   shownCardId?: string;
-  shownLayer?: number;
   rightCardId?: string;
   outcome?: string;
-  coverage?: number;
-  reason?: string;
   note?: string;
-  /** The SE's question, Strict-redacted; exported only when the SE ticks "Include my question". */
-  question?: string;
-  /** K27, E7: which mark the SE gave the card shown; an outcome row has none. */
-  mark?: "wrong_card" | "helped";
 }
 
 type StoreName = "cases" | "feedback";

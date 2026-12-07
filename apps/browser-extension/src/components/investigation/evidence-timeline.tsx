@@ -75,7 +75,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
  * investigation crosses midnight, and a pasted timeline needs its day.
  * @internal exported for tests
  */
-export function formatDateTime(timestampMs: number): string {
+function formatDateTime(timestampMs: number): string {
   const date = new Date(timestampMs);
   if (Number.isNaN(date.getTime())) return String(timestampMs);
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;

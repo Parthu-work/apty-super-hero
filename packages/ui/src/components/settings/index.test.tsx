@@ -183,7 +183,7 @@ describe("SettingsPage", () => {
     );
 
     const toggle = await screen.findByRole("switch", {
-      name: /read the same public files it reads from Apty's content CDN/,
+      name: /Read Apty's published files for the page/,
     });
     expect(toggle).toBeChecked();
     fireEvent.click(toggle);

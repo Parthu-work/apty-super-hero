@@ -5,6 +5,7 @@ import {
   VERIFIED_ON,
 } from "./content-not-visible";
 import { type Capture, capture, evidenceFrom } from "./diagnosis-test-utils";
+import { withSchemaDrops } from "./schema-drops";
 import type {
   ClientEvidence,
   DiagnosisResult,
@@ -141,6 +142,49 @@ describe("content-not-visible: a workflow that is in the files", () => {
     expect(result.verdict.causes[0]).toMatchObject({
       ruleId: "CNV-05",
       params: { field: "feedbackMessage", languages: "en" },
+    });
+  });
+
+  it("does not count a message the player takes from English (CNV-05, D-TESTS 2026-11-29)", () => {
+    const withLanguages = (fr: string, en: string) =>
+      edit(capture(), "workflow.json", (list: Item[]) =>
+        list.map((w) =>
+          w.locales[0]?.name === "Create a lead"
+            ? {
+                ...w,
+                enableSuccess: true,
+                locales: [
+                  { ...w.locales[0], locale: "en", successMessage: en },
+                  { ...w.locales[0], locale: "fr", successMessage: fr },
+                ],
+              }
+            : w,
+        ),
+      );
+    const ruleIds = (files: ReturnType<typeof capture>) =>
+      check("Create a lead", files).verdict.causes.map((c) => c.ruleId);
+
+    expect(ruleIds(withLanguages("", "<p>Done</p>"))).not.toContain("CNV-05");
+    expect(ruleIds(withLanguages("  ", "  "))).toContain("CNV-05");
+    expect(
+      check("Create a lead", withLanguages("", "")).verdict.causes.find(
+        (c) => c.ruleId === "CNV-05",
+      )?.params.languages,
+    ).toBe("en, fr");
+  });
+
+  it("keeps an empty message out of the causes when the workflow does not start by itself (D2)", () => {
+    const result = diagnoseContentNotVisible(
+      evidenceFrom(capture()),
+      "workflow",
+      "Update an account",
+      undefined,
+      { symptom: "S-AUTO" },
+    );
+    expect(result.verdict.causes.map((c) => c.ruleId)).not.toContain("CNV-05");
+    expect(gateOf(result, "flags")).toMatchObject({
+      status: "info",
+      reason: "flagsListOnly",
     });
   });
 
@@ -310,6 +354,25 @@ describe("content-not-visible: when the data is not there", () => {
       nextCheck: "fixConnection",
     });
     expect(result.gates[0]?.reason).toBe("clientUnreachable");
+  });
+
+  it("asks to fix the Agent's own read, not the Client's connection, when no Client was asked (owner C14)", () => {
+    const result = diagnoseContentNotVisible(
+      {
+        connection: {
+          ok: false,
+          failure: "apty_files_unread",
+          message: "Apty's published files were not read.",
+        },
+        observedNames: [],
+        files: {},
+      },
+      "workflow",
+      "x",
+    );
+
+    expect(result.verdict.nextCheck).toBe("fixOwnRead");
+    expect(result.gates[0]?.reason).toBe("aptyDataUnread");
   });
 
   it("judges a 4.x tenant with the 4.x pack (K14)", () => {
@@ -524,5 +587,132 @@ describe("content-not-visible: the language the message named", () => {
 
   it("adds no language gate when the message named no language", () => {
     expect(gateOf(check("Create a lead"), "language")).toBeUndefined();
+  });
+});
+
+describe("what the player drops when it parses the files (SE flow WP4)", () => {
+  const checkAsLoaded = (query: string | undefined, files: Capture) =>
+    diagnoseContentNotVisible(
+      withSchemaDrops(evidenceFrom(files)),
+      "workflow",
+      query,
+    );
+  const RULE_1 = "01000000-0000-7000-8000-000000000001";
+
+  it("names a workflow the player drops, the field and the item: a visibility rule without its action", () => {
+    const files = edit(capture(), "workflow.json", (list: Item[]) =>
+      list.map((w, i) =>
+        i === 0
+          ? { ...w, visibilityRuleId: RULE_1, visibilityRuleAction: null }
+          : w,
+      ),
+    );
+    const result = checkAsLoaded("Create a lead", files);
+    const cause = result.verdict.causes.find((c) => c.ruleId === "SCH-01");
+
+    expect(result.verdict.status).toBe("cause_found");
+    expect(cause?.params).toMatchObject({
+      name: "Create a lead",
+      file: "workflow.json",
+      item: 1,
+      field: "visibilityRuleAction",
+    });
+    expect(cause?.summary).toMatch(
+      /^Dropped by the player: workflow "Create a lead" has visibilityRuleAction missing while visibilityRuleId is set .*\(workflow\.json item 1\)/,
+    );
+    expect(gateOf(result, "schema")).toMatchObject({
+      status: "fail",
+      ruleId: "SCH-01",
+    });
+  });
+
+  it("T5-01: says one blank tooltip language drops the tooltip in every language", () => {
+    const files = edit(capture(), "tooltip.json", (list: Item[]) =>
+      list.map((t) => ({
+        ...t,
+        locales: [
+          ...(t.locales as Item[]),
+          { locale: "fr", contentHTML: "<p> </p>" },
+        ],
+      })),
+    );
+    const result = diagnoseContentNotVisible(
+      withSchemaDrops(evidenceFrom(files)),
+      "tooltip",
+      "Lead source help",
+    );
+    const cause = result.verdict.causes.find((c) => c.ruleId === "SCH-01");
+
+    expect(cause?.params).toMatchObject({ field: "locales.1.contentHTML" });
+    expect(cause?.summary).toContain(
+      "One language with empty text drops the tooltip in every language.",
+    );
+  });
+
+  it("adds the whole-item drop to a feedback message that is empty, after the per-language cause", () => {
+    const result = checkAsLoaded("Update an account", capture());
+    expect(result.verdict.causes.map((c) => c.ruleId)).toEqual([
+      "CNV-05",
+      "SCH-01",
+    ]);
+  });
+
+  it("says a dropped rule hides the items whose visibility rule it is", () => {
+    const files = edit(capture(), "rule.json", (rules: Item[]) =>
+      rules.map((r) =>
+        r.name === "On a lead page" ? { ...r, ruleContextPool: undefined } : r,
+      ),
+    );
+    const cause = checkAsLoaded("Qualify a lead", files).verdict.causes.find(
+      (c) => c.ruleId === "SCH-04",
+    );
+    expect(cause?.params).toMatchObject({
+      rule: "On a lead page",
+      name: "Qualify a lead",
+    });
+    expect(cause?.summary).toContain(
+      'so "Qualify a lead", whose visibility rule it is, is hidden',
+    );
+  });
+
+  it("says a dropped segment no longer limits who sees the item", () => {
+    const files = edit(capture(), "segment.json", (segments: Item[]) =>
+      segments.map((s) =>
+        s.name === "Sales team" ? { ...s, isActive: "yes" } : s,
+      ),
+    );
+    const result = checkAsLoaded("Create a lead", files);
+    expect(gateOf(result, "schema")).toMatchObject({
+      status: "info",
+      ruleId: "SCH-03",
+      params: { segment: "Sales team", field: "isActive" },
+    });
+  });
+
+  it("names a file the player reads as empty: app-urls.json with a pattern that is not a URL", () => {
+    const files = edit(capture(), "app-urls.json", (apps: Item[]) =>
+      apps.map((a) => ({
+        ...a,
+        environments: (a.environments as Item[]).map((e, i) =>
+          i === 0 ? { ...e, urls: ["crm.example.com/*"] } : e,
+        ),
+      })),
+    );
+    const result = checkAsLoaded("Create a lead", files);
+    const cause = result.verdict.causes.find((c) => c.ruleId === "SCH-02");
+    expect(cause?.params).toMatchObject({
+      file: "app-urls.json",
+      reason: "not a URL",
+    });
+    expect(cause?.summary).toContain(
+      "so no application matches any page, and Apty loads nothing",
+    );
+  });
+
+  it("marks a dropped workflow in the scan", () => {
+    const result = checkAsLoaded(undefined, capture());
+    expect(
+      result.scan?.rows.find((r) => r.name === "Update an account")?.blockers,
+    ).toContain("dropped");
   });
 });

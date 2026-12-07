@@ -68,6 +68,8 @@ function area(data: Record<string, unknown>) {
     local: area(store.local),
     session: area(store.session),
     onChanged: { addListener: vi.fn() },
+    // In managed storage, so it survives vi.resetModules: these tests read the Client (SE flow WP3).
+    managed: { get: async () => ({ aptyClientRecord: "optional" }) },
   },
 };
 

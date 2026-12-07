@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { matchEnvironments } from "./url-patterns";
+import { testRegex } from "./diagnosis-test-utils";
+import { matchEnvironments, patternMatches } from "./url-patterns";
 
 const PAGE = "https://uat.crm.example.com/leads/42";
 
@@ -7,6 +8,8 @@ const outcome = (urls: string[]) =>
   matchEnvironments(
     [{ environments: [{ name: "UAT", order: 1, urls }] }],
     PAGE,
+    // The regex worker's outcomes, as the responder adds them.
+    { regex: testRegex(PAGE) },
   ).map(({ matches, regex }) => ({ matches, regex }))[0];
 
 describe("matchEnvironments with the regex URL flags on", () => {
@@ -50,5 +53,44 @@ describe("matchEnvironments with the regex URL flags on", () => {
     expect(
       outcome(["https://uat.crm.example.com/", "*.crm.example.com"]),
     ).toEqual({ matches: true, regex: "match" });
+  });
+});
+
+describe("patterns never run as RegExps in the Agent (security review, 2026-11-29)", () => {
+  const SLOW_STARS = `${"*e".repeat(14)}*Q`;
+
+  it("matches a star pattern of many pieces at once, where the RegExp would backtrack for minutes", () => {
+    const started = Date.now();
+    expect(
+      patternMatches(SLOW_STARS, `https://x.example/${"e".repeat(40)}`),
+    ).toBe(false);
+    const [env] = matchEnvironments(
+      [
+        {
+          environments: [
+            { name: "UAT", order: 1, urls: [`https://${SLOW_STARS}/`] },
+          ],
+        },
+      ],
+      `https://${"e".repeat(40)}.example/`,
+      { regexFlags: false },
+    );
+    expect(env?.sameHost).toBe(false);
+    expect(Date.now() - started).toBeLessThan(100);
+  });
+
+  it("keeps an empty pattern matching every URL, as the player's RegExp does", () => {
+    expect(patternMatches("", PAGE)).toBe(true);
+  });
+
+  it("leaves the environment unchecked when the worker timed out or did not run the pattern", () => {
+    for (const outcome of ["timeout", "unavailable"] as const) {
+      const [env] = matchEnvironments(
+        [{ environments: [{ name: "UAT", order: 1, urls: ["(a+)+$"] }] }],
+        PAGE,
+        { regex: () => outcome },
+      );
+      expect(env?.regex).toBe("unchecked");
+    }
   });
 });

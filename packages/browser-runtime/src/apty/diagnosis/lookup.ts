@@ -392,6 +392,7 @@ export interface LookupMessage {
     | "environmentUnknown4x"
     | "environmentNone"
     | "environmentNotListed"
+    | "environmentGiven"
     | "itemNotFound"
     | "segmentNotFound"
     | "itemAmbiguous"
@@ -453,7 +454,11 @@ interface Segment {
   id: string;
   name: string;
   members: string[];
-  /** 5.x only; undefined where the files do not say. */
+  /**
+   * 5.x only: the 4.x segment has no `isActive`
+   * (apty-assist:player3.0/src/shared/types/segment.types.ts:31-36@bbb4cbc5);
+   * undefined where the files do not say.
+   */
   active?: boolean;
 }
 
@@ -557,6 +562,8 @@ const ENGLISH: Record<
   environmentNone: () => "The content files' path names no environment.",
   environmentNotListed: () =>
     "The environment in the content files' path is not in app-urls.json.",
+  environmentGiven: (v) =>
+    `The checks use the environment you gave, ${v.env}; app-urls.json is not read.`,
   itemNotFound: (v) => `No workflow named "${v.item}" is in ${v.file}.`,
   segmentNotFound: (v) => `No segment named "${v.segment}" is in ${v.file}.`,
   itemAmbiguous: (v) => `${v.count} workflows match "${v.item}". Which one?`,
@@ -656,6 +663,15 @@ export function answerLookup(
   if (question.kind === "environment") {
     if (version === "4.x") {
       return result("not_found", "environmentUnknown4x", {}, []);
+    }
+    // WP15: the SE gave all three IDs, so app-urls.json is not read.
+    if (evidence.idsGiven) {
+      return result(
+        "answered",
+        "environmentGiven",
+        { env: evidence.idsGiven.environmentId },
+        [],
+      );
     }
     if (!evidence.envId) return result("not_found", "environmentNone", {}, []);
     const id = evidence.envId.replace(/^env-/, "");

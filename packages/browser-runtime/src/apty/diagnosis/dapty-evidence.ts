@@ -15,8 +15,10 @@
  * adds the build facts with `buildDaptyEvidenceBundle`.
  */
 import { redactText } from "../../runtime/redaction-mode.js";
-import type { AptyPageProbe, StoredChatState } from "../apty-cdn-source.js";
+import type { StoredChatState } from "../apty-cdn-source.js";
 import { APP_FILES, TENANT_FILES } from "../apty-cdn-source.js";
+import { withoutKnownIds } from "../case-run/known-ids.js";
+import type { AptyPageProbe } from "../probes/tab-page.js";
 import type {
   DaptyEvidence,
   DaptySource,
@@ -34,7 +36,8 @@ export type ClientPing =
   | "answered"
   | "silent"
   | "not-on-page"
-  | "no-tab";
+  | "no-tab"
+  | "record-off";
 
 interface DaptySourceAttempt {
   source: DaptySource | "widget-chat";
@@ -362,10 +365,10 @@ export function summarizeDaptyTrace(
 
 const URL_IN_TEXT = /\b[a-z][a-z0-9+.-]*:\/\/[^\s)"']+/gi;
 
-/** Every string, recursively, redacted in the current mode and with no URL. */
+/** Every string, recursively, redacted in the current mode, with no URL and none of the case's IDs. */
 function redactStrings(value: unknown): unknown {
   if (typeof value === "string") {
-    return redactText(value).replace(URL_IN_TEXT, "[url]");
+    return withoutKnownIds(redactText(value)).replace(URL_IN_TEXT, "[url]");
   }
   if (Array.isArray(value)) return value.map(redactStrings);
   if (isRec(value)) {
@@ -387,11 +390,19 @@ export function buildDaptyEvidenceBundle({
   versions,
   generatedAt = new Date(),
 }: DaptyEvidenceBundleInput) {
-  const { daptyEvidence, ...rest } = result;
+  // The kept checklist's Context row names the tenant; the case's rows are
+  // in `caseRun` without it.
+  const { daptyEvidence, checklist: _checklist, ...rest } = result;
   // The user's question is their own words: the bundle keeps no conversation text.
-  const shown = rest.dapty
-    ? { ...rest, dapty: { ...rest.dapty, lastQuestion: undefined } }
-    : rest;
+  const shown = {
+    ...rest,
+    ...(rest.dapty
+      ? { dapty: { ...rest.dapty, lastQuestion: undefined } }
+      : {}),
+    ...(rest.caseRun
+      ? { caseRun: { ...rest.caseRun, question: undefined } }
+      : {}),
+  };
   return redactStrings({
     bundleVersion: DAPTY_EVIDENCE_BUNDLE_VERSION,
     generatedAt: generatedAt.toISOString(),
@@ -402,7 +413,7 @@ export function buildDaptyEvidenceBundle({
     bundleVersion: string;
     generatedAt: string;
     versions: DaptyEvidenceBundleInput["versions"];
-    result: Omit<DiagnosisResult, "daptyEvidence">;
+    result: Omit<DiagnosisResult, "daptyEvidence" | "checklist">;
     evidence: DaptyEvidenceSummary | null;
   };
 }

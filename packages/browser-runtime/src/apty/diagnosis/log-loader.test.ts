@@ -20,8 +20,15 @@ const mockSendMessage = vi.hoisted(() => vi.fn());
   },
 };
 
+import { setOrgPolicySource } from "../../runtime/org-policy";
 import { resetRedactionModeForTests } from "../../runtime/redaction-mode";
 import { loadLogEvidence } from "./log-loader";
+
+// These tests cover the Apty Client's record, which the policy must allow (SE flow WP3).
+setOrgPolicySource({
+  read: async () => ({ aptyClientRecord: "optional" }),
+  watch: () => () => {},
+});
 
 const RESOURCES = [
   {

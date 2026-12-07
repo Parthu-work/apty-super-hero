@@ -1,0 +1,708 @@
+/**
+ * WP17 platform rows for the 4.x symptoms (Block B-4), apty-assist
+ * `player3.0/` @bbb4cbc:
+ *
+ * - D-17: with the Client's OneX key set, no player starts until the OneX
+ *   app sends `startAptyPlayer` (`src/main.bootstrap.ts:432-454`).
+ * - D-18: the Firefox manifest has no `storage` permission, but the
+ *   Extension-mode player reads chrome.storage before it starts
+ *   (`src/manifests/manifest-firefox.json:12-19`, `src/main.bootstrap.ts:432-454`).
+ * - D-20: a self-hosted Client's content host comes from the environment's
+ *   `hostedContentUrl` (`src/main.bootstrap.ts:139-149`); the background may
+ *   fetch only `*.apty.io` and `localhost` without CORS
+ *   (`src/manifests/manifest.json:12`), and a failed fetch silently gives
+ *   empty content (`src/api/http.ts:249-276`).
+ * - D-21: the `selfHosted` flag turns off the user file, activities, the
+ *   session tracker and systemConfig
+ *   (`src/components/app/user-identification/user-identification.effects.ts:412-423`,
+ *   `src/components/tools-ui/activities/activities.effects.ts:110-117`,
+ *   `src/services/services.bootstrap.ts:88-90`, `src/main.bootstrap.ts:220-222`).
+ * - D-22: the injected loader writes an inline `<script>` into its frame
+ *   (`src/inject/elements.ts:45-53`).
+ * - D-23: the injected config is cached for 1 h in `localStorage.apty_config`
+ *   (`src/inject/config.ts:29-34,96-121`).
+ * - D-24: `data-self-hosted` and `data-reg-exp-url` are read with
+ *   `Boolean(getAttribute(...))` (`src/shared/helpers/injected.helpers.ts:354-355`).
+ * - D-25: the version-control snippet picks `clientVersion` itself
+ *   (`src/inject-template.js:136-148,162-169`).
+ * - D-26: a 401 answer is passed on as the file's content
+ *   (`src/background-scripts/send-request.ts:77-110`, `src/api/http.ts:278-284`).
+ * - D-27: widget SSO tries 5 times, 60 s apart, before the player starts
+ *   (`src/shared/helpers/sso.helpers.ts:18-19,84-101`, `src/main.bootstrap.ts:186-197`).
+ * - D-04: `application_data` segment keys come from the application's own
+ *   session, typed by app-data's `appTypeCode` or guessed from the page
+ *   (`src/components/tools-ui/segments/segments.effects.ts:49-68`,
+ *   `src/gazer/effects/segmentation/effects.ts:17-36`,
+ *   `src/gazer/segmentation/config.helpers.ts:7-33`,
+ *   `src/components/app/app.selectors.ts:38-40,62-68`).
+ * - D-06: a rule's `windowPool` keys are asked of window.var.js and awaited
+ *   with no timeout (`src/services/rule-engine.service.ts:275-311`,
+ *   `src/services/rules-context-builder.service.ts:135-148,244-268`).
+ * - D-30: the most-used and favourite sections, each behind its flag
+ *   (`src/components/app/group-content/group-content.effects.ts:26-37`,
+ *   `src/components/player-ui/body/content/tool-list/tool-list.selectors.ts:102-107`).
+ * - D-31: search from 2 characters; with publishing on, a keyword is kept only
+ *   with a name in the current locale (`src/shared/helpers/searchHelper.ts:92-118`,
+ *   `src/components/app/keywords/keywords.selector.ts:7-21`,
+ *   `src/components/app/keywords/keywords.effects.ts:16-27`).
+ * - D-37: the shadow-root fallback runs in Injected mode only; dynamic element
+ *   search has its own flag (`src/shared/helpers/element-identification.helpers.ts:123-128,254-287`;
+ *   `ISOLATION_BUNDLE` is false in `config/webpack/chrome/chrome.common.js:8`
+ *   and true in `config/webpack/injected/injected.common.js:8`).
+ * - D-39: DetectLocaleOnDomChange, InvokeStepAfterFramesUpdate,
+ *   DomChangeDebounce and WfAutoScrollBehaviour
+ *   (`src/components/app/locales/locales.effects.ts:150-157`,
+ *   `src/components/tools-ui/frames/frames.effects.ts:233-246`,
+ *   `src/components/app/app.effects.ts:92-99`,
+ *   `src/components/tools-ui/play-flow/play-flow.effects.ts:637-644`,
+ *   `src/services/play-flow.service.ts:105-119`).
+ */
+import {
+  type AptyVersion,
+  type CheckGroup,
+  groupsForVersion,
+  type SymptomId,
+  wildcardMatches,
+} from "@apty/agent-core";
+import { card4x } from "./cards-4x.js";
+import {
+  type CheckGroupPack,
+  collect,
+  type Finding,
+  type GroupInputBase,
+  type GroupOutput,
+} from "./check-group.js";
+import { flowNames, resolveFlows } from "./content-not-visible-4x.js";
+import { textOrder } from "./load-4x.js";
+import { isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
+import { type PageFacts4x, pickLocale4x } from "./page-facts-4x.js";
+import { openUnlessFlagsRead, publishing4x } from "./publishing-4x.js";
+import { regexOutcomeOf, snippetPattern } from "./regex-outcomes.js";
+import type { RuleId } from "./types.js";
+import { flagOn } from "./widget-not-visible-4x.js";
+
+interface Platform4xInput extends GroupInputBase {
+  page: PageFacts4x;
+}
+
+const V: AptyVersion = "4.x";
+
+const row = (
+  ruleId: string,
+  condition: string,
+  group: CheckGroup,
+  subject: string,
+) => ({ ruleId: ruleId as RuleId, condition, group, subject });
+
+const flags = (input: Platform4xInput) =>
+  jsonOf(input.evidence, "feature-flag.json");
+
+const playerOnPage = (page: PageFacts4x) =>
+  page.playerRoot === "rendered" || page.playerRoot === "isolated";
+
+/** An SSO-gated tenant (A4, P4-11): the Agent's requests carry no SSO token. */
+const ssoGated = (input: Platform4xInput) => {
+  const tenant = jsonOf(input.evidence, "tenant-config.json");
+  const sso = isRec(tenant) ? tenant.widgetSSOConfig : undefined;
+  return (
+    flagOn(flags(input), "widgetSSO") && isRec(sso) && sso.enabled === true
+  );
+};
+
+function oneXRow(page: PageFacts4x): Finding | undefined {
+  if (page.mode !== "extension" || playerOnPage(page)) return undefined;
+  return {
+    ...row("LD4-D-17", "D-17", "Platform", "onex-start"),
+    label: "OneX mode: whether the player waits for the OneX app is not known",
+    status: "unknown",
+    reason:
+      "When the Client is in OneX mode, no 4.x player starts until the OneX app sends it startAptyPlayer. Only the Apty Client can read that setting, and no player is on this page.",
+  };
+}
+
+function firefoxRow(page: PageFacts4x): Finding | undefined {
+  if (page.firefox !== true || page.mode === "injected") return undefined;
+  return {
+    ...row("LD4-D-18", "D-18", "Platform", "firefox"),
+    label: "Firefox: the 4.x Client likely starts no player",
+    status: "fail",
+    reason:
+      "The 4.x Client's Firefox manifest has no storage permission, yet the player reads the extension's storage before it starts and stops when that fails. Read from code, NOT VERIFIED in Firefox.",
+    fix: "Use the Apty Client in Chrome or Edge for this application.",
+  };
+}
+
+/** `https://*.apty.io/*`, `http://*.apty.io/*` and `http://localhost/*` (manifest.json:12). */
+const inHostPermissions = (url: URL) =>
+  ((url.protocol === "https:" || url.protocol === "http:") &&
+    (url.hostname === "apty.io" || url.hostname.endsWith(".apty.io"))) ||
+  (url.protocol === "http:" && url.hostname === "localhost");
+
+/** The first matching environment's `hostedContentUrl`, in the player's order (P4-05, P4-06). */
+function hostedContentUrlOf(
+  evidence: GroupInputBase["evidence"],
+  pageUrl: string,
+): string | undefined {
+  for (const app of records(jsonOf(evidence, "app-urls.json"))) {
+    const envs = isRec(app.environments) ? app.environments : {};
+    for (const id of textOrder(Object.keys(envs))) {
+      const env = envs[id];
+      const pattern = isRec(env) ? text(env.url) : undefined;
+      if (pattern && wildcardMatches(pattern, pageUrl)) {
+        return isRec(env) ? text(env.hostedContentUrl) : undefined;
+      }
+    }
+  }
+  return undefined;
+}
+
+function hostedContentRow(input: Platform4xInput): Finding | undefined {
+  const page = input.page;
+  const selfHosted =
+    page.selfHosted === true || flagOn(flags(input), "selfHosted");
+  if (page.mode !== "extension" || !selfHosted || !page.url) return undefined;
+  const hosted = hostedContentUrlOf(input.evidence, page.url);
+  let url: URL;
+  try {
+    url = new URL(hosted ?? "");
+  } catch {
+    return undefined;
+  }
+  const host = url.protocol === "https:" ? url.host : `${url.host} over HTTP`;
+  const base = {
+    ...row("LD4-D-20", "D-20", "Platform", "hosted-content"),
+    evidence: [`app-urls.json: hostedContentUrl ${host}`],
+  };
+  if (inHostPermissions(url)) {
+    return {
+      ...base,
+      label: `The self-hosted content host ${host} is one the Client may fetch`,
+      status: "pass",
+    };
+  }
+  return {
+    ...base,
+    label: `The Client needs CORS from the self-hosted content host ${host}`,
+    status: "fail",
+    reason: `The 4.x Client's background may fetch only *.apty.io and localhost without CORS. This environment's content comes from ${host}, so every content file needs CORS headers for the Client extension; a refused fetch silently gives empty content, with no error shown.`,
+    fix: `Have ${url.host} allow the Apty Client extension with CORS, then reload.`,
+  };
+}
+
+function selfHostedOffRow(input: Platform4xInput): Finding | undefined {
+  if (!flagOn(flags(input), "selfHosted")) return undefined;
+  return {
+    ...row("LD4-D-21", "D-21", "Platform", "self-hosted-off"),
+    label:
+      "Self-hosted: no user file, activities, session tracking or system config",
+    status: "info",
+    reason:
+      "With the self-hosted flag the 4.x player loads no user file (no completions or favourites saved there), logs no activities, starts no session tracker and reads no systemConfig.",
+  };
+}
+
+function loaderCspRow(page: PageFacts4x): Finding | undefined {
+  if (page.mode !== "injected") return undefined;
+  const inline = page.cspAllows?.inlineScript;
+  const base = row("LD4-D-22", "D-22", "Load", "loader-csp");
+  if (inline === true) {
+    return {
+      ...base,
+      label: "The page CSP allows the injected loader's inline script",
+      status: "pass",
+    };
+  }
+  if (playerOnPage(page)) return undefined;
+  if (inline === false) {
+    return {
+      ...base,
+      label: "The page CSP blocks the injected loader's inline script",
+      status: "fail",
+      reason:
+        "The injected 4.x loader writes an inline script into its own frame before the player's bundle. This page's Content-Security-Policy allows no inline script, so the frame gets no player (inferred from code).",
+      fix: "Allow 'unsafe-inline' in the page's script-src for the Apty loader, or use the Apty Client extension on this application.",
+    };
+  }
+  return {
+    ...base,
+    label:
+      "Whether the page CSP allows the injected loader's inline script is not known",
+    status: "unknown",
+    reason: "Neither the page's CSP header nor a <meta> policy was read.",
+  };
+}
+
+function configCacheRow(input: Platform4xInput): Finding | undefined {
+  const page = input.page;
+  if (page.mode !== "injected" || page.configValidTill === undefined) {
+    return undefined;
+  }
+  const until =
+    page.configValidTill === null
+      ? Number.NaN
+      : new Date(page.configValidTill).getTime();
+  const minutes = Math.ceil((until - input.now) / 60_000);
+  const base = row("LD4-D-23", "D-23", "Load", "apty-config");
+  if (!(minutes > 0)) {
+    return {
+      ...base,
+      label: "No live cached settings: the next load reads the flags afresh",
+      status: "info",
+    };
+  }
+  return {
+    ...base,
+    label: `The injected player reuses its cached settings for ${minutes} more min`,
+    status: "info",
+    reason:
+      "The injected 4.x loader keeps the feature flags, client version and static files path in localStorage apty_config for an hour, so a flag change applies within an hour, or on the next load after apty_config is cleared.",
+    evidence: ["localStorage apty_config: validTill"],
+  };
+}
+
+/** `Boolean(getAttribute(...))`: any non-empty text turns the setting on. */
+const SAYS_OFF = /^(false|0|no|off)$/i;
+
+function snippetAttributeRows(page: PageFacts4x): Finding[] {
+  if (page.mode !== "injected" || !page.snippet) return [];
+  const attributes = [
+    ["data-self-hosted", page.snippet.selfHosted, "self-hosting"],
+    [
+      "data-reg-exp-url",
+      page.snippet.regExpUrl,
+      "regular-expression URL matching",
+    ],
+  ] as const;
+  return attributes.flatMap(([name, value, what]): Finding[] =>
+    value != null && SAYS_OFF.test(value.trim())
+      ? [
+          {
+            ...row("LD4-D-24", "D-24", "Load", name),
+            label: `The snippet's ${name}="${value.trim()}" turns ${what} on`,
+            status: "fail",
+            reason: `The injected 4.x player reads ${name} as Boolean(attribute), so any text, "${value.trim()}" included, turns ${what} on.`,
+            fix: `Remove ${name} from the Apty snippet (an absent attribute is off), then reload.`,
+            evidence: [`#letznav-script: ${name}="${value.trim()}"`],
+          },
+        ]
+      : [],
+  );
+}
+
+const SNIPPET_FALLBACK = "4.16.0";
+
+function snippetVersionRow(input: Platform4xInput): Finding | undefined {
+  const url = input.page.url;
+  if (input.page.mode !== "injected" || !url) return undefined;
+  const apps = records(jsonOf(input.evidence, "app-urls.json"));
+  if (apps.length === 0) return undefined;
+  const base = row("LD4-D-25", "D-25", "Load", "snippet-version");
+  const onPage = input.page.snippet?.clientVersion;
+  const pageSays =
+    onPage && onPage !== "" ? ` The page's snippet says ${onPage}.` : "";
+  for (const app of apps) {
+    const envs = isRec(app.environments) ? app.environments : {};
+    const ids = Object.keys(envs)
+      .map(Number)
+      .sort((a, b) => a - b)
+      .map(String);
+    for (const id of ids) {
+      const env = envs[id] as Rec | undefined;
+      const pattern = text(env?.url);
+      if (!pattern) continue;
+      const name = text(env?.name) ?? `environment ${id}`;
+      const outcome = regexOutcomeOf(
+        input.evidence,
+        snippetPattern(pattern),
+        url,
+      );
+      if (outcome === "invalid") {
+        return {
+          ...base,
+          label: `The Apty snippet may stop at ${name}'s URL pattern`,
+          status: "unknown",
+          candidate: true,
+          reason: `The version-control snippet turns each * of an environment's URL into .* and tests it as a regular expression. ${name}'s pattern is then not a valid one, so the snippet throws there and adds no player.`,
+          fix: "Fix the environment's URL pattern in 4.x Admin, publish and reload.",
+        };
+      }
+      if (outcome !== "match" && outcome !== "no_match") {
+        return {
+          ...base,
+          label: "Which client version the snippet loads is not known",
+          status: "unknown",
+          reason: `${name}'s URL pattern could not be tested as the snippet tests it.`,
+        };
+      }
+      if (outcome === "no_match") continue;
+      const version = text(env?.clientVersion);
+      return {
+        ...base,
+        label: version
+          ? `The snippet loads client ${version} (${name})`
+          : `The snippet falls back to client ${SNIPPET_FALLBACK} (${name} sets no version)`,
+        status: "info",
+        reason: `The version-control snippet sorts environments by number and tests each URL pattern as an unanchored regular expression; the player then matches environments its own way, which can pick a different one.${pageSays}`,
+      };
+    }
+  }
+  return {
+    ...base,
+    label: `The snippet falls back to client ${SNIPPET_FALLBACK}: no environment matches`,
+    status: "info",
+    reason: `No environment's URL pattern matches this page the way the version-control snippet tests it, so it loads client ${SNIPPET_FALLBACK}.${pageSays}`,
+  };
+}
+
+function unauthorizedRow(input: Platform4xInput): Finding | undefined {
+  const denied = Object.values(input.evidence.files)
+    .filter((f) => f.httpStatus === 401)
+    .map((f) => f.name);
+  if (denied.length === 0) return undefined;
+  const base = {
+    ...row("LD4-D-26", "D-26", "Load", "unauthorized"),
+    evidence: denied.slice(0, 5).map((name) => `${name}: HTTP 401`),
+  };
+  if (ssoGated(input)) {
+    return {
+      ...base,
+      label: `${denied.length} file(s) answered 401 to the Agent, which has no SSO token`,
+      status: "unknown",
+      reason:
+        "This tenant's content is login-protected; the player sends its SSO token and may be served these files. If its token is refused too, the player reads the 401 answer as the file itself.",
+    };
+  }
+  return {
+    ...base,
+    label: `${denied.length} file(s) answered 401: the player reads the error as content`,
+    status: "fail",
+    reason:
+      "The 4.x player passes a 401 answer on as the file itself (its JSON body plus status 401), not as an error, so it finds no flows, segments or settings in it; a body that is not JSON gives empty content.",
+    fix: "Make the content host serve these files without authentication, or set up widget SSO for the tenant, then reload.",
+  };
+}
+
+function ssoDelayRow(input: Platform4xInput): Finding | undefined {
+  if (!ssoGated(input)) return undefined;
+  return {
+    ...row("LD4-D-27", "D-27", "Load", "sso-retries"),
+    label: "With widget SSO the player may appear minutes later",
+    status: "info",
+    reason:
+      "The 4.x player tries the SSO login up to 5 times, 60 s apart, before it starts. A blocked prompt or popup delays it, and if every try fails no player loads.",
+  };
+}
+
+/** The flow the SE named, when exactly one matches. */
+const namedFlow = (input: Platform4xInput): Rec | undefined => {
+  if (!input.query) return undefined;
+  const matches = resolveFlows(
+    records(jsonOf(input.evidence, "flow.json")),
+    input.query,
+  );
+  return matches.length === 1 ? matches[0] : undefined;
+};
+
+/** D-04: segment keys the player fills from the application's own session. */
+function appSessionRows(input: Platform4xInput): Finding[] {
+  const keys = new Map<string, string>();
+  for (const segment of records(jsonOf(input.evidence, "segments.json"))) {
+    const groups = Array.isArray(segment.conditions) ? segment.conditions : [];
+    for (const condition of groups.flat().filter(isRec)) {
+      const key = text(condition.key)?.replace(/^\$\.?/, "");
+      if (key?.startsWith("application_data") && !keys.has(key)) {
+        keys.set(key, text(segment.name) ?? String(segment.id ?? "?"));
+      }
+    }
+  }
+  if (keys.size === 0) return [];
+  const appData = jsonOf(input.evidence, "app-data.json");
+  const type = isRec(appData) ? text(appData.appTypeCode) : undefined;
+  const from = type
+    ? `the application type is ${type} (app-data.json)`
+    : "the application sets no type, so the player guesses it from the page's title, origin and application-name meta (CA PPM, Salesforce Lightning or Workday)";
+  return [...keys].slice(0, 5).map(([key, segment]) => ({
+    ...row("FL4-D-04", "D-04", "Audience", `app-session:${key}`),
+    label: `Segment "${segment}" reads ${key} from the application's session`,
+    status: "unknown",
+    reason: `The 4.x player fills application_data from the application's own user session (Workday, Salesforce or CA PPM), fetched within 10 s; after that the keys are empty. The Agent does not read that session. Here ${from}.`,
+    evidence: [`segments.json: segment "${segment}"`],
+  }));
+}
+
+/**
+ * D-06: window-variable inputs need window.var.js, and wait for it with no
+ * timeout. The Agent learns Extension mode from window.var.js itself, so the
+ * ✗ needs a context read before the page lost it.
+ */
+function windowPoolRows(input: Platform4xInput): Finding[] {
+  const page = input.page;
+  if (page.mode !== "extension" || page.windowVarJs === undefined) return [];
+  const rules = records(jsonOf(input.evidence, "rules.json")).filter((r) => {
+    const pool = isRec(r.ruleContextPool)
+      ? r.ruleContextPool.windowPool
+      : undefined;
+    return isRec(pool) && Object.keys(pool).length > 0;
+  });
+  if (rules.length === 0) return [];
+  const names = rules
+    .slice(0, 3)
+    .map((r) => `"${text(r.name) ?? String(r.id)}"`);
+  if (page.windowVarJs) {
+    return [
+      {
+        ...row("FL4-D-06", "D-06", "Rules", "window-pool"),
+        label:
+          "window.var.js is on this page, so a rule's window variable read gets an answer",
+        status: "pass",
+        evidence: ["window.var.js: loaded"],
+      },
+    ];
+  }
+  return [
+    {
+      ...row("FL4-D-06", "D-06", "Rules", "window-pool"),
+      label: `Rule evaluation waits forever: window.var.js is not on this page`,
+      status: "fail",
+      reason: `Rule ${names.join(", ")}${rules.length > 3 ? " and more" : ""} read a window variable, which the 4.x player asks window.var.js for and waits on with no timeout. window.var.js is not on this page, so the answer never comes and rule evaluation stops there.`,
+      fix: "Reload the page so the Apty Client adds window.var.js; if it stays missing, check that the Client is enabled with site access here.",
+      evidence: ["window.var.js: not loaded"],
+    },
+  ];
+}
+
+/** D-30: the most-used and favourite sections, each behind its flag. */
+function contentSectionRows(input: Platform4xInput): Finding[] {
+  const f = flags(input);
+  const mostUsed = flagOn(f, "clientMostUsedContent");
+  const favourites = flagOn(f, "clientFavoriteContent");
+  return [
+    {
+      ...row("FL4-D-30", "D-30", "Item", "most-used"),
+      label: mostUsed
+        ? "Most-used section: on"
+        : "Most-used section: does not apply (its flag is off)",
+      status: "info",
+    },
+    favourites && flagOn(f, "selfHosted")
+      ? {
+          ...row("FL4-D-30", "D-30", "Item", "favourites"),
+          label: "Favourites: not known (self-hosted, so no user file)",
+          status: "unknown",
+          reason:
+            "Favourites come from the user's file, which a self-hosted 4.x player does not load.",
+        }
+      : {
+          ...row("FL4-D-30", "D-30", "Item", "favourites"),
+          label: favourites
+            ? "Favourites: on, read from the user's file"
+            : "Favourites: do not apply (their flag is off)",
+          status: "info",
+        },
+  ];
+}
+
+/** D-31: search needs two characters; with publishing on a keyword needs a name in the language. */
+function searchRows(input: Platform4xInput): Finding[] {
+  const base = row("FL4-D-31", "D-31", "Item", "search");
+  const out: Finding[] = [
+    {
+      ...base,
+      label: "Search starts at 2 characters",
+      status: "info",
+    },
+  ];
+  const flow = namedFlow(input);
+  const ids = Array.isArray(flow?.keywords) ? flow.keywords.map(String) : [];
+  const publishing = publishing4x(input.evidence);
+  if (!flow || ids.length === 0 || publishing === "off") return out;
+  const open = (finding: Finding): Finding[] =>
+    openUnlessFlagsRead([finding], publishing, "flow.json");
+  const locale = pickLocale4x(
+    jsonOf(input.evidence, "langs.json"),
+    jsonOf(input.evidence, "app-data.json"),
+    input.page,
+  )?.id;
+  const keywords = records(jsonOf(input.evidence, "keywords.json"));
+  const name = flowNames(flow)[0] ?? String(flow.id);
+  if (!locale || keywords.length === 0) {
+    out.push({
+      ...row("FL4-D-31", "D-31", "Item", `keywords:${String(flow.id)}`),
+      label: `"${name}"'s keywords: not checked`,
+      status: "unknown",
+      reason: !locale
+        ? "The page's language was not decided, and a keyword matches only by its name in that language."
+        : "keywords.json was not read.",
+    });
+    return out;
+  }
+  const unnamed = ids.filter((id) => {
+    const keyword = keywords.find((k) => String(k.id) === id);
+    const names = isRec(keyword?.names) ? keyword.names : {};
+    return !text(names[locale]);
+  });
+  out.push(
+    ...open(
+      unnamed.length === 0
+        ? {
+            ...row("FL4-D-31", "D-31", "Item", `keywords:${String(flow.id)}`),
+            label: `"${name}"'s keywords all have a name in this language`,
+            status: "pass",
+          }
+        : {
+            ...row("FL4-D-31", "D-31", "Item", `keywords:${String(flow.id)}`),
+            label: `${unnamed.length} of "${name}"'s ${ids.length} keywords have no name in this language`,
+            status: "unknown",
+            candidate: true,
+            reason: `With publishing on, the 4.x player keeps a keyword only with a name for locale ${locale}, so searching for one of these words does not find "${name}".`,
+            fix: "In 4.x Studio, translate the keywords, publish and reload.",
+            evidence: unnamed
+              .slice(0, 5)
+              .map((id) => `keywords.json: keyword ${id}`),
+          },
+    ),
+  );
+  return out;
+}
+
+/** D-37: the shadow-DOM fallback (injected mode only) and dynamic element search. */
+function elementSearchRows(input: Platform4xInput): Finding[] {
+  const f = flags(input);
+  const shadow = flagOn(f, "shadowRootsPlayer");
+  const injected = input.page.mode === "injected";
+  return [
+    {
+      ...row("FL4-D-37", "D-37", "Element", "shadow-roots"),
+      label: !shadow
+        ? "Shadow-DOM fallback: does not apply (its flag is off)"
+        : injected
+          ? "Shadow-DOM fallback: on, so a step's selector is also tried in shadow roots"
+          : "Shadow-DOM fallback: on, but it runs only in Injected mode",
+      status: "info",
+      ...(shadow && !injected
+        ? {
+            reason:
+              "In Extension mode the 4.x player does not look inside shadow roots for a step's element, so an element there is not found.",
+          }
+        : {}),
+    },
+    {
+      ...row("FL4-D-37", "D-37", "Element", "dynamic-search"),
+      label: flagOn(f, "aptyElementSelect")
+        ? "Dynamic element search: on"
+        : "Dynamic element search: off, so only the recorded selector is matched",
+      status: "info",
+    },
+  ];
+}
+
+/** D-39: the behaviour flags, each with its effect. */
+function behaviourFlagRows(input: Platform4xInput): Finding[] {
+  const f = flags(input);
+  const playing = input.symptoms.some(
+    (s) => s === "S-LAUNCH" || s === "S-STEP",
+  );
+  const out: Finding[] = [];
+  if (flagOn(f, "detectLocaleOnDomChange") && playing) {
+    out.push({
+      ...row("FL4-D-39", "D-39", "Platform", "detect-locale"),
+      label: "The language is detected again on every page change",
+      status: "info",
+      reason:
+        "With DetectLocaleOnDomChange the 4.x player re-reads the page's language after each DOM change; a change of language ends the running flow (F4-84).",
+    });
+  }
+  if (!input.symptoms.includes("S-STEP")) return out;
+  out.push({
+    ...row("FL4-D-39", "D-39", "Steps", "invoke-after-frames"),
+    label: flagOn(f, "invokeStepAfterFramesUpdate")
+      ? "A milestone step is shown again when its frames update"
+      : "A milestone step is not shown again when its frames update (its flag is off)",
+    status: "info",
+  });
+  const appData = jsonOf(input.evidence, "app-data.json");
+  const custom =
+    isRec(appData) &&
+    isRec(appData.config) &&
+    isRec(appData.config.customConfig)
+      ? appData.config.customConfig
+      : {};
+  const debounce =
+    typeof custom.domChangeDebounce === "number" ? custom.domChangeDebounce : 0;
+  if (debounce > 0) {
+    const on = flagOn(f, "domChangeDebounce");
+    out.push({
+      ...row("FL4-D-39", "D-39", "Steps", "dom-change-debounce"),
+      label: on
+        ? `Page changes are debounced ${debounce} ms before steps are checked`
+        : `app-data.json's ${debounce} ms DOM debounce is not used (its flag is off)`,
+      status: "info",
+      evidence: [
+        `app-data.json: config.customConfig.domChangeDebounce = ${debounce}`,
+      ],
+    });
+  }
+  if (flagOn(f, "wfAutoScrollBehaviour")) {
+    const configOn = custom.isWFAutoScrollSupportEnabled === true;
+    out.push({
+      ...row("FL4-D-39", "D-39", "Steps", "auto-scroll"),
+      label: configOn
+        ? "Steps scroll into view at once, not smoothly"
+        : "Instant step scrolling does not apply (app-data.json does not enable it)",
+      status: "info",
+    });
+  }
+  return out;
+}
+
+/** @internal */
+export function runPlatform4x(input: Platform4xInput): GroupOutput {
+  const wanted = new Set(groupsForVersion(input.symptoms, V));
+  const page = input.page;
+  const listing = input.symptoms.includes("S-LIST");
+  const stepping = input.symptoms.includes("S-STEP");
+  const all = [
+    oneXRow(page),
+    firefoxRow(page),
+    hostedContentRow(input),
+    selfHostedOffRow(input),
+    loaderCspRow(page),
+    configCacheRow(input),
+    ...snippetAttributeRows(page),
+    snippetVersionRow(input),
+    unauthorizedRow(input),
+    ssoDelayRow(input),
+    ...appSessionRows(input),
+    ...windowPoolRows(input),
+    ...(listing ? [...contentSectionRows(input), ...searchRows(input)] : []),
+    ...(stepping ? elementSearchRows(input) : []),
+    ...behaviourFlagRows(input),
+  ].filter((f): f is Finding => f !== undefined);
+  return collect(
+    V,
+    all
+      .filter((f) => wanted.has(f.group))
+      .map((f) => ({ ...f, cardPageId: f.cardPageId ?? card4x(f.ruleId) })),
+  );
+}
+
+export const platform4x: CheckGroupPack<Platform4xInput> = {
+  id: "platform-4x",
+  version: V,
+  groups: ["Platform", "Load", "Audience", "Rules", "Item", "Steps", "Element"],
+  files: (version: AptyVersion, symptom: SymptomId) =>
+    version === "4.x"
+      ? [
+          "feature-flag.json",
+          "tenant-config.json",
+          "app-urls.json",
+          "app-data.json",
+          "segments.json",
+          "rules.json",
+          ...(symptom === "S-LIST"
+            ? ["flow.json", "langs.json", "keywords.json"]
+            : []),
+        ]
+      : [],
+  run: runPlatform4x,
+};
