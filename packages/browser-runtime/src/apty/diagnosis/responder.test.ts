@@ -832,6 +832,21 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
       }) as Intake,
   );
 
+  it("a request's kind is chosen from the words, so 5.x 'onboarding' still gets its version note when the content names a checklist", async () => {
+    const filesOf = published("5.x", { checklist: ["Getting started"] });
+    const intakeOf = vi.fn(waiting);
+    await createDiagnosisResponder({ filesOf, intakeOf })(
+      "the onboarding task 'Getting started' doesn't show",
+      {
+        runContext: {},
+        runCheck: { packId: "content-not-visible", kind: "checklist" },
+      },
+    );
+    expect(intakeOf.mock.calls[0]?.[1]).toMatchObject({
+      symptoms: ["S-ONBOARD"],
+    });
+  });
+
   describe.each(["4.x", "5.x"] as const)("%s", (version) => {
     it("a workflow named with the widget runs its own check, not the widget's (live case 1)", async () => {
       const filesOf = published(version, {
@@ -852,6 +867,33 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
         {},
         expect.objectContaining({ symptoms: ["S-LIST"] }),
       );
+    });
+
+    it("Re-check keeps the name and reads each file fresh once (live case 2 on Re-check)", async () => {
+      const filesOf = published(version, { tooltip: ["Code Hint"] });
+      const respond = createDiagnosisResponder({ filesOf });
+      const message = "why code hint tooltip is not appearing on ledger page?";
+      const runContext = { conversationId: `recheck-named-${version}` };
+      await respond(message, { runContext });
+      filesOf.mockClear();
+      const again = await respond(message, {
+        runContext,
+        runCheck: {
+          packId: "content-not-visible",
+          kind: "tooltip",
+          fresh: true,
+        },
+      });
+      expect(again?.params).toEqual({ kind: "tooltip", name: "Code Hint" });
+      const freshNames = (
+        filesOf.mock.calls as unknown as Array<
+          [unknown, unknown, readonly string[], { fresh?: boolean }?]
+        >
+      )
+        .filter((call) => call[3]?.fresh === true)
+        .flatMap((call) => call[2]);
+      expect(freshNames).toContain(kindFiles(version, "tooltip").file);
+      expect(freshNames).toHaveLength(new Set(freshNames).size);
     });
 
     it("a name the widget does not list still runs the widget's check", async () => {

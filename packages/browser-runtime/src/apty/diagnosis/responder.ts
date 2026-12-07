@@ -1215,16 +1215,16 @@ async function lookupAnswer(
 
 /**
  * The published items the message names, looked up in every kind's file on
- * either version (`named-item.ts`), or in `only`'s file. That read is the
- * pass's fresh read: the check that follows reads from the case's cache, so
- * each file is still asked for once.
+ * either version (`named-item.ts`), or in `only`'s file. Its reads are the
+ * pass's first; the check that follows gets each file from the case's cache
+ * (`readingOncePerPass`).
  */
 async function namedInContent(
   input: string,
   sources: ResponderSources,
   runContext: unknown,
   only?: ContentKind,
-): Promise<{ items: NamedItem[]; sources: ResponderSources } | undefined> {
+): Promise<NamedItem[] | undefined> {
   const filesOf = sources.filesOf;
   if (!filesOf) return undefined;
   const clientExtensionId = await sources.clientExtensionId();
@@ -1244,13 +1244,41 @@ async function namedInContent(
     : read;
   if (!evidence) return undefined;
   const items = namedItemsIn(input, evidence, four ? "4.x" : "5.x", only);
-  if (items.length === 0) return undefined;
+  return items.length > 0 ? items : undefined;
+}
+
+/**
+ * Each file is asked for once a pass, with the pass's own freshness; a file
+ * asked for again in the same pass comes from the case's cache, so Re-check
+ * reads every file fresh exactly once whichever step reads it first.
+ */
+function readingOncePerPass(sources: ResponderSources): ResponderSources {
+  const filesOf = sources.filesOf;
+  if (!filesOf) return sources;
+  const asked = new Set<string>();
   return {
-    items,
-    sources: {
-      ...sources,
-      filesOf: (context, extensionId, names) =>
-        filesOf(context, extensionId, names, { fresh: false }),
+    ...sources,
+    filesOf: async (context, extensionId, names, options) => {
+      const first = names.filter((name) => !asked.has(name));
+      const again = names.filter((name) => asked.has(name));
+      for (const name of first) asked.add(name);
+      const readFirst = (wanted: readonly string[]) =>
+        options
+          ? filesOf(context, extensionId, wanted, options)
+          : filesOf(context, extensionId, wanted);
+      if (again.length === 0) return readFirst(names);
+      const cached = await filesOf(context, extensionId, again, {
+        fresh: false,
+      });
+      if (first.length === 0) return cached;
+      const read = await readFirst(first);
+      return {
+        ...read,
+        files: { ...cached.files, ...read.files },
+        observedNames: [
+          ...new Set([...read.observedNames, ...cached.observedNames]),
+        ],
+      };
     },
   };
 }
@@ -1288,14 +1316,15 @@ export function createDiagnosisResponder(
     const filesOf = given.filesOf;
     // Re-check (WP10): this pass asks the host again, conditionally; a read
     // that says it comes later in the pass still uses the case's cache.
-    let sources: ResponderSources =
+    const sources = readingOncePerPass(
       runCheck?.fresh && filesOf
         ? {
             ...given,
             filesOf: (context, extensionId, names, options) =>
               filesOf(context, extensionId, names, options ?? { fresh: true }),
           }
-        : given;
+        : given,
+    );
     if (runCheck?.packId === ASK_AI_PACK) {
       return askAiAnswer(sources, runContext);
     }
@@ -1337,9 +1366,8 @@ export function createDiagnosisResponder(
         : undefined;
     let grounded: ContentKind | undefined;
     if (named) {
-      const [first] = named.items;
-      const namedKinds = kindsOf(named.items);
-      sources = named.sources;
+      const [first] = named;
+      const namedKinds = kindsOf(named);
       if (namedKinds.length > 1 && !request?.kind) {
         return kindQuestionAnswer(
           input,
@@ -1355,11 +1383,16 @@ export function createDiagnosisResponder(
       }
     }
     if (!found) return modelRoute(input, sources, runContext);
-    const kinds = grounded ? [] : kindChoicesIn(input);
+    const kinds = grounded && !request?.kind ? [] : kindChoicesIn(input);
     if (kinds.length > 0 && !request?.kind && "kind" in found) {
       return kindQuestionAnswer(input, kinds, found, sources, runContext);
     }
-    const chosen = kinds.find((kind) => kind === request?.kind) ?? grounded;
+    // A kind the request carries is chosen as the words offer it, so a
+    // feature a version names differently ("onboarding" on 5.x) still gets
+    // its version note; the content's kind decides only a first question.
+    const chosen =
+      kinds.find((kind) => kind === request?.kind) ??
+      (request?.kind ? undefined : grounded);
     let route: CheckRoute =
       found.packId === "dapty-conversation"
         ? found
