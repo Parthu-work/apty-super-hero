@@ -781,7 +781,7 @@ const NOT_A_SUBJECT =
  * item, for the responder to look up in the workflow list (A-1): "Create a
  * lead is not playing" with no "workflow" in it.
  */
-export function negativeSubject(message: string): string | undefined {
+function negativeSubject(message: string): string | undefined {
   const lower = message.toLowerCase();
   if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return undefined;
   if (kindIn(lower) || WIDGET.test(lower)) return undefined;
