@@ -142,6 +142,15 @@ import {
   routeLookup,
 } from "./lookup.js";
 import {
+  kindFiles,
+  kindsOf,
+  NAME_FILES_4X,
+  NAME_FILES_5X,
+  type NamedItem,
+  namedItemsIn,
+  type Version,
+} from "./named-item.js";
+import {
   jsonOf,
   looks4x,
   playerVersionOf,
@@ -152,11 +161,12 @@ import { diagnosePageReadiness } from "./page-readiness.js";
 import { withRegexOutcomes } from "./regex-outcomes.js";
 import {
   kindChoicesIn,
-  negativeSubject,
   type Route,
+  reportsProblem,
   routeCheck,
   routeSymptom,
   routeSymptoms,
+  symptomOfKind,
   withWorkflowSymptom,
   workflowFallbackSymptoms,
 } from "./router.js";
@@ -1014,6 +1024,7 @@ function intakeSymptoms(
   input: string,
   route: CheckRoute,
   chosen?: ContentKind,
+  grounded?: ContentKind,
 ): SymptomId[] {
   if (route.packId === "dapty-conversation") return ["S-DAPTY"];
   const named = routeSymptoms(input, chosen)
@@ -1029,7 +1040,12 @@ function intakeSymptoms(
     if (fallback.length > 0) return fallback;
   }
   const own = symptomOfRoute(route);
-  return own ? [own] : [];
+  if (own) return [own];
+  const ofKind =
+    grounded && route.packId === "content-not-visible"
+      ? symptomOfKind(grounded)
+      : undefined;
+  return ofKind && ENABLED_SYMPTOMS.has(ofKind) ? [ofKind] : [];
 }
 
 /**
@@ -1177,42 +1193,64 @@ async function lookupAnswer(
 }
 
 /**
- * A workflow the message names with no "workflow" in it ("Create a lead is
- * not playing"), looked up in the published workflow list (A-1). That read
- * is the pass's fresh read: the check that follows reads from the case's
- * cache, so each file is still asked for once.
+ * The published items the message names, looked up in every kind's file on
+ * either version (`named-item.ts`), or in `only`'s file. That read is the
+ * pass's fresh read: the check that follows reads from the case's cache, so
+ * each file is still asked for once.
  */
-async function workflowNamedBy(
+async function namedInContent(
   input: string,
   sources: ResponderSources,
   runContext: unknown,
-): Promise<{ sources: ResponderSources } | undefined> {
-  const subject = negativeSubject(input);
+  only?: ContentKind,
+): Promise<{ items: NamedItem[]; sources: ResponderSources } | undefined> {
   const filesOf = sources.filesOf;
-  if (!subject || !filesOf || workflowFallbackSymptoms(input).length === 0) {
-    return undefined;
-  }
+  if (!filesOf) return undefined;
   const clientExtensionId = await sources.clientExtensionId();
-  const evidence = await contentEvidence(
-    (names) => filesOf(runContext, clientExtensionId, names),
-    "workflow",
-    undefined,
-  ).catch(() => undefined);
-  if (!evidence?.connection.ok) return undefined;
-  const wanted = subject.toLowerCase();
-  const matches = looks4x(evidence)
-    ? records(jsonOf(evidence, "flow.json")).filter((f) =>
-        flowNames(f).some((n) => n.trim().toLowerCase().includes(wanted)),
+  const load = (names: readonly string[]) =>
+    filesOf(runContext, clientExtensionId, names);
+  const fileOfKind = (version: Version) =>
+    only ? [kindFiles(version, only).file] : undefined;
+  const read = await load(fileOfKind("5.x") ?? NAME_FILES_5X).catch(
+    () => undefined,
+  );
+  if (!read?.connection.ok) return undefined;
+  const four = looks4x(read);
+  const evidence = four
+    ? await withFiles4x(load, read, fileOfKind("4.x") ?? NAME_FILES_4X).catch(
+        () => undefined,
       )
-    : resolveItems(records(jsonOf(evidence, KINDS.workflow.file)), subject);
-  if (matches.length === 0) return undefined;
+    : read;
+  if (!evidence) return undefined;
+  const items = namedItemsIn(input, evidence, four ? "4.x" : "5.x", only);
+  if (items.length === 0) return undefined;
   return {
+    items,
     sources: {
       ...sources,
       filesOf: (context, extensionId, names) =>
         filesOf(context, extensionId, names, { fresh: false }),
     },
   };
+}
+
+/** A route the words leave without the item: none, the widget's, or a kind with no name. */
+function wantsItem(found: CheckRoute | undefined): boolean {
+  if (!found) return true;
+  if (found.packId === "widget-not-visible") return true;
+  return "kind" in found && !found.query;
+}
+
+/** The route for a kind the published content gave, with the item's own name. */
+function routeForNamed(input: string, kind: ContentKind, name: string): Route {
+  const route = routeSymptom(input, kind) ??
+    routeSymptoms(input, kind)[0]?.route ?? {
+      packId: "content-not-visible",
+      kind,
+    };
+  return "kind" in route
+    ? { ...route, kind, query: name }
+    : { packId: "content-not-visible", kind, query: name };
 }
 
 /**
@@ -1229,7 +1267,7 @@ export function createDiagnosisResponder(
     const filesOf = given.filesOf;
     // Re-check (WP10): this pass asks the host again, conditionally; a read
     // that says it comes later in the pass still uses the case's cache.
-    const sources: ResponderSources =
+    let sources: ResponderSources =
       runCheck?.fresh && filesOf
         ? {
             ...given,
@@ -1256,31 +1294,56 @@ export function createDiagnosisResponder(
     if (lookup && sources.filesOf) {
       return lookupAnswer(lookup, sources, runContext);
     }
-    const found: CheckRoute | undefined =
-      requested ??
-      (asksAboutDapty(input)
+    const daptyRoute: CheckRoute | undefined =
+      !requested && asksAboutDapty(input)
         ? { packId: "dapty-conversation" }
-        : (routeSymptom(input) ?? routeSymptoms(input)[0]?.route));
-    const named = found
-      ? undefined
-      : await workflowNamedBy(input, sources, runContext);
+        : undefined;
+    let found: CheckRoute | undefined =
+      requested ??
+      daptyRoute ??
+      routeSymptom(input) ??
+      routeSymptoms(input)[0]?.route;
+    // The item is looked up in the published content before the words
+    // decide it: a name with no kind word, a typo or a name the patterns
+    // miss still picks its kind's check, on 4.x and 5.x alike.
+    const wordKind = found && "kind" in found ? found.kind : undefined;
+    const named =
+      !daptyRoute &&
+      (requested
+        ? "kind" in requested
+        : wantsItem(found) && reportsProblem(input))
+        ? await namedInContent(input, sources, runContext, wordKind)
+        : undefined;
+    let grounded: ContentKind | undefined;
     if (named) {
-      return createDiagnosisResponder(named.sources)(input, {
-        runContext,
-        runCheck: { packId: "content-not-visible", kind: "workflow" },
-      });
+      const [first] = named.items;
+      const namedKinds = kindsOf(named.items);
+      sources = named.sources;
+      if (namedKinds.length > 1 && !request?.kind) {
+        return kindQuestionAnswer(
+          input,
+          namedKinds,
+          routeForNamed(input, namedKinds[0] as ContentKind, first?.name ?? ""),
+          sources,
+          runContext,
+        );
+      }
+      if (first) {
+        grounded = first.kind;
+        found = routeForNamed(input, first.kind, first.name);
+      }
     }
     if (!found) return modelRoute(input, sources, runContext);
-    const kinds = kindChoicesIn(input);
+    const kinds = grounded ? [] : kindChoicesIn(input);
     if (kinds.length > 0 && !request?.kind && "kind" in found) {
       return kindQuestionAnswer(input, kinds, found, sources, runContext);
     }
-    const chosen = kinds.find((kind) => kind === request?.kind);
+    const chosen = kinds.find((kind) => kind === request?.kind) ?? grounded;
     let route: CheckRoute =
       found.packId === "dapty-conversation"
         ? found
         : withWorkflowSymptom(found, input, chosen);
-    const symptoms = intakeSymptoms(input, route, chosen);
+    const symptoms = intakeSymptoms(input, route, chosen, grounded);
     let intake: Intake | undefined;
     let versionNotes: VersionNote[] = [];
     const intakeOf = sources.intakeOf;

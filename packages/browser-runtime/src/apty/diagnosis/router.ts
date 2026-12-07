@@ -64,7 +64,7 @@ const KIND_NOUN =
 const NOT_VISIBLE = new RegExp(
   [
     "(?:\\bnot|n't|\\bnever|\\bno longer)\\b[^.?!]{0,40}\\b(?:visible|showing|show(?:n)?|appear(?:ing)?|displayed?|listed|load(?:ing|ed)?|in the widget|in the list)\\b",
-    "\\b(?:can't|cannot|can not|unable to)\\s+(?:see|find)\\b",
+    "\\b(?:can't|cannot|can not|could not|couldn't|unable to|not able to)\\s+(?:see|find|view)\\b",
     // As a state, not a verb with an object: "is missing", "hidden from the
     // widget", not "is missing a step" or "a hidden field".
     "\\b(?:missing|hidden|disappeared|gone)(?=\\s*(?:$|[.,!?;:)]|(?:from|in|on|for|after|since|again|now|today|when|until)\\b))",
@@ -536,6 +536,10 @@ const KIND_SYMPTOM: Record<ContentKind, SymptomId> = {
   knowledgeContent: "S-KC",
 };
 
+/** The symptom a check of one kind of item stands for. */
+export const symptomOfKind = (kind: ContentKind): SymptomId =>
+  KIND_SYMPTOM[kind];
+
 export interface SymptomRoute {
   symptom: SymptomId;
   route: Route;
@@ -618,12 +622,56 @@ const QUOTED_ALL = new RegExp(QUOTED.source, "g");
 const firstKind = (text: string): ContentKind | undefined =>
   KIND_WORDS.find(([, pattern]) => pattern.test(text))?.[0];
 
+const TYPO_TARGETS = [
+  "workflow",
+  "tooltip",
+  "launcher",
+  "announcement",
+  "validation",
+  "checklist",
+].flatMap((noun) => [noun, `${noun}s`]);
+
+/**
+ * One letter swapped with its neighbour, missing or doubled: the slips
+ * that turn "workflow" into "worklfow". A changed letter, or one missing
+ * from the last two, is not one, so a real word ("launches") is never read
+ * as a kind.
+ */
+function isSlipOf(word: string, target: string): boolean {
+  if (word === target) return false;
+  if (word.length === target.length) {
+    const at = [...word].findIndex((c, i) => c !== target[i]);
+    return (
+      at >= 0 &&
+      word[at] === target[at + 1] &&
+      word[at + 1] === target[at] &&
+      word.slice(at + 2) === target.slice(at + 2)
+    );
+  }
+  const [short, long] =
+    word.length < target.length ? [word, target] : [target, word];
+  if (long.length - short.length !== 1) return false;
+  const at = [...short].findIndex((c, i) => c !== long[i]);
+  // A letter missing near the end is an inflection ("launches"), not a slip.
+  if (at < 0 || at >= long.length - 2) return false;
+  return short.slice(at) === long.slice(at + 1);
+}
+
+/** The message with a mistyped kind noun spelled right. */
+export function withKindTyposFixed(lower: string): string {
+  return lower.replace(/\b[a-z]{6,14}\b/g, (word) => {
+    if (TYPO_TARGETS.includes(word)) return word;
+    return TYPO_TARGETS.find((target) => isSlipOf(word, target)) ?? word;
+  });
+}
+
 /**
  * Owner C15: a kind word in the SE's own words wins over one inside a quoted
  * item name ("the checklist 'Sales workflow basics'"); a name decides only
  * when nothing else names a kind ("'New hire checklist' is not showing").
  */
-function kindIn(lower: string): ContentKind | undefined {
+function kindIn(message: string): ContentKind | undefined {
+  const lower = withKindTyposFixed(message);
   return firstKind(lower.replace(QUOTED_ALL, " ")) ?? firstKind(lower);
 }
 
@@ -636,7 +684,7 @@ const WORKFLOW_STEP = /\b(?:work)?flow steps?\b/;
  * to choose from; otherwise none. A quoted name keeps owner C15-R2's rule.
  */
 export function kindChoicesIn(message: string): ContentKind[] {
-  const lower = message.toLowerCase();
+  const lower = withKindTyposFixed(message.toLowerCase());
   if (QUOTED.test(lower) || WORKFLOW_STEP.test(lower)) return [];
   const kinds = KIND_WORDS.filter(([, pattern]) => pattern.test(lower)).map(
     ([kind]) => kind,
@@ -753,6 +801,43 @@ export function negativeSubject(message: string): string | undefined {
     return undefined;
   }
   return name;
+}
+
+/** Words that ask about a rule, segment or audience rather than a symptom. */
+const ABOUT_RULES =
+  /\b(?:why|rules?|segments?|audiences?|visibility|entry points?|conditions?)\b(?!\.json)/;
+
+/**
+ * Whether the message reports a problem with something it names, or asks
+ * about what decides its showing, so a name found in the published content
+ * can pick the check (see `named-item.ts`). A how-to question or a request
+ * to investigate stays the model's.
+ */
+export function reportsProblem(message: string): boolean {
+  const lower = message.toLowerCase();
+  if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return false;
+  return (
+    NOT_VISIBLE.test(lower) ||
+    BROKEN.test(lower) ||
+    DOES_NOTHING.test(lower) ||
+    DOES_NOT_OPEN.test(lower) ||
+    MAY_NOT_START.test(lower) ||
+    ABOUT_RULES.test(lower)
+  );
+}
+
+/** The names the message's own wording gives an item: quoted, "called …", before or after a kind noun, or before a negative. */
+export function namesGivenIn(message: string): string[] {
+  const quoted = [...message.matchAll(QUOTED_ALL)].map((m) => m[1] ?? "");
+  const named = [...quoted, itemName(message), negativeSubject(message)];
+  return [
+    ...new Set(
+      named.flatMap((name) => {
+        const trimmed = name?.trim();
+        return trimmed && trimmed.length >= 3 ? [trimmed] : [];
+      }),
+    ),
+  ];
 }
 
 /**

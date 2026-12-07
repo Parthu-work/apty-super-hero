@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   kindChoicesIn,
+  reportsProblem,
   routeCheck,
   routeSymptom,
   routeSymptoms,
   routesToCheck,
+  withKindTyposFixed,
 } from "./router";
 
 describe("routeSymptom", () => {
@@ -724,5 +726,42 @@ describe("an unquoted message naming two kinds asks which (owner 3b)", () => {
         kind: "tooltip",
       }),
     ).toMatchObject({ kind: "tooltip", query: "Create a lead" });
+  });
+});
+
+describe("wording the live cases used", () => {
+  it.each([
+    "why am I not able to see the Error Review workflow",
+    "I could not see the Error Review workflow in the list",
+  ])('"%s" is a workflow that is not visible', (message) => {
+    expect(routeSymptom(message)).toMatchObject({
+      packId: "content-not-visible",
+      kind: "workflow",
+    });
+  });
+
+  it.each([
+    ["worklfow", "workflow"],
+    ["workfow", "workflow"],
+    ["tootlip", "tooltip"],
+    ["annoucement", "announcement"],
+  ] as const)('reads the slip "%s" as %s', (slip, kind) => {
+    expect(
+      routeSymptom(`the ${slip} Error Review is not showing`),
+    ).toMatchObject({ packId: "content-not-visible", kind });
+  });
+
+  it('never reads a real word one letter off a kind ("launches") as that kind', () => {
+    expect(withKindTyposFixed("the step launches but nothing shows")).toBe(
+      "the step launches but nothing shows",
+    );
+  });
+
+  it("a how-to question or a file request reports no problem", () => {
+    expect(reportsProblem("How do I add a rule to a launcher?")).toBe(false);
+    expect(reportsProblem("get segments.json")).toBe(false);
+    expect(reportsProblem("why is Error Review in the wrong segment")).toBe(
+      true,
+    );
   });
 });

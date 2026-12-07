@@ -68,6 +68,7 @@ import {
   served,
 } from "./diagnosis-test-utils";
 import tourSteps from "./fixtures/content-5x/workflow-0c000000-0000-7000-8000-000000000002.json";
+import { kindFiles } from "./named-item";
 import {
   CASE_INTAKE,
   createDiagnosisResponder,
@@ -75,7 +76,7 @@ import {
   tabUrlOf,
   transcriptOf,
 } from "./responder";
-import type { DiagnosisResult } from "./types";
+import type { ContentKind, DiagnosisResult } from "./types";
 
 function serveCapture() {
   const files = served(capture());
@@ -780,6 +781,155 @@ describe("lookups from the content files (KB-RAG K27, E4)", () => {
     );
     expect(intakeOf).not.toHaveBeenCalled();
     expect(answered?.decision).toMatchObject({ route: "model" });
+  });
+});
+
+describe("the item named in the published content, every kind on 4.x and 5.x", () => {
+  const ok = (name: string, json: unknown) => ({
+    name,
+    status: "ok" as const,
+    json,
+  });
+  type Rows = Partial<Record<ContentKind, string[]>>;
+  const files = (version: "4.x" | "5.x", rows: Rows) => {
+    const out: Record<string, ReturnType<typeof ok>> = {};
+    let id = 1;
+    for (const [kind, names] of Object.entries(rows)) {
+      const { file } = kindFiles(version, kind as ContentKind);
+      out[file] = ok(
+        file,
+        (names ?? []).map((name) =>
+          version === "5.x"
+            ? { sourceId: `src-${id++}`, name }
+            : { id: id++, name: { en: name } },
+        ),
+      );
+    }
+    return out;
+  };
+  const published = (version: "4.x" | "5.x", rows: Rows) => {
+    const read = files(version, rows);
+    return vi.fn(async () => ({
+      connection: { ok: true as const },
+      observedNames:
+        version === "5.x"
+          ? ["workflow.json", "segment.json", ...Object.keys(read)]
+          : ["flow.json", "segments.json", ...Object.keys(read)],
+      files: read,
+    }));
+  };
+  const waiting = vi.fn(
+    async (_context: unknown, request: { symptoms: readonly string[] }) =>
+      ({
+        symptoms: [...request.symptoms],
+        groups: [],
+        fields: [],
+        missing: [],
+        openPage: false,
+        userCopyStep: false,
+        askFirst: true,
+        ready: false,
+      }) as Intake,
+  );
+
+  describe.each(["4.x", "5.x"] as const)("%s", (version) => {
+    it("a workflow named with the widget runs its own check, not the widget's (live case 1)", async () => {
+      const filesOf = published(version, {
+        workflow: ["Quarter Close Review"],
+      });
+      const message = "why quarter close review is not visible in the widget?";
+      const answered = await createDiagnosisResponder({ filesOf })(message, {
+        runContext: {},
+      });
+      expect(answered?.params).toEqual({
+        kind: "workflow",
+        name: "Quarter Close Review",
+      });
+      await createDiagnosisResponder({ filesOf, intakeOf: waiting })(message, {
+        runContext: {},
+      });
+      expect(waiting).toHaveBeenLastCalledWith(
+        {},
+        expect.objectContaining({ symptoms: ["S-LIST"] }),
+      );
+    });
+
+    it("a name the widget does not list still runs the widget's check", async () => {
+      const filesOf = published(version, { workflow: ["Other Flow"] });
+      const answered = await createDiagnosisResponder({ filesOf })(
+        "why quarter close review is not visible in the widget?",
+        { runContext: {} },
+      );
+      expect(answered?.params).toEqual({ kind: "widget" });
+    });
+
+    it("a tooltip named with no article gets its name (live case 2)", async () => {
+      const filesOf = published(version, { tooltip: ["Code Hint"] });
+      const answered = await createDiagnosisResponder({ filesOf })(
+        "why code hint tooltip is not appearing on ledger page?",
+        { runContext: {} },
+      );
+      expect(answered?.params).toEqual({ kind: "tooltip", name: "Code Hint" });
+    });
+
+    it.each([
+      ["launcher", "S-LAUNCHER"],
+      ["announcement", "S-ANNOUNCE"],
+      ["validation", "S-VALIDATION"],
+    ] as const)("the entry point rule of a %s named with no kind word runs its check (live case 3)", async (kind, symptom) => {
+      const filesOf = published(version, { [kind]: ["Open Vendor Claim"] });
+      const message =
+        "the entry point rule for Open Vendor Claim is not working";
+      const answered = await createDiagnosisResponder({ filesOf })(message, {
+        runContext: {},
+      });
+      expect(answered?.params).toEqual({ kind, name: "Open Vendor Claim" });
+      await createDiagnosisResponder({ filesOf, intakeOf: waiting })(message, {
+        runContext: {},
+      });
+      expect(waiting).toHaveBeenLastCalledWith(
+        {},
+        expect.objectContaining({ symptoms: [symptom] }),
+      );
+    });
+
+    it("a name two kinds publish asks which, then checks the chosen one (live case 3)", async () => {
+      const filesOf = published(version, {
+        workflow: ["Open Vendor Claim"],
+        launcher: ["Open Vendor Claim"],
+      });
+      const respond = createDiagnosisResponder({ filesOf });
+      const message =
+        "the entry point rule for Open Vendor Claim is not working";
+      const asked = await respond(message, { runContext: {} });
+      expect(asked?.toolName).toBe(CASE_INTAKE);
+      expect((asked?.result as { intake: Intake }).intake.kindChoices).toEqual([
+        "workflow",
+        "launcher",
+      ]);
+      const chosen = await respond(message, {
+        runContext: {},
+        runCheck: { packId: "content-not-visible", kind: "launcher" },
+      });
+      expect(chosen?.params).toEqual({
+        kind: "launcher",
+        name: "Open Vendor Claim",
+      });
+    });
+
+    it('"not able to see" and a mistyped "workflow" run the workflow check (live case 4)', async () => {
+      const filesOf = published(version, { workflow: ["Error Review"] });
+      const message =
+        "why I am not able to see worklfow error review in finance segment";
+      const answered = await createDiagnosisResponder({ filesOf })(message, {
+        runContext: {},
+      });
+      expect(answered?.params).toEqual({
+        kind: "workflow",
+        name: "Error Review",
+      });
+      expect(answered?.decision).toMatchObject({ route: "check" });
+    });
   });
 });
 
