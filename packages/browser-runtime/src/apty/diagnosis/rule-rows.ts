@@ -36,7 +36,7 @@ const PHRASE: Record<string, [string, string]> = {
  * such as `token` or `session` is masked whatever it looks like; a cookie's
  * value is never shown unless redaction is off.
  */
-function shown(value: unknown, source: string, key: string): string {
+export function shown(value: unknown, source: string, key: string): string {
   if (value === undefined) return "(not set)";
   if (value === null) return "(null)";
   const raw = String(

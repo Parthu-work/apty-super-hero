@@ -78,6 +78,19 @@ describe("IntakeCard", () => {
     expect(onRun).toHaveBeenCalledWith({}, "checklist");
   });
 
+  it.each([
+    ["undecided", "Apty item (kind decided after Run checks)"],
+    ["launcher", "Item: Launcher"],
+  ] as const)("ask-first, before any content read: shows the item's kind as %s (PR 139 item 3a)", (itemKind, text) => {
+    render(
+      <IntakeCard
+        intake={intakeOf({ askFirst: true, itemKind })}
+        onRun={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId("intake-item-kind")).toHaveTextContent(text);
+  });
+
   it("marks its form busy only while the chat is busy, not while a value is missing (owner B7)", () => {
     const { rerender } = render(
       <IntakeCard intake={intakeOf({ missing: ["userId"] })} onRun={vi.fn()} />,

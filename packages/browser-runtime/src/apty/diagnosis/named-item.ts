@@ -22,7 +22,7 @@ export interface KindFiles {
 }
 
 /** A 4.x item's names: `name` (a string or one per locale), and each locale's `name` or `message`. */
-function names4x(item: Rec): string[] {
+export function names4x(item: Rec): string[] {
   const locales = isRec(item.locales) ? Object.values(item.locales) : [];
   const localized = locales.flatMap((l) =>
     isRec(l) ? [text(l.name), text(l.message)] : [],

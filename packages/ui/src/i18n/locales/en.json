@@ -2607,6 +2607,21 @@
     "clientVersionRefused": "Not allowed: tell me the Apty Client's version shown on chrome://extensions.",
     "checks": "Checks",
     "matches": "Matching items",
+    "itemRules": {
+      "title": "The item's rules",
+      "none": "The item has no visibility, segment or entry-point rule.",
+      "role": {
+        "visibility": "Visibility rule",
+        "segment": "Segment",
+        "entryPoint": "Entry-point rule"
+      },
+      "result": {
+        "true": "true on this page",
+        "false": "false on this page",
+        "unknown": "not decided"
+      },
+      "why": "Why: {{why}}"
+    },
     "card": "KB card",
     "provenance": "From 5.x code at 4c406d5, not runtime-verified. Confidence: likely.",
     "titleElement": "Why Apty may not find the element of “{{name}}”",
@@ -3036,6 +3051,8 @@
     "run": "Run checks",
     "runOtherTenant": "Use this tenant and run checks",
     "kindQuestion": "Which kind of item is it?",
+    "itemKind": "Item: {{kind}}",
+    "itemKindUndecided": "Apty item (kind decided after Run checks)",
     "kind": {
       "workflow": "Workflow",
       "tooltip": "Tooltip",

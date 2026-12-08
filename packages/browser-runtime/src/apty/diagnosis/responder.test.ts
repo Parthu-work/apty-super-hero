@@ -1002,6 +1002,446 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
       expect(answered?.decision).toMatchObject({ route: "check" });
     });
   });
+
+  describe("the routing matrix: every kind, both versions, twelve phrasings", () => {
+    const N = "Ledger Claim Review";
+    const KIND_WORD: Record<ContentKind, string> = {
+      workflow: "workflow",
+      tooltip: "tooltip",
+      launcher: "launcher",
+      announcement: "announcement",
+      validation: "validation",
+      checklist: "checklist",
+      knowledgeContent: "knowledge content",
+    };
+    const phrasings = (kind: ContentKind): Array<[string, string?]> => [
+      [`the ${KIND_WORD[kind]} ${N} is not showing`],
+      [
+        `why can't I see ${kind === "workflow" ? "worklfow" : KIND_WORD[kind]} ${N}`,
+      ],
+      [`I am not able to see ${N}`],
+      [`${N} is not working`],
+      [`${N} does not open`],
+      [`entry point rule for ${N} is not working`],
+      [`what is the entry point rule for ${N}`],
+      [`what are the display rules of ${N}`],
+      [`is ${N} in the Sales segment`, "membership"],
+      [`which segments list ${N}`, "itemSegments"],
+      [`why is '${N}' missing for me`],
+      [`${N.toLowerCase()} not visible`],
+    ];
+    const rows = (["4.x", "5.x"] as const).flatMap((version) =>
+      (Object.keys(KIND_WORD) as ContentKind[]).flatMap((kind) =>
+        phrasings(kind).map(
+          ([message, lookup]) => [version, kind, message, lookup] as const,
+        ),
+      ),
+    );
+
+    it("holds 168 rows", () => {
+      expect(rows).toHaveLength(168);
+    });
+
+    it.each(rows)("%s %s: %s", async (version, kind, message, lookup) => {
+      const filesOf = published(version, { [kind]: [N] });
+      const answered = await createDiagnosisResponder({ filesOf })(message, {
+        runContext: { conversationId: `matrix-${version}-${kind}` },
+      });
+      if (lookup) {
+        expect(answered?.toolName).toBe("lookup_content");
+        expect(answered?.result).toMatchObject({ question: lookup });
+        return;
+      }
+      expect(answered?.toolName).toBe(RUN_DIAGNOSIS);
+      expect(answered?.params).toMatchObject({ kind, name: N });
+    });
+  });
+
+  describe("what an item's rules are (PR 139 item 2)", () => {
+    const N = "Ledger Claim Review";
+    const RULE_KINDS = [
+      "workflow",
+      "launcher",
+      "tooltip",
+      "announcement",
+      "validation",
+    ] as const;
+    const QUESTIONS = [
+      `what is the entry point rule for ${N}`,
+      `what are the display rules of ${N}`,
+      `what are the visibility conditions for ${N}`,
+      `what is the segment rule of ${N}`,
+    ];
+    const condition = (key: string, value: string) => ({
+      type: "condition",
+      operator: "eq",
+      left: { kind: "var", source: "localStorage", key },
+      right: { kind: "literal", value },
+    });
+    const ok = (name: string, json: unknown) => ({
+      name,
+      status: "ok" as const,
+      json,
+    });
+    /** One item with a visibility rule and one segment listing it. */
+    const withRules = (version: "4.x" | "5.x", kind: ContentKind) => {
+      const { file, segmentField } = kindFiles(version, kind);
+      const files =
+        version === "5.x"
+          ? {
+              [file]: ok(file, [
+                { sourceId: "item-1", name: N, visibilityRuleId: "rule-1" },
+              ]),
+              "rule.json": ok("rule.json", [
+                {
+                  id: "rule-1",
+                  name: "Finance users",
+                  definition: {
+                    type: "group",
+                    operator: "AND",
+                    children: [condition("team", "finance")],
+                  },
+                },
+                {
+                  id: "rule-2",
+                  name: "Sales role",
+                  definition: {
+                    type: "group",
+                    operator: "AND",
+                    children: [condition("authToken", "tok-0123456789abcdef")],
+                  },
+                },
+              ]),
+              "segment.json": ok("segment.json", [
+                {
+                  id: "seg-1",
+                  name: "Sales",
+                  isActive: true,
+                  ruleId: "rule-2",
+                  [segmentField as string]: ["item-1"],
+                },
+              ]),
+            }
+          : {
+              [file]: ok(file, [
+                { id: 41, name: { en: N }, attachedRule: { id: 9 } },
+              ]),
+              "rules.json": ok("rules.json", [
+                {
+                  id: 9,
+                  name: "Finance users",
+                  ruleContextPool: {
+                    customScriptPool: { a: { script: "return isFinance();" } },
+                  },
+                },
+              ]),
+              "segments.json": ok("segments.json", [
+                {
+                  id: 3,
+                  name: "Sales",
+                  conditions: [
+                    [
+                      {
+                        key: "role",
+                        relation: "equals",
+                        value: ["sales"],
+                        category: "user",
+                      },
+                    ],
+                  ],
+                  [segmentField as string]: [41],
+                },
+              ]),
+            };
+      return vi.fn(async () => ({
+        connection: { ok: true as const },
+        observedNames:
+          version === "5.x"
+            ? ["workflow.json", "segment.json", ...Object.keys(files)]
+            : ["flow.json", "segments.json", ...Object.keys(files)],
+        files,
+      }));
+    };
+
+    const cases = (["4.x", "5.x"] as const).flatMap((version) =>
+      RULE_KINDS.flatMap((kind) =>
+        QUESTIONS.map((question) => [version, kind, question] as const),
+      ),
+    );
+
+    it.each(
+      cases,
+    )("%s %s: %s runs the check and lists the rules as published", async (version, kind, question) => {
+      const filesOf = withRules(version, kind);
+      const answered = await createDiagnosisResponder({ filesOf })(question, {
+        runContext: { conversationId: `rules-${version}-${kind}` },
+      });
+      expect(answered?.toolName).toBe(RUN_DIAGNOSIS);
+      expect(answered?.params).toEqual({ kind, name: N });
+      const { itemRules } = answered?.result as DiagnosisResult;
+      expect(itemRules?.map((r) => [r.role, r.name])).toEqual([
+        ["visibility", "Finance users"],
+        ["segment", "Sales"],
+      ]);
+      if (version === "5.x") {
+        // No page values were read here, so nothing is decided, and it says why.
+        expect(itemRules?.[0]).toMatchObject({
+          result: "unknown",
+          why: expect.stringContaining("not read"),
+          conditions: [
+            {
+              type: "localStorage.team",
+              operator: "eq",
+              value: '"finance"',
+              result: "unknown",
+            },
+          ],
+        });
+        // The value under a token key is masked, never shown as published.
+        expect(JSON.stringify(itemRules)).not.toContain("tok-0123456789abcdef");
+      } else {
+        expect(itemRules?.[0]).toMatchObject({
+          result: "unknown",
+          why: expect.stringContaining("closed rules engine"),
+          conditions: [{ type: "custom script", value: "(code not shown)" }],
+        });
+        expect(JSON.stringify(itemRules)).not.toContain("isFinance");
+        expect(itemRules?.[1]).toMatchObject({
+          result: "unknown",
+          why: expect.stringContaining("segment script"),
+          conditions: [
+            {
+              type: "user.role",
+              operator: "equals",
+              value: expect.stringContaining("sales"),
+            },
+          ],
+        });
+      }
+      expect(answered?.transcript).toContain(
+        'Rule (visibility) "Finance users"',
+      );
+    });
+
+    it.each([
+      "4.x",
+      "5.x",
+    ] as const)("%s: a name two kinds publish asks which kind first", async (version) => {
+      const filesOf = published(version, {
+        workflow: [N],
+        launcher: [N],
+      });
+      const asked = await createDiagnosisResponder({ filesOf })(
+        `what is the entry point rule for ${N}`,
+        { runContext: {} },
+      );
+      expect(asked?.toolName).toBe(CASE_INTAKE);
+      expect((asked?.result as { intake: Intake }).intake.kindChoices).toEqual([
+        "workflow",
+        "launcher",
+      ]);
+    });
+
+    it("5.x: each rule's result on this page, true or false, with its conditions'", async () => {
+      const filesOf = withRules("5.x", "launcher");
+      const ruleResultsOf = vi.fn(async (_context, evidence) => ({
+        ...evidence,
+        ruleEval: {
+          pageUrl: "https://app.example.test/claims",
+          results: { "rule-1": true, "rule-2": false },
+          traces: {
+            "rule-1": [
+              {
+                source: "localStorage",
+                key: "team",
+                operator: "eq",
+                value: "finance",
+                right: "finance",
+                result: true,
+              },
+            ],
+            "rule-2": [
+              {
+                source: "localStorage",
+                key: "authToken",
+                operator: "eq",
+                why: "the page does not allow its storage to be read",
+                result: "unknown",
+              },
+            ],
+          },
+          names: { "rule-1": "Finance users", "rule-2": "Sales role" },
+        },
+      }));
+      const answered = await createDiagnosisResponder({
+        filesOf,
+        ruleResultsOf,
+        pageUrlOf: async () => "https://app.example.test/claims",
+      })(`what are the display rules of ${N}`, { runContext: {} });
+      const { itemRules } = answered?.result as DiagnosisResult;
+      expect(itemRules?.[0]).toMatchObject({
+        result: true,
+        conditions: [{ type: "localStorage.team", result: true }],
+      });
+      expect(itemRules?.[1]).toMatchObject({
+        result: false,
+        conditions: [
+          {
+            type: "localStorage.authToken",
+            result: "unknown",
+            why: "the page does not allow its storage to be read",
+          },
+        ],
+      });
+    });
+
+    it.each([
+      "what is an entry point rule?",
+      "what are display rules",
+      "how do display rules work",
+      "How do I add a rule to a launcher?",
+      "what is a segment",
+    ])("a how-to with no published name stays with the model: %s", async (question) => {
+      const filesOf = published("5.x", { launcher: [N] });
+      const answered = await createDiagnosisResponder({ filesOf })(question, {
+        runContext: {},
+      });
+      expect(answered?.toolName).not.toBe(RUN_DIAGNOSIS);
+      expect(answered?.decision).toMatchObject({ route: "model" });
+    });
+  });
+
+  describe("ask-first and the name lookup (PR 139 item 3)", () => {
+    const ASKED = [
+      [
+        "workflow",
+        "why I am not able to see worklfow error test in sales segment",
+      ],
+      ["launcher", "entry point rule for Error Test"],
+    ] as const;
+    const ordered = (version: "4.x" | "5.x", kind: ContentKind) => {
+      const order: string[] = [];
+      const read = published(version, { [kind]: ["Error Test"] });
+      const filesOf = vi.fn(async (...args: Parameters<typeof read>) => {
+        order.push("files");
+        return read(...args);
+      });
+      const intakeOf = vi.fn(
+        async (
+          _context: unknown,
+          request: {
+            symptoms: readonly SymptomId[];
+            given?: unknown;
+            recheck?: boolean;
+          },
+        ): Promise<Intake> => {
+          order.push("intake");
+          return {
+            symptoms: [...request.symptoms],
+            groups: [],
+            fields: [],
+            missing: [],
+            openPage: false,
+            userCopyStep: false,
+            askFirst: true,
+            // As the real intake: Run checks or Re-check confirms it.
+            ready: request.given !== undefined || request.recheck === true,
+          };
+        },
+      );
+      return { order, filesOf, intakeOf };
+    };
+
+    describe.each(["4.x", "5.x"] as const)("%s", (version) => {
+      it.each(
+        ASKED,
+      )("ask-first on: the first pass reads no content file; Run checks reads only after its intake (%s)", async (kind, message) => {
+        const { order, filesOf, intakeOf } = ordered(version, kind);
+        const respond = createDiagnosisResponder({
+          filesOf,
+          intakeOf,
+          askFirstOf: async () => true,
+        });
+        const runContext = { conversationId: `ask-first-${version}-${kind}` };
+        const first = await respond(message, { runContext });
+        expect(filesOf).not.toHaveBeenCalled();
+        expect(order).toEqual(["intake"]);
+        expect(first?.toolName).toBe(CASE_INTAKE);
+        const card = first?.result as {
+          intake: Intake;
+          runCheck: { packId: string; kind?: string; findItem?: boolean };
+        };
+        expect(card.intake.itemKind).toBe(
+          kind === "workflow" ? "workflow" : "undecided",
+        );
+        expect(card.runCheck.findItem).toBe(true);
+
+        order.length = 0;
+        const run = await respond(message, {
+          runContext,
+          runCheck: { ...card.runCheck, context: {} },
+        });
+        expect(order[0]).toBe("intake");
+        expect(order).toContain("files");
+        expect(run?.params).toMatchObject({ kind, name: "Error Test" });
+
+        order.length = 0;
+        filesOf.mockClear();
+        const again = await respond(message, {
+          runContext,
+          runCheck: { packId: "content-not-visible", kind, fresh: true },
+        });
+        expect(order[0]).toBe("intake");
+        expect(again?.params).toMatchObject({ kind, name: "Error Test" });
+      });
+
+      it("ask-first off: the lookup runs as before, then the intake", async () => {
+        const { order, filesOf, intakeOf } = ordered(version, "launcher");
+        await createDiagnosisResponder({
+          filesOf,
+          intakeOf,
+          askFirstOf: async () => false,
+        })("entry point rule for Error Test", { runContext: {} });
+        expect(order[0]).toBe("files");
+        expect(order).toContain("intake");
+      });
+
+      it.each([
+        "why is the page slow today",
+        "why does this take so long",
+      ])("no Apty subject, no content read: %s", async (message) => {
+        const { filesOf, intakeOf } = ordered(version, "workflow");
+        const answered = await createDiagnosisResponder({ filesOf, intakeOf })(
+          message,
+          { runContext: {} },
+        );
+        expect(filesOf).not.toHaveBeenCalled();
+        expect(answered?.decision).toMatchObject({ route: "model" });
+      });
+    });
+  });
+
+  describe("the known limit of a one-word name", () => {
+    it.each([
+      "4.x",
+      "5.x",
+    ] as const)("%s: a one-word name counts only where the wording gives it as the name", async (version) => {
+      const filesOf = published(version, { launcher: ["Approve"] });
+      const respond = createDiagnosisResponder({ filesOf });
+      const inPassing = await respond("I am not able to see Approve", {
+        runContext: {},
+      });
+      expect(inPassing?.params ?? {}).not.toMatchObject({ name: "Approve" });
+      const subject = await respond("Approve is not working", {
+        runContext: {},
+      });
+      expect(subject?.params).toEqual({ kind: "launcher", name: "Approve" });
+      const quoted = await respond("why is 'Approve' not showing", {
+        runContext: {},
+      });
+      expect(quoted?.params).toEqual({ kind: "launcher", name: "Approve" });
+    });
+  });
 });
 
 describe("the intake (SE flow WP6)", () => {

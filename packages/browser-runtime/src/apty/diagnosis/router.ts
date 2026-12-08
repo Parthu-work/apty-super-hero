@@ -29,6 +29,8 @@ export type Route =
       symptom?: "S-AUTO" | "S-LAUNCH";
       /** SE flow WP8: the Apty link the SE pasted, as the player parses it. */
       permalink?: Permalink;
+      /** The message asks about the item's rules: the result lists them (`item-rules.ts`). */
+      rules?: true;
     }
   | { packId: "widget-not-visible" }
   | {
@@ -806,16 +808,32 @@ function negativeSubject(message: string): string | undefined {
 /** Words that ask about a rule, segment or audience rather than a symptom. */
 const ABOUT_RULES =
   /\b(?:why|rules?|segments?|audiences?|visibility|entry points?|conditions?)\b(?!\.json)/;
+/** ABOUT_RULES without "why": what decides an item's showing, asked even as a question. */
+const RULE_TOPIC =
+  /\b(?:rules?|segments?|audiences?|visibility|entry points?|conditions?)\b(?!\.json)/;
+
+/** "What is the entry point rule for …": asks what an item's rules are, not how to write one. */
+const WHAT_IS_RULE = /^\s*what (?:is|are)\b/;
+
+/** Whether the message asks about the rules, segments or conditions that decide an item. */
+export function asksAboutRules(message: string): boolean {
+  return RULE_TOPIC.test(message.toLowerCase());
+}
 
 /**
  * Whether the message reports a problem with something it names, or asks
  * about what decides its showing, so a name found in the published content
- * can pick the check (see `named-item.ts`). A how-to question or a request
- * to investigate stays the model's.
+ * can pick the check (see `named-item.ts`). A how-to question stays the
+ * model's unless it asks what an item's rules are ("what is the entry
+ * point rule for …"): then only a published name the message holds makes
+ * it a check.
+ * A request to investigate stays the model's.
  */
 export function reportsProblem(message: string): boolean {
   const lower = message.toLowerCase();
-  if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return false;
+  if (INVESTIGATE.test(lower)) return false;
+  if (HOW_TO.test(lower))
+    return WHAT_IS_RULE.test(lower) && RULE_TOPIC.test(lower);
   return (
     NOT_VISIBLE.test(lower) ||
     BROKEN.test(lower) ||
@@ -824,6 +842,30 @@ export function reportsProblem(message: string): boolean {
     MAY_NOT_START.test(lower) ||
     ABOUT_RULES.test(lower)
   );
+}
+
+const TITLE_WORD = /^\p{Lu}[\p{L}\p{N}'’-]+$/u;
+
+/**
+ * Whether the message gives an Apty item as its subject, so the published
+ * content is worth looking it up in: a kind word (typos fixed), a quoted or
+ * "called" name, a name its wording gives (`namesGivenIn`), two title-case
+ * words in a row after the first word, or something missing from the Apty
+ * widget. "Why is the page slow today" has none.
+ */
+export function namesAptySubject(message: string): boolean {
+  const lower = message.toLowerCase();
+  if (kindIn(lower)) return true;
+  if (WIDGET.test(lower) && NOT_VISIBLE.test(lower)) return true;
+  if (QUOTED.test(message) || CALLED.test(message)) return true;
+  if (namesGivenIn(message).length > 0) return true;
+  let run = 0;
+  for (const word of message.split(/\s+/).slice(1)) {
+    const bare = word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+    run = TITLE_WORD.test(bare) ? run + 1 : 0;
+    if (run >= 2) return true;
+  }
+  return false;
 }
 
 /** The names the message's own wording gives an item: quoted, "called …", before or after a kind noun, or before a negative. */

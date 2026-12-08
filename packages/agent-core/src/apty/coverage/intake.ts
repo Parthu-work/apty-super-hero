@@ -66,5 +66,10 @@ export interface Intake {
    * asks which one before anything is read; Run checks sends the choice.
    */
   kindChoices?: ItemKind[];
+  /**
+   * Ask-first, before any content read: the kind the words give, or
+   * "undecided" when only the published content can tell, after Run checks.
+   */
+  itemKind?: ItemKind | "undecided";
   ready: boolean;
 }

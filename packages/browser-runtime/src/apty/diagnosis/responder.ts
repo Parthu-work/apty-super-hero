@@ -41,6 +41,7 @@ import {
   touchKbVersion,
   whenKbVersionsLoaded,
 } from "../../kb/kb-version.js";
+import { loadSettings } from "../../runtime/effective-settings.js";
 import { askDaptyKbOf, loadOrgPolicy } from "../../runtime/org-policy.js";
 import { getRedactionMode } from "../../runtime/redaction-mode.js";
 import { applyResultPrivacy } from "../../runtime/result-privacy.js";
@@ -129,6 +130,7 @@ import {
   stepFileFor,
   toolElementOf,
 } from "./element-not-found.js";
+import { FILES_4X, itemRulesOf, itemRulesText } from "./item-rules.js";
 import { languageName } from "./languages.js";
 import { withStartStepElement5x } from "./launch-element-5x.js";
 import { rootFiles5x } from "./load-5x.js";
@@ -160,7 +162,9 @@ import {
 import { diagnosePageReadiness } from "./page-readiness.js";
 import { withRegexOutcomes } from "./regex-outcomes.js";
 import {
+  asksAboutRules,
   kindChoicesIn,
+  namesAptySubject,
   type Route,
   reportsProblem,
   routeCheck,
@@ -369,6 +373,7 @@ export function transcriptOf(
       .filter((r) => r.blockers.length > 0)
       .slice(0, MAX_SCAN_ROWS_IN_TRANSCRIPT)
       .map((r) => `- ${r.name}: ${r.blockers.join(", ")}`) ?? []),
+    ...(result.itemRules ? itemRulesText(result.itemRules) : []),
     ...(verdict.nextCheck
       ? [`Next: ${NEXT_CHECK_TEXT[verdict.nextCheck]}`]
       : []),
@@ -686,16 +691,25 @@ export async function runPack(
       ...(route.permalink ? { permalink: route.permalink } : {}),
     },
   );
+  const ruled4x =
+    route.rules && route.query && looks4x(evidence)
+      ? await withFiles4x(load, evidence, [FILES_4X[route.kind].file])
+      : evidence;
+  const itemRules =
+    route.rules && route.query
+      ? itemRulesOf(ruled4x, route.kind, route.query)
+      : undefined;
+  const withRules = itemRules ? { ...checked, itemRules } : checked;
   // A-5: "nothing happens" is most often a start-step element the player cannot find.
   const launched =
     route.symptom === "S-LAUNCH" && !looks4x(evidence)
       ? await withStartStepElement5x(
-          checked,
+          withRules,
           evidence,
           route.query,
           probeElement,
         )
-      : checked;
+      : withRules;
   return fromCdn(launched, evidence);
 }
 
@@ -817,6 +831,8 @@ export interface ResponderSources {
     environmentId: string,
     file: string,
   ) => Promise<unknown>;
+  /** Whether ask-first is on (the SE's setting, locked by the policy's `aptyAskFirst`). */
+  askFirstOf?: () => Promise<boolean>;
   /** rule.json decided on the tab's page (SE flow WP5); the evidence unchanged when the page cannot be read. */
   ruleResultsOf?: (
     runContext: unknown,
@@ -850,6 +866,7 @@ const DEFAULT_SOURCES: ResponderSources = {
     }),
   ruleResultsOf: (runContext, evidence, pageUrl) =>
     withRuleResults(evidence, tabOf(runContext), pageUrl),
+  askFirstOf: async () => (await loadSettings()).askFirst === true,
   page4xOf: (runContext, request) =>
     readPage4xOnTab(tabOf(runContext), request),
   scriptLookupsOf: (runContext, refs) =>
@@ -1093,21 +1110,37 @@ async function intakeAnswer(
   sources: ResponderSources,
   runContext: unknown,
   chosen?: ContentKind,
+  lookup?: { itemKind: ContentKind | "undecided"; findItem: true },
 ) {
   const pageUrl = await sources.pageUrlOf(runContext);
   await getRedactionMode();
   const policy = currentValuePolicy();
   // Owner 3b: the kind the SE chose, not the route a version maps it to.
-  const kind = chosen ?? ("kind" in route ? route.kind : undefined);
-  const runCheck = { packId: route.packId, ...(kind ? { kind } : {}) };
+  const kind = lookup
+    ? lookup.itemKind === "undecided"
+      ? undefined
+      : lookup.itemKind
+    : (chosen ?? ("kind" in route ? route.kind : undefined));
+  const runCheck = {
+    packId: route.packId,
+    ...(kind ? { kind } : {}),
+    ...(lookup ? { findItem: true } : {}),
+  };
   return {
     toolName: CASE_INTAKE,
     params: applyResultPrivacy(
       { symptoms: intake.symptoms, query: input.slice(0, 300) },
       policy,
     ) as { symptoms: SymptomId[]; query: string },
-    result: { intake: shownIntake(intake), runCheck },
-    transcript: intakeTranscript(intake),
+    result: {
+      intake: lookup
+        ? { ...shownIntake(intake), itemKind: lookup.itemKind }
+        : shownIntake(intake),
+      runCheck,
+    },
+    transcript: lookup
+      ? `${intakeTranscript(intake)}\nItem: ${lookup.itemKind === "undecided" ? "Apty item (kind decided after Run checks)" : lookup.itemKind}. No content file was read.`
+      : intakeTranscript(intake),
     decision: {
       route: "check",
       ...tabVersionOf(pageUrl),
@@ -1329,6 +1362,85 @@ function routeForNamed(input: string, kind: ContentKind, name: string): Route {
     : { packId: "content-not-visible", kind, query: name };
 }
 
+/** A content check of a message that asks about the item's rules lists them in its result. */
+function withRulesAsked(route: Route, input: string): Route {
+  return route.packId === "content-not-visible" &&
+    route.query &&
+    asksAboutRules(input)
+    ? { ...route, rules: true }
+    : route;
+}
+
+/** Whether the SE's "Ask before reading Apty's files" is on (the policy's `aptyAskFirst` locks it). */
+async function askFirstOn(sources: ResponderSources): Promise<boolean> {
+  const read = sources.askFirstOf ?? DEFAULT_SOURCES.askFirstOf;
+  return (await read?.().catch(() => false)) === true;
+}
+
+function rememberIntakeIds(intake: Intake): void {
+  rememberCaseIds(
+    ...intake.fields.flatMap((f) => (f.field === "version" ? [] : [f.value])),
+  );
+}
+
+/**
+ * Ask-first, first pass: the intake card with the words' kind, or the kind
+ * left to the published content, and no content file read. Run checks
+ * comes back with `findItem`, and the lookup runs after its intake.
+ */
+async function askFirstIntake(
+  input: string,
+  found: CheckRoute | undefined,
+  wordKind: ContentKind | undefined,
+  sources: ResponderSources,
+  runContext: unknown,
+) {
+  const intakeOf = sources.intakeOf as NonNullable<
+    ResponderSources["intakeOf"]
+  >;
+  const route: Route =
+    found && found.packId === "content-not-visible"
+      ? found
+      : { packId: "content-not-visible", kind: wordKind ?? "workflow" };
+  const symptoms = wordKind ? intakeSymptoms(input, route, wordKind) : [];
+  const intake = await intakeOf(runContext, { message: input, symptoms });
+  rememberIntakeIds(intake);
+  if (intake.ready) return undefined;
+  return intakeAnswer(input, intake, route, sources, runContext, wordKind, {
+    itemKind: wordKind ?? "undecided",
+    findItem: true,
+  });
+}
+
+/**
+ * Ask-first, Run checks: the intake pins the case's IDs and context before
+ * the lookup reads a file; a card that still waits is shown again.
+ */
+async function intakeBeforeLookup(
+  input: string,
+  requested: Route,
+  request: NonNullable<Parameters<LocalResponder>[1]["runCheck"]>,
+  sources: ResponderSources,
+  runContext: unknown,
+) {
+  const intakeOf = sources.intakeOf;
+  if (!intakeOf) return undefined;
+  const kind = request.kind as ContentKind | undefined;
+  const symptoms = kind ? intakeSymptoms(input, requested, kind) : [];
+  const intake = await intakeOf(runContext, {
+    message: input,
+    symptoms,
+    ...(request.context ? { given: request.context } : {}),
+    ...(request.fresh ? { recheck: true } : {}),
+  });
+  rememberIntakeIds(intake);
+  if (intake.ready) return undefined;
+  return intakeAnswer(input, intake, requested, sources, runContext, kind, {
+    itemKind: kind ?? "undecided",
+    findItem: true,
+  });
+}
+
 /**
  * Answers a message the router recognises from the Apty Client's files and
  * the page in the conversation's tab, so the chat can show the check
@@ -1382,18 +1494,53 @@ export function createDiagnosisResponder(
       routeSymptoms(input)[0]?.route;
     // The item is looked up in the published content before the words
     // decide it: a name with no kind word, a typo or a name the patterns
-    // miss still picks its kind's check, on 4.x and 5.x alike.
+    // miss still picks its kind's check, on 4.x and 5.x alike. Only a
+    // message with an Apty subject is looked up, and with ask-first on, not
+    // before Run checks (ORG_POLICY.md `aptyAskFirst`).
     const wordKind = found && "kind" in found ? found.kind : undefined;
-    const named = daptyRoute
-      ? undefined
-      : requested
-        ? "kind" in requested
+    let named: NamedItem[] | undefined;
+    if (!daptyRoute && requested) {
+      named =
+        "kind" in requested && !request?.findItem
           ? namedBefore(conversation, input, requested.kind)
-          : undefined
-        : wantsItem(found) && reportsProblem(input)
-          ? await namedInContent(input, sources, runContext, wordKind)
+          : request?.findItem && request.kind
+            ? namedBefore(conversation, input, request.kind as ContentKind)
+            : undefined;
+      if (!named && request?.findItem) {
+        const held = await intakeBeforeLookup(
+          input,
+          requested,
+          request,
+          sources,
+          runContext,
+        );
+        if (held) return held;
+        named = await namedInContent(
+          input,
+          sources,
+          runContext,
+          request.kind as ContentKind | undefined,
+        );
+        if (named) rememberNamed(conversation, input, named);
+        else if (!request.kind) {
+          found =
+            routeSymptom(input) ?? routeSymptoms(input)[0]?.route ?? found;
+        }
+      }
+    } else if (
+      !daptyRoute &&
+      wantsItem(found) &&
+      reportsProblem(input) &&
+      namesAptySubject(input)
+    ) {
+      const held =
+        sources.intakeOf && (await askFirstOn(sources))
+          ? await askFirstIntake(input, found, wordKind, sources, runContext)
           : undefined;
-    if (named && !requested) rememberNamed(conversation, input, named);
+      if (held) return held;
+      named = await namedInContent(input, sources, runContext, wordKind);
+      if (named) rememberNamed(conversation, input, named);
+    }
     let grounded: ContentKind | undefined;
     if (named) {
       const [first] = named;
@@ -1426,7 +1573,7 @@ export function createDiagnosisResponder(
     let route: CheckRoute =
       found.packId === "dapty-conversation"
         ? found
-        : withWorkflowSymptom(found, input, chosen);
+        : withRulesAsked(withWorkflowSymptom(found, input, chosen), input);
     const symptoms = intakeSymptoms(input, route, chosen, grounded);
     let intake: Intake | undefined;
     let versionNotes: VersionNote[] = [];

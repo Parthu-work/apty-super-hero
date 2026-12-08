@@ -114,6 +114,15 @@ export function IntakeCard({ intake, onRun, busy = false }: IntakeCardProps) {
             {t("intake.askFirst")}
           </p>
         )}
+        {intake.itemKind && (
+          <p className="text-sm" data-testid="intake-item-kind">
+            {intake.itemKind === "undecided"
+              ? t("intake.itemKindUndecided")
+              : t("intake.itemKind", {
+                  kind: t(`intake.kind.${intake.itemKind}`),
+                })}
+          </p>
+        )}
         {intake.openPage && <p className="text-sm">{t("intake.openPage")}</p>}
         {intake.problem && (
           <p role="alert" className="text-sm text-destructive">
