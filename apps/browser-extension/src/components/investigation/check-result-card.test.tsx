@@ -1116,6 +1116,21 @@ describe("CheckResultCard", () => {
     expect(screen.queryByRole("region")).toBeNull();
   });
 
+  it("shows the no-key card for a turn nothing answered with no AI key (PR 139 item 4)", () => {
+    render(
+      <AptyToolDisplay
+        tool={{ ...tool({ noAiKey: true }), toolName: "no_ai_key" }}
+      />,
+    );
+    expect(screen.getByText("No AI key is set")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Set an AI key" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/ask Dapty in the Apty widget/),
+    ).toBeInTheDocument();
+  });
+
   it("is what the tool display shows for a completed run_diagnosis call", () => {
     render(<AptyToolDisplay tool={tool(check("Take a tour"))} />);
 

@@ -29,6 +29,7 @@ import {
   IndexedDBStorage,
 } from "@apty/browser-runtime";
 import { useStorage } from "@apty/browser-runtime/hooks";
+import { loadSettings } from "@apty/browser-runtime/runtime/effective-settings";
 import { AGENT_SESSION_DB } from "@apty/browser-runtime/storage/agent-session-store";
 import { tabConsoleOf } from "@apty/browser-runtime/tools/apty";
 import { tabDomHealthOf } from "@apty/browser-runtime/tools/dom-health";
@@ -42,6 +43,7 @@ import {
 import { askAiSlots } from "../services/ask-ai-slots";
 import { caseRecorder } from "../services/cases";
 import type { Translate } from "../services/model-list";
+import { NO_AI_KEY_TOOL } from "../services/send-gate";
 import { createOutboundFilters } from "./outbound-filters";
 
 /**
@@ -203,8 +205,42 @@ export function useLocalResponder(): LocalResponder {
       createFileFetchResponder(),
     ];
     // Each turn lands in the conversation's case (KB-RAG K25, L1).
-    return caseRecorder().wrap(combineResponders(responders));
+    return withNoKeyAnswer(
+      caseRecorder().wrap(combineResponders(responders)),
+      async () => isProviderConfigured(await loadSettings()),
+    );
   }, []);
+}
+
+/**
+ * The send gate lets a lookup or a named-item question through with no AI
+ * key (`send-gate.ts`). If no responder answers it, the model would take
+ * it: with no key, the turn says so instead, with no model call.
+ * @internal exported for tests
+ */
+export function withNoKeyAnswer(
+  responder: LocalResponder,
+  hasKey: () => Promise<boolean>,
+): LocalResponder {
+  return async (input, context) => {
+    const answer = await responder(input, context);
+    if (isLocalAnswer(answer) || (await hasKey().catch(() => false))) {
+      return answer;
+    }
+    const decision: TurnDecision = answer?.decision ?? {
+      route: "model",
+      version: "unknown",
+      versionSource: "unknown",
+    };
+    return {
+      toolName: NO_AI_KEY_TOOL,
+      params: {},
+      result: { noAiKey: true },
+      transcript:
+        "No AI key is set, so this question was not sent to a model and no check answered it.",
+      decision,
+    };
+  };
 }
 
 /**

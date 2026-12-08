@@ -16,11 +16,13 @@ import { CaseChecklist, ChecklistProgress } from "@apty/ui/components/case-run";
 import { DefaultToolDisplay } from "@apty/ui/components/chatbot";
 import { useTranslation } from "@apty/ui/i18n/context";
 import type { ToolDisplaySlotProps } from "@apty/ui/types";
+import { NO_AI_KEY_TOOL } from "../../services/send-gate";
 import { OtherSiteFold } from "../cases/other-site-fold";
 import { AskAiCard, isAskAiOutput } from "./ask-ai-card";
 import { AskDaptyGuidancePanel, CheckResultCard } from "./check-result-card";
 import { IntakeDisplay, isIntakeOutput } from "./intake-display";
 import { isLookupResult, LookupCard } from "./lookup-card";
+import { isNoAiKeyOutput, NoAiKeyCard } from "./no-ai-key-card";
 import { evidenceIdOf, ResponseBodyViewer } from "./response-body-viewer";
 import { SelectorAnalysisDisplay } from "./selector-analysis-display";
 
@@ -182,6 +184,13 @@ function ToolDisplay(props: ToolDisplaySlotProps) {
     isLookupResult(props.tool.output)
   ) {
     return <LookupCard {...props} />;
+  }
+  if (
+    props.tool.toolName === NO_AI_KEY_TOOL &&
+    props.tool.state === "completed" &&
+    isNoAiKeyOutput(props.tool.output)
+  ) {
+    return <NoAiKeyCard />;
   }
   return <DefaultToolDisplay {...props} />;
 }
