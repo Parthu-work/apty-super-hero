@@ -20,7 +20,11 @@ import { CaseChip } from "../cases/case-chip";
 import { useSiteLabels } from "../cases/use-site-label";
 import { SetupBadge } from "../connections/setup-badge";
 import { useReadiness } from "../connections/use-readiness";
-import { describeInvestigationStatus, isTerminalStatus } from "./status-meta";
+import {
+  describeInvestigationStatus,
+  isStalledStart,
+  isTerminalStatus,
+} from "./status-meta";
 import { toneBadgeClass, toneDotClass, toneTextClass } from "./tone-classes";
 import { useInvestigationData } from "./use-investigation-data";
 
@@ -73,9 +77,10 @@ export function InvestigationContextBar() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [, forceRerender] = useState(0);
 
-  // A status left in progress when the turn ended is not live (PR 139 item 5).
   const isLive =
-    investigation && isActive && !isTerminalStatus(investigation.status);
+    investigation &&
+    !isTerminalStatus(investigation.status) &&
+    !isStalledStart(investigation.status, isActive);
 
   const handleStop = async () => {
     setConfirmOpen(false);

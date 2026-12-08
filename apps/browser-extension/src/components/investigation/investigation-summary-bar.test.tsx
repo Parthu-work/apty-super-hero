@@ -3,16 +3,12 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { InvestigationData } from "./use-investigation-data";
 
-const mocks = vi.hoisted(() => ({
-  data: vi.fn(),
-  sendMessage: vi.fn(),
-  chatStatus: "idle",
-}));
+const mocks = vi.hoisted(() => ({ data: vi.fn(), sendMessage: vi.fn() }));
 
 vi.mock("@apty/ui/components/chatbot", () => ({
   useChatContext: () => ({
     sessionId: "s1",
-    status: mocks.chatStatus,
+    status: "idle",
     sendMessage: mocks.sendMessage,
   }),
 }));
@@ -67,7 +63,6 @@ function data(overrides: Partial<InvestigationData> = {}): InvestigationData {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.chatStatus = "idle";
 });
 
 describe("InvestigationSummaryBar", () => {
@@ -79,8 +74,6 @@ describe("InvestigationSummaryBar", () => {
   });
 
   it("sums up the status, the real plan count and the confidence in one row", () => {
-    // While the turn runs; once it ends, an unfinished status is final (PR 139 item 5).
-    mocks.chatStatus = "streaming";
     mocks.data.mockReturnValue(data());
     render(<InvestigationSummaryBar />);
 

@@ -93,24 +93,29 @@ export function describeInvestigationStatus(
 }
 
 /**
- * The status as the chat shows it: a status still "in progress" after the
- * turn ended (the model started an investigation and answered without
- * taking a step, PR 139 item 5) is a final state, with no spinner, until a
- * later turn moves it on.
+ * The model started an investigation and its turn ended before a first step
+ * (PR 139 item 5): nothing will move it on until another turn, so it is not
+ * "Starting". A status past the start can carry on in a later turn and stays.
  */
+export function isStalledStart(
+  status: DisplayStatus,
+  chatActive: boolean,
+): boolean {
+  return status === "starting" && !chatActive;
+}
+
 export function describeShownStatus(
   status: DisplayStatus,
   chatActive: boolean,
   t: Translate,
 ): StatusMeta {
-  const meta = describeInvestigationStatus(status, t);
-  return meta.inProgress && !chatActive
+  return isStalledStart(status, chatActive)
     ? {
         label: t("statusMeta.investigation.endedWithAnswer"),
         inProgress: false,
         tone: "neutral",
       }
-    : meta;
+    : describeInvestigationStatus(status, t);
 }
 
 export function isTerminalStatus(status: InvestigationStatus): boolean {
