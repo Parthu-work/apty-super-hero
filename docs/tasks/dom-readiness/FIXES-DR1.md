@@ -5,6 +5,8 @@
 ## How to run this prompt
 
 This is a complete, self-contained implementation prompt for a coding agent.
+To run all five parts in one session, paste [`MASTER-DR1.md`](MASTER-DR1.md),
+which drives this file.
 Do every work package below, in order, until every acceptance check passes.
 Do not stop at a plan, and do not skip a package. Where a step cannot be done
 in your environment (no apty-dap checkout, no real tenant, no Chromium for
@@ -750,8 +752,8 @@ pnpm build && node --test --test-timeout=180000 --test-concurrency=1 tooling/e2e
 
 The browser-runtime suites resolve `@apty/dom-snapshot`,
 `@apty/agent-core` and `@apty/debug-contract` from their `dist/`. Build those
-packages first (`pnpm -r --filter "./packages/*" build`), or run
-`pnpm preflight`, which does it.
+packages first (`pnpm -r --filter "./packages/*" build`); `pnpm preflight`
+does not build them.
 
 ## Out of scope
 
