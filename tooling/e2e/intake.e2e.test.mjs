@@ -166,6 +166,63 @@ describe("the intake (SE flow WP6)", () => {
     await app.close();
   });
 
+  it("ask-first mode: a name with no kind reads no content file until Run checks, and the card says the kind is decided then", async () => {
+    await setTestPolicy(browser, {
+      aptyContentOrigins: [cdn.origin],
+      aptyAskFirst: true,
+    });
+    const { app, panel } = await panelOnApp();
+    contentRequests.length = 0;
+    const before = model.requests.length;
+
+    await sendChat(panel, "why am I not able to see Qualify A Lead");
+    const card = panel.getByTestId("intake-card");
+    await card.waitFor({ timeout: 30_000 });
+    assert.deepEqual(contentRequests, [], "nothing was read before the click");
+    assert.equal(
+      await card.getByTestId("intake-item-kind").innerText(),
+      "Apty item (kind decided after Run checks)",
+    );
+
+    await card.getByRole("button", { name: "Run checks" }).click();
+    await panel
+      .getByRole("region", { name: "Why “Qualify a lead” may not be visible" })
+      .waitFor({ timeout: 30_000 });
+    assert.ok(
+      contentRequests.some((path) => path.endsWith("/workflow.json")),
+      "the files were read after the click",
+    );
+    assert.equal(model.requests.length, before, "no model request");
+    assert.deepEqual(panel.consoleErrors, []);
+    await panel.close();
+    await app.close();
+  });
+
+  it("a rule question about a published 5.x name shows its rules from the files, with no model request", async () => {
+    await setTestPolicy(browser, { aptyContentOrigins: [cdn.origin] });
+    const { app, panel } = await panelOnApp();
+    const before = model.requests.length;
+
+    await sendChat(panel, "what are the rules for the workflow Qualify a lead");
+    const rules = panel.getByTestId("item-rules");
+    await rules.waitFor({ timeout: 30_000 });
+    const text = await rules.innerText();
+    const result = "(true on this page|false on this page|not decided)";
+    assert.match(
+      text,
+      new RegExp(`Visibility rule "On a lead page": ${result}`),
+    );
+    assert.match(text, new RegExp(`Segment "Sales team": ${result}`));
+    assert.ok(
+      contentRequests.some((path) => path.endsWith("/rule.json")),
+      "the rules came from rule.json",
+    );
+    assert.equal(model.requests.length, before, "no model request");
+    assert.deepEqual(panel.consoleErrors, []);
+    await panel.close();
+    await app.close();
+  });
+
   it("owner A6: Re-check under ask-first shows no intake, keeps the confirmed IDs and reads the files again", async () => {
     await setTestPolicy(browser, {
       aptyContentOrigins: [cdn.origin],
