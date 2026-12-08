@@ -46,6 +46,13 @@ function toLoadedFile(
   const base = { name, httpStatus: resource.status };
   switch (read.status) {
     case "failed":
+      if (resource.notRead) {
+        return {
+          ...base,
+          status: "not_read",
+          ...(resource.errorText ? { detail: resource.errorText } : {}),
+        };
+      }
       return {
         ...base,
         status: "failed",
@@ -61,7 +68,11 @@ function toLoadedFile(
   }
   if (!("body" in read) || read.body === undefined) {
     if ("tooLargeToRedact" in read && read.tooLargeToRedact) {
-      return { ...base, status: "too_large_to_redact" };
+      return {
+        ...base,
+        status: "too_large_to_redact",
+        ...(read.refusal ? { detail: read.refusal } : {}),
+      };
     }
     return {
       ...base,
@@ -144,7 +155,8 @@ function settled(file: LoadedFile): boolean {
     file.status === "http_error" ||
     file.status === "unparsable" ||
     file.status === "body_denied" ||
-    file.status === "too_large_to_redact"
+    file.status === "too_large_to_redact" ||
+    file.status === "not_read"
   );
 }
 
@@ -271,6 +283,7 @@ export async function loadEvidenceFrom(
             resource,
             await readResourceBody(provider, resource, denyList, {
               localOnly: true,
+              withholdLongValues: true,
             }),
           );
       if (index === 0 || settled(loaded)) chosen = loaded;

@@ -8,6 +8,7 @@
  * no match says so and never guesses.
  */
 import { flowNames } from "./content-not-visible-4x.js";
+import { kindFiles, SEGMENT_FILE } from "./named-item.js";
 import {
   jsonOf,
   namesOf,
@@ -17,7 +18,8 @@ import {
   text,
   texts,
 } from "./pack-kit.js";
-import type { ClientEvidence } from "./types.js";
+import type { ClientEvidence, ContentKind } from "./types.js";
+import { KINDS } from "./types.js";
 
 export type LookupQuestion = (
   | { kind: "membership"; item: string; segment: string }
@@ -32,6 +34,8 @@ export type LookupQuestion = (
   segmentId?: string;
   /** K28, F3: the version the SE named when the files did not tell. */
   version?: "4.x" | "5.x";
+  /** The kind the SE named for the item, when not a workflow ("is tooltip X in segment Y"). */
+  itemKind?: ContentKind;
 };
 
 const QUOTED =
@@ -136,7 +140,21 @@ function cleanQuestion(input: string): Cleaned | undefined {
   return { text, slots, asked: asked || ASKS.test(text), namedFile };
 }
 
-const ITEM_MARK = /^(?:work)?flow$/i;
+const ITEM_MARK =
+  /^(?:(?:work)?flow|tool-?tip|launcher|announcement|validation|checklist)$/i;
+const KIND_OF_MARK: Array<[ContentKind, RegExp]> = [
+  ["workflow", /^(?:work)?flows?$/i],
+  ["tooltip", /^tool-?tips?$/i],
+  ["launcher", /^launchers?$/i],
+  ["announcement", /^announcements?$/i],
+  ["validation", /^validations?$/i],
+  ["checklist", /^checklists?$/i],
+];
+const kindOfMark = (word: string): ContentKind | undefined =>
+  KIND_OF_MARK.find(([, mark]) => mark.test(word))?.[0];
+/** A kind other than a workflow, to put on the question. */
+const asItemKind = (kind: ContentKind | undefined) =>
+  kind && kind !== "workflow" ? { itemKind: kind } : {};
 const SEGMENT_MARK = /^segment$/i;
 
 /**
@@ -149,16 +167,19 @@ function nameOf(
   mark: RegExp,
   other: RegExp,
   { lead = /^(?:is|are|does|do|whether|if)\s+/i } = {},
-): (Name & { marked: boolean }) | undefined {
+): (Name & { marked: boolean; kind?: ContentKind }) | undefined {
   let words = raw.replace(lead, "").trim().split(" ").filter(Boolean);
   let marked = false;
+  let markWord = "";
   const strip = () => {
     if (/^(?:the|a|an)$/i.test(words[0] ?? "")) words = words.slice(1);
     if (words.length > 1 && mark.test(words[0] ?? "")) {
+      markWord = words[0] ?? "";
       words = words.slice(1);
       marked = true;
     }
     if (words.length > 1 && mark.test(words[words.length - 1] ?? "")) {
+      markWord = words[words.length - 1] ?? "";
       words = words.slice(0, -1);
       marked = true;
     }
@@ -172,10 +193,16 @@ function nameOf(
   if (words.some((word) => mark.test(word) || other.test(word))) {
     return undefined;
   }
+  const kind = markWord ? kindOfMark(markWord) : undefined;
   const joined = words.join(" ");
   const slot = SLOT.exec(joined);
   if (slot) {
-    return { value: slots[Number(slot[1])] ?? "", quoted: true, marked };
+    return {
+      value: slots[Number(slot[1])] ?? "",
+      quoted: true,
+      marked,
+      ...(kind ? { kind } : {}),
+    };
   }
   if (joined.includes("\uE000")) return undefined;
   if (
@@ -185,7 +212,7 @@ function nameOf(
   ) {
     return undefined;
   }
-  return { value: joined, quoted: false, marked };
+  return { value: joined, quoted: false, marked, ...(kind ? { kind } : {}) };
 }
 
 const itemName = (raw: string, slots: string[]) =>
@@ -236,6 +263,7 @@ function membership(cleaned: Cleaned): LookupQuestion | undefined {
     return {
       item: item.value,
       segment: segment.value,
+      itemKind: item.kind,
       marked: asked
         ? item.marked || segment.marked || (item.quoted && segment.quoted)
         : item.marked && segment.marked,
@@ -244,7 +272,12 @@ function membership(cleaned: Cleaned): LookupQuestion | undefined {
   if (!asked) {
     const stated = pick(itemFirst);
     return stated
-      ? { kind: "membership", item: stated.item, segment: stated.segment }
+      ? {
+          kind: "membership",
+          item: stated.item,
+          segment: stated.segment,
+          ...asItemKind(stated.itemKind),
+        }
       : undefined;
   }
   const segmentFirst = splits(text, HOLDS_VERBS).map(([left, right]) => {
@@ -254,24 +287,35 @@ function membership(cleaned: Cleaned): LookupQuestion | undefined {
     return {
       item: item.value,
       segment: segment.value,
+      itemKind: item.kind,
       marked: segment.marked || item.marked || (item.quoted && segment.quoted),
     };
   });
   const found = pick(itemFirst) ?? pick(segmentFirst);
   return found
-    ? { kind: "membership", item: found.item, segment: found.segment }
+    ? {
+        kind: "membership",
+        item: found.item,
+        segment: found.segment,
+        ...asItemKind(found.itemKind),
+      }
     : undefined;
 }
 
 const LIST_LEAD =
   "(?:which|what)|(?:list|show(?:\\s+me)?|get)(?:\\s+(?:all|the|all\\s+the))?";
 
+const KIND_PLURAL =
+  "((?:work)?flows|tool-?tips|launchers|announcements|validations|checklists)";
 const SEGMENT_MEMBERS = [
   new RegExp(
-    `^(?:${LIST_LEAD})\\s+(?:work)?flows\\s+(?:(?:are|is)\\s+)?(?:${IN_VERBS}|of)\\s+(.+)$`,
+    `^(?:${LIST_LEAD})\\s+${KIND_PLURAL}\\s+(?:(?:are|is)\\s+)?(?:${IN_VERBS}|of)\\s+(.+)$`,
     "i",
   ),
-  /^(?:which|what)\s+(?:work)?flows\s+(?:does|do)\s+(.+?)\s+(?:include|contain|have|list|hold)$/i,
+  new RegExp(
+    `^(?:which|what)\\s+${KIND_PLURAL}\\s+(?:does|do)\\s+(.+?)\\s+(?:include|contain|have|list|hold)$`,
+    "i",
+  ),
 ];
 const ITEM_SEGMENTS = [
   new RegExp(
@@ -315,19 +359,33 @@ export function routeLookup(input: string): LookupQuestion | undefined {
   for (const pattern of ITEM_SEGMENTS) {
     const match = pattern.exec(text);
     const item = match?.[1] ? itemName(match[1], slots) : undefined;
-    if (item) return { kind: "itemSegments", item: item.value };
+    if (item) {
+      return {
+        kind: "itemSegments",
+        item: item.value,
+        ...asItemKind(item.kind),
+      };
+    }
   }
   for (const pattern of SEGMENT_MEMBERS) {
     const match = pattern.exec(text);
-    const segment = match?.[1] ? segmentName(match[1], slots) : undefined;
-    if (segment) return { kind: "segmentMembers", segment: segment.value };
+    const segment = match?.[2] ? segmentName(match[2], slots) : undefined;
+    if (segment) {
+      return {
+        kind: "segmentMembers",
+        segment: segment.value,
+        ...asItemKind(kindOfMark(match?.[1] ?? "")),
+      };
+    }
   }
   const asMember = membership(cleaned);
   if (asMember) return asMember;
   const shown = (SHOW.exec(text) ?? WHAT_IS.exec(text))?.[1];
   const item = shown ? itemName(shown, slots) : undefined;
   if (!item) return undefined;
-  if (item.marked || item.quoted) return { kind: "show", item: item.value };
+  if (item.marked || item.quoted) {
+    return { kind: "show", item: item.value, ...asItemKind(item.kind) };
+  }
   const bare =
     SHOW_BARE.test(text) &&
     TITLE_CASE.test(item.value) &&
@@ -353,6 +411,7 @@ export type LookupSource = "client" | "cdn" | "capture";
 /** A table column, named in the panel's language. */
 export type LookupColumn =
   | "workflow"
+  | "item"
   | "segment"
   | "listed"
   | "segmentOn"
@@ -400,7 +459,8 @@ export interface LookupMessage {
     | "versionUnknown"
     | "clientNotConnected"
     | "fileNotReported"
-    | "fileUnread";
+    | "fileUnread"
+    | "segmentsDoNotList";
   values: Record<string, string | number>;
 }
 
@@ -435,7 +495,10 @@ export interface LookupResult {
   columns: LookupColumn[];
   rows: string[][];
   /** With `ambiguous`: what to ask, and the choices. */
-  ask?: { what: "workflow" | "segment" | "version"; options: LookupChoice[] };
+  ask?: {
+    what: "workflow" | "item" | "segment" | "version";
+    options: LookupChoice[];
+  };
   /** K28, F3: the files are not there yet; offer Get the evidence and a tab reload. */
   offerEvidence?: boolean;
   /** The files read, by name. */
@@ -447,7 +510,8 @@ export interface LookupResult {
 interface Item {
   id: string;
   names: string[];
-  hidden: boolean;
+  /** Workflows only: whether the widget hides it. */
+  hidden?: boolean;
 }
 
 interface Segment {
@@ -464,49 +528,83 @@ interface Segment {
 
 type Version = "4.x" | "5.x";
 
-/** Every content file a lookup reads, in either version. */
+const ITEM_KINDS = Object.keys(KINDS) as ContentKind[];
+
+/** Every content file a lookup reads, in either version: each kind's, the segments and the environments. */
 export const LOOKUP_FILES = [
-  "workflow.json",
-  "segment.json",
-  "app-urls.json",
-  "flow.json",
-  "segments.json",
-] as const;
+  ...new Set([
+    ...ITEM_KINDS.flatMap((kind) => [
+      kindFiles("5.x", kind).file,
+      kindFiles("4.x", kind).file,
+    ]),
+    "segment.json",
+    "segments.json",
+    "app-urls.json",
+  ]),
+];
 
-const FILES: Record<Version, { item: string; segment: string }> = {
-  "4.x": { item: "flow.json", segment: "segments.json" },
-  "5.x": { item: "workflow.json", segment: "segment.json" },
-};
-
-function itemsOf(evidence: ClientEvidence, version: Version): Item[] {
-  if (version === "4.x") {
+function itemsOf(
+  evidence: ClientEvidence,
+  version: Version,
+  kind: ContentKind,
+): Item[] {
+  if (kind === "workflow" && version === "4.x") {
     return records(jsonOf(evidence, "flow.json")).map((flow) => ({
       id: String(flow.id ?? ""),
       names: flowNames(flow),
       hidden: Boolean(flow.hideInWidget),
     }));
   }
-  return records(jsonOf(evidence, "workflow.json")).map((item) => ({
-    id: text(item.sourceId) ?? text(item.id) ?? "",
-    names: namesOf(item),
-    hidden: item.hideFromWidget === true,
+  if (kind === "workflow") {
+    return records(jsonOf(evidence, "workflow.json")).map((item) => ({
+      id: text(item.sourceId) ?? text(item.id) ?? "",
+      names: namesOf(item),
+      hidden: item.hideFromWidget === true,
+    }));
+  }
+  const spec = kindFiles(version, kind);
+  return records(jsonOf(evidence, spec.file)).map((item) => ({
+    id:
+      version === "4.x"
+        ? String(item.id ?? "")
+        : (text(item.sourceId) ?? text(item.id) ?? ""),
+    names: spec.names(item),
   }));
 }
 
-function segmentsOf(evidence: ClientEvidence, version: Version): Segment[] {
+function segmentsOf(
+  evidence: ClientEvidence,
+  version: Version,
+  kind: ContentKind,
+): Segment[] {
+  const field = kindFiles(version, kind).segmentField ?? "";
   if (version === "4.x") {
     return records(jsonOf(evidence, "segments.json")).map((s: Rec) => ({
       id: String(s.id ?? ""),
       name: text(s.name) ?? String(s.id ?? ""),
-      members: (Array.isArray(s.flows) ? s.flows : []).map(String),
+      members: (Array.isArray(s[field]) ? (s[field] as unknown[]) : []).map(
+        String,
+      ),
     }));
   }
   return records(jsonOf(evidence, "segment.json")).map((s: Rec) => ({
     id: text(s.id) ?? "",
     name: text(s.name) ?? text(s.id) ?? "",
-    members: texts(s.workflowIds),
+    members: texts(s[field]),
     active: typeof s.isActive === "boolean" ? s.isActive : undefined,
   }));
+}
+
+const ANY_ITEM = { noun: "item", nouns: "items", Nouns: "Items" };
+
+/** The words for a kind of item in the answer's text. */
+function nounsOf(kind: ContentKind) {
+  const noun = KINDS[kind].label;
+  return {
+    noun,
+    nouns: `${noun}s`,
+    Nouns: `${noun.charAt(0).toUpperCase()}${noun.slice(1)}s`,
+  };
 }
 
 /** By id when the SE picked one; else by exact name, ignoring case and punctuation; then by a name that holds it. */
@@ -545,14 +643,16 @@ const ENGLISH: Record<
   member: (v) => `"${v.item}" is in the "${v.segment}" segment.`,
   notMember: (v) => `"${v.item}" is not in the "${v.segment}" segment.`,
   show: (v) => `"${v.item}" in ${v.file}.`,
+  segmentsDoNotList: (v) =>
+    `Apty ${v.version}'s segments do not list ${v.nouns}.`,
   hiddenNone: (v) => `No workflow in ${v.file} is hidden from the widget.`,
   hiddenSome: (v) =>
     `${v.count} of ${v.total} workflows are hidden from the widget.`,
   itemHidden: (v) => `"${v.item}" is hidden from the widget.`,
   itemNotHidden: (v) => `"${v.item}" is not hidden from the widget.`,
   segmentMembers: (v) =>
-    `The "${v.segment}" segment lists ${plural(Number(v.count), "workflow")}.`,
-  segmentEmpty: (v) => `The "${v.segment}" segment lists no workflow.`,
+    `The "${v.segment}" segment lists ${plural(Number(v.count), String(v.noun))}.`,
+  segmentEmpty: (v) => `The "${v.segment}" segment lists no ${v.noun}.`,
   itemSegments: (v) =>
     `"${v.item}" is listed in ${plural(Number(v.count), "segment")}.`,
   itemSegmentsNone: (v) => `No segment lists "${v.item}".`,
@@ -564,9 +664,9 @@ const ENGLISH: Record<
     "The environment in the content files' path is not in app-urls.json.",
   environmentGiven: (v) =>
     `The checks use the environment you gave, ${v.env}; app-urls.json is not read.`,
-  itemNotFound: (v) => `No workflow named "${v.item}" is in ${v.file}.`,
+  itemNotFound: (v) => `No ${v.noun} named "${v.item}" is in ${v.file}.`,
   segmentNotFound: (v) => `No segment named "${v.segment}" is in ${v.file}.`,
-  itemAmbiguous: (v) => `${v.count} workflows match "${v.item}". Which one?`,
+  itemAmbiguous: (v) => `${v.count} ${v.nouns} match "${v.item}". Which one?`,
   segmentAmbiguous: (v) =>
     `${v.count} segments match "${v.segment}". Which one?`,
   versionUnknown: () => "Which Apty version does this tenant run?",
@@ -625,7 +725,7 @@ export function answerLookup(
     files,
   });
   const choose = (
-    what: "workflow" | "segment",
+    what: "workflow" | "item" | "segment",
     key: "itemAmbiguous" | "segmentAmbiguous",
     values: Record<string, string | number>,
     files: string[],
@@ -711,11 +811,17 @@ export function answerLookup(
     });
   }
 
-  const itemFile = FILES[version].item;
-  const segmentFile = FILES[version].segment;
+  const kind = question.itemKind ?? "workflow";
+  const words = nounsOf(kind);
+  const itemFile = kindFiles(version, kind).file;
+  const segmentFile = SEGMENT_FILE[version];
+  const listsKind = kindFiles(version, kind).segmentField !== undefined;
   const segments = ok(evidence, segmentFile)
-    ? segmentsOf(evidence, version)
+    ? segmentsOf(evidence, version, kind)
     : undefined;
+  const itemColumn: LookupColumn = kind === "workflow" ? "workflow" : "item";
+  const notListed = (files: string[]) =>
+    result("not_found", "segmentsDoNotList", { version, ...words }, files);
 
   const segmentAsked = (
     wanted: string,
@@ -723,6 +829,7 @@ export function answerLookup(
     then: (segment: Segment) => LookupResult,
   ): LookupResult => {
     if (!segments) return missing(segmentFile, files);
+    if (!listsKind) return notListed(files);
     const matches = find(segments, wanted, question.segmentId, (s) => [s.name]);
     if (matches.length === 0) {
       return result(
@@ -742,7 +849,7 @@ export function answerLookup(
           id: s.id,
           name: s.name,
           ...(s.active === undefined ? {} : { active: s.active }),
-          workflows: s.members.length,
+          ...(kind === "workflow" ? { workflows: s.members.length } : {}),
         })),
         (segmentId) => ({ ...question, segmentId }),
       );
@@ -753,26 +860,33 @@ export function answerLookup(
   if (question.kind === "segmentMembers") {
     const files = [segmentFile, itemFile];
     return segmentAsked(question.segment, files, (segment) => {
-      const items = ok(evidence, itemFile) ? itemsOf(evidence, version) : [];
+      const items = ok(evidence, itemFile)
+        ? itemsOf(evidence, version, kind)
+        : [];
       const nameOfId = (id: string) => {
         const item = items.find((i) => i.id === id);
         return item ? first(item) : id;
       };
       return segment.members.length === 0
-        ? result("answered", "segmentEmpty", { segment: segment.name }, files)
+        ? result(
+            "answered",
+            "segmentEmpty",
+            { segment: segment.name, ...words },
+            files,
+          )
         : result(
             "answered",
             "segmentMembers",
-            { segment: segment.name, count: segment.members.length },
+            { segment: segment.name, count: segment.members.length, ...words },
             files,
-            ["workflow", "id"],
+            [itemColumn, "id"],
             segment.members.map((id) => [nameOfId(id), id]),
           );
     });
   }
 
   if (!ok(evidence, itemFile)) return missing(itemFile, [itemFile]);
-  const items = itemsOf(evidence, version);
+  const items = itemsOf(evidence, version, kind);
 
   if (question.kind === "hidden" && question.item === undefined) {
     const hidden = items.filter((item) => item.hidden);
@@ -795,24 +909,65 @@ export function answerLookup(
     question.itemId,
     (item) => item.names,
   );
+  if (
+    matches.length === 0 &&
+    !question.itemKind &&
+    question.kind !== "hidden"
+  ) {
+    const other = otherKindsNaming(evidence, version, wantedItem);
+    const [only] = other;
+    if (other.length === 1 && only) {
+      return answerLookup(
+        { ...question, itemKind: only.kind, itemId: only.item.id },
+        evidence,
+      );
+    }
+    if (other.length > 1) {
+      return result(
+        "ambiguous",
+        "itemAmbiguous",
+        { count: other.length, item: wantedItem, ...ANY_ITEM },
+        [
+          itemFile,
+          ...new Set(other.map((o) => kindFiles(version, o.kind).file)),
+        ],
+        [],
+        [],
+        {
+          ask: {
+            what: "item",
+            options: other.map(({ kind: k, item }) => {
+              const asked = { ...question, itemKind: k, itemId: item.id };
+              return {
+                id: item.id,
+                name: first(item),
+                label: `${first(item)} (${KINDS[k].label}, ${item.id})`,
+                answer: answerLookup(asked, evidence),
+              };
+            }),
+          },
+        },
+      );
+    }
+  }
   if (matches.length === 0) {
     return result(
       "not_found",
       "itemNotFound",
-      { item: wantedItem, file: itemFile },
+      { item: wantedItem, file: itemFile, ...words },
       [itemFile],
     );
   }
   if (matches.length > 1) {
     return choose(
-      "workflow",
+      kind === "workflow" ? "workflow" : "item",
       "itemAmbiguous",
-      { count: matches.length, item: wantedItem },
+      { count: matches.length, item: wantedItem, ...words },
       [itemFile],
       matches.map((item) => ({
         id: item.id,
         name: first(item),
-        hidden: item.hidden,
+        ...(item.hidden === undefined ? {} : { hidden: item.hidden }),
       })),
       (itemId) => ({ ...question, itemId }),
     );
@@ -833,6 +988,7 @@ export function answerLookup(
   if (question.kind === "itemSegments") {
     const files = [itemFile, segmentFile];
     if (!segments) return missing(segmentFile, files);
+    if (!listsKind) return notListed(files);
     const listing = segments.filter((s) => s.members.includes(item.id));
     return listing.length === 0
       ? result("answered", "itemSegmentsNone", { item: first(item) }, files)
@@ -847,7 +1003,10 @@ export function answerLookup(
   }
 
   if (question.kind === "show") {
-    const listing = segments?.filter((s) => s.members.includes(item.id));
+    const listing =
+      listsKind && segments
+        ? segments.filter((s) => s.members.includes(item.id))
+        : undefined;
     return result(
       "answered",
       "show",
@@ -857,7 +1016,7 @@ export function answerLookup(
       [
         ["@name", first(item)],
         ["@id", item.id],
-        ["@hidden", yesNo(item.hidden)],
+        ...(item.hidden === undefined ? [] : [["@hidden", yesNo(item.hidden)]]),
         [
           "@segments",
           listing === undefined
@@ -875,10 +1034,28 @@ export function answerLookup(
       listed ? "member" : "notMember",
       { item: first(item), segment: segment.name },
       [itemFile, segmentFile],
-      ["workflow", "segment", "listed", "segmentOn"],
+      [itemColumn, "segment", "listed", "segmentOn"],
       [[first(item), segment.name, yesNo(listed), yesNo(segment.active)]],
     );
   });
+}
+
+/** Items of the other kinds a name matches, for a question that named no kind. */
+function otherKindsNaming(
+  evidence: ClientEvidence,
+  version: Version,
+  wanted: string,
+): Array<{ kind: ContentKind; item: Item }> {
+  return ITEM_KINDS.filter((k) => k !== "workflow").flatMap((k) =>
+    ok(evidence, kindFiles(version, k).file)
+      ? find(
+          itemsOf(evidence, version, k),
+          wanted,
+          undefined,
+          (i) => i.names,
+        ).map((item) => ({ kind: k, item }))
+      : [],
+  );
 }
 
 /** "Managers (s-2, inactive, 1 workflow)": what tells same-named choices apart. */

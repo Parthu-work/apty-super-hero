@@ -41,6 +41,7 @@ import {
   touchKbVersion,
   whenKbVersionsLoaded,
 } from "../../kb/kb-version.js";
+import { loadSettings } from "../../runtime/effective-settings.js";
 import { askDaptyKbOf, loadOrgPolicy } from "../../runtime/org-policy.js";
 import { getRedactionMode } from "../../runtime/redaction-mode.js";
 import { applyResultPrivacy } from "../../runtime/result-privacy.js";
@@ -96,7 +97,11 @@ import {
   type WorldReads,
   worldReadsOnTab,
 } from "../probes/world-reads.js";
-import { caseSignal, watchCaseFetches } from "../replay/case-replay.js";
+import {
+  caseSignal,
+  onCaseForgotten,
+  watchCaseFetches,
+} from "../replay/case-replay.js";
 import {
   conversationOf,
   readAptyFilesForTab,
@@ -129,6 +134,7 @@ import {
   stepFileFor,
   toolElementOf,
 } from "./element-not-found.js";
+import { FILES_4X, itemRulesOf, itemRulesText } from "./item-rules.js";
 import { languageName } from "./languages.js";
 import { withStartStepElement5x } from "./launch-element-5x.js";
 import { rootFiles5x } from "./load-5x.js";
@@ -142,6 +148,15 @@ import {
   routeLookup,
 } from "./lookup.js";
 import {
+  kindFiles,
+  kindsOf,
+  NAME_FILES_4X,
+  NAME_FILES_5X,
+  type NamedItem,
+  namedItemsIn,
+  type Version,
+} from "./named-item.js";
+import {
   jsonOf,
   looks4x,
   playerVersionOf,
@@ -151,12 +166,15 @@ import {
 import { diagnosePageReadiness } from "./page-readiness.js";
 import { withRegexOutcomes } from "./regex-outcomes.js";
 import {
+  asksAboutRules,
   kindChoicesIn,
-  negativeSubject,
+  namesAptySubject,
   type Route,
+  reportsProblem,
   routeCheck,
   routeSymptom,
   routeSymptoms,
+  symptomOfKind,
   withWorkflowSymptom,
   workflowFallbackSymptoms,
 } from "./router.js";
@@ -202,6 +220,8 @@ export const NEXT_CHECK_TEXT: Record<NextCheck, string> = {
     "Remove the entry from Settings > Data handling > body deny list to let this file be checked.",
   bodyLimit:
     "The Client did not keep this body (size limit or eviction). Reload and check again, or paste the file.",
+  fileNotRead:
+    "The file was not read (the reason is above), so this answer says nothing about what it holds. Send support the file's name and the reason.",
   openResponse: "Open the response and see what the server returned.",
   caseOnPage4x:
     "Not checked here: this check has no 4.x version for this item. Ask about the item in the chat with its page open in this tab: the case's 4.x rows check it.",
@@ -357,6 +377,7 @@ export function transcriptOf(
       .filter((r) => r.blockers.length > 0)
       .slice(0, MAX_SCAN_ROWS_IN_TRANSCRIPT)
       .map((r) => `- ${r.name}: ${r.blockers.join(", ")}`) ?? []),
+    ...(result.itemRules ? itemRulesText(result.itemRules) : []),
     ...(verdict.nextCheck
       ? [`Next: ${NEXT_CHECK_TEXT[verdict.nextCheck]}`]
       : []),
@@ -674,16 +695,25 @@ export async function runPack(
       ...(route.permalink ? { permalink: route.permalink } : {}),
     },
   );
+  const ruled4x =
+    route.rules && route.query && looks4x(evidence)
+      ? await withFiles4x(load, evidence, [FILES_4X[route.kind].file])
+      : evidence;
+  const itemRules =
+    route.rules && route.query
+      ? itemRulesOf(ruled4x, route.kind, route.query)
+      : undefined;
+  const withRules = itemRules ? { ...checked, itemRules } : checked;
   // A-5: "nothing happens" is most often a start-step element the player cannot find.
   const launched =
     route.symptom === "S-LAUNCH" && !looks4x(evidence)
       ? await withStartStepElement5x(
-          checked,
+          withRules,
           evidence,
           route.query,
           probeElement,
         )
-      : checked;
+      : withRules;
   return fromCdn(launched, evidence);
 }
 
@@ -805,6 +835,8 @@ export interface ResponderSources {
     environmentId: string,
     file: string,
   ) => Promise<unknown>;
+  /** Whether ask-first is on (the SE's setting, locked by the policy's `aptyAskFirst`). */
+  askFirstOf?: () => Promise<boolean>;
   /** rule.json decided on the tab's page (SE flow WP5); the evidence unchanged when the page cannot be read. */
   ruleResultsOf?: (
     runContext: unknown,
@@ -838,6 +870,7 @@ const DEFAULT_SOURCES: ResponderSources = {
     }),
   ruleResultsOf: (runContext, evidence, pageUrl) =>
     withRuleResults(evidence, tabOf(runContext), pageUrl),
+  askFirstOf: async () => (await loadSettings()).askFirst === true,
   page4xOf: (runContext, request) =>
     readPage4xOnTab(tabOf(runContext), request),
   scriptLookupsOf: (runContext, refs) =>
@@ -1014,6 +1047,7 @@ function intakeSymptoms(
   input: string,
   route: CheckRoute,
   chosen?: ContentKind,
+  grounded?: ContentKind,
 ): SymptomId[] {
   if (route.packId === "dapty-conversation") return ["S-DAPTY"];
   const named = routeSymptoms(input, chosen)
@@ -1029,7 +1063,12 @@ function intakeSymptoms(
     if (fallback.length > 0) return fallback;
   }
   const own = symptomOfRoute(route);
-  return own ? [own] : [];
+  if (own) return [own];
+  const ofKind =
+    grounded && route.packId === "content-not-visible"
+      ? symptomOfKind(grounded)
+      : undefined;
+  return ofKind && ENABLED_SYMPTOMS.has(ofKind) ? [ofKind] : [];
 }
 
 /**
@@ -1075,21 +1114,37 @@ async function intakeAnswer(
   sources: ResponderSources,
   runContext: unknown,
   chosen?: ContentKind,
+  lookup?: { itemKind: ContentKind | "undecided"; findItem: true },
 ) {
   const pageUrl = await sources.pageUrlOf(runContext);
   await getRedactionMode();
   const policy = currentValuePolicy();
   // Owner 3b: the kind the SE chose, not the route a version maps it to.
-  const kind = chosen ?? ("kind" in route ? route.kind : undefined);
-  const runCheck = { packId: route.packId, ...(kind ? { kind } : {}) };
+  const kind = lookup
+    ? lookup.itemKind === "undecided"
+      ? undefined
+      : lookup.itemKind
+    : (chosen ?? ("kind" in route ? route.kind : undefined));
+  const runCheck = {
+    packId: route.packId,
+    ...(kind ? { kind } : {}),
+    ...(lookup ? { findItem: true } : {}),
+  };
   return {
     toolName: CASE_INTAKE,
     params: applyResultPrivacy(
       { symptoms: intake.symptoms, query: input.slice(0, 300) },
       policy,
     ) as { symptoms: SymptomId[]; query: string },
-    result: { intake: shownIntake(intake), runCheck },
-    transcript: intakeTranscript(intake),
+    result: {
+      intake: lookup
+        ? { ...shownIntake(intake), itemKind: lookup.itemKind }
+        : shownIntake(intake),
+      runCheck,
+    },
+    transcript: lookup
+      ? `${intakeTranscript(intake)}\nItem: ${lookup.itemKind === "undecided" ? "Apty item (kind decided after Run checks)" : lookup.itemKind}. No content file was read.`
+      : intakeTranscript(intake),
     decision: {
       route: "check",
       ...tabVersionOf(pageUrl),
@@ -1154,11 +1209,30 @@ async function lookupAnswer(
   const clientExtensionId = await sources.clientExtensionId();
   const filesOf = sources.filesOf as NonNullable<ResponderSources["filesOf"]>;
   const pageUrl = await sources.pageUrlOf(runContext);
-  const evidence = await contentEvidence(
-    (names) => filesOf(runContext, clientExtensionId, names),
-    "workflow",
-    undefined,
-  );
+  const load = (names: readonly string[]) =>
+    filesOf(runContext, clientExtensionId, names);
+  const read = await contentEvidence(load, "workflow", undefined);
+  // The item may be any kind: each kind's file, and the segments list them all.
+  const evidence = read.connection.ok
+    ? {
+        ...read,
+        files: {
+          ...(
+            await load(
+              lookup.itemKind
+                ? [
+                    kindFiles(looks4x(read) ? "4.x" : "5.x", lookup.itemKind)
+                      .file,
+                  ]
+                : looks4x(read)
+                  ? NAME_FILES_4X
+                  : NAME_FILES_5X,
+            )
+          ).files,
+          ...read.files,
+        },
+      }
+    : read;
   await noteVersion(evidence, async () => pageUrl);
   await getRedactionMode();
   const policy = currentValuePolicy();
@@ -1177,42 +1251,213 @@ async function lookupAnswer(
 }
 
 /**
- * A workflow the message names with no "workflow" in it ("Create a lead is
- * not playing"), looked up in the published workflow list (A-1). That read
- * is the pass's fresh read: the check that follows reads from the case's
- * cache, so each file is still asked for once.
+ * The published items the message names, looked up in every kind's file on
+ * either version (`named-item.ts`), or in `only`'s file. Its reads are the
+ * pass's first; the check that follows gets each file from the case's cache
+ * (`readingOncePerPass`).
  */
-async function workflowNamedBy(
+async function namedInContent(
   input: string,
   sources: ResponderSources,
   runContext: unknown,
-): Promise<{ sources: ResponderSources } | undefined> {
-  const subject = negativeSubject(input);
+  only?: ContentKind,
+): Promise<NamedItem[] | undefined> {
   const filesOf = sources.filesOf;
-  if (!subject || !filesOf || workflowFallbackSymptoms(input).length === 0) {
-    return undefined;
-  }
+  if (!filesOf) return undefined;
   const clientExtensionId = await sources.clientExtensionId();
-  const evidence = await contentEvidence(
-    (names) => filesOf(runContext, clientExtensionId, names),
-    "workflow",
-    undefined,
-  ).catch(() => undefined);
-  if (!evidence?.connection.ok) return undefined;
-  const wanted = subject.toLowerCase();
-  const matches = looks4x(evidence)
-    ? records(jsonOf(evidence, "flow.json")).filter((f) =>
-        flowNames(f).some((n) => n.trim().toLowerCase().includes(wanted)),
+  const load = (names: readonly string[]) =>
+    filesOf(runContext, clientExtensionId, names);
+  const fileOfKind = (version: Version) =>
+    only ? [kindFiles(version, only).file] : undefined;
+  const read = await load(fileOfKind("5.x") ?? NAME_FILES_5X).catch(
+    () => undefined,
+  );
+  if (!read?.connection.ok) return undefined;
+  const four = looks4x(read);
+  const evidence = four
+    ? await withFiles4x(load, read, fileOfKind("4.x") ?? NAME_FILES_4X).catch(
+        () => undefined,
       )
-    : resolveItems(records(jsonOf(evidence, KINDS.workflow.file)), subject);
-  if (matches.length === 0) return undefined;
+    : read;
+  if (!evidence) return undefined;
+  const items = namedItemsIn(input, evidence, four ? "4.x" : "5.x", only);
+  return items.length > 0 ? items : undefined;
+}
+
+/**
+ * Each file is asked for once a pass, with the pass's own freshness; a file
+ * asked for again in the same pass comes from the case's cache, so Re-check
+ * reads every file fresh exactly once whichever step reads it first.
+ */
+function readingOncePerPass(sources: ResponderSources): ResponderSources {
+  const filesOf = sources.filesOf;
+  if (!filesOf) return sources;
+  const asked = new Set<string>();
   return {
-    sources: {
-      ...sources,
-      filesOf: (context, extensionId, names) =>
-        filesOf(context, extensionId, names, { fresh: false }),
+    ...sources,
+    filesOf: async (context, extensionId, names, options) => {
+      const first = names.filter((name) => !asked.has(name));
+      const again = names.filter((name) => asked.has(name));
+      for (const name of first) asked.add(name);
+      const readFirst = (wanted: readonly string[]) =>
+        options
+          ? filesOf(context, extensionId, wanted, options)
+          : filesOf(context, extensionId, wanted);
+      if (again.length === 0) return readFirst(names);
+      const cached = await filesOf(context, extensionId, again, {
+        fresh: false,
+      });
+      if (first.length === 0) return cached;
+      const read = await readFirst(first);
+      return {
+        ...read,
+        files: { ...cached.files, ...read.files },
+        observedNames: [
+          ...new Set([...read.observedNames, ...cached.observedNames]),
+        ],
+      };
     },
   };
+}
+
+/**
+ * What the first pass found by name for a question. The passes that repeat
+ * it (a kind chosen, Run checks, Re-check) reuse it and read no file before
+ * their intake pins the case's IDs and context.
+ */
+const namedItems = new Map<string, NamedItem[]>();
+const NAMED_KEY = "\u0000";
+
+function rememberNamed(
+  conversation: string,
+  question: string,
+  items: NamedItem[],
+): void {
+  if (namedItems.size > 50) namedItems.clear();
+  namedItems.set(`${conversation}${NAMED_KEY}${question}`, items);
+}
+
+/** A closed or cleared case takes its named items with it; they are only ever in memory. */
+onCaseForgotten((conversationId) => {
+  const prefix = `${conversationId ?? ""}${NAMED_KEY}`;
+  for (const key of [...namedItems.keys()]) {
+    if (key.startsWith(prefix)) namedItems.delete(key);
+  }
+});
+
+/** @internal The questions whose named items a conversation holds, for tests. */
+export function namedHeldFor(conversation: string): number {
+  const prefix = `${conversation}${NAMED_KEY}`;
+  return [...namedItems.keys()].filter((key) => key.startsWith(prefix)).length;
+}
+
+function namedBefore(
+  conversation: string,
+  question: string,
+  kind: ContentKind,
+): NamedItem[] | undefined {
+  const items = namedItems
+    .get(`${conversation}${NAMED_KEY}${question}`)
+    ?.filter((item) => item.kind === kind);
+  return items && items.length > 0 ? items : undefined;
+}
+
+/** A route the words leave without the item: none, the widget's, or a kind with no name. */
+function wantsItem(found: CheckRoute | undefined): boolean {
+  if (!found) return true;
+  if (found.packId === "widget-not-visible") return true;
+  return "kind" in found && !found.query;
+}
+
+/** The route for a kind the published content gave, with the item's own name. */
+function routeForNamed(input: string, kind: ContentKind, name: string): Route {
+  const route = routeSymptom(input, kind) ??
+    routeSymptoms(input, kind)[0]?.route ?? {
+      packId: "content-not-visible",
+      kind,
+    };
+  return "kind" in route
+    ? { ...route, kind, query: name }
+    : { packId: "content-not-visible", kind, query: name };
+}
+
+/** A content check of a message that asks about the item's rules lists them in its result. */
+function withRulesAsked(route: Route, input: string): Route {
+  return route.packId === "content-not-visible" &&
+    route.query &&
+    asksAboutRules(input)
+    ? { ...route, rules: true }
+    : route;
+}
+
+/** Whether the SE's "Ask before reading Apty's files" is on (the policy's `aptyAskFirst` locks it). */
+async function askFirstOn(sources: ResponderSources): Promise<boolean> {
+  const read = sources.askFirstOf ?? DEFAULT_SOURCES.askFirstOf;
+  return (await read?.().catch(() => false)) === true;
+}
+
+function rememberIntakeIds(intake: Intake): void {
+  rememberCaseIds(
+    ...intake.fields.flatMap((f) => (f.field === "version" ? [] : [f.value])),
+  );
+}
+
+/**
+ * Ask-first, first pass: the intake card with the words' kind, or the kind
+ * left to the published content, and no content file read. Run checks
+ * comes back with `findItem`, and the lookup runs after its intake.
+ */
+async function askFirstIntake(
+  input: string,
+  found: CheckRoute | undefined,
+  wordKind: ContentKind | undefined,
+  sources: ResponderSources,
+  runContext: unknown,
+) {
+  const intakeOf = sources.intakeOf as NonNullable<
+    ResponderSources["intakeOf"]
+  >;
+  const route: Route =
+    found && found.packId === "content-not-visible"
+      ? found
+      : { packId: "content-not-visible", kind: wordKind ?? "workflow" };
+  const symptoms = wordKind ? intakeSymptoms(input, route, wordKind) : [];
+  const intake = await intakeOf(runContext, { message: input, symptoms });
+  rememberIntakeIds(intake);
+  if (intake.ready) return undefined;
+  return intakeAnswer(input, intake, route, sources, runContext, wordKind, {
+    itemKind: wordKind ?? "undecided",
+    findItem: true,
+  });
+}
+
+/**
+ * Ask-first, Run checks: the intake pins the case's IDs and context before
+ * the lookup reads a file; a card that still waits is shown again.
+ */
+async function intakeBeforeLookup(
+  input: string,
+  requested: Route,
+  request: NonNullable<Parameters<LocalResponder>[1]["runCheck"]>,
+  sources: ResponderSources,
+  runContext: unknown,
+) {
+  const intakeOf = sources.intakeOf;
+  if (!intakeOf) return undefined;
+  const kind = request.kind as ContentKind | undefined;
+  const symptoms = kind ? intakeSymptoms(input, requested, kind) : [];
+  const intake = await intakeOf(runContext, {
+    message: input,
+    symptoms,
+    ...(request.context ? { given: request.context } : {}),
+    ...(request.fresh ? { recheck: true } : {}),
+  });
+  rememberIntakeIds(intake);
+  if (intake.ready) return undefined;
+  return intakeAnswer(input, intake, requested, sources, runContext, kind, {
+    itemKind: kind ?? "undecided",
+    findItem: true,
+  });
 }
 
 /**
@@ -1229,14 +1474,15 @@ export function createDiagnosisResponder(
     const filesOf = given.filesOf;
     // Re-check (WP10): this pass asks the host again, conditionally; a read
     // that says it comes later in the pass still uses the case's cache.
-    const sources: ResponderSources =
+    const sources = readingOncePerPass(
       runCheck?.fresh && filesOf
         ? {
             ...given,
             filesOf: (context, extensionId, names, options) =>
               filesOf(context, extensionId, names, options ?? { fresh: true }),
           }
-        : given;
+        : given,
+    );
     if (runCheck?.packId === ASK_AI_PACK) {
       return askAiAnswer(sources, runContext);
     }
@@ -1256,31 +1502,98 @@ export function createDiagnosisResponder(
     if (lookup && sources.filesOf) {
       return lookupAnswer(lookup, sources, runContext);
     }
-    const found: CheckRoute | undefined =
-      requested ??
-      (asksAboutDapty(input)
+    const daptyRoute: CheckRoute | undefined =
+      !requested && asksAboutDapty(input)
         ? { packId: "dapty-conversation" }
-        : (routeSymptom(input) ?? routeSymptoms(input)[0]?.route));
-    const named = found
-      ? undefined
-      : await workflowNamedBy(input, sources, runContext);
+        : undefined;
+    let found: CheckRoute | undefined =
+      requested ??
+      daptyRoute ??
+      routeSymptom(input) ??
+      routeSymptoms(input)[0]?.route;
+    // The item is looked up in the published content before the words
+    // decide it: a name with no kind word, a typo or a name the patterns
+    // miss still picks its kind's check, on 4.x and 5.x alike. Only a
+    // message with an Apty subject is looked up, and with ask-first on, not
+    // before Run checks (ORG_POLICY.md `aptyAskFirst`).
+    const wordKind = found && "kind" in found ? found.kind : undefined;
+    let named: NamedItem[] | undefined;
+    if (!daptyRoute && requested) {
+      named =
+        "kind" in requested && !request?.findItem
+          ? namedBefore(conversation, input, requested.kind)
+          : request?.findItem && request.kind
+            ? namedBefore(conversation, input, request.kind as ContentKind)
+            : undefined;
+      if (!named && request?.findItem) {
+        const held = await intakeBeforeLookup(
+          input,
+          requested,
+          request,
+          sources,
+          runContext,
+        );
+        if (held) return held;
+        named = await namedInContent(
+          input,
+          sources,
+          runContext,
+          request.kind as ContentKind | undefined,
+        );
+        if (named) rememberNamed(conversation, input, named);
+        else if (!request.kind) {
+          found =
+            routeSymptom(input) ?? routeSymptoms(input)[0]?.route ?? found;
+        }
+      }
+    } else if (
+      !daptyRoute &&
+      wantsItem(found) &&
+      reportsProblem(input) &&
+      namesAptySubject(input)
+    ) {
+      const held =
+        sources.intakeOf && (await askFirstOn(sources))
+          ? await askFirstIntake(input, found, wordKind, sources, runContext)
+          : undefined;
+      if (held) return held;
+      named = await namedInContent(input, sources, runContext, wordKind);
+      if (named) rememberNamed(conversation, input, named);
+    }
+    let grounded: ContentKind | undefined;
     if (named) {
-      return createDiagnosisResponder(named.sources)(input, {
-        runContext,
-        runCheck: { packId: "content-not-visible", kind: "workflow" },
-      });
+      const [first] = named;
+      const namedKinds = kindsOf(named);
+      if (namedKinds.length > 1 && !request?.kind) {
+        return kindQuestionAnswer(
+          input,
+          namedKinds,
+          routeForNamed(input, namedKinds[0] as ContentKind, first?.name ?? ""),
+          sources,
+          runContext,
+        );
+      }
+      if (first) {
+        grounded = first.kind;
+        found = routeForNamed(input, first.kind, first.name);
+      }
     }
     if (!found) return modelRoute(input, sources, runContext);
-    const kinds = kindChoicesIn(input);
+    const kinds = grounded && !request?.kind ? [] : kindChoicesIn(input);
     if (kinds.length > 0 && !request?.kind && "kind" in found) {
       return kindQuestionAnswer(input, kinds, found, sources, runContext);
     }
-    const chosen = kinds.find((kind) => kind === request?.kind);
+    // A kind the request carries is chosen as the words offer it, so a
+    // feature a version names differently ("onboarding" on 5.x) still gets
+    // its version note; the content's kind decides only a first question.
+    const chosen =
+      kinds.find((kind) => kind === request?.kind) ??
+      (request?.kind ? undefined : grounded);
     let route: CheckRoute =
       found.packId === "dapty-conversation"
         ? found
-        : withWorkflowSymptom(found, input, chosen);
-    const symptoms = intakeSymptoms(input, route, chosen);
+        : withRulesAsked(withWorkflowSymptom(found, input, chosen), input);
+    const symptoms = intakeSymptoms(input, route, chosen, grounded);
     let intake: Intake | undefined;
     let versionNotes: VersionNote[] = [];
     const intakeOf = sources.intakeOf;

@@ -107,6 +107,8 @@ export type AptyFileResult =
       json: unknown;
       /** The screen tokens the redaction blanked, for the checks on the device only (owner Q2). */
       localOnly?: LocalOnlyValue[];
+      /** Values withheld (each replaced by its length) so a file too large to redact whole could be read. */
+      withheld?: { values: number; characters: number };
       fetchedAt: number;
       /** "Published now": what the host serves at `fetchedAt`, not proof of what the Client loaded. */
       fromCache: boolean;

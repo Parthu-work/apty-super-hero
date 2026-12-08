@@ -497,13 +497,14 @@ export function createReplaySource({
         mimeType: "application/json",
       },
       [],
-      { localOnly: true },
+      { localOnly: true, withholdLongValues: true },
     );
     if (!("body" in read) || !read.body) {
       return fail(
         file,
         "too_large",
-        "The body is too large to redact safely.",
+        ("refusal" in read && read.refusal) ||
+          "The body is too large to redact safely.",
         {
           path,
           httpStatus: response.status,
@@ -544,6 +545,7 @@ export function createReplaySource({
       text: read.body.text,
       json,
       ...(read.localOnly ? { localOnly: read.localOnly } : {}),
+      ...(read.withheld ? { withheld: read.withheld } : {}),
       fetchedAt: now(),
       fromCache: false,
     };

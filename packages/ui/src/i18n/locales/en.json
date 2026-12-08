@@ -1387,6 +1387,11 @@
     "detail": "(development only). Personal data, page titles and paths reach your AI provider unmasked, and so can password or token values. Values that look like tokens, keys or emails, and credential header lines, are still masked.",
     "change": "Change"
   },
+  "noAiKey": {
+    "title": "No AI key is set",
+    "description": "No check or lookup answers this question from Apty's published content, and without an AI key it was not sent to a model. Set an AI key in Settings, or ask Dapty in the Apty widget on the page.",
+    "setKey": "Set an AI key"
+  },
   "setupNeeded": {
     "title": "Connect an AI provider",
     "description": "Add your own API key and choose a model in Settings, then send your message again.",
@@ -1740,7 +1745,8 @@
       "verifying": "Verifying diagnosis",
       "resolved": "Resolved",
       "failed": "Investigation failed",
-      "stopped": "Stopped"
+      "stopped": "Stopped",
+      "endedWithAnswer": "Ended with the answer"
     },
     "componentHealth": {
       "healthy": "Healthy",
@@ -1920,6 +1926,7 @@
       "pending": "{{file}} was still loading",
       "denied": "{{file}} matches the body deny list entry “{{detail}}”",
       "bodyUnavailable": "The Apty Client has no body for {{file}}",
+      "notRead": "{{file}} was not read: {{detail}}",
       "unparsable": "{{file}} is not valid JSON",
       "version4x": "This tenant uses 4.x content files: this check has no 4.x version. On the page, the case's 4.x rows check this item",
       "envLoaded": "The Apty Client loaded {{env}} (order {{order}})",
@@ -2524,6 +2531,7 @@
       "waitForLoad": "Wait for the page to finish loading, then ask again.",
       "denyList": "Remove the entry from Settings, Data handling, to let this file be checked.",
       "bodyLimit": "The Apty Client did not keep this file. Reload and ask again, or paste the file.",
+      "fileNotRead": "The file was not read (the reason is above), so this answer says nothing about what it holds. Send support the file's name and the reason.",
       "openResponse": "Open the response and see what the server returned.",
       "caseOnPage4x": "Not checked here: this check has no 4.x version for this item. Ask about it in the chat with its page open: the case's 4.x rows check it.",
       "evidence4x": "Not checked: what the Assist server has. With the publishing flag off, the 4.x player loads flow.json at start, but reloads its flows from the Assist server after a language change and asks that server for a flow's steps; the Agent never calls it. Get the 4.x evidence below for support.",
@@ -2605,6 +2613,21 @@
     "clientVersionRefused": "Not allowed: tell me the Apty Client's version shown on chrome://extensions.",
     "checks": "Checks",
     "matches": "Matching items",
+    "itemRules": {
+      "title": "The item's rules",
+      "none": "The item has no visibility, segment or entry-point rule.",
+      "role": {
+        "visibility": "Visibility rule",
+        "segment": "Segment",
+        "entryPoint": "Entry-point rule"
+      },
+      "result": {
+        "true": "true on this page",
+        "false": "false on this page",
+        "unknown": "not decided"
+      },
+      "why": "Why: {{why}}"
+    },
     "card": "KB card",
     "provenance": "From 5.x code at 4c406d5, not runtime-verified. Confidence: likely.",
     "titleElement": "Why Apty may not find the element of “{{name}}”",
@@ -2850,15 +2873,16 @@
       "environmentNone": "The content files' path names no environment.",
       "environmentNotListed": "The environment in the content files' path is not in app-urls.json.",
       "environmentGiven": "The checks use the environment you gave, {{env}}; app-urls.json is not read.",
-      "itemNotFound": "No workflow named \"{{item}}\" is in {{file}}.",
+      "itemNotFound": "No {{noun}} named \"{{item}}\" is in {{file}}.",
       "segmentNotFound": "No segment named \"{{segment}}\" is in {{file}}.",
-      "itemAmbiguous": "{{count}} workflows match \"{{item}}\".",
+      "itemAmbiguous": "{{count}} {{nouns}} match \"{{item}}\".",
       "segmentAmbiguous": "{{count}} segments match \"{{segment}}\".",
       "fileUnread": "{{file}} could not be read ({{status}}).",
       "itemHidden": "\"{{item}}\" is hidden from the widget.",
       "itemNotHidden": "\"{{item}}\" is not hidden from the widget.",
-      "segmentMembers": "Workflows the \"{{segment}}\" segment lists: {{count}}.",
-      "segmentEmpty": "The \"{{segment}}\" segment lists no workflow.",
+      "segmentMembers": "{{Nouns}} the \"{{segment}}\" segment lists: {{count}}.",
+      "segmentEmpty": "The \"{{segment}}\" segment lists no {{noun}}.",
+      "segmentsDoNotList": "Apty {{version}}'s segments do not list {{nouns}}.",
       "itemSegments": "Segments that list \"{{item}}\": {{count}}.",
       "itemSegmentsNone": "No segment lists \"{{item}}\".",
       "versionUnknown": "Which Apty version does this tenant run?",
@@ -2867,6 +2891,7 @@
     },
     "column": {
       "workflow": "Workflow",
+      "item": "Item",
       "segment": "Segment",
       "listed": "Listed in the segment",
       "segmentOn": "Segment on",
@@ -2889,6 +2914,7 @@
     },
     "ask": {
       "workflow": "Which workflow do you mean?",
+      "item": "Which item do you mean?",
       "segment": "Which segment do you mean?",
       "version": "Which Apty version does this tenant run?"
     },
@@ -3031,6 +3057,8 @@
     "run": "Run checks",
     "runOtherTenant": "Use this tenant and run checks",
     "kindQuestion": "Which kind of item is it?",
+    "itemKind": "Item: {{kind}}",
+    "itemKindUndecided": "Apty item (kind decided after Run checks)",
     "kind": {
       "workflow": "Workflow",
       "tooltip": "Tooltip",

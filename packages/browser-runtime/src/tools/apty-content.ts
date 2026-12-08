@@ -308,6 +308,14 @@ export async function fetchAptyFileFor(
       json: summarized?.summary,
       bodyPreview:
         summarized?.preview ?? result.text.slice(0, MAX_INLINE_BODY_CHARS),
+      ...(result.withheld
+        ? {
+            withheld: {
+              ...result.withheld,
+              note: 'The file is too large to redact whole: over-long values and each item\'s rich text ("…HTML") read "[withheld: N characters]". Their text was not read; do not say what it holds.',
+            },
+          }
+        : {}),
     },
   };
 }

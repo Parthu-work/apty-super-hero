@@ -418,6 +418,28 @@ describe("content-not-visible: when the data is not there", () => {
     });
   }
 
+  it("says a file the Agent did not read was not read, and why, not that its request failed (live case 2)", () => {
+    const evidence = evidenceFrom(capture());
+    const detail =
+      "The file (2,400,000 characters) was not read because one value is too long to redact.";
+    evidence.files["tooltip.json"] = {
+      name: "tooltip.json",
+      status: "not_read",
+      httpStatus: 200,
+      detail,
+    };
+    const { verdict, gates } = diagnoseContentNotVisible(
+      evidence,
+      "tooltip",
+      "x",
+    );
+    expect(verdict.status).toBe("no_data");
+    expect(verdict.headline).toBe(`tooltip.json was not read. ${detail}`);
+    expect(verdict.headline).not.toMatch(/request .* failed/);
+    expect(verdict.nextCheck).toBe("fileNotRead");
+    expect(gates[0]?.reason).toBe("notRead");
+  });
+
   it("names the deny-list entry and the HTTP status in the text", () => {
     const evidence = evidenceFrom(capture());
     evidence.files["workflow.json"] = {

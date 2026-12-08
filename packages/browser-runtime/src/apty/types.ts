@@ -194,6 +194,11 @@ export interface AptyObservedResource {
    * the host's body was not JSON, so the call failed for the player too.
    */
   notJson?: boolean;
+  /**
+   * Set by the case replay alone: the host answered, but the Agent did not
+   * use the body (over a size limit, or not safe to redact); `errorText` says why.
+   */
+  notRead?: boolean;
   timestamp: number;
   /** True when the Client keeps this exact call's body; absent when the Client does not say. */
   hasBody?: boolean;

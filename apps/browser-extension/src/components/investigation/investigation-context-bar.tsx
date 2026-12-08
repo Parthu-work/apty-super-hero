@@ -20,7 +20,11 @@ import { CaseChip } from "../cases/case-chip";
 import { useSiteLabels } from "../cases/use-site-label";
 import { SetupBadge } from "../connections/setup-badge";
 import { useReadiness } from "../connections/use-readiness";
-import { describeInvestigationStatus, isTerminalStatus } from "./status-meta";
+import {
+  describeInvestigationStatus,
+  isStalledStart,
+  isTerminalStatus,
+} from "./status-meta";
 import { toneBadgeClass, toneDotClass, toneTextClass } from "./tone-classes";
 import { useInvestigationData } from "./use-investigation-data";
 
@@ -73,7 +77,10 @@ export function InvestigationContextBar() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [, forceRerender] = useState(0);
 
-  const isLive = investigation && !isTerminalStatus(investigation.status);
+  const isLive =
+    investigation &&
+    !isTerminalStatus(investigation.status) &&
+    !isStalledStart(investigation.status, isActive);
 
   const handleStop = async () => {
     setConfirmOpen(false);

@@ -23,6 +23,11 @@ extend-exclude = [
 extend-ignore-re = ["`[0-9a-f]{7,40}`"]
 
 [default.extend-words]
+# The diagnosis router reads a kind word with one slip (router.ts
+# TYPO_TARGETS); its tests and the live-case wording type these on purpose.
+worklfow = "worklfow"
+workfow = "workfow"
+annoucement = "annoucement"
 # Apty 4.x message name, spelled this way in apty-assist player3.0/window.var.js:78
 # and quoted verbatim in docs/development/se-flow-coverage.md.
 varaible = "varaible"

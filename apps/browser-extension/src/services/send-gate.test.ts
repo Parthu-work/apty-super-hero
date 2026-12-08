@@ -52,4 +52,25 @@ describe("checkAuth", () => {
     expect(checkAuth({}, "the tooltip opens twice").needsAuth).toBe(true);
     expect(checkAuth(CONFIGURED, "anything").needsAuth).toBe(false);
   });
+
+  it.each([
+    "which segments list Ledger Claim Review",
+    "is Ledger Claim Review in the sales segment",
+    'show me "Ledger Claim Review"',
+    "entry point rule for Ledger Claim Review",
+    "what is the entry point rule for Ledger Claim Review",
+    "what are the display rules of Ledger Claim Review",
+  ])("without a provider, sends a lookup or a named-item question the content answers (PR 139 item 4): %s", (message) => {
+    expect(checkAuth({}, message).needsAuth).toBe(false);
+  });
+
+  it.each([
+    "summarise this page",
+    "why is the page slow today",
+    "what is an entry point rule?",
+    "how do display rules work",
+    "write me a release note",
+  ])("without a provider, still asks for a key for a question only a model answers: %s", (message) => {
+    expect(checkAuth({}, message).needsAuth).toBe(true);
+  });
 });

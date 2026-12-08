@@ -28,8 +28,10 @@ let storedSettings: Record<string, unknown> | undefined;
 // test) apty/index.js provider exports have something to resolve to.
 import { getEvidence } from "../apty/evidence-store";
 import {
+  getAptyClientDiagnosticsTool,
   getAptyPageLogsTool,
   getAptyStudioServiceWorkerDiagnosticsTool,
+  getAptyWidgetDiagnosticsTool,
 } from "./apty";
 
 function tab(id: number, url = `https://example.com/tab-${id}`) {
@@ -466,5 +468,25 @@ describe("getAptyStudioServiceWorkerDiagnosticsTool", () => {
       peerFailure: "no_receiver",
     });
     expect(status.error).toMatch(/nothing listening in the Apty Studio/);
+  });
+});
+
+describe("the Widget and Client diagnostics with no bridge on the page", () => {
+  it.each([
+    ["widget", () => getAptyWidgetDiagnosticsTool],
+    ["client", () => getAptyClientDiagnosticsTool],
+  ])("the %s's not_configured points to the published content", async (_name, toolOf) => {
+    mockTabsGet.mockResolvedValue(tab(27));
+    mockExecuteScript.mockResolvedValue([{ frameId: 0, result: undefined }]);
+    const tool = toolOf();
+    const runContext = {
+      context: { conversationId: "conv-nb", tabId: 27 },
+    } as unknown as Parameters<typeof tool.invoke>[0];
+    const answer = (await tool.invoke(runContext, "{}")) as {
+      status: { status: string };
+      instead?: string;
+    };
+    expect(answer.status.status).toBe("not_configured");
+    expect(answer.instead).toMatch(/list_apty_files.*fetch_apty_file/);
   });
 });

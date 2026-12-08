@@ -232,12 +232,23 @@ export function pinnedPlayerRelease(
   return entry?.playerRelease ?? entry?.pinned?.playerRelease?.release;
 }
 
+const forgotten = new Set<(conversationId: string | undefined) => void>();
+
+/** Called with the conversation each time its case is closed or cleared (`forgetCase`). */
+export function onCaseForgotten(
+  listener: (conversationId: string | undefined) => void,
+): () => void {
+  forgotten.add(listener);
+  return () => forgotten.delete(listener);
+}
+
 export function forgetCase(conversationId: string | undefined): void {
   const key = conversationId ?? UNSCOPED;
   const entry = cases.get(key);
   entry?.closed.abort();
   entry?.source.clear();
   cases.delete(key);
+  for (const listener of forgotten) listener(conversationId);
 }
 
 /** The case's signal, for work beside the replay (Ask Dapty): aborted when the case is forgotten. */
@@ -297,6 +308,9 @@ export function asCall(
       failed: true,
       status: 0,
       ...(result.failure === "unparsable" ? { notJson: true } : {}),
+      ...(result.failure === "too_large" || result.failure === "case_too_large"
+        ? { notRead: true }
+        : {}),
       // The SE reads this: a network failure's detail is the browser's own
       // message ("Failed to fetch"), which needs the lead; every other
       // detail is already a sentence, and the failure code is not for them.

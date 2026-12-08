@@ -212,6 +212,8 @@ export interface RunCheckRequest {
   context?: IntakeIds;
   /** SE flow WP10: Re-check, which re-reads the files with conditional requests and re-probes the page. */
   fresh?: boolean;
+  /** Ask-first: the item is looked up in the published content on this pass, after its intake. */
+  findItem?: boolean;
 }
 
 export type LocalResponder = (

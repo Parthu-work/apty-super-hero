@@ -92,6 +92,32 @@ export function describeInvestigationStatus(
   return { ...meta, label: t(meta.label) };
 }
 
+/**
+ * The model started an investigation and its turn ended before a first step
+ * (PR 139 item 5): nothing will move it on until another turn, so it is not
+ * "Starting". A status past the start can carry on in a later turn and stays.
+ */
+export function isStalledStart(
+  status: DisplayStatus,
+  chatActive: boolean,
+): boolean {
+  return status === "starting" && !chatActive;
+}
+
+export function describeShownStatus(
+  status: DisplayStatus,
+  chatActive: boolean,
+  t: Translate,
+): StatusMeta {
+  return isStalledStart(status, chatActive)
+    ? {
+        label: t("statusMeta.investigation.endedWithAnswer"),
+        inProgress: false,
+        tone: "neutral",
+      }
+    : describeInvestigationStatus(status, t);
+}
+
 export function isTerminalStatus(status: InvestigationStatus): boolean {
   return status === "resolved" || status === "failed" || status === "stopped";
 }

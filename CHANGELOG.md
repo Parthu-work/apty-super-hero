@@ -4,7 +4,21 @@ Meaningful changes to this repo, newest first. Not every commit is listed
 individually where several form one logical change — see `git log` for the
 full commit-level history.
 
-## Unreleased
+## 0.2.0 — 2026-12-08
+
+- **Pilot-readiness fixes (2026-12-08)**:
+  - "What is / what are the rules for <name>" runs that item's check on 4.x and 5.x for every kind, and asks which kind when two kinds publish the name. The answer lists each published rule (visibility, segment, entry point), each condition's type, operator and redacted value, and its result on the page: true, false, or not decided with the reason. A how-to with no published name still goes to the model.
+  - With ask-first on, a named item reads no content file before Run checks; the intake card shows the kind from the words, or "Apty item (kind decided after Run checks)". A bare "why" with no Apty subject runs no name lookup.
+  - With no AI key, lookups and named-item problem or rule questions are answered from the content; a let-through message nothing answers shows one "No AI key is set" notice, with no model call.
+  - An investigation started with no step taken shows "Ended with the answer" once the turn ends, not "Starting investigation · 0 of N steps"; a status past the start keeps its label.
+  - A conversation's remembered named items are forgotten when its case is closed or cleared; a withheld large-content value is counted once across both redaction passes; Preflight withholds the configured AI key from a provider error it shows and exports.
+
+- **Live-case fix (2026-12-07): every kind of item, on 4.x and 5.x, as workflows were**:
+  - The item a question names is looked up in the published content of every kind (workflows, tooltips, launchers, announcements, validations, checklists, knowledge content) before the wording picks the check, so "why <name> is not visible in the widget" checks that workflow and "<name> tooltip is not appearing" that tooltip; a name in two kinds asks which. Typos in kind words and "can't see" are understood.
+  - Segment lookups ("which segments list…", "what is in segment…") answer for every kind; 4.x checklists, which no segment lists, say so.
+  - A question the checks do not answer gives the model the tools that read Apty's published files.
+  - A content file too large to redact whole (one tooltip.json with every item's rich text) is read with over-long values and each item's rich text withheld; a file that still cannot be read names its size and why.
+  - A file the Agent did not read says "<file> was not read." and why, not "The request for <file> failed".
 
 - **Owner CodeQL review of PR #138 (2026-12-07): security fixes**:
   - A smart-canvas template's markup (SCR-16/4x) is read in linear time: hostile markup could make the old tag regexes backtrack for minutes. The findings are the same.

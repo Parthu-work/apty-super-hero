@@ -76,6 +76,8 @@ export type FileStatus =
   | "body_denied"
   | "body_unavailable"
   | "too_large_to_redact"
+  /** The content host answered, but the Agent did not use the body; `detail` says why. */
+  | "not_read"
   | "unparsable";
 
 export interface LoadedFile {
@@ -404,6 +406,7 @@ export type GateReason =
   | "pending"
   | "denied"
   | "bodyUnavailable"
+  | "notRead"
   | "unparsable"
   | "version4x"
   | "envLoaded"
@@ -613,6 +616,7 @@ export type NextCheck =
   | "waitForLoad"
   | "denyList"
   | "bodyLimit"
+  | "fileNotRead"
   | "openResponse"
   | "caseOnPage4x"
   | "evidence4x"
@@ -770,6 +774,27 @@ export interface DaptySummary {
   storedChatUnread?: "apty-id" | "no-user-value";
 }
 
+/** One condition of an item's rule, as published, and its result on this page. */
+export interface ItemRuleCondition {
+  /** `source.key` ("localStorage.role"), or "custom script" with no code. */
+  type: string;
+  operator: string;
+  /** The compared value, masked by the redaction mode; empty for a predicate. */
+  value: string;
+  result: boolean | "unknown";
+  /** Why it is not decided. */
+  why?: string;
+}
+
+/** A rule that decides an item's showing (a rule question, item 2 of PR 139). */
+export interface ItemRule {
+  role: "visibility" | "segment" | "entryPoint";
+  name: string;
+  result: boolean | "unknown";
+  why?: string;
+  conditions: ItemRuleCondition[];
+}
+
 export interface DiagnosisResult {
   packId: PackId;
   /** K27, F4: the site the check ran on, as `siteKeyOf(host)`; never the host itself. */
@@ -824,4 +849,6 @@ export interface DiagnosisResult {
   caseRun?: CaseRunResult;
   /** Owner U-1: every row the checks streamed, settled and masked, kept above the result. */
   checklist?: ChecklistRow[];
+  /** A question about the item's rules: each rule as published and its result on this page. */
+  itemRules?: ItemRule[];
 }

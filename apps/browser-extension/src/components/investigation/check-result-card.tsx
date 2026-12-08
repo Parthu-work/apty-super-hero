@@ -30,6 +30,7 @@ import { recordDaptyChat } from "@apty/browser-runtime/apty/dapty-page-capture";
 import type {
   DaptyRow,
   DaptySummary,
+  ItemRule,
 } from "@apty/browser-runtime/apty/diagnosis/types";
 import {
   kbVersionForHost,
@@ -1108,6 +1109,62 @@ function unnamedSymptomTitle(symptoms: readonly string[] | undefined) {
  * check ran, so the card holds no verdict, only what the version lacks and
  * the closest feature, which is NOT VERIFIED as the same.
  */
+const RESULT_KEY = (result: ItemRule["result"]) =>
+  result === true ? "true" : result === false ? "false" : "unknown";
+
+/** A rule question's answer: each rule as published, each condition, and its result on this page. */
+function ItemRulesSection({ itemRules }: { itemRules: readonly ItemRule[] }) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-1.5" data-testid="item-rules">
+      <h4 className="text-xs font-medium text-muted-foreground">
+        {t("checkPack.itemRules.title")}
+      </h4>
+      {itemRules.length === 0 ? (
+        <p className="text-sm text-foreground">
+          {t("checkPack.itemRules.none")}
+        </p>
+      ) : (
+        <ul className="space-y-2">
+          {itemRules.map((rule, index) => (
+            <li
+              key={`${rule.role}-${rule.name}-${index}`}
+              className="space-y-1 text-sm text-foreground"
+            >
+              <p>
+                <span className="font-medium">
+                  {`${t(`checkPack.itemRules.role.${rule.role}`)} ${JSON.stringify(rule.name)}: `}
+                </span>
+                {t(`checkPack.itemRules.result.${RESULT_KEY(rule.result)}`)}
+              </p>
+              {rule.why && (
+                <p className="text-xs text-muted-foreground">
+                  {t("checkPack.itemRules.why", { why: rule.why })}
+                </p>
+              )}
+              {rule.conditions.length > 0 && (
+                <ul className="list-disc space-y-0.5 pl-5 text-xs">
+                  {rule.conditions.map((condition, at) => (
+                    <li key={`${condition.type}-${at}`}>
+                      <code>
+                        {[condition.type, condition.operator, condition.value]
+                          .filter(Boolean)
+                          .join(" ")}
+                      </code>
+                      {`: ${t(`checkPack.itemRules.result.${RESULT_KEY(condition.result)}`)}`}
+                      {condition.why ? ` (${condition.why})` : ""}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function NotInVersionCard({
   note,
   query,
@@ -1257,6 +1314,7 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
       <p className="text-sm text-foreground" data-testid="verdict-result">
         {summary}
       </p>
+      {result.itemRules && <ItemRulesSection itemRules={result.itemRules} />}
 
       <div className="space-y-2" data-testid="verdict-what-to-do">
         <h4 className="text-xs font-medium text-muted-foreground">

@@ -578,6 +578,51 @@ describe("CheckResultCard", () => {
     });
   });
 
+  it("shows each of the item's rules as published, with its result on this page (PR 139 item 2)", () => {
+    render(
+      <CheckResultCard
+        tool={tool({
+          ...check("Take a tour"),
+          itemRules: [
+            {
+              role: "visibility",
+              name: "Finance users",
+              result: true,
+              conditions: [
+                {
+                  type: "localStorage.team",
+                  operator: "eq",
+                  value: '"finance"',
+                  result: true,
+                },
+              ],
+            },
+            {
+              role: "segment",
+              name: "Sales",
+              result: "unknown",
+              why: "a 4.x segment's keys come from the tenant's segment script, which the Agent does not run",
+              conditions: [],
+            },
+          ],
+        })}
+      />,
+    );
+    const rules = screen.getByTestId("item-rules");
+    expect(
+      within(rules).getByText('Visibility rule "Finance users":'),
+    ).toBeInTheDocument();
+    expect(
+      within(rules).getByText('localStorage.team eq "finance"'),
+    ).toBeInTheDocument();
+    expect(within(rules).getAllByText(/true on this page/)).toHaveLength(2);
+    expect(within(rules).getByText(/Segment "Sales":/)).toBeInTheDocument();
+    expect(within(rules).getByText("not decided")).toBeInTheDocument();
+    expect(
+      within(rules).getByText(/Why: a 4.x segment's keys come from/),
+    ).toBeInTheDocument();
+  });
+
   it("lists every blocked item when no item was named", () => {
     render(<CheckResultCard tool={tool(check())} />);
 
@@ -1069,6 +1114,21 @@ describe("CheckResultCard", () => {
 
     expect(screen.queryByText("Cause found")).toBeNull();
     expect(screen.queryByRole("region")).toBeNull();
+  });
+
+  it("shows the no-key card for a turn nothing answered with no AI key (PR 139 item 4)", () => {
+    render(
+      <AptyToolDisplay
+        tool={{ ...tool({ noAiKey: true }), toolName: "no_ai_key" }}
+      />,
+    );
+    expect(screen.getByText("No AI key is set")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Set an AI key" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/ask Dapty in the Apty widget/),
+    ).toBeInTheDocument();
   });
 
   it("is what the tool display shows for a completed run_diagnosis call", () => {

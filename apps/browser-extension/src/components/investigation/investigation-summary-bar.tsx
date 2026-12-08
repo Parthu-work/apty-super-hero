@@ -26,7 +26,7 @@ import { ComponentHealthPanel } from "./component-health-panel";
 import { ConfidenceBadge, DiagnosisCard } from "./diagnosis-card";
 import { EvidenceTimeline } from "./evidence-timeline";
 import { PlanChecklist, planCounts } from "./plan-checklist";
-import { describeInvestigationStatus } from "./status-meta";
+import { describeShownStatus } from "./status-meta";
 import { toneDotClass } from "./tone-classes";
 import { useInvestigationData } from "./use-investigation-data";
 
@@ -68,7 +68,11 @@ export function InvestigationSummaryBar() {
     return null;
   }
 
-  const meta = describeInvestigationStatus(investigation?.status ?? "idle", t);
+  const meta = describeShownStatus(
+    investigation?.status ?? "idle",
+    isActive,
+    t,
+  );
   const plan = investigation?.plan;
   const counts = plan ? planCounts(plan) : undefined;
   const warningCount = componentHealth.filter(

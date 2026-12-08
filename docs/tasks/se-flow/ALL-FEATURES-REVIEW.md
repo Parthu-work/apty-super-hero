@@ -93,6 +93,38 @@ Branch `phase1-4x`, from `0692d69` (Phase 1 accepted by the owner on
 | P4 step 8: the owner's page | the commit after the demotion E2E | `docs/development/se-flow-rule-registry.md`: export, thresholds, command, `--out`, commit, what a demoted rule looks like |
 | P4 step 9: the final review | the commit after step 8 | §9 lists all 331 conditions of phases 1, 2 and 3 with their rule IDs or "?" reason; the final full E2E (471/471), its budgets, `npm run preflight` (7000 tests) and the final hand-test script |
 
+### The live-case fix (2026-12-07, owner: "fix all these issues")
+
+| Item | Commit | What |
+|---|---|---|
+| A: the item named in the published content | `cb4fe7eb` | The subject is looked up by name in every kind's file (5.x `KINDS`; 4.x flow, tooltip, launcher, announcement, validation, onboarding, knowledge-content) before the words decide it; a name in several kinds asks which; kind-word typos ("launhcer") and "can't see" read as their words (`named-item.ts`, `router.ts`, `responder.ts`) |
+| A2: segment lookups for every kind | `1233d8a5` | "Which segments list <item>", "what is in segment <S>" and the item-ID lookups answer for tooltips, launchers, validations, announcements and knowledge content on both versions; a kind its segments do not list (4.x onboarding) says so (`lookup.ts`) |
+| B: content tools for the model | `bd81380f` | An Apty question routed to the model gets `resolve_apty_context`, `list_apty_files` and `fetch_apty_file` (and the diagnosis tools) on the symptom and investigation routes; a missing Client bridge points to the content tools (`tool-relevance.ts`, `apty.ts`) |
+| C: content files too large to redact | `72ac5f27` | A content read withholds values over 50 000 characters and, if still over 2 000 000, each item's `…HTML` rich text as `[withheld: N characters]`, then redacts the rest; a refusal names the size and the reason (`redaction-mode.ts`, `content-source.ts`, loader); `inspect_extension_network` unchanged |
+| D: a file not read says so | `e04d5360` | A replayed file over the one-file or case limit, or not safe to redact, is `not_read`: "<file> was not read." and why, next step `fileNotRead` (was "The request for <file> failed", "Fix the failing request first") |
+| A, found by the E2E: Re-check and the version note | `2b658fef` | Each pass asks for each file once with its own freshness (`readingOncePerPass`; 4.x Re-check asked twice for the item's file); the check's reads are no longer cache-only after the lookup (5.x Re-check missed a new publish); a kind the request carries is chosen from the words, so "onboarding" on 5.x keeps "In Apty 5.x this is called checklists." |
+| A, found by the E2E: IDs given | `4284c18c` | The first pass remembers what it found by name for the question (in memory, per conversation); a kind chosen, Run checks and Re-check reuse it and read no file before their intake pins the IDs the message gives (was: app-urls.json read with all three IDs given) |
+
+### Pilot readiness (PR 139 last round, 2026-12-08)
+
+| Item | Commit | What |
+|---|---|---|
+| 1: audit:any | `eb455a4` | The no-bridge test's run context is typed from the tool's own `invoke` (was `runContext as any`); `any-baseline.json` unchanged |
+| 2, 3, 8: rule questions, ask-first, the subject | `540caa9` | "What is / what are … rule(s)" about a published name runs that item's check for every kind on 4.x and 5.x (two kinds ask which); the answer lists the published rules and each condition's type, operator, redacted value and result (`item-rules.ts`, `router.ts` `asksAboutRules`, `responder.ts`). With ask-first on, the first pass reads no content file and the intake card shows the kind or "Apty item (kind decided after Run checks)"; the lookup runs after Run checks. The lookup needs an Apty subject (`namesAptySubject`): a bare "why" reads nothing. The routing matrix is a permanent test, 168/168 |
+| 4: no AI key | `6bc97a5` (knip: `answeredWithoutModel` made module-local in the next commit) | The send gate lets through `routeLookup(text) !== undefined` and an Apty subject with `reportsProblem` or a rule question (`send-gate.ts` `answeredWithoutModel`); a let-through message nothing answers shows "No AI key is set" with no model call (`withNoKeyAnswer`, `no-ai-key-card.tsx`) |
+| 5: the progress line after the turn | `7a0a039`, `5083e94` | An investigation started with no step taken reads "Ended with the answer" once the chat is idle, not "Starting investigation · 0 of 9 steps", in the summary bar and the context line (`status-meta.ts` `isStalledStart`, `describeShownStatus`). `7a0a039` did this for every in-progress status; the release dry run's accessibility E2E caught "Analyzing · 1 of 8 steps" turning final, and `5083e94` limits it to a start with no step (a status past it can carry on in a later turn) |
+| 6a: named items on case close | `7c78956` | A conversation's remembered named items are deleted when its case is closed or cleared (`case-replay.ts` `onCaseForgotten`; memory only) |
+| 6b: the double count | `1445054` | A value withheld in pass 1 is counted once if pass 2 runs (`redaction-mode.ts`: pass 2 runs on the tree; withheld values are tagged) |
+| 6c: the AI key in exports | `56fe365` | Preflight's AI-provider detail, shown and exported, replaces the configured key in a provider error with "[key withheld]" (`preflight.ts` `withoutKey`); every other export has no path to the key (§7) |
+| E2E for 2, 3a, 4 | `065bed4` | `named-rules.e2e` (4.x rule question; no key: lookup, rule question, free question not sent), `intake.e2e` (5.x rule question; ask-first with a name and no kind) |
+| 7: CHANGELOG | `7a89299` | "## Unreleased" is "## 0.2.0 — 2026-12-08", every entry kept, this round added |
+
+Runs on this round:
+
+- `npm run release:dry-run` on a clean tree at `f111745`: version check, format/lint/typecheck/test/coverage (agent-core 949, browser-runtime 3829, dom-snapshot 468, ui 511, browser-extension 802, apty-debug-contract 151 tests, all pass), build, audits (576 explicit any and 11 hard-coded strings, none above the baselines), dependency audit, pinned extension ID, package, checksums ✓; real-browser tests ✗: 391 tests, 385 pass, 2 fail (`a11y-investigation` dark and light: the item 5 regression above), 4 cancelled by the script's 180 s per-file limit (`se-flow-4x`, `se-flow-5x`, `se-flow-phase3-4x`, `se-flow-phase3-5x`).
+- Full E2E on `5083e94`, every file whole with `--test-timeout=1200000`: **500 tests, 500 pass, 0 fail, 0 cancelled** (67.5 min).
+- `audit:apty-coverage` (apty-dap `17b89ffd`, apty-assist `149cfc0`): ✓ 336 conditions, every hashed range matches the checkouts.
+
 ## 2. Test output
 
 - Full E2E on `1131796` (Q6, perf, layout; `npm run test:e2e`, 180 s per
@@ -3132,6 +3164,28 @@ On every case that runs checks, check, without being told:
 | 28 | 320 px and keyboard | 5.x | Panel 320 px wide; an 80-character item name | Case 7 by keyboard alone | Every control named and reachable; nothing past the card's edge; nothing scrolls sideways |
 | 29 | 4.x: Copy for support | 4.x | Case 2, on a tenant whose key is visible in DevTools (`tenantKey` in the player's inject script) | ⋯ → Copy answer, then paste into a text editor | No tenant key anywhere in the pasted text (search for it); the Context row reads "Apty 4.x"; no application or user ID either (IDs under 3 characters, such as a 4.x environment "1", stay unless scoped: `env-[id]`) |
 
+### The live-case fix (A–D)
+
+Each new test was run against the source before its fix (`git show HEAD:<path>` into the tree, then restored):
+
+- A: `named-item.test.ts` (26, new file), `responder.test.ts` "the item named in the published content…" (14 of 16 fail on the old source), `router.test.ts` "wording the live cases used" (7 of 8 fail).
+- A2: `lookup.test.ts` "lookups for every kind of item, 4.x and 5.x" (12 of 12 fail).
+- B: `tool-relevance.test.ts` "an Apty question gets the tools…" (7) and `apty.test.ts` "Widget and Client diagnostics with no bridge" (2): 8 fail on the old source.
+- C: `content-source.test.ts` fetchFile: the 2 MB rich-text tooltip.json (with a secret in another field, still redacted), one 150 000-character value, the crossing body: 3 of 3 fail.
+- D: `loader.test.ts` (2), `content-not-visible.test.ts` (1), `case-4x.test.ts` (1): 4 of 4 fail.
+- The E2E-found fixes (`responder.test.ts`): "Re-check keeps the name and reads each file fresh once" fails on the old responder on 4.x (the 5.x staleness needs the real replay cache: the E2E VD5 Re-check flip is its proof); "a request's kind is chosen from the words…" (5.x) and "Run checks reads no file before its intake…" (4.x, 5.x) fail on the old responder.
+
+### Pilot readiness (PR 139 last round)
+
+Each new unit test was run on the source before its fix; each new E2E on a build of `eb455a4` (worktree, `npm run build`):
+
+- 2 and 8 (`responder.test.ts`): the routing matrix held 140 of 168 rows (28 failed); with the item-2 `it.each` (5 kinds × 2 versions × 4 phrasings = 40), the two-kinds case and the decided 5.x case, 71 tests failed. The 5 how-to negatives passed before and after (guards).
+- 3 (`responder.test.ts`): 8 failed (ask-first order, 4.x and 5.x, both messages; the no-subject case). "Ask-first off" passed before (guard).
+- 4 (`send-gate.test.ts`, `combine-responders.test.ts`, `check-result-card.test.tsx`): 9 failed; the 5 negatives passed before (guards).
+- 5 (`investigation-turn-end.test.tsx`): failed before. `5083e94`: `investigation-summary-bar.test.tsx` "sums up…" (chat idle, "Analyzing", its original setup restored) fails on `7a0a039` (1 failed / 5 passed) and passes after; the E2E `a11y-investigation` dark and light failed on `f111745` ("Ended with the answer · 1 of 8 steps") and pass on `5083e94`.
+- 6a (`responder.test.ts`): failed before. 6b (`redaction-mode.test.ts`): the pass-2 case failed (52 withheld values counted for 51); the single-value case passed before and after (pass 2 runs only past 2 000 000 characters, so one value cannot show it; guard). 6c (`preflight.test.ts`): failed before (the key in the detail).
+- E2E on the `eb455a4` build: `named-rules.e2e` 0/2; `intake.e2e` the 2 new cases 0/2, the 4 existing 4/4. The ask-first case's failure there is the read order: 9 content requests (`content-config.json`, `app-urls.json`, `workflow.json`, `tooltip.json`, `launcher.json`, `announcement.json`, `validation.json`, `checklist.json`, `knowledge-content.json`) before Run checks; after: none.
+
 ## 4. Owner decisions as answered
 
 The 2026-12-04 answers are in `ALL-FEATURES.md` §5 (Q1 to Q6, branch,
@@ -3474,6 +3528,11 @@ item's history). Completed task records (`docs/tasks/kb-rag`, `prod`,
 question typed in Chinese (router, Ask Dapty route, KB intent, tool
 relevance) are behaviour, not copy, and stay.
 
+### The live-case fix (2026-12-07)
+
+- **C is approved by the owner's "go ahead and fix all these issues".** Withholding is limited to content reads (diagnosis loader, `fetch_apty_file`, the case replay) through `readResourceBody`'s `withholdLongValues`; `inspect_extension_network` still refuses a body it cannot redact whole, so the five `too-large-to-redact.test.ts` assertions stand. A withheld value is never read or shown; the model is told not to say what it holds.
+- **D keeps `too_large_to_redact` for a body the Apty Client kept**: its next step (`bodyLimit`) and the existing `content-not-visible.test.ts` table are unchanged; the new `not_read` status is for a file the Agent fetched and chose not to read.
+
 ## 5. Facts found changed
 
 - D-01 / SCR-13/4x: **closed** (FINISH-ALL Step 0, §3). A CSP block, an
@@ -3702,6 +3761,10 @@ relevance) are behaviour, not copy, and stay.
 | `browser-runtime` `replay/content-source.test.ts` (line 1450, the hosted 4.x calls) | **Changed (owner CodeQL item 8, js/incomplete-url-substring-sanitization):** each call's `new URL(url).origin` equals the hosted origin (was `startsWith(HOSTED)`). `HOSTED` has no path, so this asserts the same, and is stricter: `startsWith` also took `https://apty.customer.example.evil.com` |
 | `tooling` `e2e se-flow-4x` (line 882, the self-hosted case) | **Changed (owner CodeQL item 9, js/regex/missing-regexp-anchor):** `!run.text.includes("://content.example.org")` (was an unanchored `/https?:\/\/content\.example\.org/`); it catches every scheme the regex did, and more. **Changed again (CodeQL re-scan of 17b6bb04 flagged the `includes` as js/incomplete-url-substring-sanitization):** every URL in the text is parsed and no hostname may equal `content.example.org`. Difference from the regex: `https://content.example.org.evil.com` no longer counts (its host is another), while `https://user@content.example.org` and upper case now do. Checked on sample texts: the case's own sentence passes, a URL to the host fails |
 | `browser-runtime` `runtime/perf-marks.test.ts` (deleted with `perf-marks.ts`), `storage/memory-records.ts` (renamed `memory-records-test-utils.ts`), `tools/extension-network.test.ts` (1 cast typed) | **Removed with dead code / renamed / typed, no assertion changed (ci on PR #138: knip and audit:any):** `perf-marks.ts` timed only the local KB index and search, whose code C11 (U-3, `077baeb6`) removed, so nothing in production used it and knip --strict failed; its test tested only that helper. **Deletion confirmed by the owner (2026-12-07).** The in-memory records helper is a test helper and is now named like the others (`*-test-utils.ts`, which knip exempts). The WP3 test's run-context cast is typed from the tool's own `invoke` parameter (was `as any`). Their tests pass unchanged |
+| (none) The live-case fix A–D (`cb4fe7eb`…`e04d5360`) | **No assertion changed.** Every test is new; the file-route tool budget, the too-large refusal in `inspect_extension_network` and the `too_large_to_redact → bodyLimit` table pass unchanged |
+| `extension` `investigation-summary-bar.test.tsx` (its mocked chat status) | **Unchanged in the end (item 5):** `7a0a039` ran "sums up…" with the chat streaming; `5083e94` restores the original setup (chat idle), which the narrowed fix passes |
+| `browser-runtime` `responder.test.ts` (one-word names) | **Added (item 8, the known limit):** "I am not able to see Approve" names no Apty subject and reads nothing; the subject form ("Approve is not working") and the quoted form do. It documents the limit, it does not loosen the router |
+| (none) Pilot readiness, PR 139 last round | **No assertion, baseline or threshold changed.** `any-baseline.json`, the i18n baseline and the coverage thresholds are unchanged |
 
 ## 7. Partial, and why
 
@@ -3763,6 +3826,17 @@ relevance) are behaviour, not copy, and stay.
   shown); P4-Q2 is answered (§4).
 - **P4-Q3 (Copy for support on a `notInVersion` card): closed.** Answered
   yes (§4); a ⋯ menu with Copy answer alone (`704a5aaf`).
+
+- **The live-case fix: partial points.**
+  - The send gate's `routesToCheck` point is **closed** (`6bc97a5`): with no key, a lookup or a named-item problem or rule question goes to the content, and one nothing answers says a key is needed.
+  - 4.x segment membership decided by a segment script cannot be run; whether live case 4's segment is script-based is NOT VERIFIED.
+  - E2E file limit on this container: the npm script's 180 s per-file limit stops `se-flow-4x`, `se-flow-5x`, `se-flow-phase3-4x` and `se-flow-phase3-5x` part-way, on the pre-fix base (`763ef8f6`, `se-flow-4x`: 15 subtests then cancelled, none failed) as on this branch. The runs that decide are with `--test-timeout=1200000`, every subtest run; the 180 s limit is unchanged.
+  - The empty bullets in the pasted answers sit under collapsed `<details>` (Not checked, Details, Passed); copying a closed `<details>` keeps the markers and drops the text, so they are not empty in the panel. No change made.
+- **Pilot readiness (PR 139 last round): partial points.**
+  - 6c: the stored key reaches no export (§1). A key the SE types or pastes into the chat is not: Strict redaction masks `x-api-key …` and `Authorization: …`, but not a bare `sk-…` or `AIza…` token in free text, so a pasted key could reach a case's symptom, a copied answer or the support bundle. Not changed in this round (it would change the redaction table); flagged to the owner.
+  - The CHANGELOG heading carries 2026-12-08, the day it was written; the merge date is not known yet.
+  - 4.x rule results are always "not decided": the 4.x rule engine is closed and segment scripts cannot be run (as before).
+  - `release:dry-run` cannot pass its real-browser step on this container: the npm script's 180 s per-file limit cancels the four long se-flow files. The full E2E with `--test-timeout=1200000` is the run that decides (500/500); the limit is unchanged.
 
 ## 8. Not run
 
