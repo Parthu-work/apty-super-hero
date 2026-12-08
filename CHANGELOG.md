@@ -10,7 +10,7 @@ full commit-level history.
   - "What is / what are the rules for <name>" runs that item's check on 4.x and 5.x for every kind, and asks which kind when two kinds publish the name. The answer lists each published rule (visibility, segment, entry point), each condition's type, operator and redacted value, and its result on the page: true, false, or not decided with the reason. A how-to with no published name still goes to the model.
   - With ask-first on, a named item reads no content file before Run checks; the intake card shows the kind from the words, or "Apty item (kind decided after Run checks)". A bare "why" with no Apty subject runs no name lookup.
   - With no AI key, lookups and named-item problem or rule questions are answered from the content; a let-through message nothing answers shows one "No AI key is set" notice, with no model call.
-  - An investigation still in progress when the turn ends shows "Ended with the answer", not "Starting investigation · 0 of N steps".
+  - An investigation started with no step taken shows "Ended with the answer" once the turn ends, not "Starting investigation · 0 of N steps"; a status past the start keeps its label.
   - A conversation's remembered named items are forgotten when its case is closed or cleared; a withheld large-content value is counted once across both redaction passes; Preflight withholds the configured AI key from a provider error it shows and exports.
 
 - **Live-case fix (2026-12-07): every kind of item, on 4.x and 5.x, as workflows were**:
