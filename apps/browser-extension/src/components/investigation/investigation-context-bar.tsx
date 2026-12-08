@@ -73,7 +73,9 @@ export function InvestigationContextBar() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [, forceRerender] = useState(0);
 
-  const isLive = investigation && !isTerminalStatus(investigation.status);
+  // A status left in progress when the turn ended is not live (PR 139 item 5).
+  const isLive =
+    investigation && isActive && !isTerminalStatus(investigation.status);
 
   const handleStop = async () => {
     setConfirmOpen(false);
