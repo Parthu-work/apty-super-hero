@@ -351,21 +351,35 @@ export type ContentJsonRedaction =
       length: number;
     };
 
-const withheldText = (value: string) =>
-  `[withheld: ${value.length} characters]`;
+const WITHHELD = Symbol("withheld");
 
-/** `node` with each string `withhold` picks replaced by its length; `count` tallies them. */
+/** A withheld value: its length in the text, and never withheld again by a later pass. */
+interface Withheld {
+  [WITHHELD]: true;
+  toJSON: () => string;
+}
+
+const withheldValue = (value: string): Withheld => ({
+  [WITHHELD]: true,
+  toJSON: () => `[withheld: ${value.length} characters]`,
+});
+
+const isWithheld = (node: unknown): node is Withheld =>
+  typeof node === "object" && node !== null && WITHHELD in node;
+
+/** `node` with each string `withhold` picks replaced by its length; `count` tallies them, each value once. */
 function withholding(
   node: unknown,
   withhold: (value: string, key: string | undefined) => boolean,
   count: WithheldValues,
   key?: string,
 ): unknown {
+  if (isWithheld(node)) return node;
   if (typeof node === "string") {
     if (!withhold(node, key)) return node;
     count.values += 1;
     count.characters += node.length;
-    return withheldText(node);
+    return withheldValue(node);
   }
   if (Array.isArray(node)) {
     return node.map((item) => withholding(item, withhold, count, key));
@@ -414,17 +428,16 @@ export function redactLargeContentJson(
     return { ...refused, reason: "not-json" };
   }
   const count: WithheldValues = { values: 0, characters: 0 };
-  let reduced = JSON.stringify(
-    withholding(parsed, (v) => v.length > LONG_VALUE_CHARS, count),
-  );
+  let tree = withholding(parsed, (v) => v.length > LONG_VALUE_CHARS, count);
+  let reduced = JSON.stringify(tree);
   if (reduced.length > MAX_LARGE_JSON_CHARS) {
-    reduced = JSON.stringify(
-      withholding(
-        JSON.parse(reduced),
-        (v, key) => key !== undefined && HTML_KEY.test(key) && v.length > 0,
-        count,
-      ),
+    // The first pass's withheld values stay as they are, counted once.
+    tree = withholding(
+      tree,
+      (v, key) => key !== undefined && HTML_KEY.test(key) && v.length > 0,
+      count,
     );
+    reduced = JSON.stringify(tree);
   }
   const redacted = redactLargeJsonText(reduced, mode);
   if (!redacted.ok) return { ...refused, reason: redacted.reason };

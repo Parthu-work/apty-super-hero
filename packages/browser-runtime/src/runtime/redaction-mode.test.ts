@@ -26,6 +26,7 @@ import {
   getRedactionMode,
   parseRedactionMode,
   previewRedaction,
+  redactLargeContentJson,
   redactLogEntries,
   redactText,
   resetRedactionModeForTests,
@@ -122,6 +123,41 @@ describe("getRedactionMode", () => {
   it("parses only the three known modes", () => {
     expect(parseRedactionMode("standard")).toBe("standard");
     expect(parseRedactionMode(42)).toBe("strict");
+  });
+});
+
+describe("redactLargeContentJson counts each withheld value once (PR 139 item 6b)", () => {
+  it("one long HTML value: one value, its exact length", () => {
+    const html = `<p>${"a".repeat(2_100_000)}</p>`;
+    const text = JSON.stringify([{ name: "Claim help", contentHTML: html }]);
+    const read = redactLargeContentJson(text, { withhold: true });
+    expect(read).toMatchObject({
+      ok: true,
+      withheld: { values: 1, characters: html.length },
+    });
+  });
+
+  it("a long HTML value the first pass withheld is not withheld again when the HTML pass runs", () => {
+    const long = `<p>${"a".repeat(60_000)}</p>`;
+    const shorter = Array.from(
+      { length: 50 },
+      (_, i) => `<p>${String(i).padStart(2, "0")}${"b".repeat(44_000)}</p>`,
+    );
+    const text = JSON.stringify([
+      { name: "Claim help", contentHTML: long },
+      ...shorter.map((html, i) => ({ name: `Step ${i}`, contentHTML: html })),
+    ]);
+    const read = redactLargeContentJson(text, { withhold: true });
+    expect(read).toMatchObject({
+      ok: true,
+      withheld: {
+        values: 51,
+        characters: long.length + shorter.reduce((n, h) => n + h.length, 0),
+      },
+    });
+    expect(read.ok && read.text).toContain(
+      `[withheld: ${long.length} characters]`,
+    );
   });
 });
 
