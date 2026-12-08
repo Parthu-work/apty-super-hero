@@ -22,6 +22,7 @@
 
 import type { FunctionTool } from "@apty/agent-core";
 import { noteSaid } from "../apty/case-run/said-ids.js";
+import { getEvidence } from "../apty/evidence-store.js";
 import { getInvestigation } from "../apty/investigation-session.js";
 import { hasSymptomWord, isMostlyNonLatin } from "../kb/kb-intent.js";
 import { type BrowserToolGroupName, browserToolGroups } from "./index.js";
@@ -480,6 +481,49 @@ function routeOf(
 }
 
 function toolsOfRoute(
+  groups: ReadonlySet<BrowserToolGroupName>,
+  route: ToolRoute,
+): FunctionTool[] {
+  return withPaging(routeTools(groups, route));
+}
+
+/** These tools return a preview and say to read the rest with `get_evidence_json`. */
+const PAGED_BY_EVIDENCE_JSON: ReadonlySet<string> = new Set([
+  "fetch_apty_file",
+  "inspect_extension_network",
+  "get_investigation_timeline",
+]);
+const EVIDENCE_JSON = "get_evidence_json";
+
+/**
+ * A preview the model is told to page is useless without the tool that
+ * pages it. The SDK asks `isEnabled` before each model call, so the pager
+ * is sent only once a body is recorded for the conversation, and a turn
+ * that pages nothing does not pay for its schema.
+ */
+function withPaging(tools: FunctionTool[]): FunctionTool[] {
+  if (
+    !tools.some((t) => PAGED_BY_EVIDENCE_JSON.has(t.name)) ||
+    tools.some((t) => t.name === EVIDENCE_JSON)
+  ) {
+    return tools;
+  }
+  const pager = browserToolGroups.extensionNetwork.find(
+    (t) => t.name === EVIDENCE_JSON,
+  ) as unknown as FunctionTool | undefined;
+  return pager ? [...tools, { ...pager, isEnabled: hasRecordedBody }] : tools;
+}
+
+async function hasRecordedBody(runContext: {
+  context?: unknown;
+}): Promise<boolean> {
+  const conversationId = (
+    runContext.context as { conversationId?: string } | undefined
+  )?.conversationId;
+  return getEvidence(conversationId).length > 0;
+}
+
+function routeTools(
   groups: ReadonlySet<BrowserToolGroupName>,
   route: ToolRoute,
 ): FunctionTool[] {

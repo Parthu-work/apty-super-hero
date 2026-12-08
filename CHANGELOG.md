@@ -8,6 +8,7 @@ full commit-level history.
 
 - **Hand-test fixes (2026-12-08, third round)**:
   - A typed name that several items only contain ("code" for three tooltips whose names hold it) asks which one: the 5.x check lists the candidates, and the 4.x item row names the matching rows ("3 rows of tooltip.json match …: say which tooltip you mean"). A published name equal to the typed one still wins.
+  - A tool whose result says to page with get_evidence_json (the Apty file, network and timeline reads) now comes with it, so a long result is no longer cut off at its preview. The pager is sent only once a body is recorded in the conversation (its `isEnabled`, which the SDK asks before each model call), so a turn that pages nothing keeps its request budget. The request-size scenarios and the provider schema check compare against the tools the SDK sends; no budget changed.
   - Ask AI anyway shows the model's headings, bold and code marks, and list markers in claims, as plain text.
   - resolve_apty_context refuses an ID the SE did not give in the conversation, the page did not show, and the case does not already use (`id_not_given`), so the model cannot pin a made-up application or environment.
   - When app-data.json loads but every environment file the case read is not published (404), the check names the environment ID as the cause (LD5-04, coverage W5-78), says whether it was given for the case or matched from the page, and asks to check it, instead of "workflow.json failed to load (HTTP 404)".
