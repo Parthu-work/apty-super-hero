@@ -4,7 +4,14 @@ Meaningful changes to this repo, newest first. Not every commit is listed
 individually where several form one logical change — see `git log` for the
 full commit-level history.
 
-## Unreleased
+## 0.2.0 — 2026-12-08
+
+- **Pilot-readiness fixes (2026-12-08)**:
+  - "What is / what are the rules for <name>" runs that item's check on 4.x and 5.x for every kind, and asks which kind when two kinds publish the name. The answer lists each published rule (visibility, segment, entry point), each condition's type, operator and redacted value, and its result on the page: true, false, or not decided with the reason. A how-to with no published name still goes to the model.
+  - With ask-first on, a named item reads no content file before Run checks; the intake card shows the kind from the words, or "Apty item (kind decided after Run checks)". A bare "why" with no Apty subject runs no name lookup.
+  - With no AI key, lookups and named-item problem or rule questions are answered from the content; a let-through message nothing answers shows one "No AI key is set" notice, with no model call.
+  - An investigation still in progress when the turn ends shows "Ended with the answer", not "Starting investigation · 0 of N steps".
+  - A conversation's remembered named items are forgotten when its case is closed or cleared; a withheld large-content value is counted once across both redaction passes; Preflight withholds the configured AI key from a provider error it shows and exports.
 
 - **Live-case fix (2026-12-07): every kind of item, on 4.x and 5.x, as workflows were**:
   - The item a question names is looked up in the published content of every kind (workflows, tooltips, launchers, announcements, validations, checklists, knowledge content) before the wording picks the check, so "why <name> is not visible in the widget" checks that workflow and "<name> tooltip is not appearing" that tooltip; a name in two kinds asks which. Typos in kind words and "can't see" are understood.
