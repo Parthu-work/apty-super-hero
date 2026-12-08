@@ -478,8 +478,11 @@ describe("the Widget and Client diagnostics with no bridge on the page", () => {
   ])("the %s's not_configured points to the published content", async (_name, toolOf) => {
     mockTabsGet.mockResolvedValue(tab(27));
     mockExecuteScript.mockResolvedValue([{ frameId: 0, result: undefined }]);
-    const runContext = { context: { conversationId: "conv-nb", tabId: 27 } };
-    const answer = (await toolOf().invoke(runContext as any, "{}")) as {
+    const tool = toolOf();
+    const runContext = {
+      context: { conversationId: "conv-nb", tabId: 27 },
+    } as unknown as Parameters<typeof tool.invoke>[0];
+    const answer = (await tool.invoke(runContext, "{}")) as {
       status: { status: string };
       instead?: string;
     };
