@@ -93,6 +93,12 @@ function hostOf(url: string): string {
   }
 }
 
+/** A provider's error can echo the key it was sent; the detail is shown and exported. */
+function withoutKey(message: string, key: string | undefined): string {
+  const secret = key?.trim();
+  return secret ? message.replaceAll(secret, "[key withheld]") : message;
+}
+
 async function aiProviderCheck(
   deps: PreflightDeps,
   settings: AppSettings,
@@ -140,7 +146,10 @@ async function aiProviderCheck(
       ...base,
       status: "fail",
       detail: t("preflight.checks.aiProvider.noAnswer", {
-        error: error instanceof Error ? error.message : String(error),
+        error: withoutKey(
+          error instanceof Error ? error.message : String(error),
+          settings.aiToken,
+        ),
       }),
       fix: t("preflight.checks.aiProvider.noAnswerFix"),
     };

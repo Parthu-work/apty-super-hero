@@ -181,6 +181,27 @@ describe("runPreflight", () => {
     expect(result.detail).toContain("401: Incorrect API key provided");
   });
 
+  it("never puts the configured key into the detail or the export, even when the provider echoes it", async () => {
+    const key = "sk-synthetic-AbCdEfGhIjKlMnOpQrStUvWx0123";
+    const checks = await runPreflight(
+      deps({
+        loadSettings: async () => ({
+          aiProvider: "openai",
+          aiToken: ` ${key} `,
+          aiModel: "model-x",
+          redactionMode: "strict",
+        }),
+        testConnection: async () => {
+          throw new Error(`401: Incorrect API key provided: ${key}.`);
+        },
+      }),
+    );
+    const provider = checks.find((c) => c.id === "ai-provider");
+    expect(provider?.detail).toContain("401: Incorrect API key provided:");
+    expect(provider?.detail).not.toContain(key);
+    expect(preflightJson(checks, (text) => text)).not.toContain(key);
+  });
+
   it.each([
     [
       "no_receiver",
