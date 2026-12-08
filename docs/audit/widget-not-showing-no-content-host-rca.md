@@ -271,3 +271,38 @@ always injects `__APTY_PLAYER_CONFIG__` (`:94`) and a policy origin (`:121`).
 - `catalogue`/`kc-4x`: `most-used-content.json` resolves for 4.x.
 
 Run `npm run preflight` before submitting (repo CLAUDE.md).
+
+---
+
+## 6. Overlap with the open fix branch `claude/pensive-cray-pebjia`
+
+Checked at `e13bfb5`, 3 commits on `9a28e838`, not yet merged; its PR to
+`main` is pending E2E. Rebase onto it, or onto `main` after it merges,
+before you touch the files marked "overlaps".
+
+| Audit items | Files | Status on that branch |
+|---|---|---|
+| A-3, A-4 | `tools/apty-content.ts` | **Overlaps.** Adds the `id_not_given` guard (`idsNotGiven`) and `noteSeen`. The `contentOrigin` wording (A-4) is unchanged |
+| A-9, A-10 | `ui/.../intake-card.tsx`, `en.json` | **Overlaps** (small). The card no longer posts again with an ID it flagged, and new strings were added. No host field |
+| A-11 | `diagnosis/responder.ts` | **Overlaps.** Adds `noteSaid` and typed item names. The chip still uses `tabVersionOf` |
+| A-23 | `diagnosis/load-5x.ts` | **Overlaps.** Adds `environmentUnpublished5x` (LD5-04). LD5-C-8 is unchanged |
+| A-8 | new `case-run/said-ids.ts`, `tools/tool-relevance.ts` | **New code to align with.** See A-29 |
+| A-1, A-2, A-5 to A-7, A-12 to A-22, A-24 to A-28, C-1 to C-10 | `case-run/intake.ts`, `case-intake.ts`, `replay/content-source.ts`, `content-host.ts`, `probes/*`, `versions/*`, `catalogue.ts`, `kc-4x.ts`, `widget-not-visible-4x.ts`, `platform-5x.ts`, `evidence-route.ts`, `apty-files.ts` | **Not touched.** Free to start |
+
+### A-29 (H, introduced on that branch): the new ID guard refuses IDs taken from a pasted content URL
+
+`said-ids.ts` splits what the SE says into tokens with `/[\w-]{1,128}/g`, and
+`-` is part of a token. A pasted
+`https://client.app.apty.io/tenant-<key>/app-904/env-2/flow.json?…` is
+therefore recorded as `tenant-<key>`, `app-904` and `env-2`, never as
+`<key>`, `904` or `2`. When the model then calls `resolve_apty_context`
+with the bare IDs, `idsNotGiven` (`tools/apty-content.ts`) refuses them as
+`id_not_given`, and the model asks the SE again for IDs they already gave.
+This is the exact path the SE took in section 1. The intake card is not
+affected: the values typed into it are recorded as typed.
+
+Fix: in `noteSaid`, also add the part after `tenant-`, `app-` and `env-`
+for tokens with those prefixes. Or do it as part of A-3: record the IDs
+parsed from a pasted content URL. Test: a pasted content URL, then
+`resolve_apty_context` with the bare tenant, application and environment
+IDs, is not refused.
