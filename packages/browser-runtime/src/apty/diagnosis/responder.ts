@@ -97,7 +97,11 @@ import {
   type WorldReads,
   worldReadsOnTab,
 } from "../probes/world-reads.js";
-import { caseSignal, watchCaseFetches } from "../replay/case-replay.js";
+import {
+  caseSignal,
+  onCaseForgotten,
+  watchCaseFetches,
+} from "../replay/case-replay.js";
 import {
   conversationOf,
   readAptyFilesForTab,
@@ -1322,6 +1326,7 @@ function readingOncePerPass(sources: ResponderSources): ResponderSources {
  * their intake pins the case's IDs and context.
  */
 const namedItems = new Map<string, NamedItem[]>();
+const NAMED_KEY = "\u0000";
 
 function rememberNamed(
   conversation: string,
@@ -1329,7 +1334,21 @@ function rememberNamed(
   items: NamedItem[],
 ): void {
   if (namedItems.size > 50) namedItems.clear();
-  namedItems.set(`${conversation}\u0000${question}`, items);
+  namedItems.set(`${conversation}${NAMED_KEY}${question}`, items);
+}
+
+/** A closed or cleared case takes its named items with it; they are only ever in memory. */
+onCaseForgotten((conversationId) => {
+  const prefix = `${conversationId ?? ""}${NAMED_KEY}`;
+  for (const key of [...namedItems.keys()]) {
+    if (key.startsWith(prefix)) namedItems.delete(key);
+  }
+});
+
+/** @internal The questions whose named items a conversation holds, for tests. */
+export function namedHeldFor(conversation: string): number {
+  const prefix = `${conversation}${NAMED_KEY}`;
+  return [...namedItems.keys()].filter((key) => key.startsWith(prefix)).length;
 }
 
 function namedBefore(
@@ -1338,7 +1357,7 @@ function namedBefore(
   kind: ContentKind,
 ): NamedItem[] | undefined {
   const items = namedItems
-    .get(`${conversation}\u0000${question}`)
+    .get(`${conversation}${NAMED_KEY}${question}`)
     ?.filter((item) => item.kind === kind);
   return items && items.length > 0 ? items : undefined;
 }

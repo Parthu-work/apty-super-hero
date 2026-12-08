@@ -72,6 +72,7 @@ import { kindFiles } from "./named-item";
 import {
   CASE_INTAKE,
   createDiagnosisResponder,
+  namedHeldFor,
   RUN_DIAGNOSIS,
   tabUrlOf,
   transcriptOf,
@@ -1419,6 +1420,19 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
         expect(answered?.decision).toMatchObject({ route: "model" });
       });
     });
+  });
+
+  it("a closed or cleared case drops its conversation's named items, and only its own (PR 139 item 6a)", async () => {
+    const filesOf = published("5.x", { tooltip: ["Code Hint"] });
+    const respond = createDiagnosisResponder({ filesOf });
+    const message = "why code hint tooltip is not appearing on ledger page?";
+    await respond(message, { runContext: { conversationId: "named-a" } });
+    await respond(message, { runContext: { conversationId: "named-b" } });
+    expect(namedHeldFor("named-a")).toBe(1);
+    forgetCase("named-a");
+    expect(namedHeldFor("named-a")).toBe(0);
+    expect(namedHeldFor("named-b")).toBe(1);
+    forgetCase("named-b");
   });
 
   describe("the known limit of a one-word name", () => {
