@@ -19,7 +19,7 @@ export const NO_AI_KEY_TOOL = "no_ai_key";
  * lookup ("which segments list …"), or an Apty item the content may name
  * with a problem or a rule question ("what is the entry point rule for …").
  */
-export function answeredWithoutModel(text: string): boolean {
+function answeredWithoutModel(text: string): boolean {
   return (
     asksAboutDapty(text) ||
     routesToCheck(text) ||
