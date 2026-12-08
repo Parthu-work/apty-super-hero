@@ -489,3 +489,18 @@ describe("questions the 2026-12-08 hand test asked with page-reading tools missi
     );
   });
 });
+
+describe("the sticky selector records what the SE typed (hand test 2026-12-08)", () => {
+  it("for a turn the local answers did not see, such as one sent past them", async () => {
+    const { saidIn } = await import("../apty/case-run/said-ids.js");
+    const select = createStickyToolSelector({
+      investigationStarted: () => false,
+    });
+    select("use env 0e000000-0000-7000-8000-0000000000cc", "sticky-said");
+    expect(
+      saidIn("sticky-said")?.has("0e000000-0000-7000-8000-0000000000cc"),
+    ).toBe(true);
+    select("hello", null);
+    expect(saidIn("null")).toBeUndefined();
+  });
+});

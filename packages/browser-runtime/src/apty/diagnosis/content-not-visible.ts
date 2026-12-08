@@ -17,7 +17,7 @@ import { diagnoseContentNotVisible4x } from "./content-not-visible-4x.js";
 import { languageName } from "./languages.js";
 import { launchGroup5x, type Permalink } from "./launch-5x.js";
 import { listGroup5x } from "./list-5x.js";
-import { loadGroup5x } from "./load-5x.js";
+import { environmentUnpublished5x, loadGroup5x } from "./load-5x.js";
 import {
   connectionProblem,
   FILE_PROBLEMS,
@@ -954,18 +954,24 @@ export function diagnoseContentNotVisible(
   const kindFile = fileOf(evidence, spec.file);
   if (kindFile.status !== "ok") {
     const problem = FILE_PROBLEMS[kindFile.status];
-    return noData(
-      draft,
-      gate(
-        "data",
-        "fail",
-        "CNV-00",
-        problem.reason,
-        problem.text(kindFile),
-        fileParams(kindFile),
-      ),
-      problem.nextCheck,
+    const data = gate(
+      "data",
+      "fail",
+      "CNV-00",
+      problem.reason,
+      problem.text(kindFile),
+      fileParams(kindFile),
     );
+    const env = environmentUnpublished5x(evidence);
+    if (env) {
+      return finish(draft, [data, env.gate], {
+        status: "cause_found",
+        headline: env.cause.summary,
+        causes: [env.cause],
+        nextCheck: "checkEnvironmentId",
+      });
+    }
+    return noData(draft, data, problem.nextCheck);
   }
 
   const items = records(kindFile.json);

@@ -12,10 +12,12 @@ const settings = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
   tabs: { onRemoved: { addListener() {} } },
 };
 
+import { noteSaid } from "../apty/case-run/said-ids";
 import appUrls from "../apty/diagnosis/fixtures/content-5x/app-urls.json";
 import { queryEvidenceJson } from "../apty/evidence-json-query";
 import {
   forgetCase,
+  pinContext,
   pinnedContext,
   pinnedFromIds,
   pinnedPlayerRelease,
@@ -133,6 +135,76 @@ describe("resolve_apty_context", () => {
       call(resolveAptyContextTool, { ...IDS, environmentId: "e1/../../x" }),
     ).resolves.not.toMatchObject({ ok: true });
     expect(requested).toEqual([]);
+  });
+});
+
+describe("an ID the SE never gave (hand test 2026-12-08)", () => {
+  it("is refused and pins nothing; the IDs the SE typed are used", async () => {
+    noteSaid("case-1", "why is the tooltip missing on this page?");
+    const invented = await call(resolveAptyContextTool, IDS);
+    expect(invented).toMatchObject({ ok: false, failure: "id_not_given" });
+    expect(String(invented.detail)).toContain("applicationId");
+    expect(pinnedContext("case-1")).toBeUndefined();
+    expect(requested).toEqual([]);
+
+    noteSaid(
+      "case-1",
+      `tenant ${IDS.tenantId}, app ${IDS.applicationId} and env ${IDS.environmentId}`,
+    );
+    expect(await call(resolveAptyContextTool, IDS)).toMatchObject({
+      ok: true,
+      pinned: true,
+    });
+  });
+
+  it("is accepted when the page gave it: an ID a call read back from the page's context", async () => {
+    files[`${T}/app-urls.json`] = appUrls;
+    setReplaySourceFactoryForTests((deps) =>
+      createReplaySource({
+        ...deps,
+        page: {
+          probe: async () => ({
+            ok: true,
+            config: {
+              mode: "extension",
+              contentURL: CDN,
+              tenantId: IDS.tenantId,
+              pageUrl: "https://uat.crm.example.com/leads/42",
+            },
+          }),
+          userValue: async () => undefined,
+        },
+        policyOrigins: async () => [CDN],
+        fetchImpl: (async (input: RequestInfo | URL) => {
+          const path = String(input).replace(/\?.*$/, "");
+          return path in files
+            ? new Response(JSON.stringify(files[path]), { status: 200 })
+            : new Response("{}", { status: 404 });
+        }) as unknown as typeof fetch,
+      }),
+    );
+    noteSaid("case-1", "why is the tooltip missing on this page?");
+    const fromPage = await call(resolveAptyContextTool, {});
+    expect(fromPage).toMatchObject({ ok: true, pinned: false, ...IDS });
+    expect(await call(resolveAptyContextTool, IDS)).toMatchObject({
+      ok: true,
+      pinned: true,
+    });
+    delete files[`${T}/app-urls.json`];
+  });
+
+  it("is accepted when it is the case's pinned one (the intake card pinned it)", async () => {
+    noteSaid("case-1", "why is the tooltip missing on this page?");
+    pinContext("case-1", {
+      version: "5.x",
+      contentURL: CDN,
+      ...IDS,
+      idsFrom: { tenant: "given", environment: "given" },
+    });
+    expect(await call(resolveAptyContextTool, IDS)).toMatchObject({
+      ok: true,
+      pinned: true,
+    });
   });
 });
 

@@ -21,6 +21,7 @@
  */
 
 import type { FunctionTool } from "@apty/agent-core";
+import { noteSaid } from "../apty/case-run/said-ids.js";
 import { getInvestigation } from "../apty/investigation-session.js";
 import { hasSymptomWord, isMostlyNonLatin } from "../kb/kb-intent.js";
 import { type BrowserToolGroupName, browserToolGroups } from "./index.js";
@@ -591,6 +592,9 @@ export function createStickyToolSelector({
   const recentTurns = new Map<string, RememberedTurn[]>();
 
   return (text, sessionId) => {
+    // Every turn the model takes comes here, also one sent past the local
+    // answers or with images, so the IDs the SE typed are known to the tools.
+    if (sessionId !== null) noteSaid(sessionId, text);
     const current = selectRelevantGroups(text);
     const asked = asksForInvestigation(text);
     const why = WHY.test(text);

@@ -16,6 +16,7 @@ import {
   tool,
 } from "@apty/agent-core";
 import { z } from "zod";
+import { noteSeen, saidIn } from "../apty/case-run/said-ids.js";
 import { recordEvidence } from "../apty/evidence-store.js";
 import { MAX_INLINE_BODY_CHARS } from "../apty/extension-network-inspector.js";
 import { recordToolCall } from "../apty/index.js";
@@ -57,9 +58,34 @@ async function contextFor(context: unknown) {
   const replay = caseReplay(run?.conversationId, run?.tabId ?? undefined);
   if (pinned) return { ok: true as const, context: pinned, replay };
   const resolved = await replay.source.resolveContext();
+  if (resolved.ok)
+    noteSeen(run?.conversationId, ...contextIds(resolved.context));
   return resolved.ok
     ? { ok: true as const, context: resolved.context, replay }
     : { ...resolved, replay };
+}
+
+const CONTEXT_IDS = ["tenantId", "applicationId", "environmentId"] as const;
+
+const contextIds = (context: AptyContentContext) =>
+  CONTEXT_IDS.map((field) => context[field]);
+
+/**
+ * The IDs a call passes that the SE never typed in this conversation and
+ * that are not the case's pinned ones: a model that makes one up would pin
+ * it, and every check would read another folder.
+ */
+function idsNotGiven(
+  conversationId: string | undefined,
+  input: Partial<Record<(typeof CONTEXT_IDS)[number], string>>,
+  pinned: AptyContentContext | undefined,
+): string[] {
+  const said = saidIn(conversationId);
+  if (!said) return [];
+  return CONTEXT_IDS.filter((field) => {
+    const id = input[field];
+    return id !== undefined && !said.has(id) && pinned?.[field] !== id;
+  });
 }
 
 /** @internal */
@@ -69,7 +95,7 @@ export const resolveAptyContextTool = tool({
     "Find the Apty tenant, application, environment, version and mode for this case: from the IDs the SE gave (pass them), or else from the page's Apty config and its URL. " +
     "IDs given here are pinned for the case: the checks then read the published files for them. Read-only; makes at most one request (app-urls.json). " +
     "When a check asks for the Apty player's version and the SE gives it (5.x Extension mode: the Apty Client's version on chrome://extensions), pass it as playerVersion, alone or with the IDs: it is kept for the case. " +
-    "On failure returns a named reason: ids_missing, no_apty, host_not_allowed, no_environment_match, or a fetch failure.",
+    "On failure returns a named reason: ids_missing, id_not_given, no_apty, host_not_allowed, no_environment_match, or a fetch failure.",
   parameters: z.object({
     tenantId: ID.optional(),
     applicationId: ID.optional(),
@@ -108,6 +134,14 @@ export const resolveAptyContextTool = tool({
     if (release && !given && pinned) {
       return { ok: true, pinned: true, ...describe(pinned) };
     }
+    const unsaid = idsNotGiven(run?.conversationId, input, pinned);
+    if (unsaid.length > 0) {
+      return {
+        ok: false,
+        failure: "id_not_given",
+        detail: `${unsaid.join(", ")}: the SE did not give ${unsaid.length === 1 ? "this ID" : "these IDs"} in this conversation and ${unsaid.length === 1 ? "it is" : "they are"} not the case's. Ask the SE for ${unsaid.length === 1 ? "it" : "them"}; never pass an ID that was not given.`,
+      };
+    }
     const replay = caseReplay(run?.conversationId, run?.tabId ?? undefined);
     const resolved = await replay.source.resolveContext({
       ...(input.tenantId ? { tenantId: input.tenantId } : {}),
@@ -118,6 +152,7 @@ export const resolveAptyContextTool = tool({
       ...(release ? { playerRelease: release } : {}),
     });
     if (!resolved.ok) return resolved;
+    noteSeen(run?.conversationId, ...contextIds(resolved.context));
     if (given) {
       pinContext(run?.conversationId, resolved.context, {
         idsGiven: Boolean(

@@ -103,7 +103,20 @@ export interface NamedItem {
   name: string;
   /** The item's id, to tell two items of one kind apart. */
   id: string;
+  /** The name as typed, when the published name only contains it. */
+  typed?: string;
+  /** The published name is exactly the name as typed. */
+  exact?: true;
 }
+
+/** How a message names a published name: in full (exactly as typed, or within its words), only inside it, or not. */
+type Naming =
+  | { full: true; exact: boolean }
+  | { full: false; typed: string }
+  | undefined;
+
+const rank = (naming: Naming): number =>
+  !naming ? 0 : naming.full ? (naming.exact ? 3 : 2) : 1;
 
 /**
  * How the message names the item. A name of two or more words counts
@@ -114,15 +127,19 @@ function namedBy(
   message: string,
   given: readonly string[],
   name: string,
-): boolean {
+): Naming {
   const own = normalized(name);
-  if (own.trim().length < 3) return false;
+  if (own.trim().length < 3) return undefined;
   const words = own.trim().split(" ").length;
-  if (words >= 2 && message.includes(own)) return true;
-  return given.some((g) => {
+  if (given.some((g) => normalized(g) === own)) {
+    return { full: true, exact: true };
+  }
+  if (words >= 2 && message.includes(own)) return { full: true, exact: false };
+  const typed = given.find((g) => {
     const said = normalized(g);
-    return said === own || (said.trim().length >= 3 && own.includes(said));
+    return said.trim().length >= 3 && own.includes(said);
   });
+  return typed ? { full: false, typed } : undefined;
 }
 
 /**
@@ -146,31 +163,62 @@ export function namedItemsIn(
     const file = evidence.files[spec.file];
     if (file?.status !== "ok") continue;
     for (const item of records(file.json)) {
-      const name = spec
+      const [match] = spec
         .names(item)
-        .filter((n) => namedBy(said, given, n))
-        .sort((a, b) => b.length - a.length)[0];
-      if (name) {
+        .map((name) => ({ name, naming: namedBy(said, given, name) }))
+        .filter((m) => m.naming !== undefined)
+        .sort(
+          (a, b) =>
+            rank(b.naming) - rank(a.naming) || b.name.length - a.name.length,
+        );
+      if (match?.naming) {
         found.push({
           kind,
-          name,
+          name: match.name,
           id: text(item.sourceId) ?? String(item.id ?? ""),
+          ...(match.naming.full
+            ? match.naming.exact
+              ? { exact: true as const }
+              : {}
+            : { typed: match.naming.typed }),
         });
       }
     }
   }
+  // A name exactly as typed is never dropped for a longer one that contains it.
   const longest = found.filter(
     (item) =>
+      item.exact ||
       !found.some(
         (other) =>
           other.name.length > item.name.length &&
           normalized(other.name).includes(normalized(item.name)),
       ),
   );
-  const ranked = longest.sort((a, b) => b.name.length - a.name.length);
+  const ranked = longest.sort(
+    (a, b) =>
+      Number(Boolean(b.exact)) - Number(Boolean(a.exact)) ||
+      b.name.length - a.name.length,
+  );
   if (only || !/\bwidget\b/.test(lower)) return ranked;
   const listed = ranked.filter((item) => IN_WIDGET.has(item.kind));
   return listed.length > 0 ? listed : ranked;
+}
+
+/**
+ * The name as typed, when several items of the first match's kind only
+ * contain it and none is named in full: the check then lists them and asks
+ * which one, rather than taking the longest.
+ */
+export function typedForSeveral(
+  items: readonly NamedItem[],
+): string | undefined {
+  const [first] = items;
+  if (!first?.typed) return undefined;
+  const sameKind = items.filter((i) => i.kind === first.kind);
+  return sameKind.length > 1 && sameKind.every((i) => i.typed !== undefined)
+    ? first.typed
+    : undefined;
 }
 
 /** The kinds among the matches, in `KINDS` order. */

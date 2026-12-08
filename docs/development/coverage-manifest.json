@@ -115,6 +115,7 @@
       "W5-75",
       "W5-76",
       "W5-77",
+      "W5-78",
       "K5-07",
       "C5-02",
       "C5-03",
@@ -10511,6 +10512,55 @@
         }
       ],
       "note": "Merged the cited cdn.service.ts lines 124-125, 129 and 133-134 into 123-134."
+    },
+    {
+      "id": "W5-78",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Every content file but the tenant's and the application's is read from the environment's path, tenant-<t>/app-<a>/env-<e>/<file>; app-data.json is read from tenant-<t>/app-<a>/. With app-data.json read and every environment file not published, nothing is published at that environment path.",
+      "decidedBy": "F",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LD5-04"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/shared/cdn-api/src/cdn-path.builder.ts",
+          "from": 25,
+          "to": 31,
+          "what": "buildWithoutParams joins tenant-, app- and env- segments before the file name",
+          "sha256": "87c24cf9ba01c57db40c59dd1b4591e19311283e0250d1c7ba4f3f4611a39792"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/shared/cdn-api/src/path.ts",
+          "from": 19,
+          "to": 24,
+          "what": "Application files: tenant and application segments only",
+          "sha256": "5a83c717115a39866bc2b3891d742f9c045eb4f584ed281a2a5125a5127a2331"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/shared/cdn-api/src/path.ts",
+          "from": 30,
+          "to": 40,
+          "what": "Environment files: tenant, application and environment segments",
+          "sha256": "87c2ca02a1514ecadf30637c540b08a68586e8f6f0220a7f28b5c59b343eb459"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/shared/cdn-api/src/cdn-reader-api.ts",
+          "from": 58,
+          "to": 71,
+          "what": "getApplicationEnvironmentFile reads the environment path, with the file's fallback",
+          "sha256": "a2e840bbe473861eecbd68cf538c4d3b1ce62dd0b6a423db3b64c9e8b485aeaf"
+        }
+      ],
+      "note": "Hand test 2026-12-08: app-urls.json and app-data.json loaded and every environment file returned 404 until the IDs were corrected. That a typed Environment ID was the cause in that session is NOT VERIFIED."
     },
     {
       "id": "TI5-01",

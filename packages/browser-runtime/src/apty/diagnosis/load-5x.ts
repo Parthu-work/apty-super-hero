@@ -265,6 +265,59 @@ function presenceRow(
   );
 }
 
+/** Files the player reads above the environment: the tenant's, the application's, and root files (a path). */
+const ABOVE_ENVIRONMENT = new Set([
+  "app-urls.json",
+  "content-config.json",
+  "app-data.json",
+  "application-locales.json",
+]);
+
+/**
+ * W5-78: the player reads the application's files from `tenant-<t>/app-<a>/`
+ * and every other content file from `tenant-<t>/app-<a>/env-<e>/`
+ * (apty-dap @3f3adba `libs/shared/cdn-api/src/cdn-path.builder.ts:25-31`,
+ * `path.ts:30-40`, `cdn-reader-api.ts:58-71`). With app-data.json read,
+ * the tenant and application are right; when every environment file the
+ * case read is not published, nothing is published at that environment
+ * path, so the environment ID is the one to check.
+ */
+export function environmentUnpublished5x(
+  evidence: ClientEvidence,
+): { gate: GateResult; cause: Cause } | undefined {
+  if (fileOf(evidence, "app-data.json").status !== "ok") return undefined;
+  const files = Object.values(evidence.files).filter(
+    (f) => !f.name.includes("/") && !ABOVE_ENVIRONMENT.has(f.name),
+  );
+  if (files.length < 2 || !files.every(notPublished)) return undefined;
+  const env = evidence.envId?.replace(/^env-/, "") ?? "?";
+  const given = Boolean(evidence.idsGiven || evidence.fromReplay);
+  const names = files.map((f) => f.name).join(", ");
+  const summary = given
+    ? `Nothing is published for environment ${env}, the one given for this case: ${names} are all not published (404) while app-data.json loads. A typed Environment ID may belong to another application, or to an environment never published.`
+    : `Nothing is published for environment ${env}, the one matched from the page's address: ${names} are all not published (404) while app-data.json loads.`;
+  const params = { env, ...(given ? { variant: "given" } : {}) };
+  return {
+    gate: gate(
+      "load-environment",
+      "fail",
+      "LD5-04",
+      "envNothingPublished",
+      summary,
+      params,
+    ),
+    cause: cause(
+      "LD5-04",
+      params,
+      summary,
+      given
+        ? "Check the Environment ID against the application's environments in Admin, or clear it so the page's address picks the environment, then run the checks again. If it is right, publish to that environment."
+        : "In Admin, publish the content to this environment, or check that the page's address matches the environment it should.",
+      files.map((f) => `${f.name}: HTTP 404`),
+    ),
+  };
+}
+
 /** The Load rows for a 5.x application, with their causes. */
 export function loadGroup5x(evidence: ClientEvidence): Group5x {
   const gates: GateResult[] = [];
