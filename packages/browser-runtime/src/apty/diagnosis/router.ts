@@ -73,15 +73,46 @@ const NOT_VISIBLE = new RegExp(
   ].join("|"),
 );
 
-const HOW_TO =
+const HOW_TO_WORDING =
   /^\s*(?:how (?:do|does|can|could|would|will|to|should|is|are)|what (?:is|are|does|do|should|would)|where (?:do|does|can|is|are)|explain|tell me (?:how|about)|(?:can|could) you explain|(?:should|would|could|can) (?:i|we|a|an|the)\b|is it possible|is there a way|(?:can|could) you (?:show|tell|help)|write|draft|give me)\b/;
+/**
+ * "How to plan reports workflow is not visible": an item whose name opens
+ * like a question, then a state of it. "How to make a workflow not
+ * visible" has no "is", so it stays a how-to.
+ */
+const STATED_PROBLEM = new RegExp(
+  `\\b(?:${KIND_NOUN})\\s+(?:(?:is|are|was|were)\\s+(?:not|never|no longer)\\b|(?:isn't|aren't|wasn't|weren't|doesn't|won't)\\b)`,
+);
+const HOW_TO = {
+  test: (lower: string) =>
+    HOW_TO_WORDING.test(lower) && !STATED_PROBLEM.test(lower),
+};
 
 const QUOTED = /(?:^|[\s(])["“'‘]([^"”'’\n]{2,80})["”'’](?=$|[\s.,!?;:)])/;
 const CALLED =
   /\b(?:called|named|titled)\s+(.{2,60}?)(?=\s+(?:is|isn't|was|does|doesn't|did|didn't|has|not|won't|in|on|for)\b|[.,!?]|$)/i;
 /** Where the first kind noun starts, after the whitespace before it. */
 const KIND_AFTER_NAME = new RegExp(`(?<=\\s)(?:${KIND_NOUN})\\b`, "i");
-const DETERMINER = /\b(?:the|our)\s+/gi;
+/** Where an item's name starts: after "the", "our", or "rule(s) for/of/on". */
+const DETERMINER = /\b(?:the|our)\s+|\brules?\s+(?:for|of|on)\s+(?:the\s+)?/gi;
+/** Words that open a message before a name with no determiner: "why Set up team defaults workflow…". */
+const OPENER =
+  /^(?:\s*(?:why|hi|hey|hello|please|so|also|now|and|but)\b[\s,]*)+/i;
+/** A name with no determiner is taken only if none of its words reads as a sentence or a pronoun. */
+const NOT_IN_BARE_NAME = new Set(
+  "not never no nothing see sees find view show shows showing shown open click get have has had do does did done can cant could will wont would should is isnt are arent was wasnt were i we they you he she it my our their your user users customer customers apty widget page this that these those some all any every each why when where what which who".split(
+    " ",
+  ),
+);
+
+function bareName(before: string): string | undefined {
+  const name = before.replace(OPENER, "").trim();
+  const words = name.toLowerCase().replace(/['’]/g, "").split(/\s+/);
+  if (words.length > 6 || words.some((w) => NOT_IN_BARE_NAME.has(w))) {
+    return undefined;
+  }
+  return name;
+}
 const KIND_ONLY = new RegExp(`^(?:${KIND_NOUN})$`, "i");
 /** "Create a lead fails at step 2": steps belong to workflows. */
 const FAILS_AT_STEP =
@@ -107,6 +138,7 @@ const NOUN_OF: Partial<Record<ContentKind, RegExp>> = {
 function nameBeforeKind(
   message: string,
   kind?: ContentKind,
+  bare = false,
 ): string | undefined {
   const own = kind ? NOUN_OF[kind]?.exec(message)?.index : undefined;
   const kindAt = own ?? KIND_AFTER_NAME.exec(message)?.index;
@@ -116,8 +148,10 @@ function nameBeforeKind(
   for (const match of before.matchAll(DETERMINER)) {
     start = match.index + match[0].length;
   }
-  if (start === undefined) return undefined;
-  const name = before.slice(start).trim();
+  if (start === undefined && !bare) return undefined;
+  const name =
+    start === undefined ? bareName(before) : before.slice(start).trim();
+  if (name === undefined) return undefined;
   return name.length >= 2 && name.length <= 60 ? name : undefined;
 }
 const AFTER_KIND = new RegExp(
@@ -125,7 +159,7 @@ const AFTER_KIND = new RegExp(
   "i",
 );
 const NOT_A_NAME =
-  /^(?:my|our|the|a|an|this|that|new|published|apty|its|progress)$/i;
+  /^(?:my|our|the|a|an|this|that|new|published|apty|its|progress|ballo?on|bubble|steps?|pop-?up)$/i;
 const POSSESSIVE = /['’]s?$/;
 /** A trailing "step 3" on a name; one leading whitespace, so the scan stays linear on free text. */
 const TRAILING_STEP = /(?:^|\s)(?:at\s{1,5})?step\s{1,5}\d{1,3}$/i;
@@ -145,8 +179,18 @@ function withoutStrayQuotes(name: string): string {
 /** Words of a clause, not a name: "the selector is green in Studio but the launcher". */
 const CLAUSE = /\b(?:is|are|was|were|but|when|if|because)\b/i;
 
-function itemName(message: string, kind?: ContentKind): string | undefined {
-  const beforeKind = (m: string) => nameBeforeKind(m, kind);
+/**
+ * `bare`: also a name with no "the" before it ("Create reports workflow is
+ * not visible"). Such a name is looked up in the published content
+ * (`namesGivenIn`), and checked as typed only when the content has none
+ * (`bareItemName`), so the check gets the published spelling.
+ */
+function itemName(
+  message: string,
+  kind?: ContentKind,
+  bare = false,
+): string | undefined {
+  const beforeKind = (m: string) => nameBeforeKind(m, kind, bare);
   const readers: Array<(m: string) => string | undefined> = [
     (m) => QUOTED.exec(m)?.[1],
     (m) => CALLED.exec(m)?.[1],
@@ -326,7 +370,7 @@ const BROKEN =
   /\bnot\b|n't\b|\bnever\b|\bno longer\b|\bstopped\b|\bbroken\b|\bfails?\b|\bfailing\b/;
 /** A step that is stuck, broken, on the wrong element, ends early or takes the wrong branch (S-STEP). */
 const STEP_PROBLEM =
-  /\bstep\s*\d*\b[^.?!]{0,40}\b(?:stuck|broken|break|hangs?|freezes?|freezing|frozen|wrong (?:element|place|branch)|ends? (?:early|too soon)|skips?|jumps?|spinn)|\b(?:stuck|hangs?|ends? early|wrong branch)\b[^.?!]{0,30}\bstep\b/;
+  /\bstep\s*\d*\b[^.?!]{0,40}\b(?:stuck|broken|break|hangs?|freezes?|freezing|frozen|wrong (?:element|place|branch)|ends? (?:early|too soon)|skips?|jumps?|spinn)|\b(?:stuck|hangs?|ends? early|wrong branch|broken|breaking|failing|failed)\b[^.?!]{0,30}\bstep\b/;
 
 /** A validation that does not run (with "validation" in the message). */
 const VALIDATION_IDLE =
@@ -435,6 +479,9 @@ const SAVED =
 const REMINDER = /\breminders?\b|\bremind(?:ed|s)?\b/;
 const SCRIPT =
   /\b(?:custom|augmentation|segment|advanced)\s+(?:js|javascript|scripts?|code)\b|\bactivit(?:y|ies)\b/;
+/** "Check if any custom script is applied", "is any custom javascript injected": asks whether one runs. */
+const SCRIPT_ASK =
+  /\b(?:check|see|verify|confirm|find out|tell me)\b[^.?!]{0,30}\b(?:if|whether)\b|^\s*(?:is|are|does|do)\b[^.?!]{0,60}\b(?:applied|running|runs|run|injected|loaded|active|enabled|executing|executed)\b/;
 const PERMALINK_KIND: Record<string, ContentKind> = {
   AN: "announcement",
   KC: "knowledgeContent",
@@ -492,7 +539,7 @@ function phase3Symptoms(
     found.push({ symptom: "S-SAVE", route: content("workflow") });
   if (REMINDER.test(wording) && negative)
     found.push({ symptom: "S-REMIND", route: content("workflow") });
-  if (SCRIPT.test(wording) && negative)
+  if (SCRIPT.test(wording) && (negative || SCRIPT_ASK.test(wording)))
     found.push({ symptom: "S-SCRIPT", route: { packId: "logs-and-errors" } });
   if (ONBOARDING.test(wording) && negative && !kind)
     found.push({ symptom: "S-ONBOARD", route: content("workflow") });
@@ -871,7 +918,11 @@ export function namesAptySubject(message: string): boolean {
 /** The names the message's own wording gives an item: quoted, "called …", before or after a kind noun, or before a negative. */
 export function namesGivenIn(message: string): string[] {
   const quoted = [...message.matchAll(QUOTED_ALL)].map((m) => m[1] ?? "");
-  const named = [...quoted, itemName(message), negativeSubject(message)];
+  const named = [
+    ...quoted,
+    itemName(message, undefined, true),
+    negativeSubject(message),
+  ];
   return [
     ...new Set(
       named.flatMap((name) => {
@@ -880,6 +931,13 @@ export function namesGivenIn(message: string): string[] {
       }),
     ),
   ];
+}
+
+/** A name the message gives with no "the" before it, when it gives no other (see `itemName`). */
+export function bareItemName(message: string): string | undefined {
+  return itemName(message) === undefined
+    ? itemName(message, undefined, true)
+    : undefined;
 }
 
 /**

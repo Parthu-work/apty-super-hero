@@ -93,6 +93,14 @@ const GROUP_KEYWORDS: Record<BrowserToolGroupName, string[]> = {
     "xhr",
     "fetch request",
     "http error",
+    // An element's state: the element and the console say why.
+    "disabled",
+    "greyed out",
+    "grayed out",
+    "not clickable",
+    "unclickable",
+    "can't click",
+    "cannot click",
   ],
   domHealth: [
     "dom health",
@@ -128,6 +136,11 @@ const GROUP_KEYWORDS: Record<BrowserToolGroupName, string[]> = {
     "rules for",
     "checklist",
     "knowledge content",
+    "custom script",
+    "custom javascript",
+    "custom js",
+    "injected script",
+    "application script",
   ],
   investigation: [
     "investigate",
@@ -152,6 +165,13 @@ const GROUP_KEYWORDS: Record<BrowserToolGroupName, string[]> = {
     "find element",
     "locate element",
     "element selector",
+    "disabled",
+    "greyed out",
+    "grayed out",
+    "not clickable",
+    "unclickable",
+    "can't click",
+    "cannot click",
   ],
   networkCapture: [
     "network",
@@ -280,12 +300,18 @@ function isLikelyCasualMessage(lowerText: string): boolean {
   return trimmed.split(/\s+/).length <= 3;
 }
 
+// "not clickable" asks why, not to click.
+const ELEMENT_STATE =
+  /\b(?:not\s+clickable|unclickable|can't\s+click|cannot\s+click)\b/g;
+
 function keywordGroups(text: string): Set<BrowserToolGroupName> {
   const matchedGroups = new Set<BrowserToolGroupName>();
+  const actionText = text.replace(ELEMENT_STATE, " ");
   for (const [group, keywords] of Object.entries(GROUP_KEYWORDS) as Array<
     [BrowserToolGroupName, string[]]
   >) {
-    if (keywords.some((kw) => text.includes(kw))) {
+    const searched = group === "ui" ? actionText : text;
+    if (keywords.some((kw) => searched.includes(kw))) {
       matchedGroups.add(group);
     }
   }
@@ -464,13 +490,19 @@ function toolsOfRoute(
   const symptomNames = new Set(SYMPTOM_TOOLS);
   const withRoute = new Set(groups);
   if (route === "symptom") withRoute.add("investigation");
+  // The selector check needs an element to read, not the actions beside it.
+  const readsElementOnly = groups.has("selector") && !groups.has("ui");
+  if (readsElementOnly) withRoute.add("ui");
   return toolsOf(withRoute).filter((tool) => {
     const group = groupOfTool.get(tool.name);
     if (!group) return true;
+    if (readsElementOnly && group === "ui") return tool.name === FINDS_ELEMENT;
     if (route === "file") return !APTY_GROUPS.has(group) || allowed(group);
     return !TRIMMED_FOR_SYMPTOM.has(group) || symptomNames.has(tool.name);
   });
 }
+
+const FINDS_ELEMENT = "search_elements";
 
 const groupOfTool = new Map<string, BrowserToolGroupName>(
   REGISTRY_ORDER.flatMap((group) =>

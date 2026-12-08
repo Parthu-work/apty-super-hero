@@ -167,6 +167,7 @@ import { diagnosePageReadiness } from "./page-readiness.js";
 import { withRegexOutcomes } from "./regex-outcomes.js";
 import {
   asksAboutRules,
+  bareItemName,
   kindChoicesIn,
   namesAptySubject,
   type Route,
@@ -1560,6 +1561,13 @@ export function createDiagnosisResponder(
       named = await namedInContent(input, sources, runContext, wordKind);
       if (named) rememberNamed(conversation, input, named);
     }
+    // A name the content does not publish is checked as typed, so the
+    // answer says it is not published rather than listing every item.
+    const typed =
+      !named && found && "kind" in found && !found.query
+        ? bareItemName(input)
+        : undefined;
+    if (typed && found && "kind" in found) found = { ...found, query: typed };
     let grounded: ContentKind | undefined;
     if (named) {
       const [first] = named;

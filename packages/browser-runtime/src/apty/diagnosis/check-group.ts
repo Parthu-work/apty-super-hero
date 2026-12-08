@@ -103,7 +103,8 @@ export function collect(
       ruleId: f.ruleId,
       version,
       ...(f.evidence?.length ? { evidence: f.evidence } : {}),
-      ...(f.reason ? { reason: f.reason } : {}),
+      // The row prints its reason under its label: the same sentence twice reads as two rows.
+      ...(f.reason && f.reason !== f.label ? { reason: f.reason } : {}),
       ...(f.cardPageId ? { cardPageId: f.cardPageId } : {}),
     });
     const kind =

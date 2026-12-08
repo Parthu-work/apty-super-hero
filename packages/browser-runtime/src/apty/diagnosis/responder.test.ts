@@ -945,6 +945,62 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
     });
 
     it.each([
+      [
+        "a published name with no article",
+        ["Create Quarterly Reports"],
+        "Create quarterly reports workflow is not visible in widget",
+        "Create Quarterly Reports",
+      ],
+      [
+        "a name that opens like a how-to, not published",
+        ["How to schedule quarterly reports"],
+        "How to plan quarterly reports workflow is not visible in widget",
+        "How to plan quarterly reports",
+      ],
+    ])("%s runs the workflow check by that name (hand test 2026-12-08)", async (_case, names, message, name) => {
+      const filesOf = published(version, { workflow: names });
+      const answered = await createDiagnosisResponder({ filesOf })(message, {
+        runContext: {},
+      });
+      expect(answered?.params).toEqual({ kind: "workflow", name });
+    });
+
+    it("a broken step balloon checks the named workflow's steps, not its start (hand test 2026-12-08)", async () => {
+      const filesOf = published(version, {
+        workflow: ["Set Up Team Defaults"],
+      });
+      const message =
+        "why set up team defaults workflow ballon is coming as broken step";
+      const answered = await createDiagnosisResponder({ filesOf })(message, {
+        runContext: {},
+      });
+      expect(answered?.params).toEqual({
+        kind: "workflow",
+        name: "Set Up Team Defaults",
+        problem: "element-not-found",
+      });
+      await createDiagnosisResponder({ filesOf, intakeOf: waiting })(message, {
+        runContext: {},
+      });
+      expect(waiting).toHaveBeenLastCalledWith(
+        {},
+        expect.objectContaining({ symptoms: ["S-STEP"] }),
+      );
+    });
+
+    it("'is there any visibility rule for code tooltip' checks that tooltip (hand test 2026-12-08)", async () => {
+      const filesOf = published(version, { tooltip: ["Billing > Code"] });
+      const answered = await createDiagnosisResponder({ filesOf })(
+        "is there any visibility rule for code tooltip ?",
+        { runContext: {} },
+      );
+      expect(answered?.params).toEqual({
+        kind: "tooltip",
+        name: "Billing > Code",
+      });
+    });
+
+    it.each([
       ["launcher", "S-LAUNCHER"],
       ["announcement", "S-ANNOUNCE"],
       ["validation", "S-VALIDATION"],
@@ -1412,10 +1468,10 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
         "why does this take so long",
       ])("no Apty subject, no content read: %s", async (message) => {
         const { filesOf, intakeOf } = ordered(version, "workflow");
-        const answered = await createDiagnosisResponder({ filesOf, intakeOf })(
-          message,
-          { runContext: {} },
-        );
+        const answered = await createDiagnosisResponder({
+          filesOf,
+          intakeOf,
+        })(message, { runContext: {} });
         expect(filesOf).not.toHaveBeenCalled();
         expect(answered?.decision).toMatchObject({ route: "model" });
       });

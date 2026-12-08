@@ -6,6 +6,14 @@ full commit-level history.
 
 ## 0.2.0 — 2026-12-08
 
+- **Hand-test fixes (2026-12-08, second round)**:
+  - A name typed before the kind word with no "the" ("<name> workflow is not visible in widget") is the item checked, also when it opens like a how-to ("How to <name> workflow is not visible"); a name the content does not publish is checked as typed, so the answer says it is not published rather than listing every item.
+  - "<name> workflow balloon is coming as a broken step" runs the step check of that workflow; "balloon", "bubble", "step" and "pop-up" are never taken as the name.
+  - "Is there any visibility rule for <name> tooltip" checks that tooltip; "check if any custom script is being applied" and "is any custom javascript injected here" run the script check.
+  - A question about an element's state ("why is the <name> button disabled / greyed out / not clickable") offers the model the element search, the selector check and the runtime diagnostics, and no action tool; a custom-script question offers the Apty files, the check and the Apty page logs.
+  - A checklist row whose reason only repeats its label shows the sentence once (it read as two rows, e.g. a redacted screenTokenFunction).
+  - Run checks waits until an ID the intake card said cannot be used is changed, so pressing it no longer posts the same card again.
+
 - **Pilot-readiness fixes (2026-12-08)**:
   - "What is / what are the rules for <name>" runs that item's check on 4.x and 5.x for every kind, and asks which kind when two kinds publish the name. The answer lists each published rule (visibility, segment, entry point), each condition's type, operator and redacted value, and its result on the page: true, false, or not decided with the reason. A how-to with no published name still goes to the model.
   - With ask-first on, a named item reads no content file before Run checks; the intake card shows the kind from the words, or "Apty item (kind decided after Run checks)". A bare "why" with no Apty subject runs no name lookup.

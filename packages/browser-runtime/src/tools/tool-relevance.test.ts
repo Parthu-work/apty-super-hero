@@ -445,3 +445,47 @@ describe("an Apty question gets the tools that read the published content", () =
     ).not.toContain("fetch_apty_file");
   });
 });
+
+describe("questions the 2026-12-08 hand test asked with page-reading tools missing", () => {
+  it.each([
+    "why create report button is disabled on this page?",
+    "why is the save button greyed out",
+    "the submit button is not clickable",
+  ])("an element's state reads the element and the console, offering no action tool: %s", (message) => {
+    const offered = names(selectRelevantTools(message));
+    expect(toolRouteOf(message)).toBe("symptom");
+    expect(offered.length).toBeLessThanOrEqual(TOOL_ROUTE_BUDGETS.symptom ?? 0);
+    expect(offered).toEqual(
+      expect.arrayContaining([
+        "search_elements",
+        "analyze_element_selectors",
+        "get_runtime_diagnostics",
+      ]),
+    );
+    expect(offered).not.toContain("click");
+    expect(offered).not.toContain("fill_form");
+  });
+
+  it.each([
+    "could you check if any custom script is being applied",
+    "is there a custom script on this page",
+    "is any custom javascript injected here",
+  ])("a custom script question reads the application script and the Apty logs: %s", (message) => {
+    const offered = names(selectRelevantTools(message));
+    expect(toolRouteOf(message)).toBe("symptom");
+    expect(offered.length).toBeLessThanOrEqual(TOOL_ROUTE_BUDGETS.symptom ?? 0);
+    expect(offered).toEqual(
+      expect.arrayContaining([
+        "run_diagnosis",
+        "fetch_apty_file",
+        "get_apty_page_logs",
+      ]),
+    );
+  });
+
+  it("a request to press a button still gets the action tools", () => {
+    expect(names(selectRelevantTools("click the save button"))).toContain(
+      "click",
+    );
+  });
+});

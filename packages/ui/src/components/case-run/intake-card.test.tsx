@@ -203,6 +203,33 @@ describe("IntakeCard", () => {
     expect(await violations()).toEqual([]);
   });
 
+  it("waits for an ID it said cannot be used to be changed, so Run checks does not post the same card again (hand test 2026-12-08)", () => {
+    const onRun = vi.fn();
+    render(
+      <IntakeCard
+        intake={intakeOf({
+          fields: [
+            { field: "version", value: "5.x", from: "given" },
+            {
+              field: "applicationId",
+              value: "12",
+              from: "given",
+              issue: { kind: "shape", version: "5.x", expected: "uuid" },
+            },
+          ],
+        })}
+        onRun={onRun}
+      />,
+    );
+
+    const run = screen.getByRole("button", { name: "Run checks" });
+    expect(run).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Application ID"), {
+      target: { value: OTHER },
+    });
+    expect(run).toBeEnabled();
+  });
+
   it("asks before using a tenant other than the page's, and says to open the page", () => {
     render(
       <IntakeCard
