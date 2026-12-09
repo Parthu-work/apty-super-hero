@@ -407,6 +407,30 @@ describe("4.x script and style files (D-01, WP16)", () => {
     });
   });
 
+  it("sends the 4.x Client's header, and says why a 401 or 403 may not be what the player gets", async () => {
+    const E4 = `${CDN}/tenant-k/app-7/env-1`;
+    const { replay, context, calls } = await four({
+      [`${E4}/flow.json`]: {
+        status: 401,
+        body: '{"message":"Missing client-token cookie","status":"401"}',
+      },
+      [`${E4}/tooltip.json`]: { status: 403, body: "" },
+    });
+    expect(await replay.fetchFile(context, "flow.json")).toMatchObject({
+      ok: false,
+      failure: "http_401",
+      httpStatus: 401,
+      detail: expect.stringContaining("sends no cookies (apty_client_token)"),
+    });
+    expect(await replay.fetchFile(context, "tooltip.json")).toMatchObject({
+      failure: "http_403",
+      detail: expect.stringContaining("never published"),
+    });
+    expect(
+      new Headers(calls.at(-1)?.init?.headers).get("AptyCustomHeaderKey"),
+    ).toBe("AptyCustomHeaderValue");
+  });
+
   it("reads the host's not-found page as not published", async () => {
     const { replay, context } = await four({
       [`${CDN}/tenant-k/app-7/env-1/custom-js.js`]: {
@@ -476,6 +500,7 @@ describe("fetchFile", () => {
         credentials: "omit",
         redirect: "error",
       });
+      expect(new Headers(init?.headers).has("AptyCustomHeaderKey")).toBe(false);
     }
   });
 
@@ -1530,6 +1555,42 @@ describe("the WP2 review fixes", () => {
     expect(await resolved(regexHosted.replay)).toMatchObject({
       contentURL: `${HOSTED}/contents`,
       environmentId: "2",
+    });
+  });
+
+  it("matches a 4.x self-hosted page again on the default host, with that host's regex flag, when the first match finds no application", async () => {
+    const apps = [
+      {
+        id: 7,
+        environments: {
+          4: {
+            url: "^https://crm\\.example\\.com/leads/\\d+$",
+            hostedContentUrl: "https://apty.customer.example",
+          },
+        },
+      },
+    ];
+    const regexOn = { regExpUrl: { status: true } };
+    const { replay } = source(
+      {
+        [`${T4}/app-urls.json`]: apps,
+        [`${T4}/feature-flag.json`]: regexOn,
+      },
+      { page: onPage(four({ isSelfHosted: true })) },
+    );
+    expect(await resolved(replay)).toMatchObject({
+      contentURL: CDN4,
+      applicationId: "7",
+      environmentId: "4",
+      idsFrom: { environment: "url-match" },
+    });
+    const flagOff = source(
+      { [`${T4}/app-urls.json`]: apps },
+      { page: onPage(four({ isSelfHosted: true })) },
+    );
+    expect(await flagOff.replay.resolveContext()).toMatchObject({
+      ok: false,
+      failure: "no_environment_match",
     });
   });
 

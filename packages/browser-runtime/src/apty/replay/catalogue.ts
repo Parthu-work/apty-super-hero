@@ -162,6 +162,7 @@ export const FILES_4X: readonly AptyFileSpec[] = [
   env4("knowledge-content.json", "knowledge content"),
   env4("smart-canvas-templates.json", "smart canvas templates"),
   env4("activities.json", "activities"),
+  env4("most-used-content.json", "most used content"),
   // getSegmentJS, getCustomJS, getCustomCSS: text bodies with an empty-string
   // default (apty-assist @bbb4cbc player3.0/src/api/backend.ts:302-320).
   {

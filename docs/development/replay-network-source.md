@@ -139,6 +139,7 @@ tenant, application and environment, and runs its checks on the answers.
   `GetDataFromCDN`, sending the header `AptyCustomHeaderKey`
   (`src/background-scripts/send-request.ts:9-34`). In Injected mode, axios
   makes it with no custom header (`src/api/requests/send-request.ts:85-100`).
+  The Agent sends the header unless the page's player is in Injected mode.
 - **Unpublished files.** A `status: 404` payload means the fallback is used
   (`http.ts:278-284`). The body `{"message":"No data found","status":404}`
   appears in a code comment (`window.var.js:20`); the server side is
@@ -177,7 +178,7 @@ tenant, application and environment, and runs its checks on the answers.
 |---|---|---|
 | tenant | content-config.json, feature-flag.json, properties.json, app-urls.json, tenant-config.json | `tenant-{key}/{file}` (`backend.ts:266-268,292-300,460-467,615-622`) |
 | application | content-config.json, app-data.json, segments.json, rules.json, langs.json, tags.json, keywords.json, styles.json, themes.json | `tenant-{key}/app-{a}/{file}` (`backend.ts:286-290`) |
-| environment | tooltip, flow, launcher, validation, announcement, form, onboarding, knowledge-content, smart-canvas-templates, activities `.json`; segment-js.js, custom-js.js, custom-css.css | `tenant-{key}/app-{a}/env-{n}/{file}` (`backend.ts:274-284`) |
+| environment | tooltip, flow, launcher, validation, announcement, form, onboarding, knowledge-content, smart-canvas-templates, activities, most-used-content `.json`; segment-js.js, custom-js.js, custom-css.css | `tenant-{key}/app-{a}/env-{n}/{file}` (`backend.ts:274-284`) |
 | flow steps | flow-{id}.json | environment (`flows.effects.ts:168`) |
 | user | users/{userId}.json | application (`user-identification.effects.ts:422`) |
 | root | system-config.json, config.json, langs.json, locales/{code}.json | `{file}` (`main.bootstrap.ts:200-222`; `i18n.effects.ts:40-77`) |
