@@ -129,6 +129,26 @@ const fail = (
   extra: { path?: string; httpStatus?: number } = {},
 ): AptyFileResult => ({ ok: false, file, failure, detail, ...extra });
 
+/**
+ * Refusals the 4.x player may not get: the widget SSO Lambda asks every
+ * tenant for its cookie (apty-assist
+ * `widget-authentication-lambda/src/services/tenant-config-service.ts:173-181`),
+ * and a private bucket answers a missing key with 403.
+ */
+function httpDetail(
+  version: AptyContentContext["version"],
+  status: number,
+): string {
+  const answered = `The content host answered HTTP ${status}.`;
+  if (version !== "4.x") return answered;
+  if (status === 401) {
+    return `${answered} The Agent sends no cookies (apty_client_token), so a host that asks for the widget SSO login refuses it; the signed-in player may be served.`;
+  }
+  return status === 403
+    ? `${answered} A private bucket also answers 403 for a file that was never published.`
+    : answered;
+}
+
 type BodyRead =
   | { ok: true; text: string }
   | { ok: false; reason: "file_limit" | "case_limit" | "stopped" };
@@ -299,7 +319,7 @@ export function createReplaySource({
   /**
    * The query a file is asked with. Root files (B2) are not in content-config:
    * a language's strings take the player's release as `timestamp` (the
-   * player busts that cache by its version, cdn.service.ts:336-343), now
+   * player busts that cache by its version, cdn.service.ts:337-344), now
    * when the release is unknown; the built-in themes take none
    * (cdn-reader-api.ts:151-155).
    */
@@ -431,7 +451,11 @@ export function createReplaySource({
       );
     }
     const url = `${key}${await suffixFor(context, file, spec)}`;
-    const headers: Record<string, string> = {};
+    // The 4.x background's own header (send-request.ts:9-34); Injected mode's axios sends none.
+    const headers: Record<string, string> =
+      context.version === "4.x" && context.mode !== "injected"
+        ? { AptyCustomHeaderKey: "AptyCustomHeaderValue" }
+        : {};
     if (cached?.etag) headers["If-None-Match"] = cached.etag;
     if (cached?.lastModified)
       headers["If-Modified-Since"] = cached.lastModified;
@@ -457,7 +481,7 @@ export function createReplaySource({
         const failed = fail(
           file,
           httpFailure(response.status),
-          `The content host answered HTTP ${response.status}.`,
+          httpDetail(context.version, response.status),
           { path, httpStatus: response.status },
         );
         if (response.status === 404) unpublished.set(key, failed);
@@ -697,6 +721,38 @@ export function createReplaySource({
   }
 
   /**
+   * 4.x self-hosted with no application on the first match: the player stays
+   * on the default host and matches again with that host's regex flag
+   * (main.bootstrap.ts:138-149,296-303).
+   */
+  async function secondMatch4x(
+    context: AptyContentContext,
+    apps: unknown[],
+    pageUrl: string,
+    given: { environmentId?: string },
+  ): Promise<AptyContextResult> {
+    const match = await match4x(apps, pageUrl, await regexFlag4x(context));
+    if (!match.ok) return noMatch(match.reason, match.regexWhy);
+    const environmentId = given.environmentId ?? match.environmentId;
+    const { applicationId } = match;
+    if (adapterFor("4.x").idIssue({ applicationId, environmentId })) {
+      return noMatch("no_match");
+    }
+    return {
+      ok: true,
+      context: {
+        ...context,
+        applicationId,
+        environmentId,
+        idsFrom: {
+          ...context.idsFrom,
+          environment: given.environmentId ? "given" : "url-match",
+        },
+      },
+    };
+  }
+
+  /**
    * 4.x self-hosted (main.bootstrap.ts:138-150, 210; app.helper.ts:89-99):
    * the player picks the application and its `hostedContentUrl` with the
    * page config's own flag before it reads any feature flag, switches to
@@ -723,7 +779,11 @@ export function createReplaySource({
         config.pageUrl,
         config.regExpUrlFlag === true,
       );
-      if (!pre.ok) return noMatch(pre.reason, pre.regexWhy);
+      if (!pre.ok) {
+        return pre.reason === "regex_unchecked"
+          ? noMatch(pre.reason, pre.regexWhy)
+          : secondMatch4x(context, apps, config.pageUrl, given);
+      }
       app = apps.find(
         (a): a is Rec => isRec(a) && String(a.id) === pre.applicationId,
       );

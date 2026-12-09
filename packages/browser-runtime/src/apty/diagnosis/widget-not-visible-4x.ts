@@ -10,6 +10,7 @@ import {
   FILE_PROBLEMS,
   fileOf,
   fileParams,
+  forbiddenNote4x,
   isRec,
   jsonOf,
   makeGate,
@@ -182,6 +183,9 @@ type Pick =
 /** The regex worker's outcome for a pattern on this page (owner decision, 2026-11-28). */
 type RegexLookup = (pattern: string) => RegexOutcome;
 
+/** The environment app-data.json gives the player, or where its walk threw. */
+type EnvPick = string | { envId: string; invalidPattern: string };
+
 /**
  * `getActiveApplication` (`injected.helpers.ts:18-49`): applications in
  * array order, each one's environments in `environmentOrder`; an
@@ -216,19 +220,24 @@ function pickEnvironment4x(
   return { none: true };
 }
 
-/** `getEnvironment` (`app.helper.ts:89-99`): the same walk over app-data.json's environments, else production. */
+/**
+ * `getEnvironment` (`app.helper.ts:89-99`): the same walk over app-data.json's
+ * environments, else production. A pattern that throws ends it, and
+ * `isPlayerEnabled` reads that as the player off (`app.helper.ts:101-108`).
+ */
 function appDataEnvironment(
   environments: Rec,
   pageUrl: string,
   regexFlag: boolean,
   regex: RegexLookup,
-): string {
+): EnvPick {
   for (const envId of environmentOrder(environments)) {
     const url = text((environments[envId] as Rec | undefined)?.url);
     if (!url) continue;
-    // A pattern that throws, or that took too long, is read as no match here.
-    const regexMatch = regexFlag && regex(url) === "match";
-    if (regexMatch || starPatternMatches(url, pageUrl)) return envId;
+    const outcome = regexFlag ? regex(url) : "no_match";
+    if (outcome === "invalid") return { envId, invalidPattern: url };
+    // A pattern that took too long is read as no match here.
+    if (outcome === "match" || starPatternMatches(url, pageUrl)) return envId;
   }
   return PRODUCTION_ENV;
 }
@@ -294,7 +303,7 @@ export function diagnoseWidgetNotVisible4x(
       ruleId: "W4X-01",
       cardPageId: CARD_4X["W4X-01"],
       params: { variant: "failed", httpStatus: appUrls.httpStatus ?? 0 },
-      summary: `app-urls.json failed${appUrls.httpStatus ? ` (HTTP ${appUrls.httpStatus})` : ""}; the 4.x player finds no application in a failed answer, so the widget does not show.`,
+      summary: `app-urls.json failed${appUrls.httpStatus ? ` (HTTP ${appUrls.httpStatus})` : ""}; the 4.x player finds no application in a failed answer, so the widget does not show.${forbiddenNote4x(appUrls)}`,
       fix: "Fix the failing request (its status and the Console say why), then reload.",
       evidence: [
         `app-urls.json: ${appUrls.status}${appUrls.httpStatus ? ` (HTTP ${appUrls.httpStatus})` : ""}`,
@@ -519,7 +528,7 @@ function audienceFor4x(
   evidence: ClientEvidence,
   gates: GateResult[],
   chosen: Environment4x,
-  envIdOf: (environments: Rec) => string,
+  envIdOf: (environments: Rec) => EnvPick,
 ): DiagnosisResult {
   const causes: Cause[] = [];
   const appDataFile = fileOf(evidence, "app-data.json");
@@ -573,10 +582,23 @@ function audienceFor4x(
       );
     }
     const environments = (appData.environments ?? {}) as Rec;
-    const envId = envIdOf(environments);
+    const picked = envIdOf(environments);
+    const envId = typeof picked === "string" ? picked : picked.envId;
     const env = environments[envId] as Rec | undefined;
     const envLabel = labelOf(chosen.app, envId, env ?? chosen.env);
-    if (!env?.enablePlayer && pulseOnly(evidence, appData, env)) {
+    if (typeof picked !== "string") {
+      causes.push({
+        ruleId: "W4X-04",
+        cardPageId: CARD_4X["W4X-04"],
+        params: { env: envLabel },
+        summary: `In app-data.json, ${envLabel} has a URL that is not a valid regular expression; with the tenant's regex URL flag on, the 4.x player reads the player as off, so the widget does not show.`,
+        fix: "In 4.x Admin, correct the environment's URL (or turn the regex URL flag off), publish and reload.",
+        evidence: [
+          `app-data.json environments[${envId}].url = ${picked.invalidPattern}`,
+          "feature-flag.json: regExpUrl.status on",
+        ],
+      });
+    } else if (!env?.enablePlayer && pulseOnly(evidence, appData, env)) {
       // D-16 (main.bootstrap.ts:328-331, index.tsx:300-325): with the player
       // off and Pulse on for the tenant, app and environment, the 4.x
       // client starts in Pulse-only mode and renders no widget, by design.

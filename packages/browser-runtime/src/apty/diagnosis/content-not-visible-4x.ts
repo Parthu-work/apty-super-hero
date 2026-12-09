@@ -14,6 +14,7 @@ import {
   FILE_PROBLEMS,
   fileOf,
   fileParams,
+  forbiddenNote4x,
   jsonOf,
   makeGate,
   type Rec,
@@ -317,7 +318,7 @@ export function diagnoseContentNotVisible4x(
       "fail",
       "C4X-00",
       problem.reason,
-      problem.text(flowFile),
+      problem.text(flowFile) + forbiddenNote4x(flowFile),
       fileParams(flowFile),
     );
     return finish(draft, [data], {

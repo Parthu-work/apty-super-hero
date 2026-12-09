@@ -27,6 +27,10 @@
  *   (`src/inject-template.js:136-148,162-169`).
  * - D-26: a 401 answer is passed on as the file's content
  *   (`src/background-scripts/send-request.ts:77-110`, `src/api/http.ts:278-284`).
+ *   The widget SSO Lambda asks every tenant for the `apty_client_token`
+ *   cookie (`widget-authentication-lambda/src/services/tenant-config-service.ts:173-181`,
+ *   `src/utils/env.ts:6`), so a 401 to the Agent, which sends no cookies,
+ *   says nothing of the player's read whatever the SSO flags say.
  * - D-27: widget SSO tries 5 times, 60 s apart, before the player starts
  *   (`src/shared/helpers/sso.helpers.ts:18-19,84-101`, `src/main.bootstrap.ts:186-197`).
  * - D-04: `application_data` segment keys come from the application's own
@@ -363,6 +367,15 @@ function unauthorizedRow(input: Platform4xInput): Finding | undefined {
     ...row("LD4-D-26", "D-26", "Load", "unauthorized"),
     evidence: denied.slice(0, 5).map((name) => `${name}: HTTP 401`),
   };
+  if (input.evidence.fromCdn) {
+    return {
+      ...base,
+      label: `${denied.length} file(s) answered 401 to the Agent, which sends no cookies (apty_client_token)`,
+      status: "unknown",
+      reason:
+        "The content host refused the Agent's own read. A host behind the widget SSO login asks for the apty_client_token cookie, which the Agent never sends, so the signed-in player may be served these files. If the player is refused too, it reads the 401 answer as the file itself.",
+    };
+  }
   if (ssoGated(input)) {
     return {
       ...base,

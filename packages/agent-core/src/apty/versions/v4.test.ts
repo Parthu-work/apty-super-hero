@@ -107,8 +107,23 @@ describe("4.x timestamps (content-config.helper.ts:5-29, main.bootstrap.ts:133-1
   it("takes the environment's entry, else the merged latest (the larger of tenant and application), else now", () => {
     expect(at("flow.json", "environment", "1")).toBe("31");
     expect(at("flow.json", "environment", "2")).toBe("300");
-    expect(at("app-data.json", "application")).toBe("30");
     expect(at("segments.json", "application")).toBe("300");
+  });
+
+  it("stamps app-data.json from the tenant content-config alone, as getPublishedPlayerConfig does", () => {
+    expect(at("app-data.json", "application")).toBe("100");
+    expect(
+      adapter4x.timestamp({
+        file: "app-data.json",
+        scope: "application",
+        applicationId: "7",
+        configs: {
+          tenant: { latest: 100, "app-7": { "app-data.json": 40 } },
+          application,
+        },
+        now: NOW,
+      }),
+    ).toBe("40");
   });
 
   it("stamps tenant files read before the application from the tenant content-config alone", () => {

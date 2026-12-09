@@ -526,7 +526,7 @@ describe("widget-not-visible on 5.x, whose player never turns the regex URL flag
   const envGates = (result: ReturnType<typeof diagnoseWidgetNotVisible>) =>
     result.gates.filter((g) => g.id === "environment-match");
 
-  it("decides with wildcard matching alone (apty-dap cdn.service.ts:933 returns DEFAULT_FEATURE_FLAGS)", () => {
+  it("decides with wildcard matching alone (apty-dap cdn.service.ts:955-957 returns DEFAULT_FEATURE_FLAGS)", () => {
     const regexOnly = diagnoseWidgetNotVisible(
       files((f) => {
         (envs(f)[1] as Rec).urls = [REGEX_ONLY];

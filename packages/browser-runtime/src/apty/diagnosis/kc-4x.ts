@@ -204,20 +204,28 @@ function sectionFindings(ctx: Ctx): Finding[] {
   const favourites = flagOn(ctx.flags, "clientFavoriteContent");
   const id = String(g.item.id);
   const out: Finding[] = [];
-  const used = jsonOf(input.evidence, "most-used-content.json");
+  const usedFile = fileOf(input.evidence, "most-used-content.json");
+  const used = usedFile.status === "ok" ? usedFile.json : undefined;
+  // A file not published gives the player an empty section (backend.ts:373-377).
   const usedIds =
     isRec(used) && Array.isArray(used.knowledgeCenter)
       ? used.knowledgeCenter.map(String)
-      : undefined;
+      : usedFile.status === "ok" ||
+          usedFile.status === "empty" ||
+          (usedFile.status === "http_error" && usedFile.httpStatus === 404)
+        ? []
+        : undefined;
   const rank = usedIds ? usedIds.indexOf(id) : -1;
   out.push({
     ...row("KC4-D-30", "D-30", "Item", "most-used"),
     label: !mostUsed
       ? "Most-used section: does not apply (its flag is off)"
-      : rank < 0
-        ? `Most-used section: on; "${g.name}" is not in it`
-        : `Most-used section: on; "${g.name}" is number ${rank + 1} of its knowledge content`,
-    status: "info",
+      : !usedIds
+        ? `Most-used section: on; whether "${g.name}" is in it is not known (most-used-content.json was not read)`
+        : rank < 0
+          ? `Most-used section: on; "${g.name}" is not in it`
+          : `Most-used section: on; "${g.name}" is number ${rank + 1} of its knowledge content`,
+    status: mostUsed && !usedIds ? "unknown" : "info",
   });
   if (mostUsed && rank >= MOST_USED_LIMIT) {
     out.push({
