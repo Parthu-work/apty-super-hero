@@ -461,7 +461,7 @@ describe("4.x script and style files (D-01, WP16)", () => {
   });
 
   it("sends the 4.x Client's header, and says why a 401 or 403 may not be what the player gets", async () => {
-    const E4 = `${CDN}/tenant-k/app-7/env-1`;
+    const E4 = `${CDN_4X}/tenant-k/app-7/env-1`;
     const { replay, context, calls } = await four({
       [`${E4}/flow.json`]: {
         status: 401,
