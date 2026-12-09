@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { checkContentHost } from "./content-host.js";
+import {
+  checkContentHost,
+  contentBaseOf,
+  contentUrlPartsIn,
+  versionOfContentHost,
+} from "./content-host.js";
 
 const refused = (url: string, version: "4.x" | "5.x" = "5.x", policy = []) =>
   checkContentHost(url, version, policy).ok === false;
@@ -96,5 +101,52 @@ describe("checkContentHost (A1: one gate for every content host)", () => {
         ),
       },
     );
+  });
+});
+
+describe("a content URL the SE pastes", () => {
+  const FILE =
+    "https://client.app.apty.io/tenant-wMpRW6Wd/app-904/env-2/flow.json?timestamp=1791448739425&token=";
+
+  it("gives its base, which then passes the gate", () => {
+    expect(contentBaseOf(FILE)).toBe("https://client.app.apty.io");
+    expect(contentBaseOf("https://cdn.corp.example/apty/tenant-k/x.json")).toBe(
+      "https://cdn.corp.example/apty",
+    );
+    expect(contentBaseOf("https://client.app.apty.ai/")).toBe(
+      "https://client.app.apty.ai",
+    );
+    expect(contentBaseOf("ftp://client.app.apty.io")).toBeUndefined();
+    expect(contentBaseOf("not a url")).toBeUndefined();
+    expect(checkContentHost(contentBaseOf(FILE) as string, "4.x", [])).toEqual({
+      ok: true,
+      base: "https://client.app.apty.io",
+    });
+  });
+
+  it("gives the host, IDs and version of a content file's URL in any text", () => {
+    expect(contentUrlPartsIn(`the player asks for ${FILE} and fails`)).toEqual({
+      contentURL: "https://client.app.apty.io",
+      tenantId: "wMpRW6Wd",
+      applicationId: "904",
+      environmentId: "2",
+      version: "4.x",
+    });
+    expect(
+      contentUrlPartsIn(
+        "https://client.app.apty.ai/tenant-0f000000-0000-7000-8000-000000000000/app-urls.json",
+      ),
+    ).toEqual({
+      contentURL: "https://client.app.apty.ai",
+      tenantId: "0f000000-0000-7000-8000-000000000000",
+      version: "5.x",
+    });
+    expect(contentUrlPartsIn("https://example.com/home")).toBeUndefined();
+  });
+
+  it("names the version whose Apty domain a host is on", () => {
+    expect(versionOfContentHost("https://client.eu1.apty.io")).toBe("4.x");
+    expect(versionOfContentHost("https://apty.ai")).toBe("5.x");
+    expect(versionOfContentHost("https://notapty.io")).toBeUndefined();
   });
 });

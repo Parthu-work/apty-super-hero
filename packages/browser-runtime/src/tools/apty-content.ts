@@ -4,10 +4,11 @@
  * Agent (`../apty/replay/`). The check packs call the same functions without
  * the model.
  *
- * SECURITY: no tool takes a URL. The host is the page's Apty content URL or
- * an origin the organization policy names (`contentOrigin` must be one of
- * them); a file must be in the player's catalogue; IDs must be plain path
- * segments. Bodies pass the body deny list and redaction before the model
+ * SECURITY: no tool takes a file URL. The host is the page's Apty content
+ * URL or a `contentOrigin` the SE named, and either passes the one gate
+ * (`checkContentHost`): an `https://*.apty.io` (4.x) or `https://*.apty.ai`
+ * (5.x) host, or one the organization policy names. A file must be in the
+ * player's catalogue; IDs must be plain path segments. Bodies pass the body deny list and redaction before the model
  * sees a summary, and live in memory for the case only.
  */
 import {
@@ -95,7 +96,7 @@ export const resolveAptyContextTool = tool({
     "Find the Apty tenant, application, environment, version and mode for this case: from the IDs the SE gave (pass them), or else from the page's Apty config and its URL. " +
     "IDs given here are pinned for the case: the checks then read the published files for them. Read-only; makes at most one request (app-urls.json). " +
     "When a check asks for the Apty player's version and the SE gives it (5.x Extension mode: the Apty Client's version on chrome://extensions), pass it as playerVersion, alone or with the IDs: it is kept for the case. " +
-    "On failure returns a named reason: ids_missing, id_not_given, no_apty, host_not_allowed, no_environment_match, or a fetch failure.",
+    "On failure returns a named reason: ids_missing, id_not_given, no_apty, host_missing, host_not_allowed, no_environment_match, or a fetch failure.",
   parameters: z.object({
     tenantId: ID.optional(),
     applicationId: ID.optional(),
@@ -112,7 +113,7 @@ export const resolveAptyContextTool = tool({
       .string()
       .optional()
       .describe(
-        "Only when the SE names a content host and the page has no Apty: must be an origin the organization policy allows.",
+        "The content host the SE gave when the page shows no Apty config (host_missing): an https://*.apty.io (4.x) or https://*.apty.ai (5.x) host, or one the policy names. A pasted content-file URL also works.",
       ),
   }),
   execute: async (input, context) => {

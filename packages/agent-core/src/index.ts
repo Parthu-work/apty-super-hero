@@ -19,7 +19,11 @@ export {
 export {
   APTY_CONTENT_DOMAIN,
   type ContentHostVerdict,
+  type ContentUrlParts,
   checkContentHost,
+  contentBaseOf,
+  contentUrlPartsIn,
+  versionOfContentHost,
 } from "./apty/content-host.js";
 export {
   type AptyContentContext,
@@ -47,6 +51,8 @@ export type {
   IntakeFrom,
   IntakeIds,
   IntakeIssue,
+  IntakePageReason,
+  IntakeProblemCode,
   ItemKind,
 } from "./apty/coverage/intake.js";
 export {

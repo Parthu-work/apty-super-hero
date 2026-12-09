@@ -3063,6 +3063,19 @@
     "title": "Before the checks run",
     "askFirst": "Ask-first mode is on: no Apty file is read until you press Run checks.",
     "openPage": "Open the page where it fails, then ask again, or give the IDs below.",
+    "page": {
+      "no-tab": "No page is open for this chat. Give the version, IDs and content host below, or open the page where it fails and ask again.",
+      "not-readable": "This page can't be read. Give the version, IDs and content host below, or open the page where it fails and ask again.",
+      "no-apty": "This page shows no Apty player. If this is the page where it fails, give the version, IDs and content host below.",
+      "no-config": "Apty is on this page, but its config can't be read. Give the version, IDs and content host below, or paste the URL of a content file the player requested (DevTools → Network, filter tenant-).",
+      "client-config-unreadable": "The Apty Client is installed, but its config can't be read. Give the version, IDs and content host below, or paste the URL of a content file the player requested (DevTools → Network, filter tenant-)."
+    },
+    "problem": {
+      "host_missing": "No content host is known. Enter it, such as https://client.app.apty.io (4.x) or https://client.app.apty.ai (5.x), or paste the URL of a content file the player requested.",
+      "host_not_allowed": "That content host can't be read: it isn't an Apty content host (https://*.apty.io for 4.x, https://*.apty.ai for 5.x), and your organization's policy doesn't name it.",
+      "several_apps": "Several applications have that environment. Enter the application ID too.",
+      "no_environment_match": "No application in app-urls.json has that environment. Check the environment ID (and application ID) in Admin."
+    },
     "confirmTenant": "Use tenant {{tenant}} instead of this page's tenant ({{page}})?",
     "needed": "(needed)",
     "run": "Run checks",
@@ -3086,6 +3099,7 @@
       "tenantId": "Tenant ID",
       "applicationId": "Application ID",
       "environmentId": "Environment ID",
+      "contentURL": "Content host",
       "userId": "User ID"
     },
     "noun": {
@@ -3093,6 +3107,7 @@
       "tenantId": "A tenant ID",
       "applicationId": "An application ID",
       "environmentId": "An environment ID",
+      "contentURL": "A content host",
       "userId": "A user ID"
     },
     "from": {
@@ -3101,16 +3116,19 @@
       "pageUser": "found on the page",
       "message": "from your message",
       "pinned": "kept for this case",
-      "given": "entered here"
+      "given": "entered here",
+      "policy": "from your organization's policy"
     },
     "placeholder": {
-      "page": "Matched from the page URL when the checks run"
+      "page": "Matched from the page URL when the checks run",
+      "contentURL": "e.g. https://client.app.apty.io, or paste a content file's URL"
     },
     "issue": {
       "uuid": "{{noun}} is a UUID in {{version}}.",
       "key": "{{noun}} is a short key of letters, digits, - or _ in {{version}}.",
       "number": "{{noun}} is a number in {{version}}.",
-      "user": "A user ID cannot hold /, ?, #, %, \\ or spaces."
+      "user": "A user ID cannot hold /, ?, #, %, \\ or spaces.",
+      "host": "This isn't an Apty {{version}} content host (https://*.{{domain}}) or one your organization's policy names."
     }
   },
   "checklist": {

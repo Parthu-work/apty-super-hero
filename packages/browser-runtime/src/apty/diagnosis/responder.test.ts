@@ -1614,6 +1614,29 @@ describe("the intake (SE flow WP6)", () => {
     expect(mockSendMessage).not.toHaveBeenCalled();
   });
 
+  it("shows the card's version in the turn's chip, not 'unknown' (A-11)", async () => {
+    const respond = createDiagnosisResponder({
+      intakeOf: async () =>
+        waiting({
+          fields: [
+            { field: "version", value: "4.x", from: "given" },
+            { field: "tenantId", value: "wMpRW6Wd", from: "given" },
+            { field: "contentURL" },
+          ],
+          missing: ["contentURL"],
+          openPage: true,
+          pageReason: "no-apty",
+        }),
+    });
+    const answer = await respond("why isn't my Apty widget showing?", {
+      runContext: { conversationId: "s-v", tabId: 3 },
+    });
+    expect(answer?.decision).toMatchObject({
+      version: "4.x",
+      versionSource: "user",
+    });
+  });
+
   it("never shows or writes out a user ID read from the page", async () => {
     const respond = createDiagnosisResponder({
       intakeOf: async () => waiting(),

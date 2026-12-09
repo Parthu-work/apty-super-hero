@@ -2,8 +2,9 @@
  * Apty's published content, read by the Agent itself (replay): the same GET
  * requests the Apty Client makes to its public content host, from a tenant,
  * application and environment ID. Interfaces only; the browser runtime
- * fetches. Read-only by contract: no write, no credentials, no host but the
- * page's own content URL or one the organization policy names.
+ * fetches. Read-only by contract: no write, no credentials, no host but one
+ * that passes `checkContentHost`: an Apty content domain or one the
+ * organization policy names.
  */
 import type { LocalOnlyValue } from "./local-only.js";
 
@@ -53,7 +54,11 @@ export interface AptyContextInput {
   tenantId?: string;
   applicationId?: string;
   environmentId?: string;
-  /** A content origin: used only if the organization policy names it. */
+  /**
+   * A content host the SE or a tool call names, in place of the page's: an
+   * `https://*.apty.io` (4.x) or `https://*.apty.ai` (5.x) host, or one the
+   * organization policy names. A pasted content-file URL gives its base.
+   */
   contentURL?: string;
   /** The player's release as the SE gives it (the Client's version on chrome://extensions). */
   playerRelease?: string;
@@ -78,6 +83,8 @@ export type AptyFetchFailure =
 
 export type AptyContextFailure =
   | "ids_missing"
+  /** No content host is known: the page shows none and none was given. */
+  | "host_missing"
   | "host_not_allowed"
   | "no_apty"
   | "no_environment_match"

@@ -34,6 +34,71 @@ const originOf = (url: string): string | undefined => {
 const isIpLiteral = (hostname: string) =>
   hostname.startsWith("[") || /^[\d.]+$/.test(hostname);
 
+/** The version whose Apty domain `url`'s host is on, if either. */
+export function versionOfContentHost(url: string): AptyVersion | undefined {
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return undefined;
+  }
+  return (Object.keys(APTY_CONTENT_DOMAIN) as AptyVersion[]).find((version) => {
+    const domain = APTY_CONTENT_DOMAIN[version];
+    return host === domain || host.endsWith(`.${domain}`);
+  });
+}
+
+/**
+ * The content base in a URL the SE pastes: a content file's own URL
+ * (`…/tenant-{t}/app-{a}/env-{e}/flow.json?timestamp=…`) loses its query and
+ * everything from `/tenant-` on, so a base or a file URL both give the base.
+ * Undefined when `url` is not an http(s) URL. The result still passes
+ * `checkContentHost`.
+ */
+export function contentBaseOf(url: string): string | undefined {
+  let parsed: URL;
+  try {
+    parsed = new URL(url.trim());
+  } catch {
+    return undefined;
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    return undefined;
+  }
+  const path = parsed.pathname.replace(/\/tenant-[^/]*(?:\/.*)?$/, "");
+  return `${parsed.protocol}//${parsed.host}${path.replace(/\/+$/, "")}`;
+}
+
+export interface ContentUrlParts {
+  contentURL: string;
+  tenantId: string;
+  applicationId?: string;
+  environmentId?: string;
+  version?: AptyVersion;
+}
+
+const CONTENT_FILE_URL =
+  /\bhttps?:\/\/[^\s/?#"'<>]+(?:\/[^\s?#"'<>]*?)?\/tenant-([^/\s?#"'<>]+)(?:\/app-([^/\s?#"'<>]+)(?=\/))?(?:\/env-([^/\s?#"'<>]+)(?=\/))?(?=[/?#\s"'<>]|$)/i;
+
+/**
+ * The host, IDs and version in the first Apty content-file URL in `text`,
+ * as DevTools shows the player's requests; undefined when there is none.
+ */
+export function contentUrlPartsIn(text: string): ContentUrlParts | undefined {
+  const found = CONTENT_FILE_URL.exec(text);
+  if (!found?.[1]) return undefined;
+  const contentURL = contentBaseOf(found[0]);
+  if (!contentURL) return undefined;
+  const version = versionOfContentHost(contentURL);
+  return {
+    contentURL,
+    tenantId: found[1],
+    ...(found[2] ? { applicationId: found[2] } : {}),
+    ...(found[3] ? { environmentId: found[3] } : {}),
+    ...(version ? { version } : {}),
+  };
+}
+
 /**
  * `url` as a content base (origin and path, no trailing slash) if the Agent
  * may request files under it for `version`, or why not, naming what IT adds

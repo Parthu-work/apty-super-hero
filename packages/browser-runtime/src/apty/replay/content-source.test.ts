@@ -30,6 +30,8 @@ import {
 } from "./content-source";
 
 const CDN = "https://content.apty.ai";
+/** A 4.x host: the policy never lends a *.apty.ai host to a 4.x case (A-6). */
+const CDN_4X = "https://content.apty.io";
 const OTHER = "https://other-content.example";
 const TENANT = "0f000000-0000-7000-8000-000000000000";
 const APP = "0a000000-0000-7000-8000-000000000001";
@@ -247,7 +249,7 @@ describe("resolveContext", () => {
     });
   });
 
-  it("uses a host only from the page or the organization policy", async () => {
+  it("uses a host from the page, the SE or the organization policy, and asks for one when none is known", async () => {
     const policy = { policyOrigins: async () => [OTHER] };
     const noPage = { page: noApty, ...policy };
     expect(await resolved(source({}, noPage).replay, GIVEN)).toMatchObject({
@@ -263,14 +265,15 @@ describe("resolveContext", () => {
       await source({}, { page: noApty }).replay.resolveContext(GIVEN),
     ).toMatchObject({
       ok: false,
-      failure: "host_not_allowed",
+      failure: "host_missing",
+      detail: expect.stringContaining("https://client.app.apty.ai"),
     });
     expect(
       await source(
         {},
         { page: noApty, policyOrigins: async () => [OTHER, CDN] },
       ).replay.resolveContext(GIVEN),
-    ).toMatchObject({ ok: false, failure: "ids_missing" });
+    ).toMatchObject({ ok: false, failure: "host_missing" });
     expect(
       await resolved(
         source({}, { page: noApty, policyOrigins: async () => [OTHER, CDN] })
@@ -330,9 +333,59 @@ describe("resolveContext", () => {
     ).toMatchObject({ ok: false, failure: "host_not_allowed" });
   });
 
+  it("takes the base of a pasted content-file URL as the host", async () => {
+    const pasted = `${CDN_4X}/tenant-wMpRW6Wd/app-904/env-2/flow.json?timestamp=1791448739425&token=`;
+    expect(
+      await resolved(source({}, { page: noApty }).replay, {
+        version: "4.x",
+        tenantId: "wMpRW6Wd",
+        applicationId: "904",
+        environmentId: "2",
+        contentURL: pasted,
+      }),
+    ).toMatchObject({ contentURL: CDN_4X, environmentId: "2" });
+  });
+
+  it("never lends the policy's only host to a case of the other version", async () => {
+    const replay = source(
+      {},
+      { page: noApty, policyOrigins: async () => [CDN] },
+    ).replay;
+    expect(
+      await replay.resolveContext({
+        version: "4.x",
+        tenantId: "wMpRW6Wd",
+        applicationId: "904",
+        environmentId: "2",
+      }),
+    ).toMatchObject({
+      ok: false,
+      failure: "host_missing",
+      detail: expect.stringContaining("https://client.app.apty.io"),
+    });
+  });
+
+  it("does not use a 5.x page's config for 4.x IDs, which are another tenant's", async () => {
+    expect(
+      await source({}).replay.resolveContext({
+        tenantId: "wMpRW6Wd",
+        applicationId: "904",
+        environmentId: "2",
+      }),
+    ).toMatchObject({ ok: false, failure: "host_missing" });
+    expect(
+      await resolved(source({}).replay, {
+        tenantId: "wMpRW6Wd",
+        applicationId: "904",
+        environmentId: "2",
+        contentURL: CDN_4X,
+      }),
+    ).toMatchObject({ version: "4.x", contentURL: CDN_4X });
+  });
+
   it("asks for both IDs on 4.x", async () => {
     // A 4.x content host off *.apty.io needs the policy (A1).
-    const { replay } = source({}, { policyOrigins: async () => [CDN] });
+    const { replay } = source({}, { policyOrigins: async () => [CDN_4X] });
     expect(
       await replay.resolveContext({ version: "4.x", tenantId: "k" }),
     ).toMatchObject({
@@ -351,8 +404,8 @@ describe("resolveContext", () => {
 
   it("asks for a 4.x file the way player3.0 does, with its empty token", async () => {
     const { replay, calls } = source(
-      { [`${CDN}/tenant-k/app-7/env-1/flow.json`]: [] },
-      { policyOrigins: async () => [CDN] },
+      { [`${CDN_4X}/tenant-k/app-7/env-1/flow.json`]: [] },
+      { policyOrigins: async () => [CDN_4X] },
     );
     const context = await resolved(replay, {
       version: "4.x",
@@ -365,14 +418,14 @@ describe("resolveContext", () => {
     });
     // Migrated in WP2: the content-config requests now come first, as in the player.
     expect(calls.find((c) => c.url.includes("/flow.json"))?.url).toBe(
-      `${CDN}/tenant-k/app-7/env-1/flow.json?timestamp=1000&token=`,
+      `${CDN_4X}/tenant-k/app-7/env-1/flow.json?timestamp=1000&token=`,
     );
   });
 });
 
 describe("4.x script and style files (D-01, WP16)", () => {
   async function four(files: Record<string, Served>) {
-    const s = source(files, { policyOrigins: async () => [CDN] });
+    const s = source(files, { policyOrigins: async () => [CDN_4X] });
     return {
       ...s,
       context: await resolved(s.replay, {
@@ -387,11 +440,11 @@ describe("4.x script and style files (D-01, WP16)", () => {
 
   it("keeps a script's raw text, with no JSON parse", async () => {
     const { replay, context } = await four({
-      [`${CDN}/tenant-k/app-7/env-1/segment-js.js`]: {
+      [`${CDN_4X}/tenant-k/app-7/env-1/segment-js.js`]: {
         status: 200,
         body: SCRIPT,
       },
-      [`${CDN}/tenant-k/app-7/env-1/custom-css.css`]: {
+      [`${CDN_4X}/tenant-k/app-7/env-1/custom-css.css`]: {
         status: 200,
         body: "a{color:red}",
       },
@@ -409,7 +462,7 @@ describe("4.x script and style files (D-01, WP16)", () => {
 
   it("reads the host's not-found page as not published", async () => {
     const { replay, context } = await four({
-      [`${CDN}/tenant-k/app-7/env-1/custom-js.js`]: {
+      [`${CDN_4X}/tenant-k/app-7/env-1/custom-js.js`]: {
         status: 200,
         body: JSON.stringify({ message: "No data found", status: 404 }),
       },
@@ -427,8 +480,8 @@ describe("the IDs a read used", () => {
 
   it("are remembered, so an export drops a 4.x tenant key by value", async () => {
     const { replay } = source(
-      { [`${CDN}/tenant-yA87eWGa/app-301/env-1/flow.json`]: [] },
-      { policyOrigins: async () => [CDN] },
+      { [`${CDN_4X}/tenant-yA87eWGa/app-301/env-1/flow.json`]: [] },
+      { policyOrigins: async () => [CDN_4X] },
     );
     const context = await resolved(replay, {
       version: "4.x",

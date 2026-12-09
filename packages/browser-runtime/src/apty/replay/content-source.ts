@@ -16,6 +16,7 @@
  *   Client's record (`readResourceBody`); kept in memory for the case only.
  */
 import {
+  APTY_CONTENT_DOMAIN,
   type AptyContentContext,
   type AptyContentSource,
   type AptyContextFailure,
@@ -28,12 +29,14 @@ import {
   type AptyFileSpec,
   adapterFor,
   checkContentHost,
+  contentBaseOf,
   type EnvironmentMatch,
   fileTimestamp5x,
   httpFailure,
   type RegexOutcome,
   regexPatterns4x,
   versionFromIds,
+  versionOfContentHost,
 } from "@apty/agent-core";
 import { rememberCaseIds } from "../case-run/known-ids.js";
 import { readResourceBody } from "../extension-network-inspector.js";
@@ -568,28 +571,38 @@ export function createReplaySource({
     version: AptyContentContext["version"],
   ): Promise<
     | { ok: true; base: string }
-    | { ok: false; failure: "host_not_allowed" | "ids_missing"; detail: string }
+    | {
+        ok: false;
+        failure: "host_not_allowed" | "host_missing";
+        detail: string;
+      }
   > {
     const allowed = await policyOrigins();
-    const named = given ?? fromPage;
+    const named = given ? (contentBaseOf(given) ?? given) : fromPage;
     if (named) {
       const verdict = checkContentHost(named, version, allowed);
       return verdict.ok
         ? verdict
         : { ok: false, failure: "host_not_allowed", detail: verdict.detail };
     }
-    const [only, ...more] = allowed;
+    // A policy host on the other version's Apty domain is never this case's.
+    const usable = allowed.filter((origin) => {
+      const on = versionOfContentHost(origin);
+      return on === undefined || on === version;
+    });
+    const [only, ...more] = usable;
     if (only && more.length === 0) {
       const verdict = checkContentHost(only, version, allowed);
       if (verdict.ok) return verdict;
     }
+    const example = `https://client.app.${APTY_CONTENT_DOMAIN[version]}`;
     return {
       ok: false,
-      failure: more.length > 0 ? "ids_missing" : "host_not_allowed",
+      failure: "host_missing",
       detail:
         more.length > 0
           ? "Several content hosts are allowed: name the one to use."
-          : "No content host: the page has no Apty config and the organization policy names none.",
+          : `No content host: the page shows no Apty config. Give the content host, such as ${example}, or paste the URL of a content file the player requested.`,
     };
   }
 
@@ -607,9 +620,10 @@ export function createReplaySource({
     const of = (version: string) =>
       players.find((p) => (p.version ?? "5.x") === version);
     if (input.version) return { config: of(input.version) };
-    if (players.length === 1) return { config: found };
+    // IDs of the other version are another tenant's: the page's host is not theirs.
     const byIds = versionFromIds(input);
     if (byIds) return { config: of(byIds) };
+    if (players.length === 1) return { config: found };
     return {
       ask: `This page runs more than one Apty player (${players
         .map((p) => `${p.version ?? "5.x"} ${p.mode}`)

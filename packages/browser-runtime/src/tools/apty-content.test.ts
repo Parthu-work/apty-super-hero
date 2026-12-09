@@ -157,6 +157,32 @@ describe("an ID the SE never gave (hand test 2026-12-08)", () => {
     });
   });
 
+  it("is accepted from a content file's URL the SE pasted, with that URL as the host (A-29)", async () => {
+    const pasted =
+      "https://client.app.apty.io/tenant-wMpRW6Wd/app-904/env-2/flow.json?timestamp=1791448739425&token=";
+    noteSaid(
+      "case-1",
+      `why isn't my widget showing? the player asks for ${pasted}`,
+    );
+    expect(
+      await call(resolveAptyContextTool, {
+        version: "4.x",
+        tenantId: "wMpRW6Wd",
+        applicationId: "904",
+        environmentId: "2",
+        contentOrigin: pasted,
+      }),
+    ).toMatchObject({
+      ok: true,
+      pinned: true,
+      version: "4.x",
+      contentHost: "https://client.app.apty.io",
+    });
+    expect(pinnedContext("case-1")?.contentURL).toBe(
+      "https://client.app.apty.io",
+    );
+  });
+
   it("is accepted when the page gave it: an ID a call read back from the page's context", async () => {
     files[`${T}/app-urls.json`] = appUrls;
     setReplaySourceFactoryForTests((deps) =>

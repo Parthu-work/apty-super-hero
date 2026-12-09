@@ -164,31 +164,41 @@ const CLIENT_OFF: ClientEvidence = {
  */
 function ownReadFailed(why: string): ClientEvidence {
   const [failure, message] =
-    why === "no-apty" || why === "no-config" || why === "no-tab"
+    why === "no-apty" || why === "no-tab"
       ? [
           "no_apty_on_page",
-          "this page doesn't show Apty. Give the tenant, application and environment, or open a page where Apty runs.",
+          "this page doesn't show Apty. Give the version, tenant, application, environment and content host (or paste the URL of a content file the player requested), or open a page where Apty runs.",
         ]
-      : why === "host-not-allowed"
+      : why === "no-config" || why === "client-config-unreadable"
         ? [
-            "content_host_not_allowed",
-            "Apty's content host isn't allowed by your organization's policy (IT adds it to aptyContentOrigins).",
+            "apty_files_unread",
+            "Apty is on this page, but its config could not be read, so its content host and tenant are not known. Give the version, tenant, application, environment and content host, or paste the URL of a content file the player requested.",
           ]
-        : why === "off"
+        : why === "host_missing"
           ? [
               "apty_files_unread",
-              "reading Apty's published files is turned off in Settings → Apty Integration.",
+              "no content host is known for this case. Give the content host, such as https://client.app.apty.io (4.x) or https://client.app.apty.ai (5.x), or paste the URL of a content file the player requested.",
             ]
-          : why === "no_environment_match"
+          : why === "host-not-allowed"
             ? [
-                "apty_files_unread",
-                // WNV-02's own wording: the widget check decides the same cause.
-                "no environment's URL pattern in app-urls.json matches this page, so nothing from Apty loads here. Open a page of the application, or give the tenant, application and environment to check another environment.",
+                "content_host_not_allowed",
+                "that content host is neither an Apty content host (https://*.apty.io for 4.x, https://*.apty.ai for 5.x) nor one your organization's policy names (IT adds it to aptyContentOrigins).",
               ]
-            : [
-                "apty_files_unread",
-                "Apty's published files could not be read for this page. Give the tenant, application and environment to check another environment.",
-              ];
+            : why === "off"
+              ? [
+                  "apty_files_unread",
+                  "reading Apty's published files is turned off in Settings → Apty Integration.",
+                ]
+              : why === "no_environment_match"
+                ? [
+                    "apty_files_unread",
+                    // WNV-02's own wording: the widget check decides the same cause.
+                    "no environment's URL pattern in app-urls.json matches this page, so nothing from Apty loads here. Open a page of the application, or give the tenant, application and environment to check another environment.",
+                  ]
+                : [
+                    "apty_files_unread",
+                    "Apty's published files could not be read for this page. Give the tenant, application and environment to check another environment.",
+                  ];
   return {
     connection: { ok: false, failure, message },
     observedNames: [],
