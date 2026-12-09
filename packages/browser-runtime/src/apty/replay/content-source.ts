@@ -895,12 +895,30 @@ export function createReplaySource({
     if (input.environmentId) {
       const listed = await appUrlsFor(context, config);
       if (!listed.ok) return listed;
-      const apps = (Array.isArray(listed.apps) ? listed.apps : []).filter(
+      const holding = (Array.isArray(listed.apps) ? listed.apps : []).filter(
         (a): a is Rec =>
           isRec(a) &&
           (!input.applicationId || String(a.id) === input.applicationId) &&
           hasEnvironment(a, input.environmentId as string),
       );
+      // On the case's own page the application is the one its address picks
+      // (intake.ts); only with no page to match does it follow from the
+      // environment, else another application's environment would read that
+      // application's files for this page.
+      const page = ownPage?.pageUrl
+        ? await matchPage(context, ownPage)
+        : undefined;
+      const apps = page?.ok
+        ? holding.filter((a) => String(a.id) === page.match.applicationId)
+        : holding;
+      if (apps.length === 0 && holding.length > 0) {
+        return {
+          ok: false,
+          failure: "no_environment_match",
+          detail:
+            "That environment is not one of the environments of the application this page runs in app-urls.json. Give its Application ID too to read another application, or clear the Environment ID so the page's address picks the environment.",
+        };
+      }
       if (apps.length !== 1) {
         return {
           ok: false,
