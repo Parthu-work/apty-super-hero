@@ -17,7 +17,7 @@ export {
   mergedContentConfig4x,
   regexPatterns4x,
 } from "./v4.js";
-export { fileTimestamp5x } from "./v5.js";
+export { fileTimestamp5x, type SnippetMatch, snippetMatch5x } from "./v5.js";
 export { wildcardMatches, wildcardMatchesWhole } from "./wildcard.js";
 
 export const adapterFor = (version: AptyVersion): AptyVersionAdapter =>

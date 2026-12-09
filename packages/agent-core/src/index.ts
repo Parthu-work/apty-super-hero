@@ -144,6 +144,8 @@ export {
   fileTimestamp5x,
   mergedContentConfig4x,
   regexPatterns4x,
+  type SnippetMatch,
+  snippetMatch5x,
   type TimestampInput,
   versionFromIds,
   wildcardMatches,

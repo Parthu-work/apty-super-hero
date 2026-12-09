@@ -1,14 +1,16 @@
 /**
- * The 5.x (apty-dap) request rules at 3f3adba.
+ * The 5.x (apty-dap) request rules at 3f3adba (line numbers as at 42f03ec6).
  * - Path and query: `{contentURL}/tenant-{t}[/app-{a}[/env-{e}]]/{file}?timestamp={ts}`
  *   (packages/libs/shared/cdn-api/src/cdn-path.builder.ts:26-31).
  * - Timestamp: the number at the file's path in content-config.json, else the
  *   nearest `latest` on the way, else now
  *   (packages/apps/player/src/main-content-script/cdn/file-timestamp.ts:4-27);
- *   content-config.json itself is asked for with now (cdn.service.ts:147).
+ *   content-config.json itself is asked for with now (cdn.service.ts:148).
  * - Matching: environments by `order`, first application with a match, the
  *   wildcard reading only: the player never fetches feature flags, so the
- *   regex flag is always off (cdn.service.ts:937-939; W5-77).
+ *   regex flag is always off (cdn.service.ts:955-957; W5-77).
+ * - Injected mode: before the player runs at all, the snippet makes its own
+ *   match (apty-dap:packages/apps/core-service/src/dap/injected-snippet/widget-snippet.service.ts:32-42,74-81@42f03ec6).
  */
 import { idShapeIssue } from "../ids.js";
 import type {
@@ -23,11 +25,30 @@ type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** content-config.json can wrap its keys in `payload` (cdn.service.ts `getContentConfig`). */
+/** lodash `merge`: plain objects and arrays merge key by key, and an undefined value never overwrites. */
+function deepMerge(target: unknown, source: unknown): unknown {
+  if (Array.isArray(target) && Array.isArray(source)) {
+    const merged = [...target];
+    source.forEach((value, i) => {
+      merged[i] = deepMerge(merged[i], value);
+    });
+    return merged;
+  }
+  if (isRec(target) && isRec(source)) {
+    const merged: Rec = { ...target };
+    for (const [key, value] of Object.entries(source)) {
+      merged[key] = deepMerge(merged[key], value);
+    }
+    return merged;
+  }
+  return source === undefined ? target : source;
+}
+
+/** content-config.json can wrap its keys in `payload`; the top-level keys win, deeply (cdn.service.ts:150-153 `merge(payload, rest)`). */
 function flatten(json: unknown): unknown {
   if (!isRec(json) || !isRec(json.payload)) return json;
   const { payload, error: _error, ...rest } = json;
-  return { ...rest, ...payload };
+  return deepMerge(payload, rest);
 }
 
 /** The player's `getFileTimestamp` (file-timestamp.ts:4-27). */
@@ -81,7 +102,7 @@ function timestamp(input: TimestampInput): string {
 const orderOf = (env: Rec) =>
   typeof env.order === "number" ? env.order : Number.MAX_VALUE;
 
-/** `getActiveApplicationFromAppUrls` (active-application.helpers.ts:21-45). */
+/** `getActiveApplicationFromAppUrls` (active-application.helpers.ts:20-31, 40-45). */
 function matchEnvironment(appUrls: unknown, pageUrl: string): EnvironmentMatch {
   if (!Array.isArray(appUrls)) return { ok: false, reason: "no_match" };
   for (const app of appUrls) {
@@ -106,6 +127,51 @@ function matchEnvironment(appUrls: unknown, pageUrl: string): EnvironmentMatch {
         environmentId: env.id as string,
         how: "wildcard",
       };
+    }
+  }
+  return { ok: false, reason: "no_match" };
+}
+
+export type SnippetMatch =
+  | {
+      ok: true;
+      applicationId: string;
+      environmentId: string;
+      clientVersion: string;
+    }
+  | {
+      ok: false;
+      /** `no_client_version`: the first match has no pinned player release, so the snippet stops there. */
+      reason: "no_match" | "no_client_version";
+      at?: { applicationId: string; environmentId: string };
+    };
+
+/**
+ * The Injected snippet's `findMatchingVersion`: the first URL match in the
+ * file's own order (no `order` sort), and its environment's `clientVersion`.
+ * A match with no version ends the search, so `__APTY_PLAYER_CONFIG__` is
+ * never set and the widget never loads.
+ */
+export function snippetMatch5x(
+  appUrls: unknown,
+  pageUrl: string,
+): SnippetMatch {
+  if (!Array.isArray(appUrls)) return { ok: false, reason: "no_match" };
+  for (const app of appUrls) {
+    if (!isRec(app) || !Array.isArray(app.environments)) continue;
+    for (const env of app.environments) {
+      if (!isRec(env) || !Array.isArray(env.urls)) continue;
+      const hit = env.urls.some(
+        (p: unknown) => typeof p === "string" && wildcardMatches(p, pageUrl),
+      );
+      if (!hit) continue;
+      const at = {
+        applicationId: String(app.id),
+        environmentId: String(env.id),
+      };
+      return typeof env.clientVersion === "string" && env.clientVersion
+        ? { ok: true, ...at, clientVersion: env.clientVersion }
+        : { ok: false, reason: "no_client_version", at };
     }
   }
   return { ok: false, reason: "no_match" };

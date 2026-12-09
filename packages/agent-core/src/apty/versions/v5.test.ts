@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adapter5x } from "./v5.js";
+import { adapter5x, snippetMatch5x } from "./v5.js";
 
 const NOW = 1_000;
 const APP = "0a000000-0000-7000-8000-000000000001";
@@ -86,7 +86,87 @@ describe("5.x timestamps (file-timestamp.ts:4-27)", () => {
     expect(at("users/{userId}.json", "user")).toBe(String(NOW));
   });
 
+  it("merges payload deeply, the top-level keys winning (lodash merge)", () => {
+    const stamp = (tenant: unknown) =>
+      adapter5x.timestamp({
+        file: "workflow.json",
+        scope: "environment",
+        applicationId: APP,
+        environmentId: UAT,
+        configs: { tenant },
+        now: NOW,
+      });
+    const payload = {
+      [`app-${APP}`]: {
+        latest: 20,
+        [`env-${UAT}`]: { latest: 30, "workflow.json": 31 },
+      },
+    };
+    expect(
+      stamp({ payload, [`app-${APP}`]: { [`env-${UAT}`]: { latest: 40 } } }),
+    ).toBe("31");
+    expect(
+      stamp({
+        payload,
+        [`app-${APP}`]: { [`env-${UAT}`]: { "workflow.json": 41 } },
+      }),
+    ).toBe("41");
+  });
+
   it("puts only the timestamp in the query", () => {
     expect(adapter5x.urlSuffix("31")).toBe("?timestamp=31");
+  });
+});
+
+describe("the 5.x Injected snippet's own match (widget-snippet.service.ts:32-42)", () => {
+  const PAGE = "https://crm.example.com/x";
+
+  it("takes the first URL match in file order, not by order, with its client version", () => {
+    const appUrls = [
+      {
+        id: APP,
+        environments: [
+          {
+            id: UAT,
+            order: 2,
+            urls: ["crm.example.com"],
+            clientVersion: "5.2.1",
+          },
+          {
+            id: PROD,
+            order: 1,
+            urls: ["crm.example.com"],
+            clientVersion: "5.4.0",
+          },
+        ],
+      },
+    ];
+    expect(snippetMatch5x(appUrls, PAGE)).toEqual({
+      ok: true,
+      applicationId: APP,
+      environmentId: UAT,
+      clientVersion: "5.2.1",
+    });
+  });
+
+  it("stops at a first match with no client version, though a later one has one", () => {
+    const appUrls = [
+      {
+        id: APP,
+        environments: [
+          { id: UAT, urls: ["crm.example.com"], clientVersion: null },
+          { id: PROD, urls: ["crm.example.com"], clientVersion: "5.4.0" },
+        ],
+      },
+    ];
+    expect(snippetMatch5x(appUrls, PAGE)).toEqual({
+      ok: false,
+      reason: "no_client_version",
+      at: { applicationId: APP, environmentId: UAT },
+    });
+    expect(snippetMatch5x(appUrls, "https://other.example/")).toEqual({
+      ok: false,
+      reason: "no_match",
+    });
   });
 });
