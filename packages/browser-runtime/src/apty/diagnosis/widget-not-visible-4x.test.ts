@@ -274,6 +274,39 @@ describe("widget-not-visible for a 4.x tenant (K14, checked against apty-assist 
     );
   });
 
+  it("W4X-04: an app-data.json URL that throws as a RegExp reads as the player off, though a later environment matches", () => {
+    const result = diagnoseWidgetNotVisible4x(
+      files4x((f) => {
+        dataEnv(f, "1").url = "*.crm.example.com/*";
+        regexOn(f);
+      }),
+      UAT_PAGE,
+    );
+    expect(causes(result)).toEqual(["W4X-04"]);
+    expect(result.verdict.causes[0]).toMatchObject({
+      params: { env: "FIXTURE CRM: Production" },
+      evidence: expect.arrayContaining([
+        "app-data.json environments[1].url = *.crm.example.com/*",
+      ]),
+    });
+  });
+
+  it("W4X-01: a 403 on app-urls.json may also mean it was never published", () => {
+    const failed = (httpStatus: number) =>
+      diagnoseWidgetNotVisible4x(
+        withFile(files4x(), {
+          name: "app-urls.json",
+          status: "http_error",
+          httpStatus,
+        }),
+        UAT_PAGE,
+      ).verdict.headline;
+    expect(failed(403)).toContain(
+      "may also mean app-urls.json was never published",
+    );
+    expect(failed(503)).not.toContain("never published");
+  });
+
   it("W4X-05 (F4): widgetConfig shows the widget to all, to selected segments, or to nobody", () => {
     const shown = diagnoseWidgetNotVisible4x(files4x(), PROD_PAGE);
     expect(shown.gates.map((g) => g.reason)).toContain("widgetForAll4x");

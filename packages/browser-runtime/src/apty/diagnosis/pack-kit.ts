@@ -177,6 +177,12 @@ export const FILE_PROBLEMS: Record<
   },
 };
 
+/** A private bucket answers a missing key with 403, not the 4.x host's not-found page. */
+export const forbiddenNote4x = (file: LoadedFile): string =>
+  file.status === "http_error" && file.httpStatus === 403
+    ? ` A 403 may also mean ${file.name} was never published: a private bucket answers a missing file with 403.`
+    : "";
+
 export function fileParams(file: LoadedFile): Params {
   return {
     file: file.name,
@@ -215,7 +221,7 @@ const isFourX = (name: string) =>
  * the regex URL flags can be on at all: the 5.x player's `getFeatureFlags()`
  * only ever returns `DEFAULT_FEATURE_FLAGS`, where `urlRegex` and
  * `regExpUrl` are off, and nothing fetches a tenant's values (apty-dap
- * `cdn-api/src/types/feature-flags.ts` and `player/.../cdn/cdn.service.ts:933`,
+ * `cdn-api/src/types/feature-flags.ts` and `player/.../cdn/cdn.service.ts:955-957`,
  * Appendix A1 and A2 of the Ask Dapty brief); the 4.x player fetches them
  * per tenant (apty-assist `feature-flag.effects.ts`, A4). Files read from
  * the content CDN are always 5.x: only the 5.x Client is found that way,
