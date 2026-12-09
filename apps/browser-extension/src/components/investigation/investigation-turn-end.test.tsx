@@ -44,13 +44,18 @@ describe("the investigation line when the turn ends (PR 139 item 5)", () => {
     chat.status = "executing_tools";
     const { rerender } = render(<InvestigationSummaryBar />);
     expect(screen.getByText("Starting investigation")).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Investigation" }),
+    ).toHaveTextContent(/0 of \d+ steps/);
 
     chat.status = "idle";
     rerender(<InvestigationSummaryBar />);
     expect(screen.queryByText("Starting investigation")).toBeNull();
     const bar = screen.getByRole("region", { name: "Investigation" });
     expect(bar).toHaveTextContent(/Ended with the answer/);
-    expect(bar).toHaveTextContent(/0 of \d+ steps/);
+    // Hand test 2026-12-08: "Ended with the answer · 0 of 9 steps" read as
+    // nine planned steps none of which ran; no step was taken, so none is counted.
+    expect(bar).not.toHaveTextContent(/of \d+ steps/);
     expect(bar.querySelector(".animate-spin")).toBeNull();
   });
 });
