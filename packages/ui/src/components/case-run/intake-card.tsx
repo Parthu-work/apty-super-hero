@@ -1,11 +1,13 @@
-import type {
-  AptyVersion,
-  Intake,
-  IntakeField,
-  IntakeFieldState,
-  IntakeIds,
-  IntakeIssue,
-  ItemKind,
+import {
+  APTY_CONTENT_DOMAIN,
+  type AptyVersion,
+  contentUrlPartsIn,
+  type Intake,
+  type IntakeField,
+  type IntakeFieldState,
+  type IntakeIds,
+  type IntakeIssue,
+  type ItemKind,
 } from "@apty/agent-core";
 import { ClipboardList } from "lucide-react";
 import { useId, useState } from "react";
@@ -32,6 +34,7 @@ const ID_FIELDS: readonly IntakeField[] = [
   "tenantId",
   "applicationId",
   "environmentId",
+  "contentURL",
   "userId",
 ];
 
@@ -41,6 +44,12 @@ function issueText(
   issue: IntakeIssue,
 ): string {
   if (issue.kind === "user") return t("intake.issue.user");
+  if (issue.kind === "host") {
+    return t("intake.issue.host", {
+      version: issue.version,
+      domain: APTY_CONTENT_DOMAIN[issue.version],
+    });
+  }
   return t(`intake.issue.${issue.expected}`, {
     noun: t(`intake.noun.${field}`),
     version: issue.version,
@@ -77,6 +86,31 @@ export function IntakeCard({ intake, onRun, busy = false }: IntakeCardProps) {
     setEdited((current) => new Set(current).add(field));
   };
 
+  // A content file's URL, as DevTools shows the player's request, fills the
+  // host and every ID the card still lacks.
+  const editHost = (value: string) => {
+    const parts = contentUrlPartsIn(value);
+    if (!parts) {
+      edit("contentURL", value);
+      return;
+    }
+    const filled: Partial<Record<IntakeField, string>> = {
+      contentURL: parts.contentURL,
+      tenantId: parts.tenantId,
+      ...(parts.applicationId ? { applicationId: parts.applicationId } : {}),
+      ...(parts.environmentId ? { environmentId: parts.environmentId } : {}),
+      ...(parts.version ? { version: parts.version } : {}),
+    };
+    const changed = (Object.keys(filled) as IntakeField[]).filter(
+      (field) => field === "contentURL" || !(values[field] ?? "").trim(),
+    );
+    setValues((current) => ({
+      ...current,
+      ...Object.fromEntries(changed.map((field) => [field, filled[field]])),
+    }));
+    setEdited((current) => new Set([...current, ...changed]));
+  };
+
   const given = (): IntakeIds => {
     const ids: IntakeIds = {};
     for (const [field, raw] of Object.entries(values) as Array<
@@ -93,11 +127,23 @@ export function IntakeCard({ intake, onRun, busy = false }: IntakeCardProps) {
   };
 
   const kindChoices = intake.kindChoices ?? [];
-  // Running with an ID the card said cannot be used only posts this card again.
+  // Running with an ID the card said cannot be used, or again unchanged
+  // after a failure, only posts this card again.
   const stillMissing =
     intake.missing.some((field) => !(values[field] ?? "").trim()) ||
     intake.fields.some((f) => f.issue && !edited.has(f.field)) ||
+    (intake.problem !== undefined &&
+      !intake.confirmTenant &&
+      edited.size === 0) ||
     (kindChoices.length > 0 && !kind);
+  const problem = intake.problemCode
+    ? t(`intake.problem.${intake.problemCode}`)
+    : intake.problem;
+  const hint = intake.openPage
+    ? intake.pageReason
+      ? t(`intake.page.${intake.pageReason}`)
+      : t("intake.openPage")
+    : undefined;
   const shown = intake.fields.filter(
     (f) => f.field === "version" || ID_FIELDS.includes(f.field),
   );
@@ -125,10 +171,15 @@ export function IntakeCard({ intake, onRun, busy = false }: IntakeCardProps) {
                 })}
           </p>
         )}
-        {intake.openPage && <p className="text-sm">{t("intake.openPage")}</p>}
-        {intake.problem && (
+        {hint && <p className="text-sm">{hint}</p>}
+        {problem && (
           <p role="alert" className="text-sm text-destructive">
-            {intake.problem}
+            {problem}
+          </p>
+        )}
+        {intake.clientNotOnPage && (
+          <p className="text-sm text-muted-foreground">
+            {t("intake.clientNotOnPage")}
           </p>
         )}
         {intake.confirmTenant && (
@@ -182,6 +233,9 @@ export function IntakeCard({ intake, onRun, busy = false }: IntakeCardProps) {
               state.issue && !edited.has(state.field)
                 ? issueText(t, state.field, state.issue)
                 : undefined;
+            const flagged =
+              issue !== undefined ||
+              (intake.problemField === state.field && !edited.has(state.field));
             const source = edited.has(state.field)
               ? undefined
               : sourceText(t, state);
@@ -219,6 +273,13 @@ export function IntakeCard({ intake, onRun, busy = false }: IntakeCardProps) {
             }
             const pageMatched =
               state.from === "page" && state.value === undefined;
+            const isHost = state.field === "contentURL";
+            const choicesId = `${inputId}-choices`;
+            const placeholder = pageMatched
+              ? t("intake.placeholder.page")
+              : isHost
+                ? t("intake.placeholder.contentURL")
+                : undefined;
             return (
               <div key={state.field} className="space-y-1">
                 <div className="flex items-center gap-2">
@@ -236,15 +297,25 @@ export function IntakeCard({ intake, onRun, busy = false }: IntakeCardProps) {
                 <Input
                   id={inputId}
                   value={values[state.field] ?? ""}
-                  placeholder={
-                    pageMatched ? t("intake.placeholder.page") : undefined
-                  }
+                  placeholder={placeholder}
                   autoComplete="off"
                   spellCheck={false}
-                  aria-invalid={issue ? true : undefined}
+                  list={isHost && intake.hostChoices ? choicesId : undefined}
+                  aria-invalid={flagged ? true : undefined}
                   aria-describedby={issue ? noteId : undefined}
-                  onChange={(event) => edit(state.field, event.target.value)}
+                  onChange={(event) =>
+                    isHost
+                      ? editHost(event.target.value)
+                      : edit(state.field, event.target.value)
+                  }
                 />
+                {isHost && intake.hostChoices && (
+                  <datalist id={choicesId}>
+                    {intake.hostChoices.map((host) => (
+                      <option key={host} value={host} />
+                    ))}
+                  </datalist>
+                )}
                 {issue && (
                   <p id={noteId} className="text-xs text-destructive">
                     {issue}

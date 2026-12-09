@@ -399,7 +399,7 @@ describe("a pinned 4.x context", () => {
     const source = createReplaySource({
       fetchImpl: (async () =>
         new Response("[]", { status: 200 })) as unknown as typeof fetch,
-      policyOrigins: async () => [CDN],
+      policyOrigins: async () => ["https://content.apty.io"],
     });
     const resolved = await source.resolveContext({
       version: "4.x",

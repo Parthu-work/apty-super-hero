@@ -422,7 +422,11 @@ describe("smoke-real-tenant 4.x (WP13 D-1: A4, A5; not yet run on a real tenant)
         const dir = KINDS_4X.application.includes(file) ? a4 : e4;
         const reads = seen4.filter((r) => r.path === `${dir}/${file}`);
         assert.equal(reads.length, 1, file);
-        assert.equal(reads[0].query, "?timestamp=50&token=", file);
+        const stamp =
+          file === "most-used-content.json"
+            ? new Date(1000).setHours(0, 0, 0, 0)
+            : 50;
+        assert.equal(reads[0].query, `?timestamp=${stamp}&token=`, file);
       }
       assert.ok(
         seen4.every((r) => r.method === "GET" && !r.cookie && !r.referer),
@@ -475,6 +479,19 @@ describe("timestamp4x", () => {
     assert.equal(
       timestamp4x(undefined, undefined, { scope: "application", file: "f" }, 1),
       "1",
+    );
+  });
+
+  it("stamps most-used-content.json with local midnight, whatever the configs say", () => {
+    const now = new Date(2026, 11, 9, 15, 30).getTime();
+    assert.equal(
+      timestamp4x(
+        { latest: 5 },
+        { "env-2": { "most-used-content.json": 7 } },
+        { scope: "environment", env: "2", file: "most-used-content.json" },
+        now,
+      ),
+      String(new Date(2026, 11, 9).getTime()),
     );
   });
 });

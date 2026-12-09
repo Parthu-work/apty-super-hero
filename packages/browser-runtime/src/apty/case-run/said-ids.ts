@@ -8,6 +8,7 @@ import { onCaseForgotten } from "../replay/case-replay.js";
 const MAX_CONVERSATIONS = 50;
 const MAX_TOKENS = 2_000;
 const TOKEN = /[\w-]{1,128}/g;
+const PATH_ID = /^(?:tenant|app|env)-([\w-]+)$/;
 
 const said = new Map<string, Set<string>>();
 
@@ -26,8 +27,12 @@ export function noteSaid(
   }
   for (const text of texts) {
     for (const token of text?.match(TOKEN) ?? []) {
-      tokens.delete(token);
-      tokens.add(token);
+      // A content file's path, `tenant-{t}/app-{a}/env-{e}`, gives each ID bare.
+      const id = PATH_ID.exec(token)?.[1];
+      for (const value of id ? [token, id] : [token]) {
+        tokens.delete(value);
+        tokens.add(value);
+      }
     }
   }
   while (tokens.size > MAX_TOKENS) {

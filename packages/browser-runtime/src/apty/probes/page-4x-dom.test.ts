@@ -31,6 +31,17 @@ describe("readPage4xInPage: the injected snippet and its cached config (D-18, D-
     expect(read.firefox).toBeUndefined();
   });
 
+  it("A-20: tells an isolation build's player by its script frame, not the class the player overwrites", () => {
+    document.body.innerHTML =
+      '<letznav-app-player id="apty-player-root" class="letznav-theme-default"></letznav-app-player>';
+    expect(readPage4xInPage({ steps: [] }).playerRoot).toBe("rendered");
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<iframe id="letznav-frame-script" src="about:blank"></iframe>',
+    );
+    expect(readPage4xInPage({ steps: [] }).playerRoot).toBe("isolated");
+  });
+
   it("says when there is no snippet or no cache, and names Firefox", () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
       "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0",

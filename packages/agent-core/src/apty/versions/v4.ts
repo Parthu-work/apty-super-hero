@@ -6,11 +6,12 @@
  *   with the application's: `cc[app][env][file] || cc.latest || now`, where
  *   the merged `latest` is the larger of the two
  *   (src/shared/content-config.helper.ts:5-29; src/main.bootstrap.ts:172-178).
- *   Tenant files read before the application is known use the tenant
- *   content-config alone (main.bootstrap.ts:152-156); app-urls.json is asked
- *   for with an ISO date (main.bootstrap.ts:276-285), most-used-content.json
- *   with local midnight (src/api/backend.ts:373-377), the user file and the
- *   content-configs with now (backend.ts:385; main.bootstrap.ts:133-136).
+ *   Tenant files read before the application is known, and app-data.json,
+ *   use the tenant content-config alone (main.bootstrap.ts:152-156,159,311);
+ *   app-urls.json is asked for with an ISO date (main.bootstrap.ts:276-285),
+ *   most-used-content.json with local midnight (src/api/backend.ts:373-377),
+ *   the user file and the content-configs with now (backend.ts:385;
+ *   main.bootstrap.ts:133-136).
  * - Matching: applications in file order; environment keys sorted with
  *   `Object.keys(o).map(Number).sort()`, which sorts as strings ("10"
  *   before "2"); a pattern matches as a wildcard, or as a raw RegExp too when
@@ -143,6 +144,9 @@ function timestamp(input: TimestampInput): string {
   if (file === "most-used-content.json") return String(localMidnight4x(now));
   if (scope === "tenant" && TENANT_ONLY.has(file)) {
     return fileTimestamp4x(configs.tenant, file, now);
+  }
+  if (file === "app-data.json") {
+    return fileTimestamp4x(configs.tenant, file, now, input.applicationId);
   }
   const merged = mergedContentConfig4x(
     configs.tenant,

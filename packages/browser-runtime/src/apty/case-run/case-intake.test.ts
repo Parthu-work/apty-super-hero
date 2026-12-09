@@ -149,6 +149,40 @@ describe("the page's user for a pinned case (WP15)", () => {
   });
 });
 
+describe("a content host for the case", () => {
+  it("is sent with the IDs and pinned, so Run checks resolves against it", async () => {
+    await caseIntake({
+      conversationId: "host-1",
+      tabId: 7,
+      symptoms: ["S-AUTO"],
+      message: `tenant ${T} application ${A} environment ${E}, content host https://client.app.apty.ai`,
+    });
+    expect(resolveContext).toHaveBeenCalledWith(
+      expect.objectContaining({ contentURL: "https://client.app.apty.ai" }),
+    );
+  });
+
+  it("missing: the card words the failure and points at the host field", async () => {
+    resolveContext.mockResolvedValueOnce({
+      ok: false,
+      failure: "host_missing",
+      detail: "No content host: the page shows no Apty config.",
+    });
+    const intake = await caseIntake({
+      conversationId: "host-2",
+      tabId: 7,
+      symptoms: ["S-AUTO"],
+      message: `tenant ${T} application ${A} environment ${E}`,
+    });
+    expect(intake).toMatchObject({
+      ready: false,
+      problemCode: "host_missing",
+      problemField: "contentURL",
+    });
+    expect(pinnedContext("host-2")).toBeUndefined();
+  });
+});
+
 describe("the 4.x page's user, as the 4.x player identifies it (owner A2)", () => {
   const GIVEN_4X: AptyContentContext = { ...GIVEN, version: "4.x" };
   const appData4x = (userIdentification: unknown) =>

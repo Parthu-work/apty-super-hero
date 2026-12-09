@@ -13,7 +13,9 @@
  * - Paths are `tenant-{t}[/app-{a}[/env-{e}]]/{file}` (`cdn-path.builder.ts`),
  *   read with `?timestamp=` and no credentials.
  * - The application and environment are the replay's match of the page
- *   (`cdn.service.ts` `getActiveIds`; the version adapters).
+ *   (`cdn.service.ts` `getActiveIds`; the version adapters). Its first step,
+ *   IDs read from an `apty-desktop-widget://` page URL (`:124-126`), is
+ *   Desktop Widget only: Chrome never shows such a page.
  * - Stored chats are `users/{userId}/widget-chat/chat-list.json` and
  *   `{chatId}.json` under the application (`widget-chat-storage.service.ts`).
  *   The user ID is the page value `app-data.json`'s

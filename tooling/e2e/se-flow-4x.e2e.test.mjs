@@ -824,7 +824,7 @@ describe("SE flow WP15, 4.x: Block B-4 platform rows in the browser", () => {
     title: "Why “Create a lead” may not be visible",
   };
 
-  it("D-17, D-18, D-19, D-20, D-21, D-26: in Extension mode, OneX is not readable, Firefox likely starts no player, a self-hosted host outside *.apty.io needs CORS and a 401 is read as content", async () => {
+  it("D-17, D-18, D-19, D-20, D-21, D-26: in Extension mode, OneX is not readable, Firefox likely starts no player, a self-hosted host outside *.apty.io needs CORS and the Agent's own 401 stays open", async () => {
     const flags = JSON.parse(fixture("feature-flag.json"));
     flags.selfHosted = { key: "SelfHosted", status: true };
     content.overrides.set(`${tenant}/feature-flag.json`, JSON.stringify(flags));
@@ -853,9 +853,13 @@ describe("SE flow WP15, 4.x: Block B-4 platform rows in the browser", () => {
           return page;
         },
       });
-      for (const id of ["LD4-D-20", "LD4-D-26"]) {
-        assert.ok(run.issues.includes(id), `${id}: ${run.issues.join(" ")}`);
-      }
+      assert.ok(run.issues.includes("LD4-D-20"), run.issues.join(" "));
+      // C-1: the Agent sends no apty_client_token cookie, so its own 401 does not show what the player is served.
+      assert.ok(!run.issues.includes("LD4-D-26"), run.issues.join(" "));
+      assert.ok(
+        seen(run, "answered 401 to the Agent, which sends no cookies"),
+        run.rowsSeen.join(" | "),
+      );
       // D-18 is NOT VERIFIED in Firefox: a possible cause (owner Q5).
       for (const id of ["LD4-P4-04", "LD4-D-18"]) {
         assert.ok(run.candidates.includes(id), `${id}: ${run.candidates}`);
@@ -865,7 +869,6 @@ describe("SE flow WP15, 4.x: Block B-4 platform rows in the browser", () => {
         run.text,
         /This environment's content comes from content\.example\.org, so every content file needs CORS headers/,
       );
-      assert.match(run.text, /segments\.json: HTTP 401/);
       assert.ok(
         seen(
           run,

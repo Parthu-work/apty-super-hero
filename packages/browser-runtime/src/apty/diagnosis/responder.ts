@@ -972,6 +972,26 @@ function intakeVersionOf(intake: Intake): AptyVersion | undefined {
   return value === "4.x" || value === "5.x" ? value : undefined;
 }
 
+/**
+ * The chip's version for an intake card: the one the card holds, from the
+ * page, the SE or the IDs' shape, else the tab's remembered one. A version
+ * the page's config showed is kept for the site; one the SE named is not,
+ * as it may be another tenant's.
+ */
+function intakeTabVersion(
+  intake: Intake,
+  pageUrl: string | undefined,
+): { version: KbTabVersion; versionSource: TabVersionSource } {
+  const field = intake.fields.find((f) => f.field === "version");
+  const version = intakeVersionOf(intake);
+  if (!version) return tabVersionOf(pageUrl);
+  if (field?.from === "page") {
+    rememberKbVersion(siteHostOf(pageUrl), version, "client");
+    return { version, versionSource: "files" };
+  }
+  return { version, versionSource: "user" };
+}
+
 /** The content kind each version's own symptom checks, as the router routes it. */
 const VERSION_SYMPTOM_KIND: Partial<Record<SymptomId, ContentKind>> = {
   "S-CHECKLIST": "checklist",
@@ -1152,7 +1172,7 @@ async function intakeAnswer(
       : intakeTranscript(intake),
     decision: {
       route: "check",
-      ...tabVersionOf(pageUrl),
+      ...intakeTabVersion(intake, pageUrl),
       checkPackId: route.packId,
     } satisfies TurnDecision,
   };

@@ -6,8 +6,11 @@
  */
 import {
   type AptyContentContext,
+  type AptyContextResult,
   type Intake,
+  type IntakeField,
   type IntakeIds,
+  type IntakeProblemCode,
   type SymptomId,
   USER_GROUPS,
 } from "@apty/agent-core";
@@ -32,6 +35,7 @@ import {
   pinnedContext,
   pinnedUser,
   pinUser,
+  policyContentOrigins,
   tenantConfirmed,
 } from "../replay/case-replay.js";
 import { givenIdsOf, intakeFor, type PageUser } from "./intake.js";
@@ -121,15 +125,39 @@ async function pageUser4x(tabId: number, appData: unknown): Promise<PageUser> {
   return value && isPathSafe(value) ? { value } : "absent";
 }
 
+/** A resolve failure the card words with the field to fix; others show as the replay said them. */
+function problemOf(
+  failed: Extract<AptyContextResult, { ok: false }>,
+): { problemCode: IntakeProblemCode; problemField: IntakeField } | undefined {
+  switch (failed.failure) {
+    case "host_missing":
+      return { problemCode: "host_missing", problemField: "contentURL" };
+    case "host_not_allowed":
+      return { problemCode: "host_not_allowed", problemField: "contentURL" };
+    case "no_environment_match":
+      return {
+        problemCode: "no_environment_match",
+        problemField: "environmentId",
+      };
+    case "ids_missing":
+      return /several applications/i.test(failed.detail)
+        ? { problemCode: "several_apps", problemField: "applicationId" }
+        : undefined;
+    default:
+      return undefined;
+  }
+}
+
 export async function caseIntake(request: CaseIntakeRequest): Promise<Intake> {
   const { conversationId, tabId, symptoms } = request;
   const given =
     request.given ??
     (request.recheck ? confirmedIntake(conversationId) : undefined);
-  const [page, settings, record] = await Promise.all([
+  const [page, settings, record, policyHosts] = await Promise.all([
     probeTab(tabId),
     loadSettings().catch(() => undefined),
     policyClientRecord().catch(() => "off" as const),
+    policyContentOrigins().catch((): readonly string[] => []),
   ]);
   const pageTenant = page?.ok ? page.config.tenantId : undefined;
   const base = {
@@ -139,6 +167,7 @@ export async function caseIntake(request: CaseIntakeRequest): Promise<Intake> {
     askFirst: settings?.askFirst === true,
     ...(request.recheck ? { recheck: true } : {}),
     clientRecord: record === "optional",
+    policyHosts,
     tenantConfirmed: tenantConfirmed(conversationId, pageTenant),
     ...(pinnedContext(conversationId)
       ? { pinned: pinnedContext(conversationId) }
@@ -165,7 +194,12 @@ export async function caseIntake(request: CaseIntakeRequest): Promise<Intake> {
       tabId,
     ).source.resolveContext(contentIds);
     if (!resolved.ok) {
-      return { ...intake, problem: resolved.detail, ready: false };
+      return {
+        ...intake,
+        problem: resolved.detail,
+        ...problemOf(resolved),
+        ready: false,
+      };
     }
     named = resolved.context;
   }

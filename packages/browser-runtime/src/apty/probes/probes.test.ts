@@ -27,7 +27,10 @@ const noMain: MainWorldFacts = {
 describe("the page readers (run in the tab, nothing else in scope)", () => {
   const resources = vi.fn(() => [] as Array<{ name: string }>);
   beforeEach(() => {
-    vi.stubGlobal("performance", { getEntriesByType: resources });
+    vi.stubGlobal("performance", {
+      getEntriesByType: resources,
+      now: () => 60_000,
+    });
     document.head.innerHTML = "";
     document.body.innerHTML = "";
     delete (window as unknown as Record<string, unknown>)
@@ -103,24 +106,32 @@ describe("the page readers (run in the tab, nothing else in scope)", () => {
     vi.stubGlobal("fetch", fetchMock);
     const facts = await readIsolatedWorldInPage();
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(facts).toEqual({
-      five: {
-        id: ID5,
-        config: {
-          contentURL: "https://content.apty.ai",
-          tenantId: TENANT,
-          isSelfHosted: false,
+    expect(facts).toMatchObject({
+      five: [
+        {
+          id: ID5,
+          from: "page",
+          config: {
+            contentURL: "https://content.apty.ai",
+            tenantId: TENANT,
+            isSelfHosted: false,
+          },
         },
-      },
-      four: {
-        id: ID4,
-        config: {
-          contentURL: "https://cdn.apty.io",
-          tenantKey: "yA87eWGa",
-          regExpUrlFlag: "false",
-          isSelfHosted: false,
+      ],
+      four: [
+        {
+          id: ID4,
+          from: "page",
+          config: {
+            contentURL: "https://cdn.apty.io",
+            tenantKey: "yA87eWGa",
+            regExpUrlFlag: "false",
+            isSelfHosted: false,
+          },
         },
-      },
+      ],
+      rendered: { four: false, five: false },
+      configCache4x: null,
     });
     expect(JSON.stringify(facts)).not.toContain("secret");
   });
@@ -142,7 +153,7 @@ describe("the page readers (run in the tab, nothing else in scope)", () => {
       })),
     );
     const facts = await readIsolatedWorldInPage();
-    expect(facts.five?.config).toMatchObject({
+    expect(facts.five[0]?.config).toMatchObject({
       storageURL: "https://store.customer-zq8.test",
       aiBackendURL: "https://ai.apty.ai",
     });
@@ -150,7 +161,7 @@ describe("the page readers (run in the tab, nothing else in scope)", () => {
   });
 
   it("gives up on a Client config file that does not answer in 3 s, and sends no credentials", async () => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       resources.mockReturnValue([
         { name: `chrome-extension://${ID5}/window-script.js` },
@@ -171,7 +182,9 @@ describe("the page readers (run in the tab, nothing else in scope)", () => {
       const facts = readIsolatedWorldInPage();
       await vi.advanceTimersByTimeAsync(3_000);
       // The Client is still found by its script; only its config is unread.
-      expect(await facts).toEqual({ five: { id: ID5 }, four: null });
+      expect((await facts).five).toEqual([
+        { id: ID5, from: "page", unreadable: "timeout" },
+      ]);
       expect(inits[0]).toMatchObject({ credentials: "omit" });
     } finally {
       vi.useRealTimers();
@@ -194,17 +207,144 @@ describe("the page readers (run in the tab, nothing else in scope)", () => {
         json: async () => JSON.parse(big),
       })),
     );
-    expect(await readIsolatedWorldInPage()).toEqual({
-      five: { id: ID5 },
-      four: null,
-    });
+    expect((await readIsolatedWorldInPage()).five).toEqual([
+      { id: ID5, from: "page", unreadable: "too-large" },
+    ]);
   });
 
   it("finds no Client when the page has no extension script, and fetches nothing", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    expect(await readIsolatedWorldInPage()).toEqual({ five: null, four: null });
+    expect(await readIsolatedWorldInPage()).toMatchObject({
+      five: [],
+      four: [],
+    });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("the readers without the page's late markers (A-13, A-17, A-22)", () => {
+  const resources = vi.fn(() => [] as Array<{ name: string }>);
+  beforeEach(() => {
+    vi.stubGlobal("performance", {
+      getEntriesByType: resources,
+      now: () => 60_000,
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resources.mockReset();
+    resources.mockReturnValue([]);
+    document.head.innerHTML = "";
+    document.body.innerHTML = "";
+    localStorage.clear();
+  });
+
+  it("reads a known 4.x Client's config.json with no window.var.js on the page, and says why another's is unreadable", async () => {
+    document.body.innerHTML = '<letznav-app-player id="apty-player-root">';
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.startsWith(`chrome-extension://${ID5}/`)) {
+        throw new TypeError("Failed to fetch");
+      }
+      return {
+        text: async () =>
+          JSON.stringify({
+            contentURL: "https://client.app.apty.io",
+            tenantKey: "yA87eWGa",
+            isSelfHosted: "yes",
+          }),
+      };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const facts = await readIsolatedWorldInPage([
+      { id: ID4, version: "4.x", from: "management" },
+      { id: ID5, version: "5.x", from: "configured" },
+    ]);
+    expect(fetchMock).toHaveBeenCalledWith(
+      `chrome-extension://${ID4}/config.json`,
+      expect.anything(),
+    );
+    expect(facts.four).toEqual([
+      {
+        id: ID4,
+        from: "management",
+        config: expect.objectContaining({
+          contentURL: "https://client.app.apty.io",
+          tenantKey: "yA87eWGa",
+          isSelfHosted: true,
+        }),
+      },
+    ]);
+    expect(facts.five).toEqual([
+      { id: ID5, from: "configured", unreadable: "unreachable" },
+    ]);
+    expect(facts.rendered).toEqual({ four: true, five: false });
+  });
+
+  it("tries both Clients' files for a Client of unknown version, and drops it when neither reads", async () => {
+    const other = "c".repeat(32);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url === `chrome-extension://${ID4}/config.json`) {
+          return {
+            text: async () =>
+              JSON.stringify({
+                contentURL: "https://x.apty.io",
+                tenantKey: "k",
+              }),
+          };
+        }
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+    const facts = await readIsolatedWorldInPage([
+      { id: ID4, from: "management" },
+      { id: other, from: "management" },
+    ]);
+    expect(facts.four.map((r) => r.id)).toEqual([ID4]);
+    expect(facts.five).toEqual([]);
+  });
+
+  it("names the snippets' tenant files and the 4.x cached config", () => {
+    document.head.innerHTML = `<script src="https://client.app.apty.ai/tenant-${TENANT}/widget-snippet.js"></script>`;
+    resources.mockReturnValue([
+      {
+        name: "https://client.app.apty.io/tenant-yA87eWGa/injected-hook.js?token=",
+      },
+      { name: "https://other.example/tenant-x/flow.json" },
+    ]);
+    expect(readMainWorldInPage().snippetFiles).toEqual([
+      {
+        contentURL: "https://client.app.apty.ai",
+        tenant: TENANT,
+        file: "widget-snippet.js",
+      },
+      {
+        contentURL: "https://client.app.apty.io",
+        tenant: "yA87eWGa",
+        file: "injected-hook.js",
+      },
+    ]);
+  });
+
+  it("reads the 4.x cached config and whether the player still uses it", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    localStorage.setItem(
+      "letznav_config",
+      JSON.stringify({
+        tenantKey: "yA87eWGa",
+        contentURL: "https://client.app.apty.io",
+        validTill: String(new Date(Date.now() + 60_000)),
+        featureFlags: { secret: true },
+      }),
+    );
+    expect((await readIsolatedWorldInPage()).configCache4x).toEqual({
+      tenantKey: "yA87eWGa",
+      contentURL: "https://client.app.apty.io",
+      isSelfHosted: false,
+      live: true,
+    });
   });
 });
 
@@ -238,15 +378,18 @@ describe("probeFromFacts", () => {
     });
 
     const ext4: IsolatedWorldFacts = {
-      five: null,
-      four: {
-        id: ID4,
-        config: {
-          contentURL: "https://cdn.apty.io",
-          tenantKey: "k",
-          regExpUrlFlag: false,
+      five: [],
+      four: [
+        {
+          id: ID4,
+          from: "page",
+          config: {
+            contentURL: "https://cdn.apty.io",
+            tenantKey: "k",
+            regExpUrlFlag: false,
+          },
         },
-      },
+      ],
     };
     expect(probeFromFacts(undefined, ext4, PAGE)).toMatchObject({
       ok: true,
@@ -278,11 +421,14 @@ describe("probeFromFacts", () => {
       },
     });
     const extension: IsolatedWorldFacts = {
-      five: {
-        id: ID5,
-        config: { contentURL: "https://content.apty.ai", tenantId: TENANT },
-      },
-      four: null,
+      five: [
+        {
+          id: ID5,
+          from: "page",
+          config: { contentURL: "https://content.apty.ai", tenantId: TENANT },
+        },
+      ],
+      four: [],
     };
     const probe = probeFromFacts(noMain, extension, PAGE);
     expect(probe.ok && probe.config.playerRelease).toBeFalsy();
@@ -290,16 +436,19 @@ describe("probeFromFacts", () => {
 
   it("C-7: carries the 5.x Client's storage and AI origins in Extension mode", () => {
     const extension: IsolatedWorldFacts = {
-      five: {
-        id: ID5,
-        config: {
-          contentURL: "https://content.apty.ai",
-          tenantId: TENANT,
-          storageURL: "https://store.apty.ai",
-          aiBackendURL: "https://ai.apty.ai",
+      five: [
+        {
+          id: ID5,
+          from: "page",
+          config: {
+            contentURL: "https://content.apty.ai",
+            tenantId: TENANT,
+            storageURL: "https://store.apty.ai",
+            aiBackendURL: "https://ai.apty.ai",
+          },
         },
-      },
-      four: null,
+      ],
+      four: [],
     };
     expect(probeFromFacts(noMain, extension, PAGE)).toMatchObject({
       ok: true,
@@ -339,12 +488,246 @@ describe("probeFromFacts", () => {
 
   it("says Apty is there with no config, or not there at all", () => {
     expect(
-      probeFromFacts(undefined, { five: { id: ID5 }, four: null }, PAGE),
+      probeFromFacts(
+        { ...noMain, five: { tenantId: TENANT } },
+        { five: [], four: [] },
+        PAGE,
+      ),
     ).toEqual({ ok: false, reason: "no-config" });
-    expect(probeFromFacts(noMain, { five: null, four: null }, PAGE)).toEqual({
+    expect(probeFromFacts(noMain, { five: [], four: [] }, PAGE)).toEqual({
       ok: false,
       reason: "no-apty",
     });
+  });
+});
+
+describe("probeFromFacts without the page's late markers", () => {
+  const read4 = (
+    id: string,
+    from: "page" | "management" | "configured",
+    tenantKey = "yA87eWGa",
+  ) => ({
+    id,
+    from,
+    config: { contentURL: "https://client.app.apty.io", tenantKey },
+  });
+
+  it("A-13: a 4.x Client found by management runs here when its player root is rendered", () => {
+    expect(
+      probeFromFacts(
+        noMain,
+        {
+          five: [],
+          four: [read4(ID4, "management")],
+          rendered: { four: true, five: false },
+        },
+        PAGE,
+      ),
+    ).toEqual({
+      ok: true,
+      config: expect.objectContaining({
+        version: "4.x",
+        mode: "extension",
+        tenantId: "yA87eWGa",
+        contentURL: "https://client.app.apty.io",
+        clientExtensionId: ID4,
+        clientFoundBy: "management",
+      }),
+    });
+  });
+
+  it("A-23: a Client found by its ID that nothing on the page shows is installed, not on the page", () => {
+    const probe = probeFromFacts(
+      noMain,
+      {
+        five: [
+          {
+            id: ID5,
+            from: "configured",
+            config: { contentURL: "https://content.apty.ai", tenantId: TENANT },
+          },
+        ],
+        four: [],
+      },
+      PAGE,
+    );
+    expect(probe).toMatchObject({
+      ok: true,
+      config: { version: "5.x", clientFoundBy: "configured", notOnPage: true },
+    });
+  });
+
+  it("A-14: a Client the page runs with an unreadable config keeps its ID and version", () => {
+    expect(
+      probeFromFacts(
+        noMain,
+        {
+          five: [],
+          four: [{ id: ID4, from: "page", unreadable: "timeout" }],
+        },
+        PAGE,
+      ),
+    ).toEqual({
+      ok: false,
+      reason: "client-config-unreadable",
+      version: "4.x",
+      mode: "extension",
+      clientExtensionId: ID4,
+      unreadable: "timeout",
+    });
+  });
+
+  it("A-19: lists every 4.x Client the page shows", () => {
+    const other = "c".repeat(32);
+    expect(
+      probeFromFacts(
+        undefined,
+        { five: [], four: [read4(ID4, "page"), read4(other, "page", "t2")] },
+        PAGE,
+      ),
+    ).toMatchObject({
+      ok: true,
+      config: {
+        clientExtensionId: ID4,
+        players: [{ clientExtensionId: ID4 }, { clientExtensionId: other }],
+      },
+    });
+  });
+
+  it("A-22: a 5.x snippet with no player config is 5.x Injected from the snippet's own URL", () => {
+    expect(
+      probeFromFacts(
+        {
+          ...noMain,
+          snippetFiles: [
+            {
+              contentURL: "https://client.app.apty.ai/",
+              tenant: TENANT,
+              file: "app-urls.json",
+            },
+          ],
+        },
+        { five: [], four: [] },
+        PAGE,
+      ),
+    ).toEqual({
+      ok: true,
+      config: {
+        version: "5.x",
+        mode: "injected",
+        contentURL: "https://client.app.apty.ai",
+        tenantId: TENANT,
+        pageUrl: PAGE,
+        configFrom: "snippet",
+      },
+    });
+  });
+
+  it("A-26: a 5.x Injected config only in a child frame is reported as such", () => {
+    expect(
+      probeFromFacts(noMain, { five: [], four: [] }, PAGE, [
+        {
+          ...noMain,
+          five: { contentURL: "https://content.apty.ai", tenantId: TENANT },
+        },
+      ]),
+    ).toMatchObject({
+      ok: true,
+      config: { version: "5.x", mode: "injected", inFrame: true },
+    });
+  });
+
+  it("A-17: falls back to the 4.x player's live cached config, and flags a snippet the cache disagrees with", () => {
+    const cache = {
+      tenantKey: "oldKey1",
+      contentURL: "https://client.app.apty.io",
+      live: true,
+    };
+    expect(
+      probeFromFacts(
+        noMain,
+        { five: [], four: [], configCache4x: cache },
+        PAGE,
+      ),
+    ).toMatchObject({
+      ok: true,
+      config: {
+        version: "4.x",
+        mode: "injected",
+        tenantId: "oldKey1",
+        configFrom: "config-cache",
+      },
+    });
+    expect(
+      probeFromFacts(
+        noMain,
+        { five: [], four: [], configCache4x: { ...cache, live: false } },
+        PAGE,
+      ),
+    ).toEqual({ ok: false, reason: "no-apty" });
+    const snippet: MainWorldFacts = {
+      ...noMain,
+      four: {
+        instanceId: "yA87eWGa",
+        contentURL: "https://client.app.apty.io/",
+        appUrls: null,
+        appUrlsValid: true,
+        regExpUrl: null,
+        selfHosted: null,
+        clientVersion: null,
+      },
+    };
+    expect(
+      probeFromFacts(
+        snippet,
+        { five: [], four: [], configCache4x: cache },
+        PAGE,
+      ),
+    ).toMatchObject({ ok: true, config: { configCacheDiffers: true } });
+  });
+});
+
+describe("the tab probe while the page is new (A-27)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("reads once more after a short wait, then says the page is still loading", async () => {
+    vi.useFakeTimers();
+    const { tabAptyPage } = await import("./tab-page");
+    const isolated: IsolatedWorldFacts = {
+      five: [],
+      four: [],
+      loading: true,
+      recent: true,
+    };
+    const executeScript = vi.fn(
+      async (injection: { target: { allFrames?: boolean } }) =>
+        injection.target.allFrames
+          ? [{ frameId: 0, result: noMain }]
+          : [{ frameId: 0, result: isolated }],
+    );
+    vi.stubGlobal("chrome", {
+      runtime: { id: "self" },
+      tabs: { get: async () => ({ url: PAGE }) },
+      scripting: { executeScript },
+      storage: { local: { get: async () => ({}) } },
+      permissions: { contains: async () => false },
+    });
+    const probe = tabAptyPage(7).probe();
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(await probe).toEqual({ ok: false, reason: "loading" });
+    expect(executeScript).toHaveBeenCalledTimes(4);
+
+    executeScript.mockClear();
+    isolated.loading = false;
+    isolated.recent = false;
+    expect(await tabAptyPage(7).probe()).toEqual({
+      ok: false,
+      reason: "no-apty",
+    });
+    expect(executeScript).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -443,15 +826,18 @@ describe("the probe's own bounds (WP2 review)", () => {
       probeFromFacts(
         undefined,
         {
-          five: null,
-          four: {
-            id: ID4,
-            config: {
-              contentURL: "https://cdn.apty.io",
-              tenantKey: "k",
-              appUrls,
+          five: [],
+          four: [
+            {
+              id: ID4,
+              from: "page",
+              config: {
+                contentURL: "https://cdn.apty.io",
+                tenantKey: "k",
+                appUrls,
+              },
             },
-          },
+          ],
         },
         PAGE,
       ),

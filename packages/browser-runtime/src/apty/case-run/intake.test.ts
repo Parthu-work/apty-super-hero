@@ -64,6 +64,37 @@ describe("idsFromMessage", () => {
     });
   });
 
+  it("reads the host, IDs and version of a content file's URL pasted from DevTools", () => {
+    expect(
+      idsFromMessage(
+        "widget not showing, the player asks for https://client.app.apty.io/tenant-wMpRW6Wd/app-904/env-2/flow.json?timestamp=1791448739425&token=",
+      ),
+    ).toEqual({
+      version: "4.x",
+      tenantId: "wMpRW6Wd",
+      applicationId: "904",
+      environmentId: "2",
+      contentURL: "https://client.app.apty.io",
+    });
+  });
+
+  it("reads a named content host, and a tenant key however its label is written", () => {
+    expect(
+      idsFromMessage("content host: https://client.eu1.apty.io/ please"),
+    ).toEqual({ contentURL: "https://client.eu1.apty.io" });
+    for (const label of [
+      "tenant key",
+      "tenant-id",
+      "tenant_key:",
+      "tenantId",
+    ]) {
+      expect(idsFromMessage(`${label} wMpRWxWd`)).toEqual({
+        tenantId: "wMpRWxWd",
+      });
+    }
+    expect(idsFromMessage("the tenant id is missing")).toEqual({});
+  });
+
   it("does not read words as IDs", () => {
     expect(
       idsFromMessage(
@@ -116,7 +147,12 @@ describe("intakeFor", () => {
       const intake = intakeFor(input({ page }));
       expect(intake.ready).toBe(false);
       expect(intake.openPage).toBe(true);
-      expect(intake.missing).toEqual(["version", "tenantId", "environmentId"]);
+      expect(intake.missing).toEqual([
+        "version",
+        "tenantId",
+        "environmentId",
+        "contentURL",
+      ]);
     }
   });
 
@@ -131,7 +167,10 @@ describe("intakeFor", () => {
 
   it("takes the version from the IDs' shape when the page has none", () => {
     const intake = intakeFor(
-      input({ page: undefined, message: `tenant ${T} env ${E} widget gone` }),
+      input({
+        page: undefined,
+        message: `tenant ${T} env ${E} content host https://client.app.apty.ai widget gone`,
+      }),
     );
     expect(intake.ready).toBe(true);
     expect(field(intake, "version")).toMatchObject({ value: "5.x" });
@@ -139,14 +178,190 @@ describe("intakeFor", () => {
       version: "5.x",
       tenantId: T,
       environmentId: E,
+      contentURL: "https://client.app.apty.ai",
     });
   });
 
-  it("asks only for the environment when the tenant is given and there is no page", () => {
+  it("asks only for the environment and the content host when the tenant is given and there is no page", () => {
     const intake = intakeFor(
       input({ page: undefined, message: `tenant ${T} widget gone` }),
     );
-    expect(intake.missing).toEqual(["environmentId"]);
+    expect(intake.missing).toEqual(["environmentId", "contentURL"]);
+  });
+
+  it("runs the case from a content file's URL pasted on a page whose Apty config cannot be read", () => {
+    const intake = intakeFor(
+      input({
+        page: { ok: false, reason: "no-config" },
+        message:
+          "why isn't my widget showing? https://client.app.apty.io/tenant-wMpRW6Wd/app-904/env-2/flow.json?timestamp=1&token=",
+      }),
+    );
+    expect(intake.ready).toBe(true);
+    expect(intake.pageReason).toBe("no-config");
+    expect(givenIdsOf(intake)).toEqual({
+      version: "4.x",
+      tenantId: "wMpRW6Wd",
+      applicationId: "904",
+      environmentId: "2",
+      contentURL: "https://client.app.apty.io",
+    });
+  });
+
+  it("takes the version from a Client whose config can't be read, and asks for the rest", () => {
+    const intake = intakeFor(
+      input({
+        page: {
+          ok: false,
+          reason: "client-config-unreadable",
+          version: "4.x",
+          mode: "extension",
+          clientExtensionId: "abcdefghijklmnopabcdefghijklmnop",
+          unreadable: "timeout",
+        },
+        message: "widget gone",
+      }),
+    );
+    expect(intake.pageReason).toBe("client-config-unreadable");
+    expect(intake.fields.find((f) => f.field === "version")).toMatchObject({
+      value: "4.x",
+      from: "page",
+    });
+    expect(intake.missing).toEqual([
+      "tenantId",
+      "applicationId",
+      "environmentId",
+      "contentURL",
+    ]);
+  });
+
+  it("waits for the SE when the IDs come from a Client that doesn't run on this page", () => {
+    const shown = intakeFor(input({ message: "widget gone" }));
+    expect(shown.ready).toBe(true);
+    const intake = intakeFor(
+      input({ page: onPage({ notOnPage: true }), message: "widget gone" }),
+    );
+    expect(intake.clientNotOnPage).toBe(true);
+    expect(intake.ready).toBe(false);
+    expect(
+      intakeFor(
+        input({
+          page: onPage({ notOnPage: true }),
+          message: "widget gone",
+          given: {},
+        }),
+      ).ready,
+    ).toBe(true);
+  });
+
+  it("says the page is still loading rather than that it has no Apty", () => {
+    const intake = intakeFor(
+      input({ page: { ok: false, reason: "loading" }, message: "widget gone" }),
+    );
+    expect(intake.pageReason).toBe("loading");
+    expect(intake.ready).toBe(false);
+  });
+
+  it("asks for the content host when the page shows none, and takes the policy's only one", () => {
+    const given = {
+      version: "4.x" as const,
+      tenantId: "wMpRW6Wd",
+      applicationId: "904",
+      environmentId: "2",
+    };
+    const none = intakeFor(input({ page: NO_APTY, given }));
+    expect(none.missing).toEqual(["contentURL"]);
+    expect(none.ready).toBe(false);
+
+    const one = intakeFor(
+      input({
+        page: NO_APTY,
+        given,
+        policyHosts: ["https://cdn.apty.ai", "https://apty-cdn.corp.example"],
+      }),
+    );
+    expect(field(one, "contentURL")).toEqual({
+      field: "contentURL",
+      value: "https://apty-cdn.corp.example",
+      from: "policy",
+    });
+    expect(one.ready).toBe(true);
+
+    const several = intakeFor(
+      input({
+        page: NO_APTY,
+        given,
+        policyHosts: ["https://a.corp.example", "https://b.corp.example"],
+      }),
+    );
+    expect(several.missing).toEqual(["contentURL"]);
+    expect(several.hostChoices).toEqual([
+      "https://a.corp.example",
+      "https://b.corp.example",
+    ]);
+  });
+
+  it("takes a pasted file URL as its host, and flags a host the gate refuses", () => {
+    const base = {
+      version: "4.x" as const,
+      tenantId: "wMpRW6Wd",
+      applicationId: "904",
+      environmentId: "2",
+    };
+    const pasted = intakeFor(
+      input({
+        page: NO_APTY,
+        given: {
+          ...base,
+          contentURL:
+            "https://client.app.apty.io/tenant-wMpRW6Wd/app-904/env-2/flow.json?timestamp=1",
+        },
+      }),
+    );
+    expect(field(pasted, "contentURL")).toMatchObject({
+      value: "https://client.app.apty.io",
+      from: "given",
+    });
+    expect(pasted.ready).toBe(true);
+
+    const refused = intakeFor(
+      input({
+        page: NO_APTY,
+        given: { ...base, contentURL: "https://client.app.apty.ai" },
+      }),
+    );
+    expect(field(refused, "contentURL")?.issue).toEqual({
+      kind: "host",
+      version: "4.x",
+    });
+    expect(refused.ready).toBe(false);
+  });
+
+  it("asks for the application on 4.x with no page, as 4.x environments are numbered per application", () => {
+    const intake = intakeFor(
+      input({ page: UNREADABLE, given: { version: "4.x" } }),
+    );
+    expect(intake.missing).toEqual([
+      "tenantId",
+      "applicationId",
+      "environmentId",
+      "contentURL",
+    ]);
+  });
+
+  it("takes the version of IDs the SE names over the page's, and asks for their host", () => {
+    const intake = intakeFor(
+      input({
+        given: {
+          tenantId: "wMpRW6Wd",
+          applicationId: "904",
+          environmentId: "2",
+        },
+        tenantConfirmed: true,
+      }),
+    );
+    expect(field(intake, "version")).toMatchObject({ value: "4.x" });
+    expect(intake.missing).toEqual(["contentURL"]);
   });
 
   it("asks for the version when the page runs both players", () => {

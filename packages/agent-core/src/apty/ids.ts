@@ -3,7 +3,8 @@
  * an ID is checked before it becomes part of a content path
  * (AUDIT-CORRECTIONS A1).
  * - 5.x: UUIDs (tenant: apty-dap:packages/libs/shared/contracts/src/accounts/user/user.schema.ts:37@3f3adba;
- *   application: .../accounts/application/application.schema.ts:256@3f3adba;
+ *   application: .../accounts/application/application.schema.ts:256@3f3adba,
+ *   and the API's `EntityIdSchema`, .../contracts/src/api.schema.ts:88-90@42f03ec6;
  *   environments are database rows of the same kind). `app-urls.json` itself
  *   only types them as strings (application.schema.ts:279-282).
  * - 4.x: a short tenant key (`config.json` `tenantKey`, e.g. "yA87eWGa",

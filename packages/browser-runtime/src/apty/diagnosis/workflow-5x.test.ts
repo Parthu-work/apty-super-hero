@@ -420,6 +420,26 @@ describe("Block B-3 platform rows (C-6, C-7, C-18)", () => {
     ).toEqual(["pass"]);
   });
 
+  it("A-25: a self-hosted Client's own hosts pass C-7", () => {
+    expect(
+      rowsOf(
+        run(["S-LIST"], name, undefined, {
+          mode: "extension",
+          selfHosted: true,
+          configHosts: [
+            { field: "contentURL", origin: "https://cdn.customer-zq8.test" },
+          ],
+        }),
+        "LD5-C-7",
+      ),
+    ).toEqual([
+      [
+        "pass",
+        "Self-hosted player: the Client build may reach its own hosts (cdn.customer-zq8.test)",
+      ],
+    ]);
+  });
+
   it("C-18: a row per DOM setting app-data sets away from the default, none for the defaults", () => {
     expect(rowsOf(run(["S-STEP"], name), "ST5-C-18")).toEqual([]);
     const settings = (f: Files) => {

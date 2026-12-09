@@ -16,6 +16,7 @@
  *   Client's record (`readResourceBody`); kept in memory for the case only.
  */
 import {
+  APTY_CONTENT_DOMAIN,
   type AptyContentContext,
   type AptyContentSource,
   type AptyContextFailure,
@@ -28,12 +29,14 @@ import {
   type AptyFileSpec,
   adapterFor,
   checkContentHost,
+  contentBaseOf,
   type EnvironmentMatch,
   fileTimestamp5x,
   httpFailure,
   type RegexOutcome,
   regexPatterns4x,
   versionFromIds,
+  versionOfContentHost,
 } from "@apty/agent-core";
 import { rememberCaseIds } from "../case-run/known-ids.js";
 import { readResourceBody } from "../extension-network-inspector.js";
@@ -125,6 +128,26 @@ const fail = (
   detail: string,
   extra: { path?: string; httpStatus?: number } = {},
 ): AptyFileResult => ({ ok: false, file, failure, detail, ...extra });
+
+/**
+ * Refusals the 4.x player may not get: the widget SSO Lambda asks every
+ * tenant for its cookie (apty-assist
+ * `widget-authentication-lambda/src/services/tenant-config-service.ts:173-181`),
+ * and a private bucket answers a missing key with 403.
+ */
+function httpDetail(
+  version: AptyContentContext["version"],
+  status: number,
+): string {
+  const answered = `The content host answered HTTP ${status}.`;
+  if (version !== "4.x") return answered;
+  if (status === 401) {
+    return `${answered} The Agent sends no cookies (apty_client_token), so a host that asks for the widget SSO login refuses it; the signed-in player may be served.`;
+  }
+  return status === 403
+    ? `${answered} A private bucket also answers 403 for a file that was never published.`
+    : answered;
+}
 
 type BodyRead =
   | { ok: true; text: string }
@@ -296,7 +319,7 @@ export function createReplaySource({
   /**
    * The query a file is asked with. Root files (B2) are not in content-config:
    * a language's strings take the player's release as `timestamp` (the
-   * player busts that cache by its version, cdn.service.ts:336-343), now
+   * player busts that cache by its version, cdn.service.ts:337-344), now
    * when the release is unknown; the built-in themes take none
    * (cdn-reader-api.ts:151-155).
    */
@@ -428,7 +451,11 @@ export function createReplaySource({
       );
     }
     const url = `${key}${await suffixFor(context, file, spec)}`;
-    const headers: Record<string, string> = {};
+    // The 4.x background's own header (send-request.ts:9-34); Injected mode's axios sends none.
+    const headers: Record<string, string> =
+      context.version === "4.x" && context.mode !== "injected"
+        ? { AptyCustomHeaderKey: "AptyCustomHeaderValue" }
+        : {};
     if (cached?.etag) headers["If-None-Match"] = cached.etag;
     if (cached?.lastModified)
       headers["If-Modified-Since"] = cached.lastModified;
@@ -454,7 +481,7 @@ export function createReplaySource({
         const failed = fail(
           file,
           httpFailure(response.status),
-          `The content host answered HTTP ${response.status}.`,
+          httpDetail(context.version, response.status),
           { path, httpStatus: response.status },
         );
         if (response.status === 404) unpublished.set(key, failed);
@@ -566,30 +593,45 @@ export function createReplaySource({
     given: string | undefined,
     fromPage: string | undefined,
     version: AptyContentContext["version"],
+    pageSelfHosted = false,
   ): Promise<
     | { ok: true; base: string }
-    | { ok: false; failure: "host_not_allowed" | "ids_missing"; detail: string }
+    | {
+        ok: false;
+        failure: "host_not_allowed" | "host_missing";
+        detail: string;
+      }
   > {
     const allowed = await policyOrigins();
-    const named = given ?? fromPage;
+    const named = given ? (contentBaseOf(given) ?? given) : fromPage;
     if (named) {
       const verdict = checkContentHost(named, version, allowed);
-      return verdict.ok
-        ? verdict
-        : { ok: false, failure: "host_not_allowed", detail: verdict.detail };
+      if (verdict.ok) return verdict;
+      // A-25: the gate stays; only IT widens it.
+      const detail =
+        !given && pageSelfHosted
+          ? `This page's Apty Client is self-hosted at ${named}, which is not an Apty content host. IT adds it to aptyContentOrigins in the organization policy so the Agent may read it.`
+          : verdict.detail;
+      return { ok: false, failure: "host_not_allowed", detail };
     }
-    const [only, ...more] = allowed;
+    // A policy host on the other version's Apty domain is never this case's.
+    const usable = allowed.filter((origin) => {
+      const on = versionOfContentHost(origin);
+      return on === undefined || on === version;
+    });
+    const [only, ...more] = usable;
     if (only && more.length === 0) {
       const verdict = checkContentHost(only, version, allowed);
       if (verdict.ok) return verdict;
     }
+    const example = `https://client.app.${APTY_CONTENT_DOMAIN[version]}`;
     return {
       ok: false,
-      failure: more.length > 0 ? "ids_missing" : "host_not_allowed",
+      failure: "host_missing",
       detail:
         more.length > 0
           ? "Several content hosts are allowed: name the one to use."
-          : "No content host: the page has no Apty config and the organization policy names none.",
+          : `No content host: the page shows no Apty config. Give the content host, such as ${example}, or paste the URL of a content file the player requested.`,
     };
   }
 
@@ -607,9 +649,10 @@ export function createReplaySource({
     const of = (version: string) =>
       players.find((p) => (p.version ?? "5.x") === version);
     if (input.version) return { config: of(input.version) };
-    if (players.length === 1) return { config: found };
+    // IDs of the other version are another tenant's: the page's host is not theirs.
     const byIds = versionFromIds(input);
     if (byIds) return { config: of(byIds) };
+    if (players.length === 1) return { config: found };
     return {
       ask: `This page runs more than one Apty player (${players
         .map((p) => `${p.version ?? "5.x"} ${p.mode}`)
@@ -683,6 +726,38 @@ export function createReplaySource({
   }
 
   /**
+   * 4.x self-hosted with no application on the first match: the player stays
+   * on the default host and matches again with that host's regex flag
+   * (main.bootstrap.ts:138-149,296-303).
+   */
+  async function secondMatch4x(
+    context: AptyContentContext,
+    apps: unknown[],
+    pageUrl: string,
+    given: { environmentId?: string },
+  ): Promise<AptyContextResult> {
+    const match = await match4x(apps, pageUrl, await regexFlag4x(context));
+    if (!match.ok) return noMatch(match.reason, match.regexWhy);
+    const environmentId = given.environmentId ?? match.environmentId;
+    const { applicationId } = match;
+    if (adapterFor("4.x").idIssue({ applicationId, environmentId })) {
+      return noMatch("no_match");
+    }
+    return {
+      ok: true,
+      context: {
+        ...context,
+        applicationId,
+        environmentId,
+        idsFrom: {
+          ...context.idsFrom,
+          environment: given.environmentId ? "given" : "url-match",
+        },
+      },
+    };
+  }
+
+  /**
    * 4.x self-hosted (main.bootstrap.ts:138-150, 210; app.helper.ts:89-99):
    * the player picks the application and its `hostedContentUrl` with the
    * page config's own flag before it reads any feature flag, switches to
@@ -709,7 +784,11 @@ export function createReplaySource({
         config.pageUrl,
         config.regExpUrlFlag === true,
       );
-      if (!pre.ok) return noMatch(pre.reason, pre.regexWhy);
+      if (!pre.ok) {
+        return pre.reason === "regex_unchecked"
+          ? noMatch(pre.reason, pre.regexWhy)
+          : secondMatch4x(context, apps, config.pageUrl, given);
+      }
       app = apps.find(
         (a): a is Rec => isRec(a) && String(a.id) === pre.applicationId,
       );
@@ -845,6 +924,7 @@ export function createReplaySource({
       input.contentURL,
       config?.contentURL,
       version,
+      config?.isSelfHosted === true,
     );
     if (!host.ok)
       return { ok: false, failure: host.failure, detail: host.detail };

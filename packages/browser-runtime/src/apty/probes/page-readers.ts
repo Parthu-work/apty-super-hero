@@ -3,6 +3,10 @@
  * find the Apty player: fixed readers that return only the named values,
  * with a length cap, and never run customer code. Each is serialised on
  * its own, so it may use nothing from this module.
+ *
+ * Resource-timing entries are a hint only (A-16): Fetch may not report a
+ * `chrome-extension://` load, and the page can clear or fill the buffer
+ * (250 entries by default). The Clients' known IDs are the reliable path.
  */
 
 /** What the page's main world shows of either player. */
@@ -27,6 +31,20 @@ export interface MainWorldFacts {
   } | null;
   /** The 5.x injected widget script's URL, which names the player release. */
   widgetScript: string | null;
+  /**
+   * The tenant files the Injected snippets load from the content host before
+   * any player config exists: 5.x `widget-snippet.js` and the `app-urls.json`
+   * it fetches (widget-snippet.service.ts:28@42f03ec6), 4.x
+   * `injected-hook.js` and its `app-urls.json` (player3.0/src/inject-template.js).
+   */
+  snippetFiles?: SnippetFile[];
+}
+
+export interface SnippetFile {
+  /** The URL's part before `/tenant-`: the snippet's content URL. */
+  contentURL: string;
+  tenant: string;
+  file: "widget-snippet.js" | "app-urls.json" | "injected-hook.js";
 }
 
 /** Runs in the page's main world. */
@@ -48,6 +66,23 @@ export function readMainWorldInPage(): MainWorldFacts {
     const value = script?.getAttribute(name);
     return typeof value === "string" ? value.slice(0, 2048) : null;
   };
+  const snippetFile =
+    /^(https?:\/\/[^?#]{1,2000}?)\/tenant-([A-Za-z0-9_-]{1,64})\/(widget-snippet\.js|app-urls\.json|injected-hook\.js)(?:[?#]|$)/;
+  const snippetFiles = [
+    ...Array.from(
+      document.querySelectorAll("script[src]"),
+      (s) => s.getAttribute("src") ?? "",
+    ),
+    ...performance.getEntriesByType("resource").map((e) => e.name),
+  ]
+    .map((url) => snippetFile.exec(url))
+    .filter((m): m is RegExpExecArray => m !== null)
+    .slice(0, 10)
+    .map((m) => ({
+      contentURL: m[1] ?? "",
+      tenant: m[2] ?? "",
+      file: m[3] as SnippetFile["file"],
+    }));
   return {
     five: config
       ? {
@@ -83,39 +118,87 @@ export function readMainWorldInPage(): MainWorldFacts {
         .getElementById("apty-player-injected-widget-script")
         ?.getAttribute("src")
         ?.slice(0, 2048) ?? null,
+    snippetFiles,
   };
 }
 
-/** What the page shows of an Apty Client extension, read in an isolated world. */
-export interface IsolatedWorldFacts {
-  /** 5.x Extension mode: the Client's `window-script.js`, then its `player-config.json`. */
-  five: {
-    id: string;
-    config?: {
-      contentURL?: unknown;
-      tenantId?: unknown;
-      isSelfHosted?: unknown;
-      /** C-7: the origins only, never a path. */
-      storageURL?: unknown;
-      aiBackendURL?: unknown;
-    };
-  } | null;
-  /** 4.x Extension mode: the Client's `window.var.js`, then its `config.json` (only four keys). */
-  four: {
-    id: string;
-    config?: {
-      contentURL?: unknown;
-      tenantKey?: unknown;
-      regExpUrlFlag?: unknown;
-      isSelfHosted?: unknown;
-      /** The app-urls config.json carries, which the player matches before app-urls.json (main.bootstrap.ts:276-285); only IDs, URLs and hosted hosts. */
-      appUrls?: unknown;
-    };
-  } | null;
+/** How a Client was found: its script on the page, or an ID known before the page was read. */
+export type ClientFrom = "page" | "management" | "configured";
+
+/** A Client ID whose config is read though the page shows no script of it (A-13, A-23). */
+export interface ClientCandidate {
+  id: string;
+  /** From its host permissions; undefined: both Clients' files are tried. */
+  version?: "4.x" | "5.x";
+  from: Exclude<ClientFrom, "page">;
 }
 
-/** Runs in the tab's isolated world; fetches only the Clients' web-accessible config files. */
-export async function readIsolatedWorldInPage(): Promise<IsolatedWorldFacts> {
+/** Why a Client's web-accessible config file gave no config (A-14). */
+export type ConfigUnreadable =
+  | "unreachable"
+  | "timeout"
+  | "too-large"
+  | "not-json";
+
+export interface ClientRead<C> {
+  id: string;
+  from: ClientFrom;
+  config?: C;
+  unreadable?: ConfigUnreadable;
+}
+
+export interface FiveClientConfig {
+  contentURL?: unknown;
+  tenantId?: unknown;
+  isSelfHosted?: unknown;
+  /** C-7: the origins only, never a path. */
+  storageURL?: unknown;
+  aiBackendURL?: unknown;
+}
+
+export interface FourClientConfig {
+  contentURL?: unknown;
+  tenantKey?: unknown;
+  regExpUrlFlag?: unknown;
+  isSelfHosted?: unknown;
+  /** The app-urls config.json carries, which the player matches before app-urls.json (main.bootstrap.ts:276-285); only IDs, URLs and hosted hosts. */
+  appUrls?: unknown;
+  /** The list was longer than the reader keeps, so a match on it may differ from the player's (A-18). */
+  appUrlsCut?: boolean;
+}
+
+/** What the page shows of the Apty Clients, read in an isolated world. */
+export interface IsolatedWorldFacts {
+  /** 5.x Extension mode: each Client's `window-script.js` or known ID, then its `player-config.json`. */
+  five: ClientRead<FiveClientConfig>[];
+  /** 4.x Extension mode: each Client's `window.var.js` or known ID, then its `config.json` (only these keys). */
+  four: ClientRead<FourClientConfig>[];
+  /** A player rendered its root: 4.x `#apty-player-root` (`<letznav-app-player>`, index.tsx:169,179), 5.x `<apty-widget>`. */
+  rendered?: { four: boolean; five: boolean };
+  /** 4.x Injected: the snippet config the player caches for an hour (`apty_config`, legacy `letznav_config`; inject/config.ts:113-121). */
+  configCache4x?: {
+    tenantKey?: string;
+    contentURL?: string;
+    isSelfHosted?: boolean;
+    /** `validTill` is still ahead, so the player uses the cache in place of the snippet (`isCacheLive`, inject/config.ts:29-38). */
+    live: boolean;
+  } | null;
+  /** The document has not finished loading: a player may not have started yet (A-27). */
+  loading?: boolean;
+  /** The document started loading under 30 s ago. */
+  recent?: boolean;
+}
+
+/**
+ * Runs in the tab's isolated world; fetches only the Clients' web-accessible
+ * config files: those of the Clients whose script the page holds, and the
+ * candidates'. Both are web-accessible to `<all_urls>` with no dynamic URL
+ * (4.x manifests/manifest.json:17-21, 5.x wxt.config.ts:87-96), so they read
+ * at any bootstrap stage, but only from a page, never the service worker.
+ */
+export async function readIsolatedWorldInPage(
+  candidates: ClientCandidate[] = [],
+): Promise<IsolatedWorldFacts> {
   const urls = [
     ...performance.getEntriesByType("resource").map((e) => e.name),
     ...Array.from(
@@ -123,33 +206,43 @@ export async function readIsolatedWorldInPage(): Promise<IsolatedWorldFacts> {
       (s) => s.getAttribute("src") ?? "",
     ),
   ];
-  const idOf = (file: RegExp) =>
-    urls
-      .map((u) => {
+  const idsOf = (file: RegExp) => [
+    ...new Set(
+      urls.flatMap((u) => {
         const match = /^chrome-extension:\/\/([a-p]{32})\/([^?#]+)/.exec(u);
-        return match && file.test(match[2] ?? "") ? match[1] : undefined;
-      })
-      .find(Boolean);
-  const readJson = async (
-    id: string,
-    file: string,
-  ): Promise<Record<string, unknown> | undefined> => {
+        return match?.[1] && file.test(match[2] ?? "") ? [match[1]] : [];
+      }),
+    ),
+  ];
+  type Read =
+    | { json: Record<string, unknown> }
+    | { error: "unreachable" | "timeout" | "too-large" | "not-json" };
+  const readJson = async (id: string, file: string): Promise<Read> => {
     // The page names the extension id, so a silent or oversized file must not hold the probe.
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 3_000);
     try {
-      const response = await fetch(`chrome-extension://${id}/${file}`, {
-        credentials: "omit",
-        signal: controller.signal,
-      });
-      const text = await response.text();
-      if (text.length > 256 * 1024) return undefined;
-      const json = JSON.parse(text) as unknown;
-      return typeof json === "object" && json !== null
-        ? (json as Record<string, unknown>)
-        : undefined;
-    } catch {
-      return undefined;
+      let text: string;
+      try {
+        const response = await fetch(`chrome-extension://${id}/${file}`, {
+          credentials: "omit",
+          signal: controller.signal,
+        });
+        text = await response.text();
+      } catch {
+        return {
+          error: controller.signal.aborted ? "timeout" : "unreachable",
+        };
+      }
+      if (text.length > 256 * 1024) return { error: "too-large" };
+      try {
+        const json = JSON.parse(text) as unknown;
+        return typeof json === "object" && json !== null
+          ? { json: json as Record<string, unknown> }
+          : { error: "not-json" };
+      } catch {
+        return { error: "not-json" };
+      }
     } finally {
       clearTimeout(timer);
     }
@@ -164,27 +257,21 @@ export async function readIsolatedWorldInPage(): Promise<IsolatedWorldFacts> {
       return undefined;
     }
   };
+  const MAX_APPS = 2000;
+  const MAX_ENVS = 200;
+  const recordOf = (v: unknown) =>
+    typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {};
   const appUrlsOf = (v: unknown) => {
     if (!Array.isArray(v)) return undefined;
-    return v.slice(0, 200).map((app) => {
-      const a =
-        typeof app === "object" && app !== null
-          ? (app as Record<string, unknown>)
-          : {};
-      const envs =
-        typeof a.environments === "object" && a.environments !== null
-          ? (a.environments as Record<string, unknown>)
-          : {};
+    return v.slice(0, MAX_APPS).map((app) => {
+      const a = recordOf(app);
       return {
         id: typeof a.id === "number" || typeof a.id === "string" ? a.id : null,
         environments: Object.fromEntries(
-          Object.entries(envs)
-            .slice(0, 50)
+          Object.entries(recordOf(a.environments))
+            .slice(0, MAX_ENVS)
             .map(([key, env]) => {
-              const e =
-                typeof env === "object" && env !== null
-                  ? (env as Record<string, unknown>)
-                  : {};
+              const e = recordOf(env);
               return [
                 key.slice(0, 16),
                 { url: cap(e.url), hostedContentUrl: cap(e.hostedContentUrl) },
@@ -194,48 +281,110 @@ export async function readIsolatedWorldInPage(): Promise<IsolatedWorldFacts> {
       };
     });
   };
-  const fiveId = idOf(/^window-script\.js$/);
-  const fourId = idOf(/^window\.var\.js$/);
-  const fiveConfig = fiveId
-    ? await readJson(fiveId, "player-config.json")
-    : undefined;
-  const fourConfig = fourId ? await readJson(fourId, "config.json") : undefined;
+  const appUrlsCut = (v: unknown) =>
+    Array.isArray(v) &&
+    (v.length > MAX_APPS ||
+      v.some(
+        (app) =>
+          Object.keys(recordOf(recordOf(app).environments)).length > MAX_ENVS,
+      ));
+  const fiveConfig = (json: Record<string, unknown>): FiveClientConfig => ({
+    contentURL: cap(json.contentURL),
+    tenantId: cap(json.tenantId),
+    isSelfHosted: json.isSelfHosted === true,
+    storageURL: originOf(json.storageURL),
+    aiBackendURL: originOf(json.aiBackendURL),
+  });
+  const fourConfig = (json: Record<string, unknown>): FourClientConfig => ({
+    contentURL: cap(json.contentURL),
+    tenantKey: cap(json.tenantKey),
+    regExpUrlFlag:
+      typeof json.regExpUrlFlag === "string"
+        ? json.regExpUrlFlag.slice(0, 16)
+        : json.regExpUrlFlag === true,
+    // The player tests it for truthiness (main.bootstrap.ts:139).
+    isSelfHosted: Boolean(json.isSelfHosted),
+    appUrls: appUrlsOf(json.appUrls),
+    ...(appUrlsCut(json.appUrls) ? { appUrlsCut: true } : {}),
+  });
+  const reader =
+    <C>(file: string, configOf: (json: Record<string, unknown>) => C) =>
+    async (id: string, from: ClientFrom): Promise<ClientRead<C>> => {
+      const read = await readJson(id, file);
+      return "json" in read
+        ? { id, from, config: configOf(read.json) }
+        : { id, from, unreadable: read.error };
+    };
+  const readFive = reader("player-config.json", fiveConfig);
+  const readFour = reader("config.json", fourConfig);
+  const fiveSeen = idsOf(/^window-script\.js$/).slice(0, 5);
+  const fourSeen = idsOf(/^window\.var\.js$/).slice(0, 5);
+  const others = candidates
+    .filter(
+      (c) =>
+        /^[a-p]{32}$/.test(c.id) &&
+        !fiveSeen.includes(c.id) &&
+        !fourSeen.includes(c.id),
+    )
+    .slice(0, 8);
+  const ofVersion = (version: "4.x" | "5.x") =>
+    others.filter((c) => c.version === version);
+  const [five, four, either] = await Promise.all([
+    Promise.all([
+      ...fiveSeen.map((id) => readFive(id, "page")),
+      ...ofVersion("5.x").map((c) => readFive(c.id, c.from)),
+    ]),
+    Promise.all([
+      ...fourSeen.map((id) => readFour(id, "page")),
+      ...ofVersion("4.x").map((c) => readFour(c.id, c.from)),
+    ]),
+    Promise.all(
+      others
+        .filter((c) => c.version === undefined)
+        .map(async (c) => {
+          const asFive = await readFive(c.id, c.from);
+          if (asFive.config) return { five: asFive };
+          const asFour = await readFour(c.id, c.from);
+          return asFour.config ? { four: asFour } : {};
+        }),
+    ),
+  ]);
+  let configCache4x: IsolatedWorldFacts["configCache4x"] = null;
+  try {
+    const raw =
+      localStorage.getItem("apty_config") ??
+      localStorage.getItem("letznav_config");
+    const cached = recordOf(raw ? JSON.parse(raw.slice(0, 200_000)) : null);
+    const tenantKey = cap(cached.tenantKey);
+    const contentURL = cap(cached.contentURL);
+    const validTill =
+      typeof cached.validTill === "string"
+        ? new Date(cached.validTill).getTime()
+        : Number.NaN;
+    configCache4x =
+      tenantKey || contentURL
+        ? {
+            ...(tenantKey ? { tenantKey } : {}),
+            ...(contentURL ? { contentURL } : {}),
+            isSelfHosted: Boolean(cached.isSelfHosted),
+            live: validTill > Date.now(),
+          }
+        : null;
+  } catch {
+    configCache4x = null;
+  }
   return {
-    five: fiveId
-      ? {
-          id: fiveId,
-          ...(fiveConfig
-            ? {
-                config: {
-                  contentURL: cap(fiveConfig.contentURL),
-                  tenantId: cap(fiveConfig.tenantId),
-                  isSelfHosted: fiveConfig.isSelfHosted === true,
-                  storageURL: originOf(fiveConfig.storageURL),
-                  aiBackendURL: originOf(fiveConfig.aiBackendURL),
-                },
-              }
-            : {}),
-        }
-      : null,
-    four: fourId
-      ? {
-          id: fourId,
-          ...(fourConfig
-            ? {
-                config: {
-                  contentURL: cap(fourConfig.contentURL),
-                  tenantKey: cap(fourConfig.tenantKey),
-                  regExpUrlFlag:
-                    typeof fourConfig.regExpUrlFlag === "string"
-                      ? fourConfig.regExpUrlFlag.slice(0, 16)
-                      : fourConfig.regExpUrlFlag === true,
-                  isSelfHosted: fourConfig.isSelfHosted === true,
-                  appUrls: appUrlsOf(fourConfig.appUrls),
-                },
-              }
-            : {}),
-        }
-      : null,
+    five: [...five, ...either.flatMap((r) => (r.five ? [r.five] : []))],
+    four: [...four, ...either.flatMap((r) => (r.four ? [r.four] : []))],
+    rendered: {
+      four:
+        document.querySelector("#apty-player-root, letznav-app-player") !==
+        null,
+      five: document.querySelector("apty-widget") !== null,
+    },
+    configCache4x,
+    loading: document.readyState !== "complete",
+    recent: performance.now() < 30_000,
   };
 }
 
@@ -253,6 +402,12 @@ export interface PagePresence {
   windowScript: boolean;
   injected: boolean;
   resourceBufferFull: boolean;
+  /**
+   * With no window-script and no injected config: the `management`
+   * permission shows a 5.x Client installed and enabled, so its build does
+   * not run on this host (A-23). Absent when that cannot be told.
+   */
+  clientInstalled?: boolean;
 }
 
 /** Runs in the page's main world. */

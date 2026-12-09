@@ -161,6 +161,7 @@ export const KINDS_4X = {
     "segment-js.js",
     "custom-js.js",
     "custom-css.css",
+    "most-used-content.json",
   ],
 };
 
@@ -372,6 +373,10 @@ export function paths4x({ tenant, app, env }) {
  * main.bootstrap.ts:172-178@bbb4cbc; agent-core `fileTimestamp4x`).
  */
 export function timestamp4x(tenantCc, appCc, { scope, env, file }, now) {
+  // The player's getTodayTimeStamp (src/api/backend.ts:373-377@bbb4cbc).
+  if (file === "most-used-content.json") {
+    return String(new Date(now).setHours(0, 0, 0, 0));
+  }
   const t = isRec(tenantCc) ? tenantCc : {};
   const a = isRec(appCc) ? appCc : {};
   const num = (v) => (typeof v === "number" ? v : 0);

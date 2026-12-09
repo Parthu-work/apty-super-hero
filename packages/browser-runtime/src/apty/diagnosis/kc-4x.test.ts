@@ -209,6 +209,24 @@ describe("4.x knowledge content rows (KC4)", () => {
     ).toBe("unknown");
   });
 
+  it("D-30: says the most-used rank is not known when the file was not read, and not in it only when it was", () => {
+    const mostUsed = (files: Record<string, unknown>) =>
+      run({
+        flags: { publishingSystem: ON, clientMostUsedContent: ON },
+        files,
+      }).rows.find((r) => r.ruleId === "KC4-D-30");
+    expect(mostUsed({})).toMatchObject({
+      status: "unknown",
+      label: expect.stringContaining("is not known"),
+    });
+    expect(
+      mostUsed({ "most-used-content.json": { knowledgeCenter: [1] } }),
+    ).toMatchObject({
+      status: "info",
+      label: expect.stringContaining("is not in it"),
+    });
+  });
+
   it("D-31: a keyword with no name in the language is a candidate", () => {
     const out = run({
       item: kc({ keywords: [41] }),

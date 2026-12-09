@@ -7,6 +7,9 @@ import {
   type AptyContentContext,
   type AptyIdKind,
   type AptyVersion,
+  checkContentHost,
+  contentBaseOf,
+  contentUrlPartsIn,
   groupsFor,
   type Intake,
   type IntakeField,
@@ -14,10 +17,12 @@ import {
   type IntakeFrom,
   type IntakeIds,
   type IntakeIssue,
+  type IntakePageReason,
   idShapeIssue,
   type SymptomId,
   USER_GROUPS,
   versionFromIds,
+  versionOfContentHost,
 } from "@apty/agent-core";
 import { isPathSafe } from "../apty-cdn-source.js";
 import type { AptyPageProbe } from "../probes/tab-page.js";
@@ -27,13 +32,25 @@ const UUID =
 /** A 4.x tenant key: short, with a letter and a digit, so words such as "app-urls" are not read as one. */
 const KEY_4X =
   "(?=[A-Za-z0-9_-]*\\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{6,64}";
+/** After an explicit "tenant ID" or "tenant key": any 4.x key shape; `accept` then wants a capital or a digit, so "is missing" is not one. */
+const LABELLED_KEY_4X = "[A-Za-z0-9_-]{4,64}";
 const NUMBER_4X = "\\d{1,9}";
-const SEP = "(?:\\s*(?:id|key))?\\s*(?:[:=#-]|\\bis\\b)?\\s*";
+const SEP = "(?:[\\s_-]*(?:id|key))?\\s*(?:[:=#-]|\\bis\\b)?\\s*";
+const ID_LABEL_SEP = "[\\s_-]*(?:id|key)\\s*(?:[:=#-]|\\bis\\b)?\\s*";
 
 const LABELLED: ReadonlyArray<{
   field: "tenantId" | "applicationId" | "environmentId";
   pattern: RegExp;
+  accept?: RegExp;
 }> = [
+  {
+    field: "tenantId",
+    pattern: new RegExp(
+      `\\btenant${ID_LABEL_SEP}(${UUID}|${LABELLED_KEY_4X})(?![\\w-])`,
+      "i",
+    ),
+    accept: /[A-Z0-9]/,
+  },
   {
     field: "tenantId",
     pattern: new RegExp(`\\btenant${SEP}(${UUID}|${KEY_4X})(?![\\w-])`, "i"),
@@ -54,6 +71,8 @@ const LABELLED: ReadonlyArray<{
   },
 ];
 const USER = /\buser\s*id\s*(?:[:=#]|\bis\b)?\s*([^\s,;'"`]{1,256})/i;
+const CONTENT_HOST =
+  /\b(?:content\s*(?:host|url)|cdn)\s*(?:[:=]|\bis\b)?\s*(https?:\/\/[^\s,;'"`<>]+)/i;
 const VERSION = /\b(?:apty\s*|version\s*|v)?([45])\.x\b|\bapty\s*([45])\b/i;
 
 /**
@@ -62,15 +81,27 @@ const VERSION = /\b(?:apty\s*|version\s*|v)?([45])\.x\b|\bapty\s*([45])\b/i;
  */
 export function idsFromMessage(message: string): IntakeIds {
   const ids: IntakeIds = {};
-  for (const { field, pattern } of LABELLED) {
-    const found = pattern.exec(message)?.[1];
-    if (found) ids[field] = found;
+  for (const { field, pattern, accept } of LABELLED) {
+    const found = ids[field] ? undefined : pattern.exec(message)?.[1];
+    if (found && (!accept || accept.test(found))) ids[field] = found;
   }
+  // A content file's URL as DevTools shows it holds the host and every ID.
+  const pasted = contentUrlPartsIn(message);
+  if (pasted) {
+    ids.contentURL = pasted.contentURL;
+    ids.tenantId = pasted.tenantId;
+    if (pasted.applicationId) ids.applicationId = pasted.applicationId;
+    if (pasted.environmentId) ids.environmentId = pasted.environmentId;
+  }
+  const named = CONTENT_HOST.exec(message)?.[1]?.replace(/[.)]+$/, "");
+  const host = named ? contentBaseOf(named) : undefined;
+  if (host) ids.contentURL = host;
   const user = USER.exec(message)?.[1]?.replace(/[.)]+$/, "");
   if (user) ids.userId = user;
   const version = VERSION.exec(message);
   const major = version?.[1] ?? version?.[2];
   if (major) ids.version = major === "4" ? "4.x" : "5.x";
+  else if (pasted?.version) ids.version = pasted.version;
   return ids;
 }
 
@@ -98,6 +129,38 @@ export interface IntakeInput {
   pageUser?: PageUser;
   /** The policy lets the Apty Client's record serve the files, which needs no IDs. */
   clientRecord?: boolean;
+  /** The organization policy's `aptyContentOrigins`. */
+  policyHosts?: readonly string[];
+}
+
+const PAGE_REASONS: ReadonlySet<string> = new Set<IntakePageReason>([
+  "no-tab",
+  "not-readable",
+  "no-apty",
+  "no-config",
+  "client-config-unreadable",
+  "loading",
+]);
+
+function pageReasonOf(
+  page: AptyPageProbe | undefined,
+): IntakePageReason | undefined {
+  if (page === undefined) return "no-tab";
+  if (page.ok) return undefined;
+  return PAGE_REASONS.has(page.reason)
+    ? (page.reason as IntakePageReason)
+    : "not-readable";
+}
+
+/** The policy's hosts a case of `version` may use: one on the other version's Apty domain never is. */
+function policyHostsFor(
+  hosts: readonly string[],
+  version: AptyVersion | undefined,
+): string[] {
+  return hosts.filter((host) => {
+    const on = versionOfContentHost(host);
+    return on === undefined || version === undefined || on === version;
+  });
 }
 
 const ID_KIND: Record<
@@ -159,6 +222,10 @@ export function intakeFor(input: IntakeInput): Intake {
     pick("tenantId") ?? firstOf([config?.tenantId, "page" as IntakeFrom]);
   const application = pick("applicationId");
   const environment = pick("environmentId");
+  const namedHost = firstOf<string>(
+    [given.contentURL, "given"],
+    [message.contentURL, "message"],
+  );
 
   const players = config?.players ?? (config ? [config] : []);
   const byIds = versionFromIds({
@@ -166,14 +233,22 @@ export function intakeFor(input: IntakeInput): Intake {
     ...(application ? { applicationId: application.value } : {}),
     ...(environment ? { environmentId: environment.value } : {}),
   });
+  const byHost = namedHost ? versionOfContentHost(namedHost.value) : undefined;
   const pageVersion =
-    players.length === 1 ? (players[0]?.version ?? "5.x") : undefined;
+    players.length === 1
+      ? (players[0]?.version ?? "5.x")
+      : input.page?.ok === false &&
+          input.page.reason === "client-config-unreadable"
+        ? input.page.version
+        : undefined;
+  // IDs or a host the SE named outrank the page: they may be another tenant's.
   const version = firstOf<AptyVersion>(
     [given.version, "given"],
     [message.version, "message"],
+    [byIds, tenant?.from ?? "message"],
+    [byHost, namedHost?.from ?? "message"],
     [pinned?.version, "pinned"],
     [pageVersion, "page"],
-    [byIds, tenant?.from ?? "message"],
   );
 
   const fields: IntakeFieldState[] = [];
@@ -210,14 +285,54 @@ export function intakeFor(input: IntakeInput): Intake {
       continue;
     }
     // The page's URL picks the application and environment from
-    // app-urls.json; without a page the SE names the environment, and the
-    // application follows from it.
+    // app-urls.json. Without a page the SE names the environment; a 5.x
+    // environment ID is unique, but 4.x environments are numbered within
+    // each application, so a 4.x case needs the application too.
     if (field !== "tenantId" && config?.pageUrl) {
       fields.push({ field, from: "page" });
       continue;
     }
     fields.push({ field });
-    if (idsNeeded && field !== "applicationId") missing.push(field);
+    if (idsNeeded && (field !== "applicationId" || version?.value === "4.x")) {
+      missing.push(field);
+    }
+  }
+
+  // The content host: the page's player's when it has one of this version,
+  // else named, pinned, or the policy's only one; else the SE names it.
+  const pagePlayer = version
+    ? players.find((p) => (p.version ?? "5.x") === version.value)
+    : players[0];
+  const namedIds = [tenant, application, environment].some(
+    (found) => found && found.from !== "page",
+  );
+  const hostNeeded =
+    !input.clientRecord && !pagePlayer?.contentURL && (idsNeeded || namedIds);
+  const policyHosts = policyHostsFor(input.policyHosts ?? [], version?.value);
+  let hostChoices: string[] | undefined;
+  if (hostNeeded || namedHost) {
+    const host =
+      namedHost ??
+      firstOf<string>(
+        [pinned?.contentURL, "pinned"],
+        [policyHosts.length === 1 ? policyHosts[0] : undefined, "policy"],
+      );
+    const base = host ? (contentBaseOf(host.value) ?? host.value) : undefined;
+    const issue: IntakeIssue | undefined =
+      host && base && version && host.from !== "policy"
+        ? checkContentHost(base, version.value, input.policyHosts ?? []).ok
+          ? undefined
+          : { kind: "host", version: version.value }
+        : undefined;
+    add(
+      "contentURL",
+      host && base ? { value: base, from: host.from } : undefined,
+      issue,
+    );
+    if (!host) {
+      missing.push("contentURL");
+      if (policyHosts.length > 1) hostChoices = policyHosts;
+    }
   }
 
   const userFound = firstOf<string>(
@@ -252,7 +367,10 @@ export function intakeFor(input: IntakeInput): Intake {
       : undefined;
 
   const hasIssue = fields.some((field) => field.issue);
-  const waiting = input.askFirst && !confirmed && !input.recheck;
+  const clientNotOnPage = config?.notOnPage === true;
+  const waiting =
+    (input.askFirst || clientNotOnPage) && !confirmed && !input.recheck;
+  const pageReason = config ? undefined : pageReasonOf(input.page);
   return {
     symptoms: [...input.symptoms],
     groups,
@@ -260,6 +378,9 @@ export function intakeFor(input: IntakeInput): Intake {
     missing,
     ...(confirmTenant ? { confirmTenant } : {}),
     openPage: !config,
+    ...(pageReason ? { pageReason } : {}),
+    ...(clientNotOnPage ? { clientNotOnPage } : {}),
+    ...(hostChoices ? { hostChoices } : {}),
     userCopyStep,
     askFirst: input.askFirst,
     ready: missing.length === 0 && !hasIssue && !confirmTenant && !waiting,
@@ -272,7 +393,12 @@ export function givenIdsOf(intake: Intake): IntakeIds | undefined {
   let named = false;
   for (const field of intake.fields) {
     if (field.value === undefined || field.from === "page") continue;
-    if (field.from === "given" || field.from === "message") named = true;
+    if (
+      (field.from === "given" || field.from === "message") &&
+      field.field !== "contentURL"
+    ) {
+      named = true;
+    }
     if (field.field === "version") {
       ids.version = field.value as AptyVersion;
     } else {

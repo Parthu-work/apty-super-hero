@@ -371,5 +371,6 @@ export const RULE_LABELS: Readonly<Record<string, string>> = {
   "WNV-06": "User membership in the widget's segments",
   "WNV-07": "The environment's widget display setting",
   "WNV-08": "Regex URL flags and the environment picked",
+  "WNV-09": "The Injected snippet's environment and widget version",
   "WNV-W5-10": "Widget display while rule results load",
 };

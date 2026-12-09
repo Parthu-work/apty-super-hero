@@ -55,7 +55,7 @@ const MAX_CASES = 20;
 const cases = new Map<string, CaseReplay>();
 
 /** The organization policy's `aptyContentOrigins`, read on every call so a policy change applies at once. */
-async function policyContentOrigins(): Promise<readonly string[]> {
+export async function policyContentOrigins(): Promise<readonly string[]> {
   const policy = policyOf(await loadOrgPolicy());
   return policy?.aptyContentOrigins ?? [];
 }

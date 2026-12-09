@@ -256,4 +256,150 @@ describe("IntakeCard", () => {
       screen.getByRole("button", { name: "Use this tenant and run checks" }),
     ).toBeEnabled();
   });
+
+  it("warns that IDs from a Client not running on this page may be another tenant's", () => {
+    render(
+      <IntakeCard
+        intake={intakeOf({ clientNotOnPage: true })}
+        onRun={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText(/installed Apty Client that doesn't run on this page/),
+    ).toBeInTheDocument();
+  });
+
+  describe("the content host, when the page shows no Apty config", () => {
+    const noConfig = (over: Partial<Intake> = {}) =>
+      intakeOf({
+        askFirst: false,
+        openPage: true,
+        pageReason: "no-config",
+        fields: [
+          { field: "version" },
+          { field: "tenantId" },
+          { field: "applicationId" },
+          { field: "environmentId" },
+          { field: "contentURL" },
+        ],
+        missing: [
+          "version",
+          "tenantId",
+          "applicationId",
+          "environmentId",
+          "contentURL",
+        ],
+        ...over,
+      });
+
+    it("says why the page gave nothing, and fills every field from a pasted content-file URL", async () => {
+      const onRun = vi.fn();
+      render(<IntakeCard intake={noConfig()} onRun={onRun} />);
+
+      expect(
+        screen.getByText(/Apty is on this page, but its config can't be read/),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Open the page where it fails/)).toBeNull();
+      const host = screen.getByLabelText("Content host (needed)");
+      expect(host).toHaveAttribute(
+        "placeholder",
+        expect.stringContaining("https://client.app.apty.io"),
+      );
+      expect(await violations()).toEqual([]);
+
+      fireEvent.change(host, {
+        target: {
+          value:
+            "https://client.app.apty.io/tenant-wMpRW6Wd/app-904/env-2/flow.json?timestamp=1&token=",
+        },
+      });
+      expect(host).toHaveValue("https://client.app.apty.io");
+      expect(screen.getByLabelText("Tenant ID (needed)")).toHaveValue(
+        "wMpRW6Wd",
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Run checks" }));
+      expect(onRun).toHaveBeenCalledWith({
+        version: "4.x",
+        tenantId: "wMpRW6Wd",
+        applicationId: "904",
+        environmentId: "2",
+        contentURL: "https://client.app.apty.io",
+      });
+    });
+
+    it("offers the policy's hosts to pick from", () => {
+      render(
+        <IntakeCard
+          intake={noConfig({
+            hostChoices: ["https://a.corp.example", "https://b.corp.example"],
+          })}
+          onRun={vi.fn()}
+        />,
+      );
+      const host = screen.getByLabelText("Content host (needed)");
+      const list = document.getElementById(host.getAttribute("list") as string);
+      expect(
+        Array.from(list?.querySelectorAll("option") ?? [], (o) => o.value),
+      ).toEqual(["https://a.corp.example", "https://b.corp.example"]);
+    });
+
+    it("words a failed run, marks the field, and waits for a change before running again", () => {
+      render(
+        <IntakeCard
+          intake={noConfig({
+            fields: [
+              { field: "version", value: "4.x", from: "given" },
+              { field: "tenantId", value: "wMpRW6Wd", from: "given" },
+              { field: "applicationId", value: "904", from: "given" },
+              { field: "environmentId", value: "2", from: "given" },
+              {
+                field: "contentURL",
+                value: "https://client.app.apty.io",
+                from: "given",
+              },
+            ],
+            missing: [],
+            problem: "No content host.",
+            problemCode: "host_not_allowed",
+            problemField: "contentURL",
+          })}
+          onRun={vi.fn()}
+        />,
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "isn't an Apty content host",
+      );
+      const host = screen.getByLabelText("Content host");
+      expect(host).toHaveAttribute("aria-invalid", "true");
+      const run = screen.getByRole("button", { name: "Run checks" });
+      expect(run).toBeDisabled();
+      fireEvent.change(host, {
+        target: { value: "https://client.eu1.apty.io" },
+      });
+      expect(run).toBeEnabled();
+    });
+
+    it("says a host is not one the version's player reads", () => {
+      render(
+        <IntakeCard
+          intake={noConfig({
+            missing: [],
+            fields: [
+              { field: "version", value: "4.x", from: "given" },
+              {
+                field: "contentURL",
+                value: "https://client.app.apty.ai",
+                from: "given",
+                issue: { kind: "host", version: "4.x" },
+              },
+            ],
+          })}
+          onRun={vi.fn()}
+        />,
+      );
+      expect(screen.getByLabelText("Content host")).toHaveAccessibleDescription(
+        "This isn't an Apty 4.x content host (https://*.apty.io) or one your organization's policy names.",
+      );
+    });
+  });
 });

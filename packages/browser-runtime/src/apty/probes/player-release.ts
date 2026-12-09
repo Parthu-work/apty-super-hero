@@ -3,7 +3,10 @@
  * - Injected mode: the snippet puts the release in the injected base URL,
  *   `{contentURL}/assets/{version}/widget/widget-injected`, used for
  *   `iframeLocalStorageURL` and the widget script
- *   (apty-dap:packages/apps/core-service/src/dap/injected-snippet/widget-snippet.service.ts:52-70@3f3adba).
+ *   (apty-dap:packages/apps/core-service/src/dap/injected-snippet/widget-snippet.service.ts:52-72@42f03ec6).
+ *   A self-hosted snippet uses its own JAVASCRIPT_URL with no release in it
+ *   (:55-57), so the release is the matched environment's `clientVersion`
+ *   in app-urls.json, the one the snippet loads (:37, A-28).
  * - Extension mode: the installed Client's own version, through the
  *   optional `management` permission (granted once by the SE), matched by
  *   the extension ID of the probed `window-script.js` (5.x) or
@@ -48,6 +51,24 @@ export function releaseFromPage(facts: {
     ? ASSETS.exec(facts.widgetScript)?.[1]
     : undefined;
   if (fromScript) return { release: fromScript, source: "widget-script" };
+  return undefined;
+}
+
+/** A-28: the `clientVersion` app-urls.json pins for an environment, which the Injected snippet loads. */
+export function releaseOfEnvironment(
+  appUrls: unknown,
+  environmentId: string,
+): string | undefined {
+  if (!Array.isArray(appUrls)) return undefined;
+  for (const app of appUrls) {
+    const envs = (app as { environments?: unknown } | null)?.environments;
+    if (!Array.isArray(envs)) continue;
+    const env = envs.find(
+      (e: unknown) => (e as { id?: unknown } | null)?.id === environmentId,
+    ) as { clientVersion?: unknown } | undefined;
+    if (!env) continue;
+    return asRelease(env.clientVersion);
+  }
   return undefined;
 }
 

@@ -264,6 +264,25 @@ describe("Block B-4 4.x platform rows (D-17 … D-27)", () => {
     });
   });
 
+  it("D-26: a 401 to the Agent's own read is unknown, whatever the SSO flags say", () => {
+    const out = runPlatform4x({
+      evidence: {
+        ...evidenceOf(undefined, [
+          { name: "flow.json", status: "http_error", httpStatus: 401 },
+        ]),
+        fromCdn: true,
+      },
+      symptoms: ["S-WIDGET"],
+      page: { url: PAGE, mode: "extension" },
+      now: NOW,
+    });
+    expect(row(out, "LD4-D-26")).toMatchObject({
+      status: "unknown",
+      label: expect.stringContaining("sends no cookies (apty_client_token)"),
+    });
+    expect(issues(out)).not.toContain("LD4-D-26");
+  });
+
   it("shows the Load rows only for symptoms that read the Load group", () => {
     const page: PageFacts4x = {
       mode: "injected",

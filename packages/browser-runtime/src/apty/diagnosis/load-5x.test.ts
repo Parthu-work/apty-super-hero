@@ -210,6 +210,36 @@ describe("C-1: players before 5.2.2 (WP17)", () => {
     ).toEqual([]);
   });
 
+  it("A-28: on an Injected page that names no release, uses the environment's pinned client version", () => {
+    const ENV = "0e000000-0000-7000-8000-000000000001";
+    const appUrls = file("app-urls.json", [
+      {
+        id: "a",
+        environments: [{ id: ENV, urls: ["x"], clientVersion: "5.1.0" }],
+      },
+    ]);
+    const presence = {
+      widgetHosts: 1,
+      windowScript: false,
+      injected: true,
+      resourceBufferFull: false,
+    };
+    const injected = {
+      ...evidence(WORKFLOWS, appUrls),
+      envId: `env-${ENV}`,
+      presence,
+    };
+    expect(loadGroup5x(injected).gates).toMatchObject([
+      { status: "fail", params: { release: "5.1.0" } },
+    ]);
+    expect(
+      loadGroup5x({
+        ...injected,
+        presence: { ...presence, injected: false, windowScript: true },
+      }).gates,
+    ).toMatchObject([{ status: "unknown" }]);
+  });
+
   it("compares releases by number", async () => {
     const { before522 } = await import("./load-5x.js");
     expect([
@@ -282,6 +312,21 @@ describe("C-8 and C-9: the player on the page (WP17)", () => {
     expect(at({ widgetHosts: 2 })).toMatchObject({
       gates: [{ reason: "playerTwice", params: { count: "2" } }],
       causes: [{ ruleId: "LD5-C-8", params: { variant: "two" } }],
+    });
+  });
+
+  it("A-23: an installed Client that did not run here points at its build's site list", () => {
+    expect(
+      at({ widgetHosts: 0, windowScript: false, clientInstalled: true }),
+    ).toMatchObject({
+      gates: [
+        {
+          ruleId: "LD5-C-8",
+          reason: "playerAbsent",
+          params: { variant: "notListed" },
+        },
+      ],
+      causes: [{ ruleId: "LD5-C-8", params: { variant: "notListed" } }],
     });
   });
 
