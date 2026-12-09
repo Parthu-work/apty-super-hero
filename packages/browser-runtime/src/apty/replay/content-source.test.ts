@@ -223,6 +223,58 @@ describe("resolveContext", () => {
     });
   });
 
+  describe("a given environment on a page where Apty runs", () => {
+    const OTHER_APP = "0a000000-0000-7000-8000-0000000000b1";
+    const OTHER_ENV = "0e000000-0000-7000-8000-0000000000b2";
+    const withOther = (environmentId: string) => [
+      ...APP_URLS,
+      {
+        id: OTHER_APP,
+        environments: [
+          { id: environmentId, order: 1, urls: ["https://hr.example.com/*"] },
+        ],
+      },
+    ];
+
+    it("keeps the page's application rather than one that only lists the environment", async () => {
+      const { replay } = source({
+        [`${T}/app-urls.json`]: withOther(OTHER_ENV),
+      });
+      const result = await replay.resolveContext({ environmentId: OTHER_ENV });
+      expect(result).toMatchObject({
+        ok: false,
+        failure: "no_environment_match",
+      });
+      expect(result.ok ? "" : result.detail).toMatch(
+        /not one of the environments of the application this page runs/,
+      );
+    });
+
+    it("still finds the application of the environment with no page to match", async () => {
+      const { replay } = source(
+        { [`${T}/app-urls.json`]: withOther(OTHER_ENV) },
+        { page: noApty },
+      );
+      expect(
+        await resolved(replay, {
+          tenantId: TENANT,
+          environmentId: OTHER_ENV,
+          contentURL: CDN,
+        }),
+      ).toMatchObject({ applicationId: OTHER_APP, environmentId: OTHER_ENV });
+    });
+
+    it("picks the page's application when several list the environment", async () => {
+      const { replay } = source({
+        [`${T}/app-urls.json`]: withOther(ENV),
+      });
+      expect(await resolved(replay, { environmentId: ENV })).toMatchObject({
+        applicationId: APP,
+        environmentId: ENV,
+      });
+    });
+  });
+
   it("names a page no environment matches", async () => {
     const { replay } = source(
       { [`${T}/app-urls.json`]: APP_URLS },
