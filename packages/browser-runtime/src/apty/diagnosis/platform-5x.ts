@@ -8,14 +8,17 @@
  *   `users/{id}.json` (`main-content-script/cdn/cdn-reader-api.service.ts:52-62,83-88`),
  *   registers no session tracker (`session-tracker/ioc.ts:16-19`), sends no
  *   analytics (`analytics/analytics.service.ts:97-99`) and forces the AI
- *   assistant off (`cdn/cdn.service.ts:192-205`), so the rows that read the
+ *   assistant off (`cdn/cdn.service.ts:193-206`@42f03ec6), so the rows that read the
  *   user's file say "?".
  * - C-7: the Extension-mode player may fetch only `https://*.apty.ai/*`
  *   (`apps/player/wxt.config.ts:86`); its background reads every content
  *   file and the user's preferences from `contentURL`, saves them to
  *   `storageURL` and posts widget chat to `aiBackendURL`
  *   (`background/messaging/background-script-ipc.service.ts:98-192`), so a
- *   host outside it answers only with CORS.
+ *   host outside it answers only with CORS. A self-hosted build's host
+ *   permissions are the customer's own hosts instead
+ *   (`core-service/src/dap/asset-downloads/asset-downloads.service.ts:307-311`@42f03ec6), so
+ *   those hosts are reachable (A-25).
  * - C-18: app-data.json's `domConfig` and `widgetConfig.workflow` settings
  *   that change how steps are found (`tool-items-schema/src/mappers/application.mapper.ts:45-56`;
  *   `utilities/src/dom/dom-change.service.ts:24-29,75-127,129-153`; focus lock:
@@ -88,9 +91,25 @@ export function extensionHostFindings(page: {
   mode?: "extension" | "injected";
   configHosts?: ConfigHost[];
   widgetPresent?: boolean;
+  selfHosted?: boolean;
 }): Finding[] {
   if (page.mode !== "extension" || !page.configHosts?.length) return [];
   const outside = page.configHosts.filter((h) => !insideAptyAi(h.origin));
+  if (page.selfHosted && outside.length > 0) {
+    const hosts = outside.map((h) => named(h.origin)).join(", ");
+    return [
+      {
+        ...row("LD5-C-7", "C-7", "Load", "hosts"),
+        label: `Self-hosted player: the Client build may reach its own hosts (${hosts})`,
+        status: "pass",
+        reason:
+          "A self-hosted Client is built with the customer's content, storage and script hosts as its host permissions, not *.apty.ai. The Agent reads Apty's files from a self-hosted host only when the organization policy lists it in aptyContentOrigins.",
+        evidence: outside.map(
+          (h) => `player-config.json: ${h.field} ${named(h.origin)}`,
+        ),
+      },
+    ];
+  }
   if (outside.length === 0) {
     return [
       {

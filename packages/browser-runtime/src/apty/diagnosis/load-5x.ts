@@ -22,8 +22,16 @@
  * application's file says and a theme outside `theme.json` is "?".
  */
 
+import { releaseOfEnvironment } from "../probes/player-release.js";
 import { defaultLanguage } from "./list-5x.js";
-import { fileOf, makeGate, type Rec, records, text } from "./pack-kit.js";
+import {
+  fileOf,
+  jsonOf,
+  makeGate,
+  type Rec,
+  records,
+  text,
+} from "./pack-kit.js";
 import type { Group5x } from "./steps-5x.js";
 import type { Cause, ClientEvidence, GateResult, LoadedFile } from "./types.js";
 
@@ -125,6 +133,20 @@ export function before522(release: string): boolean | undefined {
   return false;
 }
 
+/**
+ * The page's release, else, on an Injected page of this tab, the one the
+ * snippet loads for the environment: a self-hosted snippet names none in
+ * its URLs (A-28).
+ */
+function releaseOf(evidence: ClientEvidence): string | undefined {
+  if (evidence.playerRelease) return evidence.playerRelease;
+  const env = evidence.envId?.replace(/^env-/, "");
+  if (!env || evidence.fromReplay || !evidence.presence?.injected) {
+    return undefined;
+  }
+  return releaseOfEnvironment(jsonOf(evidence, "app-urls.json"), env);
+}
+
 function playerVersionRow(
   evidence: ClientEvidence,
   gates: GateResult[],
@@ -137,7 +159,7 @@ function playerVersionRow(
   if (files.length === 0) return;
   const names = files.map((f) => f.name).join(", ");
   const evidenceLines = files.map((f) => `${f.name}: ${f.values.join(", ")}`);
-  const release = evidence.playerRelease;
+  const release = releaseOf(evidence);
   const old = release ? before522(release) : undefined;
   if (old === false) return;
   if (old === undefined) {
@@ -178,7 +200,7 @@ function playerVersionRow(
 /**
  * C-8 and C-9: the player on the page. No widget host and no window-script
  * in Extension mode means the Client's content scripts did not run here;
- * two hosts mean two Client builds inject (`wxt.config.ts:46-52`); a
+ * two hosts mean two Client builds inject (content scripts, `wxt.config.ts:59-84`); a
  * widget without window-script means the player has fallen back for good
  * to its isolated world, where page window variables read `undefined`
  * (`messaging/window-ipc.service.ts:27-33,105-134`). With a full
@@ -227,6 +249,35 @@ function presenceRow(
     // Files from the Client's record or the page's capture mean the player
     // ran in this tab, so "no player" would contradict them.
     if (!evidence.fromCdn) return;
+    if (p.clientInstalled) {
+      // A-23: a build's content scripts match only the environment URLs it was built with (asset-downloads.service.ts:300-303@42f03ec6).
+      const summary =
+        "The Apty Client is installed and enabled, but it did not run on this page. A Client build runs only on the sites the tenant's environments listed when it was built, so a site added since is not one of them; its site access may also be \u201con click\u201d.";
+      gates.push(
+        gate(
+          "load-player-presence",
+          "fail",
+          "LD5-C-8",
+          "playerAbsent",
+          summary,
+          { variant: "notListed" },
+        ),
+      );
+      causes.push(
+        cause(
+          "LD5-C-8",
+          { variant: "notListed" },
+          summary,
+          "Check that an environment's URLs in Admin cover this page, then republish the Apty Client and roll the new build out; or set its site access to \u201cOn all sites\u201d in chrome://extensions.",
+          [
+            "<apty-widget> elements: 0",
+            "window-script.js: not loaded",
+            "Apty Client: installed and enabled",
+          ],
+        ),
+      );
+      return;
+    }
     const summary =
       "No Apty player runs on this page: the Apty Client's scripts did not load here. Its site access may be \u201con click\u201d, a policy may block it, the page may be a file:// URL, or the extension was updated and the page not reloaded.";
     gates.push(

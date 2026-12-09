@@ -6,14 +6,29 @@
  * player3.0/src/shared/helpers/injected.helpers.ts:344-375@bbb4cbc) and 4.x
  * Extension (`window.var.js`, react.element.helper.ts:7-19, then the
  * web-accessible `config.json`, manifests/manifest.json:17-21; only
- * `contentURL`, `tenantKey`, `regExpUrlFlag` and `isSelfHosted` are kept).
+ * `contentURL`, `tenantKey`, `regExpUrlFlag`, `isSelfHosted` and `appUrls`
+ * are kept).
  *
- * A 4.x Client on a page no application matches stops before it injects
- * `window.var.js` (main.bootstrap.ts:162-170), so it is not found here and
- * the Agent asks for the IDs.
+ * The page's markers come late or never: a 4.x Client adds `window.var.js`
+ * only after its config, content-config, app match (main.bootstrap.ts:158-170),
+ * tenant-config and SSO (:186-197), and not at all for a self-hosted test
+ * extension (:126-128) or after an error; a 5.x Injected snippet sets its
+ * config only after its own URL match (widget-snippet.service.ts:74-81@42f03ec6);
+ * a 5.x Client build runs only on the hosts it was built for
+ * (asset-downloads.service.ts:300-303). So the Clients' known IDs are read
+ * too (A-13, A-23), and a page that is still loading is read again once.
+ *
+ * Firefox Clients (`moz-extension://`, MV2) are out of scope (A-21): Hero is
+ * a Chrome extension and probes only `chrome-extension://` IDs.
  */
 import type { AptyVersion } from "@apty/agent-core";
+import { clientCandidates } from "./apty-clients.js";
 import {
+  type ClientFrom,
+  type ClientRead,
+  type ConfigUnreadable,
+  type FiveClientConfig,
+  type FourClientConfig,
   type IsolatedWorldFacts,
   type MainWorldFacts,
   type PagePresence,
@@ -44,15 +59,53 @@ export interface AptyPageConfig {
   aiBackendURL?: string;
   /** 4.x: the app-urls the player matches before app-urls.json (`data-app-urls`, or config.json `appUrls`). */
   appUrls?: unknown;
+  /** 4.x: config.json's app-urls were longer than the probe keeps, so a match on them may differ from the player's (A-18). */
+  appUrlsCut?: boolean;
   /** The 5.x player's release, when the page shows it. */
   playerRelease?: PlayerRelease;
   /** Every player found when there is more than one (A12): the SE says which, or the IDs' shape decides. */
   players?: AptyPageConfig[];
+  /** The Client was found by its known ID (the `management` permission or the configured ID), not by a script on the page (A-13). */
+  clientFoundBy?: Exclude<ClientFrom, "page">;
+  /**
+   * Nothing on the page shows this player: the Client is installed, but its
+   * scripts did not run here. A 5.x Client build runs only on the hosts it
+   * was built with, so a host added since needs a republished build (A-23).
+   */
+  notOnPage?: boolean;
+  /**
+   * Injected mode with no player config: where the tenant and content host
+   * were read instead (A-17, A-22). `snippet`: the snippet's own
+   * `widget-snippet.js`, `injected-hook.js` or `app-urls.json` URL. For 5.x
+   * the snippet sets its config only after its own URL match, so none of its
+   * environments matched this page, or its app-urls.json read failed.
+   * `config-cache`: the 4.x player's live cached config (`apty_config`).
+   */
+  configFrom?: "snippet" | "config-cache";
+  /** 4.x Injected: the player's live cached config names another tenant or content host than `#letznav-script`, and the player uses the cache for up to an hour (A-17). */
+  configCacheDiffers?: boolean;
+  /** 5.x Injected config found only in a child frame: the snippet loads the widget only in the top window (A-26). */
+  inFrame?: boolean;
+}
+
+/** A Client the page runs, whose config file could not be read (A-14). */
+export interface ClientConfigUnreadable {
+  ok: false;
+  reason: "client-config-unreadable";
+  version: AptyVersion;
+  mode: "extension";
+  clientExtensionId: string;
+  unreadable: ConfigUnreadable;
 }
 
 export type AptyPageProbe =
   | { ok: true; config: AptyPageConfig }
-  | { ok: false; reason: "no-apty" | "no-config" | "not-readable" };
+  | {
+      ok: false;
+      /** `loading`: nothing yet, and the document has not finished loading (A-27). */
+      reason: "no-apty" | "no-config" | "not-readable" | "loading";
+    }
+  | ClientConfigUnreadable;
 
 export type PageUserSource =
   | "WindowStorage"
@@ -77,6 +130,8 @@ const str = (v: unknown, max = 2048) =>
 /** `trimURL` (injected.helpers.ts:338-341): one trailing slash off. */
 const trimURL = (url: string) => (url.endsWith("/") ? url.slice(0, -1) : url);
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function parseAppUrls(text: unknown): unknown[] | undefined {
   const json = str(text, 200_000);
   if (!json) return undefined;
@@ -88,19 +143,18 @@ function parseAppUrls(text: unknown): unknown[] | undefined {
   }
 }
 
-type Found = AptyPageConfig | "no-config";
+type Found = AptyPageConfig | "no-config" | ClientConfigUnreadable;
 
-/**
- * The players the page facts show, 5.x before 4.x and Injected before
- * Extension. A player whose config cannot be read counts as found with
- * no config.
- */
-function playersFromFacts(
+const isConfig = (f: Found): f is AptyPageConfig =>
+  typeof f === "object" && !("reason" in f);
+
+const foundBy = (from: ClientFrom) =>
+  from === "page" ? {} : { clientFoundBy: from };
+
+function fiveInjected(
   main: MainWorldFacts | undefined,
-  isolated: IsolatedWorldFacts | undefined,
   pageUrl: string,
-): Found[] {
-  const found: Found[] = [];
+): Found | undefined {
   if (main?.five) {
     const contentURL = str(main.five.contentURL);
     const tenantId = str(main.five.tenantId);
@@ -108,108 +162,239 @@ function playersFromFacts(
       iframeLocalStorageURL: str(main.five.iframeLocalStorageURL),
       widgetScript: str(main.widgetScript) ?? null,
     });
-    found.push(
-      contentURL && tenantId
-        ? {
-            version: "5.x",
-            mode: "injected",
-            contentURL,
-            tenantId,
-            pageUrl,
-            isSelfHosted: main.five.isSelfHosted === true,
-            ...(release ? { playerRelease: release } : {}),
-          }
-        : "no-config",
-    );
+    return contentURL && tenantId
+      ? {
+          version: "5.x",
+          mode: "injected",
+          contentURL,
+          tenantId,
+          pageUrl,
+          isSelfHosted: main.five.isSelfHosted === true,
+          ...(release ? { playerRelease: release } : {}),
+        }
+      : "no-config";
   }
-  if (isolated?.five) {
-    const contentURL = str(isolated.five.config?.contentURL);
-    const tenantId = str(isolated.five.config?.tenantId);
-    const storageURL = str(isolated.five.config?.storageURL);
-    const aiBackendURL = str(isolated.five.config?.aiBackendURL);
-    found.push(
-      contentURL && tenantId
-        ? {
-            version: "5.x",
-            mode: "extension",
-            contentURL,
-            tenantId,
-            pageUrl,
-            clientExtensionId: isolated.five.id,
-            isSelfHosted: isolated.five.config?.isSelfHosted === true,
-            ...(storageURL ? { storageURL } : {}),
-            ...(aiBackendURL ? { aiBackendURL } : {}),
-          }
-        : "no-config",
-    );
-  }
+  const snippet = main?.snippetFiles?.find(
+    (f) => UUID.test(f.tenant) && f.file !== "injected-hook.js",
+  );
+  const contentURL = str(snippet?.contentURL);
+  return snippet && contentURL
+    ? {
+        version: "5.x",
+        mode: "injected",
+        contentURL: trimURL(contentURL),
+        tenantId: snippet.tenant,
+        pageUrl,
+        configFrom: "snippet",
+      }
+    : undefined;
+}
+
+function fourInjected(
+  main: MainWorldFacts | undefined,
+  isolated: IsolatedWorldFacts | undefined,
+  pageUrl: string,
+): Found | undefined {
+  const cache = isolated?.configCache4x;
   if (main?.four) {
     const contentURL = str(main.four.contentURL);
     const tenantId = str(main.four.instanceId);
     // A malformed data-app-urls leaves the player with no config at all (injected.helpers.ts:351-382).
     const usable = main.four.appUrlsValid !== false;
     const appUrls = parseAppUrls(main.four.appUrls);
-    found.push(
-      contentURL && tenantId && usable
-        ? {
-            version: "4.x",
-            mode: "injected",
-            contentURL: trimURL(contentURL),
-            tenantId,
-            pageUrl,
-            regExpUrlFlag: false,
-            // Boolean(attribute), so "false" turns it on (D-24, injected.helpers.ts:352-354).
-            isSelfHosted: Boolean(main.four.selfHosted),
-            ...(appUrls ? { appUrls } : {}),
-          }
-        : "no-config",
-    );
+    if (!contentURL || !tenantId || !usable) return "no-config";
+    const differs =
+      cache?.live === true &&
+      ((cache.tenantKey !== undefined && cache.tenantKey !== tenantId) ||
+        (cache.contentURL !== undefined &&
+          trimURL(cache.contentURL) !== trimURL(contentURL)));
+    return {
+      version: "4.x",
+      mode: "injected",
+      contentURL: trimURL(contentURL),
+      tenantId,
+      pageUrl,
+      regExpUrlFlag: false,
+      // Boolean(attribute), so "false" turns it on (D-24, injected.helpers.ts:352-354).
+      isSelfHosted: Boolean(main.four.selfHosted),
+      ...(appUrls ? { appUrls } : {}),
+      ...(differs ? { configCacheDiffers: true } : {}),
+    };
   }
-  if (isolated?.four) {
-    const contentURL = str(isolated.four.config?.contentURL);
-    const tenantId = str(isolated.four.config?.tenantKey);
-    const appUrls = isolated.four.config?.appUrls;
-    found.push(
-      contentURL && tenantId
-        ? {
-            version: "4.x",
-            mode: "extension",
-            contentURL,
-            tenantId,
-            pageUrl,
-            clientExtensionId: isolated.four.id,
-            regExpUrlFlag: Boolean(isolated.four.config?.regExpUrlFlag),
-            isSelfHosted: isolated.four.config?.isSelfHosted === true,
-            ...(Array.isArray(appUrls) && appUrls.length > 0
-              ? { appUrls }
-              : {}),
-          }
-        : "no-config",
-    );
+  const hook = main?.snippetFiles?.find(
+    (f) =>
+      !UUID.test(f.tenant) &&
+      (f.file === "injected-hook.js" || f.file === "app-urls.json"),
+  );
+  const hookURL = str(hook?.contentURL);
+  if (hook && hookURL) {
+    return {
+      version: "4.x",
+      mode: "injected",
+      contentURL: trimURL(hookURL),
+      tenantId: hook.tenant,
+      pageUrl,
+      regExpUrlFlag: false,
+      configFrom: "snippet",
+    };
   }
-  return found;
+  const cachedURL = str(cache?.contentURL);
+  const cachedKey = str(cache?.tenantKey);
+  if (cache?.live && cachedURL && cachedKey) {
+    return {
+      version: "4.x",
+      mode: "injected",
+      contentURL: trimURL(cachedURL),
+      tenantId: cachedKey,
+      pageUrl,
+      regExpUrlFlag: false,
+      isSelfHosted: cache.isSelfHosted === true,
+      configFrom: "config-cache",
+    };
+  }
+  return undefined;
 }
 
+function fiveClient(
+  read: ClientRead<FiveClientConfig>,
+  pageUrl: string,
+): Found {
+  if (!read.config) {
+    return {
+      ok: false,
+      reason: "client-config-unreadable",
+      version: "5.x",
+      mode: "extension",
+      clientExtensionId: read.id,
+      unreadable: read.unreadable ?? "unreachable",
+    };
+  }
+  const contentURL = str(read.config.contentURL);
+  const tenantId = str(read.config.tenantId);
+  const storageURL = str(read.config.storageURL);
+  const aiBackendURL = str(read.config.aiBackendURL);
+  return contentURL && tenantId
+    ? {
+        version: "5.x",
+        mode: "extension",
+        contentURL,
+        tenantId,
+        pageUrl,
+        clientExtensionId: read.id,
+        isSelfHosted: read.config.isSelfHosted === true,
+        ...(storageURL ? { storageURL } : {}),
+        ...(aiBackendURL ? { aiBackendURL } : {}),
+        ...foundBy(read.from),
+      }
+    : "no-config";
+}
+
+function fourClient(
+  read: ClientRead<FourClientConfig>,
+  pageUrl: string,
+): Found {
+  if (!read.config) {
+    return {
+      ok: false,
+      reason: "client-config-unreadable",
+      version: "4.x",
+      mode: "extension",
+      clientExtensionId: read.id,
+      unreadable: read.unreadable ?? "unreachable",
+    };
+  }
+  const contentURL = str(read.config.contentURL);
+  const tenantId = str(read.config.tenantKey);
+  const appUrls = read.config.appUrls;
+  return contentURL && tenantId
+    ? {
+        version: "4.x",
+        mode: "extension",
+        contentURL,
+        tenantId,
+        pageUrl,
+        clientExtensionId: read.id,
+        regExpUrlFlag: Boolean(read.config.regExpUrlFlag),
+        isSelfHosted: Boolean(read.config.isSelfHosted),
+        ...(Array.isArray(appUrls) && appUrls.length > 0 ? { appUrls } : {}),
+        ...(read.config.appUrlsCut ? { appUrlsCut: true } : {}),
+        ...foundBy(read.from),
+      }
+    : "no-config";
+}
+
+const withPlayers = (configs: AptyPageConfig[]): AptyPageProbe => {
+  const [first, ...rest] = configs;
+  return {
+    ok: true,
+    config:
+      rest.length > 0
+        ? { ...(first as AptyPageConfig), players: configs }
+        : (first as AptyPageConfig),
+  };
+};
+
 /**
- * The probe result for the page facts: the first player with a config, and
- * every player when there are several.
+ * The probe result for the page facts. The players the page itself shows
+ * come first (5.x before 4.x, Injected before Extension); a Client found
+ * by its known ID counts as on the page when the page shows a player of
+ * its version with no script naming another Client. Then a child frame's
+ * 5.x Injected config, then a Client the page runs whose config is
+ * unreadable, then a Client that is installed but not on the page.
  * @internal
  */
 export function probeFromFacts(
   main: MainWorldFacts | undefined,
   isolated: IsolatedWorldFacts | undefined,
   pageUrl: string,
+  frames: MainWorldFacts[] = [],
 ): AptyPageProbe {
-  const found = playersFromFacts(main, isolated, pageUrl);
-  const configs = found.filter((f): f is AptyPageConfig => f !== "no-config");
-  const first = configs[0];
-  if (!first) {
-    return { ok: false, reason: found.length > 0 ? "no-config" : "no-apty" };
-  }
-  return {
-    ok: true,
-    config: configs.length > 1 ? { ...first, players: configs } : first,
-  };
+  const five = isolated?.five ?? [];
+  const four = isolated?.four ?? [];
+  const seen = (r: ClientRead<unknown>) => r.from === "page";
+  const known = (r: ClientRead<unknown>) => r.config !== undefined;
+  const running5 =
+    isolated?.rendered?.five && !main?.five && !five.some(seen)
+      ? five
+      : five.filter(seen);
+  const running4 =
+    isolated?.rendered?.four && !main?.four && !four.some(seen)
+      ? four
+      : four.filter(seen);
+  const onPage: Found[] = [
+    fiveInjected(main, pageUrl),
+    ...running5.map((r) => fiveClient(r, pageUrl)),
+    fourInjected(main, isolated, pageUrl),
+    ...running4.map((r) => fourClient(r, pageUrl)),
+  ].filter((f): f is Found => f !== undefined);
+  const configs = onPage.filter(isConfig);
+  if (configs.length > 0) return withPlayers(configs);
+
+  const framed = frames
+    .map((f) => fiveInjected(f, pageUrl))
+    .filter((f): f is Found => f !== undefined)
+    .filter(isConfig)
+    .map((c) => ({ ...c, inFrame: true }));
+  if (framed.length > 0) return withPlayers(framed);
+
+  const unreadable = onPage.find(
+    (f): f is ClientConfigUnreadable => typeof f === "object" && !isConfig(f),
+  );
+  if (unreadable) return unreadable;
+  if (onPage.length > 0) return { ok: false, reason: "no-config" };
+
+  const installed = [
+    ...five
+      .filter((r) => !running5.includes(r) && known(r))
+      .map((r) => fiveClient(r, pageUrl)),
+    ...four
+      .filter((r) => !running4.includes(r) && known(r))
+      .map((r) => fourClient(r, pageUrl)),
+  ]
+    .filter(isConfig)
+    .map((c) => ({ ...c, notOnPage: true }));
+  if (installed.length > 0) return withPlayers(installed);
+  return { ok: false, reason: "no-apty" };
 }
 
 /**
@@ -311,43 +496,90 @@ function clientIdInPage(): string | undefined {
     .find(Boolean);
 }
 
-async function run<T>(
+async function run<T, A extends unknown[] = []>(
   tabId: number,
   world: "MAIN" | "ISOLATED",
-  func: (...args: string[]) => T | Promise<T>,
-  args: string[] = [],
+  func: (...args: A) => T | Promise<T>,
+  args?: A,
 ): Promise<T | undefined> {
   const [first] = await chrome.scripting.executeScript({
     target: { tabId, frameIds: [0] },
     world,
     func,
-    args,
-  });
+    ...(args ? { args } : {}),
+  } as chrome.scripting.ScriptInjection<A, T>);
   return first?.result as T | undefined;
+}
+
+/** The main-world facts of the top frame and, separately, of every child frame the Agent may read (A-26). */
+async function mainWorldFrames(
+  tabId: number,
+): Promise<{ top?: MainWorldFacts; children: MainWorldFacts[] }> {
+  const results = await chrome.scripting.executeScript({
+    target: { tabId, allFrames: true },
+    world: "MAIN",
+    func: readMainWorldInPage,
+  });
+  const facts = (r: { result?: unknown }) => r.result as MainWorldFacts;
+  return {
+    top: results.filter((r) => r.frameId === 0 && r.result).map(facts)[0],
+    children: results.filter((r) => r.frameId !== 0 && r.result).map(facts),
+  };
 }
 
 /** The 5.x player's presence on the tab's top frame (C-8, C-9); undefined when the page cannot be read. */
 export async function presenceOnTab(
   tabId: number,
 ): Promise<PagePresence | undefined> {
-  return run(tabId, "MAIN", readPresenceInPage).catch(() => undefined);
+  const presence = await run(tabId, "MAIN", readPresenceInPage).catch(
+    () => undefined,
+  );
+  if (!presence || presence.windowScript || presence.injected) return presence;
+  const installed = (await clientCandidates()).some(
+    (c) => c.from === "management" && c.version === "5.x",
+  );
+  return installed ? { ...presence, clientInstalled: true } : presence;
 }
 
-/** The tab's top frame through `chrome.scripting`: one read per world. */
+const REPROBE_MS = 1_500;
+
+const nothingRuns = (probe: AptyPageProbe) =>
+  probe.ok ? probe.config.notOnPage === true : probe.reason === "no-apty";
+
+/** The tab through `chrome.scripting`: one read per world, and once more after a short wait while the page is new. */
 export function tabAptyPage(tabId: number): AptyPage {
   return {
     async probe() {
       try {
         const tab = await chrome.tabs.get(tabId);
         const pageUrl = tab.url ?? "";
-        const [main, isolated] = await Promise.all([
-          run(tabId, "MAIN", readMainWorldInPage).catch(() => undefined),
-          run(tabId, "ISOLATED", readIsolatedWorldInPage).catch(
-            () => undefined,
-          ),
-        ]);
-        if (!main && !isolated) return { ok: false, reason: "not-readable" };
-        return probeFromFacts(main, isolated, pageUrl);
+        const candidates = await clientCandidates().catch(() => []);
+        const read = async () => {
+          const [frames, isolated] = await Promise.all([
+            mainWorldFrames(tabId).catch(() => undefined),
+            run(tabId, "ISOLATED", readIsolatedWorldInPage, [candidates]).catch(
+              () => undefined,
+            ),
+          ]);
+          const main = frames?.top;
+          if (!main && !isolated) {
+            return { probe: { ok: false, reason: "not-readable" } as const };
+          }
+          return {
+            probe: probeFromFacts(main, isolated, pageUrl, frames?.children),
+            isolated,
+          };
+        };
+        const first = await read();
+        const fresh = first.isolated?.loading || first.isolated?.recent;
+        if (!fresh || !nothingRuns(first.probe)) return first.probe;
+        await new Promise((resolve) => setTimeout(resolve, REPROBE_MS));
+        const again = await read();
+        const stillLoading =
+          again.isolated?.loading === true &&
+          !again.probe.ok &&
+          again.probe.reason === "no-apty";
+        return stillLoading ? { ok: false, reason: "loading" } : again.probe;
       } catch {
         return { ok: false, reason: "not-readable" };
       }
