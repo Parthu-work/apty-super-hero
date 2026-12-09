@@ -216,7 +216,7 @@ The 4.x pins all still hold: `git log bbb4cbc..149cfc0 -- player3.0` is empty.
 | `diagnosis/platform-5x.ts:11` | `cdn.service.ts:192-205` | `:193-206` |
 | `player-release.ts:6` | `widget-snippet.service.ts:52-70` | `:52-72` |
 | `diagnosis/load-5x.ts:181` | `wxt.config.ts:46-52` | content scripts `:59-84` |
-| `agent-core/src/apty/ids.ts:5-8` | `application.schema.ts:256`, `:279-282` | `:255`, `:278-281`; also cite `api.schema.ts:88-90` (`EntityIdSchema`) |
+| `agent-core/src/apty/ids.ts:5-8` | `application.schema.ts:256`, `:279-282` | Still correct at apty-dap 42f03ec6 (this row first said they had moved; they had not). Added `api.schema.ts:88-90` (`EntityIdSchema`) |
 | `active-application.helpers.ts:21-45` | — | `:20-31` / `:40-45` |
 | `tab-page.ts:11-12` | lists only `main.bootstrap.ts:162-170` | add SSO `:186-197`, test extension `:126-128` and errors |
 
