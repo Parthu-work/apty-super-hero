@@ -82,24 +82,44 @@ export function evidenceRouteOf(
 
 /**
  * Runs in the tab's main world (self-contained: `chrome.scripting` sends
- * only its source). Only two flags and a count leave the page.
+ * only its source). Only two flags and a count leave the page. 4.x shows
+ * Injected mode by `#letznav-script`, and its isolation build makes its
+ * content calls from the `about:blank` frame `#letznav-frame-script`
+ * (apty-assist player3.0/src/inject/elements.ts:31-53), so that frame's
+ * calls count too; the 4.x Client's script is `window.var.js` (A-15).
  * @internal exported for tests
  */
 export function clientModeInPage(): Omit<ClientModeFacts, "clientAnswered"> {
   const clientScript =
-    /^chrome-extension:\/\/[a-p]{32}\/window-script\.js(?:[?#]|$)/;
+    /^chrome-extension:\/\/[a-p]{32}\/(?:window-script|window\.var)\.js(?:[?#]|$)/;
   const contentFile = /\/tenant-[^/?#]+\/(?:[^?#]*\/)?[\w.-]+\.json(?:[?#]|$)/i;
   const config = (window as unknown as { __APTY_PLAYER_CONFIG__?: unknown })
     .__APTY_PLAYER_CONFIG__;
-  const resources = performance
-    .getEntriesByType("resource")
-    .map((entry) => entry.name);
+  const frame = document.getElementById("letznav-frame-script");
+  let frameResources: string[] = [];
+  try {
+    frameResources =
+      frame instanceof HTMLIFrameElement && frame.contentWindow
+        ? frame.contentWindow.performance
+            .getEntriesByType("resource")
+            .map((entry) => entry.name)
+        : [];
+  } catch {
+    frameResources = [];
+  }
+  const resources = [
+    ...performance.getEntriesByType("resource").map((entry) => entry.name),
+    ...frameResources,
+  ];
   const scripts = Array.from(
     document.querySelectorAll("script[src]"),
     (script) => script.getAttribute("src") ?? "",
   );
   return {
-    injectedConfig: typeof config === "object" && config !== null,
+    injectedConfig:
+      (typeof config === "object" && config !== null) ||
+      document.getElementById("letznav-script") !== null ||
+      frame !== null,
     clientScript: [...resources, ...scripts].some((url) =>
       clientScript.test(url),
     ),

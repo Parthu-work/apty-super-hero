@@ -40,7 +40,12 @@ export interface Page4xRead {
   baseTagPresent?: boolean;
   elements: Record<string, "present" | "not_visible" | "absent" | "unknown">;
   storageBlocked?: boolean;
-  /** `<letznav-app-player>` (`index.tsx:167-175`): absent, rendered, or an isolation build's container. */
+  /**
+   * `<letznav-app-player>` (`index.tsx:167-179`): absent, rendered, or an
+   * isolation build's, told by its `about:blank` script frame
+   * `#letznav-frame-script` (inject/elements.ts:31-53): the player's
+   * `letznav-isolated-player` class is overwritten at once (`index.tsx:174,178`, A-20).
+   */
   playerRoot?: "none" | "rendered" | "isolated";
   /** The 4.x Client's `window.var.js` loaded. */
   windowVarJs?: boolean;
@@ -275,11 +280,11 @@ export function readPage4xInPage(request: Page4xRequest): Page4xRead {
         }
       : {}),
     ...(/\bFirefox\//.test(navigator.userAgent) ? { firefox: true } : {}),
-    playerRoot: !root
-      ? "none"
-      : root.classList.contains("letznav-isolated-player")
-        ? "isolated"
-        : "rendered",
+    playerRoot: document.getElementById("letznav-frame-script")
+      ? "isolated"
+      : root
+        ? "rendered"
+        : "none",
     windowVarJs: urls.some((u) =>
       /^chrome-extension:\/\/[a-p]{32}\/window\.var\.js(?:[?#]|$)/.test(u),
     ),
