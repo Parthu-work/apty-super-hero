@@ -139,6 +139,7 @@ const PAGE_REASONS: ReadonlySet<string> = new Set<IntakePageReason>([
   "no-apty",
   "no-config",
   "client-config-unreadable",
+  "loading",
 ]);
 
 function pageReasonOf(
@@ -234,7 +235,12 @@ export function intakeFor(input: IntakeInput): Intake {
   });
   const byHost = namedHost ? versionOfContentHost(namedHost.value) : undefined;
   const pageVersion =
-    players.length === 1 ? (players[0]?.version ?? "5.x") : undefined;
+    players.length === 1
+      ? (players[0]?.version ?? "5.x")
+      : input.page?.ok === false &&
+          input.page.reason === "client-config-unreadable"
+        ? input.page.version
+        : undefined;
   // IDs or a host the SE named outrank the page: they may be another tenant's.
   const version = firstOf<AptyVersion>(
     [given.version, "given"],
@@ -361,7 +367,9 @@ export function intakeFor(input: IntakeInput): Intake {
       : undefined;
 
   const hasIssue = fields.some((field) => field.issue);
-  const waiting = input.askFirst && !confirmed && !input.recheck;
+  const clientNotOnPage = config?.notOnPage === true;
+  const waiting =
+    (input.askFirst || clientNotOnPage) && !confirmed && !input.recheck;
   const pageReason = config ? undefined : pageReasonOf(input.page);
   return {
     symptoms: [...input.symptoms],
@@ -371,6 +379,7 @@ export function intakeFor(input: IntakeInput): Intake {
     ...(confirmTenant ? { confirmTenant } : {}),
     openPage: !config,
     ...(pageReason ? { pageReason } : {}),
+    ...(clientNotOnPage ? { clientNotOnPage } : {}),
     ...(hostChoices ? { hostChoices } : {}),
     userCopyStep,
     askFirst: input.askFirst,

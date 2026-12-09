@@ -57,7 +57,8 @@ export type IntakePageReason =
   | "not-readable"
   | "no-apty"
   | "no-config"
-  | "client-config-unreadable";
+  | "client-config-unreadable"
+  | "loading";
 
 /** A failure the card words with the field to fix (anything else shows as `problem`). */
 export type IntakeProblemCode =
@@ -81,6 +82,8 @@ export interface Intake {
   missing: IntakeField[];
   /** A tenant the SE gave that is not the page's: asked once before it is used. */
   confirmTenant?: { tenantId: string; pageTenantId: string };
+  /** The page's IDs come from an installed Apty Client that does not run on this page: they may be another tenant's (A-23). */
+  clientNotOnPage?: boolean;
   /** The symptom needs the page and the tab shows no readable Apty. */
   openPage: boolean;
   /** Why the tab shows no Apty config, when it does not. */

@@ -257,6 +257,18 @@ describe("IntakeCard", () => {
     ).toBeEnabled();
   });
 
+  it("warns that IDs from a Client not running on this page may be another tenant's", () => {
+    render(
+      <IntakeCard
+        intake={intakeOf({ clientNotOnPage: true })}
+        onRun={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText(/installed Apty Client that doesn't run on this page/),
+    ).toBeInTheDocument();
+  });
+
   describe("the content host, when the page shows no Apty config", () => {
     const noConfig = (over: Partial<Intake> = {}) =>
       intakeOf({

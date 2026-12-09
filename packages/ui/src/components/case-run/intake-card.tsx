@@ -177,6 +177,11 @@ export function IntakeCard({ intake, onRun, busy = false }: IntakeCardProps) {
             {problem}
           </p>
         )}
+        {intake.clientNotOnPage && (
+          <p className="text-sm text-muted-foreground">
+            {t("intake.clientNotOnPage")}
+          </p>
+        )}
         {intake.confirmTenant && (
           <p className="text-sm font-medium">
             {t("intake.confirmTenant", {

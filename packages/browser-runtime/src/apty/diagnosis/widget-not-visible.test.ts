@@ -145,6 +145,68 @@ describe("widget-not-visible", () => {
     expect(result.verdict.nextCheck).toBe("comparePatterns");
   });
 
+  describe("the Injected snippet's own match (A-24)", () => {
+    const injected = (evidence: ClientEvidence): ClientEvidence => ({
+      ...evidence,
+      presence: {
+        widgetHosts: 0,
+        windowScript: false,
+        injected: true,
+        resourceBufferFull: false,
+      },
+    });
+
+    it("finds the widget never loads when the snippet's match has no widget version", () => {
+      const result = diagnoseWidgetNotVisible(
+        injected(
+          files((f) => {
+            (envs(f)[1] as Rec).clientVersion = null;
+          }),
+        ),
+        UAT_PAGE,
+      );
+      expect(gateOf(result, "snippetNoRelease")).toMatchObject({
+        status: "fail",
+        ruleId: "WNV-09",
+      });
+      expect(result.verdict.causes.map((c) => c.ruleId)).toContain("WNV-09");
+    });
+
+    it("says the snippet's release comes from the first environment in the file, not the player's pick", () => {
+      const result = diagnoseWidgetNotVisible(
+        injected(
+          files((f) => {
+            const [prod, uat] = envs(f) as [Rec, Rec];
+            prod.order = 2;
+            prod.clientVersion = "5.3.0";
+            uat.order = 1;
+            uat.clientVersion = "5.4.1";
+            uat.urls = ["https://*crm.example.com/"];
+          }),
+        ),
+        PROD_PAGE,
+      );
+      expect(gateOf(result, "snippetOtherEnv")).toMatchObject({
+        status: "unknown",
+        params: {
+          snippetEnv: "Production (order 2)",
+          env: "UAT (order 1)",
+          release: "5.3.0",
+        },
+      });
+    });
+
+    it("leaves the snippet out on an Extension-mode page", () => {
+      const result = diagnoseWidgetNotVisible(
+        files((f) => {
+          (envs(f)[1] as Rec).clientVersion = null;
+        }),
+        UAT_PAGE,
+      );
+      expect(result.gates.some((g) => g.ruleId === "WNV-09")).toBe(false);
+    });
+  });
+
   it("says which environment wins when a Test pattern also covers the production host", () => {
     const result = diagnoseWidgetNotVisible(
       files((f) => {

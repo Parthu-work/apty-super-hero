@@ -113,7 +113,7 @@ export const resolveAptyContextTool = tool({
       .string()
       .optional()
       .describe(
-        "The content host the SE gave when the page shows no Apty config (host_missing): an https://*.apty.io (4.x) or https://*.apty.ai (5.x) host, or one the policy names. A pasted content-file URL also works.",
+        "On host_missing: the SE's content host (*.apty.io 4.x, *.apty.ai 5.x, or a policy host), or a pasted content-file URL.",
       ),
   }),
   execute: async (input, context) => {

@@ -16,6 +16,7 @@
 
 import {
   releaseAtLeast,
+  snippetMatch5x,
   WIDGET_DISPLAY_PER_ENVIRONMENT_FROM,
 } from "@apty/agent-core";
 import {
@@ -368,7 +369,83 @@ function environmentStep(
       ),
     );
   }
-  return { gates, causes: [], next, winner };
+  const snippet = snippetStep(evidence, pageUrl, winner, all);
+  gates.push(...snippet.gates);
+  return { gates, causes: snippet.causes, next, winner };
+}
+
+/**
+ * On an Injected page the snippet, not the player, decides whether the
+ * player loads: its first URL match in app-urls.json's own order, with that
+ * environment's widget version; a match with none stops it, so the player
+ * never starts (apty-dap:packages/apps/core-service/src/widget-snippet/widget-snippet.service.ts:32-42@3f3adba).
+ */
+function snippetStep(
+  evidence: ClientEvidence,
+  pageUrl: string,
+  winner: EnvironmentMatch,
+  all: EnvironmentMatch[],
+): Step {
+  if (!evidence.presence?.injected || evidence.fromReplay) {
+    return { gates: [], causes: [] };
+  }
+  const snippet = snippetMatch5x(jsonOf(evidence, "app-urls.json"), pageUrl);
+  const at = snippet.ok ? snippet : snippet.at;
+  if (!at) return { gates: [], causes: [] };
+  const found = all.find((m) => text(m.env.id) === at.environmentId);
+  const env = found ? orderOf(found) : short(at.environmentId);
+  if (!snippet.ok) {
+    const cause: Cause = {
+      ruleId: "WNV-09",
+      cardPageId: CARD_APP_URLS,
+      params: { env },
+      summary: `${env} is this page's first match in app-urls.json and has no widget version set for the script, so the Injected snippet stops there and the widget never loads.`,
+      fix: "In Admin, Installations → Script installation, choose a version for that environment and save. Reload the page.",
+      evidence: [
+        `snippet's first match (file order): ${env}`,
+        "clientVersion: none",
+      ],
+    };
+    return {
+      gates: [
+        gate(
+          "environment-match",
+          "fail",
+          "WNV-09",
+          "snippetNoRelease",
+          cause.summary,
+          cause.params,
+          cause.evidence,
+          CARD_APP_URLS,
+        ),
+      ],
+      causes: [cause],
+    };
+  }
+  if (at.environmentId === text(winner.env.id))
+    return { gates: [], causes: [] };
+  return {
+    gates: [
+      gate(
+        "environment-match",
+        "unknown",
+        "WNV-09",
+        "snippetOtherEnv",
+        `The Injected snippet takes ${env} first (file order) and loads player ${snippet.clientVersion}; the player then picks ${orderOf(winner)} by order. Both run, but the release is ${env}'s.`,
+        {
+          snippetEnv: env,
+          env: orderOf(winner),
+          release: snippet.clientVersion,
+        },
+        [
+          `snippet's first match (file order): ${env}, clientVersion ${snippet.clientVersion}`,
+          `player's first match by order: ${orderOf(winner)}`,
+        ],
+        CARD_APP_URLS,
+      ),
+    ],
+    causes: [],
+  };
 }
 
 /** Who sees the widget, as one stored setting says. */

@@ -1406,6 +1406,26 @@ describe("both versions through their adapters (WP2)", () => {
     });
   });
 
+  it("tells IT to name a self-hosted Client's own host, and still refuses it until then (A-25)", async () => {
+    const onPrem = "https://apty.customer.example/contents";
+    const selfHosted = source(
+      {},
+      { page: page4({ contentURL: onPrem, isSelfHosted: true }) },
+    );
+    expect(await selfHosted.replay.resolveContext()).toMatchObject({
+      ok: false,
+      failure: "host_not_allowed",
+      detail: expect.stringContaining(
+        "self-hosted at https://apty.customer.example",
+      ),
+    });
+    expect(selfHosted.calls).toEqual([]);
+    const plain = source({}, { page: page4({ contentURL: onPrem }) });
+    const refused = await plain.replay.resolveContext();
+    expect(refused).toMatchObject({ failure: "host_not_allowed" });
+    expect(refused.ok ? "" : refused.detail).not.toContain("self-hosted");
+  });
+
   it("asks for the IDs, with no request, when there is no page to match", async () => {
     const { replay, calls } = source(
       {},

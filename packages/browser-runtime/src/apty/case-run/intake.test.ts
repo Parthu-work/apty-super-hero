@@ -208,6 +208,60 @@ describe("intakeFor", () => {
     });
   });
 
+  it("takes the version from a Client whose config can't be read, and asks for the rest", () => {
+    const intake = intakeFor(
+      input({
+        page: {
+          ok: false,
+          reason: "client-config-unreadable",
+          version: "4.x",
+          mode: "extension",
+          clientExtensionId: "abcdefghijklmnopabcdefghijklmnop",
+          unreadable: "timeout",
+        },
+        message: "widget gone",
+      }),
+    );
+    expect(intake.pageReason).toBe("client-config-unreadable");
+    expect(intake.fields.find((f) => f.field === "version")).toMatchObject({
+      value: "4.x",
+      from: "page",
+    });
+    expect(intake.missing).toEqual([
+      "tenantId",
+      "applicationId",
+      "environmentId",
+      "contentURL",
+    ]);
+  });
+
+  it("waits for the SE when the IDs come from a Client that doesn't run on this page", () => {
+    const shown = intakeFor(input({ message: "widget gone" }));
+    expect(shown.ready).toBe(true);
+    const intake = intakeFor(
+      input({ page: onPage({ notOnPage: true }), message: "widget gone" }),
+    );
+    expect(intake.clientNotOnPage).toBe(true);
+    expect(intake.ready).toBe(false);
+    expect(
+      intakeFor(
+        input({
+          page: onPage({ notOnPage: true }),
+          message: "widget gone",
+          given: {},
+        }),
+      ).ready,
+    ).toBe(true);
+  });
+
+  it("says the page is still loading rather than that it has no Apty", () => {
+    const intake = intakeFor(
+      input({ page: { ok: false, reason: "loading" }, message: "widget gone" }),
+    );
+    expect(intake.pageReason).toBe("loading");
+    expect(intake.ready).toBe(false);
+  });
+
   it("asks for the content host when the page shows none, and takes the policy's only one", () => {
     const given = {
       version: "4.x" as const,

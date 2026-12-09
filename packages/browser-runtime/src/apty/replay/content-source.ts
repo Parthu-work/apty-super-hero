@@ -593,6 +593,7 @@ export function createReplaySource({
     given: string | undefined,
     fromPage: string | undefined,
     version: AptyContentContext["version"],
+    pageSelfHosted = false,
   ): Promise<
     | { ok: true; base: string }
     | {
@@ -605,9 +606,13 @@ export function createReplaySource({
     const named = given ? (contentBaseOf(given) ?? given) : fromPage;
     if (named) {
       const verdict = checkContentHost(named, version, allowed);
-      return verdict.ok
-        ? verdict
-        : { ok: false, failure: "host_not_allowed", detail: verdict.detail };
+      if (verdict.ok) return verdict;
+      // A-25: the gate stays; only IT widens it.
+      const detail =
+        !given && pageSelfHosted
+          ? `This page's Apty Client is self-hosted at ${named}, which is not an Apty content host. IT adds it to aptyContentOrigins in the organization policy so the Agent may read it.`
+          : verdict.detail;
+      return { ok: false, failure: "host_not_allowed", detail };
     }
     // A policy host on the other version's Apty domain is never this case's.
     const usable = allowed.filter((origin) => {
@@ -919,6 +924,7 @@ export function createReplaySource({
       input.contentURL,
       config?.contentURL,
       version,
+      config?.isSelfHosted === true,
     );
     if (!host.ok)
       return { ok: false, failure: host.failure, detail: host.detail };
