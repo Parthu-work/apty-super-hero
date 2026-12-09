@@ -29,6 +29,22 @@ export function isAskAiOutput(output: unknown): output is AskAiOutput {
   );
 }
 
+/**
+ * The model writes markdown, but the card shows text, so its marks would
+ * read as typed: headings, bold and inline code lose their marks.
+ */
+function plainText(text: string): string {
+  return text
+    .replace(/^[ \t]*#{1,6}[ \t]+/gm, "")
+    .replace(/\*\*([^*\n]+)\*\*/g, "$1")
+    .replace(/__([^_\n]+)__/g, "$1")
+    .replace(/`([^`\n]+)`/g, "$1");
+}
+
+/** A claim is one line of the answer: its list mark goes too. */
+const plainClaim = (claim: string): string =>
+  plainText(claim).replace(/^[ \t]*(?:[-*+]|\d{1,3}[.)])[ \t]+/, "");
+
 /** The answer's text with only its `kb://` citations turned into links. */
 function withCardLinks(text: string): ReactNode[] {
   const out: ReactNode[] = [];
@@ -97,7 +113,7 @@ export function AskAiCard({ tool }: ToolDisplaySlotProps) {
             {t("askAi.answerTitle", { label: output.label })}
           </h3>
           <p className="whitespace-pre-wrap break-words text-sm">
-            {withCardLinks(output.answer)}
+            {withCardLinks(plainText(output.answer))}
           </p>
           {why}
         </CardContent>
@@ -112,7 +128,7 @@ export function AskAiCard({ tool }: ToolDisplaySlotProps) {
         <ul className="list-disc space-y-1 pl-5 text-sm">
           {output.unsupported.map((item) => (
             <li key={item.claim}>
-              <span className="break-words">{item.claim}</span>{" "}
+              <span className="break-words">{plainClaim(item.claim)}</span>{" "}
               <span className="text-xs text-muted-foreground">
                 ({t(`askAi.why.${item.why}` as TranslationKey)})
               </span>

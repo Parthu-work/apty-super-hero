@@ -75,6 +75,61 @@ describe("AskAiCard (WP12)", () => {
     expect(within(card).queryAllByRole("link")).toEqual([]);
   });
 
+  it("shows the model's markdown as plain text, in the claims and in an answer (hand test 2026-12-08)", () => {
+    const claims = [
+      "**Short answer:** the checks do not confirm why this step shows as broken.",
+      "The one failing check is the 404 on `workflow.json`.",
+      "- A stuck run is relevant only if the broken step comes back.",
+      "## Rules: __segment__ rules apply.",
+    ];
+    const { unmount } = render(
+      <AskAiCard
+        tool={tool({
+          status: "not_enough_evidence",
+          attempts: [
+            { slot: "A", label: "Anthropic", reason: "quality_failed" },
+          ],
+          unsupported: claims.map((claim) => ({ claim, why: "uncited" })),
+          question: "q",
+          checksUsed: [],
+        })}
+      />,
+    );
+    const [claimList] = within(screen.getByTestId("ask-ai-card")).getAllByRole(
+      "list",
+    );
+    const items = within(claimList as HTMLElement)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent);
+    expect(items).toEqual([
+      "Short answer: the checks do not confirm why this step shows as broken. (no citation)",
+      "The one failing check is the 404 on workflow.json. (no citation)",
+      "A stuck run is relevant only if the broken step comes back. (no citation)",
+      "Rules: segment rules apply. (no citation)",
+    ]);
+    unmount();
+
+    render(
+      <AskAiCard
+        tool={tool({
+          status: "answered",
+          slot: "A",
+          label: "Anthropic",
+          answer:
+            "**Cause:** `hideFromWidget` is true kb://101#L1.\n- Clear **Hide from widget** and publish.",
+          attempts: [{ slot: "A", label: "Anthropic" }],
+          question: "q",
+          checksUsed: [],
+        })}
+      />,
+    );
+    const answer = screen.getByTestId("ask-ai-card").querySelector("p");
+    expect(answer?.textContent).toBe(
+      "Cause: hideFromWidget is true kb://101#L1.\n- Clear Hide from widget and publish.",
+    );
+    expect(screen.getByRole("link").textContent).toBe("kb://101#L1");
+  });
+
   it("renders nothing for an output that is not Ask AI's", () => {
     const { container } = render(<AskAiCard tool={tool({ status: "x" })} />);
     expect(container.textContent).toBe("");

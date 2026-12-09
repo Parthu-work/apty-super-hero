@@ -460,6 +460,8 @@ const SERVER_TOO: ReadonlySet<Item4x["family"]> = new Set(["KC4", "ON4"]);
  * no-data rule's (C14). Each file is the one the player loads for the kind
  * (`resolver.effects.ts:122-130`, `api/backend.ts:323-356`).
  */
+const MAX_LISTED = 5;
+
 export function notPublishedRows4x(
   evidence: ClientEvidence,
   g: Pick<Item4x, "family" | "noun"> & { file: string },
@@ -471,13 +473,33 @@ export function notPublishedRows4x(
   const file = fileOf(evidence, g.file);
   if (file.status !== "ok" && file.status !== "empty") return [];
   const items = records(file.json);
-  if (resolveFlows(items, wanted, namesOf).length > 0) return [];
+  const matches = resolveFlows(items, wanted, namesOf);
+  const label = `“${wanted}” is in ${g.file}`;
+  if (matches.length > 1) {
+    // The group found no single item to check; saying nothing read as a pass.
+    const names = matches
+      .slice(0, MAX_LISTED)
+      .map((item) => namesOf(item)[0] ?? String(item.id));
+    return [
+      {
+        ruleId: `${g.family}-D-42` as RuleId,
+        condition: "D-42",
+        group: "Item",
+        subject: wanted,
+        label,
+        status: "unknown",
+        reason: `${matches.length} rows of ${g.file} match “${wanted}”: ${names.join(", ")}${matches.length > MAX_LISTED ? ", …" : ""}. Say which ${g.noun} you mean, and the check runs on it.`,
+        evidence: [`${g.file}: ${matches.length} row(s) match “${wanted}”`],
+      },
+    ];
+  }
+  if (matches.length > 0) return [];
   const base = {
     ruleId: `${g.family}-D-42` as RuleId,
     condition: "D-42",
     group: "Item" as const,
     subject: wanted,
-    label: `“${wanted}” is in ${g.file}`,
+    label,
     evidence: [`${g.file}: ${items.length} row(s), none named “${wanted}”`],
   };
   const publishing = publishing4x(evidence);

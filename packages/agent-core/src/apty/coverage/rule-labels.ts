@@ -193,6 +193,7 @@ export const RULE_LABELS: Readonly<Record<string, string>> = {
   "LD5-01": "app-data.json present and valid",
   "LD5-02": "The application's default theme",
   "LD5-03": "Enabled locales and their locale files",
+  "LD5-04": "Content published to the environment the case reads",
   "LD5-C-1": "Player version against EVERY_TIME and custom-script content",
   "LD5-C-5": "Content published after the page loaded",
   "LD5-C-7": "Extension access to content and AI hosts",

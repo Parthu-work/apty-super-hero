@@ -462,6 +462,19 @@ describe("the Scripts group: Block B-2 conditions", () => {
     ]);
   });
 
+  it("a row whose reason only repeats its label shows the sentence once (hand test 2026-12-08)", () => {
+    const files = evidence({
+      name: "app-data.json",
+      status: "ok",
+      json: { config: { domConfig: { screenTokenFunction: "<REDACTED>" } } },
+    });
+    const rows = scripts5x
+      .run({ evidence: files })
+      .rows.filter((r) => r.ruleId === "SCR-15");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.reason).toBeUndefined();
+  });
+
   it("SCR-17/4x: a segment key walking with * or .. is ? (whether the value is a list is the page's data)", () => {
     const files = evidence({
       name: "segments.json",

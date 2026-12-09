@@ -19,6 +19,7 @@ import { constantScreenToken, hasRedactionPlaceholder } from "@apty/agent-core";
 import type { StoredElementTarget } from "@apty/dom-snapshot";
 import { isValueDynamic } from "@apty/dom-snapshot";
 import type { ElementProbe, FrameProbe } from "../element-probe.js";
+import { environmentUnpublished5x } from "./load-5x.js";
 import {
   connectionProblem,
   FILE_PROBLEMS,
@@ -961,20 +962,24 @@ export async function diagnoseElementNotFound(
   const kindFile = fileOf(evidence, spec.file);
   if (kindFile.status !== "ok") {
     const problem = FILE_PROBLEMS[kindFile.status];
-    return stopAt(
-      q,
-      evidence,
-      gate(
-        "data",
-        "fail",
-        "SEL-00",
-        problem.reason,
-        problem.text(kindFile),
-        fileParams(kindFile),
-      ),
-      "no_data",
-      problem.nextCheck,
+    const data = gate(
+      "data",
+      "fail",
+      "SEL-00",
+      problem.reason,
+      problem.text(kindFile),
+      fileParams(kindFile),
     );
+    const env = environmentUnpublished5x(evidence);
+    if (env) {
+      return finish(q, evidence, [data, env.gate], {
+        status: "cause_found",
+        headline: env.cause.summary,
+        causes: [env.cause],
+        nextCheck: "checkEnvironmentId",
+      });
+    }
+    return stopAt(q, evidence, data, "no_data", problem.nextCheck);
   }
   const items = records(kindFile.json);
   const read = gate(

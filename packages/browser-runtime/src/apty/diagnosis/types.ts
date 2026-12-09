@@ -262,6 +262,7 @@ export type RuleId =
   | "LD5-01"
   | "LD5-02"
   | "LD5-03"
+  | "LD5-04"
   | "LC5-02"
   | "LC5-03"
   | "LC5-04"
@@ -345,6 +346,7 @@ export type GateId =
   | "auto-trigger-frequency"
   | "auto-trigger-dialog"
   | "load-app-data"
+  | "load-environment"
   | "load-theme"
   | "load-player-version"
   | "load-player-presence"
@@ -579,6 +581,7 @@ export type GateReason =
   | "playerTwice"
   | "windowScriptDead"
   | "presenceUnsure"
+  | "envNothingPublished"
   | "permalinkNotWorkflow"
   | "permalinkOther"
   | "permalinkOpens"
@@ -644,7 +647,8 @@ export type NextCheck =
   | "checkVisibilityRule"
   | "checkStartStep"
   | "checkAutoTrigger"
-  | "checkOpenRows";
+  | "checkOpenRows"
+  | "checkEnvironmentId";
 
 export type NotChecked =
   | "membership"

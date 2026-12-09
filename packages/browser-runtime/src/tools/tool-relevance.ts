@@ -21,6 +21,8 @@
  */
 
 import type { FunctionTool } from "@apty/agent-core";
+import { noteSaid } from "../apty/case-run/said-ids.js";
+import { getEvidence } from "../apty/evidence-store.js";
 import { getInvestigation } from "../apty/investigation-session.js";
 import { hasSymptomWord, isMostlyNonLatin } from "../kb/kb-intent.js";
 import { type BrowserToolGroupName, browserToolGroups } from "./index.js";
@@ -93,6 +95,14 @@ const GROUP_KEYWORDS: Record<BrowserToolGroupName, string[]> = {
     "xhr",
     "fetch request",
     "http error",
+    // An element's state: the element and the console say why.
+    "disabled",
+    "greyed out",
+    "grayed out",
+    "not clickable",
+    "unclickable",
+    "can't click",
+    "cannot click",
   ],
   domHealth: [
     "dom health",
@@ -128,6 +138,11 @@ const GROUP_KEYWORDS: Record<BrowserToolGroupName, string[]> = {
     "rules for",
     "checklist",
     "knowledge content",
+    "custom script",
+    "custom javascript",
+    "custom js",
+    "injected script",
+    "application script",
   ],
   investigation: [
     "investigate",
@@ -152,6 +167,13 @@ const GROUP_KEYWORDS: Record<BrowserToolGroupName, string[]> = {
     "find element",
     "locate element",
     "element selector",
+    "disabled",
+    "greyed out",
+    "grayed out",
+    "not clickable",
+    "unclickable",
+    "can't click",
+    "cannot click",
   ],
   networkCapture: [
     "network",
@@ -280,12 +302,18 @@ function isLikelyCasualMessage(lowerText: string): boolean {
   return trimmed.split(/\s+/).length <= 3;
 }
 
+// "not clickable" asks why, not to click.
+const ELEMENT_STATE =
+  /\b(?:not\s+clickable|unclickable|can't\s+click|cannot\s+click)\b/g;
+
 function keywordGroups(text: string): Set<BrowserToolGroupName> {
   const matchedGroups = new Set<BrowserToolGroupName>();
+  const actionText = text.replace(ELEMENT_STATE, " ");
   for (const [group, keywords] of Object.entries(GROUP_KEYWORDS) as Array<
     [BrowserToolGroupName, string[]]
   >) {
-    if (keywords.some((kw) => text.includes(kw))) {
+    const searched = group === "ui" ? actionText : text;
+    if (keywords.some((kw) => searched.includes(kw))) {
       matchedGroups.add(group);
     }
   }
@@ -456,6 +484,49 @@ function toolsOfRoute(
   groups: ReadonlySet<BrowserToolGroupName>,
   route: ToolRoute,
 ): FunctionTool[] {
+  return withPaging(routeTools(groups, route));
+}
+
+/** These tools return a preview and say to read the rest with `get_evidence_json`. */
+const PAGED_BY_EVIDENCE_JSON: ReadonlySet<string> = new Set([
+  "fetch_apty_file",
+  "inspect_extension_network",
+  "get_investigation_timeline",
+]);
+const EVIDENCE_JSON = "get_evidence_json";
+
+/**
+ * A preview the model is told to page is useless without the tool that
+ * pages it. The SDK asks `isEnabled` before each model call, so the pager
+ * is sent only once a body is recorded for the conversation, and a turn
+ * that pages nothing does not pay for its schema.
+ */
+function withPaging(tools: FunctionTool[]): FunctionTool[] {
+  if (
+    !tools.some((t) => PAGED_BY_EVIDENCE_JSON.has(t.name)) ||
+    tools.some((t) => t.name === EVIDENCE_JSON)
+  ) {
+    return tools;
+  }
+  const pager = browserToolGroups.extensionNetwork.find(
+    (t) => t.name === EVIDENCE_JSON,
+  ) as unknown as FunctionTool | undefined;
+  return pager ? [...tools, { ...pager, isEnabled: hasRecordedBody }] : tools;
+}
+
+async function hasRecordedBody(runContext: {
+  context?: unknown;
+}): Promise<boolean> {
+  const conversationId = (
+    runContext.context as { conversationId?: string } | undefined
+  )?.conversationId;
+  return getEvidence(conversationId).length > 0;
+}
+
+function routeTools(
+  groups: ReadonlySet<BrowserToolGroupName>,
+  route: ToolRoute,
+): FunctionTool[] {
   if (route === "investigation" || route === "other") return toolsOf(groups);
   const allowed =
     route === "file"
@@ -464,13 +535,19 @@ function toolsOfRoute(
   const symptomNames = new Set(SYMPTOM_TOOLS);
   const withRoute = new Set(groups);
   if (route === "symptom") withRoute.add("investigation");
+  // The selector check needs an element to read, not the actions beside it.
+  const readsElementOnly = groups.has("selector") && !groups.has("ui");
+  if (readsElementOnly) withRoute.add("ui");
   return toolsOf(withRoute).filter((tool) => {
     const group = groupOfTool.get(tool.name);
     if (!group) return true;
+    if (readsElementOnly && group === "ui") return tool.name === FINDS_ELEMENT;
     if (route === "file") return !APTY_GROUPS.has(group) || allowed(group);
     return !TRIMMED_FOR_SYMPTOM.has(group) || symptomNames.has(tool.name);
   });
 }
+
+const FINDS_ELEMENT = "search_elements";
 
 const groupOfTool = new Map<string, BrowserToolGroupName>(
   REGISTRY_ORDER.flatMap((group) =>
@@ -559,6 +636,9 @@ export function createStickyToolSelector({
   const recentTurns = new Map<string, RememberedTurn[]>();
 
   return (text, sessionId) => {
+    // Every turn the model takes comes here, also one sent past the local
+    // answers or with images, so the IDs the SE typed are known to the tools.
+    if (sessionId !== null) noteSaid(sessionId, text);
     const current = selectRelevantGroups(text);
     const asked = asksForInvestigation(text);
     const why = WHY.test(text);

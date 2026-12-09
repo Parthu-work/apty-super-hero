@@ -53,6 +53,7 @@ import {
 import { resetRedactionModeForTests } from "../../runtime/redaction-mode";
 import { runDiagnosisTool } from "../../tools/diagnosis";
 import { forgetCaseIds, withoutKnownIds } from "../case-run/known-ids";
+import { saidIn } from "../case-run/said-ids";
 import type { ElementProbe } from "../element-probe";
 import {
   caseReplay,
@@ -431,6 +432,26 @@ describe("createDiagnosisResponder", () => {
     expect(answer?.transcript).toContain(
       "No Apty Client extension ID is saved.",
     );
+  });
+});
+
+describe("what the SE typed, for resolve_apty_context's ID check (hand test 2026-12-08)", () => {
+  it("records every message and the values left in the intake card, per conversation", async () => {
+    const respond = createDiagnosisResponder();
+    await respond("hello, the app id is 0a000000-0000-7000-8000-0000000000aa", {
+      runContext: { conversationId: "said-1", tabId: 1 },
+    });
+    await respond("Run checks", {
+      runContext: { conversationId: "said-1", tabId: 1 },
+      runCheck: {
+        packId: "content-not-visible",
+        context: { environmentId: "0e000000-0000-7000-8000-0000000000bb" },
+      },
+    });
+    const said = saidIn("said-1");
+    expect(said?.has("0a000000-0000-7000-8000-0000000000aa")).toBe(true);
+    expect(said?.has("0e000000-0000-7000-8000-0000000000bb")).toBe(true);
+    expect(saidIn("said-2")).toBeUndefined();
   });
 });
 
@@ -945,6 +966,91 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
     });
 
     it.each([
+      [
+        "a published name with no article",
+        ["Create Quarterly Reports"],
+        "Create quarterly reports workflow is not visible in widget",
+        "Create Quarterly Reports",
+      ],
+      [
+        "a name that opens like a how-to, not published",
+        ["How to schedule quarterly reports"],
+        "How to plan quarterly reports workflow is not visible in widget",
+        "How to plan quarterly reports",
+      ],
+    ])("%s runs the workflow check by that name (hand test 2026-12-08)", async (_case, names, message, name) => {
+      const filesOf = published(version, { workflow: names });
+      const answered = await createDiagnosisResponder({ filesOf })(message, {
+        runContext: {},
+      });
+      expect(answered?.params).toEqual({ kind: "workflow", name });
+    });
+
+    it("a broken step balloon checks the named workflow's steps, not its start (hand test 2026-12-08)", async () => {
+      const filesOf = published(version, {
+        workflow: ["Set Up Team Defaults"],
+      });
+      const message =
+        "why set up team defaults workflow ballon is coming as broken step";
+      const answered = await createDiagnosisResponder({ filesOf })(message, {
+        runContext: {},
+      });
+      expect(answered?.params).toEqual({
+        kind: "workflow",
+        name: "Set Up Team Defaults",
+        problem: "element-not-found",
+      });
+      await createDiagnosisResponder({ filesOf, intakeOf: waiting })(message, {
+        runContext: {},
+      });
+      expect(waiting).toHaveBeenLastCalledWith(
+        {},
+        expect.objectContaining({ symptoms: ["S-STEP"] }),
+      );
+    });
+
+    it("a typed name several tooltips only contain is checked as typed, so the check asks which one (hand test 2026-12-08)", async () => {
+      const filesOf = published(version, {
+        tooltip: ["Billing > Code", "Code Hint", "Tax Code Field"],
+      });
+      const answered = await createDiagnosisResponder({ filesOf })(
+        "is there any visibility rule for code tooltip ?",
+        { runContext: {} },
+      );
+      expect(answered?.params).toEqual({ kind: "tooltip", name: "code" });
+      // On 4.x this pack checks flows only; the case's 4.x item group asks (not-published-4x.test.ts).
+      if (version === "5.x") {
+        expect(
+          (answered?.result as { verdict?: { status?: string } }).verdict
+            ?.status,
+        ).toBe("candidates");
+      }
+    });
+
+    it("a published name equal to the typed one wins over longer names that contain it (hand test 2026-12-08)", async () => {
+      const filesOf = published(version, {
+        tooltip: ["Code", "Code Hint", "Tax Code Field"],
+      });
+      const answered = await createDiagnosisResponder({ filesOf })(
+        "why code tooltip is not appearing",
+        { runContext: {} },
+      );
+      expect(answered?.params).toEqual({ kind: "tooltip", name: "Code" });
+    });
+
+    it("'is there any visibility rule for code tooltip' checks that tooltip (hand test 2026-12-08)", async () => {
+      const filesOf = published(version, { tooltip: ["Billing > Code"] });
+      const answered = await createDiagnosisResponder({ filesOf })(
+        "is there any visibility rule for code tooltip ?",
+        { runContext: {} },
+      );
+      expect(answered?.params).toEqual({
+        kind: "tooltip",
+        name: "Billing > Code",
+      });
+    });
+
+    it.each([
       ["launcher", "S-LAUNCHER"],
       ["announcement", "S-ANNOUNCE"],
       ["validation", "S-VALIDATION"],
@@ -1412,10 +1518,10 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
         "why does this take so long",
       ])("no Apty subject, no content read: %s", async (message) => {
         const { filesOf, intakeOf } = ordered(version, "workflow");
-        const answered = await createDiagnosisResponder({ filesOf, intakeOf })(
-          message,
-          { runContext: {} },
-        );
+        const answered = await createDiagnosisResponder({
+          filesOf,
+          intakeOf,
+        })(message, { runContext: {} });
         expect(filesOf).not.toHaveBeenCalled();
         expect(answered?.decision).toMatchObject({ route: "model" });
       });

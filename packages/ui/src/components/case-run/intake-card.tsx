@@ -93,8 +93,10 @@ export function IntakeCard({ intake, onRun, busy = false }: IntakeCardProps) {
   };
 
   const kindChoices = intake.kindChoices ?? [];
+  // Running with an ID the card said cannot be used only posts this card again.
   const stillMissing =
     intake.missing.some((field) => !(values[field] ?? "").trim()) ||
+    intake.fields.some((f) => f.issue && !edited.has(f.field)) ||
     (kindChoices.length > 0 && !kind);
   const shown = intake.fields.filter(
     (f) => f.field === "version" || ID_FIELDS.includes(f.field),

@@ -117,6 +117,42 @@ describe("owner 3b-Q1: a 4.x item named in no row of its file", () => {
 
   it.each(
     KINDS,
+  )("$noun: a name several rows only contain asks which one, not silence (hand test 2026-12-08)", (kind) => {
+    const renamed = (value: unknown): unknown =>
+      typeof value === "string"
+        ? `${value} archive`
+        : value && typeof value === "object"
+          ? Object.fromEntries(
+              Object.entries(value).map(([k, v]) => [
+                k,
+                k === "id" ? v : renamed(v),
+              ]),
+            )
+          : value;
+    const second = { ...(renamed(kind.item) as Rec), id: 4242 };
+    const out = run(kind, "", { [kind.file]: [kind.item, second] });
+    const name = String(
+      kind.item.name && typeof kind.item.name === "object"
+        ? Object.values(kind.item.name)[0]
+        : (kind.item.name ?? ((kind.item.locales as Rec)["1"] as Rec).message),
+    );
+    const typed = name.slice(0, 5).trim();
+    const several = run(kind, typed, { [kind.file]: [kind.item, second] });
+    expect(
+      out.rows.find((r) => r.ruleId === `${kind.family}-D-42`),
+    ).toBeUndefined();
+    expect(notPublished(several, kind)).toMatchObject({
+      status: "unknown",
+      group: "Item",
+      reason: `2 rows of ${kind.file} match “${typed}”: ${name}, ${name} archive. Say which ${kind.noun} you mean, and the check runs on it.`,
+    });
+    expect(
+      several.causes.find((c) => c.ruleId === `${kind.family}-D-42`),
+    ).toBeUndefined();
+  });
+
+  it.each(
+    KINDS,
   )("$noun: an empty $file is read too, so the row is definite", (kind) => {
     const out = run(kind, "Getting started", { [kind.file]: [] });
     expect(notPublished(out, kind)?.status).toBe("fail");

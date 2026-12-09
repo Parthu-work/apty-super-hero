@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  asksAboutRules,
+  bareItemName,
   kindChoicesIn,
+  namesGivenIn,
   reportsProblem,
   routeCheck,
   routeSymptom,
@@ -763,5 +766,91 @@ describe("wording the live cases used", () => {
     expect(reportsProblem("why is Error Review in the wrong segment")).toBe(
       true,
     );
+  });
+});
+
+describe("wording the 2026-12-08 hand test used", () => {
+  it.each([
+    [
+      "Create quarterly reports workflow is not visible in widget",
+      "Create quarterly reports",
+    ],
+    [
+      "How to plan quarterly reports workflow is not visible in widget",
+      "How to plan quarterly reports",
+    ],
+    [
+      "why Set up team defaults workflow is not showing",
+      "Set up team defaults",
+    ],
+  ])('"%s" checks the workflow it names', (message, name) => {
+    // The name is looked up in the published content first (named-item.ts).
+    expect(routeSymptom(message)).toEqual({
+      packId: "content-not-visible",
+      kind: "workflow",
+    });
+    expect(namesGivenIn(message)).toEqual([name]);
+    expect(bareItemName(message)).toBe(name);
+  });
+
+  it.each([
+    [
+      "why set up team defaults workflow ballon is coming as broken step",
+      "set up team defaults",
+    ],
+    [
+      "set up team defaults workflow balloon shows a broken step",
+      "set up team defaults",
+    ],
+    ["the Onboard a hire workflow has a broken step", "Onboard a hire"],
+  ])('"%s" is a step problem of the workflow it names', (message, name) => {
+    expect(routeSymptoms(message).map((s) => s.symptom)).toEqual(["S-STEP"]);
+    expect(routeSymptoms(message)[0]?.route).toMatchObject({
+      packId: "element-not-found",
+      kind: "workflow",
+    });
+    expect(namesGivenIn(message)).toEqual([name]);
+  });
+
+  it.each([
+    ["is there any visibility rule for code tooltip ?", "code"],
+    ["is there a rule for the Region tooltip", "Region"],
+    ["what is the visibility rule for code tooltip", "code"],
+    ["does the Region tooltip have a visibility rule", "Region"],
+  ])('"%s" asks about the rules of the item it names', (message, name) => {
+    expect(asksAboutRules(message)).toBe(true);
+    expect(reportsProblem(message)).toBe(true);
+    expect(namesGivenIn(message)).toEqual([name]);
+  });
+
+  it.each([
+    "could you check if any custom script is being applied",
+    "can you check whether a custom script runs on this page",
+    "is any custom javascript injected here",
+  ])('"%s" runs the script check', (message) => {
+    expect(routeSymptoms(message).map((s) => s.symptom)).toContain("S-SCRIPT");
+  });
+
+  // Guards: these passed before the fix and must still pass.
+  it.each([
+    "how to make a workflow not visible to some users",
+    "how do I create a workflow",
+    "How do I add a rule to a launcher?",
+  ])('"%s" stays a how-to question', (message) => {
+    expect(routeSymptom(message)).toBeUndefined();
+    expect(routeSymptoms(message)).toEqual([]);
+  });
+
+  it.each([
+    ["Some workflows are not visible in the widget", undefined],
+    ["Users can't see workflow in the widget", undefined],
+    ["My workflow is not visible in the widget", undefined],
+    ["workflow is not visible in the widget", undefined],
+  ])('"%s" names no workflow', (message, query) => {
+    expect(routeSymptom(message)?.query).toBe(query);
+  });
+
+  it("a step word is never the item's name", () => {
+    expect(namesGivenIn("the workflow balloon is broken")).toEqual([]);
   });
 });

@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { diagnoseContentNotVisible } from "./content-not-visible.js";
+import { capture, evidenceFrom } from "./diagnosis-test-utils.js";
+import { diagnoseElementNotFound } from "./element-not-found.js";
 import { loadGroup5x, rootFiles5x } from "./load-5x.js";
 import type { ClientEvidence, LoadedFile } from "./types.js";
 
@@ -295,5 +298,91 @@ describe("C-8 and C-9: the player on the page (WP17)", () => {
         causes: [],
       },
     );
+  });
+});
+
+describe("every environment file 404 while the application's files load (hand test 2026-12-08)", () => {
+  const APP_LEVEL = new Set([
+    "app-urls.json",
+    "content-config.json",
+    "app-data.json",
+    "application-locales.json",
+  ]);
+  const ENV_KEY = "0e000000-0000-7000-8000-000000000002";
+
+  /** The 5.x capture with every environment file unpublished, as when the environment holds no published content. */
+  function nothingInEnvironment(
+    over: Partial<ClientEvidence> = {},
+  ): ClientEvidence {
+    const base = evidenceFrom(capture());
+    for (const name of Object.keys(base.files)) {
+      if (!APP_LEVEL.has(name) && !name.includes("/")) {
+        base.files[name] = missing(name);
+      }
+    }
+    return { ...base, ...over };
+  }
+
+  it("content-not-visible names the environment ID matched from the page as the cause, not just the 404", () => {
+    const result = diagnoseContentNotVisible(
+      nothingInEnvironment(),
+      "workflow",
+      "Create a lead",
+    );
+    expect(result.verdict.status).toBe("cause_found");
+    expect(result.verdict.causes.map((c) => c.ruleId)).toEqual(["LD5-04"]);
+    expect(result.verdict.causes[0]?.params).toEqual({ env: ENV_KEY });
+    expect(result.verdict.headline).toContain(ENV_KEY);
+    expect(result.verdict.headline).toMatch(/matched from the page/);
+    expect(result.verdict.nextCheck).toBe("checkEnvironmentId");
+    expect(result.gates).toContainEqual(
+      expect.objectContaining({
+        id: "load-environment",
+        status: "fail",
+        ruleId: "LD5-04",
+        reason: "envNothingPublished",
+      }),
+    );
+  });
+
+  it("element-not-found says the same, and that a typed environment ID may be wrong", async () => {
+    const result = await diagnoseElementNotFound(
+      nothingInEnvironment({
+        idsGiven: { applicationId: "app-1", environmentId: ENV_KEY },
+      }),
+      { kind: "tooltip", query: "Lead source help" },
+      vi.fn(),
+    );
+    expect(result.verdict.status).toBe("cause_found");
+    expect(result.verdict.causes).toEqual([
+      expect.objectContaining({
+        ruleId: "LD5-04",
+        params: { env: ENV_KEY, variant: "given" },
+      }),
+    ]);
+    expect(result.verdict.headline).toMatch(/given for this case/);
+  });
+
+  it("keeps the plain 404 when one file is missing but others of the environment load", () => {
+    const evidence = evidenceFrom(capture());
+    evidence.files["workflow.json"] = missing("workflow.json");
+    const result = diagnoseContentNotVisible(
+      evidence,
+      "workflow",
+      "Create a lead",
+    );
+    expect(result.verdict.status).toBe("no_data");
+    expect(result.verdict.causes).toEqual([]);
+  });
+
+  it("leaves it to LD5-01 when app-data.json is not published either", () => {
+    const evidence = nothingInEnvironment();
+    evidence.files["app-data.json"] = missing("app-data.json");
+    const result = diagnoseContentNotVisible(
+      evidence,
+      "workflow",
+      "Create a lead",
+    );
+    expect(result.verdict.causes.map((c) => c.ruleId)).not.toContain("LD5-04");
   });
 });

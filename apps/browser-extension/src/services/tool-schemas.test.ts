@@ -361,9 +361,20 @@ describe("tool budget per question and provider (KB-RAG K27, F1)", () => {
       if (offered.length === 0) continue;
       const body = await requestBody(settings, model, offered);
       const schemas = sentSchemas(body);
-      expect([...schemas.keys()].sort(), question).toEqual(
-        offered.map((t) => t.name).sort(),
-      );
+      // The pager is sent only once a body is recorded (its isEnabled), and
+      // this run records none; every other offered tool must be sent.
+      expect(
+        offered
+          .map((t) => t.name)
+          .filter((name) => !schemas.has(name) && name !== "get_evidence_json"),
+        question,
+      ).toEqual([]);
+      expect(
+        [...schemas.keys()].filter(
+          (name) => !offered.some((t) => t.name === name),
+        ),
+        question,
+      ).toEqual([]);
       for (const [name, schema] of schemas) {
         expect(schemaViolations(schema, rules), name).toEqual([]);
       }

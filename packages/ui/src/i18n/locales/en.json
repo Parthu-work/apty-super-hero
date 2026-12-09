@@ -1882,6 +1882,7 @@
       "auto-trigger-frequency": "Already auto-started",
       "auto-trigger-dialog": "Open Apty dialog",
       "load-app-data": "Application settings",
+      "load-environment": "Environment content",
       "load-theme": "Default theme",
       "load-player-version": "Player version",
       "load-player-presence": "Apty player on the page",
@@ -2120,6 +2121,7 @@
       "playerTwice": "✗ {{count}} Apty widgets: two Client builds inject",
       "windowScriptDead": "✗ The widget is here but window-script.js is not: window variables read undefined",
       "presenceUnsure": "? The page's resource list is full: whether window-script.js loaded is not known",
+      "envNothingPublished": "✗ Nothing is published for environment {{env}}: check the Environment ID",
       "permalinkNotWorkflow": "✗ The link is not a workflow link (type {{type}})",
       "permalinkOther": "✗ The link names another workflow, not “{{name}}”",
       "permalinkOpens": "The link opens “{{name}}” whatever its segments and rules",
@@ -2480,6 +2482,14 @@
         "summary": "This page has two Apty widgets: two builds of the Apty Client inject into it.",
         "fix": "Keep one Apty Client enabled in chrome://extensions, then reload the page."
       },
+      "LD5-04": {
+        "summary": "Nothing is published for environment {{env}}, the one matched from the page's address: every environment file the case read is not published (404) while app-data.json loads.",
+        "fix": "In Admin, publish the content to this environment, or check that the page's address matches the environment it should."
+      },
+      "LD5-04-given": {
+        "summary": "Nothing is published for environment {{env}}, the one given for this case, while app-data.json loads. A typed Environment ID may belong to another application, or to an environment never published.",
+        "fix": "Check the Environment ID against the application's environments in Admin, or clear it so the page's address picks the environment, then run the checks again. If it is right, publish to that environment."
+      },
       "LD5-C-9": {
         "summary": "The widget is on the page but the Client's window-script.js is not, so window-variable rules fail and the external user ID reads as undefined (the Apty ID is used).",
         "fix": "Reload the page. If it stays, the page blocks the Client's window script; report it to Apty with this case."
@@ -2559,7 +2569,8 @@
       "checkVisibilityRule": "Open the page where the visibility rule should pass and ask again; the open row names the condition that was not decided.",
       "checkStartStep": "Open the page where the workflow should start and ask again; the start-step row names the entry-point rule that was not decided.",
       "checkAutoTrigger": "Open the page where the workflow should start by itself and ask again; the auto-trigger row names what was not decided.",
-      "checkOpenRows": "Look at the rows marked “?” below; each names what decides it."
+      "checkOpenRows": "Look at the rows marked “?” below; each names what decides it.",
+      "checkEnvironmentId": "Check the Environment ID against the application's environments in Admin, then run the checks again."
     },
     "notChecked": {
       "title": "Not checked from the files",

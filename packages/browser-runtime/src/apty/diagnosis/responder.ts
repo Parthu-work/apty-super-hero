@@ -73,6 +73,7 @@ import {
   keptChecklist,
   loadRow,
 } from "../case-run/rows.js";
+import { noteSaid } from "../case-run/said-ids.js";
 import { readUserFile } from "../case-run/user-file.js";
 import { getAptyIntegrationConfig } from "../config.js";
 import type { DomHealthAuditOutcome } from "../dom-health.js";
@@ -154,6 +155,7 @@ import {
   NAME_FILES_5X,
   type NamedItem,
   namedItemsIn,
+  typedForSeveral,
   type Version,
 } from "./named-item.js";
 import {
@@ -167,6 +169,7 @@ import { diagnosePageReadiness } from "./page-readiness.js";
 import { withRegexOutcomes } from "./regex-outcomes.js";
 import {
   asksAboutRules,
+  bareItemName,
   kindChoicesIn,
   namesAptySubject,
   type Route,
@@ -274,6 +277,8 @@ export const NEXT_CHECK_TEXT: Record<NextCheck, string> = {
     "Open the page where the workflow should start by itself and ask again; the auto-trigger row names what was not decided.",
   checkOpenRows:
     "Look at the rows marked \u201c?\u201d below; each names what decides it.",
+  checkEnvironmentId:
+    "Check the Environment ID against the application's environments in Admin, then run the checks again.",
 };
 
 const NOT_CHECKED_TEXT: Record<NotChecked, string> = {
@@ -1471,6 +1476,10 @@ export function createDiagnosisResponder(
 ): LocalResponder {
   const given = { ...DEFAULT_SOURCES, ...overrides };
   return async (input, { runContext, runCheck }) => {
+    const said = conversationOf(runContext);
+    if (said) {
+      noteSaid(said, input, ...Object.values(runCheck?.context ?? {}));
+    }
     const filesOf = given.filesOf;
     // Re-check (WP10): this pass asks the host again, conditionally; a read
     // that says it comes later in the pass still uses the case's cache.
@@ -1560,6 +1569,13 @@ export function createDiagnosisResponder(
       named = await namedInContent(input, sources, runContext, wordKind);
       if (named) rememberNamed(conversation, input, named);
     }
+    // A name the content does not publish is checked as typed, so the
+    // answer says it is not published rather than listing every item.
+    const typed =
+      !named && found && "kind" in found && !found.query
+        ? bareItemName(input)
+        : undefined;
+    if (typed && found && "kind" in found) found = { ...found, query: typed };
     let grounded: ContentKind | undefined;
     if (named) {
       const [first] = named;
@@ -1575,7 +1591,11 @@ export function createDiagnosisResponder(
       }
       if (first) {
         grounded = first.kind;
-        found = routeForNamed(input, first.kind, first.name);
+        found = routeForNamed(
+          input,
+          first.kind,
+          typedForSeveral(named) ?? first.name,
+        );
       }
     }
     if (!found) return modelRoute(input, sources, runContext);

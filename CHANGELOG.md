@@ -6,6 +6,21 @@ full commit-level history.
 
 ## 0.2.0 — 2026-12-08
 
+- **Hand-test fixes (2026-12-08, third round)**:
+  - A typed name that several items only contain ("code" for three tooltips whose names hold it) asks which one: the 5.x check lists the candidates, and the 4.x item row names the matching rows ("3 rows of tooltip.json match …: say which tooltip you mean"). A published name equal to the typed one still wins.
+  - A tool whose result says to page with get_evidence_json (the Apty file, network and timeline reads) now comes with it, so a long result is no longer cut off at its preview. The pager is sent only once a body is recorded in the conversation (its `isEnabled`, which the SDK asks before each model call), so a turn that pages nothing keeps its request budget. The request-size scenarios and the provider schema check compare against the tools the SDK sends; no budget changed.
+  - Ask AI anyway shows the model's headings, bold and code marks, and list markers in claims, as plain text.
+  - resolve_apty_context refuses an ID the SE did not give in the conversation, the page did not show, and the case does not already use (`id_not_given`), so the model cannot pin a made-up application or environment.
+  - When app-data.json loads but every environment file the case read is not published (404), the check names the environment ID as the cause (LD5-04, coverage W5-78), says whether it was given for the case or matched from the page, and asks to check it, instead of "workflow.json failed to load (HTTP 404)".
+
+- **Hand-test fixes (2026-12-08, second round)**:
+  - A name typed before the kind word with no "the" ("<name> workflow is not visible in widget") is the item checked, also when it opens like a how-to ("How to <name> workflow is not visible"); a name the content does not publish is checked as typed, so the answer says it is not published rather than listing every item.
+  - "<name> workflow balloon is coming as a broken step" runs the step check of that workflow; "balloon", "bubble", "step" and "pop-up" are never taken as the name.
+  - "Is there any visibility rule for <name> tooltip" checks that tooltip; "check if any custom script is being applied" and "is any custom javascript injected here" run the script check.
+  - A question about an element's state ("why is the <name> button disabled / greyed out / not clickable") offers the model the element search, the selector check and the runtime diagnostics, and no action tool; a custom-script question offers the Apty files, the check and the Apty page logs.
+  - A checklist row whose reason only repeats its label shows the sentence once (it read as two rows, e.g. a redacted screenTokenFunction).
+  - Run checks waits until an ID the intake card said cannot be used is changed, so pressing it no longer posts the same card again.
+
 - **Pilot-readiness fixes (2026-12-08)**:
   - "What is / what are the rules for <name>" runs that item's check on 4.x and 5.x for every kind, and asks which kind when two kinds publish the name. The answer lists each published rule (visibility, segment, entry point), each condition's type, operator and redacted value, and its result on the page: true, false, or not decided with the reason. A how-to with no published name still goes to the model.
   - With ask-first on, a named item reads no content file before Run checks; the intake card shows the kind from the words, or "Apty item (kind decided after Run checks)". A bare "why" with no Apty subject runs no name lookup.
