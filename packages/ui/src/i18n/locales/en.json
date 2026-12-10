@@ -3180,6 +3180,8 @@
   "caseResult": {
     "header": {
       "issues": "Issues found, please fix all of these",
+      "otherIssues": "Also found in the files: check whether each affects this item",
+      "nothingElse": "Nothing else found in the files",
       "candidates": "Possible causes to check",
       "clear": "No issue found in Apty's data",
       "noData": "Could not read Apty's data"

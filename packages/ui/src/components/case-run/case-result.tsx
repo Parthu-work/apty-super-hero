@@ -12,6 +12,8 @@ export interface CaseResultProps {
   busy?: boolean;
   /** WP13: saves "Was this right?" on an issue; without it no mark is offered. */
   onMark?: MarkIssue;
+  /** The card above already shows the item's own cause: these are the other findings. */
+  besides?: boolean;
 }
 
 const HEADER_KEY = {
@@ -20,6 +22,15 @@ const HEADER_KEY = {
   clear: "caseResult.header.clear",
   no_data: "caseResult.header.noData",
 } as const;
+
+function headerKey(result: CaseRunResult, besides: boolean | undefined) {
+  if (besides && result.status === "issues") {
+    return result.issues.length > 0
+      ? "caseResult.header.otherIssues"
+      : "caseResult.header.nothingElse";
+  }
+  return HEADER_KEY[result.status];
+}
 
 function CauseList({
   causes,
@@ -80,6 +91,7 @@ export function CaseResult({
   onRecheck,
   busy,
   onMark,
+  besides,
 }: CaseResultProps) {
   const { t } = useTranslation();
   const Icon =
@@ -99,7 +111,7 @@ export function CaseResult({
       <CardContent className="space-y-3 py-3">
         <h3 className="flex items-center gap-2 text-sm font-semibold">
           <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
-          {t(HEADER_KEY[result.status])}
+          {t(headerKey(result, besides))}
         </h3>
         {result.versionNotes?.map((note) =>
           note.kind === "renamed" && note.name ? (
