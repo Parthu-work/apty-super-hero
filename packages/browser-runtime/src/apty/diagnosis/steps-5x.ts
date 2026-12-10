@@ -128,6 +128,43 @@ export function startStepPart5x(
   return step ? { order, n: index + 1, step } : undefined;
 }
 
+/**
+ * The steps a launch may start at while an entry point's rule is not
+ * decided: each undecided entry point (last first) until one with no rule or
+ * a true rule, else step 1 too (startStepOf's walk, keeping every branch).
+ */
+export function startStepCandidates5x(
+  evidence: ClientEvidence,
+  workflow: Rec,
+): Array<{ order: number; n: number; step: Rec }> {
+  const decided = startStepPart5x(evidence, workflow);
+  if (decided) return [decided];
+  const file = stepsFileOf(evidence, workflow);
+  if (file?.status !== "ok") return [];
+  const steps = records(file.json);
+  const orders: number[] = [];
+  let ended = false;
+  for (const entry of steps
+    .filter((s) => s.stepType === "ATTACHED" && s.enableEntryPoint === true)
+    .reverse()) {
+    const ruleId = text(entry.entryPointRuleId);
+    const result = ruleId ? evidence.ruleEval?.results[ruleId] : true;
+    if (result === false) continue;
+    const order = orderOf(entry);
+    if (order !== undefined) orders.push(order);
+    if (result === true) {
+      ended = true;
+      break;
+    }
+  }
+  if (!ended) orders.push(1);
+  return [...new Set(orders)].flatMap((order) => {
+    const index = steps.findIndex((s) => orderOf(s) === order);
+    const step = steps[index];
+    return step ? [{ order, n: index + 1, step }] : [];
+  });
+}
+
 const gate = (
   id: GateResult["id"],
   status: GateResult["status"],

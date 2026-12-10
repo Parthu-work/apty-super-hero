@@ -488,6 +488,7 @@ export type GateReason =
   | "stepFileMissing"
   | "stepNotFound"
   | "noElement"
+  | "floatingStep"
   | "activeFieldEmpty"
   | "codeSelector"
   | "noPageToProbe"

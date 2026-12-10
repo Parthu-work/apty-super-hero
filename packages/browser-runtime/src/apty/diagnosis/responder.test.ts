@@ -2299,6 +2299,7 @@ describe("the case's files as the browser reads them (D-3 findings)", () => {
       pageUrlOf: async () => PAGE,
       intakeOf: async () => ({ ...ready, symptoms: ["S-LAUNCH"] }),
       elementProbeOf: () => probe,
+      sleep: async () => {},
     });
     const answer = await respond(
       "the 'Take a tour' workflow doesn't open when I click it",
@@ -2306,7 +2307,7 @@ describe("the case's files as the browser reads them (D-3 findings)", () => {
     );
     if (!isLocalAnswer(answer)) throw new Error("expected a local answer");
     const result = ((await answer.final) ?? answer).result as DiagnosisResult;
-    expect(probe).toHaveBeenCalled();
+    expect(probe).toHaveBeenCalledTimes(4);
     expect(
       result.verdict.causes.some((c) => c.summary.startsWith("The start step")),
     ).toBe(true);

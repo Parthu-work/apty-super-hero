@@ -426,6 +426,8 @@ export interface PageSources {
   ruleResults?: (evidence: ClientEvidence) => Promise<ClientEvidence>;
   /** SE flow WP8: the affected user's own file, for the User history rows. */
   userFile?: () => Promise<LoadedFile | undefined>;
+  /** How the start-step check waits between looks; by default a real timer. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 /** A route the chat or `run_diagnosis` can run: the router's, or the Ask Dapty check. */
@@ -619,6 +621,7 @@ export async function runPack(
     files,
     ruleResults,
     userFile,
+    sleep,
   }: PageSources,
   trace?: DaptyTrace,
 ): Promise<DiagnosisResult> {
@@ -717,10 +720,14 @@ export async function runPack(
           evidence,
           route.query,
           probeElement,
+          { retryDelaysMs: START_STEP_RETRY_MS, ...(sleep ? { sleep } : {}) },
         )
       : withRules;
   return fromCdn(launched, evidence);
 }
+
+/** Looks again over 5 s, the wait a player before 5.2.4 gives a step's element before calling it broken. */
+const START_STEP_RETRY_MS = [1000, 2000, 2000];
 
 function paramsOf(route: CheckRoute) {
   if (route.packId === "dapty-conversation") return { kind: "dapty" };
@@ -848,6 +855,7 @@ export interface ResponderSources {
     evidence: ClientEvidence,
     pageUrl: string | undefined,
   ) => Promise<ClientEvidence>;
+  sleep?: (ms: number) => Promise<void>;
 }
 
 const askDaptyOnce = createAskDaptyAsker();
@@ -2136,6 +2144,7 @@ async function runRoute(
       pageConsole: () => sources.pageConsoleOf(runContext),
       probeElement: sources.elementProbeOf(runContext),
       domHealth: () => sources.domHealthOf(runContext),
+      ...(sources.sleep ? { sleep: sources.sleep } : {}),
       ...(daptyOf
         ? {
             dapty: (t?: DaptyTrace) =>

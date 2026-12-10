@@ -2002,6 +2002,7 @@
       "stepFileMissing": "The steps of “{{name}}” are in its own file, which the Apty Client has not loaded",
       "stepNotFound": "“{{name}}” has {{count}} steps in its file, so there is no step {{step}}",
       "noElement": "{{where}} has no element in the file; probably a publish defect (not verified)",
+      "floatingStep": "{{where}} is a floating step: it shows on its own with no element, so there is nothing to find",
       "activeFieldEmpty": "{{where}} is identified by {{type}}, but its {{field}} is empty",
       "codeSelector": "{{where}} is identified by {{type}}, which is code the check does not run",
       "jquerySyntax": "{{where}} uses jQuery syntax: the browser rejects it and the player retries it with jQuery, which the check does not run",

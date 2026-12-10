@@ -115,6 +115,8 @@ interface Part {
   part: "own" | "disabled" | "step";
   n: number;
   element: unknown;
+  /** A 5.x step's type: a FLOATING step shows on its own and has no element by design. */
+  stepType?: string;
   /** The element's screen token as published, for the screen gate only (owner Q2). */
   screenToken?: unknown;
 }
@@ -191,6 +193,7 @@ function partsOf(kind: ElementKind, item: Rec, stepFile?: unknown): Part[] {
       part: "step",
       n: i + 1,
       element: step.element,
+      ...(typeof step.stepType === "string" ? { stepType: step.stepType } : {}),
     }));
   }
   const own: Part = { part: "own", n: 1, element: item.element };
@@ -676,6 +679,24 @@ async function selectorFinding(
   const label = where(part);
   const base = { part: part.part, n: part.n };
   const element = part.element as Rec | null | undefined;
+  if (part.stepType && part.stepType !== "ATTACHED") {
+    // apty-dap workflow-step.schema.ts:151-165: a FLOATING step has no element.
+    return {
+      gates: [
+        gate(
+          "element",
+          "info",
+          "SEL-01",
+          "floatingStep",
+          `${label} is a floating step: it shows on its own with no element, so there is nothing to find.`,
+          base,
+          [`${label}: stepType = ${part.stepType}`],
+        ),
+      ],
+      causes: [],
+      nexts: [],
+    };
+  }
   if (!element || typeof element !== "object") {
     return {
       gates: [
