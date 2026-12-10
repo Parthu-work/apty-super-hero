@@ -164,6 +164,18 @@ describe("the Scripts group", () => {
     expect(csp("extension", open)).toEqual([]);
     expect(csp("injected", open)).toEqual([]);
     expect(csp("extension")).toEqual(["unknown", "unknown"]);
+    const unread = scripts4x.run({
+      evidence: files,
+      symptoms: ["S-LIST"],
+      page: { mode: "extension" },
+      now: 0,
+    } as never).causes;
+    // Each candidate says which script it is about, so the list never repeats one line.
+    const summaries = unread
+      .filter((c) => c.ruleId === "SCR-12")
+      .map((c) => c.summary);
+    expect(new Set(summaries).size).toBe(2);
+    expect(summaries[0]).toContain("segment-js.js");
   });
 
   it("SCR-10: fails for a key a rule or the user ID reads that the page's augmentation lacks, passes when present", () => {

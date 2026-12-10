@@ -454,6 +454,28 @@ describe("the case registry", () => {
     expect(other).not.toHaveBeenCalled();
   });
 
+  it("gives no Load row for a file this version's player never requests", async () => {
+    const fetchFile = vi.fn(async () => ({
+      ok: false as const,
+      failure: "unknown_file" as const,
+      detail: "segment.json is not a file the Apty 4.x player requests.",
+    }));
+    setReplaySourceFactoryForTests((deps) => ({
+      ...createReplaySource(deps),
+      fetchFile,
+    }));
+    const events: unknown[] = [];
+    const stop = watchCaseFetches("case-4x", (event) => events.push(event));
+    await caseReplay("case-4x").source.fetchFile(
+      { ...context, version: "4.x" },
+      "segment.json",
+    );
+    stop();
+
+    expect(fetchFile).toHaveBeenCalledOnce();
+    expect(events).toEqual([]);
+  });
+
   it("pins a context per case and forgets it with the case's cache", () => {
     const clear = vi.fn();
     setReplaySourceFactoryForTests((deps) => ({

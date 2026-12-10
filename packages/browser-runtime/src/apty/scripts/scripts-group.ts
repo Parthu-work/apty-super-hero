@@ -654,8 +654,8 @@ function cspFindings(
           }
         : {
             candidate: true,
-            reason:
-              "Neither the page's CSP header nor a <meta> policy was read.",
+            // The cause list shows the reason alone: it names the script, or two read the same.
+            reason: `${owner} needs ${needs}; neither the page's CSP header nor a <meta> policy was read, so whether it is allowed is not known.`,
           }),
       subject: `csp:${subject}`,
       cardPageId: CARD_PAGE_ID,

@@ -16,7 +16,7 @@ import { loadBodyDenyList } from "../extension-network-inspector.js";
 import { clientReleaseByManagement } from "../probes/player-release.js";
 import { type AptyPage, tabAptyPage } from "../probes/tab-page.js";
 import type { AptyObservedResource, AptyResourceBody } from "../types.js";
-import { publishTimesFirst } from "./catalogue.js";
+import { publishTimesFirst, specFor } from "./catalogue.js";
 import {
   createReplaySource,
   type ReplayDeps,
@@ -90,6 +90,11 @@ function observed(
   return {
     ...source,
     fetchFile: async (context, file, ...rest) => {
+      // A check that asks this version for another version's file gets no row:
+      // the player never requests it, so there is nothing to decide.
+      if (!specFor(context.version, file)) {
+        return source.fetchFile(context, file, ...rest);
+      }
       tell({ phase: "start", file });
       const result = await source.fetchFile(context, file, ...rest);
       tell({ phase: "done", file, result });
