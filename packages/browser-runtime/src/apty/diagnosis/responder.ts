@@ -988,54 +988,9 @@ async function modelRoute(
     ...tabVersionOf(pageUrl),
     ...(isBareHowTo(input) ? { howTo: true as const } : {}),
   };
-  const kb = decision.howTo
-    ? howToFromKb(input, decision, sources, runContext)
-    : undefined;
-  if (kb) return kb;
   return looksLikeProductQuestion(input)
     ? { decision, modelInstruction: KB_NO_CARD_INSTRUCTION }
     : { decision };
-}
-
-/**
- * A bare how-to is put to the built-in KB (Ask Dapty) for the tab's version,
- * so the SE gets the KB's steps rather than a refusal or the model's guess.
- * With no known version or no KB, the model turn answers as before.
- */
-function howToFromKb(
-  input: string,
-  decision: TurnDecision,
-  sources: ResponderSources,
-  runContext: unknown,
-) {
-  const askDaptyOf = sources.askDaptyOf;
-  const version = decision.version;
-  if (!askDaptyOf || version === "unknown") return undefined;
-  const conversation = conversationOf(runContext) ?? "";
-  const channel = createRowChannel();
-  const final = runCaseAskDapty({
-    question: input,
-    version,
-    ask: (v, question) => askDaptyOf(v, question, caseSignal(conversation)),
-    push: (row) => channel.push(row),
-  })
-    .then((summary) => {
-      // Retry re-asks the last case's question, which a how-to does not open.
-      const shown = summary && { ...summary, retry: undefined };
-      return {
-        result: { askDapty: shown },
-        // Guidance is for the SE only, never the model's transcript (WP11 item 6).
-        transcript: summary?.label ?? "",
-      };
-    })
-    .finally(() => channel.close());
-  return {
-    toolName: ASK_DAPTY_RETRY_TOOL,
-    params: { question: input.slice(0, 300) },
-    decision: { ...decision, route: "check" } satisfies TurnDecision,
-    progress: channel.rows,
-    final,
-  };
 }
 
 function intakeVersionOf(intake: Intake): AptyVersion | undefined {

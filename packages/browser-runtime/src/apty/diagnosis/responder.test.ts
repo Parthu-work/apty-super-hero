@@ -657,10 +657,7 @@ describe("the model route, with no KB pack (owner U-3)", () => {
   it("names the version's source: a check's files, then the user's choice, and marks a how-to", async () => {
     forgetKbVersions();
     const pageUrlOf = async () => "https://crm.example.com/leads/42";
-    const respond = createDiagnosisResponder({
-      pageUrlOf,
-      askDaptyOf: async () => ({ kind: "not_set_up", reason: "no_policy" }),
-    });
+    const respond = createDiagnosisResponder({ pageUrlOf });
     rememberKbVersion("crm.example.com", "4.x", "user");
     expect(await respond("how do I set X", {})).toMatchObject({
       decision: { version: "4.x", versionSource: "user", howTo: true },
@@ -672,8 +669,8 @@ describe("the model route, with no KB pack (owner U-3)", () => {
   });
 });
 
-describe("a bare how-to question", () => {
-  it("is put to the KB for the tab's version, not refused or answered by the model", async () => {
+describe("a bare how-to with the KB available", () => {
+  it("is still the model's to answer, so it makes no content request (se-flow e2e)", async () => {
     forgetKbVersions();
     const askDaptyOf = vi.fn(
       async (): Promise<AskDaptyOutcome> => ({
@@ -686,32 +683,16 @@ describe("a bare how-to question", () => {
       pageUrlOf: async () => "https://crm.example.com/leads/42",
       askDaptyOf,
     });
-    // With no known version the KB cannot be asked: the model turn answers as before.
-    expect(await respond("how to create an announcement?", {})).toMatchObject({
-      decision: { route: "model", howTo: true },
+    rememberKbVersion("crm.example.com", "5.x", "user");
+    expect(
+      await respond("How do I publish a workflow?", {
+        runContext: { conversationId: "how-to", tabId: 3 },
+      }),
+    ).toMatchObject({
+      decision: { route: "model", version: "5.x", howTo: true },
       modelInstruction: KB_NO_CARD_INSTRUCTION,
     });
     expect(askDaptyOf).not.toHaveBeenCalled();
-    rememberKbVersion("crm.example.com", "5.x", "user");
-    const answer = await respond("how to create an announcement?", {
-      runContext: { conversationId: "how-to", tabId: 3 },
-    });
-    if (!isLocalAnswer(answer) || !answer.final) {
-      throw new Error("expected the KB's answer");
-    }
-    expect(answer.decision).toMatchObject({ version: "5.x", howTo: true });
-    expect(askDaptyOf).toHaveBeenCalledWith(
-      "5.x",
-      "Apty 5.x: how to create an announcement?",
-      expect.any(AbortSignal),
-    );
-    const settled = await answer.final;
-    expect(settled.result).toMatchObject({
-      askDapty: { kind: "kb_answer", guidance: expect.any(Object) },
-    });
-    expect(
-      (settled.result as { askDapty?: { retry?: true } }).askDapty?.retry,
-    ).toBeUndefined();
   });
 });
 

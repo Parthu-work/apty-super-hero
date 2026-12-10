@@ -10,7 +10,7 @@ full commit-level history.
   - A floating workflow step has no element by design, so its missing element is shown as information, not "probably a publish defect".
   - The 5.x start-step check for "not playing from the widget" probes every possible start step when an entry point's rule is undecided, and looks again over 5 s before calling the element missing, as the player waits for it.
   - The case section no longer says "Issues found, please fix all of these" over leftover generic candidates once the card shows the item's own cause: its header is worked out from what remains, other issues are labelled as findings to check, and the item's cause is shown first.
-  - "What are the rules of <name>" is titled as the item's rules with no support-bundle prompt; a bare how-to is put to the built-in KB (Ask Dapty) for the tab's version instead of the model's refusal; a question about what the content holds is offered the published-file tools, and the not-configured Client error points to them.
+  - "What are the rules of <name>" is titled as the item's rules with no support-bundle prompt; a question about what the content holds is offered the published-file tools, and the not-configured Client error points to them.
   - When no published workflow or flow matches the name asked for, the cause lists up to three close names (typos, word order, a word left out).
   - A file the tab's version never requests (5.x segment.json on a 4.x run) adds no "Not decided" Load row, and each "CSP not read" candidate names its script instead of repeating one line.
   - Installed Skills cards keep their actions inside the card and on one line at the bottom, with a left-aligned, clamped description.
