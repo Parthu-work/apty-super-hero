@@ -14,7 +14,6 @@ import {
   withSettingsDefaults,
 } from "@apty/agent-core";
 import {
-  Activity,
   Bot,
   Download,
   ExternalLink,
@@ -42,6 +41,7 @@ import { cn } from "../../lib/utils";
 import { useTheme } from "../../theme/context";
 import { DEFAULT_MODELS } from "../chatbot/constants";
 import { Alert, AlertDescription } from "../ui/alert";
+import { AptyMark } from "../ui/apty-mark";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
@@ -977,12 +977,7 @@ export function SettingsPage({
     <div className={cn("min-h-screen bg-background", className)}>
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-180 items-center gap-2 px-4 pt-4 sm:px-6">
-          <span
-            aria-hidden="true"
-            className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-card text-foreground"
-          >
-            <Activity className="size-4" />
-          </span>
+          <AptyMark className="size-8" />
           <span className="text-sm font-medium text-muted-foreground">
             {t("shell.appName")}
           </span>

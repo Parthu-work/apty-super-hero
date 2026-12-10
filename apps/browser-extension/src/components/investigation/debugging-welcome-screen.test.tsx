@@ -26,6 +26,17 @@ describe("Home", () => {
     ]);
   });
 
+  it("leads with the Apty mark, not a generic icon", () => {
+    const { container } = render(
+      <DebuggingWelcomeScreen onSuggestionClick={vi.fn()} />,
+    );
+    expect(screen.getByTestId("apty-mark")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(container.querySelector(".lucide-activity")).toBeNull();
+  });
+
   it("sends a suggestion's question when it is chosen", () => {
     const onSuggestionClick = vi.fn();
     render(<DebuggingWelcomeScreen onSuggestionClick={onSuggestionClick} />);
