@@ -47,6 +47,7 @@ function wordsCovered(asked: string, name: string): number {
   return words.filter((word) => named.has(word)).length / words.length;
 }
 
+/** @internal */
 export function closestNames(
   query: string,
   names: readonly string[],

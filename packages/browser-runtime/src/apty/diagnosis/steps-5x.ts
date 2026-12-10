@@ -108,7 +108,7 @@ export function startStepOf(
  * place in the steps file (1-based, as the element check numbers steps),
  * once the start is decided (A-5).
  */
-export function startStepPart5x(
+function startStepPart5x(
   evidence: ClientEvidence,
   workflow: Rec,
 ): { order: number; n: number; step: Rec } | undefined {
