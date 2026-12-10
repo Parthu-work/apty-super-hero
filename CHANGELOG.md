@@ -15,6 +15,7 @@ full commit-level history.
   - A file the tab's version never requests (5.x segment.json on a 4.x run) adds no "Not decided" Load row, and each "CSP not read" candidate names its script instead of repeating one line.
   - Installed Skills cards keep their actions inside the card and on one line at the bottom, with a left-aligned, clamped description.
   - The header, home screen and settings header use the orange Apty "a" instead of a generic waveform icon.
+  - The browser toolbar icons are the Apty "a" at 16, 48 and 128 px instead of the purple 512 px AIPex icons. `validate:extension` now fails on a manifest icon that is not its declared size.
 
 ## 0.2.0 — 2026-12-08
 
