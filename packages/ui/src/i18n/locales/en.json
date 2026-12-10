@@ -1796,6 +1796,7 @@
     },
     "provenanceNoCause": "From 5.x code at 4c406d5, not runtime-verified. The rules read these files correctly; no cause found in them.",
     "titleItem": "Why “{{name}}” may not be visible",
+    "titleItemRules": "The rules of “{{name}}”",
     "titleItemAuto": "Why “{{name}}” may not start by itself",
     "titleItemLaunch": "Why “{{name}}” may not open",
     "titleItemPlay": "Why “{{name}}” may not open or start by itself",

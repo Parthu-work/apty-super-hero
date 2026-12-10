@@ -332,10 +332,12 @@ const CONTENT_FILE = /\b(?:flows?|workflows?|segments?|rules?)\.json\b/;
  * version's spelling. It gets the Client file-read tools.
  */
 function isContentLookup(text: string): boolean {
-  return (
-    CONTENT_FILE.test(text) ||
-    (CONTENT_WORD.test(text) && LOOKUP_WORD.test(text))
-  );
+  return CONTENT_FILE.test(text) || asksWhatContentHolds(text);
+}
+
+/** "Is workflow X present", "what rule is present for the widget": the published files answer it too. */
+function asksWhatContentHolds(text: string): boolean {
+  return CONTENT_WORD.test(text) && LOOKUP_WORD.test(text);
 }
 
 /**
@@ -350,6 +352,8 @@ function selectRelevantGroups(userMessage: string): Set<BrowserToolGroupName> {
   const text = userMessage.toLowerCase();
   const matchedGroups = keywordGroups(text);
   if (isContentLookup(text)) matchedGroups.add("extensionNetwork");
+  // Without the Apty Client (an injected widget, or none configured) only the published files can answer.
+  if (asksWhatContentHolds(text)) matchedGroups.add("aptyContent");
   if (
     READS_CONTENT.some((g) => matchedGroups.has(g)) &&
     !matchedGroups.has("extensionNetwork")

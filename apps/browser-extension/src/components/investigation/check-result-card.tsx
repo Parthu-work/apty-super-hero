@@ -1250,31 +1250,35 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
     subject.query || result.packId !== "content-not-visible"
       ? undefined
       : unnamedSymptomTitle(result.caseRun?.symptoms);
-  const title = symptomTitle
-    ? t(symptomTitle, { name: subject.name ?? subject.query ?? "" })
-    : unnamedTitle
-      ? t(unnamedTitle)
-      : result.packId === "dapty-conversation"
-        ? t("checkPack.titleDapty")
-        : result.packId === "page-readiness"
-          ? t("checkPack.titlePage")
-          : result.packId === "element-not-found"
-            ? subject.query
-              ? t("checkPack.titleElement", {
-                  name: subject.name ?? subject.query,
-                })
-              : t("checkPack.titleElementGeneric")
-            : subject.kind === "logs"
-              ? t("checkPack.titleLogs")
-              : subject.kind === "widget"
-                ? t("checkPack.titleWidget")
-                : scan
-                  ? t("checkPack.titleScan", { kind })
-                  : subject.query
-                    ? t("checkPack.titleItem", {
-                        name: subject.name ?? subject.query,
-                      })
-                    : t("checkPack.titleGeneric");
+  const title = result.rulesAsked
+    ? t("checkPack.titleItemRules", {
+        name: subject.name ?? subject.query ?? "",
+      })
+    : symptomTitle
+      ? t(symptomTitle, { name: subject.name ?? subject.query ?? "" })
+      : unnamedTitle
+        ? t(unnamedTitle)
+        : result.packId === "dapty-conversation"
+          ? t("checkPack.titleDapty")
+          : result.packId === "page-readiness"
+            ? t("checkPack.titlePage")
+            : result.packId === "element-not-found"
+              ? subject.query
+                ? t("checkPack.titleElement", {
+                    name: subject.name ?? subject.query,
+                  })
+                : t("checkPack.titleElementGeneric")
+              : subject.kind === "logs"
+                ? t("checkPack.titleLogs")
+                : subject.kind === "widget"
+                  ? t("checkPack.titleWidget")
+                  : scan
+                    ? t("checkPack.titleScan", { kind })
+                    : subject.query
+                      ? t("checkPack.titleItem", {
+                          name: subject.name ?? subject.query,
+                        })
+                      : t("checkPack.titleGeneric");
   const blockedRows = scan?.rows.filter((r) => r.blockers.length > 0) ?? [];
   const summary = headline(t, result, kind);
   // Recording the chat is what to do when it was not observed or not answered.

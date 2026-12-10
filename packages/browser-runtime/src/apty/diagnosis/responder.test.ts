@@ -657,7 +657,10 @@ describe("the model route, with no KB pack (owner U-3)", () => {
   it("names the version's source: a check's files, then the user's choice, and marks a how-to", async () => {
     forgetKbVersions();
     const pageUrlOf = async () => "https://crm.example.com/leads/42";
-    const respond = createDiagnosisResponder({ pageUrlOf });
+    const respond = createDiagnosisResponder({
+      pageUrlOf,
+      askDaptyOf: async () => ({ kind: "not_set_up", reason: "no_policy" }),
+    });
     rememberKbVersion("crm.example.com", "4.x", "user");
     expect(await respond("how do I set X", {})).toMatchObject({
       decision: { version: "4.x", versionSource: "user", howTo: true },
@@ -666,6 +669,49 @@ describe("the model route, with no KB pack (owner U-3)", () => {
     expect(await respond("how do I set X", {})).toMatchObject({
       decision: { version: "5.x", versionSource: "files" },
     });
+  });
+});
+
+describe("a bare how-to question", () => {
+  it("is put to the KB for the tab's version, not refused or answered by the model", async () => {
+    forgetKbVersions();
+    const askDaptyOf = vi.fn(
+      async (): Promise<AskDaptyOutcome> => ({
+        kind: "kb_answer",
+        route: "stream",
+        reply: "Open Announcements and choose New [1].",
+      }),
+    );
+    const respond = createDiagnosisResponder({
+      pageUrlOf: async () => "https://crm.example.com/leads/42",
+      askDaptyOf,
+    });
+    // With no known version the KB cannot be asked: the model turn answers as before.
+    expect(await respond("how to create an announcement?", {})).toMatchObject({
+      decision: { route: "model", howTo: true },
+      modelInstruction: KB_NO_CARD_INSTRUCTION,
+    });
+    expect(askDaptyOf).not.toHaveBeenCalled();
+    rememberKbVersion("crm.example.com", "5.x", "user");
+    const answer = await respond("how to create an announcement?", {
+      runContext: { conversationId: "how-to", tabId: 3 },
+    });
+    if (!isLocalAnswer(answer) || !answer.final) {
+      throw new Error("expected the KB's answer");
+    }
+    expect(answer.decision).toMatchObject({ version: "5.x", howTo: true });
+    expect(askDaptyOf).toHaveBeenCalledWith(
+      "5.x",
+      "Apty 5.x: how to create an announcement?",
+      expect.any(AbortSignal),
+    );
+    const settled = await answer.final;
+    expect(settled.result).toMatchObject({
+      askDapty: { kind: "kb_answer", guidance: expect.any(Object) },
+    });
+    expect(
+      (settled.result as { askDapty?: { retry?: true } }).askDapty?.retry,
+    ).toBeUndefined();
   });
 });
 
@@ -1400,6 +1446,24 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
           },
         ],
       });
+    });
+
+    it("answers a question that only asks for the rules as rules, not as a failure to send to support", async () => {
+      const filesOf = withRules("5.x", "workflow");
+      const asked = await createDiagnosisResponder({ filesOf })(
+        `what are the rules present for ${N} workflow?`,
+        { runContext: { conversationId: "rules-only" } },
+      );
+      const answer = asked?.result as DiagnosisResult;
+      expect(answer.itemRules?.length).toBe(2);
+      expect(answer.rulesAsked).toBe(true);
+      expect(answer.verdict.nextCheck).not.toBe("sendSupport");
+
+      const failing = await createDiagnosisResponder({ filesOf })(
+        `${N} workflow is not visible, what are its rules?`,
+        { runContext: { conversationId: "rules-symptom" } },
+      );
+      expect((failing?.result as DiagnosisResult).rulesAsked).toBeUndefined();
     });
 
     it.each([

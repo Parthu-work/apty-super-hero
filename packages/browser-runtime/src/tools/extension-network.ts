@@ -52,7 +52,8 @@ import { fetchAptyFileFor } from "./apty-content.js";
 import type { ToolRunContext } from "./tab-utils";
 
 const NOT_CONFIGURED_ERROR =
-  "No Apty Client extension is configured. Configure its extension ID in the Apty Client connection settings (Options) — the model cannot supply one directly.";
+  "No Apty Client extension is configured. Configure its extension ID in the Apty Client connection settings (Options) — the model cannot supply one directly. " +
+  "Meanwhile read the published files: resolve_apty_context, then list_apty_files and fetch_apty_file. They show what is published now, not what the Client loaded.";
 
 /** The content file a resource query names: its last path segment, `.json` when it has no extension. */
 function fileNameOf(resourceQuery: string): string {

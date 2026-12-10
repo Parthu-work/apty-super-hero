@@ -382,6 +382,21 @@ describe("CheckResultCard", () => {
       expect(screen.getByRole("region", { name })).toBeInTheDocument();
     });
 
+    it("titles a question that only asks for the rules as the item's rules, not as a failure", () => {
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...fourX,
+            rulesAsked: true,
+            itemRules: [],
+          })}
+        />,
+      );
+      expect(
+        screen.getByRole("region", { name: "The rules of “Close a deal”" }),
+      ).toBeInTheDocument();
+    });
+
     it("keeps the element check's own title for a validation case", () => {
       render(
         <CheckResultCard
