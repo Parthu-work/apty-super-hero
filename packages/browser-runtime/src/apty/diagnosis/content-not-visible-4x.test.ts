@@ -83,6 +83,14 @@ describe("content-not-visible for a 4.x tenant (K14, checked against apty-assist
     );
   });
 
+  it("C4X-02: names the closest published flow when a word is left out", () => {
+    const result = check("Book meeting");
+    expect(causes(result)).toEqual(["C4X-02"]);
+    expect(result.verdict.causes[0]?.evidence).toContain(
+      "flow.json: closest names: “Book a meeting”",
+    );
+  });
+
   it("F4: names the locales a flow is listed under, as the widget lists it by the user's locale", () => {
     const result = check("Book a meeting");
     expect(
