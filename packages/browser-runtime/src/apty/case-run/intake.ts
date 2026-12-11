@@ -25,7 +25,7 @@ import {
   versionOfContentHost,
 } from "@apty/agent-core";
 import { isPathSafe } from "../apty-cdn-source.js";
-import type { AptyPageProbe } from "../probes/tab-page.js";
+import type { AptyPageConfig, AptyPageProbe } from "../probes/tab-page.js";
 
 const UUID =
   "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
@@ -218,8 +218,7 @@ export function intakeFor(input: IntakeInput): Intake {
       [message[field], "message"],
       [pinned?.[field], "pinned"],
     );
-  const tenant =
-    pick("tenantId") ?? firstOf([config?.tenantId, "page" as IntakeFrom]);
+  const namedTenant = pick("tenantId");
   const application = pick("applicationId");
   const environment = pick("environmentId");
   const namedHost = firstOf<string>(
@@ -228,15 +227,17 @@ export function intakeFor(input: IntakeInput): Intake {
   );
 
   const players = config?.players ?? (config ? [config] : []);
+  const versionOf = (p: AptyPageConfig) => p.version ?? "5.x";
   const byIds = versionFromIds({
-    ...(tenant && tenant.from !== "page" ? { tenantId: tenant.value } : {}),
+    ...(namedTenant ? { tenantId: namedTenant.value } : {}),
     ...(application ? { applicationId: application.value } : {}),
     ...(environment ? { environmentId: environment.value } : {}),
   });
   const byHost = namedHost ? versionOfContentHost(namedHost.value) : undefined;
+  const pageVersions = new Set(players.map(versionOf));
   const pageVersion =
-    players.length === 1
-      ? (players[0]?.version ?? "5.x")
+    pageVersions.size === 1
+      ? [...pageVersions][0]
       : input.page?.ok === false &&
           input.page.reason === "client-config-unreadable"
         ? input.page.version
@@ -245,11 +246,23 @@ export function intakeFor(input: IntakeInput): Intake {
   const version = firstOf<AptyVersion>(
     [given.version, "given"],
     [message.version, "message"],
-    [byIds, tenant?.from ?? "message"],
+    [byIds, namedTenant?.from ?? (config ? "page" : "message")],
     [byHost, namedHost?.from ?? "message"],
     [pinned?.version, "pinned"],
     [pageVersion, "page"],
   );
+  // Several Clients of the case's version: the page's address picks the
+  // tenant when the checks run, as only that Client's player runs there.
+  const ofVersion = version
+    ? players.filter((p) => versionOf(p) === version.value)
+    : players;
+  const tenantByAddress =
+    !namedTenant && version !== undefined && ofVersion.length > 1;
+  const tenant =
+    namedTenant ??
+    (tenantByAddress
+      ? undefined
+      : firstOf([(ofVersion[0] ?? config)?.tenantId, "page" as IntakeFrom]));
 
   const fields: IntakeFieldState[] = [];
   const missing: IntakeField[] = [];
@@ -288,7 +301,7 @@ export function intakeFor(input: IntakeInput): Intake {
     // app-urls.json. Without a page the SE names the environment; a 5.x
     // environment ID is unique, but 4.x environments are numbered within
     // each application, so a 4.x case needs the application too.
-    if (field !== "tenantId" && config?.pageUrl) {
+    if ((field !== "tenantId" || tenantByAddress) && config?.pageUrl) {
       fields.push({ field, from: "page" });
       continue;
     }
@@ -301,7 +314,7 @@ export function intakeFor(input: IntakeInput): Intake {
   // The content host: the page's player's when it has one of this version,
   // else named, pinned, or the policy's only one; else the SE names it.
   const pagePlayer = version
-    ? players.find((p) => (p.version ?? "5.x") === version.value)
+    ? players.find((p) => versionOf(p) === version.value)
     : players[0];
   const namedIds = [tenant, application, environment].some(
     (found) => found && found.from !== "page",
@@ -360,7 +373,7 @@ export function intakeFor(input: IntakeInput): Intake {
     tenant &&
     tenant.from !== "page" &&
     config &&
-    config.tenantId !== tenant.value &&
+    !players.some((p) => p.tenantId === tenant.value) &&
     !input.tenantConfirmed &&
     !confirmed
       ? { tenantId: tenant.value, pageTenantId: config.tenantId }

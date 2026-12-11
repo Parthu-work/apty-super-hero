@@ -1632,6 +1632,142 @@ describe("the WP2 review fixes", () => {
     ).toMatchObject({ version: "5.x", tenantId: TENANT });
   });
 
+  describe("several Apty Clients of one version on the page", () => {
+    const HOST_A = "https://content-a.apty.ai";
+    const HOST_B = "https://content-b.apty.ai";
+    const TA = "0f000000-0000-7000-8000-00000000000a";
+    const TB = "0f000000-0000-7000-8000-00000000000b";
+    const appUrls = (n: string, url: string) => [
+      {
+        id: `0a000000-0000-7000-8000-00000000000${n}`,
+        environments: [
+          {
+            id: `0e000000-0000-7000-8000-00000000000${n}`,
+            order: 1,
+            urls: [url],
+          },
+        ],
+      },
+    ];
+    const client = (
+      tenantId: string,
+      contentURL: string,
+      id: string,
+    ): AptyPageConfig => ({
+      version: "5.x",
+      mode: "extension",
+      contentURL,
+      tenantId,
+      pageUrl: PAGE,
+      clientExtensionId: id.repeat(32),
+    });
+    const a = client(TA, HOST_A, "a");
+    const b = client(TB, HOST_B, "b");
+    const page = (...players: AptyPageConfig[]): AptyPage => ({
+      probe: async () => ({
+        ok: true,
+        config: { ...(players[0] as AptyPageConfig), players },
+      }),
+      userValue: async () => undefined,
+    });
+    const files = (aCovers: string, bCovers: string) => ({
+      [`${HOST_A}/tenant-${TA}/app-urls.json`]: appUrls("a", aCovers),
+      [`${HOST_B}/tenant-${TB}/app-urls.json`]: appUrls("b", bCovers),
+    });
+    const OTHER_APP = "https://other-app.example.com/*";
+    const THIS_APP = "https://uat.crm.example.com/*";
+
+    it("checks the Client whose application is this page, whichever was found first", async () => {
+      for (const input of [{}, { version: "5.x" as const }]) {
+        expect(
+          await resolved(
+            source(files(OTHER_APP, THIS_APP), { page: page(a, b) }).replay,
+            input,
+          ),
+        ).toMatchObject({
+          tenantId: TB,
+          contentURL: HOST_B,
+          environmentId: "0e000000-0000-7000-8000-00000000000b",
+        });
+      }
+    });
+
+    it("reads a typed tenant from that tenant's own Client's host", async () => {
+      expect(
+        await resolved(
+          source(files(OTHER_APP, THIS_APP), { page: page(a, b) }).replay,
+          { tenantId: TB },
+        ),
+      ).toMatchObject({ tenantId: TB, contentURL: HOST_B });
+    });
+
+    it("reads a typed tenant no Client on the page runs from the host the Clients share, without asking which tenant", async () => {
+      const TC = "0f000000-0000-7000-8000-00000000000c";
+      const shared = source(
+        { [`${HOST_A}/tenant-${TC}/app-urls.json`]: appUrls("c", THIS_APP) },
+        { page: page(a, client(TB, HOST_A, "b")) },
+      );
+      expect(await resolved(shared.replay, { tenantId: TC })).toMatchObject({
+        tenantId: TC,
+        contentURL: HOST_A,
+      });
+    });
+
+    it("asks which tenant when several Clients' applications match, and names them", async () => {
+      const result = await source(files(THIS_APP, THIS_APP), {
+        page: page(a, b),
+      }).replay.resolveContext();
+      expect(result).toMatchObject({ ok: false, failure: "ids_missing" });
+      const detail = result.ok ? "" : result.detail;
+      expect(detail).toContain(TA);
+      expect(detail).toContain(TB);
+      expect(detail).not.toContain("4.x or 5.x");
+    });
+
+    it("says no Client's application matches, naming the tenants checked", async () => {
+      const result = await source(files(OTHER_APP, OTHER_APP), {
+        page: page(a, b),
+      }).replay.resolveContext();
+      expect(result).toMatchObject({
+        ok: false,
+        failure: "no_environment_match",
+      });
+      const detail = result.ok ? "" : result.detail;
+      expect(detail).toContain(TA);
+      expect(detail).toContain(TB);
+    });
+
+    it("picks the 4.x Client whose app-urls match the page", async () => {
+      const fourClient = (
+        tenantId: string,
+        id: string,
+        url: string,
+      ): AptyPageConfig => ({
+        ...four({ tenantId, clientExtensionId: id.repeat(32) }),
+        appUrls: [{ id: 7, environments: { 1: { url } } }],
+      });
+      const first = fourClient(
+        "aaAA1111",
+        "c",
+        "https://other-app.example.com/*",
+      );
+      const second = fourClient("yA87eWGa", "d", "https://crm.example.com/*");
+      expect(
+        await resolved(
+          source(
+            {},
+            { page: page(first, second), policyOrigins: async () => [CDN4] },
+          ).replay,
+        ),
+      ).toMatchObject({
+        version: "4.x",
+        tenantId: "yA87eWGa",
+        applicationId: "7",
+        environmentId: "1",
+      });
+    });
+  });
+
   it("matches a 4.x self-hosted app, switches to its hosted host, and picks the environment there", async () => {
     const HOSTED = "https://apty.customer.example";
     const apps = [

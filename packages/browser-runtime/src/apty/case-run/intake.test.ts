@@ -375,6 +375,43 @@ describe("intakeFor", () => {
     );
   });
 
+  it("with several Clients of one version, takes the version from the page and leaves the tenant to the page's address", () => {
+    const two = onPage({
+      players: [pageConfig(), pageConfig({ tenantId: OTHER_T })],
+    });
+    const intake = intakeFor(input({ page: two }));
+    expect(field(intake, "version")).toMatchObject({
+      value: "5.x",
+      from: "page",
+    });
+    expect(field(intake, "tenantId")).toEqual({
+      field: "tenantId",
+      from: "page",
+    });
+    expect(intake.missing).toEqual([]);
+    expect(intake.ready).toBe(true);
+  });
+
+  it("does not ask to confirm a tenant that another Client on the page runs", () => {
+    const two = onPage({
+      players: [pageConfig(), pageConfig({ tenantId: OTHER_T })],
+    });
+    const message = `workflow Onboarding is missing, tenant ${OTHER_T}`;
+    const intake = intakeFor(input({ page: two, message }));
+    expect(intake.confirmTenant).toBeUndefined();
+    expect(field(intake, "tenantId")).toMatchObject({
+      value: OTHER_T,
+      from: "message",
+    });
+    expect(intake.ready).toBe(true);
+    // A tenant no Client on the page runs is still confirmed first.
+    const elsewhere = intakeFor(input({ page: onPage(), message }));
+    expect(elsewhere.confirmTenant).toEqual({
+      tenantId: OTHER_T,
+      pageTenantId: T,
+    });
+  });
+
   it("says why an ID is wrong for its version", () => {
     const intake = intakeFor(
       input({ given: { version: "5.x", applicationId: "12" } }),
