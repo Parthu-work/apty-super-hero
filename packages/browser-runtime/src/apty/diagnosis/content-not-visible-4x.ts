@@ -10,6 +10,7 @@
  * Only workflows (flows) are ported; another kind keeps the version gate.
  */
 import { CARD_4X, card4x } from "./cards-4x.js";
+import { closestNamesLine } from "./closest-names.js";
 import {
   FILE_PROBLEMS,
   fileOf,
@@ -358,7 +359,14 @@ export function diagnoseContentNotVisible4x(
         `No flow named "${draft.query}" is in flow.json: it is not published in this environment.`,
         "In 4.x Studio, publish the flow to this environment (check its name), then reload.",
         { file: "flow.json", name: draft.query },
-        [`flow.json: ${flows.length} flow(s), none named "${draft.query}"`],
+        [
+          `flow.json: ${flows.length} flow(s), none named "${draft.query}"`,
+          ...closestNamesLine(
+            "flow.json",
+            draft.query,
+            flows.flatMap((flow) => flowNames(flow)),
+          ),
+        ],
       ),
     );
   }

@@ -19,10 +19,19 @@ function addedTo(
   const seen = new Set(shown.flatMap((cause) => cause.evidence));
   const fresh = (cause: CaseCause) =>
     !cause.evidence.some((line) => seen.has(line));
+  const issues = caseRun.issues.filter(fresh);
+  const candidates = caseRun.candidates.filter(fresh);
   return {
     ...caseRun,
-    issues: caseRun.issues.filter(fresh),
-    candidates: caseRun.candidates.filter(fresh),
+    // With the card's issues left out, what remains is no longer "fix all of these".
+    status:
+      caseRun.status === "issues" &&
+      issues.length === 0 &&
+      candidates.length > 0
+        ? "candidates"
+        : caseRun.status,
+    issues,
+    candidates,
   };
 }
 
@@ -65,6 +74,7 @@ export function CaseRunSection({
     <>
       <CaseResult
         result={caseRun}
+        besides={shownCauses.length > 0}
         busy={busy}
         {...(onMark ? { onMark } : {})}
         {...(chat && question

@@ -265,6 +265,17 @@ describe("content-not-visible: a workflow that is in the files", () => {
 });
 
 describe("content-not-visible: a workflow that is not in the files", () => {
+  it("names the closest published names when the name asked for is misspelled", () => {
+    const result = check("Request a qoute");
+
+    expect(result.verdict.causes[0]?.ruleId).toBe("CNV-02");
+    expect(result.verdict.causes[0]?.evidence).toContainEqual(
+      expect.stringMatching(
+        /^workflow\.json: closest names: “Request a quote”/,
+      ),
+    );
+  });
+
   it("says it is not published here, and that a segment still points at it", () => {
     const archived = "0c000000-0000-7000-8000-000000000009";
 

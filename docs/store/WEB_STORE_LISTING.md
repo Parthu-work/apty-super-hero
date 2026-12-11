@@ -49,12 +49,16 @@ Apty Agent sends no telemetry and has no server of its own.
 - **Screenshots** (1280×800, synthetic demo data only):
   [`screenshots/`](screenshots/). Regenerate after a UI change with
   `npm run build && node tooling/e2e/screenshot-harness.mjs --store`.
-- **Icons and promo tile: waiting for the owner's artwork** (owner
-  decision D6). `apps/browser-extension/assets/icon*.png` are still the
-  upstream fork's icons, each 512×512. With an SVG or a 512×512 PNG, run
-  `node tooling/scripts/rasterize-icons.mjs <artwork>` to write the 16,
-  48 and 128 px icons, the store's 128 px icon (96 px artwork, 16 px margin)
-  and the 440×280 promo tile into `docs/store/assets/`.
+- **Icons and promo tile:** the Apty "a". The store icon is
+  [`assets/store-icon-128.png`](assets/store-icon-128.png) (96 px artwork,
+  16 px clear margin) and the promo tile is
+  [`assets/promo-440x280.png`](assets/promo-440x280.png). The toolbar icons
+  are `apps/browser-extension/assets/icon16.png`, `icon48.png` and
+  `icon128.png`. All were rendered by
+  `node tooling/scripts/rasterize-icons.mjs <artwork>` from the 148×148
+  brand PNG, masked to a circle with transparent corners. The promo tile
+  draws the mark at 160 px, a slight upscale. Re-run the script with an SVG
+  or a 512×512 PNG for a sharper tile.
 
 ## Permission justifications
 

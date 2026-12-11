@@ -3,11 +3,12 @@
  * diagnostic entry point into a live Apty Widget/Client/Studio/Service
  * Worker issue, not an open-ended "how can I help you today" greeting.
  */
+import { AptyMark } from "@apty/ui/components/ui/apty-mark";
 import { Button } from "@apty/ui/components/ui/button";
 import { useTranslation } from "@apty/ui/i18n/context";
 import { cn } from "@apty/ui/lib/utils";
 import type { WelcomeScreenProps } from "@apty/ui/types";
-import { ActivityIcon, SlidersHorizontalIcon } from "lucide-react";
+import { type LucideIcon, SlidersHorizontalIcon } from "lucide-react";
 import { useState } from "react";
 import { INVESTIGATION_PROMPTS } from "../shell/investigation-prompts";
 import { openDomConfigPage } from "./dom-config/dom-config-store";
@@ -20,7 +21,7 @@ function SuggestionRow({
   question,
   onClick,
 }: {
-  icon: typeof ActivityIcon;
+  icon: LucideIcon;
   category: string;
   question: string;
   onClick: () => void;
@@ -71,12 +72,7 @@ export function DebuggingWelcomeScreen({
       {...props}
     >
       <div>
-        <span
-          aria-hidden="true"
-          className="mb-4 flex size-12 items-center justify-center rounded-lg border border-border bg-card text-foreground"
-        >
-          <ActivityIcon className="size-5" />
-        </span>
+        <AptyMark className="mb-4 size-12" />
         <h2 className="text-display font-semibold text-foreground">
           {t("shell.home.heading")}
         </h2>

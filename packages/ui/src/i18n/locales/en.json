@@ -1796,6 +1796,7 @@
     },
     "provenanceNoCause": "From 5.x code at 4c406d5, not runtime-verified. The rules read these files correctly; no cause found in them.",
     "titleItem": "Why “{{name}}” may not be visible",
+    "titleItemRules": "The rules of “{{name}}”",
     "titleItemAuto": "Why “{{name}}” may not start by itself",
     "titleItemLaunch": "Why “{{name}}” may not open",
     "titleItemPlay": "Why “{{name}}” may not open or start by itself",
@@ -2002,6 +2003,7 @@
       "stepFileMissing": "The steps of “{{name}}” are in its own file, which the Apty Client has not loaded",
       "stepNotFound": "“{{name}}” has {{count}} steps in its file, so there is no step {{step}}",
       "noElement": "{{where}} has no element in the file; probably a publish defect (not verified)",
+      "floatingStep": "{{where}} is a floating step: it shows on its own with no element, so there is nothing to find",
       "activeFieldEmpty": "{{where}} is identified by {{type}}, but its {{field}} is empty",
       "codeSelector": "{{where}} is identified by {{type}}, which is code the check does not run",
       "jquerySyntax": "{{where}} uses jQuery syntax: the browser rejects it and the player retries it with jQuery, which the check does not run",
@@ -3179,6 +3181,8 @@
   "caseResult": {
     "header": {
       "issues": "Issues found, please fix all of these",
+      "otherIssues": "Also found in the files: check whether each affects this item",
+      "nothingElse": "Nothing else found in the files",
       "candidates": "Possible causes to check",
       "clear": "No issue found in Apty's data",
       "noData": "Could not read Apty's data"

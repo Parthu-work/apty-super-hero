@@ -103,6 +103,9 @@ describe("extension-network tools — the model can never supply an extension ID
 
     expect(result.connected).toBe(false);
     expect(result.error).toMatch(/configured/i);
+    // Without the Client the published files still answer (read-only GETs to the content host).
+    expect(result.error).toContain("resolve_apty_context");
+    expect(result.error).toContain("fetch_apty_file");
     expect(mockManagementGet).not.toHaveBeenCalled();
   });
 

@@ -1250,31 +1250,35 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
     subject.query || result.packId !== "content-not-visible"
       ? undefined
       : unnamedSymptomTitle(result.caseRun?.symptoms);
-  const title = symptomTitle
-    ? t(symptomTitle, { name: subject.name ?? subject.query ?? "" })
-    : unnamedTitle
-      ? t(unnamedTitle)
-      : result.packId === "dapty-conversation"
-        ? t("checkPack.titleDapty")
-        : result.packId === "page-readiness"
-          ? t("checkPack.titlePage")
-          : result.packId === "element-not-found"
-            ? subject.query
-              ? t("checkPack.titleElement", {
-                  name: subject.name ?? subject.query,
-                })
-              : t("checkPack.titleElementGeneric")
-            : subject.kind === "logs"
-              ? t("checkPack.titleLogs")
-              : subject.kind === "widget"
-                ? t("checkPack.titleWidget")
-                : scan
-                  ? t("checkPack.titleScan", { kind })
-                  : subject.query
-                    ? t("checkPack.titleItem", {
-                        name: subject.name ?? subject.query,
-                      })
-                    : t("checkPack.titleGeneric");
+  const title = result.rulesAsked
+    ? t("checkPack.titleItemRules", {
+        name: subject.name ?? subject.query ?? "",
+      })
+    : symptomTitle
+      ? t(symptomTitle, { name: subject.name ?? subject.query ?? "" })
+      : unnamedTitle
+        ? t(unnamedTitle)
+        : result.packId === "dapty-conversation"
+          ? t("checkPack.titleDapty")
+          : result.packId === "page-readiness"
+            ? t("checkPack.titlePage")
+            : result.packId === "element-not-found"
+              ? subject.query
+                ? t("checkPack.titleElement", {
+                    name: subject.name ?? subject.query,
+                  })
+                : t("checkPack.titleElementGeneric")
+              : subject.kind === "logs"
+                ? t("checkPack.titleLogs")
+                : subject.kind === "widget"
+                  ? t("checkPack.titleWidget")
+                  : scan
+                    ? t("checkPack.titleScan", { kind })
+                    : subject.query
+                      ? t("checkPack.titleItem", {
+                          name: subject.name ?? subject.query,
+                        })
+                      : t("checkPack.titleGeneric");
   const blockedRows = scan?.rows.filter((r) => r.blockers.length > 0) ?? [];
   const summary = headline(t, result, kind);
   // Recording the chat is what to do when it was not observed or not answered.
@@ -1286,6 +1290,7 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
     );
   const several = subject.matched.length > 1;
 
+  const leadsWithCause = verdict.causes.length > 0;
   const caseSection = result.caseRun && (
     <CaseRunSection
       caseRun={result.caseRun}
@@ -1309,7 +1314,8 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
           {t(`checkPack.status.${verdict.status}`)}
         </StatusBadge>
       </div>
-      {caseSection}
+      {/* The item's own cause leads; the case's other findings follow it. */}
+      {!leadsWithCause && caseSection}
 
       <p className="text-sm text-foreground" data-testid="verdict-result">
         {summary}
@@ -1390,6 +1396,7 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
           />
         )}
       </div>
+      {leadsWithCause && caseSection}
 
       <details className="group space-y-2" data-testid="verdict-details">
         <summary className="w-fit cursor-pointer rounded-sm text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">

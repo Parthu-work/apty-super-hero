@@ -81,15 +81,16 @@ export const SkillCard: React.FC<SkillCardProps> = ({
   const stats = fileStats;
 
   return (
-    <Card className="w-full">
+    <Card className="flex h-full w-full min-w-0 flex-col">
       <CardHeader className="pb-3 sm:pb-3">
-        <div className="text-center">
-          <CardTitle>{skill.name}</CardTitle>
-          <CardDescription className="mt-2 text-sm leading-relaxed">
-            {skill.description}
-          </CardDescription>
-        </div>
-        <div className="flex items-center justify-center gap-2 mt-3">
+        <CardTitle className="break-words">{skill.name}</CardTitle>
+        <CardDescription
+          className="line-clamp-4 leading-relaxed"
+          title={skill.description}
+        >
+          {skill.description}
+        </CardDescription>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           {isBuiltin && (
             <Badge variant="outline" className="text-info border-info">
               {t("skillDetails.builtIn")}
@@ -105,51 +106,51 @@ export const SkillCard: React.FC<SkillCardProps> = ({
             checked={skill.enabled}
             onCheckedChange={handleToggleEnabled}
             disabled={isBuiltin}
-            className="ml-2"
+            className="ml-auto"
           />
         </div>
       </CardHeader>
 
-      <CardContent className="pt-0">
-        <div className="grid grid-cols-2 gap-4">
-          {/* Left Column - Statistics */}
-          <div className="space-y-3">
-            <div className="text-sm font-semibold text-foreground text-center">
+      <CardContent className="flex flex-1 flex-col gap-4 pt-0">
+        <div className="grid grid-cols-2 gap-4 text-sm">
+          <div className="min-w-0 space-y-2">
+            <div className="font-semibold text-foreground">
               {t("skills.card.fileStatistics")}
             </div>
-            <div className="space-y-2 text-sm text-muted-foreground text-center">
-              <div className="flex items-center justify-center gap-2">
-                <Settings className="h-4 w-4" />
-                <span>
+            <ul className="space-y-1 text-muted-foreground">
+              <li className="flex items-center gap-2">
+                <Settings aria-hidden="true" className="size-4 shrink-0" />
+                <span className="min-w-0 break-words">
                   {t("skills.card.scripts", { count: stats.scripts })}
                 </span>
-              </div>
-              <div className="flex items-center justify-center gap-2">
-                <Eye className="h-4 w-4" />
-                <span>
+              </li>
+              <li className="flex items-center gap-2">
+                <Eye aria-hidden="true" className="size-4 shrink-0" />
+                <span className="min-w-0 break-words">
                   {t("skills.card.references", { count: stats.references })}
                 </span>
-              </div>
-              <div className="flex items-center justify-center gap-2">
-                <Download className="h-4 w-4" />
-                <span>{t("skills.card.assets", { count: stats.assets })}</span>
-              </div>
-            </div>
+              </li>
+              <li className="flex items-center gap-2">
+                <Download aria-hidden="true" className="size-4 shrink-0" />
+                <span className="min-w-0 break-words">
+                  {t("skills.card.assets", { count: stats.assets })}
+                </span>
+              </li>
+            </ul>
           </div>
 
-          {/* Right Column - Metadata */}
-          <div className="space-y-3">
-            <div className="text-sm font-semibold text-foreground text-center">
+          <div className="min-w-0 space-y-2">
+            <div className="font-semibold text-foreground">
               {t("skills.card.metadata")}
             </div>
-            <div className="space-y-2 text-sm text-muted-foreground text-center">
-              <div>{t("skills.card.version", { version: skill.version })}</div>
-              <div>
+            <ul className="space-y-1 text-muted-foreground">
+              <li>{t("skills.card.version", { version: skill.version })}</li>
+              <li>
                 {t("skills.card.uploaded", {
                   date: formatDate(skill.uploadedAt),
                 })}
-              </div>
-              <div>
+              </li>
+              <li>
                 {t("skills.card.status", {
                   status: t(
                     skill.enabled
@@ -157,21 +158,21 @@ export const SkillCard: React.FC<SkillCardProps> = ({
                       : "skills.card.inactive",
                   ),
                 })}
-              </div>
-            </div>
+              </li>
+            </ul>
           </div>
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex gap-2 pt-4 mt-4 border-t">
+        {/* mt-auto keeps every card's actions on one line at the bottom, whatever the text above. */}
+        <div className="mt-auto flex items-center gap-2 border-t pt-4">
           <Button
             variant="outline"
             size="sm"
             onClick={() => onViewDetails(skill)}
-            className="flex-1"
+            className="min-w-0 flex-1 shrink"
           >
-            <Eye className="h-3 w-3 mr-1" />
-            {t("skills.card.viewDetails")}
+            <Eye aria-hidden="true" className="size-3 shrink-0" />
+            <span className="truncate">{t("skills.card.viewDetails")}</span>
           </Button>
 
           <Button
@@ -179,8 +180,9 @@ export const SkillCard: React.FC<SkillCardProps> = ({
             size="sm"
             onClick={() => onExport(skill)}
             aria-label={t("skills.card.export", { name: skill.name })}
+            className="shrink-0"
           >
-            <Download className="h-3 w-3" />
+            <Download aria-hidden="true" className="size-3" />
           </Button>
 
           <Button
@@ -189,6 +191,7 @@ export const SkillCard: React.FC<SkillCardProps> = ({
             onClick={() => setConfirmingDelete(true)}
             disabled={isBuiltin}
             aria-label={t("skills.card.delete", { name: skill.name })}
+            className="shrink-0"
           >
             <Trash2 aria-hidden="true" className="size-3" />
           </Button>

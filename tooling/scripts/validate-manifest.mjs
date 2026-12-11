@@ -77,8 +77,20 @@ if (manifest.options_ui?.page) {
 }
 
 // Icons referenced relative to the extension root, not manifest-adjacent source paths
+// and each PNG must be the size it is declared at: Chrome downsamples an
+// oversized one at runtime, which blurs the 16 px toolbar icon.
 for (const [size, path] of Object.entries(manifest.icons ?? {})) {
   requireFile(`icons.${size}`, path);
+  const full = join(EXT_DIR, path);
+  if (!existsSync(full)) continue;
+  const png = readFileSync(full);
+  const width = png.readUInt32BE(16);
+  const height = png.readUInt32BE(20);
+  if (width !== Number(size) || height !== Number(size)) {
+    errors.push(
+      `icons.${size} (${path}) is ${width}×${height}, not ${size}×${size}`,
+    );
+  }
 }
 
 // externally_connectable must stay empty: omitting this field entirely, or

@@ -669,6 +669,33 @@ describe("the model route, with no KB pack (owner U-3)", () => {
   });
 });
 
+describe("a bare how-to with the KB available", () => {
+  it("is still the model's to answer, so it makes no content request (se-flow e2e)", async () => {
+    forgetKbVersions();
+    const askDaptyOf = vi.fn(
+      async (): Promise<AskDaptyOutcome> => ({
+        kind: "kb_answer",
+        route: "stream",
+        reply: "Open Announcements and choose New [1].",
+      }),
+    );
+    const respond = createDiagnosisResponder({
+      pageUrlOf: async () => "https://crm.example.com/leads/42",
+      askDaptyOf,
+    });
+    rememberKbVersion("crm.example.com", "5.x", "user");
+    expect(
+      await respond("How do I publish a workflow?", {
+        runContext: { conversationId: "how-to", tabId: 3 },
+      }),
+    ).toMatchObject({
+      decision: { route: "model", version: "5.x", howTo: true },
+      modelInstruction: KB_NO_CARD_INSTRUCTION,
+    });
+    expect(askDaptyOf).not.toHaveBeenCalled();
+  });
+});
+
 describe("the version from the Client's files (KB-RAG K27, F7)", () => {
   it("a Client reporting flow.json sets 4.x for the model turn, with no check run", async () => {
     forgetKbVersions();
@@ -1400,6 +1427,24 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
           },
         ],
       });
+    });
+
+    it("answers a question that only asks for the rules as rules, not as a failure to send to support", async () => {
+      const filesOf = withRules("5.x", "workflow");
+      const asked = await createDiagnosisResponder({ filesOf })(
+        `what are the rules present for ${N} workflow?`,
+        { runContext: { conversationId: "rules-only" } },
+      );
+      const answer = asked?.result as DiagnosisResult;
+      expect(answer.itemRules?.length).toBe(2);
+      expect(answer.rulesAsked).toBe(true);
+      expect(answer.verdict.nextCheck).not.toBe("sendSupport");
+
+      const failing = await createDiagnosisResponder({ filesOf })(
+        `${N} workflow is not visible, what are its rules?`,
+        { runContext: { conversationId: "rules-symptom" } },
+      );
+      expect((failing?.result as DiagnosisResult).rulesAsked).toBeUndefined();
     });
 
     it.each([
@@ -2299,6 +2344,7 @@ describe("the case's files as the browser reads them (D-3 findings)", () => {
       pageUrlOf: async () => PAGE,
       intakeOf: async () => ({ ...ready, symptoms: ["S-LAUNCH"] }),
       elementProbeOf: () => probe,
+      sleep: async () => {},
     });
     const answer = await respond(
       "the 'Take a tour' workflow doesn't open when I click it",
@@ -2306,7 +2352,7 @@ describe("the case's files as the browser reads them (D-3 findings)", () => {
     );
     if (!isLocalAnswer(answer)) throw new Error("expected a local answer");
     const result = ((await answer.final) ?? answer).result as DiagnosisResult;
-    expect(probe).toHaveBeenCalled();
+    expect(probe).toHaveBeenCalledTimes(4);
     expect(
       result.verdict.causes.some((c) => c.summary.startsWith("The start step")),
     ).toBe(true);

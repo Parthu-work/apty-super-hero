@@ -31,6 +31,8 @@ export type Route =
       permalink?: Permalink;
       /** The message asks about the item's rules: the result lists them (`item-rules.ts`). */
       rules?: true;
+      /** It only asks what they are, reporting no problem: the result is not framed as a failure. */
+      rulesOnly?: true;
     }
   | { packId: "widget-not-visible" }
   | {

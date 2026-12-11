@@ -82,6 +82,15 @@ afterEach(() => {
 });
 
 describe("BrowserChatHeader — New chat", () => {
+  it("shows the Apty mark beside the app's name, not a generic icon", () => {
+    chat("idle");
+    const { container } = render(<BrowserChatHeader onNewChat={vi.fn()} />);
+    const mark = screen.getByTestId("apty-mark");
+    expect(mark.getAttribute("src")).toMatch(/^data:image\/png;base64,/);
+    expect(mark).toHaveAttribute("alt", "");
+    expect(container.querySelector(".lucide-activity")).toBeNull();
+  });
+
   it("saves the conversation immediately, then starts a new chat", async () => {
     const onNewChat = vi.fn();
     chat("idle");

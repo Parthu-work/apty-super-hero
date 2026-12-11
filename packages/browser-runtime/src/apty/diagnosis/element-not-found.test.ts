@@ -448,6 +448,32 @@ describe("diagnoseElementNotFound", () => {
       );
     });
 
+    it("does not call a floating step's missing element a publish defect: it has none by design", async () => {
+      const evidence = withSteps();
+      const steps = structuredClone(tourSteps) as Array<
+        Record<string, unknown>
+      >;
+      Object.assign(steps[1] as Record<string, unknown>, {
+        stepType: "FLOATING",
+        element: null,
+      });
+      evidence.files[TOUR_FILE] = {
+        ...evidence.files[TOUR_FILE],
+        json: steps,
+      } as never;
+
+      const result = await diagnoseElementNotFound(
+        evidence,
+        { kind: "workflow", query: "Take a tour", step: 2 },
+        probe(),
+      );
+
+      const step = result.gates.find((g) => g.params.n === 2);
+      expect(step).toMatchObject({ status: "info", reason: "floatingStep" });
+      expect(result.gates.some((g) => g.reason === "noElement")).toBe(false);
+      expect(result.verdict.nextCheck).not.toBe("sendSupport");
+    });
+
     it("reports steps that match nothing here as information unless the step is named", async () => {
       const run = probe({ "#tour-start": [top(test(1))] });
 

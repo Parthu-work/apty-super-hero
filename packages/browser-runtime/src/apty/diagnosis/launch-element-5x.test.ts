@@ -102,6 +102,77 @@ describe("the start step's element for a workflow that does not open (A-5)", () 
     expect(lookup?.evidence.join(" ")).toContain("matches = 3");
   });
 
+  it("probes every possible start step when an entry point's rule is not decided", async () => {
+    const steps = structuredClone(tourSteps) as Array<Record<string, unknown>>;
+    Object.assign(steps[2] as Record<string, unknown>, {
+      enableEntryPoint: true,
+      entryPointRuleId: "0b000000-0000-7000-8000-0000000000e1",
+    });
+    const evidence = evidenceFrom({ ...capture(), [TOUR_FILE]: steps });
+    const checked = diagnoseContentNotVisible(
+      evidence,
+      "workflow",
+      "Take a tour",
+      undefined,
+      { symptom: "S-LAUNCH" },
+    );
+    const probe = probeMatching(0);
+
+    const result = await withStartStepElement5x(
+      checked,
+      evidence,
+      "Take a tour",
+      probe,
+    );
+
+    expect(probe.mock.calls.map(([t]) => t.selector)).toEqual([
+      "#panel-4711 button",
+      START_SELECTOR,
+    ]);
+    const lookups = result.gates.filter((g) => g.id === "lookup");
+    expect(lookups.map((g) => g.detail.split(":")[0])).toEqual([
+      "A possible start step (step 2)",
+      "A possible start step (step 1)",
+    ]);
+    // Step 2's element is found, so which step starts decides: no cause.
+    expect(
+      result.verdict.causes.some((c) => /start step/.test(c.summary)),
+    ).toBe(false);
+  });
+
+  it("looks again before calling the start step's element missing, as the player waits for it", async () => {
+    const evidence = withTourSteps();
+    const checked = diagnoseContentNotVisible(
+      evidence,
+      "workflow",
+      "Take a tour",
+      undefined,
+      { symptom: "S-LAUNCH" },
+    );
+    let calls = 0;
+    const late = vi.fn(async (target: { selector: string }) => {
+      calls += 1;
+      return probeMatching(calls === 1 ? 0 : 1)(target);
+    });
+    const sleep = vi.fn(async () => undefined);
+
+    const result = await withStartStepElement5x(
+      checked,
+      evidence,
+      "Take a tour",
+      late,
+      { retryDelaysMs: [1000, 2000], sleep },
+    );
+
+    expect(sleep).toHaveBeenCalledWith(1000);
+    const lookup = result.gates.find((g) => g.id === "lookup");
+    expect(lookup?.status).toBe("pass");
+    expect(lookup?.evidence).toContain("found 1000 ms after the first look");
+    expect(
+      result.verdict.causes.some((c) => /start step/.test(c.summary)),
+    ).toBe(false);
+  });
+
   it("does nothing for a workflow it cannot resolve", async () => {
     const evidence = withTourSteps();
     const checked = diagnoseContentNotVisible(

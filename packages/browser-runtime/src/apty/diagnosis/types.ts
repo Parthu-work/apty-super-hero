@@ -488,6 +488,7 @@ export type GateReason =
   | "stepFileMissing"
   | "stepNotFound"
   | "noElement"
+  | "floatingStep"
   | "activeFieldEmpty"
   | "codeSelector"
   | "noPageToProbe"
@@ -858,4 +859,6 @@ export interface DiagnosisResult {
   checklist?: ChecklistRow[];
   /** A question about the item's rules: each rule as published and its result on this page. */
   itemRules?: ItemRule[];
+  /** The question only asked what the item's rules are. */
+  rulesAsked?: true;
 }

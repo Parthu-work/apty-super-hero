@@ -13,6 +13,7 @@
  */
 
 import { autoTriggerGroup5x } from "./autotrigger-5x.js";
+import { closestNamesLine } from "./closest-names.js";
 import { diagnoseContentNotVisible4x } from "./content-not-visible-4x.js";
 import { languageName } from "./languages.js";
 import { launchGroup5x, type Permalink } from "./launch-5x.js";
@@ -296,6 +297,7 @@ function notPublished(
     fix: `Publish the ${spec.label} to the environment the user is on; each environment has its own published content. If the name is spelled differently, give the exact name or its sourceId.`,
     evidence: [
       `${spec.file}: ${items.length} entries, none match "${query}"`,
+      ...closestNamesLine(spec.file, query, items.map(labelOf)),
       ...(linkedButMissing
         ? [`segment.json still lists sourceId ${short(query.trim())}`]
         : []),

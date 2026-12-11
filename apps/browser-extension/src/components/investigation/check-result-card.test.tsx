@@ -382,6 +382,21 @@ describe("CheckResultCard", () => {
       expect(screen.getByRole("region", { name })).toBeInTheDocument();
     });
 
+    it("titles a question that only asks for the rules as the item's rules, not as a failure", () => {
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...fourX,
+            rulesAsked: true,
+            itemRules: [],
+          })}
+        />,
+      );
+      expect(
+        screen.getByRole("region", { name: "The rules of “Close a deal”" }),
+      ).toBeInTheDocument();
+    });
+
     it("keeps the element check's own title for a validation case", () => {
       render(
         <CheckResultCard
@@ -564,7 +579,87 @@ describe("CheckResultCard", () => {
       ).not.toBeNull();
     });
 
-    it("adds the case above a 5.x check's own card", () => {
+    it("leads with the item's own cause: the case's other findings follow its What to do", () => {
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...check("Take a tour"),
+            caseRun: { ...caseRun, version: "5.x" },
+          })}
+        />,
+      );
+      const whatToDo = screen.getByTestId("verdict-what-to-do");
+      const section = screen.getByTestId("case-result");
+      expect(
+        whatToDo.compareDocumentPosition(section) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it("does not ask to fix all of the case's findings once the card shows the item's cause", () => {
+      const checked = check("Take a tour");
+      const shown = checked.verdict.causes[0];
+      const generic = {
+        ...caseRun.issues[0],
+        ruleId: "ST5-C-18",
+        kind: "candidate" as const,
+        summary: "A step waits 15 s for its element on newer players.",
+        evidence: ["app-data.json: widgetConfig.workflow.workflowWaitTime"],
+      };
+      const { unmount } = render(
+        <CheckResultCard
+          tool={tool({
+            ...checked,
+            caseRun: {
+              ...caseRun,
+              version: "5.x",
+              issues: [
+                { ...caseRun.issues[0], evidence: shown?.evidence ?? [] },
+              ],
+              candidates: [generic],
+            },
+          })}
+        />,
+      );
+      expect(screen.getByTestId("case-result")).toHaveAttribute(
+        "data-status",
+        "candidates",
+      );
+      expect(
+        screen.queryByText("Issues found, please fix all of these"),
+      ).toBeNull();
+      unmount();
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...checked,
+            caseRun: {
+              ...caseRun,
+              version: "5.x",
+              issues: [
+                { ...caseRun.issues[0], evidence: shown?.evidence ?? [] },
+                {
+                  ...caseRun.issues[0],
+                  ruleId: "SCR-04",
+                  summary: "A segment script returns nothing.",
+                  evidence: ["segment-js.js: segment script"],
+                },
+              ],
+            },
+          })}
+        />,
+      );
+      expect(
+        screen.getByText(
+          "Also found in the files: check whether each affects this item",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText("Issues found, please fix all of these"),
+      ).toBeNull();
+    });
+
+    it("adds the case to a 5.x check's own card", () => {
       render(
         <CheckResultCard
           tool={tool({

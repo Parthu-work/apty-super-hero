@@ -327,6 +327,21 @@ describe("tool routes (KB-RAG K27, F1)", () => {
     ).not.toContain("fetch_apty_file");
   });
 
+  it("offers a question about what the content holds the published files too, so it is answered without the Apty Client", () => {
+    const message = "what is the rule present for the widget";
+    const offered = names(selectRelevantTools(message));
+    expect(toolRouteOf(message)).toBe("file");
+    expect(offered.length).toBeLessThanOrEqual(TOOL_ROUTE_BUDGETS.file ?? 0);
+    expect(offered).toEqual(
+      expect.arrayContaining([
+        "connect_apty_client",
+        "resolve_apty_context",
+        "list_apty_files",
+        "fetch_apty_file",
+      ]),
+    );
+  });
+
   it("offers a symptom question the investigation basics, 12 or fewer", () => {
     for (const message of [
       "the tooltip keeps flickering on this page",
