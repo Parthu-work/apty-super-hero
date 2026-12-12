@@ -1,3 +1,6 @@
+export * from "./apty-engine/config-compiler.js";
+export * from "./apty-engine/dom-config-schema.js";
+export * from "./apty-engine/merge.js";
 export {
   type AptySelection,
   type AptySelectorFacts,
