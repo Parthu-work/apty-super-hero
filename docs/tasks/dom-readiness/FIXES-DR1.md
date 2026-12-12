@@ -16,7 +16,8 @@ say exactly what is left and the command that finishes it.
 - **Design.** [`docs/development/dom-readiness-design.md`](../../development/dom-readiness-design.md)
   is the target. This prompt is how to get there. When they disagree, the
   design wins; fix this file in the same commit.
-- **Base:** `origin/main` at or after `7d6e9ef`.
+- **Base:** `origin/main` at or after `b4f40b9` (the review cited
+  `7d6e9ef`; line numbers below were re-checked on `9956adf`).
 - **Five parts, five branches, five PRs**, in this order. Each PR is opened
   against `main` and must be green on its own; a part starts from `main`
   after the previous part's PR is merged:
@@ -32,7 +33,8 @@ say exactly what is left and the command that finishes it.
      verified thresholds.
 
   If your session must use another branch name, use it and give the part
-  letter in the PR title.
+  letter in the PR title. A session limited to one push branch puts every
+  part on it, one commit per package, and opens one PR (MASTER, section 5).
 - **Raise a PR for every part.** When a part's acceptance checks pass, push
   the branch and open a pull request against `main`:
   - **Title:** `DOM Readiness DR1 Part <letter>: <summary>`.
@@ -644,9 +646,10 @@ files cover a crawl, a verify sweep and an export whose rules are all
   the SE allows the tab to reload, R1, which gives D1.
 - Remove the 0/800/2000 ms rounds from scoring. Keep one settle read, used
   only to report volatility.
-- Delete the old kernels from `dom-health-scoring.ts` and
-  `application-scoring.ts` once nothing reads them. Keep evidence-state
-  gating, frame roles, inventories and redaction.
+- **[rev]** Keep the legacy kernels in `dom-health-scoring.ts` and
+  `application-scoring.ts` until `domReadinessV2` is on by default (S7,
+  D-DR10). Keep evidence-state gating, frame roles, inventories and
+  redaction.
 
 ### S5. UI
 
@@ -659,7 +662,7 @@ files cover a crawl, a verify sweep and an export whose rules are all
   - "Quick scan" labelled as such.
 - "Use DOM Config's proposal" when one is held (D-DR9).
 - The DOM Config page offers "Score this proposal".
-- Every string through i18n (`en.json`, `zh.json`); accessibility checks as
+- Every string through i18n (`en.json` only; the UI is English-only); accessibility checks as
   in `docs/development/accessibility.md`.
 
 ### S6. Tools and bundle
@@ -711,7 +714,7 @@ Part K PR.
 
 ## Acceptance checks
 
-- [ ] B1–B19: each regression test fails on `7d6e9ef` and passes after.
+- [ ] B1–B19: each regression test fails on the base and passes after.
 - [ ] A 15-page link-only site in `application-safe` mode has a numeric score (B1).
 - [ ] No click resolves to more than one element, and safety is checked on the clicked element (B2).
 - [ ] Coverage counts crawl-limit leftovers (B3).
