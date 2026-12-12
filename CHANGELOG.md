@@ -6,6 +6,7 @@ full commit-level history.
 
 ## Unreleased
 
+- **Several Apty Clients of one version on a page (2026-12-11)**: an SE who supports several applications runs several 5.x (or 4.x) Clients, and each one's content script runs on every page. The case now checks the Client whose tenant has an application that matches the page's address, instead of the first one found: it reads each such Client's app-urls.json and takes the one that matches. When more than one matches it asks for the tenant ID (naming each tenant), and when none matches it names each tenant it tried. A typed tenant ID picks that tenant's Client and its content host (before, it read the first Client's host and got app-urls.json: 404). The intake card no longer asks "4.x or 5.x" when every Client is the same version, shows the tenant as matched from the page URL, and does not ask to confirm a tenant another Client on the page runs.
 - **Assessment fixes (2026-12-10)**, from a review of 12 live test cases and the UI:
   - A floating workflow step has no element by design, so its missing element is shown as information, not "probably a publish defect".
   - The 5.x start-step check for "not playing from the widget" probes every possible start step when an entry point's rule is undecided, and looks again over 5 s before calling the element missing, as the player waits for it.

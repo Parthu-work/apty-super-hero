@@ -94,7 +94,7 @@ export const resolveAptyContextTool = tool({
   name: "resolve_apty_context",
   description:
     "Find the Apty tenant, application, environment, version and mode for this case: from the IDs the SE gave (pass them), or else from the page's Apty config and its URL. " +
-    "IDs given here are pinned for the case: the checks then read the published files for them. Read-only; makes at most one request (app-urls.json). " +
+    "IDs given here are pinned for the case: the checks then read the published files for them. Read-only; reads app-urls.json once per Apty Client. " +
     "When a check asks for the Apty player's version and the SE gives it (5.x Extension mode: the Apty Client's version on chrome://extensions), pass it as playerVersion, alone or with the IDs: it is kept for the case. " +
     "On failure returns a named reason: ids_missing, id_not_given, no_apty, host_missing, host_not_allowed, no_environment_match, or a fetch failure.",
   parameters: z.object({
