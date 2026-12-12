@@ -580,7 +580,12 @@ records the effective `discoveryMode` for a given run (`"single-page-only"`
 `pagesNotDiscovered` counts candidates a click did not turn into an audited
 state, separate from `pagesFailed`/`pagesSkippedUnsafe`;
 `pagesNotExploredByMode` counts controls the mode never clicks and stays
-out of `pagesDiscovered`. `framesDiscovered`/
+out of `pagesDiscovered`. Work still queued when a crawl limit
+(`maxPages`, `maxTotalAuditMs`) or a stop ended the run becomes
+`not-explored` rows, with the limit as the reason (`pagesNotExplored`);
+they are part of `pagesDiscovered`, so coverage drops with them, and they
+cap confidence at MEDIUM with a `crawl-limit-reached` risk (B3). Before
+B3 a 100-link site audited 15 pages reported 100% coverage. `framesDiscovered`/
 `framesInspected`/`framesInaccessible` roll up frame-level coverage across
 every audited state.
 
@@ -602,7 +607,7 @@ is never scoreable (`isScoreMeaningful` returns `false` for it) — whenever:
   audited < 2`; controls safe mode never clicks do not count), or
 - a large, statistically meaningful share (>50% of at least 5 known
   states/candidates) of everything this run knew about was never actually
-  explored.
+  explored (`not-discovered` and `not-explored` rows).
 
 When gated, the result still reports a full risk (`id:
 "evidence-incomplete-application-coverage"`) naming exactly which signal

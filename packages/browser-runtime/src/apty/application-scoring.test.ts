@@ -292,6 +292,42 @@ describe("buildApplicationAuditResult — confidence requires real multi-page co
 
     expect(result.confidence).not.toBe("HIGH");
   });
+
+  it("caps confidence at MEDIUM and names the limit when a crawl limit left work queued (B3)", () => {
+    const manyReports = Array.from({ length: 20 }, () => makeReport());
+    const pages: PageAuditRecord[] = [
+      completedPage("https://a.example/1", manyReports),
+      completedPage("https://a.example/2", manyReports),
+      completedPage("https://a.example/3", manyReports),
+    ];
+    const uncapped = buildApplicationAuditResult(pages, "app-6b");
+    const limited = buildApplicationAuditResult(
+      [
+        ...pages,
+        {
+          url: "https://a.example/4",
+          title: null,
+          discoverySource: "same-origin-link",
+          status: "not-explored",
+          failureReason:
+            "The page limit (maxPages 3) was reached before it was visited.",
+        },
+      ],
+      "app-6c",
+    );
+
+    expect(uncapped.confidence).toBe("HIGH");
+    expect(limited.coverage).toMatchObject({
+      pagesDiscovered: 4,
+      pagesNotExplored: 1,
+      coveragePercent: 75,
+    });
+    expect(limited.confidence).toBe("MEDIUM");
+    expect(limited.confidenceCaps.join(" ")).toContain("maxPages 3");
+    expect(
+      limited.risks.find((r) => r.id === "crawl-limit-reached")?.evidence,
+    ).toContain("maxPages 3");
+  });
 });
 
 describe("buildApplicationAuditResult — evidence state, never a fabricated application score", () => {

@@ -418,6 +418,15 @@ export interface CrawlOptions<V> extends ApplicationAuditLimits {
   visit: (context: CrawlVisitContext) => Promise<CrawlVisit<V>>;
 }
 
+/** A queued URL or control the crawl never reached. For a control, `url` is the page it was found on. */
+export interface UnexploredItem {
+  url: string;
+  kind: "url" | "click";
+  source: PageDiscoverySource;
+  domPath?: string;
+  text?: string;
+}
+
 interface CrawlResult<V> {
   seedUrl: string;
   rows: CrawlRow<V>[];
@@ -430,8 +439,10 @@ interface CrawlResult<V> {
     history: TraversalModeChange[];
   };
   /** Queued work left when the crawl stopped. */
-  unexplored: { url: string; kind: "url" | "click" }[];
+  unexplored: UnexploredItem[];
   limitsReached: { maxPages: boolean; maxTotalAuditMs: boolean };
+  /** The limits this crawl ran under, defaults applied. */
+  limits: Required<ApplicationAuditLimits>;
   aborted: boolean;
 }
 
@@ -1112,16 +1123,24 @@ export async function crawlApplication<V>(
         evidence: { ...traversalEvidence },
         history: traversalHistory,
       },
-      unexplored: queue.map((item) =>
-        item.kind === "url"
-          ? { url: item.url, kind: "url" }
-          : { url: item.fromUrl, kind: "click" },
+      unexplored: queue.map(
+        (item): UnexploredItem =>
+          item.kind === "url"
+            ? { url: item.url, kind: "url", source: item.source }
+            : {
+                url: item.fromUrl,
+                kind: "click",
+                source: "safe-navigation-control",
+                domPath: item.domPath,
+                text: item.candidateText,
+              },
       ),
       limitsReached: {
         maxPages: auditedCount >= limits.maxPages,
         maxTotalAuditMs: Date.now() - startedAt >= limits.maxTotalAuditMs,
       },
       aborted: aborted(),
+      limits,
     },
   };
 }

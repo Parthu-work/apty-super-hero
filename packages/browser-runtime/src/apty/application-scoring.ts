@@ -69,6 +69,8 @@ export type PageAuditStatus =
   | "not-discovered"
   /** A navigation control that was clicked and verifiably left the screen as it was (e.g. a menu that opens a dropdown): explored, and not a state. */
   | "explored-no-new-state"
+  /** Queued work (a URL or a control) a crawl limit or a stop left unvisited; `failureReason` names the limit (B3). Known, counted in coverage, and part of the unexplored share. */
+  | "not-explored"
   /** A navigation control the discovery mode never clicks ("application-safe"). Reported, but not a known state: it counts neither in `pagesDiscovered` nor toward the INCOMPLETE_EVIDENCE gate (B1). */
   | "not-explored-by-mode";
 
@@ -120,6 +122,8 @@ export interface ApplicationCoverage {
   pagesNotDiscovered: number;
   /** Controls clicked that verifiably changed nothing on screen. Explored, not states: not in `pagesDiscovered`. */
   pagesExploredNoNewState: number;
+  /** Queued URLs and controls a crawl limit (or a stop) left unvisited. Part of `pagesDiscovered`. */
+  pagesNotExplored: number;
   /** Controls detected that the discovery mode never clicks. Not states, not in `pagesDiscovered`, and never a reason for INCOMPLETE_EVIDENCE. */
   pagesNotExploredByMode: number;
   coveragePercent: number;
@@ -295,6 +299,8 @@ function determineApplicationEvidenceState(inputs: {
   discovered: number;
   /** Detected navigation candidates a click did not turn into an audited state (the click failed, could not be restored, or was uncertain). Controls the mode never clicks are not counted. */
   notDiscovered: number;
+  /** Queued work a crawl limit left unvisited. */
+  notExplored: number;
   /** Backtracking attempts (`restorations`) that did not reproduce their originally-recorded target state. */
   restorationFailures: number;
 }): EvidenceState {
@@ -303,6 +309,7 @@ function determineApplicationEvidenceState(inputs: {
     audited,
     discovered,
     notDiscovered,
+    notExplored,
     restorationFailures,
   } = inputs;
   // No per-element evidence exists at all, or a frame that should have
@@ -318,7 +325,8 @@ function determineApplicationEvidenceState(inputs: {
   // `discovered` (`pages.length`) already includes every `not-discovered`
   // row as a subset — it is the full known-about universe, not a disjoint
   // count to add `notDiscovered` on top of.
-  const unexploredShare = discovered === 0 ? 0 : notDiscovered / discovered;
+  const unexploredShare =
+    discovered === 0 ? 0 : (notDiscovered + notExplored) / discovered;
   const insufficientCoverage =
     // At least one branch of the discovery tree could not be reliably
     // reached again — whatever lies beyond it was never audited, and never
@@ -424,6 +432,8 @@ export function buildApplicationAuditResult(
   const notExploredByMode = pages.filter(
     (p) => p.status === "not-explored-by-mode",
   ).length;
+  const notExploredRows = pages.filter((p) => p.status === "not-explored");
+  const notExplored = notExploredRows.length;
   const discovered = pages.length - exploredNoNewState - notExploredByMode;
   const audited = completed.length;
 
@@ -456,6 +466,7 @@ export function buildApplicationAuditResult(
     pagesSkippedDuplicate: skippedDuplicate,
     pagesNotDiscovered: notDiscovered,
     pagesExploredNoNewState: exploredNoNewState,
+    pagesNotExplored: notExplored,
     pagesNotExploredByMode: notExploredByMode,
     coveragePercent: discovered === 0 ? 0 : pct(audited, discovered),
     coverageLabel: "OBSERVED_COVERAGE",
@@ -646,6 +657,7 @@ export function buildApplicationAuditResult(
     audited,
     discovered,
     notDiscovered,
+    notExplored,
     restorationFailures,
   });
   const scoreIsMeaningful = isScoreMeaningful(evidenceState);
@@ -710,9 +722,24 @@ export function buildApplicationAuditResult(
   // for a single audited page, whatever scope the caller requested.
   const scope: "application" | "page" = audited >= 2 ? "application" : "page";
 
+  const limitReasons = [
+    ...new Set(
+      notExploredRows.map(
+        (p) => p.failureReason ?? "A crawl limit was reached.",
+      ),
+    ),
+  ];
   const caps = [
     ...frameConfidenceCaps(applicationFrameAccessibility, []),
     ...routeConfidenceCaps(options.stateGraph),
+    ...(notExplored > 0
+      ? [
+          {
+            cap: "MEDIUM" as const,
+            reason: `${notExplored} queued page(s)/control(s) were never visited: ${limitReasons.join(" ")}`,
+          },
+        ]
+      : []),
   ];
   const confidence = applyConfidenceCaps(
     !scoreIsMeaningful
@@ -812,7 +839,18 @@ export function buildApplicationAuditResult(
         (notDiscovered > 0
           ? `${notDiscovered} detected navigation candidate(s) were clicked but did not lead to a new audited state (out of ${discovered} known). `
           : "") +
+        (notExplored > 0
+          ? `${notExplored} queued page(s)/control(s) were never visited because a crawl limit was reached (out of ${discovered} known). `
+          : "") +
         `No score is reported — a numeric score here would misrepresent how much of this application was actually observed.`,
+    });
+  }
+  if (notExplored > 0) {
+    risks.push({
+      id: "crawl-limit-reached",
+      severity: notExplored * 2 > discovered ? "high" : "medium",
+      title: "A crawl limit stopped discovery with work still queued",
+      evidence: `${notExplored} of ${discovered} known page(s)/control(s) were queued but never visited. ${limitReasons.join(" ")} Raise the limit or audit those areas separately.`,
     });
   }
   if (notDiscovered > 0) {

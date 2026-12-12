@@ -1771,3 +1771,32 @@ describe("runApplicationDomHealthAudit — click target identity (B2)", () => {
     });
   });
 });
+
+describe("runApplicationDomHealthAudit — crawl limits in coverage (B3)", () => {
+  it("reports the links a page limit left unvisited as not-explored, in coverage, with confidence capped", async () => {
+    linksByUrl.set(
+      "https://app.example.com/home",
+      Array.from({ length: 100 }, (_, i) =>
+        link({ absoluteUrl: `https://app.example.com/page-${i}` }),
+      ),
+    );
+
+    const promise = runApplicationDomHealthAudit(TAB_ID, {
+      maxPages: 15,
+      maxTotalAuditMs: 3_600_000,
+    });
+    await vi.runAllTimersAsync();
+    const result = await promise;
+    if (!result.available) throw new Error(result.error);
+
+    const notExplored = result.pages.filter((p) => p.status === "not-explored");
+    expect(result.coverage.pagesAudited).toBe(15);
+    expect(notExplored.length).toBeGreaterThanOrEqual(85);
+    expect(notExplored[0]?.failureReason).toContain("maxPages 15");
+    expect(result.coverage.pagesNotExplored).toBe(notExplored.length);
+    expect(result.coverage.coveragePercent).toBeLessThanOrEqual(15);
+    expect(result.confidence).not.toBe("HIGH");
+    expect(result.confidenceCaps.join(" ")).toContain("maxPages 15");
+    expect(result.risks.map((r) => r.id)).toContain("crawl-limit-reached");
+  });
+});

@@ -100,6 +100,7 @@ const PAGE_STATUS_LABELS: Record<PageAuditRecord["status"], TranslationKey> = {
   "not-discovered": "domHealth.pageStatus.notDiscovered",
   "explored-no-new-state": "domHealth.pageStatus.exploredNoNewState",
   "not-explored-by-mode": "domHealth.pageStatus.notExploredByMode",
+  "not-explored": "domHealth.pageStatus.notExplored",
 };
 
 /** A page row's label: its title, else its URL without the query string, which can carry screen context. */
@@ -895,7 +896,9 @@ function ApplicationBreakdown({
               skipped:
                 appOutcome.coverage.pagesSkippedUnsafe +
                 appOutcome.coverage.pagesSkippedDuplicate,
-              notExplored: controlsNotExplored,
+              notExplored:
+                controlsNotExplored +
+                (appOutcome.coverage.pagesNotExplored ?? 0),
             })}
             {appOutcome.coverage.pagesExploredNoNewState > 0 &&
               t("domHealth.pagesClickedNoNewState", {

@@ -419,7 +419,8 @@
       "skippedDuplicate": "Skipped (duplicate)",
       "notDiscovered": "Detected, not explored",
       "exploredNoNewState": "Clicked, no new state",
-      "notExploredByMode": "Detected, not clicked in this mode"
+      "notExploredByMode": "Detected, not clicked in this mode",
+      "notExplored": "Queued, not visited (limit reached)"
     },
     "framesWithContentReached": "{{reached}}/{{withContent}} frames with content reached, {{placeholders}} empty placeholder(s) skipped",
     "framesReachedCount": "{{reached}}/{{total}} frames reached",

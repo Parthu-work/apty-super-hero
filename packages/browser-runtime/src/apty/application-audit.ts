@@ -68,6 +68,7 @@ import {
   type ApplicationDiscoveryMode,
   type CrawlRow,
   crawlApplication,
+  type UnexploredItem,
 } from "./application-crawl.js";
 import {
   type ApplicationAuditResult,
@@ -136,6 +137,42 @@ function toPageAuditRecord({
   return visit
     ? { ...row, result: visit, frameAccessibility: visit.frameAccessibility }
     : row;
+}
+
+type CrawlResultOf = Extract<
+  Awaited<ReturnType<typeof crawlApplication<CompletedAudit>>>,
+  { available: true }
+>["result"];
+
+/** Why queued work was left: the limit that stopped the crawl, or the stop request. */
+function unexploredReason(result: CrawlResultOf): string {
+  if (result.aborted) return "The audit was stopped before it was visited.";
+  if (result.limitsReached.maxPages) {
+    return `The page limit (maxPages ${result.limits.maxPages}) was reached before it was visited.`;
+  }
+  if (result.limitsReached.maxTotalAuditMs) {
+    return `The time limit (maxTotalAuditMs ${result.limits.maxTotalAuditMs}) was reached before it was visited.`;
+  }
+  return "A crawl limit was reached before it was visited.";
+}
+
+/** Queued work the crawl never reached, as inventory rows: known, counted in coverage, not audited (B3). */
+function notExploredRow(item: UnexploredItem, reason: string): PageAuditRecord {
+  return item.kind === "click"
+    ? {
+        url: `${item.url}#control:${item.domPath ?? ""}`,
+        title: item.text ?? null,
+        discoverySource: item.source,
+        status: "not-explored",
+        failureReason: reason,
+      }
+    : {
+        url: item.url,
+        title: null,
+        discoverySource: item.source,
+        status: "not-explored",
+        failureReason: reason,
+      };
 }
 
 function buildStateGraphSummary(graph: StateGraph): StateGraphSummary {
@@ -297,7 +334,11 @@ export async function runApplicationDomHealthAudit(
   });
   if (!crawl.available) return crawl;
   const { graph, restorations, traversal } = crawl.result;
-  const pages = crawl.result.rows.map(toPageAuditRecord);
+  const reason = unexploredReason(crawl.result);
+  const pages = [
+    ...crawl.result.rows.map(toPageAuditRecord),
+    ...crawl.result.unexplored.map((item) => notExploredRow(item, reason)),
+  ];
 
   const result = buildApplicationAuditResult(pages, generateAuditId(), {
     discoveryMethod:
