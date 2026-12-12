@@ -132,6 +132,7 @@ interface UrlQueueItem {
   /** Where the link was found, so restoration can click it when loading the URL does not reproduce the page. */
   linkFrameId?: number;
   linkDomPath?: string;
+  linkTargetId?: string;
 }
 
 interface ClickQueueItem {
@@ -139,6 +140,7 @@ interface ClickQueueItem {
   fromUrl: string;
   frameId: number;
   domPath: string;
+  targetId: string;
   candidateText: string;
   /** The graph state this candidate was found on — the live tab MUST be showing this exact state before the click is valid; see `restoreToState`. */
   sourceStateId: string;
@@ -205,6 +207,7 @@ interface RestorationStrategy {
  */
 async function restoreToState(
   tabId: number,
+  salt: string,
   seedUrl: string,
   graph: StateGraph,
   targetStateId: string,
@@ -247,6 +250,7 @@ async function restoreToState(
     }
     return replayFromSeed(
       tabId,
+      salt,
       seedUrl,
       graph,
       targetStateId,
@@ -257,6 +261,7 @@ async function restoreToState(
   }
   return replayFromSeed(
     tabId,
+    salt,
     seedUrl,
     graph,
     targetStateId,
@@ -269,6 +274,7 @@ async function restoreToState(
 
 async function replayFromSeed(
   tabId: number,
+  salt: string,
   seedUrl: string,
   graph: StateGraph,
   targetStateId: string,
@@ -320,22 +326,22 @@ async function replayFromSeed(
     const { trigger } = edge;
     let click: ClickCandidateResult | null = null;
     if (trigger.kind === "click") {
-      click = await clickSafeNavigationCandidate(
-        tabId,
-        trigger.frameId!,
-        trigger.domPath!,
-      );
+      click = await clickSafeNavigationCandidate(tabId, trigger.frameId!, {
+        domPath: trigger.domPath!,
+        targetId: trigger.targetId ?? "",
+        salt,
+      });
     } else if (
       trigger.kind === "url-navigation" &&
       clickLinks &&
       trigger.domPath !== undefined &&
       trigger.frameId !== undefined
     ) {
-      click = await clickDiscoveredLink(
-        tabId,
-        trigger.frameId,
-        trigger.domPath,
-      );
+      click = await clickDiscoveredLink(tabId, trigger.frameId, {
+        domPath: trigger.domPath,
+        targetId: trigger.targetId ?? "",
+        salt,
+      });
     } else if (trigger.kind === "url-navigation" && trigger.url) {
       await navigateTab(tabId, trigger.url);
     }
@@ -487,6 +493,8 @@ export async function crawlApplication<V>(
   const restorations: RestorationEvidence[] = [];
 
   const ignoredRoots = options.ignoredRoots ?? [];
+  /** Salts every control's `targetId` in this crawl, so a hash of its text means nothing outside it. */
+  const salt = crypto.randomUUID();
   const capture = () => captureFingerprint(tabId, ignoredRoots);
   const graph = new StateGraph();
   await waitForDomStable(tabId);
@@ -563,6 +571,7 @@ export async function crawlApplication<V>(
     if (path.some((edge) => edge.trigger.kind === "click")) {
       const restoration = await replayFromSeed(
         tabId,
+        salt,
         seedUrl!,
         graph,
         stateId,
@@ -636,7 +645,7 @@ export async function crawlApplication<V>(
       if (lastPage) lastPage.navigationModel = navigationModel;
     }
 
-    const links: FrameTaggedLink[] = await collectPageLinks(tabId).catch(
+    const links: FrameTaggedLink[] = await collectPageLinks(tabId, salt).catch(
       () => [],
     );
     for (const link of links) {
@@ -669,6 +678,7 @@ export async function crawlApplication<V>(
         sourceStateId: currentStateId,
         linkFrameId: link.frameId,
         linkDomPath: link.domPath,
+        linkTargetId: link.targetId,
       });
       queuedUrls.add(normalizedLink);
     }
@@ -679,7 +689,7 @@ export async function crawlApplication<V>(
     // belong to some other screen: they are not attributed to this one.
     const candidates: FrameTaggedSafeNavigationCandidate[] =
       graph.getCurrentStateId() === currentStateId
-        ? await collectSafeNavigationCandidates(tabId).catch(() => [])
+        ? await collectSafeNavigationCandidates(tabId, salt).catch(() => [])
         : [];
     const skipLinkClicks = options.skipLinkClicks ?? true;
     for (const candidate of candidates) {
@@ -733,6 +743,7 @@ export async function crawlApplication<V>(
         fromUrl: currentUrl,
         frameId: candidate.frameId,
         domPath: candidate.domPath,
+        targetId: candidate.targetId,
         candidateText: candidate.text,
         sourceStateId: currentStateId,
       });
@@ -831,6 +842,7 @@ export async function crawlApplication<V>(
             url: next.url,
             frameId: next.linkFrameId,
             domPath: next.linkDomPath,
+            targetId: next.linkTargetId,
           },
           beforeFingerprint:
             graph.getNode(next.sourceStateId)?.fingerprint ?? seedFingerprint,
@@ -895,6 +907,7 @@ export async function crawlApplication<V>(
       });
       const restoration = await restoreToState(
         tabId,
+        salt,
         seedUrl!,
         graph,
         next.sourceStateId,
@@ -927,7 +940,11 @@ export async function crawlApplication<V>(
     const clickResult = await clickSafeNavigationCandidate(
       tabId,
       next.frameId,
-      next.domPath,
+      {
+        domPath: next.domPath,
+        targetId: next.targetId,
+        salt,
+      },
     );
     if (!clickResult.clicked) {
       pages.push({
@@ -1017,6 +1034,7 @@ export async function crawlApplication<V>(
         kind: "click",
         frameId: next.frameId,
         domPath: next.domPath,
+        targetId: next.targetId,
         candidateText: next.candidateText,
       },
       beforeFingerprint,

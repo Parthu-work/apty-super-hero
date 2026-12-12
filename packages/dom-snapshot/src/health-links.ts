@@ -18,12 +18,14 @@
 
 import {
   closestComposed,
+  composedText,
   isRenderedInComposedTree,
   querySelectorAllDeep,
   walkComposedTree,
 } from "./composed-tree.js";
 import { SHADOW_BOUNDARY, shadowHostChain } from "./element-ref.js";
 import { capturedText } from "./health-privacy.js";
+import { fnv1a } from "./health-state-signature.js";
 import { shadowRootOf } from "./shadow-roots.js";
 
 export interface DiscoverableLink {
@@ -39,6 +41,32 @@ export interface DiscoverableLink {
   destructiveReason: string | null;
   /** Where the anchor is, across shadow boundaries (`buildComposedDomPath`), so a click replay can find it again. */
   domPath: string;
+  /** Salted hash of what the anchor is (`computeTargetId`): a click re-checks it on the element it resolves. */
+  targetId: string;
+}
+
+export interface TargetIdOptions {
+  /** Mixed into every `targetId`, so the hash of a control's raw text cannot be looked up outside the run that chose the salt. */
+  salt?: string;
+}
+
+/**
+ * Identity of a control a click may land on: tag, role, raw in-frame text,
+ * `href` and `aria-label`, salted and hashed. The raw text never leaves the
+ * frame; only this hash does. A path resolving to a different control (a
+ * rerender, a reused slot) no longer carries the same id (B2).
+ */
+export function computeTargetId(el: Element, salt = ""): string {
+  return fnv1a(
+    [
+      salt,
+      el.tagName.toLowerCase(),
+      el.getAttribute("role") ?? "",
+      composedText(el),
+      el.getAttribute("href")?.trim() ?? "",
+      el.getAttribute("aria-label") ?? "",
+    ].join("\u0001"),
+  );
 }
 
 /**
@@ -106,9 +134,49 @@ function discoverableTarget(
   }
 }
 
-export interface CollectDiscoverableLinksOptions {
+export interface CollectDiscoverableLinksOptions extends TargetIdOptions {
   /** Caps how many links are returned (perf/message-size bound). Defaults to 300. */
   maxLinks?: number;
+}
+
+/** The record `collectDiscoverableLinks` gives `a`, or null when it is not a discoverable link. Also what a click re-checks the element it resolved against. */
+export function discoverableLinkFor(
+  a: Element,
+  doc: Document,
+  options: TargetIdOptions = {},
+): DiscoverableLink | null {
+  if (!a.matches("a[href]")) return null;
+  const target = discoverableTarget(a, doc);
+  if (!target) return null;
+  const { trimmed, absoluteUrl } = target;
+
+  let sameOrigin = false;
+  try {
+    sameOrigin = new URL(absoluteUrl).origin === (doc.location?.origin ?? "");
+  } catch {
+    sameOrigin = false;
+  }
+
+  const text = capturedText(a);
+  const destructiveReason = matchesDestructiveKeyword(
+    trimmed,
+    text,
+    a.getAttribute("aria-label"),
+    a.getAttribute("class"),
+    a.getAttribute("id"),
+    a.getAttribute("title"),
+  );
+
+  return {
+    href: trimmed,
+    absoluteUrl,
+    sameOrigin,
+    text,
+    looksDestructive: destructiveReason !== null,
+    destructiveReason,
+    domPath: buildComposedDomPath(a),
+    targetId: computeTargetId(a, options.salt),
+  };
 }
 
 export function collectDiscoverableLinks(
@@ -116,44 +184,15 @@ export function collectDiscoverableLinks(
   options: CollectDiscoverableLinksOptions = {},
 ): DiscoverableLink[] {
   const maxLinks = options.maxLinks ?? 300;
-  const currentOrigin = doc.location?.origin ?? "";
   const seen = new Set<string>();
   const out: DiscoverableLink[] = [];
 
   for (const a of querySelectorAllDeep(doc, "a[href]")) {
     if (out.length >= maxLinks) break;
-    const target = discoverableTarget(a, doc);
-    if (!target) continue;
-    const { trimmed, absoluteUrl } = target;
-    if (seen.has(absoluteUrl)) continue;
-    seen.add(absoluteUrl);
-
-    let sameOrigin = false;
-    try {
-      sameOrigin = new URL(absoluteUrl).origin === currentOrigin;
-    } catch {
-      sameOrigin = false;
-    }
-
-    const text = capturedText(a);
-    const destructiveReason = matchesDestructiveKeyword(
-      trimmed,
-      text,
-      a.getAttribute("aria-label"),
-      a.getAttribute("class"),
-      a.getAttribute("id"),
-      a.getAttribute("title"),
-    );
-
-    out.push({
-      href: trimmed,
-      absoluteUrl,
-      sameOrigin,
-      text,
-      looksDestructive: destructiveReason !== null,
-      destructiveReason,
-      domPath: buildComposedDomPath(a),
-    });
+    const link = discoverableLinkFor(a, doc, options);
+    if (!link || seen.has(link.absoluteUrl)) continue;
+    seen.add(link.absoluteUrl);
+    out.push(link);
   }
 
   return out;
@@ -178,8 +217,10 @@ export function isSafeToDiscover(link: DiscoverableLink): boolean {
  * clicked).
  */
 export interface SafeNavigationCandidate {
-  /** A short, stable-ish description of where this element is in the DOM — used only to re-find it later via `document.elementsFromPoint`-free re-query, never persisted as a selector claim. */
+  /** Where this element is: a full nth-of-type path from the root of each shadow hop (`buildComposedDomPath`), used only to re-find it for a click, never persisted as a selector claim. */
   domPath: string;
+  /** Salted hash of what the control is (`computeTargetId`): a click re-checks it on the element it resolves. */
+  targetId: string;
   role: string | null;
   tagName: string;
   text: string;
@@ -238,11 +279,16 @@ const SUBMIT_LIKE_SELECTOR =
 const SETTING_ITEM_SELECTOR =
   '[role="menuitemradio"], [role="menuitemcheckbox"], [role="switch"], [role="checkbox"], [role="radio"], [role="option"]';
 
+const PATH_STEP = " > ";
+
+/** The element's nth-of-type chain from the top of its own root (the document or a shadow root), with no depth cap: the first step is a direct child of that root. */
 function buildDomPath(el: Element): string {
   const parts: string[] = [];
-  let current: Element | null = el;
-  let depth = 0;
-  while (current && depth < 6) {
+  for (
+    let current: Element | null = el;
+    current;
+    current = current.parentElement
+  ) {
     const tag = current.tagName.toLowerCase();
     let index = 1;
     let sibling = current.previousElementSibling;
@@ -251,17 +297,15 @@ function buildDomPath(el: Element): string {
       sibling = sibling.previousElementSibling;
     }
     parts.unshift(`${tag}:nth-of-type(${index})`);
-    current = current.parentElement;
-    depth++;
   }
-  return parts.join(" > ");
+  return parts.join(PATH_STEP);
 }
 
 /**
  * `buildDomPath` for the element and for each shadow host above it,
- * outermost first, joined with `SHADOW_BOUNDARY`. Each hop is valid only in
- * the root its host lives in; `resolveDomPath` walks them in order. A
- * light-DOM element's path has a single hop, exactly as before.
+ * outermost first, joined with `SHADOW_BOUNDARY`: one hop per shadow host.
+ * Each hop is anchored at the root its host (or the element) lives in;
+ * `locateDomPath` walks them in order.
  */
 export function buildComposedDomPath(el: Element): string {
   return [...shadowHostChain(el), el]
@@ -269,24 +313,59 @@ export function buildComposedDomPath(el: Element): string {
     .join(SHADOW_BOUNDARY);
 }
 
-/** The element a `buildComposedDomPath` path points to, entering each host's shadow root (closed roots too, through `shadowRootOf`), or null. */
-export function resolveDomPath(doc: Document, domPath: string): Element | null {
+/** The ancestor `steps` levels above `el`, or null when the chain is shorter. */
+function ancestorAt(el: Element, steps: number): Element | null {
+  let current: Element | null = el;
+  for (let i = 0; i < steps && current; i++) current = current.parentElement;
+  return current;
+}
+
+/**
+ * Elements in `scope` matching one hop whose chain starts at a direct child
+ * of `scope`. `:scope >` cannot anchor on a Document or a ShadowRoot, and a
+ * shadow root's own selector would otherwise match the same chain at any
+ * depth, so the anchor is checked on each match.
+ */
+function anchoredMatches(scope: Document | ShadowRoot, hop: string): Element[] {
+  const steps = hop.split(PATH_STEP).length - 1;
+  return Array.from(scope.querySelectorAll(hop)).filter(
+    (match) => ancestorAt(match, steps)?.parentNode === scope,
+  );
+}
+
+export type DomPathLocation =
+  | { element: Element }
+  | { element: null; reason: "not-found" | "ambiguous" };
+
+/**
+ * The single element a `buildComposedDomPath` path points to, entering each
+ * host's shadow root (closed roots too, through `shadowRootOf`). A hop that
+ * matches no anchored element, or more than one, fails: a click never goes
+ * to the first of several.
+ */
+export function locateDomPath(doc: Document, domPath: string): DomPathLocation {
   const hops = domPath.split(SHADOW_BOUNDARY);
   let scope: Document | ShadowRoot = doc;
   for (let i = 0; i < hops.length; i++) {
-    let found: Element | null;
+    let matches: Element[];
     try {
-      found = scope.querySelector(hops[i]!);
+      matches = anchoredMatches(scope, hops[i]!);
     } catch {
-      return null;
+      return { element: null, reason: "not-found" };
     }
-    if (!found) return null;
-    if (i === hops.length - 1) return found;
-    const shadow = shadowRootOf(found);
-    if (!shadow) return null;
+    if (matches.length === 0) return { element: null, reason: "not-found" };
+    if (matches.length > 1) return { element: null, reason: "ambiguous" };
+    if (i === hops.length - 1) return { element: matches[0]! };
+    const shadow = shadowRootOf(matches[0]!);
+    if (!shadow) return { element: null, reason: "not-found" };
     scope = shadow;
   }
-  return null;
+  return { element: null, reason: "not-found" };
+}
+
+/** `locateDomPath`'s element, or null. */
+export function resolveDomPath(doc: Document, domPath: string): Element | null {
+  return locateDomPath(doc, domPath).element;
 }
 
 /**
@@ -300,9 +379,53 @@ export function resolveDomPath(doc: Document, domPath: string): Element | null {
  * different shadow roots, joined by slot assignment, as in Infor's IDS
  * menus.
  */
+/** The record `collectSafeNavigationCandidates` gives `item`, or null when it is not a candidate. Also what a click re-checks the element it resolved against. */
+export function safeNavigationCandidateFor(
+  item: Element,
+  doc: Document,
+  options: TargetIdOptions = {},
+): SafeNavigationCandidate | null {
+  if (
+    !item.matches(SAFE_NAV_ITEM_SELECTOR) ||
+    item.matches(SETTING_ITEM_SELECTOR) ||
+    !closestComposed(item, SAFE_NAV_CONTAINER_SELECTOR) ||
+    closestComposed(item, "form")
+  ) {
+    return null;
+  }
+  if (
+    item.matches(SUBMIT_LIKE_SELECTOR) ||
+    item.querySelector(SUBMIT_LIKE_SELECTOR)
+  ) {
+    return null;
+  }
+  if (!isRenderedInComposedTree(item)) return null;
+  if (nestsDiscoverableLink(item, doc)) return null;
+  const text = capturedText(item);
+  if (!text) return null;
+
+  const destructiveReason = matchesDestructiveKeyword(
+    text,
+    item.getAttribute("aria-label"),
+    item.getAttribute("class"),
+    item.getAttribute("id"),
+    item.getAttribute("title"),
+  );
+
+  return {
+    domPath: buildComposedDomPath(item),
+    targetId: computeTargetId(item, options.salt),
+    role: item.getAttribute("role"),
+    tagName: item.tagName.toLowerCase(),
+    text,
+    looksDestructive: destructiveReason !== null,
+    destructiveReason,
+  };
+}
+
 export function collectSafeNavigationCandidates(
   doc: Document,
-  options: { maxCandidates?: number } = {},
+  options: { maxCandidates?: number } & TargetIdOptions = {},
 ): SafeNavigationCandidate[] {
   const maxCandidates = options.maxCandidates ?? 100;
   const out: SafeNavigationCandidate[] = [];
@@ -310,44 +433,10 @@ export function collectSafeNavigationCandidates(
 
   walkComposedTree(doc, (item) => {
     if (out.length >= maxCandidates) return false;
-    if (
-      !item.matches(SAFE_NAV_ITEM_SELECTOR) ||
-      item.matches(SETTING_ITEM_SELECTOR) ||
-      !closestComposed(item, SAFE_NAV_CONTAINER_SELECTOR) ||
-      closestComposed(item, "form")
-    ) {
-      return true;
-    }
-    if (
-      item.matches(SUBMIT_LIKE_SELECTOR) ||
-      item.querySelector(SUBMIT_LIKE_SELECTOR)
-    ) {
-      return true;
-    }
-    if (!isRenderedInComposedTree(item)) return true;
-    if (nestsDiscoverableLink(item, doc)) return true;
-    const text = capturedText(item);
-    if (!text) return true;
-    const domPath = buildComposedDomPath(item);
-    if (seenPaths.has(domPath)) return true;
-    seenPaths.add(domPath);
-
-    const destructiveReason = matchesDestructiveKeyword(
-      text,
-      item.getAttribute("aria-label"),
-      item.getAttribute("class"),
-      item.getAttribute("id"),
-      item.getAttribute("title"),
-    );
-
-    out.push({
-      domPath,
-      role: item.getAttribute("role"),
-      tagName: item.tagName.toLowerCase(),
-      text,
-      looksDestructive: destructiveReason !== null,
-      destructiveReason,
-    });
+    const candidate = safeNavigationCandidateFor(item, doc, options);
+    if (!candidate || seenPaths.has(candidate.domPath)) return true;
+    seenPaths.add(candidate.domPath);
+    out.push(candidate);
     return true;
   });
 

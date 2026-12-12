@@ -371,10 +371,19 @@ Infor LN bundle, whose "Open tab menu" clicks opened a dropdown), `uncertain` �
 `not-discovered` with that reason, `different` → audited as a real new
 state (its own URL is reused since the URL didn't change; the fingerprint
 comparison's reasons become the state's `transitionReason`). A `domPath`
-(an nth-of-type ancestor chain, directly usable as a CSS selector) is
-re-verified as still safe by the content script immediately before
-clicking — defense in depth, never trusting the earlier read-only pass
-alone.
+is the full nth-of-type chain from the top of the element's root, with no
+depth cap and one hop per shadow host (`buildComposedDomPath`); each hop is
+anchored explicitly at its document or shadow root, because `:scope >`
+does not anchor there. Every candidate and link also carries a `targetId`:
+a hash of its tag, role, raw in-frame text, `href` and `aria-label`,
+salted with a random value per crawl, so only the hash leaves the frame.
+Immediately before clicking (`click-safe-navigation-candidate`,
+`click-dom-health-link`), the content script resolves the path with
+`querySelectorAll` and requires exactly one anchored match, recomputes the
+candidate or link record on that element, and clicks only when it still
+verifies as safe and its `targetId` is the one discovery saw; otherwise it
+refuses with the reason (B2). A six-level relative path once resolved to
+the first of several matches, which could be a "Delete" outside the nav.
 
 This is a deliberately conservative design given the risk of executing
 real clicks against a live enterprise application. It is NOT a general
@@ -470,7 +479,7 @@ controls stay `not-explored-by-mode`.
 
 Navigation discovery reads the composed tree: links and controls inside
 shadow roots are found, and their `domPath` joins one path per shadow hop
-with ` >>> ` (`buildComposedDomPath` / `resolveDomPath`). Items with a
+with ` >>> ` (`buildComposedDomPath` / `locateDomPath`). Items with a
 settings role (`menuitemradio`, `menuitemcheckbox`, `switch`, `checkbox`,
 `radio`, `option`) are never proposed: LN's theme and locale menus are
 `menuitemradio` items, and clicking one changes the user's settings.

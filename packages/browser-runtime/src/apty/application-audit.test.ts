@@ -1686,3 +1686,88 @@ describe("runApplicationDomHealthAudit — safe mode on ordinary <nav> sites (B1
     );
   });
 });
+
+describe("runApplicationDomHealthAudit — click target identity (B2)", () => {
+  it("asks the frame to click the control discovery saw, with its targetId and the salt it was computed with", async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    let clicked = false;
+    mockSendMessage.mockImplementation(
+      (_tabId: number, msg: any, _options: unknown, callback: any) => {
+        sent.push(msg);
+        switch (msg.request) {
+          case "collect-dom-health-safe-navigation-candidates":
+            callback({
+              success: true,
+              data: clicked
+                ? []
+                : [
+                    {
+                      domPath:
+                        "html:nth-of-type(1) > body:nth-of-type(1) > nav:nth-of-type(1) > div:nth-of-type(1)",
+                      targetId: "t-orders",
+                      role: "menuitem",
+                      tagName: "div",
+                      text: "Orders",
+                      looksDestructive: false,
+                      destructiveReason: null,
+                    },
+                  ],
+            });
+            return;
+          case "click-safe-navigation-candidate":
+            clicked = true;
+            callback({ success: true, data: { clicked: true } });
+            return;
+          case "collect-dom-health-frame-bundle":
+            callback({
+              success: true,
+              data: {
+                snapshot: snapshotFixture(currentUrl),
+                stateSignature: {
+                  ...stateSignatureFixture(currentUrl),
+                  primaryHeading: clicked ? "Orders" : "Home",
+                },
+              },
+            });
+            return;
+          case "collect-dom-health-links":
+          case "replay-dom-health-element-paths":
+            callback({ success: true, data: [] });
+            return;
+          case "wait-for-dom-stable":
+            callback({ success: true, data: { settled: true, elapsedMs: 0 } });
+            return;
+          case "get-dom-health-navigation-model":
+            callback({
+              success: true,
+              data: { usesHistoryApiRouting: false, historyApiCallCount: 0 },
+            });
+            return;
+          default:
+            callback({ success: false, error: "unhandled message in test" });
+        }
+      },
+    );
+
+    const promise = runApplicationDomHealthAudit(TAB_ID, {
+      discoveryMode: "application-deep",
+    });
+    await vi.runAllTimersAsync();
+    await promise;
+
+    const collect = sent.find(
+      (m) => m.request === "collect-dom-health-safe-navigation-candidates",
+    );
+    const click = sent.find(
+      (m) => m.request === "click-safe-navigation-candidate",
+    );
+    expect(typeof collect?.salt).toBe("string");
+    expect((collect?.salt as string).length).toBeGreaterThan(0);
+    expect(click).toMatchObject({
+      domPath:
+        "html:nth-of-type(1) > body:nth-of-type(1) > nav:nth-of-type(1) > div:nth-of-type(1)",
+      targetId: "t-orders",
+      salt: collect?.salt,
+    });
+  });
+});

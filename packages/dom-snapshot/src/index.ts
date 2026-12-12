@@ -91,11 +91,17 @@ export {
   type CollectDiscoverableLinksOptions,
   collectDiscoverableLinks,
   collectSafeNavigationCandidates,
+  computeTargetId,
   type DiscoverableLink,
+  type DomPathLocation,
+  discoverableLinkFor,
   isSafeNavigationCandidate,
   isSafeToDiscover,
+  locateDomPath,
   resolveDomPath,
   type SafeNavigationCandidate,
+  safeNavigationCandidateFor,
+  type TargetIdOptions,
 } from "./health-links.js";
 export { isIdReferenceAttribute, maskIdReference } from "./health-privacy.js";
 export {

@@ -134,6 +134,7 @@ export interface FrameTaggedLink extends DiscoverableLink {
  */
 export async function collectPageLinks(
   tabId: number,
+  salt = "",
 ): Promise<FrameTaggedLink[]> {
   const frameTree = await getFrameTree(tabId).catch(() => null);
   if (!frameTree) return [];
@@ -145,7 +146,7 @@ export async function collectPageLinks(
         const response = await sendFrameMessage<DiscoverableLink[]>(
           tabId,
           frame.frameId,
-          { request: "collect-dom-health-links" },
+          { request: "collect-dom-health-links", salt },
           DISCOVERY_FRAME_TIMEOUT_MS,
         );
         if (!response.success || !response.data) return [];
@@ -173,6 +174,7 @@ export interface FrameTaggedSafeNavigationCandidate
  */
 export async function collectSafeNavigationCandidates(
   tabId: number,
+  salt = "",
 ): Promise<FrameTaggedSafeNavigationCandidate[]> {
   const frameTree = await getFrameTree(tabId).catch(() => null);
   if (!frameTree) return [];
@@ -184,7 +186,7 @@ export async function collectSafeNavigationCandidates(
         const response = await sendFrameMessage<SafeNavigationCandidate[]>(
           tabId,
           frame.frameId,
-          { request: "collect-dom-health-safe-navigation-candidates" },
+          { request: "collect-dom-health-safe-navigation-candidates", salt },
           DISCOVERY_FRAME_TIMEOUT_MS,
         );
         if (!response.success || !response.data) return [];
@@ -203,16 +205,23 @@ export interface ClickCandidateResult {
   reason?: string;
 }
 
+/** What a click is aimed at: the path to resolve, and the identity the element there must still have (`computeTargetId`, with the salt it was computed with). */
+export interface ClickTarget {
+  domPath: string;
+  targetId: string;
+  salt: string;
+}
+
 async function requestClick(
   tabId: number,
   frameId: number,
   request: string,
-  domPath: string,
+  target: ClickTarget,
 ): Promise<ClickCandidateResult> {
   const response = await sendFrameMessage<ClickCandidateResult>(
     tabId,
     frameId,
-    { request, domPath },
+    { request, ...target },
     DISCOVERY_FRAME_TIMEOUT_MS,
   );
   if (!response.success || !response.data) {
@@ -228,20 +237,21 @@ async function requestClick(
  * One of the two functions in DOM Health that can cause a real click.
  * Never called unless the caller has explicitly enabled
  * `allowClickDiscovery` (default off — see `application-audit.ts`), and
- * the content script itself re-verifies the candidate is still safe
- * (same-container, non-destructive, non-form) immediately before clicking
- * — defense in depth, never trusting a single check.
+ * the content script itself re-verifies, on the one element the path
+ * resolves to, that it is still a safe candidate (same-container,
+ * non-destructive, non-form) with the same `targetId` immediately before
+ * clicking — defense in depth, never trusting a single check.
  */
 export async function clickSafeNavigationCandidate(
   tabId: number,
   frameId: number,
-  domPath: string,
+  target: ClickTarget,
 ): Promise<ClickCandidateResult> {
   return requestClick(
     tabId,
     frameId,
     "click-safe-navigation-candidate",
-    domPath,
+    target,
   );
 }
 
@@ -254,9 +264,9 @@ export async function clickSafeNavigationCandidate(
 export async function clickDiscoveredLink(
   tabId: number,
   frameId: number,
-  domPath: string,
+  target: ClickTarget,
 ): Promise<ClickCandidateResult> {
-  return requestClick(tabId, frameId, "click-dom-health-link", domPath);
+  return requestClick(tabId, frameId, "click-dom-health-link", target);
 }
 
 export interface NavigationModel {

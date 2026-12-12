@@ -186,6 +186,56 @@ describe("collectSafeNavigationCandidates", () => {
   });
 });
 
+describe("domPath (B2)", () => {
+  it("is anchored at the document and resolves only to exactly one element", () => {
+    setHtml(
+      '<main><div><span role="menuitem">A</span></div></main><nav><div><span role="menuitem">B</span></div></nav>',
+    );
+    const [b] = collectSafeNavigationCandidates(document);
+
+    expect(
+      b!.domPath.startsWith("html:nth-of-type(1) > body:nth-of-type(1) > nav"),
+    ).toBe(true);
+    expect(resolveDomPath(document, b!.domPath)).toBe(
+      document.querySelector("nav span"),
+    );
+    expect(resolveDomPath(document, "html > body > * > div > span")).toBeNull();
+    expect(
+      resolveDomPath(document, "div:nth-of-type(1) > span:nth-of-type(1)"),
+    ).toBeNull();
+  });
+
+  it("anchors each shadow hop at its own root, with no depth cap", () => {
+    setHtml("<x-shell></x-shell>");
+    const shadow = document
+      .querySelector("x-shell")!
+      .attachShadow({ mode: "open" });
+    shadow.innerHTML = `<nav>${"<div>".repeat(8)}<a role="menuitem">Deep</a>${"</div>".repeat(8)}</nav><div><a role="menuitem">Other</a></div>`;
+    const [deep] = collectSafeNavigationCandidates(document);
+
+    expect(deep!.domPath.split(" >>> ")[1]!.split(" > ")).toHaveLength(10);
+    expect(resolveDomPath(document, deep!.domPath)).toBe(
+      shadow.querySelector("nav a"),
+    );
+  });
+
+  it("gives a control a salted targetId that changes with its text", () => {
+    setHtml('<nav><div role="menuitem">Orders</div></nav>');
+    const first = collectSafeNavigationCandidates(document, { salt: "a" })[0]!;
+    const otherSalt = collectSafeNavigationCandidates(document, {
+      salt: "b",
+    })[0]!;
+    document.querySelector("div")!.textContent = "Invoices";
+    const renamed = collectSafeNavigationCandidates(document, {
+      salt: "a",
+    })[0]!;
+
+    expect(first.targetId).toMatch(/^[0-9a-f]+$/);
+    expect(otherSalt.targetId).not.toBe(first.targetId);
+    expect(renamed.targetId).not.toBe(first.targetId);
+  });
+});
+
 describe("discovery in the composed tree", () => {
   it("finds a navigation item inside a shadow root and gives it a path that resolves back to it", () => {
     setHtml("<x-shell></x-shell>");

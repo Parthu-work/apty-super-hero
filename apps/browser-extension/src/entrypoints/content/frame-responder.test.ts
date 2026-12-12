@@ -8,7 +8,11 @@ vi.hoisted(() => {
   };
 });
 
-import { collectDomHealthSnapshot } from "@apty/dom-snapshot";
+import {
+  buildComposedDomPath,
+  collectDomHealthSnapshot,
+  computeTargetId,
+} from "@apty/dom-snapshot";
 import {
   collectShadowRoots,
   handleFrameMessage,
@@ -137,10 +141,14 @@ describe("frame responder", () => {
 
     const response = await ask({
       request: "click-safe-navigation-candidate",
-      domPath: "#delete",
+      domPath: buildComposedDomPath(button),
+      targetId: computeTargetId(button),
     });
 
-    expect(response.data.clicked).toBe(false);
+    expect(response.data).toEqual({
+      clicked: false,
+      reason: "This control no longer verifies as a safe navigation candidate.",
+    });
     expect(click).not.toHaveBeenCalled();
   });
 
@@ -159,10 +167,83 @@ describe("frame responder", () => {
     const response = await ask({
       request: "click-safe-navigation-candidate",
       domPath: candidate.domPath,
+      targetId: candidate.targetId,
     });
 
     expect(response.data.clicked).toBe(true);
     expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it("never misdirects a click to an element outside the nav that shares the control's last six levels (B2)", async () => {
+    const chain = (inner: string) =>
+      "<div><div><div><div><div>".concat(
+        inner,
+        "</div></div></div></div></div>",
+      );
+    document.body.innerHTML = `
+      <main>${chain('<div id="delete">Delete</div>')}</main>
+      <nav>${chain('<div role="menuitem" id="open">Open</div>')}</nav>`;
+    const deleteClick = vi
+      .spyOn(document.getElementById("delete")!, "click")
+      .mockImplementation(() => {});
+    const openClick = vi
+      .spyOn(document.getElementById("open")!, "click")
+      .mockImplementation(() => {});
+    const candidates = (
+      await ask({
+        request: "collect-dom-health-safe-navigation-candidates",
+        salt: "s1",
+      })
+    ).data;
+    expect(candidates.map((c: { text: string }) => c.text)).toEqual(["Open"]);
+
+    const response = await ask({
+      request: "click-safe-navigation-candidate",
+      domPath: candidates[0].domPath,
+      targetId: candidates[0].targetId,
+      salt: "s1",
+    });
+
+    expect(response.data.clicked).toBe(true);
+    expect(openClick).toHaveBeenCalledTimes(1);
+    expect(deleteClick).not.toHaveBeenCalled();
+  });
+
+  it("refuses a path that matches more than one element, and a control whose identity changed (B2)", async () => {
+    document.body.innerHTML =
+      '<nav><div role="menuitem">Orders</div><div role="menuitem">Invoices</div></nav>';
+    const items = Array.from(
+      document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    );
+    const clicks = items.map((item) =>
+      vi.spyOn(item, "click").mockImplementation(() => {}),
+    );
+    const [orders] = (
+      await ask({
+        request: "collect-dom-health-safe-navigation-candidates",
+        salt: "s1",
+      })
+    ).data;
+
+    const ambiguous = await ask({
+      request: "click-safe-navigation-candidate",
+      domPath: "html > body > nav > div",
+      targetId: orders.targetId,
+      salt: "s1",
+    });
+    items[0]!.textContent = "Reports";
+    const changed = await ask({
+      request: "click-safe-navigation-candidate",
+      domPath: orders.domPath,
+      targetId: orders.targetId,
+      salt: "s1",
+    });
+
+    expect(ambiguous.data).toMatchObject({ clicked: false });
+    expect(ambiguous.data.reason).toMatch(/more than one element/);
+    expect(changed.data).toMatchObject({ clicked: false });
+    expect(changed.data.reason).toMatch(/different control/);
+    for (const click of clicks) expect(click).not.toHaveBeenCalled();
   });
 
   it("clicks a discovered link only while it still verifies as a safe same-origin link", async () => {
@@ -176,10 +257,12 @@ describe("frame responder", () => {
     const safe = await ask({
       request: "click-dom-health-link",
       domPath: links[0].domPath,
+      targetId: links[0].targetId,
     });
     const unsafe = await ask({
       request: "click-dom-health-link",
       domPath: links[1].domPath,
+      targetId: links[1].targetId,
     });
 
     expect(safe.data.clicked).toBe(true);
