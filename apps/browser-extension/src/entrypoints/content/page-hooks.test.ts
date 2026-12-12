@@ -1,7 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  CLICK_LISTENER_PROBE_EVENT,
   HISTORY_API_EVENT,
   HISTORY_SYNC_REQUEST_EVENT,
+  hasClickListener,
   parseHistoryTotals,
   SHADOW_ATTACHED_EVENT,
 } from "./page-events";
@@ -178,5 +180,100 @@ describe("attachShadow hook (re-audit N-5)", () => {
       "not supported",
     );
     expect(announcements()).toBe(0);
+  });
+});
+
+describe("click-listener hook and probe (DOM Readiness F1)", () => {
+  const frames: HTMLIFrameElement[] = [];
+
+  /** A same-origin frame is a separate realm with its own EventTarget prototype, standing in for the page's MAIN world. */
+  function pageFrame() {
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    frames.push(frame);
+    const win = frame.contentWindow!;
+    return { win, doc: win.document };
+  }
+
+  afterEach(() => {
+    for (const frame of frames.splice(0)) frame.remove();
+  });
+
+  it("answers true only for elements the page gave a click, mousedown or pointerdown listener", () => {
+    const { win, doc } = pageFrame();
+    installPageHooks(win);
+    const [click, mousedown, pointerdown, keydown, none] = [1, 2, 3, 4, 5].map(
+      () => doc.body.appendChild(doc.createElement("div")),
+    );
+    click!.addEventListener("click", () => {});
+    mousedown!.addEventListener("mousedown", () => {}, { passive: true });
+    pointerdown!.addEventListener("pointerdown", { handleEvent() {} });
+    keydown!.addEventListener("keydown", () => {});
+
+    expect(
+      [click, mousedown, pointerdown, keydown, none].map((el) =>
+        hasClickListener(el!),
+      ),
+    ).toEqual([true, true, true, false, false]);
+  });
+
+  it("sees elements inside an open shadow root", () => {
+    const { win, doc } = pageFrame();
+    installPageHooks(win);
+    const host = doc.body.appendChild(doc.createElement("x-card"));
+    const inner = host
+      .attachShadow({ mode: "open" })
+      .appendChild(doc.createElement("span"));
+    inner.addEventListener("click", () => {});
+
+    expect(hasClickListener(inner)).toBe(true);
+    expect(hasClickListener(host)).toBe(false);
+  });
+
+  it("answers false when the hooks are not installed, and leaves no listener or attribute behind", () => {
+    const { doc } = pageFrame();
+    const el = doc.body.appendChild(doc.createElement("div"));
+    el.addEventListener("click", () => {});
+
+    expect(hasClickListener(el)).toBe(false);
+    expect(el.attributes).toHaveLength(0);
+  });
+
+  it("ignores listeners on non-elements and null listeners", () => {
+    const { win, doc } = pageFrame();
+    installPageHooks(win);
+    doc.addEventListener("click", () => {});
+    const el = doc.body.appendChild(doc.createElement("div"));
+    el.addEventListener("click", null as never);
+
+    expect(hasClickListener(doc.body)).toBe(false);
+    expect(hasClickListener(el)).toBe(false);
+  });
+
+  it("keeps the page's addEventListener behaviour: the listener runs and errors pass through", () => {
+    const { win, doc } = pageFrame();
+    installPageHooks(win);
+    const el = doc.body.appendChild(doc.createElement("button"));
+    const onClick = vi.fn();
+
+    expect(el.addEventListener("click", onClick)).toBeUndefined();
+    el.click();
+
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(() =>
+      el.addEventListener("click", "not a listener" as never),
+    ).toThrow();
+  });
+
+  it("keeps the probe from reaching the page's own listeners", () => {
+    const { win, doc } = pageFrame();
+    installPageHooks(win);
+    const seen = vi.fn();
+    win.addEventListener(CLICK_LISTENER_PROBE_EVENT, seen, true);
+    const el = doc.body.appendChild(doc.createElement("div"));
+
+    hasClickListener(el);
+
+    expect(seen).not.toHaveBeenCalled();
   });
 });

@@ -47,6 +47,33 @@ export type {
   ZIndexSource,
 } from "./dom-profile-types.js";
 export {
+  type AccessibleNameFacts,
+  type AncestorSummary,
+  type ClickListenerProbe,
+  type CollectElementRecordsOptions,
+  type CorrelationKey,
+  type CorrelationKeyParts,
+  collectElementRecords,
+  ELEMENT_EVIDENCE_LIMITS,
+  type ElementAttribute,
+  type ElementGroup,
+  type ElementImportance,
+  type ElementRecord,
+  type ElementRecordsResult,
+  hashWithSalt,
+  isIdentifierShaped,
+  isInteractiveElement,
+  isPresent,
+  minimiseValue,
+  type NameQuality,
+  normaliseName,
+  presenceIndex,
+  type ReachFacts,
+  shapeToken,
+  type ValueShapeClass,
+  valueShapeClass,
+} from "./element-evidence.js";
+export {
   buildElementRef,
   describeElementRef,
   ELEMENT_REF_VERSION,
@@ -165,6 +192,11 @@ export {
   parseIgnoredRootMatcher,
 } from "./ignored-roots.js";
 export { buildTextSnapshot, formatSnapshot } from "./manager.js";
+export {
+  type NavigationFacts,
+  type NavigationType,
+  readNavigationFacts,
+} from "./navigation-facts.js";
 export { searchAndFormat, searchSnapshotText } from "./query.js";
 export { shadowRootOf } from "./shadow-roots.js";
 export {
