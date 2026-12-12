@@ -66,6 +66,7 @@ export {
   type ThresholdOverrides,
   thresholdReport,
 } from "./dom-health-thresholds.js";
+export * from "./dom-readiness/index.js";
 export type {
   DesEvidence,
   ElementExplanation,
