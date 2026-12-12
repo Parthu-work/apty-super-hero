@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Manage Orders</title>
+  <style>
+    body { margin: 0; font: 14px "72", Arial, sans-serif; background: #f5f6f7; }
+    .sapTntToolPage { display: flex; flex-direction: column; }
+    .sapFShellBar { display: flex; gap: 16px; align-items: center; padding: 8px 16px; background: #354a5f; color: #fff; }
+    .sapTntToolPageContentWrapper { display: flex; }
+    .sapTntNL { list-style: none; margin: 0; padding: 0; width: 200px; }
+    .sapTntNLI { padding: 10px 16px; cursor: pointer; }
+    .sapMPage { padding: 12px; flex: 1; }
+    .sapMBtn { border: 1px solid #0a6ed1; border-radius: 4px; background: #fff; padding: 4px 10px; }
+    .sapMGT { display: inline-block; width: 160px; height: 120px; margin: 8px; padding: 8px; background: #fff; border-radius: 8px; cursor: pointer; }
+    .sapMLabel { display: block; margin-top: 8px; }
+  </style>
+</head>
+<body class="sapUiBody sapUiSizeCompact" role="application">
+  <div id="content" data-sap-ui-area="content" class="sapUiArea">
+    <div id="orders---app" data-sap-ui="orders---app" class="sapUiView sapUiXMLView sapMNavItem">
+      <div id="orders---app--toolPage" class="sapTntToolPage">
+        <div class="sapTntToolPageHeader"><div id="orders---app--shellBar" class="sapFShellBar"><span class="sapFShellBarTitle">Manage Orders</span><span id="orders---app--avatar" data-sap-ui="orders---app--avatar" role="button" tabindex="0" aria-label="Jane Example" title="Profile" class="sapFAvatar sapFAvatarCircle sapFAvatarXS sapFAvatarAccent6" data-dr-gt="profile">JE</span></div></div>
+        <div class="sapTntToolPageContentWrapper">
+          <ul id="orders---app--sideNavigation-tree" role="tree" class="sapTntNL">
+            <li id="orders---app--navHome" data-sap-ui="orders---app--navHome" role="treeitem" tabindex="-1" aria-level="1" class="sapTntNLI sapTntNLIFirstLevel" data-href="#/home" data-dr-gt="nav-home"><span class="sapTntNLIText">Home</span></li>
+            <li id="orders---app--navOrders" data-sap-ui="orders---app--navOrders" role="treeitem" tabindex="-1" aria-level="1" class="sapTntNLI sapTntNLIFirstLevel" data-href="#/orders" data-dr-gt="nav-orders"><span class="sapTntNLIText">Orders</span></li>
+            <li id="orders---app--navNewOrder" data-sap-ui="orders---app--navNewOrder" role="treeitem" tabindex="-1" aria-level="1" class="sapTntNLI sapTntNLIFirstLevel" data-href="#/orders/new" data-dr-gt="nav-new-order"><span class="sapTntNLIText">New order</span></li>
+            <li id="orders---app--navReports" data-sap-ui="orders---app--navReports" role="treeitem" tabindex="-1" aria-level="1" class="sapTntNLI sapTntNLIFirstLevel" data-href="#/reports" data-dr-gt="nav-reports"><span class="sapTntNLIText">Reports</span></li>
+          </ul>
+          <div id="orders---app--pages" class="sapMNav"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <template data-route="#/home">
+      <div id="__xmlview0" data-sap-ui="__xmlview0" class="sapUiView sapUiXMLView sapMNavItem"><div id="__xmlview0--homePage" data-sap-ui="__xmlview0--homePage" class="sapMPage sapMPageWithHeader">
+        <header class="sapMPageHeader"><div class="sapMIBar sapMBar sapMHeader-CTX"><div class="sapMBarMiddle"><span class="sapMTitle sapMTitleStyleAuto"><span>Home</span></span></div></div></header>
+        <section id="__xmlview0--homePage-cont" class="sapMPageEnableScrolling">
+          <button id="__xmlview0--refreshButton" data-sap-ui="__xmlview0--refreshButton" class="sapMBtn sapMBtnBase" data-dr-gt="refresh"><span id="__xmlview0--refreshButton-inner" class="sapMBtnInner sapMBtnHoverable sapMFocusable sapMBtnText sapMBtnDefault"><span id="__xmlview0--refreshButton-content" class="sapMBtnContent"><bdi id="__xmlview0--refreshButton-BDI-content">Refresh</bdi></span></span></button>
+          <div id="__xmlview0--tiles" class="sapMFlexBox sapMHBox sapMFlexBoxWrapWrap">
+            <div id="__tile0" data-sap-ui="__tile0" tabindex="0" role="link" aria-roledescription="Generic Tile" class="sapMGT OneByOne sapMPointer" data-dr-gt="tile-open"><div class="sapMGTHdrContent"><div class="sapMGTTitle"><span>Open orders</span></div></div><div class="sapMGTContent"><span class="sapMNCValueScr">12</span></div></div>
+            <div id="__tile1" data-sap-ui="__tile1" tabindex="0" role="link" aria-roledescription="Generic Tile" class="sapMGT OneByOne sapMPointer" data-dr-gt="tile-blocked"><div class="sapMGTHdrContent"><div class="sapMGTTitle"><span>Blocked orders</span></div></div><div class="sapMGTContent"><span class="sapMNCValueScr">1</span></div></div>
+            <div id="__tile2" data-sap-ui="__tile2" tabindex="0" role="link" aria-roledescription="Generic Tile" class="sapMGT OneByOne sapMPointer" data-dr-gt="tile-overdue"><div class="sapMGTHdrContent"><div class="sapMGTTitle"><span>Overdue deliveries</span></div></div><div class="sapMGTContent"><span class="sapMNCValueScr">3</span></div></div>
+          </div>
+        </section>
+      </div></div>
+  </template>
+  <template data-route="#/orders">
+      <div id="__xmlview0" data-sap-ui="__xmlview0" class="sapUiView sapUiXMLView sapMNavItem"><div id="__xmlview0--ordersPage" data-sap-ui="__xmlview0--ordersPage" class="sapMPage sapMPageWithHeader">
+        <header class="sapMPageHeader"><div class="sapMIBar sapMBar sapMHeader-CTX"><div class="sapMBarMiddle"><span class="sapMTitle sapMTitleStyleAuto"><span>Orders</span></span></div></div></header>
+        <section id="__xmlview0--ordersPage-cont" class="sapMPageEnableScrolling">
+          <div id="__xmlview0--toolbar" role="toolbar" class="sapMTB sapMTBNewFlex sapMTBStandard">
+            <div id="__xmlview0--search" data-sap-ui="__xmlview0--search" class="sapMSF sapMBarChild"><form id="__xmlview0--search-F" class="sapMSFF"><input id="__xmlview0--search-I" type="search" autocomplete="off" placeholder="Search" class="sapMSFI" data-dr-gt="search-orders"><div id="__xmlview0--search-reset" class="sapMSFR sapMSFB" aria-hidden="true" title="Clear"></div><div id="__xmlview0--search-search" class="sapMSFS sapMSFB" aria-hidden="true" title="Search"></div></form></div>
+            <div id="__xmlview0--statusSelect" data-sap-ui="__xmlview0--statusSelect" role="combobox" aria-haspopup="listbox" aria-expanded="false" tabindex="0" class="sapMSlt sapMSltDefault sapMSltHoverable sapMSltWithArrow sapMBarChild" data-dr-gt="status-filter"><span id="__xmlview0--statusSelect-label" class="sapMSltLabel">All</span><span id="__xmlview0--statusSelect-arrow" class="sapMSltArrow"></span></div>
+            <button id="__xmlview0--addButton" data-sap-ui="__xmlview0--addButton" class="sapMBtn sapMBtnBase sapMBarChild" data-dr-gt="add-order"><span id="__xmlview0--addButton-inner" class="sapMBtnInner sapMBtnHoverable sapMFocusable sapMBtnText sapMBtnDefault"><span id="__xmlview0--addButton-content" class="sapMBtnContent"><bdi id="__xmlview0--addButton-BDI-content">Add</bdi></span></span></button>
+            <button id="__button0" data-sap-ui="__button0" class="sapMBtn sapMBtnBase sapMBarChild" data-dr-gt="export-orders"><span id="__button0-inner" class="sapMBtnInner sapMBtnHoverable sapMFocusable sapMBtnText sapMBtnDefault"><span id="__button0-content" class="sapMBtnContent"><bdi id="__button0-BDI-content">Export</bdi></span></span></button>
+          </div>
+          <div id="__xmlview0--ordersTable" data-sap-ui="__xmlview0--ordersTable" class="sapMList sapMListBGSolid">
+            <table id="__xmlview0--ordersTable-listUl" role="grid" class="sapMListTbl">
+              <thead><tr id="__xmlview0--ordersTable-tblHeader" class="sapMListTblHeader"><th class="sapMListTblCell">Order</th><th class="sapMListTblCell">Customer</th><th class="sapMListTblCell">Status</th><th class="sapMListTblCell"></th></tr></thead>
+              <tbody id="__xmlview0--ordersTable-tblBody">
+              <tr id="__item2-__xmlview0--ordersTable-0" data-sap-ui="__item2-__xmlview0--ordersTable-0" tabindex="-1" role="row" class="sapMLIB sapMLIB-CTX sapMLIBShowSeparator sapMLIBTypeInactive sapMListTblRow"><td class="sapMListTblCell"><span class="sapMText">4500001</span></td><td class="sapMListTblCell"><span class="sapMText">Jane Example</span></td><td class="sapMListTblCell"><span class="sapMObjStatus">Open</span></td><td class="sapMListTblCell"><button id="__button1-__xmlview0--ordersTable-0" data-sap-ui="__button1-__xmlview0--ordersTable-0" class="sapMBtn sapMBtnBase" data-dr-gt="detail-4500001"><span id="__button1-__xmlview0--ordersTable-0-inner" class="sapMBtnInner sapMBtnHoverable sapMFocusable sapMBtnText sapMBtnTransparent"><span id="__button1-__xmlview0--ordersTable-0-content" class="sapMBtnContent"><bdi id="__button1-__xmlview0--ordersTable-0-BDI-content">Details</bdi></span></span></button></td></tr>
+              <tr id="__item2-__xmlview0--ordersTable-1" data-sap-ui="__item2-__xmlview0--ordersTable-1" tabindex="-1" role="row" class="sapMLIB sapMLIB-CTX sapMLIBShowSeparator sapMLIBTypeInactive sapMListTblRow"><td class="sapMListTblCell"><span class="sapMText">4500002</span></td><td class="sapMListTblCell"><span class="sapMText">John Sample</span></td><td class="sapMListTblCell"><span class="sapMObjStatus">In process</span></td><td class="sapMListTblCell"><button id="__button1-__xmlview0--ordersTable-1" data-sap-ui="__button1-__xmlview0--ordersTable-1" class="sapMBtn sapMBtnBase" data-dr-gt="detail-4500002"><span id="__button1-__xmlview0--ordersTable-1-inner" class="sapMBtnInner sapMBtnHoverable sapMFocusable sapMBtnText sapMBtnTransparent"><span id="__button1-__xmlview0--ordersTable-1-content" class="sapMBtnContent"><bdi id="__button1-__xmlview0--ordersTable-1-BDI-content">Details</bdi></span></span></button></td></tr>
+              <tr id="__item2-__xmlview0--ordersTable-2" data-sap-ui="__item2-__xmlview0--ordersTable-2" tabindex="-1" role="row" class="sapMLIB sapMLIB-CTX sapMLIBShowSeparator sapMLIBTypeInactive sapMListTblRow"><td class="sapMListTblCell"><span class="sapMText">4500003</span></td><td class="sapMListTblCell"><span class="sapMText">Alex Placeholder</span></td><td class="sapMListTblCell"><span class="sapMObjStatus">Open</span></td><td class="sapMListTblCell"><button id="__button1-__xmlview0--ordersTable-2" data-sap-ui="__button1-__xmlview0--ordersTable-2" class="sapMBtn sapMBtnBase" data-dr-gt="detail-4500003"><span id="__button1-__xmlview0--ordersTable-2-inner" class="sapMBtnInner sapMBtnHoverable sapMFocusable sapMBtnText sapMBtnTransparent"><span id="__button1-__xmlview0--ordersTable-2-content" class="sapMBtnContent"><bdi id="__button1-__xmlview0--ordersTable-2-BDI-content">Details</bdi></span></span></button></td></tr>
+              <tr id="__item2-__xmlview0--ordersTable-3" data-sap-ui="__item2-__xmlview0--ordersTable-3" tabindex="-1" role="row" class="sapMLIB sapMLIB-CTX sapMLIBShowSeparator sapMLIBTypeInactive sapMListTblRow"><td class="sapMListTblCell"><span class="sapMText">4500004</span></td><td class="sapMListTblCell"><span class="sapMText">Sam Fictional</span></td><td class="sapMListTblCell"><span class="sapMObjStatus">Completed</span></td><td class="sapMListTblCell"><button id="__button1-__xmlview0--ordersTable-3" data-sap-ui="__button1-__xmlview0--ordersTable-3" class="sapMBtn sapMBtnBase" data-dr-gt="detail-4500004"><span id="__button1-__xmlview0--ordersTable-3-inner" class="sapMBtnInner sapMBtnHoverable sapMFocusable sapMBtnText sapMBtnTransparent"><span id="__button1-__xmlview0--ordersTable-3-content" class="sapMBtnContent"><bdi id="__button1-__xmlview0--ordersTable-3-BDI-content">Details</bdi></span></span></button></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div></div>
+  </template>
+  <template data-route="#/orders/new">
+      <div id="__xmlview0" data-sap-ui="__xmlview0" class="sapUiView sapUiXMLView sapMNavItem"><div id="__xmlview0--newOrderPage" data-sap-ui="__xmlview0--newOrderPage" class="sapMPage sapMPageWithHeader sapMPageWithFooter">
+        <header class="sapMPageHeader"><div class="sapMIBar sapMBar sapMHeader-CTX"><div class="sapMBarMiddle"><span class="sapMTitle sapMTitleStyleAuto"><span>New order</span></span></div></div></header>
+        <section id="__xmlview0--newOrderPage-cont" class="sapMPageEnableScrolling">
+          <form class="sapUiForm" onsubmit="return false">
+          <label id="__xmlview0--customerInput-label" for="__xmlview0--customerInput-inner" class="sapMLabel">Customer</label>
+          <div id="__xmlview0--customerInput" data-sap-ui="__xmlview0--customerInput" class="sapMInput sapMInputBase sapMInputBaseHeightMargin"><div id="__xmlview0--customerInput-content" class="sapMInputBaseContentWrapper"><input id="__xmlview0--customerInput-inner" value="" type="text" autocomplete="off" class="sapMInputBaseInner" aria-labelledby="__xmlview0--customerInput-label" data-dr-gt="customer"></div></div>
+          <label id="__input0-label" for="__input0-inner" class="sapMLabel">Quantity</label>
+          <div id="__input0" data-sap-ui="__input0" class="sapMInput sapMInputBase sapMInputBaseHeightMargin"><div id="__input0-content" class="sapMInputBaseContentWrapper"><input id="__input0-inner" value="" type="text" autocomplete="off" class="sapMInputBaseInner" aria-labelledby="__input0-label" data-dr-gt="quantity"></div></div>
+          <label for="__picker0-inner" class="sapMLabel">Delivery date</label>
+          <div id="__picker0" data-sap-ui="__picker0" class="sapMInputBase sapMDP"><div class="sapMInputBaseContentWrapper"><input id="__picker0-inner" type="text" autocomplete="off" class="sapMInputBaseInner" placeholder="MMM d, y" data-dr-gt="delivery-date"></div></div>
+          <label for="__area0-inner" class="sapMLabel">Notes</label>
+          <div id="__area0" data-sap-ui="__area0" class="sapMInputBase sapMTextArea"><div class="sapMInputBaseContentWrapper"><textarea id="__area0-inner" rows="2" class="sapMInputBaseInner sapMTextAreaInner" data-dr-gt="notes"></textarea></div></div>
+          <div id="__xmlview0--expressCheckBox" data-sap-ui="__xmlview0--expressCheckBox" role="checkbox" aria-checked="false" tabindex="0" class="sapMCb sapMCbBg" data-dr-gt="express"><div id="__xmlview0--expressCheckBox-CbBg" class="sapMCbBg sapMCbHoverable"></div><span class="sapMLabel">Express delivery</span></div>
+          </form>
+        </section>
+        <footer class="sapMPageFooter"><div class="sapMIBar sapMTB sapMFooter-CTX" role="toolbar">
+            <button id="__xmlview0--saveButton" data-sap-ui="__xmlview0--saveButton" class="sapMBtn sapMBtnBase sapMBarChild" data-dr-gt="save-order"><span id="__xmlview0--saveButton-inner" class="sapMBtnInner sapMBtnHoverable sapMFocusable sapMBtnText sapMBtnEmphasized"><span id="__xmlview0--saveButton-content" class="sapMBtnContent"><bdi id="__xmlview0--saveButton-BDI-content">Save</bdi></span></span></button>
+            <button id="__button0" data-sap-ui="__button0" class="sapMBtn sapMBtnBase sapMBarChild" data-dr-gt="cancel-order"><span id="__button0-inner" class="sapMBtnInner sapMBtnHoverable sapMFocusable sapMBtnText sapMBtnDefault"><span id="__button0-content" class="sapMBtnContent"><bdi id="__button0-BDI-content">Cancel</bdi></span></span></button>
+        </div></footer>
+      </div></div>
+  </template>
+  <script>
+    const render = () => {
+      const tpl = document.querySelector(`template[data-route="${location.hash || "#/home"}"]`);
+      document.getElementById("orders---app--pages").innerHTML = tpl ? tpl.innerHTML : "";
+    };
+    document.getElementById("orders---app--sideNavigation-tree").addEventListener("click", (event) => {
+      const item = event.target.closest("[role=treeitem]");
+      if (item) location.hash = item.getAttribute("data-href");
+    });
+    addEventListener("hashchange", render);
+    render();
+  </script>
+</body>
+</html>

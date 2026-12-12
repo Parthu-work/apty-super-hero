@@ -1,0 +1,337 @@
+{
+  "framework": "react-mui",
+  "title": "React + MUI order desk",
+  "corpusVersion": "dr1-corpus-1",
+  "shape": "MUI stable Mui* classes, Emotion css-<hash> classes rebuilt per release, React useId :rN: ids per load, data-testid on some controls; hash routes.",
+  "groundTruthAttribute": "data-dr-gt",
+  "releases": ["a", "b"],
+  "screens": [
+    {
+      "id": "dashboard",
+      "path": "index.html#/dashboard"
+    },
+    {
+      "id": "orders",
+      "path": "index.html#/orders"
+    },
+    {
+      "id": "new-order",
+      "path": "index.html#/orders/new"
+    }
+  ],
+  "elementCount": {
+    "a": 33,
+    "b": 34
+  },
+  "expectedChanges": [
+    {
+      "kind": "per-load",
+      "screen": "orders",
+      "gt": "search-orders",
+      "attribute": "id",
+      "pattern": "^:r[0-9a-z]+:$"
+    },
+    {
+      "kind": "per-load",
+      "screen": "orders",
+      "gt": "status-filter",
+      "attribute": "id",
+      "pattern": "^:r[0-9a-z]+:$"
+    },
+    {
+      "kind": "per-load",
+      "screen": "dashboard",
+      "gt": "tab-today",
+      "attribute": "id",
+      "pattern": "^:r[0-9a-z]+:-tab-0$"
+    },
+    {
+      "kind": "per-load",
+      "screen": "new-order",
+      "gt": "customer",
+      "attribute": "id",
+      "pattern": "^:r[0-9a-z]+:$"
+    },
+    {
+      "kind": "per-load",
+      "screen": "new-order",
+      "gt": "notes",
+      "attribute": "id",
+      "pattern": "^:r[0-9a-z]+:$"
+    },
+    {
+      "kind": "css-hash",
+      "screen": "new-order",
+      "gt": "save-order",
+      "classPattern": "^css-",
+      "a": "css-u999191",
+      "b": "css-14b9ss1"
+    },
+    {
+      "kind": "css-hash",
+      "screen": "orders",
+      "gt": "export-orders",
+      "classPattern": "^css-",
+      "a": "css-hx1n69p",
+      "b": "css-j407b0l"
+    },
+    {
+      "kind": "css-hash",
+      "screen": "dashboard",
+      "gt": "nav-orders",
+      "classPattern": "^css-",
+      "a": "css-165to86",
+      "b": "css-7q3qz0i"
+    },
+    {
+      "kind": "css-hash",
+      "screen": "dashboard",
+      "gt": "open-drawer",
+      "classPattern": "^css-",
+      "a": "css-3ab47n1",
+      "b": "css-5yn3s81"
+    },
+    {
+      "kind": "reorder",
+      "screen": "dashboard",
+      "a": ["nav-dashboard", "nav-orders", "nav-new-order", "nav-reports"],
+      "b": ["nav-orders", "nav-dashboard", "nav-reports", "nav-new-order"]
+    },
+    {
+      "kind": "added",
+      "screen": "new-order",
+      "gt": "po-number"
+    },
+    {
+      "kind": "wrapper",
+      "screen": "new-order",
+      "gt": "save-order",
+      "wrapper": "div.MuiStack-root"
+    },
+    {
+      "kind": "wrapper",
+      "screen": "new-order",
+      "gt": "cancel-order",
+      "wrapper": "div.MuiStack-root"
+    },
+    {
+      "kind": "label",
+      "screen": "new-order",
+      "gt": "cancel-order",
+      "a": "Cancel",
+      "b": "Cancelar"
+    }
+  ],
+  "notApplicable": [
+    {
+      "kind": "build-id",
+      "reason": "React and MUI emit no build-scoped ids; useId values change on every load (per-load)."
+    }
+  ],
+  "groundTruth": [
+    {
+      "label": "open-drawer",
+      "screens": ["dashboard", "orders", "new-order"],
+      "a": "header button[aria-label=\"Open drawer\"]",
+      "b": "header button[aria-label=\"Open drawer\"]"
+    },
+    {
+      "label": "account-menu",
+      "screens": ["dashboard", "orders", "new-order"],
+      "a": "[data-testid=\"account-menu\"]",
+      "b": "[data-testid=\"account-menu\"]"
+    },
+    {
+      "label": "nav-dashboard",
+      "screens": ["dashboard", "orders", "new-order"],
+      "a": "nav a.MuiListItemButton-root[href=\"#/dashboard\"]",
+      "b": "nav a.MuiListItemButton-root[href=\"#/dashboard\"]"
+    },
+    {
+      "label": "nav-orders",
+      "screens": ["dashboard", "orders", "new-order"],
+      "a": "nav a.MuiListItemButton-root[href=\"#/orders\"]",
+      "b": "nav a.MuiListItemButton-root[href=\"#/orders\"]"
+    },
+    {
+      "label": "nav-new-order",
+      "screens": ["dashboard", "orders", "new-order"],
+      "a": "nav a.MuiListItemButton-root[href=\"#/orders/new\"]",
+      "b": "nav a.MuiListItemButton-root[href=\"#/orders/new\"]"
+    },
+    {
+      "label": "nav-reports",
+      "screens": ["dashboard", "orders", "new-order"],
+      "a": "nav a.MuiListItemButton-root[href=\"#/reports\"]",
+      "b": "nav a.MuiListItemButton-root[href=\"#/reports\"]"
+    },
+    {
+      "label": "tab-today",
+      "screens": ["dashboard"],
+      "a": "[role=\"tablist\"] > button[role=\"tab\"]:nth-child(1)",
+      "b": "[role=\"tablist\"] > button[role=\"tab\"]:nth-child(1)"
+    },
+    {
+      "label": "tab-week",
+      "screens": ["dashboard"],
+      "a": "[role=\"tablist\"] > button[role=\"tab\"]:nth-child(2)",
+      "b": "[role=\"tablist\"] > button[role=\"tab\"]:nth-child(2)"
+    },
+    {
+      "label": "tab-month",
+      "screens": ["dashboard"],
+      "a": "[role=\"tablist\"] > button[role=\"tab\"]:nth-child(3)",
+      "b": "[role=\"tablist\"] > button[role=\"tab\"]:nth-child(3)"
+    },
+    {
+      "label": "view-open",
+      "screens": ["dashboard"],
+      "a": ".MuiGrid-container > .MuiGrid-item:nth-child(1) .MuiCardActions-root button",
+      "b": ".MuiGrid-container > .MuiGrid-item:nth-child(1) .MuiCardActions-root button"
+    },
+    {
+      "label": "view-shipment",
+      "screens": ["dashboard"],
+      "a": ".MuiGrid-container > .MuiGrid-item:nth-child(2) .MuiCardActions-root button",
+      "b": ".MuiGrid-container > .MuiGrid-item:nth-child(2) .MuiCardActions-root button"
+    },
+    {
+      "label": "view-returns",
+      "screens": ["dashboard"],
+      "a": ".MuiGrid-container > .MuiGrid-item:nth-child(3) .MuiCardActions-root button",
+      "b": ".MuiGrid-container > .MuiGrid-item:nth-child(3) .MuiCardActions-root button"
+    },
+    {
+      "label": "refresh-dashboard",
+      "screens": ["dashboard"],
+      "a": "[data-testid=\"refresh-dashboard\"]",
+      "b": "[data-testid=\"refresh-dashboard\"]"
+    },
+    {
+      "label": "select-ord-1001",
+      "screens": ["orders"],
+      "a": "tbody tr:nth-child(1) input[type=\"checkbox\"]",
+      "b": "tbody tr:nth-child(1) input[type=\"checkbox\"]"
+    },
+    {
+      "label": "edit-ord-1001",
+      "screens": ["orders"],
+      "a": "button[aria-label=\"Edit order ORD-1001\"]",
+      "b": "button[aria-label=\"Edit order ORD-1001\"]"
+    },
+    {
+      "label": "select-ord-1002",
+      "screens": ["orders"],
+      "a": "tbody tr:nth-child(2) input[type=\"checkbox\"]",
+      "b": "tbody tr:nth-child(2) input[type=\"checkbox\"]"
+    },
+    {
+      "label": "edit-ord-1002",
+      "screens": ["orders"],
+      "a": "button[aria-label=\"Edit order ORD-1002\"]",
+      "b": "button[aria-label=\"Edit order ORD-1002\"]"
+    },
+    {
+      "label": "select-ord-1003",
+      "screens": ["orders"],
+      "a": "tbody tr:nth-child(3) input[type=\"checkbox\"]",
+      "b": "tbody tr:nth-child(3) input[type=\"checkbox\"]"
+    },
+    {
+      "label": "edit-ord-1003",
+      "screens": ["orders"],
+      "a": "button[aria-label=\"Edit order ORD-1003\"]",
+      "b": "button[aria-label=\"Edit order ORD-1003\"]"
+    },
+    {
+      "label": "select-ord-1004",
+      "screens": ["orders"],
+      "a": "tbody tr:nth-child(4) input[type=\"checkbox\"]",
+      "b": "tbody tr:nth-child(4) input[type=\"checkbox\"]"
+    },
+    {
+      "label": "edit-ord-1004",
+      "screens": ["orders"],
+      "a": "button[aria-label=\"Edit order ORD-1004\"]",
+      "b": "button[aria-label=\"Edit order ORD-1004\"]"
+    },
+    {
+      "label": "search-orders",
+      "screens": ["orders"],
+      "a": "input[name=\"search\"]",
+      "b": "input[name=\"search\"]"
+    },
+    {
+      "label": "status-filter",
+      "screens": ["orders"],
+      "a": "[role=\"combobox\"].MuiSelect-select",
+      "b": "[role=\"combobox\"].MuiSelect-select"
+    },
+    {
+      "label": "export-orders",
+      "screens": ["orders"],
+      "a": "[data-testid=\"export-orders\"]",
+      "b": "[data-testid=\"export-orders\"]"
+    },
+    {
+      "label": "page-prev",
+      "screens": ["orders"],
+      "a": "button[aria-label=\"Go to previous page\"]",
+      "b": "button[aria-label=\"Go to previous page\"]"
+    },
+    {
+      "label": "page-next",
+      "screens": ["orders"],
+      "a": "button[aria-label=\"Go to next page\"]",
+      "b": "button[aria-label=\"Go to next page\"]"
+    },
+    {
+      "label": "customer",
+      "screens": ["new-order"],
+      "a": "input[name=\"customer\"]",
+      "b": "input[name=\"customer\"]"
+    },
+    {
+      "label": "email",
+      "screens": ["new-order"],
+      "a": "input[name=\"email\"]",
+      "b": "input[name=\"email\"]"
+    },
+    {
+      "label": "quantity",
+      "screens": ["new-order"],
+      "a": "input[name=\"quantity\"]",
+      "b": "input[name=\"quantity\"]"
+    },
+    {
+      "label": "notes",
+      "screens": ["new-order"],
+      "a": "textarea[name=\"notes\"]",
+      "b": "textarea[name=\"notes\"]"
+    },
+    {
+      "label": "rush-order",
+      "screens": ["new-order"],
+      "a": "input[name=\"rush\"]",
+      "b": "input[name=\"rush\"]"
+    },
+    {
+      "label": "cancel-order",
+      "screens": ["new-order"],
+      "a": "form > .MuiBox-root > button.MuiButton-text",
+      "b": "form .MuiStack-root > button.MuiButton-text"
+    },
+    {
+      "label": "save-order",
+      "screens": ["new-order"],
+      "a": "[data-testid=\"save-order\"]",
+      "b": "[data-testid=\"save-order\"]"
+    },
+    {
+      "label": "po-number",
+      "screens": ["new-order"],
+      "a": null,
+      "b": "input[name=\"poNumber\"]"
+    }
+  ]
+}

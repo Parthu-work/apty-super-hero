@@ -1,0 +1,273 @@
+{
+  "framework": "lwc-closed-shadow",
+  "title": "LWC-like CRM with closed shadow roots",
+  "corpusVersion": "dr1-corpus-1",
+  "shape": "Lightning-style custom elements whose controls sit in closed shadow roots (nested two deep in the form), light-DOM header, navigation and list controls with a hashed lwc-<token> scoping class, input-N ids per load; hash routes.",
+  "groundTruthAttribute": "data-dr-gt",
+  "releases": ["a", "b"],
+  "screens": [
+    {
+      "id": "home",
+      "path": "index.html#/home"
+    },
+    {
+      "id": "accounts",
+      "path": "index.html#/accounts"
+    },
+    {
+      "id": "new-account",
+      "path": "index.html#/accounts/new"
+    }
+  ],
+  "elementCount": {
+    "a": 27,
+    "b": 28
+  },
+  "expectedChanges": [
+    {
+      "kind": "per-load",
+      "screen": "home",
+      "gt": "global-search",
+      "attribute": "id",
+      "pattern": "^input-\\d+$"
+    },
+    {
+      "kind": "per-load",
+      "screen": "accounts",
+      "gt": "list-search",
+      "attribute": "id",
+      "pattern": "^input-\\d+$"
+    },
+    {
+      "kind": "per-load",
+      "screen": "new-account",
+      "gt": "acct-name",
+      "attribute": "id",
+      "pattern": "^input-\\d+$"
+    },
+    {
+      "kind": "css-hash",
+      "screen": "home",
+      "gt": "global-search",
+      "classPattern": "^lwc-",
+      "a": "lwc-19pq67zg07q",
+      "b": "lwc-j80ox47gc9j"
+    },
+    {
+      "kind": "css-hash",
+      "screen": "home",
+      "gt": "nav-accounts",
+      "classPattern": "^lwc-",
+      "a": "lwc-19pq67zg07q",
+      "b": "lwc-j80ox47gc9j"
+    },
+    {
+      "kind": "css-hash",
+      "screen": "accounts",
+      "gt": "new-account",
+      "classPattern": "^lwc-",
+      "a": "lwc-19pq67zg07q",
+      "b": "lwc-j80ox47gc9j"
+    },
+    {
+      "kind": "reorder",
+      "screen": "home",
+      "a": ["nav-home", "nav-accounts", "nav-new-account", "nav-cases"],
+      "b": ["nav-accounts", "nav-home", "nav-cases", "nav-new-account"]
+    },
+    {
+      "kind": "added",
+      "screen": "new-account",
+      "gt": "acct-number"
+    },
+    {
+      "kind": "wrapper",
+      "screen": "accounts",
+      "gt": "new-account",
+      "wrapper": "div.slds-button-group"
+    },
+    {
+      "kind": "label",
+      "screen": "accounts",
+      "gt": "new-account",
+      "a": "New",
+      "b": "Nouveau"
+    }
+  ],
+  "notApplicable": [
+    {
+      "kind": "build-id",
+      "reason": "LWC ids are suffixed per load (per-load); none is fixed by the build."
+    }
+  ],
+  "groundTruth": [
+    {
+      "label": "app-launcher",
+      "screens": ["home", "accounts", "new-account"],
+      "a": "button[title=\"App launcher\"]",
+      "b": "button[title=\"App launcher\"]"
+    },
+    {
+      "label": "global-search",
+      "screens": ["home", "accounts", "new-account"],
+      "a": ".slds-global-header__item_search input",
+      "b": ".slds-global-header__item_search input"
+    },
+    {
+      "label": "nav-home",
+      "screens": ["home", "accounts", "new-account"],
+      "a": ".slds-context-bar a[href=\"#/home\"]",
+      "b": ".slds-context-bar a[href=\"#/home\"]"
+    },
+    {
+      "label": "nav-accounts",
+      "screens": ["home", "accounts", "new-account"],
+      "a": ".slds-context-bar a[href=\"#/accounts\"]",
+      "b": ".slds-context-bar a[href=\"#/accounts\"]"
+    },
+    {
+      "label": "nav-new-account",
+      "screens": ["home", "accounts", "new-account"],
+      "a": ".slds-context-bar a[href=\"#/accounts/new\"]",
+      "b": ".slds-context-bar a[href=\"#/accounts/new\"]"
+    },
+    {
+      "label": "nav-cases",
+      "screens": ["home", "accounts", "new-account"],
+      "a": ".slds-context-bar a[href=\"#/cases\"]",
+      "b": ".slds-context-bar a[href=\"#/cases\"]"
+    },
+    {
+      "label": "qa-new-account",
+      "screens": ["home"],
+      "a": "c-quick-actions >>> .slds-button-group button:nth-child(1)",
+      "b": "c-quick-actions >>> .slds-button-group button:nth-child(1)"
+    },
+    {
+      "label": "qa-new-case",
+      "screens": ["home"],
+      "a": "c-quick-actions >>> .slds-button-group button:nth-child(2)",
+      "b": "c-quick-actions >>> .slds-button-group button:nth-child(2)"
+    },
+    {
+      "label": "qa-log-call",
+      "screens": ["home"],
+      "a": "c-quick-actions >>> .slds-button-group button:nth-child(3)",
+      "b": "c-quick-actions >>> .slds-button-group button:nth-child(3)"
+    },
+    {
+      "label": "view-all-accounts",
+      "screens": ["home"],
+      "a": "a.slds-card__footer-action",
+      "b": "a.slds-card__footer-action"
+    },
+    {
+      "label": "list-search",
+      "screens": ["accounts"],
+      "a": ".slds-page-header input[type=\"search\"]",
+      "b": ".slds-page-header input[type=\"search\"]"
+    },
+    {
+      "label": "new-account",
+      "screens": ["accounts"],
+      "a": ".slds-page-header button.slds-button_neutral",
+      "b": ".slds-page-header button.slds-button_neutral"
+    },
+    {
+      "label": "acct-link-1",
+      "screens": ["accounts"],
+      "a": "c-account-list >>> a[data-recordid=\"001xx000003DGb1AAG\"]",
+      "b": "c-account-list >>> a[data-recordid=\"001xx000003DGb1AAG\"]"
+    },
+    {
+      "label": "acct-actions-1",
+      "screens": ["accounts"],
+      "a": "c-account-list >>> tbody tr:nth-child(1) button",
+      "b": "c-account-list >>> tbody tr:nth-child(1) button"
+    },
+    {
+      "label": "acct-link-2",
+      "screens": ["accounts"],
+      "a": "c-account-list >>> a[data-recordid=\"001xx000003DGb2AAG\"]",
+      "b": "c-account-list >>> a[data-recordid=\"001xx000003DGb2AAG\"]"
+    },
+    {
+      "label": "acct-actions-2",
+      "screens": ["accounts"],
+      "a": "c-account-list >>> tbody tr:nth-child(2) button",
+      "b": "c-account-list >>> tbody tr:nth-child(2) button"
+    },
+    {
+      "label": "acct-link-3",
+      "screens": ["accounts"],
+      "a": "c-account-list >>> a[data-recordid=\"001xx000003DGb3AAG\"]",
+      "b": "c-account-list >>> a[data-recordid=\"001xx000003DGb3AAG\"]"
+    },
+    {
+      "label": "acct-actions-3",
+      "screens": ["accounts"],
+      "a": "c-account-list >>> tbody tr:nth-child(3) button",
+      "b": "c-account-list >>> tbody tr:nth-child(3) button"
+    },
+    {
+      "label": "acct-link-4",
+      "screens": ["accounts"],
+      "a": "c-account-list >>> a[data-recordid=\"001xx000003DGb4AAG\"]",
+      "b": "c-account-list >>> a[data-recordid=\"001xx000003DGb4AAG\"]"
+    },
+    {
+      "label": "acct-actions-4",
+      "screens": ["accounts"],
+      "a": "c-account-list >>> tbody tr:nth-child(4) button",
+      "b": "c-account-list >>> tbody tr:nth-child(4) button"
+    },
+    {
+      "label": "acct-name",
+      "screens": ["new-account"],
+      "a": "c-account-form >>> lightning-input[data-field=\"Name\"] >>> input",
+      "b": "c-account-form >>> lightning-input[data-field=\"Name\"] >>> input"
+    },
+    {
+      "label": "acct-phone",
+      "screens": ["new-account"],
+      "a": "c-account-form >>> lightning-input[data-field=\"Phone\"] >>> input",
+      "b": "c-account-form >>> lightning-input[data-field=\"Phone\"] >>> input"
+    },
+    {
+      "label": "acct-website",
+      "screens": ["new-account"],
+      "a": "c-account-form >>> lightning-input[data-field=\"Website\"] >>> input",
+      "b": "c-account-form >>> lightning-input[data-field=\"Website\"] >>> input"
+    },
+    {
+      "label": "acct-industry",
+      "screens": ["new-account"],
+      "a": "c-account-form >>> lightning-select[data-field=\"Industry\"] >>> select",
+      "b": "c-account-form >>> lightning-select[data-field=\"Industry\"] >>> select"
+    },
+    {
+      "label": "acct-description",
+      "screens": ["new-account"],
+      "a": "c-account-form >>> textarea[name=\"Description\"]",
+      "b": "c-account-form >>> textarea[name=\"Description\"]"
+    },
+    {
+      "label": "acct-cancel",
+      "screens": ["new-account"],
+      "a": "c-account-form >>> lightning-button[data-name=\"cancel\"] >>> button",
+      "b": "c-account-form >>> lightning-button[data-name=\"cancel\"] >>> button"
+    },
+    {
+      "label": "acct-save",
+      "screens": ["new-account"],
+      "a": "c-account-form >>> lightning-button[data-name=\"save\"] >>> button",
+      "b": "c-account-form >>> lightning-button[data-name=\"save\"] >>> button"
+    },
+    {
+      "label": "acct-number",
+      "screens": ["new-account"],
+      "a": null,
+      "b": "c-account-form >>> lightning-input[data-field=\"AccountNumber\"] >>> input"
+    }
+  ]
+}

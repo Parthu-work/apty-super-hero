@@ -1,0 +1,15 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Frameset//EN" "http://www.w3.org/TR/html4/frameset.dtd">
+<html>
+<head>
+<title>Account maintenance</title>
+<script type="text/javascript">
+  // The server picked the content page from the request; the hash stands in for it here.
+  var pages = { home: "home.html", accounts: "accounts.html", account: "account.html" };
+  var page = pages[location.hash.slice(1)] || "home.html";
+  document.write('<frameset rows="48,*" border="1" frameborder="1">' +
+    '<frame name="banner" src="top.html" scrolling="no" noresize>' +
+    '<frameset cols="180,*"><frame name="nav" src="nav.html"><frame name="content" src="' + page + '"></frameset>' +
+    "</frameset>");
+</script>
+</head>
+</html>

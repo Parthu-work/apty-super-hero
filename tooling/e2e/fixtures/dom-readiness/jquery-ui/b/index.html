@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Customer ledger</title>
+  <style>
+    body { font: 13px Arial, sans-serif; margin: 0; }
+    .ui-widget-header { background: #e9e9e9; border: 1px solid #ddd; font-weight: bold; padding: 4px; }
+    .ui-menu { list-style: none; margin: 0; padding: 0; display: flex; gap: 2px; }
+    .ui-menu-item-wrapper { padding: 4px 12px; cursor: pointer; }
+    .ui-button { padding: 4px 10px; border: 1px solid #c5c5c5; background: #f6f6f6; border-radius: 3px; }
+    .ui-helper-hidden-accessible { border: 0; clip: rect(0 0 0 0); height: 1px; margin: -1px; overflow: hidden; padding: 0; position: absolute; width: 1px; }
+    .ui-tabs-nav { list-style: none; display: flex; gap: 2px; margin: 0; padding: 2px; }
+    .ui-widget-overlay { display: none; }
+    #content { padding: 12px; }
+  </style>
+</head>
+<body>
+  <div id="header" class="ui-widget-header ui-corner-all"><span>Customer ledger</span></div>
+  <ul id="mainMenu" class="ui-menu ui-widget ui-widget-content ui-corner-all" role="menu" tabindex="0" aria-activedescendant="ui-id-1">
+    <li class="ui-menu-item" role="presentation"><div id="ui-id-1" class="ui-menu-item-wrapper" tabindex="-1" role="menuitem" data-href="#/invoices" data-dr-gt="menu-invoices">Invoices</div></li>
+    <li class="ui-menu-item" role="presentation"><div id="ui-id-2" class="ui-menu-item-wrapper" tabindex="-1" role="menuitem" data-href="#/customers" data-dr-gt="menu-customers">Customers</div></li>
+    <li class="ui-menu-item" role="presentation"><div id="ui-id-3" class="ui-menu-item-wrapper" tabindex="-1" role="menuitem" data-href="#/reports" data-dr-gt="menu-reports">Reports</div></li>
+    <li class="ui-menu-item" role="presentation"><div id="ui-id-4" class="ui-menu-item-wrapper" tabindex="-1" role="menuitem" data-href="#/customers/new" data-dr-gt="menu-new-customer">New customer</div></li>
+  </ul>
+  <div id="content"></div>
+  <template data-route="#/customers">
+    <h2>Customers</h2>
+    <div class="toolbar">
+      <div class="ui-controlgroup ui-controlgroup-horizontal ui-helper-clearfix" role="toolbar">
+        <label for="customerSearch">Find customer</label>
+        <input id="customerSearch" name="customerSearch" class="ui-autocomplete-input" autocomplete="off" data-dr-gt="customer-search">
+        <label for="activeOnly" class="ui-checkboxradio-label ui-corner-all ui-button ui-widget ui-checkboxradio-checked ui-state-active"><span class="ui-checkboxradio-icon ui-corner-all ui-icon ui-icon-background ui-icon-check ui-state-checked"></span><span class="ui-checkboxradio-icon-space"> </span>Active only</label>
+        <input type="checkbox" id="activeOnly" name="activeOnly" class="ui-checkboxradio ui-helper-hidden-accessible" checked data-dr-gt="active-only">
+        <button type="button" id="addCustomer" class="ui-button ui-corner-all ui-widget" data-dr-gt="add-customer"><span class="ui-button-icon ui-icon ui-icon-plus"></span><span class="ui-button-icon-space"> </span>Kunde anlegen</button>
+      </div>
+    </div>
+    <table id="customerTable" class="ui-widget ui-widget-content">
+      <thead class="ui-widget-header"><tr><th>Id</th><th>Name</th><th></th></tr></thead>
+      <tbody>
+          <tr><td>CUS-301</td><td>Jane Example</td><td><button type="button" class="ui-button ui-corner-all ui-widget ui-button-icon-only" title="Edit CUS-301" data-dr-gt="edit-cus-301"><span class="ui-button-icon ui-icon ui-icon-pencil"></span><span class="ui-button-icon-space"> </span>Edit</button></td></tr>
+          <tr><td>CUS-302</td><td>John Sample</td><td><button type="button" class="ui-button ui-corner-all ui-widget ui-button-icon-only" title="Edit CUS-302" data-dr-gt="edit-cus-302"><span class="ui-button-icon ui-icon ui-icon-pencil"></span><span class="ui-button-icon-space"> </span>Edit</button></td></tr>
+          <tr><td>CUS-303</td><td>Alex Placeholder</td><td><button type="button" class="ui-button ui-corner-all ui-widget ui-button-icon-only" title="Edit CUS-303" data-dr-gt="edit-cus-303"><span class="ui-button-icon ui-icon ui-icon-pencil"></span><span class="ui-button-icon-space"> </span>Edit</button></td></tr>
+          <tr><td>CUS-304</td><td>Sam Fictional</td><td><button type="button" class="ui-button ui-corner-all ui-widget ui-button-icon-only" title="Edit CUS-304" data-dr-gt="edit-cus-304"><span class="ui-button-icon ui-icon ui-icon-pencil"></span><span class="ui-button-icon-space"> </span>Edit</button></td></tr>
+      </tbody>
+    </table>
+  </template>
+  <template data-route="#/invoices">
+    <h2>Invoices</h2>
+    <div class="filters">
+      <label for="{{from:dp}}">From</label>
+      <input type="text" name="fromDate" class="hasDatepicker" id="{{from:dp}}" data-dr-gt="invoice-from">
+      <button type="button" id="applyFilter" class="ui-button ui-corner-all ui-widget" data-dr-gt="apply-filter">Apply</button>
+    </div>
+    <div id="invoiceTabs" class="ui-tabs ui-corner-all ui-widget ui-widget-content">
+      <ul role="tablist" class="ui-tabs-nav ui-corner-all ui-helper-reset ui-helper-clearfix ui-widget-header">
+        <li role="tab" tabindex="0" class="ui-tabs-tab ui-corner-top ui-state-default ui-tab ui-tabs-active ui-state-active" aria-controls="tabs-open" aria-labelledby="ui-id-5" aria-selected="true" aria-expanded="true" data-dr-gt="tab-open"><a href="#tabs-open" tabindex="-1" class="ui-tabs-anchor" id="ui-id-5" data-dr-gt="tab-open-link">Open</a></li>
+        <li role="tab" tabindex="-1" class="ui-tabs-tab ui-corner-top ui-state-default ui-tab" aria-controls="tabs-paid" aria-labelledby="ui-id-6" aria-selected="false" aria-expanded="false" data-dr-gt="tab-paid"><a href="#tabs-paid" tabindex="-1" class="ui-tabs-anchor" id="ui-id-6" data-dr-gt="tab-paid-link">Paid</a></li>
+        <li role="tab" tabindex="-1" class="ui-tabs-tab ui-corner-top ui-state-default ui-tab" aria-controls="tabs-overdue" aria-labelledby="ui-id-7" aria-selected="false" aria-expanded="false" data-dr-gt="tab-overdue"><a href="#tabs-overdue" tabindex="-1" class="ui-tabs-anchor" id="ui-id-7" data-dr-gt="tab-overdue-link">Overdue</a></li>
+      </ul>
+      <div id="tabs-open" aria-labelledby="ui-id-5" role="tabpanel" class="ui-tabs-panel ui-corner-bottom ui-widget-content" aria-hidden="false">
+        <table class="ui-widget">
+          <tbody>
+            <tr><td>INV-501</td><td>CUS-301</td><td>120.00</td><td><button type="button" class="ui-button ui-corner-all ui-widget" data-dr-gt="pay-inv-501">Mark paid</button></td></tr>
+            <tr><td>INV-502</td><td>CUS-303</td><td>75.50</td><td><button type="button" class="ui-button ui-corner-all ui-widget" data-dr-gt="pay-inv-502">Mark paid</button></td></tr>
+            <tr><td>INV-503</td><td>CUS-304</td><td>310.00</td><td><button type="button" class="ui-button ui-corner-all ui-widget" data-dr-gt="pay-inv-503">Mark paid</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="tabs-paid" aria-labelledby="ui-id-6" role="tabpanel" class="ui-tabs-panel ui-corner-bottom ui-widget-content" aria-hidden="true" style="display: none;"></div>
+      <div id="tabs-overdue" aria-labelledby="ui-id-7" role="tabpanel" class="ui-tabs-panel ui-corner-bottom ui-widget-content" aria-hidden="true" style="display: none;"></div>
+    </div>
+  </template>
+  <template data-route="#/customers/new">
+    <div tabindex="-1" role="dialog" class="ui-dialog ui-corner-all ui-widget ui-widget-content ui-front ui-draggable ui-resizable" aria-describedby="customerDialog" aria-labelledby="ui-id-5" style="position: relative;">
+      <div class="ui-dialog-titlebar ui-corner-all ui-widget-header ui-helper-clearfix ui-draggable-handle"><span id="ui-id-5" class="ui-dialog-title">New customer</span><button type="button" class="ui-button ui-corner-all ui-widget ui-button-icon-only ui-dialog-titlebar-close" title="Close" data-dr-gt="dialog-close"><span class="ui-button-icon ui-icon ui-icon-closethick"></span><span class="ui-button-icon-space"> </span>Close</button></div>
+      <div id="customerDialog" class="ui-dialog-content ui-widget-content">
+        <form id="customerForm">
+          <fieldset>
+            <label for="customerName">Name</label>
+            <input type="text" name="customerName" id="customerName" class="text ui-widget-content ui-corner-all" data-dr-gt="customer-name">
+            <label for="customerEmail">Email</label>
+            <input type="text" name="customerEmail" id="customerEmail" class="text ui-widget-content ui-corner-all" data-dr-gt="customer-email">
+            <label for="customerPhone">Phone</label>
+            <input type="text" name="customerPhone" id="customerPhone" class="text ui-widget-content ui-corner-all" data-dr-gt="customer-phone">
+            <label for="customerTaxId">Tax number</label>
+            <input type="text" name="customerTaxId" id="customerTaxId" class="text ui-widget-content ui-corner-all" data-dr-gt="customer-tax-id">
+            <label for="customerRegion">Region</label>
+            <select name="customerRegion" id="customerRegion" data-dr-gt="customer-region"><option>North</option><option>South</option><option>East</option><option>West</option></select>
+          </fieldset>
+        </form>
+      </div>
+      <div class="ui-dialog-buttonpane ui-widget-content ui-helper-clearfix"><div class="ui-dialog-buttonset"><button type="button" class="ui-button ui-corner-all ui-widget" data-dr-gt="save-customer">Save</button><button type="button" class="ui-button ui-corner-all ui-widget" data-dr-gt="cancel-customer">Cancel</button></div></div>
+    </div>
+    <div class="ui-widget-overlay ui-front"></div>
+  </template>
+  <script>
+    // {{key:counter}} in a template becomes that counter's next id, once per
+    // key per render; {{:counter}} is always a new one.
+    const formats = {
+      // The datepicker names an id-less input "dp" + the time it was attached.
+      dp: { start: () => 1765500000000 + Math.floor(Math.random() * 1e9), format: (n) => `dp${n}` },
+    };
+    const counters = {};
+    const nextId = (counter) => {
+      if (!(counter in counters)) counters[counter] = formats[counter].start();
+      return formats[counter].format(counters[counter]++);
+    };
+    const stamp = (html) => {
+      const ids = {};
+      return html.replace(/\{\{([\w-]*):(\w+)\}\}/g, (_, key, counter) => {
+        if (!key) return nextId(counter);
+        if (!(key in ids)) ids[key] = nextId(counter);
+        return ids[key];
+      });
+    };
+    const fromTemplate = (selector) => {
+      const tpl = document.querySelector(selector);
+      return tpl ? stamp(tpl.innerHTML) : "";
+    };
+    const render = () => {
+      document.getElementById("content").innerHTML = fromTemplate(`template[data-route="${location.hash || "#/customers"}"]`);
+    };
+    document.getElementById("mainMenu").addEventListener("click", (event) => {
+      const item = event.target.closest("[role=menuitem]");
+      if (item) location.hash = item.getAttribute("data-href");
+    });
+    addEventListener("hashchange", render);
+    render();
+  </script>
+</body>
+</html>

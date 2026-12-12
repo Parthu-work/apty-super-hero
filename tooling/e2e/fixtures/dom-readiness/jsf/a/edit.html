@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Edit order - Order entry</title>
+  <link type="text/css" rel="stylesheet" href="data:text/css,">
+  <style>
+    body { font: 13px Verdana, sans-serif; margin: 0; }
+    #menu ul { list-style: none; display: flex; gap: 16px; margin: 0; padding: 8px; background: #36c; }
+    #menu a { color: #fff; }
+    .content { padding: 12px; }
+    table.panelGrid td { padding: 4px; }
+    table.dataTable td, table.dataTable th { border: 1px solid #ccc; padding: 4px; }
+  </style>
+</head>
+<body>
+  <div id="header"><span class="appTitle">Order entry</span></div>
+  <form id="j_idt8" name="j_idt8" method="post" action="/orders/edit.xhtml" enctype="application/x-www-form-urlencoded">
+    <input type="hidden" name="j_idt8" value="j_idt8">
+    <nav id="menu"><ul>
+      <li><a id="j_idt8:j_idt10" href="index.html" data-dr-gt="menu-dashboard">Dashboard</a></li>
+      <li><a id="j_idt8:j_idt12" href="orders.html" data-dr-gt="menu-orders">Orders</a></li>
+      <li><a id="j_idt8:j_idt14" href="edit.html" data-dr-gt="menu-new-order">New order</a></li>
+      <li><a id="j_idt8:j_idt16" href="index.html?view=reports" data-dr-gt="menu-reports">Reports</a></li>
+    </ul></nav>
+    <input type="hidden" name="javax.faces.ViewState" id="j_idt8:javax.faces.ViewState:0" value="-4242424242424242424:1717171717171717171" autocomplete="off">
+  </form>
+  <div class="content">
+    <h1>Edit order</h1>
+    <form id="editForm" name="editForm" method="post" action="/orders/edit.xhtml" enctype="application/x-www-form-urlencoded">
+      <input type="hidden" name="editForm" value="editForm">
+      <table class="panelGrid">
+        <tbody>
+          <tr><td><label for="editForm:customerName">Customer</label></td><td><input id="editForm:customerName" type="text" name="editForm:customerName" data-dr-gt="customer-name"></td></tr>
+          <tr><td><label for="editForm:email">Email</label></td><td><input id="editForm:email" type="text" name="editForm:email" data-dr-gt="customer-email"></td></tr>
+          <tr><td><label for="editForm:j_idt34">Quantity</label></td><td><input id="editForm:j_idt34" type="text" name="editForm:j_idt34" data-dr-gt="quantity"></td></tr>
+          <tr><td><label for="editForm:status">Status</label></td><td><select id="editForm:status" name="editForm:status" size="1" data-dr-gt="status"><option value="OPEN">Open</option><option value="HOLD">On hold</option><option value="CLOSED">Closed</option></select></td></tr>
+          <tr><td><label for="editForm:j_idt38">Notes</label></td><td><textarea id="editForm:j_idt38" name="editForm:j_idt38" rows="3" cols="40" data-dr-gt="notes"></textarea></td></tr>
+        </tbody>
+      </table>
+      <input id="editForm:save" type="submit" name="editForm:save" value="Save" data-dr-gt="save-order">
+      <input id="editForm:j_idt41" type="submit" name="editForm:j_idt41" value="Cancel" onclick="location.href='orders.html';return false" data-dr-gt="cancel-order">
+      <input type="hidden" name="javax.faces.ViewState" id="editForm:javax.faces.ViewState:1" value="-4242424242424242424:1717171717171717171" autocomplete="off">
+    </form>
+  </div>
+</body>
+</html>

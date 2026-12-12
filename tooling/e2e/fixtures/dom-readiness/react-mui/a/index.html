@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Order desk</title>
+  <style data-emotion="css" data-s="">.css-3ab47n1{display:inline-flex;padding:8px;border-radius:50%;border:0;background:transparent}.css-165to86{display:flex;padding:8px 16px;color:inherit;text-decoration:none}.css-z4rh72h{padding:12px 16px;border:0;background:none}.css-1a0hx3v{padding:16px;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.2)}.css-1j0yb24{display:inline-flex;align-items:center;padding:6px 16px;border-radius:4px;font:500 14px/1.75 Roboto,sans-serif;text-transform:uppercase}.css-oi56zn1{display:flex;flex-direction:row;gap:16px;align-items:center}.css-hx1n69p{display:inline-flex;align-items:center;padding:6px 16px;border-radius:4px;font:500 14px/1.75 Roboto,sans-serif;text-transform:uppercase}.css-8x5l15f{display:flex;gap:16px}.css-1571sv4{padding:16.5px 14px;border:0;width:100%}.css-1i6o60z{margin:8px 0;display:flex;flex-direction:column}.css-20q7331{position:relative;border:1px solid rgba(0,0,0,.23);border-radius:4px}.css-1tg6908{padding:16.5px 14px;min-width:120px}.css-4sy52yp{border-collapse:collapse;width:100%}.css-u999191{display:inline-flex;align-items:center;padding:6px 16px;border-radius:4px;font:500 14px/1.75 Roboto,sans-serif;text-transform:uppercase}.css-bc1dp3p{display:flex;gap:8px;justify-content:flex-end}.css-1s3750r{display:flex;flex-direction:column;max-width:480px}.css-1q1qg4k{display:flex;background:#1976d2;color:#fff}.css-9h18m81{display:flex;align-items:center;gap:16px;padding:0 24px;min-height:64px;width:100%}.css-h89as1u{flex:1;margin:0}.css-mx50am1{display:flex}.css-16jk1x4{width:200px}.css-1d2sz18{list-style:none;margin:0;padding:8px 0}.css-1008z7f{flex:1;padding:24px}</style>
+</head>
+<body>
+  <div id="root">
+    <header class="MuiPaper-root MuiPaper-elevation MuiPaper-elevation4 MuiAppBar-root MuiAppBar-colorPrimary MuiAppBar-positionStatic css-1q1qg4k">
+      <div class="MuiToolbar-root MuiToolbar-gutters MuiToolbar-regular css-9h18m81">
+        <button class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium css-3ab47n1 MuiIconButton-edgeStart" tabindex="0" type="button" aria-label="Open drawer" data-dr-gt="open-drawer">&#9776;</button>
+        <h6 class="MuiTypography-root MuiTypography-h6 MuiTypography-noWrap css-h89as1u">Order desk</h6>
+        <button class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium css-3ab47n1" tabindex="0" type="button" aria-label="Account of Jane Example" data-testid="account-menu" data-dr-gt="account-menu"><div class="MuiAvatar-root MuiAvatar-circular css-9uq7ed1">JE</div></button>
+      </div>
+    </header>
+    <div class="MuiBox-root css-mx50am1">
+      <nav class="MuiDrawer-root MuiDrawer-docked css-16jk1x4" aria-label="Main">
+        <div class="MuiPaper-root MuiPaper-elevation0 MuiDrawer-paper MuiDrawer-paperAnchorDockedLeft css-7y387bx"><ul class="MuiList-root MuiList-padding css-1d2sz18">
+          <li class="MuiListItem-root MuiListItem-padding css-1ym461f">
+            <a class="MuiButtonBase-root MuiListItemButton-root MuiListItemButton-gutters css-165to86" tabindex="0" href="#/dashboard" data-dr-gt="nav-dashboard"><div class="MuiListItemText-root css-ti1hm81"><span class="MuiTypography-root MuiTypography-body1 MuiListItemText-primary css-e5i8gx1">Dashboard</span></div></a>
+          </li>
+          <li class="MuiListItem-root MuiListItem-padding css-1ym461f">
+            <a class="MuiButtonBase-root MuiListItemButton-root MuiListItemButton-gutters css-165to86" tabindex="0" href="#/orders" data-dr-gt="nav-orders"><div class="MuiListItemText-root css-ti1hm81"><span class="MuiTypography-root MuiTypography-body1 MuiListItemText-primary css-e5i8gx1">Orders</span></div></a>
+          </li>
+          <li class="MuiListItem-root MuiListItem-padding css-1ym461f">
+            <a class="MuiButtonBase-root MuiListItemButton-root MuiListItemButton-gutters css-165to86" tabindex="0" href="#/orders/new" data-dr-gt="nav-new-order"><div class="MuiListItemText-root css-ti1hm81"><span class="MuiTypography-root MuiTypography-body1 MuiListItemText-primary css-e5i8gx1">New order</span></div></a>
+          </li>
+          <li class="MuiListItem-root MuiListItem-padding css-1ym461f">
+            <a class="MuiButtonBase-root MuiListItemButton-root MuiListItemButton-gutters css-165to86" tabindex="0" href="#/reports" data-dr-gt="nav-reports"><div class="MuiListItemText-root css-ti1hm81"><span class="MuiTypography-root MuiTypography-body1 MuiListItemText-primary css-e5i8gx1">Reports</span></div></a>
+          </li>
+        </ul></div>
+      </nav>
+      <main class="MuiBox-root css-1008z7f" id="main"></main>
+    </div>
+  </div>
+  <template data-route="#/dashboard">
+      <div class="MuiStack-root css-oi56zn1">
+        <h4 class="MuiTypography-root MuiTypography-h4 css-7h58ig1">Dashboard</h4>
+        <button class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedPrimary MuiButton-sizeMedium MuiButton-outlinedSizeMedium MuiButton-colorPrimary css-hx1n69p" tabindex="0" type="button" data-testid="refresh-dashboard" data-dr-gt="refresh-dashboard">Refresh</button>
+      </div>
+      <div class="MuiTabs-root css-5g93oh1">
+        <div class="MuiTabs-scroller MuiTabs-fixed css-y4v35v1"><div class="MuiTabs-flexContainer" role="tablist">
+          <button class="MuiButtonBase-root MuiTab-root MuiTab-textColorPrimary Mui-selected css-z4rh72h" tabindex="0" type="button" role="tab" aria-selected="true" id="{{tabs:r}}-tab-0" aria-controls="{{tabs:r}}-tabpanel-0" data-dr-gt="tab-today">Today</button>
+          <button class="MuiButtonBase-root MuiTab-root MuiTab-textColorPrimary css-z4rh72h" tabindex="-1" type="button" role="tab" aria-selected="false" id="{{tabs:r}}-tab-1" aria-controls="{{tabs:r}}-tabpanel-1" data-dr-gt="tab-week">Week</button>
+          <button class="MuiButtonBase-root MuiTab-root MuiTab-textColorPrimary css-z4rh72h" tabindex="-1" type="button" role="tab" aria-selected="false" id="{{tabs:r}}-tab-2" aria-controls="{{tabs:r}}-tabpanel-2" data-dr-gt="tab-month">Month</button>
+        </div><span class="MuiTabs-indicator css-1i03c3y"></span></div>
+      </div>
+      <div class="MuiGrid-root MuiGrid-container MuiGrid-spacing-xs-2 css-8x5l15f">
+        <div class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-4 css-t72088d">
+          <div class="MuiPaper-root MuiPaper-elevation MuiPaper-rounded MuiPaper-elevation1 MuiCard-root css-1a0hx3v">
+            <div class="MuiCardContent-root css-u8ep9a1"><h5 class="MuiTypography-root MuiTypography-h5 css-1os8c2m" id="{{card0:r}}">Open orders</h5><p class="MuiTypography-root MuiTypography-body2 css-9si0j91">12</p></div>
+            <div class="MuiCardActions-root MuiCardActions-spacing css-vz8u0x1"><button class="MuiButtonBase-root MuiButton-root MuiButton-text MuiButton-textPrimary MuiButton-sizeMedium MuiButton-textSizeMedium MuiButton-colorPrimary css-1j0yb24" tabindex="0" type="button" aria-describedby="{{card0:r}}" data-dr-gt="view-open">View</button></div>
+          </div>
+        </div>
+        <div class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-4 css-t72088d">
+          <div class="MuiPaper-root MuiPaper-elevation MuiPaper-rounded MuiPaper-elevation1 MuiCard-root css-1a0hx3v">
+            <div class="MuiCardContent-root css-u8ep9a1"><h5 class="MuiTypography-root MuiTypography-h5 css-1os8c2m" id="{{card1:r}}">Awaiting shipment</h5><p class="MuiTypography-root MuiTypography-body2 css-9si0j91">4</p></div>
+            <div class="MuiCardActions-root MuiCardActions-spacing css-vz8u0x1"><button class="MuiButtonBase-root MuiButton-root MuiButton-text MuiButton-textPrimary MuiButton-sizeMedium MuiButton-textSizeMedium MuiButton-colorPrimary css-1j0yb24" tabindex="0" type="button" aria-describedby="{{card1:r}}" data-dr-gt="view-shipment">View</button></div>
+          </div>
+        </div>
+        <div class="MuiGrid-root MuiGrid-item MuiGrid-grid-xs-4 css-t72088d">
+          <div class="MuiPaper-root MuiPaper-elevation MuiPaper-rounded MuiPaper-elevation1 MuiCard-root css-1a0hx3v">
+            <div class="MuiCardContent-root css-u8ep9a1"><h5 class="MuiTypography-root MuiTypography-h5 css-1os8c2m" id="{{card2:r}}">Returns</h5><p class="MuiTypography-root MuiTypography-body2 css-9si0j91">2</p></div>
+            <div class="MuiCardActions-root MuiCardActions-spacing css-vz8u0x1"><button class="MuiButtonBase-root MuiButton-root MuiButton-text MuiButton-textPrimary MuiButton-sizeMedium MuiButton-textSizeMedium MuiButton-colorPrimary css-1j0yb24" tabindex="0" type="button" aria-describedby="{{card2:r}}" data-dr-gt="view-returns">View</button></div>
+          </div>
+        </div>
+      </div>
+  </template>
+  <template data-route="#/orders">
+      <h4 class="MuiTypography-root MuiTypography-h4 css-7h58ig1">Orders</h4>
+      <div class="MuiStack-root css-oi56zn1">
+        <div class="MuiFormControl-root MuiFormControl-fullWidth MuiTextField-root css-1i6o60z">
+          <label class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-outlined css-16u48fu" data-shrink="false" for="{{search:r}}" id="{{search:r}}-label">Search orders</label>
+          <div class="MuiInputBase-root MuiOutlinedInput-root MuiInputBase-colorPrimary MuiInputBase-fullWidth MuiInputBase-formControl css-20q7331">
+            <input aria-invalid="false" id="{{search:r}}" name="search" type="text" class="MuiInputBase-input MuiOutlinedInput-input css-1571sv4" value="" data-dr-gt="search-orders">
+            <fieldset aria-hidden="true" class="MuiOutlinedInput-notchedOutline css-39e20b2"><legend class="css-1lh34w6"><span>Search orders</span></legend></fieldset>
+          </div>
+        </div>
+        <div class="MuiFormControl-root css-9g3ff91">
+          <label class="MuiFormLabel-root MuiInputLabel-root css-16u48fu" id="{{status:r}}-label">Status</label>
+          <div class="MuiInputBase-root MuiOutlinedInput-root MuiSelect-root css-20q7331">
+            <div tabindex="0" role="combobox" aria-controls="{{statusmenu:r}}" aria-expanded="false" aria-haspopup="listbox" aria-labelledby="{{status:r}}-label {{status:r}}" id="{{status:r}}" class="MuiSelect-select MuiSelect-outlined MuiInputBase-input MuiOutlinedInput-input css-1tg6908" data-dr-gt="status-filter">All</div>
+            <input aria-invalid="false" aria-hidden="true" tabindex="-1" class="MuiSelect-nativeInput css-vb589v1" value="all">
+          </div>
+        </div>
+        <button class="MuiButtonBase-root MuiButton-root MuiButton-outlined MuiButton-outlinedPrimary MuiButton-sizeMedium MuiButton-outlinedSizeMedium MuiButton-colorPrimary css-hx1n69p" tabindex="0" type="button" data-testid="export-orders" data-dr-gt="export-orders">Export</button>
+      </div>
+      <div class="MuiTableContainer-root css-4073e11">
+        <table class="MuiTable-root css-4sy52yp">
+          <thead class="MuiTableHead-root css-1w00f40"><tr class="MuiTableRow-root MuiTableRow-head css-zf46va1"><th class="MuiTableCell-root MuiTableCell-head css-mw7kl81" scope="col"></th><th class="MuiTableCell-root MuiTableCell-head css-mw7kl81" scope="col">Order</th><th class="MuiTableCell-root MuiTableCell-head css-mw7kl81" scope="col">Customer</th><th class="MuiTableCell-root MuiTableCell-head css-mw7kl81" scope="col">Status</th><th class="MuiTableCell-root MuiTableCell-head css-mw7kl81" scope="col"></th></tr></thead>
+          <tbody class="MuiTableBody-root css-9xz3t81">
+          <tr class="MuiTableRow-root MuiTableRow-hover css-zf46va1">
+            <td class="MuiTableCell-root MuiTableCell-body MuiTableCell-paddingCheckbox css-mw7kl81"><span class="MuiButtonBase-root MuiCheckbox-root MuiCheckbox-colorPrimary PrivateSwitchBase-root css-1g4t5ab"><input class="PrivateSwitchBase-input css-842vw91" type="checkbox" aria-labelledby="{{row0:r}}" data-dr-gt="select-ord-1001"></span></td>
+            <th class="MuiTableCell-root MuiTableCell-body css-mw7kl81" scope="row" id="{{row0:r}}">ORD-1001</th>
+            <td class="MuiTableCell-root MuiTableCell-body css-mw7kl81">Jane Example</td>
+            <td class="MuiTableCell-root MuiTableCell-body css-mw7kl81">Open</td>
+            <td class="MuiTableCell-root MuiTableCell-body css-mw7kl81"><button class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium css-3ab47n1" tabindex="0" type="button" aria-label="Edit order ORD-1001" data-dr-gt="edit-ord-1001">&#9998;</button></td>
+          </tr>
+          <tr class="MuiTableRow-root MuiTableRow-hover css-zf46va1">
+            <td class="MuiTableCell-root MuiTableCell-body MuiTableCell-paddingCheckbox css-mw7kl81"><span class="MuiButtonBase-root MuiCheckbox-root MuiCheckbox-colorPrimary PrivateSwitchBase-root css-1g4t5ab"><input class="PrivateSwitchBase-input css-842vw91" type="checkbox" aria-labelledby="{{row1:r}}" data-dr-gt="select-ord-1002"></span></td>
+            <th class="MuiTableCell-root MuiTableCell-body css-mw7kl81" scope="row" id="{{row1:r}}">ORD-1002</th>
+            <td class="MuiTableCell-root MuiTableCell-body css-mw7kl81">John Sample</td>
+            <td class="MuiTableCell-root MuiTableCell-body css-mw7kl81">Shipped</td>
+            <td class="MuiTableCell-root MuiTableCell-body css-mw7kl81"><button class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium css-3ab47n1" tabindex="0" type="button" aria-label="Edit order ORD-1002" data-dr-gt="edit-ord-1002">&#9998;</button></td>
+          </tr>
+          <tr class="MuiTableRow-root MuiTableRow-hover css-zf46va1">
+            <td class="MuiTableCell-root MuiTableCell-body MuiTableCell-paddingCheckbox css-mw7kl81"><span class="MuiButtonBase-root MuiCheckbox-root MuiCheckbox-colorPrimary PrivateSwitchBase-root css-1g4t5ab"><input class="PrivateSwitchBase-input css-842vw91" type="checkbox" aria-labelledby="{{row2:r}}" data-dr-gt="select-ord-1003"></span></td>
+            <th class="MuiTableCell-root MuiTableCell-body css-mw7kl81" scope="row" id="{{row2:r}}">ORD-1003</th>
+            <td class="MuiTableCell-root MuiTableCell-body css-mw7kl81">Alex Placeholder</td>
+            <td class="MuiTableCell-root MuiTableCell-body css-mw7kl81">Open</td>
+            <td class="MuiTableCell-root MuiTableCell-body css-mw7kl81"><button class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium css-3ab47n1" tabindex="0" type="button" aria-label="Edit order ORD-1003" data-dr-gt="edit-ord-1003">&#9998;</button></td>
+          </tr>
+          <tr class="MuiTableRow-root MuiTableRow-hover css-zf46va1">
+            <td class="MuiTableCell-root MuiTableCell-body MuiTableCell-paddingCheckbox css-mw7kl81"><span class="MuiButtonBase-root MuiCheckbox-root MuiCheckbox-colorPrimary PrivateSwitchBase-root css-1g4t5ab"><input class="PrivateSwitchBase-input css-842vw91" type="checkbox" aria-labelledby="{{row3:r}}" data-dr-gt="select-ord-1004"></span></td>
+            <th class="MuiTableCell-root MuiTableCell-body css-mw7kl81" scope="row" id="{{row3:r}}">ORD-1004</th>
+            <td class="MuiTableCell-root MuiTableCell-body css-mw7kl81">Sam Fictional</td>
+            <td class="MuiTableCell-root MuiTableCell-body css-mw7kl81">On hold</td>
+            <td class="MuiTableCell-root MuiTableCell-body css-mw7kl81"><button class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium css-3ab47n1" tabindex="0" type="button" aria-label="Edit order ORD-1004" data-dr-gt="edit-ord-1004">&#9998;</button></td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="MuiTablePagination-root css-zg6c5ij"><div class="MuiToolbar-root MuiTablePagination-toolbar css-11gi12j"><p class="MuiTablePagination-displayedRows css-9si0j91">1-4 of 4</p><div class="MuiTablePagination-actions">
+        <button class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium css-3ab47n1" tabindex="0" type="button" title="Go to previous page" aria-label="Go to previous page" data-dr-gt="page-prev">&#8249;</button>
+        <button class="MuiButtonBase-root MuiIconButton-root MuiIconButton-sizeMedium css-3ab47n1" tabindex="0" type="button" title="Go to next page" aria-label="Go to next page" data-dr-gt="page-next">&#8250;</button>
+      </div></div></div>
+  </template>
+  <template data-route="#/orders/new">
+      <h4 class="MuiTypography-root MuiTypography-h4 css-7h58ig1">New order</h4>
+      <form class="MuiBox-root css-1s3750r" novalidate autocomplete="off">
+        <div class="MuiFormControl-root MuiFormControl-fullWidth MuiTextField-root css-1i6o60z">
+          <label class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-outlined css-16u48fu" data-shrink="false" for="{{customer:r}}" id="{{customer:r}}-label">Customer</label>
+          <div class="MuiInputBase-root MuiOutlinedInput-root MuiInputBase-colorPrimary MuiInputBase-fullWidth MuiInputBase-formControl css-20q7331">
+            <input aria-invalid="false" id="{{customer:r}}" name="customer" type="text" class="MuiInputBase-input MuiOutlinedInput-input css-1571sv4" value="" data-dr-gt="customer">
+            <fieldset aria-hidden="true" class="MuiOutlinedInput-notchedOutline css-39e20b2"><legend class="css-1lh34w6"><span>Customer</span></legend></fieldset>
+          </div>
+        </div>
+        <div class="MuiFormControl-root MuiFormControl-fullWidth MuiTextField-root css-1i6o60z">
+          <label class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-outlined css-16u48fu" data-shrink="false" for="{{email:r}}" id="{{email:r}}-label">Email</label>
+          <div class="MuiInputBase-root MuiOutlinedInput-root MuiInputBase-colorPrimary MuiInputBase-fullWidth MuiInputBase-formControl css-20q7331">
+            <input aria-invalid="false" id="{{email:r}}" name="email" type="email" class="MuiInputBase-input MuiOutlinedInput-input css-1571sv4" value="" data-dr-gt="email">
+            <fieldset aria-hidden="true" class="MuiOutlinedInput-notchedOutline css-39e20b2"><legend class="css-1lh34w6"><span>Email</span></legend></fieldset>
+          </div>
+        </div>
+        <div class="MuiFormControl-root MuiFormControl-fullWidth MuiTextField-root css-1i6o60z">
+          <label class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-outlined css-16u48fu" data-shrink="false" for="{{qty:r}}" id="{{qty:r}}-label">Quantity</label>
+          <div class="MuiInputBase-root MuiOutlinedInput-root MuiInputBase-colorPrimary MuiInputBase-fullWidth MuiInputBase-formControl css-20q7331">
+            <input aria-invalid="false" id="{{qty:r}}" name="quantity" type="number" class="MuiInputBase-input MuiOutlinedInput-input css-1571sv4" value="" data-dr-gt="quantity">
+            <fieldset aria-hidden="true" class="MuiOutlinedInput-notchedOutline css-39e20b2"><legend class="css-1lh34w6"><span>Quantity</span></legend></fieldset>
+          </div>
+        </div>
+        <div class="MuiFormControl-root MuiFormControl-fullWidth MuiTextField-root css-1i6o60z">
+          <label class="MuiFormLabel-root MuiInputLabel-root MuiInputLabel-formControl MuiInputLabel-animated MuiInputLabel-outlined css-16u48fu" data-shrink="false" for="{{notes:r}}" id="{{notes:r}}-label">Notes</label>
+          <div class="MuiInputBase-root MuiOutlinedInput-root MuiInputBase-colorPrimary MuiInputBase-fullWidth MuiInputBase-formControl MuiInputBase-multiline css-20q7331">
+            <textarea rows="3" aria-invalid="false" id="{{notes:r}}" name="notes" class="MuiInputBase-input MuiOutlinedInput-input MuiInputBase-inputMultiline css-1pl9z4f" data-dr-gt="notes"></textarea>
+            <textarea aria-hidden="true" class="MuiInputBase-input MuiOutlinedInput-input MuiInputBase-inputMultiline css-1pl9z4f" readonly tabindex="-1" style="visibility:hidden;position:absolute;overflow:hidden;height:0;top:0;left:0;transform:translateZ(0);padding:0;width:100%"></textarea>
+            <fieldset aria-hidden="true" class="MuiOutlinedInput-notchedOutline css-39e20b2"><legend class="css-1lh34w6"><span>Notes</span></legend></fieldset>
+          </div>
+        </div>
+        <label class="MuiFormControlLabel-root MuiFormControlLabel-labelPlacementEnd css-12am58i"><span class="MuiButtonBase-root MuiCheckbox-root PrivateSwitchBase-root css-1g4t5ab"><input class="PrivateSwitchBase-input css-842vw91" type="checkbox" name="rush" data-dr-gt="rush-order"></span><span class="MuiTypography-root MuiTypography-body1 MuiFormControlLabel-label css-e5i8gx1">Rush order</span></label>
+        <div class="MuiBox-root css-bc1dp3p">
+          <button class="MuiButtonBase-root MuiButton-root MuiButton-text MuiButton-textPrimary MuiButton-sizeMedium MuiButton-textSizeMedium MuiButton-colorPrimary css-1j0yb24" tabindex="0" type="button" data-dr-gt="cancel-order">Cancel</button>
+          <button class="MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary css-u999191" tabindex="0" type="submit" data-testid="save-order" data-dr-gt="save-order">Save</button>
+        </div>
+      </form>
+  </template>
+  <script>
+    // {{key:counter}} in a template becomes that counter's next id, once per
+    // key per render; {{:counter}} is always a new one.
+    const formats = {
+      // React's useId: ":r" + a base-36 counter + ":".
+      r: { start: () => Math.floor(Math.random() * 1e6), format: (n) => `:r${n.toString(36)}:` },
+    };
+    const counters = {};
+    const nextId = (counter) => {
+      if (!(counter in counters)) counters[counter] = formats[counter].start();
+      return formats[counter].format(counters[counter]++);
+    };
+    const stamp = (html) => {
+      const ids = {};
+      return html.replace(/\{\{([\w-]*):(\w+)\}\}/g, (_, key, counter) => {
+        if (!key) return nextId(counter);
+        if (!(key in ids)) ids[key] = nextId(counter);
+        return ids[key];
+      });
+    };
+    const fromTemplate = (selector) => {
+      const tpl = document.querySelector(selector);
+      return tpl ? stamp(tpl.innerHTML) : "";
+    };
+    const render = () => {
+      document.getElementById("main").innerHTML = fromTemplate(`template[data-route="${location.hash || "#/dashboard"}"]`);
+    };
+    addEventListener("hashchange", render);
+    render();
+  </script>
+</body>
+</html>

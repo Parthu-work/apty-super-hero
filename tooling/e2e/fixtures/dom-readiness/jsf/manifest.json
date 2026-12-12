@@ -1,0 +1,288 @@
+{
+  "framework": "jsf",
+  "title": "JSF order entry",
+  "corpusVersion": "dr1-corpus-1",
+  "shape": "Mojarra-style server-rendered pages: form-prefixed ids, j_idtN auto ids stable within a build and renumbered by the next, data-table row ids form:table:N:j_idtN, a few author-set ids; one HTML file per screen.",
+  "groundTruthAttribute": "data-dr-gt",
+  "releases": ["a", "b"],
+  "screens": [
+    {
+      "id": "dashboard",
+      "path": "index.html"
+    },
+    {
+      "id": "orders",
+      "path": "orders.html"
+    },
+    {
+      "id": "edit-order",
+      "path": "edit.html"
+    }
+  ],
+  "elementCount": {
+    "a": 26,
+    "b": 27
+  },
+  "expectedChanges": [
+    {
+      "kind": "build-id",
+      "screen": "dashboard",
+      "gt": "menu-orders",
+      "attribute": "id",
+      "a": "j_idt8:j_idt12",
+      "b": "j_idt9:j_idt11"
+    },
+    {
+      "kind": "build-id",
+      "screen": "dashboard",
+      "gt": "menu-dashboard",
+      "attribute": "id",
+      "a": "j_idt8:j_idt10",
+      "b": "j_idt9:j_idt13"
+    },
+    {
+      "kind": "build-id",
+      "screen": "orders",
+      "gt": "orders-search",
+      "attribute": "id",
+      "a": "ordersForm:j_idt20",
+      "b": "ordersForm:j_idt22"
+    },
+    {
+      "kind": "build-id",
+      "screen": "orders",
+      "gt": "edit-ord-7001",
+      "attribute": "id",
+      "a": "ordersForm:ordersTable:0:j_idt25",
+      "b": "ordersForm:ordersTable:0:j_idt27"
+    },
+    {
+      "kind": "build-id",
+      "screen": "orders",
+      "gt": "delete-ord-7004",
+      "attribute": "id",
+      "a": "ordersForm:ordersTable:3:j_idt27",
+      "b": "ordersForm:ordersTable:3:j_idt29"
+    },
+    {
+      "kind": "build-id",
+      "screen": "edit-order",
+      "gt": "notes",
+      "attribute": "id",
+      "a": "editForm:j_idt38",
+      "b": "editForm:j_idt40"
+    },
+    {
+      "kind": "build-id",
+      "screen": "edit-order",
+      "gt": "cancel-order",
+      "attribute": "id",
+      "a": "editForm:j_idt41",
+      "b": "editForm:j_idt44"
+    },
+    {
+      "kind": "reorder",
+      "screen": "dashboard",
+      "a": ["menu-dashboard", "menu-orders", "menu-new-order", "menu-reports"],
+      "b": ["menu-orders", "menu-dashboard", "menu-reports", "menu-new-order"]
+    },
+    {
+      "kind": "added",
+      "screen": "edit-order",
+      "gt": "delivery-date"
+    },
+    {
+      "kind": "wrapper",
+      "screen": "edit-order",
+      "gt": "save-order",
+      "wrapper": "div.form-actions"
+    },
+    {
+      "kind": "wrapper",
+      "screen": "edit-order",
+      "gt": "cancel-order",
+      "wrapper": "div.form-actions"
+    },
+    {
+      "kind": "label",
+      "screen": "edit-order",
+      "gt": "cancel-order",
+      "a": "Cancel",
+      "b": "Annulla"
+    }
+  ],
+  "notApplicable": [
+    {
+      "kind": "per-load",
+      "reason": "Mojarra's ids are fixed by the view tree; only the hidden ViewState value differs per session, and it is not interactive."
+    },
+    {
+      "kind": "css-hash",
+      "reason": "Plain JSF styles use fixed class names."
+    }
+  ],
+  "groundTruth": [
+    {
+      "label": "menu-dashboard",
+      "screens": ["dashboard", "orders", "edit-order"],
+      "a": "#menu a[href=\"index.html\"]",
+      "b": "#menu a[href=\"index.html\"]"
+    },
+    {
+      "label": "menu-orders",
+      "screens": ["dashboard", "orders", "edit-order"],
+      "a": "#menu a[href=\"orders.html\"]",
+      "b": "#menu a[href=\"orders.html\"]"
+    },
+    {
+      "label": "menu-new-order",
+      "screens": ["dashboard", "orders", "edit-order"],
+      "a": "#menu a[href=\"edit.html\"]",
+      "b": "#menu a[href=\"edit.html\"]"
+    },
+    {
+      "label": "menu-reports",
+      "screens": ["dashboard", "orders", "edit-order"],
+      "a": "#menu a[href=\"index.html?view=reports\"]",
+      "b": "#menu a[href=\"index.html?view=reports\"]"
+    },
+    {
+      "label": "quick-search",
+      "screens": ["dashboard"],
+      "a": "#dashForm\\:quickSearch",
+      "b": "#dashForm\\:quickSearch"
+    },
+    {
+      "label": "quick-search-go",
+      "screens": ["dashboard"],
+      "a": "#dashForm input[type=\"submit\"][value=\"Go\"]",
+      "b": "#dashForm input[type=\"submit\"][value=\"Go\"]"
+    },
+    {
+      "label": "dashboard-new-order",
+      "screens": ["dashboard"],
+      "a": "#dashForm input[type=\"submit\"][value=\"New order\"]",
+      "b": "#dashForm input[type=\"submit\"][value=\"New order\"]"
+    },
+    {
+      "label": "orders-filter",
+      "screens": ["orders"],
+      "a": "#ordersForm\\:filter",
+      "b": "#ordersForm\\:filter"
+    },
+    {
+      "label": "orders-search",
+      "screens": ["orders"],
+      "a": "#ordersForm\\:j_idt20",
+      "b": "#ordersForm\\:j_idt22"
+    },
+    {
+      "label": "edit-ord-7001",
+      "screens": ["orders"],
+      "a": "#ordersForm\\:ordersTable\\:0\\:j_idt25",
+      "b": "#ordersForm\\:ordersTable\\:0\\:j_idt27"
+    },
+    {
+      "label": "delete-ord-7001",
+      "screens": ["orders"],
+      "a": "#ordersForm\\:ordersTable\\:0\\:j_idt27",
+      "b": "#ordersForm\\:ordersTable\\:0\\:j_idt29"
+    },
+    {
+      "label": "edit-ord-7002",
+      "screens": ["orders"],
+      "a": "#ordersForm\\:ordersTable\\:1\\:j_idt25",
+      "b": "#ordersForm\\:ordersTable\\:1\\:j_idt27"
+    },
+    {
+      "label": "delete-ord-7002",
+      "screens": ["orders"],
+      "a": "#ordersForm\\:ordersTable\\:1\\:j_idt27",
+      "b": "#ordersForm\\:ordersTable\\:1\\:j_idt29"
+    },
+    {
+      "label": "edit-ord-7003",
+      "screens": ["orders"],
+      "a": "#ordersForm\\:ordersTable\\:2\\:j_idt25",
+      "b": "#ordersForm\\:ordersTable\\:2\\:j_idt27"
+    },
+    {
+      "label": "delete-ord-7003",
+      "screens": ["orders"],
+      "a": "#ordersForm\\:ordersTable\\:2\\:j_idt27",
+      "b": "#ordersForm\\:ordersTable\\:2\\:j_idt29"
+    },
+    {
+      "label": "edit-ord-7004",
+      "screens": ["orders"],
+      "a": "#ordersForm\\:ordersTable\\:3\\:j_idt25",
+      "b": "#ordersForm\\:ordersTable\\:3\\:j_idt27"
+    },
+    {
+      "label": "delete-ord-7004",
+      "screens": ["orders"],
+      "a": "#ordersForm\\:ordersTable\\:3\\:j_idt27",
+      "b": "#ordersForm\\:ordersTable\\:3\\:j_idt29"
+    },
+    {
+      "label": "page-prev",
+      "screens": ["orders"],
+      "a": "#ordersForm\\:ordersTable\\:j_idt31",
+      "b": "#ordersForm\\:ordersTable\\:j_idt33"
+    },
+    {
+      "label": "page-next",
+      "screens": ["orders"],
+      "a": "#ordersForm\\:ordersTable\\:j_idt32",
+      "b": "#ordersForm\\:ordersTable\\:j_idt34"
+    },
+    {
+      "label": "customer-name",
+      "screens": ["edit-order"],
+      "a": "#editForm\\:customerName",
+      "b": "#editForm\\:customerName"
+    },
+    {
+      "label": "customer-email",
+      "screens": ["edit-order"],
+      "a": "#editForm\\:email",
+      "b": "#editForm\\:email"
+    },
+    {
+      "label": "quantity",
+      "screens": ["edit-order"],
+      "a": "#editForm\\:j_idt34",
+      "b": "#editForm\\:j_idt35"
+    },
+    {
+      "label": "status",
+      "screens": ["edit-order"],
+      "a": "#editForm\\:status",
+      "b": "#editForm\\:status"
+    },
+    {
+      "label": "notes",
+      "screens": ["edit-order"],
+      "a": "#editForm\\:j_idt38",
+      "b": "#editForm\\:j_idt40"
+    },
+    {
+      "label": "save-order",
+      "screens": ["edit-order"],
+      "a": "#editForm\\:save",
+      "b": "#editForm\\:save"
+    },
+    {
+      "label": "cancel-order",
+      "screens": ["edit-order"],
+      "a": "#editForm\\:j_idt41",
+      "b": "#editForm\\:j_idt44"
+    },
+    {
+      "label": "delivery-date",
+      "screens": ["edit-order"],
+      "a": null,
+      "b": "#editForm\\:j_idt37"
+    }
+  ]
+}
