@@ -339,7 +339,7 @@ on `id`, `class` and `tag`.
 | Attribute priority | Attributes stable on most pages: test attributes, then `id`, then `name`, then by uniqueness (distinct stable values / occurrences); at most 6; only names a CSS selector can hold; compared with `DEFAULT_PRIORITY` and the application-type presets. A non-empty list replaces the preset as a whole | derived |
 | Shadow DOM | On for application shadow roots; on by convention when only Apty or extension roots exist; off when none were seen | measured / default |
 | Max z-index | Information only, never exported (D-DR6): 2147483646, or the application's highest + 1 (at most 2147483647) when it already uses more; noise and the extension icon excluded and listed. 5.x stores `maxZIndex` but does not read it (see "Open questions") | derived / default |
-| DOM change debounce | `clamp(p90 burst length × 1.2, 100, 1500)` ms with probe data; otherwise Apty's own 100 ms (`domDebounceTime ?? 100`) | derived (heuristic) / default |
+| DOM change debounce | `clamp(p90 burst length × 1.2, 100, 1500)` ms with probe data, over bursts recomputed **without** the changes of the elements proposed for Ignore DOM events (Apty drops those before it debounces); otherwise Apty's own 100 ms (`domDebounceTime ?? 100`) | derived (heuristic) / default |
 | Ignore DOM events | Element conditions for continuously changing elements (see above); otherwise empty | measured / default |
 | Container score threshold | Fixed by Apty at 75 (0.75 of a step's stored containers); not a DOM Settings field | default |
 | Click-advance | Not measured; keep Apty's value | default |
@@ -462,6 +462,22 @@ resize and touch events are counted only when they fire, as events per
 second. An automatic capture has no human input, so event rates are
 usually zero and the report says "none measured" (D6). A shadow root
 attached after arming is not watched.
+
+**Which sources made each burst (B15).** Each changed element gets an index
+in a per-capture source table (up to 2,000 elements; 50 per observer
+callback). A burst records `sourceIds`, the indices into `mutationSources`
+of the elements that took part (at most 20), and `spans`: for each, the
+stretches of its callbacks in ms after the burst began, callbacks at most
+100 ms apart. Changes of elements past those caps, or of no element (a
+shadow root itself), are kept as spans with `source: null`. When the
+frames of a state are merged, the ids are renumbered to the merged list.
+`deriveDebounce` takes the proposed Ignore DOM events, drops the spans of
+the sources they match (by id, class or tag, as Apty would), regroups the
+rest with the same 100 ms gap and measures what is left: a burst only an
+ignored element made is dropped, one it alone held together splits. A 60 Hz
+spinner across the window plus one 300 ms form re-render gives 360 ms,
+not 1500. Probes taken before this have no `sourceIds`; their bursts count
+whole, and the debounce reason says so.
 
 ## Automatic crawl (R3)
 

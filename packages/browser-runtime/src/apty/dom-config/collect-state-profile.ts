@@ -372,6 +372,69 @@ const NOT_RUN = (windowMs: number): BehaviorProbe => ({
  * mutation sources of all frames are listed together; event rates are
  * summed. Apty applies one Ignore DOM events list in every frame.
  */
+/**
+ * The frames' probes as one. Sources are listed across frames, most
+ * callbacks first, and each burst's `sourceIds` and spans are renumbered
+ * to point at the same elements in that merged list.
+ * @internal
+ */
+export function mergeBehaviorProbes(
+  captured: readonly BehaviorProbe[],
+  windowMs: number,
+  everyFrameAnswered: boolean,
+): BehaviorProbe {
+  const eventRates: Record<string, number> = {};
+  for (const probe of captured) {
+    for (const [event, rate] of Object.entries(probe.eventRates)) {
+      eventRates[event] = (eventRates[event] ?? 0) + rate;
+    }
+  }
+  const listed = captured.flatMap((probe, frame) =>
+    (probe.mutationSources ?? []).map((source, index) => ({
+      source,
+      key: `${frame}:${index}`,
+    })),
+  );
+  listed.sort(
+    (a, b) =>
+      b.source.callbacks - a.source.callbacks ||
+      b.source.mutations - a.source.mutations,
+  );
+  const merged = new Map(listed.map(({ key }, index) => [key, index]));
+  const renumber = (frame: number, id: number) =>
+    merged.get(`${frame}:${id}`) ?? null;
+  return {
+    ran: true,
+    windowMs,
+    mutationBursts: captured.flatMap((probe, frame) =>
+      probe.mutationBursts.map((burst) =>
+        burst.sourceIds && burst.spans
+          ? {
+              ...burst,
+              sourceIds: burst.sourceIds
+                .map((id) => renumber(frame, id))
+                .filter((id): id is number => id !== null),
+              spans: burst.spans.map((span) => ({
+                ...span,
+                source:
+                  span.source === null ? null : renumber(frame, span.source),
+              })),
+            }
+          : burst,
+      ),
+    ),
+    burstGapsMs: captured.flatMap((p) => p.burstGapsMs),
+    eventRates: Object.fromEntries(
+      Object.entries(eventRates).sort(([a], [b]) =>
+        a < b ? -1 : a > b ? 1 : 0,
+      ),
+    ),
+    ranToCompletion:
+      everyFrameAnswered && captured.every((p) => p.ranToCompletion),
+    mutationSources: listed.map(({ source }) => source),
+  };
+}
+
 export async function captureBehaviorProbe(
   tabId: number,
   options: BehaviorProbeRunOptions = {},
@@ -420,29 +483,11 @@ export async function captureBehaviorProbe(
       .filter((r) => r.success && r.data)
       .map((r) => r.data!);
     if (captured.length === 0) return NOT_RUN(windowMs);
-    const eventRates: Record<string, number> = {};
-    for (const probe of captured) {
-      for (const [event, rate] of Object.entries(probe.eventRates)) {
-        eventRates[event] = (eventRates[event] ?? 0) + rate;
-      }
-    }
-    return {
-      ran: true,
+    return mergeBehaviorProbes(
+      captured,
       windowMs,
-      mutationBursts: captured.flatMap((p) => p.mutationBursts),
-      burstGapsMs: captured.flatMap((p) => p.burstGapsMs),
-      eventRates: Object.fromEntries(
-        Object.entries(eventRates).sort(([a], [b]) =>
-          a < b ? -1 : a > b ? 1 : 0,
-        ),
-      ),
-      ranToCompletion:
-        captured.length === armed.length &&
-        captured.every((p) => p.ranToCompletion),
-      mutationSources: captured
-        .flatMap((p) => p.mutationSources ?? [])
-        .sort((a, b) => b.callbacks - a.callbacks || b.mutations - a.mutations),
-    };
+      captured.length === armed.length,
+    );
   } finally {
     await Promise.all(
       armed.map((f) => send(f.frameId, "dom-config-probe-disarm")),

@@ -10,7 +10,9 @@ import {
   DEFAULT_PRIORITY,
   fnv1a,
   isValueDynamic,
+  type MutationBurst,
   type MutationSource,
+  PROBE_BURST_GAP_MS,
 } from "@apty/dom-snapshot";
 import {
   type AnalyzedPage,
@@ -42,6 +44,7 @@ import {
   tagNoise,
 } from "./noise.js";
 import { escapeRegexLiteral } from "./regex.js";
+import { conditionMatches } from "./rule-match.js";
 import { compareText, isSafeLiteral, sortedUnique } from "./text.js";
 import type {
   AttributePriority,
@@ -412,12 +415,84 @@ export function largeDomPages(pages: AnalyzedPage[]): string[] {
     .map((page) => page.pageId);
 }
 
-export function deriveDebounce(pages: AnalyzedPage[]): Setting<number> {
+/** Whether Apty's Ignore DOM events would drop this source's own changes. */
+function sourceIgnored(
+  source: MutationSource,
+  ignored: readonly RuleCondition[],
+): boolean {
+  const subjects: Array<[string, string | undefined]> = [
+    ["id", source.id],
+    ["class", source.classes?.join(" ")],
+    ["tag", source.tag],
+  ];
+  return ignored.some((condition) =>
+    subjects.some(
+      ([name, value]) =>
+        value !== undefined && conditionMatches(condition, name, value),
+    ),
+  );
+}
+
+/**
+ * A burst's durations without the callbacks of ignored sources: the
+ * remaining spans regrouped as the probe groups callbacks, so a burst the
+ * ignored source alone held together splits, and one it alone made is
+ * dropped. Spans of sources past the probe's caps are always kept.
+ */
+function burstDurationsWithout(
+  burst: MutationBurst,
+  ignoredSources: ReadonlySet<number>,
+): number[] {
+  const kept = burst
+    .spans!.filter(
+      (span) => span.source === null || !ignoredSources.has(span.source),
+    )
+    .sort((a, b) => a.startMs - b.startMs);
+  const groups: Array<[number, number]> = [];
+  for (const span of kept) {
+    const last = groups.at(-1);
+    if (last && span.startMs - last[1] <= PROBE_BURST_GAP_MS) {
+      last[1] = Math.max(last[1], span.endMs);
+    } else {
+      groups.push([span.startMs, span.endMs]);
+    }
+  }
+  return groups.map(([start, end]) => end - start);
+}
+
+/**
+ * The DOM change debounce from the probe's bursts, without the changes of
+ * the sources proposed for Ignore DOM events (`ignored`): Apty never
+ * debounces those, so a spinner must not stretch every burst.
+ */
+export function deriveDebounce(
+  pages: AnalyzedPage[],
+  ignored: readonly RuleCondition[] = [],
+): Setting<number> {
   const runs = pages.flatMap((page) => page.runs);
   const probed = runs.filter((run) => run.probe?.ran);
-  const bursts = probed.flatMap((run) =>
-    run.probe!.mutationBursts.map((b) => b.durationMs),
-  );
+  let legacy = 0;
+  const bursts = probed.flatMap((run) => {
+    const probe = run.probe!;
+    const ignoredSources = new Set(
+      (probe.mutationSources ?? []).flatMap((source, index) =>
+        sourceIgnored(source, ignored) ? [index] : [],
+      ),
+    );
+    return probe.mutationBursts.flatMap((burst) => {
+      if (!burst.sourceIds || !burst.spans) {
+        legacy++;
+        return [burst.durationMs];
+      }
+      return ignoredSources.size
+        ? burstDurationsWithout(burst, ignoredSources)
+        : [burst.durationMs];
+    });
+  });
+  const legacyNote =
+    legacy && ignored.length
+      ? ` ${legacy} burst(s) come from a probe taken before it recorded which elements changed, so they still include the changes of elements proposed for Ignore DOM events; capture again for a shorter debounce.`
+      : "";
   const large = largeDomPages(pages).length;
   const note = large
     ? ` ${large} page(s) have more than ${LARGE_DOM_DIVS} div elements; a longer debounce may suit them.`
@@ -443,7 +518,11 @@ export function deriveDebounce(pages: AnalyzedPage[]): Setting<number> {
   return {
     value,
     basis: "derived",
-    reason: `Heuristic: the 90th percentile of ${bursts.length} mutation burst(s) is ${p90} ms; times ${DEBOUNCE_P90_FACTOR}, kept within ${DEBOUNCE_MIN_MS}-${DEBOUNCE_MAX_MS} ms.${note}`,
+    reason: `Heuristic: the 90th percentile of ${bursts.length} mutation burst(s) is ${p90} ms; times ${DEBOUNCE_P90_FACTOR}, kept within ${DEBOUNCE_MIN_MS}-${DEBOUNCE_MAX_MS} ms.${
+      ignored.length && legacy < bursts.length
+        ? " Changes of the elements proposed for Ignore DOM events are left out, as Apty drops them before debouncing."
+        : ""
+    }${legacyNote}${note}`,
   };
 }
 

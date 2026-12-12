@@ -5,6 +5,7 @@ import { buildDomConfigReport } from "./build-report";
 import {
   captureBehaviorProbe,
   collectStateProfile,
+  mergeBehaviorProbes,
 } from "./collect-state-profile";
 
 const TOP = "https://ehr.example.test/patients/1234567/chart?tab=notes";
@@ -309,5 +310,56 @@ describe("captureBehaviorProbe", () => {
         .map((r) => r.frameId),
     ).toEqual([0, 1, 2, 5]);
     expect(probeRequests.some((r) => r.frameId === 4)).toBe(false);
+  });
+});
+
+describe("mergeBehaviorProbes", () => {
+  const source = (tag: string, callbacks: number) => ({
+    tag,
+    attributeNames: [],
+    mutations: callbacks,
+    callbacks,
+    descendants: 0,
+    interactive: 0,
+  });
+  const frame = (tag: string, callbacks: number) => ({
+    ran: true,
+    windowMs: 3000,
+    mutationBursts: [
+      {
+        durationMs: 50,
+        mutationCount: 2,
+        sourceIds: [0],
+        spans: [
+          { source: 0, startMs: 0, endMs: 50 },
+          { source: null, startMs: 10, endMs: 10 },
+        ],
+      },
+    ],
+    burstGapsMs: [],
+    eventRates: {},
+    ranToCompletion: true,
+    mutationSources: [source(tag, callbacks)],
+  });
+
+  it("keeps each burst's sources pointing at the same elements once frames are merged and re-sorted (B15)", () => {
+    const merged = mergeBehaviorProbes(
+      [frame("top-clock", 2), frame("menu-spinner", 9)],
+      3000,
+      true,
+    );
+    expect(merged.mutationSources!.map((s) => s.tag)).toEqual([
+      "menu-spinner",
+      "top-clock",
+    ]);
+    expect(
+      merged.mutationBursts.map((burst) =>
+        burst.sourceIds!.map((id) => merged.mutationSources![id]!.tag),
+      ),
+    ).toEqual([["top-clock"], ["menu-spinner"]]);
+    expect(merged.mutationBursts[0]!.spans).toEqual([
+      { source: 1, startMs: 0, endMs: 50 },
+      { source: null, startMs: 10, endMs: 10 },
+    ]);
   });
 });

@@ -33,6 +33,7 @@ export {
 } from "./dom-profile-collector.js";
 export type {
   BehaviorProbe,
+  BurstSpan,
   DomProfile,
   DomProfileFrame,
   DomProfileNode,

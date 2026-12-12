@@ -206,10 +206,11 @@ export function buildDomConfigReport(
   const weak = findWeakSelectors(analyzed, attributePriority);
   const unconfirmedNoise = collectUnconfirmedNoise(analyzed);
   const piiCounts = countPii(analyzed);
+  const ignoreEvents = deriveIgnoreEvents(analyzed);
   const settings = {
     shadowDom: deriveShadowDom(analyzed),
-    debounce: deriveDebounce(analyzed),
-    ignoreEvents: deriveIgnoreEvents(analyzed),
+    debounce: deriveDebounce(analyzed, ignoreEvents.value),
+    ignoreEvents,
     maxZIndex: deriveMaxZIndex(analyzed, policy),
   };
   return {

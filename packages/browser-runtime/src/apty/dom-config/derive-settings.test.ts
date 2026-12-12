@@ -249,6 +249,105 @@ describe("deriveDebounce", () => {
     ).toContain("saw no mutation bursts");
   });
 
+  describe("without the sources proposed for Ignore DOM events (B15)", () => {
+    const spinner: MutationSource = {
+      tag: "i",
+      classes: ["spinner"],
+      attributeNames: ["style"],
+      mutations: 180,
+      callbacks: 180,
+      descendants: 0,
+      interactive: 0,
+    };
+    const form: MutationSource = {
+      tag: "form",
+      id: "order",
+      attributeNames: [],
+      mutations: 12,
+      callbacks: 12,
+      descendants: 30,
+      interactive: 4,
+    };
+    /** A 60 Hz spinner for the whole window, and one 300 ms form re-render inside it. */
+    const spinnerPage = (perSource: boolean) =>
+      stablePage(
+        {},
+        {
+          probe: probe({
+            mutationSources: [spinner, form],
+            mutationBursts: [
+              {
+                durationMs: 3000,
+                mutationCount: 192,
+                ...(perSource
+                  ? {
+                      sourceIds: [0, 1],
+                      spans: [
+                        { source: 0, startMs: 0, endMs: 3000 },
+                        { source: 1, startMs: 1200, endMs: 1500 },
+                      ],
+                    }
+                  : {}),
+              },
+            ],
+          }),
+        },
+      );
+
+    it("measures the form re-render, not the spinner: clamp(300 × 1.2) = 360 ms, not 1500", () => {
+      const page = spinnerPage(true);
+      const ignored = deriveIgnoreEvents([page]).value;
+      expect(ignored).toEqual([
+        expect.objectContaining({ attribute: "class" }),
+      ]);
+      expect(deriveDebounce([page], ignored)).toMatchObject({
+        value: 360,
+        basis: "derived",
+      });
+    });
+
+    it("drops a burst left empty, and splits one the ignored source held together", () => {
+      const page = stablePage(
+        {},
+        {
+          probe: probe({
+            mutationSources: [spinner, form],
+            mutationBursts: [
+              {
+                durationMs: 900,
+                mutationCount: 50,
+                sourceIds: [0],
+                spans: [{ source: 0, startMs: 0, endMs: 900 }],
+              },
+              {
+                durationMs: 1000,
+                mutationCount: 60,
+                sourceIds: [0, 1],
+                spans: [
+                  { source: 0, startMs: 0, endMs: 1000 },
+                  { source: 1, startMs: 0, endMs: 200 },
+                  { source: 1, startMs: 700, endMs: 950 },
+                  { source: null, startMs: 980, endMs: 990 },
+                ],
+              },
+            ],
+          }),
+        },
+      );
+      const ignored = deriveIgnoreEvents([page]).value;
+      expect(deriveDebounce([page], ignored).reason).toMatch(
+        /90th percentile of 4 mutation burst\(s\) is 290 ms/,
+      );
+    });
+
+    it("keeps today's reading of a probe taken before sources were recorded, and says so", () => {
+      const page = spinnerPage(false);
+      const setting = deriveDebounce([page], deriveIgnoreEvents([page]).value);
+      expect(setting.value).toBe(1500);
+      expect(setting.reason).toMatch(/taken before/);
+    });
+  });
+
   it("notes a very large DOM", () => {
     const big = stablePage({}, { tags: { div: 2001 } });
     expect(deriveDebounce([big]).reason).toContain(

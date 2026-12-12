@@ -65,6 +65,22 @@ export interface ShadowHostRecord {
 export interface MutationBurst {
   durationMs: number;
   mutationCount: number;
+  /** Indices into `mutationSources` of the sources that took part, at most 20. Absent from probes taken before it was recorded. */
+  sourceIds?: number[];
+  /** When each source took part, in ms after the burst began. Absent with `sourceIds`. */
+  spans?: BurstSpan[];
+}
+
+/**
+ * A stretch of one source's observer callbacks inside a burst, callbacks
+ * at most `PROBE_BURST_GAP_MS` apart. `source` indexes `mutationSources`;
+ * `null` holds the changes of sources beyond the caps (or of no element),
+ * which are kept, never ignored.
+ */
+export interface BurstSpan {
+  source: number | null;
+  startMs: number;
+  endMs: number;
 }
 
 export interface BehaviorProbe {
