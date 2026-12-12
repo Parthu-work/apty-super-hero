@@ -181,7 +181,12 @@ describe("toAptyDomConfig", () => {
       report.attributePriority.value.split(","),
     );
     expect(config.domDebounceTime).toBeNull();
-    expect(config.maxZIndex).toBe(report.maxZIndex.value);
     expect(config.ignoreDomChangeConditions).toBeNull();
+  });
+
+  it("leaves maxZIndex out: 5.x stores it but never reads it (D-DR6)", () => {
+    expect(report.maxZIndex.value).toEqual(expect.any(Number));
+    expect(Object.keys(config)).not.toContain("maxZIndex");
+    expect(JSON.stringify(config)).not.toMatch(/maxZIndex/);
   });
 });

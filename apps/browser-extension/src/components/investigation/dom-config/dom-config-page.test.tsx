@@ -192,7 +192,7 @@ describe("DomConfigPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "What it proposes" }));
     expect(
       screen.getByText(
-        "Ignore conditions, partial selector conditions, attribute priority, DOM change debounce, max z-index, Shadow DOM and ignored DOM events.",
+        "Ignore conditions, partial selector conditions, attribute priority, DOM change debounce, Shadow DOM and ignored DOM events. It also shows the highest z-index, for information.",
       ),
     ).toBeInTheDocument();
     const advanced = screen.getByRole("button", { name: /^Advanced options/ });
@@ -401,7 +401,7 @@ describe("DomConfigPage", () => {
       expect.stringMatching(/^Partial selector conditions\d+ conditions$/),
       `Attribute priority${report().attributePriority.value}`,
       `DOM change debounce${report().debounce.value} ms`,
-      `Max z-index${report().maxZIndex.value}`,
+      `Max z-index${report().maxZIndex.value}Information only: 5.x stores but does not read maxZIndex, so it is not exported.`,
       expect.stringMatching(/^Shadow DOM(On|Off)$/),
       expect.stringMatching(/^Ignore DOM events/),
     ]);

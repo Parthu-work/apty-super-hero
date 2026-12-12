@@ -55,7 +55,11 @@ export interface AptyPartialSelectorCondition {
   value: [string];
 }
 
-/** The fields DOM Config proposes; Apty fills the others with its defaults. */
+/**
+ * The fields DOM Config proposes; Apty fills the others with its defaults.
+ * `maxZIndex` is left out: 5.x stores it but nothing reads it (D-DR6,
+ * docs/development/dom-config.md).
+ */
 export interface AptyDomConfig {
   attributePriority: string[];
   ignoreElementSelectionConditions: AptyRuleNode | null;
@@ -63,7 +67,6 @@ export interface AptyDomConfig {
   partialSelectorsConditions: AptyPartialSelectorCondition[];
   enableShadowDOMSupport: boolean | null;
   domDebounceTime: number | null;
-  maxZIndex: number | null;
 }
 
 /**
@@ -139,6 +142,5 @@ export function toAptyDomConfig(report: DomConfigReport): AptyDomConfig {
       report.shadowDom.basis === "default" ? null : report.shadowDom.value,
     domDebounceTime:
       report.debounce.basis === "default" ? null : report.debounce.value,
-    maxZIndex: report.maxZIndex.value,
   };
 }

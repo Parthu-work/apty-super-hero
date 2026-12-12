@@ -325,6 +325,9 @@ function runZIndex(run: FlatRun, policy: NoisePolicy): RunZ {
   };
 }
 
+export const MAX_Z_INDEX_NOT_READ =
+  "Information only: 5.x stores but does not read maxZIndex, so it is not exported.";
+
 export function deriveMaxZIndex(
   pages: AnalyzedPage[],
   policy: NoisePolicy,
@@ -381,12 +384,13 @@ export function deriveMaxZIndex(
   return {
     value,
     basis: appMax === null ? "default" : "derived",
-    reason:
+    reason: `${
       appMax === null
         ? "No application z-index was recorded; the usual value keeps Apty above the page."
         : `The highest application z-index is ${appMax} (${
             summary ? describeSource(appMaxSource!) : "element unknown"
-          }); Apty's layer must sit above it.`,
+          }); Apty's layer must sit above it.`
+    } ${MAX_Z_INDEX_NOT_READ}`,
     appMax,
     appMaxSource: summary,
     excluded: [...excluded.values()].sort(

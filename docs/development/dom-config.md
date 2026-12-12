@@ -338,7 +338,7 @@ on `id`, `class` and `tag`.
 |---|---|---|
 | Attribute priority | Attributes stable on most pages: test attributes, then `id`, then `name`, then by uniqueness (distinct stable values / occurrences); at most 6; only names a CSS selector can hold; compared with `DEFAULT_PRIORITY` and the application-type presets. A non-empty list replaces the preset as a whole | derived |
 | Shadow DOM | On for application shadow roots; on by convention when only Apty or extension roots exist; off when none were seen | measured / default |
-| Max z-index | 2147483646, or the application's highest + 1 (at most 2147483647) when it already uses more; noise and the extension icon excluded and listed | derived / default |
+| Max z-index | Information only, never exported (D-DR6): 2147483646, or the application's highest + 1 (at most 2147483647) when it already uses more; noise and the extension icon excluded and listed. 5.x stores `maxZIndex` but does not read it (see "Open questions") | derived / default |
 | DOM change debounce | `clamp(p90 burst length × 1.2, 100, 1500)` ms with probe data; otherwise Apty's own 100 ms (`domDebounceTime ?? 100`) | derived (heuristic) / default |
 | Ignore DOM events | Element conditions for continuously changing elements (see above); otherwise empty | measured / default |
 | Container score threshold | Fixed by Apty at 75 (0.75 of a step's stored containers); not a DOM Settings field | default |
@@ -724,8 +724,12 @@ the included rules, in the shape of Apty's `domConfig` overrides
   rules-engine trees (`RuleNode`: one condition, or an OR group);
 - `partialSelectorsConditions` as the editor's rows. Apty's server
   compiles `partialSelectorsFunction` from them on save;
-- `enableShadowDOMSupport`, `domDebounceTime` and `maxZIndex`, with
-  `null` for what was not measured, so Apty keeps its value.
+- `enableShadowDOMSupport` and `domDebounceTime`, with `null` for what
+  was not measured, so Apty keeps its value.
+
+`maxZIndex` is not exported (D-DR6): 5.x stores it but nothing reads it.
+The report and the Complete view still show the proposed value, marked
+"Information only".
 
 A unit test evaluates the exported tree the way Apty's compiler reads it
 and checks it ignores exactly what the engine's rules do.
@@ -734,16 +738,34 @@ and checks it ignores exactly what the engine's rules do.
 
 The report lists those Apty's source does not answer:
 
-- the max z-index ceiling;
 - the unconfirmed noise entries;
 - persistence across restarts.
 
+**Closed: the max z-index ceiling (DR1 B14, apty-dap `1461e102`).** 5.x
+stores `domConfig.maxZIndex` but nothing at run time reads it, so the
+ceiling does not matter and DOM Config no longer exports it. Searched
+`maxZIndex` (and `zindex`) across apty-dap; every reader is storage,
+editing or migration:
+
+- `packages/libs/shared/contracts/src/accounts/application-config/application-config.schema.ts:32`
+  (schema, `z.number().nullable().default(null)`);
+- `packages/libs/shared/contracts/src/accounts/application-config/dom-config.merge.ts:42`
+  (merge, `custom.maxZIndex ?? hard.maxZIndex`);
+- `packages/apps/admin/src/components/application-settings/settings/configuration/ConfigurationPanel.tsx:146`
+  (admin form);
+- `packages/apps/queue-worker-service/src/tasks/migration/application/application-config.mapper.ts:127`
+  (4.x `zindex` migration).
+
+The player (`packages/apps/player`), element identification
+(`packages/libs/client/element-identification`) and the utilities
+(`packages/libs/client/utilities`) never read it; the player layers its UI
+with the constant `MAX_Z_INDEX` from `lib-shared-core` instead.
+
 KB-RAG K26 C3 (13 Nov 2026) was to look for each in apty-dap at `4c406d5`
-again. **All three are still open:** apty-dap could not be attached to that
+again. **The two above are still open:** apty-dap could not be attached to that
 session (no access) and was not checked out next to this repository, so
 nothing was searched and no value was set. To finish, check it out
-read-only and look for the `maxZIndex` default and its upper bound, the
-roots `DEFAULT_IGNORED_ROOTS` marks unconfirmed, and whether the player
+read-only and look for the roots `DEFAULT_IGNORED_ROOTS` marks unconfirmed, and whether the player
 keeps its DOM settings across a browser restart; record each with file and
 line here, or as still open with what was searched.
 

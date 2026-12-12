@@ -48,6 +48,7 @@ const SETTING_ROWS: {
   key: keyof ReturnType<typeof settingValues>;
   label: TranslationKey;
   mono: boolean;
+  note?: TranslationKey;
 }[] = [
   {
     key: "attributePriority",
@@ -55,7 +56,12 @@ const SETTING_ROWS: {
     mono: true,
   },
   { key: "debounce", label: "domConfig.tiles.debounce", mono: true },
-  { key: "maxZIndex", label: "domConfig.tiles.maxZIndex", mono: true },
+  {
+    key: "maxZIndex",
+    label: "domConfig.tiles.maxZIndex",
+    mono: true,
+    note: "domConfig.tiles.maxZIndexNote",
+  },
   { key: "shadowDom", label: "domConfig.tiles.shadowDom", mono: false },
   { key: "ignoreEvents", label: "domConfig.tiles.ignoreEvents", mono: true },
 ];
@@ -176,9 +182,12 @@ export function CompleteView({
             key={row.key}
             label={t(row.label)}
             description={
-              <span className={row.mono ? "font-mono" : undefined}>
-                {values[row.key]}
-              </span>
+              <>
+                <span className={row.mono ? "font-mono" : undefined}>
+                  {values[row.key]}
+                </span>
+                {row.note && <span className="block">{t(row.note)}</span>}
+              </>
             }
             chevron
             onClick={() => navigationStore.openSubView("proposed")}
