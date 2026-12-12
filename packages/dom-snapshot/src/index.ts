@@ -173,6 +173,7 @@ export {
   testStoredElement,
 } from "./stored-element-test.js";
 export * from "./types.js";
+export * from "./value-dynamics.js";
 export {
   applyUrlPolicy,
   applyValuePolicy,
