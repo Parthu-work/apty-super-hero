@@ -1,3 +1,6 @@
+export * from "./apty-engine/config-compiler.js";
+export * from "./apty-engine/dom-config-schema.js";
+export * from "./apty-engine/merge.js";
 export {
   type AptySelection,
   type AptySelectorFacts,
@@ -205,6 +208,7 @@ export {
   testStoredElement,
 } from "./stored-element-test.js";
 export * from "./types.js";
+export * from "./value-dynamics.js";
 export {
   applyUrlPolicy,
   applyValuePolicy,
