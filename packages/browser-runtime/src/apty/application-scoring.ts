@@ -225,6 +225,12 @@ export interface CrossStateSelectorEvidence {
   legacySamples: number;
   /** How many OTHER states (beyond the seed itself) had at least one replay attempted against them. */
   statesTested: number;
+  /** Replays that never ran, per frame group and state: no frame, or more than one, carried the samples' frame key; or the frame did not answer (B4). */
+  replayErrors: {
+    frameNotFound: number;
+    frameAmbiguous: number;
+    failed: number;
+  };
 }
 
 const EMPTY_CROSS_STATE_SELECTOR_EVIDENCE: CrossStateSelectorEvidence = {
@@ -238,6 +244,7 @@ const EMPTY_CROSS_STATE_SELECTOR_EVIDENCE: CrossStateSelectorEvidence = {
   hostChainBreaks: [],
   legacySamples: 0,
   statesTested: 0,
+  replayErrors: { frameNotFound: 0, frameAmbiguous: 0, failed: 0 },
 };
 
 export interface ApplicationAuditResult {

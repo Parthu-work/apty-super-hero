@@ -96,7 +96,19 @@ or positional key, and the inventory shows which.
 5. origin + `urlTemplate`;
 6. position, which is reported as unstable.
 
-The key is stamped into every `ElementRef` captured in that frame.
+The key is stamped into every `ElementRef` captured in that frame. The
+crawl also records it on every queued click and link and on every
+state-graph edge, and resolves it to the frame that carries it now
+(`resolveFrameKey`, frame tree plus owners) before each click, in the
+main loop and in both replay branches (a recorded control click, and a
+recorded link click when loading the URL no longer reproduces the page).
+Cross-state replay groups the seed's samples by their key the same way. A
+key no frame carries fails with `frame-not-found`, one two frames carry
+with `frame-ambiguous`; for sample replay both, and a frame that does not
+answer, are counted in `crossStateEvidence.replayErrors` instead of being
+swallowed (B4). Before this a frameset's menu frame, given a new
+`frameId` by every reload, could not be clicked again after the first
+restoration.
 
 `urlTemplate` makes the URL identity rather than a navigation target:
 

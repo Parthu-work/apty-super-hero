@@ -84,6 +84,7 @@ import {
 } from "./dom-health.js";
 import { redactDomHealthOutput } from "./dom-health-redaction.js";
 import { useThresholdOverrides } from "./dom-health-thresholds.js";
+import { resolveFrameKey } from "./frame-audit.js";
 import {
   type ElementPathReplaySample,
   replayElementPathSamplesInFrame,
@@ -252,24 +253,47 @@ export async function runApplicationDomHealthAudit(
     hostChainBreaks: [],
     legacySamples: 0,
     statesTested: 0,
+    replayErrors: { frameNotFound: 0, frameAmbiguous: 0, failed: 0 },
   };
 
   async function replaySeedPathsAgainstCurrentState(): Promise<void> {
     if (seedElementPathSamples.length === 0) return;
-    const byFrame = new Map<number, ElementPathReplaySample[]>();
+    // Grouped by frame identity: the seed's frameIds belong to the seed's
+    // load, and name nothing (or another frame) after a navigation (B4).
+    const byFrame = new Map<
+      string,
+      { seedFrameId: number; samples: ElementPathReplaySample[] }
+    >();
     for (const sample of seedElementPathSamples) {
-      const frameId = sample.frameId ?? 0;
-      const list = byFrame.get(frameId) ?? [];
-      list.push({ fingerprint: sample.fingerprint, ref: sample.ref });
-      byFrame.set(frameId, list);
+      const seedFrameId = sample.frameId ?? 0;
+      const key = sample.ref.frameKey || `frameId:${seedFrameId}`;
+      const group = byFrame.get(key) ?? { seedFrameId, samples: [] };
+      group.samples.push({ fingerprint: sample.fingerprint, ref: sample.ref });
+      byFrame.set(key, group);
     }
     let attemptedAny = false;
-    for (const [frameId, samples] of byFrame) {
+    for (const [key, { seedFrameId, samples }] of byFrame) {
+      const resolved = key.startsWith("frameId:")
+        ? { frameId: seedFrameId }
+        : await resolveFrameKey(tabId, key, ignoredRoots);
+      if (resolved.frameId === null) {
+        if (resolved.reason === "frame-ambiguous") {
+          crossStateEvidence.replayErrors.frameAmbiguous++;
+        } else {
+          crossStateEvidence.replayErrors.frameNotFound++;
+        }
+        continue;
+      }
+      const frameId = resolved.frameId;
       const results = await replayElementPathSamplesInFrame(
         tabId,
         frameId,
         samples,
-      ).catch(() => []);
+      ).catch(() => null);
+      if (!results) {
+        crossStateEvidence.replayErrors.failed++;
+        continue;
+      }
       for (const r of results) {
         attemptedAny = true;
         crossStateEvidence.attempted++;

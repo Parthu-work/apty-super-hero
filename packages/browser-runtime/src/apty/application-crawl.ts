@@ -19,6 +19,8 @@ import type {
 import { isUnsupportedPage } from "./dom-health.js";
 import {
   captureApplicationState,
+  frameKeysByFrameId,
+  resolveFrameKey,
   toFrameSignatureEntries,
 } from "./frame-audit.js";
 import { urlTemplate } from "./frame-identity.js";
@@ -131,6 +133,7 @@ interface UrlQueueItem {
   sourceStateId: string;
   /** Where the link was found, so restoration can click it when loading the URL does not reproduce the page. */
   linkFrameId?: number;
+  linkFrameKey?: string;
   linkDomPath?: string;
   linkTargetId?: string;
 }
@@ -139,6 +142,8 @@ interface ClickQueueItem {
   kind: "click";
   fromUrl: string;
   frameId: number;
+  /** The frame's identity (`frameKey`); its `frameId` is only valid until the next navigation. */
+  frameKey?: string;
   domPath: string;
   targetId: string;
   candidateText: string;
@@ -205,9 +210,57 @@ interface RestorationStrategy {
  * work, each link (`replayFromSeed`). Never pretends success: a hop that
  * does not reproduce the recorded state fails the restoration.
  */
+/** What every click in one crawl shares: the `targetId` salt, and the ignored roots frame owners are read with. */
+interface ClickContext {
+  salt: string;
+  ignoredRoots: readonly string[];
+}
+
+/** Where a recorded click goes, and what it must find there. */
+interface RecordedClick {
+  frameId?: number;
+  frameKey?: string;
+  domPath?: string;
+  targetId?: string;
+}
+
+/**
+ * Click a recorded control or link in the frame that now carries its
+ * `frameKey`: a reload or a navigation gives every frame a new `frameId`
+ * (B4). A key no frame carries, or two frames carry, fails the click.
+ */
+async function clickRecorded(
+  tabId: number,
+  clicks: ClickContext,
+  kind: "control" | "link",
+  recorded: RecordedClick,
+): Promise<ClickCandidateResult> {
+  const resolved =
+    recorded.frameKey === undefined
+      ? { frameId: recorded.frameId ?? 0 }
+      : await resolveFrameKey(tabId, recorded.frameKey, clicks.ignoredRoots);
+  if (resolved.frameId === null) {
+    return {
+      clicked: false,
+      reason:
+        resolved.reason === "frame-ambiguous"
+          ? `frame-ambiguous: more than one frame now has the identity of the frame this ${kind} was found in`
+          : `frame-not-found: no frame now has the identity of the frame this ${kind} was found in`,
+    };
+  }
+  const target = {
+    domPath: recorded.domPath ?? "",
+    targetId: recorded.targetId ?? "",
+    salt: clicks.salt,
+  };
+  return kind === "control"
+    ? clickSafeNavigationCandidate(tabId, resolved.frameId, target)
+    : clickDiscoveredLink(tabId, resolved.frameId, target);
+}
+
 async function restoreToState(
   tabId: number,
-  salt: string,
+  clicks: ClickContext,
   seedUrl: string,
   graph: StateGraph,
   targetStateId: string,
@@ -250,7 +303,7 @@ async function restoreToState(
     }
     return replayFromSeed(
       tabId,
-      salt,
+      clicks,
       seedUrl,
       graph,
       targetStateId,
@@ -261,7 +314,7 @@ async function restoreToState(
   }
   return replayFromSeed(
     tabId,
-    salt,
+    clicks,
     seedUrl,
     graph,
     targetStateId,
@@ -274,7 +327,7 @@ async function restoreToState(
 
 async function replayFromSeed(
   tabId: number,
-  salt: string,
+  clicks: ClickContext,
   seedUrl: string,
   graph: StateGraph,
   targetStateId: string,
@@ -326,22 +379,14 @@ async function replayFromSeed(
     const { trigger } = edge;
     let click: ClickCandidateResult | null = null;
     if (trigger.kind === "click") {
-      click = await clickSafeNavigationCandidate(tabId, trigger.frameId!, {
-        domPath: trigger.domPath!,
-        targetId: trigger.targetId ?? "",
-        salt,
-      });
+      click = await clickRecorded(tabId, clicks, "control", trigger);
     } else if (
       trigger.kind === "url-navigation" &&
       clickLinks &&
       trigger.domPath !== undefined &&
       trigger.frameId !== undefined
     ) {
-      click = await clickDiscoveredLink(tabId, trigger.frameId, {
-        domPath: trigger.domPath,
-        targetId: trigger.targetId ?? "",
-        salt,
-      });
+      click = await clickRecorded(tabId, clicks, "link", trigger);
     } else if (trigger.kind === "url-navigation" && trigger.url) {
       await navigateTab(tabId, trigger.url);
     }
@@ -506,6 +551,7 @@ export async function crawlApplication<V>(
   const ignoredRoots = options.ignoredRoots ?? [];
   /** Salts every control's `targetId` in this crawl, so a hash of its text means nothing outside it. */
   const salt = crypto.randomUUID();
+  const clicks: ClickContext = { salt, ignoredRoots };
   const capture = () => captureFingerprint(tabId, ignoredRoots);
   const graph = new StateGraph();
   await waitForDomStable(tabId);
@@ -582,7 +628,7 @@ export async function crawlApplication<V>(
     if (path.some((edge) => edge.trigger.kind === "click")) {
       const restoration = await replayFromSeed(
         tabId,
-        salt,
+        clicks,
         seedUrl!,
         graph,
         stateId,
@@ -659,6 +705,7 @@ export async function crawlApplication<V>(
     const links: FrameTaggedLink[] = await collectPageLinks(tabId, salt).catch(
       () => [],
     );
+    const frameKeys = await frameKeysByFrameId(tabId, ignoredRoots);
     for (const link of links) {
       if (queue.length >= limits.maxQueueSize) break;
       const normalizedLink = urlIdentity(link.absoluteUrl);
@@ -688,6 +735,7 @@ export async function crawlApplication<V>(
         source: "same-origin-link",
         sourceStateId: currentStateId,
         linkFrameId: link.frameId,
+        linkFrameKey: frameKeys.get(link.frameId),
         linkDomPath: link.domPath,
         linkTargetId: link.targetId,
       });
@@ -753,6 +801,7 @@ export async function crawlApplication<V>(
         kind: "click",
         fromUrl: currentUrl,
         frameId: candidate.frameId,
+        frameKey: frameKeys.get(candidate.frameId),
         domPath: candidate.domPath,
         targetId: candidate.targetId,
         candidateText: candidate.text,
@@ -852,6 +901,7 @@ export async function crawlApplication<V>(
             kind: "url-navigation",
             url: next.url,
             frameId: next.linkFrameId,
+            frameKey: next.linkFrameKey,
             domPath: next.linkDomPath,
             targetId: next.linkTargetId,
           },
@@ -918,7 +968,7 @@ export async function crawlApplication<V>(
       });
       const restoration = await restoreToState(
         tabId,
-        salt,
+        clicks,
         seedUrl!,
         graph,
         next.sourceStateId,
@@ -948,15 +998,7 @@ export async function crawlApplication<V>(
       tabId,
       clickedAt - NETWORK_LOOKBACK_MS,
     );
-    const clickResult = await clickSafeNavigationCandidate(
-      tabId,
-      next.frameId,
-      {
-        domPath: next.domPath,
-        targetId: next.targetId,
-        salt,
-      },
-    );
+    const clickResult = await clickRecorded(tabId, clicks, "control", next);
     if (!clickResult.clicked) {
       pages.push({
         url: `${next.fromUrl}#control:${next.domPath}`,
@@ -1044,6 +1086,7 @@ export async function crawlApplication<V>(
       trigger: {
         kind: "click",
         frameId: next.frameId,
+        frameKey: next.frameKey,
         domPath: next.domPath,
         targetId: next.targetId,
         candidateText: next.candidateText,

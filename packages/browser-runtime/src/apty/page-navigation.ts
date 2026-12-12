@@ -344,14 +344,14 @@ export interface ElementPathReplayResponseItem {
  * sample from the top of the frame's document through its shadow hosts
  * — never regenerates a fresh path from the current DOM and
  * compares it to the old one. A frame that doesn't respond (or has none of
- * the requested samples reachable) contributes nothing rather than a
- * fabricated verdict.
+ * the requested samples reachable) contributes no verdict; a frame that
+ * does not answer returns null, so the caller can count it.
  */
 export async function replayElementPathSamplesInFrame(
   tabId: number,
   frameId: number,
   samples: ElementPathReplaySample[],
-): Promise<ElementPathReplayResponseItem[]> {
+): Promise<ElementPathReplayResponseItem[] | null> {
   if (samples.length === 0) return [];
   const response = await sendFrameMessage<ElementPathReplayResponseItem[]>(
     tabId,
@@ -359,6 +359,6 @@ export async function replayElementPathSamplesInFrame(
     { request: "replay-dom-health-element-paths", samples },
     DISCOVERY_FRAME_TIMEOUT_MS,
   );
-  if (!response.success || !response.data) return [];
+  if (!response.success || !response.data) return null;
   return response.data;
 }

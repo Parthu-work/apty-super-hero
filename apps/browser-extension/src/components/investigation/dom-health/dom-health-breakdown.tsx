@@ -756,6 +756,10 @@ function ApplicationBreakdown({
   appOutcome: Available<ApplicationAuditOutcome>;
 }) {
   const { t } = useTranslation();
+  const errors = appOutcome.crossStateEvidence?.replayErrors;
+  const replayErrors = errors
+    ? errors.frameNotFound + errors.frameAmbiguous + errors.failed
+    : 0;
   const controlsNotExplored =
     appOutcome.coverage.pagesNotDiscovered +
     (appOutcome.coverage.pagesNotExploredByMode ?? 0);
@@ -866,6 +870,8 @@ function ApplicationBreakdown({
               })}
               {(appOutcome.crossStateEvidence.hostChainBroken ?? 0) > 0 &&
                 ` ${t("domHealth.crossStateHostChain", { count: appOutcome.crossStateEvidence.hostChainBroken ?? 0 })}`}
+              {replayErrors > 0 &&
+                ` ${t("domHealth.crossStateReplayErrors", { count: replayErrors })}`}
             </p>
             {(appOutcome.crossStateEvidence.hostChainBreaks ?? []).length >
               0 && (
