@@ -48,6 +48,7 @@ interface Source {
 type DraftKind =
   | { kind: "param"; param: string }
   | { kind: "skeleton" }
+  | { kind: "counter"; runs: string[] }
   | { kind: "name-change" }
   | { kind: "record"; detail: RecordKind }
   | { kind: "pii"; detail: PiiShape }
@@ -221,6 +222,10 @@ function reasonOf(draft: Draft): string {
       return draft.confidence === "element-diff"
         ? `The same element had a different ${list} value between runs of the same page, differing only in its digits.`
         : `Values of ${list} differed between runs of the same page, only in their digits. ${SET_DIFF_CAVEAT}`;
+    case "counter":
+      return kind.runs.length
+        ? `Values of ${list} have the shape of a framework counter. They were the same in the runs ${kind.runs.join(" and ")}, all of one session and build, which does not show they survive a new session or deploy.`
+        : `Values of ${list} have the shape of a framework counter, numbered per render.`;
     case "name-change":
       return draft.confidence === "element-diff"
         ? `The same element had a different ${list} value between runs of the same page.`
@@ -245,6 +250,12 @@ interface Index {
   byName: Map<string, Array<{ page: string; item: ClassifiedItem }>>;
   /** Values seen unchanged in every compared run of some page. */
   verifiedStable: Map<string, Set<string>>;
+  /**
+   * Per name, `page\u0000value` of every value verified on a page, in any
+   * bucket but noise, Apty's defaults and framework counters (whose
+   * verification is one build's reloads).
+   */
+  verified: Map<string, Set<string>>;
   /** Whole class values, as Apty tests them. */
   classValues: Set<string>;
 }
@@ -255,6 +266,7 @@ function buildIndex(pages: ClassifiedPage[]): Index {
     Array<{ page: string; item: ClassifiedItem }>
   >();
   const verifiedStable = new Map<string, Set<string>>();
+  const verified = new Map<string, Set<string>>();
   const classValues = new Set<string>();
   for (const page of pages) {
     for (const value of page.classValues) classValues.add(value);
@@ -267,9 +279,19 @@ function buildIndex(pages: ClassifiedPage[]): Index {
         set.add(item.value);
         verifiedStable.set(item.name, set);
       }
+      if (
+        item.verified &&
+        !item.frameworkCounter &&
+        item.bucket !== "noise" &&
+        item.bucket !== "covered-by-defaults"
+      ) {
+        const set = verified.get(item.name) ?? new Set<string>();
+        set.add(`${page.pageId}\u0000${item.value}`);
+        verified.set(item.name, set);
+      }
     }
   }
-  return { byName, verifiedStable, classValues };
+  return { byName, verifiedStable, verified, classValues };
 }
 
 function draft(
@@ -525,8 +547,10 @@ function collect(pages: ClassifiedPage[]): Collected {
                   value: valueCondition("Regex", anchored(regex.body)),
                   evidence: "pattern",
                   confidence: "shape",
-                  group: "main",
-                  kind: { kind: "skeleton" },
+                  group: "review",
+                  kind: item.frameworkCounter
+                    ? { kind: "counter", runs: item.verifiedRuns }
+                    : { kind: "skeleton" },
                 },
                 source,
               ),
@@ -732,12 +756,18 @@ function validate(
       ),
     };
   }
-  let stableMatches = 0;
+  const own = new Set(
+    draft.sources.map((s) => `${s.name}\u0000${s.page}\u0000${s.value}`),
+  );
+  const matched = new Set<string>();
   for (const name of namesIn(draft, index)) {
-    for (const value of index.verifiedStable.get(name) ?? []) {
-      if (ruleMatches(rule, name, value)) stableMatches++;
+    for (const key of index.verified.get(name) ?? []) {
+      if (own.has(`${name}\u0000${key}`)) continue;
+      const value = key.slice(key.indexOf("\u0000") + 1);
+      if (ruleMatches(rule, name, value)) matched.add(`${name}\u0000${value}`);
     }
   }
+  const stableMatches = matched.size;
   if (stableMatches > 0) {
     return {
       ok: false,

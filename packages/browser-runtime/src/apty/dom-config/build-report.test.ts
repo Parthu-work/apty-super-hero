@@ -43,7 +43,6 @@ describe("Appendix C (pMD) golden capture", () => {
 
   it("finds the generated ids, the timestamps and the changing dates", () => {
     expect(main).toEqual([
-      "Attribute Value id Regex ^ui-id-\\d+$",
       "Attribute Value autocomplete Regex ^off_\\d+$",
       "Attribute Value href Contains nocache",
       "Attribute Value href Contains visitDate",
@@ -56,6 +55,12 @@ describe("Appendix C (pMD) golden capture", () => {
       confidence: "set-diff",
     });
     expect(nocache!.pages).toHaveLength(19);
+    // B13: jQuery UI's counter, the same in every run of one build, stays in review.
+    const uiId = report.rules.find(
+      (r) =>
+        conditionText(r.conditions) === "Attribute Value id Regex ^ui-id-\\d+$",
+    );
+    expect(uiId).toMatchObject({ group: "review", evidence: "pattern" });
   });
 
   it("makes no rule from Apty's own elements and lists them as noise", () => {
@@ -224,10 +229,11 @@ describe("privacy (D2, D3, D11)", () => {
 
 /** Every rule row of the Ignore conditions tables, parsed back into conditions. */
 function markdownRules(markdown: string): RuleCondition[][] {
-  const section = markdown.slice(
-    markdown.indexOf("## Ignore conditions"),
-    markdown.indexOf("### Already ignored"),
-  );
+  const start = markdown.indexOf("## Ignore conditions");
+  const ends = ["## Partial selector conditions", "### Already ignored"]
+    .map((heading) => markdown.indexOf(heading, start))
+    .filter((index) => index >= 0);
+  const section = markdown.slice(start, Math.min(...ends));
   const condition =
     /(Attribute Name|Attribute Value)(?: · `([^`]+)`)? · ([A-Za-z ]+?) · `((?:[^`\\]|\\.)*)`/g;
   return section
@@ -269,7 +275,7 @@ describe("Markdown", () => {
         ),
         run(
           "after-reload",
-          profile({ id: values("ui-id-1", "ui-id-2", "ui-tab-1", "ui-tab-2") }),
+          profile({ id: values("ui-id-3", "ui-id-4", "ui-tab-3", "ui-tab-4") }),
         ),
       ]),
     ]),
@@ -365,7 +371,7 @@ describe("warnings", () => {
             profile(
               {
                 ...base,
-                id: values("row-1", "row-2", "provCheck_1009116120"),
+                id: values("row-5", "row-6", "provCheck_1009116120"),
                 title: values("x".repeat(600)),
               },
               { tags: { "apty-widget": 1, div: 2001 } },
@@ -439,14 +445,19 @@ describe("warnings", () => {
     const letters = (i: number) =>
       i.toString(26).replace(/\d/g, (d) => "qrstuvwxyz"[Number(d)]!);
     const many: Record<string, Values> = {};
+    const changed: Record<string, Values> = {};
     for (let i = 0; i < 401; i++) {
       many[`data-${letters(i)}`] = values(`${letters(i)}-1`, `${letters(i)}-2`);
+      changed[`data-${letters(i)}`] = values(
+        `${letters(i)}-3`,
+        `${letters(i)}-4`,
+      );
     }
     const report = buildDomConfigReport(
       capture([
         page("p", [
           run("initial", profile(many)),
-          run("after-reload", profile(many)),
+          run("after-reload", profile(changed)),
         ]),
       ]),
     );

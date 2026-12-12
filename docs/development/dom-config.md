@@ -139,12 +139,27 @@ bucket, first match wins:
 | 1 | Noise | D4 | none for values; a review rule for a password manager's attribute names |
 | 2 | Covered by defaults | `DEFAULT_IGNORE` | none; listed as already ignored |
 | 3 | Observed change | not in every eligible run | main, `observed_change` |
-| 4 | Pattern | two or more values on the page differing only in digit runs, or an attribute name with a generated number | main, `pattern` |
+| 4 | Pattern | two or more values on the page differing only in digit runs and **not verified** (see below); a framework counter shape, verified or not; or an attribute name with a generated number | review, `pattern` (an attribute name: main) |
 | 5 | Record-specific | 5+ digits, a GUID, an ISO timestamp or a 16+ hex id, in a URL or a `data-*` value; the port of a `scheme://host:port` does not count (nor as a PII digit run) | record-specific group, off by default |
 | 6 | State-driven | `aria-*`, `tabindex`, `disabled`, `selected`, `style`, state classes | review, `heuristic` |
 | 7 | Layout-only | `width`, `height`, `align`, `valign`, `border`, `cellpadding`, `bgcolor`, `colspan`, `rowspan`, `nowrap` | review, `heuristic` |
 | 8 | PII-bearing | email, phone shape, 5+ digit run | main, `pii`, by shape only |
 | 9 | Stable | none of the above | kept; may enter attribute priority |
+
+**Verified beats shape (B13).** A value present unchanged in every eligible
+run of a page, with at least two runs compared (`verified`), is never a
+pattern: it keeps its later bucket (record-specific, state, layout, PII or
+stable) and, when stable, carries `patternShape: true`. So `col-md-6` and
+`col-md-4`, or `step1` and `step2`, seen the same in two runs give no rule;
+on a page with one run they give a pattern rule in review. The exception
+is a **framework counter** (`classify.ts` `isFrameworkCounter`):
+`j_idt\d+`, `mat-[a-z-]+-\d+`, `ui-id-\d+`, `gwt-uid-\d+`, `x-auto-\d+`,
+`ember\d+`, `ext-gen\d+`, `radix-:r…:` and React's `:R…:`/`:r…:`. Those are
+numbered per render, and two loads of one build in one session do not show
+they survive a new session or deploy, so even a single verified value
+stays a pattern rule in review, its reason naming the runs it was the same
+in. A pattern rule reaches the main list only when the same condition is
+also observed changing.
 
 Where this deliberately differs from the existing helpers:
 
@@ -221,8 +236,10 @@ When some stayed, it goes to manual review.
 
 **Over-breadth guard.** A rule that would match a value seen unchanged in
 every run of a page (at least two runs compared) is rejected and listed with
-the reason. Values on single-run pages are not proven stable and do not
-block a rule.
+the reason. Verified values count from every bucket except noise, Apty's
+defaults and framework counters, and never the values the rule was built
+from. Values on single-run pages are not proven stable and do not block a
+rule.
 
 **Compaction**, only where the result matches exactly the union of the
 parts: several names into one `In`, several values into one `In`, several

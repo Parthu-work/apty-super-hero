@@ -33,7 +33,7 @@ import {
   withoutQuery,
   withoutUrlPorts,
 } from "./text.js";
-import type { DefaultIgnoreRule } from "./types.js";
+import type { DefaultIgnoreRule, RunLabel } from "./types.js";
 
 export type Bucket =
   | "noise"
@@ -68,6 +68,12 @@ export interface ClassifiedItem {
   changedParams: string[];
   /** The pattern is in the attribute's name (`_ngcontent-ng-c123`), not its value. */
   namePattern: boolean;
+  /** Verified stable, though shaped like a pattern (`step1`, `col-md-6`): kept, never pattern. */
+  patternShape: boolean;
+  /** Shaped like a framework counter (`ember123`, `j_idt5`): pattern in review even when verified. */
+  frameworkCounter: boolean;
+  /** A verified framework counter: the runs it was the same in, all of one session and build. */
+  verifiedRuns: RunLabel[];
 }
 
 export interface ClassifiedPage {
@@ -127,6 +133,28 @@ function isStateClass(token: string): boolean {
     AG_GRID_STATE_CLASS.test(token) ||
     classifyUnstableClass(token) === "state"
   );
+}
+
+/**
+ * Ids frameworks number per render (JSF, Angular Material, jQuery UI, GWT,
+ * Ext JS, Ember, Radix, React `useId`): the same across reloads of one
+ * build is no evidence they survive a new session or deploy.
+ */
+const FRAMEWORK_COUNTERS: readonly RegExp[] = [
+  /(?:^|[:_-])j_idt\d+(?:[:_-]|$)/,
+  /^mat-[a-z-]+-\d+$/,
+  /^ui-id-\d+$/,
+  /^gwt-uid-\d+$/,
+  /^x-auto-\d+$/,
+  /^ember\d+$/,
+  /^ext-gen\d+$/,
+  /^radix-:r[0-9a-z]+:/,
+  /^:[Rr][0-9A-Za-z]+:$/,
+];
+
+/** @internal */
+export function isFrameworkCounter(value: string): boolean {
+  return FRAMEWORK_COUNTERS.some((shape) => shape.test(value));
 }
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -234,6 +262,7 @@ export function classifyPage(
   const maps = runs.map(valuesByName);
   const eligibleMaps = diff.eligible.map((index) => maps[index]!);
   const compared = eligibleMaps.length >= 2;
+  const eligibleLabels = diff.eligible.map((index) => runs[index]!.meta.label);
   const items: ClassifiedItem[] = [];
   const names = sortedUnique(maps.flatMap((map) => [...map.keys()]));
   const nameIsPattern = patternNames(names);
@@ -280,6 +309,9 @@ export function classifyPage(
         recordKind: null,
         changedParams: [],
         namePattern: false,
+        patternShape: false,
+        frameworkCounter: false,
+        verifiedRuns: [],
       };
       if (item.bucket === "stable") {
         const skeleton = skeletonOf(value);
@@ -299,7 +331,14 @@ export function classifyPage(
       } else if (nameIsPattern.has(name)) {
         item.bucket = "pattern";
         item.namePattern = true;
-      } else if ((skeletons.get(skeletonOf(value)) ?? 0) >= 2) {
+      } else if (isFrameworkCounter(value)) {
+        item.bucket = "pattern";
+        item.frameworkCounter = true;
+        if (item.verified) item.verifiedRuns = eligibleLabels;
+      } else if (
+        (skeletons.get(skeletonOf(value)) ?? 0) >= 2 &&
+        !item.verified
+      ) {
         item.bucket = "pattern";
       } else if (
         (isUrlLike(name, value) || name.startsWith("data-")) &&
@@ -316,6 +355,9 @@ export function classifyPage(
       } else if (item.pii) {
         item.bucket = "pii";
       }
+      item.patternShape =
+        item.bucket === "stable" &&
+        (skeletons.get(skeletonOf(value)) ?? 0) >= 2;
     }
   }
   return {

@@ -45,7 +45,7 @@ describe("generateRules", () => {
       target: "id",
       evidence: "pattern",
       confidence: "shape",
-      group: "main",
+      group: "review",
       coveredValueCount: 2,
       exampleValues: ["ui-id-1", "ui-id-2"],
     });
@@ -121,7 +121,7 @@ describe("generateRules", () => {
 
   it("rejects a rule that would also ignore a value seen unchanged in every run", () => {
     const { rules, rejectedRules } = rulesFor(
-      [{ id: values("row-1", "row-2") }],
+      [{ id: values("row-1", "row-2") }, { id: values("row-5", "row-6") }],
       [{ id: values("row-3") }],
     );
     expect(rules).toEqual([]);
@@ -153,7 +153,7 @@ describe("generateRules", () => {
         {
           href: values("/a?nocache=2"),
           src: values("/i.png?nocache=2"),
-          id: values("ui-id-1", "ui-id-2", "ui-tab-1", "ui-tab-2"),
+          id: values("ui-id-5", "ui-id-6", "ui-tab-5", "ui-tab-6"),
           class: values("even", "odd", "selected"),
           "aria-expanded": values("true"),
           "aria-selected": values("false"),
@@ -161,7 +161,7 @@ describe("generateRules", () => {
           height: values("20%"),
         },
       ],
-      [{ id: values("ui-id-3", "ui-id-4") }],
+      [{ id: values("ui-id-3", "ui-id-4") }, { id: values("ui-id-7") }],
     );
     expect(rules.map(conditions)).toEqual([
       "Attribute Value id Regex ^ui-(?:id-\\d+|tab-\\d+)$",
@@ -172,7 +172,7 @@ describe("generateRules", () => {
     ]);
     expect(rules[0]).toMatchObject({
       pages: ["p1", "p2"],
-      coveredValueCount: 6,
+      coveredValueCount: 11,
     });
     expect(rules.slice(2).map((r) => r.group)).toEqual([
       "review",
@@ -342,5 +342,61 @@ describe("generateRules", () => {
     }).manualReview[0]!;
     expect(without.reason).not.toMatch(/Partial Selector/);
     expect(withRow.reason).toMatch(/Partial Selector row for `name`/);
+  });
+  it("keeps values that stayed the same in every run stable, whatever their shape (B13)", () => {
+    const attrs = {
+      class: values("col-md-6", "col-md-4"),
+      id: values("step1", "step2"),
+    };
+    const { rules, rejectedRules } = rulesFor([attrs, attrs]);
+    expect(rules.map(conditions)).toEqual([]);
+    expect(rejectedRules).toEqual([]);
+  });
+
+  it("keeps a pattern seen on a page with one run in review", () => {
+    const { classified } = analyze([
+      run(
+        "initial",
+        profile({
+          class: values("col-md-6", "col-md-4"),
+          id: values("step1", "step2"),
+        }),
+      ),
+    ]);
+    const { rules } = generateRules([classified]);
+    expect(rules.map((rule) => [conditions(rule), rule.group])).toEqual([
+      ["Attribute Value id Regex ^step\\d+$", "review"],
+      [
+        "Attribute Value class Regex (?:^|\\s)(?:col-md-\\d+)(?:\\s|$)",
+        "review",
+      ],
+    ]);
+  });
+
+  it("rejects a one-run pattern that would ignore values another page verified stable", () => {
+    const single = analyze(
+      [run("initial", profile({ id: values("step1", "step2") }))],
+      "p1",
+    ).classified;
+    const verified = analyze(
+      [
+        run("initial", profile({ id: values("step3", "step4") })),
+        run("after-reload", profile({ id: values("step3", "step4") })),
+      ],
+      "p2",
+    ).classified;
+    const { rules, rejectedRules } = generateRules([single, verified]);
+    expect(rules).toEqual([]);
+    expect(rejectedRules.map((r) => r.stableMatches)).toEqual([2]);
+  });
+
+  it("keeps a framework counter seen unchanged only in reloads of one build in review, naming the runs", () => {
+    const { rules } = rulesFor([
+      { "data-view-id": values("ember123"), id: values("home") },
+    ]);
+    expect(rules.map((rule) => [conditions(rule), rule.group])).toEqual([
+      ["Attribute Value data-view-id Regex ^ember\\d+$", "review"],
+    ]);
+    expect(rules[0]!.reason).toMatch(/initial and after-reload/);
   });
 });
