@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Identical rows and panels, some hidden</title>
+<style>.gone { display: none; } .ghost { visibility: hidden; }</style>
+</head>
+<body>
+<div class="tabs">
+  <div class="panel" role="tabpanel" style="display: none" data-tab="a">
+    <table class="data"><tbody>
+      <tr class="row"><td><button id="edit-row" class="edit" type="button">Edit</button></td><td><input name="qty" type="text"></td></tr>
+      <tr class="row"><td><button class="edit" type="button">Edit</button></td><td><input name="qty" type="text"></td></tr>
+    </tbody></table>
+    <button id="panel-save" class="save" type="button">Save</button>
+  </div>
+  <div class="panel" role="tabpanel" data-tab="b">
+    <table class="data"><tbody>
+      <tr class="row"><td><button id="edit-row" class="edit" type="button">Edit</button></td><td><input name="qty" type="text"></td></tr>
+      <tr class="row"><td><button class="edit" type="button">Edit</button></td><td><input name="qty" type="text"></td></tr>
+    </tbody></table>
+    <button id="panel-save" class="save" type="button">Save</button>
+  </div>
+  <div class="panel ghost" role="tabpanel">
+    <table class="data"><tbody>
+      <tr class="row"><td><button id="edit-row" class="edit" type="button">Edit</button></td><td><input name="qty" type="text"></td></tr>
+      <tr class="row"><td><button class="edit" type="button">Edit</button></td><td><input name="qty" type="text"></td></tr>
+    </tbody></table>
+    <button id="panel-save" class="save" type="button">Save</button>
+  </div>
+  <div class="panel" role="tabpanel" hidden>
+    <table class="data"><tbody>
+      <tr class="row"><td><button id="edit-row" class="edit" type="button">Edit</button></td><td><input name="qty" type="text"></td></tr>
+      <tr class="row"><td><button class="edit" type="button">Edit</button></td><td><input name="qty" type="text"></td></tr>
+    </tbody></table>
+    <button id="panel-save" class="save" type="button">Save</button>
+  </div>
+</div>
+<ul class="menu">
+  <li class="gone"><a class="item" href="/a">Action</a></li>
+  <li><a class="item" href="/a">Action</a></li>
+</ul>
+</body>
+</html>

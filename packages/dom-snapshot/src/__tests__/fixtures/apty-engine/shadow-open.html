@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Open shadow chain</title>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const fill = (host, html) => {
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML = html;
+    return root;
+  };
+  const shell = fill(document.querySelector("app-shell"),
+    '<div class="frame"><app-toolbar></app-toolbar><app-toolbar class="secondary"></app-toolbar><button id="shell-help" type="button">Help</button></div>');
+  for (const toolbar of shell.querySelectorAll("app-toolbar")) {
+    const inner = fill(toolbar,
+      '<div class="bar"><button class="tool" type="button">Save</button><button class="tool" type="button" aria-label="Delete">Del</button><app-menu></app-menu></div>');
+    fill(inner.querySelector("app-menu"),
+      '<ul class="menu"><li><a href="/one" role="menuitem">One</a></li><li><a href="/two" role="menuitem">Two</a></li></ul>');
+  }
+  fill(document.querySelector("#widget"), '<input type="text" name="q" placeholder="Search"><button type="button">Go</button>');
+});
+</script>
+</head>
+<body>
+<app-shell></app-shell>
+<div id="widget" class="widget"></div>
+<button type="button" class="tool">Save</button>
+</body>
+</html>

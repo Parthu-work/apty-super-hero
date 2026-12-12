@@ -1,0 +1,334 @@
+{
+  "description": "DOMConfigSchema layers the parity vectors run under; each entry is merged (preset under config) with mergeDomConfig when it has a preset.",
+  "configs": [
+    {
+      "id": "defaults",
+      "description": "Nothing configured: 5.x defaults",
+      "config": {
+        "attributePriority": [],
+        "enableShadowDOMSupport": null,
+        "ignoreDomChangeConditions": null,
+        "ignoreElementSelectionConditions": null,
+        "domDebounceTime": null,
+        "maxZIndex": null,
+        "partialSelectorsFunction": null,
+        "partialSelectorAttributes": [],
+        "partialSelectorsConditions": [],
+        "scopeRootSelectors": [],
+        "screenTokenFunction": null,
+        "ignoreSelectorIdFunction": null,
+        "ignoreSelectorClassFunction": null,
+        "frameSelectorTagOnly": false
+      }
+    },
+    {
+      "id": "generic-priority",
+      "description": "The Generic preset's attribute priority",
+      "config": {
+        "attributePriority": ["aria-label", "title", "href", "id"],
+        "enableShadowDOMSupport": null,
+        "ignoreDomChangeConditions": null,
+        "ignoreElementSelectionConditions": null,
+        "domDebounceTime": null,
+        "maxZIndex": null,
+        "partialSelectorsFunction": null,
+        "partialSelectorAttributes": [],
+        "partialSelectorsConditions": [],
+        "scopeRootSelectors": [],
+        "screenTokenFunction": null,
+        "ignoreSelectorIdFunction": null,
+        "ignoreSelectorClassFunction": null,
+        "frameSelectorTagOnly": false
+      }
+    },
+    {
+      "id": "ignore-rules",
+      "description": "An ignore rule tree exercising regex, Contains on the whole class string, name-keyed tests, AND and In",
+      "config": {
+        "attributePriority": [],
+        "enableShadowDOMSupport": null,
+        "ignoreDomChangeConditions": null,
+        "ignoreElementSelectionConditions": {
+          "type": "group",
+          "operator": "OR",
+          "children": [
+            {
+              "type": "condition",
+              "operator": "regex",
+              "left": {
+                "kind": "var",
+                "source": "attribute",
+                "key": "id"
+              },
+              "right": {
+                "kind": "literal",
+                "value": "^(btn|row)[-_]"
+              }
+            },
+            {
+              "type": "condition",
+              "operator": "contains",
+              "left": {
+                "kind": "var",
+                "source": "attribute",
+                "key": "className"
+              },
+              "right": {
+                "kind": "literal",
+                "value": "action"
+              }
+            },
+            {
+              "type": "condition",
+              "operator": "eq",
+              "left": {
+                "kind": "var",
+                "source": "attribute",
+                "key": "selection"
+              },
+              "right": {
+                "kind": "literal",
+                "value": "data-testid"
+              }
+            },
+            {
+              "type": "group",
+              "operator": "AND",
+              "children": [
+                {
+                  "type": "condition",
+                  "operator": "regex",
+                  "left": {
+                    "kind": "var",
+                    "source": "attribute",
+                    "key": "data-row-id"
+                  },
+                  "right": {
+                    "kind": "literal",
+                    "value": "\\d"
+                  }
+                },
+                {
+                  "type": "condition",
+                  "operator": "startsWith",
+                  "left": {
+                    "kind": "var",
+                    "source": "attribute",
+                    "key": "selection"
+                  },
+                  "right": {
+                    "kind": "literal",
+                    "value": "data-"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "condition",
+              "operator": "eq",
+              "left": {
+                "kind": "var",
+                "source": "attribute",
+                "key": "name"
+              },
+              "right": {
+                "kind": "literal",
+                "value": "title"
+              }
+            },
+            {
+              "type": "condition",
+              "operator": "in",
+              "left": {
+                "kind": "var",
+                "source": "attribute",
+                "key": "id"
+              },
+              "right": {
+                "kind": "literal",
+                "value": ["save", "customer"]
+              }
+            },
+            {
+              "type": "condition",
+              "operator": "in",
+              "left": {
+                "kind": "var",
+                "source": "attribute",
+                "key": "id"
+              },
+              "right": {
+                "kind": "literal",
+                "value": []
+              }
+            },
+            {
+              "type": "condition",
+              "operator": "contains",
+              "left": {
+                "kind": "var",
+                "source": "attribute",
+                "key": "href"
+              },
+              "right": {
+                "kind": "literal",
+                "value": "/record/"
+              }
+            }
+          ]
+        },
+        "domDebounceTime": null,
+        "maxZIndex": null,
+        "partialSelectorsFunction": null,
+        "partialSelectorAttributes": [],
+        "partialSelectorsConditions": [],
+        "scopeRootSelectors": [],
+        "screenTokenFunction": null,
+        "ignoreSelectorIdFunction": null,
+        "ignoreSelectorClassFunction": null,
+        "frameSelectorTagOnly": false
+      }
+    },
+    {
+      "id": "partials",
+      "description": "Partial selector rows on id, href and class (compiled as partial-selector-conditions.ts does), with an id ignore they bypass",
+      "config": {
+        "attributePriority": [],
+        "enableShadowDOMSupport": null,
+        "ignoreDomChangeConditions": null,
+        "ignoreElementSelectionConditions": {
+          "type": "condition",
+          "operator": "regex",
+          "left": {
+            "kind": "var",
+            "source": "attribute",
+            "key": "id"
+          },
+          "right": {
+            "kind": "literal",
+            "value": "^win"
+          }
+        },
+        "domDebounceTime": null,
+        "maxZIndex": null,
+        "partialSelectorsFunction": "function (name, value) {var rules = [[\"id\",[\"^win\\\\d+-grid-n\\\\d+-(.+?)-n\\\\d+\",\"^win\\\\d+-(.+)$\"]],[\"href\",[\"frame=\\\\w+\"]],[\"class\",[\"^(btn)-[0-9a-f]{4}\"]]];for (var i = 0; i < rules.length; i++) {if (rules[i][0] !== name) { continue; }for (var j = 0; j < rules[i][1].length; j++) {var match = String(value).match(new RegExp(rules[i][1][j]));if (match) { return typeof match[1] === 'string' ? match[1] : match[0]; }}return '';}return '';}",
+        "partialSelectorAttributes": ["id", "href", "class"],
+        "partialSelectorsConditions": [
+          {
+            "type": "IF",
+            "category": "ATTRIBUTE",
+            "key": "id",
+            "relation": "pattern",
+            "value": ["^win\\d+-grid-n\\d+-(.+?)-n\\d+"]
+          },
+          {
+            "type": "OR_IF",
+            "category": "ATTRIBUTE",
+            "key": "id",
+            "relation": "pattern",
+            "value": ["^win\\d+-(.+)$"]
+          },
+          {
+            "type": "OR_IF",
+            "category": "ATTRIBUTE",
+            "key": "href",
+            "relation": "pattern",
+            "value": ["frame=\\w+"]
+          },
+          {
+            "type": "OR_IF",
+            "category": "ATTRIBUTE",
+            "key": "class",
+            "relation": "pattern",
+            "value": ["^(btn)-[0-9a-f]{4}"]
+          }
+        ],
+        "scopeRootSelectors": [],
+        "screenTokenFunction": null,
+        "ignoreSelectorIdFunction": null,
+        "ignoreSelectorClassFunction": null,
+        "frameSelectorTagOnly": false
+      }
+    },
+    {
+      "id": "merged-preset",
+      "description": "A preset (priority, class rule, tag-only frames) under a tenant rule, through mergeDomConfig",
+      "preset": {
+        "attributePriority": ["data-automation-id", "id"],
+        "enableShadowDOMSupport": null,
+        "ignoreDomChangeConditions": null,
+        "ignoreElementSelectionConditions": {
+          "type": "condition",
+          "operator": "regex",
+          "left": {
+            "kind": "var",
+            "source": "attribute",
+            "key": "className"
+          },
+          "right": {
+            "kind": "literal",
+            "value": "\\d"
+          }
+        },
+        "domDebounceTime": null,
+        "maxZIndex": null,
+        "partialSelectorsFunction": null,
+        "partialSelectorAttributes": [],
+        "partialSelectorsConditions": [],
+        "scopeRootSelectors": [],
+        "screenTokenFunction": null,
+        "ignoreSelectorIdFunction": null,
+        "ignoreSelectorClassFunction": null,
+        "frameSelectorTagOnly": true
+      },
+      "config": {
+        "attributePriority": [],
+        "enableShadowDOMSupport": null,
+        "ignoreDomChangeConditions": null,
+        "ignoreElementSelectionConditions": {
+          "type": "condition",
+          "operator": "regex",
+          "left": {
+            "kind": "var",
+            "source": "attribute",
+            "key": "data-uid"
+          },
+          "right": {
+            "kind": "literal",
+            "value": "."
+          }
+        },
+        "domDebounceTime": null,
+        "maxZIndex": null,
+        "partialSelectorsFunction": null,
+        "partialSelectorAttributes": [],
+        "partialSelectorsConditions": [],
+        "scopeRootSelectors": [],
+        "screenTokenFunction": null,
+        "ignoreSelectorIdFunction": null,
+        "ignoreSelectorClassFunction": null,
+        "frameSelectorTagOnly": false
+      }
+    },
+    {
+      "id": "scope",
+      "description": "Scope roots for repeated panels, cards and sections",
+      "config": {
+        "attributePriority": [],
+        "enableShadowDOMSupport": null,
+        "ignoreDomChangeConditions": null,
+        "ignoreElementSelectionConditions": null,
+        "domDebounceTime": null,
+        "maxZIndex": null,
+        "partialSelectorsFunction": null,
+        "partialSelectorAttributes": [],
+        "partialSelectorsConditions": [],
+        "scopeRootSelectors": [".panel", ".card", "section.sec"],
+        "screenTokenFunction": null,
+        "ignoreSelectorIdFunction": null,
+        "ignoreSelectorClassFunction": null,
+        "frameSelectorTagOnly": false
+      }
+    }
+  ]
+}
