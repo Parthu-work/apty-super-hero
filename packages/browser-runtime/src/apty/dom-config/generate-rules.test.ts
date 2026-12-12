@@ -301,4 +301,46 @@ describe("generateRules", () => {
       group: "main",
     });
   });
+  it("never writes an Attribute Value rule on `name` or `selection`, which 5.x reads as an attribute-name test (rule-node-to-snippet.helpers.ts:76, :115)", () => {
+    const { rules, rejectedRules, manualReview } = rulesFor([
+      { name: values("j_idt12", "j_idt13"), selection: values("s_1") },
+      { name: values("j_idt45", "j_idt46"), selection: values("s_2") },
+    ]);
+    const onName = (rule: Rule) =>
+      rule.conditions.some(
+        (c) =>
+          c.category === "Attribute Value" &&
+          (c.attribute === "name" || c.attribute === "selection"),
+      );
+    expect(rules.filter(onName).map(conditions)).toEqual([]);
+    expect(rejectedRules.map((r) => r.rule).filter(onName)).toEqual([]);
+    expect(
+      manualReview
+        .filter((item) => item.name === "name" || item.name === "selection")
+        .map((item) => [
+          item.name,
+          item.reason.startsWith(
+            "5.x reads key `name` as an attribute-name test",
+          ),
+        ]),
+    ).toEqual([
+      ["name", true],
+      ["selection", true],
+    ]);
+  });
+
+  it("suggests the Partial Selector row for `name` when one is proposed", () => {
+    const classified = [
+      analyze([
+        run("initial", profile({ name: values("j_idt1", "j_idt2") })),
+        run("after-reload", profile({ name: values("j_idt3", "j_idt4") })),
+      ]).classified,
+    ];
+    const without = generateRules(classified).manualReview[0]!;
+    const withRow = generateRules(classified, {
+      partialSelectorAttributes: new Set(["name"]),
+    }).manualReview[0]!;
+    expect(without.reason).not.toMatch(/Partial Selector/);
+    expect(withRow.reason).toMatch(/Partial Selector row for `name`/);
+  });
 });

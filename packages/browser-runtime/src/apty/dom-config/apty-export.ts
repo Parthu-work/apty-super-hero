@@ -5,6 +5,7 @@
  * (`RuleNode`), Partial Selector conditions are the editor's rows, from
  * which Apty's server compiles the partial function when they are saved.
  */
+import { NAME_TEST_KEYS } from "./generate-rules.js";
 import type {
   DomConfigReport,
   PartialSelectorRule,
@@ -66,10 +67,21 @@ export interface AptyDomConfig {
 }
 
 /**
- * "Attribute Name" rows are stored under the key `selection`.
+ * "Attribute Name" rows are stored under the key `selection`. An
+ * "Attribute Value" row on `name` or `selection` cannot be stored: 5.x
+ * reads those keys as an attribute-name test, and the engine sends such
+ * values to manual review instead.
  * @internal
  */
 export function toAptyCondition(condition: RuleCondition): AptyRuleCondition {
+  if (
+    condition.category === "Attribute Value" &&
+    NAME_TEST_KEYS.has(condition.attribute ?? "")
+  ) {
+    throw new Error(
+      `An Attribute Value row on "${condition.attribute}" would be an attribute-name test in 5.x.`,
+    );
+  }
   const key =
     condition.category === "Attribute Name"
       ? "selection"

@@ -193,7 +193,15 @@ export function buildDomConfigReport(
       };
     });
 
-  const generated = generateRules(analyzed.map((page) => page.classified));
+  const partialSelectors = derivePartialSelectors(analyzed);
+  const generated = generateRules(
+    analyzed.map((page) => page.classified),
+    {
+      partialSelectorAttributes: new Set(
+        partialSelectors.map((row) => row.attribute),
+      ),
+    },
+  );
   const attributePriority = deriveAttributePriority(analyzed, policy);
   const weak = findWeakSelectors(analyzed, attributePriority);
   const unconfirmedNoise = collectUnconfirmedNoise(analyzed);
@@ -215,7 +223,7 @@ export function buildDomConfigReport(
     ),
     pages: analyzed.map((page) => pageSummary(page, sources.get(page.pageId)!)),
     rules: generated.rules,
-    partialSelectors: derivePartialSelectors(analyzed),
+    partialSelectors,
     rejectedRules: generated.rejectedRules,
     manualReview: generated.manualReview,
     coveredByDefaults: generated.coveredByDefaults,

@@ -196,6 +196,15 @@ Rules are written the way Apty's DOM Settings editor stores
   `\d+` and use a plain `|` for alternation.
 - **Apty's own markup.** Apty's `data-apty-*` attributes are noise
   handled by Apty, so no rule is written for them.
+- **`name` and `selection` (D-DR7).** 5.x reads the stored keys `name`
+  and `selection` as an attribute-name test, whatever the row says
+  (apty-dap `rule-node-to-snippet.helpers.ts:76, :115`). An Attribute
+  Value rule on an attribute called `name` (or `selection`) would
+  therefore ignore the attribute on every element, so none is written.
+  The attribute goes to **Needs manual review** with the reason "5.x reads
+  key `name` as an attribute-name test", and the Partial Selector row for
+  `name` when the report proposes one. `toAptyCondition` throws if it is
+  ever given such a row.
 
 A literal taken from page data (a regex fragment, a `Contains` value, an
 `In` list, an example) must be identifier-shaped: letters, digits and
@@ -731,6 +740,16 @@ git -C ../apty-dap checkout 4c406d5 -- player
 
 (This is about Apty's own DOM settings. The Agent's held DOM Config
 capture is kept across restarts since K26 C1; see "Kept on the device".)
+
+**For the 5.x owners: a value rule on `name` cannot be stored (D-DR7).**
+`convertConditionToConditionCodes` treats `left.key === 'name'` like
+`selection`, an attribute-name test (`rule-node-to-snippet.helpers.ts:76,
+:115`), so DOM Settings cannot express "ignore the `name` attribute when its
+value matches `^j_idt\d+$`", which JSF applications need. DOM Config sends
+such attributes to manual review. Storing the Attribute Name row under
+`selection` only, and `name` as an ordinary attribute key, would fix it in
+5.x; until then a Partial Selector row or an application-type preset
+function is the workaround.
 
 The format of rules, the Regex flavor, `In`, Ignore DOM events, the
 container score threshold, how DOM Settings combines with the defaults

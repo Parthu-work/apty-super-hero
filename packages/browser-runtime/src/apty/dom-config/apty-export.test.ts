@@ -74,6 +74,19 @@ describe("toAptyCondition", () => {
     ).toBe("id");
   });
 
+  it("refuses an Attribute Value row on `name` or `selection`, which 5.x would read as an attribute-name test", () => {
+    for (const attribute of ["name", "selection"]) {
+      expect(() =>
+        toAptyCondition({
+          category: "Attribute Value",
+          attribute,
+          operator: "Regex",
+          value: "^j_idt\\d+$",
+        }),
+      ).toThrow(/attribute-name test/);
+    }
+  });
+
   it("writes nothing for no conditions and an OR group for several", () => {
     const one: RuleCondition = {
       category: "Attribute Name",
@@ -106,6 +119,7 @@ describe("toAptyDomConfig", () => {
             href: values("/home?nocache=1729700000111"),
             class: values("row even", "row odd", "panel"),
             height: values("40"),
+            name: values("j_idt12", "j_idt13", "email"),
           }),
         ),
         run(
@@ -121,6 +135,7 @@ describe("toAptyDomConfig", () => {
             href: values("/home?nocache=1729700000222"),
             class: values("row even", "row odd", "panel"),
             height: values("40"),
+            name: values("j_idt45", "j_idt46", "email"),
           }),
         ),
       ]),
@@ -142,6 +157,8 @@ describe("toAptyDomConfig", () => {
       ["class", "panel"],
       ["height", "40"],
       ["title", "Save"],
+      ["name", "j_idt99"],
+      ["name", "email"],
     ];
     for (const [name, value] of samples) {
       expect(aptyIgnores(tree, name, value)).toBe(

@@ -303,6 +303,25 @@ function manualItem(
   };
 }
 
+/**
+ * Keys 5.x reads as an attribute-name test whatever the row says
+ * (apty-dap `rule-node-to-snippet.helpers.ts:76, :115`), so a value test
+ * on these attributes cannot be written.
+ */
+export const NAME_TEST_KEYS: ReadonlySet<string> = new Set([
+  "name",
+  "selection",
+]);
+
+const NAME_TEST_KEY =
+  "5.x reads key `name` as an attribute-name test, so a rule on this attribute's value would ignore the attribute on every element instead.";
+
+function nameTestKeyReason(name: string, partialRows: ReadonlySet<string>) {
+  return partialRows.has(name)
+    ? `${NAME_TEST_KEY} Use the Partial Selector row for \`${name}\` this report proposes.`
+    : `${NAME_TEST_KEY} An application-type preset function can handle it; raise it with the 5.x owners.`;
+}
+
 const UNSAFE_LITERAL =
   "The values have no shape that can be written without copying page data into the rule.";
 const NO_SHARED_SHAPE =
@@ -668,9 +687,27 @@ type Verdict =
   | { ok: false; manual: ManualReviewItem }
   | { ok: false; rejected: RejectedRule };
 
-function validate(draft: Draft, index: Index): Verdict {
+function validate(
+  draft: Draft,
+  index: Index,
+  partialRows: ReadonlySet<string>,
+): Verdict {
   const rule = provisionalRule(draft);
   const label = draft.nameRegex ?? draft.names.join(",");
+  const nameTest = draft.value
+    ? draft.names.find((name) => NAME_TEST_KEYS.has(name))
+    : undefined;
+  if (nameTest !== undefined) {
+    return {
+      ok: false,
+      manual: manualItem(
+        draft.target,
+        label,
+        nameTestKeyReason(nameTest, partialRows),
+        draft.sources,
+      ),
+    };
+  }
   for (const condition of rule.conditions) {
     if (condition.operator === "Regex" && !compileRuleRegex(condition.value)) {
       return {
@@ -883,13 +920,22 @@ function mergeManual(items: ManualReviewItem[]): ManualReviewItem[] {
   );
 }
 
-export function generateRules(pages: ClassifiedPage[]): GeneratedRules {
+export interface GenerateRulesOptions {
+  /** Attributes the report proposes a Partial Selector row for. */
+  partialSelectorAttributes?: ReadonlySet<string>;
+}
+
+export function generateRules(
+  pages: ClassifiedPage[],
+  options: GenerateRulesOptions = {},
+): GeneratedRules {
+  const partialRows = options.partialSelectorAttributes ?? new Set<string>();
   const index = buildIndex(pages);
   const { drafts, manual, covered } = collect(pages);
   const accepted: Draft[] = [];
   const rejectedRules: RejectedRule[] = [];
   for (const d of dedupe(drafts)) {
-    const verdict = validate(d, index);
+    const verdict = validate(d, index, partialRows);
     if (verdict.ok) accepted.push(d);
     else if ("manual" in verdict) manual.push(verdict.manual);
     else rejectedRules.push(verdict.rejected);
