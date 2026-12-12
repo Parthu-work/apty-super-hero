@@ -10,10 +10,12 @@
  * Only workflows (flows) are ported; another kind keeps the version gate.
  */
 import { CARD_4X, card4x } from "./cards-4x.js";
+import { closestNamesLine } from "./closest-names.js";
 import {
   FILE_PROBLEMS,
   fileOf,
   fileParams,
+  forbiddenNote4x,
   jsonOf,
   makeGate,
   type Rec,
@@ -21,6 +23,12 @@ import {
   short,
   text,
 } from "./pack-kit.js";
+import {
+  flagsUnread4x,
+  flowsFromServer4x,
+  publishing4x,
+  stepsFromServer4x,
+} from "./publishing-4x.js";
 import type {
   Cause,
   ClientEvidence,
@@ -38,7 +46,6 @@ import type {
 import {
   FOUR_X_CONFIDENCE,
   FOUR_X_VERIFIED_ON,
-  flagOn,
 } from "./widget-not-visible-4x.js";
 
 export const CONTENT_FILES_4X = [
@@ -83,16 +90,21 @@ export function flowNames(flow: Rec): string[] {
   return [];
 }
 
-function resolveFlows(flows: Rec[], query: string): Rec[] {
+/** By id, then by exact name, then by part of a name: the 4.x workflow check's rule, which owner 3b-Q1 applies to every 4.x kind. */
+export function resolveFlows(
+  flows: Rec[],
+  query: string,
+  namesOf: (item: Rec) => string[] = flowNames,
+): Rec[] {
   const wanted = query.trim().toLowerCase();
   const byId = flows.filter((flow) => String(flow.id) === query.trim());
   if (byId.length > 0) return byId;
   const exact = flows.filter((flow) =>
-    flowNames(flow).some((n) => n.trim().toLowerCase() === wanted),
+    namesOf(flow).some((n) => n.trim().toLowerCase() === wanted),
   );
   if (exact.length > 0) return exact;
   return flows.filter((flow) =>
-    flowNames(flow).some((n) => n.toLowerCase().includes(wanted)),
+    namesOf(flow).some((n) => n.toLowerCase().includes(wanted)),
   );
 }
 
@@ -170,6 +182,61 @@ const found = (
     name,
   );
 
+/**
+ * C4X-01, C4X-02 and C4X-06 read flow.json and the steps files. With the
+ * flags unread they are open; with publishing off the player may have the
+ * flow from the Assist server after a language change, so C4X-01 and C4X-02
+ * are candidates (owner push 3d Q2). C4X-06 never gets here with publishing
+ * off: the steps file is not used then.
+ */
+function foundOrOpen(
+  draft: Draft,
+  gates: GateResult[],
+  cause: Cause,
+  name?: string,
+  nextCheck?: NextCheck,
+): DiagnosisResult {
+  const publishing = publishing4x(draft.evidence);
+  if (publishing === "on") return found(draft, gates, cause, name, nextCheck);
+  const file = String(cause.params?.file ?? "flow.json");
+  const [reason, detail, next] =
+    publishing === "unknown"
+      ? ([
+          "flagsUnread4x",
+          `${flagsUnread4x(file)} ${cause.summary}`,
+          "flagsUnread4x",
+        ] as const)
+      : ([
+          "flowsFromServer4x",
+          cause.ruleId === "C4X-01"
+            ? `flow.json is an empty list. ${flowsFromServer4x("any flow")}`
+            : `No flow named "${draft.query}" is in flow.json. ${flowsFromServer4x("it")}`,
+          "evidence4x",
+        ] as const);
+  return finish(
+    draft,
+    [
+      ...gates,
+      gate(
+        "published",
+        "unknown",
+        cause.ruleId,
+        reason,
+        detail,
+        { file },
+        cause.evidence,
+      ),
+    ],
+    {
+      status: "candidates",
+      headline: detail,
+      causes: [],
+      nextCheck: next,
+    },
+    name,
+  );
+}
+
 const REASON: Partial<Record<RuleId, GateReason>> = {
   "C4X-01": "emptyList",
   "C4X-02": "notPublished",
@@ -204,41 +271,34 @@ export function diagnoseContentNotVisible4x(
       "fail",
       "CNV-V5",
       "version4x",
-      `This tenant uses 4.x content files. The 4.x checks cover flows (workflows) and the widget so far, not a ${kind}.`,
+      `This tenant uses 4.x content files. This check covers 4.x flows only, not a ${kind}; on the page, the case's 4.x rows check the ${kind}.`,
     );
     return finish(draft, [version], {
       status: "out_of_scope",
       headline: version.detail,
       causes: [],
-      nextCheck: "manual4x",
+      nextCheck: "caseOnPage4x",
     });
   }
 
   const flowFile = fileOf(evidence, "flow.json");
-  const flags = fileOf(evidence, "feature-flag.json");
-  if (
-    flowFile.status === "not_observed" &&
-    flags.status === "ok" &&
-    !flagOn(flags.json, "publishingSystem")
-  ) {
-    // cdn-helpers.ts, feature-flag.types.ts:100-103: without publishingSystem
-    // the flows and their steps come from the Assist server, not flow.json.
+  if (flowFile.status === "not_observed" && publishing4x(evidence) === "off") {
     const server = gate(
       "data",
       "info",
       "C4X-00",
       "flowsFromServer4x",
-      "This tenant's publishing flag is off, so the 4.x player reads its flows from the Assist server, not from flow.json; the files cannot show them.",
+      `flow.json was not read. ${flowsFromServer4x("the flow")}`,
     );
     return finish(draft, [server], {
       status: "out_of_scope",
       headline: server.detail,
       causes: [],
-      nextCheck: "manual4x",
+      nextCheck: "evidence4x",
     });
   }
   if (flowFile.status === "empty") {
-    return found(
+    return foundOrOpen(
       draft,
       [],
       causeOf(
@@ -259,7 +319,7 @@ export function diagnoseContentNotVisible4x(
       "fail",
       "C4X-00",
       problem.reason,
-      problem.text(flowFile),
+      problem.text(flowFile) + forbiddenNote4x(flowFile),
       fileParams(flowFile),
     );
     return finish(draft, [data], {
@@ -291,7 +351,7 @@ export function diagnoseContentNotVisible4x(
   }
   const matches = resolveFlows(flows, draft.query);
   if (matches.length === 0) {
-    return found(
+    return foundOrOpen(
       draft,
       gates,
       causeOf(
@@ -299,7 +359,14 @@ export function diagnoseContentNotVisible4x(
         `No flow named "${draft.query}" is in flow.json: it is not published in this environment.`,
         "In 4.x Studio, publish the flow to this environment (check its name), then reload.",
         { file: "flow.json", name: draft.query },
-        [`flow.json: ${flows.length} flow(s), none named "${draft.query}"`],
+        [
+          `flow.json: ${flows.length} flow(s), none named "${draft.query}"`,
+          ...closestNamesLine(
+            "flow.json",
+            draft.query,
+            flows.flatMap((flow) => flowNames(flow)),
+          ),
+        ],
       ),
     );
   }
@@ -371,13 +438,24 @@ export function diagnoseContentNotVisible4x(
   if (ruleGate) gates.push(ruleGate);
 
   const stepsFile = fileOf(evidence, flowStepsFile(id));
-  let next: NextCheck | undefined;
-  if (stepsFile.status === "ok" || stepsFile.status === "empty") {
+  const publishingOff = publishing4x(evidence) === "off";
+  if (publishingOff) {
+    gates.push(
+      gate(
+        "published",
+        "info",
+        "C4X-06",
+        "stepsFromServer4x",
+        stepsFromServer4x(flowStepsFile(id)),
+        { name, file: flowStepsFile(id) },
+      ),
+    );
+  } else if (stepsFile.status === "ok" || stepsFile.status === "empty") {
     // flows.effects.ts:158-186, 282-285: a bare array of steps; an empty one
     // plays nothing, and anything else fails to load (loadStepsFailed).
     const steps = stepsFile.json;
     if (!Array.isArray(steps)) {
-      return found(
+      return foundOrOpen(
         draft,
         gates,
         causeOf(
@@ -391,7 +469,7 @@ export function diagnoseContentNotVisible4x(
       );
     }
     if (steps.length === 0) {
-      return found(
+      return foundOrOpen(
         draft,
         gates,
         causeOf(
@@ -415,20 +493,49 @@ export function diagnoseContentNotVisible4x(
         { name, file: flowStepsFile(id) },
       ),
     );
-    next = "playWorkflow";
   }
 
+  // Owner push 3e: with publishing off the steps come from the Assist
+  // server, so Get evidence (4.x) is the next check whatever else is open.
+  const next = publishingOff ? "evidence4x" : nextFromOpenRows4x(gates);
+  const open = gates.some((g) => g.status === "unknown");
   return finish(
     draft,
     gates,
-    {
-      status: "candidates",
-      headline: `No blocker for "${name}" in the 4.x files. What is left is decided in the browser.`,
-      causes: [],
-      nextCheck: next ?? "testAsMember",
-    },
+    next && (open || !publishingOff)
+      ? {
+          status: "candidates",
+          headline: `No blocker for "${name}" in the 4.x files. What is left is decided in the browser.`,
+          causes: [],
+          nextCheck: next,
+        }
+      : {
+          status: "no_cause_in_data",
+          headline: `No cause in the 4.x files for "${name}".`,
+          causes: [],
+          nextCheck: next ?? "sendSupport",
+        },
     name,
   );
+}
+
+/**
+ * A-6 for 4.x: the next check from the rows left open. The segment and rule
+ * rows share the gate id `segments`, so this keys on the rule id.
+ */
+const NEXT_BY_OPEN_ROW_4X: ReadonlyArray<[RuleId, NextCheck]> = [
+  ["C4X-06", "playWorkflow"],
+  ["C4X-04", "testAsMember"],
+  ["C4X-05", "checkVisibilityRule"],
+];
+
+function nextFromOpenRows4x(
+  gates: readonly GateResult[],
+): NextCheck | undefined {
+  const open = new Set(
+    gates.filter((g) => g.status === "unknown").map((g) => g.ruleId),
+  );
+  return NEXT_BY_OPEN_ROW_4X.find(([ruleId]) => open.has(ruleId))?.[1];
 }
 
 /** The locale ids a flow has a name under, when `name` is per locale. */

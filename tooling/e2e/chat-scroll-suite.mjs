@@ -1,7 +1,7 @@
 /**
  * KB-RAG K27, U1: a long chat scrolls the same way as a short one. A stored
- * 300-turn chat (KB cards, tool calls, a 40,000-character response, "Why
- * this answer", "Show thinking details") is opened in the side panel at
+ * 300-turn chat (tool calls, a 37,000-character tool output, "Why this
+ * answer") is opened in the side panel at
  * 320, 400 and 480 px, light and dark; after the last input the scroll
  * position holds still for 5 seconds, no ResizeObserver loop error is
  * logged, the message list stays under 15,000 DOM nodes, the p95 time of a
@@ -202,22 +202,18 @@ export function longChatSuite(width) {
         const bottom = await samples(panel, 1500);
         assert.ok(Math.max(...bottom) - Math.min(...bottom) <= 1);
 
-        // U2: the layer switcher, Copy beside "Why this answer" (in the
-        // answer's ⋯ menu, K29 D2) and Show earlier messages are named,
-        // reachable and pass axe in this theme.
+        // U2: "Why this answer", its Copy and Show earlier messages are
+        // named, reachable and pass axe in this theme (no KB layer tabs
+        // after owner U-3).
         await panel
-          .getByRole("button", { name: "More actions for this answer" })
+          .getByTestId("turn-decision")
           .last()
+          .locator("summary")
           .click();
-        await panel.getByRole("menuitem", { name: "Why this answer" }).click();
         await panel
           .getByRole("button", { name: "Copy why this answer" })
           .last()
           .focus();
-        await panel
-          .getByRole("tablist", { name: "Card layers" })
-          .last()
-          .waitFor();
         const violations = await runAxe(panel);
         assert.deepEqual(violations, [], describeViolations(violations));
 

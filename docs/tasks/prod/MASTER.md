@@ -71,7 +71,7 @@ There is no settings schema version. The update branch of onInstalled only logs 
 Neither LICENSE nor the Inter OFL ships in the build (apps/browser-extension/vite.config.ts:53-60 copies only assets/*). The root and extension package.json have no license field.
 CHANGELOG.md has nine "Unreleased" sections and no 0.1.0.
 release.yml doesn't check that the tag is on main. Its gate (:78) omits audit:any, audit:docs-links and pnpm audit, all of which CI runs.
-The icons assets/icon16/48/128.png are AIPex's, all 512×512. There are no store screenshots and no description copy.
+The toolbar icons assets/icon16/48/128.png are the Apty "a" at their real sizes (replaced 2026-12-10). There are no store screenshots and no description copy.
 The single purpose differs: the listing says "debug" (docs/store/WEB_STORE_LISTING.md:12) while the manifest says "drives Apty workflows" (manifest.json:5).
 The listing's <all_urls> justification (:36) contradicts the STATUS "narrow <all_urls>" item. The remote-code answer (:40) and the data-use disclosures (:54-57) are incomplete.
 The SMOKE_TEST.md:33-36 results table is empty.

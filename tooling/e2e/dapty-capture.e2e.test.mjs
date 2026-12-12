@@ -10,12 +10,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import {
-  extensionPage,
-  launchBrowser,
-  startServer,
-  waitForWorker,
-} from "./harness.mjs";
+import { extensionPage, startServer, waitForWorker } from "./harness.mjs";
+import { launchWithClientRecord } from "./policy-build.mjs";
 
 const FIXTURES = fileURLToPath(
   new URL("./fixtures/dapty-capture/", import.meta.url),
@@ -54,7 +50,7 @@ before(async () => {
     }
     res.writeHead(404).end();
   });
-  browser = await launchBrowser({ extraExtensions: [CLIENT_DIR] });
+  browser = await launchWithClientRecord({ extraExtensions: [CLIENT_DIR] });
   agentPage = await extensionPage(browser);
 });
 

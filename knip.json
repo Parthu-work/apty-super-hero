@@ -16,7 +16,6 @@
     ".": {
       "entry": [
         "tooling/scripts/*.{mjs,js}",
-        "tooling/scripts/kb/*.{mjs,js}",
         "tooling/scripts/policy/*.{mjs,js}",
         "tooling/e2e/*.{mjs,js}",
         "tooling/e2e/fixtures/**/*.{mjs,js}"
@@ -54,7 +53,12 @@
       "project": ["src/**/*.ts!"]
     },
     "packages/*": {
-      "entry": ["src/index.ts!", "**/*.test.{ts,tsx}"],
+      // The regex worker is started by its emitted path (apps/browser-extension/vite.config.ts).
+      "entry": [
+        "src/index.ts!",
+        "src/apty/regex/regex-worker.ts!",
+        "**/*.test.{ts,tsx}"
+      ],
       "project": [
         "src/**/*.{ts,tsx}!",
         "!src/**/__tests__/**!",

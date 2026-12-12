@@ -1,11 +1,9 @@
 import type {
   AgentMetrics,
   FunctionTool,
-  KbFollowUp,
   RunCheckRequest,
 } from "@apty/agent-core";
 import type { ComponentType, HTMLAttributes, ReactNode } from "react";
-import type { KbReturnedCards } from "../lib/kb-citations";
 import type { ChatStatus, ContextItem, UIMessage, UIToolPart } from "./ui";
 
 // ============ Chat Configuration ============
@@ -76,8 +74,6 @@ export interface MessageItemProps
   formatExport?: (text: string) => string;
   /** Opens the AI provider settings, offered under failures they can fix. */
   onOpenProviderSettings?: () => void;
-  /** The cards the turn's search_kb calls returned, across its messages; by default the message's own. */
-  kbCards?: KbReturnedCards;
 }
 
 export interface InputAreaProps
@@ -167,8 +163,6 @@ export interface ChatbotSlots {
     message: UIMessage;
     parts: UIMessage["parts"];
   }) => ReactNode;
-  /** K27, E7: under a model turn the KB did not cover, the closest cards as "closest, may not match" */
-  kbClosest?: (props: { pageIds: string[] }) => ReactNode;
   /** Custom header content */
   headerContent?: () => ReactNode;
   /** Custom footer content */
@@ -296,6 +290,5 @@ export type { AgentMetrics } from "@apty/agent-core";
 export interface SendMessageOptions {
   skipLocalResponder?: boolean;
   turnInstruction?: string;
-  followsKb?: KbFollowUp;
   runCheck?: RunCheckRequest;
 }

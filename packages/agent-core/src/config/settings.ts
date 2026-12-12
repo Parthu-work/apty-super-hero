@@ -136,6 +136,12 @@ export interface AppSettings {
    * CDN, with no credentials. Missing means on.
    */
   aptyCdnFallback?: boolean;
+  /**
+   * SE flow WP6 (D-ASKFIRST): the intake card always shows the IDs a check
+   * will use, the page's included, and no content file is requested until
+   * the SE presses Run checks. Missing means off.
+   */
+  askFirst?: boolean;
 }
 
 /** What Settings accepts for `requestTokenBudget`; a stored value outside it counts as unset. */
@@ -220,4 +226,5 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   pageHooksEnabled: true,
   pageHooksExcludedSites: [],
   aptyCdnFallback: true,
+  askFirst: false,
 };

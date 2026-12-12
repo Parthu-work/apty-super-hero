@@ -22,15 +22,25 @@ const settings = vi.hoisted(() => ({
   },
 };
 
+import { setOrgPolicySource } from "../../runtime/org-policy";
 import { resetRedactionModeForTests } from "../../runtime/redaction-mode";
+import { asCall } from "../replay/case-replay";
 import { MAX_BODY_CHARS_ACCEPTED } from "../service-worker-diagnostics";
+import type { AptyObservedResource } from "../types";
 import {
   capture,
   resourcesFor,
   type ServedFile,
   served,
 } from "./diagnosis-test-utils";
-import { loadClientEvidence } from "./loader";
+import { loadClientEvidence, loadEvidenceFrom } from "./loader";
+import { publishing4x } from "./publishing-4x";
+
+// These tests cover the Apty Client's record, which the policy must allow (SE flow WP3).
+setOrgPolicySource({
+  read: async () => ({ aptyClientRecord: "optional" }),
+  watch: () => () => {},
+});
 
 /** A Client that lists `files` and answers body requests for them. */
 function serve(files: ServedFile[], lastError?: string) {
@@ -195,5 +205,183 @@ describe("loadClientEvidence", () => {
       message: "No Apty Client extension ID is saved.",
     });
     expect(mockSendMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe("loadEvidenceFrom and the content host's not-found page", () => {
+  it("reads a 200 whose body is the CloudFront not-found page as a 404, not as a published file", async () => {
+    const url = "https://client.apty.example/tenant-t/app-a/env-e/tooltip.json";
+    const evidence = await loadEvidenceFrom(
+      {
+        listResources: async () => ({
+          ok: true,
+          resources: [
+            {
+              requestId: "1",
+              url,
+              method: "GET",
+              status: 200,
+              timestamp: 1,
+              hasBody: true,
+            },
+          ],
+        }),
+        getResourceBody: async () => ({
+          found: true,
+          body: JSON.stringify({ message: "No data found", status: 404 }),
+          base64Encoded: false,
+        }),
+      },
+      ["tooltip.json"],
+    );
+    expect(evidence.files["tooltip.json"]).toEqual({
+      name: "tooltip.json",
+      status: "http_error",
+      httpStatus: 404,
+    });
+  });
+});
+
+describe("owner push 3e: a feature-flag.json the 4.x player cannot load either", () => {
+  const CDN4 = "https://cdn.apty.io";
+  const path = "tenant-yA87eWGa/feature-flag.json";
+  const one = (resource: AptyObservedResource, body?: string) => ({
+    listResources: async () => ({ ok: true as const, resources: [resource] }),
+    getResourceBody: async () =>
+      body === undefined
+        ? { found: false as const, reason: "none" as const }
+        : { found: true as const, body, base64Encoded: false },
+  });
+
+  it("the 5.x-style 200 not-found body is HTTP 404: the player spreads it over its defaults, so publishing is off", async () => {
+    const evidence = await loadEvidenceFrom(
+      one(
+        {
+          requestId: "1",
+          url: `${CDN4}/${path}`,
+          method: "GET",
+          status: 200,
+          timestamp: 1,
+          hasBody: true,
+        },
+        JSON.stringify({ status: 404, message: "Not Found" }),
+      ),
+      ["feature-flag.json"],
+    );
+    expect(evidence.files["feature-flag.json"]).toMatchObject({
+      status: "http_error",
+      httpStatus: 404,
+    });
+    expect(publishing4x(evidence)).toBe("off");
+  });
+
+  it("a replayed body that is not JSON carries notJson to the loaded file; a network failure does not", async () => {
+    const replayed = (failure: "unparsable" | "network", detail: string) =>
+      asCall(
+        {
+          ok: false,
+          file: "feature-flag.json",
+          path,
+          failure,
+          httpStatus: failure === "unparsable" ? 200 : undefined,
+          detail,
+        },
+        CDN4,
+        0,
+        1,
+      )?.resource as AptyObservedResource;
+    const notJson = await loadEvidenceFrom(
+      one(replayed("unparsable", "The body is not JSON.")),
+      ["feature-flag.json"],
+    );
+    expect(notJson.files["feature-flag.json"]).toMatchObject({
+      status: "failed",
+      notJson: true,
+      detail: "The body is not JSON.",
+    });
+    expect(publishing4x(notJson)).toBe("off");
+    const network = await loadEvidenceFrom(
+      one(replayed("network", "Failed to fetch")),
+      ["feature-flag.json"],
+    );
+    expect(network.files["feature-flag.json"]?.status).toBe("failed");
+    expect(network.files["feature-flag.json"]?.notJson).toBeUndefined();
+    expect(publishing4x(network)).toBe("unknown");
+  });
+
+  it.each([
+    ["too_large", "The file is over 5242880 bytes, the limit for one file."],
+    [
+      "case_too_large",
+      "This case has read over 26214400 bytes of Apty content, the limit for one case.",
+    ],
+  ] as const)("a replayed file the Agent did not read (%s) is not read, with why; the request did not fail (live case 2)", async (failure, detail) => {
+    const resource = asCall(
+      { ok: false, file: "feature-flag.json", path, failure, detail },
+      CDN4,
+      0,
+      1,
+    )?.resource as AptyObservedResource;
+    const evidence = await loadEvidenceFrom(one(resource), [
+      "feature-flag.json",
+    ]);
+    expect(evidence.files["feature-flag.json"]).toMatchObject({
+      status: "not_read",
+      detail,
+    });
+    expect(publishing4x(evidence)).toBe("unknown");
+  });
+});
+
+describe("loadEvidenceFrom and root files (AUDIT-CORRECTIONS B2)", () => {
+  const call = (requestId: string, url: string) => ({
+    requestId,
+    url,
+    method: "GET",
+    status: 200,
+    timestamp: Number(requestId),
+    hasBody: true,
+  });
+  const source = (urls: string[]) => ({
+    listResources: async () => ({
+      ok: true as const,
+      resources: urls.map((url, i) => call(String(i + 1), url)),
+    }),
+    getResourceBody: async (requestId: string) => ({
+      found: true as const,
+      body: JSON.stringify({ from: requestId }),
+      base64Encoded: false,
+    }),
+  });
+
+  it("names a root call by its path from the content root, and a tenant file of the same last name only by that name", async () => {
+    const evidence = await loadEvidenceFrom(
+      source([
+        "https://cdn.apty.example/tenant-t/app-a/env-e/en.json",
+        "https://cdn.apty.example/locales/en.json?timestamp=5.2.4",
+        "https://cdn.apty.example/themes/default-themes.json",
+      ]),
+      ["locales/en.json", "themes/default-themes.json", "en.json"],
+    );
+    expect(evidence.files["locales/en.json"]).toMatchObject({
+      status: "ok",
+      json: { from: "2" },
+    });
+    expect(evidence.files["themes/default-themes.json"]).toMatchObject({
+      status: "ok",
+      json: { from: "3" },
+    });
+    expect(evidence.files["en.json"]).toMatchObject({
+      status: "ok",
+      json: { from: "1" },
+    });
+  });
+
+  it("does not take a tenant-scoped locales path for the root file", async () => {
+    const evidence = await loadEvidenceFrom(
+      source(["https://cdn.apty.example/tenant-t/locales/en.json"]),
+      ["locales/en.json"],
+    );
+    expect(evidence.files["locales/en.json"]?.status).toBe("not_observed");
   });
 });

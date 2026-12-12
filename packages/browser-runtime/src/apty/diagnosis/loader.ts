@@ -8,7 +8,8 @@ import {
   type GroupableCall,
 } from "../network-resource-groups.js";
 import { peerFailureMessage } from "../peers.js";
-import { resourceNameFor } from "../resource-body-utils.js";
+import { isNotFoundBody } from "../replay/content-source.js";
+import { matchingDenyEntry, resourceNameFor } from "../resource-body-utils.js";
 import {
   ConfiguredServiceWorkerDiagnosticsProvider,
   LIST_RESOURCES_MESSAGE,
@@ -19,6 +20,7 @@ import type {
   AptyResourceList,
 } from "../types.js";
 import { quotedErrorText } from "./pack-kit.js";
+import { withSchemaDrops } from "./schema-drops.js";
 import type { ClientEvidence, LoadedFile } from "./types.js";
 
 export function connectionFailure(list: AptyResourceList): ClientEvidence {
@@ -44,9 +46,17 @@ function toLoadedFile(
   const base = { name, httpStatus: resource.status };
   switch (read.status) {
     case "failed":
+      if (resource.notRead) {
+        return {
+          ...base,
+          status: "not_read",
+          ...(resource.errorText ? { detail: resource.errorText } : {}),
+        };
+      }
       return {
         ...base,
         status: "failed",
+        ...(resource.notJson ? { notJson: true } : {}),
         ...(resource.errorText !== undefined
           ? { detail: quotedErrorText(resource.errorText) }
           : {}),
@@ -58,7 +68,11 @@ function toLoadedFile(
   }
   if (!("body" in read) || read.body === undefined) {
     if ("tooLargeToRedact" in read && read.tooLargeToRedact) {
-      return { ...base, status: "too_large_to_redact" };
+      return {
+        ...base,
+        status: "too_large_to_redact",
+        ...(read.refusal ? { detail: read.refusal } : {}),
+      };
     }
     return {
       ...base,
@@ -73,10 +87,61 @@ function toLoadedFile(
     return { ...base, status: "unparsable" };
   }
   if (read.status === "http_error") return { ...base, status: "http_error" };
+  if (isNotFoundBody(json)) {
+    return { ...base, httpStatus: 404, status: "http_error" };
+  }
   if (Array.isArray(json) && json.length === 0) {
     return { ...base, status: "empty", json };
   }
-  return { ...base, status: "ok", json };
+  return {
+    ...base,
+    status: "ok",
+    json,
+    ...(read.localOnly ? { localOnly: read.localOnly } : {}),
+  };
+}
+
+/** A script or style sheet the player reads as text. */
+const TEXT_FILE = /\.(js|css)$/;
+/** The most of a script kept on the device for its checks. */
+const MAX_TEXT_CHARS = 512 * 1024;
+
+/**
+ * A script or style sheet with its raw text: not redacted, because the
+ * checks parse it, and so never shown or sent to a model (A8). The deny list
+ * still applies, and the host's JSON not-found page reads as not published.
+ */
+async function toTextFile(
+  name: string,
+  resource: AptyObservedResource,
+  provider: Pick<ResourceSource, "getResourceBody">,
+  denyList: readonly string[],
+): Promise<LoadedFile> {
+  const base = { name, httpStatus: resource.status };
+  if (resource.failed) return { ...base, status: "failed" };
+  if (resource.status === undefined) return { ...base, status: "pending" };
+  const deniedBy = matchingDenyEntry(resource.url ?? "", denyList);
+  if (deniedBy !== null) {
+    return { ...base, status: "body_denied", detail: deniedBy };
+  }
+  if (resource.status >= 400) return { ...base, status: "http_error" };
+  const fetched = await provider.getResourceBody(resource.requestId);
+  if (!fetched.found || fetched.body === undefined || fetched.base64Encoded) {
+    return { ...base, status: "body_unavailable" };
+  }
+  const text = fetched.body;
+  try {
+    if (isNotFoundBody(JSON.parse(text))) {
+      return { ...base, httpStatus: 404, status: "http_error" };
+    }
+  } catch {
+    // Not JSON: the script itself.
+  }
+  if (text.length > MAX_TEXT_CHARS)
+    return { ...base, status: "too_large_to_redact" };
+  return text.trim() === ""
+    ? { ...base, status: "empty", text }
+    : { ...base, status: "ok", text };
 }
 
 /**
@@ -90,7 +155,8 @@ function settled(file: LoadedFile): boolean {
     file.status === "http_error" ||
     file.status === "unparsable" ||
     file.status === "body_denied" ||
-    file.status === "too_large_to_redact"
+    file.status === "too_large_to_redact" ||
+    file.status === "not_read"
   );
 }
 
@@ -112,6 +178,19 @@ function scopeOf(url: string): Scope {
     if (level && scope[level] === undefined) scope[level] = segment;
   }
   return scope;
+}
+
+/**
+ * The name a call answers to: a root file (AUDIT-CORRECTIONS B2) by its path
+ * from the content root (`locales/en.json`), as no tenant segment names it;
+ * every other file by its last segment.
+ */
+const ROOT_CALL = /\/((?:locales|themes)\/[\w.-]+\.json)$/;
+function callName(url: string): string {
+  const root = ROOT_CALL.exec(url.split("?")[0] ?? url)?.[1];
+  return root && scopeOf(url).tenant === undefined
+    ? root
+    : resourceNameFor(url);
 }
 
 /** A call belongs to an environment when each level both name is the same. */
@@ -173,9 +252,7 @@ export async function loadEvidenceFrom(
   const denyList = await loadBodyDenyList();
   const files: Record<string, LoadedFile> = {};
   const requested = list.resources.filter(
-    (r) =>
-      r.method.toUpperCase() === "GET" &&
-      names.includes(resourceNameFor(r.url)),
+    (r) => r.method.toUpperCase() === "GET" && names.includes(callName(r.url)),
   );
   // The files of one environment, the newest one's: two tabs, or a HAR
   // recorded across environments or tenants, must not mix their files.
@@ -189,7 +266,7 @@ export async function loadEvidenceFrom(
   const environments = environmentsIn(requested.map((r) => r.url));
   for (const name of names) {
     const calls = requested.filter(
-      (r) => resourceNameFor(r.url) === name && inScope(r.url, chosenScope),
+      (r) => callName(r.url) === name && inScope(r.url, chosenScope),
     );
     const byId = new Map(calls.map((r) => [r.requestId, r]));
     const newestFirst: GroupableCall[] = calls
@@ -199,23 +276,26 @@ export async function loadEvidenceFrom(
     for (const [index, candidate] of bodyCandidates(newestFirst).entries()) {
       const resource = byId.get(candidate.requestId);
       if (!resource) continue;
-      const loaded = toLoadedFile(
-        name,
-        resource,
-        await readResourceBody(provider, resource, denyList),
-      );
+      const loaded = TEXT_FILE.test(name)
+        ? await toTextFile(name, resource, provider, denyList)
+        : toLoadedFile(
+            name,
+            resource,
+            await readResourceBody(provider, resource, denyList, {
+              localOnly: true,
+              withholdLongValues: true,
+            }),
+          );
       if (index === 0 || settled(loaded)) chosen = loaded;
       if (settled(loaded)) break;
     }
     files[name] = chosen;
   }
-  return {
+  return withSchemaDrops({
     connection: { ok: true },
-    observedNames: [
-      ...new Set(list.resources.map((r) => resourceNameFor(r.url))),
-    ],
+    observedNames: [...new Set(list.resources.map((r) => callName(r.url)))],
     files,
     envId: chosenScope.env,
     ...(environments > 1 ? { environments } : {}),
-  };
+  });
 }

@@ -14,14 +14,19 @@
  * (apty-dap `element-identification/src/select.ts` `selectCSS`, Appendix A20
  * of the Ask Dapty brief), so it is "not checked here", not broken.
  */
+
+import { constantScreenToken, hasRedactionPlaceholder } from "@apty/agent-core";
 import type { StoredElementTarget } from "@apty/dom-snapshot";
 import { isValueDynamic } from "@apty/dom-snapshot";
 import type { ElementProbe, FrameProbe } from "../element-probe.js";
+import { environmentUnpublished5x } from "./load-5x.js";
 import {
+  connectionProblem,
   FILE_PROBLEMS,
   fileOf,
   fileParams,
   labelOf,
+  localJsonOf,
   looks4x,
   makeGate,
   type Rec,
@@ -31,6 +36,8 @@ import {
   text,
   texts,
 } from "./pack-kit.js";
+import { rejectedFileCause } from "./schema-causes.js";
+import type { ToolElement } from "./tooltip-5x.js";
 import {
   type Cause,
   type ClientEvidence,
@@ -49,7 +56,7 @@ import {
   type Verdict,
 } from "./types.js";
 
-export const SELECTOR_CARD = "1496286045";
+const SELECTOR_CARD = "1496286045";
 const CARD_STEP = "1496351578";
 const CARD_DUPLICATE = "1496907796";
 const CARD_WRONG_ELEMENT = "1496580223";
@@ -77,7 +84,10 @@ const isElementKind = (kind: ContentKind): kind is ElementKind =>
   ELEMENT_KINDS.has(kind);
 
 /** The selector field each identification type reads (5.x files; the picker's per `docs/development/des-engine.md`). */
-const ACTIVE: Record<string, { field: string; language: "css" | "xpath" }> = {
+export const ACTIVE: Record<
+  string,
+  { field: string; language: "css" | "xpath" }
+> = {
   ELEMENT_PICKER: { field: "pickedSelector", language: "css" },
   CSS: { field: "cssSelector", language: "css" },
   XPATH: { field: "xPath", language: "xpath" },
@@ -105,6 +115,10 @@ interface Part {
   part: "own" | "disabled" | "step";
   n: number;
   element: unknown;
+  /** A 5.x step's type: a FLOATING step shows on its own and has no element by design. */
+  stepType?: string;
+  /** The element's screen token as published, for the screen gate only (owner Q2). */
+  screenToken?: unknown;
 }
 
 function where(part: Part): string {
@@ -170,9 +184,17 @@ function partsOf(kind: ElementKind, item: Rec, stepFile?: unknown): Part[] {
     const roots = Array.isArray(stepFile)
       ? records(stepFile)
       : records([stepFile]);
-    return roots
-      .flatMap((r) => records(r.steps))
-      .map((step, i) => ({ part: "step", n: i + 1, element: step.element }));
+    // The player's step file is a list of steps (cdn-reader-api.ts:73-84);
+    // a list of workflows that each hold `steps` is read too.
+    const steps = roots.some((r) => Array.isArray(r.steps))
+      ? roots.flatMap((r) => records(r.steps))
+      : roots;
+    return steps.map((step, i) => ({
+      part: "step",
+      n: i + 1,
+      element: step.element,
+      ...(typeof step.stepType === "string" ? { stepType: step.stepType } : {}),
+    }));
   }
   const own: Part = { part: "own", n: 1, element: item.element };
   if (kind !== "validation") return [own];
@@ -218,7 +240,7 @@ const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
  * Pseudo-classes only jQuery knows (`:contains`, `:eq`, `:visible`...): the
  * browser rejects them, so the check cannot say how the player runs them.
  */
-const JQUERY_ONLY =
+export const JQUERY_ONLY =
   /:(?:contains|eq|gt|lt|first|last|even|odd|visible|hidden|input|button|checkbox|radio|text|password|submit|reset|file|image|selected|header|animated|parent)(?![\w-])/;
 
 /** What the probe found where the player looks: the top document, or the frame depth the frame path names. */
@@ -486,7 +508,7 @@ function lookupFinding(
 
 /** Whether the application computes screen tokens, from app-data.json's DOM config. */
 type ScreenTokens =
-  | { read: true; computed: boolean }
+  | { read: true; computed: boolean; constant?: { token: string | null } }
   | {
       read: false;
       file: LoadedFile;
@@ -498,13 +520,16 @@ function screenTokensOf(evidence: ClientEvidence): ScreenTokens {
   if (file.status !== "ok") {
     return { read: false, file, problem: FILE_PROBLEMS[file.status] };
   }
-  const config = (file.json as Rec | null | undefined)?.config as
+  const config = (localJsonOf(file) as Rec | null | undefined)?.config as
     | Rec
     | undefined;
   const domConfig = config?.domConfig as Rec | undefined;
+  const source = text(domConfig?.screenTokenFunction);
+  const constant = source ? constantScreenToken(source) : undefined;
   return {
     read: true,
-    computed: text(domConfig?.screenTokenFunction) !== undefined,
+    computed: source !== undefined,
+    ...(constant ? { constant } : {}),
   };
 }
 
@@ -518,7 +543,7 @@ function screenTokensOf(evidence: ClientEvidence): ScreenTokens {
  */
 function screenFinding(part: Part, tokens: ScreenTokens): Finding | undefined {
   const element = part.element as Rec | null | undefined;
-  const token = element?.screenToken;
+  const token = part.screenToken;
   if (
     element?.identificationType !== "ELEMENT_PICKER" ||
     typeof token !== "string" ||
@@ -563,6 +588,54 @@ function screenFinding(part: Part, tokens: ScreenTokens): Finding | undefined {
       nexts: [],
     };
   }
+  if (tokens.constant && !hasRedactionPlaceholder(token)) {
+    const constantStored = [
+      stored,
+      `${APP_DATA}: domConfig.screenTokenFunction is constant`,
+    ];
+    if (tokens.constant.token === token) {
+      return {
+        gates: [
+          gate(
+            "screen",
+            "pass",
+            "SEL-14",
+            "screenTokenConstantMatch",
+            `${label} carries a screen token, and the application's screen-token function gives that same token on every screen, so the screen does not stop it.`,
+            base,
+            constantStored,
+          ),
+        ],
+        causes: [],
+        nexts: [],
+      };
+    }
+    const detail = `${label} carries a screen token, but the application's screen-token function gives another token on every screen, so the player never resolves it, even when the selector matches.`;
+    return {
+      gates: [
+        gate(
+          "screen",
+          "fail",
+          "SEL-14",
+          "screenTokenConstantOther",
+          detail,
+          base,
+          constantStored,
+        ),
+      ],
+      causes: [
+        cause(
+          "SEL-14",
+          SELECTOR_CARD,
+          base,
+          detail,
+          "Recapture the element so it records this application's token, or fix the screen-token function in the application's DOM settings, and publish.",
+          constantStored,
+        ),
+      ],
+      nexts: [],
+    };
+  }
   return {
     gates: [
       gate(
@@ -592,7 +665,7 @@ async function partFinding(
   if (!screen) return found;
   return {
     gates: [...found.gates, ...screen.gates],
-    causes: found.causes,
+    causes: [...found.causes, ...screen.causes],
     nexts: [...found.nexts, ...screen.nexts],
   };
 }
@@ -606,6 +679,24 @@ async function selectorFinding(
   const label = where(part);
   const base = { part: part.part, n: part.n };
   const element = part.element as Rec | null | undefined;
+  if (part.stepType && part.stepType !== "ATTACHED") {
+    // apty-dap workflow-step.schema.ts:151-165: a FLOATING step has no element.
+    return {
+      gates: [
+        gate(
+          "element",
+          "info",
+          "SEL-01",
+          "floatingStep",
+          `${label} is a floating step: it shows on its own with no element, so there is nothing to find.`,
+          base,
+          [`${label}: stepType = ${part.stepType}`],
+        ),
+      ],
+      causes: [],
+      nexts: [],
+    };
+  }
   if (!element || typeof element !== "object") {
     return {
       gates: [
@@ -848,12 +939,12 @@ export async function diagnoseElementNotFound(
         "data",
         "fail",
         "SEL-00",
-        "clientUnreachable",
-        `Could not reach the Apty Client: ${message}`,
+        connectionProblem({ failure, message }).reason,
+        connectionProblem({ failure, message }).detail,
         { message, failure },
       ),
       "no_data",
-      "fixConnection",
+      connectionProblem({ failure, message }).next,
     );
   }
   if (looks4x(evidence)) {
@@ -865,10 +956,10 @@ export async function diagnoseElementNotFound(
         "fail",
         "SEL-00",
         "version4x",
-        "This tenant uses 4.x content files (flow.json, segments.json). The selector check is ported for 5.x only; a 4.x port is future work after KB-RAG K14, which covers the widget and flow checks.",
+        "This tenant uses 4.x content files (flow.json, segments.json). The selector check has no 4.x version; on the page, the case's 4.x Element rows check the element.",
       ),
       "out_of_scope",
-      "manual4x",
+      "caseOnPage4x",
     );
   }
   if (!isElementKind(q.kind)) {
@@ -892,20 +983,24 @@ export async function diagnoseElementNotFound(
   const kindFile = fileOf(evidence, spec.file);
   if (kindFile.status !== "ok") {
     const problem = FILE_PROBLEMS[kindFile.status];
-    return stopAt(
-      q,
-      evidence,
-      gate(
-        "data",
-        "fail",
-        "SEL-00",
-        problem.reason,
-        problem.text(kindFile),
-        fileParams(kindFile),
-      ),
-      "no_data",
-      problem.nextCheck,
+    const data = gate(
+      "data",
+      "fail",
+      "SEL-00",
+      problem.reason,
+      problem.text(kindFile),
+      fileParams(kindFile),
     );
+    const env = environmentUnpublished5x(evidence);
+    if (env) {
+      return finish(q, evidence, [data, env.gate], {
+        status: "cause_found",
+        headline: env.cause.summary,
+        causes: [env.cause],
+        nextCheck: "checkEnvironmentId",
+      });
+    }
+    return stopAt(q, evidence, data, "no_data", problem.nextCheck);
   }
   const items = records(kindFile.json);
   const read = gate(
@@ -979,6 +1074,7 @@ export async function diagnoseElementNotFound(
   const name = labelOf(item);
   const gates: GateResult[] = [read];
   let stepFile: unknown;
+  let localStepFile: unknown;
   if (kind === "workflow") {
     const fileName = stepFileFor(evidence, q.query);
     const file = fileName ? fileOf(evidence, fileName) : undefined;
@@ -1000,7 +1096,33 @@ export async function diagnoseElementNotFound(
         { name },
       );
     }
+    const rejected = rejectedFileCause(file, CARD_STEP);
+    if (rejected) {
+      return finish(
+        q,
+        evidence,
+        [
+          ...gates,
+          gate(
+            "schema",
+            "fail",
+            "SCH-02",
+            "fileRejected",
+            rejected.summary,
+            rejected.params,
+            rejected.evidence,
+          ),
+        ],
+        {
+          status: "cause_found",
+          headline: rejected.summary,
+          causes: [rejected],
+        },
+        { name },
+      );
+    }
     stepFile = file.json;
+    localStepFile = localJsonOf(file);
     gates.push(
       gate(
         "data",
@@ -1014,7 +1136,13 @@ export async function diagnoseElementNotFound(
     );
   }
 
-  const parts = partsOf(kind, item, stepFile);
+  const localItem = records(localJsonOf(kindFile))[items.indexOf(item)];
+  const localParts = partsOf(kind, localItem ?? item, localStepFile);
+  const parts = partsOf(kind, item, stepFile).map((part, i) => ({
+    ...part,
+    screenToken: (localParts[i]?.element as Rec | null | undefined)
+      ?.screenToken,
+  }));
   const chosen = q.step ? parts.filter((p) => p.n === q.step) : parts;
   if (chosen.length === 0) {
     return stopAt(
@@ -1090,4 +1218,44 @@ export async function diagnoseElementNotFound(
       ...(screenOpen ? (["screen-token"] as const) : []),
     ],
   });
+}
+
+const ABSENT: ReadonlySet<string> = new Set([
+  "noMatch",
+  "frameScope",
+  "framePathOther",
+  "framePathDepth",
+  "shadowScope",
+  "brokenShadowHost",
+  "invalidSelector",
+]);
+const HIDDEN: ReadonlySet<string> = new Set(["notRendered", "outOfView"]);
+
+/**
+ * What the lookup found of a tooltip's, launcher's or validation's own
+ * element, as the tool groups read it (T5-04, L5-05, V5-03): absent where
+ * the player looks, matched but not rendered or out of view, or shown.
+ * Undefined when the probe could not tell.
+ */
+export function toolElementOf(
+  result: DiagnosisResult,
+): { element: ToolElement; seen: string } | undefined {
+  const own = result.gates.find(
+    (g) => g.id === "lookup" && g.params.part === "own",
+  );
+  if (!own) return undefined;
+  const reason = String(own.reason);
+  const element: ToolElement | undefined =
+    own.status === "pass"
+      ? "shown"
+      : reason === "severalMatches"
+        ? Number(own.params.rendered) > 0
+          ? "shown"
+          : "hidden"
+        : HIDDEN.has(reason)
+          ? "hidden"
+          : ABSENT.has(reason)
+            ? "absent"
+            : undefined;
+  return element ? { element, seen: own.detail } : undefined;
 }

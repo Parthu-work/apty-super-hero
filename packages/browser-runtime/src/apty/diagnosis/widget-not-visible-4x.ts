@@ -4,17 +4,21 @@
  * the commit in `FOUR_X_VERIFIED_ON` (K21 F4). Each rule names the player
  * code it mirrors; the paths are under `player3.0/src/`. Not runtime-verified.
  */
+import { type RegexOutcome, wildcardMatches } from "@apty/agent-core";
 import { CARD_4X, card4x } from "./cards-4x.js";
 import {
   FILE_PROBLEMS,
   fileOf,
   fileParams,
+  forbiddenNote4x,
+  isRec,
   jsonOf,
   makeGate,
   type Rec,
   records,
   text,
 } from "./pack-kit.js";
+import { regexOutcomeOf } from "./regex-outcomes.js";
 import type {
   Cause,
   ClientEvidence,
@@ -112,6 +116,23 @@ const causeVerdict = (cause: Cause, nextCheck?: NextCheck): Verdict => ({
  * are off (`main.bootstrap.ts:75-83`, `feature-flag.types.ts:50-53`). The
  * player tests `status` for truthiness.
  */
+const pulseOn = (value: unknown) =>
+  ((value as Rec | undefined)?.pulseConfig as Rec | undefined)?.isEnabled ===
+  true;
+
+/** D-16: Pulse on for the tenant (flag), the application and this environment. */
+function pulseOnly(
+  evidence: ClientEvidence,
+  appData: Rec,
+  env: Rec | undefined,
+): boolean {
+  return (
+    flagOn(jsonOf(evidence, "feature-flag.json"), "pulse") &&
+    pulseOn(appData) &&
+    pulseOn(env)
+  );
+}
+
 export function flagOn(flags: unknown, name: string): boolean {
   if (!flags || typeof flags !== "object" || Array.isArray(flags)) {
     return false;
@@ -139,10 +160,7 @@ function environmentOrder(environments: unknown): string[] {
  * pattern may match anywhere in the full top-window address, case-sensitively.
  */
 function starPatternMatches(pattern: string, pageUrl: string): boolean {
-  const source = pattern
-    .replace(/([.?+^$[\]\\(){}|/-])/g, "\\$1")
-    .replace(/\*/g, ".*");
-  return new RegExp(source).test(pageUrl);
+  return wildcardMatches(pattern, pageUrl);
 }
 
 interface Environment4x {
@@ -159,7 +177,14 @@ const labelOf = (app: Rec, envId: string, env: Rec) =>
 type Pick =
   | { chosen: Environment4x }
   | { invalid: Environment4x & { pattern: string } }
+  | { unchecked: Environment4x }
   | { none: true };
+
+/** The regex worker's outcome for a pattern on this page (owner decision, 2026-11-28). */
+type RegexLookup = (pattern: string) => RegexOutcome;
+
+/** The environment app-data.json gives the player, or where its walk threw. */
+type EnvPick = string | { envId: string; invalidPattern: string };
 
 /**
  * `getActiveApplication` (`injected.helpers.ts:18-49`): applications in
@@ -173,6 +198,7 @@ function pickEnvironment4x(
   appUrls: unknown,
   pageUrl: string,
   regexFlag: boolean,
+  regex: RegexLookup,
 ): Pick {
   for (const app of records(appUrls)) {
     const environments = (app.environments ?? {}) as Rec;
@@ -182,13 +208,11 @@ function pickEnvironment4x(
       if (!env || !url) continue;
       const here = { app, envId, env, label: labelOf(app, envId, env) };
       if (regexFlag) {
-        let matches: boolean;
-        try {
-          matches = new RegExp(url).test(pageUrl);
-        } catch {
+        const outcome = regex(url);
+        if (outcome === "invalid")
           return { invalid: { ...here, pattern: url } };
-        }
-        if (matches) return { chosen: here };
+        if (outcome === "match") return { chosen: here };
+        if (outcome !== "no_match") return { unchecked: here };
       }
       if (starPatternMatches(url, pageUrl)) return { chosen: here };
     }
@@ -196,24 +220,24 @@ function pickEnvironment4x(
   return { none: true };
 }
 
-/** `getEnvironment` (`app.helper.ts:89-99`): the same walk over app-data.json's environments, else production. */
+/**
+ * `getEnvironment` (`app.helper.ts:89-99`): the same walk over app-data.json's
+ * environments, else production. A pattern that throws ends it, and
+ * `isPlayerEnabled` reads that as the player off (`app.helper.ts:101-108`).
+ */
 function appDataEnvironment(
   environments: Rec,
   pageUrl: string,
   regexFlag: boolean,
-): string {
+  regex: RegexLookup,
+): EnvPick {
   for (const envId of environmentOrder(environments)) {
     const url = text((environments[envId] as Rec | undefined)?.url);
     if (!url) continue;
-    let regexMatch = false;
-    if (regexFlag) {
-      try {
-        regexMatch = new RegExp(url).test(pageUrl);
-      } catch {
-        regexMatch = false;
-      }
-    }
-    if (regexMatch || starPatternMatches(url, pageUrl)) return envId;
+    const outcome = regexFlag ? regex(url) : "no_match";
+    if (outcome === "invalid") return { envId, invalidPattern: url };
+    // A pattern that took too long is read as no match here.
+    if (outcome === "match" || starPatternMatches(url, pageUrl)) return envId;
   }
   return PRODUCTION_ENV;
 }
@@ -249,6 +273,28 @@ export function diagnoseWidgetNotVisible4x(
   evidence: ClientEvidence,
   pageUrl?: string,
 ): DiagnosisResult {
+  const given = evidence.idsGiven;
+  if (given) {
+    // WP15: with all three IDs given, app-urls.json is not read and the
+    // page's address picks nothing; the given environment is the one used.
+    const data = jsonOf(evidence, "app-data.json");
+    const app: Rec = isRec(data) ? data : { id: given.applicationId };
+    const environments = isRec(app.environments) ? app.environments : {};
+    const env = isRec(environments[given.environmentId])
+      ? (environments[given.environmentId] as Rec)
+      : {};
+    return audienceFor4x(
+      evidence,
+      [],
+      {
+        app,
+        envId: given.environmentId,
+        env,
+        label: labelOf(app, given.environmentId, env),
+      },
+      () => given.environmentId,
+    );
+  }
   const appUrls = fileOf(evidence, "app-urls.json");
   if (appUrls.status === "http_error" || appUrls.status === "failed") {
     // api/http.ts:249-284: a network error, a 404 body or (injected build) any
@@ -257,7 +303,7 @@ export function diagnoseWidgetNotVisible4x(
       ruleId: "W4X-01",
       cardPageId: CARD_4X["W4X-01"],
       params: { variant: "failed", httpStatus: appUrls.httpStatus ?? 0 },
-      summary: `app-urls.json failed${appUrls.httpStatus ? ` (HTTP ${appUrls.httpStatus})` : ""}; the 4.x player finds no application in a failed answer, so the widget does not show.`,
+      summary: `app-urls.json failed${appUrls.httpStatus ? ` (HTTP ${appUrls.httpStatus})` : ""}; the 4.x player finds no application in a failed answer, so the widget does not show.${forbiddenNote4x(appUrls)}`,
       fix: "Fix the failing request (its status and the Console say why), then reload.",
       evidence: [
         `app-urls.json: ${appUrls.status}${appUrls.httpStatus ? ` (HTTP ${appUrls.httpStatus})` : ""}`,
@@ -377,7 +423,32 @@ export function diagnoseWidgetNotVisible4x(
 
   // feature-flag.types.ts:196-199: regExpUrl ({ key: "RegExpURL" }).
   const regexFlag = flagOn(jsonOf(evidence, "feature-flag.json"), "regExpUrl");
-  const pick = pickEnvironment4x(appUrls.json, pageUrl, regexFlag);
+  const regex: RegexLookup = (pattern) =>
+    regexOutcomeOf(evidence, pattern, pageUrl);
+  const pick = pickEnvironment4x(appUrls.json, pageUrl, regexFlag, regex);
+  if ("unchecked" in pick) {
+    const detail = `${pick.unchecked.label}'s URL pattern took too long to evaluate as a regular expression, so the environment the 4.x player picks for this page, with the tenant's regex URL flag on, is not known.`;
+    gates.push(
+      gate(
+        "environment-match",
+        "unknown",
+        "W4X-02",
+        "envRegexUnchecked4x",
+        detail,
+        { env: pick.unchecked.label },
+        [
+          `${pick.unchecked.label}: the pattern took too long to evaluate`,
+          "feature-flag.json: regExpUrl.status on",
+        ],
+      ),
+    );
+    return finish(evidence, gates, {
+      status: "candidates",
+      headline: detail,
+      causes: [],
+      nextCheck: "comparePatterns",
+    });
+  }
   if ("invalid" in pick) {
     const bad = pick.invalid;
     const cause: Cause = {
@@ -443,6 +514,22 @@ export function diagnoseWidgetNotVisible4x(
     ),
   );
 
+  return audienceFor4x(evidence, gates, chosen, (environments) =>
+    appDataEnvironment(environments, pageUrl, regexFlag, regex),
+  );
+}
+
+/**
+ * The player and widget settings for the environment the player uses:
+ * `envIdOf` names it in app-data.json (the player's own walk, or the
+ * environment the SE gave).
+ */
+function audienceFor4x(
+  evidence: ClientEvidence,
+  gates: GateResult[],
+  chosen: Environment4x,
+  envIdOf: (environments: Rec) => EnvPick,
+): DiagnosisResult {
   const causes: Cause[] = [];
   const appDataFile = fileOf(evidence, "app-data.json");
   const data = jsonOf(evidence, "app-data.json");
@@ -495,10 +582,39 @@ export function diagnoseWidgetNotVisible4x(
       );
     }
     const environments = (appData.environments ?? {}) as Rec;
-    const envId = appDataEnvironment(environments, pageUrl, regexFlag);
+    const picked = envIdOf(environments);
+    const envId = typeof picked === "string" ? picked : picked.envId;
     const env = environments[envId] as Rec | undefined;
     const envLabel = labelOf(chosen.app, envId, env ?? chosen.env);
-    if (!env?.enablePlayer) {
+    if (typeof picked !== "string") {
+      causes.push({
+        ruleId: "W4X-04",
+        cardPageId: CARD_4X["W4X-04"],
+        params: { env: envLabel },
+        summary: `In app-data.json, ${envLabel} has a URL that is not a valid regular expression; with the tenant's regex URL flag on, the 4.x player reads the player as off, so the widget does not show.`,
+        fix: "In 4.x Admin, correct the environment's URL (or turn the regex URL flag off), publish and reload.",
+        evidence: [
+          `app-data.json environments[${envId}].url = ${picked.invalidPattern}`,
+          "feature-flag.json: regExpUrl.status on",
+        ],
+      });
+    } else if (!env?.enablePlayer && pulseOnly(evidence, appData, env)) {
+      // D-16 (main.bootstrap.ts:328-331, index.tsx:300-325): with the player
+      // off and Pulse on for the tenant, app and environment, the 4.x
+      // client starts in Pulse-only mode and renders no widget, by design.
+      causes.push({
+        ruleId: "W4X-04",
+        cardPageId: CARD_4X["W4X-04"],
+        params: { env: envLabel, variant: "pulse" },
+        summary: `Apty is in Pulse-only mode for ${envLabel}: the player is off and Pulse is on, so there is no widget by design.`,
+        fix: "If this environment should show the widget, turn the player on for it in 4.x Admin, publish and reload.",
+        evidence: [
+          `app-data.json environments[${envId}].enablePlayer = ${String(env?.enablePlayer)}`,
+          "feature-flag.json: pulse on",
+          "app-data.json: pulseConfig.isEnabled on for the application and the environment",
+        ],
+      });
+    } else if (!env?.enablePlayer) {
       // app.helper.ts:101-108, index.tsx:300: enablePlayer must be truthy.
       causes.push({
         ruleId: "W4X-04",

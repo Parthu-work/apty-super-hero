@@ -15,7 +15,6 @@ import { Fragment, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "../../../i18n/context";
 import { translatedToolName } from "../../../i18n/tool-names";
 import { downloadText, timestampedFilename } from "../../../lib/download";
-import { kbReturnedCards, linkKbCitations } from "../../../lib/kb-citations";
 import {
   markUngrounded,
   ungroundedLocations,
@@ -56,7 +55,6 @@ import { DefaultToolDisplay } from "./slots/tool-display";
 import {
   decisionText,
   TurnDecisionDetails,
-  TurnDecisionLine,
   TurnSourceChips,
 } from "./turn-decision-note";
 
@@ -98,33 +96,25 @@ function OneQuestionResponse({ text, fold }: { text: string; fold: boolean }) {
 }
 
 /**
- * Default MessageItem component
- */
-/**
- * An answer that rests on KB cards (K18): each setting-like phrase no
- * returned chunk holds is underlined, with a tooltip, and one line under
- * the answer counts them (K29, D5). The answer's text is never changed.
+ * A model answer, which no Apty source grounds (K27, F2): each setting-like
+ * phrase is underlined, with a tooltip, and one line under the answer counts
+ * them (K29, D5). The answer's text is never changed.
  */
 function GroundedResponse({
   text,
   ungrounded,
   locations = [],
-  withoutCards = false,
   fold,
 }: {
   text: string;
   ungrounded: string[];
-  /** K29, B6: sentences guessing where a setting might be, on a turn with no card. */
+  /** K29, B6: sentences guessing where a setting might be. */
   locations?: string[];
   fold: boolean;
-  /** A model turn the KB returned no card for (K27, F2): nothing it names is grounded. */
-  withoutCards?: boolean;
 }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
-  const title = t(
-    withoutCards ? "chat.kbNotFoundTitle" : "chat.kbUngroundedTitle",
-  );
+  const title = t("chat.kbNotFoundTitle");
   const placeTitle = t("chat.kbLocationTitle");
   const key = ungrounded.join("\n");
   // K29, D5: the phrases stay underlined with a tooltip; one line counts them.
@@ -171,7 +161,6 @@ export function DefaultMessageItem({
   onCopy,
   formatExport,
   onOpenProviderSettings,
-  kbCards: turnKbCards,
   className,
   ...props
 }: MessageItemProps) {
@@ -218,33 +207,22 @@ export function DefaultMessageItem({
     ? (body: string) => onCopy(withRecord(body))
     : undefined;
 
-  // K27, E7: a model turn the KB did not cover names its closest cards.
-  const closestPageIds =
-    message.role === "assistant" &&
-    decision?.route === "model" &&
-    decision.kb?.kind === "not_covered"
-      ? (decision.kb.closestPageIds ?? [])
-      : [];
-
-  // The cards this turn's search_kb calls returned: the citations link to them.
-  const kbCards = turnKbCards ?? kbReturnedCards(message.parts);
-  // K27, F2: the model answered and no KB card came back this turn.
-  // K27, E6: the model explained the checks and cards earlier in the chat.
+  // K27, E6: the model explained the checks earlier in the chat.
   const explains =
     message.role === "assistant" &&
     message.metadata?.decision?.grounding === "conversation";
+  // K27, F2: the model answered, and no Apty source grounds it.
   const withoutCards =
     message.role === "assistant" &&
     message.metadata?.decision?.route === "model" &&
-    !explains &&
-    kbCards.texts.length === 0;
+    !explains;
 
-  // K29, D2, D4: a KB answer's card and a verdict carry their own source line and "Why this answer".
+  // K29, D4: a verdict carries its own source line and "Why this answer".
   const cardCarriesSource = message.parts.some(
     (part) =>
       part.type === "tool" &&
-      ((decision?.route === "kb" && part.toolName === "search_kb") ||
-        (decision?.route === "check" && part.toolName === "run_diagnosis")),
+      decision?.route === "check" &&
+      part.toolName === "run_diagnosis",
   );
   const turn = { decision, message };
 
@@ -276,15 +254,8 @@ export function DefaultMessageItem({
           decision &&
           !cardCarriesSource &&
           !(withoutCards && text.trim()) && (
-            <TurnSourceChips
-              decision={decision}
-              kbCardsReturned={kbCards.texts.length > 0}
-              explains={explains}
-            />
+            <TurnSourceChips decision={decision} explains={explains} />
           )}
-        {message.role === "assistant" && message.metadata?.decision && (
-          <TurnDecisionLine decision={message.metadata.decision} />
-        )}
         {explains && text.trim() && (
           <p
             className="text-small font-medium text-muted-foreground"
@@ -311,16 +282,7 @@ export function DefaultMessageItem({
               // Transform [[screenshot:...]] placeholders to markdown images.
               // First resolve to special URLs, then replace with actual
               // base64 data URLs when available for inline rendering.
-              let processedText =
-                message.role === "assistant"
-                  ? linkKbCitations(
-                      part.text,
-                      (pageId, layer) =>
-                        t("chat.kbCitation", { pageId, layer }),
-                      (pageId) => kbCards.urls.get(pageId),
-                      () => t("chat.kbUnknownCitation"),
-                    )
-                  : part.text;
+              let processedText = part.text;
               if (screenshotUidList.length > 0) {
                 processedText = transformScreenshotPlaceholders(
                   processedText,
@@ -337,21 +299,19 @@ export function DefaultMessageItem({
                   from={message.role as "user" | "assistant" | "system"}
                 >
                   <MessageContent>
-                    {message.role === "assistant" &&
-                    (kbCards.searched || withoutCards) ? (
+                    {withoutCards ? (
                       <GroundedResponse
                         text={processedText}
-                        withoutCards={withoutCards}
                         fold={!(isStreaming && isLast)}
                         ungrounded={
                           isStreaming && isLast
                             ? []
-                            : ungroundedPhrases(part.text, kbCards.texts)
+                            : ungroundedPhrases(part.text, [])
                         }
                         locations={
                           isStreaming && isLast
                             ? []
-                            : ungroundedLocations(part.text, kbCards.texts)
+                            : ungroundedLocations(part.text, [])
                         }
                       />
                     ) : message.role === "assistant" ? (
@@ -473,8 +433,6 @@ export function DefaultMessageItem({
               return null;
           }
         })}
-        {closestPageIds.length > 0 &&
-          slots.kbClosest?.({ pageIds: closestPageIds })}
         {message.role === "assistant" &&
           message.metadata?.decision &&
           slots.turnActions?.({ message, parts: message.parts })}

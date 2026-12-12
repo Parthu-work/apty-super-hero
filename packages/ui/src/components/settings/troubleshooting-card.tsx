@@ -1,6 +1,7 @@
 import type { AppSettings } from "@apty/agent-core";
 import { Bug } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "../../i18n/context";
 import {
   Card,
   CardContent,
@@ -15,33 +16,27 @@ import { Textarea } from "../ui/textarea";
 export interface TroubleshootingCardProps {
   settings: AppSettings;
   onChange: (patch: Partial<AppSettings>) => void;
-  language?: string;
 }
 
 export function TroubleshootingCard({
   settings,
   onChange,
-  language,
 }: TroubleshootingCardProps) {
-  const zh = language === "zh";
+  const { t } = useTranslation();
 
   return (
     <Card id="troubleshooting" className="scroll-mt-4">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Bug className="h-5 w-5" />
-          {zh ? "故障排除" : "Troubleshooting"}
+          {t("troubleshooting.title")}
         </CardTitle>
-        <CardDescription>
-          {zh
-            ? "报告问题时打开。详细日志写入扩展的开发者工具控制台，不会发送到任何地方。日志可能包含页面内容，分享前请检查。"
-            : "Turn this on when reporting a problem. Detailed logs go to the extension's DevTools consoles and are never sent anywhere. They can include page content, so read them before sharing."}
-        </CardDescription>
+        <CardDescription>{t("troubleshooting.description")}</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="flex items-center justify-between gap-4">
           <Label htmlFor="verbose-logging" className="text-sm font-medium">
-            {zh ? "详细日志" : "Verbose logging"}
+            {t("troubleshooting.verbose")}
           </Label>
           <Switch
             id="verbose-logging"
@@ -52,14 +47,8 @@ export function TroubleshootingCard({
         <LineListField
           settingKey="domHealthIgnoredRoots"
           id="dom-health-ignored-roots"
-          label={
-            zh ? "DOM 健康：忽略的页面内容" : "DOM Health: content to leave out"
-          }
-          description={
-            zh
-              ? "第三方浮层（如引导工具、聊天窗口）不属于应用本身。每行一个：id:前缀、class:前缀 或 tag:名称。"
-              : "Third-party overlays (guidance tools, chat widgets) are not the application. One per line: id:prefix, class:prefix or tag:name."
-          }
+          label={t("troubleshooting.ignoredRoots.label")}
+          description={t("troubleshooting.ignoredRoots.description")}
           placeholder={
             "id:acme-assist-\nclass:helpdesk-launcher\ntag:support-widget"
           }
@@ -69,14 +58,10 @@ export function TroubleshootingCard({
         <div className="mt-4 flex items-start justify-between gap-4">
           <div className="space-y-1">
             <Label htmlFor="page-hooks" className="text-sm font-medium">
-              {zh
-                ? "跟踪客户端路由并从页面加载开始捕获控制台输出"
-                : "Track client-side routing and capture console output from page load"}
+              {t("troubleshooting.pageHooks.label")}
             </Label>
             <p className="text-xs text-muted-foreground">
-              {zh
-                ? "在每个页面中运行一个小脚本，包装 history.pushState 并缓存控制台输出。页面可以察觉到它。关闭后，控制台日志只能从您询问时开始，DOM 健康无法测量路由。"
-                : "Runs a small script in each page that wraps history.pushState and buffers console output. Pages can notice it. Off: console logs start only when you ask, and DOM Health cannot measure routing."}
+              {t("troubleshooting.pageHooks.description")}
             </p>
           </div>
           <Switch
@@ -91,14 +76,8 @@ export function TroubleshootingCard({
           <LineListField
             settingKey="pageHooksExcludedSites"
             id="page-hooks-excluded-sites"
-            label={
-              zh ? "不运行该脚本的网站" : "Sites where that script never runs"
-            }
-            description={
-              zh
-                ? "每行一个主机（包括其子域名）或匹配模式。新加载的页面生效；已打开的标签页需要重新加载。"
-                : "One host (its subdomains included) or match pattern per line. Applies to pages loaded after the change; reload tabs that are already open."
-            }
+            label={t("troubleshooting.excludedSites.label")}
+            description={t("troubleshooting.excludedSites.description")}
             placeholder={"bank.example.com\nhttps://*.example.org/admin/*"}
             settings={settings}
             onChange={onChange}
@@ -107,12 +86,10 @@ export function TroubleshootingCard({
         <div className="mt-4 flex items-start justify-between gap-4">
           <div className="space-y-1">
             <Label htmlFor="developer-tools" className="text-sm font-medium">
-              {zh ? "开发者工具" : "Developer tools"}
+              {t("troubleshooting.developerTools.label")}
             </Label>
             <p className="text-xs text-muted-foreground">
-              {zh
-                ? "在 DOM 健康卡片中显示路由探针，用于接入新应用。"
-                : "Shows the route probe in the DOM Health card, for onboarding a new application."}
+              {t("troubleshooting.developerTools.description")}
             </p>
           </div>
           <Switch
@@ -122,11 +99,7 @@ export function TroubleshootingCard({
           />
         </div>
         {settings.developerTools === true && (
-          <ThresholdOverridesField
-            settings={settings}
-            onChange={onChange}
-            zh={zh}
-          />
+          <ThresholdOverridesField settings={settings} onChange={onChange} />
         )}
       </CardContent>
     </Card>
@@ -164,12 +137,11 @@ export function parseThresholdOverrides(
 function ThresholdOverridesField({
   settings,
   onChange,
-  zh,
 }: {
   settings: AppSettings;
   onChange: (patch: Partial<AppSettings>) => void;
-  zh: boolean;
 }) {
+  const { t } = useTranslation();
   const saved = settings.domHealthThresholdOverrides;
   const [text, setText] = useState(
     saved && Object.keys(saved).length > 0
@@ -191,14 +163,10 @@ function ThresholdOverridesField({
         htmlFor="dom-health-threshold-overrides"
         className="text-sm font-medium"
       >
-        {zh
-          ? "DOM 健康：阈值覆盖（JSON）"
-          : "DOM Health: threshold overrides (JSON)"}
+        {t("troubleshooting.thresholds.label")}
       </Label>
       <p className="text-xs text-muted-foreground">
-        {zh
-          ? "仅用于在真实租户上验证。名称和范围在审计运行时检查；每个生效的覆盖都会列在结果和验证包中。留空使用默认值。"
-          : "For real-tenant validation only. Names and ranges are checked when an audit runs; every override in effect is listed in the result and the validation bundle. Leave empty for the defaults."}
+        {t("troubleshooting.thresholds.description")}
       </p>
       <Textarea
         id="dom-health-threshold-overrides"
@@ -211,9 +179,7 @@ function ThresholdOverridesField({
       />
       {invalid && (
         <p role="alert" className="text-xs text-destructive">
-          {zh
-            ? "需要一个 JSON 对象，值均为数字。未保存。"
-            : "Needs a JSON object whose values are all numbers. Not saved."}
+          {t("troubleshooting.thresholds.invalid")}
         </p>
       )}
     </div>

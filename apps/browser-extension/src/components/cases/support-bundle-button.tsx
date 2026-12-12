@@ -37,11 +37,7 @@ function nothingToBundle(
   result: DiagnosisResult | undefined,
 ): boolean {
   return (
-    !result &&
-    found.checks.length === 0 &&
-    !found.finding &&
-    found.kbShown.length === 0 &&
-    !found.domConfig
+    !result && found.checks.length === 0 && !found.finding && !found.domConfig
   );
 }
 

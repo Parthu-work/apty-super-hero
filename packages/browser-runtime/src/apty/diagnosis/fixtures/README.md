@@ -19,5 +19,8 @@ environments' URL patterns), `app-data.json` per environment
 (`enablePlayer`, `widgetConfig.enabled`), `feature-flag.json` (the regex URL
 flag), `flow.json` (a flow's `name` per locale and `hideInWidget`),
 `segments.json` (`isActive`, `ruleId`, the `flows` each lists), `rules.json`
-and `flow-18515.json` (one flow's steps). The shapes follow FIXES.md K14;
+and `flow-18515.json` (one flow's steps), `tooltip.json` and
+`form.json` (one tooltip on one page, read by the Phase 2 tooltip rows),
+`launcher.json` (a flow launcher on that page), and `validation.json`
+(an email field check whose disable set the page holds). The shapes follow FIXES.md K14;
 they are to be confirmed against apty-assist `player3.0`.

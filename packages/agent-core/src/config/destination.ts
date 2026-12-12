@@ -4,9 +4,7 @@
  * call it on every request.
  */
 
-import type { KbTrustResult } from "../kb/pack-signature.js";
 import { AI_PROVIDERS, type AIProviderKey } from "./ai-providers.js";
-import { isDemoKbPack } from "./effective-settings.js";
 import { type OrgPolicyState, originOf } from "./org-policy.js";
 import type { AppSettings } from "./settings.js";
 
@@ -100,53 +98,4 @@ export function requestUrlAllowed(state: OrgPolicyState, url: string): boolean {
   if (!allowedOrigins) return true;
   const origin = originOf(url);
   return origin !== undefined && allowedOrigins.includes(origin);
-}
-
-export type KbEgressReason =
-  /** Every loaded pack is a demo pack (D-SEC1's exception). */
-  | "demo"
-  /** The policy approves KB text to this destination. */
-  | "approved"
-  | "no-pack"
-  /** No policy, or one with `kbToModel` off. */
-  | "policy-off"
-  | "invalid-policy"
-  /** `kbToModel` is approved, but not for this destination. */
-  | "destination"
-  /** The policy, settings or packs could not be read: withheld (fail closed). */
-  | "check-failed";
-
-export interface KbEgressDecision {
-  allowed: boolean;
-  reason: KbEgressReason;
-}
-
-/**
- * Whether KB card text may go with a request to `destination` (D-SEC1): only
- * when every pack in use is a verified demo pack (D-SEC10), or the policy
- * sets `kbToModel` to "approved" and allows the destination. Only packs in
- * use count (K23 P4): an unsigned, untrusted or expired pack answers
- * nothing, so it sends nothing.
- */
-export function kbEgressAllowed(
-  state: OrgPolicyState,
-  destination: AiDestination,
-  packs: readonly {
-    site: string;
-    usability?: { usable: boolean; trust: KbTrustResult };
-  }[],
-): KbEgressDecision {
-  const used = packs.filter((pack) => pack.usability?.usable === true);
-  if (used.length === 0) return { allowed: false, reason: "no-pack" };
-  if (used.every(isDemoKbPack)) return { allowed: true, reason: "demo" };
-  if (state.kind === "invalid") {
-    return { allowed: false, reason: "invalid-policy" };
-  }
-  if (state.kind === "none" || state.policy.kbToModel !== "approved") {
-    return { allowed: false, reason: "policy-off" };
-  }
-  if (!destinationAllowed(state, destination).allowed) {
-    return { allowed: false, reason: "destination" };
-  }
-  return { allowed: true, reason: "approved" };
 }

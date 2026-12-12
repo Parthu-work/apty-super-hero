@@ -26,7 +26,7 @@ import { ComponentHealthPanel } from "./component-health-panel";
 import { ConfidenceBadge, DiagnosisCard } from "./diagnosis-card";
 import { EvidenceTimeline } from "./evidence-timeline";
 import { PlanChecklist, planCounts } from "./plan-checklist";
-import { describeInvestigationStatus } from "./status-meta";
+import { describeShownStatus, isStalledStart } from "./status-meta";
 import { toneDotClass } from "./tone-classes";
 import { useInvestigationData } from "./use-investigation-data";
 
@@ -68,9 +68,14 @@ export function InvestigationSummaryBar() {
     return null;
   }
 
-  const meta = describeInvestigationStatus(investigation?.status ?? "idle", t);
+  const shownStatus = investigation?.status ?? "idle";
+  const meta = describeShownStatus(shownStatus, isActive, t);
   const plan = investigation?.plan;
-  const counts = plan ? planCounts(plan) : undefined;
+  // Ended before its first step: a count would read as planned steps that failed to run.
+  const counts =
+    plan && !isStalledStart(shownStatus, isActive)
+      ? planCounts(plan)
+      : undefined;
   const warningCount = componentHealth.filter(
     (c) => c.state === "warning" || c.state === "error",
   ).length;

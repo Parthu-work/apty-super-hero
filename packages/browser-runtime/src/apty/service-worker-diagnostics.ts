@@ -38,6 +38,11 @@
 import { z } from "zod";
 import { redactLogEntries } from "../runtime/redaction-mode.js";
 import {
+  CLIENT_RECORD_OFF_MESSAGE,
+  type ClientRecordSetting,
+  policyClientRecord,
+} from "./client-record.js";
+import {
   type ExternalMessageOutcome,
   sendExternalMessageDetailed,
 } from "./external-messaging.js";
@@ -251,6 +256,8 @@ export interface ServiceWorkerDiagnosticsConfig {
   diagnosticEndpoint?: string;
   /** Which Apty extension `extensionId` is; names it in errors. Default "client". */
   peer?: AptyPeer;
+  /** The policy's `aptyClientRecord` by default. */
+  clientRecord?: () => Promise<ClientRecordSetting>;
 }
 
 export class ConfiguredServiceWorkerDiagnosticsProvider
@@ -262,7 +269,21 @@ export class ConfiguredServiceWorkerDiagnosticsProvider
     return this.config.peer ?? "client";
   }
 
+  /** Every Client request passes here first, so none is sent by default (SE flow WP3). */
+  private async recordOff(): Promise<boolean> {
+    if (this.peer !== "client") return false;
+    const setting = this.config.clientRecord ?? policyClientRecord;
+    return (await setting().catch(() => "off")) === "off";
+  }
+
   async getStatus(): Promise<AptyServiceWorkerStatus> {
+    if (await this.recordOff()) {
+      return {
+        status: "unavailable",
+        peerFailure: "record_off",
+        error: CLIENT_RECORD_OFF_MESSAGE,
+      };
+    }
     if (this.config.extensionId) {
       const outcome = await sendWithRetryDetailed(this.config.extensionId, {
         type: "apty-debug-agent:get-service-worker-status",
@@ -327,6 +348,7 @@ export class ConfiguredServiceWorkerDiagnosticsProvider
   }
 
   async getLogs(): Promise<AptyLog[]> {
+    if (await this.recordOff()) return [];
     if (this.config.extensionId) {
       const raw = await sendExternalMessageWithRetry(this.config.extensionId, {
         type: "apty-debug-agent:get-service-worker-logs",
@@ -362,6 +384,14 @@ export class ConfiguredServiceWorkerDiagnosticsProvider
 
   /** The peer's logs, or why they could not be read; `getLogs` answers [] for both. */
   async readLogs(): Promise<AptyLogRead> {
+    if (await this.recordOff()) {
+      return {
+        ok: false,
+        logs: [],
+        failure: "record_off",
+        error: CLIENT_RECORD_OFF_MESSAGE,
+      };
+    }
     if (!this.config.extensionId) {
       return {
         ok: false,
@@ -397,6 +427,14 @@ export class ConfiguredServiceWorkerDiagnosticsProvider
   async listResources(
     options: { includeRequestBodies?: boolean } = {},
   ): Promise<AptyResourceList> {
+    if (await this.recordOff()) {
+      return {
+        ok: false,
+        resources: [],
+        failure: "record_off",
+        error: CLIENT_RECORD_OFF_MESSAGE,
+      };
+    }
     if (!this.config.extensionId) {
       return {
         ok: false,
@@ -446,6 +484,13 @@ export class ConfiguredServiceWorkerDiagnosticsProvider
    * @internal Used by the Ask Dapty check.
    */
   async readWidgetChat(): Promise<AptyWidgetChatRead> {
+    if (await this.recordOff()) {
+      return {
+        ok: false,
+        failure: "record_off",
+        message: CLIENT_RECORD_OFF_MESSAGE,
+      };
+    }
     if (!this.config.extensionId) {
       return {
         ok: false,
@@ -475,7 +520,7 @@ export class ConfiguredServiceWorkerDiagnosticsProvider
   }
 
   async getResourceBody(requestId: string): Promise<AptyResourceBody> {
-    if (!this.config.extensionId) {
+    if (!this.config.extensionId || (await this.recordOff())) {
       return { found: false };
     }
 

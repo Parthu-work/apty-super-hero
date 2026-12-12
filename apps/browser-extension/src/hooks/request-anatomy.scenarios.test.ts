@@ -150,8 +150,29 @@ export const SCENARIOS: Scenario[] = [
   },
 ];
 
-/** The tools the extension offers: each earlier user message is a turn of the same chat. */
-function toolsFor(scenario: Scenario): MeasurableTool[] {
+/**
+ * The tools the extension offers: each earlier user message is a turn of
+ * the same chat. Like the SDK before each model call, a tool whose
+ * `isEnabled` is false for this conversation is not sent.
+ */
+async function toolsFor(scenario: Scenario): Promise<MeasurableTool[]> {
+  const offered = selectedFor(scenario) as Array<
+    MeasurableTool & {
+      isEnabled?: (ctx: {
+        context: { conversationId: string };
+      }) => Promise<boolean>;
+    }
+  >;
+  const enabled = await Promise.all(
+    offered.map(
+      (t) =>
+        t.isEnabled?.({ context: { conversationId: scenario.name } }) ?? true,
+    ),
+  );
+  return offered.filter((_, i) => enabled[i]);
+}
+
+function selectedFor(scenario: Scenario): MeasurableTool[] {
   if (scenario.instructions !== undefined) return [];
   const select = createStickyToolSelector();
   for (const item of scenario.history) {
@@ -233,7 +254,7 @@ async function measure(
   scenario: Scenario,
   sent: boolean,
 ): Promise<RequestAnatomy> {
-  const tools = toolsFor(scenario);
+  const tools = await toolsFor(scenario);
   let input = [...scenario.history, user(scenario.message)];
   if (sent) {
     for (const filter of createOutboundFilters()) {
@@ -270,7 +291,7 @@ async function measureWithBudget(
   scenario: Scenario,
   budget: number,
 ): Promise<number | "stopped"> {
-  const tools = toolsFor(scenario);
+  const tools = await toolsFor(scenario);
   let input = [...scenario.history, user(scenario.message)] as AgentInputItem[];
   const filters = [
     ...createOutboundFilters(),

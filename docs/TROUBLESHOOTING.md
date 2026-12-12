@@ -100,6 +100,7 @@ widget" is checked from these same calls, with no AI model involved.
 | "No environment's URL pattern matches this page" | The page in this tab is not covered by any environment in `app-urls.json` | In Admin, add the exact host users open to the right environment, publish and reload. |
 | "…has a URL pattern for this site that does not cover this page" | The environment's pattern holds a page-specific path | Set it to the application's base URL in Admin (change a test environment first). |
 | WNV-08: "…with the regex URL flags on…" | The files come from a 4.x Client, or do not say which player read them, and the tenant's regex URL flags (`urlRegex`, `regExpUrl`) would change which environment this page gets. A 5.x tenant never gets WNV-08: its player never turns the flags on (they are `false` in its defaults and nothing fetches the tenant's values), so the check decides with wildcard matching alone | Ask whether the tenant has the flags on (4.x Admin); then compare the patterns the card names. |
+| WNV-09: "…the Injected snippet stops there…" or "The snippet loads …'s player" | The page runs the 5.x Injected snippet. It loads the player only for its own first URL match in `app-urls.json` file order (not `order`), with that environment's widget version; with none set, the widget never loads | In Admin, Installations → Script installation, choose a version for that environment and save, then reload. When the snippet's environment differs from the player's, the release users get is the snippet environment's |
 | "…wins on this page; … also matches" | Two environments match and the lower order wins, often a Test pattern over the production host | Make the pattern that should not win more specific. |
 | "No web page is open in this tab" | The widget check matches the page in the conversation's tab | Open the application page there, then ask again. |
 | Preflight: "The body deny list entry … hides …" | A deny-list entry, often a bare host, covers the Client's content files | Remove it in Settings → Data handling, or narrow it to the paths you mean. |
@@ -171,17 +172,15 @@ check, and the HAR page offers "The Ask Dapty chat". See
 
 ## Knowledge base
 
+Ask Dapty, Apty's built-in KB, is the only KB (owner U-3, 2026-12-05); the
+local KB packs were removed.
+
 | Symptom | Cause | Fix |
 |---|---|---|
-| Import refused (too large, not a pack, schema version, malformed, checksum) | The file is not a pack this Agent reads, or was changed or cut | See the error table in [`kb-rag.md`](development/kb-rag.md#troubleshooting) |
-| Every question is "not covered" | Coverage settings too strict, or no pack for the tab's Apty version | Ask the KB owner for a calibrated pack; import the tab's version, or pick "Not sure" |
-| Cards of the wrong Apty version | The tab's version is unknown or was picked wrongly | Pick the version on the KB matches or verdict card |
-| No KB card although no AI key is needed | The message reads as a bare how-to, or nothing covers it | Name the symptom. The KB answers symptoms, not how-to questions (D-KB1); for how to configure something, use the Apty product documentation or ask the KB owner. |
-| "Not found in the cited KB cards: …" under an answer | The model named a setting no returned card holds | Treat that setting as unverified; ask again naming the card's own words |
-| "unknown citation" in an answer | The model cited a card its search did not return | Ignore that citation |
-
-The full table, with the cause of each import error and the KB owner's
-side, is in [`docs/development/kb-rag.md`](development/kb-rag.md#troubleshooting).
+| Preflight's Organization policy row: "Invalid: "<key>" was removed with the local KB packs: Ask Dapty is the only KB" | The managed policy still sets a KB pack key (`trustedPackKeys`, `kbPackSources`, `kbToMcp`, `auditRetentionDays` and others); the policy is invalid, so no AI request is made | Ask IT to remove the key ([ORG_POLICY.md](security/ORG_POLICY.md#removed-keys)) |
+| Options has no Knowledge base card, and the panel header no pack icon | The KB packs were removed | Nothing to do: Ask Dapty answers in the case's result |
+| "AI answer, not from the KB or a check" on a reply | The model answered with no KB source; it was told not to describe Apty settings | Treat it as general advice; marked phrases were not found in any source. Name the symptom so a check runs |
+| Ask Dapty gave up or errored, and the checks found nothing | Nothing in the KB or the files explains it | The result offers **Ask AI anyway**; otherwise ask the KB owner with the case id |
 
 ## 4.x tenant
 

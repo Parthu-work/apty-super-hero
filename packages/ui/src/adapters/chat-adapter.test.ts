@@ -364,6 +364,94 @@ describe("ChatAdapter", () => {
       adapter.processEvent({ type: "content_delta", delta: "Thinking" });
     });
 
+    it("keeps streamed checklist rows on the running call, replacing by id (WP7)", () => {
+      const row = (id: string, status: "pass" | "fail", pending?: boolean) => ({
+        id,
+        group: "Load" as const,
+        label: id,
+        status,
+        source: "agent" as const,
+        version: "5.x" as const,
+        ...(pending ? { pending } : {}),
+      });
+      adapter.processEvent({
+        type: "tool_call_start",
+        toolName: "run_diagnosis",
+        params: {},
+      });
+      adapter.processEvent({
+        type: "tool_call_progress",
+        toolName: "run_diagnosis",
+        progress: row("load:a", "pass", true),
+      });
+      adapter.processEvent({
+        type: "tool_call_progress",
+        toolName: "run_diagnosis",
+        progress: row("load:b", "pass"),
+      });
+      adapter.processEvent({
+        type: "tool_call_progress",
+        toolName: "run_diagnosis",
+        progress: row("load:a", "fail"),
+      });
+
+      const toolPart = adapter
+        .getMessages()[0]
+        ?.parts.find((p) => p.type === "tool");
+      expect(toolPart).toMatchObject({ state: "executing" });
+      expect(
+        toolPart?.type === "tool" &&
+          toolPart.progress?.map((r) => [r.id, r.status, r.pending ?? false]),
+      ).toEqual([
+        ["load:a", "fail", false],
+        ["load:b", "pass", false],
+      ]);
+
+      adapter.processEvent({
+        type: "tool_call_complete",
+        toolName: "run_diagnosis",
+        result: { ok: true },
+      });
+      expect(
+        adapter.getMessages()[0]?.parts.find((p) => p.type === "tool"),
+      ).toMatchObject({ state: "completed", output: { ok: true } });
+    });
+
+    it("merges what settles after the result into the completed call's output (WP10, C7)", () => {
+      adapter.processEvent({
+        type: "tool_call_start",
+        toolName: "run_diagnosis",
+        params: {},
+      });
+      adapter.processEvent({
+        type: "tool_call_update",
+        toolName: "run_diagnosis",
+        patch: { early: true },
+      });
+      adapter.processEvent({
+        type: "tool_call_complete",
+        toolName: "run_diagnosis",
+        result: { verdict: "issues" },
+      });
+      adapter.processEvent({
+        type: "tool_call_update",
+        toolName: "run_diagnosis",
+        patch: { askDapty: { kind: "kb_answer" } },
+      });
+      expect(
+        adapter.getMessages()[0]?.parts.find((p) => p.type === "tool"),
+      ).toMatchObject({
+        state: "completed",
+        output: { verdict: "issues", askDapty: { kind: "kb_answer" } },
+      });
+      const output = adapter
+        .getMessages()[0]
+        ?.parts.find((p) => p.type === "tool");
+      expect(
+        output?.type === "tool" && "early" in (output.output as object),
+      ).toBe(false);
+    });
+
     it("should add tool call on tool_call_start", () => {
       adapter.processEvent({
         type: "tool_call_start",

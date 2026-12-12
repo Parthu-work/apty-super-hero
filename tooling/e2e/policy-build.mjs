@@ -11,7 +11,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { extensionPage, ROOT } from "./harness.mjs";
+import { extensionPage, launchBrowser, ROOT } from "./harness.mjs";
 
 /** The chrome.storage.local key the E2E build reads its policy from. */
 export const E2E_POLICY_KEY = "apty-e2e-org-policy";
@@ -63,4 +63,38 @@ export async function setTestPolicy(browser, policy) {
     [E2E_POLICY_KEY, policy],
   );
   await page.close();
+}
+
+/** The chrome.storage.local key the E2E build reads a fake Ask Dapty KB from (owner U-2). */
+export const E2E_ASK_DAPTY_KEY = "apty-e2e-ask-dapty";
+
+/**
+ * Points Ask Dapty at a fake ai-service in place of the built-in KB (owner
+ * U-2: the policy can no longer name one); null asks the built-in KB again,
+ * which the harness answers.
+ */
+export async function setTestAskDapty(browser, kb) {
+  const page = await extensionPage(browser);
+  await page.evaluate(
+    ([key, value]) =>
+      value === null
+        ? chrome.storage.local.remove(key)
+        : chrome.storage.local.set({ [key]: value }),
+    [E2E_ASK_DAPTY_KEY, kb],
+  );
+  await page.close();
+}
+
+/**
+ * A browser on the policy build whose policy lets the Agent read the Apty
+ * Client's record (SE flow WP3: off by default), with any other `policy`
+ * keys. For the tests of the Client path.
+ */
+export async function launchWithClientRecord(options = {}, policy = {}) {
+  const browser = await launchBrowser({
+    ...options,
+    extensionDir: ensurePolicyBuild(),
+  });
+  await setTestPolicy(browser, { aptyClientRecord: "optional", ...policy });
+  return browser;
 }

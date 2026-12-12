@@ -14,7 +14,12 @@ const settings = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 };
 
 import { resetRedactionModeForTests } from "../../runtime/redaction-mode";
-import { type AptyPage, createCdnResourceSource } from "../apty-cdn-source";
+import { currentValuePolicy } from "../../runtime/value-policy";
+import { createCdnResourceSource } from "../apty-cdn-source";
+import { forgetCaseIds, rememberCaseIds } from "../case-run/known-ids";
+import { contextRow, keptChecklist } from "../case-run/rows";
+import type { AptyPage } from "../probes/tab-page";
+import { createReplaySource } from "../replay/content-source";
 import {
   buildDaptyEvidenceBundle,
   createDaptyTrace,
@@ -26,7 +31,7 @@ import { capture, evidenceFrom } from "./diagnosis-test-utils";
 import { createDiagnosisResponder } from "./responder";
 import type { ClientEvidence, DiagnosisResult } from "./types";
 
-const CDN = "https://client.apty.example";
+const CDN = "https://client.apty.ai";
 const TENANT = "0f000000-0000-7000-8000-000000000000";
 const APP = "0a000000-0000-7000-8000-000000000001";
 const ENV = "0e000000-0000-7000-8000-000000000002";
@@ -134,8 +139,13 @@ async function runCheck(): Promise<DiagnosisResult> {
     clientFiles: async () => noClient,
     detectClient: async () => "p".repeat(32),
     clientAnswers: async () => false,
-    cdn: (_tab, names, options) =>
-      createCdnResourceSource({ page, files: names, fetchImpl, ...options }),
+    cdn: (_tab, names, { storedChats }) =>
+      createCdnResourceSource({
+        page,
+        files: names,
+        storedChats,
+        replay: createReplaySource({ page, fetchImpl }),
+      }),
     widgetTurns: async () => ({ ok: false, reason: "no-widget" }),
   });
   const respond = createDiagnosisResponder({
@@ -143,6 +153,8 @@ async function runCheck(): Promise<DiagnosisResult> {
     pageUrlOf: async () => PAGE,
     daptyOf: source.chat,
     daptyFilesOf: source.files,
+    // The bundle is under test, not the intake: S-DAPTY takes one since Phase 3.
+    intakeOf: undefined,
   });
   const answer = await respond("Dapty suggested a workflow but nothing opens", {
     runContext: { tabId: 3 },
@@ -218,7 +230,8 @@ describe("the Ask Dapty evidence bundle", () => {
     expect(json).not.toMatch(/https?:\/\//);
     for (const secret of [
       "example.com",
-      "apty.example",
+      // The fixture's content host (renamed onto *.apty.ai for A1).
+      "client.apty.ai",
       EMAIL,
       USER,
       TENANT,
@@ -229,6 +242,77 @@ describe("the Ask Dapty evidence bundle", () => {
       "Export my pipeline",
     ]) {
       expect(json, secret).not.toContain(secret);
+    }
+  });
+
+  // The case's kept checklist (owner U-1) opens with "Apty 5.x, tenant <id>".
+  it("holds no ID or question from the case's kept checklist or run", async () => {
+    const result = await runCheck();
+    const context = contextRow({
+      symptoms: ["S-DAPTY"],
+      groups: [],
+      fields: [
+        { field: "version", value: "5.x", from: "page" },
+        { field: "tenantId", value: TENANT, from: "page" },
+      ],
+      missing: [],
+      openPage: false,
+      userCopyStep: false,
+      askFirst: false,
+    });
+    const question = "Dapty suggested a workflow but nothing opens";
+    const bundle = buildDaptyEvidenceBundle({
+      result: {
+        ...result,
+        checklist: keptChecklist([context], currentValuePolicy()),
+        caseRun: {
+          status: "clear",
+          headline: "No issue found in Apty's data",
+          version: "5.x",
+          symptoms: ["S-DAPTY"],
+          issues: [],
+          candidates: [],
+          notChecked: [],
+          rows: [],
+          question,
+        },
+      },
+      versions: { agent: "0.1.0", commit: "abc1234", chrome: "130.0.0.0" },
+    });
+    const json = JSON.stringify(bundle);
+
+    expect(json).not.toContain(TENANT);
+    expect(json).not.toContain(question);
+    expect(bundle.result.caseRun?.status).toBe("clear");
+  });
+
+  // Owner review of 42b4cd6c: a 4.x tenant key has no shape a rule catches.
+  it("holds none of the case's IDs by value, on 4.x", async () => {
+    const result = await runCheck();
+    rememberCaseIds("yA87eWGa", "301");
+    try {
+      const bundle = buildDaptyEvidenceBundle({
+        result: {
+          ...result,
+          caseRun: {
+            status: "clear",
+            headline: "No issue found in Apty's data",
+            version: "4.x",
+            symptoms: ["S-LIST"],
+            issues: [],
+            candidates: [],
+            notChecked: ["flow.json for yA87eWGa, application 301"],
+            rows: [],
+          },
+        },
+        versions: { agent: "0.1.0", commit: "abc1234", chrome: "130.0.0.0" },
+      });
+      const json = JSON.stringify(bundle);
+
+      expect(json).toContain("flow.json for [id], application [id]");
+      expect(json).not.toContain("yA87eWGa");
+    } finally {
+      forgetCaseIds();
     }
   });
 

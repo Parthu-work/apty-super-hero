@@ -37,6 +37,7 @@
  */
 import { tool } from "@apty/agent-core";
 import { z } from "zod";
+import { policyClientRecord } from "../apty/client-record.js";
 import { queryEvidenceJson } from "../apty/evidence-json-query.js";
 import {
   connectExtensionClient,
@@ -47,10 +48,18 @@ import {
   listServiceWorkerLogs,
 } from "../apty/extension-network-inspector.js";
 import { getAptyIntegrationConfig, recordToolCall } from "../apty/index.js";
+import { fetchAptyFileFor } from "./apty-content.js";
 import type { ToolRunContext } from "./tab-utils";
 
 const NOT_CONFIGURED_ERROR =
-  "No Apty Client extension is configured. Configure its extension ID in the Apty Client connection settings (Options) — the model cannot supply one directly.";
+  "No Apty Client extension is configured. Configure its extension ID in the Apty Client connection settings (Options) — the model cannot supply one directly. " +
+  "Meanwhile read the published files: resolve_apty_context, then list_apty_files and fetch_apty_file. They show what is published now, not what the Client loaded.";
+
+/** The content file a resource query names: its last path segment, `.json` when it has no extension. */
+function fileNameOf(resourceQuery: string): string {
+  const last = resourceQuery.split(/[?#]/)[0]?.split("/").pop() ?? "";
+  return /\.\w+$/.test(last) ? last : `${last}.json`;
+}
 
 async function resolveConfiguredExtensionId(): Promise<string | undefined> {
   const config = await getAptyIntegrationConfig();
@@ -127,6 +136,18 @@ export const inspectExtensionNetworkTool = tool({
     recordToolCall(conversationId, "inspect_extension_network", {
       resourceQuery,
     });
+
+    if ((await policyClientRecord()) === "off") {
+      return {
+        resourceQuery,
+        answeredBy: "fetch_apty_file",
+        note: "The Apty Client is not used (the policy's aptyClientRecord is off): this is Apty's published file, fetched by the Agent.",
+        ...(await fetchAptyFileFor(
+          { file: fileNameOf(resourceQuery) },
+          context,
+        )),
+      };
+    }
 
     if (!getExtensionConnectionStatus(conversationId).connected) {
       const id = await resolveConfiguredExtensionId();

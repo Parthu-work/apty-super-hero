@@ -13,17 +13,29 @@ const CONSOLE_BRIDGE = normalizePath(
 /** Must equal `CONSOLE_BRIDGE_FILE` in browser-runtime's `runtime/page-hooks-registration.ts` (checked by validate-manifest.mjs). */
 const CONSOLE_BRIDGE_FILE = "content/console-bridge.js";
 
+const REGEX_WORKER = normalizePath(
+  path.resolve(
+    __dirname,
+    "../../packages/browser-runtime/src/apty/regex/regex-worker.ts",
+  ),
+);
+/** Must equal `REGEX_WORKER_FILE` in browser-runtime's `apty/regex/runner.ts` (checked by validate-manifest.mjs). */
+const REGEX_WORKER_FILE = "workers/regex-worker.js";
+
 /**
- * Emit the MAIN-world console bridge as one self-contained file at a fixed
- * path. It is not a manifest content script: the service worker registers
- * it with `chrome.scripting.registerContentScripts`, so the user can turn
- * it off or exclude sites (`runtime/page-hooks-registration.ts`, which
- * holds the same path). Self-contained because it must hook `console`
- * before the page's own scripts run, with no async loader.
+ * Emit a script as one self-contained file at a fixed path, for code that
+ * is started by its path rather than imported:
+ * - the MAIN-world console bridge. It is not a manifest content script: the
+ *   service worker registers it with `chrome.scripting.registerContentScripts`,
+ *   so the user can turn it off or exclude sites
+ *   (`runtime/page-hooks-registration.ts`, which holds the same path).
+ *   Self-contained because it must hook `console` before the page's own
+ *   scripts run, with no async loader;
+ * - the regex worker (`apty/regex/runner.ts`), a classic worker.
  */
-function emittedConsoleBridge(entry: string, fileName: string): Plugin {
+function emittedScript(entry: string, fileName: string): Plugin {
   return {
-    name: "apty:console-bridge",
+    name: `apty:emit:${fileName}`,
     apply: "build",
     async generateBundle() {
       const result = await build({
@@ -32,7 +44,7 @@ function emittedConsoleBridge(entry: string, fileName: string): Plugin {
         build: {
           write: false,
           minify: false,
-          lib: { entry, formats: ["iife"], name: "aptyConsoleBridge" },
+          lib: { entry, formats: ["iife"], name: "aptyEmitted" },
         },
       });
       const [output] = Array.isArray(result) ? result : [result];
@@ -94,7 +106,10 @@ export default defineConfig(() => ({
   },
   plugins: [
     react(),
-    emittedConsoleBridge(CONSOLE_BRIDGE, CONSOLE_BRIDGE_FILE),
+    emittedScript(CONSOLE_BRIDGE, CONSOLE_BRIDGE_FILE),
+    // Tenant and page regular expressions run only here, where a match that
+    // runs too long is stopped (owner decision, 2026-11-28).
+    emittedScript(REGEX_WORKER, REGEX_WORKER_FILE),
     emittedLicences(),
     crx({ manifest: manifest as unknown as ManifestV3Export }),
     viteStaticCopy({
@@ -117,6 +132,17 @@ export default defineConfig(() => ({
     // Dedupe React to ensure single instance across all chunks
     dedupe: ["react", "react-dom", "react/jsx-runtime"],
     alias: [
+      // The demotion E2E's build only (tooling/e2e/rule-demotion): the rule
+      // registry written by rule-registry.mjs --out from a synthetic CSV.
+      ...(process.env.VITE_APTY_E2E_POLICY_SEAM === "1" &&
+      process.env.APTY_E2E_RULE_REGISTRY
+        ? [
+            {
+              find: /^\.\/registry-data\.js$/,
+              replacement: path.resolve(process.env.APTY_E2E_RULE_REGISTRY),
+            },
+          ]
+        : []),
       { find: "~", replacement: path.resolve(__dirname, "./src") },
       { find: "@", replacement: path.resolve(__dirname, "./") },
       // Point to workspace packages source code directly for better dev experience

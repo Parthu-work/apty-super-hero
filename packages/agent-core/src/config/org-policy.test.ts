@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  auditRetentionDays,
+  askDaptyPolicy,
+  BUILT_IN_ASK_DAPTY,
   customModelsAllowed,
   domConfigRetentionDays,
-  kbPackCheckHours,
-  kbPackManaged,
-  kbPackSources,
-  kbToMcpAllowed,
   mcpBridgeAllowed,
   orgPolicyStateOf,
   parseOrgPolicy,
@@ -15,14 +12,14 @@ import {
 } from "./org-policy.js";
 
 const FULL = {
-  kbToModel: "approved",
-  kbToMcp: true,
   allowedProviders: ["azure", "openai"],
   allowedOrigins: [
     "https://AI-Gateway.example.com:443/",
     "http://localhost:11434",
   ],
   allowedModels: ["gpt-5"],
+  aptyContentOrigins: ["https://Content.Example.com/"],
+  aptyClientRecord: "optional",
   preset: {
     aiProvider: "azure",
     aiHost: "https://tenant.openai.azure.com/openai/v1",
@@ -33,7 +30,6 @@ const FULL = {
   redactionFloor: "strict",
   allowCustomModels: false,
   allowMcpBridge: false,
-  auditRetentionDays: 90,
 };
 
 describe("parseOrgPolicy", () => {
@@ -47,13 +43,12 @@ describe("parseOrgPolicy", () => {
           "https://ai-gateway.example.com",
           "http://localhost:11434",
         ],
+        aptyContentOrigins: ["https://content.example.com"],
       },
     });
   });
 
   it.each([
-    [{ kbToModel: "on" }, /kbToModel/],
-    [{ kbToMcp: "true" }, /kbToMcp must be a boolean/],
     [{ allowedProviders: "openai" }, /string list/],
     [{ allowedProviders: ["skynet"] }, /not a provider/],
     [{ allowedOrigins: ["http://ai.example.com"] }, /not https/],
@@ -61,14 +56,24 @@ describe("parseOrgPolicy", () => {
     [{ allowedOrigins: ["https://u:p@ai.example.com"] }, /user info/],
     [{ allowedOrigins: ["not a url"] }, /not a URL/],
     [{ allowedModels: [1] }, /string list/],
+    [
+      { aptyContentOrigins: ["http://content.example.com"] },
+      /aptyContentOrigins: .*not https/,
+    ],
+    [
+      { aptyContentOrigins: ["https://content.example.com/tenant-1"] },
+      /has a path/,
+    ],
+    [
+      { aptyClientRecord: "on" },
+      /aptyClientRecord must be "off" or "optional"/,
+    ],
+    [{ aptyAskFirst: "yes" }, /aptyAskFirst must be a boolean/],
     [{ preset: [] }, /preset must be an object/],
     [{ preset: { aiColour: "red" } }, /preset.aiColour/],
     [{ preset: { aiHost: "http://ai.example.com" } }, /https/],
     [{ preset: { aiModel: 5 } }, /must be a string/],
     [{ redactionFloor: "off" }, /redactionFloor/],
-    [{ auditRetentionDays: 0 }, /1 to 365/],
-    [{ auditRetentionDays: 366 }, /1 to 365/],
-    [{ auditRetentionDays: 1.5 }, /1 to 365/],
     [{ kbtomodel: "off" }, /not a policy key/],
   ])("refuses %j", (raw, reason) => {
     const parsed = parseOrgPolicy(raw);
@@ -99,9 +104,9 @@ describe("orgPolicyStateOf", () => {
   });
 
   it("is active for a policy that parses", () => {
-    expect(orgPolicyStateOf({ kbToModel: "off" })).toEqual({
+    expect(orgPolicyStateOf({ aptyAskFirst: true })).toEqual({
       kind: "active",
-      policy: { kbToModel: "off" },
+      policy: { aptyAskFirst: true },
     });
   });
 });
@@ -112,168 +117,56 @@ describe("what a policy state means", () => {
 
   it("maps invalid to the restrictive policy", () => {
     expect(policyOf(invalid)).toBe(RESTRICTIVE_ORG_POLICY);
-    expect(kbToMcpAllowed(invalid)).toBe(false);
     expect(mcpBridgeAllowed(invalid)).toBe(false);
     expect(customModelsAllowed(invalid)).toBe(false);
-    expect(RESTRICTIVE_ORG_POLICY.kbToModel).toBe("off");
     expect(RESTRICTIVE_ORG_POLICY.redactionFloor).toBe("strict");
   });
 
-  it("restricts nothing with no policy, except KB text to MCP", () => {
+  it("restricts nothing with no policy", () => {
     expect(policyOf(none)).toBeNull();
     expect(mcpBridgeAllowed(none)).toBe(true);
     expect(customModelsAllowed(none)).toBe(true);
-    expect(kbToMcpAllowed(none)).toBe(false);
-    expect(auditRetentionDays(none)).toBe(30);
   });
 
   it("forbids custom models by default once an allow-list is set", () => {
     const active = (policy: object) => ({ kind: "active" as const, policy });
-    expect(customModelsAllowed(active({ kbToModel: "off" }))).toBe(true);
+    expect(customModelsAllowed(active({ aptyAskFirst: true }))).toBe(true);
     expect(customModelsAllowed(active({ allowedModels: ["m"] }))).toBe(false);
     expect(
       customModelsAllowed(
         active({ allowedModels: ["m"], allowCustomModels: true }),
       ),
     ).toBe(true);
-    expect(auditRetentionDays(active({ auditRetentionDays: 7 }))).toBe(7);
   });
 });
 
-describe("KB pack trust keys (KB-RAG K23 P3)", () => {
-  const key = {
-    keyId: "0123456789abcdef",
-    spki: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEHBwOeyZu0yluxkZg5U2pwvFhCdoC354HQpxyEYHwLYYrKnTlX4N1NS5x9MNEoSMTRJ26NcGyZgat2qVfPlnCfw==",
-    name: "IT KB owner",
-  };
-
-  it("parses the four keys", () => {
-    expect(
-      parseOrgPolicy({
-        trustedPackKeys: [key],
-        revokedPackKeyIds: ["8db33081c3ea74eb"],
-        allowUnsignedPacks: false,
-        maxPackAgeDays: 90,
-      }),
-    ).toEqual({
-      ok: true,
-      policy: {
-        trustedPackKeys: [key],
-        revokedPackKeyIds: ["8db33081c3ea74eb"],
-        allowUnsignedPacks: false,
-        maxPackAgeDays: 90,
-      },
+describe("the local KB pack keys, removed (owner U-3)", () => {
+  it.each([
+    ["trustedPackKeys", []],
+    ["revokedPackKeyIds", []],
+    ["allowUnsignedPacks", false],
+    ["maxPackAgeDays", 90],
+    ["kbPackSources", {}],
+    ["kbPackCheckHours", 6],
+    ["allowManualPackImport", false],
+    ["kbToMcp", false],
+    ["auditRetentionDays", 30],
+  ])("makes a policy that still sets %s invalid, naming the removal", (key, value) => {
+    expect(orgPolicyStateOf({ [key]: value })).toEqual({
+      kind: "invalid",
+      reason: `"${key}" was removed with the local KB packs: Ask Dapty is the only KB`,
     });
   });
 
   it.each([
-    [{ trustedPackKeys: key }, /must be a list/],
-    [{ trustedPackKeys: [{ ...key, keyId: "XYZ" }] }, /16 hex/],
-    [
-      { trustedPackKeys: [{ ...key, spki: "not base64!" }] },
-      /base64 public key/,
-    ],
-    [{ trustedPackKeys: [{ ...key, name: "" }] }, /1 to 100/],
-    [{ trustedPackKeys: [{ ...key, extra: 1 }] }, /"extra" is not a key field/],
-    [{ revokedPackKeyIds: ["short"] }, /16-hex/],
-    [{ allowUnsignedPacks: "yes" }, /must be a boolean/],
-    [{ maxPackAgeDays: 0 }, /1 to 365/],
-    [{ maxPackAgeDays: 366 }, /1 to 365/],
-    [{ maxPackAgeDays: 1.5 }, /1 to 365/],
-  ])("refuses %j", (raw, reason) => {
-    const parsed = parseOrgPolicy(raw);
-    expect(parsed.ok).toBe(false);
-    if (!parsed.ok) expect(parsed.reason).toMatch(reason);
-  });
-});
-
-describe("KB pack delivery keys (KB-RAG K26 D1)", () => {
-  const sources = {
-    "4.x": "https://packs.example.com/apty-kb-4.x.kbpack.json",
-    "5.x": "https://packs.example.com/kb/5x.json?v=1",
-    common: "https://packs.example.com/common.json",
-  };
-
-  it("parses the three keys", () => {
-    expect(
-      parseOrgPolicy({
-        kbPackSources: sources,
-        kbPackCheckHours: 24,
-        allowManualPackImport: true,
-      }),
-    ).toEqual({
-      ok: true,
-      policy: {
-        kbPackSources: sources,
-        kbPackCheckHours: 24,
-        allowManualPackImport: true,
-      },
+    "off",
+    "approved",
+    "on",
+  ])("makes a policy that still sets kbToModel (%s) invalid, naming the removal (owner C11-1)", (value) => {
+    expect(orgPolicyStateOf({ kbToModel: value })).toEqual({
+      kind: "invalid",
+      reason: `"kbToModel" was removed: Ask Dapty's text is never sent to a model`,
     });
-  });
-
-  it.each([
-    [{ kbPackSources: ["https://a.example.com/p.json"] }, /must be an object/],
-    [
-      { kbPackSources: { "6.x": "https://a.example.com/p.json" } },
-      /"6.x" is not/,
-    ],
-    [{ kbPackSources: { "5.x": "http://a.example.com/p.json" } }, /not https/],
-    [
-      { kbPackSources: { "5.x": "https://user:pass@a.example.com/p.json" } },
-      /user info/,
-    ],
-    [
-      { kbPackSources: { "5.x": "https://a.example.com/p.json#x" } },
-      /fragment/,
-    ],
-    [{ kbPackSources: { "5.x": "https://a.example.com/p.json#" } }, /fragment/],
-    [
-      { kbPackSources: { "5.x": `https://a.example.com/${"p".repeat(2048)}` } },
-      /2,048/,
-    ],
-    [{ kbPackSources: { "5.x": 42 } }, /must be a string/],
-    [{ kbPackSources: { "5.x": "not a url" } }, /not a URL/],
-    [{ kbPackSources: { "5.x": "ftp://a.example.com/p.json" } }, /not https/],
-    [{ kbPackCheckHours: 0 }, /1 to 168/],
-    [{ kbPackCheckHours: 169 }, /1 to 168/],
-    [{ kbPackCheckHours: 2.5 }, /1 to 168/],
-    [{ allowManualPackImport: "yes" }, /must be a boolean/],
-  ])("refuses %j", (raw, reason) => {
-    const parsed = parseOrgPolicy(raw);
-    expect(parsed.ok).toBe(false);
-    if (!parsed.ok) expect(parsed.reason).toMatch(reason);
-  });
-
-  it("accepts http://127.0.0.1 only with the E2E seam's option", () => {
-    const raw = { kbPackSources: { "5.x": "http://127.0.0.1:8787/p.json" } };
-    expect(parseOrgPolicy(raw).ok).toBe(false);
-    expect(
-      parseOrgPolicy(
-        { kbPackSources: { "5.x": "http://localhost:8787/p" } },
-        {
-          allowLoopbackPackSources: true,
-        },
-      ).ok,
-    ).toBe(false);
-    expect(orgPolicyStateOf(raw, { allowLoopbackPackSources: true }).kind).toBe(
-      "active",
-    );
-  });
-
-  it("defaults: no sources, 6 hours, manual import off for a sourced version", () => {
-    expect(kbPackSources({ kind: "none" })).toEqual({});
-    expect(kbPackCheckHours({ kind: "none" })).toBe(6);
-    expect(kbPackSources({ kind: "invalid", reason: "bad" })).toEqual({});
-    const state = orgPolicyStateOf({
-      kbPackSources: { "5.x": sources["5.x"] },
-    });
-    expect(kbPackManaged(state, "5.x")).toBe(true);
-    expect(kbPackManaged(state, "4.x")).toBe(false);
-    const allowed = orgPolicyStateOf({
-      kbPackSources: { "5.x": sources["5.x"] },
-      allowManualPackImport: true,
-    });
-    expect(kbPackManaged(allowed, "5.x")).toBe(false);
   });
 });
 
@@ -285,5 +178,100 @@ describe("domConfigRetentionDays (KB-RAG K26 D-DOM1)", () => {
     for (const bad of [0, 366, 2.5, "7"]) {
       expect(parseOrgPolicy({ domConfigRetentionDays: bad }).ok).toBe(false);
     }
+  });
+});
+
+describe("Ask Dapty: the built-in KB only (owner U-2)", () => {
+  it("asks the built-in KB with no policy or any valid policy; an invalid policy calls nothing", () => {
+    for (const state of [
+      { kind: "none" } as const,
+      orgPolicyStateOf({ aptyClientRecord: "optional" }),
+    ]) {
+      expect(askDaptyPolicy(state)).toEqual({
+        aiBackendURL: "https://api.app.apty.ai",
+        kbTenantId: "019d6cf3-17f2-7455-826e-2d7eec6dbec7",
+        kbApplicationIds: {
+          "4.x": "019d6cf4-ad14-74b9-987d-8516bbe8b5e9",
+          "5.x": "019d6cf4-ad14-74b9-987d-8516bbe8b5e9",
+        },
+        envId: "019d6cf4-ad1a-757d-8079-b84b8921662b",
+        applicationType: "GENERIC",
+      });
+    }
+    expect(askDaptyPolicy({ kind: "invalid", reason: "x" })).toBeNull();
+  });
+
+  it.each([
+    ["askDapty", { aiBackendURL: "https://ai.example.com" }],
+    ["askDapty", { enabled: false }],
+    ["askDaptyWhen", "nothing-found"],
+  ])("refuses a policy that still sets %s, saying it was removed", (key, value) => {
+    const parsed = parseOrgPolicy({ [key]: value });
+    expect(parsed.ok).toBe(false);
+    expect(!parsed.ok && parsed.reason).toBe(
+      `"${key}" was removed: Ask Dapty always asks Apty's built-in KB`,
+    );
+  });
+
+  it("is frozen, so nothing can change it at run time", () => {
+    expect(Object.isFrozen(BUILT_IN_ASK_DAPTY)).toBe(true);
+    expect(Object.isFrozen(BUILT_IN_ASK_DAPTY.kbApplicationIds)).toBe(true);
+  });
+});
+
+describe("modelA (SE flow WP12)", () => {
+  it("parses an OpenAI model with the default name, and an Azure one with its origin", () => {
+    expect(
+      parseOrgPolicy({ modelA: { provider: "openai", token: "sk-x" } }),
+    ).toEqual({
+      ok: true,
+      policy: {
+        modelA: { provider: "openai", model: "gpt-6-luna", token: "sk-x" },
+      },
+    });
+    expect(
+      parseOrgPolicy({
+        modelA: {
+          provider: "azure",
+          host: "https://acme.openai.azure.com/",
+          model: "gpt-6-luna",
+          token: "t",
+        },
+      }),
+    ).toEqual({
+      ok: true,
+      policy: {
+        modelA: {
+          provider: "azure",
+          host: "https://acme.openai.azure.com",
+          model: "gpt-6-luna",
+          token: "t",
+        },
+      },
+    });
+  });
+
+  it.each([
+    [
+      { provider: "anthropic", token: "t" },
+      /provider must be "openai" or "azure"/,
+    ],
+    [{ provider: "azure", token: "t" }, /host is required for Azure/],
+    [
+      { provider: "openai", host: "http://evil.example.com", token: "t" },
+      /not https/,
+    ],
+    [{ provider: "openai", token: "" }, /token must be a non-empty string/],
+    [
+      { provider: "openai", token: "t", model: "a b" },
+      /model must be a model name/,
+    ],
+    [
+      { provider: "openai", token: "t", extra: 1 },
+      /modelA.extra is not a known key/,
+    ],
+  ])("refuses %o", (modelA, error) => {
+    const parsed = parseOrgPolicy({ modelA });
+    expect(parsed.ok ? "" : parsed.reason).toMatch(error);
   });
 });

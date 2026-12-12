@@ -14,16 +14,13 @@ import {
   withSettingsDefaults,
 } from "@apty/agent-core";
 import {
-  Activity,
   Bot,
-  CheckCircle,
   Download,
   ExternalLink,
   Eye,
   EyeOff,
   Globe,
   Info,
-  Mic,
   Package,
   Palette,
   Plug,
@@ -36,6 +33,7 @@ import {
 } from "lucide-react";
 import type { ChangeEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LANGUAGES, languageName } from "../../i18n";
 import { useTranslation } from "../../i18n/context";
 import type { I18nContextValue, TranslationKey } from "../../i18n/types";
 import { downloadText, timestampedFilename } from "../../lib/download";
@@ -43,6 +41,7 @@ import { cn } from "../../lib/utils";
 import { useTheme } from "../../theme/context";
 import { DEFAULT_MODELS } from "../chatbot/constants";
 import { Alert, AlertDescription } from "../ui/alert";
+import { AptyMark } from "../ui/apty-mark";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
@@ -65,9 +64,9 @@ import {
 import { SettingRow } from "../ui/setting-row";
 import { Switch } from "../ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
+import { AptyAskFirstCard } from "./apty-ask-first-card";
 import { AptyCdnCard } from "./apty-cdn-card";
 import { DataHandlingCard } from "./data-handling-card";
-import { KnowledgeBaseCard } from "./knowledge-base-card";
 import {
   aiFieldsLocked,
   LockedAiCard,
@@ -372,20 +371,14 @@ export function SettingsPage({
   skillsContent,
   connectionContent,
   permissionsContent,
-  sttConfig,
   initialTab,
   activeTab: controlledTab,
   onTabChange,
-  initialSkill: _initialSkill,
   redactionPreview,
   recentRequests,
-  knowledgeBase,
   orgPolicy,
-  kbEgressLog,
-  knowledgeBaseExtras,
+  casesContent,
 }: SettingsPageProps) {
-  // initialSkill is reserved for future use (pre-select a skill when initialTab="skills")
-  void _initialSkill;
   const { t, language, changeLanguage } = useTranslation();
   const { theme, changeTheme, effectiveTheme } = useTheme();
 
@@ -429,12 +422,6 @@ export function SettingsPage({
   const [includeKeysOnExport, setIncludeKeysOnExport] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const importFileInputRef = useRef<HTMLInputElement>(null);
-
-  // ElevenLabs STT state (independent of main settings blob)
-  const [sttApiKey, setSttApiKey] = useState("");
-  const [sttModelId, setSttModelId] = useState("");
-  const [showSttKey, setShowSttKey] = useState(false);
-  const [isSavingStt, setIsSavingStt] = useState(false);
 
   useEffect(() => {
     const loadSettings = async () => {
@@ -499,15 +486,6 @@ export function SettingsPage({
 
     loadSettings();
   }, [storageAdapter, storageKey]);
-
-  // Load ElevenLabs STT config when adapter is provided
-  useEffect(() => {
-    if (!sttConfig) return;
-    sttConfig.load().then(({ apiKey, modelId }) => {
-      setSttApiKey(apiKey);
-      setSttModelId(modelId);
-    });
-  }, [sttConfig]);
 
   const updateSettingsFromModel = useCallback((model: CustomModelConfig) => {
     const providerKey = resolveProviderKey(model);
@@ -943,21 +921,6 @@ export function SettingsPage({
     }
   }, [t]);
 
-  const handleSaveStt = useCallback(async () => {
-    if (!sttConfig) return;
-    setIsSavingStt(true);
-    try {
-      await sttConfig.save({ apiKey: sttApiKey, modelId: sttModelId });
-      setSaveStatus({ type: "success", message: t("settings.saveSuccess") });
-      setTimeout(() => setSaveStatus({ type: "", message: "" }), 3000);
-    } catch (error) {
-      console.error("Error saving STT settings:", error);
-      setSaveStatus({ type: "error", message: t("settings.saveError") });
-    } finally {
-      setIsSavingStt(false);
-    }
-  }, [sttConfig, sttApiKey, sttModelId, t]);
-
   const filteredModels = useMemo(() => {
     const term = searchTerm.toLowerCase();
     if (!term) return customModels;
@@ -1014,12 +977,7 @@ export function SettingsPage({
     <div className={cn("min-h-screen bg-background", className)}>
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-180 items-center gap-2 px-4 pt-4 sm:px-6">
-          <span
-            aria-hidden="true"
-            className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-card text-foreground"
-          >
-            <Activity className="size-4" />
-          </span>
+          <AptyMark className="size-8" />
           <span className="text-sm font-medium text-muted-foreground">
             {t("shell.appName")}
           </span>
@@ -1104,37 +1062,34 @@ export function SettingsPage({
           {/* General Tab */}
           <TabsContent value="general" className="mt-0 space-y-4">
             <div className="grid gap-4">
-              {/* Language Selection */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Globe className="h-5 w-5" />
-                    {t("settings.language")}
-                  </CardTitle>
-                  <CardDescription>
-                    {t("settings.languageHint")}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-2 gap-3">
-                    {(["en", "zh"] as const).map((lang) => (
-                      <Button
-                        key={lang}
-                        variant={language === lang ? "default" : "outline"}
-                        onClick={() => changeLanguage(lang)}
-                        className="h-auto p-4 flex flex-col items-center gap-2"
-                      >
-                        <span className="text-title">
-                          {lang === "en" ? "🇺🇸" : "🇨🇳"}
-                        </span>
-                        <span className="font-medium">
-                          {t(`language.${lang}`)}
-                        </span>
-                      </Button>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
+              {LANGUAGES.length > 1 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Globe className="h-5 w-5" />
+                      {t("settings.language")}
+                    </CardTitle>
+                    <CardDescription>
+                      {t("settings.languageHint")}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-2 gap-3">
+                      {LANGUAGES.map((lang) => (
+                        <Button
+                          key={lang}
+                          variant={language === lang ? "default" : "outline"}
+                          onClick={() => changeLanguage(lang)}
+                          lang={lang}
+                          className="h-auto p-4 font-medium"
+                        >
+                          {languageName(lang)}
+                        </Button>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
 
               {/* Theme Selection */}
               <Card>
@@ -1194,22 +1149,18 @@ export function SettingsPage({
 
             <DataHandlingCard
               settings={settings}
-              language={language}
               onChange={saveGeneralSetting}
               redactionPreview={redactionPreview}
               recentRequests={recentRequests}
               redactionFloor={orgPolicy?.redactionFloor}
-              kbEgressLog={kbEgressLog}
             />
 
             <TroubleshootingCard
               settings={settings}
-              language={language}
               onChange={saveGeneralSetting}
             />
 
-            {knowledgeBase && <KnowledgeBaseCard adapter={knowledgeBase} />}
-            {knowledgeBaseExtras}
+            {casesContent}
 
             {/* Skill execution toggle — off by default. Running a skill
                 script executes untrusted, author-supplied code in a QuickJS
@@ -1245,130 +1196,6 @@ export function SettingsPage({
             </Card>
 
             {permissionsContent}
-
-            {/* ElevenLabs STT Configuration (shown when adapter provided) */}
-            {sttConfig && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Mic className="h-5 w-5" />
-                    {t("settings.sttTitle")}
-                  </CardTitle>
-                  <CardDescription>
-                    {t("settings.sttDescription")}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="sttApiKey">
-                      {t("settings.sttApiKey")}
-                      <span className="text-destructive ml-1">*</span>
-                    </Label>
-                    <div className="relative">
-                      <Input
-                        id="sttApiKey"
-                        type={showSttKey ? "text" : "password"}
-                        value={sttApiKey}
-                        onChange={(e) => setSttApiKey(e.target.value)}
-                        placeholder="xi-..."
-                        className="font-mono pr-10"
-                      />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setShowSttKey(!showSttKey)}
-                        aria-label={t(
-                          showSttKey
-                            ? "settings.hideApiKey"
-                            : "settings.showApiKey",
-                        )}
-                        aria-pressed={showSttKey}
-                        className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
-                      >
-                        {showSttKey ? (
-                          <EyeOff className="h-4 w-4" />
-                        ) : (
-                          <Eye className="h-4 w-4" />
-                        )}
-                      </Button>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {t("settings.sttGetKey")}{" "}
-                      <a
-                        href="https://elevenlabs.io/app/developers/api-keys"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary hover:underline inline-flex items-center gap-1"
-                      >
-                        elevenlabs.io
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </p>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="sttModelId">
-                      {t("settings.sttModelId")}
-                    </Label>
-                    <Input
-                      id="sttModelId"
-                      className="font-mono"
-                      type="text"
-                      value={sttModelId}
-                      onChange={(e) => setSttModelId(e.target.value)}
-                      placeholder={t("settings.sttModelPlaceholder")}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {t("settings.sttModelHint")}
-                    </p>
-                  </div>
-
-                  <div className="flex gap-2">
-                    <Button
-                      onClick={handleSaveStt}
-                      disabled={isSavingStt}
-                      size="sm"
-                    >
-                      {isSavingStt ? (
-                        <>
-                          <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2" />
-                          {t("common.saving")}
-                        </>
-                      ) : (
-                        t("settings.saveConfiguration")
-                      )}
-                    </Button>
-                    {sttApiKey && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setSttApiKey("");
-                          setSaveStatus({
-                            type: "info",
-                            message: t("settings.cleared"),
-                          });
-                        }}
-                      >
-                        {t("settings.clear")}
-                      </Button>
-                    )}
-                  </div>
-
-                  {sttApiKey && (
-                    <Alert>
-                      <AlertDescription className="flex items-center gap-2">
-                        <CheckCircle className="h-4 w-4 text-success" />
-                        <span className="text-sm">
-                          {t("settings.sttKeyConfigured")}
-                        </span>
-                      </AlertDescription>
-                    </Alert>
-                  )}
-                </CardContent>
-              </Card>
-            )}
           </TabsContent>
 
           {/* AI Configuration Tab — this product is BYOK-only (there is no
@@ -1986,6 +1813,11 @@ export function SettingsPage({
             <TabsContent value="connection" className="mt-0 space-y-4">
               {connectionContent}
               <AptyCdnCard settings={settings} onChange={saveGeneralSetting} />
+              <AptyAskFirstCard
+                settings={settings}
+                onChange={saveGeneralSetting}
+                locked={orgPolicy?.locked.has("askFirst") ?? false}
+              />
             </TabsContent>
           )}
         </div>
@@ -1995,10 +1827,6 @@ export function SettingsPage({
 }
 
 export type {
-  KbDeliveryView,
-  KbEgressLogAdapter,
-  KnowledgeBaseAdapter,
   OrgPolicyView,
   SettingsPageProps,
-  STTConfigAdapter,
 } from "./types";

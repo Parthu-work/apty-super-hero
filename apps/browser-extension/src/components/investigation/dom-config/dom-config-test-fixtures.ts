@@ -27,7 +27,7 @@ export function profile(attributes: DomProfileV2["attributes"]): DomProfileV2 {
   };
 }
 
-export function runOf(
+function runOf(
   label: "initial" | "after-reload",
   load: number,
 ): DomConfigApplicationCapture["pages"][number]["runs"][number] {

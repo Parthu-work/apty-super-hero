@@ -20,52 +20,31 @@ and passes the same steps, in this order, before it leaves the browser:
    `applyResultPrivacy` before it is kept in the session, and a failed call's
    error text is redacted where it is read (`quotedErrorText`). Nothing is
    sent for the answer itself; it goes with the next model request.
-3. **KB card text** (KB-RAG) is withheld from the model by default (KB-RAG
-   K22, D-SEC1). It can only ever be in a request as a `search_kb` result
-   (`packages/browser-runtime/src/tools/kb.ts`) or as the KB matches answer
-   the responder keeps in the session (step 2), at most 4,000 characters of
-   the imported pack's text per result. Each such result carries the KB
-   source tag (`source: "kb"` and its card ids and layers,
-   `packages/agent-core/src/kb/egress.ts`), set where it is made
-   (`kbToolResult`). The first outbound filter (step 5.1) replaces every
-   tagged result's text with "KB card text withheld by organization policy.
-   Cards shown to the user: <ids>." unless `kbEgressAllowed` allows it: only
-   when every pack in use is a verified demo pack (signed with the demo key,
-   its site ends in `.invalid`, D-SEC10), or
-   an organization policy sets `kbToModel: "approved"` and the request's
-   destination is on its allow-lists ([ORG_POLICY.md](ORG_POLICY.md)). When
-   KB text may not go, `search_kb` is not offered at all, and its prompt
-   section is left out. The pack comes from IndexedDB (`apty-kb-db`, one
-   pack per Apty version); nothing is fetched. Only packs in use count: a
-   pack is used when a trusted key signed it and it is within its dates
-   (KB-RAG K23, D-SEC8, D-SEC11), checked at import and at every read, so an
-   unsigned, untrusted, revoked or expired pack answers nothing and adds no
-   text to any request. When card text is allowed,
-   `applyResultPrivacy` keeps a whole `kb://<digits>#L<1-4>` citation as it
-   is and masks the rest as usual; a hit names its card's Confluence site and
-   space rather than a URL, so the URL policy does not take it for a visited
-   page.
+3. **Ask Dapty's answer** is the only KB text the Agent holds: the local KB
+   packs were removed (owner U-3, 2026-12-05). It is masked with
+   `applyResultPrivacy` and shown in the panel as guidance, for the SE
+   only: it never enters the chat model's transcript
+   (`packages/browser-runtime/src/apty/diagnosis/responder.ts`), and Ask
+   AI anyway (`packages/browser-runtime/src/answer/ask-ai.ts`) never adds
+   it: its prompt carries the case's checks only. No policy changes this:
+   `kbToModel` was removed (decision C11-1, [ORG_POLICY.md](ORG_POLICY.md)).
+   No Ask Dapty or KB text reaches a model. A check rule
+   names its KB card by id and links to its Confluence page; no card text
+   is in any request.
 4. **Attached contexts** (page, tab, HAR or DOM Health chips) are worded under
    the URL and title policy (`formatContextsPrivately`,
    `apps/browser-extension/src/hooks/outbound-filters.ts`).
 5. **The outbound filters** (`createOutboundFilters`, same file) run on the
    whole request on every model call:
-   1. `createKbEgressFilter` (`packages/browser-runtime/src/runtime/kb-egress.ts`):
-      withholds tagged KB text as in step 3, failing closed when the check
-      cannot run. A request that leaves with KB text is recorded first
-      (`apps/browser-extension/src/services/kb-egress-log.ts`: time,
-      provider, origin, model, card ids and layers, pack versions and
-      sha256 values, chat or summary; never text); if the record cannot be
-      written, the KB text does not go.
-   2. `createOutboundSanitizer`: tool results redacted in the effective
+   1. `createOutboundSanitizer`: tool results redacted in the effective
       mode, user messages' structural secrets masked in Strict and Standard.
-      The effective mode is never weaker than Standard while a non-demo KB
-      pack is loaded, nor than an organization policy's `redactionFloor`
-      (D-SEC3; `effectiveSettings`, `packages/agent-core/src/config/effective-settings.ts`).
-   3. `createRequestBudgetFilter`: a result over 2,000 tokens is cut, and
+      The effective mode is never weaker than an organization policy's
+      `redactionFloor` (D-SEC3; `effectiveSettings`,
+      `packages/agent-core/src/config/effective-settings.ts`).
+   2. `createRequestBudgetFilter`: a result over 2,000 tokens is cut, and
       results older than the newest 4 become stubs.
-   4. `createContextBudgetFilter`: the request budget from Settings, if set.
-   5. `createRequestReportFilter`: counts only, kept in
+   3. `createContextBudgetFilter`: the request budget from Settings, if set.
+   4. `createRequestReportFilter`: counts only, kept in
       `chrome.storage.session` for the Data handling card.
 6. **The provider wrapper** (`apps/browser-extension/src/services/ai-provider.ts`)
    refuses a destination an organization policy does not allow, before any
@@ -77,10 +56,7 @@ and passes the same steps, in this order, before it leaves the browser:
 
 The summary request of **Summarize earlier turns** (off by default) runs the
 same outbound filters inside `ConversationCompressor`
-(`packages/agent-core/src/conversation/compressor.ts`); the KB filter also
-runs over the earlier turns before they become the summary request's text,
-so a KB matches answer in them is withheld the same way, judged for the
-summary model. It carries the
+(`packages/agent-core/src/conversation/compressor.ts`). It carries the
 earlier user and assistant messages and the results of checks answered
 without the model, never other tool results. It goes to the same provider with the
 same key; only its model id can differ (`summaryModel`, by default
@@ -93,12 +69,10 @@ default); a denied screenshot sends no image.
 
 The local bridge (`apps/mcp-bridge`) receives tool results after the same
 masking, in the same redaction mode, as PRIVACY.md states. It never
-receives chat messages. A tool result with the KB source tag reaches it as
-"KB result withheld by policy. Cards: <ids>." unless an organization policy
-sets `kbToMcp: true` (D-SEC5; `resultForMcp` in
-`packages/browser-runtime/src/ws-bridge/ws-mcp-server.ts`); `search_kb` is
-not among the tools the bridge publishes. With `allowMcpBridge: false` the
-extension opens no connection to the bridge.
+receives chat messages (`resultForMcp` in
+`packages/browser-runtime/src/ws-bridge/ws-mcp-server.ts`). With
+`allowMcpBridge: false` the extension opens no connection to the bridge
+(D-SEC5).
 
 ## To the Apty Client and Studio
 
@@ -122,6 +96,35 @@ record. **Settings → Apty Integration → Apty Client: content CDN** turns it
 off: then the page is not probed for the Client's config and no CDN request
 is made.
 
+One exception stays on the device: a picked element's `screenToken` and
+the application's `screenTokenFunction`, which the secret pass blanks in
+every mode, are read from the body before redaction and kept beside the
+redacted JSON (`LoadedFile.localOnly`, agent-core `apty/local-only.ts`),
+in memory for the open case. Only the screen checks (ST5-08, SEL-14)
+compare them; rows say only whether a token exists or matches. The JSON
+every other reader gets, the card, the case record, Copy for support, Ask
+Dapty, Ask AI anyway and the model's `fetch_apty_file` among them, stays
+redacted (owner decision Q2, 2026-12-04;
+`diagnosis/screen-token-local.test.ts`).
+
+The same holds for one 4.x flag, `widgetSessionTracker`, a top-level key
+of `feature-flag.json` that the redaction masks by its name: it is kept
+whole beside the redacted JSON, and only D-41 reads it, to say whether it
+was published without a status. Rows name the flag, never its value
+(owner decision A3, 2026-12-05; `diagnosis/session-tracker-local.test.ts`).
+
+From the 5.x Client's `player-config.json` the probe also keeps the origins
+(never a path or query) of `storageURL` and `aiBackendURL`, so a case can
+say when the Client's background needs CORS to reach them (C-7). Those
+hosts are never contacted, and the card names the host only.
+
+For a 4.x page the isolated-world reader also keeps the injected snippet's
+`data-self-hosted`, `data-reg-exp-url` and `data-client-version`
+attributes (64 characters at most), the `validTill` time stamp of
+`localStorage.apty_config` (the cached flags and paths in it are parsed
+in the page and never returned), and whether the browser is Firefox
+(D-18, D-23 to D-25). None of it leaves the case.
+
 ## Never sent
 
 - A HAR file picked on **Check a HAR file**: read in the panel, kept in
@@ -140,14 +143,8 @@ is made.
   like any HAR, through the same deny list and redaction, and never stored.
   The tab's page is used for it only after the user ticks "Use the page
   open in this tab", and only matched locally.
-- A KB pack: read from the file you pick in Options and kept in IndexedDB,
-  one per Apty version (4.x, 5.x, common).
-  Its text goes to the model only as step 3 allows; the verdict card's
-  "From the KB card" excerpt never enters the session, and the KB matches
-  card says whether its text goes and where.
-- The record of KB text sent (`apty-kb-egress-db`): ids, never text; saved
-  only when you click Export. The pack builder (`tooling/scripts/kb/build-kb-pack.mjs`) is the
-  only code that talks to Confluence, run by the KB owner, not the extension.
+- Ask Dapty's answer (step 3). The extension holds no KB card text: at start-up it deletes the IndexedDB
+  databases the removed KB packs used (`apty-kb-db`, `apty-kb-egress-db`).
 
 ## Kept on the device
 
@@ -164,26 +161,29 @@ way out, every time.
 - `tooling/e2e/llm-outbound.e2e.test.mjs`: secrets in tool results and typed
   messages, typed values, screenshots and the request reports.
 - `tooling/e2e/request-limits.e2e.test.mjs`: the summary request is masked.
-- `tooling/e2e/kb-answer.e2e.test.mjs`: a `search_kb` result reaches the model
-  with its citation from a demo pack, and is withheld (and `search_kb` not
-  offered) once a non-demo pack is loaded; `kb-matches.e2e.test.mjs`: the KB
-  matches card makes no model request, and a non-demo pack's excerpt goes
-  as card ids only.
 - `tooling/e2e/org-policy.e2e.test.mjs` (the E2E-only policy build): locked
-  fields, a refused AI host gets no request, the MCP bridge kept off, and
-  KB text to an approved destination with its send record.
+  fields, a refused AI host gets no request, and the MCP bridge kept off.
 
 ## Cases, support bundles and feedback (KB-RAG K25)
 
-The decision record of each turn (route, version, packs, KB outcome: ids,
-numbers and codes) is a `turn_decision` event the side panel keeps with the
+The decision record of each turn (route, version, outcome: ids, numbers
+and codes) is a `turn_decision` event the side panel keeps with the
 turn; it is not a session item, so no model request carries it. Cases and
 feedback are written to IndexedDB `apty-cases-db` (stores `cases` and
-`feedback`) by the side panel only. A support bundle, the tracking-sheet CSV
-and the `kb:eval` questions file are built from those stores on the device,
+`feedback`) by the side panel only. A support bundle and the tracking-sheet CSV
+are built from those stores on the device,
 pass Strict redaction and the content deny list, and are shown in the review
 dialog; only Copy or Download moves them, and the extension makes no network
 request for any of them (tested in `support-bundle.e2e.test.mjs` and
 `feedback.e2e.test.mjs`). Tool schemas sent to Anthropic and Groq are
 rewritten to what those providers accept (`provider-schema.ts`); the tools
 still validate their input with their own schemas.
+
+SE flow WP13 adds two things to the case record: the SE's "Was this
+right?" mark on an issue, kept as `{ruleId, seMark}` only, and each
+check's symptom IDs. Options → Feedback builds two more CSVs from them on
+the device: rule precision (`rule,marks,correct,precision`) and symptom
+resolution (`symptom,cases,resolved`). Both hold IDs and numbers only and
+go through the same review dialog. Nothing is sent. The owner runs
+`tooling/scripts/rule-registry.mjs` on the exported precision CSVs to
+demote rules.

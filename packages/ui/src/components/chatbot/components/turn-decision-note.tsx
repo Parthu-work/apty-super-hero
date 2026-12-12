@@ -2,27 +2,7 @@ import type { TurnDecision } from "@apty/agent-core";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "../../../i18n/context";
 import { copyText } from "../../../lib/clipboard";
-import { decisionDetails, kbOutcomeLine } from "../../../lib/turn-decision";
-
-/**
- * Above the model's reply, one quiet line when the KB did not answer and
- * why (KB-RAG K25, A2); under it, the turn's decision record behind "Why
- * this answer", collapsed. Ids, numbers and codes only.
- */
-export function TurnDecisionLine({ decision }: { decision: TurnDecision }) {
-  const { t } = useTranslation();
-  const line =
-    decision.route === "model" ? kbOutcomeLine(decision.kb, t) : undefined;
-  if (!line) return null;
-  return (
-    <p
-      className="text-small text-muted-foreground"
-      data-testid="kb-decision-line"
-    >
-      {`${line} ${t("turnDecision.askedModel")}`}
-    </p>
-  );
-}
+import { decisionDetails } from "../../../lib/turn-decision";
 
 /** The record's lines as one text, for copying and exports (K27, F10): ids, numbers and codes only. */
 export function decisionText(
@@ -67,8 +47,8 @@ export function TurnDecisionDetails({ decision }: { decision: TurnDecision }) {
 }
 
 /**
- * "Why this answer" as a small panel (K29, D2), opened from a KB answer's
- * or a verdict's ⋯ menu: the record's lines, with its own Copy and Close.
+ * "Why this answer" as a small panel (K29, D2), opened from a verdict's ⋯
+ * menu: the record's lines, with its own Copy and Close.
  */
 export function WhyThisAnswerPanel({
   decision,
@@ -129,39 +109,17 @@ export function WhyThisAnswerPanel({
   );
 }
 
-const DAY_MS = 86_400_000;
-
-/** How long the turn's soonest-expiring pack has left (K29, D2: in the KB source line's (i)). */
-export function packExpiryText(
-  decision: TurnDecision,
-  t: ReturnType<typeof useTranslation>["t"],
-  now = Date.now(),
-): string | undefined {
-  const expiries = decision.packs
-    .map((pack) => (pack.expiresAt ? Date.parse(pack.expiresAt) : Number.NaN))
-    .filter((at) => Number.isFinite(at));
-  if (expiries.length === 0) return undefined;
-  const days = Math.ceil((Math.min(...expiries) - now) / DAY_MS);
-  return days > 1
-    ? t("turnDecision.chip.packExpiresIn", { count: days })
-    : days === 1
-      ? t("turnDecision.chip.packExpiresInOne", { count: days })
-      : t("turnDecision.chip.packExpired");
-}
-
 /**
- * Where a reply came from, on top of it (KB-RAG K27, E1): Check, KB card or
- * Model, and the Apty version and how it was decided. The pack's expiry is
- * in the header (K29, L1, D2). Ids, numbers and codes only.
+ * Where a reply came from, on top of it (KB-RAG K27, E1): Check, Apty Client
+ * file or Model, and the Apty version and how it was decided. Ids, numbers
+ * and codes only.
  */
 export function TurnSourceChips({
   decision,
-  kbCardsReturned,
   explains = false,
 }: {
   decision: TurnDecision;
-  kbCardsReturned: boolean;
-  /** The model explained the checks and cards earlier in the chat (K27, E6). */
+  /** The model explained the checks earlier in the chat (K27, E6). */
   explains?: boolean;
 }) {
   const { t } = useTranslation();
@@ -169,9 +127,7 @@ export function TurnSourceChips({
     decision.route === "model"
       ? explains
         ? t("turnDecision.chip.modelExplains")
-        : kbCardsReturned
-          ? t("turnDecision.chip.modelWithCards")
-          : t("turnDecision.chip.model")
+        : t("turnDecision.chip.model")
       : t(`turnDecision.chip.${decision.route}`);
   const version =
     decision.version === "unknown"

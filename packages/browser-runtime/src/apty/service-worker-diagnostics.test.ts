@@ -1,8 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setOrgPolicySource } from "../runtime/org-policy";
 import {
   ConfiguredServiceWorkerDiagnosticsProvider,
   NotConfiguredServiceWorkerDiagnosticsProvider,
 } from "./service-worker-diagnostics";
+
+// These tests cover the Apty Client's record, which the policy must allow (SE flow WP3).
+setOrgPolicySource({
+  read: async () => ({ aptyClientRecord: "optional" }),
+  watch: () => () => {},
+});
 
 const mockSendMessage = vi.fn();
 
@@ -543,5 +550,60 @@ describe("readWidgetChat", () => {
       ok: false,
       failure: "malformed_response",
     });
+  });
+});
+
+describe("the Client record setting (SE flow WP3)", () => {
+  const ID = "abcdefghijklmnopabcdefghijklmnop";
+
+  it("sends the Client nothing when the record is off, and says why", async () => {
+    respondWith({ running: true, lastActivity: 1 });
+    const client = new ConfiguredServiceWorkerDiagnosticsProvider({
+      extensionId: ID,
+      diagnosticEndpoint: "http://127.0.0.1:9",
+      clientRecord: async () => "off",
+    });
+
+    expect(await client.getStatus()).toMatchObject({
+      status: "unavailable",
+      peerFailure: "record_off",
+    });
+    expect(await client.getLogs()).toEqual([]);
+    expect(await client.readLogs()).toMatchObject({ failure: "record_off" });
+    expect(await client.listResources()).toMatchObject({
+      ok: false,
+      failure: "record_off",
+    });
+    expect(await client.readWidgetChat()).toMatchObject({
+      failure: "record_off",
+    });
+    expect(await client.getResourceBody("r1")).toEqual({ found: false });
+    expect(mockSendMessage).not.toHaveBeenCalled();
+  });
+
+  it("is off when the policy names nothing, and never gates Apty Studio", async () => {
+    respondWith({ running: true, lastActivity: 1 });
+    setOrgPolicySource({ read: async () => ({}), watch: () => () => {} });
+    try {
+      expect(
+        await new ConfiguredServiceWorkerDiagnosticsProvider({
+          extensionId: ID,
+        }).getStatus(),
+      ).toMatchObject({ peerFailure: "record_off" });
+      expect(mockSendMessage).not.toHaveBeenCalled();
+
+      expect(
+        await new ConfiguredServiceWorkerDiagnosticsProvider({
+          extensionId: ID,
+          peer: "studio",
+        }).getStatus(),
+      ).toMatchObject({ status: "ok" });
+      expect(mockSendMessage).toHaveBeenCalledTimes(1);
+    } finally {
+      setOrgPolicySource({
+        read: async () => ({ aptyClientRecord: "optional" }),
+        watch: () => () => {},
+      });
+    }
   });
 });

@@ -1,5 +1,11 @@
 # Apty-side integration reference
 
+> **Legacy: needed only with `aptyClientRecord: optional`.** By default the
+> Agent reads Apty's published files itself and never contacts the Apty
+> Client (SE flow WP3; see [`docs/security/ORG_POLICY.md`](../../security/ORG_POLICY.md)).
+> The Client-side work described here matters only to an organization whose
+> policy turns the Client's record on.
+
 This folder is hand-off material for **Apty engineering teams** (Widget,
 Client, Studio), not code that runs as part of this extension. Nothing
 here is compiled into this extension (one test imports the reference

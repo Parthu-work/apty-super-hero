@@ -1,5 +1,11 @@
 # Recording the Apty Client's network calls: the patch
 
+> **Legacy: needed only with `aptyClientRecord: optional`.** By default the
+> Agent reads Apty's published files itself and never contacts the Apty
+> Client (SE flow WP3; see [`docs/security/ORG_POLICY.md`](../../security/ORG_POLICY.md)).
+> The Client-side work described here matters only to an organization whose
+> policy turns the Client's record on.
+
 For the Apty Client team. The Client's build is minified, so this describes
 each change by **behavior**, not by function name. The code to add is in
 [`apty-widget-service-worker.reference.ts`](apty-widget-service-worker.reference.ts);

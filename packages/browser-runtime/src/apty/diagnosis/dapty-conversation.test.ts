@@ -73,6 +73,25 @@ beforeEach(async () => {
 });
 
 describe("diagnoseDaptyConversation", () => {
+  it("asks to fix the Agent's own read when no Client was asked (owner C14)", () => {
+    const unread: DaptyEvidence = {
+      source: "client",
+      connection: {
+        ok: false,
+        failure: "apty_files_unread",
+        message: "Apty's published files were not read.",
+      },
+      turns: [],
+      calls: 0,
+      storedChats: 0,
+      suggestionIds: true,
+    };
+
+    expect(diagnoseDaptyConversation(unread, files()).verdict.nextCheck).toBe(
+      "fixOwnRead",
+    );
+  });
+
   it("names a chat it could not read, and asks for one when none was seen", () => {
     const unreachable: DaptyEvidence = {
       source: "client",

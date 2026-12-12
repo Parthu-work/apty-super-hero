@@ -57,7 +57,6 @@ import {
   chatAndWait,
   describeViolations,
   extensionPage,
-  launchBrowser,
   openSidePanel,
   openStoredConversation,
   openToolPage,
@@ -70,6 +69,7 @@ import {
   unpackedExtensionId,
   writeFakeClient,
 } from "./harness.mjs";
+import { launchWithClientRecord, setTestPolicy } from "./policy-build.mjs";
 
 const clientDir = writeFakeClient(
   join(tempDir("apty-e2e-a11y-"), "working"),
@@ -92,7 +92,7 @@ async function setUp({ connectClient }) {
       '<title>Form</title><main><h1>Orders</h1><form><input name="order" aria-label="Order"><button type="button">Find</button></form></main>',
     "/investigation.html": INVESTIGATION_PAGE,
   });
-  browser = await launchBrowser({ extraExtensions: [clientDir] });
+  browser = await launchWithClientRecord({ extraExtensions: [clientDir] });
   if (!connectClient) return;
   const options = await extensionPage(browser);
   await options.getByRole("tab", { name: "Connection" }).click();
@@ -1115,6 +1115,50 @@ const SURFACES = {
       );
       await options.close();
     },
+    "Options and the Connections page with the Client record off: no Client section, no Client card (owner F1)":
+      async (theme) => {
+        await setTestPolicy(browser, {});
+        try {
+          const options = await extensionPage(browser);
+          await assertThemeApplied(options, theme);
+          await options.getByRole("tab", { name: "Connection" }).click();
+          await options.locator("#apty-studio").waitFor();
+          assert.equal(await options.locator("#apty-client").count(), 0);
+          await options.close();
+
+          const app = await browser.context.newPage();
+          await app.goto(`${site.origin}/app.html`);
+          const panel = await openSidePanel(browser, model, app);
+          await assertThemeApplied(panel, theme);
+          await openToolPage(panel, "Connections");
+          const page = panel.getByRole("region", { name: "Connections" });
+          await page.getByRole("region", { name: "Apty Studio" }).waitFor();
+          assert.equal(
+            await page.getByRole("region", { name: "Apty Client" }).count(),
+            0,
+          );
+          await assertNoSeriousViolations(
+            panel,
+            `${theme} Connections, Client record off`,
+          );
+          for (const tab of browser.context.pages()) {
+            if (tab.url().includes("/src/entrypoints/options/index.html"))
+              await tab.close();
+          }
+          const opened = browser.context.waitForEvent("page");
+          await page
+            .getByRole("button", { name: "Open all connection settings" })
+            .click();
+          const settings = await opened;
+          await settings.waitForURL(/\?tab=connection#apty-studio$/);
+          await settings.locator("#apty-studio").waitFor();
+          await settings.close();
+          await panel.close();
+          await app.close();
+        } finally {
+          await setTestPolicy(browser, { aptyClientRecord: "optional" });
+        }
+      },
   },
 };
 

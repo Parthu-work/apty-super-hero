@@ -4,12 +4,10 @@ import {
   STORAGE_KEYS,
 } from "@apty/agent-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { KbPackState } from "../kb/kb-trust.js";
 import {
   type EffectiveSettingsDeps,
   effectiveSettingsStorage,
   loadEffectiveSettings,
-  resetEffectiveSettingsForTests,
   saveSettings,
   watchEffectiveSettings,
 } from "./effective-settings";
@@ -20,27 +18,7 @@ type ChangeListener = (
 ) => void;
 let listeners: ChangeListener[] = [];
 
-/** A loaded pack, signed by the demo key on a .invalid site or by a non-demo key otherwise (D-SEC10). */
-const pack = (site: string) =>
-  ({
-    site,
-    usability: {
-      usable: true,
-      validity: { state: "current", date: null },
-      trust: {
-        status: "trusted",
-        keyId: "0123456789abcdef",
-        name: "FIXTURE",
-        demo: site.endsWith(".invalid"),
-      },
-    },
-  }) as unknown as KbPackState;
-
-function depsWith(
-  initial: AppSettings,
-  policy: OrgPolicyState,
-  packs: KbPackState[] = [],
-) {
+function depsWith(initial: AppSettings, policy: OrgPolicyState) {
   let stored: AppSettings = { ...initial };
   const deps: EffectiveSettingsDeps & { stored(): AppSettings } = {
     storedSettings: async () => stored,
@@ -48,7 +26,6 @@ function depsWith(
       stored = next;
     },
     policy: async () => policy,
-    packs: async () => packs,
     stored: () => stored,
   };
   return deps;
@@ -58,11 +35,14 @@ const PRESET: OrgPolicyState = {
   kind: "active",
   policy: { preset: { aiProvider: "azure", aiModel: "gpt-org" } },
 };
+const STANDARD_FLOOR: OrgPolicyState = {
+  kind: "active",
+  policy: { redactionFloor: "standard" },
+};
 
 describe("effective settings in the browser", () => {
   beforeEach(() => {
     listeners = [];
-    resetEffectiveSettingsForTests();
     vi.stubGlobal("chrome", {
       storage: {
         onChanged: {
@@ -79,35 +59,18 @@ describe("effective settings in the browser", () => {
     vi.unstubAllGlobals();
   });
 
-  it("applies the policy and the packs to what is stored", async () => {
+  it("applies the policy to what is stored", async () => {
     const deps = depsWith(
       { aiProvider: "openai", redactionMode: "off" },
-      PRESET,
-      [pack("synthetic.atlassian.example")],
+      {
+        kind: "active",
+        policy: { ...PRESET.policy, redactionFloor: "standard" },
+      },
     );
     const { settings, locked } = await loadEffectiveSettings(deps);
     expect(settings.aiProvider).toBe("azure");
     expect(settings.redactionMode).toBe("standard");
     expect(locked.has("aiProvider")).toBe(true);
-  });
-
-  it("keeps the SE's mode with only demo packs loaded", async () => {
-    const deps = depsWith({ redactionMode: "off" }, { kind: "none" }, [
-      pack("demo.atlassian.invalid"),
-    ]);
-    expect((await loadEffectiveSettings(deps)).settings.redactionMode).toBe(
-      "off",
-    );
-  });
-
-  it("counts an unreadable pack store as a non-demo pack (fail closed)", async () => {
-    const deps = depsWith({ redactionMode: "off" }, { kind: "none" });
-    deps.packs = async () => {
-      throw new Error("IndexedDB blocked");
-    };
-    expect((await loadEffectiveSettings(deps)).settings.redactionMode).toBe(
-      "standard",
-    );
   });
 
   it("ignores a write to a locked field, and a direct write does not change the effective value", async () => {
@@ -124,17 +87,13 @@ describe("effective settings in the browser", () => {
     expect(settings.aiModel).toBe("gpt-org");
   });
 
-  it("saves with one storage read and no pack read once the packs are known", async () => {
+  it("saves with one storage read, then the write", async () => {
     const deps = depsWith({ redactionMode: "strict" }, { kind: "none" });
     const order: string[] = [];
     const read = deps.storedSettings;
     deps.storedSettings = async () => {
       order.push("read");
       return read();
-    };
-    deps.packs = async () => {
-      order.push("packs");
-      return [];
     };
     const write = deps.writeSettings;
     deps.writeSettings = async (next) => {
@@ -148,32 +107,8 @@ describe("effective settings in the browser", () => {
     expect(deps.stored().redactionMode).toBe("standard");
   });
 
-  it("reads the packs again after a pack is imported or removed, and after a failed read", async () => {
-    const deps = depsWith({ redactionMode: "off" }, { kind: "none" });
-    let reads = 0;
-    let fail = true;
-    deps.packs = async () => {
-      reads += 1;
-      if (fail) throw new Error("IndexedDB blocked");
-      return [];
-    };
-    expect((await loadEffectiveSettings(deps)).settings.redactionMode).toBe(
-      "standard",
-    );
-    fail = false;
-    await loadEffectiveSettings(deps);
-    await loadEffectiveSettings(deps);
-    expect(reads).toBe(2);
-    for (const l of listeners)
-      l({ apty_kb_packs_changed: { newValue: 1 } }, "local");
-    await loadEffectiveSettings(deps);
-    expect(reads).toBe(3);
-  });
-
-  it("does not store the pack floor as the SE's choice when another setting is saved", async () => {
-    const deps = depsWith({ redactionMode: "off" }, { kind: "none" }, [
-      pack("synthetic.atlassian.example"),
-    ]);
+  it("does not store the policy's Standard floor as the SE's choice when another setting is saved", async () => {
+    const deps = depsWith({ redactionMode: "off" }, STANDARD_FLOOR);
     const adapter = effectiveSettingsStorage(
       {
         load: vi.fn(),
@@ -233,7 +168,6 @@ describe("effective settings in the browser", () => {
       },
       writeSettings: async () => {},
       policy: async () => ({ kind: "none" }),
-      packs: async () => [],
     };
     const seen: string[] = [];
     watchEffectiveSettings(
@@ -248,7 +182,7 @@ describe("effective settings in the browser", () => {
         );
       }
     };
-    // Before the policy and packs are known: a re-read that reads slowly.
+    // Before the policy is known: a re-read that reads slowly.
     change("strict");
     await vi.waitFor(() => expect(finishSlowRead).toBeDefined());
     // Now known: the newer change applies at once.
@@ -259,7 +193,7 @@ describe("effective settings in the browser", () => {
     expect(seen.at(-1)).toBe("standard");
   });
 
-  it("re-merges a settings change with the last policy, and re-reads on a pack change", async () => {
+  it("re-merges a settings change with the last policy", async () => {
     const deps = depsWith({ redactionMode: "off" }, PRESET);
     const seen = vi.fn();
     watchEffectiveSettings(seen, deps);
@@ -275,17 +209,6 @@ describe("effective settings in the browser", () => {
       expect.objectContaining({
         settings: expect.objectContaining({ aiProvider: "azure" }),
       }),
-    );
-    deps.packs = async () => [pack("synthetic.atlassian.example")];
-    for (const l of listeners) {
-      l({ apty_kb_packs_changed: { newValue: 1 } }, "local");
-    }
-    await vi.waitFor(() =>
-      expect(seen).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          settings: expect.objectContaining({ redactionMode: "standard" }),
-        }),
-      ),
     );
   });
 });

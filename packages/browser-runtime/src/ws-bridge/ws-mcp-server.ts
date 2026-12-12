@@ -16,11 +16,7 @@
 import {
   createLogger,
   type FunctionTool,
-  kbTagOf,
-  kbToMcpAllowed,
-  kbWithheldForMcp,
   mcpBridgeAllowed,
-  type OrgPolicyState,
 } from "@apty/agent-core";
 import { evidenceRestored } from "../apty/evidence-store.js";
 import { investigationsRestored } from "../apty/investigation-session.js";
@@ -155,16 +151,11 @@ function buildMcpContent(
 }
 
 /**
- * What an MCP client gets of a tool result: KB card text only when the
- * organization policy sets `kbToMcp` (KB-RAG K22, D-SEC5; known by the KB
- * tag, never by the text), then the same redaction the model's results get.
+ * What an MCP client gets of a tool result: the same redaction the model's
+ * results get.
  * @internal exported for tests.
  */
-export function resultForMcp(result: unknown, policy: OrgPolicyState): unknown {
-  const tag = kbTagOf(result);
-  if (tag && tag.cards.length > 0 && !kbToMcpAllowed(policy)) {
-    return kbWithheldForMcp(tag.cards);
-  }
+export function resultForMcp(result: unknown): unknown {
   if (typeof result === "string" && result.startsWith("data:image/")) {
     return result;
   }
@@ -597,7 +588,7 @@ export class WsMcpServer {
       ]).finally(() => clearTimeout(timer));
 
       await this.sendResult(request.id, {
-        content: buildMcpContent(resultForMcp(result, await loadOrgPolicy())),
+        content: buildMcpContent(resultForMcp(result)),
       });
     } catch (error) {
       await this.sendResult(request.id, {

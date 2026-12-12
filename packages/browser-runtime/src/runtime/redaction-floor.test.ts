@@ -1,15 +1,12 @@
 /**
- * KB-RAG K22 S5 (D-SEC3): with a non-demo KB pack loaded, the mode the
- * sanitizer runs in is never weaker than Standard, whatever is stored; with
- * the pack gone, the SE's own choice applies again.
+ * D-SEC3: with an org policy's redaction floor, the mode the sanitizer runs
+ * in is never weaker than the floor, whatever is stored; with the floor gone,
+ * the SE's own choice applies again.
  */
 import { type AgentInputItem, STORAGE_KEYS } from "@apty/agent-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const packs = vi.hoisted(() => ({ loaded: [] as { site: string }[] }));
-vi.mock("../storage/kb-store.js", () => ({
-  createKbPackStore: () => ({ info: async () => packs.loaded }),
-}));
+let managedPolicy: Record<string, unknown> = {};
 
 type ChangeListener = (
   changes: Record<string, { newValue?: unknown }>,
@@ -48,7 +45,7 @@ async function sent(): Promise<string> {
 describe("the redaction floor in the sanitizer (D-SEC3)", () => {
   beforeEach(() => {
     listeners = [];
-    vi.stubGlobal("indexedDB", {});
+    managedPolicy = {};
     vi.stubGlobal("chrome", {
       storage: {
         local: {
@@ -56,7 +53,7 @@ describe("the redaction floor in the sanitizer (D-SEC3)", () => {
             [STORAGE_KEYS.SETTINGS]: { redactionMode: "off" },
           }),
         },
-        managed: { get: async () => ({}) },
+        managed: { get: async () => managedPolicy },
         onChanged: {
           addListener: (l: ChangeListener) => listeners.push(l),
           removeListener: (l: ChangeListener) => {
@@ -74,21 +71,14 @@ describe("the redaction floor in the sanitizer (D-SEC3)", () => {
     vi.unstubAllGlobals();
   });
 
-  it("runs as Standard with stored Off while a non-demo pack is loaded, and as Off once it is gone", async () => {
-    packs.loaded = [{ site: "synthetic.atlassian.example" }];
+  it("runs as Standard with stored Off under a Standard floor, and as Off once the floor is gone", async () => {
+    managedPolicy = { redactionFloor: "standard" };
     expect(await getRedactionMode()).toBe("standard");
     expect(await sent()).not.toContain("jtestpatient");
 
-    packs.loaded = [];
-    for (const l of listeners) {
-      l({ apty_kb_packs_changed: { newValue: Date.now() } }, "local");
-    }
+    managedPolicy = {};
+    for (const l of listeners) l({}, "managed");
     await vi.waitFor(() => expect(currentRedactionMode()).toBe("off"));
     expect(await sent()).toContain("jtestpatient");
-  });
-
-  it("keeps Off with only a demo pack loaded", async () => {
-    packs.loaded = [{ site: "demo.atlassian.invalid" }];
-    expect(await getRedactionMode()).toBe("off");
   });
 });

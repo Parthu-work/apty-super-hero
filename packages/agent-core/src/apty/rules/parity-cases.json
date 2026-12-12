@@ -1,0 +1,1691 @@
+{
+  "now": "2026-11-29T10:30:00",
+  "ctx": {
+    "windowPool": {
+      "user.role": "sales",
+      "count": "5",
+      "n10": "10",
+      "flag": "true"
+    },
+    "localStoragePool": {
+      "role": "admin",
+      "empty": "",
+      "email": "Jane.Doe@Example.com",
+      "num": " 12 ",
+      "list": "a,b"
+    },
+    "sessionStoragePool": {
+      "tab": "leads"
+    },
+    "cookiePool": {
+      "lang": "en-US"
+    },
+    "page": {
+      "url": "https://crm.example.com/leads/42?q=x&q=y",
+      "path": "/leads/42",
+      "host": "crm.example.com",
+      "params": {
+        "q": ["x", "y"],
+        "one": "1"
+      },
+      "title": "Leads"
+    },
+    "os": {
+      "name": "Windows",
+      "version": "10"
+    },
+    "browser": {
+      "name": "Chrome",
+      "major": "130"
+    },
+    "device": {
+      "type": "desktop"
+    },
+    "elements": {
+      "e1": {
+        "exists": true,
+        "visible": false,
+        "text": "Save"
+      }
+    },
+    "augmentationPool": {
+      "tier": "gold",
+      "tags": ["vip", "beta"],
+      "profile": {
+        "age": 42
+      }
+    },
+    "userActivity": {
+      "toolProgress": {
+        "WORKFLOW": {
+          "w1": "completed"
+        }
+      }
+    },
+    "now": "2026-11-29T10:30:00"
+  },
+  "cases": [
+    {
+      "name": "eq strict string",
+      "source": "compare.ts:5-6",
+      "rule": {
+        "type": "condition",
+        "operator": "eq",
+        "left": {
+          "kind": "var",
+          "source": "window",
+          "key": "user.role"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "sales"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "eq is case-sensitive",
+      "source": "compare.ts:60-75",
+      "rule": {
+        "type": "condition",
+        "operator": "eq",
+        "left": {
+          "kind": "var",
+          "source": "window",
+          "key": "user.role"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "Sales"
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "eq has no coercion: window value is a string",
+      "source": "compare.ts:74",
+      "rule": {
+        "type": "condition",
+        "operator": "eq",
+        "left": {
+          "kind": "var",
+          "source": "window",
+          "key": "count"
+        },
+        "right": {
+          "kind": "literal",
+          "value": 5
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "neq on a present value",
+      "source": "compare.ts:7-8",
+      "rule": {
+        "type": "condition",
+        "operator": "neq",
+        "left": {
+          "kind": "var",
+          "source": "window",
+          "key": "user.role"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "hr"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "neq on a missing window key is true",
+      "source": "compare.ts:7-8",
+      "rule": {
+        "type": "condition",
+        "operator": "neq",
+        "left": {
+          "kind": "var",
+          "source": "window",
+          "key": "missing.path"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "x"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "eq on a missing key is false",
+      "source": "compare.ts:74",
+      "rule": {
+        "type": "condition",
+        "operator": "eq",
+        "left": {
+          "kind": "var",
+          "source": "window",
+          "key": "missing.path"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "x"
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "contains on a string",
+      "source": "compare.ts:77-81",
+      "rule": {
+        "type": "condition",
+        "operator": "contains",
+        "left": {
+          "kind": "var",
+          "source": "page",
+          "key": "path"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "/leads"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "contains on a string, number right is String()ed",
+      "source": "compare.ts:79",
+      "rule": {
+        "type": "condition",
+        "operator": "contains",
+        "left": {
+          "kind": "var",
+          "source": "page",
+          "key": "path"
+        },
+        "right": {
+          "kind": "literal",
+          "value": 42
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "contains on an array element by equality",
+      "source": "compare.ts:83",
+      "rule": {
+        "type": "condition",
+        "operator": "contains",
+        "left": {
+          "kind": "var",
+          "source": "augmentation",
+          "key": "tags"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "vip"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "contains on an array, no partial match",
+      "source": "compare.ts:83",
+      "rule": {
+        "type": "condition",
+        "operator": "contains",
+        "left": {
+          "kind": "var",
+          "source": "augmentation",
+          "key": "tags"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "vi"
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "contains on an object key",
+      "source": "compare.ts:85-87",
+      "rule": {
+        "type": "condition",
+        "operator": "contains",
+        "left": {
+          "kind": "var",
+          "source": "augmentation",
+          "key": "profile"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "age"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "contains on a missing value is false",
+      "source": "compare.ts:89",
+      "rule": {
+        "type": "condition",
+        "operator": "contains",
+        "left": {
+          "kind": "var",
+          "source": "window",
+          "key": "missing"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "a"
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "notContains on a missing value is true",
+      "source": "compare.ts:12-13",
+      "rule": {
+        "type": "condition",
+        "operator": "notContains",
+        "left": {
+          "kind": "var",
+          "source": "window",
+          "key": "missing"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "a"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "notContains on a string",
+      "source": "compare.ts:12-13",
+      "rule": {
+        "type": "condition",
+        "operator": "notContains",
+        "left": {
+          "kind": "var",
+          "source": "page",
+          "key": "path"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "/accounts"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "startsWith a string",
+      "source": "compare.ts:92-96",
+      "rule": {
+        "type": "condition",
+        "operator": "startsWith",
+        "left": {
+          "kind": "var",
+          "source": "page",
+          "key": "url"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "https://crm"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "startsWith needs a string on the left",
+      "source": "compare.ts:93",
+      "rule": {
+        "type": "condition",
+        "operator": "startsWith",
+        "left": {
+          "kind": "var",
+          "source": "augmentation",
+          "key": "tags"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "vip"
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "endsWith a string",
+      "source": "compare.ts:98-102",
+      "rule": {
+        "type": "condition",
+        "operator": "endsWith",
+        "left": {
+          "kind": "var",
+          "source": "page",
+          "key": "host"
+        },
+        "right": {
+          "kind": "literal",
+          "value": ".example.com"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "endsWith on a missing value",
+      "source": "compare.ts:99",
+      "rule": {
+        "type": "condition",
+        "operator": "endsWith",
+        "left": {
+          "kind": "var",
+          "source": "window",
+          "key": "missing"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "x"
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "gt numbers",
+      "source": "compare.ts:20-21",
+      "rule": {
+        "type": "condition",
+        "operator": "gt",
+        "left": {
+          "kind": "var",
+          "source": "augmentation",
+          "key": "profile.age"
+        },
+        "right": {
+          "kind": "literal",
+          "value": 40
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "gte equal numbers",
+      "source": "compare.ts:22-23",
+      "rule": {
+        "type": "condition",
+        "operator": "gte",
+        "left": {
+          "kind": "var",
+          "source": "augmentation",
+          "key": "profile.age"
+        },
+        "right": {
+          "kind": "literal",
+          "value": 42
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "lt numbers",
+      "source": "compare.ts:24-25",
+      "rule": {
+        "type": "condition",
+        "operator": "lt",
+        "left": {
+          "kind": "var",
+          "source": "augmentation",
+          "key": "profile.age"
+        },
+        "right": {
+          "kind": "literal",
+          "value": 42
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "lte numbers",
+      "source": "compare.ts:26-27",
+      "rule": {
+        "type": "condition",
+        "operator": "lte",
+        "left": {
+          "kind": "var",
+          "source": "augmentation",
+          "key": "profile.age"
+        },
+        "right": {
+          "kind": "literal",
+          "value": 42
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "gt reads '5' as a date first (V8: 2001-05-01)",
+      "source": "compare.ts:111-126",
+      "rule": {
+        "type": "condition",
+        "operator": "gt",
+        "left": {
+          "kind": "var",
+          "source": "window",
+          "key": "count"
+        },
+        "right": {
+          "kind": "literal",
+          "value": 1000
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "lt '5' against a small number is false (date-first parse)",
+      "source": "compare.ts:118-119",
+      "rule": {
+        "type": "condition",
+        "operator": "lt",
+        "left": {
+          "kind": "var",
+          "source": "window",
+          "key": "count"
+        },
+        "right": {
+          "kind": "literal",
+          "value": 6
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "gt '10' versus '5', both read as dates",
+      "source": "compare.ts:111-126",
+      "rule": {
+        "type": "condition",
+        "operator": "gt",
+        "left": {
+          "kind": "var",
+          "source": "window",
+          "key": "n10"
+        },
+        "right": {
+          "kind": "var",
+          "source": "window",
+          "key": "count"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "gt of a word is false (no number, no date)",
+      "source": "compare.ts:122-123",
+      "rule": {
+        "type": "condition",
+        "operator": "gt",
+        "left": {
+          "kind": "var",
+          "source": "window",
+          "key": "user.role"
+        },
+        "right": {
+          "kind": "literal",
+          "value": 1
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "gt of a missing value is false",
+      "source": "compare.ts:107",
+      "rule": {
+        "type": "condition",
+        "operator": "gt",
+        "left": {
+          "kind": "var",
+          "source": "window",
+          "key": "missing"
+        },
+        "right": {
+          "kind": "literal",
+          "value": 1
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "gte with a blank string is false",
+      "source": "compare.ts:114",
+      "rule": {
+        "type": "condition",
+        "operator": "gte",
+        "left": {
+          "kind": "var",
+          "source": "localStorage",
+          "key": "empty"
+        },
+        "right": {
+          "kind": "literal",
+          "value": 0
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "lt with an ISO date string",
+      "source": "compare.ts:118",
+      "rule": {
+        "type": "condition",
+        "operator": "lt",
+        "left": {
+          "kind": "var",
+          "source": "dateTime",
+          "key": "date"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "2026-12-01"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "gte date versus today's date-only string (local midnight)",
+      "source": "compare.ts:38-58",
+      "rule": {
+        "type": "condition",
+        "operator": "gte",
+        "left": {
+          "kind": "var",
+          "source": "dateTime",
+          "key": "date"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "2026-11-29"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "eq date versus date-only string (local midnight)",
+      "source": "compare.ts:64-67",
+      "rule": {
+        "type": "condition",
+        "operator": "eq",
+        "left": {
+          "kind": "var",
+          "source": "dateTime",
+          "key": "date"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "2026-11-29"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "eq date versus another day",
+      "source": "compare.ts:64-67",
+      "rule": {
+        "type": "condition",
+        "operator": "eq",
+        "left": {
+          "kind": "var",
+          "source": "dateTime",
+          "key": "date"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "2026-11-28"
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "in an array",
+      "source": "compare.ts:128-129",
+      "rule": {
+        "type": "condition",
+        "operator": "in",
+        "left": {
+          "kind": "var",
+          "source": "localStorage",
+          "key": "role"
+        },
+        "right": {
+          "kind": "literal",
+          "value": ["admin", "sales"]
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "in an array, strict",
+      "source": "compare.ts:129",
+      "rule": {
+        "type": "condition",
+        "operator": "in",
+        "left": {
+          "kind": "var",
+          "source": "window",
+          "key": "count"
+        },
+        "right": {
+          "kind": "literal",
+          "value": [5, 6]
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "notIn an array",
+      "source": "compare.ts:33-34",
+      "rule": {
+        "type": "condition",
+        "operator": "notIn",
+        "left": {
+          "kind": "var",
+          "source": "localStorage",
+          "key": "role"
+        },
+        "right": {
+          "kind": "literal",
+          "value": ["hr"]
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "notIn on a missing value is true",
+      "source": "compare.ts:33-34",
+      "rule": {
+        "type": "condition",
+        "operator": "notIn",
+        "left": {
+          "kind": "var",
+          "source": "localStorage",
+          "key": "missing"
+        },
+        "right": {
+          "kind": "literal",
+          "value": ["a"]
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "in on a scalar right is false",
+      "source": "compare.ts:136",
+      "rule": {
+        "type": "condition",
+        "operator": "in",
+        "left": {
+          "kind": "var",
+          "source": "localStorage",
+          "key": "role"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "admin"
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "in an object's keys (var right)",
+      "source": "compare.ts:131-134",
+      "rule": {
+        "type": "condition",
+        "operator": "in",
+        "left": {
+          "kind": "var",
+          "source": "localStorage",
+          "key": "role"
+        },
+        "right": {
+          "kind": "var",
+          "source": "augmentation",
+          "key": "profile"
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "regex match, unanchored",
+      "source": "compare.ts:139-143",
+      "rule": {
+        "type": "condition",
+        "operator": "regex",
+        "left": {
+          "kind": "var",
+          "source": "page",
+          "key": "path"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "leads/\\d+"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "regex has no flags (case-sensitive)",
+      "source": "compare.ts:141",
+      "rule": {
+        "type": "condition",
+        "operator": "regex",
+        "left": {
+          "kind": "var",
+          "source": "page",
+          "key": "path"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "LEADS"
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "regex with anchors",
+      "source": "compare.ts:141",
+      "rule": {
+        "type": "condition",
+        "operator": "regex",
+        "left": {
+          "kind": "var",
+          "source": "page",
+          "key": "path"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "^/leads/\\d+$"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "regex on a non-string left is false",
+      "source": "compare.ts:140",
+      "rule": {
+        "type": "condition",
+        "operator": "regex",
+        "left": {
+          "kind": "var",
+          "source": "augmentation",
+          "key": "tags"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "vip"
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "regex on a missing value is false",
+      "source": "compare.ts:140",
+      "rule": {
+        "type": "condition",
+        "operator": "regex",
+        "left": {
+          "kind": "var",
+          "source": "window",
+          "key": "missing"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "("
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "isValidEmail lowercases first",
+      "source": "predicate.ts:5-8,32-39",
+      "rule": {
+        "type": "condition",
+        "operator": "isValidEmail",
+        "left": {
+          "kind": "var",
+          "source": "localStorage",
+          "key": "email"
+        },
+        "right": null
+      },
+      "expected": true
+    },
+    {
+      "name": "isValidEmail rejects a non-email",
+      "source": "predicate.ts:32-39",
+      "rule": {
+        "type": "condition",
+        "operator": "isValidEmail",
+        "left": {
+          "kind": "var",
+          "source": "localStorage",
+          "key": "role"
+        },
+        "right": null
+      },
+      "expected": false
+    },
+    {
+      "name": "isValidEmail on a missing value",
+      "source": "predicate.ts:6",
+      "rule": {
+        "type": "condition",
+        "operator": "isValidEmail",
+        "left": {
+          "kind": "var",
+          "source": "localStorage",
+          "key": "missing"
+        },
+        "right": null
+      },
+      "expected": false
+    },
+    {
+      "name": "isNumber on a padded numeric string",
+      "source": "predicate.ts:41-48",
+      "rule": {
+        "type": "condition",
+        "operator": "isNumber",
+        "left": {
+          "kind": "var",
+          "source": "localStorage",
+          "key": "num"
+        },
+        "right": null
+      },
+      "expected": true
+    },
+    {
+      "name": "isNumber on a blank string",
+      "source": "predicate.ts:43",
+      "rule": {
+        "type": "condition",
+        "operator": "isNumber",
+        "left": {
+          "kind": "var",
+          "source": "localStorage",
+          "key": "empty"
+        },
+        "right": null
+      },
+      "expected": false
+    },
+    {
+      "name": "isNotNumber on a word",
+      "source": "predicate.ts:14-16",
+      "rule": {
+        "type": "condition",
+        "operator": "isNotNumber",
+        "left": {
+          "kind": "var",
+          "source": "localStorage",
+          "key": "role"
+        },
+        "right": null
+      },
+      "expected": true
+    },
+    {
+      "name": "isNotNumber on a missing value",
+      "source": "predicate.ts:14-16",
+      "rule": {
+        "type": "condition",
+        "operator": "isNotNumber",
+        "left": {
+          "kind": "var",
+          "source": "localStorage",
+          "key": "missing"
+        },
+        "right": null
+      },
+      "expected": true
+    },
+    {
+      "name": "isEmpty on a missing value",
+      "source": "predicate.ts:50-51",
+      "rule": {
+        "type": "condition",
+        "operator": "isEmpty",
+        "left": {
+          "kind": "var",
+          "source": "localStorage",
+          "key": "missing"
+        },
+        "right": null
+      },
+      "expected": true
+    },
+    {
+      "name": "isEmpty on a blank string",
+      "source": "predicate.ts:53-55",
+      "rule": {
+        "type": "condition",
+        "operator": "isEmpty",
+        "left": {
+          "kind": "var",
+          "source": "localStorage",
+          "key": "empty"
+        },
+        "right": null
+      },
+      "expected": true
+    },
+    {
+      "name": "isEmpty on an empty array",
+      "source": "predicate.ts:57",
+      "rule": {
+        "type": "condition",
+        "operator": "isEmpty",
+        "left": {
+          "kind": "var",
+          "source": "augmentation",
+          "key": "none"
+        },
+        "right": null
+      },
+      "expected": true
+    },
+    {
+      "name": "isEmpty on an object with keys",
+      "source": "predicate.ts:59",
+      "rule": {
+        "type": "condition",
+        "operator": "isEmpty",
+        "left": {
+          "kind": "var",
+          "source": "augmentation",
+          "key": "profile"
+        },
+        "right": null
+      },
+      "expected": false
+    },
+    {
+      "name": "isNotEmpty on a value",
+      "source": "predicate.ts:22-24",
+      "rule": {
+        "type": "condition",
+        "operator": "isNotEmpty",
+        "left": {
+          "kind": "var",
+          "source": "localStorage",
+          "key": "role"
+        },
+        "right": null
+      },
+      "expected": true
+    },
+    {
+      "name": "isEmpty on the screen source (undefined on the web)",
+      "source": "resolver.ts:59-61",
+      "rule": {
+        "type": "condition",
+        "operator": "isEmpty",
+        "left": {
+          "kind": "var",
+          "source": "screen",
+          "key": "id"
+        },
+        "right": null
+      },
+      "expected": true
+    },
+    {
+      "name": "page params by path",
+      "source": "resolver.ts:43-44,137-157",
+      "rule": {
+        "type": "condition",
+        "operator": "eq",
+        "left": {
+          "kind": "var",
+          "source": "page",
+          "key": "params.one"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "1"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "a numeric path segment reads an array",
+      "source": "resolver.ts:145-149",
+      "rule": {
+        "type": "condition",
+        "operator": "eq",
+        "left": {
+          "kind": "var",
+          "source": "page",
+          "key": "params.q.1"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "y"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "a numeric path segment on a non-array is undefined",
+      "source": "resolver.ts:147",
+      "rule": {
+        "type": "condition",
+        "operator": "isEmpty",
+        "left": {
+          "kind": "var",
+          "source": "page",
+          "key": "params.one.0"
+        },
+        "right": null
+      },
+      "expected": true
+    },
+    {
+      "name": "sessionStorage value",
+      "source": "resolver.ts:20-23",
+      "rule": {
+        "type": "condition",
+        "operator": "eq",
+        "left": {
+          "kind": "var",
+          "source": "sessionStorage",
+          "key": "tab"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "leads"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "cookie value",
+      "source": "resolver.ts:30-33",
+      "rule": {
+        "type": "condition",
+        "operator": "startsWith",
+        "left": {
+          "kind": "var",
+          "source": "cookie",
+          "key": "lang"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "en"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "element exists",
+      "source": "resolver.ts:85-89",
+      "rule": {
+        "type": "condition",
+        "operator": "eq",
+        "left": {
+          "kind": "var",
+          "source": "element",
+          "key": "e1.exists"
+        },
+        "right": {
+          "kind": "literal",
+          "value": true
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "element visible false",
+      "source": "resolver.ts:85-89",
+      "rule": {
+        "type": "condition",
+        "operator": "eq",
+        "left": {
+          "kind": "var",
+          "source": "element",
+          "key": "e1.visible"
+        },
+        "right": {
+          "kind": "literal",
+          "value": true
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "element key without a property is undefined",
+      "source": "resolver.ts:87",
+      "rule": {
+        "type": "condition",
+        "operator": "isEmpty",
+        "left": {
+          "kind": "var",
+          "source": "element",
+          "key": "e1"
+        },
+        "right": null
+      },
+      "expected": true
+    },
+    {
+      "name": "os name",
+      "source": "resolver.ts:47-49",
+      "rule": {
+        "type": "condition",
+        "operator": "eq",
+        "left": {
+          "kind": "var",
+          "source": "os",
+          "key": "name"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "Windows"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "browser major '130' reads as the year 130 first (date-first parse), so gte 120 is false",
+      "source": "resolver.ts:51-53",
+      "rule": {
+        "type": "condition",
+        "operator": "gte",
+        "left": {
+          "kind": "var",
+          "source": "browser",
+          "key": "major"
+        },
+        "right": {
+          "kind": "literal",
+          "value": 120
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "device type",
+      "source": "resolver.ts:55-57",
+      "rule": {
+        "type": "condition",
+        "operator": "eq",
+        "left": {
+          "kind": "var",
+          "source": "device",
+          "key": "type"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "desktop"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "userActivity progress",
+      "source": "resolver.ts:63-65",
+      "rule": {
+        "type": "condition",
+        "operator": "eq",
+        "left": {
+          "kind": "var",
+          "source": "userActivity",
+          "key": "toolProgress.WORKFLOW.w1"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "completed"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "dateTime dayOfWeek",
+      "source": "resolver.ts:104-107",
+      "rule": {
+        "type": "condition",
+        "operator": "eq",
+        "left": {
+          "kind": "var",
+          "source": "dateTime",
+          "key": "dayOfWeek"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "Sunday"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "dateTime weekend",
+      "source": "resolver.ts:120-123",
+      "rule": {
+        "type": "condition",
+        "operator": "eq",
+        "left": {
+          "kind": "var",
+          "source": "dateTime",
+          "key": "weekend"
+        },
+        "right": {
+          "kind": "literal",
+          "value": true
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "dateTime hour",
+      "source": "resolver.ts:112-113",
+      "rule": {
+        "type": "condition",
+        "operator": "eq",
+        "left": {
+          "kind": "var",
+          "source": "dateTime",
+          "key": "hour"
+        },
+        "right": {
+          "kind": "literal",
+          "value": 10
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "dateTime month is 1-based",
+      "source": "resolver.ts:108-109",
+      "rule": {
+        "type": "condition",
+        "operator": "eq",
+        "left": {
+          "kind": "var",
+          "source": "dateTime",
+          "key": "month"
+        },
+        "right": {
+          "kind": "literal",
+          "value": 11
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "dateTime unknown key is now",
+      "source": "resolver.ts:124-125",
+      "rule": {
+        "type": "condition",
+        "operator": "gt",
+        "left": {
+          "kind": "var",
+          "source": "dateTime",
+          "key": "whatever"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "2026-01-01"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "attribute is undefined",
+      "source": "resolver.ts:79-81",
+      "rule": {
+        "type": "condition",
+        "operator": "neq",
+        "left": {
+          "kind": "var",
+          "source": "attribute",
+          "key": "x"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "y"
+        }
+      },
+      "expected": true
+    },
+    {
+      "name": "AND of two true",
+      "source": "rule-evaluator.ts:25-29",
+      "rule": {
+        "type": "group",
+        "operator": "AND",
+        "children": [
+          {
+            "type": "condition",
+            "operator": "eq",
+            "left": {
+              "kind": "var",
+              "source": "window",
+              "key": "user.role"
+            },
+            "right": {
+              "kind": "literal",
+              "value": "sales"
+            }
+          },
+          {
+            "type": "condition",
+            "operator": "eq",
+            "left": {
+              "kind": "var",
+              "source": "localStorage",
+              "key": "role"
+            },
+            "right": {
+              "kind": "literal",
+              "value": "admin"
+            }
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "AND with one false",
+      "source": "rule-evaluator.ts:25-29",
+      "rule": {
+        "type": "group",
+        "operator": "AND",
+        "children": [
+          {
+            "type": "condition",
+            "operator": "eq",
+            "left": {
+              "kind": "var",
+              "source": "window",
+              "key": "user.role"
+            },
+            "right": {
+              "kind": "literal",
+              "value": "sales"
+            }
+          },
+          {
+            "type": "condition",
+            "operator": "eq",
+            "left": {
+              "kind": "var",
+              "source": "localStorage",
+              "key": "role"
+            },
+            "right": {
+              "kind": "literal",
+              "value": "x"
+            }
+          }
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "OR with one true",
+      "source": "rule-evaluator.ts:32-35",
+      "rule": {
+        "type": "group",
+        "operator": "OR",
+        "children": [
+          {
+            "type": "condition",
+            "operator": "eq",
+            "left": {
+              "kind": "var",
+              "source": "window",
+              "key": "user.role"
+            },
+            "right": {
+              "kind": "literal",
+              "value": "x"
+            }
+          },
+          {
+            "type": "condition",
+            "operator": "eq",
+            "left": {
+              "kind": "var",
+              "source": "localStorage",
+              "key": "role"
+            },
+            "right": {
+              "kind": "literal",
+              "value": "admin"
+            }
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "OR of two false",
+      "source": "rule-evaluator.ts:32-35",
+      "rule": {
+        "type": "group",
+        "operator": "OR",
+        "children": [
+          {
+            "type": "condition",
+            "operator": "eq",
+            "left": {
+              "kind": "var",
+              "source": "window",
+              "key": "user.role"
+            },
+            "right": {
+              "kind": "literal",
+              "value": "x"
+            }
+          },
+          {
+            "type": "condition",
+            "operator": "eq",
+            "left": {
+              "kind": "var",
+              "source": "localStorage",
+              "key": "role"
+            },
+            "right": {
+              "kind": "literal",
+              "value": "y"
+            }
+          }
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "AND short-circuits before an invalid pattern",
+      "source": "rule-evaluator.ts:26-27",
+      "rule": {
+        "type": "group",
+        "operator": "AND",
+        "children": [
+          {
+            "type": "condition",
+            "operator": "eq",
+            "left": {
+              "kind": "var",
+              "source": "window",
+              "key": "user.role"
+            },
+            "right": {
+              "kind": "literal",
+              "value": "x"
+            }
+          },
+          {
+            "type": "condition",
+            "operator": "regex",
+            "left": {
+              "kind": "var",
+              "source": "page",
+              "key": "path"
+            },
+            "right": {
+              "kind": "literal",
+              "value": "("
+            }
+          }
+        ]
+      },
+      "expected": false
+    },
+    {
+      "name": "OR short-circuits before an invalid pattern",
+      "source": "rule-evaluator.ts:33",
+      "rule": {
+        "type": "group",
+        "operator": "OR",
+        "children": [
+          {
+            "type": "condition",
+            "operator": "eq",
+            "left": {
+              "kind": "var",
+              "source": "window",
+              "key": "user.role"
+            },
+            "right": {
+              "kind": "literal",
+              "value": "sales"
+            }
+          },
+          {
+            "type": "condition",
+            "operator": "regex",
+            "left": {
+              "kind": "var",
+              "source": "page",
+              "key": "path"
+            },
+            "right": {
+              "kind": "literal",
+              "value": "("
+            }
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "nested groups",
+      "source": "rule-evaluator.ts:13-20",
+      "rule": {
+        "type": "group",
+        "operator": "OR",
+        "children": [
+          {
+            "type": "group",
+            "operator": "AND",
+            "children": [
+              {
+                "type": "condition",
+                "operator": "eq",
+                "left": {
+                  "kind": "var",
+                  "source": "window",
+                  "key": "flag"
+                },
+                "right": {
+                  "kind": "literal",
+                  "value": "true"
+                }
+              },
+              {
+                "type": "condition",
+                "operator": "eq",
+                "left": {
+                  "kind": "var",
+                  "source": "device",
+                  "key": "type"
+                },
+                "right": {
+                  "kind": "literal",
+                  "value": "mobile"
+                }
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "operator": "AND",
+            "children": [
+              {
+                "type": "condition",
+                "operator": "contains",
+                "left": {
+                  "kind": "var",
+                  "source": "cookie",
+                  "key": "lang"
+                },
+                "right": {
+                  "kind": "literal",
+                  "value": "US"
+                }
+              },
+              {
+                "type": "condition",
+                "operator": "in",
+                "left": {
+                  "kind": "var",
+                  "source": "augmentation",
+                  "key": "tier"
+                },
+                "right": {
+                  "kind": "literal",
+                  "value": ["gold"]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "expected": true
+    },
+    {
+      "name": "window values are String()ed: true is 'true'",
+      "source": "rule-evaluation-context.service.ts:192-204",
+      "rule": {
+        "type": "condition",
+        "operator": "eq",
+        "left": {
+          "kind": "var",
+          "source": "window",
+          "key": "flag"
+        },
+        "right": {
+          "kind": "literal",
+          "value": true
+        }
+      },
+      "expected": false
+    },
+    {
+      "name": "an invalid pattern fails the pass",
+      "source": "rule-evaluation.service.ts:109-114",
+      "rule": {
+        "type": "condition",
+        "operator": "regex",
+        "left": {
+          "kind": "var",
+          "source": "page",
+          "key": "path"
+        },
+        "right": {
+          "kind": "literal",
+          "value": "("
+        }
+      },
+      "expected": "throws"
+    }
+  ]
+}

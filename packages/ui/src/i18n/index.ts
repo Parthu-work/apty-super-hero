@@ -1,30 +1,34 @@
-// Language resource imports
 import { STORAGE_KEYS } from "@apty/agent-core";
-import enTranslations from "./locales/en.json";
-import zhTranslations from "./locales/zh.json";
 import type { Language, TranslationKey, TranslationResources } from "./types";
 
-const SUPPORTED_LANGUAGES: Language[] = ["en", "zh"];
+// Owner C13 (U-5): a language is a file in ./locales; adding one is all it
+// takes. locales.test.ts holds every file to en.json's keys.
+const files = import.meta.glob<TranslationResources>("./locales/*.json", {
+  eager: true,
+  import: "default",
+});
+
+const translations: Record<Language, TranslationResources> = Object.fromEntries(
+  Object.entries(files).map(([path, resources]) => [
+    path.replace(/^.*\/([\w-]+)\.json$/, "$1"),
+    resources,
+  ]),
+);
+
+export const LANGUAGES: readonly Language[] = Object.keys(translations).sort();
 export const DEFAULT_LANGUAGE: Language = "en";
 export const LANGUAGE_STORAGE_KEY = STORAGE_KEYS.LANGUAGE;
 
-// Translation resources map
-const translations: Record<Language, TranslationResources> = {
-  en: enTranslations as TranslationResources,
-  zh: zhTranslations as TranslationResources,
-};
-
 export function isValidLanguage(value: unknown): value is Language {
-  return value === "en" || value === "zh";
+  return typeof value === "string" && Object.hasOwn(translations, value);
 }
 
-export function detectBrowserLanguage(): Language {
-  const browserLang =
-    typeof navigator !== "undefined" ? navigator.language.toLowerCase() : "";
-  if (browserLang.startsWith("zh")) {
-    return "zh";
-  }
-  return DEFAULT_LANGUAGE;
+/** The language's name in itself, so a new locale file needs no name key. */
+export function languageName(language: Language): string {
+  return (
+    new Intl.DisplayNames([language], { type: "language" }).of(language) ??
+    language
+  );
 }
 
 const getTranslation = (

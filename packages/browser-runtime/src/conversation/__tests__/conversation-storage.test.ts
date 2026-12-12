@@ -1,3 +1,4 @@
+import { symptomsForVersion } from "@apty/agent-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConversationData, UIMessage } from "../types";
 
@@ -26,6 +27,9 @@ vi.mock("../../storage/indexeddb-storage", () => ({
     watch = vi.fn().mockReturnValue(() => {});
   },
 }));
+
+const { forgetCase } = vi.hoisted(() => ({ forgetCase: vi.fn() }));
+vi.mock("../../apty/replay/case-replay", () => ({ forgetCase }));
 
 // Import after mocks are set up
 import { ConversationStorage } from "../conversation-storage";
@@ -94,7 +98,7 @@ describe("ConversationStorage", () => {
 
       const title = (storage as any).generateTitle(messages);
 
-      expect(title).toBe("新对话");
+      expect(title).toBe("New chat");
     });
 
     it("should return default title when user message has no text", () => {
@@ -109,7 +113,7 @@ describe("ConversationStorage", () => {
 
       const title = (storage as any).generateTitle(messages);
 
-      expect(title).toBe("新对话");
+      expect(title).toBe("New chat");
     });
   });
 
@@ -455,6 +459,17 @@ describe("ConversationStorage", () => {
       expect(deleteAgentSessions).toHaveBeenCalledWith(["s1"]);
     });
 
+    it("closes the conversation's Apty case, aborting its content requests (A2)", async () => {
+      storedWithSession("c1", 0);
+      const storage = new ConversationStorage({
+        deleteAgentSessions: vi.fn().mockResolvedValue(undefined),
+      });
+
+      await storage.deleteConversation("c1");
+
+      expect(forgetCase).toHaveBeenCalledWith("c1");
+    });
+
     it("does not call the session store for a conversation without a session", async () => {
       storedWithSession("c1", 0);
       const deleteAgentSessions = vi.fn().mockResolvedValue(undefined);
@@ -597,6 +612,225 @@ describe("ConversationStorage", () => {
       const filtered = (storage as any).filterMessages(messages);
       expect(filtered).toHaveLength(1);
       expect(filtered[0].parts).toHaveLength(2);
+    });
+  });
+});
+
+describe("a case's content is never stored (D-2, AUDIT A13)", () => {
+  beforeEach(() => {
+    for (const key of Object.keys(mockDb)) delete mockDb[key];
+  });
+
+  const turn = (
+    tool: string,
+    id: string,
+    content: string,
+  ): UIMessage["parts"] => [
+    { type: "tool_use", id, name: tool, input: { name: "FIXTURE tour" } },
+    { type: "tool_result", tool_use_id: id, content },
+  ];
+
+  it("saves and updates a case tool's result as a note; other tools' results and the SE's words stay", async () => {
+    const storage = new ConversationStorage();
+    const messages: UIMessage[] = [
+      {
+        id: "u",
+        role: "user",
+        parts: [{ type: "text", text: "the FIXTURE tour does not open" }],
+      },
+      {
+        id: "a",
+        role: "assistant",
+        parts: [
+          ...turn("run_diagnosis", "c1", '{"segment":"FIXTURE-SEGMENT"}'),
+          ...turn("search_kb", "c2", '{"cards":["4001"]}'),
+        ],
+      },
+    ];
+    const id = await storage.saveConversation(messages);
+    const later: UIMessage = {
+      id: "b",
+      role: "assistant",
+      parts: turn("fetch_apty_file", "c3", "FIXTURE-BODY"),
+    };
+    await storage.updateConversation(id, [...messages, later]);
+
+    const stored = JSON.stringify(mockDb[id]);
+    expect(stored).not.toMatch(/FIXTURE-SEGMENT|FIXTURE-BODY/);
+    expect(stored).toContain("4001");
+    expect(stored).toContain("the FIXTURE tour does not open");
+    expect(mockDb[id]?.messages[1]?.parts[1]).toMatchObject({
+      content: '{"notKept":true}',
+    });
+    expect(JSON.stringify(messages)).toContain("FIXTURE-SEGMENT");
+  });
+
+  it("keeps a check's checklist beside the note with each rule's generic label and no text the case read (owner U-1 within D-2, C9-1)", async () => {
+    const storage = new ConversationStorage();
+    const base = { source: "agent", version: "5.x", status: "pass" };
+    const id = await storage.saveConversation([
+      {
+        id: "a",
+        role: "assistant",
+        parts: [
+          ...turn(
+            "run_diagnosis",
+            "c1",
+            JSON.stringify({
+              segment: "FIXTURE-SEGMENT",
+              checklist: [
+                {
+                  ...base,
+                  id: "context",
+                  group: "Context",
+                  label: "Apty 5.x, tenant FIXTURE-TENANT",
+                  source: "page",
+                },
+                {
+                  ...base,
+                  id: "5.x:LD4-G4-04:locale",
+                  group: "Context",
+                  label: "The page's language is FIXTURE-LANGUAGE",
+                  ruleId: "LD4-G4-04",
+                },
+                {
+                  ...base,
+                  id: "load:workflow-0d000000-0000-7000-8000-000000000002.json",
+                  group: "Load",
+                  label: "workflow-0d000000-0000-7000-8000-000000000002.json",
+                  status: "unknown",
+                  reason: "Not published (404).",
+                },
+                {
+                  ...base,
+                  id: "5.x:CNV-09:0d000000-0000-7000-8000-000000000002",
+                  group: "Audience",
+                  label: "The user matches none of FIXTURE-SEGMENT",
+                  status: "fail",
+                  ruleId: "CNV-09",
+                  reason: "FIXTURE-SEGMENT",
+                  evidence: ["FIXTURE-BODY"],
+                },
+                {
+                  ...base,
+                  id: "ask-dapty",
+                  group: "Knowledge",
+                  label: "Ask Dapty asked: gave up",
+                  status: "info",
+                },
+                {
+                  ...base,
+                  id: "5.x:group:workflow",
+                  group: "Not checked",
+                  label: "This check could not run: FIXTURE-ERROR",
+                  status: "unknown",
+                },
+                {
+                  ...base,
+                  id: "not-checked:0",
+                  group: "Not checked",
+                  label: "Whether FIXTURE-SEGMENT applies",
+                  status: "unknown",
+                },
+                {
+                  ...base,
+                  id: "5.x:XX-UNLISTED:FIXTURE-ITEM",
+                  group: "Item",
+                  label: "FIXTURE-ITEM is listed",
+                  ruleId: "XX-UNLISTED",
+                },
+              ],
+            }),
+          ),
+          ...turn("case_intake", "c2", JSON.stringify({ checklist: [] })),
+          ...turn("run_diagnosis", "c3", "not json"),
+        ],
+      },
+    ]);
+    const stored = JSON.stringify(mockDb[id]);
+    expect(stored).not.toMatch(/FIXTURE-|0d000000/);
+    const parts = mockDb[id]?.messages[0]?.parts ?? [];
+    const kept = JSON.parse((parts[1] as { content: string }).content);
+    expect(kept.notKept).toBe(true);
+    expect(
+      kept.checklist.map(
+        (r: {
+          group: string;
+          label: string;
+          status: string;
+          reason?: string;
+        }) => [r.group, r.label, r.status, r.reason],
+      ),
+    ).toEqual([
+      ["Context", "Apty 5.x", "pass", undefined],
+      ["Context", "The language the 4.x player picks", "pass", undefined],
+      ["Load", "workflow-[id].json", "unknown", "Not published (404)."],
+      ["Audience", "Segment membership of the item", "fail", undefined],
+      ["Knowledge", "Ask Dapty asked: gave up", "info", undefined],
+      ["Not checked", "This check could not run", "unknown", undefined],
+      ["Not checked", "Not checked: details not kept", "unknown", undefined],
+      ["Item", "Item: details not kept", "pass", undefined],
+    ]);
+    // Owner C9-1: a rule's row is never stored as a bare rule ID.
+    expect(stored).not.toMatch(/Rule CNV-09/);
+    // Only the check's own result keeps rows.
+    expect(parts[3]).toMatchObject({ content: '{"notKept":true}' });
+    expect(parts[5]).toMatchObject({ content: '{"notKept":true}' });
+  });
+
+  it("keeps a check's version note, rebuilt from the version table, so a reopened chat still names the chosen kind's version name (owner 3b-F3)", async () => {
+    const storage = new ConversationStorage();
+    const id = await storage.saveConversation([
+      {
+        id: "a",
+        role: "assistant",
+        parts: [
+          ...turn(
+            "run_diagnosis",
+            "c1",
+            JSON.stringify({
+              checklist: [
+                {
+                  id: "context",
+                  group: "Context",
+                  label: "Apty 4.x, tenant FIXTURE-TENANT",
+                  source: "page",
+                  version: "4.x",
+                  status: "pass",
+                },
+              ],
+              caseRun: {
+                versionNotes: [
+                  {
+                    kind: "renamed",
+                    version: "4.x",
+                    asked: "S-CHECKLIST",
+                    feature: "FIXTURE-FEATURE",
+                    name: "FIXTURE-NAME",
+                  },
+                  { kind: "renamed", version: "4.x", asked: "FIXTURE-ASKED" },
+                  {
+                    kind: "renamed",
+                    version: "FIXTURE-V",
+                    asked: "S-CHECKLIST",
+                  },
+                ],
+              },
+            }),
+          ),
+        ],
+      },
+    ]);
+    const stored = JSON.stringify(mockDb[id]);
+    expect(stored).not.toMatch(/FIXTURE-/);
+    const parts = mockDb[id]?.messages[0]?.parts ?? [];
+    const kept = JSON.parse((parts[1] as { content: string }).content);
+    expect(kept.caseRun).toEqual({
+      versionNotes: symptomsForVersion(["S-CHECKLIST"], "4.x").notes,
+    });
+    expect(kept.caseRun.versionNotes[0]).toMatchObject({
+      kind: "renamed",
+      name: "onboarding",
     });
   });
 });

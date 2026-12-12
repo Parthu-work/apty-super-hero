@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Apty Client",
+  "description": "A tiny stand-in for the 4.x Apty Client (player3.0) in Extension mode: it injects window.var.js and serves a web-accessible config.json, for the SE-flow replay E2E.",
+  "version": "4.16.0",
+  "content_scripts": [
+    {
+      "matches": ["http://localhost/*"],
+      "js": ["content.js"],
+      "all_frames": false
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "matches": ["<all_urls>"],
+      "resources": ["config.json", "window.var.js"]
+    }
+  ]
+}

@@ -35,13 +35,8 @@ import { createAIProvider } from "./ai-provider";
 
 let ARGS: Record<string, unknown> = {};
 let ARGS_JSON = "";
-function callWith(topK: number): void {
-  ARGS = {
-    query: "content is not visible",
-    topK,
-    layers: null,
-    aptyVersion: null,
-  };
+function callWith(limit: number): void {
+  ARGS = { evidenceId: "ev-FIXTURE", path: "", limit, offset: 0 };
   ARGS_JSON = JSON.stringify(ARGS);
 }
 
@@ -58,7 +53,7 @@ function sse(events: unknown[], named = false): Response {
   });
 }
 
-/** One provider's streamed answer: a search_kb call first, then a short text. */
+/** One provider's streamed answer: a get_evidence_json call first, then a short text. */
 const ANSWERS = {
   anthropic: (call) =>
     sse(
@@ -83,7 +78,7 @@ const ANSWERS = {
               content_block: {
                 type: "tool_use",
                 id: "toolu_1",
-                name: "search_kb",
+                name: "get_evidence_json",
                 input: {},
               },
             }
@@ -128,7 +123,10 @@ const ANSWERS = {
                         index: 0,
                         id: "call_1",
                         type: "function",
-                        function: { name: "search_kb", arguments: ARGS_JSON },
+                        function: {
+                          name: "get_evidence_json",
+                          arguments: ARGS_JSON,
+                        },
                       },
                     ],
                   },
@@ -171,7 +169,7 @@ const ANSWERS = {
               type: "function_call",
               id: "fc_1",
               call_id: "call_1",
-              name: "search_kb",
+              name: "get_evidence_json",
               arguments: "",
             },
           }
@@ -200,7 +198,7 @@ const ANSWERS = {
               type: "function_call",
               id: "fc_1",
               call_id: "call_1",
-              name: "search_kb",
+              name: "get_evidence_json",
               arguments: ARGS_JSON,
               status: "completed",
             },
@@ -230,7 +228,7 @@ const ANSWERS = {
               role: "model",
               parts: [
                 call
-                  ? { functionCall: { name: "search_kb", args: ARGS } }
+                  ? { functionCall: { name: "get_evidence_json", args: ARGS } }
                   : { text: "done" },
               ],
             },
@@ -314,12 +312,12 @@ async function afterToolCall(
 describe("tool input stays validated on every provider path (KB-RAG K25, A1)", () => {
   it.each(
     PATHS,
-  )("%s: search_kb with topK 9 is rejected by the tool's own schema", async (_label, settings, format, model) => {
-    callWith(9);
+  )("%s: get_evidence_json with limit 51 is rejected by the tool's own schema (search_kb removed, owner U-3)", async (_label, settings, format, model) => {
+    callWith(51);
     const rejected = await afterToolCall(settings, ANSWERS[format], model);
     expect(rejected).toContain(INVALID);
 
-    callWith(3);
+    callWith(20);
     const accepted = await afterToolCall(settings, ANSWERS[format], model);
     expect(accepted).not.toContain(INVALID);
   });

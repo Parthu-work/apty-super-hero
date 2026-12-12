@@ -102,10 +102,17 @@ import {
   inspectResource,
   listObservedResources,
 } from "../apty/extension-network-inspector";
+import { setOrgPolicySource } from "../runtime/org-policy";
 import { resetRedactionModeForTests } from "../runtime/redaction-mode";
 import { applyResultPrivacy } from "../runtime/result-privacy";
 import { currentValuePolicy } from "../runtime/value-policy";
 import { allBrowserTools } from "./index";
+
+// These tests cover the Apty Client's record, which the policy must allow (SE flow WP3).
+setOrgPolicySource({
+  read: async () => ({ aptyClientRecord: "optional" }),
+  watch: () => () => {},
+});
 
 const CONV = "conv-url";
 

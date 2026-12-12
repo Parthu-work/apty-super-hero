@@ -4,8 +4,10 @@ import type {
   Agent as OpenAIAgent,
 } from "@openai/agents";
 import type { AiSdkModel } from "@openai/agents-extensions/ai-sdk";
+import type { TurnDecision } from "./agent/turn-decision.js";
+import type { IntakeIds } from "./apty/coverage/intake.js";
+import type { ChecklistRow } from "./case-run/rows.js";
 import type { Context, ContextManager } from "./context/index.js";
-import type { KbFollowUp, TurnDecision } from "./kb/decision.js";
 import type { AgentError } from "./utils/errors.js";
 
 // Re-export types from @openai/agents for convenient access
@@ -143,21 +145,59 @@ export interface AptyAgentOptions<
 }
 
 /** A turn the runtime answered itself, with no model call. */
-export interface LocalAnswer {
-  /** The chat renders `result` as a completed call of this tool. */
+interface LocalAnswerBase {
+  /** The chat renders the result as a completed call of this tool. */
   toolName: string;
   params: unknown;
+  /** What decided the turn (KB-RAG K25, A2), shown with it; never sent to the model. */
+  decision?: TurnDecision;
+}
+
+/** What a local answer settles to: the result the chat renders and the transcript the session keeps. */
+export interface LocalAnswerFinal {
   result: unknown;
   /** The tool output the session keeps for the model to read on later turns. */
   transcript: string;
-  /** What decided the turn (KB-RAG K25, A2), shown with it; never sent to the model. */
+  /** A streamed answer's decision as settled, when the run learned more (the tab's version). */
   decision?: TurnDecision;
+}
+
+export interface SettledLocalAnswer extends LocalAnswerBase, LocalAnswerFinal {
+  progress?: never;
+  final?: never;
+}
+
+/**
+ * SE flow WP7 (AUDIT-CORRECTIONS B1): an answer that streams checklist rows
+ * while the checks run, then settles. Only `final` reaches the model and
+ * the case record.
+ */
+export interface StreamingLocalAnswer extends LocalAnswerBase {
+  progress: AsyncIterable<ChecklistRow>;
+  final: Promise<LocalAnswerFinal>;
+  /**
+   * SE flow WP10 (AUDIT-CORRECTIONS C7): what arrives after the result,
+   * such as Ask Dapty's guidance, merged into the shown result once it
+   * settles. Never in the transcript or the case record.
+   */
+  after?: Promise<Record<string, unknown> | undefined>;
+}
+
+export type LocalAnswer = SettledLocalAnswer | StreamingLocalAnswer;
+
+/** The answer once settled: a streaming answer's `final` awaited (its rows are not read). */
+export async function settledAnswer(
+  answer: LocalAnswer,
+): Promise<SettledLocalAnswer> {
+  if (!answer.final) return answer;
+  const { progress: _rows, final, ...base } = answer;
+  return { ...base, ...(await final) };
 }
 
 /** No local answer: the model takes the turn, and the chat shows why. */
 export interface LocalDecision {
   decision: TurnDecision;
-  /** A fixed instruction added to this turn's system prompt, such as `KB_NO_CARD_INSTRUCTION` (K27, F2). */
+  /** A fixed instruction added to this turn's system prompt, (K27, F2). */
   modelInstruction?: string;
 }
 
@@ -168,6 +208,12 @@ export interface LocalDecision {
 export interface RunCheckRequest {
   packId: string;
   kind?: string;
+  /** SE flow WP6: the intake card's Run checks, with the IDs as the SE left them. */
+  context?: IntakeIds;
+  /** SE flow WP10: Re-check, which re-reads the files with conditional requests and re-probes the page. */
+  fresh?: boolean;
+  /** Ask-first: the item is looked up in the published content on this pass, after its intake. */
+  findItem?: boolean;
 }
 
 export type LocalResponder = (
@@ -286,8 +332,6 @@ export interface ChatOptions {
   skipLocalResponder?: boolean;
   /** A fixed instruction added to this turn's system prompt. */
   turnInstruction?: string;
-  /** With `skipLocalResponder`: the KB outcome the turn follows, for its decision record (K29, B6). */
-  followsKb?: KbFollowUp;
   /** Run this check on the message instead of routing it by its words (K27, E5). */
   runCheck?: RunCheckRequest;
 }
@@ -313,7 +357,14 @@ export type AgentEvent =
       params: unknown;
     }
   | { type: "tool_call_start"; toolName: string; params: unknown }
+  | { type: "tool_call_progress"; toolName: string; progress: ChecklistRow }
   | { type: "tool_call_complete"; toolName: string; result: unknown }
+  /** SE flow WP10 (C7): fields merged into a completed local answer's shown result. */
+  | {
+      type: "tool_call_update";
+      toolName: string;
+      patch: Record<string, unknown>;
+    }
   | { type: "tool_call_error"; toolName: string; error: Error }
   | { type: "contexts_attached"; contexts: Context[] }
   | { type: "contexts_loaded"; providerId: string; count: number }

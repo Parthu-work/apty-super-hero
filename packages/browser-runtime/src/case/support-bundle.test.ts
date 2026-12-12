@@ -1,5 +1,6 @@
 import { newCase, siteKeyOf } from "@apty/agent-core";
 import { describe, expect, it } from "vitest";
+import { forgetCaseIds, rememberCaseIds } from "../apty/case-run/known-ids.js";
 import { supportFieldsFor } from "../apty/diagnosis/support-fields.js";
 import type { DiagnosisResult } from "../apty/diagnosis/types.js";
 import { redactTextStrict } from "../runtime/redaction-mode.js";
@@ -161,6 +162,24 @@ describe("buildSupportBundle", () => {
       expect(text).not.toContain(CHUNK_WORD);
     }
     expect(json).toContain("https://customer-app/leads/:id");
+  });
+
+  // Owner review of 42b4cd6c: a 4.x tenant key has no shape a rule catches.
+  it("holds none of the case's tenant, application or environment IDs, by value", () => {
+    rememberCaseIds("yA87eWGa", "301");
+    try {
+      const { json, markdown } = build({
+        consoleErrors: ["[Apty] flow.json for yA87eWGa, app 301: HTTP 404"],
+        record: { ...record(), environment: "yA87eWGa" },
+      });
+      for (const text of [json, markdown]) {
+        expect(text).not.toContain("yA87eWGa");
+        expect(text).not.toMatch(/\b301\b/);
+      }
+      expect(json).toContain("wf-1001");
+    } finally {
+      forgetCaseIds();
+    }
   });
 
   it("cuts each file entry to 4 KB and the bundle to 200 KB, trimming file entries first", () => {

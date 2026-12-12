@@ -146,6 +146,23 @@ describe("answerLookup (KB-RAG K27, E4)", () => {
     );
   });
 
+  it("names the given environment when all three IDs were given, as app-urls.json is not read (WP15)", () => {
+    const { "app-urls.json": _skipped, ...files } = FIVE_X.files;
+    expect(
+      answerLookup(
+        { kind: "environment" },
+        {
+          ...FIVE_X,
+          files,
+          idsGiven: { applicationId: "a1", environmentId: "e1" },
+        },
+      ),
+    ).toMatchObject({
+      status: "answered",
+      message: { key: "environmentGiven", values: { env: "e1" } },
+    });
+  });
+
   it("says the file could not be read rather than answer without it", () => {
     const missing = answerLookup(
       { kind: "show", item: "Beta Intake" },
@@ -469,5 +486,173 @@ describe("answerLookup: choices the SE can tell apart (KB-RAG K28, F2)", () => {
       "Alpha Ledger Page (wf-1)",
       "Alpha Ledger Page Tour (wf-2, hidden)",
     ]);
+  });
+});
+
+describe("lookups for every kind of item, 4.x and 5.x", () => {
+  const withKinds = (version: "4.x" | "5.x"): ClientEvidence =>
+    version === "5.x"
+      ? {
+          ...FIVE_X,
+          files: {
+            ...FIVE_X.files,
+            "tooltip.json": ok("tooltip.json", [
+              { sourceId: "tt-1", name: "Code Hint" },
+            ]),
+            "launcher.json": ok("launcher.json", [
+              { sourceId: "ln-1", name: "Open Vendor Claim" },
+            ]),
+            "announcement.json": ok("announcement.json", [
+              { sourceId: "an-1", name: "Open Vendor Claim" },
+            ]),
+            "segment.json": ok("segment.json", [
+              {
+                id: "s-1",
+                name: "All Users",
+                isActive: true,
+                workflowIds: ["wf-1"],
+                tooltipIds: ["tt-1"],
+                launcherIds: [],
+              },
+            ]),
+          },
+        }
+      : {
+          ...FOUR_X,
+          files: {
+            ...FOUR_X.files,
+            "tooltip.json": ok("tooltip.json", [{ id: 31, name: "Code Hint" }]),
+            "launcher.json": ok("launcher.json", [
+              { id: 41, name: "Open Vendor Claim" },
+            ]),
+            "announcement.json": ok("announcement.json", [
+              { id: 51, name: "Open Vendor Claim" },
+            ]),
+            "onboarding.json": ok("onboarding.json", [
+              { id: 61, name: { en: "First Week Tasks" } },
+            ]),
+            "segments.json": ok("segments.json", [
+              {
+                id: 21,
+                name: "All Users",
+                flows: [11],
+                tooltips: [31],
+                launchers: [],
+              },
+            ]),
+          },
+        };
+
+  it.each([
+    [
+      "check if Code Hint tooltip is present in all-users segment",
+      {
+        kind: "membership",
+        item: "Code Hint",
+        segment: "all-users",
+        itemKind: "tooltip",
+      },
+    ],
+    [
+      "which launchers are in the All Users segment",
+      { kind: "segmentMembers", segment: "All Users", itemKind: "launcher" },
+    ],
+    [
+      "which segments is launcher 'Open Vendor Claim' in",
+      {
+        kind: "itemSegments",
+        item: "Open Vendor Claim",
+        itemKind: "launcher",
+      },
+    ],
+  ])("routes %s with its kind", (message, question) => {
+    expect(routeLookup(message)).toEqual(question);
+  });
+
+  describe.each(["4.x", "5.x"] as const)("%s", (version) => {
+    const files = withKinds(version);
+
+    it("answers a tooltip's membership from the segment's tooltip list", () => {
+      expect(
+        answerLookup(
+          {
+            kind: "membership",
+            item: "Code Hint",
+            segment: "All Users",
+            itemKind: "tooltip",
+          },
+          files,
+        ),
+      ).toMatchObject({
+        status: "answered",
+        message: { key: "member" },
+        columns: ["item", "segment", "listed", "segmentOn"],
+      });
+      expect(
+        answerLookup(
+          {
+            kind: "membership",
+            item: "Open Vendor Claim",
+            segment: "All Users",
+            itemKind: "launcher",
+          },
+          files,
+        ),
+      ).toMatchObject({ status: "answered", message: { key: "notMember" } });
+    });
+
+    it("finds a name no workflow has among the other kinds", () => {
+      expect(
+        answerLookup(
+          { kind: "membership", item: "Code Hint", segment: "All Users" },
+          files,
+        ),
+      ).toMatchObject({
+        status: "answered",
+        asked: { itemKind: "tooltip" },
+        message: { key: "member" },
+      });
+    });
+
+    it("asks which item when two other kinds have the name", () => {
+      const answer = answerLookup(
+        { kind: "itemSegments", item: "Open Vendor Claim" },
+        files,
+      );
+      expect(answer).toMatchObject({
+        status: "ambiguous",
+        message: { key: "itemAmbiguous", values: { nouns: "items" } },
+        ask: { what: "item" },
+      });
+      expect(answer.ask?.options.map((o) => o.answer.asked.itemKind)).toEqual([
+        "launcher",
+        "announcement",
+      ]);
+    });
+
+    it("names the kind when no item of it has the name", () => {
+      expect(
+        answerLookup(
+          { kind: "show", item: "Missing Hint", itemKind: "tooltip" },
+          files,
+        ).headline,
+      ).toBe('No tooltip named "Missing Hint" is in tooltip.json.');
+    });
+  });
+
+  it("says 4.x segments do not list onboarding tasks, rather than answer no", () => {
+    expect(
+      answerLookup(
+        {
+          kind: "itemSegments",
+          item: "First Week Tasks",
+          itemKind: "checklist",
+        },
+        withKinds("4.x"),
+      ),
+    ).toMatchObject({
+      status: "not_found",
+      message: { key: "segmentsDoNotList" },
+    });
   });
 });

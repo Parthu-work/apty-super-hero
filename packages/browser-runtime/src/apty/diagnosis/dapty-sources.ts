@@ -17,6 +17,7 @@ import {
 } from "../service-worker-diagnostics.js";
 import {
   type AptyFilesReaders,
+  conversationOf,
   createAptyFiles,
   DEFAULT_APTY_FILES_READERS,
   tabOf,
@@ -54,8 +55,30 @@ interface DaptyReaders extends AptyFilesReaders {
   ) => Promise<DaptyEvidence>;
 }
 
+/** The chat as it stands with the Client record off, before the Agent's own reads. */
+const RECORD_OFF: DaptyEvidence = {
+  source: "client",
+  connection: {
+    ok: false,
+    failure: "apty_files_unread",
+    message:
+      "the chat was not found on the page, in Apty's stored chats, or in the Widget.",
+  },
+  turns: [],
+  calls: 0,
+  storedChats: 0,
+  suggestionIds: false,
+};
+
 const holdsChat = (evidence: DaptyEvidence) =>
   evidence.connection.ok && (evidence.turns.length > 0 || evidence.calls > 0);
+
+const held = (evidence: DaptyEvidence) => ({
+  used: holdsChat(evidence),
+  calls: evidence.calls,
+  turns: evidence.turns.length,
+  ...(evidence.connection.ok ? {} : { reason: evidence.connection.failure }),
+});
 
 /**
  * The `daptyOf` and `daptyFilesOf` sources for `createDiagnosisResponder`.
@@ -73,14 +96,6 @@ export function createDaptySource(readers: DaptyReaders) {
     trace?: DaptyTrace,
   ): Promise<DaptyEvidence> {
     const tab = tabOf(runContext);
-    const held = (evidence: DaptyEvidence) => ({
-      used: holdsChat(evidence),
-      calls: evidence.calls,
-      turns: evidence.turns.length,
-      ...(evidence.connection.ok
-        ? {}
-        : { reason: evidence.connection.failure }),
-    });
 
     if (tab !== undefined && readers.pageCalls) {
       const { pageCalls } = readers;
@@ -95,6 +110,10 @@ export function createDaptySource(readers: DaptyReaders) {
         held,
       );
       if (holdsChat(page)) return page;
+    }
+    if ((await apty.clientRecord()) === "off") {
+      if (trace) trace.clientPing ??= "record-off";
+      return ownChat(runContext, tab, RECORD_OFF, trace);
     }
     const id = await apty.clientIdFor(tab, clientExtensionId, trace);
     const [recorded, reported] = await Promise.all([
@@ -130,9 +149,23 @@ export function createDaptySource(readers: DaptyReaders) {
       };
     }
     if (holdsChat(recorded)) return recorded;
+    return ownChat(runContext, tab, recorded, trace);
+  }
 
+  /** The stored chat, then the Widget's panel: what the Agent reads without the Client. */
+  async function ownChat(
+    runContext: unknown,
+    tab: number | undefined,
+    recorded: DaptyEvidence,
+    trace?: DaptyTrace,
+  ): Promise<DaptyEvidence> {
     let unread: StoredChatUnread | undefined;
-    const cdn = await apty.cdnFor(tab, DAPTY_FILES, true);
+    const cdn = await apty.cdnFor(
+      tab,
+      DAPTY_FILES,
+      true,
+      conversationOf(runContext),
+    );
     if (trace) trace.cdnAllowed = cdn !== undefined;
     if (cdn) {
       const stored = await traced(

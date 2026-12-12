@@ -1,0 +1,784 @@
+/**
+ * The Scripts group (SE flow WP16): the static checks on the customer
+ * scripts in the case's files, for both versions. It reads the files the
+ * case fetched, parses each script with the player's wrapper and never runs
+ * any of them (O-4 off). A row names the script by its owner and field and
+ * never prints it.
+ */
+import {
+  type AptyVersion,
+  type InventoryFile,
+  inventory,
+  parseScript,
+  type ScriptEntry,
+  type ScriptKind,
+  type SelectorRef,
+  type SymptomId,
+  scriptVerdicts,
+  staticFacts,
+  WRAPPERS,
+} from "@apty/agent-core";
+import {
+  type CheckGroupPack,
+  collect,
+  type FilesContext,
+  type Finding,
+  type GroupInputBase,
+  type GroupOutput,
+} from "../diagnosis/check-group.js";
+import { flowStepsFile } from "../diagnosis/content-not-visible-4x.js";
+import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
+import type { PageFacts5x } from "../diagnosis/workflow-5x.js";
+import {
+  type LookupResult,
+  lookupKey,
+  MAX_CASE_LOOKUPS,
+} from "../probes/script-lookups.js";
+import type { WorldReadRequest } from "../probes/world-reads.js";
+import { userSessionRows } from "./user-session-5x.js";
+import { worldReadRequest, worldReadRows } from "./world-reads.js";
+
+const CARD_PAGE_ID = "1496842241";
+/** The coverage-manifest condition of a rule for the version (`SCR-02/5x`); a script with no problem is SCR-02's. */
+const conditionOf = (ruleId: string, version: AptyVersion) =>
+  `${ruleId === "SCR-OK" ? "SCR-02" : ruleId}/${version === "4.x" ? "4x" : "5x"}`;
+
+const STEP_SYMPTOMS = new Set<SymptomId>(["S-LAUNCH", "S-STEP"]);
+
+/** application-script.json's scripts, read by their own group. */
+const APPLICATION_SCRIPTS = new Set<ScriptKind>(["augmentation", "load"]);
+
+function filesOf(evidence: GroupInputBase["evidence"]): InventoryFile[] {
+  return Object.values(evidence.files)
+    .filter((f) => f.status === "ok" || f.status === "empty")
+    .map((f) => ({
+      name: f.name,
+      ...(f.json !== undefined ? { json: f.json } : {}),
+      ...(f.text !== undefined ? { text: f.text } : {}),
+    }));
+}
+
+function scriptFindings(
+  version: AptyVersion,
+  input: GroupInputBase & { page?: PageFacts4x | unknown },
+  keep: (kind: ScriptKind) => boolean,
+): Finding[] {
+  const mode = (input.page as PageFacts4x | PageFacts5x | undefined)?.mode;
+  return inventory(version, filesOf(input.evidence), mode)
+    .filter((script) => keep(script.kind))
+    .flatMap((script) =>
+      scriptVerdicts(script).map((verdict): Finding => {
+        return {
+          ruleId: verdict.ruleId,
+          condition: conditionOf(verdict.ruleId, version),
+          group: "Scripts",
+          label: verdict.summary,
+          status: verdict.status,
+          ...(verdict.inferred ? { inferred: true } : {}),
+          evidence: verdict.evidence,
+          ...(verdict.fix ? { fix: verdict.fix, reason: verdict.summary } : {}),
+          subject: `${script.id}:${verdict.ruleId}`,
+          cardPageId: CARD_PAGE_ID,
+        };
+      }),
+    );
+}
+
+/** Each script's document-wide element lookups (SCR-08), for scripts that parse. */
+function lookupsOf(
+  entries: ScriptEntry[],
+): Array<{ script: ScriptEntry; lookups: SelectorRef[] }> {
+  return entries.flatMap((script) => {
+    const parsed = parseScript(script.source, WRAPPERS[script.wrapper]);
+    if (!parsed.ok) return [];
+    const { lookups } = staticFacts(parsed.body);
+    return lookups.length > 0 ? [{ script, lookups }] : [];
+  });
+}
+
+/** SCR-09: what to ask the page for the case's scripts, segments and rules. */
+export function scriptWorldReadRequest(
+  version: AptyVersion,
+  evidence: GroupInputBase["evidence"],
+): WorldReadRequest {
+  return worldReadRequest(
+    version,
+    evidence,
+    inventory(version, filesOf(evidence)),
+  );
+}
+
+/** SCR-09 rows for the group's scripts (and, for the 4.x Scripts group, the segments and rules). */
+function worldFindings(
+  version: AptyVersion,
+  input: GroupInputBase & { page?: unknown },
+  keep: (kind: ScriptKind) => boolean,
+  withSegmentsAndRules: boolean,
+): Finding[] {
+  const mode = (input.page as PageFacts4x | PageFacts5x | undefined)?.mode;
+  const entries = inventory(version, filesOf(input.evidence), mode).filter(
+    (s) => keep(s.kind),
+  );
+  return worldReadRows(version, input, entries, withSegmentsAndRules).map(
+    (row) => ({ ...row, cardPageId: CARD_PAGE_ID }),
+  );
+}
+
+/** The distinct element lookups of every script in the case's files, for the page read (SCR-08). */
+export function scriptLookupRefs(
+  version: AptyVersion,
+  evidence: GroupInputBase["evidence"],
+): SelectorRef[] {
+  const refs = new Map<string, SelectorRef>();
+  for (const { lookups } of lookupsOf(inventory(version, filesOf(evidence)))) {
+    for (const ref of lookups) {
+      if (refs.size < MAX_CASE_LOOKUPS) refs.set(lookupKey(ref), ref);
+    }
+  }
+  return [...refs.values()];
+}
+
+const LOOKUP_KIND: Record<SelectorRef["how"], string> = {
+  css: "a CSS selector",
+  id: "an element ID",
+  class: "a class name",
+  tag: "a tag name",
+  name: "a name attribute",
+  xpath: "an XPath",
+};
+
+/**
+ * SCR-08 (inferred, coverage manifest): each element lookup a script names
+ * should find a visible element on the page (5.x
+ * element-identification.ts:81-94@3f3adba; 4.x
+ * element-identification.helpers.ts:29-41@bbb4cbc). The player never
+ * extracts selectors, so a miss is a candidate. A row names a lookup by
+ * its place in the script, never by its text.
+ */
+function lookupFindings(
+  version: AptyVersion,
+  input: GroupInputBase & { page?: unknown },
+  keep: (kind: ScriptKind) => boolean,
+): Finding[] {
+  const mode = (input.page as PageFacts4x | PageFacts5x | undefined)?.mode;
+  const seen = (input.page as PageFacts4x | PageFacts5x | undefined)?.lookups;
+  if (!seen) return [];
+  const condition = `SCR-08/${version === "4.x" ? "4x" : "5x"}`;
+  return lookupsOf(
+    inventory(version, filesOf(input.evidence), mode).filter((s) =>
+      keep(s.kind),
+    ),
+  ).flatMap(({ script, lookups }): Finding[] => {
+    const subject = `${script.owner} → ${script.field}`;
+    const base = {
+      ruleId: "SCR-08" as const,
+      condition,
+      group: "Scripts" as const,
+      evidence: [`${script.file}: ${script.field}`],
+      cardPageId: CARD_PAGE_ID,
+    };
+    const out: Finding[] = [];
+    let unchecked = 0;
+    lookups.forEach((ref, index) => {
+      const result: LookupResult | undefined = seen[lookupKey(ref)];
+      if (!result) {
+        unchecked += 1;
+        return;
+      }
+      const which = `lookup ${index + 1} of ${lookups.length} (${LOOKUP_KIND[ref.how]})`;
+      const at = `${script.id}:SCR-08:${index}`;
+      if (result.state === "invalid") {
+        out.push({
+          ...base,
+          label: `${subject}: element ${which} could not be checked`,
+          status: "unknown",
+          reason: `${subject}: the browser does not accept ${which} as written (a jQuery-only selector such as :visible or :contains?), so whether it finds an element was not checked.`,
+          subject: at,
+        });
+        return;
+      }
+      if (result.count > 0 && result.visible) return;
+      out.push({
+        ...base,
+        label:
+          result.count === 0
+            ? `${subject}: element ${which} finds nothing on this page`
+            : `${subject}: element ${which} finds only hidden elements`,
+        status: "unknown",
+        candidate: true,
+        reason: `${subject}: ${result.count === 0 ? `element ${which} matches no element` : `element ${which} matches ${result.count} element(s), none of them visible,`} in the page's top frame now, so the script likely finds no usable element here. The player does not check a script's lookups itself, so this is a lead, not a decided cause.`,
+        fix: "On the page where the script should work, try the script's lookup in the browser's developer tools; if it finds nothing, update the script in Studio and publish again.",
+        subject: at,
+      });
+    });
+    if (out.length > 0) return out;
+    if (unchecked > 0) {
+      return [
+        {
+          ...base,
+          label: `${subject}: ${unchecked} of its element lookups were not checked`,
+          status: "unknown",
+          reason: `A case checks at most ${MAX_CASE_LOOKUPS} element lookups, so ${unchecked} of this script's were not read.`,
+          subject: `${script.id}:SCR-08`,
+        },
+      ];
+    }
+    return [
+      {
+        ...base,
+        label: `${subject}: its ${lookups.length === 1 ? "element lookup finds a visible element" : `${lookups.length} element lookups find visible elements`} on this page`,
+        status: "pass",
+        subject: `${script.id}:SCR-08`,
+      },
+    ];
+  });
+}
+
+function runScripts(
+  version: AptyVersion,
+  input: GroupInputBase & { page?: PageFacts4x | unknown },
+): GroupOutput {
+  const findings = scriptFindings(
+    version,
+    input,
+    (kind) => !APPLICATION_SCRIPTS.has(kind),
+  );
+  return collect(version, [
+    ...findings,
+    ...lookupFindings(version, input, (kind) => !APPLICATION_SCRIPTS.has(kind)),
+    ...worldFindings(
+      version,
+      input,
+      (kind) => !APPLICATION_SCRIPTS.has(kind),
+      true,
+    ),
+    ...(version === "5.x"
+      ? augmentationFindings(
+          input.evidence,
+          input.page as PageFacts5x | undefined,
+        )
+      : []),
+    ...(version === "4.x"
+      ? [
+          ...cspFindings(
+            scripts4xOf(input),
+            input.page as PageFacts4x | undefined,
+            input.evidence,
+          ),
+          ...segmentDataFindings(
+            input.evidence,
+            input.page as PageFacts4x | undefined,
+          ),
+          ...segmentPathFindings(input.evidence),
+          ...flowControlFindings(scripts4xOf(input)),
+        ]
+      : []),
+  ]);
+}
+
+type Rec = Record<string, unknown>;
+const isRec = (v: unknown): v is Rec =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** The top-level augmentation keys each 5.x rule and the user ID read, with who reads them. */
+function augmentationUses(
+  evidence: GroupInputBase["evidence"],
+): Map<string, string> {
+  const uses = new Map<string, string>();
+  const visit = (node: unknown, owner: string) => {
+    if (!isRec(node)) return;
+    const left = node.left;
+    if (
+      node.type === "condition" &&
+      isRec(left) &&
+      left.source === "augmentation" &&
+      typeof left.key === "string" &&
+      left.key !== ""
+    ) {
+      const key = left.key.split(".")[0] as string;
+      if (!uses.has(key)) uses.set(key, owner);
+    }
+    if (Array.isArray(node.children)) {
+      for (const child of node.children) visit(child, owner);
+    }
+  };
+  const rules = evidence.files["rule.json"];
+  if (rules?.status === "ok" && Array.isArray(rules.json)) {
+    for (const rule of rules.json.filter(isRec)) {
+      visit(rule.definition, `rule "${String(rule.name ?? rule.id ?? "?")}"`);
+    }
+  }
+  const appData = evidence.files["app-data.json"];
+  const ident =
+    appData?.status === "ok" &&
+    isRec(appData.json) &&
+    isRec(appData.json.config)
+      ? appData.json.config.userIdentificationConfig
+      : undefined;
+  if (
+    isRec(ident) &&
+    ident.type === "Augmentation" &&
+    typeof ident.value === "string" &&
+    ident.value
+  ) {
+    const key = ident.value.split(".")[0] as string;
+    if (!uses.has(key)) uses.set(key, "the user ID (userIdentificationConfig)");
+  }
+  return uses;
+}
+
+/**
+ * SCR-10: each augmentation key a 5.x rule or the user ID reads must be one
+ * the page's `window.aptyAugmentation` holds. DOM_CHANGE scripts merge their
+ * results into it (apty-dap @3f3adba
+ * `player-rule-evaluation.bindings.ts:132-184`,
+ * `window-ipc-handles.service.ts:62-75`). The keys are read in the MAIN
+ * world; nothing runs.
+ */
+function augmentationFindings(
+  evidence: GroupInputBase["evidence"],
+  page: PageFacts5x | undefined,
+): Finding[] {
+  const uses = augmentationUses(evidence);
+  const seen = page?.augmentation;
+  if (uses.size === 0 || !seen) return [];
+  const out: Finding[] = [];
+  if (seen.state === "unreadable") {
+    return [
+      {
+        ruleId: "SCR-10",
+        condition: "SCR-10/5x",
+        group: "Scripts",
+        label:
+          "The page's augmentation could not be read without running page code",
+        status: "unknown",
+        candidate: true,
+        reason:
+          "window.aptyAugmentation is a getter on this page, so its keys were not read.",
+        subject: "augmentation",
+        cardPageId: CARD_PAGE_ID,
+      },
+    ];
+  }
+  const present = new Set(seen.state === "keys" ? seen.keys : []);
+  for (const [key, owner] of uses) {
+    if (present.has(key)) continue;
+    out.push({
+      ruleId: "SCR-10",
+      condition: "SCR-10/5x",
+      group: "Scripts",
+      label: `Augmentation key "${key}" is missing on this page`,
+      status: "fail",
+      reason: `Key "${key}" is used by ${owner}, but the page's window.aptyAugmentation has no such key, so no DOM_CHANGE script produced it here and the value reads as missing.`,
+      fix: "Check the application's DOM_CHANGE script that should set this key, or the key's name in the rule.",
+      evidence: [
+        `window.aptyAugmentation: ${seen.state === "keys" ? `${seen.keys.length} keys` : "absent"}`,
+      ],
+      subject: `augmentation:${key}`,
+      cardPageId: CARD_PAGE_ID,
+    });
+  }
+  if (
+    seen.state === "absent" &&
+    page?.widgetPresent === true &&
+    out.length > 0
+  ) {
+    out.push({
+      ruleId: "SCR-10",
+      condition: "C-9",
+      group: "Scripts",
+      label: "No augmentation at all while the widget is on the page",
+      status: "info",
+      reason:
+        "The widget is on the page but window.aptyAugmentation is not: the player's window script may not be running (see C-9).",
+      subject: "augmentation:c-9",
+      cardPageId: CARD_PAGE_ID,
+    });
+  }
+  return out;
+}
+
+/**
+ * Storage conditions are read from the page, not the segment script
+ * (setApplicationStorageData, segments.helpers.ts:92-113@bbb4cbc).
+ */
+const STORAGE_CATEGORIES = new Set([
+  "LOCAL_STORAGE",
+  "SESSION_STORAGE",
+  "WINDOW_VARIABLE",
+]);
+
+/** The segment-script keys each 4.x segment and a Custom user ID read, with who reads them. */
+function segmentDataUses(
+  evidence: GroupInputBase["evidence"],
+): Map<string, string> {
+  const uses = new Map<string, string>();
+  for (const { segment, condition } of segmentConditions(evidence)) {
+    const path =
+      typeof condition.key === "string"
+        ? condition.key.replace(/^\$\.?/, "")
+        : "";
+    const key = /^application_customData(?:\.|\[['"]?)([^.[\]'"]+)/.exec(
+      path,
+    )?.[1];
+    if (key && !uses.has(key)) uses.set(key, `segment "${segment}"`);
+  }
+  const appData = evidence.files["app-data.json"];
+  const ident =
+    appData?.status === "ok" && isRec(appData.json)
+      ? appData.json.userIdentification
+      : undefined;
+  if (
+    isRec(ident) &&
+    ident.type === "Custom" &&
+    typeof ident.value === "string" &&
+    ident.value &&
+    !uses.has(ident.value)
+  ) {
+    uses.set(ident.value, "the user ID (userIdentification Custom)");
+  }
+  return uses;
+}
+
+/**
+ * SCR-11/4x: each segment-script key a 4.x segment
+ * (`application_customData.<key>`, common-store-utils.ts:96-99) or a Custom
+ * user ID (top level, user-identification.effects.ts:135-138@bbb4cbc) reads
+ * must be in the script's result. Readable only from an injected player's
+ * page window; in Extension mode the result stays in the player's content
+ * script, so the row is "?".
+ */
+function segmentDataFindings(
+  evidence: GroupInputBase["evidence"],
+  page: PageFacts4x | undefined,
+): Finding[] {
+  const uses = segmentDataUses(evidence);
+  if (uses.size === 0 || !page?.mode) return [];
+  const base = {
+    ruleId: "SCR-11" as const,
+    condition: "SCR-11/4x",
+    group: "Scripts" as const,
+    cardPageId: CARD_PAGE_ID,
+  };
+  const keys = [...uses.keys()].slice(0, 5).join(", ");
+  if (page.mode === "extension") {
+    return [
+      {
+        ...base,
+        label: "The segment script's keys cannot be read in Extension mode",
+        status: "unknown",
+        reason: `In Extension mode the player keeps the segment script's result in its own content script, which the Agent cannot read, so whether it holds ${keys} is not known.`,
+        subject: "segment-data",
+      },
+    ];
+  }
+  const seen = page.segmentData;
+  if (!seen || seen.state === "unreadable") {
+    return [
+      {
+        ...base,
+        label: "The segment script's keys could not be read",
+        status: "unknown",
+        candidate: true,
+        reason: seen
+          ? "window.__APTY_ADVANCED_JS_DATA__ is a getter on this page, so its keys were not read."
+          : "The page's segment-script result was not read.",
+        subject: "segment-data",
+      },
+    ];
+  }
+  const present = new Set(seen.state === "keys" ? seen.keys : []);
+  const out: Finding[] = [];
+  for (const [key, owner] of uses) {
+    if (present.has(key)) continue;
+    out.push({
+      ...base,
+      label: `Segment-script key "${key}" is missing on this page`,
+      status: "fail",
+      reason: `Key "${key}" is read by ${owner}, but the segment script's result on this page has no such key, so it reads as undefined.`,
+      fix: "Make segment-js return this key (a top-level property of the object it returns), or fix the key's name in the segment.",
+      evidence: [
+        `window.__APTY_ADVANCED_JS_DATA__: ${seen.state === "keys" ? `${seen.keys.length} keys` : "absent"}`,
+      ],
+      subject: `segment-data:${key}`,
+    });
+  }
+  return out;
+}
+
+/** The 4.x segments' non-storage conditions, with their segment's name. */
+function segmentConditions(
+  evidence: GroupInputBase["evidence"],
+): { segment: string; condition: Rec }[] {
+  const segments = evidence.files["segments.json"];
+  if (segments?.status !== "ok" || !Array.isArray(segments.json)) return [];
+  return segments.json.filter(isRec).flatMap((segment) => {
+    const name = String(segment.name ?? segment.id ?? "?");
+    const groups = Array.isArray(segment.conditions) ? segment.conditions : [];
+    return groups
+      .flat()
+      .filter(isRec)
+      .filter((c) => !STORAGE_CATEGORIES.has(String(c.category)))
+      .map((condition) => ({ segment: name, condition }));
+  });
+}
+
+/**
+ * SCR-17/4x: the 4.x player's JSONPath walks a list only through items whose
+ * own index is also a value later in the list (`val.indexOf(i) > 0`,
+ * segment-executor.helpers.ts:78-84@bbb4cbc), so a `*` or `..` key over a
+ * list almost never matches. Whether the value is a list is the page's data:
+ * "?" with the key.
+ */
+function segmentPathFindings(evidence: GroupInputBase["evidence"]): Finding[] {
+  const seen = new Set<string>();
+  return segmentConditions(evidence).flatMap(({ segment, condition }) => {
+    const key = typeof condition.key === "string" ? condition.key : "";
+    if (!/\*|\.\.|\[\?\(/.test(key) || seen.has(`${segment}\n${key}`)) {
+      return [];
+    }
+    seen.add(`${segment}\n${key}`);
+    return [
+      {
+        ruleId: "SCR-17" as const,
+        condition: "SCR-17/4x",
+        group: "Scripts" as const,
+        label: `Segment "${segment}" reads "${key}" with a wildcard`,
+        status: "unknown" as const,
+        reason: `Over a list, the 4.x player's JSONPath visits an item only when its own index is also a value later in the list, so "${key}" almost never matches a list and segment "${segment}" stays inactive; over an object it works. Whether the value is a list is the page's data.`,
+        evidence: [`segments.json: segment "${segment}"`],
+        subject: `segment-path:${segment}:${key}`,
+        cardPageId: CARD_PAGE_ID,
+      },
+    ];
+  });
+}
+
+/**
+ * D-09 (letznav-api.helpers.ts:33-69, play-flow.effects.ts:444-474,593-628@bbb4cbc):
+ * a step script's `pauseFlow` ends the run (nullifyPlayFlowStep clears the
+ * flow, its step and the Client's saved run, AUDIT-CORRECTIONS D5) and
+ * `fail` cancels it. `goto` past the flow is SCR-20.
+ */
+function flowControlFindings(entries: ScriptEntry[]): Finding[] {
+  return entries
+    .filter((script) => script.kind === "step")
+    .flatMap((script): Finding[] => {
+      const parsed = parseScript(script.source, WRAPPERS[script.wrapper]);
+      if (!parsed.ok) return [];
+      const calls = new Set(
+        staticFacts(parsed.body).apiCalls.map((c) => c.name),
+      );
+      const base = {
+        ruleId: "FL4-D-09" as Finding["ruleId"],
+        condition: "D-09",
+        group: "Scripts" as const,
+        status: "unknown" as const,
+        candidate: true,
+        cardPageId: CARD_PAGE_ID,
+      };
+      return [
+        ...(calls.has("pauseFlow")
+          ? [
+              {
+                ...base,
+                label: `${script.owner}: its script ends the run with pauseFlow`,
+                reason:
+                  "letzNavApi.flow.pauseFlow does not pause: the 4.x player clears the running flow, its step and the Client's saved run, so the flow stops here and a reload does not resume it.",
+                fix: "If the flow should go on later, do not call pauseFlow in this step's script; publish and reload.",
+                subject: `${script.id}:pauseFlow`,
+              },
+            ]
+          : []),
+        ...(calls.has("fail")
+          ? [
+              {
+                ...base,
+                label: `${script.owner}: its script can cancel the run with fail`,
+                reason:
+                  "letzNavApi.flow.fail cancels the running flow, so it stops at this step when the script calls it.",
+                subject: `${script.id}:fail`,
+              },
+            ]
+          : []),
+      ];
+    });
+}
+
+const scripts4xOf = (
+  input: GroupInputBase & { page?: PageFacts4x | unknown },
+) =>
+  inventory(
+    "4.x",
+    filesOf(input.evidence),
+    (input.page as PageFacts4x | undefined)?.mode,
+  );
+
+/**
+ * SCR-12: the page CSP stops what a 4.x script type needs (apty-assist
+ * @bbb4cbc): segment-js in Extension mode runs as `new Function` in the
+ * page, falling back to an inline `<script>` (`window.var.js:15-53,65-77`);
+ * injected rule, element and activity scripts use the page's `Function`
+ * (`rule-engine.service.ts:238-246`, `element-helpers.ts:38-57`,
+ * `activities.helper.ts:137-157`); custom-css.css is an inline `<style>`
+ * (`custom-theme.service.ts:27-37`). 5.x runs scripts in Sval, which needs
+ * no `unsafe-eval`. With no policy known the row is "?".
+ */
+function cspFindings(
+  scripts: ReturnType<typeof scripts4xOf>,
+  page: PageFacts4x | undefined,
+  evidence: GroupInputBase["evidence"],
+): Finding[] {
+  const allows = page?.cspAllows ?? {};
+  const out: Finding[] = [];
+  const add = (
+    subject: string,
+    owner: string,
+    needs: string,
+    allowed: boolean | undefined,
+  ) => {
+    if (allowed === true) return;
+    out.push({
+      ruleId: "SCR-12",
+      condition: "SCR-12/4x",
+      group: "Scripts",
+      label:
+        allowed === false
+          ? `${owner}: the page CSP blocks it (needs ${needs})`
+          : `${owner}: whether the page CSP allows ${needs} is not known`,
+      status: allowed === false ? "fail" : "unknown",
+      ...(allowed === false
+        ? {
+            reason: `${owner} needs ${needs}, which this page's Content-Security-Policy does not allow, so the player cannot run or apply it.`,
+            fix: `Allow ${needs} in the page's CSP for the Apty player, or move the logic out of this script.`,
+          }
+        : {
+            candidate: true,
+            // The cause list shows the reason alone: it names the script, or two read the same.
+            reason: `${owner} needs ${needs}; neither the page's CSP header nor a <meta> policy was read, so whether it is allowed is not known.`,
+          }),
+      subject: `csp:${subject}`,
+      cardPageId: CARD_PAGE_ID,
+    });
+  };
+  const or = (a: boolean | undefined, b: boolean | undefined) =>
+    a === true || b === true
+      ? true
+      : a === false && b === false
+        ? false
+        : undefined;
+  for (const script of scripts) {
+    if (script.source.trim() === "") continue;
+    if (script.kind === "segment" && page?.mode !== "injected") {
+      add(
+        script.id,
+        "segment-js.js",
+        "'unsafe-eval' or inline scripts",
+        or(allows.eval, allows.inlineScript),
+      );
+    }
+    if (
+      page?.mode === "injected" &&
+      (script.kind === "rule" ||
+        script.kind === "element" ||
+        script.kind === "activity")
+    ) {
+      add(
+        script.id,
+        `${script.owner} → ${script.field}`,
+        "'unsafe-eval'",
+        allows.eval,
+      );
+    }
+  }
+  const css = evidence.files["custom-css.css"];
+  if (css?.status === "ok" && css.text?.trim()) {
+    add("custom-css", "custom-css.css", "inline styles", allows.inlineStyle);
+  }
+  return out;
+}
+
+export const scripts5x: CheckGroupPack<
+  GroupInputBase & { page?: PageFacts5x }
+> = {
+  id: "scripts-5x",
+  version: "5.x",
+  groups: ["Scripts"],
+  files: (version: AptyVersion, symptom: SymptomId, context?: FilesContext) =>
+    version !== "5.x"
+      ? []
+      : [
+          "rule.json",
+          ...(STEP_SYMPTOMS.has(symptom) && context?.itemId
+            ? [`workflow-${context.itemId}.json`]
+            : []),
+        ],
+  run: (input) => runScripts("5.x", input),
+};
+
+export const scripts4x: CheckGroupPack<
+  GroupInputBase & { page?: PageFacts4x }
+> = {
+  id: "scripts-4x",
+  version: "4.x",
+  groups: ["Scripts"],
+  files: (version: AptyVersion, symptom: SymptomId, context?: FilesContext) =>
+    version !== "4.x"
+      ? []
+      : [
+          "rules.json",
+          "segment-js.js",
+          "custom-css.css",
+          "activities.json",
+          ...(STEP_SYMPTOMS.has(symptom) && context?.itemId
+            ? [flowStepsFile(context.itemId)]
+            : []),
+        ],
+  run: (input) => runScripts("4.x", input),
+};
+
+/**
+ * The 5.x application scripts (application-script.json): DOM_CHANGE
+ * scripts, whose results the player merges into window.aptyAugmentation
+ * (SCR-14/5x), and APPLICATION_LOAD scripts. They run for the application,
+ * not per rule, so they are read as their own group beside the rule scripts.
+ * In Extension mode their window writes stay in the isolated world (SCR-07/5x).
+ */
+export const applicationScripts5x: CheckGroupPack<
+  GroupInputBase & { page?: PageFacts5x }
+> = {
+  id: "application-scripts-5x",
+  version: "5.x",
+  groups: ["Scripts"],
+  files: (version: AptyVersion) =>
+    version === "5.x" ? ["application-script.json"] : [],
+  run: (input) =>
+    collect("5.x", [
+      ...scriptFindings("5.x", input, (kind) => APPLICATION_SCRIPTS.has(kind)),
+      ...lookupFindings("5.x", input, (kind) => APPLICATION_SCRIPTS.has(kind)),
+      ...worldFindings(
+        "5.x",
+        input,
+        (kind) => APPLICATION_SCRIPTS.has(kind),
+        false,
+      ),
+    ]),
+};
+
+/** SCR-22/5x: the inputs of the Workday or Salesforce user session. */
+export const userSession5x: CheckGroupPack<
+  GroupInputBase & { page?: PageFacts5x }
+> = {
+  id: "user-session-5x",
+  version: "5.x",
+  groups: ["Scripts"],
+  files: (version: AptyVersion) => (version === "5.x" ? ["app-data.json"] : []),
+  run: (input) =>
+    collect(
+      "5.x",
+      userSessionRows(input.evidence, input.page).map((row) => ({
+        ...row,
+        cardPageId: CARD_PAGE_ID,
+      })),
+    ),
+};

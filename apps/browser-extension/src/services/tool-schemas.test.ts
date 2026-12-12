@@ -361,9 +361,20 @@ describe("tool budget per question and provider (KB-RAG K27, F1)", () => {
       if (offered.length === 0) continue;
       const body = await requestBody(settings, model, offered);
       const schemas = sentSchemas(body);
-      expect([...schemas.keys()].sort(), question).toEqual(
-        offered.map((t) => t.name).sort(),
-      );
+      // The pager is sent only once a body is recorded (its isEnabled), and
+      // this run records none; every other offered tool must be sent.
+      expect(
+        offered
+          .map((t) => t.name)
+          .filter((name) => !schemas.has(name) && name !== "get_evidence_json"),
+        question,
+      ).toEqual([]);
+      expect(
+        [...schemas.keys()].filter(
+          (name) => !offered.some((t) => t.name === name),
+        ),
+        question,
+      ).toEqual([]);
       for (const [name, schema] of schemas) {
         expect(schemaViolations(schema, rules), name).toEqual([]);
       }
@@ -375,13 +386,12 @@ describe("tool budget per question and provider (KB-RAG K27, F1)", () => {
     }
   });
 
-  it("a file-meaning question gets search_kb and the Client file-read tools only", () => {
+  it("a file-meaning question gets the Client file-read tools only (search_kb removed, owner U-3)", () => {
     const names = selectRelevantTools("what does flow.json mean").map(
       (t) => t.name,
     );
-    expect(names).toEqual(
-      expect.arrayContaining(["search_kb", "inspect_extension_network"]),
-    );
+    expect(names).toContain("inspect_extension_network");
+    expect(names).not.toContain("search_kb");
     expect(names.length).toBeLessThanOrEqual(8);
     expect(names).not.toContain("start_investigation");
   });

@@ -1,0 +1,19 @@
+[
+  {
+    "id": 5101,
+    "name": "Account owner help",
+    "type": 1,
+    "hoverMessage": {
+      "1": "<p>The person who owns the account.</p>",
+      "2": "<p>La personne propriétaire du compte.</p>"
+    },
+    "indicatorPadding": 4,
+    "attachDirection": "right",
+    "formId": 3101,
+    "elementIdentificationType": 4,
+    "XPath": "//select[@name='owner']",
+    "tooltipAppearance": "Icon",
+    "scheduleEnabled": false,
+    "attachedRule": null
+  }
+]

@@ -12,9 +12,15 @@
  * candidates, never guessed.
  */
 
+import { autoTriggerGroup5x } from "./autotrigger-5x.js";
+import { closestNamesLine } from "./closest-names.js";
 import { diagnoseContentNotVisible4x } from "./content-not-visible-4x.js";
 import { languageName } from "./languages.js";
+import { launchGroup5x, type Permalink } from "./launch-5x.js";
+import { listGroup5x } from "./list-5x.js";
+import { environmentUnpublished5x, loadGroup5x } from "./load-5x.js";
 import {
+  connectionProblem,
   FILE_PROBLEMS,
   fileOf,
   fileParams,
@@ -30,6 +36,15 @@ import {
   text,
   texts,
 } from "./pack-kit.js";
+import { decidingText } from "./rule-rows.js";
+import {
+  droppedItemCause,
+  droppedRuleCause,
+  droppedSegments,
+  keptRows,
+  rejectedFileCause,
+} from "./schema-causes.js";
+import { stepsGroup5x } from "./steps-5x.js";
 import {
   type Cause,
   type ClientEvidence,
@@ -43,6 +58,7 @@ import {
   type NextCheck,
   type NotChecked,
   type Params,
+  type RuleEvaluation,
   type RuleId,
   type ScanRow,
   type Verdict,
@@ -55,6 +71,30 @@ const CARD_WIDGET_AUDIENCE = "1496645745";
 const CARD_LANGUAGE = "1496678461";
 export const VERIFIED_ON =
   "5.x code, commit 4c406d5, 2026-09-22; from code, not runtime-verified";
+
+/**
+ * The next check from the rows actually left open, most decisive first
+ * (A-6): a segment test only when a segment is undecided.
+ */
+const NEXT_BY_OPEN_ROW: ReadonlyArray<[readonly GateId[], NextCheck]> = [
+  [["segments", "segment-consistency"], "testAsMember"],
+  [["visibility-rule"], "checkVisibilityRule"],
+  [["start-step"], "checkStartStep"],
+  [["element", "lookup"], "runInConsole"],
+  [["auto-trigger", "auto-trigger-rule"], "checkAutoTrigger"],
+  [["widget-audience"], "askPlayerVersion"],
+];
+
+/** @internal */
+export function nextFromOpenRows(gates: readonly GateResult[]): NextCheck {
+  const open = new Set(
+    gates.filter((g) => g.status === "unknown").map((g) => g.id),
+  );
+  for (const [ids, next] of NEXT_BY_OPEN_ROW) {
+    if (ids.some((id) => open.has(id))) return next;
+  }
+  return "checkOpenRows";
+}
 
 const NOT_CHECKED: NotChecked[] = ["membership", "runtime-rules"];
 
@@ -177,9 +217,15 @@ function scan(
   gates: GateResult[],
 ) {
   const spec = KINDS[draft.kind];
+  const kindFile = fileOf(draft.evidence, spec.file);
   const rows: ScanRow[] = items.map((item) => {
     const sourceId = text(item.sourceId) ?? "";
     const blockers: ScanRow["blockers"] = [];
+    if (
+      droppedItemCause(kindFile, item, spec.label, labelOf(item), CARD_PAGE_ID)
+    ) {
+      blockers.push("dropped");
+    }
     if (item.hideFromWidget === true) blockers.push("hidden");
     if (namesOf(item).length === 0) blockers.push("no-name");
     const linked = (segments ?? []).filter((s) =>
@@ -251,6 +297,7 @@ function notPublished(
     fix: `Publish the ${spec.label} to the environment the user is on; each environment has its own published content. If the name is spelled differently, give the exact name or its sourceId.`,
     evidence: [
       `${spec.file}: ${items.length} entries, none match "${query}"`,
+      ...closestNamesLine(spec.file, query, items.map(labelOf)),
       ...(linkedButMissing
         ? [`segment.json still lists sourceId ${short(query.trim())}`]
         : []),
@@ -315,14 +362,22 @@ function flagCauses(kind: ContentKind, item: Rec): Cause[] {
       ["enableFeedback", "feedbackMessage"],
     ] as const) {
       if (item[flag] !== true) continue;
-      const blank = records(item.locales).filter((l) => !text(l[field]));
+      // The list path resolves each language's message, else English's
+      // (`resolveLocaleFields`, `fallbackToDefaultLocale: true`): a language
+      // drops the workflow only when its own and the English message are both
+      // blank (apty-dap @3f3adba `libs/shared/core/src/utilities/locale-fallback.ts:15-31`,
+      // `libs/client/tool-items-schema/src/mappers/workflow.mapper.ts:29-40`,
+      // `apps/player/src/main-content-script/cdn/cdn.service.ts:396-406`).
+      const rows = records(item.locales);
+      if (text(rows.find((l) => l.locale === "en")?.[field])) continue;
+      const blank = rows.filter((l) => !text(l[field]));
       if (blank.length === 0) continue;
       const languages = blank.map((l) => String(l.locale)).join(", ");
       causes.push({
         ruleId: "CNV-05",
         cardPageId: CARD_PAGE_ID,
         params: { kind: spec.label, name, field, languages },
-        summary: `${flag} is on but ${field} is empty for ${languages}, which drops "${name}" from the list in that language.`,
+        summary: `${flag} is on but ${field} is empty for ${languages}${blank.some((l) => l.locale === "en") ? "" : " and there is no English one"}, which drops "${name}" from the widget list, launchers and checklists in that language; a link, auto-trigger or Ask Dapty still opens it.`,
         fix: `Add the ${field} in that language, or turn ${flag} off, and publish.`,
         evidence: blank.map(
           (l) => `locale ${String(l.locale)}: ${field} is empty`,
@@ -441,6 +496,13 @@ function segmentGate(
       ),
     };
   }
+  const evaluated = draft.evidence.ruleEval;
+  if (evaluated)
+    return {
+      linked,
+      usable,
+      ...evaluatedSegments(spec.label, usable, evaluated, lines),
+    };
   return {
     linked,
     usable,
@@ -452,6 +514,84 @@ function segmentGate(
       `The user must match the rule of at least one of these active segments: ${names(usable)}. Only the browser can tell.`,
       { segments: names(usable) },
       lines,
+      CARD_SEGMENTS,
+    ),
+  };
+}
+
+/** The active segments' rules as the player decides them on this page. */
+function evaluatedSegments(
+  kind: string,
+  usable: Rec[],
+  evaluation: RuleEvaluation,
+  lines: string[],
+): { gate: GateResult; cause?: Cause } {
+  const rows = usable.map((s) => {
+    const ruleId = text(s.ruleId) ?? "";
+    const name = text(s.name) ?? "(unnamed)";
+    return {
+      name,
+      ruleId,
+      result: evaluation.results[ruleId] ?? "unknown",
+      why: decidingText(evaluation, ruleId),
+    };
+  });
+  const mark = (r: (typeof rows)[number]) =>
+    r.result === true
+      ? `✓ Segment "${r.name}" active: ${r.why}`
+      : r.result === false
+        ? `✗ Segment "${r.name}" does not match: ${r.why}`
+        : `? Segment "${r.name}" not decided: ${r.why}`;
+  const evidence = [...lines, ...rows.map(mark)];
+  const matched = rows.find((r) => r.result === true);
+  if (matched) {
+    return {
+      gate: gate(
+        "segments",
+        "pass",
+        "CNV-09",
+        "segmentMatched",
+        mark(matched),
+        { segment: matched.name, values: matched.why },
+        evidence,
+        CARD_SEGMENTS,
+      ),
+    };
+  }
+  if (rows.every((r) => r.result === false)) {
+    const segments = rows.map((r) => r.name).join(", ");
+    const cause: Cause = {
+      ruleId: "CNV-09",
+      cardPageId: CARD_SEGMENTS,
+      params: { kind, segments },
+      summary: `On this page the user matches none of the active segments that list this ${kind} (${segments}), so it is hidden for them.`,
+      fix: "Check the segments' conditions against this user, or add the user to one of them, and publish.",
+      evidence: rows.map(mark),
+    };
+    return {
+      cause,
+      gate: gate(
+        "segments",
+        "fail",
+        "CNV-09",
+        "segmentsFalse",
+        cause.summary,
+        cause.params,
+        evidence,
+        CARD_SEGMENTS,
+      ),
+    };
+  }
+  const open = rows.find((r) => r.result === "unknown") ?? rows[0];
+  return {
+    gate: gate(
+      "segments",
+      "unknown",
+      "CNV-09",
+      "segmentsUndecided",
+      open ? mark(open) : "",
+      { segment: open?.name ?? "", why: open?.why ?? "" },
+      evidence,
       CARD_SEGMENTS,
     ),
   };
@@ -631,19 +771,85 @@ function languageGate(
   };
 }
 
-function visibilityGate(item: Rec, rules: Rec[] | undefined): GateResult {
+function visibilityGate(
+  evidence: ClientEvidence,
+  item: Rec,
+  rules: Rec[] | undefined,
+): { gate: GateResult; cause?: Cause } {
   const ruleId = text(item.visibilityRuleId);
   if (!ruleId) {
-    return gate(
-      "visibility-rule",
-      "pass",
-      "CNV-12",
-      "noVisibilityRule",
-      "No visibility rule.",
-    );
+    return {
+      gate: gate(
+        "visibility-rule",
+        "pass",
+        "CNV-12",
+        "noVisibilityRule",
+        "No visibility rule.",
+      ),
+    };
   }
   const rule = rules?.find((r) => r.id === ruleId);
   const name = text(rule?.name) ?? short(ruleId);
+  const evaluation = evidence.ruleEval;
+  if (rule && evaluation) {
+    // The player shows the item when the rule is true, whatever the action (W5-22).
+    const result = evaluation.results[ruleId] ?? "unknown";
+    const why = decidingText(evaluation, ruleId);
+    if (result === true) {
+      return {
+        gate: gate(
+          "visibility-rule",
+          "pass",
+          "CNV-12",
+          "visibilityTrue",
+          `✓ Visibility rule "${name}" true: ${why}`,
+          { rule: name, values: why },
+        ),
+      };
+    }
+    if (result === false) {
+      const summary = `✗ Visibility rule "${name}" false: ${why}`;
+      const cause: Cause = {
+        ruleId: "CNV-12",
+        cardPageId: CARD_PAGE_ID,
+        params: { rule: name, values: why },
+        summary,
+        fix: `Check the rule "${name}" against this page and user, and publish.`,
+        evidence: [summary],
+      };
+      return {
+        cause,
+        gate: gate(
+          "visibility-rule",
+          "fail",
+          "CNV-12",
+          "visibilityFalse",
+          summary,
+          cause.params,
+          cause.evidence,
+        ),
+      };
+    }
+    return {
+      gate: gate(
+        "visibility-rule",
+        "unknown",
+        "CNV-12",
+        evaluation.invalid ? "rulePassInvalid" : "visibilityUndecided",
+        `? Visibility rule "${name}" not decided: ${why}`,
+        { rule: name, why },
+      ),
+    };
+  }
+  return { gate: browserDecidesGate(item, rule, name) };
+}
+
+/** Without the page's values the rule is left to the browser. */
+function browserDecidesGate(
+  item: Rec,
+  rule: Rec | undefined,
+  name: string,
+): GateResult {
   const action = String(item.visibilityRuleAction ?? "SHOW");
   return gate(
     "visibility-rule",
@@ -657,6 +863,55 @@ function visibilityGate(item: Rec, rules: Rec[] | undefined): GateResult {
 }
 
 /**
+ * What the player drops of the files (SE flow WP4): an item or rule it
+ * skips or a file it reads as empty fail the row; a dropped segment that
+ * listed the item only changes who sees it.
+ */
+function schemaGate(
+  causes: Cause[],
+  unlimited: ReturnType<typeof droppedSegments> = [],
+  name = "",
+): GateResult {
+  const first = causes[0];
+  if (first) {
+    const reason: GateReason =
+      first.ruleId === "SCH-02"
+        ? "fileRejected"
+        : first.ruleId === "SCH-04"
+          ? "ruleDropped"
+          : "itemDropped";
+    return gate(
+      "schema",
+      "fail",
+      first.ruleId,
+      reason,
+      causes.map((c) => c.summary).join(" "),
+      first.params,
+      causes.flatMap((c) => c.evidence),
+    );
+  }
+  const segment = unlimited[0] as (typeof unlimited)[number];
+  return gate(
+    "schema",
+    "info",
+    "SCH-03",
+    "segmentDropped",
+    `The player dropped segment "${segment.name}" (segment.json item ${segment.index + 1}: ${segment.field} ${segment.reason}), so it does not limit who sees "${name}".`,
+    {
+      segment: segment.name,
+      item: segment.index + 1,
+      field: segment.field,
+      reason: segment.reason,
+      name,
+    },
+    unlimited.map(
+      (s) =>
+        `segment.json item ${s.index + 1} "${s.name}": ${s.field} ${s.reason}`,
+    ),
+  );
+}
+
+/**
  * Runs the pack on what the loader read. With no query, every item of the
  * kind is scanned for the blockers the files show; with one, the item is
  * resolved by sourceId, exact name, then partial name.
@@ -666,6 +921,10 @@ export function diagnoseContentNotVisible(
   kind: ContentKind,
   query?: string,
   language?: string,
+  {
+    symptom,
+    permalink,
+  }: { symptom?: "S-AUTO" | "S-LAUNCH"; permalink?: Permalink } = {},
 ): DiagnosisResult {
   const spec = KINDS[kind];
   const draft: Draft = {
@@ -683,11 +942,11 @@ export function diagnoseContentNotVisible(
         "data",
         "fail",
         "CNV-00",
-        "clientUnreachable",
-        `Could not reach the Apty Client: ${message}`,
+        connectionProblem({ failure, message }).reason,
+        connectionProblem({ failure, message }).detail,
         { message, failure },
       ),
-      "fixConnection",
+      connectionProblem({ failure, message }).next,
     );
   }
   if (looks4x(evidence)) {
@@ -697,26 +956,42 @@ export function diagnoseContentNotVisible(
   const kindFile = fileOf(evidence, spec.file);
   if (kindFile.status !== "ok") {
     const problem = FILE_PROBLEMS[kindFile.status];
-    return noData(
-      draft,
-      gate(
-        "data",
-        "fail",
-        "CNV-00",
-        problem.reason,
-        problem.text(kindFile),
-        fileParams(kindFile),
-      ),
-      problem.nextCheck,
+    const data = gate(
+      "data",
+      "fail",
+      "CNV-00",
+      problem.reason,
+      problem.text(kindFile),
+      fileParams(kindFile),
     );
+    const env = environmentUnpublished5x(evidence);
+    if (env) {
+      return finish(draft, [data, env.gate], {
+        status: "cause_found",
+        headline: env.cause.summary,
+        causes: [env.cause],
+        nextCheck: "checkEnvironmentId",
+      });
+    }
+    return noData(draft, data, problem.nextCheck);
   }
 
   const items = records(kindFile.json);
   const segmentFile = fileOf(evidence, "segment.json");
+  // The rows the player keeps: a row it drops neither limits nor shows anything (SE flow WP4).
   const segments =
-    segmentFile.status === "ok" ? records(segmentFile.json) : undefined;
+    segmentFile.status === "ok" ? keptRows(segmentFile) : undefined;
   const ruleFile = fileOf(evidence, "rule.json");
-  const rules = ruleFile.status === "ok" ? records(ruleFile.json) : undefined;
+  const rules = ruleFile.status === "ok" ? keptRows(ruleFile) : undefined;
+  const rejected = [
+    kindFile,
+    fileOf(evidence, "app-urls.json"),
+    fileOf(evidence, "app-data.json"),
+    segmentFile,
+    ruleFile,
+  ]
+    .map((file) => rejectedFileCause(file, CARD_PAGE_ID))
+    .filter((c): c is Cause => c !== undefined);
 
   const gates: GateResult[] = [
     gate(
@@ -726,13 +1001,20 @@ export function diagnoseContentNotVisible(
       "filesRead",
       `${spec.file} read (${items.length} entries).`,
       { file: spec.file, count: items.length },
-      filesFor(kind).map((name) => {
-        const file = fileOf(evidence, name);
-        return `${name}: ${file.status}${file.httpStatus ? ` (HTTP ${file.httpStatus})` : ""}`;
-      }),
+      filesFor(kind)
+        .filter((name) => !(evidence.idsGiven && name === "app-urls.json"))
+        .map((name) => {
+          const file = fileOf(evidence, name);
+          return `${name}: ${file.status}${file.httpStatus ? ` (HTTP ${file.httpStatus})` : ""}`;
+        }),
     ),
-    environmentGate(evidence),
+    // WP15: with all three IDs given, app-urls.json is not read.
+    ...(evidence.idsGiven ? [] : [environmentGate(evidence)]),
   ];
+  // SE flow WP8: what stops the 5.x player from starting at all.
+  const load = loadGroup5x(evidence);
+  gates.push(...load.gates);
+  if (rejected.length > 0) gates.push(schemaGate(rejected));
 
   if (!draft.query) return scan(draft, items, segments, gates);
 
@@ -771,7 +1053,7 @@ export function diagnoseContentNotVisible(
   const item = matches[0] as Rec;
   const sourceId = text(item.sourceId) ?? "";
   const label = labelOf(item);
-  const causes: Cause[] = [];
+  const causes: Cause[] = [...load.causes];
   gates.push(
     gate(
       "published",
@@ -784,31 +1066,54 @@ export function diagnoseContentNotVisible(
     ),
   );
 
-  const flags = flagCauses(kind, item);
+  const allFlags = flagCauses(kind, item);
+  // An empty success or feedback message drops it from the list path only
+  // (the widget list, launchers, checklists); auto-trigger opens it through
+  // `getWorkflowById`, which does not check them (AUDIT-CORRECTIONS D2).
+  const listOnly =
+    symptom === "S-AUTO" ? allFlags.filter((c) => c.ruleId === "CNV-05") : [];
+  const flags = allFlags.filter((c) => !listOnly.includes(c));
   causes.push(...flags);
+  const schema = [
+    droppedItemCause(kindFile, item, spec.label, label, CARD_PAGE_ID),
+    droppedRuleCause(ruleFile, item, label, CARD_PAGE_ID),
+    ...rejected,
+  ].filter((c): c is Cause => c !== undefined);
+  causes.push(...schema);
+  const unlimited = droppedSegments(segmentFile, sourceId, spec.segmentField);
   gates.push(
-    flags.length > 0
+    flags.length === 0 && listOnly.length > 0
       ? gate(
           "flags",
-          "fail",
-          flags[0]?.ruleId ?? "CNV-03",
-          "flagsFail",
-          flags.map((c) => c.summary).join(" "),
-          { count: flags.length },
-          flags.flatMap((c) => c.evidence),
+          "info",
+          "CNV-05",
+          "flagsListOnly",
+          `${listOnly.map((c) => c.summary).join(" ")} Auto-trigger still opens it.`,
+          { count: listOnly.length },
+          listOnly.flatMap((c) => c.evidence),
         )
-      : gate(
-          "flags",
-          "pass",
-          "CNV-03",
-          "flagsOk",
-          "Not hidden from the widget, and it has a name.",
-          {
-            languages: records(item.locales)
-              .map((l) => String(l.locale))
-              .join(", "),
-          },
-        ),
+      : flags.length > 0
+        ? gate(
+            "flags",
+            "fail",
+            flags[0]?.ruleId ?? "CNV-03",
+            "flagsFail",
+            flags.map((c) => c.summary).join(" "),
+            { count: flags.length },
+            flags.flatMap((c) => c.evidence),
+          )
+        : gate(
+            "flags",
+            "pass",
+            "CNV-03",
+            "flagsOk",
+            "Not hidden from the widget, and it has a name.",
+            {
+              languages: records(item.locales)
+                .map((l) => String(l.locale))
+                .join(", "),
+            },
+          ),
   );
 
   if (draft.language) {
@@ -825,7 +1130,33 @@ export function diagnoseContentNotVisible(
 
   gates.push(widgetGate(draft, segments ?? [], segment.usable));
 
-  gates.push(visibilityGate(item, rules));
+  const visibility = visibilityGate(evidence, item, rules);
+  gates.push(visibility.gate);
+  if (visibility.cause) causes.push(visibility.cause);
+  // SE flow WP8: how a 5.x workflow shows in the widget list, and its names.
+  if (kind === "workflow" && !symptom) {
+    const list = listGroup5x(evidence, item, label, draft.language);
+    gates.push(...list.gates);
+    causes.push(...list.causes);
+  }
+  // SE flow WP8: the groups of the workflow symptom the message reports.
+  if (kind === "workflow" && symptom) {
+    const groups =
+      symptom === "S-AUTO"
+        ? [autoTriggerGroup5x(evidence, item, label)]
+        : [
+            launchGroup5x(evidence, item, label, permalink),
+            stepsGroup5x(evidence, item, label),
+          ];
+    for (const group of groups) {
+      gates.push(...group.gates);
+      causes.push(...group.causes);
+    }
+  }
+  const schemaFound = schema.filter((c) => !rejected.includes(c));
+  if (schemaFound.length > 0 || unlimited.length > 0) {
+    gates.push(schemaGate(schemaFound, unlimited, label));
+  }
 
   const open = gates.some((g) => g.status === "unknown");
   const verdict: Verdict =
@@ -841,7 +1172,7 @@ export function diagnoseContentNotVisible(
             status: "candidates",
             headline: `No blocker in the files for "${label}". What is left is decided in the browser.`,
             causes: [],
-            nextCheck: "testAsMember",
+            nextCheck: nextFromOpenRows(gates),
           }
         : {
             status: "no_cause_in_data",

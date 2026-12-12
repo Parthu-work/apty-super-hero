@@ -8,11 +8,12 @@
 import { createLogger } from "@apty/agent-core";
 import { conversationStorage } from "@apty/browser-runtime";
 import { useChatContext } from "@apty/ui/components/chatbot";
+import { AptyMark } from "@apty/ui/components/ui/apty-mark";
 import { Button } from "@apty/ui/components/ui/button";
 import { useTranslation } from "@apty/ui/i18n/context";
 import { cn } from "@apty/ui/lib/utils";
 import type { ChatDraft, HeaderProps } from "@apty/ui/types";
-import { ActivityIcon, MenuIcon, SquarePenIcon } from "lucide-react";
+import { MenuIcon, SquarePenIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { openOptions } from "../lib/open-options";
 import { releaseConversationTabBinding } from "../services/conversation-tab-binding";
@@ -22,11 +23,6 @@ import {
 } from "../services/message-adapter";
 import { chatHandoff } from "../state/chat-handoff";
 import { navigationStore, useNavigation } from "../state/navigation-store";
-import {
-  PackStatusIcon,
-  PackUpdateBanner,
-} from "./connections/pack-freshness-view";
-import { usePackFreshness } from "./connections/use-pack-freshness";
 import { useReadiness } from "./connections/use-readiness";
 import { InvestigationContextBar } from "./investigation/investigation-context-bar";
 import { JobBar } from "./shell/job-bar";
@@ -57,7 +53,6 @@ export function BrowserChatHeader({
   const siteHost = useRef(target.siteHost);
   siteHost.current = target.siteHost;
   const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const packs = usePackFreshness();
 
   const [currentConversationId, setCurrentConversationId] = useState<
     string | undefined
@@ -244,19 +239,10 @@ export function BrowserChatHeader({
         >
           <MenuIcon />
         </Button>
-        <span
-          aria-hidden="true"
-          className="flex size-7 shrink-0 items-center justify-center rounded-md border border-border bg-card text-foreground"
-        >
-          <ActivityIcon className="size-4" />
-        </span>
+        <AptyMark className="size-7" />
         <h1 className="min-w-0 flex-1 truncate text-title font-semibold text-foreground">
           {t("shell.appName")}
         </h1>
-        <PackStatusIcon
-          items={packs.items}
-          onOpen={() => void openOptions({ section: "knowledge-base" })}
-        />
         <Button
           variant="ghost"
           size="icon-sm"
@@ -272,12 +258,6 @@ export function BrowserChatHeader({
       <JobBar />
 
       {children}
-
-      <PackUpdateBanner
-        delivered={packs.delivered}
-        onDismiss={packs.dismiss}
-        onOpen={() => void openOptions({ section: "knowledge-base" })}
-      />
 
       <MenuDrawer
         menuButtonRef={menuButtonRef}

@@ -234,6 +234,20 @@ describe("logs-and-errors", () => {
     expect(clean.notChecked).toEqual(["extension-page-console", "cors"]);
   });
 
+  it("asks to fix the Agent's own read when no Client was asked (owner C14)", () => {
+    const result = diagnoseLogsAndErrors(
+      evidence({
+        connection: {
+          ok: false,
+          failure: "apty_files_unread",
+          message: "Apty's published files were not read.",
+        },
+      }),
+    );
+
+    expect(result.verdict.nextCheck).toBe("fixOwnRead");
+  });
+
   it("reports an unreachable Client as no data", () => {
     const result = diagnoseLogsAndErrors(
       evidence({

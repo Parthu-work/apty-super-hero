@@ -21,12 +21,10 @@
  */
 
 import type { FunctionTool } from "@apty/agent-core";
+import { noteSaid } from "../apty/case-run/said-ids.js";
+import { getEvidence } from "../apty/evidence-store.js";
 import { getInvestigation } from "../apty/investigation-session.js";
-import {
-  hasSymptomWord,
-  isBareHowTo,
-  isMostlyNonLatin,
-} from "../kb/kb-intent.js";
+import { hasSymptomWord, isMostlyNonLatin } from "../kb/kb-intent.js";
 import { type BrowserToolGroupName, browserToolGroups } from "./index.js";
 
 const GROUP_KEYWORDS: Record<BrowserToolGroupName, string[]> = {
@@ -97,6 +95,14 @@ const GROUP_KEYWORDS: Record<BrowserToolGroupName, string[]> = {
     "xhr",
     "fetch request",
     "http error",
+    // An element's state: the element and the console say why.
+    "disabled",
+    "greyed out",
+    "grayed out",
+    "not clickable",
+    "unclickable",
+    "can't click",
+    "cannot click",
   ],
   domHealth: [
     "dom health",
@@ -126,6 +132,17 @@ const GROUP_KEYWORDS: Record<BrowserToolGroupName, string[]> = {
     "flow",
     "segment",
     "content loading",
+    "entry point",
+    "visibility rule",
+    "display rule",
+    "rules for",
+    "checklist",
+    "knowledge content",
+    "custom script",
+    "custom javascript",
+    "custom js",
+    "injected script",
+    "application script",
   ],
   investigation: [
     "investigate",
@@ -150,6 +167,13 @@ const GROUP_KEYWORDS: Record<BrowserToolGroupName, string[]> = {
     "find element",
     "locate element",
     "element selector",
+    "disabled",
+    "greyed out",
+    "grayed out",
+    "not clickable",
+    "unclickable",
+    "can't click",
+    "cannot click",
   ],
   networkCapture: [
     "network",
@@ -202,22 +226,6 @@ const GROUP_KEYWORDS: Record<BrowserToolGroupName, string[]> = {
     "chatbot",
     "助手",
   ],
-  // Product facts behind a finding (KB-RAG K4): the card's settings,
-  // checks, data and support contacts.
-  kb: [
-    "turn off",
-    "turn on",
-    "turn it off",
-    "turn it on",
-    "switch off",
-    "setting",
-    "in studio",
-    "in admin",
-    "kb card",
-    "knowledge base",
-    "contact support",
-    "send support",
-  ],
   extensionNetwork: [
     "segments.json",
     "app.json",
@@ -233,6 +241,20 @@ const GROUP_KEYWORDS: Record<BrowserToolGroupName, string[]> = {
     "get app.json",
     ".json",
   ],
+  aptyContent: [
+    "tenant id",
+    "tenant-",
+    "environment id",
+    "env id",
+    "env-",
+    "application id",
+    "app id",
+    "published file",
+    "is it published",
+    "content host",
+    "content url",
+    "content cdn",
+  ],
 };
 
 // Cheap, deterministic context every investigative request benefits from,
@@ -244,18 +266,6 @@ const DEFAULT_FALLBACK_GROUPS: BrowserToolGroupName[] = ["tabs", "page"];
 // pulled in by these categories even when the wording doesn't literally
 // say "investigate" — an Apty/network/extension question about *why*
 // something happens is a debugging request either way.
-// Apty product facts come from the KB cards (KB-RAG K4, K16): any Apty,
-// network, DevTools, selector or symptom question gets search_kb, so the
-// model does not answer it from general knowledge. A bare how-to does not
-// (D-KB1: Ask Dapty answers those), nor a request to fetch a file.
-const GROUPS_THAT_IMPLY_KB: BrowserToolGroupName[] = [
-  "apty",
-  "extensionNetwork",
-  "devtools",
-  "selector",
-  "diagnosis",
-];
-
 const GROUPS_THAT_IMPLY_INVESTIGATION: BrowserToolGroupName[] = [
   "apty",
   "devtools",
@@ -292,12 +302,18 @@ function isLikelyCasualMessage(lowerText: string): boolean {
   return trimmed.split(/\s+/).length <= 3;
 }
 
+// "not clickable" asks why, not to click.
+const ELEMENT_STATE =
+  /\b(?:not\s+clickable|unclickable|can't\s+click|cannot\s+click)\b/g;
+
 function keywordGroups(text: string): Set<BrowserToolGroupName> {
   const matchedGroups = new Set<BrowserToolGroupName>();
+  const actionText = text.replace(ELEMENT_STATE, " ");
   for (const [group, keywords] of Object.entries(GROUP_KEYWORDS) as Array<
     [BrowserToolGroupName, string[]]
   >) {
-    if (keywords.some((kw) => text.includes(kw))) {
+    const searched = group === "ui" ? actionText : text;
+    if (keywords.some((kw) => searched.includes(kw))) {
       matchedGroups.add(group);
     }
   }
@@ -316,33 +332,41 @@ const CONTENT_FILE = /\b(?:flows?|workflows?|segments?|rules?)\.json\b/;
  * version's spelling. It gets the Client file-read tools.
  */
 function isContentLookup(text: string): boolean {
-  return (
-    CONTENT_FILE.test(text) ||
-    (CONTENT_WORD.test(text) && LOOKUP_WORD.test(text))
-  );
+  return CONTENT_FILE.test(text) || asksWhatContentHolds(text);
 }
+
+/** "Is workflow X present", "what rule is present for the widget": the published files answer it too. */
+function asksWhatContentHolds(text: string): boolean {
+  return CONTENT_WORD.test(text) && LOOKUP_WORD.test(text);
+}
+
+/**
+ * A question about Apty content gets the tools that read it: the published
+ * files and the check. Before, they waited for an exact word ("tenant id",
+ * "published file"), so the model answered about a tooltip or a rule with
+ * tab tools only. A question about a Client file keeps the file route.
+ */
+const READS_CONTENT: readonly BrowserToolGroupName[] = ["apty", "diagnosis"];
 
 function selectRelevantGroups(userMessage: string): Set<BrowserToolGroupName> {
   const text = userMessage.toLowerCase();
   const matchedGroups = keywordGroups(text);
   if (isContentLookup(text)) matchedGroups.add("extensionNetwork");
+  // Without the Apty Client (an injected widget, or none configured) only the published files can answer.
+  if (asksWhatContentHolds(text)) matchedGroups.add("aptyContent");
+  if (
+    READS_CONTENT.some((g) => matchedGroups.has(g)) &&
+    !matchedGroups.has("extensionNetwork")
+  ) {
+    matchedGroups.add("aptyContent");
+    matchedGroups.add("diagnosis");
+  }
 
   if (
     !RETRIEVAL_REQUEST.test(text.trim()) &&
     GROUPS_THAT_IMPLY_INVESTIGATION.some((g) => matchedGroups.has(g))
   ) {
     matchedGroups.add("investigation");
-  }
-
-  if (
-    !RETRIEVAL_REQUEST.test(text.trim()) &&
-    !isBareHowTo(userMessage) &&
-    !isLikelyCasualMessage(text) &&
-    (GROUPS_THAT_IMPLY_KB.some((g) => matchedGroups.has(g)) ||
-      hasSymptomWord(userMessage) ||
-      isMostlyNonLatin(userMessage))
-  ) {
-    matchedGroups.add("kb");
   }
 
   if (matchedGroups.size === 0 && !isLikelyCasualMessage(text)) {
@@ -387,7 +411,7 @@ type ToolRoute = "file" | "symptom" | "investigation" | "other";
  * @internal
  */
 export const TOOL_ROUTE_BUDGETS: Readonly<Record<ToolRoute, number | null>> = {
-  file: 8,
+  file: 11,
   symptom: 12,
   investigation: null,
   other: null,
@@ -400,9 +424,9 @@ const APTY_GROUPS: ReadonlySet<BrowserToolGroupName> = new Set([
   "devtools",
   "networkCapture",
   "extensionNetwork",
+  "aptyContent",
   "diagnosis",
   "selector",
-  "kb",
 ]);
 
 /** A symptom question gets only the basics of these large groups. */
@@ -410,17 +434,20 @@ const TRIMMED_FOR_SYMPTOM: ReadonlySet<BrowserToolGroupName> = new Set([
   "apty",
   "investigation",
   "extensionNetwork",
+  "aptyContent",
 ]);
 
 const FILE_ROUTE_GROUPS: ReadonlySet<BrowserToolGroupName> = new Set([
   "extensionNetwork",
-  "kb",
+  "aptyContent",
 ]);
 
 /** Symptom basics, most relevant first; at most `TOOL_ROUTE_BUDGETS.symptom`. */
 const SYMPTOM_TOOLS: readonly string[] = [
-  "search_kb",
   "run_diagnosis",
+  "resolve_apty_context",
+  "list_apty_files",
+  "fetch_apty_file",
   "get_apty_widget_diagnostics",
   "get_apty_client_diagnostics",
   "get_apty_page_logs",
@@ -451,13 +478,56 @@ function routeOf(
   if (groups.has("extensionNetwork") && symptom.length === 0 && !asksWhy) {
     return "file";
   }
-  if (SYMPTOM_GROUPS.some((g) => groups.has(g)) || groups.has("kb")) {
+  if (SYMPTOM_GROUPS.some((g) => groups.has(g))) {
     return "symptom";
   }
   return "other";
 }
 
 function toolsOfRoute(
+  groups: ReadonlySet<BrowserToolGroupName>,
+  route: ToolRoute,
+): FunctionTool[] {
+  return withPaging(routeTools(groups, route));
+}
+
+/** These tools return a preview and say to read the rest with `get_evidence_json`. */
+const PAGED_BY_EVIDENCE_JSON: ReadonlySet<string> = new Set([
+  "fetch_apty_file",
+  "inspect_extension_network",
+  "get_investigation_timeline",
+]);
+const EVIDENCE_JSON = "get_evidence_json";
+
+/**
+ * A preview the model is told to page is useless without the tool that
+ * pages it. The SDK asks `isEnabled` before each model call, so the pager
+ * is sent only once a body is recorded for the conversation, and a turn
+ * that pages nothing does not pay for its schema.
+ */
+function withPaging(tools: FunctionTool[]): FunctionTool[] {
+  if (
+    !tools.some((t) => PAGED_BY_EVIDENCE_JSON.has(t.name)) ||
+    tools.some((t) => t.name === EVIDENCE_JSON)
+  ) {
+    return tools;
+  }
+  const pager = browserToolGroups.extensionNetwork.find(
+    (t) => t.name === EVIDENCE_JSON,
+  ) as unknown as FunctionTool | undefined;
+  return pager ? [...tools, { ...pager, isEnabled: hasRecordedBody }] : tools;
+}
+
+async function hasRecordedBody(runContext: {
+  context?: unknown;
+}): Promise<boolean> {
+  const conversationId = (
+    runContext.context as { conversationId?: string } | undefined
+  )?.conversationId;
+  return getEvidence(conversationId).length > 0;
+}
+
+function routeTools(
   groups: ReadonlySet<BrowserToolGroupName>,
   route: ToolRoute,
 ): FunctionTool[] {
@@ -469,13 +539,19 @@ function toolsOfRoute(
   const symptomNames = new Set(SYMPTOM_TOOLS);
   const withRoute = new Set(groups);
   if (route === "symptom") withRoute.add("investigation");
+  // The selector check needs an element to read, not the actions beside it.
+  const readsElementOnly = groups.has("selector") && !groups.has("ui");
+  if (readsElementOnly) withRoute.add("ui");
   return toolsOf(withRoute).filter((tool) => {
     const group = groupOfTool.get(tool.name);
     if (!group) return true;
+    if (readsElementOnly && group === "ui") return tool.name === FINDS_ELEMENT;
     if (route === "file") return !APTY_GROUPS.has(group) || allowed(group);
     return !TRIMMED_FOR_SYMPTOM.has(group) || symptomNames.has(tool.name);
   });
 }
+
+const FINDS_ELEMENT = "search_elements";
 
 const groupOfTool = new Map<string, BrowserToolGroupName>(
   REGISTRY_ORDER.flatMap((group) =>
@@ -564,6 +640,9 @@ export function createStickyToolSelector({
   const recentTurns = new Map<string, RememberedTurn[]>();
 
   return (text, sessionId) => {
+    // Every turn the model takes comes here, also one sent past the local
+    // answers or with images, so the IDs the SE typed are known to the tools.
+    if (sessionId !== null) noteSaid(sessionId, text);
     const current = selectRelevantGroups(text);
     const asked = asksForInvestigation(text);
     const why = WHY.test(text);
@@ -601,13 +680,4 @@ export function createStickyToolSelector({
     }
     return toolsOfRoute(groups, routeOf(groups, investigation, why));
   };
-}
-
-/**
- * `tools` without search_kb, for a turn where KB text may not reach the
- * model (KB-RAG K22, D-SEC1): its prompt section goes with it, since the
- * system prompt is composed from the tools offered.
- */
-export function withoutKbSearch(tools: FunctionTool[]): FunctionTool[] {
-  return tools.filter((tool) => tool.name !== "search_kb");
 }

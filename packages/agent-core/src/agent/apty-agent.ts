@@ -16,7 +16,6 @@ import { EphemeralSession } from "../conversation/ephemeral-session.js";
 import { ConversationManager } from "../conversation/manager.js";
 import type { Session } from "../conversation/session.js";
 import { SessionStorage } from "../conversation/storage.js";
-import { KB_EXPLAIN_INSTRUCTION, type TurnDecision } from "../kb/decision.js";
 import { InMemoryStorage } from "../storage/memory.js";
 import type {
   AfterResponsePayload,
@@ -43,6 +42,7 @@ import { sanitizeReasoningItemsForModel } from "../utils/model-input-sanitizer.j
 import { estimateRequestTokens } from "../utils/request-size.js";
 import { shapeScreenshotItems } from "../utils/screenshot-shaping.js";
 import { holdsGroundedEvidence } from "./grounded-evidence.js";
+import { KB_EXPLAIN_INSTRUCTION, type TurnDecision } from "./turn-decision.js";
 
 const log = createLogger("AptyAgent");
 
@@ -688,15 +688,12 @@ export class AptyAgent {
     }
 
     let local: LocalAnswer | undefined;
-    // The SE sent it past the local answer: the model takes it, with no
-    // KB card (K27, F2).
+    // The SE sent it past the local answer: the model takes it (K27, F2).
     let decision: TurnDecision | undefined = chatOptions?.skipLocalResponder
       ? {
           route: "model",
           version: "unknown",
           versionSource: "unknown",
-          packs: [],
-          ...(chatOptions.followsKb ? { follows: chatOptions.followsKb } : {}),
         }
       : undefined;
     let turnInstruction = chatOptions?.turnInstruction;
@@ -798,22 +795,36 @@ export class AptyAgent {
   ): AsyncGenerator<AgentEvent> {
     const startTime = Date.now();
     const metrics = this.initMetrics(startTime, session);
-    const events: AgentEvent[] = [
-      {
-        type: "tool_call_start",
-        toolName: answer.toolName,
-        params: answer.params,
-      },
-      {
-        type: "tool_call_complete",
-        toolName: answer.toolName,
-        result: answer.result,
-      },
-    ];
-    for (const event of events) {
-      await this.emitToolEventHooks({ event });
-      yield event;
+    const start: AgentEvent = {
+      type: "tool_call_start",
+      toolName: answer.toolName,
+      params: answer.params,
+    };
+    await this.emitToolEventHooks({ event: start });
+    yield start;
+    if (answer.progress) {
+      for await (const progress of answer.progress) {
+        const event: AgentEvent = {
+          type: "tool_call_progress",
+          toolName: answer.toolName,
+          progress,
+        };
+        await this.emitToolEventHooks({ event });
+        yield event;
+      }
     }
+    const settled = answer.final ? await answer.final : answer;
+    const { result, transcript } = settled;
+    if (answer.final && settled.decision) {
+      yield { type: "turn_decision", decision: settled.decision };
+    }
+    const complete: AgentEvent = {
+      type: "tool_call_complete",
+      toolName: answer.toolName,
+      result,
+    };
+    await this.emitToolEventHooks({ event: complete });
+    yield complete;
 
     if (session) {
       const callId = `${LOCAL_ANSWER_CALL_PREFIX}${generateId()}`;
@@ -831,7 +842,7 @@ export class AptyAgent {
           callId,
           name: answer.toolName,
           status: "completed",
-          output: { type: "text", text: answer.transcript },
+          output: { type: "text", text: transcript },
         },
         {
           type: "message",
@@ -862,15 +873,29 @@ export class AptyAgent {
       }
     }
 
+    // C7: the result is already shown; what settles later only adds to it.
+    const patch = answer.final
+      ? await answer.after?.catch(() => undefined)
+      : undefined;
+    if (patch) {
+      const update: AgentEvent = {
+        type: "tool_call_update",
+        toolName: answer.toolName,
+        patch,
+      };
+      await this.emitToolEventHooks({ event: update });
+      yield update;
+    }
+
     await this.runAfterResponseHooks({
       input,
-      finalOutput: answer.transcript,
+      finalOutput: transcript,
       metrics: { ...metrics },
       sessionId: session?.id ?? undefined,
     });
     yield {
       type: "execution_complete",
-      finalOutput: answer.transcript,
+      finalOutput: transcript,
       metrics,
     };
   }

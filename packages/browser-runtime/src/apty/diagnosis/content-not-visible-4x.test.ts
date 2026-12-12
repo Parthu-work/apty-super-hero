@@ -57,9 +57,10 @@ describe("content-not-visible for a 4.x tenant (K14, checked against apty-assist
         };
       }),
     );
+    // Owner 3b-Q2: the flows are not checked; Get evidence (4.x) is offered.
     expect(result.verdict).toMatchObject({
       status: "out_of_scope",
-      nextCheck: "manual4x",
+      nextCheck: "evidence4x",
     });
     expect(result.gates[0]?.reason).toBe("flowsFromServer4x");
   });
@@ -79,6 +80,14 @@ describe("content-not-visible for a 4.x tenant (K14, checked against apty-assist
     expect(causes(result)).toEqual(["C4X-02"]);
     expect(result.gates.find((g) => g.ruleId === "C4X-02")?.reason).toBe(
       "notPublished",
+    );
+  });
+
+  it("C4X-02: names the closest published flow when a word is left out", () => {
+    const result = check("Book meeting");
+    expect(causes(result)).toEqual(["C4X-02"]);
+    expect(result.verdict.causes[0]?.evidence).toContain(
+      "flow.json: closest names: “Book a meeting”",
     );
   });
 
@@ -184,20 +193,52 @@ describe("content-not-visible for a 4.x tenant (K14, checked against apty-assist
     expect(unread.verdict.nextCheck).toBe("playWorkflow");
   });
 
+  it("A-6: the next check comes from the 4.x rows left open; with none open there is no cause in the files", () => {
+    const noSegments = (f: Record<string, unknown>) => {
+      f["segments.json"] = [];
+    };
+    expect(check("Create a lead").verdict).toMatchObject({
+      status: "candidates",
+      nextCheck: "testAsMember",
+    });
+    const ruleOpen = check(
+      "Log a call",
+      files4x((f) => {
+        noSegments(f);
+        f["flow-18517.json"] = [{ id: 1 }];
+      }),
+    );
+    expect(ruleOpen.verdict).toMatchObject({
+      status: "candidates",
+      nextCheck: "checkVisibilityRule",
+    });
+    const noneOpen = check("Create a lead", files4x(noSegments));
+    expect(noneOpen.gates.some((g) => g.status === "unknown")).toBe(false);
+    expect(noneOpen.verdict).toMatchObject({
+      status: "no_cause_in_data",
+      nextCheck: "sendSupport",
+      causes: [],
+    });
+  });
+
   it("reads a flow by its id too", () => {
     expect(check("18516").subject.name).toBe("Close a deal");
   });
 
   it("keeps the version gate for a kind the 4.x pack does not cover yet", () => {
     const result = diagnoseContentNotVisible4x(files4x(), "tooltip", "x");
+    // Owner 3b-Q2: the next check sends the SE to the case on the page.
     expect(result.verdict).toMatchObject({
       status: "out_of_scope",
-      nextCheck: "manual4x",
+      nextCheck: "caseOnPage4x",
     });
     expect(result.gates[0]).toMatchObject({
       ruleId: "CNV-V5",
       reason: "version4x",
     });
+    expect(result.gates[0]?.detail).toContain(
+      "the case's 4.x rows check the tooltip",
+    );
   });
 });
 

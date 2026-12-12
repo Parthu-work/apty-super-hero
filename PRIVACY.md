@@ -2,17 +2,33 @@
 
 Apty Agent is a Chrome extension for debugging web applications and Apty's
 own products. It has no Apty server behind it: everything it does runs in
-your browser, and the only data that leaves the device goes to services you
-configure yourself.
+your browser, and the data that leaves the device goes to services you
+configure yourself, plus Ask Dapty (Apty's ai-service), which the Agent asks
+about cases unless your organization's policy turns it off.
 
 ## What leaves your browser
 
 | Destination | What is sent | When |
 |---|---|---|
-| The AI provider you configure (your own API key) | Your messages, and the results of the tools the agent runs: page text and structure, console output, network request details, screenshots you ask the agent to look at, DOM Health findings. A check answered without the model (such as "my workflow is not visible") sends nothing itself; its result goes with your next message, masked like a tool result. **Apty KB card text is not sent** (see [KB card text](#kb-card-text-and-your-organizations-policy)): a KB matches answer goes with your next message as "KB card text withheld by organization policy. Cards shown to the user: <ids>.", and `search_kb` is not offered, unless your organization's policy approves the destination or only demo packs are loaded. With **Summarize earlier turns** on (Settings → AI → Request size; off by default), one more request asks the model to summarize a long chat's earlier messages, masked the same way | Only while you chat. Nothing is sent before you configure a provider; checks that need no model run without one. |
+| The AI provider you configure (your own API key) | Your messages, and the results of the tools the agent runs: page text and structure, console output, network request details, screenshots you ask the agent to look at, DOM Health findings. A check answered without the model (such as "my workflow is not visible") sends nothing itself; its result goes with your next message, masked like a tool result. **Ask Dapty's answer is not sent** (see [Ask Dapty's answer](#ask-daptys-answer-and-your-organizations-policy)). With **Summarize earlier turns** on (Settings → AI → Request size; off by default), one more request asks the model to summarize a long chat's earlier messages, masked the same way | Only while you chat. Nothing is sent before you configure a provider; checks that need no model run without one. |
+| Ask Dapty, Apty's ai-service: Apty's built-in KB (`https://api.app.apty.ai`), the only one (owner U-2) | Your question about the case, masked at the case's redaction level, with the KB tenant's own environment ID and application type. No user ID, chat ID, cookie, page data, check result or Apty file is sent, and the request carries no credentials | Only while a case runs, for any symptom but "the widget is not showing", in parallel with the checks, once per changed question, by default. Never when the organization's policy is invalid. |
+| Apty's content host: `https://*.apty.ai` (5.x) or `https://*.apty.io` (4.x) on the default port, or a host your organization's policy lists in `aptyContentOrigins` | GET requests for the published files a case needs, by their catalogue path (the tenant, application and environment IDs are in the path; 4.x requests carry an empty `token=`). When a check reads one user's history (announcements, checklists, saved workflows, reminders, onboarding tasks, auto-start), it also reads that user's own published file, `users/{id}.json`, whose path holds the user's ID: once per case, GET only, never written. No cookie, credentials, page data or chat text, and no redirect is followed. A host the page or you name that is not one of these is never contacted | Only while a case runs, on Re-check, or when you ask about a file: each file once per case (Re-check asks again conditionally). A read stops after 10 seconds; a file over 5 MB, or reads past 25 MB in one case, are not read; closing the case stops every read in flight, and Ask Dapty's answer with them |
 | The Apty Client extension you connect | Requests for its own service-worker logs, status and observed resources | Only when the agent investigates the Client. |
-| A local MCP daemon you connect (`localhost` only) | Tool results for the MCP client you run, such as Claude Code, filtered exactly like the results sent to the AI provider (see below). A KB result arrives as "KB result withheld by policy" with its card ids unless your organization's policy sets `kbToMcp` | Only while you keep the bridge connected, and never when your organization's policy turns the bridge off. |
+| A local MCP daemon you connect (`localhost` only) | Tool results for the MCP client you run, such as Claude Code, filtered exactly like the results sent to the AI provider (see below) | Only while you keep the bridge connected, and never when your organization's policy turns the bridge off. |
 | A diagnostic HTTP endpoint built into your build (`VITE_APTY_SERVICE_WORKER_DIAGNOSTIC_ENDPOINT`) | Requests for service-worker diagnostics | Only if your build sets it; empty by default. |
+
+What a case reads on the customer's page stays in the side panel's memory
+for that case and is never stored or sent: Apty's configuration on the
+page, its scripts (parsed, never run), the page's `<html lang>`, the
+markers of Apty's own open dialogs, the two Apty session-storage keys
+reduced to item IDs (the 5.x announcements the user put off with "Later"
+in that tab, the 4.x announcements dismissed in that browser session),
+and the user's ID as the player reads it: on 5.x from the one place the
+tenant's Apty settings name for it (a window variable, or a local or
+session storage key); on 4.x the player's own ID (local storage
+`apty-user-id`) or, on a page with the injected player, the segment
+script's key the settings name. Nothing else in the page's storage is
+read.
 
 There is no analytics, telemetry, crash reporting or advertising. Apty does
 not receive your conversations, keys or page data.
@@ -31,42 +47,30 @@ it is never stored or sent. "Ask about this result" there puts the check's
 result, not the file or its name, in a new chat as a chip, sent only when
 you press Send.
 
-## KB card text and your organization's policy
+## Ask Dapty's answer and your organization's policy
 
-The KB packs you import hold Apty's own internal knowledge. Its text stays in
-the side panel: the KB matches card and the "From the KB card" excerpt show
-it to you, with the line "Shown here only; not sent to the AI model." The
-model gets the ids of the cards you were shown, never their text.
+Ask Dapty, Apty's built-in KB, is the only KB the extension uses; it keeps
+no KB packs or card text of its own. Ask Dapty's answer is shown in the
+side panel as guidance. A check's result links to its KB card's page in
+Confluence (the card's id and link, never its text).
 
-KB card text goes to the model only when:
-
-- every pack in use is a demo pack (signed with the published demo key and
-  its Confluence site ends in `.invalid`), so developers can test the full
-  path; or
-- your organization's IT has set a policy for this extension
-  ([docs/security/ORG_POLICY.md](docs/security/ORG_POLICY.md)) that sets
-  `kbToModel` to `"approved"`, and the request goes to a provider, origin and
-  model the policy allows. The KB matches card then names that destination.
-
-Each request that carries KB text is recorded on your device: the time, the
-provider, origin and model, and the ids and layers of the cards sent (never
-their text, your question or the answer). **Settings → General → Data
-handling → KB text sent to AI** shows the count for the last 30 days and can
-export the record. The record is kept for the policy's retention (30 days by
-default); under a policy it cannot be cleared.
+Ask Dapty's answer is never sent to your AI model: it does not enter the
+chat model's history, and **Ask AI anyway** runs only when Ask Dapty gave
+no answer. No policy setting changes that: the `kbToModel` key was removed,
+and a policy that still sets it is refused
+([docs/security/ORG_POLICY.md](docs/security/ORG_POLICY.md)).
 
 A policy set by your organization also wins over your own settings: a field
 it sets is shown read-only with "Set by your organization", a request to a
 provider, origin or model outside its allow-lists is not sent (the chat says
 which are allowed), and a policy that cannot be read or is malformed stops
 every AI request until IT fixes it. Without a policy, the extension behaves
-as before, except that KB text stays in the panel and redaction is never
-weaker than Standard while an Apty KB pack is loaded.
+as before, and Ask Dapty's answer stays in the panel.
 
 ### Support bundles and exports
 
 A support bundle (Prepare support bundle, on a verdict or a case), the
-tracking sheet (CSV), the questions file for `kb:eval` and the pilot
+tracking sheet (CSV) and the pilot
 measures (CSV: counts by Apty version and outcome and the median time to a
 first verdict, numbers only; KB-RAG K27) are built on your device and shown
 to you in full before you copy or download them. The
@@ -74,8 +78,8 @@ extension never sends them anywhere; where the file goes is your choice. A
 bundle holds no KB card text, customer names, user ids, emails or tokens
 (D-CASE2).
 
-The "Why this answer" record under each reply (route, Apty version, packs,
-KB outcome) stays in the side panel and is never sent to your AI provider.
+The "Why this answer" record under each reply (route, Apty version,
+outcome) stays in the side panel and is never sent to your AI provider.
 
 ## What your AI provider keeps
 
@@ -106,10 +110,8 @@ regulated data:
 
 Every tool result goes through the same filter before it reaches the AI
 provider or an MCP client. Its strength is set in **Settings → General →
-Data handling → Redaction**. While a KB pack that is not a demo pack is
-loaded, the mode in force is never weaker than Standard (Off cannot be
-chosen), and your organization's policy can require Strict or Standard;
-Options says which applies:
+Data handling → Redaction**. Your organization's policy can require Strict
+or Standard; Options says which applies:
 
 | | Strict (default) | Standard | Off (development only) |
 |---|---|---|---|
@@ -208,18 +210,16 @@ must not reach your AI provider.
 | Data | Where | How long |
 |---|---|---|
 | Settings and API keys | `chrome.storage.local`, readable only by the extension's own pages | Until you remove them or the extension |
-| Conversations, each with the hostname of the http(s) page the panel was on when it was first saved (never its URL, path, query or title; none for other pages or for chats saved before it was recorded), shown in the menu's recent chats | The extension's IndexedDB | Deleted after 7 days without use; at most 5 are kept |
-| The agent's history of each conversation (including raw tool results, before masking) | The extension's IndexedDB | Deleted with its conversation: by age, by the 5-conversation limit, when you delete the conversation from the menu's recent chats, or by "New chat". History with no saved conversation (a side panel closed mid-chat) is deleted after a day |
+| Conversations, each with the hostname of the http(s) page the panel was on when it was first saved (never its URL, path, query or title; none for other pages or for chats saved before it was recorded), shown in the menu's recent chats. A workflow case's results (its check, intake, lookup, Ask AI anyway answer and file reads) and the Apty evidence tools' results (the evidence JSON, Apty page logs, the Widget's, Client's and Studio's diagnostics, the Client's network calls): what was read from the page, Apty's content files or the Apty Client, are never stored: a reopened chat shows a note where they were | The extension's IndexedDB | Deleted after 7 days without use; at most 5 are kept |
+| The agent's history of each conversation (including raw tool results, before masking; a workflow case's and the Apty evidence tools' results are replaced by a note before it is written, as in the conversation) | The extension's IndexedDB | Deleted with its conversation: by age, by the 5-conversation limit, when you delete the conversation from the menu's recent chats, or by "New chat". History with no saved conversation (a side panel closed mid-chat) is deleted after a day |
 | Screenshots | The extension's IndexedDB | Deleted after 7 days without use; at most 50 are kept |
 | Evidence and investigations from the current session | `chrome.storage.session` | Cleared when the browser closes |
 | Remembered approvals ("Allow on this site for 15 min") | `chrome.storage.local` | 15 minutes, or until revoked |
-| The KB packs you import (Apty's internal RAG Answer Cards), one per Apty version (4.x, 5.x, common). Only a pack signed by a key the extension or your organization's policy trusts, and not past its expiry date, is used (KB-RAG K23); one that is not used stays until you remove it but answers nothing | The extension's IndexedDB (`apty-kb-db`) | Until you remove or replace each in Settings → General → Knowledge base, or remove the extension |
-| The record of requests that carried KB text: time, provider, origin, model, card ids and layers, pack versions (never text) | The extension's IndexedDB (`apty-kb-egress-db`) | Your organization's `auditRetentionDays`, 30 days by default; Clear in Data handling when no policy is set |
-| Cases (KB-RAG K25, K27): one per debugging conversation and site, with its id, the site's host, your first symptom message (Strict-redacted, 300 characters), the Apty version, checks, finding, the KB cards shown (ids only), each turn's decision record, when the first verdict came and from which route, and the outcome; never card text, file bodies or screenshots | The extension's IndexedDB (`apty-cases-db`, store `cases`) | Your organization's `caseRetentionDays`, 90 days by default; delete one or all in Settings → General → Cases |
+| Cases (KB-RAG K25, K27): one per debugging conversation and site, with its id, the site's host, your first symptom message (Strict-redacted, 300 characters, with anything in quotes, the name of the item checked, and IDs and long numbers removed), the Apty version, checks, finding, the finding's KB card (id only), each turn's decision record, when the first verdict came and from which route, and the outcome; never card text, file bodies, an item's or environment's name, or screenshots | The extension's IndexedDB (`apty-cases-db`, store `cases`) | Your organization's `caseRetentionDays`, 90 days by default; delete one or all in Settings → General → Cases |
 | Two panel preferences (KB-RAG K27): whether sites show as customer-a, customer-b, and whether you chose to work without an AI key | The extension's local storage (`apty_site_aliases`, `apty_no_key_mode`) | Until you change them or remove the extension |
 | How you last got a check's evidence on each site (KB-RAG K27): "capture" or "HAR", under the site's key (`site-` and 8 hex digits), never its host; at most 100 sites | The extension's local storage (`apty_evidence_routes`) | Until you remove the extension |
 | The Apty version each site runs (KB-RAG K29): the site's host, 4.x or 5.x, what decided it (a check's files, your choice, the Client's file names or a file name in your question) and when it was last used; never sent anywhere | The extension's local storage (`apty_kb_site_versions`; and `apty_kb_version_questions`, the hosts whose "Which Apty version" question you answered, Not sure included, with the date) | Dropped after 90 days without use; at most 500 sites; deleted by Delete stored data now |
-| Feedback (KB-RAG K25, K27): wrong-card and "This helped" marks and case outcomes (card ids, version, pack date, coverage and reason), and your question Strict-redacted (wrong-card marks only), exported only if you tick "Include my question"; the proposed synonyms export is made from those questions and needs the same tick | The extension's IndexedDB (`apty-cases-db`, store `feedback`) | Until you clear it in Settings → General → Feedback (not while a policy is set) |
+| Feedback (KB-RAG K25, K27): case outcomes (the finding's KB card id, the right card's id if you give it, Apty version, outcome and your note, Strict-redacted), and the pilot measures | The extension's IndexedDB (`apty-cases-db`, store `feedback`) | Until you clear it in Settings → General → Feedback (not while a policy is set) |
 | The Apty content calls a page network capture saw, with their whole redacted bodies (for the checks; **Get the evidence** makes one on click in Injected mode) | The service worker's memory | 15 minutes after the capture stops, or until the browser closes |
 | A HAR file you check, including one saved from the 4.x Client's service worker | The side panel's memory | While the HAR page is open |
 
@@ -228,6 +228,10 @@ data now** removes conversations, the agent's history, screenshots and
 each site's Apty version at once. Web pages and
 other extensions can't read any of this: storage is locked to the
 extension's own pages and service worker.
+
+An earlier version kept imported KB packs (`apty-kb-db`) and a record of
+requests that carried KB card text (`apty-kb-egress-db`). Both were
+removed; the extension deletes them when it starts.
 
 ## DOM Config
 

@@ -26,12 +26,19 @@ const mockStorageGet = vi.hoisted(() => vi.fn());
   },
 };
 
+import { setOrgPolicySource } from "../runtime/org-policy";
 import {
   connectAptyClientTool,
   getExtensionServiceWorkerLogsTool,
   inspectExtensionNetworkTool,
   listExtensionNetworkResourcesTool,
 } from "./extension-network";
+
+// These tests cover the Apty Client's record, which the policy must allow (SE flow WP3).
+setOrgPolicySource({
+  read: async () => ({ aptyClientRecord: "optional" }),
+  watch: () => () => {},
+});
 
 const OK_STATUS = {
   running: true,
@@ -96,6 +103,9 @@ describe("extension-network tools — the model can never supply an extension ID
 
     expect(result.connected).toBe(false);
     expect(result.error).toMatch(/configured/i);
+    // Without the Client the published files still answer (read-only GETs to the content host).
+    expect(result.error).toContain("resolve_apty_context");
+    expect(result.error).toContain("fetch_apty_file");
     expect(mockManagementGet).not.toHaveBeenCalled();
   });
 
@@ -141,5 +151,34 @@ describe("extension-network tools — the model can never supply an extension ID
         getExtensionServiceWorkerLogsTool.parameters?.properties ?? {},
       ),
     ).toEqual(["onlyErrors", "minLevel", "limit", "full"]);
+  });
+});
+
+describe("inspect_extension_network with the Client record off (SE flow WP3)", () => {
+  it("answers from fetch_apty_file and never contacts the Client", async () => {
+    configureExtensionId(CONFIGURED_EXT_ID);
+    setOrgPolicySource({ read: async () => ({}), watch: () => () => {} });
+    try {
+      const raw = await inspectExtensionNetworkTool.invoke(
+        { context: { conversationId: "conv-off" } } as Parameters<
+          typeof inspectExtensionNetworkTool.invoke
+        >[0],
+        JSON.stringify({ resourceQuery: "/api/segment" }),
+      );
+      const result = typeof raw === "string" ? JSON.parse(raw) : raw;
+
+      expect(result).toMatchObject({
+        resourceQuery: "/api/segment",
+        answeredBy: "fetch_apty_file",
+        file: "segment.json",
+      });
+      expect(mockSendMessage).not.toHaveBeenCalled();
+      expect(mockManagementGet).not.toHaveBeenCalled();
+    } finally {
+      setOrgPolicySource({
+        read: async () => ({ aptyClientRecord: "optional" }),
+        watch: () => () => {},
+      });
+    }
   });
 });

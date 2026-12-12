@@ -10,6 +10,7 @@ import { Notice } from "@apty/ui/components/ui/notice";
 import { useTranslation } from "@apty/ui/i18n/context";
 import type { TranslationKey } from "@apty/ui/i18n/types";
 import { type ReactNode, useEffect, useId, useState } from "react";
+import { useAptyPolicy } from "../../hooks/use-apty-policy";
 import { openOptions } from "../../lib/open-options";
 import type { ClientCheck } from "../../services/apty-client-check";
 import { useNavigation } from "../../state/navigation-store";
@@ -268,14 +269,17 @@ function SiteCard({ target }: { target: CurrentTarget }) {
 }
 
 /**
- * Connections: the AI provider, the Apty Client and Studio, and whether
- * this page can be inspected. Client and Studio connect here with the same
- * check and save as Options.
+ * Connections: the AI provider, the Apty Client (when the policy allows its
+ * record) and Studio, and whether this page can be inspected. Client and
+ * Studio connect here with the same check and save as Options.
  */
 export function ConnectionsPage() {
   const { t } = useTranslation();
   const { states, setupCount, peers, target, model } = useReadiness();
   const { page } = useNavigation();
+  // Owner F1: Options renders the Client section only when the policy lets
+  // the Agent read the Client's record, so the card (and its link) follow it.
+  const clientShown = useAptyPolicy()?.clientRecord === "optional";
 
   useEffect(() => {
     if (page === "connections") void peerStore.refresh();
@@ -293,13 +297,17 @@ export function ConnectionsPage() {
           </p>
         )}
         <ProviderCard model={model} />
-        <PeerCard peer="client" status={peers.client} />
+        {clientShown && <PeerCard peer="client" status={peers.client} />}
         <PeerCard peer="studio" status={peers.studio} />
         <SiteCard target={target} />
         <Button
           variant="ghost"
           className="w-full"
-          onClick={() => void openOptions({ section: "apty-client" })}
+          onClick={() =>
+            void openOptions({
+              section: clientShown ? "apty-client" : "apty-studio",
+            })
+          }
         >
           {t("connections.openAll")}
         </Button>

@@ -15,7 +15,6 @@ import {
   AGENT_EXTENSION_ID,
   describeViolations,
   extensionPage,
-  launchBrowser,
   openSidePanel,
   openToolPage,
   openVerdictDetails,
@@ -29,7 +28,7 @@ import {
   tempDir,
   unpackedExtensionId,
 } from "./harness.mjs";
-import { importPack, writeFixturePack } from "./kb-fixture.mjs";
+import { launchWithClientRecord } from "./policy-build.mjs";
 
 const FIXTURES = join(
   ROOT,
@@ -240,7 +239,7 @@ before(async () => {
     }
     res.writeHead(404).end();
   });
-  browser = await launchBrowser({ extraExtensions: [clientDir] });
+  browser = await launchWithClientRecord({ extraExtensions: [clientDir] });
 });
 
 after(async () => {
@@ -298,7 +297,9 @@ describe("Ask Dapty check, end to end", () => {
     assert.deepEqual(violations, [], describeViolations(violations));
 
     model.script(() => ({ text: "FOLLOW-UP ANSWERED" }));
-    await sendChat(panel, "Why does Retired flow not open?");
+    // Symptom wording always runs the checks (se-flow-design §4.3), so the
+    // follow-up asks what the card means, which goes to the model.
+    await sendChat(panel, "What does the DAP-06 cause mean for Retired flow?");
     await panel.getByText("FOLLOW-UP ANSWERED").waitFor({ timeout: 30_000 });
     const sent = JSON.stringify(model.requests.at(-1));
     assert.match(sent, /Ask Dapty chat check/);
@@ -392,31 +393,5 @@ describe("Ask Dapty check, end to end", () => {
     assert.ok(!text.includes("127.0.0.1"), "the card shows no URL");
     await panel.close();
     await page.close();
-  });
-});
-
-describe("Ask Dapty check with a KB pack loaded (KB-RAG K5)", () => {
-  it("adds no card text: its causes cite no KB card", async () => {
-    const { file } = writeFixturePack(tempDir("apty-kb-dapty-"));
-    await importPack(browser, file);
-    await connectClient();
-    const app = await browser.context.newPage();
-    await app.goto(`${site.origin}/app.html`);
-    const panel = await openSidePanel(browser, model, app);
-
-    await sendChat(panel, "Dapty suggested a workflow but nothing opens");
-    const card = panel.getByRole("region", { name: "Ask Dapty chat check" });
-    await card.waitFor({ timeout: 30_000 });
-    await openVerdictDetails(card);
-    await card.getByText("Rule DAP-06").waitFor();
-    assert.equal(
-      await card.getByRole("button", { name: /From the KB card/ }).count(),
-      0,
-    );
-    assert.ok(!(await card.textContent()).includes("FIXTURE"));
-    const violations = await runAxe(panel);
-    assert.deepEqual(violations, [], describeViolations(violations));
-    await panel.close();
-    await app.close();
   });
 });

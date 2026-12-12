@@ -17,13 +17,6 @@ vi.mock("../../services/cases", () => ({
     clearFeedback: async () => undefined,
   }),
 }));
-vi.mock("../../services/kb-cards", () => ({
-  loadKbCatalog: async () => ({
-    cards: [],
-    text: (pageId: string) =>
-      pageId === "4002" ? "FIXTURE tooltip opens twice" : undefined,
-  }),
-}));
 vi.mock("@apty/browser-runtime/runtime/org-policy", () => ({
   loadOrgPolicy: async () => ({ kind: policy.kind }),
 }));
@@ -59,15 +52,15 @@ describe("FeedbackCard's Clear (K25 audit, G2; D-CASE1)", () => {
 });
 
 describe("the pilot measures (KB-RAG K27, R4)", () => {
-  it("shows counts by version and the median time, and exports them with no question text", async () => {
+  it("shows counts by version and the median time, and exports them with no note text", async () => {
     const start = newCase("conv", new Date("2026-11-12T10:00:00.000Z"));
     const answered = withTurn(start, {
       at: "2026-11-12T10:01:30.000Z",
       decision: {
-        route: "kb",
+        route: "check",
         version: "4.x",
         versionSource: "files",
-        packs: [],
+        checkPackId: "content-not-visible",
       },
     });
     data.cases = [{ ...answered, outcome: "resolved" }];
@@ -75,8 +68,8 @@ describe("the pilot measures (KB-RAG K27, R4)", () => {
       {
         at: "2026-11-12T10:02:00.000Z",
         aptyVersion: "4.x",
-        rightCardId: "4002",
-        question: "FIXTURE secret question",
+        outcome: "resolved",
+        note: "FIXTURE secret note",
       },
     ];
     render(<FeedbackCard />);
@@ -87,54 +80,81 @@ describe("the pilot measures (KB-RAG K27, R4)", () => {
       screen.getByRole("button", { name: "Export pilot measures (CSV)" }),
     );
     const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveTextContent("4.x,1,1,0,0,1,1,0,90");
-    expect(dialog).not.toHaveTextContent("FIXTURE secret question");
+    expect(dialog).toHaveTextContent("4.x,1,1,0,1,0,90");
+    expect(dialog).not.toHaveTextContent("FIXTURE secret note");
   });
 });
 
-describe("proposed synonyms (KB-RAG K27, E7)", () => {
-  const wrong = {
-    at: "2026-11-12T10:02:00.000Z",
-    mark: "wrong_card",
-    aptyVersion: "4.x",
-    shownCardId: "4001",
-    rightCardId: "4002",
-    question: "the FIXTURE hint bubble opens twice",
-  };
-
-  it("needs the questions included, and then lists the words the right card lacks as proposals only", async () => {
-    data.feedback = [wrong];
+describe("no kb:eval or synonym exports (owner U-3)", () => {
+  it("offers neither export nor the Include my question box", async () => {
     render(<FeedbackCard />);
     await screen.findByText(/1/, { selector: "[data-testid=feedback-count]" });
-    const exportButton = screen.getByRole("button", {
-      name: "Export proposed synonyms",
-    });
-    expect(exportButton).toBeDisabled();
     expect(
-      screen.getByText(/tick Include my question to export them/),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText("Include my question"));
-    expect(exportButton).toBeEnabled();
-    fireEvent.click(exportButton);
-    const dialog = await screen.findByRole("dialog");
-    const proposals = JSON.parse(
-      within(dialog).getByRole("region", { name: "Proposed synonyms" })
-        .textContent ?? "",
+      screen.queryByRole("button", { name: "Export proposed synonyms" }),
+    ).toBeNull();
+    expect(screen.queryByLabelText("Include my question")).toBeNull();
+  });
+});
+
+describe("SE flow WP13: rule precision and symptom resolution", () => {
+  it("exports precision per marked rule and resolution per symptom, ids and numbers only", async () => {
+    const at = new Date("2026-11-12T10:00:00.000Z");
+    const check = {
+      at: at.toISOString(),
+      packId: "content-not-visible",
+      ruleIds: ["R-FIXTURE-A"],
+      symptoms: ["S-LIST"],
+    };
+    data.cases = [
+      {
+        ...newCase("conv-1", at),
+        outcome: "resolved",
+        checks: [check],
+        issueMarks: [
+          { ruleId: "R-FIXTURE-A", seMark: "correct" },
+          { ruleId: "R-FIXTURE-B", seMark: "wrong" },
+        ],
+        question: "FIXTURE secret question",
+      },
+      {
+        ...newCase("conv-2", at),
+        checks: [check],
+        issueMarks: [{ ruleId: "R-FIXTURE-A", seMark: "wrong" }],
+      },
+    ];
+    render(<FeedbackCard />);
+    await screen.findByText(/1/, { selector: "[data-testid=feedback-count]" });
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Export rule precision (CSV)",
+      }),
     );
-    expect(proposals).toEqual({
-      kind: "apty-kb-synonym-proposals",
-      note: "Proposals only. The KB owner decides; nothing here is applied to a pack.",
-      proposals: [
-        {
-          cardId: "4002",
-          aptyVersion: "4.x",
-          words: [
-            { word: "bubble", count: 1 },
-            { word: "hint", count: 1 },
-          ],
-        },
-      ],
-    });
-    expect(dialog).not.toHaveTextContent("opens twice");
+    const precision = await screen.findByRole("dialog");
+    expect(precision).toHaveTextContent(
+      "rule,marks,correct,precision R-FIXTURE-A,2,1,0.500 R-FIXTURE-B,1,0,0.000",
+    );
+    expect(precision).not.toHaveTextContent("FIXTURE secret question");
+    fireEvent.keyDown(precision, { key: "Escape" });
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Export symptom resolution (CSV)",
+      }),
+    );
+    const resolution = await screen.findByRole("dialog");
+    expect(resolution).toHaveTextContent("symptom,cases,resolved S-LIST,2,1");
+  });
+
+  it("offers neither export before any issue was marked or any check ran", async () => {
+    data.cases = [newCase("conv-1", new Date("2026-11-12T10:00:00.000Z"))];
+    render(<FeedbackCard />);
+    await screen.findByText(/1/, { selector: "[data-testid=feedback-count]" });
+    expect(
+      screen.getByRole("button", { name: "Export rule precision (CSV)" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Export symptom resolution (CSV)" }),
+    ).toBeDisabled();
   });
 });

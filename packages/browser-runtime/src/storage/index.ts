@@ -3,8 +3,15 @@
  * Provides storage adapters for browser extensions
  */
 
+export {
+  indexedDbRecords,
+  type KeyValueRecords,
+} from "./indexed-db-records.js";
 export { type IndexedDBConfig, IndexedDBStorage } from "./indexeddb-storage.js";
-export { createKbPackStore, type KbPackStore } from "./kb-store.js";
+export {
+  deleteRemovedDatabases,
+  REMOVED_DATABASES,
+} from "./removed-databases.js";
 
 export {
   ChromeStorageAdapter,

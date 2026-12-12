@@ -4,7 +4,7 @@
  * 20"). A fake Anthropic Messages endpoint answers exactly that; both file
  * questions from the first real-pack test still get the model's answer, and
  * an investigation that offers more than 20 tools sends at most 20 strict.
- * Synthetic cards only.
+ * No KB pack: the local KB packs were removed (owner U-3).
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
@@ -14,9 +14,7 @@ import {
   openSidePanel,
   startPageServer,
   startServer,
-  tempDir,
 } from "./harness.mjs";
-import { importPack, writeFixturePack } from "./kb-fixture.mjs";
 
 const MAX_STRICT = 20;
 
@@ -93,8 +91,6 @@ before(async () => {
     "/app.html": "<!doctype html><title>App</title><main>FIXTURE app</main>",
   });
   browser = await launchBrowser();
-  const { file } = writeFixturePack(tempDir("apty-kb-budget-"));
-  await importPack(browser, file);
 });
 
 after(async () => {

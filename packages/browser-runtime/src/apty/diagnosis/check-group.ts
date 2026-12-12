@@ -1,0 +1,131 @@
+/**
+ * The shape every SE-flow check group shares (WP8, WP9, WP10): the files a
+ * group reads for a symptom, and what it found as checklist rows plus the
+ * causes behind its failed or candidate rows. A group decides from the
+ * files the case already fetched and the facts read from the page; it never
+ * fetches anything itself, so the case run can fetch the union once.
+ */
+import {
+  type AptyVersion,
+  type CheckGroup,
+  type ChecklistRow,
+  isInferredFinding,
+  type RowSource,
+  type RowStatus,
+  type SymptomId,
+} from "@apty/agent-core";
+import type { ClientEvidence, RuleId } from "./types.js";
+
+/** A cause a group found: an issue the SE must fix, or a candidate to check (an inferred rule, or a value the page decides). */
+export interface GroupCause {
+  ruleId: RuleId;
+  /** The coverage-manifest condition the rule implements. */
+  condition: string;
+  group: CheckGroup;
+  kind: "issue" | "candidate";
+  summary: string;
+  fix: string;
+  evidence: string[];
+  /** What the cause is about (a flow, a step, a file), for de-duplication. */
+  subject: string;
+  cardPageId?: string;
+}
+
+export interface GroupOutput {
+  rows: ChecklistRow[];
+  causes: GroupCause[];
+}
+
+export interface FilesContext {
+  /** The item's ID once flow.json resolved it, for its own steps file. */
+  itemId?: string;
+}
+
+export interface CheckGroupPack<Input> {
+  id: string;
+  version: AptyVersion;
+  groups: readonly CheckGroup[];
+  /** The content files this group reads for the symptom: the case run fetches their union and nothing else. */
+  files(
+    version: AptyVersion,
+    symptom: SymptomId,
+    context?: FilesContext,
+  ): string[];
+  run(input: Input): GroupOutput;
+}
+
+export interface GroupInputBase {
+  evidence: ClientEvidence;
+  symptoms: readonly SymptomId[];
+  /** The item the SE named: a flow's name or ID. */
+  query?: string;
+  now: number;
+}
+
+/** A row and, when it fails or is a candidate, its cause, built together so they cannot disagree. */
+export interface Finding {
+  ruleId: RuleId;
+  condition: string;
+  group: CheckGroup;
+  label: string;
+  status: RowStatus;
+  /** An unknown row whose rule is inferred or decided on the page: listed under "Possible causes". */
+  candidate?: boolean;
+  /** This ✗ is the inferred part of a partly inferred condition (agent-core `apty/coverage/inferred.ts`). */
+  inferred?: boolean;
+  source?: RowSource;
+  evidence?: string[];
+  reason?: string;
+  fix?: string;
+  subject?: string;
+  cardPageId?: string;
+}
+
+export function collect(
+  version: AptyVersion,
+  findings: readonly Finding[],
+): GroupOutput {
+  const rows: ChecklistRow[] = [];
+  const causes: GroupCause[] = [];
+  for (const finding of findings) {
+    // An inferred ✗ is a candidate, never an issue (owner Q5).
+    const f =
+      finding.status === "fail" &&
+      isInferredFinding(finding.condition, finding.inferred)
+        ? { ...finding, status: "unknown" as const, candidate: true }
+        : finding;
+    rows.push({
+      id: `${version}:${f.ruleId}:${f.subject ?? ""}`,
+      group: f.group,
+      label: f.label,
+      status: f.status,
+      source: f.source ?? "agent",
+      ruleId: f.ruleId,
+      version,
+      ...(f.evidence?.length ? { evidence: f.evidence } : {}),
+      // The row prints its reason under its label: the same sentence twice reads as two rows.
+      ...(f.reason && f.reason !== f.label ? { reason: f.reason } : {}),
+      ...(f.cardPageId ? { cardPageId: f.cardPageId } : {}),
+    });
+    const kind =
+      f.status === "fail"
+        ? "issue"
+        : f.status === "unknown" && f.candidate
+          ? "candidate"
+          : undefined;
+    if (kind) {
+      causes.push({
+        ruleId: f.ruleId,
+        condition: f.condition,
+        group: f.group,
+        kind,
+        summary: f.reason ?? f.label,
+        fix: f.fix ?? "",
+        evidence: f.evidence ?? [],
+        subject: f.subject ?? "",
+        ...(f.cardPageId ? { cardPageId: f.cardPageId } : {}),
+      });
+    }
+  }
+  return { rows, causes };
+}

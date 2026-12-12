@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { TurnDecision } from "../agent/turn-decision.js";
 import { parseOrgPolicy } from "../config/org-policy.js";
-import type { TurnDecision } from "../kb/decision.js";
 import {
   type CaseRecord,
   caseExpired,
@@ -8,12 +8,17 @@ import {
   closeCase,
   hostAlias,
   markFinding,
+  markIssue,
   newCase,
   newCaseId,
   otherSite,
   pilotMeasures,
   pilotMeasuresCsv,
+  rulePrecision,
+  rulePrecisionCsv,
   siteKeyOf,
+  symptomResolution,
+  symptomResolutionCsv,
   turnStartsCase,
   withTurn,
 } from "./case.js";
@@ -21,13 +26,12 @@ import {
 const NOW = new Date("2026-11-12T10:00:00.000Z");
 const decision = (
   route: TurnDecision["route"],
-  kb?: TurnDecision["kb"],
+  howTo?: true,
 ): TurnDecision => ({
   route,
   version: "4.x",
   versionSource: "files",
-  packs: [{ version: "4.x", sha256: "0123456789ab" }],
-  ...(kb ? { kb } : {}),
+  ...(howTo ? { howTo } : {}),
 });
 
 describe("case ids (KB-RAG K25, L1)", () => {
@@ -39,30 +43,11 @@ describe("case ids (KB-RAG K25, L1)", () => {
 });
 
 describe("when a case starts", () => {
-  it("on a check, a KB card or a symptom; not on a how-to or a casual message", () => {
+  it("on a check or a symptom; not on a how-to or a casual message", () => {
     expect(turnStartsCase(decision("check"), false)).toBe(true);
-    expect(turnStartsCase(decision("kb"), false)).toBe(true);
-    expect(
-      turnStartsCase(
-        decision("model", {
-          kind: "not_covered",
-          reason: "low_coverage",
-          coverage: 0.2,
-          min: 0.5,
-          version: "4.x",
-        }),
-        true,
-      ),
-    ).toBe(true);
-    expect(turnStartsCase(decision("model", { kind: "how_to" }), true)).toBe(
-      false,
-    );
-    expect(
-      turnStartsCase(
-        decision("model", { kind: "no_pack", version: "4.x" }),
-        false,
-      ),
-    ).toBe(false);
+    expect(turnStartsCase(decision("model"), true)).toBe(true);
+    expect(turnStartsCase(decision("model", true), true)).toBe(false);
+    expect(turnStartsCase(decision("model"), false)).toBe(false);
     expect(turnStartsCase(undefined, false)).toBe(false);
   });
 });
@@ -96,17 +81,8 @@ describe("withTurn", () => {
     });
     record = withTurn(record, {
       at: "2026-11-12T10:02:00.000Z",
-      decision: decision("kb", {
-        kind: "answer",
-        status: "ok",
-        pageIds: ["4002"],
-      }),
+      decision: decision("model"),
       symptom: "a later message",
-      kb: {
-        cards: [{ pageId: "4002", layer: 1 }],
-        status: "ok",
-        packs: [{ version: "4.x", sha256: "0123456789ab" }],
-      },
     });
     expect(record).toMatchObject({
       id: "CASE-20261112-0000",
@@ -126,7 +102,6 @@ describe("withTurn", () => {
         },
       ],
       finding: { ruleId: "CNV-03", cardPageId: "4001" },
-      kbShown: [{ cards: [{ pageId: "4002", layer: 1 }] }],
       outcome: "open",
       updatedAt: "2026-11-12T10:02:00.000Z",
     });
@@ -251,7 +226,7 @@ describe("pilot measures (KB-RAG K27, R4)", () => {
   const caseWith = (
     id: string,
     version: "4.x" | "5.x",
-    route: "check" | "kb" | "model",
+    route: "check" | "model",
     verdictMinute: number,
     outcome: CaseRecord["outcome"] = "open",
   ): CaseRecord => {
@@ -262,28 +237,16 @@ describe("pilot measures (KB-RAG K27, R4)", () => {
         route,
         version,
         versionSource: "files",
-        packs: [],
-        ...(route === "model"
-          ? {
-              kb: {
-                kind: "not_covered" as const,
-                reason: "no_match" as const,
-                coverage: 0,
-                min: 0.5,
-                version,
-              },
-            }
-          : {}),
       },
     });
     return { ...turned, id, outcome };
   };
 
   it("records the first verdict once, with its route, and never from the model", () => {
-    const first = caseWith("c1", "4.x", "kb", 2);
+    const first = caseWith("c1", "4.x", "check", 2);
     expect(first).toMatchObject({
       firstVerdictAt: at(2),
-      firstVerdictRoute: "kb",
+      firstVerdictRoute: "check",
     });
     const later = withTurn(first, {
       at: at(5),
@@ -291,7 +254,6 @@ describe("pilot measures (KB-RAG K27, R4)", () => {
         route: "check",
         version: "4.x",
         versionSource: "files",
-        packs: [],
       },
     });
     expect(later.firstVerdictAt).toBe(at(2));
@@ -299,24 +261,19 @@ describe("pilot measures (KB-RAG K27, R4)", () => {
   });
 
   it("counts by version and outcome and takes the median time to a first verdict", () => {
-    const measures = pilotMeasures(
-      [
-        caseWith("a", "4.x", "kb", 1, "resolved"),
-        caseWith("b", "4.x", "check", 3, "escalated"),
-        caseWith("c", "4.x", "kb", 10),
-        caseWith("d", "4.x", "model", 1, "not_covered"),
-        caseWith("e", "5.x", "kb", 2),
-      ],
-      [{ aptyVersion: "4.x" }, { aptyVersion: "5.x" }, { aptyVersion: "5.x" }],
-    );
+    const measures = pilotMeasures([
+      caseWith("a", "4.x", "check", 1, "resolved"),
+      caseWith("b", "4.x", "check", 3, "escalated"),
+      caseWith("c", "4.x", "check", 10),
+      caseWith("d", "4.x", "model", 1, "not_covered"),
+      caseWith("e", "5.x", "check", 2),
+    ]);
     expect(measures).toEqual([
       {
         version: "4.x",
         cases: 4,
-        kbAnswered: 2,
-        checkAnswered: 1,
+        checkAnswered: 3,
         notCovered: 1,
-        wrongCard: 1,
         resolved: 1,
         escalated: 1,
         medianSecondsToVerdict: 180,
@@ -324,10 +281,8 @@ describe("pilot measures (KB-RAG K27, R4)", () => {
       {
         version: "5.x",
         cases: 1,
-        kbAnswered: 1,
-        checkAnswered: 0,
+        checkAnswered: 1,
         notCovered: 0,
-        wrongCard: 2,
         resolved: 0,
         escalated: 0,
         medianSecondsToVerdict: 120,
@@ -335,8 +290,87 @@ describe("pilot measures (KB-RAG K27, R4)", () => {
     ]);
     const csv = pilotMeasuresCsv(measures);
     expect(csv.split("\n")[0]).toBe(
-      "Apty version,cases,KB card answered,check answered,not covered,wrong card,resolved,escalated,median seconds to first verdict",
+      "Apty version,cases,check answered,not covered,resolved,escalated,median seconds to first verdict",
     );
-    expect(csv).toContain("4.x,4,2,1,1,1,1,1,180");
+    expect(csv).toContain("4.x,4,3,1,1,1,180");
+  });
+});
+
+describe("WP13 marks and measures", () => {
+  const checked = (symptoms: string[]) => ({
+    packId: "workflow-steps",
+    at: NOW.toISOString(),
+    status: "cause_found",
+    ruleIds: ["SEL-07"],
+    symptoms,
+  });
+
+  it("keeps one mark per issue's rule, rule IDs and marks only, and marks the finding it names", () => {
+    const later = new Date(NOW.getTime() + 60_000);
+    const open = {
+      ...newCase("c", NOW),
+      finding: { ruleId: "SEL-07", cardPageId: "1496351578" },
+    };
+    const once = markIssue(open, "SEL-07", "wrong", later);
+    const twice = markIssue(
+      markIssue(once, "ST5-01", "correct", later),
+      "SEL-07",
+      "correct",
+      later,
+    );
+    expect(twice.issueMarks).toEqual([
+      { ruleId: "ST5-01", seMark: "correct" },
+      { ruleId: "SEL-07", seMark: "correct" },
+    ]);
+    expect(once.finding?.seMark).toBe("wrong");
+    expect(twice.finding?.seMark).toBe("correct");
+    expect(
+      markIssue(open, "ST5-01", "wrong", later).finding?.seMark,
+    ).toBeUndefined();
+    expect(twice.updatedAt).toBe(later.toISOString());
+  });
+
+  it("gives each marked rule's precision across cases, and the CSV the registry script reads", () => {
+    const marked = (marks: Array<[string, "correct" | "wrong"]>) =>
+      marks.reduce(
+        (record, [ruleId, mark]) => markIssue(record, ruleId, mark, NOW),
+        newCase("c", NOW),
+      );
+    const rows = rulePrecision([
+      marked([
+        ["SEL-07", "correct"],
+        ["ST5-01", "wrong"],
+      ]),
+      marked([["SEL-07", "wrong"]]),
+      marked([["SEL-07", "correct"]]),
+      newCase("unmarked", NOW),
+    ]);
+    expect(rows).toEqual([
+      { ruleId: "SEL-07", marks: 3, correct: 2, precision: 2 / 3 },
+      { ruleId: "ST5-01", marks: 1, correct: 0, precision: 0 },
+    ]);
+    expect(rulePrecisionCsv(rows)).toBe(
+      "rule,marks,correct,precision\nSEL-07,3,2,0.667\nST5-01,1,0,0.000\n",
+    );
+  });
+
+  it("counts cases and resolutions per symptom a check ran for", () => {
+    const resolved = closeCase(
+      {
+        ...newCase("a", NOW),
+        checks: [checked(["S-STEP", "S-LIST"]), checked(["S-STEP"])],
+      },
+      "resolved",
+      NOW,
+    );
+    const open = { ...newCase("b", NOW), checks: [checked(["S-STEP"])] };
+    const rows = symptomResolution([resolved, open, newCase("c", NOW)]);
+    expect(rows).toEqual([
+      { symptom: "S-LIST", cases: 1, resolved: 1 },
+      { symptom: "S-STEP", cases: 2, resolved: 1 },
+    ]);
+    expect(symptomResolutionCsv(rows)).toBe(
+      "symptom,cases,resolved\nS-LIST,1,1\nS-STEP,2,1\n",
+    );
   });
 });

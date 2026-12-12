@@ -28,6 +28,11 @@ beforeEach(() => {
   (global as any).chrome = {
     runtime: { id: "agent-own-id", sendMessage: mockSendMessage },
     management: { get: mockManagementGet },
+    // The panel shows, and reads the Client, only with this policy (SE flow WP3).
+    storage: {
+      managed: { get: async () => ({ aptyClientRecord: "optional" }) },
+      onChanged: { addListener: vi.fn(), removeListener: vi.fn() },
+    },
   };
 });
 

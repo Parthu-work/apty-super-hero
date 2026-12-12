@@ -13,7 +13,14 @@
  * only the browser decides (segment membership, rules, the page's CSS) stays
  * open, never guessed (P4).
  */
+
 import {
+  releaseAtLeast,
+  snippetMatch5x,
+  WIDGET_DISPLAY_PER_ENVIRONMENT_FROM,
+} from "@apty/agent-core";
+import {
+  connectionProblem,
   FILE_PROBLEMS,
   fileOf,
   fileParams,
@@ -27,6 +34,8 @@ import {
   text,
   texts,
 } from "./pack-kit.js";
+import { regexOutcomeOf } from "./regex-outcomes.js";
+import { decidingText } from "./rule-rows.js";
 import type {
   Cause,
   ClientEvidence,
@@ -38,6 +47,7 @@ import type {
   NextCheck,
   NotChecked,
   Params,
+  RuleEvaluation,
   RuleId,
   Verdict,
 } from "./types.js";
@@ -48,14 +58,14 @@ import {
 } from "./url-patterns.js";
 import { diagnoseWidgetNotVisible4x } from "./widget-not-visible-4x.js";
 
-export const WIDGET_CARD = "1496645690";
+const WIDGET_CARD = "1496645690";
 const CARD_APP_URLS = "1496253321";
 const CARD_TEST_PROD = "1496645709";
 const CARD_TOO_SPECIFIC = "1497104451";
 const CARD_SEGMENTS = "1496645745";
 const CARD_SEGMENT_JSON = "1496940545";
 const VERIFIED_ON =
-  "5.x code, commit 4c406d5, 2026-09-22, and support cases; not runtime-verified";
+  "5.x code, commit 3f3adba, 2026-11-28 (widget audience; 9b2eef11 and 3ad61ef9 for the per-environment display), 4c406d5 for the rest, and support cases; not runtime-verified";
 
 export const WIDGET_FILES = [
   "app-urls.json",
@@ -142,6 +152,13 @@ function regexFlagGate(
   off: EnvironmentMatch | undefined,
   on: EnvironmentMatch,
 ): { reason: GateReason; detail: string; params: Params } {
+  if (on.regex === "unchecked") {
+    return {
+      reason: "envRegexUnchecked",
+      detail: `${orderOf(on)} has a URL pattern that took too long to evaluate as a regular expression, so the environment the player picks with the regex URL flags on is not known.`,
+      params: { env: orderOf(on) },
+    };
+  }
   if (on.regex === "invalid") {
     const flagsOff = off
       ? `this page gets ${orderOf(off)}`
@@ -193,7 +210,7 @@ function regexFlagStep(all: EnvironmentMatch[]): Step | undefined {
         params,
         [
           `regex URL flags off: ${off ? `first match by order: ${orderOf(off)}` : "no environment matches"}`,
-          `regex URL flags on: ${on.regex === "invalid" ? `${orderOf(on)} has a pattern that is not a valid regex, so the player throws` : `first match by order: ${orderOf(on)}`}`,
+          `regex URL flags on: ${on.regex === "invalid" ? `${orderOf(on)} has a pattern that is not a valid regex, so the player throws` : on.regex === "unchecked" ? `${orderOf(on)} has a pattern that took too long to evaluate` : `first match by order: ${orderOf(on)}`}`,
         ],
         CARD_APP_URLS,
       ),
@@ -210,6 +227,7 @@ function environmentStep(
   const regexFlags = playerVersionOf(evidence) !== "5.x";
   const all = matchEnvironments(jsonOf(evidence, "app-urls.json"), pageUrl, {
     regexFlags,
+    regex: (pattern) => regexOutcomeOf(evidence, pattern, pageUrl),
   });
   const regexFlag = regexFlags ? regexFlagStep(all) : undefined;
   if (regexFlag) return regexFlag;
@@ -351,40 +369,202 @@ function environmentStep(
       ),
     );
   }
-  return { gates, causes: [], next, winner };
+  const snippet = snippetStep(evidence, pageUrl, winner, all);
+  gates.push(...snippet.gates);
+  return { gates, causes: snippet.causes, next, winner };
 }
 
 /**
- * The widget's own audience. Segment rows follow segment.json's card: an
- * inactive row, or one whose rule is missing, can never be active. What a
- * selected segment that is not in segment.json does to the widget is not
- * verified, so it stays open.
+ * On an Injected page the snippet, not the player, decides whether the
+ * player loads: its first URL match in app-urls.json's own order, with that
+ * environment's widget version; a match with none stops it, so the player
+ * never starts (apty-dap:packages/apps/core-service/src/widget-snippet/widget-snippet.service.ts:32-42@3f3adba).
  */
-function audienceStep(evidence: ClientEvidence): Step {
-  const appData = jsonOf(evidence, "app-data.json") as Rec | undefined;
-  const widgetConfig = (appData?.config as Rec | undefined)?.widgetConfig as
-    | Rec
-    | undefined;
-  if (!widgetConfig) {
+function snippetStep(
+  evidence: ClientEvidence,
+  pageUrl: string,
+  winner: EnvironmentMatch,
+  all: EnvironmentMatch[],
+): Step {
+  if (!evidence.presence?.injected || evidence.fromReplay) {
+    return { gates: [], causes: [] };
+  }
+  const snippet = snippetMatch5x(jsonOf(evidence, "app-urls.json"), pageUrl);
+  const at = snippet.ok ? snippet : snippet.at;
+  if (!at) return { gates: [], causes: [] };
+  const found = all.find((m) => text(m.env.id) === at.environmentId);
+  const env = found ? orderOf(found) : short(at.environmentId);
+  if (!snippet.ok) {
+    const cause: Cause = {
+      ruleId: "WNV-09",
+      cardPageId: CARD_APP_URLS,
+      params: { env },
+      summary: `${env} is this page's first match in app-urls.json and has no widget version set for the script, so the Injected snippet stops there and the widget never loads.`,
+      fix: "In Admin, Installations → Script installation, choose a version for that environment and save. Reload the page.",
+      evidence: [
+        `snippet's first match (file order): ${env}`,
+        "clientVersion: none",
+      ],
+    };
+    return {
+      gates: [
+        gate(
+          "environment-match",
+          "fail",
+          "WNV-09",
+          "snippetNoRelease",
+          cause.summary,
+          cause.params,
+          cause.evidence,
+          CARD_APP_URLS,
+        ),
+      ],
+      causes: [cause],
+    };
+  }
+  if (at.environmentId === text(winner.env.id))
+    return { gates: [], causes: [] };
+  return {
+    gates: [
+      gate(
+        "environment-match",
+        "unknown",
+        "WNV-09",
+        "snippetOtherEnv",
+        `The Injected snippet takes ${env} first (file order) and loads player ${snippet.clientVersion}; the player then picks ${orderOf(winner)} by order. Both run, but the release is ${env}'s.`,
+        {
+          snippetEnv: env,
+          env: orderOf(winner),
+          release: snippet.clientVersion,
+        },
+        [
+          `snippet's first match (file order): ${env}, clientVersion ${snippet.clientVersion}`,
+          `player's first match by order: ${orderOf(winner)}`,
+        ],
+        CARD_APP_URLS,
+      ),
+    ],
+    causes: [],
+  };
+}
+
+/** Who sees the widget, as one stored setting says. */
+interface DisplaySetting {
+  display: unknown;
+  selectedSegments: unknown;
+  /** Only the application-level setting has it, and only players before 5.2.4 read it. */
+  enabledForOtherUser?: unknown;
+  /** Where the setting is stored, for the evidence lines. */
+  where: string;
+  /** The environment the setting is for; absent for the application-level one. */
+  env?: string;
+}
+
+/**
+ * The widget's audience under one setting, mirroring the player's display
+ * match: All shows it, Specific needs an active selected segment, anything
+ * else hides it. Before 5.2.4 (application-level `widgetConfig`) a Specific
+ * widget also shows when no segment at all is active and
+ * `enabledForOtherUser` is on
+ * (apty-dap:packages/apps/player/src/main-content-script/segment/segments.service.ts:67-79@9b2eef11^);
+ * from 5.2.4 the environment's `widgetDisplayConfig` decides and has no such
+ * option (segments.service.ts:67-79@3f3adba). Segment rows follow
+ * segment.json's card: an inactive segment, or one whose rule is missing
+ * from rule.json, never matches. What a selected segment that is not in
+ * segment.json does to the widget is not verified, so it stays open.
+ */
+/** The widget's segments as the player decides them on this page (SE flow WP5). */
+function decidedAudience(
+  usable: Array<{ name: string; ruleId?: string }>,
+  evaluation: RuleEvaluation,
+  lines: string[],
+): Step {
+  const rows = usable.map((s) => {
+    const result = s.ruleId
+      ? (evaluation.results[s.ruleId] ?? "unknown")
+      : "unknown";
+    const why = s.ruleId
+      ? decidingText(evaluation, s.ruleId)
+      : "the segment has no rule";
+    return {
+      name: s.name,
+      result,
+      text:
+        result === true
+          ? `✓ Segment "${s.name}" active: ${why}`
+          : result === false
+            ? `✗ Segment "${s.name}" does not match: ${why}`
+            : `? Segment "${s.name}" not decided: ${why}`,
+    };
+  });
+  const evidence = [...lines, ...rows.map((r) => r.text)];
+  const matched = rows.find((r) => r.result === true);
+  if (matched) {
     return {
       gates: [
         gate(
           "widget-audience",
-          "unknown",
+          "pass",
           "WNV-06",
-          "appDataUnread",
-          "app-data.json was not read, so the widget's audience is unknown.",
-          {},
-          [],
+          "segmentMatched",
+          matched.text,
+          { segment: matched.name },
+          evidence,
           CARD_SEGMENTS,
         ),
       ],
       causes: [],
     };
   }
-  const display = String(widgetConfig.display);
-  const shape = [`app-data.json: widgetConfig.display = ${display}`];
-  if (widgetConfig.display !== "Specific") {
+  if (rows.every((r) => r.result === false)) {
+    const segments = rows.map((r) => r.name).join(", ");
+    const cause: Cause = {
+      ruleId: "WNV-06",
+      cardPageId: CARD_SEGMENTS,
+      params: { segments },
+      summary: `On this page the user is in none of the widget's segments (${segments}), so the widget does not show for them.`,
+      fix: "Check the segments' conditions against this user, or show the widget to more users, and publish.",
+      evidence: rows.map((r) => r.text),
+    };
+    return {
+      gates: [
+        gate(
+          "widget-audience",
+          "fail",
+          "WNV-06",
+          "segmentsFalse",
+          cause.summary,
+          cause.params,
+          evidence,
+          CARD_SEGMENTS,
+        ),
+      ],
+      causes: [cause],
+    };
+  }
+  const open = rows.find((r) => r.result === "unknown") ?? rows[0];
+  return {
+    gates: [
+      gate(
+        "widget-audience",
+        "unknown",
+        "WNV-06",
+        "segmentsUndecided",
+        open?.text ?? "",
+        { segment: open?.name ?? "" },
+        evidence,
+        CARD_SEGMENTS,
+      ),
+    ],
+    causes: [],
+    next: "testAsMember",
+  };
+}
+
+function audienceOf(evidence: ClientEvidence, setting: DisplaySetting): Step {
+  const display = String(setting.display);
+  const shape = [`${setting.where}.display = ${display}`];
+  if (setting.display === "All") {
     return {
       gates: [
         gate(
@@ -401,7 +581,37 @@ function audienceStep(evidence: ClientEvidence): Step {
       causes: [],
     };
   }
-  if (widgetConfig.enabledForOtherUser === true) {
+  if (setting.display !== "Specific") {
+    const cause: Cause = {
+      ruleId: "WNV-07",
+      cardPageId: WIDGET_CARD,
+      params: setting.env
+        ? { variant: "envDisplayNone", env: setting.env, display }
+        : { variant: "displayNone", display },
+      summary: setting.env
+        ? `The widget is turned off for ${setting.env} (display ${display}): nobody sees it there.`
+        : `The widget is turned off (display ${display}): nobody sees it.`,
+      fix: setting.env
+        ? `In Admin, open ${setting.env}'s widget display setting and choose All or specific segments. Publish and reload.`
+        : 'In Admin, under "TARGET AUDIENCE", show the widget to all users or to specific segments. Publish and reload.',
+      evidence: shape,
+    };
+    return {
+      gates: [
+        gate(
+          "widget-audience",
+          "fail",
+          "WNV-07",
+          "widgetDisplayNone",
+          cause.summary,
+          cause.params,
+          cause.evidence,
+        ),
+      ],
+      causes: [cause],
+    };
+  }
+  if (setting.env === undefined && setting.enabledForOtherUser === true) {
     return {
       gates: [
         gate(
@@ -411,7 +621,7 @@ function audienceStep(evidence: ClientEvidence): Step {
           "widgetOtherUsers",
           "The widget is for selected segments, and the option for other users is on, so users in no active segment see it too.",
           {},
-          [...shape, "widgetConfig.enabledForOtherUser = true"],
+          [...shape, `${setting.where}.enabledForOtherUser = true`],
           CARD_SEGMENTS,
         ),
       ],
@@ -426,7 +636,7 @@ function audienceStep(evidence: ClientEvidence): Step {
     ruleFile.status === "ok"
       ? new Set(records(ruleFile.json).map((r) => text(r.id)))
       : undefined;
-  const selected = texts(widgetConfig.selectedSegments);
+  const selected = texts(setting.selectedSegments);
   const states = selected.map((id) => {
     const row = rows.find((r) => r.id === id);
     const name = text(row?.name) ?? short(id);
@@ -435,22 +645,29 @@ function audienceStep(evidence: ClientEvidence): Step {
     if (ruleIds && !ruleIds.has(text(row.ruleId))) {
       return { name, state: "rule missing" as const };
     }
-    return { name, state: "usable" as const };
+    return { name, state: "usable" as const, ruleId: text(row.ruleId) };
   });
   const lines = [
     ...shape,
-    "widgetConfig.enabledForOtherUser = false",
+    ...(setting.env === undefined
+      ? [`${setting.where}.enabledForOtherUser = false`]
+      : []),
     ...states.map((s) => `segment ${s.name}: ${s.state}`),
   ];
   if (selected.length === 0) {
     const cause: Cause = {
       ruleId: "WNV-07",
       cardPageId: WIDGET_CARD,
-      params: { variant: "noneChosen" },
-      summary:
-        "The widget is set to show only to specific segments, but none is chosen, and the option for other users is off: nobody sees it.",
-      fix: 'In Admin, under "TARGET AUDIENCE", choose the widget\'s segments or enable the widget for all users. Publish and reload.',
-      evidence: [...lines, "widgetConfig.selectedSegments = []"],
+      params: setting.env
+        ? { variant: "envNoneChosen", env: setting.env }
+        : { variant: "noneChosen" },
+      summary: setting.env
+        ? `${setting.env}'s widget display is set to specific segments, but none is chosen: nobody sees the widget there.`
+        : "The widget is set to show only to specific segments, but none is chosen, and the option for other users is off: nobody sees it.",
+      fix: setting.env
+        ? `In Admin, open ${setting.env}'s widget display setting and choose its segments, or show the widget to all users. Publish and reload.`
+        : 'In Admin, under "TARGET AUDIENCE", choose the widget\'s segments or enable the widget for all users. Publish and reload.',
+      evidence: [...lines, `${setting.where}.selectedSegments = []`],
     };
     return {
       gates: [
@@ -468,6 +685,9 @@ function audienceStep(evidence: ClientEvidence): Step {
     };
   }
   const usable = states.filter((s) => s.state === "usable");
+  if (usable.length > 0 && evidence.ruleEval) {
+    return decidedAudience(usable, evidence.ruleEval, lines);
+  }
   if (usable.length > 0) {
     const names = usable.map((s) => s.name).join(", ");
     return {
@@ -512,9 +732,15 @@ function audienceStep(evidence: ClientEvidence): Step {
   const cause: Cause = {
     ruleId: "WNV-07",
     cardPageId: WIDGET_CARD,
-    params: { segments: names },
-    summary: `The widget is limited to segments that can never be active here (${names}), and the option for other users is off: nobody sees it.`,
-    fix: 'In Admin, under "TARGET AUDIENCE", turn one of the widget\'s segments on or fix its rule, or enable the widget for all users. Publish and reload.',
+    params: setting.env
+      ? { variant: "envNoActiveSegment", env: setting.env, segments: names }
+      : { segments: names },
+    summary: setting.env
+      ? `${setting.env}'s widget display is limited to segments that can never be active here (${names}): nobody sees the widget there.`
+      : `The widget is limited to segments that can never be active here (${names}), and the option for other users is off: nobody sees it.`,
+    fix: setting.env
+      ? `In Admin, turn one of the segments in ${setting.env}'s widget display setting on or fix its rule, or show the widget to all users. Publish and reload.`
+      : 'In Admin, under "TARGET AUDIENCE", turn one of the widget\'s segments on or fix its rule, or enable the widget for all users. Publish and reload.',
     evidence: lines,
   };
   return {
@@ -532,6 +758,263 @@ function audienceStep(evidence: ClientEvidence): Step {
     causes: [cause],
   };
 }
+
+/**
+ * The environment's widget display setting (players from 5.2.4). A missing
+ * or null setting, or an environment app-data.json does not list, hides the
+ * widget (`resolveWidgetDisplay`,
+ * apty-dap:packages/libs/shared/contracts/src/accounts/application-config/application-config.schema.ts:287-295@3f3adba).
+ */
+function environmentAudience(
+  evidence: ClientEvidence,
+  appData: Rec,
+  envId: string | undefined,
+  envName: string | undefined,
+): Step {
+  if (!envId) {
+    return {
+      gates: [
+        gate(
+          "widget-audience",
+          "unknown",
+          "WNV-07",
+          "widgetEnvUnknown",
+          "Which environment this page uses is not known, so its widget display setting was not read.",
+          {},
+          [],
+          CARD_SEGMENTS,
+        ),
+      ],
+      causes: [],
+      next: "openAppPage",
+    };
+  }
+  const environments = records(appData.environments);
+  const row = environments.find((e) => e.id === envId);
+  const env = text(row?.name) ?? envName ?? short(envId);
+  const config = row?.widgetDisplayConfig;
+  if (!config || typeof config !== "object") {
+    const where = row
+      ? `app-data.json: environment ${env}.widgetDisplayConfig = ${config === null ? "null" : "missing"}`
+      : `app-data.json: environment ${env} not listed`;
+    const cause: Cause = {
+      ruleId: "WNV-07",
+      cardPageId: WIDGET_CARD,
+      params: { variant: "envNoSetting", env },
+      summary: `The widget is turned off for ${env}: no widget display setting is saved for it, and the player hides the widget then.`,
+      fix: `In Admin, open ${env}'s widget display setting, choose All or specific segments and save. Publish and reload.`,
+      evidence: [where],
+    };
+    return {
+      gates: [
+        gate(
+          "widget-audience",
+          "fail",
+          "WNV-07",
+          "widgetEnvNoSetting",
+          cause.summary,
+          cause.params,
+          cause.evidence,
+        ),
+      ],
+      causes: [cause],
+    };
+  }
+  const setting = config as Rec;
+  return audienceOf(evidence, {
+    display: setting.display,
+    selectedSegments: setting.selectedSegments,
+    where: `app-data.json: environment ${env}.widgetDisplayConfig`,
+    env,
+  });
+}
+
+const outcomeOf = (step: Step) =>
+  step.gates.find((g) => g.id === "widget-audience")?.status ?? "unknown";
+
+const outcomeText = (step: Step) =>
+  step.gates.find((g) => g.id === "widget-audience")?.detail ?? "";
+
+const sameSetting = (a: Rec | undefined, b: Rec) =>
+  a !== undefined &&
+  a.display === b.display &&
+  JSON.stringify(texts(a.selectedSegments).sort()) ===
+    JSON.stringify(texts(b.selectedSegments).sort());
+
+/**
+ * Notes for a player before 5.2.4 on a page of another environment than
+ * Production: it shows the widget by the application-level setting, which
+ * the server keeps equal to Production's from apty-dap 3ad61ef9 on
+ * (AUDIT-CORRECTIONS F1).
+ */
+function olderPlayerNotes(
+  appData: Rec,
+  widgetConfig: Rec,
+  envId: string | undefined,
+): GateResult[] {
+  const environments = records(appData.environments);
+  const production = environments.find((e) => e.order === 1);
+  const notes: GateResult[] = [];
+  const here = environments.find((e) => e.id === envId);
+  if (here && production && here.id !== production.id) {
+    const env = text(here.name) ?? short(String(here.id));
+    notes.push(
+      gate(
+        "widget-audience",
+        "info",
+        "WNV-06",
+        "widgetFollowsProduction",
+        `Players before 5.2.4 show the widget on ${env} by Production's display setting, not ${env}'s own.`,
+        { env },
+        [],
+        CARD_SEGMENTS,
+      ),
+    );
+  }
+  const productionSetting = production?.widgetDisplayConfig;
+  const resolved =
+    productionSetting && typeof productionSetting === "object"
+      ? (productionSetting as Rec)
+      : { display: "None", selectedSegments: [] };
+  if (production && !sameSetting(widgetConfig, resolved)) {
+    notes.push(
+      gate(
+        "widget-audience",
+        "info",
+        "WNV-06",
+        "widgetMirrorPending",
+        `The application-level widget setting (display ${String(widgetConfig.display)}) differs from Production's (display ${String(resolved.display)}): no environment was saved since Apty began copying Production's setting there, so players before 5.2.4 still use the older one.`,
+        {
+          app: String(widgetConfig.display),
+          production: String(resolved.display),
+        },
+        [],
+        CARD_SEGMENTS,
+      ),
+    );
+  }
+  return notes;
+}
+
+const APP_LEVEL_KEYS = ["display", "selectedSegments", "enabledForOtherUser"];
+
+const appLevelIgnored = (widgetConfig: Rec | undefined): GateResult[] =>
+  widgetConfig && APP_LEVEL_KEYS.some((k) => widgetConfig[k] !== undefined)
+    ? [
+        gate(
+          "widget-audience",
+          "info",
+          "WNV-06",
+          "widgetAppLevelIgnored",
+          "The application-level widget audience has no effect in players from 5.2.4: the environment's display setting decides.",
+          {},
+          [],
+          CARD_SEGMENTS,
+        ),
+      ]
+    : [];
+
+/**
+ * The widget's audience. Since apty-dap 9b2eef11 (player 5.2.4, decision
+ * D-RELEASES) the environment's `widgetDisplayConfig` decides; older
+ * players read the application-level `widgetConfig` (AUDIT-CORRECTIONS A6,
+ * F1). When the player's release is not known, a result both rules agree on
+ * stands; otherwise the row stays open naming both.
+ */
+function audienceStep(
+  evidence: ClientEvidence,
+  envId: string | undefined,
+  envName?: string,
+): Step {
+  const appData = jsonOf(evidence, "app-data.json") as Rec | undefined;
+  const widgetConfig = (appData?.config as Rec | undefined)?.widgetConfig as
+    | Rec
+    | undefined;
+  if (!appData || !widgetConfig) {
+    return {
+      gates: [
+        gate(
+          "widget-audience",
+          "unknown",
+          "WNV-06",
+          "appDataUnread",
+          "app-data.json was not read, so the widget's audience is unknown.",
+          {},
+          [],
+          CARD_SEGMENTS,
+        ),
+      ],
+      causes: [],
+    };
+  }
+  const older = audienceOf(evidence, {
+    display: widgetConfig.display,
+    selectedSegments: widgetConfig.selectedSegments,
+    enabledForOtherUser: widgetConfig.enabledForOtherUser,
+    where: "app-data.json: widgetConfig",
+  });
+  const current = environmentAudience(evidence, appData, envId, envName);
+  const perEnvironment = evidence.playerRelease
+    ? releaseAtLeast(
+        evidence.playerRelease,
+        WIDGET_DISPLAY_PER_ENVIRONMENT_FROM,
+      )
+    : undefined;
+  if (perEnvironment === true) {
+    return {
+      ...current,
+      gates: [...current.gates, ...appLevelIgnored(widgetConfig)],
+    };
+  }
+  if (perEnvironment === false) {
+    return {
+      ...older,
+      gates: [
+        ...older.gates,
+        ...olderPlayerNotes(appData, widgetConfig, envId),
+      ],
+    };
+  }
+  const now = outcomeOf(current);
+  const before = outcomeOf(older);
+  if (now === before) {
+    const agreed =
+      now === "fail"
+        ? current.causes.map((cause) => ({
+            ...cause,
+            evidence: [
+              ...cause.evidence,
+              `players before 5.2.4: ${outcomeText(older)}`,
+            ],
+          }))
+        : current.causes;
+    return { ...current, causes: agreed };
+  }
+  return {
+    gates: [
+      gate(
+        "widget-audience",
+        "unknown",
+        "WNV-07",
+        "widgetDisplayVersionGated",
+        `Players from 5.2.4: ${outcomeText(current)} Players before 5.2.4: ${outcomeText(older)} Which applies depends on the Apty player's version.`,
+        { now, before },
+        [
+          ...current.gates.flatMap((g) => g.evidence),
+          ...older.gates.flatMap((g) => g.evidence),
+        ],
+        CARD_SEGMENTS,
+      ),
+      ...olderPlayerNotes(appData, widgetConfig, envId),
+    ],
+    causes: [],
+    next: "askPlayerVersion",
+  };
+}
+
+/** The page's environment, else the one the content files were read for. */
+const envIdOf = (evidence: ClientEvidence, matched: string | undefined) =>
+  matched ?? evidence.envId?.replace(/^env-/, "");
 
 function restrictionGate(evidence: ClientEvidence): GateResult | undefined {
   const widgetConfig = (
@@ -569,21 +1052,24 @@ export function diagnoseWidgetNotVisible(
       "data",
       "fail",
       "WNV-00",
-      "clientUnreachable",
-      `Could not reach the Apty Client: ${message}`,
+      connectionProblem({ failure, message }).reason,
+      connectionProblem({ failure, message }).detail,
       { message, failure },
     );
     return finish(evidence, [data], {
       status: "no_data",
       headline: data.detail,
       causes: [],
-      nextCheck: "fixConnection",
+      nextCheck: connectionProblem({ failure, message }).next,
     });
   }
   if (looks4x(evidence)) return diagnoseWidgetNotVisible4x(evidence, pageUrl);
 
+  // WP15: with all three IDs given, app-urls.json is not read and the
+  // page's address picks nothing.
+  const given = evidence.idsGiven;
   const appUrls = fileOf(evidence, "app-urls.json");
-  if (appUrls.status === "empty") {
+  if (!given && appUrls.status === "empty") {
     const cause: Cause = {
       ruleId: "WNV-01",
       cardPageId: CARD_APP_URLS,
@@ -615,7 +1101,7 @@ export function diagnoseWidgetNotVisible(
       },
     );
   }
-  if (appUrls.status !== "ok") {
+  if (!given && appUrls.status !== "ok") {
     const problem = FILE_PROBLEMS[appUrls.status];
     const data = gate(
       "data",
@@ -633,24 +1119,29 @@ export function diagnoseWidgetNotVisible(
     });
   }
 
-  const gates: GateResult[] = [
-    gate(
-      "data",
-      "pass",
-      "WNV-00",
-      "filesRead",
-      `app-urls.json read (${records(appUrls.json).length} application(s)).`,
-      { file: "app-urls.json", count: records(appUrls.json).length },
-      WIDGET_FILES.map((name) => {
-        const file = fileOf(evidence, name);
-        return `${name}: ${file.status}${file.httpStatus ? ` (HTTP ${file.httpStatus})` : ""}`;
-      }),
-    ),
-  ];
+  const gates: GateResult[] = given
+    ? []
+    : [
+        gate(
+          "data",
+          "pass",
+          "WNV-00",
+          "filesRead",
+          `app-urls.json read (${records(appUrls.json).length} application(s)).`,
+          { file: "app-urls.json", count: records(appUrls.json).length },
+          WIDGET_FILES.map((name) => {
+            const file = fileOf(evidence, name);
+            return `${name}: ${file.status}${file.httpStatus ? ` (HTTP ${file.httpStatus})` : ""}`;
+          }),
+        ),
+      ];
   const causes: Cause[] = [];
   const nexts: NextCheck[] = [];
+  let matchedEnvId: string | undefined;
+  let matchedEnvName: string | undefined;
 
-  if (isWebPage(pageUrl)) {
+  // With IDs given, the environment is the one the files were read for.
+  if (!given && isWebPage(pageUrl)) {
     gates.push(
       gate(
         "page",
@@ -661,10 +1152,12 @@ export function diagnoseWidgetNotVisible(
       ),
     );
     const env = environmentStep(evidence, pageUrl);
+    matchedEnvId = text(env.winner?.env.id);
+    matchedEnvName = env.winner?.name;
     gates.push(...env.gates);
     causes.push(...env.causes);
     if (env.next) nexts.push(env.next);
-  } else {
+  } else if (!given) {
     gates.push(
       gate(
         "page",
@@ -677,7 +1170,11 @@ export function diagnoseWidgetNotVisible(
     nexts.push("openAppPage");
   }
 
-  const audience = audienceStep(evidence);
+  const audience = audienceStep(
+    evidence,
+    envIdOf(evidence, matchedEnvId),
+    matchedEnvName,
+  );
   gates.push(...audience.gates);
   causes.push(...audience.causes);
   if (audience.next) nexts.push(audience.next);

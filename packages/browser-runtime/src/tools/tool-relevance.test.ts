@@ -20,7 +20,6 @@ const {
   selectRelevantTools,
   TOOL_ROUTE_BUDGETS,
   toolRouteOf,
-  withoutKbSearch,
 } = await import("./tool-relevance.js");
 
 function names(tools: { name: string }[]): string[] {
@@ -266,73 +265,26 @@ describe("a file request after an investigation (P1-1)", () => {
   });
 });
 
-describe("search_kb (KB-RAG K4)", () => {
-  it("is offered with a check pack's symptom and a product follow-up", () => {
+describe("search_kb, removed with the local KB packs (owner U-3)", () => {
+  it("is in no tool group and is offered for no message", () => {
+    expect(names(allBrowserTools as { name: string }[])).not.toContain(
+      "search_kb",
+    );
+    const select = createStickyToolSelector();
     for (const message of [
       "the widget is not showing for this user",
-      "the workflow is not showing in the widget",
-      "how do I turn that off in Studio?",
       "which setting in Admin hides it",
-      "what should I send support",
-    ]) {
-      expect(names(selectRelevantTools(message))).toContain("search_kb");
-    }
-  });
-
-  it("is not offered for casual chat or a page task with no Apty symptom", () => {
-    for (const message of [
-      "hi",
-      "click the login button",
-      "check dom health",
-      "get the data from segments.json",
-    ]) {
-      expect(names(selectRelevantTools(message))).not.toContain("search_kb");
-    }
-  });
-
-  it("is offered for any Apty question or symptom, a file's meaning and a question in another script (K16)", () => {
-    for (const message of [
-      "the tooltip flickers on the page",
-      "the page freezes after I click save",
       "what does flow.json mean",
-      "segments.json returned 403, what does that mean",
-      "which selector does the launcher use",
-      "小部件没有显示出来",
-    ]) {
-      expect(names(selectRelevantTools(message)), message).toContain(
-        "search_kb",
-      );
-    }
-  });
-
-  it("is not offered for a bare how-to or a request to fetch a file (D-KB1)", () => {
-    for (const message of [
-      "how do I configure a launcher for my app",
-      "how to create a workflow in this application",
-      "give me segments.json",
+      "the tooltip flickers on the page",
+      "how do I add a workflow to a segment",
     ]) {
       expect(names(selectRelevantTools(message)), message).not.toContain(
         "search_kb",
       );
+      expect(names(select(message, "s-kb")), message).not.toContain(
+        "search_kb",
+      );
     }
-  });
-
-  it("stays offered for a short follow-up to a check", () => {
-    const select = createStickyToolSelector();
-    select("the workflow is not showing in the widget", "s-kb");
-    expect(names(select("ok, and then?", "s-kb"))).toContain("search_kb");
-  });
-});
-
-describe("withoutKbSearch (KB-RAG K22)", () => {
-  it("drops search_kb and keeps every other tool", () => {
-    const tools = selectRelevantTools(
-      "the Apty widget does not show on this page",
-    );
-    expect(tools.map((t) => t.name)).toContain("search_kb");
-    const without = withoutKbSearch(tools);
-    expect(without.map((t) => t.name)).not.toContain("search_kb");
-    expect(without).toHaveLength(tools.length - 1);
   });
 });
 
@@ -341,7 +293,7 @@ describe("tool routes (KB-RAG K27, F1)", () => {
     names(browserToolGroups.investigation as { name: string }[]),
   );
 
-  it("offers a file-meaning question search_kb and the Client file-read tools, 8 or fewer", () => {
+  it("offers a file-meaning question the Client file-read tools, within the file budget", () => {
     for (const message of [
       "what does flow.json mean",
       "from flows.json check if workflow Alpha is in segment Beta",
@@ -350,10 +302,44 @@ describe("tool routes (KB-RAG K27, F1)", () => {
       expect(toolRouteOf(message)).toBe("file");
       expect(offered.length).toBeLessThanOrEqual(TOOL_ROUTE_BUDGETS.file ?? 0);
       expect(offered).toEqual(
-        expect.arrayContaining(["search_kb", "inspect_extension_network"]),
+        expect.arrayContaining(["inspect_extension_network"]),
       );
       expect(offered.filter((n) => investigationNames.has(n))).toEqual([]);
     }
+  });
+
+  it("offers the published-content tools when the SE gives Apty IDs, within the file budget", () => {
+    const message =
+      "get tooltip.json for tenant id 0f00 and environment id 0e02";
+    const offered = names(selectRelevantTools(message));
+    expect(toolRouteOf(message)).toBe("file");
+    expect(offered.length).toBeLessThanOrEqual(TOOL_ROUTE_BUDGETS.file ?? 0);
+    expect(offered).toEqual(
+      expect.arrayContaining([
+        "resolve_apty_context",
+        "list_apty_files",
+        "fetch_apty_file",
+        "inspect_extension_network",
+      ]),
+    );
+    expect(
+      names(selectRelevantTools("what does flow.json mean")),
+    ).not.toContain("fetch_apty_file");
+  });
+
+  it("offers a question about what the content holds the published files too, so it is answered without the Apty Client", () => {
+    const message = "what is the rule present for the widget";
+    const offered = names(selectRelevantTools(message));
+    expect(toolRouteOf(message)).toBe("file");
+    expect(offered.length).toBeLessThanOrEqual(TOOL_ROUTE_BUDGETS.file ?? 0);
+    expect(offered).toEqual(
+      expect.arrayContaining([
+        "connect_apty_client",
+        "resolve_apty_context",
+        "list_apty_files",
+        "fetch_apty_file",
+      ]),
+    );
   });
 
   it("offers a symptom question the investigation basics, 12 or fewer", () => {
@@ -425,24 +411,161 @@ describe("content lookups (KB-RAG K27, F5)", () => {
   });
 });
 
-describe("search_kb on every symptom (KB-RAG K28, F4)", () => {
+describe("a symptom takes the symptom route (KB-RAG K28, F4)", () => {
   it.each([
     "widget is missing",
     "workflow not working",
     "the tooltip balloon flickers",
     "the widget is not showing",
-  ])("offers search_kb within the symptom budget: %s", (message) => {
+  ])("within the symptom budget: %s", (message) => {
     const offered = names(selectRelevantTools(message));
-    expect(offered).toContain("search_kb");
+    expect(toolRouteOf(message)).toBe("symptom");
     expect(offered.length).toBeLessThanOrEqual(TOOL_ROUTE_BUDGETS.symptom ?? 0);
     expect(hasSymptomWord(message)).toBe(true);
   });
+});
+
+describe("an Apty question gets the tools that read the published content", () => {
+  it.each([
+    "why quarter close review is not visible in the widget?",
+    "why code hint tooltip is not appearing on ledger page?",
+    "explain the entry point rule for Open Vendor Claim",
+    "why I am not able to see worklfow error review in finance segment",
+    "the tooltip balloon flickers",
+  ])("within the symptom budget: %s", (message) => {
+    const offered = names(selectRelevantTools(message));
+    expect(toolRouteOf(message)).toBe("symptom");
+    expect(offered.length).toBeLessThanOrEqual(TOOL_ROUTE_BUDGETS.symptom ?? 0);
+    expect(offered).toEqual(
+      expect.arrayContaining([
+        "run_diagnosis",
+        "resolve_apty_context",
+        "list_apty_files",
+        "fetch_apty_file",
+      ]),
+    );
+  });
+
+  it("and the whole set when the SE asks for an investigation", () => {
+    expect(
+      names(
+        selectRelevantTools("investigate why the code hint tooltip is missing"),
+      ),
+    ).toEqual(expect.arrayContaining(["list_apty_files", "fetch_apty_file"]));
+  });
+
+  it("not a message about something other than Apty", () => {
+    expect(
+      names(selectRelevantTools("the weather in the region is nice")),
+    ).not.toContain("fetch_apty_file");
+  });
+});
+
+describe("questions the 2026-12-08 hand test asked with page-reading tools missing", () => {
+  it.each([
+    "why create report button is disabled on this page?",
+    "why is the save button greyed out",
+    "the submit button is not clickable",
+  ])("an element's state reads the element and the console, offering no action tool: %s", (message) => {
+    const offered = names(selectRelevantTools(message));
+    expect(toolRouteOf(message)).toBe("symptom");
+    expect(offered.length).toBeLessThanOrEqual(TOOL_ROUTE_BUDGETS.symptom ?? 0);
+    expect(offered).toEqual(
+      expect.arrayContaining([
+        "search_elements",
+        "analyze_element_selectors",
+        "get_runtime_diagnostics",
+      ]),
+    );
+    expect(offered).not.toContain("click");
+    expect(offered).not.toContain("fill_form");
+  });
 
   it.each([
-    "how do I add a workflow to a segment",
-    "thanks",
-    "ok sounds good",
-  ])("does not offer search_kb: %s", (message) => {
-    expect(names(selectRelevantTools(message))).not.toContain("search_kb");
+    "could you check if any custom script is being applied",
+    "is there a custom script on this page",
+    "is any custom javascript injected here",
+  ])("a custom script question reads the application script and the Apty logs: %s", (message) => {
+    const offered = names(selectRelevantTools(message));
+    expect(toolRouteOf(message)).toBe("symptom");
+    expect(offered.length).toBeLessThanOrEqual(TOOL_ROUTE_BUDGETS.symptom ?? 0);
+    expect(offered).toEqual(
+      expect.arrayContaining([
+        "run_diagnosis",
+        "fetch_apty_file",
+        "get_apty_page_logs",
+      ]),
+    );
+  });
+
+  it("a request to press a button still gets the action tools", () => {
+    expect(names(selectRelevantTools("click the save button"))).toContain(
+      "click",
+    );
+  });
+});
+
+describe("a tool that says to page with get_evidence_json comes with it (hand test 2026-12-08)", () => {
+  const PAGES_WITH = [
+    "fetch_apty_file",
+    "inspect_extension_network",
+    "get_investigation_timeline",
+  ];
+  it.each([
+    "How to plan quarterly reports workflow is not visible in widget",
+    "why code hint tooltip is not appearing on ledger page?",
+    "could you check if any custom script is being applied",
+    "explain the entry point rule for Open Vendor Claim",
+    "get segments.json",
+    "investigate why the code hint tooltip is missing",
+  ])("%s", (message) => {
+    const offered = names(selectRelevantTools(message));
+    expect(offered.some((n) => PAGES_WITH.includes(n))).toBe(true);
+    expect(offered).toContain("get_evidence_json");
+    const budget = TOOL_ROUTE_BUDGETS[toolRouteOf(message)];
+    if (budget !== null) expect(offered.length).toBeLessThanOrEqual(budget);
+  });
+});
+
+describe("the pager is sent only once a body is recorded (request budget)", () => {
+  it("is off for a conversation with no evidence and on after a paged tool records one", async () => {
+    const { clearEvidence, recordEvidence } = await import(
+      "../apty/evidence-store.js"
+    );
+    const pager = selectRelevantTools("why isn't my Apty widget showing").find(
+      (t) => t.name === "get_evidence_json",
+    );
+    const enabled = (conversationId: string) =>
+      (
+        pager?.isEnabled as unknown as (ctx: {
+          context: { conversationId: string };
+        }) => Promise<boolean>
+      )({ context: { conversationId } });
+    expect(await enabled("pager-conv")).toBe(false);
+    recordEvidence({
+      conversationId: "pager-conv",
+      source: "network",
+      type: "response",
+      timestamp: 1,
+      data: { body: "[]" },
+    });
+    expect(await enabled("pager-conv")).toBe(true);
+    expect(await enabled("other-conv")).toBe(false);
+    clearEvidence("pager-conv");
+  });
+});
+
+describe("the sticky selector records what the SE typed (hand test 2026-12-08)", () => {
+  it("for a turn the local answers did not see, such as one sent past them", async () => {
+    const { saidIn } = await import("../apty/case-run/said-ids.js");
+    const select = createStickyToolSelector({
+      investigationStarted: () => false,
+    });
+    select("use env 0e000000-0000-7000-8000-0000000000cc", "sticky-said");
+    expect(
+      saidIn("sticky-said")?.has("0e000000-0000-7000-8000-0000000000cc"),
+    ).toBe(true);
+    select("hello", null);
+    expect(saidIn("null")).toBeUndefined();
   });
 });

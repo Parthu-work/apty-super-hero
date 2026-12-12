@@ -108,6 +108,7 @@ export async function launchBrowser({
       ...extraArgs,
     ],
   });
+  const builtInAskDapty = await routeBuiltInAskDapty(context);
   const agentWorker = await waitForWorker(context, (url) =>
     url.endsWith("/service-worker-loader.js"),
   );
@@ -122,6 +123,7 @@ export async function launchBrowser({
     context,
     extensionId,
     agentWorker,
+    builtInAskDapty,
     async close() {
       if (traceDir) {
         mkdirSync(traceDir, { recursive: true });
@@ -133,6 +135,37 @@ export async function launchBrowser({
       if (!profileDir) rmSync(userDataDir, { recursive: true, force: true });
     },
   };
+}
+
+/** The KB host the Agent asks when no policy sets `askDapty` (D-KB-DEFAULT). */
+export const BUILT_IN_ASK_DAPTY_ORIGIN = "https://api.app.apty.ai";
+
+/**
+ * Ask Dapty is on by default (D-KB-DEFAULT), so every workflow case would
+ * call the real ai-service. Answer it here with a give-up instead, and keep
+ * what was asked so a test can check the built-in KB was used.
+ */
+async function routeBuiltInAskDapty(context) {
+  const asked = [];
+  await context.route(`${BUILT_IN_ASK_DAPTY_ORIGIN}/**`, (route) => {
+    const request = route.request();
+    asked.push({
+      method: request.method(),
+      url: request.url(),
+      body: request.postData() ?? "",
+    });
+    return route.fulfill({
+      status: 200,
+      headers: { "content-type": "text/event-stream" },
+      body: `data: ${JSON.stringify({
+        type: "done",
+        reply:
+          "I couldn't find information about that in the available documentation. Could you rephrase, or check with your team?",
+        suggestions: [],
+      })}\n\n`,
+    });
+  });
+  return asked;
 }
 
 /**
@@ -742,15 +775,16 @@ export async function runAxe(page, { disableRules = [] } = {}) {
     await page.evaluate(axeSource);
   }
   // Contrast is only meaningful once CSS transitions have settled (a
-  // button switching variants animates through intermediate colours).
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
-        .map((a) => a.finished.catch(() => {})),
-    ),
-  );
+  // button switching variants animates through intermediate colours). They
+  // are finished, not awaited: in headless Chrome a theme switch with a
+  // menu open can leave every transition pending for minutes, frames or not.
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      if (animation.effect?.getTiming().iterations !== Infinity) {
+        animation.finish();
+      }
+    }
+  });
   const violations = await page.evaluate(async (disabled) => {
     const result = await window.axe.run(document, {
       resultTypes: ["violations"],

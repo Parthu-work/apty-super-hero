@@ -15,8 +15,8 @@
 			<integer>1</integer>
 			<key>PayloadDisplayName</key>
 			<string>com.google.Chrome.extensions.bpiondflhhdplemamgggcdajclmoeple</string>
-			<key>kbToModel</key>
-			<string>approved</string>
+			<key>aptyClientRecord</key>
+			<string>optional</string>
 			<key>allowedProviders</key>
 			<array>
 				<string>azure</string>
@@ -36,26 +36,6 @@
 			<false/>
 			<key>caseRetentionDays</key>
 			<integer>60</integer>
-			<key>kbPackCheckHours</key>
-			<integer>6</integer>
-			<key>kbPackSources</key>
-			<dict>
-				<key>4.x</key>
-				<string>https://packs.example.invalid/kb/4x.json</string>
-				<key>5.x</key>
-				<string>https://packs.example.invalid/kb/5x.json</string>
-			</dict>
-			<key>trustedPackKeys</key>
-			<array>
-				<dict>
-					<key>keyId</key>
-					<string>98f5d70a1638cebc</string>
-					<key>spki</key>
-					<string>MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEL3tvrQ9rb86vBd4a5YJ56HqsAneF1BFWX9lrAGzkiDHO4bkrocZ7T2h+8QhtiNhqNAa6x31cr/DVrDaAtcMc0A==</string>
-					<key>name</key>
-					<string>Example KB owner (synthetic)</string>
-				</dict>
-			</array>
 		</dict>
 		<dict>
 			<key>PayloadType</key>

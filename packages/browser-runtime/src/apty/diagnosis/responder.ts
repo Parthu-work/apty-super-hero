@@ -1,26 +1,43 @@
 import {
+  type AptyVersion,
+  type AskDaptyOutcome,
+  CASE_SYMPTOMS,
+  type CaseRunResult,
+  type ChecklistRow,
+  ENABLED_SYMPTOMS,
+  groupsForVersion,
+  type Intake,
+  type IntakeIds,
   KB_NO_CARD_INSTRUCTION,
   type LocalResponder,
   namedFileVersion,
-  packIdOf,
+  type SelectorRef,
+  type SymptomId,
   siteKeyOf,
+  symptomsForVersion,
   type TabVersionSource,
   type TurnDecision,
+  USER_GROUPS,
+  VERSION_NAMED,
+  type VersionNote,
+  versionNoteText,
+  withRow,
 } from "@apty/agent-core";
+import {
+  ASK_AI_PACK,
+  ASK_AI_TOOL,
+  askAiRun,
+  askAiTranscript,
+} from "../../answer/ask-ai.js";
+import type { AskAiSlot } from "../../answer/runner.js";
 import { siteHostOf } from "../../conversation/site-host.js";
 import {
+  hasSymptomWord,
+  isBareHowTo,
+  looksLikeProductQuestion,
+} from "../../kb/kb-intent.js";
+import {
   type KbTabVersion,
-  type KbToolResult,
-  sharedKbIndexSource,
-} from "../../kb/kb-index.js";
-import { looksLikeProductQuestion } from "../../kb/kb-intent.js";
-import {
-  type KbMatchesOptions,
-  type KbOutcome,
-  kbDecisionOf,
-  localKbMatches,
-} from "../../kb/kb-matches.js";
-import {
   kbVersionForHost,
   kbVersionSourceForHost,
   rememberKbVersion,
@@ -28,15 +45,74 @@ import {
   touchKbVersion,
   whenKbVersionsLoaded,
 } from "../../kb/kb-version.js";
+import { loadSettings } from "../../runtime/effective-settings.js";
+import { askDaptyKbOf, loadOrgPolicy } from "../../runtime/org-policy.js";
 import { getRedactionMode } from "../../runtime/redaction-mode.js";
 import { applyResultPrivacy } from "../../runtime/result-privacy.js";
 import { currentValuePolicy } from "../../runtime/value-policy.js";
+import {
+  ASK_DAPTY_RETRY_PACK,
+  ASK_DAPTY_RETRY_TOOL,
+  type AskDaptySummary,
+  asksDaptyFor,
+  runCaseAskDapty,
+} from "../ask-dapty/case.js";
+import { createAskDaptyAsker } from "../ask-dapty/client.js";
+import {
+  chosenKindOf,
+  lastCaseOf,
+  previousCaseRows,
+  rememberCase,
+  rememberCaseAskDapty,
+  rememberCaseRows,
+  rememberChosenKind,
+  runCase4x,
+  runCase5x,
+} from "../case-run/case-answer.js";
+import { caseIntake } from "../case-run/case-intake.js";
+import { rememberCaseIds } from "../case-run/known-ids.js";
+import {
+  contextRow,
+  createRowChannel,
+  keptChecklist,
+  loadRow,
+} from "../case-run/rows.js";
+import { noteSaid } from "../case-run/said-ids.js";
+import { readUserFile } from "../case-run/user-file.js";
 import { getAptyIntegrationConfig } from "../config.js";
 import type { DomHealthAuditOutcome } from "../dom-health.js";
 import { tabElementProbeOf } from "../element-probe.js";
 import { listObservedResources } from "../extension-network-inspector.js";
-import { readAptyFilesForTab } from "./apty-files.js";
-import { checkForCard } from "./check-cards.js";
+import {
+  type Page4xRead,
+  type Page4xRequest,
+  readPage4xOnTab,
+} from "../probes/page-4x.js";
+import { type OpenDialog, pageFacts5xOnTab } from "../probes/page-5x.js";
+import {
+  type SalesforceFrame,
+  salesforceFrameOnTab,
+} from "../probes/salesforce-frame.js";
+import {
+  type ScriptLookups,
+  scriptLookupsOnTab,
+} from "../probes/script-lookups.js";
+import {
+  type WorldReadRequest,
+  type WorldReads,
+  worldReadsOnTab,
+} from "../probes/world-reads.js";
+import {
+  caseSignal,
+  onCaseForgotten,
+  watchCaseFetches,
+} from "../replay/case-replay.js";
+import {
+  conversationOf,
+  readAptyFilesForTab,
+  readOtherApplicationList,
+  tabOf,
+} from "./apty-files.js";
 import { diagnoseContentNotVisible, filesFor } from "./content-not-visible.js";
 import {
   CONTENT_FILES_4X,
@@ -61,8 +137,12 @@ import {
   elementFilesFor,
   type Probe,
   stepFileFor,
+  toolElementOf,
 } from "./element-not-found.js";
+import { FILES_4X, itemRulesOf, itemRulesText } from "./item-rules.js";
 import { languageName } from "./languages.js";
+import { withStartStepElement5x } from "./launch-element-5x.js";
+import { rootFiles5x } from "./load-5x.js";
 import { loadClientEvidence } from "./loader.js";
 import { loadLogEvidence } from "./log-loader.js";
 import { diagnoseLogsAndErrors } from "./logs-and-errors.js";
@@ -72,30 +152,72 @@ import {
   lookupTranscript,
   routeLookup,
 } from "./lookup.js";
-import { jsonOf, looks4x, playerVersionOf, records } from "./pack-kit.js";
+import {
+  kindFiles,
+  kindsOf,
+  NAME_FILES_4X,
+  NAME_FILES_5X,
+  type NamedItem,
+  namedItemsIn,
+  typedForSeveral,
+  type Version,
+} from "./named-item.js";
+import {
+  jsonOf,
+  looks4x,
+  playerVersionOf,
+  records,
+  resolveItems,
+} from "./pack-kit.js";
 import { diagnosePageReadiness } from "./page-readiness.js";
-import { type Route, routeCheck, routeSymptom } from "./router.js";
+import { withRegexOutcomes } from "./regex-outcomes.js";
+import {
+  asksAboutRules,
+  bareItemName,
+  kindChoicesIn,
+  namesAptySubject,
+  type Route,
+  reportsProblem,
+  routeCheck,
+  routeSymptom,
+  routeSymptoms,
+  symptomOfKind,
+  withWorkflowSymptom,
+  workflowFallbackSymptoms,
+} from "./router.js";
+import { withRuleRegistry } from "./rule-registry.js";
+import { withRuleResults } from "./rule-results.js";
+import { withStepPlay5x } from "./step-play-5x.js";
+import { stepsFileName5x } from "./steps-5x.js";
 import type {
   ClientEvidence,
   ContentKind,
   DiagnosisResult,
+  FileSource,
+  GateId,
+  LoadedFile,
   LogEvidence,
   NextCheck,
   NotChecked,
 } from "./types.js";
+import { KINDS } from "./types.js";
 import {
   diagnoseWidgetNotVisible,
   WIDGET_FILES,
 } from "./widget-not-visible.js";
 import { WIDGET_FILES_4X } from "./widget-not-visible-4x.js";
+import type { PageFacts5x } from "./workflow-5x.js";
 
 export const RUN_DIAGNOSIS = "run_diagnosis";
 
 const MAX_SCAN_ROWS_IN_TRANSCRIPT = 30;
 
-const NEXT_CHECK_TEXT: Record<NextCheck, string> = {
+/** @internal */
+export const NEXT_CHECK_TEXT: Record<NextCheck, string> = {
   fixConnection:
     "Fix the connection to the Apty Client first; this is not evidence about the content.",
+  fixOwnRead:
+    "Fix what stopped the Agent reading Apty's files first (the reason is above); this is not evidence about the content.",
   reload: "Reload the problem page, then check again.",
   readStatus:
     "An empty list has several causes (nothing published here, a failed load, a failed schema check): read its status code and the Console next.",
@@ -105,12 +227,21 @@ const NEXT_CHECK_TEXT: Record<NextCheck, string> = {
     "Remove the entry from Settings > Data handling > body deny list to let this file be checked.",
   bodyLimit:
     "The Client did not keep this body (size limit or eviction). Reload and check again, or paste the file.",
+  fileNotRead:
+    "The file was not read (the reason is above), so this answer says nothing about what it holds. Send support the file's name and the reason.",
   openResponse: "Open the response and see what the server returned.",
-  manual4x: "Use the manual paste path for 4.x.",
+  caseOnPage4x:
+    "Not checked here: this check has no 4.x version for this item. Ask about the item in the chat with its page open in this tab: the case's 4.x rows check it.",
+  evidence4x:
+    "Not checked: what the Assist server has. With the publishing flag off, the 4.x player loads flow.json at start, but reloads its flows from the Assist server after a language change and asks that server for a flow's steps; the Agent never calls it. Get the 4.x evidence below for support.",
+  flagsUnread4x:
+    "Not checked: where this 4.x player reads the flows from. The feature flags could not be read, so whether it uses flow.json or the Assist server isn't known. Get the 4.x evidence below for support.",
   nameItem: "Name the item that is missing to check it in full.",
   whichOne: "Give the full name or the sourceId of the one that is missing.",
   testAsMember:
     "Test as a user known to match the segment, and confirm the widget shows for that user.",
+  askPlayerVersion:
+    "Tell me the Apty Client's version shown on chrome://extensions, or let the Agent read it with the button below.",
   openAppPage:
     "Open the application page where the widget is missing in this tab, then ask again.",
   comparePatterns:
@@ -142,6 +273,16 @@ const NEXT_CHECK_TEXT: Record<NextCheck, string> = {
     "Check what this application's AI knowledge holds in Admin (documents and connected repositories), and whether it covers the question.",
   clickAsUser:
     "Ask Dapty again as the user, on the page where the item's visibility rule should pass, and click the suggestion.",
+  checkVisibilityRule:
+    "Open the page where the visibility rule should pass and ask again; the open row names the condition that was not decided.",
+  checkStartStep:
+    "Open the page where the workflow should start and ask again; the start-step row names the entry-point rule that was not decided.",
+  checkAutoTrigger:
+    "Open the page where the workflow should start by itself and ask again; the auto-trigger row names what was not decided.",
+  checkOpenRows:
+    "Look at the rows marked \u201c?\u201d below; each names what decides it.",
+  checkEnvironmentId:
+    "Check the Environment ID against the application's environments in Admin, then run the checks again.",
 };
 
 const NOT_CHECKED_TEXT: Record<NotChecked, string> = {
@@ -210,6 +351,9 @@ function readFrom(result: DiagnosisResult, source: EvidenceSource): string {
   if (result.filesFromCapture) {
     return "the Apty files in the page's network capture";
   }
+  if (result.filesFromReplay) {
+    return "the published content files, fetched by the Agent for the IDs given for this case";
+  }
   return result.filesFromCdn ? CDN_FILES : "the Apty Client's files";
 }
 
@@ -242,6 +386,7 @@ export function transcriptOf(
       .filter((r) => r.blockers.length > 0)
       .slice(0, MAX_SCAN_ROWS_IN_TRANSCRIPT)
       .map((r) => `- ${r.name}: ${r.blockers.join(", ")}`) ?? []),
+    ...(result.itemRules ? itemRulesText(result.itemRules) : []),
     ...(verdict.nextCheck
       ? [`Next: ${NEXT_CHECK_TEXT[verdict.nextCheck]}`]
       : []),
@@ -281,6 +426,12 @@ export interface PageSources {
   daptyFiles?: (trace?: DaptyTrace) => Promise<ClientEvidence>;
   /** Every other check's content files; by default the Apty Client's. */
   files?: (names: readonly string[]) => Promise<ClientEvidence>;
+  /** rule.json decided on the page, for the checks that read rules. */
+  ruleResults?: (evidence: ClientEvidence) => Promise<ClientEvidence>;
+  /** SE flow WP8: the affected user's own file, for the User history rows. */
+  userFile?: () => Promise<LoadedFile | undefined>;
+  /** How the start-step check waits between looks; by default a real timer. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 /** A route the chat or `run_diagnosis` can run: the router's, or the Ask Dapty check. */
@@ -293,11 +444,27 @@ async function elementEvidence(
   query: string | undefined,
 ): Promise<ClientEvidence> {
   const evidence = await load(elementFilesFor(kind));
-  const stepFile =
-    kind === "workflow" ? stepFileFor(evidence, query) : undefined;
+  if (kind !== "workflow" || !query) return evidence;
+  // The Client names the steps file it loaded; the Agent's own read asks
+  // for the one the player reads, by the workflow's sourceId (SE flow WP8).
+  const [item, ...others] = resolveItems(
+    records(jsonOf(evidence, KINDS.workflow.file)),
+    query,
+  );
+  const ownName =
+    !looks4x(evidence) && item && others.length === 0
+      ? stepsFileName5x(item)
+      : undefined;
+  const stepFile = stepFileFor(evidence, query) ?? ownName;
   if (!stepFile) return evidence;
   const steps = await load([stepFile]);
-  return { ...evidence, files: { ...evidence.files, ...steps.files } };
+  return {
+    ...evidence,
+    observedNames: [
+      ...new Set([...evidence.observedNames, ...steps.observedNames]),
+    ],
+    files: { ...evidence.files, ...steps.files },
+  };
 }
 
 /** What the files tell of the tenant's Apty version, kept for the KB searches on this site (K12). */
@@ -314,8 +481,7 @@ async function noteVersion(
 
 /**
  * A source's 4.x files, asked for only once its calls show a 4.x tenant
- * (KB-RAG K14): the content CDN is 5.x only, and asking it for a 4.x name
- * would fail in the page.
+ * (KB-RAG K14), so a 5.x tenant's read never asks for a 4.x name.
  */
 async function withFiles4x(
   load: (names: readonly string[]) => Promise<ClientEvidence>,
@@ -331,6 +497,8 @@ async function withFiles4x(
  * The content check's files: the 5.x ones, then the 4.x ones (KB-RAG K14),
  * and for a 4.x flow named in the question, that flow's steps file.
  */
+const LOAD_FILES_5X = ["application-locales.json", "theme.json"];
+
 async function contentEvidence(
   load: (names: readonly string[]) => Promise<ClientEvidence>,
   kind: ContentKind,
@@ -341,7 +509,19 @@ async function contentEvidence(
     await load(filesFor(kind)),
     CONTENT_FILES_4X,
   );
-  if (!looks4x(evidence) || kind !== "workflow" || !query) return evidence;
+  if (!looks4x(evidence)) {
+    if (!evidence.connection.ok) return evidence;
+    // SE flow WP8: the application's languages and themes, which can stop the 5.x player.
+    const more = await load(
+      kind === "workflow" ? [...LOAD_FILES_5X, "labels.json"] : LOAD_FILES_5X,
+    );
+    const read = { ...evidence, files: { ...evidence.files, ...more.files } };
+    const roots = rootFiles5x(read);
+    if (roots.length === 0) return read;
+    const root = await load(roots);
+    return { ...read, files: { ...read.files, ...root.files } };
+  }
+  if (kind !== "workflow" || !query) return evidence;
   const flows = records(jsonOf(evidence, "flow.json"));
   const wanted = query.trim().toLowerCase();
   const flow =
@@ -354,13 +534,78 @@ async function contentEvidence(
   return { ...evidence, files: { ...evidence.files, ...steps.files } };
 }
 
-/** The result, saying when its files came from Apty's content CDN or the page's network capture. */
-const fromCdn = (result: DiagnosisResult, evidence: ClientEvidence) =>
-  evidence.fromCdn
-    ? { ...result, filesFromCdn: true }
-    : evidence.fromCapture
-      ? { ...result, filesFromCapture: true }
-      : result;
+/**
+ * For a 5.x workflow that does not open (S-LAUNCH), its steps file
+ * `workflow-{id}.json` too (SE flow WP8): other symptoms do not need it.
+ */
+async function withSteps5x(
+  load: (names: readonly string[]) => Promise<ClientEvidence>,
+  evidence: ClientEvidence,
+  route: Extract<Route, { packId: "content-not-visible" }>,
+): Promise<ClientEvidence> {
+  if (route.symptom !== "S-LAUNCH" || !route.query || looks4x(evidence)) {
+    return evidence;
+  }
+  const [item, ...others] = resolveItems(
+    records(jsonOf(evidence, KINDS.workflow.file)),
+    route.query,
+  );
+  const name = item && others.length === 0 ? stepsFileName5x(item) : undefined;
+  if (!name) return evidence;
+  const steps = await load([name, "launcher.json"]);
+  // The element check finds the steps file by its observed name (A-5).
+  return {
+    ...evidence,
+    observedNames: [
+      ...new Set([...evidence.observedNames, ...steps.observedNames]),
+    ],
+    files: { ...evidence.files, ...steps.files },
+  };
+}
+
+/** The gates that read Apty's content files, as opposed to the page, the console or the chat. */
+const FILE_GATES: ReadonlySet<GateId> = new Set<GateId>([
+  "data",
+  "version",
+  "environment",
+  "published",
+  "flags",
+  "segments",
+  "segment-consistency",
+  "widget-audience",
+  "visibility-rule",
+  "language",
+  "environment-match",
+  "restriction",
+  "lookup",
+]);
+
+const sourceOf = (evidence: ClientEvidence): FileSource =>
+  evidence.fromCdn ? "agent" : evidence.fromCapture ? "capture" : "client";
+
+/**
+ * The result, saying where its files came from: each content-file gate
+ * names its source, and the result says when they came from Apty's content
+ * CDN (the IDs pinned for the case, or the page's) or the page's capture.
+ */
+const fromCdn = (
+  result: DiagnosisResult,
+  evidence: ClientEvidence,
+): DiagnosisResult => {
+  const source = sourceOf(evidence);
+  const gates = result.gates.map((gate) =>
+    FILE_GATES.has(gate.id) ? { ...gate, source } : gate,
+  );
+  return {
+    ...result,
+    gates,
+    ...(evidence.fromCdn ? { filesFromCdn: true } : {}),
+    ...(evidence.fromReplay ? { filesFromReplay: true } : {}),
+    ...(!evidence.fromCdn && evidence.fromCapture
+      ? { filesFromCapture: true }
+      : {}),
+  };
+};
 
 /**
  * Runs the routed pack on the Client's files, logs and calls, and the page.
@@ -378,6 +623,9 @@ export async function runPack(
     dapty,
     daptyFiles,
     files,
+    ruleResults,
+    userFile,
+    sleep,
   }: PageSources,
   trace?: DaptyTrace,
 ): Promise<DiagnosisResult> {
@@ -403,18 +651,21 @@ export async function runPack(
   if (route.packId === "element-not-found") {
     const evidence = await elementEvidence(load, route.kind, route.query);
     await noteVersion(evidence, pageUrl);
-    return fromCdn(
-      await diagnoseElementNotFound(
-        evidence,
-        {
-          kind: route.kind,
-          ...(route.query ? { query: route.query } : {}),
-          ...(route.step ? { step: route.step } : {}),
-        },
-        probeElement,
-      ),
+    const result = await diagnoseElementNotFound(
       evidence,
+      {
+        kind: route.kind,
+        ...(route.query ? { query: route.query } : {}),
+        ...(route.step ? { step: route.step } : {}),
+      },
+      probeElement,
     );
+    // SE flow WP8: how a 5.x workflow step plays (S-STEP).
+    const played =
+      route.kind === "workflow" && !looks4x(evidence)
+        ? withStepPlay5x(result, evidence, route.query, route.step)
+        : result;
+    return fromCdn(played, evidence);
   }
   if (route.packId === "logs-and-errors") {
     const evidence = await loadLogEvidence(clientExtensionId, pageConsole);
@@ -425,23 +676,76 @@ export async function runPack(
       ...WIDGET_FILES_4X,
     ]);
     await noteVersion(evidence, pageUrl);
+    const page = await pageUrl();
+    const ruled = ruleResults ? await ruleResults(evidence) : evidence;
     return fromCdn(
-      diagnoseWidgetNotVisible(evidence, await pageUrl()),
+      diagnoseWidgetNotVisible(await withRegexOutcomes(ruled, page), page),
       evidence,
     );
   }
-  const evidence = await contentEvidence(load, route.kind, route.query);
-  await noteVersion(evidence, pageUrl);
-  return fromCdn(
-    diagnoseContentNotVisible(
-      evidence,
-      route.kind,
-      route.query,
-      route.language,
-    ),
-    evidence,
+  const read = await withSteps5x(
+    load,
+    await contentEvidence(load, route.kind, route.query),
+    route,
   );
+  await noteVersion(read, pageUrl);
+  const ruled = ruleResults ? await ruleResults(read) : read;
+  const user =
+    route.symptom === "S-AUTO" && !looks4x(ruled)
+      ? await userFile?.().catch(() => undefined)
+      : undefined;
+  const evidence = user
+    ? { ...ruled, files: { ...ruled.files, [user.name]: user } }
+    : ruled;
+  const checked = diagnoseContentNotVisible(
+    evidence,
+    route.kind,
+    route.query,
+    route.language,
+    {
+      ...(route.symptom ? { symptom: route.symptom } : {}),
+      ...(route.permalink ? { permalink: route.permalink } : {}),
+    },
+  );
+  const ruled4x =
+    route.rules && route.query && looks4x(evidence)
+      ? await withFiles4x(load, evidence, [FILES_4X[route.kind].file])
+      : evidence;
+  const itemRules =
+    route.rules && route.query
+      ? itemRulesOf(ruled4x, route.kind, route.query)
+      : undefined;
+  const withRules = itemRules
+    ? route.rulesOnly
+      ? { ...rulesAnswer(checked), itemRules }
+      : { ...checked, itemRules }
+    : checked;
+  // A-5: "nothing happens" is most often a start-step element the player cannot find.
+  const launched =
+    route.symptom === "S-LAUNCH" && !looks4x(evidence)
+      ? await withStartStepElement5x(
+          withRules,
+          evidence,
+          route.query,
+          probeElement,
+          { retryDelaysMs: START_STEP_RETRY_MS, ...(sleep ? { sleep } : {}) },
+        )
+      : withRules;
+  return fromCdn(launched, evidence);
 }
+
+/** "What are its rules?" asks for the rules, not for a support case about a failure. */
+function rulesAnswer(result: DiagnosisResult): DiagnosisResult {
+  const { nextCheck, ...verdict } = result.verdict;
+  return {
+    ...result,
+    rulesAsked: true,
+    verdict: nextCheck === "sendSupport" ? verdict : result.verdict,
+  };
+}
+
+/** Looks again over 5 s, the wait a player before 5.2.4 gives a step's element before calling it broken. */
+const START_STEP_RETRY_MS = [1000, 2000, 2000];
 
 function paramsOf(route: CheckRoute) {
   if (route.packId === "dapty-conversation") return { kind: "dapty" };
@@ -486,15 +790,6 @@ export interface ResponderSources {
     clientExtensionId: string | undefined,
     trace?: DaptyTrace,
   ) => Promise<ClientEvidence>;
-  /** The KB pack's cards for a message no check pack claims (KB-RAG K6, K16). */
-  kbMatchesOf?: (
-    input: string,
-    options: KbMatchesOptions,
-  ) => Promise<KbOutcome>;
-  /** Whether a model is configured: a question the cards cannot match then goes to it. */
-  modelAvailable?: () => boolean;
-  /** K27, F8: the KB packs in use, named on a check's record (the KB was not searched). */
-  loadedPacksOf?: () => Promise<TurnDecision["packs"]>;
   /** K27, F7: the file names the Apty Client observed for the conversation, or undefined while none answers. */
   observedNamesOf?: (
     runContext: unknown,
@@ -504,8 +799,84 @@ export interface ResponderSources {
     runContext: unknown,
     clientExtensionId: string | undefined,
     names: readonly string[],
+    options?: { fresh?: boolean },
   ) => Promise<ClientEvidence>;
+  /** WP17 C-2, C-5: when the tab's page loaded, and whether it holds the external user ID app-data names. */
+  page5xOf?: (runContext: unknown) => Promise<{
+    mode?: "extension" | "injected";
+    loadedAt?: number;
+    pageUser?: "found" | "absent";
+    augmentation?: PageFacts5x["augmentation"];
+    widgetPresent?: boolean;
+    selfHosted?: boolean;
+    configHosts?: PageFacts5x["configHosts"];
+    /** A5-04, G5-13: the Later key's ids and `<html lang>`. */
+    later?: readonly string[] | "unknown";
+    htmlLang?: string;
+    /** A5-07: the Apty dialogs whose markers are on the page. */
+    openDialogs?: readonly OpenDialog[];
+  }>;
+  /** SE flow WP8: the affected user's `users/{userId}.json`, read for a workflow that does not start by itself. */
+  userFileOf?: (runContext: unknown) => Promise<LoadedFile | undefined>;
+  /** SE flow WP7: stream the live checklist's rows while a check runs (the chat); off, the answer comes settled. */
+  streamRows?: boolean;
+  /** SE flow WP6: what a workflow or widget symptom needs before its checks run; absent runs them at once. */
+  intakeOf?: (
+    runContext: unknown,
+    request: {
+      message: string;
+      symptoms: readonly SymptomId[];
+      given?: IntakeIds;
+      recheck?: boolean;
+    },
+  ) => Promise<Intake>;
+  /** SE flow WP10: the 4.x facts the case's rows read from the tab (storage keys, language, base tag, step elements). */
+  page4xOf?: (
+    runContext: unknown,
+    request: Page4xRequest,
+  ) => Promise<Page4xRead | undefined>;
+  /** SE flow WP12: Ask AI anyway's model slots (A, then B); absent, the question gets "Not enough evidence". */
+  askAiSlotsOf?: () => Promise<readonly AskAiSlot[]>;
+  /** SE flow WP11: Ask Dapty's outcome for a workflow case; `not_set_up` without a KB tenant. */
+  askDaptyOf?: (
+    version: AptyVersion,
+    question: string,
+    signal?: AbortSignal,
+    options?: { retry?: boolean },
+  ) => Promise<AskDaptyOutcome>;
+  /** SCR-08: the scripts' element lookups, counted on the tab's top frame. */
+  scriptLookupsOf?: (
+    runContext: unknown,
+    refs: SelectorRef[],
+  ) => Promise<ScriptLookups | undefined>;
+  /** SCR-09: the scripts' window paths and storage keys, looked for on the tab's top frame. */
+  worldReadsOf?: (
+    runContext: unknown,
+    request: WorldReadRequest,
+  ) => Promise<WorldReads | undefined>;
+  /** SCR-22/5x: the state of the page's `iframe#aptyFrame`. */
+  salesforceFrameOf?: (
+    runContext: unknown,
+  ) => Promise<SalesforceFrame | undefined>;
+  /** A-10: another application's list file, read with the case's pinned context; undefined when it cannot be. */
+  otherListOf?: (
+    runContext: unknown,
+    applicationId: string,
+    environmentId: string,
+    file: string,
+  ) => Promise<unknown>;
+  /** Whether ask-first is on (the SE's setting, locked by the policy's `aptyAskFirst`). */
+  askFirstOf?: () => Promise<boolean>;
+  /** rule.json decided on the tab's page (SE flow WP5); the evidence unchanged when the page cannot be read. */
+  ruleResultsOf?: (
+    runContext: unknown,
+    evidence: ClientEvidence,
+    pageUrl: string | undefined,
+  ) => Promise<ClientEvidence>;
+  sleep?: (ms: number) => Promise<void>;
 }
+
+const askDaptyOnce = createAskDaptyAsker();
 
 const DEFAULT_SOURCES: ResponderSources = {
   clientExtensionId: async () =>
@@ -517,14 +888,40 @@ const DEFAULT_SOURCES: ResponderSources = {
   daptyOf: readDaptyForTab,
   daptyFilesOf: readDaptyFilesForTab,
   filesOf: readAptyFilesForTab,
-  kbMatchesOf: (input, options) => localKbMatches(input, undefined, options),
-  loadedPacksOf: async () =>
-    (await sharedKbIndexSource().current())?.info.packs.map((pack) => ({
-      version: pack.aptyVersion,
-      sha256: packIdOf(pack.sha256),
-      ...(pack.keyId ? { keyId: pack.keyId } : {}),
-      ...(pack.expiresAt ? { expiresAt: pack.expiresAt } : {}),
-    })) ?? [],
+  otherListOf: readOtherApplicationList,
+  page5xOf: (runContext) =>
+    pageFacts5xOnTab(conversationOf(runContext), tabOf(runContext)),
+  userFileOf: (runContext) =>
+    readUserFile(conversationOf(runContext), tabOf(runContext)),
+  intakeOf: (runContext, request) =>
+    caseIntake({
+      conversationId: conversationOf(runContext),
+      tabId: tabOf(runContext),
+      ...request,
+    }),
+  ruleResultsOf: (runContext, evidence, pageUrl) =>
+    withRuleResults(evidence, tabOf(runContext), pageUrl),
+  askFirstOf: async () => (await loadSettings()).askFirst === true,
+  page4xOf: (runContext, request) =>
+    readPage4xOnTab(tabOf(runContext), request),
+  scriptLookupsOf: (runContext, refs) =>
+    scriptLookupsOnTab(tabOf(runContext), refs),
+  worldReadsOf: (runContext, request) =>
+    worldReadsOnTab(tabOf(runContext), request),
+  salesforceFrameOf: (runContext) => salesforceFrameOnTab(tabOf(runContext)),
+  askDaptyOf: async (version, question, signal, options) => {
+    const state = await loadOrgPolicy();
+    // Owner U-2: always the built-in KB; an invalid policy calls nothing.
+    return state.kind === "invalid"
+      ? { kind: "not_set_up", reason: "off" }
+      : askDaptyOnce(
+          await askDaptyKbOf(state),
+          version,
+          question,
+          signal,
+          options,
+        );
+  },
   observedNamesOf: async (runContext) => {
     const id = (runContext as { conversationId?: unknown } | undefined)
       ?.conversationId;
@@ -537,10 +934,8 @@ const DEFAULT_SOURCES: ResponderSources = {
   },
 };
 
-const SEARCH_KB = "search_kb";
-
 /** The tab's Apty version and what decided it (KB-RAG K12, K25 A2). */
-export function tabVersionOf(url: string | undefined): {
+function tabVersionOf(url: string | undefined): {
   version: KbTabVersion;
   versionSource: TabVersionSource;
 } {
@@ -559,42 +954,18 @@ export function tabVersionOf(url: string | undefined): {
   };
 }
 
-const PRODUCT_OUTCOMES: ReadonlySet<KbOutcome["kind"]> = new Set([
-  "no_pack",
-  "pack_unusable",
-  "error",
-  "how_to",
-  "non_english",
-]);
-
-/**
- * K27, F2: the KB searched and returned no card, or could not search and
- * the question asks about Apty's configuration, menus or prices. The model
- * then must not describe Apty settings, menus, paths, prices or features.
- */
-function needsNoCardInstruction(outcome: KbOutcome, input: string): boolean {
-  if (outcome.kind === "not_covered") return true;
-  return PRODUCT_OUTCOMES.has(outcome.kind) && looksLikeProductQuestion(input);
-}
-
 /** K27, F4: the tab's site as a key, so an answer never holds the host. */
 function siteKeyFor(url: string | undefined): string | undefined {
   const host = siteHostOf(url);
   return host ? siteKeyOf(host) : undefined;
 }
 
-/** K27, E5: the check the top card's symptom belongs to, offered as "Run the check". */
-function topCardCheck(result: KbToolResult, input: string) {
-  if (result.status !== "ok" || result.choices) return undefined;
-  const pageId = /^kb:\/\/(\d+)/.exec(result.results[0]?.cite ?? "")?.[1];
-  return pageId ? checkForCard(pageId, input) : undefined;
-}
-
 /**
- * A message no check pack claims: answered from the KB pack's cards with no
- * model call, or left to the model with the KB's outcome as the decision.
+ * A message no check pack claims: the model takes it. The tab's version is
+ * learned on the way (from the Client's file names or a file the question
+ * names), and a product question gets `KB_NO_CARD_INSTRUCTION` (K27, F2).
  */
-async function kbAnswer(
+async function modelRoute(
   input: string,
   sources: ResponderSources,
   runContext: unknown,
@@ -612,52 +983,266 @@ async function kbAnswer(
   if (named && kbVersionForHost(siteHostOf(pageUrl)) === "unknown") {
     rememberKbVersion(siteHostOf(pageUrl), named.version, "question");
   }
-  const tab = tabVersionOf(pageUrl);
-  const siteKey = siteKeyFor(pageUrl);
-  const outcome = (await sources.kbMatchesOf?.(input, {
-    modelAvailable: sources.modelAvailable?.() ?? false,
-    version: tab.version,
-  })) ?? { kind: "no_pack" as const, version: tab.version };
-  const answered =
-    outcome.kind === "answer" || outcome.kind === "unknown_setting";
   const decision: TurnDecision = {
-    route: answered ? "kb" : "model",
-    ...tab,
-    packs:
-      outcome.kind === "answer" ||
-      outcome.kind === "not_covered" ||
-      outcome.kind === "unknown_setting"
-        ? outcome.packs.map((pack) => ({
-            version: pack.version as TurnDecision["packs"][number]["version"],
-            sha256: pack.sha256,
-            ...(pack.keyId ? { keyId: pack.keyId } : {}),
-            ...(pack.expiresAt ? { expiresAt: pack.expiresAt } : {}),
-          }))
-        : [],
-    kb: kbDecisionOf(outcome),
+    route: "model",
+    ...tabVersionOf(pageUrl),
+    ...(isBareHowTo(input) ? { howTo: true as const } : {}),
   };
-  if (!answered) {
-    return needsNoCardInstruction(outcome, input)
-      ? { decision, modelInstruction: KB_NO_CARD_INSTRUCTION }
-      : { decision };
+  return looksLikeProductQuestion(input)
+    ? { decision, modelInstruction: KB_NO_CARD_INSTRUCTION }
+    : { decision };
+}
+
+function intakeVersionOf(intake: Intake): AptyVersion | undefined {
+  const value = intake.fields.find((f) => f.field === "version")?.value;
+  return value === "4.x" || value === "5.x" ? value : undefined;
+}
+
+/**
+ * The chip's version for an intake card: the one the card holds, from the
+ * page, the SE or the IDs' shape, else the tab's remembered one. A version
+ * the page's config showed is kept for the site; one the SE named is not,
+ * as it may be another tenant's.
+ */
+function intakeTabVersion(
+  intake: Intake,
+  pageUrl: string | undefined,
+): { version: KbTabVersion; versionSource: TabVersionSource } {
+  const field = intake.fields.find((f) => f.field === "version");
+  const version = intakeVersionOf(intake);
+  if (!version) return tabVersionOf(pageUrl);
+  if (field?.from === "page") {
+    rememberKbVersion(siteHostOf(pageUrl), version, "client");
+    return { version, versionSource: "files" };
   }
+  return { version, versionSource: "user" };
+}
+
+/** The content kind each version's own symptom checks, as the router routes it. */
+const VERSION_SYMPTOM_KIND: Partial<Record<SymptomId, ContentKind>> = {
+  "S-CHECKLIST": "checklist",
+  "S-ONBOARD": "workflow",
+};
+
+/** The route of the symptom a version runs in place of the one asked. */
+function routeForVersion(
+  route: CheckRoute,
+  symptoms: readonly SymptomId[],
+): CheckRoute {
+  const kind = symptoms
+    .map((s) => VERSION_SYMPTOM_KIND[s])
+    .find((k) => k !== undefined);
+  if (route.packId !== "content-not-visible" || !kind) return route;
+  return {
+    packId: "content-not-visible",
+    kind,
+    ...(route.query ? { query: route.query } : {}),
+  } as Route;
+}
+
+/**
+ * Owner C15 step 4: the feature is not in this version. No check runs and
+ * nothing is read; the answer names the closest feature as NOT VERIFIED.
+ */
+async function notInVersionAnswer(
+  notes: readonly VersionNote[],
+  route: CheckRoute,
+  sources: ResponderSources,
+  runContext: unknown,
+) {
+  const note = notes[0] as VersionNote;
+  const text = notes.map(versionNoteText).join(" ");
+  const query = "query" in route ? route.query : undefined;
+  const result: DiagnosisResult = {
+    packId: "content-not-visible",
+    cardPageId: "",
+    verifiedOn: "",
+    aptyVersion: note.version,
+    subject: { kind: "workflow", ...(query ? { query } : {}), matched: [] },
+    gates: [],
+    verdict: { status: "out_of_scope", headline: text, causes: [] },
+    confidence: "unknown",
+    files: [],
+    notChecked: [],
+    notInVersion: note,
+  };
+  await getRedactionMode();
+  return {
+    toolName: RUN_DIAGNOSIS,
+    params: applyResultPrivacy(
+      paramsOf(route),
+      currentValuePolicy(),
+    ) as ReturnType<typeof paramsOf>,
+    result,
+    transcript: `${text} No check ran.`,
+    decision: {
+      route: "check",
+      ...tabVersionOf(await sources.pageUrlOf(runContext)),
+      checkPackId: route.packId,
+    } satisfies TurnDecision,
+  };
+}
+
+/** @internal */
+export const CASE_INTAKE = "case_intake";
+
+/** The route's own symptom, for a check the SE asked for by button. */
+function symptomOfRoute(route: Route): SymptomId | undefined {
+  if (route.packId === "widget-not-visible") return "S-WIDGET";
+  if (!("kind" in route) || route.kind !== "workflow") return undefined;
+  return route.packId === "content-not-visible" ? "S-LIST" : "S-STEP";
+}
+
+/** The enabled symptoms the message reports; only these take the intake. */
+function intakeSymptoms(
+  input: string,
+  route: CheckRoute,
+  chosen?: ContentKind,
+  grounded?: ContentKind,
+): SymptomId[] {
+  if (route.packId === "dapty-conversation") return ["S-DAPTY"];
+  const named = routeSymptoms(input, chosen)
+    .map((found) => found.symptom)
+    .filter((symptom) => ENABLED_SYMPTOMS.has(symptom));
+  if (named.length > 0) return named;
+  if (
+    route.packId === "content-not-visible" &&
+    route.kind === "workflow" &&
+    route.query
+  ) {
+    const fallback = workflowFallbackSymptoms(input);
+    if (fallback.length > 0) return fallback;
+  }
+  const own = symptomOfRoute(route);
+  if (own) return [own];
+  const ofKind =
+    grounded && route.packId === "content-not-visible"
+      ? symptomOfKind(grounded)
+      : undefined;
+  return ofKind && ENABLED_SYMPTOMS.has(ofKind) ? [ofKind] : [];
+}
+
+/**
+ * The card's text for the model and the case record: what is used and
+ * what is asked. The user's ID is never written out (AUDIT-CORRECTIONS A8).
+ */
+function intakeTranscript(intake: Intake): string {
+  const fields = intake.fields.map((field) => {
+    const value =
+      field.field === "userId" && field.value ? "(set)" : field.value;
+    return `${field.field}: ${value ?? "-"}${field.from ? ` (${field.from})` : ""}`;
+  });
+  return [
+    `Intake for ${intake.symptoms.join(", ")}; checks: ${intake.groups.join(", ")}.`,
+    ...fields,
+    intake.missing.length > 0 ? `Needs: ${intake.missing.join(", ")}.` : "",
+    intake.confirmTenant
+      ? "Asks to confirm a tenant other than the page's."
+      : "",
+    intake.problem ?? "",
+    intake.askFirst ? "Waits for Run checks (ask-first mode)." : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** A user ID read from the page is not shown: the card says it was found, and the SE may type another. */
+function shownIntake(intake: Intake): Intake {
+  return {
+    ...intake,
+    fields: intake.fields.map((field) =>
+      field.field === "userId" && field.from === "page" && field.value
+        ? { field: field.field, from: field.from }
+        : field,
+    ),
+  };
+}
+
+async function intakeAnswer(
+  input: string,
+  intake: Intake,
+  route: Route,
+  sources: ResponderSources,
+  runContext: unknown,
+  chosen?: ContentKind,
+  lookup?: { itemKind: ContentKind | "undecided"; findItem: true },
+) {
+  const pageUrl = await sources.pageUrlOf(runContext);
   await getRedactionMode();
   const policy = currentValuePolicy();
-  const shown = applyResultPrivacy(outcome.result, policy) as KbToolResult;
-  const runCheck = topCardCheck(shown, input);
+  // Owner 3b: the kind the SE chose, not the route a version maps it to.
+  const kind = lookup
+    ? lookup.itemKind === "undecided"
+      ? undefined
+      : lookup.itemKind
+    : (chosen ?? ("kind" in route ? route.kind : undefined));
+  const runCheck = {
+    packId: route.packId,
+    ...(kind ? { kind } : {}),
+    ...(lookup ? { findItem: true } : {}),
+  };
   return {
-    toolName: SEARCH_KB,
+    toolName: CASE_INTAKE,
     params: applyResultPrivacy(
-      { query: input.slice(0, 300), topK: 3 },
+      { symptoms: intake.symptoms, query: input.slice(0, 300) },
       policy,
-    ) as { query: string; topK: number },
+    ) as { symptoms: SymptomId[]; query: string },
     result: {
-      ...shown,
-      ...(siteKey ? { siteKey } : {}),
-      ...(runCheck ? { runCheck } : {}),
+      intake: lookup
+        ? { ...shownIntake(intake), itemKind: lookup.itemKind }
+        : shownIntake(intake),
+      runCheck,
     },
-    transcript: JSON.stringify(shown),
-    decision,
+    transcript: lookup
+      ? `${intakeTranscript(intake)}\nItem: ${lookup.itemKind === "undecided" ? "Apty item (kind decided after Run checks)" : lookup.itemKind}. No content file was read.`
+      : intakeTranscript(intake),
+    decision: {
+      route: "check",
+      ...intakeTabVersion(intake, pageUrl),
+      checkPackId: route.packId,
+    } satisfies TurnDecision,
+  };
+}
+
+/**
+ * Owner 3b: the message names two kinds and no quoted item, so the intake
+ * card asks which before any intake, item, user or content read; the
+ * choice comes back as `runCheck.kind`.
+ */
+async function kindQuestionAnswer(
+  input: string,
+  kinds: ContentKind[],
+  route: Route,
+  sources: ResponderSources,
+  runContext: unknown,
+) {
+  const pageUrl = await sources.pageUrlOf(runContext);
+  await getRedactionMode();
+  const policy = currentValuePolicy();
+  const intake: Intake = {
+    symptoms: [],
+    groups: [],
+    fields: [],
+    missing: [],
+    openPage: false,
+    userCopyStep: false,
+    askFirst: false,
+    kindChoices: kinds,
+    ready: false,
+  };
+  return {
+    toolName: CASE_INTAKE,
+    params: applyResultPrivacy(
+      { symptoms: [], query: input.slice(0, 300) },
+      policy,
+    ) as { symptoms: SymptomId[]; query: string },
+    result: { intake, runCheck: { packId: route.packId } },
+    transcript: `Asks which kind of item it is: ${kinds.join(" or ")}. No file was read.`,
+    decision: {
+      route: "check",
+      ...tabVersionOf(pageUrl),
+      checkPackId: route.packId,
+    } satisfies TurnDecision,
   };
 }
 
@@ -675,11 +1260,30 @@ async function lookupAnswer(
   const clientExtensionId = await sources.clientExtensionId();
   const filesOf = sources.filesOf as NonNullable<ResponderSources["filesOf"]>;
   const pageUrl = await sources.pageUrlOf(runContext);
-  const evidence = await contentEvidence(
-    (names) => filesOf(runContext, clientExtensionId, names),
-    "workflow",
-    undefined,
-  );
+  const load = (names: readonly string[]) =>
+    filesOf(runContext, clientExtensionId, names);
+  const read = await contentEvidence(load, "workflow", undefined);
+  // The item may be any kind: each kind's file, and the segments list them all.
+  const evidence = read.connection.ok
+    ? {
+        ...read,
+        files: {
+          ...(
+            await load(
+              lookup.itemKind
+                ? [
+                    kindFiles(looks4x(read) ? "4.x" : "5.x", lookup.itemKind)
+                      .file,
+                  ]
+                : looks4x(read)
+                  ? NAME_FILES_4X
+                  : NAME_FILES_5X,
+            )
+          ).files,
+          ...read.files,
+        },
+      }
+    : read;
   await noteVersion(evidence, async () => pageUrl);
   await getRedactionMode();
   const policy = currentValuePolicy();
@@ -693,9 +1297,222 @@ async function lookupAnswer(
     decision: {
       route: "file_fetch",
       ...tabVersionOf(pageUrl),
-      packs: [],
     } satisfies TurnDecision,
   };
+}
+
+/**
+ * The published items the message names, looked up in every kind's file on
+ * either version (`named-item.ts`), or in `only`'s file. Its reads are the
+ * pass's first; the check that follows gets each file from the case's cache
+ * (`readingOncePerPass`).
+ */
+async function namedInContent(
+  input: string,
+  sources: ResponderSources,
+  runContext: unknown,
+  only?: ContentKind,
+): Promise<NamedItem[] | undefined> {
+  const filesOf = sources.filesOf;
+  if (!filesOf) return undefined;
+  const clientExtensionId = await sources.clientExtensionId();
+  const load = (names: readonly string[]) =>
+    filesOf(runContext, clientExtensionId, names);
+  const fileOfKind = (version: Version) =>
+    only ? [kindFiles(version, only).file] : undefined;
+  const read = await load(fileOfKind("5.x") ?? NAME_FILES_5X).catch(
+    () => undefined,
+  );
+  if (!read?.connection.ok) return undefined;
+  const four = looks4x(read);
+  const evidence = four
+    ? await withFiles4x(load, read, fileOfKind("4.x") ?? NAME_FILES_4X).catch(
+        () => undefined,
+      )
+    : read;
+  if (!evidence) return undefined;
+  const items = namedItemsIn(input, evidence, four ? "4.x" : "5.x", only);
+  return items.length > 0 ? items : undefined;
+}
+
+/**
+ * Each file is asked for once a pass, with the pass's own freshness; a file
+ * asked for again in the same pass comes from the case's cache, so Re-check
+ * reads every file fresh exactly once whichever step reads it first.
+ */
+function readingOncePerPass(sources: ResponderSources): ResponderSources {
+  const filesOf = sources.filesOf;
+  if (!filesOf) return sources;
+  const asked = new Set<string>();
+  return {
+    ...sources,
+    filesOf: async (context, extensionId, names, options) => {
+      const first = names.filter((name) => !asked.has(name));
+      const again = names.filter((name) => asked.has(name));
+      for (const name of first) asked.add(name);
+      const readFirst = (wanted: readonly string[]) =>
+        options
+          ? filesOf(context, extensionId, wanted, options)
+          : filesOf(context, extensionId, wanted);
+      if (again.length === 0) return readFirst(names);
+      const cached = await filesOf(context, extensionId, again, {
+        fresh: false,
+      });
+      if (first.length === 0) return cached;
+      const read = await readFirst(first);
+      return {
+        ...read,
+        files: { ...cached.files, ...read.files },
+        observedNames: [
+          ...new Set([...read.observedNames, ...cached.observedNames]),
+        ],
+      };
+    },
+  };
+}
+
+/**
+ * What the first pass found by name for a question. The passes that repeat
+ * it (a kind chosen, Run checks, Re-check) reuse it and read no file before
+ * their intake pins the case's IDs and context.
+ */
+const namedItems = new Map<string, NamedItem[]>();
+const NAMED_KEY = "\u0000";
+
+function rememberNamed(
+  conversation: string,
+  question: string,
+  items: NamedItem[],
+): void {
+  if (namedItems.size > 50) namedItems.clear();
+  namedItems.set(`${conversation}${NAMED_KEY}${question}`, items);
+}
+
+/** A closed or cleared case takes its named items with it; they are only ever in memory. */
+onCaseForgotten((conversationId) => {
+  const prefix = `${conversationId ?? ""}${NAMED_KEY}`;
+  for (const key of [...namedItems.keys()]) {
+    if (key.startsWith(prefix)) namedItems.delete(key);
+  }
+});
+
+/** @internal The questions whose named items a conversation holds, for tests. */
+export function namedHeldFor(conversation: string): number {
+  const prefix = `${conversation}${NAMED_KEY}`;
+  return [...namedItems.keys()].filter((key) => key.startsWith(prefix)).length;
+}
+
+function namedBefore(
+  conversation: string,
+  question: string,
+  kind: ContentKind,
+): NamedItem[] | undefined {
+  const items = namedItems
+    .get(`${conversation}${NAMED_KEY}${question}`)
+    ?.filter((item) => item.kind === kind);
+  return items && items.length > 0 ? items : undefined;
+}
+
+/** A route the words leave without the item: none, the widget's, or a kind with no name. */
+function wantsItem(found: CheckRoute | undefined): boolean {
+  if (!found) return true;
+  if (found.packId === "widget-not-visible") return true;
+  return "kind" in found && !found.query;
+}
+
+/** The route for a kind the published content gave, with the item's own name. */
+function routeForNamed(input: string, kind: ContentKind, name: string): Route {
+  const route = routeSymptom(input, kind) ??
+    routeSymptoms(input, kind)[0]?.route ?? {
+      packId: "content-not-visible",
+      kind,
+    };
+  return "kind" in route
+    ? { ...route, kind, query: name }
+    : { packId: "content-not-visible", kind, query: name };
+}
+
+/** A content check of a message that asks about the item's rules lists them in its result. */
+function withRulesAsked(route: Route, input: string): Route {
+  return route.packId === "content-not-visible" &&
+    route.query &&
+    asksAboutRules(input)
+    ? {
+        ...route,
+        rules: true,
+        ...(hasSymptomWord(input) ? {} : { rulesOnly: true as const }),
+      }
+    : route;
+}
+
+/** Whether the SE's "Ask before reading Apty's files" is on (the policy's `aptyAskFirst` locks it). */
+async function askFirstOn(sources: ResponderSources): Promise<boolean> {
+  const read = sources.askFirstOf ?? DEFAULT_SOURCES.askFirstOf;
+  return (await read?.().catch(() => false)) === true;
+}
+
+function rememberIntakeIds(intake: Intake): void {
+  rememberCaseIds(
+    ...intake.fields.flatMap((f) => (f.field === "version" ? [] : [f.value])),
+  );
+}
+
+/**
+ * Ask-first, first pass: the intake card with the words' kind, or the kind
+ * left to the published content, and no content file read. Run checks
+ * comes back with `findItem`, and the lookup runs after its intake.
+ */
+async function askFirstIntake(
+  input: string,
+  found: CheckRoute | undefined,
+  wordKind: ContentKind | undefined,
+  sources: ResponderSources,
+  runContext: unknown,
+) {
+  const intakeOf = sources.intakeOf as NonNullable<
+    ResponderSources["intakeOf"]
+  >;
+  const route: Route =
+    found && found.packId === "content-not-visible"
+      ? found
+      : { packId: "content-not-visible", kind: wordKind ?? "workflow" };
+  const symptoms = wordKind ? intakeSymptoms(input, route, wordKind) : [];
+  const intake = await intakeOf(runContext, { message: input, symptoms });
+  rememberIntakeIds(intake);
+  if (intake.ready) return undefined;
+  return intakeAnswer(input, intake, route, sources, runContext, wordKind, {
+    itemKind: wordKind ?? "undecided",
+    findItem: true,
+  });
+}
+
+/**
+ * Ask-first, Run checks: the intake pins the case's IDs and context before
+ * the lookup reads a file; a card that still waits is shown again.
+ */
+async function intakeBeforeLookup(
+  input: string,
+  requested: Route,
+  request: NonNullable<Parameters<LocalResponder>[1]["runCheck"]>,
+  sources: ResponderSources,
+  runContext: unknown,
+) {
+  const intakeOf = sources.intakeOf;
+  if (!intakeOf) return undefined;
+  const kind = request.kind as ContentKind | undefined;
+  const symptoms = kind ? intakeSymptoms(input, requested, kind) : [];
+  const intake = await intakeOf(runContext, {
+    message: input,
+    symptoms,
+    ...(request.context ? { given: request.context } : {}),
+    ...(request.fresh ? { recheck: true } : {}),
+  });
+  rememberIntakeIds(intake);
+  if (intake.ready) return undefined;
+  return intakeAnswer(input, intake, requested, sources, runContext, kind, {
+    itemKind: kind ?? "undecided",
+    findItem: true,
+  });
 }
 
 /**
@@ -707,72 +1524,690 @@ async function lookupAnswer(
 export function createDiagnosisResponder(
   overrides: Partial<ResponderSources> = {},
 ): LocalResponder {
-  const sources = { ...DEFAULT_SOURCES, ...overrides };
+  const given = { ...DEFAULT_SOURCES, ...overrides };
   return async (input, { runContext, runCheck }) => {
-    const requested = runCheck ? routeCheck(input, runCheck) : undefined;
+    const said = conversationOf(runContext);
+    if (said) {
+      noteSaid(said, input, ...Object.values(runCheck?.context ?? {}));
+    }
+    const filesOf = given.filesOf;
+    // Re-check (WP10): this pass asks the host again, conditionally; a read
+    // that says it comes later in the pass still uses the case's cache.
+    const sources = readingOncePerPass(
+      runCheck?.fresh && filesOf
+        ? {
+            ...given,
+            filesOf: (context, extensionId, names, options) =>
+              filesOf(context, extensionId, names, options ?? { fresh: true }),
+          }
+        : given,
+    );
+    if (runCheck?.packId === ASK_AI_PACK) {
+      return askAiAnswer(sources, runContext);
+    }
+    if (runCheck?.packId === ASK_DAPTY_RETRY_PACK) {
+      return askDaptyRetryAnswer(sources, runContext);
+    }
+    const conversation = conversationOf(runContext) ?? "";
+    // Owner 3b: Re-check sends the result's kind, which a version may have
+    // mapped (a 4.x checklist runs as onboarding); the SE's choice wins.
+    const pinned = runCheck?.fresh
+      ? chosenKindOf(conversation, input)
+      : undefined;
+    const request =
+      pinned && runCheck ? { ...runCheck, kind: pinned } : runCheck;
+    const requested = request ? routeCheck(input, request) : undefined;
     const lookup = requested ? undefined : routeLookup(input);
     if (lookup && sources.filesOf) {
       return lookupAnswer(lookup, sources, runContext);
     }
-    const route: CheckRoute | undefined =
-      requested ??
-      (asksAboutDapty(input)
+    const daptyRoute: CheckRoute | undefined =
+      !requested && asksAboutDapty(input)
         ? { packId: "dapty-conversation" }
-        : routeSymptom(input));
-    if (!route) return kbAnswer(input, sources, runContext);
-    const trace =
-      route.packId === "dapty-conversation" ? createDaptyTrace() : undefined;
-    const clientExtensionId = await sources.clientExtensionId();
-    const { daptyOf, daptyFilesOf, filesOf } = sources;
-    const result = await runPack(
-      route,
-      clientExtensionId,
-      {
-        pageUrl: () => sources.pageUrlOf(runContext),
-        pageConsole: () => sources.pageConsoleOf(runContext),
-        probeElement: sources.elementProbeOf(runContext),
-        domHealth: () => sources.domHealthOf(runContext),
-        ...(daptyOf
-          ? {
-              dapty: (t?: DaptyTrace) =>
-                daptyOf(runContext, clientExtensionId, t),
-            }
-          : {}),
-        ...(daptyFilesOf
-          ? {
-              daptyFiles: (t?: DaptyTrace) =>
-                daptyFilesOf(runContext, clientExtensionId, t),
-            }
-          : {}),
-        ...(filesOf
-          ? {
-              files: (names: readonly string[]) =>
-                filesOf(runContext, clientExtensionId, names),
-            }
-          : {}),
-      },
-      trace,
-    );
+        : undefined;
+    let found: CheckRoute | undefined =
+      requested ??
+      daptyRoute ??
+      routeSymptom(input) ??
+      routeSymptoms(input)[0]?.route;
+    // The item is looked up in the published content before the words
+    // decide it: a name with no kind word, a typo or a name the patterns
+    // miss still picks its kind's check, on 4.x and 5.x alike. Only a
+    // message with an Apty subject is looked up, and with ask-first on, not
+    // before Run checks (ORG_POLICY.md `aptyAskFirst`).
+    const wordKind = found && "kind" in found ? found.kind : undefined;
+    let named: NamedItem[] | undefined;
+    if (!daptyRoute && requested) {
+      named =
+        "kind" in requested && !request?.findItem
+          ? namedBefore(conversation, input, requested.kind)
+          : request?.findItem && request.kind
+            ? namedBefore(conversation, input, request.kind as ContentKind)
+            : undefined;
+      if (!named && request?.findItem) {
+        const held = await intakeBeforeLookup(
+          input,
+          requested,
+          request,
+          sources,
+          runContext,
+        );
+        if (held) return held;
+        named = await namedInContent(
+          input,
+          sources,
+          runContext,
+          request.kind as ContentKind | undefined,
+        );
+        if (named) rememberNamed(conversation, input, named);
+        else if (!request.kind) {
+          found =
+            routeSymptom(input) ?? routeSymptoms(input)[0]?.route ?? found;
+        }
+      }
+    } else if (
+      !daptyRoute &&
+      wantsItem(found) &&
+      reportsProblem(input) &&
+      namesAptySubject(input)
+    ) {
+      const held =
+        sources.intakeOf && (await askFirstOn(sources))
+          ? await askFirstIntake(input, found, wordKind, sources, runContext)
+          : undefined;
+      if (held) return held;
+      named = await namedInContent(input, sources, runContext, wordKind);
+      if (named) rememberNamed(conversation, input, named);
+    }
+    // A name the content does not publish is checked as typed, so the
+    // answer says it is not published rather than listing every item.
+    const typed =
+      !named && found && "kind" in found && !found.query
+        ? bareItemName(input)
+        : undefined;
+    if (typed && found && "kind" in found) found = { ...found, query: typed };
+    let grounded: ContentKind | undefined;
+    if (named) {
+      const [first] = named;
+      const namedKinds = kindsOf(named);
+      if (namedKinds.length > 1 && !request?.kind) {
+        return kindQuestionAnswer(
+          input,
+          namedKinds,
+          routeForNamed(input, namedKinds[0] as ContentKind, first?.name ?? ""),
+          sources,
+          runContext,
+        );
+      }
+      if (first) {
+        grounded = first.kind;
+        found = routeForNamed(
+          input,
+          first.kind,
+          typedForSeveral(named) ?? first.name,
+        );
+      }
+    }
+    if (!found) return modelRoute(input, sources, runContext);
+    const kinds = grounded && !request?.kind ? [] : kindChoicesIn(input);
+    if (kinds.length > 0 && !request?.kind && "kind" in found) {
+      return kindQuestionAnswer(input, kinds, found, sources, runContext);
+    }
+    // A kind the request carries is chosen as the words offer it, so a
+    // feature a version names differently ("onboarding" on 5.x) still gets
+    // its version note; the content's kind decides only a first question.
+    const chosen =
+      kinds.find((kind) => kind === request?.kind) ??
+      (request?.kind ? undefined : grounded);
+    let route: CheckRoute =
+      found.packId === "dapty-conversation"
+        ? found
+        : withRulesAsked(withWorkflowSymptom(found, input, chosen), input);
+    const symptoms = intakeSymptoms(input, route, chosen, grounded);
+    let intake: Intake | undefined;
+    let versionNotes: VersionNote[] = [];
+    const intakeOf = sources.intakeOf;
+    if (symptoms.length > 0 && intakeOf) {
+      const askIntake = async (wanted: readonly SymptomId[]) => {
+        const asked = await intakeOf(runContext, {
+          message: input,
+          symptoms: wanted,
+          ...(runCheck?.context ? { given: runCheck.context } : {}),
+          ...(runCheck?.fresh ? { recheck: true } : {}),
+        });
+        rememberCaseIds(
+          ...asked.fields.flatMap((f) =>
+            f.field === "version" ? [] : [f.value],
+          ),
+        );
+        return asked;
+      };
+      intake = await askIntake(symptoms);
+      // Owner C15 step 4: once the version is known, a feature it names
+      // differently runs that version's checks, and one it lacks runs none.
+      const named = intake.symptoms.some((s) => VERSION_NAMED.has(s))
+        ? symptomsForVersion(
+            intake.symptoms,
+            intakeVersionOf(intake) ??
+              tabVersionOf(await sources.pageUrlOf(runContext)).version,
+          )
+        : { symptoms: intake.symptoms, notes: [] };
+      if (named.notes.length > 0) {
+        if (named.symptoms.length === 0) {
+          return notInVersionAnswer(named.notes, route, sources, runContext);
+        }
+        versionNotes = named.notes;
+        route = routeForVersion(route, named.symptoms);
+        intake = await askIntake(named.symptoms);
+      }
+      if (!intake.ready) {
+        return intakeAnswer(
+          input,
+          intake,
+          route as Route,
+          sources,
+          runContext,
+          chosen,
+        );
+      }
+    }
     // The URL policy every tool result gets on its way to the model
     // (tools/index.ts): the answer is kept in the session and read next turn.
     await getRedactionMode();
     const policy = currentValuePolicy();
-    const shown = applyResultPrivacy(result, policy) as DiagnosisResult;
-    const pageUrl = await sources.pageUrlOf(runContext);
-    const siteKey = siteKeyFor(pageUrl);
+    if (chosen) {
+      const asked = applyResultPrivacy(
+        { question: input.slice(0, 300) },
+        policy,
+      ) as { question: string };
+      rememberChosenKind(conversation, asked.question, chosen);
+    }
+    const params = applyResultPrivacy(paramsOf(route), policy) as ReturnType<
+      typeof paramsOf
+    >;
+    const decisionNow = async () =>
+      ({
+        route: "check",
+        ...tabVersionOf(await sources.pageUrlOf(runContext)),
+        checkPackId: route.packId,
+      }) satisfies TurnDecision;
+    const askDaptyOf =
+      intake && asksDaptyFor(intake.symptoms) ? sources.askDaptyOf : undefined;
+    // Ask Dapty runs beside the checks and only adds to the result: its
+    // outcome never reaches the checks, their rows or the transcript.
+    const askDapty = async (
+      push: (row: ChecklistRow) => void,
+    ): Promise<AskDaptySummary | undefined> => {
+      if (!askDaptyOf || !intake) return undefined;
+      const versionField = intake.fields.find((f) => f.field === "version");
+      const tabVersion = (await decisionNow()).version;
+      const version =
+        (versionField?.value as AptyVersion | undefined) ??
+        (tabVersion === "4.x" || tabVersion === "5.x" ? tabVersion : undefined);
+      return runCaseAskDapty({
+        question: input,
+        symptoms: intake.symptoms,
+        version,
+        ask: (version, question) =>
+          askDaptyOf(version, question, caseSignal(conversationOf(runContext))),
+        push,
+      });
+    };
+    // Ask Dapty's outcome joins the case for Ask AI anyway (owner U-3: no
+    // KB card fallback; on give-up or failure, the result and Ask AI anyway).
+    const withOutcome = async (
+      dapty: AskDaptySummary | undefined,
+      checksDone: Promise<unknown>,
+    ): Promise<{ askDapty: AskDaptySummary } | undefined> => {
+      if (!dapty) return undefined;
+      // Ask Dapty can settle before the case is remembered; its outcome
+      // joins the case only once the checks have settled (WP12).
+      await checksDone.catch(() => undefined);
+      rememberCaseAskDapty(conversationOf(runContext) ?? "", {
+        kind: dapty.kind,
+      });
+      return { askDapty: dapty };
+    };
+    const checks = (push: (row: ChecklistRow) => void = () => {}) =>
+      (intake
+        ? runCaseRoute(
+            input,
+            route,
+            intake,
+            sources,
+            runContext,
+            policy,
+            push,
+            versionNotes,
+          )
+        : runRoute(route, sources, runContext, policy)
+      ).then((settled) => ({
+        ...settled,
+        result: withRuleRegistry(settled.result),
+      }));
+    if (!sources.streamRows) {
+      const running = checks();
+      const [settled, extra] = await Promise.all([
+        running,
+        askDapty(() => {}).then((d) => withOutcome(d, running)),
+      ]);
+      return {
+        toolName: RUN_DIAGNOSIS,
+        params,
+        ...(extra
+          ? { ...settled, result: { ...settled.result, ...extra } }
+          : settled),
+        decision: await decisionNow(),
+      };
+    }
+    // The decision as known now; the check may learn the tab's version, so
+    // the final result carries it again.
+    const decision = await decisionNow();
+    const channel = createRowChannel();
+    let rows: ChecklistRow[] = [];
+    const push = (row: ChecklistRow) => {
+      rows = withRow(rows, row);
+      channel.push(row);
+    };
+    const checklist = () =>
+      rows.length > 0 ? { checklist: keptChecklist(rows, policy) } : {};
+    if (intake) push(contextRow(intake));
+    const unwatch = watchCaseFetches(conversationOf(runContext), (event) =>
+      push(loadRow(event, decision.version)),
+    );
+    const running = checks(push);
+    // C7: the result shows as soon as the checks finish; Ask Dapty's
+    // guidance is added to it when it settles.
+    const final = running
+      .then(async (settled) => ({
+        ...settled,
+        result: { ...settled.result, ...checklist() },
+        decision: await decisionNow(),
+      }))
+      .finally(() => {
+        unwatch();
+        channel.close();
+      });
+    // Ask Dapty's row settles after the result: the kept checklist is sent again with it.
+    const after = askDapty(push)
+      .then((d) => withOutcome(d, running))
+      .then((extra) => ({ ...extra, ...checklist() }));
     return {
       toolName: RUN_DIAGNOSIS,
-      params: applyResultPrivacy(paramsOf(route), policy) as ReturnType<
-        typeof paramsOf
-      >,
-      result: siteKey ? { ...shown, siteKey } : shown,
-      transcript: applyResultPrivacy(transcriptOf(shown), policy) as string,
-      decision: {
-        route: "check",
-        ...tabVersionOf(pageUrl),
-        packs: (await sources.loadedPacksOf?.().catch(() => [])) ?? [],
-        checkPackId: route.packId,
-      } satisfies TurnDecision,
+      params,
+      decision,
+      progress: channel.rows,
+      final,
+      after,
     };
+  };
+}
+
+/**
+ * SE flow WP12: Ask AI anyway, from the conversation's last case. Streams
+ * "Asking <model>…", then the AI answer that passed the citation check, or
+ * "Not enough evidence".
+ */
+async function askAiAnswer(sources: ResponderSources, runContext: unknown) {
+  const pageUrl = await sources.pageUrlOf(runContext);
+  const channel = createRowChannel();
+  const last = lastCaseOf(conversationOf(runContext) ?? "");
+  const slots = (await sources.askAiSlotsOf?.().catch(() => [])) ?? [];
+  const final = askAiRun({
+    last,
+    slots,
+    push: (row) => channel.push(row),
+  })
+    .then((output) => ({
+      result: output,
+      transcript: askAiTranscript(output),
+    }))
+    .finally(() => channel.close());
+  return {
+    toolName: ASK_AI_TOOL,
+    params: { question: (last?.question ?? "").slice(0, 300) },
+    decision: {
+      route: "model",
+      ...tabVersionOf(pageUrl),
+    } satisfies TurnDecision,
+    progress: channel.rows,
+    final,
+  };
+}
+
+/**
+ * Owner A4: the SE's Retry after Ask Dapty timed out. Asks the last case's
+ * question once more, for its version and symptoms; nothing else asks again.
+ */
+async function askDaptyRetryAnswer(
+  sources: ResponderSources,
+  runContext: unknown,
+) {
+  const conversation = conversationOf(runContext) ?? "";
+  const last = lastCaseOf(conversation);
+  const version =
+    last && last.caseRun.version !== "unknown"
+      ? last.caseRun.version
+      : undefined;
+  const askDaptyOf = sources.askDaptyOf;
+  const channel = createRowChannel();
+  const final = runCaseAskDapty({
+    question: last?.question ?? "",
+    symptoms: last?.caseRun.symptoms ?? [],
+    version: askDaptyOf ? version : undefined,
+    ask: (v, question) =>
+      askDaptyOf
+        ? askDaptyOf(v, question, caseSignal(conversation), { retry: true })
+        : Promise.resolve({ kind: "not_set_up", reason: "no_policy" }),
+    push: (row) => channel.push(row),
+  })
+    .then((summary) => {
+      if (summary) {
+        rememberCaseAskDapty(conversation, { kind: summary.kind });
+      }
+      return {
+        result: { askDapty: summary },
+        // Guidance is for the SE only, never the model's transcript (WP11 item 6).
+        transcript: summary?.label ?? "",
+      };
+    })
+    .finally(() => channel.close());
+  return {
+    toolName: ASK_DAPTY_RETRY_TOOL,
+    params: { question: (last?.question ?? "").slice(0, 300) },
+    decision: {
+      route: "check",
+      ...tabVersionOf(await sources.pageUrlOf(runContext)),
+    } satisfies TurnDecision,
+    progress: channel.rows,
+    final,
+  };
+}
+
+/**
+ * SE flow WP10: an enabled symptom (CASE_SYMPTOMS) runs as a case. The route's
+ * check pack runs as today and keeps its card; the case adds its groups
+ * beside it (4.x: the WP9 groups with the page facts; 5.x: the pack's gates
+ * and the WP8 rows), reusing every file the pack read. Anything else is the
+ * route's check as before.
+ */
+async function runCaseRoute(
+  input: string,
+  route: CheckRoute,
+  intake: Intake,
+  sources: ResponderSources,
+  runContext: unknown,
+  policy: ReturnType<typeof currentValuePolicy>,
+  push: (row: ChecklistRow) => void,
+  versionNotes: readonly VersionNote[] = [],
+): Promise<{ result: DiagnosisResult; transcript: string }> {
+  const symptoms = intake.symptoms.filter((s) => CASE_SYMPTOMS.has(s));
+  const filesOf = sources.filesOf;
+  if (symptoms.length === 0 || !filesOf) {
+    return runRoute(route, sources, runContext, policy);
+  }
+  const query = "query" in route ? route.query : undefined;
+  const pageUrl = await sources.pageUrlOf(runContext);
+  const given = intake.fields.find((f) => f.field === "version")?.value;
+  const version =
+    given === "4.x" || given === "5.x" ? given : tabVersionOf(pageUrl).version;
+  const clientExtensionId = await sources.clientExtensionId();
+  const load = (names: readonly string[]) =>
+    filesOf(runContext, clientExtensionId, names);
+  const conversation = conversationOf(runContext) ?? "";
+  const key = `${symptoms.join()}|${query ?? ""}`;
+  const previous = previousCaseRows(conversation, key);
+  // The case reuses every file the check pack read and fetches only the rest (one read per file per case).
+  let read: ClientEvidence | undefined;
+  const recording: ResponderSources = {
+    ...sources,
+    filesOf: async (context, extensionId, names, options) => {
+      const got = await (options
+        ? filesOf(context, extensionId, names, options)
+        : filesOf(context, extensionId, names));
+      // A later read of tenant- or application-level files names no
+      // environment: keep the one the earlier read found (A-10).
+      const envId = got.envId ?? read?.envId;
+      read = read
+        ? {
+            ...got,
+            ...(envId ? { envId } : {}),
+            files: { ...read.files, ...got.files },
+            observedNames: [
+              ...new Set([...read.observedNames, ...got.observedNames]),
+            ],
+          }
+        : got;
+      return got;
+    },
+  };
+  const settled = await runRoute(route, recording, runContext, policy);
+  if (version !== "5.x" && version !== "4.x") return settled;
+  const loadOnce = async (
+    names: readonly string[],
+  ): Promise<ClientEvidence> => {
+    const known = read;
+    const missing = names.filter((n) => !known?.files[n]);
+    // After the check pack's read, this pass's fresh read is done: the rest,
+    // and what it read only for timestamps (content-config.json), come from
+    // the case's replay cache.
+    const fetched =
+      missing.length === 0
+        ? undefined
+        : known
+          ? await filesOf(runContext, clientExtensionId, missing, {
+              fresh: false,
+            })
+          : await load(missing);
+    const base = known ??
+      fetched ?? {
+        connection: { ok: true as const },
+        observedNames: [],
+        files: {},
+      };
+    const files = Object.fromEntries(
+      names.flatMap((n) => {
+        const file = fetched?.files[n] ?? known?.files[n];
+        return file ? [[n, file] as const] : [];
+      }),
+    );
+    return { ...base, files };
+  };
+  // The user's file, once, for a case that runs User history (both
+  // versions): the groups read it from the case's evidence.
+  const user = groupsForVersion(symptoms, version).some((g) =>
+    USER_GROUPS.has(g),
+  )
+    ? await sources.userFileOf?.(runContext).catch(() => undefined)
+    : undefined;
+  const loadCase = user
+    ? async (names: readonly string[]): Promise<ClientEvidence> => {
+        const got = await loadOnce(names);
+        return { ...got, files: { ...got.files, [user.name]: user } };
+      }
+    : loadOnce;
+  const readOtherList = sources.otherListOf
+    ? (applicationId: string, environmentId: string, file: string) =>
+        sources.otherListOf?.(runContext, applicationId, environmentId, file) ??
+        Promise.resolve(undefined)
+    : undefined;
+  // A 5.x tooltip, launcher or validation case asks the element check for
+  // the item's own element (the 4.x case reads it with the page facts),
+  // serving its files from what the case already read.
+  const toolKind = symptoms
+    .map((s) => TOOL_KIND[s])
+    .find((k) => k !== undefined);
+  const elementChecked =
+    version === "5.x" && toolKind && query
+      ? route.packId === "element-not-found" && route.kind === toolKind
+        ? settled.result
+        : (
+            await runRoute(
+              { packId: "element-not-found", kind: toolKind, query },
+              { ...sources, filesOf: (_c, _e, names) => loadOnce(names) },
+              runContext,
+              policy,
+            )
+          ).result
+      : undefined;
+  const toolElement = elementChecked
+    ? toolElementOf(elementChecked)
+    : undefined;
+  const language = "language" in route ? route.language : undefined;
+  // The check's own card stays as it was; the case adds the groups' rows beside it.
+  const caseRun =
+    version === "4.x"
+      ? await runCase4x(symptoms, query, {
+          load: loadCase,
+          ...(readOtherList ? { readOtherList } : {}),
+          readPage: async (request) =>
+            (await sources.page4xOf?.(runContext, request)) ?? undefined,
+          ...(pageUrl ? { pageUrl } : {}),
+          ...(language ? { language } : {}),
+          onRow: push,
+          ...(previous ? { previous } : {}),
+          online:
+            typeof navigator === "undefined" || navigator.onLine !== false,
+        })
+      : await runCase5x(symptoms, query, settled.result, {
+          load: loadCase,
+          ...(readOtherList ? { readOtherList } : {}),
+          ...((await sources.page5xOf?.(runContext).catch(() => undefined)) ??
+            {}),
+          ...(sources.scriptLookupsOf
+            ? {
+                readLookups: (refs: SelectorRef[]) =>
+                  sources.scriptLookupsOf?.(runContext, refs) ??
+                  Promise.resolve(undefined),
+              }
+            : {}),
+          ...(sources.worldReadsOf
+            ? {
+                readWorld: (request: WorldReadRequest) =>
+                  sources.worldReadsOf?.(runContext, request) ??
+                  Promise.resolve(undefined),
+              }
+            : {}),
+          ...(sources.salesforceFrameOf
+            ? {
+                readSalesforceFrame: () =>
+                  sources.salesforceFrameOf?.(runContext) ??
+                  Promise.resolve(undefined),
+              }
+            : {}),
+          ...(sources.ruleResultsOf
+            ? {
+                prepare: async (evidence: ClientEvidence) =>
+                  (await sources.ruleResultsOf?.(
+                    runContext,
+                    evidence,
+                    pageUrl,
+                  )) ?? evidence,
+              }
+            : {}),
+          ...(toolElement ? { toolElement } : {}),
+          ...(language ? { language } : {}),
+          ...(pageUrl ? { pageUrl } : {}),
+          onRow: push,
+          ...(previous ? { previous } : {}),
+        });
+  rememberCaseRows(conversation, key, caseRun.rows);
+  const shownCase = applyResultPrivacy(
+    {
+      ...caseRun,
+      question: input.slice(0, 300),
+      ...(versionNotes.length > 0 ? { versionNotes: [...versionNotes] } : {}),
+    },
+    policy,
+  ) as CaseRunResult;
+  rememberCase(conversation, {
+    question: shownCase.question ?? "",
+    caseRun: shownCase,
+  });
+  const added = shownCase.issues.filter(
+    (c) => !settled.result.verdict.causes.some((k) => k.ruleId === c.ruleId),
+  );
+  const notes = versionNotes.map(versionNoteText);
+  return {
+    result: { ...settled.result, caseRun: shownCase },
+    transcript: [
+      ...notes,
+      added.length > 0
+        ? `${settled.transcript}\nAlso found: ${added.map((c) => `[${c.ruleId}] ${c.summary}`).join(" ")}`
+        : settled.transcript,
+    ].join("\n"),
+  };
+}
+
+const TOOL_KIND: Partial<
+  Record<SymptomId, "tooltip" | "launcher" | "validation">
+> = {
+  "S-TOOLTIP": "tooltip",
+  "S-LAUNCHER": "launcher",
+  "S-VALIDATION": "validation",
+};
+
+/** Runs the route's check pack for the tab: the result as the chat shows it and the transcript the session keeps. */
+async function runRoute(
+  route: CheckRoute,
+  sources: ResponderSources,
+  runContext: unknown,
+  policy: ReturnType<typeof currentValuePolicy>,
+) {
+  const trace =
+    route.packId === "dapty-conversation" ? createDaptyTrace() : undefined;
+  const clientExtensionId = await sources.clientExtensionId();
+  const { daptyOf, daptyFilesOf, filesOf } = sources;
+  const result = await runPack(
+    route,
+    clientExtensionId,
+    {
+      pageUrl: () => sources.pageUrlOf(runContext),
+      pageConsole: () => sources.pageConsoleOf(runContext),
+      probeElement: sources.elementProbeOf(runContext),
+      domHealth: () => sources.domHealthOf(runContext),
+      ...(sources.sleep ? { sleep: sources.sleep } : {}),
+      ...(daptyOf
+        ? {
+            dapty: (t?: DaptyTrace) =>
+              daptyOf(runContext, clientExtensionId, t),
+          }
+        : {}),
+      ...(daptyFilesOf
+        ? {
+            daptyFiles: (t?: DaptyTrace) =>
+              daptyFilesOf(runContext, clientExtensionId, t),
+          }
+        : {}),
+      ...(filesOf
+        ? {
+            files: (names: readonly string[]) =>
+              filesOf(runContext, clientExtensionId, names),
+          }
+        : {}),
+      ...(sources.ruleResultsOf
+        ? {
+            ruleResults: async (evidence: ClientEvidence) =>
+              sources.ruleResultsOf?.(
+                runContext,
+                evidence,
+                await sources.pageUrlOf(runContext),
+              ) ?? evidence,
+          }
+        : {}),
+      ...(sources.userFileOf
+        ? {
+            userFile: () =>
+              sources.userFileOf?.(runContext) ?? Promise.resolve(undefined),
+          }
+        : {}),
+    },
+    trace,
+  );
+  const shown = applyResultPrivacy(result, policy) as DiagnosisResult;
+  const siteKey = siteKeyFor(await sources.pageUrlOf(runContext));
+  return {
+    result: siteKey ? { ...shown, siteKey } : shown,
+    transcript: applyResultPrivacy(transcriptOf(shown), policy) as string,
   };
 }

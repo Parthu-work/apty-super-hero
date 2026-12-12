@@ -2,7 +2,6 @@ import type { AgentInputItem } from "@openai/agents";
 import { Agent, run } from "@openai/agents";
 import type { AiSdkModel } from "@openai/agents-extensions/ai-sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { kbSourceTag, withholdKbText } from "../kb/egress.js";
 import type { OutboundFilter } from "../types.js";
 import { ConversationCompressor } from "./compressor.js";
 
@@ -343,17 +342,22 @@ describe("summaries offered as a setting", () => {
     expect(seen).toEqual([{ instructions: "summarize", tools: [] }]);
   });
 
-  it("runs a summary-source filter over the conversation before it becomes text (KB-RAG K22)", async () => {
-    const kbAnswer = JSON.stringify({
+  it("runs a summary-source filter over the conversation before it becomes text", async () => {
+    const toolAnswer = JSON.stringify({
       status: "ok",
-      ...kbSourceTag([{ pageId: "101", layer: 1 }]),
       results: [{ text: "FIXTURE Quillfeather setting" }],
     });
     const purposes: unknown[] = [];
+    const withheld = "FIXTURE text withheld by the filter.";
     const kbFilter = Object.assign(
       (input: AgentInputItem[], request: { purpose?: string }) => {
         purposes.push(request.purpose);
-        return withholdKbText(input);
+        return JSON.parse(
+          JSON.stringify(input).replaceAll(
+            "FIXTURE Quillfeather setting",
+            withheld,
+          ),
+        ) as AgentInputItem[];
       },
       { onSummarySource: true },
     );
@@ -368,25 +372,23 @@ describe("summaries offered as a setting", () => {
       {
         type: "function_call",
         callId: "local-1",
-        name: "search_kb",
+        name: "fixture_tool",
         arguments: "{}",
         status: "completed",
       },
       {
         type: "function_call_result",
         callId: "local-1",
-        name: "search_kb",
+        name: "fixture_tool",
         status: "completed",
-        output: { type: "text", text: kbAnswer },
+        output: { type: "text", text: toolAnswer },
       },
       ...chatOf(4),
     ]);
 
     const asked = vi.mocked(run).mock.calls[0]?.[1] as AgentInputItem[];
     expect(JSON.stringify(asked)).not.toContain("Quillfeather");
-    expect(JSON.stringify(asked)).toContain(
-      "KB card text withheld by organization policy. Cards shown to the user: 101.",
-    );
+    expect(JSON.stringify(asked)).toContain(withheld);
     expect(purposes).toEqual(["summary"]);
   });
 

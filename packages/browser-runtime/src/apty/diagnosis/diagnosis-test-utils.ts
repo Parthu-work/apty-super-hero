@@ -1,3 +1,5 @@
+import type { RegexOutcome } from "@apty/agent-core";
+import { answerRegexRequest } from "../regex/answer";
 import type { AptyObservedResource } from "../types.js";
 import appData4x from "./fixtures/content-4x/app-data.json";
 import appUrls4x from "./fixtures/content-4x/app-urls.json";
@@ -17,6 +19,7 @@ import segment from "./fixtures/content-5x/segment.json";
 import tooltip from "./fixtures/content-5x/tooltip.json";
 import validation from "./fixtures/content-5x/validation.json";
 import workflow from "./fixtures/content-5x/workflow.json";
+import { patternsOf } from "./regex-outcomes";
 import type { ClientEvidence, LoadedFile } from "./types.js";
 
 export const ENV_PATH =
@@ -155,3 +158,33 @@ export const harEntriesOf = (files: Capture): HarEntry[] =>
     name,
     body: JSON.stringify(json),
   }));
+
+/**
+ * The evidence with the regex worker's outcomes for the page, worked out by
+ * the worker's own answer function: the patterns in these tests are small,
+ * so they can run here (the extension runs them only in the worker).
+ */
+export function withTestRegex(
+  evidence: ClientEvidence,
+  pageUrl: string | undefined,
+): ClientEvidence {
+  if (!pageUrl) return evidence;
+  return {
+    ...evidence,
+    regex: {
+      pageUrl,
+      outcomes: Object.fromEntries(
+        patternsOf(evidence).map((pattern) => [
+          pattern,
+          testRegex(pageUrl)(pattern),
+        ]),
+      ),
+    },
+  };
+}
+
+/** The worker's answer for each pattern on `input`, for tests. */
+export const testRegex =
+  (input: string) =>
+  (pattern: string): RegexOutcome =>
+    answerRegexRequest({ id: 0, pattern, input }).outcome;

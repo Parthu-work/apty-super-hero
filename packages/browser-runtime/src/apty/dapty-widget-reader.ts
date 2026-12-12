@@ -13,7 +13,7 @@
 import { isOwnExtensionPage } from "../runtime/trusted-sender.js";
 
 /** @internal Used by the Ask Dapty check. */
-export interface RawDaptyDomTurn {
+interface RawDaptyDomTurn {
   role: "user" | "assistant" | "error";
   text: string;
   suggestionNames: string[];
@@ -36,7 +36,7 @@ const DAPTY_WIDGET_TURNS_MESSAGE = "apty-agent:dapty-widget-turns";
  * only its source).
  * @internal
  */
-export function readDaptyTurnsInPage(
+function readDaptyTurnsInPage(
   maxTurns: number,
   maxChars: number,
   maxSuggestions: number,

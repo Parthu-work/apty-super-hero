@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * A ratchet on user-visible English written straight into JSX instead of
- * en.json/zh.json (R8). Counts, per .tsx file in packages/ui/src and
+ * en.json (R8; English only, owner U-5). Counts, per .tsx file in packages/ui/src and
  * apps/browser-extension/src (tests excluded): JSX text with a letter in it,
  * string literals that are a JSX child (`{"Not run"}`), and string values of
  * user-visible attributes (aria-label, title, placeholder, alt, label). Fails
@@ -110,7 +110,7 @@ if (
     const over = compareToBaseline(counts, baseline);
     if (over.length > 0) {
       console.error(
-        "Hard-coded UI text above the baseline (move it to en.json/zh.json):",
+        "Hard-coded UI text above the baseline (move it to en.json):",
       );
       for (const { file, count, allowed } of over) {
         console.error(`  ${file}: ${count} (allowed ${allowed})`);

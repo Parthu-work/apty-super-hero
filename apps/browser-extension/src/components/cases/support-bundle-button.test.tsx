@@ -89,7 +89,7 @@ describe("an empty case (KB-RAG K27, F11)", () => {
       screen.getByRole("button", { name: "Prepare support bundle" }),
     ).toBeDisabled();
     expect(
-      screen.getByText("Nothing to bundle yet: run a check or open a KB card"),
+      screen.getByText("Nothing to bundle yet: run a check"),
     ).toBeInTheDocument();
   });
 
@@ -101,9 +101,7 @@ describe("an empty case (KB-RAG K27, F11)", () => {
       screen.getByRole("button", { name: "Prepare support bundle" }),
     );
     expect(
-      await screen.findByText(
-        "Nothing to bundle yet: run a check or open a KB card",
-      ),
+      await screen.findByText("Nothing to bundle yet: run a check"),
     ).toBeInTheDocument();
     expect(screen.queryByTestId("support-missing")).toBeNull();
   });

@@ -77,8 +77,20 @@ if (manifest.options_ui?.page) {
 }
 
 // Icons referenced relative to the extension root, not manifest-adjacent source paths
+// and each PNG must be the size it is declared at: Chrome downsamples an
+// oversized one at runtime, which blurs the 16 px toolbar icon.
 for (const [size, path] of Object.entries(manifest.icons ?? {})) {
   requireFile(`icons.${size}`, path);
+  const full = join(EXT_DIR, path);
+  if (!existsSync(full)) continue;
+  const png = readFileSync(full);
+  const width = png.readUInt32BE(16);
+  const height = png.readUInt32BE(20);
+  if (width !== Number(size) || height !== Number(size)) {
+    errors.push(
+      `icons.${size} (${path}) is ${width}×${height}, not ${size}×${size}`,
+    );
+  }
 }
 
 // externally_connectable must stay empty: omitting this field entirely, or
@@ -185,6 +197,32 @@ if (!existsSync(PERMISSIONS_DOC_PATH)) {
   const built = join(EXT_DIR, "dist", registered ?? "");
   if (existsSync(join(EXT_DIR, "dist/manifest.json")) && !existsSync(built)) {
     errors.push(`the build has no console bridge at dist/${registered}`);
+  }
+}
+
+// Tenant and page regular expressions run only in the regex worker, which
+// the build emits at the path the runner starts it from.
+{
+  const constantIn = (file, name) =>
+    readFileSync(join(ROOT, file), "utf8").match(
+      new RegExp(`const ${name} = "([^"]+)"`),
+    )?.[1];
+  const started = constantIn(
+    "packages/browser-runtime/src/apty/regex/runner.ts",
+    "REGEX_WORKER_FILE",
+  );
+  const emitted = constantIn(
+    "apps/browser-extension/vite.config.ts",
+    "REGEX_WORKER_FILE",
+  );
+  if (!started || started !== emitted) {
+    errors.push(
+      `the regex worker path differs between regex/runner.ts (${started}) and vite.config.ts (${emitted})`,
+    );
+  }
+  const built = join(EXT_DIR, "dist", started ?? "");
+  if (existsSync(join(EXT_DIR, "dist/manifest.json")) && !existsSync(built)) {
+    errors.push(`the build has no regex worker at dist/${started}`);
   }
 }
 

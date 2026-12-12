@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   connect: vi.fn(),
   refresh: vi.fn(),
   openOptions: vi.fn(),
+  aptyPolicy: vi.fn(),
 }));
 
 vi.mock("./use-readiness", () => ({ useReadiness: mocks.readiness }));
@@ -16,6 +17,9 @@ vi.mock("../../state/readiness-store", () => ({
   peerStore: { connect: mocks.connect, refresh: mocks.refresh },
 }));
 vi.mock("../../lib/open-options", () => ({ openOptions: mocks.openOptions }));
+vi.mock("../../hooks/use-apty-policy", () => ({
+  useAptyPolicy: mocks.aptyPolicy,
+}));
 vi.mock("../shell/tool-page-shell", () => ({
   ToolPageShell: ({
     title,
@@ -66,6 +70,10 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.readiness.mockReturnValue(readiness());
   mocks.refresh.mockResolvedValue(undefined);
+  mocks.aptyPolicy.mockReturnValue({
+    clientRecord: "optional",
+    contentOrigins: [],
+  });
   vi.stubGlobal("chrome", { runtime: { id: OWN_ID } });
   act(() => navigationStore.back());
 });
@@ -189,5 +197,30 @@ describe("ConnectionsPage", () => {
     expect(mocks.refresh).not.toHaveBeenCalled();
     act(() => navigationStore.openPage("connections"));
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["off", { clientRecord: "off", contentOrigins: [] }],
+    ["not read yet", undefined],
+  ])("hides the Client card while the Client record is %s, and Open all goes to Studio (owner F1)", (_, policy) => {
+    mocks.aptyPolicy.mockReturnValue(policy);
+    render(<ConnectionsPage />);
+    expect(
+      screen.queryByRole("region", { name: "Apty Client" }),
+    ).not.toBeInTheDocument();
+    expect(card("Apty Studio")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open all connection settings" }),
+    );
+    expect(mocks.openOptions).toHaveBeenCalledWith({ section: "apty-studio" });
+  });
+
+  it("shows the Client card and opens its section when the Client record is optional", () => {
+    render(<ConnectionsPage />);
+    expect(card("Apty Client")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open all connection settings" }),
+    );
+    expect(mocks.openOptions).toHaveBeenCalledWith({ section: "apty-client" });
   });
 });

@@ -146,6 +146,7 @@ describe("the page's signs, read in the tab (KB-RAG K27, E8)", () => {
     delete (window as { __APTY_PLAYER_CONFIG__?: unknown })
       .__APTY_PLAYER_CONFIG__;
     document.head.innerHTML = "";
+    document.body.innerHTML = "";
     vi.restoreAllMocks();
   });
 
@@ -167,6 +168,34 @@ describe("the page's signs, read in the tab (KB-RAG K27, E8)", () => {
       injectedConfig: true,
       clientScript: true,
       pageContentCalls: 2,
+    });
+  });
+
+  it("A-15: reads the 4.x signs, the isolation frame's content calls included", () => {
+    const script = document.createElement("script");
+    script.src = `chrome-extension://${"b".repeat(32)}/window.var.js`;
+    document.head.appendChild(script);
+    vi.spyOn(performance, "getEntriesByType").mockReturnValue([]);
+    expect(clientModeInPage()).toMatchObject({
+      injectedConfig: false,
+      clientScript: true,
+    });
+
+    document.head.innerHTML = "";
+    const frame = document.createElement("iframe");
+    frame.id = "letznav-frame-script";
+    document.body.appendChild(frame);
+    Object.defineProperty(frame.contentWindow, "performance", {
+      value: {
+        getEntriesByType: () => [
+          { name: "https://client.app.apty.io/tenant-k/app-1/env-2/flow.json" },
+        ],
+      },
+    });
+    expect(clientModeInPage()).toEqual({
+      injectedConfig: true,
+      clientScript: false,
+      pageContentCalls: 1,
     });
   });
 

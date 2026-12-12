@@ -3,7 +3,6 @@
  * settings with the organization policy applied over them. Pure; the
  * browser helper `loadEffectiveSettings()` feeds it what is stored.
  */
-import { isInvalidSite, type KbTrustResult } from "../kb/pack-signature.js";
 import {
   customModelsAllowed,
   type OrgPolicyPreset,
@@ -13,7 +12,7 @@ import {
 import type { AppSettings, RedactionModeSetting } from "./settings.js";
 
 /** Why the SE cannot choose a weaker redaction mode. */
-export type RedactionFloorReason = "policy" | "kb-pack";
+export type RedactionFloorReason = "policy";
 
 export interface RedactionFloor {
   mode: Exclude<RedactionModeSetting, "off">;
@@ -29,11 +28,6 @@ export interface EffectiveSettings {
   /** Whether the SE may add BYOK custom models. */
   customModelsAllowed: boolean;
   policy: OrgPolicyState;
-}
-
-export interface EffectiveSettingsInputs {
-  /** A KB pack whose `source.site` does not end in `.invalid` is loaded (D-SEC3). */
-  nonDemoPackLoaded?: boolean;
 }
 
 const STRENGTH: Record<RedactionModeSetting, number> = {
@@ -55,46 +49,27 @@ export function strongerRedaction(
   return STRENGTH[a] >= STRENGTH[b] ? a : b;
 }
 
-/**
- * Whether a pack is a demo pack (D-SEC10, replacing D-SEC1's site test): it
- * is signed with the demo key, verified, and its site ends in `.invalid`. A
- * pack that only names a `.invalid` site is not a demo pack.
- */
-export function isDemoKbPack(pack: {
-  site: string;
-  usability?: { trust: KbTrustResult };
-}): boolean {
-  const trust = pack.usability?.trust;
-  return trust?.status === "trusted" && trust.demo && isInvalidSite(pack.site);
-}
-
 /** Whether a model config is one the SE added, not a built-in provider entry. */
 export function isUserCustomModel(model: { id: string }): boolean {
   return !model.id.startsWith("builtin-");
 }
 
-function floorOf(
-  state: OrgPolicyState,
-  nonDemoPackLoaded: boolean,
-): RedactionFloor | undefined {
+function floorOf(state: OrgPolicyState): RedactionFloor | undefined {
   const policyFloor = policyOf(state)?.redactionFloor;
   if (policyFloor === "strict") return { mode: "strict", reason: "policy" };
   if (policyFloor === "standard") return { mode: "standard", reason: "policy" };
-  return nonDemoPackLoaded
-    ? { mode: "standard", reason: "kb-pack" }
-    : undefined;
+  return undefined;
 }
 
 /**
  * `local` with the policy applied: the preset written in and locked, the
  * redaction mode raised to the floor (locked when the floor is strict, the
  * only mode left), and the SE's own custom models dropped when the policy
- * does not allow them. With no policy and no non-demo pack, `local` as it is.
+ * does not allow them. With no policy, `local` as it is.
  */
 export function effectiveSettings(
   local: AppSettings,
   state: OrgPolicyState,
-  { nonDemoPackLoaded = false }: EffectiveSettingsInputs = {},
 ): EffectiveSettings {
   const settings: AppSettings = { ...local };
   const locked = new Set<keyof AppSettings>();
@@ -106,8 +81,13 @@ export function effectiveSettings(
     (settings as Record<string, unknown>)[key] = value;
     locked.add(key);
   }
+  const askFirst = policyOf(state)?.aptyAskFirst;
+  if (askFirst !== undefined) {
+    settings.askFirst = askFirst;
+    locked.add("askFirst");
+  }
 
-  const redactionFloor = floorOf(state, nonDemoPackLoaded);
+  const redactionFloor = floorOf(state);
   if (redactionFloor) {
     settings.redactionMode = strongerRedaction(
       storedRedaction(local.redactionMode),

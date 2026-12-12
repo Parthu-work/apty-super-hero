@@ -15,7 +15,6 @@ import {
   AGENT_EXTENSION_ID,
   describeViolations,
   extensionPage,
-  launchBrowser,
   openSidePanel,
   openVerdictDetails,
   ROOT,
@@ -28,7 +27,7 @@ import {
   unpackedExtensionId,
   writeContentClient,
 } from "./harness.mjs";
-import { fixturePage, importPack, writeFixturePack } from "./kb-fixture.mjs";
+import { launchWithClientRecord } from "./policy-build.mjs";
 
 const FIXTURES = join(
   ROOT,
@@ -94,7 +93,7 @@ before(async () => {
       ],
     },
   );
-  browser = await launchBrowser({ extraExtensions: [clientDir] });
+  browser = await launchWithClientRecord({ extraExtensions: [clientDir] });
 });
 
 after(async () => {
@@ -219,8 +218,11 @@ describe("visibility check, end to end", () => {
     });
     await card.waitFor({ timeout: 30_000 });
     await openVerdictDetails(card);
-    await card.getByText("2 of 9 have a blocker in the files").waitFor();
+    // D-TESTS migration (WP4): the player also drops "Update an account"
+    // (an empty feedback message), so 3 of 9, not 2 (PHASE-1-REVIEW §6).
+    await card.getByText("3 of 9 have a blocker in the files").waitFor();
     await card.getByText("Only in turned-off segments").waitFor();
+    await card.getByText("Dropped by the player").waitFor();
     assert.equal(model.requests.length, before);
     await panel.close();
     await app.close();
@@ -294,7 +296,7 @@ describe("visibility check, end to end", () => {
     await app.close();
   });
 
-  it("names the environment a covered page belongs to and leaves the segments to the browser", async () => {
+  it("names the environment a covered page belongs to and decides the widget's segments on the page", async () => {
     await connectClient();
     const { app, panel } = await panelOnApp("/app.html");
 
@@ -305,14 +307,18 @@ describe("visibility check, end to end", () => {
     });
     await card.waitFor({ timeout: 30_000 });
     await openVerdictDetails(card);
-    await card.getByText("Needs a check in the browser").waitFor();
     await card
       .getByText("This page belongs to UAT (order 2)", { exact: false })
       .waitFor();
+    // SE flow WP5: the segments' rules are decided on the page, which sets
+    // neither localStorage.role nor .tenure, so the widget's two segments do
+    // not match (was "Needs a check in the browser"; PHASE-1-REVIEW §6).
+    await card.getByText("Cause found").waitFor();
     await card
-      .getByText("The widget is shown only to: Sales team, New hires", {
-        exact: false,
-      })
+      .getByText(
+        /✗ Segment "Sales team" does not match: localStorage\.role \(null\) is not "sales"/,
+      )
+      .first()
       .waitFor();
     assert.deepEqual(panel.consoleErrors, []);
     await panel.close();
@@ -446,7 +452,7 @@ describe("selector and page checks, end to end", () => {
     );
 
     const card = panel.getByRole("region", {
-      name: "Why Apty may not find the element of “Take a tour”",
+      name: "Why “Take a tour” may be stuck or end early",
     });
     await card.waitFor({ timeout: 30_000 });
     await openVerdictDetails(card);
@@ -494,25 +500,9 @@ describe("selector and page checks, end to end", () => {
   });
 });
 
-describe("with a KB pack loaded (KB-RAG K5)", () => {
-  const LAYER_1 = "FIXTURE: clear the Hide From Widget switch, then publish.";
-
-  before(async () => {
-    const { file } = writeFixturePack(tempDir("apty-kb-visibility-"), {
-      pages: [
-        fixturePage("1496842241", "FIXTURE workflow not in the widget", [
-          LAYER_1,
-          "FIXTURE page checks.",
-          "FIXTURE data to read.",
-          "Send support: the FIXTURE version.",
-        ]),
-      ],
-    });
-    await importPack(browser, file);
-  });
-
+describe("the cause's KB card link, with no pack text (KB-RAG K5; owner U-3)", () => {
   for (const theme of ["light", "dark"]) {
-    it(`shows the cause's settings layer under it, by keyboard and axe clean, in the ${theme} theme, with no model request`, async () => {
+    it(`links the cause's KB card with no pack text, axe clean in the ${theme} theme, with no model request`, async () => {
       await connectClient();
       const settings = await extensionPage(browser);
       await settings.evaluate(
@@ -536,15 +526,15 @@ describe("with a KB pack loaded (KB-RAG K5)", () => {
       });
       await card.waitFor({ timeout: 30_000 });
       await openVerdictDetails(card);
-      const expander = card.getByRole("button", { name: "From the KB card" });
-      await expander.waitFor();
-      await expander.focus();
-      await panel.keyboard.press("Enter");
-      await card.getByText(LAYER_1).waitFor();
       await card
-        .getByText("Layer 1 of “FIXTURE workflow not in the widget”")
+        .getByRole("link", { name: /KB card 1496842241/ })
+        .first()
         .waitFor();
-      await card.getByText("Verified on: FIXTURE code, 2026-01-01.").waitFor();
+      assert.equal(
+        await card.getByRole("button", { name: "From the KB card" }).count(),
+        0,
+      );
+      assert.equal(await card.getByText(/^FIXTURE: clear/).count(), 0);
       assert.ok(
         (await card.getByRole("link", { name: /KB card 1496842241/ }).count()) >
           0,
@@ -560,7 +550,6 @@ describe("with a KB pack loaded (KB-RAG K5)", () => {
 });
 
 describe("a 4.x tenant (KB-RAG K14)", () => {
-  const HIDDEN_4X_LAYER_1 = "FIXTURE: clear the 4.x hide-in-widget option.";
   const FOUR_X = join(
     ROOT,
     "packages/browser-runtime/src/apty/diagnosis/fixtures/content-4x",
@@ -581,10 +570,14 @@ describe("a 4.x tenant (KB-RAG K14)", () => {
     const appData = JSON.parse(files4x["app-data.json"]);
     appData.environments["2"].url = `${site.origin}/app`;
     files4x["app-data.json"] = JSON.stringify(appData);
+    // A-6: no segment and a steps file for "Log a call" leave its rule the
+    // only row the browser decides.
+    files4x["segments.json"] = "[]";
+    files4x["flow-18517.json"] = JSON.stringify([{ id: 1 }]);
     const dir = join(tempDir("apty-e2e-content-4x-"), "client");
     client4xId = unpackedExtensionId(dir);
     writeContentClient(dir, AGENT_EXTENSION_ID, files4x);
-    browser4x = await launchBrowser({ extraExtensions: [dir] });
+    browser4x = await launchWithClientRecord({ extraExtensions: [dir] });
     const options = await extensionPage(browser4x);
     await options.getByRole("tab", { name: "Connection" }).click();
     await options.getByLabel("Extension ID").fill(client4xId);
@@ -595,19 +588,6 @@ describe("a 4.x tenant (KB-RAG K14)", () => {
       .click();
     await options.getByText("Answering").waitFor({ timeout: 30_000 });
     await options.close();
-    const { file } = writeFixturePack(tempDir("apty-kb-visibility-4x-"), {
-      aptyVersion: "4.x",
-      space: "A4PKH",
-      pages: [
-        fixturePage("1509720308", "FIXTURE 4.x flow not in the widget", [
-          HIDDEN_4X_LAYER_1,
-          "FIXTURE 4.x page checks.",
-          "FIXTURE 4.x data to read.",
-          "Send support: the FIXTURE 4.x version.",
-        ]),
-      ],
-    });
-    await importPack(browser4x, file);
   });
 
   after(async () => {
@@ -655,6 +635,31 @@ describe("a 4.x tenant (KB-RAG K14)", () => {
     await app.close();
   });
 
+  it("A-6: the 4.x next check names the row left open, not a segment test", async () => {
+    const before = model.requests.length;
+    const { app, panel } = await panel4x("/app.html");
+    await sendChat(
+      panel,
+      "My workflow 'Log a call' is not visible in the widget",
+    );
+    const card = panel
+      .getByRole("region")
+      .filter({ hasText: "Log a call" })
+      .first();
+    await card
+      .getByText(
+        "Open the page where the visibility rule should pass and ask again; the open row names the condition that was not decided.",
+      )
+      .waitFor({ timeout: 30_000 });
+    assert.equal(
+      await card.getByText(/Test as a user known to match the segment/).count(),
+      0,
+    );
+    assert.equal(model.requests.length, before, "the model was not asked");
+    await panel.close();
+    await app.close();
+  });
+
   it("runs the 4.x flow check: a flow hidden from the widget", async () => {
     const before = model.requests.length;
     const { app, panel } = await panel4x("/app.html");
@@ -670,10 +675,12 @@ describe("a 4.x tenant (KB-RAG K14)", () => {
       .getByText("“Close a deal” is hidden from the widget.")
       .first()
       .waitFor({ timeout: 30_000 });
-    // F3: the cause cites its own 4.x card, so the loaded pack's text shows.
+    // F3: the cause cites its own 4.x card; no pack text (owner U-3).
     await openVerdictDetails(card);
-    await card.getByRole("button", { name: "From the KB card" }).click();
-    await card.getByText(HIDDEN_4X_LAYER_1).waitFor();
+    assert.equal(
+      await card.getByRole("button", { name: "From the KB card" }).count(),
+      0,
+    );
     assert.ok(
       (await card.getByRole("link", { name: /KB card 1509720308/ }).count()) >
         0,

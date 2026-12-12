@@ -1,4 +1,4 @@
-import { memoryRecords } from "@apty/browser-runtime/kb/kb-test-utils";
+import { memoryRecords } from "@apty/browser-runtime/storage/memory-records-test-utils";
 import { describe, expect, it } from "vitest";
 import { createCaptureKeeper } from "./capture-keeper";
 

@@ -1,45 +1,86 @@
 {
   "type": "object",
   "properties": {
-    "kbToModel": {
-      "title": "KB text to the AI model",
-      "description": "\"approved\": Apty KB card text may go to an AI destination the allow-lists permit. \"off\" (the default): card text is shown in the panel only.",
-      "type": "string",
-      "enum": ["off", "approved"]
-    },
-    "kbToMcp": {
-      "title": "KB text to the MCP bridge",
-      "description": "Whether search_kb results reach a local MCP client with their card text. Default false.",
-      "type": "boolean"
-    },
     "allowedProviders": {
       "title": "Allowed AI providers",
       "description": "Provider keys the user may choose, for example \"azure\". Absent: any provider.",
       "type": "array",
-      "items": { "type": "string" }
+      "items": {
+        "type": "string"
+      }
     },
     "allowedOrigins": {
       "title": "Allowed AI origins",
       "description": "Base URL origins, https only (http only for a loopback host), no path. Absent: any origin.",
       "type": "array",
-      "items": { "type": "string" }
+      "items": {
+        "type": "string"
+      }
+    },
+    "aptyContentOrigins": {
+      "title": "Apty content hosts",
+      "description": "Origins of Apty content hosts the Agent may read published content files from, besides Apty's own content domains (https://*.apty.ai for 5.x, https://*.apty.io for 4.x). Any other host the page names, a self-hosted or on-premises one included, is read only when listed here. https only (http only for a loopback host), no path.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "aptyClientRecord": {
+      "title": "Apty Client record",
+      "description": "Whether the Agent may read the Apty Client extension's record of content files and logs. \"off\" (the default): the Client is never contacted and its ID settings are hidden; the Agent reads Apty's published files itself. \"optional\": the Client's record is read first, as in earlier versions.",
+      "type": "string",
+      "enum": ["off", "optional"]
+    },
+    "aptyAskFirst": {
+      "title": "Ask before reading Apty's files",
+      "description": "When true, the intake card always shows the tenant, application and environment a check will use, those read from the page included, and no Apty content file is requested until the SE presses Run checks. Sets the SE's own setting and locks it, either way. Absent: the SE chooses; off by default.",
+      "type": "boolean"
+    },
+    "modelA": {
+      "title": "Ask AI anyway: first model",
+      "description": "SE flow WP12. An OpenAI or Azure OpenAI model asked first when the SE asks the AI after a case found nothing; the Agent's own configured model is asked next. Absent: only the Agent's own model is asked. Its destination must also pass allowedProviders, allowedOrigins and allowedModels.",
+      "type": "object",
+      "properties": {
+        "provider": { "type": "string", "enum": ["openai", "azure"] },
+        "host": {
+          "type": "string",
+          "description": "The origin (https); required for Azure, which uses its OpenAI-compatible v1 endpoint."
+        },
+        "model": {
+          "type": "string",
+          "description": "The model name; default gpt-6-luna."
+        },
+        "token": { "type": "string", "description": "The API key." }
+      }
     },
     "allowedModels": {
       "title": "Allowed model ids",
       "description": "Model ids the user may use. Absent: any model at an allowed origin.",
       "type": "array",
-      "items": { "type": "string" }
+      "items": {
+        "type": "string"
+      }
     },
     "preset": {
       "title": "Preset AI settings",
       "description": "Values written into the user's settings and locked. A token set here is visible to the user in chrome://policy.",
       "type": "object",
       "properties": {
-        "aiProvider": { "type": "string" },
-        "aiHost": { "type": "string" },
-        "aiModel": { "type": "string" },
-        "aiToken": { "type": "string" },
-        "aiWorkspaceId": { "type": "string" }
+        "aiProvider": {
+          "type": "string"
+        },
+        "aiHost": {
+          "type": "string"
+        },
+        "aiModel": {
+          "type": "string"
+        },
+        "aiToken": {
+          "type": "string"
+        },
+        "aiWorkspaceId": {
+          "type": "string"
+        }
       }
     },
     "redactionFloor": {
@@ -58,37 +99,6 @@
       "description": "Whether the MCP bridge may connect at all. Default true.",
       "type": "boolean"
     },
-    "auditRetentionDays": {
-      "title": "Days to keep the KB send record",
-      "description": "1 to 365. Default 30.",
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 365
-    },
-    "trustedPackKeys": {
-      "title": "Keys trusted for KB packs",
-      "description": "Public keys whose signed KB packs are used, besides the built-in ones (KB-RAG K23, D-SEC9). keyId is the first 16 hex characters of the SHA-256 of the SPKI DER; spki is that DER in base64.",
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "keyId": { "type": "string" },
-          "spki": { "type": "string" },
-          "name": { "type": "string" }
-        }
-      }
-    },
-    "revokedPackKeyIds": {
-      "title": "Revoked KB pack key ids",
-      "description": "Key ids never trusted, built-in ones included.",
-      "type": "array",
-      "items": { "type": "string" }
-    },
-    "allowUnsignedPacks": {
-      "title": "Use unsigned KB packs",
-      "description": "For a transition only. Default false.",
-      "type": "boolean"
-    },
     "caseRetentionDays": {
       "title": "Days to keep a case on the device",
       "description": "Case records (KB-RAG K25, D-CASE1) older than this are deleted. 1 to 365. Default 90.",
@@ -96,38 +106,9 @@
       "minimum": 1,
       "maximum": 365
     },
-    "kbPackSources": {
-      "title": "Where each version's KB pack is fetched from",
-      "description": "KB-RAG K26 (D-DEL1). An object of \"4.x\", \"5.x\" or \"common\" to an https URL (no user info, no fragment, at most 2,048 characters). The extension fetches each with the user's own session and keeps it current. Absent: manual import only.",
-      "type": "object",
-      "properties": {
-        "4.x": { "type": "string" },
-        "5.x": { "type": "string" },
-        "common": { "type": "string" }
-      }
-    },
-    "kbPackCheckHours": {
-      "title": "Hours between KB pack checks",
-      "description": "How often the extension checks each pack source. 1 to 168. Default 6.",
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 168
-    },
-    "allowManualPackImport": {
-      "title": "Allow manual import of a policy-sourced pack",
-      "description": "Whether the user may import a pack by hand for a version kbPackSources names. Versions with no source are always importable. Default false.",
-      "type": "boolean"
-    },
     "domConfigRetentionDays": {
       "title": "Days to keep a DOM Config capture on the device",
       "description": "KB-RAG K26 (D-DOM1). A held DOM Config capture older than this is deleted. 1 to 365. Default 30.",
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 365
-    },
-    "maxPackAgeDays": {
-      "title": "Longest life of a KB pack, in days",
-      "description": "No pack is used more than this many days after it was built. 1 to 365.",
       "type": "integer",
       "minimum": 1,
       "maximum": 365

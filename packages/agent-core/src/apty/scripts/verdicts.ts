@@ -1,0 +1,311 @@
+/**
+ * The static checks on one customer script (SE flow WP16, item 2): SCR-01
+ * empty or an error page, SCR-02 does not parse with the player's wrapper,
+ * SCR-03 async where the player reads the result at once, SCR-04 returns
+ * nothing where a result is needed, SCR-05 uses `apty` where there is none,
+ * SCR-06 reads page globals from the isolated world, SCR-07 sets a page
+ * global from it, SCR-14 returns what cannot be sent to the player (4.x
+ * segment-js) or merged (5.x DOM_CHANGE), SCR-15 a 5.x `domConfig` function
+ * that does not parse, SCR-20 a 4.x `letzNavApi` call that throws or goes
+ * nowhere. No row prints the script.
+ */
+import { LOCAL_ONLY_KEYS } from "../local-only.js";
+import { hasRedactionPlaceholder } from "../redaction-placeholder.js";
+import type { ScriptEntry } from "./inventory.js";
+import { parseScript, WRAPPERS } from "./parse.js";
+import { type ApiCall, staticFacts } from "./static-refs.js";
+
+export type ScriptRuleId =
+  | "SCR-01"
+  | "SCR-02"
+  | "SCR-03"
+  | "SCR-04"
+  | "SCR-05"
+  | "SCR-06"
+  | "SCR-07"
+  | "SCR-14"
+  | "SCR-15"
+  | "SCR-20";
+
+export interface ScriptVerdict {
+  ruleId: ScriptRuleId | "SCR-OK";
+  /** `unknown`: the text was not the customer's whole script, so it was not judged. */
+  status: "pass" | "fail" | "unknown";
+  /** "Rule "Is manager" → custom script". */
+  subject: string;
+  summary: string;
+  fix?: string;
+  evidence: string[];
+  /** The ✗ rests on an inference (SCR-03/5x, SCR-14/4x): a candidate, never an issue. */
+  inferred?: true;
+}
+
+const ERROR_PAGE =
+  /^\s*(?:\{\s*"(?:message|status)"\s*:|<\?xml|<Error>|<!doctype html|<html)/i;
+
+const RESULT_MISSING: Record<NonNullable<ScriptEntry["result"]>, string> = {
+  boolean: "the rule is false",
+  element: "no element is found",
+  object: "there is no segment data",
+};
+
+/** 4.x `letzNavApi` calls whose literal argument throws or goes nowhere (letznav-api.helpers.ts:6-27, 45-50; play-flow.effects.ts:605-613@bbb4cbc). */
+function apiCallProblems(
+  calls: readonly ApiCall[],
+  entry: ScriptEntry,
+): { summary: string; fix: string }[] {
+  if (entry.version !== "4.x") return [];
+  const out: { summary: string; fix: string }[] = [];
+  for (const call of calls) {
+    if (call.name === "pauseFlow" || call.name === "fail") continue;
+    if (call.arg.kind === "computed") continue;
+    const value = call.arg.kind === "literal" ? call.arg.value : undefined;
+    if (call.name === "sendUserAction") {
+      if (typeof value === "string" && /[a-zA-Z0-9]{6}/.test(value)) continue;
+      out.push({
+        summary:
+          "letzNavApi.sendUserAction throws: its code must be a string with 6 letters or digits in a row, so the script stops there.",
+        fix: "Pass the action's code as a string of at least 6 letters or digits.",
+      });
+      continue;
+    }
+    if (typeof value !== "number" || !Number.isInteger(value)) {
+      out.push({
+        summary:
+          "letzNavApi.flow.goto throws: its step number must be an integer, so the script stops there.",
+        fix: "Pass the step's number, counted from 1.",
+      });
+      continue;
+    }
+    const steps = entry.flowSteps;
+    if (value < 1 || (steps !== undefined && value > steps)) {
+      out.push({
+        summary: `letzNavApi.flow.goto goes nowhere: it counts the flow's steps from 1, skipping decision points${steps !== undefined ? `, and this flow has ${steps} ${steps === 1 ? "such step" : "such steps"}` : ""}, so the step number is out of range.`,
+        fix: "Count the steps from 1, leaving out decision points.",
+      });
+    }
+  }
+  return out;
+}
+
+const SEGMENT_KEYS_EMPTY =
+  "the segments' keys and Custom user IDs read nothing";
+
+/**
+ * 4.x Extension mode: a segment script that throws or whose result
+ * `postMessage` refuses runs again as the inline copy, and where that is
+ * missing the reply is `{}` (apty-assist `player3.0/window.var.js:33-53@bbb4cbc`).
+ */
+const SEGMENT_FALLBACK = (what: string): string =>
+  `${what}, so the player runs the inline copy of it instead; where the page blocks inline scripts, the segments see an empty object and ${SEGMENT_KEYS_EMPTY}.`;
+
+/** The checks for one script, worst first; one ✓ row when nothing is wrong. */
+export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
+  const subject = `${entry.owner} → ${entry.field}`;
+  const fail = (
+    ruleId: ScriptRuleId,
+    summary: string,
+    fix: string,
+    evidence: string[] = [],
+  ): ScriptVerdict => ({
+    ruleId,
+    status: "fail",
+    subject,
+    summary: `${subject}: ${summary}`,
+    fix,
+    evidence: [`${entry.file}: ${entry.field}`, ...evidence],
+  });
+
+  if (entry.source.trim() === "" || ERROR_PAGE.test(entry.source)) {
+    return [
+      fail(
+        "SCR-01",
+        entry.source.trim() === ""
+          ? "the script is empty."
+          : "the file holds the content host's error page; the player runs that text as code.",
+        "Enter the script in Studio, or republish the file, and publish again.",
+      ),
+    ];
+  }
+
+  const wrapper = WRAPPERS[entry.wrapper];
+  const parsed = parseScript(entry.source, wrapper);
+  if (!parsed.ok) {
+    if (hasRedactionPlaceholder(entry.source)) {
+      return [
+        {
+          ruleId: entry.kind === "domConfig" ? "SCR-15" : "SCR-02",
+          status: "unknown",
+          subject,
+          summary: `${subject}: redaction replaced part of it before it was read, so whether it parses as the player runs it is not known.`,
+          // The secret pass blanks a token field in every mode, Off included.
+          fix: LOCAL_ONLY_KEYS.has(entry.field)
+            ? "Read the function in Studio: the extension blanks this field in every redaction mode."
+            : "Check again with redaction set to Off in Settings, or read the script in Studio.",
+          evidence: [`${entry.file}: ${entry.field} (redacted)`],
+        },
+      ];
+    }
+    // A top-level `await` in a script the player runs as a sync function.
+    if (!wrapper.async && /\bawait\b/.test(entry.source)) {
+      const asAsync = parseScript(entry.source, {
+        ...WRAPPERS["async-5x"],
+        ecmaVersion: wrapper.ecmaVersion,
+      });
+      if (asAsync.ok) {
+        return [
+          fail(
+            "SCR-03",
+            entry.kind === "segment" && entry.sentToPlayer
+              ? SEGMENT_FALLBACK(
+                  "the script uses await, so it does not run as a plain function",
+                )
+              : "the script uses await, but the player runs it as a plain function, so it does not run at all.",
+            "Remove await and return the result directly.",
+            [`line ${parsed.line}, column ${parsed.column}`],
+          ),
+        ];
+      }
+    }
+    if (entry.kind === "domConfig") {
+      return [
+        fail(
+          "SCR-15",
+          `does not parse as the player revives it (line ${parsed.line}, column ${parsed.column}: ${parsed.message}). The player revives it outside any try on every element lookup, so no step finds its element.`,
+          "Fix the function in the application's DOM settings in Studio and publish again.",
+          [`line ${parsed.line}, column ${parsed.column}`],
+        ),
+      ];
+    }
+    return [
+      fail(
+        "SCR-02",
+        `does not parse as the player runs it (line ${parsed.line}, column ${parsed.column}: ${parsed.message}), so it never runs.`,
+        entry.version === "4.x" && wrapper.ecmaVersion === 9
+          ? "Fix the syntax in Studio. The 4.x player reads ES2018: no ?. or ?? operators."
+          : "Fix the syntax in Studio and publish again.",
+        [`line ${parsed.line}, column ${parsed.column}`],
+      ),
+    ];
+  }
+
+  const facts = staticFacts(parsed.body);
+  const out: ScriptVerdict[] = [];
+  if (entry.sync && (facts.awaits || facts.returnKinds.includes("promise"))) {
+    const promise = fail(
+      "SCR-03",
+      entry.kind === "segment"
+        ? entry.sentToPlayer
+          ? SEGMENT_FALLBACK(
+              "the script returns a Promise, which the player cannot send",
+            )
+          : "the script returns a Promise, so the player gets no segment data."
+        : entry.result === "boolean"
+          ? "the script returns a Promise, which the player reads as always true."
+          : entry.result === "element"
+            ? "the script returns a Promise, not an element, so the element is never found."
+            : "the script is async, but the player does not wait for it.",
+      "Return the result directly, without async, await or .then.",
+    );
+    // 5.x: what a returned Promise does is read from code, not verified (SCR-03/5x).
+    out.push(
+      entry.version === "5.x" ? { ...promise, inferred: true } : promise,
+    );
+  }
+  if (entry.result && !facts.returnsValue) {
+    out.push(
+      fail(
+        "SCR-04",
+        `the script returns nothing, so ${RESULT_MISSING[entry.result]}.`,
+        "Add a return statement with the result.",
+      ),
+    );
+  }
+  if (entry.aptyAbsent && facts.usesApty) {
+    out.push(
+      fail(
+        "SCR-05",
+        "the script uses apty, but the player runs rule scripts without it, so it throws.",
+        "Read the value without apty (a DOM read), or move the logic to a DOM_CHANGE script that sets an augmentation key.",
+      ),
+    );
+  }
+  if (entry.isolated && facts.windowReads.length > 0) {
+    const names = facts.windowReads.slice(0, 5).join(", ");
+    out.push(
+      fail(
+        "SCR-06",
+        `the script reads window.${facts.windowReads[0]}${facts.windowReads.length > 1 ? " and more" : ""}, but it runs in the extension's isolated world, where the page's own variables are undefined.`,
+        entry.version === "4.x"
+          ? "Read the value from the DOM, or use the rule's window-variable input, which the player reads in the page."
+          : "Use apty.getWindowVar in a DOM_CHANGE or click script, or read the value from the DOM.",
+        [`window: ${names}`],
+      ),
+    );
+  }
+  if (entry.writesIsolated && facts.windowWrites.length > 0) {
+    out.push(
+      fail(
+        "SCR-07",
+        `the script sets window.${facts.windowWrites[0]}${facts.windowWrites.length > 1 ? " and more" : ""}, but in Extension mode it runs in the extension's isolated world, so the page's own code never sees it.`,
+        "Put the value where the page can read it (localStorage, sessionStorage or a DOM attribute); for Apty rules, return it from a DOM_CHANGE script as an augmentation key.",
+        [`window: ${facts.windowWrites.slice(0, 5).join(", ")}`],
+      ),
+    );
+  }
+  for (const problem of apiCallProblems(facts.apiCalls, entry)) {
+    out.push(fail("SCR-20", problem.summary, problem.fix));
+  }
+  if (entry.sentToPlayer) {
+    const bad = facts.returnKinds.find(
+      (k) =>
+        k === "function" || k === "dom" || k === "primitive" || k === "null",
+    );
+    if (bad) {
+      const verdict = fail(
+        "SCR-14",
+        bad === "function"
+          ? `the script returns a function, which the player replaces with an empty object, so no segment data arrives: ${SEGMENT_KEYS_EMPTY}.`
+          : bad === "dom"
+            ? "the script returns a page object, which cannot be sent to the player: with the inline copy of the script on the page both posts fail and no reply comes, so the widget may wait for good (D-01); otherwise the segments see an empty object."
+            : bad === "null"
+              ? "the script returns null, which the player passes on instead of an object of segment data, so no segment key has a value."
+              : `the script returns a plain value, which the player replaces with an empty object, so no segment data arrives: ${SEGMENT_KEYS_EMPTY}.`,
+        "Return a plain object of segment data, such as { role: 'sales' }.",
+      );
+      // A non-object becoming {} is verified (window.var.js:89-92@bbb4cbc); a
+      // non-cloneable result giving no reply, and what null does next, are inferred (SCR-14/4x).
+      out.push(
+        bad === "dom" || bad === "null"
+          ? { ...verdict, inferred: true }
+          : verdict,
+      );
+    }
+  }
+  if (entry.mergedAsRecord) {
+    const bad = facts.returnKinds.find(
+      (k) =>
+        k === "function" || k === "dom" || k === "primitive" || k === "array",
+    );
+    if (bad) {
+      out.push(
+        fail(
+          "SCR-14",
+          `the script returns ${bad === "function" ? "a function" : bad === "dom" ? "a page object" : bad === "array" ? "a list" : "a plain value"}, not a record of keys, so the player does not merge it into window.aptyAugmentation (it only logs a warning).`,
+          "Return a plain object of augmentation keys, such as { tier: 'gold' }.",
+        ),
+      );
+    }
+  }
+  return out.length > 0
+    ? out
+    : [
+        {
+          ruleId: "SCR-OK",
+          status: "pass",
+          subject,
+          summary: `${subject}: parses as the player runs it, and no static problem is seen.`,
+          evidence: [`${entry.file}: ${entry.field}`],
+        },
+      ];
+}

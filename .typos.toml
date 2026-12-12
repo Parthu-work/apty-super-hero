@@ -23,6 +23,19 @@ extend-exclude = [
 extend-ignore-re = ["`[0-9a-f]{7,40}`"]
 
 [default.extend-words]
+# The diagnosis router reads a kind word with one slip (router.ts
+# TYPO_TARGETS); its tests and the live-case wording type these on purpose.
+worklfow = "worklfow"
+workfow = "workfow"
+annoucement = "annoucement"
+# The closest-name tests (closest-names.test.ts, content-not-visible.test.ts)
+# misspell published names on purpose: the suggestion must still find them.
+qoute = "qoute"
+exprot = "exprot"
+reprot = "reprot"
+# Apty 4.x message name, spelled this way in apty-assist player3.0/window.var.js:78
+# and quoted verbatim in docs/development/se-flow-coverage.md.
+varaible = "varaible"
 # India Standard Time, in the KB pack job's schedule (KB-RAG K26).
 IST = "IST"
 # "Infor" is the ERP vendor name (Infor LN) referenced in the DOM Health

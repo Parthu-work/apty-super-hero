@@ -35,11 +35,9 @@ opening a tab on another site, closing a tab the agent didn't open,
 running page JavaScript and sending a screenshot each ask for your
 approval.
 
-For Apty's own teams, the agent can also answer from Apty's internal
-knowledge base: signed KB packs that you import, or that your
-organization's policy delivers, kept on your device and checked against
-trusted keys and an expiry date before each use. Card text stays in the
-side panel unless your organization approves an AI destination. Each
+For Apty's own teams, the agent also asks Ask Dapty, Apty's built-in
+knowledge base, and shows its answer in the side panel as guidance; it is
+not sent to your AI provider. Each
 debugging session becomes a case on your device, and a support bundle for
 Apty support is built there with Strict redaction, for you to review, copy
 or download.
@@ -51,12 +49,16 @@ Apty Agent sends no telemetry and has no server of its own.
 - **Screenshots** (1280×800, synthetic demo data only):
   [`screenshots/`](screenshots/). Regenerate after a UI change with
   `npm run build && node tooling/e2e/screenshot-harness.mjs --store`.
-- **Icons and promo tile: waiting for the owner's artwork** (owner
-  decision D6). `apps/browser-extension/assets/icon*.png` are still the
-  upstream fork's icons, each 512×512. With an SVG or a 512×512 PNG, run
-  `node tooling/scripts/rasterize-icons.mjs <artwork>` to write the 16,
-  48 and 128 px icons, the store's 128 px icon (96 px artwork, 16 px margin)
-  and the 440×280 promo tile into `docs/store/assets/`.
+- **Icons and promo tile:** the Apty "a". The store icon is
+  [`assets/store-icon-128.png`](assets/store-icon-128.png) (96 px artwork,
+  16 px clear margin) and the promo tile is
+  [`assets/promo-440x280.png`](assets/promo-440x280.png). The toolbar icons
+  are `apps/browser-extension/assets/icon16.png`, `icon48.png` and
+  `icon128.png`. All were rendered by
+  `node tooling/scripts/rasterize-icons.mjs <artwork>` from the 148×148
+  brand PNG, masked to a circle with transparent corners. The promo tile
+  draws the mark at 160 px, a slight upscale. Re-run the script with an SVG
+  or a 512×512 PNG for a sharper tile.
 
 ## Permission justifications
 
@@ -115,6 +117,11 @@ masking of the selected redaction mode (Strict by default; see
 | Web history | The URL (masked by mode) and, outside Strict, the title of tabs the agent lists or works on. |
 | User activity | Network requests, console output and errors of the page being debugged, and the clicks and typing the agent performs when the user approves them. |
 | Website content | Page text and structure, element attributes, screenshots the user allows, and response bodies when body capture is turned on. |
+
+While a case runs, the user's question about it (masked the same way, with
+no user ID, chat ID or page data) also goes to Apty's ai-service
+(`https://api.app.apty.ai`, Apty's built-in KB), for Ask Dapty's guidance;
+it falls under "Personal communications" above.
 
 Certify all three disclosures: data is not sold to third parties, not used
 or transferred for purposes unrelated to the single purpose, and not used

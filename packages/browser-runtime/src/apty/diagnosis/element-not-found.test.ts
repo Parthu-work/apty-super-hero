@@ -6,10 +6,13 @@ import {
   diagnoseElementNotFound,
   elementFilesFor,
   stepFileFor,
+  toolElementOf,
 } from "./element-not-found.js";
 import tourSteps from "./fixtures/content-5x/workflow-0c000000-0000-7000-8000-000000000002.json";
 import type { Rec } from "./pack-kit.js";
 import { transcriptOf } from "./responder.js";
+import { withSchemaDrops } from "./schema-drops";
+import type { DiagnosisResult, GateResult } from "./types.js";
 
 const TOUR_FILE = "workflow-0c000000-0000-7000-8000-000000000002.json";
 
@@ -55,6 +58,20 @@ function files(edit?: (files: Record<string, Rec[]>) => void) {
 const tooltip = (all: Record<string, Rec[]>) => all["tooltip.json"]?.[0] as Rec;
 
 describe("diagnoseElementNotFound", () => {
+  it("on 4.x files stops at the version gate and says the case's 4.x rows check the element (C15)", async () => {
+    const result = await diagnoseElementNotFound(
+      evidenceFrom(capture("content-4x")),
+      { kind: "tooltip", query: "Lead source help" },
+      probe({}),
+    );
+    expect(result.verdict.status).toBe("out_of_scope");
+    const version = result.gates.find((g) => g.ruleId === "SEL-00");
+    expect(version?.reason).toBe("version4x");
+    expect(version?.detail).toContain("the case's 4.x Element rows");
+    expect(version?.detail).not.toMatch(/5\.x only|future work/);
+    expect(result.verdict.nextCheck).toBe("caseOnPage4x");
+  });
+
   it("runs the picker's selector and finds nothing wrong when it matches one rendered element in view", async () => {
     const run = probe({ 'select[name="lead_source"]': [top(test(1))] });
 
@@ -403,6 +420,60 @@ describe("diagnoseElementNotFound", () => {
       });
     });
 
+    it("says the workflow cannot start when the player rejects its step file (SE flow WP4)", async () => {
+      const evidence = withSteps();
+      const steps = structuredClone(tourSteps) as Array<
+        Record<string, unknown>
+      >;
+      (steps[2] as Record<string, unknown>).advanceOn = [];
+      evidence.files[TOUR_FILE] = {
+        ...evidence.files[TOUR_FILE],
+        json: steps,
+      } as never;
+      const run = probe({ "#tour-start": [top(test(1))] });
+
+      const result = await diagnoseElementNotFound(
+        withSchemaDrops(evidence),
+        { kind: "workflow", query: "Take a tour" },
+        run,
+      );
+
+      expect(result.verdict.status).toBe("cause_found");
+      expect(result.verdict.causes[0]).toMatchObject({
+        ruleId: "SCH-02",
+        params: { file: TOUR_FILE, field: "advanceOn", item: 3 },
+      });
+      expect(result.verdict.causes[0]?.summary).toBe(
+        `Rejected by the player: ${TOUR_FILE} step 3 has advanceOn empty (at least one option must be selected), so the workflow has no steps and cannot start.`,
+      );
+    });
+
+    it("does not call a floating step's missing element a publish defect: it has none by design", async () => {
+      const evidence = withSteps();
+      const steps = structuredClone(tourSteps) as Array<
+        Record<string, unknown>
+      >;
+      Object.assign(steps[1] as Record<string, unknown>, {
+        stepType: "FLOATING",
+        element: null,
+      });
+      evidence.files[TOUR_FILE] = {
+        ...evidence.files[TOUR_FILE],
+        json: steps,
+      } as never;
+
+      const result = await diagnoseElementNotFound(
+        evidence,
+        { kind: "workflow", query: "Take a tour", step: 2 },
+        probe(),
+      );
+
+      const step = result.gates.find((g) => g.params.n === 2);
+      expect(step).toMatchObject({ status: "info", reason: "floatingStep" });
+      expect(result.gates.some((g) => g.reason === "noElement")).toBe(false);
+      expect(result.verdict.nextCheck).not.toBe("sendSupport");
+    });
+
     it("reports steps that match nothing here as information unless the step is named", async () => {
       const run = probe({ "#tour-start": [top(test(1))] });
 
@@ -547,6 +618,93 @@ describe("diagnoseElementNotFound", () => {
       expect(screenGates(result)).toHaveLength(1);
     });
 
+    it("decides the screen gate when the token function is constant (A-3): the same token passes, another is the cause", async () => {
+      const same = await diagnoseElementNotFound(
+        gated(`() => '${TOKEN}'`),
+        { kind: "tooltip", query: "Lead source help" },
+        probe(one),
+      );
+      expect(screenGates(same)).toEqual([
+        expect.objectContaining({
+          status: "pass",
+          reason: "screenTokenConstantMatch",
+        }),
+      ]);
+      expect(same.notChecked).not.toContain("screen-token");
+
+      const other = await diagnoseElementNotFound(
+        gated("function (doc) { return 'PRG-7731:other-screen'; }"),
+        { kind: "tooltip", query: "Lead source help" },
+        probe(one),
+      );
+      expect(screenGates(other)).toEqual([
+        expect.objectContaining({
+          status: "fail",
+          reason: "screenTokenConstantOther",
+        }),
+      ]);
+      expect(other.verdict.causes.map((c) => c.ruleId)).toEqual(["SEL-14"]);
+      expectNoTokenIn(JSON.stringify(same));
+      expectNoTokenIn(JSON.stringify(other));
+      expect(JSON.stringify(other)).not.toContain("other-screen");
+    });
+
+    it("leaves the screen gate open when redaction replaced the element's token", async () => {
+      const redacted = files((all) => {
+        (tooltip(all).element as Rec).screenToken = "<REDACTED>";
+        ((all["app-data.json"] as unknown as Rec).config as Rec).domConfig = {
+          screenTokenFunction: "() => 'PRG-7731:other-screen'",
+        };
+      });
+      const result = await diagnoseElementNotFound(
+        redacted,
+        { kind: "tooltip", query: "Lead source help" },
+        probe(one),
+      );
+      expect(screenGates(result)).toEqual([
+        expect.objectContaining({ status: "unknown" }),
+      ]);
+      expect(result.verdict.causes.map((c) => c.ruleId)).not.toContain(
+        "SEL-14",
+      );
+    });
+
+    it("decides on the tokens the loader kept beside the redacted JSON (owner Q2), and writes neither out", async () => {
+      const evidence = files((all) => {
+        (tooltip(all).element as Rec).screenToken = "<REDACTED>";
+        ((all["app-data.json"] as unknown as Rec).config as Rec).domConfig = {
+          screenTokenFunction: "<REDACTED>",
+        };
+      });
+      const tooltipFile = evidence.files["tooltip.json"];
+      const appData = evidence.files["app-data.json"];
+      if (!tooltipFile || !appData) throw new Error("fixture files");
+      tooltipFile.localOnly = [
+        { path: [0, "element", "screenToken"], value: TOKEN },
+      ];
+      appData.localOnly = [
+        {
+          path: ["config", "domConfig", "screenTokenFunction"],
+          value: "function (doc) { return 'PRG-7731:other-screen'; }",
+        },
+      ];
+      const result = await diagnoseElementNotFound(
+        evidence,
+        { kind: "tooltip", query: "Lead source help" },
+        probe(one),
+      );
+      expect(screenGates(result)).toEqual([
+        expect.objectContaining({
+          status: "fail",
+          reason: "screenTokenConstantOther",
+        }),
+      ]);
+      expect(result.verdict.causes.map((c) => c.ruleId)).toEqual(["SEL-14"]);
+      expectNoTokenIn(JSON.stringify(result));
+      expectNoTokenIn(transcriptOf(result));
+      expect(JSON.stringify(result)).not.toContain("other-screen");
+    });
+
     it("says the player ignores the token when the application has no screen token function", async () => {
       for (const evidence of [gated(null), gated(""), gated()]) {
         const result = await diagnoseElementNotFound(
@@ -624,6 +782,24 @@ describe("diagnoseElementNotFound", () => {
     });
   });
 
+  it("asks to fix the Agent's own read when no Client was asked (owner C14)", async () => {
+    const result = await diagnoseElementNotFound(
+      {
+        connection: {
+          ok: false,
+          failure: "apty_files_unread",
+          message: "Apty's published files were not read.",
+        },
+        observedNames: [],
+        files: {},
+      },
+      { kind: "tooltip", query: "Lead source help" },
+      probe(),
+    );
+
+    expect(result.verdict.nextCheck).toBe("fixOwnRead");
+  });
+
   it("names a Client it cannot reach", async () => {
     const result = await diagnoseElementNotFound(
       {
@@ -639,5 +815,81 @@ describe("diagnoseElementNotFound", () => {
       status: "no_data",
       nextCheck: "fixConnection",
     });
+  });
+});
+
+describe("toolElementOf (Phase 2 step 4: the probe's answer for a tooltip, launcher or validation)", () => {
+  const result = (gates: Partial<GateResult>[]) =>
+    ({ packId: "element-not-found", gates }) as unknown as DiagnosisResult;
+  const lookup = (
+    status: GateResult["status"],
+    reason: string,
+    params: Record<string, unknown> = {},
+  ): Partial<GateResult> => ({
+    id: "lookup",
+    status,
+    reason: reason as GateResult["reason"],
+    detail: `Its element: ${reason}`,
+    params: { part: "own", n: 1, ...params },
+  });
+
+  it("reads the item's own element: one rendered match is shown, a match not rendered or out of view hidden", () => {
+    expect(toolElementOf(result([lookup("pass", "oneMatch")]))).toEqual({
+      element: "shown",
+      seen: "Its element: oneMatch",
+    });
+    expect(
+      toolElementOf(result([lookup("fail", "notRendered")]))?.element,
+    ).toBe("hidden");
+    expect(toolElementOf(result([lookup("fail", "outOfView")]))?.element).toBe(
+      "hidden",
+    );
+    expect(
+      toolElementOf(result([lookup("fail", "severalMatches", { rendered: 1 })]))
+        ?.element,
+    ).toBe("shown");
+    expect(
+      toolElementOf(result([lookup("fail", "severalMatches", { rendered: 0 })]))
+        ?.element,
+    ).toBe("hidden");
+  });
+
+  it("is absent when nothing matches where the player looks, and unknown when the probe could not tell", () => {
+    for (const reason of [
+      "noMatch",
+      "frameScope",
+      "framePathOther",
+      "framePathDepth",
+      "shadowScope",
+      "brokenShadowHost",
+      "invalidSelector",
+    ]) {
+      expect(toolElementOf(result([lookup("fail", reason)]))?.element).toBe(
+        "absent",
+      );
+    }
+    for (const reason of ["framesSilent", "cssRejected", "noPageToProbe"]) {
+      expect(
+        toolElementOf(result([lookup("unknown", reason)])),
+      ).toBeUndefined();
+    }
+  });
+
+  it("ignores a validation's disabled elements and a workflow's steps", () => {
+    expect(
+      toolElementOf(
+        result([
+          { ...lookup("fail", "noMatch"), params: { part: "disabled", n: 1 } },
+          lookup("pass", "oneMatch"),
+        ]),
+      )?.element,
+    ).toBe("shown");
+    expect(
+      toolElementOf(
+        result([
+          { ...lookup("pass", "oneMatch"), params: { part: "step", n: 1 } },
+        ]),
+      ),
+    ).toBeUndefined();
   });
 });
