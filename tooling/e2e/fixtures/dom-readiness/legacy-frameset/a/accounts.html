@@ -1,0 +1,21 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
+<html>
+<head><title>Accounts</title><style type="text/css">
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; }
+  .hdr { background: #003366; color: #ffffff; font-weight: bold; }
+  .row0 { background: #ffffff; } .row1 { background: #eef2f7; }
+</style></head>
+<body>
+<form name="acctList" action="accounts.html" method="post">
+<table width="100%" cellpadding="3" cellspacing="1" border="0" bgcolor="#999999">
+  <tr class="hdr"><td width="20">&nbsp;</td><td>Account</td><td>Holder</td><td>Status</td></tr>
+  <tr class="row0"><td><input type="checkbox" name="sel" value="ACC-1001" data-dr-gt="select-acc-1001"></td><td><a href="account.html?id=ACC-1001" data-dr-gt="open-acc-1001">ACC-1001</a></td><td>Jane Example</td><td>Open</td></tr>
+  <tr class="row1"><td><input type="checkbox" name="sel" value="ACC-1002" data-dr-gt="select-acc-1002"></td><td><a href="account.html?id=ACC-1002" data-dr-gt="open-acc-1002">ACC-1002</a></td><td>John Sample</td><td>Pending</td></tr>
+  <tr class="row0"><td><input type="checkbox" name="sel" value="ACC-1003" data-dr-gt="select-acc-1003"></td><td><a href="account.html?id=ACC-1003" data-dr-gt="open-acc-1003">ACC-1003</a></td><td>Alex Placeholder</td><td>Open</td></tr>
+  <tr class="row1"><td><input type="checkbox" name="sel" value="ACC-1004" data-dr-gt="select-acc-1004"></td><td><a href="account.html?id=ACC-1004" data-dr-gt="open-acc-1004">ACC-1004</a></td><td>Sam Fictional</td><td>Closed</td></tr>
+  <tr class="row0"><td><input type="checkbox" name="sel" value="ACC-1005" data-dr-gt="select-acc-1005"></td><td><a href="account.html?id=ACC-1005" data-dr-gt="open-acc-1005">ACC-1005</a></td><td>Pat Specimen</td><td>Pending</td></tr>
+</table>
+<p><input type="button" name="approve" value="Approve selected" data-dr-gt="approve-selected"> <input type="button" name="reject" value="Reject selected" data-dr-gt="reject-selected"></p>
+</form>
+</body>
+</html>

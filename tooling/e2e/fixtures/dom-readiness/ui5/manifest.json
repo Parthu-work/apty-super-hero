@@ -1,0 +1,260 @@
+{
+  "framework": "ui5",
+  "title": "UI5 manage orders",
+  "corpusVersion": "dr1-corpus-1",
+  "shape": "SAPUI5 rendering: explicit component ids (orders---app--…), view-local ids under a generated __xmlviewN prefix, generated __buttonN / __inputN / __tileN ids and list-clone ids (__button1-…-0), sapMBtn classes; stable per build, renumbered when B creates a view and a control earlier; hash routes.",
+  "groundTruthAttribute": "data-dr-gt",
+  "releases": ["a", "b"],
+  "screens": [
+    {
+      "id": "home",
+      "path": "index.html#/home"
+    },
+    {
+      "id": "orders",
+      "path": "index.html#/orders"
+    },
+    {
+      "id": "new-order",
+      "path": "index.html#/orders/new"
+    }
+  ],
+  "elementCount": {
+    "a": 24,
+    "b": 25
+  },
+  "expectedChanges": [
+    {
+      "kind": "build-id",
+      "screen": "home",
+      "gt": "refresh",
+      "attribute": "id",
+      "a": "__xmlview0--refreshButton",
+      "b": "__xmlview1--refreshButton"
+    },
+    {
+      "kind": "build-id",
+      "screen": "orders",
+      "gt": "search-orders",
+      "attribute": "id",
+      "a": "__xmlview0--search-I",
+      "b": "__xmlview1--search-I"
+    },
+    {
+      "kind": "build-id",
+      "screen": "orders",
+      "gt": "detail-4500001",
+      "attribute": "id",
+      "a": "__button1-__xmlview0--ordersTable-0",
+      "b": "__button1-__xmlview1--ordersTable-0"
+    },
+    {
+      "kind": "build-id",
+      "screen": "new-order",
+      "gt": "quantity",
+      "attribute": "id",
+      "a": "__input0-inner",
+      "b": "__input1-inner"
+    },
+    {
+      "kind": "build-id",
+      "screen": "new-order",
+      "gt": "save-order",
+      "attribute": "id",
+      "a": "__xmlview0--saveButton",
+      "b": "__xmlview1--saveButton"
+    },
+    {
+      "kind": "reorder",
+      "screen": "home",
+      "a": ["nav-home", "nav-orders", "nav-new-order", "nav-reports"],
+      "b": ["nav-orders", "nav-home", "nav-reports", "nav-new-order"]
+    },
+    {
+      "kind": "added",
+      "screen": "new-order",
+      "gt": "reference"
+    },
+    {
+      "kind": "wrapper",
+      "screen": "new-order",
+      "gt": "save-order",
+      "wrapper": "div.sapMFlexBox"
+    },
+    {
+      "kind": "wrapper",
+      "screen": "new-order",
+      "gt": "cancel-order",
+      "wrapper": "div.sapMFlexBox"
+    },
+    {
+      "kind": "label",
+      "screen": "new-order",
+      "gt": "cancel-order",
+      "a": "Cancel",
+      "b": "Abbrechen"
+    }
+  ],
+  "notApplicable": [
+    {
+      "kind": "per-load",
+      "reason": "UI5's generated ids follow creation order, so the same screen gets the same ids on every load; they move between builds (build-id)."
+    },
+    {
+      "kind": "css-hash",
+      "reason": "UI5 themes use fixed sapM class names."
+    }
+  ],
+  "groundTruth": [
+    {
+      "label": "profile",
+      "screens": ["home", "orders", "new-order"],
+      "a": "#orders---app--avatar",
+      "b": "#orders---app--avatar"
+    },
+    {
+      "label": "nav-home",
+      "screens": ["home", "orders", "new-order"],
+      "a": "#orders---app--navHome",
+      "b": "#orders---app--navHome"
+    },
+    {
+      "label": "nav-orders",
+      "screens": ["home", "orders", "new-order"],
+      "a": "#orders---app--navOrders",
+      "b": "#orders---app--navOrders"
+    },
+    {
+      "label": "nav-new-order",
+      "screens": ["home", "orders", "new-order"],
+      "a": "#orders---app--navNewOrder",
+      "b": "#orders---app--navNewOrder"
+    },
+    {
+      "label": "nav-reports",
+      "screens": ["home", "orders", "new-order"],
+      "a": "#orders---app--navReports",
+      "b": "#orders---app--navReports"
+    },
+    {
+      "label": "refresh",
+      "screens": ["home"],
+      "a": "#__xmlview0--refreshButton",
+      "b": "#__xmlview1--refreshButton"
+    },
+    {
+      "label": "tile-open",
+      "screens": ["home"],
+      "a": "#__tile0",
+      "b": "#__tile0"
+    },
+    {
+      "label": "tile-blocked",
+      "screens": ["home"],
+      "a": "#__tile1",
+      "b": "#__tile1"
+    },
+    {
+      "label": "tile-overdue",
+      "screens": ["home"],
+      "a": "#__tile2",
+      "b": "#__tile2"
+    },
+    {
+      "label": "search-orders",
+      "screens": ["orders"],
+      "a": "#__xmlview0--search-I",
+      "b": "#__xmlview1--search-I"
+    },
+    {
+      "label": "status-filter",
+      "screens": ["orders"],
+      "a": "#__xmlview0--statusSelect",
+      "b": "#__xmlview1--statusSelect"
+    },
+    {
+      "label": "add-order",
+      "screens": ["orders"],
+      "a": "#__xmlview0--addButton",
+      "b": "#__xmlview1--addButton"
+    },
+    {
+      "label": "export-orders",
+      "screens": ["orders"],
+      "a": "#__button0",
+      "b": "#__button0"
+    },
+    {
+      "label": "detail-4500001",
+      "screens": ["orders"],
+      "a": "#__button1-__xmlview0--ordersTable-0",
+      "b": "#__button1-__xmlview1--ordersTable-0"
+    },
+    {
+      "label": "detail-4500002",
+      "screens": ["orders"],
+      "a": "#__button1-__xmlview0--ordersTable-1",
+      "b": "#__button1-__xmlview1--ordersTable-1"
+    },
+    {
+      "label": "detail-4500003",
+      "screens": ["orders"],
+      "a": "#__button1-__xmlview0--ordersTable-2",
+      "b": "#__button1-__xmlview1--ordersTable-2"
+    },
+    {
+      "label": "detail-4500004",
+      "screens": ["orders"],
+      "a": "#__button1-__xmlview0--ordersTable-3",
+      "b": "#__button1-__xmlview1--ordersTable-3"
+    },
+    {
+      "label": "customer",
+      "screens": ["new-order"],
+      "a": "#__xmlview0--customerInput-inner",
+      "b": "#__xmlview1--customerInput-inner"
+    },
+    {
+      "label": "quantity",
+      "screens": ["new-order"],
+      "a": "#__input0-inner",
+      "b": "#__input1-inner"
+    },
+    {
+      "label": "delivery-date",
+      "screens": ["new-order"],
+      "a": "#__picker0-inner",
+      "b": "#__picker0-inner"
+    },
+    {
+      "label": "notes",
+      "screens": ["new-order"],
+      "a": "#__area0-inner",
+      "b": "#__area0-inner"
+    },
+    {
+      "label": "express",
+      "screens": ["new-order"],
+      "a": "#__xmlview0--expressCheckBox",
+      "b": "#__xmlview1--expressCheckBox"
+    },
+    {
+      "label": "save-order",
+      "screens": ["new-order"],
+      "a": "#__xmlview0--saveButton",
+      "b": "#__xmlview1--saveButton"
+    },
+    {
+      "label": "cancel-order",
+      "screens": ["new-order"],
+      "a": "#__button0",
+      "b": "#__button0"
+    },
+    {
+      "label": "reference",
+      "screens": ["new-order"],
+      "a": null,
+      "b": "#__input0-inner"
+    }
+  ]
+}

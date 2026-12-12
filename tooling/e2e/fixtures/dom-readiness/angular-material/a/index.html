@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Service desk</title>
+  <base href="./">
+  <style>
+    body { margin: 0; font: 14px Roboto, sans-serif; }
+    .mat-toolbar { display: flex; align-items: center; gap: 16px; height: 64px; padding: 0 16px; background: #3f51b5; color: #fff; }
+    .spacer { flex: 1; }
+    .mat-drawer-container { display: flex; }
+    .mat-sidenav { width: 220px; }
+    .mat-mdc-list-item { display: block; padding: 12px 16px; color: inherit; text-decoration: none; }
+    .mat-drawer-content { flex: 1; padding: 16px; }
+    mat-form-field, mat-slide-toggle, mat-checkbox { display: block; margin: 8px 0; }
+    .cdk-overlay-container { position: fixed; inset: auto 0 0 0; pointer-events: none; }
+    .cdk-overlay-pane { pointer-events: auto; }
+  </style>
+</head>
+<body class="mat-typography">
+  <app-root _nghost-ng-c4177318922="" ng-version="17.3.12">
+    <mat-toolbar _ngcontent-ng-c4177318922="" color="primary" class="mat-toolbar mat-primary mat-toolbar-single-row">
+      <span _ngcontent-ng-c4177318922="">Service desk</span><span _ngcontent-ng-c4177318922="" class="spacer"></span>
+      <button _ngcontent-ng-c4177318922="" mat-icon-button="" type="button" class="mdc-icon-button mat-mdc-icon-button mat-unthemed mat-mdc-button-base" aria-label="Account menu for Jane Example" data-dr-gt="account-menu"><span class="mat-mdc-button-persistent-ripple mdc-icon-button__ripple"></span><mat-icon _ngcontent-ng-c4177318922="" role="img" aria-hidden="true" class="mat-icon notranslate material-icons mat-ligature-font mat-icon-no-color">account_circle</mat-icon><span class="mat-mdc-focus-indicator"></span></button>
+    </mat-toolbar>
+    <mat-sidenav-container _ngcontent-ng-c4177318922="" class="mat-drawer-container mat-sidenav-container">
+      <mat-sidenav _ngcontent-ng-c4177318922="" mode="side" opened="" class="mat-drawer mat-sidenav mat-drawer-side mat-drawer-opened" tabindex="-1"><div class="mat-drawer-inner-container">
+        <mat-nav-list _ngcontent-ng-c4177318922="" role="navigation" class="mat-mdc-nav-list mat-mdc-list-base mdc-list">
+            <a _ngcontent-ng-c4177318922="" mat-list-item="" routerlinkactive="active" class="mat-mdc-list-item mdc-list-item mat-mdc-list-item-interactive mat-mdc-list-item-single-line mdc-list-item--with-one-line" href="#/tickets" data-dr-gt="nav-tickets"><span class="mdc-list-item__content"><span class="mat-mdc-list-item-unscoped-content mdc-list-item__primary-text">Tickets</span></span><div class="mat-mdc-focus-indicator"></div></a>
+            <a _ngcontent-ng-c4177318922="" mat-list-item="" routerlinkactive="active" class="mat-mdc-list-item mdc-list-item mat-mdc-list-item-interactive mat-mdc-list-item-single-line mdc-list-item--with-one-line" href="#/tickets/new" data-dr-gt="nav-new-ticket"><span class="mdc-list-item__content"><span class="mat-mdc-list-item-unscoped-content mdc-list-item__primary-text">New ticket</span></span><div class="mat-mdc-focus-indicator"></div></a>
+            <a _ngcontent-ng-c4177318922="" mat-list-item="" routerlinkactive="active" class="mat-mdc-list-item mdc-list-item mat-mdc-list-item-interactive mat-mdc-list-item-single-line mdc-list-item--with-one-line" href="#/settings" data-dr-gt="nav-settings"><span class="mdc-list-item__content"><span class="mat-mdc-list-item-unscoped-content mdc-list-item__primary-text">Settings</span></span><div class="mat-mdc-focus-indicator"></div></a>
+            <a _ngcontent-ng-c4177318922="" mat-list-item="" routerlinkactive="active" class="mat-mdc-list-item mdc-list-item mat-mdc-list-item-interactive mat-mdc-list-item-single-line mdc-list-item--with-one-line" href="#/help" data-dr-gt="nav-help"><span class="mdc-list-item__content"><span class="mat-mdc-list-item-unscoped-content mdc-list-item__primary-text">Help</span></span><div class="mat-mdc-focus-indicator"></div></a>
+        </mat-nav-list>
+      </div></mat-sidenav>
+      <mat-sidenav-content _ngcontent-ng-c4177318922="" class="mat-drawer-content mat-sidenav-content"><router-outlet _ngcontent-ng-c4177318922=""></router-outlet></mat-sidenav-content>
+    </mat-sidenav-container>
+  </app-root>
+  <div class="cdk-overlay-container"></div>
+  <template data-route="#/tickets">
+      <app-ticket-list _nghost-ng-c2152512199="">
+        <h1 _ngcontent-ng-c2152512199="" class="mat-headline-5">Tickets</h1>
+        <form _ngcontent-ng-c2152512199="" novalidate="" class="filters ng-untouched ng-pristine ng-valid">
+        <mat-form-field _ngcontent-ng-c2152512199="" appearance="outline" class="mat-mdc-form-field mat-mdc-form-field-type-mat-input mat-form-field-appearance-outline mat-primary">
+          <div class="mat-mdc-text-field-wrapper mdc-text-field mdc-text-field--outlined"><div class="mat-mdc-form-field-flex">
+            <div class="mat-mdc-form-field-infix"><label matformfieldfloatinglabel="" class="mdc-floating-label mat-mdc-floating-label" id="mat-mdc-form-field-label-{{searchl:label}}" for="mat-input-{{search:input}}"><mat-label _ngcontent-ng-c2152512199="">Search tickets</mat-label></label>
+              <input _ngcontent-ng-c2152512199="" matinput="" formcontrolname="search" class="mat-mdc-input-element mat-mdc-form-field-input-control mdc-text-field__input" id="mat-input-{{search:input}}" aria-invalid="false" aria-required="false" data-dr-gt="search-tickets">
+            </div>
+          </div></div>
+        </mat-form-field>
+        <mat-form-field _ngcontent-ng-c2152512199="" appearance="outline" class="mat-mdc-form-field mat-mdc-form-field-type-mat-input mat-form-field-appearance-outline mat-primary">
+          <div class="mat-mdc-text-field-wrapper mdc-text-field mdc-text-field--outlined"><div class="mat-mdc-form-field-flex">
+            <div class="mat-mdc-form-field-infix"><label matformfieldfloatinglabel="" class="mdc-floating-label mat-mdc-floating-label" id="mat-mdc-form-field-label-{{sel-statusl:label}}"><mat-label _ngcontent-ng-c2152512199="">Status</mat-label></label>
+              <mat-select _ngcontent-ng-c2152512199="" role="combobox" aria-haspopup="listbox" formcontrolname="status" class="mat-mdc-select" id="mat-select-{{status:select}}" tabindex="0" aria-labelledby="mat-select-value-{{status:select}}" aria-required="false" aria-disabled="false" aria-invalid="false" aria-expanded="false" data-dr-gt="status-filter"><div class="mat-mdc-select-trigger"><div class="mat-mdc-select-value" id="mat-select-value-{{status:select}}"><span class="mat-mdc-select-value-text"><span class="mat-mdc-select-min-line">Open</span></span></div><div class="mat-mdc-select-arrow-wrapper"><div class="mat-mdc-select-arrow"></div></div></div></mat-select>
+            </div>
+          </div></div>
+        </mat-form-field>
+        </form>
+        <table _ngcontent-ng-c2152512199="" mat-table="" role="table" class="mat-mdc-table mdc-data-table__table cdk-table">
+          <thead role="rowgroup"><tr _ngcontent-ng-c2152512199="" role="row" mat-header-row="" class="mat-mdc-header-row mdc-data-table__header-row cdk-header-row"><th role="columnheader" class="mat-mdc-header-cell">Ticket</th><th role="columnheader" class="mat-mdc-header-cell">Subject</th><th role="columnheader" class="mat-mdc-header-cell">Requester</th><th role="columnheader" class="mat-mdc-header-cell"></th></tr></thead>
+          <tbody role="rowgroup" class="mdc-data-table__content">
+            <tr _ngcontent-ng-c2152512199="" role="row" mat-row="" class="mat-mdc-row mdc-data-table__row cdk-row">
+              <td _ngcontent-ng-c2152512199="" role="cell" mat-cell="" class="mat-mdc-cell mdc-data-table__cell cdk-cell cdk-column-id mat-column-id"><a _ngcontent-ng-c2152512199="" mat-button="" class="mdc-button mat-mdc-button mat-primary mat-mdc-button-base" href="#/tickets/2001" data-dr-gt="open-tck-2001"><span class="mdc-button__label">TCK-2001</span></a></td>
+              <td _ngcontent-ng-c2152512199="" role="cell" mat-cell="" class="mat-mdc-cell mdc-data-table__cell cdk-cell cdk-column-subject mat-column-subject">Printer offline</td>
+              <td _ngcontent-ng-c2152512199="" role="cell" mat-cell="" class="mat-mdc-cell mdc-data-table__cell cdk-cell cdk-column-requester mat-column-requester">Jane Example</td>
+              <td _ngcontent-ng-c2152512199="" role="cell" mat-cell="" class="mat-mdc-cell mdc-data-table__cell cdk-cell cdk-column-actions mat-column-actions"><button _ngcontent-ng-c2152512199="" mat-icon-button="" type="button" class="mdc-icon-button mat-mdc-icon-button mat-unthemed mat-mdc-button-base mat-mdc-menu-trigger" aria-label="More actions for TCK-2001" data-dr-gt="more-tck-2001"><span class="mat-mdc-button-persistent-ripple mdc-icon-button__ripple"></span><mat-icon _ngcontent-ng-c2152512199="" role="img" aria-hidden="true" class="mat-icon notranslate material-icons mat-ligature-font mat-icon-no-color">more_vert</mat-icon><span class="mat-mdc-focus-indicator"></span></button></td>
+            </tr>
+            <tr _ngcontent-ng-c2152512199="" role="row" mat-row="" class="mat-mdc-row mdc-data-table__row cdk-row">
+              <td _ngcontent-ng-c2152512199="" role="cell" mat-cell="" class="mat-mdc-cell mdc-data-table__cell cdk-cell cdk-column-id mat-column-id"><a _ngcontent-ng-c2152512199="" mat-button="" class="mdc-button mat-mdc-button mat-primary mat-mdc-button-base" href="#/tickets/2002" data-dr-gt="open-tck-2002"><span class="mdc-button__label">TCK-2002</span></a></td>
+              <td _ngcontent-ng-c2152512199="" role="cell" mat-cell="" class="mat-mdc-cell mdc-data-table__cell cdk-cell cdk-column-subject mat-column-subject">Password reset</td>
+              <td _ngcontent-ng-c2152512199="" role="cell" mat-cell="" class="mat-mdc-cell mdc-data-table__cell cdk-cell cdk-column-requester mat-column-requester">John Sample</td>
+              <td _ngcontent-ng-c2152512199="" role="cell" mat-cell="" class="mat-mdc-cell mdc-data-table__cell cdk-cell cdk-column-actions mat-column-actions"><button _ngcontent-ng-c2152512199="" mat-icon-button="" type="button" class="mdc-icon-button mat-mdc-icon-button mat-unthemed mat-mdc-button-base mat-mdc-menu-trigger" aria-label="More actions for TCK-2002" data-dr-gt="more-tck-2002"><span class="mat-mdc-button-persistent-ripple mdc-icon-button__ripple"></span><mat-icon _ngcontent-ng-c2152512199="" role="img" aria-hidden="true" class="mat-icon notranslate material-icons mat-ligature-font mat-icon-no-color">more_vert</mat-icon><span class="mat-mdc-focus-indicator"></span></button></td>
+            </tr>
+            <tr _ngcontent-ng-c2152512199="" role="row" mat-row="" class="mat-mdc-row mdc-data-table__row cdk-row">
+              <td _ngcontent-ng-c2152512199="" role="cell" mat-cell="" class="mat-mdc-cell mdc-data-table__cell cdk-cell cdk-column-id mat-column-id"><a _ngcontent-ng-c2152512199="" mat-button="" class="mdc-button mat-mdc-button mat-primary mat-mdc-button-base" href="#/tickets/2003" data-dr-gt="open-tck-2003"><span class="mdc-button__label">TCK-2003</span></a></td>
+              <td _ngcontent-ng-c2152512199="" role="cell" mat-cell="" class="mat-mdc-cell mdc-data-table__cell cdk-cell cdk-column-subject mat-column-subject">VPN drops</td>
+              <td _ngcontent-ng-c2152512199="" role="cell" mat-cell="" class="mat-mdc-cell mdc-data-table__cell cdk-cell cdk-column-requester mat-column-requester">Alex Placeholder</td>
+              <td _ngcontent-ng-c2152512199="" role="cell" mat-cell="" class="mat-mdc-cell mdc-data-table__cell cdk-cell cdk-column-actions mat-column-actions"><button _ngcontent-ng-c2152512199="" mat-icon-button="" type="button" class="mdc-icon-button mat-mdc-icon-button mat-unthemed mat-mdc-button-base mat-mdc-menu-trigger" aria-label="More actions for TCK-2003" data-dr-gt="more-tck-2003"><span class="mat-mdc-button-persistent-ripple mdc-icon-button__ripple"></span><mat-icon _ngcontent-ng-c2152512199="" role="img" aria-hidden="true" class="mat-icon notranslate material-icons mat-ligature-font mat-icon-no-color">more_vert</mat-icon><span class="mat-mdc-focus-indicator"></span></button></td>
+            </tr>
+            <tr _ngcontent-ng-c2152512199="" role="row" mat-row="" class="mat-mdc-row mdc-data-table__row cdk-row">
+              <td _ngcontent-ng-c2152512199="" role="cell" mat-cell="" class="mat-mdc-cell mdc-data-table__cell cdk-cell cdk-column-id mat-column-id"><a _ngcontent-ng-c2152512199="" mat-button="" class="mdc-button mat-mdc-button mat-primary mat-mdc-button-base" href="#/tickets/2004" data-dr-gt="open-tck-2004"><span class="mdc-button__label">TCK-2004</span></a></td>
+              <td _ngcontent-ng-c2152512199="" role="cell" mat-cell="" class="mat-mdc-cell mdc-data-table__cell cdk-cell cdk-column-subject mat-column-subject">New laptop</td>
+              <td _ngcontent-ng-c2152512199="" role="cell" mat-cell="" class="mat-mdc-cell mdc-data-table__cell cdk-cell cdk-column-requester mat-column-requester">Sam Fictional</td>
+              <td _ngcontent-ng-c2152512199="" role="cell" mat-cell="" class="mat-mdc-cell mdc-data-table__cell cdk-cell cdk-column-actions mat-column-actions"><button _ngcontent-ng-c2152512199="" mat-icon-button="" type="button" class="mdc-icon-button mat-mdc-icon-button mat-unthemed mat-mdc-button-base mat-mdc-menu-trigger" aria-label="More actions for TCK-2004" data-dr-gt="more-tck-2004"><span class="mat-mdc-button-persistent-ripple mdc-icon-button__ripple"></span><mat-icon _ngcontent-ng-c2152512199="" role="img" aria-hidden="true" class="mat-icon notranslate material-icons mat-ligature-font mat-icon-no-color">more_vert</mat-icon><span class="mat-mdc-focus-indicator"></span></button></td>
+            </tr>
+          </tbody>
+        </table>
+        <mat-paginator _ngcontent-ng-c2152512199="" class="mat-mdc-paginator" role="group"><div class="mat-mdc-paginator-outer-container"><div class="mat-mdc-paginator-container"><div class="mat-mdc-paginator-range-actions"><div aria-live="polite" class="mat-mdc-paginator-range-label"> 1 – 4 of 4 </div>
+          <button _ngcontent-ng-c2152512199="" mat-icon-button="" type="button" class="mdc-icon-button mat-mdc-icon-button mat-unthemed mat-mdc-button-base mat-mdc-paginator-navigation-previous" aria-label="Previous page" data-dr-gt="page-prev"><span class="mat-mdc-button-persistent-ripple mdc-icon-button__ripple"></span><mat-icon _ngcontent-ng-c2152512199="" role="img" aria-hidden="true" class="mat-icon notranslate material-icons mat-ligature-font mat-icon-no-color">chevron_left</mat-icon><span class="mat-mdc-focus-indicator"></span></button>
+          <button _ngcontent-ng-c2152512199="" mat-icon-button="" type="button" class="mdc-icon-button mat-mdc-icon-button mat-unthemed mat-mdc-button-base mat-mdc-paginator-navigation-next" aria-label="Next page" data-dr-gt="page-next"><span class="mat-mdc-button-persistent-ripple mdc-icon-button__ripple"></span><mat-icon _ngcontent-ng-c2152512199="" role="img" aria-hidden="true" class="mat-icon notranslate material-icons mat-ligature-font mat-icon-no-color">chevron_right</mat-icon><span class="mat-mdc-focus-indicator"></span></button>
+        </div></div></div></mat-paginator>
+      </app-ticket-list>
+  </template>
+  <template data-overlay="#/tickets">
+      <div class="cdk-global-overlay-wrapper" dir="ltr" style="justify-content: center; align-items: flex-end;">
+        <div id="cdk-overlay-{{ov:overlay}}" class="cdk-overlay-pane" style="position: static;">
+          <mat-snack-bar-container class="mdc-snackbar mat-mdc-snack-bar-container mdc-snackbar--open"><div class="mdc-snackbar__surface"><div class="mat-mdc-snack-bar-label mdc-snackbar__label"><div aria-live="polite" id="cdk-live-region-{{:overlay}}">Ticket TCK-2004 assigned</div></div>
+            <div class="mat-mdc-snack-bar-actions mdc-snackbar__actions"><button mat-button="" matsnackbaraction="" class="mat-mdc-snack-bar-action mdc-snackbar__action mdc-button mat-mdc-button mat-mdc-button-base" data-dr-gt="snackbar-dismiss"><span class="mdc-button__label">Dismiss</span></button></div>
+          </div></mat-snack-bar-container>
+        </div>
+      </div>
+  </template>
+  <template data-route="#/tickets/new">
+      <app-ticket-form _nghost-ng-c2213205313="">
+        <h1 _ngcontent-ng-c2213205313="" class="mat-headline-5">New ticket</h1>
+        <form _ngcontent-ng-c2213205313="" novalidate="" class="ticket-form ng-untouched ng-pristine ng-invalid">
+        <mat-form-field _ngcontent-ng-c2213205313="" appearance="outline" class="mat-mdc-form-field mat-mdc-form-field-type-mat-input mat-form-field-appearance-outline mat-primary">
+          <div class="mat-mdc-text-field-wrapper mdc-text-field mdc-text-field--outlined"><div class="mat-mdc-form-field-flex">
+            <div class="mat-mdc-form-field-infix"><label matformfieldfloatinglabel="" class="mdc-floating-label mat-mdc-floating-label" id="mat-mdc-form-field-label-{{subjectl:label}}" for="mat-input-{{subject:input}}"><mat-label _ngcontent-ng-c2213205313="">Subject</mat-label></label>
+              <input _ngcontent-ng-c2213205313="" matinput="" formcontrolname="subject" class="mat-mdc-input-element mat-mdc-form-field-input-control mdc-text-field__input" id="mat-input-{{subject:input}}" aria-invalid="false" aria-required="false" data-dr-gt="ticket-subject">
+            </div>
+          </div></div>
+        </mat-form-field>
+        <mat-form-field _ngcontent-ng-c2213205313="" appearance="outline" class="mat-mdc-form-field mat-mdc-form-field-type-mat-input mat-form-field-appearance-outline mat-primary">
+          <div class="mat-mdc-text-field-wrapper mdc-text-field mdc-text-field--outlined"><div class="mat-mdc-form-field-flex">
+            <div class="mat-mdc-form-field-infix"><label matformfieldfloatinglabel="" class="mdc-floating-label mat-mdc-floating-label" id="mat-mdc-form-field-label-{{descriptionl:label}}" for="mat-input-{{description:input}}"><mat-label _ngcontent-ng-c2213205313="">Description</mat-label></label>
+              <textarea _ngcontent-ng-c2213205313="" matinput="" cdktextareaautosize="" formcontrolname="description" class="cdk-textarea-autosize mat-mdc-input-element mat-mdc-form-field-textarea-control mat-mdc-form-field-input-control mdc-text-field__input" id="mat-input-{{description:input}}" aria-invalid="false" aria-required="false" rows="1" data-dr-gt="ticket-description"></textarea>
+            </div>
+          </div></div>
+        </mat-form-field>
+        <mat-form-field _ngcontent-ng-c2213205313="" appearance="outline" class="mat-mdc-form-field mat-mdc-form-field-type-mat-input mat-form-field-appearance-outline mat-primary">
+          <div class="mat-mdc-text-field-wrapper mdc-text-field mdc-text-field--outlined"><div class="mat-mdc-form-field-flex">
+            <div class="mat-mdc-form-field-infix"><label matformfieldfloatinglabel="" class="mdc-floating-label mat-mdc-floating-label" id="mat-mdc-form-field-label-{{sel-priorityl:label}}"><mat-label _ngcontent-ng-c2213205313="">Priority</mat-label></label>
+              <mat-select _ngcontent-ng-c2213205313="" role="combobox" aria-haspopup="listbox" formcontrolname="priority" class="mat-mdc-select" id="mat-select-{{priority:select}}" tabindex="0" aria-labelledby="mat-select-value-{{priority:select}}" aria-required="false" aria-disabled="false" aria-invalid="false" aria-expanded="false" data-dr-gt="ticket-priority"><div class="mat-mdc-select-trigger"><div class="mat-mdc-select-value" id="mat-select-value-{{priority:select}}"><span class="mat-mdc-select-value-text"><span class="mat-mdc-select-min-line">Normal</span></span></div><div class="mat-mdc-select-arrow-wrapper"><div class="mat-mdc-select-arrow"></div></div></div></mat-select>
+            </div>
+          </div></div>
+        </mat-form-field>
+        <mat-form-field _ngcontent-ng-c2213205313="" appearance="outline" class="mat-mdc-form-field mat-mdc-form-field-type-mat-input mat-form-field-appearance-outline mat-primary">
+          <div class="mat-mdc-text-field-wrapper mdc-text-field mdc-text-field--outlined"><div class="mat-mdc-form-field-flex">
+            <div class="mat-mdc-form-field-infix"><label matformfieldfloatinglabel="" class="mdc-floating-label mat-mdc-floating-label" id="mat-mdc-form-field-label-{{assigneel:label}}" for="mat-input-{{assignee:input}}"><mat-label _ngcontent-ng-c2213205313="">Assignee</mat-label></label>
+              <input _ngcontent-ng-c2213205313="" matinput="" formcontrolname="assignee" class="mat-mdc-input-element mat-mdc-form-field-input-control mdc-text-field__input" id="mat-input-{{assignee:input}}" aria-invalid="false" aria-required="false" data-dr-gt="ticket-assignee">
+            </div>
+          </div></div>
+        </mat-form-field>
+        <mat-checkbox _ngcontent-ng-c2213205313="" formcontrolname="notify" class="mat-mdc-checkbox mat-accent"><div class="mdc-form-field"><div class="mdc-checkbox"><input type="checkbox" class="mdc-checkbox__native-control" id="mat-mdc-checkbox-{{notify:checkbox}}-input" tabindex="0" data-dr-gt="notify-requester"><div class="mdc-checkbox__background"></div></div><label class="mdc-label" for="mat-mdc-checkbox-{{notify:checkbox}}-input">Notify requester</label></div></mat-checkbox>
+          <button _ngcontent-ng-c2213205313="" mat-stroked-button="" type="button" class="mdc-button mdc-button--outlined mat-mdc-outlined-button mat-unthemed mat-mdc-button-base" data-dr-gt="cancel-ticket"><span class="mat-mdc-button-persistent-ripple mdc-button__ripple"></span><span class="mdc-button__label">Cancel</span><span class="mat-mdc-focus-indicator"></span></button>
+          <button _ngcontent-ng-c2213205313="" mat-flat-button="" color="primary" type="submit" class="mdc-button mdc-button--unelevated mat-mdc-unelevated-button mat-primary mat-mdc-button-base" data-dr-gt="create-ticket"><span class="mat-mdc-button-persistent-ripple mdc-button__ripple"></span><span class="mdc-button__label">Create ticket</span><span class="mat-mdc-focus-indicator"></span><span class="mat-mdc-button-touch-target"></span></button>
+        </form>
+      </app-ticket-form>
+  </template>
+  <template data-route="#/settings">
+      <app-settings _nghost-ng-c2577400247="">
+        <h1 _ngcontent-ng-c2577400247="" class="mat-headline-5">Settings</h1>
+        <form _ngcontent-ng-c2577400247="" novalidate="" class="settings ng-untouched ng-pristine ng-valid">
+        <mat-slide-toggle _ngcontent-ng-c2577400247="" class="mat-mdc-slide-toggle mat-accent mat-mdc-slide-toggle-checked" id="mat-mdc-slide-toggle-{{alerts:toggle}}"><div class="mdc-form-field"><button role="switch" type="button" class="mdc-switch mdc-switch--selected mdc-switch--checked" tabindex="0" id="mat-mdc-slide-toggle-{{alerts:toggle}}-button" aria-checked="true" aria-labelledby="mat-mdc-slide-toggle-{{alerts:toggle}}-label" data-dr-gt="toggle-email-alerts"><span class="mdc-switch__track"></span><span class="mdc-switch__handle-track"><span class="mdc-switch__handle"></span></span></button><label class="mdc-label" for="mat-mdc-slide-toggle-{{alerts:toggle}}-button" id="mat-mdc-slide-toggle-{{alerts:toggle}}-label">Email alerts</label></div></mat-slide-toggle>
+        <mat-slide-toggle _ngcontent-ng-c2577400247="" class="mat-mdc-slide-toggle mat-accent" id="mat-mdc-slide-toggle-{{compact:toggle}}"><div class="mdc-form-field"><button role="switch" type="button" class="mdc-switch mdc-switch--unselected" tabindex="0" id="mat-mdc-slide-toggle-{{compact:toggle}}-button" aria-checked="false" aria-labelledby="mat-mdc-slide-toggle-{{compact:toggle}}-label" data-dr-gt="toggle-compact-layout"><span class="mdc-switch__track"></span><span class="mdc-switch__handle-track"><span class="mdc-switch__handle"></span></span></button><label class="mdc-label" for="mat-mdc-slide-toggle-{{compact:toggle}}-button" id="mat-mdc-slide-toggle-{{compact:toggle}}-label">Compact layout</label></div></mat-slide-toggle>
+        <mat-form-field _ngcontent-ng-c2577400247="" appearance="outline" class="mat-mdc-form-field mat-mdc-form-field-type-mat-input mat-form-field-appearance-outline mat-primary">
+          <div class="mat-mdc-text-field-wrapper mdc-text-field mdc-text-field--outlined"><div class="mat-mdc-form-field-flex">
+            <div class="mat-mdc-form-field-infix"><label matformfieldfloatinglabel="" class="mdc-floating-label mat-mdc-floating-label" id="mat-mdc-form-field-label-{{sel-languagel:label}}"><mat-label _ngcontent-ng-c2577400247="">Language</mat-label></label>
+              <mat-select _ngcontent-ng-c2577400247="" role="combobox" aria-haspopup="listbox" formcontrolname="language" class="mat-mdc-select" id="mat-select-{{language:select}}" tabindex="0" aria-labelledby="mat-select-value-{{language:select}}" aria-required="false" aria-disabled="false" aria-invalid="false" aria-expanded="false" data-dr-gt="language"><div class="mat-mdc-select-trigger"><div class="mat-mdc-select-value" id="mat-select-value-{{language:select}}"><span class="mat-mdc-select-value-text"><span class="mat-mdc-select-min-line">English</span></span></div><div class="mat-mdc-select-arrow-wrapper"><div class="mat-mdc-select-arrow"></div></div></div></mat-select>
+            </div>
+          </div></div>
+        </mat-form-field>
+        <button _ngcontent-ng-c2577400247="" mat-flat-button="" color="primary" type="submit" class="mdc-button mdc-button--unelevated mat-mdc-unelevated-button mat-primary mat-mdc-button-base" data-dr-gt="save-settings"><span class="mat-mdc-button-persistent-ripple mdc-button__ripple"></span><span class="mdc-button__label">Save settings</span><span class="mat-mdc-focus-indicator"></span><span class="mat-mdc-button-touch-target"></span></button>
+        </form>
+      </app-settings>
+  </template>
+  <script>
+    // {{key:counter}} in a template becomes that counter's next id, once per
+    // key per render; {{:counter}} is always a new one.
+    const formats = {
+      // Angular Material's id counters, from a new starting point each load.
+      input: { start: () => Math.floor(Math.random() * 1e5), format: String },
+      select: { start: () => Math.floor(Math.random() * 1e5), format: String },
+      label: { start: () => Math.floor(Math.random() * 1e5), format: String },
+      checkbox: { start: () => Math.floor(Math.random() * 1e5), format: String },
+      toggle: { start: () => Math.floor(Math.random() * 1e5), format: String },
+      overlay: { start: () => Math.floor(Math.random() * 1e5), format: String },
+    };
+    const counters = {};
+    const nextId = (counter) => {
+      if (!(counter in counters)) counters[counter] = formats[counter].start();
+      return formats[counter].format(counters[counter]++);
+    };
+    const stamp = (html) => {
+      const ids = {};
+      return html.replace(/\{\{([\w-]*):(\w+)\}\}/g, (_, key, counter) => {
+        if (!key) return nextId(counter);
+        if (!(key in ids)) ids[key] = nextId(counter);
+        return ids[key];
+      });
+    };
+    const fromTemplate = (selector) => {
+      const tpl = document.querySelector(selector);
+      return tpl ? stamp(tpl.innerHTML) : "";
+    };
+    const render = () => {
+      const route = location.hash || "#/tickets";
+      const outlet = document.querySelector("router-outlet");
+      while (outlet.nextSibling) outlet.nextSibling.remove();
+      outlet.insertAdjacentHTML("afterend", fromTemplate(`template[data-route="${route}"]`));
+      document.querySelector(".cdk-overlay-container").innerHTML = fromTemplate(`template[data-overlay="${route}"]`);
+    };
+    addEventListener("hashchange", render);
+    render();
+  </script>
+</body>
+</html>

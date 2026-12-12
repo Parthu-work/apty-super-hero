@@ -1,0 +1,304 @@
+{
+  "framework": "legacy-frameset",
+  "title": "Legacy frameset account maintenance",
+  "corpusVersion": "dr1-corpus-1",
+  "shape": "A same-origin frameset (banner, nav and content frames) written by script, table layouts, name-addressed controls, positional fld_N ids and a row-per-record grid; the hash picks the content page.",
+  "groundTruthAttribute": "data-dr-gt",
+  "releases": ["a", "b"],
+  "screens": [
+    {
+      "id": "home",
+      "path": "index.html#home"
+    },
+    {
+      "id": "accounts",
+      "path": "index.html#accounts"
+    },
+    {
+      "id": "account",
+      "path": "index.html#account"
+    }
+  ],
+  "elementCount": {
+    "a": 29,
+    "b": 30
+  },
+  "expectedChanges": [
+    {
+      "kind": "build-id",
+      "screen": "account",
+      "gt": "acct-type",
+      "attribute": "id",
+      "a": "fld_3",
+      "b": "fld_4"
+    },
+    {
+      "kind": "build-id",
+      "screen": "account",
+      "gt": "acct-limit",
+      "attribute": "id",
+      "a": "fld_4",
+      "b": "fld_5"
+    },
+    {
+      "kind": "build-id",
+      "screen": "account",
+      "gt": "acct-notes",
+      "attribute": "id",
+      "a": "fld_5",
+      "b": "fld_6"
+    },
+    {
+      "kind": "reorder",
+      "screen": "home",
+      "a": ["nav-home", "nav-accounts", "nav-account-entry", "nav-reports"],
+      "b": ["nav-accounts", "nav-home", "nav-reports", "nav-account-entry"]
+    },
+    {
+      "kind": "added",
+      "screen": "account",
+      "gt": "acct-branch"
+    },
+    {
+      "kind": "wrapper",
+      "screen": "account",
+      "gt": "save-account",
+      "wrapper": "div.btnbar"
+    },
+    {
+      "kind": "wrapper",
+      "screen": "account",
+      "gt": "back",
+      "wrapper": "div.btnbar"
+    },
+    {
+      "kind": "label",
+      "screen": "account",
+      "gt": "back",
+      "a": "Back",
+      "b": "Retour"
+    }
+  ],
+  "notApplicable": [
+    {
+      "kind": "per-load",
+      "reason": "The server renders the same markup on every load."
+    },
+    {
+      "kind": "css-hash",
+      "reason": "No CSS-in-JS; styles are inline and fixed."
+    }
+  ],
+  "groundTruth": [
+    {
+      "label": "help",
+      "screens": ["home", "accounts", "account"],
+      "frame": "banner",
+      "a": "a[href=\"help.html\"]",
+      "b": "a[href=\"help.html\"]"
+    },
+    {
+      "label": "log-off",
+      "screens": ["home", "accounts", "account"],
+      "frame": "banner",
+      "a": "a[href=\"logoff.html\"]",
+      "b": "a[href=\"logoff.html\"]"
+    },
+    {
+      "label": "nav-home",
+      "screens": ["home", "accounts", "account"],
+      "frame": "nav",
+      "a": "a[href=\"home.html\"]",
+      "b": "a[href=\"home.html\"]"
+    },
+    {
+      "label": "nav-accounts",
+      "screens": ["home", "accounts", "account"],
+      "frame": "nav",
+      "a": "a[href=\"accounts.html\"]",
+      "b": "a[href=\"accounts.html\"]"
+    },
+    {
+      "label": "nav-account-entry",
+      "screens": ["home", "accounts", "account"],
+      "frame": "nav",
+      "a": "a[href=\"account.html\"]",
+      "b": "a[href=\"account.html\"]"
+    },
+    {
+      "label": "nav-reports",
+      "screens": ["home", "accounts", "account"],
+      "frame": "nav",
+      "a": "a[href=\"home.html?view=reports\"]",
+      "b": "a[href=\"home.html?view=reports\"]"
+    },
+    {
+      "label": "pending-approvals",
+      "screens": ["home"],
+      "frame": "content",
+      "a": "a[href=\"accounts.html?filter=pending\"]",
+      "b": "a[href=\"accounts.html?filter=pending\"]"
+    },
+    {
+      "label": "recent-activity",
+      "screens": ["home"],
+      "frame": "content",
+      "a": "a[href=\"accounts.html?filter=recent\"]",
+      "b": "a[href=\"accounts.html?filter=recent\"]"
+    },
+    {
+      "label": "quick-search",
+      "screens": ["home"],
+      "frame": "content",
+      "a": "input[name=\"q\"]",
+      "b": "input[name=\"q\"]"
+    },
+    {
+      "label": "quick-search-go",
+      "screens": ["home"],
+      "frame": "content",
+      "a": "form[name=\"quick\"] input[type=\"submit\"]",
+      "b": "form[name=\"quick\"] input[type=\"submit\"]"
+    },
+    {
+      "label": "select-acc-1001",
+      "screens": ["accounts"],
+      "frame": "content",
+      "a": "input[name=\"sel\"][value=\"ACC-1001\"]",
+      "b": "input[name=\"sel\"][value=\"ACC-1001\"]"
+    },
+    {
+      "label": "open-acc-1001",
+      "screens": ["accounts"],
+      "frame": "content",
+      "a": "a[href=\"account.html?id=ACC-1001\"]",
+      "b": "a[href=\"account.html?id=ACC-1001\"]"
+    },
+    {
+      "label": "select-acc-1002",
+      "screens": ["accounts"],
+      "frame": "content",
+      "a": "input[name=\"sel\"][value=\"ACC-1002\"]",
+      "b": "input[name=\"sel\"][value=\"ACC-1002\"]"
+    },
+    {
+      "label": "open-acc-1002",
+      "screens": ["accounts"],
+      "frame": "content",
+      "a": "a[href=\"account.html?id=ACC-1002\"]",
+      "b": "a[href=\"account.html?id=ACC-1002\"]"
+    },
+    {
+      "label": "select-acc-1003",
+      "screens": ["accounts"],
+      "frame": "content",
+      "a": "input[name=\"sel\"][value=\"ACC-1003\"]",
+      "b": "input[name=\"sel\"][value=\"ACC-1003\"]"
+    },
+    {
+      "label": "open-acc-1003",
+      "screens": ["accounts"],
+      "frame": "content",
+      "a": "a[href=\"account.html?id=ACC-1003\"]",
+      "b": "a[href=\"account.html?id=ACC-1003\"]"
+    },
+    {
+      "label": "select-acc-1004",
+      "screens": ["accounts"],
+      "frame": "content",
+      "a": "input[name=\"sel\"][value=\"ACC-1004\"]",
+      "b": "input[name=\"sel\"][value=\"ACC-1004\"]"
+    },
+    {
+      "label": "open-acc-1004",
+      "screens": ["accounts"],
+      "frame": "content",
+      "a": "a[href=\"account.html?id=ACC-1004\"]",
+      "b": "a[href=\"account.html?id=ACC-1004\"]"
+    },
+    {
+      "label": "select-acc-1005",
+      "screens": ["accounts"],
+      "frame": "content",
+      "a": "input[name=\"sel\"][value=\"ACC-1005\"]",
+      "b": "input[name=\"sel\"][value=\"ACC-1005\"]"
+    },
+    {
+      "label": "open-acc-1005",
+      "screens": ["accounts"],
+      "frame": "content",
+      "a": "a[href=\"account.html?id=ACC-1005\"]",
+      "b": "a[href=\"account.html?id=ACC-1005\"]"
+    },
+    {
+      "label": "approve-selected",
+      "screens": ["accounts"],
+      "frame": "content",
+      "a": "input[name=\"approve\"]",
+      "b": "input[name=\"approve\"]"
+    },
+    {
+      "label": "reject-selected",
+      "screens": ["accounts"],
+      "frame": "content",
+      "a": "input[name=\"reject\"]",
+      "b": "input[name=\"reject\"]"
+    },
+    {
+      "label": "acct-name",
+      "screens": ["account"],
+      "frame": "content",
+      "a": "[name=\"acctName\"]",
+      "b": "[name=\"acctName\"]"
+    },
+    {
+      "label": "acct-owner",
+      "screens": ["account"],
+      "frame": "content",
+      "a": "[name=\"acctOwner\"]",
+      "b": "[name=\"acctOwner\"]"
+    },
+    {
+      "label": "acct-type",
+      "screens": ["account"],
+      "frame": "content",
+      "a": "[name=\"acctType\"]",
+      "b": "[name=\"acctType\"]"
+    },
+    {
+      "label": "acct-limit",
+      "screens": ["account"],
+      "frame": "content",
+      "a": "[name=\"acctLimit\"]",
+      "b": "[name=\"acctLimit\"]"
+    },
+    {
+      "label": "acct-notes",
+      "screens": ["account"],
+      "frame": "content",
+      "a": "[name=\"notes\"]",
+      "b": "[name=\"notes\"]"
+    },
+    {
+      "label": "save-account",
+      "screens": ["account"],
+      "frame": "content",
+      "a": "input[name=\"save\"]",
+      "b": "input[name=\"save\"]"
+    },
+    {
+      "label": "back",
+      "screens": ["account"],
+      "frame": "content",
+      "a": "input[name=\"back\"]",
+      "b": "input[name=\"back\"]"
+    },
+    {
+      "label": "acct-branch",
+      "screens": ["account"],
+      "frame": "content",
+      "a": null,
+      "b": "[name=\"acctBranch\"]"
+    }
+  ]
+}

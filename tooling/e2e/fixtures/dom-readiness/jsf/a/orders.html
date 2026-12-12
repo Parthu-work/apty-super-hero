@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Orders - Order entry</title>
+  <link type="text/css" rel="stylesheet" href="data:text/css,">
+  <style>
+    body { font: 13px Verdana, sans-serif; margin: 0; }
+    #menu ul { list-style: none; display: flex; gap: 16px; margin: 0; padding: 8px; background: #36c; }
+    #menu a { color: #fff; }
+    .content { padding: 12px; }
+    table.panelGrid td { padding: 4px; }
+    table.dataTable td, table.dataTable th { border: 1px solid #ccc; padding: 4px; }
+  </style>
+</head>
+<body>
+  <div id="header"><span class="appTitle">Order entry</span></div>
+  <form id="j_idt8" name="j_idt8" method="post" action="/orders/orders.xhtml" enctype="application/x-www-form-urlencoded">
+    <input type="hidden" name="j_idt8" value="j_idt8">
+    <nav id="menu"><ul>
+      <li><a id="j_idt8:j_idt10" href="index.html" data-dr-gt="menu-dashboard">Dashboard</a></li>
+      <li><a id="j_idt8:j_idt12" href="orders.html" data-dr-gt="menu-orders">Orders</a></li>
+      <li><a id="j_idt8:j_idt14" href="edit.html" data-dr-gt="menu-new-order">New order</a></li>
+      <li><a id="j_idt8:j_idt16" href="index.html?view=reports" data-dr-gt="menu-reports">Reports</a></li>
+    </ul></nav>
+    <input type="hidden" name="javax.faces.ViewState" id="j_idt8:javax.faces.ViewState:0" value="-4242424242424242424:1717171717171717171" autocomplete="off">
+  </form>
+  <div class="content">
+    <h1>Orders</h1>
+    <form id="ordersForm" name="ordersForm" method="post" action="/orders/orders.xhtml" enctype="application/x-www-form-urlencoded">
+      <input type="hidden" name="ordersForm" value="ordersForm">
+      <label for="ordersForm:filter">Customer</label>
+      <input id="ordersForm:filter" type="text" name="ordersForm:filter" data-dr-gt="orders-filter">
+      <input id="ordersForm:j_idt20" type="submit" name="ordersForm:j_idt20" value="Search" data-dr-gt="orders-search">
+      <table id="ordersForm:ordersTable" class="dataTable">
+        <thead><tr><th>Order</th><th>Customer</th><th>Status</th><th></th></tr></thead>
+        <tbody id="ordersForm:ordersTable:tbody_element">
+          <tr class="odd"><td><a id="ordersForm:ordersTable:0:j_idt25" href="edit.html?id=ORD-7001" data-dr-gt="edit-ord-7001">ORD-7001</a></td><td>Jane Example</td><td>Open</td><td><input id="ordersForm:ordersTable:0:j_idt27" type="submit" name="ordersForm:ordersTable:0:j_idt27" value="Delete" data-dr-gt="delete-ord-7001"></td></tr>
+          <tr class="even"><td><a id="ordersForm:ordersTable:1:j_idt25" href="edit.html?id=ORD-7002" data-dr-gt="edit-ord-7002">ORD-7002</a></td><td>John Sample</td><td>Open</td><td><input id="ordersForm:ordersTable:1:j_idt27" type="submit" name="ordersForm:ordersTable:1:j_idt27" value="Delete" data-dr-gt="delete-ord-7002"></td></tr>
+          <tr class="odd"><td><a id="ordersForm:ordersTable:2:j_idt25" href="edit.html?id=ORD-7003" data-dr-gt="edit-ord-7003">ORD-7003</a></td><td>Alex Placeholder</td><td>Closed</td><td><input id="ordersForm:ordersTable:2:j_idt27" type="submit" name="ordersForm:ordersTable:2:j_idt27" value="Delete" data-dr-gt="delete-ord-7003"></td></tr>
+          <tr class="even"><td><a id="ordersForm:ordersTable:3:j_idt25" href="edit.html?id=ORD-7004" data-dr-gt="edit-ord-7004">ORD-7004</a></td><td>Sam Fictional</td><td>Open</td><td><input id="ordersForm:ordersTable:3:j_idt27" type="submit" name="ordersForm:ordersTable:3:j_idt27" value="Delete" data-dr-gt="delete-ord-7004"></td></tr>
+        </tbody>
+        <tfoot><tr><td colspan="4"><a id="ordersForm:ordersTable:j_idt31" href="#" onclick="return false" data-dr-gt="page-prev">Previous</a> <a id="ordersForm:ordersTable:j_idt32" href="#" onclick="return false" data-dr-gt="page-next">Next</a></td></tr></tfoot>
+      </table>
+      <input type="hidden" name="javax.faces.ViewState" id="ordersForm:javax.faces.ViewState:1" value="-4242424242424242424:1717171717171717171" autocomplete="off">
+    </form>
+  </div>
+</body>
+</html>

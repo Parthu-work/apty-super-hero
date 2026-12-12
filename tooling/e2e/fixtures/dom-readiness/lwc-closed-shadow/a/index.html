@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Accounts | Example CRM</title>
+  <style>
+    body { margin: 0; font: 13px "Salesforce Sans", Arial, sans-serif; background: #f3f3f3; }
+    .slds-global-header { display: flex; gap: 16px; align-items: center; padding: 8px 16px; background: #fff; }
+    .slds-context-bar ul { list-style: none; display: flex; gap: 4px; margin: 0; padding: 0 16px; background: #fff; border-bottom: 3px solid #0176d3; }
+    .slds-context-bar__label-action { display: block; padding: 8px 12px; color: #181818; text-decoration: none; }
+    .slds-template__container { padding: 12px; }
+    .slds-page-header, .slds-card { background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: 12px; margin-bottom: 12px; }
+    .slds-assistive-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <template id="shell">
+  <div class="slds-global-header_container lwc-19pq67zg07q">
+    <header class="slds-global-header slds-grid slds-grid_align-spread lwc-19pq67zg07q">
+      <div class="slds-global-header__item lwc-19pq67zg07q"><button class="slds-button slds-icon-waffle_container lwc-19pq67zg07q" title="App launcher" data-dr-gt="app-launcher"><span class="slds-icon-waffle lwc-19pq67zg07q"></span><span class="slds-assistive-text lwc-19pq67zg07q">App launcher</span></button></div>
+      <div class="slds-global-header__item slds-global-header__item_search lwc-19pq67zg07q"><div class="slds-form-element lwc-19pq67zg07q"><label class="slds-assistive-text lwc-19pq67zg07q" for="input-{{gs:input}}">Search</label><input type="search" id="input-{{gs:input}}" class="slds-input lwc-19pq67zg07q" placeholder="Search..." data-dr-gt="global-search"></div></div>
+    </header>
+    <div class="slds-context-bar lwc-19pq67zg07q"><nav class="slds-context-bar__secondary lwc-19pq67zg07q" role="navigation"><ul class="slds-grid lwc-19pq67zg07q">
+        <li class="slds-context-bar__item lwc-19pq67zg07q"><a href="#/home" class="slds-context-bar__label-action lwc-19pq67zg07q" title="Home" data-dr-gt="nav-home"><span class="slds-truncate lwc-19pq67zg07q">Home</span></a></li>
+        <li class="slds-context-bar__item lwc-19pq67zg07q"><a href="#/accounts" class="slds-context-bar__label-action lwc-19pq67zg07q" title="Accounts" data-dr-gt="nav-accounts"><span class="slds-truncate lwc-19pq67zg07q">Accounts</span></a></li>
+        <li class="slds-context-bar__item lwc-19pq67zg07q"><a href="#/accounts/new" class="slds-context-bar__label-action lwc-19pq67zg07q" title="New account" data-dr-gt="nav-new-account"><span class="slds-truncate lwc-19pq67zg07q">New account</span></a></li>
+        <li class="slds-context-bar__item lwc-19pq67zg07q"><a href="#/cases" class="slds-context-bar__label-action lwc-19pq67zg07q" title="Cases" data-dr-gt="nav-cases"><span class="slds-truncate lwc-19pq67zg07q">Cases</span></a></li>
+    </ul></nav></div>
+  </div>
+  <div class="slds-template__container lwc-19pq67zg07q" id="main"></div>
+  </template>
+  <template data-route="#/home">
+    <article class="slds-card lwc-19pq67zg07q">
+      <div class="slds-card__header lwc-19pq67zg07q"><h2 class="slds-card__header-title lwc-19pq67zg07q">Quick actions</h2></div>
+      <div class="slds-card__body lwc-19pq67zg07q"><c-quick-actions></c-quick-actions></div>
+      <footer class="slds-card__footer lwc-19pq67zg07q"><a class="slds-card__footer-action lwc-19pq67zg07q" href="#/accounts" data-dr-gt="view-all-accounts">View all</a></footer>
+    </article>
+  </template>
+  <template data-route="#/accounts">
+    <div class="slds-page-header lwc-19pq67zg07q">
+      <h1 class="slds-page-header__title lwc-19pq67zg07q">Accounts</h1>
+      <div class="slds-form-element lwc-19pq67zg07q"><label class="slds-assistive-text lwc-19pq67zg07q" for="input-{{ls:input}}">Search this list</label><input type="search" id="input-{{ls:input}}" class="slds-input lwc-19pq67zg07q" placeholder="Search this list..." data-dr-gt="list-search"></div>
+      <button class="slds-button slds-button_neutral lwc-19pq67zg07q" name="New" data-dr-gt="new-account">New</button>
+    </div>
+    <c-account-list></c-account-list>
+  </template>
+  <template data-route="#/accounts/new">
+    <div class="slds-page-header lwc-19pq67zg07q"><h1 class="slds-page-header__title lwc-19pq67zg07q">New account</h1></div>
+    <c-account-form></c-account-form>
+  </template>
+  <template id="tpl-c-quick-actions">
+    <div class="slds-button-group" role="group">
+      <button class="slds-button slds-button_neutral" data-dr-gt="qa-new-account">New Account</button>
+      <button class="slds-button slds-button_neutral" data-dr-gt="qa-new-case">New Case</button>
+      <button class="slds-button slds-button_neutral" data-dr-gt="qa-log-call">Log a Call</button>
+    </div>
+  </template>
+  <template id="tpl-c-account-list">
+    <table class="slds-table slds-table_cell-buffer slds-table_bordered" role="grid">
+      <thead><tr class="slds-line-height_reset"><th scope="col">Account name</th><th scope="col">Owner</th><th scope="col"></th></tr></thead>
+      <tbody>
+        <tr class="slds-hint-parent"><th scope="row"><a href="#/accounts/001xx000003DGb1AAG" data-recordid="001xx000003DGb1AAG" title="Example Holdings Ltd" data-dr-gt="acct-link-1">Example Holdings Ltd</a></th><td>Jane Example</td><td><button class="slds-button slds-button_icon slds-button_icon-border-filled" aria-haspopup="true" title="Show actions" data-dr-gt="acct-actions-1"><span class="slds-assistive-text">Show actions</span></button></td></tr>
+        <tr class="slds-hint-parent"><th scope="row"><a href="#/accounts/001xx000003DGb2AAG" data-recordid="001xx000003DGb2AAG" title="Sample Trading Co" data-dr-gt="acct-link-2">Sample Trading Co</a></th><td>Jane Example</td><td><button class="slds-button slds-button_icon slds-button_icon-border-filled" aria-haspopup="true" title="Show actions" data-dr-gt="acct-actions-2"><span class="slds-assistive-text">Show actions</span></button></td></tr>
+        <tr class="slds-hint-parent"><th scope="row"><a href="#/accounts/001xx000003DGb3AAG" data-recordid="001xx000003DGb3AAG" title="Placeholder Industries" data-dr-gt="acct-link-3">Placeholder Industries</a></th><td>Jane Example</td><td><button class="slds-button slds-button_icon slds-button_icon-border-filled" aria-haspopup="true" title="Show actions" data-dr-gt="acct-actions-3"><span class="slds-assistive-text">Show actions</span></button></td></tr>
+        <tr class="slds-hint-parent"><th scope="row"><a href="#/accounts/001xx000003DGb4AAG" data-recordid="001xx000003DGb4AAG" title="Fictional Foods Inc" data-dr-gt="acct-link-4">Fictional Foods Inc</a></th><td>Jane Example</td><td><button class="slds-button slds-button_icon slds-button_icon-border-filled" aria-haspopup="true" title="Show actions" data-dr-gt="acct-actions-4"><span class="slds-assistive-text">Show actions</span></button></td></tr>
+      </tbody>
+    </table>
+  </template>
+  <template id="tpl-c-account-form">
+    <div class="slds-form" role="list">
+      <lightning-input data-field="Name" label="Account Name" type="text" data-dr-gt-input="acct-name"></lightning-input>
+      <lightning-input data-field="Phone" label="Phone" type="tel" data-dr-gt-input="acct-phone"></lightning-input>
+      <lightning-input data-field="Website" label="Website" type="url" data-dr-gt-input="acct-website"></lightning-input>
+      <lightning-select data-field="Industry" label="Industry" data-dr-gt-input="acct-industry"></lightning-select>
+      <div class="slds-form-element"><label class="slds-form-element__label" for="textarea-{{desc:input}}">Description</label><div class="slds-form-element__control"><textarea class="slds-textarea" id="textarea-{{desc:input}}" name="Description" data-dr-gt="acct-description"></textarea></div></div>
+      <div class="slds-docked-form-footer">
+        <lightning-button data-name="cancel" label="Cancel" variant="neutral" data-dr-gt-input="acct-cancel"></lightning-button>
+        <lightning-button data-name="save" label="Save" variant="brand" data-dr-gt-input="acct-save"></lightning-button>
+      </div>
+    </div>
+  </template>
+  <script>
+    // {{key:counter}} in a template becomes that counter's next id, once per
+    // key per render; {{:counter}} is always a new one.
+    const formats = {
+      // LWC suffixes ids in a template with a per-page counter; the start differs per load here.
+      input: { start: () => Math.floor(Math.random() * 1e5), format: String },
+    };
+    const counters = {};
+    const nextId = (counter) => {
+      if (!(counter in counters)) counters[counter] = formats[counter].start();
+      return formats[counter].format(counters[counter]++);
+    };
+    const stamp = (html) => {
+      const ids = {};
+      return html.replace(/\{\{([\w-]*):(\w+)\}\}/g, (_, key, counter) => {
+        if (!key) return nextId(counter);
+        if (!(key in ids)) ids[key] = nextId(counter);
+        return ids[key];
+      });
+    };
+    const fromTemplate = (selector) => {
+      const tpl = document.querySelector(selector);
+      return tpl ? stamp(tpl.innerHTML) : "";
+    };
+    // Test-only: data-dr-gt-input on a host names the control inside its closed root.
+    const groundTruth = (host) => {
+      const gt = host.getAttribute("data-dr-gt-input");
+      return gt ? ` data-dr-gt="${gt}"` : "";
+    };
+    const component = (name, render) => {
+      customElements.define(
+        name,
+        class extends HTMLElement {
+          connectedCallback() {
+            if (this.rendered) return;
+            this.rendered = true;
+            // Closed: neither the page nor an extension can reach the root through the host.
+            this.attachShadow({ mode: "closed" }).innerHTML = render(this);
+          }
+        },
+      );
+    };
+    const field = (host, id, control) =>
+      `<div class="slds-form-element"><label class="slds-form-element__label" for="${id}">${host.getAttribute("label")}</label><div class="slds-form-element__control">${control}</div></div>`;
+    component("c-quick-actions", () => fromTemplate("#tpl-c-quick-actions"));
+    component("c-account-list", () => fromTemplate("#tpl-c-account-list"));
+    component("c-account-form", () => fromTemplate("#tpl-c-account-form"));
+    component("lightning-input", (host) => {
+      const id = `input-${nextId("input")}`;
+      return field(host, id, `<input class="slds-input" type="${host.getAttribute("type")}" id="${id}" name="${host.getAttribute("data-field")}"${groundTruth(host)}>`);
+    });
+    component("lightning-select", (host) => {
+      const id = `select-${nextId("input")}`;
+      return field(host, id, `<select class="slds-select" id="${id}" name="${host.getAttribute("data-field")}"${groundTruth(host)}><option>Agriculture</option><option>Retail</option><option>Technology</option></select>`);
+    });
+    component(
+      "lightning-button",
+      (host) => `<button class="slds-button slds-button_${host.getAttribute("variant")}" type="button"${groundTruth(host)}>${host.getAttribute("label")}</button>`,
+    );
+    document.getElementById("app").innerHTML = fromTemplate("#shell");
+    const render = () => {
+      document.getElementById("main").innerHTML = fromTemplate(`template[data-route="${location.hash || "#/home"}"]`);
+    };
+    addEventListener("hashchange", render);
+    render();
+  </script>
+</body>
+</html>

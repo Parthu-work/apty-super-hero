@@ -1,0 +1,305 @@
+{
+  "framework": "angular-material",
+  "title": "Angular Material service desk",
+  "corpusVersion": "dr1-corpus-1",
+  "shape": "Angular Material MDC markup, mat-input-N / mat-select-N / mat-mdc-checkbox-N ids per load, _ngcontent-ng-c<build hash> attributes that change per build, cdk-overlay-container with a snack bar; hash routes.",
+  "groundTruthAttribute": "data-dr-gt",
+  "releases": ["a", "b"],
+  "screens": [
+    {
+      "id": "tickets",
+      "path": "index.html#/tickets"
+    },
+    {
+      "id": "new-ticket",
+      "path": "index.html#/tickets/new"
+    },
+    {
+      "id": "settings",
+      "path": "index.html#/settings"
+    }
+  ],
+  "elementCount": {
+    "a": 29,
+    "b": 30
+  },
+  "expectedChanges": [
+    {
+      "kind": "per-load",
+      "screen": "tickets",
+      "gt": "search-tickets",
+      "attribute": "id",
+      "pattern": "^mat-input-\\d+$"
+    },
+    {
+      "kind": "per-load",
+      "screen": "tickets",
+      "gt": "status-filter",
+      "attribute": "id",
+      "pattern": "^mat-select-\\d+$"
+    },
+    {
+      "kind": "per-load",
+      "screen": "new-ticket",
+      "gt": "ticket-subject",
+      "attribute": "id",
+      "pattern": "^mat-input-\\d+$"
+    },
+    {
+      "kind": "per-load",
+      "screen": "new-ticket",
+      "gt": "notify-requester",
+      "attribute": "id",
+      "pattern": "^mat-mdc-checkbox-\\d+-input$"
+    },
+    {
+      "kind": "per-load",
+      "screen": "settings",
+      "gt": "toggle-email-alerts",
+      "attribute": "id",
+      "pattern": "^mat-mdc-slide-toggle-\\d+-button$"
+    },
+    {
+      "kind": "css-hash",
+      "screen": "tickets",
+      "gt": "nav-tickets",
+      "attributeNamePattern": "^_ngcontent-",
+      "a": "_ngcontent-ng-c4177318922",
+      "b": "_ngcontent-ng-c4160541303"
+    },
+    {
+      "kind": "css-hash",
+      "screen": "tickets",
+      "gt": "search-tickets",
+      "attributeNamePattern": "^_ngcontent-",
+      "a": "_ngcontent-ng-c2152512199",
+      "b": "_ngcontent-ng-c2169289818"
+    },
+    {
+      "kind": "css-hash",
+      "screen": "new-ticket",
+      "gt": "create-ticket",
+      "attributeNamePattern": "^_ngcontent-",
+      "a": "_ngcontent-ng-c2213205313",
+      "b": "_ngcontent-ng-c2162872456"
+    },
+    {
+      "kind": "reorder",
+      "screen": "tickets",
+      "a": ["nav-tickets", "nav-new-ticket", "nav-settings", "nav-help"],
+      "b": ["nav-new-ticket", "nav-tickets", "nav-help", "nav-settings"]
+    },
+    {
+      "kind": "added",
+      "screen": "new-ticket",
+      "gt": "due-date"
+    },
+    {
+      "kind": "wrapper",
+      "screen": "new-ticket",
+      "gt": "create-ticket",
+      "wrapper": "div.ticket-form__actions"
+    },
+    {
+      "kind": "wrapper",
+      "screen": "new-ticket",
+      "gt": "cancel-ticket",
+      "wrapper": "div.ticket-form__actions"
+    },
+    {
+      "kind": "label",
+      "screen": "new-ticket",
+      "gt": "cancel-ticket",
+      "a": "Cancel",
+      "b": "Annuler"
+    }
+  ],
+  "notApplicable": [
+    {
+      "kind": "build-id",
+      "reason": "Angular Material's ids are counters that change on every load (per-load); the build-scoped token is the _ngcontent attribute (css-hash)."
+    }
+  ],
+  "groundTruth": [
+    {
+      "label": "account-menu",
+      "screens": ["tickets", "new-ticket", "settings"],
+      "a": "mat-toolbar button[aria-label=\"Account menu for Jane Example\"]",
+      "b": "mat-toolbar button[aria-label=\"Account menu for Jane Example\"]"
+    },
+    {
+      "label": "nav-tickets",
+      "screens": ["tickets", "new-ticket", "settings"],
+      "a": "mat-nav-list a[href=\"#/tickets\"]",
+      "b": "mat-nav-list a[href=\"#/tickets\"]"
+    },
+    {
+      "label": "nav-new-ticket",
+      "screens": ["tickets", "new-ticket", "settings"],
+      "a": "mat-nav-list a[href=\"#/tickets/new\"]",
+      "b": "mat-nav-list a[href=\"#/tickets/new\"]"
+    },
+    {
+      "label": "nav-settings",
+      "screens": ["tickets", "new-ticket", "settings"],
+      "a": "mat-nav-list a[href=\"#/settings\"]",
+      "b": "mat-nav-list a[href=\"#/settings\"]"
+    },
+    {
+      "label": "nav-help",
+      "screens": ["tickets", "new-ticket", "settings"],
+      "a": "mat-nav-list a[href=\"#/help\"]",
+      "b": "mat-nav-list a[href=\"#/help\"]"
+    },
+    {
+      "label": "open-tck-2001",
+      "screens": ["tickets"],
+      "a": "a[href=\"#/tickets/2001\"]",
+      "b": "a[href=\"#/tickets/2001\"]"
+    },
+    {
+      "label": "more-tck-2001",
+      "screens": ["tickets"],
+      "a": "button[aria-label=\"More actions for TCK-2001\"]",
+      "b": "button[aria-label=\"More actions for TCK-2001\"]"
+    },
+    {
+      "label": "open-tck-2002",
+      "screens": ["tickets"],
+      "a": "a[href=\"#/tickets/2002\"]",
+      "b": "a[href=\"#/tickets/2002\"]"
+    },
+    {
+      "label": "more-tck-2002",
+      "screens": ["tickets"],
+      "a": "button[aria-label=\"More actions for TCK-2002\"]",
+      "b": "button[aria-label=\"More actions for TCK-2002\"]"
+    },
+    {
+      "label": "open-tck-2003",
+      "screens": ["tickets"],
+      "a": "a[href=\"#/tickets/2003\"]",
+      "b": "a[href=\"#/tickets/2003\"]"
+    },
+    {
+      "label": "more-tck-2003",
+      "screens": ["tickets"],
+      "a": "button[aria-label=\"More actions for TCK-2003\"]",
+      "b": "button[aria-label=\"More actions for TCK-2003\"]"
+    },
+    {
+      "label": "open-tck-2004",
+      "screens": ["tickets"],
+      "a": "a[href=\"#/tickets/2004\"]",
+      "b": "a[href=\"#/tickets/2004\"]"
+    },
+    {
+      "label": "more-tck-2004",
+      "screens": ["tickets"],
+      "a": "button[aria-label=\"More actions for TCK-2004\"]",
+      "b": "button[aria-label=\"More actions for TCK-2004\"]"
+    },
+    {
+      "label": "search-tickets",
+      "screens": ["tickets"],
+      "a": "input[formcontrolname=\"search\"]",
+      "b": "input[formcontrolname=\"search\"]"
+    },
+    {
+      "label": "status-filter",
+      "screens": ["tickets"],
+      "a": "mat-select[formcontrolname=\"status\"]",
+      "b": "mat-select[formcontrolname=\"status\"]"
+    },
+    {
+      "label": "page-prev",
+      "screens": ["tickets"],
+      "a": "button.mat-mdc-paginator-navigation-previous",
+      "b": "button.mat-mdc-paginator-navigation-previous"
+    },
+    {
+      "label": "page-next",
+      "screens": ["tickets"],
+      "a": "button.mat-mdc-paginator-navigation-next",
+      "b": "button.mat-mdc-paginator-navigation-next"
+    },
+    {
+      "label": "snackbar-dismiss",
+      "screens": ["tickets"],
+      "a": ".cdk-overlay-container .mat-mdc-snack-bar-action",
+      "b": ".cdk-overlay-container .mat-mdc-snack-bar-action"
+    },
+    {
+      "label": "ticket-subject",
+      "screens": ["new-ticket"],
+      "a": "input[formcontrolname=\"subject\"]",
+      "b": "input[formcontrolname=\"subject\"]"
+    },
+    {
+      "label": "ticket-description",
+      "screens": ["new-ticket"],
+      "a": "textarea[formcontrolname=\"description\"]",
+      "b": "textarea[formcontrolname=\"description\"]"
+    },
+    {
+      "label": "ticket-priority",
+      "screens": ["new-ticket"],
+      "a": "mat-select[formcontrolname=\"priority\"]",
+      "b": "mat-select[formcontrolname=\"priority\"]"
+    },
+    {
+      "label": "ticket-assignee",
+      "screens": ["new-ticket"],
+      "a": "input[formcontrolname=\"assignee\"]",
+      "b": "input[formcontrolname=\"assignee\"]"
+    },
+    {
+      "label": "notify-requester",
+      "screens": ["new-ticket"],
+      "a": "mat-checkbox input.mdc-checkbox__native-control",
+      "b": "mat-checkbox input.mdc-checkbox__native-control"
+    },
+    {
+      "label": "cancel-ticket",
+      "screens": ["new-ticket"],
+      "a": "app-ticket-form button.mat-mdc-outlined-button",
+      "b": "app-ticket-form button.mat-mdc-outlined-button"
+    },
+    {
+      "label": "create-ticket",
+      "screens": ["new-ticket"],
+      "a": "app-ticket-form button[type=\"submit\"]",
+      "b": "app-ticket-form button[type=\"submit\"]"
+    },
+    {
+      "label": "toggle-email-alerts",
+      "screens": ["settings"],
+      "a": "mat-slide-toggle:nth-of-type(1) button[role=\"switch\"]",
+      "b": "mat-slide-toggle:nth-of-type(1) button[role=\"switch\"]"
+    },
+    {
+      "label": "toggle-compact-layout",
+      "screens": ["settings"],
+      "a": "mat-slide-toggle:nth-of-type(2) button[role=\"switch\"]",
+      "b": "mat-slide-toggle:nth-of-type(2) button[role=\"switch\"]"
+    },
+    {
+      "label": "language",
+      "screens": ["settings"],
+      "a": "mat-select[formcontrolname=\"language\"]",
+      "b": "mat-select[formcontrolname=\"language\"]"
+    },
+    {
+      "label": "save-settings",
+      "screens": ["settings"],
+      "a": "app-settings button.mat-mdc-unelevated-button",
+      "b": "app-settings button.mat-mdc-unelevated-button"
+    },
+    {
+      "label": "due-date",
+      "screens": ["new-ticket"],
+      "a": null,
+      "b": "input[formcontrolname=\"dueDate\"]"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
+<html>
+<head><title>Account entry</title><style type="text/css">
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; }
+  .hdr { background: #003366; color: #ffffff; font-weight: bold; }
+  .row0 { background: #ffffff; } .row1 { background: #eef2f7; }
+</style></head>
+<body>
+<form name="acctForm" action="account.html" method="post" onsubmit="return false">
+<table cellpadding="3" border="0">
+  <tr><td align="right"><label for="fld_1">Account name:</label></td><td><input type="text" name="acctName" id="fld_1" size="30" data-dr-gt="acct-name"></td></tr>
+  <tr><td align="right"><label for="fld_2">Owner:</label></td><td><input type="text" name="acctOwner" id="fld_2" size="30" data-dr-gt="acct-owner"></td></tr>
+  <tr><td align="right"><label for="fld_3">Branch:</label></td><td><input type="text" name="acctBranch" id="fld_3" size="30" data-dr-gt="acct-branch"></td></tr>
+  <tr><td align="right"><label for="fld_4">Type:</label></td><td><select name="acctType" id="fld_4" data-dr-gt="acct-type"><option>Savings</option><option>Current</option><option>Loan</option></select></td></tr>
+  <tr><td align="right"><label for="fld_5">Credit limit:</label></td><td><input type="text" name="acctLimit" id="fld_5" size="30" data-dr-gt="acct-limit"></td></tr>
+  <tr><td align="right"><label for="fld_6">Notes:</label></td><td><textarea name="notes" id="fld_6" rows="3" cols="30" data-dr-gt="acct-notes"></textarea></td></tr>
+</table>
+<div class="btnbar">
+<input type="submit" name="save" value="Save" data-dr-gt="save-account">
+<input type="button" name="back" value="Retour" onclick="history.back()" data-dr-gt="back">
+</div>
+</form>
+</body>
+</html>

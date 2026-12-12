@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Order console</title>
+  <style>
+    body { margin: 0; font: 12px tahoma, arial, sans-serif; }
+    .x-viewport { display: flex; }
+    .nav-panel { width: 200px; border-right: 1px solid #99bbe8; }
+    .center-panel { flex: 1; }
+    .x-panel-header { background: #dfe8f6; padding: 4px; font-weight: bold; }
+    .x-tree-root-ct { list-style: none; margin: 0; padding: 4px; }
+    .x-tool { width: 15px; height: 15px; float: right; cursor: pointer; background: #ccd; }
+    .x-btn button { border: 1px solid #99bbe8; background: #e4ecf7; padding: 2px 8px; }
+    .x-action-col-icon { width: 16px; height: 16px; cursor: pointer; background: #9ab; }
+    .x-form-trigger { width: 17px; height: 21px; cursor: pointer; background: #bcd; vertical-align: top; }
+    .x-form-item { margin: 4px 0; }
+  </style>
+</head>
+<body class="ext-chrome ext-webkit x-border-layout-ct">
+  <div id="app"></div>
+  <template id="shell">
+    <div id="{{:comp}}" class="x-viewport x-border-layout-ct">
+      <div id="{{:comp}}" class="x-panel x-border-panel nav-panel">
+        <div class="x-panel-header x-unselectable" id="{{:gen}}"><span class="x-panel-header-text" id="{{:gen}}">Navigation</span></div>
+        <div class="x-panel-bwrap" id="{{:gen}}"><div class="x-panel-body x-tree" id="{{:gen}}"><ul class="x-tree-root-ct x-tree-arrows" id="{{:gen}}">
+            <li class="x-tree-node"><div class="x-tree-node-el x-tree-node-leaf x-unselectable" id="{{:gen}}" ext:tree-node-id="xnode-{{:auto}}" unselectable="on"><span class="x-tree-node-indent"></span><img alt="" src="data:image/gif;base64,R0lGODlhAQABAID/AMDAwAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" class="x-tree-ec-icon x-tree-elbow"><a hidefocus="on" class="x-tree-node-anchor" href="#dashboard" tabindex="1" id="{{:gen}}" data-dr-gt="nav-dashboard"><span unselectable="on" id="{{:gen}}">Dashboard</span></a></div></li>
+            <li class="x-tree-node"><div class="x-tree-node-el x-tree-node-leaf x-unselectable" id="{{:gen}}" ext:tree-node-id="xnode-{{:auto}}" unselectable="on"><span class="x-tree-node-indent"></span><img alt="" src="data:image/gif;base64,R0lGODlhAQABAID/AMDAwAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" class="x-tree-ec-icon x-tree-elbow"><a hidefocus="on" class="x-tree-node-anchor" href="#orders" tabindex="1" id="{{:gen}}" data-dr-gt="nav-orders"><span unselectable="on" id="{{:gen}}">Orders</span></a></div></li>
+            <li class="x-tree-node"><div class="x-tree-node-el x-tree-node-leaf x-unselectable" id="{{:gen}}" ext:tree-node-id="xnode-{{:auto}}" unselectable="on"><span class="x-tree-node-indent"></span><img alt="" src="data:image/gif;base64,R0lGODlhAQABAID/AMDAwAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" class="x-tree-ec-icon x-tree-elbow"><a hidefocus="on" class="x-tree-node-anchor" href="#order-entry" tabindex="1" id="{{:gen}}" data-dr-gt="nav-order-entry"><span unselectable="on" id="{{:gen}}">Order entry</span></a></div></li>
+            <li class="x-tree-node"><div class="x-tree-node-el x-tree-node-leaf x-unselectable" id="{{:gen}}" ext:tree-node-id="xnode-{{:auto}}" unselectable="on"><span class="x-tree-node-indent"></span><img alt="" src="data:image/gif;base64,R0lGODlhAQABAID/AMDAwAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" class="x-tree-ec-icon x-tree-elbow"><a hidefocus="on" class="x-tree-node-anchor" href="#reports" tabindex="1" id="{{:gen}}" data-dr-gt="nav-reports"><span unselectable="on" id="{{:gen}}">Reports</span></a></div></li>
+        </ul></div></div>
+      </div>
+      <div id="{{:comp}}" class="x-panel x-border-panel center-panel"><div class="x-panel-body" id="center"></div></div>
+    </div>
+  </template>
+  <template data-route="#dashboard">
+      <div class="x-panel-tbar" id="{{:gen}}"><div id="{{:comp}}" class="x-toolbar x-small-editor x-toolbar-layout-ct"><table cellspacing="0" class="x-toolbar-ct"><tbody><tr><td class="x-toolbar-left" align="left"><table cellspacing="0"><tbody><tr class="x-toolbar-left-row"><td class="x-toolbar-cell" id="{{:gen}}"><table id="{{:comp}}" cellspacing="0" class="x-btn x-btn-noicon"><tbody class="x-btn-small x-btn-icon-small-left"><tr><td class="x-btn-ml"><i>&#160;</i></td><td class="x-btn-mc"><em unselectable="on"><button type="button" id="{{:gen}}" class=" x-btn-text" data-dr-gt="refresh-dashboard">Refresh</button></em></td><td class="x-btn-mr"><i>&#160;</i></td></tr></tbody></table></td><td class="x-toolbar-cell" id="{{:gen}}"><table id="{{:comp}}" cellspacing="0" class="x-btn x-btn-noicon"><tbody class="x-btn-small x-btn-icon-small-left"><tr><td class="x-btn-ml"><i>&#160;</i></td><td class="x-btn-mc"><em unselectable="on"><button type="button" id="{{:gen}}" class=" x-btn-text" data-dr-gt="export-dashboard">Export</button></em></td><td class="x-btn-mr"><i>&#160;</i></td></tr></tbody></table></td></tr></tbody></table></td></tr></tbody></table></div></div>
+      <div class="x-portal-column" id="{{:comp}}">
+        <div class="x-portlet x-panel" id="{{:comp}}"><div class="x-panel-header x-unselectable" id="{{:gen}}"><div class="x-tool x-tool-toggle" id="{{:gen}}" data-dr-gt="collapse-sales">&#160;</div><span class="x-panel-header-text">Sales summary</span></div><div class="x-panel-body" id="{{:gen}}">&#8212;</div></div>
+        <div class="x-portlet x-panel" id="{{:comp}}"><div class="x-panel-header x-unselectable" id="{{:gen}}"><div class="x-tool x-tool-toggle" id="{{:gen}}" data-dr-gt="collapse-backlog">&#160;</div><span class="x-panel-header-text">Backlog</span></div><div class="x-panel-body" id="{{:gen}}">&#8212;</div></div>
+      </div>
+  </template>
+  <template data-route="#orders">
+      <div class="x-panel-tbar" id="{{:gen}}"><div id="{{:comp}}" class="x-toolbar x-small-editor x-toolbar-layout-ct"><table cellspacing="0" class="x-toolbar-ct"><tbody><tr><td class="x-toolbar-left" align="left"><table cellspacing="0"><tbody><tr class="x-toolbar-left-row"><td class="x-toolbar-cell" id="{{:gen}}"><input type="text" size="20" autocomplete="off" id="{{:comp}}" name="query" class=" x-form-text x-form-field x-form-empty-field" data-dr-gt="search-orders"></td><td class="x-toolbar-cell" id="{{:gen}}"><table id="{{:comp}}" cellspacing="0" class="x-btn x-btn-noicon"><tbody class="x-btn-small x-btn-icon-small-left"><tr><td class="x-btn-ml"><i>&#160;</i></td><td class="x-btn-mc"><em unselectable="on"><button type="button" id="{{:gen}}" class=" x-btn-text" data-dr-gt="search-button">Search</button></em></td><td class="x-btn-mr"><i>&#160;</i></td></tr></tbody></table></td><td class="x-toolbar-cell" id="{{:gen}}"><table id="{{:comp}}" cellspacing="0" class="x-btn x-btn-noicon"><tbody class="x-btn-small x-btn-icon-small-left"><tr><td class="x-btn-ml"><i>&#160;</i></td><td class="x-btn-mc"><em unselectable="on"><button type="button" id="{{:gen}}" class=" x-btn-text" data-dr-gt="add-order">Add</button></em></td><td class="x-btn-mr"><i>&#160;</i></td></tr></tbody></table></td></tr></tbody></table></td></tr></tbody></table></div></div>
+      <div class="x-grid3" id="{{:gen}}"><div class="x-grid3-viewport">
+        <div class="x-grid3-header"><div class="x-grid3-header-inner"><table cellspacing="0"><thead><tr class="x-grid3-hd-row"><td class="x-grid3-hd x-grid3-cell x-grid3-td-0"><div class="x-grid3-hd-inner x-grid3-hd-0" unselectable="on">Order</div></td><td class="x-grid3-hd x-grid3-cell x-grid3-td-1"><div class="x-grid3-hd-inner x-grid3-hd-1" unselectable="on">Customer</div></td><td class="x-grid3-hd x-grid3-cell x-grid3-td-2"><div class="x-grid3-hd-inner x-grid3-hd-2" unselectable="on">Qty</div></td><td class="x-grid3-hd x-grid3-cell x-grid3-td-3"><div class="x-grid3-hd-inner x-grid3-hd-3" unselectable="on"></div></td></tr></thead></table></div></div>
+        <div class="x-grid3-scroller" id="{{:gen}}"><div class="x-grid3-body" id="{{:gen}}">
+            <div class="x-grid3-row" id="x-auto-{{:auto}}"><table class="x-grid3-row-table" cellspacing="0" cellpadding="0" border="0"><tbody><tr><td class="x-grid3-col x-grid3-cell x-grid3-td-0 x-grid3-cell-first" tabindex="-1"><div class="x-grid3-cell-inner x-grid3-col-0" unselectable="on">5001</div></td><td class="x-grid3-col x-grid3-cell x-grid3-td-1" tabindex="-1"><div class="x-grid3-cell-inner x-grid3-col-1" unselectable="on">Jane Example</div></td><td class="x-grid3-col x-grid3-cell x-grid3-td-2" tabindex="-1"><div class="x-grid3-cell-inner x-grid3-col-2" unselectable="on">12</div></td><td class="x-grid3-col x-grid3-cell x-grid3-td-3 x-action-col-cell x-grid3-cell-last" tabindex="-1"><div class="x-grid3-cell-inner x-grid3-col-3" unselectable="on"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAID/AMDAwAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" class="x-action-col-icon x-action-col-0 icon-edit" ext:qtip="Edit" data-dr-gt="edit-ord-5001"></div></td></tr></tbody></table></div>
+            <div class="x-grid3-row x-grid3-row-alt" id="x-auto-{{:auto}}"><table class="x-grid3-row-table" cellspacing="0" cellpadding="0" border="0"><tbody><tr><td class="x-grid3-col x-grid3-cell x-grid3-td-0 x-grid3-cell-first" tabindex="-1"><div class="x-grid3-cell-inner x-grid3-col-0" unselectable="on">5002</div></td><td class="x-grid3-col x-grid3-cell x-grid3-td-1" tabindex="-1"><div class="x-grid3-cell-inner x-grid3-col-1" unselectable="on">John Sample</div></td><td class="x-grid3-col x-grid3-cell x-grid3-td-2" tabindex="-1"><div class="x-grid3-cell-inner x-grid3-col-2" unselectable="on">3</div></td><td class="x-grid3-col x-grid3-cell x-grid3-td-3 x-action-col-cell x-grid3-cell-last" tabindex="-1"><div class="x-grid3-cell-inner x-grid3-col-3" unselectable="on"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAID/AMDAwAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" class="x-action-col-icon x-action-col-0 icon-edit" ext:qtip="Edit" data-dr-gt="edit-ord-5002"></div></td></tr></tbody></table></div>
+            <div class="x-grid3-row" id="x-auto-{{:auto}}"><table class="x-grid3-row-table" cellspacing="0" cellpadding="0" border="0"><tbody><tr><td class="x-grid3-col x-grid3-cell x-grid3-td-0 x-grid3-cell-first" tabindex="-1"><div class="x-grid3-cell-inner x-grid3-col-0" unselectable="on">5003</div></td><td class="x-grid3-col x-grid3-cell x-grid3-td-1" tabindex="-1"><div class="x-grid3-cell-inner x-grid3-col-1" unselectable="on">Alex Placeholder</div></td><td class="x-grid3-col x-grid3-cell x-grid3-td-2" tabindex="-1"><div class="x-grid3-cell-inner x-grid3-col-2" unselectable="on">40</div></td><td class="x-grid3-col x-grid3-cell x-grid3-td-3 x-action-col-cell x-grid3-cell-last" tabindex="-1"><div class="x-grid3-cell-inner x-grid3-col-3" unselectable="on"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAID/AMDAwAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" class="x-action-col-icon x-action-col-0 icon-edit" ext:qtip="Edit" data-dr-gt="edit-ord-5003"></div></td></tr></tbody></table></div>
+            <div class="x-grid3-row x-grid3-row-alt" id="x-auto-{{:auto}}"><table class="x-grid3-row-table" cellspacing="0" cellpadding="0" border="0"><tbody><tr><td class="x-grid3-col x-grid3-cell x-grid3-td-0 x-grid3-cell-first" tabindex="-1"><div class="x-grid3-cell-inner x-grid3-col-0" unselectable="on">5004</div></td><td class="x-grid3-col x-grid3-cell x-grid3-td-1" tabindex="-1"><div class="x-grid3-cell-inner x-grid3-col-1" unselectable="on">Sam Fictional</div></td><td class="x-grid3-col x-grid3-cell x-grid3-td-2" tabindex="-1"><div class="x-grid3-cell-inner x-grid3-col-2" unselectable="on">7</div></td><td class="x-grid3-col x-grid3-cell x-grid3-td-3 x-action-col-cell x-grid3-cell-last" tabindex="-1"><div class="x-grid3-cell-inner x-grid3-col-3" unselectable="on"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAID/AMDAwAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" class="x-action-col-icon x-action-col-0 icon-edit" ext:qtip="Edit" data-dr-gt="edit-ord-5004"></div></td></tr></tbody></table></div>
+        </div></div>
+      </div></div>
+      <div class="x-panel-bbar x-paging-toolbar" id="{{:gen}}"><div id="{{:comp}}" class="x-toolbar x-small-editor x-toolbar-layout-ct"><table cellspacing="0" class="x-toolbar-ct"><tbody><tr><td class="x-toolbar-left" align="left"><table cellspacing="0"><tbody><tr class="x-toolbar-left-row"><td class="x-toolbar-cell" id="{{:gen}}"><table id="{{:comp}}" cellspacing="0" class="x-btn x-btn-icon" ext:qtip="First Page"><tbody class="x-btn-small x-btn-icon-small-left"><tr><td class="x-btn-ml"><i>&#160;</i></td><td class="x-btn-mc"><em unselectable="on"><button type="button" id="{{:gen}}" class=" x-btn-text x-tbar-page-first" data-dr-gt="page-first">&#160;</button></em></td><td class="x-btn-mr"><i>&#160;</i></td></tr></tbody></table></td><td class="x-toolbar-cell" id="{{:gen}}"><table id="{{:comp}}" cellspacing="0" class="x-btn x-btn-icon" ext:qtip="Previous Page"><tbody class="x-btn-small x-btn-icon-small-left"><tr><td class="x-btn-ml"><i>&#160;</i></td><td class="x-btn-mc"><em unselectable="on"><button type="button" id="{{:gen}}" class=" x-btn-text x-tbar-page-prev" data-dr-gt="page-prev">&#160;</button></em></td><td class="x-btn-mr"><i>&#160;</i></td></tr></tbody></table></td><td class="x-toolbar-cell" id="{{:gen}}"><table id="{{:comp}}" cellspacing="0" class="x-btn x-btn-icon" ext:qtip="Next Page"><tbody class="x-btn-small x-btn-icon-small-left"><tr><td class="x-btn-ml"><i>&#160;</i></td><td class="x-btn-mc"><em unselectable="on"><button type="button" id="{{:gen}}" class=" x-btn-text x-tbar-page-next" data-dr-gt="page-next">&#160;</button></em></td><td class="x-btn-mr"><i>&#160;</i></td></tr></tbody></table></td><td class="x-toolbar-cell" id="{{:gen}}"><table id="{{:comp}}" cellspacing="0" class="x-btn x-btn-icon" ext:qtip="Last Page"><tbody class="x-btn-small x-btn-icon-small-left"><tr><td class="x-btn-ml"><i>&#160;</i></td><td class="x-btn-mc"><em unselectable="on"><button type="button" id="{{:gen}}" class=" x-btn-text x-tbar-page-last" data-dr-gt="page-last">&#160;</button></em></td><td class="x-btn-mr"><i>&#160;</i></td></tr></tbody></table></td></tr></tbody></table></td></tr></tbody></table></div></div>
+  </template>
+  <template data-route="#order-entry">
+      <form class="x-form" id="{{:comp}}" method="post" onsubmit="return false">
+        <div class="x-panel-body x-form-panel" id="{{:gen}}">
+          <div class="x-form-item" tabindex="-1" id="{{:gen}}"><label for="{{customer:comp}}" class="x-form-item-label" id="{{:gen}}">Customer:</label><div class="x-form-element" id="{{:gen}}"><div class="x-form-field-wrap x-form-field-trigger-wrap" id="{{:gen}}"><input type="text" size="24" autocomplete="off" id="{{customer:comp}}" name="customer" class=" x-form-text x-form-field" data-dr-gt="customer"><img alt="" src="data:image/gif;base64,R0lGODlhAQABAID/AMDAwAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" class="x-form-trigger x-form-arrow-trigger" id="{{:gen}}" data-dr-gt="customer-trigger"></div></div><div class="x-form-clear-left"></div></div>
+          <div class="x-form-item" tabindex="-1" id="{{:gen}}"><label for="{{quantity:comp}}" class="x-form-item-label" id="{{:gen}}">Quantity:</label><div class="x-form-element" id="{{:gen}}"><input type="text" size="20" autocomplete="off" id="{{quantity:comp}}" name="quantity" class=" x-form-text x-form-field x-form-num-field" data-dr-gt="quantity"></div><div class="x-form-clear-left"></div></div>
+          <div class="x-form-item" tabindex="-1" id="{{:gen}}"><label for="{{shipDate:comp}}" class="x-form-item-label" id="{{:gen}}">Ship date:</label><div class="x-form-element" id="{{:gen}}"><input type="text" size="12" autocomplete="off" id="{{shipDate:comp}}" name="shipDate" class=" x-form-text x-form-field" data-dr-gt="ship-date"></div><div class="x-form-clear-left"></div></div>
+          <div class="x-form-item" tabindex="-1" id="{{:gen}}"><label for="{{notes:comp}}" class="x-form-item-label" id="{{:gen}}">Notes:</label><div class="x-form-element" id="{{:gen}}"><textarea id="{{notes:comp}}" name="notes" class=" x-form-textarea x-form-field" autocomplete="off" data-dr-gt="notes"></textarea></div><div class="x-form-clear-left"></div></div>
+          <div class="x-form-item" tabindex="-1" id="{{:gen}}"><label for="{{express:comp}}" class="x-form-item-label" id="{{:gen}}">Express:</label><div class="x-form-element" id="{{:gen}}"><input type="checkbox" autocomplete="off" id="{{express:comp}}" name="express" class=" x-form-checkbox x-form-field" data-dr-gt="express"></div><div class="x-form-clear-left"></div></div>
+        </div>
+        <div class="x-panel-footer" id="{{:gen}}"><div class="x-panel-btns x-panel-btns-right" id="{{:gen}}"><div id="{{:comp}}" class="x-toolbar x-small-editor x-toolbar-layout-ct"><table cellspacing="0" class="x-toolbar-ct"><tbody><tr><td class="x-toolbar-left" align="left"><table cellspacing="0"><tbody><tr class="x-toolbar-left-row"><td class="x-toolbar-cell" id="{{:gen}}"><table id="{{:comp}}" cellspacing="0" class="x-btn x-btn-noicon"><tbody class="x-btn-small x-btn-icon-small-left"><tr><td class="x-btn-ml"><i>&#160;</i></td><td class="x-btn-mc"><em unselectable="on"><button type="button" id="{{:gen}}" class=" x-btn-text" data-dr-gt="save-order">Save</button></em></td><td class="x-btn-mr"><i>&#160;</i></td></tr></tbody></table></td><td class="x-toolbar-cell" id="{{:gen}}"><table id="{{:comp}}" cellspacing="0" class="x-btn x-btn-noicon"><tbody class="x-btn-small x-btn-icon-small-left"><tr><td class="x-btn-ml"><i>&#160;</i></td><td class="x-btn-mc"><em unselectable="on"><button type="button" id="{{:gen}}" class=" x-btn-text" data-dr-gt="cancel-order">Cancel</button></em></td><td class="x-btn-mr"><i>&#160;</i></td></tr></tbody></table></td></tr></tbody></table></td></tr></tbody></table></div></div></div>
+      </form>
+  </template>
+  <script>
+    // {{key:counter}} in a template becomes that counter's next id, once per
+    // key per render; {{:counter}} is always a new one.
+    const formats = {
+      // Ext.id() and GXT's x-auto ids are counters; the start differs per load.
+      gen: { start: () => Math.floor(Math.random() * 1e6), format: (n) => `ext-gen${n}` },
+      comp: { start: () => Math.floor(Math.random() * 1e6), format: (n) => `ext-comp-${n}` },
+      auto: { start: () => Math.floor(Math.random() * 1e6), format: (n) => `x-auto-${n}` },
+    };
+    const counters = {};
+    const nextId = (counter) => {
+      if (!(counter in counters)) counters[counter] = formats[counter].start();
+      return formats[counter].format(counters[counter]++);
+    };
+    const stamp = (html) => {
+      const ids = {};
+      return html.replace(/\{\{([\w-]*):(\w+)\}\}/g, (_, key, counter) => {
+        if (!key) return nextId(counter);
+        if (!(key in ids)) ids[key] = nextId(counter);
+        return ids[key];
+      });
+    };
+    const fromTemplate = (selector) => {
+      const tpl = document.querySelector(selector);
+      return tpl ? stamp(tpl.innerHTML) : "";
+    };
+    document.getElementById("app").innerHTML = fromTemplate("#shell");
+    const render = () => {
+      document.getElementById("center").innerHTML = fromTemplate(`template[data-route="${location.hash || "#dashboard"}"]`);
+    };
+    addEventListener("hashchange", render);
+    render();
+  </script>
+</body>
+</html>
