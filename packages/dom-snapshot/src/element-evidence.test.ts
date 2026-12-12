@@ -221,6 +221,19 @@ describe("collectElementRecords: privacy", () => {
     expect(attribute(record!, "data-row")).toMatch(/^#h:[0-9a-z]+:text$/);
   });
 
+  it("hashes single-word text attributes, which can still be a name", () => {
+    render(
+      '<button title="Jane" alt="Smith" aria-label="Jane" data-x="ok">Save</button>',
+    );
+
+    const [record] = collect().records;
+
+    expect(attribute(record!, "title")).toMatch(/^#h:/);
+    expect(attribute(record!, "aria-label")).toBe(attribute(record!, "title"));
+    expect(attribute(record!, "data-x")).toBe("ok");
+    expect(JSON.stringify(record)).not.toMatch(/Jane|Smith/);
+  });
+
   it("lets no page text leave in a record", () => {
     render(
       '<main><h1>Chart for Jane Smith</h1><button aria-label="Call Jane Smith">Call</button></main>',
@@ -261,7 +274,9 @@ describe("collectElementRecords: privacy", () => {
 describe("minimiseValue", () => {
   it("keeps identifiers and shapes PII, record numbers, GUIDs and free text", () => {
     expect(minimiseValue("save-btn", "s")).toBe("save-btn");
-    expect(minimiseValue("toolbar/actions[0]", "s")).toBe("toolbar/actions[0]");
+    expect(minimiseValue("toolbar.actions[0]", "s")).toBe("toolbar.actions[0]");
+    expect(minimiseValue("/patients/1234", "s")).toMatch(/:url$/);
+    expect(minimiseValue("patients/1234/chart", "s")).toMatch(/^#h:/);
     expect(minimiseValue("john@x.com", "s")).toMatch(/:pii$/);
     expect(minimiseValue("order-123456", "s")).toMatch(/:pii$/);
     expect(minimiseValue("123456", "s")).toMatch(/:digits$/);

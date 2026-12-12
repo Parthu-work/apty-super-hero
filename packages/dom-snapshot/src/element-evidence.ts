@@ -205,7 +205,19 @@ const TOKEN_LIST_ATTRIBUTES = new Set([
   "aria-owns",
 ]);
 
-const IDENTIFIER = /^[A-Za-z0-9_:.\-[\]/]{1,120}$/;
+/** Human-readable text: one word of it can still be a name, so it is only ever kept as a hash. */
+const TEXT_BEARING_ATTRIBUTES = new Set([
+  "title",
+  "alt",
+  "placeholder",
+  "aria-label",
+  "aria-valuetext",
+  "aria-placeholder",
+  "aria-roledescription",
+  "label",
+]);
+
+const IDENTIFIER = /^[A-Za-z0-9_:.\-[\]]{1,120}$/;
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LONG_HEX = /^[0-9a-f]{16,}$/i;
 const DIGITS_ONLY = /^[\d\s.,:#/+()-]+$/;
@@ -245,6 +257,7 @@ export function valueShapeClass(value: string): ValueShapeClass {
 export function isIdentifierShaped(value: string): boolean {
   return (
     IDENTIFIER.test(value) &&
+    !URL_LIKE.test(value) &&
     piiShapeOf(value) === null &&
     !GUID.test(value) &&
     !LONG_HEX.test(value)
@@ -465,7 +478,11 @@ function minimiseAttribute(
   salt: string,
   forceShape: boolean,
 ): string {
-  if (forceShape || isPrivateAttribute(name, value)) {
+  if (
+    forceShape ||
+    TEXT_BEARING_ATTRIBUTES.has(name) ||
+    isPrivateAttribute(name, value)
+  ) {
     return value === "" ? value : shapeToken(value, salt);
   }
   if (!TOKEN_LIST_ATTRIBUTES.has(name)) return minimiseValue(value, salt);
