@@ -10,8 +10,9 @@
  * that already exist on the snapshot it's given.
  *
  * Cross-snapshot stability (spec section 18/23) is tracked with a LOGICAL
- * fingerprint (`computeElementFingerprint` — tag/role/accessible-name/
- * stable-attributes/text sample), not raw DOM-node identity and not array
+ * fingerprint (`computeElementFingerprint` — tag, stable attributes (role
+ * included), stable classes, a hash of the normalised accessible name and
+ * a hash of the nearest landmark), not raw DOM-node identity and not
  * position: a framework can replace the underlying node on rerender while
  * the logical control persists, and a fingerprint match survives that. The
  * previously-chosen selector for a matched fingerprint is re-queried
@@ -48,10 +49,10 @@
  *   to `maxStyleChecks` elements (default 2000) to avoid forcing a full-page
  *   style recalculation on very large pages; elements beyond that bound are
  *   assumed visible/non-overlay rather than the audit becoming slow/blocking.
- * - A fingerprint collision (two distinct elements sharing tag/role/name/
- *   stable-attrs/text-sample) is detected explicitly: every element sharing
- *   a fingerprint with another element in THIS snapshot is reported
- *   `AMBIGUOUS`, never silently resolved by taking the first match.
+ * - Elements sharing a fingerprint in THIS snapshot form a group and are
+ *   told apart by their order (`withOrdinal`): they are tracked and keep
+ *   their place in the stability denominator, but are never sampled for
+ *   cross-state replay, where an order-only identity means nothing.
  */
 
 import { captureSelector } from "./apty-selector.js";
@@ -73,7 +74,9 @@ import {
 } from "./health-privacy.js";
 import {
   computeComposedFingerprint,
+  type ElementIdentityLookup,
   type ElementResolution,
+  elementIdentities,
   extractElementAttributes,
   hasAccessibleName,
   hashFingerprint,
@@ -484,6 +487,35 @@ function recordSelectorOutcome(
   }
 }
 
+interface CandidateIdentities {
+  of(el: Element): { fingerprint: string; identity: string };
+  groupSize(fingerprint: string): number;
+  lookup: ElementIdentityLookup;
+}
+
+function candidateIdentities(
+  fingerprints: ReadonlyMap<Element, string>,
+): CandidateIdentities {
+  const byElement = elementIdentities(
+    [...fingerprints.keys()],
+    (el) => fingerprints.get(el)!,
+  );
+  const sizes = new Map<string, number>();
+  for (const fingerprint of fingerprints.values()) {
+    sizes.set(fingerprint, (sizes.get(fingerprint) ?? 0) + 1);
+  }
+  return {
+    of: (el) => {
+      const known = byElement.get(el);
+      if (known) return known;
+      const fingerprint = computeComposedFingerprint(el);
+      return { fingerprint, identity: fingerprint };
+    },
+    groupSize: (fingerprint) => sizes.get(fingerprint) ?? 1,
+    lookup: (el) => byElement.get(el)?.identity,
+  };
+}
+
 function analyzeInteractiveElement(
   el: Element,
   root: ParentNode,
@@ -491,7 +523,7 @@ function analyzeInteractiveElement(
   hasMultiSnapshotEvidence: boolean,
   previousRegistry: Map<string, RegistryEntry>,
   currentRegistry: Map<string, RegistryEntry>,
-  duplicateFingerprintsThisSnapshot: Set<string>,
+  identities: CandidateIdentities,
   hostCache: Map<Element, ElementResolution>,
   frameKey: string,
 ): void {
@@ -504,22 +536,14 @@ function analyzeInteractiveElement(
   );
   const hitTest = hitTestElement(el, state.policy);
   const accessibleName = hasAccessibleName(el);
-  const fingerprint = computeComposedFingerprint(el);
-  const fingerprintIsAmbiguous =
-    duplicateFingerprintsThisSnapshot.has(fingerprint);
+  const { fingerprint, identity } = identities.of(el);
+  const inGroup = identities.groupSize(fingerprint) > 1;
 
-  const previous = previousRegistry.get(fingerprint);
+  const previous = previousRegistry.get(identity);
   let stability: StabilityVerdict;
   let nodeReplaced = false;
 
-  if (fingerprintIsAmbiguous) {
-    // Two or more distinct elements in THIS snapshot share the fingerprint —
-    // correlation cannot safely attribute a previous entry (or anchor a
-    // future one) to any single one of them, so every element sharing it is
-    // reported AMBIGUOUS rather than one silently winning "first match".
-    stability = "AMBIGUOUS";
-    state.stability.ambiguous++;
-  } else if (!hasMultiSnapshotEvidence) {
+  if (!hasMultiSnapshotEvidence) {
     stability = "UNKNOWN";
   } else if (!previous) {
     stability = "NEW";
@@ -541,7 +565,8 @@ function analyzeInteractiveElement(
       const verification = verifyStoredSelection(
         el.ownerDocument,
         previous.selection,
-        fingerprint,
+        identity,
+        identities.lookup,
       );
       switch (verification.verdict) {
         case "DIRECT_STABLE":
@@ -601,11 +626,8 @@ function analyzeInteractiveElement(
     }
   }
 
-  // An ambiguous-fingerprint element is never trusted as a future "previous"
-  // anchor either — degrade to "not tracked" for next time, never a false
-  // stability claim built on an unreliable identity.
-  if (!fingerprintIsAmbiguous && !currentRegistry.has(fingerprint)) {
-    currentRegistry.set(fingerprint, {
+  if (!currentRegistry.has(identity)) {
+    currentRegistry.set(identity, {
       el,
       selection: resolution.selection,
       id: attributes.id,
@@ -691,10 +713,11 @@ function analyzeInteractiveElement(
   // A bounded sample of this element's real Apty-style path, for a caller
   // (application-audit.ts) to later REPLAY against a different discovered
   // application state — cross-STATE validation, never cross-snapshot-only.
-  // Never sampled from an ambiguous-fingerprint or unresolved element: a
-  // colliding or nonexistent anchor is useless as a later identity check.
+  // Never sampled from a fingerprint group or an unresolved element: at
+  // another state an order-only identity, or a nonexistent anchor, is
+  // useless as an identity check.
   if (
-    !fingerprintIsAmbiguous &&
+    !inGroup &&
     resolution.elementRef &&
     resolution.outcome !== "AMBIGUOUS" &&
     resolution.outcome !== "WRONG_TARGET" &&
@@ -917,24 +940,16 @@ export async function collectDomHealthSnapshot(
     ? state.interactiveCandidates.slice(0, elementCeiling)
     : state.interactiveCandidates;
 
-  // Pre-pass: find every fingerprint shared by 2+ elements in THIS
-  // snapshot before doing any stability comparison, so a collision can be
-  // reported AMBIGUOUS for every element that shares it — never resolved
-  // by whichever one happens to be analyzed first.
-  const fingerprintCounts = new Map<string, number>();
+  // Pre-pass, under the budget: every candidate's fingerprint, and its
+  // ordinal among the candidates sharing it, before any stability
+  // comparison, so a group's members keep their order-based identities
+  // whichever is analyzed first.
+  const fingerprints = new Map<Element, string>();
   for (const { el } of candidatesToAnalyze) {
-    await budget.tick();
-    const fingerprint = computeComposedFingerprint(el);
-    fingerprintCounts.set(
-      fingerprint,
-      (fingerprintCounts.get(fingerprint) ?? 0) + 1,
-    );
+    if (await budget.tick()) break;
+    fingerprints.set(el, computeComposedFingerprint(el));
   }
-  const duplicateFingerprintsThisSnapshot = new Set(
-    Array.from(fingerprintCounts.entries())
-      .filter(([, count]) => count > 1)
-      .map(([fingerprint]) => fingerprint),
-  );
+  const identities = candidateIdentities(fingerprints);
 
   const hostCache = new Map<Element, ElementResolution>();
   const frameKey = options.frameContext?.frameKey ?? "";
@@ -948,7 +963,7 @@ export async function collectDomHealthSnapshot(
       hasMultiSnapshotEvidence,
       previousRegistry,
       currentRegistry,
-      duplicateFingerprintsThisSnapshot,
+      identities,
       hostCache,
       frameKey,
     );

@@ -295,11 +295,10 @@ describe("collectDomHealthSnapshot — cross-STATE stability (real DES replay of
     expect(snapshot.dynamicAttributes.hasMultiSnapshotEvidence).toBe(false);
   });
 
-  it("reports AMBIGUOUS, never a silent first-match STABLE, when two elements in the same snapshot share a fingerprint", async () => {
+  it("reports elements sharing a fingerprint as a group, not as AMBIGUOUS", async () => {
     // Two structurally identical, unlabeled buttons under different parents:
-    // same tag, no id/class/aria-label/name, same text, same nth-of-type
-    // index relative to their own parent — a genuine fingerprint collision,
-    // not a contrived one.
+    // same tag, no id/class/aria-label/name, same text — a genuine
+    // fingerprint collision. Their order tells them apart (B11).
     setHtml(`
       <div><button>Ok</button></div>
       <div><button>Ok</button></div>
@@ -309,33 +308,85 @@ describe("collectDomHealthSnapshot — cross-STATE stability (real DES replay of
       freshAudit: true,
     });
 
-    expect(snapshot.stability.ambiguous).toBe(2);
+    expect(snapshot.stability.ambiguous).toBe(0);
     for (const report of snapshot.elementReports) {
-      expect(report.stability).toBe("AMBIGUOUS");
+      expect(report.stability).toBe("UNKNOWN");
     }
   });
 
-  it("does not let an ambiguous-fingerprint element poison a later snapshot's correlation", async () => {
+  it("gives each member of a fingerprint group its own previous entry, never whichever was registered first", async () => {
     setHtml(`
       <div><button>Ok</button></div>
       <div><button>Ok</button></div>
     `);
     await collectDomHealthSnapshot(document, { freshAudit: true });
 
-    // Resolve the collision: give one of them a stable, unique identity.
-    document.querySelectorAll("button")[0]!.id = "unique-ok";
+    document.querySelectorAll("button")[1]!.setAttribute("name", "other");
     const second = await collectDomHealthSnapshot(document, {
       freshAudit: false,
     });
 
-    const unique = second.elementReports.find(
-      (r) => r.attributes.id === "unique-ok",
+    const [kept, renamed] = second.elementReports;
+    expect(kept?.stability).toBe("POSITIONAL_STABLE");
+    expect(renamed?.stability).toBe("NEW");
+    expect(second.stability.detached).toBe(1);
+  });
+});
+
+describe("collectDomHealthSnapshot — B11: the fingerprint carries no position", () => {
+  it("reports a swapped pair of positional siblings as WRONG_TARGET, never as stable, new or detached", async () => {
+    setHtml(`<div id="bar"><button>Save</button><button>Cancel</button></div>`);
+    const first = await collectDomHealthSnapshot(document, {
+      freshAudit: true,
+    });
+    expect(first.elementReports.every((r) => r.usesPositionalSelector)).toBe(
+      true,
     );
-    // Never falsely stable against whichever of the two colliding entries
-    // happened to be registered first in the prior snapshot.
-    expect(unique?.stability).not.toBe("DIRECT_STABLE");
-    expect(unique?.stability).not.toBe("RECOVERED_STABLE");
-    expect(unique?.stability).not.toBe("POSITIONAL_STABLE");
+
+    const bar = document.getElementById("bar")!;
+    bar.insertBefore(bar.children[1]!, bar.children[0]!);
+    const second = await collectDomHealthSnapshot(document, {
+      freshAudit: false,
+    });
+
+    expect(second.stability.new).toBe(0);
+    expect(second.stability.detached).toBe(0);
+    expect(second.stability.trackedFromPrevious).toBe(2);
+    for (const report of second.elementReports) {
+      expect(report.stability).toBe("WRONG_TARGET");
+    }
+  });
+
+  it("keeps a swapped pair of attribute-anchored siblings correlated, not new + detached", async () => {
+    setHtml(
+      `<div id="bar"><button name="save">Save</button><button name="cancel">Cancel</button></div>`,
+    );
+    await collectDomHealthSnapshot(document, { freshAudit: true });
+
+    const bar = document.getElementById("bar")!;
+    bar.insertBefore(bar.children[1]!, bar.children[0]!);
+    const second = await collectDomHealthSnapshot(document, {
+      freshAudit: false,
+    });
+
+    expect(second.stability.new).toBe(0);
+    expect(second.stability.detached).toBe(0);
+    expect(second.stability.directStable).toBe(2);
+  });
+
+  it("tracks elements sharing a fingerprint as a group by ordinal and keeps them in the denominator", async () => {
+    setHtml(`
+      <div><button>Ok</button></div>
+      <div><button>Ok</button></div>
+    `);
+    await collectDomHealthSnapshot(document, { freshAudit: true });
+    const second = await collectDomHealthSnapshot(document, {
+      freshAudit: false,
+    });
+
+    expect(second.stability.trackedFromPrevious).toBe(2);
+    expect(second.stability.ambiguous).toBe(0);
+    expect(second.stability.positionalStable).toBe(2);
   });
 });
 
@@ -509,7 +560,12 @@ describe("collectDomHealthSnapshot — elements inside shadow roots", () => {
   });
 
   it("samples each control with its host chain and tells sibling roots apart", async () => {
-    identicalShadowItems();
+    // Hosts that differ only by position form one fingerprint group (B11)
+    // and are not sampled; these differ by an attribute.
+    setHtml('<x-item name="first"></x-item><x-item name="second"></x-item>');
+    for (const host of Array.from(document.querySelectorAll("x-item"))) {
+      host.attachShadow({ mode: "open" }).innerHTML = "<button>Go</button>";
+    }
 
     const snapshot = await collectDomHealthSnapshot(document);
     const [first, second] = snapshot.elementPathSamples;

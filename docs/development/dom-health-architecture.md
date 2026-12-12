@@ -619,6 +619,20 @@ the Apty 5.x player looks it up:
 It then checks that the element found carries the logical fingerprint
 captured with the selection.
 
+The fingerprint (`computeElementFingerprint`) is the tag, the stable
+attributes (not `id`), the stable class tokens, the Angular encapsulation
+attributes without their build number, a hash of the normalised accessible
+name (lower-cased, digit runs collapsed; a field's typed content never
+counts) and a hash of the nearest landmark. It carries no position, so two
+siblings that swap keep their identities: a stored positional selector
+then finds the other sibling and reports `WRONG_TARGET`, and an
+attribute-anchored one stays `DIRECT_STABLE`, never new + detached.
+Elements that still share a fingerprint in one snapshot form a group and
+are told apart by their order (`withOrdinal`). They are tracked and stay in
+the stability denominator, but are not sampled for cross-state replay,
+where an order-only identity means nothing. Names and landmarks are hashed
+inside the frame; samples carry only a hash of the whole fingerprint.
+
 The check never regenerates a selector at the new state to compare it
 with the old one. It also does not run DES path recovery: the 5.x player
 keeps that fallback off (see `des-engine.md`).
@@ -669,8 +683,10 @@ control that is unique only inside a one-element shadow root, behind a host
 that can be found only by position, is reported `POSITIONAL_ONLY`, not
 `DIRECT_SUCCESS`. Its `bestSelector` is the hops joined with ` >>> `, which
 is diagnostic text, not one CSS selector. The cross-snapshot fingerprint
-(`computeComposedFingerprint`) includes the hosts too, so identical
-controls in sibling shadow roots no longer collide as `AMBIGUOUS`.
+(`computeComposedFingerprint`) includes the hosts too (without their
+accessible names, which are the text of everything they render), so
+controls in sibling shadow roots are told apart by their hosts and their
+slotted labels; identical ones form a fingerprint group.
 
 ## Performance budget (brief section 4.11)
 
