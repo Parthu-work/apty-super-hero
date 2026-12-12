@@ -8,6 +8,7 @@ work [`docs/STATUS.md`](../STATUS.md) lists as open; the rest are in
 - `llm/`, `prod/`: open in STATUS.md (LLM Phases B and C; R6 and R9), and linked from STATUS.md and `REVIEW.md`.
 - `widget-network.md`: the Widget network calls item is open in STATUS.md.
 - `kb-rag/`: KB retrieval is open in STATUS.md; `decisions.md` holds the owner decisions D-KB1 to D-KB9, which `DECISIONS.md` links to; `FIXES.md` is the K10–K20 prompt.
+- `dom-readiness/`: DOM Readiness DR1 is open in STATUS.md; `MASTER-DR1.md` is the master prompt that runs all five parts; `FIXES-DR1.md` is the per-package detail for Parts B, F, V, S and K, with owner decisions D-DR1 to D-DR9. The design it implements is [`docs/development/dom-readiness-design.md`](../development/dom-readiness-design.md).
 - `se-flow/IMPLEMENTATION-PROMPT.md`: the master prompt for the SE debugging flow (replay, both versions, live checklist, Ask Dapty, Ask AI anyway), from `docs/development/se-flow-architecture.md` and `se-flow-coverage.md`.
 - `se-flow/PHASE-1-WORKFLOWS.md`: Phase 1 of the master prompt — workflows only, for 4.x and 5.x, with all shared foundations. Later phases: element content (tooltips, launchers, validations), engagement content (announcements, checklists, knowledge content, onboarding), widget and the rest, then hardening.
 - `se-flow/PHASE-1-COMPLETION.md`: the prompt that finishes Phase 1 (workflows): the owner's hand-test findings, the 56 remaining conditions, WP13–15, and the REPORT format for the review session.
