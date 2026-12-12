@@ -154,14 +154,24 @@ export type SelectorStrategy =
  * one application state still resolve correctly when the application
  * changes state" — a materially different, stronger question than same-state
  * volatility. Bounded per snapshot (see `health-collector.ts`'s
- * `MAX_ELEMENT_PATH_SAMPLES`) so the message payload never grows unbounded
- * on a huge page. Never includes an element whose fingerprint collided with
- * another element in the same snapshot (an ambiguous anchor is useless for
- * later identity verification).
+ * `MAX_ELEMENT_PATH_SAMPLES`), most important first (`importance`), so the
+ * message payload never grows unbounded on a huge page. Never includes an
+ * element whose fingerprint it shares with another element in the same
+ * snapshot (an order-only identity is useless at another state).
  */
+/**
+ * Which sampled elements matter most for cross-state replay: 0 for a
+ * control in the main region, 1 for one elsewhere, 2 for page chrome
+ * (header, navigation, footer, aside). Lower comes first.
+ */
+export type SampleImportance = 0 | 1 | 2;
+
 export interface ElementPathSample {
   /** `computeComposedFingerprint`: the element and every shadow host above it. */
   fingerprint: string;
+  /** The presence key: the fingerprint without position. A frame where no element carries it reports the sample `ABSENT` on replay. Equal to `fingerprint`, since members of a fingerprint group are never sampled. */
+  presenceKey: string;
+  importance: SampleImportance;
   /** Root-aware reference, replayed from the top of the document by `replayElementRefs`. */
   ref: ElementRef;
   tagName: string;

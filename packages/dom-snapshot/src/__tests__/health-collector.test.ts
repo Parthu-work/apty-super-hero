@@ -3,6 +3,11 @@ import {
   __resetDomHealthRegistryForTests,
   collectDomHealthSnapshot,
 } from "../health-collector";
+import {
+  computeComposedFingerprint,
+  hashFingerprint,
+  replayElementRefs,
+} from "../health-selector-engine";
 
 function setHtml(html: string) {
   document.body.innerHTML = html;
@@ -330,6 +335,73 @@ describe("collectDomHealthSnapshot — cross-STATE stability (real DES replay of
     expect(kept?.stability).toBe("POSITIONAL_STABLE");
     expect(renamed?.stability).toBe("NEW");
     expect(second.stability.detached).toBe(1);
+  });
+});
+
+describe("cross-state replay — B9: absent elements are not broken selectors", () => {
+  const header = `<header><input type="search" name="q" aria-label="Search"></header>`;
+
+  it("reports the seed page's form controls ABSENT on a list page and the shared header search DIRECT_STABLE", async () => {
+    setHtml(`${header}<main><form>
+      <label for="first">First name</label><input id="first" name="first">
+      <select name="sex" aria-label="Sex"><option>F</option></select>
+      <button name="save">Save</button>
+    </form></main>`);
+    const seed = await collectDomHealthSnapshot(document);
+    const searchKey = hashFingerprint(
+      computeComposedFingerprint(document.querySelector('[type="search"]')!),
+    );
+    const samples = seed.elementPathSamples.map((s) => ({
+      fingerprint: s.fingerprint,
+      presenceKey: s.presenceKey,
+      ref: s.ref,
+    }));
+    expect(samples).toHaveLength(5);
+
+    setHtml(
+      `${header}<main><table><tr><td><a href="/orders/1">Order</a></td></tr></table></main>`,
+    );
+    const results = replayElementRefs(document, samples);
+
+    const search = samples.findIndex((s) => s.fingerprint === searchKey);
+    expect(results[search]?.verdict).toBe("DIRECT_STABLE");
+    expect(
+      results.filter((_, i) => i !== search).map((r) => r.verdict),
+    ).toEqual(["ABSENT", "ABSENT", "ABSENT", "ABSENT"]);
+  });
+
+  it("still reports a present element whose stored selector misses it as NOT_RESOLVED", async () => {
+    setHtml(
+      `<main><button id="go-now">Go</button><button id="stop-now">Stop</button></main>`,
+    );
+    const seed = await collectDomHealthSnapshot(document);
+    const [sample] = seed.elementPathSamples;
+    expect(sample?.selector).toContain("go-now");
+
+    setHtml(
+      `<main><button id="go-later">Go</button><button id="stop-now">Stop</button></main>`,
+    );
+    const [result] = replayElementRefs(document, [sample!]);
+
+    expect(result?.verdict).toBe("NOT_RESOLVED");
+  });
+
+  it("samples controls in the main region first, then the rest, then page chrome", async () => {
+    setHtml(`
+      <nav><a href="/a">A</a></nav>
+      <div><button name="loose">Loose</button></div>
+      <main><button name="primary">Primary</button></main>
+    `);
+    const snapshot = await collectDomHealthSnapshot(document);
+
+    expect(snapshot.elementPathSamples.map((s) => s.tagName)).toEqual([
+      "button",
+      "button",
+      "a",
+    ]);
+    expect(snapshot.elementPathSamples.map((s) => s.importance)).toEqual([
+      0, 1, 2,
+    ]);
   });
 });
 

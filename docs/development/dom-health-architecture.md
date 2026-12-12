@@ -653,6 +653,27 @@ The resulting `StabilityVerdict`:
 Samples stored as `ElementRef` version 1, before selections were
 recorded, are still replayed through their DES paths.
 
+### Cross-state replay: absent elements (B9)
+
+The application audit replays the seed state's samples against every
+other audited state. A list page does not have the seed page's form, and
+counting those samples `NOT_RESOLVED` used to read as broken selectors.
+Before replaying in a frame, `replayElementRefs` now computes the presence
+key (the fingerprint, which carries no position) of every element in the
+frame whose tag a sample targets. A sample whose key no element carries
+gets the verdict `ABSENT`: it is counted in `crossStateEvidence.absent` and
+left out of `attempted` and of the stability numerator and denominator. A
+state where every sample was absent does not count in `statesTested`. A
+present element whose stored selector misses it is still `NOT_RESOLVED`.
+When the walk hits the element ceiling, nothing is called absent.
+
+Samples are chosen by importance, not document order
+(`sampleImportance`): controls in the main region first, then the rest,
+then page chrome (header, navigation, footer, aside), 50 per frame. The
+frame merge (`aggregateFrameSnapshots`) ranks every frame's samples the
+same way before applying its own cap of 50. The fingerprinting pre-pass
+runs under the collector budget.
+
 ### Shadow DOM: `ElementRef` (`element-ref.ts`)
 
 An `ElementPath` records no root, and `buildElementPath` stops at a shadow

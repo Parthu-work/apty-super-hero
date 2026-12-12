@@ -376,6 +376,14 @@ describe("runApplicationDomHealthAudit", () => {
       evidence: { recoveredStable: 1 },
     },
     {
+      // B9: the other state simply has no such element; not a broken
+      // selector, so it stays out of the stability numerator and
+      // denominator.
+      name: "an element absent from the other state",
+      answer: { verdict: "ABSENT" },
+      evidence: { attempted: 0, absent: 1, statesTested: 0 },
+    },
+    {
       name: "a shadow host that broke on the way down",
       answer: {
         verdict: "HOST_NOT_RESOLVED",
@@ -416,6 +424,8 @@ describe("runApplicationDomHealthAudit", () => {
               ? [
                   {
                     fingerprint: "fp-save-button",
+                    presenceKey: "fp-save-button",
+                    importance: 0,
                     ref: SEED_REF,
                     tagName: "button",
                     selector: "#save",
@@ -460,10 +470,15 @@ describe("runApplicationDomHealthAudit", () => {
     // seed state itself.
     expect(replayCallCount).toBe(1);
     expect(replayedSamples).toEqual([
-      { fingerprint: "fp-save-button", ref: SEED_REF },
+      {
+        fingerprint: "fp-save-button",
+        presenceKey: "fp-save-button",
+        ref: SEED_REF,
+      },
     ]);
     expect(result.crossStateEvidence).toEqual({
       attempted: 1,
+      absent: 0,
       directStable: 0,
       recoveredStable: 0,
       positionalStable: 0,

@@ -557,7 +557,7 @@ function emptySelectorAnalysis() {
  * correct stability verdicts; this only concatenates them, tagging each
  * with where it came from).
  */
-/** Overall cap on `elementPathSamples` after merging across every frame — bounds the cross-application-state replay payload size regardless of how many frames a page has. */
+/** Overall cap on `elementPathSamples` after merging across every frame, applied after ranking by importance — bounds the cross-application-state replay payload size regardless of how many frames a page has. */
 const MAX_AGGREGATED_ELEMENT_PATH_SAMPLES = 50;
 
 export function aggregateFrameSnapshots(
@@ -665,9 +665,6 @@ export function aggregateFrameSnapshots(
       });
     }
     for (const sample of s.elementPathSamples ?? []) {
-      if (elementPathSamples.length >= MAX_AGGREGATED_ELEMENT_PATH_SAMPLES) {
-        break;
-      }
       elementPathSamples.push({ ...sample, frameId: entry.frame.frameId });
     }
     selectorAnalysis.totalAnalyzed += s.selectorAnalysis.totalAnalyzed;
@@ -809,7 +806,11 @@ export function aggregateFrameSnapshots(
       shadowDomElements,
     },
     elementReports,
-    elementPathSamples,
+    // Stable sort: within a rank, frames keep their order and each frame
+    // its own document order.
+    elementPathSamples: elementPathSamples
+      .sort((a, b) => (a.importance ?? 1) - (b.importance ?? 1))
+      .slice(0, MAX_AGGREGATED_ELEMENT_PATH_SAMPLES),
     analysisCoverage: {
       candidatesFound,
       candidatesAnalyzed,

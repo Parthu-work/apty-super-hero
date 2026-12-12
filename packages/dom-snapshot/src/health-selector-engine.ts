@@ -21,10 +21,12 @@ import {
   closedShadowHost,
   playSelection,
 } from "./apty-selector.js";
+import { DEFAULT_COLLECTOR_BUDGET } from "./collector-budget.js";
 import {
   closestComposed,
   composedParentElement,
   composedText,
+  walkComposedTree,
 } from "./composed-tree.js";
 import {
   buildElementPath,
@@ -57,6 +59,7 @@ import {
 import { fnv1a } from "./health-state-signature.js";
 import type {
   DomHealthElementAttributes,
+  SampleImportance,
   SelectorResolutionOutcome,
   SelectorStrategy,
 } from "./health-types.js";
@@ -455,6 +458,23 @@ export function computeComposedFingerprint(el: Element): string {
   ].join(SHADOW_BOUNDARY);
 }
 
+const MAIN_REGION_SELECTOR = 'main,[role="main"]';
+const CHROME_REGION_SELECTOR =
+  'header,nav,footer,aside,[role="banner"],[role="navigation"],[role="contentinfo"],[role="complementary"]';
+
+/** `SampleImportance` from the nearest main or chrome region around `el`. */
+export function sampleImportance(el: Element): SampleImportance {
+  for (
+    let current = composedParentElement(el);
+    current;
+    current = composedParentElement(current)
+  ) {
+    if (current.matches(MAIN_REGION_SELECTOR)) return 0;
+    if (current.matches(CHROME_REGION_SELECTOR)) return 2;
+  }
+  return 1;
+}
+
 /** Separates a fingerprint from its ordinal in an element identity. */
 const ORDINAL_SEPARATOR = "#";
 
@@ -772,9 +792,20 @@ function fingerprintMatches(
     : actual === expected;
 }
 
+/** A replay verdict: the cross-state verdict, or `ABSENT` when no element in the frame carries the sample's presence key, so there was nothing to find. */
+export type ReplayVerdict = CrossStateVerdict | "ABSENT";
+
+export interface ElementPathReplaySampleInput {
+  fingerprint: string;
+  /** Opts the sample into the presence check (B9); absent on samples from before it. */
+  presenceKey?: string;
+  ref?: unknown;
+  path?: unknown;
+}
+
 export interface ElementPathReplayResult {
   fingerprint: string;
-  verdict: CrossStateVerdict;
+  verdict: ReplayVerdict;
   /** For HOST_NOT_RESOLVED: which host hop broke, and that host's own selector. */
   brokenAtHop?: number;
   hostSelector?: string;
@@ -789,14 +820,24 @@ export interface ElementPathReplayResult {
  * `document` alone (defect D-1). A sample in the pre-`ElementRef` shape is
  * migrated by `toElementRef` and flagged `legacy`; one whose ref cannot be
  * read is reported NOT_RESOLVED rather than guessed at.
+ *
+ * Before any replay, the presence keys of the frame's elements are
+ * computed (`framePresenceKeys`): a sample whose key no element carries is
+ * `ABSENT` — the screen simply does not have it — not a broken selector.
  */
 export function replayElementRefs(
   doc: Document,
-  samples: Array<{ fingerprint: string; ref?: unknown; path?: unknown }>,
+  samples: ElementPathReplaySampleInput[],
   config: DesConfig = AUDIT_DES_CONFIG,
 ): ElementPathReplayResult[] {
   resetDesPerformanceCaches();
+  const presence = samples.some((sample) => sample.presenceKey)
+    ? framePresenceKeys(doc, samples)
+    : null;
   return samples.map((sample) => {
+    if (presence && sample.presenceKey && !presence.has(sample.presenceKey)) {
+      return { fingerprint: sample.fingerprint, verdict: "ABSENT" };
+    }
     const migrated = toElementRef(sample);
     if (!migrated) {
       return { fingerprint: sample.fingerprint, verdict: "NOT_RESOLVED" };
@@ -841,6 +882,39 @@ export function replayElementRefs(
       ...legacy,
     };
   });
+}
+
+/** Tag of the element a stored sample points at, from its path's leaf. */
+function sampleTag(sample: ElementPathReplaySampleInput): string | null {
+  const migrated = toElementRef(sample);
+  const leaf = migrated?.ref.path[migrated.ref.path.length - 1];
+  return leaf?.tag ? leaf.tag.toLowerCase() : null;
+}
+
+/**
+ * Presence keys (hashed, and raw for samples that carry raw keys) of every
+ * element in `doc`'s composed tree whose tag one of `samples` targets; null
+ * when the walk hit the element ceiling, so absence cannot be claimed.
+ */
+function framePresenceKeys(
+  doc: Document,
+  samples: readonly ElementPathReplaySampleInput[],
+): Set<string> | null {
+  const tags = samples.map(sampleTag);
+  const anyTag = tags.includes(null);
+  const wanted = new Set(tags.filter((tag): tag is string => tag !== null));
+  const keys = new Set<string>();
+  const walk = walkComposedTree(
+    doc,
+    (element) => {
+      if (!anyTag && !wanted.has(element.tagName.toLowerCase())) return;
+      const fingerprint = computeComposedFingerprint(element);
+      keys.add(fingerprint);
+      keys.add(hashFingerprint(fingerprint));
+    },
+    { maxElements: DEFAULT_COLLECTOR_BUDGET.maxTotalElements },
+  );
+  return walk.truncated ? null : keys;
 }
 
 export function extractElementAttributes(

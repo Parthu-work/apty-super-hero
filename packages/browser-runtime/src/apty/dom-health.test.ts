@@ -17,6 +17,10 @@ const mockGetAllFrames = vi.hoisted(() => vi.fn());
 };
 
 import { runDomHealthAudit } from "./dom-health";
+import {
+  aggregateFrameSnapshots,
+  type FrameCaptureResult,
+} from "./frame-audit";
 
 const TAB_ID = 42;
 
@@ -635,5 +639,48 @@ describe("timings in the report (WP-9)", () => {
       auditMs: expect.any(Number),
     });
     expect(result.frames[0]?.performance?.timings.totalMs).toBe(102);
+  });
+});
+
+describe("merging replay samples across frames (B9)", () => {
+  function sample(fingerprint: string, importance: 0 | 1 | 2) {
+    return {
+      fingerprint,
+      presenceKey: fingerprint,
+      importance,
+      ref: { version: 2 as const, hostChain: [], path: [], frameKey: "" },
+      tagName: "button",
+      selector: "button",
+      outcome: "DIRECT_SUCCESS" as const,
+    };
+  }
+
+  function captured(
+    frameId: number,
+    samples: ReturnType<typeof sample>[],
+  ): FrameCaptureResult {
+    return {
+      frame: { frameId, parentFrameId: frameId === 0 ? -1 : 0 },
+      status: "captured",
+      identity: {
+        key: { key: `frame-${frameId}` },
+        role: { role: "application" },
+      },
+      snapshot: snapshotFixture({ elementPathSamples: samples }),
+    } as unknown as FrameCaptureResult;
+  }
+
+  it("ranks every frame's samples by importance before applying the merged cap", () => {
+    const chrome = Array.from({ length: 50 }, (_, i) => sample(`nav-${i}`, 2));
+    const merged = aggregateFrameSnapshots([
+      captured(0, chrome),
+      captured(1, [sample("form-field", 0)]),
+    ]);
+
+    expect(merged.elementPathSamples).toHaveLength(50);
+    expect(merged.elementPathSamples[0]).toMatchObject({
+      fingerprint: "form-field",
+      frameId: 1,
+    });
   });
 });

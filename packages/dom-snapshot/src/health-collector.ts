@@ -81,6 +81,7 @@ import {
   hasAccessibleName,
   hashFingerprint,
   resolveInComposedTree,
+  sampleImportance,
   verifyStoredSelection,
 } from "./health-selector-engine.js";
 import type {
@@ -112,7 +113,7 @@ export { DEFAULT_COLLECTOR_BUDGET } from "./collector-budget.js";
 
 const DEFAULT_ELEMENT_CEILING = 4000;
 const DEFAULT_MAX_STYLE_CHECKS = 2000;
-/** Caps `elementPathSamples` (cross-application-state replay candidates) so the message payload never grows unbounded on a huge page — first-N-in-document-order, not a "most important" ranking. */
+/** Caps `elementPathSamples` (cross-application-state replay candidates) so the message payload never grows unbounded on a huge page — the most important first (`sampleImportance`), document order within each rank. */
 const MAX_ELEMENT_PATH_SAMPLES = 50;
 /** A positioned element at or above this z-index is counted as "high" for overlay-risk scoring. */
 const HIGH_Z_INDEX_THRESHOLD = 1000;
@@ -282,7 +283,12 @@ interface CollectorState {
   /** Interactive elements found during traversal, queued for the batched analysis pass. */
   interactiveCandidates: Array<{ el: Element; root: ParentNode }>;
   elementReports: ElementSelectorReport[];
-  elementPathSamples: ElementPathSample[];
+  /** Replay samples by `SampleImportance`, each capped at `MAX_ELEMENT_PATH_SAMPLES`. */
+  elementPathSamples: [
+    ElementPathSample[],
+    ElementPathSample[],
+    ElementPathSample[],
+  ];
   universe: {
     meaningful: number;
     hidden: number;
@@ -379,7 +385,7 @@ function createState(
     interactiveCount: 0,
     interactiveCandidates: [],
     elementReports: [],
-    elementPathSamples: [],
+    elementPathSamples: [[], [], []],
     universe: {
       meaningful: 0,
       hidden: 0,
@@ -716,6 +722,7 @@ function analyzeInteractiveElement(
   // Never sampled from a fingerprint group or an unresolved element: at
   // another state an order-only identity, or a nonexistent anchor, is
   // useless as an identity check.
+  const importance = sampleImportance(el);
   if (
     !inGroup &&
     resolution.elementRef &&
@@ -723,11 +730,14 @@ function analyzeInteractiveElement(
     resolution.outcome !== "WRONG_TARGET" &&
     resolution.outcome !== "NOT_RESOLVED" &&
     resolution.outcome !== "INACCESSIBLE" &&
-    state.elementPathSamples.length < MAX_ELEMENT_PATH_SAMPLES &&
+    state.elementPathSamples[importance].length < MAX_ELEMENT_PATH_SAMPLES &&
     !isInPrivateContainer(el)
   ) {
-    state.elementPathSamples.push({
-      fingerprint: hashFingerprint(fingerprint),
+    const key = hashFingerprint(fingerprint);
+    state.elementPathSamples[importance].push({
+      fingerprint: key,
+      presenceKey: key,
+      importance,
       ref: resolution.elementRef,
       tagName: el.tagName.toLowerCase(),
       selector: sanitizeSelector(resolution.bestSelector, el),
@@ -1054,7 +1064,9 @@ export async function collectDomHealthSnapshot(
       highZIndexElementCount: state.highZIndexElementCount,
     },
     frame: options.frameContext ?? null,
-    elementPathSamples: state.elementPathSamples,
+    elementPathSamples: state.elementPathSamples
+      .flat()
+      .slice(0, MAX_ELEMENT_PATH_SAMPLES),
     excludedRoots: ignored.summary,
     duplicateIds,
     virtualized: detectVirtualizedLists(

@@ -20,9 +20,9 @@
  * un-addressed broadcast) could never see it.
  */
 import type {
-  CrossStateVerdict,
   DiscoverableLink,
   ElementRef,
+  ReplayVerdict,
   SafeNavigationCandidate,
 } from "@apty/dom-snapshot";
 import { getFrameTree, sendFrameMessage } from "./frame-tree.js";
@@ -313,12 +313,14 @@ export async function getNavigationModel(
 
 export interface ElementPathReplaySample {
   fingerprint: string;
+  /** Opts into the frame's presence check: no element carrying it gives `ABSENT`. */
+  presenceKey?: string;
   ref: ElementRef;
 }
 
 export interface ElementPathReplayResponseItem {
   fingerprint: string;
-  verdict: CrossStateVerdict;
+  verdict: ReplayVerdict;
   brokenAtHop?: number;
   hostSelector?: string;
   legacy?: boolean;

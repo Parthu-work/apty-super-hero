@@ -197,8 +197,10 @@ export interface RestorationEvidence {
  * exhaustive cross-state coverage.
  */
 export interface CrossStateSelectorEvidence {
-  /** Total replay attempts across every non-seed state this run audited. */
+  /** Total replay attempts across every non-seed state this run audited; `absent` samples are not attempts. */
   attempted: number;
+  /** Samples no element in the replayed frame carried the presence key of (B9): the state simply lacks that element, so they are left out of the stability numerator and denominator. */
+  absent: number;
   directStable: number;
   recoveredStable: number;
   positionalStable: number;
@@ -221,6 +223,7 @@ export interface CrossStateSelectorEvidence {
 
 const EMPTY_CROSS_STATE_SELECTOR_EVIDENCE: CrossStateSelectorEvidence = {
   attempted: 0,
+  absent: 0,
   directStable: 0,
   recoveredStable: 0,
   positionalStable: 0,
