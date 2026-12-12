@@ -39,6 +39,7 @@ export {
   watchAptyIntegrationConfig,
 } from "./config.js";
 export * from "./dom-config/index.js";
+export * from "./dom-evidence/index.js";
 export type { DomHealthAuditOutcome } from "./dom-health.js";
 export { isUnsupportedPage, runDomHealthAudit } from "./dom-health.js";
 export type {
