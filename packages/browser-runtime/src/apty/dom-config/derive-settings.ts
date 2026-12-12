@@ -32,6 +32,7 @@ import {
   LARGE_CONTAINER_DESCENDANTS,
   LARGE_DOM_DIVS,
   MAX_APTY_Z_INDEX,
+  MAX_EXPORTED_PRIORITY_ATTRIBUTES,
   MAX_PRIORITY_ATTRIBUTES,
   RECOMMENDED_APTY_Z_INDEX,
 } from "./limits.js";
@@ -78,26 +79,106 @@ const APPLICATION_TYPE_PRIORITIES: AttributePriority["typePresets"] = [
 /** What a person typed or the server pre-filled; never identity (as in the audit profile). */
 const NEVER_PRIORITY = new Set(["value"]);
 
+/** Attributes of resources, metadata and SVG geometry, never of an element a guide targets. */
+export const NON_TARGET_ATTRIBUTES: ReadonlySet<string> = new Set([
+  "d",
+  "points",
+  "viewbox",
+  "transform",
+  "fill",
+  "stroke",
+  "integrity",
+  "crossorigin",
+  "rel",
+  "charset",
+  "content",
+  "xmlns",
+]);
+
+/** Elements a guide never targets: `head` (the collector's key for anything inside it), scripts, styles and SVG geometry. */
+const NON_TARGET_TAGS = new Set([
+  "head",
+  "script",
+  "style",
+  "noscript",
+  "template",
+  "path",
+  "circle",
+  "ellipse",
+  "line",
+  "polyline",
+  "polygon",
+  "rect",
+  "g",
+  "defs",
+  "use",
+  "symbol",
+  "clippath",
+  "mask",
+  "lineargradient",
+  "radialgradient",
+  "stop",
+]);
+
+/** Text in the page's language: a candidate only when the capture is in one language. */
+const LOCALIZED_PRIORITY = "aria-label";
+
+export interface AttributePriorityOptions {
+  /** The application type whose preset priority 5.x would otherwise use. */
+  applicationType?: string;
+  /** The SE says the application is used in several languages. */
+  multiLocale?: boolean;
+}
+
 interface NameStats {
   pagesWithName: number;
   stablePages: number;
+  /** Pages where some stable value was verified across runs. */
+  verifiedPages: number;
   stableDistinct: number;
   stableOccurrences: number;
   piiHeavy: boolean;
+  /** Some run said which tags carry it, and none of them is a target. */
+  onlyOnNonTargets: boolean;
+}
+
+/** Per lower-cased name: whether any run counted it on a target element, `null` when no run said. */
+function targetPresence(pages: AnalyzedPage[]): Map<string, boolean> {
+  const presence = new Map<string, boolean>();
+  for (const page of pages) {
+    for (const run of page.runs) {
+      if (!run.attributeTags) continue;
+      for (const [name, byTag] of Object.entries(run.attributeTags)) {
+        const key = name.toLowerCase();
+        const onTarget = Object.entries(byTag).some(
+          ([tag, count]) => count > 0 && !NON_TARGET_TAGS.has(tag),
+        );
+        presence.set(key, (presence.get(key) ?? false) || onTarget);
+      }
+    }
+  }
+  return presence;
 }
 
 function nameStats(pages: AnalyzedPage[]): Map<string, NameStats> {
   const stats = new Map<string, NameStats>();
+  const onTarget = targetPresence(pages);
   for (const page of pages) {
     const perName = new Map<
       string,
-      { stable: number; occurrences: number; pii: number }
+      { stable: number; verified: number; occurrences: number; pii: number }
     >();
     for (const item of page.classified.items) {
       const name = item.name.toLowerCase();
-      const entry = perName.get(name) ?? { stable: 0, occurrences: 0, pii: 0 };
+      const entry = perName.get(name) ?? {
+        stable: 0,
+        verified: 0,
+        occurrences: 0,
+        pii: 0,
+      };
       if (item.bucket === "stable") {
         entry.stable++;
+        if (item.verified) entry.verified++;
         entry.occurrences += item.count;
       } else if (item.bucket === "pii") {
         entry.pii++;
@@ -108,12 +189,15 @@ function nameStats(pages: AnalyzedPage[]): Map<string, NameStats> {
       const total = stats.get(name) ?? {
         pagesWithName: 0,
         stablePages: 0,
+        verifiedPages: 0,
         stableDistinct: 0,
         stableOccurrences: 0,
         piiHeavy: false,
+        onlyOnNonTargets: onTarget.get(name) === false,
       };
       total.pagesWithName++;
       if (entry.stable > 0) total.stablePages++;
+      if (entry.verified > 0) total.verifiedPages++;
       total.stableDistinct += entry.stable;
       total.stableOccurrences += entry.occurrences;
       if (entry.pii > 0 && entry.pii >= entry.stable) total.piiHeavy = true;
@@ -123,9 +207,23 @@ function nameStats(pages: AnalyzedPage[]): Map<string, NameStats> {
   return stats;
 }
 
+/** Several languages: the SE says so, or the captured documents declare different ones. */
+function isMultiLocale(pages: AnalyzedPage[], seTick: boolean): boolean {
+  if (seTick) return true;
+  const langs = new Set(
+    pages.flatMap((page) =>
+      page.runs.flatMap((run) =>
+        run.lang ? [run.lang.toLowerCase().split("-")[0]!] : [],
+      ),
+    ),
+  );
+  return langs.size > 1;
+}
+
 function excludedFromPriority(name: string, policy: NoisePolicy): boolean {
   return (
     NEVER_PRIORITY.has(name) ||
+    NON_TARGET_ATTRIBUTES.has(name) ||
     !SELECTABLE_ATTRIBUTE_NAME.test(name) ||
     attributeNameNoise(name, policy) !== null ||
     DEFAULT_IGNORE.attribute(name) ||
@@ -143,14 +241,19 @@ function excludedFromPriority(name: string, policy: NoisePolicy): boolean {
 export function deriveAttributePriority(
   pages: AnalyzedPage[],
   policy: NoisePolicy,
+  options: AttributePriorityOptions = {},
 ): AttributePriority {
   const stats = nameStats(pages);
+  const multiLocale = isMultiLocale(pages, Boolean(options.multiLocale));
   const candidates = [...stats]
     .filter(
       ([name, s]) =>
         !excludedFromPriority(name, policy) &&
         !s.piiHeavy &&
-        s.stablePages * 2 > s.pagesWithName,
+        !s.onlyOnNonTargets &&
+        s.stablePages * 2 > s.pagesWithName &&
+        (name !== LOCALIZED_PRIORITY ||
+          (!multiLocale && s.verifiedPages * 2 > s.pagesWithName)),
     )
     .map(([name, s]) => ({
       name,
@@ -158,8 +261,8 @@ export function deriveAttributePriority(
       uniqueness: s.stableDistinct / s.stableOccurrences,
     }));
   const byName = new Map(candidates.map((c) => [c.name, c]));
-  const fixed = [...TEST_ATTRIBUTES, "id", "name"].filter((name) =>
-    byName.has(name),
+  const fixed = [...TEST_ATTRIBUTES, "id", "name", LOCALIZED_PRIORITY].filter(
+    (name) => byName.has(name),
   );
   const others = candidates
     .filter((c) => !fixed.includes(c.name))
@@ -176,7 +279,9 @@ export function deriveAttributePriority(
         ? `Unique by definition once the generated ids in the ignore conditions are ignored; ${pagesText}.`
         : name === "name"
           ? `Form field name; ${pagesText}.`
-          : `${pagesText[0]!.toUpperCase()}${pagesText.slice(1)}; uniqueness ${c.uniqueness.toFixed(2)} (distinct stable values / occurrences).`;
+          : name === LOCALIZED_PRIORITY
+            ? `Accessible name, the same across runs; ${pagesText}. Every captured page is in one language.`
+            : `${pagesText[0]!.toUpperCase()}${pagesText.slice(1)}; uniqueness ${c.uniqueness.toFixed(2)} (distinct stable values / occurrences).`;
     return {
       name,
       reason,
@@ -184,6 +289,21 @@ export function deriveAttributePriority(
       stablePages: c.stablePages,
     };
   });
+  const preset = APPLICATION_TYPE_PRIORITIES.find(
+    (p) => p.type === options.applicationType,
+  );
+  for (const name of preset?.priority ?? []) {
+    if (entries.length >= MAX_EXPORTED_PRIORITY_ATTRIBUTES) break;
+    if (chosen.includes(name)) continue;
+    chosen.push(name);
+    entries.push({
+      name,
+      reason: `In the ${preset!.type} preset. A list entered in DOM Settings replaces the preset as a whole, so it is kept.`,
+      uniqueness: null,
+      stablePages: stats.get(name)?.stablePages ?? 0,
+      fromPreset: true,
+    });
+  }
   const diff: PriorityDiffEntry[] = [
     ...chosen.map((name, i) => ({
       name,
@@ -203,8 +323,11 @@ export function deriveAttributePriority(
   return {
     value: chosen.join(","),
     basis: "derived",
-    reason:
-      "Attributes stable on most captured pages, ordered test attributes, id, name, then by uniqueness. Entered in DOM Settings, the list replaces the application type's preset as a whole.",
+    reason: `Attributes stable on most captured pages and carried by elements a guide can target, ordered test attributes, id, name, aria-label (one language only), then by uniqueness. Entered in DOM Settings, the list replaces the application type's preset as a whole${
+      preset
+        ? `, so the ${preset.type} preset's items follow (at most ${MAX_EXPORTED_PRIORITY_ATTRIBUTES} in all).`
+        : "."
+    }${multiLocale ? " aria-label is left out: the capture spans several languages." : ""}`,
     entries,
     defaultPriority: [...DEFAULT_PRIORITY],
     typePresets: APPLICATION_TYPE_PRIORITIES,

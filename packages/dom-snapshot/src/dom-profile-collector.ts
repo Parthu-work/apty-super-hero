@@ -57,6 +57,9 @@ export const DOM_PROFILE_LIMITS = {
   highZIndex: 1_000,
 } as const;
 
+/** A BCP 47-shaped `lang`; anything else is left out rather than stored. */
+const LANGUAGE_TAG = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8}){0,3}$/;
+
 /** DOM Config D4: an icon an extension draws with an inline z-index at or above this is not the application's. */
 export const EXTENSION_ICON_Z_INDEX = 999_999;
 
@@ -215,6 +218,8 @@ export async function collectDomProfile(
   }
 
   const top: DomProfileNode = { tags: profileMap(), attributes: profileMap() };
+  const attributeTags = profileMap<Record<string, number>>();
+  const head = doc.head;
   const scopes = new Map<Document | ShadowRoot, Scope>([[doc, { node: top }]]);
   const shadow: ShadowHostRecord[] = [];
   const zIndexSources: ZIndexSource[] = [];
@@ -263,8 +268,13 @@ export async function collectDomProfile(
     const tags = nodeMap(node, "tags");
     tags[tag] = (tags[tag] ?? 0) + 1;
 
+    const tagKey = head?.contains(element) ? "head" : tag;
     for (const attribute of Array.from(element.attributes)) {
       addValue(node, attribute.name, attribute.value);
+      const byTag = profileEntry(attributeTags, attribute.name, () =>
+        profileMap<number>(),
+      );
+      byTag[tagKey] = (byTag[tagKey] ?? 0) + 1;
       const source = attributeSource(attribute.name);
       if (source) noiseSources.add(source);
     }
@@ -330,8 +340,12 @@ export async function collectDomProfile(
     zIndexSources,
     frames,
     shadow,
+    attributeTags,
     meta: {
       urlShape: toUrlShape(doc.location?.href ?? ""),
+      ...(LANGUAGE_TAG.test(doc.documentElement?.lang ?? "")
+        ? { lang: doc.documentElement.lang.toLowerCase() }
+        : {}),
       ...(view
         ? { viewport: { width: view.innerWidth, height: view.innerHeight } }
         : {}),

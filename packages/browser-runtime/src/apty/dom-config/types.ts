@@ -177,6 +177,8 @@ export interface AttributePriorityEntry {
   /** Distinct stable values / occurrences; null for positions fixed by kind. */
   uniqueness: number | null;
   stablePages: number;
+  /** Not proposed from the capture: kept from the chosen application type's preset. */
+  fromPreset?: boolean;
 }
 
 export interface PriorityDiffEntry {
@@ -453,6 +455,10 @@ export interface DomConfigReport {
 export interface DomConfigReportOptions {
   /** Settings → Troubleshooting entries (`id:prefix`, `class:prefix`, `tag:name`). */
   ignoredRoots?: readonly string[];
+  /** The application type in Apty, when known: its preset's priority items are kept in the export. */
+  applicationType?: string;
+  /** The SE says the application is used in several languages. */
+  multiLocale?: boolean;
   coverage?: Partial<
     Record<CoverageKey, Exclude<CoverageStatus, "not-captured">>
   >;

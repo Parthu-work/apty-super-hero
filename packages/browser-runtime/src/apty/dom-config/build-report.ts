@@ -202,7 +202,12 @@ export function buildDomConfigReport(
       ),
     },
   );
-  const attributePriority = deriveAttributePriority(analyzed, policy);
+  const attributePriority = deriveAttributePriority(analyzed, policy, {
+    ...(options.applicationType
+      ? { applicationType: options.applicationType }
+      : {}),
+    ...(options.multiLocale ? { multiLocale: true } : {}),
+  });
   const weak = findWeakSelectors(analyzed, attributePriority);
   const unconfirmedNoise = collectUnconfirmedNoise(analyzed);
   const piiCounts = countPii(analyzed);

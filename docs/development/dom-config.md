@@ -141,7 +141,7 @@ bucket, first match wins:
 | 3 | Observed change | not in every eligible run | main, `observed_change` |
 | 4 | Pattern | two or more values on the page differing only in digit runs and **not verified** (see below); a framework counter shape, verified or not; or an attribute name with a generated number | review, `pattern` (an attribute name: main) |
 | 5 | Record-specific | 5+ digits, a GUID, an ISO timestamp or a 16+ hex id, in a URL or a `data-*` value; the port of a `scheme://host:port` does not count (nor as a PII digit run) | record-specific group, off by default |
-| 6 | State-driven | `aria-*`, `tabindex`, `disabled`, `selected`, `style`, state classes | review, `heuristic` |
+| 6 | State-driven | ARIA state (`aria-expanded`, `-selected`, `-pressed`, `-checked`, `-current`, `-disabled`, `-busy`, `-hidden`), `tabindex`, `disabled`, `selected`, `style`, state classes. `aria-label`, `aria-labelledby` and `aria-describedby` are identity, not state | review, `heuristic` |
 | 7 | Layout-only | `width`, `height`, `align`, `valign`, `border`, `cellpadding`, `bgcolor`, `colspan`, `rowspan`, `nowrap` | review, `heuristic` |
 | 8 | PII-bearing | email, phone shape, 5+ digit run | main, `pii`, by shape only |
 | 9 | Stable | none of the above | kept; may enter attribute priority |
@@ -336,13 +336,28 @@ on `id`, `class` and `tag`.
 
 | Setting | How | Basis |
 |---|---|---|
-| Attribute priority | Attributes stable on most pages: test attributes, then `id`, then `name`, then by uniqueness (distinct stable values / occurrences); at most 6; only names a CSS selector can hold; compared with `DEFAULT_PRIORITY` and the application-type presets. A non-empty list replaces the preset as a whole | derived |
+| Attribute priority | Attributes stable on most pages and carried by elements a guide can target: test attributes, then `id`, then `name`, then `aria-label`, then by uniqueness (distinct stable values / occurrences); at most 6; only names a CSS selector can hold; compared with `DEFAULT_PRIORITY` and the application-type presets. A non-empty list replaces the preset as a whole, so when the application type is known (`applicationType`) the preset's items follow the proposed ones, at most 8 in all, each marked `fromPreset` (B18) | derived |
 | Shadow DOM | On for application shadow roots; on by convention when only Apty or extension roots exist; off when none were seen | measured / default |
 | Max z-index | Information only, never exported (D-DR6): 2147483646, or the application's highest + 1 (at most 2147483647) when it already uses more; noise and the extension icon excluded and listed. 5.x stores `maxZIndex` but does not read it (see "Open questions") | derived / default |
 | DOM change debounce | `clamp(p90 burst length × 1.2, 100, 1500)` ms with probe data, over bursts recomputed **without** the changes of the elements proposed for Ignore DOM events (Apty drops those before it debounces); otherwise Apty's own 100 ms (`domDebounceTime ?? 100`) | derived (heuristic) / default |
 | Ignore DOM events | Element conditions for continuously changing elements (see above); otherwise empty | measured / default |
 | Container score threshold | Fixed by Apty at 75 (0.75 of a step's stored containers); not a DOM Settings field | default |
 | Click-advance | Not measured; keep Apty's value | default |
+
+**Target attributes and locale (B18).** Only attributes on elements a guide
+can target count. The collector records, per attribute name, how many
+elements of each tag carry it (`attributeTags`; anything inside `<head>`
+counts under `head`); an attribute seen only on `head`, `script`, `style`,
+`noscript`, `template` or SVG geometry (`path`, `g`, `rect`, `use`…) is not
+a candidate. Whatever the tags, `NON_TARGET_ATTRIBUTES` (`d`, `points`,
+`viewBox`, `transform`, `fill`, `stroke`, `integrity`, `crossorigin`,
+`rel`, `charset`, `content`, `xmlns`) never are; console-script profiles
+have no per-tag counts, so for them only that list applies. `aria-label`
+is text in the page's language: it is a candidate only when verified
+stable on most pages and the capture is single-locale. The capture is
+multi-locale when the SE says so (`multiLocale`) or the captured documents
+declare different languages (`meta.lang`, the document's `lang` when it is
+a language tag).
 
 **Attribute priority order.** R1.6 lists `name` before `id`; Appendix C's
 worked example, the golden test, gives `id,name,col-id,placeholder,data-ref,href`.

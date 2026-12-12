@@ -67,6 +67,10 @@ export interface FlatRun {
   excludedRoots: ExcludedRootSummary[];
   fingerprints: Map<string, Record<string, string>> | null;
   elementCount: number;
+  /** Per attribute name, the elements of each tag carrying it; null when the profile does not say. */
+  attributeTags: Record<string, Record<string, number>> | null;
+  /** The document's language tag, when the collector recorded one. */
+  lang: string | null;
 }
 
 const LEGACY_CROSS_ORIGIN_KEY = /^Cross Origin \d+ \(src: ([\s\S]*)\)$/;
@@ -124,6 +128,8 @@ export function flattenRun(run: ProfileRun, policy: NoisePolicy): FlatRun {
       dropped: 0,
     })),
     probe: run.profile.probe ?? null,
+    attributeTags: run.profile.attributeTags ?? null,
+    lang: run.profile.meta?.lang ?? null,
     excludedRoots: run.profile.meta?.excludedRoots ?? [],
     fingerprints: run.profile.elementFingerprints
       ? new Map(

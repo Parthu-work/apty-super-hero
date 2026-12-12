@@ -50,6 +50,85 @@ function probe(partial: Partial<BehaviorProbe>): BehaviorProbe {
 }
 
 describe("deriveAttributePriority", () => {
+  describe("target attributes, locale and the preset (B18)", () => {
+    /** Buttons with icons drawn in SVG, and a script loaded with SRI. */
+    const iconPage = (lang: string, pageId: string) =>
+      stablePage(
+        {
+          id: values("save-btn", "cancel-btn"),
+          "aria-label": values("Save", "Cancel"),
+          d: values("M0 0L10 10", "M5 5L1 1"),
+          viewBox: values(["0 0 24 24", 2]),
+          integrity: values("sha384-oqVuAfXRKap7fdgcCY5uykM6"),
+          crossorigin: values("anonymous"),
+          "data-icon": values("disk", "cross"),
+        },
+        {
+          attributeTags: {
+            id: { button: 2 },
+            "aria-label": { button: 2 },
+            d: { path: 2 },
+            viewBox: { svg: 2 },
+            integrity: { script: 1 },
+            crossorigin: { script: 1 },
+            "data-icon": { path: 2 },
+          },
+          meta: { lang },
+        },
+        pageId,
+      );
+
+    it("never proposes SVG geometry or SRI attributes, and only attributes on target elements", () => {
+      const priority = deriveAttributePriority(
+        [iconPage("en", "p1")],
+        noisePolicy(),
+      );
+      const names = priority.value.split(",");
+      expect(names).not.toContain("d");
+      expect(names).not.toContain("integrity");
+      expect(names).not.toContain("viewBox");
+      expect(names).not.toContain("crossorigin");
+      expect(names).not.toContain("data-icon");
+    });
+
+    it("proposes a stable aria-label on buttons when the capture is in one language", () => {
+      expect(
+        deriveAttributePriority([iconPage("en", "p1")], noisePolicy()).value,
+      ).toBe("id,aria-label");
+    });
+
+    it("leaves aria-label out when the pages are in several languages, or the SE says so", () => {
+      expect(
+        deriveAttributePriority(
+          [iconPage("en", "p1"), iconPage("de", "p2")],
+          noisePolicy(),
+        ).value,
+      ).toBe("id");
+      expect(
+        deriveAttributePriority([iconPage("en", "p1")], noisePolicy(), {
+          multiLocale: true,
+        }).value,
+      ).toBe("id");
+    });
+
+    it("keeps every item of the chosen preset, marking those it added", () => {
+      const priority = deriveAttributePriority(
+        [iconPage("en", "p1"), iconPage("de", "p2")],
+        noisePolicy(),
+        { applicationType: "Generic" },
+      );
+      expect(priority.value).toBe("id,aria-label,title,href");
+      expect(
+        priority.entries.map((e) => [e.name, Boolean(e.fromPreset)]),
+      ).toEqual([
+        ["id", false],
+        ["aria-label", true],
+        ["title", true],
+        ["href", true],
+      ]);
+    });
+  });
+
   it("orders test attributes, id, name, then the rest by uniqueness, capped at six", () => {
     const priority = deriveAttributePriority(
       [
@@ -70,24 +149,25 @@ describe("deriveAttributePriority", () => {
       ],
       noisePolicy(),
     );
+    // aria-label is identity, not state (B18): stable, one language.
     expect(priority.value).toBe(
-      "data-testid,id,name,col-id,placeholder,data-ref",
+      "data-testid,id,name,aria-label,col-id,placeholder",
     );
     expect(priority.entries.map((e) => e.uniqueness)).toEqual([
       null,
       null,
       null,
+      null,
       1,
       1,
-      0.5,
     ]);
     expect(priority.diff).toEqual([
       { name: "data-testid", proposedPosition: 1, defaultPosition: null },
       { name: "id", proposedPosition: 2, defaultPosition: 1 },
       { name: "name", proposedPosition: 3, defaultPosition: null },
-      { name: "col-id", proposedPosition: 4, defaultPosition: null },
-      { name: "placeholder", proposedPosition: 5, defaultPosition: null },
-      { name: "data-ref", proposedPosition: 6, defaultPosition: null },
+      { name: "aria-label", proposedPosition: 4, defaultPosition: null },
+      { name: "col-id", proposedPosition: 5, defaultPosition: null },
+      { name: "placeholder", proposedPosition: 6, defaultPosition: null },
       { name: "class", proposedPosition: null, defaultPosition: 2 },
       { name: "href", proposedPosition: null, defaultPosition: 3 },
       { name: "src", proposedPosition: null, defaultPosition: 4 },

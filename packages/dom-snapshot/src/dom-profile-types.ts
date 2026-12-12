@@ -114,6 +114,8 @@ export interface MutationSource {
 
 export interface ProfileMeta {
   urlShape?: string;
+  /** The document's `lang`, when it is a language tag. */
+  lang?: string;
   viewport?: { width: number; height: number };
   aptyPresent?: boolean;
   extensionNoisePresent?: boolean;
@@ -145,5 +147,11 @@ export interface DomProfileV2 extends DomProfile {
   shadow?: ShadowHostRecord[];
   probe?: BehaviorProbe;
   meta?: ProfileMeta;
+  /**
+   * Per attribute name, how many elements of each tag carry it, over the
+   * whole frame; elements inside `<head>` count under `head`. Absent from
+   * console-script profiles.
+   */
+  attributeTags?: Record<string, Record<string, number>>;
   elementFingerprints?: ElementFingerprintRecord[];
 }

@@ -115,6 +115,20 @@ describe("classifyPage", () => {
       verified: true,
     });
   });
+  it("treats only state aria-* attributes as state; aria-label and its kin are identity (B18)", () => {
+    const { bucketOf } = twoRuns({
+      "aria-expanded": values("false"),
+      "aria-hidden": values("true"),
+      "aria-label": values("Save"),
+      "aria-labelledby": values("save-title"),
+      "aria-describedby": values("save-help"),
+    });
+    expect(bucketOf("aria-expanded", "false")).toBe("state-driven");
+    expect(bucketOf("aria-hidden", "true")).toBe("state-driven");
+    expect(bucketOf("aria-label", "Save")).toBe("stable");
+    expect(bucketOf("aria-labelledby", "save-title")).toBe("stable");
+    expect(bucketOf("aria-describedby", "save-help")).toBe("stable");
+  });
 });
 
 describe("recordKindOf", () => {

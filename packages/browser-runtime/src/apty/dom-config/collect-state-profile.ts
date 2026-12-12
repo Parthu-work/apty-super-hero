@@ -166,6 +166,21 @@ function specialDocument(url: string): FrameRecord["reason"] | undefined {
  * each child under its parent's `iframes`, keyed by its URL shape; an
  * unread child keeps the script's `Cross Origin N (src: …)` key.
  */
+function mergeAttributeTags(
+  all: ReadonlyArray<Record<string, Record<string, number>>>,
+): Record<string, Record<string, number>> {
+  const merged = profileMap<Record<string, number>>();
+  for (const byName of all) {
+    for (const [name, byTag] of Object.entries(byName)) {
+      const target = profileEntry(merged, name, () => profileMap<number>());
+      for (const [tag, count] of Object.entries(byTag)) {
+        target[tag] = (target[tag] ?? 0) + count;
+      }
+    }
+  }
+  return merged;
+}
+
 function mergeStateProfile(frames: CollectedFrame[]): StateProfileResult {
   const sorted = [...frames].sort(
     (a, b) =>
@@ -237,8 +252,16 @@ function mergeStateProfile(frames: CollectedFrame[]): StateProfileResult {
     zIndexSources: read.flatMap((f) => f.profile!.zIndexSources ?? []),
     frames: records,
     shadow: read.flatMap((f) => f.profile!.shadow ?? []),
+    ...(read.some((f) => f.profile!.attributeTags)
+      ? {
+          attributeTags: mergeAttributeTags(
+            read.map((f) => f.profile!.attributeTags ?? {}),
+          ),
+        }
+      : {}),
     meta: {
       ...(topMeta.urlShape !== undefined ? { urlShape: topMeta.urlShape } : {}),
+      ...(topMeta.lang !== undefined ? { lang: topMeta.lang } : {}),
       ...(topMeta.viewport ? { viewport: topMeta.viewport } : {}),
       aptyPresent: metas.some((m) => m.aptyPresent),
       extensionNoisePresent:

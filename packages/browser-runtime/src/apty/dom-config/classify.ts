@@ -109,10 +109,28 @@ const LAYOUT_ATTRIBUTES = new Set([
   "nowrap",
 ]);
 
-const STATE_ATTRIBUTES = new Set(["tabindex", "disabled", "selected", "style"]);
+/**
+ * Interaction state, ARIA's state attributes included. `aria-label`,
+ * `aria-labelledby` and `aria-describedby` name an element and are
+ * identity candidates, subject to the locale rule in the priority.
+ */
+const STATE_ATTRIBUTES = new Set([
+  "tabindex",
+  "disabled",
+  "selected",
+  "style",
+  "aria-expanded",
+  "aria-selected",
+  "aria-pressed",
+  "aria-checked",
+  "aria-current",
+  "aria-disabled",
+  "aria-busy",
+  "aria-hidden",
+]);
 
 export function isStateAttribute(name: string): boolean {
-  return name.startsWith("aria-") || STATE_ATTRIBUTES.has(name);
+  return STATE_ATTRIBUTES.has(name);
 }
 
 export function isLayoutAttribute(name: string): boolean {
