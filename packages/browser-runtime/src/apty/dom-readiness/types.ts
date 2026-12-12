@@ -1,3 +1,4 @@
+import type { RunType } from "../dom-evidence/run-types.js";
 import type {
   ConfidenceCap,
   DomHealthConfidence,
@@ -7,14 +8,7 @@ import type { FrameAccessibilitySummary } from "../frame-tree.js";
 import type { RouteKeyConfidence } from "../route-key.js";
 import type { ReadinessThresholdValues, ScoreModel } from "./thresholds.js";
 
-export type RunType =
-  | "initial"
-  | "fresh-document"
-  | "sibling-record"
-  | "new-session"
-  | "next-build"
-  | "second-locale"
-  | "repeat";
+export type { RunType };
 
 /** The independent run types that give D1 evidence. */
 export type PersistenceRunType =
