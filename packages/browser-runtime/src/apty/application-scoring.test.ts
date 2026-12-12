@@ -352,7 +352,33 @@ describe("buildApplicationAuditResult — evidence state, never a fabricated app
     const risk = result.risks.find(
       (r) => r.id === "navigation-candidates-not-explored",
     );
-    expect(risk?.evidence).toMatch(/click-based discovery is off by default/);
+    expect(risk?.evidence).toMatch(/did not lead to a new audited state/);
+  });
+
+  it("reports controls the mode never clicks without counting them as states or gating the score (B1)", () => {
+    const pages: PageAuditRecord[] = [
+      completedPage("https://a.example/1", [makeReport()]),
+      {
+        url: "https://a.example/1#control:nav>div",
+        title: "Orders",
+        discoverySource: "safe-navigation-control",
+        status: "not-explored-by-mode",
+      },
+    ];
+
+    const result = buildApplicationAuditResult(pages, "app-10b");
+
+    expect(result.coverage).toMatchObject({
+      pagesDiscovered: 1,
+      pagesNotDiscovered: 0,
+      pagesNotExploredByMode: 1,
+      coveragePercent: 100,
+    });
+    expect(result.evidenceState).toBe("HEALTHY_EVIDENCE");
+    expect(
+      result.risks.find((r) => r.id === "navigation-candidates-not-explored")
+        ?.evidence,
+    ).toMatch(/click-based discovery is off by default/);
   });
 
   it("does not count a click that changed nothing as a state, nor let it block the score", () => {

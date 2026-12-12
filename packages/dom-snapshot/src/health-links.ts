@@ -90,6 +90,22 @@ function matchesDestructiveKeyword(
   return null;
 }
 
+/** The href of an anchor `collectDiscoverableLinks` returns (its URL is visited directly), or null. */
+function discoverableTarget(
+  a: Element,
+  doc: Document,
+): { trimmed: string; absoluteUrl: string } | null {
+  const trimmed = a.getAttribute("href")?.trim();
+  if (!trimmed || trimmed.startsWith("#") || SKIP_HREF_PATTERN.test(trimmed)) {
+    return null;
+  }
+  try {
+    return { trimmed, absoluteUrl: new URL(trimmed, doc.baseURI).toString() };
+  } catch {
+    return null;
+  }
+}
+
 export interface CollectDiscoverableLinksOptions {
   /** Caps how many links are returned (perf/message-size bound). Defaults to 300. */
   maxLinks?: number;
@@ -106,18 +122,9 @@ export function collectDiscoverableLinks(
 
   for (const a of querySelectorAllDeep(doc, "a[href]")) {
     if (out.length >= maxLinks) break;
-    const href = a.getAttribute("href");
-    if (!href) continue;
-    const trimmed = href.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    if (SKIP_HREF_PATTERN.test(trimmed)) continue;
-
-    let absoluteUrl: string;
-    try {
-      absoluteUrl = new URL(trimmed, doc.baseURI).toString();
-    } catch {
-      continue;
-    }
+    const target = discoverableTarget(a, doc);
+    if (!target) continue;
+    const { trimmed, absoluteUrl } = target;
     if (seen.has(absoluteUrl)) continue;
     seen.add(absoluteUrl);
 
@@ -189,14 +196,33 @@ export interface SafeNavigationCandidate {
 const SAFE_NAV_CONTAINER_SELECTOR =
   'nav, [role="navigation"], [role="tablist"], [role="menu"], [role="menubar"], [role="tree"]';
 
-/** Candidate item roles/tags inside a safe nav container — never a bare `<button>`/`<input>` outside this allowlist, and never anything inside a `<form>`. */
+/**
+ * Candidate item roles/tags inside a safe nav container — never a bare
+ * `<button>`/`<input>` outside this allowlist, and never anything inside a
+ * `<form>`. A bare `<li>` is only a layout wrapper unless it carries an
+ * inline click handler; one with a navigation role matches by its role.
+ */
 const SAFE_NAV_ITEM_SELECTOR = [
   '[role="menuitem"]',
   '[role="tab"]',
   '[role="treeitem"]',
   "a",
-  "li",
+  "li[onclick]",
 ].join(", ");
+
+/**
+ * Whether `item` is, wraps, or sits inside an anchor whose URL
+ * `collectDiscoverableLinks` returns. That link is visited by loading its
+ * URL; proposing the same control for a click as well doubled every nav
+ * item in safe mode's inventory (B1).
+ */
+function nestsDiscoverableLink(item: Element, doc: Document): boolean {
+  const enclosing = closestComposed(item, "a[href]");
+  if (enclosing && discoverableTarget(enclosing, doc)) return true;
+  return querySelectorAllDeep(item, "a[href]").some(
+    (a) => discoverableTarget(a, doc) !== null,
+  );
+}
 
 const SUBMIT_LIKE_SELECTOR =
   'button[type="submit"], input[type="submit"], input[type="button"]';
@@ -299,6 +325,7 @@ export function collectSafeNavigationCandidates(
       return true;
     }
     if (!isRenderedInComposedTree(item)) return true;
+    if (nestsDiscoverableLink(item, doc)) return true;
     const text = capturedText(item);
     if (!text) return true;
     const domPath = buildComposedDomPath(item);

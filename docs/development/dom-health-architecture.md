@@ -331,6 +331,12 @@ detection of non-anchor navigation controls — menu items, tabs, tree nodes —
 but ONLY inside a narrow container allowlist (`nav`,
 `[role=navigation|tablist|menu|menubar|tree]`), never inside a `<form>`,
 never a submit-like control. **Finding** a candidate never clicks it.
+A control that is, wraps, or sits inside an anchor with a discoverable
+`href` is never a candidate: its link is visited by URL (B1). The crawl
+drops such pairs again by path nesting against the links it collected
+(`skipLinkClicks`, on by default for Audit Application and DOM Config).
+A bare `<li>` is a candidate only with an inline `onclick`; one with a
+navigation role is one by its role.
 
 Both discovery functions now run across every frame in the tab
 (`page-navigation.ts`'s `collectPageLinks`/`collectSafeNavigationCandidates`),
@@ -350,9 +356,14 @@ discovery, no candidate discovery, no navigation away from it at all.
 `"application-safe"` (the default) discovers same-origin links and
 DETECTS but never clicks non-anchor candidates. Only `"application-deep"`
 allows an actual click. When clicking is off (`"page"`/`"application-safe"`),
-every detected candidate is recorded with `status: "not-discovered"` and a
-reason — visible in the inventory, never silently dropped, never
-autonomously acted on. When `"application-deep"` is set, a click is followed by a
+every detected candidate is recorded with `status: "not-explored-by-mode"`
+and a reason — visible in the inventory (`pagesNotExploredByMode`), never
+silently dropped, never autonomously acted on. These rows are not states:
+they are not in `pagesDiscovered` and never trip `INCOMPLETE_EVIDENCE`, so
+safe mode scores an ordinary site whose nav repeats on every page (B1).
+Control rows (`skipped-unsafe`, `not-explored-by-mode`) are capped at
+`maxSkipRows` (50) for the whole crawl; candidates are deduplicated per
+state by frame, `domPath` and a hash of their text. When `"application-deep"` is set, a click is followed by a
 before/after state-fingerprint comparison: `same` → `explored-no-new-state`
 ("this control didn't produce a new state": explored, not a state, so it is
 neither in `pagesDiscovered` nor gating the score; owner decision after the
@@ -455,7 +466,7 @@ What the mode changes:
 
 Clicking still needs `discoveryMode: "application-deep"`. When the evidence
 calls for click-first and clicks are off, the reason says so and the
-controls stay `not-discovered`.
+controls stay `not-explored-by-mode`.
 
 Navigation discovery reads the composed tree: links and controls inside
 shadow roots are found, and their `domPath` joins one path per shadow hop
@@ -557,8 +568,10 @@ audit has no way to know how many states/pages an application actually
 has, so it never claims total application coverage. `discoveryMethod`
 records the effective `discoveryMode` for a given run (`"single-page-only"`
 / `"anchor-links"` / `"anchor-links+navigation-controls"`).
-`pagesNotDiscovered` counts detected-but-unexplored candidates explicitly,
-separate from `pagesFailed`/`pagesSkippedUnsafe`. `framesDiscovered`/
+`pagesNotDiscovered` counts candidates a click did not turn into an audited
+state, separate from `pagesFailed`/`pagesSkippedUnsafe`;
+`pagesNotExploredByMode` counts controls the mode never clicks and stays
+out of `pagesDiscovered`. `framesDiscovered`/
 `framesInspected`/`framesInaccessible` roll up frame-level coverage across
 every audited state.
 
@@ -575,8 +588,9 @@ is never scoreable (`isScoreMeaningful` returns `false` for it) — whenever:
 
 - at least one backtracking restoration failed (whatever state lay beyond
   that failure point was never reached, let alone audited), or
-- real navigation candidates were detected but this run never got beyond
-  the seed state (`notDiscovered > 0 && audited < 2`), or
+- real navigation candidates were clicked without reaching a new state and
+  this run never got beyond the seed state (`notDiscovered > 0 &&
+  audited < 2`; controls safe mode never clicks do not count), or
 - a large, statistically meaningful share (>50% of at least 5 known
   states/candidates) of everything this run knew about was never actually
   explored.

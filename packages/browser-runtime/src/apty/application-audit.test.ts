@@ -228,6 +228,7 @@ function link(
     text: string;
     looksDestructive: boolean;
     destructiveReason: string | null;
+    domPath: string;
   }>,
 ) {
   return {
@@ -757,7 +758,7 @@ describe("runApplicationDomHealthAudit — frame-addressed discovery (RC-1/RC-4)
 });
 
 describe("runApplicationDomHealthAudit — non-anchor navigation controls (RC-4/RC-5)", () => {
-  it("reports a detected menu/tab control as not-discovered by default — never clicks it", async () => {
+  it("reports a detected menu/tab control as not explored by the mode by default — never clicks it", async () => {
     candidatesByUrl.set("https://app.example.com/home", [
       {
         domPath: "nav:nth-of-type(1) > div:nth-of-type(1)",
@@ -775,10 +776,10 @@ describe("runApplicationDomHealthAudit — non-anchor navigation controls (RC-4/
 
     expect(result.available).toBe(true);
     if (result.available) {
-      expect(result.coverage.pagesNotDiscovered).toBe(1);
-      expect(result.pages.some((p) => p.status === "not-discovered")).toBe(
-        true,
-      );
+      expect(result.coverage.pagesNotExploredByMode).toBe(1);
+      expect(
+        result.pages.some((p) => p.status === "not-explored-by-mode"),
+      ).toBe(true);
       expect(result.coverage.discoveryMethod).toBe("anchor-links");
     }
     // The click-dispatch message is never sent unless discoveryMode "application-deep" is set.
@@ -1572,5 +1573,116 @@ describe("runApplicationDomHealthAudit — traversal strategy (WP-6)", () => {
       corroboratedBy: ["history"],
       networkObserved: false,
     });
+  });
+});
+
+describe("runApplicationDomHealthAudit — safe mode on ordinary <nav> sites (B1)", () => {
+  const ORIGIN = "https://app.example.com";
+
+  /** Every page carries the same `nav > ul > li > a[href]` menu; the candidates are what the frame reported before B1: each `li` and each `a`. */
+  function navSite(pageNames: string[], extraControls = 0) {
+    const navPath =
+      "html:nth-of-type(1) > body:nth-of-type(1) > nav:nth-of-type(1) > ul:nth-of-type(1)";
+    const itemPath = (i: number) => `${navPath} > li:nth-of-type(${i + 1})`;
+    const links = pageNames.map((name, i) =>
+      link({
+        absoluteUrl: `${ORIGIN}/${name}`,
+        text: name,
+        domPath: `${itemPath(i)} > a:nth-of-type(1)`,
+      }),
+    );
+    const candidates = [
+      ...pageNames.flatMap((name, i) => [
+        {
+          domPath: itemPath(i),
+          role: null,
+          tagName: "li",
+          text: name,
+          looksDestructive: false,
+          destructiveReason: null,
+        },
+        {
+          domPath: `${itemPath(i)} > a:nth-of-type(1)`,
+          role: null,
+          tagName: "a",
+          text: name,
+          looksDestructive: false,
+          destructiveReason: null,
+        },
+      ]),
+      ...Array.from({ length: extraControls }, (_, i) => ({
+        domPath: `html:nth-of-type(1) > body:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(${i + 1})`,
+        role: "menuitem",
+        tagName: "div",
+        text: `Menu ${i}`,
+        looksDestructive: false,
+        destructiveReason: null,
+      })),
+    ];
+    for (const name of pageNames) {
+      linksByUrl.set(`${ORIGIN}/${name}`, links);
+      candidatesByUrl.set(`${ORIGIN}/${name}`, candidates);
+    }
+    currentUrl = `${ORIGIN}/${pageNames[0]}`;
+  }
+
+  async function runSafe() {
+    const promise = runApplicationDomHealthAudit(TAB_ID, {
+      discoveryMode: "application-safe",
+      // Fake timers run every pending load timeout, so each page costs
+      // 20 s of virtual time; the default 3-minute ceiling would stop at 10.
+      maxTotalAuditMs: 3_600_000,
+    });
+    await vi.runAllTimersAsync();
+    const result = await promise;
+    if (!result.available) throw new Error(result.error);
+    return result;
+  }
+
+  it("scores a 15-page link-only site in safe mode", async () => {
+    navSite(Array.from({ length: 15 }, (_, i) => `page-${i}`));
+
+    const result = await runSafe();
+
+    expect(result.coverage.pagesAudited).toBe(15);
+    expect(result.evidenceState).not.toBe("INCOMPLETE_EVIDENCE");
+    expect(typeof result.score).toBe("number");
+    expect(result.pages.some((p) => p.status === "not-discovered")).toBe(false);
+  });
+
+  it("scores a 2-page site with a nav", async () => {
+    navSite(["home", "orders"]);
+
+    const result = await runSafe();
+
+    expect(result.coverage.pagesAudited).toBe(2);
+    expect(typeof result.score).toBe("number");
+  });
+
+  it("scores a single page whose nav only links to itself", async () => {
+    navSite(["home"]);
+
+    const result = await runSafe();
+
+    expect(result.coverage.pagesAudited).toBe(1);
+    expect(typeof result.score).toBe("number");
+  });
+
+  it("reports controls safe mode never clicks as not-explored-by-mode, capped for the whole crawl, without gating the score", async () => {
+    navSite(["home", "orders", "customers"], 30);
+
+    const result = await runSafe();
+
+    const byMode = result.pages.filter(
+      (p) => p.status === "not-explored-by-mode",
+    );
+    expect(byMode).toHaveLength(50);
+    expect(result.coverage.pagesNotExploredByMode).toBe(50);
+    expect(result.coverage.pagesNotDiscovered).toBe(0);
+    expect(result.coverage.pagesDiscovered).toBe(3);
+    expect(typeof result.score).toBe("number");
+    expect(result.risks.map((r) => r.id)).toContain(
+      "navigation-candidates-not-explored",
+    );
   });
 });

@@ -6,8 +6,10 @@
  * `application-audit.ts`.
  */
 import {
+  fnv1a,
   isSafeNavigationCandidate,
   isSafeToDiscover,
+  SHADOW_BOUNDARY,
 } from "@apty/dom-snapshot";
 import type {
   PageAuditRecord,
@@ -62,7 +64,7 @@ export interface ApplicationAuditLimits {
   maxTotalAuditMs?: number;
   /** Maximum number of states ever queued for discovery (bounds runaway link/candidate discovery). Defaults to 100. */
   maxQueueSize?: number;
-  /** Maximum number of "skipped"/"not-discovered" inventory rows recorded, so one state full of disallowed targets can't flood the report. Defaults to 50. */
+  /** Maximum number of control rows ("skipped-unsafe", "not-explored-by-mode") recorded over the whole crawl, so a menu repeated on every state can't flood the report. Defaults to 50. */
   maxSkipRows?: number;
 }
 
@@ -92,8 +94,9 @@ export type ApplicationAuditProgress =
  * - "application-safe": discover other same-origin pages via real
  *   `<a href>` links, and DETECT (but never click) menu/tab/tree-style
  *   navigation controls with no real href — those are reported
- *   `not-discovered`, never silently explored. This is the previous
- *   default behavior (formerly `allowClickDiscovery: false`).
+ *   `not-explored-by-mode`, never silently explored, and do not count
+ *   against coverage. This is the previous default behavior (formerly
+ *   `allowClickDiscovery: false`).
  * - "application-deep": additionally CLICKS detected safe navigation
  *   candidates to explore same-URL, menu-driven application states
  *   (the Infor-LN-shaped case) — a real click on the live application,
@@ -104,6 +107,16 @@ export type ApplicationDiscoveryMode =
   | "page"
   | "application-safe"
   | "application-deep";
+
+/** Whether one composed `domPath` is the other or one of its ancestors, in the same root chain. */
+function pathsNest(a: string, b: string): boolean {
+  const [outer, inner] = a.length <= b.length ? [a, b] : [b, a];
+  return (
+    outer === inner ||
+    inner.startsWith(`${outer} > `) ||
+    inner.startsWith(`${outer}${SHADOW_BOUNDARY}`)
+  );
+}
 
 /** What makes two queued URLs the same page: their template (`urlTemplate`), so `/patients/111` and `/patients/222` are audited once and `#/orders` and `#/customers` are not merged (defect D-2). */
 function urlIdentity(url: string): string {
@@ -388,11 +401,11 @@ export interface CrawlOptions<V> extends ApplicationAuditLimits {
   /** Checked between states; the crawl stops and returns what it has. */
   signal?: AbortSignal;
   /**
-   * In deep mode, do not click a control that is itself a discovered
+   * Do not propose a control that is, wraps, or sits inside a discovered
    * `<a href>` link (a nav anchor): the link is visited by URL, which waits
    * for the page like any fresh visit, while a click's navigation is not
-   * waited for (KB-RAG K26 C2). Off by default, so Audit Application is
-   * unchanged.
+   * waited for (KB-RAG K26 C2), and in safe mode the control would only
+   * repeat the link as an unexplored row (B1). On by default.
    */
   skipLinkClicks?: boolean;
   /** The per-state work, called once the live tab shows a new state and the DOM has settled. */
@@ -469,6 +482,8 @@ export async function crawlApplication<V>(
   const queuedUrls = new Set<string>();
   const skippedUrls = new Set<string>();
   const skippedCandidates = new Set<string>();
+  /** Control rows recorded so far: skipped as unsafe, or never clicked in this mode. */
+  let controlRows = 0;
   const restorations: RestorationEvidence[] = [];
 
   const ignoredRoots = options.ignoredRoots ?? [];
@@ -666,24 +681,27 @@ export async function crawlApplication<V>(
       graph.getCurrentStateId() === currentStateId
         ? await collectSafeNavigationCandidates(tabId).catch(() => [])
         : [];
-    const linkPaths = new Set(
-      links.map((link) => `${link.frameId}:${link.domPath}`),
-    );
+    const skipLinkClicks = options.skipLinkClicks ?? true;
     for (const candidate of candidates) {
       if (queue.length >= limits.maxQueueSize) break;
-      const key = `${currentStateId}:${candidate.frameId}:${candidate.domPath}`;
+      const key = `${currentStateId}:${candidate.frameId}:${candidate.domPath}:${fnv1a(candidate.text)}`;
       if (skippedCandidates.has(key)) continue;
       if (
-        options.skipLinkClicks &&
-        linkPaths.has(`${candidate.frameId}:${candidate.domPath}`)
+        skipLinkClicks &&
+        links.some(
+          (link) =>
+            link.frameId === candidate.frameId &&
+            pathsNest(link.domPath, candidate.domPath),
+        )
       ) {
         skippedCandidates.add(key);
         continue;
       }
 
       if (!isSafeNavigationCandidate(candidate)) {
-        if (skippedCandidates.size < limits.maxSkipRows) {
-          skippedCandidates.add(key);
+        skippedCandidates.add(key);
+        if (controlRows < limits.maxSkipRows) {
+          controlRows++;
           pages.push({
             url: `${currentUrl}#control:${candidate.domPath}`,
             title: candidate.text,
@@ -695,15 +713,15 @@ export async function crawlApplication<V>(
       }
 
       if (!allowClickDiscovery) {
-        if (skippedCandidates.size < limits.maxSkipRows) {
-          skippedCandidates.add(key);
+        skippedCandidates.add(key);
+        if (controlRows < limits.maxSkipRows) {
+          controlRows++;
           pages.push({
             url: `${currentUrl}#control:${candidate.domPath}`,
             title: candidate.text,
             discoverySource: "safe-navigation-control",
-            status: "not-discovered",
-            failureReason:
-              "Click-based discovery is off by default (allowClickDiscovery). This control was detected but never clicked.",
+            status: "not-explored-by-mode",
+            failureReason: `Discovery mode "${discoveryMode}" never clicks controls. This control was detected but not clicked.`,
           });
         }
         continue;

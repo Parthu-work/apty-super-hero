@@ -151,6 +151,32 @@ describe("collectSafeNavigationCandidates", () => {
     expect(isSafeNavigationCandidate(candidates[0]!)).toBe(false);
   });
 
+  it("proposes no control for a nav of list-item links: each link is visited by its URL (B1)", () => {
+    const items = Array.from(
+      { length: 10 },
+      (_, i) => `<li><a href="/page-${i}">Page ${i}</a></li>`,
+    ).join("");
+    setHtml(`<nav><ul>${items}</ul></nav>`);
+
+    expect(collectSafeNavigationCandidates(document)).toHaveLength(0);
+    expect(collectDiscoverableLinks(document)).toHaveLength(10);
+  });
+
+  it("drops a menu item wrapped by a link, but keeps one whose anchor has no real href (B1)", () => {
+    setHtml(`
+      <nav>
+        <a href="/orders"><span role="menuitem">Orders</span></a>
+        <a href="#" role="menuitem">Customers</a>
+        <li>Plain item</li>
+        <li onclick="go()">Scripted item</li>
+      </nav>
+    `);
+
+    expect(
+      collectSafeNavigationCandidates(document).map((c) => c.text),
+    ).toEqual(["Customers", "Scripted item"]);
+  });
+
   it("ignores clickable-looking elements outside any safe nav container", () => {
     setHtml(`<div role="menuitem">Not inside a nav container</div>`);
 

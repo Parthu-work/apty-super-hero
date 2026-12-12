@@ -68,7 +68,9 @@ export type PageAuditStatus =
   /** A candidate application state was detected (e.g. a menu/tab/tree item with no real href) but never acted on, or acted on without a usable result (the click failed, the state could not be restored or told apart) — see `application-audit.ts`. Reported explicitly, never folded into "discovered". */
   | "not-discovered"
   /** A navigation control that was clicked and verifiably left the screen as it was (e.g. a menu that opens a dropdown): explored, and not a state. */
-  | "explored-no-new-state";
+  | "explored-no-new-state"
+  /** A navigation control the discovery mode never clicks ("application-safe"). Reported, but not a known state: it counts neither in `pagesDiscovered` nor toward the INCOMPLETE_EVIDENCE gate (B1). */
+  | "not-explored-by-mode";
 
 export type PageDiscoverySource =
   | "seed"
@@ -118,6 +120,8 @@ export interface ApplicationCoverage {
   pagesNotDiscovered: number;
   /** Controls clicked that verifiably changed nothing on screen. Explored, not states: not in `pagesDiscovered`. */
   pagesExploredNoNewState: number;
+  /** Controls detected that the discovery mode never clicks. Not states, not in `pagesDiscovered`, and never a reason for INCOMPLETE_EVIDENCE. */
+  pagesNotExploredByMode: number;
   coveragePercent: number;
   /** Always "OBSERVED_COVERAGE" — never "TOTAL_APPLICATION_COVERAGE", because this audit cannot know the true size of the application. */
   coverageLabel: "OBSERVED_COVERAGE";
@@ -287,9 +291,9 @@ export interface ApplicationAuditResult {
 function determineApplicationEvidenceState(inputs: {
   pageLevelEvidenceState: EvidenceState;
   audited: number;
-  /** Total known page/state inventory rows — completed, failed, and skipped alike; a click that verifiably changed nothing is not a state and is not counted. */
+  /** Total known page/state inventory rows — completed, failed, and skipped alike; a click that verifiably changed nothing, and a control the mode never clicks, are not states and are not counted. */
   discovered: number;
-  /** Detected navigation candidates that were never explored (click discovery off, or a click that produced nothing new). */
+  /** Detected navigation candidates a click did not turn into an audited state (the click failed, could not be restored, or was uncertain). Controls the mode never clicks are not counted. */
   notDiscovered: number;
   /** Backtracking attempts (`restorations`) that did not reproduce their originally-recorded target state. */
   restorationFailures: number;
@@ -417,11 +421,11 @@ export function buildApplicationAuditResult(
   const exploredNoNewState = pages.filter(
     (p) => p.status === "explored-no-new-state",
   ).length;
-  const discovered = pages.length - exploredNoNewState;
+  const notExploredByMode = pages.filter(
+    (p) => p.status === "not-explored-by-mode",
+  ).length;
+  const discovered = pages.length - exploredNoNewState - notExploredByMode;
   const audited = completed.length;
-  const clicksAllowed =
-    options.traversal?.clicksAllowed ??
-    options.discoveryMethod === "anchor-links+navigation-controls";
 
   const framesDiscovered = completed.reduce(
     (sum, p) => sum + (p.frameAccessibility?.framesTotal ?? 0),
@@ -452,6 +456,7 @@ export function buildApplicationAuditResult(
     pagesSkippedDuplicate: skippedDuplicate,
     pagesNotDiscovered: notDiscovered,
     pagesExploredNoNewState: exploredNoNewState,
+    pagesNotExploredByMode: notExploredByMode,
     coveragePercent: discovered === 0 ? 0 : pct(audited, discovered),
     coverageLabel: "OBSERVED_COVERAGE",
     discoveryMethod: options.discoveryMethod ?? "anchor-links",
@@ -805,30 +810,25 @@ export function buildApplicationAuditResult(
           ? `${restorationFailures} backtracking restoration(s) failed, so whatever application state lay beyond that point was never reached or audited. `
           : "") +
         (notDiscovered > 0
-          ? clicksAllowed
-            ? `${notDiscovered} detected navigation candidate(s) were clicked but did not lead to a new audited state (out of ${discovered} known). `
-            : `${notDiscovered} detected navigation candidate(s) were never explored (out of ${discovered} known). `
+          ? `${notDiscovered} detected navigation candidate(s) were clicked but did not lead to a new audited state (out of ${discovered} known). `
           : "") +
         `No score is reported — a numeric score here would misrepresent how much of this application was actually observed.`,
     });
   }
   if (notDiscovered > 0) {
-    risks.push(
-      clicksAllowed
-        ? {
-            id: "navigation-candidates-not-explored",
-            severity: "low",
-            title:
-              "Some navigation controls were clicked but led to no new state",
-            evidence: `${notDiscovered} menu/tab/tree-style control(s) were clicked by Deep state discovery and did not lead to a new audited state. ${describeNotExplored(pages)}`,
-          }
-        : {
-            id: "navigation-candidates-not-explored",
-            severity: "low",
-            title: "Some navigation controls were detected but never explored",
-            evidence: `${notDiscovered} menu/tab/tree-style control(s) with no real <a href> were detected but not clicked (click-based discovery is off by default — see coverage.discoveryMethod). Enable it explicitly to explore them.`,
-          },
-    );
+    risks.push({
+      id: "navigation-candidates-not-explored",
+      severity: "low",
+      title: "Some navigation controls were clicked but led to no new state",
+      evidence: `${notDiscovered} menu/tab/tree-style control(s) were clicked by Deep state discovery and did not lead to a new audited state. ${describeNotExplored(pages)}`,
+    });
+  } else if (notExploredByMode > 0) {
+    risks.push({
+      id: "navigation-candidates-not-explored",
+      severity: "low",
+      title: "Some navigation controls were detected but never explored",
+      evidence: `${notExploredByMode} menu/tab/tree-style control(s) with no real <a href> were detected but not clicked (click-based discovery is off by default — see coverage.discoveryMethod). Enable it explicitly to explore them.`,
+    });
   }
 
   const summary =

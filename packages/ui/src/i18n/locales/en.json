@@ -418,7 +418,8 @@
       "skippedCrossOrigin": "Skipped (cross-origin)",
       "skippedDuplicate": "Skipped (duplicate)",
       "notDiscovered": "Detected, not explored",
-      "exploredNoNewState": "Clicked, no new state"
+      "exploredNoNewState": "Clicked, no new state",
+      "notExploredByMode": "Detected, not clicked in this mode"
     },
     "framesWithContentReached": "{{reached}}/{{withContent}} frames with content reached, {{placeholders}} empty placeholder(s) skipped",
     "framesReachedCount": "{{reached}}/{{total}} frames reached",

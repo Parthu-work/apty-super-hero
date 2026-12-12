@@ -91,6 +91,7 @@ describe("what a captured DOM Health bundle may contain (D-9)", () => {
     document.body.innerHTML = `
       <nav data-dd-privacy="mask">
         <a href="/chart" aria-label="Open ${PATIENT}" data-row="7">${PATIENT}</a>
+        <span role="menuitem">${PATIENT}</span>
       </nav>`;
 
     const bundle = await capturedBundle();
