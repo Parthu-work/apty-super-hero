@@ -896,14 +896,29 @@ the Baseline keeps its own; `maxZIndex` is never written.
 
 ### Baseline, tenant import and `effectiveConfig`
 
-The Baseline is the tenant's own DOM config when the SE imported one
-("Tenant DOM config" on the Verify page: the `domConfig` JSON, or an
-application configuration holding it, checked field by field by
-`parseTenantDomConfig`; an error names the field, never the input), else
-the application type's preset, else 5.x's defaults (`baselineConfig`).
-In the side panel the application type is not known, so it is the tenant
-config or the defaults. The Baseline is what verification compares
-against; importing another drops the last verdicts.
+The Baseline is what 5.x would run for the application before the
+export: the application type's preset with the tenant's own DOM config
+merged over it (`baselineConfig`, F3 `mergeDomConfig`, as apty-dap builds
+an application's effective config). The SE sets both in the "Baseline"
+section of the Verify page, and in DOM Health's readiness options, which
+share the same choice:
+
+- **Application type in Apty**: one of the eleven types apty-dap seeds a
+  preset for (`APPLICATION_PRESETS` in `application-presets.ts`, generated
+  by `tooling/scripts/apty-application-presets.mjs <apty-dap>`; `--check`
+  fails when apty-dap's seed changed). Not set means 5.x's defaults.
+  DYNAMICS365 and SERVICE_NOW have no seeded row, so they are not offered.
+- **Tenant DOM config JSON**: the `domConfig` JSON, or an application
+  configuration holding it, checked field by field by
+  `parseTenantDomConfig`; an error names the field, never the input.
+
+`source` says which applied: `defaults`, `preset`, `tenant` or
+`preset+tenant`. A Baseline holding functions (Infor presets carry
+`ignoreSelector*Function`) shows a warning naming them
+(`uninterpretedBaselineFields`): the Agent never runs them, so verdicts
+and scores can differ from 5.x there. Changing the type re-analyses the
+held capture (the attribute-priority proposal keeps the preset's items,
+B18) and drops the last verdicts, as importing another tenant config does.
 
 The JSON report gains `effectiveConfig`: the Baseline merged with the
 overrides by F3 `mergeDomConfig`, i.e. what 5.x will run, without

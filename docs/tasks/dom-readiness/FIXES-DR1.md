@@ -785,5 +785,5 @@ policy flag `domReadinessV2`, off by default. Decisions D-DR1 to D-DR12
 | B | done | B1–B19, each with a regression test. B10 keeps the legacy kernel and labels the assumed profile (`legacy-b10`). |
 | F | done | F4 engine parity: 1188 of 1188 vectors in Chromium. |
 | V | done | Frame messages for the sweep are `dom-config-verify-capture` and `dom-config-verify-replay`; DOM Readiness uses `dom-verify-capture` and `dom-verify-replay`. Rescue and harm follow D-DR12. Click-only and hand-added states are never verified (marked unreachable). |
-| S | done, with gaps | No application-type preset for the Baseline in the side panel; DOM Health's readiness section does not take an imported tenant config yet; no axe run on the new views. |
+| S | done | The Baseline is the application type's 5.x preset (generated from apty-dap by `tooling/scripts/apty-application-presets.mjs`) with the imported tenant config merged over it, chosen once and shared by DOM Config and DOM Health's readiness section. axe runs on the new screens in both themes (`a11y-dom-readiness-*`). |
 | K | partial | K1–K4 done on the synthetic corpus. Weights are synthetic and provisional (designed AUC 0.56, fitted 0.31 out of fold); `thresholds.ts` is unchanged until real tenant data exists under the K3 contract. The real-tenant pilot (K4, D-DR11) has not run. |

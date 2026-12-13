@@ -19,7 +19,13 @@ tracked is removed from the DR1 score.
 
 The Baseline configuration is the 5.x defaults merged with the
 application-type preset (through the `mergeDomConfig` port), or with the
-tenant's current DOM config when the SE imports it. `AUDIT_DES_CONFIG`
+tenant's current DOM config when the SE imports it. When both are known
+the tenant config is merged over the preset, as 5.x builds an
+application's effective config (apty-dap migration 1790873963098). The
+presets are the eleven rows apty-dap seeds (`application-presets.ts`,
+generated); DYNAMICS365 and SERVICE_NOW have none, so they give the
+defaults. Preset functions (Infor's `ignoreSelector*Function`) are never
+run: the page names them and the score leaves them out. `AUDIT_DES_CONFIG`
 survives only as a labelled "assumed configured" variant for comparison.
 With the flag off, the legacy score already runs under the Baseline
 (`scoreModel: "legacy-b10"`, B10).

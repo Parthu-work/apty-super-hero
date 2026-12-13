@@ -11,10 +11,11 @@
  * Only types with a seeded row are presets: `DYNAMICS365` and `SERVICE_NOW`
  * are allowed by the check constraint but no row was ever inserted, so an
  * application of those types has no preset. `--check` regenerates and fails
- * when the committed module differs.
+ * when the committed presets differ; a newer apty-dap commit with the same
+ * presets passes.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -100,13 +101,19 @@ function main() {
   if (codes.size !== presets.length) {
     throw new Error("A preset code appears twice in the migrations.");
   }
-  const text = renderModule(presets, headCommit(dap));
+  const committed = /APTY_DAP_PRESETS_COMMIT = "([0-9a-f]+)"/.exec(
+    existsSync(OUTPUT) ? readFileSync(OUTPUT, "utf8") : "",
+  )?.[1];
+  const text = renderModule(
+    presets,
+    check && committed ? committed : headCommit(dap),
+  );
   const target = check ? `${OUTPUT}.check.ts` : OUTPUT;
   writeFileSync(target, text);
   format(target);
   if (check) {
     const fresh = readFileSync(target, "utf8");
-    execFileSync("rm", ["-f", target]);
+    unlinkSync(target);
     if (fresh !== readFileSync(OUTPUT, "utf8")) {
       console.error(
         "application-presets.ts differs from apty-dap; rerun without --check.",

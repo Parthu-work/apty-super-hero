@@ -905,7 +905,10 @@ off by default.
   fresh-document run: D1 is not measured and the result is a Quick scan
   with no grade.
 - **Baseline and Configured.** Baseline is the 5.x defaults
-  (`domConfigSchema()`), or a tenant config when the caller passes one;
+  (`domConfigSchema()`), or the Baseline chosen in DOM Config (application
+  type preset, imported tenant config, or the tenant config over the
+  preset), which the readiness options show and can change; the result
+  names it (`baselineSource`, `applicationType`);
   Configured is Baseline merged with DOM Config's proposal (the page's
   "Use DOM Config's proposal", shown only when DOM Config holds a report;
   the proposal is the export the SE would make). The page shows

@@ -262,9 +262,9 @@ had the element".
 
 Each metric is computed for a configuration `C`. The scorer runs it twice:
 
-- **Baseline**: 5.x defaults merged with the application-type preset when
-  known (`mergeDomConfig` port), or with the tenant's current configuration
-  when the SE imports it;
+- **Baseline**: the application-type preset (5.x defaults when none is
+  chosen) with the tenant's current configuration merged over it when the
+  SE imports it (`mergeDomConfig` port), the same choice DOM Config uses;
 - **Configured**: Baseline merged with the verified proposal.
 
 The headline is "Baseline 58 → Configured 84". The uplift is what DOM
