@@ -499,7 +499,7 @@ const ORDINAL_SEPARATOR = "#";
  * order) carrying `fingerprint`: elements sharing a fingerprint form a
  * group and are told apart by their order alone.
  */
-export function withOrdinal(fingerprint: string, ordinal: number): string {
+function withOrdinal(fingerprint: string, ordinal: number): string {
   return `${fingerprint}${ORDINAL_SEPARATOR}${ordinal}`;
 }
 

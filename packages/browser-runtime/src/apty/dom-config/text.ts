@@ -77,7 +77,7 @@ const URL_ATTRIBUTES = new Set([
 ]);
 const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
-export function isUrlName(name: string): boolean {
+function isUrlName(name: string): boolean {
   return URL_ATTRIBUTES.has(name);
 }
 

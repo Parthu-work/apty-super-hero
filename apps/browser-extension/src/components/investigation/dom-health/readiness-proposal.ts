@@ -11,7 +11,7 @@ import { exportedReport, type RuleChoices } from "../dom-config/copy-format";
 import type { DomConfigState } from "../dom-config/dom-config-store";
 
 /** DOM Config's held proposal, as exported (the rules the SE left included), as overrides on the Baseline. */
-export function domConfigProposal(
+function domConfigProposal(
   report: DomConfigReport,
   choices: RuleChoices,
 ): DomConfigSchema {

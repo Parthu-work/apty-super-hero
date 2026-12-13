@@ -130,7 +130,7 @@ export async function runDomHealthAudit(
 }
 
 /** DR1 over the application frames the legacy capture identified; a failure is reported, never thrown. */
-export async function readinessOfAudit(
+async function readinessOfAudit(
   tabId: number,
   audit: Pick<DomHealthAuditResult, "frames" | "frameAccessibility">,
   options: Pick<DomHealthAuditOptions, "ignoredRoots" | "readiness">,

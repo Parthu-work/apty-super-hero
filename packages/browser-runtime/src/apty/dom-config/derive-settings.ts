@@ -81,7 +81,7 @@ const APPLICATION_TYPE_PRIORITIES: AttributePriority["typePresets"] =
 const NEVER_PRIORITY = new Set(["value"]);
 
 /** Attributes of resources, metadata and SVG geometry, never of an element a guide targets. */
-export const NON_TARGET_ATTRIBUTES: ReadonlySet<string> = new Set([
+const NON_TARGET_ATTRIBUTES: ReadonlySet<string> = new Set([
   "d",
   "points",
   "viewbox",
@@ -452,7 +452,7 @@ function runZIndex(run: FlatRun, policy: NoisePolicy): RunZ {
   };
 }
 
-export const MAX_Z_INDEX_NOT_READ =
+const MAX_Z_INDEX_NOT_READ =
   "Information only: 5.x stores but does not read maxZIndex, so it is not exported.";
 
 export function deriveMaxZIndex(

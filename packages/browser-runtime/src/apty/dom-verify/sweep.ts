@@ -40,7 +40,7 @@ import type {
 export const VERIFY_CAPTURE_REQUEST = "dom-config-verify-capture";
 export const VERIFY_REPLAY_REQUEST = "dom-config-verify-replay";
 
-export const SWEEP_LIMITS = {
+const SWEEP_LIMITS = {
   maxElementsPerState: 4000,
 } as const;
 
@@ -108,7 +108,7 @@ export interface SweepProgress {
   pass: number;
 }
 
-export type StateSweepStatus =
+type StateSweepStatus =
   | "verified"
   | "repeat"
   | "unreachable"

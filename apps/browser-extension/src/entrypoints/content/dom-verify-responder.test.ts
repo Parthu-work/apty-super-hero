@@ -19,7 +19,8 @@ interface VerifyReply {
 
 function ask(message: Record<string, unknown>): Promise<VerifyReply> {
   return new Promise((resolve) => {
-    if (!handleDomVerifyMessage(message, resolve)) resolve(undefined);
+    const reply = (response: unknown) => resolve(response as VerifyReply);
+    if (!handleDomVerifyMessage(message, reply)) reply(undefined);
   });
 }
 

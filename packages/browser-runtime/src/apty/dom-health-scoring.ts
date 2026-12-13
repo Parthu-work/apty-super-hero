@@ -273,7 +273,7 @@ const SELECTOR_CONFIGURATIONS: Record<
 };
 
 /** The evidence for `profile`; a snapshot or result from before profiles was scored `assumed-configured`. */
-export function selectorConfigurationFor(
+function selectorConfigurationFor(
   profile: SelectionProfile | undefined,
 ): SelectorConfigurationEvidence {
   return SELECTOR_CONFIGURATIONS[profile ?? LEGACY_SELECTION_PROFILE];
@@ -298,6 +298,7 @@ export function scoreModelOf(result: {
   return result.scoreModel ?? "legacy";
 }
 
+/** @internal */
 export function scoresComparable(
   a: { scoreModel?: LegacyScoreModel },
   b: { scoreModel?: LegacyScoreModel },
@@ -305,7 +306,10 @@ export function scoresComparable(
   return scoreModelOf(a) === scoreModelOf(b);
 }
 
-/** `current.score - previous.score`, or null when either has no score or they come from different score models. */
+/**
+ * `current.score - previous.score`, or null when either has no score or they come from different score models.
+ * @internal
+ */
 export function scoreDelta(
   current: { scoreModel?: LegacyScoreModel; score: number | null },
   previous: { scoreModel?: LegacyScoreModel; score: number | null },

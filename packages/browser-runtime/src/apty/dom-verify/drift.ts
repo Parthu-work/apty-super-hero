@@ -27,7 +27,7 @@ import {
   type VerifyReplayResponse,
 } from "./sweep.js";
 
-export const DRIFT_CONFIG_ID = "configured";
+const DRIFT_CONFIG_ID = "configured";
 
 export interface DriftElement {
   key: string;
@@ -59,7 +59,7 @@ export interface DriftBaseline {
   states: DriftState[];
 }
 
-export type DriftStateStatus = "checked" | "not-checkable" | "failed";
+type DriftStateStatus = "checked" | "not-checkable" | "failed";
 
 export interface DriftBreak {
   tag: string;

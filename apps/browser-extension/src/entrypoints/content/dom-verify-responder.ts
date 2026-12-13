@@ -20,7 +20,9 @@ import {
 
 type SendResponse = (response: unknown) => void;
 
+/** @internal */
 export const DOM_VERIFY_CAPTURE = "dom-config-verify-capture";
+/** @internal */
 export const DOM_VERIFY_REPLAY = "dom-config-verify-replay";
 
 const SCHEMA_KEYS = Object.keys(domConfigSchema()) as Array<
@@ -58,6 +60,7 @@ function verifyRequest(message: Record<string, unknown>): VerifyRequest {
  * elsewhere. A merged field reads as wholly changed, which only makes
  * `ruleCanAffect` say yes more often: a skipped capture would be wrong,
  * an extra one only costs time.
+ * @internal
  */
 export function addedOverrides(
   config: DomConfigSchema,
@@ -75,6 +78,7 @@ export function addedOverrides(
   return domConfigSchema(changed as Partial<DomConfigSchema>);
 }
 
+/** @internal */
 export function verifyCapture(doc: Document, message: Record<string, unknown>) {
   const { salt, frameKey, ignoredRoots } = verifyRequest(message);
   const schemas = Object.entries(
@@ -126,6 +130,7 @@ export function verifyCapture(doc: Document, message: Record<string, unknown>) {
   };
 }
 
+/** @internal */
 export function verifyReplay(doc: Document, message: Record<string, unknown>) {
   const { salt, frameKey, ignoredRoots } = verifyRequest(message);
   const stored = Array.isArray(message.stored)

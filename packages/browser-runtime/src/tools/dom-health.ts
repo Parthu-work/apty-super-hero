@@ -120,7 +120,10 @@ function scoreSummary(score: ReadinessScoreResult) {
   };
 }
 
-/** The DR1 fields the model reports; the full result (thresholds, counters) stays in the side panel and the validation bundle. */
+/**
+ * The DR1 fields the model reports; the full result (thresholds, counters) stays in the side panel and the validation bundle.
+ * @internal
+ */
 export function readinessForTool(readiness: DomReadinessOutcome) {
   if (!readiness.available) return readiness;
   return {

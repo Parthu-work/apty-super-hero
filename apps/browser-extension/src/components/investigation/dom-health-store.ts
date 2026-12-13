@@ -23,7 +23,7 @@ export interface DomReadinessChoices {
 }
 
 /** DOM Readiness for one run: present only when `domReadinessV2` is on. */
-export interface DomReadinessRun
+interface DomReadinessRun
   extends Partial<
     Pick<
       DomHealthReadinessOptions,

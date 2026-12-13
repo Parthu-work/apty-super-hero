@@ -100,6 +100,7 @@ function piecesAllKept(value: string): boolean {
  * `@domain`, a URL's host, a phrase) masks them all, so an email or URL
  * keeps no letter of its name, host or userinfo. Identifier-shaped query
  * parameter names are kept: `Contains` rules name them.
+ * @internal
  */
 export function standInOf(value: string): string {
   const keep = new Array<boolean>(value.length).fill(false);

@@ -252,7 +252,7 @@ function decorate(
     : report;
 }
 
-export function baselineOf(state: DomConfigState): DomConfigBaseline {
+function baselineOf(state: DomConfigState): DomConfigBaseline {
   return baselineConfig({
     tenant: state.tenantConfig,
     applicationType: state.applicationType,
