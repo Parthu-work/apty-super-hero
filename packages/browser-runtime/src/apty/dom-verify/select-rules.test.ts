@@ -69,6 +69,37 @@ describe("outcomeChange", () => {
 });
 
 describe("selectRules", () => {
+  it("compares q only where both selections find the element (D-DR12)", () => {
+    const perLoadId = out("NOT_RESOLVED", 1);
+    const positional = out("POSITIONAL_STABLE", 0.2);
+    expect(outcomeChange(perLoadId, positional)).toEqual({
+      rises: true,
+      falls: false,
+    });
+    expect(outcomeChange(positional, perLoadId)).toEqual({
+      rises: false,
+      falls: true,
+    });
+    expect(
+      outcomeChange(out("DIRECT_STABLE", 1), out("POSITIONAL_STABLE", 0.2)),
+    ).toEqual({ rises: false, falls: true });
+  });
+
+  it("accepts a rule whose only effect is to rescue per-load ids by position", () => {
+    const rows = Array.from({ length: 3 }, (_, i) =>
+      row(`r${i}`, {
+        B: out("NOT_RESOLVED", 1),
+        "B+k": out("POSITIONAL_STABLE", 0.2),
+      }),
+    );
+    const result = selectRules({ baselineId: "B", rows, tests: tests("k") });
+    expect(result.rules[0]).toMatchObject({
+      status: "accepted",
+      rescued: 3,
+      harmed: 0,
+    });
+  });
+
   it("classifies each rule by rescued and harmed", () => {
     const rows = [
       ...rescues("B+acc", 2),

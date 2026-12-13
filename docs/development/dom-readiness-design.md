@@ -550,6 +550,8 @@ at least two independent runs.
    In V2, every stored selection is replayed with the presence check.
 2. For each `k`, `rescued(k)` is the number of elements whose D1 credit or
    `q` rises under `B+k`, and `harmed(k)` the number where either falls.
+   `q` is compared only when both selections find the element: a selection
+   that misses on the later run has no anchor quality to lose (D-DR12).
 3. **Accept**: `rescued > 0` and `harmed = 0`. **Review**: `rescued ≥ 3 ×
    harmed`, with both counts shown. **Reject**: everything else, with the
    reason.

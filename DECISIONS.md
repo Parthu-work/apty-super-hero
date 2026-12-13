@@ -103,3 +103,4 @@ document they concern.
 | [D-DR9: DOM Config and DOM Health share one capture](docs/tasks/dom-readiness/decisions.md#d-dr9-dom-config-and-dom-health-share-one-capture) | 2026-12-12 | Proposed with DR1 |
 | [D-DR10: rollout behind `domReadinessV2`, with versioned scores](docs/tasks/dom-readiness/decisions.md#d-dr10-rollout-behind-domreadinessv2-with-versioned-scores) | 2026-12-12 | Proposed with DR1 |
 | [D-DR11: pilot exit criteria for turning the flag on by default](docs/tasks/dom-readiness/decisions.md#d-dr11-pilot-exit-criteria-for-turning-the-flag-on-by-default) | 2026-12-12 | Proposed with DR1 |
+| [D-DR12: q is compared only where both selections find the element](docs/tasks/dom-readiness/decisions.md#d-dr12-q-is-compared-only-where-both-selections-find-the-element) | 2026-12-13 | Proposed with DR1 |

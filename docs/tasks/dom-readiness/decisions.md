@@ -94,3 +94,20 @@ least 3 applications from at least 2 framework families, with all of:
 - no default-on rule harmed anything in drift checks;
 - applications with a Configured score of 80 or more have at most 5% broken
   steps in the following release.
+
+## D-DR12: q is compared only where both selections find the element
+
+The design (5.3, step 2) counts an element as rescued when its D1 credit or
+`q` rises under `B+k`, and as harmed when either falls. Read literally, a
+rule that stops a per-load id (React `:r1:`) from being stored, so 5.x
+falls back to a selector that does find the element on the next load, is
+both: credit rises from not-resolved to positional, and `q` falls from an
+id anchor to a positional one. That rule could then never be accepted, nor
+even reviewed, although it is the rule such applications need most.
+
+`q` is therefore compared only when neither selection misses the element
+(`WRONG_TARGET`, `NOT_RESOLVED`, `HOST_NOT_RESOLVED`): an anchor that does
+not find its element on the next load has no quality to lose. Credit is
+compared as before, and an element whose selections both find it can still
+rise and fall at once (an ambiguous match made unique by a weaker anchor).
+Implemented in `outcomeChange` (`apty/dom-verify/select-rules.ts`).

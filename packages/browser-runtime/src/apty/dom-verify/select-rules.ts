@@ -4,6 +4,7 @@
  * combined evaluation from the caller.
  */
 import { anchorQuality, verdictCredit } from "../dom-readiness/metrics.js";
+import type { ReplayVerdict } from "../dom-readiness/types.js";
 import { DEFAULT_VERIFY_LIMITS, type VerifyLimits } from "./limits.js";
 import type {
   CombinedOutcomeRow,
@@ -45,7 +46,22 @@ function minCredit(outcome: ConfigOutcome): number | null {
   return min;
 }
 
-/** Whether the D1 credit (weakest pair) or q rises, falls, or both, from `base` to `other`. */
+const MISSES: ReadonlySet<ReplayVerdict> = new Set([
+  "WRONG_TARGET",
+  "NOT_RESOLVED",
+  "HOST_NOT_RESOLVED",
+]);
+
+function misses(outcome: ConfigOutcome): boolean {
+  return outcome.verdicts.some((verdict) => MISSES.has(verdict));
+}
+
+/**
+ * Whether the D1 credit (weakest pair) or q rises, falls, or both, from
+ * `base` to `other`. q is compared only when both selections find the
+ * element (D-DR12): a per-load id that misses on the next load has no
+ * anchor quality to lose to the positional selector that rescues it.
+ */
 export function outcomeChange(
   base: ConfigOutcome,
   other: ConfigOutcome,
@@ -53,11 +69,16 @@ export function outcomeChange(
   const baseCredit = minCredit(base);
   const otherCredit = minCredit(other);
   const creditMeasured = baseCredit !== null && otherCredit !== null;
+  const qComparable = !misses(base) && !misses(other);
   const baseQ = anchorQuality(base.selector);
   const otherQ = anchorQuality(other.selector);
   return {
-    rises: (creditMeasured && otherCredit > baseCredit) || otherQ > baseQ,
-    falls: (creditMeasured && otherCredit < baseCredit) || otherQ < baseQ,
+    rises:
+      (creditMeasured && otherCredit > baseCredit) ||
+      (qComparable && otherQ > baseQ),
+    falls:
+      (creditMeasured && otherCredit < baseCredit) ||
+      (qComparable && otherQ < baseQ),
   };
 }
 
