@@ -40,6 +40,7 @@ import {
   type SweepProgress,
   type SweepResult,
   type SweepState,
+  sweepStatesFor,
   verificationCandidates,
   withVerification,
   withVerificationSkipped,
@@ -269,15 +270,8 @@ export function ruleChoicesOf(state: DomConfigState): RuleChoices {
   };
 }
 
-/** The held pages as sweep states: a crawled page loads from its URL; a page added by hand only a click reaches. */
 function sweepStates(state: DomConfigState): SweepState[] {
-  const urls = new Map(
-    state.outcome?.states.map((visit) => [visit.pageId, visit.url ?? null]),
-  );
-  return (state.capture?.pages ?? []).map((page) => ({
-    stateKey: page.pageId,
-    url: urls.get(page.pageId) ?? null,
-  }));
+  return sweepStatesFor(state.capture, state.outcome?.states);
 }
 
 function runLabelsFor(count: number): DomConfigRunLabel[] {
@@ -778,7 +772,7 @@ export function createDomConfigStore({
       });
     },
 
-    /** The verify sweep (design 5.3): two fresh visits per reachable state, then rule selection. Navigates the crawl's tab. */
+    /** The verify sweep (design 5.3): two fresh visits per reachable state (by URL or by click path), then rule selection. Navigates and clicks in the crawl's tab. */
     async verify(
       tabId: number,
       ignoredRoots: readonly string[] = [],

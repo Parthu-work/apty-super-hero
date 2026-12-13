@@ -326,6 +326,7 @@ describe("DomConfigPage", () => {
             {
               pageId: `${ORIGIN}/home`,
               url: `${ORIGIN}/home`,
+              clickPath: null,
               runs: [
                 CAPTURE.pages[0]!.runs[0]!,
                 {

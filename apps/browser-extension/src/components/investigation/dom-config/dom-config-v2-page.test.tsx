@@ -60,6 +60,7 @@ import { navigationStore } from "../../../state/navigation-store";
 import { DomConfigPage } from "./dom-config-page";
 import { createDomConfigStore } from "./dom-config-store";
 import {
+  clickAndManualOutcome,
   homePage,
   ORIGIN,
   outcome,
@@ -266,5 +267,31 @@ describe("DOM Config v2 on the page", () => {
     expect(accepted[0].states).toContain(state.stateKey);
     expect(text).not.toContain(ORIGIN);
     expect(text).not.toContain("/home");
+  });
+
+  it("shows a page reached by clicks as verified and says why a page added by hand needs the SE's steps", async () => {
+    const world = verifyWorld({ menu: true });
+    mockRunDomConfigCapture.mockResolvedValue(clickAndManualOutcome(world));
+    const store = createDomConfigStore({
+      keeper: keeper(),
+      sweepDeps: () => world.deps,
+      salt: () => "test-salt",
+    });
+    await store.start(TAB_ID);
+    render(<DomConfigPage store={store} v2Enabled />);
+    fireEvent.click(screen.getByRole("button", { name: /^Verify rules/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Verify rules" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("verify-status")).toHaveAttribute(
+        "data-phase",
+        "done",
+      ),
+    );
+    const rows = screen.getAllByTestId("verify-state");
+    expect(rows[1]).toHaveTextContent(/\[state-1\]: verified/);
+    expect(rows[3]).toHaveTextContent(
+      "Record: not verified · 0 configs checked · 0 elements · added by hand: loading its URL does not show this state, so it needs your steps",
+    );
+    expect(screen.getAllByTestId("verify-state-reason")).toHaveLength(1);
   });
 });

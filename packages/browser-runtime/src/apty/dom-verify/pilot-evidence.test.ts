@@ -176,6 +176,28 @@ describe("pilotEvidence", () => {
     expect(JSON.stringify(evidence)).not.toMatch(/jane|tab 42/);
   });
 
+  it("keeps the code of a state the drift check could not reach again", () => {
+    const unreached = pilotEvidence({
+      report,
+      choices: {},
+      drift: {
+        ...drift,
+        states: [
+          {
+            stateKey: "Typed page name",
+            status: "failed",
+            reason: "click-path-failed",
+            checked: 0,
+            absent: 0,
+            notCheckable: 0,
+            breaking: [],
+          },
+        ],
+      },
+    });
+    expect(unreached.drift?.states[0]?.reason).toBe("click-path-failed");
+  });
+
   it("has no DOM Config half before a verify sweep, nor after a skipped one, and no drift half before a check", () => {
     const { verification: _none, ...unverified } = report;
     expect(

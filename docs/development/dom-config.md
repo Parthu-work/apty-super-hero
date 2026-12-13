@@ -43,8 +43,10 @@ It is delivered in steps:
 DOM Config v2's verification and drift live next to it in
 `packages/browser-runtime/src/apty/dom-verify/`: `plan.ts` and
 `select-rules.ts` (pure), `sweep.ts` and `drift.ts` (the orchestration,
-through injected visit, frames and send), `report.ts` (verdicts on the
-report) and `sweep-chrome.ts` (the browser half). The frame half is
+through injected visit, frames, click, fingerprint and send), `states.ts`
+(the held pages as sweep states), `keepable.ts` (what may be kept on the
+device), `report.ts` (verdicts on the report) and `sweep-chrome.ts` (the
+browser half). The frame half is
 `apps/browser-extension/src/entrypoints/content/dom-verify-responder.ts`.
 
 ## Input
@@ -837,14 +839,44 @@ tab (it takes the tab lock, like the crawl):
    one `B+k` per candidate (every rule, then every Partial Selector row, in
    report order) and the combined `B+K*`. Candidates past the budget are
    not verified (`budget`).
-2. Each state with a URL is visited **twice as a fresh document**
-   (`chromeSweepDeps`: a navigation, or a reload when only the fragment
+2. Each state is visited **twice as a fresh document** (`reachState`;
+   `chromeSweepDeps`: a navigation, or a reload when only the fragment
    differs). Visit 1 sends `dom-config-verify-capture` to every frame, visit 2
    `dom-config-verify-replay`. Frames are found again by frame key after every
    visit, never by a stale frame id. A visit counts only when the frame's
    navigation facts prove a new document (`classifyRun`): a repeat gives no
-   evidence and the state is `repeat`. A state only a click reaches, or a
-   page added by hand, is `unreachable`.
+   evidence and the state is `repeat`. How each kind of state is reached
+   (the held pages become sweep states in `sweepStatesFor`):
+   - **A crawled page with a URL** is loaded from it.
+   - **A state only a click reaches** carries the crawl's `clickPath` on
+     `DomConfigStateVisit` (its `url` stays null): the start URL of its
+     nearest URL-addressable ancestor (the seed, or the last state loaded by
+     URL on the way), the fingerprint the crawl saw there, the crawl's
+     `targetId` salt, and each click's frame key, DOM path, `targetId` and
+     the fingerprint it led to. Each visit loads the start fresh, checks its
+     fingerprint, then replays the clicks through the crawl's own
+     `clickRecorded`: the frame is found again by key (B4), and the frame
+     clicks only the one element the path resolves to while it is the same
+     control and does not look destructive (B2, B5). After each click the
+     state fingerprint (`captureFingerprint`, read once more after the DOM
+     settles) must match the recorded one. A refused, missing or ambiguous
+     control, or a step that leads elsewhere, ends the visit with nothing
+     after it clicked: `click-path-failed`. When the clicks replay but the
+     last fingerprint differs, `state-not-confirmed`.
+   - **A page added by hand** keeps the tab's URL when its first run was
+     captured (`PageCapture.freshUrl`, only when `keepableUrl` keeps it).
+     It is loaded from that URL and must show the fingerprint of its first
+     run; otherwise, or without a URL, it is not verified with
+     `needs-se-steps` (the state needs the SE's own steps: a modal, a form,
+     a record). No guided "capture now, reopen, replay" flow exists yet.
+   - **Anything else** (an imported page, or a click state kept before
+     click paths were recorded) is `no-path`.
+
+   Those states are `unreachable` with the reason, are never counted as
+   verified, and make the result partial. A rule that changed nothing on
+   the verified pages while none of the pages it came from was verified is
+   `not-verified` (`states-not-verified`), not rejected. The Verify page
+   lists each page's status with its reason.
 3. The frame half (`entrypoints/content/dom-verify-responder.ts`, reached
    from the frame responder's `default:` case) records each interactive
    element (`collectElementRecords`, at most 4,000 per state), captures the
@@ -936,14 +968,21 @@ identifier-shaped is hashed with the capture's salt; a selector whose
 values are not all identifier-shaped is replaced by its shape token and
 the element is marked "drift not checkable"; a state URL is kept only when
 it has no query and its fragment parts are identifier-shaped
-(`keepableUrl`).
+(`keepableUrl`). A click state keeps its click path only when its start
+URL is kept and its frame keys are identifier-shaped
+(`keepableClickPath`); the crawl's kept result follows the same rule. A
+page added by hand keeps its fingerprint with its URL.
 
 "Check for drift" (shown once a verified proposal exists) loads each
-state fresh and replays the kept selections with `dom-config-verify-replay`, as a
-`next-build` run. Per state it lists the elements whose verdict is not
-stable (direct, recovered or positional), counts elements no longer on
-the page apart (not breaking), and names states it could not check (no
-kept URL, or no checkable selector). The e2e serves the React + MUI corpus
+state fresh, the same way the sweep does (`reachState`: a click state by
+its kept path, with the same checks; a page added by hand by its URL and
+fingerprint), and replays the kept selections with
+`dom-config-verify-replay`, as a `next-build` run. Per state it lists the
+elements whose verdict is not stable (direct, recovered or positional),
+counts elements no longer on the page apart (not breaking), and names
+states it could not check (no kept URL or click path, or no checkable
+selector) or reach again (`click-path-failed`, `state-not-confirmed`,
+`needs-se-steps`: after a release a changed menu shows up here). The e2e serves the React + MUI corpus
 release A, then release B at the same URL; B rebuilt the Emotion
 `css-<hash>` classes, and drift lists every kept class-anchored selector.
 

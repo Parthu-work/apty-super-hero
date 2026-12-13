@@ -109,6 +109,62 @@ describe("createCaptureKeeper (KB-RAG K26 C1)", () => {
     expect(stored).toContain('"label":"initial"');
   });
 
+  it("keeps a click path only when its start URL may be kept", async () => {
+    const records = memoryRecords();
+    const keeper = createCaptureKeeper({
+      records,
+      policy: async () => ({ kind: "none" }),
+    });
+    const path = (startUrl: string) => ({
+      startUrl,
+      startFingerprint: "f0",
+      salt: "s",
+      steps: [
+        {
+          frameKey: "top",
+          domPath: "html:nth-of-type(1) > body:nth-of-type(1)",
+          targetId: "t1",
+          fingerprint: "f1",
+        },
+      ],
+    });
+    const visit = (pageId: string, startUrl: string) => ({
+      pageId,
+      url: null,
+      clickPath: path(startUrl),
+      runs: [],
+      frames: [],
+      revisitIssue: null,
+      failedRuns: [],
+    });
+    await keeper.save({
+      capture: CAPTURE,
+      outcome: {
+        available: true,
+        capture: CAPTURE,
+        inventory: [],
+        states: [
+          visit("menu", "https://app.test/#/home"),
+          visit("chart", "https://app.test/patients/1234567/chart"),
+        ],
+        limitsReached: { maxPages: false, maxTotalMs: false },
+        aborted: false,
+        returnedToSeed: { success: true, reason: null },
+        report: {},
+        markdown: "",
+      },
+      coverageMarks: {},
+      crawlMs: 10,
+      crawlOptions: null,
+    } as never);
+    const kept = await keeper.load();
+    expect(kept!.outcome!.states.map((s) => s.clickPath)).toEqual([
+      path("https://app.test/#/home"),
+      null,
+    ]);
+    expect(JSON.stringify(kept)).not.toContain("1234567");
+  });
+
   it("deletes a capture past the policy's retention when it is read, and on discard", async () => {
     const records = memoryRecords();
     let now = "2026-11-13T10:00:00.000Z";

@@ -16,7 +16,9 @@ import type {
   DomConfigReport,
   RuleVerificationSummary,
 } from "../dom-config/types.js";
-import { type DriftResult, isCheckableSelector } from "./drift.js";
+import type { DriftResult } from "./drift.js";
+import { isCheckableSelector } from "./keepable.js";
+import { isReachReason } from "./sweep.js";
 
 export const PILOT_EVIDENCE_SCHEMA = "apty-dom-readiness-pilot-evidence/1";
 
@@ -123,7 +125,7 @@ function driftEvidence(drift: DriftResult): PilotDriftEvidence {
       stateKey: pilotStateHash(state.stateKey),
       status: state.status,
       reason: state.reason
-        ? DRIFT_REASONS.has(state.reason)
+        ? DRIFT_REASONS.has(state.reason) || isReachReason(state.reason)
           ? state.reason
           : "error"
         : null,

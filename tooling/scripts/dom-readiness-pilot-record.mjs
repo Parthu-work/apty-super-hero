@@ -68,7 +68,18 @@ const GATE_VERDICTS = ["true-positive", "false-positive", null];
 const RULE_KINDS = ["rule", "partial-selector"];
 const RULE_STATUSES = ["accepted", "review", "rejected", "not-verified"];
 const DRIFT_STATUSES = ["checked", "not-checkable", "failed"];
-const DRIFT_REASONS = ["url", "selectors", "frame-not-found", "error", null];
+// Mirrors pilot-evidence.ts: drift's own codes, the sweep's reach codes, or "error".
+const DRIFT_REASONS = [
+  "url",
+  "selectors",
+  "frame-not-found",
+  "no-path",
+  "needs-se-steps",
+  "click-path-failed",
+  "state-not-confirmed",
+  "error",
+  null,
+];
 const BREAK_VERDICTS = [
   "AMBIGUOUS",
   "WRONG_TARGET",

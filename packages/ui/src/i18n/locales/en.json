@@ -1006,9 +1006,21 @@
       "stateStatus": {
         "verified": "verified",
         "repeat": "not a fresh load, no evidence",
-        "unreachable": "only a click reaches it, not verified",
+        "unreachable": "not verified",
         "skipped": "stopped",
         "failed": "failed"
+      },
+      "stateReason": {
+        "no-baseline": "the page before the first load could not be read",
+        "same-document": "the load kept the same document",
+        "navigation-type": "the load was not a new document",
+        "stopped": "stopped before this page",
+        "capture-unanswered": "the page did not answer the first load",
+        "replay-unanswered": "the page did not answer the second load",
+        "no-path": "no URL or recorded clicks reach it again",
+        "needs-se-steps": "added by hand: loading its URL does not show this state, so it needs your steps",
+        "click-path-failed": "the recorded clicks could not be replayed: a control was missing, ambiguous, changed or looked destructive, so nothing after it was clicked",
+        "state-not-confirmed": "the clicks were replayed but did not show this state"
       },
       "partialState": "partial",
       "badge": {
@@ -1024,7 +1036,8 @@
         "harm-outweighs-rescue": "It harmed more than a third of what it rescued.",
         "budget": "The verification budget left it out.",
         "combined-harm": "Together with the accepted rules it harmed elements.",
-        "no-fresh-state": "No page loaded as a fresh document."
+        "no-fresh-state": "No page loaded as a fresh document.",
+        "states-not-verified": "It changed nothing on the pages verified, and none of the pages it came from could be verified."
       },
       "rejectedLocked": "{{rule}}: rejected by verification, not exported"
     },
