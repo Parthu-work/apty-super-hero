@@ -1029,8 +1029,8 @@
       "rejectedLocked": "{{rule}}: rejected by verification, not exported"
     },
     "tenant": {
-      "title": "Tenant DOM config",
-      "body": "Paste the application's current DOM config (its domConfig JSON from Apty). It becomes the Baseline: verification compares against it and the merge preview starts from it.",
+      "title": "Baseline",
+      "body": "What DOM Config verifies against and DOM Readiness scores on: the application type's preset, with the application's own DOM config from Apty merged over it, as 5.x publishes it.",
       "label": "Tenant DOM config JSON",
       "import": "Import",
       "remove": "Remove",
@@ -1039,9 +1039,14 @@
       "baseline": "Baseline: {{source}}",
       "source": {
         "tenant": "imported tenant config",
-        "preset": "application type preset",
+        "preset": "the {{type}} preset",
+        "preset+tenant": "imported tenant config over the {{type}} preset",
         "defaults": "Apty defaults"
-      }
+      },
+      "applicationType": "Application type in Apty",
+      "noApplicationType": "Not set (Apty defaults)",
+      "applicationTypeHelp": "The type chosen when the application was created in Apty. Its preset sits under the application's own settings.",
+      "unrunFunctions": "This Baseline holds JavaScript the Agent does not run ({{fields}}). Verdicts and scores leave it out, so they can differ from what 5.x does."
     },
     "merge": {
       "title": "What 5.x will run",

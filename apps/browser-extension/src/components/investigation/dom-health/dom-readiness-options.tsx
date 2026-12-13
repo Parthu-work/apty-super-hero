@@ -1,6 +1,11 @@
 import type { DeploymentMode } from "@apty/browser-runtime";
+import type { DomConfigSchema } from "@apty/dom-snapshot";
 import { useTranslation } from "@apty/ui/i18n/context";
 import { useId } from "react";
+import {
+  type BaselineChoice,
+  BaselineChooser,
+} from "../dom-config/baseline-chooser";
 import { type DomHealthStore, useDomHealthState } from "../dom-health-store";
 
 const checkbox =
@@ -8,17 +13,24 @@ const checkbox =
 
 /**
  * DOM Readiness choices for the next check: whether it may reload the tab
- * (the only way to a full check with a grade), how Apty is deployed, and
- * whether DOM Config's held proposal is scored as Configured.
+ * (the only way to a full check with a grade), how Apty is deployed, the
+ * Baseline (shared with DOM Config), and whether DOM Config's held proposal
+ * is scored as Configured.
  */
 export function DomReadinessOptions({
   store,
   disabled,
   hasProposal,
+  baselineChoice,
+  onTenantConfig,
+  onApplicationType,
 }: {
   store: DomHealthStore;
   disabled: boolean;
   hasProposal: boolean;
+  baselineChoice: BaselineChoice;
+  onTenantConfig: (config: DomConfigSchema | null) => void;
+  onApplicationType: (code: string | null) => void;
 }) {
   const { t } = useTranslation();
   const { readinessChoices } = useDomHealthState(store);
@@ -83,6 +95,12 @@ export function DomReadinessOptions({
           {t("domHealth.readiness.deploymentModeHelp")}
         </p>
       </div>
+      <BaselineChooser
+        choice={baselineChoice}
+        disabled={disabled}
+        onTenantConfig={onTenantConfig}
+        onApplicationType={onApplicationType}
+      />
       {hasProposal ? (
         <div className="flex items-start gap-2">
           <input

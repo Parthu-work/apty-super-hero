@@ -45,6 +45,8 @@ import { DomReadinessOptions } from "./dom-readiness-options";
 import { DomReadinessSection } from "./dom-readiness-section";
 import {
   type DomConfigSource,
+  readinessBaseline,
+  useDomConfigBaselineChoice,
   useDomConfigProposal,
 } from "./readiness-proposal";
 import { WhatToCheck } from "./what-to-check";
@@ -171,6 +173,7 @@ export function DomHealthPage({
   const [probe, setProbe] = useState<RouteProbeReport | null>(null);
   const [confirmReload, setConfirmReload] = useState(false);
   const proposal = useDomConfigProposal(domConfig);
+  const baselineChoice = useDomConfigBaselineChoice(domConfig);
   const stage = useStage(state.running === "page");
   const locked = useTabLockHolder(target.tabId) === "dom-config";
   const lockedId = useId();
@@ -200,6 +203,7 @@ export function DomHealthPage({
             readiness: {
               allowReload: choices.allowReload,
               deploymentMode: choices.deploymentMode,
+              ...readinessBaseline(baselineChoice),
               ...(choices.useProposal && proposal ? { proposal } : {}),
             },
           }
@@ -218,6 +222,11 @@ export function DomHealthPage({
         store={store}
         disabled={disabled}
         hasProposal={proposal !== null}
+        baselineChoice={baselineChoice}
+        onTenantConfig={(config) => domConfig.setTenantConfig(config)}
+        onApplicationType={(code) =>
+          domConfig.setApplicationType(code, ignoredRoots)
+        }
       />
     );
   const reloadDialog = (

@@ -61,6 +61,7 @@ import type {
   RunType,
 } from "@apty/browser-runtime";
 import type { DomConfigReport } from "@apty/browser-runtime/apty/dom-config/index";
+import { domConfigSchema } from "@apty/dom-snapshot";
 import { navigationStore } from "../../../state/navigation-store";
 import type { DomConfigState } from "../dom-config/dom-config-store";
 import { createDomHealthStore, type DomHealthStore } from "../dom-health-store";
@@ -69,14 +70,25 @@ import type { DomConfigSource } from "./readiness-proposal";
 
 let store: DomHealthStore;
 
-function domConfigHolding(report: DomConfigReport | null): DomConfigSource {
+function domConfigHolding(
+  report: DomConfigReport | null,
+  baseline: Partial<Pick<DomConfigState, "tenantConfig" | "applicationType">> = {},
+): DomConfigSource {
   const state = {
     report,
     ruleChoices: {},
     includeReview: false,
     includeRecordSpecific: false,
+    tenantConfig: null,
+    applicationType: null,
+    ...baseline,
   } as unknown as DomConfigState;
-  return { getState: () => state, subscribe: () => () => undefined };
+  return {
+    getState: () => state,
+    subscribe: () => () => undefined,
+    setTenantConfig: vi.fn(),
+    setApplicationType: vi.fn(),
+  };
 }
 
 const NO_PROPOSAL = domConfigHolding(null);
@@ -357,6 +369,75 @@ describe("DOM Readiness on the DOM Health page (DR1 S5)", () => {
       ignoreElementSelectionConditions: null,
       partialSelectorsFunction: null,
     });
+  });
+
+  it("scores on DOM Config's Baseline: the application type's preset with the tenant config over it", () => {
+    mockRunDomHealthAudit.mockResolvedValue(pageWith());
+    render(
+      <DomHealthPage
+        store={store}
+        readinessEnabled
+        domConfig={domConfigHolding(null, {
+          applicationType: "WORKDAY",
+          tenantConfig: domConfigSchema({ attributePriority: ["data-qa"] }),
+        })}
+      />,
+    );
+    expect(
+      screen.getByRole("combobox", { name: "Application type in Apty" }),
+    ).toHaveValue("WORKDAY");
+    expect(screen.getByTestId("baseline-source")).toHaveTextContent(
+      "Baseline: imported tenant config over the Workday preset",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Check this page" }));
+
+    const { readiness } = mockRunDomHealthAudit.mock.calls[0]?.[1];
+    expect(readiness).toMatchObject({
+      baselineSource: "preset+tenant",
+      applicationType: "WORKDAY",
+      baseline: { attributePriority: ["data-qa"] },
+    });
+    expect(
+      JSON.stringify(readiness.baseline.ignoreElementSelectionConditions),
+    ).toContain("data-automation-id");
+  });
+
+  it("changes DOM Config's Baseline from here, and warns about preset JavaScript the Agent does not run", () => {
+    const domConfig = domConfigHolding(null, { applicationType: "INFOR_CSI" });
+    render(
+      <DomHealthPage
+        store={store}
+        readinessEnabled
+        domConfig={domConfig}
+        ignoredRoots={["id:cookie"]}
+      />,
+    );
+    expect(
+      screen.getByText(/holds JavaScript the Agent does not run/),
+    ).toHaveTextContent("ignoreSelectorClassFunction");
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Application type in Apty" }),
+      { target: { value: "ORACLE" } },
+    );
+    expect(domConfig.setApplicationType).toHaveBeenCalledWith("ORACLE", [
+      "id:cookie",
+    ]);
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Application type in Apty" }),
+      { target: { value: "" } },
+    );
+    expect(domConfig.setApplicationType).toHaveBeenLastCalledWith(null, [
+      "id:cookie",
+    ]);
+  });
+
+  it("names the Baseline the result was scored on", async () => {
+    const region = await checkWith(
+      readinessOutcome({ baselineSource: "preset", applicationType: "WORKDAY" }),
+    );
+    expect(within(region).getByTestId("readiness-baseline")).toHaveTextContent(
+      "Baseline: the Workday preset",
+    );
   });
 
   it("labels a Quick scan and gives it no grade", async () => {

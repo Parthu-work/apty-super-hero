@@ -4,6 +4,7 @@ import type {
   ReadinessScoreResult,
   RunTypesMeasuredRow,
 } from "@apty/browser-runtime";
+import { APPLICATION_PRESETS } from "@apty/browser-runtime/apty/dom-config/index";
 import { recomputeEffort } from "@apty/browser-runtime/apty/dom-readiness/effort";
 import { StatusBadge } from "@apty/ui/components/ui/badge";
 import { Input } from "@apty/ui/components/ui/input";
@@ -286,6 +287,22 @@ export function DomReadinessSection({
             <StatusBadge tone={grade.tone}>{t(grade.label)}</StatusBadge>
           )}
         </div>
+        <p
+          className="text-small text-muted-foreground"
+          data-testid="readiness-baseline"
+        >
+          {t("domConfig.tenant.baseline", {
+            source: t(
+              `domConfig.tenant.source.${readiness.baselineSource === "apty-default" ? "defaults" : readiness.baselineSource}`,
+              {
+                type:
+                  APPLICATION_PRESETS.find(
+                    (p) => p.code === readiness.applicationType,
+                  )?.name ?? "",
+              },
+            ),
+          })}
+        </p>
         {readiness.quickScan && (
           <p className="text-small text-muted-foreground">
             {t("domHealth.readiness.quickScanNote")}

@@ -4,6 +4,7 @@ import {
   type ApplicationDiscoveryMode,
   type DeploymentMode,
   type DomHealthAuditOutcome,
+  type DomHealthReadinessOptions,
   runApplicationDomHealthAudit,
   runDomHealthAudit,
 } from "@apty/browser-runtime";
@@ -22,7 +23,13 @@ export interface DomReadinessChoices {
 }
 
 /** DOM Readiness for one run: present only when `domReadinessV2` is on. */
-export interface DomReadinessRun {
+export interface DomReadinessRun
+  extends Partial<
+    Pick<
+      DomHealthReadinessOptions,
+      "baseline" | "baselineSource" | "applicationType"
+    >
+  > {
   allowReload: boolean;
   deploymentMode: DeploymentMode;
   proposal?: DomConfigSchema;

@@ -4,15 +4,12 @@
  * will run, and the drift check. The sweep and the check navigate the
  * crawl's tab; everything they report comes from `dom-verify`.
  */
-import {
-  type DomConfigReport,
-  parseTenantDomConfig,
-  TENANT_CONFIG_MAX_CHARS,
-} from "@apty/browser-runtime/apty/dom-config/index";
+import type { DomConfigReport } from "@apty/browser-runtime/apty/dom-config/index";
 import { Button } from "@apty/ui/components/ui/button";
 import { Notice } from "@apty/ui/components/ui/notice";
 import { useTranslation } from "@apty/ui/i18n/context";
-import { type ReactNode, useId, useState } from "react";
+import type { ReactNode } from "react";
+import { BaselineChooser } from "./baseline-chooser";
 import { exportedReport, pathOf, type RuleChoices } from "./copy-format";
 import { type DomConfigState, ruleChoicesOf } from "./dom-config-store";
 import { Wrapped } from "./report-parts";
@@ -39,70 +36,6 @@ function Json({ label, value }: { label: string; value: unknown }) {
         {JSON.stringify(value, null, 2)}
       </pre>
     </figure>
-  );
-}
-
-function TenantImport({
-  state,
-  onImport,
-}: {
-  state: DomConfigState;
-  onImport: (config: DomConfigState["tenantConfig"]) => void;
-}) {
-  const { t } = useTranslation();
-  const fieldId = useId();
-  const [text, setText] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const source = state.tenantConfig ? "tenant" : "defaults";
-  return (
-    <Section title={t("domConfig.tenant.title")}>
-      <p className="text-xs text-muted-foreground">
-        {t("domConfig.tenant.body")}
-      </p>
-      <p className="text-xs text-foreground" data-testid="baseline-source">
-        {t("domConfig.tenant.baseline", {
-          source: t(`domConfig.tenant.source.${source}`),
-        })}
-      </p>
-      <label htmlFor={fieldId} className="block text-xs text-foreground">
-        {t("domConfig.tenant.label")}
-      </label>
-      <textarea
-        id={fieldId}
-        value={text}
-        maxLength={TENANT_CONFIG_MAX_CHARS}
-        onChange={(e) => setText(e.target.value)}
-        rows={4}
-        spellCheck={false}
-        className="w-full rounded-md border bg-background p-2 font-mono text-xs"
-      />
-      {error && (
-        <Notice tone="error">{t("domConfig.tenant.invalid", { error })}</Notice>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          disabled={!text.trim()}
-          onClick={() => {
-            const parsed = parseTenantDomConfig(text);
-            if (!parsed.ok) {
-              setError(parsed.error);
-              return;
-            }
-            setError(null);
-            setText("");
-            onImport(parsed.config);
-          }}
-        >
-          {t("domConfig.tenant.import")}
-        </Button>
-        {state.tenantConfig && (
-          <Button size="sm" variant="secondary" onClick={() => onImport(null)}>
-            {t("domConfig.tenant.remove")}
-          </Button>
-        )}
-      </div>
-    </Section>
   );
 }
 
@@ -162,6 +95,7 @@ export function VerifyView({
   onStop,
   onSkip,
   onTenantConfig,
+  onApplicationType,
 }: {
   state: DomConfigState;
   report: DomConfigReport;
@@ -170,6 +104,7 @@ export function VerifyView({
   onStop: () => void;
   onSkip: (skip: boolean) => void;
   onTenantConfig: (config: DomConfigState["tenantConfig"]) => void;
+  onApplicationType: (code: string | null) => void;
 }) {
   const { t } = useTranslation();
   const { verify } = state;
@@ -251,7 +186,12 @@ export function VerifyView({
           </ul>
         </Section>
       )}
-      <TenantImport state={state} onImport={onTenantConfig} />
+      <BaselineChooser
+        choice={state}
+        disabled={running}
+        onTenantConfig={onTenantConfig}
+        onApplicationType={onApplicationType}
+      />
       <MergePreview report={report} choices={ruleChoicesOf(state)} />
     </div>
   );

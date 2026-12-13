@@ -184,8 +184,10 @@ export interface DomConfigState {
   v2Enabled: boolean;
   /** D-DR5: the SE skips the verify sweep; every rule stays not verified. */
   skipVerification: boolean;
-  /** "Import tenant DOM config": the Baseline for planning, verification and the merge preview. */
+  /** "Import tenant DOM config": over the preset, the Baseline for planning, verification, the merge preview and DOM Readiness. */
   tenantConfig: DomConfigSchema | null;
+  /** The application's type in Apty (`WORKDAY`): its preset is under the Baseline. */
+  applicationType: string | null;
   verify: BackgroundCheck<SweepResult>;
   /** The verified proposal's selections, kept with the capture for "Check for drift". */
   driftBaseline: DriftBaseline | null;
@@ -221,6 +223,7 @@ const INITIAL: DomConfigState = {
   v2Enabled: false,
   skipVerification: false,
   tenantConfig: null,
+  applicationType: null,
   verify: IDLE_CHECK,
   driftBaseline: null,
   drift: IDLE_CHECK,
@@ -233,6 +236,7 @@ function lasting(state: DomConfigState): Partial<DomConfigState> {
     v2Enabled: state.v2Enabled,
     skipVerification: state.skipVerification,
     tenantConfig: state.tenantConfig,
+    applicationType: state.applicationType,
   };
 }
 
@@ -249,7 +253,10 @@ function decorate(
 }
 
 export function baselineOf(state: DomConfigState): DomConfigBaseline {
-  return baselineConfig({ tenant: state.tenantConfig });
+  return baselineConfig({
+    tenant: state.tenantConfig,
+    applicationType: state.applicationType,
+  });
 }
 
 /** What decides which rules are exported: verification and the SE's ticks with v2, the review and record switches before it. */
@@ -445,7 +452,13 @@ export function createDomConfigStore({
     capture: DomConfigApplicationCapture,
     ignoredRoots: readonly string[],
     coverage: CoverageMarks = state.coverageMarks,
-  ) => buildReportFromCapture(capture, { ignoredRoots, coverage }).report;
+    applicationType: string | null = state.applicationType,
+  ) =>
+    buildReportFromCapture(capture, {
+      ignoredRoots,
+      coverage,
+      ...(applicationType ? { applicationType } : {}),
+    }).report;
   /** Runs added to a resumed capture are minimised with its salt, so their values pair with the kept runs. */
   const sameShape = (capture: DomConfigApplicationCapture) =>
     capture.minimised
@@ -520,7 +533,12 @@ export function createDomConfigStore({
           runsPerState: options.runsPerState,
           probe: options.probe,
           ignoredRoots,
-          report: { ignoredRoots },
+          report: {
+            ignoredRoots,
+            ...(state.applicationType
+              ? { applicationType: state.applicationType }
+              : {}),
+          },
           signal: controller.signal,
           onProgress: (progress) =>
             set({
@@ -733,6 +751,31 @@ export function createDomConfigStore({
     setTenantConfig(tenantConfig: DomConfigSchema | null) {
       if (busy()) return;
       redecorate({ tenantConfig, verify: IDLE_CHECK });
+    },
+    /** The preset's attribute priority is kept in the proposal, so the held capture is analyzed again; its verdicts are stale. */
+    setApplicationType(
+      applicationType: string | null,
+      ignoredRoots: readonly string[] = [],
+    ) {
+      if (busy() || applicationType === state.applicationType) return;
+      if (!state.capture) {
+        redecorate({ applicationType, verify: IDLE_CHECK });
+        return;
+      }
+      set({
+        applicationType,
+        verify: IDLE_CHECK,
+        exportedAt: null,
+        report: shown(
+          analyze(
+            state.capture,
+            ignoredRoots,
+            state.coverageMarks,
+            applicationType,
+          ),
+          { applicationType, verify: IDLE_CHECK },
+        ),
+      });
     },
 
     /** The verify sweep (design 5.3): two fresh visits per reachable state, then rule selection. Navigates the crawl's tab. */

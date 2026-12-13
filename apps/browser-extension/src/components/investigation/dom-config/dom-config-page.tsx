@@ -317,6 +317,9 @@ export function DomConfigPage({
             onStop={() => store.stopCheck()}
             onSkip={(skip) => store.setSkipVerification(skip)}
             onTenantConfig={(config) => store.setTenantConfig(config)}
+            onApplicationType={(code) =>
+              store.setApplicationType(code, ignoredRoots)
+            }
           />,
         );
       case "drift":

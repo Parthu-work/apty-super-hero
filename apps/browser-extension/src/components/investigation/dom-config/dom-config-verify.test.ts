@@ -165,6 +165,38 @@ describe("DOM Config v2 in the store", () => {
     expect(ruleChoicesOf(store.getState()).v2?.baseline.source).toBe("tenant");
   });
 
+  it("puts the application type's preset under the Baseline, keeps its priority in the proposal, and drops the last verdicts", async () => {
+    const { store } = await heldStore();
+    store.setV2Enabled(true);
+    await store.verify(TAB_ID);
+    expect(store.getState().report!.verification).toBeDefined();
+
+    store.setApplicationType("WORKDAY");
+    const state = store.getState();
+    expect(state.applicationType).toBe("WORKDAY");
+    expect(state.verify.phase).toBe("idle");
+    expect(state.report!.verification).toBeUndefined();
+    expect(
+      state.report!.attributePriority.entries
+        .filter((e) => e.fromPreset)
+        .map((e) => e.name),
+    ).toEqual(expect.arrayContaining(["data-automation-id"]));
+    expect(ruleChoicesOf(state).v2?.baseline.source).toBe("preset");
+
+    store.setTenantConfig(domConfigSchema({ attributePriority: ["name"] }));
+    const both = ruleChoicesOf(store.getState()).v2!.baseline;
+    expect(both.source).toBe("preset+tenant");
+    expect(both.schema.attributePriority).toEqual(["name"]);
+    expect(
+      JSON.stringify(both.schema.ignoreElementSelectionConditions),
+    ).toContain("data-automation-id");
+
+    store.clear();
+    expect(store.getState().applicationType).toBe("WORKDAY");
+    store.setApplicationType(null);
+    expect(ruleChoicesOf(store.getState()).v2?.baseline.source).toBe("tenant");
+  });
+
   it("checks for drift on a release that rebuilt its CSS-in-JS classes", async () => {
     const { store, world: w } = await heldStore();
     expect(await store.checkDrift(TAB_ID)).toBe("off");
