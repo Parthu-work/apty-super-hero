@@ -530,6 +530,48 @@ describe("DOM Readiness in the tools (DR1 S6)", () => {
     });
   });
 
+  it("never lets a remembered link-only approval approve a crawl that also reloads every state", async () => {
+    mockRunApplicationDomHealthAudit.mockResolvedValue({ available: true });
+    const invoke = (args: object) =>
+      runApplicationDomHealthAuditTool.invoke(
+        { context: { conversationId: "c", tabId: 4 } } as any,
+        JSON.stringify({ discoveryMode: "application-safe", ...args }),
+      );
+    const first = answerApprovals({ approved: true, remember: true });
+    await invoke({});
+    await invoke({});
+    first.stop();
+    expect(first.requests).toHaveLength(1);
+
+    const second = answerApprovals({ approved: false });
+    const result = await invoke({ allowReload: true });
+    second.stop();
+    expect(second.requests).toHaveLength(1);
+    expect(second.requests[0]?.summary).toMatch(/loaded a second time/);
+    expect(result).toMatchObject({ status: "denied" });
+    expect(mockRunApplicationDomHealthAudit).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a remembered page reload and a remembered safe crawl with reload apart", async () => {
+    mockRunApplicationDomHealthAudit.mockResolvedValue({ available: true });
+    const invoke = (discoveryMode: string) =>
+      runApplicationDomHealthAuditTool.invoke(
+        { context: { conversationId: "c", tabId: 4 } } as any,
+        JSON.stringify({ discoveryMode, allowReload: true }),
+      );
+    const remembered = answerApprovals({ approved: true, remember: true });
+    await invoke("page");
+    await invoke("page");
+    remembered.stop();
+    expect(remembered.requests).toHaveLength(1);
+
+    const asked = answerApprovals({ approved: false });
+    await invoke("application-safe");
+    asked.stop();
+    expect(asked.requests).toHaveLength(1);
+    expect(asked.requests[0]?.summary).toMatch(/application-safe mode/);
+  });
+
   it("leaves the legacy options untouched with the flag off", async () => {
     mockLoadOrgPolicy.mockResolvedValue({ kind: "none" });
     mockRunDomHealthAudit.mockResolvedValue({ available: true });

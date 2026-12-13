@@ -323,8 +323,15 @@ export const runApplicationDomHealthAuditTool = tool({
       {
         tabId: tab.id,
         rememberable: !deep,
-        ...(input.discoveryMode === "page"
-          ? { grantName: "run_application_dom_health_audit:reload" }
+        // A remembered link-only approval must never cover a crawl that also
+        // reloads every state, so a reloading run is remembered separately.
+        ...(reloads && !deep
+          ? {
+              grantName:
+                input.discoveryMode === "page"
+                  ? "run_application_dom_health_audit:reload"
+                  : "run_application_dom_health_audit:safe+reload",
+            }
           : {}),
       },
     );
