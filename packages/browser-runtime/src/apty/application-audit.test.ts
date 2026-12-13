@@ -227,7 +227,6 @@ function link(
     sameOrigin: boolean;
     text: string;
     looksDestructive: boolean;
-    destructiveReason: string | null;
     domPath: string;
   }>,
 ) {
@@ -237,7 +236,6 @@ function link(
     sameOrigin: true,
     text: "",
     looksDestructive: false,
-    destructiveReason: null,
     ...overrides,
   };
 }
@@ -490,7 +488,6 @@ describe("runApplicationDomHealthAudit", () => {
         tagName: "div",
         text: "Customers",
         looksDestructive: false,
-        destructiveReason: null,
       },
     ]);
 
@@ -542,7 +539,6 @@ describe("runApplicationDomHealthAudit", () => {
       link({
         absoluteUrl: "https://app.example.com/orders/1/delete",
         looksDestructive: true,
-        destructiveReason: "delete",
       }),
     ]);
 
@@ -767,7 +763,6 @@ describe("runApplicationDomHealthAudit — non-anchor navigation controls (RC-4/
         tagName: "div",
         text: "Customers",
         looksDestructive: false,
-        destructiveReason: null,
       },
     ]);
 
@@ -800,7 +795,6 @@ describe("runApplicationDomHealthAudit — non-anchor navigation controls (RC-4/
         tagName: "div",
         text: "Customers",
         looksDestructive: false,
-        destructiveReason: null,
       },
     ]);
     let clicked = false;
@@ -892,7 +886,6 @@ describe("runApplicationDomHealthAudit — non-anchor navigation controls (RC-4/
         tagName: "div",
         text: "Dead End",
         looksDestructive: false,
-        destructiveReason: null,
       },
     ]);
     mockSendMessage.mockImplementation(
@@ -982,7 +975,6 @@ describe("runApplicationDomHealthAudit — non-anchor navigation controls (RC-4/
         tagName: "div",
         text: "Delete account",
         looksDestructive: true,
-        destructiveReason: "delete",
       },
     ]);
 
@@ -1119,7 +1111,6 @@ describe("runApplicationDomHealthAudit — state graph + backtracking (RC-6, the
               tagName: "div",
               text: c.text,
               looksDestructive: false,
-              destructiveReason: null,
             })),
           });
           return;
@@ -1315,7 +1306,6 @@ describe("runApplicationDomHealthAudit — traversal strategy (WP-6)", () => {
                 tagName: "div",
                 text: c.text,
                 looksDestructive: false,
-                destructiveReason: null,
               })),
             });
             return;
@@ -1600,7 +1590,6 @@ describe("runApplicationDomHealthAudit — safe mode on ordinary <nav> sites (B1
           tagName: "li",
           text: name,
           looksDestructive: false,
-          destructiveReason: null,
         },
         {
           domPath: `${itemPath(i)} > a:nth-of-type(1)`,
@@ -1608,7 +1597,6 @@ describe("runApplicationDomHealthAudit — safe mode on ordinary <nav> sites (B1
           tagName: "a",
           text: name,
           looksDestructive: false,
-          destructiveReason: null,
         },
       ]),
       ...Array.from({ length: extraControls }, (_, i) => ({
@@ -1617,7 +1605,6 @@ describe("runApplicationDomHealthAudit — safe mode on ordinary <nav> sites (B1
         tagName: "div",
         text: `Menu ${i}`,
         looksDestructive: false,
-        destructiveReason: null,
       })),
     ];
     for (const name of pageNames) {
@@ -1710,7 +1697,6 @@ describe("runApplicationDomHealthAudit — click target identity (B2)", () => {
                       tagName: "div",
                       text: "Orders",
                       looksDestructive: false,
-                      destructiveReason: null,
                     },
                   ],
             });
@@ -1944,7 +1930,6 @@ describe("runApplicationDomHealthAudit — frame identity across reloads (B4)", 
                     tagName: "div",
                     text: c.text,
                     looksDestructive: false,
-                    destructiveReason: null,
                   }))
                 : [],
             });

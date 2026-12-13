@@ -47,7 +47,7 @@ describe("collectDiscoverableLinks", () => {
     const links = collectDiscoverableLinks(document);
 
     expect(links[0]?.looksDestructive).toBe(true);
-    expect(links[0]?.destructiveReason).toBe("delete");
+    expect(links[0]).not.toHaveProperty("destructiveReason");
     expect(isSafeToDiscover(links[0]!)).toBe(false);
   });
 
@@ -183,6 +183,38 @@ describe("collectSafeNavigationCandidates", () => {
     const candidates = collectSafeNavigationCandidates(document);
 
     expect(candidates).toHaveLength(0);
+  });
+});
+
+describe("destructive check inside a privacy-masked container (B5)", () => {
+  it("judges a masked menu item on its raw text, and reports only the verdict with redacted text", () => {
+    setHtml(
+      '<div class="fs-mask"><nav><a role="menuitem">Delete record</a></nav></div>',
+    );
+
+    const [candidate] = collectSafeNavigationCandidates(document);
+
+    expect(candidate).toMatchObject({
+      looksDestructive: true,
+      text: "<redacted-text>",
+    });
+    expect(isSafeNavigationCandidate(candidate!)).toBe(false);
+    expect(JSON.stringify(candidate)).not.toMatch(/delete/i);
+  });
+
+  it("judges a masked link on its raw text too", () => {
+    setHtml(
+      '<div class="fs-mask"><a href="/records/7">Delete record</a></div>',
+    );
+
+    const [link] = collectDiscoverableLinks(document);
+
+    expect(link).toMatchObject({
+      looksDestructive: true,
+      text: "<redacted-text>",
+    });
+    expect(isSafeToDiscover(link!)).toBe(false);
+    expect(JSON.stringify(link)).not.toMatch(/delete/i);
   });
 });
 

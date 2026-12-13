@@ -15,7 +15,6 @@ const MENU = {
   tagName: "div",
   text: "Reports",
   looksDestructive: false,
-  destructiveReason: null,
 };
 
 interface FakeApp {
@@ -96,7 +95,6 @@ function respond(message: { request: string }): unknown {
             sameOrigin: true,
             text: target,
             looksDestructive: false,
-            destructiveReason: null,
             frameId: 0,
             domPath: `a[href="${target}"]`,
           }));
@@ -111,7 +109,6 @@ function respond(message: { request: string }): unknown {
               tagName: "a",
               text: target,
               looksDestructive: false,
-              destructiveReason: null,
             }))
           : []),
       ];

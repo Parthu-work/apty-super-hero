@@ -36,9 +36,8 @@ export interface DiscoverableLink {
   sameOrigin: boolean;
   /** Trimmed, length-bounded link text — for reporting only. */
   text: string;
+  /** Judged on the raw text in the frame, so a privacy-masked "Delete" is still caught; which keyword matched is never reported (B5). */
   looksDestructive: boolean;
-  /** The matched keyword, when `looksDestructive` is true. */
-  destructiveReason: string | null;
   /** Where the anchor is, across shadow boundaries (`buildComposedDomPath`), so a click replay can find it again. */
   domPath: string;
   /** Salted hash of what the anchor is (`computeTargetId`): a click re-checks it on the element it resolves. */
@@ -108,14 +107,18 @@ const DESTRUCTIVE_KEYWORDS = [
 
 const SKIP_HREF_PATTERN = /^\s*(javascript|mailto|tel|data|sms|whatsapp):/i;
 
-function matchesDestructiveKeyword(
+/**
+ * Whether any field holds a destructive keyword. Callers pass the raw
+ * composed text, never `capturedText`: inside a privacy-masked container
+ * the reported text is redacted, and a check on it let "Delete record"
+ * through. Only the verdict leaves the frame; it tells that masked
+ * content holds some keyword, never which (B5).
+ */
+function hasDestructiveKeyword(
   ...fields: Array<string | null | undefined>
-): string | null {
+): boolean {
   const joined = fields.filter(Boolean).join(" ").toLowerCase();
-  for (const keyword of DESTRUCTIVE_KEYWORDS) {
-    if (joined.includes(keyword)) return keyword;
-  }
-  return null;
+  return DESTRUCTIVE_KEYWORDS.some((keyword) => joined.includes(keyword));
 }
 
 /** The href of an anchor `collectDiscoverableLinks` returns (its URL is visited directly), or null. */
@@ -157,23 +160,19 @@ export function discoverableLinkFor(
     sameOrigin = false;
   }
 
-  const text = capturedText(a);
-  const destructiveReason = matchesDestructiveKeyword(
-    trimmed,
-    text,
-    a.getAttribute("aria-label"),
-    a.getAttribute("class"),
-    a.getAttribute("id"),
-    a.getAttribute("title"),
-  );
-
   return {
     href: trimmed,
     absoluteUrl,
     sameOrigin,
-    text,
-    looksDestructive: destructiveReason !== null,
-    destructiveReason,
+    text: capturedText(a),
+    looksDestructive: hasDestructiveKeyword(
+      trimmed,
+      composedText(a),
+      a.getAttribute("aria-label"),
+      a.getAttribute("class"),
+      a.getAttribute("id"),
+      a.getAttribute("title"),
+    ),
     domPath: buildComposedDomPath(a),
     targetId: computeTargetId(a, options.salt),
   };
@@ -224,8 +223,8 @@ export interface SafeNavigationCandidate {
   role: string | null;
   tagName: string;
   text: string;
+  /** Judged on the raw text in the frame; which keyword matched is never reported (B5). */
   looksDestructive: boolean;
-  destructiveReason: string | null;
 }
 
 /**
@@ -404,22 +403,19 @@ export function safeNavigationCandidateFor(
   const text = capturedText(item);
   if (!text) return null;
 
-  const destructiveReason = matchesDestructiveKeyword(
-    text,
-    item.getAttribute("aria-label"),
-    item.getAttribute("class"),
-    item.getAttribute("id"),
-    item.getAttribute("title"),
-  );
-
   return {
     domPath: buildComposedDomPath(item),
     targetId: computeTargetId(item, options.salt),
     role: item.getAttribute("role"),
     tagName: item.tagName.toLowerCase(),
     text,
-    looksDestructive: destructiveReason !== null,
-    destructiveReason,
+    looksDestructive: hasDestructiveKeyword(
+      composedText(item),
+      item.getAttribute("aria-label"),
+      item.getAttribute("class"),
+      item.getAttribute("id"),
+      item.getAttribute("title"),
+    ),
   };
 }
 

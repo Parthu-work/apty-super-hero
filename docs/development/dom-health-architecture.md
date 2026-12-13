@@ -350,6 +350,14 @@ drops such pairs again by path nesting against the links it collected
 A bare `<li>` is a candidate only with an inline `onclick`; one with a
 navigation role is one by its role.
 
+The destructive-keyword check (delete, logout, submit, ...) for links and
+controls reads the raw composed text inside the frame, not the reported
+text, which is `<redacted-text>` inside a privacy-masked container
+(`.fs-mask` and the like); a masked "Delete record" used to pass as safe.
+Only the `looksDestructive` verdict leaves the frame, never the matched
+keyword, so a verdict on masked content says only that it holds some
+keyword (B5).
+
 Both discovery functions now run across every frame in the tab
 (`page-navigation.ts`'s `collectPageLinks`/`collectSafeNavigationCandidates`),
 tagged with the frame they came from — the fix that lets a menu frame
