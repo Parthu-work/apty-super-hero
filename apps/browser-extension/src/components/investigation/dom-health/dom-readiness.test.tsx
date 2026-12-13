@@ -72,7 +72,9 @@ let store: DomHealthStore;
 
 function domConfigHolding(
   report: DomConfigReport | null,
-  baseline: Partial<Pick<DomConfigState, "tenantConfig" | "applicationType">> = {},
+  baseline: Partial<
+    Pick<DomConfigState, "tenantConfig" | "applicationType">
+  > = {},
 ): DomConfigSource {
   const state = {
     report,
@@ -433,7 +435,10 @@ describe("DOM Readiness on the DOM Health page (DR1 S5)", () => {
 
   it("names the Baseline the result was scored on", async () => {
     const region = await checkWith(
-      readinessOutcome({ baselineSource: "preset", applicationType: "WORKDAY" }),
+      readinessOutcome({
+        baselineSource: "preset",
+        applicationType: "WORKDAY",
+      }),
     );
     expect(within(region).getByTestId("readiness-baseline")).toHaveTextContent(
       "Baseline: the Workday preset",

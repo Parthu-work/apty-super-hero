@@ -177,8 +177,8 @@ describe("DOM Config v2 in the store", () => {
     expect(state.verify.phase).toBe("idle");
     expect(state.report!.verification).toBeUndefined();
     expect(
-      state.report!.attributePriority.entries
-        .filter((e) => e.fromPreset)
+      state
+        .report!.attributePriority.entries.filter((e) => e.fromPreset)
         .map((e) => e.name),
     ).toEqual(expect.arrayContaining(["data-automation-id"]));
     expect(ruleChoicesOf(state).v2?.baseline.source).toBe("preset");
