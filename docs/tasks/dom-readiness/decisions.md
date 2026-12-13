@@ -95,6 +95,10 @@ least 3 applications from at least 2 framework families, with all of:
 - applications with a Configured score of 80 or more have at most 5% broken
   steps in the following release.
 
+`tooling/scripts/dom-readiness-pilot-report.mjs` evaluates these from the
+pilot records; its `D_DR11` constant holds the values above and changes only
+with this entry.
+
 ## D-DR12: q is compared only where both selections find the element
 
 The design (5.3, step 2) counts an element as rescued when its D1 credit or
