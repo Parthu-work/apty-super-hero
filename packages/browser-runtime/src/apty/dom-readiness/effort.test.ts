@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { element, state } from "./__tests__/fixtures";
-import { estimateEffort, isResidualElement } from "./effort";
+import {
+  effortHours,
+  estimateEffort,
+  isResidualElement,
+  recomputeEffort,
+} from "./effort";
 import { resolveReadinessThresholds } from "./thresholds";
 import type { ReadinessGateResult, ReplayVerdict } from "./types";
 
@@ -101,5 +106,31 @@ describe("estimateEffort", () => {
     // (7 × 20 + 2 × 60) / 60 = 4.333…
     expect(effort.hours).toBe(4.3);
     expect(effort.gatedStates).toBe(2);
+  });
+});
+
+describe("recomputeEffort (editable minutes)", () => {
+  const base = estimateEffort(
+    [
+      element({ selector: { q: 0.2 } }),
+      element({ key: "b", selector: { q: 0.3 } }),
+    ],
+    [state()],
+    [],
+  );
+
+  it("recomputes hours with the SE's minutes", () => {
+    expect(base.hours).toBe(effortHours(2, 0, 10, 120));
+    const edited = recomputeEffort(base, { perElement: 30 });
+    expect(edited).toMatchObject({ minutesPerElement: 30, hours: 1 });
+    expect(
+      recomputeEffort({ ...base, gatedStates: 1 }, { perGate: 60 }).hours,
+    ).toBe(effortHours(2, 1, 10, 60));
+  });
+
+  it("keeps the estimate's minutes for invalid input", () => {
+    expect(
+      recomputeEffort(base, { perElement: -1, perGate: Number.NaN }),
+    ).toEqual(base);
   });
 });

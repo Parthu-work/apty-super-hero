@@ -47,11 +47,13 @@ export function estimateEffort(
   for (const stateKey of gated) {
     if (!residualByState.has(stateKey)) residualByState.set(stateKey, []);
   }
-  const minutes =
-    residual * t.effortMinutesPerElement +
-    gated.length * t.effortMinutesPerGate;
   return {
-    hours: Math.round((minutes / 60) * 10) / 10,
+    hours: effortHours(
+      residual,
+      gated.length,
+      t.effortMinutesPerElement,
+      t.effortMinutesPerGate,
+    ),
     residualElements: residual,
     gatedStates: gated.length,
     minutesPerElement: t.effortMinutesPerElement,
@@ -61,5 +63,41 @@ export function estimateEffort(
       residualElements,
       gated: gated.includes(stateKey),
     })),
+  };
+}
+
+/** `(residual × minutesPerElement + gatedStates × minutesPerGate) / 60`, to one decimal. */
+export function effortHours(
+  residualElements: number,
+  gatedStates: number,
+  minutesPerElement: number,
+  minutesPerGate: number,
+): number {
+  const minutes =
+    residualElements * minutesPerElement + gatedStates * minutesPerGate;
+  return Math.round((minutes / 60) * 10) / 10;
+}
+
+/** The same estimate with the SE's own minutes (the report's editable inputs); negative or non-finite minutes keep the estimate's. */
+export function recomputeEffort(
+  effort: EffortEstimate,
+  minutes: { perElement?: number; perGate?: number },
+): EffortEstimate {
+  const valid = (value: number | undefined, fallback: number) =>
+    value !== undefined && Number.isFinite(value) && value >= 0
+      ? value
+      : fallback;
+  const minutesPerElement = valid(minutes.perElement, effort.minutesPerElement);
+  const minutesPerGate = valid(minutes.perGate, effort.minutesPerGate);
+  return {
+    ...effort,
+    minutesPerElement,
+    minutesPerGate,
+    hours: effortHours(
+      effort.residualElements,
+      effort.gatedStates,
+      minutesPerElement,
+      minutesPerGate,
+    ),
   };
 }

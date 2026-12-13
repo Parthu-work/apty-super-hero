@@ -40,13 +40,20 @@ import {
   useThresholdOverrides,
 } from "./dom-health-thresholds.js";
 import {
+  type DomHealthReadinessOptions,
+  type DomReadinessOutcome,
+  framesFromInventory,
+  readinessForOutput,
+  runDomReadinessAudit,
+} from "./dom-readiness/collect.js";
+import {
   aggregateFrameSnapshots,
   captureApplicationState,
   type FrameCaptureResult,
   type FrameInventoryEntry,
   toFrameInventory,
 } from "./frame-audit.js";
-import type { FrameAccessibilitySummary } from "./frame-tree.js";
+import { type FrameAccessibilitySummary, getFrameTree } from "./frame-tree.js";
 
 /** Delays (ms, from the audit's start) at which each round's capture is taken — short enough not to make the user wait, long enough apart to catch both a quick and a slower debounced re-render. */
 const SNAPSHOT_DELAYS_MS = [0, 800, 2000];
@@ -60,7 +67,11 @@ const UNSUPPORTED_URL_PREFIXES = [
 ];
 
 export type DomHealthAuditOutcome =
-  | ({ available: true } & DomHealthAuditResult)
+  | ({
+      available: true;
+      /** DR1, only when the caller passed `domReadinessV2: true` (S7). Its own score model: never compared with the legacy score. */
+      readiness?: DomReadinessOutcome;
+    } & DomHealthAuditResult)
   | { available: false; error: string };
 
 /** Exported for reuse by `application-audit.ts`, which applies the same check before navigating to a discovered page. */
@@ -106,9 +117,43 @@ export async function runDomHealthAudit(
 ): Promise<DomHealthAuditOutcome> {
   const thresholds = useThresholdOverrides(options.thresholdOverrides);
   const outcome = await collectDomHealthAudit(tabId, options);
+  if (!outcome.available) return redactDomHealthOutput(outcome);
+  const readiness = options.domReadinessV2
+    ? await readinessOfAudit(tabId, outcome, options)
+    : undefined;
   return redactDomHealthOutput(
-    outcome.available ? withThresholdOverrides(outcome, thresholds) : outcome,
+    withThresholdOverrides(
+      readiness ? { ...outcome, readiness } : outcome,
+      thresholds,
+    ),
   );
+}
+
+/** DR1 over the application frames the legacy capture identified; a failure is reported, never thrown. */
+export async function readinessOfAudit(
+  tabId: number,
+  audit: Pick<DomHealthAuditResult, "frames" | "frameAccessibility">,
+  options: Pick<DomHealthAuditOptions, "ignoredRoots" | "readiness">,
+): Promise<DomReadinessOutcome> {
+  try {
+    const frameTree = (await getFrameTree(tabId)) ?? [];
+    const frames = framesFromInventory(audit.frames ?? [], frameTree);
+    const outcome = await runDomReadinessAudit(tabId, {
+      allowReload: false,
+      ...options.readiness,
+      ignoredRoots: options.ignoredRoots,
+      frameAccessibility: audit.frameAccessibility,
+      ...(frames.length > 0 ? { frames } : {}),
+    });
+    return outcome.available
+      ? { available: true, ...readinessForOutput(outcome) }
+      : outcome;
+  } catch (error) {
+    return {
+      available: false,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
 }
 
 /** List the threshold overrides an audit ran with, so none applies silently. */
@@ -143,6 +188,10 @@ export interface DomHealthAuditOptions {
   thresholdOverrides?: unknown;
   /** Which configuration selects elements; defaults to `apty-default` (D-DR2). */
   selectionProfile?: SelectionProfile;
+  /** The org policy's `domReadinessV2`, read by the caller (`domReadinessV2Enabled`); off by default. */
+  domReadinessV2?: boolean;
+  /** DOM Readiness choices; read only when `domReadinessV2` is on. Default: no reload (Quick scan), extension mode. */
+  readiness?: Partial<DomHealthReadinessOptions>;
 }
 
 export interface ThresholdOverridesInEffect {

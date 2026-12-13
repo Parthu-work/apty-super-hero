@@ -3,6 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mockRunDomHealthAudit = vi.hoisted(() => vi.fn());
 const mockRunApplicationDomHealthAudit = vi.hoisted(() => vi.fn());
 const mockRecordToolCall = vi.hoisted(() => vi.fn());
+const mockLoadOrgPolicy = vi.hoisted(() =>
+  vi.fn(async (): Promise<unknown> => ({ kind: "none" })),
+);
+
+vi.mock("../runtime/org-policy.js", () => ({
+  loadOrgPolicy: mockLoadOrgPolicy,
+}));
 
 vi.mock("../apty/index.js", () => ({
   DEFAULT_APPLICATION_MAX_PAGES: 15,
@@ -18,9 +25,11 @@ vi.mock("../apty/index.js", () => ({
   },
 };
 
+import { orgPolicyStateOf } from "@apty/agent-core";
 import { resetApprovalStateForTests } from "./approval";
 import { answerApprovals } from "./approval-test-utils";
 import {
+  readinessForTool,
   runApplicationDomHealthAuditTool,
   runDomHealthAuditTool,
 } from "./dom-health";
@@ -355,5 +364,191 @@ describe("runApplicationDomHealthAuditTool — clicking discovery needs approval
     stop();
     expect(requests).toHaveLength(0);
     expect(mockRunApplicationDomHealthAudit).toHaveBeenCalledOnce();
+  });
+});
+
+function readinessScore(overrides: Record<string, unknown> = {}) {
+  const metric = { value: 80, numerator: 8, denominator: 10, exclusions: {} };
+  return {
+    scoreModel: "dr1",
+    configId: "baseline",
+    score: null,
+    grade: "Not assessed",
+    quickScan: true,
+    evidenceState: "PARTIAL_EVIDENCE",
+    analysedElements: 12,
+    chromeDuplicatesRemoved: 0,
+    dimensions: {
+      D1: { ...metric, value: null, notMeasured: "no fresh-document run" },
+      D2: metric,
+      D3: metric,
+      D4: metric,
+      D5: metric,
+      D6: metric,
+    },
+    gates: [
+      {
+        id: "G1",
+        triggered: true,
+        status: "triggered",
+        evidence: { count: 3 },
+        affectedStates: ["/home"],
+      },
+    ],
+    confidence: { level: "LOW", uncapped: "LOW", unmet: ["states"], caps: [] },
+    effort: {
+      hours: 2.5,
+      residualElements: 3,
+      gatedStates: 1,
+      minutesPerElement: 10,
+      minutesPerGate: 120,
+      perState: [{ stateKey: "/home", residualElements: ["a"], gated: true }],
+    },
+    runTypesMeasured: [],
+    ...overrides,
+  };
+}
+
+const READINESS = {
+  available: true,
+  scoreModel: "dr1",
+  score: null,
+  grade: "Not assessed",
+  quickScan: true,
+  uplift: null,
+  baseline: readinessScore(),
+  deploymentMode: "injected",
+  runTypesMeasured: [{ stateKey: "/home", measured: { initial: true } }],
+  reload: null,
+  calibration: { source: "synthetic", corpusVersion: "dr1-corpus-1" },
+  thresholds: [{ id: "weightPersistence", value: 30 }],
+  counters: [],
+};
+
+describe("DOM Readiness in the tools (DR1 S6)", () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    (global as any).chrome.tabs.get = vi.fn(async (tabId: number) => ({
+      id: tabId,
+      url: "https://app.example.com/home",
+    }));
+    mockLoadOrgPolicy.mockResolvedValue(
+      orgPolicyStateOf({ domReadinessV2: true }),
+    );
+    const store: Record<string, unknown> = {};
+    (global as any).chrome.storage = {
+      local: {
+        get: async (key: string) => ({ [key]: store[key] }),
+        set: async (items: Record<string, unknown>) =>
+          Object.assign(store, items),
+      },
+    };
+    await resetApprovalStateForTests();
+  });
+  afterEach(() => {
+    mockLoadOrgPolicy.mockResolvedValue({ kind: "none" });
+    delete (global as any).chrome.storage;
+  });
+
+  it("passes the flag and the deployment mode, and reports the readiness summary only", async () => {
+    mockRunDomHealthAudit.mockResolvedValue({
+      available: true,
+      score: 70,
+      readiness: READINESS,
+    });
+    const result = (await runDomHealthAuditTool.invoke(
+      { context: { conversationId: "c", tabId: 4 } } as any,
+      JSON.stringify({ deploymentMode: "injected" }),
+    )) as any;
+
+    expect(mockRunDomHealthAudit).toHaveBeenCalledWith(4, {
+      ignoredRoots: [],
+      domReadinessV2: true,
+      readiness: { deploymentMode: "injected", allowReload: false },
+    });
+    expect(result.score).toBe(70);
+    expect(result.readiness).toMatchObject({
+      scoreModel: "dr1",
+      quickScan: true,
+      grade: "Not assessed",
+      deploymentMode: "injected",
+      calibration: { source: "synthetic", provisional: true },
+      baseline: {
+        dimensions: {
+          D1: { value: null, notMeasured: "no fresh-document run" },
+        },
+        gates: [{ id: "G1", status: "triggered", count: 3, affectedStates: 1 }],
+        effort: { hours: 2.5, residualElements: 3 },
+      },
+    });
+    expect(result.readiness).not.toHaveProperty("thresholds");
+    expect(JSON.stringify(result.readiness)).not.toContain("perState");
+  });
+
+  it("asks before reloading the tab, and does not run when denied", async () => {
+    mockRunDomHealthAudit.mockResolvedValue({ available: true });
+    const denied = answerApprovals({ approved: false });
+    const result = await runDomHealthAuditTool.invoke(
+      { context: { conversationId: "c", tabId: 4 } } as any,
+      JSON.stringify({ allowReload: true }),
+    );
+    denied.stop();
+    expect(denied.requests[0]?.summary).toMatch(/reload this tab once/);
+    expect(result).toMatchObject({ status: "denied" });
+    expect(mockRunDomHealthAudit).not.toHaveBeenCalled();
+
+    const approved = answerApprovals({ approved: true });
+    await runDomHealthAuditTool.invoke(
+      { context: { conversationId: "c", tabId: 4 } } as any,
+      JSON.stringify({ allowReload: true }),
+    );
+    approved.stop();
+    expect(mockRunDomHealthAudit.mock.calls[0]?.[1]).toMatchObject({
+      readiness: { deploymentMode: "extension", allowReload: true },
+    });
+  });
+
+  it("forwards readiness to the application audit; a page-only reload still asks", async () => {
+    mockRunApplicationDomHealthAudit.mockResolvedValue({
+      available: true,
+      readiness: { available: false, error: "none answered" },
+    });
+    const { requests, stop } = answerApprovals({ approved: true });
+    const result = (await runApplicationDomHealthAuditTool.invoke(
+      { context: { conversationId: "c", tabId: 4 } } as any,
+      JSON.stringify({ discoveryMode: "page", allowReload: true }),
+    )) as any;
+    stop();
+    expect(requests[0]?.summary).toMatch(/DOM Readiness: reload this page/);
+    expect(mockRunApplicationDomHealthAudit.mock.calls[0]?.[1]).toMatchObject({
+      domReadinessV2: true,
+      readiness: { allowReload: true },
+    });
+    expect(result.readiness).toEqual({
+      available: false,
+      error: "none answered",
+    });
+  });
+
+  it("leaves the legacy options untouched with the flag off", async () => {
+    mockLoadOrgPolicy.mockResolvedValue({ kind: "none" });
+    mockRunDomHealthAudit.mockResolvedValue({ available: true });
+    await runDomHealthAuditTool.invoke(
+      { context: { conversationId: "c", tabId: 4 } } as any,
+      JSON.stringify({ deploymentMode: "injected", allowReload: true }),
+    );
+    expect(mockRunDomHealthAudit).toHaveBeenCalledWith(4, { ignoredRoots: [] });
+  });
+
+  it("summarises a Configured score when one was scored", () => {
+    const summary = readinessForTool({
+      ...READINESS,
+      configured: readinessScore({ configId: "configured", score: 84 }),
+      uplift: 10,
+      reload: { runType: "fresh-document", readyMs: 900 },
+    } as any) as any;
+    expect(summary.configured.score).toBe(84);
+    expect(summary.uplift).toBe(10);
+    expect(summary.reload).toEqual({ runType: "fresh-document", readyMs: 900 });
   });
 });

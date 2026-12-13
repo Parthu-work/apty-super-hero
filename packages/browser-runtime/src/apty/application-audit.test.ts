@@ -688,6 +688,40 @@ describe("runApplicationDomHealthAudit", () => {
   });
 });
 
+describe("runApplicationDomHealthAudit with domReadinessV2 (DR1 S7)", () => {
+  async function audit(
+    options: Parameters<typeof runApplicationDomHealthAudit>[1],
+  ) {
+    const promise = runApplicationDomHealthAudit(TAB_ID, options);
+    await vi.runAllTimersAsync();
+    return promise;
+  }
+
+  it("adds no readiness and sends no DOM Readiness message with the flag off", async () => {
+    const result = await audit({ readiness: { allowReload: true } });
+
+    expect(result.available && "readiness" in result).toBe(false);
+    const requests = mockSendMessage.mock.calls.map(([, msg]) => msg.request);
+    expect(requests).not.toContain("dom-verify-capture");
+  });
+
+  it("keeps the legacy result and says so when no state answers the DOM Readiness capture", async () => {
+    const legacy = await audit({});
+    const result = await audit({ domReadinessV2: true });
+
+    expect(result.available && legacy.available).toBe(true);
+    if (!result.available || !legacy.available) return;
+    expect(result.score).toBe(legacy.score);
+    expect(result.scoreModel).toBe(legacy.scoreModel);
+    expect(result.readiness).toEqual({
+      available: false,
+      error: "No audited state answered the DOM Readiness capture.",
+    });
+    const requests = mockSendMessage.mock.calls.map(([, msg]) => msg.request);
+    expect(requests).toContain("dom-verify-capture");
+  });
+});
+
 describe("runApplicationDomHealthAudit — frame-addressed discovery (RC-1/RC-4)", () => {
   it("discovers same-origin links from a NON-top frame (a menu frame separate from the content frame)", async () => {
     mockGetAllFrames.mockResolvedValue([
