@@ -17,12 +17,12 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
 import {
-  chromiumExecutable,
   fixtureNames,
   loadFixture,
   openFixturePage,
   readConfigs,
 } from "../scripts/apty-engine-vectors.mjs";
+import { chromiumPath } from "./harness.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const FIXTURES = join(
@@ -62,7 +62,7 @@ describe("apty-engine parity with apty-dap's engine, in Chromium", () => {
 
   before(async () => {
     script = await bundlePort();
-    browser = await chromium.launch({ executablePath: chromiumExecutable() });
+    browser = await chromium.launch({ executablePath: chromiumPath() });
     page = await openFixturePage(browser);
   });
 

@@ -33,6 +33,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
+import { chromiumPath } from "../e2e/harness.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const FIXTURES = join(
@@ -41,13 +42,6 @@ const FIXTURES = join(
 );
 const OUTPUT = join(FIXTURES, "apty-engine-vectors.json");
 const FIXTURE_ORIGIN = "http://apty-engine.fixtures.test";
-
-export function chromiumExecutable() {
-  if (process.env.E2E_CHROMIUM_PATH) return process.env.E2E_CHROMIUM_PATH;
-  return existsSync("/opt/pw-browsers/chromium")
-    ? "/opt/pw-browsers/chromium"
-    : undefined;
-}
 
 /** The commit checked out at `repo`, read from `.git` so no git binary is needed. */
 function headCommit(repo) {
@@ -262,7 +256,7 @@ async function main() {
   const script = await bundleDap(dap);
   const configs = readConfigs();
   const browser = await chromium.launch({
-    executablePath: chromiumExecutable(),
+    executablePath: chromiumPath(),
   });
   const fixtures = {};
   let interactiveSelector;
