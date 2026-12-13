@@ -78,6 +78,22 @@ describe("frame responder", () => {
     expect(handleFrameMessage({ type: oldType }, vi.fn())).toBe(false);
   });
 
+  it("collects a frame bundle with the selection profile the audit asked for, and the default otherwise (B10)", async () => {
+    document.body.innerHTML = '<button id="mat-input-3">Save</button>';
+
+    const asked = await ask({
+      request: "collect-dom-health-frame-bundle",
+      selectionProfile: "assumed-configured",
+    });
+    const defaulted = await ask({
+      request: "collect-dom-health-frame-bundle",
+      selectionProfile: "not-a-profile",
+    });
+
+    expect(asked.data.snapshot.selectionProfile).toBe("assumed-configured");
+    expect(defaulted.data.snapshot.selectionProfile).toBe("apty-default");
+  });
+
   it("tests a stored selector and answers with counts only", async () => {
     document.body.innerHTML =
       '<button class="save">Save</button><button class="save">Save as</button>';

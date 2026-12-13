@@ -612,6 +612,10 @@ export function handleFrameMessage(
           const ignoredRoots = settingsEntries(message.ignoredRoots);
           const snapshot = await collectDomHealthSnapshot(document, {
             freshAudit: (message.sequenceIndex ?? 0) === 0,
+            ...(message.selectionProfile === "apty-default" ||
+            message.selectionProfile === "assumed-configured"
+              ? { selectionProfile: message.selectionProfile }
+              : {}),
             maxInteractiveElements:
               typeof message.maxInteractiveElements === "number"
                 ? message.maxInteractiveElements
