@@ -124,7 +124,11 @@ function RunTypes({ rows }: { rows: readonly RunTypesMeasuredRow[] }) {
       <h4 id={id} className="text-xs font-medium text-muted-foreground">
         {t("domHealth.readiness.runTypes")}
       </h4>
-      <div className="overflow-x-auto">
+      <div
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a keyboard must be able to scroll the region (axe scrollable-region-focusable)
+        tabIndex={0}
+        className="overflow-x-auto rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
         <table aria-labelledby={id} className="w-full text-left text-xs">
           <thead className="bg-muted/50 text-muted-foreground">
             <tr>

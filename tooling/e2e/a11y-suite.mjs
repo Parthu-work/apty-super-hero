@@ -32,6 +32,11 @@
  *   import error, page detail and the Iframes, Coverage and Warnings views.
  * - `dom-health`: a DOM Health result, its breakdown and settings, and its
  *   export dialog at side-panel size.
+ * - `dom-readiness` (with the policy's `domReadinessV2` on): DOM Health's
+ *   Baseline choices (application type, tenant config, the notices for
+ *   JavaScript it does not run and an import error) and a DOM Readiness
+ *   result; DOM Config's verify view with its Baseline and merge preview,
+ *   its verification results, and the drift check.
  * - `options`: every Options tab at 1280 px, every tab again at 375 px (no
  *   sideways scroll, the tabs stay at the top while the page scrolls, arrow
  *   keys and End move between them), and the widget network calls with a
@@ -45,6 +50,10 @@ import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { CONVERSATION_STATES } from "./fixtures/conversation-states.mjs";
 import { startDomConfigApp } from "./fixtures/dom-config-app.mjs";
+import {
+  screenUrl,
+  startCorpusServer,
+} from "./fixtures/dom-readiness/serve.mjs";
 import {
   confidenceSteps,
   INVESTIGATION_PAGE,
@@ -82,10 +91,12 @@ let browser;
 let model;
 let site;
 let domConfigApp;
+let corpus;
 
 async function setUp({ connectClient }) {
   model = await startMockModel();
   domConfigApp = await startDomConfigApp();
+  corpus = await startCorpusServer();
   site = await startPageServer({
     "/app.html": "<title>App</title><main><h1>App</h1></main>",
     "/form.html":
@@ -111,6 +122,7 @@ async function tearDown() {
   model?.close();
   site?.close();
   domConfigApp?.close();
+  corpus?.close();
 }
 
 async function setTheme(theme) {
@@ -128,6 +140,15 @@ async function assertThemeApplied(page, theme) {
     theme === "dark",
   );
 }
+
+const READINESS_POLICY = {
+  aptyClientRecord: "optional",
+  domReadinessV2: true,
+};
+
+const TENANT_CONFIG = JSON.stringify({
+  domConfig: { attributePriority: ["data-automation-id", "id"] },
+});
 
 /** Chrome's side panel at its default width, on a short laptop screen. */
 const SIDE_PANEL = { width: 400, height: 600 };
@@ -938,6 +959,146 @@ const SURFACES = {
         await dialog.getByRole("button", { name: "Cancel" }).click();
         await panel.close();
         await app.close();
+      },
+  },
+  "dom-readiness": {
+    "side panel, DOM Health's Baseline choices, their notices and a DOM Readiness result":
+      async (theme) => {
+        await setTestPolicy(browser, READINESS_POLICY);
+        try {
+          const app = await browser.context.newPage();
+          await app.goto(
+            screenUrl(
+              corpus,
+              "lwc-closed-shadow",
+              "a",
+              "index.html#/accounts/new",
+            ),
+          );
+          const panel = await openSidePanel(browser, model, app);
+          await panel.setViewportSize(SIDE_PANEL);
+          await assertThemeApplied(panel, theme);
+          await openToolPage(panel, "DOM health");
+          const type = panel.getByLabel("Application type in Apty");
+          await type.waitFor();
+          await assertNoSeriousViolations(
+            panel,
+            `${theme} DOM Readiness options and Baseline`,
+          );
+
+          await type.selectOption("INFOR_CSI");
+          await panel.getByText(/^This Baseline holds JavaScript/).waitFor();
+          const tenant = panel.getByLabel("Tenant DOM config JSON");
+          await tenant.fill("{");
+          await panel
+            .getByRole("button", { name: "Import", exact: true })
+            .click();
+          await panel.getByText(/^Not imported:/).waitFor();
+          await assertNoSeriousViolations(
+            panel,
+            `${theme} Baseline with JavaScript it does not run and an import error`,
+          );
+
+          await type.selectOption("WORKDAY");
+          await tenant.fill(TENANT_CONFIG);
+          await panel
+            .getByRole("button", { name: "Import", exact: true })
+            .click();
+          await panel
+            .getByText(
+              "Baseline: imported tenant config over the Workday preset",
+            )
+            .waitFor();
+          await assertNoSeriousViolations(
+            panel,
+            `${theme} Baseline from an imported tenant config over a preset`,
+          );
+
+          await panel.getByRole("button", { name: "Check this page" }).click();
+          await panel
+            .getByRole("button", { name: "Full breakdown" })
+            .waitFor({ timeout: 150_000 });
+          const region = panel.getByRole("region", { name: "DOM Readiness" });
+          await region
+            .getByTestId("readiness-baseline")
+            .getByText(/Workday preset/)
+            .waitFor();
+          await assertNoSeriousViolations(
+            panel,
+            `${theme} DOM Readiness result`,
+          );
+
+          await panel.close();
+          await app.close();
+        } finally {
+          await setTestPolicy(browser, { aptyClientRecord: "optional" });
+        }
+      },
+    "side panel, DOM Config's verify view with its Baseline, the merge preview, and the drift check":
+      async (theme) => {
+        await setTestPolicy(browser, READINESS_POLICY);
+        try {
+          const target = await browser.context.newPage();
+          await target.goto(
+            screenUrl(corpus, "react-mui", "a", "index.html#/dashboard"),
+          );
+          const panel = await openSidePanel(browser, model, target);
+          await panel.setViewportSize(SIDE_PANEL);
+          await assertThemeApplied(panel, theme);
+          await openToolPage(panel, "DOM config");
+          await panel.getByRole("button", { name: "Start capture" }).click();
+          await panel
+            .getByText("Capture complete", { exact: true })
+            .waitFor({ timeout: 120_000 });
+
+          const back = () =>
+            panel.getByRole("button", { name: "Back", exact: true }).click();
+          await panel.getByRole("button", { name: /^Verify rules/ }).click();
+          // DOM Health stays mounted behind DOM Config with its own chooser.
+          const page = panel.getByRole("region", { name: "DOM config" });
+          const type = page.getByLabel("Application type in Apty");
+          // The tenant config imported on DOM Health is DOM Config's too.
+          const remove = page.getByRole("button", {
+            name: "Remove",
+            exact: true,
+          });
+          if (await remove.isVisible()) await remove.click();
+          await type.selectOption("WORKDAY");
+          await page.getByText("Baseline: the Workday preset").waitFor();
+          await panel
+            .getByRole("region", { name: "What 5.x will run" })
+            .waitFor();
+          await assertNoSeriousViolations(
+            panel,
+            `${theme} DOM Config verify view with its Baseline and merge preview`,
+          );
+
+          await panel.getByRole("button", { name: "Verify rules" }).click();
+          await panel
+            .locator('[data-testid="verify-status"][data-phase="done"]')
+            .waitFor({ timeout: 120_000 });
+          await panel.getByTestId("verify-state").first().waitFor();
+          await assertNoSeriousViolations(
+            panel,
+            `${theme} DOM Config verification results`,
+          );
+          await type.selectOption("");
+          await back();
+
+          await panel.getByRole("button", { name: /^Check for drift/ }).click();
+          await panel.getByRole("button", { name: "Check for drift" }).click();
+          await panel.getByTestId("drift-total").waitFor({ timeout: 120_000 });
+          await assertNoSeriousViolations(
+            panel,
+            `${theme} DOM Config drift check`,
+          );
+          await back();
+          await panel.getByRole("button", { name: /^Clear results/ }).click();
+          await panel.close();
+          await target.close();
+        } finally {
+          await setTestPolicy(browser, { aptyClientRecord: "optional" });
+        }
       },
   },
   investigation: {
