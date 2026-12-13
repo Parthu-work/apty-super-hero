@@ -39,7 +39,7 @@ describe("predictedDynamicKind", () => {
     ["data-v-1a2b3c4d", "", "build-hash"],
     ["_ngcontent-ng-c1137", "", "build-hash"],
     ["_nghost-ng-c3756276490", "", "build-hash"],
-    ["nonce", "r4nd0m", "session"],
+    ["nonce", "r4and0m", "session"],
     ["href", "/cart;jsessionid=ABC123", "session"],
     ["src", "/app/main.js?v=1.2.3", "version"],
     ["data-build", "v2.14.0", "version"],
