@@ -17,6 +17,7 @@ const mockGetAllFrames = vi.hoisted(() => vi.fn());
 };
 
 import { runDomHealthAudit } from "./dom-health";
+import { buildDomHealthAuditResult } from "./dom-health-scoring";
 import {
   aggregateFrameSnapshots,
   type FrameCaptureResult,
@@ -704,5 +705,62 @@ describe("merging replay samples across frames (B9)", () => {
       fingerprint: "form-field",
       frameId: 1,
     });
+  });
+});
+
+describe("DOM volatility with a frame missing from one round (B8)", () => {
+  function frame(
+    frameId: number,
+    totalElements: number | null,
+  ): FrameCaptureResult {
+    const base = snapshotFixture();
+    return {
+      frame: { frameId, parentFrameId: frameId === 0 ? -1 : 0 },
+      status: totalElements === null ? "failed" : "captured",
+      identity: {
+        key: { key: `frame-${frameId}` },
+        role: { role: "application" },
+      },
+      ...(totalElements === null
+        ? { error: "frame did not answer" }
+        : {
+            snapshot: {
+              ...base,
+              counts: { ...base.counts, totalElements },
+            },
+          }),
+    } as unknown as FrameCaptureResult;
+  }
+
+  it("compares only frames present in both rounds and reports the missing one", () => {
+    const rounds = [
+      aggregateFrameSnapshots([frame(0, 100), frame(2, 60)]),
+      aggregateFrameSnapshots([frame(0, 100), frame(2, null)]),
+      aggregateFrameSnapshots([frame(0, 100), frame(2, 60)]),
+    ];
+
+    expect(rounds[1]!.elementCountsByFrame).toEqual({ "frame-0": 100 });
+
+    const result = buildDomHealthAuditResult(rounds, "b8");
+
+    expect(result.metrics.domVolatility).toBe(100);
+    expect(result.metricDetails.domVolatility).toMatchObject({
+      maxRelativeElementCountDelta: 0,
+      framesMissingInRound: [{ round: 2, frameKey: "frame-2" }],
+    });
+  });
+
+  it("still sees a real change inside a frame present in both rounds", () => {
+    const rounds = [
+      aggregateFrameSnapshots([frame(0, 100), frame(2, 60)]),
+      aggregateFrameSnapshots([frame(0, 100), frame(2, 30)]),
+    ];
+
+    const result = buildDomHealthAuditResult(rounds, "b8-change");
+
+    expect(
+      result.metricDetails.domVolatility.maxRelativeElementCountDelta,
+    ).toBe(0.188);
+    expect(result.metricDetails.domVolatility.framesMissingInRound).toEqual([]);
   });
 });

@@ -658,14 +658,20 @@ export function aggregateFrameSnapshots(
     sampleValues: [],
   };
 
+  const elementCountsByFrame = new Map<string, number>();
   for (const entry of captured) {
     const s = entry.snapshot;
+    const frameKey = entry.identity.key.key;
+    elementCountsByFrame.set(
+      frameKey,
+      (elementCountsByFrame.get(frameKey) ?? 0) + s.counts.totalElements,
+    );
     for (const report of s.elementReports) {
       elementReports.push({
         ...report,
         frameId: entry.frame.frameId,
         frameUrl: s.url,
-        frameKey: entry.identity.key.key,
+        frameKey,
         frameRole: entry.identity.role.role,
       });
     }
@@ -804,6 +810,7 @@ export function aggregateFrameSnapshots(
       forms,
       contentEditable,
     },
+    elementCountsByFrame: Object.fromEntries(elementCountsByFrame),
     elementUniverse: {
       totalElements,
       meaningfulElements,

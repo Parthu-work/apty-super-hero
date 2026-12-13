@@ -401,6 +401,8 @@ export interface DomHealthSnapshot {
   /** The configuration elements were selected with; absent on a snapshot from before profiles, which used `assumed-configured`. */
   selectionProfile?: SelectionProfile;
   counts: DomHealthCounts;
+  /** On a snapshot merged from several frames: `counts.totalElements` per frame key, for the application frames that answered in this round. */
+  elementCountsByFrame?: Record<string, number>;
   elementUniverse: ElementUniverseCounts;
   /** Every analyzed element (up to `analysisCoverage.candidatesAnalyzed`) — aggregates above/below reflect true totals even when the runaway-safety ceiling was hit. */
   elementReports: ElementSelectorReport[];

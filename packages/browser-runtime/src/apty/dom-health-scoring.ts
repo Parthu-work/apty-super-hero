@@ -390,6 +390,8 @@ export interface DomHealthMetricDetails {
   domVolatility: {
     maxRelativeElementCountDelta: number;
     snapshotsCompared: number;
+    /** Frames that answered in some round but not this one (round counts from 1); left out of the delta. Absent on application results and results from before B8. */
+    framesMissingInRound?: FrameMissingInRound[];
   };
   accessibilitySignal: {
     totalInteractive: number;
@@ -798,13 +800,52 @@ function computeHitTestTargetability(current: DomHealthSnapshot) {
   });
 }
 
+export interface FrameMissingInRound {
+  round: number;
+  frameKey: string;
+}
+
+/** Element counts per frame key when every round was merged from frames; otherwise one page-wide count. */
+function elementCountsPerRound(
+  snapshots: DomHealthSnapshot[],
+): Map<string, number>[] {
+  const perFrame = snapshots.every((s) => s.elementCountsByFrame);
+  return snapshots.map(
+    (s) =>
+      new Map(
+        perFrame
+          ? Object.entries(s.elementCountsByFrame!)
+          : [["", s.counts.totalElements]],
+      ),
+  );
+}
+
+/**
+ * A frame that did not answer in one round is not a DOM change: the delta
+ * is summed per frame present in both rounds, and the missing frame is
+ * reported instead.
+ */
 function computeDomVolatility(snapshots: DomHealthSnapshot[]) {
+  const rounds = elementCountsPerRound(snapshots);
+  const allFrames = [...new Set(rounds.flatMap((r) => [...r.keys()]))];
+  const framesMissingInRound = rounds.flatMap((counts, i) =>
+    allFrames
+      .filter((frameKey) => !counts.has(frameKey))
+      .map((frameKey) => ({ round: i + 1, frameKey })),
+  );
   let maxRelativeDelta = 0;
-  for (let i = 1; i < snapshots.length; i++) {
-    const prevTotal = snapshots[i - 1]!.counts.totalElements;
-    const currTotal = snapshots[i]!.counts.totalElements;
+  for (let i = 1; i < rounds.length; i++) {
+    const curr = rounds[i]!;
+    let prevTotal = 0;
+    let delta = 0;
+    for (const [frameKey, prevCount] of rounds[i - 1]!) {
+      const currCount = curr.get(frameKey);
+      if (currCount === undefined) continue;
+      prevTotal += prevCount;
+      delta += Math.abs(currCount - prevCount);
+    }
     if (prevTotal === 0) continue;
-    const relativeDelta = Math.abs(currTotal - prevTotal) / prevTotal;
+    const relativeDelta = delta / prevTotal;
     if (relativeDelta > maxRelativeDelta) maxRelativeDelta = relativeDelta;
   }
   const penalty = Math.min(100, Math.round(maxRelativeDelta * 100 * 1.5));
@@ -813,6 +854,7 @@ function computeDomVolatility(snapshots: DomHealthSnapshot[]) {
     detail: {
       maxRelativeElementCountDelta: Number(maxRelativeDelta.toFixed(3)),
       snapshotsCompared: snapshots.length,
+      framesMissingInRound,
     },
   };
 }

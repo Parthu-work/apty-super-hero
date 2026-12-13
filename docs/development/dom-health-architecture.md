@@ -619,6 +619,16 @@ against other real application states must not be diluted back up to
 "excellent" just because everything else about it — hit testing, DOM
 volatility, accessible names — happens to be clean.
 
+**DOM volatility across frames (B8).** A round merged from several frames
+records `elementCountsByFrame` (application frames that answered, by frame
+key). `domVolatility` sums the element-count change of each frame present
+in both consecutive rounds, relative to those frames' previous total. A
+frame that did not answer in a round is not a DOM change: it is left out
+of the delta and listed in `metricDetails.domVolatility.framesMissingInRound`
+(`{ round, frameKey }`, rounds counted from 1). When any round lacks
+per-frame counts (a single-frame or older snapshot), the page totals are
+compared as before.
+
 ### Selection profile and score model (B10)
 
 The audit used to capture and replay paths with `AUDIT_DES_CONFIG`, which
