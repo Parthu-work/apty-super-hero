@@ -19,6 +19,7 @@ import {
   evidenceLabel,
   Wrapped,
 } from "./report-parts";
+import { VerificationLine, verificationSummary } from "./verification-parts";
 
 type Translate = I18nContextValue["t"];
 
@@ -47,15 +48,19 @@ export function ruleTableText(t: Translate, rules: DomConfigRule[]): string {
 function RuleItem({
   rule,
   included,
+  verified,
   onToggle,
 }: {
   rule: DomConfigRule;
   included: boolean;
+  /** DOM Config v2: show the rule's verification; a rejected rule cannot be ticked. */
+  verified: boolean;
   onToggle: (included: boolean) => void;
 }) {
   const { t } = useTranslation();
   const or = t("domConfig.rules.or");
   const text = conditionText(rule, or);
+  const rejected = verified && rule.verification?.status === "rejected";
   return (
     <li
       className={cn(
@@ -67,8 +72,13 @@ function RuleItem({
         <input
           type="checkbox"
           checked={included}
+          disabled={rejected}
           onChange={(e) => onToggle(e.target.checked)}
-          aria-label={t("domConfig.rules.include", { rule: text })}
+          aria-label={
+            rejected
+              ? t("domConfig.verify.rejectedLocked", { rule: text })
+              : t("domConfig.rules.include", { rule: text })
+          }
           className="mt-1 shrink-0"
         />
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1 text-xs">
@@ -105,6 +115,11 @@ function RuleItem({
         </div>
         <CopyButton text={text} what={t("domConfig.rules.rule")} />
       </div>
+      {verified && (
+        <div className="pl-5">
+          <VerificationLine verification={rule.verification} />
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-5 text-xs text-muted-foreground">
         <EvidenceBadge evidence={rule.evidence} />
         <span>
@@ -151,6 +166,7 @@ function RuleList({
           key={rule.id}
           rule={rule}
           included={isRuleIncluded(rule, choices)}
+          verified={Boolean(choices.v2)}
           onToggle={(included) => onChoice(rule.id, included)}
         />
       ))}
@@ -204,12 +220,19 @@ export function RulesView({
   const main = report.rules.filter((r) => r.group === "main");
   const review = report.rules.filter((r) => r.group === "review");
   const record = report.rules.filter((r) => r.group === "record-specific");
+  const v2 = Boolean(choices.v2);
+  const showRecord = v2 || choices.includeRecordSpecific;
 
   return (
     <div className="space-y-3 text-xs">
       <p className="text-xs text-muted-foreground">
         {t("domConfig.rules.assumption")}
       </p>
+      {v2 && (
+        <p className="text-xs text-foreground" data-testid="verify-summary">
+          {verificationSummary(t, report.verification)}
+        </p>
+      )}
       {(Object.keys(TARGET_LABEL) as DomConfigRule["target"][]).map(
         (target) => {
           const rules = main.filter((r) => r.target === target);
@@ -233,14 +256,16 @@ export function RulesView({
           <p className="text-xs text-muted-foreground">
             {t("domConfig.rules.reviewHint")}
           </p>
-          <label className="flex items-center gap-2 text-foreground">
-            <input
-              type="checkbox"
-              checked={choices.includeReview}
-              onChange={(e) => onIncludeReview(e.target.checked)}
-            />
-            <span>{t("domConfig.rules.includeAllReview")}</span>
-          </label>
+          {!v2 && (
+            <label className="flex items-center gap-2 text-foreground">
+              <input
+                type="checkbox"
+                checked={choices.includeReview}
+                onChange={(e) => onIncludeReview(e.target.checked)}
+              />
+              <span>{t("domConfig.rules.includeAllReview")}</span>
+            </label>
+          )}
           <Section
             title={t("domConfig.rules.review", { count: review.length })}
             copyText={ruleTableText(t, included(review))}
@@ -255,34 +280,36 @@ export function RulesView({
           <span id={switchId} className="font-medium text-foreground">
             {t("domConfig.rules.recordSwitch")}
           </span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={choices.includeRecordSpecific}
-            aria-labelledby={switchId}
-            onClick={() =>
-              onIncludeRecordSpecific(!choices.includeRecordSpecific)
-            }
-            className={cn(
-              "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
-              choices.includeRecordSpecific ? "bg-primary" : "bg-muted",
-            )}
-          >
-            <span
+          {!v2 && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={choices.includeRecordSpecific}
+              aria-labelledby={switchId}
+              onClick={() =>
+                onIncludeRecordSpecific(!choices.includeRecordSpecific)
+              }
               className={cn(
-                "inline-block size-3.5 rounded-full bg-background shadow transition-transform motion-reduce:transition-none",
-                choices.includeRecordSpecific
-                  ? "translate-x-4"
-                  : "translate-x-0.5",
+                "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+                choices.includeRecordSpecific ? "bg-primary" : "bg-muted",
               )}
-            />
-          </button>
+            >
+              <span
+                className={cn(
+                  "inline-block size-3.5 rounded-full bg-background shadow transition-transform motion-reduce:transition-none",
+                  choices.includeRecordSpecific
+                    ? "translate-x-4"
+                    : "translate-x-0.5",
+                )}
+              />
+            </button>
+          )}
         </div>
         <p className="text-xs text-muted-foreground">
           {t("domConfig.rules.recordHint")}{" "}
           {t("domConfig.rules.recordCount", { count: record.length })}
         </p>
-        {choices.includeRecordSpecific && (
+        {showRecord && (
           <Section
             title={t("domConfig.rules.recordSwitch")}
             copyText={ruleTableText(t, included(record))}

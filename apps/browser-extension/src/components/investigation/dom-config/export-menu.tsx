@@ -2,7 +2,6 @@ import {
   type DomConfigReport,
   type DomConfigRule,
   renderDomConfigMarkdown,
-  toAptyDomConfig,
 } from "@apty/browser-runtime/apty/dom-config/index";
 import { Button } from "@apty/ui/components/ui/button";
 import {
@@ -22,9 +21,11 @@ import {
   FileTextIcon,
 } from "lucide-react";
 import {
+  aptySettings,
   download,
   exportedReport,
   exportFileName,
+  isPartialIncluded,
   isRuleIncluded,
   type RuleChoices,
 } from "./copy-format";
@@ -44,6 +45,9 @@ function allTables(
   choices: RuleChoices,
 ): string {
   const included = report.rules.filter((rule) => isRuleIncluded(rule, choices));
+  const partials = report.partialSelectors.filter((row) =>
+    isPartialIncluded(row, choices),
+  );
   const sections: [string, DomConfigRule[]][] = [
     ...(Object.keys(TARGET_LABEL) as DomConfigRule["target"][]).map(
       (target): [string, DomConfigRule[]] => [
@@ -66,10 +70,8 @@ function allTables(
     ...sections
       .filter(([, rules]) => rules.length > 0)
       .map(([title, rules]) => `${title}\n${ruleTableText(t, rules)}`),
-    ...(report.partialSelectors.length
-      ? [
-          `${t("domConfig.partial.title")}\n${partialTableText(t, report.partialSelectors)}`,
-        ]
+    ...(partials.length
+      ? [`${t("domConfig.partial.title")}\n${partialTableText(t, partials)}`]
       : []),
     `${t("domConfig.settings.title")}\n${settingsTableText(t, report)}`,
     ...(report.iframes.length
@@ -136,7 +138,7 @@ export function ExportMenu({
         <DropdownMenuItem
           onSelect={() => {
             const settings = JSON.stringify(
-              toAptyDomConfig(exported()),
+              aptySettings(report, choices),
               null,
               2,
             );

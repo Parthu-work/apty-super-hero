@@ -8,13 +8,18 @@
  * profiles; the report is analyzed again from the kept capture. Expired
  * captures are deleted when the keeper opens and before every write, after
  * the policy's `domConfigRetentionDays` (30 by default), and by Discard
- * capture or Clear results.
+ * capture or Clear results. A state URL is kept only when it carries no
+ * record-shaped value (`keepableUrl`).
  */
 import { domConfigRetentionDays, type OrgPolicyState } from "@apty/agent-core";
 import {
   type DomConfigApplicationCapture,
   minimiseCapture,
 } from "@apty/browser-runtime/apty/dom-config/index";
+import {
+  type DriftBaseline,
+  keepableUrl,
+} from "@apty/browser-runtime/apty/dom-verify/index";
 import { loadOrgPolicy } from "@apty/browser-runtime/runtime/org-policy";
 import { DOM_CONFIG_DB } from "@apty/browser-runtime/storage/database-names";
 import {
@@ -37,6 +42,8 @@ export interface KeptCapture {
   coverageMarks: CoverageMarks;
   crawlMs: number | null;
   crawlOptions: DomConfigStartOptions | null;
+  /** The verified proposal's selections for "Check for drift", minimised by `driftBaseline`; absent in captures kept before DOM Config v2. */
+  drift?: DriftBaseline | null;
 }
 
 export type CaptureToKeep = Omit<KeptCapture, "savedAt" | "outcome"> & {
@@ -63,7 +70,7 @@ const NO_KEEPER: CaptureKeeper = {
   discard: async () => undefined,
 };
 
-function randomSalt(): string {
+export function randomSalt(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -78,6 +85,7 @@ function keptOutcome(
     capture,
     states: outcome.states.map((visit) => ({
       ...visit,
+      url: keepableUrl(visit.url ?? null),
       runs: visit.runs.map((run) => ({
         meta: run.meta,
         profile: { tags: {}, attributes: {} },
