@@ -867,6 +867,69 @@ in each root):
   step, so the unit test asserts the invariant (slice ≤ `sliceMs` +
   longest step) rather than a fixed number.
 
+## DOM Readiness (DR1)
+
+The DR1 score ([`dom-readiness-design.md`](dom-readiness-design.md)) runs
+next to the legacy score, never in place of it. It is gated by the org
+policy flag `domReadinessV2` ([`ORG_POLICY.md`](../security/ORG_POLICY.md)),
+off by default.
+
+- **Flag.** `runDomHealthAudit` and `runApplicationDomHealthAudit` take
+  `domReadinessV2` and `readiness` options; browser-runtime itself reads no
+  policy there. The tools (`run_dom_health_audit`,
+  `run_application_dom_health_audit`) read `loadOrgPolicy()` and pass the
+  options only when the flag is on; the DOM Health page reads it through
+  `useDomReadinessV2()` (`apps/browser-extension/src/hooks`). Off: the
+  options are not passed, the result has no `readiness` field and the page
+  shows nothing of DR1. The legacy fields, and `scoreModel: "legacy-b10"`,
+  are the same either way; a DR1 score (`scoreModel: "dr1"`) is never
+  compared with a legacy one.
+- **Frames.** Three frame messages carry DR1 (`frame-responder.ts`, built
+  on `@apty/dom-snapshot`'s `readiness-frame.ts`): `dom-verify-capture`
+  (records, the Baseline's and Configured's selections, a self replay,
+  closed-shadow targets, navigation facts), `dom-verify-replay` (the stored
+  selections replayed after a reload) and `dom-readiness-frame-facts` (hit
+  tests, canvases, CSP meta). Element facts leave the frame as salted
+  hashes; selections go only to the extension, as element paths already
+  do, and the result passes `readinessForOutput` (element keys hashed) and
+  `redactDomHealthOutput` before it reaches a model.
+- **Run types.** Each state records the run types it was measured with
+  (`initial`, `fresh-document`, …). A reload counts as `fresh-document` only
+  when the frame's `performance.timeOrigin` changed and the navigation type
+  is `navigate` or `reload`; otherwise it is `repeat` and gives no
+  persistence evidence. Frames are matched across the reload by `frameKey`,
+  never by a stale `frameId`.
+- **Quick scan.** Without the SE's permission to reload the tab (the
+  page's "Allow reload for a full check", which asks first, or the tools'
+  `allowReload`, which goes through the risky-action approval), there is no
+  fresh-document run: D1 is not measured and the result is a Quick scan
+  with no grade.
+- **Baseline and Configured.** Baseline is the 5.x defaults
+  (`domConfigSchema()`), or a tenant config when the caller passes one;
+  Configured is Baseline merged with DOM Config's proposal (the page's
+  "Use DOM Config's proposal", shown only when DOM Config holds a report;
+  the proposal is the export the SE would make). The page shows
+  "Baseline N → Configured M".
+- **Gates.** G1 (closed shadow root, read with
+  `chrome.dom.openOrClosedShadowRoot`), G2 (unreachable frame; depends on
+  the deployment mode, extension or injected), G3 (CSP blocks Apty's
+  script, from the response headers and the meta policy), G4
+  (canvas-drawn controls) and G5 (wrong-target selectors). A triggered
+  gate makes the grade Blocked; the page lists the gates before the
+  dimensions.
+- **Provisional calibration.** The weights and thresholds are designed or
+  fitted on the synthetic corpus (`calibration: { source: "synthetic",
+  corpusVersion }` in every result), so the page labels the score
+  "Provisional: calibrated on fixtures" until the pilot
+  ([`dom-readiness-pilot.md`](dom-readiness-pilot.md)) verifies them.
+- **Counters.** Every result carries per-state counters (elements walked,
+  selector computations, configs checked) and wall-clock timings, which
+  are reported only. `dom-readiness/speed-counters.test.ts` fails when a
+  counter on its five-state fixture rises more than 25 % over the
+  committed `speed-counters.baseline.json` (regenerate with
+  `UPDATE_SPEED_COUNTERS=1`); the wall-clock time is printed, never
+  asserted.
+
 ## End-to-end coverage
 
 `tooling/e2e/dom-health-apps-suite.mjs` (run by the three
@@ -886,6 +949,12 @@ application shapes built from the measured values:
   by click replay succeeding;
 - a page with a Pendo badge and a chat launcher: both are left out and
   counted, along with the Agent's own UI.
+
+`dom-health-apps-readiness.e2e.test.mjs` runs DR1 on the DOM Health page
+with `domReadinessV2` set through the E2E policy build, on the corpus's
+closed-shadow CRM: a Quick scan without a reload (no grade), a confirmed
+reload (fresh document, numeric Baseline, G1, six dimensions), and nothing
+of DR1 with the flag off.
 
 `dom-health-routing.e2e.test.mjs` covers:
 

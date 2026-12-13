@@ -10,6 +10,8 @@
 import {
   armBehaviorProbe,
   type BehaviorProbeHandle,
+  type CapturedElementSelections,
+  captureReadinessFrame,
   closestComposed,
   collectDiscoverableLinks,
   collectDomHealthSnapshot,
@@ -26,17 +28,22 @@ import {
   isSafeNavigationCandidate,
   isSafeToDiscover,
   locateDomPath,
+  READINESS_FRAME_LIMITS,
+  readReadinessFrameFacts,
   replayElementRefs,
+  replayReadinessFrame,
   type StoredElementTarget,
   safeNavigationCandidateFor,
   shadowRootOf,
   testStoredElement,
+  toReadinessFrameConfigs,
 } from "@apty/dom-snapshot";
 import { startCapture, stopCapture } from "./element-capture";
 import {
   HISTORY_API_EVENT,
   HISTORY_SYNC_REQUEST_EVENT,
   type HistoryApiTotals,
+  hasClickListener,
   parseHistoryTotals,
   SHADOW_ATTACHED_EVENT,
   ZERO_HISTORY_TOTALS,
@@ -569,6 +576,84 @@ export function clickDiscoveredLink(request: ClickRequest) {
   );
 }
 
+const MAX_STORED_SELECTIONS = READINESS_FRAME_LIMITS.maxElements;
+
+/** The salt and frame key every DOM Readiness message must carry; null when either is missing. */
+function readinessContext(
+  message: Record<string, unknown>,
+): { salt: string; frameKey: string; ignoredRoots: string[] } | null {
+  if (typeof message.salt !== "string" || typeof message.frameKey !== "string")
+    return null;
+  return {
+    salt: message.salt,
+    frameKey: message.frameKey,
+    ignoredRoots: settingsEntries(message.ignoredRoots),
+  };
+}
+
+function isStoredSelection(value: unknown): value is CapturedElementSelections {
+  const stored = value as Partial<CapturedElementSelections> | null;
+  if (
+    !stored ||
+    typeof stored.key !== "string" ||
+    typeof stored.ordinal !== "number" ||
+    !stored.byConfig ||
+    typeof stored.byConfig !== "object"
+  ) {
+    return false;
+  }
+  return Object.values(stored.byConfig).every(
+    (selection) =>
+      typeof selection?.selector === "string" &&
+      selection.selector.length <= MAX_STORED_SELECTOR_CHARS &&
+      typeof selection.shape === "object" &&
+      selection.shape !== null &&
+      (selection.hostChain === undefined ||
+        (Array.isArray(selection.hostChain) &&
+          selection.hostChain.length <= MAX_STORED_SHADOW_HOSTS &&
+          selection.hostChain.every((h) => typeof h === "string"))),
+  );
+}
+
+/** DR1 S4: R0 in this frame under each config the message carries (compiled here, F3). */
+export function verifyCapture(message: Record<string, unknown>) {
+  const context = readinessContext(message);
+  if (!context) throw new Error("A salt and a frame key are required.");
+  return captureReadinessFrame(
+    document,
+    toReadinessFrameConfigs(message.configs),
+    {
+      ...context,
+      maxElements: positiveNumber(message.maxElements),
+      clickListenerProbe: hasClickListener,
+    },
+  );
+}
+
+/** DR1 S4: a later run in this frame: replay the selections R0 stored. */
+export function verifyReplay(message: Record<string, unknown>) {
+  const context = readinessContext(message);
+  if (!context) throw new Error("A salt and a frame key are required.");
+  const stored = Array.isArray(message.stored)
+    ? message.stored.slice(0, MAX_STORED_SELECTIONS).filter(isStoredSelection)
+    : [];
+  return replayReadinessFrame(document, stored, {
+    ...context,
+    clickListenerProbe: hasClickListener,
+  });
+}
+
+/** DR1 S4: freshness, CSP meta, canvases and bounded hit tests of this frame. */
+export function readinessFrameFacts(message: Record<string, unknown>) {
+  const context = readinessContext(message);
+  if (!context) throw new Error("A salt and a frame key are required.");
+  return readReadinessFrameFacts(document, {
+    ...context,
+    maxHitTests: positiveNumber(message.maxHitTests),
+    clickListenerProbe: hasClickListener,
+  });
+}
+
 /**
  * Handle one message addressed to this frame. Returns true when it will
  * answer (asynchronously), false when the message is not for this
@@ -718,6 +803,20 @@ export function handleFrameMessage(
               ignoredRootPolicy(settingsEntries(message.ignoredRoots)),
             ),
           ),
+      );
+    case "dom-verify-capture":
+      return respondAsync(sendResponse, "Failed to capture selections", () =>
+        verifyCapture(message),
+      );
+    case "dom-verify-replay":
+      return respondAsync(sendResponse, "Failed to replay selections", () =>
+        verifyReplay(message),
+      );
+    case "dom-readiness-frame-facts":
+      return respondAsync(
+        sendResponse,
+        "Failed to read DOM Readiness frame facts",
+        () => readinessFrameFacts(message),
       );
     case "dom-health-probe-arm":
       sendResponse({ success: true, data: armRouteProbe() });

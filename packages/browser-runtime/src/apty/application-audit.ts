@@ -84,7 +84,17 @@ import {
 } from "./dom-health.js";
 import { redactDomHealthOutput } from "./dom-health-redaction.js";
 import { useThresholdOverrides } from "./dom-health-thresholds.js";
+import {
+  collectReadinessState,
+  type DomHealthReadinessOptions,
+  type DomReadinessOutcome,
+  framesFromInventory,
+  type ReadinessStateCollection,
+  readinessForOutput,
+  scoreReadinessStates,
+} from "./dom-readiness/collect.js";
 import { resolveFrameKey } from "./frame-audit.js";
+import { getFrameTree } from "./frame-tree.js";
 import {
   type ElementPathReplaySample,
   replayElementPathSamplesInFrame,
@@ -110,11 +120,17 @@ export interface RunApplicationAuditOptions extends ApplicationAuditLimits {
   thresholdOverrides?: unknown;
   /** Checked between states: the audit stops and scores the states it reached. */
   signal?: AbortSignal;
+  /** The org policy's `domReadinessV2`, read by the caller; off by default. */
+  domReadinessV2?: boolean;
+  /** DOM Readiness choices, read only when `domReadinessV2` is on. With `allowReload`, each state is visited again (the crawl's revisit) for its fresh-document run. */
+  readiness?: Partial<DomHealthReadinessOptions>;
 }
 
 export type ApplicationAuditOutcome =
   | ({
       available: true;
+      /** DR1 across the audited states, only with `domReadinessV2` on; its own score model. */
+      readiness?: DomReadinessOutcome;
       /** Stopped by `signal` before the crawl finished; the result covers what it reached. */
       stopped?: true;
     } & ApplicationAuditResult)
@@ -351,16 +367,52 @@ export async function runApplicationDomHealthAudit(
   }
 
   const ignoredRoots = options.ignoredRoots ?? [];
+  const readinessStartedAt = Date.now();
+  const readinessOptions = {
+    allowReload: false,
+    ...options.readiness,
+    ignoredRoots,
+  };
+  const readinessStates: ReadinessStateCollection[] = [];
   const crawl = await crawlApplication<CompletedAudit>(tabId, {
     ...options,
     discoveryMode,
-    visit: async ({ source }) => {
+    visit: async ({ source, stateId, routeKey, revisit }) => {
       const auditOutcome = await collectDomHealthAudit(tabId, { ignoredRoots });
       if (!auditOutcome.available) return auditOutcome;
       if (source === "seed") {
         seedElementPathSamples = auditOutcome.elementPathSamples;
       } else {
         await replaySeedPathsAgainstCurrentState();
+      }
+      if (options.domReadinessV2) {
+        const frames = framesFromInventory(
+          auditOutcome.frames,
+          (await getFrameTree(tabId)) ?? [],
+        );
+        const collected = await collectReadinessState(
+          tabId,
+          {
+            url: auditOutcome.url,
+            stateKey: stateId,
+            ...(routeKey
+              ? {
+                  urlTemplate: routeKey.urlTemplate,
+                  routeConfidence: routeKey.confidence,
+                }
+              : {}),
+            frames,
+            ...(readinessOptions.allowReload
+              ? {
+                  freshVisit: async () => {
+                    await revisit();
+                  },
+                }
+              : {}),
+          },
+          readinessOptions,
+        ).catch(() => null);
+        if (collected) readinessStates.push(collected);
       }
       return { available: true, url: auditOutcome.url, visit: auditOutcome };
     },
@@ -391,11 +443,30 @@ export async function runApplicationDomHealthAudit(
       history: traversal.history,
     },
   });
+  let readiness: DomReadinessOutcome | undefined;
+  if (options.domReadinessV2) {
+    readiness =
+      readinessStates.length > 0
+        ? {
+            available: true,
+            ...readinessForOutput(
+              await scoreReadinessStates(tabId, readinessStates, {
+                ...readinessOptions,
+                startedAt: readinessStartedAt,
+              }),
+            ),
+          }
+        : {
+            available: false,
+            error: "No audited state answered the DOM Readiness capture.",
+          };
+  }
   return redactDomHealthOutput(
     withThresholdOverrides(
       {
         available: true as const,
         ...result,
+        ...(readiness ? { readiness } : {}),
         ...(crawl.result.aborted ? { stopped: true as const } : {}),
       },
       thresholds,

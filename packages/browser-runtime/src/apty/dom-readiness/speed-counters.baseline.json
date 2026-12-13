@@ -1,0 +1,27 @@
+{
+  "state-0": {
+    "elementsWalked": 1054,
+    "selectorComputations": 300,
+    "configsChecked": 300
+  },
+  "state-1": {
+    "elementsWalked": 1054,
+    "selectorComputations": 300,
+    "configsChecked": 300
+  },
+  "state-2": {
+    "elementsWalked": 1054,
+    "selectorComputations": 300,
+    "configsChecked": 300
+  },
+  "state-3": {
+    "elementsWalked": 1054,
+    "selectorComputations": 300,
+    "configsChecked": 300
+  },
+  "state-4": {
+    "elementsWalked": 1054,
+    "selectorComputations": 300,
+    "configsChecked": 300
+  }
+}

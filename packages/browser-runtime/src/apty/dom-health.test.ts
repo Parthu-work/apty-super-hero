@@ -195,6 +195,66 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("runDomHealthAudit with domReadinessV2 (DR1 S7)", () => {
+  function answer(readinessReply: (msg: { request: string }) => unknown) {
+    mockSendMessage.mockImplementation(
+      (
+        _tabId: number,
+        msg: { request: string },
+        _options: unknown,
+        callback: any,
+      ) => {
+        if (
+          msg.request.startsWith("dom-verify") ||
+          msg.request.startsWith("dom-readiness")
+        ) {
+          callback(readinessReply(msg));
+          return;
+        }
+        callback(frameBundle());
+      },
+    );
+  }
+
+  it("adds no readiness and sends no readiness message with the flag off", async () => {
+    answer(() => ({ success: false, error: "unexpected" }));
+    const promise = runDomHealthAudit(TAB_ID, {
+      readiness: { allowReload: true },
+    });
+    await vi.runAllTimersAsync();
+    const result = await promise;
+    expect(result.available && "readiness" in result).toBe(false);
+    expect(
+      mockSendMessage.mock.calls.some(([, msg]) =>
+        String(msg?.request).startsWith("dom-verify"),
+      ),
+    ).toBe(false);
+  });
+
+  it("adds a readiness outcome with the flag on, and keeps the legacy score model", async () => {
+    answer(() => ({ success: false, error: "not in this frame" }));
+    (global as any).chrome.runtime.sendMessage = vi.fn(async () => ({}));
+    const promise = runDomHealthAudit(TAB_ID, { domReadinessV2: true });
+    await vi.runAllTimersAsync();
+    const result = await promise;
+    expect(result.available).toBe(true);
+    if (!result.available) return;
+    expect(result.scoreModel).toBe("legacy-b10");
+    expect(result.readiness).toEqual({
+      available: false,
+      error: "No application frame answered the DOM Readiness capture.",
+    });
+    const capture = mockSendMessage.mock.calls.find(
+      ([, msg]) => msg?.request === "dom-verify-capture",
+    );
+    expect(capture?.[1]).toMatchObject({
+      frameKey: "top",
+      configs: [{ id: "baseline" }],
+    });
+    expect(capture?.[2]).toEqual({ frameId: 0 });
+  });
+});
+
 describe("runDomHealthAudit", () => {
   it("collects three rounds over the audit window and returns a scored result", async () => {
     mockSendMessage.mockImplementation(

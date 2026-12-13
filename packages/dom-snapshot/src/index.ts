@@ -229,6 +229,27 @@ export {
   readNavigationFacts,
 } from "./navigation-facts.js";
 export { searchAndFormat, searchSnapshotText } from "./query.js";
+export {
+  type CanvasFacts,
+  captureReadinessFrame,
+  countClosedShadowTargets,
+  elementFacts,
+  type HitTestFacts,
+  READINESS_FRAME_LIMITS,
+  type ReadinessCaptureCounters,
+  type ReadinessCaptureOptions,
+  type ReadinessCaptureResult,
+  type ReadinessElementFacts,
+  type ReadinessFrameConfig,
+  type ReadinessFrameFacts,
+  type ReadinessFrameFactsOptions,
+  type ReadinessReplayResult,
+  readReadinessFrameFacts,
+  replayReadinessFrame,
+  toDomConfigSchema,
+  toReadinessFrameConfigs,
+} from "./readiness-frame.js";
+
 export { shadowRootOf } from "./shadow-roots.js";
 export {
   type StoredElementTarget,

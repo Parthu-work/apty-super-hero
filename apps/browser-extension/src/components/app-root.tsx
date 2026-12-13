@@ -32,6 +32,7 @@ import {
   formatContextsPrivately,
   maxOutputTokens,
 } from "../hooks/outbound-filters";
+import { useDomReadinessV2 } from "../hooks/use-dom-readiness-v2";
 import { openOptions } from "../lib/open-options";
 import { isProviderConfigured } from "../services/ai-provider";
 import { recordModelToolResult } from "../services/cases";
@@ -161,6 +162,7 @@ function ChatApp() {
   });
 
   const heartbeat = useConversationHeartbeat();
+  const domReadinessV2 = useDomReadinessV2();
 
   const handleCheckAuth = useCallback(
     async (text: string) => checkAuth(settingsRef.current, text),
@@ -293,6 +295,7 @@ function ChatApp() {
                             ? settings.domHealthThresholdOverrides
                             : undefined
                         }
+                        readinessEnabled={domReadinessV2}
                       />
                     ),
                   },
