@@ -914,6 +914,87 @@
       "body": "{{pages}} pages, saved {{date}} (UTC). Resume it, or discard it to start fresh.",
       "resume": "Resume capture",
       "discard": "Discard capture"
+    },
+    "verify": {
+      "title": "Verify rules",
+      "rowBody": "Tests every rule on two fresh loads of each page before export.",
+      "intro": "Each page is loaded twice, each time as a new document. The first load records the selection Apty would store with and without each rule; the second plays them back. A rule is accepted when it rescues elements and harms none, kept for review when it rescues at least three times what it harms, and rejected otherwise.",
+      "notVerified": "Not verified yet",
+      "running": "Verifying page {{index}} of {{count}}",
+      "summary": "{{accepted}} accepted · {{review}} to review · {{rejected}} rejected · {{notVerified}} not verified",
+      "partial": "Partial: some pages or rules were not verified (budget, or a page that did not load fresh).",
+      "skipped": "Verification skipped: every rule is not verified and is exported only if you tick it.",
+      "run": "Verify rules",
+      "runAgain": "Verify again",
+      "stop": "Stop",
+      "skip": "Skip verification",
+      "skipHint": "Export only the rules you tick, without testing them.",
+      "failed": "Verification failed: {{error}}",
+      "states": "Pages",
+      "stateRow": "{{state}}: {{status}} · {{configs}} configs checked · {{elements}} elements",
+      "stateStatus": {
+        "verified": "verified",
+        "repeat": "not a fresh load, no evidence",
+        "unreachable": "only a click reaches it, not verified",
+        "skipped": "stopped",
+        "failed": "failed"
+      },
+      "partialState": "partial",
+      "badge": {
+        "accepted": "Accepted",
+        "review": "Review",
+        "rejected": "Rejected",
+        "not-verified": "Not verified"
+      },
+      "counts": "Rescued {{rescued}} · harmed {{harmed}} · {{states}} pages",
+      "reason": {
+        "no-effect": "It changed no stored selection.",
+        "harm-only": "It only harmed elements.",
+        "harm-outweighs-rescue": "It harmed more than a third of what it rescued.",
+        "budget": "The verification budget left it out.",
+        "combined-harm": "Together with the accepted rules it harmed elements.",
+        "no-fresh-state": "No page loaded as a fresh document."
+      },
+      "rejectedLocked": "{{rule}}: rejected by verification, not exported"
+    },
+    "tenant": {
+      "title": "Tenant DOM config",
+      "body": "Paste the application's current DOM config (its domConfig JSON from Apty). It becomes the Baseline: verification compares against it and the merge preview starts from it.",
+      "label": "Tenant DOM config JSON",
+      "import": "Import",
+      "remove": "Remove",
+      "imported": "Imported: the tenant config is the Baseline.",
+      "invalid": "Not imported: {{error}}",
+      "baseline": "Baseline: {{source}}",
+      "source": {
+        "tenant": "imported tenant config",
+        "preset": "application type preset",
+        "defaults": "Apty defaults"
+      }
+    },
+    "merge": {
+      "title": "What 5.x will run",
+      "overrides": "Overrides (the exported file)",
+      "effective": "Effective config: the Baseline merged with the overrides",
+      "replacesPartial": "The exported partial selector rows replace the Baseline's own partial selectors function.",
+      "inexpressible": "Not exported: 5.x cannot express it ({{count}})"
+    },
+    "drift": {
+      "title": "Check for drift",
+      "rowBody": "Replays the verified selections on the release live now and lists the elements that would break.",
+      "intro": "Each page is loaded fresh and every kept selection is played back. An element that is gone from the page is counted apart; one that is there but no longer found is listed.",
+      "run": "Check for drift",
+      "running": "Checking for drift",
+      "noBreaks": "No element would break on the pages checked.",
+      "breaking": "{{count}} elements would break",
+      "stateRow": "{{state}}: {{breaking}} would break · {{checked}} checked · {{absent}} no longer on the page · {{notCheckable}} not checkable",
+      "notCheckable": "{{state}}: drift not checkable ({{reason}})",
+      "stateFailed": "{{state}}: {{reason}}",
+      "notCheckableReason": {
+        "url": "its URL is not kept",
+        "selectors": "its selectors carry record-shaped values"
+      },
+      "failed": "Drift check failed: {{error}}"
     }
   },
   "skillDetails": {
