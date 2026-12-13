@@ -35,7 +35,10 @@ import type {
 import {
   AUDIT_PROFILE_NAME,
   DEFAULT_COLLECTOR_BUDGET,
+  DEFAULT_SELECTION_PROFILE,
+  LEGACY_SELECTION_PROFILE,
   NO_VIRTUALIZED_LISTS,
+  type SelectionProfile,
 } from "@apty/dom-snapshot";
 import { DOM_HEALTH_THRESHOLDS, threshold } from "./dom-health-thresholds.js";
 import {
@@ -230,29 +233,86 @@ export const DEFAULT_FRAME_ACCESSIBILITY: FrameAccessibilitySummary = {
 /**
  * Whether this analysis actually retrieved customer-specific Apty Studio
  * selector configuration (Ignore Selector / Partial Selector / Attribute
- * Priority) or fell back to Apty's own real defaults — spec section 8:
- * never claim Studio was consulted unless real evidence was retrieved.
- * There is currently no real integration channel anywhere in this codebase
- * that CAN retrieve a customer's live Apty Studio configuration (see
- * `docs/development/des-engine.md`'s Studio/Client forensics), so this is
- * always `"default"` today — an honest, static fact, not an invented
- * production API. The `"customer"` variant exists in the type so a future
- * real integration has somewhere truthful to report through, without this
- * report ever silently claiming it in the meantime.
+ * Priority) or fell back to a built-in profile — spec section 8: never
+ * claim Studio was consulted unless real evidence was retrieved. There is
+ * currently no real integration channel anywhere in this codebase that CAN
+ * retrieve a customer's live Apty Studio configuration (see
+ * `docs/development/des-engine.md`'s Studio/Client forensics), so `source`
+ * is always `"default"` today. `selectionProfile` says which built-in
+ * configuration selected the elements (D-DR2): `apty-default`, what the
+ * 5.x player does with nothing configured, or `assumed-configured`, the
+ * Agent's idealised audit profile.
  */
 export interface SelectorConfigurationEvidence {
   source: "default" | "customer";
-  /** The Agent's audit profile layered over the configuration (`health-audit-profile.ts` in `@apty/dom-snapshot`). */
+  selectionProfile: SelectionProfile;
+  /** The configuration's name: `apty-5x-defaults`, or the Agent's audit profile (`health-audit-profile.ts` in `@apty/dom-snapshot`). */
   profile: string;
   detail: string;
 }
 
-export const DEFAULT_SELECTOR_CONFIGURATION: SelectorConfigurationEvidence = {
-  source: "default",
-  profile: AUDIT_PROFILE_NAME,
-  detail:
-    "Customer-specific Apty selector configuration is unavailable in this session. Analysis uses Apty's default element selection (Ignore Selector / Partial Selector / Attribute Priority defaults) with the Agent's audit profile layered on through the same hooks: Angular build-numbered and version attributes ignored, generated ids ignored or matched on their stable part, and state, browser, theme and build classes left out of class matching.",
+const SELECTOR_CONFIGURATIONS: Record<
+  SelectionProfile,
+  SelectorConfigurationEvidence
+> = {
+  "apty-default": {
+    source: "default",
+    selectionProfile: "apty-default",
+    profile: "apty-5x-defaults",
+    detail:
+      "Customer-specific Apty selector configuration is unavailable in this session. Analysis uses what the Apty 5.x player does with nothing configured: its default Ignore Selector rules and attribute priority (id, class, href, src). Input values and secret-shaped attributes are never used, for privacy.",
+  },
+  "assumed-configured": {
+    source: "default",
+    selectionProfile: "assumed-configured",
+    profile: AUDIT_PROFILE_NAME,
+    detail:
+      "Customer-specific Apty selector configuration is unavailable in this session. Analysis assumes a configured application: Apty's default element selection (Ignore Selector / Partial Selector / Attribute Priority defaults) with the Agent's audit profile layered on through the same hooks: Angular build-numbered and version attributes ignored, generated ids ignored or matched on their stable part, and state, browser, theme and build classes left out of class matching.",
+  },
 };
+
+/** The evidence for `profile`; a snapshot or result from before profiles was scored `assumed-configured`. */
+export function selectorConfigurationFor(
+  profile: SelectionProfile | undefined,
+): SelectorConfigurationEvidence {
+  return SELECTOR_CONFIGURATIONS[profile ?? LEGACY_SELECTION_PROFILE];
+}
+
+export const DEFAULT_SELECTOR_CONFIGURATION: SelectorConfigurationEvidence =
+  selectorConfigurationFor(DEFAULT_SELECTION_PROFILE);
+
+/**
+ * Which scoring kernels produced a result. `legacy-b10` is the legacy score
+ * after B10 changed the selection profile, which shifts every score;
+ * a stored result without the field is `legacy`. Scores of different
+ * models are never compared, and no uplift is shown across them.
+ */
+export type LegacyScoreModel = "legacy" | "legacy-b10";
+
+export const CURRENT_LEGACY_SCORE_MODEL: LegacyScoreModel = "legacy-b10";
+
+export function scoreModelOf(result: {
+  scoreModel?: LegacyScoreModel;
+}): LegacyScoreModel {
+  return result.scoreModel ?? "legacy";
+}
+
+export function scoresComparable(
+  a: { scoreModel?: LegacyScoreModel },
+  b: { scoreModel?: LegacyScoreModel },
+): boolean {
+  return scoreModelOf(a) === scoreModelOf(b);
+}
+
+/** `current.score - previous.score`, or null when either has no score or they come from different score models. */
+export function scoreDelta(
+  current: { scoreModel?: LegacyScoreModel; score: number | null },
+  previous: { scoreModel?: LegacyScoreModel; score: number | null },
+): number | null {
+  if (!scoresComparable(current, previous)) return null;
+  if (current.score === null || previous.score === null) return null;
+  return current.score - previous.score;
+}
 
 /**
  * The single gate between "how much real evidence do we have" and "is a
@@ -379,8 +439,10 @@ export interface DomHealthAuditResult {
   scope: "page";
   /** Human-readable companion to `scope`, so a caller never has to invent its own scope wording — always "CURRENT_PAGE" here, paired with "APPLICATION" on `ApplicationAuditResult` (spec sections 1/18). A result with this scope is never described as "application health". */
   scopeLabel: "CURRENT_PAGE";
-  /** Whether real customer-specific Apty Studio configuration or Apty's own defaults were used (spec section 8) — always `DEFAULT_SELECTOR_CONFIGURATION` today; see its doc comment. */
+  /** Whether real customer-specific Apty Studio configuration was used (spec section 8; never today), and which selection profile selected the elements — see `SelectorConfigurationEvidence`. */
   selectorConfiguration: SelectorConfigurationEvidence;
+  /** The scoring kernels that produced `score`; see `LegacyScoreModel`. */
+  scoreModel: LegacyScoreModel;
   /** Bounded sample of real Apty-style paths captured THIS audit, for a caller (`application-audit.ts`) to replay against a different discovered application state — see `ElementPathSample`'s doc comment. Not rendered directly by the page-level UI. */
   elementPathSamples: ElementPathSample[];
   coverage: {
@@ -1251,7 +1313,8 @@ export function buildDomHealthAuditResult(
     performance: current.performance ?? NO_PERFORMANCE,
     scope: "page",
     scopeLabel: "CURRENT_PAGE",
-    selectorConfiguration: DEFAULT_SELECTOR_CONFIGURATION,
+    selectorConfiguration: selectorConfigurationFor(current.selectionProfile),
+    scoreModel: CURRENT_LEGACY_SCORE_MODEL,
     elementPathSamples: current.elementPathSamples,
     coverage: {
       snapshotsCompared: snapshots.length,

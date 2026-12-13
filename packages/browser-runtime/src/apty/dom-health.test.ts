@@ -642,6 +642,28 @@ describe("timings in the report (WP-9)", () => {
   });
 });
 
+describe("selection profile (B10)", () => {
+  it("asks every frame to select with Apty's 5.x defaults", async () => {
+    mockSendMessage.mockImplementation((_tab, _msg, _options, callback) =>
+      callback(
+        frameBundle(snapshotFixture({ selectionProfile: "apty-default" })),
+      ),
+    );
+
+    const promise = runDomHealthAudit(TAB_ID);
+    await vi.runAllTimersAsync();
+    const result = await promise;
+
+    expect(bundleRequests().length).toBeGreaterThan(0);
+    for (const [, msg] of bundleRequests()) {
+      expect(msg.selectionProfile).toBe("apty-default");
+    }
+    expect(
+      result.available && result.selectorConfiguration.selectionProfile,
+    ).toBe("apty-default");
+  });
+});
+
 describe("merging replay samples across frames (B9)", () => {
   function sample(fingerprint: string, importance: 0 | 1 | 2) {
     return {

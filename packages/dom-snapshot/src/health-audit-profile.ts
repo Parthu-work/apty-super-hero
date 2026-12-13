@@ -99,6 +99,44 @@ const auditIgnoreClass: IgnoreFn = (token, classValue, defaultFn) => {
 
 export const AUDIT_PROFILE_NAME = "apty-agent-audit-v1";
 
+/**
+ * Which configuration DOM Health selects elements with (D-DR2):
+ * `apty-default` is what the 5.x player does with nothing configured
+ * (`DEFAULT_IGNORE` + `DEFAULT_PRIORITY`); `assumed-configured` is this
+ * profile, the idealised configuration an administrator might set up.
+ * Part F adds `tenant` and `proposed`.
+ */
+export type SelectionProfile = "apty-default" | "assumed-configured";
+
+export const DEFAULT_SELECTION_PROFILE: SelectionProfile = "apty-default";
+
+/** The profile of a stored reference or snapshot that predates profiles: everything was captured with `AUDIT_DES_CONFIG` then. */
+export const LEGACY_SELECTION_PROFILE: SelectionProfile = "assumed-configured";
+
+/**
+ * Apty's own defaults, with only the privacy rule on top: an input's
+ * `value` and secret-shaped attributes never enter a stored path. That is
+ * a capture-time privacy line (brief section 4.12), not a selection
+ * choice: the selector would otherwise carry what the user typed.
+ */
+const privacyIgnoreAttribute: IgnoreFn = (name, value, defaultFn) =>
+  Boolean(defaultFn?.(name, value)) ||
+  PRIVATE_ATTRIBUTES.has(name) ||
+  isPrivateAttribute(name, value ?? "");
+
+export const APTY_DEFAULT_DES_CONFIG: DesConfig = {
+  ...DEFAULT_DES_CONFIG,
+  ignore: { attribute: privacyIgnoreAttribute },
+};
+
+export function desConfigForProfile(
+  profile: SelectionProfile = DEFAULT_SELECTION_PROFILE,
+): DesConfig {
+  return profile === "assumed-configured"
+    ? AUDIT_DES_CONFIG
+    : APTY_DEFAULT_DES_CONFIG;
+}
+
 export const AUDIT_DES_CONFIG: DesConfig = {
   ...DEFAULT_DES_CONFIG,
   ignore: {

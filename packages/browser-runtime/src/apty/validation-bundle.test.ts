@@ -230,6 +230,40 @@ function bundleFor() {
 }
 
 describe("buildValidationBundle", () => {
+  it("records the selection profile and score model the results were scored with (B10)", () => {
+    const page = {
+      ...pageResult(),
+      scoreModel: "legacy-b10",
+      selectorConfiguration: { selectionProfile: "apty-default" },
+    } as unknown as DomHealthAuditResult;
+    const bundle = buildValidationBundle({
+      page,
+      application: {
+        ...applicationResult(),
+        scoreModel: "legacy-b10",
+        selectorConfiguration: { selectionProfile: "apty-default" },
+      } as unknown as ApplicationAuditResult,
+      thresholds: resolveThresholds({}),
+      versions: { extension: "1.2.3", chrome: null },
+    });
+
+    expect(bundle.page).toMatchObject({
+      scoreModel: "legacy-b10",
+      selectionProfile: "apty-default",
+    });
+    expect(bundle.application).toMatchObject({
+      scoreModel: "legacy-b10",
+      selectionProfile: "apty-default",
+    });
+    expect(
+      buildValidationBundle({
+        page: pageResult(),
+        thresholds: resolveThresholds({}),
+        versions: { extension: "1.2.3", chrome: null },
+      }).page,
+    ).toMatchObject({ scoreModel: "legacy", selectionProfile: null });
+  });
+
   it("leaks no names, record numbers, emails, titles, input values or cookies", () => {
     const json = JSON.stringify(bundleFor());
     for (const value of PHI) {

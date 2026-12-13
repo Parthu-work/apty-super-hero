@@ -20,6 +20,7 @@
 import {
   type CollectorPerformance,
   DEFAULT_COLLECTOR_BUDGET,
+  DEFAULT_SELECTION_PROFILE,
   type DomHealthSnapshot,
   type DuplicateIdStats,
   type ElementPathSample,
@@ -27,6 +28,7 @@ import {
   type FrameStateSignature,
   mergeExcludedRoots,
   mergeVirtualizedLists,
+  type SelectionProfile,
 } from "@apty/dom-snapshot";
 import { collectorThresholdOptions } from "./dom-health-thresholds.js";
 import {
@@ -77,6 +79,8 @@ export interface CaptureStateOptions {
   maxInteractiveElements?: number;
   /** Settings entries excluded on top of the default ignored roots (`@apty/dom-snapshot`'s `ignored-roots.ts`). */
   ignoredRoots?: readonly string[];
+  /** Which configuration every frame selects elements with; defaults to `apty-default`. */
+  selectionProfile?: SelectionProfile;
 }
 
 export interface CaptureStateResult {
@@ -322,6 +326,7 @@ async function captureFrame(
       sequenceIndex: options.sequenceIndex,
       maxInteractiveElements: options.maxInteractiveElements,
       ignoredRoots: options.ignoredRoots ?? [],
+      selectionProfile: options.selectionProfile ?? DEFAULT_SELECTION_PROFILE,
       ...collectorThresholdOptions(),
       frameContext: {
         frameId: frame.frameId,
@@ -785,6 +790,9 @@ export function aggregateFrameSnapshots(
       Date.now(),
     url: topFrame?.snapshot.url ?? "",
     title: topFrame?.snapshot.title ?? "",
+    ...(read[0]?.snapshot.selectionProfile
+      ? { selectionProfile: read[0].snapshot.selectionProfile }
+      : {}),
     counts: {
       totalElements,
       interactiveElements,

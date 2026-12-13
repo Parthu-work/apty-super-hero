@@ -673,3 +673,26 @@ describe("routeConfidenceCaps (WP-7)", () => {
     ]);
   });
 });
+
+describe("buildApplicationAuditResult — selection profile and score model (B10)", () => {
+  it("records the pages' selection profile and the score model", () => {
+    const page = (url: string): PageAuditRecord => ({
+      url,
+      title: url,
+      discoverySource: "seed",
+      status: "completed",
+      result: buildDomHealthAuditResult(
+        [{ ...makeSnapshot([makeReport()]), selectionProfile: "apty-default" }],
+        url,
+      ),
+    });
+
+    const result = buildApplicationAuditResult(
+      [page("https://a.example/1"), page("https://a.example/2")],
+      "app",
+    );
+
+    expect(result.scoreModel).toBe("legacy-b10");
+    expect(result.selectorConfiguration.selectionProfile).toBe("apty-default");
+  });
+});

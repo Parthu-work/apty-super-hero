@@ -647,3 +647,76 @@ describe("collectDomHealthSnapshot — elements inside shadow roots", () => {
     expect(first!.fingerprint).not.toBe(second!.fingerprint);
   });
 });
+
+describe("collectDomHealthSnapshot — B10: the selection profile", () => {
+  const matInputs = `<form>${[0, 1, 2, 3]
+    .map(
+      (i) =>
+        `<input id="mat-input-${i}" class="mat-input-element" aria-label="Field ${"abcd"[i]}">`,
+    )
+    .join("")}</form>`;
+  // One digit: Apty's default id rule (2+ digits) keeps it; the assumed
+  // configuration drops it as a react-select generated id.
+  const reactSelect = (n: number) =>
+    `<div><input id="react-select-${n}-input" aria-label="Sex"></div><div><input id="react-select-${n + 1}-input" aria-label="Country"></div>`;
+
+  it("selects on Apty's 5.x defaults unless told otherwise, so mat-input ids are used", async () => {
+    setHtml(matInputs);
+    const snapshot = await collectDomHealthSnapshot(document);
+
+    expect(snapshot.selectionProfile).toBe("apty-default");
+    expect(snapshot.elementReports.map((r) => r.bestSelector)).toEqual(
+      Array(4).fill('input[id="mat-input-:id"]'),
+    );
+    expect(
+      snapshot.elementPathSamples.map((s) => s.ref.selectionProfile),
+    ).toEqual(Array(4).fill("apty-default"));
+  });
+
+  it("selects with the assumed configuration only when asked, and records it", async () => {
+    setHtml(reactSelect(5));
+    const aptyDefault = await collectDomHealthSnapshot(document);
+    const assumed = await collectDomHealthSnapshot(document, {
+      selectionProfile: "assumed-configured",
+    });
+
+    expect(
+      aptyDefault.elementReports.every((r) =>
+        r.bestSelector?.includes("react-select"),
+      ),
+    ).toBe(true);
+    expect(assumed.selectionProfile).toBe("assumed-configured");
+    expect(
+      assumed.elementReports.some((r) =>
+        r.bestSelector?.includes("react-select"),
+      ),
+    ).toBe(false);
+    expect(
+      assumed.elementPathSamples.map((s) => s.ref.selectionProfile),
+    ).toEqual(["assumed-configured", "assumed-configured"]);
+  });
+
+  it("replays the selection captured under the round's profile: a renumbering reload breaks only the 5.x-default selectors", async () => {
+    const reload = async (
+      selectionProfile: "apty-default" | "assumed-configured",
+    ) => {
+      setHtml(reactSelect(5));
+      await collectDomHealthSnapshot(document, {
+        freshAudit: true,
+        selectionProfile,
+      });
+      setHtml(reactSelect(7));
+      return collectDomHealthSnapshot(document, {
+        freshAudit: false,
+        selectionProfile,
+      });
+    };
+
+    const aptyDefault = await reload("apty-default");
+    const assumed = await reload("assumed-configured");
+
+    expect(aptyDefault.stability.notResolved).toBe(2);
+    expect(assumed.stability.trackedFromPrevious).toBe(2);
+    expect(assumed.stability.notResolved).toBe(0);
+  });
+});

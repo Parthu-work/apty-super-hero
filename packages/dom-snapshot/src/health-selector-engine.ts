@@ -41,6 +41,7 @@ import {
 import {
   ELEMENT_REF_VERSION,
   type ElementRef,
+  refDesConfig,
   resolveHostChain,
   SHADOW_BOUNDARY,
   type StoredSelection,
@@ -53,7 +54,10 @@ import {
 } from "./health-attribute-classification.js";
 import {
   AUDIT_DES_CONFIG,
+  DEFAULT_SELECTION_PROFILE,
+  desConfigForProfile,
   normalizeAttributeName,
+  type SelectionProfile,
   withDuplicateIdsIgnored,
 } from "./health-audit-profile.js";
 import { fnv1a } from "./health-state-signature.js";
@@ -95,7 +99,9 @@ export interface ComposedElementResolution extends ElementResolution {
 export interface ResolveElementOptions {
   /** Short-circuits to INACCESSIBLE with this reason — set by a caller that already knows the target lives behind a boundary this engine cannot search (a closed shadow root, a cross-origin frame). */
   inaccessibleReason?: string;
-  /** Real Apty Studio Ignore Selector / Partial Selector / Attribute Priority configuration, when a caller has it — merged over `AUDIT_DES_CONFIG`. Absent this, DOM Health uses the Agent's audit profile: Apty's real defaults (`health-attribute-classification.ts`) extended through their own hooks (`health-audit-profile.ts`). */
+  /** Which configuration selects the element (`SelectionProfile`); defaults to `apty-default`, the 5.x player with nothing configured. */
+  selectionProfile?: SelectionProfile;
+  /** Real Apty Studio Ignore Selector / Partial Selector / Attribute Priority configuration, when a caller has it — merged over the profile's configuration. */
   desConfig?: Partial<DesConfig>;
   /** Id values shared by more than one element in `root`; `id` is not used for them (`withDuplicateIdsIgnored`). */
   duplicateIdsFor?: (root: ParentNode) => ReadonlySet<string> | undefined;
@@ -199,7 +205,10 @@ function auditConfig(
   root: ParentNode,
   options: ResolveElementOptions,
 ): DesConfig {
-  const baseConfig: DesConfig = { ...AUDIT_DES_CONFIG, ...options.desConfig };
+  const baseConfig: DesConfig = {
+    ...desConfigForProfile(options.selectionProfile),
+    ...options.desConfig,
+  };
   const duplicateIds = options.duplicateIdsFor?.(root);
   return duplicateIds?.size
     ? withDuplicateIdsIgnored(baseConfig, duplicateIds)
@@ -324,6 +333,13 @@ const LANDMARK_SELECTOR = [
   ...[...LANDMARK_ROLES].map((role) => `[role="${role}"]`),
 ].join(",");
 
+/**
+ * Identity is normalised with the audit profile whatever the selection
+ * profile (B10): a state class or a build number must never split one
+ * control into two, and capture and replay then always agree on identity.
+ */
+const IDENTITY_DES_CONFIG = AUDIT_DES_CONFIG;
+
 /** Counters ("Inbox (3)"), case and spacing do not make a different control. */
 function normalizeName(text: string): string {
   return text
@@ -410,7 +426,7 @@ export function computeElementFingerprint(
   el: Element,
   options: { accessibleName?: boolean } = {},
 ): string {
-  const pattern = buildElementPattern(el, AUDIT_DES_CONFIG);
+  const pattern = buildElementPattern(el, IDENTITY_DES_CONFIG);
   const stableSignature = pattern.attributes
     .filter((a) => a.name !== "id" && !isValueDynamic(a.value ?? ""))
     .map((a) => `${a.name}=${a.value ?? ""}`)
@@ -578,6 +594,7 @@ export function resolveInComposedTree(
         hostChain: paths.slice(0, -1) as ElementPath[],
         path: paths[paths.length - 1] as ElementPath,
         frameKey,
+        selectionProfile: options.selectionProfile ?? DEFAULT_SELECTION_PROFILE,
         ...(selection ? { selection } : {}),
       }
     : null;
@@ -686,7 +703,7 @@ export function verifyStoredElementPath(
   root: ParentNode,
   storedPath: ElementPath,
   expectedFingerprint: string,
-  config: DesConfig = AUDIT_DES_CONFIG,
+  config: DesConfig = desConfigForProfile(),
 ): CrossStateVerification {
   const result = findElement(storedPath, root, config);
 
@@ -828,7 +845,7 @@ export interface ElementPathReplayResult {
 export function replayElementRefs(
   doc: Document,
   samples: ElementPathReplaySampleInput[],
-  config: DesConfig = AUDIT_DES_CONFIG,
+  config?: DesConfig,
 ): ElementPathReplayResult[] {
   resetDesPerformanceCaches();
   const presence = samples.some((sample) => sample.presenceKey)
@@ -860,7 +877,9 @@ export function replayElementRefs(
           : {}),
       };
     }
-    const chain = resolveHostChain(migrated.ref, doc, config);
+    // Replay with the configuration the ref was captured with.
+    const refConfig = config ?? refDesConfig(migrated.ref);
+    const chain = resolveHostChain(migrated.ref, doc, refConfig);
     if (!chain.root) {
       const broken = chain.hops[chain.hops.length - 1]!;
       return {
@@ -877,7 +896,7 @@ export function replayElementRefs(
         chain.root,
         migrated.ref.path,
         sample.fingerprint,
-        config,
+        refConfig,
       ).verdict,
       ...legacy,
     };

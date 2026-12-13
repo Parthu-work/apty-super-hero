@@ -53,6 +53,7 @@ export {
   type ElementRef,
   type ElementRefHop,
   type ElementRefResolution,
+  refDesConfig,
   resolveElementRef,
   resolveHostChain,
   SHADOW_BOUNDARY,
@@ -67,10 +68,15 @@ export {
   isValueDynamic,
 } from "./health-attribute-classification.js";
 export {
+  APTY_DEFAULT_DES_CONFIG,
   AUDIT_DES_CONFIG,
   AUDIT_PROFILE_NAME,
+  DEFAULT_SELECTION_PROFILE,
+  desConfigForProfile,
   isUnstableAttributeName,
+  LEGACY_SELECTION_PROFILE,
   normalizeAttributeName,
+  type SelectionProfile,
   stableClassTokens,
 } from "./health-audit-profile.js";
 export {

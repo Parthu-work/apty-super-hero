@@ -64,7 +64,11 @@ import {
 } from "./collector-budget.js";
 import { resetDesPerformanceCaches } from "./des-engine.js";
 import type { StoredSelection } from "./element-ref.js";
-import { AUDIT_DES_CONFIG } from "./health-audit-profile.js";
+import {
+  DEFAULT_SELECTION_PROFILE,
+  desConfigForProfile,
+  type SelectionProfile,
+} from "./health-audit-profile.js";
 import { hitTestElement } from "./health-hit-testing.js";
 import {
   isInPrivateContainer,
@@ -264,6 +268,7 @@ function classifyElement(
 
 interface CollectorState {
   budget: CollectorBudget;
+  selectionProfile: SelectionProfile;
   /** Elements inside ignored roots (`ignored-roots.ts`): never counted or analyzed. */
   excluded: ReadonlySet<Element>;
   policy: readonly IgnoredRootMatcher[];
@@ -367,9 +372,11 @@ function createState(
   budget: CollectorBudget,
   excluded: ReadonlySet<Element>,
   policy: readonly IgnoredRootMatcher[],
+  selectionProfile: SelectionProfile,
 ): CollectorState {
   return {
     budget,
+    selectionProfile,
     excluded,
     policy,
     idCounts: new Map(),
@@ -536,7 +543,10 @@ function analyzeInteractiveElement(
   const attributes = extractElementAttributes(el);
   const resolution = resolveInComposedTree(
     el,
-    { duplicateIdsFor: (owner) => state.duplicateIdsByRoot.get(owner) },
+    {
+      selectionProfile: state.selectionProfile,
+      duplicateIdsFor: (owner) => state.duplicateIdsByRoot.get(owner),
+    },
     hostCache,
     frameKey,
   );
@@ -888,9 +898,11 @@ async function collectFromRoot(
   const iframeCount = iframes.length;
   const frameCount = frames.length;
   for (const frame of [...iframes, ...frames]) {
-    const { facts } = captureSelector(frame, AUDIT_DES_CONFIG, {
-      strict: true,
-    });
+    const { facts } = captureSelector(
+      frame,
+      desConfigForProfile(state.selectionProfile),
+      { strict: true },
+    );
     state.frameSelectors.analyzed++;
     if (facts.positional) state.frameSelectors.positional++;
     if (facts.leafAttributes.includes("src")) state.frameSelectors.onSrc++;
@@ -935,7 +947,9 @@ export async function collectDomHealthSnapshot(
   const ignored = findIgnoredRoots(rootDocument, policy);
   const ignoredRootsMs = now() - budget.startedAt;
   await budget.tick();
-  const state = createState(budget, ignored.excluded, policy);
+  const selectionProfile =
+    options.selectionProfile ?? DEFAULT_SELECTION_PROFILE;
+  const state = createState(budget, ignored.excluded, policy, selectionProfile);
   await collectFromRoot(
     rootDocument.body ?? rootDocument,
     state,
@@ -996,6 +1010,7 @@ export async function collectDomHealthSnapshot(
     collectedAt: Date.now(),
     url: rootDocument.location?.href ?? "",
     title: rootDocument.title ?? "",
+    selectionProfile,
     counts: {
       totalElements: state.totalElements,
       interactiveElements: state.interactiveCount,

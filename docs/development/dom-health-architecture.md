@@ -243,9 +243,9 @@ leaves the service worker.
 The service worker redacts every result on exit (see "Privacy boundary").
 WP-8 adds a first line in the page, so values never leave the frame:
 
-- **Input values.** `value` is never read: the audit profile ignores the
-  `value` attribute, so it is never part of a stored path, and nothing
-  reads the property.
+- **Input values.** `value` is never read: both selection profiles (see
+  "Selection profile and score model") ignore the `value` attribute, so it
+  is never part of a stored path, and nothing reads the property.
 - **Script and style bodies.** Captured text (headings, nav trail, link
   and control labels) goes through `composedText`, which skips `script`,
   `style`, `template` and `noscript`.
@@ -263,7 +263,7 @@ WP-8 adds a first line in the page, so values never leave the frame:
 - **Selectors.** `bestSelector` values go through the same rules. `href`,
   `src` and `action` lose secret-named and token-like query parameters,
   and ids in the path are masked.
-- **Stored paths.** The audit profile ignores secret-shaped attributes
+- **Stored paths.** Both selection profiles ignore secret-shaped attributes
   (including URLs carrying a secret parameter), which also change per
   session. Samples carry a hash of the element fingerprint, never the
   attribute text, and elements in private containers are not sampled.
@@ -600,6 +600,42 @@ captured paths mostly fail (or land on the wrong element) when replayed
 against other real application states must not be diluted back up to
 "excellent" just because everything else about it — hit testing, DOM
 volatility, accessible names — happens to be clean.
+
+### Selection profile and score model (B10)
+
+The audit used to capture and replay paths with `AUDIT_DES_CONFIG`, which
+ignores generated ids (`mat-input-0`, `react-select-3-input`) and
+framework attributes. That measures a customer who configured Apty well,
+not one running Apty as shipped. `selectionProfile` now names the choice:
+
+- `apty-default` (the default): Apty 5.x `DEFAULT_DES_CONFIG`
+  (`DEFAULT_IGNORE` + `DEFAULT_PRIORITY`), plus the privacy ignore of
+  `value` and secret-shaped attributes. `mat-input-0..3` is used as an id.
+- `assumed-configured`: `AUDIT_DES_CONFIG`, the previous behaviour.
+
+The profile travels with the capture request (`captureApplicationState`
+→ frame message → collector), the selector engine, `ElementRef`
+(`selectionProfile` on the ref; `refDesConfig(ref)` replays with the
+profile the ref was captured under, and a ref without one is treated as
+`assumed-configured`), `selectorConfiguration.selectionProfile` in the
+scored result, and the validation bundle summary. Capture and replay
+always use the same profile. Duplicate ids are still ignored on top of
+either profile. The element fingerprint (identity) uses the audit
+configuration for both profiles, so the identity of an element does not
+depend on which profile selected it.
+
+Every result carries `scoreModel: "legacy-b10"`; a stored result without
+the field is `"legacy"`. Scores from different models are never compared:
+`scoresComparable(a, b)` is false and `scoreDelta(a, b)` returns `null`
+across models.
+
+Measured shift (scratch fixtures, `npx vitest` on jsdom): on the static
+3-round fixtures (Infor portal workspace 85, Infor IDS shadow 79, athena
+frameset 94, athena Forge panel 61, mat-inputs 92) the score is unchanged:
+the profiles pick different selectors (6 of 14, 1 of 4 and 12 of 15
+elements) but every selector still resolves. On a reload where
+`react-select-N-input` renumbers, `assumed-configured` scores 94 and
+`apty-default` 74 (selector stability 100 → 33).
 
 ## Cross-STATE selector-stability validation (the player's lookup, never a regeneration)
 

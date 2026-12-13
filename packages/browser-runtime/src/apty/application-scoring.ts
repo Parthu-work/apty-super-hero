@@ -22,6 +22,7 @@ import {
   buildRisks,
   buildStrengths,
   type ConfidenceCap,
+  CURRENT_LEGACY_SCORE_MODEL,
   DEFAULT_FRAME_ACCESSIBILITY,
   DEFAULT_SELECTOR_CONFIGURATION,
   type DomHealthAuditResult,
@@ -39,6 +40,7 @@ import {
   frameSelectorsRisk,
   gradeForScore,
   isScoreMeaningful,
+  type LegacyScoreModel,
   METHODOLOGY,
   pct,
   type SelectorConfigurationEvidence,
@@ -271,8 +273,10 @@ export interface ApplicationAuditResult {
   crossStateEvidence: CrossStateSelectorEvidence;
   /** Human-readable companion to `scope` — "APPLICATION" when `scope === "application"`, "CURRENT_PAGE" otherwise (spec sections 1/18). A result labeled CURRENT_PAGE here is never described as application health, however this tool was invoked. */
   scopeLabel: "APPLICATION" | "CURRENT_PAGE";
-  /** Whether real customer-specific Apty Studio configuration or Apty's own defaults were used (spec section 8) — see `dom-health-scoring.ts`'s `DEFAULT_SELECTOR_CONFIGURATION`. */
+  /** Whether real customer-specific Apty Studio configuration was used (spec section 8), and the pages' selection profile — see `dom-health-scoring.ts`'s `SelectorConfigurationEvidence`. */
   selectorConfiguration: SelectorConfigurationEvidence;
+  /** The scoring kernels that produced `score`; see `LegacyScoreModel`. */
+  scoreModel: LegacyScoreModel;
 }
 
 /**
@@ -872,6 +876,10 @@ export function buildApplicationAuditResult(
     restorations: options.restorations ?? [],
     crossStateEvidence,
     scopeLabel: scope === "application" ? "APPLICATION" : "CURRENT_PAGE",
-    selectorConfiguration: DEFAULT_SELECTOR_CONFIGURATION,
+    // Every page of one run is collected with the same profile.
+    selectorConfiguration:
+      completed[0]?.result?.selectorConfiguration ??
+      DEFAULT_SELECTOR_CONFIGURATION,
+    scoreModel: CURRENT_LEGACY_SCORE_MODEL,
   };
 }

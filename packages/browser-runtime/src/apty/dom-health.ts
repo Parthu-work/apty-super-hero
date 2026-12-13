@@ -25,7 +25,11 @@
  * it only needs the page's own DOM, so it keeps working even when those
  * integrations are unavailable or unconfigured.
  */
-import type { DomHealthSnapshot } from "@apty/dom-snapshot";
+import {
+  DEFAULT_SELECTION_PROFILE,
+  type DomHealthSnapshot,
+  type SelectionProfile,
+} from "@apty/dom-snapshot";
 import { redactDomHealthOutput } from "./dom-health-redaction.js";
 import {
   buildDomHealthAuditResult,
@@ -137,6 +141,8 @@ export interface DomHealthAuditOptions {
   ignoredRoots?: readonly string[];
   /** Developer tools' `domHealthThresholdOverrides`; validated by `resolveThresholds`. */
   thresholdOverrides?: unknown;
+  /** Which configuration selects elements; defaults to `apty-default` (D-DR2). */
+  selectionProfile?: SelectionProfile;
 }
 
 export interface ThresholdOverridesInEffect {
@@ -182,6 +188,7 @@ export async function collectDomHealthAudit(
       sequenceIndex: i,
       timeoutMs: FRAME_MESSAGE_TIMEOUT_MS,
       ignoredRoots: options.ignoredRoots,
+      selectionProfile: options.selectionProfile ?? DEFAULT_SELECTION_PROFILE,
     });
 
     if (!outcome.available) {

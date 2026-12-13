@@ -439,6 +439,7 @@
     "selectorConfigurationCustomer": "Customer Apty selection configuration",
     "selectorConfigurationDefault": "Apty's default selection configuration",
     "auditProfile": "+ audit profile {{profile}}",
+    "selectionProfileAptyDefault": "(Apty 5.x defaults, nothing configured)",
     "metrics": "Metrics",
     "strengths": "What's working well",
     "risks": "Risks",

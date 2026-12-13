@@ -10,6 +10,7 @@
  * presence.
  */
 import type { ElementRef } from "./element-ref.js";
+import type { SelectionProfile } from "./health-audit-profile.js";
 
 /** Attributes on an analyzed element — never includes input values. */
 import type {
@@ -397,6 +398,8 @@ export interface DomHealthSnapshot {
   collectedAt: number;
   url: string;
   title: string;
+  /** The configuration elements were selected with; absent on a snapshot from before profiles, which used `assumed-configured`. */
+  selectionProfile?: SelectionProfile;
   counts: DomHealthCounts;
   elementUniverse: ElementUniverseCounts;
   /** Every analyzed element (up to `analysisCoverage.candidatesAnalyzed`) — aggregates above/below reflect true totals even when the runaway-safety ceiling was hit. */
@@ -495,6 +498,8 @@ export interface DomHealthCollectorOptions {
   sliceMs?: number;
   /** Settings entries (`id:prefix`, `class:prefix`, `tag:name`) excluded on top of `DEFAULT_IGNORED_ROOTS`. */
   ignoredRoots?: readonly string[];
+  /** Which configuration selects elements (`SelectionProfile`); defaults to `apty-default`. Every round of one audit must use the same one: capture and replay then agree. */
+  selectionProfile?: SelectionProfile;
   /** Frame identity to stamp onto the resulting snapshot's `frame` field — supplied by the caller (the content script knows its own `sender.frameId` from `chrome.runtime.onMessage`), never computed by this collector. */
   frameContext?: DomHealthFrameIdentity | null;
 }
