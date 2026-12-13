@@ -456,13 +456,17 @@ restoration attempt (success or failure) is returned in
 in `ApplicationAuditResult.stateGraph`.
 
 History-API evidence (`pushState`/`replaceState`/`popstate`/`hashchange`,
-patched once per content-script load in `content/index.tsx`) is promoted
-from purely diagnostic telemetry into an actual discovery signal: a click
-whose structural fingerprint comparison alone reads `"same"` is still
-counted as a real transition when a nonzero history-event delta was
-observed across it (a client-side route genuinely changed even though this
-audit's narrow structural signature didn't capture it) — never used to
-affect the DOM Health score itself, only the discovery decision.
+counted by the page-world hooks) is recorded on every click edge
+(`historyEventDelta`, and `corroboratedBy: ["history"]`), but it never
+turns a click whose fingerprint comparison reads `"same"` into a new
+state: such a state could never be told apart from its source again, so
+restoring or deduplicating it would be guesswork. The click is recorded
+`explored-no-new-state`, with the history calls kept as evidence in the
+reason. History (with frame URLs and network activity) only breaks a tie
+when the comparison is `"uncertain"` (see Corroboration below). It never
+affects the DOM Health score. An earlier version of this document said a
+nonzero history delta promoted a `"same"` click to a new state; the code
+(`application-crawl.ts`) never did, by decision, and a test pins it (B19).
 
 ## Traversal strategy: URL-first or click-first (`traversal-strategy.ts`)
 

@@ -1565,6 +1565,31 @@ describe("runApplicationDomHealthAudit — traversal strategy (WP-6)", () => {
       networkObserved: false,
     });
   });
+
+  it("never makes a new state from a click whose screen identity did not change, even with history API calls (B19)", async () => {
+    currentUrl = "https://app.example.com/home";
+    setupApp({
+      start: "Home",
+      urlFor: { Home: "https://app.example.com/home" },
+      screens: {
+        Home: {
+          controls: [{ domPath: "menu-filter", text: "Filter", to: "Home" }],
+        },
+      },
+      historyCallsOnClick: { Home: 2 },
+    });
+
+    const result = await run("application-deep");
+
+    expect(result.pages.find((p) => p.title === "Filter")).toMatchObject({
+      status: "explored-no-new-state",
+      failureReason: expect.stringContaining(
+        "kept as evidence, not as a new state",
+      ),
+    });
+    expect(result.stateGraph?.nodes).toHaveLength(1);
+    expect(result.coverage.pagesAudited).toBe(1);
+  });
 });
 
 describe("runApplicationDomHealthAudit — safe mode on ordinary <nav> sites (B1)", () => {
