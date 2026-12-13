@@ -99,6 +99,8 @@ const PAGE_STATUS_LABELS: Record<PageAuditRecord["status"], TranslationKey> = {
   "skipped-duplicate": "domHealth.pageStatus.skippedDuplicate",
   "not-discovered": "domHealth.pageStatus.notDiscovered",
   "explored-no-new-state": "domHealth.pageStatus.exploredNoNewState",
+  "not-explored-by-mode": "domHealth.pageStatus.notExploredByMode",
+  "not-explored": "domHealth.pageStatus.notExplored",
 };
 
 /** A page row's label: its title, else its URL without the query string, which can carry screen context. */
@@ -754,6 +756,13 @@ function ApplicationBreakdown({
   appOutcome: Available<ApplicationAuditOutcome>;
 }) {
   const { t } = useTranslation();
+  const errors = appOutcome.crossStateEvidence?.replayErrors;
+  const replayErrors = errors
+    ? errors.frameNotFound + errors.frameAmbiguous + errors.failed
+    : 0;
+  const controlsNotExplored =
+    appOutcome.coverage.pagesNotDiscovered +
+    (appOutcome.coverage.pagesNotExploredByMode ?? 0);
   return (
     <div className="space-y-3 pt-1">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -785,12 +794,12 @@ function ApplicationBreakdown({
             appOutcome.coverage.framesPlaceholder ?? 0,
           )}
         </span>
-        {appOutcome.coverage.pagesNotDiscovered > 0 && (
+        {controlsNotExplored > 0 && (
           <>
             <span>·</span>
             <span className={toneTextClass("warning")}>
               {t("domHealth.controlsNotExplored", {
-                count: appOutcome.coverage.pagesNotDiscovered,
+                count: controlsNotExplored,
               })}
             </span>
           </>
@@ -861,6 +870,8 @@ function ApplicationBreakdown({
               })}
               {(appOutcome.crossStateEvidence.hostChainBroken ?? 0) > 0 &&
                 ` ${t("domHealth.crossStateHostChain", { count: appOutcome.crossStateEvidence.hostChainBroken ?? 0 })}`}
+              {replayErrors > 0 &&
+                ` ${t("domHealth.crossStateReplayErrors", { count: replayErrors })}`}
             </p>
             {(appOutcome.crossStateEvidence.hostChainBreaks ?? []).length >
               0 && (
@@ -891,7 +902,9 @@ function ApplicationBreakdown({
               skipped:
                 appOutcome.coverage.pagesSkippedUnsafe +
                 appOutcome.coverage.pagesSkippedDuplicate,
-              notExplored: appOutcome.coverage.pagesNotDiscovered,
+              notExplored:
+                controlsNotExplored +
+                (appOutcome.coverage.pagesNotExplored ?? 0),
             })}
             {appOutcome.coverage.pagesExploredNoNewState > 0 &&
               t("domHealth.pagesClickedNoNewState", {

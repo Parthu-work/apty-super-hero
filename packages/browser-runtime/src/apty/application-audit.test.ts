@@ -227,7 +227,7 @@ function link(
     sameOrigin: boolean;
     text: string;
     looksDestructive: boolean;
-    destructiveReason: string | null;
+    domPath: string;
   }>,
 ) {
   return {
@@ -236,7 +236,6 @@ function link(
     sameOrigin: true,
     text: "",
     looksDestructive: false,
-    destructiveReason: null,
     ...overrides,
   };
 }
@@ -473,6 +472,7 @@ describe("runApplicationDomHealthAudit", () => {
       hostChainBreaks: [],
       legacySamples: 0,
       statesTested: 1,
+      replayErrors: { frameNotFound: 0, frameAmbiguous: 0, failed: 0 },
       ...evidence,
     });
   });
@@ -488,7 +488,6 @@ describe("runApplicationDomHealthAudit", () => {
         tagName: "div",
         text: "Customers",
         looksDestructive: false,
-        destructiveReason: null,
       },
     ]);
 
@@ -540,7 +539,6 @@ describe("runApplicationDomHealthAudit", () => {
       link({
         absoluteUrl: "https://app.example.com/orders/1/delete",
         looksDestructive: true,
-        destructiveReason: "delete",
       }),
     ]);
 
@@ -757,7 +755,7 @@ describe("runApplicationDomHealthAudit — frame-addressed discovery (RC-1/RC-4)
 });
 
 describe("runApplicationDomHealthAudit — non-anchor navigation controls (RC-4/RC-5)", () => {
-  it("reports a detected menu/tab control as not-discovered by default — never clicks it", async () => {
+  it("reports a detected menu/tab control as not explored by the mode by default — never clicks it", async () => {
     candidatesByUrl.set("https://app.example.com/home", [
       {
         domPath: "nav:nth-of-type(1) > div:nth-of-type(1)",
@@ -765,7 +763,6 @@ describe("runApplicationDomHealthAudit — non-anchor navigation controls (RC-4/
         tagName: "div",
         text: "Customers",
         looksDestructive: false,
-        destructiveReason: null,
       },
     ]);
 
@@ -775,10 +772,10 @@ describe("runApplicationDomHealthAudit — non-anchor navigation controls (RC-4/
 
     expect(result.available).toBe(true);
     if (result.available) {
-      expect(result.coverage.pagesNotDiscovered).toBe(1);
-      expect(result.pages.some((p) => p.status === "not-discovered")).toBe(
-        true,
-      );
+      expect(result.coverage.pagesNotExploredByMode).toBe(1);
+      expect(
+        result.pages.some((p) => p.status === "not-explored-by-mode"),
+      ).toBe(true);
       expect(result.coverage.discoveryMethod).toBe("anchor-links");
     }
     // The click-dispatch message is never sent unless discoveryMode "application-deep" is set.
@@ -798,7 +795,6 @@ describe("runApplicationDomHealthAudit — non-anchor navigation controls (RC-4/
         tagName: "div",
         text: "Customers",
         looksDestructive: false,
-        destructiveReason: null,
       },
     ]);
     let clicked = false;
@@ -890,7 +886,6 @@ describe("runApplicationDomHealthAudit — non-anchor navigation controls (RC-4/
         tagName: "div",
         text: "Dead End",
         looksDestructive: false,
-        destructiveReason: null,
       },
     ]);
     mockSendMessage.mockImplementation(
@@ -980,7 +975,6 @@ describe("runApplicationDomHealthAudit — non-anchor navigation controls (RC-4/
         tagName: "div",
         text: "Delete account",
         looksDestructive: true,
-        destructiveReason: "delete",
       },
     ]);
 
@@ -1117,7 +1111,6 @@ describe("runApplicationDomHealthAudit — state graph + backtracking (RC-6, the
               tagName: "div",
               text: c.text,
               looksDestructive: false,
-              destructiveReason: null,
             })),
           });
           return;
@@ -1313,7 +1306,6 @@ describe("runApplicationDomHealthAudit — traversal strategy (WP-6)", () => {
                 tagName: "div",
                 text: c.text,
                 looksDestructive: false,
-                destructiveReason: null,
               })),
             });
             return;
@@ -1572,5 +1564,598 @@ describe("runApplicationDomHealthAudit — traversal strategy (WP-6)", () => {
       corroboratedBy: ["history"],
       networkObserved: false,
     });
+  });
+
+  it("never makes a new state from a click whose screen identity did not change, even with history API calls (B19)", async () => {
+    currentUrl = "https://app.example.com/home";
+    setupApp({
+      start: "Home",
+      urlFor: { Home: "https://app.example.com/home" },
+      screens: {
+        Home: {
+          controls: [{ domPath: "menu-filter", text: "Filter", to: "Home" }],
+        },
+      },
+      historyCallsOnClick: { Home: 2 },
+    });
+
+    const result = await run("application-deep");
+
+    expect(result.pages.find((p) => p.title === "Filter")).toMatchObject({
+      status: "explored-no-new-state",
+      failureReason: expect.stringContaining(
+        "kept as evidence, not as a new state",
+      ),
+    });
+    expect(result.stateGraph?.nodes).toHaveLength(1);
+    expect(result.coverage.pagesAudited).toBe(1);
+  });
+});
+
+describe("runApplicationDomHealthAudit — safe mode on ordinary <nav> sites (B1)", () => {
+  const ORIGIN = "https://app.example.com";
+
+  /** Every page carries the same `nav > ul > li > a[href]` menu; the candidates are what the frame reported before B1: each `li` and each `a`. */
+  function navSite(pageNames: string[], extraControls = 0) {
+    const navPath =
+      "html:nth-of-type(1) > body:nth-of-type(1) > nav:nth-of-type(1) > ul:nth-of-type(1)";
+    const itemPath = (i: number) => `${navPath} > li:nth-of-type(${i + 1})`;
+    const links = pageNames.map((name, i) =>
+      link({
+        absoluteUrl: `${ORIGIN}/${name}`,
+        text: name,
+        domPath: `${itemPath(i)} > a:nth-of-type(1)`,
+      }),
+    );
+    const candidates = [
+      ...pageNames.flatMap((name, i) => [
+        {
+          domPath: itemPath(i),
+          role: null,
+          tagName: "li",
+          text: name,
+          looksDestructive: false,
+        },
+        {
+          domPath: `${itemPath(i)} > a:nth-of-type(1)`,
+          role: null,
+          tagName: "a",
+          text: name,
+          looksDestructive: false,
+        },
+      ]),
+      ...Array.from({ length: extraControls }, (_, i) => ({
+        domPath: `html:nth-of-type(1) > body:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(${i + 1})`,
+        role: "menuitem",
+        tagName: "div",
+        text: `Menu ${i}`,
+        looksDestructive: false,
+      })),
+    ];
+    for (const name of pageNames) {
+      linksByUrl.set(`${ORIGIN}/${name}`, links);
+      candidatesByUrl.set(`${ORIGIN}/${name}`, candidates);
+    }
+    currentUrl = `${ORIGIN}/${pageNames[0]}`;
+  }
+
+  async function runSafe() {
+    const promise = runApplicationDomHealthAudit(TAB_ID, {
+      discoveryMode: "application-safe",
+      // Fake timers run every pending load timeout, so each page costs
+      // 20 s of virtual time; the default 3-minute ceiling would stop at 10.
+      maxTotalAuditMs: 3_600_000,
+    });
+    await vi.runAllTimersAsync();
+    const result = await promise;
+    if (!result.available) throw new Error(result.error);
+    return result;
+  }
+
+  it("scores a 15-page link-only site in safe mode", async () => {
+    navSite(Array.from({ length: 15 }, (_, i) => `page-${i}`));
+
+    const result = await runSafe();
+
+    expect(result.coverage.pagesAudited).toBe(15);
+    expect(result.evidenceState).not.toBe("INCOMPLETE_EVIDENCE");
+    expect(typeof result.score).toBe("number");
+    expect(result.pages.some((p) => p.status === "not-discovered")).toBe(false);
+  });
+
+  it("scores a 2-page site with a nav", async () => {
+    navSite(["home", "orders"]);
+
+    const result = await runSafe();
+
+    expect(result.coverage.pagesAudited).toBe(2);
+    expect(typeof result.score).toBe("number");
+  });
+
+  it("scores a single page whose nav only links to itself", async () => {
+    navSite(["home"]);
+
+    const result = await runSafe();
+
+    expect(result.coverage.pagesAudited).toBe(1);
+    expect(typeof result.score).toBe("number");
+  });
+
+  it("reports controls safe mode never clicks as not-explored-by-mode, capped for the whole crawl, without gating the score", async () => {
+    navSite(["home", "orders", "customers"], 30);
+
+    const result = await runSafe();
+
+    const byMode = result.pages.filter(
+      (p) => p.status === "not-explored-by-mode",
+    );
+    expect(byMode).toHaveLength(50);
+    expect(result.coverage.pagesNotExploredByMode).toBe(50);
+    expect(result.coverage.pagesNotDiscovered).toBe(0);
+    expect(result.coverage.pagesDiscovered).toBe(3);
+    expect(typeof result.score).toBe("number");
+    expect(result.risks.map((r) => r.id)).toContain(
+      "navigation-candidates-not-explored",
+    );
+  });
+});
+
+describe("runApplicationDomHealthAudit — click target identity (B2)", () => {
+  it("asks the frame to click the control discovery saw, with its targetId and the salt it was computed with", async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    let clicked = false;
+    mockSendMessage.mockImplementation(
+      (_tabId: number, msg: any, _options: unknown, callback: any) => {
+        sent.push(msg);
+        switch (msg.request) {
+          case "collect-dom-health-safe-navigation-candidates":
+            callback({
+              success: true,
+              data: clicked
+                ? []
+                : [
+                    {
+                      domPath:
+                        "html:nth-of-type(1) > body:nth-of-type(1) > nav:nth-of-type(1) > div:nth-of-type(1)",
+                      targetId: "t-orders",
+                      role: "menuitem",
+                      tagName: "div",
+                      text: "Orders",
+                      looksDestructive: false,
+                    },
+                  ],
+            });
+            return;
+          case "click-safe-navigation-candidate":
+            clicked = true;
+            callback({ success: true, data: { clicked: true } });
+            return;
+          case "collect-dom-health-frame-bundle":
+            callback({
+              success: true,
+              data: {
+                snapshot: snapshotFixture(currentUrl),
+                stateSignature: {
+                  ...stateSignatureFixture(currentUrl),
+                  primaryHeading: clicked ? "Orders" : "Home",
+                },
+              },
+            });
+            return;
+          case "collect-dom-health-links":
+          case "replay-dom-health-element-paths":
+            callback({ success: true, data: [] });
+            return;
+          case "wait-for-dom-stable":
+            callback({ success: true, data: { settled: true, elapsedMs: 0 } });
+            return;
+          case "get-dom-health-navigation-model":
+            callback({
+              success: true,
+              data: { usesHistoryApiRouting: false, historyApiCallCount: 0 },
+            });
+            return;
+          default:
+            callback({ success: false, error: "unhandled message in test" });
+        }
+      },
+    );
+
+    const promise = runApplicationDomHealthAudit(TAB_ID, {
+      discoveryMode: "application-deep",
+    });
+    await vi.runAllTimersAsync();
+    await promise;
+
+    const collect = sent.find(
+      (m) => m.request === "collect-dom-health-safe-navigation-candidates",
+    );
+    const click = sent.find(
+      (m) => m.request === "click-safe-navigation-candidate",
+    );
+    expect(typeof collect?.salt).toBe("string");
+    expect((collect?.salt as string).length).toBeGreaterThan(0);
+    expect(click).toMatchObject({
+      domPath:
+        "html:nth-of-type(1) > body:nth-of-type(1) > nav:nth-of-type(1) > div:nth-of-type(1)",
+      targetId: "t-orders",
+      salt: collect?.salt,
+    });
+  });
+});
+
+describe("runApplicationDomHealthAudit — crawl limits in coverage (B3)", () => {
+  it("reports the links a page limit left unvisited as not-explored, in coverage, with confidence capped", async () => {
+    linksByUrl.set(
+      "https://app.example.com/home",
+      Array.from({ length: 100 }, (_, i) =>
+        link({ absoluteUrl: `https://app.example.com/page-${i}` }),
+      ),
+    );
+
+    const promise = runApplicationDomHealthAudit(TAB_ID, {
+      maxPages: 15,
+      maxTotalAuditMs: 3_600_000,
+    });
+    await vi.runAllTimersAsync();
+    const result = await promise;
+    if (!result.available) throw new Error(result.error);
+
+    const notExplored = result.pages.filter((p) => p.status === "not-explored");
+    expect(result.coverage.pagesAudited).toBe(15);
+    expect(notExplored.length).toBeGreaterThanOrEqual(85);
+    expect(notExplored[0]?.failureReason).toContain("maxPages 15");
+    expect(result.coverage.pagesNotExplored).toBe(notExplored.length);
+    expect(result.coverage.coveragePercent).toBeLessThanOrEqual(15);
+    expect(result.confidence).not.toBe("HIGH");
+    expect(result.confidenceCaps.join(" ")).toContain("maxPages 15");
+    expect(result.risks.map((r) => r.id)).toContain("crawl-limit-reached");
+  });
+});
+
+describe("runApplicationDomHealthAudit — frame identity across reloads (B4)", () => {
+  /**
+   * A frameset stand-in: a top frame and a menu frame (`<frame name="menu">`)
+   * that holds every navigation control and link. Each page load gives the
+   * menu frame a new frameId, as Chrome does.
+   */
+  interface FramesetScreen {
+    controls?: Array<{ domPath: string; text: string; to: string }>;
+    links?: Array<{ url: string; domPath: string }>;
+  }
+  const HOME = "https://app.example.com/home";
+  const MENU_URL = "https://app.example.com/menu.html";
+
+  function setupFrameset(params: {
+    screens: Record<string, FramesetScreen>;
+    urlFor: Record<string, string>;
+    /** The menu frames' ids after the n-th load (0 = the page as found). */
+    menuFrames?: (load: number) => number[];
+    deepLinkWorksOnce?: string[];
+    seedSample?: boolean;
+  }) {
+    let screen = "Home";
+    let load = 0;
+    const loads = new Map<string, number>();
+    const menuFrames = () =>
+      (params.menuFrames ?? ((n: number) => [3 + 2 * n]))(load);
+    const replayFrames: number[] = [];
+    const screenForUrl = (url: string) =>
+      Object.entries(params.urlFor).find(([, u]) => u === url)?.[0];
+    currentUrl = HOME;
+
+    mockGetAllFrames.mockImplementation(async () => [
+      { frameId: 0, parentFrameId: -1, url: currentUrl, errorOccurred: false },
+      ...menuFrames().map((frameId) => ({
+        frameId,
+        parentFrameId: 0,
+        url: MENU_URL,
+        errorOccurred: false,
+      })),
+    ]);
+    mockTabsUpdate.mockImplementation(
+      async (_tabId: number, updateInfo: { url?: string }) => {
+        if (updateInfo.url) {
+          load++;
+          currentUrl = updateInfo.url;
+          const target = screenForUrl(updateInfo.url) ?? "Home";
+          const count = (loads.get(target) ?? 0) + 1;
+          loads.set(target, count);
+          screen =
+            params.deepLinkWorksOnce?.includes(target) && count > 1
+              ? "Home"
+              : target;
+        }
+        queueMicrotask(() => {
+          for (const listener of [...onUpdatedListeners]) {
+            listener(TAB_ID, { status: "complete" });
+          }
+        });
+        return {};
+      },
+    );
+    mockSendMessage.mockImplementation(
+      (
+        _tabId: number,
+        msg: any,
+        options: { frameId: number },
+        callback: any,
+      ) => {
+        const frameId = options.frameId;
+        const isMenu = menuFrames().includes(frameId);
+        if (frameId !== 0 && !isMenu) {
+          callback({ success: false, error: "No frame with this id." });
+          return;
+        }
+        const current = params.screens[screen] ?? {};
+        switch (msg.request) {
+          case "collect-dom-health-frame-owners":
+            callback({
+              success: true,
+              data:
+                frameId === 0
+                  ? menuFrames().map((id) => ({
+                      frameId: id,
+                      tagName: "frame",
+                      name: "menu",
+                      id: null,
+                      title: null,
+                      ospId: null,
+                      srcAttribute: "menu.html",
+                      className: null,
+                      rendered: true,
+                    }))
+                  : [],
+            });
+            return;
+          case "collect-dom-health-frame-bundle":
+            callback({
+              success: true,
+              data: {
+                snapshot: {
+                  ...snapshotFixture(isMenu ? MENU_URL : currentUrl),
+                  elementPathSamples:
+                    params.seedSample && isMenu && load === 0
+                      ? [
+                          {
+                            fingerprint: "fp-menu-item",
+                            ref: { ...SEED_REF, frameKey: "menu" },
+                            tagName: "div",
+                            selector: "#orders",
+                            outcome: "DIRECT_SUCCESS",
+                          },
+                        ]
+                      : [],
+                },
+                stateSignature: {
+                  ...stateSignatureFixture(isMenu ? MENU_URL : currentUrl),
+                  primaryHeading: screen,
+                },
+              },
+            });
+            return;
+          case "collect-dom-health-links":
+            callback({
+              success: true,
+              data: isMenu
+                ? (current.links ?? []).map((l) =>
+                    link({ absoluteUrl: l.url, domPath: l.domPath }),
+                  )
+                : [],
+            });
+            return;
+          case "collect-dom-health-safe-navigation-candidates":
+            callback({
+              success: true,
+              data: isMenu
+                ? (current.controls ?? []).map((c) => ({
+                    domPath: c.domPath,
+                    targetId: c.domPath,
+                    role: "menuitem",
+                    tagName: "div",
+                    text: c.text,
+                    looksDestructive: false,
+                  }))
+                : [],
+            });
+            return;
+          case "click-safe-navigation-candidate": {
+            const control = isMenu
+              ? current.controls?.find((c) => c.domPath === msg.domPath)
+              : undefined;
+            if (control) screen = control.to;
+            callback({ success: true, data: { clicked: Boolean(control) } });
+            return;
+          }
+          case "click-dom-health-link": {
+            const target = isMenu
+              ? current.links?.find((l) => l.domPath === msg.domPath)
+              : undefined;
+            if (target) {
+              currentUrl = target.url;
+              screen = screenForUrl(target.url)!;
+            }
+            callback({ success: true, data: { clicked: Boolean(target) } });
+            return;
+          }
+          case "replay-dom-health-element-paths":
+            replayFrames.push(frameId);
+            callback({
+              success: true,
+              data: msg.samples.map((s: { fingerprint: string }) => ({
+                fingerprint: s.fingerprint,
+                verdict: "DIRECT_STABLE",
+              })),
+            });
+            return;
+          case "wait-for-dom-stable":
+            callback({ success: true, data: { settled: true, elapsedMs: 0 } });
+            return;
+          case "get-dom-health-navigation-model":
+            callback({
+              success: true,
+              data: { usesHistoryApiRouting: false, historyApiCallCount: 0 },
+            });
+            return;
+          default:
+            callback({ success: false, error: "unhandled message in test" });
+        }
+      },
+    );
+    return { replayFrames };
+  }
+
+  async function runDeep() {
+    const promise = runApplicationDomHealthAudit(TAB_ID, {
+      discoveryMode: "application-deep",
+      maxTotalAuditMs: 3_600_000,
+    });
+    await vi.runAllTimersAsync();
+    const result = await promise;
+    if (!result.available) throw new Error(result.error);
+    return result;
+  }
+
+  const SIBLINGS = {
+    Home: {
+      controls: [
+        { domPath: "menu-orders", text: "Orders", to: "Orders" },
+        { domPath: "menu-customers", text: "Customers", to: "Customers" },
+      ],
+    },
+    Orders: {},
+    Customers: {},
+  };
+
+  it("clicks a sibling control in the menu frame after the reload gave that frame a new frameId", async () => {
+    const { replayFrames } = setupFrameset({
+      screens: SIBLINGS,
+      urlFor: { Home: HOME },
+      seedSample: true,
+    });
+
+    const result = await runDeep();
+
+    expect(result.coverage.pagesAudited).toBe(3);
+    expect(result.restorations.every((r) => r.success)).toBe(true);
+    expect(result.crossStateEvidence.statesTested).toBe(2);
+    expect(replayFrames).toEqual([3, 5]);
+    expect(result.crossStateEvidence.replayErrors).toEqual({
+      frameNotFound: 0,
+      frameAmbiguous: 0,
+      failed: 0,
+    });
+  });
+
+  it("replays a recorded click in the menu frame from the reloaded seed", async () => {
+    setupFrameset({
+      screens: {
+        Home: { controls: [{ domPath: "menu-a", text: "A", to: "A" }] },
+        A: {
+          controls: [
+            { domPath: "menu-a1", text: "A1", to: "A1" },
+            { domPath: "menu-a2", text: "A2", to: "A2" },
+          ],
+        },
+        A1: {},
+        A2: {},
+      },
+      urlFor: { Home: HOME },
+    });
+
+    const result = await runDeep();
+
+    expect(result.coverage.pagesAudited).toBe(4);
+    expect(result.restorations.some((r) => r.method === "replay")).toBe(true);
+    expect(result.restorations.every((r) => r.success)).toBe(true);
+  });
+
+  it("replays a recorded link click in the menu frame when its URL no longer loads the page", async () => {
+    setupFrameset({
+      screens: {
+        Home: {
+          links: [
+            {
+              url: "https://app.example.com/orders",
+              domPath: "menu-link-orders",
+            },
+          ],
+        },
+        Orders: {
+          controls: [
+            { domPath: "menu-x", text: "X", to: "X" },
+            { domPath: "menu-y", text: "Y", to: "Y" },
+          ],
+        },
+        X: {},
+        Y: {},
+      },
+      urlFor: { Home: HOME, Orders: "https://app.example.com/orders" },
+      deepLinkWorksOnce: ["Orders"],
+    });
+
+    const result = await runDeep();
+
+    expect(result.coverage.pagesAudited).toBe(4);
+    expect(
+      result.restorations.find((r) => r.fellBackFromDirectUrl),
+    ).toMatchObject({ success: true, method: "replay" });
+  });
+
+  it("fails the click with frame-not-found when the menu frame is gone", async () => {
+    setupFrameset({
+      screens: SIBLINGS,
+      urlFor: { Home: HOME },
+      menuFrames: (load) => (load === 0 ? [3] : []),
+      seedSample: true,
+    });
+
+    const result = await runDeep();
+
+    expect(
+      result.pages.find((p) => p.title === "Customers")?.failureReason,
+    ).toContain("frame-not-found");
+    expect(result.coverage.pagesAudited).toBe(2);
+  });
+
+  it("counts a seed sample whose frame is gone as a replay error, not a silent success", async () => {
+    setupFrameset({
+      screens: {
+        Home: {
+          links: [
+            { url: "https://app.example.com/orders", domPath: "menu-link" },
+          ],
+        },
+        Orders: {},
+      },
+      urlFor: { Home: HOME, Orders: "https://app.example.com/orders" },
+      menuFrames: (load) => (load === 0 ? [3] : []),
+      seedSample: true,
+    });
+
+    const result = await runDeep();
+
+    expect(result.coverage.pagesAudited).toBe(2);
+    expect(result.crossStateEvidence.attempted).toBe(0);
+    expect(result.crossStateEvidence.replayErrors).toEqual({
+      frameNotFound: 1,
+      frameAmbiguous: 0,
+      failed: 0,
+    });
+  });
+
+  it("reports frame-ambiguous when two frames now carry the menu frame's key", async () => {
+    setupFrameset({
+      screens: SIBLINGS,
+      urlFor: { Home: HOME },
+      menuFrames: (load) => (load === 0 ? [3] : [5, 6]),
+      seedSample: true,
+    });
+
+    const result = await runDeep();
+
+    expect(
+      result.pages.find((p) => p.title === "Customers")?.failureReason,
+    ).toContain("frame-ambiguous");
   });
 });

@@ -20,13 +20,15 @@ import {
   collectSafeNavigationCandidates,
   composedText,
   computeFrameStateSignature,
+  discoverableLinkFor,
   frameOwnerOf,
   ignoredRootPolicy,
   isSafeNavigationCandidate,
   isSafeToDiscover,
+  locateDomPath,
   replayElementRefs,
-  resolveDomPath,
   type StoredElementTarget,
+  safeNavigationCandidateFor,
   shadowRootOf,
   testStoredElement,
 } from "@apty/dom-snapshot";
@@ -488,49 +490,83 @@ function storedElementTarget(value: unknown): StoredElementTarget | null {
   };
 }
 
-/** Paths may cross shadow boundaries (`buildComposedDomPath`), so they are resolved hop by hop, never with one `querySelector`. */
-export function clickSafeNavigationCandidate(domPath: unknown) {
-  const path = typeof domPath === "string" ? domPath : "";
-  const target = path ? resolveDomPath(document, path) : null;
-  const stillSafe =
-    target &&
-    collectSafeNavigationCandidates(document).some(
-      (c) => c.domPath === path && isSafeNavigationCandidate(c),
-    );
-  if (!target || !stillSafe) {
+interface ClickRequest {
+  domPath?: unknown;
+  targetId?: unknown;
+  salt?: unknown;
+}
+
+type ClickOutcome = { clicked: true } | { clicked: false; reason: string };
+
+/**
+ * Resolve the path to exactly one element (hop by hop, across shadow
+ * boundaries), recompute its record on that element, and click only when it
+ * still verifies and is the same control (`targetId`) discovery saw (B2).
+ */
+function clickVerified<R extends { targetId: string }>(
+  request: ClickRequest,
+  what: string,
+  recordFor: (element: Element, salt: string) => R | null,
+  isSafe: (record: R) => boolean,
+  unsafeReason: string,
+): ClickOutcome {
+  const path = typeof request.domPath === "string" ? request.domPath : "";
+  const salt = typeof request.salt === "string" ? request.salt : "";
+  if (!path || typeof request.targetId !== "string") {
+    return {
+      clicked: false,
+      reason: `No ${what} path and identity were given.`,
+    };
+  }
+  const located = locateDomPath(document, path);
+  if (!located.element) {
     return {
       clicked: false,
       reason:
-        "This control could no longer be found, or no longer verifies as a safe navigation candidate.",
+        located.reason === "ambiguous"
+          ? `The ${what} path matches more than one element, so none is clicked.`
+          : `This ${what} could no longer be found.`,
     };
   }
-  (target as HTMLElement).click();
+  const record = recordFor(located.element, salt);
+  if (!record || !isSafe(record)) {
+    return { clicked: false, reason: unsafeReason };
+  }
+  if (record.targetId !== request.targetId) {
+    return {
+      clicked: false,
+      reason: `The element at this path is a different control than the ${what} discovered.`,
+    };
+  }
+  (located.element as HTMLElement).click();
   return { clicked: true };
+}
+
+export function clickSafeNavigationCandidate(request: ClickRequest) {
+  return clickVerified(
+    request,
+    "control",
+    (element, salt) => safeNavigationCandidateFor(element, document, { salt }),
+    isSafeNavigationCandidate,
+    "This control no longer verifies as a safe navigation candidate.",
+  );
 }
 
 /**
  * Click a link the audit discovered, to reach its page by in-app
  * navigation when loading its URL directly does not reproduce the page.
- * Re-verified first, exactly like `collectDiscoverableLinks` filtered it:
- * still present at the same path, same-origin, and not destructive-looking.
+ * Re-verified first on the resolved anchor, exactly as
+ * `collectDiscoverableLinks` filtered it: same-origin and not
+ * destructive-looking.
  */
-export function clickDiscoveredLink(domPath: unknown) {
-  const path = typeof domPath === "string" ? domPath : "";
-  const target = path ? resolveDomPath(document, path) : null;
-  const stillSafe =
-    target &&
-    collectDiscoverableLinks(document).some(
-      (link) => link.domPath === path && isSafeToDiscover(link),
-    );
-  if (!target || !stillSafe) {
-    return {
-      clicked: false,
-      reason:
-        "This link could no longer be found, or no longer verifies as a safe same-origin link.",
-    };
-  }
-  (target as HTMLElement).click();
-  return { clicked: true };
+export function clickDiscoveredLink(request: ClickRequest) {
+  return clickVerified(
+    request,
+    "link",
+    (element, salt) => discoverableLinkFor(element, document, { salt }),
+    isSafeToDiscover,
+    "This link no longer verifies as a safe same-origin link.",
+  );
 }
 
 /**
@@ -600,23 +636,29 @@ export function handleFrameMessage(
       return respondAsync(
         sendResponse,
         "Failed to collect discoverable links",
-        () => collectDiscoverableLinks(document),
+        () =>
+          collectDiscoverableLinks(document, {
+            salt: typeof message.salt === "string" ? message.salt : "",
+          }),
       );
     case "collect-dom-health-safe-navigation-candidates":
       return respondAsync(
         sendResponse,
         "Failed to collect safe navigation candidates",
-        () => collectSafeNavigationCandidates(document),
+        () =>
+          collectSafeNavigationCandidates(document, {
+            salt: typeof message.salt === "string" ? message.salt : "",
+          }),
       );
     case "click-safe-navigation-candidate":
       return respondAsync(
         sendResponse,
         "Failed to click this navigation candidate",
-        () => clickSafeNavigationCandidate(message.domPath),
+        () => clickSafeNavigationCandidate(message),
       );
     case "click-dom-health-link":
       return respondAsync(sendResponse, "Failed to click this link", () =>
-        clickDiscoveredLink(message.domPath),
+        clickDiscoveredLink(message),
       );
     case "wait-for-dom-stable":
       return respondAsync(sendResponse, "Failed to wait for the DOM", () =>

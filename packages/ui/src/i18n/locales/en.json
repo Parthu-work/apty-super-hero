@@ -418,7 +418,9 @@
       "skippedCrossOrigin": "Skipped (cross-origin)",
       "skippedDuplicate": "Skipped (duplicate)",
       "notDiscovered": "Detected, not explored",
-      "exploredNoNewState": "Clicked, no new state"
+      "exploredNoNewState": "Clicked, no new state",
+      "notExploredByMode": "Detected, not clicked in this mode",
+      "notExplored": "Queued, not visited (limit reached)"
     },
     "framesWithContentReached": "{{reached}}/{{withContent}} frames with content reached, {{placeholders}} empty placeholder(s) skipped",
     "framesReachedCount": "{{reached}}/{{total}} frames reached",
@@ -491,6 +493,7 @@
     "crossStateWrong": "{{count}} resolved to the wrong element",
     "crossStateNothing": ", and {{count}} resolved to nothing.",
     "crossStateHostChain": "{{count}} of those stopped at a shadow host before reaching the element.",
+    "crossStateReplayErrors": "{{count}} replay(s) could not run: the frame was gone, was not unique, or did not answer.",
     "hostChainBreak": "Frame {{frame}}, host {{host}}:",
     "pagesSummary": "Pages/states ({{count}}) — {{audited}} audited, {{failed}} failed, {{skipped}} skipped, {{notExplored}} not explored",
     "pagesClickedNoNewState": ", {{count}} clicked with no new state",

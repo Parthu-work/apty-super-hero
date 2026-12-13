@@ -96,7 +96,19 @@ or positional key, and the inventory shows which.
 5. origin + `urlTemplate`;
 6. position, which is reported as unstable.
 
-The key is stamped into every `ElementRef` captured in that frame.
+The key is stamped into every `ElementRef` captured in that frame. The
+crawl also records it on every queued click and link and on every
+state-graph edge, and resolves it to the frame that carries it now
+(`resolveFrameKey`, frame tree plus owners) before each click, in the
+main loop and in both replay branches (a recorded control click, and a
+recorded link click when loading the URL no longer reproduces the page).
+Cross-state replay groups the seed's samples by their key the same way. A
+key no frame carries fails with `frame-not-found`, one two frames carry
+with `frame-ambiguous`; for sample replay both, and a frame that does not
+answer, are counted in `crossStateEvidence.replayErrors` instead of being
+swallowed (B4). Before this a frameset's menu frame, given a new
+`frameId` by every reload, could not be clicked again after the first
+restoration.
 
 `urlTemplate` makes the URL identity rather than a navigation target:
 
@@ -331,6 +343,20 @@ detection of non-anchor navigation controls — menu items, tabs, tree nodes —
 but ONLY inside a narrow container allowlist (`nav`,
 `[role=navigation|tablist|menu|menubar|tree]`), never inside a `<form>`,
 never a submit-like control. **Finding** a candidate never clicks it.
+A control that is, wraps, or sits inside an anchor with a discoverable
+`href` is never a candidate: its link is visited by URL (B1). The crawl
+drops such pairs again by path nesting against the links it collected
+(`skipLinkClicks`, on by default for Audit Application and DOM Config).
+A bare `<li>` is a candidate only with an inline `onclick`; one with a
+navigation role is one by its role.
+
+The destructive-keyword check (delete, logout, submit, ...) for links and
+controls reads the raw composed text inside the frame, not the reported
+text, which is `<redacted-text>` inside a privacy-masked container
+(`.fs-mask` and the like); a masked "Delete record" used to pass as safe.
+Only the `looksDestructive` verdict leaves the frame, never the matched
+keyword, so a verdict on masked content says only that it holds some
+keyword (B5).
 
 Both discovery functions now run across every frame in the tab
 (`page-navigation.ts`'s `collectPageLinks`/`collectSafeNavigationCandidates`),
@@ -350,9 +376,14 @@ discovery, no candidate discovery, no navigation away from it at all.
 `"application-safe"` (the default) discovers same-origin links and
 DETECTS but never clicks non-anchor candidates. Only `"application-deep"`
 allows an actual click. When clicking is off (`"page"`/`"application-safe"`),
-every detected candidate is recorded with `status: "not-discovered"` and a
-reason — visible in the inventory, never silently dropped, never
-autonomously acted on. When `"application-deep"` is set, a click is followed by a
+every detected candidate is recorded with `status: "not-explored-by-mode"`
+and a reason — visible in the inventory (`pagesNotExploredByMode`), never
+silently dropped, never autonomously acted on. These rows are not states:
+they are not in `pagesDiscovered` and never trip `INCOMPLETE_EVIDENCE`, so
+safe mode scores an ordinary site whose nav repeats on every page (B1).
+Control rows (`skipped-unsafe`, `not-explored-by-mode`) are capped at
+`maxSkipRows` (50) for the whole crawl; candidates are deduplicated per
+state by frame, `domPath` and a hash of their text. When `"application-deep"` is set, a click is followed by a
 before/after state-fingerprint comparison: `same` → `explored-no-new-state`
 ("this control didn't produce a new state": explored, not a state, so it is
 neither in `pagesDiscovered` nor gating the score; owner decision after the
@@ -360,10 +391,19 @@ Infor LN bundle, whose "Open tab menu" clicks opened a dropdown), `uncertain` �
 `not-discovered` with that reason, `different` → audited as a real new
 state (its own URL is reused since the URL didn't change; the fingerprint
 comparison's reasons become the state's `transitionReason`). A `domPath`
-(an nth-of-type ancestor chain, directly usable as a CSS selector) is
-re-verified as still safe by the content script immediately before
-clicking — defense in depth, never trusting the earlier read-only pass
-alone.
+is the full nth-of-type chain from the top of the element's root, with no
+depth cap and one hop per shadow host (`buildComposedDomPath`); each hop is
+anchored explicitly at its document or shadow root, because `:scope >`
+does not anchor there. Every candidate and link also carries a `targetId`:
+a hash of its tag, role, raw in-frame text, `href` and `aria-label`,
+salted with a random value per crawl, so only the hash leaves the frame.
+Immediately before clicking (`click-safe-navigation-candidate`,
+`click-dom-health-link`), the content script resolves the path with
+`querySelectorAll` and requires exactly one anchored match, recomputes the
+candidate or link record on that element, and clicks only when it still
+verifies as safe and its `targetId` is the one discovery saw; otherwise it
+refuses with the reason (B2). A six-level relative path once resolved to
+the first of several matches, which could be a "Delete" outside the nav.
 
 This is a deliberately conservative design given the risk of executing
 real clicks against a live enterprise application. It is NOT a general
@@ -416,13 +456,17 @@ restoration attempt (success or failure) is returned in
 in `ApplicationAuditResult.stateGraph`.
 
 History-API evidence (`pushState`/`replaceState`/`popstate`/`hashchange`,
-patched once per content-script load in `content/index.tsx`) is promoted
-from purely diagnostic telemetry into an actual discovery signal: a click
-whose structural fingerprint comparison alone reads `"same"` is still
-counted as a real transition when a nonzero history-event delta was
-observed across it (a client-side route genuinely changed even though this
-audit's narrow structural signature didn't capture it) — never used to
-affect the DOM Health score itself, only the discovery decision.
+counted by the page-world hooks) is recorded on every click edge
+(`historyEventDelta`, and `corroboratedBy: ["history"]`), but it never
+turns a click whose fingerprint comparison reads `"same"` into a new
+state: such a state could never be told apart from its source again, so
+restoring or deduplicating it would be guesswork. The click is recorded
+`explored-no-new-state`, with the history calls kept as evidence in the
+reason. History (with frame URLs and network activity) only breaks a tie
+when the comparison is `"uncertain"` (see Corroboration below). It never
+affects the DOM Health score. An earlier version of this document said a
+nonzero history delta promoted a `"same"` click to a new state; the code
+(`application-crawl.ts`) never did, by decision, and a test pins it (B19).
 
 ## Traversal strategy: URL-first or click-first (`traversal-strategy.ts`)
 
@@ -455,11 +499,11 @@ What the mode changes:
 
 Clicking still needs `discoveryMode: "application-deep"`. When the evidence
 calls for click-first and clicks are off, the reason says so and the
-controls stay `not-discovered`.
+controls stay `not-explored-by-mode`.
 
 Navigation discovery reads the composed tree: links and controls inside
 shadow roots are found, and their `domPath` joins one path per shadow hop
-with ` >>> ` (`buildComposedDomPath` / `resolveDomPath`). Items with a
+with ` >>> ` (`buildComposedDomPath` / `locateDomPath`). Items with a
 settings role (`menuitemradio`, `menuitemcheckbox`, `switch`, `checkbox`,
 `radio`, `option`) are never proposed: LN's theme and locale menus are
 `menuitemradio` items, and clicking one changes the user's settings.
@@ -557,8 +601,15 @@ audit has no way to know how many states/pages an application actually
 has, so it never claims total application coverage. `discoveryMethod`
 records the effective `discoveryMode` for a given run (`"single-page-only"`
 / `"anchor-links"` / `"anchor-links+navigation-controls"`).
-`pagesNotDiscovered` counts detected-but-unexplored candidates explicitly,
-separate from `pagesFailed`/`pagesSkippedUnsafe`. `framesDiscovered`/
+`pagesNotDiscovered` counts candidates a click did not turn into an audited
+state, separate from `pagesFailed`/`pagesSkippedUnsafe`;
+`pagesNotExploredByMode` counts controls the mode never clicks and stays
+out of `pagesDiscovered`. Work still queued when a crawl limit
+(`maxPages`, `maxTotalAuditMs`) or a stop ended the run becomes
+`not-explored` rows, with the limit as the reason (`pagesNotExplored`);
+they are part of `pagesDiscovered`, so coverage drops with them, and they
+cap confidence at MEDIUM with a `crawl-limit-reached` risk (B3). Before
+B3 a 100-link site audited 15 pages reported 100% coverage. `framesDiscovered`/
 `framesInspected`/`framesInaccessible` roll up frame-level coverage across
 every audited state.
 
@@ -575,11 +626,12 @@ is never scoreable (`isScoreMeaningful` returns `false` for it) — whenever:
 
 - at least one backtracking restoration failed (whatever state lay beyond
   that failure point was never reached, let alone audited), or
-- real navigation candidates were detected but this run never got beyond
-  the seed state (`notDiscovered > 0 && audited < 2`), or
+- real navigation candidates were clicked without reaching a new state and
+  this run never got beyond the seed state (`notDiscovered > 0 &&
+  audited < 2`; controls safe mode never clicks do not count), or
 - a large, statistically meaningful share (>50% of at least 5 known
   states/candidates) of everything this run knew about was never actually
-  explored.
+  explored (`not-discovered` and `not-explored` rows).
 
 When gated, the result still reports a full risk (`id:
 "evidence-incomplete-application-coverage"`) naming exactly which signal

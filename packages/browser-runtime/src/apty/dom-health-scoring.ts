@@ -204,9 +204,10 @@ export function frameConfidenceCaps(
  *   were never explored, and/or at least one backtracking restoration
  *   failed, so states beyond the failure point were never reached either.
  *   This is the direct fix for "the tool reported 92/100 on an application
- *   that was never actually comprehensively explored" — a score is still
- *   reported (it is honest about what WAS seen), but it is never treated as
- *   equivalent to full, meaningful coverage.
+ *   that was never actually comprehensively explored": no score is
+ *   reported (`isScoreMeaningful` is false for it, so `score` is null and
+ *   the grade is NOT_ASSESSED); the per-element evidence stays in the
+ *   result for what WAS seen.
  * - NOT_ASSESSED: the audit never attempted to collect evidence in the
  *   first place (e.g. an unsupported page) — set by the caller, never by
  *   `determineEvidenceState`.

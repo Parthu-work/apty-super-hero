@@ -269,6 +269,77 @@ export async function collectFrameOwnersByFrameId(
   return owners;
 }
 
+export type FrameKeyResolution =
+  | { frameId: number }
+  | { frameId: null; reason: "frame-not-found" | "frame-ambiguous" };
+
+/**
+ * The frame that now carries `key` (`frameKey`). A `frameId` is assigned per
+ * load, so one recorded before a navigation names nothing, or another
+ * frame, after it (B4). Resolved against the live frame tree and its owners;
+ * a key no frame carries, or more than one does, is not guessed.
+ */
+export async function resolveFrameKey(
+  tabId: number,
+  key: string,
+  ignoredRoots: readonly string[] = [],
+): Promise<FrameKeyResolution> {
+  if (key === "top") return { frameId: 0 };
+  const frameTree = await getFrameTree(tabId).catch(() => null);
+  if (!frameTree) return { frameId: null, reason: "frame-not-found" };
+  const owners = await collectFrameOwnersByFrameId(
+    tabId,
+    frameTree,
+    ignoredRoots,
+  );
+  const positions = framePositions(frameTree);
+  const matches = frameTree.filter(
+    (frame) =>
+      !frame.errorOccurred &&
+      frameKey({
+        frameId: frame.frameId,
+        url: frame.url,
+        owner: owners.get(frame.frameId) ?? null,
+        position: positions.get(frame.frameId) ?? "",
+      }).key === key,
+  );
+  if (matches.length === 1) return { frameId: matches[0]!.frameId };
+  return {
+    frameId: null,
+    reason: matches.length === 0 ? "frame-not-found" : "frame-ambiguous",
+  };
+}
+
+/** Each live frame's key, by frameId, for tagging what discovery found in it. */
+export async function frameKeysByFrameId(
+  tabId: number,
+  ignoredRoots: readonly string[] = [],
+): Promise<Map<number, string>> {
+  const keys = new Map<number, string>([[0, "top"]]);
+  const frameTree = await getFrameTree(tabId).catch(() => null);
+  if (!frameTree || frameTree.every((frame) => frame.frameId === 0)) {
+    return keys;
+  }
+  const owners = await collectFrameOwnersByFrameId(
+    tabId,
+    frameTree,
+    ignoredRoots,
+  );
+  const positions = framePositions(frameTree);
+  for (const frame of frameTree) {
+    keys.set(
+      frame.frameId,
+      frameKey({
+        frameId: frame.frameId,
+        url: frame.url,
+        owner: owners.get(frame.frameId) ?? null,
+        position: positions.get(frame.frameId) ?? "",
+      }).key,
+    );
+  }
+  return keys;
+}
+
 function identify(
   frame: AuditFrame,
   owner: FrameOwnerAttributes | null,

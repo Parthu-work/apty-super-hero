@@ -515,7 +515,8 @@ index and run label), `probing`, `revisiting`, `restoring`, `analyzing`.
 
 Safety is the audit's, unchanged: safe mode follows only same-origin
 `<a href>` links that pass `isSafeToDiscover`, and lists menu, tab and
-tree controls as `not-discovered` without clicking them. Deep mode clicks
+tree controls that hold no such link as `not-discovered` (the crawl's
+`not-explored-by-mode`) without clicking them. Deep mode clicks
 only candidates that pass the allowlist and the content script's
 re-verification. Nothing submits a form or types.
 

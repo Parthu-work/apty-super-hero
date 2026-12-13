@@ -214,7 +214,9 @@ const SKIP_REASONS: Partial<Record<string, string>> = {
 function inventoryStatus(status: string): DomConfigInventoryStatus {
   if (status === "completed") return "audited";
   if (status === "failed") return "failed";
-  if (status === "not-discovered") return "not-discovered";
+  if (status === "not-discovered" || status === "not-explored-by-mode") {
+    return "not-discovered";
+  }
   return "skipped";
 }
 

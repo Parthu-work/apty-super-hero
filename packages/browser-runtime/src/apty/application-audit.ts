@@ -68,6 +68,7 @@ import {
   type ApplicationDiscoveryMode,
   type CrawlRow,
   crawlApplication,
+  type UnexploredItem,
 } from "./application-crawl.js";
 import {
   type ApplicationAuditResult,
@@ -83,6 +84,7 @@ import {
 } from "./dom-health.js";
 import { redactDomHealthOutput } from "./dom-health-redaction.js";
 import { useThresholdOverrides } from "./dom-health-thresholds.js";
+import { resolveFrameKey } from "./frame-audit.js";
 import {
   type ElementPathReplaySample,
   replayElementPathSamplesInFrame,
@@ -136,6 +138,42 @@ function toPageAuditRecord({
   return visit
     ? { ...row, result: visit, frameAccessibility: visit.frameAccessibility }
     : row;
+}
+
+type CrawlResultOf = Extract<
+  Awaited<ReturnType<typeof crawlApplication<CompletedAudit>>>,
+  { available: true }
+>["result"];
+
+/** Why queued work was left: the limit that stopped the crawl, or the stop request. */
+function unexploredReason(result: CrawlResultOf): string {
+  if (result.aborted) return "The audit was stopped before it was visited.";
+  if (result.limitsReached.maxPages) {
+    return `The page limit (maxPages ${result.limits.maxPages}) was reached before it was visited.`;
+  }
+  if (result.limitsReached.maxTotalAuditMs) {
+    return `The time limit (maxTotalAuditMs ${result.limits.maxTotalAuditMs}) was reached before it was visited.`;
+  }
+  return "A crawl limit was reached before it was visited.";
+}
+
+/** Queued work the crawl never reached, as inventory rows: known, counted in coverage, not audited (B3). */
+function notExploredRow(item: UnexploredItem, reason: string): PageAuditRecord {
+  return item.kind === "click"
+    ? {
+        url: `${item.url}#control:${item.domPath ?? ""}`,
+        title: item.text ?? null,
+        discoverySource: item.source,
+        status: "not-explored",
+        failureReason: reason,
+      }
+    : {
+        url: item.url,
+        title: null,
+        discoverySource: item.source,
+        status: "not-explored",
+        failureReason: reason,
+      };
 }
 
 function buildStateGraphSummary(graph: StateGraph): StateGraphSummary {
@@ -215,24 +253,47 @@ export async function runApplicationDomHealthAudit(
     hostChainBreaks: [],
     legacySamples: 0,
     statesTested: 0,
+    replayErrors: { frameNotFound: 0, frameAmbiguous: 0, failed: 0 },
   };
 
   async function replaySeedPathsAgainstCurrentState(): Promise<void> {
     if (seedElementPathSamples.length === 0) return;
-    const byFrame = new Map<number, ElementPathReplaySample[]>();
+    // Grouped by frame identity: the seed's frameIds belong to the seed's
+    // load, and name nothing (or another frame) after a navigation (B4).
+    const byFrame = new Map<
+      string,
+      { seedFrameId: number; samples: ElementPathReplaySample[] }
+    >();
     for (const sample of seedElementPathSamples) {
-      const frameId = sample.frameId ?? 0;
-      const list = byFrame.get(frameId) ?? [];
-      list.push({ fingerprint: sample.fingerprint, ref: sample.ref });
-      byFrame.set(frameId, list);
+      const seedFrameId = sample.frameId ?? 0;
+      const key = sample.ref.frameKey || `frameId:${seedFrameId}`;
+      const group = byFrame.get(key) ?? { seedFrameId, samples: [] };
+      group.samples.push({ fingerprint: sample.fingerprint, ref: sample.ref });
+      byFrame.set(key, group);
     }
     let attemptedAny = false;
-    for (const [frameId, samples] of byFrame) {
+    for (const [key, { seedFrameId, samples }] of byFrame) {
+      const resolved = key.startsWith("frameId:")
+        ? { frameId: seedFrameId }
+        : await resolveFrameKey(tabId, key, ignoredRoots);
+      if (resolved.frameId === null) {
+        if (resolved.reason === "frame-ambiguous") {
+          crossStateEvidence.replayErrors.frameAmbiguous++;
+        } else {
+          crossStateEvidence.replayErrors.frameNotFound++;
+        }
+        continue;
+      }
+      const frameId = resolved.frameId;
       const results = await replayElementPathSamplesInFrame(
         tabId,
         frameId,
         samples,
-      ).catch(() => []);
+      ).catch(() => null);
+      if (!results) {
+        crossStateEvidence.replayErrors.failed++;
+        continue;
+      }
       for (const r of results) {
         attemptedAny = true;
         crossStateEvidence.attempted++;
@@ -297,7 +358,11 @@ export async function runApplicationDomHealthAudit(
   });
   if (!crawl.available) return crawl;
   const { graph, restorations, traversal } = crawl.result;
-  const pages = crawl.result.rows.map(toPageAuditRecord);
+  const reason = unexploredReason(crawl.result);
+  const pages = [
+    ...crawl.result.rows.map(toPageAuditRecord),
+    ...crawl.result.unexplored.map((item) => notExploredRow(item, reason)),
+  ];
 
   const result = buildApplicationAuditResult(pages, generateAuditId(), {
     discoveryMethod:

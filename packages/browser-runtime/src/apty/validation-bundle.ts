@@ -202,6 +202,8 @@ function applicationSummary(result: ApplicationAuditResult) {
       pagesSkippedDuplicate: result.coverage.pagesSkippedDuplicate,
       pagesNotDiscovered: result.coverage.pagesNotDiscovered,
       pagesExploredNoNewState: result.coverage.pagesExploredNoNewState,
+      pagesNotExplored: result.coverage.pagesNotExplored,
+      pagesNotExploredByMode: result.coverage.pagesNotExploredByMode,
       coveragePercent: result.coverage.coveragePercent,
       framesDiscovered: result.coverage.framesDiscovered,
       framesInspected: result.coverage.framesInspected,
