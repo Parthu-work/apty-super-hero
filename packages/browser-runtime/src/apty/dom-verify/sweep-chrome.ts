@@ -59,7 +59,7 @@ export function chromeSweepDeps(
       const result = await clickRecorded(
         tabId,
         { salt, ignoredRoots },
-        "control",
+        step.recorded ? "recorded" : "control",
         step,
       );
       if (result.clicked) await waitForDomStable(tabId);

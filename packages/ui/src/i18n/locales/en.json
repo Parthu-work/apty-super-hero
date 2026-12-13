@@ -801,6 +801,31 @@
       "failed": "Not captured: {{error}}",
       "noTab": "Open a web page in this window to capture it."
     },
+    "path": {
+      "title": "Path to this page",
+      "hint": "Optional, for a page its URL does not reopen (an app that keeps one URL across screens, or record numbers in the URL). Open the start screen, record, click your way to the page, then capture it. Each click is kept by its position on the page, never its text; typing is never recorded.",
+      "record": "Record a path",
+      "recording": "Recording your clicks. Steps: {{count}}",
+      "stop": "Stop",
+      "cancel": "Cancel",
+      "discard": "Discard path",
+      "recorded": "Path recorded. Steps: {{count}}. Capture this page to attach it.",
+      "stepClick": "Click {{label}}",
+      "stepDoubleClick": "Double-click {{label}}",
+      "unnamed": "(unnamed control)",
+      "stepUnsafe": "looks like it saves, submits or deletes",
+      "stepFrameNotKept": "in a frame that is not kept after the panel closes",
+      "typed": "You typed while recording. Typing is never recorded or replayed, so this path will not be replayed.",
+      "unsafe": "A step clicks a control that looks like it saves, submits or deletes something, so this path will not be replayed.",
+      "lost": "Clicks that could not be read: {{count}}. Record the path again.",
+      "failed": "Recording did not start: {{error}}",
+      "summary": "Recorded clicks from a start screen. Steps: {{count}}",
+      "startUnknown": "The start screen's address was not kept, so this path cannot be replayed yet. Open the start screen and choose \"Use this as the start\".",
+      "useAsStart": "Use this as the start",
+      "remove": "Remove path",
+      "startSet": "The current tab is now this path's start.",
+      "startDifferent": "The current tab does not show the screen this path started on. Open that screen first."
+    },
     "import": {
       "hint": "Run the console script on a page, then paste its result or choose the saved files. Each run needs a run kind; the runs below become one page.",
       "script": "the console script",
@@ -1020,7 +1045,10 @@
         "no-path": "no URL or recorded clicks reach it again",
         "needs-se-steps": "added by hand: loading its URL does not show this state, so it needs your steps",
         "click-path-failed": "the recorded clicks could not be replayed: a control was missing, ambiguous, changed or looked destructive, so nothing after it was clicked",
-        "state-not-confirmed": "the clicks were replayed but did not show this state"
+        "state-not-confirmed": "the clicks were replayed but did not show this state",
+        "path-needs-typing": "your recorded path needed typing, which is never recorded or replayed",
+        "path-unsafe-step": "your recorded path clicks a control that looks like it saves, submits or deletes something, so it is not replayed",
+        "path-start-unknown": "the start of your recorded path was not kept: open the start screen and choose \"Use this as the start\""
       },
       "partialState": "partial",
       "badge": {

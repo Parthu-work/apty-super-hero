@@ -77,6 +77,9 @@ const DRIFT_REASONS = [
   "needs-se-steps",
   "click-path-failed",
   "state-not-confirmed",
+  "path-needs-typing",
+  "path-unsafe-step",
+  "path-start-unknown",
   "error",
   null,
 ];

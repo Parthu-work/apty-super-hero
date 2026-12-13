@@ -50,6 +50,36 @@ export interface PageCapture {
   origin?: "crawl" | "manual" | "import";
   /** For a page added by hand: the tab's URL when its first run was captured, only when it holds no withheld value (`keepableUrl`); the verify sweep loads it fresh. */
   freshUrl?: string;
+  /** For a page added by hand: the clicks the SE made from a start screen to reach it (`RecordedPath`). */
+  recordedPath?: RecordedPath;
+}
+
+/** One click the SE made while recording, and the state fingerprint once the DOM settled after it. */
+export interface RecordedPathStep {
+  frameKey: string;
+  /** Structural path (`buildComposedDomPath`): no page text. */
+  domPath: string;
+  /** `computeTargetId` with the path's salt. */
+  targetId: string;
+  action: "click" | "dblclick";
+  /** Empty when the SE clicked again before this click's screen settled (unconfirmed). */
+  fingerprint: string;
+  /** The control looked destructive or submit-like when recorded: the path is never replayed. */
+  unsafe?: true;
+}
+
+/**
+ * How the SE reached a page added by hand: a start screen, loaded fresh,
+ * then their clicks. No typed value and no label is ever kept; typing
+ * only marks the path (`typed`), which is then not replayed. On the
+ * device, `startUrl` keeps only the start's origin and path, or null.
+ */
+export interface RecordedPath {
+  startUrl: string | null;
+  startFingerprint: string;
+  salt: string;
+  steps: RecordedPathStep[];
+  typed: boolean;
 }
 
 export interface ApplicationCapture {
@@ -165,8 +195,11 @@ export type VerifiedStateStatus =
  * that did not answer, or a state that could not be loaded fresh again:
  * no URL and no click path (`no-path`), a page added by hand that no
  * fresh load reproduces (`needs-se-steps`), a click path that could not
- * be replayed (`click-path-failed`), or an arrival the state's
- * fingerprint did not confirm (`state-not-confirmed`).
+ * be replayed (`click-path-failed`), an arrival the state's
+ * fingerprint did not confirm (`state-not-confirmed`), or a recorded path
+ * that is not replayed: it needed typing (`path-needs-typing`), it
+ * clicked a destructive-looking control (`path-unsafe-step`), or its
+ * start URL was not kept (`path-start-unknown`).
  */
 export type VerifiedStateReason =
   | "no-baseline"
@@ -178,7 +211,10 @@ export type VerifiedStateReason =
   | "no-path"
   | "needs-se-steps"
   | "click-path-failed"
-  | "state-not-confirmed";
+  | "state-not-confirmed"
+  | "path-needs-typing"
+  | "path-unsafe-step"
+  | "path-start-unknown";
 
 export interface ReportVerification {
   status: "complete" | "partial" | "skipped";

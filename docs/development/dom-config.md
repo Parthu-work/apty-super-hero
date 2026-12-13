@@ -791,6 +791,9 @@ marks change, minimised first (`minimise.ts`, B16):
   analyzes the kept capture again.
 - The collector itself keeps a z-index source's id and class tokens only
   when identifier-shaped or named by a noise matcher.
+- A page's recorded path keeps its steps (frame key, structural DOM path,
+  salted `targetId`, action, fingerprint) and only its start's origin and
+  path ([Recorded paths](#recorded-paths)); its labels are never kept.
 
 Known differences on a resumed capture: partial selector conditions are
 not proposed from tokens (they have no words left); diffs show tokens; at
@@ -863,12 +866,18 @@ tab (it takes the tab lock, like the crawl):
      control, or a step that leads elsewhere, ends the visit with nothing
      after it clicked: `click-path-failed`. When the clicks replay but the
      last fingerprint differs, `state-not-confirmed`.
-   - **A page added by hand** keeps the tab's URL when its first run was
-     captured (`PageCapture.freshUrl`, only when `keepableUrl` keeps it).
-     It is loaded from that URL and must show the fingerprint of its first
-     run; otherwise, or without a URL, it is not verified with
+   - **A page added by hand** with a recorded path (`PageCapture.recordedPath`,
+     see [Recorded paths](#recorded-paths)) is reached by loading the
+     path's start fresh and replaying the SE's clicks, with the same checks
+     as a click path; the page's own fingerprint is checked at the end. A
+     recorded path that is not replayed (`path-needs-typing`,
+     `path-unsafe-step`, `path-start-unknown`) falls back on the page's URL
+     when it has one. Otherwise the page keeps the tab's URL when its first
+     run was captured (`PageCapture.freshUrl`, only when `keepableUrl`
+     keeps it), is loaded from that URL and must show the fingerprint of
+     its first run; otherwise, or without a URL, it is not verified with
      `needs-se-steps` (the state needs the SE's own steps: a modal, a form,
-     a record). No guided "capture now, reopen, replay" flow exists yet.
+     a record).
    - **Anything else** (an imported page, or a click state kept before
      click paths were recorded) is `no-path`.
 
@@ -908,6 +917,62 @@ review and not-verified rules are unticked with their counts, rejected
 rules are listed with the reason and cannot be ticked. **Skip
 verification** (D-DR5) is a separate switch: every rule stays not verified
 and is exported only when ticked.
+
+### Recorded paths
+
+For a page no URL reopens: an application that keeps one URL across
+programs (an Infor shell), record numbers or a session in the query, or a
+record opened from a grid. In "Capture current state" (flag on) the SE
+opens the start screen, presses **Record a path**, clicks their way to the
+page, and captures it; Capture stops the recording and attaches the path
+to the page captured. Stop holds the path for the next Capture; Cancel or
+Discard path drops it.
+
+- **Frames** (`entrypoints/content/path-recorder.ts`): the panel arms
+  every frame (`dom-config-path-record-arm`, with a salt) and re-arms them
+  every 10 seconds and when a frame finishes loading; an armed frame
+  disarms itself 30 seconds after the last arm, so a closed panel leaves
+  nothing listening. A passive capture-phase listener reports each trusted
+  click and double-click as the control it landed on
+  (`recordedControlFor`: structural `buildComposedDomPath`, salted
+  `computeTargetId`, whether it looks destructive or submit-like, and a
+  label for the panel only), and typing (input, Enter in a field) only as
+  "typed". No typed value and no text is ever sent; events in the Agent's
+  own UI and untrusted events are ignored; nothing is prevented or
+  changed. The second click of a double-click is left to its `dblclick`.
+- **Panel** (`dom-config/record-path.ts`, `record-path-chrome.ts`): only
+  reports from this extension, this tab and this recording's salt are
+  taken. Each click becomes a step with its live frame key, then waits out
+  a second click (450 ms) and the DOM settling, and the state fingerprint
+  is read; a double-click on the same control turns its click step into a
+  double-click. A step clicked again before it settled stays unconfirmed
+  (empty fingerprint): the replay then relies on the next control being
+  found, unique and the same, and on the page's fingerprint at the end.
+- **Replay** (`click-dom-config-recorded-control`): the frame clicks only
+  the one element the path resolves to, only while it has the recorded
+  `targetId`, and never a destructive-looking or submit-like control,
+  whatever was recorded. A path holding a step that looked destructive or
+  submit-like when recorded (`path-unsafe-step`) or typing
+  (`path-needs-typing`) is never replayed.
+- **Kept**: in memory the path keeps its full start URL. On the device
+  (`capture-keeper.ts`, `keepableRecordedPath`) only the start's origin
+  and path are kept (`keepableStartUrl`), or nothing when they hold a
+  record value; a path with a frame key or DOM path that may not be kept is
+  not kept at all. After a restart, a start that is not kept is
+  `path-start-unknown`: in page detail **Use this as the start** sets the
+  tab's URL as the start, only while the tab shows the recorded start
+  screen (its fingerprint). Drift keeps the path the same way. Nothing of a
+  path goes into the export, the validation bundle or chat; labels are
+  never kept.
+
+`tooling/e2e/dom-config-recorded-path.e2e.test.mjs` checks this in
+Chromium on an Infor-shaped fixture (one shell URL with a session in its
+query, the application in an iframe, an order opened by double-clicking a
+grid row): the SE's real clicks are recorded with no text kept, the order
+is verified by replaying them, and again from the kept path with the start
+cut to `/shell.html`; a Delete button put in a recorded row's place is
+never clicked (`click-path-failed`); a path the SE typed in is
+`path-needs-typing` and never visited.
 
 ### Export v2 (`toAptyDomConfigV2`)
 
@@ -975,14 +1040,15 @@ page added by hand keeps its fingerprint with its URL.
 
 "Check for drift" (shown once a verified proposal exists) loads each
 state fresh, the same way the sweep does (`reachState`: a click state by
-its kept path, with the same checks; a page added by hand by its URL and
-fingerprint), and replays the kept selections with
+its kept path, with the same checks; a page added by hand by its recorded
+path, or its URL and fingerprint), and replays the kept selections with
 `dom-config-verify-replay`, as a `next-build` run. Per state it lists the
 elements whose verdict is not stable (direct, recovered or positional),
 counts elements no longer on the page apart (not breaking), and names
 states it could not check (no kept URL or click path, or no checkable
 selector) or reach again (`click-path-failed`, `state-not-confirmed`,
-`needs-se-steps`: after a release a changed menu shows up here). The e2e serves the React + MUI corpus
+`needs-se-steps`, or a recorded path's `path-*` reason: after a release a
+changed menu shows up here). The e2e serves the React + MUI corpus
 release A, then release B at the same URL; B rebuilt the Emotion
 `css-<hash>` classes, and drift lists every kept class-anchored selector.
 

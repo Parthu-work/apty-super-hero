@@ -37,6 +37,7 @@ import { ImportPanel } from "./import-panel";
 import { ManualCapture } from "./manual-capture";
 import { PageList } from "./page-detail";
 import { PartialSelectorsView } from "./partial-selectors-view";
+import { RecordPathPanel } from "./record-path-panel";
 import { AnnouncerProvider } from "./report-parts";
 import { RulesView } from "./rules-view";
 import { RunningView } from "./running-view";
@@ -208,16 +209,31 @@ export function DomConfigPage({
   if (subView === "capture" && !running) {
     return shell(
       t("domConfig.manual.title"),
-      <ManualCapture
-        state={state}
-        disabledReason={captureBlocked}
-        onRequestHandled={store.clearCaptureRequest}
-        onCapture={(input) => {
-          if (target.tabId !== null) {
-            void store.captureCurrent(target.tabId, input, ignoredRoots);
-          }
-        }}
-      />,
+      <div className="space-y-3">
+        {v2Enabled && (
+          <RecordPathPanel
+            recording={state.pathRecording}
+            disabledReason={captureBlocked}
+            onStart={() => {
+              if (target.tabId !== null) {
+                void store.startRecording(target.tabId, ignoredRoots);
+              }
+            }}
+            onStop={() => void store.stopRecording()}
+            onCancel={() => void store.cancelRecording()}
+          />
+        )}
+        <ManualCapture
+          state={state}
+          disabledReason={captureBlocked}
+          onRequestHandled={store.clearCaptureRequest}
+          onCapture={(input) => {
+            if (target.tabId !== null) {
+              void store.captureCurrent(target.tabId, input, ignoredRoots);
+            }
+          }}
+        />
+      </div>,
     );
   }
 
@@ -284,6 +300,15 @@ export function DomConfigPage({
             rows={state.rows}
             report={report}
             capture={state.capture}
+            paths={{
+              disabled:
+                target.tabId === null || state.verify.phase === "running",
+              onSetStart: async (pageId) =>
+                target.tabId === null
+                  ? "busy"
+                  : store.setPathStart(target.tabId, pageId, ignoredRoots),
+              onRemove: (pageId) => store.removePath(pageId),
+            }}
           />,
         );
       case "iframes":

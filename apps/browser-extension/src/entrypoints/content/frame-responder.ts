@@ -49,6 +49,7 @@ import {
   SHADOW_ATTACHED_EVENT,
   ZERO_HISTORY_TOTALS,
 } from "./page-events";
+import { handlePathRecorderMessage } from "./path-recorder";
 
 type SendResponse = (response: unknown) => void;
 
@@ -866,7 +867,10 @@ export function handleFrameMessage(
       sendResponse({ success: true, data: { armed: false } });
       return true;
     default:
-      return handleDomVerifyMessage(message, sendResponse);
+      return (
+        handleDomVerifyMessage(message, sendResponse) ||
+        handlePathRecorderMessage(message, sendResponse)
+      );
   }
 }
 

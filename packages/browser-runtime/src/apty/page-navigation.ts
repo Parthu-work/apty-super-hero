@@ -217,11 +217,12 @@ async function requestClick(
   frameId: number,
   request: string,
   target: ClickTarget,
+  extra: Record<string, unknown> = {},
 ): Promise<ClickCandidateResult> {
   const response = await sendFrameMessage<ClickCandidateResult>(
     tabId,
     frameId,
-    { request, ...target },
+    { request, ...target, ...extra },
     DISCOVERY_FRAME_TIMEOUT_MS,
   );
   if (!response.success || !response.data) {
@@ -267,6 +268,27 @@ export async function clickDiscoveredLink(
   target: ClickTarget,
 ): Promise<ClickCandidateResult> {
   return requestClick(tabId, frameId, "click-dom-health-link", target);
+}
+
+/**
+ * Replays one click the SE recorded for DOM Config. The content script
+ * clicks only the one element the path resolves to, only while it has the
+ * recorded `targetId`, and never a destructive-looking or submit-like
+ * control, whatever was recorded.
+ */
+export async function clickRecordedControl(
+  tabId: number,
+  frameId: number,
+  target: ClickTarget,
+  action: "click" | "dblclick",
+): Promise<ClickCandidateResult> {
+  return requestClick(
+    tabId,
+    frameId,
+    "click-dom-config-recorded-control",
+    target,
+    { action },
+  );
 }
 
 export interface NavigationModel {

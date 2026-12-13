@@ -10,7 +10,8 @@
  * the policy's `domConfigRetentionDays` (30 by default), and by Discard
  * capture or Clear results. A state URL is kept only when it carries no
  * record-shaped value (`keepableUrl`), a click path only when its start
- * URL and frame keys may be kept (`keepableClickPath`).
+ * URL and frame keys may be kept (`keepableClickPath`), and a path the SE
+ * recorded with its start cut to origin and path (`keepableRecordedPath`).
  */
 import { domConfigRetentionDays, type OrgPolicyState } from "@apty/agent-core";
 import {
@@ -20,6 +21,7 @@ import {
 import {
   type DriftBaseline,
   keepableClickPath,
+  keepableRecordedPath,
   keepableUrl,
 } from "@apty/browser-runtime/apty/dom-verify/index";
 import { loadOrgPolicy } from "@apty/browser-runtime/runtime/org-policy";
@@ -77,6 +79,19 @@ export function randomSalt(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** The capture's pages with their recorded paths as they may be kept, or without them. */
+function withKeptPaths(
+  capture: DomConfigApplicationCapture,
+): DomConfigApplicationCapture {
+  return {
+    ...capture,
+    pages: capture.pages.map(({ recordedPath, ...page }) => {
+      const kept = keepableRecordedPath(recordedPath);
+      return kept ? { ...page, recordedPath: kept } : page;
+    }),
+  };
+}
+
 function keptOutcome(
   outcome: CompletedCapture,
   capture: DomConfigApplicationCapture,
@@ -130,7 +145,9 @@ export function createCaptureKeeper({
     async save(kept) {
       await opened;
       await current();
-      const capture = minimiseCapture(kept.capture, { salt: salt() });
+      const capture = withKeptPaths(
+        minimiseCapture(kept.capture, { salt: salt() }),
+      );
       await records.putAll([
         [
           KEY,
