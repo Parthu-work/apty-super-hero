@@ -15,6 +15,9 @@ extend-exclude = [
   # The KB-RAG synthetic questions misspell words on purpose: the "typo"
   # category checks that search still finds the card.
   "tooling/scripts/kb/fixtures/demo-questions-*.json",
+  # DR1 F4: the engine parity fixtures and vectors are generated ids and
+  # selectors ("ba", "fo" read as words), not prose.
+  "packages/dom-snapshot/src/__tests__/fixtures/apty-engine/**",
 ]
 
 [default]
