@@ -21,7 +21,10 @@ import {
   redactAuditUrl,
   redactDomHealthOutput,
 } from "./dom-health-redaction.js";
-import type { DomHealthAuditResult } from "./dom-health-scoring.js";
+import {
+  type DomHealthAuditResult,
+  scoreModelOf,
+} from "./dom-health-scoring.js";
 import {
   type ResolvedThresholds,
   thresholdReport,
@@ -110,8 +113,16 @@ function desEvidenceSummary(evidence: DesEvidence | undefined) {
   };
 }
 
+function scoringSummary(result: DomHealthAuditResult | ApplicationAuditResult) {
+  return {
+    scoreModel: scoreModelOf(result),
+    selectionProfile: result.selectorConfiguration?.selectionProfile ?? null,
+  };
+}
+
 function auditSummary(result: DomHealthAuditResult) {
   return {
+    ...scoringSummary(result),
     score: result.score,
     grade: result.grade,
     confidence: result.confidence,
@@ -189,6 +200,7 @@ function pageSummary(page: PageAuditRecord) {
 
 function applicationSummary(result: ApplicationAuditResult) {
   return {
+    ...scoringSummary(result),
     score: result.score,
     grade: result.grade,
     confidence: result.confidence,

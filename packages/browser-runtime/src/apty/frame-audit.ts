@@ -20,6 +20,7 @@
 import {
   type CollectorPerformance,
   DEFAULT_COLLECTOR_BUDGET,
+  DEFAULT_SELECTION_PROFILE,
   type DomHealthSnapshot,
   type DuplicateIdStats,
   type ElementPathSample,
@@ -27,6 +28,7 @@ import {
   type FrameStateSignature,
   mergeExcludedRoots,
   mergeVirtualizedLists,
+  type SelectionProfile,
 } from "@apty/dom-snapshot";
 import { collectorThresholdOptions } from "./dom-health-thresholds.js";
 import {
@@ -77,6 +79,8 @@ export interface CaptureStateOptions {
   maxInteractiveElements?: number;
   /** Settings entries excluded on top of the default ignored roots (`@apty/dom-snapshot`'s `ignored-roots.ts`). */
   ignoredRoots?: readonly string[];
+  /** Which configuration every frame selects elements with; defaults to `apty-default`. */
+  selectionProfile?: SelectionProfile;
 }
 
 export interface CaptureStateResult {
@@ -393,6 +397,7 @@ async function captureFrame(
       sequenceIndex: options.sequenceIndex,
       maxInteractiveElements: options.maxInteractiveElements,
       ignoredRoots: options.ignoredRoots ?? [],
+      selectionProfile: options.selectionProfile ?? DEFAULT_SELECTION_PROFILE,
       ...collectorThresholdOptions(),
       frameContext: {
         frameId: frame.frameId,
@@ -628,7 +633,7 @@ function emptySelectorAnalysis() {
  * correct stability verdicts; this only concatenates them, tagging each
  * with where it came from).
  */
-/** Overall cap on `elementPathSamples` after merging across every frame — bounds the cross-application-state replay payload size regardless of how many frames a page has. */
+/** Overall cap on `elementPathSamples` after merging across every frame, applied after ranking by importance — bounds the cross-application-state replay payload size regardless of how many frames a page has. */
 const MAX_AGGREGATED_ELEMENT_PATH_SAMPLES = 50;
 
 export function aggregateFrameSnapshots(
@@ -724,21 +729,24 @@ export function aggregateFrameSnapshots(
     sampleValues: [],
   };
 
+  const elementCountsByFrame = new Map<string, number>();
   for (const entry of captured) {
     const s = entry.snapshot;
+    const frameKey = entry.identity.key.key;
+    elementCountsByFrame.set(
+      frameKey,
+      (elementCountsByFrame.get(frameKey) ?? 0) + s.counts.totalElements,
+    );
     for (const report of s.elementReports) {
       elementReports.push({
         ...report,
         frameId: entry.frame.frameId,
         frameUrl: s.url,
-        frameKey: entry.identity.key.key,
+        frameKey,
         frameRole: entry.identity.role.role,
       });
     }
     for (const sample of s.elementPathSamples ?? []) {
-      if (elementPathSamples.length >= MAX_AGGREGATED_ELEMENT_PATH_SAMPLES) {
-        break;
-      }
       elementPathSamples.push({ ...sample, frameId: entry.frame.frameId });
     }
     selectorAnalysis.totalAnalyzed += s.selectorAnalysis.totalAnalyzed;
@@ -859,6 +867,9 @@ export function aggregateFrameSnapshots(
       Date.now(),
     url: topFrame?.snapshot.url ?? "",
     title: topFrame?.snapshot.title ?? "",
+    ...(read[0]?.snapshot.selectionProfile
+      ? { selectionProfile: read[0].snapshot.selectionProfile }
+      : {}),
     counts: {
       totalElements,
       interactiveElements,
@@ -870,6 +881,7 @@ export function aggregateFrameSnapshots(
       forms,
       contentEditable,
     },
+    elementCountsByFrame: Object.fromEntries(elementCountsByFrame),
     elementUniverse: {
       totalElements,
       meaningfulElements,
@@ -880,7 +892,11 @@ export function aggregateFrameSnapshots(
       shadowDomElements,
     },
     elementReports,
-    elementPathSamples,
+    // Stable sort: within a rank, frames keep their order and each frame
+    // its own document order.
+    elementPathSamples: elementPathSamples
+      .sort((a, b) => (a.importance ?? 1) - (b.importance ?? 1))
+      .slice(0, MAX_AGGREGATED_ELEMENT_PATH_SAMPLES),
     analysisCoverage: {
       candidatesFound,
       candidatesAnalyzed,

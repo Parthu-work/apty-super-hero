@@ -255,9 +255,9 @@ leaves the service worker.
 The service worker redacts every result on exit (see "Privacy boundary").
 WP-8 adds a first line in the page, so values never leave the frame:
 
-- **Input values.** `value` is never read: the audit profile ignores the
-  `value` attribute, so it is never part of a stored path, and nothing
-  reads the property.
+- **Input values.** `value` is never read: both selection profiles (see
+  "Selection profile and score model") ignore the `value` attribute, so it
+  is never part of a stored path, and nothing reads the property.
 - **Script and style bodies.** Captured text (headings, nav trail, link
   and control labels) goes through `composedText`, which skips `script`,
   `style`, `template` and `noscript`.
@@ -275,7 +275,7 @@ WP-8 adds a first line in the page, so values never leave the frame:
 - **Selectors.** `bestSelector` values go through the same rules. `href`,
   `src` and `action` lose secret-named and token-like query parameters,
   and ids in the path are masked.
-- **Stored paths.** The audit profile ignores secret-shaped attributes
+- **Stored paths.** Both selection profiles ignore secret-shaped attributes
   (including URLs carrying a secret parameter), which also change per
   session. Samples carry a hash of the element fingerprint, never the
   attribute text, and elements in private containers are not sampled.
@@ -569,6 +569,24 @@ confidence was lowered:
 
 The thresholds read "any" and "most" literally and are unverified.
 
+`confidenceCapDetails` holds the same caps with their level. The
+application audit applies its own caps and every completed page's
+(`confidenceCapDetails`, B7), one per reason, the strictest level winning:
+one page out of three with no readable application frame caps the
+application at LOW. Whether an application frame was inspected is judged
+per page; the application does not re-judge it from all pages' frames
+together, since a page with no frame inventory would then read as
+unreadable. Page results stored before B7 have no `confidenceCapDetails`
+and contribute no caps.
+
+**Inaccessible elements (B6).** A control inside a closed shadow root
+(reached through `chrome.dom.openOrClosedShadowRoot`) resolves through the
+engine's `inaccessibleReason` short-circuit as `INACCESSIBLE`, and the
+collector counts it in both `selectorAnalysis.inaccessible` and
+`elementUniverse.inaccessibleElements`. HIGH confidence requires fewer
+than 10% of the page's elements to be inaccessible, so this gate is now
+real; before B6 the universe count was always 0.
+
 ## Virtualized lists (`health-virtualized.ts`, WP B4)
 
 A virtualized grid or list renders only the rows in view, so an audit sees
@@ -653,6 +671,52 @@ against other real application states must not be diluted back up to
 "excellent" just because everything else about it — hit testing, DOM
 volatility, accessible names — happens to be clean.
 
+**DOM volatility across frames (B8).** A round merged from several frames
+records `elementCountsByFrame` (application frames that answered, by frame
+key). `domVolatility` sums the element-count change of each frame present
+in both consecutive rounds, relative to those frames' previous total. A
+frame that did not answer in a round is not a DOM change: it is left out
+of the delta and listed in `metricDetails.domVolatility.framesMissingInRound`
+(`{ round, frameKey }`, rounds counted from 1). When any round lacks
+per-frame counts (a single-frame or older snapshot), the page totals are
+compared as before.
+
+### Selection profile and score model (B10)
+
+The audit used to capture and replay paths with `AUDIT_DES_CONFIG`, which
+ignores generated ids (`mat-input-0`, `react-select-3-input`) and
+framework attributes. That measures a customer who configured Apty well,
+not one running Apty as shipped. `selectionProfile` now names the choice:
+
+- `apty-default` (the default): Apty 5.x `DEFAULT_DES_CONFIG`
+  (`DEFAULT_IGNORE` + `DEFAULT_PRIORITY`), plus the privacy ignore of
+  `value` and secret-shaped attributes. `mat-input-0..3` is used as an id.
+- `assumed-configured`: `AUDIT_DES_CONFIG`, the previous behaviour.
+
+The profile travels with the capture request (`captureApplicationState`
+→ frame message → collector), the selector engine, `ElementRef`
+(`selectionProfile` on the ref; `refDesConfig(ref)` replays with the
+profile the ref was captured under, and a ref without one is treated as
+`assumed-configured`), `selectorConfiguration.selectionProfile` in the
+scored result, and the validation bundle summary. Capture and replay
+always use the same profile. Duplicate ids are still ignored on top of
+either profile. The element fingerprint (identity) uses the audit
+configuration for both profiles, so the identity of an element does not
+depend on which profile selected it.
+
+Every result carries `scoreModel: "legacy-b10"`; a stored result without
+the field is `"legacy"`. Scores from different models are never compared:
+`scoresComparable(a, b)` is false and `scoreDelta(a, b)` returns `null`
+across models.
+
+Measured shift (scratch fixtures, `npx vitest` on jsdom): on the static
+3-round fixtures (Infor portal workspace 85, Infor IDS shadow 79, athena
+frameset 94, athena Forge panel 61, mat-inputs 92) the score is unchanged:
+the profiles pick different selectors (6 of 14, 1 of 4 and 12 of 15
+elements) but every selector still resolves. On a reload where
+`react-select-N-input` renumbers, `assumed-configured` scores 94 and
+`apty-default` 74 (selector stability 100 → 33).
+
 ## Cross-STATE selector-stability validation (the player's lookup, never a regeneration)
 
 The collector keeps, for each logical (fingerprint-correlated) element,
@@ -670,6 +734,20 @@ the Apty 5.x player looks it up:
 
 It then checks that the element found carries the logical fingerprint
 captured with the selection.
+
+The fingerprint (`computeElementFingerprint`) is the tag, the stable
+attributes (not `id`), the stable class tokens, the Angular encapsulation
+attributes without their build number, a hash of the normalised accessible
+name (lower-cased, digit runs collapsed; a field's typed content never
+counts) and a hash of the nearest landmark. It carries no position, so two
+siblings that swap keep their identities: a stored positional selector
+then finds the other sibling and reports `WRONG_TARGET`, and an
+attribute-anchored one stays `DIRECT_STABLE`, never new + detached.
+Elements that still share a fingerprint in one snapshot form a group and
+are told apart by their order (`withOrdinal`). They are tracked and stay in
+the stability denominator, but are not sampled for cross-state replay,
+where an order-only identity means nothing. Names and landmarks are hashed
+inside the frame; samples carry only a hash of the whole fingerprint.
 
 The check never regenerates a selector at the new state to compare it
 with the old one. It also does not run DES path recovery: the 5.x player
@@ -690,6 +768,27 @@ The resulting `StabilityVerdict`:
 
 Samples stored as `ElementRef` version 1, before selections were
 recorded, are still replayed through their DES paths.
+
+### Cross-state replay: absent elements (B9)
+
+The application audit replays the seed state's samples against every
+other audited state. A list page does not have the seed page's form, and
+counting those samples `NOT_RESOLVED` used to read as broken selectors.
+Before replaying in a frame, `replayElementRefs` now computes the presence
+key (the fingerprint, which carries no position) of every element in the
+frame whose tag a sample targets. A sample whose key no element carries
+gets the verdict `ABSENT`: it is counted in `crossStateEvidence.absent` and
+left out of `attempted` and of the stability numerator and denominator. A
+state where every sample was absent does not count in `statesTested`. A
+present element whose stored selector misses it is still `NOT_RESOLVED`.
+When the walk hits the element ceiling, nothing is called absent.
+
+Samples are chosen by importance, not document order
+(`sampleImportance`): controls in the main region first, then the rest,
+then page chrome (header, navigation, footer, aside), 50 per frame. The
+frame merge (`aggregateFrameSnapshots`) ranks every frame's samples the
+same way before applying its own cap of 50. The fingerprinting pre-pass
+runs under the collector budget.
 
 ### Shadow DOM: `ElementRef` (`element-ref.ts`)
 
@@ -721,8 +820,10 @@ control that is unique only inside a one-element shadow root, behind a host
 that can be found only by position, is reported `POSITIONAL_ONLY`, not
 `DIRECT_SUCCESS`. Its `bestSelector` is the hops joined with ` >>> `, which
 is diagnostic text, not one CSS selector. The cross-snapshot fingerprint
-(`computeComposedFingerprint`) includes the hosts too, so identical
-controls in sibling shadow roots no longer collide as `AMBIGUOUS`.
+(`computeComposedFingerprint`) includes the hosts too (without their
+accessible names, which are the text of everything they render), so
+controls in sibling shadow roots are told apart by their hosts and their
+slotted labels; identical ones form a fingerprint group.
 
 ## Performance budget (brief section 4.11)
 

@@ -22,6 +22,7 @@ import {
   buildRisks,
   buildStrengths,
   type ConfidenceCap,
+  CURRENT_LEGACY_SCORE_MODEL,
   DEFAULT_FRAME_ACCESSIBILITY,
   DEFAULT_SELECTOR_CONFIGURATION,
   type DomHealthAuditResult,
@@ -39,6 +40,7 @@ import {
   frameSelectorsRisk,
   gradeForScore,
   isScoreMeaningful,
+  type LegacyScoreModel,
   METHODOLOGY,
   pct,
   type SelectorConfigurationEvidence,
@@ -205,8 +207,10 @@ export interface RestorationEvidence {
  * exhaustive cross-state coverage.
  */
 export interface CrossStateSelectorEvidence {
-  /** Total replay attempts across every non-seed state this run audited. */
+  /** Total replay attempts across every non-seed state this run audited; `absent` samples are not attempts. */
   attempted: number;
+  /** Samples no element in the replayed frame carried the presence key of (B9): the state simply lacks that element, so they are left out of the stability numerator and denominator. */
+  absent: number;
   directStable: number;
   recoveredStable: number;
   positionalStable: number;
@@ -235,6 +239,7 @@ export interface CrossStateSelectorEvidence {
 
 const EMPTY_CROSS_STATE_SELECTOR_EVIDENCE: CrossStateSelectorEvidence = {
   attempted: 0,
+  absent: 0,
   directStable: 0,
   recoveredStable: 0,
   positionalStable: 0,
@@ -274,6 +279,8 @@ export interface ApplicationAuditResult {
   /** The real state-discovery tree this run built — never a flat page list — see `state-graph.ts`. Absent only if the caller didn't pass one (e.g. an older/degenerate call path). */
   /** Why `confidence` was capped below what coverage and volume alone would give; empty when it was not. */
   confidenceCaps: string[];
+  /** `confidenceCaps` with each cap's level: the application's own caps and every completed page's, one per reason. */
+  confidenceCapDetails: ConfidenceCap[];
   stateGraph?: StateGraphSummary;
   /** URL-first or click-first, and why (`traversal-strategy.ts`); absent for a single-page result. */
   traversal?: TraversalReport;
@@ -283,8 +290,10 @@ export interface ApplicationAuditResult {
   crossStateEvidence: CrossStateSelectorEvidence;
   /** Human-readable companion to `scope` — "APPLICATION" when `scope === "application"`, "CURRENT_PAGE" otherwise (spec sections 1/18). A result labeled CURRENT_PAGE here is never described as application health, however this tool was invoked. */
   scopeLabel: "APPLICATION" | "CURRENT_PAGE";
-  /** Whether real customer-specific Apty Studio configuration or Apty's own defaults were used (spec section 8) — see `dom-health-scoring.ts`'s `DEFAULT_SELECTOR_CONFIGURATION`. */
+  /** Whether real customer-specific Apty Studio configuration was used (spec section 8), and the pages' selection profile — see `dom-health-scoring.ts`'s `SelectorConfigurationEvidence`. */
   selectorConfiguration: SelectorConfigurationEvidence;
+  /** The scoring kernels that produced `score`; see `LegacyScoreModel`. */
+  scoreModel: LegacyScoreModel;
 }
 
 /**
@@ -382,6 +391,19 @@ export function routeConfidenceCaps(
       reason: `${low} of ${total} states were told apart by page structure alone, with no navigation trail or heading to confirm them.`,
     },
   ];
+}
+
+/** One cap per reason; the strictest level wins if two pages disagree. */
+function uniqueCapsByReason(caps: readonly ConfidenceCap[]): ConfidenceCap[] {
+  const byReason = new Map<string, ConfidenceCap>();
+  for (const cap of caps) {
+    const known = byReason.get(cap.reason);
+    byReason.set(
+      cap.reason,
+      known ? { ...cap, cap: applyConfidenceCaps(known.cap, [cap]) } : cap,
+    );
+  }
+  return [...byReason.values()];
 }
 
 const APPLICATION_METHODOLOGY_PREFIX: string[] = [
@@ -736,9 +758,12 @@ export function buildApplicationAuditResult(
       ),
     ),
   ];
-  const caps = [
+  const caps = uniqueCapsByReason([
+    // Whether a page's application frame was inspected is a per-page fact;
+    // it arrives with that page's caps, not from the frames of all pages.
     ...frameConfidenceCaps(applicationFrameAccessibility, []),
     ...routeConfidenceCaps(options.stateGraph),
+    ...completed.flatMap((p) => p.result!.confidenceCapDetails ?? []),
     ...(notExplored > 0
       ? [
           {
@@ -747,7 +772,7 @@ export function buildApplicationAuditResult(
           },
         ]
       : []),
-  ];
+  ]);
   const confidence = applyConfidenceCaps(
     !scoreIsMeaningful
       ? "LOW"
@@ -909,11 +934,16 @@ export function buildApplicationAuditResult(
     ),
     methodology: [...APPLICATION_METHODOLOGY_PREFIX, ...METHODOLOGY],
     confidenceCaps: caps.map((c) => c.reason),
+    confidenceCapDetails: caps,
     stateGraph: options.stateGraph,
     traversal: options.traversal,
     restorations: options.restorations ?? [],
     crossStateEvidence,
     scopeLabel: scope === "application" ? "APPLICATION" : "CURRENT_PAGE",
-    selectorConfiguration: DEFAULT_SELECTOR_CONFIGURATION,
+    // Every page of one run is collected with the same profile.
+    selectorConfiguration:
+      completed[0]?.result?.selectorConfiguration ??
+      DEFAULT_SELECTOR_CONFIGURATION,
+    scoreModel: CURRENT_LEGACY_SCORE_MODEL,
   };
 }

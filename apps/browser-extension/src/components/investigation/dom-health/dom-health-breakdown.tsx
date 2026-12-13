@@ -170,6 +170,7 @@ interface SharedEvidence {
   metricDetails: DomHealthMetricDetails;
   selectorConfiguration: {
     source: "default" | "customer";
+    selectionProfile?: "apty-default" | "assumed-configured";
     profile?: string;
     detail: string;
   };
@@ -406,8 +407,10 @@ function SharedEvidenceSections({ result }: { result: SharedEvidence }) {
               : "domHealth.selectorConfigurationDefault",
           ),
         })}
-        {result.selectorConfiguration?.profile &&
-          ` ${t("domHealth.auditProfile", { profile: result.selectorConfiguration.profile })}`}
+        {result.selectorConfiguration?.selectionProfile === "apty-default"
+          ? ` ${t("domHealth.selectionProfileAptyDefault")}`
+          : result.selectorConfiguration?.profile &&
+            ` ${t("domHealth.auditProfile", { profile: result.selectorConfiguration.profile })}`}
       </p>
 
       <div>

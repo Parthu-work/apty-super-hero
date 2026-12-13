@@ -28,7 +28,12 @@ import {
   pathToSelector,
 } from "./des-engine.js";
 import type { DesConfig } from "./health-attribute-classification.js";
-import { AUDIT_DES_CONFIG } from "./health-audit-profile.js";
+import {
+  DEFAULT_SELECTION_PROFILE,
+  desConfigForProfile,
+  LEGACY_SELECTION_PROFILE,
+  type SelectionProfile,
+} from "./health-audit-profile.js";
 import { shadowRootOf } from "./shadow-roots.js";
 
 /** Bumped whenever the stored shape changes; a sample without it predates `ElementRef` (see `toElementRef`). Version 2 adds `selection`; a version 1 ref is replayed through its DES paths. */
@@ -48,6 +53,13 @@ export interface ElementRef {
   path: ElementPath;
   /** Stable identity of the frame the element lives in, or "" when the frame layer has not assigned one. */
   frameKey: string;
+  /** The selection profile the paths and selection were captured with; replay uses the same one. Absent on a ref from before profiles, which was captured with `assumed-configured`. */
+  selectionProfile?: SelectionProfile;
+}
+
+/** The DES configuration `ref` was captured with, for replaying it. */
+export function refDesConfig(ref: ElementRef): DesConfig {
+  return desConfigForProfile(ref.selectionProfile ?? LEGACY_SELECTION_PROFILE);
 }
 
 /** Joins hop selectors in `describeElementRef`. Diagnostic text, never passed to `querySelector`. */
@@ -66,9 +78,14 @@ export function shadowHostChain(el: Element): Element[] {
 
 export function buildElementRef(
   el: Element,
-  options: { config?: DesConfig; frameKey?: string } = {},
+  options: {
+    config?: DesConfig;
+    frameKey?: string;
+    selectionProfile?: SelectionProfile;
+  } = {},
 ): ElementRef {
-  const config = options.config ?? AUDIT_DES_CONFIG;
+  const config =
+    options.config ?? desConfigForProfile(options.selectionProfile);
   return {
     version: ELEMENT_REF_VERSION,
     hostChain: shadowHostChain(el).map((host) =>
@@ -76,6 +93,12 @@ export function buildElementRef(
     ),
     path: buildElementPath(el, config),
     frameKey: options.frameKey ?? "",
+    ...(options.config
+      ? {}
+      : {
+          selectionProfile:
+            options.selectionProfile ?? DEFAULT_SELECTION_PROFILE,
+        }),
   };
 }
 
@@ -109,7 +132,7 @@ export interface HostChainResolution {
 export function resolveHostChain(
   ref: ElementRef,
   doc: Document,
-  config: DesConfig = AUDIT_DES_CONFIG,
+  config: DesConfig = refDesConfig(ref),
 ): HostChainResolution {
   const hops: ElementRefHop[] = [];
   let scope: Document | ShadowRoot = doc;
@@ -159,7 +182,7 @@ export interface ElementRefResolution extends HostChainResolution {
 export function resolveElementRef(
   ref: ElementRef,
   doc: Document,
-  config: DesConfig = AUDIT_DES_CONFIG,
+  config: DesConfig = refDesConfig(ref),
 ): ElementRefResolution {
   const chain = resolveHostChain(ref, doc, config);
   if (!chain.root) return { ...chain, element: null, target: null };

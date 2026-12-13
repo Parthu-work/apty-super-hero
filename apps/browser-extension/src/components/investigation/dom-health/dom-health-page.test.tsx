@@ -315,6 +315,12 @@ describe("DomHealthPage", () => {
         accessibilitySignal: 80,
       },
       metricDetails: {} as never,
+      selectorConfiguration: {
+        source: "default",
+        selectionProfile: "apty-default",
+        profile: "apty-5x-defaults",
+        detail: "",
+      },
       summary: "The score is 52/100 because many elements needed recovery.",
       strengths: ["90% of visible controls passed hit testing."],
       risks: [
@@ -418,6 +424,13 @@ describe("DomHealthPage", () => {
     expect(steps).toHaveTextContent(
       "Left out as dynamic (Ignore Selector): id on 3 element(s).",
     );
+    // B10: the profile the score was selected with, never an audit profile
+    // the run did not use.
+    expect(
+      screen.getByText(
+        "Selector configuration: Apty's default selection configuration (Apty 5.x defaults, nothing configured)",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("passes the Settings ignore list to the audit and shows capped confidence, frames and excluded content", async () => {

@@ -244,6 +244,7 @@ export async function runApplicationDomHealthAudit(
   let seedElementPathSamples: ElementPathSample[] = [];
   const crossStateEvidence: CrossStateSelectorEvidence = {
     attempted: 0,
+    absent: 0,
     directStable: 0,
     recoveredStable: 0,
     positionalStable: 0,
@@ -268,7 +269,11 @@ export async function runApplicationDomHealthAudit(
       const seedFrameId = sample.frameId ?? 0;
       const key = sample.ref.frameKey || `frameId:${seedFrameId}`;
       const group = byFrame.get(key) ?? { seedFrameId, samples: [] };
-      group.samples.push({ fingerprint: sample.fingerprint, ref: sample.ref });
+      group.samples.push({
+        fingerprint: sample.fingerprint,
+        ...(sample.presenceKey ? { presenceKey: sample.presenceKey } : {}),
+        ref: sample.ref,
+      });
       byFrame.set(key, group);
     }
     let attemptedAny = false;
@@ -295,6 +300,10 @@ export async function runApplicationDomHealthAudit(
         continue;
       }
       for (const r of results) {
+        if (r.verdict === "ABSENT") {
+          crossStateEvidence.absent++;
+          continue;
+        }
         attemptedAny = true;
         crossStateEvidence.attempted++;
         if (r.legacy) crossStateEvidence.legacySamples++;
