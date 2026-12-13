@@ -144,4 +144,32 @@ describe("DOM health store", () => {
     store.setScope("page");
     expect(store.getState().scope).toBe("page");
   });
+
+  it("asks for DOM Readiness only when the run carries it, and keeps the SE's choices", async () => {
+    const { store, deps, page, app, options } = harness();
+    store.checkPage({ tabId: TAB });
+    expect(deps.checkPage).toHaveBeenCalledWith(TAB, {
+      ignoredRoots: undefined,
+      thresholdOverrides: undefined,
+    });
+    page.resolve({ available: true, score: 80 } as never);
+    await settled();
+
+    store.setReadinessChoices({ allowReload: true });
+    store.setReadinessChoices({ deploymentMode: "injected" });
+    expect(store.getState().readinessChoices).toEqual({
+      allowReload: true,
+      deploymentMode: "injected",
+      useProposal: false,
+    });
+
+    const readiness = {
+      allowReload: true,
+      deploymentMode: "injected" as const,
+    };
+    store.auditApplication({ tabId: TAB, readiness });
+    expect(options()).toMatchObject({ domReadinessV2: true, readiness });
+    app.resolve({ available: true, score: 60 } as never);
+    await settled();
+  });
 });

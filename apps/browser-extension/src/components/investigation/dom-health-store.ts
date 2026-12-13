@@ -2,15 +2,31 @@ import {
   type ApplicationAuditOutcome,
   type ApplicationAuditProgress,
   type ApplicationDiscoveryMode,
+  type DeploymentMode,
   type DomHealthAuditOutcome,
   runApplicationDomHealthAudit,
   runDomHealthAudit,
 } from "@apty/browser-runtime";
+import type { DomConfigSchema } from "@apty/dom-snapshot";
 import { useSyncExternalStore } from "react";
 import { acquireTabLock, releaseTabLock } from "./dom-config/tab-lock";
 
 export type DomHealthScope = "page" | "application";
 export type DomHealthPhase = "idle" | "running" | "result" | "failed";
+
+/** What the SE chose for DOM Readiness; read only when `domReadinessV2` is on. */
+export interface DomReadinessChoices {
+  allowReload: boolean;
+  deploymentMode: DeploymentMode;
+  useProposal: boolean;
+}
+
+/** DOM Readiness for one run: present only when `domReadinessV2` is on. */
+export interface DomReadinessRun {
+  allowReload: boolean;
+  deploymentMode: DeploymentMode;
+  proposal?: DomConfigSchema;
+}
 
 export interface DomHealthState {
   /** The result shown, and what the next check covers. */
@@ -26,12 +42,14 @@ export interface DomHealthState {
   progress: ApplicationAuditProgress | null;
   pageOutcome: DomHealthAuditOutcome | null;
   appOutcome: ApplicationAuditOutcome | null;
+  readinessChoices: DomReadinessChoices;
 }
 
 interface DomHealthRunOptions {
   tabId: number;
   ignoredRoots?: readonly string[];
   thresholdOverrides?: Record<string, number>;
+  readiness?: DomReadinessRun;
 }
 
 type RunResult = "started" | "busy" | "locked";
@@ -46,7 +64,15 @@ const INITIAL: DomHealthState = {
   progress: null,
   pageOutcome: null,
   appOutcome: null,
+  readinessChoices: {
+    allowReload: false,
+    deploymentMode: "extension",
+    useProposal: false,
+  },
 };
+
+const readinessOptions = (readiness: DomReadinessRun | undefined) =>
+  readiness ? { domReadinessV2: true, readiness } : {};
 
 interface DomHealthDeps {
   checkPage: typeof runDomHealthAudit;
@@ -111,16 +137,23 @@ export function createDomHealthStore(
     setScope: (scope: DomHealthScope) => set({ scope }),
     setDiscoveryMode: (discoveryMode: ApplicationDiscoveryMode) =>
       set({ discoveryMode }),
+    setReadinessChoices: (choices: Partial<DomReadinessChoices>) =>
+      set({ readinessChoices: { ...state.readinessChoices, ...choices } }),
 
     checkPage({
       tabId,
       ignoredRoots,
       thresholdOverrides,
+      readiness,
     }: DomHealthRunOptions): RunResult {
       const result = begin("page", tabId);
       if (result !== "started") return result;
       void deps
-        .checkPage(tabId, { ignoredRoots, thresholdOverrides })
+        .checkPage(tabId, {
+          ignoredRoots,
+          thresholdOverrides,
+          ...readinessOptions(readiness),
+        })
         .catch(
           (error: unknown): DomHealthAuditOutcome => ({
             available: false,
@@ -135,6 +168,7 @@ export function createDomHealthStore(
       tabId,
       ignoredRoots,
       thresholdOverrides,
+      readiness,
     }: DomHealthRunOptions): RunResult {
       const result = begin("application", tabId);
       if (result !== "started") return result;
@@ -144,6 +178,7 @@ export function createDomHealthStore(
           discoveryMode: state.discoveryMode,
           ignoredRoots,
           thresholdOverrides,
+          ...readinessOptions(readiness),
           signal: controller.signal,
           onProgress: (progress) => set({ progress }),
         })

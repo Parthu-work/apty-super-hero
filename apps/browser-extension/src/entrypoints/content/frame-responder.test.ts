@@ -583,4 +583,106 @@ describe("DOM Config requests", () => {
       mutationBursts: [{ mutationCount: 1 }],
     });
   });
+
+  describe("DOM Readiness (DR1 S4)", () => {
+    const BASELINE = { id: "baseline", schema: {} };
+    const CONTEXT = { salt: "s", frameKey: "top" };
+    const render = (n: number) => {
+      document.body.innerHTML = `<main><input id="input-${n}" aria-label="Customer name"><input id="phone" aria-label="Phone"><button data-testid="go">Go</button></main>`;
+    };
+
+    it("captures selections and hashed facts without raw text or attributes", async () => {
+      render(1);
+      const reply = await ask({
+        request: "dom-verify-capture",
+        ...CONTEXT,
+        configs: [BASELINE, { id: "x", schema: "not a schema" }],
+        ignoredRoots: [],
+      });
+      expect(reply.success).toBe(true);
+      expect(reply.data.records).toEqual({ count: 3, partial: false });
+      expect(reply.data.selections).toHaveLength(3);
+      expect(Object.keys(reply.data.selections[0].byConfig)).toEqual([
+        "baseline",
+      ]);
+      expect(reply.data.navigationFacts).toHaveProperty("timeOrigin");
+      expect(reply.data.counters.configsChecked).toBe(3);
+      const facts = JSON.stringify(reply.data.elements);
+      expect(facts).not.toContain("Customer name");
+      expect(facts).not.toContain("input-1");
+      expect(reply.data).not.toHaveProperty("records.0");
+    });
+
+    it("refuses a capture without a salt and frame key", async () => {
+      const reply = await ask({ request: "dom-verify-capture", configs: [] });
+      expect(reply).toEqual({
+        success: false,
+        error: "A salt and a frame key are required.",
+      });
+      expect(
+        (await ask({ request: "dom-verify-replay", salt: "s" })).success,
+      ).toBe(false);
+      expect(
+        (await ask({ request: "dom-readiness-frame-facts", frameKey: "top" }))
+          .success,
+      ).toBe(false);
+    });
+
+    it("replays stored selections and drops malformed ones", async () => {
+      render(1);
+      const captured = await ask({
+        request: "dom-verify-capture",
+        ...CONTEXT,
+        configs: [BASELINE],
+      });
+      render(2);
+      const stored = [
+        ...captured.data.selections,
+        { key: "k", ordinal: 0, byConfig: { baseline: { selector: 5 } } },
+        { key: "k", ordinal: 0 },
+        {
+          key: "k",
+          ordinal: 0,
+          byConfig: {
+            baseline: { selector: "a", shape: {}, hostChain: "nope" },
+          },
+        },
+      ];
+      const reply = await ask({
+        request: "dom-verify-replay",
+        ...CONTEXT,
+        stored,
+      });
+      expect(reply.success).toBe(true);
+      const verdicts = reply.data.replays.map(
+        (r: any) => r.byConfig.baseline.verdict,
+      );
+      expect(verdicts).toHaveLength(3);
+      expect(verdicts).toContain("NOT_RESOLVED");
+      expect(reply.data.navigationFacts).toHaveProperty("navigationType");
+      expect(
+        (await ask({ request: "dom-verify-replay", ...CONTEXT })).data.replays,
+      ).toEqual([]);
+    });
+
+    it("reads frame facts: CSP meta, canvases and hit tests", async () => {
+      document.head.innerHTML =
+        '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'">';
+      document.body.innerHTML = "<canvas></canvas><button>Go</button>";
+      const reply = await ask({
+        request: "dom-readiness-frame-facts",
+        ...CONTEXT,
+        maxHitTests: 5,
+      });
+      document.head.innerHTML = "";
+      expect(reply.success).toBe(true);
+      expect(reply.data.cspMeta).toBe("default-src 'self'");
+      expect(reply.data.canvases).toEqual([
+        { viewportShare: 0, hasPointerListener: false, domControlsOver: false },
+      ]);
+      expect(reply.data.hitTests).toEqual([
+        expect.objectContaining({ points: 9 }),
+      ]);
+    });
+  });
 });
