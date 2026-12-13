@@ -14,6 +14,7 @@ export type {
 } from "@apty/dom-snapshot";
 
 import type { DomProfileV2 } from "@apty/dom-snapshot";
+import type { CaptureMinimisation } from "./value-lens.js";
 
 export type RunLabel = "initial" | "after-reload" | "repeat";
 
@@ -32,6 +33,8 @@ export interface RunMeta {
 export interface ProfileRun {
   meta: RunMeta;
   profile: DomProfileV2;
+  /** Its values were minimised for keeping (D-DR8); `sortKey` is the raw run's, so runs keep their order. */
+  minimised?: { sortKey: string };
 }
 
 export interface PageCapture {
@@ -45,6 +48,8 @@ export interface PageCapture {
 export interface ApplicationCapture {
   applicationName: string;
   pages: PageCapture[];
+  /** Set once the capture was minimised for keeping (D-DR8). */
+  minimised?: CaptureMinimisation;
 }
 
 /**
@@ -177,6 +182,8 @@ export interface AttributePriorityEntry {
   /** Distinct stable values / occurrences; null for positions fixed by kind. */
   uniqueness: number | null;
   stablePages: number;
+  /** Not proposed from the capture: kept from the chosen application type's preset. */
+  fromPreset?: boolean;
 }
 
 export interface PriorityDiffEntry {
@@ -453,6 +460,10 @@ export interface DomConfigReport {
 export interface DomConfigReportOptions {
   /** Settings → Troubleshooting entries (`id:prefix`, `class:prefix`, `tag:name`). */
   ignoredRoots?: readonly string[];
+  /** The application type in Apty, when known: its preset's priority items are kept in the export. */
+  applicationType?: string;
+  /** The SE says the application is used in several languages. */
+  multiLocale?: boolean;
   coverage?: Partial<
     Record<CoverageKey, Exclude<CoverageStatus, "not-captured">>
   >;

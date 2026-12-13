@@ -432,11 +432,14 @@ export interface DomHealthSnapshot {
 /** How long a collection took, how it shared the page's main thread, and whether a budget cut it short (brief section 4.11). */
 export interface CollectorPerformance {
   timings: {
+    /** 0 since B17: ignored roots are found during the walk, not before it. */
     ignoredRootsMs: number;
     classifyMs: number;
     analyzeMs: number;
     totalMs: number;
   };
+  /** Elements that left the page while the walk was paused on them; absent when none did. */
+  walkDisconnected?: number;
   /** Longest stretch the collector ran without yielding to the page. */
   longestSliceMs: number;
   /** Longest single step between two clock checks (one element's analysis, or the overlay scan). A slice can run past `limits.sliceMs` by at most this. */

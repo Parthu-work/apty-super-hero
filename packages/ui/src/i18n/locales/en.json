@@ -610,6 +610,7 @@
       "attributePriority": "Attribute priority",
       "debounce": "DOM change debounce",
       "maxZIndex": "Max z-index",
+      "maxZIndexNote": "Information only: 5.x stores but does not read maxZIndex, so it is not exported.",
       "shadowDom": "Shadow DOM",
       "ignoreEvents": "Ignore DOM events"
     },
@@ -841,7 +842,7 @@
     "page": {
       "intro": "Captures each page more than once, compares the runs and proposes Apty DOM settings.",
       "whatItProposes": "What it proposes",
-      "proposes": "Ignore conditions, partial selector conditions, attribute priority, DOM change debounce, max z-index, Shadow DOM and ignored DOM events.",
+      "proposes": "Ignore conditions, partial selector conditions, attribute priority, DOM change debounce, Shadow DOM and ignored DOM events. It also shows the highest z-index, for information.",
       "scopePage": "This page only",
       "scopePageBody": "Quickest. Captures the page you're on.",
       "scopeSafe": "Whole application: safe",

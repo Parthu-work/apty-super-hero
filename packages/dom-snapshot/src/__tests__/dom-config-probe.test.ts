@@ -42,8 +42,18 @@ describe("armBehaviorProbe", () => {
       ran: true,
       windowMs: 3_000,
       mutationBursts: [
-        { durationMs: 40, mutationCount: 2 },
-        { durationMs: 0, mutationCount: 1 },
+        {
+          durationMs: 40,
+          mutationCount: 2,
+          sourceIds: [0],
+          spans: [{ source: 0, startMs: 0, endMs: 40 }],
+        },
+        {
+          durationMs: 0,
+          mutationCount: 1,
+          sourceIds: [0],
+          spans: [{ source: 0, startMs: 0, endMs: 0 }],
+        },
       ],
       burstGapsMs: [1_000],
       eventRates: {},
@@ -129,8 +139,14 @@ describe("armBehaviorProbe", () => {
     root.append(document.createElement("span"));
     await deliver();
 
+    // The change sits on the root itself, no element: kept, unattributed.
     expect(probe.capture().mutationBursts).toEqual([
-      { durationMs: 0, mutationCount: 1 },
+      {
+        durationMs: 0,
+        mutationCount: 1,
+        sourceIds: [],
+        spans: [{ source: null, startMs: 0, endMs: 0 }],
+      },
     ]);
     probe.disarm();
   });
@@ -141,7 +157,12 @@ describe("armBehaviorProbe", () => {
     document.getElementById("app")!.append(document.createElement("p"));
 
     expect(probe.capture().mutationBursts).toEqual([
-      { durationMs: 0, mutationCount: 1 },
+      {
+        durationMs: 0,
+        mutationCount: 1,
+        sourceIds: [0],
+        spans: [{ source: 0, startMs: 0, endMs: 0 }],
+      },
     ]);
     probe.disarm();
   });
@@ -176,5 +197,60 @@ describe("armBehaviorProbe", () => {
     const result = probe.capture();
     expect(result.mutationBursts).toEqual([]);
     expect(result.eventRates).toEqual({});
+  });
+  it("records, per burst, which sources took part and when, so a burst can be recomputed without some of them (B15)", async () => {
+    document.body.innerHTML = `<i id="spin" class="spinner"></i><form id="order"><input></form>`;
+    const probe = armBehaviorProbe(document, { clock });
+    const spin = document.getElementById("spin")!;
+    const order = document.getElementById("order")!;
+    for (let frame = 0; frame <= 60; frame++) {
+      spin.setAttribute("data-angle", String(frame * 6));
+      if (frame >= 20 && frame <= 38) {
+        order.setAttribute("data-step", String(frame));
+      }
+      await deliver();
+      clockMs += 16;
+    }
+    const result = probe.capture();
+    probe.disarm();
+
+    const spinId = result.mutationSources!.findIndex((s) => s.id === "spin");
+    const orderId = result.mutationSources!.findIndex((s) => s.id === "order");
+    expect(result.mutationBursts).toHaveLength(1);
+    const [burst] = result.mutationBursts;
+    expect(burst!.durationMs).toBe(960);
+    expect([...burst!.sourceIds!].sort()).toEqual([spinId, orderId].sort());
+    expect(burst!.spans).toEqual(
+      expect.arrayContaining([
+        { source: spinId, startMs: 0, endMs: 960 },
+        { source: orderId, startMs: 320, endMs: 608 },
+      ]),
+    );
+    expect(burst!.spans).toHaveLength(2);
+  });
+
+  it("keeps the changes of sources beyond the caps as unattributed", async () => {
+    document.body.innerHTML = Array.from(
+      { length: 45 },
+      (_, i) => `<span id="s${i}"></span>`,
+    ).join("");
+    const probe = armBehaviorProbe(document, { clock });
+    for (let i = 0; i < 45; i++) {
+      document.getElementById(`s${i}`)!.setAttribute("data-x", "1");
+    }
+    await deliver();
+    clockMs += 50;
+    document.getElementById("s0")!.setAttribute("data-x", "2");
+    await deliver();
+    const [burst] = probe.capture().mutationBursts;
+    probe.disarm();
+
+    expect(burst!.sourceIds).toHaveLength(20);
+    expect(burst!.spans).toContainEqual({
+      source: null,
+      startMs: 0,
+      endMs: 0,
+    });
+    expect(burst!.spans!.filter((s) => s.source !== null)).toHaveLength(20);
   });
 });

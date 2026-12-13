@@ -11,9 +11,10 @@
  * measured" rather than "none" (DOM Config D6).
  */
 import { now } from "./collector-budget.js";
-import { walkComposedTree } from "./composed-tree.js";
+import { lightTreeElements, walkComposedTree } from "./composed-tree.js";
 import type {
   BehaviorProbe,
+  BurstSpan,
   MutationBurst,
   MutationSource,
 } from "./dom-profile-types.js";
@@ -60,6 +61,12 @@ const PROBE_LIMITS = {
   maxAttributeNames: 10,
   maxDescendants: 1_000,
   maxInteractive: 50,
+  /** Elements given an index in the per-capture source table; later ones are unattributed. */
+  maxTrackedSources: 2_000,
+  /** Sources recorded per observer callback; the rest of that callback is unattributed. */
+  maxCallbackSources: 50,
+  maxBurstSources: 20,
+  maxSpansPerSource: 20,
 } as const;
 
 const INTERACTIVE =
@@ -108,9 +115,11 @@ function shortText(value: string): string {
     : value;
 }
 
+/** Descendants matching `selector`, read lazily so a large subtree stops costing at `max`. */
 function countUpTo(root: Element, selector: string, max: number): number {
   let count = 0;
-  for (const _ of Array.from(root.querySelectorAll(selector))) {
+  for (const { element } of lightTreeElements(root)) {
+    if (selector !== "*" && !element.matches(selector)) continue;
     if (++count >= max) break;
   }
   return count;
@@ -144,30 +153,117 @@ function describeSource(element: Element, stats: SourceStats): MutationSource {
   };
 }
 
-function bursts(callbacks: Array<{ at: number; count: number }>): {
+interface Callback {
+  at: number;
+  count: number;
+  /** Indices in the per-capture source table. */
+  sources: number[];
+  /** Some of its changes have no index: beyond a cap, or on no element. */
+  unattributed: boolean;
+}
+
+type Span = [start: number, end: number];
+
+function addSpan(spans: Span[], at: number): void {
+  const last = spans.at(-1);
+  if (
+    last &&
+    (at - last[1] <= PROBE_BURST_GAP_MS ||
+      spans.length >= PROBE_LIMITS.maxSpansPerSource)
+  ) {
+    last[1] = Math.max(last[1], at);
+  } else {
+    spans.push([at, at]);
+  }
+}
+
+function mergeSpans(spans: Span[]): Span[] {
+  const merged: Span[] = [];
+  for (const [start, end] of [...spans].sort((a, b) => a[0] - b[0])) {
+    const last = merged.at(-1);
+    if (last && start - last[1] <= PROBE_BURST_GAP_MS) {
+      last[1] = Math.max(last[1], end);
+    } else {
+      merged.push([start, end]);
+    }
+  }
+  return merged;
+}
+
+/** Which output sources took part in one burst, and when; sources past the caps fold into `null`. */
+function burstSources(
+  group: Callback[],
+  outputIndex: (tableIndex: number) => number | undefined,
+): Pick<MutationBurst, "sourceIds" | "spans"> {
+  const first = group[0]!.at;
+  const bySource = new Map<number, Span[]>();
+  const unattributed: Span[] = [];
+  for (const callback of group) {
+    const offset = callback.at - first;
+    let missed = callback.unattributed;
+    const seen = new Set<number>();
+    for (const tableIndex of callback.sources) {
+      const index = outputIndex(tableIndex);
+      if (index === undefined) {
+        missed = true;
+        continue;
+      }
+      if (seen.has(index)) continue;
+      seen.add(index);
+      const spans = bySource.get(index) ?? [];
+      addSpan(spans, offset);
+      bySource.set(index, spans);
+    }
+    if (missed) addSpan(unattributed, offset);
+  }
+  const ids = [...bySource.keys()].sort((a, b) => a - b);
+  const kept = ids.slice(0, PROBE_LIMITS.maxBurstSources);
+  for (const index of ids.slice(PROBE_LIMITS.maxBurstSources)) {
+    unattributed.push(...bySource.get(index)!);
+  }
+  const round = (source: number | null, [start, end]: Span): BurstSpan => ({
+    source,
+    startMs: Math.round(start),
+    endMs: Math.round(end),
+  });
+  return {
+    sourceIds: kept,
+    spans: [
+      ...kept.flatMap((index) =>
+        bySource.get(index)!.map((span) => round(index, span)),
+      ),
+      ...mergeSpans(unattributed).map((span) => round(null, span)),
+    ],
+  };
+}
+
+function bursts(
+  callbacks: Callback[],
+  outputIndex: (tableIndex: number) => number | undefined,
+): {
   bursts: MutationBurst[];
   gaps: number[];
 } {
-  const found: Array<{ first: number; last: number; count: number }> = [];
+  const found: Callback[][] = [];
   for (const callback of callbacks) {
     const current = found.at(-1);
-    if (current && callback.at - current.last <= PROBE_BURST_GAP_MS) {
-      current.last = callback.at;
-      current.count += callback.count;
+    if (current && callback.at - current.at(-1)!.at <= PROBE_BURST_GAP_MS) {
+      current.push(callback);
     } else {
-      found.push({
-        first: callback.at,
-        last: callback.at,
-        count: callback.count,
-      });
+      found.push([callback]);
     }
   }
+  const firstOf = (group: Callback[]) => group[0]!.at;
+  const lastOf = (group: Callback[]) => group.at(-1)!.at;
   return {
-    bursts: found.map((b) => ({
-      durationMs: Math.round(b.last - b.first),
-      mutationCount: b.count,
+    bursts: found.map((group) => ({
+      durationMs: Math.round(lastOf(group) - firstOf(group)),
+      mutationCount: group.reduce((sum, c) => sum + c.count, 0),
+      ...burstSources(group, outputIndex),
     })),
-    gaps: found.slice(1).map((b, i) => Math.round(b.first - found[i]!.last)),
+    gaps: found
+      .slice(1)
+      .map((group, i) => Math.round(firstOf(group) - lastOf(found[i]!))),
   };
 }
 
@@ -180,12 +276,23 @@ export function armBehaviorProbe(
   const windowMs = options.windowMs ?? DEFAULT_PROBE_WINDOW_MS;
   const policy = ignoredRootPolicy(options.ignoredRoots);
   const armedAt = clock();
-  const callbacks: Array<{ at: number; count: number }> = [];
+  const callbacks: Callback[] = [];
   const events = new Map<string, number>();
   const sources = new Map<Element, SourceStats>();
+  const table = new Map<Element, number>();
+  const tableElements: Element[] = [];
+  const tableIndexOf = (element: Element): number | undefined => {
+    const known = table.get(element);
+    if (known !== undefined) return known;
+    if (tableElements.length >= PROBE_LIMITS.maxTrackedSources) return;
+    table.set(element, tableElements.length);
+    tableElements.push(element);
+    return tableElements.length - 1;
+  };
 
   const record = (records: MutationRecord[]) => {
     let count = 0;
+    let unattributed = false;
     const touched = new Set<Element>();
     for (const r of records) {
       if (isNoise(r.target, policy)) continue;
@@ -198,7 +305,10 @@ export function armBehaviorProbe(
       const element = elementOf(r.target);
       if (element && insideAptyIgnored(element)) continue;
       count++;
-      if (!element) continue;
+      if (!element) {
+        unattributed = true;
+        continue;
+      }
       const stats = sources.get(element) ?? {
         mutations: 0,
         callbacks: 0,
@@ -214,7 +324,17 @@ export function armBehaviorProbe(
       }
       sources.set(element, stats);
     }
-    if (count > 0) callbacks.push({ at: clock(), count });
+    if (count === 0) return;
+    const indices: number[] = [];
+    for (const element of touched) {
+      const index =
+        indices.length < PROBE_LIMITS.maxCallbackSources
+          ? tableIndexOf(element)
+          : undefined;
+      if (index === undefined) unattributed = true;
+      else indices.push(index);
+    }
+    callbacks.push({ at: clock(), count, sources: indices, unattributed });
   };
   const observer = new MutationObserver(record);
   const watch = { subtree: true, childList: true, attributes: true };
@@ -240,7 +360,6 @@ export function armBehaviorProbe(
       record(observer.takeRecords());
       const elapsedMs = Math.max(0, clock() - armedAt);
       const seconds = elapsedMs / 1000;
-      const { bursts: mutationBursts, gaps } = bursts(callbacks);
       const eventRates: Record<string, number> = {};
       for (const [type, count] of [...events].sort(([a], [b]) =>
         a < b ? -1 : a > b ? 1 : 0,
@@ -248,14 +367,22 @@ export function armBehaviorProbe(
         eventRates[type] =
           seconds > 0 ? Math.round((count / seconds) * 100) / 100 : count;
       }
-      const mutationSources = [...sources]
+      const listed = [...sources]
         .filter(([element]) => element.isConnected)
         .sort(
           ([, a], [, b]) =>
             b.callbacks - a.callbacks || b.mutations - a.mutations,
         )
-        .slice(0, PROBE_LIMITS.maxSources)
-        .map(([element, stats]) => describeSource(element, stats));
+        .slice(0, PROBE_LIMITS.maxSources);
+      const listedIndex = new Map(
+        listed.map(([element], index) => [element, index]),
+      );
+      const { bursts: mutationBursts, gaps } = bursts(callbacks, (i) =>
+        listedIndex.get(tableElements[i]!),
+      );
+      const mutationSources = listed.map(([element, stats]) =>
+        describeSource(element, stats),
+      );
       return {
         ran: true,
         windowMs,

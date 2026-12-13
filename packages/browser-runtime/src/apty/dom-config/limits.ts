@@ -45,3 +45,5 @@ export const LARGE_CONTAINER_DESCENDANTS = 200;
 export const LARGE_DOM_DIVS = 2_000;
 
 export const MAX_PRIORITY_ATTRIBUTES = 6;
+/** Proposed plus the chosen preset's items, so none of the preset is dropped silently. */
+export const MAX_EXPORTED_PRIORITY_ATTRIBUTES = 8;

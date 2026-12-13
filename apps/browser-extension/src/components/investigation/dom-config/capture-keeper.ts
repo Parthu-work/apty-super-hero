@@ -1,14 +1,20 @@
 /**
  * The held DOM Config capture, kept on the device so an SE can close the
  * panel and come back (KB-RAG K26, C1, D-DOM1; this changes D12, memory
- * only). What is kept is exactly what the panel held: the capture the engine
- * built (its redaction and identifier checks already applied), the crawl's
- * own result and the SE's coverage marks; nothing is added. It is deleted
- * after the policy's `domConfigRetentionDays` (30 by default) and by Discard
+ * only). What is kept is the capture minimised (D-DR8, `minimiseCapture`):
+ * identifier-shaped values stay, every other value is a salted token with
+ * what the engine reads from it, the salt kept with the capture. The
+ * crawl's own result is kept without its report and without the runs'
+ * profiles; the report is analyzed again from the kept capture. Expired
+ * captures are deleted when the keeper opens and before every write, after
+ * the policy's `domConfigRetentionDays` (30 by default), and by Discard
  * capture or Clear results.
  */
 import { domConfigRetentionDays, type OrgPolicyState } from "@apty/agent-core";
-import type { DomConfigApplicationCapture } from "@apty/browser-runtime/apty/dom-config/index";
+import {
+  type DomConfigApplicationCapture,
+  minimiseCapture,
+} from "@apty/browser-runtime/apty/dom-config/index";
 import { loadOrgPolicy } from "@apty/browser-runtime/runtime/org-policy";
 import { DOM_CONFIG_DB } from "@apty/browser-runtime/storage/database-names";
 import {
@@ -21,17 +27,26 @@ import type {
   DomConfigStartOptions,
 } from "./dom-config-store";
 
+/** The crawl's result as kept: its report is analyzed again on resume, and its runs keep only their labels and states. */
+export type KeptOutcome = Omit<CompletedCapture, "report" | "markdown">;
+
 export interface KeptCapture {
   savedAt: string;
   capture: DomConfigApplicationCapture;
-  outcome: CompletedCapture | null;
+  outcome: KeptOutcome | null;
   coverageMarks: CoverageMarks;
   crawlMs: number | null;
   crawlOptions: DomConfigStartOptions | null;
 }
 
+export type CaptureToKeep = Omit<KeptCapture, "savedAt" | "outcome"> & {
+  outcome: CompletedCapture | null;
+};
+
 export interface CaptureKeeper {
-  save(kept: Omit<KeptCapture, "savedAt">): Promise<void>;
+  /** Settles once the keeper has deleted an expired capture it found on opening. */
+  opened: Promise<void>;
+  save(kept: CaptureToKeep): Promise<void>;
   /** The kept capture, or undefined when there is none or it is past its retention (then deleted). */
   load(): Promise<KeptCapture | undefined>;
   discard(): Promise<void>;
@@ -42,37 +57,84 @@ const DAY_MS = 86_400_000;
 
 /** A keeper that keeps nothing: where IndexedDB is missing. */
 const NO_KEEPER: CaptureKeeper = {
+  opened: Promise.resolve(),
   save: async () => undefined,
   load: async () => undefined,
   discard: async () => undefined,
 };
+
+function randomSalt(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function keptOutcome(
+  outcome: CompletedCapture,
+  capture: DomConfigApplicationCapture,
+): KeptOutcome {
+  const { report: _report, markdown: _markdown, ...rest } = outcome;
+  return {
+    ...rest,
+    capture,
+    states: outcome.states.map((visit) => ({
+      ...visit,
+      runs: visit.runs.map((run) => ({
+        meta: run.meta,
+        profile: { tags: {}, attributes: {} },
+      })),
+    })),
+  };
+}
 
 /** @internal exported for tests, which give it records in memory. */
 export function createCaptureKeeper({
   records,
   now = () => new Date(),
   policy = loadOrgPolicy,
+  salt = randomSalt,
 }: {
   records: KeyValueRecords;
   now?: () => Date;
   policy?: () => Promise<OrgPolicyState>;
+  salt?: () => string;
 }): CaptureKeeper {
   const discard = () => records.moveAll([], [KEY]);
+  /** The kept capture, after deleting it when it is past its retention. */
+  const current = async () => {
+    const kept = await records.get<KeptCapture>(KEY);
+    if (!kept) return undefined;
+    const days = domConfigRetentionDays(await policy());
+    if (now().getTime() - Date.parse(kept.savedAt) > days * DAY_MS) {
+      await discard();
+      return undefined;
+    }
+    return kept;
+  };
+  const opened = current().then(
+    () => undefined,
+    () => undefined,
+  );
   return {
+    opened,
     async save(kept) {
+      await opened;
+      await current();
+      const capture = minimiseCapture(kept.capture, { salt: salt() });
       await records.putAll([
-        [KEY, { ...kept, savedAt: now().toISOString() } satisfies KeptCapture],
+        [
+          KEY,
+          {
+            ...kept,
+            capture,
+            outcome: kept.outcome ? keptOutcome(kept.outcome, capture) : null,
+            savedAt: now().toISOString(),
+          } satisfies KeptCapture,
+        ],
       ]);
     },
     async load() {
-      const kept = await records.get<KeptCapture>(KEY);
-      if (!kept) return undefined;
-      const days = domConfigRetentionDays(await policy());
-      if (now().getTime() - Date.parse(kept.savedAt) > days * DAY_MS) {
-        await discard();
-        return undefined;
-      }
-      return kept;
+      await opened;
+      return current();
     },
     discard,
   };

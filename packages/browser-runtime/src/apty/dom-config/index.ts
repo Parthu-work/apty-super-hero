@@ -47,6 +47,7 @@ export {
   DOM_CONFIG_RULE_LIST_VERSION,
   DOM_CONFIG_TOOL_VERSION,
 } from "./limits.js";
+export { type MinimiseOptions, minimiseCapture } from "./minimise.js";
 export { renderDomConfigMarkdown } from "./render-markdown.js";
 export type {
   ApplicationCapture as DomConfigApplicationCapture,
@@ -64,3 +65,7 @@ export type {
   RunMeta as DomConfigRunMeta,
   Setting as DomConfigSetting,
 } from "./types.js";
+export {
+  type CaptureMinimisation,
+  isMinimisedToken,
+} from "./value-lens.js";

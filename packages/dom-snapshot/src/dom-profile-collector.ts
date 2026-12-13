@@ -26,7 +26,10 @@ import {
   createBudget,
   now,
 } from "./collector-budget.js";
-import { walkComposedTree } from "./composed-tree.js";
+import {
+  type ComposedWalkStats,
+  composedTreeElements,
+} from "./composed-tree.js";
 import type {
   DomProfileNode,
   DomProfileV2,
@@ -36,16 +39,16 @@ import type {
 } from "./dom-profile-types.js";
 import { fnv1a } from "./health-state-signature.js";
 import {
-  findIgnoredRoots,
   type IgnoredRootMatcher,
   ignoredRootOf,
   ignoredRootPolicy,
+  ignoredRootRecorder,
   matchIgnoredRootTarget,
   type NoiseSource,
   noiseSourceOf,
 } from "./ignored-roots.js";
 import { shadowRootOf } from "./shadow-roots.js";
-import { toUrlShape } from "./value-shapes.js";
+import { isSafeLiteral, toUrlShape } from "./value-shapes.js";
 
 export const DOM_PROFILE_LIMITS = {
   maxDistinctValuesPerAttribute: 5_000,
@@ -56,6 +59,9 @@ export const DOM_PROFILE_LIMITS = {
   /** A z-index at or above this gets its element recorded. */
   highZIndex: 1_000,
 } as const;
+
+/** A BCP 47-shaped `lang`; anything else is left out rather than stored. */
+const LANGUAGE_TAG = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8}){0,3}$/;
 
 /** DOM Config D4: an icon an extension draws with an inline z-index at or above this is not the application's. */
 export const EXTENSION_ICON_Z_INDEX = 999_999;
@@ -90,6 +96,33 @@ function shortText(value: string | null): string | undefined {
   if (!value) return undefined;
   const max = DOM_PROFILE_LIMITS.maxSourceTextLength;
   return value.length > max ? `${value.slice(0, max)}…` : value;
+}
+
+/** A z-index source's id as kept: identifier-shaped (D3) or one a noise matcher names; otherwise left out. */
+function keptSourceId(
+  id: string,
+  policy: readonly IgnoredRootMatcher[],
+): string | undefined {
+  if (!id) return undefined;
+  return isSafeLiteral(id) || matchIgnoredRootTarget({ id }, policy)
+    ? id
+    : undefined;
+}
+
+/** The class tokens of a z-index source that `keptSourceId`'s rule keeps. */
+function keptSourceClasses(
+  value: string | null,
+  policy: readonly IgnoredRootMatcher[],
+): string | undefined {
+  const kept = (value ?? "")
+    .split(/\s+/)
+    .filter(
+      (token) =>
+        token &&
+        (isSafeLiteral(token) ||
+          matchIgnoredRootTarget({ classes: [token] }, policy)),
+    );
+  return kept.length ? shortText(kept.join(" ")) : undefined;
 }
 
 /** The script's z-index reading: the computed value as a number, 0 for `auto` or anything unreadable. */
@@ -180,41 +213,33 @@ export async function collectDomProfile(
   const startedAt = now();
   const budget = createBudget(options);
   const policy = ignoredRootPolicy(options.ignoredRoots);
-  const ignored = findIgnoredRoots(doc, policy);
-  const noiseSources = new Set<NoiseSource>(
-    ignored.summary.map((entry) => noiseSourceOf(entry.owner)),
-  );
-
+  const ignored = ignoredRootRecorder(policy);
+  const noiseSources = new Set<NoiseSource>();
+  const walkStats: ComposedWalkStats = {
+    shadowRootsEntered: 0,
+    disconnected: 0,
+  };
   let shadowRootsEntered = 0;
-  const elements: Array<{ element: Element; owner: Document | ShadowRoot }> =
-    [];
-  const walk = walkComposedTree(
-    doc,
-    (element, owner) => {
-      if (!ignored.excluded.has(element)) elements.push({ element, owner });
+  const walk = composedTreeElements(doc, {
+    skipSubtree: (element) => ignored.enter(element),
+    skipShadowOf: (host) => {
+      if (!shadowRootOf(host)) return true;
+      if (shadowRootsEntered >= budget.maxShadowRoots) {
+        budget.note(
+          `Shadow-root ceiling of ${budget.maxShadowRoots} reached; roots after it were not entered.`,
+        );
+        return true;
+      }
+      shadowRootsEntered++;
+      return false;
     },
-    {
-      maxElements: budget.maxTotalElements,
-      skipShadowOf: (host) => {
-        if (ignored.excluded.has(host) || !shadowRootOf(host)) return true;
-        if (shadowRootsEntered >= budget.maxShadowRoots) {
-          budget.note(
-            `Shadow-root ceiling of ${budget.maxShadowRoots} reached; roots after it were not entered.`,
-          );
-          return true;
-        }
-        shadowRootsEntered++;
-        return false;
-      },
-    },
-  );
-  if (walk.truncated) {
-    budget.note(
-      `Element ceiling of ${budget.maxTotalElements} reached; elements after it were not read.`,
-    );
-  }
+    stats: walkStats,
+  });
+  const ignoredFrames: Element[] = [];
 
   const top: DomProfileNode = { tags: profileMap(), attributes: profileMap() };
+  const attributeTags = profileMap<Record<string, number>>();
+  const head = doc.head;
   const scopes = new Map<Document | ShadowRoot, Scope>([[doc, { node: top }]]);
   const shadow: ShadowHostRecord[] = [];
   const zIndexSources: ZIndexSource[] = [];
@@ -253,8 +278,26 @@ export async function collectDomProfile(
     values[kept] = 1;
   };
 
-  for (const { element, owner } of elements) {
+  let visited = 0;
+  for (const { element, owner, skipped } of walk) {
+    if (skipped) {
+      ignoredFrames.push(
+        ...[
+          element,
+          ...Array.from(element.querySelectorAll("iframe, frame")),
+        ].filter((e) => e.localName === "iframe" || e.localName === "frame"),
+      );
+      continue;
+    }
     if (await budget.tick()) break;
+    // Past the ceiling the walk goes on only to find ignored roots.
+    if (visited >= budget.maxTotalElements) {
+      budget.note(
+        `Element ceiling of ${budget.maxTotalElements} reached; elements after it were not read.`,
+      );
+      continue;
+    }
+    visited++;
     const scope = scopes.get(owner);
     if (!scope) continue;
     const { node } = scope;
@@ -263,8 +306,13 @@ export async function collectDomProfile(
     const tags = nodeMap(node, "tags");
     tags[tag] = (tags[tag] ?? 0) + 1;
 
+    const tagKey = head?.contains(element) ? "head" : tag;
     for (const attribute of Array.from(element.attributes)) {
       addValue(node, attribute.name, attribute.value);
+      const byTag = profileEntry(attributeTags, attribute.name, () =>
+        profileMap<number>(),
+      );
+      byTag[tagKey] = (byTag[tagKey] ?? 0) + 1;
       const source = attributeSource(attribute.name);
       if (source) noiseSources.add(source);
     }
@@ -277,13 +325,16 @@ export async function collectDomProfile(
         if (inline && zIndex >= EXTENSION_ICON_Z_INDEX) {
           noiseSources.add("extension");
         }
+        const id = keptSourceId(element.id, policy);
+        const classes = keptSourceClasses(
+          element.getAttribute("class"),
+          policy,
+        );
         zIndexSources.push({
           value: zIndex,
           tag,
-          ...(element.id ? { id: shortText(element.id) } : {}),
-          ...(element.getAttribute("class")
-            ? { class: shortText(element.getAttribute("class")) }
-            : {}),
+          ...(id ? { id } : {}),
+          ...(classes ? { class: classes } : {}),
           inline,
         });
       }
@@ -296,7 +347,7 @@ export async function collectDomProfile(
     }
 
     const root = shadowRootOf(element);
-    if (root && !ignored.excluded.has(element)) {
+    if (root) {
       shadow.push({
         hostTag: tag,
         mode: element.shadowRoot === root ? "open" : "closed",
@@ -307,13 +358,14 @@ export async function collectDomProfile(
     }
   }
   budget.finish();
-  for (const element of ignored.excluded) {
-    if (element.localName === "iframe" || element.localName === "frame") {
-      frames.push(
-        frameRecord(element as HTMLIFrameElement, policy, options.frameIdOf),
-      );
-    }
+  for (const element of ignoredFrames) {
+    frames.push(
+      frameRecord(element as HTMLIFrameElement, policy, options.frameIdOf),
+    );
   }
+  const excludedRoots = ignored.summary();
+  for (const entry of excludedRoots)
+    noiseSources.add(noiseSourceOf(entry.owner));
 
   if (zIndexSources.length > DOM_PROFILE_LIMITS.maxZIndexSources) {
     zIndexSources.sort((a, b) => b.value - a.value);
@@ -330,8 +382,12 @@ export async function collectDomProfile(
     zIndexSources,
     frames,
     shadow,
+    attributeTags,
     meta: {
       urlShape: toUrlShape(doc.location?.href ?? ""),
+      ...(LANGUAGE_TAG.test(doc.documentElement?.lang ?? "")
+        ? { lang: doc.documentElement.lang.toLowerCase() }
+        : {}),
       ...(view
         ? { viewport: { width: view.innerWidth, height: view.innerHeight } }
         : {}),
@@ -344,7 +400,10 @@ export async function collectDomProfile(
       truncatedAttributes: [...truncatedAttributes].sort(),
       cutValues,
       closedShadowRootsVisible: closedRootsVisible(),
-      excludedRoots: ignored.summary,
+      excludedRoots,
+      ...(walkStats.disconnected
+        ? { walkDisconnected: walkStats.disconnected }
+        : {}),
     },
   };
 }

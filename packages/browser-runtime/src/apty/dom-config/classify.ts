@@ -25,6 +25,7 @@ import {
 import {
   hasDigitSlot,
   isUrlLike,
+  isUrlName,
   type PiiShape,
   piiShapeOf,
   queryParams,
@@ -33,7 +34,8 @@ import {
   withoutQuery,
   withoutUrlPorts,
 } from "./text.js";
-import type { DefaultIgnoreRule } from "./types.js";
+import type { DefaultIgnoreRule, RunLabel } from "./types.js";
+import { RAW_LENS, type ValueLens, type ValueTraits } from "./value-lens.js";
 
 export type Bucket =
   | "noise"
@@ -68,6 +70,12 @@ export interface ClassifiedItem {
   changedParams: string[];
   /** The pattern is in the attribute's name (`_ngcontent-ng-c123`), not its value. */
   namePattern: boolean;
+  /** Verified stable, though shaped like a pattern (`step1`, `col-md-6`): kept, never pattern. */
+  patternShape: boolean;
+  /** Shaped like a framework counter (`ember123`, `j_idt5`): pattern in review even when verified. */
+  frameworkCounter: boolean;
+  /** A verified framework counter: the runs it was the same in, all of one session and build. */
+  verifiedRuns: RunLabel[];
 }
 
 export interface ClassifiedPage {
@@ -103,10 +111,28 @@ const LAYOUT_ATTRIBUTES = new Set([
   "nowrap",
 ]);
 
-const STATE_ATTRIBUTES = new Set(["tabindex", "disabled", "selected", "style"]);
+/**
+ * Interaction state, ARIA's state attributes included. `aria-label`,
+ * `aria-labelledby` and `aria-describedby` name an element and are
+ * identity candidates, subject to the locale rule in the priority.
+ */
+const STATE_ATTRIBUTES = new Set([
+  "tabindex",
+  "disabled",
+  "selected",
+  "style",
+  "aria-expanded",
+  "aria-selected",
+  "aria-pressed",
+  "aria-checked",
+  "aria-current",
+  "aria-disabled",
+  "aria-busy",
+  "aria-hidden",
+]);
 
 export function isStateAttribute(name: string): boolean {
-  return name.startsWith("aria-") || STATE_ATTRIBUTES.has(name);
+  return STATE_ATTRIBUTES.has(name);
 }
 
 export function isLayoutAttribute(name: string): boolean {
@@ -120,13 +146,35 @@ const JQUERY_UI_STATE_CLASS = /^ui-state-/;
 const AG_GRID_STATE_CLASS =
   /^ag-(?:row|cell|column|header-cell)-(?:even|odd|first|last|focus|hover|selected|level-\d+|position-absolute|not-inline-editing|inline-editing|range-selected|value-changed)$/;
 
-function isStateClass(token: string): boolean {
+export function isStateClass(token: string): boolean {
   return (
     STATE_CLASS_WORDS.has(token.toLowerCase()) ||
     JQUERY_UI_STATE_CLASS.test(token) ||
     AG_GRID_STATE_CLASS.test(token) ||
     classifyUnstableClass(token) === "state"
   );
+}
+
+/**
+ * Ids frameworks number per render (JSF, Angular Material, jQuery UI, GWT,
+ * Ext JS, Ember, Radix, React `useId`): the same across reloads of one
+ * build is no evidence they survive a new session or deploy.
+ */
+const FRAMEWORK_COUNTERS: readonly RegExp[] = [
+  /(?:^|[:_-])j_idt\d+(?:[:_-]|$)/,
+  /^mat-[a-z-]+-\d+$/,
+  /^ui-id-\d+$/,
+  /^gwt-uid-\d+$/,
+  /^x-auto-\d+$/,
+  /^ember\d+$/,
+  /^ext-gen\d+$/,
+  /^radix-:r[0-9a-z]+:/,
+  /^:[Rr][0-9A-Za-z]+:$/,
+];
+
+/** @internal */
+export function isFrameworkCounter(value: string): boolean {
+  return FRAMEWORK_COUNTERS.some((shape) => shape.test(value));
 }
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -143,14 +191,28 @@ export function recordKindOf(value: string): RecordKind | null {
   return null;
 }
 
+/** What the buckets read from a value; computed again from a token's stored facts it gives the same answer. */
+export function valueTraits(value: string): ValueTraits {
+  return {
+    pii: piiShapeOf(withoutUrlPorts(value)),
+    record: recordKindOf(value),
+    urlShaped: isUrlLike("", value),
+    frameworkCounter: isFrameworkCounter(value),
+    stateClass: isStateClass(value),
+    defaultClass: DEFAULT_IGNORE.class(value),
+  };
+}
+
 function kindOf(name: string): ItemKind {
   return name === "id" ? "id" : name === "class" ? "class" : "attribute";
 }
 
-function defaultRuleOf(name: string, value: string): DefaultIgnoreRule | null {
-  if (name === "class") {
-    return DEFAULT_IGNORE.class(value) ? "class-tether" : null;
-  }
+function defaultRuleOf(
+  name: string,
+  value: string,
+  traits: ValueTraits,
+): DefaultIgnoreRule | null {
+  if (name === "class") return traits.defaultClass ? "class-tether" : null;
   if (!DEFAULT_IGNORE.attribute(name, value)) return null;
   return DEFAULT_IGNORE.attribute(name) ? "attribute-name" : "id-for-digits";
 }
@@ -169,15 +231,20 @@ function noiseOf(
 }
 
 /** Per URL-shaped value of one name: the parameters whose value differs between runs for the same link. */
-function changingParams(values: Iterable<string>): Map<string, string[]> {
+function changingParams(
+  values: Iterable<string>,
+  lens: ValueLens,
+): Map<string, string[]> {
   const byLink = new Map<string, Map<string, Set<string>>>();
-  const linkOf = (value: string, params: Array<[string, string]>) =>
-    `${withoutQuery(value)}?${sortedUnique(params.map(([name]) => name)).join("&")}`;
+  const linkOf = (path: string, params: Array<[string, string]>) =>
+    `${path}?${sortedUnique(params.map(([name]) => name)).join("&")}`;
   const parsed: Array<[string, string, Array<[string, string]>]> = [];
   for (const value of values) {
-    const params = queryParams(value);
+    const stored = lens.entry(value);
+    const params = stored ? (stored.query?.params ?? []) : queryParams(value);
+    const path = stored ? (stored.query?.link ?? "") : withoutQuery(value);
     if (params.length === 0) continue;
-    const link = linkOf(value, params);
+    const link = linkOf(path, params);
     parsed.push([value, link, params]);
     let byParam = byLink.get(link);
     if (!byParam) {
@@ -230,10 +297,12 @@ export function classifyPage(
   runs: FlatRun[],
   diff: PageDiff,
   policy: NoisePolicy,
+  lens: ValueLens = RAW_LENS,
 ): ClassifiedPage {
   const maps = runs.map(valuesByName);
   const eligibleMaps = diff.eligible.map((index) => maps[index]!);
   const compared = eligibleMaps.length >= 2;
+  const eligibleLabels = diff.eligible.map((index) => runs[index]!.meta.label);
   const items: ClassifiedItem[] = [];
   const names = sortedUnique(maps.flatMap((map) => [...map.keys()]));
   const nameIsPattern = patternNames(names);
@@ -254,14 +323,24 @@ export function classifyPage(
           new Set(
             eligibleValues.flatMap((values) => [...(values?.keys() ?? [])]),
           ),
+          lens,
         )
       : new Map<string, string[]>();
 
     const pending: ClassifiedItem[] = [];
     const skeletons = new Map<string, number>();
+    const traitsOf = new Map<string, ValueTraits>();
+    const skeletonKeyOf = (value: string) => {
+      const stored = lens.entry(value);
+      return stored?.skeleton ?? skeletonOf(stored?.standIn ?? value);
+    };
     for (const value of sortedUnique(counts.keys())) {
+      const traits = lens.entry(value)?.traits ?? valueTraits(value);
+      traitsOf.set(value, traits);
       const noise = noiseOf(name, value, policy);
-      const defaultRule = noise ? null : defaultRuleOf(name, value);
+      const defaultRule = noise
+        ? null
+        : defaultRuleOf(name, lens.standIn(value), traits);
       const item: ClassifiedItem = {
         kind,
         name,
@@ -274,15 +353,18 @@ export function classifyPage(
         count: counts.get(value)!,
         verified:
           compared && eligibleValues.every((values) => values?.has(value)),
-        pii: piiShapeOf(withoutUrlPorts(value)),
+        pii: traits.pii,
         noise,
         defaultRule,
         recordKind: null,
         changedParams: [],
         namePattern: false,
+        patternShape: false,
+        frameworkCounter: false,
+        verifiedRuns: [],
       };
       if (item.bucket === "stable") {
-        const skeleton = skeletonOf(value);
+        const skeleton = skeletonKeyOf(value);
         if (hasDigitSlot(skeleton)) {
           skeletons.set(skeleton, (skeletons.get(skeleton) ?? 0) + 1);
         }
@@ -293,22 +375,28 @@ export function classifyPage(
 
     for (const item of pending) {
       const { value } = item;
+      const traits = traitsOf.get(value)!;
+      const skeletonCount = skeletons.get(skeletonKeyOf(value)) ?? 0;
       if (changed.has(value)) {
         item.bucket = "observed-change";
         item.changedParams = params.get(value) ?? [];
       } else if (nameIsPattern.has(name)) {
         item.bucket = "pattern";
         item.namePattern = true;
-      } else if ((skeletons.get(skeletonOf(value)) ?? 0) >= 2) {
+      } else if (traits.frameworkCounter) {
+        item.bucket = "pattern";
+        item.frameworkCounter = true;
+        if (item.verified) item.verifiedRuns = eligibleLabels;
+      } else if (skeletonCount >= 2 && !item.verified) {
         item.bucket = "pattern";
       } else if (
-        (isUrlLike(name, value) || name.startsWith("data-")) &&
-        recordKindOf(value)
+        (isUrlName(name) || traits.urlShaped || name.startsWith("data-")) &&
+        traits.record
       ) {
         item.bucket = "record-specific";
-        item.recordKind = recordKindOf(value);
+        item.recordKind = traits.record;
       } else if (
-        kind === "class" ? isStateClass(value) : isStateAttribute(name)
+        kind === "class" ? traits.stateClass : isStateAttribute(name)
       ) {
         item.bucket = "state-driven";
       } else if (kind === "attribute" && isLayoutAttribute(name)) {
@@ -316,6 +404,7 @@ export function classifyPage(
       } else if (item.pii) {
         item.bucket = "pii";
       }
+      item.patternShape = item.bucket === "stable" && skeletonCount >= 2;
     }
   }
   return {

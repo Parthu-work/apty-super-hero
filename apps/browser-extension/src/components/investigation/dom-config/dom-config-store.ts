@@ -25,6 +25,7 @@ import {
   type DomConfigRun,
   type DomConfigRunLabel,
   type DomProfileImportError,
+  minimiseCapture,
   runDomConfigCapture,
 } from "@apty/browser-runtime/apty/dom-config/index";
 import { useSyncExternalStore } from "react";
@@ -319,6 +320,11 @@ export function createDomConfigStore({
     ignoredRoots: readonly string[],
     coverage: CoverageMarks = state.coverageMarks,
   ) => buildReportFromCapture(capture, { ignoredRoots, coverage }).report;
+  /** Runs added to a resumed capture are minimised with its salt, so their values pair with the kept runs. */
+  const sameShape = (capture: DomConfigApplicationCapture) =>
+    capture.minimised
+      ? minimiseCapture(capture, { salt: capture.minimised.salt })
+      : capture;
   const hold = (
     capture: DomConfigApplicationCapture,
     report: DomConfigReport,
@@ -468,7 +474,8 @@ export function createDomConfigStore({
         });
         return "failed";
       }
-      const { capture, pageId, warnings } = outcome;
+      const { pageId, warnings } = outcome;
+      const capture = sameShape(outcome.capture);
       const labels = new Map(capture.pages.map((p) => [p.pageId, p.label]));
       const page = capture.pages.find((p) => p.pageId === pageId);
       set({
@@ -520,12 +527,12 @@ export function createDomConfigStore({
       const page = existing
         ? { ...existing, runs: [...existing.runs, ...runs] }
         : { pageId, label: pageName, runs, origin: "import" as const };
-      const capture = {
+      const capture = sameShape({
         ...previous,
         pages: existing
           ? previous.pages.map((p) => (p === existing ? page : p))
           : [...previous.pages, page],
-      };
+      });
       set({
         ...hold(capture, analyze(capture, ignoredRoots)),
         importResult: result,
@@ -592,11 +599,17 @@ export function createDomConfigStore({
     resume(ignoredRoots: readonly string[] = []) {
       if (!loaded || busy() || state.capture) return;
       const kept = loaded;
+      const built = buildReportFromCapture(kept.capture, {
+        ignoredRoots,
+        coverage: kept.coverageMarks,
+      });
       set({
         ...hold(
           kept.capture,
-          analyze(kept.capture, ignoredRoots, kept.coverageMarks),
-          kept.outcome,
+          built.report,
+          kept.outcome
+            ? { ...kept.outcome, capture: kept.capture, ...built }
+            : null,
         ),
         coverageMarks: kept.coverageMarks,
         crawlMs: kept.crawlMs,

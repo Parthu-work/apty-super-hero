@@ -65,6 +65,22 @@ export interface ShadowHostRecord {
 export interface MutationBurst {
   durationMs: number;
   mutationCount: number;
+  /** Indices into `mutationSources` of the sources that took part, at most 20. Absent from probes taken before it was recorded. */
+  sourceIds?: number[];
+  /** When each source took part, in ms after the burst began. Absent with `sourceIds`. */
+  spans?: BurstSpan[];
+}
+
+/**
+ * A stretch of one source's observer callbacks inside a burst, callbacks
+ * at most `PROBE_BURST_GAP_MS` apart. `source` indexes `mutationSources`;
+ * `null` holds the changes of sources beyond the caps (or of no element),
+ * which are kept, never ignored.
+ */
+export interface BurstSpan {
+  source: number | null;
+  startMs: number;
+  endMs: number;
 }
 
 export interface BehaviorProbe {
@@ -98,6 +114,8 @@ export interface MutationSource {
 
 export interface ProfileMeta {
   urlShape?: string;
+  /** The document's `lang`, when it is a language tag. */
+  lang?: string;
   viewport?: { width: number; height: number };
   aptyPresent?: boolean;
   extensionNoisePresent?: boolean;
@@ -114,6 +132,8 @@ export interface ProfileMeta {
   closedShadowRootsVisible?: boolean;
   /** Noise subtrees left out of the profile, per matcher. */
   excludedRoots?: ExcludedRootSummary[];
+  /** Elements that left the page while the walk was paused on them; the walk went on past them. */
+  walkDisconnected?: number;
 }
 
 /** One element identified without its attribute values: a structural fingerprint and, per attribute name, a hash of the value. */
@@ -129,5 +149,11 @@ export interface DomProfileV2 extends DomProfile {
   shadow?: ShadowHostRecord[];
   probe?: BehaviorProbe;
   meta?: ProfileMeta;
+  /**
+   * Per attribute name, how many elements of each tag carry it, over the
+   * whole frame; elements inside `<head>` count under `head`. Absent from
+   * console-script profiles.
+   */
+  attributeTags?: Record<string, Record<string, number>>;
   elementFingerprints?: ElementFingerprintRecord[];
 }

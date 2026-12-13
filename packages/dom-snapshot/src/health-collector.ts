@@ -62,6 +62,7 @@ import {
   DEFAULT_COLLECTOR_BUDGET,
   now,
 } from "./collector-budget.js";
+import { type ComposedWalkStats, lightTreeElements } from "./composed-tree.js";
 import { resetDesPerformanceCaches } from "./des-engine.js";
 import type { StoredSelection } from "./element-ref.js";
 import {
@@ -100,9 +101,10 @@ import type {
 } from "./health-types.js";
 import { detectVirtualizedLists } from "./health-virtualized.js";
 import {
-  findIgnoredRoots,
   type IgnoredRootMatcher,
+  type IgnoredRootRecorder,
   ignoredRootPolicy,
+  ignoredRootRecorder,
 } from "./ignored-roots.js";
 import { shadowRootOf } from "./shadow-roots.js";
 
@@ -269,8 +271,9 @@ function classifyElement(
 interface CollectorState {
   budget: CollectorBudget;
   selectionProfile: SelectionProfile;
-  /** Elements inside ignored roots (`ignored-roots.ts`): never counted or analyzed. */
-  excluded: ReadonlySet<Element>;
+  /** Ignored roots (`ignored-roots.ts`), found during the walk; nothing under them is counted or analyzed. */
+  ignored: IgnoredRootRecorder;
+  walkStats: ComposedWalkStats;
   policy: readonly IgnoredRootMatcher[];
   /** Id value counts per root (a document or a shadow root). */
   idCounts: Map<Node, Map<string, number>>;
@@ -370,14 +373,14 @@ interface CollectorState {
 
 function createState(
   budget: CollectorBudget,
-  excluded: ReadonlySet<Element>,
   policy: readonly IgnoredRootMatcher[],
   selectionProfile: SelectionProfile,
 ): CollectorState {
   return {
     budget,
     selectionProfile,
-    excluded,
+    ignored: ignoredRootRecorder(policy),
+    walkStats: { shadowRootsEntered: 0, disconnected: 0 },
     policy,
     idCounts: new Map(),
     duplicateIdsByRoot: new Map(),
@@ -809,21 +812,26 @@ async function collectFromRoot(
   insideShadowDom: boolean,
 ): Promise<void> {
   if (state.budget.expired) return;
-  let all = Array.from(root.querySelectorAll("*")).filter(
-    (el) => !state.excluded.has(el),
-  );
-  const room = state.budget.maxTotalElements - state.totalElements;
-  if (all.length > room) {
-    all = all.slice(0, Math.max(0, room));
-    state.budget.note(
-      `Element ceiling of ${state.budget.maxTotalElements} reached; elements after it were not counted or analyzed.`,
-    );
-  }
-  state.totalElements += all.length;
-  if (insideShadowDom) state.shadowElements += all.length;
-  if (await state.budget.tick()) return;
-
-  for (const el of all) {
+  const walk = lightTreeElements(root as Document | ShadowRoot | Element, {
+    skipSubtree: (el) => state.ignored.enter(el),
+    stats: state.walkStats,
+  });
+  const iframes: Element[] = [];
+  const frames: Element[] = [];
+  for (const { element: el, skipped } of walk) {
+    if (skipped) continue;
+    if (el.localName === "iframe") iframes.push(el);
+    else if (el.localName === "frame") frames.push(el);
+    // Past the ceiling the walk goes on only to find ignored roots and frames.
+    if (state.totalElements >= state.budget.maxTotalElements) {
+      state.budget.note(
+        `Element ceiling of ${state.budget.maxTotalElements} reached; elements after it were not counted or analyzed.`,
+      );
+      if (await state.budget.tick()) return;
+      continue;
+    }
+    state.totalElements++;
+    if (insideShadowDom) state.shadowElements++;
     const tag = el.tagName.toLowerCase();
     if (el.id) countId(state, el);
 
@@ -890,12 +898,6 @@ async function collectFromRoot(
   // attempt to read their content (see module/function doc comments). A
   // legacy `<frame>` counts exactly like an `<iframe>`: both are separate
   // browsing contexts, addressed independently by the frame-tree layer.
-  const frameHosts = (selector: string) =>
-    Array.from(root.querySelectorAll(selector)).filter(
-      (el) => !state.excluded.has(el),
-    );
-  const iframes = frameHosts("iframe");
-  const frames = frameHosts("frame");
   const iframeCount = iframes.length;
   const frameCount = frames.length;
   for (const frame of [...iframes, ...frames]) {
@@ -945,12 +947,10 @@ export async function collectDomHealthSnapshot(
 
   const budget = createBudget(options);
   const policy = ignoredRootPolicy(options.ignoredRoots);
-  const ignored = findIgnoredRoots(rootDocument, policy);
-  const ignoredRootsMs = now() - budget.startedAt;
-  await budget.tick();
+  const ignoredRootsMs = 0;
   const selectionProfile =
     options.selectionProfile ?? DEFAULT_SELECTION_PROFILE;
-  const state = createState(budget, ignored.excluded, policy, selectionProfile);
+  const state = createState(budget, policy, selectionProfile);
   await collectFromRoot(
     rootDocument.body ?? rootDocument,
     state,
@@ -1083,7 +1083,7 @@ export async function collectDomHealthSnapshot(
     elementPathSamples: state.elementPathSamples
       .flat()
       .slice(0, MAX_ELEMENT_PATH_SAMPLES),
-    excludedRoots: ignored.summary,
+    excludedRoots: state.ignored.summary(),
     duplicateIds,
     virtualized: detectVirtualizedLists(
       rootDocument,
@@ -1096,6 +1096,9 @@ export async function collectDomHealthSnapshot(
         analyzeMs: round(finishedAt - classifiedAt),
         totalMs: round(finishedAt - budget.startedAt),
       },
+      ...(state.walkStats.disconnected
+        ? { walkDisconnected: state.walkStats.disconnected }
+        : {}),
       longestSliceMs: round(budget.longestSliceMs),
       longestStepMs: round(budget.longestStepMs),
       yields: budget.yields,

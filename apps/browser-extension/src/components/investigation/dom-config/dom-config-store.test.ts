@@ -81,6 +81,7 @@ describe("createDomConfigStore", () => {
         saved = { ...kept, savedAt: "2026-11-13T10:00:00.000Z" };
       }),
       load: vi.fn(async () => saved as never),
+      opened: Promise.resolve(),
       discard: vi.fn(async () => {
         saved = undefined;
       }),
@@ -125,6 +126,7 @@ describe("createDomConfigStore", () => {
     const keeper = {
       save: vi.fn(async () => undefined),
       load: vi.fn(async () => undefined),
+      opened: Promise.resolve(),
       discard: vi.fn(async () => undefined),
     };
     const store = createDomConfigStore({ keeper });

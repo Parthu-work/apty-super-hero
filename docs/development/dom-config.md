@@ -139,12 +139,27 @@ bucket, first match wins:
 | 1 | Noise | D4 | none for values; a review rule for a password manager's attribute names |
 | 2 | Covered by defaults | `DEFAULT_IGNORE` | none; listed as already ignored |
 | 3 | Observed change | not in every eligible run | main, `observed_change` |
-| 4 | Pattern | two or more values on the page differing only in digit runs, or an attribute name with a generated number | main, `pattern` |
+| 4 | Pattern | two or more values on the page differing only in digit runs and **not verified** (see below); a framework counter shape, verified or not; or an attribute name with a generated number | review, `pattern` (an attribute name: main) |
 | 5 | Record-specific | 5+ digits, a GUID, an ISO timestamp or a 16+ hex id, in a URL or a `data-*` value; the port of a `scheme://host:port` does not count (nor as a PII digit run) | record-specific group, off by default |
-| 6 | State-driven | `aria-*`, `tabindex`, `disabled`, `selected`, `style`, state classes | review, `heuristic` |
+| 6 | State-driven | ARIA state (`aria-expanded`, `-selected`, `-pressed`, `-checked`, `-current`, `-disabled`, `-busy`, `-hidden`), `tabindex`, `disabled`, `selected`, `style`, state classes. `aria-label`, `aria-labelledby` and `aria-describedby` are identity, not state | review, `heuristic` |
 | 7 | Layout-only | `width`, `height`, `align`, `valign`, `border`, `cellpadding`, `bgcolor`, `colspan`, `rowspan`, `nowrap` | review, `heuristic` |
 | 8 | PII-bearing | email, phone shape, 5+ digit run | main, `pii`, by shape only |
 | 9 | Stable | none of the above | kept; may enter attribute priority |
+
+**Verified beats shape (B13).** A value present unchanged in every eligible
+run of a page, with at least two runs compared (`verified`), is never a
+pattern: it keeps its later bucket (record-specific, state, layout, PII or
+stable) and, when stable, carries `patternShape: true`. So `col-md-6` and
+`col-md-4`, or `step1` and `step2`, seen the same in two runs give no rule;
+on a page with one run they give a pattern rule in review. The exception
+is a **framework counter** (`classify.ts` `isFrameworkCounter`):
+`j_idt\d+`, `mat-[a-z-]+-\d+`, `ui-id-\d+`, `gwt-uid-\d+`, `x-auto-\d+`,
+`ember\d+`, `ext-gen\d+`, `radix-:r…:` and React's `:R…:`/`:r…:`. Those are
+numbered per render, and two loads of one build in one session do not show
+they survive a new session or deploy, so even a single verified value
+stays a pattern rule in review, its reason naming the runs it was the same
+in. A pattern rule reaches the main list only when the same condition is
+also observed changing.
 
 Where this deliberately differs from the existing helpers:
 
@@ -196,6 +211,15 @@ Rules are written the way Apty's DOM Settings editor stores
   `\d+` and use a plain `|` for alternation.
 - **Apty's own markup.** Apty's `data-apty-*` attributes are noise
   handled by Apty, so no rule is written for them.
+- **`name` and `selection` (D-DR7).** 5.x reads the stored keys `name`
+  and `selection` as an attribute-name test, whatever the row says
+  (apty-dap `rule-node-to-snippet.helpers.ts:76, :115`). An Attribute
+  Value rule on an attribute called `name` (or `selection`) would
+  therefore ignore the attribute on every element, so none is written.
+  The attribute goes to **Needs manual review** with the reason "5.x reads
+  key `name` as an attribute-name test", and the Partial Selector row for
+  `name` when the report proposes one. `toAptyCondition` throws if it is
+  ever given such a row.
 
 A literal taken from page data (a regex fragment, a `Contains` value, an
 `In` list, an example) must be identifier-shaped: letters, digits and
@@ -212,8 +236,10 @@ When some stayed, it goes to manual review.
 
 **Over-breadth guard.** A rule that would match a value seen unchanged in
 every run of a page (at least two runs compared) is rejected and listed with
-the reason. Values on single-run pages are not proven stable and do not
-block a rule.
+the reason. Verified values count from every bucket except noise, Apty's
+defaults and framework counters, and never the values the rule was built
+from. Values on single-run pages are not proven stable and do not block a
+rule.
 
 **Compaction**, only where the result matches exactly the union of the
 parts: several names into one `In`, several values into one `In`, several
@@ -310,13 +336,28 @@ on `id`, `class` and `tag`.
 
 | Setting | How | Basis |
 |---|---|---|
-| Attribute priority | Attributes stable on most pages: test attributes, then `id`, then `name`, then by uniqueness (distinct stable values / occurrences); at most 6; only names a CSS selector can hold; compared with `DEFAULT_PRIORITY` and the application-type presets. A non-empty list replaces the preset as a whole | derived |
+| Attribute priority | Attributes stable on most pages and carried by elements a guide can target: test attributes, then `id`, then `name`, then `aria-label`, then by uniqueness (distinct stable values / occurrences); at most 6; only names a CSS selector can hold; compared with `DEFAULT_PRIORITY` and the application-type presets. A non-empty list replaces the preset as a whole, so when the application type is known (`applicationType`) the preset's items follow the proposed ones, at most 8 in all, each marked `fromPreset` (B18) | derived |
 | Shadow DOM | On for application shadow roots; on by convention when only Apty or extension roots exist; off when none were seen | measured / default |
-| Max z-index | 2147483646, or the application's highest + 1 (at most 2147483647) when it already uses more; noise and the extension icon excluded and listed | derived / default |
-| DOM change debounce | `clamp(p90 burst length × 1.2, 100, 1500)` ms with probe data; otherwise Apty's own 100 ms (`domDebounceTime ?? 100`) | derived (heuristic) / default |
+| Max z-index | Information only, never exported (D-DR6): 2147483646, or the application's highest + 1 (at most 2147483647) when it already uses more; noise and the extension icon excluded and listed. 5.x stores `maxZIndex` but does not read it (see "Open questions") | derived / default |
+| DOM change debounce | `clamp(p90 burst length × 1.2, 100, 1500)` ms with probe data, over bursts recomputed **without** the changes of the elements proposed for Ignore DOM events (Apty drops those before it debounces); otherwise Apty's own 100 ms (`domDebounceTime ?? 100`) | derived (heuristic) / default |
 | Ignore DOM events | Element conditions for continuously changing elements (see above); otherwise empty | measured / default |
 | Container score threshold | Fixed by Apty at 75 (0.75 of a step's stored containers); not a DOM Settings field | default |
 | Click-advance | Not measured; keep Apty's value | default |
+
+**Target attributes and locale (B18).** Only attributes on elements a guide
+can target count. The collector records, per attribute name, how many
+elements of each tag carry it (`attributeTags`; anything inside `<head>`
+counts under `head`); an attribute seen only on `head`, `script`, `style`,
+`noscript`, `template` or SVG geometry (`path`, `g`, `rect`, `use`…) is not
+a candidate. Whatever the tags, `NON_TARGET_ATTRIBUTES` (`d`, `points`,
+`viewBox`, `transform`, `fill`, `stroke`, `integrity`, `crossorigin`,
+`rel`, `charset`, `content`, `xmlns`) never are; console-script profiles
+have no per-tag counts, so for them only that list applies. `aria-label`
+is text in the page's language: it is a candidate only when verified
+stable on most pages and the capture is single-locale. The capture is
+multi-locale when the SE says so (`multiLocale`) or the captured documents
+declare different languages (`meta.lang`, the document's `lang` when it is
+a language tag).
 
 **Attribute priority order.** R1.6 lists `name` before `id`; Appendix C's
 worked example, the golden test, gives `id,name,col-id,placeholder,data-ref,href`.
@@ -374,7 +415,16 @@ DOMs, rules beyond the limit.
 Runs in the frame responder, one frame at a time, within the same budget
 as the DOM Health collector (`collector-budget.ts`: 50,000 elements, 2,500
 shadow roots, 6 s, yielding every 16 ms, below the 8 s per-frame message
-timeout). It walks the composed tree (`walkComposedTree`) and only reads.
+timeout). It walks the composed tree once and only reads (B17): the walk
+(`composedTreeElements`) is a generator over one TreeWalker per root, so
+the collector yields to the page between any two elements and nothing
+before the walk reads the whole page. An ignored root is recognised on
+entering it, recorded (`ignoredRootRecorder`) and its subtree skipped;
+past `maxTotalElements` the walk goes on only to find ignored roots,
+within the time budget. An element removed while the walk was paused on
+it is skipped and counted (`meta.walkDisconnected`). The probe's
+descendant counts stop at their caps the same way. DOM Health's collector
+walks the same way.
 
 On the shared fields (`tags`, `attributes`, `maxZIndex`, `shadowRoots`)
 it writes what the console script writes; a jsdom test and an e2e test
@@ -382,7 +432,9 @@ run the script on the same document and compare. Where it differs, on
 purpose:
 
 - Noise subtrees (`DEFAULT_IGNORED_ROOTS`) are left out whole and listed
-  in `meta.excludedRoots`; the script reads them as page content.
+  in `meta.excludedRoots`; the script reads them as page content. Since
+  B17 an entry's `elementCount` is the roots' light-DOM subtrees (shadow
+  content inside an ignored root is never entered).
 - Every shadow root of a host tag is read and merged under that tag; the
   script reads only the first. Closed roots are read where
   `chrome.dom.openOrClosedShadowRoot` exists (`meta.closedShadowRootsVisible`);
@@ -436,6 +488,22 @@ resize and touch events are counted only when they fire, as events per
 second. An automatic capture has no human input, so event rates are
 usually zero and the report says "none measured" (D6). A shadow root
 attached after arming is not watched.
+
+**Which sources made each burst (B15).** Each changed element gets an index
+in a per-capture source table (up to 2,000 elements; 50 per observer
+callback). A burst records `sourceIds`, the indices into `mutationSources`
+of the elements that took part (at most 20), and `spans`: for each, the
+stretches of its callbacks in ms after the burst began, callbacks at most
+100 ms apart. Changes of elements past those caps, or of no element (a
+shadow root itself), are kept as spans with `source: null`. When the
+frames of a state are merged, the ids are renumbered to the merged list.
+`deriveDebounce` takes the proposed Ignore DOM events, drops the spans of
+the sources they match (by id, class or tag, as Apty would), regroups the
+rest with the same 100 ms gap and measures what is left: a burst only an
+ignored element made is dropped, one it alone held together splits. A 60 Hz
+spinner across the window plus one 300 ms form re-render gives 360 ms,
+not 1500. Probes taken before this have no `sourceIds`; their bursts count
+whole, and the debounce reason says so.
 
 ## Automatic crawl (R3)
 
@@ -661,20 +729,62 @@ The SE's runbook is [`dom-config-runbook.md`](dom-config-runbook.md).
   the coverage marks, so the Coverage and Iframes sections of the Markdown
   are the engine's own; Copy all adds the Iframes and Coverage tables.
 
-## Kept on the device (K26 C1, D-DOM1)
+## Kept on the device (K26 C1, D-DOM1, D-DR8)
 
 The held capture is written to the extension's IndexedDB
 (`apty-dom-config-db`, `capture-keeper.ts`) each time it or the coverage
-marks change: the capture the engine built (its redaction and identifier
-checks already applied), the crawl's own result, the coverage marks, and
-the crawl's time and options. Nothing else is added. When the DOM Config
-page opens with nothing held, it offers **Resume capture** (the capture is
-held again and analyzed with today's ignored roots) or **Discard capture**.
-**Clear results** deletes it too. A kept capture older than the policy's
-`domConfigRetentionDays` (30 by default) is deleted when it is next read.
+marks change, minimised first (`minimise.ts`, B16):
+
+- A value that passes the D3 identifier check (`isSafeLiteral`), or that
+  Apty's noise matchers name (an extension `src`, an Apty id), stays.
+  Every other attribute value, class token, unsafe mutation-source id or
+  class and frame `src` becomes `#h:<fnv1a(salt+value)><fnv1a(value+salt)>:<shape>`,
+  shape one of `digits`, `hex`, `guid`, `url`, `text`, `pii`. The salt is
+  random per capture, kept with it (`capture.minimised.salt`) and reused
+  when the capture grows, so a run added after Resume pairs with the kept
+  runs (the store minimises it with the same salt).
+- Next to each token the capture keeps what the engine reads from the
+  value (`value-lens.ts`): its traits (PII shape, record kind, URL shape,
+  framework counter, state class, Apty's `tether` default), a salted hash
+  of its skeleton when a piece of it is not identifier-shaped, its query as
+  salted hashes (identifier-shaped parameter names kept), its length, and a
+  stand-in: digit runs as zeros of the same length; the pieces between
+  them kept only when every piece is identifier-shaped (which is when the
+  engine itself may write them into a rule), otherwise every letter masked
+  by class (`a`/`A` for hex letters, `T` kept, `x`/`X` otherwise), so an
+  email, a phone-like phrase or a URL keeps no letter of its name, host or
+  userinfo (`jane.doe42@example.com` reads `xaxa.axa00@axaxxxa.axx`);
+  identifier-shaped query parameter names kept; punctuation and spaces
+  kept. Every rule the engine writes has identifier-shaped literals
+  or is a fixed template, so it matches the stand-in exactly when it
+  matches the value; analysis of the kept capture gives byte-identical
+  rules, rejections, manual items and settings
+  (`minimise.test.ts` checks this on the pMD fixture plus values with
+  emails, names, GUIDs, timestamps, record URLs and a value past the
+  length cap). Runs keep their order through the raw run's sort key.
+- The crawl's own result is kept without its report and Markdown, and its
+  runs keep only their labels and states (for the page chips); Resume
+  analyzes the kept capture again.
+- The collector itself keeps a z-index source's id and class tokens only
+  when identifier-shaped or named by a noise matcher.
+
+Known differences on a resumed capture: partial selector conditions are
+not proposed from tokens (they have no words left); diffs show tokens; at
+a distinct-value or stored-character cap, ties between equally frequent
+values break in token order; a user's ignored-root entry that names a
+non-identifier id or class no longer matches it; a `Contains` rule on a
+parameter name also counts a value of the same attribute that has that
+name outside its query only in the raw capture. Nested `iframes` keys are
+URL shapes (D11), not tokens.
+
+When the DOM Config page opens with nothing held, it offers **Resume
+capture** (the capture is held again and analyzed with today's ignored
+roots) or **Discard capture**. **Clear results** deletes it too. A kept
+capture older than the policy's `domConfigRetentionDays` (30 by default)
+is deleted when the keeper opens, before every write, and when it is read.
 `tooling/e2e/dom-config-kept.e2e.test.mjs` checks this in Chromium: a
 capture taken in the side panel survives the browser closing and
-relaunching on the same profile, holds only what the panel held, resumes,
+relaunching on the same profile, keeps only the panel's fields, resumes,
 and is gone after Clear results.
 
 ## In a case (K26 C4)
@@ -699,8 +809,12 @@ the included rules, in the shape of Apty's `domConfig` overrides
   rules-engine trees (`RuleNode`: one condition, or an OR group);
 - `partialSelectorsConditions` as the editor's rows. Apty's server
   compiles `partialSelectorsFunction` from them on save;
-- `enableShadowDOMSupport`, `domDebounceTime` and `maxZIndex`, with
-  `null` for what was not measured, so Apty keeps its value.
+- `enableShadowDOMSupport` and `domDebounceTime`, with `null` for what
+  was not measured, so Apty keeps its value.
+
+`maxZIndex` is not exported (D-DR6): 5.x stores it but nothing reads it.
+The report and the Complete view still show the proposed value, marked
+"Information only".
 
 A unit test evaluates the exported tree the way Apty's compiler reads it
 and checks it ignores exactly what the engine's rules do.
@@ -709,16 +823,34 @@ and checks it ignores exactly what the engine's rules do.
 
 The report lists those Apty's source does not answer:
 
-- the max z-index ceiling;
 - the unconfirmed noise entries;
 - persistence across restarts.
 
+**Closed: the max z-index ceiling (DR1 B14, apty-dap `1461e102`).** 5.x
+stores `domConfig.maxZIndex` but nothing at run time reads it, so the
+ceiling does not matter and DOM Config no longer exports it. Searched
+`maxZIndex` (and `zindex`) across apty-dap; every reader is storage,
+editing or migration:
+
+- `packages/libs/shared/contracts/src/accounts/application-config/application-config.schema.ts:32`
+  (schema, `z.number().nullable().default(null)`);
+- `packages/libs/shared/contracts/src/accounts/application-config/dom-config.merge.ts:42`
+  (merge, `custom.maxZIndex ?? hard.maxZIndex`);
+- `packages/apps/admin/src/components/application-settings/settings/configuration/ConfigurationPanel.tsx:146`
+  (admin form);
+- `packages/apps/queue-worker-service/src/tasks/migration/application/application-config.mapper.ts:127`
+  (4.x `zindex` migration).
+
+The player (`packages/apps/player`), element identification
+(`packages/libs/client/element-identification`) and the utilities
+(`packages/libs/client/utilities`) never read it; the player layers its UI
+with the constant `MAX_Z_INDEX` from `lib-shared-core` instead.
+
 KB-RAG K26 C3 (13 Nov 2026) was to look for each in apty-dap at `4c406d5`
-again. **All three are still open:** apty-dap could not be attached to that
+again. **The two above are still open:** apty-dap could not be attached to that
 session (no access) and was not checked out next to this repository, so
 nothing was searched and no value was set. To finish, check it out
-read-only and look for the `maxZIndex` default and its upper bound, the
-roots `DEFAULT_IGNORED_ROOTS` marks unconfirmed, and whether the player
+read-only and look for the roots `DEFAULT_IGNORED_ROOTS` marks unconfirmed, and whether the player
 keeps its DOM settings across a browser restart; record each with file and
 line here, or as still open with what was searched.
 
@@ -732,6 +864,16 @@ git -C ../apty-dap checkout 4c406d5 -- player
 
 (This is about Apty's own DOM settings. The Agent's held DOM Config
 capture is kept across restarts since K26 C1; see "Kept on the device".)
+
+**For the 5.x owners: a value rule on `name` cannot be stored (D-DR7).**
+`convertConditionToConditionCodes` treats `left.key === 'name'` like
+`selection`, an attribute-name test (`rule-node-to-snippet.helpers.ts:76,
+:115`), so DOM Settings cannot express "ignore the `name` attribute when its
+value matches `^j_idt\d+$`", which JSF applications need. DOM Config sends
+such attributes to manual review. Storing the Attribute Name row under
+`selection` only, and `name` as an ordinary attribute key, would fix it in
+5.x; until then a Partial Selector row or an application-type preset
+function is the workaround.
 
 The format of rules, the Regex flavor, `In`, Ignore DOM events, the
 container score threshold, how DOM Settings combines with the defaults

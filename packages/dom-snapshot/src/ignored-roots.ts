@@ -272,6 +272,48 @@ export function mergeExcludedRoots(
   );
 }
 
+export interface IgnoredRootRecorder {
+  /** Whether `element` is an ignored root; a match is recorded, and its subtree is for the caller to skip. */
+  enter(element: Element): boolean;
+  roots: Element[];
+  summary(): ExcludedRootSummary[];
+}
+
+/**
+ * Ignored roots found during a collector's own walk (B17): the walk calls
+ * `enter` on each element and skips the subtree of a match, so no element
+ * is walked twice. A root's `elementCount` is its light-DOM subtree,
+ * counted natively (`getElementsByTagName`): shadow content inside an
+ * ignored root is not entered, so not counted.
+ */
+export function ignoredRootRecorder(
+  policy: readonly IgnoredRootMatcher[],
+): IgnoredRootRecorder {
+  const roots: Element[] = [];
+  const byMatcher = new Map<string, ExcludedRootSummary>();
+  return {
+    roots,
+    enter(element) {
+      const m = matchIgnoredRoot(element, policy);
+      if (!m) return false;
+      const key = describeMatcher(m);
+      const entry = byMatcher.get(key) ?? {
+        matcher: key,
+        owner: m.owner,
+        evidence: m.evidence,
+        roots: 0,
+        elementCount: 0,
+      };
+      entry.roots++;
+      entry.elementCount += 1 + element.getElementsByTagName("*").length;
+      byMatcher.set(key, entry);
+      roots.push(element);
+      return true;
+    },
+    summary: () => mergeExcludedRoots([[...byMatcher.values()]]),
+  };
+}
+
 /**
  * Find every ignored root in `root`'s composed tree and count what each
  * one removes. The walk does not descend into a root once found: its

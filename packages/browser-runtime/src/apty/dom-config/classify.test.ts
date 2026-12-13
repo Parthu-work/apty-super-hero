@@ -62,7 +62,7 @@ describe("classifyPage", () => {
       id: values("ui-id-1", "provCheck_1009116120"),
     });
     expect(bucketOf("id", "provCheck_1009116120")).toBe("covered-by-defaults");
-    expect(bucketOf("id", "ui-id-1")).toBe("stable");
+    expect(bucketOf("id", "ui-id-1")).toBe("pattern");
   });
 
   it("applies the buckets in order: a change outranks a pattern, a state name and a PII shape", () => {
@@ -81,7 +81,8 @@ describe("classifyPage", () => {
     expect(bucketOf("autocomplete", "off_1729700000111")).toBe(
       "observed-change",
     );
-    expect(bucketOf("autocomplete", "off_1729700000999")).toBe("pattern");
+    // Seen in both runs, so verified: never a pattern (B13); its digit run is a PII shape.
+    expect(bucketOf("autocomplete", "off_1729700000999")).toBe("pii");
     expect(bucketOf("aria-controls", "menu-1")).toBe("observed-change");
     expect(bucketOf("title", "555-123-4567")).toBe("observed-change");
     expect(classified.items.find((i) => i.value === "555-123-4567")?.pii).toBe(
@@ -113,6 +114,20 @@ describe("classifyPage", () => {
       bucket: "stable",
       verified: true,
     });
+  });
+  it("treats only state aria-* attributes as state; aria-label and its kin are identity (B18)", () => {
+    const { bucketOf } = twoRuns({
+      "aria-expanded": values("false"),
+      "aria-hidden": values("true"),
+      "aria-label": values("Save"),
+      "aria-labelledby": values("save-title"),
+      "aria-describedby": values("save-help"),
+    });
+    expect(bucketOf("aria-expanded", "false")).toBe("state-driven");
+    expect(bucketOf("aria-hidden", "true")).toBe("state-driven");
+    expect(bucketOf("aria-label", "Save")).toBe("stable");
+    expect(bucketOf("aria-labelledby", "save-title")).toBe("stable");
+    expect(bucketOf("aria-describedby", "save-help")).toBe("stable");
   });
 });
 
@@ -151,5 +166,21 @@ describe("a frame src with a port", () => {
     );
     const { rules } = generateRules([page.classified]);
     expect(rules.map((r) => r.conditions[0]?.attribute)).toEqual(["href"]);
+  });
+  it("marks a pattern-shaped value seen in every run as verified stable, never pattern (B13)", () => {
+    const { classified, bucketOf } = twoRuns({
+      class: values("col-md-6", "col-md-4"),
+      id: values("step1", "step2"),
+      "data-view-id": values("ember123"),
+    });
+    expect(bucketOf("class", "col-md-6")).toBe("stable");
+    expect(bucketOf("id", "step1")).toBe("stable");
+    expect(
+      classified.items.find((i) => i.value === "step1")?.patternShape,
+    ).toBe(true);
+    expect(bucketOf("data-view-id", "ember123")).toBe("pattern");
+    expect(
+      classified.items.find((i) => i.value === "ember123")?.verifiedRuns,
+    ).toEqual(["initial", "after-reload"]);
   });
 });
