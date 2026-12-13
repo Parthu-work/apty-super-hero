@@ -37,8 +37,8 @@ import type {
   RuleTest,
 } from "./types.js";
 
-export const VERIFY_CAPTURE_REQUEST = "dom-verify-capture";
-export const VERIFY_REPLAY_REQUEST = "dom-verify-replay";
+export const VERIFY_CAPTURE_REQUEST = "dom-config-verify-capture";
+export const VERIFY_REPLAY_REQUEST = "dom-config-verify-replay";
 
 export const SWEEP_LIMITS = {
   maxElementsPerState: 4000,

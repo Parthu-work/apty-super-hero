@@ -1,8 +1,8 @@
 /**
  * The frame half of DOM Config v2's verify sweep and drift check
- * (`dom-verify` in browser-runtime): `dom-verify-capture` records the
+ * (`dom-verify` in browser-runtime): `dom-config-verify-capture` records the
  * selection 5.x would store for each element under each config, and
- * `dom-verify-replay` plays stored selections back. Both report the
+ * `dom-config-verify-replay` plays stored selections back. Both report the
  * document's navigation facts, which prove each visit was a fresh document.
  */
 import {
@@ -15,12 +15,13 @@ import {
   readNavigationFacts,
   replaySelections,
   ruleCanAffect,
+  toDomConfigSchema,
 } from "@apty/dom-snapshot";
 
 type SendResponse = (response: unknown) => void;
 
-export const DOM_VERIFY_CAPTURE = "dom-verify-capture";
-export const DOM_VERIFY_REPLAY = "dom-verify-replay";
+export const DOM_VERIFY_CAPTURE = "dom-config-verify-capture";
+export const DOM_VERIFY_REPLAY = "dom-config-verify-replay";
 
 const SCHEMA_KEYS = Object.keys(domConfigSchema()) as Array<
   keyof DomConfigSchema
@@ -77,8 +78,11 @@ export function addedOverrides(
 export function verifyCapture(doc: Document, message: Record<string, unknown>) {
   const { salt, frameKey, ignoredRoots } = verifyRequest(message);
   const schemas = Object.entries(
-    (message.configs ?? {}) as Record<string, DomConfigSchema>,
-  );
+    (message.configs ?? {}) as Record<string, unknown>,
+  ).flatMap(([id, value]): Array<[string, DomConfigSchema]> => {
+    const schema = toDomConfigSchema(value);
+    return schema ? [[id, schema]] : [];
+  });
   const baseline = schemas[0]?.[1];
   const overrides = new Map(
     schemas

@@ -141,7 +141,7 @@ export function verifyWorld() {
       payload: Record<string, unknown>,
     ) {
       const data =
-        request === "dom-verify-capture"
+        request === "dom-config-verify-capture"
           ? verifyCapture(page, payload)
           : verifyReplay(page, payload);
       return {

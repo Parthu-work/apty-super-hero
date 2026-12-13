@@ -839,8 +839,8 @@ tab (it takes the tab lock, like the crawl):
    not verified (`budget`).
 2. Each state with a URL is visited **twice as a fresh document**
    (`chromeSweepDeps`: a navigation, or a reload when only the fragment
-   differs). Visit 1 sends `dom-verify-capture` to every frame, visit 2
-   `dom-verify-replay`. Frames are found again by frame key after every
+   differs). Visit 1 sends `dom-config-verify-capture` to every frame, visit 2
+   `dom-config-verify-replay`. Frames are found again by frame key after every
    visit, never by a stale frame id. A visit counts only when the frame's
    navigation facts prove a new document (`classifyRun`): a repeat gives no
    evidence and the state is `repeat`. A state only a click reaches, or a
@@ -856,8 +856,9 @@ tab (it takes the tab lock, like the crawl):
    rescues and harms nothing, **review** when it rescues at least three
    times what it harms, else **rejected** with a reason (`no-effect`,
    `harm-only`, `harm-outweighs-rescue`, `combined-harm`). Rescue and harm
-   compare the D1 credit and the anchor quality separately, so an element
-   moved from not resolved to a positional selector counts as both.
+   compare the D1 credit and the anchor quality separately; the anchor
+   quality only where both selections find the element (D-DR12), so an
+   element moved from not resolved to a positional selector is a rescue.
 5. The accepted set is checked together: `B+K*` over every tested rule is
    captured on the first pass; another set `selectRules` asks for is swept
    on demand, at most `maxCombinedPasses` times.
@@ -923,7 +924,7 @@ it has no query and its fragment parts are identifier-shaped
 (`keepableUrl`).
 
 "Check for drift" (shown once a verified proposal exists) loads each
-state fresh and replays the kept selections with `dom-verify-replay`, as a
+state fresh and replays the kept selections with `dom-config-verify-replay`, as a
 `next-build` run. Per state it lists the elements whose verdict is not
 stable (direct, recovered or positional), counts elements no longer on
 the page apart (not breaking), and names states it could not check (no

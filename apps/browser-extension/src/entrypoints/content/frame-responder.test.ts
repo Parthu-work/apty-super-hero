@@ -665,6 +665,32 @@ describe("DOM Config requests", () => {
       ).toEqual([]);
     });
 
+    it("leaves DOM Config's verify sweep, with its keyed configs, to its own responder", async () => {
+      render(1);
+      const configs = Object.fromEntries(
+        ["baseline", "a", "b", "c", "d", "e"].map((id) => [id, {}]),
+      );
+      const captured = await ask({
+        request: "dom-config-verify-capture",
+        ...CONTEXT,
+        configs,
+      });
+      expect(captured.success).toBe(true);
+      expect(captured.data.selections).toHaveLength(3);
+      expect(captured.data.selections[0].byConfig).toHaveProperty("baseline");
+      expect(captured.data).toHaveProperty("computations");
+      expect(captured.data).not.toHaveProperty("counters");
+
+      const replayed = await ask({
+        request: "dom-config-verify-replay",
+        ...CONTEXT,
+        stored: captured.data.selections,
+      });
+      expect(replayed.success).toBe(true);
+      expect(replayed.data.replays).toHaveLength(3);
+      expect(replayed.data).not.toHaveProperty("elements");
+    });
+
     it("reads frame facts: CSP meta, canvases and hit tests", async () => {
       document.head.innerHTML =
         '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'">';
