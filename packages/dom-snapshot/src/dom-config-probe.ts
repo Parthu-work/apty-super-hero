@@ -11,7 +11,7 @@
  * measured" rather than "none" (DOM Config D6).
  */
 import { now } from "./collector-budget.js";
-import { walkComposedTree } from "./composed-tree.js";
+import { lightTreeElements, walkComposedTree } from "./composed-tree.js";
 import type {
   BehaviorProbe,
   BurstSpan,
@@ -115,9 +115,11 @@ function shortText(value: string): string {
     : value;
 }
 
+/** Descendants matching `selector`, read lazily so a large subtree stops costing at `max`. */
 function countUpTo(root: Element, selector: string, max: number): number {
   let count = 0;
-  for (const _ of Array.from(root.querySelectorAll(selector))) {
+  for (const { element } of lightTreeElements(root)) {
+    if (selector !== "*" && !element.matches(selector)) continue;
     if (++count >= max) break;
   }
   return count;

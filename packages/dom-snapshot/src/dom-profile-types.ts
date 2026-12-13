@@ -132,6 +132,8 @@ export interface ProfileMeta {
   closedShadowRootsVisible?: boolean;
   /** Noise subtrees left out of the profile, per matcher. */
   excludedRoots?: ExcludedRootSummary[];
+  /** Elements that left the page while the walk was paused on them; the walk went on past them. */
+  walkDisconnected?: number;
 }
 
 /** One element identified without its attribute values: a structural fingerprint and, per attribute name, a hash of the value. */

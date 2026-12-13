@@ -415,7 +415,16 @@ DOMs, rules beyond the limit.
 Runs in the frame responder, one frame at a time, within the same budget
 as the DOM Health collector (`collector-budget.ts`: 50,000 elements, 2,500
 shadow roots, 6 s, yielding every 16 ms, below the 8 s per-frame message
-timeout). It walks the composed tree (`walkComposedTree`) and only reads.
+timeout). It walks the composed tree once and only reads (B17): the walk
+(`composedTreeElements`) is a generator over one TreeWalker per root, so
+the collector yields to the page between any two elements and nothing
+before the walk reads the whole page. An ignored root is recognised on
+entering it, recorded (`ignoredRootRecorder`) and its subtree skipped;
+past `maxTotalElements` the walk goes on only to find ignored roots,
+within the time budget. An element removed while the walk was paused on
+it is skipped and counted (`meta.walkDisconnected`). The probe's
+descendant counts stop at their caps the same way. DOM Health's collector
+walks the same way.
 
 On the shared fields (`tags`, `attributes`, `maxZIndex`, `shadowRoots`)
 it writes what the console script writes; a jsdom test and an e2e test
@@ -423,7 +432,9 @@ run the script on the same document and compare. Where it differs, on
 purpose:
 
 - Noise subtrees (`DEFAULT_IGNORED_ROOTS`) are left out whole and listed
-  in `meta.excludedRoots`; the script reads them as page content.
+  in `meta.excludedRoots`; the script reads them as page content. Since
+  B17 an entry's `elementCount` is the roots' light-DOM subtrees (shadow
+  content inside an ignored root is never entered).
 - Every shadow root of a host tag is read and merged under that tag; the
   script reads only the first. Closed roots are read where
   `chrome.dom.openOrClosedShadowRoot` exists (`meta.closedShadowRootsVisible`);

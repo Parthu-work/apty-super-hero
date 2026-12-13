@@ -7,10 +7,14 @@ export {
 } from "./apty-selector.js";
 export { collectDomSnapshot, collectDomSnapshotInPage } from "./collector.js";
 export {
+  type ComposedElement,
+  type ComposedWalkStats,
   closestComposed,
   composedParentElement,
   composedText,
+  composedTreeElements,
   isRenderedInComposedTree,
+  lightTreeElements,
   querySelectorAllDeep,
   querySelectorDeep,
   walkComposedTree,
@@ -155,8 +159,10 @@ export {
   type ExcludedRootSummary,
   findIgnoredRoots,
   type IgnoredRootMatcher,
+  type IgnoredRootRecorder,
   type IgnoredRootTarget,
   ignoredRootPolicy,
+  ignoredRootRecorder,
   matchIgnoredRoot,
   matchIgnoredRootTarget,
   mergeExcludedRoots,

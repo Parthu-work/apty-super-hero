@@ -26,7 +26,10 @@ import {
   createBudget,
   now,
 } from "./collector-budget.js";
-import { walkComposedTree } from "./composed-tree.js";
+import {
+  type ComposedWalkStats,
+  composedTreeElements,
+} from "./composed-tree.js";
 import type {
   DomProfileNode,
   DomProfileV2,
@@ -36,10 +39,10 @@ import type {
 } from "./dom-profile-types.js";
 import { fnv1a } from "./health-state-signature.js";
 import {
-  findIgnoredRoots,
   type IgnoredRootMatcher,
   ignoredRootOf,
   ignoredRootPolicy,
+  ignoredRootRecorder,
   matchIgnoredRootTarget,
   type NoiseSource,
   noiseSourceOf,
@@ -210,39 +213,29 @@ export async function collectDomProfile(
   const startedAt = now();
   const budget = createBudget(options);
   const policy = ignoredRootPolicy(options.ignoredRoots);
-  const ignored = findIgnoredRoots(doc, policy);
-  const noiseSources = new Set<NoiseSource>(
-    ignored.summary.map((entry) => noiseSourceOf(entry.owner)),
-  );
-
+  const ignored = ignoredRootRecorder(policy);
+  const noiseSources = new Set<NoiseSource>();
+  const walkStats: ComposedWalkStats = {
+    shadowRootsEntered: 0,
+    disconnected: 0,
+  };
   let shadowRootsEntered = 0;
-  const elements: Array<{ element: Element; owner: Document | ShadowRoot }> =
-    [];
-  const walk = walkComposedTree(
-    doc,
-    (element, owner) => {
-      if (!ignored.excluded.has(element)) elements.push({ element, owner });
+  const walk = composedTreeElements(doc, {
+    skipSubtree: (element) => ignored.enter(element),
+    skipShadowOf: (host) => {
+      if (!shadowRootOf(host)) return true;
+      if (shadowRootsEntered >= budget.maxShadowRoots) {
+        budget.note(
+          `Shadow-root ceiling of ${budget.maxShadowRoots} reached; roots after it were not entered.`,
+        );
+        return true;
+      }
+      shadowRootsEntered++;
+      return false;
     },
-    {
-      maxElements: budget.maxTotalElements,
-      skipShadowOf: (host) => {
-        if (ignored.excluded.has(host) || !shadowRootOf(host)) return true;
-        if (shadowRootsEntered >= budget.maxShadowRoots) {
-          budget.note(
-            `Shadow-root ceiling of ${budget.maxShadowRoots} reached; roots after it were not entered.`,
-          );
-          return true;
-        }
-        shadowRootsEntered++;
-        return false;
-      },
-    },
-  );
-  if (walk.truncated) {
-    budget.note(
-      `Element ceiling of ${budget.maxTotalElements} reached; elements after it were not read.`,
-    );
-  }
+    stats: walkStats,
+  });
+  const ignoredFrames: Element[] = [];
 
   const top: DomProfileNode = { tags: profileMap(), attributes: profileMap() };
   const attributeTags = profileMap<Record<string, number>>();
@@ -285,8 +278,26 @@ export async function collectDomProfile(
     values[kept] = 1;
   };
 
-  for (const { element, owner } of elements) {
+  let visited = 0;
+  for (const { element, owner, skipped } of walk) {
+    if (skipped) {
+      ignoredFrames.push(
+        ...[
+          element,
+          ...Array.from(element.querySelectorAll("iframe, frame")),
+        ].filter((e) => e.localName === "iframe" || e.localName === "frame"),
+      );
+      continue;
+    }
     if (await budget.tick()) break;
+    // Past the ceiling the walk goes on only to find ignored roots.
+    if (visited >= budget.maxTotalElements) {
+      budget.note(
+        `Element ceiling of ${budget.maxTotalElements} reached; elements after it were not read.`,
+      );
+      continue;
+    }
+    visited++;
     const scope = scopes.get(owner);
     if (!scope) continue;
     const { node } = scope;
@@ -336,7 +347,7 @@ export async function collectDomProfile(
     }
 
     const root = shadowRootOf(element);
-    if (root && !ignored.excluded.has(element)) {
+    if (root) {
       shadow.push({
         hostTag: tag,
         mode: element.shadowRoot === root ? "open" : "closed",
@@ -347,13 +358,14 @@ export async function collectDomProfile(
     }
   }
   budget.finish();
-  for (const element of ignored.excluded) {
-    if (element.localName === "iframe" || element.localName === "frame") {
-      frames.push(
-        frameRecord(element as HTMLIFrameElement, policy, options.frameIdOf),
-      );
-    }
+  for (const element of ignoredFrames) {
+    frames.push(
+      frameRecord(element as HTMLIFrameElement, policy, options.frameIdOf),
+    );
   }
+  const excludedRoots = ignored.summary();
+  for (const entry of excludedRoots)
+    noiseSources.add(noiseSourceOf(entry.owner));
 
   if (zIndexSources.length > DOM_PROFILE_LIMITS.maxZIndexSources) {
     zIndexSources.sort((a, b) => b.value - a.value);
@@ -388,7 +400,10 @@ export async function collectDomProfile(
       truncatedAttributes: [...truncatedAttributes].sort(),
       cutValues,
       closedShadowRootsVisible: closedRootsVisible(),
-      excludedRoots: ignored.summary,
+      excludedRoots,
+      ...(walkStats.disconnected
+        ? { walkDisconnected: walkStats.disconnected }
+        : {}),
     },
   };
 }
