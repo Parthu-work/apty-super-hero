@@ -525,6 +525,16 @@ confidence was lowered:
 
 The thresholds read "any" and "most" literally and are unverified.
 
+`confidenceCapDetails` holds the same caps with their level. The
+application audit applies its own caps and every completed page's
+(`confidenceCapDetails`, B7), one per reason, the strictest level winning:
+one page out of three with no readable application frame caps the
+application at LOW. Whether an application frame was inspected is judged
+per page; the application does not re-judge it from all pages' frames
+together, since a page with no frame inventory would then read as
+unreadable. Page results stored before B7 have no `confidenceCapDetails`
+and contribute no caps.
+
 **Inaccessible elements (B6).** A control inside a closed shadow root
 (reached through `chrome.dom.openOrClosedShadowRoot`) resolves through the
 engine's `inaccessibleReason` short-circuit as `INACCESSIBLE`, and the

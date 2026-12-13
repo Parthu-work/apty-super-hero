@@ -428,6 +428,8 @@ export interface DomHealthAuditResult {
   frames: FrameInventoryEntry[];
   /** Why `confidence` was capped below what the evidence volume alone would give; empty when it was not. */
   confidenceCaps: string[];
+  /** `confidenceCaps` with each cap's level, so an application audit can carry it up; absent on results stored before B7. */
+  confidenceCapDetails?: ConfidenceCap[];
   /** Overlays and injected UI left out of the audit, per matcher. */
   excludedRoots: ExcludedRootSummary[];
   duplicateIds: DuplicateIdStats;
@@ -1307,6 +1309,7 @@ export function buildDomHealthAuditResult(
     frameAccessibility,
     frames,
     confidenceCaps: caps.map((c) => c.reason),
+    confidenceCapDetails: caps,
     excludedRoots: current.excludedRoots ?? [],
     duplicateIds,
     virtualized: current.virtualized ?? NO_VIRTUALIZED_LISTS,

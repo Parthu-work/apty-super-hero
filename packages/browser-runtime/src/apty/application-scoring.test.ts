@@ -9,6 +9,7 @@ import {
   routeConfidenceCaps,
 } from "./application-scoring";
 import { buildDomHealthAuditResult } from "./dom-health-scoring";
+import type { FrameInventoryEntry } from "./frame-audit";
 
 function makeReport(
   overrides: Partial<ElementSelectorReport> = {},
@@ -694,5 +695,86 @@ describe("buildApplicationAuditResult — selection profile and score model (B10
 
     expect(result.scoreModel).toBe("legacy-b10");
     expect(result.selectorConfiguration.selectionProfile).toBe("apty-default");
+  });
+});
+
+describe("buildApplicationAuditResult — page confidence caps (B7)", () => {
+  const reports = Array.from({ length: 20 }, () => makeReport());
+
+  function frame(
+    key: string,
+    role: FrameInventoryEntry["role"],
+    status: FrameInventoryEntry["status"],
+  ): FrameInventoryEntry {
+    return {
+      frameId: key === "top" ? 0 : 1,
+      parentFrameId: key === "top" ? -1 : 0,
+      key,
+      keySource: "url-template",
+      keyStable: true,
+      role,
+      roleReason: "fixture",
+      urlTemplate: `https://a.example/${key}`,
+      status,
+    };
+  }
+
+  function pageWithoutApplicationFrame(url: string): PageAuditRecord {
+    return {
+      url,
+      title: url,
+      discoverySource: "seed",
+      status: "completed",
+      result: buildDomHealthAuditResult(
+        [makeSnapshot(reports)],
+        `audit-${url}`,
+        {
+          framesTotal: 2,
+          framesAccessible: 1,
+          framesFailed: 1,
+          framesInaccessible: 0,
+          sampleFailureReasons: [],
+        },
+        [
+          frame("top", "shell", "captured"),
+          frame("app", "application", "failed"),
+        ],
+      ),
+    };
+  }
+
+  it("caps the application when one of three pages had no readable application frame", () => {
+    const pages = [
+      completedPage("https://a.example/1", reports),
+      pageWithoutApplicationFrame("https://a.example/2"),
+      completedPage("https://a.example/3", reports),
+    ];
+
+    const result = buildApplicationAuditResult(pages, "app-b7");
+
+    expect(result.confidence).toBe("LOW");
+    expect(result.confidenceCapDetails).toEqual([
+      {
+        cap: "LOW",
+        reason: expect.stringMatching(
+          /^No application frame could be inspected/,
+        ),
+      },
+    ]);
+    expect(result.confidenceCaps).toEqual([
+      result.confidenceCapDetails[0]!.reason,
+    ]);
+  });
+
+  it("lists a cap shared by several pages once", () => {
+    const pages = [
+      pageWithoutApplicationFrame("https://a.example/1"),
+      pageWithoutApplicationFrame("https://a.example/2"),
+      completedPage("https://a.example/3", reports),
+    ];
+
+    const result = buildApplicationAuditResult(pages, "app-b7-dedupe");
+
+    expect(result.confidenceCapDetails).toHaveLength(1);
   });
 });

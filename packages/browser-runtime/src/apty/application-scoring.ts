@@ -264,6 +264,8 @@ export interface ApplicationAuditResult {
   /** The real state-discovery tree this run built — never a flat page list — see `state-graph.ts`. Absent only if the caller didn't pass one (e.g. an older/degenerate call path). */
   /** Why `confidence` was capped below what coverage and volume alone would give; empty when it was not. */
   confidenceCaps: string[];
+  /** `confidenceCaps` with each cap's level: the application's own caps and every completed page's, one per reason. */
+  confidenceCapDetails: ConfidenceCap[];
   stateGraph?: StateGraphSummary;
   /** URL-first or click-first, and why (`traversal-strategy.ts`); absent for a single-page result. */
   traversal?: TraversalReport;
@@ -370,6 +372,19 @@ export function routeConfidenceCaps(
       reason: `${low} of ${total} states were told apart by page structure alone, with no navigation trail or heading to confirm them.`,
     },
   ];
+}
+
+/** One cap per reason; the strictest level wins if two pages disagree. */
+function uniqueCapsByReason(caps: readonly ConfidenceCap[]): ConfidenceCap[] {
+  const byReason = new Map<string, ConfidenceCap>();
+  for (const cap of caps) {
+    const known = byReason.get(cap.reason);
+    byReason.set(
+      cap.reason,
+      known ? { ...cap, cap: applyConfidenceCaps(known.cap, [cap]) } : cap,
+    );
+  }
+  return [...byReason.values()];
 }
 
 const APPLICATION_METHODOLOGY_PREFIX: string[] = [
@@ -712,10 +727,13 @@ export function buildApplicationAuditResult(
   // for a single audited page, whatever scope the caller requested.
   const scope: "application" | "page" = audited >= 2 ? "application" : "page";
 
-  const caps = [
+  const caps = uniqueCapsByReason([
+    // Whether a page's application frame was inspected is a per-page fact;
+    // it arrives with that page's caps, not from the frames of all pages.
     ...frameConfidenceCaps(applicationFrameAccessibility, []),
     ...routeConfidenceCaps(options.stateGraph),
-  ];
+    ...completed.flatMap((p) => p.result!.confidenceCapDetails ?? []),
+  ]);
   const confidence = applyConfidenceCaps(
     !scoreIsMeaningful
       ? "LOW"
@@ -871,6 +889,7 @@ export function buildApplicationAuditResult(
     ),
     methodology: [...APPLICATION_METHODOLOGY_PREFIX, ...METHODOLOGY],
     confidenceCaps: caps.map((c) => c.reason),
+    confidenceCapDetails: caps,
     stateGraph: options.stateGraph,
     traversal: options.traversal,
     restorations: options.restorations ?? [],
