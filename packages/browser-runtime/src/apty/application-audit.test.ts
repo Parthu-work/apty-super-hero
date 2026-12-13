@@ -13,6 +13,8 @@ let currentUrl = "https://app.example.com/home";
 const linksByUrl = new Map<string, unknown[]>();
 const candidatesByUrl = new Map<string, unknown[]>();
 
+type TabMessage = { request?: string } & Record<string, unknown>;
+
 (global as any).chrome = {
   tabs: {
     get: mockTabsGet,
@@ -1314,7 +1316,12 @@ describe("runApplicationDomHealthAudit — traversal strategy (WP-6)", () => {
     );
 
     mockSendMessage.mockImplementation(
-      (_tabId: number, msg: any, _options: unknown, callback: any) => {
+      (
+        _tabId: number,
+        msg: TabMessage,
+        _options: unknown,
+        callback: (response: unknown) => void,
+      ) => {
         const current = params.screens[screen]!;
         switch (msg.request) {
           case "collect-dom-health-frame-bundle":
@@ -1754,7 +1761,12 @@ describe("runApplicationDomHealthAudit — click target identity (B2)", () => {
     const sent: Array<Record<string, unknown>> = [];
     let clicked = false;
     mockSendMessage.mockImplementation(
-      (_tabId: number, msg: any, _options: unknown, callback: any) => {
+      (
+        _tabId: number,
+        msg: TabMessage,
+        _options: unknown,
+        callback: (response: unknown) => void,
+      ) => {
         sent.push(msg);
         switch (msg.request) {
           case "collect-dom-health-safe-navigation-candidates":

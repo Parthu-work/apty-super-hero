@@ -202,7 +202,7 @@ describe("runDomHealthAudit with domReadinessV2 (DR1 S7)", () => {
         _tabId: number,
         msg: { request: string },
         _options: unknown,
-        callback: any,
+        callback: (response: unknown) => void,
       ) => {
         if (
           msg.request.startsWith("dom-verify") ||
@@ -233,7 +233,9 @@ describe("runDomHealthAudit with domReadinessV2 (DR1 S7)", () => {
 
   it("adds a readiness outcome with the flag on, and keeps the legacy score model", async () => {
     answer(() => ({ success: false, error: "not in this frame" }));
-    (global as any).chrome.runtime.sendMessage = vi.fn(async () => ({}));
+    (
+      global as unknown as { chrome: { runtime: { sendMessage?: unknown } } }
+    ).chrome.runtime.sendMessage = vi.fn(async () => ({}));
     const promise = runDomHealthAudit(TAB_ID, { domReadinessV2: true });
     await vi.runAllTimersAsync();
     const result = await promise;

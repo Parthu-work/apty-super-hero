@@ -26,6 +26,7 @@ vi.mock("../apty/index.js", () => ({
 };
 
 import { orgPolicyStateOf } from "@apty/agent-core";
+import type { DomReadinessOutcome } from "../apty/dom-readiness/collect.js";
 import { resetApprovalStateForTests } from "./approval";
 import { answerApprovals } from "./approval-test-utils";
 import {
@@ -425,10 +426,20 @@ const READINESS = {
   counters: [],
 };
 
+type ToolOutput = { score?: number; readiness?: unknown };
+const TOOL_CONTEXT = {
+  context: { conversationId: "c", tabId: 4 },
+} as unknown as Parameters<typeof runDomHealthAuditTool.invoke>[0];
+const globalChrome = (
+  global as unknown as {
+    chrome: { tabs: Record<string, unknown>; storage?: unknown };
+  }
+).chrome;
+
 describe("DOM Readiness in the tools (DR1 S6)", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
-    (global as any).chrome.tabs.get = vi.fn(async (tabId: number) => ({
+    globalChrome.tabs.get = vi.fn(async (tabId: number) => ({
       id: tabId,
       url: "https://app.example.com/home",
     }));
@@ -436,7 +447,7 @@ describe("DOM Readiness in the tools (DR1 S6)", () => {
       orgPolicyStateOf({ domReadinessV2: true }),
     );
     const store: Record<string, unknown> = {};
-    (global as any).chrome.storage = {
+    globalChrome.storage = {
       local: {
         get: async (key: string) => ({ [key]: store[key] }),
         set: async (items: Record<string, unknown>) =>
@@ -447,7 +458,7 @@ describe("DOM Readiness in the tools (DR1 S6)", () => {
   });
   afterEach(() => {
     mockLoadOrgPolicy.mockResolvedValue({ kind: "none" });
-    delete (global as any).chrome.storage;
+    delete globalChrome.storage;
   });
 
   it("passes the flag and the deployment mode, and reports the readiness summary only", async () => {
@@ -457,9 +468,9 @@ describe("DOM Readiness in the tools (DR1 S6)", () => {
       readiness: READINESS,
     });
     const result = (await runDomHealthAuditTool.invoke(
-      { context: { conversationId: "c", tabId: 4 } } as any,
+      TOOL_CONTEXT,
       JSON.stringify({ deploymentMode: "injected" }),
-    )) as any;
+    )) as ToolOutput;
 
     expect(mockRunDomHealthAudit).toHaveBeenCalledWith(4, {
       ignoredRoots: [],
@@ -495,9 +506,9 @@ describe("DOM Readiness in the tools (DR1 S6)", () => {
       },
     });
     const result = (await runDomHealthAuditTool.invoke(
-      { context: { conversationId: "c", tabId: 4 } } as any,
+      TOOL_CONTEXT,
       "{}",
-    )) as any;
+    )) as ToolOutput;
     expect(result.readiness).toMatchObject({
       baselineSource: "preset+tenant",
       applicationType: "WORKDAY",
@@ -508,7 +519,7 @@ describe("DOM Readiness in the tools (DR1 S6)", () => {
     mockRunDomHealthAudit.mockResolvedValue({ available: true });
     const denied = answerApprovals({ approved: false });
     const result = await runDomHealthAuditTool.invoke(
-      { context: { conversationId: "c", tabId: 4 } } as any,
+      TOOL_CONTEXT,
       JSON.stringify({ allowReload: true }),
     );
     denied.stop();
@@ -518,7 +529,7 @@ describe("DOM Readiness in the tools (DR1 S6)", () => {
 
     const approved = answerApprovals({ approved: true });
     await runDomHealthAuditTool.invoke(
-      { context: { conversationId: "c", tabId: 4 } } as any,
+      TOOL_CONTEXT,
       JSON.stringify({ allowReload: true }),
     );
     approved.stop();
@@ -534,9 +545,9 @@ describe("DOM Readiness in the tools (DR1 S6)", () => {
     });
     const { requests, stop } = answerApprovals({ approved: true });
     const result = (await runApplicationDomHealthAuditTool.invoke(
-      { context: { conversationId: "c", tabId: 4 } } as any,
+      TOOL_CONTEXT,
       JSON.stringify({ discoveryMode: "page", allowReload: true }),
-    )) as any;
+    )) as ToolOutput;
     stop();
     expect(requests[0]?.summary).toMatch(/DOM Readiness: reload this page/);
     expect(mockRunApplicationDomHealthAudit.mock.calls[0]?.[1]).toMatchObject({
@@ -553,7 +564,7 @@ describe("DOM Readiness in the tools (DR1 S6)", () => {
     mockRunApplicationDomHealthAudit.mockResolvedValue({ available: true });
     const invoke = (args: object) =>
       runApplicationDomHealthAuditTool.invoke(
-        { context: { conversationId: "c", tabId: 4 } } as any,
+        TOOL_CONTEXT,
         JSON.stringify({ discoveryMode: "application-safe", ...args }),
       );
     const first = answerApprovals({ approved: true, remember: true });
@@ -575,7 +586,7 @@ describe("DOM Readiness in the tools (DR1 S6)", () => {
     mockRunApplicationDomHealthAudit.mockResolvedValue({ available: true });
     const invoke = (discoveryMode: string) =>
       runApplicationDomHealthAuditTool.invoke(
-        { context: { conversationId: "c", tabId: 4 } } as any,
+        TOOL_CONTEXT,
         JSON.stringify({ discoveryMode, allowReload: true }),
       );
     const remembered = answerApprovals({ approved: true, remember: true });
@@ -595,7 +606,7 @@ describe("DOM Readiness in the tools (DR1 S6)", () => {
     mockLoadOrgPolicy.mockResolvedValue({ kind: "none" });
     mockRunDomHealthAudit.mockResolvedValue({ available: true });
     await runDomHealthAuditTool.invoke(
-      { context: { conversationId: "c", tabId: 4 } } as any,
+      TOOL_CONTEXT,
       JSON.stringify({ deploymentMode: "injected", allowReload: true }),
     );
     expect(mockRunDomHealthAudit).toHaveBeenCalledWith(4, { ignoredRoots: [] });
@@ -607,7 +618,11 @@ describe("DOM Readiness in the tools (DR1 S6)", () => {
       configured: readinessScore({ configId: "configured", score: 84 }),
       uplift: 10,
       reload: { runType: "fresh-document", readyMs: 900 },
-    } as any) as any;
+    } as unknown as DomReadinessOutcome) as unknown as {
+      configured: { score: number };
+      uplift: number;
+      reload: unknown;
+    };
     expect(summary.configured.score).toBe(84);
     expect(summary.uplift).toBe(10);
     expect(summary.reload).toEqual({ runType: "fresh-document", readyMs: 900 });

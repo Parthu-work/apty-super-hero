@@ -7,7 +7,17 @@ import {
   handleDomVerifyMessage,
 } from "./dom-verify-responder";
 
-function ask(message: Record<string, unknown>): Promise<any> {
+interface VerifyReply {
+  success: boolean;
+  error?: string;
+  data: {
+    selections: { byConfig: Record<string, { selector: string }> }[];
+    navigationFacts: unknown;
+    replays: { byConfig: Record<string, unknown> }[];
+  };
+}
+
+function ask(message: Record<string, unknown>): Promise<VerifyReply> {
   return new Promise((resolve) => {
     if (!handleDomVerifyMessage(message, resolve)) resolve(undefined);
   });
@@ -52,11 +62,10 @@ describe("handleDomVerifyMessage", () => {
       timeOrigin: expect.any(Number),
       navigationType: expect.any(String),
     });
-    const byText = selections.map(
-      (s: { byConfig: Record<string, { selector: string }> }) =>
-        Object.fromEntries(
-          Object.entries(s.byConfig).map(([id, v]) => [id, v.selector]),
-        ),
+    const byText = selections.map((s) =>
+      Object.fromEntries(
+        Object.entries(s.byConfig).map(([id, v]) => [id, v.selector]),
+      ),
     );
     expect(byText[0]).toEqual({
       B: 'button[id="save-qx"]',
@@ -71,7 +80,7 @@ describe("handleDomVerifyMessage", () => {
       stored: selections,
     });
     expect(replay.success).toBe(true);
-    expect(replay.data.replays[0].byConfig).toMatchObject({
+    expect(replay.data.replays[0]?.byConfig).toMatchObject({
       B: { verdict: "NOT_RESOLVED" },
       K: { verdict: "DIRECT_STABLE" },
     });

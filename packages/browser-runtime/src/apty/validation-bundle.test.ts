@@ -303,7 +303,9 @@ describe("buildValidationBundle", () => {
       thresholds: resolveThresholds({}),
       versions: { extension: "1.2.3", chrome: null },
     });
-    const readiness = (bundle.page as any).readiness;
+    const { readiness } = bundle.page as {
+      readiness: { thresholds: unknown[] };
+    };
     expect(readiness).toMatchObject({
       scoreModel: "dr1",
       baseline: {
@@ -329,7 +331,7 @@ describe("buildValidationBundle", () => {
           } as unknown as DomHealthAuditResult,
           thresholds: resolveThresholds({}),
           versions: { extension: "1.2.3", chrome: null },
-        }).page as any
+        }).page as { readiness?: unknown }
       ).readiness,
     ).toEqual({ available: false, error: "no frame" });
     expect(bundleFor().page).not.toHaveProperty("readiness");

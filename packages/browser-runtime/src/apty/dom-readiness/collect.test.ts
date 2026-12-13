@@ -8,9 +8,12 @@ import {
   toReadinessFrameConfigs,
 } from "@apty/dom-snapshot";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { FrameInventoryEntry } from "../frame-audit";
+import type { AuditFrame } from "../frame-tree";
 
 const URL_ = "https://app.example.test/accounts";
-const listeners = new Set<(id: number, info: { status?: string }) => void>();
+type UpdateListener = (id: number, info: { status?: string }) => void;
+const listeners = new Set<UpdateListener>();
 let loads = 0;
 let freshOnReload = true;
 let headerPolicies: string[] | undefined;
@@ -23,7 +26,15 @@ function render() {
     <button data-testid="save">Save</button></main>`;
 }
 
-function respond(message: any) {
+type FrameContext = Parameters<typeof captureReadinessFrame>[2];
+
+interface FrameRequest extends FrameContext {
+  request: string;
+  configs: Parameters<typeof toReadinessFrameConfigs>[0];
+  stored: Parameters<typeof replayReadinessFrame>[1];
+}
+
+function respond(message: FrameRequest) {
   const context = {
     salt: message.salt,
     frameKey: message.frameKey,
@@ -71,8 +82,12 @@ const chromeMock = {
   tabs: {
     get: vi.fn(async (id: number) => ({ id, url: URL_ })),
     sendMessage: vi.fn(
-      (_tab: number, message: unknown, _options: unknown, callback: any) =>
-        callback(respond(message)),
+      (
+        _tab: number,
+        message: FrameRequest,
+        _options: unknown,
+        callback: (response: unknown) => void,
+      ) => callback(respond(message)),
     ),
     reload: vi.fn(async (tabId: number) => {
       loads++;
@@ -80,8 +95,8 @@ const chromeMock = {
       for (const listener of listeners) listener(tabId, { status: "complete" });
     }),
     onUpdated: {
-      addListener: (fn: any) => listeners.add(fn),
-      removeListener: (fn: any) => listeners.delete(fn),
+      addListener: (fn: UpdateListener) => listeners.add(fn),
+      removeListener: (fn: UpdateListener) => listeners.delete(fn),
     },
   },
   webNavigation: {
@@ -94,7 +109,7 @@ const chromeMock = {
     sendMessage: vi.fn(async () => ({ policies: headerPolicies })),
   },
 };
-(globalThis as any).chrome = chromeMock;
+Object.assign(globalThis, { chrome: chromeMock });
 
 import {
   framesFromInventory,
@@ -256,11 +271,11 @@ describe("helpers", () => {
       { frameId: 0, key: "top", role: "chrome", status: "captured" },
       { frameId: 3, key: "id:main", role: "application", status: "captured" },
       { frameId: 4, key: "id:x", role: "application", status: "failed" },
-    ] as any;
+    ] as unknown as FrameInventoryEntry[];
     expect(
       framesFromInventory(inventory, [
         { frameId: 3, url: "https://other.test/app" },
-      ] as any),
+      ] as unknown as AuditFrame[]),
     ).toEqual([
       { frameId: 3, frameKey: "id:main", url: "https://other.test/app" },
     ]);

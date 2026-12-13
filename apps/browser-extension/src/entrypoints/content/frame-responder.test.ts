@@ -655,7 +655,8 @@ describe("DOM Config requests", () => {
       });
       expect(reply.success).toBe(true);
       const verdicts = reply.data.replays.map(
-        (r: any) => r.byConfig.baseline.verdict,
+        (r: { byConfig: { baseline: { verdict: string } } }) =>
+          r.byConfig.baseline.verdict,
       );
       expect(verdicts).toHaveLength(3);
       expect(verdicts).toContain("NOT_RESOLVED");
