@@ -6,7 +6,11 @@
  * come only from the input.
  */
 import { fnv1a } from "@apty/dom-snapshot";
-import { type AnalyzedPage, classifyPage } from "./classify.js";
+import {
+  type AnalyzedPage,
+  classifyPage,
+  elementObservedChanges,
+} from "./classify.js";
 import {
   clickAdvance,
   containerScoreThreshold,
@@ -144,6 +148,7 @@ export function buildDomConfigReport(
 ): DomConfigReport {
   const policy = noisePolicy(options.ignoredRoots);
   const lens = lensOf(capture.minimised);
+  const elementEvidence = options.elementEvidence;
   const truncations: TruncationEntry[] = [];
   const sortedPages = sortPages(capture.pages);
   if (sortedPages.length > DOM_CONFIG_LIMITS.maxPages) {
@@ -203,6 +208,13 @@ export function buildDomConfigReport(
           diff,
           policy,
           lens,
+          elementEvidence?.[page.pageId]
+            ? {
+                elementChanges: elementObservedChanges(
+                  elementEvidence[page.pageId]!,
+                ),
+              }
+            : {},
         ),
       };
     });
@@ -215,6 +227,7 @@ export function buildDomConfigReport(
         partialSelectors.map((row) => row.attribute),
       ),
       lens,
+      ...(options.deploysOften ? { deploysOften: true } : {}),
     },
   );
   const attributePriority = deriveAttributePriority(analyzed, policy, {

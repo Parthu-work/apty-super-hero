@@ -194,7 +194,7 @@ export function derivePartialSelectors(
   const stable = new Map<string, Set<string>>();
   for (const page of pages) {
     for (const item of page.classified.items) {
-      if (item.bucket !== "stable" || !item.verified) continue;
+      if (item.bucket !== "verified-stable") continue;
       const set = stable.get(item.name) ?? new Set<string>();
       set.add(item.value);
       stable.set(item.name, set);

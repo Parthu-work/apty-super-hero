@@ -9,7 +9,10 @@ import {
   mergeDomConfig,
   type PartialSelectorCondition,
 } from "@apty/dom-snapshot";
-import { toRuleNode } from "../dom-config/apty-export.js";
+import {
+  PARTIAL_ROWS_FUNCTION,
+  toRuleNode,
+} from "../dom-config/apty-export.js";
 import type { PartialSelectorRule, Rule } from "../dom-config/types.js";
 import { isIndependentRun } from "../dom-evidence/run-types.js";
 import { DEFAULT_VERIFY_LIMITS } from "./limits.js";
@@ -24,9 +27,7 @@ import type {
 export const BASELINE_CONFIG_ID = "B";
 export const COMBINED_CONFIG_ID = "B+K*";
 
-/** 5.x's server builds the partial function from the rows on save; only its presence matters to the merge and the compiler. */
-export const PARTIAL_ROWS_FUNCTION =
-  "/* compiled from partialSelectorsConditions */";
+export { PARTIAL_ROWS_FUNCTION };
 
 export function candidateConfigId(ruleId: string): string {
   return `B+${ruleId}`;

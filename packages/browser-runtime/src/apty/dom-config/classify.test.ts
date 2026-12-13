@@ -1,7 +1,12 @@
+import type { ElementRecord } from "@apty/dom-snapshot";
 import { describe, expect, it } from "vitest";
+import type { RunType } from "../dom-evidence/run-types";
 import { analyze, profile, run, values } from "./__tests__/fixtures";
-import { recordKindOf } from "./classify";
+import { classifyPage, elementObservedChanges, recordKindOf } from "./classify";
+import { diffPageRuns } from "./diff-runs";
+import { flattenRun } from "./flatten";
 import { generateRules } from "./generate-rules";
+import { noisePolicy } from "./noise";
 
 function twoRuns(
   first: Record<string, Record<string, number>>,
@@ -13,121 +18,335 @@ function twoRuns(
   ]);
 }
 
-describe("classifyPage", () => {
-  it("puts every value in its bucket", () => {
-    const shared = {
-      class: values(
-        "apty-widget-frame",
-        "tether-element",
-        "ui-state-active",
-        "ag-row-even",
-        "RptTable",
+type Attrs = Record<string, Record<string, number>>;
+
+interface PageSetup {
+  runs: Attrs[];
+  runTypes?: RunType[];
+  elementChanges?: Map<string, Set<string>>;
+}
+
+const LABELS = ["initial", "after-reload", "repeat"] as const;
+
+function classified({ runs, runTypes, elementChanges }: PageSetup) {
+  const policy = noisePolicy();
+  const flats = runs.map((attrs, i) =>
+    flattenRun(
+      run(LABELS[Math.min(i, 2)]!, profile(attrs), {
+        ...(runTypes?.[i] ? { runType: runTypes[i] } : {}),
+      }),
+      policy,
+    ),
+  );
+  const page = classifyPage(
+    "p1",
+    "p1",
+    flats,
+    diffPageRuns(flats, policy),
+    policy,
+    undefined,
+    elementChanges ? { elementChanges } : {},
+  );
+  const item = (name: string, value: string) =>
+    page.items.find((i) => i.name === name && i.value === value);
+  return { page, item, bucketOf: (n: string, v: string) => item(n, v)?.bucket };
+}
+
+const once = (attrs: Attrs): PageSetup => ({ runs: [attrs] });
+const twice = (attrs: Attrs, second: Attrs = attrs): PageSetup => ({
+  runs: [attrs, second],
+});
+const GUID = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
+
+describe("classifyPage: bucket precedence (design 5.1, first match wins)", () => {
+  it.each<[string, PageSetup, string, string, string]>([
+    [
+      "noise outranks a change",
+      twice({ class: values("apty-widget-frame") }, {}),
+      "class",
+      "apty-widget-frame",
+      "noise",
+    ],
+    [
+      "Apty's defaults outrank a change",
+      twice({ id: values("provCheck_1009116120") }, {}),
+      "id",
+      "provCheck_1009116120",
+      "covered-by-defaults",
+    ],
+    [
+      "an element-level change outranks a value present in every run",
+      {
+        ...twice({ "data-state": values("open", "closed") }),
+        elementChanges: new Map([["data-state", new Set(["open", "closed"])]]),
+      },
+      "data-state",
+      "open",
+      "element-observed-change",
+    ],
+    [
+      "a set-level change outranks a PII shape",
+      twice(
+        { title: values("555-123-4567") },
+        { title: values("555-123-9999") },
       ),
-      "aria-expanded": values("true"),
-      width: values("100%"),
-      title: values("jane.doe@example.com"),
-      "data-row-id": values("98765"),
-      name: values("firstName"),
-    };
-    const { bucketOf } = twoRuns(
+      "title",
+      "555-123-4567",
+      "set-observed-change",
+    ],
+    [
+      "verified stable outranks a build-hash shape",
+      twice({ class: values("css-1a2b3c") }),
+      "class",
+      "css-1a2b3c",
+      "verified-stable",
+    ],
+    [
+      "verified stable outranks a digit pattern",
+      twice({ class: values("col-md-6", "col-md-4") }),
+      "class",
+      "col-md-6",
+      "verified-stable",
+    ],
+    [
+      "verified stable outranks a state attribute",
+      twice({ "aria-expanded": values("false") }),
+      "aria-expanded",
+      "false",
+      "verified-stable",
+    ],
+    [
+      "verified stable outranks a GUID",
+      twice({ "data-key": values(GUID) }),
+      "data-key",
+      GUID,
+      "verified-stable",
+    ],
+    [
+      "a counter seen unchanged in one build's reloads is only predicted",
+      twice({ "data-view-id": values("ember123") }),
+      "data-view-id",
+      "ember123",
+      "predicted-dynamic",
+    ],
+    [
+      "a counter seen unchanged in a new session is verified",
       {
-        ...shared,
-        id: values("provCheck_1009116120", "ui-id-1", "ui-id-2", "home-table"),
-        href: values("/patients/1234567/chart", "/a?nocache=1"),
+        runs: [
+          { "data-view-id": values("ember123") },
+          { "data-view-id": values("ember123") },
+        ],
+        runTypes: ["initial", "new-session"],
       },
-      {
-        ...shared,
-        id: values("provCheck_1009116120", "ui-id-1", "ui-id-2", "home-table"),
-        href: values("/patients/1234567/chart", "/a?nocache=2"),
-      },
-    );
-    expect(bucketOf("class", "apty-widget-frame")).toBe("noise");
-    expect(bucketOf("id", "provCheck_1009116120")).toBe("covered-by-defaults");
-    expect(bucketOf("class", "tether-element")).toBe("covered-by-defaults");
-    expect(bucketOf("href", "/a?nocache=1")).toBe("observed-change");
-    expect(bucketOf("id", "ui-id-1")).toBe("pattern");
-    expect(bucketOf("href", "/patients/1234567/chart")).toBe("record-specific");
-    expect(bucketOf("data-row-id", "98765")).toBe("record-specific");
-    expect(bucketOf("aria-expanded", "true")).toBe("state-driven");
-    expect(bucketOf("class", "ui-state-active")).toBe("state-driven");
-    expect(bucketOf("class", "ag-row-even")).toBe("state-driven");
-    expect(bucketOf("width", "100%")).toBe("layout-only");
-    expect(bucketOf("title", "jane.doe@example.com")).toBe("pii");
-    expect(bucketOf("id", "home-table")).toBe("stable");
-    expect(bucketOf("class", "RptTable")).toBe("stable");
+      "data-view-id",
+      "ember123",
+      "verified-stable",
+    ],
+    [
+      "an unverified build hash is predicted dynamic, before its digit pattern",
+      once({ class: values("css-1a2b3c", "css-9z8y7x") }),
+      "class",
+      "css-1a2b3c",
+      "predicted-dynamic",
+    ],
+    [
+      "digit patterns no run verified",
+      once({ id: values("step1", "step2") }),
+      "id",
+      "step1",
+      "pattern",
+    ],
+    [
+      "a record in any attribute, not only URLs and data-*",
+      once({ title: values(`order ${GUID}`) }),
+      "title",
+      `order ${GUID}`,
+      "record-specific",
+    ],
+    [
+      "a state attribute no run verified",
+      once({ "aria-expanded": values("true") }),
+      "aria-expanded",
+      "true",
+      "state-driven",
+    ],
+    [
+      "a state class no run verified",
+      once({ class: values("ui-state-active") }),
+      "class",
+      "ui-state-active",
+      "state-driven",
+    ],
+    [
+      "a layout attribute no run verified",
+      once({ width: values("100%") }),
+      "width",
+      "100%",
+      "layout-only",
+    ],
+    [
+      "a PII value",
+      once({ title: values("jane.doe@example.com") }),
+      "title",
+      "jane.doe@example.com",
+      "pii",
+    ],
+    [
+      "a PII value is never kept as verified stable",
+      twice({ title: values("jane.doe@example.com") }),
+      "title",
+      "jane.doe@example.com",
+      "pii",
+    ],
+    [
+      "a record number (5+ digits, PII-shaped) is never verified stable",
+      twice({ href: values("/patients/1234567/chart") }),
+      "href",
+      "/patients/1234567/chart",
+      "record-specific",
+    ],
+    [
+      "everything else",
+      once({ id: values("home-table") }),
+      "id",
+      "home-table",
+      "stable",
+    ],
+    [
+      "aria-label is identity, not state (B18)",
+      once({ "aria-label": values("Save") }),
+      "aria-label",
+      "Save",
+      "stable",
+    ],
+  ])("%s", (_name, setup, name, value, bucket) => {
+    expect(classified(setup).bucketOf(name, value)).toBe(bucket);
   });
 
-  it("leaves ui-id-1 to the pattern rule while Apty's default already ignores provCheck ids", () => {
-    const { bucketOf } = twoRuns({
-      id: values("ui-id-1", "provCheck_1009116120"),
+  it("keeps a name-shaped generated attribute a pattern even when its value is unchanged", () => {
+    const { item } = classified(
+      twice({ "_ngcontent-ng-c2000688275": values("") }),
+    );
+    expect(item("_ngcontent-ng-c2000688275", "")).toMatchObject({
+      bucket: "pattern",
+      namePattern: true,
     });
-    expect(bucketOf("id", "provCheck_1009116120")).toBe("covered-by-defaults");
-    expect(bucketOf("id", "ui-id-1")).toBe("pattern");
   });
 
-  it("applies the buckets in order: a change outranks a pattern, a state name and a PII shape", () => {
-    const { bucketOf, classified } = twoRuns(
-      {
-        autocomplete: values("off_1729700000111", "off_1729700000999"),
-        "aria-controls": values("menu-1"),
-        title: values("555-123-4567"),
-      },
-      {
-        autocomplete: values("off_1729700000222", "off_1729700000999"),
-        "aria-controls": values("menu-2"),
-        title: values("555-123-9999"),
-      },
-    );
-    expect(bucketOf("autocomplete", "off_1729700000111")).toBe(
-      "observed-change",
-    );
-    // Seen in both runs, so verified: never a pattern (B13); its digit run is a PII shape.
-    expect(bucketOf("autocomplete", "off_1729700000999")).toBe("pii");
-    expect(bucketOf("aria-controls", "menu-1")).toBe("observed-change");
-    expect(bucketOf("title", "555-123-4567")).toBe("observed-change");
-    expect(classified.items.find((i) => i.value === "555-123-4567")?.pii).toBe(
-      "phone",
-    );
+  it("records the counter's runs and the shape that predicted it", () => {
+    const { item } = classified(twice({ "data-view-id": values("ember123") }));
+    expect(item("data-view-id", "ember123")).toMatchObject({
+      frameworkCounter: true,
+      verifiedRuns: ["initial", "after-reload"],
+      dynamicShape: { id: "ember", tag: "counter" },
+    });
   });
 
   it("names the query parameter that changed for the same link", () => {
-    const { classified } = twoRuns(
-      { href: values("/visits?visitDate=10/22/2026&tab=open") },
-      { href: values("/visits?visitDate=10/23/2026&tab=open") },
+    const { page } = classified(
+      twice(
+        { href: values("/visits?visitDate=10/22/2026&tab=open") },
+        { href: values("/visits?visitDate=10/23/2026&tab=open") },
+      ),
     );
-    expect(classified.items.map((i) => i.changedParams)).toEqual([
+    expect(page.items.map((i) => i.changedParams)).toEqual([
       ["visitDate"],
       ["visitDate"],
     ]);
   });
 
-  it("marks a value verified only when every compared run had it", () => {
-    const { classified } = analyze([
-      run("initial", profile({ id: values("a") })),
-    ]);
-    expect(classified.items[0]).toMatchObject({
-      bucket: "stable",
-      verified: false,
-    });
-    const compared = twoRuns({ id: values("a") });
-    expect(compared.classified.items[0]).toMatchObject({
-      bucket: "stable",
-      verified: true,
-    });
+  it("marks a value verified only when every compared run had it, and a repeat proves nothing new", () => {
+    expect(classified(once({ id: values("a") })).item("id", "a")).toMatchObject(
+      { bucket: "stable", verified: false },
+    );
+    expect(
+      classified(twice({ id: values("a") })).item("id", "a"),
+    ).toMatchObject({ bucket: "verified-stable", verified: true });
+    expect(
+      classified(twice({ id: values("a") }, { id: values("b") })).item(
+        "id",
+        "a",
+      )?.bucket,
+    ).toBe("set-observed-change");
   });
-  it("treats only state aria-* attributes as state; aria-label and its kin are identity (B18)", () => {
-    const { bucketOf } = twoRuns({
-      "aria-expanded": values("false"),
-      "aria-hidden": values("true"),
-      "aria-label": values("Save"),
-      "aria-labelledby": values("save-title"),
-      "aria-describedby": values("save-help"),
-    });
-    expect(bucketOf("aria-expanded", "false")).toBe("state-driven");
-    expect(bucketOf("aria-hidden", "true")).toBe("state-driven");
-    expect(bucketOf("aria-label", "Save")).toBe("stable");
-    expect(bucketOf("aria-labelledby", "save-title")).toBe("stable");
-    expect(bucketOf("aria-describedby", "save-help")).toBe("stable");
+
+  it("reads element-level evidence through the elementConfirmed names of fingerprinted runs", () => {
+    const fingerprinted = (value: string) =>
+      run(
+        "initial",
+        profile(
+          { "data-state": values(value) },
+          {
+            elementFingerprints: [
+              { fingerprint: "f1", attributeHashes: { "data-state": value } },
+            ],
+          },
+        ),
+      );
+    const policy = noisePolicy();
+    const flats = [fingerprinted("open"), fingerprinted("closed")].map((r) =>
+      flattenRun(r, policy),
+    );
+    const page = classifyPage(
+      "p1",
+      "p1",
+      flats,
+      diffPageRuns(flats, policy),
+      policy,
+    );
+    expect(page.items.map((i) => i.bucket)).toEqual([
+      "element-observed-change",
+      "element-observed-change",
+    ]);
+  });
+});
+
+describe("elementObservedChanges", () => {
+  const record = (key: string, ordinal: number, attrs: [string, string][]) =>
+    ({
+      key,
+      group: { id: key, size: 1, ordinal },
+      attributes: attrs.map(([name, value]) => ({ name, value })),
+    }) as unknown as ElementRecord;
+
+  it("pairs elements by correlation key and ordinal, class by token, across an independent run", () => {
+    const changes = elementObservedChanges([
+      {
+        runType: "initial",
+        records: [
+          record("k1", 0, [
+            ["id", ":r1:"],
+            ["class", "MuiButton css-aaa111"],
+          ]),
+          record("k2", 0, [["id", "keep"]]),
+        ],
+      },
+      {
+        runType: "fresh-document",
+        records: [
+          record("k1", 0, [
+            ["id", ":r7:"],
+            ["class", "MuiButton css-aaa111"],
+          ]),
+          record("k2", 0, [["id", "keep"]]),
+          record("k3", 0, [["id", "new"]]),
+        ],
+      },
+    ]);
+    expect(changes).toEqual(new Map([["id", new Set([":r1:", ":r7:"])]]));
+  });
+
+  it("takes no evidence from a repeat or from two initial runs", () => {
+    const runs = (types: RunType[]) =>
+      elementObservedChanges(
+        types.map((runType, i) => ({
+          runType,
+          records: [record("k1", 0, [["id", `v${i}`]])],
+        })),
+      );
+    expect(runs(["initial", "repeat"]).size).toBe(0);
+    expect(runs(["initial", "initial"]).size).toBe(0);
+    expect(runs(["fresh-document", "sibling-record"]).size).toBe(1);
   });
 });
 
@@ -158,7 +377,7 @@ describe("a frame src with a port", () => {
       href: values("/patients/1234567/chart"),
     });
     expect(page.bucketOf("src", "http://localhost:49321/frame.html")).toBe(
-      "stable",
+      "verified-stable",
     );
     expect(page.classified.items.find((i) => i.name === "src")?.pii).toBeNull();
     expect(page.bucketOf("href", "/patients/1234567/chart")).toBe(
@@ -173,12 +392,12 @@ describe("a frame src with a port", () => {
       id: values("step1", "step2"),
       "data-view-id": values("ember123"),
     });
-    expect(bucketOf("class", "col-md-6")).toBe("stable");
-    expect(bucketOf("id", "step1")).toBe("stable");
+    expect(bucketOf("class", "col-md-6")).toBe("verified-stable");
+    expect(bucketOf("id", "step1")).toBe("verified-stable");
     expect(
       classified.items.find((i) => i.value === "step1")?.patternShape,
     ).toBe(true);
-    expect(bucketOf("data-view-id", "ember123")).toBe("pattern");
+    expect(bucketOf("data-view-id", "ember123")).toBe("predicted-dynamic");
     expect(
       classified.items.find((i) => i.value === "ember123")?.verifiedRuns,
     ).toEqual(["initial", "after-reload"]);

@@ -1,8 +1,14 @@
 export {
   type AptyDomConfig,
+  type AptyExportV2,
   type AptyPartialSelectorCondition,
   type AptyRuleNode,
+  type ExportChoices,
+  effectiveConfig,
+  isExportedV2,
+  overridesSchema,
   toAptyDomConfig,
+  toAptyDomConfigV2,
   toRuleNode,
 } from "./apty-export.js";
 export { buildDomConfigReport } from "./build-report.js";
@@ -49,18 +55,30 @@ export {
 } from "./limits.js";
 export { type MinimiseOptions, minimiseCapture } from "./minimise.js";
 export { renderDomConfigMarkdown } from "./render-markdown.js";
+export {
+  baselineConfig,
+  parseTenantDomConfig,
+  presetConfig,
+  TENANT_CONFIG_MAX_CHARS,
+  type TenantConfigResult,
+} from "./tenant-config.js";
 export type {
   ApplicationCapture as DomConfigApplicationCapture,
+  BaselineSource as DomConfigBaselineSource,
   DomConfigReport,
   DomConfigReportOptions,
   DomEventRule as DomConfigDomEventRule,
   DomProfile,
   DomProfileV2,
+  EffectiveConfig as DomConfigEffectiveConfig,
+  InexpressibleItem as DomConfigInexpressibleItem,
   PageCapture as DomConfigPageCapture,
   PartialSelectorRule as DomConfigPartialSelectorRule,
   ProfileRun as DomConfigRun,
+  ReportVerification as DomConfigReportVerification,
   Rule as DomConfigRule,
   RuleCondition as DomConfigRuleCondition,
+  RuleVerificationSummary as DomConfigRuleVerification,
   RunLabel as DomConfigRunLabel,
   RunMeta as DomConfigRunMeta,
   Setting as DomConfigSetting,

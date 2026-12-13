@@ -1,18 +1,23 @@
 /**
  * Puts every id value, class token and other attribute value of a page in
- * exactly one bucket, first match wins (R1.4): noise, covered by Apty's
- * defaults, observed change, pattern, record-specific, state-driven,
- * layout-only, PII-bearing, stable. An attribute is ignored because it
- * changed, follows a dynamic pattern or names a record, never because of
- * what it holds; the state, layout and PII buckets are heuristics and are
- * labeled as such. `looksDynamic` is deliberately not used: the buckets
- * here are their own definition (docs/development/dom-config.md).
+ * exactly one bucket, first match wins (DOM Readiness design, section
+ * 5.1): noise, covered by Apty's defaults, element-observed change,
+ * set-observed change, verified stable, predicted dynamic, pattern,
+ * record-specific, state-driven, layout-only, PII-bearing, stable.
+ * Evidence outranks shape: a value seen unchanged in the runs is kept
+ * whatever it looks like, and a shape only predicts. The state, layout
+ * and PII buckets are heuristics and are labeled as such. `looksDynamic`
+ * is deliberately not used (docs/development/dom-config.md).
  */
 import {
   classifyUnstableClass,
   DEFAULT_IGNORE,
+  type DynamicShapeTag,
+  type ElementRecord,
   isUnstableAttributeName,
+  matchDynamicShape,
 } from "@apty/dom-snapshot";
+import { isIndependentRun, type RunType } from "../dom-evidence/run-types.js";
 import { type PageDiff, valuesByName } from "./diff-runs.js";
 import type { FlatRun } from "./flatten.js";
 import {
@@ -25,7 +30,6 @@ import {
 import {
   hasDigitSlot,
   isUrlLike,
-  isUrlName,
   type PiiShape,
   piiShapeOf,
   queryParams,
@@ -40,7 +44,10 @@ import { RAW_LENS, type ValueLens, type ValueTraits } from "./value-lens.js";
 export type Bucket =
   | "noise"
   | "covered-by-defaults"
-  | "observed-change"
+  | "element-observed-change"
+  | "set-observed-change"
+  | "verified-stable"
+  | "predicted-dynamic"
   | "pattern"
   | "record-specific"
   | "state-driven"
@@ -72,10 +79,18 @@ export interface ClassifiedItem {
   namePattern: boolean;
   /** Verified stable, though shaped like a pattern (`step1`, `col-md-6`): kept, never pattern. */
   patternShape: boolean;
-  /** Shaped like a framework counter (`ember123`, `j_idt5`): pattern in review even when verified. */
+  /** Shaped like a framework counter (`ember123`, `j_idt5`): verified only by a new session or a next build. */
   frameworkCounter: boolean;
   /** A verified framework counter: the runs it was the same in, all of one session and build. */
   verifiedRuns: RunLabel[];
+  /** The shape-library entry the value (or, for `class`, the token) matches, when any. */
+  dynamicShape: { id: string; tag: DynamicShapeTag } | null;
+}
+
+export function isObservedChange(bucket: Bucket): boolean {
+  return (
+    bucket === "element-observed-change" || bucket === "set-observed-change"
+  );
 }
 
 export interface ClassifiedPage {
@@ -87,6 +102,8 @@ export interface ClassifiedPage {
   elementConfirmed: ReadonlySet<string>;
   /** Whole class values seen in any run. */
   classValues: string[];
+  /** The run types of the eligible runs. */
+  runTypes: RunType[];
 }
 
 /** One page with everything the engine derived from its runs. */
@@ -96,6 +113,97 @@ export interface AnalyzedPage {
   runs: FlatRun[];
   diff: PageDiff;
   classified: ClassifiedPage;
+}
+
+const LABEL_RUN_TYPE: Record<RunLabel, RunType> = {
+  initial: "initial",
+  "after-reload": "fresh-document",
+  repeat: "repeat",
+};
+
+/** The run type a run earned: set by whoever proved it, else read from its label. */
+export function runTypeOf(meta: {
+  label: RunLabel;
+  runType?: RunType;
+}): RunType {
+  return meta.runType ?? LABEL_RUN_TYPE[meta.label];
+}
+
+/** Run types that can show a per-render or per-session counter changing (MASTER-DR1, section 7, bucket 5). */
+const COUNTER_PROOF_RUN_TYPES: ReadonlySet<RunType> = new Set([
+  "new-session",
+  "next-build",
+]);
+
+export interface ElementEvidenceRun {
+  runType: RunType;
+  records: readonly ElementRecord[];
+}
+
+function recordValues(record: ElementRecord): Map<string, Set<string>> {
+  const byName = new Map<string, Set<string>>();
+  for (const { name, value } of record.attributes) {
+    const tokens =
+      name === "class" ? value.split(/\s+/).filter(Boolean) : [value];
+    const set = byName.get(name) ?? new Set<string>();
+    for (const token of tokens) set.add(token);
+    byName.set(name, set);
+  }
+  return byName;
+}
+
+/**
+ * Values the same correlated element (key and group ordinal) carried in
+ * one run and not in another, where at least one of the two runs is
+ * independent: per attribute name (`class` per token), the values on
+ * either side of the change.
+ */
+export function elementObservedChanges(
+  runs: readonly ElementEvidenceRun[],
+): Map<string, Set<string>> {
+  const changed = new Map<string, Set<string>>();
+  const indexed = runs.map((run) => ({
+    runType: run.runType,
+    byKey: new Map(
+      run.records.map((record) => [
+        `${record.key}\u0000${record.group.ordinal}`,
+        recordValues(record),
+      ]),
+    ),
+  }));
+  for (let i = 0; i < indexed.length; i++) {
+    for (let j = i + 1; j < indexed.length; j++) {
+      const a = indexed[i]!;
+      const b = indexed[j]!;
+      if (a.runType === "repeat" || b.runType === "repeat") continue;
+      if (!isIndependentRun(a.runType) && !isIndependentRun(b.runType)) {
+        continue;
+      }
+      for (const [key, aValues] of a.byKey) {
+        const bValues = b.byKey.get(key);
+        if (!bValues) continue;
+        for (const name of new Set([...aValues.keys(), ...bValues.keys()])) {
+          const left = aValues.get(name);
+          const right = bValues.get(name);
+          if (!left || !right) continue;
+          const differing = [
+            ...[...left].filter((v) => !right.has(v)),
+            ...[...right].filter((v) => !left.has(v)),
+          ];
+          if (differing.length === 0) continue;
+          const set = changed.get(name) ?? new Set<string>();
+          for (const value of differing) set.add(value);
+          changed.set(name, set);
+        }
+      }
+    }
+  }
+  return changed;
+}
+
+export interface ClassifyContext {
+  /** Element-level evidence: values a correlated element changed between runs (`elementObservedChanges`). */
+  elementChanges?: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 const LAYOUT_ATTRIBUTES = new Set([
@@ -155,26 +263,9 @@ export function isStateClass(token: string): boolean {
   );
 }
 
-/**
- * Ids frameworks number per render (JSF, Angular Material, jQuery UI, GWT,
- * Ext JS, Ember, Radix, React `useId`): the same across reloads of one
- * build is no evidence they survive a new session or deploy.
- */
-const FRAMEWORK_COUNTERS: readonly RegExp[] = [
-  /(?:^|[:_-])j_idt\d+(?:[:_-]|$)/,
-  /^mat-[a-z-]+-\d+$/,
-  /^ui-id-\d+$/,
-  /^gwt-uid-\d+$/,
-  /^x-auto-\d+$/,
-  /^ember\d+$/,
-  /^ext-gen\d+$/,
-  /^radix-:r[0-9a-z]+:/,
-  /^:[Rr][0-9A-Za-z]+:$/,
-];
-
-/** @internal */
+/** A per-render or per-session counter from the shared shape library (`value-dynamics.ts`). @internal */
 export function isFrameworkCounter(value: string): boolean {
-  return FRAMEWORK_COUNTERS.some((shape) => shape.test(value));
+  return matchDynamicShape("", value)?.tag === "counter";
 }
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -291,6 +382,18 @@ function patternNames(names: readonly string[]): Set<string> {
   );
 }
 
+function dynamicShapeOf(
+  name: string,
+  value: string,
+  traits: ValueTraits,
+): ClassifiedItem["dynamicShape"] {
+  const shape = matchDynamicShape(name, value);
+  if (shape?.target === "value") return { id: shape.id, tag: shape.tag };
+  return traits.frameworkCounter
+    ? { id: "framework-counter", tag: "counter" }
+    : null;
+}
+
 export function classifyPage(
   pageId: string,
   label: string,
@@ -298,11 +401,18 @@ export function classifyPage(
   diff: PageDiff,
   policy: NoisePolicy,
   lens: ValueLens = RAW_LENS,
+  context: ClassifyContext = {},
 ): ClassifiedPage {
   const maps = runs.map(valuesByName);
   const eligibleMaps = diff.eligible.map((index) => maps[index]!);
   const compared = eligibleMaps.length >= 2;
   const eligibleLabels = diff.eligible.map((index) => runs[index]!.meta.label);
+  const eligibleRunTypes = diff.eligible.map((index) =>
+    runTypeOf(runs[index]!.meta),
+  );
+  const counterProven = eligibleRunTypes.some((type) =>
+    COUNTER_PROOF_RUN_TYPES.has(type),
+  );
   const items: ClassifiedItem[] = [];
   const names = sortedUnique(maps.flatMap((map) => [...map.keys()]));
   const nameIsPattern = patternNames(names);
@@ -317,15 +427,18 @@ export function classifyPage(
     }
     const kind = kindOf(name);
     const changed = diff.changed.get(name) ?? new Set<string>();
+    const elementChanged = context.elementChanges?.get(name);
+    const nameElementConfirmed = diff.elementConfirmed.has(name);
     const eligibleValues = eligibleMaps.map((map) => map.get(name));
-    const params = changed.size
-      ? changingParams(
-          new Set(
-            eligibleValues.flatMap((values) => [...(values?.keys() ?? [])]),
-          ),
-          lens,
-        )
-      : new Map<string, string[]>();
+    const params =
+      changed.size || elementChanged?.size
+        ? changingParams(
+            new Set(
+              eligibleValues.flatMap((values) => [...(values?.keys() ?? [])]),
+            ),
+            lens,
+          )
+        : new Map<string, string[]>();
 
     const pending: ClassifiedItem[] = [];
     const skeletons = new Map<string, number>();
@@ -362,6 +475,7 @@ export function classifyPage(
         patternShape: false,
         frameworkCounter: false,
         verifiedRuns: [],
+        dynamicShape: dynamicShapeOf(name, lens.standIn(value), traits),
       };
       if (item.bucket === "stable") {
         const skeleton = skeletonKeyOf(value);
@@ -377,22 +491,33 @@ export function classifyPage(
       const { value } = item;
       const traits = traitsOf.get(value)!;
       const skeletonCount = skeletons.get(skeletonKeyOf(value)) ?? 0;
-      if (changed.has(value)) {
-        item.bucket = "observed-change";
+      const counter = item.dynamicShape?.tag === "counter";
+      item.frameworkCounter = counter;
+      if (counter && item.verified) item.verifiedRuns = eligibleLabels;
+      // Privacy before persistence: a PII-shaped value seen unchanged is never kept as an anchor.
+      const verifiedStable =
+        item.verified && (!counter || counterProven) && item.pii === null;
+      if (
+        elementChanged?.has(value) ||
+        (changed.has(value) && nameElementConfirmed)
+      ) {
+        item.bucket = "element-observed-change";
+        item.changedParams = params.get(value) ?? [];
+      } else if (changed.has(value)) {
+        item.bucket = "set-observed-change";
         item.changedParams = params.get(value) ?? [];
       } else if (nameIsPattern.has(name)) {
+        // The generated part is in the name; a value seen unchanged says nothing about it.
         item.bucket = "pattern";
         item.namePattern = true;
-      } else if (traits.frameworkCounter) {
+      } else if (verifiedStable) {
+        item.bucket = "verified-stable";
+        item.patternShape = skeletonCount >= 2 || item.dynamicShape !== null;
+      } else if (item.dynamicShape) {
+        item.bucket = "predicted-dynamic";
+      } else if (skeletonCount >= 2) {
         item.bucket = "pattern";
-        item.frameworkCounter = true;
-        if (item.verified) item.verifiedRuns = eligibleLabels;
-      } else if (skeletonCount >= 2 && !item.verified) {
-        item.bucket = "pattern";
-      } else if (
-        (isUrlName(name) || traits.urlShaped || name.startsWith("data-")) &&
-        traits.record
-      ) {
+      } else if (traits.record) {
         item.bucket = "record-specific";
         item.recordKind = traits.record;
       } else if (
@@ -404,7 +529,6 @@ export function classifyPage(
       } else if (item.pii) {
         item.bucket = "pii";
       }
-      item.patternShape = item.bucket === "stable" && skeletonCount >= 2;
     }
   }
   return {
@@ -416,5 +540,6 @@ export function classifyPage(
     classValues: sortedUnique(
       runs.flatMap((run) => [...run.classValues.keys()]),
     ),
+    runTypes: sortedUnique(eligibleRunTypes) as RunType[],
   };
 }
