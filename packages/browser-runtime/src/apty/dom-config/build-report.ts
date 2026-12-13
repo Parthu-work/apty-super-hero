@@ -51,6 +51,7 @@ import type {
   RunSummary,
   TruncationEntry,
 } from "./types.js";
+import { lensOf } from "./value-lens.js";
 import {
   ASSUMPTIONS,
   buildNotMeasured,
@@ -72,8 +73,13 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(value) ?? "null";
 }
 
+/** Breaks ties between runs of the same label and time. */
+export function runSortKey(run: ProfileRun): string {
+  return run.minimised?.sortKey ?? fnv1a(canonicalJson(run));
+}
+
 function sortRuns(runs: ProfileRun[]): ProfileRun[] {
-  const keyed = runs.map((run) => ({ run, hash: fnv1a(canonicalJson(run)) }));
+  const keyed = runs.map((run) => ({ run, hash: runSortKey(run) }));
   keyed.sort(
     (a, b) =>
       LABEL_ORDER.indexOf(a.run.meta.label) -
@@ -137,6 +143,7 @@ export function buildDomConfigReport(
   options: DomConfigReportOptions = {},
 ): DomConfigReport {
   const policy = noisePolicy(options.ignoredRoots);
+  const lens = lensOf(capture.minimised);
   const truncations: TruncationEntry[] = [];
   const sortedPages = sortPages(capture.pages);
   if (sortedPages.length > DOM_CONFIG_LIMITS.maxPages) {
@@ -165,7 +172,7 @@ export function buildDomConfigReport(
       const kept = sorted.slice(0, DOM_CONFIG_LIMITS.maxRunsPerPage);
       sources.set(page.pageId, kept);
       const runs = kept.map((run, index) => {
-        const flat = flattenRun(run, policy);
+        const flat = flattenRun(run, policy, lens);
         const presence = detectNoisePresence(flat, policy);
         flat.meta = {
           ...flat.meta,
@@ -189,17 +196,25 @@ export function buildDomConfigReport(
         label: page.label,
         runs,
         diff,
-        classified: classifyPage(page.pageId, page.label, runs, diff, policy),
+        classified: classifyPage(
+          page.pageId,
+          page.label,
+          runs,
+          diff,
+          policy,
+          lens,
+        ),
       };
     });
 
-  const partialSelectors = derivePartialSelectors(analyzed);
+  const partialSelectors = derivePartialSelectors(analyzed, lens);
   const generated = generateRules(
     analyzed.map((page) => page.classified),
     {
       partialSelectorAttributes: new Set(
         partialSelectors.map((row) => row.attribute),
       ),
+      lens,
     },
   );
   const attributePriority = deriveAttributePriority(analyzed, policy, {

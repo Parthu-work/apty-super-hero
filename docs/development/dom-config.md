@@ -717,20 +717,58 @@ The SE's runbook is [`dom-config-runbook.md`](dom-config-runbook.md).
   the coverage marks, so the Coverage and Iframes sections of the Markdown
   are the engine's own; Copy all adds the Iframes and Coverage tables.
 
-## Kept on the device (K26 C1, D-DOM1)
+## Kept on the device (K26 C1, D-DOM1, D-DR8)
 
 The held capture is written to the extension's IndexedDB
 (`apty-dom-config-db`, `capture-keeper.ts`) each time it or the coverage
-marks change: the capture the engine built (its redaction and identifier
-checks already applied), the crawl's own result, the coverage marks, and
-the crawl's time and options. Nothing else is added. When the DOM Config
-page opens with nothing held, it offers **Resume capture** (the capture is
-held again and analyzed with today's ignored roots) or **Discard capture**.
-**Clear results** deletes it too. A kept capture older than the policy's
-`domConfigRetentionDays` (30 by default) is deleted when it is next read.
+marks change, minimised first (`minimise.ts`, B16):
+
+- A value that passes the D3 identifier check (`isSafeLiteral`), or that
+  Apty's noise matchers name (an extension `src`, an Apty id), stays.
+  Every other attribute value, class token, unsafe mutation-source id or
+  class and frame `src` becomes `#h:<fnv1a(salt+value)><fnv1a(value+salt)>:<shape>`,
+  shape one of `digits`, `hex`, `guid`, `url`, `text`, `pii`. The salt is
+  random per capture, kept with it (`capture.minimised.salt`) and reused
+  when the capture grows, so a run added after Resume pairs with the kept
+  runs (the store minimises it with the same salt).
+- Next to each token the capture keeps what the engine reads from the
+  value (`value-lens.ts`): its traits (PII shape, record kind, URL shape,
+  framework counter, state class, Apty's `tether` default), a salted hash
+  of its skeleton when a piece of it is not identifier-shaped, its query as
+  salted hashes (identifier-shaped parameter names kept), its length, and a
+  stand-in: digit runs as zeros of the same length, identifier-shaped
+  pieces and query names kept, the letters of other pieces masked by class
+  (`a`/`A` for hex letters, `T` kept, `x`/`X` otherwise), punctuation and
+  spaces kept. Every rule the engine writes has identifier-shaped literals
+  or is a fixed template, so it matches the stand-in exactly when it
+  matches the value; analysis of the kept capture gives byte-identical
+  rules, rejections, manual items and settings
+  (`minimise.test.ts` checks this on the pMD fixture plus values with
+  emails, names, GUIDs, timestamps, record URLs and a value past the
+  length cap). Runs keep their order through the raw run's sort key.
+- The crawl's own result is kept without its report and Markdown, and its
+  runs keep only their labels and states (for the page chips); Resume
+  analyzes the kept capture again.
+- The collector itself keeps a z-index source's id and class tokens only
+  when identifier-shaped or named by a noise matcher.
+
+Known differences on a resumed capture: partial selector conditions are
+not proposed from tokens (they have no words left); diffs show tokens; at
+a distinct-value or stored-character cap, ties between equally frequent
+values break in token order; a user's ignored-root entry that names a
+non-identifier id or class no longer matches it; a `Contains` rule on a
+parameter name also counts a value of the same attribute that has that
+name outside its query only in the raw capture. Nested `iframes` keys are
+URL shapes (D11), not tokens.
+
+When the DOM Config page opens with nothing held, it offers **Resume
+capture** (the capture is held again and analyzed with today's ignored
+roots) or **Discard capture**. **Clear results** deletes it too. A kept
+capture older than the policy's `domConfigRetentionDays` (30 by default)
+is deleted when the keeper opens, before every write, and when it is read.
 `tooling/e2e/dom-config-kept.e2e.test.mjs` checks this in Chromium: a
 capture taken in the side panel survives the browser closing and
-relaunching on the same profile, holds only what the panel held, resumes,
+relaunching on the same profile, keeps only the panel's fields, resumes,
 and is gone after Clear results.
 
 ## In a case (K26 C4)

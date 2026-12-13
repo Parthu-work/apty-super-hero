@@ -105,6 +105,17 @@ describe("collectDomProfile", () => {
     expect(profile.meta?.extensionNoisePresent).toBe(true);
   });
 
+  it("keeps a z-index source's id and class tokens only when identifier-shaped (B16)", async () => {
+    document.body.innerHTML = `
+      <div id="Jane Doe" class="layer jane.doe@example.com" style="position: fixed; z-index: 5000"></div>`;
+
+    const profile = await collectDomProfile(document, relaxed);
+
+    expect(profile.zIndexSources).toEqual([
+      { value: 5000, tag: "div", class: "layer", inline: true },
+    ]);
+  });
+
   it("records each frame element's real src and whether this document can read it, never entering it", async () => {
     document.body.innerHTML = `
       <iframe id="same"></iframe>

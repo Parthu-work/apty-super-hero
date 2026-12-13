@@ -14,6 +14,7 @@ export type {
 } from "@apty/dom-snapshot";
 
 import type { DomProfileV2 } from "@apty/dom-snapshot";
+import type { CaptureMinimisation } from "./value-lens.js";
 
 export type RunLabel = "initial" | "after-reload" | "repeat";
 
@@ -32,6 +33,8 @@ export interface RunMeta {
 export interface ProfileRun {
   meta: RunMeta;
   profile: DomProfileV2;
+  /** Its values were minimised for keeping (D-DR8); `sortKey` is the raw run's, so runs keep their order. */
+  minimised?: { sortKey: string };
 }
 
 export interface PageCapture {
@@ -45,6 +48,8 @@ export interface PageCapture {
 export interface ApplicationCapture {
   applicationName: string;
   pages: PageCapture[];
+  /** Set once the capture was minimised for keeping (D-DR8). */
+  minimised?: CaptureMinimisation;
 }
 
 /**

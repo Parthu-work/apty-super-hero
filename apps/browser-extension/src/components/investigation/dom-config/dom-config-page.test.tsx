@@ -802,6 +802,7 @@ describe("a capture kept on the device (K26 C1)", () => {
         kept = { ...value, savedAt: "2026-11-13T10:00:00.000Z" };
       }),
       load: vi.fn(async () => kept as never),
+      opened: Promise.resolve(),
       discard: vi.fn(async () => {
         kept = undefined;
       }),

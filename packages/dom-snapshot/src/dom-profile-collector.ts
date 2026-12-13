@@ -45,7 +45,7 @@ import {
   noiseSourceOf,
 } from "./ignored-roots.js";
 import { shadowRootOf } from "./shadow-roots.js";
-import { toUrlShape } from "./value-shapes.js";
+import { isSafeLiteral, toUrlShape } from "./value-shapes.js";
 
 export const DOM_PROFILE_LIMITS = {
   maxDistinctValuesPerAttribute: 5_000,
@@ -93,6 +93,33 @@ function shortText(value: string | null): string | undefined {
   if (!value) return undefined;
   const max = DOM_PROFILE_LIMITS.maxSourceTextLength;
   return value.length > max ? `${value.slice(0, max)}…` : value;
+}
+
+/** A z-index source's id as kept: identifier-shaped (D3) or one a noise matcher names; otherwise left out. */
+function keptSourceId(
+  id: string,
+  policy: readonly IgnoredRootMatcher[],
+): string | undefined {
+  if (!id) return undefined;
+  return isSafeLiteral(id) || matchIgnoredRootTarget({ id }, policy)
+    ? id
+    : undefined;
+}
+
+/** The class tokens of a z-index source that `keptSourceId`'s rule keeps. */
+function keptSourceClasses(
+  value: string | null,
+  policy: readonly IgnoredRootMatcher[],
+): string | undefined {
+  const kept = (value ?? "")
+    .split(/\s+/)
+    .filter(
+      (token) =>
+        token &&
+        (isSafeLiteral(token) ||
+          matchIgnoredRootTarget({ classes: [token] }, policy)),
+    );
+  return kept.length ? shortText(kept.join(" ")) : undefined;
 }
 
 /** The script's z-index reading: the computed value as a number, 0 for `auto` or anything unreadable. */
@@ -287,13 +314,16 @@ export async function collectDomProfile(
         if (inline && zIndex >= EXTENSION_ICON_Z_INDEX) {
           noiseSources.add("extension");
         }
+        const id = keptSourceId(element.id, policy);
+        const classes = keptSourceClasses(
+          element.getAttribute("class"),
+          policy,
+        );
         zIndexSources.push({
           value: zIndex,
           tag,
-          ...(element.id ? { id: shortText(element.id) } : {}),
-          ...(element.getAttribute("class")
-            ? { class: shortText(element.getAttribute("class")) }
-            : {}),
+          ...(id ? { id } : {}),
+          ...(classes ? { class: classes } : {}),
           inline,
         });
       }

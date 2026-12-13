@@ -38,6 +38,7 @@ import type {
   RuleOperator,
   RuleTarget,
 } from "./types.js";
+import { RAW_LENS, type ValueLens } from "./value-lens.js";
 
 interface Source {
   page: string;
@@ -258,9 +259,10 @@ interface Index {
   verified: Map<string, Set<string>>;
   /** Whole class values, as Apty tests them. */
   classValues: Set<string>;
+  lens: ValueLens;
 }
 
-function buildIndex(pages: ClassifiedPage[]): Index {
+function buildIndex(pages: ClassifiedPage[], lens: ValueLens): Index {
   const byName = new Map<
     string,
     Array<{ page: string; item: ClassifiedItem }>
@@ -291,7 +293,7 @@ function buildIndex(pages: ClassifiedPage[]): Index {
       }
     }
   }
-  return { byName, verifiedStable, verified, classValues };
+  return { byName, verifiedStable, verified, classValues, lens };
 }
 
 function draft(
@@ -349,7 +351,7 @@ const UNSAFE_LITERAL =
 const NO_SHARED_SHAPE =
   "Values changed between runs with no shared shape, and other values of this attribute stayed the same.";
 
-function collect(pages: ClassifiedPage[]): Collected {
+function collect(pages: ClassifiedPage[], lens: ValueLens): Collected {
   const drafts: Draft[] = [];
   const manual: ManualReviewItem[] = [];
   const coveredSources = new Map<
@@ -408,7 +410,7 @@ function collect(pages: ClassifiedPage[]): Collected {
           break;
         }
         case "covered-by-defaults": {
-          const skeleton = skeletonOf(item.value);
+          const skeleton = skeletonOf(lens.standIn(item.value));
           const regex = regexFromSkeleton(skeleton);
           const generalized =
             item.defaultRule !== "attribute-name" &&
@@ -470,7 +472,7 @@ function collect(pages: ClassifiedPage[]): Collected {
             }
             break;
           }
-          const skeleton = skeletonOf(item.value);
+          const skeleton = skeletonOf(lens.standIn(item.value));
           if (hasDigitSlot(skeleton)) {
             const regex = regexFromSkeleton(skeleton);
             if (literalsAreSafe(regex.literals)) {
@@ -538,7 +540,7 @@ function collect(pages: ClassifiedPage[]): Collected {
             );
             break;
           }
-          const regex = regexFromSkeleton(skeletonOf(item.value));
+          const regex = regexFromSkeleton(skeletonOf(lens.standIn(item.value)));
           if (literalsAreSafe(regex.literals)) {
             drafts.push(
               draft(
@@ -745,7 +747,11 @@ function validate(
       };
     }
   }
-  if (!draft.sources.every((s) => ruleMatches(rule, s.name, s.value))) {
+  if (
+    !draft.sources.every((s) =>
+      ruleMatches(rule, s.name, index.lens.standIn(s.value)),
+    )
+  ) {
     return {
       ok: false,
       manual: manualItem(
@@ -764,7 +770,9 @@ function validate(
     for (const key of index.verified.get(name) ?? []) {
       if (own.has(`${name}\u0000${key}`)) continue;
       const value = key.slice(key.indexOf("\u0000") + 1);
-      if (ruleMatches(rule, name, value)) matched.add(`${name}\u0000${value}`);
+      if (ruleMatches(rule, name, index.lens.standIn(value))) {
+        matched.add(`${name}\u0000${value}`);
+      }
     }
   }
   const stableMatches = matched.size;
@@ -883,9 +891,12 @@ function collateralTokens(rule: Rule, index: Index): number {
   if (!stable?.size) return 0;
   const lost = new Set<string>();
   for (const whole of index.classValues) {
-    if (!ruleMatches(rule, "class", whole)) continue;
+    if (!ruleMatches(rule, "class", index.lens.standIn(whole))) continue;
     for (const token of whole.split(/\s+/)) {
-      if (stable.has(token) && !ruleMatches(rule, "class", token)) {
+      if (
+        stable.has(token) &&
+        !ruleMatches(rule, "class", index.lens.standIn(token))
+      ) {
         lost.add(token);
       }
     }
@@ -900,7 +911,7 @@ function finalizeRule(draft: Draft, index: Index): Rule {
     for (const { item } of index.byName.get(name) ?? []) {
       if (item.bucket === "covered-by-defaults") continue;
       if (item.bucket === "noise" && draft.evidence !== "noise") continue;
-      if (ruleMatches(rule, item.name, item.value)) {
+      if (ruleMatches(rule, item.name, index.lens.standIn(item.value))) {
         counted.add(`${item.name}\u0000${item.value}`);
       }
     }
@@ -953,6 +964,7 @@ function mergeManual(items: ManualReviewItem[]): ManualReviewItem[] {
 export interface GenerateRulesOptions {
   /** Attributes the report proposes a Partial Selector row for. */
   partialSelectorAttributes?: ReadonlySet<string>;
+  lens?: ValueLens;
 }
 
 export function generateRules(
@@ -960,8 +972,9 @@ export function generateRules(
   options: GenerateRulesOptions = {},
 ): GeneratedRules {
   const partialRows = options.partialSelectorAttributes ?? new Set<string>();
-  const index = buildIndex(pages);
-  const { drafts, manual, covered } = collect(pages);
+  const lens = options.lens ?? RAW_LENS;
+  const index = buildIndex(pages, lens);
+  const { drafts, manual, covered } = collect(pages, lens);
   const accepted: Draft[] = [];
   const rejectedRules: RejectedRule[] = [];
   for (const d of dedupe(drafts)) {

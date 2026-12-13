@@ -23,6 +23,7 @@ import type {
   TruncationEntry,
   ZIndexSource,
 } from "./types.js";
+import { isMinimisedToken, RAW_LENS, type ValueLens } from "./value-lens.js";
 
 export interface FlatFrame {
   /** URL shape (D11) of the frame's real `src`, or null when the profile does not say. */
@@ -92,7 +93,8 @@ function isExtensionSrc(src: string | null, policy: NoisePolicy): boolean {
   return src !== null && attributeValueNoise("src", src, policy) !== null;
 }
 
-function storedValue(value: string): { stored: string; cut: boolean } {
+/** @internal */
+export function storedValue(value: string): { stored: string; cut: boolean } {
   const max = DOM_CONFIG_LIMITS.maxStoredValueLength;
   if (value.length <= max) return { stored: value, cut: false };
   return {
@@ -105,7 +107,15 @@ function hasContent(node: DomProfileNode): boolean {
   return Boolean(node.tags && Object.keys(node.tags).length > 0);
 }
 
-export function flattenRun(run: ProfileRun, policy: NoisePolicy): FlatRun {
+function frameSrcShape(src: string): string {
+  return isMinimisedToken(src) ? src : toUrlShape(src);
+}
+
+export function flattenRun(
+  run: ProfileRun,
+  policy: NoisePolicy,
+  lens: ValueLens = RAW_LENS,
+): FlatRun {
   const flat: FlatRun = {
     meta: run.meta,
     tags: new Map(),
@@ -144,7 +154,9 @@ export function flattenRun(run: ProfileRun, policy: NoisePolicy): FlatRun {
   const cutLengths = new Map<string, number>();
 
   const addValue = (name: string, value: string, count: number) => {
-    const { stored, cut } = storedValue(value);
+    const { stored, cut } = run.minimised
+      ? { stored: value, cut: lens.wasCut(value) }
+      : storedValue(value);
     if (cut) cutLengths.set(name, (cutLengths.get(name) ?? 0) + 1);
     if (name === "class") {
       flat.classValues.set(stored, (flat.classValues.get(stored) ?? 0) + count);
@@ -202,7 +214,7 @@ export function flattenRun(run: ProfileRun, policy: NoisePolicy): FlatRun {
     const kind = extension ? "extension" : "application";
     if (!run.profile.frames) {
       flat.frames.push({
-        src: src === null ? null : toUrlShape(src),
+        src: src === null ? null : frameSrcShape(src),
         crossOrigin:
           typeof frame.isCrossOrigin === "boolean" ? frame.isCrossOrigin : null,
         kind,
@@ -222,7 +234,7 @@ export function flattenRun(run: ProfileRun, policy: NoisePolicy): FlatRun {
   for (const record of run.profile.frames ?? []) {
     const src = record.src || record.resolvedSrc || null;
     flat.frames.push({
-      src: src === null ? null : toUrlShape(src),
+      src: src === null ? null : frameSrcShape(src),
       crossOrigin: record.crossOrigin,
       kind: isExtensionSrc(src, policy)
         ? "extension"
@@ -242,7 +254,7 @@ export function flattenRun(run: ProfileRun, policy: NoisePolicy): FlatRun {
   }
 
   capDistinctValues(flat);
-  capStoredChars(flat);
+  capStoredChars(flat, lens);
   for (const [name, dropped] of [...cutLengths].sort(([a], [b]) =>
     compareText(a, b),
   )) {
@@ -288,7 +300,7 @@ function capDistinctValues(flat: FlatRun): void {
 }
 
 /** Keeps the most frequent values, name by name in name order, until the run holds the most characters it may. */
-function capStoredChars(flat: FlatRun): void {
+function capStoredChars(flat: FlatRun, lens: ValueLens): void {
   let stored = 0;
   let dropped = 0;
   const names = [...flat.attributes.keys()].sort(compareText);
@@ -296,11 +308,12 @@ function capStoredChars(flat: FlatRun): void {
     const values = flat.attributes.get(name)!;
     const kept: Array<[string, number]> = [];
     for (const entry of [...values].sort(byCountThenValue)) {
-      if (stored + entry[0].length > DOM_CONFIG_LIMITS.maxStoredCharsPerRun) {
+      const length = lens.length(entry[0]);
+      if (stored + length > DOM_CONFIG_LIMITS.maxStoredCharsPerRun) {
         dropped++;
         continue;
       }
-      stored += entry[0].length;
+      stored += length;
       kept.push(entry);
     }
     if (kept.length < values.size) {
