@@ -393,7 +393,7 @@ describe("DOM Readiness on the DOM Health page (DR1 S5)", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Check this page" }));
 
-    const { readiness } = mockRunDomHealthAudit.mock.calls[0]?.[1];
+    const readiness = mockRunDomHealthAudit.mock.calls[0]?.[1]?.readiness;
     expect(readiness).toMatchObject({
       baselineSource: "preset+tenant",
       applicationType: "WORKDAY",
