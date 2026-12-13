@@ -19,6 +19,11 @@ export {
   type VerifyLimits,
 } from "./limits.js";
 export {
+  PILOT_EVIDENCE_SCHEMA,
+  type PilotEvidence,
+  pilotEvidence,
+} from "./pilot-evidence.js";
+export {
   BASELINE_CONFIG_ID,
   COMBINED_CONFIG_ID,
   candidateConfigId,

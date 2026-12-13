@@ -199,6 +199,10 @@ export function exportFileName(applicationName: string, extension: string) {
   return `apty-dom-config-${slug(applicationName, "application")}.${extension}`;
 }
 
+export function pilotEvidenceFileName(applicationName: string): string {
+  return `apty-dom-readiness-pilot-evidence-${slug(applicationName, "application")}.json`;
+}
+
 export function profileFileName(pageLabel: string, run: number): string {
   return `apty-dom-profile-${slug(pageLabel, "page")}-run-${run}.json`;
 }

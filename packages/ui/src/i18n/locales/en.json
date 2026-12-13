@@ -1066,6 +1066,10 @@
         "selectors": "its selectors carry record-shaped values"
       },
       "failed": "Drift check failed: {{error}}"
+    },
+    "pilot": {
+      "download": "Download pilot evidence",
+      "hint": "For the DOM Readiness pilot record: the verified rule ids, what this export includes, and the drift breaks. Rule ids, counts and hashes only, no page URLs or text."
     }
   },
   "skillDetails": {

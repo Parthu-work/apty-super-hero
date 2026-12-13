@@ -241,5 +241,30 @@ describe("DOM Config v2 on the page", () => {
     expect(
       screen.getAllByTestId("drift-break").map((item) => item.textContent),
     ).toEqual(["span.css-a1b2c3 · span (button) · NOT_RESOLVED"]);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Download pilot evidence" }),
+    );
+    const text = await downloads.at(-1)!.text();
+    const evidence = JSON.parse(text);
+    expect(evidence.schema).toBe("apty-dom-readiness-pilot-evidence/1");
+    const accepted = evidence.domConfig.rules.filter(
+      (rule: { status: string }) => rule.status === "accepted",
+    );
+    expect(accepted).toHaveLength(2);
+    for (const rule of accepted) expect(rule.exported).toBe(true);
+    expect(evidence.drift.breaking).toBe(1);
+    const [state] = evidence.drift.states;
+    expect(state.breaking).toEqual([
+      {
+        tag: "span",
+        role: "button",
+        selector: "span.css-a1b2c3",
+        verdict: "NOT_RESOLVED",
+      },
+    ]);
+    expect(accepted[0].states).toContain(state.stateKey);
+    expect(text).not.toContain(ORIGIN);
+    expect(text).not.toContain("/home");
   });
 });
