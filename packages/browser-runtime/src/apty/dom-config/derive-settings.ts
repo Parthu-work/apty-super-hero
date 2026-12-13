@@ -14,6 +14,7 @@ import {
   type MutationSource,
   PROBE_BURST_GAP_MS,
 } from "@apty/dom-snapshot";
+import { APPLICATION_PRESETS } from "./application-presets.js";
 import {
   type AnalyzedPage,
   isLayoutAttribute,
@@ -68,13 +69,13 @@ const TEST_ATTRIBUTES = ["data-automation-id", "data-testid", "data-test"];
 /** `pattern.ts`: an attribute name a CSS selector cannot hold is never selected. */
 const SELECTABLE_ATTRIBUTE_NAME = /^[A-Za-z_][A-Za-z0-9_.:-]*$/;
 
-/** Attribute priority of Apty's application-type presets (`init-data.sql`); a non-empty application list replaces the preset's. */
-const APPLICATION_TYPE_PRIORITIES: AttributePriority["typePresets"] = [
-  { type: "Generic", priority: ["aria-label", "title", "href", "id"] },
-  { type: "Oracle", priority: ["aria-label", "title", "href", "id"] },
-  { type: "Salesforce", priority: ["href", "title", "id"] },
-  { type: "Workday", priority: ["data-automation-id", "id", "href"] },
-];
+/** Attribute priority of Apty's application-type presets; a non-empty application list replaces the preset's. */
+const APPLICATION_TYPE_PRIORITIES: AttributePriority["typePresets"] =
+  APPLICATION_PRESETS.map((preset) => ({
+    code: preset.code,
+    type: preset.name,
+    priority: [...(preset.domConfig.attributePriority ?? [])],
+  }));
 
 /** What a person typed or the server pre-filled; never identity (as in the audit profile). */
 const NEVER_PRIORITY = new Set(["value"]);
@@ -124,7 +125,7 @@ const NON_TARGET_TAGS = new Set([
 const LOCALIZED_PRIORITY = "aria-label";
 
 export interface AttributePriorityOptions {
-  /** The application type whose preset priority 5.x would otherwise use. */
+  /** The application type code (`WORKDAY`) whose preset priority 5.x would otherwise use. */
   applicationType?: string;
   /** The SE says the application is used in several languages. */
   multiLocale?: boolean;
@@ -290,7 +291,7 @@ export function deriveAttributePriority(
     };
   });
   const preset = APPLICATION_TYPE_PRIORITIES.find(
-    (p) => p.type === options.applicationType,
+    (p) => p.code === options.applicationType,
   );
   for (const name of preset?.priority ?? []) {
     if (entries.length >= MAX_EXPORTED_PRIORITY_ATTRIBUTES) break;

@@ -170,6 +170,9 @@ function readinessSummary(result: object) {
       uplift: readiness.uplift,
       deploymentMode: readiness.deploymentMode,
       baselineSource: readiness.baselineSource,
+      ...(readiness.applicationType
+        ? { applicationType: readiness.applicationType }
+        : {}),
       baseline: readinessScoreSummary(readiness.baseline),
       configured: readiness.configured
         ? readinessScoreSummary(readiness.configured)

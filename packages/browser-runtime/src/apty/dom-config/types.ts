@@ -253,7 +253,7 @@ export interface AttributePriority extends Setting<string> {
   /** The library's order when neither the application nor its type sets one. */
   defaultPriority: string[];
   /** Apty's application-type presets, for comparison. */
-  typePresets: Array<{ type: string; priority: string[] }>;
+  typePresets: Array<{ code: string; type: string; priority: string[] }>;
   diff: PriorityDiffEntry[];
 }
 
@@ -517,7 +517,7 @@ export interface DomConfigReport {
   effectiveConfig?: EffectiveConfig;
 }
 
-export type BaselineSource = "defaults" | "preset" | "tenant";
+export type BaselineSource = "defaults" | "preset" | "tenant" | "preset+tenant";
 
 /** Something the proposal holds that 5.x cannot express, left out of the export. */
 export interface InexpressibleItem {
@@ -539,7 +539,7 @@ export interface EffectiveConfig {
 export interface DomConfigReportOptions {
   /** Settings → Troubleshooting entries (`id:prefix`, `class:prefix`, `tag:name`). */
   ignoredRoots?: readonly string[];
-  /** The application type in Apty, when known: its preset's priority items are kept in the export. */
+  /** The application type code in Apty (`WORKDAY`), when known: its preset's priority items are kept in the export. */
   applicationType?: string;
   /** The SE says the application is used in several languages. */
   multiLocale?: boolean;

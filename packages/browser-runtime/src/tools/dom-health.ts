@@ -131,6 +131,10 @@ export function readinessForTool(readiness: DomReadinessOutcome) {
     quickScan: readiness.quickScan,
     uplift: readiness.uplift,
     deploymentMode: readiness.deploymentMode,
+    baselineSource: readiness.baselineSource,
+    ...(readiness.applicationType
+      ? { applicationType: readiness.applicationType }
+      : {}),
     baseline: scoreSummary(readiness.baseline),
     ...(readiness.configured
       ? { configured: scoreSummary(readiness.configured) }

@@ -1,4 +1,9 @@
 export {
+  APPLICATION_PRESETS,
+  APTY_DAP_PRESETS_COMMIT,
+  type ApplicationPreset,
+} from "./application-presets.js";
+export {
   type AptyDomConfig,
   type AptyExportV2,
   type AptyPartialSelectorCondition,
@@ -56,11 +61,14 @@ export {
 export { type MinimiseOptions, minimiseCapture } from "./minimise.js";
 export { renderDomConfigMarkdown } from "./render-markdown.js";
 export {
+  applicationPreset,
   baselineConfig,
+  type DomConfigBaselineChoice,
   parseTenantDomConfig,
   presetConfig,
   TENANT_CONFIG_MAX_CHARS,
   type TenantConfigResult,
+  uninterpretedBaselineFields,
 } from "./tenant-config.js";
 export type {
   ApplicationCapture as DomConfigApplicationCapture,

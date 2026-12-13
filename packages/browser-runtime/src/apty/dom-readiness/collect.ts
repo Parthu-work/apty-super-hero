@@ -77,8 +77,12 @@ export interface DomReadinessAuditOptions {
   deploymentMode?: DeploymentMode;
   /** DOM Config's proposal (overrides on the Baseline); scored as Configured. */
   proposal?: DomConfigSchema;
-  /** The tenant's own config, imported; default the 5.x defaults. */
+  /** The Baseline: the application type's preset with the tenant's config over it; default the 5.x defaults. */
   baseline?: DomConfigSchema;
+  /** Where `baseline` came from; default `tenant` when one is given. */
+  baselineSource?: ReadinessBaselineSource;
+  /** The application type code whose preset is under the Baseline (`WORKDAY`). */
+  applicationType?: string;
   ignoredRoots?: readonly string[];
   /** The SE says the application is used in several locales (D6 λ). */
   multiLocale?: boolean;
@@ -119,11 +123,18 @@ export interface ReadinessReloadOutcome {
   };
 }
 
+export type ReadinessBaselineSource =
+  | "apty-default"
+  | "preset"
+  | "tenant"
+  | "preset+tenant";
+
 export interface DomReadinessResult extends BaselineConfiguredResult {
   quickScan: boolean;
   deploymentMode: DeploymentMode;
   allowReload: boolean;
-  baselineSource: "apty-default" | "tenant";
+  baselineSource: ReadinessBaselineSource;
+  applicationType?: string;
   proposalScored: boolean;
   runTypesMeasured: RunTypesMeasuredRow[];
   counters: ReadinessStateCounters[];
@@ -144,6 +155,8 @@ export type DomHealthReadinessOptions = Pick<
   | "deploymentMode"
   | "proposal"
   | "baseline"
+  | "baselineSource"
+  | "applicationType"
   | "multiLocale"
   | "aptyScriptHost"
   | "aptyScriptOrigins"
@@ -533,7 +546,12 @@ export async function scoreReadinessStates(
     quickScan: scored.baseline.quickScan,
     deploymentMode,
     allowReload: options.allowReload,
-    baselineSource: options.baseline ? "tenant" : "apty-default",
+    baselineSource: options.baseline
+      ? (options.baselineSource ?? "tenant")
+      : "apty-default",
+    ...(options.baseline && options.applicationType
+      ? { applicationType: options.applicationType }
+      : {}),
     proposalScored: Boolean(options.proposal),
     runTypesMeasured: scored.baseline.runTypesMeasured,
     counters: collections.map((c) => c.counters),

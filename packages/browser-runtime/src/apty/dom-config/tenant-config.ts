@@ -1,15 +1,22 @@
 /**
- * The tenant's current DOM config, pasted by the SE (DOM Config v2): it
- * replaces the preset as the Baseline for planning, verification and the
- * merge preview. Checked against the `DOMConfigSchema` shape; errors name
- * the field, never the input.
+ * The Baseline for planning, verification, the merge preview and DOM
+ * Readiness: the application type's preset with the tenant's own config
+ * merged over it, as 5.x does when it publishes APP_DATA. The tenant config
+ * is pasted by the SE and checked against the `DOMConfigSchema` shape;
+ * errors name the field, never the input.
  */
 import {
+  compileDomConfig,
   type DomConfigSchema,
   domConfigSchema,
+  mergeDomConfig,
   type PartialSelectorCondition,
   type RuleNode,
 } from "@apty/dom-snapshot";
+import {
+  APPLICATION_PRESETS,
+  type ApplicationPreset,
+} from "./application-presets.js";
 import type { BaselineSource } from "./types.js";
 
 export const TENANT_CONFIG_MAX_CHARS = 1_000_000;
@@ -148,19 +155,54 @@ export function parseTenantDomConfig(text: string): TenantConfigResult {
     : { ok: true, config: domConfigSchema(result.fields) };
 }
 
-/** Attribute priority of Apty's application-type presets (`init-data.sql`), the only preset field this repository knows. */
-export function presetConfig(priority: readonly string[]): DomConfigSchema {
-  return domConfigSchema({ attributePriority: [...priority] });
+export function applicationPreset(
+  code: string | null | undefined,
+): ApplicationPreset | undefined {
+  return code ? APPLICATION_PRESETS.find((p) => p.code === code) : undefined;
 }
 
-/** The Baseline: the tenant's config when imported, else the application type's preset, else 5.x's defaults. */
+/** The application type's preset as 5.x stores it (`application_type.dom_config`); 5.x's defaults when the type has none. */
+export function presetConfig(code: string): DomConfigSchema {
+  return domConfigSchema(applicationPreset(code)?.domConfig ?? {});
+}
+
+export interface DomConfigBaselineChoice {
+  source: BaselineSource;
+  schema: DomConfigSchema;
+  /** The application type whose preset is under the Baseline, when one is. */
+  applicationType?: string;
+}
+
+/**
+ * The Baseline: the application type's preset, with the tenant's config
+ * merged over it when both are known (`mergeDomConfig`, as APP_DATA is
+ * published). Merging the preset again under a config already published
+ * with it changes nothing: rule trees OR together, lists and scalars keep
+ * the tenant's value.
+ */
 export function baselineConfig(input: {
   tenant?: DomConfigSchema | null;
-  presetPriority?: readonly string[] | null;
-}): { source: BaselineSource; schema: DomConfigSchema } {
+  applicationType?: string | null;
+}): DomConfigBaselineChoice {
+  const preset = applicationPreset(input.applicationType);
+  const type = preset ? { applicationType: preset.code } : {};
+  if (input.tenant && preset) {
+    return {
+      source: "preset+tenant",
+      schema: mergeDomConfig(presetConfig(preset.code), input.tenant),
+      ...type,
+    };
+  }
   if (input.tenant) return { source: "tenant", schema: input.tenant };
-  if (input.presetPriority?.length) {
-    return { source: "preset", schema: presetConfig(input.presetPriority) };
+  if (preset) {
+    return { source: "preset", schema: presetConfig(preset.code), ...type };
   }
   return { source: "defaults", schema: domConfigSchema() };
+}
+
+/** The Baseline's JavaScript fields the Agent does not run, so its verdicts and scores leave them out. */
+export function uninterpretedBaselineFields(schema: DomConfigSchema): string[] {
+  return compileDomConfig(schema)
+    .issues.filter((issue) => issue.code === "uninterpretable-function")
+    .map((issue) => issue.field);
 }

@@ -115,7 +115,7 @@ describe("deriveAttributePriority", () => {
       const priority = deriveAttributePriority(
         [iconPage("en", "p1"), iconPage("de", "p2")],
         noisePolicy(),
-        { applicationType: "Generic" },
+        { applicationType: "GENERIC" },
       );
       expect(priority.value).toBe("id,aria-label,title,href");
       expect(

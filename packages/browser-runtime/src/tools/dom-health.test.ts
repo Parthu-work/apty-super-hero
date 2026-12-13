@@ -485,6 +485,25 @@ describe("DOM Readiness in the tools (DR1 S6)", () => {
     expect(JSON.stringify(result.readiness)).not.toContain("perState");
   });
 
+  it("reports which Baseline the score was taken on", async () => {
+    mockRunDomHealthAudit.mockResolvedValue({
+      available: true,
+      readiness: {
+        ...READINESS,
+        baselineSource: "preset+tenant",
+        applicationType: "WORKDAY",
+      },
+    });
+    const result = (await runDomHealthAuditTool.invoke(
+      { context: { conversationId: "c", tabId: 4 } } as any,
+      "{}",
+    )) as any;
+    expect(result.readiness).toMatchObject({
+      baselineSource: "preset+tenant",
+      applicationType: "WORKDAY",
+    });
+  });
+
   it("asks before reloading the tab, and does not run when denied", async () => {
     mockRunDomHealthAudit.mockResolvedValue({ available: true });
     const denied = answerApprovals({ approved: false });

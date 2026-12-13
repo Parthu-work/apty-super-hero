@@ -1,9 +1,13 @@
-import { domConfigSchema } from "@apty/dom-snapshot";
+import { compileDomConfig, domConfigSchema } from "@apty/dom-snapshot";
 import { describe, expect, it } from "vitest";
+import { APPLICATION_PRESETS } from "./application-presets";
 import {
+  applicationPreset,
   baselineConfig,
   parseTenantDomConfig,
+  presetConfig,
   TENANT_CONFIG_MAX_CHARS,
+  uninterpretedBaselineFields,
 } from "./tenant-config";
 
 const idRule = {
@@ -110,19 +114,108 @@ describe("parseTenantDomConfig", () => {
 });
 
 describe("baselineConfig", () => {
-  it("prefers the tenant config, then the preset priority, then 5.x defaults", () => {
-    const tenant = domConfigSchema({ attributePriority: ["data-qa"] });
-    expect(baselineConfig({ tenant, presetPriority: ["id"] })).toEqual({
-      source: "tenant",
-      schema: tenant,
-    });
-    expect(baselineConfig({ presetPriority: ["id", "name"] })).toMatchObject({
-      source: "preset",
-      schema: { attributePriority: ["id", "name"] },
-    });
-    expect(baselineConfig({ presetPriority: [] })).toEqual({
+  it("is 5.x's defaults with neither a tenant config nor an application type", () => {
+    expect(baselineConfig({})).toEqual({
       source: "defaults",
       schema: domConfigSchema(),
     });
+    expect(baselineConfig({ applicationType: "DYNAMICS365" })).toEqual({
+      source: "defaults",
+      schema: domConfigSchema(),
+    });
+  });
+
+  it("is the whole preset of the application type, ignore rules included", () => {
+    const baseline = baselineConfig({ applicationType: "WORKDAY" });
+    expect(baseline).toMatchObject({
+      source: "preset",
+      applicationType: "WORKDAY",
+      schema: {
+        attributePriority: ["data-automation-id", "id", "href"],
+        enableShadowDOMSupport: false,
+      },
+    });
+    expect(
+      JSON.stringify(baseline.schema.ignoreElementSelectionConditions),
+    ).toContain("data-automation-id");
+  });
+
+  it("merges the tenant config over the preset, as APP_DATA is published", () => {
+    const tenant = domConfigSchema({
+      attributePriority: ["data-qa"],
+      ignoreElementSelectionConditions: {
+        type: "condition",
+        operator: "eq",
+        left: { kind: "var", source: "attribute", key: "id" },
+        right: { kind: "literal", value: "tmp" },
+      },
+    });
+    const baseline = baselineConfig({ tenant, applicationType: "SALESFORCE" });
+    expect(baseline.source).toBe("preset+tenant");
+    expect(baseline.schema.attributePriority).toEqual(["data-qa"]);
+    expect(baseline.schema.ignoreElementSelectionConditions).toMatchObject({
+      type: "group",
+      operator: "OR",
+      children: [
+        presetConfig("SALESFORCE").ignoreElementSelectionConditions,
+        tenant.ignoreElementSelectionConditions,
+      ],
+    });
+    expect(baselineConfig({ tenant, applicationType: null })).toEqual({
+      source: "tenant",
+      schema: tenant,
+    });
+  });
+
+  it("changes nothing when the tenant config was already published with the preset", () => {
+    const published = baselineConfig({
+      tenant: domConfigSchema({ attributePriority: ["data-qa"] }),
+      applicationType: "ORACLE",
+    }).schema;
+    const again = baselineConfig({
+      tenant: published,
+      applicationType: "ORACLE",
+    }).schema;
+    const decisions = (schema: typeof published) => {
+      const { desConfig } = compileDomConfig(schema);
+      return [
+        ["id", "j_id0:12"],
+        ["id", "save"],
+        ["class", "slds-button"],
+        ["data-ptkey", "a:b"],
+        ["name", "q"],
+      ].map(([name, value]) => desConfig.ignore.attribute?.(name!, value));
+    };
+    expect(again.attributePriority).toEqual(published.attributePriority);
+    expect(decisions(again)).toEqual(decisions(published));
+  });
+});
+
+describe("application presets", () => {
+  it("holds every seeded type once, and none the migrations never inserted", () => {
+    const codes = APPLICATION_PRESETS.map((p) => p.code);
+    expect(new Set(codes).size).toBe(codes.length);
+    expect(codes).toEqual(
+      expect.arrayContaining(["GENERIC", "SALESFORCE", "ORACLE", "WORKDAY"]),
+    );
+    expect(codes).not.toContain("DYNAMICS365");
+    expect(codes).not.toContain("SERVICE_NOW");
+    expect(applicationPreset("INFOR_M3")?.name).toBe("Infor M3");
+  });
+
+  it("parses every preset as a tenant config would be", () => {
+    for (const preset of APPLICATION_PRESETS) {
+      expect(
+        parseTenantDomConfig(JSON.stringify(preset.domConfig)),
+        preset.code,
+      ).toMatchObject({ ok: true });
+    }
+  });
+
+  it("names the preset functions the Agent does not run", () => {
+    expect(uninterpretedBaselineFields(presetConfig("GENERIC"))).toEqual([]);
+    expect(uninterpretedBaselineFields(presetConfig("INFOR_CSI"))).toEqual([
+      "ignoreSelectorClassFunction",
+    ]);
   });
 });
