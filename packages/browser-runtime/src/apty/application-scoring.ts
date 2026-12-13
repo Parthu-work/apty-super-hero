@@ -22,6 +22,7 @@ import {
   buildRisks,
   buildStrengths,
   type ConfidenceCap,
+  CURRENT_LEGACY_SCORE_MODEL,
   DEFAULT_FRAME_ACCESSIBILITY,
   DEFAULT_SELECTOR_CONFIGURATION,
   type DomHealthAuditResult,
@@ -39,6 +40,7 @@ import {
   frameSelectorsRisk,
   gradeForScore,
   isScoreMeaningful,
+  type LegacyScoreModel,
   METHODOLOGY,
   pct,
   type SelectorConfigurationEvidence,
@@ -68,7 +70,11 @@ export type PageAuditStatus =
   /** A candidate application state was detected (e.g. a menu/tab/tree item with no real href) but never acted on, or acted on without a usable result (the click failed, the state could not be restored or told apart) — see `application-audit.ts`. Reported explicitly, never folded into "discovered". */
   | "not-discovered"
   /** A navigation control that was clicked and verifiably left the screen as it was (e.g. a menu that opens a dropdown): explored, and not a state. */
-  | "explored-no-new-state";
+  | "explored-no-new-state"
+  /** Queued work (a URL or a control) a crawl limit or a stop left unvisited; `failureReason` names the limit (B3). Known, counted in coverage, and part of the unexplored share. */
+  | "not-explored"
+  /** A navigation control the discovery mode never clicks ("application-safe"). Reported, but not a known state: it counts neither in `pagesDiscovered` nor toward the INCOMPLETE_EVIDENCE gate (B1). */
+  | "not-explored-by-mode";
 
 export type PageDiscoverySource =
   | "seed"
@@ -118,6 +124,10 @@ export interface ApplicationCoverage {
   pagesNotDiscovered: number;
   /** Controls clicked that verifiably changed nothing on screen. Explored, not states: not in `pagesDiscovered`. */
   pagesExploredNoNewState: number;
+  /** Queued URLs and controls a crawl limit (or a stop) left unvisited. Part of `pagesDiscovered`. */
+  pagesNotExplored: number;
+  /** Controls detected that the discovery mode never clicks. Not states, not in `pagesDiscovered`, and never a reason for INCOMPLETE_EVIDENCE. */
+  pagesNotExploredByMode: number;
   coveragePercent: number;
   /** Always "OBSERVED_COVERAGE" — never "TOTAL_APPLICATION_COVERAGE", because this audit cannot know the true size of the application. */
   coverageLabel: "OBSERVED_COVERAGE";
@@ -197,8 +207,10 @@ export interface RestorationEvidence {
  * exhaustive cross-state coverage.
  */
 export interface CrossStateSelectorEvidence {
-  /** Total replay attempts across every non-seed state this run audited. */
+  /** Total replay attempts across every non-seed state this run audited; `absent` samples are not attempts. */
   attempted: number;
+  /** Samples no element in the replayed frame carried the presence key of (B9): the state simply lacks that element, so they are left out of the stability numerator and denominator. */
+  absent: number;
   directStable: number;
   recoveredStable: number;
   positionalStable: number;
@@ -217,10 +229,17 @@ export interface CrossStateSelectorEvidence {
   legacySamples: number;
   /** How many OTHER states (beyond the seed itself) had at least one replay attempted against them. */
   statesTested: number;
+  /** Replays that never ran, per frame group and state: no frame, or more than one, carried the samples' frame key; or the frame did not answer (B4). */
+  replayErrors: {
+    frameNotFound: number;
+    frameAmbiguous: number;
+    failed: number;
+  };
 }
 
 const EMPTY_CROSS_STATE_SELECTOR_EVIDENCE: CrossStateSelectorEvidence = {
   attempted: 0,
+  absent: 0,
   directStable: 0,
   recoveredStable: 0,
   positionalStable: 0,
@@ -230,6 +249,7 @@ const EMPTY_CROSS_STATE_SELECTOR_EVIDENCE: CrossStateSelectorEvidence = {
   hostChainBreaks: [],
   legacySamples: 0,
   statesTested: 0,
+  replayErrors: { frameNotFound: 0, frameAmbiguous: 0, failed: 0 },
 };
 
 export interface ApplicationAuditResult {
@@ -259,6 +279,8 @@ export interface ApplicationAuditResult {
   /** The real state-discovery tree this run built — never a flat page list — see `state-graph.ts`. Absent only if the caller didn't pass one (e.g. an older/degenerate call path). */
   /** Why `confidence` was capped below what coverage and volume alone would give; empty when it was not. */
   confidenceCaps: string[];
+  /** `confidenceCaps` with each cap's level: the application's own caps and every completed page's, one per reason. */
+  confidenceCapDetails: ConfidenceCap[];
   stateGraph?: StateGraphSummary;
   /** URL-first or click-first, and why (`traversal-strategy.ts`); absent for a single-page result. */
   traversal?: TraversalReport;
@@ -268,8 +290,10 @@ export interface ApplicationAuditResult {
   crossStateEvidence: CrossStateSelectorEvidence;
   /** Human-readable companion to `scope` — "APPLICATION" when `scope === "application"`, "CURRENT_PAGE" otherwise (spec sections 1/18). A result labeled CURRENT_PAGE here is never described as application health, however this tool was invoked. */
   scopeLabel: "APPLICATION" | "CURRENT_PAGE";
-  /** Whether real customer-specific Apty Studio configuration or Apty's own defaults were used (spec section 8) — see `dom-health-scoring.ts`'s `DEFAULT_SELECTOR_CONFIGURATION`. */
+  /** Whether real customer-specific Apty Studio configuration was used (spec section 8), and the pages' selection profile — see `dom-health-scoring.ts`'s `SelectorConfigurationEvidence`. */
   selectorConfiguration: SelectorConfigurationEvidence;
+  /** The scoring kernels that produced `score`; see `LegacyScoreModel`. */
+  scoreModel: LegacyScoreModel;
 }
 
 /**
@@ -287,10 +311,12 @@ export interface ApplicationAuditResult {
 function determineApplicationEvidenceState(inputs: {
   pageLevelEvidenceState: EvidenceState;
   audited: number;
-  /** Total known page/state inventory rows — completed, failed, and skipped alike; a click that verifiably changed nothing is not a state and is not counted. */
+  /** Total known page/state inventory rows — completed, failed, and skipped alike; a click that verifiably changed nothing, and a control the mode never clicks, are not states and are not counted. */
   discovered: number;
-  /** Detected navigation candidates that were never explored (click discovery off, or a click that produced nothing new). */
+  /** Detected navigation candidates a click did not turn into an audited state (the click failed, could not be restored, or was uncertain). Controls the mode never clicks are not counted. */
   notDiscovered: number;
+  /** Queued work a crawl limit left unvisited. */
+  notExplored: number;
   /** Backtracking attempts (`restorations`) that did not reproduce their originally-recorded target state. */
   restorationFailures: number;
 }): EvidenceState {
@@ -299,6 +325,7 @@ function determineApplicationEvidenceState(inputs: {
     audited,
     discovered,
     notDiscovered,
+    notExplored,
     restorationFailures,
   } = inputs;
   // No per-element evidence exists at all, or a frame that should have
@@ -314,7 +341,8 @@ function determineApplicationEvidenceState(inputs: {
   // `discovered` (`pages.length`) already includes every `not-discovered`
   // row as a subset — it is the full known-about universe, not a disjoint
   // count to add `notDiscovered` on top of.
-  const unexploredShare = discovered === 0 ? 0 : notDiscovered / discovered;
+  const unexploredShare =
+    discovered === 0 ? 0 : (notDiscovered + notExplored) / discovered;
   const insufficientCoverage =
     // At least one branch of the discovery tree could not be reliably
     // reached again — whatever lies beyond it was never audited, and never
@@ -363,6 +391,19 @@ export function routeConfidenceCaps(
       reason: `${low} of ${total} states were told apart by page structure alone, with no navigation trail or heading to confirm them.`,
     },
   ];
+}
+
+/** One cap per reason; the strictest level wins if two pages disagree. */
+function uniqueCapsByReason(caps: readonly ConfidenceCap[]): ConfidenceCap[] {
+  const byReason = new Map<string, ConfidenceCap>();
+  for (const cap of caps) {
+    const known = byReason.get(cap.reason);
+    byReason.set(
+      cap.reason,
+      known ? { ...cap, cap: applyConfidenceCaps(known.cap, [cap]) } : cap,
+    );
+  }
+  return [...byReason.values()];
 }
 
 const APPLICATION_METHODOLOGY_PREFIX: string[] = [
@@ -417,11 +458,13 @@ export function buildApplicationAuditResult(
   const exploredNoNewState = pages.filter(
     (p) => p.status === "explored-no-new-state",
   ).length;
-  const discovered = pages.length - exploredNoNewState;
+  const notExploredByMode = pages.filter(
+    (p) => p.status === "not-explored-by-mode",
+  ).length;
+  const notExploredRows = pages.filter((p) => p.status === "not-explored");
+  const notExplored = notExploredRows.length;
+  const discovered = pages.length - exploredNoNewState - notExploredByMode;
   const audited = completed.length;
-  const clicksAllowed =
-    options.traversal?.clicksAllowed ??
-    options.discoveryMethod === "anchor-links+navigation-controls";
 
   const framesDiscovered = completed.reduce(
     (sum, p) => sum + (p.frameAccessibility?.framesTotal ?? 0),
@@ -452,6 +495,8 @@ export function buildApplicationAuditResult(
     pagesSkippedDuplicate: skippedDuplicate,
     pagesNotDiscovered: notDiscovered,
     pagesExploredNoNewState: exploredNoNewState,
+    pagesNotExplored: notExplored,
+    pagesNotExploredByMode: notExploredByMode,
     coveragePercent: discovered === 0 ? 0 : pct(audited, discovered),
     coverageLabel: "OBSERVED_COVERAGE",
     discoveryMethod: options.discoveryMethod ?? "anchor-links",
@@ -641,6 +686,7 @@ export function buildApplicationAuditResult(
     audited,
     discovered,
     notDiscovered,
+    notExplored,
     restorationFailures,
   });
   const scoreIsMeaningful = isScoreMeaningful(evidenceState);
@@ -705,10 +751,28 @@ export function buildApplicationAuditResult(
   // for a single audited page, whatever scope the caller requested.
   const scope: "application" | "page" = audited >= 2 ? "application" : "page";
 
-  const caps = [
+  const limitReasons = [
+    ...new Set(
+      notExploredRows.map(
+        (p) => p.failureReason ?? "A crawl limit was reached.",
+      ),
+    ),
+  ];
+  const caps = uniqueCapsByReason([
+    // Whether a page's application frame was inspected is a per-page fact;
+    // it arrives with that page's caps, not from the frames of all pages.
     ...frameConfidenceCaps(applicationFrameAccessibility, []),
     ...routeConfidenceCaps(options.stateGraph),
-  ];
+    ...completed.flatMap((p) => p.result!.confidenceCapDetails ?? []),
+    ...(notExplored > 0
+      ? [
+          {
+            cap: "MEDIUM" as const,
+            reason: `${notExplored} queued page(s)/control(s) were never visited: ${limitReasons.join(" ")}`,
+          },
+        ]
+      : []),
+  ]);
   const confidence = applyConfidenceCaps(
     !scoreIsMeaningful
       ? "LOW"
@@ -805,30 +869,36 @@ export function buildApplicationAuditResult(
           ? `${restorationFailures} backtracking restoration(s) failed, so whatever application state lay beyond that point was never reached or audited. `
           : "") +
         (notDiscovered > 0
-          ? clicksAllowed
-            ? `${notDiscovered} detected navigation candidate(s) were clicked but did not lead to a new audited state (out of ${discovered} known). `
-            : `${notDiscovered} detected navigation candidate(s) were never explored (out of ${discovered} known). `
+          ? `${notDiscovered} detected navigation candidate(s) were clicked but did not lead to a new audited state (out of ${discovered} known). `
+          : "") +
+        (notExplored > 0
+          ? `${notExplored} queued page(s)/control(s) were never visited because a crawl limit was reached (out of ${discovered} known). `
           : "") +
         `No score is reported — a numeric score here would misrepresent how much of this application was actually observed.`,
     });
   }
+  if (notExplored > 0) {
+    risks.push({
+      id: "crawl-limit-reached",
+      severity: notExplored * 2 > discovered ? "high" : "medium",
+      title: "A crawl limit stopped discovery with work still queued",
+      evidence: `${notExplored} of ${discovered} known page(s)/control(s) were queued but never visited. ${limitReasons.join(" ")} Raise the limit or audit those areas separately.`,
+    });
+  }
   if (notDiscovered > 0) {
-    risks.push(
-      clicksAllowed
-        ? {
-            id: "navigation-candidates-not-explored",
-            severity: "low",
-            title:
-              "Some navigation controls were clicked but led to no new state",
-            evidence: `${notDiscovered} menu/tab/tree-style control(s) were clicked by Deep state discovery and did not lead to a new audited state. ${describeNotExplored(pages)}`,
-          }
-        : {
-            id: "navigation-candidates-not-explored",
-            severity: "low",
-            title: "Some navigation controls were detected but never explored",
-            evidence: `${notDiscovered} menu/tab/tree-style control(s) with no real <a href> were detected but not clicked (click-based discovery is off by default — see coverage.discoveryMethod). Enable it explicitly to explore them.`,
-          },
-    );
+    risks.push({
+      id: "navigation-candidates-not-explored",
+      severity: "low",
+      title: "Some navigation controls were clicked but led to no new state",
+      evidence: `${notDiscovered} menu/tab/tree-style control(s) were clicked by Deep state discovery and did not lead to a new audited state. ${describeNotExplored(pages)}`,
+    });
+  } else if (notExploredByMode > 0) {
+    risks.push({
+      id: "navigation-candidates-not-explored",
+      severity: "low",
+      title: "Some navigation controls were detected but never explored",
+      evidence: `${notExploredByMode} menu/tab/tree-style control(s) with no real <a href> were detected but not clicked (click-based discovery is off by default — see coverage.discoveryMethod). Enable it explicitly to explore them.`,
+    });
   }
 
   const summary =
@@ -864,11 +934,16 @@ export function buildApplicationAuditResult(
     ),
     methodology: [...APPLICATION_METHODOLOGY_PREFIX, ...METHODOLOGY],
     confidenceCaps: caps.map((c) => c.reason),
+    confidenceCapDetails: caps,
     stateGraph: options.stateGraph,
     traversal: options.traversal,
     restorations: options.restorations ?? [],
     crossStateEvidence,
     scopeLabel: scope === "application" ? "APPLICATION" : "CURRENT_PAGE",
-    selectorConfiguration: DEFAULT_SELECTOR_CONFIGURATION,
+    // Every page of one run is collected with the same profile.
+    selectorConfiguration:
+      completed[0]?.result?.selectorConfiguration ??
+      DEFAULT_SELECTOR_CONFIGURATION,
+    scoreModel: CURRENT_LEGACY_SCORE_MODEL,
   };
 }

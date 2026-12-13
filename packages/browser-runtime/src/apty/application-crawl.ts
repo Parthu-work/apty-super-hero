@@ -6,8 +6,10 @@
  * `application-audit.ts`.
  */
 import {
+  fnv1a,
   isSafeNavigationCandidate,
   isSafeToDiscover,
+  SHADOW_BOUNDARY,
 } from "@apty/dom-snapshot";
 import type {
   PageAuditRecord,
@@ -17,6 +19,8 @@ import type {
 import { isUnsupportedPage } from "./dom-health.js";
 import {
   captureApplicationState,
+  frameKeysByFrameId,
+  resolveFrameKey,
   toFrameSignatureEntries,
 } from "./frame-audit.js";
 import { urlTemplate } from "./frame-identity.js";
@@ -62,7 +66,7 @@ export interface ApplicationAuditLimits {
   maxTotalAuditMs?: number;
   /** Maximum number of states ever queued for discovery (bounds runaway link/candidate discovery). Defaults to 100. */
   maxQueueSize?: number;
-  /** Maximum number of "skipped"/"not-discovered" inventory rows recorded, so one state full of disallowed targets can't flood the report. Defaults to 50. */
+  /** Maximum number of control rows ("skipped-unsafe", "not-explored-by-mode") recorded over the whole crawl, so a menu repeated on every state can't flood the report. Defaults to 50. */
   maxSkipRows?: number;
 }
 
@@ -92,8 +96,9 @@ export type ApplicationAuditProgress =
  * - "application-safe": discover other same-origin pages via real
  *   `<a href>` links, and DETECT (but never click) menu/tab/tree-style
  *   navigation controls with no real href — those are reported
- *   `not-discovered`, never silently explored. This is the previous
- *   default behavior (formerly `allowClickDiscovery: false`).
+ *   `not-explored-by-mode`, never silently explored, and do not count
+ *   against coverage. This is the previous default behavior (formerly
+ *   `allowClickDiscovery: false`).
  * - "application-deep": additionally CLICKS detected safe navigation
  *   candidates to explore same-URL, menu-driven application states
  *   (the Infor-LN-shaped case) — a real click on the live application,
@@ -104,6 +109,16 @@ export type ApplicationDiscoveryMode =
   | "page"
   | "application-safe"
   | "application-deep";
+
+/** Whether one composed `domPath` is the other or one of its ancestors, in the same root chain. */
+function pathsNest(a: string, b: string): boolean {
+  const [outer, inner] = a.length <= b.length ? [a, b] : [b, a];
+  return (
+    outer === inner ||
+    inner.startsWith(`${outer} > `) ||
+    inner.startsWith(`${outer}${SHADOW_BOUNDARY}`)
+  );
+}
 
 /** What makes two queued URLs the same page: their template (`urlTemplate`), so `/patients/111` and `/patients/222` are audited once and `#/orders` and `#/customers` are not merged (defect D-2). */
 function urlIdentity(url: string): string {
@@ -118,14 +133,19 @@ interface UrlQueueItem {
   sourceStateId: string;
   /** Where the link was found, so restoration can click it when loading the URL does not reproduce the page. */
   linkFrameId?: number;
+  linkFrameKey?: string;
   linkDomPath?: string;
+  linkTargetId?: string;
 }
 
 interface ClickQueueItem {
   kind: "click";
   fromUrl: string;
   frameId: number;
+  /** The frame's identity (`frameKey`); its `frameId` is only valid until the next navigation. */
+  frameKey?: string;
   domPath: string;
+  targetId: string;
   candidateText: string;
   /** The graph state this candidate was found on — the live tab MUST be showing this exact state before the click is valid; see `restoreToState`. */
   sourceStateId: string;
@@ -190,8 +210,60 @@ interface RestorationStrategy {
  * work, each link (`replayFromSeed`). Never pretends success: a hop that
  * does not reproduce the recorded state fails the restoration.
  */
+/** What every click in one crawl shares: the `targetId` salt, and the ignored roots frame owners are read with. */
+interface ClickContext {
+  salt: string;
+  ignoredRoots: readonly string[];
+}
+
+/** Where a recorded click goes, and what it must find there. */
+interface RecordedClick {
+  frameId?: number;
+  frameKey?: string;
+  domPath?: string;
+  targetId?: string;
+}
+
+/**
+ * Click a recorded control or link in the frame that now carries its
+ * `frameKey`: a reload or a navigation gives every frame a new `frameId`
+ * (B4). A key no frame carries, or two frames carry, fails the click. The
+ * frame clicks only the one element the path resolves to, and only while
+ * it is still the same safe control (B2, B5). DOM Config's verify sweep
+ * replays click paths through this too.
+ */
+export async function clickRecorded(
+  tabId: number,
+  clicks: ClickContext,
+  kind: "control" | "link",
+  recorded: RecordedClick,
+): Promise<ClickCandidateResult> {
+  const resolved =
+    recorded.frameKey === undefined
+      ? { frameId: recorded.frameId ?? 0 }
+      : await resolveFrameKey(tabId, recorded.frameKey, clicks.ignoredRoots);
+  if (resolved.frameId === null) {
+    return {
+      clicked: false,
+      reason:
+        resolved.reason === "frame-ambiguous"
+          ? `frame-ambiguous: more than one frame now has the identity of the frame this ${kind} was found in`
+          : `frame-not-found: no frame now has the identity of the frame this ${kind} was found in`,
+    };
+  }
+  const target = {
+    domPath: recorded.domPath ?? "",
+    targetId: recorded.targetId ?? "",
+    salt: clicks.salt,
+  };
+  return kind === "control"
+    ? clickSafeNavigationCandidate(tabId, resolved.frameId, target)
+    : clickDiscoveredLink(tabId, resolved.frameId, target);
+}
+
 async function restoreToState(
   tabId: number,
+  clicks: ClickContext,
   seedUrl: string,
   graph: StateGraph,
   targetStateId: string,
@@ -234,6 +306,7 @@ async function restoreToState(
     }
     return replayFromSeed(
       tabId,
+      clicks,
       seedUrl,
       graph,
       targetStateId,
@@ -244,6 +317,7 @@ async function restoreToState(
   }
   return replayFromSeed(
     tabId,
+    clicks,
     seedUrl,
     graph,
     targetStateId,
@@ -256,6 +330,7 @@ async function restoreToState(
 
 async function replayFromSeed(
   tabId: number,
+  clicks: ClickContext,
   seedUrl: string,
   graph: StateGraph,
   targetStateId: string,
@@ -307,22 +382,14 @@ async function replayFromSeed(
     const { trigger } = edge;
     let click: ClickCandidateResult | null = null;
     if (trigger.kind === "click") {
-      click = await clickSafeNavigationCandidate(
-        tabId,
-        trigger.frameId!,
-        trigger.domPath!,
-      );
+      click = await clickRecorded(tabId, clicks, "control", trigger);
     } else if (
       trigger.kind === "url-navigation" &&
       clickLinks &&
       trigger.domPath !== undefined &&
       trigger.frameId !== undefined
     ) {
-      click = await clickDiscoveredLink(
-        tabId,
-        trigger.frameId,
-        trigger.domPath,
-      );
+      click = await clickRecorded(tabId, clicks, "link", trigger);
     } else if (trigger.kind === "url-navigation" && trigger.url) {
       await navigateTab(tabId, trigger.url);
     }
@@ -364,12 +431,37 @@ export interface CrawlRevisit {
   reason?: string;
 }
 
+/** One recorded click of a `ClickPath`, and the state fingerprint the crawl saw after it. */
+export interface ClickPathStep {
+  frameKey: string;
+  domPath: string;
+  targetId: string;
+  fingerprint: string;
+}
+
+/**
+ * How a state only clicks reach is reached again from a new document:
+ * load its nearest URL-addressable ancestor (the seed, or the last state
+ * loaded by URL on the way), check that it shows the state the crawl saw,
+ * then replay the clicks in order. The last step's fingerprint is the
+ * state's own.
+ */
+export interface ClickPath {
+  startUrl: string;
+  startFingerprint: string;
+  /** The salt the steps' `targetId`s were computed with. */
+  salt: string;
+  steps: ClickPathStep[];
+}
+
 export interface CrawlVisitContext {
   stateId: string;
   source: PageDiscoverySource;
   /** The state's fingerprint, absent when it could not be captured. */
   fingerprint: string | undefined;
   routeKey: RouteKey | undefined;
+  /** For a state the last hop to was a click: how to reach it again. Absent when a step lacks what a replay needs. */
+  clickPath?: ClickPath;
   /** Load this state again (D13). Discovery from it afterwards only follows links unless the comparison is "same". */
   revisit: () => Promise<CrawlRevisit>;
 }
@@ -388,15 +480,24 @@ export interface CrawlOptions<V> extends ApplicationAuditLimits {
   /** Checked between states; the crawl stops and returns what it has. */
   signal?: AbortSignal;
   /**
-   * In deep mode, do not click a control that is itself a discovered
+   * Do not propose a control that is, wraps, or sits inside a discovered
    * `<a href>` link (a nav anchor): the link is visited by URL, which waits
    * for the page like any fresh visit, while a click's navigation is not
-   * waited for (KB-RAG K26 C2). Off by default, so Audit Application is
-   * unchanged.
+   * waited for (KB-RAG K26 C2), and in safe mode the control would only
+   * repeat the link as an unexplored row (B1). On by default.
    */
   skipLinkClicks?: boolean;
   /** The per-state work, called once the live tab shows a new state and the DOM has settled. */
   visit: (context: CrawlVisitContext) => Promise<CrawlVisit<V>>;
+}
+
+/** A queued URL or control the crawl never reached. For a control, `url` is the page it was found on. */
+export interface UnexploredItem {
+  url: string;
+  kind: "url" | "click";
+  source: PageDiscoverySource;
+  domPath?: string;
+  text?: string;
 }
 
 interface CrawlResult<V> {
@@ -411,8 +512,10 @@ interface CrawlResult<V> {
     history: TraversalModeChange[];
   };
   /** Queued work left when the crawl stopped. */
-  unexplored: { url: string; kind: "url" | "click" }[];
+  unexplored: UnexploredItem[];
   limitsReached: { maxPages: boolean; maxTotalAuditMs: boolean };
+  /** The limits this crawl ran under, defaults applied. */
+  limits: Required<ApplicationAuditLimits>;
   aborted: boolean;
 }
 
@@ -469,9 +572,14 @@ export async function crawlApplication<V>(
   const queuedUrls = new Set<string>();
   const skippedUrls = new Set<string>();
   const skippedCandidates = new Set<string>();
+  /** Control rows recorded so far: skipped as unsafe, or never clicked in this mode. */
+  let controlRows = 0;
   const restorations: RestorationEvidence[] = [];
 
   const ignoredRoots = options.ignoredRoots ?? [];
+  /** Salts every control's `targetId` in this crawl, so a hash of its text means nothing outside it. */
+  const salt = crypto.randomUUID();
+  const clicks: ClickContext = { salt, ignoredRoots };
   const capture = () => captureFingerprint(tabId, ignoredRoots);
   const graph = new StateGraph();
   await waitForDomStable(tabId);
@@ -532,12 +640,51 @@ export async function crawlApplication<V>(
       captured && captured.fingerprint !== unknownStateFingerprint().fingerprint
         ? captured
         : undefined;
+    const clickPath = clickPathTo(stateId);
     return {
       stateId,
       source,
       fingerprint: known?.fingerprint,
       routeKey: known?.routeKey,
+      ...(clickPath ? { clickPath } : {}),
       revisit: () => revisitState(stateId),
+    };
+  }
+
+  function clickPathTo(stateId: string): ClickPath | undefined {
+    const path = graph.getRestorationPath(stateId);
+    let lastLoad = -1;
+    path.forEach((edge, i) => {
+      if (edge.trigger.kind !== "click") lastLoad = i;
+    });
+    const clicks = path.slice(lastLoad + 1);
+    if (clicks.length === 0) return undefined;
+    const startId =
+      lastLoad < 0 ? graph.getSeedStateId() : path[lastLoad]!.targetStateId;
+    const start = startId ? graph.getNode(startId) : undefined;
+    if (
+      !start ||
+      start.fingerprint.fingerprint === unknownStateFingerprint().fingerprint
+    ) {
+      return undefined;
+    }
+    const steps: ClickPathStep[] = [];
+    for (const { trigger, afterFingerprint } of clicks) {
+      const frameKey =
+        trigger.frameKey ?? ((trigger.frameId ?? 0) === 0 ? "top" : null);
+      if (!frameKey || !trigger.domPath || !trigger.targetId) return undefined;
+      steps.push({
+        frameKey,
+        domPath: trigger.domPath,
+        targetId: trigger.targetId,
+        fingerprint: afterFingerprint,
+      });
+    }
+    return {
+      startUrl: start.url,
+      startFingerprint: start.fingerprint.fingerprint,
+      salt,
+      steps,
     };
   }
 
@@ -548,6 +695,7 @@ export async function crawlApplication<V>(
     if (path.some((edge) => edge.trigger.kind === "click")) {
       const restoration = await replayFromSeed(
         tabId,
+        clicks,
         seedUrl!,
         graph,
         stateId,
@@ -621,9 +769,10 @@ export async function crawlApplication<V>(
       if (lastPage) lastPage.navigationModel = navigationModel;
     }
 
-    const links: FrameTaggedLink[] = await collectPageLinks(tabId).catch(
+    const links: FrameTaggedLink[] = await collectPageLinks(tabId, salt).catch(
       () => [],
     );
+    const frameKeys = await frameKeysByFrameId(tabId, ignoredRoots);
     for (const link of links) {
       if (queue.length >= limits.maxQueueSize) break;
       const normalizedLink = urlIdentity(link.absoluteUrl);
@@ -653,7 +802,9 @@ export async function crawlApplication<V>(
         source: "same-origin-link",
         sourceStateId: currentStateId,
         linkFrameId: link.frameId,
+        linkFrameKey: frameKeys.get(link.frameId),
         linkDomPath: link.domPath,
+        linkTargetId: link.targetId,
       });
       queuedUrls.add(normalizedLink);
     }
@@ -664,26 +815,29 @@ export async function crawlApplication<V>(
     // belong to some other screen: they are not attributed to this one.
     const candidates: FrameTaggedSafeNavigationCandidate[] =
       graph.getCurrentStateId() === currentStateId
-        ? await collectSafeNavigationCandidates(tabId).catch(() => [])
+        ? await collectSafeNavigationCandidates(tabId, salt).catch(() => [])
         : [];
-    const linkPaths = new Set(
-      links.map((link) => `${link.frameId}:${link.domPath}`),
-    );
+    const skipLinkClicks = options.skipLinkClicks ?? true;
     for (const candidate of candidates) {
       if (queue.length >= limits.maxQueueSize) break;
-      const key = `${currentStateId}:${candidate.frameId}:${candidate.domPath}`;
+      const key = `${currentStateId}:${candidate.frameId}:${candidate.domPath}:${fnv1a(candidate.text)}`;
       if (skippedCandidates.has(key)) continue;
       if (
-        options.skipLinkClicks &&
-        linkPaths.has(`${candidate.frameId}:${candidate.domPath}`)
+        skipLinkClicks &&
+        links.some(
+          (link) =>
+            link.frameId === candidate.frameId &&
+            pathsNest(link.domPath, candidate.domPath),
+        )
       ) {
         skippedCandidates.add(key);
         continue;
       }
 
       if (!isSafeNavigationCandidate(candidate)) {
-        if (skippedCandidates.size < limits.maxSkipRows) {
-          skippedCandidates.add(key);
+        skippedCandidates.add(key);
+        if (controlRows < limits.maxSkipRows) {
+          controlRows++;
           pages.push({
             url: `${currentUrl}#control:${candidate.domPath}`,
             title: candidate.text,
@@ -695,15 +849,15 @@ export async function crawlApplication<V>(
       }
 
       if (!allowClickDiscovery) {
-        if (skippedCandidates.size < limits.maxSkipRows) {
-          skippedCandidates.add(key);
+        skippedCandidates.add(key);
+        if (controlRows < limits.maxSkipRows) {
+          controlRows++;
           pages.push({
             url: `${currentUrl}#control:${candidate.domPath}`,
             title: candidate.text,
             discoverySource: "safe-navigation-control",
-            status: "not-discovered",
-            failureReason:
-              "Click-based discovery is off by default (allowClickDiscovery). This control was detected but never clicked.",
+            status: "not-explored-by-mode",
+            failureReason: `Discovery mode "${discoveryMode}" never clicks controls. This control was detected but not clicked.`,
           });
         }
         continue;
@@ -714,7 +868,9 @@ export async function crawlApplication<V>(
         kind: "click",
         fromUrl: currentUrl,
         frameId: candidate.frameId,
+        frameKey: frameKeys.get(candidate.frameId),
         domPath: candidate.domPath,
+        targetId: candidate.targetId,
         candidateText: candidate.text,
         sourceStateId: currentStateId,
       });
@@ -812,7 +968,9 @@ export async function crawlApplication<V>(
             kind: "url-navigation",
             url: next.url,
             frameId: next.linkFrameId,
+            frameKey: next.linkFrameKey,
             domPath: next.linkDomPath,
+            targetId: next.linkTargetId,
           },
           beforeFingerprint:
             graph.getNode(next.sourceStateId)?.fingerprint ?? seedFingerprint,
@@ -877,6 +1035,7 @@ export async function crawlApplication<V>(
       });
       const restoration = await restoreToState(
         tabId,
+        clicks,
         seedUrl!,
         graph,
         next.sourceStateId,
@@ -906,11 +1065,7 @@ export async function crawlApplication<V>(
       tabId,
       clickedAt - NETWORK_LOOKBACK_MS,
     );
-    const clickResult = await clickSafeNavigationCandidate(
-      tabId,
-      next.frameId,
-      next.domPath,
-    );
+    const clickResult = await clickRecorded(tabId, clicks, "control", next);
     if (!clickResult.clicked) {
       pages.push({
         url: `${next.fromUrl}#control:${next.domPath}`,
@@ -998,7 +1153,9 @@ export async function crawlApplication<V>(
       trigger: {
         kind: "click",
         frameId: next.frameId,
+        frameKey: next.frameKey,
         domPath: next.domPath,
+        targetId: next.targetId,
         candidateText: next.candidateText,
       },
       beforeFingerprint,
@@ -1076,16 +1233,24 @@ export async function crawlApplication<V>(
         evidence: { ...traversalEvidence },
         history: traversalHistory,
       },
-      unexplored: queue.map((item) =>
-        item.kind === "url"
-          ? { url: item.url, kind: "url" }
-          : { url: item.fromUrl, kind: "click" },
+      unexplored: queue.map(
+        (item): UnexploredItem =>
+          item.kind === "url"
+            ? { url: item.url, kind: "url", source: item.source }
+            : {
+                url: item.fromUrl,
+                kind: "click",
+                source: "safe-navigation-control",
+                domPath: item.domPath,
+                text: item.candidateText,
+              },
       ),
       limitsReached: {
         maxPages: auditedCount >= limits.maxPages,
         maxTotalAuditMs: Date.now() - startedAt >= limits.maxTotalAuditMs,
       },
       aborted: aborted(),
+      limits,
     },
   };
 }

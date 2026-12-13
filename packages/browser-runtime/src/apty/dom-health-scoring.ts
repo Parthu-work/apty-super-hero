@@ -35,7 +35,10 @@ import type {
 import {
   AUDIT_PROFILE_NAME,
   DEFAULT_COLLECTOR_BUDGET,
+  DEFAULT_SELECTION_PROFILE,
+  LEGACY_SELECTION_PROFILE,
   NO_VIRTUALIZED_LISTS,
+  type SelectionProfile,
 } from "@apty/dom-snapshot";
 import { DOM_HEALTH_THRESHOLDS, threshold } from "./dom-health-thresholds.js";
 import {
@@ -204,9 +207,10 @@ export function frameConfidenceCaps(
  *   were never explored, and/or at least one backtracking restoration
  *   failed, so states beyond the failure point were never reached either.
  *   This is the direct fix for "the tool reported 92/100 on an application
- *   that was never actually comprehensively explored" — a score is still
- *   reported (it is honest about what WAS seen), but it is never treated as
- *   equivalent to full, meaningful coverage.
+ *   that was never actually comprehensively explored": no score is
+ *   reported (`isScoreMeaningful` is false for it, so `score` is null and
+ *   the grade is NOT_ASSESSED); the per-element evidence stays in the
+ *   result for what WAS seen.
  * - NOT_ASSESSED: the audit never attempted to collect evidence in the
  *   first place (e.g. an unsupported page) — set by the caller, never by
  *   `determineEvidenceState`.
@@ -230,29 +234,90 @@ export const DEFAULT_FRAME_ACCESSIBILITY: FrameAccessibilitySummary = {
 /**
  * Whether this analysis actually retrieved customer-specific Apty Studio
  * selector configuration (Ignore Selector / Partial Selector / Attribute
- * Priority) or fell back to Apty's own real defaults — spec section 8:
- * never claim Studio was consulted unless real evidence was retrieved.
- * There is currently no real integration channel anywhere in this codebase
- * that CAN retrieve a customer's live Apty Studio configuration (see
- * `docs/development/des-engine.md`'s Studio/Client forensics), so this is
- * always `"default"` today — an honest, static fact, not an invented
- * production API. The `"customer"` variant exists in the type so a future
- * real integration has somewhere truthful to report through, without this
- * report ever silently claiming it in the meantime.
+ * Priority) or fell back to a built-in profile — spec section 8: never
+ * claim Studio was consulted unless real evidence was retrieved. There is
+ * currently no real integration channel anywhere in this codebase that CAN
+ * retrieve a customer's live Apty Studio configuration (see
+ * `docs/development/des-engine.md`'s Studio/Client forensics), so `source`
+ * is always `"default"` today. `selectionProfile` says which built-in
+ * configuration selected the elements (D-DR2): `apty-default`, what the
+ * 5.x player does with nothing configured, or `assumed-configured`, the
+ * Agent's idealised audit profile.
  */
 export interface SelectorConfigurationEvidence {
   source: "default" | "customer";
-  /** The Agent's audit profile layered over the configuration (`health-audit-profile.ts` in `@apty/dom-snapshot`). */
+  selectionProfile: SelectionProfile;
+  /** The configuration's name: `apty-5x-defaults`, or the Agent's audit profile (`health-audit-profile.ts` in `@apty/dom-snapshot`). */
   profile: string;
   detail: string;
 }
 
-export const DEFAULT_SELECTOR_CONFIGURATION: SelectorConfigurationEvidence = {
-  source: "default",
-  profile: AUDIT_PROFILE_NAME,
-  detail:
-    "Customer-specific Apty selector configuration is unavailable in this session. Analysis uses Apty's default element selection (Ignore Selector / Partial Selector / Attribute Priority defaults) with the Agent's audit profile layered on through the same hooks: Angular build-numbered and version attributes ignored, generated ids ignored or matched on their stable part, and state, browser, theme and build classes left out of class matching.",
+const SELECTOR_CONFIGURATIONS: Record<
+  SelectionProfile,
+  SelectorConfigurationEvidence
+> = {
+  "apty-default": {
+    source: "default",
+    selectionProfile: "apty-default",
+    profile: "apty-5x-defaults",
+    detail:
+      "Customer-specific Apty selector configuration is unavailable in this session. Analysis uses what the Apty 5.x player does with nothing configured: its default Ignore Selector rules and attribute priority (id, class, href, src). Input values and secret-shaped attributes are never used, for privacy.",
+  },
+  "assumed-configured": {
+    source: "default",
+    selectionProfile: "assumed-configured",
+    profile: AUDIT_PROFILE_NAME,
+    detail:
+      "Customer-specific Apty selector configuration is unavailable in this session. Analysis assumes a configured application: Apty's default element selection (Ignore Selector / Partial Selector / Attribute Priority defaults) with the Agent's audit profile layered on through the same hooks: Angular build-numbered and version attributes ignored, generated ids ignored or matched on their stable part, and state, browser, theme and build classes left out of class matching.",
+  },
 };
+
+/** The evidence for `profile`; a snapshot or result from before profiles was scored `assumed-configured`. */
+function selectorConfigurationFor(
+  profile: SelectionProfile | undefined,
+): SelectorConfigurationEvidence {
+  return SELECTOR_CONFIGURATIONS[profile ?? LEGACY_SELECTION_PROFILE];
+}
+
+export const DEFAULT_SELECTOR_CONFIGURATION: SelectorConfigurationEvidence =
+  selectorConfigurationFor(DEFAULT_SELECTION_PROFILE);
+
+/**
+ * Which scoring kernels produced a result. `legacy-b10` is the legacy score
+ * after B10 changed the selection profile, which shifts every score;
+ * a stored result without the field is `legacy`. Scores of different
+ * models are never compared, and no uplift is shown across them.
+ */
+export type LegacyScoreModel = "legacy" | "legacy-b10";
+
+export const CURRENT_LEGACY_SCORE_MODEL: LegacyScoreModel = "legacy-b10";
+
+export function scoreModelOf(result: {
+  scoreModel?: LegacyScoreModel;
+}): LegacyScoreModel {
+  return result.scoreModel ?? "legacy";
+}
+
+/** @internal */
+export function scoresComparable(
+  a: { scoreModel?: LegacyScoreModel },
+  b: { scoreModel?: LegacyScoreModel },
+): boolean {
+  return scoreModelOf(a) === scoreModelOf(b);
+}
+
+/**
+ * `current.score - previous.score`, or null when either has no score or they come from different score models.
+ * @internal
+ */
+export function scoreDelta(
+  current: { scoreModel?: LegacyScoreModel; score: number | null },
+  previous: { scoreModel?: LegacyScoreModel; score: number | null },
+): number | null {
+  if (!scoresComparable(current, previous)) return null;
+  if (current.score === null || previous.score === null) return null;
+  return current.score - previous.score;
+}
 
 /**
  * The single gate between "how much real evidence do we have" and "is a
@@ -330,6 +395,8 @@ export interface DomHealthMetricDetails {
   domVolatility: {
     maxRelativeElementCountDelta: number;
     snapshotsCompared: number;
+    /** Frames that answered in some round but not this one (round counts from 1); left out of the delta. Absent on application results and results from before B8. */
+    framesMissingInRound?: FrameMissingInRound[];
   };
   accessibilitySignal: {
     totalInteractive: number;
@@ -368,6 +435,8 @@ export interface DomHealthAuditResult {
   frames: FrameInventoryEntry[];
   /** Why `confidence` was capped below what the evidence volume alone would give; empty when it was not. */
   confidenceCaps: string[];
+  /** `confidenceCaps` with each cap's level, so an application audit can carry it up; absent on results stored before B7. */
+  confidenceCapDetails?: ConfidenceCap[];
   /** Overlays and injected UI left out of the audit, per matcher. */
   excludedRoots: ExcludedRootSummary[];
   duplicateIds: DuplicateIdStats;
@@ -379,8 +448,10 @@ export interface DomHealthAuditResult {
   scope: "page";
   /** Human-readable companion to `scope`, so a caller never has to invent its own scope wording — always "CURRENT_PAGE" here, paired with "APPLICATION" on `ApplicationAuditResult` (spec sections 1/18). A result with this scope is never described as "application health". */
   scopeLabel: "CURRENT_PAGE";
-  /** Whether real customer-specific Apty Studio configuration or Apty's own defaults were used (spec section 8) — always `DEFAULT_SELECTOR_CONFIGURATION` today; see its doc comment. */
+  /** Whether real customer-specific Apty Studio configuration was used (spec section 8; never today), and which selection profile selected the elements — see `SelectorConfigurationEvidence`. */
   selectorConfiguration: SelectorConfigurationEvidence;
+  /** The scoring kernels that produced `score`; see `LegacyScoreModel`. */
+  scoreModel: LegacyScoreModel;
   /** Bounded sample of real Apty-style paths captured THIS audit, for a caller (`application-audit.ts`) to replay against a different discovered application state — see `ElementPathSample`'s doc comment. Not rendered directly by the page-level UI. */
   elementPathSamples: ElementPathSample[];
   coverage: {
@@ -734,13 +805,52 @@ function computeHitTestTargetability(current: DomHealthSnapshot) {
   });
 }
 
+export interface FrameMissingInRound {
+  round: number;
+  frameKey: string;
+}
+
+/** Element counts per frame key when every round was merged from frames; otherwise one page-wide count. */
+function elementCountsPerRound(
+  snapshots: DomHealthSnapshot[],
+): Map<string, number>[] {
+  const perFrame = snapshots.every((s) => s.elementCountsByFrame);
+  return snapshots.map(
+    (s) =>
+      new Map(
+        perFrame
+          ? Object.entries(s.elementCountsByFrame!)
+          : [["", s.counts.totalElements]],
+      ),
+  );
+}
+
+/**
+ * A frame that did not answer in one round is not a DOM change: the delta
+ * is summed per frame present in both rounds, and the missing frame is
+ * reported instead.
+ */
 function computeDomVolatility(snapshots: DomHealthSnapshot[]) {
+  const rounds = elementCountsPerRound(snapshots);
+  const allFrames = [...new Set(rounds.flatMap((r) => [...r.keys()]))];
+  const framesMissingInRound = rounds.flatMap((counts, i) =>
+    allFrames
+      .filter((frameKey) => !counts.has(frameKey))
+      .map((frameKey) => ({ round: i + 1, frameKey })),
+  );
   let maxRelativeDelta = 0;
-  for (let i = 1; i < snapshots.length; i++) {
-    const prevTotal = snapshots[i - 1]!.counts.totalElements;
-    const currTotal = snapshots[i]!.counts.totalElements;
+  for (let i = 1; i < rounds.length; i++) {
+    const curr = rounds[i]!;
+    let prevTotal = 0;
+    let delta = 0;
+    for (const [frameKey, prevCount] of rounds[i - 1]!) {
+      const currCount = curr.get(frameKey);
+      if (currCount === undefined) continue;
+      prevTotal += prevCount;
+      delta += Math.abs(currCount - prevCount);
+    }
     if (prevTotal === 0) continue;
-    const relativeDelta = Math.abs(currTotal - prevTotal) / prevTotal;
+    const relativeDelta = delta / prevTotal;
     if (relativeDelta > maxRelativeDelta) maxRelativeDelta = relativeDelta;
   }
   const penalty = Math.min(100, Math.round(maxRelativeDelta * 100 * 1.5));
@@ -749,6 +859,7 @@ function computeDomVolatility(snapshots: DomHealthSnapshot[]) {
     detail: {
       maxRelativeElementCountDelta: Number(maxRelativeDelta.toFixed(3)),
       snapshotsCompared: snapshots.length,
+      framesMissingInRound,
     },
   };
 }
@@ -1245,13 +1356,15 @@ export function buildDomHealthAuditResult(
     frameAccessibility,
     frames,
     confidenceCaps: caps.map((c) => c.reason),
+    confidenceCapDetails: caps,
     excludedRoots: current.excludedRoots ?? [],
     duplicateIds,
     virtualized: current.virtualized ?? NO_VIRTUALIZED_LISTS,
     performance: current.performance ?? NO_PERFORMANCE,
     scope: "page",
     scopeLabel: "CURRENT_PAGE",
-    selectorConfiguration: DEFAULT_SELECTOR_CONFIGURATION,
+    selectorConfiguration: selectorConfigurationFor(current.selectionProfile),
+    scoreModel: CURRENT_LEGACY_SCORE_MODEL,
     elementPathSamples: current.elementPathSamples,
     coverage: {
       snapshotsCompared: snapshots.length,

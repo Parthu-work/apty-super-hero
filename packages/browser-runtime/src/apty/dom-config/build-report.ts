@@ -6,7 +6,11 @@
  * come only from the input.
  */
 import { fnv1a } from "@apty/dom-snapshot";
-import { type AnalyzedPage, classifyPage } from "./classify.js";
+import {
+  type AnalyzedPage,
+  classifyPage,
+  elementObservedChanges,
+} from "./classify.js";
 import {
   clickAdvance,
   containerScoreThreshold,
@@ -51,6 +55,7 @@ import type {
   RunSummary,
   TruncationEntry,
 } from "./types.js";
+import { lensOf } from "./value-lens.js";
 import {
   ASSUMPTIONS,
   buildNotMeasured,
@@ -72,8 +77,13 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(value) ?? "null";
 }
 
+/** Breaks ties between runs of the same label and time. */
+export function runSortKey(run: ProfileRun): string {
+  return run.minimised?.sortKey ?? fnv1a(canonicalJson(run));
+}
+
 function sortRuns(runs: ProfileRun[]): ProfileRun[] {
-  const keyed = runs.map((run) => ({ run, hash: fnv1a(canonicalJson(run)) }));
+  const keyed = runs.map((run) => ({ run, hash: runSortKey(run) }));
   keyed.sort(
     (a, b) =>
       LABEL_ORDER.indexOf(a.run.meta.label) -
@@ -137,6 +147,8 @@ export function buildDomConfigReport(
   options: DomConfigReportOptions = {},
 ): DomConfigReport {
   const policy = noisePolicy(options.ignoredRoots);
+  const lens = lensOf(capture.minimised);
+  const elementEvidence = options.elementEvidence;
   const truncations: TruncationEntry[] = [];
   const sortedPages = sortPages(capture.pages);
   if (sortedPages.length > DOM_CONFIG_LIMITS.maxPages) {
@@ -165,7 +177,7 @@ export function buildDomConfigReport(
       const kept = sorted.slice(0, DOM_CONFIG_LIMITS.maxRunsPerPage);
       sources.set(page.pageId, kept);
       const runs = kept.map((run, index) => {
-        const flat = flattenRun(run, policy);
+        const flat = flattenRun(run, policy, lens);
         const presence = detectNoisePresence(flat, policy);
         flat.meta = {
           ...flat.meta,
@@ -189,19 +201,49 @@ export function buildDomConfigReport(
         label: page.label,
         runs,
         diff,
-        classified: classifyPage(page.pageId, page.label, runs, diff, policy),
+        classified: classifyPage(
+          page.pageId,
+          page.label,
+          runs,
+          diff,
+          policy,
+          lens,
+          elementEvidence?.[page.pageId]
+            ? {
+                elementChanges: elementObservedChanges(
+                  elementEvidence[page.pageId]!,
+                ),
+              }
+            : {},
+        ),
       };
     });
 
-  const generated = generateRules(analyzed.map((page) => page.classified));
-  const attributePriority = deriveAttributePriority(analyzed, policy);
+  const partialSelectors = derivePartialSelectors(analyzed, lens);
+  const generated = generateRules(
+    analyzed.map((page) => page.classified),
+    {
+      partialSelectorAttributes: new Set(
+        partialSelectors.map((row) => row.attribute),
+      ),
+      lens,
+      ...(options.deploysOften ? { deploysOften: true } : {}),
+    },
+  );
+  const attributePriority = deriveAttributePriority(analyzed, policy, {
+    ...(options.applicationType
+      ? { applicationType: options.applicationType }
+      : {}),
+    ...(options.multiLocale ? { multiLocale: true } : {}),
+  });
   const weak = findWeakSelectors(analyzed, attributePriority);
   const unconfirmedNoise = collectUnconfirmedNoise(analyzed);
   const piiCounts = countPii(analyzed);
+  const ignoreEvents = deriveIgnoreEvents(analyzed);
   const settings = {
     shadowDom: deriveShadowDom(analyzed),
-    debounce: deriveDebounce(analyzed),
-    ignoreEvents: deriveIgnoreEvents(analyzed),
+    debounce: deriveDebounce(analyzed, ignoreEvents.value),
+    ignoreEvents,
     maxZIndex: deriveMaxZIndex(analyzed, policy),
   };
   return {
@@ -215,7 +257,7 @@ export function buildDomConfigReport(
     ),
     pages: analyzed.map((page) => pageSummary(page, sources.get(page.pageId)!)),
     rules: generated.rules,
-    partialSelectors: derivePartialSelectors(analyzed),
+    partialSelectors,
     rejectedRules: generated.rejectedRules,
     manualReview: generated.manualReview,
     coveredByDefaults: generated.coveredByDefaults,

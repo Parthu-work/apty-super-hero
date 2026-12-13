@@ -34,10 +34,20 @@ It is delivered in steps:
 | `generate-rules.ts` | Ignore selector conditions, rejected rules, manual review, items Apty's defaults cover |
 | `partial-selectors.ts` | Partial Selector conditions |
 | `derive-settings.ts` | Attribute priority, Shadow DOM, max z-index, debounce, Ignore DOM events |
-| `apty-export.ts` | The proposals as Apty's `domConfig` (`toAptyDomConfig`) |
+| `apty-export.ts` | The proposals as Apty's `domConfig` (`toAptyDomConfig`; v2: `toAptyDomConfigV2`, `effectiveConfig`) |
+| `tenant-config.ts` | `parseTenantDomConfig`, `baselineConfig`: the imported tenant config as the Baseline (v2) |
 | `report-sections.ts`, `warnings.ts` | Iframes, coverage, weak selectors, noise, warnings, assumptions |
 | `build-report.ts` | `buildDomConfigReport`: the whole pipeline |
 | `render-markdown.ts` | `renderDomConfigMarkdown` |
+
+DOM Config v2's verification and drift live next to it in
+`packages/browser-runtime/src/apty/dom-verify/`: `plan.ts` and
+`select-rules.ts` (pure), `sweep.ts` and `drift.ts` (the orchestration,
+through injected visit, frames, click, fingerprint and send), `states.ts`
+(the held pages as sweep states), `keepable.ts` (what may be kept on the
+device), `report.ts` (verdicts on the report) and `sweep-chrome.ts` (the
+browser half). The frame half is
+`apps/browser-extension/src/entrypoints/content/dom-verify-responder.ts`.
 
 ## Input
 
@@ -129,22 +139,51 @@ shown but never feed observed-change rules. Page status: `stable`
 (identical apart from noise), `changing`, `unreliable` (a run that cannot be
 trusted), `single-run`.
 
-## Buckets (R1.4)
+## Buckets (R1.4, v2: design 5.1)
 
 Every id value, class token and other attribute value goes in exactly one
-bucket, first match wins:
+bucket, first match wins (`classify.ts` `classifyPage`):
 
 | Order | Bucket | Test | Rule |
 |---|---|---|---|
 | 1 | Noise | D4 | none for values; a review rule for a password manager's attribute names |
 | 2 | Covered by defaults | `DEFAULT_IGNORE` | none; listed as already ignored |
-| 3 | Observed change | not in every eligible run | main, `observed_change` |
-| 4 | Pattern | two or more values on the page differing only in digit runs, or an attribute name with a generated number | main, `pattern` |
-| 5 | Record-specific | 5+ digits, a GUID, an ISO timestamp or a 16+ hex id, in a URL or a `data-*` value; the port of a `scheme://host:port` does not count (nor as a PII digit run) | record-specific group, off by default |
-| 6 | State-driven | `aria-*`, `tabindex`, `disabled`, `selected`, `style`, state classes | review, `heuristic` |
-| 7 | Layout-only | `width`, `height`, `align`, `valign`, `border`, `cellpadding`, `bgcolor`, `colspan`, `rowspan`, `nowrap` | review, `heuristic` |
-| 8 | PII-bearing | email, phone shape, 5+ digit run | main, `pii`, by shape only |
-| 9 | Stable | none of the above | kept; may enter attribute priority |
+| 3 | Element-observed change | the same element (correlation key and group ordinal, across independent runs) carried a different value (`elementObservedChanges`), or a fingerprint import confirmed the name | main, `observed_change`, `element-diff` |
+| 4 | Set-observed change | not in every eligible run | main, `observed_change`, `set-diff` |
+| 5 | Verified stable | present unchanged in every eligible run, two or more compared, not PII-shaped; a framework counter only when a `new-session` or `next-build` run is among them | none; kept, may enter attribute priority |
+| 6 | Predicted dynamic | a `DYNAMIC_SHAPES` shape (`matchDynamicShape`): a build hash or a framework counter | build hash: main when the SE says the application deploys often and no `next-build` run was seen, else review (`build-hash`); counter: review (`counter`) |
+| 7 | Pattern | two or more values on the page differing only in digit runs, or an attribute name with a generated number | review, `pattern` (an attribute name: main) |
+| 8 | Record-specific | 5+ digits, a GUID, an ISO timestamp or a 16+ hex id, in any attribute; the port of a `scheme://host:port` does not count | record-specific group, off by default |
+| 9 | State-driven | ARIA state (`aria-expanded`, `-selected`, `-pressed`, `-checked`, `-current`, `-disabled`, `-busy`, `-hidden`), `tabindex`, `disabled`, `selected`, `style`, state classes. `aria-label`, `aria-labelledby` and `aria-describedby` are identity, not state | review, `heuristic` |
+| 10 | Layout-only | `width`, `height`, `align`, `valign`, `border`, `cellpadding`, `bgcolor`, `colspan`, `rowspan`, `nowrap` | review, `heuristic` |
+| 11 | PII-bearing | email, phone shape, 5+ digit run | main, `pii`, by shape only |
+| 12 | Stable | none of the above | kept; may enter attribute priority |
+
+A run's type comes from its label (`runTypeOf`): `initial`, `after-reload`
+(a fresh document) and `repeat`; an imported run may name `new-session` or
+`next-build`. A `repeat` run is never evidence of a change or of
+stability: a pair that includes one is skipped.
+
+**Verified beats shape (B13, design 5.1).** A verified value is never
+overridden by a pattern or a shape: `col-md-6` and `col-md-4`, or `step1`
+and `step2`, seen the same in two runs give no rule; on a page with one run
+they give a pattern rule in review. Two exceptions:
+
+- **A framework counter** (`j_idt\d+`, `mat-…-\d+`, `ui-id-\d+`,
+  `ember\d+`, React's `:r…:`, …, the `counter` shapes of
+  `DYNAMIC_SHAPES`) is numbered per render; two loads of one build in one
+  session do not show it survives a new session or a deploy, so it counts
+  as verified only with a `new-session` or `next-build` run (MASTER-DR1
+  amendment). Otherwise it is predicted dynamic, in review.
+- **PII-shaped values** (email, phone, 5+ digits) are never verified
+  stable, so a record id seen twice still lands in record-specific or PII.
+  This is stricter than the design's order and deliberate: an unchanged
+  record number in two runs proves the same record was open, not that the
+  value identifies the element.
+
+A generated attribute **name** (Angular `_ngcontent-ng-c<n>`) stays a
+pattern even when its values are verified: verification is about the
+value, not the name.
 
 Where this deliberately differs from the existing helpers:
 
@@ -196,6 +235,15 @@ Rules are written the way Apty's DOM Settings editor stores
   `\d+` and use a plain `|` for alternation.
 - **Apty's own markup.** Apty's `data-apty-*` attributes are noise
   handled by Apty, so no rule is written for them.
+- **`name` and `selection` (D-DR7).** 5.x reads the stored keys `name`
+  and `selection` as an attribute-name test, whatever the row says
+  (apty-dap `rule-node-to-snippet.helpers.ts:76, :115`). An Attribute
+  Value rule on an attribute called `name` (or `selection`) would
+  therefore ignore the attribute on every element, so none is written.
+  The attribute goes to **Needs manual review** with the reason "5.x reads
+  key `name` as an attribute-name test", and the Partial Selector row for
+  `name` when the report proposes one. `toAptyCondition` throws if it is
+  ever given such a row.
 
 A literal taken from page data (a regex fragment, a `Contains` value, an
 `In` list, an example) must be identifier-shaped: letters, digits and
@@ -212,8 +260,10 @@ When some stayed, it goes to manual review.
 
 **Over-breadth guard.** A rule that would match a value seen unchanged in
 every run of a page (at least two runs compared) is rejected and listed with
-the reason. Values on single-run pages are not proven stable and do not
-block a rule.
+the reason. Verified values count from every bucket except noise, Apty's
+defaults and framework counters, and never the values the rule was built
+from. Values on single-run pages are not proven stable and do not block a
+rule.
 
 **Compaction**, only where the result matches exactly the union of the
 parts: several names into one `In`, several values into one `In`, several
@@ -310,13 +360,28 @@ on `id`, `class` and `tag`.
 
 | Setting | How | Basis |
 |---|---|---|
-| Attribute priority | Attributes stable on most pages: test attributes, then `id`, then `name`, then by uniqueness (distinct stable values / occurrences); at most 6; only names a CSS selector can hold; compared with `DEFAULT_PRIORITY` and the application-type presets. A non-empty list replaces the preset as a whole | derived |
+| Attribute priority | Attributes stable on most pages and carried by elements a guide can target: test attributes, then `id`, then `name`, then `aria-label`, then by uniqueness (distinct stable values / occurrences); at most 6; only names a CSS selector can hold; compared with `DEFAULT_PRIORITY` and the application-type presets. A non-empty list replaces the preset as a whole, so when the application type is known (`applicationType`) the preset's items follow the proposed ones, at most 8 in all, each marked `fromPreset` (B18) | derived |
 | Shadow DOM | On for application shadow roots; on by convention when only Apty or extension roots exist; off when none were seen | measured / default |
-| Max z-index | 2147483646, or the application's highest + 1 (at most 2147483647) when it already uses more; noise and the extension icon excluded and listed | derived / default |
-| DOM change debounce | `clamp(p90 burst length × 1.2, 100, 1500)` ms with probe data; otherwise Apty's own 100 ms (`domDebounceTime ?? 100`) | derived (heuristic) / default |
+| Max z-index | Information only, never exported (D-DR6): 2147483646, or the application's highest + 1 (at most 2147483647) when it already uses more; noise and the extension icon excluded and listed. 5.x stores `maxZIndex` but does not read it (see "Open questions") | derived / default |
+| DOM change debounce | `clamp(p90 burst length × 1.2, 100, 1500)` ms with probe data, over bursts recomputed **without** the changes of the elements proposed for Ignore DOM events (Apty drops those before it debounces); otherwise Apty's own 100 ms (`domDebounceTime ?? 100`) | derived (heuristic) / default |
 | Ignore DOM events | Element conditions for continuously changing elements (see above); otherwise empty | measured / default |
 | Container score threshold | Fixed by Apty at 75 (0.75 of a step's stored containers); not a DOM Settings field | default |
 | Click-advance | Not measured; keep Apty's value | default |
+
+**Target attributes and locale (B18).** Only attributes on elements a guide
+can target count. The collector records, per attribute name, how many
+elements of each tag carry it (`attributeTags`; anything inside `<head>`
+counts under `head`); an attribute seen only on `head`, `script`, `style`,
+`noscript`, `template` or SVG geometry (`path`, `g`, `rect`, `use`…) is not
+a candidate. Whatever the tags, `NON_TARGET_ATTRIBUTES` (`d`, `points`,
+`viewBox`, `transform`, `fill`, `stroke`, `integrity`, `crossorigin`,
+`rel`, `charset`, `content`, `xmlns`) never are; console-script profiles
+have no per-tag counts, so for them only that list applies. `aria-label`
+is text in the page's language: it is a candidate only when verified
+stable on most pages and the capture is single-locale. The capture is
+multi-locale when the SE says so (`multiLocale`) or the captured documents
+declare different languages (`meta.lang`, the document's `lang` when it is
+a language tag).
 
 **Attribute priority order.** R1.6 lists `name` before `id`; Appendix C's
 worked example, the golden test, gives `id,name,col-id,placeholder,data-ref,href`.
@@ -374,7 +439,16 @@ DOMs, rules beyond the limit.
 Runs in the frame responder, one frame at a time, within the same budget
 as the DOM Health collector (`collector-budget.ts`: 50,000 elements, 2,500
 shadow roots, 6 s, yielding every 16 ms, below the 8 s per-frame message
-timeout). It walks the composed tree (`walkComposedTree`) and only reads.
+timeout). It walks the composed tree once and only reads (B17): the walk
+(`composedTreeElements`) is a generator over one TreeWalker per root, so
+the collector yields to the page between any two elements and nothing
+before the walk reads the whole page. An ignored root is recognised on
+entering it, recorded (`ignoredRootRecorder`) and its subtree skipped;
+past `maxTotalElements` the walk goes on only to find ignored roots,
+within the time budget. An element removed while the walk was paused on
+it is skipped and counted (`meta.walkDisconnected`). The probe's
+descendant counts stop at their caps the same way. DOM Health's collector
+walks the same way.
 
 On the shared fields (`tags`, `attributes`, `maxZIndex`, `shadowRoots`)
 it writes what the console script writes; a jsdom test and an e2e test
@@ -382,7 +456,9 @@ run the script on the same document and compare. Where it differs, on
 purpose:
 
 - Noise subtrees (`DEFAULT_IGNORED_ROOTS`) are left out whole and listed
-  in `meta.excludedRoots`; the script reads them as page content.
+  in `meta.excludedRoots`; the script reads them as page content. Since
+  B17 an entry's `elementCount` is the roots' light-DOM subtrees (shadow
+  content inside an ignored root is never entered).
 - Every shadow root of a host tag is read and merged under that tag; the
   script reads only the first. Closed roots are read where
   `chrome.dom.openOrClosedShadowRoot` exists (`meta.closedShadowRootsVisible`);
@@ -436,6 +512,22 @@ resize and touch events are counted only when they fire, as events per
 second. An automatic capture has no human input, so event rates are
 usually zero and the report says "none measured" (D6). A shadow root
 attached after arming is not watched.
+
+**Which sources made each burst (B15).** Each changed element gets an index
+in a per-capture source table (up to 2,000 elements; 50 per observer
+callback). A burst records `sourceIds`, the indices into `mutationSources`
+of the elements that took part (at most 20), and `spans`: for each, the
+stretches of its callbacks in ms after the burst began, callbacks at most
+100 ms apart. Changes of elements past those caps, or of no element (a
+shadow root itself), are kept as spans with `source: null`. When the
+frames of a state are merged, the ids are renumbered to the merged list.
+`deriveDebounce` takes the proposed Ignore DOM events, drops the spans of
+the sources they match (by id, class or tag, as Apty would), regroups the
+rest with the same 100 ms gap and measures what is left: a burst only an
+ignored element made is dropped, one it alone held together splits. A 60 Hz
+spinner across the window plus one 300 ms form re-render gives 360 ms,
+not 1500. Probes taken before this have no `sourceIds`; their bursts count
+whole, and the debounce reason says so.
 
 ## Automatic crawl (R3)
 
@@ -515,7 +607,8 @@ index and run label), `probing`, `revisiting`, `restoring`, `analyzing`.
 
 Safety is the audit's, unchanged: safe mode follows only same-origin
 `<a href>` links that pass `isSafeToDiscover`, and lists menu, tab and
-tree controls as `not-discovered` without clicking them. Deep mode clicks
+tree controls that hold no such link as `not-discovered` (the crawl's
+`not-explored-by-mode`) without clicking them. Deep mode clicks
 only candidates that pass the allowlist and the content script's
 re-verification. Nothing submits a form or types.
 
@@ -660,20 +753,62 @@ The SE's runbook is [`dom-config-runbook.md`](dom-config-runbook.md).
   the coverage marks, so the Coverage and Iframes sections of the Markdown
   are the engine's own; Copy all adds the Iframes and Coverage tables.
 
-## Kept on the device (K26 C1, D-DOM1)
+## Kept on the device (K26 C1, D-DOM1, D-DR8)
 
 The held capture is written to the extension's IndexedDB
 (`apty-dom-config-db`, `capture-keeper.ts`) each time it or the coverage
-marks change: the capture the engine built (its redaction and identifier
-checks already applied), the crawl's own result, the coverage marks, and
-the crawl's time and options. Nothing else is added. When the DOM Config
-page opens with nothing held, it offers **Resume capture** (the capture is
-held again and analyzed with today's ignored roots) or **Discard capture**.
-**Clear results** deletes it too. A kept capture older than the policy's
-`domConfigRetentionDays` (30 by default) is deleted when it is next read.
+marks change, minimised first (`minimise.ts`, B16):
+
+- A value that passes the D3 identifier check (`isSafeLiteral`), or that
+  Apty's noise matchers name (an extension `src`, an Apty id), stays.
+  Every other attribute value, class token, unsafe mutation-source id or
+  class and frame `src` becomes `#h:<fnv1a(salt+value)><fnv1a(value+salt)>:<shape>`,
+  shape one of `digits`, `hex`, `guid`, `url`, `text`, `pii`. The salt is
+  random per capture, kept with it (`capture.minimised.salt`) and reused
+  when the capture grows, so a run added after Resume pairs with the kept
+  runs (the store minimises it with the same salt).
+- Next to each token the capture keeps what the engine reads from the
+  value (`value-lens.ts`): its traits (PII shape, record kind, URL shape,
+  framework counter, state class, Apty's `tether` default), a salted hash
+  of its skeleton when a piece of it is not identifier-shaped, its query as
+  salted hashes (identifier-shaped parameter names kept), its length, and a
+  stand-in: digit runs as zeros of the same length; the pieces between
+  them kept only when every piece is identifier-shaped (which is when the
+  engine itself may write them into a rule), otherwise every letter masked
+  by class (`a`/`A` for hex letters, `T` kept, `x`/`X` otherwise), so an
+  email, a phone-like phrase or a URL keeps no letter of its name, host or
+  userinfo (`jane.doe42@example.com` reads `xaxa.axa00@axaxxxa.axx`);
+  identifier-shaped query parameter names kept; punctuation and spaces
+  kept. Every rule the engine writes has identifier-shaped literals
+  or is a fixed template, so it matches the stand-in exactly when it
+  matches the value; analysis of the kept capture gives byte-identical
+  rules, rejections, manual items and settings
+  (`minimise.test.ts` checks this on the pMD fixture plus values with
+  emails, names, GUIDs, timestamps, record URLs and a value past the
+  length cap). Runs keep their order through the raw run's sort key.
+- The crawl's own result is kept without its report and Markdown, and its
+  runs keep only their labels and states (for the page chips); Resume
+  analyzes the kept capture again.
+- The collector itself keeps a z-index source's id and class tokens only
+  when identifier-shaped or named by a noise matcher.
+
+Known differences on a resumed capture: partial selector conditions are
+not proposed from tokens (they have no words left); diffs show tokens; at
+a distinct-value or stored-character cap, ties between equally frequent
+values break in token order; a user's ignored-root entry that names a
+non-identifier id or class no longer matches it; a `Contains` rule on a
+parameter name also counts a value of the same attribute that has that
+name outside its query only in the raw capture. Nested `iframes` keys are
+URL shapes (D11), not tokens.
+
+When the DOM Config page opens with nothing held, it offers **Resume
+capture** (the capture is held again and analyzed with today's ignored
+roots) or **Discard capture**. **Clear results** deletes it too. A kept
+capture older than the policy's `domConfigRetentionDays` (30 by default)
+is deleted when the keeper opens, before every write, and when it is read.
 `tooling/e2e/dom-config-kept.e2e.test.mjs` checks this in Chromium: a
 capture taken in the side panel survives the browser closing and
-relaunching on the same profile, holds only what the panel held, resumes,
+relaunching on the same profile, keeps only the panel's fields, resumes,
 and is gone after Clear results.
 
 ## In a case (K26 C4)
@@ -687,6 +822,170 @@ counts and hash; the settings file goes in only when the SE ticks "Include
 the exported DOM Config settings file" in the review dialog. Nothing is
 added that the export does not already hold.
 
+## DOM Config v2 (DR1 V2-V4, flag `domReadinessV2`)
+
+Everything in this section is on only when the organization policy sets
+`domReadinessV2` (`domReadinessV2Enabled` in `@apty/agent-core`, read by
+`hooks/use-dom-readiness-v2.ts`). With it off, the page, the report and
+every export are exactly what they were before; a store test and an export
+test check the flag-off Apty file against `toAptyDomConfig`.
+
+### Verification (design 5.3, `dom-verify/sweep.ts`)
+
+"Verify rules" on the Complete view runs `runVerifySweep` on the crawl's
+tab (it takes the tab lock, like the crawl):
+
+1. `planVerification` admits up to 64 configs per state: the Baseline `B`,
+   one `B+k` per candidate (every rule, then every Partial Selector row, in
+   report order) and the combined `B+K*`. Candidates past the budget are
+   not verified (`budget`).
+2. Each state is visited **twice as a fresh document** (`reachState`;
+   `chromeSweepDeps`: a navigation, or a reload when only the fragment
+   differs). Visit 1 sends `dom-config-verify-capture` to every frame, visit 2
+   `dom-config-verify-replay`. Frames are found again by frame key after every
+   visit, never by a stale frame id. A visit counts only when the frame's
+   navigation facts prove a new document (`classifyRun`): a repeat gives no
+   evidence and the state is `repeat`. How each kind of state is reached
+   (the held pages become sweep states in `sweepStatesFor`):
+   - **A crawled page with a URL** is loaded from it.
+   - **A state only a click reaches** carries the crawl's `clickPath` on
+     `DomConfigStateVisit` (its `url` stays null): the start URL of its
+     nearest URL-addressable ancestor (the seed, or the last state loaded by
+     URL on the way), the fingerprint the crawl saw there, the crawl's
+     `targetId` salt, and each click's frame key, DOM path, `targetId` and
+     the fingerprint it led to. Each visit loads the start fresh, checks its
+     fingerprint, then replays the clicks through the crawl's own
+     `clickRecorded`: the frame is found again by key (B4), and the frame
+     clicks only the one element the path resolves to while it is the same
+     control and does not look destructive (B2, B5). After each click the
+     state fingerprint (`captureFingerprint`, read once more after the DOM
+     settles) must match the recorded one. A refused, missing or ambiguous
+     control, or a step that leads elsewhere, ends the visit with nothing
+     after it clicked: `click-path-failed`. When the clicks replay but the
+     last fingerprint differs, `state-not-confirmed`.
+   - **A page added by hand** keeps the tab's URL when its first run was
+     captured (`PageCapture.freshUrl`, only when `keepableUrl` keeps it).
+     It is loaded from that URL and must show the fingerprint of its first
+     run; otherwise, or without a URL, it is not verified with
+     `needs-se-steps` (the state needs the SE's own steps: a modal, a form,
+     a record). No guided "capture now, reopen, replay" flow exists yet.
+   - **Anything else** (an imported page, or a click state kept before
+     click paths were recorded) is `no-path`.
+
+   Those states are `unreachable` with the reason, are never counted as
+   verified, and make the result partial. A rule that changed nothing on
+   the verified pages while none of the pages it came from was verified is
+   `not-verified` (`states-not-verified`), not rejected. The Verify page
+   lists each page's status with its reason.
+3. The frame half (`entrypoints/content/dom-verify-responder.ts`, reached
+   from the frame responder's `default:` case) records each interactive
+   element (`collectElementRecords`, at most 4,000 per state), captures the
+   selection 5.x would store under each config (`captureSelections`; a
+   config `ruleCanAffect` says cannot touch the element is skipped) and,
+   on visit 2, plays them back (`replaySelections`).
+4. `verdictRows` joins the two visits by correlation key into
+   `ElementVerdictRow`s and `selectRules` decides: **accepted** when the rule
+   rescues and harms nothing, **review** when it rescues at least three
+   times what it harms, else **rejected** with a reason (`no-effect`,
+   `harm-only`, `harm-outweighs-rescue`, `combined-harm`). Rescue and harm
+   compare the D1 credit and the anchor quality separately; the anchor
+   quality only where both selections find the element (D-DR12), so an
+   element moved from not resolved to a positional selector is a rescue.
+5. The accepted set is checked together: `B+K*` over every tested rule is
+   captured on the first pass; another set `selectRules` asks for is swept
+   on demand, at most `maxCombinedPasses` times.
+
+Results are labelled partial when a budget cut elements or configs, or a
+state could not be verified. The counters (`configsCheckedPerState`,
+computations, plays) are on the sweep result. If no state was verified,
+every rule is not verified (`no-fresh-state`).
+
+Each rule and Partial Selector row then carries `verification: {status,
+rescued, harmed, reason?, states}`, and the report a `verification`
+summary (accepted, review, rejected, not verified, per state). The rules
+view shows the verdict next to each rule: accepted rules are ticked,
+review and not-verified rules are unticked with their counts, rejected
+rules are listed with the reason and cannot be ticked. **Skip
+verification** (D-DR5) is a separate switch: every rule stays not verified
+and is exported only when ticked.
+
+### Export v2 (`toAptyDomConfigV2`)
+
+With the flag on, "Apty DOM config (JSON)" holds accepted rules and the
+review or not-verified rules the SE ticked, never a rejected one, checked
+against what 5.x can express; what it cannot is left out and listed as
+`inexpressible` in the merge preview:
+
+- an ignore-element condition on `name` or `selection` (B12, D-DR7);
+- in Ignore DOM events, anything but a positive Equals or Regex row on
+  `id` or the tag: never `class` (5.x does not map `className`), never a
+  negation, list or AND;
+- class rules keep their collateral note (the class tokens the whole-value
+  test also drops) in the reason.
+
+A setting that was not measured is `null` (or an empty priority list), so
+the Baseline keeps its own; `maxZIndex` is never written.
+
+### Baseline, tenant import and `effectiveConfig`
+
+The Baseline is what 5.x would run for the application before the
+export: the application type's preset with the tenant's own DOM config
+merged over it (`baselineConfig`, F3 `mergeDomConfig`, as apty-dap builds
+an application's effective config). The SE sets both in the "Baseline"
+section of the Verify page, and in DOM Health's readiness options, which
+share the same choice:
+
+- **Application type in Apty**: one of the eleven types apty-dap seeds a
+  preset for (`APPLICATION_PRESETS` in `application-presets.ts`, generated
+  by `tooling/scripts/apty-application-presets.mjs <apty-dap>`; `--check`
+  fails when apty-dap's seed changed). Not set means 5.x's defaults.
+  DYNAMICS365 and SERVICE_NOW have no seeded row, so they are not offered.
+- **Tenant DOM config JSON**: the `domConfig` JSON, or an application
+  configuration holding it, checked field by field by
+  `parseTenantDomConfig`; an error names the field, never the input.
+
+`source` says which applied: `defaults`, `preset`, `tenant` or
+`preset+tenant`. A Baseline holding functions (Infor presets carry
+`ignoreSelector*Function`) shows a warning naming them
+(`uninterpretedBaselineFields`): the Agent never runs them, so verdicts
+and scores can differ from 5.x there. Changing the type re-analyses the
+held capture (the attribute-priority proposal keeps the preset's items,
+B18) and drops the last verdicts, as importing another tenant config does.
+
+The JSON report gains `effectiveConfig`: the Baseline merged with the
+overrides by F3 `mergeDomConfig`, i.e. what 5.x will run, without
+`maxZIndex`. The Verify page shows the overrides and the effective config
+side by side and warns when exported Partial Selector rows replace a
+partial selectors function the Baseline already had
+(`replacesBaselinePartial`).
+
+### Drift (V4, `dom-verify/drift.ts`)
+
+After a sweep, the `B+K*` selections of every element (the Configured
+selections) are kept with the capture as `drift` (`driftBaseline`,
+persisted by `capture-keeper.ts`), minimised: a frame key that is not
+identifier-shaped is hashed with the capture's salt; a selector whose
+values are not all identifier-shaped is replaced by its shape token and
+the element is marked "drift not checkable"; a state URL is kept only when
+it has no query and its fragment parts are identifier-shaped
+(`keepableUrl`). A click state keeps its click path only when its start
+URL is kept and its frame keys are identifier-shaped
+(`keepableClickPath`); the crawl's kept result follows the same rule. A
+page added by hand keeps its fingerprint with its URL.
+
+"Check for drift" (shown once a verified proposal exists) loads each
+state fresh, the same way the sweep does (`reachState`: a click state by
+its kept path, with the same checks; a page added by hand by its URL and
+fingerprint), and replays the kept selections with
+`dom-config-verify-replay`, as a `next-build` run. Per state it lists the
+elements whose verdict is not stable (direct, recovered or positional),
+counts elements no longer on the page apart (not breaking), and names
+states it could not check (no kept URL or click path, or no checkable
+selector) or reach again (`click-path-failed`, `state-not-confirmed`,
+`needs-se-steps`: after a release a changed menu shows up here). The e2e serves the React + MUI corpus
+release A, then release B at the same URL; B rebuilt the Emotion
+`css-<hash>` classes, and drift lists every kept class-anchored selector.
+
 ## Export in Apty's shape
 
 "Apty DOM config (JSON)" downloads `toAptyDomConfig(report)` with only
@@ -698,8 +997,13 @@ the included rules, in the shape of Apty's `domConfig` overrides
   rules-engine trees (`RuleNode`: one condition, or an OR group);
 - `partialSelectorsConditions` as the editor's rows. Apty's server
   compiles `partialSelectorsFunction` from them on save;
-- `enableShadowDOMSupport`, `domDebounceTime` and `maxZIndex`, with
-  `null` for what was not measured, so Apty keeps its value.
+- `enableShadowDOMSupport` and `domDebounceTime`, with `null` for what
+  was not measured, so Apty keeps its value.
+
+`maxZIndex` is not exported (D-DR6): 5.x stores it but nothing reads it.
+The report and the Complete view still show the proposed value, marked
+"Information only". With `domReadinessV2` on, the export is
+`toAptyDomConfigV2` instead (see "Export v2").
 
 A unit test evaluates the exported tree the way Apty's compiler reads it
 and checks it ignores exactly what the engine's rules do.
@@ -708,16 +1012,34 @@ and checks it ignores exactly what the engine's rules do.
 
 The report lists those Apty's source does not answer:
 
-- the max z-index ceiling;
 - the unconfirmed noise entries;
 - persistence across restarts.
 
+**Closed: the max z-index ceiling (DR1 B14, apty-dap `1461e102`).** 5.x
+stores `domConfig.maxZIndex` but nothing at run time reads it, so the
+ceiling does not matter and DOM Config no longer exports it. Searched
+`maxZIndex` (and `zindex`) across apty-dap; every reader is storage,
+editing or migration:
+
+- `packages/libs/shared/contracts/src/accounts/application-config/application-config.schema.ts:32`
+  (schema, `z.number().nullable().default(null)`);
+- `packages/libs/shared/contracts/src/accounts/application-config/dom-config.merge.ts:42`
+  (merge, `custom.maxZIndex ?? hard.maxZIndex`);
+- `packages/apps/admin/src/components/application-settings/settings/configuration/ConfigurationPanel.tsx:146`
+  (admin form);
+- `packages/apps/queue-worker-service/src/tasks/migration/application/application-config.mapper.ts:127`
+  (4.x `zindex` migration).
+
+The player (`packages/apps/player`), element identification
+(`packages/libs/client/element-identification`) and the utilities
+(`packages/libs/client/utilities`) never read it; the player layers its UI
+with the constant `MAX_Z_INDEX` from `lib-shared-core` instead.
+
 KB-RAG K26 C3 (13 Nov 2026) was to look for each in apty-dap at `4c406d5`
-again. **All three are still open:** apty-dap could not be attached to that
+again. **The two above are still open:** apty-dap could not be attached to that
 session (no access) and was not checked out next to this repository, so
 nothing was searched and no value was set. To finish, check it out
-read-only and look for the `maxZIndex` default and its upper bound, the
-roots `DEFAULT_IGNORED_ROOTS` marks unconfirmed, and whether the player
+read-only and look for the roots `DEFAULT_IGNORED_ROOTS` marks unconfirmed, and whether the player
 keeps its DOM settings across a browser restart; record each with file and
 line here, or as still open with what was searched.
 
@@ -731,6 +1053,38 @@ git -C ../apty-dap checkout 4c406d5 -- player
 
 (This is about Apty's own DOM settings. The Agent's held DOM Config
 capture is kept across restarts since K26 C1; see "Kept on the device".)
+
+**Rechecked for DOM Config v2 (DR1 V3):** the B14 finding stands;
+neither export writes `maxZIndex` and `effectiveConfig` leaves it out.
+
+**For the 5.x owners, raised by DOM Config v2:**
+
+- **`name` key ambiguity.** The rules engine reads `left.key === 'name'`
+  as an attribute-name test (D-DR7 below); the export drops such rows as
+  inexpressible. Which reading is intended?
+- **`maxZIndex` is unused.** It is stored, merged and edited but never
+  read (B14 above). Should the field be removed from the schema and the
+  admin form, or wired to the player's `MAX_Z_INDEX`?
+- **Shadow host fallback to the document.** On playback a closed (or
+  unresolved) shadow host makes the lookup fall back to the whole document
+  (`apty-selector.ts`, ported as is), which can land on a look-alike
+  element outside the component. The verify sweep counts that as
+  `HOST_NOT_RESOLVED` unless it lands on the right element. Is the
+  fallback intended?
+- **Ignore DOM events negations.** 5.x reads only positive Equals and
+  Regex rows on `id` and the tag; Not equals, Does not contain, Not in, AND
+  groups and `class` rows are stored but skipped. Should the editor refuse
+  them, or should 5.x evaluate them?
+
+**For the 5.x owners: a value rule on `name` cannot be stored (D-DR7).**
+`convertConditionToConditionCodes` treats `left.key === 'name'` like
+`selection`, an attribute-name test (`rule-node-to-snippet.helpers.ts:76,
+:115`), so DOM Settings cannot express "ignore the `name` attribute when its
+value matches `^j_idt\d+$`", which JSF applications need. DOM Config sends
+such attributes to manual review. Storing the Attribute Name row under
+`selection` only, and `name` as an ordinary attribute key, would fix it in
+5.x; until then a Partial Selector row or an application-type preset
+function is the workaround.
 
 The format of rules, the Regex flavor, `In`, Ignore DOM events, the
 container score threshold, how DOM Settings combines with the defaults

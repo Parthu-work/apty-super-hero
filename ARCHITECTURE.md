@@ -268,6 +268,42 @@ captures each state several times, the second after a fresh visit;
 The side panel (R4) comes later; see
 [`docs/development/dom-config.md`](docs/development/dom-config.md).
 
+### DOM Readiness (DR1)
+
+DOM Readiness answers how well Apty's selectors will survive on an
+application, measured instead of assumed. It is behind the org policy flag
+`domReadinessV2` (off by default); with the flag off DOM Health keeps its
+legacy score, and the legacy kernels stay in place. Scores carry a
+`scoreModel` (`legacy`, `legacy-b10`, `dr1`) and are never compared across
+models.
+
+- **Evidence** (`@apty/dom-snapshot`: `element-evidence.ts`,
+  `navigation-facts.ts`, `readiness-frame.ts`; `apty/dom-evidence/`): each
+  element gets a correlation key with no position in it (salted FNV-1a), and
+  each run a run type (R0–R5 or `repeat`). A run is a fresh document only
+  when `timeOrigin` changed and the navigation type is navigate or reload,
+  so a hash-route reload is a `repeat`.
+- **Engine port** (`dom-snapshot/src/apty-engine/`): the 5.x config compiler
+  and merge, interpreted, checked against every vector apty-dap's engine
+  produced (`tooling/e2e/apty-engine-parity.e2e.test.mjs`).
+- **Verifier** (`dom-snapshot/src/verify-in-frame.ts`, `apty/dom-verify/`):
+  captures elements in each frame, replays candidate DOM Config rules on a
+  later run, and counts rescued and harmed elements. A rule is accepted when
+  it rescues and harms nothing, and needs review when it rescues at least
+  three times what it harms; work is capped at 4000 elements × 64 configs.
+- **Score** (`apty/dom-readiness/`): a pure scorer of six dimensions
+  (persistence 30, anchor 25, reach 15, screen identity 10, interaction 10,
+  semantics 10), gates G1–G5 shown before the number, confidence and an
+  effort estimate, for a Baseline (Apty's defaults) and a Configured run.
+  Without a fresh-document run the result is a Quick scan with no grade.
+  `collect.ts` runs it from the tab, `adapter.ts` maps DOM Health facts,
+  and thresholds and weights live in `thresholds.ts` and `calibration.ts`
+  (synthetic, `provisional: true`, until tenant data exists).
+
+Design: [`docs/development/dom-readiness-design.md`](docs/development/dom-readiness-design.md);
+calibration: [`docs/development/dom-readiness-calibration.md`](docs/development/dom-readiness-calibration.md);
+decisions: [`docs/tasks/dom-readiness/decisions.md`](docs/tasks/dom-readiness/decisions.md).
+
 ### Service Worker diagnostics — evidence scope
 
 Apty's service worker (if/when Option A above is adopted) is a single

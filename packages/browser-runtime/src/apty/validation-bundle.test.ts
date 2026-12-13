@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { ApplicationAuditResult } from "./application-scoring";
 import type { DomHealthAuditResult } from "./dom-health-scoring";
 import { resolveThresholds } from "./dom-health-thresholds";
+import { element, state } from "./dom-readiness/__tests__/fixtures";
+import { thresholdsInEffect } from "./dom-readiness/collect";
+import { computeBaselineConfigured } from "./dom-readiness/score";
 import type { RouteProbeReport } from "./route-probe";
 import {
   buildValidationBundle,
@@ -230,6 +233,110 @@ function bundleFor() {
 }
 
 describe("buildValidationBundle", () => {
+  it("records the selection profile and score model the results were scored with (B10)", () => {
+    const page = {
+      ...pageResult(),
+      scoreModel: "legacy-b10",
+      selectorConfiguration: { selectionProfile: "apty-default" },
+    } as unknown as DomHealthAuditResult;
+    const bundle = buildValidationBundle({
+      page,
+      application: {
+        ...applicationResult(),
+        scoreModel: "legacy-b10",
+        selectorConfiguration: { selectionProfile: "apty-default" },
+      } as unknown as ApplicationAuditResult,
+      thresholds: resolveThresholds({}),
+      versions: { extension: "1.2.3", chrome: null },
+    });
+
+    expect(bundle.page).toMatchObject({
+      scoreModel: "legacy-b10",
+      selectionProfile: "apty-default",
+    });
+    expect(bundle.application).toMatchObject({
+      scoreModel: "legacy-b10",
+      selectionProfile: "apty-default",
+    });
+    expect(
+      buildValidationBundle({
+        page: pageResult(),
+        thresholds: resolveThresholds({}),
+        versions: { extension: "1.2.3", chrome: null },
+      }).page,
+    ).toMatchObject({ scoreModel: "legacy", selectionProfile: null });
+  });
+
+  it("carries DOM Readiness dimensions, gates, run types and thresholds in effect when present (DR1 S6)", () => {
+    const states = [state({ runTypes: ["initial", "fresh-document"] })];
+    const scored = computeBaselineConfigured({
+      configId: "baseline",
+      elements: [element()],
+      states,
+    });
+    const page = {
+      ...pageResult(),
+      readiness: {
+        available: true,
+        ...scored,
+        quickScan: false,
+        deploymentMode: "extension",
+        baselineSource: "apty-default",
+        runTypesMeasured: scored.baseline.runTypesMeasured,
+        reload: null,
+        counters: [
+          {
+            stateKey: "s1",
+            elementsWalked: 9,
+            selectorComputations: 3,
+            configsChecked: 3,
+          },
+        ],
+        timings: { captureMs: 1, reloadMs: null, totalMs: 2 },
+        csp: { status: "unverified" },
+        thresholds: thresholdsInEffect(),
+        calibration: { source: "synthetic", corpusVersion: "dr1-corpus-1" },
+      },
+    } as unknown as DomHealthAuditResult;
+    const bundle = buildValidationBundle({
+      page,
+      thresholds: resolveThresholds({}),
+      versions: { extension: "1.2.3", chrome: null },
+    });
+    const { readiness } = bundle.page as {
+      readiness: { thresholds: unknown[] };
+    };
+    expect(readiness).toMatchObject({
+      scoreModel: "dr1",
+      baseline: {
+        dimensions: { D1: { numerator: expect.any(Number) } },
+        gates: expect.arrayContaining([expect.objectContaining({ id: "G1" })]),
+      },
+      configured: null,
+      runTypes: [expect.objectContaining({ "fresh-document": true })],
+      counters: [
+        { elementsWalked: 9, selectorComputations: 3, configsChecked: 3 },
+      ],
+      calibration: { source: "synthetic" },
+    });
+    expect(readiness.thresholds).toContainEqual(
+      expect.objectContaining({ id: "weightPersistence", value: 30 }),
+    );
+    expect(
+      (
+        buildValidationBundle({
+          page: {
+            ...pageResult(),
+            readiness: { available: false, error: "no frame" },
+          } as unknown as DomHealthAuditResult,
+          thresholds: resolveThresholds({}),
+          versions: { extension: "1.2.3", chrome: null },
+        }).page as { readiness?: unknown }
+      ).readiness,
+    ).toEqual({ available: false, error: "no frame" });
+    expect(bundleFor().page).not.toHaveProperty("readiness");
+  });
+
   it("leaks no names, record numbers, emails, titles, input values or cookies", () => {
     const json = JSON.stringify(bundleFor());
     for (const value of PHI) {

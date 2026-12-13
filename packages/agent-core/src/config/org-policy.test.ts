@@ -4,6 +4,7 @@ import {
   BUILT_IN_ASK_DAPTY,
   customModelsAllowed,
   domConfigRetentionDays,
+  domReadinessV2Enabled,
   mcpBridgeAllowed,
   orgPolicyStateOf,
   parseOrgPolicy,
@@ -178,6 +179,21 @@ describe("domConfigRetentionDays (KB-RAG K26 D-DOM1)", () => {
     for (const bad of [0, 366, 2.5, "7"]) {
       expect(parseOrgPolicy({ domConfigRetentionDays: bad }).ok).toBe(false);
     }
+  });
+});
+
+describe("domReadinessV2 (DR1 S7, D-DR10)", () => {
+  it("is off without a policy, off under an invalid one, and the policy's boolean when set", () => {
+    expect(domReadinessV2Enabled({ kind: "none" })).toBe(false);
+    expect(
+      domReadinessV2Enabled(orgPolicyStateOf({ domReadinessV2: true })),
+    ).toBe(true);
+    expect(
+      domReadinessV2Enabled(orgPolicyStateOf({ domReadinessV2: false })),
+    ).toBe(false);
+    const invalid = orgPolicyStateOf({ domReadinessV2: "yes" });
+    expect(invalid.kind).toBe("invalid");
+    expect(domReadinessV2Enabled(invalid)).toBe(false);
   });
 });
 

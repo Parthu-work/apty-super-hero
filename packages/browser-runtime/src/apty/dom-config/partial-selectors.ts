@@ -35,6 +35,7 @@ import {
   sortedUnique,
 } from "./text.js";
 import type { PartialSelectorRule } from "./types.js";
+import { RAW_LENS, type ValueLens } from "./value-lens.js";
 
 /** `partial-selector-conditions.ts`: the attribute names Apty accepts on save. */
 const VALID_KEY = /^[A-Za-z_][A-Za-z0-9_.:-]*$/;
@@ -184,14 +185,16 @@ function keptPart(pattern: RegExp, value: string): string | null {
 }
 
 /** The partial selector rules the captured pages support, deduplicated across pages. */
+/** A minimised value keeps no words to propose a partial selector from. */
 export function derivePartialSelectors(
   pages: AnalyzedPage[],
+  lens: ValueLens = RAW_LENS,
 ): PartialSelectorRule[] {
   const candidates = new Map<string, Candidate>();
   const stable = new Map<string, Set<string>>();
   for (const page of pages) {
     for (const item of page.classified.items) {
-      if (item.bucket !== "stable" || !item.verified) continue;
+      if (item.bucket !== "verified-stable") continue;
       const set = stable.get(item.name) ?? new Set<string>();
       set.add(item.value);
       stable.set(item.name, set);
@@ -208,7 +211,7 @@ export function derivePartialSelectors(
       const shapes = new Map<string, ShapeValues[]>();
       eligibleValues(page, name).forEach((values, run) => {
         for (const value of values) {
-          if (piiShapeOf(value)) continue;
+          if (lens.entry(value) || piiShapeOf(value)) continue;
           const tokens = tokenize(value);
           const shape = shapeOf(tokens);
           const list = shapes.get(shape) ?? [];

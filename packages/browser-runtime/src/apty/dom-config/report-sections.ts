@@ -177,7 +177,11 @@ export function findWeakSelectors(
   const withheld = new Set<string>();
   for (const page of pages) {
     for (const item of page.classified.items) {
-      if (item.bucket !== "stable" || item.count < 2 || !names.has(item.name))
+      if (
+        (item.bucket !== "stable" && item.bucket !== "verified-stable") ||
+        item.count < 2 ||
+        !names.has(item.name)
+      )
         continue;
       if (!isSafeLiteral(item.value)) {
         withheld.add(`${item.name}\u0000${item.value}`);

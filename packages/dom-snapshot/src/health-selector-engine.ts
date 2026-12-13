@@ -21,7 +21,13 @@ import {
   closedShadowHost,
   playSelection,
 } from "./apty-selector.js";
-import { composedText } from "./composed-tree.js";
+import { DEFAULT_COLLECTOR_BUDGET } from "./collector-budget.js";
+import {
+  closestComposed,
+  composedParentElement,
+  composedText,
+  walkComposedTree,
+} from "./composed-tree.js";
 import {
   buildElementPath,
   buildElementPattern,
@@ -35,6 +41,7 @@ import {
 import {
   ELEMENT_REF_VERSION,
   type ElementRef,
+  refDesConfig,
   resolveHostChain,
   SHADOW_BOUNDARY,
   type StoredSelection,
@@ -47,12 +54,16 @@ import {
 } from "./health-attribute-classification.js";
 import {
   AUDIT_DES_CONFIG,
+  DEFAULT_SELECTION_PROFILE,
+  desConfigForProfile,
   normalizeAttributeName,
+  type SelectionProfile,
   withDuplicateIdsIgnored,
 } from "./health-audit-profile.js";
 import { fnv1a } from "./health-state-signature.js";
 import type {
   DomHealthElementAttributes,
+  SampleImportance,
   SelectorResolutionOutcome,
   SelectorStrategy,
 } from "./health-types.js";
@@ -88,7 +99,9 @@ export interface ComposedElementResolution extends ElementResolution {
 export interface ResolveElementOptions {
   /** Short-circuits to INACCESSIBLE with this reason — set by a caller that already knows the target lives behind a boundary this engine cannot search (a closed shadow root, a cross-origin frame). */
   inaccessibleReason?: string;
-  /** Real Apty Studio Ignore Selector / Partial Selector / Attribute Priority configuration, when a caller has it — merged over `AUDIT_DES_CONFIG`. Absent this, DOM Health uses the Agent's audit profile: Apty's real defaults (`health-attribute-classification.ts`) extended through their own hooks (`health-audit-profile.ts`). */
+  /** Which configuration selects the element (`SelectionProfile`); defaults to `apty-default`, the 5.x player with nothing configured. */
+  selectionProfile?: SelectionProfile;
+  /** Real Apty Studio Ignore Selector / Partial Selector / Attribute Priority configuration, when a caller has it — merged over the profile's configuration. */
   desConfig?: Partial<DesConfig>;
   /** Id values shared by more than one element in `root`; `id` is not used for them (`withDuplicateIdsIgnored`). */
   duplicateIdsFor?: (root: ParentNode) => ReadonlySet<string> | undefined;
@@ -192,7 +205,10 @@ function auditConfig(
   root: ParentNode,
   options: ResolveElementOptions,
 ): DesConfig {
-  const baseConfig: DesConfig = { ...AUDIT_DES_CONFIG, ...options.desConfig };
+  const baseConfig: DesConfig = {
+    ...desConfigForProfile(options.selectionProfile),
+    ...options.desConfig,
+  };
   const duplicateIds = options.duplicateIdsFor?.(root);
   return duplicateIds?.size
     ? withDuplicateIdsIgnored(baseConfig, duplicateIds)
@@ -296,19 +312,121 @@ export function resolveElement(
   };
 }
 
+const LANDMARK_ROLE_BY_TAG: Record<string, string> = {
+  header: "banner",
+  nav: "navigation",
+  main: "main",
+  footer: "contentinfo",
+  aside: "complementary",
+  form: "form",
+  dialog: "dialog",
+};
+
+const LANDMARK_ROLES = new Set([
+  ...Object.values(LANDMARK_ROLE_BY_TAG),
+  "search",
+  "region",
+]);
+
+const LANDMARK_SELECTOR = [
+  ...Object.keys(LANDMARK_ROLE_BY_TAG),
+  ...[...LANDMARK_ROLES].map((role) => `[role="${role}"]`),
+].join(",");
+
+/**
+ * Identity is normalised with the audit profile whatever the selection
+ * profile (B10): a state class or a build number must never split one
+ * control into two, and capture and replay then always agree on identity.
+ */
+const IDENTITY_DES_CONFIG = AUDIT_DES_CONFIG;
+
+/** Counters ("Inbox (3)"), case and spacing do not make a different control. */
+function normalizeName(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/\d+/g, "#")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+}
+
+function labelledByText(el: Element, ids: string): string {
+  const root = rootOf(el);
+  return ids
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((id) => {
+      const target = root.getElementById(id);
+      return target ? composedText(target) : "";
+    })
+    .join(" ")
+    .trim();
+}
+
+const FORM_FIELD_TAGS = new Set(["input", "textarea", "select"]);
+
+/**
+ * The accessible name as an identity signal, read in the frame only. A
+ * field's own content and a contenteditable's text are what the user
+ * typed, so they never count; a field is named by its label, placeholder
+ * or title instead.
+ */
+function accessibleNameText(el: Element): string {
+  const ariaLabel = el.getAttribute("aria-label")?.trim();
+  if (ariaLabel) return ariaLabel;
+  const labelledBy = el.getAttribute("aria-labelledby")?.trim();
+  const fromLabelledBy = labelledBy ? labelledByText(el, labelledBy) : "";
+  if (fromLabelledBy) return fromLabelledBy;
+  const title = el.getAttribute("title")?.trim() ?? "";
+  if (FORM_FIELD_TAGS.has(el.tagName.toLowerCase())) {
+    const id = el.getAttribute("id");
+    const label = id
+      ? rootOf(el).querySelector(`label[for="${escapeAttributeValue(id)}"]`)
+      : null;
+    return (
+      (label ? composedText(label) : "") ||
+      el.getAttribute("placeholder")?.trim() ||
+      title
+    );
+  }
+  const editable = el.getAttribute("contenteditable");
+  if (editable === "" || editable === "true") return title;
+  return composedText(el, 80) || title;
+}
+
+function landmarkDescriptor(el: Element): string {
+  const parent = composedParentElement(el);
+  const landmark = parent ? closestComposed(parent, LANDMARK_SELECTOR) : null;
+  if (!landmark) return "";
+  const role =
+    landmark.getAttribute("role") ??
+    LANDMARK_ROLE_BY_TAG[landmark.tagName.toLowerCase()] ??
+    "";
+  return `${role}:${normalizeName(landmark.getAttribute("aria-label") ?? "")}`;
+}
+
 /**
  * A logical fingerprint for cross-snapshot element correlation — tag, a
  * sorted signature of the element's own non-dynamic-looking attributes
  * (real `isValueDynamic`, excluding `id` since it is the attribute most
  * likely to be regenerated by a framework on rerender), its stable class
- * tokens, its `nth-child` position, and which Angular encapsulation
- * attributes it carries with their per-build number removed — never
- * single-attribute, and never live object identity across snapshots. Built
- * with the audit profile, so a state class (`fe_is-disabled`) or a build
- * number (`_ngcontent-ng-c1137233439`) never splits one control into two.
+ * tokens, which Angular encapsulation attributes it carries with their
+ * per-build number removed, a hash of its normalised accessible name and a
+ * hash of its nearest landmark — never single-attribute, never position
+ * (two siblings swapped keep their identities), and never live object
+ * identity across snapshots. Built with the audit profile, so a state
+ * class (`fe_is-disabled`) or a build number (`_ngcontent-ng-c1137233439`)
+ * never splits one control into two. Elements that still share a
+ * fingerprint are told apart by their order (`withOrdinal`).
+ *
+ * `accessibleName: false` leaves the name out: a shadow host's name is the
+ * text of everything it renders, which changes with the screen.
  */
-export function computeElementFingerprint(el: Element): string {
-  const pattern = buildElementPattern(el, AUDIT_DES_CONFIG);
+export function computeElementFingerprint(
+  el: Element,
+  options: { accessibleName?: boolean } = {},
+): string {
+  const pattern = buildElementPattern(el, IDENTITY_DES_CONFIG);
   const stableSignature = pattern.attributes
     .filter((a) => a.name !== "id" && !isValueDynamic(a.value ?? ""))
     .map((a) => `${a.name}=${a.value ?? ""}`)
@@ -324,14 +442,18 @@ export function computeElementFingerprint(el: Element): string {
     .filter((name) => name.endsWith("-*"))
     .sort()
     .join(",");
-  const nthChild =
-    pattern.pseudo.find((p) => p.name === "nth-child")?.value ?? "";
+  const name =
+    options.accessibleName === false
+      ? ""
+      : normalizeName(accessibleNameText(el));
+  const landmark = landmarkDescriptor(el);
   return [
     pattern.tag,
     stableSignature,
     stableClasses,
-    nthChild,
     encapsulation,
+    name ? `n:${fnv1a(name)}` : "",
+    landmark ? `l:${fnv1a(landmark)}` : "",
   ].join("||");
 }
 
@@ -339,13 +461,68 @@ export function computeElementFingerprint(el: Element): string {
  * `computeElementFingerprint` for the element and every shadow host above
  * it, outermost first. Identical controls in sibling shadow roots (each
  * Infor IDS menu item renders its own `a[role="menuitemradio"]`) only
- * differ in their hosts, so without them every such control collides and is
- * reported AMBIGUOUS.
+ * differ in their hosts and their slotted labels, so without them every
+ * such control collides. This is the presence key: the B9 replay asks
+ * whether any element in a frame carries it.
  */
 export function computeComposedFingerprint(el: Element): string {
-  return [...shadowHostChain(el), el]
-    .map(computeElementFingerprint)
-    .join(SHADOW_BOUNDARY);
+  return [
+    ...shadowHostChain(el).map((host) =>
+      computeElementFingerprint(host, { accessibleName: false }),
+    ),
+    computeElementFingerprint(el),
+  ].join(SHADOW_BOUNDARY);
+}
+
+const MAIN_REGION_SELECTOR = 'main,[role="main"]';
+const CHROME_REGION_SELECTOR =
+  'header,nav,footer,aside,[role="banner"],[role="navigation"],[role="contentinfo"],[role="complementary"]';
+
+/** `SampleImportance` from the nearest main or chrome region around `el`. */
+export function sampleImportance(el: Element): SampleImportance {
+  for (
+    let current = composedParentElement(el);
+    current;
+    current = composedParentElement(current)
+  ) {
+    if (current.matches(MAIN_REGION_SELECTOR)) return 0;
+    if (current.matches(CHROME_REGION_SELECTOR)) return 2;
+  }
+  return 1;
+}
+
+/** Separates a fingerprint from its ordinal in an element identity. */
+const ORDINAL_SEPARATOR = "#";
+
+/**
+ * The identity of the `ordinal`-th element (0-based, composed document
+ * order) carrying `fingerprint`: elements sharing a fingerprint form a
+ * group and are told apart by their order alone.
+ */
+function withOrdinal(fingerprint: string, ordinal: number): string {
+  return `${fingerprint}${ORDINAL_SEPARATOR}${ordinal}`;
+}
+
+/** Identities for `elements`, in the order given: each fingerprint with its ordinal in its group. */
+export function elementIdentities(
+  elements: readonly Element[],
+  fingerprintOf: (el: Element) => string = computeComposedFingerprint,
+): Map<Element, { fingerprint: string; identity: string }> {
+  const seen = new Map<string, number>();
+  const identities = new Map<
+    Element,
+    { fingerprint: string; identity: string }
+  >();
+  for (const el of elements) {
+    const fingerprint = fingerprintOf(el);
+    const ordinal = seen.get(fingerprint) ?? 0;
+    seen.set(fingerprint, ordinal + 1);
+    identities.set(el, {
+      fingerprint,
+      identity: withOrdinal(fingerprint, ordinal),
+    });
+  }
+  return identities;
 }
 
 /** Worst first: a combined verdict is never better than its weakest hop. */
@@ -379,11 +556,17 @@ export function resolveInComposedTree(
   frameKey = "",
 ): ComposedElementResolution {
   const hosts = shadowHostChain(el);
-  if (closedShadowHost(el)) {
-    // Apty's picker stops at a closed root's host and its lookup opens
-    // hosts through `host.shadowRoot`, so nothing inside can be targeted.
+  // Apty's picker stops at a closed root's host and its lookup opens
+  // hosts through `host.shadowRoot`, so nothing inside can be targeted.
+  const inaccessibleReason =
+    options.inaccessibleReason ??
+    (closedShadowHost(el) ? "closed-shadow-root" : undefined);
+  if (inaccessibleReason) {
     return {
-      ...inaccessible(),
+      ...resolveElement(el.getRootNode() as ParentNode, el, {
+        ...options,
+        inaccessibleReason,
+      }),
       elementRef: null,
       selection: null,
       shadowDepth: hosts.length,
@@ -417,6 +600,7 @@ export function resolveInComposedTree(
         hostChain: paths.slice(0, -1) as ElementPath[],
         path: paths[paths.length - 1] as ElementPath,
         frameKey,
+        selectionProfile: options.selectionProfile ?? DEFAULT_SELECTION_PROFILE,
         ...(selection ? { selection } : {}),
       }
     : null;
@@ -525,7 +709,7 @@ export function verifyStoredElementPath(
   root: ParentNode,
   storedPath: ElementPath,
   expectedFingerprint: string,
-  config: DesConfig = AUDIT_DES_CONFIG,
+  config: DesConfig = desConfigForProfile(),
 ): CrossStateVerification {
   const result = findElement(storedPath, root, config);
 
@@ -568,6 +752,7 @@ export function verifyStoredSelection(
   doc: Document,
   stored: StoredSelection,
   expectedFingerprint: string,
+  identityOf?: ElementIdentityLookup,
 ): CrossStateVerification & { brokenAtHop?: number; hostSelector?: string } {
   const played = playSelection(stored, doc);
   const selector = stored.selector;
@@ -583,7 +768,7 @@ export function verifyStoredSelection(
     }
     return { verdict: "NOT_RESOLVED", element: null, selector };
   }
-  if (!fingerprintMatches(played.element, expectedFingerprint)) {
+  if (!fingerprintMatches(played.element, expectedFingerprint, identityOf)) {
     return { verdict: "WRONG_TARGET", element: played.element, selector };
   }
   if (played.renderedCount > 1) {
@@ -612,16 +797,38 @@ export function hashFingerprint(fingerprint: string): string {
   return `${HASHED_FINGERPRINT_PREFIX}${fnv1a(fingerprint)}`;
 }
 
-function fingerprintMatches(element: Element, expected: string): boolean {
-  const actual = computeComposedFingerprint(element);
+/**
+ * The identity (`withOrdinal`) of an element the caller has indexed, or
+ * undefined for one it has not; replay then compares the bare fingerprint,
+ * which never equals an identity, so an unindexed element is a wrong target.
+ */
+export type ElementIdentityLookup = (el: Element) => string | undefined;
+
+function fingerprintMatches(
+  element: Element,
+  expected: string,
+  identityOf?: ElementIdentityLookup,
+): boolean {
+  const actual = identityOf?.(element) ?? computeComposedFingerprint(element);
   return expected.startsWith(HASHED_FINGERPRINT_PREFIX)
     ? hashFingerprint(actual) === expected
     : actual === expected;
 }
 
+/** A replay verdict: the cross-state verdict, or `ABSENT` when no element in the frame carries the sample's presence key, so there was nothing to find. */
+export type ReplayVerdict = CrossStateVerdict | "ABSENT";
+
+export interface ElementPathReplaySampleInput {
+  fingerprint: string;
+  /** Opts the sample into the presence check (B9); absent on samples from before it. */
+  presenceKey?: string;
+  ref?: unknown;
+  path?: unknown;
+}
+
 export interface ElementPathReplayResult {
   fingerprint: string;
-  verdict: CrossStateVerdict;
+  verdict: ReplayVerdict;
   /** For HOST_NOT_RESOLVED: which host hop broke, and that host's own selector. */
   brokenAtHop?: number;
   hostSelector?: string;
@@ -636,14 +843,24 @@ export interface ElementPathReplayResult {
  * `document` alone (defect D-1). A sample in the pre-`ElementRef` shape is
  * migrated by `toElementRef` and flagged `legacy`; one whose ref cannot be
  * read is reported NOT_RESOLVED rather than guessed at.
+ *
+ * Before any replay, the presence keys of the frame's elements are
+ * computed (`framePresenceKeys`): a sample whose key no element carries is
+ * `ABSENT` — the screen simply does not have it — not a broken selector.
  */
 export function replayElementRefs(
   doc: Document,
-  samples: Array<{ fingerprint: string; ref?: unknown; path?: unknown }>,
-  config: DesConfig = AUDIT_DES_CONFIG,
+  samples: ElementPathReplaySampleInput[],
+  config?: DesConfig,
 ): ElementPathReplayResult[] {
   resetDesPerformanceCaches();
+  const presence = samples.some((sample) => sample.presenceKey)
+    ? framePresenceKeys(doc, samples)
+    : null;
   return samples.map((sample) => {
+    if (presence && sample.presenceKey && !presence.has(sample.presenceKey)) {
+      return { fingerprint: sample.fingerprint, verdict: "ABSENT" };
+    }
     const migrated = toElementRef(sample);
     if (!migrated) {
       return { fingerprint: sample.fingerprint, verdict: "NOT_RESOLVED" };
@@ -666,7 +883,9 @@ export function replayElementRefs(
           : {}),
       };
     }
-    const chain = resolveHostChain(migrated.ref, doc, config);
+    // Replay with the configuration the ref was captured with.
+    const refConfig = config ?? refDesConfig(migrated.ref);
+    const chain = resolveHostChain(migrated.ref, doc, refConfig);
     if (!chain.root) {
       const broken = chain.hops[chain.hops.length - 1]!;
       return {
@@ -683,11 +902,44 @@ export function replayElementRefs(
         chain.root,
         migrated.ref.path,
         sample.fingerprint,
-        config,
+        refConfig,
       ).verdict,
       ...legacy,
     };
   });
+}
+
+/** Tag of the element a stored sample points at, from its path's leaf. */
+function sampleTag(sample: ElementPathReplaySampleInput): string | null {
+  const migrated = toElementRef(sample);
+  const leaf = migrated?.ref.path[migrated.ref.path.length - 1];
+  return leaf?.tag ? leaf.tag.toLowerCase() : null;
+}
+
+/**
+ * Presence keys (hashed, and raw for samples that carry raw keys) of every
+ * element in `doc`'s composed tree whose tag one of `samples` targets; null
+ * when the walk hit the element ceiling, so absence cannot be claimed.
+ */
+function framePresenceKeys(
+  doc: Document,
+  samples: readonly ElementPathReplaySampleInput[],
+): Set<string> | null {
+  const tags = samples.map(sampleTag);
+  const anyTag = tags.includes(null);
+  const wanted = new Set(tags.filter((tag): tag is string => tag !== null));
+  const keys = new Set<string>();
+  const walk = walkComposedTree(
+    doc,
+    (element) => {
+      if (!anyTag && !wanted.has(element.tagName.toLowerCase())) return;
+      const fingerprint = computeComposedFingerprint(element);
+      keys.add(fingerprint);
+      keys.add(hashFingerprint(fingerprint));
+    },
+    { maxElements: DEFAULT_COLLECTOR_BUDGET.maxTotalElements },
+  );
+  return walk.truncated ? null : keys;
 }
 
 export function extractElementAttributes(

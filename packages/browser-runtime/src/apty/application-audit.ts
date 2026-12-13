@@ -68,6 +68,7 @@ import {
   type ApplicationDiscoveryMode,
   type CrawlRow,
   crawlApplication,
+  type UnexploredItem,
 } from "./application-crawl.js";
 import {
   type ApplicationAuditResult,
@@ -83,6 +84,17 @@ import {
 } from "./dom-health.js";
 import { redactDomHealthOutput } from "./dom-health-redaction.js";
 import { useThresholdOverrides } from "./dom-health-thresholds.js";
+import {
+  collectReadinessState,
+  type DomHealthReadinessOptions,
+  type DomReadinessOutcome,
+  framesFromInventory,
+  type ReadinessStateCollection,
+  readinessForOutput,
+  scoreReadinessStates,
+} from "./dom-readiness/collect.js";
+import { resolveFrameKey } from "./frame-audit.js";
+import { getFrameTree } from "./frame-tree.js";
 import {
   type ElementPathReplaySample,
   replayElementPathSamplesInFrame,
@@ -108,11 +120,17 @@ export interface RunApplicationAuditOptions extends ApplicationAuditLimits {
   thresholdOverrides?: unknown;
   /** Checked between states: the audit stops and scores the states it reached. */
   signal?: AbortSignal;
+  /** The org policy's `domReadinessV2`, read by the caller; off by default. */
+  domReadinessV2?: boolean;
+  /** DOM Readiness choices, read only when `domReadinessV2` is on. With `allowReload`, each state is visited again (the crawl's revisit) for its fresh-document run. */
+  readiness?: Partial<DomHealthReadinessOptions>;
 }
 
 export type ApplicationAuditOutcome =
   | ({
       available: true;
+      /** DR1 across the audited states, only with `domReadinessV2` on; its own score model. */
+      readiness?: DomReadinessOutcome;
       /** Stopped by `signal` before the crawl finished; the result covers what it reached. */
       stopped?: true;
     } & ApplicationAuditResult)
@@ -136,6 +154,42 @@ function toPageAuditRecord({
   return visit
     ? { ...row, result: visit, frameAccessibility: visit.frameAccessibility }
     : row;
+}
+
+type CrawlResultOf = Extract<
+  Awaited<ReturnType<typeof crawlApplication<CompletedAudit>>>,
+  { available: true }
+>["result"];
+
+/** Why queued work was left: the limit that stopped the crawl, or the stop request. */
+function unexploredReason(result: CrawlResultOf): string {
+  if (result.aborted) return "The audit was stopped before it was visited.";
+  if (result.limitsReached.maxPages) {
+    return `The page limit (maxPages ${result.limits.maxPages}) was reached before it was visited.`;
+  }
+  if (result.limitsReached.maxTotalAuditMs) {
+    return `The time limit (maxTotalAuditMs ${result.limits.maxTotalAuditMs}) was reached before it was visited.`;
+  }
+  return "A crawl limit was reached before it was visited.";
+}
+
+/** Queued work the crawl never reached, as inventory rows: known, counted in coverage, not audited (B3). */
+function notExploredRow(item: UnexploredItem, reason: string): PageAuditRecord {
+  return item.kind === "click"
+    ? {
+        url: `${item.url}#control:${item.domPath ?? ""}`,
+        title: item.text ?? null,
+        discoverySource: item.source,
+        status: "not-explored",
+        failureReason: reason,
+      }
+    : {
+        url: item.url,
+        title: null,
+        discoverySource: item.source,
+        status: "not-explored",
+        failureReason: reason,
+      };
 }
 
 function buildStateGraphSummary(graph: StateGraph): StateGraphSummary {
@@ -206,6 +260,7 @@ export async function runApplicationDomHealthAudit(
   let seedElementPathSamples: ElementPathSample[] = [];
   const crossStateEvidence: CrossStateSelectorEvidence = {
     attempted: 0,
+    absent: 0,
     directStable: 0,
     recoveredStable: 0,
     positionalStable: 0,
@@ -215,25 +270,56 @@ export async function runApplicationDomHealthAudit(
     hostChainBreaks: [],
     legacySamples: 0,
     statesTested: 0,
+    replayErrors: { frameNotFound: 0, frameAmbiguous: 0, failed: 0 },
   };
 
   async function replaySeedPathsAgainstCurrentState(): Promise<void> {
     if (seedElementPathSamples.length === 0) return;
-    const byFrame = new Map<number, ElementPathReplaySample[]>();
+    // Grouped by frame identity: the seed's frameIds belong to the seed's
+    // load, and name nothing (or another frame) after a navigation (B4).
+    const byFrame = new Map<
+      string,
+      { seedFrameId: number; samples: ElementPathReplaySample[] }
+    >();
     for (const sample of seedElementPathSamples) {
-      const frameId = sample.frameId ?? 0;
-      const list = byFrame.get(frameId) ?? [];
-      list.push({ fingerprint: sample.fingerprint, ref: sample.ref });
-      byFrame.set(frameId, list);
+      const seedFrameId = sample.frameId ?? 0;
+      const key = sample.ref.frameKey || `frameId:${seedFrameId}`;
+      const group = byFrame.get(key) ?? { seedFrameId, samples: [] };
+      group.samples.push({
+        fingerprint: sample.fingerprint,
+        ...(sample.presenceKey ? { presenceKey: sample.presenceKey } : {}),
+        ref: sample.ref,
+      });
+      byFrame.set(key, group);
     }
     let attemptedAny = false;
-    for (const [frameId, samples] of byFrame) {
+    for (const [key, { seedFrameId, samples }] of byFrame) {
+      const resolved = key.startsWith("frameId:")
+        ? { frameId: seedFrameId }
+        : await resolveFrameKey(tabId, key, ignoredRoots);
+      if (resolved.frameId === null) {
+        if (resolved.reason === "frame-ambiguous") {
+          crossStateEvidence.replayErrors.frameAmbiguous++;
+        } else {
+          crossStateEvidence.replayErrors.frameNotFound++;
+        }
+        continue;
+      }
+      const frameId = resolved.frameId;
       const results = await replayElementPathSamplesInFrame(
         tabId,
         frameId,
         samples,
-      ).catch(() => []);
+      ).catch(() => null);
+      if (!results) {
+        crossStateEvidence.replayErrors.failed++;
+        continue;
+      }
       for (const r of results) {
+        if (r.verdict === "ABSENT") {
+          crossStateEvidence.absent++;
+          continue;
+        }
         attemptedAny = true;
         crossStateEvidence.attempted++;
         if (r.legacy) crossStateEvidence.legacySamples++;
@@ -281,10 +367,17 @@ export async function runApplicationDomHealthAudit(
   }
 
   const ignoredRoots = options.ignoredRoots ?? [];
+  const readinessStartedAt = Date.now();
+  const readinessOptions = {
+    allowReload: false,
+    ...options.readiness,
+    ignoredRoots,
+  };
+  const readinessStates: ReadinessStateCollection[] = [];
   const crawl = await crawlApplication<CompletedAudit>(tabId, {
     ...options,
     discoveryMode,
-    visit: async ({ source }) => {
+    visit: async ({ source, stateId, routeKey, revisit }) => {
       const auditOutcome = await collectDomHealthAudit(tabId, { ignoredRoots });
       if (!auditOutcome.available) return auditOutcome;
       if (source === "seed") {
@@ -292,12 +385,45 @@ export async function runApplicationDomHealthAudit(
       } else {
         await replaySeedPathsAgainstCurrentState();
       }
+      if (options.domReadinessV2) {
+        const frames = framesFromInventory(
+          auditOutcome.frames,
+          (await getFrameTree(tabId)) ?? [],
+        );
+        const collected = await collectReadinessState(
+          tabId,
+          {
+            url: auditOutcome.url,
+            stateKey: stateId,
+            ...(routeKey
+              ? {
+                  urlTemplate: routeKey.urlTemplate,
+                  routeConfidence: routeKey.confidence,
+                }
+              : {}),
+            frames,
+            ...(readinessOptions.allowReload
+              ? {
+                  freshVisit: async () => {
+                    await revisit();
+                  },
+                }
+              : {}),
+          },
+          readinessOptions,
+        ).catch(() => null);
+        if (collected) readinessStates.push(collected);
+      }
       return { available: true, url: auditOutcome.url, visit: auditOutcome };
     },
   });
   if (!crawl.available) return crawl;
   const { graph, restorations, traversal } = crawl.result;
-  const pages = crawl.result.rows.map(toPageAuditRecord);
+  const reason = unexploredReason(crawl.result);
+  const pages = [
+    ...crawl.result.rows.map(toPageAuditRecord),
+    ...crawl.result.unexplored.map((item) => notExploredRow(item, reason)),
+  ];
 
   const result = buildApplicationAuditResult(pages, generateAuditId(), {
     discoveryMethod:
@@ -317,11 +443,30 @@ export async function runApplicationDomHealthAudit(
       history: traversal.history,
     },
   });
+  let readiness: DomReadinessOutcome | undefined;
+  if (options.domReadinessV2) {
+    readiness =
+      readinessStates.length > 0
+        ? {
+            available: true,
+            ...readinessForOutput(
+              await scoreReadinessStates(tabId, readinessStates, {
+                ...readinessOptions,
+                startedAt: readinessStartedAt,
+              }),
+            ),
+          }
+        : {
+            available: false,
+            error: "No audited state answered the DOM Readiness capture.",
+          };
+  }
   return redactDomHealthOutput(
     withThresholdOverrides(
       {
         available: true as const,
         ...result,
+        ...(readiness ? { readiness } : {}),
         ...(crawl.result.aborted ? { stopped: true as const } : {}),
       },
       thresholds,

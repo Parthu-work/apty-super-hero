@@ -8,7 +8,11 @@ vi.hoisted(() => {
   };
 });
 
-import { collectDomHealthSnapshot } from "@apty/dom-snapshot";
+import {
+  buildComposedDomPath,
+  collectDomHealthSnapshot,
+  computeTargetId,
+} from "@apty/dom-snapshot";
 import {
   collectShadowRoots,
   handleFrameMessage,
@@ -74,6 +78,22 @@ describe("frame responder", () => {
     expect(handleFrameMessage({ type: oldType }, vi.fn())).toBe(false);
   });
 
+  it("collects a frame bundle with the selection profile the audit asked for, and the default otherwise (B10)", async () => {
+    document.body.innerHTML = '<button id="mat-input-3">Save</button>';
+
+    const asked = await ask({
+      request: "collect-dom-health-frame-bundle",
+      selectionProfile: "assumed-configured",
+    });
+    const defaulted = await ask({
+      request: "collect-dom-health-frame-bundle",
+      selectionProfile: "not-a-profile",
+    });
+
+    expect(asked.data.snapshot.selectionProfile).toBe("assumed-configured");
+    expect(defaulted.data.snapshot.selectionProfile).toBe("apty-default");
+  });
+
   it("tests a stored selector and answers with counts only", async () => {
     document.body.innerHTML =
       '<button class="save">Save</button><button class="save">Save as</button>';
@@ -137,10 +157,14 @@ describe("frame responder", () => {
 
     const response = await ask({
       request: "click-safe-navigation-candidate",
-      domPath: "#delete",
+      domPath: buildComposedDomPath(button),
+      targetId: computeTargetId(button),
     });
 
-    expect(response.data.clicked).toBe(false);
+    expect(response.data).toEqual({
+      clicked: false,
+      reason: "This control no longer verifies as a safe navigation candidate.",
+    });
     expect(click).not.toHaveBeenCalled();
   });
 
@@ -159,10 +183,83 @@ describe("frame responder", () => {
     const response = await ask({
       request: "click-safe-navigation-candidate",
       domPath: candidate.domPath,
+      targetId: candidate.targetId,
     });
 
     expect(response.data.clicked).toBe(true);
     expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it("never misdirects a click to an element outside the nav that shares the control's last six levels (B2)", async () => {
+    const chain = (inner: string) =>
+      "<div><div><div><div><div>".concat(
+        inner,
+        "</div></div></div></div></div>",
+      );
+    document.body.innerHTML = `
+      <main>${chain('<div id="delete">Delete</div>')}</main>
+      <nav>${chain('<div role="menuitem" id="open">Open</div>')}</nav>`;
+    const deleteClick = vi
+      .spyOn(document.getElementById("delete")!, "click")
+      .mockImplementation(() => {});
+    const openClick = vi
+      .spyOn(document.getElementById("open")!, "click")
+      .mockImplementation(() => {});
+    const candidates = (
+      await ask({
+        request: "collect-dom-health-safe-navigation-candidates",
+        salt: "s1",
+      })
+    ).data;
+    expect(candidates.map((c: { text: string }) => c.text)).toEqual(["Open"]);
+
+    const response = await ask({
+      request: "click-safe-navigation-candidate",
+      domPath: candidates[0].domPath,
+      targetId: candidates[0].targetId,
+      salt: "s1",
+    });
+
+    expect(response.data.clicked).toBe(true);
+    expect(openClick).toHaveBeenCalledTimes(1);
+    expect(deleteClick).not.toHaveBeenCalled();
+  });
+
+  it("refuses a path that matches more than one element, and a control whose identity changed (B2)", async () => {
+    document.body.innerHTML =
+      '<nav><div role="menuitem">Orders</div><div role="menuitem">Invoices</div></nav>';
+    const items = Array.from(
+      document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    );
+    const clicks = items.map((item) =>
+      vi.spyOn(item, "click").mockImplementation(() => {}),
+    );
+    const [orders] = (
+      await ask({
+        request: "collect-dom-health-safe-navigation-candidates",
+        salt: "s1",
+      })
+    ).data;
+
+    const ambiguous = await ask({
+      request: "click-safe-navigation-candidate",
+      domPath: "html > body > nav > div",
+      targetId: orders.targetId,
+      salt: "s1",
+    });
+    items[0]!.textContent = "Reports";
+    const changed = await ask({
+      request: "click-safe-navigation-candidate",
+      domPath: orders.domPath,
+      targetId: orders.targetId,
+      salt: "s1",
+    });
+
+    expect(ambiguous.data).toMatchObject({ clicked: false });
+    expect(ambiguous.data.reason).toMatch(/more than one element/);
+    expect(changed.data).toMatchObject({ clicked: false });
+    expect(changed.data.reason).toMatch(/different control/);
+    for (const click of clicks) expect(click).not.toHaveBeenCalled();
   });
 
   it("clicks a discovered link only while it still verifies as a safe same-origin link", async () => {
@@ -176,10 +273,12 @@ describe("frame responder", () => {
     const safe = await ask({
       request: "click-dom-health-link",
       domPath: links[0].domPath,
+      targetId: links[0].targetId,
     });
     const unsafe = await ask({
       request: "click-dom-health-link",
       domPath: links[1].domPath,
+      targetId: links[1].targetId,
     });
 
     expect(safe.data.clicked).toBe(true);
@@ -482,6 +581,135 @@ describe("DOM Config requests", () => {
       ran: true,
       windowMs: 3000,
       mutationBursts: [{ mutationCount: 1 }],
+    });
+  });
+
+  describe("DOM Readiness (DR1 S4)", () => {
+    const BASELINE = { id: "baseline", schema: {} };
+    const CONTEXT = { salt: "s", frameKey: "top" };
+    const render = (n: number) => {
+      document.body.innerHTML = `<main><input id="input-${n}" aria-label="Customer name"><input id="phone" aria-label="Phone"><button data-testid="go">Go</button></main>`;
+    };
+
+    it("captures selections and hashed facts without raw text or attributes", async () => {
+      render(1);
+      const reply = await ask({
+        request: "dom-verify-capture",
+        ...CONTEXT,
+        configs: [BASELINE, { id: "x", schema: "not a schema" }],
+        ignoredRoots: [],
+      });
+      expect(reply.success).toBe(true);
+      expect(reply.data.records).toEqual({ count: 3, partial: false });
+      expect(reply.data.selections).toHaveLength(3);
+      expect(Object.keys(reply.data.selections[0].byConfig)).toEqual([
+        "baseline",
+      ]);
+      expect(reply.data.navigationFacts).toHaveProperty("timeOrigin");
+      expect(reply.data.counters.configsChecked).toBe(3);
+      const facts = JSON.stringify(reply.data.elements);
+      expect(facts).not.toContain("Customer name");
+      expect(facts).not.toContain("input-1");
+      expect(reply.data).not.toHaveProperty("records.0");
+    });
+
+    it("refuses a capture without a salt and frame key", async () => {
+      const reply = await ask({ request: "dom-verify-capture", configs: [] });
+      expect(reply).toEqual({
+        success: false,
+        error: "A salt and a frame key are required.",
+      });
+      expect(
+        (await ask({ request: "dom-verify-replay", salt: "s" })).success,
+      ).toBe(false);
+      expect(
+        (await ask({ request: "dom-readiness-frame-facts", frameKey: "top" }))
+          .success,
+      ).toBe(false);
+    });
+
+    it("replays stored selections and drops malformed ones", async () => {
+      render(1);
+      const captured = await ask({
+        request: "dom-verify-capture",
+        ...CONTEXT,
+        configs: [BASELINE],
+      });
+      render(2);
+      const stored = [
+        ...captured.data.selections,
+        { key: "k", ordinal: 0, byConfig: { baseline: { selector: 5 } } },
+        { key: "k", ordinal: 0 },
+        {
+          key: "k",
+          ordinal: 0,
+          byConfig: {
+            baseline: { selector: "a", shape: {}, hostChain: "nope" },
+          },
+        },
+      ];
+      const reply = await ask({
+        request: "dom-verify-replay",
+        ...CONTEXT,
+        stored,
+      });
+      expect(reply.success).toBe(true);
+      const verdicts = reply.data.replays.map(
+        (r: { byConfig: { baseline: { verdict: string } } }) =>
+          r.byConfig.baseline.verdict,
+      );
+      expect(verdicts).toHaveLength(3);
+      expect(verdicts).toContain("NOT_RESOLVED");
+      expect(reply.data.navigationFacts).toHaveProperty("navigationType");
+      expect(
+        (await ask({ request: "dom-verify-replay", ...CONTEXT })).data.replays,
+      ).toEqual([]);
+    });
+
+    it("leaves DOM Config's verify sweep, with its keyed configs, to its own responder", async () => {
+      render(1);
+      const configs = Object.fromEntries(
+        ["baseline", "a", "b", "c", "d", "e"].map((id) => [id, {}]),
+      );
+      const captured = await ask({
+        request: "dom-config-verify-capture",
+        ...CONTEXT,
+        configs,
+      });
+      expect(captured.success).toBe(true);
+      expect(captured.data.selections).toHaveLength(3);
+      expect(captured.data.selections[0].byConfig).toHaveProperty("baseline");
+      expect(captured.data).toHaveProperty("computations");
+      expect(captured.data).not.toHaveProperty("counters");
+
+      const replayed = await ask({
+        request: "dom-config-verify-replay",
+        ...CONTEXT,
+        stored: captured.data.selections,
+      });
+      expect(replayed.success).toBe(true);
+      expect(replayed.data.replays).toHaveLength(3);
+      expect(replayed.data).not.toHaveProperty("elements");
+    });
+
+    it("reads frame facts: CSP meta, canvases and hit tests", async () => {
+      document.head.innerHTML =
+        '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'">';
+      document.body.innerHTML = "<canvas></canvas><button>Go</button>";
+      const reply = await ask({
+        request: "dom-readiness-frame-facts",
+        ...CONTEXT,
+        maxHitTests: 5,
+      });
+      document.head.innerHTML = "";
+      expect(reply.success).toBe(true);
+      expect(reply.data.cspMeta).toBe("default-src 'self'");
+      expect(reply.data.canvases).toEqual([
+        { viewportShare: 0, hasPointerListener: false, domControlsOver: false },
+      ]);
+      expect(reply.data.hitTests).toEqual([
+        expect.objectContaining({ points: 9 }),
+      ]);
     });
   });
 });

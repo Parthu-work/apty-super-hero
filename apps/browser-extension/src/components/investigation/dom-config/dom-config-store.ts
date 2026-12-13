@@ -9,6 +9,7 @@
  * it.
  */
 import {
+  baselineConfig,
   buildPageCapture,
   buildReportFromCapture,
   captureCurrentState,
@@ -25,8 +26,26 @@ import {
   type DomConfigRun,
   type DomConfigRunLabel,
   type DomProfileImportError,
+  minimiseCapture,
   runDomConfigCapture,
 } from "@apty/browser-runtime/apty/dom-config/index";
+import {
+  chromeSweepDeps,
+  type DriftBaseline,
+  type DriftResult,
+  driftBaseline,
+  runDriftCheck,
+  runVerifySweep,
+  type SweepDeps,
+  type SweepProgress,
+  type SweepResult,
+  type SweepState,
+  sweepStatesFor,
+  verificationCandidates,
+  withVerification,
+  withVerificationSkipped,
+} from "@apty/browser-runtime/apty/dom-verify/index";
+import type { DomConfigSchema } from "@apty/dom-snapshot";
 import { useSyncExternalStore } from "react";
 import {
   type NavigationOrigin,
@@ -36,7 +55,9 @@ import {
   browserCaptureKeeper,
   type CaptureKeeper,
   type KeptCapture,
+  randomSalt,
 } from "./capture-keeper";
+import type { DomConfigBaseline, RuleChoices } from "./copy-format";
 import { acquireTabLock, releaseTabLock } from "./tab-lock";
 
 export type DomConfigScope = "page" | "application-safe" | "application-deep";
@@ -110,6 +131,21 @@ export interface ImportResult {
   errors: { run: number; error: DomProfileImportError }[];
 }
 
+/** A verify sweep or a drift check, which navigate the crawl's tab. */
+export interface BackgroundCheck<T> {
+  phase: "idle" | "running" | "done" | "failed";
+  progress: SweepProgress | null;
+  result: T | null;
+  error: string | null;
+}
+
+const IDLE_CHECK = {
+  phase: "idle",
+  progress: null,
+  result: null,
+  error: null,
+} as const;
+
 export interface DomConfigState {
   phase: DomConfigPhase;
   tabId: number | null;
@@ -145,6 +181,18 @@ export interface DomConfigState {
   exportedAt: number | null;
   /** A capture kept on the device that can be resumed (K26, C1); null when none, or once resumed. */
   kept: { savedAt: string; pages: number } | null;
+  /** DOM Config v2 (org policy `domReadinessV2`): verification, export v2 and drift. */
+  v2Enabled: boolean;
+  /** D-DR5: the SE skips the verify sweep; every rule stays not verified. */
+  skipVerification: boolean;
+  /** "Import tenant DOM config": over the preset, the Baseline for planning, verification, the merge preview and DOM Readiness. */
+  tenantConfig: DomConfigSchema | null;
+  /** The application's type in Apty (`WORKDAY`): its preset is under the Baseline. */
+  applicationType: string | null;
+  verify: BackgroundCheck<SweepResult>;
+  /** The verified proposal's selections, kept with the capture for "Check for drift". */
+  driftBaseline: DriftBaseline | null;
+  drift: BackgroundCheck<DriftResult>;
 }
 
 type StartResult = "started" | "busy" | "locked" | "confirm";
@@ -173,7 +221,58 @@ const INITIAL: DomConfigState = {
   crawlOptions: null,
   exportedAt: null,
   kept: null,
+  v2Enabled: false,
+  skipVerification: false,
+  tenantConfig: null,
+  applicationType: null,
+  verify: IDLE_CHECK,
+  driftBaseline: null,
+  drift: IDLE_CHECK,
 };
+
+/** Settings that outlive a capture: a new crawl or Clear results keeps them. */
+function lasting(state: DomConfigState): Partial<DomConfigState> {
+  return {
+    options: state.options,
+    v2Enabled: state.v2Enabled,
+    skipVerification: state.skipVerification,
+    tenantConfig: state.tenantConfig,
+    applicationType: state.applicationType,
+  };
+}
+
+/** The report as shown and exported: the analysis with the sweep's verification when v2 is on. */
+function decorate(
+  report: DomConfigReport,
+  state: Pick<DomConfigState, "v2Enabled" | "skipVerification" | "verify">,
+): DomConfigReport {
+  if (!state.v2Enabled) return report;
+  if (state.skipVerification) return withVerificationSkipped(report);
+  return state.verify.result
+    ? withVerification(report, state.verify.result)
+    : report;
+}
+
+function baselineOf(state: DomConfigState): DomConfigBaseline {
+  return baselineConfig({
+    tenant: state.tenantConfig,
+    applicationType: state.applicationType,
+  });
+}
+
+/** What decides which rules are exported: verification and the SE's ticks with v2, the review and record switches before it. */
+export function ruleChoicesOf(state: DomConfigState): RuleChoices {
+  return {
+    ruleChoices: state.ruleChoices,
+    includeReview: state.includeReview,
+    includeRecordSpecific: state.includeRecordSpecific,
+    v2: state.v2Enabled ? { baseline: baselineOf(state) } : null,
+  };
+}
+
+function sweepStates(state: DomConfigState): SweepState[] {
+  return sweepStatesFor(state.capture, state.outcome?.states);
+}
 
 function runLabelsFor(count: number): DomConfigRunLabel[] {
   return Array.from({ length: count }, (_, i) =>
@@ -274,10 +373,16 @@ function uniqueId(base: string, taken: ReadonlySet<string>): string {
 
 export function createDomConfigStore({
   keeper: givenKeeper,
+  sweepDeps = chromeSweepDeps,
+  salt = randomSalt,
 }: {
   keeper?: CaptureKeeper;
+  sweepDeps?: (tabId: number, ignoredRoots: readonly string[]) => SweepDeps;
+  salt?: () => string;
 } = {}) {
   let state = INITIAL;
+  /** The analysis of the held capture, before verification is applied. */
+  let analysis: DomConfigReport | null = null;
   let controller: AbortController | null = null;
   let keeperInstance = givenKeeper;
   const keeper = () => {
@@ -292,7 +397,8 @@ export function createDomConfigStore({
       !state.capture ||
       state.phase !== "report" ||
       (previous.capture === state.capture &&
-        previous.coverageMarks === state.coverageMarks)
+        previous.coverageMarks === state.coverageMarks &&
+        previous.driftBaseline === state.driftBaseline)
     ) {
       return;
     }
@@ -303,6 +409,7 @@ export function createDomConfigStore({
         coverageMarks: state.coverageMarks,
         crawlMs: state.crawlMs,
         crawlOptions: state.crawlOptions,
+        drift: state.driftBaseline,
       })
       .catch(() => undefined);
   };
@@ -313,12 +420,44 @@ export function createDomConfigStore({
     for (const listener of listeners) listener();
   };
   const busy = () =>
-    state.phase === "running" || state.phase === "stopping" || state.capturing;
+    state.phase === "running" ||
+    state.phase === "stopping" ||
+    state.capturing ||
+    state.verify.phase === "running" ||
+    state.drift.phase === "running";
+  /** Holds `report` as the analysis and shows it decorated with `patch`'s verification state. */
+  const shown = (
+    report: DomConfigReport,
+    patch: Partial<DomConfigState> = {},
+  ): DomConfigReport => {
+    analysis = report;
+    return decorate(report, { ...state, ...patch });
+  };
+  /** Re-decorates the held analysis after the verification state changed. */
+  const redecorate = (patch: Partial<DomConfigState>) =>
+    set({
+      ...patch,
+      exportedAt: null,
+      ...(analysis
+        ? { report: decorate(analysis, { ...state, ...patch }) }
+        : {}),
+    });
   const analyze = (
     capture: DomConfigApplicationCapture,
     ignoredRoots: readonly string[],
     coverage: CoverageMarks = state.coverageMarks,
-  ) => buildReportFromCapture(capture, { ignoredRoots, coverage }).report;
+    applicationType: string | null = state.applicationType,
+  ) =>
+    buildReportFromCapture(capture, {
+      ignoredRoots,
+      coverage,
+      ...(applicationType ? { applicationType } : {}),
+    }).report;
+  /** Runs added to a resumed capture are minimised with its salt, so their values pair with the kept runs. */
+  const sameShape = (capture: DomConfigApplicationCapture) =>
+    capture.minimised
+      ? minimiseCapture(capture, { salt: capture.minimised.salt })
+      : capture;
   const hold = (
     capture: DomConfigApplicationCapture,
     report: DomConfigReport,
@@ -332,7 +471,9 @@ export function createDomConfigStore({
     exportedAt: null,
     outcome,
     capture,
-    report,
+    verify: IDLE_CHECK,
+    drift: IDLE_CHECK,
+    report: shown(report, { verify: IDLE_CHECK }),
     rows: pageRows(capture, outcome, report),
   });
 
@@ -365,8 +506,10 @@ export function createDomConfigStore({
       if (!acquireTabLock(tabId, "dom-config")) return "locked";
       controller = new AbortController();
       const { options } = state;
+      analysis = null;
       set({
         ...INITIAL,
+        ...lasting(state),
         options,
         phase: "running",
         tabId,
@@ -384,7 +527,12 @@ export function createDomConfigStore({
           runsPerState: options.runsPerState,
           probe: options.probe,
           ignoredRoots,
-          report: { ignoredRoots },
+          report: {
+            ignoredRoots,
+            ...(state.applicationType
+              ? { applicationType: state.applicationType }
+              : {}),
+          },
           signal: controller.signal,
           onProgress: (progress) =>
             set({
@@ -430,9 +578,16 @@ export function createDomConfigStore({
       set({ phase: "stopping" });
     },
 
+    /** Analyzes again with today's ignored roots; the rules may change, so their verification is dropped. */
     rerun(ignoredRoots: readonly string[] = []) {
-      if (!state.capture) return;
-      set({ report: analyze(state.capture, ignoredRoots), exportedAt: null });
+      if (!state.capture || busy()) return;
+      set({
+        report: shown(analyze(state.capture, ignoredRoots), {
+          verify: IDLE_CHECK,
+        }),
+        verify: IDLE_CHECK,
+        exportedAt: null,
+      });
     },
 
     /** Adds a run of the tab as it is now; never navigates, clicks or reloads. */
@@ -468,7 +623,8 @@ export function createDomConfigStore({
         });
         return "failed";
       }
-      const { capture, pageId, warnings } = outcome;
+      const { pageId, warnings } = outcome;
+      const capture = sameShape(outcome.capture);
       const labels = new Map(capture.pages.map((p) => [p.pageId, p.label]));
       const page = capture.pages.find((p) => p.pageId === pageId);
       set({
@@ -520,12 +676,12 @@ export function createDomConfigStore({
       const page = existing
         ? { ...existing, runs: [...existing.runs, ...runs] }
         : { pageId, label: pageName, runs, origin: "import" as const };
-      const capture = {
+      const capture = sameShape({
         ...previous,
         pages: existing
           ? previous.pages.map((p) => (p === existing ? page : p))
           : [...previous.pages, page],
-      };
+      });
       set({
         ...hold(capture, analyze(capture, ignoredRoots)),
         importResult: result,
@@ -544,7 +700,11 @@ export function createDomConfigStore({
         coverageMarks,
         exportedAt: null,
         ...(state.capture
-          ? { report: analyze(state.capture, ignoredRoots, coverageMarks) }
+          ? {
+              report: shown(
+                analyze(state.capture, ignoredRoots, coverageMarks),
+              ),
+            }
           : {}),
       });
     },
@@ -565,13 +725,151 @@ export function createDomConfigStore({
     clear() {
       if (busy()) return;
       loaded = undefined;
+      analysis = null;
       void keeper()
         .discard()
         .catch(() => undefined);
+      set({ ...INITIAL, ...lasting(state) });
+    },
+
+    /** From the org policy; off hides verification, drift and export v2, and exports as before. */
+    setV2Enabled(v2Enabled: boolean) {
+      if (state.v2Enabled !== v2Enabled) redecorate({ v2Enabled });
+    },
+    setSkipVerification(skipVerification: boolean) {
+      if (state.skipVerification !== skipVerification) {
+        redecorate({ skipVerification });
+      }
+    },
+    /** A new Baseline makes the last sweep's verdicts stale. */
+    setTenantConfig(tenantConfig: DomConfigSchema | null) {
+      if (busy()) return;
+      redecorate({ tenantConfig, verify: IDLE_CHECK });
+    },
+    /** The preset's attribute priority is kept in the proposal, so the held capture is analyzed again; its verdicts are stale. */
+    setApplicationType(
+      applicationType: string | null,
+      ignoredRoots: readonly string[] = [],
+    ) {
+      if (busy() || applicationType === state.applicationType) return;
+      if (!state.capture) {
+        redecorate({ applicationType, verify: IDLE_CHECK });
+        return;
+      }
       set({
-        ...INITIAL,
-        options: state.options,
+        applicationType,
+        verify: IDLE_CHECK,
+        exportedAt: null,
+        report: shown(
+          analyze(
+            state.capture,
+            ignoredRoots,
+            state.coverageMarks,
+            applicationType,
+          ),
+          { applicationType, verify: IDLE_CHECK },
+        ),
       });
+    },
+
+    /** The verify sweep (design 5.3): two fresh visits per reachable state (by URL or by click path), then rule selection. Navigates and clicks in the crawl's tab. */
+    async verify(
+      tabId: number,
+      ignoredRoots: readonly string[] = [],
+    ): Promise<"verified" | "failed" | "busy" | "locked" | "off"> {
+      if (!state.v2Enabled || state.skipVerification || !analysis) {
+        return "off";
+      }
+      if (busy()) return "busy";
+      if (!acquireTabLock(tabId, "dom-config")) return "locked";
+      controller = new AbortController();
+      const states = sweepStates(state);
+      const sweepSalt = salt();
+      set({ verify: { ...IDLE_CHECK, phase: "running" } });
+      try {
+        const result = await runVerifySweep(sweepDeps(tabId, ignoredRoots), {
+          candidates: verificationCandidates(analysis),
+          baseline: baselineOf(state).schema,
+          states,
+          salt: sweepSalt,
+          ignoredRoots,
+          signal: controller.signal,
+          onProgress: (progress) =>
+            set({ verify: { ...state.verify, progress } }),
+        });
+        const verify = {
+          phase: "done",
+          progress: null,
+          result,
+          error: null,
+        } as const;
+        redecorate({
+          verify,
+          ...(result.configured.length
+            ? {
+                driftBaseline: driftBaseline(
+                  result.configured,
+                  states,
+                  sweepSalt,
+                ),
+              }
+            : {}),
+        });
+        return "verified";
+      } catch (error) {
+        set({
+          verify: {
+            ...IDLE_CHECK,
+            phase: "failed",
+            error: error instanceof Error ? error.message : String(error),
+          },
+        });
+        return "failed";
+      } finally {
+        controller = null;
+        releaseTabLock(tabId, "dom-config");
+      }
+    },
+
+    /** V4: replays the kept Configured selections on today's release; navigates the tab. */
+    async checkDrift(
+      tabId: number,
+      ignoredRoots: readonly string[] = [],
+    ): Promise<"checked" | "failed" | "busy" | "locked" | "off"> {
+      const baseline = state.driftBaseline;
+      if (!state.v2Enabled || !baseline) return "off";
+      if (busy()) return "busy";
+      if (!acquireTabLock(tabId, "dom-config")) return "locked";
+      controller = new AbortController();
+      set({ drift: { ...IDLE_CHECK, phase: "running" } });
+      try {
+        const result = await runDriftCheck(
+          sweepDeps(tabId, ignoredRoots),
+          baseline,
+          { signal: controller.signal },
+        );
+        set({ drift: { phase: "done", progress: null, result, error: null } });
+        return "checked";
+      } catch (error) {
+        set({
+          drift: {
+            ...IDLE_CHECK,
+            phase: "failed",
+            error: error instanceof Error ? error.message : String(error),
+          },
+        });
+        return "failed";
+      } finally {
+        controller = null;
+        releaseTabLock(tabId, "dom-config");
+      }
+    },
+
+    /** Stops a running verify sweep or drift check after the state it is in. */
+    stopCheck() {
+      if (state.verify.phase === "running" || state.drift.phase === "running") {
+        controller?.abort();
+      }
     },
 
     /** Looks for a capture kept on the device; offered only while nothing is held. */
@@ -592,15 +890,22 @@ export function createDomConfigStore({
     resume(ignoredRoots: readonly string[] = []) {
       if (!loaded || busy() || state.capture) return;
       const kept = loaded;
+      const built = buildReportFromCapture(kept.capture, {
+        ignoredRoots,
+        coverage: kept.coverageMarks,
+      });
       set({
         ...hold(
           kept.capture,
-          analyze(kept.capture, ignoredRoots, kept.coverageMarks),
-          kept.outcome,
+          built.report,
+          kept.outcome
+            ? { ...kept.outcome, capture: kept.capture, ...built }
+            : null,
         ),
         coverageMarks: kept.coverageMarks,
         crawlMs: kept.crawlMs,
         crawlOptions: kept.crawlOptions,
+        driftBaseline: kept.drift ?? null,
         kept: null,
       });
     },

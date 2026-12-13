@@ -277,6 +277,7 @@ export {
   caseRetentionDays,
   customModelsAllowed,
   domConfigRetentionDays,
+  domReadinessV2Enabled,
   hasAllowList,
   isLoopbackHost,
   mcpBridgeAllowed,

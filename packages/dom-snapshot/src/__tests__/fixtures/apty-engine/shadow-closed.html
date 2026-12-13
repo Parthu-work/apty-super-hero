@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Closed shadow roots</title>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  window.__aptyClosedRoots = [];
+  const fill = (host, mode, html) => {
+    const root = host.attachShadow({ mode });
+    root.innerHTML = html;
+    if (mode === "closed") window.__aptyClosedRoots.push(root);
+    return root;
+  };
+  fill(document.querySelector("secure-panel"), "closed",
+    '<div class="panel"><button class="go" type="button">Go</button><input name="pin" type="text"></div>');
+  const outer = fill(document.querySelector("open-card"), "open",
+    '<div class="card"><closed-field></closed-field><button class="go" type="button">Card go</button></div>');
+  fill(outer.querySelector("closed-field"), "closed",
+    '<input name="amount" type="text"><button class="go" type="button">Apply</button>');
+  const sealed = fill(document.querySelector("#sealed"), "closed",
+    '<open-inner></open-inner>');
+  fill(sealed.querySelector("open-inner"), "open",
+    '<a href="/deep" class="deep">Deep link</a>');
+});
+</script>
+</head>
+<body>
+<secure-panel></secure-panel>
+<open-card></open-card>
+<div id="sealed"></div>
+<div class="lookalike">
+  <button class="go" type="button">Go outside</button>
+  <input name="pin" type="text">
+  <input name="amount" type="text">
+  <a href="/deep" class="deep">Deep link outside</a>
+</div>
+</body>
+</html>

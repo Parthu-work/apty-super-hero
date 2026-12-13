@@ -96,7 +96,19 @@ or positional key, and the inventory shows which.
 5. origin + `urlTemplate`;
 6. position, which is reported as unstable.
 
-The key is stamped into every `ElementRef` captured in that frame.
+The key is stamped into every `ElementRef` captured in that frame. The
+crawl also records it on every queued click and link and on every
+state-graph edge, and resolves it to the frame that carries it now
+(`resolveFrameKey`, frame tree plus owners) before each click, in the
+main loop and in both replay branches (a recorded control click, and a
+recorded link click when loading the URL no longer reproduces the page).
+Cross-state replay groups the seed's samples by their key the same way. A
+key no frame carries fails with `frame-not-found`, one two frames carry
+with `frame-ambiguous`; for sample replay both, and a frame that does not
+answer, are counted in `crossStateEvidence.replayErrors` instead of being
+swallowed (B4). Before this a frameset's menu frame, given a new
+`frameId` by every reload, could not be clicked again after the first
+restoration.
 
 `urlTemplate` makes the URL identity rather than a navigation target:
 
@@ -243,9 +255,9 @@ leaves the service worker.
 The service worker redacts every result on exit (see "Privacy boundary").
 WP-8 adds a first line in the page, so values never leave the frame:
 
-- **Input values.** `value` is never read: the audit profile ignores the
-  `value` attribute, so it is never part of a stored path, and nothing
-  reads the property.
+- **Input values.** `value` is never read: both selection profiles (see
+  "Selection profile and score model") ignore the `value` attribute, so it
+  is never part of a stored path, and nothing reads the property.
 - **Script and style bodies.** Captured text (headings, nav trail, link
   and control labels) goes through `composedText`, which skips `script`,
   `style`, `template` and `noscript`.
@@ -263,7 +275,7 @@ WP-8 adds a first line in the page, so values never leave the frame:
 - **Selectors.** `bestSelector` values go through the same rules. `href`,
   `src` and `action` lose secret-named and token-like query parameters,
   and ids in the path are masked.
-- **Stored paths.** The audit profile ignores secret-shaped attributes
+- **Stored paths.** Both selection profiles ignore secret-shaped attributes
   (including URLs carrying a secret parameter), which also change per
   session. Samples carry a hash of the element fingerprint, never the
   attribute text, and elements in private containers are not sampled.
@@ -331,6 +343,20 @@ detection of non-anchor navigation controls — menu items, tabs, tree nodes —
 but ONLY inside a narrow container allowlist (`nav`,
 `[role=navigation|tablist|menu|menubar|tree]`), never inside a `<form>`,
 never a submit-like control. **Finding** a candidate never clicks it.
+A control that is, wraps, or sits inside an anchor with a discoverable
+`href` is never a candidate: its link is visited by URL (B1). The crawl
+drops such pairs again by path nesting against the links it collected
+(`skipLinkClicks`, on by default for Audit Application and DOM Config).
+A bare `<li>` is a candidate only with an inline `onclick`; one with a
+navigation role is one by its role.
+
+The destructive-keyword check (delete, logout, submit, ...) for links and
+controls reads the raw composed text inside the frame, not the reported
+text, which is `<redacted-text>` inside a privacy-masked container
+(`.fs-mask` and the like); a masked "Delete record" used to pass as safe.
+Only the `looksDestructive` verdict leaves the frame, never the matched
+keyword, so a verdict on masked content says only that it holds some
+keyword (B5).
 
 Both discovery functions now run across every frame in the tab
 (`page-navigation.ts`'s `collectPageLinks`/`collectSafeNavigationCandidates`),
@@ -350,9 +376,14 @@ discovery, no candidate discovery, no navigation away from it at all.
 `"application-safe"` (the default) discovers same-origin links and
 DETECTS but never clicks non-anchor candidates. Only `"application-deep"`
 allows an actual click. When clicking is off (`"page"`/`"application-safe"`),
-every detected candidate is recorded with `status: "not-discovered"` and a
-reason — visible in the inventory, never silently dropped, never
-autonomously acted on. When `"application-deep"` is set, a click is followed by a
+every detected candidate is recorded with `status: "not-explored-by-mode"`
+and a reason — visible in the inventory (`pagesNotExploredByMode`), never
+silently dropped, never autonomously acted on. These rows are not states:
+they are not in `pagesDiscovered` and never trip `INCOMPLETE_EVIDENCE`, so
+safe mode scores an ordinary site whose nav repeats on every page (B1).
+Control rows (`skipped-unsafe`, `not-explored-by-mode`) are capped at
+`maxSkipRows` (50) for the whole crawl; candidates are deduplicated per
+state by frame, `domPath` and a hash of their text. When `"application-deep"` is set, a click is followed by a
 before/after state-fingerprint comparison: `same` → `explored-no-new-state`
 ("this control didn't produce a new state": explored, not a state, so it is
 neither in `pagesDiscovered` nor gating the score; owner decision after the
@@ -360,10 +391,19 @@ Infor LN bundle, whose "Open tab menu" clicks opened a dropdown), `uncertain` �
 `not-discovered` with that reason, `different` → audited as a real new
 state (its own URL is reused since the URL didn't change; the fingerprint
 comparison's reasons become the state's `transitionReason`). A `domPath`
-(an nth-of-type ancestor chain, directly usable as a CSS selector) is
-re-verified as still safe by the content script immediately before
-clicking — defense in depth, never trusting the earlier read-only pass
-alone.
+is the full nth-of-type chain from the top of the element's root, with no
+depth cap and one hop per shadow host (`buildComposedDomPath`); each hop is
+anchored explicitly at its document or shadow root, because `:scope >`
+does not anchor there. Every candidate and link also carries a `targetId`:
+a hash of its tag, role, raw in-frame text, `href` and `aria-label`,
+salted with a random value per crawl, so only the hash leaves the frame.
+Immediately before clicking (`click-safe-navigation-candidate`,
+`click-dom-health-link`), the content script resolves the path with
+`querySelectorAll` and requires exactly one anchored match, recomputes the
+candidate or link record on that element, and clicks only when it still
+verifies as safe and its `targetId` is the one discovery saw; otherwise it
+refuses with the reason (B2). A six-level relative path once resolved to
+the first of several matches, which could be a "Delete" outside the nav.
 
 This is a deliberately conservative design given the risk of executing
 real clicks against a live enterprise application. It is NOT a general
@@ -416,13 +456,17 @@ restoration attempt (success or failure) is returned in
 in `ApplicationAuditResult.stateGraph`.
 
 History-API evidence (`pushState`/`replaceState`/`popstate`/`hashchange`,
-patched once per content-script load in `content/index.tsx`) is promoted
-from purely diagnostic telemetry into an actual discovery signal: a click
-whose structural fingerprint comparison alone reads `"same"` is still
-counted as a real transition when a nonzero history-event delta was
-observed across it (a client-side route genuinely changed even though this
-audit's narrow structural signature didn't capture it) — never used to
-affect the DOM Health score itself, only the discovery decision.
+counted by the page-world hooks) is recorded on every click edge
+(`historyEventDelta`, and `corroboratedBy: ["history"]`), but it never
+turns a click whose fingerprint comparison reads `"same"` into a new
+state: such a state could never be told apart from its source again, so
+restoring or deduplicating it would be guesswork. The click is recorded
+`explored-no-new-state`, with the history calls kept as evidence in the
+reason. History (with frame URLs and network activity) only breaks a tie
+when the comparison is `"uncertain"` (see Corroboration below). It never
+affects the DOM Health score. An earlier version of this document said a
+nonzero history delta promoted a `"same"` click to a new state; the code
+(`application-crawl.ts`) never did, by decision, and a test pins it (B19).
 
 ## Traversal strategy: URL-first or click-first (`traversal-strategy.ts`)
 
@@ -455,11 +499,11 @@ What the mode changes:
 
 Clicking still needs `discoveryMode: "application-deep"`. When the evidence
 calls for click-first and clicks are off, the reason says so and the
-controls stay `not-discovered`.
+controls stay `not-explored-by-mode`.
 
 Navigation discovery reads the composed tree: links and controls inside
 shadow roots are found, and their `domPath` joins one path per shadow hop
-with ` >>> ` (`buildComposedDomPath` / `resolveDomPath`). Items with a
+with ` >>> ` (`buildComposedDomPath` / `locateDomPath`). Items with a
 settings role (`menuitemradio`, `menuitemcheckbox`, `switch`, `checkbox`,
 `radio`, `option`) are never proposed: LN's theme and locale menus are
 `menuitemradio` items, and clicking one changes the user's settings.
@@ -525,6 +569,24 @@ confidence was lowered:
 
 The thresholds read "any" and "most" literally and are unverified.
 
+`confidenceCapDetails` holds the same caps with their level. The
+application audit applies its own caps and every completed page's
+(`confidenceCapDetails`, B7), one per reason, the strictest level winning:
+one page out of three with no readable application frame caps the
+application at LOW. Whether an application frame was inspected is judged
+per page; the application does not re-judge it from all pages' frames
+together, since a page with no frame inventory would then read as
+unreadable. Page results stored before B7 have no `confidenceCapDetails`
+and contribute no caps.
+
+**Inaccessible elements (B6).** A control inside a closed shadow root
+(reached through `chrome.dom.openOrClosedShadowRoot`) resolves through the
+engine's `inaccessibleReason` short-circuit as `INACCESSIBLE`, and the
+collector counts it in both `selectorAnalysis.inaccessible` and
+`elementUniverse.inaccessibleElements`. HIGH confidence requires fewer
+than 10% of the page's elements to be inaccessible, so this gate is now
+real; before B6 the universe count was always 0.
+
 ## Virtualized lists (`health-virtualized.ts`, WP B4)
 
 A virtualized grid or list renders only the rows in view, so an audit sees
@@ -557,8 +619,15 @@ audit has no way to know how many states/pages an application actually
 has, so it never claims total application coverage. `discoveryMethod`
 records the effective `discoveryMode` for a given run (`"single-page-only"`
 / `"anchor-links"` / `"anchor-links+navigation-controls"`).
-`pagesNotDiscovered` counts detected-but-unexplored candidates explicitly,
-separate from `pagesFailed`/`pagesSkippedUnsafe`. `framesDiscovered`/
+`pagesNotDiscovered` counts candidates a click did not turn into an audited
+state, separate from `pagesFailed`/`pagesSkippedUnsafe`;
+`pagesNotExploredByMode` counts controls the mode never clicks and stays
+out of `pagesDiscovered`. Work still queued when a crawl limit
+(`maxPages`, `maxTotalAuditMs`) or a stop ended the run becomes
+`not-explored` rows, with the limit as the reason (`pagesNotExplored`);
+they are part of `pagesDiscovered`, so coverage drops with them, and they
+cap confidence at MEDIUM with a `crawl-limit-reached` risk (B3). Before
+B3 a 100-link site audited 15 pages reported 100% coverage. `framesDiscovered`/
 `framesInspected`/`framesInaccessible` roll up frame-level coverage across
 every audited state.
 
@@ -575,11 +644,12 @@ is never scoreable (`isScoreMeaningful` returns `false` for it) — whenever:
 
 - at least one backtracking restoration failed (whatever state lay beyond
   that failure point was never reached, let alone audited), or
-- real navigation candidates were detected but this run never got beyond
-  the seed state (`notDiscovered > 0 && audited < 2`), or
+- real navigation candidates were clicked without reaching a new state and
+  this run never got beyond the seed state (`notDiscovered > 0 &&
+  audited < 2`; controls safe mode never clicks do not count), or
 - a large, statistically meaningful share (>50% of at least 5 known
   states/candidates) of everything this run knew about was never actually
-  explored.
+  explored (`not-discovered` and `not-explored` rows).
 
 When gated, the result still reports a full risk (`id:
 "evidence-incomplete-application-coverage"`) naming exactly which signal
@@ -601,6 +671,52 @@ against other real application states must not be diluted back up to
 "excellent" just because everything else about it — hit testing, DOM
 volatility, accessible names — happens to be clean.
 
+**DOM volatility across frames (B8).** A round merged from several frames
+records `elementCountsByFrame` (application frames that answered, by frame
+key). `domVolatility` sums the element-count change of each frame present
+in both consecutive rounds, relative to those frames' previous total. A
+frame that did not answer in a round is not a DOM change: it is left out
+of the delta and listed in `metricDetails.domVolatility.framesMissingInRound`
+(`{ round, frameKey }`, rounds counted from 1). When any round lacks
+per-frame counts (a single-frame or older snapshot), the page totals are
+compared as before.
+
+### Selection profile and score model (B10)
+
+The audit used to capture and replay paths with `AUDIT_DES_CONFIG`, which
+ignores generated ids (`mat-input-0`, `react-select-3-input`) and
+framework attributes. That measures a customer who configured Apty well,
+not one running Apty as shipped. `selectionProfile` now names the choice:
+
+- `apty-default` (the default): Apty 5.x `DEFAULT_DES_CONFIG`
+  (`DEFAULT_IGNORE` + `DEFAULT_PRIORITY`), plus the privacy ignore of
+  `value` and secret-shaped attributes. `mat-input-0..3` is used as an id.
+- `assumed-configured`: `AUDIT_DES_CONFIG`, the previous behaviour.
+
+The profile travels with the capture request (`captureApplicationState`
+→ frame message → collector), the selector engine, `ElementRef`
+(`selectionProfile` on the ref; `refDesConfig(ref)` replays with the
+profile the ref was captured under, and a ref without one is treated as
+`assumed-configured`), `selectorConfiguration.selectionProfile` in the
+scored result, and the validation bundle summary. Capture and replay
+always use the same profile. Duplicate ids are still ignored on top of
+either profile. The element fingerprint (identity) uses the audit
+configuration for both profiles, so the identity of an element does not
+depend on which profile selected it.
+
+Every result carries `scoreModel: "legacy-b10"`; a stored result without
+the field is `"legacy"`. Scores from different models are never compared:
+`scoresComparable(a, b)` is false and `scoreDelta(a, b)` returns `null`
+across models.
+
+Measured shift (scratch fixtures, `npx vitest` on jsdom): on the static
+3-round fixtures (Infor portal workspace 85, Infor IDS shadow 79, athena
+frameset 94, athena Forge panel 61, mat-inputs 92) the score is unchanged:
+the profiles pick different selectors (6 of 14, 1 of 4 and 12 of 15
+elements) but every selector still resolves. On a reload where
+`react-select-N-input` renumbers, `assumed-configured` scores 94 and
+`apty-default` 74 (selector stability 100 → 33).
+
 ## Cross-STATE selector-stability validation (the player's lookup, never a regeneration)
 
 The collector keeps, for each logical (fingerprint-correlated) element,
@@ -618,6 +734,20 @@ the Apty 5.x player looks it up:
 
 It then checks that the element found carries the logical fingerprint
 captured with the selection.
+
+The fingerprint (`computeElementFingerprint`) is the tag, the stable
+attributes (not `id`), the stable class tokens, the Angular encapsulation
+attributes without their build number, a hash of the normalised accessible
+name (lower-cased, digit runs collapsed; a field's typed content never
+counts) and a hash of the nearest landmark. It carries no position, so two
+siblings that swap keep their identities: a stored positional selector
+then finds the other sibling and reports `WRONG_TARGET`, and an
+attribute-anchored one stays `DIRECT_STABLE`, never new + detached.
+Elements that still share a fingerprint in one snapshot form a group and
+are told apart by their order (`withOrdinal`). They are tracked and stay in
+the stability denominator, but are not sampled for cross-state replay,
+where an order-only identity means nothing. Names and landmarks are hashed
+inside the frame; samples carry only a hash of the whole fingerprint.
 
 The check never regenerates a selector at the new state to compare it
 with the old one. It also does not run DES path recovery: the 5.x player
@@ -638,6 +768,27 @@ The resulting `StabilityVerdict`:
 
 Samples stored as `ElementRef` version 1, before selections were
 recorded, are still replayed through their DES paths.
+
+### Cross-state replay: absent elements (B9)
+
+The application audit replays the seed state's samples against every
+other audited state. A list page does not have the seed page's form, and
+counting those samples `NOT_RESOLVED` used to read as broken selectors.
+Before replaying in a frame, `replayElementRefs` now computes the presence
+key (the fingerprint, which carries no position) of every element in the
+frame whose tag a sample targets. A sample whose key no element carries
+gets the verdict `ABSENT`: it is counted in `crossStateEvidence.absent` and
+left out of `attempted` and of the stability numerator and denominator. A
+state where every sample was absent does not count in `statesTested`. A
+present element whose stored selector misses it is still `NOT_RESOLVED`.
+When the walk hits the element ceiling, nothing is called absent.
+
+Samples are chosen by importance, not document order
+(`sampleImportance`): controls in the main region first, then the rest,
+then page chrome (header, navigation, footer, aside), 50 per frame. The
+frame merge (`aggregateFrameSnapshots`) ranks every frame's samples the
+same way before applying its own cap of 50. The fingerprinting pre-pass
+runs under the collector budget.
 
 ### Shadow DOM: `ElementRef` (`element-ref.ts`)
 
@@ -669,8 +820,10 @@ control that is unique only inside a one-element shadow root, behind a host
 that can be found only by position, is reported `POSITIONAL_ONLY`, not
 `DIRECT_SUCCESS`. Its `bestSelector` is the hops joined with ` >>> `, which
 is diagnostic text, not one CSS selector. The cross-snapshot fingerprint
-(`computeComposedFingerprint`) includes the hosts too, so identical
-controls in sibling shadow roots no longer collide as `AMBIGUOUS`.
+(`computeComposedFingerprint`) includes the hosts too (without their
+accessible names, which are the text of everything they render), so
+controls in sibling shadow roots are told apart by their hosts and their
+slotted labels; identical ones form a fingerprint group.
 
 ## Performance budget (brief section 4.11)
 
@@ -714,6 +867,72 @@ in each root):
   step, so the unit test asserts the invariant (slice ≤ `sliceMs` +
   longest step) rather than a fixed number.
 
+## DOM Readiness (DR1)
+
+The DR1 score ([`dom-readiness-design.md`](dom-readiness-design.md)) runs
+next to the legacy score, never in place of it. It is gated by the org
+policy flag `domReadinessV2` ([`ORG_POLICY.md`](../security/ORG_POLICY.md)),
+off by default.
+
+- **Flag.** `runDomHealthAudit` and `runApplicationDomHealthAudit` take
+  `domReadinessV2` and `readiness` options; browser-runtime itself reads no
+  policy there. The tools (`run_dom_health_audit`,
+  `run_application_dom_health_audit`) read `loadOrgPolicy()` and pass the
+  options only when the flag is on; the DOM Health page reads it through
+  `useDomReadinessV2()` (`apps/browser-extension/src/hooks`). Off: the
+  options are not passed, the result has no `readiness` field and the page
+  shows nothing of DR1. The legacy fields, and `scoreModel: "legacy-b10"`,
+  are the same either way; a DR1 score (`scoreModel: "dr1"`) is never
+  compared with a legacy one.
+- **Frames.** Three frame messages carry DR1 (`frame-responder.ts`, built
+  on `@apty/dom-snapshot`'s `readiness-frame.ts`): `dom-verify-capture`
+  (records, the Baseline's and Configured's selections, a self replay,
+  closed-shadow targets, navigation facts), `dom-verify-replay` (the stored
+  selections replayed after a reload) and `dom-readiness-frame-facts` (hit
+  tests, canvases, CSP meta). Element facts leave the frame as salted
+  hashes; selections go only to the extension, as element paths already
+  do, and the result passes `readinessForOutput` (element keys hashed) and
+  `redactDomHealthOutput` before it reaches a model.
+- **Run types.** Each state records the run types it was measured with
+  (`initial`, `fresh-document`, …). A reload counts as `fresh-document` only
+  when the frame's `performance.timeOrigin` changed and the navigation type
+  is `navigate` or `reload`; otherwise it is `repeat` and gives no
+  persistence evidence. Frames are matched across the reload by `frameKey`,
+  never by a stale `frameId`.
+- **Quick scan.** Without the SE's permission to reload the tab (the
+  page's "Allow reload for a full check", which asks first, or the tools'
+  `allowReload`, which goes through the risky-action approval), there is no
+  fresh-document run: D1 is not measured and the result is a Quick scan
+  with no grade.
+- **Baseline and Configured.** Baseline is the 5.x defaults
+  (`domConfigSchema()`), or the Baseline chosen in DOM Config (application
+  type preset, imported tenant config, or the tenant config over the
+  preset), which the readiness options show and can change; the result
+  names it (`baselineSource`, `applicationType`);
+  Configured is Baseline merged with DOM Config's proposal (the page's
+  "Use DOM Config's proposal", shown only when DOM Config holds a report;
+  the proposal is the export the SE would make). The page shows
+  "Baseline N → Configured M".
+- **Gates.** G1 (closed shadow root, read with
+  `chrome.dom.openOrClosedShadowRoot`), G2 (unreachable frame; depends on
+  the deployment mode, extension or injected), G3 (CSP blocks Apty's
+  script, from the response headers and the meta policy), G4
+  (canvas-drawn controls) and G5 (wrong-target selectors). A triggered
+  gate makes the grade Blocked; the page lists the gates before the
+  dimensions.
+- **Provisional calibration.** The weights and thresholds are designed or
+  fitted on the synthetic corpus (`calibration: { source: "synthetic",
+  corpusVersion }` in every result), so the page labels the score
+  "Provisional: calibrated on fixtures" until the pilot
+  ([`dom-readiness-pilot.md`](dom-readiness-pilot.md)) verifies them.
+- **Counters.** Every result carries per-state counters (elements walked,
+  selector computations, configs checked) and wall-clock timings, which
+  are reported only. `dom-readiness/speed-counters.test.ts` fails when a
+  counter on its five-state fixture rises more than 25 % over the
+  committed `speed-counters.baseline.json` (regenerate with
+  `UPDATE_SPEED_COUNTERS=1`); the wall-clock time is printed, never
+  asserted.
+
 ## End-to-end coverage
 
 `tooling/e2e/dom-health-apps-suite.mjs` (run by the three
@@ -733,6 +952,12 @@ application shapes built from the measured values:
   by click replay succeeding;
 - a page with a Pendo badge and a chat launcher: both are left out and
   counted, along with the Agent's own UI.
+
+`dom-health-apps-readiness.e2e.test.mjs` runs DR1 on the DOM Health page
+with `domReadinessV2` set through the E2E policy build, on the corpus's
+closed-shadow CRM: a Quick scan without a reload (no grade), a confirmed
+reload (fresh document, numeric Baseline, G1, six dimensions), and nothing
+of DR1 with the flag off.
 
 `dom-health-routing.e2e.test.mjs` covers:
 

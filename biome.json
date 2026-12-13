@@ -101,7 +101,8 @@
       "!**/bundled-modules",
       "!**/__tests__/fixtures/**/*.html",
       "!**/.vscode",
-      "!.history"
+      "!.history",
+      "!.claude/worktrees"
     ]
   }
 }

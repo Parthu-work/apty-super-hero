@@ -10,6 +10,8 @@
 import {
   armBehaviorProbe,
   type BehaviorProbeHandle,
+  type CapturedElementSelections,
+  captureReadinessFrame,
   closestComposed,
   collectDiscoverableLinks,
   collectDomHealthSnapshot,
@@ -20,21 +22,29 @@ import {
   collectSafeNavigationCandidates,
   composedText,
   computeFrameStateSignature,
+  discoverableLinkFor,
   frameOwnerOf,
   ignoredRootPolicy,
   isSafeNavigationCandidate,
   isSafeToDiscover,
+  locateDomPath,
+  READINESS_FRAME_LIMITS,
+  readReadinessFrameFacts,
   replayElementRefs,
-  resolveDomPath,
+  replayReadinessFrame,
   type StoredElementTarget,
+  safeNavigationCandidateFor,
   shadowRootOf,
   testStoredElement,
+  toReadinessFrameConfigs,
 } from "@apty/dom-snapshot";
+import { handleDomVerifyMessage } from "./dom-verify-responder";
 import { startCapture, stopCapture } from "./element-capture";
 import {
   HISTORY_API_EVENT,
   HISTORY_SYNC_REQUEST_EVENT,
   type HistoryApiTotals,
+  hasClickListener,
   parseHistoryTotals,
   SHADOW_ATTACHED_EVENT,
   ZERO_HISTORY_TOTALS,
@@ -488,49 +498,161 @@ function storedElementTarget(value: unknown): StoredElementTarget | null {
   };
 }
 
-/** Paths may cross shadow boundaries (`buildComposedDomPath`), so they are resolved hop by hop, never with one `querySelector`. */
-export function clickSafeNavigationCandidate(domPath: unknown) {
-  const path = typeof domPath === "string" ? domPath : "";
-  const target = path ? resolveDomPath(document, path) : null;
-  const stillSafe =
-    target &&
-    collectSafeNavigationCandidates(document).some(
-      (c) => c.domPath === path && isSafeNavigationCandidate(c),
-    );
-  if (!target || !stillSafe) {
+interface ClickRequest {
+  domPath?: unknown;
+  targetId?: unknown;
+  salt?: unknown;
+}
+
+type ClickOutcome = { clicked: true } | { clicked: false; reason: string };
+
+/**
+ * Resolve the path to exactly one element (hop by hop, across shadow
+ * boundaries), recompute its record on that element, and click only when it
+ * still verifies and is the same control (`targetId`) discovery saw (B2).
+ */
+function clickVerified<R extends { targetId: string }>(
+  request: ClickRequest,
+  what: string,
+  recordFor: (element: Element, salt: string) => R | null,
+  isSafe: (record: R) => boolean,
+  unsafeReason: string,
+): ClickOutcome {
+  const path = typeof request.domPath === "string" ? request.domPath : "";
+  const salt = typeof request.salt === "string" ? request.salt : "";
+  if (!path || typeof request.targetId !== "string") {
+    return {
+      clicked: false,
+      reason: `No ${what} path and identity were given.`,
+    };
+  }
+  const located = locateDomPath(document, path);
+  if (!located.element) {
     return {
       clicked: false,
       reason:
-        "This control could no longer be found, or no longer verifies as a safe navigation candidate.",
+        located.reason === "ambiguous"
+          ? `The ${what} path matches more than one element, so none is clicked.`
+          : `This ${what} could no longer be found.`,
     };
   }
-  (target as HTMLElement).click();
+  const record = recordFor(located.element, salt);
+  if (!record || !isSafe(record)) {
+    return { clicked: false, reason: unsafeReason };
+  }
+  if (record.targetId !== request.targetId) {
+    return {
+      clicked: false,
+      reason: `The element at this path is a different control than the ${what} discovered.`,
+    };
+  }
+  (located.element as HTMLElement).click();
   return { clicked: true };
+}
+
+export function clickSafeNavigationCandidate(request: ClickRequest) {
+  return clickVerified(
+    request,
+    "control",
+    (element, salt) => safeNavigationCandidateFor(element, document, { salt }),
+    isSafeNavigationCandidate,
+    "This control no longer verifies as a safe navigation candidate.",
+  );
 }
 
 /**
  * Click a link the audit discovered, to reach its page by in-app
  * navigation when loading its URL directly does not reproduce the page.
- * Re-verified first, exactly like `collectDiscoverableLinks` filtered it:
- * still present at the same path, same-origin, and not destructive-looking.
+ * Re-verified first on the resolved anchor, exactly as
+ * `collectDiscoverableLinks` filtered it: same-origin and not
+ * destructive-looking.
  */
-export function clickDiscoveredLink(domPath: unknown) {
-  const path = typeof domPath === "string" ? domPath : "";
-  const target = path ? resolveDomPath(document, path) : null;
-  const stillSafe =
-    target &&
-    collectDiscoverableLinks(document).some(
-      (link) => link.domPath === path && isSafeToDiscover(link),
-    );
-  if (!target || !stillSafe) {
-    return {
-      clicked: false,
-      reason:
-        "This link could no longer be found, or no longer verifies as a safe same-origin link.",
-    };
+export function clickDiscoveredLink(request: ClickRequest) {
+  return clickVerified(
+    request,
+    "link",
+    (element, salt) => discoverableLinkFor(element, document, { salt }),
+    isSafeToDiscover,
+    "This link no longer verifies as a safe same-origin link.",
+  );
+}
+
+const MAX_STORED_SELECTIONS = READINESS_FRAME_LIMITS.maxElements;
+
+/** The salt and frame key every DOM Readiness message must carry; null when either is missing. */
+function readinessContext(
+  message: Record<string, unknown>,
+): { salt: string; frameKey: string; ignoredRoots: string[] } | null {
+  if (typeof message.salt !== "string" || typeof message.frameKey !== "string")
+    return null;
+  return {
+    salt: message.salt,
+    frameKey: message.frameKey,
+    ignoredRoots: settingsEntries(message.ignoredRoots),
+  };
+}
+
+function isStoredSelection(value: unknown): value is CapturedElementSelections {
+  const stored = value as Partial<CapturedElementSelections> | null;
+  if (
+    !stored ||
+    typeof stored.key !== "string" ||
+    typeof stored.ordinal !== "number" ||
+    !stored.byConfig ||
+    typeof stored.byConfig !== "object"
+  ) {
+    return false;
   }
-  (target as HTMLElement).click();
-  return { clicked: true };
+  return Object.values(stored.byConfig).every(
+    (selection) =>
+      typeof selection?.selector === "string" &&
+      selection.selector.length <= MAX_STORED_SELECTOR_CHARS &&
+      typeof selection.shape === "object" &&
+      selection.shape !== null &&
+      (selection.hostChain === undefined ||
+        (Array.isArray(selection.hostChain) &&
+          selection.hostChain.length <= MAX_STORED_SHADOW_HOSTS &&
+          selection.hostChain.every((h) => typeof h === "string"))),
+  );
+}
+
+/** DR1 S4: R0 in this frame under each config the message carries (compiled here, F3). */
+export function verifyCapture(message: Record<string, unknown>) {
+  const context = readinessContext(message);
+  if (!context) throw new Error("A salt and a frame key are required.");
+  return captureReadinessFrame(
+    document,
+    toReadinessFrameConfigs(message.configs),
+    {
+      ...context,
+      maxElements: positiveNumber(message.maxElements),
+      clickListenerProbe: hasClickListener,
+    },
+  );
+}
+
+/** DR1 S4: a later run in this frame: replay the selections R0 stored. */
+export function verifyReplay(message: Record<string, unknown>) {
+  const context = readinessContext(message);
+  if (!context) throw new Error("A salt and a frame key are required.");
+  const stored = Array.isArray(message.stored)
+    ? message.stored.slice(0, MAX_STORED_SELECTIONS).filter(isStoredSelection)
+    : [];
+  return replayReadinessFrame(document, stored, {
+    ...context,
+    clickListenerProbe: hasClickListener,
+  });
+}
+
+/** DR1 S4: freshness, CSP meta, canvases and bounded hit tests of this frame. */
+export function readinessFrameFacts(message: Record<string, unknown>) {
+  const context = readinessContext(message);
+  if (!context) throw new Error("A salt and a frame key are required.");
+  return readReadinessFrameFacts(document, {
+    ...context,
+    maxHitTests: positiveNumber(message.maxHitTests),
+    clickListenerProbe: hasClickListener,
+  });
 }
 
 /**
@@ -576,6 +698,10 @@ export function handleFrameMessage(
           const ignoredRoots = settingsEntries(message.ignoredRoots);
           const snapshot = await collectDomHealthSnapshot(document, {
             freshAudit: (message.sequenceIndex ?? 0) === 0,
+            ...(message.selectionProfile === "apty-default" ||
+            message.selectionProfile === "assumed-configured"
+              ? { selectionProfile: message.selectionProfile }
+              : {}),
             maxInteractiveElements:
               typeof message.maxInteractiveElements === "number"
                 ? message.maxInteractiveElements
@@ -600,23 +726,29 @@ export function handleFrameMessage(
       return respondAsync(
         sendResponse,
         "Failed to collect discoverable links",
-        () => collectDiscoverableLinks(document),
+        () =>
+          collectDiscoverableLinks(document, {
+            salt: typeof message.salt === "string" ? message.salt : "",
+          }),
       );
     case "collect-dom-health-safe-navigation-candidates":
       return respondAsync(
         sendResponse,
         "Failed to collect safe navigation candidates",
-        () => collectSafeNavigationCandidates(document),
+        () =>
+          collectSafeNavigationCandidates(document, {
+            salt: typeof message.salt === "string" ? message.salt : "",
+          }),
       );
     case "click-safe-navigation-candidate":
       return respondAsync(
         sendResponse,
         "Failed to click this navigation candidate",
-        () => clickSafeNavigationCandidate(message.domPath),
+        () => clickSafeNavigationCandidate(message),
       );
     case "click-dom-health-link":
       return respondAsync(sendResponse, "Failed to click this link", () =>
-        clickDiscoveredLink(message.domPath),
+        clickDiscoveredLink(message),
       );
     case "wait-for-dom-stable":
       return respondAsync(sendResponse, "Failed to wait for the DOM", () =>
@@ -673,6 +805,20 @@ export function handleFrameMessage(
             ),
           ),
       );
+    case "dom-verify-capture":
+      return respondAsync(sendResponse, "Failed to capture selections", () =>
+        verifyCapture(message),
+      );
+    case "dom-verify-replay":
+      return respondAsync(sendResponse, "Failed to replay selections", () =>
+        verifyReplay(message),
+      );
+    case "dom-readiness-frame-facts":
+      return respondAsync(
+        sendResponse,
+        "Failed to read DOM Readiness frame facts",
+        () => readinessFrameFacts(message),
+      );
     case "dom-health-probe-arm":
       sendResponse({ success: true, data: armRouteProbe() });
       return true;
@@ -720,7 +866,7 @@ export function handleFrameMessage(
       sendResponse({ success: true, data: { armed: false } });
       return true;
     default:
-      return false;
+      return handleDomVerifyMessage(message, sendResponse);
   }
 }
 

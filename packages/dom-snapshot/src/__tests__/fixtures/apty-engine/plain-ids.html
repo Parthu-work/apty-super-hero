@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Plain ids</title></head>
+<body>
+<header class="masthead">
+  <nav class="primary-nav" aria-label="Main">
+    <a id="nav-home" href="/home" class="nav-link">Home</a>
+    <a id="nav-orders" href="/orders" class="nav-link">Orders</a>
+    <a href="/reports" class="nav-link" title="Reports">Reports</a>
+    <a href="/help" class="nav-link help">Help</a>
+  </nav>
+</header>
+<main class="content">
+  <form id="order-form" class="form">
+    <label for="customer">Customer</label>
+    <input id="customer" name="customer" type="text" class="field">
+    <label for="po-number">PO number</label>
+    <input id="po-number" name="po" type="text" class="field">
+    <input name="notes" type="text" class="field" aria-label="Notes">
+    <textarea name="comment" class="field wide"></textarea>
+    <input type="checkbox" name="rush" class="check">
+    <button id="save" type="button" class="btn btn-primary">Save</button>
+    <button type="button" class="btn btn-secondary">Cancel</button>
+    <button type="button" class="btn" title="Print">Print</button>
+    <button type="button" class="btn" aria-label="Close">x</button>
+  </form>
+  <section class="toolbar">
+    <span role="button" tabindex="0" class="chip">Filter</span>
+    <span role="button" tabindex="0" class="chip">Sort</span>
+    <div role="tab" class="tab selected" data-tab="summary">Summary</div>
+    <div role="tab" class="tab" data-tab="lines">Lines</div>
+    <a href="/orders/export" class="link" data-action="export">Export</a>
+  </section>
+</main>
+</body>
+</html>

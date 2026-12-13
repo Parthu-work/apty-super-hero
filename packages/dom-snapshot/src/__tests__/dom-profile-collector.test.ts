@@ -105,6 +105,17 @@ describe("collectDomProfile", () => {
     expect(profile.meta?.extensionNoisePresent).toBe(true);
   });
 
+  it("keeps a z-index source's id and class tokens only when identifier-shaped (B16)", async () => {
+    document.body.innerHTML = `
+      <div id="Jane Doe" class="layer jane.doe@example.com" style="position: fixed; z-index: 5000"></div>`;
+
+    const profile = await collectDomProfile(document, relaxed);
+
+    expect(profile.zIndexSources).toEqual([
+      { value: 5000, tag: "div", class: "layer", inline: true },
+    ]);
+  });
+
   it("records each frame element's real src and whether this document can read it, never entering it", async () => {
     document.body.innerHTML = `
       <iframe id="same"></iframe>
@@ -293,6 +304,31 @@ describe("collectDomProfile", () => {
     expect(timed.meta?.partialReasons?.[0]).toMatch(
       /^Time budget of -1 ms reached/,
     );
+  });
+
+  it("counts each attribute per tag, head elements under head, and keeps the document's language tag (B18)", async () => {
+    document.documentElement.lang = "en-US";
+    document.head.innerHTML = `<meta name="viewport" content="width=device-width"><script src="/a.js" integrity="sha384-x"></script>`;
+    document.body.innerHTML = `<button aria-label="Save"><svg viewBox="0 0 2 2"><path d="M0 0"></path></svg></button><script integrity="sha384-y"></script>`;
+
+    const profile = await collectDomProfile(document, relaxed);
+
+    expect(plain(profile.attributeTags)).toEqual({
+      name: { head: 1 },
+      content: { head: 1 },
+      src: { head: 1 },
+      integrity: { head: 1, script: 1 },
+      "aria-label": { button: 1 },
+      viewBox: { svg: 1 },
+      d: { path: 1 },
+      lang: { html: 1 },
+    });
+    expect(profile.meta?.lang).toBe("en-us");
+    document.documentElement.lang = "Bonjour tout le monde";
+    expect((await collectDomProfile(document, relaxed)).meta?.lang).toBe(
+      undefined,
+    );
+    document.documentElement.removeAttribute("lang");
   });
 
   it("keeps the page's URL only as a shape", async () => {

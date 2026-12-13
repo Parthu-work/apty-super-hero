@@ -92,3 +92,15 @@ document they concern.
 | [D-CHK2: a rule without a published card cites a draft and is capped](docs/tasks/kb-rag/decisions.md#d-chk2-a-rule-without-a-published-card-cites-a-draft-and-is-capped) | 2026-11-13 | Proposed with K26 |
 | [D-CHK3: 4.x element and readiness rules follow player3.0](docs/tasks/kb-rag/decisions.md#d-chk3-4x-element-and-readiness-rules-follow-player30) | 2026-11-13 | Proposed with K26 |
 | [D-DOM1: a DOM Config capture may be kept on the device](docs/tasks/kb-rag/decisions.md#d-dom1-a-dom-config-capture-may-be-kept-on-the-device) | 2026-11-13 | Proposed with K26 |
+| [D-DR1: no readiness grade without fresh-document persistence](docs/tasks/dom-readiness/decisions.md#d-dr1-no-readiness-grade-without-fresh-document-persistence) | 2026-12-12 | Proposed with DR1 |
+| [D-DR2: Baseline is 5.x defaults plus the preset, or the tenant's config](docs/tasks/dom-readiness/decisions.md#d-dr2-baseline-is-5x-defaults-plus-the-preset-or-the-tenants-config) | 2026-12-12 | Proposed with DR1 |
+| [D-DR3: dimension weights, unverified until calibrated](docs/tasks/dom-readiness/decisions.md#d-dr3-dimension-weights-unverified-until-calibrated) | 2026-12-12 | Proposed with DR1 |
+| [D-DR4: gates G1–G5 cap the grade at Blocked](docs/tasks/dom-readiness/decisions.md#d-dr4-gates-g1g5-cap-the-grade-at-blocked) | 2026-12-12 | Proposed with DR1 |
+| [D-DR5: verification is on by default and can be skipped](docs/tasks/dom-readiness/decisions.md#d-dr5-verification-is-on-by-default-and-can-be-skipped) | 2026-12-12 | Proposed with DR1 |
+| [D-DR6: `maxZIndex` is never exported](docs/tasks/dom-readiness/decisions.md#d-dr6-maxzindex-is-never-exported) | 2026-12-12 | Proposed with DR1 |
+| [D-DR7: Attribute Value rules on `name` go to manual review](docs/tasks/dom-readiness/decisions.md#d-dr7-attribute-value-rules-on-name-go-to-manual-review) | 2026-12-12 | Proposed with DR1 |
+| [D-DR8: the kept capture is minimised](docs/tasks/dom-readiness/decisions.md#d-dr8-the-kept-capture-is-minimised) | 2026-12-12 | Proposed with DR1 |
+| [D-DR9: DOM Config and DOM Health share one capture](docs/tasks/dom-readiness/decisions.md#d-dr9-dom-config-and-dom-health-share-one-capture) | 2026-12-12 | Proposed with DR1 |
+| [D-DR10: rollout behind `domReadinessV2`, with versioned scores](docs/tasks/dom-readiness/decisions.md#d-dr10-rollout-behind-domreadinessv2-with-versioned-scores) | 2026-12-12 | Proposed with DR1 |
+| [D-DR11: pilot exit criteria for turning the flag on by default](docs/tasks/dom-readiness/decisions.md#d-dr11-pilot-exit-criteria-for-turning-the-flag-on-by-default) | 2026-12-12 | Proposed with DR1 |
+| [D-DR12: q is compared only where both selections find the element](docs/tasks/dom-readiness/decisions.md#d-dr12-q-is-compared-only-where-both-selections-find-the-element) | 2026-12-13 | Proposed with DR1 |

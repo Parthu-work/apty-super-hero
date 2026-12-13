@@ -245,9 +245,11 @@ describe("the audit profile", () => {
       '<div class="sc-bdVaJa hEcuXe"><button class="sc-htpNat jrIVkE" data-testid="publish-model-button">Publish</button><button class="sc-htpNat kQwErT" data-testid="discard">Discard</button></div>';
     const button = document.querySelector("button")!;
 
-    expect(resolveElement(document, button).bestSelector).toContain(
-      "publish-model-button",
-    );
+    expect(
+      resolveElement(document, button, {
+        selectionProfile: "assumed-configured",
+      }).bestSelector,
+    ).toContain("publish-model-button");
     expect(
       resolveElement(document, button, { desConfig: DEFAULT_DES_CONFIG })
         .bestSelector,
@@ -261,7 +263,9 @@ describe("the audit profile", () => {
     )!.shadowRoot!;
     const control = shadow.querySelector(".fe_c_select__control")!;
 
-    const resolution = resolveElement(shadow, control);
+    const resolution = resolveElement(shadow, control, {
+      selectionProfile: "assumed-configured",
+    });
 
     expect(["NOT_RESOLVED", "WRONG_TARGET"]).not.toContain(resolution.outcome);
     expect(resolution.bestSelector).not.toMatch(

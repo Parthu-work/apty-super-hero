@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { PartialFn } from "../health-attribute-classification";
 import {
   computeElementFingerprint,
+  elementIdentities,
   resolveElement,
   verifyStoredElementPath,
 } from "../health-selector-engine";
@@ -267,7 +268,36 @@ describe("computeElementFingerprint — logical correlation, not object identity
     const fingerprintAfter = computeElementFingerprint(a!);
 
     expect(fingerprintAfter).toBe(fingerprintBefore);
-    expect(fingerprintBefore).not.toBe(computeElementFingerprint(b!));
+    // No position in the fingerprint (B11): the two siblings form a group
+    // and their order tells them apart.
+    expect(fingerprintBefore).toBe(computeElementFingerprint(b!));
+    const identities = elementIdentities([a!, b!]);
+    expect(identities.get(a!)?.identity).not.toBe(identities.get(b!)?.identity);
+  });
+
+  it("carries no position: swapping two siblings keeps each one's fingerprint", () => {
+    setHtml(`<div id="bar"><button>Save</button><button>Cancel</button></div>`);
+    const [save, cancel] = Array.from(document.querySelectorAll("button"));
+    const before = [save!, cancel!].map((el) => computeElementFingerprint(el));
+
+    document.getElementById("bar")!.insertBefore(cancel!, save!);
+
+    expect([save!, cancel!].map((el) => computeElementFingerprint(el))).toEqual(
+      before,
+    );
+    expect(before[0]).not.toBe(before[1]);
+  });
+
+  it("tells the same control apart by its landmark, and never spells out its name", () => {
+    setHtml(
+      `<header><button>Search</button></header><main><button>Search</button></main>`,
+    );
+    const [inHeader, inMain] = Array.from(document.querySelectorAll("button"));
+
+    expect(computeElementFingerprint(inHeader!)).not.toBe(
+      computeElementFingerprint(inMain!),
+    );
+    expect(computeElementFingerprint(inHeader!)).not.toContain("search");
   });
 
   it("differentiates elements with different accessible names/text even if tag and role match", () => {

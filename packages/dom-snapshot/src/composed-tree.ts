@@ -38,55 +38,157 @@ export interface DeepWalkResult {
   truncated: boolean;
 }
 
+export interface ComposedElement {
+  element: Element;
+  owner: Document | ShadowRoot;
+  /** `skipSubtree` matched it: nothing under it, light or shadow, follows. */
+  skipped: boolean;
+}
+
+export interface ComposedWalkStats {
+  shadowRootsEntered: number;
+  /** Elements removed from the page while the walk was paused on them. */
+  disconnected: number;
+}
+
+export interface ComposedWalkOptions {
+  skipShadowOf?: (host: Element) => boolean;
+  skipSubtree?: (element: Element) => boolean;
+  stats?: ComposedWalkStats;
+}
+
+/** From the walker's current node: its first child unless skipped, else the next node after its subtree, within the walker's root. */
+function advance(walker: TreeWalker, skipChildren: boolean): Node | null {
+  if (!skipChildren) {
+    const child = walker.firstChild();
+    if (child) return child;
+  }
+  for (;;) {
+    const sibling = walker.nextSibling();
+    if (sibling) return sibling;
+    if (!walker.parentNode()) return null;
+  }
+}
+
 /**
- * Visit every element under `root` in composed pre-order: each element,
- * then (if it hosts one) everything in its shadow root, then its next
- * light-DOM descendant. `visit` returning `false` stops the walk.
+ * The elements of one tree (no shadow roots entered) in document order,
+ * read lazily through a TreeWalker so a consumer that pauses between
+ * elements never holds the whole list. An element removed while the walk
+ * was paused on it is counted and the walk goes on from its old next
+ * sibling, or after its old parent.
+ */
+function* treeElements(
+  scope: Document | ShadowRoot | Element,
+  includeSelf: boolean,
+  skipSubtree: ((element: Element) => boolean) | undefined,
+  stats: ComposedWalkStats,
+): Generator<{ element: Element; skipped: boolean }, void, undefined> {
+  const doc = scope instanceof Document ? scope : scope.ownerDocument;
+  if (!doc) return;
+  const walker = doc.createTreeWalker(scope, NodeFilter.SHOW_ELEMENT);
+  const watch = scope.isConnected;
+  let node: Node | null = includeSelf ? scope : advance(walker, false);
+  while (node) {
+    const element = node as Element;
+    const parent = element.parentNode;
+    const next = element.nextElementSibling;
+    const skipped = skipSubtree?.(element) ?? false;
+    yield { element, skipped };
+    if (watch && !element.isConnected) {
+      stats.disconnected++;
+      if (next?.isConnected && next.parentNode === parent) {
+        node = next;
+        continue;
+      }
+      if (!parent?.isConnected || element === scope) return;
+      walker.currentNode = parent;
+      node = parent === scope ? null : advance(walker, true);
+      continue;
+    }
+    walker.currentNode = element;
+    node = advance(walker, skipped);
+  }
+}
+
+/** The elements under `scope` in its own tree only (no shadow root entered), lazily; see `treeElements`. */
+export function lightTreeElements(
+  scope: Document | ShadowRoot | Element,
+  options: Omit<ComposedWalkOptions, "skipShadowOf"> = {},
+): Generator<{ element: Element; skipped: boolean }, void, undefined> {
+  return treeElements(
+    scope,
+    false,
+    options.skipSubtree,
+    options.stats ?? { shadowRootsEntered: 0, disconnected: 0 },
+  );
+}
+
+/**
+ * Every element under `root` in composed pre-order: each element, then
+ * (if it hosts one) everything in its shadow root, then its next light-DOM
+ * descendant. Lazy: one TreeWalker per root, so a budgeted consumer can
+ * yield to the page between any two elements and stop at its cap without
+ * the rest of the page ever being read.
+ */
+export function* composedTreeElements(
+  root: QueryRoot,
+  options: ComposedWalkOptions = {},
+): Generator<ComposedElement, void, undefined> {
+  const stats = options.stats ?? { shadowRootsEntered: 0, disconnected: 0 };
+  function* walkRoot(
+    scope: QueryRoot,
+    owner: Document | ShadowRoot,
+  ): Generator<ComposedElement, void, undefined> {
+    for (const { element, skipped } of treeElements(
+      scope,
+      scope instanceof Element,
+      options.skipSubtree,
+      stats,
+    )) {
+      yield { element, owner, skipped };
+      if (skipped || options.skipShadowOf?.(element)) continue;
+      const shadow = shadowRootOf(element);
+      if (shadow) {
+        stats.shadowRootsEntered++;
+        yield* walkRoot(shadow, shadow);
+      }
+    }
+  }
+  const owner =
+    root instanceof Element
+      ? (root.getRootNode() as Document | ShadowRoot)
+      : root;
+  yield* walkRoot(root, owner);
+}
+
+/**
+ * Visit every element under `root` in composed pre-order (see
+ * `composedTreeElements`). `visit` returning `false` stops the walk.
  */
 export function walkComposedTree(
   root: QueryRoot,
   visit: (element: Element, owner: Document | ShadowRoot) => unknown,
   options: DeepWalkOptions = {},
 ): DeepWalkResult {
+  const stats: ComposedWalkStats = { shadowRootsEntered: 0, disconnected: 0 };
   const result: DeepWalkResult = {
     elementsVisited: 0,
     shadowRootsEntered: 0,
     truncated: false,
   };
   const max = options.maxElements ?? Number.POSITIVE_INFINITY;
-  let stopped = false;
-
-  const walkRoot = (scope: QueryRoot, owner: Document | ShadowRoot) => {
-    const elements =
-      scope instanceof Element
-        ? [scope, ...Array.from(scope.querySelectorAll("*"))]
-        : Array.from(scope.querySelectorAll("*"));
-    for (const element of elements) {
-      if (stopped) return;
-      if (result.elementsVisited >= max) {
-        result.truncated = true;
-        stopped = true;
-        return;
-      }
-      result.elementsVisited++;
-      if (visit(element, owner) === false) {
-        stopped = true;
-        return;
-      }
-      if (options.skipShadowOf?.(element)) continue;
-      const shadow = shadowRootOf(element);
-      if (shadow) {
-        result.shadowRootsEntered++;
-        walkRoot(shadow, shadow);
-      }
+  for (const { element, owner } of composedTreeElements(root, {
+    ...(options.skipShadowOf ? { skipShadowOf: options.skipShadowOf } : {}),
+    stats,
+  })) {
+    if (result.elementsVisited >= max) {
+      result.truncated = true;
+      break;
     }
-  };
-
-  const owner =
-    root instanceof Element
-      ? (root.getRootNode() as Document | ShadowRoot)
-      : root;
-  walkRoot(root, owner);
+    result.elementsVisited++;
+    if (visit(element, owner) === false) break;
+  }
+  result.shadowRootsEntered = stats.shadowRootsEntered;
   return result;
 }
 

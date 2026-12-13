@@ -43,6 +43,8 @@ export interface OrgPolicy {
   caseRetentionDays?: number;
   /** K26 (D-DOM1): how many days a held DOM Config capture is kept on the device. */
   domConfigRetentionDays?: number;
+  /** DR1 S7 (D-DR10): the DOM Readiness score and DOM Config v2; off by default. */
+  domReadinessV2?: boolean;
 }
 
 /**
@@ -346,6 +348,12 @@ export function parseOrgPolicy(raw: unknown): Parsed {
         }
         policy.domConfigRetentionDays = value;
         break;
+      case "domReadinessV2":
+        if (typeof value !== "boolean") {
+          return fail("domReadinessV2 must be true or false");
+        }
+        policy.domReadinessV2 = value;
+        break;
       case "aptyClientRecord":
         if (value !== "off" && value !== "optional") {
           return fail('aptyClientRecord must be "off" or "optional"');
@@ -437,6 +445,11 @@ export function caseRetentionDays(state: OrgPolicyState): number {
 /** Days a held DOM Config capture is kept on the device (K26, D-DOM1): the policy's, or 30. */
 export function domConfigRetentionDays(state: OrgPolicyState): number {
   return policyOf(state)?.domConfigRetentionDays ?? 30;
+}
+
+/** DR1 S7 (D-DR10): whether the DR1 score and DOM Config v2 are on; off without a valid policy that sets it. */
+export function domReadinessV2Enabled(state: OrgPolicyState): boolean {
+  return policyOf(state)?.domReadinessV2 ?? false;
 }
 
 /** The Ask Dapty KB: always the built-in one (owner U-2); null when the policy is invalid, which calls nothing. */

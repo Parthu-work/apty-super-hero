@@ -2,10 +2,14 @@ import type {
   DomHealthSnapshot,
   ElementSelectorReport,
 } from "@apty/dom-snapshot";
+import { AUDIT_PROFILE_NAME } from "@apty/dom-snapshot";
 import { describe, expect, it } from "vitest";
 import {
   buildDomHealthAuditResult,
   determineEvidenceState,
+  scoreDelta,
+  scoreModelOf,
+  scoresComparable,
   virtualizedListCap,
 } from "./dom-health-scoring";
 import type { FrameAccessibilitySummary } from "./frame-tree";
@@ -615,5 +619,44 @@ describe("virtualized lists (B4)", () => {
       "virtualized-list-partial-coverage",
     );
     expect(result.virtualized.containers).toBe(0);
+  });
+});
+
+describe("selection profile and score model (B10)", () => {
+  it("records the profile the snapshot was selected with, and the score model", () => {
+    const result = buildDomHealthAuditResult(
+      [makeSnapshot([makeReport()], { selectionProfile: "apty-default" })],
+      "a",
+    );
+
+    expect(result.selectorConfiguration.selectionProfile).toBe("apty-default");
+    expect(result.scoreModel).toBe("legacy-b10");
+  });
+
+  it("reads a snapshot from before profiles as assumed-configured, never as Apty's defaults", () => {
+    const result = buildDomHealthAuditResult(
+      [makeSnapshot([makeReport()])],
+      "a",
+    );
+
+    expect(result.selectorConfiguration).toMatchObject({
+      selectionProfile: "assumed-configured",
+      profile: AUDIT_PROFILE_NAME,
+    });
+  });
+
+  it("never compares results of different score models; a stored result without one is legacy", () => {
+    const current = { scoreModel: "legacy-b10" as const };
+
+    expect(scoreModelOf({})).toBe("legacy");
+    expect(scoresComparable(current, { scoreModel: "legacy-b10" })).toBe(true);
+    expect(scoresComparable(current, {})).toBe(false);
+    expect(scoreDelta({ ...current, score: 80 }, { score: 60 })).toBeNull();
+    expect(
+      scoreDelta(
+        { ...current, score: 80 },
+        { scoreModel: "legacy-b10", score: 60 },
+      ),
+    ).toBe(20);
   });
 });

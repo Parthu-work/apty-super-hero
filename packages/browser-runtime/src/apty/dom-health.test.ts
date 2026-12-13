@@ -17,6 +17,11 @@ const mockGetAllFrames = vi.hoisted(() => vi.fn());
 };
 
 import { runDomHealthAudit } from "./dom-health";
+import { buildDomHealthAuditResult } from "./dom-health-scoring";
+import {
+  aggregateFrameSnapshots,
+  type FrameCaptureResult,
+} from "./frame-audit";
 
 const TAB_ID = 42;
 
@@ -188,6 +193,68 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+describe("runDomHealthAudit with domReadinessV2 (DR1 S7)", () => {
+  function answer(readinessReply: (msg: { request: string }) => unknown) {
+    mockSendMessage.mockImplementation(
+      (
+        _tabId: number,
+        msg: { request: string },
+        _options: unknown,
+        callback: (response: unknown) => void,
+      ) => {
+        if (
+          msg.request.startsWith("dom-verify") ||
+          msg.request.startsWith("dom-readiness")
+        ) {
+          callback(readinessReply(msg));
+          return;
+        }
+        callback(frameBundle());
+      },
+    );
+  }
+
+  it("adds no readiness and sends no readiness message with the flag off", async () => {
+    answer(() => ({ success: false, error: "unexpected" }));
+    const promise = runDomHealthAudit(TAB_ID, {
+      readiness: { allowReload: true },
+    });
+    await vi.runAllTimersAsync();
+    const result = await promise;
+    expect(result.available && "readiness" in result).toBe(false);
+    expect(
+      mockSendMessage.mock.calls.some(([, msg]) =>
+        String(msg?.request).startsWith("dom-verify"),
+      ),
+    ).toBe(false);
+  });
+
+  it("adds a readiness outcome with the flag on, and keeps the legacy score model", async () => {
+    answer(() => ({ success: false, error: "not in this frame" }));
+    (
+      global as unknown as { chrome: { runtime: { sendMessage?: unknown } } }
+    ).chrome.runtime.sendMessage = vi.fn(async () => ({}));
+    const promise = runDomHealthAudit(TAB_ID, { domReadinessV2: true });
+    await vi.runAllTimersAsync();
+    const result = await promise;
+    expect(result.available).toBe(true);
+    if (!result.available) return;
+    expect(result.scoreModel).toBe("legacy-b10");
+    expect(result.readiness).toEqual({
+      available: false,
+      error: "No application frame answered the DOM Readiness capture.",
+    });
+    const capture = mockSendMessage.mock.calls.find(
+      ([, msg]) => msg?.request === "dom-verify-capture",
+    );
+    expect(capture?.[1]).toMatchObject({
+      frameKey: "top",
+      configs: [{ id: "baseline" }],
+    });
+    expect(capture?.[2]).toEqual({ frameId: 0 });
+  });
 });
 
 describe("runDomHealthAudit", () => {
@@ -635,5 +702,127 @@ describe("timings in the report (WP-9)", () => {
       auditMs: expect.any(Number),
     });
     expect(result.frames[0]?.performance?.timings.totalMs).toBe(102);
+  });
+});
+
+describe("selection profile (B10)", () => {
+  it("asks every frame to select with Apty's 5.x defaults", async () => {
+    mockSendMessage.mockImplementation((_tab, _msg, _options, callback) =>
+      callback(
+        frameBundle(snapshotFixture({ selectionProfile: "apty-default" })),
+      ),
+    );
+
+    const promise = runDomHealthAudit(TAB_ID);
+    await vi.runAllTimersAsync();
+    const result = await promise;
+
+    expect(bundleRequests().length).toBeGreaterThan(0);
+    for (const [, msg] of bundleRequests()) {
+      expect(msg.selectionProfile).toBe("apty-default");
+    }
+    expect(
+      result.available && result.selectorConfiguration.selectionProfile,
+    ).toBe("apty-default");
+  });
+});
+
+describe("merging replay samples across frames (B9)", () => {
+  function sample(fingerprint: string, importance: 0 | 1 | 2) {
+    return {
+      fingerprint,
+      presenceKey: fingerprint,
+      importance,
+      ref: { version: 2 as const, hostChain: [], path: [], frameKey: "" },
+      tagName: "button",
+      selector: "button",
+      outcome: "DIRECT_SUCCESS" as const,
+    };
+  }
+
+  function captured(
+    frameId: number,
+    samples: ReturnType<typeof sample>[],
+  ): FrameCaptureResult {
+    return {
+      frame: { frameId, parentFrameId: frameId === 0 ? -1 : 0 },
+      status: "captured",
+      identity: {
+        key: { key: `frame-${frameId}` },
+        role: { role: "application" },
+      },
+      snapshot: snapshotFixture({ elementPathSamples: samples }),
+    } as unknown as FrameCaptureResult;
+  }
+
+  it("ranks every frame's samples by importance before applying the merged cap", () => {
+    const chrome = Array.from({ length: 50 }, (_, i) => sample(`nav-${i}`, 2));
+    const merged = aggregateFrameSnapshots([
+      captured(0, chrome),
+      captured(1, [sample("form-field", 0)]),
+    ]);
+
+    expect(merged.elementPathSamples).toHaveLength(50);
+    expect(merged.elementPathSamples[0]).toMatchObject({
+      fingerprint: "form-field",
+      frameId: 1,
+    });
+  });
+});
+
+describe("DOM volatility with a frame missing from one round (B8)", () => {
+  function frame(
+    frameId: number,
+    totalElements: number | null,
+  ): FrameCaptureResult {
+    const base = snapshotFixture();
+    return {
+      frame: { frameId, parentFrameId: frameId === 0 ? -1 : 0 },
+      status: totalElements === null ? "failed" : "captured",
+      identity: {
+        key: { key: `frame-${frameId}` },
+        role: { role: "application" },
+      },
+      ...(totalElements === null
+        ? { error: "frame did not answer" }
+        : {
+            snapshot: {
+              ...base,
+              counts: { ...base.counts, totalElements },
+            },
+          }),
+    } as unknown as FrameCaptureResult;
+  }
+
+  it("compares only frames present in both rounds and reports the missing one", () => {
+    const rounds = [
+      aggregateFrameSnapshots([frame(0, 100), frame(2, 60)]),
+      aggregateFrameSnapshots([frame(0, 100), frame(2, null)]),
+      aggregateFrameSnapshots([frame(0, 100), frame(2, 60)]),
+    ];
+
+    expect(rounds[1]!.elementCountsByFrame).toEqual({ "frame-0": 100 });
+
+    const result = buildDomHealthAuditResult(rounds, "b8");
+
+    expect(result.metrics.domVolatility).toBe(100);
+    expect(result.metricDetails.domVolatility).toMatchObject({
+      maxRelativeElementCountDelta: 0,
+      framesMissingInRound: [{ round: 2, frameKey: "frame-2" }],
+    });
+  });
+
+  it("still sees a real change inside a frame present in both rounds", () => {
+    const rounds = [
+      aggregateFrameSnapshots([frame(0, 100), frame(2, 60)]),
+      aggregateFrameSnapshots([frame(0, 100), frame(2, 30)]),
+    ];
+
+    const result = buildDomHealthAuditResult(rounds, "b8-change");
+
+    expect(
+      result.metricDetails.domVolatility.maxRelativeElementCountDelta,
+    ).toBe(0.188);
+    expect(result.metricDetails.domVolatility.framesMissingInRound).toEqual([]);
   });
 });

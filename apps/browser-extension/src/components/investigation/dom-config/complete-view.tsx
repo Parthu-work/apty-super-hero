@@ -4,13 +4,20 @@ import { Notice } from "@apty/ui/components/ui/notice";
 import { useTranslation } from "@apty/ui/i18n/context";
 import type { I18nContextValue, TranslationKey } from "@apty/ui/i18n/types";
 import { cn } from "@apty/ui/lib/utils";
-import { CircleCheckIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
+import {
+  CircleCheckIcon,
+  GitCompareIcon,
+  RefreshCwIcon,
+  ShieldCheckIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { navigationStore } from "../../../state/navigation-store";
 import { toneTextClass } from "../tone-classes";
 import { isRuleIncluded } from "./copy-format";
-import type { DomConfigState } from "./dom-config-store";
+import { type DomConfigState, ruleChoicesOf } from "./dom-config-store";
 import { isPartial, settingValues } from "./report-summary";
 import { ByHandRows, SCOPE_LABEL } from "./setup-view";
+import { verificationSummary } from "./verification-parts";
 
 type Translate = I18nContextValue["t"];
 
@@ -48,6 +55,7 @@ const SETTING_ROWS: {
   key: keyof ReturnType<typeof settingValues>;
   label: TranslationKey;
   mono: boolean;
+  note?: TranslationKey;
 }[] = [
   {
     key: "attributePriority",
@@ -55,7 +63,12 @@ const SETTING_ROWS: {
     mono: true,
   },
   { key: "debounce", label: "domConfig.tiles.debounce", mono: true },
-  { key: "maxZIndex", label: "domConfig.tiles.maxZIndex", mono: true },
+  {
+    key: "maxZIndex",
+    label: "domConfig.tiles.maxZIndex",
+    mono: true,
+    note: "domConfig.tiles.maxZIndexNote",
+  },
   { key: "shadowDom", label: "domConfig.tiles.shadowDom", mono: false },
   { key: "ignoreEvents", label: "domConfig.tiles.ignoreEvents", mono: true },
 ];
@@ -69,8 +82,9 @@ function Caption({ children }: { children: string }) {
 }
 
 function rulesSummary(state: DomConfigState, report: DomConfigReport) {
+  const choices = ruleChoicesOf(state);
   const included = report.rules.filter((rule) =>
-    isRuleIncluded(rule, state),
+    isRuleIncluded(rule, choices),
   ).length;
   return { included, total: report.rules.length };
 }
@@ -176,15 +190,52 @@ export function CompleteView({
             key={row.key}
             label={t(row.label)}
             description={
-              <span className={row.mono ? "font-mono" : undefined}>
-                {values[row.key]}
-              </span>
+              <>
+                <span className={row.mono ? "font-mono" : undefined}>
+                  {values[row.key]}
+                </span>
+                {row.note && <span className="block">{t(row.note)}</span>}
+              </>
             }
             chevron
             onClick={() => navigationStore.openSubView("proposed")}
           />
         ))}
       </section>
+
+      {state.v2Enabled && (
+        <section
+          aria-label={t("domConfig.verify.title")}
+          className="mt-6 space-y-0.5"
+        >
+          <Caption>{t("domConfig.verify.title")}</Caption>
+          <ListRow
+            icon={<ShieldCheckIcon />}
+            label={t("domConfig.verify.title")}
+            description={
+              state.verify.phase === "running"
+                ? t("domConfig.verify.running", {
+                    index: state.verify.progress?.stateIndex ?? 1,
+                    count: state.verify.progress?.stateCount ?? 1,
+                  })
+                : report.verification
+                  ? verificationSummary(t, report.verification)
+                  : t("domConfig.verify.rowBody")
+            }
+            chevron
+            onClick={() => navigationStore.openSubView("verify")}
+          />
+          {state.driftBaseline && (
+            <ListRow
+              icon={<GitCompareIcon />}
+              label={t("domConfig.drift.title")}
+              description={t("domConfig.drift.rowBody")}
+              chevron
+              onClick={() => navigationStore.openSubView("drift")}
+            />
+          )}
+        </section>
+      )}
 
       <section
         aria-label={t("domConfig.page.details")}

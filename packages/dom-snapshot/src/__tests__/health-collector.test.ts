@@ -3,6 +3,11 @@ import {
   __resetDomHealthRegistryForTests,
   collectDomHealthSnapshot,
 } from "../health-collector";
+import {
+  computeComposedFingerprint,
+  hashFingerprint,
+  replayElementRefs,
+} from "../health-selector-engine";
 
 function setHtml(html: string) {
   document.body.innerHTML = html;
@@ -295,11 +300,10 @@ describe("collectDomHealthSnapshot — cross-STATE stability (real DES replay of
     expect(snapshot.dynamicAttributes.hasMultiSnapshotEvidence).toBe(false);
   });
 
-  it("reports AMBIGUOUS, never a silent first-match STABLE, when two elements in the same snapshot share a fingerprint", async () => {
+  it("reports elements sharing a fingerprint as a group, not as AMBIGUOUS", async () => {
     // Two structurally identical, unlabeled buttons under different parents:
-    // same tag, no id/class/aria-label/name, same text, same nth-of-type
-    // index relative to their own parent — a genuine fingerprint collision,
-    // not a contrived one.
+    // same tag, no id/class/aria-label/name, same text — a genuine
+    // fingerprint collision. Their order tells them apart (B11).
     setHtml(`
       <div><button>Ok</button></div>
       <div><button>Ok</button></div>
@@ -309,33 +313,152 @@ describe("collectDomHealthSnapshot — cross-STATE stability (real DES replay of
       freshAudit: true,
     });
 
-    expect(snapshot.stability.ambiguous).toBe(2);
+    expect(snapshot.stability.ambiguous).toBe(0);
     for (const report of snapshot.elementReports) {
-      expect(report.stability).toBe("AMBIGUOUS");
+      expect(report.stability).toBe("UNKNOWN");
     }
   });
 
-  it("does not let an ambiguous-fingerprint element poison a later snapshot's correlation", async () => {
+  it("gives each member of a fingerprint group its own previous entry, never whichever was registered first", async () => {
     setHtml(`
       <div><button>Ok</button></div>
       <div><button>Ok</button></div>
     `);
     await collectDomHealthSnapshot(document, { freshAudit: true });
 
-    // Resolve the collision: give one of them a stable, unique identity.
-    document.querySelectorAll("button")[0]!.id = "unique-ok";
+    document.querySelectorAll("button")[1]!.setAttribute("name", "other");
     const second = await collectDomHealthSnapshot(document, {
       freshAudit: false,
     });
 
-    const unique = second.elementReports.find(
-      (r) => r.attributes.id === "unique-ok",
+    const [kept, renamed] = second.elementReports;
+    expect(kept?.stability).toBe("POSITIONAL_STABLE");
+    expect(renamed?.stability).toBe("NEW");
+    expect(second.stability.detached).toBe(1);
+  });
+});
+
+describe("cross-state replay — B9: absent elements are not broken selectors", () => {
+  const header = `<header><input type="search" name="q" aria-label="Search"></header>`;
+
+  it("reports the seed page's form controls ABSENT on a list page and the shared header search DIRECT_STABLE", async () => {
+    setHtml(`${header}<main><form>
+      <label for="first">First name</label><input id="first" name="first">
+      <select name="sex" aria-label="Sex"><option>F</option></select>
+      <button name="save">Save</button>
+    </form></main>`);
+    const seed = await collectDomHealthSnapshot(document);
+    const searchKey = hashFingerprint(
+      computeComposedFingerprint(document.querySelector('[type="search"]')!),
     );
-    // Never falsely stable against whichever of the two colliding entries
-    // happened to be registered first in the prior snapshot.
-    expect(unique?.stability).not.toBe("DIRECT_STABLE");
-    expect(unique?.stability).not.toBe("RECOVERED_STABLE");
-    expect(unique?.stability).not.toBe("POSITIONAL_STABLE");
+    const samples = seed.elementPathSamples.map((s) => ({
+      fingerprint: s.fingerprint,
+      presenceKey: s.presenceKey,
+      ref: s.ref,
+    }));
+    expect(samples).toHaveLength(5);
+
+    setHtml(
+      `${header}<main><table><tr><td><a href="/orders/1">Order</a></td></tr></table></main>`,
+    );
+    const results = replayElementRefs(document, samples);
+
+    const search = samples.findIndex((s) => s.fingerprint === searchKey);
+    expect(results[search]?.verdict).toBe("DIRECT_STABLE");
+    expect(
+      results.filter((_, i) => i !== search).map((r) => r.verdict),
+    ).toEqual(["ABSENT", "ABSENT", "ABSENT", "ABSENT"]);
+  });
+
+  it("still reports a present element whose stored selector misses it as NOT_RESOLVED", async () => {
+    setHtml(
+      `<main><button id="go-now">Go</button><button id="stop-now">Stop</button></main>`,
+    );
+    const seed = await collectDomHealthSnapshot(document);
+    const [sample] = seed.elementPathSamples;
+    expect(sample?.selector).toContain("go-now");
+
+    setHtml(
+      `<main><button id="go-later">Go</button><button id="stop-now">Stop</button></main>`,
+    );
+    const [result] = replayElementRefs(document, [sample!]);
+
+    expect(result?.verdict).toBe("NOT_RESOLVED");
+  });
+
+  it("samples controls in the main region first, then the rest, then page chrome", async () => {
+    setHtml(`
+      <nav><a href="/a">A</a></nav>
+      <div><button name="loose">Loose</button></div>
+      <main><button name="primary">Primary</button></main>
+    `);
+    const snapshot = await collectDomHealthSnapshot(document);
+
+    expect(snapshot.elementPathSamples.map((s) => s.tagName)).toEqual([
+      "button",
+      "button",
+      "a",
+    ]);
+    expect(snapshot.elementPathSamples.map((s) => s.importance)).toEqual([
+      0, 1, 2,
+    ]);
+  });
+});
+
+describe("collectDomHealthSnapshot — B11: the fingerprint carries no position", () => {
+  it("reports a swapped pair of positional siblings as WRONG_TARGET, never as stable, new or detached", async () => {
+    setHtml(`<div id="bar"><button>Save</button><button>Cancel</button></div>`);
+    const first = await collectDomHealthSnapshot(document, {
+      freshAudit: true,
+    });
+    expect(first.elementReports.every((r) => r.usesPositionalSelector)).toBe(
+      true,
+    );
+
+    const bar = document.getElementById("bar")!;
+    bar.insertBefore(bar.children[1]!, bar.children[0]!);
+    const second = await collectDomHealthSnapshot(document, {
+      freshAudit: false,
+    });
+
+    expect(second.stability.new).toBe(0);
+    expect(second.stability.detached).toBe(0);
+    expect(second.stability.trackedFromPrevious).toBe(2);
+    for (const report of second.elementReports) {
+      expect(report.stability).toBe("WRONG_TARGET");
+    }
+  });
+
+  it("keeps a swapped pair of attribute-anchored siblings correlated, not new + detached", async () => {
+    setHtml(
+      `<div id="bar"><button name="save">Save</button><button name="cancel">Cancel</button></div>`,
+    );
+    await collectDomHealthSnapshot(document, { freshAudit: true });
+
+    const bar = document.getElementById("bar")!;
+    bar.insertBefore(bar.children[1]!, bar.children[0]!);
+    const second = await collectDomHealthSnapshot(document, {
+      freshAudit: false,
+    });
+
+    expect(second.stability.new).toBe(0);
+    expect(second.stability.detached).toBe(0);
+    expect(second.stability.directStable).toBe(2);
+  });
+
+  it("tracks elements sharing a fingerprint as a group by ordinal and keeps them in the denominator", async () => {
+    setHtml(`
+      <div><button>Ok</button></div>
+      <div><button>Ok</button></div>
+    `);
+    await collectDomHealthSnapshot(document, { freshAudit: true });
+    const second = await collectDomHealthSnapshot(document, {
+      freshAudit: false,
+    });
+
+    expect(second.stability.trackedFromPrevious).toBe(2);
+    expect(second.stability.ambiguous).toBe(0);
+    expect(second.stability.positionalStable).toBe(2);
   });
 });
 
@@ -509,7 +632,12 @@ describe("collectDomHealthSnapshot — elements inside shadow roots", () => {
   });
 
   it("samples each control with its host chain and tells sibling roots apart", async () => {
-    identicalShadowItems();
+    // Hosts that differ only by position form one fingerprint group (B11)
+    // and are not sampled; these differ by an attribute.
+    setHtml('<x-item name="first"></x-item><x-item name="second"></x-item>');
+    for (const host of Array.from(document.querySelectorAll("x-item"))) {
+      host.attachShadow({ mode: "open" }).innerHTML = "<button>Go</button>";
+    }
 
     const snapshot = await collectDomHealthSnapshot(document);
     const [first, second] = snapshot.elementPathSamples;
@@ -517,5 +645,78 @@ describe("collectDomHealthSnapshot — elements inside shadow roots", () => {
     expect(snapshot.elementPathSamples).toHaveLength(2);
     expect(first!.ref.hostChain).toHaveLength(1);
     expect(first!.fingerprint).not.toBe(second!.fingerprint);
+  });
+});
+
+describe("collectDomHealthSnapshot — B10: the selection profile", () => {
+  const matInputs = `<form>${[0, 1, 2, 3]
+    .map(
+      (i) =>
+        `<input id="mat-input-${i}" class="mat-input-element" aria-label="Field ${"abcd"[i]}">`,
+    )
+    .join("")}</form>`;
+  // One digit: Apty's default id rule (2+ digits) keeps it; the assumed
+  // configuration drops it as a react-select generated id.
+  const reactSelect = (n: number) =>
+    `<div><input id="react-select-${n}-input" aria-label="Sex"></div><div><input id="react-select-${n + 1}-input" aria-label="Country"></div>`;
+
+  it("selects on Apty's 5.x defaults unless told otherwise, so mat-input ids are used", async () => {
+    setHtml(matInputs);
+    const snapshot = await collectDomHealthSnapshot(document);
+
+    expect(snapshot.selectionProfile).toBe("apty-default");
+    expect(snapshot.elementReports.map((r) => r.bestSelector)).toEqual(
+      Array(4).fill('input[id="mat-input-:id"]'),
+    );
+    expect(
+      snapshot.elementPathSamples.map((s) => s.ref.selectionProfile),
+    ).toEqual(Array(4).fill("apty-default"));
+  });
+
+  it("selects with the assumed configuration only when asked, and records it", async () => {
+    setHtml(reactSelect(5));
+    const aptyDefault = await collectDomHealthSnapshot(document);
+    const assumed = await collectDomHealthSnapshot(document, {
+      selectionProfile: "assumed-configured",
+    });
+
+    expect(
+      aptyDefault.elementReports.every((r) =>
+        r.bestSelector?.includes("react-select"),
+      ),
+    ).toBe(true);
+    expect(assumed.selectionProfile).toBe("assumed-configured");
+    expect(
+      assumed.elementReports.some((r) =>
+        r.bestSelector?.includes("react-select"),
+      ),
+    ).toBe(false);
+    expect(
+      assumed.elementPathSamples.map((s) => s.ref.selectionProfile),
+    ).toEqual(["assumed-configured", "assumed-configured"]);
+  });
+
+  it("replays the selection captured under the round's profile: a renumbering reload breaks only the 5.x-default selectors", async () => {
+    const reload = async (
+      selectionProfile: "apty-default" | "assumed-configured",
+    ) => {
+      setHtml(reactSelect(5));
+      await collectDomHealthSnapshot(document, {
+        freshAudit: true,
+        selectionProfile,
+      });
+      setHtml(reactSelect(7));
+      return collectDomHealthSnapshot(document, {
+        freshAudit: false,
+        selectionProfile,
+      });
+    };
+
+    const aptyDefault = await reload("apty-default");
+    const assumed = await reload("assumed-configured");
+
+    expect(aptyDefault.stability.notResolved).toBe(2);
+    expect(assumed.stability.trackedFromPrevious).toBe(2);
+    expect(assumed.stability.notResolved).toBe(0);
   });
 });

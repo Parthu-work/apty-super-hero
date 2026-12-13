@@ -36,8 +36,12 @@ export interface TransitionTrigger {
   url?: string;
   /** For "click": which frame the candidate was found/clicked in. For "url-navigation": which frame the link was found in, when known. */
   frameId?: number;
+  /** The identity (`frameKey`) of that frame: replay finds the frame by it, because `frameId` changes with every load. */
+  frameKey?: string;
   /** For "click": the candidate's DOM path, re-used verbatim to replay the click during restoration. For "url-navigation": the link's path, so restoration can click it when loading `url` directly does not reproduce the state. */
   domPath?: string;
+  /** Salted identity of the clicked control or link (`computeTargetId`): replay refuses an element at `domPath` that no longer has it. */
+  targetId?: string;
   /** For "click": human-readable label, for evidence/reporting only — never used to re-identify the element. */
   candidateText?: string;
 }

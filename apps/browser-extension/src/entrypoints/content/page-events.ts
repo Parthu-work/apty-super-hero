@@ -52,3 +52,38 @@ export function parseHistoryTotals(detail: unknown): HistoryApiTotals | null {
     return null;
   }
 }
+
+/**
+ * Dispatched by the isolated world on an element (`hasClickListener`); the
+ * MAIN-world hooks answer with `CLICK_LISTENER_REPLY_EVENT` on the same
+ * element when the page added a click, mousedown or pointerdown listener to
+ * it. Dispatch is synchronous in both worlds, so the answer is in before
+ * `dispatchEvent` returns, and nothing is written to the DOM.
+ */
+export const CLICK_LISTENER_PROBE_EVENT = "apty:dom-evidence:click-probe";
+
+export const CLICK_LISTENER_REPLY_EVENT = "apty:dom-evidence:click-reply";
+
+export const CLICK_LISTENER_TYPES: ReadonlySet<string> = new Set([
+  "click",
+  "mousedown",
+  "pointerdown",
+]);
+
+/** Whether the page's own scripts added a click-type listener to `element`; false when the MAIN-world hooks are not installed. */
+export function hasClickListener(element: Element): boolean {
+  let answered = false;
+  const onReply = (event: Event) => {
+    answered = true;
+    event.stopImmediatePropagation();
+  };
+  element.addEventListener(CLICK_LISTENER_REPLY_EVENT, onReply);
+  try {
+    element.dispatchEvent(
+      new CustomEvent(CLICK_LISTENER_PROBE_EVENT, { composed: true }),
+    );
+  } finally {
+    element.removeEventListener(CLICK_LISTENER_REPLY_EVENT, onReply);
+  }
+  return answered;
+}

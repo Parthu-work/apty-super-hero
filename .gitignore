@@ -56,3 +56,6 @@ kb-pack*/
 
 # The E2E-only policy build (tooling/e2e/policy-build.mjs)
 apps/browser-extension/dist-e2e/
+
+# Claude Code agent worktrees (nested checkouts with their own config)
+.claude/worktrees/

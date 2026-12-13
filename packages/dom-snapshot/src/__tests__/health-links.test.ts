@@ -47,7 +47,7 @@ describe("collectDiscoverableLinks", () => {
     const links = collectDiscoverableLinks(document);
 
     expect(links[0]?.looksDestructive).toBe(true);
-    expect(links[0]?.destructiveReason).toBe("delete");
+    expect(links[0]).not.toHaveProperty("destructiveReason");
     expect(isSafeToDiscover(links[0]!)).toBe(false);
   });
 
@@ -151,12 +151,120 @@ describe("collectSafeNavigationCandidates", () => {
     expect(isSafeNavigationCandidate(candidates[0]!)).toBe(false);
   });
 
+  it("proposes no control for a nav of list-item links: each link is visited by its URL (B1)", () => {
+    const items = Array.from(
+      { length: 10 },
+      (_, i) => `<li><a href="/page-${i}">Page ${i}</a></li>`,
+    ).join("");
+    setHtml(`<nav><ul>${items}</ul></nav>`);
+
+    expect(collectSafeNavigationCandidates(document)).toHaveLength(0);
+    expect(collectDiscoverableLinks(document)).toHaveLength(10);
+  });
+
+  it("drops a menu item wrapped by a link, but keeps one whose anchor has no real href (B1)", () => {
+    setHtml(`
+      <nav>
+        <a href="/orders"><span role="menuitem">Orders</span></a>
+        <a href="#" role="menuitem">Customers</a>
+        <li>Plain item</li>
+        <li onclick="go()">Scripted item</li>
+      </nav>
+    `);
+
+    expect(
+      collectSafeNavigationCandidates(document).map((c) => c.text),
+    ).toEqual(["Customers", "Scripted item"]);
+  });
+
   it("ignores clickable-looking elements outside any safe nav container", () => {
     setHtml(`<div role="menuitem">Not inside a nav container</div>`);
 
     const candidates = collectSafeNavigationCandidates(document);
 
     expect(candidates).toHaveLength(0);
+  });
+});
+
+describe("destructive check inside a privacy-masked container (B5)", () => {
+  it("judges a masked menu item on its raw text, and reports only the verdict with redacted text", () => {
+    setHtml(
+      '<div class="fs-mask"><nav><a role="menuitem">Delete record</a></nav></div>',
+    );
+
+    const [candidate] = collectSafeNavigationCandidates(document);
+
+    expect(candidate).toMatchObject({
+      looksDestructive: true,
+      text: "<redacted-text>",
+    });
+    expect(isSafeNavigationCandidate(candidate!)).toBe(false);
+    expect(JSON.stringify(candidate)).not.toMatch(/delete/i);
+  });
+
+  it("judges a masked link on its raw text too", () => {
+    setHtml(
+      '<div class="fs-mask"><a href="/records/7">Delete record</a></div>',
+    );
+
+    const [link] = collectDiscoverableLinks(document);
+
+    expect(link).toMatchObject({
+      looksDestructive: true,
+      text: "<redacted-text>",
+    });
+    expect(isSafeToDiscover(link!)).toBe(false);
+    expect(JSON.stringify(link)).not.toMatch(/delete/i);
+  });
+});
+
+describe("domPath (B2)", () => {
+  it("is anchored at the document and resolves only to exactly one element", () => {
+    setHtml(
+      '<main><div><span role="menuitem">A</span></div></main><nav><div><span role="menuitem">B</span></div></nav>',
+    );
+    const [b] = collectSafeNavigationCandidates(document);
+
+    expect(
+      b!.domPath.startsWith("html:nth-of-type(1) > body:nth-of-type(1) > nav"),
+    ).toBe(true);
+    expect(resolveDomPath(document, b!.domPath)).toBe(
+      document.querySelector("nav span"),
+    );
+    expect(resolveDomPath(document, "html > body > * > div > span")).toBeNull();
+    expect(
+      resolveDomPath(document, "div:nth-of-type(1) > span:nth-of-type(1)"),
+    ).toBeNull();
+  });
+
+  it("anchors each shadow hop at its own root, with no depth cap", () => {
+    setHtml("<x-shell></x-shell>");
+    const shadow = document
+      .querySelector("x-shell")!
+      .attachShadow({ mode: "open" });
+    shadow.innerHTML = `<nav>${"<div>".repeat(8)}<a role="menuitem">Deep</a>${"</div>".repeat(8)}</nav><div><a role="menuitem">Other</a></div>`;
+    const [deep] = collectSafeNavigationCandidates(document);
+
+    expect(deep!.domPath.split(" >>> ")[1]!.split(" > ")).toHaveLength(10);
+    expect(resolveDomPath(document, deep!.domPath)).toBe(
+      shadow.querySelector("nav a"),
+    );
+  });
+
+  it("gives a control a salted targetId that changes with its text", () => {
+    setHtml('<nav><div role="menuitem">Orders</div></nav>');
+    const first = collectSafeNavigationCandidates(document, { salt: "a" })[0]!;
+    const otherSalt = collectSafeNavigationCandidates(document, {
+      salt: "b",
+    })[0]!;
+    document.querySelector("div")!.textContent = "Invoices";
+    const renamed = collectSafeNavigationCandidates(document, {
+      salt: "a",
+    })[0]!;
+
+    expect(first.targetId).toMatch(/^[0-9a-f]+$/);
+    expect(otherSalt.targetId).not.toBe(first.targetId);
+    expect(renamed.targetId).not.toBe(first.targetId);
   });
 });
 

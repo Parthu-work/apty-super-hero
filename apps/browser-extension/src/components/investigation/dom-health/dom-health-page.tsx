@@ -6,6 +6,7 @@ import type {
 import { useChatContext } from "@apty/ui/components/chatbot";
 import { StatusBadge } from "@apty/ui/components/ui/badge";
 import { Button } from "@apty/ui/components/ui/button";
+import { ConfirmDialog } from "@apty/ui/components/ui/confirm-dialog";
 import { ListRow } from "@apty/ui/components/ui/list-row";
 import { Notice } from "@apty/ui/components/ui/notice";
 import { ProgressBar } from "@apty/ui/components/ui/progress-bar";
@@ -21,6 +22,7 @@ import {
 import { PageAccessNotice } from "../../connections/page-access-notice";
 import { relativeTime } from "../../shell/relative-time";
 import { ToolPageShell } from "../../shell/tool-page-shell";
+import { domConfigStore } from "../dom-config/dom-config-store";
 import { useTabLockHolder } from "../dom-config/tab-lock";
 import {
   type DomHealthState,
@@ -39,6 +41,14 @@ import {
   GRADE,
   LOADING_STAGES,
 } from "./dom-health-labels";
+import { DomReadinessOptions } from "./dom-readiness-options";
+import { DomReadinessSection } from "./dom-readiness-section";
+import {
+  type DomConfigSource,
+  readinessBaseline,
+  useDomConfigBaselineChoice,
+  useDomConfigProposal,
+} from "./readiness-proposal";
 import { WhatToCheck } from "./what-to-check";
 
 type Translate = I18nContextValue["t"];
@@ -51,7 +61,11 @@ export interface DomHealthPageProps {
   ignoredRoots?: readonly string[];
   /** Developer tools: threshold overrides for real-tenant validation. */
   thresholdOverrides?: Record<string, number>;
+  /** The org policy's `domReadinessV2`: the DOM Readiness choices and result. */
+  readinessEnabled?: boolean;
   store?: DomHealthStore;
+  /** Where DOM Config's proposal is read from. */
+  domConfig?: DomConfigSource;
 }
 
 function settingsSummary(state: DomHealthState, t: Translate): string {
@@ -147,7 +161,9 @@ export function DomHealthPage({
   developerTools = false,
   ignoredRoots = [],
   thresholdOverrides,
+  readinessEnabled = false,
   store = domHealthStore,
+  domConfig = domConfigStore,
 }: DomHealthPageProps) {
   const { t } = useTranslation();
   const { sessionId } = useChatContext();
@@ -155,6 +171,9 @@ export function DomHealthPage({
   const state = useDomHealthState(store);
   const { subView } = useNavigation();
   const [probe, setProbe] = useState<RouteProbeReport | null>(null);
+  const [confirmReload, setConfirmReload] = useState(false);
+  const proposal = useDomConfigProposal(domConfig);
+  const baselineChoice = useDomConfigBaselineChoice(domConfig);
   const stage = useStage(state.running === "page");
   const locked = useTabLockHolder(target.tabId) === "dom-config";
   const lockedId = useId();
@@ -171,12 +190,55 @@ export function DomHealthPage({
     thresholdOverrides,
   };
 
-  const start = () => {
+  const choices = state.readinessChoices;
+  const run = () => {
+    setConfirmReload(false);
     if (!target.tabId) return;
-    const options = { tabId: target.tabId, ignoredRoots, thresholdOverrides };
+    const options = {
+      tabId: target.tabId,
+      ignoredRoots,
+      thresholdOverrides,
+      ...(readinessEnabled
+        ? {
+            readiness: {
+              allowReload: choices.allowReload,
+              deploymentMode: choices.deploymentMode,
+              ...readinessBaseline(baselineChoice),
+              ...(choices.useProposal && proposal ? { proposal } : {}),
+            },
+          }
+        : {}),
+    };
     if (state.scope === "application") store.auditApplication(options);
     else store.checkPage(options);
   };
+  const start = () => {
+    if (readinessEnabled && choices.allowReload) setConfirmReload(true);
+    else run();
+  };
+  const readinessOptions = (disabled: boolean) =>
+    readinessEnabled && (
+      <DomReadinessOptions
+        store={store}
+        disabled={disabled}
+        hasProposal={proposal !== null}
+        baselineChoice={baselineChoice}
+        onTenantConfig={(config) => domConfig.setTenantConfig(config)}
+        onApplicationType={(code) =>
+          domConfig.setApplicationType(code, ignoredRoots)
+        }
+      />
+    );
+  const reloadDialog = (
+    <ConfirmDialog
+      open={confirmReload}
+      onOpenChange={setConfirmReload}
+      title={t("domHealth.readiness.confirmTitle")}
+      description={t("domHealth.readiness.confirmBody")}
+      confirmLabel={t("domHealth.readiness.confirmAction")}
+      onConfirm={run}
+    />
+  );
 
   if (subView === "breakdown") {
     return (
@@ -197,6 +259,7 @@ export function DomHealthPage({
     return (
       <ToolPageShell title={t("domHealth.page.settings")}>
         <WhatToCheck store={store} disabled={state.running !== null} />
+        {readinessOptions(state.running !== null)}
         <section className="mt-6 space-y-1">
           <h3 className="text-xs font-medium text-muted-foreground">
             {t("domHealth.page.thresholds")}
@@ -283,6 +346,7 @@ export function DomHealthPage({
           {t("domHealth.page.keepTabOpen")}
         </Notice>
         <WhatToCheck store={store} disabled />
+        {readinessOptions(true)}
       </ToolPageShell>
     );
   }
@@ -384,6 +448,13 @@ export function DomHealthPage({
           )}
         </section>
 
+        {readinessEnabled && outcome.readiness && (
+          <DomReadinessSection
+            key={outcome.timestamp}
+            readiness={outcome.readiness}
+          />
+        )}
+
         <div className="mt-2 space-y-0.5">
           <ListRow
             label={t("domHealth.page.breakdown")}
@@ -397,6 +468,7 @@ export function DomHealthPage({
             onClick={() => navigationStore.openSubView("settings")}
           />
         </div>
+        {reloadDialog}
       </ToolPageShell>
     );
   }
@@ -447,6 +519,8 @@ export function DomHealthPage({
         </Notice>
       )}
       <WhatToCheck store={store} disabled={false} />
+      {readinessOptions(false)}
+      {reloadDialog}
       {developerTools && target.tabId && (
         <div className="mt-6">
           <RouteProbePanel tabId={target.tabId} onReport={setProbe} />

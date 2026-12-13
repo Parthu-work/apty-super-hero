@@ -11,11 +11,11 @@ const TAB_ID = 9;
 const ORIGIN = "https://app.example.test";
 const MENU = {
   domPath: "nav > div:nth-of-type(1)",
+  targetId: "t-reports",
   role: "menuitem",
   tagName: "div",
   text: "Reports",
   looksDestructive: false,
-  destructiveReason: null,
 };
 
 interface FakeApp {
@@ -96,7 +96,6 @@ function respond(message: { request: string }): unknown {
             sameOrigin: true,
             text: target,
             looksDestructive: false,
-            destructiveReason: null,
             frameId: 0,
             domPath: `a[href="${target}"]`,
           }));
@@ -111,7 +110,6 @@ function respond(message: { request: string }): unknown {
               tagName: "a",
               text: target,
               looksDestructive: false,
-              destructiveReason: null,
             }))
           : []),
       ];
@@ -333,6 +331,24 @@ describe("runDomConfigCapture", () => {
     ).toHaveLength(2);
     expect(navigatedTo()).toEqual(["/home", "/home", "/home"]);
     expect(app.menuOpen).toBe(false);
+
+    const home = outcome.states.find((v) => v.pageId === `${ORIGIN}/home`)!;
+    const visit = outcome.states.find((v) => v.pageId === clicked.pageId)!;
+    expect(home).toMatchObject({ url: `${ORIGIN}/home`, clickPath: null });
+    expect(visit.url).toBeNull();
+    expect(visit.clickPath).toEqual({
+      startUrl: `${ORIGIN}/home`,
+      startFingerprint: home.runs[0]!.meta.stateFingerprint,
+      salt: expect.any(String),
+      steps: [
+        {
+          frameKey: "top",
+          domPath: MENU.domPath,
+          targetId: MENU.targetId,
+          fingerprint: clicked.runs[0]!.meta.stateFingerprint,
+        },
+      ],
+    });
   });
 
   it("visits a nav anchor by its URL in deep mode and never clicks it: no [state-N] duplicate, no state-mismatch (K26 C2)", async () => {
@@ -511,6 +527,19 @@ describe("captureCurrentState", () => {
       }),
     ]);
     expect(second.warnings).toEqual([]);
+    expect(second.capture.pages[0]!.freshUrl).toBe(`${ORIGIN}/home`);
+  });
+
+  it("keeps no URL for the sweep when the tab's URL holds a record value", async () => {
+    app.url = `${ORIGIN}/patients/1234567/chart`;
+    const outcome = await run(
+      captureCurrentState(TAB_ID, { ...options, pageName: "Chart" }),
+    );
+    if (!outcome.available) throw new Error(outcome.error);
+    expect(outcome.capture.pages[0]).not.toHaveProperty("freshUrl");
+    expect(outcome.capture.pages[0]!.runs[0]!.meta.stateFingerprint).toEqual(
+      expect.any(String),
+    );
   });
 
   it("warns when the same state is captured under another name", async () => {

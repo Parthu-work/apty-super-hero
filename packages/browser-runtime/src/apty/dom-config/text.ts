@@ -77,9 +77,13 @@ const URL_ATTRIBUTES = new Set([
 ]);
 const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
+function isUrlName(name: string): boolean {
+  return URL_ATTRIBUTES.has(name);
+}
+
 export function isUrlLike(name: string, value: string): boolean {
   return (
-    URL_ATTRIBUTES.has(name) ||
+    isUrlName(name) ||
     HAS_SCHEME.test(value) ||
     value.startsWith("/") ||
     value.startsWith("?")

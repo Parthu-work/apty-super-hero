@@ -1,0 +1,86 @@
+{
+  "corpusVersion": "dr1-corpus-1",
+  "groundTruthAttribute": "data-dr-gt",
+  "frameworks": [
+    {
+      "framework": "react-mui",
+      "title": "React + MUI order desk",
+      "manifest": "react-mui/manifest.json",
+      "elements": {
+        "a": 33,
+        "b": 34
+      },
+      "expectedChanges": 14
+    },
+    {
+      "framework": "angular-material",
+      "title": "Angular Material service desk",
+      "manifest": "angular-material/manifest.json",
+      "elements": {
+        "a": 29,
+        "b": 30
+      },
+      "expectedChanges": 13
+    },
+    {
+      "framework": "jquery-ui",
+      "title": "jQuery UI customer ledger",
+      "manifest": "jquery-ui/manifest.json",
+      "elements": {
+        "a": 29,
+        "b": 30
+      },
+      "expectedChanges": 10
+    },
+    {
+      "framework": "jsf",
+      "title": "JSF order entry",
+      "manifest": "jsf/manifest.json",
+      "elements": {
+        "a": 26,
+        "b": 27
+      },
+      "expectedChanges": 12
+    },
+    {
+      "framework": "extjs",
+      "title": "ExtJS order console",
+      "manifest": "extjs/manifest.json",
+      "elements": {
+        "a": 27,
+        "b": 28
+      },
+      "expectedChanges": 10
+    },
+    {
+      "framework": "lwc-closed-shadow",
+      "title": "LWC-like CRM with closed shadow roots",
+      "manifest": "lwc-closed-shadow/manifest.json",
+      "elements": {
+        "a": 27,
+        "b": 28
+      },
+      "expectedChanges": 10
+    },
+    {
+      "framework": "ui5",
+      "title": "UI5 manage orders",
+      "manifest": "ui5/manifest.json",
+      "elements": {
+        "a": 24,
+        "b": 25
+      },
+      "expectedChanges": 10
+    },
+    {
+      "framework": "legacy-frameset",
+      "title": "Legacy frameset account maintenance",
+      "manifest": "legacy-frameset/manifest.json",
+      "elements": {
+        "a": 29,
+        "b": 30
+      },
+      "expectedChanges": 8
+    }
+  ]
+}

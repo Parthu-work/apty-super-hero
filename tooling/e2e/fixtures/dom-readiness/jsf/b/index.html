@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Dashboard - Order entry</title>
+  <link type="text/css" rel="stylesheet" href="data:text/css,">
+  <style>
+    body { font: 13px Verdana, sans-serif; margin: 0; }
+    #menu ul { list-style: none; display: flex; gap: 16px; margin: 0; padding: 8px; background: #36c; }
+    #menu a { color: #fff; }
+    .content { padding: 12px; }
+    table.panelGrid td { padding: 4px; }
+    table.dataTable td, table.dataTable th { border: 1px solid #ccc; padding: 4px; }
+  </style>
+</head>
+<body>
+  <div id="header"><span class="appTitle">Order entry</span><span id="j_idt7" class="envBadge">TEST</span></div>
+  <form id="j_idt9" name="j_idt9" method="post" action="/orders/index.xhtml" enctype="application/x-www-form-urlencoded">
+    <input type="hidden" name="j_idt9" value="j_idt9">
+    <nav id="menu"><ul>
+      <li><a id="j_idt9:j_idt11" href="orders.html" data-dr-gt="menu-orders">Orders</a></li>
+      <li><a id="j_idt9:j_idt13" href="index.html" data-dr-gt="menu-dashboard">Dashboard</a></li>
+      <li><a id="j_idt9:j_idt15" href="index.html?view=reports" data-dr-gt="menu-reports">Reports</a></li>
+      <li><a id="j_idt9:j_idt17" href="edit.html" data-dr-gt="menu-new-order">New order</a></li>
+    </ul></nav>
+    <input type="hidden" name="javax.faces.ViewState" id="j_idt9:javax.faces.ViewState:0" value="-4242424242424242424:1717171717171717171" autocomplete="off">
+  </form>
+  <div class="content">
+    <h1>Dashboard</h1>
+    <form id="dashForm" name="dashForm" method="post" action="/orders/index.xhtml" enctype="application/x-www-form-urlencoded">
+      <input type="hidden" name="dashForm" value="dashForm">
+      <label for="dashForm:quickSearch">Order number</label>
+      <input id="dashForm:quickSearch" type="text" name="dashForm:quickSearch" data-dr-gt="quick-search">
+      <input id="dashForm:j_idt24" type="submit" name="dashForm:j_idt24" value="Go" data-dr-gt="quick-search-go">
+      <input id="dashForm:j_idt22" type="submit" name="dashForm:j_idt22" value="New order" onclick="location.href='edit.html';return false" data-dr-gt="dashboard-new-order">
+      <input type="hidden" name="javax.faces.ViewState" id="dashForm:javax.faces.ViewState:1" value="-4242424242424242424:1717171717171717171" autocomplete="off">
+    </form>
+  </div>
+</body>
+</html>

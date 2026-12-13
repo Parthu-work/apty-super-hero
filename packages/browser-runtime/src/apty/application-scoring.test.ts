@@ -9,6 +9,7 @@ import {
   routeConfidenceCaps,
 } from "./application-scoring";
 import { buildDomHealthAuditResult } from "./dom-health-scoring";
+import type { FrameInventoryEntry } from "./frame-audit";
 
 function makeReport(
   overrides: Partial<ElementSelectorReport> = {},
@@ -292,6 +293,42 @@ describe("buildApplicationAuditResult — confidence requires real multi-page co
 
     expect(result.confidence).not.toBe("HIGH");
   });
+
+  it("caps confidence at MEDIUM and names the limit when a crawl limit left work queued (B3)", () => {
+    const manyReports = Array.from({ length: 20 }, () => makeReport());
+    const pages: PageAuditRecord[] = [
+      completedPage("https://a.example/1", manyReports),
+      completedPage("https://a.example/2", manyReports),
+      completedPage("https://a.example/3", manyReports),
+    ];
+    const uncapped = buildApplicationAuditResult(pages, "app-6b");
+    const limited = buildApplicationAuditResult(
+      [
+        ...pages,
+        {
+          url: "https://a.example/4",
+          title: null,
+          discoverySource: "same-origin-link",
+          status: "not-explored",
+          failureReason:
+            "The page limit (maxPages 3) was reached before it was visited.",
+        },
+      ],
+      "app-6c",
+    );
+
+    expect(uncapped.confidence).toBe("HIGH");
+    expect(limited.coverage).toMatchObject({
+      pagesDiscovered: 4,
+      pagesNotExplored: 1,
+      coveragePercent: 75,
+    });
+    expect(limited.confidence).toBe("MEDIUM");
+    expect(limited.confidenceCaps.join(" ")).toContain("maxPages 3");
+    expect(
+      limited.risks.find((r) => r.id === "crawl-limit-reached")?.evidence,
+    ).toContain("maxPages 3");
+  });
 });
 
 describe("buildApplicationAuditResult — evidence state, never a fabricated application score", () => {
@@ -352,7 +389,33 @@ describe("buildApplicationAuditResult — evidence state, never a fabricated app
     const risk = result.risks.find(
       (r) => r.id === "navigation-candidates-not-explored",
     );
-    expect(risk?.evidence).toMatch(/click-based discovery is off by default/);
+    expect(risk?.evidence).toMatch(/did not lead to a new audited state/);
+  });
+
+  it("reports controls the mode never clicks without counting them as states or gating the score (B1)", () => {
+    const pages: PageAuditRecord[] = [
+      completedPage("https://a.example/1", [makeReport()]),
+      {
+        url: "https://a.example/1#control:nav>div",
+        title: "Orders",
+        discoverySource: "safe-navigation-control",
+        status: "not-explored-by-mode",
+      },
+    ];
+
+    const result = buildApplicationAuditResult(pages, "app-10b");
+
+    expect(result.coverage).toMatchObject({
+      pagesDiscovered: 1,
+      pagesNotDiscovered: 0,
+      pagesNotExploredByMode: 1,
+      coveragePercent: 100,
+    });
+    expect(result.evidenceState).toBe("HEALTHY_EVIDENCE");
+    expect(
+      result.risks.find((r) => r.id === "navigation-candidates-not-explored")
+        ?.evidence,
+    ).toMatch(/click-based discovery is off by default/);
   });
 
   it("does not count a click that changed nothing as a state, nor let it block the score", () => {
@@ -671,5 +734,109 @@ describe("routeConfidenceCaps (WP-7)", () => {
           "2 of 3 states were told apart by page structure alone, with no navigation trail or heading to confirm them.",
       },
     ]);
+  });
+});
+
+describe("buildApplicationAuditResult — selection profile and score model (B10)", () => {
+  it("records the pages' selection profile and the score model", () => {
+    const page = (url: string): PageAuditRecord => ({
+      url,
+      title: url,
+      discoverySource: "seed",
+      status: "completed",
+      result: buildDomHealthAuditResult(
+        [{ ...makeSnapshot([makeReport()]), selectionProfile: "apty-default" }],
+        url,
+      ),
+    });
+
+    const result = buildApplicationAuditResult(
+      [page("https://a.example/1"), page("https://a.example/2")],
+      "app",
+    );
+
+    expect(result.scoreModel).toBe("legacy-b10");
+    expect(result.selectorConfiguration.selectionProfile).toBe("apty-default");
+  });
+});
+
+describe("buildApplicationAuditResult — page confidence caps (B7)", () => {
+  const reports = Array.from({ length: 20 }, () => makeReport());
+
+  function frame(
+    key: string,
+    role: FrameInventoryEntry["role"],
+    status: FrameInventoryEntry["status"],
+  ): FrameInventoryEntry {
+    return {
+      frameId: key === "top" ? 0 : 1,
+      parentFrameId: key === "top" ? -1 : 0,
+      key,
+      keySource: "url-template",
+      keyStable: true,
+      role,
+      roleReason: "fixture",
+      urlTemplate: `https://a.example/${key}`,
+      status,
+    };
+  }
+
+  function pageWithoutApplicationFrame(url: string): PageAuditRecord {
+    return {
+      url,
+      title: url,
+      discoverySource: "seed",
+      status: "completed",
+      result: buildDomHealthAuditResult(
+        [makeSnapshot(reports)],
+        `audit-${url}`,
+        {
+          framesTotal: 2,
+          framesAccessible: 1,
+          framesFailed: 1,
+          framesInaccessible: 0,
+          sampleFailureReasons: [],
+        },
+        [
+          frame("top", "shell", "captured"),
+          frame("app", "application", "failed"),
+        ],
+      ),
+    };
+  }
+
+  it("caps the application when one of three pages had no readable application frame", () => {
+    const pages = [
+      completedPage("https://a.example/1", reports),
+      pageWithoutApplicationFrame("https://a.example/2"),
+      completedPage("https://a.example/3", reports),
+    ];
+
+    const result = buildApplicationAuditResult(pages, "app-b7");
+
+    expect(result.confidence).toBe("LOW");
+    expect(result.confidenceCapDetails).toEqual([
+      {
+        cap: "LOW",
+        reason: expect.stringMatching(
+          /^No application frame could be inspected/,
+        ),
+      },
+    ]);
+    expect(result.confidenceCaps).toEqual([
+      result.confidenceCapDetails[0]!.reason,
+    ]);
+  });
+
+  it("lists a cap shared by several pages once", () => {
+    const pages = [
+      pageWithoutApplicationFrame("https://a.example/1"),
+      pageWithoutApplicationFrame("https://a.example/2"),
+      completedPage("https://a.example/3", reports),
+    ];
+
+    const result = buildApplicationAuditResult(pages, "app-b7-dedupe");
+
+    expect(result.confidenceCapDetails).toHaveLength(1);
   });
 });

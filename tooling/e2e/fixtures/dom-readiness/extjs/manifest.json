@@ -1,0 +1,273 @@
+{
+  "framework": "extjs",
+  "title": "ExtJS order console",
+  "corpusVersion": "dr1-corpus-1",
+  "shape": "ExtJS 3 / GXT markup: ext-gen, ext-comp- and x-auto- ids drawn per load, table-wrapped x-btn buttons, a tree navigation, a grid with image action icons and text-less paging buttons; hash routes.",
+  "groundTruthAttribute": "data-dr-gt",
+  "releases": ["a", "b"],
+  "screens": [
+    {
+      "id": "dashboard",
+      "path": "index.html#dashboard"
+    },
+    {
+      "id": "orders",
+      "path": "index.html#orders"
+    },
+    {
+      "id": "order-entry",
+      "path": "index.html#order-entry"
+    }
+  ],
+  "elementCount": {
+    "a": 27,
+    "b": 28
+  },
+  "expectedChanges": [
+    {
+      "kind": "per-load",
+      "screen": "dashboard",
+      "gt": "nav-orders",
+      "attribute": "id",
+      "pattern": "^ext-gen\\d+$"
+    },
+    {
+      "kind": "per-load",
+      "screen": "dashboard",
+      "gt": "refresh-dashboard",
+      "attribute": "id",
+      "pattern": "^ext-gen\\d+$"
+    },
+    {
+      "kind": "per-load",
+      "screen": "orders",
+      "gt": "search-orders",
+      "attribute": "id",
+      "pattern": "^ext-comp-\\d+$"
+    },
+    {
+      "kind": "per-load",
+      "screen": "order-entry",
+      "gt": "save-order",
+      "attribute": "id",
+      "pattern": "^ext-gen\\d+$"
+    },
+    {
+      "kind": "per-load",
+      "screen": "order-entry",
+      "gt": "express",
+      "attribute": "id",
+      "pattern": "^ext-comp-\\d+$"
+    },
+    {
+      "kind": "reorder",
+      "screen": "dashboard",
+      "a": ["nav-dashboard", "nav-orders", "nav-order-entry", "nav-reports"],
+      "b": ["nav-orders", "nav-dashboard", "nav-reports", "nav-order-entry"]
+    },
+    {
+      "kind": "added",
+      "screen": "order-entry",
+      "gt": "discount"
+    },
+    {
+      "kind": "wrapper",
+      "screen": "order-entry",
+      "gt": "save-order",
+      "wrapper": "div.x-box-inner"
+    },
+    {
+      "kind": "wrapper",
+      "screen": "order-entry",
+      "gt": "cancel-order",
+      "wrapper": "div.x-box-inner"
+    },
+    {
+      "kind": "label",
+      "screen": "dashboard",
+      "gt": "refresh-dashboard",
+      "a": "Refresh",
+      "b": "Actualiser"
+    }
+  ],
+  "notApplicable": [
+    {
+      "kind": "build-id",
+      "reason": "Every ExtJS id here is drawn per load (per-load); none is fixed by the build."
+    },
+    {
+      "kind": "css-hash",
+      "reason": "ExtJS themes use fixed x- class names."
+    }
+  ],
+  "groundTruth": [
+    {
+      "label": "nav-dashboard",
+      "screens": ["dashboard", "orders", "order-entry"],
+      "a": ".x-tree-node-anchor[href=\"#dashboard\"]",
+      "b": ".x-tree-node-anchor[href=\"#dashboard\"]"
+    },
+    {
+      "label": "nav-orders",
+      "screens": ["dashboard", "orders", "order-entry"],
+      "a": ".x-tree-node-anchor[href=\"#orders\"]",
+      "b": ".x-tree-node-anchor[href=\"#orders\"]"
+    },
+    {
+      "label": "nav-order-entry",
+      "screens": ["dashboard", "orders", "order-entry"],
+      "a": ".x-tree-node-anchor[href=\"#order-entry\"]",
+      "b": ".x-tree-node-anchor[href=\"#order-entry\"]"
+    },
+    {
+      "label": "nav-reports",
+      "screens": ["dashboard", "orders", "order-entry"],
+      "a": ".x-tree-node-anchor[href=\"#reports\"]",
+      "b": ".x-tree-node-anchor[href=\"#reports\"]"
+    },
+    {
+      "label": "refresh-dashboard",
+      "screens": ["dashboard"],
+      "a": ".x-toolbar .x-toolbar-cell:nth-child(1) button.x-btn-text",
+      "b": ".x-toolbar .x-toolbar-cell:nth-child(1) button.x-btn-text"
+    },
+    {
+      "label": "export-dashboard",
+      "screens": ["dashboard"],
+      "a": ".x-toolbar .x-toolbar-cell:nth-child(2) button.x-btn-text",
+      "b": ".x-toolbar .x-toolbar-cell:nth-child(2) button.x-btn-text"
+    },
+    {
+      "label": "collapse-sales",
+      "screens": ["dashboard"],
+      "a": ".x-portlet:nth-child(1) .x-tool-toggle",
+      "b": ".x-portlet:nth-child(1) .x-tool-toggle"
+    },
+    {
+      "label": "collapse-backlog",
+      "screens": ["dashboard"],
+      "a": ".x-portlet:nth-child(2) .x-tool-toggle",
+      "b": ".x-portlet:nth-child(2) .x-tool-toggle"
+    },
+    {
+      "label": "search-orders",
+      "screens": ["orders"],
+      "a": "input[name=\"query\"]",
+      "b": "input[name=\"query\"]"
+    },
+    {
+      "label": "search-button",
+      "screens": ["orders"],
+      "a": ".x-panel-tbar .x-toolbar-cell:nth-child(2) button.x-btn-text",
+      "b": ".x-panel-tbar .x-toolbar-cell:nth-child(2) button.x-btn-text"
+    },
+    {
+      "label": "add-order",
+      "screens": ["orders"],
+      "a": ".x-panel-tbar .x-toolbar-cell:nth-child(3) button.x-btn-text",
+      "b": ".x-panel-tbar .x-toolbar-cell:nth-child(3) button.x-btn-text"
+    },
+    {
+      "label": "edit-ord-5001",
+      "screens": ["orders"],
+      "a": ".x-grid3-body .x-grid3-row:nth-child(1) .x-action-col-icon",
+      "b": ".x-grid3-body .x-grid3-row:nth-child(1) .x-action-col-icon"
+    },
+    {
+      "label": "edit-ord-5002",
+      "screens": ["orders"],
+      "a": ".x-grid3-body .x-grid3-row:nth-child(2) .x-action-col-icon",
+      "b": ".x-grid3-body .x-grid3-row:nth-child(2) .x-action-col-icon"
+    },
+    {
+      "label": "edit-ord-5003",
+      "screens": ["orders"],
+      "a": ".x-grid3-body .x-grid3-row:nth-child(3) .x-action-col-icon",
+      "b": ".x-grid3-body .x-grid3-row:nth-child(3) .x-action-col-icon"
+    },
+    {
+      "label": "edit-ord-5004",
+      "screens": ["orders"],
+      "a": ".x-grid3-body .x-grid3-row:nth-child(4) .x-action-col-icon",
+      "b": ".x-grid3-body .x-grid3-row:nth-child(4) .x-action-col-icon"
+    },
+    {
+      "label": "page-first",
+      "screens": ["orders"],
+      "a": ".x-paging-toolbar .x-toolbar-cell:nth-child(1) button",
+      "b": ".x-paging-toolbar .x-toolbar-cell:nth-child(1) button"
+    },
+    {
+      "label": "page-prev",
+      "screens": ["orders"],
+      "a": ".x-paging-toolbar .x-toolbar-cell:nth-child(2) button",
+      "b": ".x-paging-toolbar .x-toolbar-cell:nth-child(2) button"
+    },
+    {
+      "label": "page-next",
+      "screens": ["orders"],
+      "a": ".x-paging-toolbar .x-toolbar-cell:nth-child(3) button",
+      "b": ".x-paging-toolbar .x-toolbar-cell:nth-child(3) button"
+    },
+    {
+      "label": "page-last",
+      "screens": ["orders"],
+      "a": ".x-paging-toolbar .x-toolbar-cell:nth-child(4) button",
+      "b": ".x-paging-toolbar .x-toolbar-cell:nth-child(4) button"
+    },
+    {
+      "label": "customer-trigger",
+      "screens": ["order-entry"],
+      "a": ".x-form-arrow-trigger",
+      "b": ".x-form-arrow-trigger"
+    },
+    {
+      "label": "customer",
+      "screens": ["order-entry"],
+      "a": ".x-form [name=\"customer\"]",
+      "b": ".x-form [name=\"customer\"]"
+    },
+    {
+      "label": "quantity",
+      "screens": ["order-entry"],
+      "a": ".x-form [name=\"quantity\"]",
+      "b": ".x-form [name=\"quantity\"]"
+    },
+    {
+      "label": "ship-date",
+      "screens": ["order-entry"],
+      "a": ".x-form [name=\"shipDate\"]",
+      "b": ".x-form [name=\"shipDate\"]"
+    },
+    {
+      "label": "notes",
+      "screens": ["order-entry"],
+      "a": ".x-form [name=\"notes\"]",
+      "b": ".x-form [name=\"notes\"]"
+    },
+    {
+      "label": "express",
+      "screens": ["order-entry"],
+      "a": ".x-form [name=\"express\"]",
+      "b": ".x-form [name=\"express\"]"
+    },
+    {
+      "label": "save-order",
+      "screens": ["order-entry"],
+      "a": ".x-panel-btns .x-toolbar-cell:nth-child(1) button.x-btn-text",
+      "b": ".x-panel-btns .x-toolbar-cell:nth-child(1) button.x-btn-text"
+    },
+    {
+      "label": "cancel-order",
+      "screens": ["order-entry"],
+      "a": ".x-panel-btns .x-toolbar-cell:nth-child(2) button.x-btn-text",
+      "b": ".x-panel-btns .x-toolbar-cell:nth-child(2) button.x-btn-text"
+    },
+    {
+      "label": "discount",
+      "screens": ["order-entry"],
+      "a": null,
+      "b": ".x-form [name=\"discount\"]"
+    }
+  ]
+}

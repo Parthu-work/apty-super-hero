@@ -21,11 +21,16 @@ import {
   redactAuditUrl,
   redactDomHealthOutput,
 } from "./dom-health-redaction.js";
-import type { DomHealthAuditResult } from "./dom-health-scoring.js";
+import {
+  type DomHealthAuditResult,
+  scoreModelOf,
+} from "./dom-health-scoring.js";
 import {
   type ResolvedThresholds,
   thresholdReport,
 } from "./dom-health-thresholds.js";
+import type { DomReadinessOutcome } from "./dom-readiness/collect.js";
+import type { ReadinessScoreResult } from "./dom-readiness/types.js";
 import type { DesEvidence } from "./element-explanation.js";
 import type { FrameInventoryEntry } from "./frame-audit.js";
 import type { RouteProbeFrameRecord, RouteProbeReport } from "./route-probe.js";
@@ -110,8 +115,96 @@ function desEvidenceSummary(evidence: DesEvidence | undefined) {
   };
 }
 
+function readinessScoreSummary(score: ReadinessScoreResult) {
+  return {
+    score: score.score,
+    grade: score.grade,
+    quickScan: score.quickScan,
+    evidenceState: score.evidenceState,
+    analysedElements: score.analysedElements,
+    dimensions: Object.fromEntries(
+      Object.entries(score.dimensions).map(([id, d]) => [
+        id,
+        {
+          value: d.value,
+          numerator: d.numerator,
+          denominator: d.denominator,
+          exclusions: d.exclusions,
+          notMeasured: d.notMeasured ?? null,
+          components: d.components ?? null,
+        },
+      ]),
+    ),
+    gates: score.gates.map((g) => ({
+      id: g.id,
+      status: g.status,
+      evidence: g.evidence,
+      affectedStates: g.affectedStates.length,
+    })),
+    confidence: score.confidence.level,
+    confidenceUnmet: score.confidence.unmet,
+    effort: {
+      hours: score.effort.hours,
+      residualElements: score.effort.residualElements,
+      gatedStates: score.effort.gatedStates,
+      minutesPerElement: score.effort.minutesPerElement,
+      minutesPerGate: score.effort.minutesPerGate,
+    },
+  };
+}
+
+/** DR1 (S6): dimensions, gates, run types and the thresholds in effect, when the audit ran with `domReadinessV2`. Numbers and ids only. */
+function readinessSummary(result: object) {
+  const readiness = (result as { readiness?: DomReadinessOutcome }).readiness;
+  if (!readiness) return {};
+  if (!readiness.available) {
+    return { readiness: { available: false, error: readiness.error } };
+  }
+  return {
+    readiness: {
+      available: true,
+      scoreModel: readiness.scoreModel,
+      score: readiness.score,
+      grade: readiness.grade,
+      quickScan: readiness.quickScan,
+      uplift: readiness.uplift,
+      deploymentMode: readiness.deploymentMode,
+      baselineSource: readiness.baselineSource,
+      ...(readiness.applicationType
+        ? { applicationType: readiness.applicationType }
+        : {}),
+      baseline: readinessScoreSummary(readiness.baseline),
+      configured: readiness.configured
+        ? readinessScoreSummary(readiness.configured)
+        : null,
+      runTypes: readiness.runTypesMeasured.map((row) => row.measured),
+      reload: readiness.reload,
+      counters: readiness.counters.map(
+        ({ elementsWalked, selectorComputations, configsChecked }) => ({
+          elementsWalked,
+          selectorComputations,
+          configsChecked,
+        }),
+      ),
+      timings: readiness.timings,
+      csp: readiness.csp,
+      thresholds: readiness.thresholds,
+      calibration: readiness.calibration,
+    },
+  };
+}
+
+function scoringSummary(result: DomHealthAuditResult | ApplicationAuditResult) {
+  return {
+    scoreModel: scoreModelOf(result),
+    selectionProfile: result.selectorConfiguration?.selectionProfile ?? null,
+    ...readinessSummary(result),
+  };
+}
+
 function auditSummary(result: DomHealthAuditResult) {
   return {
+    ...scoringSummary(result),
     score: result.score,
     grade: result.grade,
     confidence: result.confidence,
@@ -189,6 +282,7 @@ function pageSummary(page: PageAuditRecord) {
 
 function applicationSummary(result: ApplicationAuditResult) {
   return {
+    ...scoringSummary(result),
     score: result.score,
     grade: result.grade,
     confidence: result.confidence,
@@ -202,6 +296,8 @@ function applicationSummary(result: ApplicationAuditResult) {
       pagesSkippedDuplicate: result.coverage.pagesSkippedDuplicate,
       pagesNotDiscovered: result.coverage.pagesNotDiscovered,
       pagesExploredNoNewState: result.coverage.pagesExploredNoNewState,
+      pagesNotExplored: result.coverage.pagesNotExplored,
+      pagesNotExploredByMode: result.coverage.pagesNotExploredByMode,
       coveragePercent: result.coverage.coveragePercent,
       framesDiscovered: result.coverage.framesDiscovered,
       framesInspected: result.coverage.framesInspected,

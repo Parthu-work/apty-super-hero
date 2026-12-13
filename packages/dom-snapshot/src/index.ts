@@ -1,3 +1,6 @@
+export * from "./apty-engine/config-compiler.js";
+export * from "./apty-engine/dom-config-schema.js";
+export * from "./apty-engine/merge.js";
 export {
   type AptySelection,
   type AptySelectorFacts,
@@ -7,10 +10,14 @@ export {
 } from "./apty-selector.js";
 export { collectDomSnapshot, collectDomSnapshotInPage } from "./collector.js";
 export {
+  type ComposedElement,
+  type ComposedWalkStats,
   closestComposed,
   composedParentElement,
   composedText,
+  composedTreeElements,
   isRenderedInComposedTree,
+  lightTreeElements,
   querySelectorAllDeep,
   querySelectorDeep,
   walkComposedTree,
@@ -33,6 +40,7 @@ export {
 } from "./dom-profile-collector.js";
 export type {
   BehaviorProbe,
+  BurstSpan,
   DomProfile,
   DomProfileFrame,
   DomProfileNode,
@@ -47,12 +55,47 @@ export type {
   ZIndexSource,
 } from "./dom-profile-types.js";
 export {
+  type AccessibleNameFacts,
+  type AncestorSummary,
+  type ClickListenerProbe,
+  type CollectElementRecordsOptions,
+  type CorrelationKey,
+  type CorrelationKeyParts,
+  collectElementRecords,
+  ELEMENT_EVIDENCE_LIMITS,
+  type ElementAttribute,
+  type ElementGroup,
+  type ElementImportance,
+  type ElementRecord,
+  type ElementRecordsResult,
+  hashWithSalt,
+  isIdentifierShaped,
+  isInteractiveElement,
+  isPresent,
+  minimiseValue,
+  type NameQuality,
+  normaliseName,
+  presenceIndex,
+  type ReachFacts,
+  shapeToken,
+  type ValueShapeClass,
+  valueShapeClass,
+} from "./element-evidence.js";
+export {
+  collectElementRecordsWithElements,
+  type LiveElementIndex,
+  type LiveElementRecord,
+  type LiveElementRecordsResult,
+  liveElementIndex,
+} from "./element-evidence-live.js";
+export {
   buildElementRef,
   describeElementRef,
   ELEMENT_REF_VERSION,
   type ElementRef,
   type ElementRefHop,
   type ElementRefResolution,
+  refDesConfig,
   resolveElementRef,
   resolveHostChain,
   SHADOW_BOUNDARY,
@@ -67,10 +110,15 @@ export {
   isValueDynamic,
 } from "./health-attribute-classification.js";
 export {
+  APTY_DEFAULT_DES_CONFIG,
   AUDIT_DES_CONFIG,
   AUDIT_PROFILE_NAME,
+  DEFAULT_SELECTION_PROFILE,
+  desConfigForProfile,
   isUnstableAttributeName,
+  LEGACY_SELECTION_PROFILE,
   normalizeAttributeName,
+  type SelectionProfile,
   stableClassTokens,
 } from "./health-audit-profile.js";
 export {
@@ -91,11 +139,17 @@ export {
   type CollectDiscoverableLinksOptions,
   collectDiscoverableLinks,
   collectSafeNavigationCandidates,
+  computeTargetId,
   type DiscoverableLink,
+  type DomPathLocation,
+  discoverableLinkFor,
   isSafeNavigationCandidate,
   isSafeToDiscover,
+  locateDomPath,
   resolveDomPath,
   type SafeNavigationCandidate,
+  safeNavigationCandidateFor,
+  type TargetIdOptions,
 } from "./health-links.js";
 export { isIdReferenceAttribute, maskIdReference } from "./health-privacy.js";
 export {
@@ -114,9 +168,11 @@ export {
   computeComposedFingerprint,
   computeElementFingerprint,
   type ElementPathReplayResult,
+  type ElementPathReplaySampleInput,
   type ElementResolution,
   extractElementAttributes,
   hasAccessibleName,
+  type ReplayVerdict,
   type ResolveElementOptions,
   replayElementRefs,
   resolveElement,
@@ -154,8 +210,10 @@ export {
   type ExcludedRootSummary,
   findIgnoredRoots,
   type IgnoredRootMatcher,
+  type IgnoredRootRecorder,
   type IgnoredRootTarget,
   ignoredRootPolicy,
+  ignoredRootRecorder,
   matchIgnoredRoot,
   matchIgnoredRootTarget,
   mergeExcludedRoots,
@@ -165,7 +223,33 @@ export {
   parseIgnoredRootMatcher,
 } from "./ignored-roots.js";
 export { buildTextSnapshot, formatSnapshot } from "./manager.js";
+export {
+  type NavigationFacts,
+  type NavigationType,
+  readNavigationFacts,
+} from "./navigation-facts.js";
 export { searchAndFormat, searchSnapshotText } from "./query.js";
+export {
+  type CanvasFacts,
+  captureReadinessFrame,
+  countClosedShadowTargets,
+  elementFacts,
+  type HitTestFacts,
+  READINESS_FRAME_LIMITS,
+  type ReadinessCaptureCounters,
+  type ReadinessCaptureOptions,
+  type ReadinessCaptureResult,
+  type ReadinessElementFacts,
+  type ReadinessFrameConfig,
+  type ReadinessFrameFacts,
+  type ReadinessFrameFactsOptions,
+  type ReadinessReplayResult,
+  readReadinessFrameFacts,
+  replayReadinessFrame,
+  toDomConfigSchema,
+  toReadinessFrameConfigs,
+} from "./readiness-frame.js";
+
 export { shadowRootOf } from "./shadow-roots.js";
 export {
   type StoredElementTarget,
@@ -173,6 +257,7 @@ export {
   testStoredElement,
 } from "./stored-element-test.js";
 export * from "./types.js";
+export * from "./value-dynamics.js";
 export {
   applyUrlPolicy,
   applyValuePolicy,
@@ -190,3 +275,23 @@ export {
   queryParams,
   toUrlShape,
 } from "./value-shapes.js";
+export {
+  type CapturedElementSelections,
+  type CaptureSelectionsOptions,
+  type CaptureSelectionsResult,
+  captureSelections,
+  classifyPlayback,
+  type ReplayedElementSelections,
+  type ReplayedSelection,
+  type ReplaySelectionsOptions,
+  type ReplaySelectionsResult,
+  replaySelections,
+  ruleCanAffect,
+  selectionShape,
+  VERIFY_LIMITS,
+  type VerifyConfig,
+  type VerifyPartialKind,
+  type VerifySelection,
+  type VerifySelectionShape,
+  type VerifyVerdict,
+} from "./verify-in-frame.js";

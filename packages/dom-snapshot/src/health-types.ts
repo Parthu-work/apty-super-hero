@@ -10,6 +10,7 @@
  * presence.
  */
 import type { ElementRef } from "./element-ref.js";
+import type { SelectionProfile } from "./health-audit-profile.js";
 
 /** Attributes on an analyzed element — never includes input values. */
 import type {
@@ -154,14 +155,24 @@ export type SelectorStrategy =
  * one application state still resolve correctly when the application
  * changes state" — a materially different, stronger question than same-state
  * volatility. Bounded per snapshot (see `health-collector.ts`'s
- * `MAX_ELEMENT_PATH_SAMPLES`) so the message payload never grows unbounded
- * on a huge page. Never includes an element whose fingerprint collided with
- * another element in the same snapshot (an ambiguous anchor is useless for
- * later identity verification).
+ * `MAX_ELEMENT_PATH_SAMPLES`), most important first (`importance`), so the
+ * message payload never grows unbounded on a huge page. Never includes an
+ * element whose fingerprint it shares with another element in the same
+ * snapshot (an order-only identity is useless at another state).
  */
+/**
+ * Which sampled elements matter most for cross-state replay: 0 for a
+ * control in the main region, 1 for one elsewhere, 2 for page chrome
+ * (header, navigation, footer, aside). Lower comes first.
+ */
+export type SampleImportance = 0 | 1 | 2;
+
 export interface ElementPathSample {
   /** `computeComposedFingerprint`: the element and every shadow host above it. */
   fingerprint: string;
+  /** The presence key: the fingerprint without position. A frame where no element carries it reports the sample `ABSENT` on replay. Equal to `fingerprint`, since members of a fingerprint group are never sampled. */
+  presenceKey: string;
+  importance: SampleImportance;
   /** Root-aware reference, replayed from the top of the document by `replayElementRefs`. */
   ref: ElementRef;
   tagName: string;
@@ -387,7 +398,11 @@ export interface DomHealthSnapshot {
   collectedAt: number;
   url: string;
   title: string;
+  /** The configuration elements were selected with; absent on a snapshot from before profiles, which used `assumed-configured`. */
+  selectionProfile?: SelectionProfile;
   counts: DomHealthCounts;
+  /** On a snapshot merged from several frames: `counts.totalElements` per frame key, for the application frames that answered in this round. */
+  elementCountsByFrame?: Record<string, number>;
   elementUniverse: ElementUniverseCounts;
   /** Every analyzed element (up to `analysisCoverage.candidatesAnalyzed`) — aggregates above/below reflect true totals even when the runaway-safety ceiling was hit. */
   elementReports: ElementSelectorReport[];
@@ -417,11 +432,14 @@ export interface DomHealthSnapshot {
 /** How long a collection took, how it shared the page's main thread, and whether a budget cut it short (brief section 4.11). */
 export interface CollectorPerformance {
   timings: {
+    /** 0 since B17: ignored roots are found during the walk, not before it. */
     ignoredRootsMs: number;
     classifyMs: number;
     analyzeMs: number;
     totalMs: number;
   };
+  /** Elements that left the page while the walk was paused on them; absent when none did. */
+  walkDisconnected?: number;
   /** Longest stretch the collector ran without yielding to the page. */
   longestSliceMs: number;
   /** Longest single step between two clock checks (one element's analysis, or the overlay scan). A slice can run past `limits.sliceMs` by at most this. */
@@ -485,6 +503,8 @@ export interface DomHealthCollectorOptions {
   sliceMs?: number;
   /** Settings entries (`id:prefix`, `class:prefix`, `tag:name`) excluded on top of `DEFAULT_IGNORED_ROOTS`. */
   ignoredRoots?: readonly string[];
+  /** Which configuration selects elements (`SelectionProfile`); defaults to `apty-default`. Every round of one audit must use the same one: capture and replay then agree. */
+  selectionProfile?: SelectionProfile;
   /** Frame identity to stamp onto the resulting snapshot's `frame` field — supplied by the caller (the content script knows its own `sender.frameId` from `chrome.runtime.onMessage`), never computed by this collector. */
   frameContext?: DomHealthFrameIdentity | null;
 }

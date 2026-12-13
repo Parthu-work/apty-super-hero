@@ -2,7 +2,7 @@
 on the built extension in Chromium, in the light and the dark theme, and
 fails on any violation of impact `serious` or `critical`. Its tests are
 grouped by surface (`panel-home`, `panel-chat`, `dom-config-run`,
-`dom-config-views`, `dom-health`, `options`; the module's header lists what
+`dom-config-views`, `dom-health`, `dom-readiness`, `options`; the module's header lists what
 each one opens), and each `tooling/e2e/a11y-<surface>-<theme>.e2e.test.mjs`
 runs one surface in one theme in its own browser, so every file stays well
 under the 180 s limit of `npm run test:e2e`. They cover, among others:
@@ -10,7 +10,11 @@ under the 180 s limit of `npm run test:e2e`. They cover, among others:
 - the side panel: empty; with an approval prompt; after a tool result
   (thinking details open); with the investigation summary expanded; with
   the full response viewer open;
-- every tab of the Options page, with an Apty Client connected.
+- every tab of the Options page, with an Apty Client connected;
+- with the policy's `domReadinessV2` on, the DOM Readiness screens: the
+  Baseline chooser (application type, tenant config and its notices) in
+  DOM Health and in DOM Config's verify view, the DOM Readiness result,
+  the verification results with the merge preview, and the drift check.
 
 `tooling/e2e/keyboard.e2e.test.mjs` runs every flow by keyboard alone and
 checks the names of the main controls. Both are part of `npm run test:e2e`,

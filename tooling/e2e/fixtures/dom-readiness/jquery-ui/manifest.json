@@ -1,0 +1,295 @@
+{
+  "framework": "jquery-ui",
+  "title": "jQuery UI customer ledger",
+  "corpusVersion": "dr1-corpus-1",
+  "shape": "jQuery UI widgets: ui-menu and ui-tabs with ui-id-N ids in creation order, ui-button classes, a checkboxradio, a dialog, a datepicker's dp<time> id per load, stable author form ids; hash routes.",
+  "groundTruthAttribute": "data-dr-gt",
+  "releases": ["a", "b"],
+  "screens": [
+    {
+      "id": "customers",
+      "path": "index.html#/customers"
+    },
+    {
+      "id": "invoices",
+      "path": "index.html#/invoices"
+    },
+    {
+      "id": "new-customer",
+      "path": "index.html#/customers/new"
+    }
+  ],
+  "elementCount": {
+    "a": 29,
+    "b": 30
+  },
+  "expectedChanges": [
+    {
+      "kind": "per-load",
+      "screen": "invoices",
+      "gt": "invoice-from",
+      "attribute": "id",
+      "pattern": "^dp\\d{13}$"
+    },
+    {
+      "kind": "build-id",
+      "screen": "customers",
+      "gt": "menu-customers",
+      "attribute": "id",
+      "a": "ui-id-1",
+      "b": "ui-id-2"
+    },
+    {
+      "kind": "build-id",
+      "screen": "customers",
+      "gt": "menu-invoices",
+      "attribute": "id",
+      "a": "ui-id-2",
+      "b": "ui-id-1"
+    },
+    {
+      "kind": "build-id",
+      "screen": "customers",
+      "gt": "menu-new-customer",
+      "attribute": "id",
+      "a": "ui-id-3",
+      "b": "ui-id-4"
+    },
+    {
+      "kind": "build-id",
+      "screen": "customers",
+      "gt": "menu-reports",
+      "attribute": "id",
+      "a": "ui-id-4",
+      "b": "ui-id-3"
+    },
+    {
+      "kind": "reorder",
+      "screen": "customers",
+      "a": [
+        "menu-customers",
+        "menu-invoices",
+        "menu-new-customer",
+        "menu-reports"
+      ],
+      "b": [
+        "menu-invoices",
+        "menu-customers",
+        "menu-reports",
+        "menu-new-customer"
+      ]
+    },
+    {
+      "kind": "added",
+      "screen": "new-customer",
+      "gt": "customer-tax-id"
+    },
+    {
+      "kind": "wrapper",
+      "screen": "customers",
+      "gt": "customer-search",
+      "wrapper": "div.ui-controlgroup"
+    },
+    {
+      "kind": "wrapper",
+      "screen": "customers",
+      "gt": "add-customer",
+      "wrapper": "div.ui-controlgroup"
+    },
+    {
+      "kind": "label",
+      "screen": "customers",
+      "gt": "add-customer",
+      "a": "Add customer",
+      "b": "Kunde anlegen"
+    }
+  ],
+  "notApplicable": [
+    {
+      "kind": "css-hash",
+      "reason": "jQuery UI themes use fixed class names; nothing is hashed per build."
+    }
+  ],
+  "groundTruth": [
+    {
+      "label": "menu-customers",
+      "screens": ["customers", "invoices", "new-customer"],
+      "a": "#mainMenu [role=\"menuitem\"][data-href=\"#/customers\"]",
+      "b": "#mainMenu [role=\"menuitem\"][data-href=\"#/customers\"]"
+    },
+    {
+      "label": "menu-invoices",
+      "screens": ["customers", "invoices", "new-customer"],
+      "a": "#mainMenu [role=\"menuitem\"][data-href=\"#/invoices\"]",
+      "b": "#mainMenu [role=\"menuitem\"][data-href=\"#/invoices\"]"
+    },
+    {
+      "label": "menu-new-customer",
+      "screens": ["customers", "invoices", "new-customer"],
+      "a": "#mainMenu [role=\"menuitem\"][data-href=\"#/customers/new\"]",
+      "b": "#mainMenu [role=\"menuitem\"][data-href=\"#/customers/new\"]"
+    },
+    {
+      "label": "menu-reports",
+      "screens": ["customers", "invoices", "new-customer"],
+      "a": "#mainMenu [role=\"menuitem\"][data-href=\"#/reports\"]",
+      "b": "#mainMenu [role=\"menuitem\"][data-href=\"#/reports\"]"
+    },
+    {
+      "label": "customer-search",
+      "screens": ["customers"],
+      "a": "#customerSearch",
+      "b": "#customerSearch"
+    },
+    {
+      "label": "active-only",
+      "screens": ["customers"],
+      "a": "#activeOnly",
+      "b": "#activeOnly"
+    },
+    {
+      "label": "add-customer",
+      "screens": ["customers"],
+      "a": "#addCustomer",
+      "b": "#addCustomer"
+    },
+    {
+      "label": "edit-cus-301",
+      "screens": ["customers"],
+      "a": "#customerTable tbody tr:nth-child(1) button",
+      "b": "#customerTable tbody tr:nth-child(1) button"
+    },
+    {
+      "label": "edit-cus-302",
+      "screens": ["customers"],
+      "a": "#customerTable tbody tr:nth-child(2) button",
+      "b": "#customerTable tbody tr:nth-child(2) button"
+    },
+    {
+      "label": "edit-cus-303",
+      "screens": ["customers"],
+      "a": "#customerTable tbody tr:nth-child(3) button",
+      "b": "#customerTable tbody tr:nth-child(3) button"
+    },
+    {
+      "label": "edit-cus-304",
+      "screens": ["customers"],
+      "a": "#customerTable tbody tr:nth-child(4) button",
+      "b": "#customerTable tbody tr:nth-child(4) button"
+    },
+    {
+      "label": "tab-open",
+      "screens": ["invoices"],
+      "a": "#invoiceTabs li[aria-controls=\"tabs-open\"]",
+      "b": "#invoiceTabs li[aria-controls=\"tabs-open\"]"
+    },
+    {
+      "label": "tab-open-link",
+      "screens": ["invoices"],
+      "a": "#invoiceTabs a[href=\"#tabs-open\"]",
+      "b": "#invoiceTabs a[href=\"#tabs-open\"]"
+    },
+    {
+      "label": "tab-paid",
+      "screens": ["invoices"],
+      "a": "#invoiceTabs li[aria-controls=\"tabs-paid\"]",
+      "b": "#invoiceTabs li[aria-controls=\"tabs-paid\"]"
+    },
+    {
+      "label": "tab-paid-link",
+      "screens": ["invoices"],
+      "a": "#invoiceTabs a[href=\"#tabs-paid\"]",
+      "b": "#invoiceTabs a[href=\"#tabs-paid\"]"
+    },
+    {
+      "label": "tab-overdue",
+      "screens": ["invoices"],
+      "a": "#invoiceTabs li[aria-controls=\"tabs-overdue\"]",
+      "b": "#invoiceTabs li[aria-controls=\"tabs-overdue\"]"
+    },
+    {
+      "label": "tab-overdue-link",
+      "screens": ["invoices"],
+      "a": "#invoiceTabs a[href=\"#tabs-overdue\"]",
+      "b": "#invoiceTabs a[href=\"#tabs-overdue\"]"
+    },
+    {
+      "label": "pay-inv-501",
+      "screens": ["invoices"],
+      "a": "#tabs-open tbody tr:nth-child(1) button",
+      "b": "#tabs-open tbody tr:nth-child(1) button"
+    },
+    {
+      "label": "pay-inv-502",
+      "screens": ["invoices"],
+      "a": "#tabs-open tbody tr:nth-child(2) button",
+      "b": "#tabs-open tbody tr:nth-child(2) button"
+    },
+    {
+      "label": "pay-inv-503",
+      "screens": ["invoices"],
+      "a": "#tabs-open tbody tr:nth-child(3) button",
+      "b": "#tabs-open tbody tr:nth-child(3) button"
+    },
+    {
+      "label": "invoice-from",
+      "screens": ["invoices"],
+      "a": "input[name=\"fromDate\"]",
+      "b": "input[name=\"fromDate\"]"
+    },
+    {
+      "label": "apply-filter",
+      "screens": ["invoices"],
+      "a": "#applyFilter",
+      "b": "#applyFilter"
+    },
+    {
+      "label": "dialog-close",
+      "screens": ["new-customer"],
+      "a": ".ui-dialog-titlebar-close",
+      "b": ".ui-dialog-titlebar-close"
+    },
+    {
+      "label": "customer-name",
+      "screens": ["new-customer"],
+      "a": "#customerName",
+      "b": "#customerName"
+    },
+    {
+      "label": "customer-email",
+      "screens": ["new-customer"],
+      "a": "#customerEmail",
+      "b": "#customerEmail"
+    },
+    {
+      "label": "customer-phone",
+      "screens": ["new-customer"],
+      "a": "#customerPhone",
+      "b": "#customerPhone"
+    },
+    {
+      "label": "customer-region",
+      "screens": ["new-customer"],
+      "a": "#customerRegion",
+      "b": "#customerRegion"
+    },
+    {
+      "label": "save-customer",
+      "screens": ["new-customer"],
+      "a": ".ui-dialog-buttonset button:nth-child(1)",
+      "b": ".ui-dialog-buttonset button:nth-child(1)"
+    },
+    {
+      "label": "cancel-customer",
+      "screens": ["new-customer"],
+      "a": ".ui-dialog-buttonset button:nth-child(2)",
+      "b": ".ui-dialog-buttonset button:nth-child(2)"
+    },
+    {
+      "label": "customer-tax-id",
+      "screens": ["new-customer"],
+      "a": null,
+      "b": "#customerTaxId"
+    }
+  ]
+}

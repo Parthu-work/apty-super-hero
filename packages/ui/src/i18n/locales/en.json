@@ -418,7 +418,9 @@
       "skippedCrossOrigin": "Skipped (cross-origin)",
       "skippedDuplicate": "Skipped (duplicate)",
       "notDiscovered": "Detected, not explored",
-      "exploredNoNewState": "Clicked, no new state"
+      "exploredNoNewState": "Clicked, no new state",
+      "notExploredByMode": "Detected, not clicked in this mode",
+      "notExplored": "Queued, not visited (limit reached)"
     },
     "framesWithContentReached": "{{reached}}/{{withContent}} frames with content reached, {{placeholders}} empty placeholder(s) skipped",
     "framesReachedCount": "{{reached}}/{{total}} frames reached",
@@ -439,6 +441,7 @@
     "selectorConfigurationCustomer": "Customer Apty selection configuration",
     "selectorConfigurationDefault": "Apty's default selection configuration",
     "auditProfile": "+ audit profile {{profile}}",
+    "selectionProfileAptyDefault": "(Apty 5.x defaults, nothing configured)",
     "metrics": "Metrics",
     "strengths": "What's working well",
     "risks": "Risks",
@@ -491,6 +494,7 @@
     "crossStateWrong": "{{count}} resolved to the wrong element",
     "crossStateNothing": ", and {{count}} resolved to nothing.",
     "crossStateHostChain": "{{count}} of those stopped at a shadow host before reaching the element.",
+    "crossStateReplayErrors": "{{count}} replay(s) could not run: the frame was gone, was not unique, or did not answer.",
     "hostChainBreak": "Frame {{frame}}, host {{host}}:",
     "pagesSummary": "Pages/states ({{count}}) — {{audited}} audited, {{failed}} failed, {{skipped}} skipped, {{notExplored}} not explored",
     "pagesClickedNoNewState": ", {{count}} clicked with no new state",
@@ -539,6 +543,77 @@
       "askHint": "Adds this result to a new chat as evidence.",
       "askDraft": "What does this DOM health result mean, and what should we fix first?",
       "askChip": "DOM health result"
+    },
+    "readiness": {
+      "title": "DOM Readiness",
+      "provisional": "Provisional: calibrated on fixtures (corpus {{corpus}}), not yet on tenant data.",
+      "baselineOnly": "Baseline {{baseline}}",
+      "baselineConfigured": "Baseline {{baseline}} → Configured {{configured}}",
+      "quickScan": "Quick scan",
+      "quickScanNote": "No grade without a fresh-document run. Allow a reload for a full check.",
+      "repeatNote": "The reload did not load a new document, so it counts as a repeat and gives no persistence evidence.",
+      "unavailable": "DOM Readiness could not be measured",
+      "gates": "Gates",
+      "gatesNone": "No gate triggered.",
+      "gate": {
+        "G1": "Closed shadow root",
+        "G2": "Unreachable frame",
+        "G3": "Content Security Policy",
+        "G4": "Canvas-drawn controls",
+        "G5": "Wrong-target selectors"
+      },
+      "gateStatus": {
+        "triggered": "Blocked ({{count}})",
+        "clear": "Clear",
+        "unverified": "Not verified"
+      },
+      "dimensions": "Dimensions",
+      "colDimension": "Dimension",
+      "colScore": "Score",
+      "colEvidence": "Evidence",
+      "evidence": "{{numerator}} / {{denominator}}",
+      "notMeasured": "Not measured",
+      "dimension": {
+        "D1": "D1 Persistence",
+        "D2": "D2 Anchor quality",
+        "D3": "D3 Reachability",
+        "D4": "D4 Screen identifiability",
+        "D5": "D5 Interaction and timing",
+        "D6": "D6 Semantics and locale"
+      },
+      "runTypes": "Run types measured",
+      "colState": "State",
+      "measured": "Measured",
+      "notMeasuredShort": "Not measured",
+      "runType": {
+        "initial": "Initial",
+        "freshDocument": "Fresh document",
+        "siblingRecord": "Sibling record",
+        "newSession": "New session",
+        "nextBuild": "Next build",
+        "secondLocale": "Second locale",
+        "repeat": "Repeat"
+      },
+      "effort": "Effort estimate",
+      "effortHours": "About {{hours}} hours: {{residual}} elements need a custom selector, {{gated}} states are blocked by a gate.",
+      "minutesPerElement": "Minutes per element",
+      "minutesPerGate": "Minutes per gated state",
+      "effortNote": "An estimate for the statement of work; change the minutes to match your team.",
+      "options": "DOM Readiness",
+      "allowReload": "Allow reload for a full check",
+      "allowReloadHelp": "Reloads the tab once (per state) so stored selectors are checked on a fresh page load. Without it the result is a Quick scan with no grade.",
+      "deploymentMode": "Deployment mode",
+      "deploymentModeHelp": "Injected mode cannot reach cross-origin frames that do not load Apty's script.",
+      "modeExtension": "Browser extension",
+      "modeInjected": "Injected script",
+      "useProposal": "Use DOM Config's proposal",
+      "useProposalHelp": "Scores DOM Config's held proposal as Configured, next to the Baseline.",
+      "noProposal": "No DOM Config proposal is held. Run DOM Config on this application to score its proposal as Configured.",
+      "confirmTitle": "Reload this tab?",
+      "confirmBody": "The check reloads the tab once to see whether stored selectors survive a fresh page load. Anything typed on the page and not saved is lost.",
+      "confirmAction": "Reload and check",
+      "blocked": "Blocked",
+      "dash": "–"
     }
   },
   "domConfig": {
@@ -606,6 +681,7 @@
       "attributePriority": "Attribute priority",
       "debounce": "DOM change debounce",
       "maxZIndex": "Max z-index",
+      "maxZIndexNote": "Information only: 5.x stores but does not read maxZIndex, so it is not exported.",
       "shadowDom": "Shadow DOM",
       "ignoreEvents": "Ignore DOM events"
     },
@@ -837,7 +913,7 @@
     "page": {
       "intro": "Captures each page more than once, compares the runs and proposes Apty DOM settings.",
       "whatItProposes": "What it proposes",
-      "proposes": "Ignore conditions, partial selector conditions, attribute priority, DOM change debounce, max z-index, Shadow DOM and ignored DOM events.",
+      "proposes": "Ignore conditions, partial selector conditions, attribute priority, DOM change debounce, Shadow DOM and ignored DOM events. It also shows the highest z-index, for information.",
       "scopePage": "This page only",
       "scopePageBody": "Quickest. Captures the page you're on.",
       "scopeSafe": "Whole application: safe",
@@ -909,6 +985,109 @@
       "body": "{{pages}} pages, saved {{date}} (UTC). Resume it, or discard it to start fresh.",
       "resume": "Resume capture",
       "discard": "Discard capture"
+    },
+    "verify": {
+      "title": "Verify rules",
+      "rowBody": "Tests every rule on two fresh loads of each page before export.",
+      "intro": "Each page is loaded twice, each time as a new document. The first load records the selection Apty would store with and without each rule; the second plays them back. A rule is accepted when it rescues elements and harms none, kept for review when it rescues at least three times what it harms, and rejected otherwise.",
+      "notVerified": "Not verified yet",
+      "running": "Verifying page {{index}} of {{count}}",
+      "summary": "{{accepted}} accepted · {{review}} to review · {{rejected}} rejected · {{notVerified}} not verified",
+      "partial": "Partial: some pages or rules were not verified (budget, or a page that did not load fresh).",
+      "skipped": "Verification skipped: every rule is not verified and is exported only if you tick it.",
+      "run": "Verify rules",
+      "runAgain": "Verify again",
+      "stop": "Stop",
+      "skip": "Skip verification",
+      "skipHint": "Export only the rules you tick, without testing them.",
+      "failed": "Verification failed: {{error}}",
+      "states": "Pages",
+      "stateRow": "{{state}}: {{status}} · {{configs}} configs checked · {{elements}} elements",
+      "stateStatus": {
+        "verified": "verified",
+        "repeat": "not a fresh load, no evidence",
+        "unreachable": "not verified",
+        "skipped": "stopped",
+        "failed": "failed"
+      },
+      "stateReason": {
+        "no-baseline": "the page before the first load could not be read",
+        "same-document": "the load kept the same document",
+        "navigation-type": "the load was not a new document",
+        "stopped": "stopped before this page",
+        "capture-unanswered": "the page did not answer the first load",
+        "replay-unanswered": "the page did not answer the second load",
+        "no-path": "no URL or recorded clicks reach it again",
+        "needs-se-steps": "added by hand: loading its URL does not show this state, so it needs your steps",
+        "click-path-failed": "the recorded clicks could not be replayed: a control was missing, ambiguous, changed or looked destructive, so nothing after it was clicked",
+        "state-not-confirmed": "the clicks were replayed but did not show this state"
+      },
+      "partialState": "partial",
+      "badge": {
+        "accepted": "Accepted",
+        "review": "Review",
+        "rejected": "Rejected",
+        "not-verified": "Not verified"
+      },
+      "counts": "Rescued {{rescued}} · harmed {{harmed}} · {{states}} pages",
+      "reason": {
+        "no-effect": "It changed no stored selection.",
+        "harm-only": "It only harmed elements.",
+        "harm-outweighs-rescue": "It harmed more than a third of what it rescued.",
+        "budget": "The verification budget left it out.",
+        "combined-harm": "Together with the accepted rules it harmed elements.",
+        "no-fresh-state": "No page loaded as a fresh document.",
+        "states-not-verified": "It changed nothing on the pages verified, and none of the pages it came from could be verified."
+      },
+      "rejectedLocked": "{{rule}}: rejected by verification, not exported"
+    },
+    "tenant": {
+      "title": "Baseline",
+      "body": "What DOM Config verifies against and DOM Readiness scores on: the application type's preset, with the application's own DOM config from Apty merged over it, as 5.x publishes it.",
+      "label": "Tenant DOM config JSON",
+      "import": "Import",
+      "remove": "Remove",
+      "imported": "Imported: the tenant config is the Baseline.",
+      "invalid": "Not imported: {{error}}",
+      "baseline": "Baseline: {{source}}",
+      "source": {
+        "tenant": "imported tenant config",
+        "preset": "the {{type}} preset",
+        "preset+tenant": "imported tenant config over the {{type}} preset",
+        "defaults": "Apty defaults"
+      },
+      "applicationType": "Application type in Apty",
+      "noApplicationType": "Not set (Apty defaults)",
+      "applicationTypeHelp": "The type chosen when the application was created in Apty. Its preset sits under the application's own settings.",
+      "unrunFunctions": "This Baseline holds JavaScript the Agent does not run ({{fields}}). Verdicts and scores leave it out, so they can differ from what 5.x does."
+    },
+    "merge": {
+      "title": "What 5.x will run",
+      "overrides": "Overrides (the exported file)",
+      "effective": "Effective config: the Baseline merged with the overrides",
+      "replacesPartial": "The exported partial selector rows replace the Baseline's own partial selectors function.",
+      "inexpressible": "Not exported: 5.x cannot express it ({{count}})"
+    },
+    "drift": {
+      "title": "Check for drift",
+      "rowBody": "Replays the verified selections on the release live now and lists the elements that would break.",
+      "intro": "Each page is loaded fresh and every kept selection is played back. An element that is gone from the page is counted apart; one that is there but no longer found is listed.",
+      "run": "Check for drift",
+      "running": "Checking for drift",
+      "noBreaks": "No element would break on the pages checked.",
+      "breaking": "{{count}} elements would break",
+      "stateRow": "{{state}}: {{breaking}} would break · {{checked}} checked · {{absent}} no longer on the page · {{notCheckable}} not checkable",
+      "notCheckable": "{{state}}: drift not checkable ({{reason}})",
+      "stateFailed": "{{state}}: {{reason}}",
+      "notCheckableReason": {
+        "url": "its URL is not kept",
+        "selectors": "its selectors carry record-shaped values"
+      },
+      "failed": "Drift check failed: {{error}}"
+    },
+    "pilot": {
+      "download": "Download pilot evidence",
+      "hint": "For the DOM Readiness pilot record: the verified rule ids, what this export includes, and the drift breaks. Rule ids, counts and hashes only, no page URLs or text."
     }
   },
   "skillDetails": {
