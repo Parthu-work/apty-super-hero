@@ -13,6 +13,10 @@ const LONG = `${"segment-".repeat(70)}tail`;
 function trickyPage() {
   const shared = {
     title: values(`Contact ${EMAIL}`, "Save"),
+    "data-owner": values(
+      "jane.doe42@example.com",
+      "Call Jane +1 (555) 123-4567",
+    ),
     "aria-label": values(NAME, "Close dialog"),
     "data-guid": values("rec 3f2504e0-4f89-11d3-9a0c-0305e82c3301"),
     "data-when": values("Updated 2026-10-22T10:15 by Ann"),
@@ -84,6 +88,8 @@ describe("minimiseCapture (D-DR8)", () => {
     expect(kept).not.toContain(NAME);
     expect(kept).not.toContain("Jane");
     expect(kept).not.toContain("Bob Lee");
+    expect(kept).not.toContain("example.com");
+    expect(kept).not.toContain("doe");
   });
 
   it("gives byte-identical rules and settings to the raw capture", () => {
@@ -145,6 +151,13 @@ describe("minimiseCapture (D-DR8)", () => {
 describe("standInOf", () => {
   it("keeps digit-run lengths, identifier-shaped pieces and query names; masks letters by class", () => {
     expect(standInOf("row-12345")).toBe("row-00000");
+    expect(standInOf("jane.doe42@example.com")).toBe("xaxa.axa00@axaxxxa.axx");
+    expect(standInOf("Call Jane +1 (555) 123-4567")).toBe(
+      "Aaxx Xaxa +0 (000) 000-0000",
+    );
+    expect(standInOf("https://jane:pw@jane-doe.example.com/a")).toBe(
+      "xxxxx://xaxa:xx@xaxa-axa.axaxxxa.axx/a",
+    );
     expect(standInOf("Jane Doe 3")).toBe("Xaxa Axa 0");
     expect(standInOf("/a b?sessionId=xyz q&n=1")).toBe(
       "/a a?sessionId=xxx x&n=0",

@@ -736,10 +736,14 @@ marks change, minimised first (`minimise.ts`, B16):
   framework counter, state class, Apty's `tether` default), a salted hash
   of its skeleton when a piece of it is not identifier-shaped, its query as
   salted hashes (identifier-shaped parameter names kept), its length, and a
-  stand-in: digit runs as zeros of the same length, identifier-shaped
-  pieces and query names kept, the letters of other pieces masked by class
-  (`a`/`A` for hex letters, `T` kept, `x`/`X` otherwise), punctuation and
-  spaces kept. Every rule the engine writes has identifier-shaped literals
+  stand-in: digit runs as zeros of the same length; the pieces between
+  them kept only when every piece is identifier-shaped (which is when the
+  engine itself may write them into a rule), otherwise every letter masked
+  by class (`a`/`A` for hex letters, `T` kept, `x`/`X` otherwise), so an
+  email, a phone-like phrase or a URL keeps no letter of its name, host or
+  userinfo (`jane.doe42@example.com` reads `xaxa.axa00@axaxxxa.axx`);
+  identifier-shaped query parameter names kept; punctuation and spaces
+  kept. Every rule the engine writes has identifier-shaped literals
   or is a fixed template, so it matches the stand-in exactly when it
   matches the value; analysis of the kept capture gives byte-identical
   rules, rejections, manual items and settings

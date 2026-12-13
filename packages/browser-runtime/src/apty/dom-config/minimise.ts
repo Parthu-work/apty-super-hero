@@ -87,30 +87,42 @@ function keptParamNames(value: string): Array<[number, number]> {
   return ranges;
 }
 
-/** The value as rules read it; see `MinimisedValue.standIn`. */
+function piecesAllKept(value: string): boolean {
+  return value
+    .split(DIGIT_RUN)
+    .every((piece) => piece === "" || isSafeLiteral(piece));
+}
+
+/**
+ * The value as rules read it; see `MinimisedValue.standIn`. Pieces are
+ * kept only when every piece is identifier-shaped, which is when the
+ * engine itself may write them into a rule: one unsafe piece (an email's
+ * `@domain`, a URL's host, a phrase) masks them all, so an email or URL
+ * keeps no letter of its name, host or userinfo. Identifier-shaped query
+ * parameter names are kept: `Contains` rules name them.
+ */
 export function standInOf(value: string): string {
   const keep = new Array<boolean>(value.length).fill(false);
   for (const [from, to] of keptParamNames(value)) {
     keep.fill(true, from, to);
   }
+  const allKept = piecesAllKept(value);
   let out = "";
   let at = 0;
   for (const piece of value.split(/(\d+)/)) {
     const digits = /^\d+$/.test(piece);
-    const safe = !digits && (piece === "" || isSafeLiteral(piece));
     for (let i = 0; i < piece.length; i++) {
       const char = piece[i]!;
-      out += keep[at + i] || safe ? char : digits ? "0" : maskChar(char);
+      out +=
+        keep[at + i] || (allKept && !digits)
+          ? char
+          : digits
+            ? "0"
+            : maskChar(char);
     }
     at += piece.length;
   }
   return out;
-}
-
-function piecesAllKept(value: string): boolean {
-  return value
-    .split(DIGIT_RUN)
-    .every((piece) => piece === "" || isSafeLiteral(piece));
 }
 
 /** Minimises a capture for keeping: runs already minimised are left as they are. */

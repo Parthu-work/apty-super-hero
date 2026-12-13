@@ -68,6 +68,7 @@ describe("createCaptureKeeper (KB-RAG K26 C1)", () => {
         attributes: {
           title: { "Mail jane.doe@example.com": 1 },
           "aria-label": { "Jane Doe": 1 },
+          "data-owner": { "jane.doe42@example.com": 1, "row-12345": 1 },
         },
       },
     };
@@ -103,6 +104,8 @@ describe("createCaptureKeeper (KB-RAG K26 C1)", () => {
     const stored = JSON.stringify(await records.get("held"));
     expect(stored).not.toContain("jane.doe@example.com");
     expect(stored).not.toContain("Jane Doe");
+    expect(stored).not.toContain("jane.doe");
+    expect(stored).not.toContain("example.com");
     expect(stored).toContain('"label":"initial"');
   });
 

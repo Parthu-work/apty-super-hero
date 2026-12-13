@@ -21,10 +21,11 @@ export interface ValueTraits {
 
 export interface MinimisedValue {
   /**
-   * The value as rules read it: digit runs as zeros of the same length,
-   * identifier-shaped pieces between them kept, the letters of every other
-   * piece masked by class (hex, other, `T`), punctuation and spaces kept.
-   * A generated rule matches it exactly when it matches the value.
+   * The value as rules read it: digit runs as zeros of the same length;
+   * the pieces between them kept only when all are identifier-shaped,
+   * otherwise their letters masked by class (hex, other, `T`), punctuation
+   * and spaces kept; identifier-shaped query parameter names kept. A
+   * generated rule matches it exactly when it matches the value.
    */
   standIn: string;
   /** Salted hash of the value's skeleton, when its pieces are not all kept. */
