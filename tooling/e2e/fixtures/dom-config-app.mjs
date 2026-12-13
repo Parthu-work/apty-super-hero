@@ -8,6 +8,9 @@
  * extension-like icon at z-index 999999, Apty-like noise and, on /home, a
  * menu state only a click reaches. `hold(path)` keeps the next request for
  * that path waiting until released, so a run can be held in a known state.
+ * `setMenuClass(name)` gives the menu item a class from the next load on
+ * (a release that makes it look destructive), and `menuClicks()` counts
+ * the clicks that reached it.
  */
 import { startServer } from "../harness.mjs";
 
@@ -20,6 +23,8 @@ const FRAME_PAGE = `<!doctype html><html><head></head><body>
 
 export async function startDomConfigApp() {
   let loads = 0;
+  let menuClass = "";
+  let menuClicks = 0;
   const holds = new Map();
 
   function appPage(name, crossOrigin) {
@@ -34,7 +39,7 @@ export async function startDomConfigApp() {
     ).join("");
     const menu =
       name === "home"
-        ? `<nav role="menu" aria-label="Sections"><div role="menuitem" id="m-reports">Reports</div></nav>`
+        ? `<nav role="menu" aria-label="Sections"><div role="menuitem" id="m-reports"${menuClass ? ` class="${menuClass}"` : ""}>Reports</div></nav>`
         : "";
     const frames =
       name === "home"
@@ -61,6 +66,7 @@ export async function startDomConfigApp() {
     const item = document.getElementById("m-reports");
     if (item) {
       item.addEventListener("click", () => {
+        fetch("/menu-clicked", { method: "POST" }).catch(() => {});
         document.getElementById("view").innerHTML =
           '<h1>Reports</h1><div id="report-panel" class="panel">r</div>';
       });
@@ -77,6 +83,11 @@ export async function startDomConfigApp() {
         holds.delete(path);
         held.markRequested();
         await held.released;
+      }
+      if (path === "/menu-clicked") {
+        menuClicks += 1;
+        res.writeHead(204).end();
+        return;
       }
       const name = path.slice(1);
       const body =
@@ -116,6 +127,10 @@ export async function startDomConfigApp() {
       holds.set(path, { markRequested, released });
       return { requested, release };
     },
+    setMenuClass(name) {
+      menuClass = name;
+    },
+    menuClicks: () => menuClicks,
     close() {
       main.close();
       crossServer.close();

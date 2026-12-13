@@ -7,11 +7,14 @@ export {
   type DriftState,
   type DriftStateResult,
   driftBaseline,
-  isCheckableSelector,
-  keepableUrl,
   runDriftCheck,
-  selectorValues,
 } from "./drift.js";
+export {
+  isCheckableSelector,
+  keepableClickPath,
+  keepableUrl,
+  selectorValues,
+} from "./keepable.js";
 export {
   DEFAULT_VERIFY_LIMITS,
   VERIFY_LIMIT_DEFINITIONS,
@@ -37,8 +40,15 @@ export {
   type SelectRulesInput,
   selectRules,
 } from "./select-rules.js";
+export { sweepStatesFor } from "./states.js";
 export {
+  type ClickPath,
+  type ClickPathStep,
+  type ClickReply,
   type ConfiguredFrameSelections,
+  isReachReason,
+  type ReachOutcome,
+  reachState,
   runVerifySweep,
   type StateSweepResult,
   type SweepDeps,
@@ -50,6 +60,7 @@ export {
   shapeOfSelection,
   VERIFY_CAPTURE_REQUEST,
   VERIFY_REPLAY_REQUEST,
+  type VerifiedStateReason,
   type VerifyCaptureResponse,
   type VerifyReplayResponse,
   verdictRows,

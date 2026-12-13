@@ -227,9 +227,12 @@ interface RecordedClick {
 /**
  * Click a recorded control or link in the frame that now carries its
  * `frameKey`: a reload or a navigation gives every frame a new `frameId`
- * (B4). A key no frame carries, or two frames carry, fails the click.
+ * (B4). A key no frame carries, or two frames carry, fails the click. The
+ * frame clicks only the one element the path resolves to, and only while
+ * it is still the same safe control (B2, B5). DOM Config's verify sweep
+ * replays click paths through this too.
  */
-async function clickRecorded(
+export async function clickRecorded(
   tabId: number,
   clicks: ClickContext,
   kind: "control" | "link",
@@ -428,12 +431,37 @@ export interface CrawlRevisit {
   reason?: string;
 }
 
+/** One recorded click of a `ClickPath`, and the state fingerprint the crawl saw after it. */
+export interface ClickPathStep {
+  frameKey: string;
+  domPath: string;
+  targetId: string;
+  fingerprint: string;
+}
+
+/**
+ * How a state only clicks reach is reached again from a new document:
+ * load its nearest URL-addressable ancestor (the seed, or the last state
+ * loaded by URL on the way), check that it shows the state the crawl saw,
+ * then replay the clicks in order. The last step's fingerprint is the
+ * state's own.
+ */
+export interface ClickPath {
+  startUrl: string;
+  startFingerprint: string;
+  /** The salt the steps' `targetId`s were computed with. */
+  salt: string;
+  steps: ClickPathStep[];
+}
+
 export interface CrawlVisitContext {
   stateId: string;
   source: PageDiscoverySource;
   /** The state's fingerprint, absent when it could not be captured. */
   fingerprint: string | undefined;
   routeKey: RouteKey | undefined;
+  /** For a state the last hop to was a click: how to reach it again. Absent when a step lacks what a replay needs. */
+  clickPath?: ClickPath;
   /** Load this state again (D13). Discovery from it afterwards only follows links unless the comparison is "same". */
   revisit: () => Promise<CrawlRevisit>;
 }
@@ -612,12 +640,51 @@ export async function crawlApplication<V>(
       captured && captured.fingerprint !== unknownStateFingerprint().fingerprint
         ? captured
         : undefined;
+    const clickPath = clickPathTo(stateId);
     return {
       stateId,
       source,
       fingerprint: known?.fingerprint,
       routeKey: known?.routeKey,
+      ...(clickPath ? { clickPath } : {}),
       revisit: () => revisitState(stateId),
+    };
+  }
+
+  function clickPathTo(stateId: string): ClickPath | undefined {
+    const path = graph.getRestorationPath(stateId);
+    let lastLoad = -1;
+    path.forEach((edge, i) => {
+      if (edge.trigger.kind !== "click") lastLoad = i;
+    });
+    const clicks = path.slice(lastLoad + 1);
+    if (clicks.length === 0) return undefined;
+    const startId =
+      lastLoad < 0 ? graph.getSeedStateId() : path[lastLoad]!.targetStateId;
+    const start = startId ? graph.getNode(startId) : undefined;
+    if (
+      !start ||
+      start.fingerprint.fingerprint === unknownStateFingerprint().fingerprint
+    ) {
+      return undefined;
+    }
+    const steps: ClickPathStep[] = [];
+    for (const { trigger, afterFingerprint } of clicks) {
+      const frameKey =
+        trigger.frameKey ?? ((trigger.frameId ?? 0) === 0 ? "top" : null);
+      if (!frameKey || !trigger.domPath || !trigger.targetId) return undefined;
+      steps.push({
+        frameKey,
+        domPath: trigger.domPath,
+        targetId: trigger.targetId,
+        fingerprint: afterFingerprint,
+      });
+    }
+    return {
+      startUrl: start.url,
+      startFingerprint: start.fingerprint.fingerprint,
+      salt,
+      steps,
     };
   }
 

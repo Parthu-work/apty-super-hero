@@ -2,13 +2,15 @@
  * DOM Config v2 (org policy `domReadinessV2`): the verify sweep, the
  * tenant config that becomes the Baseline, the merge preview of what 5.x
  * will run, and the drift check. The sweep and the check navigate the
- * crawl's tab; everything they report comes from `dom-verify`.
+ * crawl's tab and replay recorded click paths in it; everything they
+ * report comes from `dom-verify`, each page's reason included.
  */
 import {
   type DomConfigReport,
   parseTenantDomConfig,
   TENANT_CONFIG_MAX_CHARS,
 } from "@apty/browser-runtime/apty/dom-config/index";
+import { isReachReason } from "@apty/browser-runtime/apty/dom-verify/index";
 import { Button } from "@apty/ui/components/ui/button";
 import { Notice } from "@apty/ui/components/ui/notice";
 import { useTranslation } from "@apty/ui/i18n/context";
@@ -245,6 +247,14 @@ export function VerifyView({
                     elements: s.elements,
                   })}
                 </Wrapped>
+                {s.reason && (
+                  <span
+                    data-testid="verify-state-reason"
+                    data-reason={s.reason}
+                  >
+                    {` · ${t(`domConfig.verify.stateReason.${s.reason}`)}`}
+                  </span>
+                )}
                 {s.partial && ` · ${t("domConfig.verify.partialState")}`}
               </li>
             ))}
@@ -335,7 +345,9 @@ export function DriftView({
                           })
                         : t("domConfig.drift.stateFailed", {
                             state: pathOf(s.stateKey),
-                            reason: s.reason ?? "",
+                            reason: isReachReason(s.reason)
+                              ? t(`domConfig.verify.stateReason.${s.reason}`)
+                              : (s.reason ?? ""),
                           })}
                   </Wrapped>
                 </p>

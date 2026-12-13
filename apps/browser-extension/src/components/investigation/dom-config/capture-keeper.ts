@@ -9,7 +9,8 @@
  * captures are deleted when the keeper opens and before every write, after
  * the policy's `domConfigRetentionDays` (30 by default), and by Discard
  * capture or Clear results. A state URL is kept only when it carries no
- * record-shaped value (`keepableUrl`).
+ * record-shaped value (`keepableUrl`), a click path only when its start
+ * URL and frame keys may be kept (`keepableClickPath`).
  */
 import { domConfigRetentionDays, type OrgPolicyState } from "@apty/agent-core";
 import {
@@ -18,6 +19,7 @@ import {
 } from "@apty/browser-runtime/apty/dom-config/index";
 import {
   type DriftBaseline,
+  keepableClickPath,
   keepableUrl,
 } from "@apty/browser-runtime/apty/dom-verify/index";
 import { loadOrgPolicy } from "@apty/browser-runtime/runtime/org-policy";
@@ -86,6 +88,7 @@ function keptOutcome(
     states: outcome.states.map((visit) => ({
       ...visit,
       url: keepableUrl(visit.url ?? null),
+      clickPath: keepableClickPath(visit.clickPath),
       runs: visit.runs.map((run) => ({
         meta: run.meta,
         profile: { tags: {}, attributes: {} },

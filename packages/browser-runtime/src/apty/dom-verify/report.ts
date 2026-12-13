@@ -64,6 +64,7 @@ export function withVerification(
       stateKey: state.stateKey,
       status: state.status,
       ...(state.reason ? { reason: state.reason } : {}),
+      ...(state.detail ? { detail: state.detail } : {}),
       configsChecked: state.configsChecked,
       elements: state.elements,
       partial: state.partial,

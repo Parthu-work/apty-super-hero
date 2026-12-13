@@ -48,6 +48,8 @@ export interface PageCapture {
   runs: ProfileRun[];
   /** How the page was captured; the engine does not read it. */
   origin?: "crawl" | "manual" | "import";
+  /** For a page added by hand: the tab's URL when its first run was captured, only when it holds no withheld value (`keepableUrl`); the verify sweep loads it fresh. */
+  freshUrl?: string;
 }
 
 export interface ApplicationCapture {
@@ -138,7 +140,8 @@ export type RuleVerificationReason =
   | "harm-outweighs-rescue"
   | "budget"
   | "combined-harm"
-  | "no-fresh-state";
+  | "no-fresh-state"
+  | "states-not-verified";
 
 /** Design 5.3: elements the rule rescued and harmed, over the states it changed a selection in. */
 export interface RuleVerificationSummary {
@@ -156,6 +159,27 @@ export type VerifiedStateStatus =
   | "skipped"
   | "failed";
 
+/**
+ * Why a state gave no verdicts: a visit that kept its document (a repeat:
+ * `no-baseline`, `same-document`, `navigation-type`), a stop, a top frame
+ * that did not answer, or a state that could not be loaded fresh again:
+ * no URL and no click path (`no-path`), a page added by hand that no
+ * fresh load reproduces (`needs-se-steps`), a click path that could not
+ * be replayed (`click-path-failed`), or an arrival the state's
+ * fingerprint did not confirm (`state-not-confirmed`).
+ */
+export type VerifiedStateReason =
+  | "no-baseline"
+  | "same-document"
+  | "navigation-type"
+  | "stopped"
+  | "capture-unanswered"
+  | "replay-unanswered"
+  | "no-path"
+  | "needs-se-steps"
+  | "click-path-failed"
+  | "state-not-confirmed";
+
 export interface ReportVerification {
   status: "complete" | "partial" | "skipped";
   accepted: number;
@@ -165,7 +189,9 @@ export interface ReportVerification {
   states: Array<{
     stateKey: string;
     status: VerifiedStateStatus;
-    reason?: string;
+    reason?: VerifiedStateReason;
+    /** What the frame said when a click of the path was refused, for the JSON report. */
+    detail?: string;
     configsChecked: number;
     elements: number;
     partial: boolean;

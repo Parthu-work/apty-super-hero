@@ -11,12 +11,14 @@ import {
 } from "@apty/dom-snapshot";
 import {
   type ApplicationDiscoveryMode,
+  type ClickPath,
   type CrawlRow,
   captureFingerprint,
   crawlApplication,
 } from "../application-crawl.js";
 import type { PageDiscoverySource } from "../application-scoring.js";
 import { isUnsupportedPage } from "../dom-health.js";
+import { keepableUrl } from "../dom-verify/keepable.js";
 import { navigateTab, waitForDomStable } from "../page-navigation.js";
 import { pageIdentity } from "../route-key.js";
 import { buildDomConfigReport } from "./build-report.js";
@@ -103,6 +105,8 @@ export interface DomConfigStateVisit {
   pageId: string;
   /** Where a fresh document of the state loads from (DOM Config v2's verify sweep); null when a click reached it. */
   url: string | null;
+  /** For a state a click reached: the fresh load and the clicks that reach it again (the verify sweep and drift replay it). */
+  clickPath: ClickPath | null;
   runs: ProfileRun[];
   frames: DomConfigFrameInventoryEntry[];
   /** Why run 2 does not show the state run 1 showed, when it does not. */
@@ -284,7 +288,14 @@ export async function runDomConfigCapture(
         progress?.({ phase: "restoring", urlShape: toUrlShape(p.targetUrl) });
       }
     },
-    visit: async ({ stateId, source, fingerprint, routeKey, revisit }) => {
+    visit: async ({
+      stateId,
+      source,
+      fingerprint,
+      routeKey,
+      clickPath,
+      revisit,
+    }) => {
       const stateIndex = states.length + 1;
       const url = await liveUrl(tabId);
       const urlShape = toUrlShape(url);
@@ -297,9 +308,11 @@ export async function runDomConfigCapture(
           : urlShape,
         pageIds,
       );
+      const clicked = source === "safe-navigation-control";
       const visit: DomConfigStateVisit = {
         pageId,
-        url: source === "safe-navigation-control" ? null : url,
+        url: clicked ? null : url,
+        clickPath: clicked ? (clickPath ?? null) : null,
         runs: [],
         frames: [],
         revisitIssue: null,
@@ -475,7 +488,9 @@ export type CaptureCurrentStateOutcome =
 /**
  * Add one run of the tab exactly as it is now to the named page (R3.2b),
  * for states only a person can open: a modal, a form, a record. Never
- * navigates, clicks or reloads. The input capture is not changed.
+ * navigates, clicks or reloads. The input capture is not changed. A new
+ * page keeps the tab's URL when it may be kept (`freshUrl`): the verify
+ * sweep loads it fresh and checks the state is the one captured.
  */
 export async function captureCurrentState(
   tabId: number,
@@ -535,9 +550,16 @@ export async function captureCurrentState(
         )
         .map((page) => page.pageId)
     : [];
+  const freshUrl = keepableUrl(tab.url ?? null);
   const page: PageCapture = existing
     ? { ...existing, runs: [...existing.runs, captured.run] }
-    : { pageId, label: pageName, runs: [captured.run], origin: "manual" };
+    : {
+        pageId,
+        label: pageName,
+        runs: [captured.run],
+        origin: "manual",
+        ...(freshUrl ? { freshUrl } : {}),
+      };
   return {
     available: true,
     capture: {

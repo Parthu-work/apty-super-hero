@@ -20,8 +20,10 @@ vi.mock(
 import { aptySettings, exportedReport } from "./copy-format";
 import { createDomConfigStore, ruleChoicesOf } from "./dom-config-store";
 import {
+  clickAndManualOutcome,
   homePage,
   outcome,
+  REPORTS_PAGE,
   TAB_ID,
   verifyWorld,
 } from "./dom-config-test-fixtures";
@@ -178,5 +180,40 @@ describe("DOM Config v2 in the store", () => {
     expect(result.states[0]).toMatchObject({ checked: 6, notCheckable: 0 });
     const broken = result.states[0]!.breaking.map((b) => b.selector);
     expect(broken.every((selector) => !selector.includes("zz9y8x"))).toBe(true);
+  });
+
+  it("verifies the state a click reached and a page added by hand, keeps the path for drift, and says why the page without a URL was not", async () => {
+    const w = verifyWorld({ menu: true });
+    mockRunDomConfigCapture.mockResolvedValue(clickAndManualOutcome(w));
+    const store = createDomConfigStore({
+      keeper: keeper(),
+      sweepDeps: () => w.deps,
+      salt: () => "test-salt",
+    });
+    await store.start(TAB_ID);
+    store.setV2Enabled(true);
+    expect(await store.verify(TAB_ID)).toBe("verified");
+
+    const { report, driftBaseline } = store.getState();
+    expect(
+      report!.verification!.states.map((s) => [s.stateKey, s.status, s.reason]),
+    ).toEqual([
+      ["https://app.example.test/home", "verified", undefined],
+      [REPORTS_PAGE, "verified", undefined],
+      ["Home by hand", "verified", undefined],
+      ["Record", "unreachable", "needs-se-steps"],
+    ]);
+    expect(w.clicks.length).toBeGreaterThanOrEqual(2);
+    expect(
+      driftBaseline!.states.find((s) => s.stateKey === REPORTS_PAGE),
+    ).toMatchObject({ url: null, clickPath: w.reportsPath() });
+
+    w.clicks.length = 0;
+    expect(await store.checkDrift(TAB_ID)).toBe("checked");
+    const drift = store.getState().drift.result!;
+    expect(drift.states.find((s) => s.stateKey === REPORTS_PAGE)).toMatchObject(
+      { status: "checked" },
+    );
+    expect(w.clicks).toHaveLength(1);
   });
 });

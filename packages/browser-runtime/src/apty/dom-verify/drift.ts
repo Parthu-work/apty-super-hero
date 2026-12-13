@@ -9,18 +9,26 @@
  * hold only salted hashes of text; a selector is kept only when every
  * value in it is identifier-shaped, otherwise it becomes a shape token and
  * its element "drift not checkable". A state URL is kept only when it
- * holds no withheld value.
+ * holds no withheld value, and a click path only when its start URL and
+ * frame keys may be kept: such a state is reached again by replaying the
+ * path, with the verify sweep's checks (`reachState`).
  */
 import {
   hashWithSalt,
-  isIdentifierShaped,
   shapeToken,
-  toUrlShape,
   type VerifySelection,
   type VerifyVerdict,
 } from "@apty/dom-snapshot";
 import {
+  isCheckableSelector,
+  isKeepableFrameKey,
+  keepableClickPath,
+  keepableUrl,
+} from "./keepable.js";
+import {
+  type ClickPath,
   type ConfiguredFrameSelections,
+  reachState,
   type SweepDeps,
   type SweepState,
   VERIFY_REPLAY_REQUEST,
@@ -51,6 +59,9 @@ export interface DriftFrame {
 export interface DriftState {
   stateKey: string;
   url: string | null;
+  clickPath?: ClickPath;
+  fingerprint?: string;
+  origin?: SweepState["origin"];
   frames: DriftFrame[];
 }
 
@@ -90,44 +101,21 @@ const STABLE_VERDICTS: ReadonlySet<VerifyVerdict> = new Set([
   "POSITIONAL_STABLE",
 ]);
 
-const QUOTED = /"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'/g;
-const ID_OR_CLASS = /[#.]((?:[^\s#.[\]:>+~,()"'\\]|\\.)+)/g;
-
-function cssUnescape(value: string): string {
-  return value.replace(/\\(.)/g, "$1");
-}
-
-/** Every value a selector carries: quoted attribute values, ids and classes. */
-export function selectorValues(selector: string): string[] {
-  const values: string[] = [];
-  const unquoted = selector.replace(QUOTED, (_match, double, single) => {
-    values.push(cssUnescape(double ?? single ?? ""));
-    return '""';
-  });
-  for (const match of unquoted.matchAll(ID_OR_CLASS)) {
-    values.push(cssUnescape(match[1]!));
-  }
-  return values.filter((value) => value !== "");
-}
-
-export function isCheckableSelector(selector: string): boolean {
-  return selectorValues(selector).every(isIdentifierShaped);
-}
-
-/** The URL as is when nothing in it would be withheld, else null (that state cannot be revisited from the kept data). */
-export function keepableUrl(url: string | null): string | null {
-  if (!url) return null;
-  const hashAt = url.indexOf("#");
-  const base = hashAt < 0 ? url : url.slice(0, hashAt);
-  const fragment = hashAt < 0 ? "" : url.slice(hashAt + 1);
-  if (base.includes("?") || toUrlShape(base) !== base) return null;
-  const parts = fragment.split(/[/?&=]/).filter(Boolean);
-  return parts.every(isIdentifierShaped) ? url : null;
-}
-
 function keyParts(key: string): { tag: string; role: string } {
   const parts = key.split("|");
   return { tag: parts[2] ?? "", role: parts[3] ?? "" };
+}
+
+function keptReach(
+  state: SweepState,
+): Pick<DriftState, "clickPath" | "fingerprint" | "origin"> {
+  const clickPath =
+    state.url === null ? keepableClickPath(state.clickPath) : null;
+  return {
+    ...(clickPath ? { clickPath } : {}),
+    ...(state.fingerprint ? { fingerprint: state.fingerprint } : {}),
+    ...(state.origin ? { origin: state.origin } : {}),
+  };
 }
 
 /** The Configured selections of a sweep, minimised for keeping. */
@@ -141,11 +129,11 @@ export function driftBaseline(
     states: states.map((state) => ({
       stateKey: state.stateKey,
       url: keepableUrl(state.url),
+      ...keptReach(state),
       frames: configured
         .filter((frame) => frame.stateKey === state.stateKey)
         .map((frame) => {
-          const frameCheckable =
-            frame.frameKey === "top" || isIdentifierShaped(frame.frameKey);
+          const frameCheckable = isKeepableFrameKey(frame.frameKey);
           return {
             frameKey: frameCheckable
               ? frame.frameKey
@@ -192,11 +180,12 @@ export async function runDriftCheck(
     const elements = state.frames.flatMap((frame) => frame.elements);
     const notCheckable = elements.filter((e) => !e.checkable).length;
     const base = { stateKey: state.stateKey, notCheckable };
-    if (state.url === null || notCheckable === elements.length) {
+    const reachable = state.url !== null || state.clickPath !== undefined;
+    if (!reachable || notCheckable === elements.length) {
       states.push({
         ...base,
         status: "not-checkable",
-        reason: state.url === null ? "url" : "selectors",
+        reason: reachable ? "selectors" : "url",
         checked: 0,
         breaking: [],
         absent: 0,
@@ -204,7 +193,18 @@ export async function runDriftCheck(
       continue;
     }
     if (options.signal?.aborted) break;
-    await deps.visit({ stateKey: state.stateKey, url: state.url });
+    const reached = await reachState(deps, state);
+    if (!reached.ok) {
+      states.push({
+        ...base,
+        status: "failed",
+        reason: reached.reason,
+        checked: 0,
+        breaking: [],
+        absent: 0,
+      });
+      continue;
+    }
     const counts = new Map<string, number>();
     const live = await deps.frames();
     for (const frame of live) {
