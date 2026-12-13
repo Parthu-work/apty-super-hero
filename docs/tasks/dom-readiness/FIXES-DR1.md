@@ -773,14 +773,17 @@ does not build them.
 
 ## Status
 
-Started 5 Dec 2026. Nothing implemented yet; this file and
-[`dom-readiness-design.md`](../../development/dom-readiness-design.md) are the
-plan.
+Started 5 Dec 2026; implemented 13 Dec 2026 on one branch,
+`claude/sleepy-bell-2htm7c`, in one PR
+([#137](https://github.com/Parthu-work/apty-super-hero/pull/137)), as
+[`MASTER-DR1.md`](MASTER-DR1.md) asks. Everything new is behind the org
+policy flag `domReadinessV2`, off by default. Decisions D-DR1 to D-DR12
+([`decisions.md`](decisions.md)) are proposed, not confirmed.
 
-| Part | Branch | PR | State |
-|---|---|---|---|
-| B | `claude/dom-dr1-bugfixes` | — | not started |
-| F | `claude/dom-dr1-foundations` | — | not started |
-| V | `claude/dom-dr1-verifier` | — | not started |
-| S | `claude/dom-dr1-score-v2` | — | not started |
-| K | `claude/dom-dr1-calibration` | — | not started |
+| Part | State | Notes |
+|---|---|---|
+| B | done | B1–B19, each with a regression test. B10 keeps the legacy kernel and labels the assumed profile (`legacy-b10`). |
+| F | done | F4 engine parity: 1188 of 1188 vectors in Chromium. |
+| V | done | Frame messages for the sweep are `dom-config-verify-capture` and `dom-config-verify-replay`; DOM Readiness uses `dom-verify-capture` and `dom-verify-replay`. Rescue and harm follow D-DR12. Click-only and hand-added states are never verified (marked unreachable). |
+| S | done, with gaps | No application-type preset for the Baseline in the side panel; DOM Health's readiness section does not take an imported tenant config yet; no axe run on the new views. |
+| K | partial | K1–K4 done on the synthetic corpus. Weights are synthetic and provisional (designed AUC 0.56, fitted 0.31 out of fold); `thresholds.ts` is unchanged until real tenant data exists under the K3 contract. The real-tenant pilot (K4, D-DR11) has not run. |
