@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 import { BaselineChooser } from "./baseline-chooser";
 import { exportedReport, pathOf, type RuleChoices } from "./copy-format";
 import { type DomConfigState, ruleChoicesOf } from "./dom-config-store";
+import { PilotEvidenceButton } from "./pilot-evidence-button";
 import { Wrapped } from "./report-parts";
 import { verificationSummary } from "./verification-parts";
 
@@ -186,6 +187,7 @@ export function VerifyView({
           </ul>
         </Section>
       )}
+      {!running && <PilotEvidenceButton state={state} />}
       <BaselineChooser
         choice={state}
         disabled={running}
@@ -301,6 +303,7 @@ export function DriftView({
           </ul>
         </Section>
       )}
+      {!running && <PilotEvidenceButton state={state} />}
     </div>
   );
 }
