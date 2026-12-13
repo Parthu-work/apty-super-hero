@@ -496,6 +496,7 @@ function recordSelectorOutcome(
       break;
     case "INACCESSIBLE":
       state.selectorAnalysis.inaccessible++;
+      state.universe.inaccessible++;
       break;
   }
 }

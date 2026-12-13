@@ -556,11 +556,17 @@ export function resolveInComposedTree(
   frameKey = "",
 ): ComposedElementResolution {
   const hosts = shadowHostChain(el);
-  if (closedShadowHost(el)) {
-    // Apty's picker stops at a closed root's host and its lookup opens
-    // hosts through `host.shadowRoot`, so nothing inside can be targeted.
+  // Apty's picker stops at a closed root's host and its lookup opens
+  // hosts through `host.shadowRoot`, so nothing inside can be targeted.
+  const inaccessibleReason =
+    options.inaccessibleReason ??
+    (closedShadowHost(el) ? "closed-shadow-root" : undefined);
+  if (inaccessibleReason) {
     return {
-      ...inaccessible(),
+      ...resolveElement(el.getRootNode() as ParentNode, el, {
+        ...options,
+        inaccessibleReason,
+      }),
       elementRef: null,
       selection: null,
       shadowDepth: hosts.length,

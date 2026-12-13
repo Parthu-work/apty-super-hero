@@ -525,6 +525,14 @@ confidence was lowered:
 
 The thresholds read "any" and "most" literally and are unverified.
 
+**Inaccessible elements (B6).** A control inside a closed shadow root
+(reached through `chrome.dom.openOrClosedShadowRoot`) resolves through the
+engine's `inaccessibleReason` short-circuit as `INACCESSIBLE`, and the
+collector counts it in both `selectorAnalysis.inaccessible` and
+`elementUniverse.inaccessibleElements`. HIGH confidence requires fewer
+than 10% of the page's elements to be inaccessible, so this gate is now
+real; before B6 the universe count was always 0.
+
 ## Virtualized lists (`health-virtualized.ts`, WP B4)
 
 A virtualized grid or list renders only the rows in view, so an audit sees
