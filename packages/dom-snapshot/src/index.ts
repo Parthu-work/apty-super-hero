@@ -77,6 +77,13 @@ export {
   valueShapeClass,
 } from "./element-evidence.js";
 export {
+  collectElementRecordsWithElements,
+  type LiveElementIndex,
+  type LiveElementRecord,
+  type LiveElementRecordsResult,
+  liveElementIndex,
+} from "./element-evidence-live.js";
+export {
   buildElementRef,
   describeElementRef,
   ELEMENT_REF_VERSION,
@@ -232,3 +239,23 @@ export {
   queryParams,
   toUrlShape,
 } from "./value-shapes.js";
+export {
+  type CapturedElementSelections,
+  type CaptureSelectionsOptions,
+  type CaptureSelectionsResult,
+  captureSelections,
+  classifyPlayback,
+  type ReplayedElementSelections,
+  type ReplayedSelection,
+  type ReplaySelectionsOptions,
+  type ReplaySelectionsResult,
+  replaySelections,
+  ruleCanAffect,
+  selectionShape,
+  VERIFY_LIMITS,
+  type VerifyConfig,
+  type VerifyPartialKind,
+  type VerifySelection,
+  type VerifySelectionShape,
+  type VerifyVerdict,
+} from "./verify-in-frame.js";
