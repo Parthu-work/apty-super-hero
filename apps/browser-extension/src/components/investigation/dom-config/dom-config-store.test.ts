@@ -96,6 +96,7 @@ describe("createDomConfigStore", () => {
       coverageMarks: {},
       crawlMs: held.crawlMs,
       crawlOptions: held.crawlOptions,
+      drift: null,
       savedAt: "2026-11-13T10:00:00.000Z",
     });
 

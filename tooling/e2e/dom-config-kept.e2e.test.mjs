@@ -25,6 +25,7 @@ const KEPT_FIELDS = [
   "coverageMarks",
   "crawlMs",
   "crawlOptions",
+  "drift",
   "outcome",
   "savedAt",
 ];

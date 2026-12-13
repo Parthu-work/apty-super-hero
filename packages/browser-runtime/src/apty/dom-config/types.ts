@@ -13,13 +13,18 @@ export type {
   ZIndexSource,
 } from "@apty/dom-snapshot";
 
-import type { DomProfileV2 } from "@apty/dom-snapshot";
+import type { DomConfigSchema, DomProfileV2 } from "@apty/dom-snapshot";
+import type { RunType } from "../dom-evidence/run-types.js";
+import type { AptyDomConfig } from "./apty-export.js";
+import type { ElementEvidenceRun } from "./classify.js";
 import type { CaptureMinimisation } from "./value-lens.js";
 
 export type RunLabel = "initial" | "after-reload" | "repeat";
 
 export interface RunMeta {
   label: RunLabel;
+  /** The run type it earned (`classifyRun`, an import's own type); absent: read from `label`. */
+  runType?: RunType;
   /** Only ever copied from the input; the engine reads no clock. */
   capturedAt?: string;
   urlShape?: string;
@@ -117,6 +122,55 @@ export interface Rule {
    * stable on some page that sit on the same elements and would go too.
    */
   collateralClassTokens?: number;
+  /** Set by the verify sweep (DOM Config v2); absent when it did not run. */
+  verification?: RuleVerificationSummary;
+}
+
+export type RuleVerificationStatus =
+  | "accepted"
+  | "review"
+  | "rejected"
+  | "not-verified";
+
+export type RuleVerificationReason =
+  | "no-effect"
+  | "harm-only"
+  | "harm-outweighs-rescue"
+  | "budget"
+  | "combined-harm"
+  | "no-fresh-state";
+
+/** Design 5.3: elements the rule rescued and harmed, over the states it changed a selection in. */
+export interface RuleVerificationSummary {
+  status: RuleVerificationStatus;
+  rescued: number;
+  harmed: number;
+  reason?: RuleVerificationReason;
+  states: string[];
+}
+
+export type VerifiedStateStatus =
+  | "verified"
+  | "repeat"
+  | "unreachable"
+  | "skipped"
+  | "failed";
+
+export interface ReportVerification {
+  status: "complete" | "partial" | "skipped";
+  accepted: number;
+  review: number;
+  rejected: number;
+  notVerified: number;
+  states: Array<{
+    stateKey: string;
+    status: VerifiedStateStatus;
+    reason?: string;
+    configsChecked: number;
+    elements: number;
+    partial: boolean;
+  }>;
+  combinedPasses: number;
 }
 
 /** One Partial Selector condition: Apty keeps capture group 1 of `pattern` from the attribute's value. */
@@ -135,6 +189,8 @@ export interface PartialSelectorRule {
   exampleParts: string[];
   /** Values seen unchanged that the pattern also fits. */
   stableMatches: number;
+  /** Set by the verify sweep (DOM Config v2); absent when it did not run. */
+  verification?: RuleVerificationSummary;
 }
 
 export interface RejectedRule {
@@ -455,6 +511,29 @@ export interface DomConfigReport {
   piiCounts: PiiCounts;
   assumptions: Assumption[];
   openQuestions: string[];
+  /** DOM Config v2: the verify sweep's account; absent when it did not run. */
+  verification?: ReportVerification;
+  /** DOM Config v2: what 5.x will run, the Baseline merged with the exported overrides. */
+  effectiveConfig?: EffectiveConfig;
+}
+
+export type BaselineSource = "defaults" | "preset" | "tenant";
+
+/** Something the proposal holds that 5.x cannot express, left out of the export. */
+export interface InexpressibleItem {
+  setting: "ignoreElementSelectionConditions" | "ignoreDomChangeConditions";
+  condition: RuleCondition;
+  reason: string;
+}
+
+export interface EffectiveConfig {
+  baseline: BaselineSource;
+  overrides: AptyDomConfig;
+  /** `maxZIndex` is left out: 5.x stores it but nothing reads it (D-DR6). */
+  effective: Omit<DomConfigSchema, "maxZIndex">;
+  /** The overrides' partial rows replace a partial function the Baseline already had. */
+  replacesBaselinePartial: boolean;
+  inexpressible: InexpressibleItem[];
 }
 
 export interface DomConfigReportOptions {
@@ -464,6 +543,10 @@ export interface DomConfigReportOptions {
   applicationType?: string;
   /** The SE says the application is used in several languages. */
   multiLocale?: boolean;
+  /** The SE says the client deploys often (design, section 5.1, row 6). */
+  deploysOften?: boolean;
+  /** Element records per page and run, for element-observed change (correlation keys). */
+  elementEvidence?: Record<string, readonly ElementEvidenceRun[]>;
   coverage?: Partial<
     Record<CoverageKey, Exclude<CoverageStatus, "not-captured">>
   >;

@@ -1,5 +1,10 @@
 import type { DomConfigSchema } from "@apty/dom-snapshot";
-import type { PartialSelectorRule, Rule } from "../dom-config/types.js";
+import type {
+  PartialSelectorRule,
+  Rule,
+  RuleVerificationReason,
+  RuleVerificationStatus,
+} from "../dom-config/types.js";
 import type { RunType } from "../dom-evidence/run-types.js";
 import type {
   PrecomputedAnchorQuality,
@@ -75,18 +80,10 @@ export interface RuleTest {
   configId: string;
 }
 
-export type RuleVerificationStatus =
-  | "accepted"
-  | "review"
-  | "rejected"
-  | "not-verified";
-
-export type RuleVerificationReason =
-  | "no-effect"
-  | "harm-only"
-  | "harm-outweighs-rescue"
-  | "budget"
-  | "combined-harm";
+export type {
+  RuleVerificationReason,
+  RuleVerificationStatus,
+} from "../dom-config/types.js";
 
 export interface RuleVerification {
   ruleId: string;

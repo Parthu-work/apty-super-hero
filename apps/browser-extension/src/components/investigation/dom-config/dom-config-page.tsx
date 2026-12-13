@@ -11,6 +11,7 @@ import { Button } from "@apty/ui/components/ui/button";
 import { Notice } from "@apty/ui/components/ui/notice";
 import { useTranslation } from "@apty/ui/i18n/context";
 import { type ReactNode, useEffect, useId, useRef } from "react";
+import { useDomReadinessV2 } from "../../../hooks/use-dom-readiness-v2";
 import { recordDomConfigRun } from "../../../services/cases";
 import { chatHandoff } from "../../../state/chat-handoff";
 import {
@@ -27,6 +28,7 @@ import {
   type DomConfigStore,
   domConfigStore,
   holdsAddedPages,
+  ruleChoicesOf,
   useDomConfigState,
 } from "./dom-config-store";
 import { ExportMenu } from "./export-menu";
@@ -42,6 +44,7 @@ import { SettingsView } from "./settings-view";
 import { ByHandRows, SetupBody, StartFooter } from "./setup-view";
 import { useTabLockHolder } from "./tab-lock";
 import { usePageSupport } from "./use-page-support";
+import { DriftView, VerifyView } from "./verify-view";
 import { WarningsView } from "./warnings-view";
 
 /** What the engine could not measure, and the open questions behind the settings. */
@@ -83,10 +86,13 @@ async function sha256Hex(text: string): Promise<string> {
 export function DomConfigPage({
   ignoredRoots = [],
   store = domConfigStore,
+  v2Enabled: v2Override,
 }: {
   /** Settings → Troubleshooting: overlays to leave out, on top of the built-in list. */
   ignoredRoots?: readonly string[];
   store?: DomConfigStore;
+  /** Tests set DOM Config v2 directly; otherwise the org policy decides. */
+  v2Enabled?: boolean;
 }) {
   const { t } = useTranslation();
   const { sessionId } = useChatContext();
@@ -99,6 +105,10 @@ export function DomConfigPage({
   useEffect(() => {
     void store.checkKept();
   }, [store]);
+  const v2Policy = useDomReadinessV2();
+  const v2Enabled = v2Override ?? v2Policy;
+  useEffect(() => store.setV2Enabled(v2Enabled), [store, v2Enabled]);
+  const choices = ruleChoicesOf(state);
   // K26 (C4): each capture held while a case is open goes into the case, counts only.
   const runIds = useRef(new WeakMap<object, string>());
   const heldReport = state.phase === "report" ? state.report : null;
@@ -238,7 +248,7 @@ export function DomConfigPage({
           t("domConfig.tabs.rules"),
           <RulesView
             report={report}
-            choices={state}
+            choices={choices}
             onChoice={(ruleId, included) =>
               store.setRuleChoice(ruleId, included)
             }
@@ -251,7 +261,13 @@ export function DomConfigPage({
       case "partial":
         return shell(
           t("domConfig.partial.title"),
-          <PartialSelectorsView report={report} />,
+          <PartialSelectorsView
+            report={report}
+            choices={choices}
+            onChoice={(ruleId, included) =>
+              store.setRuleChoice(ruleId, included)
+            }
+          />,
         );
       case "proposed":
         return shell(
@@ -283,6 +299,39 @@ export function DomConfigPage({
             onMark={(key, mark) =>
               store.setCoverageMark(key, mark, ignoredRoots)
             }
+          />,
+        );
+      case "verify":
+        if (!state.v2Enabled) break;
+        return shell(
+          t("domConfig.verify.title"),
+          <VerifyView
+            state={state}
+            report={report}
+            disabledReason={captureBlocked}
+            onVerify={() => {
+              if (target.tabId !== null) {
+                void store.verify(target.tabId, ignoredRoots);
+              }
+            }}
+            onStop={() => store.stopCheck()}
+            onSkip={(skip) => store.setSkipVerification(skip)}
+            onTenantConfig={(config) => store.setTenantConfig(config)}
+          />,
+        );
+      case "drift":
+        if (!state.v2Enabled) break;
+        return shell(
+          t("domConfig.drift.title"),
+          <DriftView
+            state={state}
+            disabledReason={captureBlocked}
+            onCheck={() => {
+              if (target.tabId !== null) {
+                void store.checkDrift(target.tabId, ignoredRoots);
+              }
+            }}
+            onStop={() => store.stopCheck()}
           />,
         );
       case "warnings":
@@ -342,7 +391,7 @@ export function DomConfigPage({
           <div className="space-y-2">
             <ExportMenu
               report={report}
-              choices={state}
+              choices={choices}
               onExported={(settings) => {
                 store.markExported();
                 const runId = state.capture
@@ -367,7 +416,7 @@ export function DomConfigPage({
               <Button
                 variant="secondary"
                 onClick={() =>
-                  chatHandoff.request(domConfigHandoff(report, state, t))
+                  chatHandoff.request(domConfigHandoff(report, choices, t))
                 }
               >
                 {t("domConfig.page.ask")}

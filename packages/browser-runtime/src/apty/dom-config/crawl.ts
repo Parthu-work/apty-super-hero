@@ -101,6 +101,8 @@ export interface DomConfigInventoryEntry {
 
 export interface DomConfigStateVisit {
   pageId: string;
+  /** Where a fresh document of the state loads from (DOM Config v2's verify sweep); null when a click reached it. */
+  url: string | null;
   runs: ProfileRun[];
   frames: DomConfigFrameInventoryEntry[];
   /** Why run 2 does not show the state run 1 showed, when it does not. */
@@ -297,6 +299,7 @@ export async function runDomConfigCapture(
       );
       const visit: DomConfigStateVisit = {
         pageId,
+        url: source === "safe-navigation-control" ? null : url,
         runs: [],
         frames: [],
         revisitIssue: null,

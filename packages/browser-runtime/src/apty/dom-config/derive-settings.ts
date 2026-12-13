@@ -176,7 +176,7 @@ function nameStats(pages: AnalyzedPage[]): Map<string, NameStats> {
         occurrences: 0,
         pii: 0,
       };
-      if (item.bucket === "stable") {
+      if (item.bucket === "stable" || item.bucket === "verified-stable") {
         entry.stable++;
         if (item.verified) entry.verified++;
         entry.occurrences += item.count;

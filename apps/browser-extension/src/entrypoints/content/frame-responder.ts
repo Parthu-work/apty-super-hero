@@ -38,6 +38,7 @@ import {
   testStoredElement,
   toReadinessFrameConfigs,
 } from "@apty/dom-snapshot";
+import { handleDomVerifyMessage } from "./dom-verify-responder";
 import { startCapture, stopCapture } from "./element-capture";
 import {
   HISTORY_API_EVENT,
@@ -865,7 +866,7 @@ export function handleFrameMessage(
       sendResponse({ success: true, data: { armed: false } });
       return true;
     default:
-      return false;
+      return handleDomVerifyMessage(message, sendResponse);
   }
 }
 

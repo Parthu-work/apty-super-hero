@@ -3,23 +3,38 @@
  * labels come in already translated. Every copy and export uses the rules
  * the SE left included, never the full list.
  */
-import type {
-  DomConfigPartialSelectorRule,
-  DomConfigReport,
-  DomConfigRule,
-  DomConfigRuleCondition,
+import {
+  type AptyDomConfig,
+  type DomConfigBaselineSource,
+  type DomConfigPartialSelectorRule,
+  type DomConfigReport,
+  type DomConfigRule,
+  type DomConfigRuleCondition,
+  effectiveConfig,
+  isExportedV2,
+  toAptyDomConfig,
+  toAptyDomConfigV2,
 } from "@apty/browser-runtime/apty/dom-config/index";
+import type { DomConfigSchema } from "@apty/dom-snapshot";
+
+export interface DomConfigBaseline {
+  source: DomConfigBaselineSource;
+  schema: DomConfigSchema;
+}
 
 export interface RuleChoices {
   ruleChoices: Record<string, boolean>;
   includeReview: boolean;
   includeRecordSpecific: boolean;
+  /** DOM Config v2 (org policy `domReadinessV2`): verification decides what is on; null exports as before. */
+  v2?: { baseline: DomConfigBaseline } | null;
 }
 
 export function isRuleIncluded(
   rule: DomConfigRule,
   choices: RuleChoices,
 ): boolean {
+  if (choices.v2) return isExportedV2(rule, choices.ruleChoices);
   if (rule.group === "record-specific") {
     return (
       choices.includeRecordSpecific && (choices.ruleChoices[rule.id] ?? true)
@@ -31,15 +46,44 @@ export function isRuleIncluded(
   );
 }
 
-/** The report as exported: only the included rules. */
+export function isPartialIncluded(
+  row: DomConfigPartialSelectorRule,
+  choices: RuleChoices,
+): boolean {
+  return choices.v2 ? isExportedV2(row, choices.ruleChoices) : true;
+}
+
+/** The report as exported: only the included rules; with v2, also its merge with the Baseline. */
 export function exportedReport(
   report: DomConfigReport,
   choices: RuleChoices,
 ): DomConfigReport {
-  return {
+  const exported = {
     ...report,
     rules: report.rules.filter((rule) => isRuleIncluded(rule, choices)),
+    partialSelectors: report.partialSelectors.filter((row) =>
+      isPartialIncluded(row, choices),
+    ),
   };
+  return choices.v2
+    ? {
+        ...exported,
+        effectiveConfig: effectiveConfig(
+          choices.v2.baseline,
+          toAptyDomConfigV2(report, choices.ruleChoices),
+        ),
+      }
+    : exported;
+}
+
+/** The Apty settings file: DOM Settings overrides only. */
+export function aptySettings(
+  report: DomConfigReport,
+  choices: RuleChoices,
+): AptyDomConfig {
+  return choices.v2
+    ? toAptyDomConfigV2(report, choices.ruleChoices).overrides
+    : toAptyDomConfig(exportedReport(report, choices));
 }
 
 /** A page's URL shape without its origin: `/patients/:id/chart?tab`. */

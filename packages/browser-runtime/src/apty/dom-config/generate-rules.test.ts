@@ -12,19 +12,21 @@ import type { Rule } from "./types";
 type Attrs = Record<string, Values>;
 
 /** Pages of two runs each, as `[first, second]` attribute maps. */
-function rulesFor(...pages: Array<[Attrs, Attrs?]>) {
-  return generateRules(
-    pages.map(
-      ([first, second], i) =>
-        analyze(
-          [
-            run("initial", profile(first)),
-            run("after-reload", profile(second ?? first)),
-          ],
-          `p${i + 1}`,
-        ).classified,
-    ),
+function pagesOf(...pages: Array<[Attrs, Attrs?]>) {
+  return pages.map(
+    ([first, second], i) =>
+      analyze(
+        [
+          run("initial", profile(first)),
+          run("after-reload", profile(second ?? first)),
+        ],
+        `p${i + 1}`,
+      ).classified,
   );
+}
+
+function rulesFor(...pages: Array<[Attrs, Attrs?]>) {
+  return generateRules(pagesOf(...pages));
 }
 
 const conditions = (rule: Rule) =>
@@ -138,31 +140,40 @@ describe("generateRules", () => {
   });
 
   it("deduplicates across pages and compacts where the union is exact", () => {
-    const { rules } = rulesFor(
+    // Heuristic buckets apply only to values no run verified: a page seen once.
+    const single = analyze(
       [
-        {
-          href: values("/a?nocache=1"),
-          src: values("/i.png?nocache=1"),
-          id: values("ui-id-1", "ui-id-2", "ui-tab-1", "ui-tab-2"),
-          class: values("even", "odd", "selected"),
-          "aria-expanded": values("true"),
-          "aria-selected": values("false"),
-          width: values("100%"),
-          height: values("20%"),
-        },
-        {
-          href: values("/a?nocache=2"),
-          src: values("/i.png?nocache=2"),
-          id: values("ui-id-5", "ui-id-6", "ui-tab-5", "ui-tab-6"),
-          class: values("even", "odd", "selected"),
-          "aria-expanded": values("true"),
-          "aria-selected": values("false"),
-          width: values("100%"),
-          height: values("20%"),
-        },
+        run(
+          "initial",
+          profile({
+            class: values("even", "odd", "selected"),
+            "aria-expanded": values("true"),
+            "aria-selected": values("false"),
+            width: values("100%"),
+            height: values("20%"),
+          }),
+        ),
       ],
-      [{ id: values("ui-id-3", "ui-id-4") }, { id: values("ui-id-7") }],
-    );
+      "p3",
+    ).classified;
+    const { rules } = generateRules([
+      ...pagesOf(
+        [
+          {
+            href: values("/a?nocache=1"),
+            src: values("/i.png?nocache=1"),
+            id: values("ui-id-1", "ui-id-2", "ui-tab-1", "ui-tab-2"),
+          },
+          {
+            href: values("/a?nocache=2"),
+            src: values("/i.png?nocache=2"),
+            id: values("ui-id-5", "ui-id-6", "ui-tab-5", "ui-tab-6"),
+          },
+        ],
+        [{ id: values("ui-id-3", "ui-id-4") }, { id: values("ui-id-7") }],
+      ),
+      single,
+    ]);
     expect(rules.map(conditions)).toEqual([
       "Attribute Value id Regex ^ui-(?:id-\\d+|tab-\\d+)$",
       "Attribute Value href Contains nocache OR Attribute Value src Contains nocache",
@@ -179,6 +190,44 @@ describe("generateRules", () => {
       "review",
       "review",
     ]);
+  });
+
+  it("writes an unverified build hash as a review rule from the shape library, main only when the client deploys often and no next build was compared", () => {
+    const page = (runType?: "next-build") =>
+      analyze([
+        run(
+          "initial",
+          profile({ class: values("css-1a2b3c", "MuiButton-root") }),
+          {
+            ...(runType ? { runType } : {}),
+          },
+        ),
+      ]).classified;
+    const review = generateRules([page()]).rules;
+    expect(review.map(conditions)).toEqual([
+      "Attribute Value class Regex (?:^|\\s)(?:css-(?=[a-z]*\\d)[a-z0-9]{5,}(?:-[A-Za-z0-9_]+)?)(?:\\s|$)",
+    ]);
+    expect(review[0]).toMatchObject({ group: "review", evidence: "pattern" });
+    expect(review[0]!.reason).toContain("build hash (emotion)");
+    expect(
+      generateRules([page()], { deploysOften: true }).rules[0]?.group,
+    ).toBe("main");
+    expect(
+      generateRules([page("next-build")], { deploysOften: true }).rules[0]
+        ?.group,
+    ).toBe("review");
+  });
+
+  it("writes no heuristic rule for a state, layout or record value seen unchanged in every run (verified stable, design 5.1)", () => {
+    const { rules } = rulesFor([
+      {
+        class: values("even", "odd"),
+        "aria-expanded": values("true"),
+        width: values("100%"),
+        "data-key": values("3f2504e0-4f89-11d3-9a0c-0305e82c3301"),
+      },
+    ]);
+    expect(rules).toEqual([]);
   });
 
   it("writes one rule when the same pattern is both observed changing and seen by shape", () => {

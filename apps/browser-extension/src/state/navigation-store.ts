@@ -22,7 +22,9 @@ type SubView =
   | "coverage"
   | "warnings"
   | "capture"
-  | "import";
+  | "import"
+  | "verify"
+  | "drift";
 
 export interface NavigationState {
   drawerOpen: boolean;
