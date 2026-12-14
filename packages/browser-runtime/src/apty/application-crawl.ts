@@ -28,6 +28,7 @@ import { peekTabRequests } from "./network-capture-session.js";
 import {
   type ClickCandidateResult,
   clickDiscoveredLink,
+  clickRecordedControl,
   clickSafeNavigationCandidate,
   collectPageLinks,
   collectSafeNavigationCandidates,
@@ -222,6 +223,7 @@ interface RecordedClick {
   frameKey?: string;
   domPath?: string;
   targetId?: string;
+  action?: "click" | "dblclick";
 }
 
 /**
@@ -230,12 +232,13 @@ interface RecordedClick {
  * (B4). A key no frame carries, or two frames carry, fails the click. The
  * frame clicks only the one element the path resolves to, and only while
  * it is still the same safe control (B2, B5). DOM Config's verify sweep
- * replays click paths through this too.
+ * replays click paths through this too, and the SE's recorded clicks
+ * (`recorded`) with their own rule.
  */
 export async function clickRecorded(
   tabId: number,
   clicks: ClickContext,
-  kind: "control" | "link",
+  kind: "control" | "link" | "recorded",
   recorded: RecordedClick,
 ): Promise<ClickCandidateResult> {
   const resolved =
@@ -256,6 +259,14 @@ export async function clickRecorded(
     targetId: recorded.targetId ?? "",
     salt: clicks.salt,
   };
+  if (kind === "recorded") {
+    return clickRecordedControl(
+      tabId,
+      resolved.frameId,
+      target,
+      recorded.action ?? "click",
+    );
+  }
   return kind === "control"
     ? clickSafeNavigationCandidate(tabId, resolved.frameId, target)
     : clickDiscoveredLink(tabId, resolved.frameId, target);
@@ -437,6 +448,9 @@ export interface ClickPathStep {
   domPath: string;
   targetId: string;
   fingerprint: string;
+  /** A click the SE recorded: replayed with the recorded-control rule, not the navigation-candidate one. */
+  recorded?: true;
+  action?: "click" | "dblclick";
 }
 
 /**
@@ -452,6 +466,8 @@ export interface ClickPath {
   /** The salt the steps' `targetId`s were computed with. */
   salt: string;
   steps: ClickPathStep[];
+  /** The SE recorded it; only the start's origin and path are kept on the device. */
+  recorded?: true;
 }
 
 export interface CrawlVisitContext {

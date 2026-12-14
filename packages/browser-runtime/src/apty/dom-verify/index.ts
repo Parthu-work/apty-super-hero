@@ -12,6 +12,7 @@ export {
 export {
   isCheckableSelector,
   keepableClickPath,
+  keepableRecordedPath,
   keepableUrl,
   selectorValues,
 } from "./keepable.js";

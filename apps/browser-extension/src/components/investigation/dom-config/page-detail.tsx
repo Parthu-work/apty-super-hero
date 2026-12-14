@@ -17,6 +17,7 @@ import { toneTextClass } from "../tone-classes";
 import { download, pathOf, profileFileName } from "./copy-format";
 import type { PageRow } from "./dom-config-store";
 import { RowSummary, RUN_LABEL, RunChips, rowName } from "./progress-view";
+import { RecordedPathSummary } from "./record-path-panel";
 import { Wrapped } from "./report-parts";
 
 type PageSummary = DomConfigReport["pages"][number];
@@ -127,12 +128,21 @@ function RawProfileDownload({ page, run }: { page: HeldPage; run: number }) {
   );
 }
 
+/** What a held page's recorded path can be asked to do. */
+export interface PathActions {
+  disabled: boolean;
+  onSetStart: (pageId: string) => Promise<"set" | "different" | "busy">;
+  onRemove: (pageId: string) => void;
+}
+
 function PageDetail({
   summary,
   page,
+  paths,
 }: {
   summary: PageSummary;
   page: HeldPage;
+  paths?: PathActions;
 }) {
   const { t } = useTranslation();
   const noise = summary.diffs.filter(
@@ -145,6 +155,14 @@ function PageDetail({
     });
   return (
     <div className="mt-1.5 space-y-2 border-t pt-1.5 text-xs">
+      {page.recordedPath && paths && (
+        <RecordedPathSummary
+          path={page.recordedPath}
+          disabled={paths.disabled}
+          onSetStart={() => paths.onSetStart(page.pageId)}
+          onRemove={() => paths.onRemove(page.pageId)}
+        />
+      )}
       <section aria-label={t("domConfig.detail.runs")} className="space-y-1">
         <h5 className="font-medium text-foreground">
           {t("domConfig.detail.runs")}
@@ -263,10 +281,12 @@ export function PageList({
   rows,
   report,
   capture,
+  paths,
 }: {
   rows: PageRow[];
   report: DomConfigReport;
   capture: DomConfigApplicationCapture;
+  paths?: PathActions;
 }) {
   const { t } = useTranslation();
   const id = useId();
@@ -316,7 +336,7 @@ export function PageList({
                     page: rowName(row),
                   })}
                 >
-                  <PageDetail summary={summary} page={page} />
+                  <PageDetail summary={summary} page={page} paths={paths} />
                 </div>
               )}
             </li>

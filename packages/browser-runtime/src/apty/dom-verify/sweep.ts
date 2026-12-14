@@ -80,10 +80,17 @@ export interface SweepState {
   url: string | null;
   /** For a state only a click reaches: its start, loaded fresh, then the recorded clicks. */
   clickPath?: ClickPath;
-  /** The state fingerprint a fresh load must reproduce; set for a page added by hand. */
+  /** The state fingerprint a fresh load (or the end of its click path) must reproduce; set for a page added by hand. */
   fingerprint?: string;
   origin?: "crawl" | "manual" | "import";
+  /** Why the SE's recorded path to this state is not replayed; the state is not visited. */
+  blocked?: BlockedPathReason;
 }
+
+export type BlockedPathReason = Extract<
+  VerifiedStateReason,
+  "path-needs-typing" | "path-unsafe-step" | "path-start-unknown"
+>;
 
 export interface ClickReply {
   clicked: boolean;
@@ -203,10 +210,12 @@ type PassOutcome =
       detail?: string;
     };
 
-type ReachReason = Extract<
-  VerifiedStateReason,
-  "no-path" | "needs-se-steps" | "click-path-failed" | "state-not-confirmed"
->;
+type ReachReason =
+  | Extract<
+      VerifiedStateReason,
+      "no-path" | "needs-se-steps" | "click-path-failed" | "state-not-confirmed"
+    >
+  | BlockedPathReason;
 
 export type ReachOutcome =
   | { ok: true }
@@ -217,6 +226,9 @@ const REACH_REASONS: ReadonlySet<string> = new Set<ReachReason>([
   "needs-se-steps",
   "click-path-failed",
   "state-not-confirmed",
+  "path-needs-typing",
+  "path-unsafe-step",
+  "path-start-unknown",
 ]);
 
 /** Whether a drift or sweep reason says the state could not be reached again (rather than a frame error). */
@@ -226,13 +238,17 @@ export function isReachReason(
   return reason !== undefined && REACH_REASONS.has(reason);
 }
 
-/** Why a state with neither a URL nor a click path cannot be loaded fresh. */
+/** Why a state with neither a URL nor a click path, or with a blocked recorded path, cannot be loaded fresh. */
 function unreachableReason(state: SweepState): ReachReason {
+  if (state.blocked) return state.blocked;
   return state.origin === "manual" ? "needs-se-steps" : "no-path";
 }
 
 function canLoadFresh(state: SweepState): boolean {
-  return state.url !== null || state.clickPath !== undefined;
+  return (
+    state.blocked === undefined &&
+    (state.url !== null || state.clickPath !== undefined)
+  );
 }
 
 /**
@@ -247,6 +263,7 @@ export async function reachState(
   deps: SweepDeps,
   state: SweepState,
 ): Promise<ReachOutcome> {
+  if (state.blocked) return { ok: false, reason: state.blocked };
   const notConfirmed: ReachReason =
     state.origin === "manual" ? "needs-se-steps" : "state-not-confirmed";
   if (state.url !== null) {
@@ -276,6 +293,8 @@ export async function reachState(
         detail: `step ${index + 1}: ${click.reason ?? "not clicked"}`,
       };
     }
+    // A recorded click whose screen the SE left before it settled has no arrival to confirm.
+    if (step.recorded && step.fingerprint === "") continue;
     if ((await deps.fingerprint(step.fingerprint)) !== step.fingerprint) {
       return index === path.steps.length - 1
         ? { ok: false, reason: "state-not-confirmed" }
@@ -285,6 +304,14 @@ export async function reachState(
             detail: `step ${index + 1}: another state`,
           };
     }
+  }
+  const arrived = path.steps.at(-1)?.fingerprint ?? path.startFingerprint;
+  if (
+    state.fingerprint !== undefined &&
+    state.fingerprint !== arrived &&
+    (await deps.fingerprint(state.fingerprint)) !== state.fingerprint
+  ) {
+    return { ok: false, reason: "state-not-confirmed" };
   }
   return { ok: true };
 }

@@ -59,6 +59,17 @@ export {
   DOM_CONFIG_TOOL_VERSION,
 } from "./limits.js";
 export { type MinimiseOptions, minimiseCapture } from "./minimise.js";
+export type {
+  PathEvent as DomConfigPathEvent,
+  RecordingStepView as DomConfigRecordingStep,
+  RecordingView as DomConfigRecordingView,
+} from "./record-path.js";
+export {
+  currentPathStart,
+  type PathRecording as DomConfigPathRecording,
+  type PathRecordingOptions as DomConfigPathRecordingOptions,
+  startPathRecording,
+} from "./record-path-chrome.js";
 export { renderDomConfigMarkdown } from "./render-markdown.js";
 export {
   applicationPreset,
@@ -83,6 +94,8 @@ export type {
   PageCapture as DomConfigPageCapture,
   PartialSelectorRule as DomConfigPartialSelectorRule,
   ProfileRun as DomConfigRun,
+  RecordedPath as DomConfigRecordedPath,
+  RecordedPathStep as DomConfigRecordedPathStep,
   ReportVerification as DomConfigReportVerification,
   Rule as DomConfigRule,
   RuleCondition as DomConfigRuleCondition,

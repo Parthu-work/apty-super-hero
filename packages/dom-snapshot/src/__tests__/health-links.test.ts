@@ -2,8 +2,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   collectDiscoverableLinks,
   collectSafeNavigationCandidates,
+  isReplayableRecordedControl,
   isSafeNavigationCandidate,
   isSafeToDiscover,
+  recordedControlFor,
+  recordedTargetOf,
   resolveDomPath,
 } from "../health-links";
 import { loadErpFixture } from "./fixtures/erp/load-fixture";
@@ -344,5 +347,58 @@ describe("discovery in the composed tree", () => {
     expect(
       collectSafeNavigationCandidates(document).map((c) => c.text),
     ).toEqual(["Shown"]);
+  });
+});
+
+describe("recorded path controls", () => {
+  const clickPath = (element: Element): EventTarget[] => {
+    const path: EventTarget[] = [];
+    for (let node: Node | null = element; node; node = node.parentNode) {
+      path.push(node);
+    }
+    return path;
+  };
+
+  it("takes a click on a cell's text to mean the grid cell, and keeps no text but the display label", () => {
+    setHtml(
+      `<div role="grid"><div role="row"><div role="gridcell"><span id="t">ACME Corp</span></div></div></div>`,
+    );
+    const target = recordedTargetOf(clickPath(document.getElementById("t")!));
+    expect(target?.getAttribute("role")).toBe("gridcell");
+
+    const control = recordedControlFor(target!, { salt: "s" });
+    expect(resolveDomPath(document, control.domPath)).toBe(target);
+    expect(control.domPath).not.toContain("ACME");
+    expect(control.targetId).not.toContain("ACME");
+    expect(control.label).toBe("ACME Corp");
+    expect(isReplayableRecordedControl(control)).toBe(true);
+  });
+
+  it("takes the element clicked when no control encloses it, and nothing inside an excluded element", () => {
+    setHtml(`<div id="shell"><p id="p">Text</p></div>`);
+    const p = document.getElementById("p")!;
+    expect(recordedTargetOf(clickPath(p))).toBe(p);
+    expect(
+      recordedTargetOf(clickPath(p), (element) => element.id === "shell"),
+    ).toBeNull();
+    expect(recordedTargetOf([document, window])).toBeNull();
+  });
+
+  it("never lets a replay click a destructive-looking or submit-like control", () => {
+    setHtml(
+      `<button id="del">Delete order</button>
+       <form><button id="go" type="submit">Go</button></form>
+       <div role="button" id="wrap"><input type="button" value="Run"></div>
+       <button id="open">Open</button>`,
+    );
+    const of = (id: string) =>
+      recordedControlFor(document.getElementById(id)!, { salt: "s" });
+    expect(of("del").looksDestructive).toBe(true);
+    expect(of("go").submitLike).toBe(true);
+    expect(of("wrap").submitLike).toBe(true);
+    for (const id of ["del", "go", "wrap"]) {
+      expect(isReplayableRecordedControl(of(id))).toBe(false);
+    }
+    expect(isReplayableRecordedControl(of("open"))).toBe(true);
   });
 });

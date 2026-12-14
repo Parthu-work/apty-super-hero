@@ -36,7 +36,9 @@
  *   Baseline choices (application type, tenant config, the notices for
  *   JavaScript it does not run and an import error) and a DOM Readiness
  *   result; DOM Config's verify view with its Baseline and merge preview,
- *   its verification results, and the drift check.
+ *   its verification results, and the drift check; and recording a path
+ *   to a page added by hand (steps, the typing warning, the held path)
+ *   and the path in page detail.
  * - `options`: every Options tab at 1280 px, every tab again at 375 px (no
  *   sideways scroll, the tabs stay at the top while the page scrolls, arrow
  *   keys and End move between them), and the widget network calls with a
@@ -1093,6 +1095,80 @@ const SURFACES = {
             `${theme} DOM Config drift check`,
           );
           await back();
+          await panel.getByRole("button", { name: /^Clear results/ }).click();
+          await panel.close();
+          await target.close();
+        } finally {
+          await setTestPolicy(browser, { aptyClientRecord: "optional" });
+        }
+      },
+    "side panel, DOM Config recording a path to a page added by hand, its steps and warnings, and the path in page detail":
+      async (theme) => {
+        await setTestPolicy(browser, READINESS_POLICY);
+        try {
+          const target = await browser.context.newPage();
+          await target.goto(`${domConfigApp.origin}/home`);
+          const panel = await openSidePanel(browser, model, target);
+          await panel.setViewportSize(SIDE_PANEL);
+          await assertThemeApplied(panel, theme);
+          await openToolPage(panel, "DOM config");
+          await panel
+            .getByRole("button", { name: /^Capture current state/ })
+            .click();
+          const recorder = panel.getByRole("region", {
+            name: "Path to this page",
+          });
+          await recorder.waitFor();
+          await assertNoSeriousViolations(
+            panel,
+            `${theme} DOM Config capture with path recording`,
+          );
+
+          await recorder.getByRole("button", { name: "Record a path" }).click();
+          await recorder.getByText("Recording your clicks. Steps: 0").waitFor();
+          await target.bringToFront();
+          await target.locator('input[name="search"]').fill("4472");
+          await recorder.getByText(/^You typed while recording/).waitFor();
+          await target.locator("#m-reports").click();
+          await recorder.getByText("Recording your clicks. Steps: 1").waitFor();
+          await assertNoSeriousViolations(
+            panel,
+            `${theme} DOM Config recording a path, with a typing warning`,
+          );
+
+          await recorder.getByRole("button", { name: "Stop" }).click();
+          await recorder.getByText(/^Path recorded\. Steps: 1/).waitFor();
+          await assertNoSeriousViolations(
+            panel,
+            `${theme} DOM Config recorded path held for capture`,
+          );
+
+          await panel.getByLabel("Page name").fill("Reports by hand");
+          await panel
+            .getByRole("button", {
+              name: "Capture now: add a run of the current tab as it is",
+            })
+            .click();
+          await panel.getByText("Captured run 1 of Reports by hand.").waitFor();
+          await panel
+            .getByRole("button", { name: "Back", exact: true })
+            .click();
+          await panel.getByRole("button", { name: /^Pages/ }).click();
+          await panel
+            .getByRole("region", { name: "Pages" })
+            .getByRole("button", { name: /^Reports by hand/ })
+            .click();
+          await panel
+            .getByRole("region", { name: "Details of Reports by hand" })
+            .getByRole("button", { name: "Use this as the start" })
+            .waitFor();
+          await assertNoSeriousViolations(
+            panel,
+            `${theme} DOM Config page detail with a recorded path`,
+          );
+          await panel
+            .getByRole("button", { name: "Back", exact: true })
+            .click();
           await panel.getByRole("button", { name: /^Clear results/ }).click();
           await panel.close();
           await target.close();

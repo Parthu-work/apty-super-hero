@@ -2,10 +2,12 @@
  * What may be kept on the device with a capture (D-DR8): a state URL only
  * when it holds no withheld value, a selector only when every value in it
  * is identifier-shaped, and a click path only when its start URL and its
- * frame keys may be kept.
+ * frame keys may be kept. A path the SE recorded keeps only its start's
+ * origin and path: the rest of its URL often carries record values.
  */
 import { isIdentifierShaped, toUrlShape } from "@apty/dom-snapshot";
 import type { ClickPath } from "../application-crawl.js";
+import type { RecordedPath } from "../dom-config/types.js";
 
 const QUOTED = /"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'/g;
 const ID_OR_CLASS = /[#.]((?:[^\s#.[\]:>+~,()"'\\]|\\.)+)/g;
@@ -46,14 +48,49 @@ export function isKeepableFrameKey(frameKey: string): boolean {
   return frameKey === "top" || isIdentifierShaped(frameKey);
 }
 
-/** The path as is when its start URL, frame keys and DOM paths may be kept, else null. */
-export function keepableClickPath(
-  path: ClickPath | null | undefined,
-): ClickPath | null {
-  if (!path || keepableUrl(path.startUrl) === null) return null;
-  const keepable = path.steps.every(
+/**
+ * The URL's origin and path, when they may be kept; the query and fragment are dropped.
+ * @internal
+ */
+export function keepableStartUrl(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    return keepableUrl(`${parsed.origin}${parsed.pathname}`);
+  } catch {
+    return null;
+  }
+}
+
+function stepsKeepable(
+  steps: ReadonlyArray<{ frameKey: string; domPath: string }>,
+): boolean {
+  return steps.every(
     (step) =>
       isKeepableFrameKey(step.frameKey) && isCheckableSelector(step.domPath),
   );
-  return keepable ? path : null;
+}
+
+/** The path when its start URL, frame keys and DOM paths may be kept (a recorded path's start cut to origin and path), else null. */
+export function keepableClickPath(
+  path: ClickPath | null | undefined,
+): ClickPath | null {
+  if (!path) return null;
+  const startUrl = path.recorded
+    ? keepableStartUrl(path.startUrl)
+    : keepableUrl(path.startUrl);
+  if (startUrl === null || !stepsKeepable(path.steps)) return null;
+  return startUrl === path.startUrl ? path : { ...path, startUrl };
+}
+
+/**
+ * A recorded path as it may be kept: its start cut to origin and path (or
+ * null, after which the SE points it at the start again), and nothing at
+ * all when a step's frame key or DOM path may not be kept.
+ */
+export function keepableRecordedPath(
+  path: RecordedPath | undefined,
+): RecordedPath | null {
+  if (!path || !stepsKeepable(path.steps)) return null;
+  return { ...path, startUrl: keepableStartUrl(path.startUrl) };
 }

@@ -13,6 +13,7 @@ import {
   buildPageCapture,
   buildReportFromCapture,
   captureCurrentState,
+  currentPathStart,
   DOM_CONFIG_DEFAULT_MAX_PAGES,
   DOM_CONFIG_DEFAULT_MAX_TOTAL_MS,
   DOM_CONFIG_DEFAULT_RUNS_PER_STATE,
@@ -21,6 +22,9 @@ import {
   type DomConfigCaptureOutcome,
   type DomConfigCaptureProgress,
   type DomConfigImportedRun,
+  type DomConfigPathRecording,
+  type DomConfigPathRecordingOptions,
+  type DomConfigRecordingView,
   type DomConfigReport,
   type DomConfigReportOptions,
   type DomConfigRun,
@@ -28,6 +32,7 @@ import {
   type DomProfileImportError,
   minimiseCapture,
   runDomConfigCapture,
+  startPathRecording,
 } from "@apty/browser-runtime/apty/dom-config/index";
 import {
   chromeSweepDeps,
@@ -131,6 +136,25 @@ export interface ImportResult {
   errors: { run: number; error: DomProfileImportError }[];
 }
 
+/**
+ * The SE's clicks from a start screen to the page they capture next
+ * (`startPathRecording`): live while recording, then held until Capture
+ * attaches it to the page, or the SE discards it.
+ */
+export interface PathRecordingState {
+  status: "idle" | "starting" | "recording" | "stopped";
+  tabId: number | null;
+  view: DomConfigRecordingView | null;
+  error: string | null;
+}
+
+const IDLE_RECORDING: PathRecordingState = {
+  status: "idle",
+  tabId: null,
+  view: null,
+  error: null,
+};
+
 /** A verify sweep or a drift check, which navigate the crawl's tab. */
 export interface BackgroundCheck<T> {
   phase: "idle" | "running" | "done" | "failed";
@@ -193,6 +217,7 @@ export interface DomConfigState {
   /** The verified proposal's selections, kept with the capture for "Check for drift". */
   driftBaseline: DriftBaseline | null;
   drift: BackgroundCheck<DriftResult>;
+  pathRecording: PathRecordingState;
 }
 
 type StartResult = "started" | "busy" | "locked" | "confirm";
@@ -228,6 +253,7 @@ const INITIAL: DomConfigState = {
   verify: IDLE_CHECK,
   driftBaseline: null,
   drift: IDLE_CHECK,
+  pathRecording: IDLE_RECORDING,
 };
 
 /** Settings that outlive a capture: a new crawl or Clear results keeps them. */
@@ -375,15 +401,22 @@ export function createDomConfigStore({
   keeper: givenKeeper,
   sweepDeps = chromeSweepDeps,
   salt = randomSalt,
+  recordPath = startPathRecording,
+  pathStart = currentPathStart,
 }: {
   keeper?: CaptureKeeper;
   sweepDeps?: (tabId: number, ignoredRoots: readonly string[]) => SweepDeps;
   salt?: () => string;
+  recordPath?: (
+    options: DomConfigPathRecordingOptions,
+  ) => Promise<DomConfigPathRecording>;
+  pathStart?: typeof currentPathStart;
 } = {}) {
   let state = INITIAL;
   /** The analysis of the held capture, before verification is applied. */
   let analysis: DomConfigReport | null = null;
   let controller: AbortController | null = null;
+  let recording: DomConfigPathRecording | null = null;
   let keeperInstance = givenKeeper;
   const keeper = () => {
     keeperInstance ??= browserCaptureKeeper();
@@ -424,7 +457,17 @@ export function createDomConfigStore({
     state.phase === "stopping" ||
     state.capturing ||
     state.verify.phase === "running" ||
-    state.drift.phase === "running";
+    state.drift.phase === "running" ||
+    state.pathRecording.status === "starting" ||
+    state.pathRecording.status === "recording";
+  /** Stops recording and holds the path for the next Capture. */
+  const stopRecording = async () => {
+    const active = recording;
+    if (!active || state.pathRecording.status !== "recording") return;
+    recording = null;
+    const view = await active.stop();
+    set({ pathRecording: { ...state.pathRecording, status: "stopped", view } });
+  };
   /** Holds `report` as the analysis and shows it decorated with `patch`'s verification state. */
   const shown = (
     report: DomConfigReport,
@@ -596,6 +639,7 @@ export function createDomConfigStore({
       input: { pageName: string; runLabel: DomConfigRunLabel; probe: boolean },
       ignoredRoots: readonly string[] = [],
     ): Promise<"captured" | "failed" | "busy" | "locked"> {
+      if (state.pathRecording.status === "recording") await stopRecording();
       if (busy()) return "busy";
       if (!acquireTabLock(tabId, "dom-config")) return "locked";
       set({ capturing: true, manualResult: null });
@@ -624,12 +668,26 @@ export function createDomConfigStore({
         return "failed";
       }
       const { pageId, warnings } = outcome;
-      const capture = sameShape(outcome.capture);
+      const path =
+        state.pathRecording.status === "stopped" &&
+        state.pathRecording.tabId === tabId
+          ? state.pathRecording.view?.path
+          : undefined;
+      const shaped = sameShape(outcome.capture);
+      const capture = path
+        ? {
+            ...shaped,
+            pages: shaped.pages.map((p) =>
+              p.pageId === pageId ? { ...p, recordedPath: path } : p,
+            ),
+          }
+        : shaped;
       const labels = new Map(capture.pages.map((p) => [p.pageId, p.label]));
       const page = capture.pages.find((p) => p.pageId === pageId);
       set({
         ...hold(capture, analyze(capture, ignoredRoots)),
         capturing: false,
+        ...(path ? { pathRecording: IDLE_RECORDING } : {}),
         manualResult: {
           ok: true,
           pageLabel: page?.label ?? pageId,
@@ -710,6 +768,104 @@ export function createDomConfigStore({
     },
 
     /** After a successful Export or Copy all. */
+    /** Starts recording the SE's clicks on the tab's current screen; nothing is clicked or typed for them. */
+    async startRecording(
+      tabId: number,
+      ignoredRoots: readonly string[] = [],
+    ): Promise<"recording" | "failed" | "busy"> {
+      if (busy()) return "busy";
+      set({
+        pathRecording: { ...IDLE_RECORDING, status: "starting", tabId },
+      });
+      try {
+        const started = await recordPath({
+          tabId,
+          salt: salt(),
+          ignoredRoots,
+          onChange: (view) => {
+            if (recording !== started) return;
+            set({ pathRecording: { ...state.pathRecording, view } });
+          },
+        });
+        recording = started;
+        set({
+          pathRecording: {
+            status: "recording",
+            tabId,
+            view: started.view(),
+            error: null,
+          },
+        });
+        return "recording";
+      } catch (error) {
+        set({
+          pathRecording: {
+            ...IDLE_RECORDING,
+            error: error instanceof Error ? error.message : String(error),
+          },
+        });
+        return "failed";
+      }
+    },
+
+    stopRecording,
+
+    /** Stops recording, or drops the held path, keeping nothing of it. */
+    async cancelRecording() {
+      const active = recording;
+      recording = null;
+      set({ pathRecording: IDLE_RECORDING });
+      await active?.stop();
+    },
+
+    /** Removes a page's recorded path. */
+    removePath(pageId: string) {
+      if (!state.capture || busy()) return;
+      set({
+        capture: {
+          ...state.capture,
+          pages: state.capture.pages.map((page) => {
+            if (page.pageId !== pageId) return page;
+            const { recordedPath: _removed, ...rest } = page;
+            return rest;
+          }),
+        },
+      });
+    },
+
+    /**
+     * Points a page's recorded path at the tab's URL as its start, only
+     * while the tab shows the screen the recording started on: a kept path
+     * keeps only its start's origin and path.
+     */
+    async setPathStart(
+      tabId: number,
+      pageId: string,
+      ignoredRoots: readonly string[] = [],
+    ): Promise<"set" | "different" | "busy"> {
+      const path = state.capture?.pages.find(
+        (p) => p.pageId === pageId,
+      )?.recordedPath;
+      if (!path || busy()) return "busy";
+      const startUrl = await pathStart(
+        tabId,
+        path.startFingerprint,
+        ignoredRoots,
+      );
+      if (!startUrl || !state.capture) return "different";
+      set({
+        capture: {
+          ...state.capture,
+          pages: state.capture.pages.map((p) =>
+            p.pageId === pageId && p.recordedPath
+              ? { ...p, recordedPath: { ...p.recordedPath, startUrl } }
+              : p,
+          ),
+        },
+      });
+      return "set";
+    },
+
     markExported() {
       if (state.report) set({ exportedAt: Date.now() });
     },

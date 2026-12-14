@@ -445,3 +445,98 @@ export function isSafeNavigationCandidate(
 ): boolean {
   return !candidate.looksDestructive;
 }
+
+/**
+ * The elements a person's click is taken to mean when DOM Config records a
+ * path: the closest ancestor (across shadow boundaries) a click handler or
+ * the platform treats as a control. Grid rows and cells are included: in
+ * Infor-style shells a record opens by double-clicking one.
+ */
+const RECORDED_CONTROL_SELECTOR = [
+  "a[href]",
+  "button",
+  "summary",
+  'input[type="button"]',
+  'input[type="submit"]',
+  '[role="button"]',
+  '[role="link"]',
+  '[role="menuitem"]',
+  '[role="tab"]',
+  '[role="treeitem"]',
+  '[role="row"]',
+  '[role="gridcell"]',
+  '[role="option"]',
+  "tr",
+  "td",
+  "li",
+  "[onclick]",
+  "[tabindex]",
+].join(", ");
+
+/** One control a recorded click landed on, as DOM Config's path recorder keeps it. */
+export interface RecordedControl {
+  domPath: string;
+  targetId: string;
+  role: string | null;
+  tagName: string;
+  /** For the SE's step list only: never kept or exported. */
+  label: string;
+  looksDestructive: boolean;
+  submitLike: boolean;
+}
+
+/**
+ * The control a click event's composed path is taken to mean: the first
+ * element on it that is a control (`RECORDED_CONTROL_SELECTOR`), else the
+ * element clicked. Null when the click landed in no element (or in one the
+ * caller excludes, such as the Agent's own UI).
+ */
+export function recordedTargetOf(
+  path: readonly EventTarget[],
+  exclude: (element: Element) => boolean = () => false,
+): Element | null {
+  const elements = path.filter(
+    (node): node is Element =>
+      typeof (node as Element).matches === "function" &&
+      (node as Element).nodeType === 1,
+  );
+  if (elements.length === 0 || elements.some(exclude)) return null;
+  return (
+    elements.find((element) => element.matches(RECORDED_CONTROL_SELECTOR)) ??
+    elements[0] ??
+    null
+  );
+}
+
+/**
+ * What the path recorder keeps of a control, and whether a replay may
+ * click it: never a destructive-looking control (the crawl's keyword list,
+ * on the raw composed text, B5) and never a submit-like one.
+ */
+export function recordedControlFor(
+  element: Element,
+  options: TargetIdOptions = {},
+): RecordedControl {
+  return {
+    domPath: buildComposedDomPath(element),
+    targetId: computeTargetId(element, options.salt),
+    role: element.getAttribute("role"),
+    tagName: element.tagName.toLowerCase(),
+    label: capturedText(element, 60),
+    looksDestructive: hasDestructiveKeyword(
+      composedText(element),
+      element.getAttribute("aria-label"),
+      element.getAttribute("class"),
+      element.getAttribute("id"),
+      element.getAttribute("title"),
+    ),
+    submitLike:
+      element.matches(SUBMIT_LIKE_SELECTOR) ||
+      element.querySelector(SUBMIT_LIKE_SELECTOR) !== null,
+  };
+}
+
+/** Whether a replay may click a recorded control. */
+export function isReplayableRecordedControl(control: RecordedControl): boolean {
+  return !control.looksDestructive && !control.submitLike;
+}
