@@ -147,6 +147,18 @@ describe("several applications match the page (A-10)", () => {
             "return { tier: document.querySelector('.tier-zq9') ? 1 : 0 }",
         },
       ]),
+      "rule.json": ok("rule.json", [
+        {
+          id: "r-aug",
+          name: "Tier one",
+          definition: {
+            type: "condition",
+            operator: "eq",
+            left: { kind: "var", source: "augmentation", key: "tier" },
+            right: { kind: "literal", value: 1 },
+          },
+        },
+      ]),
     };
     const readLookups = vi.fn(async () => ({
       "css\u0000.tier-zq9": {

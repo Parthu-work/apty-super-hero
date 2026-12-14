@@ -652,7 +652,8 @@ export type NextCheck =
   | "checkStartStep"
   | "checkAutoTrigger"
   | "checkOpenRows"
-  | "checkEnvironmentId";
+  | "checkEnvironmentId"
+  | "afterPublish";
 
 export type NotChecked =
   | "membership"

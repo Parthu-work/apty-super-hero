@@ -542,6 +542,24 @@ describe("diagnoseElementNotFound", () => {
     expect(several.subject.matched).toHaveLength(2);
   });
 
+  it("says a tooltip is not published when tooltip.json is an empty list, without probing", async () => {
+    const run = probe();
+
+    const result = await diagnoseElementNotFound(
+      files((all) => {
+        all["tooltip.json"] = [];
+      }),
+      { kind: "tooltip", query: "Lead source help" },
+      run,
+    );
+
+    expect(run).not.toHaveBeenCalled();
+    expect(result.gates.map((g) => g.reason)).toEqual([
+      "filesRead",
+      "notPublished",
+    ]);
+  });
+
   describe("screen tokens (N9)", () => {
     const TOKEN = "PRG-7731:claims-intake";
     const TOKEN_FUNCTION =

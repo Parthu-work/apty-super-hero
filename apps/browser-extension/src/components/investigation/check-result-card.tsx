@@ -177,6 +177,12 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
   "CNV-02": {
     summary: "checkPack.rule.CNV-02.summary",
     fix: "checkPack.rule.CNV-02.fix",
+    variants: {
+      none: {
+        summary: "checkPack.rule.CNV-02-none.summary",
+        fix: "checkPack.rule.CNV-02-none.fix",
+      },
+    },
   },
   "CNV-03": {
     summary: "checkPack.rule.CNV-03.summary",
@@ -619,6 +625,9 @@ function headline(t: Translate, result: DiagnosisResult, kind: string) {
   const { verdict, gates, scan } = result;
   const first = verdict.causes[0];
   if (first) return causeText(t, first, kind).summary;
+  if (result.rulesAsked && result.itemRules) {
+    return t("checkPack.summary.rulesListed");
+  }
   if (scan) {
     return t(
       scan.segmentsUnread
@@ -1310,9 +1319,11 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
         <h3 className="min-w-0 break-words text-sm font-medium text-foreground">
           {title}
         </h3>
-        <StatusBadge tone={VERDICT_TONE[verdict.status]}>
-          {t(`checkPack.status.${verdict.status}`)}
-        </StatusBadge>
+        {!(result.rulesAsked && verdict.causes.length === 0) && (
+          <StatusBadge tone={VERDICT_TONE[verdict.status]}>
+            {t(`checkPack.status.${verdict.status}`)}
+          </StatusBadge>
+        )}
       </div>
       {/* The item's own cause leads; the case's other findings follow it. */}
       {!leadsWithCause && caseSection}

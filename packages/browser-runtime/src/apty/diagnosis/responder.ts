@@ -1,6 +1,7 @@
 import {
   type AptyVersion,
   type AskDaptyOutcome,
+  CASE_HEADLINES,
   CASE_SYMPTOMS,
   type CaseRunResult,
   type ChecklistRow,
@@ -283,6 +284,8 @@ export const NEXT_CHECK_TEXT: Record<NextCheck, string> = {
     "Look at the rows marked \u201c?\u201d below; each names what decides it.",
   checkEnvironmentId:
     "Check the Environment ID against the application's environments in Admin, then run the checks again.",
+  afterPublish:
+    "After publishing it to this environment, reload the problem page and check again.",
 };
 
 const NOT_CHECKED_TEXT: Record<NotChecked, string> = {
@@ -536,14 +539,17 @@ async function contentEvidence(
 
 /**
  * For a 5.x workflow that does not open (S-LAUNCH), its steps file
- * `workflow-{id}.json` too (SE flow WP8): other symptoms do not need it.
+ * `workflow-{id}.json` too (SE flow WP8), and for a question about its
+ * rules, as its entry-point rules are there: other symptoms do not need it.
  */
 async function withSteps5x(
   load: (names: readonly string[]) => Promise<ClientEvidence>,
   evidence: ClientEvidence,
   route: Extract<Route, { packId: "content-not-visible" }>,
 ): Promise<ClientEvidence> {
-  if (route.symptom !== "S-LAUNCH" || !route.query || looks4x(evidence)) {
+  const launch = route.symptom === "S-LAUNCH";
+  const rules = route.rules === true && route.kind === "workflow";
+  if ((!launch && !rules) || !route.query || looks4x(evidence)) {
     return evidence;
   }
   const [item, ...others] = resolveItems(
@@ -552,7 +558,7 @@ async function withSteps5x(
   );
   const name = item && others.length === 0 ? stepsFileName5x(item) : undefined;
   if (!name) return evidence;
-  const steps = await load([name, "launcher.json"]);
+  const steps = await load(launch ? [name, "launcher.json"] : [name]);
   // The element check finds the steps file by its observed name (A-5).
   return {
     ...evidence,
@@ -732,6 +738,21 @@ export async function runPack(
         )
       : withRules;
   return fromCdn(launched, evidence);
+}
+
+/**
+ * A question about an item's rules reports no problem: the case keeps its
+ * rows and any issue, but lists no possible causes to check.
+ */
+function withoutLeads(caseRun: CaseRunResult): CaseRunResult {
+  if (caseRun.candidates.length === 0) return caseRun;
+  const status = caseRun.status === "candidates" ? "clear" : caseRun.status;
+  return {
+    ...caseRun,
+    candidates: [],
+    status,
+    headline: CASE_HEADLINES[status],
+  };
 }
 
 /** "What are its rules?" asks for the rules, not for a support case about a failure. */
@@ -2114,7 +2135,7 @@ async function runCaseRoute(
   rememberCaseRows(conversation, key, caseRun.rows);
   const shownCase = applyResultPrivacy(
     {
-      ...caseRun,
+      ...(settled.result.rulesAsked ? withoutLeads(caseRun) : caseRun),
       question: input.slice(0, 300),
       ...(versionNotes.length > 0 ? { versionNotes: [...versionNotes] } : {}),
     },
