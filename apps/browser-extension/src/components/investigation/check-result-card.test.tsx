@@ -397,6 +397,29 @@ describe("CheckResultCard", () => {
       ).toBeInTheDocument();
     });
 
+    it("shows a rules question's rules with no verdict that no cause was found", () => {
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...fourX,
+            verdict: {
+              status: "no_cause_in_data",
+              headline: "No cause found in the files.",
+              causes: [],
+            },
+            rulesAsked: true,
+            itemRules: [],
+          })}
+        />,
+      );
+      expect(screen.getByTestId("verdict-result")).toHaveTextContent(
+        "Its rules as published, with each one's result on this page:",
+      );
+      expect(
+        screen.queryByText("No cause in the files"),
+      ).not.toBeInTheDocument();
+    });
+
     it("keeps the element check's own title for a validation case", () => {
       render(
         <CheckResultCard

@@ -78,7 +78,7 @@ import {
   tabUrlOf,
   transcriptOf,
 } from "./responder";
-import type { ContentKind, DiagnosisResult } from "./types";
+import type { ClientEvidence, ContentKind, DiagnosisResult } from "./types";
 
 function serveCapture() {
   const files = served(capture());
@@ -1255,6 +1255,17 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
                   [segmentField as string]: ["item-1"],
                 },
               ]),
+              ...(kind === "workflow"
+                ? {
+                    "workflow-item-1.json": ok("workflow-item-1.json", [
+                      {
+                        order: 1,
+                        enableEntryPoint: true,
+                        entryPointRuleId: "rule-1",
+                      },
+                    ]),
+                  }
+                : {}),
             }
           : {
               [file]: ok(file, [
@@ -1316,6 +1327,9 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
       expect(itemRules?.map((r) => [r.role, r.name])).toEqual([
         ["visibility", "Finance users"],
         ["segment", "Sales"],
+        ...(version === "5.x" && kind === "workflow"
+          ? [["entryPoint", "Finance users"]]
+          : []),
       ]);
       if (version === "5.x") {
         // No page values were read here, so nothing is decided, and it says why.
@@ -1429,6 +1443,105 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
       });
     });
 
+    describe("5.x: a workflow's entry-point rules", () => {
+      const ASKED = `what is the entry point rule for ${N} workflow`;
+      /** Serves a file only when the responder asks for it by name. */
+      const byName = (extra: Record<string, unknown>) => {
+        const all = withRules("5.x", "workflow");
+        return vi.fn(
+          async (_context: unknown, _id: unknown, names: readonly string[]) => {
+            const base = await all();
+            const files = Object.fromEntries(
+              Object.entries({
+                ...Object.fromEntries(
+                  Object.entries(base.files).filter(
+                    ([name]) => !name.startsWith("workflow-"),
+                  ),
+                ),
+                ...extra,
+              }).filter(
+                ([name]) =>
+                  !name.startsWith("workflow-") || names.includes(name),
+              ),
+            );
+            return { ...base, files } as unknown as ClientEvidence;
+          },
+        );
+      };
+
+      it("reads the workflow's own steps file and lists its entry-point rules", async () => {
+        const filesOf = byName({
+          "workflow-item-1.json": ok("workflow-item-1.json", [
+            { order: 1, enableEntryPoint: true, entryPointRuleId: "rule-2" },
+            { order: 2, enableEntryPoint: false, entryPointRuleId: "rule-1" },
+          ]),
+        });
+        const answered = await createDiagnosisResponder({ filesOf })(ASKED, {
+          runContext: {},
+        });
+        const { itemRules } = answered?.result as DiagnosisResult;
+        expect(itemRules?.filter((r) => r.role === "entryPoint")).toEqual([
+          expect.objectContaining({
+            name: "Sales role",
+            conditions: [
+              expect.objectContaining({ type: "localStorage.authToken" }),
+            ],
+          }),
+        ]);
+      });
+
+      it("says the entry-point rules are not known when the steps file cannot be read", async () => {
+        const filesOf = byName({
+          "workflow-item-1.json": {
+            name: "workflow-item-1.json",
+            status: "http_error",
+            httpStatus: 404,
+          },
+        });
+        const answered = await createDiagnosisResponder({ filesOf })(ASKED, {
+          runContext: {},
+        });
+        const { itemRules } = answered?.result as DiagnosisResult;
+        expect(itemRules?.filter((r) => r.role === "entryPoint")).toEqual([
+          {
+            role: "entryPoint",
+            name: "workflow-item-1.json",
+            result: "unknown",
+            why: "the workflow's steps file was not read (http_error), so its entry-point rules are not known",
+            conditions: [],
+          },
+        ]);
+      });
+
+      it("never takes another workflow's steps file for this one's entry points", async () => {
+        const base = withRules("5.x", "workflow");
+        const filesOf = vi.fn(async () => {
+          const read = await base();
+          const { "workflow-item-1.json": _own, ...files } = read.files;
+          return {
+            ...read,
+            files: {
+              ...files,
+              "workflow-other.json": ok("workflow-other.json", [
+                {
+                  order: 1,
+                  enableEntryPoint: true,
+                  entryPointRuleId: "rule-2",
+                },
+              ]),
+            },
+          } as unknown as ClientEvidence;
+        });
+        const answered = await createDiagnosisResponder({ filesOf })(ASKED, {
+          runContext: {},
+        });
+        const { itemRules } = answered?.result as DiagnosisResult;
+        expect(
+          itemRules?.filter((r) => r.role === "entryPoint").map((r) => r.name),
+        ).toEqual(["workflow-item-1.json"]);
+      });
+    });
+
     it("answers a question that only asks for the rules as rules, not as a failure to send to support", async () => {
       const filesOf = withRules("5.x", "workflow");
       const asked = await createDiagnosisResponder({ filesOf })(
@@ -1436,7 +1549,7 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
         { runContext: { conversationId: "rules-only" } },
       );
       const answer = asked?.result as DiagnosisResult;
-      expect(answer.itemRules?.length).toBe(2);
+      expect(answer.itemRules?.length).toBe(3);
       expect(answer.rulesAsked).toBe(true);
       expect(answer.verdict.nextCheck).not.toBe("sendSupport");
 
@@ -2188,6 +2301,80 @@ describe("the live checklist (SE flow WP7)", () => {
       await respond("the widget is not visible", { runContext: {} });
       expect(askDaptyOf).not.toHaveBeenCalled();
     });
+  });
+
+  it("a question about a workflow's rules keeps the case's rows but lists no possible causes", async () => {
+    const files = (): ClientEvidence => {
+      const all = evidenceFrom(capture());
+      const rules = all.files["rule.json"];
+      return {
+        ...all,
+        files: {
+          ...all.files,
+          "application-script.json": {
+            name: "application-script.json",
+            status: "ok",
+            json: [
+              {
+                id: "s1",
+                name: "Tier",
+                executeOn: "DOM_CHANGE",
+                scriptContent: "return 'gold'",
+              },
+            ],
+          },
+          "rule.json": {
+            name: "rule.json",
+            status: "ok",
+            json: [
+              ...(Array.isArray(rules?.json) ? rules.json : []),
+              {
+                id: "r-aug",
+                name: "Gold tier",
+                definition: {
+                  type: "condition",
+                  operator: "eq",
+                  left: { kind: "var", source: "augmentation", key: "tier" },
+                  right: { kind: "literal", value: "gold" },
+                },
+              },
+            ],
+          },
+        },
+      };
+    };
+    const caseOf = async (question: string) => {
+      const respond = createDiagnosisResponder({
+        filesOf: async () => files(),
+        intakeOf: async () => ({
+          ...ready,
+          groups: [...ready.groups, "Scripts"],
+        }),
+      });
+      const runContext = { conversationId: question, tabId: 3 };
+      let answer = await respond(question, { runContext });
+      // The intake card's Run checks sends the question again with its check.
+      if (isLocalAnswer(answer) && answer.toolName === CASE_INTAKE) {
+        const { runCheck } = answer.result as {
+          runCheck: { packId: "content-not-visible"; kind?: ContentKind };
+        };
+        answer = await respond(question, { runContext, runCheck });
+      }
+      if (!isLocalAnswer(answer) || answer.final) {
+        throw new Error("expected a settled answer");
+      }
+      return (answer.result as DiagnosisResult).caseRun;
+    };
+
+    const failing = await caseOf(
+      "workflow Create a lead is missing from the widget",
+    );
+    expect(failing?.candidates.map((c) => c.ruleId)).toContain("SCR-14");
+
+    const rules = await caseOf("what are the rules of Create a lead workflow?");
+    expect(rules?.rows.map((r) => r.ruleId)).toContain("SCR-14");
+    expect(rules?.candidates).toEqual([]);
+    expect(rules?.status).not.toBe("candidates");
   });
 
   it("answers settled, with no rows, unless asked to stream", async () => {

@@ -16,6 +16,24 @@ const evidence = (...files: LoadedFile[]): ClientEvidence => ({
   files: Object.fromEntries(files.map((f) => [f.name, f])),
 });
 
+/** A 5.x rule.json whose one rule reads the DOM_CHANGE scripts' result, augmentation key `key`. */
+const readsAugmentation = (key: string): LoadedFile => ({
+  name: "rule.json",
+  status: "ok",
+  json: [
+    {
+      id: "r-aug",
+      name: "Gold tier",
+      definition: {
+        type: "condition",
+        operator: "eq",
+        left: { kind: "var", source: "augmentation", key },
+        right: { kind: "literal", value: "gold" },
+      },
+    },
+  ],
+});
+
 describe("the Scripts group", () => {
   it("asks for the rule files, and the item's steps for a launch or step symptom", () => {
     expect(scripts5x.files("5.x", "S-LIST", { itemId: "w" })).toEqual([
@@ -286,24 +304,27 @@ describe("the Scripts group: Block B conditions", () => {
       "application-script.json",
     ]);
     expect(applicationScripts5x.files("4.x", "S-LIST")).toEqual([]);
-    const files = evidence({
-      name: "application-script.json",
-      status: "ok",
-      json: [
-        {
-          id: "s1",
-          name: "Tier",
-          executeOn: "DOM_CHANGE",
-          scriptContent: "return 'gold'",
-        },
-        {
-          id: "s2",
-          name: "Region",
-          executeOn: "DOM_CHANGE",
-          scriptContent: "return { region: 'emea' }",
-        },
-      ],
-    });
+    const files = evidence(
+      {
+        name: "application-script.json",
+        status: "ok",
+        json: [
+          {
+            id: "s1",
+            name: "Tier",
+            executeOn: "DOM_CHANGE",
+            scriptContent: "return 'gold'",
+          },
+          {
+            id: "s2",
+            name: "Region",
+            executeOn: "DOM_CHANGE",
+            scriptContent: "return { region: 'emea' }",
+          },
+        ],
+      },
+      readsAugmentation("tier"),
+    );
     expect(
       rows(applicationScripts5x, files).map((r) => [
         r.ruleId,
@@ -588,7 +609,7 @@ describe("the Scripts group: Block B-2b element lookups (SCR-08)", () => {
         .map((r) => [r.status, r.label]),
     };
   };
-  const domChange = evidence({
+  const tierScript: LoadedFile = {
     name: "application-script.json",
     status: "ok",
     json: [
@@ -600,7 +621,8 @@ describe("the Scripts group: Block B-2b element lookups (SCR-08)", () => {
           "const a = document.querySelector('.tier-badge'); const b = document.getElementById('tier-zq9'); const c = $('tr:visible'); return { tier: a && b && c };",
       },
     ],
-  });
+  };
+  const domChange = evidence(tierScript, readsAugmentation("tier"));
 
   it("SCR-08/5x: a lookup that finds nothing is a candidate, one the browser rejects is ?, and no selector is printed", () => {
     const { out, rows } = scriptRows(applicationScripts5x, domChange, {
@@ -626,6 +648,101 @@ describe("the Scripts group: Block B-2b element lookups (SCR-08)", () => {
     ]);
     expect(out.causes).toMatchObject([{ ruleId: "SCR-08", kind: "candidate" }]);
     expect(JSON.stringify(out)).not.toMatch(/tier-badge|tier-zq9|tr:visible/);
+  });
+
+  describe("when no rule reads window.aptyAugmentation", () => {
+    const missing = {
+      lookups: {
+        [key("css", ".tier-badge")]: {
+          state: "found",
+          count: 0,
+          visible: false,
+        },
+      },
+    };
+    const pagePath: LoadedFile = {
+      name: "rule.json",
+      status: "ok",
+      json: [
+        {
+          id: "r-page",
+          name: "On the budget page",
+          definition: {
+            type: "condition",
+            operator: "contains",
+            left: { kind: "var", source: "page", key: "path" },
+            right: { kind: "literal", value: "/budget" },
+          },
+        },
+      ],
+    };
+    const plainValue: LoadedFile = {
+      name: "application-script.json",
+      status: "ok",
+      json: [
+        {
+          id: "s3",
+          name: "Lock settings",
+          executeOn: "DOM_CHANGE",
+          scriptContent:
+            "const a = document.querySelector('.tier-badge'); if (a) a.disabled = true; return 'done';",
+        },
+      ],
+    };
+
+    it("shows a DOM_CHANGE script's SCR-14 and SCR-08 findings as information, and as possible causes only once a rule reads its result", () => {
+      const out = applicationScripts5x.run({
+        evidence: evidence(plainValue, pagePath),
+        symptoms: ["S-LIST"],
+        page: missing,
+        now: 0,
+      } as never);
+      expect(out.causes).toEqual([]);
+      expect(
+        out.rows
+          .filter((r) => r.ruleId === "SCR-14" || r.ruleId === "SCR-08")
+          .map((r) => [r.ruleId, r.status]),
+      ).toEqual([
+        ["SCR-14", "info"],
+        ["SCR-08", "info"],
+      ]);
+      expect(out.rows.find((r) => r.ruleId === "SCR-08")?.reason).toContain(
+        "No rule and not the user ID read window.aptyAugmentation",
+      );
+
+      // A custom-script rule that reads the result in its code makes them leads again.
+
+      const customScript: LoadedFile = {
+        name: "rule.json",
+        status: "ok",
+        json: [
+          {
+            id: "r-cs",
+            name: "Custom tier",
+            definition: {
+              type: "condition",
+              operator: "eq",
+              left: {
+                kind: "var",
+                source: "customScript",
+                key: "return window.aptyAugmentation.tier === 'gold'",
+              },
+              right: { kind: "literal", value: "true" },
+            },
+          },
+        ],
+      };
+      const read = applicationScripts5x.run({
+        evidence: evidence(plainValue, customScript),
+        symptoms: ["S-LIST"],
+        page: missing,
+        now: 0,
+      } as never);
+      expect(read.causes.map((c) => [c.ruleId, c.kind])).toEqual([
+        ["SCR-14", "candidate"],
+        ["SCR-08", "candidate"],
+      ]);
+    });
   });
 
   it("SCR-08/5x: lookups that find visible elements pass; with no page read there is no row", () => {

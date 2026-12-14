@@ -55,6 +55,7 @@ import {
   type GateResult,
   type GateStatus,
   KINDS,
+  type LoadedFile,
   type NextCheck,
   type NotChecked,
   type Params,
@@ -326,7 +327,50 @@ function notPublished(
       status: "cause_found",
       headline: cause.summary,
       causes: [cause],
-      nextCheck: "reload",
+      nextCheck: "afterPublish",
+    },
+    { confidence: "likely", notChecked: NOT_CHECKED },
+  );
+}
+
+/** The kind's file is an empty list: nothing of the kind is published in this environment. */
+function nonePublished(draft: Draft, file: LoadedFile, gates: GateResult[]) {
+  const spec = KINDS[draft.kind];
+  const named = draft.query
+    ? `, so “${draft.query}” is not published here`
+    : "";
+  const cause: Cause = {
+    ruleId: "CNV-02",
+    cardPageId: CARD_PAGE_ID,
+    params: {
+      kind: spec.label,
+      name: draft.query ?? "",
+      file: spec.file,
+      variant: "none",
+    },
+    summary: `No ${spec.label} is published in this environment: ${spec.file} is an empty list${named}.`,
+    fix: `Publish the ${spec.label} to the environment the user is on; each environment has its own published content.`,
+    evidence: [`${spec.file}: an empty list (HTTP ${file.httpStatus ?? "?"})`],
+  };
+  gates.push(
+    gate(
+      "published",
+      "fail",
+      "CNV-02",
+      "notPublished",
+      cause.summary,
+      cause.params,
+      cause.evidence,
+    ),
+  );
+  return finish(
+    draft,
+    gates,
+    {
+      status: "cause_found",
+      headline: cause.summary,
+      causes: [cause],
+      nextCheck: "afterPublish",
     },
     { confidence: "likely", notChecked: NOT_CHECKED },
   );
@@ -954,7 +998,8 @@ export function diagnoseContentNotVisible(
   }
 
   const kindFile = fileOf(evidence, spec.file);
-  if (kindFile.status !== "ok") {
+  // An empty list is the environment's published list: the player shows none of this kind.
+  if (kindFile.status !== "ok" && kindFile.status !== "empty") {
     const problem = FILE_PROBLEMS[kindFile.status];
     const data = gate(
       "data",
@@ -1016,6 +1061,7 @@ export function diagnoseContentNotVisible(
   gates.push(...load.gates);
   if (rejected.length > 0) gates.push(schemaGate(rejected));
 
+  if (items.length === 0) return nonePublished(draft, kindFile, gates);
   if (!draft.query) return scan(draft, items, segments, gates);
 
   const matches = resolveItems(items, draft.query);

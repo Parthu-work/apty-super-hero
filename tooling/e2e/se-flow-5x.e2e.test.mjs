@@ -117,6 +117,23 @@ function routes() {
   };
 }
 
+/** The published rules plus one that reads a DOM_CHANGE script's result, so the script's leads count. */
+function rulesReading(key) {
+  return JSON.stringify([
+    ...JSON.parse(files["rule.json"]),
+    {
+      id: "01000000-0000-7000-8000-0000000000a1",
+      name: "Augmented users",
+      definition: {
+        type: "condition",
+        operator: "eq",
+        left: { kind: "var", source: "augmentation", key },
+        right: { kind: "literal", value: true },
+      },
+    },
+  ]);
+}
+
 /** The fake 5.x Client in Extension mode, on localhost pages only (SCR-07/5x). */
 function fakeClient5x(contentURL) {
   const dir = tempDir("apty-e2e-se-flow-5x-client-");
@@ -386,6 +403,7 @@ describe("SE flow WP15, 5.x: Block B scripts in the browser", () => {
         },
       ]),
     );
+    content.overrides.set(`${env}/rule.json`, rulesReading("tier"));
     try {
       const run = await caseOn("/app.html", {
         message: "My workflow 'Take a tour' is not visible in the widget",
@@ -424,6 +442,7 @@ describe("SE flow WP15, 5.x: Block B-2b in the browser", () => {
         },
       ]),
     );
+    content.overrides.set(`${env}/rule.json`, rulesReading("badge"));
     try {
       const run = await caseOn("/app.html", {
         message: "My workflow 'Take a tour' is not visible in the widget",

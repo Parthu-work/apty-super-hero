@@ -288,7 +288,57 @@ describe("content-not-visible: a workflow that is not in the files", () => {
       "segment.json still lists sourceId 0c000000",
       "1 workflow ID(s) listed in segment.json are not in workflow.json",
     ]);
-    expect(result.verdict.nextCheck).toBe("reload");
+    expect(result.verdict.nextCheck).toBe("afterPublish");
+  });
+
+  describe("a kind's file that is an empty list", () => {
+    const emptied = () => {
+      const evidence = evidenceFrom(capture());
+      evidence.files["launcher.json"] = {
+        name: "launcher.json",
+        status: "empty",
+        httpStatus: 200,
+        json: [],
+      };
+      return evidence;
+    };
+
+    it("says the named launcher is not published here, as no launcher is", () => {
+      const result = diagnoseContentNotVisible(
+        emptied(),
+        "launcher",
+        "Weekly report",
+      );
+
+      expect(result.verdict).toMatchObject({
+        status: "cause_found",
+        nextCheck: "afterPublish",
+      });
+      expect(result.verdict.causes).toHaveLength(1);
+      expect(result.verdict.causes[0]).toMatchObject({
+        ruleId: "CNV-02",
+        params: { kind: "launcher", file: "launcher.json", variant: "none" },
+        summary:
+          "No launcher is published in this environment: launcher.json is an empty list, so “Weekly report” is not published here.",
+      });
+      expect(result.gates[0]).toMatchObject({
+        status: "pass",
+        reason: "filesRead",
+        params: { file: "launcher.json", count: 0 },
+      });
+      expect(result.gates.map((g) => g.reason)).not.toContain("emptyList");
+    });
+
+    it("says no launcher is published here when none is named", () => {
+      const result = diagnoseContentNotVisible(emptied(), "launcher");
+
+      expect(result.verdict).toMatchObject({
+        status: "cause_found",
+        headline:
+          "No launcher is published in this environment: launcher.json is an empty list.",
+      });
+      expect(result.scan).toBeUndefined();
+    });
   });
 
   it("asks which one when a name matches several items", () => {
@@ -400,7 +450,6 @@ describe("content-not-visible: when the data is not there", () => {
 
   const problems: Array<[FileStatus, string, string]> = [
     ["not_observed", "notObserved", "reload"],
-    ["empty", "emptyList", "readStatus"],
     ["http_error", "httpError", "fixRequest"],
     ["failed", "requestFailed", "fixRequest"],
     ["pending", "pending", "waitForLoad"],

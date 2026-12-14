@@ -981,7 +981,8 @@ export async function diagnoseElementNotFound(
   const kind = q.kind;
   const spec = KINDS[kind];
   const kindFile = fileOf(evidence, spec.file);
-  if (kindFile.status !== "ok") {
+  // An empty list is the environment's published list: the item is not published here.
+  if (kindFile.status !== "ok" && kindFile.status !== "empty") {
     const problem = FILE_PROBLEMS[kindFile.status];
     const data = gate(
       "data",

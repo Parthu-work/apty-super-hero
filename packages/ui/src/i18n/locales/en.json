@@ -2018,6 +2018,7 @@
     "summary": {
       "candidates": "The files show no blocker. What is left is decided in the browser.",
       "no_cause_in_data": "No cause found in the files.",
+      "rulesListed": "Its rules as published, with each one's result on this page:",
       "out_of_scope": "Nothing was concluded.",
       "no_data": "No data yet: {{reason}}",
       "noDataBare": "No data yet."
@@ -2365,6 +2366,10 @@
       "CNV-02": {
         "summary": "No {{kind}} named “{{name}}” is published in this environment.",
         "fix": "Publish it to the environment the user is on, or give its exact name or sourceId."
+      },
+      "CNV-02-none": {
+        "summary": "No {{kind}} is published in this environment: {{file}} is an empty list.",
+        "fix": "Publish it to the environment the user is on; each environment has its own published content."
       },
       "CNV-03": {
         "summary": "“Hide from widget” is on for “{{name}}”.",
@@ -2761,7 +2766,8 @@
       "checkStartStep": "Open the page where the workflow should start and ask again; the start-step row names the entry-point rule that was not decided.",
       "checkAutoTrigger": "Open the page where the workflow should start by itself and ask again; the auto-trigger row names what was not decided.",
       "checkOpenRows": "Look at the rows marked “?” below; each names what decides it.",
-      "checkEnvironmentId": "Check the Environment ID against the application's environments in Admin, then run the checks again."
+      "checkEnvironmentId": "Check the Environment ID against the application's environments in Admin, then run the checks again.",
+      "afterPublish": "After publishing it to this environment, reload the problem page and check again."
     },
     "notChecked": {
       "title": "Not checked from the files",

@@ -752,18 +752,60 @@ export const applicationScripts5x: CheckGroupPack<
   groups: ["Scripts"],
   files: (version: AptyVersion) =>
     version === "5.x" ? ["application-script.json"] : [],
-  run: (input) =>
-    collect("5.x", [
-      ...scriptFindings("5.x", input, (kind) => APPLICATION_SCRIPTS.has(kind)),
-      ...lookupFindings("5.x", input, (kind) => APPLICATION_SCRIPTS.has(kind)),
-      ...worldFindings(
-        "5.x",
-        input,
-        (kind) => APPLICATION_SCRIPTS.has(kind),
-        false,
-      ),
-    ]),
+  run: (input) => {
+    const unread = !readsAugmentation(input.evidence);
+    return collect(
+      "5.x",
+      [
+        ...scriptFindings("5.x", input, (kind) =>
+          APPLICATION_SCRIPTS.has(kind),
+        ),
+        ...lookupFindings("5.x", input, (kind) =>
+          APPLICATION_SCRIPTS.has(kind),
+        ),
+        ...worldFindings(
+          "5.x",
+          input,
+          (kind) => APPLICATION_SCRIPTS.has(kind),
+          false,
+        ),
+      ].map((f) => (unread && isDomChangeLead(f) ? asUnread(f) : f)),
+    );
+  },
 };
+
+/** The DOM_CHANGE script findings that matter only through the keys the script sets. */
+const DOM_CHANGE_LEADS = new Set(["SCR-14", "SCR-08"]);
+
+const isDomChangeLead = (f: Finding): boolean =>
+  DOM_CHANGE_LEADS.has(f.ruleId) &&
+  f.label.includes("DOM_CHANGE script") &&
+  f.status !== "pass" &&
+  f.status !== "info";
+
+/**
+ * Whether any 5.x rule or the user ID reads `window.aptyAugmentation`, where
+ * the player merges the DOM_CHANGE scripts' results: a custom-script rule
+ * may read it in its code.
+ */
+function readsAugmentation(evidence: GroupInputBase["evidence"]): boolean {
+  if (augmentationUses(evidence).size > 0) return true;
+  const rules = evidence.files["rule.json"];
+  return (
+    rules?.status === "ok" &&
+    JSON.stringify(rules.json ?? null).includes("aptyAugmentation")
+  );
+}
+
+/** A lead no rule depends on: shown as information, never as a possible cause. */
+function asUnread(f: Finding): Finding {
+  const { candidate: _candidate, inferred: _inferred, fix: _fix, ...rest } = f;
+  return {
+    ...rest,
+    status: "info",
+    reason: `${f.reason ?? f.label} No rule and not the user ID read window.aptyAugmentation, where the player puts this script's result, so it cannot change which item shows or starts.`,
+  };
+}
 
 /** SCR-22/5x: the inputs of the Workday or Salesforce user session. */
 export const userSession5x: CheckGroupPack<

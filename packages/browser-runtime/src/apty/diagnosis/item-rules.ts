@@ -26,6 +26,7 @@ import {
 } from "./pack-kit.js";
 import { decidingText, shown } from "./rule-rows.js";
 import { keptRows } from "./schema-causes.js";
+import { stepsFileName5x } from "./steps-5x.js";
 import {
   type ClientEvidence,
   type ContentKind,
@@ -183,13 +184,23 @@ function itemRules5x(
     }
   }
   if (kind === "workflow") {
-    for (const [name, file] of Object.entries(evidence.files)) {
-      if (!name.startsWith("workflow-") || file.status !== "ok") continue;
-      for (const step of records(file.json)) {
-        const ruleId = text(step.entryPointRuleId);
-        if (ruleId && step.enableEntryPoint === true) {
-          found.push(rule5x("entryPoint", ruleId, known, evaluation));
-        }
+    // Only this workflow's own steps file: another workflow's entry points are not its rules.
+    const name = stepsFileName5x(item);
+    const file = name ? fileOf(evidence, name) : undefined;
+    if (file?.status !== "ok") {
+      found.push({
+        role: "entryPoint",
+        name: name ?? "its steps file",
+        result: "unknown",
+        why: `the workflow's steps file was not read (${file?.status ?? "no sourceId"}), so its entry-point rules are not known`,
+        conditions: [],
+      });
+      return found;
+    }
+    for (const step of records(file.json)) {
+      const ruleId = text(step.entryPointRuleId);
+      if (ruleId && step.enableEntryPoint === true) {
+        found.push(rule5x("entryPoint", ruleId, known, evaluation));
       }
     }
   }
