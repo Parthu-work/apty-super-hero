@@ -35,6 +35,7 @@ import {
   short,
   text,
   texts,
+  withNamedAs,
 } from "./pack-kit.js";
 import { rejectedFileCause } from "./schema-causes.js";
 import type { ToolElement } from "./tooltip-5x.js";
@@ -930,6 +931,14 @@ export async function diagnoseElementNotFound(
   q: ElementQuery,
   probe: Probe,
 ): Promise<DiagnosisResult> {
+  return withNamedAs(await checkElementNotFound(evidence, q, probe), q.query);
+}
+
+async function checkElementNotFound(
+  evidence: ClientEvidence,
+  q: ElementQuery,
+  probe: Probe,
+): Promise<DiagnosisResult> {
   if (!evidence.connection.ok) {
     const { message, failure } = evidence.connection;
     return stopAt(
@@ -1002,6 +1011,25 @@ export async function diagnoseElementNotFound(
       });
     }
     return stopAt(q, evidence, data, "no_data", problem.nextCheck);
+  }
+  const whole = rejectedFileCause(kindFile, CARD_STEP);
+  if (whole) {
+    return finish(
+      q,
+      evidence,
+      [
+        gate(
+          "schema",
+          "fail",
+          "SCH-02",
+          "fileRejected",
+          whole.summary,
+          whole.params,
+          whole.evidence,
+        ),
+      ],
+      { status: "cause_found", headline: whole.summary, causes: [whole] },
+    );
   }
   const items = records(kindFile.json);
   const read = gate(

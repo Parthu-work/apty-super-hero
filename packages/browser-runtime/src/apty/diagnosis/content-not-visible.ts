@@ -24,6 +24,7 @@ import {
   FILE_PROBLEMS,
   fileOf,
   fileParams,
+  isRead,
   jsonOf,
   labelOf,
   looks4x,
@@ -35,6 +36,7 @@ import {
   short,
   text,
   texts,
+  withNamedAs,
 } from "./pack-kit.js";
 import { decidingText } from "./rule-rows.js";
 import {
@@ -965,10 +967,23 @@ export function diagnoseContentNotVisible(
   kind: ContentKind,
   query?: string,
   language?: string,
+  options: { symptom?: "S-AUTO" | "S-LAUNCH"; permalink?: Permalink } = {},
+): DiagnosisResult {
+  return withNamedAs(
+    checkContentNotVisible(evidence, kind, query, language, options),
+    query,
+  );
+}
+
+function checkContentNotVisible(
+  evidence: ClientEvidence,
+  kind: ContentKind,
+  query: string | undefined,
+  language: string | undefined,
   {
     symptom,
     permalink,
-  }: { symptom?: "S-AUTO" | "S-LAUNCH"; permalink?: Permalink } = {},
+  }: { symptom?: "S-AUTO" | "S-LAUNCH"; permalink?: Permalink },
 ): DiagnosisResult {
   const spec = KINDS[kind];
   const draft: Draft = {
@@ -1024,10 +1039,9 @@ export function diagnoseContentNotVisible(
   const items = records(kindFile.json);
   const segmentFile = fileOf(evidence, "segment.json");
   // The rows the player keeps: a row it drops neither limits nor shows anything (SE flow WP4).
-  const segments =
-    segmentFile.status === "ok" ? keptRows(segmentFile) : undefined;
+  const segments = isRead(segmentFile) ? keptRows(segmentFile) : undefined;
   const ruleFile = fileOf(evidence, "rule.json");
-  const rules = ruleFile.status === "ok" ? keptRows(ruleFile) : undefined;
+  const rules = isRead(ruleFile) ? keptRows(ruleFile) : undefined;
   const rejected = [
     kindFile,
     fileOf(evidence, "app-urls.json"),
@@ -1061,7 +1075,16 @@ export function diagnoseContentNotVisible(
   gates.push(...load.gates);
   if (rejected.length > 0) gates.push(schemaGate(rejected));
 
-  if (items.length === 0) return nonePublished(draft, kindFile, gates);
+  if (items.length === 0) {
+    const whole = rejectedFileCause(kindFile, CARD_PAGE_ID);
+    if (!whole) return nonePublished(draft, kindFile, gates);
+    return finish(
+      draft,
+      gates,
+      { status: "cause_found", headline: whole.summary, causes: [whole] },
+      { confidence: "likely", notChecked: NOT_CHECKED },
+    );
+  }
   if (!draft.query) return scan(draft, items, segments, gates);
 
   const matches = resolveItems(items, draft.query);

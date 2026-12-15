@@ -307,6 +307,19 @@ describe("widget-not-visible", () => {
     expect(result.verdict.causes).toEqual([]);
   });
 
+  it("reads an empty rule.json as holding no rule, so a selected segment's rule is missing", () => {
+    const result = diagnoseWidgetNotVisible(
+      files((f) => {
+        f["rule.json"] = [];
+      }),
+      UAT_PAGE,
+    );
+
+    const audience = result.gates.find((g) => g.id === "widget-audience");
+    expect(audience?.evidence.join("\n")).toContain(": rule missing");
+    expect(audience?.reason).not.toBe("widgetLimited");
+  });
+
   it("finds no audience blocker when the widget is for everyone or for other users too", () => {
     const forAll = diagnoseWidgetNotVisible(
       files((f) => {

@@ -24,6 +24,7 @@ import {
   FILE_PROBLEMS,
   fileOf,
   fileParams,
+  isRead,
   jsonOf,
   looks4x,
   makeGate,
@@ -630,12 +631,11 @@ function audienceOf(evidence: ClientEvidence, setting: DisplaySetting): Step {
   }
 
   const segmentFile = fileOf(evidence, "segment.json");
-  const rows = segmentFile.status === "ok" ? records(segmentFile.json) : [];
+  const rows = isRead(segmentFile) ? records(segmentFile.json) : [];
   const ruleFile = fileOf(evidence, "rule.json");
-  const ruleIds =
-    ruleFile.status === "ok"
-      ? new Set(records(ruleFile.json).map((r) => text(r.id)))
-      : undefined;
+  const ruleIds = isRead(ruleFile)
+    ? new Set(records(ruleFile.json).map((r) => text(r.id)))
+    : undefined;
   const selected = texts(setting.selectedSegments);
   const states = selected.map((id) => {
     const row = rows.find((r) => r.id === id);
@@ -707,10 +707,7 @@ function audienceOf(evidence: ClientEvidence, setting: DisplaySetting): Step {
       next: "testAsMember",
     };
   }
-  if (
-    states.some((s) => s.state === "missing") ||
-    segmentFile.status !== "ok"
-  ) {
+  if (states.some((s) => s.state === "missing") || !isRead(segmentFile)) {
     const names = states.map((s) => `${s.name} (${s.state})`).join(", ");
     return {
       gates: [

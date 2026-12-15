@@ -27,8 +27,13 @@ and the user's ID as the player reads it: on 5.x from the one place the
 tenant's Apty settings name for it (a window variable, or a local or
 session storage key); on 4.x the player's own ID (local storage
 `apty-user-id`) or, on a page with the injected player, the segment
-script's key the settings name. Nothing else in the page's storage is
-read.
+script's key the settings name. When a check works out an item's
+rules, it also reads the values those published rules name, as the
+player does: the window paths, local and session storage keys and
+cookies a rule tests, each capped at 2 KB. A rule row shows such a value
+masked by its key and the case's redaction level, and a cookie's value
+only as its length unless redaction is Off. Nothing else in the page's
+storage is read.
 
 There is no analytics, telemetry, crash reporting or advertising. Apty does
 not receive your conversations, keys or page data.

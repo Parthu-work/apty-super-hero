@@ -26,6 +26,7 @@ import type { DaptyEvidence, DaptySuggestion } from "./dapty-types.js";
 import {
   connectionProblem,
   fileOf,
+  isRead,
   jsonOf,
   labelOf,
   makeGate,
@@ -506,7 +507,7 @@ function suggestionsGate(
     };
   }
   const ruleFile = fileOf(files, "rule.json");
-  const rules = ruleFile.status === "ok" ? records(ruleFile.json) : undefined;
+  const rules = isRead(ruleFile) ? records(ruleFile.json) : undefined;
   const rows = answered.suggestions.map((s) => suggestionRow(s, files, rules));
   const missing = rows.filter((r) => r.status === "missing");
   const open = rows.filter(

@@ -560,6 +560,36 @@ describe("diagnoseElementNotFound", () => {
     ]);
   });
 
+  it("says no tooltip has the name as typed when the one it checks only contains it", async () => {
+    const result = await diagnoseElementNotFound(
+      files(),
+      { kind: "tooltip", query: "Lead source" },
+      probe(),
+    );
+
+    expect(result.namedAs).toEqual({
+      typed: "Lead source",
+      name: "Lead source help",
+    });
+  });
+
+  it("says the player rejects tooltip.json when it answers 200 with a body that is not a list, without probing", async () => {
+    const run = probe();
+    const all = capture() as Record<string, unknown>;
+    all["tooltip.json"] = { message: "Access Denied" };
+
+    const result = await diagnoseElementNotFound(
+      withSchemaDrops(evidenceFrom(all as never)),
+      { kind: "tooltip", query: "Lead source help" },
+      run,
+    );
+
+    expect(run).not.toHaveBeenCalled();
+    expect(result.verdict.status).toBe("cause_found");
+    expect(result.verdict.causes.map((c) => c.ruleId)).toEqual(["SCH-02"]);
+    expect(result.gates.map((g) => g.reason)).not.toContain("notPublished");
+  });
+
   describe("screen tokens (N9)", () => {
     const TOKEN = "PRG-7731:claims-intake";
     const TOKEN_FUNCTION =

@@ -7,6 +7,7 @@ import { withLocalOnly } from "@apty/agent-core";
 import { redactText } from "../../runtime/redaction-mode.js";
 import type {
   ClientEvidence,
+  DiagnosisResult,
   FileStatus,
   GateId,
   GateReason,
@@ -85,6 +86,24 @@ export function resolveItems(items: Rec[], query: string): Rec[] {
     namesOf(i).some((n) => n.toLowerCase().includes(wanted)),
   );
 }
+
+/** Says so when the item checked was found only by a name that contains `typed`. */
+export function withNamedAs(
+  result: DiagnosisResult,
+  typed: string | undefined,
+): DiagnosisResult {
+  const name = result.subject.name;
+  const wanted = typed?.trim();
+  if (!wanted || !name || result.namedAs) return result;
+  const lower = wanted.toLowerCase();
+  const own = name.trim().toLowerCase();
+  if (own === lower || !own.includes(lower)) return result;
+  return { ...result, namedAs: { typed: wanted, name } };
+}
+
+/** A file the Client read: an empty list is read too, and has no rows. */
+export const isRead = (file: LoadedFile): boolean =>
+  file.status === "ok" || file.status === "empty";
 
 export function fileOf(evidence: ClientEvidence, name: string): LoadedFile {
   return evidence.files[name] ?? { name, status: "not_observed" };

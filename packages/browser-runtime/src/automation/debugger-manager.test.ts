@@ -95,3 +95,78 @@ describe("DebuggerManager — does not mutate the page to attach", () => {
     expect(mockDetach).toHaveBeenCalledWith({ tabId: 1 }, expect.any(Function));
   });
 });
+
+describe("DebuggerManager — a session left behind by a closed panel", () => {
+  const ALREADY = "Another debugger is already attached to the tab with id: 1.";
+  let mockAttach: ReturnType<typeof vi.fn>;
+  let mockDetach: ReturnType<typeof vi.fn>;
+  let pageListeners: Map<string, () => void>;
+  let runtime: { lastError?: { message: string } };
+
+  /** A chrome.debugger call that fails with `message`, as Chrome reports it in lastError. */
+  const failing =
+    (message: string) =>
+    (...args: unknown[]) => {
+      const callback = args.at(-1) as () => void;
+      runtime.lastError = { message };
+      callback();
+      runtime.lastError = undefined;
+    };
+
+  beforeEach(() => {
+    mockAttach = vi.fn((_target, _version, callback) => callback());
+    mockDetach = vi.fn((_target, callback) => callback());
+    pageListeners = new Map();
+    runtime = {};
+    vi.stubGlobal(
+      "addEventListener",
+      vi.fn((type: string, listener: () => void) =>
+        pageListeners.set(type, listener),
+      ),
+    );
+    vi.stubGlobal("chrome", {
+      debugger: {
+        attach: mockAttach,
+        detach: mockDetach,
+        onDetach: { addListener: vi.fn() },
+      },
+      tabs: { onRemoved: { addListener: vi.fn() } },
+      runtime,
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("detaches its own stale session and attaches again when Chrome says a debugger is already attached, but never takes the tab from another debugger such as DevTools", async () => {
+    mockAttach.mockImplementationOnce(failing(ALREADY));
+
+    const attached = await new DebuggerManager().safeAttachDebugger(1);
+
+    expect(attached).toBe(true);
+    expect(mockDetach).toHaveBeenCalledTimes(1);
+    expect(mockAttach).toHaveBeenCalledTimes(2);
+
+    mockAttach.mockReset().mockImplementation(failing(ALREADY));
+    mockDetach.mockImplementation(
+      failing("Debugger is not attached to the tab with id: 1."),
+    );
+
+    const devTools = await new DebuggerManager().safeAttachDebugger(1);
+
+    expect(devTools).toBe(false);
+    expect(mockAttach).toHaveBeenCalledTimes(1);
+  });
+
+  it("detaches every tab it attached when its page goes away", async () => {
+    const manager = new DebuggerManager();
+    await manager.safeAttachDebugger(1);
+    await manager.safeAttachDebugger(2);
+
+    pageListeners.get("pagehide")?.();
+
+    expect(mockDetach).toHaveBeenCalledWith({ tabId: 1 }, expect.any(Function));
+    expect(mockDetach).toHaveBeenCalledWith({ tabId: 2 }, expect.any(Function));
+  });
+});

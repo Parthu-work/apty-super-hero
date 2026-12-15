@@ -1054,6 +1054,28 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
       }
     });
 
+    it("a typed name only one published name contains is checked under that name, and the answer says no item has the name as typed", async () => {
+      const filesOf = published(version, { tooltip: ["Billing > Code"] });
+      const answered = await createDiagnosisResponder({ filesOf })(
+        "is there any visibility rule for code tooltip ?",
+        { runContext: {} },
+      );
+      expect(answered?.params).toEqual({
+        kind: "tooltip",
+        name: "Billing > Code",
+      });
+      // On 4.x this pack checks flows only; the case's 4.x item group checks the tooltip.
+      if (version === "5.x") {
+        expect((answered?.result as DiagnosisResult).namedAs).toEqual({
+          typed: "code",
+          name: "Billing > Code",
+        });
+        expect(answered?.transcript).toContain(
+          "No tooltip is named “code”: this checks “Billing > Code”, the only one whose name contains it.",
+        );
+      }
+    });
+
     it("a published name equal to the typed one wins over longer names that contain it (hand test 2026-12-08)", async () => {
       const filesOf = published(version, {
         tooltip: ["Code", "Code Hint", "Tax Code Field"],
@@ -1511,6 +1533,52 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
             conditions: [],
           },
         ]);
+      });
+
+      it("reads an empty steps file as a workflow with no entry points, not as a file that was not read", async () => {
+        const filesOf = byName({
+          "workflow-item-1.json": {
+            name: "workflow-item-1.json",
+            status: "empty",
+            httpStatus: 200,
+            json: [],
+          },
+        });
+        const answered = await createDiagnosisResponder({ filesOf })(ASKED, {
+          runContext: {},
+        });
+        const { itemRules } = answered?.result as DiagnosisResult;
+        expect(itemRules?.filter((r) => r.role === "entryPoint")).toEqual([]);
+      });
+
+      it("says the segment rules are not known when segment.json cannot be read, and that an empty rule.json does not hold the rule", async () => {
+        const filesOf = byName({
+          "segment.json": {
+            name: "segment.json",
+            status: "http_error",
+            httpStatus: 403,
+          },
+          "rule.json": {
+            name: "rule.json",
+            status: "empty",
+            httpStatus: 200,
+            json: [],
+          },
+        });
+        const answered = await createDiagnosisResponder({ filesOf })(ASKED, {
+          runContext: {},
+        });
+        const { itemRules } = answered?.result as DiagnosisResult;
+        expect(itemRules?.find((r) => r.role === "segment")).toEqual({
+          role: "segment",
+          name: "segment.json",
+          result: "unknown",
+          why: "segment.json was not read (http_error), so the segments that limit this item and their rules are not known",
+          conditions: [],
+        });
+        expect(itemRules?.find((r) => r.role === "visibility")?.why).toBe(
+          "rule.json does not hold this rule",
+        );
       });
 
       it("never takes another workflow's steps file for this one's entry points", async () => {
