@@ -101,37 +101,42 @@ describe("DebuggerManager — a session left behind by a closed panel", () => {
   let mockAttach: ReturnType<typeof vi.fn>;
   let mockDetach: ReturnType<typeof vi.fn>;
   let pageListeners: Map<string, () => void>;
+  let runtime: { lastError?: { message: string } };
 
   /** A chrome.debugger call that fails with `message`, as Chrome reports it in lastError. */
   const failing =
     (message: string) =>
     (...args: unknown[]) => {
       const callback = args.at(-1) as () => void;
-      (global as any).chrome.runtime.lastError = { message };
+      runtime.lastError = { message };
       callback();
-      (global as any).chrome.runtime.lastError = undefined;
+      runtime.lastError = undefined;
     };
 
   beforeEach(() => {
     mockAttach = vi.fn((_target, _version, callback) => callback());
     mockDetach = vi.fn((_target, callback) => callback());
     pageListeners = new Map();
-    (global as any).addEventListener = vi.fn(
-      (type: string, listener: () => void) => pageListeners.set(type, listener),
+    runtime = {};
+    vi.stubGlobal(
+      "addEventListener",
+      vi.fn((type: string, listener: () => void) =>
+        pageListeners.set(type, listener),
+      ),
     );
-    (global as any).chrome = {
+    vi.stubGlobal("chrome", {
       debugger: {
         attach: mockAttach,
         detach: mockDetach,
         onDetach: { addListener: vi.fn() },
       },
       tabs: { onRemoved: { addListener: vi.fn() } },
-      runtime: { lastError: undefined },
-    };
+      runtime,
+    });
   });
 
   afterEach(() => {
-    delete (global as any).addEventListener;
+    vi.unstubAllGlobals();
   });
 
   it("detaches its own stale session and attaches again when Chrome says a debugger is already attached, but never takes the tab from another debugger such as DevTools", async () => {
