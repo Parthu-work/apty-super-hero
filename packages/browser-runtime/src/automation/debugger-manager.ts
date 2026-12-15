@@ -51,6 +51,43 @@ export class DebuggerManager {
         rejectPendingCommands(tabId, "Tab closed");
       });
     }
+
+    // Chrome keeps a session after the page that attached it closes (the side panel); its timers go with the page.
+    const page = globalThis as {
+      addEventListener?: (type: string, listener: () => void) => void;
+    };
+    page.addEventListener?.("pagehide", () => {
+      for (const tabId of [...this.debuggerAttachedTabs]) {
+        void this.safeDetachDebugger(tabId, true);
+      }
+    });
+  }
+
+  /** Attaches; a session this extension left behind (a closed panel's) is detached first. Another debugger's never is. */
+  private attach(chromeApi: typeof chrome, tabId: number): Promise<boolean> {
+    const once = () =>
+      new Promise<string | undefined>((resolve) => {
+        chromeApi.debugger.attach({ tabId }, "1.3", () => {
+          resolve(chromeApi.runtime?.lastError?.message);
+        });
+      });
+    return once().then(async (error) => {
+      if (error && /already attached/i.test(error)) {
+        const detached = await new Promise<boolean>((resolve) => {
+          chromeApi.debugger.detach({ tabId }, () => {
+            resolve(!chromeApi.runtime?.lastError);
+          });
+        });
+        if (detached) error = await once();
+      }
+      if (error) {
+        console.error("❌ [DEBUG] Failed to attach debugger:", error);
+        return false;
+      }
+      this.debuggerAttachedTabs.add(tabId);
+      log.debug("✅ Debugger attached successfully");
+      return true;
+    });
   }
 
   private scheduleAutoDetach(tabId: number): void {
@@ -90,31 +127,11 @@ export class DebuggerManager {
       return result;
     }
 
-    const attachPromise = new Promise<boolean>((resolve) => {
-      if (!chromeApi.debugger) {
-        resolve(false);
-        return;
-      }
-
-      if (this.debuggerAttachedTabs.has(tabId)) {
-        resolve(true);
-        return;
-      }
-
-      chromeApi.debugger.attach({ tabId }, "1.3", () => {
-        if (chromeApi.runtime?.lastError) {
-          console.error(
-            "❌ [DEBUG] Failed to attach debugger:",
-            chromeApi.runtime.lastError.message,
-          );
-          resolve(false);
-        } else {
-          this.debuggerAttachedTabs.add(tabId);
-          log.debug("✅ Debugger attached successfully");
-          resolve(true);
-        }
-      });
-    });
+    const attachPromise = !chromeApi.debugger
+      ? Promise.resolve(false)
+      : this.debuggerAttachedTabs.has(tabId)
+        ? Promise.resolve(true)
+        : this.attach(chromeApi, tabId);
 
     this.debuggerLock.set(tabId, attachPromise);
 

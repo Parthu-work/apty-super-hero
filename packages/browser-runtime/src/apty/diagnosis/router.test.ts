@@ -854,3 +854,28 @@ describe("wording the 2026-12-08 hand test used", () => {
     expect(namesGivenIn("the workflow balloon is broken")).toEqual([]);
   });
 });
+
+describe("a word in an item's or a page's name is not the wording (pilot review)", () => {
+  it("routes a tooltip on a page whose name has such a word", () => {
+    expect(
+      routeSymptom("The tooltip on the Settings page is not showing"),
+    ).toEqual({ packId: "content-not-visible", kind: "tooltip" });
+  });
+
+  it("routes an item whose name has such a word", () => {
+    expect(routeSymptom('Tooltip "Clicks report" is not showing')).toEqual({
+      packId: "content-not-visible",
+      kind: "tooltip",
+      query: "Clicks report",
+    });
+  });
+
+  it("gives a workflow whose name has such a word the symptoms any other name gets", () => {
+    const symptoms = (name: string) =>
+      routeSymptoms(
+        `Why is the "${name}" workflow not visible in the widget?`,
+      ).map((s) => s.symptom);
+
+    expect(symptoms("Edit settings")).toEqual(symptoms("Create invoice"));
+  });
+});

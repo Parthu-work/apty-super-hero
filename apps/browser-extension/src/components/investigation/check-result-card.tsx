@@ -1325,6 +1325,11 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
           </StatusBadge>
         )}
       </div>
+      {result.namedAs && (
+        <p className="text-sm text-foreground" data-testid="named-as">
+          {t("checkPack.namedAs", { ...result.namedAs, kind })}
+        </p>
+      )}
       {/* The item's own cause leads; the case's other findings follow it. */}
       {!leadsWithCause && caseSection}
 

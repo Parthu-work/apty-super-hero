@@ -341,6 +341,95 @@ describe("content-not-visible: a workflow that is not in the files", () => {
     });
   });
 
+  describe("a segment.json or rule.json that is an empty list", () => {
+    const emptied = (name: string) => {
+      const files = capture();
+      (files as Record<string, unknown>)[name] = [];
+      return files;
+    };
+
+    it("reads an empty segment.json as no segment, not as a file that could not be read", () => {
+      const named = check("Create a lead", emptied("segment.json"));
+      const scanned = check(undefined, emptied("segment.json"));
+
+      for (const result of [named, scanned]) {
+        expect(result.gates.map((g) => g.reason)).not.toContain(
+          "segmentsUnread",
+        );
+        expect(JSON.stringify(result)).not.toContain("could not be read");
+      }
+      expect(scanned.scan?.segmentsUnread).toBeUndefined();
+    });
+
+    it("reads an empty rule.json as no rule, so a segment's rule is missing rather than not read", () => {
+      const result = check("Create a lead", emptied("rule.json"));
+
+      expect(JSON.stringify(result.gates)).not.toContain("not read");
+    });
+  });
+
+  describe("a kind's file that answers 200 with a body that is not a list", () => {
+    const denied = { message: "Access Denied" };
+
+    it("on 5.x says the player rejects the file, not that nothing is published", () => {
+      const files = capture();
+      (files as Record<string, unknown>)["launcher.json"] = denied;
+      const result = diagnoseContentNotVisible(
+        withSchemaDrops(evidenceFrom(files)),
+        "launcher",
+        "Weekly report",
+      );
+
+      expect(result.verdict).toMatchObject({
+        status: "cause_found",
+        headline:
+          "Rejected by the player: launcher.json is not a list, so the player has none of its items.",
+      });
+      expect(result.verdict.causes.map((c) => c.ruleId)).toEqual(["SCH-02"]);
+      expect(result.verdict.nextCheck).not.toBe("afterPublish");
+    });
+
+    it("on 4.x says the player rejects flow.json, not that the flow is not published", () => {
+      const files = capture("content-4x");
+      (files as Record<string, unknown>)["flow.json"] = denied;
+      const result = diagnoseContentNotVisible(
+        withSchemaDrops(evidenceFrom(files)),
+        "workflow",
+        "Create a lead",
+      );
+
+      expect(result.verdict.status).toBe("cause_found");
+      expect(result.verdict.causes.map((c) => c.ruleId)).toEqual(["SCH-02"]);
+      expect(result.verdict.headline).toContain("flow.json is not a list");
+    });
+  });
+
+  describe("a name that only part of one published name matches", () => {
+    it("checks that item and says no item has the name as typed", () => {
+      const result = check("Export");
+
+      expect(result.subject.name).toBe("Export a report");
+      expect(result.namedAs).toEqual({
+        typed: "Export",
+        name: "Export a report",
+      });
+      expect(check("Export a report").namedAs).toBeUndefined();
+    });
+
+    it("on 4.x says the same of a flow", () => {
+      const result = diagnoseContentNotVisible(
+        evidenceFrom(capture("content-4x")),
+        "workflow",
+        "a lead",
+      );
+
+      expect(result.namedAs).toEqual({
+        typed: "a lead",
+        name: "Create a lead",
+      });
+    });
+  });
+
   it("asks which one when a name matches several items", () => {
     const result = check("Request");
 

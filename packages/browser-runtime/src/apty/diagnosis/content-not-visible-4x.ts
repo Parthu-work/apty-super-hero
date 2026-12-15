@@ -16,6 +16,7 @@ import {
   fileOf,
   fileParams,
   forbiddenNote4x,
+  isRead,
   jsonOf,
   makeGate,
   type Rec,
@@ -29,6 +30,7 @@ import {
   publishing4x,
   stepsFromServer4x,
 } from "./publishing-4x.js";
+import { rejectedFileCause } from "./schema-causes.js";
 import type {
   Cause,
   ClientEvidence,
@@ -242,6 +244,7 @@ const REASON: Partial<Record<RuleId, GateReason>> = {
   "C4X-02": "notPublished",
   "C4X-03": "flowHidden4x",
   "C4X-06": "flowSteps4x",
+  "SCH-02": "fileRejected",
 };
 
 const causeOf = (
@@ -328,6 +331,12 @@ export function diagnoseContentNotVisible4x(
       causes: [],
       nextCheck: problem.nextCheck,
     });
+  }
+
+  // With publishing off the player takes its flows from the server, not from flow.json.
+  const whole = rejectedFileCause(flowFile, card4x("SCH-02"));
+  if (whole && publishing4x(evidence) !== "off") {
+    return foundOrOpen(draft, [], whole);
   }
 
   const flows = records(flowFile.json);
@@ -606,11 +615,10 @@ function attachedRuleGate(
   if (attached?.id == null) return undefined;
   const ruleId = String(attached.id);
   const rulesFile = fileOf(evidence, "rules.json");
-  const rule =
-    rulesFile.status === "ok"
-      ? records(rulesFile.json).find((r) => String(r.id) === ruleId)
-      : undefined;
-  if (rulesFile.status === "ok" && !rule) {
+  const rule = isRead(rulesFile)
+    ? records(rulesFile.json).find((r) => String(r.id) === ruleId)
+    : undefined;
+  if (isRead(rulesFile) && !rule) {
     return gate(
       "segments",
       "pass",

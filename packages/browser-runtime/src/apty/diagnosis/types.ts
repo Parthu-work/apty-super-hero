@@ -862,4 +862,6 @@ export interface DiagnosisResult {
   itemRules?: ItemRule[];
   /** The question only asked what the item's rules are. */
   rulesAsked?: true;
+  /** No item has the name as typed: the item checked is the only one whose name contains it. */
+  namedAs?: { typed: string; name: string };
 }

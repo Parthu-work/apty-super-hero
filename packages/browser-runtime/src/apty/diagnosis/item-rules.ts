@@ -16,6 +16,7 @@ import type { rules } from "@apty/agent-core";
 import { names4x } from "./named-item.js";
 import {
   fileOf,
+  isRead,
   isRec,
   looks4x,
   type Rec,
@@ -159,7 +160,7 @@ function itemRules5x(
   );
   if (!item || others.length > 0) return undefined;
   const ruleFile = fileOf(evidence, "rule.json");
-  const known = ruleFile.status === "ok" ? keptRows(ruleFile) : undefined;
+  const known = isRead(ruleFile) ? keptRows(ruleFile) : undefined;
   const evaluation = evidence.ruleEval;
   const found: ItemRule[] = [];
   const visibility = text(item.visibilityRuleId);
@@ -167,10 +168,18 @@ function itemRules5x(
     found.push(rule5x("visibility", visibility, known, evaluation));
   }
   const sourceId = text(item.sourceId) ?? text(item.id) ?? "";
+  const segmentFile = fileOf(evidence, "segment.json");
+  if (!isRead(segmentFile)) {
+    found.push({
+      role: "segment",
+      name: "segment.json",
+      result: "unknown",
+      why: `segment.json was not read (${segmentFile.status}), so the segments that limit this item and their rules are not known`,
+      conditions: [],
+    });
+  }
   const segments = records(
-    fileOf(evidence, "segment.json").status === "ok"
-      ? fileOf(evidence, "segment.json").json
-      : undefined,
+    isRead(segmentFile) ? segmentFile.json : undefined,
   ).filter(
     (s) =>
       s.isActive !== false && texts(s[spec.segmentField]).includes(sourceId),
@@ -187,7 +196,7 @@ function itemRules5x(
     // Only this workflow's own steps file: another workflow's entry points are not its rules.
     const name = stepsFileName5x(item);
     const file = name ? fileOf(evidence, name) : undefined;
-    if (file?.status !== "ok") {
+    if (!file || !isRead(file)) {
       found.push({
         role: "entryPoint",
         name: name ?? "its steps file",

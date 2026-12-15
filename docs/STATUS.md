@@ -365,6 +365,9 @@ only are watched (`watch` in the manifest).
 
 - None open from K25 and K26: the network-capture body preview and URLs in
   free text were closed in K27 R1 (see below).
+- The partial items under [Open](#open) are what the pilot works without;
+  the SE-facing list is in
+  [`release/PILOT_INSTALL.md`](release/PILOT_INSTALL.md#known-limitations).
 
 ## Where to look
 

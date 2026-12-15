@@ -136,6 +136,28 @@ describe("loadClientEvidence", () => {
     expect(evidence.files["app-urls.json"]?.status).toBe("unparsable");
   });
 
+  it("reports an HTTP error whose body is an HTML or XML error page as the HTTP error, not as a body that is not JSON", async () => {
+    serve([
+      {
+        name: "workflow.json",
+        body: "<?xml version='1.0'?><Error><Code>AccessDenied</Code></Error>",
+        status: 403,
+      },
+      { name: "segment.json", body: "<html>Not Found</html>", status: 404 },
+    ]);
+
+    const evidence = await loadClientEvidence(EXT_ID, NAMES);
+
+    expect(evidence.files["workflow.json"]).toMatchObject({
+      status: "http_error",
+      httpStatus: 403,
+    });
+    expect(evidence.files["segment.json"]).toMatchObject({
+      status: "http_error",
+      httpStatus: 404,
+    });
+  });
+
   it("never asks the Client for a body on the deny list, by path or by host", async () => {
     settings.value = {
       redactionMode: "strict",

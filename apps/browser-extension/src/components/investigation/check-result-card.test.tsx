@@ -420,6 +420,21 @@ describe("CheckResultCard", () => {
       ).not.toBeInTheDocument();
     });
 
+    it("says no item has the name as typed when the item checked only contains it", () => {
+      render(
+        <CheckResultCard
+          tool={tool({
+            ...fourX,
+            subject: { ...fourX.subject, name: "Close a deal" },
+            namedAs: { typed: "deal", name: "Close a deal" },
+          })}
+        />,
+      );
+      expect(screen.getByTestId("named-as")).toHaveTextContent(
+        "No workflow is named “deal”: this checks “Close a deal”, the only one whose name contains it. If you meant another, give its full name.",
+      );
+    });
+
     it("keeps the element check's own title for a validation case", () => {
       render(
         <CheckResultCard

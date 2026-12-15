@@ -169,6 +169,7 @@ import {
   playerVersionOf,
   records,
   resolveItems,
+  withNamedAs,
 } from "./pack-kit.js";
 import { diagnosePageReadiness } from "./page-readiness.js";
 import { withRegexOutcomes } from "./regex-outcomes.js";
@@ -361,6 +362,13 @@ function readFrom(result: DiagnosisResult, source: EvidenceSource): string {
 }
 
 /** What the session keeps of a check, for the model to read on later turns. */
+function namedAsText(result: DiagnosisResult): string {
+  const { typed, name } = result.namedAs ?? { typed: "", name: "" };
+  const kind = result.subject.kind;
+  const label = kind in KINDS ? KINDS[kind as ContentKind].label : "item";
+  return `No ${label} is named “${typed}”: this checks “${name}”, the only one whose name contains it.`;
+}
+
 export function transcriptOf(
   result: DiagnosisResult,
   source: EvidenceSource = "client",
@@ -369,6 +377,7 @@ export function transcriptOf(
   const lines = [
     `${subjectLine(result)} from ${readFrom(result, source)} (${result.cardPageId ? `KB card ${result.cardPageId}; ` : ""}${result.verifiedOn}).`,
     `Result: ${verdict.status.replace(/_/g, " ")}. ${verdict.headline}`,
+    ...(result.namedAs ? [namedAsText(result)] : []),
     ...(result.dapty?.lastQuestion
       ? [
           `The user's last question to Dapty: ${JSON.stringify(result.dapty.lastQuestion)}`,
@@ -671,7 +680,7 @@ export async function runPack(
       route.kind === "workflow" && !looks4x(evidence)
         ? withStepPlay5x(result, evidence, route.query, route.step)
         : result;
-    return fromCdn(played, evidence);
+    return fromCdn(withNamedAs(played, route.typed), evidence);
   }
   if (route.packId === "logs-and-errors") {
     const evidence = await loadLogEvidence(clientExtensionId, pageConsole);
@@ -737,7 +746,7 @@ export async function runPack(
           { retryDelaysMs: START_STEP_RETRY_MS, ...(sleep ? { sleep } : {}) },
         )
       : withRules;
-  return fromCdn(launched, evidence);
+  return fromCdn(withNamedAs(launched, route.typed), evidence);
 }
 
 /**
@@ -1662,11 +1671,11 @@ export function createDiagnosisResponder(
       }
       if (first) {
         grounded = first.kind;
-        found = routeForNamed(
-          input,
-          first.kind,
-          typedForSeveral(named) ?? first.name,
-        );
+        const several = typedForSeveral(named);
+        found = routeForNamed(input, first.kind, several ?? first.name);
+        if (!several && first.typed && "kind" in found) {
+          found = { ...found, typed: first.typed };
+        }
       }
     }
     if (!found) return modelRoute(input, sources, runContext);

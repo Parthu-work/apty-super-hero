@@ -80,13 +80,14 @@ function toLoadedFile(
       detail: "reason" in read ? read.reason : undefined,
     };
   }
+  // An error answer's body is the host's error page (HTML, XML or JSON): its status is the finding.
+  if (read.status === "http_error") return { ...base, status: "http_error" };
   let json: unknown;
   try {
     json = JSON.parse(read.body.text);
   } catch {
     return { ...base, status: "unparsable" };
   }
-  if (read.status === "http_error") return { ...base, status: "http_error" };
   if (isNotFoundBody(json)) {
     return { ...base, httpStatus: 404, status: "http_error" };
   }

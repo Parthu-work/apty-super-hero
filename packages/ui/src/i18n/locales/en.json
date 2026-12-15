@@ -1964,6 +1964,7 @@
     "scoreGrade": "{{score}} · {{grade}}"
   },
   "checkPack": {
+    "namedAs": "No {{kind}} is named “{{typed}}”: this checks “{{name}}”, the only one whose name contains it. If you meant another, give its full name.",
     "notInVersion": {
       "title": "{{featureTitle}} in Apty {{version}}",
       "status": "Not in Apty {{version}}",

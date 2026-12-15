@@ -33,6 +33,8 @@ export type Route =
       rules?: true;
       /** It only asks what they are, reporting no problem: the result is not framed as a failure. */
       rulesOnly?: true;
+      /** The name as typed, when `query` is the only published name that contains it. */
+      typed?: string;
     }
   | { packId: "widget-not-visible" }
   | {
@@ -41,6 +43,8 @@ export type Route =
       query?: string;
       /** The workflow step the message names, 1-based. */
       step?: number;
+      /** The name as typed, when `query` is the only published name that contains it. */
+      typed?: string;
     }
   | { packId: "page-readiness" }
   | {
@@ -287,6 +291,14 @@ function elementRoute(
 const NOT_A_SYMPTOM =
   /\b(?:(?:failed|fails?|unable) to (?:save|publish)|in draft|stuck in (?:draft|review)|(?:i'?m|i am|we'?re|we are) (?:writing|building|creating|authoring)|any tips|analytics|clicks|dropdown|settings|(?:find|see) (?:the |a |an )?(?:button|field|option|setting|menu|place|way|tab|link)s?)\b/;
 const STUDIO_UI = /\bin studio\b|\bstudio (?:says|shows|editor)\b/;
+
+/** A page the message names ("the Settings page"): its name is not the message's wording. */
+const PAGE_NAME = /\b[\w-]+ (?:page|screen)\b/g;
+
+/** The message without the names it quotes and the pages it names, so a word in a name never reads as wording. */
+function wordingOf(lower: string): string {
+  return lower.replace(QUOTED_ALL, " ").replace(PAGE_NAME, " ");
+}
 const GREEN_IN_STUDIO = /\b(?:green|valid(?:ates)?) in studio\b/;
 
 /**
@@ -302,7 +314,7 @@ export function routeSymptom(
   // A request to investigate wants the model's investigation, not a fixed check.
   if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return undefined;
   if (
-    NOT_A_SYMPTOM.test(lower) ||
+    NOT_A_SYMPTOM.test(wordingOf(lower)) ||
     (STUDIO_UI.test(lower) &&
       !GREEN_IN_STUDIO.test(lower) &&
       !PAGE_SELECTION.test(lower))
@@ -404,7 +416,11 @@ function toolSymptoms(
   query: string | undefined,
   chosen?: ContentKind,
 ): SymptomRoute[] {
-  if (HOW_TO.test(lower) || NOT_A_SYMPTOM.test(lower) || STUDIO_UI.test(lower))
+  if (
+    HOW_TO.test(lower) ||
+    NOT_A_SYMPTOM.test(wordingOf(lower)) ||
+    STUDIO_UI.test(lower)
+  )
     return [];
   const route = (k: ContentKind, named = true): Route => ({
     packId: "content-not-visible",

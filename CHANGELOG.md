@@ -4,7 +4,16 @@ Meaningful changes to this repo, newest first. Not every commit is listed
 individually where several form one logical change — see `git log` for the
 full commit-level history.
 
-## Unreleased
+## 0.2.1 — 2026-12-15
+
+- **Pilot-readiness fixes (2026-12-15)**, from an end-to-end review before the SE pilot:
+  - A name that only part of one published name contains ("Export" for "Export a report") is still checked under that published name, and the card and the transcript now say so: "No tooltip is named “Export”: this checks “Export a report”, the only one whose name contains it."
+  - A 5.x `segment.json` or `rule.json` that is an empty list is read as holding no segment or rule, not as unread: the content, widget, Ask Dapty and 4.x checks and the rules question no longer say "segment.json could not be read". An empty workflow steps file means no entry points. When `segment.json` cannot be read, the rules question says the segment rules are not known.
+  - A content file that answers with an HTTP error is reported by its status code even when its body is an HTML or XML error page, instead of "not valid JSON".
+  - A content file that answers 200 with a body that is not a list is reported as rejected by the player (SCH-02), so the player has none of its items, instead of "not published here". On 4.x with publishing off, `flow.json` is not where the player takes its flows, so it is not blamed.
+  - A word in an item's quoted name or in a named page ("the Settings page", "“Clicks report”") no longer stops the message from running a check.
+  - The debugger session the side panel attaches is detached when the panel closes, and a stale session the Agent left behind is replaced; a tab another debugger (DevTools) holds is never taken.
+  - `PRIVACY.md` says that a rules check reads the window paths, storage keys and cookies the published rules name, and how their values are masked. The pilot install, update and problem-report guide with the known limitations is `docs/release/PILOT_INSTALL.md`.
 
 - **Live-test fixes (2026-12-14)**, from four checks on a 5.x tenant:
   - A 5.x content file that is an empty list (`launcher.json` answered HTTP 200 with `[]`) is the environment's published list: the check says no item of that kind is published here, so the one named is not, instead of "Could not read Apty's data" and "read its status code and the Console". The element check says the same.
