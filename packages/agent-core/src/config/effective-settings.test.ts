@@ -121,6 +121,17 @@ describe("effectiveSettings", () => {
     ).toHaveLength(2);
   });
 
+  it("never runs skill scripts in the store build, whatever was stored", () => {
+    const stored = { ...LOCAL, skillExecutionEnabled: true };
+
+    expect(
+      effectiveSettings(stored, NONE, true).settings.skillExecutionEnabled,
+    ).toBe(false);
+    expect(
+      effectiveSettings(stored, NONE, false).settings.skillExecutionEnabled,
+    ).toBe(true);
+  });
+
   it("acts as the restrictive policy when the policy is invalid", () => {
     const result = effectiveSettings(LOCAL, INVALID);
     expect(result.settings.redactionMode).toBe("strict");

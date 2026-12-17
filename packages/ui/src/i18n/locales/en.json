@@ -1637,7 +1637,7 @@
     "tabFiles": "File System"
   },
   "contentScript": {
-    "openLiveDebugging": "Open Apty Live Debugging",
+    "openLiveDebugging": "Open Apty Agent",
     "searchCommands": "Search Apty commands..."
   },
   "approvalGrants": {
@@ -1845,7 +1845,7 @@
     "hideCallsOf": "Hide the calls of {{name}}"
   },
   "shell": {
-    "appName": "Apty Live Debugging",
+    "appName": "Apty Agent",
     "menu": "Menu",
     "closeMenu": "Close menu",
     "back": "Back",

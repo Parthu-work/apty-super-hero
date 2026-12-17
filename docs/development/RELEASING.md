@@ -37,10 +37,13 @@ The `Release` workflow (`.github/workflows/release.yml`) then:
   (`npm run test:e2e`), the manifest, architecture, branding, tool, docs
   and skipped-test checks, and that the packaged manifest `key` yields the
   pinned Agent ID (`tooling/scripts/check-extension-id.mjs`);
-- packages `apps/browser-extension/dist` twice: `apty-agent-vX.Y.Z.zip`
-  keeps the manifest `key` that pins the extension ID (for loading unpacked
-  or enterprise policy), and `apty-agent-vX.Y.Z-webstore.zip` drops it,
-  because the Chrome Web Store rejects a `key` and assigns its own ID
+- makes two packages. `apty-agent-vX.Y.Z.zip` is `apps/browser-extension/dist`
+  and keeps the manifest `key` that pins the extension ID (for loading
+  unpacked or enterprise policy). `apty-agent-vX.Y.Z-webstore.zip` is its
+  own build, `tooling/scripts/build-store-package.mjs`: no tool that runs
+  code from outside the package (model-written page JavaScript, skill
+  scripts), which the store's remote-code policy forbids, and no `key`,
+  because the store rejects one and assigns its own ID
   ([Extension IDs](../integrations/apty/README.md#extension-ids));
 - writes `apty-agent-vX.Y.Z.sha256` for both; a separate job, the only one
   with write access, checks them and creates the GitHub release with all

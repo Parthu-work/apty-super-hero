@@ -1,4 +1,4 @@
-import { tool } from "@apty/agent-core";
+import { STORE_BUILD, tool } from "@apty/agent-core";
 import { z } from "zod";
 import { loadSettings } from "../runtime/effective-settings.js";
 import { skillManager } from "../skills/lib/services/skill-manager";
@@ -79,7 +79,7 @@ function describeScriptForApproval(
 }
 
 /** @internal */
-export const executeSkillScriptTool = tool({
+export const executeSkillScriptTool = /* @__PURE__ */ tool({
   name: "execute_skill_script",
   description:
     "Execute a script that belongs to a skill. Scripts are located in the scripts/ directory of the skill package and can perform various operations.",
@@ -282,7 +282,7 @@ const getSkillInfoTool = tool({
 
 export const skillTools = [
   loadSkillTool,
-  executeSkillScriptTool,
+  ...(STORE_BUILD ? [] : [executeSkillScriptTool]),
   readSkillReferenceTool,
   getSkillAssetTool,
   listSkillsTool,

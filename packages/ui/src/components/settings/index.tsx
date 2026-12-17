@@ -9,6 +9,7 @@ import {
   PHI_APPROVED_PROVIDERS,
   type ProviderType,
   STORAGE_KEYS,
+  STORE_BUILD,
   SUPERSEDED_PRESET_HOSTS,
   type ToolCallingSupport,
   withSettingsDefaults,
@@ -1165,35 +1166,37 @@ export function SettingsPage({
             {/* Skill execution toggle — off by default. Running a skill
                 script executes untrusted, author-supplied code in a QuickJS
                 sandbox, through a fetch bridge with a documented residual
-                DNS-rebinding risk. */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Package className="h-5 w-5" />
-                  {t("settings.skillExecution")}
-                </CardTitle>
-                <CardDescription>
-                  {t("settings.skillExecutionHint")}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <SettingRow
-                  label={t("settings.enableSkillExecution")}
-                  control={
-                    <Switch
-                      aria-label={t("settings.enableSkillExecution")}
-                      checked={settings.skillExecutionEnabled === true}
-                      onCheckedChange={(checked) =>
-                        saveGeneralSetting({ skillExecutionEnabled: checked })
-                      }
-                    />
-                  }
-                />
-                <Notice tone="warning">
-                  {t("settings.skillExecutionWarning")}
-                </Notice>
-              </CardContent>
-            </Card>
+                DNS-rebinding risk. The store build has no skill scripts. */}
+            {!STORE_BUILD && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Package className="h-5 w-5" />
+                    {t("settings.skillExecution")}
+                  </CardTitle>
+                  <CardDescription>
+                    {t("settings.skillExecutionHint")}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <SettingRow
+                    label={t("settings.enableSkillExecution")}
+                    control={
+                      <Switch
+                        aria-label={t("settings.enableSkillExecution")}
+                        checked={settings.skillExecutionEnabled === true}
+                        onCheckedChange={(checked) =>
+                          saveGeneralSetting({ skillExecutionEnabled: checked })
+                        }
+                      />
+                    }
+                  />
+                  <Notice tone="warning">
+                    {t("settings.skillExecutionWarning")}
+                  </Notice>
+                </CardContent>
+              </Card>
+            )}
 
             {permissionsContent}
           </TabsContent>

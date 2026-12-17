@@ -63,12 +63,9 @@ package() {
   local zip="$OUT/release/apty-agent-${name}.zip"
   local store="$OUT/release/apty-agent-${name}-webstore.zip"
   (cd apps/browser-extension/dist && zip -qr "$zip" .) &&
-    rm -rf "$OUT/store-dist" &&
-    cp -r apps/browser-extension/dist "$OUT/store-dist" &&
-    node -e 'const f=process.argv[1],fs=require("fs"),m=JSON.parse(fs.readFileSync(f));delete m.key;fs.writeFileSync(f,JSON.stringify(m,null,2))' "$OUT/store-dist/manifest.json" &&
+    node tooling/scripts/build-store-package.mjs "$OUT/store-dist" &&
     (cd "$OUT/store-dist" && zip -qr "$store" .) &&
-    unzip -l "$zip" manifest.json | grep -q " manifest.json$" &&
-    node tooling/scripts/check-extension-id.mjs --store "$OUT/store-dist/manifest.json"
+    unzip -l "$zip" manifest.json | grep -q " manifest.json$"
 }
 
 checksums() {
