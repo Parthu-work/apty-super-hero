@@ -3,6 +3,7 @@
  * settings with the organization policy applied over them. Pure; the
  * browser helper `loadEffectiveSettings()` feeds it what is stored.
  */
+import { STORE_BUILD } from "./build-flags.js";
 import {
   customModelsAllowed,
   type OrgPolicyPreset,
@@ -65,13 +66,16 @@ function floorOf(state: OrgPolicyState): RedactionFloor | undefined {
  * `local` with the policy applied: the preset written in and locked, the
  * redaction mode raised to the floor (locked when the floor is strict, the
  * only mode left), and the SE's own custom models dropped when the policy
- * does not allow them. With no policy, `local` as it is.
+ * does not allow them. With no policy, `local` as it is. The store build
+ * never runs skill scripts, whatever was stored.
  */
 export function effectiveSettings(
   local: AppSettings,
   state: OrgPolicyState,
+  storeBuild = STORE_BUILD,
 ): EffectiveSettings {
   const settings: AppSettings = { ...local };
+  if (storeBuild) settings.skillExecutionEnabled = false;
   const locked = new Set<keyof AppSettings>();
   const preset: OrgPolicyPreset = policyOf(state)?.preset ?? {};
   for (const [key, value] of Object.entries(preset) as [

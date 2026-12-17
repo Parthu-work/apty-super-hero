@@ -90,16 +90,15 @@ jobs:
         run: node tooling/scripts/check-extension-id.mjs apps/browser-extension/dist/manifest.json
 
       # Two packages: the unpacked/enterprise one keeps the manifest `key`
-      # that pins the extension ID; the Chrome Web Store rejects a `key`, so
-      # its package drops it (the store keeps the listing's own ID).
+      # that pins the extension ID; the Chrome Web Store package is its own
+      # build with no tool that runs code from outside the package, and no
+      # `key`, which the store rejects (the store keeps the listing's own ID).
       - name: Package
         run: |
           name="apty-agent-${RELEASE_NAME}.zip"
           store="apty-agent-${RELEASE_NAME}-webstore.zip"
           (cd apps/browser-extension/dist && zip -qr "../../../${name}" .)
-          cp -r apps/browser-extension/dist store-dist
-          node -e 'const f="store-dist/manifest.json",fs=require("fs"),m=JSON.parse(fs.readFileSync(f));delete m.key;fs.writeFileSync(f,JSON.stringify(m,null,2))'
-          node tooling/scripts/check-extension-id.mjs --store store-dist/manifest.json
+          node tooling/scripts/build-store-package.mjs store-dist
           (cd store-dist && zip -qr "../${store}" .)
           sha256sum "${name}" "${store}" > "apty-agent-${RELEASE_NAME}.sha256"
           sha256sum -c "apty-agent-${RELEASE_NAME}.sha256"

@@ -103,6 +103,8 @@ export default defineConfig(() => ({
     "import.meta.env.VITE_APTY_E2E_POLICY_SEAM": JSON.stringify(
       process.env.VITE_APTY_E2E_POLICY_SEAM === "1" ? "1" : "",
     ),
+    // agent-core's STORE_BUILD (tooling/scripts/build-store-package.mjs).
+    __APTY_STORE_BUILD__: JSON.stringify(process.env.APTY_STORE_BUILD === "1"),
   },
   plugins: [
     react(),

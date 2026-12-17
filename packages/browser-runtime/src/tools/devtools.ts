@@ -21,7 +21,7 @@
  * in headers.
  */
 
-import { tool } from "@apty/agent-core";
+import { STORE_BUILD, tool } from "@apty/agent-core";
 import { redactHeaders, redactUrl } from "@apty/debug-contract";
 import { z } from "zod";
 import {
@@ -398,7 +398,7 @@ function serializeEvaluationResult(result?: EvaluationResult): string {
 }
 
 /** @internal */
-export const runConsoleCommandTool = tool({
+export const runConsoleCommandTool = /* @__PURE__ */ tool({
   name: "run_console_command",
   description:
     "Execute a short JavaScript expression or statement in the current tab's page — the console-level debugging operation a human would normally perform by opening DevTools and typing into the Console panel (e.g. `console.log('hi')`, reading a global variable, checking `document.title`). " +
@@ -502,5 +502,5 @@ export const runConsoleCommandTool = tool({
 export const devToolsTools = [
   getNetworkDiagnosticsTool,
   getRuntimeDiagnosticsTool,
-  runConsoleCommandTool,
+  ...(STORE_BUILD ? [] : [runConsoleCommandTool]),
 ];

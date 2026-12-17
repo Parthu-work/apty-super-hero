@@ -66,6 +66,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: The Chrome Web Store build runs no code from outside the package
+        run: node tooling/scripts/build-store-package.mjs "${RUNNER_TEMP}/store-dist"
+
       - name: Real-browser extension tests
         run: npm run test:e2e
 

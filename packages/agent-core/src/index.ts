@@ -212,6 +212,7 @@ export {
   rowSummary,
   withRow,
 } from "./case-run/rows.js";
+export { STORE_BUILD } from "./config/build-flags.js";
 export {
   type AiDestination,
   type DestinationVerdict,

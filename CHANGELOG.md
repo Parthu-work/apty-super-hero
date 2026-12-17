@@ -4,7 +4,13 @@ Meaningful changes to this repo, newest first. Not every commit is listed
 individually where several form one logical change — see `git log` for the
 full commit-level history.
 
-## 0.2.1 — 2026-12-15
+## 0.2.1 — 2026-12-17
+
+- **Chrome Web Store readiness (2026-12-17)**, so Apty's SEs can install the Agent from a private store listing:
+  - The Web Store package is its own build (`tooling/scripts/build-store-package.mjs`, `APTY_STORE_BUILD=1`) that runs no code from outside the package: it has no `run_console_command` tool, no `execute_skill_script` tool, and no Skill execution switch, and it never runs skill scripts whatever was stored. The script fails if either tool is still defined in that build. CI runs it on every pull request, and the release workflow and the dry run package the store zip from it. The unpacked and enterprise zip keeps both features.
+  - The side panel and Options header say "Apty Agent", the extension's name, instead of "Apty Live Debugging".
+  - The five store screenshots are taken again, from the store build.
+  - `docs/store/WEB_STORE_LISTING.md` answers "No" to remote code, justifies `webRequest`, says how to host the privacy policy, how to keep the listing private to Apty accounts, and what to do once the store assigns the listing's ID. The pilot guide says how to install from the store.
 
 - **Pilot-readiness fixes (2026-12-15)**, from an end-to-end review before the SE pilot:
   - A name that only part of one published name contains ("Export" for "Export a report") is still checked under that published name, and the card and the transcript now say so: "No tooltip is named “Export”: this checks “Export a report”, the only one whose name contains it."

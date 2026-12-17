@@ -16,6 +16,15 @@ For SEs in the pilot. Using the Agent is covered in
    ID.
 4. Pin the toolbar icon and click it to open the side panel.
 
+## Install from the Chrome Web Store
+
+Once Apty publishes the listing (private to Apty accounts), open its link
+in Chrome signed in with your Apty account and click **Add to Chrome**.
+Chrome then updates it by itself. The store version cannot run page
+JavaScript the model writes or skill scripts. It is a separate extension
+from a copy loaded unpacked: add your AI key to it, then remove the
+unpacked copy.
+
 ## First run
 
 1. Settings → AI: choose the provider, paste your own API key, **Fetch
@@ -32,7 +41,7 @@ Keep these settings as they ship:
 | --- | --- | --- |
 | Settings → General → Data handling → Redaction | Strict | Masks names, emails, IDs and page context before anything reaches a model |
 | Settings → AI → Request size → Summarize earlier turns | Off | A summary request sends the chat's earlier turns again in one request |
-| Settings → General → Skill execution (experimental) | Off | Skill scripts run in a sandbox with network access through a bridge |
+| Settings → General → Skill execution (experimental) | Off | Skill scripts run in a sandbox with network access through a bridge (not in the store version) |
 
 ## Update to a new version
 
