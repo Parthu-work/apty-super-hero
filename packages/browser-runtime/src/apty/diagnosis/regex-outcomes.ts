@@ -7,6 +7,7 @@
 import type { RegexOutcome } from "@apty/agent-core";
 import { type RegexRunner, regexRunner } from "../regex/runner.js";
 import { isRec, type Rec, records, text, texts } from "./pack-kit.js";
+import { restrictionPatterns5x } from "./restriction-5x.js";
 import type { ClientEvidence } from "./types.js";
 
 /** At most this many patterns per check, and this long for all of them: a file of thousands of slow patterns cannot hold the worker. */
@@ -14,7 +15,7 @@ const MAX_PATTERNS = 200;
 const BUDGET_MS = 3_000;
 
 /**
- * Every environment URL pattern in app-urls.json (both versions) and the 4.x app-data.json, and the 4.x restricted URLs, in file order.
+ * Every environment URL pattern in app-urls.json (both versions) and the 4.x app-data.json, the 4.x restricted URLs and the 5.x restriction patterns, in file order.
  * @internal
  */
 export function patternsOf(evidence: ClientEvidence): string[] {
@@ -43,6 +44,7 @@ export function patternsOf(evidence: ClientEvidence): string[] {
     // index.tsx:143-153: the 4.x restricted URLs are RegExps on the top URL.
     found.push(...texts(appData.restrictURLs));
   }
+  found.push(...restrictionPatterns5x(evidence));
   return [...new Set(found)];
 }
 

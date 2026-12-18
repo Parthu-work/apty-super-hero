@@ -173,6 +173,7 @@ import {
 } from "./pack-kit.js";
 import { diagnosePageReadiness } from "./page-readiness.js";
 import { withRegexOutcomes } from "./regex-outcomes.js";
+import { restrictionPatterns5x } from "./restriction-5x.js";
 import {
   asksAboutRules,
   bareItemName,
@@ -189,6 +190,7 @@ import {
 } from "./router.js";
 import { withRuleRegistry } from "./rule-registry.js";
 import { withRuleResults } from "./rule-results.js";
+import { withStepPages5x } from "./step-pages-5x.js";
 import { withStepPlay5x } from "./step-play-5x.js";
 import { stepsFileName5x } from "./steps-5x.js";
 import type {
@@ -205,6 +207,7 @@ import type {
 import { KINDS } from "./types.js";
 import {
   diagnoseWidgetNotVisible,
+  restrictionStep,
   WIDGET_FILES,
 } from "./widget-not-visible.js";
 import { WIDGET_FILES_4X } from "./widget-not-visible-4x.js";
@@ -680,7 +683,16 @@ export async function runPack(
       route.kind === "workflow" && !looks4x(evidence)
         ? withStepPlay5x(result, evidence, route.query, route.step)
         : result;
-    return fromCdn(withNamedAs(played, route.typed), evidence);
+    const paged =
+      route.kind === "workflow" && !looks4x(evidence) && (route.step ?? 1) === 1
+        ? await withStepPages5x(
+            played,
+            ruleResults ? await ruleResults(evidence) : evidence,
+            route.query,
+            probeElement,
+          )
+        : played;
+    return fromCdn(withNamedAs(paged, route.typed), evidence);
   }
   if (route.packId === "logs-and-errors") {
     const evidence = await loadLogEvidence(clientExtensionId, pageConsole);
@@ -704,7 +716,11 @@ export async function runPack(
     route,
   );
   await noteVersion(read, pageUrl);
-  const ruled = ruleResults ? await ruleResults(read) : read;
+  const ruledOnly = ruleResults ? await ruleResults(read) : read;
+  const ruled =
+    !looks4x(ruledOnly) && restrictionPatterns5x(ruledOnly).length > 0
+      ? await withRegexOutcomes(ruledOnly, await pageUrl())
+      : ruledOnly;
   const user =
     route.symptom === "S-AUTO" && !looks4x(ruled)
       ? await userFile?.().catch(() => undefined)
@@ -712,15 +728,18 @@ export async function runPack(
   const evidence = user
     ? { ...ruled, files: { ...ruled.files, [user.name]: user } }
     : ruled;
-  const checked = diagnoseContentNotVisible(
+  const checked = withRestriction(
+    diagnoseContentNotVisible(
+      evidence,
+      route.kind,
+      route.query,
+      route.language,
+      {
+        ...(route.symptom ? { symptom: route.symptom } : {}),
+        ...(route.permalink ? { permalink: route.permalink } : {}),
+      },
+    ),
     evidence,
-    route.kind,
-    route.query,
-    route.language,
-    {
-      ...(route.symptom ? { symptom: route.symptom } : {}),
-      ...(route.permalink ? { permalink: route.permalink } : {}),
-    },
   );
   const ruled4x =
     route.rules && route.query && looks4x(evidence)
@@ -746,7 +765,11 @@ export async function runPack(
           { retryDelaysMs: START_STEP_RETRY_MS, ...(sleep ? { sleep } : {}) },
         )
       : withRules;
-  return fromCdn(withNamedAs(launched, route.typed), evidence);
+  const paged =
+    route.symptom === "S-LAUNCH" && !looks4x(evidence)
+      ? await withStepPages5x(launched, evidence, route.query, probeElement)
+      : launched;
+  return fromCdn(withNamedAs(paged, route.typed), evidence);
 }
 
 /**
@@ -776,6 +799,28 @@ function rulesAnswer(result: DiagnosisResult): DiagnosisResult {
 
 /** Looks again over 5 s, the wait a player before 5.2.4 gives a step's element before calling it broken. */
 const START_STEP_RETRY_MS = [1000, 2000, 2000];
+
+/** A page a 5.x restriction pattern matches shows no Apty content at all (WNV-10). */
+function withRestriction(
+  result: DiagnosisResult,
+  evidence: ClientEvidence,
+): DiagnosisResult {
+  if (result.gates.some((g) => g.id === "restriction" && g.status === "fail")) {
+    return result;
+  }
+  const step = restrictionStep(evidence);
+  if (!step?.cause) return result;
+  return {
+    ...result,
+    gates: [...result.gates, step.gate],
+    verdict: {
+      ...result.verdict,
+      status: "cause_found",
+      headline: step.cause.summary,
+      causes: [step.cause, ...result.verdict.causes],
+    },
+  };
+}
 
 function paramsOf(route: CheckRoute) {
   if (route.packId === "dapty-conversation") return { kind: "dapty" };

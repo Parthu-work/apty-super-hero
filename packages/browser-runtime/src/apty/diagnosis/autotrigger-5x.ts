@@ -19,6 +19,7 @@
  */
 
 import { jsonOf, makeGate, type Rec, records, text } from "./pack-kit.js";
+import { restriction5x } from "./restriction-5x.js";
 import type { Group5x } from "./steps-5x.js";
 import { STEPS_CARD_PAGE_ID } from "./steps-5x.js";
 import type { Cause, ClientEvidence, GateResult, LoadedFile } from "./types.js";
@@ -309,22 +310,37 @@ export function autoTriggerGroup5x(
     }
   }
 
-  const appData = jsonOf(evidence, "app-data.json") as Rec | undefined;
-  const widgetConfig = (appData?.config as Rec | undefined)?.widgetConfig as
-    | Rec
-    | undefined;
-  const patterns = Array.isArray(widgetConfig?.restrictionPatterns)
-    ? widgetConfig.restrictionPatterns.length
-    : 0;
-  if (patterns > 0) {
+  const restriction = restriction5x(evidence);
+  if (restriction.state === "restricted") {
+    const summary = `The restriction pattern "${restriction.pattern}" matches this page, so auto-trigger is off here.`;
+    gates.push(
+      gate(
+        "restriction",
+        "fail",
+        "AT5-04",
+        "autoTriggerRestrictedHere",
+        summary,
+        { pattern: restriction.pattern },
+        [`app-data.json: restrictionPatterns contains ${restriction.pattern}`],
+      ),
+    );
+    causes.push({
+      ruleId: "AT5-04",
+      cardPageId: "1496842241",
+      params: { pattern: restriction.pattern },
+      summary,
+      fix: "In Admin, Application settings → Widget, remove or narrow the restriction pattern, then publish and reload.",
+      evidence: [`page: ${restriction.pageUrl}`],
+    });
+  } else if (restriction.state === "open") {
     gates.push(
       gate(
         "restriction",
         "unknown",
         "AT5-04",
         "autoTriggerRestricted",
-        `${patterns} restriction pattern(s) are set: on a page one matches, auto-trigger is off too.`,
-        { count: patterns },
+        `${restriction.count} restriction pattern(s) are set: on a page one matches, auto-trigger is off too.`,
+        { count: restriction.count },
       ),
     );
   }

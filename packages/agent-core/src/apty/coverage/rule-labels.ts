@@ -156,6 +156,7 @@ export const RULE_LABELS: Readonly<Record<string, string>> = {
   "LC5-02": "Permalink to the workflow and autopilot",
   "LC5-03": "Launchers pointing at the workflow",
   "LC5-04": "Visibility gate for launches by workflow ID",
+  "LC5-05": "The start step's element on the page the workflow is played from",
   "LC5-C-14": "Autopilot start for the workflow",
   "LC5-W5-34": "Widget click launching the workflow",
   "LC5-W5-72": "Checklist click launching the workflow",
@@ -374,5 +375,6 @@ export const RULE_LABELS: Readonly<Record<string, string>> = {
   "WNV-07": "The environment's widget display setting",
   "WNV-08": "Regex URL flags and the environment picked",
   "WNV-09": "The Injected snippet's environment and widget version",
+  "WNV-10": "Widget restriction patterns on this page",
   "WNV-W5-10": "Widget display while rule results load",
 };

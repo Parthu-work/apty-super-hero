@@ -342,7 +342,7 @@ describe("widget-not-visible", () => {
     });
   });
 
-  it("lists an environment's own visibility rule and the restriction patterns as open", () => {
+  it("lists an environment's own visibility rule as open and runs the restriction patterns on the page", () => {
     const result = diagnoseWidgetNotVisible(
       files((f) => {
         const uat = envs(f)[1] as Rec;
@@ -356,7 +356,53 @@ describe("widget-not-visible", () => {
     expect(gateOf(result, "envVisibilityRule")?.detail).toBe(
       'UAT has its own visibility rule "Sales users" (HIDE), evaluated in the browser.',
     );
-    expect(gateOf(result, "restrictionPatterns")?.params).toEqual({ count: 2 });
+    expect(gateOf(result, "restrictionClear")).toMatchObject({
+      ruleId: "WNV-10",
+      status: "pass",
+      params: { count: 2 },
+    });
+  });
+
+  it("makes a restriction pattern that matches the page a cause, naming the pattern", () => {
+    const result = diagnoseWidgetNotVisible(
+      files((f) => {
+        widgetConfig(f).restrictionPatterns = ["/print/", "leads/\\d+"];
+      }),
+      UAT_PAGE,
+    );
+
+    expect(gateOf(result, "restrictedHere")).toMatchObject({
+      status: "fail",
+      params: { pattern: "leads/\\d+" },
+    });
+    expect(result.verdict.causes.map((c) => c.ruleId)).toContain("WNV-10");
+  });
+
+  it("notes an invalid restriction pattern, which the player drops", () => {
+    const result = diagnoseWidgetNotVisible(
+      files((f) => {
+        widgetConfig(f).restrictionPatterns = ["([unclosed"];
+      }),
+      UAT_PAGE,
+    );
+
+    expect(gateOf(result, "restrictionClear")?.evidence).toEqual([
+      '"([unclosed" is not a valid pattern; the player drops it',
+    ]);
+  });
+
+  it("leaves the restriction open when the patterns were not run on the page", () => {
+    const result = diagnoseWidgetNotVisibleChecked(
+      files((f) => {
+        widgetConfig(f).restrictionPatterns = ["/admin/"];
+      }),
+      UAT_PAGE,
+    );
+
+    expect(gateOf(result, "restrictionPatterns")).toMatchObject({
+      status: "unknown",
+      ruleId: "WNV-10",
+    });
   });
 
   it("finds an empty app-urls.json, which loads nothing anywhere", () => {

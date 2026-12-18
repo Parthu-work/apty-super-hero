@@ -2607,10 +2607,14 @@ describe("the case's files as the browser reads them (D-3 findings)", () => {
     );
     if (!isLocalAnswer(answer)) throw new Error("expected a local answer");
     const result = ((await answer.final) ?? answer).result as DiagnosisResult;
-    expect(probe).toHaveBeenCalledTimes(4);
+    // Four looks at the start step, then one at each of the 3 steps (LC5-05).
+    expect(probe).toHaveBeenCalledTimes(7);
     expect(
       result.verdict.causes.some((c) => c.summary.startsWith("The start step")),
     ).toBe(true);
+    expect(result.gates.find((g) => g.ruleId === "LC5-05")?.reason).toBe(
+      "noStepHere",
+    );
   });
 
   it("Phase 3: a case that runs User history reads the user's file once, and one that does not never reads it", async () => {
