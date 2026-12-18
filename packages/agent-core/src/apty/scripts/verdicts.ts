@@ -25,7 +25,8 @@ export type ScriptRuleId =
   | "SCR-07"
   | "SCR-14"
   | "SCR-15"
-  | "SCR-20";
+  | "SCR-20"
+  | "SCR-23";
 
 export interface ScriptVerdict {
   ruleId: ScriptRuleId | "SCR-OK";
@@ -42,6 +43,21 @@ export interface ScriptVerdict {
 
 const ERROR_PAGE =
   /^\s*(?:\{\s*"(?:message|status)"\s*:|<\?xml|<Error>|<!doctype html|<html)/i;
+
+/** The 5.x player gives up on a script after 5 s and reads null (script-runner.ts:31-58@3f3adba). */
+const SCRIPT_TIMEOUT_5X_MS = 5000;
+const DELAY = /\bsetTimeout\s*\([\s\S]*?,\s*(\d[\d_]*)\s*\)/g;
+
+/** The longest literal setTimeout delay in a script that awaits, in ms; 0 when there is none. */
+function longestDelayMs(source: string): number {
+  if (!/\bawait\b|\.then\s*\(/.test(source)) return 0;
+  let longest = 0;
+  for (const match of source.matchAll(DELAY)) {
+    const ms = Number((match[1] ?? "0").replace(/_/g, ""));
+    if (ms > longest) longest = ms;
+  }
+  return longest;
+}
 
 const RESULT_MISSING: Record<NonNullable<ScriptEntry["result"]>, string> = {
   boolean: "the rule is false",
@@ -242,6 +258,19 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
         [`window: ${names}`],
       ),
     );
+  }
+  const waits = entry.version === "5.x" ? longestDelayMs(entry.source) : 0;
+  if (entry.wrapper === "async-5x" && waits >= SCRIPT_TIMEOUT_5X_MS) {
+    // Whether that delay is awaited before the result is read from the text, not run.
+    out.push({
+      ...fail(
+        "SCR-23",
+        `the script waits ${waits / 1000} s (setTimeout ${waits} ms), but the player stops waiting after 5 s and reads its result as null.`,
+        "Finish within 5 s: read the value without waiting, or wait less, and publish.",
+        [`setTimeout: ${waits} ms`],
+      ),
+      inferred: true,
+    });
   }
   if (entry.writesIsolated && facts.windowWrites.length > 0) {
     out.push(

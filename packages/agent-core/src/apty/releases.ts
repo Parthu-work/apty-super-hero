@@ -24,6 +24,23 @@ export const WIDGET_DISPLAY_PER_ENVIRONMENT_FROM = "5.2.4";
  */
 export const STEP_WAIT_TIME_FROM = "5.2.4";
 
+/**
+ * The first 5.x player release whose split step checks its rule for the
+ * split's own `waitForSplit` seconds (never under 5, at most 60) instead of
+ * always 5 (`libs/shared/core/src/types/split-step.ts:20-26` in rc-5.2.5,
+ * not in rc-5.2.4).
+ */
+export const SPLIT_WAIT_FROM = "5.2.5";
+
+/** How many times a 5.x split checks its rule, one second apart, from SPLIT_WAIT_FROM (`splitAttemptsOf`). */
+export function splitAttempts(waitForSplit: unknown): number {
+  const seconds =
+    typeof waitForSplit === "number" && Number.isFinite(waitForSplit)
+      ? Math.ceil(waitForSplit)
+      : 5;
+  return Math.min(60, Math.max(5, seconds));
+}
+
 const parts = (release: string): number[] | undefined => {
   const match = /^v?(\d+)\.(\d+)\.(\d+)/.exec(release.trim());
   return match ? match.slice(1, 4).map(Number) : undefined;

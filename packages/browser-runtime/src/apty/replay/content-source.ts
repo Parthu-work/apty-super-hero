@@ -90,6 +90,13 @@ export const MAX_REPLAY_FILE_BYTES = 5_000_000;
 /** @internal */
 const MAX_REPLAY_CASE_BYTES = 25_000_000;
 const DEFAULT_TIMEOUT_MS = 10_000;
+/**
+ * How long a case reuses a file's copy, or its not-published answer, without
+ * asking the host: one check run's reads share it. A question after that asks
+ * again (conditionally, so an unchanged file is a 304), as the player reads
+ * the files again on every page load: a publish since is not missed.
+ */
+const CASE_REUSE_MS = 60_000;
 
 type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec =>
@@ -183,8 +190,10 @@ export function createReplaySource({
   regex = regexRunner(),
 }: ReplayDeps = {}): ReplaySource {
   const cache = new Map<string, CacheEntry>();
-  /** Paths the host said hold nothing, for the case: not asked again until `fresh`. */
-  const unpublished = new Map<string, AptyFileResult>();
+  /** Paths the host said hold nothing, and when: not asked again for CASE_REUSE_MS, or until `fresh`. */
+  const unpublished = new Map<string, { failed: AptyFileResult; at: number }>();
+  const markUnpublished = (key: string, failed: AptyFileResult) =>
+    unpublished.set(key, { failed, at: now() });
   /** Requests under way: a second caller for the same file waits for the first instead of asking again. */
   const inFlight = new Map<string, Promise<AptyFileResult>>();
   /** Bases a context was resolved for: the only hosts `fetchFile` calls. */
@@ -387,7 +396,7 @@ export function createReplaySource({
         "The content host answered with its not-found page: nothing is published at this path.",
         { path, httpStatus },
       );
-      unpublished.set(key, failed);
+      markUnpublished(key, failed);
       return failed;
     }
     const result = {
@@ -430,15 +439,19 @@ export function createReplaySource({
     const { path, spec } = built;
     const key = `${base}/${path}`;
     const cached = cache.get(key);
-    const recent =
-      cached !== undefined &&
-      reuseWithinMs !== undefined &&
-      now() - cached.result.fetchedAt < reuseWithinMs;
-    if (cached && (!fresh || recent)) {
+    const age = cached
+      ? now() - cached.result.fetchedAt
+      : Number.POSITIVE_INFINITY;
+    const reusable = fresh
+      ? reuseWithinMs !== undefined && age < reuseWithinMs
+      : age < CASE_REUSE_MS;
+    if (cached && reusable) {
       return { ...cached.result, fromCache: true };
     }
     const missing = unpublished.get(key);
-    if (missing && !fresh) return missing;
+    if (missing && !fresh && now() - missing.at < CASE_REUSE_MS) {
+      return missing.failed;
+    }
     unpublished.delete(key);
 
     const denied = matchingDenyEntry(key, await denyList());
@@ -484,7 +497,7 @@ export function createReplaySource({
           httpDetail(context.version, response.status),
           { path, httpStatus: response.status },
         );
-        if (response.status === 404) unpublished.set(key, failed);
+        if (response.status === 404) markUnpublished(key, failed);
         return failed;
       }
       const body = await readBody(response, call.signal);
@@ -554,7 +567,7 @@ export function createReplaySource({
         "The content host answered with its not-found page: nothing is published at this path.",
         { path, httpStatus: response.status },
       );
-      unpublished.set(key, failed);
+      markUnpublished(key, failed);
       return failed;
     }
     const schema = checkSchema(context.version, spec.name, json);

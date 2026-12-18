@@ -4,6 +4,17 @@ Meaningful changes to this repo, newest first. Not every commit is listed
 individually where several form one logical change — see `git log` for the
 full commit-level history.
 
+## 0.2.3 — 2026-12-18
+
+- **A publish made during a case is no longer missed (live 4.x check, 2026-12-18)**: a case kept every content file it read, and the host's "not published" answers, until the case closed or Re-check, so after publishing a change in Studio the same chat answered from the old copy (for a flow hidden from the widget after an earlier question: "not published") until the extension was reloaded. A copy, or a not-published answer, is now reused for one minute (one check run's reads); after that the next question asks the host again, conditionally, so an unchanged file costs a 304.
+- **5.x split steps by player release**: from player 5.2.5 (apty-dap rc-5.2.5, bc82576a) a split checks its rule for the split's own `waitForSplit` seconds (rounded up, at least 5, at most 60) instead of always 5 times; the step check says which applies, or both when the player's release is not known.
+- **The coverage manifest follows the current 5.x player**: the 10 cited ranges that moved or changed after a2d73e67 cite their lines at apty-dap 17b89ffd (eight moved, a "Done" label inside the focus-lock range, the split step's new wait), and `audit:apty-drift` passes at apty-dap HEAD.
+- **Scripts, from the player-code audit**:
+  - SCR-06/5x: a DOM_CHANGE or APPLICATION_LOAD script that reads a page global in Extension mode is reported, as application scripts run in the isolated world and reach page globals only through `apty.getWindowVar`.
+  - SCR-23/5x (new): a 5.x rule, click, announcement or application script that waits 5 s or more (a literal `setTimeout`) is read as null by the player, which stops waiting after 5 s; a candidate, as it is read from the text.
+  - SCR-08/5x: a rule script's element lookup that finds nothing in the top frame is "?", not a lead, as the player runs rule scripts in every frame and counts any frame's match.
+  - SCR-08/4x: an isolated injected 4.x player runs the segment script in its own frame, so its lookups are "?" instead of being checked against the page.
+
 ## 0.2.2 — 2026-12-18
 
 - **A 4.x and a 5.x Client on one machine (live 4.x check, 2026-12-18)**: an SE with both Clients installed has both players on every page. The Agent now checks the one whose tenant has an application that matches the page, for the intake (no "Apty version" question, the version and tenant are filled in from the page) and for the published-name lookup, so "‹name› not visible in widget" with no kind finds the 4.x workflow and runs its check instead of the widget check. When both or neither Client's application matches the page, it says so and names each tenant with its version. Before, the case asked for the version, and the name lookup read the 5.x tenant's files and fell back to the widget check.

@@ -41,7 +41,9 @@ import {
   containersScorePasses,
   hasRedactionPlaceholder,
   releaseAtLeast,
+  SPLIT_WAIT_FROM,
   STEP_WAIT_TIME_FROM,
+  splitAttempts,
 } from "@apty/agent-core";
 import {
   fileOf,
@@ -90,6 +92,25 @@ function requiredStepWait(evidence: ClientEvidence): {
     return { seconds: DEFAULT_TIMEOUT_S };
   }
   return { seconds: current, olderSeconds: DEFAULT_TIMEOUT_S };
+}
+
+/** How often a split checks its rule: 5 times before SPLIT_WAIT_FROM; from it, the split's own wait (5 to 60 s). */
+function splitTries(
+  waitForSplit: unknown,
+  release: string | undefined,
+): string {
+  const fromRelease = release
+    ? releaseAtLeast(release, SPLIT_WAIT_FROM)
+    : undefined;
+  const tries = splitAttempts(waitForSplit);
+  if (fromRelease === false || tries === 5) {
+    return fromRelease === false
+      ? "The rule is tried 5 times, 1 s apart (this player does not use the authored wait)"
+      : "The rule is tried 5 times, 1 s apart";
+  }
+  return fromRelease === true
+    ? `The rule is tried ${tries} times, 1 s apart (the split's wait)`
+    : `The rule is tried ${tries} times, 1 s apart, on players from ${SPLIT_WAIT_FROM} (the split's wait), and 5 times on older ones; which applies depends on the Apty player's version`;
 }
 
 const EVENT: Record<string, string> = {
@@ -224,7 +245,7 @@ export function stepPlayGates(
         result === undefined || result === "unknown" ? "unknown" : "info",
         "ST5-06",
         "stepSplit",
-        `Step ${stepOrder} branches on the rule "${ruleName}"${result === true ? ", true on this page now" : result === false ? ", false on this page now" : ""}: ${split?.endWorkflow === true ? "when it is true the workflow ends" : "when it is true the run jumps to the split's target"}. The rule is tried 5 times, 1 s apart (the authored wait is not used); if it is never true, the run goes to step ${typeof stepOrder === "number" ? stepOrder + 1 : "order + 1"}.`,
+        `Step ${stepOrder} branches on the rule "${ruleName}"${result === true ? ", true on this page now" : result === false ? ", false on this page now" : ""}: ${split?.endWorkflow === true ? "when it is true the workflow ends" : "when it is true the run jumps to the split's target"}. ${splitTries(split?.waitForSplit, evidence.playerRelease)}; if it is never true, the run goes to step ${typeof stepOrder === "number" ? stepOrder + 1 : "order + 1"}.`,
         { step: stepOrder ?? "?", rule: ruleName },
       ),
     );

@@ -186,6 +186,8 @@ function inventory5x(
       sync: false,
       ...(load ? {} : { mergedAsRecord: true }),
       ...writesIsolated,
+      // Their reads too: page globals only through apty.getWindowVar (script-runner.ts:5-21).
+      ...(extension ? { isolated: true } : {}),
     });
   }
   const appData = files.find((f) => f.name === "app-data.json");

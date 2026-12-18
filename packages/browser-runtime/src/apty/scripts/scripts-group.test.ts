@@ -624,6 +624,75 @@ describe("the Scripts group: Block B-2b element lookups (SCR-08)", () => {
   };
   const domChange = evidence(tierScript, readsAugmentation("tier"));
 
+  it("SCR-08/5x: a rule script's lookup that finds nothing in the top frame is ?, not a lead, as the player runs rule scripts in every frame", () => {
+    const rule: LoadedFile = {
+      name: "rule.json",
+      status: "ok",
+      json: [
+        {
+          id: "r1",
+          name: "On the lead form",
+          definition: {
+            type: "group",
+            operator: "and",
+            children: [
+              {
+                type: "condition",
+                left: {
+                  source: "customScript",
+                  key: "return !!document.querySelector('#create-a-lead')",
+                },
+                operator: "isTrue",
+              },
+            ],
+          },
+        },
+      ],
+    };
+    const { out, rows } = scriptRows(scripts5x, evidence(rule), {
+      lookups: {
+        [key("css", "#create-a-lead")]: {
+          state: "found",
+          count: 0,
+          visible: false,
+        },
+      },
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.[0]).toBe("unknown");
+    expect(rows[0]?.[1]).toMatch(/in the top frame/);
+    expect(out.causes.filter((c) => c.ruleId === "SCR-08")).toEqual([]);
+  });
+
+  it("SCR-08/4x: an isolated injected player's segment-script lookups are ?, as it runs them in its own frame", () => {
+    const segment: LoadedFile = {
+      name: "segment-js.js",
+      status: "ok",
+      text: "return { team: document.querySelector('.team-name') ? 'a' : 'b' }",
+    };
+    const page = (playerRoot: string) => ({
+      mode: "injected",
+      playerRoot,
+      cspAllows: { eval: true, inlineScript: true, inlineStyle: true },
+      lookups: {
+        [key("css", ".team-name")]: { state: "found", count: 1, visible: true },
+      },
+    });
+    expect(
+      scriptRows(scripts4x, evidence(segment), page("isolated")).rows,
+    ).toEqual([
+      [
+        "unknown",
+        "segment-js.js → segment script: its element lookups run in the player's own frame",
+      ],
+    ]);
+    expect(
+      scriptRows(scripts4x, evidence(segment), page("rendered")).rows.map(
+        (r) => r[0],
+      ),
+    ).toEqual(["pass"]);
+  });
+
   it("SCR-08/5x: a lookup that finds nothing is a candidate, one the browser rejects is ?, and no selector is printed", () => {
     const { out, rows } = scriptRows(applicationScripts5x, domChange, {
       lookups: {
