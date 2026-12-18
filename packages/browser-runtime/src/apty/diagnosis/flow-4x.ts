@@ -23,6 +23,7 @@ import {
   type GroupInputBase,
   type GroupOutput,
 } from "./check-group.js";
+import { closestNamesLine } from "./closest-names.js";
 import {
   flowNames,
   flowStepsFile,
@@ -167,6 +168,11 @@ function flowFileFindings(
           fix: "In 4.x Studio, publish the flow to this environment (check its name), then reload.",
           evidence: [
             `flow.json: ${flows.length} flow(s), none named "${input.query}"`,
+            ...closestNamesLine(
+              "flow.json",
+              input.query,
+              flows.flatMap((flow) => flowNames(flow)),
+            ),
           ],
           subject: input.query,
         },

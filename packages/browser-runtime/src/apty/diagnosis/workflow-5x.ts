@@ -7,6 +7,7 @@
  * LC5-01) are not repeated. Paths are under apty-dap `packages/` at
  * `3f3adba` unless a row says `a2d73e67`.
  */
+
 import {
   type AptyVersion,
   type CheckGroup,
@@ -14,6 +15,7 @@ import {
   mirrorFile,
   type SymptomId,
 } from "@apty/agent-core";
+import type { PageBuiltIns } from "../probes/page-built-ins.js";
 import type { SalesforceFrame } from "../probes/salesforce-frame.js";
 import type { ScriptLookups } from "../probes/script-lookups.js";
 import type { WorldReads } from "../probes/world-reads.js";
@@ -39,6 +41,7 @@ import {
   type ConfigHost,
   domConfigFindings,
   extensionHostFindings,
+  replacedBuiltInFindings,
   selfHostedHistory,
 } from "./platform-5x.js";
 import { stepsFileName5x } from "./steps-5x.js";
@@ -70,6 +73,8 @@ export interface PageFacts5x {
   selfHosted?: boolean;
   /** C-7: the Extension-mode player's content, storage and AI hosts. */
   configHosts?: ConfigHost[];
+  /** The browser built-ins the page replaced with its own code. */
+  builtIns?: PageBuiltIns;
 }
 
 export interface Workflow5xInput extends GroupInputBase {
@@ -123,6 +128,7 @@ function loadFindings(input: Workflow5xInput): Finding[] {
     startUpLoggedAtDebug5x("Start-up errors are logged only at debug level"),
   );
   out.push(...extensionHostFindings(input.page));
+  out.push(...replacedBuiltInFindings(input.page));
   // WP15: with all three IDs given, the page's address is not matched.
   if (!input.evidence.idsGiven) {
     out.push({

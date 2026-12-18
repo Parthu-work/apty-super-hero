@@ -68,12 +68,25 @@ describe("rowAreas (owner U-1)", () => {
     expect(
       areas.areas.map((a) => [a.group, a.status, a.rows.map((r) => r.id)]),
     ).toEqual([
-      ["Context", "pass", ["ctx"]],
+      ["Context", "info", ["ctx"]],
       ["Load", "fail", ["l1", "l2"]],
       ["Widget", "unknown", ["w1", "w2"]],
       ["Item", "unknown", ["i1"]],
     ]);
-    expect([areas.pass, areas.fail, areas.unknown]).toEqual([1, 1, 2]);
+    expect([areas.pass, areas.fail, areas.unknown]).toEqual([0, 1, 2]);
+  });
+
+  it("does not count an area of information only as passed (Ask Dapty gave up)", () => {
+    const areas = rowAreas([
+      row({ id: "c1", group: "Context", status: "pass" }),
+      row({ id: "c2", group: "Context", status: "info" }),
+      row({ id: "k1", group: "Knowledge", status: "info" }),
+    ]);
+    expect(areas.areas.map((a) => [a.group, a.status])).toEqual([
+      ["Context", "pass"],
+      ["Knowledge", "info"],
+    ]);
+    expect([areas.pass, areas.fail, areas.unknown]).toEqual([1, 0, 0]);
   });
 
   it("has no areas for no rows", () => {

@@ -3,8 +3,10 @@
  * whether it holds the external user ID app-data names (C-2). Runs no page
  * code; the load time is read in the extension's isolated world.
  */
+
 import { pageUserOf } from "../case-run/case-intake.js";
 import { type ConfigHost, configHostsOf } from "../diagnosis/platform-5x.js";
+import { type PageBuiltIns, readBuiltInsInPage } from "./page-built-ins.js";
 import { presenceOnTab, tabAptyPage } from "./tab-page.js";
 
 function loadedAtInPage(): number {
@@ -137,45 +139,62 @@ export async function pageFacts5xOnTab(
   later?: string[] | "unknown";
   htmlLang?: string;
   openDialogs?: OpenDialog[];
+  builtIns?: PageBuiltIns;
 }> {
   if (tabId === undefined) return {};
-  const [loaded, user, augmentation, presence, probe, laterAndLang, dialogs] =
-    await Promise.all([
-      chrome.scripting
-        .executeScript({ target: { tabId }, func: loadedAtInPage })
-        .then(([first]) => first?.result as number | undefined)
-        .catch(() => undefined),
-      pageUserOf(conversationId, tabId).catch(() => undefined),
-      chrome.scripting
-        .executeScript({
-          target: { tabId },
-          world: "MAIN",
-          func: augmentationKeysInPage,
-        })
-        .then(
-          ([first]) =>
-            first?.result as
-              | ReturnType<typeof augmentationKeysInPage>
-              | undefined,
-        )
-        .catch(() => undefined),
-      presenceOnTab(tabId),
-      // The 5.x rows need the mode (W5-02, C-17: the storage frame is injected only).
-      tabAptyPage(tabId)
-        .probe()
-        .catch(() => undefined),
-      chrome.scripting
-        .executeScript({ target: { tabId }, func: laterAndLangInPage })
-        .then(
-          ([first]) =>
-            first?.result as ReturnType<typeof laterAndLangInPage> | undefined,
-        )
-        .catch(() => undefined),
-      chrome.scripting
-        .executeScript({ target: { tabId }, func: openDialogsInPage })
-        .then(([first]) => first?.result as OpenDialog[] | undefined)
-        .catch(() => undefined),
-    ]);
+  const [
+    loaded,
+    user,
+    augmentation,
+    presence,
+    probe,
+    laterAndLang,
+    dialogs,
+    builtIns,
+  ] = await Promise.all([
+    chrome.scripting
+      .executeScript({ target: { tabId }, func: loadedAtInPage })
+      .then(([first]) => first?.result as number | undefined)
+      .catch(() => undefined),
+    pageUserOf(conversationId, tabId).catch(() => undefined),
+    chrome.scripting
+      .executeScript({
+        target: { tabId },
+        world: "MAIN",
+        func: augmentationKeysInPage,
+      })
+      .then(
+        ([first]) =>
+          first?.result as
+            | ReturnType<typeof augmentationKeysInPage>
+            | undefined,
+      )
+      .catch(() => undefined),
+    presenceOnTab(tabId),
+    // The 5.x rows need the mode (W5-02, C-17: the storage frame is injected only).
+    tabAptyPage(tabId)
+      .probe()
+      .catch(() => undefined),
+    chrome.scripting
+      .executeScript({ target: { tabId }, func: laterAndLangInPage })
+      .then(
+        ([first]) =>
+          first?.result as ReturnType<typeof laterAndLangInPage> | undefined,
+      )
+      .catch(() => undefined),
+    chrome.scripting
+      .executeScript({ target: { tabId }, func: openDialogsInPage })
+      .then(([first]) => first?.result as OpenDialog[] | undefined)
+      .catch(() => undefined),
+    chrome.scripting
+      .executeScript({
+        target: { tabId, frameIds: [0] },
+        world: "MAIN",
+        func: readBuiltInsInPage,
+      })
+      .then(([first]) => first?.result as PageBuiltIns | undefined)
+      .catch(() => undefined),
+  ]);
   const config =
     probe?.ok && probe.config.version === "5.x" ? probe.config : undefined;
   const mode = config?.mode;
@@ -183,6 +202,7 @@ export async function pageFacts5xOnTab(
     mode === "extension" && config ? configHostsOf(config) : [];
   return {
     later: laterAndLang?.later ?? "unknown",
+    ...(builtIns ? { builtIns } : {}),
     ...(dialogs ? { openDialogs: dialogs } : {}),
     ...(laterAndLang?.htmlLang ? { htmlLang: laterAndLang.htmlLang } : {}),
     ...(mode ? { mode } : {}),

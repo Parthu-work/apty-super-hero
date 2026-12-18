@@ -308,6 +308,8 @@ export interface CaseRun5xSources {
   /** C-6 and C-7: from the player's config on the page. */
   selfHosted?: boolean;
   configHosts?: PageFacts5x["configHosts"];
+  /** The browser built-ins the page replaced with its own code. */
+  builtIns?: PageFacts5x["builtIns"];
   /** SCR-22/5x: reads the state of the page's `iframe#aptyFrame`. */
   readSalesforceFrame?(): Promise<SalesforceFrame | undefined>;
   /** The probe's answer for the named tooltip's, launcher's or validation's own element. */
@@ -432,6 +434,7 @@ export async function runCase5x(
         ...(sources.pageUser ? { pageUser: sources.pageUser } : {}),
         ...(sources.selfHosted ? { selfHosted: true } : {}),
         ...(sources.configHosts ? { configHosts: sources.configHosts } : {}),
+        ...(sources.builtIns ? { builtIns: sources.builtIns } : {}),
         ...(sources.augmentation ? { augmentation: sources.augmentation } : {}),
         ...(sources.widgetPresent !== undefined
           ? { widgetPresent: sources.widgetPresent }

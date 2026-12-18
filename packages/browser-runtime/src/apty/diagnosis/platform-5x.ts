@@ -25,6 +25,7 @@
  *   `utilities/src/dom/wcag/use-focus-trap.ts:12-35`).
  */
 import { type CheckGroup, STEP_WAIT_TIME_FROM } from "@apty/agent-core";
+import type { PageBuiltIns } from "../probes/page-built-ins.js";
 import type { Finding } from "./check-group.js";
 import { isRec, jsonOf, type Rec } from "./pack-kit.js";
 import type { ClientEvidence, RuleId } from "./types.js";
@@ -142,6 +143,48 @@ export function extensionHostFindings(page: {
       fix: `Have ${new URL(host.origin).host} allow the Apty Client extension with CORS, or move ${host.field} to an apty.ai host over HTTPS, then reload.`,
     };
   });
+}
+
+/**
+ * The page replaced browser built-ins the player calls (inferred from support
+ * cases, not from the player's code): with Prototype.js 1.6's
+ * `Function.prototype.bind`, which cannot construct classes, and with
+ * SmartClient's `Set`, the 5.x widget never started. With the widget on the
+ * page the player started anyway, so the row only informs.
+ */
+export function replacedBuiltInFindings(page: {
+  builtIns?: PageBuiltIns;
+  widgetPresent?: boolean;
+}): Finding[] {
+  const replaced = page.builtIns?.replaced ?? [];
+  if (replaced.length === 0) return [];
+  const library = page.builtIns?.prototypeJs
+    ? ` (Prototype.js ${page.builtIns.prototypeJs})`
+    : "";
+  const names = replaced.slice(0, 6).join(", ");
+  const base = {
+    ...row("LD5-ENV-01", "ENV-01", "Load", "built-ins"),
+    evidence: [`page: ${replaced.join(", ")}${library}`],
+  };
+  if (page.widgetPresent === true) {
+    return [
+      {
+        ...base,
+        label: `The page replaces ${names}${library}; the widget started anyway`,
+        status: "info",
+      },
+    ];
+  }
+  return [
+    {
+      ...base,
+      label: `The page replaces ${names}${library}`,
+      status: "unknown",
+      candidate: true,
+      reason: `The page's own code replaces ${names}, which the player expects to be the browser's. On other pages that replaced Function.prototype.bind (Prototype.js 1.6) or Set (SmartClient) the 5.x widget never started, with no error in the console (seen in support cases, not read from the player's code).`,
+      fix: "Compare with a page of the same application that does not load the library: if the widget shows there, send the page and library version to Apty engineering.",
+    },
+  ];
 }
 
 const USER_FILE_SUBJECTS = new Set(["user-file", "overwrite", "save"]);

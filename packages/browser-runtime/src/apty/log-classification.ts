@@ -35,6 +35,14 @@ const NETWORK_RESOURCE_PATTERN =
   /failed to load resource|net::err_|404 \(not found\)|500 \(internal server error\)|503 \(service unavailable\)/i;
 const DEPRECATION_PATTERN = /deprecat/i;
 const APTY_PATTERN = /\bapty\b|__apty_|apty[_-](widget|client|studio)/i;
+/**
+ * The 5.x player's own errors, which name no "Apty": its `Logger` prefixes a
+ * minified class name (`[Qs] Workflow step activation failed`).
+ * apty-dap `libs/client/workflow-engine/src/run/workflow-step.service.ts:201,216,232`
+ * and `workflow-engine.service.ts:357`.
+ */
+const APTY_PLAYER_PATTERN =
+  /\bworkflow step activation failed\b|\berror activating attached step\b|\bstep [\w-]{1,64} in workflow [\w-]{1,64} is broken\b|\bflow step broken\b/i;
 
 /** Structured source hints the two callers can supply when they have one — a CDP `Log.entryAdded` `entry.source`, or the console bridge's own `source` field. Free-text pattern matching alone still drives most classification; these hints only help resolve genuinely ambiguous text. */
 export type LogClassificationHint =
@@ -91,7 +99,10 @@ export function classifyLogEntry({
   // routine "[apty-debug-bridge] enabled" log) is not an error — tagging it
   // "apty-error" regardless of level previously mislabeled ordinary info
   // output. An actual error/warning that mentions Apty still gets flagged.
-  if (APTY_PATTERN.test(text) && (level === "error" || level === "warn")) {
+  if (
+    (APTY_PATTERN.test(text) || APTY_PLAYER_PATTERN.test(text)) &&
+    (level === "error" || level === "warn")
+  ) {
     return "apty-error";
   }
   if (level === "error") {

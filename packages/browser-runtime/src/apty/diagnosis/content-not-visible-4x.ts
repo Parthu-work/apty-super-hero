@@ -105,9 +105,40 @@ export function resolveFlows(
     namesOf(flow).some((n) => n.trim().toLowerCase() === wanted),
   );
   if (exact.length > 0) return exact;
-  return flows.filter((flow) =>
+  const inName = flows.filter((flow) =>
     namesOf(flow).some((n) => n.toLowerCase().includes(wanted)),
   );
+  return inName.length > 0 ? inName : namedWithin(flows, wanted, namesOf);
+}
+
+const words = (text: string) =>
+  ` ${text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()} `;
+
+/**
+ * The flows whose whole name is in what was typed ("first step of testing"
+ * names "Testing"), longest name first and only the longest: words typed
+ * around a name never hide it, and a shorter name inside it is not offered.
+ */
+function namedWithin(
+  flows: Rec[],
+  wanted: string,
+  namesOf: (item: Rec) => string[],
+): Rec[] {
+  const typed = words(wanted);
+  const lengthIn = (flow: Rec) =>
+    Math.max(
+      0,
+      ...namesOf(flow)
+        .map(words)
+        .filter((n) => n.trim().length >= 3 && typed.includes(n))
+        .map((n) => n.length),
+    );
+  const longest = Math.max(0, ...flows.map(lengthIn));
+  return longest > 0 ? flows.filter((f) => lengthIn(f) === longest) : [];
 }
 
 interface Draft {

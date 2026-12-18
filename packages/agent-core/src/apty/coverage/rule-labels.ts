@@ -197,6 +197,7 @@ export const RULE_LABELS: Readonly<Record<string, string>> = {
   "LD5-C-1": "Player version against EVERY_TIME and custom-script content",
   "LD5-C-5": "Content published after the page loaded",
   "LD5-C-7": "Extension access to content and AI hosts",
+  "LD5-ENV-01": "Browser built-ins the page replaced",
   "LD5-C-8": "Extension content scripts running on the page",
   "LD5-C-9": "Window-script fallback to the isolated world",
   "LD5-W5-01": "The frame the widget runs in",

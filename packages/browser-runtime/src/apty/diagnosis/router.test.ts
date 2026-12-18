@@ -879,3 +879,74 @@ describe("a word in an item's or a page's name is not the wording (pilot review)
     expect(symptoms("Edit settings")).toEqual(symptoms("Create invoice"));
   });
 });
+
+describe("a step that does not show, as an SE types it (on-call report, 4.x Infor)", () => {
+  const message =
+    "first step of testing workflow is not coming and i am getting workflow error";
+
+  it("names the workflow, not the step phrase before it", () => {
+    expect(namesGivenIn(message)).toEqual(["testing"]);
+    expect(bareItemName(message)).toBe("testing");
+  });
+
+  it("checks step 1 of the workflow, not whether it opens or starts", () => {
+    expect(routeSymptom(message)).toEqual({
+      packId: "element-not-found",
+      kind: "workflow",
+      step: 1,
+    });
+    expect(routeSymptoms(message).map((s) => s.symptom)).toEqual(["S-STEP"]);
+  });
+
+  it.each([
+    ["step 2 of the Create lead workflow is not showing", "Create lead", 2],
+    ["the 3rd step of Create lead workflow is stuck", "Create lead", 3],
+    ["second step in onboarding workflow isn't appearing", "onboarding", 2],
+  ])("%s", (said, name, step) => {
+    expect(namesGivenIn(said)).toEqual([name]);
+    expect(routeSymptom(said)).toMatchObject({
+      packId: "element-not-found",
+      kind: "workflow",
+      step,
+    });
+  });
+
+  it("reads the WorkFlow Error modal as a step that failed while playing", () => {
+    expect(
+      routeSymptoms("i am getting workflow error on testing workflow").map(
+        (s) => s.symptom,
+      ),
+    ).toEqual(["S-STEP"]);
+  });
+
+  it("keeps a workflow that is not listed, and a tooltip on a step, as they were", () => {
+    expect(
+      routeSymptoms("testing workflow is not showing in the widget"),
+    ).toEqual([expect.objectContaining({ symptom: "S-LIST" })]);
+    expect(
+      routeSymptom("the tooltip on the workflow step isn't showing"),
+    ).not.toMatchObject({ packId: "element-not-found" });
+  });
+});
+
+describe("a pasted 5.x player log", () => {
+  it("checks the step of the workflow the log names by ID", () => {
+    expect(
+      routeSymptom(
+        "[ya] Flow Step Broken: Error: Step 019ff0ca-fac8 in flow 019fc1e0-81e0-7215 is broken",
+      ),
+    ).toEqual({
+      packId: "element-not-found",
+      kind: "workflow",
+      query: "019fc1e0-81e0-7215",
+    });
+  });
+
+  it("reads an activation error as a log to explain, not a step not found", () => {
+    expect(
+      routeSymptom(
+        "[Qs] Workflow step activation failed: Error: Error activating attached step 01a1 in workflow 01a2",
+      ),
+    ).toEqual({ packId: "logs-and-errors" });
+  });
+});

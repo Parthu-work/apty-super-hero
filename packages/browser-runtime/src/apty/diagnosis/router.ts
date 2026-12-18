@@ -169,6 +169,24 @@ const NOT_A_NAME =
 const POSSESSIVE = /['’]s?$/;
 /** A trailing "step 3" on a name; one leading whitespace, so the scan stays linear on free text. */
 const TRAILING_STEP = /(?:^|\s)(?:at\s{1,5})?step\s{1,5}\d{1,3}$/i;
+const ORDINALS = [
+  "first",
+  "second",
+  "third",
+  "fourth",
+  "fifth",
+  "sixth",
+  "seventh",
+  "eighth",
+  "ninth",
+  "tenth",
+];
+const ORDINAL = `(?:${ORDINALS.join("|")}|\\d{1,3}(?:st|nd|rd|th))`;
+/** "first step of", "step 2 in the": the step, not the item's name (a typed "first step of testing workflow"). */
+const LEADING_STEP = new RegExp(
+  `^(?:the\\s+)?(?:${ORDINAL}\\s+step|step\\s+\\d{1,3})\\s+(?:of|in|on|from)\\s+(?:the\\s+|our\\s+)?`,
+  "i",
+);
 
 /** Double quote marks left at a name's ends; apostrophes stay for `POSSESSIVE`. */
 const QUOTE_MARKS = new Set(['"', "“", "”"]);
@@ -181,6 +199,10 @@ function withoutStrayQuotes(name: string): string {
   while (end > start && QUOTE_MARKS.has(name.charAt(end - 1))) end--;
   return name.slice(start, end);
 }
+
+/** A pasted 5.x step log names its workflow by ID: "Step … in workflow 019f… is broken". */
+const LOGGED_FLOW_ID =
+  /\bstep [\w-]{1,64} in (?:work)?flow ([0-9a-f][0-9a-f-]{7,63}) is broken\b/i;
 
 /** Words of a clause, not a name: "the selector is green in Studio but the launcher". */
 const CLAUSE = /\b(?:is|are|was|were|but|when|if|because)\b/i;
@@ -198,6 +220,7 @@ function itemName(
 ): string | undefined {
   const beforeKind = (m: string) => nameBeforeKind(m, kind, bare);
   const readers: Array<(m: string) => string | undefined> = [
+    (m) => LOGGED_FLOW_ID.exec(m)?.[1],
     (m) => QUOTED.exec(m)?.[1],
     (m) => CALLED.exec(m)?.[1],
     beforeKind,
@@ -205,7 +228,10 @@ function itemName(
     (m) => NAME_FAILING_AT_STEP.exec(m)?.[1],
   ];
   for (const read of readers) {
-    const raw = read(message)?.trim().replace(TRAILING_STEP, "");
+    const raw = read(message)
+      ?.trim()
+      .replace(TRAILING_STEP, "")
+      .replace(LEADING_STEP, "");
     const name = raw === undefined ? undefined : withoutStrayQuotes(raw).trim();
     if (read === beforeKind && name && CLAUSE.test(name)) continue;
     if (
@@ -241,7 +267,7 @@ function languageOf(lower: string): string | undefined {
 }
 
 const LOG_EVIDENCE =
-  /\b(?:no active (?:application|environment) found|error registering ioc|error fetching data|error parsing response|no matching version found|failed to load widget snippet|csp|content security policy|cors|nonce)\b/;
+  /\b(?:no active (?:application|environment) found|workflow step activation failed|error activating attached step|error registering ioc|error fetching data|error parsing response|no matching version found|failed to load widget snippet|csp|content security policy|cors|nonce)\b/;
 const APTY_404 = /\b404s?\b[^.?!]*\bapty\b|\bapty\b[^.?!]*\b404s?\b/;
 const INVESTIGATE = /\binvestigat(?:e|ion)\b/;
 const LOGS_GENERIC =
@@ -250,6 +276,21 @@ const LOGS_GENERIC =
 function asksForLogs(lower: string): Route | undefined {
   return LOGS_GENERIC.test(lower) ? { packId: "logs-and-errors" } : undefined;
 }
+
+/**
+ * "first step of X is not coming": the step's balloon does not show, not the
+ * workflow's listing. "The tooltip on the workflow step isn't showing" is the
+ * tooltip's, so a step after another kind's noun is where it sits, not what fails.
+ */
+const STEP_NOT_SHOWN =
+  "(?<!\\b(?:tool-?tips?|launchers?|announcements?|validations?|checklists?)\\b[^.?!]{0,40})\\bstep\\b[^.?!]{0,60}?(?:\\bnot|n't|\\bnever)\\s+(?:coming|showing|shown|appearing|displayed|visible|highlighted)\\b";
+/**
+ * The 4.x "WorkFlow Error" modal: a playing flow's step was not found or not
+ * shown in time (`checkForStepFailure`). The 5.x player logs a step it did
+ * not find in time as "Step … in workflow … is broken".
+ */
+const WORKFLOW_ERROR =
+  "\\bwork ?flow errors?\\b|\\bflow step broken\\b|\\bin workflow [\\w-]{1,64} is broken\\b";
 
 const ELEMENT_PROBLEM = new RegExp(
   [
@@ -262,9 +303,22 @@ const ELEMENT_PROBLEM = new RegExp(
     "\\bstep\\b(?!\\s+that\\b)[^.?!]{0,30}\\b(?:fails?|failing|failed|errors?|breaks?|broke|stuck)\\b",
     FAILS_AT_STEP.source,
     "\\bmissing after (?:a |the )?(?:page )?(?:reload|refresh)\\b",
+    STEP_NOT_SHOWN,
+    WORKFLOW_ERROR,
   ].join("|"),
 );
 const STEP_NUMBER = /\bstep\s+(\d{1,3})\b/;
+const ORDINAL_STEP = new RegExp(`\\b(${ORDINAL})\\s+step\\b`);
+
+/** The step a message names: "step 3", "3rd step", "first step". */
+function stepNumberIn(lower: string): number {
+  const digits = STEP_NUMBER.exec(lower)?.[1];
+  if (digits) return Number(digits);
+  const ordinal = ORDINAL_STEP.exec(lower)?.[1];
+  if (!ordinal) return 0;
+  const word = ORDINALS.indexOf(ordinal);
+  return word >= 0 ? word + 1 : Number.parseInt(ordinal, 10);
+}
 const PAGE_SELECTION =
   /\b(?:cannot|can't|can not|unable to|not able to|could not|couldn't)\s+(?:select|pick|capture)\s+(?:the |any )?elements?\b|\bapty\b[^.?!]{0,30}\b(?:cannot|can't|can not|unable to|not able to|could not|couldn't)\s+(?:select|pick|capture)\s+any(?:thing)?\b|\belement picker\b[^.?!]{0,40}\b(?:doesn't|does not|can't|cannot|won't|not|fails?)\b|\bonly (?:the )?header and footer\b|\bis (?:this|the) page apty[- ]?(?:ready|supported)\b|\bis (?:this|the) page (?:ready|supported) for apty\b/;
 
@@ -274,7 +328,7 @@ function elementRoute(
   chosen?: ContentKind,
 ): Route {
   const query = itemName(message, chosen);
-  const step = Number(STEP_NUMBER.exec(message.toLowerCase())?.[1] ?? 0);
+  const step = stepNumberIn(message.toLowerCase());
   return {
     packId: "element-not-found",
     kind,
@@ -383,8 +437,14 @@ const LAUNCHED =
 const BROKEN =
   /\bnot\b|n't\b|\bnever\b|\bno longer\b|\bstopped\b|\bbroken\b|\bfails?\b|\bfailing\b/;
 /** A step that is stuck, broken, on the wrong element, ends early or takes the wrong branch (S-STEP). */
-const STEP_PROBLEM =
-  /\bstep\s*\d*\b[^.?!]{0,40}\b(?:stuck|broken|break|hangs?|freezes?|freezing|frozen|wrong (?:element|place|branch)|ends? (?:early|too soon)|skips?|jumps?|spinn)|\b(?:stuck|hangs?|ends? early|wrong branch|broken|breaking|failing|failed)\b[^.?!]{0,30}\bstep\b/;
+const STEP_PROBLEM = new RegExp(
+  [
+    "\\bstep\\s*\\d*\\b[^.?!]{0,40}\\b(?:stuck|broken|break|hangs?|freezes?|freezing|frozen|wrong (?:element|place|branch)|ends? (?:early|too soon)|skips?|jumps?|spinn)",
+    "\\b(?:stuck|hangs?|ends? early|wrong branch|broken|breaking|failing|failed)\\b[^.?!]{0,30}\\bstep\\b",
+    STEP_NOT_SHOWN,
+    WORKFLOW_ERROR,
+  ].join("|"),
+);
 
 /** A validation that does not run (with "validation" in the message). */
 const VALIDATION_IDLE =
