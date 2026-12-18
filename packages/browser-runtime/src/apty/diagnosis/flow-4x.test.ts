@@ -1,5 +1,6 @@
 import type { SymptomId } from "@apty/agent-core";
 import { describe, expect, it } from "vitest";
+import type { FrameRead4x } from "../probes/frame-elements-4x";
 import type { GroupOutput } from "./check-group";
 import { capture, evidenceFrom } from "./diagnosis-test-utils";
 import { flow4x, runFlow4x } from "./flow-4x";
@@ -1127,5 +1128,211 @@ describe("flow4x: Block B-2", () => {
     ).toBe(
       "The player's legacy decision conditions decide the branch. If no branch matches within 2 s, the flow goes to the next step.",
     );
+  });
+});
+
+describe("4.x steps inside frames (F4-30, F4-86, F4-87)", () => {
+  const framed =
+    (over: Rec = {}) =>
+    (f: Files) => {
+      f["flow-18515.json"] = STEPS([{}, { iFramePath: "iframe#app", ...over }]);
+    };
+  const app = (over: Partial<FrameRead4x> = {}): FrameRead4x => ({
+    depth: 1,
+    sameOriginAsTop: true,
+    answered: true,
+    elements: { "2": "present" },
+    onPath: { "2": true },
+    ...over,
+  });
+  const pageWith = (
+    frames: FrameRead4x[] | undefined,
+    more: Partial<PageFacts4x> = {},
+  ): PageFacts4x => ({
+    ...basePage,
+    elements: { "1": "present", "2": "absent" },
+    ...(frames ? { frames } : {}),
+    ...more,
+  });
+  const ofStep2 = (out: GroupOutput) =>
+    out.rows.filter((r) => r.label.startsWith("Step 2"));
+  const stepRows = (out: GroupOutput, ruleId: string) =>
+    ofStep2(out).filter((r) => r.ruleId === ruleId);
+
+  it("finds a step's element in the frame it names instead of calling it missing from the top page", () => {
+    const out = run("Create a lead", ["S-STEP"], framed(), pageWith([app()]));
+    expect(stepRows(out, "FL4-F4-30")[0]?.status).toBe("pass");
+    expect(stepRows(out, "FL4-F4-32").map((r) => r.status)).toEqual(["pass"]);
+    expect(stepRows(out, "FL4-F4-32")[0]?.label).toBe(
+      "Step 2: element found (XPath)",
+    );
+    expect(ofStep2(out).filter((r) => r.status === "fail")).toEqual([]);
+    const missing = run(
+      "Create a lead",
+      ["S-STEP"],
+      framed(),
+      pageWith([app({ elements: { "2": "absent" } })]),
+    );
+    expect(stepRows(missing, "FL4-F4-32")[0]).toMatchObject({
+      status: "fail",
+      label:
+        "Step 2: element not in its frame (a same-origin frame 1 level deep)",
+    });
+  });
+
+  it("CS-2626: a cross-origin frame fails for an injected player and passes for the Extension", () => {
+    const crossOrigin = [app({ sameOriginAsTop: false })];
+    const injected = run(
+      "Create a lead",
+      ["S-STEP"],
+      framed(),
+      pageWith(crossOrigin, { mode: "injected" }),
+    );
+    expect(stepRows(injected, "FL4-F4-87")[0]?.status).toBe("fail");
+    expect(stepRows(injected, "FL4-F4-87")[0]?.reason).toContain(
+      "a cross-origin frame 1 level deep",
+    );
+    expect(stepRows(injected, "FL4-F4-32")).toEqual([]);
+    const extension = run(
+      "Create a lead",
+      ["S-STEP"],
+      framed(),
+      pageWith(crossOrigin, { mode: "extension" }),
+    );
+    expect(stepRows(extension, "FL4-F4-87")[0]?.status).toBe("pass");
+    expect(stepRows(extension, "FL4-F4-32")[0]?.status).toBe("pass");
+    const unread = run(
+      "Create a lead",
+      ["S-STEP"],
+      framed(),
+      pageWith(crossOrigin),
+    );
+    expect(stepRows(unread, "FL4-F4-87")[0]?.status).toBe("unknown");
+    const ownSnippet = run(
+      "Create a lead",
+      ["S-STEP"],
+      framed(),
+      pageWith([app({ sameOriginAsTop: false, snippet: true })], {
+        mode: "injected",
+      }),
+    );
+    expect(stepRows(ownSnippet, "FL4-F4-87")[0]).toMatchObject({
+      status: "unknown",
+      reason: expect.stringContaining("loads the Apty snippet"),
+    });
+    const sameOrigin = run(
+      "Create a lead",
+      ["S-STEP"],
+      framed(),
+      pageWith([app()], { mode: "injected" }),
+    );
+    expect(stepRows(sameOrigin, "FL4-F4-87")).toEqual([]);
+  });
+
+  it("leaves the frame unknown, never absent, when a frame that deep did not answer", () => {
+    for (const frames of [
+      [app({ answered: false, elements: undefined, onPath: undefined })],
+      [app({ onPath: { "2": null } })],
+    ]) {
+      const out = run("Create a lead", ["S-STEP"], framed(), pageWith(frames));
+      expect(stepRows(out, "FL4-F4-30")[0]?.status).toBe("unknown");
+      expect(stepRows(out, "FL4-F4-30")[0]?.reason).toContain(
+        "1 frame 1 level deep",
+      );
+      expect(ofStep2(out).filter((r) => r.status === "fail")).toEqual([]);
+    }
+    const deeper = run(
+      "Create a lead",
+      ["S-STEP"],
+      framed(),
+      pageWith([app({ depth: 2, answered: false, onPath: undefined })]),
+    );
+    expect(stepRows(deeper, "FL4-F4-30")[0]?.status).toBe("fail");
+  });
+
+  it("fails a frame path deeper than any frame here and makes a frame failing its selectors a candidate", () => {
+    const none = run("Create a lead", ["S-STEP"], framed(), pageWith([]));
+    expect(stepRows(none, "FL4-F4-30")[0]).toMatchObject({
+      status: "fail",
+      label: "Step 2's frame is not on this page",
+    });
+    expect(stepRows(none, "FL4-F4-30")[0]?.reason).toContain("WorkFlow Error");
+    const renamed = run(
+      "Create a lead",
+      ["S-STEP"],
+      framed(),
+      pageWith([app({ onPath: { "2": false } })]),
+    );
+    const kindOf = (out: GroupOutput, ruleId: string) =>
+      out.causes.filter((c) => c.ruleId === ruleId).map((c) => c.kind);
+    expect(stepRows(renamed, "FL4-F4-30")[0]?.status).toBe("unknown");
+    expect(kindOf(renamed, "FL4-F4-30")).toEqual(["candidate"]);
+    // CS-2921: the frame's id changed, so the element is in a frame the path no longer names.
+    expect(stepRows(renamed, "FL4-F4-86")[0]).toMatchObject({
+      status: "unknown",
+      label:
+        "Step 2: element found in a same-origin frame 1 level deep, not in the step's frame",
+    });
+    expect(kindOf(renamed, "FL4-F4-86")).toEqual(["candidate"]);
+    const inTop = run(
+      "Create a lead",
+      ["S-STEP"],
+      framed(),
+      pageWith([], { elements: { "1": "present", "2": "present" } }),
+    );
+    expect(stepRows(inTop, "FL4-F4-86")[0]).toMatchObject({
+      status: "fail",
+      label: "Step 2: element found in the top page, not in the step's frame",
+    });
+  });
+
+  it("fails a step whose frame has no size, as its player stays idle", () => {
+    const out = run(
+      "Create a lead",
+      ["S-STEP"],
+      framed(),
+      pageWith([app({ zeroSize: true, elements: { "2": "absent" } })]),
+    );
+    expect(stepRows(out, "FL4-F4-30")[0]).toMatchObject({
+      status: "fail",
+      label: "Step 2's frame has no size",
+    });
+    expect(stepRows(out, "FL4-F4-32")).toEqual([]);
+  });
+
+  it("names the frame of a step that names none and is only inside a frame (XPath fails, CSS is a candidate)", () => {
+    const inFrame = [
+      app({ onPath: {}, elements: { "1": "present", "2": "present" } }),
+    ];
+    const out = run(
+      "Create a lead",
+      ["S-STEP"],
+      (f) => {
+        f["flow-18515.json"] = STEPS();
+      },
+      pageWith(inFrame, { elements: { "1": "absent", "2": "absent" } }),
+    );
+    expect(
+      rowsOf(out, "FL4-F4-86").map((r) => [r.label.slice(0, 6), r.status]),
+    ).toEqual([
+      ["Step 1", "unknown"],
+      ["Step 2", "fail"],
+    ]);
+    expect(
+      out.causes.filter((c) => c.ruleId === "FL4-F4-86").map((c) => c.kind),
+    ).toContain("candidate");
+    expect(row(out, "FL4-F4-32")).toBeUndefined();
+    expect(rowsOf(out, "FL4-F4-86")[1]?.reason).toContain(
+      "not in the top page, where the player looks for a step that names no frame, but in a same-origin frame 1 level deep",
+    );
+  });
+
+  it("keeps the frame '?' and the element unprobed when the frames were not read", () => {
+    const out = run("Create a lead", ["S-STEP"], framed(), pageWith(undefined));
+    expect(stepRows(out, "FL4-F4-30")[0]?.status).toBe("unknown");
+    expect(stepRows(out, "FL4-F4-31")[0]).toMatchObject({
+      status: "unknown",
+      label: "Step 2: XPath element not probed",
+    });
   });
 });

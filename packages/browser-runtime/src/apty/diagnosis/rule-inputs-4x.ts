@@ -5,13 +5,21 @@
  * `ruleEvaluator` from the closed `@apty/rules-engine`, so the rule's truth
  * stays "?" (AUDIT-CORRECTIONS D6.7). What the Agent can decide is each
  * input: a custom script that is one `return <literal>` (`:233-245`, the
- * player reads `!!result`), and an XPath element with no frame path, by the
- * same page probe the step rows use (D6.3: XPath is direct, CSS goes
- * through the closed selection library, so a CSS answer is likely only).
+ * player reads `!!result`), and a CSS or XPath element, in the top page or
+ * the frame its `IFramePath` leads to (`:92`, `:139`), by the same page
+ * probe the step rows use (D6.3: XPath is direct, CSS goes through the
+ * closed selection library, so a CSS answer is likely only).
  * Window variables (D6.8) and inactivity timers stay open. A script's text
  * never appears in a row (A8).
  */
 import { constantScriptResult } from "@apty/agent-core";
+import type { FrameStep4x } from "../probes/frame-elements-4x.js";
+import {
+  elementWhere4x,
+  framePath4x,
+  frameReach4x,
+  placeText,
+} from "./element-frames-4x.js";
 import { isRec, type Rec, text } from "./pack-kit.js";
 import type { PageFacts4x } from "./page-facts-4x.js";
 
@@ -46,18 +54,21 @@ const selectorOf = (element: Rec): string | undefined => {
   return undefined;
 };
 
-/** The CSS and XPath rule elements in the top frame, for the page probe. */
-export function ruleProbes4x(
-  rule: Rec,
-): Array<{ id: string; type: 3 | 4; selector: string }> {
+/** The CSS and XPath rule elements, each with the frames it is looked for in, for the page probe. */
+export function ruleProbes4x(rule: Rec): FrameStep4x[] {
   return Object.entries(poolOf(rule, "elementPool")).flatMap(
-    ([key, element]) => {
-      if (!isRec(element) || text(element.IFramePath)) return [];
+    ([key, element]): FrameStep4x[] => {
+      if (!isRec(element)) return [];
       const type = typeOf(element);
       const selector = selectorOf(element);
-      return selector && (type === 3 || type === 4)
-        ? [{ id: ruleElementId(String(rule.id), key), type, selector }]
-        : [];
+      if (!selector || (type !== 3 && type !== 4)) return [];
+      const id = ruleElementId(String(rule.id), key);
+      const framePath = framePath4x(element);
+      return [
+        framePath.length > 0
+          ? { id, type, selector, framePath }
+          : { id, type, selector },
+      ];
     },
   );
 }
@@ -65,6 +76,12 @@ export function ruleProbes4x(
 const labelOf = (element: Rec, key: string) => {
   const label = isRec(element.label) ? text(element.label.text) : undefined;
   return `"${(label ?? key).slice(0, 60)}"`;
+};
+
+const IN_FRAME: Record<string, string> = {
+  present: "found and visible",
+  not_visible: "found but covered or off screen",
+  absent: "not found",
 };
 
 const SEEN: Record<string, string> = {
@@ -93,28 +110,51 @@ export function ruleInputs4x(rule: Rec, page: PageFacts4x): RuleInputs4x {
     if (!isRec(element)) continue;
     const label = labelOf(element, key);
     const type = typeOf(element);
-    if (text(element.IFramePath)) {
+    if (type !== 3 && type !== 4) {
+      open.push(
+        text(element.IFramePath)
+          ? `element ${label} (in a frame, which the player's frame service decides)`
+          : `element ${label} (found by ${IDENTIFIED_BY[type] ?? `type ${type}`}, which the player's closed library decides)`,
+      );
+      continue;
+    }
+    const how = type === 4 ? "XPath" : "CSS, the page's own lookup; likely";
+    const path = framePath4x(element);
+    const where = elementWhere4x(
+      page,
+      ruleElementId(String(rule.id), key),
+      path,
+    );
+    if (where.kind === "frame") {
+      if (frameReach4x(where, page.mode) === "unreachable") {
+        decided.push(
+          `element ${label} is in ${placeText(where.place)}, which the injected player cannot reach`,
+        );
+      } else if (where.state !== "unknown") {
+        decided.push(
+          `element ${label} (${how}) is ${IN_FRAME[where.state]} in ${placeText(where.place)}`,
+        );
+      } else {
+        open.push(`element ${label} (not probed in its frame)`);
+      }
+    } else if (where.kind === "no-frame" && where.why === "no-depth") {
+      decided.push(
+        `element ${label} names a frame ${where.levels} level${where.levels === 1 ? "" : "s"} deep, and this page has none`,
+      );
+    } else if (where.kind === "top" && SEEN[where.state]) {
+      decided.push(
+        `element ${label} (${how}) is ${SEEN[where.state]}${
+          where.inFrame
+            ? ` (it is in ${placeText(where.inFrame)}, which the element does not name)`
+            : ""
+        }`,
+      );
+    } else if (path.length > 0) {
       open.push(
         `element ${label} (in a frame, which the player's frame service decides)`,
       );
-      continue;
-    }
-    if (type !== 3 && type !== 4) {
-      open.push(
-        `element ${label} (found by ${IDENTIFIED_BY[type] ?? `type ${type}`}, which the player's closed library decides)`,
-      );
-      continue;
-    }
-    const seen = page.elements?.[ruleElementId(String(rule.id), key)];
-    const state = seen ? SEEN[seen] : undefined;
-    if (!state) {
-      open.push(`element ${label} (not probed on this page)`);
-    } else if (type === 4) {
-      decided.push(`element ${label} (XPath) is ${state}`);
     } else {
-      decided.push(
-        `element ${label} (CSS, the page's own lookup; likely) is ${state}`,
-      );
+      open.push(`element ${label} (not probed on this page)`);
     }
   }
   for (const key of Object.keys(poolOf(rule, "windowPool"))) {

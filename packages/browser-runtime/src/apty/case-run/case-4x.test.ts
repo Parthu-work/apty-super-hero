@@ -141,7 +141,7 @@ describe("the 4.x case run (WP10)", () => {
     expect(flows.length).toBeGreaterThan(0);
   });
 
-  it("A-4 (4.x): the page request adds the flow's rules' top-frame CSS and XPath elements", () => {
+  it("A-4 (4.x): the page request adds the flow's rules' CSS and XPath elements, each with its frame path", () => {
     const withRule = capture("content-4x");
     (withRule["flow.json"] as Rec[])[0] = {
       ...(withRule["flow.json"] as Rec[])[0],
@@ -154,7 +154,11 @@ describe("the 4.x case run (WP10)", () => {
           elementPool: {
             x: { elementIdentificationType: 4, XPath: "//h1" },
             c: { elementIdentificationType: 3, CSS: "#c" },
-            f: { elementIdentificationType: 4, XPath: "//a", IFramePath: "f" },
+            f: {
+              elementIdentificationType: 4,
+              XPath: "//a",
+              IFramePath: "iframe#outer,iframe.inner",
+            },
             p: { elementIdentificationType: 1 },
           },
         },
@@ -173,6 +177,12 @@ describe("the 4.x case run (WP10)", () => {
     ).toEqual([
       { id: "rule:77:x", type: 4, selector: "//h1" },
       { id: "rule:77:c", type: 3, selector: "#c" },
+      {
+        id: "rule:77:f",
+        type: 4,
+        selector: "//a",
+        framePath: ["iframe#outer", "iframe.inner"],
+      },
     ]);
   });
 

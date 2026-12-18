@@ -6,6 +6,7 @@
  */
 
 import type { rules } from "@apty/agent-core";
+import type { FrameRead4x } from "../probes/frame-elements-4x.js";
 import type { SegmentDataKeys, SnippetAttributes } from "../probes/page-4x.js";
 import type { CspAllows } from "../probes/page-csp.js";
 import type { ScriptLookups } from "../probes/script-lookups.js";
@@ -40,6 +41,8 @@ export interface PageFacts4x {
   metadata?: (key: string) => rules.Resolved;
   /** Each step's element as the probe found it, by step ID. */
   elements?: Record<string, ElementOnPage>;
+  /** The same lookups in each child frame; absent when the frames were not read. */
+  frames?: readonly FrameRead4x[];
   /** D-01 / SCR-13 inputs, as `Page4xRead` holds them. */
   playerRoot?: "none" | "rendered" | "isolated";
   windowVarJs?: boolean;

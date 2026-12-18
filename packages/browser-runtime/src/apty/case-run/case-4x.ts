@@ -10,6 +10,7 @@ import {
   flowStepsFile,
   resolveFlows,
 } from "../diagnosis/content-not-visible-4x.js";
+import { framePath4x } from "../diagnosis/element-frames-4x.js";
 import { flow4x } from "../diagnosis/flow-4x.js";
 import { namedItem4x } from "../diagnosis/item-gates-4x.js";
 import { kc4x } from "../diagnosis/kc-4x.js";
@@ -95,17 +96,18 @@ function rulesOfFlow(
   );
 }
 
-/** What to ask the page: app-data's base tag, each CSS or XPath step and each rule element (A-4). */
-/** A 4.x selector the page probe runs: CSS (type 3) or XPath (type 4). */
+/** A 4.x selector the page probe runs: CSS (type 3) or XPath (type 4), with the frames it is looked for in. */
 function probedSelector(
   rec: Rec,
-): { type: 3 | 4; selector: string } | undefined {
+): Omit<Page4xRequest["steps"][number], "id"> | undefined {
   const type = Number(rec.elementIdentificationType);
   const selector =
     type === 3 ? text(rec.CSS) : type === 4 ? text(rec.XPath) : undefined;
-  return selector && (type === 3 || type === 4)
-    ? { type, selector }
-    : undefined;
+  if (!selector || (type !== 3 && type !== 4)) return undefined;
+  const framePath = framePath4x(rec);
+  return framePath.length > 0
+    ? { type, selector, framePath }
+    : { type, selector };
 }
 
 const TOOL_FILES_4X: Partial<
@@ -195,6 +197,7 @@ export function pageFacts4x(
       ? { baseTagPresent: read.baseTagPresent }
       : {}),
     elements: read.elements,
+    ...(read.frames ? { frames: read.frames } : {}),
     ...(read.playerRoot ? { playerRoot: read.playerRoot } : {}),
     ...(read.windowVarJs !== undefined
       ? { windowVarJs: read.windowVarJs }

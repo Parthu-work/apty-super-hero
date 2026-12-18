@@ -131,6 +131,8 @@ export const RULE_LABELS: Readonly<Record<string, string>> = {
   "FL4-F4-83": "Permalink timing against segments and language load",
   "FL4-F4-84": "Language change clearing the running flow",
   "FL4-F4-85": "Success and feedback balloons for the flow",
+  "FL4-F4-86": "A step element found outside the frame the player looks in",
+  "FL4-F4-87": "Player reach into the cross-origin frame of a step",
   "FL4-SCR-16": "Smart-canvas buttons in the flow's template",
   "FR4-R4-01": "The frame's identification state on the page",
   "FR4-R4-02": "The frame's definition in form.json",

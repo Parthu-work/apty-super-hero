@@ -8,6 +8,11 @@
  */
 import type { SelectorRef } from "@apty/agent-core";
 import {
+  type FrameRead4x,
+  type FrameStep4x,
+  frameElements4xOnTab,
+} from "./frame-elements-4x.js";
+import {
   type CspAllows,
   pageCspAllows,
   pageCspBlocksEval,
@@ -22,8 +27,8 @@ import {
 
 export interface Page4xRequest {
   baseTag?: string;
-  /** stepId → CSS (type 3) or XPath (type 4) selector. */
-  steps: Array<{ id: string; type: 3 | 4; selector: string }>;
+  /** stepId → CSS (type 3) or XPath (type 4) selector, and the frame it is looked for in. */
+  steps: FrameStep4x[];
   /** SCR-08: the scripts' element lookups, counted on the top frame. */
   lookups?: SelectorRef[];
   /** SCR-09: the window paths, storage keys and segment variables to look for. */
@@ -39,6 +44,8 @@ export interface Page4xRead {
   sessionFractions: string | null;
   baseTagPresent?: boolean;
   elements: Record<string, "present" | "not_visible" | "absent" | "unknown">;
+  /** The same lookups in each child frame; absent when the frame tree was not read. */
+  frames?: FrameRead4x[];
   storageBlocked?: boolean;
   /**
    * `<letznav-app-player>` (`index.tsx:167-179`): absent, rendered, or an
@@ -313,17 +320,19 @@ export async function readPage4xOnTab(
     const read = first?.result as Page4xRead | undefined;
     if (!read) return undefined;
     const { cspMeta, cspBlocksEval: _metaOnly, ...rest } = read;
-    const [blocks, allows, probe, lookups, worldReads] = await Promise.all([
-      pageCspBlocksEval(tabId, cspMeta),
-      pageCspAllows(tabId, cspMeta),
-      tabAptyPage(tabId)
-        .probe()
-        .catch(() => undefined),
-      scriptLookupsOnTab(tabId, request.lookups ?? []),
-      request.worldReads
-        ? worldReadsOnTab(tabId, request.worldReads)
-        : Promise.resolve(undefined),
-    ]);
+    const [blocks, allows, probe, lookups, worldReads, frames] =
+      await Promise.all([
+        pageCspBlocksEval(tabId, cspMeta),
+        pageCspAllows(tabId, cspMeta),
+        tabAptyPage(tabId)
+          .probe()
+          .catch(() => undefined),
+        scriptLookupsOnTab(tabId, request.lookups ?? []),
+        request.worldReads
+          ? worldReadsOnTab(tabId, request.worldReads)
+          : Promise.resolve(undefined),
+        frameElements4xOnTab(tabId, request.steps ?? []).catch(() => undefined),
+      ]);
     const mode =
       probe?.ok && probe.config.version === "4.x"
         ? probe.config.mode
@@ -352,6 +361,7 @@ export async function readPage4xOnTab(
       ...(segmentData ? { segmentData } : {}),
       ...(lookups ? { lookups } : {}),
       ...(worldReads ? { worldReads } : {}),
+      ...(frames ? { frames } : {}),
     };
     return blocks === undefined
       ? withAllows

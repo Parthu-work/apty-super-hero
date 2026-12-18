@@ -29,12 +29,22 @@ import {
   flowStepsFile,
   resolveFlows,
 } from "./content-not-visible-4x.js";
+import {
+  type ElementWhere4x,
+  elementWhere4x,
+  type FramePlace4x,
+  framePath4x,
+  frameReach4x,
+  INJECTED_FRAMES,
+  placeText,
+} from "./element-frames-4x.js";
 import { frameFindings, frameVerdict, milestoneFrames } from "./frames-4x.js";
 import { activeSegments4x, schedule4x } from "./item-gates-4x.js";
 import { locale4x, ssoGated } from "./load-4x.js";
 import { fileOf, isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
 import {
   autoTriggerHistory,
+  type ElementOnPage,
   type PageFacts4x,
   permalinkOf,
   resumedRun,
@@ -967,7 +977,6 @@ function conditionResult(
 const CSS_PARITY =
   "The player finds CSS elements with its closed selection library (extension-core `getIdentifiedElement`, element-identification.helpers.ts:110-121), which this page probe does not run (AUDIT-CORRECTIONS D6.3, O-3)";
 
-/** F4-32 / F4-71 for a CSS step: the page's `querySelector` answer, a candidate only (D6.3). */
 /**
  * What a required step not found does (D-34, corrected per AUDIT D5):
  * checkForStepFailure still ends the run whatever the flag
@@ -982,11 +991,14 @@ function missingStepEnd(ctx: Ctx, would = false): string {
     : `after the wait time the player ${show} "WorkFlow Error"`;
 }
 
+/** F4-32 / F4-71 for a CSS step: the page's `querySelector` answer, a candidate only (D6.3). */
 function cssElementRow(
   ctx: Ctx,
   step: Rec,
   where: string,
   selector: string,
+  seen: ElementOnPage,
+  here: string,
 ): Finding {
   const sid = String(step.id);
   const at = (condition: string) => ({
@@ -997,11 +1009,10 @@ function cssElementRow(
     source: "page" as const,
     evidence: [`CSS: ${selector}`],
   });
-  const seen = ctx.input.page.elements?.[sid] ?? "unknown";
   if (seen === "present") {
     return {
       ...at("F4-32"),
-      label: `${where}: CSS selector matches an element here`,
+      label: `${where}: CSS selector matches an element ${here}`,
       status: "unknown",
       reason: `${CSS_PARITY}; the page's own CSS lookup finds the element.`,
     };
@@ -1019,10 +1030,10 @@ function cssElementRow(
   if (seen === "absent") {
     return {
       ...at("F4-32"),
-      label: `${where}: CSS selector matches nothing on this page`,
+      label: `${where}: CSS selector matches nothing ${here}`,
       status: "unknown",
       candidate: true,
-      reason: `${where}: the page's CSS lookup finds nothing for ${selector}. ${CSS_PARITY}, so this is likely but not certain: ${
+      reason: `${where}: the page's CSS lookup finds nothing ${here} for ${selector}. ${CSS_PARITY}, so this is likely but not certain: ${
         step.optional
           ? "the step is optional, so the player would skip it."
           : `the step is required, so ${missingStepEnd(ctx, true)}.`
@@ -1035,6 +1046,282 @@ function cssElementRow(
     label: `${where}: CSS element not probed`,
     status: "unknown",
   };
+}
+
+/** F4-32 / F4-71 for an XPath step: the player's own `document.evaluate` lookup. */
+function xpathElementRow(
+  ctx: Ctx,
+  step: Rec,
+  where: string,
+  selector: string,
+  seen: ElementOnPage,
+  here: string,
+): Finding {
+  const at = (condition: string) => ({
+    ruleId: `FL4-${condition}` as RuleId,
+    condition,
+    group: "Element" as CheckGroup,
+    subject: String(step.id),
+    source: "page" as const,
+  });
+  const evidence = [`XPath: ${selector}`];
+  if (seen === "present") {
+    return {
+      ...at("F4-32"),
+      label: `${where}: element found (XPath)`,
+      status: "pass",
+    };
+  }
+  if (seen === "not_visible") {
+    return {
+      ...at("F4-71"),
+      label: `${where}: element found but covered or off screen`,
+      status: "fail",
+      reason: `${where}'s element is ${here} but fails the player's hit test, so the step counts as found but its balloon is invisible: the flow looks stuck with no error.`,
+      fix: "Scroll the element into view or close what covers it; if it is always covered, turn the step's hit test off in 4.x Studio.",
+      evidence,
+    };
+  }
+  if (seen === "absent") {
+    return {
+      ...at("F4-32"),
+      label: `${where}: element not ${here}`,
+      status: "fail",
+      reason: step.optional
+        ? `${where}: its element (XPath ${selector}) is not ${here}; the step is optional, so the player skips it.`
+        : `${where}: its element (XPath ${selector}) is not ${here}; the step is required, so ${missingStepEnd(ctx)}.`,
+      fix: "In 4.x Studio, re-select the step's element on this page, publish and reload.",
+      evidence,
+    };
+  }
+  return {
+    ...at("F4-31"),
+    label: `${where}: XPath element not probed`,
+    status: "unknown",
+    evidence,
+  };
+}
+
+type FrameStatus = "fail" | "candidate" | "unknown";
+
+const statusOf = (status: FrameStatus) =>
+  status === "candidate"
+    ? { status: "unknown" as const, candidate: true }
+    : { status };
+
+const levelsText = (n: number) => `${n} level${n === 1 ? "" : "s"} deep`;
+
+function stepEnd(ctx: Ctx, step: Rec, would: boolean): string {
+  return step.optional
+    ? "the step is optional, so the player skips it"
+    : `the step is required, so ${missingStepEnd(ctx, would)}`;
+}
+
+/**
+ * F4-30: the frame a step names, found the way the player's frame check
+ * finds it (play-flow.service.ts:272-282); the check itself is the closed
+ * `IFrameService.isCurrent`, so a frame that is there but fails the
+ * selectors is a candidate. A frame with no size keeps its player idle
+ * (element-helpers.ts:298-305, play-flow.service.ts:190).
+ */
+function frameRow(
+  ctx: Ctx,
+  step: Rec,
+  where: string,
+  framePath: string,
+  located: ElementWhere4x,
+): Finding {
+  const base = {
+    ruleId: "FL4-F4-30" as RuleId,
+    condition: "F4-30",
+    group: "Steps" as CheckGroup,
+    subject: String(step.id),
+    evidence: [`frame path: ${framePath}`],
+  };
+  if (located.kind === "frame") {
+    if (located.zeroSize) {
+      return {
+        ...base,
+        source: "page",
+        label: `${where}'s frame has no size`,
+        status: "fail",
+        reason: `${where} runs only inside frame ${framePath}, which is ${placeText(located.place)} but has no width or height; the player in a frame with no size does nothing, so ${stepEnd(ctx, step, false)}.`,
+        fix: "Open the part of the page that shows the frame (a tab, panel or dialog), then play the flow again.",
+      };
+    }
+    return {
+      ...base,
+      source: "page",
+      label: `${where} runs inside frame ${framePath}: the frame is on this page`,
+      status: "pass",
+      reason: `The step's frame is ${placeText(located.place)}.`,
+    };
+  }
+  if (located.kind === "no-frame") {
+    const levels = levelsText(located.levels);
+    if (located.why === "silent") {
+      return {
+        ...base,
+        source: "page",
+        label: `${where} runs only inside frame ${framePath}`,
+        status: "unknown",
+        reason: `${located.silent} frame${located.silent === 1 ? "" : "s"} ${levels} did not answer the Agent or sit behind a cross-origin parent, so whether one of them is the step's frame is not known.`,
+      };
+    }
+    const noDepth = located.why === "no-depth";
+    return {
+      ...base,
+      source: "page",
+      label: `${where}'s frame is not on this page`,
+      ...statusOf(noDepth ? "fail" : "candidate"),
+      reason: noDepth
+        ? `${where} runs only inside frame ${framePath}, ${levels}, and this page has no frame that deep, so the player never looks for its element and ${stepEnd(ctx, step, false)}.`
+        : `${where} runs only inside frame ${framePath}, but no frame ${levels} on this page passes those selectors (each level's lookup in its parent must include the frame), so the player likely never looks for its element and ${stepEnd(ctx, step, true)}.`,
+      fix: "Play the flow on the page that has the step's frame; if the frame's attributes changed, select the step's element again in 4.x Studio, publish and reload.",
+    };
+  }
+  return {
+    ...base,
+    label: `${where} runs only inside frame ${framePath}`,
+    status: "unknown",
+    reason: "The player matches the frame with its closed frame service.",
+  };
+}
+
+/** F4-87: whether the page's player can look in the cross-origin frame the step's element is in. */
+function reachRow(
+  ctx: Ctx,
+  step: Rec,
+  where: string,
+  located: Extract<ElementWhere4x, { kind: "frame" }>,
+): Finding | undefined {
+  if (located.place.sameOriginAsTop) return undefined;
+  const base = {
+    ruleId: "FL4-F4-87" as RuleId,
+    condition: "F4-87",
+    group: "Element" as CheckGroup,
+    subject: String(step.id),
+    source: "page" as const,
+  };
+  const reach = frameReach4x(located, ctx.input.page.mode);
+  if (reach === "reachable") {
+    return {
+      ...base,
+      label: `${where}'s cross-origin frame is reached by the Extension player`,
+      status: "pass",
+      reason:
+        "The Extension player runs in every frame of the page (manifests/manifest.json:30, all_frames).",
+    };
+  }
+  if (reach === "unreachable") {
+    return {
+      ...base,
+      label: `${where}'s frame is cross-origin and the player is injected`,
+      status: "fail",
+      reason: `${where}'s element is in ${placeText(located.place)}. ${INJECTED_FRAMES}, so the player never finds the element and ${stepEnd(ctx, step, false)}.`,
+      fix: "Use the Apty Extension for this application, or have the framed application load the Apty snippet itself.",
+    };
+  }
+  return {
+    ...base,
+    label: `${where}'s frame is cross-origin`,
+    status: "unknown",
+    reason: located.snippet
+      ? "The frame's own page loads the Apty snippet, so a player of its own may look there."
+      : `The Extension player runs in every frame; ${INJECTED_FRAMES.charAt(0).toLowerCase()}${INJECTED_FRAMES.slice(1)}. The player's mode was not read.`,
+  };
+}
+
+/** F4-86: the element is in another place than the one the player looks in. */
+function elsewhereRow(
+  ctx: Ctx,
+  step: Rec,
+  where: string,
+  evidence: string,
+  place: FramePlace4x,
+  status: FrameStatus,
+  framePath: string,
+): Finding {
+  const would = status !== "fail";
+  return {
+    ruleId: "FL4-F4-86" as RuleId,
+    condition: "F4-86",
+    group: "Element",
+    subject: String(step.id),
+    source: "page",
+    label: framePath
+      ? `${where}: element found in ${placeText(place)}, not in the step's frame`
+      : `${where}: element only inside a frame the step does not name`,
+    ...statusOf(status),
+    reason: framePath
+      ? `${where}'s element (${evidence}) is in ${placeText(place)}, but the step names frame ${framePath}, the only place the player looks for it, so ${stepEnd(ctx, step, would)}.`
+      : `${where}'s element (${evidence}) is not in the top page, where the player looks for a step that names no frame, but in ${placeText(place)}, so ${stepEnd(ctx, step, would)}.`,
+    fix: "In 4.x Studio, select the step's element again on this page so the step records the frame it is in, publish and reload.",
+    evidence: [evidence],
+  };
+}
+
+/** F4-32, F4-71, F4-86 and F4-87 for a CSS or XPath step, in the place the player looks for it. */
+function elementRows(
+  ctx: Ctx,
+  step: Rec,
+  where: string,
+  selector: string,
+  located: ElementWhere4x,
+  framePath: string,
+): Finding[] {
+  const css = Number(step.elementIdentificationType) === 3;
+  const evidence = `${css ? "CSS" : "XPath"}: ${selector}`;
+  const row = (seen: ElementOnPage, here: string) =>
+    css
+      ? cssElementRow(ctx, step, where, selector, seen, here)
+      : xpathElementRow(ctx, step, where, selector, seen, here);
+  const lookup: FrameStatus = css ? "candidate" : "fail";
+  switch (located.kind) {
+    case "unprobed":
+      return [row("unknown", "on this page")];
+    case "top":
+      return located.inFrame
+        ? [
+            elsewhereRow(
+              ctx,
+              step,
+              where,
+              evidence,
+              located.inFrame,
+              lookup,
+              "",
+            ),
+          ]
+        : [row(located.state, "on this page")];
+    case "frame": {
+      if (located.zeroSize) return [];
+      const reach = reachRow(ctx, step, where, located);
+      if (reach?.status === "fail") return [reach];
+      return [
+        ...(reach ? [reach] : []),
+        row(located.state, `in its frame (${placeText(located.place)})`),
+      ];
+    }
+    case "no-frame":
+      return located.elsewhere
+        ? [
+            elsewhereRow(
+              ctx,
+              step,
+              where,
+              evidence,
+              located.elsewhere,
+              located.why === "no-depth"
+                ? "fail"
+                : located.why === "no-match"
+                  ? "candidate"
+                  : "unknown",
+              framePath,
+            ),
+          ]
+        : [];
+  }
 }
 
 /**
@@ -1241,21 +1528,13 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
     const type = Number(step.elementIdentificationType);
     const floating = step.stepType === "Floating";
     // F4-30 (element-identification.helpers.ts:160-172).
-    const framePath =
-      Array.isArray(step.frames) && step.frames.length
-        ? records(step.frames)
-            .map((f) => text(f.attachIn) ?? "")
-            .join(" > ")
-        : text(step.iFramePath);
+    const path = framePath4x(step);
+    const framePath = path.join(" > ");
+    const located = elementWhere4x(ctx.input.page, sid, path);
     if (!floating && framePath) {
-      out.push({
-        ...st("F4-30", sid),
-        label: `${label(i)} runs only inside frame ${framePath}`,
-        status: "unknown",
-        reason: "The player matches the frame with its closed frame service.",
-      });
+      out.push(frameRow(ctx, step, label(i), framePath, located));
     }
-    // F4-31, F4-32 / F4-71.
+    // F4-31, F4-32 / F4-71, F4-86, F4-87.
     if (!floating) {
       const selector =
         type === 3
@@ -1275,47 +1554,10 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
           reason: `${label(i)} of "${ctx.name}" identifies its element by ${kind} but has none, so the player never finds it.`,
           fix: "In 4.x Studio, re-select the step's element, publish and reload.",
         });
-      } else if (type === 3) {
-        out.push(cssElementRow(ctx, step, label(i), selector));
-      } else if (type === 4) {
-        const seen = ctx.input.page.elements?.[sid] ?? "unknown";
-        if (seen === "present") {
-          out.push({
-            ...st("F4-32", sid, "Element"),
-            label: `${label(i)}: element found (${kind})`,
-            status: "pass",
-            source: "page",
-          });
-        } else if (seen === "not_visible") {
-          out.push({
-            ...st("F4-71", sid, "Element"),
-            label: `${label(i)}: element found but covered or off screen`,
-            status: "fail",
-            source: "page",
-            reason: `${label(i)}'s element is on the page but fails the player's hit test, so the step counts as found but its balloon is invisible: the flow looks stuck with no error.`,
-            fix: "Scroll the element into view or close what covers it; if it is always covered, turn the step's hit test off in 4.x Studio.",
-            evidence: [`${kind}: ${selector}`],
-          });
-        } else if (seen === "absent") {
-          out.push({
-            ...st("F4-32", sid, "Element"),
-            label: `${label(i)}: element not on this page`,
-            status: "fail",
-            source: "page",
-            reason: step.optional
-              ? `${label(i)}: its element (${kind} ${selector}) is not on this page; the step is optional, so the player skips it.`
-              : `${label(i)}: its element (${kind} ${selector}) is not on this page; the step is required, so ${missingStepEnd(ctx)}.`,
-            fix: "In 4.x Studio, re-select the step's element on this page, publish and reload.",
-            evidence: [`${kind}: ${selector}`],
-          });
-        } else {
-          out.push({
-            ...st("F4-31", sid, "Element"),
-            label: `${label(i)}: ${kind} element not probed`,
-            status: "unknown",
-            evidence: [`${kind}: ${selector}`],
-          });
-        }
+      } else if (type === 3 || type === 4) {
+        out.push(
+          ...elementRows(ctx, step, label(i), selector, located, framePath),
+        );
       } else if (
         type === 2 &&
         constantScriptResult(selector, "sval-4x") !== undefined
