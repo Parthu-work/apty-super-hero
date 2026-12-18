@@ -927,6 +927,40 @@ describe("fetchFile", () => {
     });
   });
 
+  it("a later question in the same case sees a publish made since: a copy, or a not-published answer, older than a minute is asked for again (live 4.x check)", async () => {
+    let clock = 1_000;
+    const files: Record<string, Served> = {
+      [`${T}/app-urls.json`]: { status: 200, body: "[]" },
+    };
+    const { replay, context } = await ready(files, { now: () => clock });
+    expect(await replay.fetchFile(context, "app-urls.json")).toMatchObject({
+      ok: true,
+      json: [],
+    });
+    const before = await replay.fetchFile(context, "workflow.json");
+    expect(before).toMatchObject({ ok: false });
+    // Published in Studio: both files change on the host.
+    files[`${T}/app-urls.json`] = {
+      status: 200,
+      body: JSON.stringify(APP_URLS),
+    };
+    files[`${CDN}/${before.path}`] = { status: 200, body: "[]" };
+    clock += 30_000;
+    expect(await replay.fetchFile(context, "app-urls.json")).toMatchObject({
+      json: [],
+      fromCache: true,
+    });
+    clock += 90_000;
+    expect(await replay.fetchFile(context, "app-urls.json")).toMatchObject({
+      ok: true,
+      json: APP_URLS,
+    });
+    expect(await replay.fetchFile(context, "workflow.json")).toMatchObject({
+      ok: true,
+      json: [],
+    });
+  });
+
   it("a fresh read with reuseWithinMs reuses a copy fetched that recently, and asks again once it is older", async () => {
     let clock = 1_000;
     const { replay, context, calls } = await ready(

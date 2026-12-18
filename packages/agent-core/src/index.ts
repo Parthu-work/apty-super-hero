@@ -104,7 +104,9 @@ export { hasRedactionPlaceholder } from "./apty/redaction-placeholder.js";
 export type { RegexOutcome, RegexOutcomes } from "./apty/regex.js";
 export {
   releaseAtLeast,
+  SPLIT_WAIT_FROM,
   STEP_WAIT_TIME_FROM,
+  splitAttempts,
   WIDGET_DISPLAY_PER_ENVIRONMENT_FROM,
 } from "./apty/releases.js";
 export * as rules from "./apty/rules/index.js";

@@ -6060,19 +6060,19 @@
         },
         {
           "repo": "apty-dap",
-          "commit": "a2d73e67",
+          "commit": "17b89ffd",
           "path": "packages/libs/client/tool-items-content-script/src/common/tool-items/flows/AttachedStep.tsx",
-          "from": 41,
-          "to": 44,
-          "what": "At a2d73e67: focus lock = step focusLock || enableFlowFocusLock (FlowsFocusTrap removed)",
-          "sha256": "20b5d964b231c8cac29256ca261224b916f78f7ea45182e0c75a2b5e8e314580"
+          "from": 42,
+          "to": 46,
+          "what": "At a2d73e67: focus lock = step focusLock || enableFlowFocusLock (FlowsFocusTrap removed) (a Done-label line sits inside the range since 21f47bc8)",
+          "sha256": "d2170d4ca2e0bce6279de27cf7efed58eb7a8457f2d4488d35b76448103cc677"
         },
         {
           "repo": "apty-dap",
-          "commit": "a2d73e67",
+          "commit": "17b89ffd",
           "path": "packages/libs/client/tool-items-schema/src/mappers/flow-step.mapper.ts",
-          "from": 47,
-          "to": 50,
+          "from": 48,
+          "to": 51,
           "what": "At a2d73e67: non-optional step timeout = workflowWaitTime*1000, else 5000",
           "sha256": "e72cb07cfd7d5668bcf43481c30187fcdc5f225d18577bf10735e67fecdd263c"
         }
@@ -7061,6 +7061,24 @@
           "to": 118,
           "what": "Element state: present and visible, as rows report them",
           "sha256": "2520956c1486d17aab5a202b02d6ca7b75a09f9be7a609481808a080a02a1cf5"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-content-script/src/main/messaging/ipc.service.ts",
+          "from": 253,
+          "to": 262,
+          "what": "A rule script runs in the top frame and in every ready iframe; true if any frame's result is truthy (SCR-08: a top-frame miss is not a lead)",
+          "sha256": "c2148fb51328e0be9a55c0d45ddec74a9f4675a4786a4f4ef7cd2e866e5f2c73"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-content-script/src/iframe/messaging/ipc.service.ts",
+          "from": 188,
+          "to": 196,
+          "what": "Each iframe runs it again for its own child frames",
+          "sha256": "0d99c2eb8b44ba5b2bf3b14c28cbf019f557885881e54d42144884925a089508"
         }
       ],
       "note": "Agent-side check: no player code extracts selectors from scripts. The ranges show only that scripts resolve elements against the shared DOM and how presence/visibility are judged."
@@ -7242,6 +7260,36 @@
         }
       ],
       "note": "The ranges match the inventory. How a caller handles a throw out of getDomElement is NOT VERIFIED. The token value needs execution (O-4)."
+    },
+    {
+      "id": "SCR-23/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A 5.x rule, click, announcement or application script still running after 5 s is abandoned: the player reads its result as null (rule false, no augmentation). A literal setTimeout of 5000 ms or more in a script that awaits is reported, inferred from the text.",
+      "decidedBy": "F",
+      "group": "Scripts",
+      "status": "inferred",
+      "ruleIds": ["SCR-23"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/utilities/src/script-runner.ts",
+          "from": 31,
+          "to": 58,
+          "what": "SCRIPT_TIMEOUT_MS = 5000; run races the script against it and reads a timeout or failure as null",
+          "sha256": "16c8f7b045d782c444b9cdd47ffd0023a549df809cf6981ba5cc7bd0ea5564fd"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-content-script/src/main/messaging/ipc.service.ts",
+          "from": 253,
+          "to": 262,
+          "what": "Rule scripts go through ScriptRunner.run",
+          "sha256": "c2148fb51328e0be9a55c0d45ddec74a9f4675a4786a4f4ef7cd2e866e5f2c73"
+        }
+      ]
     },
     {
       "id": "SCR-19/5x",
@@ -8807,10 +8855,10 @@
         },
         {
           "repo": "apty-dap",
-          "commit": "a2d73e67",
+          "commit": "17b89ffd",
           "path": "packages/libs/client/tool-items-schema/src/mappers/flow-step.mapper.ts",
-          "from": 87,
-          "to": 103,
+          "from": 88,
+          "to": 104,
           "what": "Entry rule only emitted when enableEntryPoint && entryPointRuleId; a null id leaves engine undefined",
           "sha256": "0e28412836831d9dd8c3c4b106d75ac5cbeaa9f11119e7b2d848ce33545d07d1"
         }
@@ -9058,19 +9106,19 @@
         },
         {
           "repo": "apty-dap",
-          "commit": "a2d73e67",
+          "commit": "17b89ffd",
           "path": "packages/libs/client/tool-items-schema/src/mappers/flow-step.mapper.ts",
-          "from": 47,
-          "to": 50,
+          "from": 48,
+          "to": 51,
           "what": "Post-pin: non-optional timeout = workflowWaitTime*1000 unless app properties absent, else WORKFLOW_STEP_TIMEOUT_MS",
           "sha256": "e72cb07cfd7d5668bcf43481c30187fcdc5f225d18577bf10735e67fecdd263c"
         },
         {
           "repo": "apty-dap",
-          "commit": "a2d73e67",
+          "commit": "17b89ffd",
           "path": "packages/apps/player/src/main-content-script/cdn/cdn.service.ts",
-          "from": 791,
-          "to": 801,
+          "from": 792,
+          "to": 802,
           "what": "Post-pin: applicationProperties passed into step aggregation data",
           "sha256": "c455a603a8eb81a3e1f08d48e1a4bf9c37d5a14d7e983b02fab9651f5cd20bf8"
         },
@@ -9143,10 +9191,10 @@
         },
         {
           "repo": "apty-dap",
-          "commit": "a2d73e67",
+          "commit": "17b89ffd",
           "path": "packages/libs/client/tool-items-schema/src/mappers/flow-step.mapper.ts",
-          "from": 47,
-          "to": 50,
+          "from": 48,
+          "to": 51,
           "what": "Post-pin wait time (workflowWaitTime*1000 or optionalTimeOut) feeding the attempt count before the broken verdict",
           "sha256": "e72cb07cfd7d5668bcf43481c30187fcdc5f225d18577bf10735e67fecdd263c"
         },
@@ -9239,19 +9287,19 @@
         },
         {
           "repo": "apty-dap",
-          "commit": "a2d73e67",
+          "commit": "17b89ffd",
           "path": "packages/libs/client/tool-items-schema/src/mappers/flow-step.mapper.ts",
-          "from": 171,
-          "to": 171,
+          "from": 172,
+          "to": 172,
           "what": "disablePerformHit = showWhenOutsideViewPort",
           "sha256": "059f9af078129449ea7c9783472b769ca8ab30b497119fea6e7601c06bd7fed0"
         },
         {
           "repo": "apty-dap",
-          "commit": "a2d73e67",
+          "commit": "17b89ffd",
           "path": "packages/libs/client/tool-items-content-script/src/common/tool-items/flows/AttachedStep.tsx",
-          "from": 72,
-          "to": 115,
+          "from": 75,
+          "to": 118,
           "what": "Visibility-checked vs unchecked rendering chosen by disablePerformHit; isVisible passed to balloon",
           "sha256": "fac28bde2f7aadb4d1a35d38a859ed974296277608b663b018a9dc2490b9d72a"
         }
@@ -9369,7 +9417,7 @@
       "id": "W5-51",
       "aliases": [],
       "version": "5.x",
-      "condition": "Split step: rule tried 5000/1000 = 5 times, 1 s apart (authored waitForSplit ignored; null results count as false). Then end, jump (same toolId) or new flow (other toolId). Never true or exception -> GO_TO_NEXT (order+1).",
+      "condition": "Split step: up to player 5.2.4 the rule is tried 5000/1000 = 5 times, 1 s apart (authored waitForSplit ignored); from 5.2.5 it is tried splitAttemptsOf(waitForSplit) times (ceil, 5 to 60). Null results count as false. Then end, jump (same toolId) or new flow (other toolId). Never true or exception -> GO_TO_NEXT (order+1).",
       "decidedBy": "E",
       "group": "Steps",
       "status": "corrected",
@@ -9414,12 +9462,21 @@
         },
         {
           "repo": "apty-dap",
-          "commit": "a2d73e67",
+          "commit": "17b89ffd",
           "path": "packages/libs/client/tool-items-schema/src/mappers/flow-step.mapper.ts",
-          "from": 192,
-          "to": 203,
-          "what": "Split step timeout fixed to WORKFLOW_STEP_TIMEOUT_MS; waitForSplit not mapped",
-          "sha256": "3d5a9dde4bc4dbeec36f1fd9b26d1a2569b9b9b928fff1d64b5c15169da247aa"
+          "from": 193,
+          "to": 206,
+          "what": "From rc-5.2.5 (bc82576a): split timeout = splitAttemptsOf(waitForSplit) * 1000, so the rule is tried 5 to 60 times; up to rc-5.2.4 it was fixed to WORKFLOW_STEP_TIMEOUT_MS (5 tries)",
+          "sha256": "e1efe948196c0ca7292e84a5710cc12b263198c396d7769235fd1790607b8ca3"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "17b89ffd",
+          "path": "packages/libs/shared/core/src/types/split-step.ts",
+          "from": 20,
+          "to": 26,
+          "what": "splitAttemptsOf: ceil(waitForSplit), default 5, clamped to 5..60 (rc-5.2.5 on)",
+          "sha256": "9819f7afacc0fb0938db1ce39f156e493879ac8664a01c1c1a4f1922ae05a1de"
         }
       ],
       "note": "D3 applied. The never-true -> order+1 path is in the catch at 251-266, not in the cited 88-127. Added the mapper and split-rule ranges."
@@ -9861,10 +9918,10 @@
         },
         {
           "repo": "apty-dap",
-          "commit": "a2d73e67",
+          "commit": "17b89ffd",
           "path": "packages/libs/client/tool-items-schema/src/mappers/flow-step.mapper.ts",
-          "from": 65,
-          "to": 71,
+          "from": 66,
+          "to": 72,
           "what": "autopilotInputValue, autoPilotInputType, autopilotDropdownValue hard-coded null",
           "sha256": "bd158d4677c5f7f934934ae03ff8c2f3bee47e221cd3cef6f9ac9f566f11bac1"
         }

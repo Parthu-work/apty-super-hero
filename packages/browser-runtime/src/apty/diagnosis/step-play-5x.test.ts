@@ -226,6 +226,34 @@ describe("stepPlayGates", () => {
     );
   });
 
+  it("says how long a split checks its rule by player release: 5 tries before 5.2.5, the split's own wait (5 to 60 s) from it (apty-dap rc-5.2.5)", () => {
+    const split = (waitForSplit: unknown, release?: string) =>
+      stepPlayGates(
+        evidence([{ order: 2, splitStep: { ruleId: "r1", waitForSplit } }], {
+          ...(release ? { playerRelease: release } : {}),
+          ruleEval: {
+            pageUrl: "https://crm.example.com/",
+            results: { r1: false },
+            traces: {},
+            names: { r1: "Is admin" },
+          },
+        }),
+        WORKFLOW,
+        2,
+      ).find((g) => g.id === "step-split")?.detail;
+    expect(split(12, "5.2.4")).toMatch(
+      /tried 5 times, 1 s apart \(this player does not use the authored wait\)/,
+    );
+    expect(split(12, "5.2.5")).toMatch(
+      /tried 12 times, 1 s apart \(the split's wait\)/,
+    );
+    expect(split(600, "5.2.5")).toMatch(/tried 60 times/);
+    expect(split(2, "5.2.5")).toMatch(/tried 5 times, 1 s apart;/);
+    expect(split(12)).toMatch(
+      /tried 12 times, 1 s apart, on players from 5\.2\.5 .* and 5 times on older ones/,
+    );
+  });
+
   it("gives nothing for a step it cannot find", () => {
     expect(stepPlayGates(evidence([{ order: 1 }]), WORKFLOW, 4)).toEqual([]);
   });

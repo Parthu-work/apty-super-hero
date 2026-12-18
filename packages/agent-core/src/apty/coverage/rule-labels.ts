@@ -263,6 +263,7 @@ export const RULE_LABELS: Readonly<Record<string, string>> = {
   "SCR-17": "Wildcard JSONPath segment keys",
   "SCR-20": "Step script API calls",
   "SCR-22": "Workday and Salesforce session inputs",
+  "SCR-23": "Scripts the 5.x player stops waiting for",
   "SEL-00": "The element's identification type and selector setup",
   "SEL-01": "The element record in the published file",
   "SEL-02": "The selector field of the active identification type",

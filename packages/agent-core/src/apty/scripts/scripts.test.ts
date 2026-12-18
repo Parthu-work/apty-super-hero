@@ -365,6 +365,29 @@ describe("inventory: Block B-2 script conditions", () => {
     ).toEqual([["augmentation", undefined]]);
   });
 
+  it("SCR-06/5x: application scripts read page globals from the isolated world in Extension mode, so a window read is reported there", () => {
+    const reads: InventoryFile = {
+      name: "application-script.json",
+      json: [
+        {
+          id: "s3",
+          name: "Tier",
+          executeOn: "DOM_CHANGE",
+          scriptContent: "return { tier: window.appTier }",
+        },
+      ],
+    };
+    const [extension] = inventory("5.x", [reads], "extension");
+    expect(extension?.isolated).toBe(true);
+    expect(
+      scriptVerdicts(extension as ScriptEntry).map((v) => v.ruleId),
+    ).toContain("SCR-06");
+    const [injected] = inventory("5.x", [reads], "injected");
+    expect(
+      scriptVerdicts(injected as ScriptEntry).map((v) => v.ruleId),
+    ).not.toContain("SCR-06");
+  });
+
   it("SCR-15/5x: lists the domConfig functions the player revives, skipping empty ones", () => {
     const appData: InventoryFile = {
       name: "app-data.json",
@@ -420,6 +443,33 @@ describe("scriptVerdicts", () => {
   });
   const ids = (over: Partial<ScriptEntry>) =>
     scriptVerdicts(entry(over)).map((v) => v.ruleId);
+
+  it("SCR-23/5x: a script that waits 5 s or more before its result is read as null by the player; a shorter wait is fine", () => {
+    const [late] = scriptVerdicts(
+      entry({
+        source:
+          "await new Promise((r) => setTimeout(r, 6000)); return !!document.querySelector('#lead')",
+      }),
+    );
+    expect(late).toMatchObject({
+      ruleId: "SCR-23",
+      status: "fail",
+      inferred: true,
+    });
+    expect(late?.summary).toMatch(/stops waiting after 5 s/);
+    expect(
+      ids({
+        source: "await new Promise((r) => setTimeout(r, 1000)); return true",
+      }),
+    ).toEqual(["SCR-OK"]);
+    expect(
+      ids({
+        version: "4.x",
+        wrapper: "native-function",
+        source: "await new Promise((r) => setTimeout(r, 6000)); return true",
+      }),
+    ).not.toContain("SCR-23");
+  });
 
   it("SCR-01: empty, or the host's error page", () => {
     expect(ids({ source: "  " })).toEqual(["SCR-01"]);

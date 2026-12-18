@@ -196,6 +196,29 @@ function lookupFindings(
       evidence: [`${script.file}: ${script.field}`],
       cardPageId: CARD_PAGE_ID,
     };
+    // An isolated injected 4.x player runs segment-js in its own frame
+    // (segments.helpers.ts:41-50, deserialize.helpers.ts:10-17), whose
+    // document is probably not the page's: the top frame's answer is no
+    // answer for it (inferred, not run).
+    if (
+      version === "4.x" &&
+      script.kind === "segment" &&
+      mode === "injected" &&
+      (input.page as PageFacts4x | undefined)?.playerRoot === "isolated"
+    ) {
+      return [
+        {
+          ...base,
+          label: `${subject}: its element lookups run in the player's own frame`,
+          status: "unknown",
+          reason: `This injected player runs the segment script isolated in its own frame, so what its ${lookups.length === 1 ? "lookup finds" : `${lookups.length} lookups find`} there is not known from the page.`,
+          subject: `${script.id}:SCR-08`,
+        },
+      ];
+    }
+    // The 5.x player runs a rule script in the top frame and in every iframe,
+    // true if any frame's is (ipc.service.ts:256, iframe ipc.service.ts:191).
+    const everyFrame = version === "5.x" && script.kind === "rule";
     const out: Finding[] = [];
     let unchecked = 0;
     lookups.forEach((ref, index) => {
@@ -217,6 +240,16 @@ function lookupFindings(
         return;
       }
       if (result.count > 0 && result.visible) return;
+      if (everyFrame) {
+        out.push({
+          ...base,
+          label: `${subject}: element ${which} finds ${result.count === 0 ? "nothing" : "only hidden elements"} in the top frame`,
+          status: "unknown",
+          reason: `${subject}: the player also runs this rule script in every iframe and counts it true if any frame finds the element; only the page's top frame was read, so this is not a lead.`,
+          subject: at,
+        });
+        return;
+      }
       out.push({
         ...base,
         label:
