@@ -181,7 +181,7 @@ const ORDINALS = [
   "ninth",
   "tenth",
 ];
-const ORDINAL = `(?:${ORDINALS.join("|")}|\\d{1,3}(?:st|nd|rd|th))`;
+const ORDINAL = `(?:${ORDINALS.join("|")}|\\d{1,3}(?:st|[nr]d|th))`;
 /** "first step of", "step 2 in the": the step, not the item's name (a typed "first step of testing workflow"). */
 const LEADING_STEP = new RegExp(
   `^(?:the\\s+)?(?:${ORDINAL}\\s+step|step\\s+\\d{1,3})\\s+(?:of|in|on|from)\\s+(?:the\\s+|our\\s+)?`,
