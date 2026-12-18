@@ -1028,6 +1028,151 @@ describe("the Scripts group: Block B-2b world reads (SCR-09)", () => {
     ]);
   });
 
+  it("SCR-09/4x: a missing storage value matches a 'not equals' or 'is not in list' condition, and fails the others only for now (live 4.x check)", () => {
+    const team = (relation: string) =>
+      evidence({
+        name: "segments.json",
+        status: "ok",
+        json: [
+          {
+            id: 2,
+            name: "team-a",
+            conditions: [
+              [
+                {
+                  category: "LOCAL_STORAGE",
+                  key: "application_storageData.LOCAL_STORAGE.role",
+                  relation,
+                  value: ["admin"],
+                },
+              ],
+            ],
+          },
+        ],
+      });
+    const page = {
+      mode: "extension",
+      cspAllows: csp,
+      windowVarJs: true,
+      worldReads: {
+        [at("isolated", "segment4x", "localStorage.role")]: absent,
+      },
+    };
+    for (const relation of ["not_equals", "is_not_in_list"]) {
+      expect(rows09(scripts4x, team(relation), page).rows, relation).toEqual([
+        [
+          "info",
+          'Segment "team-a" reads storage value localStorage.role, which is not set now, and its condition holds then',
+        ],
+      ]);
+    }
+    const equals = rows09(scripts4x, team("equals"), page).out.rows.find(
+      (r) => r.ruleId === "SCR-09",
+    );
+    expect(equals?.status).toBe("fail");
+    expect(equals?.reason).toMatch(/at the time of this check/);
+    expect(equals?.reason).not.toMatch(/never/);
+  });
+
+  it("SCR-04/4x: a segment script that returns nothing fails only when a segment reads its result, and is ? with rules that may (live 4.x check)", () => {
+    const scr04 = (segments: unknown[], rules: unknown[] | undefined) => {
+      const out = scripts4x.run({
+        evidence: evidence(
+          {
+            name: "segment-js.js",
+            status: "ok",
+            text: "localStorage.setItem('role', 'admin')",
+          },
+          { name: "segments.json", status: "ok", json: segments },
+          ...(rules ? [{ name: "rules.json", status: "ok", json: rules }] : []),
+        ),
+        symptoms: ["S-LIST"],
+        page: { mode: "extension", cspAllows: csp, windowVarJs: true },
+        now: 0,
+      } as never);
+      return out.rows.find((r) => r.ruleId === "SCR-04");
+    };
+    const storageOnly = [
+      {
+        id: 3,
+        name: "team-a",
+        conditions: [
+          [
+            {
+              category: "LOCAL_STORAGE",
+              key: "application_storageData.LOCAL_STORAGE.role",
+              relation: "equals",
+              value: ["admin"],
+            },
+          ],
+        ],
+      },
+    ];
+    const readsResult = [
+      {
+        id: 4,
+        name: "team-b",
+        conditions: [
+          [
+            {
+              category: "CUSTOM",
+              key: "application_customData.team",
+              relation: "equals",
+              value: ["b"],
+            },
+          ],
+        ],
+      },
+    ];
+    expect(scr04(storageOnly, undefined)?.status).toBe("info");
+    expect(scr04(storageOnly, [{ id: 9, name: "Has role" }])?.status).toBe(
+      "unknown",
+    );
+    expect(scr04(readsResult, undefined)?.status).toBe("fail");
+  });
+
+  it("SCR-11/4x: an isolated injected player keeps the segment script's result in its own frame, so a key the page does not show is ?", () => {
+    const run = (playerRoot: string) =>
+      scripts4x
+        .run({
+          evidence: evidence(
+            { name: "segment-js.js", status: "ok", text: "return {}" },
+            {
+              name: "segments.json",
+              status: "ok",
+              json: [
+                {
+                  id: 5,
+                  name: "team-c",
+                  conditions: [
+                    [
+                      {
+                        category: "CUSTOM",
+                        key: "application_customData.team",
+                        relation: "equals",
+                        value: ["c"],
+                      },
+                    ],
+                  ],
+                },
+              ],
+            },
+          ),
+          symptoms: ["S-LIST"],
+          page: {
+            mode: "injected",
+            playerRoot,
+            cspAllows: csp,
+            segmentData: { state: "absent" },
+          },
+          now: 0,
+        } as never)
+        .rows.filter((r) => r.ruleId === "SCR-11")
+        .map((r) => r.status);
+    expect(run("isolated")).toEqual(["unknown"]);
+    expect(run("rendered")).toEqual(["fail"]);
+  });
+
   it("asks the page for each read in the world the player uses", () => {
     expect(scriptWorldReadRequest("4.x", segments4x)).toEqual({
       isolated: [

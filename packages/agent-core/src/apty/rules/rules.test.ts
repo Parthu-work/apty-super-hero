@@ -466,6 +466,22 @@ describe("4.x segments (segment-executor.helpers.ts:130-179, segments.helpers.ts
     ).toBe("unknown");
   });
 
+  it("a storage key the page has not set still holds for not_equals and is_not_in_list, as the player keeps the key with no value (live 4.x check)", () => {
+    const role = "application_storageData.LOCAL_STORAGE.role";
+    expect(condition4x(c(role, "not_equals", ["admin"]), meta({})).result).toBe(
+      true,
+    );
+    expect(
+      condition4x(c(role, "is_not_in_list", ["admin"]), meta({})).result,
+    ).toBe(true);
+    expect(condition4x(c(role, "equals", ["admin"]), meta({})).result).toBe(
+      false,
+    );
+    expect(condition4x(c(role, "contains", ["ad"]), meta({})).result).toBe(
+      false,
+    );
+  });
+
   it("is active when one group of conditions all hold (OR of ANDs), and not with no group", () => {
     const values = meta({ a: "1", b: "2" });
     expect(

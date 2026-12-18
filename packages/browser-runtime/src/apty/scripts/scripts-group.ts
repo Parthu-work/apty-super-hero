@@ -64,10 +64,29 @@ function scriptFindings(
   keep: (kind: ScriptKind) => boolean,
 ): Finding[] {
   const mode = (input.page as PageFacts4x | PageFacts5x | undefined)?.mode;
+  const unread =
+    version === "4.x" ? segmentResultUnread(input.evidence) : undefined;
   return inventory(version, filesOf(input.evidence), mode)
     .filter((script) => keep(script.kind))
     .flatMap((script) =>
       scriptVerdicts(script).map((verdict): Finding => {
+        if (
+          unread &&
+          script.kind === "segment" &&
+          verdict.ruleId === "SCR-04"
+        ) {
+          return {
+            ruleId: verdict.ruleId,
+            condition: conditionOf(verdict.ruleId, version),
+            group: "Scripts",
+            label: verdict.summary,
+            status: unread.status,
+            reason: unread.reason,
+            evidence: verdict.evidence,
+            subject: `${script.id}:${verdict.ruleId}`,
+            cardPageId: CARD_PAGE_ID,
+          };
+        }
         return {
           ruleId: verdict.ruleId,
           condition: conditionOf(verdict.ruleId, version),
@@ -408,6 +427,36 @@ const STORAGE_CATEGORIES = new Set([
   "WINDOW_VARIABLE",
 ]);
 
+/**
+ * The 4.x segment script's result is used only where something reads it:
+ * an `application_customData` segment key, a Custom user ID, or a rule's
+ * segment data (rules-context-builder.effects.ts:102, whose use in the
+ * closed rules engine is not known). With none of those, a script that
+ * returns nothing (and may only write storage for storage segments) loses
+ * nothing; with rules only, whether it matters is not known.
+ */
+function segmentResultUnread(
+  evidence: GroupInputBase["evidence"],
+): { status: "info" | "unknown"; reason: string } | undefined {
+  if (segmentDataUses(evidence).size > 0) return undefined;
+  const rules = evidence.files["rules.json"];
+  const hasRules =
+    rules?.status === "ok" &&
+    Array.isArray(rules.json) &&
+    rules.json.length > 0;
+  return hasRules
+    ? {
+        status: "unknown",
+        reason:
+          "No segment and no Custom user ID reads the segment script's result; the rules receive it as segment data, and whether one reads it is not known.",
+      }
+    : {
+        status: "info",
+        reason:
+          "No segment, rule or Custom user ID reads the segment script's result, so returning nothing loses nothing here.",
+      };
+}
+
 /** The segment-script keys each 4.x segment and a Custom user ID read, with who reads them. */
 function segmentDataUses(
   evidence: GroupInputBase["evidence"],
@@ -483,6 +532,20 @@ function segmentDataFindings(
         reason: seen
           ? "window.__APTY_ADVANCED_JS_DATA__ is a getter on this page, so its keys were not read."
           : "The page's segment-script result was not read.",
+        subject: "segment-data",
+      },
+    ];
+  }
+  // The isolated player keeps the result on its own frame's window
+  // (common-store-utils.ts:57-61, the #letznav-frame-script frame), which
+  // this read of the page's window does not reach.
+  if (page.playerRoot === "isolated" && seen.state !== "keys") {
+    return [
+      {
+        ...base,
+        label: "The segment script's keys are kept in the player's own frame",
+        status: "unknown",
+        reason: `This injected player runs isolated in its own frame and keeps the segment script's result there, so whether it holds ${keys} is not known from the page.`,
         subject: "segment-data",
       },
     ];

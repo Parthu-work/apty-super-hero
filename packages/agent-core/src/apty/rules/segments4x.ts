@@ -65,6 +65,8 @@ const TIMEZONES: Record<string, string> = {
   "Asia/Katmandu": "Asia/Kathmandu",
 };
 
+const STORAGE_DATA = "application_storageData.";
+
 /** A key the player evaluates as code inside its JSONPath (`[?(…)]`, `[(…)]`). */
 const RUNS_CODE = /\(/;
 
@@ -77,7 +79,12 @@ export function condition4x(
   }
   const read = metadata(cond.key);
   if (!read.known) return { result: "unknown", why: read.why };
-  if (read.value === undefined) return { result: false, value: undefined };
+  // The player keeps a storage or window-variable key with no value
+  // (segments.helpers.ts:92-110), so the relation still decides; any other
+  // missing key makes its JSONPath read find nothing, which is false.
+  if (read.value === undefined && !cond.key.startsWith(STORAGE_DATA)) {
+    return { result: false, value: undefined };
+  }
   let input = [read.value];
   if (cond.key === "platform_timezone") {
     input = input.map((t) => (typeof t === "string" ? (TIMEZONES[t] ?? t) : t));

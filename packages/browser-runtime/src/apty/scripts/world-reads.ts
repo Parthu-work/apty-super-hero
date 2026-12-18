@@ -66,7 +66,11 @@ interface SegmentVariable {
   category: string;
   /** The path the player walks, or undefined when its key names none (the read throws). */
   path: string | undefined;
+  /** "not equals" or "is not in list": the player keeps the key with no value, and these hold then (segment-executor.helpers.ts:141-155). */
+  holdsWhenMissing: boolean;
 }
+
+const HOLDS_WHEN_MISSING = new Set(["not_equals", "is_not_in_list"]);
 
 /** The storage conditions of 4.x segments, with the path the player builds for each (segments.helpers.ts:92-120). */
 function segmentVariables(evidence: Evidence): SegmentVariable[] {
@@ -86,10 +90,13 @@ function segmentVariables(evidence: Evidence): SegmentVariable[] {
         const rest = CATEGORY_PATH.exec(key)?.[1];
         const area = STORAGE_AREA[category];
         const path = area ? `${area}.${rest}` : rest;
-        const id = `${name}\n${category}\n${path}`;
+        const holdsWhenMissing = HOLDS_WHEN_MISSING.has(
+          String(condition.relation),
+        );
+        const id = `${name}\n${category}\n${path}\n${holdsWhenMissing}`;
         if (seen.has(id)) return [];
         seen.add(id);
-        return [{ segment: name, category, path }];
+        return [{ segment: name, category, path, holdsWhenMissing }];
       });
   });
 }
@@ -320,6 +327,14 @@ function segmentRows(evidence: Evidence, seen: WorldReads, mode: Mode): Row[] {
     }
     const isolatedWindow =
       world === "isolated" && v.category === "WINDOW_VARIABLE";
+    if (v.holdsWhenMissing) {
+      return {
+        ...base,
+        label: `Segment "${v.segment}" reads ${what}, which is not set now, and its condition holds then`,
+        status: "info",
+        reason: `The player keeps ${what} with no value, and a "not equals" or "is not in list" condition holds for no value, so this condition matches here now.`,
+      };
+    }
     return {
       ...base,
       // D-03: the player's own content-script read is inferred, so a candidate.
@@ -328,7 +343,7 @@ function segmentRows(evidence: Evidence, seen: WorldReads, mode: Mode): Row[] {
       status: "fail",
       reason: isolatedWindow
         ? `${MISSING_IN_ISOLATED}, so the condition never sees ${what}.`
-        : `The page has no ${what} now, so the condition never matches here.`,
+        : `The page has no ${what} at the time of this check, so the condition does not match now; the player reads it again on every page change.`,
       fix: isolatedWindow
         ? "Use a segment script (application_customData) or a storage value instead of a window variable in Extension mode, and publish."
         : "Check the name and when the page sets it, fix the condition in 4.x Studio and publish.",

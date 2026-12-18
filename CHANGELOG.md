@@ -4,6 +4,16 @@ Meaningful changes to this repo, newest first. Not every commit is listed
 individually where several form one logical change — see `git log` for the
 full commit-level history.
 
+## 0.2.2 — 2026-12-18
+
+- **A 4.x and a 5.x Client on one machine (live 4.x check, 2026-12-18)**: an SE with both Clients installed has both players on every page. The Agent now checks the one whose tenant has an application that matches the page, for the intake (no "Apty version" question, the version and tenant are filled in from the page) and for the published-name lookup, so "‹name› not visible in widget" with no kind finds the 4.x workflow and runs its check instead of the widget check. When both or neither Client's application matches the page, it says so and names each tenant with its version. Before, the case asked for the version, and the name lookup read the 5.x tenant's files and fell back to the widget check.
+- **Custom scripts and rules, checked against the 4.x and 5.x players' code**:
+  - LD4-D-41 counts a feature flag as partial only when the 4.x player reads it and it has no `status`; value flags with a numeric status (`publishingEnvironments`, `contentLength`, `contentLengthConfig`) are no longer reported.
+  - A 4.x segment's storage or window-variable condition with "not equals" or "is not in list" holds when the page has not set the value, as the player keeps the key with no value; the row says so instead of "never matches", and the other relations say "not set at the time of this check". The 4.x segment evaluator does the same.
+  - "The segment script returns nothing" (SCR-04/4x) is a failure only when a segment or a Custom user ID reads its result; with rules only it is "?", and with neither it is information.
+  - SCR-11/4x: an isolated injected 4.x player keeps the segment script's result in its own frame, so a key the page does not show is "?", not "missing".
+  - SCR-14/5x: an application script that returns a list is merged by the 5.x player as numbered keys; the finding says that instead of "not merged".
+
 ## 0.2.1 — 2026-12-17
 
 - **Chrome Web Store readiness (2026-12-17)**, so Apty's SEs can install the Agent from a private store listing:

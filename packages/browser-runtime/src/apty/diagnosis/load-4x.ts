@@ -201,13 +201,15 @@ function partialFlagsFinding(input: Load4xInput): Finding | undefined {
   if (!flags || typeof flags !== "object" || Array.isArray(flags)) {
     return undefined;
   }
+  // A value flag's status is a number or an object, and flags the player
+  // has no default for (the server's value flags) are never read by it.
   const partial = Object.entries(flags as Rec)
     .filter(
       ([name, value]) =>
-        name !== "clientVersion" &&
+        FLAGS_4X.has(name) &&
         value !== null &&
         typeof value === "object" &&
-        typeof (value as Rec).status !== "boolean",
+        !("status" in (value as Rec)),
     )
     .map(([name]) => name);
   if (partial.length === 0) return undefined;
@@ -224,6 +226,13 @@ function partialFlagsFinding(input: Load4xInput): Finding | undefined {
     subject: "feature-flag.json",
   };
 }
+
+/** The flags the 4.x player has a default for (`player3.0/src/components/Technical/feature-flag/feature-flag.types.ts:95`, `AllFeatureFlags`); `clientVersion` is a string. */
+const FLAGS_4X = new Set(
+  "urlRegex publishingSystem errorInsightsConfig disableInsightsAnalytics disableAssistAnalytics thirdPartyAnalytics detectLocaleOnDomChange disableServerCalls invokeStepAfterFramesUpdate draggablePlayer zindexAppConfig enableFrameCheck ignoreSegmentationCheck selfHosted brokenWorkflowRecovery enhancedActivities aptyBranding whiteLabeling clientMostUsedContent clientFavoriteContent clientGroupContent wfAutoScrollBehaviour hideAptyWidgetWhenNoContent customValidationIcon domChangeDebounce aptyElementSelect aptyElementSelectTest regExpUrl eventsApi inHouseFeatureFlags shadowRootsPlayer widgetSessionTracker endWorkflowOnBrowserClose contentAnalytics sendAnalyticsToProxyService contentAggregation customTabOrder ignoreDuplicateBadgeDisplayEventsInASession pulse widgetSSO".split(
+    " ",
+  ),
+);
 
 /** The flags on by default (`feature-flag.types.ts:95-260`). */
 const DEFAULT_ON_4X = new Set(["widgetSessionTracker", "customTabOrder"]);
