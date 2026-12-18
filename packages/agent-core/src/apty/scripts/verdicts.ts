@@ -46,7 +46,8 @@ const ERROR_PAGE =
 
 /** The 5.x player gives up on a script after 5 s and reads null (script-runner.ts:31-58@3f3adba). */
 const SCRIPT_TIMEOUT_5X_MS = 5000;
-const DELAY = /\bsetTimeout\s*\([\s\S]*?,\s*(\d[\d_]*)\s*\)/g;
+// Bounded within one statement, so a long customer script cannot make it backtrack.
+const DELAY = /\bsetTimeout\s*\([^;]{0,200}?,\s*(\d[\d_]{0,9})\s*\)/g;
 
 /** The longest literal setTimeout delay in a script that awaits, in ms; 0 when there is none. */
 function longestDelayMs(source: string): number {

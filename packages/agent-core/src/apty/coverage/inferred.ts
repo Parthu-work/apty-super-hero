@@ -22,6 +22,7 @@ export const INFERRED_CONDITIONS: ReadonlySet<string> = new Set([
   "SCR-08/4x",
   "SCR-08/5x",
   "SCR-14/5x",
+  "SCR-23/5x",
   "W5-01",
   "W5-70",
   "W5-75",
