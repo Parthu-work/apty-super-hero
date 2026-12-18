@@ -428,7 +428,9 @@ export function createAptyFiles(readers: AptyFilesReaders) {
     if (trace && probe) trace.cdnProbe = probe.ok ? "ok" : probe.reason;
     if (fromCdn?.connection.ok && !(empty && noRecord(fromCdn, names))) {
       // A source a caller builds may probe with no config.
-      const version = (probe?.ok && probe.config?.version) || "5.x";
+      const version =
+        (await cdn.version?.().catch(() => undefined)) ??
+        ((probe?.ok && probe.config?.version) || "5.x");
       servedBy.set(servedKey(runContext), cdn);
       return done({ ...fromCdn, fromCdn: true, replayVersion: version });
     }

@@ -25,6 +25,7 @@ const devModeUserOnTab = vi.hoisted(() =>
 );
 const page = vi.hoisted(() => ({
   mode: "injected" as "injected" | "extension",
+  config: undefined as Record<string, unknown> | undefined,
   userValue: vi.fn(
     async (_source: string, _key: string): Promise<string | undefined> =>
       "u-0001",
@@ -35,7 +36,7 @@ vi.mock("../probes/tab-page.js", () => ({
   tabAptyPage: () => ({
     probe: async () => ({
       ok: true,
-      config: {
+      config: page.config ?? {
         mode: page.mode,
         contentURL: "https://content.example.test",
         tenantId: T,
@@ -95,6 +96,7 @@ beforeEach(() => {
   fetchFile.mockReset();
   fetchFile.mockImplementation(async () => APP_DATA);
   page.mode = "injected";
+  page.config = undefined;
   page.userValue.mockReset();
   page.userValue.mockResolvedValue("u-0001");
   setReplaySourceFactoryForTests((deps) => ({
@@ -315,5 +317,71 @@ describe("Re-check under ask-first (owner A6)", () => {
       message,
     });
     expect(asked.ready).toBe(false);
+  });
+});
+
+describe("a page with a 4.x and a 5.x Client (both installed)", () => {
+  const five = {
+    version: "5.x",
+    mode: "extension",
+    contentURL: "https://content.example.test",
+    tenantId: T,
+    pageUrl: "https://app.example.test/home",
+  };
+  const four = {
+    version: "4.x",
+    mode: "extension",
+    contentURL: "https://cdn.example.test",
+    tenantId: "yA87eWGa",
+    pageUrl: "https://app.example.test/home",
+  };
+  const FOUR: AptyContentContext = {
+    version: "4.x",
+    contentURL: "https://cdn.example.test",
+    tenantId: "yA87eWGa",
+    applicationId: "301",
+    environmentId: "1",
+    idsFrom: { tenant: "page", environment: "url-match" },
+  };
+
+  it("takes the version and tenant from the Client whose application is this page, so the checks run without asking; still asks when the address picks neither, and reads nothing in ask-first mode", async () => {
+    page.config = { ...five, players: [five, four] };
+    resolveContext.mockResolvedValueOnce({ ok: true, context: FOUR });
+    const intake = await caseIntake({
+      conversationId: "mixed-1",
+      tabId: 7,
+      symptoms: ["S-LIST"],
+      message: "Close a deal not visible in widget",
+    });
+    expect(intake.ready).toBe(true);
+    expect(intake.fields.find((f) => f.field === "version")).toMatchObject({
+      value: "4.x",
+      from: "page",
+    });
+    expect(intake.fields.find((f) => f.field === "tenantId")).toMatchObject({
+      value: "yA87eWGa",
+      from: "page",
+    });
+    resolveContext.mockResolvedValueOnce({
+      ok: false,
+      failure: "ids_missing",
+      detail: "both match",
+    });
+    const both = await caseIntake({
+      conversationId: "mixed-2",
+      tabId: 7,
+      symptoms: ["S-LIST"],
+      message: "Close a deal not visible in widget",
+    });
+    expect(both.missing).toContain("version");
+    settings.askFirst = true;
+    resolveContext.mockClear();
+    await caseIntake({
+      conversationId: "mixed-3",
+      tabId: 7,
+      symptoms: ["S-LIST"],
+      message: "Close a deal not visible in widget",
+    });
+    expect(resolveContext).not.toHaveBeenCalled();
   });
 });

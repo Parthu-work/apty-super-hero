@@ -288,13 +288,16 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
         k === "function" || k === "dom" || k === "primitive" || k === "array",
     );
     if (bad) {
-      out.push(
-        fail(
-          "SCR-14",
-          `the script returns ${bad === "function" ? "a function" : bad === "dom" ? "a page object" : bad === "array" ? "a list" : "a plain value"}, not a record of keys, so the player does not merge it into window.aptyAugmentation (it only logs a warning).`,
-          "Return a plain object of augmentation keys, such as { tier: 'gold' }.",
-        ),
+      // The player merges any object (isRecord, guards.ts:1), a list too, and
+      // logs a warning for anything else (player-rule-evaluation.bindings.ts:158-163).
+      const verdict = fail(
+        "SCR-14",
+        bad === "array"
+          ? "the script returns a list, which the player merges into window.aptyAugmentation as numbered keys (0, 1, …), so no named key gets a value."
+          : `the script returns ${bad === "function" ? "a function" : bad === "dom" ? "a page object" : "a plain value"}, not a record of keys, so the player does not merge it into window.aptyAugmentation (it only logs a warning).`,
+        "Return a plain object of augmentation keys, such as { tier: 'gold' }.",
       );
+      out.push(bad === "dom" ? { ...verdict, inferred: true } : verdict);
     }
   }
   return out.length > 0

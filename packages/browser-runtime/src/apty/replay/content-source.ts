@@ -638,15 +638,15 @@ export function createReplaySource({
   /**
    * The page's player for the case: the one running the tenant the SE names,
    * else the one of the version the SE names, else the only one, else the
-   * one the IDs' shape points to. Players of two versions with nothing to
-   * tell them apart are a question for the SE (A12); several of one version
-   * are each tried against the page (`candidates`), as an SE's Clients for
-   * different applications are often all 4.x or all 5.x.
+   * one the IDs' shape points to. Several players, of one version or both
+   * (an SE with a 4.x and a 5.x Client installed), are each tried against
+   * the page (`candidates`): only the one whose application is this page
+   * runs here.
    */
   function pagePlayer(
     input: AptyContextInput,
     found: AptyPageConfig | undefined,
-  ): { config?: AptyPageConfig; candidates?: AptyPageConfig[]; ask?: string } {
+  ): { config?: AptyPageConfig; candidates?: AptyPageConfig[] } {
     if (!found) return {};
     const players = found.players ?? [found];
     const versionOf = (p: AptyPageConfig) => p.version ?? "5.x";
@@ -660,20 +660,13 @@ export function createReplaySource({
       ? players.filter((p) => versionOf(p) === version)
       : players;
     if (ofVersion.length <= 1) return { config: ofVersion[0] };
-    if (new Set(ofVersion.map(versionOf)).size > 1) {
-      return {
-        ask: `This page runs more than one Apty player (${players
-          .map((p) => `${versionOf(p)} ${p.mode}`)
-          .join(", ")}): say which version to check, 4.x or 5.x.`,
-      };
-    }
     return { candidates: ofVersion };
   }
 
   /**
-   * Several Clients of one version: the one whose application the page's
-   * address picks, as only that Client's player runs there. None or several
-   * matching is said with each tenant and its content host.
+   * Several Clients, of one version or both: the one whose application the
+   * page's address picks, as only that Client's player runs there. None or
+   * several matching is said with each tenant and its content host.
    */
   async function oneOf(
     input: AptyContextInput,
@@ -708,14 +701,15 @@ export function createReplaySource({
     ];
     if (matched.length === 1)
       return (matched[0] as (typeof tried)[number]).result;
+    const versions = new Set(candidates.map((c) => c.version ?? "5.x"));
     const name = (c: AptyPageConfig) =>
-      `tenant ${c.tenantId} (${c.contentURL})`;
-    const version = (candidates[0] as AptyPageConfig).version ?? "5.x";
+      `${versions.size > 1 ? `${c.version ?? "5.x"} ` : ""}tenant ${c.tenantId} (${c.contentURL})`;
+    const version = versions.size === 1 ? `${[...versions][0] as string} ` : "";
     if (matched.length > 1) {
       return {
         ok: false,
         failure: "ids_missing",
-        detail: `This page matches an application of more than one ${version} Apty Client: ${matched
+        detail: `This page matches an application of more than one ${version}Apty Client: ${matched
           .map((t) => name(t.config))
           .join(", ")}. Say which tenant to check: give its tenant ID.`,
       };
@@ -727,7 +721,7 @@ export function createReplaySource({
     return {
       ok: false,
       failure: failures.size === 1 && only ? only : "ids_missing",
-      detail: `No ${version} Apty Client on this page has an application that matches it: ${tried
+      detail: `No ${version}Apty Client on this page has an application that matches it: ${tried
         .map((t) => `${name(t.config)}: ${t.result.ok ? "" : t.result.detail}`)
         .join("; ")}`,
     };
@@ -964,9 +958,6 @@ export function createReplaySource({
     const probe = page ? await page.probe().catch(() => undefined) : undefined;
     const found = probe?.ok ? probe.config : undefined;
     const chosen = pagePlayer(input, found);
-    if (chosen.ask) {
-      return { ok: false, failure: "ids_missing", detail: chosen.ask };
-    }
     if (chosen.candidates && found) {
       return oneOf(input, chosen.candidates, found);
     }

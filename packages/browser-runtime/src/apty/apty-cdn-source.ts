@@ -54,6 +54,8 @@ export interface CdnResourceSource extends ResourceSource {
   /** Apty as the page showed it, or why it was not found. */
   probe(): Promise<AptyPageProbe>;
   storedChat(): Promise<StoredChatState>;
+  /** The version of the tenant whose files were read, which a page with a 4.x and a 5.x Client does not tell by itself. */
+  version?(): Promise<"4.x" | "5.x" | undefined>;
   /**
    * A-10b: one file of another application in the same tenant, read through
    * the same replay (host gate, catalogue path, limits, case cache) with the
@@ -321,6 +323,9 @@ export function createCdnResourceSource({
     },
     async storedChat() {
       return (await loaded()).storedChat;
+    },
+    async version() {
+      return (await loaded()).context?.version;
     },
     async fetchForApplication(ids, file) {
       const { context } = await loaded();

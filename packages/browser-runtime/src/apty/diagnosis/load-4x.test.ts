@@ -80,6 +80,19 @@ describe("4.x Load and Widget groups (WP9)", () => {
     expect(row(run(), "LD4-D-41")).toBeUndefined();
   });
 
+  it("D-41: a value flag's numeric status, and a flag the player has no default for, are not partial (live 4.x check)", () => {
+    const out = run((f) => {
+      f["feature-flag.json"] = {
+        ...(f["feature-flag.json"] as Rec),
+        publishingEnvironments: { status: 2, type: "value" },
+        contentLength: { status: 50, type: "value" },
+        contentLengthConfig: { status: 0, type: "value" },
+        serverOnlyFlag: { key: "ServerOnly" },
+      };
+    });
+    expect(row(out, "LD4-D-41")).toBeUndefined();
+  });
+
   it("D-01 / SCR-13: a matched page in Extension mode with no widget element is a candidate, never confirmed while segment-js.js is unread", () => {
     const out = (page: Partial<PageFacts4x>) =>
       run(undefined, {

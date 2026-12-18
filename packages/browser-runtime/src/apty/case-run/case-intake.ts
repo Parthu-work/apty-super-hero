@@ -38,7 +38,12 @@ import {
   policyContentOrigins,
   tenantConfirmed,
 } from "../replay/case-replay.js";
-import { givenIdsOf, intakeFor, type PageUser } from "./intake.js";
+import {
+  givenIdsOf,
+  idsFromMessage,
+  intakeFor,
+  type PageUser,
+} from "./intake.js";
 
 export interface CaseIntakeRequest {
   conversationId: string | undefined;
@@ -148,17 +153,54 @@ function problemOf(
   }
 }
 
+/**
+ * A page that shows a 4.x and a 5.x player (an SE with both Clients
+ * installed), with no version or tenant named: the player whose tenant has
+ * an application that matches the page, as only it runs here, so the case
+ * has its version before the checks. Unchanged when none or both match.
+ */
+async function withPagePlayer(
+  page: AptyPageProbe | undefined,
+  request: CaseIntakeRequest,
+): Promise<AptyPageProbe | undefined> {
+  if (!page?.ok || request.tabId === undefined) return page;
+  const players = page.config.players ?? [page.config];
+  const versions = new Set(players.map((p) => p.version ?? "5.x"));
+  const named = { ...idsFromMessage(request.message), ...request.given };
+  if (versions.size < 2 || named.version || named.tenantId) return page;
+  if (pinnedContext(request.conversationId)) return page;
+  const resolved = await caseReplay(request.conversationId, request.tabId)
+    .source.resolveContext({})
+    .catch(() => undefined);
+  if (!resolved?.ok) return page;
+  const { tenantId, version } = resolved.context;
+  const player = players.find(
+    (p) => p.tenantId === tenantId && (p.version ?? "5.x") === version,
+  );
+  if (!player) return page;
+  const { players: _all, ...one } = { ...page.config, ...player };
+  return { ...page, config: one };
+}
+
 export async function caseIntake(request: CaseIntakeRequest): Promise<Intake> {
   const { conversationId, tabId, symptoms } = request;
   const given =
     request.given ??
     (request.recheck ? confirmedIntake(conversationId) : undefined);
-  const [page, settings, record, policyHosts] = await Promise.all([
+  const [probed, settings, record, policyHosts] = await Promise.all([
     probeTab(tabId),
     loadSettings().catch(() => undefined),
     policyClientRecord().catch(() => "off" as const),
     policyContentOrigins().catch((): readonly string[] => []),
   ]);
+  // Ask-first mode reads no Apty file before Run checks (D-ASKFIRST).
+  const page =
+    settings?.askFirst === true
+      ? probed
+      : await withPagePlayer(probed, {
+          ...request,
+          ...(given ? { given } : {}),
+        });
   const pageTenant = page?.ok ? page.config.tenantId : undefined;
   const base = {
     symptoms,

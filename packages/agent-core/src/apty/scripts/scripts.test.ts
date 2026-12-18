@@ -582,13 +582,21 @@ describe("scriptVerdicts", () => {
       isolated: false,
       mergedAsRecord: true,
     };
-    for (const source of ["return 'gold'", "return [1, 2]", "return () => 1"]) {
+    for (const source of ["return 'gold'", "return () => 1"]) {
       const [verdict] = scriptVerdicts(entry({ ...augmentation, source }));
       expect(verdict?.ruleId, source).toBe("SCR-14");
       expect(verdict?.summary).toMatch(
         /not merge it into window\.aptyAugmentation/,
       );
     }
+    // A list is an object to the 5.x player: it is merged, under numbered keys.
+    const [list] = scriptVerdicts(
+      entry({ ...augmentation, source: "return [1, 2]" }),
+    );
+    expect(list).toMatchObject({ ruleId: "SCR-14", status: "fail" });
+    expect(list?.summary).toMatch(
+      /merges into window\.aptyAugmentation as numbered keys/,
+    );
     expect(ids({ ...augmentation, source: "return { tier: 'gold' }" })).toEqual(
       ["SCR-OK"],
     );

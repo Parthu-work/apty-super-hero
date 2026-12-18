@@ -1610,14 +1610,13 @@ describe("the WP2 review fixes", () => {
     userValue: async () => undefined,
   };
 
-  it("asks which player when a page runs several and nothing tells them apart, else picks by version or ID shape", async () => {
-    expect(
-      await source({}, { page: both }).replay.resolveContext(),
-    ).toMatchObject({
-      ok: false,
-      failure: "ids_missing",
-      detail: expect.stringContaining("more than one Apty player"),
-    });
+  it("tries each player against the page when nothing tells them apart, naming both tenants when neither matches, else picks by version or ID shape", async () => {
+    const neither = await source({}, { page: both }).replay.resolveContext();
+    expect(neither).toMatchObject({ ok: false });
+    const detail = neither.ok ? "" : neither.detail;
+    expect(detail).toContain(`5.x tenant ${TENANT}`);
+    expect(detail).toContain("4.x tenant yA87eWGa");
+    expect(detail).not.toContain("say which version");
     expect(
       await resolved(
         source({}, { page: both, policyOrigins: async () => [CDN4] }).replay,
@@ -1630,6 +1629,73 @@ describe("the WP2 review fixes", () => {
         environmentId: ENV,
       }),
     ).toMatchObject({ version: "5.x", tenantId: TENANT });
+  });
+
+  describe("a 4.x and a 5.x Apty Client on one page (both installed)", () => {
+    const HERE = "https://uat.crm.example.com/leads/42";
+    const fiveClient: AptyPageConfig = {
+      ...five,
+      mode: "extension",
+      pageUrl: HERE,
+      clientExtensionId: "e".repeat(32),
+    };
+    const fourClient = (url: string): AptyPageConfig => ({
+      ...four({ pageUrl: HERE, clientExtensionId: "f".repeat(32) }),
+      appUrls: [{ id: 7, environments: { 1: { url } } }],
+    });
+    const fiveApps = (url: string) => ({
+      [`${CDN}/tenant-${TENANT}/app-urls.json`]: [
+        {
+          id: APP,
+          environments: [{ id: ENV, order: 1, urls: [url] }],
+        },
+      ],
+    });
+    const onPage = (...players: AptyPageConfig[]): AptyPage => ({
+      probe: async () => ({
+        ok: true,
+        config: { ...(players[0] as AptyPageConfig), players },
+      }),
+      userValue: async () => undefined,
+    });
+    const THIS = "https://uat.crm.example.com/*";
+    const OTHER = "https://other-app.example.com/*";
+    const policyOrigins = async () => [CDN4];
+
+    it("checks the 4.x Client when only its application is this page, though the 5.x one was found first", async () => {
+      expect(
+        await resolved(
+          source(fiveApps(OTHER), {
+            page: onPage(fiveClient, fourClient(THIS)),
+            policyOrigins,
+          }).replay,
+          {},
+        ),
+      ).toMatchObject({ version: "4.x", tenantId: "yA87eWGa" });
+    });
+
+    it("checks the 5.x Client when only its application is this page", async () => {
+      expect(
+        await resolved(
+          source(fiveApps(THIS), {
+            page: onPage(fourClient(OTHER), fiveClient),
+            policyOrigins,
+          }).replay,
+          {},
+        ),
+      ).toMatchObject({ version: "5.x", tenantId: TENANT });
+    });
+
+    it("asks which tenant when both Clients' applications are this page, naming each with its version", async () => {
+      const result = await source(fiveApps(THIS), {
+        page: onPage(fiveClient, fourClient(THIS)),
+        policyOrigins,
+      }).replay.resolveContext();
+      expect(result).toMatchObject({ ok: false, failure: "ids_missing" });
+      const detail = result.ok ? "" : result.detail;
+      expect(detail).toContain(`5.x tenant ${TENANT}`);
+      expect(detail).toContain("4.x tenant yA87eWGa");
+    });
   });
 
   describe("several Apty Clients of one version on the page", () => {
