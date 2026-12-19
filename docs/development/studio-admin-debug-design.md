@@ -368,6 +368,8 @@ the first difference. The research is in the capture notes for 5.x
 (`apps/studio-extension/src/services/picker.service.ts`,
 `libs/client/element-identification/src`) and 4.x
 (`editor-extension/src/app/services/picker.service.ts`).
+What is built so far, and how the ticket catalogue maps onto it, is in
+§7.7.
 
 **5.x (CAP5).**
 
@@ -493,6 +495,174 @@ them, or a 4.x export the SE provides; nothing is read from a 4.x server.
 | MIG-02 | Application flags not carried: shadow support, max z-index (CS-2887) | CS-2887 |
 | MIG-03 | Content present in 4.x and absent from the 5.x published files of the same environment | CS-3166, CS-3146, CS-3124, CS-3111 |
 | MIG-04 | Migrated content never republished to the CDN | CS-3130, CS-3140 |
+
+### 7.7 Studio element capture
+
+**Built in PR #152** as rows CAP-01 to CAP-07 of the selector check
+(`BR/diagnosis/studio-capture.ts`), not as a separate pack. §7.2 above is
+the wider plan; this section is what runs today and how the rest of the
+catalogue maps onto it.
+
+**Goal.** When an SE says Studio cannot pick an element, picks the wrong
+one, or stores a selector that later breaks, the Agent says which of five
+things it is, with a rule ID, evidence and a fix:
+
+- **A.** the picker cannot reach the element;
+- **B.** the selector Studio generates is weak under this tenant's DOM settings;
+- **C.** the stored identification has a shape that cannot play;
+- **D.** Studio and the player disagree;
+- **E.** the problem is in Studio itself.
+
+It decides A to D from the page with no help from Studio. E needs the
+Studio debug contract (§4.3).
+
+**Why the page is enough.** 5.x Studio captures with a pure library
+(`libs/client/element-identification`) under options built from the
+application's `domConfig` (`apps/studio-extension/src/common/element-identification/element-identification.service.ts:137-153`,
+`libs/client/tool-items-schema/src/mappers/application.mapper.ts:10-34`).
+The player builds the same options before every lookup
+(`libs/client/tool-items-content-script/src/common/element-identification/element-identification.service.ts:42-46`).
+The Agent's `@apty/dom-snapshot` port of that library is parity-tested,
+so in the element's own frame it can compute what Studio would store,
+and run the stored selector as the player does.
+
+#### Catalogue
+
+H is 8 or more tickets, M 3 to 7, L 1 or 2. "Rule" is the row that
+decides it now; "deferred" rows are in §7.2 or the table at the end of
+this section.
+
+**A. The picker cannot reach the element**
+
+| ID | Symptom | Cause (5.x unless marked) | Tickets | Freq | Rule |
+|---|---|---|---|---|---|
+| CF-01 | Only the component highlights | Closed shadow root: only the host is reached | APTY-5270, APTY-4579, CS-2103 | M | SEL-15 |
+| CF-02 | Nothing inside a web component picks (4.x) | `isShadowDOMSupportEnabled` off, or hosts hooked before the config arrived | CS-3062, CS-1722, CS-2135 | M | deferred (CAP4-08/09) |
+| CF-03 | Only the whole frame highlights | No `match_origin_as_fallback`, so no `blob:`/`data:` frame (`apps/studio-extension/wxt.config.ts:108-135`); 4.x has no `match_about_blank` | CS-1903, CS-2256, CS-1603 | M | **CAP-03** (5.x); 4.x deferred |
+| CF-04 | Embedded app picks only after refresh | Cross-origin frame waits for its handshake | CS-3121 | L | needs Studio (CAP-07) |
+| CF-05 | Picker dead after navigating with Capture Multiple | Late frames never joined the picker before 5.2.5 | CS-3131 | L | deferred (Studio version) |
+| CF-07 | Cannot select the icon | `<svg>`/`<canvas>` picked with no text or label; 4.x never picks SVG | CS-2560, CS-2223 | M | **CAP-03** info |
+| CF-08 | Cannot capture the button | No click reaches a disabled control | APTY-3817 | L | **CAP-03** candidate |
+| CF-09 | Selects the container; "Not visible" in Studio | Fewer than 6 of 9 points reach the element (`libs/client/utilities/src/dom/element-visibility.service.ts:1-88`) | CS-3071, CS-2999, CS-3027, CS-3158 | M | **CAP-03** |
+| CF-10 | Dropdown closes when I click to capture | Transient popups; the Agent cannot send trusted events | CS-3118, APTY-3743, CS-1603 | M | routed; advice only |
+| CF-11 | Validation picker will not take the element | An input-only pick moves to the closest input field above the click (`apps/studio-extension/src/services/picker-input.helper.ts:3-10`) | APTY-4159, APTY-5693 | L | **CAP-03** |
+| CF-12 | Cannot select Apty's own launcher | Apty UI is ignored (`apps/studio-extension/src/services/picker.service.ts:210-226`) | CS-2974 | L | **CAP-03** |
+| CF-13 | Highlight is behind the dropdown | Highlight at z-index 2147483616 (`libs/shared/core/src/types/tools.ts:115-126`) | CS-3155, APTY-4400, CS-3073 | M | **CAP-04** |
+| CF-14 | Ignore condition not applied; clicks do nothing until reload | Ignore conditions that do not compile are revived with no try (`libs/client/utilities/src/sval-interpreter.ts:55-67`) | APTY-4575, CS-3056, CS-1221 | M | **CAP-02** (5.x) |
+| CF-15 | Studio will not start on this page | Tab URL matches no application environment | CS-3030, CS-3046 | L | page check (environment match) |
+| CF-16 | Clicks dead after Studio crashed | Stale press-exclusive attribute on `<html>` | CS-2244, CS-2257 | L | deferred |
+
+**B. The selector Studio generates is weak**
+
+| ID | Symptom | Cause | Tickets | Freq | Rule |
+|---|---|---|---|---|---|
+| CF-20 | Studio generates `nth-child` | No attribute makes the element unique | CS-2984, CS-2985, CS-2989, CS-1950 and about 11 more | **H** | **CAP-01** |
+| CF-21 | Ignore rule removed the id | An Ignore Selector condition takes away the anchoring attribute | CS-2988, APTY-4575, CS-3056, CS-3022 | M | **CAP-02** candidate |
+| CF-22 | The id is unique but Studio ignores it | Ids with two or more digits in a row are skipped (`libs/client/element-identification/src/options.ts:66-75`) | CS-1338, CS-2988 | M | **CAP-01** |
+| CF-23 | The id is on the icon | Stable id sits on an SVG descendant | CS-2560 | L | deferred |
+| CF-24 | Selector is `i[title]` | A bare attribute part when the name alone is unique | CS-2989, CS-3059 | M | **CAP-01** |
+| CF-25 | Works in English, not in German | Text or localized attribute in the selector | CS-2988, CS-2618 | M | SEL-18 |
+| CF-26 | Selector changes after refresh | Host-generated values | CS-2987, CS-2836, CS-2921 | M | SEL-11 |
+| CF-27 | Balloon goes to the hidden copy | Unique only because other copies were not rendered | CS-2986, CS-2099 | M | SEL-08 |
+| CF-28 | Migrated selectors pick nothing | Stored under another config or DOM | CS-2640, APTY-4593, CS-3022 | M | **CAP-06** |
+| CF-29 | Long selectors inside a web component | Shortening cannot see into shadow roots | — | L | deferred |
+| CF-30 | Frame step breaks after reload | Frame selector positional or dynamic | CS-2921, CS-1950 | M | DOM-07 |
+
+**C. The stored identification cannot play**
+
+| ID | Symptom | Cause | Tickets | Freq | Rule |
+|---|---|---|---|---|---|
+| CF-40 | Picked in a frame, played in the page | Empty frame path stored | CS-3121 (adjacent) | L | SEL-05 |
+| CF-41 | XPath empty or "XPath Required" | XPath is empty in shadow DOM; XPath keeps no shadow roots | CS-2924, CS-2911 | M | SEL-06 |
+| CF-42 | Step shows on the wrong screen | CSS and XPath keep no screen token (`libs/client/tool-items-schema/src/mappers/element-identification.mapper.ts:8-50`) | APTY-5207 (adjacent) | L | **CAP-05** info |
+| CF-43 | Custom script works in the console only | Stored with no frame path, run in every frame | CS-2219, CS-2111 | M | SCR-08 |
+| CF-44 | Frame step plays in the wrong frame (4.x) | `iFramePath` split on commas | CS-2881, CS-1848 | M | deferred (CAP4-05) |
+| CF-45 | Step hidden everywhere after a config change | Stored token differs from the function's | APTY-5207 | L | SEL-14 (constant function) |
+| CF-46 | Re-pick overwrote my XPath | Studio form state | CS-2833, CS-3068 | M | needs Studio (CAP-07) |
+
+**D. Green in Studio, broken in the player**
+
+| ID | Symptom | Cause | Tickets | Freq | Rule |
+|---|---|---|---|---|---|
+| CF-50 | Connected in Studio, balloon never shows (4.x CSS) | Studio's `$(CSS)[0]` in any frame against the player's scored lookup and stored frame path | CS-2881, CS-1848 | M | deferred (CAP4-04) |
+| CF-51 | Not visible in Studio but it plays, or the reverse | Different visibility tests, or state at authoring | CS-2999, CS-3027, CS-2974 | M | **CAP-03** with SEL-09 |
+| CF-52 | Works in Studio, not for end users (injected) | Injected player cannot enter cross-origin frames | CS-1543, CS-1825 | L | frame checks (deep-debug §6.8) |
+
+**E. Studio-side only**
+
+| ID | Symptom | Tickets | Freq | Rule |
+|---|---|---|---|---|
+| CF-60 | Selection method or screenshot reverts; pick goes to the wrong item | APTY-4044, APTY-3918, CS-3002, CS-3021 | **H** | **CAP-07** hand-over |
+| CF-61 | Freeze or "page unresponsive" while picking | CS-2563, CS-2926, CS-3046, CS-3014 | M | **CAP-07** hand-over |
+| CF-62 | "Studio disconnected" loops | CS-3089, CS-2109, CS-2942 | M | **CAP-07** hand-over |
+
+#### Rules
+
+| Rule | Decides | Class | Next check |
+|---|---|---|---|
+| CAP-01 | The selector Studio would capture now relies on position, checks only that an attribute is there, or skips a unique digit id | Info | — |
+| CAP-02 | Ignore Selector conditions that do not compile (every 5.x element check, with or without a capture question); a condition that takes away the attribute making the element unique | Cause; candidate when the attribute looks steady, info when it looks generated | Reload and retest |
+| CAP-03 | Whether a pick reaches the element: `blob:`/`data:` frame, Apty UI, no input field for a validation, hidden by style, covered at fewer than 6 of 9 points; disabled; a drawing | Cause; candidate (disabled); info (drawing) | — |
+| CAP-04 | The element sits in a layer above the picker's highlight, or in the top layer | Info | — |
+| CAP-05 | CSS or XPath identification keeps no screen token | Info | — |
+| CAP-06 | The stored picker selector differs from the one Studio would capture now | Info | — |
+| CAP-07 | Nothing on the page stops the pick and the selector is steady: what is left is Studio's own state | Unknown (inferred) | Studio's debug log |
+
+A reach failure (CAP-03) skips CAP-01, CAP-02 and CAP-06: a pick that never
+lands makes the selector rows moot. CAP-07 is shown only when no row
+anywhere in the check has a cause or a candidate.
+
+Mapping from the research IDs: CAP-01 is the synthesis's CAP-01; CAP-02 is
+its CAP-02; CAP-03 is its CAP-04 with the visibility parity of CAP-10;
+CAP-04 is CAP-09 plus the top layer; CAP-05 is the ungated part of CAP-05;
+CAP-06 is CAP-07; CAP-07 is CAP-16.
+
+#### Flow
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor SE
+  participant RT as Router
+  participant EC as Selector check (element-not-found)
+  participant F as Published files (app-data, item)
+  participant PR as element-probe (every frame)
+  participant CS as Frame responder (content script)
+  SE->>RT: "Studio picks nth-child for the Save button on step 4"
+  RT->>RT: capture wording, before the Studio-UI and not-a-symptom rules
+  RT->>EC: element-not-found {kind, query, step 4, capture}
+  EC->>F: step 4 identification, app-data config.domConfig
+  F-->>EC: selector, frame path, shadow roots; DOM settings
+  EC->>EC: compile the DOM settings: Ignore Selector conditions that do not compile (CAP-02)
+  EC->>PR: run the stored selector, with the capture ask (settings, input-only, stored selector)
+  PR->>CS: test the stored element in every frame
+  CS->>CS: player lookup: counts, rendered, in view
+  CS->>CS: capture facts on the element the player takes: reach, 9-point test, layers, simulated capture, ignore effect
+  CS-->>PR: per-frame answer, frame scheme
+  PR-->>EC: frames
+  alt no element on the path
+    EC-->>SE: lookup rows (SEL-*) and "capture not read"
+  else element found
+    EC->>EC: CAP-03 reach, then CAP-04 and CAP-05 notes
+    EC->>EC: if reachable: CAP-01, CAP-02, CAP-06
+    opt nothing found on the page side
+      EC->>EC: CAP-07: hand over to Studio's debug log
+    end
+    EC-->>SE: rows with rule IDs, evidence and fixes
+  end
+```
+
+#### Not built, and why
+
+| Item | Why |
+|---|---|
+| A separate `studio-capture` pack | The capture rows need the stored element, its frame and the player's lookup, which the selector check already has; a second pack would repeat them |
+| Uniqueness only among rendered copies (synthesis CAP-03) | SEL-08 covers ambiguity; an info row on one rendered match would fire on every tabbed application |
+| Frame selectors (synthesis CAP-06), language (CAP-08), closed roots | DOM-07, SEL-18 and SEL-15 already decide them |
+| 4.x parity (CF-02, CF-03 for 4.x, CF-44, CF-50) | Needs the 4.x selector engine, not in the repo (O-3) |
+| Stability across a reload (synthesis CAP-11) | Needs a consented reload; SEL-11 gives the inferred half |
+| Studio version from `chrome.management` (CF-05, CF-10) | Needs the `management` permission; asked with STU-01 |
+| CF-04, CF-46, CF-60 to CF-62 | Studio's state; the contract in §4.3 decides them |
 
 ## 8. Flows
 
@@ -642,19 +812,24 @@ sequenceDiagram
 | Studio not connecting to the tab | CS-2897, CS-3004, CS-2848 | Tab URL vs environments | STU-03, STU-04, CAP5-09 | 1, 2 | planned |
 | Studio outdated or missing in Admin | CS-3079, CS-2506 | Admin localStorage, version check | STU-01, STU-02 | 1 | planned |
 | Studio holds a stale environment or tenant | CS-2057, CS-3128, APTY-6089 | Studio status vs page | STU-12, ADM-11 | 1, 3 | needs Studio |
-| Picker fails in frames | CS-3010, CS-3131, CS-3121, CS-2244 | Frame tree, Studio frame reach, handshake | STU-05, CAP5-02, CAP5-12 | 1 | planned |
+| Picker fails in frames | CS-3010, CS-3131, CS-3121, CS-2244 | Frame tree, Studio frame reach, handshake | STU-05, CAP5-02, CAP5-12; CAP-03 for `blob:`/`data:` frames | 1 | CAP-03 built (PR #152); rest planned |
 | about:blank and `iframe[src]` frames (4.x) | CS-1603 | Frame scheme, target tag | STU-05, CAP4-01 | 1 | planned |
-| Unstable or `nth-child` selectors | CS-2988, CS-2987, CS-2985, CS-2836, CS-1950 | Generator config vs attributes | STU-07, CAP4-11, CAP5-10 | 1, 2 | planned |
-| Hidden duplicate chosen | CS-2986, CS-2984, CS-2989 | Total vs rendered matches | CAP5-06 | 1 | planned |
+| Unstable or `nth-child` selectors | CS-2988, CS-2987, CS-2985, CS-2836, CS-1950 | Simulated capture under the tenant's DOM settings | CAP-01, CAP-02, CAP-06; STU-07, CAP4-11, CAP5-10 | 1, 2 | CAP-01/02/06 built (PR #152); rest planned |
+| Hidden duplicate chosen | CS-2986, CS-2984, CS-2989 | Total vs rendered matches | SEL-08 (CAP5-06) | 1 | built |
 | SVG unpickable (4.x) | CS-2560 | `ignoreSVG: true` | CAP4-02 | 1 | planned |
-| "Not visible", highlight behind dropdown, overlay hidden | CS-3027, CS-2999, CS-3059, CS-3155, CS-2930 | Visibility checks, z-index | CAP5-07, STU-10 | 1 | planned |
+| "Not visible", highlight behind dropdown, overlay hidden | CS-3027, CS-2999, CS-3059, CS-3155, CS-2930 | 9-point test, style, layers above the highlight | CAP-03, CAP-04; STU-10 | 1 | CAP-03/04 built (PR #152); STU-10 planned |
 | Hover menus close on pick | CS-1603, CS-3118 | Pointer events | CAP4-03 | 1 | planned (advice) |
-| Picker clicks do nothing until reload (5.x) | (latent, from code) | Lint, `Press claimant threw` | CAP5-01 | 1 | planned |
+| Picker clicks do nothing until reload (5.x) | APTY-4575, CS-3056, CS-1221 | Ignore Selector conditions that do not compile | CAP-02; CAP5-01 for the lock-up | 1 | CAP-02 built (PR #152); lock-up planned (inferred) |
 | Custom config silently dropped (4.x) | CS-2988, CS-3022 | Deserialize lint | CAP4-07 | 1, 2 | planned |
 | Shadow DOM capture | APTY-5270, APTY-4579, CS-3062, CS-2135, CS-1722 | Shadow-map, flag, XPath | CAP5-03, CAP5-04, CAP4-08, CAP4-09 | 1 | planned |
-| Studio green, player fails | CS-2881, CS-1848, CS-2618, CS-2570 | Both engines per frame | CAP4-04, CAP4-05, CAP5-05, CAP5-13 | 1 | planned |
+| Studio green, player fails | CS-2881, CS-1848, CS-2618, CS-2570 | Both engines per frame; stored vs simulated selector | CAP-06, SEL-18; CAP4-04, CAP4-05, CAP5-13 | 1 | CAP-06 built (PR #152); 4.x planned |
+| Validation picker will not take the element | APTY-4159, APTY-5693 | Input field at or above the element | CAP-03 | 1 | built (PR #152) |
+| Cannot pick Apty's own launcher or panel | CS-2974 | Apty UI ancestor | CAP-03 | 1 | built (PR #152) |
+| Icon or drawing picked with no label | CS-2560, CS-2223 | `<svg>`/`<canvas>` target | CAP-03 (info); CAP4-02 for 4.x | 1 | 5.x built (PR #152) |
+| Unique id ignored by Studio | CS-1338, CS-2988 | Two or more digits in a row in the id | CAP-01 | 1 | built (PR #152) |
+| Step on the wrong screen (CSS or XPath) | APTY-5207 | Identification type keeps no screen token | CAP-05 | 1 | built (PR #152) |
 | Slow selection, host lag during capture | CS-3046, CS-3014, CS-2826 | Capture-multiple hold | CAP5-08 | 1, 3 | planned (inferred) |
-| Freezes with no logs | CS-3089, CS-2942, CS-3127 | Studio logs | contract | 3 | needs Studio |
+| Freezes with no logs | CS-3089, CS-2942, CS-3127 | Studio logs | CAP-07 hands over; contract decides | 3 | hand-over built (PR #152); needs Studio |
 | XPath required, XPath reverts | CS-2911, CS-2924, CS-2833 | Shadow XPath, re-pick | CAP4-10, CAP4-06 | 1, 2 | planned |
 | Save or publish failure | CS-3088, CS-2659, CS-3085 | Operation status, skip reason | PUB-03, STU-11 | 2, 3 | planned |
 | Not republished, field missing on CDN | APTY-6061, CS-3140, CS-3130 | Authored vs published | ADM-08, PUB-04 | 1, 2 | planned |
@@ -693,7 +868,7 @@ conditions and `npm run preflight`.
 | Phase | Step | Content | Needs |
 |---|---|---|---|
 | A | 1 | `studio-presence.ts`, `studio-frames.ts`: STU-01, STU-03, STU-05, STU-10 (stop skipping Studio in `apty-clients.ts` for this purpose only) | Nothing |
-| A | 2 | `capture-replay.ts`, `dom-config-lint.ts`: CAP5-01..07, CAP5-10, CAP4-01, CAP4-02, CAP4-04, CAP4-05, CAP4-07, CAP4-09..11 | Nothing |
+| A | 2 | Done in PR #152: `studio-capture.ts` and `DS/capture-facts.ts`, CAP-01..07 (§7.7). Left: `capture-replay.ts`, `dom-config-lint.ts` for CAP5-01 (lock-up), CAP5-02, CAP5-07 (player's rendered test), CAP5-10, CAP4-01, CAP4-02, CAP4-04, CAP4-05, CAP4-07, CAP4-09..11 | Nothing |
 | A | 3 | PUB-04 to PUB-09, PUB-4X-02 from the CDN alone; MIG-01..04 | Nothing |
 | A | 4 | ANL-01 (info), ANL-02, ANL-05, ANL-4X-01, ANL-4X-03, ANL-4X-04 | Nothing |
 | B | 5 | Consent UI for every debugger attach; STU-08, ANL-04 (injected), ANL-4X-02, ADM-13 | Security rule 6 |

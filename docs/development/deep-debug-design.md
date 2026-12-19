@@ -8,6 +8,9 @@ network-call policy. It adds the deeper checks an enterprise SE needs on the
 customer page. Its companion,
 [`studio-admin-debug-design.md`](studio-admin-debug-design.md), covers what
 happens before the page: Studio capture, Admin, publishing and analytics.
+What Studio's picker makes of an element on the page (CAP-01 to CAP-07,
+built into the selector check) is in its
+[§7.7 Studio element capture](studio-admin-debug-design.md#77-studio-element-capture).
 
 **Depends on PR #152.** Rows marked "PR #152" (LC5-05, WNV-10/AT5-04 for
 5.x, the step-message router, LD5-ENV-01) and the files they cite
