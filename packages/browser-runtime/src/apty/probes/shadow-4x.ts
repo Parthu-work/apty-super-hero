@@ -49,20 +49,40 @@ export function shadowElements4xInPage(
       return null;
     }
   };
-  const roots: Array<{ root: ShadowRoot; closed: boolean }> = [];
-  const pending: Array<{ root: ParentNode; closed: boolean }> = [
-    { root: document, closed: false },
-  ];
-  for (let i = 0; i < pending.length && roots.length < 500; i++) {
-    const { root, closed } = pending[i]!;
-    for (const el of Array.from(root.querySelectorAll("*"))) {
-      const shadow = anyRoot(el);
-      if (!shadow) continue;
-      const entry = { root: shadow, closed: closed || !el.shadowRoot };
-      roots.push(entry);
-      pending.push(entry);
+  // Walked only once a step's lookup finds nothing, and capped, so a large
+  // page is not scanned for flows whose elements are all found.
+  let roots: Array<{ root: ShadowRoot; closed: boolean }> | undefined;
+  const shadowRoots = () => {
+    if (roots) return roots;
+    const found: Array<{ root: ShadowRoot; closed: boolean }> = [];
+    const pending: Array<{ root: Document | ShadowRoot; closed: boolean }> = [
+      { root: document, closed: false },
+    ];
+    let visited = 0;
+    for (
+      let i = 0;
+      i < pending.length && found.length < 500 && visited < 50_000;
+      i++
+    ) {
+      const { root, closed } = pending[i]!;
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+      for (
+        let node = walker.nextNode();
+        node && visited < 50_000;
+        node = walker.nextNode()
+      ) {
+        visited++;
+        const el = node as Element;
+        const shadow = anyRoot(el);
+        if (!shadow) continue;
+        const entry = { root: shadow, closed: closed || !el.shadowRoot };
+        found.push(entry);
+        pending.push(entry);
+      }
     }
-  }
+    roots = found;
+    return roots;
+  };
   const all = (root: ParentNode, selector: string): Element[] =>
     Array.from(root.querySelectorAll(selector));
   const causeOf = (host: Element): ShadowHostCause4x => {
@@ -133,7 +153,7 @@ export function shadowElements4xInPage(
       let openMatches = 0;
       let closedMatches = 0;
       if (!found) {
-        for (const { root, closed } of roots) {
+        for (const { root, closed } of shadowRoots()) {
           const count = all(root, selector).length;
           if (closed) closedMatches += count;
           else openMatches += count;

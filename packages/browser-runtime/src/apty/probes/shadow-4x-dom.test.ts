@@ -184,6 +184,31 @@ describe("shadowElements4xInPage: a CSS step, which the player looks up in the d
     });
   });
 
+  it("walks the page for shadow roots only once a step's lookup finds nothing", () => {
+    document.body.innerHTML = '<button class="go">Go</button><x-a></x-a>';
+    shadowOf(document.querySelector("x-a")!, '<i class="far"></i>', "closed");
+    sized(document.querySelector("button")!);
+    hitsOn(document.querySelector("button")!);
+    const open = vi.fn(
+      (el: Element) => el.shadowRoot ?? closedRoots.get(el) ?? null,
+    );
+    vi.stubGlobal("chrome", { dom: { openOrClosedShadowRoot: open } });
+
+    shadowElements4xInPage([
+      { id: "1", selector: "button.go", shadowRoots: [] },
+    ]);
+    expect(open).not.toHaveBeenCalled();
+
+    const read = shadowElements4xInPage([
+      { id: "1", selector: "i.far", shadowRoots: [] },
+      { id: "2", selector: "i.far", shadowRoots: [] },
+    ]);
+    expect(read["2"]).toMatchObject({ state: "absent", closedMatches: 1 });
+    expect(open.mock.calls.length).toBeLessThanOrEqual(
+      document.querySelectorAll("*").length + 1,
+    );
+  });
+
   it("reads a selector the browser rejects as unknown, not absent", () => {
     expect(
       shadowElements4xInPage([{ id: "7", selector: "#[", shadowRoots: [] }])[

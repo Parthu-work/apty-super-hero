@@ -280,6 +280,44 @@ function hostFinding(
     seen.counted,
     `${label}: shadow host ${index} of ${total}: ${hostCause}`,
   ];
+  if (
+    hostCause === "missing" &&
+    seen.matches === 0 &&
+    seen.shadowMatches === 0 &&
+    seen.closedShadowMatches > 0
+  ) {
+    const detail = `${label}: shadow host selector ${index} of ${total} matches nothing on this page, so the player searches the whole document instead and finds nothing. The selector matches ${seen.closedShadowMatches} element(s), all behind a closed shadow root, which the player cannot open.`;
+    const closedParams = {
+      ...params,
+      count: seen.closedShadowMatches,
+      variant: "behindClosed",
+    };
+    return {
+      gates: [
+        gate(
+          "lookup",
+          "fail",
+          "SEL-15",
+          "closedShadowScope",
+          detail,
+          closedParams,
+          evidence,
+          CARD_SHADOW,
+        ),
+      ],
+      causes: [
+        cause(
+          "SEL-15",
+          CARD_SHADOW,
+          closedParams,
+          detail,
+          CLOSED_ROOT_FIX,
+          evidence,
+        ),
+      ],
+      nexts: [],
+    };
+  }
   const [ruleId, reason]: [RuleId, GateReason] =
     hostCause === "closed"
       ? ["SEL-15", "closedShadowRoot"]
@@ -311,7 +349,11 @@ function hostFinding(
       nexts: ["openItems"],
     };
   }
-  const failWith = (detail: string, fix: string): Finding => ({
+  const failWith = (
+    detail: string,
+    fix: string,
+    failParams: Params = params,
+  ): Finding => ({
     gates: [
       gate(
         "lookup",
@@ -319,12 +361,12 @@ function hostFinding(
         ruleId,
         reason,
         detail,
-        params,
+        failParams,
         evidence,
         CARD_SHADOW,
       ),
     ],
-    causes: [cause(ruleId, CARD_SHADOW, params, detail, fix, evidence)],
+    causes: [cause(ruleId, CARD_SHADOW, failParams, detail, fix, evidence)],
     nexts: [],
   });
   switch (hostCause) {
@@ -356,10 +398,16 @@ function hostFinding(
         "Select the element again in Studio so its shadow host chain is recorded again, then publish.",
       );
     default:
-      return failWith(
-        `${label}: shadow host selector ${index} of ${total} matches nothing on this page, so the player searches the whole document instead, never inside a shadow root, and finds nothing.${seen.shadowMatches + seen.closedShadowMatches > 0 ? ` The selector does match ${seen.shadowMatches + seen.closedShadowMatches} element(s) inside shadow roots, so the host was probably renamed.` : " The host may not be rendered yet, or it was renamed."}`,
-        "If the host shows only after a click or a load, check again once it shows; otherwise select the element again in Studio so its shadow host chain is recorded, then publish.",
-      );
+      return seen.shadowMatches > 0
+        ? failWith(
+            `${label}: shadow host selector ${index} of ${total} matches nothing on this page, so the player searches the whole document instead, never inside a shadow root, and finds nothing. The selector does match ${seen.shadowMatches} element(s) inside open shadow roots, so the host was probably renamed.`,
+            "Select the element again in Studio so its shadow host chain is recorded again, then publish.",
+            { ...params, count: seen.shadowMatches, variant: "renamed" },
+          )
+        : failWith(
+            `${label}: shadow host selector ${index} of ${total} matches nothing on this page, so the player searches the whole document instead, never inside a shadow root, and finds nothing. The host may not be rendered yet, or it was renamed.`,
+            "If the host shows only after a click or a load, check again once it shows; otherwise select the element again in Studio so its shadow host chain is recorded, then publish.",
+          );
   }
 }
 
@@ -468,6 +516,36 @@ function lookupFinding(
     );
   }
 
+  const notHere = (): Finding => ({
+    gates: [
+      gate(
+        "lookup",
+        "info",
+        "SEL-07",
+        "noMatchHere",
+        `${label}: matches nothing on this page; if the step runs on another page, that is expected.`,
+        base,
+        [counted],
+        CARD_STEP,
+      ),
+    ],
+    causes: [],
+    nexts: [],
+  });
+
+  if (
+    brokenHost &&
+    step &&
+    !stepNamed &&
+    (brokenHost.brokenHostCause ?? "missing") !== "closed" &&
+    brokenHost.brokenHostCause !== "notUpgraded" &&
+    matches + shadowMatches + closedShadowMatches === 0 &&
+    elsewhere.length === 0 &&
+    silent === 0
+  ) {
+    return notHere();
+  }
+
   if (brokenHost) {
     return hostFinding(label, base, shadowRoots.length, brokenHost, {
       matches,
@@ -485,9 +563,17 @@ function lookupFinding(
         shadowRoots.length === 0
           ? `${label}: matches ${shadowMatches} element(s) inside a shadow root, but its shadowRootSelectors are empty, so a lookup in the document never reaches them.`
           : `${label}: matches ${shadowMatches} element(s) inside shadow roots, but not in the one its ${shadowRoots.length} shadow host selector(s) open, the only place the player looks.`,
-        { ...base, count: shadowMatches },
+        {
+          ...base,
+          count: shadowMatches,
+          ...(shadowRoots.length > 0
+            ? { total: shadowRoots.length, variant: "hostChain" }
+            : {}),
+        },
         CARD_SHADOW,
-        "Select the element again in Studio so the identification includes the shadow host chain, then publish.",
+        shadowRoots.length === 0
+          ? "Select the element again in Studio so the identification includes the shadow host chain, then publish."
+          : "Select the element again in Studio so the shadow host chain it records leads to the root that holds the element, then publish.",
         [counted, `${label}: shadow-root matches = ${shadowMatches}`],
       );
     }
@@ -496,7 +582,7 @@ function lookupFinding(
         "SEL-15",
         "closedShadowScope",
         `${label}: matches ${closedShadowMatches} element(s), all behind a closed shadow root. The player opens shadow roots through host.shadowRoot, which is null for a closed root, so it can never reach them.`,
-        { ...base, count: closedShadowMatches },
+        { ...base, count: closedShadowMatches, variant: "behindClosed" },
         CARD_SHADOW,
         CLOSED_ROOT_FIX,
         [
@@ -566,24 +652,7 @@ function lookupFinding(
         nexts: ["openItems"],
       };
     }
-    if (step && !stepNamed) {
-      return {
-        gates: [
-          gate(
-            "lookup",
-            "info",
-            "SEL-07",
-            "noMatchHere",
-            `${label}: matches nothing on this page; if the step runs on another page, that is expected.`,
-            base,
-            [counted],
-            CARD_STEP,
-          ),
-        ],
-        causes: [],
-        nexts: [],
-      };
-    }
+    if (step && !stepNamed) return notHere();
     return fail(
       "SEL-07",
       "noMatch",
@@ -1347,7 +1416,7 @@ async function checkElementNotFound(
       findings[i]?.gates.some((g) => g.id === "lookup") &&
       !findings[i]?.gates.some((g) => g.ruleId === "SEL-15"),
   ).length;
-  const support = shadowSupportFinding(evidence, inShadow);
+  const support = shadowSupportFinding(evidence, inShadow, kind);
   if (support) findings.push(support);
   gates.push(...findings.flatMap((f) => f.gates));
   const causes = findings.flatMap((f) => f.causes);
@@ -1412,14 +1481,17 @@ async function checkElementNotFound(
  * SEL-17: with `enableShadowDOMSupport` off the player watches no change
  * inside a shadow root (apty-dap `libs/client/utilities/src/dom/dom-change.service.ts:129-152`;
  * `?? false`, `libs/client/tool-items-schema/src/mappers/application.mapper.ts:46`),
- * so an element there that renders late or is re-rendered is seen only on a
- * step's 1 s retry until its wait time (`libs/client/tool-items-content-script/src/main/messaging/ipc.service.ts:343-394`)
- * or after a change elsewhere on the page. app-data.json
+ * so an element there that renders late or is re-rendered is seen only after
+ * a change elsewhere on the page, or, for an attached workflow step, on its
+ * 1 s retry until its wait time (the only `retryOperation` of the content
+ * script, `libs/client/tool-items-content-script/src/main/messaging/ipc.service.ts:343-394`).
+ * app-data.json
  * carries the merged value (`application-app-data-publisher.service.ts:38`).
  */
 function shadowSupportFinding(
   evidence: ClientEvidence,
   inShadow: number,
+  kind: ElementKind,
 ): Finding | undefined {
   if (inShadow === 0) return undefined;
   const file = fileOf(evidence, APP_DATA);
@@ -1439,7 +1511,7 @@ function shadowSupportFinding(
           "shadow-dom",
           "pass",
           "SEL-17",
-          "shadowChangesUnwatched",
+          "shadowChangesWatched",
           `${inShadow} element(s) sit inside shadow roots, and shadow DOM support is on, so the player sees changes inside them.`,
           params,
           evidenceLines,
@@ -1450,7 +1522,9 @@ function shadowSupportFinding(
       nexts: [],
     };
   }
-  const detail = `${inShadow} element(s) sit inside shadow roots, but the application's shadow DOM support is off, so the player does not see changes inside shadow roots. An element there that renders late or is re-rendered is picked up only on a step's 1 s retry or after a change elsewhere on the page, so content can stay missing until a refresh.`;
+  const step = kind === "workflow";
+  const detail = `${inShadow} element(s) sit inside shadow roots, but the application's shadow DOM support is off, so the player does not see changes inside shadow roots. An element there that renders late or is re-rendered is picked up only ${step ? "on a step's 1 s retry, until its wait time, or " : ""}after a change elsewhere on the page, so content can stay missing until a refresh.`;
+  const candidateParams = step ? { ...params, variant: "workflow" } : params;
   return {
     gates: [
       gate(
@@ -1469,7 +1543,7 @@ function shadowSupportFinding(
       cause(
         "SEL-17",
         CARD_SHADOW,
-        params,
+        candidateParams,
         detail,
         "If the content shows only after a refresh, turn on Enable shadow DOM support in Admin > Application > DOM Analysis, publish and reload.",
         evidenceLines,

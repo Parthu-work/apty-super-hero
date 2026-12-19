@@ -218,6 +218,9 @@
       "F4-86",
       "F4-87",
       "F4-88",
+      "F4-89",
+      "F4-90",
+      "F4-91",
       "SCR-01/4x",
       "SCR-02/4x",
       "SCR-03/4x",
@@ -4500,6 +4503,115 @@
         }
       ],
       "note": "Shown for S-LAUNCH, and for S-STEP only when no step or step 1 is named (a run at a later step goes on at its stored step). A frame checked in the top window stays ? while any URI pattern in form.json was not run."
+    },
+    {
+      "id": "F4-89",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A picked step opens its shadow hosts through host.shadowRoot, each host selector run in the previous host's open root or in the host itself; when the last host is missing, rootless, not defined yet or has a closed root, the step's selector and its recorded path run in the whole document instead. Only the Injected player with ShadowRootsPlayer on then searches every open shadow root.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["FL4-F4-89"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/element-identification.helpers.ts",
+          "from": 254,
+          "to": 282,
+          "what": "getValidDomElement: getIdentifiedElement with the aptyElementSelect path search, then the shadow-DOM fallback only with ShadowRootsPlayer and isolation (Injected)",
+          "sha256": "3740af0c794045069bb72f09767c790302a3c564edb1336d061b838fe7835eeb"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/element-identification.helpers.ts",
+          "from": 190,
+          "to": 235,
+          "what": "getShadowRootElements / identifyElemInShadowDom: searches open roots through el.shadowRoot only",
+          "sha256": "23a791439a5c9db809b7037351b5b8f9944a1fc5920d1918ce24af6a00cb3e1f"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "react-components/workflows/static-4.24.3/workflows.js",
+          "from": 2,
+          "to": 2,
+          "what": "Bundled selectRoot and getIdentifiedElement: hosts opened through shadowRoot, else the document; findElement strategies run root.querySelectorAll in that same root",
+          "sha256": "b3a4c3f23260824bb3ff51c6facfd39f014f146bdd7c0d4493390736ff0cf48b"
+        }
+      ],
+      "note": "The Agent reads closed roots through chrome.dom.openOrClosedShadowRoot, which the player cannot, to tell a closed root from a missing host."
+    },
+    {
+      "id": "F4-90",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A CSS step carries no shadow hosts, so its selector runs in the document only; an element inside a shadow root is found only by the Injected player with ShadowRootsPlayer on, and one behind a closed root never.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["FL4-F4-90"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/element-identification.helpers.ts",
+          "from": 110,
+          "to": 122,
+          "what": "CSS identification: getValidDomElement with no containers or shadow hosts",
+          "sha256": "47197e36e04062dc1992c179b032feccf5f21be80b5c5285445e6999cdb546fe"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/element-identification.helpers.ts",
+          "from": 279,
+          "to": 282,
+          "what": "Shadow-DOM fallback only with ShadowRootsPlayer and isolation (Injected)",
+          "sha256": "7f8ea9e0fe0f3d49d6aa2c1a2f7345d1feb260f2657f0d11505430b5c11eea93"
+        }
+      ]
+    },
+    {
+      "id": "F4-91",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Changes inside shadow roots are observed only with customConfig.isShadowDOMSupportEnabled on; otherwise a step whose element lives in a shadow root is re-checked only on the 1-2 s state poll.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["FL4-F4-91"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/services/dom-tracking.service.ts",
+          "from": 172,
+          "to": 175,
+          "what": "isShadowDOMSupportEnabled read from config.customConfig",
+          "sha256": "1a70f535ffde4eb316436e11ad330d03c89a4c4c7c3bc4b536f4a95bf990f157"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/services/dom-tracking.service.ts",
+          "from": 322,
+          "to": 347,
+          "what": "addMutationObserverForShadowHosts returns early with shadow DOM support off",
+          "sha256": "e9e202a138d2e9667f1d11ed52d1ed025451d49ff80778628047122480aa66dc"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/services/play-flow.service.ts",
+          "from": 255,
+          "to": 260,
+          "what": "triggerCheckState re-checks the step every 1-2 s",
+          "sha256": "59bef52e8dc75c70f4b7a2164682da3d7252a5134d37ddc9bd4ac03349bfa476"
+        }
+      ]
     },
     {
       "id": "G4-01",

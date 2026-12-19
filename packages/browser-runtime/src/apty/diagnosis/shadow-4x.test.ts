@@ -89,17 +89,54 @@ describe("pickedShadowRows4x (F4-89)", () => {
     expect(notYet?.reason).toContain("may not be rendered yet");
   });
 
-  it("keeps a missing host a candidate when the dynamic element search may still find the element", () => {
+  it("fails a rootless host even with the dynamic element search on, which searches the same fallback root", () => {
     const [row] = pickedShadowRows4x(
       picked(
         read({ brokenHost: { index: 0, cause: "noRoot" }, state: "absent" }),
-        {
-          dynamic: true,
-        },
+        { dynamic: true },
       ),
     );
-    expect(row).toMatchObject({ status: "unknown", candidate: true });
+    expect(row).toMatchObject({ status: "fail" });
     expect(row?.label).toContain("no shadow root");
+    expect(row?.reason).not.toContain("dynamic");
+  });
+
+  it("gives a missing host whose element sits only behind a closed root the closed-root fix, not a rename", () => {
+    const [row] = pickedShadowRows4x(
+      picked(
+        read({
+          brokenHost: { index: 0, cause: "missing" },
+          state: "absent",
+          closedMatches: 2,
+        }),
+      ),
+    );
+    expect(row).toMatchObject({ status: "fail" });
+    expect(row?.reason).toContain("closed shadow root");
+    expect(row?.reason).not.toContain("renamed");
+    expect(row?.fix).toContain("does not help");
+  });
+
+  it("does not fail a closed root when the document fallback or the shadow-DOM fallback finds an element", () => {
+    const [fromDocument] = pickedShadowRows4x(
+      picked(
+        read({ brokenHost: { index: 1, cause: "closed" }, state: "present" }),
+      ),
+    );
+    expect(fromDocument).toMatchObject({ status: "unknown", candidate: true });
+    expect(fromDocument?.reason).toContain("its root is closed");
+    expect(fromDocument?.fix).toContain("does not help");
+    const [fromOpenRoot] = pickedShadowRows4x(
+      picked(
+        read({
+          brokenHost: { index: 1, cause: "closed" },
+          state: "absent",
+          openMatches: 1,
+        }),
+        { mode: "injected", fallback: true },
+      ),
+    );
+    expect(fromOpenRoot?.status).toBe("info");
   });
 
   it("says the injected player's shadow-DOM fallback rescues a broken chain only when it is on and the element is in an open root", () => {
@@ -199,6 +236,18 @@ describe("livesInShadow4x and shadowSupportRow4x (F4-91)", () => {
         }),
       ),
     ).toBe(false);
+    expect(
+      livesInShadow4x(
+        picked(
+          read({
+            brokenHost: { index: 0, cause: "closed" },
+            state: "absent",
+            openMatches: 1,
+          }),
+          { mode: "injected", fallback: true },
+        ),
+      ),
+    ).toBe(true);
     const cssInShadow = read({ state: "absent", openMatches: 1 });
     expect(livesInShadow4x(css(cssInShadow))).toBe(false);
     expect(

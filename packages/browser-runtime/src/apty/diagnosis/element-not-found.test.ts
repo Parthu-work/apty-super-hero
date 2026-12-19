@@ -297,7 +297,10 @@ describe("diagnoseElementNotFound", () => {
         probe({ [selector]: [top(test(0, { shadowMatches: 1 }))] }),
       );
 
-      expect(result.verdict.causes[0]?.ruleId).toBe("SEL-06");
+      expect(result.verdict.causes[0]).toMatchObject({
+        ruleId: "SEL-06",
+        params: { variant: "hostChain", total: 1, count: 1 },
+      });
       expect(result.verdict.causes[0]?.summary).toContain(
         "not in the one its 1 shadow host selector(s) open",
       );
@@ -354,7 +357,42 @@ describe("diagnoseElementNotFound", () => {
       });
       expect(lookupOf(notYet)?.detail).toContain("not be rendered yet");
       expect(lookupOf(notYet)?.detail).toContain("whole document");
+      expect(notYet.verdict.causes[0]?.fix).toContain(
+        "check again once it shows",
+      );
       expect(lookupOf(renamed)?.detail).toContain("probably renamed");
+      expect(renamed.verdict.causes[0]?.params).toMatchObject({
+        variant: "renamed",
+        count: 1,
+      });
+    });
+
+    it("says a missing host's element now sits behind a closed root instead of advising Studio", async () => {
+      const result = await diagnoseElementNotFound(
+        hosted(["x-form"]),
+        query,
+        probe({
+          [selector]: [
+            top(
+              test(0, {
+                brokenHostIndex: 0,
+                brokenHostCause: "missing",
+                closedShadowMatches: 2,
+              }),
+            ),
+          ],
+        }),
+      );
+
+      expect(lookupOf(result)).toMatchObject({
+        status: "fail",
+        ruleId: "SEL-15",
+        reason: "closedShadowScope",
+        params: { count: 2, variant: "behindClosed" },
+      });
+      expect(lookupOf(result)?.detail).not.toContain("renamed");
+      expect(result.verdict.causes[0]?.fix).toContain("does not help");
+      expect(result.gates.some((g) => g.ruleId === "SEL-17")).toBe(false);
     });
 
     it("says the player can never open a closed root on the host chain", async () => {
@@ -461,7 +499,12 @@ describe("diagnoseElementNotFound", () => {
         causes: [{ ruleId: "SEL-17" }],
       });
       expect(off.verdict.headline).toContain("shadow DOM support is off");
-      expect(on.gates.find((g) => g.ruleId === "SEL-17")?.status).toBe("pass");
+      expect(on.gates.find((g) => g.ruleId === "SEL-17")).toMatchObject({
+        status: "pass",
+        reason: "shadowChangesWatched",
+      });
+      expect(off.verdict.causes[0]?.params.variant).toBeUndefined();
+      expect(off.verdict.causes[0]?.summary).not.toContain("retry");
       expect(on.verdict.status).toBe("no_cause_in_data");
       expect(light.gates.some((g) => g.ruleId === "SEL-17")).toBe(false);
     });
@@ -699,6 +742,60 @@ describe("diagnoseElementNotFound", () => {
         cardPageId: "1496351578",
         params: { part: "step", n: 2 },
       });
+    });
+
+    it("reads an unnamed step whose shadow host is missing as one on another page, and a named one as a fail", async () => {
+      const evidence = withSteps();
+      const steps = structuredClone(tourSteps) as Rec[];
+      ((steps[1] as Rec).element as Rec).shadowRootSelectors = ["x-nav"];
+      (evidence.files[TOUR_FILE] as Rec).json = steps;
+      const broken = [
+        top(test(0, { brokenHostIndex: 0, brokenHostCause: "missing" })),
+      ];
+      const run = probe({
+        "#tour-start": [top(test(1))],
+        "nav a.reports": broken,
+      });
+
+      const all = await diagnoseElementNotFound(
+        evidence,
+        { kind: "workflow", query: "Take a tour" },
+        run,
+      );
+      const named = await diagnoseElementNotFound(
+        evidence,
+        { kind: "workflow", query: "Take a tour", step: 2 },
+        run,
+      );
+
+      expect(
+        all.gates.find((g) => g.id === "lookup" && g.params.n === 2),
+      ).toMatchObject({ status: "info", reason: "noMatchHere" });
+      expect(all.verdict.nextCheck).toBe("nameStep");
+      expect(named.verdict.causes[0]).toMatchObject({ ruleId: "SEL-13" });
+    });
+
+    it("mentions a step's 1 s retry only for a workflow when shadow DOM support is off", async () => {
+      const evidence = withSteps();
+      const steps = structuredClone(tourSteps) as Rec[];
+      ((steps[0] as Rec).element as Rec).shadowRootSelectors = ["x-app"];
+      (evidence.files[TOUR_FILE] as Rec).json = steps;
+      const appData = evidence.files["app-data.json"] as Rec;
+      ((appData.json as Rec).config as Rec).domConfig = {
+        enableShadowDOMSupport: false,
+      };
+
+      const result = await diagnoseElementNotFound(
+        evidence,
+        { kind: "workflow", query: "Take a tour", step: 1 },
+        probe({ "#tour-start": [top(test(1))] }),
+      );
+
+      expect(result.verdict.causes[0]).toMatchObject({
+        ruleId: "SEL-17",
+        params: { variant: "workflow" },
+      });
+      expect(result.verdict.causes[0]?.summary).toContain("1 s retry");
     });
 
     it("names a step the file does not have", async () => {

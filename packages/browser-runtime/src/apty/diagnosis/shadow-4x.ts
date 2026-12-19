@@ -8,11 +8,15 @@
  *   carries no shadow hosts (shared/helpers/element-identification.helpers.ts:109-121).
  * - Either is also searched in every open shadow root, but only by the
  *   Injected player with the ShadowRootsPlayer flag on (:283-285, 194-235).
+ * - A picked step's recorded path (aptyElementSelect) is searched with
+ *   `root.querySelectorAll` in the same fallback root (workflows.js
+ *   getIdentifiedElement, strategies module 81948), so it never reaches a
+ *   shadow root once the host chain breaks.
  * - No lookup reaches a closed root: every one reads `host.shadowRoot`.
  * - Changes inside shadow roots are watched only with
  *   `customConfig.isShadowDOMSupportEnabled` (services/dom-tracking.service.ts:323-347).
  */
-import type { ShadowRead4x } from "../probes/shadow-4x.js";
+import type { ShadowHostCause4x, ShadowRead4x } from "../probes/shadow-4x.js";
 import type { Finding } from "./check-group.js";
 import { type Rec, texts } from "./pack-kit.js";
 import type { RuleId } from "./types.js";
@@ -42,6 +46,13 @@ const row = (condition: string, s: StepShadow4x) => ({
 });
 
 const deepSearch = (s: StepShadow4x) => s.mode === "injected" && s.fallback;
+
+const CAUSE_TEXT: Record<ShadowHostCause4x, string> = {
+  missing: "its selector matches nothing",
+  closed: "its root is closed",
+  notUpgraded: "it is a custom element not defined yet",
+  noRoot: "the element it finds has no shadow root",
+};
 
 const found = (state: ShadowRead4x["state"] | undefined) =>
   state === "present" || state === "not_visible";
@@ -90,17 +101,6 @@ export function pickedShadowRows4x(s: StepShadow4x): Finding[] {
     ...row("F4-89", s),
     evidence: [...evidence, `${at}: ${read.brokenHost.cause}`],
   };
-  if (read.brokenHost.cause === "closed") {
-    return [
-      {
-        ...base,
-        label: `${s.where}: ${at} has a closed shadow root the player cannot open`,
-        status: "fail",
-        reason: `${s.where}: ${at} is on the page, but its shadow root is closed. The player opens hosts through host.shadowRoot, which is null for a closed root, so ${fallsBack}, and no 4.x lookup reaches the element; ${s.missing}.`,
-        fix: CLOSED_FIX,
-      },
-    ];
-  }
   if (rescued(s, read)) {
     return [
       {
@@ -118,8 +118,22 @@ export function pickedShadowRows4x(s: StepShadow4x): Finding[] {
         label: `${s.where}: ${at} opens no root, so the player takes an element from the document`,
         status: "unknown",
         candidate: true,
-        reason: `With ${at} opening no root, ${fallsBack}, and finds an element there, which is probably not the one picked inside the shadow root.`,
-        fix: "In 4.x Studio, re-select the step's element on this page so its shadow hosts are recorded again, publish and reload.",
+        reason: `With ${at} opening no root (${CAUSE_TEXT[read.brokenHost.cause]}), ${fallsBack}, and finds an element there, which is probably not the one picked inside the shadow root.`,
+        fix:
+          read.brokenHost.cause === "closed"
+            ? CLOSED_FIX
+            : "In 4.x Studio, re-select the step's element on this page so its shadow hosts are recorded again, publish and reload.",
+      },
+    ];
+  }
+  if (read.brokenHost.cause === "closed") {
+    return [
+      {
+        ...base,
+        label: `${s.where}: ${at} has a closed shadow root the player cannot open`,
+        status: "fail",
+        reason: `${s.where}: ${at} is on the page, but its shadow root is closed. The player opens hosts through host.shadowRoot, which is null for a closed root, so ${fallsBack}, finds nothing there, and no 4.x lookup reaches the element; ${s.missing}.`,
+        fix: CLOSED_FIX,
       },
     ];
   }
@@ -135,11 +149,25 @@ export function pickedShadowRows4x(s: StepShadow4x): Finding[] {
       },
     ];
   }
-  const elsewhere = read.openMatches + read.closedMatches;
+  if (
+    read.brokenHost.cause === "missing" &&
+    read.openMatches === 0 &&
+    read.closedMatches > 0
+  ) {
+    return [
+      {
+        ...base,
+        label: `${s.where}: ${at} matches nothing, and the element sits behind a closed shadow root`,
+        status: "fail",
+        reason: `${s.where}: ${at} matches nothing on this page, so ${fallsBack}; the selector matches ${read.closedMatches} element(s), all behind a closed shadow root, which no 4.x lookup can open; ${s.missing}.`,
+        fix: CLOSED_FIX,
+      },
+    ];
+  }
   const why =
     read.brokenHost.cause === "noRoot"
       ? `${at} finds an element that has no shadow root, so it now points at another element`
-      : `${at} matches nothing on this page${elsewhere > 0 ? `, yet the selector matches ${elsewhere} element(s) inside shadow roots, so the host was probably renamed` : "; the host may not be rendered yet, or it was renamed"}`;
+      : `${at} matches nothing on this page${read.openMatches > 0 ? `, yet the selector matches ${read.openMatches} element(s) inside open shadow roots, so the host was probably renamed` : "; the host may not be rendered yet, or it was renamed"}`;
   return [
     {
       ...base,
@@ -147,9 +175,8 @@ export function pickedShadowRows4x(s: StepShadow4x): Finding[] {
         read.brokenHost.cause === "noRoot"
           ? `${s.where}: ${at} finds an element with no shadow root`
           : `${s.where}: ${at} matches nothing`,
-      status: s.dynamic ? "unknown" : "fail",
-      ...(s.dynamic ? { candidate: true } : {}),
-      reason: `${s.where}: ${why}. Then ${fallsBack}${s.dynamic ? "; the dynamic element search may still find it by its recorded path" : ""}; ${s.missing}.`,
+      status: "fail",
+      reason: `${s.where}: ${why}. Then ${fallsBack}; ${s.missing}.`,
       fix: "If the host shows only after a click or a load, check again once it shows; otherwise re-select the step's element in 4.x Studio so its shadow hosts are recorded, publish and reload.",
     },
   ];
@@ -202,9 +229,7 @@ export function livesInShadow4x(s: StepShadow4x): boolean {
   if (!read) return false;
   const type = Number(s.step.elementIdentificationType);
   if (type === 1 && hosts(s.step).length > 0) {
-    return read.brokenHost
-      ? read.brokenHost.cause !== "closed" && rescued(s, read)
-      : found(read.state);
+    return read.brokenHost ? rescued(s, read) : found(read.state);
   }
   return type === 3 && read.state === "absent" && rescued(s, read);
 }

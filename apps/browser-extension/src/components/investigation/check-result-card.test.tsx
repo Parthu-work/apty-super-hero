@@ -1176,6 +1176,124 @@ describe("CheckResultCard", () => {
     expect(card.textContent).not.toContain("claims-intake");
   });
 
+  describe("shadow DOM wording", () => {
+    const shadowCheck = async (
+      hosts: string[],
+      test: Record<string, unknown>,
+      enableShadowDOMSupport?: boolean,
+    ) => {
+      const files = capture() as Record<string, Array<Record<string, unknown>>>;
+      const tooltip = files["tooltip.json"]?.[0] as Record<string, unknown>;
+      (tooltip.element as Record<string, unknown>).shadowRootSelectors = hosts;
+      if (enableShadowDOMSupport !== undefined) {
+        const appData = files["app-data.json"] as unknown as {
+          config: Record<string, unknown>;
+        };
+        appData.config.domConfig = { enableShadowDOMSupport };
+      }
+      return diagnoseElementNotFound(
+        evidenceFrom(files),
+        { kind: "tooltip", query: "Lead source help" },
+        async () => ({
+          ok: true as const,
+          frames: [
+            {
+              depth: 0,
+              sameOriginAsTop: true,
+              answered: true,
+              test: {
+                invalid: false,
+                matchCount: 0,
+                renderedCount: 0,
+                brokenHostIndex: null,
+                brokenHostCause: null,
+                shadowMatches: 0,
+                closedShadowMatches: 0,
+                chosen: null,
+                ...test,
+              },
+            },
+          ],
+        }),
+      );
+    };
+
+    it("says a stored host chain opens another root, not that no host is stored", async () => {
+      render(
+        <CheckResultCard
+          tool={tool(await shadowCheck(["x-form"], { shadowMatches: 1 }))}
+        />,
+      );
+
+      expect(
+        screen.getAllByText(
+          /not in the one its 1 shadow host selector\(s\) open/,
+        ).length,
+      ).toBeGreaterThan(0);
+      expect(screen.queryByText(/no shadow host is stored/)).toBeNull();
+    });
+
+    it("tells a host that may not be rendered yet from one whose element is behind a closed root", async () => {
+      render(
+        <CheckResultCard
+          tool={tool(
+            await shadowCheck(["x-form"], {
+              brokenHostIndex: 0,
+              brokenHostCause: "missing",
+            }),
+          )}
+        />,
+      );
+      expect(
+        screen.getAllByText(/may not be rendered yet/).length,
+      ).toBeGreaterThan(0);
+      expect(
+        screen.getAllByText(/check again once it shows/).length,
+      ).toBeGreaterThan(0);
+      cleanup();
+
+      render(
+        <CheckResultCard
+          tool={tool(
+            await shadowCheck(["x-form"], {
+              brokenHostIndex: 0,
+              brokenHostCause: "missing",
+              closedShadowMatches: 1,
+            }),
+          )}
+        />,
+      );
+      expect(
+        screen.getAllByText(/all behind a closed shadow root/).length,
+      ).toBeGreaterThan(0);
+      expect(screen.getAllByText(/does not help/).length).toBeGreaterThan(0);
+    });
+
+    it("words shadow DOM support by whether it is on", async () => {
+      render(
+        <CheckResultCard
+          tool={tool(
+            await shadowCheck(
+              ["x-form"],
+              {
+                matchCount: 1,
+                renderedCount: 1,
+                chosen: { rendered: true, inViewport: true },
+              },
+              true,
+            ),
+          )}
+        />,
+      );
+      expect(
+        screen.getByText(
+          "1 element(s) sit inside shadow roots, and changes there are watched (shadow DOM support is on)",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/are not watched/)).toBeNull();
+    });
+  });
+
   it("shows the page check with each DOM Health finding and its card", () => {
     const result = diagnosePageReadiness({
       available: true,

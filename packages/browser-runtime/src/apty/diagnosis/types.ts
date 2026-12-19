@@ -512,6 +512,7 @@ export type GateReason =
   | "shadowHostNoRoot"
   | "shadowHostFallback"
   | "shadowChangesUnwatched"
+  | "shadowChangesWatched"
   | "framesSilent"
   | "noMatch"
   | "noMatchHere"

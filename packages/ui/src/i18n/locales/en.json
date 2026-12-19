@@ -2205,6 +2205,7 @@
       "shadowHostNoRoot": "{{where}}: shadow host selector {{index}} of {{total}} finds an element with no shadow root",
       "shadowHostFallback": "{{where}}: shadow host {{index}} of {{total}} opens no root, so the player searched the document and found {{count}} other element(s)",
       "shadowChangesUnwatched": "{{count}} element(s) sit inside shadow roots, and changes there are not watched (shadow DOM support is off)",
+      "shadowChangesWatched": "{{count}} element(s) sit inside shadow roots, and changes there are watched (shadow DOM support is on)",
       "framesSilent": "{{where}}: matches nothing in the frames that answered; {{silent}} frame(s) did not answer",
       "noMatch": "{{where}}: the stored selector matches nothing on this page",
       "noMatchHere": "{{where}}: matches nothing on this page, which is expected if it runs on another page",
@@ -2491,6 +2492,10 @@
         "summary": "{{where}}: the selector matches {{count}} element(s) inside a shadow root, but no shadow host is stored, so a lookup in the document never reaches them.",
         "fix": "Select the element again in Studio so the identification includes the shadow host chain, then publish."
       },
+      "SEL-06-hostChain": {
+        "summary": "{{where}}: the selector matches {{count}} element(s) inside shadow roots, but not in the one its {{total}} shadow host selector(s) open, the only place the player looks.",
+        "fix": "Select the element again in Studio so the shadow host chain it records leads to the root that holds the element, then publish."
+      },
       "SEL-07": {
         "summary": "{{where}}: the stored selector matches nothing on this page.",
         "fix": "Look in Elements for the element nearby: it may have been renamed or moved. Select it again in Studio, then publish and reload."
@@ -2520,8 +2525,32 @@
         "fix": "Select the element again in Studio inside the frame that holds it, so the frame path points at that frame; then publish."
       },
       "SEL-13": {
-        "summary": "{{where}}: shadow host selector {{index}} of {{total}} finds no open shadow root, so the lookup falls back to the document and finds nothing.",
-        "fix": "Select the element again in Studio so its shadow host chain is recorded, then publish."
+        "summary": "{{where}}: shadow host selector {{index}} of {{total}} matches nothing on this page, so the player searches the whole document instead and finds nothing. The host may not be rendered yet, or it was renamed.",
+        "fix": "If the host shows only after a click or a load, check again once it shows; otherwise select the element again in Studio so its shadow host chain is recorded, then publish."
+      },
+      "SEL-13-renamed": {
+        "summary": "{{where}}: shadow host selector {{index}} of {{total}} matches nothing on this page, yet the selector matches {{count}} element(s) inside open shadow roots, so the host was probably renamed.",
+        "fix": "Select the element again in Studio so its shadow host chain is recorded again, then publish."
+      },
+      "SEL-15": {
+        "summary": "{{where}}: shadow host {{index}} of {{total}} is on the page, but its shadow root is closed, so the player searches the document instead and can never reach the element.",
+        "fix": "Selecting the element again in Studio does not help: Studio cannot pick inside a closed shadow root either. Ask the application's developers to attach that shadow root in open mode, or attach the content to an element outside it (the host itself), then publish."
+      },
+      "SEL-15-behindClosed": {
+        "summary": "{{where}}: the selector matches {{count}} element(s), all behind a closed shadow root, which the player cannot open.",
+        "fix": "Selecting the element again in Studio does not help: Studio cannot pick inside a closed shadow root either. Ask the application's developers to attach that shadow root in open mode, or attach the content to an element outside it (the host itself), then publish."
+      },
+      "SEL-16": {
+        "summary": "{{where}}: shadow host selector {{index}} of {{total}} finds an element that has no shadow root, so the player searches the document instead and finds nothing. The selector now points at another element.",
+        "fix": "Select the element again in Studio so its shadow host chain is recorded again, then publish."
+      },
+      "SEL-17": {
+        "summary": "{{count}} element(s) sit inside shadow roots, but shadow DOM support is off, so an element there that renders late or is re-rendered is seen only after a change elsewhere on the page, until a refresh.",
+        "fix": "If the content shows only after a refresh, turn on Enable shadow DOM support in Admin > Application > DOM Analysis, publish and reload."
+      },
+      "SEL-17-workflow": {
+        "summary": "{{count}} element(s) sit inside shadow roots, but shadow DOM support is off, so an element there that renders late or is re-rendered is seen only on a step's 1 s retry, until its wait time, or after a change elsewhere on the page.",
+        "fix": "If the content shows only after a refresh, turn on Enable shadow DOM support in Admin > Application > DOM Analysis, publish and reload."
       },
       "DOM-01": {
         "summary": "{{count}} of {{total}} frames could not be inspected (often a cross-origin frame), so Apty's selection there was not checked.",

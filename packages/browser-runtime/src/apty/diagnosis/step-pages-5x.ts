@@ -42,7 +42,6 @@ const FOUND = new Set([
   "shadowScope",
   "closedShadowRoot",
   "closedShadowScope",
-  "shadowHostNoRoot",
 ]);
 
 type Presence = "here" | "missing" | "open";
