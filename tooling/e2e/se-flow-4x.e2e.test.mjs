@@ -300,7 +300,7 @@ describe("SE flow WP15, 4.x: the four workflow symptoms", () => {
       clean(run);
       assert.match(
         run.text,
-        /The start step \(step 1\): the page's CSS lookup finds nothing for #lead-name/,
+        /The start step \(step 1\): the page's CSS lookup finds nothing on this page for #lead-name/,
       );
       assert.doesNotMatch(
         run.text,
