@@ -2558,6 +2558,10 @@
         "summary": "{{count}} element(s) sit inside shadow roots, but shadow DOM support is off, so an element there that renders late or is re-rendered is seen only on a step's 1 s retry, until its wait time, or after a change elsewhere on the page.",
         "fix": "If the content shows only after a refresh, turn on Enable shadow DOM support in Admin > Application > DOM Analysis, publish and reload."
       },
+      "SEL-18": {
+        "summary": "{{where}}: the selector reads {{what}}, which changes with the page's language, and this content has {{count}} languages. On a page in another language than the one it was selected in, the same selector can match nothing.",
+        "fix": "If it fails only for users of another language, select the element again in Studio with a selector that does not use {{what}} (an ID or another stable attribute), then publish."
+      },
       "DOM-01": {
         "summary": "{{count}} of {{total}} frames could not be inspected (often a cross-origin frame), so Apty's selection there was not checked.",
         "fix": "Make sure the frame that holds the element is registered for Apty, and select the element inside that frame in Studio."

@@ -486,6 +486,10 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
       },
     },
   },
+  "SEL-18": {
+    summary: "checkPack.rule.SEL-18.summary",
+    fix: "checkPack.rule.SEL-18.fix",
+  },
   "DOM-01": {
     summary: "checkPack.rule.DOM-01.summary",
     fix: "checkPack.rule.DOM-01.fix",

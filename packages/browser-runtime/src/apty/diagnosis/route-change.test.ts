@@ -5,6 +5,7 @@ import { capture, evidenceFrom } from "./diagnosis-test-utils";
 import type { Rec } from "./pack-kit";
 import {
   type RouteMoved,
+  type RoutePage4x,
   routeChange4x,
   routeChange5x,
   runRouteChange4x,
@@ -37,7 +38,7 @@ function run5x(
   symptoms: SymptomId[] = ["S-LAUNCH"],
 ): GroupOutput {
   const files = capture() as Files;
-  (files["rule.json"] as Rec[]).push(ON_ORDERS);
+  (files["rule.json"] as Rec[]).push(structuredClone(ON_ORDERS));
   const lead = (files["workflow.json"] as Rec[]).find(
     (w) => w.sourceId === "0c000000-0000-7000-8000-000000000001",
   ) as Rec;
@@ -101,6 +102,23 @@ describe("SPA5-01: rules on the address after in-page navigation (5.x)", () => {
     expect(notUrl.rows).toEqual([]);
   });
 
+  it("raises a row only when a part the rule reads moved", () => {
+    const keyed = (key: string) => (f: Files) => {
+      const rule = (f["rule.json"] as Rec[]).find(
+        (r) => r.id === ON_ORDERS.id,
+      ) as Rec;
+      rule.definition = condition("page", key);
+    };
+    expect(run5x(["hash"]).rows).toEqual([]);
+    expect(run5x(["path"], keyed("hash")).rows).toEqual([]);
+    expect(run5x(["hash"], keyed("params.tab")).rows).toEqual([]);
+    expect(
+      spa(run5x(["search"], keyed("params.tab")), "SPA5-01"),
+    ).toBeDefined();
+    expect(spa(run5x(["hash"], keyed("url")), "SPA5-01")).toBeDefined();
+    expect(run5x(["search", "hash"]).rows).toEqual([]);
+  });
+
   it("reads the workflow, its rules, segments and steps for the flow symptoms on 5.x only", () => {
     expect(routeChange5x.files("5.x", "S-STEP", { itemId: "w1" })).toEqual([
       "workflow.json",
@@ -128,7 +146,7 @@ const fractions = (flowId: number, stepId: number) =>
 
 function run4x(
   query: string,
-  page: { routeMoved?: RouteMoved; sessionFractions?: string | null },
+  page: RoutePage4x,
   change?: (f: Files) => void,
   symptoms: SymptomId[] = ["S-STEP"],
 ): GroupOutput {
@@ -144,16 +162,22 @@ function run4x(
 }
 
 describe("SPA4-01: in-page navigation under a 4.x flow", () => {
+  const reading = (name: string) => (f: Files) => {
+    (f["rules.json"] as Rec[])[0] = {
+      ...(f["rules.json"] as Rec[])[0],
+      rule: {
+        expressions: { a: { name, type: "function" } },
+        ruleArray: ["a"],
+      },
+    };
+  };
+
   it("names a rule on the page address", () => {
-    const out = run4x("Log a call", { routeMoved: ["path"] }, (f) => {
-      (f["rules.json"] as Rec[])[0] = {
-        ...(f["rules.json"] as Rec[])[0],
-        rule: {
-          expressions: { a: { name: "getPagePath", type: "function" } },
-          ruleArray: ["a"],
-        },
-      };
-    });
+    const out = run4x(
+      "Log a call",
+      { routeMoved: ["path"] },
+      reading("getPagePath"),
+    );
     expect(spa(out, "SPA4-01")).toMatchObject({
       status: "unknown",
       group: "Rules",
@@ -161,6 +185,37 @@ describe("SPA4-01: in-page navigation under a 4.x flow", () => {
     expect(out.causes[0]?.summary).toContain(
       'the rule(s) "FIXTURE sales role" keep the result for the earlier address',
     );
+  });
+
+  it("raises a rule only when a part its page function reads moved", () => {
+    const call = (moved: RouteMoved, name: string) =>
+      run4x("Log a call", { routeMoved: moved }, reading(name)).rows;
+    expect(call(["hash"], "getPagePath")).toEqual([]);
+    expect(call(["hash"], "getPageParameters")).toEqual([]);
+    expect(call(["path"], "getPageHash")).toEqual([]);
+    expect(call(["search"], "getPageParameters")).toHaveLength(1);
+    expect(call(["hash"], "getPageURL")).toHaveLength(1);
+  });
+
+  it("makes no earlier-screen claim when the running step's element is on this page", () => {
+    const page = (state: "present" | "absent"): RoutePage4x => ({
+      routeMoved: ["path"],
+      sessionFractions: fractions(18515, 2),
+      elements: { "2": state },
+    });
+    expect(run4x("Create a lead", page("present")).rows).toEqual([]);
+    const absent = run4x("Create a lead", page("absent"));
+    expect(spa(absent, "SPA4-01")?.group).toBe("Steps");
+    expect(absent.causes[0]?.summary).toContain(
+      "step 2's element is not on this page. If step 2 belongs to the earlier screen",
+    );
+    const floating = run4x("Create a lead", page("absent"), (f) => {
+      (f["flow-18515.json"] as Rec[])[1] = {
+        ...(f["flow-18515.json"] as Rec[])[1],
+        stepType: "Floating",
+      };
+    });
+    expect(floating.rows).toEqual([]);
   });
 
   it("says a running flow keeps waiting for the step of the earlier screen", () => {
@@ -191,6 +246,9 @@ describe("SPA4-01: in-page navigation under a 4.x flow", () => {
     const summary = out.causes[0]?.summary ?? "";
     expect(summary).toContain('"Account page" match the address by pattern');
     expect(summary).toContain("not reset on an address change");
+    expect(summary).toContain(
+      "could not tell whether step 2's element is on this page. If step 2 belongs to the earlier screen",
+    );
     expect(summary).toContain("the run fails when its wait ends");
   });
 

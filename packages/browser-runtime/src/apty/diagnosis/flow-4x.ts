@@ -1452,10 +1452,9 @@ function autopilotFinding(ctx: Ctx, steps: Rec[]): Finding | undefined {
   };
 }
 
-/** Studio's `DecisionConditionType.CustomScript` (editor-ui api-models.types.ts:401-406@bbb4cbc). */
 /**
  * The selector the 4.x player runs for a step: the picked `attachTo` (CSS)
- * for type 1, `CSS`, `XPath`, and for type 5 the text-only `jQuerySelector`
+ * for type 1, `CSS`, `XPath`, and for type 5 its `jQuerySelector`
  * (element-identification.helpers.ts:254-268); a custom script is code.
  */
 function playedSelector4x(
@@ -1515,6 +1514,7 @@ function languageFinding4x(
   };
 }
 
+/** Studio's `DecisionConditionType.CustomScript` (editor-ui api-models.types.ts:401-406@bbb4cbc). */
 const CUSTOM_SCRIPT_CONDITION = 3;
 
 /**

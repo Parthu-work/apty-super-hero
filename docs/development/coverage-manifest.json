@@ -14563,6 +14563,268 @@
         }
       ],
       "note": "Extension mode is decided only when segment-js.js runs: the player is a content script, which the page's Trusted Types do not reach."
+    },
+    {
+      "id": "SEL-18",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A stored selector that reads the element's visible text (jQuery :contains, XPath text() or the node's string) or compares aria-label, title, placeholder or alt matches only in the language it was selected in; 5.x Studio builds its jQuery selection from the text only.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["SEL-18"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/apps/studio-extension/src/common/element-identification/element-identification.service.ts",
+          "from": 145,
+          "to": 145,
+          "what": "jQuery selectors built with useTextOnly",
+          "sha256": "97da1b98f6b5d8146a457dcb6f25abd5725d33bc85358ae30a279baa0ed3ff8e"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/client/element-identification/src/match.ts",
+          "from": 39,
+          "to": 41,
+          "what": "useTextOnly: the selection checks the text only",
+          "sha256": "ac4845064dd6b2a51cf715739663d06c5fec19d877ae30eb14c17a7f484785ef"
+        }
+      ],
+      "note": "Raised only when the item has text in two or more languages; that a translated page changes the text a selector reads is page behaviour."
+    },
+    {
+      "id": "F4-93",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A 4.x step selector (attachTo, CSS, XPath or the type 5 jQuerySelector) that reads the element's visible text or a compared localized attribute matches only in the language it was selected in.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["FL4-F4-93"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc07f6300c0f8cee7bf1edc60039787bc8b1",
+          "path": "player3.0/src/shared/helpers/element-identification.helpers.ts",
+          "from": 254,
+          "to": 268,
+          "what": "getValidDomElement runs the stored selector, the jQuerySelector for type 5",
+          "sha256": "714d60722d0913fe5c6a02f6ef95e626fa70bb42b03856ec877c655654d76ad9"
+        }
+      ],
+      "note": "Raised only when the flow has text in two or more languages (flow.name locale keys and langs.json)."
+    },
+    {
+      "id": "G5-23",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "The widget follows <html lang> only after the stored choice and the default language, and compares only its untrimmed part before \"-\" with the enabled codes, so a page in another enabled language or an enabled code with a region does not change the widget's language.",
+      "decidedBy": "F+P",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": ["LO5-G5-23"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/apps/player/src/main-content-script/locale/locale.service.ts",
+          "from": 30,
+          "to": 54,
+          "what": "locale order and the <html lang> prefix",
+          "sha256": "26a8d4eb71ac3094bde0d60e2da1acb90d18270b6be601c1e81d6acdb4d69a1f"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LOCALE"]
+    },
+    {
+      "id": "G5-24",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A field the reader's language lacks falls back to English only, never to the application's default language; the widget list drops a workflow without a name or with enabled success or feedback text missing.",
+      "decidedBy": "F",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": ["LO5-G5-24"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/shared/core/src/utilities/locale-fallback.ts",
+          "from": 18,
+          "to": 33,
+          "what": "the current row, then English only",
+          "sha256": "2815eca022dba7da58b2f1ac7d4d418241e72c167ea37ad504b6874315074e62"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/shared/core/src/constants.ts",
+          "from": 5,
+          "to": 5,
+          "what": "DEFAULT_LOCALE = 'en'",
+          "sha256": "58977ec8c75871414e3e3db64921802b9649441ce4e885cb808b4480ca361897"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/workflow.mapper.ts",
+          "from": 38,
+          "to": 43,
+          "what": "workflow dropped without name, success or feedback text",
+          "sha256": "6f7c87a63b525203d7c24b59eb8f06dbf08e3ffeff67e9e1c23a3aae1cb909ec"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LOCALE"]
+    },
+    {
+      "id": "SPA5-01",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "5.x re-checks only the widget restriction on pushState, replaceState, popstate and hashchange; rules run again after a DOM change, a changed storage or window value (every 500 ms) or every 5 s when a rule reads the date or user activity, so a rule on the moved part of the address keeps its earlier result until then.",
+      "decidedBy": "F+P",
+      "group": "Rules",
+      "status": "verified",
+      "ruleIds": ["SPA5-01"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/client/rules-evaluation/src/main-world/history-change-observer.ts",
+          "from": 20,
+          "to": 48,
+          "what": "history and hash changes reported",
+          "sha256": "6e8f69cb674b4e74f152fb3a117c4dbd4635cf31124f4c516006aed028841e7c"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/apps/player/src/main-content-script/messaging/window-ipc.service.ts",
+          "from": 58,
+          "to": 58,
+          "what": "pageHistoryChanged re-checks the widget restriction only",
+          "sha256": "20ed7972b1c9988c222cf2c723506b924451d2b8efc00023fcfeb19a0617a4ef"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/apps/player/src/main-content-script/messaging/tool-items-ipc.service.ts",
+          "from": 172,
+          "to": 174,
+          "what": "rules run again on DOM change",
+          "sha256": "aac8d03ea5294b02dc566185d910221e2dc1eab3325d516d47fdb522b9bea0d0"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/client/rules-evaluation/src/main-world/storage-observer.service.ts",
+          "from": 14,
+          "to": 14,
+          "what": "500 ms storage look",
+          "sha256": "1c345195b22dd77fb781ac0c1f79a4bcbb632a33d889ccf60eafd5ee812edbdc"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/client/rules-evaluation/src/main-world/storage-observer.service.ts",
+          "from": 52,
+          "to": 59,
+          "what": "a changed storage value re-runs rules",
+          "sha256": "cc6853c345222616329fbc81e406f8a665172e30254639832fb40411cb26cd52"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/client/rules-evaluation/src/evaluation/rule-evaluation.service.ts",
+          "from": 177,
+          "to": 184,
+          "what": "5 s timer only for time-based rules",
+          "sha256": "e5a0447d4b10ad91b00db3553f10bd197f9d3d146fa3ce94ddf0e0f4b9c5cd45"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/client/rules-engine/src/helpers/page.ts",
+          "from": 17,
+          "to": 40,
+          "what": "page.url/path/search/hash/params from location",
+          "sha256": "4d0e2ee976286aaffc1470794e5680dabacaee2a70bf3ae0f9042dd68b5f1161"
+        }
+      ],
+      "note": "The Agent reads which address parts moved since the navigation entry; a row needs a rule key built from a moved part.",
+      "symptoms": ["S-LIST", "S-LAUNCH", "S-AUTO", "S-STEP"]
+    },
+    {
+      "id": "SPA4-01",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "4.x watches no address change for content: pages and rules are checked again only after a DOM change, and a running flow's current step is not reset, so a step of the earlier screen is looked for until its wait ends the run.",
+      "decidedBy": "F+P",
+      "group": "Rules",
+      "status": "verified",
+      "ruleIds": ["SPA4-01"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc07f6300c0f8cee7bf1edc60039787bc8b1",
+          "path": "player3.0/src/services/url-hash-change.enroll.ts",
+          "from": 6,
+          "to": 10,
+          "what": "hashchange feeds the hash-change message only",
+          "sha256": "d4dbdbd1acb892a2744b6165c937dc2bb46eb9e58cc6240ecae727d3c137475d"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc07f6300c0f8cee7bf1edc60039787bc8b1",
+          "path": "player3.0/src/services/frame.enroll.ts",
+          "from": 31,
+          "to": 35,
+          "what": "frames checked again on DOM change",
+          "sha256": "4aec6f6d6484924b7f6dd381a674fbf2152e0a2691fa0e35613ae2e615c3a1e3"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc07f6300c0f8cee7bf1edc60039787bc8b1",
+          "path": "player3.0/src/components/app/rule-engine/rule-engine.effects.ts",
+          "from": 86,
+          "to": 91,
+          "what": "rules run again on DOM change",
+          "sha256": "fabbf60198b5f4feb812cf7b8839141dcbe0c9525b87a1400b9009a465f5085e"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc07f6300c0f8cee7bf1edc60039787bc8b1",
+          "path": "player3.0/src/services/dom-tracking.service.ts",
+          "from": 94,
+          "to": 99,
+          "what": "DOM changes debounced 100 ms",
+          "sha256": "97c1db95c87323f3514e257b750a5ccc5baa195215599077c978bcf21e00570f"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc07f6300c0f8cee7bf1edc60039787bc8b1",
+          "path": "player3.0/src/services/play-flow.service.ts",
+          "from": 238,
+          "to": 266,
+          "what": "the current step is looked for again every 1-2 s",
+          "sha256": "4ea649a864f5b09838a26c8f77f03215ff829e1ad36ca2cbedc5c87cd44c123a"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc07f6300c0f8cee7bf1edc60039787bc8b1",
+          "path": "player3.0/src/components/tools-ui/play-flow/play-flow.effects.ts",
+          "from": 300,
+          "to": 302,
+          "what": "the step's wait ends the run",
+          "sha256": "e762e122b545dcc3782691994bee47589fd0b0c1696dc49dfde2f5d6141106fd"
+        }
+      ],
+      "note": "Which address part each getPage* function reads is taken from its name (react-components/new_rules_engine/src/utils/types.ts); the evaluator is an external package. The running-step part is raised only when the step's element is absent or not read here.",
+      "symptoms": ["S-LIST", "S-LAUNCH", "S-AUTO", "S-STEP"]
     }
   ],
   "examined": [

@@ -111,8 +111,8 @@ function languageFinding(decided: WidgetLanguage): Finding | undefined {
 }
 
 /**
- * G5-15: the player reads `<html lang>` only after the user's stored choice
- * and the default language, and only the part before "-"
+ * G5-23: the player reads `<html lang>` only after the user's stored choice
+ * and the default language, and only the part before "-", untrimmed
  * (`locale/locale.service.ts:30-54`), so a page in another enabled language
  * can still show the widget in the default one.
  */
@@ -121,17 +121,23 @@ function pageLanguageFinding(
   page: LocalePage5x,
   decided: WidgetLanguage,
 ): Finding | undefined {
-  const html = page.htmlLang?.trim();
+  const html = page.htmlLang;
   const widget = decided.code ?? decided.likely;
-  if (!html || !widget || decided.how === "named") return undefined;
+  if (!html?.trim() || !widget || decided.how === "named") return undefined;
   const host = html.split("-")[0] ?? html;
-  const base = row("LO5-G5-15", "G5-15", "Item", "page-language");
+  const base = row("LO5-G5-23", "G5-23", "Item", "page-language");
   if (host === widget) {
-    return {
-      ...base,
-      label: `The widget's language matches the page's (${widget})`,
-      status: "pass",
-    };
+    return decided.code
+      ? {
+          ...base,
+          label: `The widget's language matches the page's (${widget})`,
+          status: "pass",
+        }
+      : {
+          ...base,
+          label: `The page is in ${html}; the widget starts in ${widget} unless the user picked another`,
+          status: "info",
+        };
   }
   const codes = enabledLocales(evidence).flatMap(
     (r) => text(r.localeCode) ?? [],
@@ -239,7 +245,7 @@ function dropsWorkflow(item: Rec, missing: readonly string[]): boolean {
 }
 
 /**
- * G5-16: a field the reader's row lacks falls back to English only, never
+ * G5-24: a field the reader's row lacks falls back to English only, never
  * to the application's default language (`DEFAULT_LOCALE = 'en'`,
  * `shared/core/src/constants.ts:5`; `locale-fallback.ts:18-33`). G5-14
  * covers what English fills; this names what neither row has while the
@@ -271,7 +277,7 @@ function defaultGapFinding(
   const subject = text(item.sourceId) ?? labelOf(item);
   const dropped = file === "workflow.json" && dropsWorkflow(item, missing);
   return {
-    ...row("LO5-G5-16", "G5-16", "Item", subject),
+    ...row("LO5-G5-24", "G5-24", "Item", subject),
     label: `Missing ${language} text is not taken from ${preferred}`,
     status: "fail",
     reason: `The ${language} text lacks ${fields}. The player falls back only to English, never to the application's default language ${preferred}, and ${en ? "the English text lacks them too" : "the item has no English text"}, so it has no text for ${fields} although ${preferred} has it.${dropped ? ` The widget list leaves this workflow out in ${language}.` : ""}`,

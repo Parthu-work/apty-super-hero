@@ -5,7 +5,7 @@
  * `placeholder` and `alt`. Both players run the stored selector as written
  * (apty-dap `libs/client/element-identification/src/select.ts`; apty-assist
  * `player3.0/src/shared/helpers/element-identification.helpers.ts:254-287`),
- * and the jQuery selection is text only: Studio builds it with
+ * and 5.x Studio builds its jQuery selection from the text only, with
  * `useTextOnly` (apty-dap `libs/client/element-identification/src/match.ts:39-41`).
  * Only an attribute compared with a value counts: `[title]` alone holds in
  * every language.

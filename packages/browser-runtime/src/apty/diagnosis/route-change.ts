@@ -23,9 +23,12 @@
  *   (`services/frame.enroll.ts:31-35`, `components/app/rule-engine/rule-engine.effects.ts:86-91`;
  *   mutations debounced 100 ms, `services/dom-tracking.service.ts:94-99`),
  *   and the running flow's current step is not reset: it is looked for on
- *   every DOM change and every 1-2 s (`services/play-flow.service.ts:258-266`)
- *   until the step's wait ends the run
+ *   every DOM change and every 1-2 s (`services/play-flow.service.ts:238-266`),
+ *   so a step of the new screen is found there, and one of the earlier
+ *   screen is looked for until its wait ends the run
  *   (`components/tools-ui/play-flow/play-flow.effects.ts:300`).
+ *
+ * A row is raised only when a part that moved is one the gate reads.
  */
 import type { AptyVersion, SymptomId } from "@apty/agent-core";
 import {
@@ -37,6 +40,7 @@ import {
   type GroupOutput,
 } from "./check-group.js";
 import { flowStepsFile, resolveFlows } from "./content-not-visible-4x.js";
+import { elementWhere4x, framePath4x } from "./element-frames-4x.js";
 import { isMilestone4x } from "./frames-4x.js";
 import { itemRulesOf } from "./item-rules.js";
 import {
@@ -49,7 +53,7 @@ import {
   resolveItems,
   text,
 } from "./pack-kit.js";
-import { resumedRun } from "./page-facts-4x.js";
+import { type PageFacts4x, resumedRun } from "./page-facts-4x.js";
 import type { ItemRule, RuleId } from "./types.js";
 
 export type RoutePart = "path" | "search" | "hash";
@@ -88,7 +92,25 @@ const quoted = (names: readonly string[]) =>
 const NAVIGATED = (moved: RouteMoved) =>
   `The page's address (${partsText(moved)}) changed after it loaded, without a new page load (in-page navigation).`;
 
-const URL_KEY_5X = /^page\.(?:url|path|search|hash|params)(?:\.|$)/;
+const ANY_PART: readonly RoutePart[] = ["path", "search", "hash"];
+
+/** The address parts each 5.x page key is built from (`libs/client/rules-engine/src/helpers/page.ts:17-40`). */
+const URL_PARTS_5X: Record<string, readonly RoutePart[]> = {
+  url: ANY_PART,
+  path: ["path"],
+  search: ["search"],
+  params: ["search"],
+  hash: ["hash"],
+};
+
+const URL_KEY_5X = /^page\.(url|path|search|hash|params)(?:\.|$)/;
+
+const movedFor = (moved: RouteMoved, parts: readonly RoutePart[] = []) =>
+  parts.some((p) => moved.includes(p));
+
+/** Whether a 5.x condition type reads a part of the address that moved. */
+const readsMoved5x = (type: string, moved: RouteMoved) =>
+  movedFor(moved, URL_PARTS_5X[URL_KEY_5X.exec(type)?.[1] ?? ""]);
 
 /** Whether a 5.x rule's condition reads the date or the user's activity, which starts the player's 5 s timer. */
 function readsTime5x(node: unknown): boolean {
@@ -127,7 +149,7 @@ export function runRouteChange5x(input: Route5xInput): GroupOutput {
   if (!workflow || others.length > 0) return { rows: [], causes: [] };
   const byUrl = (
     itemRulesOf(input.evidence, "workflow", input.query) ?? []
-  ).filter((r) => r.conditions.some((c) => URL_KEY_5X.test(c.type)));
+  ).filter((r) => r.conditions.some((c) => readsMoved5x(c.type, moved)));
   if (byUrl.length === 0) return { rows: [], causes: [] };
   const name = labelOf(workflow);
   const ticking = records(jsonOf(input.evidence, "rule.json")).some((r) =>
@@ -148,7 +170,7 @@ export function runRouteChange5x(input: Route5xInput): GroupOutput {
       `address changed since load: ${partsText(moved)}`,
       ...byUrl.map(
         (r) =>
-          `rule (${r.role}) "${r.name}" reads ${[...new Set(r.conditions.map((c) => c.type).filter((t) => URL_KEY_5X.test(t)))].join(", ")}; here ${RESULT_TEXT(r.result)}`,
+          `rule (${r.role}) "${r.name}" reads ${[...new Set(r.conditions.map((c) => c.type).filter((t) => readsMoved5x(t, moved)))].join(", ")}; here ${RESULT_TEXT(r.result)}`,
       ),
     ],
   };
@@ -173,36 +195,51 @@ export const routeChange5x: CheckGroupPack<Route5xInput> = {
   run: runRouteChange5x,
 };
 
-const URL_FUNCTIONS_4X = new Set([
-  "getPageURL",
-  "getPagePath",
-  "getPageSearch",
-  "getPageParameters",
-  "getPageHash",
-]);
+/**
+ * The address parts each 4.x page function reads, by its name
+ * (`react-components/new_rules_engine/src/utils/types.ts:59-60,534-538`);
+ * the evaluator itself is an external package.
+ */
+const URL_FUNCTIONS_4X: Record<string, readonly RoutePart[]> = {
+  getPageURL: ANY_PART,
+  getPagePath: ["path"],
+  getPageSearch: ["search"],
+  getPageParameters: ["search"],
+  getPageHash: ["hash"],
+};
 
-/** Whether a 4.x rule's expressions call a page-address function (`new_rules_engine` expression names). */
-function readsUrl4x(node: unknown, depth = 0): boolean {
+/** Whether a 4.x rule's expressions call a page function that reads a part of the address that moved. */
+function readsMoved4x(node: unknown, moved: RouteMoved, depth = 0): boolean {
   if (depth > 20 || node === null || typeof node !== "object") return false;
-  if (Array.isArray(node)) return node.some((n) => readsUrl4x(n, depth + 1));
+  if (Array.isArray(node)) {
+    return node.some((n) => readsMoved4x(n, moved, depth + 1));
+  }
   const rec = node as Rec;
-  if (typeof rec.name === "string" && URL_FUNCTIONS_4X.has(rec.name)) {
+  if (
+    typeof rec.name === "string" &&
+    Object.hasOwn(URL_FUNCTIONS_4X, rec.name) &&
+    movedFor(moved, URL_FUNCTIONS_4X[rec.name])
+  ) {
     return true;
   }
-  return Object.values(rec).some((v) => readsUrl4x(v, depth + 1));
+  return Object.values(rec).some((v) => readsMoved4x(v, moved, depth + 1));
 }
 
-export interface RoutePage4x {
-  routeMoved?: RouteMoved;
-  sessionFractions?: string | null;
-}
+export type RoutePage4x = Pick<
+  PageFacts4x,
+  "routeMoved" | "sessionFractions" | "elements" | "frames" | "shadow" | "mode"
+>;
 
 /** @internal */
 export interface Route4xInput extends GroupInputBase {
   page: RoutePage4x;
 }
 
-function urlRules4x(evidence: GroupInputBase["evidence"], flow: Rec): Rec[] {
+function urlRules4x(
+  evidence: GroupInputBase["evidence"],
+  flow: Rec,
+  moved: RouteMoved,
+): Rec[] {
   const ids = new Set(
     [
       flow.attachedRule,
@@ -210,7 +247,7 @@ function urlRules4x(evidence: GroupInputBase["evidence"], flow: Rec): Rec[] {
     ].flatMap((a) => (isRec(a) && a.id != null ? [String(a.id)] : [])),
   );
   return records(jsonOf(evidence, "rules.json")).filter(
-    (r) => ids.has(String(r.id)) && readsUrl4x(r.rule),
+    (r) => ids.has(String(r.id)) && readsMoved4x(r.rule, moved),
   );
 }
 
@@ -228,6 +265,30 @@ function uriPages4x(
   );
 }
 
+type StepHere = "found" | "absent" | "unknown";
+
+/** Whether the running step's element is on this page, from the same reads the flow rows use. */
+function stepHere4x(page: RoutePage4x, step: Rec | undefined): StepHere {
+  if (!step) return "unknown";
+  if (step.stepType === "Floating") return "found";
+  const id = String(step.id);
+  const isFound = (state: string | undefined) =>
+    state === "present" || state === "not_visible";
+  const shadow = page.shadow?.[id];
+  if (isFound(shadow?.state)) return "found";
+  const located = elementWhere4x(page, id, framePath4x(step));
+  if (located.kind === "unprobed") return "unknown";
+  if (located.kind === "no-frame") {
+    return located.why === "silent" ? "unknown" : "absent";
+  }
+  if (isFound(located.state)) return "found";
+  const inShadow = (shadow?.openMatches ?? 0) + (shadow?.closedMatches ?? 0);
+  const elsewhere = located.kind === "top" && located.inFrame !== undefined;
+  return located.state === "absent" && !elsewhere && inShadow === 0
+    ? "absent"
+    : "unknown";
+}
+
 /** @internal */
 export function runRouteChange4x(input: Route4xInput): GroupOutput {
   const moved = input.page.routeMoved;
@@ -242,18 +303,20 @@ export function runRouteChange4x(input: Route4xInput): GroupOutput {
   const id = String(flow.id);
   const stepsFile = fileOf(input.evidence, flowStepsFile(id));
   const steps = stepsFile.status === "ok" ? records(stepsFile.json) : [];
-  const rules = urlRules4x(input.evidence, flow);
+  const rules = urlRules4x(input.evidence, flow, moved);
   const launching = ofRun(input.symptoms);
   const pages = launching ? uriPages4x(input.evidence, steps) : [];
   const run = launching ? resumedRun(input.page.sessionFractions) : undefined;
-  const running = run?.flowId === id ? run : undefined;
+  const ours = run?.flowId === id ? run : undefined;
+  const stepIndex = ours?.stepId
+    ? steps.findIndex((s) => String(s.id) === ours.stepId)
+    : -1;
+  const here = ours ? stepHere4x(input.page, steps[stepIndex]) : undefined;
+  const running = here === "found" ? undefined : ours;
   if (rules.length === 0 && pages.length === 0 && !running) {
     return { rows: [], causes: [] };
   }
   const name = flowLabel(flow);
-  const stepIndex = running?.stepId
-    ? steps.findIndex((s) => String(s.id) === running.stepId)
-    : -1;
   const stepText =
     stepIndex >= 0 ? `step ${stepIndex + 1}` : "its current step";
   const nameOf = (r: Rec) => text(r.name) ?? String(r.id);
@@ -265,7 +328,7 @@ export function runRouteChange4x(input: Route4xInput): GroupOutput {
       ? `The milestone page(s) ${quoted(pages.map(nameOf))} match the address by pattern and are tested again only then.`
       : "",
     running
-      ? `The run of "${name}" in this tab is not reset on an address change: ${stepText} stays the one from the earlier screen, and the player keeps looking for its element; if it is required and not on this screen, the run fails when its wait ends.`
+      ? `The run of "${name}" in this tab is not reset on an address change, and ${here === "absent" ? `${stepText}'s element is not on this page` : `the Agent could not tell whether ${stepText}'s element is on this page`}. If ${stepText} belongs to the earlier screen, the player keeps looking for its element; if it is required, the run fails when its wait ends.`
       : "",
   ].filter(Boolean);
   const finding: Finding = {
@@ -287,7 +350,9 @@ export function runRouteChange4x(input: Route4xInput): GroupOutput {
       ...rules.map((r) => `rules.json: "${nameOf(r)}" reads the page address`),
       ...pages.map((f) => `form.json: "${nameOf(f)}" is a URI page`),
       ...(running
-        ? [`saved run: flow ${id}, step ${running.stepId ?? "?"}`]
+        ? [
+            `saved run: flow ${id}, step ${running.stepId ?? "?"}; its element here: ${here}`,
+          ]
         : []),
     ],
   };
