@@ -68,9 +68,9 @@ function longestDelayMs(source: string): number {
 
 /**
  * SCR-24: what the players do with an element script's result. 4.x reads its
- * box in a try, so anything but an element logs the warning and reads as no
- * element (apty-assist `player3.0/src/shared/helpers/element-identification.helpers.ts:29-41`,
- * `element-helpers.ts:82-84@149cfc0`); 5.x hands it on unchecked and reads
+ * box in a try that logs the error and returns null, so anything but an
+ * element reads as no element (apty-assist `player3.0/src/shared/helpers/element-identification.helpers.ts:29-41`,
+ * `element-helpers.ts:82-108@149cfc0`); 5.x hands it on unchecked and reads
  * `element.tagName` (apty-dap `libs/client/element-identification/src/element-identification.ts:81-94`,
  * `tool-items-content-script/src/common/element-identification/element-identification.service.ts:78-107@719b998a`).
  */
@@ -266,7 +266,7 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
       fail(
         "SCR-24",
         entry.version === "4.x"
-          ? `the script returns ${NOT_ELEMENT[notElement]}, not one element, so the player logs "Additional control element selection CUSTOM SCRIPT does not return a valid HTML element" and finds no element.`
+          ? `the script returns ${NOT_ELEMENT[notElement]}, not one element; the player cannot read its box, logs the error and finds no element.`
           : `the script returns ${NOT_ELEMENT[notElement]}, not one element; the player uses the result as the element without checking it, so the step's element is never found.`,
         notElement === "primitive"
           ? "Return the element itself, not its selector or a value: for example return document.querySelector('…')."

@@ -114,7 +114,8 @@ function inventory5x(
         sync: false,
         result: "boolean",
         aptyAbsent: true,
-        isolated: true,
+        // Injected, the player and its Sval run in the page's own world.
+        ...contentScript,
       });
     });
   }

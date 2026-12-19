@@ -115,6 +115,14 @@ describe("staticFacts: page globals, element results and polling", () => {
     ).toEqual([]);
   });
 
+  it("SCR-06: a lower-case name ending like an interface is the page's; Function and escape are built in", () => {
+    expect(
+      facts(
+        "return userList.length + nowMap.x + targetElement.id + String(new Function('a', 'return a')) + escape('x') + MouseEvent.name",
+      ).globalReads,
+    ).toEqual(["userList", "nowMap", "targetElement"]);
+  });
+
   it("SCR-06: lists page globals read through top or parent, not the DOM they share", () => {
     expect(
       facts(
@@ -143,9 +151,33 @@ describe("staticFacts: page globals, element results and polling", () => {
       "return null",
       "return el",
       "function f(){ return '#x' } return document.querySelector(f())",
+      "return $('td').toArray().find((t) => t.id)",
+      "return $('#grid')[0].closest('tr')",
+      "return $('#a').get(0).parentElement.closest('div')",
     ]) {
       expect(kinds(fine), fine).toEqual([]);
     }
+  });
+
+  it("SCR-23: a for's init, a for-of's list and a loop with a literal bound do not poll", () => {
+    const polls = (source: string) =>
+      facts(source, WRAPPERS["async-5x"]).awaitsInLoop;
+    expect(polls("for (const x of await getList()) { x() } return true")).toBe(
+      false,
+    );
+    expect(
+      polls("for (let i = await start(); ; i++) { i() } return true"),
+    ).toBe(false);
+    expect(
+      polls(
+        "for (let i = 0; i < 3; i++) { await new Promise((r) => setTimeout(r, 100)) } return true",
+      ),
+    ).toBe(false);
+    expect(
+      polls(
+        "for (let i = 0; !document.querySelector('#a'); i++) { await new Promise((r) => setTimeout(r, 100)) } return true",
+      ),
+    ).toBe(true);
   });
 
   it("SCR-23: an await inside a loop of the script's own function", () => {
@@ -227,7 +259,7 @@ describe("inventory", () => {
     ]);
   });
 
-  it("SCR-06/5x, SCR-05/5x: element and click scripts run isolated in Extension mode only; element scripts get no apty", () => {
+  it("SCR-06/5x, SCR-05/5x: rule, element and click scripts run isolated in Extension mode only; element scripts get no apty", () => {
     const of = (mode: "extension" | "injected" | undefined) =>
       inventory("5.x", files5, mode).map((s) => [
         s.kind,
@@ -240,7 +272,7 @@ describe("inventory", () => {
       ["click", true, false],
     ]);
     expect(of("injected")).toEqual([
-      ["rule", true, true],
+      ["rule", false, true],
       ["element", false, true],
       ["click", false, false],
     ]);
@@ -611,7 +643,7 @@ describe("scriptVerdicts", () => {
     expect(list4x).toMatchObject({ ruleId: "SCR-24", status: "fail" });
     expect(list4x?.inferred).toBeUndefined();
     expect(list4x?.summary).toMatch(
-      /a jQuery object.*does not return a valid HTML element/,
+      /a jQuery object.*cannot read its box, logs the error and finds no element/,
     );
     expect(list4x?.fix).toMatch(/\.get\(0\)/);
     const [value5x] = scriptVerdicts(element({ source: "return '#save'" }));

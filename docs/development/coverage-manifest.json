@@ -7417,7 +7417,7 @@
       "id": "SCR-08/5x",
       "aliases": [],
       "version": "5.x",
-      "condition": "Each selector extracted from a script resolves on the page (count, visible); scripts query the DOM, which the isolated world shares with the page. A rule script runs in every frame, so its lookups are read in the top frame and each iframe, and a lead needs every frame read.",
+      "condition": "Each selector extracted from a script resolves on the page (count, visible); scripts query the DOM, which the isolated world shares with the page. Rule and element scripts run in every frame, so their lookups are read in the top frame and each iframe, and a lead needs every frame read.",
       "decidedBy": "F+P",
       "group": "Scripts",
       "status": "inferred",
@@ -7458,6 +7458,15 @@
           "to": 196,
           "what": "Each iframe runs it again for its own child frames",
           "sha256": "0d99c2eb8b44ba5b2bf3b14c28cbf019f557885881e54d42144884925a089508"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/utilities/src/dom/filter-iframe-tool-items.ts",
+          "from": 82,
+          "to": 89,
+          "what": "A CUSTOM_SCRIPT identification targets every iframe",
+          "sha256": "91ca23b02c923dac9fca37245ce61cedf255e09e1d56f3b591c4f3f3e13e2bbc"
         }
       ],
       "note": "Agent-side check: no player code extracts selectors from scripts. The ranges show only that scripts resolve elements against the shared DOM and how presence/visibility are judged."
@@ -7674,7 +7683,7 @@
       "id": "SCR-24/4x",
       "aliases": [],
       "version": "4.x",
-      "condition": "A 4.x element custom script (type 2) that returns a list of elements, a jQuery object, a plain value or an array: the player reads the result's box in a try, so anything but one element logs 'Additional control element selection CUSTOM SCRIPT does not return a valid HTML element' and the element is not found.",
+      "condition": "A 4.x element custom script (type 2) that returns a list of elements, a jQuery object, a plain value or an array: the player reads the result's box in a try that logs the error and returns null, so anything but one element is not found.",
       "decidedBy": "F",
       "group": "Scripts",
       "status": "verified",
@@ -7686,7 +7695,7 @@
           "path": "player3.0/src/shared/helpers/element-identification.helpers.ts",
           "from": 29,
           "to": 41,
-          "what": "getElementByScript keeps the result only when it has a box; a throw logs the warning and returns null",
+          "what": "getElementByScript keeps the result only when it has a box",
           "sha256": "aeced6937b52d5744ad77fbfd03ce918c44541f7646fbb599ef208874d87c3fb"
         },
         {
@@ -7694,9 +7703,9 @@
           "commit": "149cfc0",
           "path": "player3.0/src/shared/helpers/element-helpers.ts",
           "from": 82,
-          "to": 84,
-          "what": "getBoundingRectForElement calls getBoundingClientRect on the result",
-          "sha256": "552596deb7b6d114db667bdf67c7abc36e434f1bac77b772b97b8c20932671b1"
+          "to": 108,
+          "what": "getBoundingRectForElement reads the result's box in a try; a non-element throws there, is logged through letzConsole, and gives null",
+          "sha256": "13b451525c9a834646867d8e055279bc6905f6d3cf9a364c0cac1012af8c713a"
         }
       ]
     },

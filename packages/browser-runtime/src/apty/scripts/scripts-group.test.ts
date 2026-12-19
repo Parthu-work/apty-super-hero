@@ -75,6 +75,7 @@ describe("the Scripts group", () => {
         ],
       }),
       symptoms: ["S-LIST"],
+      page: { mode: "extension" },
       now: 0,
     });
     expect(out.rows).toMatchObject([
@@ -832,6 +833,22 @@ describe("the Scripts group: Block B-2b element lookups (SCR-08)", () => {
       expect(JSON.stringify(absent.out)).toMatch(
         /a same-origin frame 1 level deep/,
       );
+      const covered = scriptRows(
+        scripts4x,
+        evidence(rules, framed),
+        page("not_visible"),
+      );
+      expect(elementRows(covered.rows)).toEqual([
+        [
+          "unknown",
+          "Step 1 of flow-12.json → element custom script: element lookup 1 of 3 (an element ID) finds a covered or hidden first match in the step's frame",
+        ],
+      ]);
+      expect(
+        covered.out.causes.filter(
+          (c) => c.ruleId === "SCR-08" && /Step 1/.test(c.summary),
+        ),
+      ).toEqual([]);
       expect(
         elementRows(
           scriptRows(scripts4x, evidence(rules, framed), page("present", []))
@@ -867,6 +884,73 @@ describe("the Scripts group: Block B-2b element lookups (SCR-08)", () => {
         out.causes.filter((c) => c.ruleId === "SCR-08").map((c) => c.kind),
       ).toEqual(["candidate"]);
     });
+  });
+
+  it("SCR-08/4x: a segment script's lookup found only inside an iframe is not a lead, as where it runs is not traced", () => {
+    const segment: LoadedFile = {
+      name: "segment-js.js",
+      status: "ok",
+      text: "return { team: document.querySelector('.team-name') ? 'a' : 'b' }",
+    };
+    const { out, rows } = scriptRows(scripts4x, evidence(segment), {
+      mode: "extension",
+      cspAllows: { eval: true, inlineScript: true, inlineStyle: true },
+      lookups: {
+        [key("css", ".team-name")]: {
+          state: "found",
+          count: 0,
+          visible: false,
+          inFrames: { count: 1, visible: true, unread: 0 },
+        },
+      },
+    });
+    expect(rows).toEqual([
+      [
+        "unknown",
+        "segment-js.js → segment script: element lookup 1 of 1 (a CSS selector) finds a visible element only inside an iframe",
+      ],
+    ]);
+    expect(out.causes.filter((c) => c.ruleId === "SCR-08")).toEqual([]);
+  });
+
+  it("SCR-08/5x: the player sends an element script to every iframe, so a match in one passes", () => {
+    const step: LoadedFile = {
+      name: "workflow-w.json",
+      status: "ok",
+      json: [
+        {
+          order: 1,
+          element: {
+            identificationType: "CUSTOM_SCRIPT",
+            customScript: "return document.querySelector('#total')",
+          },
+        },
+      ],
+    };
+    const lookups = (inFrames: Record<string, unknown>) => ({
+      lookups: {
+        [key("css", "#total")]: {
+          state: "found",
+          count: 0,
+          visible: false,
+          inFrames,
+        },
+      },
+    });
+    expect(
+      scriptRows(
+        scripts5x,
+        evidence(step),
+        lookups({ count: 1, visible: true, unread: 0 }),
+      ).rows.map((r) => r[0]),
+    ).toEqual(["pass"]);
+    expect(
+      scriptRows(
+        scripts5x,
+        evidence(step),
+        lookups({ count: 0, visible: false, unread: 0 }),
+      ).rows[0]?.[1],
+    ).toMatch(/finds nothing in the top frame or any iframe/);
   });
 
   it("SCR-08/4x: an isolated injected player's segment-script lookups are ?, as it runs them in its own frame", () => {

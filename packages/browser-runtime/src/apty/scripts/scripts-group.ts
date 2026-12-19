@@ -308,8 +308,19 @@ function lookupFindings(
     }
     const framePath = version === "4.x" ? scriptFramePath4x(script, files) : [];
     // The 5.x player runs a rule script in the top frame and in every iframe,
-    // true if any frame's is (ipc.service.ts:256, iframe ipc.service.ts:191).
-    const everyFrame = version === "5.x" && script.kind === "rule";
+    // true if any frame's is (ipc.service.ts:256, iframe ipc.service.ts:191),
+    // and sends an element script to every iframe too
+    // (filter-iframe-tool-items.ts:82-89@719b998a).
+    const everyFrame =
+      version === "5.x" &&
+      (script.kind === "rule" || script.kind === "element");
+    // The 4.x player runs rule scripts in the top window and a floating or
+    // unframed step's scripts in the top frame; other scripts' frames are not traced.
+    const topOnly4x =
+      version === "4.x" &&
+      (script.kind === "rule" ||
+        script.kind === "element" ||
+        script.kind === "step");
     const out: Finding[] = [];
     let unchecked = 0;
     lookups.forEach((ref, index) => {
@@ -372,20 +383,20 @@ function lookupFindings(
             ? row(
                 "unknown",
                 `finds ${top} in the top frame or any iframe`,
-                `the player runs this rule script in the top frame and in every iframe, and no frame of the page has a visible match for element ${which} now, so the script likely finds no usable element here. The player does not check a script's lookups itself, so this is a lead, not a decided cause.`,
+                `the player runs this ${script.kind} script in the top frame and in every iframe, and no frame of the page has a visible match for element ${which} now, so the script likely finds no usable element here. The player does not check a script's lookups itself, so this is a lead, not a decided cause.`,
                 tryIt,
               )
             : row(
                 "unknown",
                 `finds ${top} in the top frame`,
-                `the player also runs this rule script in every iframe and counts it true if any frame finds the element; ${frames ? `${frames.unread} of the page's iframes did not answer` : "only the page's top frame was read"}, so this is not a lead.`,
+                `the player also runs this ${script.kind} script in every iframe and uses what any frame finds; ${frames ? `${frames.unread} of the page's iframes did not answer` : "only the page's top frame was read"}, so this is not a lead.`,
               ),
         );
         return;
       }
       if (frames?.visible) {
         out.push(
-          version === "4.x"
+          topOnly4x
             ? row(
                 "unknown",
                 "finds a visible element only inside an iframe",
@@ -471,17 +482,21 @@ function framedLookupRow(
       if (located.state === "present") return "here";
       if (located.state === "unknown") {
         return {
-          label: "was not read in the step's frame",
-          reason: `the step's frame (${placeText(located.place)}) did not answer, so what the script's lookup finds there is not known.`,
+          label: "could not be checked in the step's frame",
+          reason: `the step's frame (${placeText(located.place)}) did not run the lookup (a jQuery-only selector such as :visible or :contains, or no answer), so what it finds there is not known.`,
+          lead: false,
+        };
+      }
+      if (located.state !== "absent") {
+        return {
+          label: "finds a covered or hidden first match in the step's frame",
+          reason: `in the step's frame (${placeText(located.place)}) the lookup's first match is covered or hidden now; only the first match is read there, and the script may use another, so this is not a lead.`,
           lead: false,
         };
       }
       return {
-        label:
-          located.state === "absent"
-            ? "finds nothing in the step's frame"
-            : "finds only hidden elements in the step's frame",
-        reason: `the player runs this script in the step's frame (${placeText(located.place)}), and the lookup ${located.state === "absent" ? "matches no element" : "matches only hidden elements"} there now, so the script likely finds no usable element. The player does not check a script's lookups itself, so this is a lead, not a decided cause.`,
+        label: "finds nothing in the step's frame",
+        reason: `the player runs this script in the step's frame (${placeText(located.place)}), and the lookup's first match is missing or has no size there now, so the script likely finds no usable element. The player does not check a script's lookups itself, so this is a lead, not a decided cause.`,
         lead: true,
       };
     }

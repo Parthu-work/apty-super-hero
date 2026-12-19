@@ -337,6 +337,9 @@ const SCOPE_NAMES = new Set([
   "Infinity",
   "arguments",
   "eval",
+  "Function",
+  "escape",
+  "unescape",
   "isFinite",
   "Reflect",
   "Proxy",
@@ -389,7 +392,7 @@ const SCOPE_NAMES = new Set([
 
 /** Browser interface names (`HTMLSelectElement`, `KeyboardEvent`, `TypeError`, `Uint8Array`). */
 const INTERFACE_NAME =
-  /^(?:HTML|SVG|DOM|XPath|Mutation|Intersection|Resize|Performance|Keyboard|Mouse|Pointer|Focus|Input|Touch|Wheel|Drag|Clipboard|Animation|Transition|Storage|Hash|PopState|Page|Uint|Int|Float|BigInt)|(?:Event|Element|Error|Array|List|Collection|Observer|Map)$/;
+  /^(?:HTML|SVG|DOM|XPath|Mutation|Intersection|Resize|Performance|Keyboard|Mouse|Pointer|Focus|Input|Touch|Wheel|Drag|Clipboard|Animation|Transition|Storage|Hash|PopState|Page|Uint|Int|Float|BigInt)|^[A-Z]\w*(?:Event|Element|Error|Array|List|Collection|Observer|Map)$/;
 
 const isBuiltIn = (name: string) =>
   KNOWN_GLOBALS.has(name) || SCOPE_NAMES.has(name) || INTERFACE_NAME.test(name);
@@ -541,21 +544,22 @@ const JQUERY_CHAIN = new Set([
   "has",
 ]);
 
-/** `$(…)` or `jQuery(…)` at the start of a call chain. */
+/**
+ * `$(…)` or `jQuery(…)`, then only jQuery methods that return another jQuery
+ * object: `$(…)[0].closest(…)` or `$(…).toArray().find(…)` leave jQuery.
+ */
 function startsWithJquery(node: Node): boolean {
-  let at = node as Node & Record<string, unknown>;
-  while (at.type === "MemberExpression" || at.type === "CallExpression") {
-    if (at.type === "CallExpression") {
-      const callee = at.callee as Node & Record<string, unknown>;
-      if (callee.type === "Identifier" && JQUERY.has(callee.name as string)) {
-        return true;
-      }
-      at = callee;
-    } else {
-      at = at.object as Node & Record<string, unknown>;
-    }
-  }
-  return false;
+  const n = node as Node & Record<string, unknown>;
+  if (n.type !== "CallExpression") return false;
+  const callee = n.callee as Node & Record<string, unknown>;
+  if (callee.type === "Identifier") return JQUERY.has(callee.name as string);
+  if (callee.type !== "MemberExpression" || callee.computed) return false;
+  const method = propertyName(callee);
+  return (
+    !!method &&
+    JQUERY_CHAIN.has(method) &&
+    startsWithJquery(callee.object as Node)
+  );
 }
 
 /** A returned value that is never one element; undefined when it may be one. */
@@ -574,11 +578,7 @@ function notElementOf(argument: Node): NotElementReturn | undefined {
   if (callee.type !== "MemberExpression") return undefined;
   const method = propertyName(callee);
   if (method && LIST_METHODS.has(method)) return "list";
-  return method &&
-    JQUERY_CHAIN.has(method) &&
-    startsWithJquery(callee.object as Node)
-    ? "jquery"
-    : undefined;
+  return startsWithJquery(n) ? "jquery" : undefined;
 }
 
 const LOOPS = new Set([
@@ -588,6 +588,27 @@ const LOOPS = new Set([
   "ForInStatement",
   "ForOfStatement",
 ]);
+
+const COMPARISONS = new Set(["<", "<=", ">", ">="]);
+
+/** `i < 3`: a loop with a literal bound ends by itself, whatever the page does. */
+function literalBound(test: unknown): boolean {
+  const t = test as (Node & Record<string, unknown>) | null | undefined;
+  if (t?.type !== "BinaryExpression" || !COMPARISONS.has(t.operator as string))
+    return false;
+  return [t.left, t.right].some(
+    (side) =>
+      (side as Node & Record<string, unknown>).type === "Literal" &&
+      typeof (side as Node & Record<string, unknown>).value === "number",
+  );
+}
+
+/** `child` runs again on each pass of the open-ended loop `loop`; a for's init and a for-of's list run once. */
+function repeats(loop: Node & Record<string, unknown>, child: Node): boolean {
+  if (!LOOPS.has(loop.type) || child === loop.init || child === loop.right)
+    return false;
+  return !(loop.type === "ForStatement" && literalBound(loop.test));
+}
 
 /** `top.x` or `parent.x`, also through `window`, `globalThis` or `self`: the frame's own view of that window. */
 function topReadOf(member: Node & Record<string, unknown>): string | undefined {
@@ -757,10 +778,9 @@ export function staticFacts(body: Node): ScriptFacts {
       const viaTop = topReadOf(n);
       if (viaTop && topReads.size < MAX_WORLD_READS) topReads.add(viaTop);
     }
-    const loop = inLoop || LOOPS.has(n.type);
     for (const child of childrenOf(node)) {
       const ownChild = own && !FUNCTION_TYPES.has(child.type);
-      visit(child, ownChild, ownChild && loop);
+      visit(child, ownChild, ownChild && (inLoop || repeats(n, child)));
     }
   };
   for (const child of childrenOf(body)) {
