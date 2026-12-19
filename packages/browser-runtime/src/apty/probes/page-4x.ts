@@ -18,6 +18,11 @@ import {
   pageCspBlocksEval,
 } from "./page-csp.js";
 import { type ScriptLookups, scriptLookupsOnTab } from "./script-lookups.js";
+import {
+  type ShadowRead4x,
+  type ShadowStep4x,
+  shadowElements4xOnTab,
+} from "./shadow-4x.js";
 import { tabAptyPage } from "./tab-page.js";
 import {
   type WorldReadRequest,
@@ -33,6 +38,8 @@ export interface Page4xRequest {
   lookups?: SelectorRef[];
   /** SCR-09: the window paths, storage keys and segment variables to look for. */
   worldReads?: WorldReadRequest;
+  /** F4-89/F4-90: the top page's picked steps that name shadow hosts, and its CSS steps. */
+  shadowSteps?: ShadowStep4x[];
 }
 
 export interface Page4xRead {
@@ -46,6 +53,8 @@ export interface Page4xRead {
   elements: Record<string, "present" | "not_visible" | "absent" | "unknown">;
   /** The same lookups in each child frame; absent when the frame tree was not read. */
   frames?: FrameRead4x[];
+  /** F4-89/F4-90: each shadow step's lookup, by step ID. */
+  shadow?: Record<string, ShadowRead4x>;
   storageBlocked?: boolean;
   /**
    * `<letznav-app-player>` (`index.tsx:167-179`): absent, rendered, or an
@@ -320,7 +329,7 @@ export async function readPage4xOnTab(
     const read = first?.result as Page4xRead | undefined;
     if (!read) return undefined;
     const { cspMeta, cspBlocksEval: _metaOnly, ...rest } = read;
-    const [blocks, allows, probe, lookups, worldReads, frames] =
+    const [blocks, allows, probe, lookups, worldReads, frames, shadow] =
       await Promise.all([
         pageCspBlocksEval(tabId, cspMeta),
         pageCspAllows(tabId, cspMeta),
@@ -332,6 +341,9 @@ export async function readPage4xOnTab(
           ? worldReadsOnTab(tabId, request.worldReads)
           : Promise.resolve(undefined),
         frameElements4xOnTab(tabId, request.steps ?? []).catch(() => undefined),
+        shadowElements4xOnTab(tabId, request.shadowSteps ?? []).catch(
+          () => undefined,
+        ),
       ]);
     const mode =
       probe?.ok && probe.config.version === "4.x"
@@ -362,6 +374,7 @@ export async function readPage4xOnTab(
       ...(lookups ? { lookups } : {}),
       ...(worldReads ? { worldReads } : {}),
       ...(frames ? { frames } : {}),
+      ...(shadow ? { shadow } : {}),
     };
     return blocks === undefined
       ? withAllows

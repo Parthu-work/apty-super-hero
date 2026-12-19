@@ -27,6 +27,7 @@ import {
   type Rec,
   records,
   text,
+  texts,
 } from "../diagnosis/pack-kit.js";
 import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
 import { platform4x } from "../diagnosis/platform-4x.js";
@@ -38,6 +39,7 @@ import type { ClientEvidence, LoadedFile } from "../diagnosis/types.js";
 import { userHistory4x } from "../diagnosis/user-history-4x.js";
 import { validation4x } from "../diagnosis/validation-4x.js";
 import type { Page4xRead, Page4xRequest } from "../probes/page-4x.js";
+import type { ShadowStep4x } from "../probes/shadow-4x.js";
 import {
   scriptLookupRefs,
   scripts4x,
@@ -111,6 +113,31 @@ function probedSelector(
     : { type, selector };
 }
 
+/**
+ * F4-89/F4-90: a top-page step the shadow read looks up: a picked step that
+ * names shadow hosts (its `attachTo` in the root they open), or a CSS step,
+ * which the player looks up in the document only.
+ */
+function shadowStep4x(step: Rec): ShadowStep4x[] {
+  if (framePath4x(step).length > 0 || step.stepType === "Floating") return [];
+  const type = Number(step.elementIdentificationType);
+  const shadowRoots = texts(step.shadowRoots);
+  const selector =
+    type === 1 && shadowRoots.length > 0
+      ? text(step.attachTo)
+      : type === 3
+        ? text(step.CSS)
+        : undefined;
+  if (!selector) return [];
+  return [
+    {
+      id: String(step.id),
+      selector,
+      shadowRoots: type === 1 ? shadowRoots : [],
+    },
+  ];
+}
+
 const TOOL_FILES_4X: Partial<
   Record<SymptomId, ["tooltip" | "launcher" | "validation", string]>
 > = {
@@ -152,7 +179,9 @@ export function page4xRequest(
   const steps = flowId ? records(jsonOf(evidence, flowStepsFile(flowId))) : [];
   const lookups = scriptLookupRefs("4.x", evidence);
   const worldReads = scriptWorldReadRequest("4.x", evidence);
+  const shadowSteps = steps.flatMap(shadowStep4x);
   return {
+    ...(shadowSteps.length > 0 ? { shadowSteps } : {}),
     ...(baseTag ? { baseTag } : {}),
     ...(lookups.length > 0 ? { lookups } : {}),
     ...(worldReads.isolated.length + worldReads.main.length > 0
@@ -200,6 +229,7 @@ export function pageFacts4x(
       : {}),
     elements: read.elements,
     ...(read.frames ? { frames: read.frames } : {}),
+    ...(read.shadow ? { shadow: read.shadow } : {}),
     ...(read.playerRoot ? { playerRoot: read.playerRoot } : {}),
     ...(read.windowVarJs !== undefined
       ? { windowVarJs: read.windowVarJs }

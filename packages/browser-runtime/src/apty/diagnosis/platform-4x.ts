@@ -595,7 +595,7 @@ function elementSearchRows(input: Platform4xInput): Finding[] {
       ...(shadow && !injected
         ? {
             reason:
-              "In Extension mode the 4.x player does not look inside shadow roots for a step's element, so an element there is not found.",
+              "In Extension mode the 4.x player does not search shadow roots for a step's element on its own: only a picked step's recorded shadow hosts lead into one, so a CSS step's element inside a shadow root is not found.",
           }
         : {}),
     },

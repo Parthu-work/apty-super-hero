@@ -16,7 +16,11 @@
  */
 
 import { constantScreenToken, hasRedactionPlaceholder } from "@apty/agent-core";
-import type { StoredElementTarget } from "@apty/dom-snapshot";
+import type {
+  BrokenHostCause,
+  StoredElementTarget,
+  StoredElementTest,
+} from "@apty/dom-snapshot";
 import { isValueDynamic } from "@apty/dom-snapshot";
 import type { ElementProbe, FrameProbe } from "../element-probe.js";
 import { environmentUnpublished5x } from "./load-5x.js";
@@ -222,6 +226,8 @@ interface Finding {
   gates: GateResult[];
   causes: Cause[];
   nexts: NextCheck[];
+  /** Possible causes: shown as candidates when nothing else is found. */
+  candidates?: Cause[];
 }
 
 function cause(
@@ -243,6 +249,126 @@ const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
  */
 export const JQUERY_ONLY =
   /:(?:contains|eq|gt|lt|first|last|even|odd|visible|hidden|input|button|checkbox|radio|text|password|submit|reset|file|image|selected|header|animated|parent)(?![\w-])/;
+
+const CLOSED_ROOT_FIX =
+  "Selecting the element again in Studio does not help: Studio cannot pick inside a closed shadow root either. Ask the application's developers to attach that shadow root in open mode, or attach the content to an element outside it (the host itself), then publish.";
+
+/**
+ * A shadow host selector that opened no root. The player reads
+ * `host.shadowRoot` hop by hop and, when one is missing or closed, searches
+ * the whole document instead (apty-dap
+ * `libs/client/element-identification/src/containers.ts:4-16`); it never
+ * searches shadow roots on its own (`queryShadowDOMAsFallback: false`,
+ * `libs/client/tool-items-schema/src/mappers/application.mapper.ts:51`).
+ */
+function hostFinding(
+  label: string,
+  base: Params,
+  total: number,
+  test: StoredElementTest,
+  seen: {
+    matches: number;
+    shadowMatches: number;
+    closedShadowMatches: number;
+    counted: string;
+  },
+): Finding {
+  const index = (test.brokenHostIndex ?? 0) + 1;
+  const hostCause = test.brokenHostCause ?? "missing";
+  const params = { ...base, index, total };
+  const evidence = [
+    seen.counted,
+    `${label}: shadow host ${index} of ${total}: ${hostCause}`,
+  ];
+  const [ruleId, reason]: [RuleId, GateReason] =
+    hostCause === "closed"
+      ? ["SEL-15", "closedShadowRoot"]
+      : hostCause === "missing"
+        ? ["SEL-13", "brokenShadowHost"]
+        : [
+            "SEL-16",
+            hostCause === "notUpgraded"
+              ? "shadowHostNotUpgraded"
+              : "shadowHostNoRoot",
+          ];
+  if (seen.matches > 0) {
+    const detail = `${label}: shadow host ${index} of ${total} opens no shadow root (${HOST_CAUSE_TEXT[hostCause]}), so the player searched the whole document instead and found ${seen.matches} element(s) there, which are probably not the one picked inside the shadow root.`;
+    const fallbackParams = { ...params, count: seen.matches };
+    return {
+      gates: [
+        gate(
+          "lookup",
+          "unknown",
+          ruleId,
+          "shadowHostFallback",
+          detail,
+          fallbackParams,
+          evidence,
+          CARD_SHADOW,
+        ),
+      ],
+      causes: [],
+      nexts: ["openItems"],
+    };
+  }
+  const failWith = (detail: string, fix: string): Finding => ({
+    gates: [
+      gate(
+        "lookup",
+        "fail",
+        ruleId,
+        reason,
+        detail,
+        params,
+        evidence,
+        CARD_SHADOW,
+      ),
+    ],
+    causes: [cause(ruleId, CARD_SHADOW, params, detail, fix, evidence)],
+    nexts: [],
+  });
+  switch (hostCause) {
+    case "closed":
+      return failWith(
+        `${label}: shadow host ${index} of ${total} is on the page, but its shadow root is closed. The player opens hosts through host.shadowRoot, which is null for a closed root, so it searches the document instead and can never reach the element${seen.closedShadowMatches > 0 ? ` (${seen.closedShadowMatches} match(es) sit behind that root)` : ""}.`,
+        CLOSED_ROOT_FIX,
+      );
+    case "notUpgraded":
+      return {
+        gates: [
+          gate(
+            "lookup",
+            "unknown",
+            ruleId,
+            reason,
+            `${label}: shadow host ${index} of ${total} is on the page, but it is a custom element the page has not defined yet, so it has no shadow root yet and the player searches the document instead. Once the page's script defines it, its root is attached and the element can be found.`,
+            params,
+            evidence,
+            CARD_SHADOW,
+          ),
+        ],
+        causes: [],
+        nexts: ["checkTiming"],
+      };
+    case "noRoot":
+      return failWith(
+        `${label}: shadow host selector ${index} of ${total} finds an element that has no shadow root, so the player searches the document instead and finds nothing. The selector now points at another element.`,
+        "Select the element again in Studio so its shadow host chain is recorded again, then publish.",
+      );
+    default:
+      return failWith(
+        `${label}: shadow host selector ${index} of ${total} matches nothing on this page, so the player searches the whole document instead, never inside a shadow root, and finds nothing.${seen.shadowMatches + seen.closedShadowMatches > 0 ? ` The selector does match ${seen.shadowMatches + seen.closedShadowMatches} element(s) inside shadow roots, so the host was probably renamed.` : " The host may not be rendered yet, or it was renamed."}`,
+        "If the host shows only after a click or a load, check again once it shows; otherwise select the element again in Studio so its shadow host chain is recorded, then publish.",
+      );
+  }
+}
+
+const HOST_CAUSE_TEXT: Record<BrokenHostCause, string> = {
+  missing: "its selector matches nothing",
+  closed: "its root is closed",
+  notUpgraded: "it is a custom element not defined yet",
+  noRoot: "the element it finds has no shadow root",
+};
 
 /** What the probe found where the player looks: the top document, or the frame depth the frame path names. */
 function lookupFinding(
@@ -293,6 +419,7 @@ function lookupFinding(
   const matches = sum(tests.map((t) => t.matchCount));
   const rendered = sum(tests.map((t) => t.renderedCount));
   const shadowMatches = sum(tests.map((t) => t.shadowMatches));
+  const closedShadowMatches = sum(tests.map((t) => t.closedShadowMatches ?? 0));
   const brokenHost = tests.find((t) => t.brokenHostIndex !== null);
   const counted = `${label}: matches = ${matches}, rendered = ${rendered}, frame depth = ${depth}`;
   const fail = (
@@ -341,27 +468,41 @@ function lookupFinding(
     );
   }
 
+  if (brokenHost) {
+    return hostFinding(label, base, shadowRoots.length, brokenHost, {
+      matches,
+      shadowMatches,
+      closedShadowMatches,
+      counted,
+    });
+  }
+
   if (matches === 0) {
-    if (brokenHost) {
-      const index = (brokenHost.brokenHostIndex ?? 0) + 1;
-      return fail(
-        "SEL-13",
-        "brokenShadowHost",
-        `${label}: shadow host selector ${index} of ${shadowRoots.length} finds no open shadow root, so the lookup falls back to the document and finds nothing.`,
-        { ...base, index, total: shadowRoots.length },
-        CARD_SHADOW,
-        "Select the element again in Studio so its shadow host chain is recorded, then publish.",
-      );
-    }
     if (shadowMatches > 0) {
       return fail(
         "SEL-06",
         "shadowScope",
-        `${label}: matches ${shadowMatches} element(s) inside a shadow root, but its shadowRootSelectors are empty, so a lookup in the document never reaches them.`,
+        shadowRoots.length === 0
+          ? `${label}: matches ${shadowMatches} element(s) inside a shadow root, but its shadowRootSelectors are empty, so a lookup in the document never reaches them.`
+          : `${label}: matches ${shadowMatches} element(s) inside shadow roots, but not in the one its ${shadowRoots.length} shadow host selector(s) open, the only place the player looks.`,
         { ...base, count: shadowMatches },
         CARD_SHADOW,
         "Select the element again in Studio so the identification includes the shadow host chain, then publish.",
         [counted, `${label}: shadow-root matches = ${shadowMatches}`],
+      );
+    }
+    if (closedShadowMatches > 0) {
+      return fail(
+        "SEL-15",
+        "closedShadowScope",
+        `${label}: matches ${closedShadowMatches} element(s), all behind a closed shadow root. The player opens shadow roots through host.shadowRoot, which is null for a closed root, so it can never reach them.`,
+        { ...base, count: closedShadowMatches },
+        CARD_SHADOW,
+        CLOSED_ROOT_FIX,
+        [
+          counted,
+          `${label}: closed-shadow-root matches = ${closedShadowMatches}`,
+        ],
       );
     }
     const first = elsewhere[0];
@@ -1199,12 +1340,28 @@ async function checkElementNotFound(
       await partFinding(kind, part, probe, q.step !== undefined, tokens),
     );
   }
+  const inShadow = chosen.filter(
+    (part, i) =>
+      texts((part.element as Rec | null | undefined)?.shadowRootSelectors)
+        .length > 0 &&
+      findings[i]?.gates.some((g) => g.id === "lookup") &&
+      !findings[i]?.gates.some((g) => g.ruleId === "SEL-15"),
+  ).length;
+  const support = shadowSupportFinding(evidence, inShadow);
+  if (support) findings.push(support);
   gates.push(...findings.flatMap((f) => f.gates));
   const causes = findings.flatMap((f) => f.causes);
+  const candidates = findings.flatMap((f) => f.candidates ?? []);
   const nexts = findings.flatMap((f) => f.nexts);
   const openGates = gates.filter((g) => g.status === "unknown");
   const open = openGates.length > 0;
   const screenOpen = openGates.some((g) => g.id === "screen");
+  const probedPage = gates.some(
+    (g) =>
+      g.id === "lookup" &&
+      g.reason !== "noPageToProbe" &&
+      g.reason !== "framesUnreadable",
+  );
   const elsewhere = gates.filter((g) => g.reason === "noMatchHere").length;
   const several = chosen.length > 1;
   const foundOne = `The stored selector${several ? "s" : ""} of "${name}" find${several ? "" : "s"} exactly one rendered element on this page`;
@@ -1226,10 +1383,12 @@ async function checkElementNotFound(
         : open
           ? {
               status: "candidates",
-              headline: openGates.every((g) => g.id === "screen")
-                ? `${foundOne}, but whether Apty uses ${several ? "them" : "it"} on the screen on display depends on a screen token this check cannot compare; see the open checks.`
-                : `Nothing in the stored element${several ? "s" : ""} of "${name}" decides it; see the open checks.`,
-              causes: [],
+              headline:
+                candidates[0]?.summary ??
+                (openGates.every((g) => g.id === "screen")
+                  ? `${foundOne}, but whether Apty uses ${several ? "them" : "it"} on the screen on display depends on a screen token this check cannot compare; see the open checks.`
+                  : `Nothing in the stored element${several ? "s" : ""} of "${name}" decides it; see the open checks.`),
+              causes: candidates,
               nextCheck: nexts[0] ?? "openItems",
             }
           : {
@@ -1243,10 +1402,81 @@ async function checkElementNotFound(
     matched: [name],
     notChecked: [
       "element-timing",
-      "closed-shadow-roots",
+      ...(probedPage ? [] : (["closed-shadow-roots"] as const)),
       ...(screenOpen ? (["screen-token"] as const) : []),
     ],
   });
+}
+
+/**
+ * SEL-17: with `enableShadowDOMSupport` off the player watches no change
+ * inside a shadow root (apty-dap `libs/client/utilities/src/dom/dom-change.service.ts:129-152`;
+ * `?? false`, `libs/client/tool-items-schema/src/mappers/application.mapper.ts:46`),
+ * so an element there that renders late or is re-rendered is seen only on a
+ * step's 1 s retry until its wait time (`libs/client/tool-items-content-script/src/main/messaging/ipc.service.ts:343-394`)
+ * or after a change elsewhere on the page. app-data.json
+ * carries the merged value (`application-app-data-publisher.service.ts:38`).
+ */
+function shadowSupportFinding(
+  evidence: ClientEvidence,
+  inShadow: number,
+): Finding | undefined {
+  if (inShadow === 0) return undefined;
+  const file = fileOf(evidence, APP_DATA);
+  if (file.status !== "ok") return undefined;
+  const config = (localJsonOf(file) as Rec | null | undefined)?.config as
+    | Rec
+    | undefined;
+  const domConfig = config?.domConfig as Rec | undefined;
+  const params = { count: inShadow };
+  const evidenceLines = [
+    `app-data.json: domConfig.enableShadowDOMSupport = ${String(domConfig?.enableShadowDOMSupport ?? null)}`,
+  ];
+  if (domConfig?.enableShadowDOMSupport === true) {
+    return {
+      gates: [
+        gate(
+          "shadow-dom",
+          "pass",
+          "SEL-17",
+          "shadowChangesUnwatched",
+          `${inShadow} element(s) sit inside shadow roots, and shadow DOM support is on, so the player sees changes inside them.`,
+          params,
+          evidenceLines,
+          CARD_SHADOW,
+        ),
+      ],
+      causes: [],
+      nexts: [],
+    };
+  }
+  const detail = `${inShadow} element(s) sit inside shadow roots, but the application's shadow DOM support is off, so the player does not see changes inside shadow roots. An element there that renders late or is re-rendered is picked up only on a step's 1 s retry or after a change elsewhere on the page, so content can stay missing until a refresh.`;
+  return {
+    gates: [
+      gate(
+        "shadow-dom",
+        "unknown",
+        "SEL-17",
+        "shadowChangesUnwatched",
+        detail,
+        params,
+        evidenceLines,
+        CARD_SHADOW,
+      ),
+    ],
+    causes: [],
+    candidates: [
+      cause(
+        "SEL-17",
+        CARD_SHADOW,
+        params,
+        detail,
+        "If the content shows only after a refresh, turn on Enable shadow DOM support in Admin > Application > DOM Analysis, publish and reload.",
+        evidenceLines,
+      ),
+    ],
+    nexts: ["checkTiming"],
+  };
 }
 
 const ABSENT: ReadonlySet<string> = new Set([
@@ -1256,6 +1486,9 @@ const ABSENT: ReadonlySet<string> = new Set([
   "framePathDepth",
   "shadowScope",
   "brokenShadowHost",
+  "closedShadowRoot",
+  "closedShadowScope",
+  "shadowHostNoRoot",
   "invalidSelector",
 ]);
 const HIDDEN: ReadonlySet<string> = new Set(["notRendered", "outOfView"]);

@@ -57,6 +57,13 @@ import {
 } from "./publishing-4x.js";
 import { regexOutcomeOf } from "./regex-outcomes.js";
 import { inputsSentence, ruleInputs4x } from "./rule-inputs-4x.js";
+import {
+  cssShadowRow4x,
+  livesInShadow4x,
+  pickedShadowRows4x,
+  type StepShadow4x,
+  shadowSupportRow4x,
+} from "./shadow-4x.js";
 import { smartCanvasFindings } from "./smart-canvas-4x.js";
 import { startOf4x, startPageFinding4x } from "./start-page-4x.js";
 import type { LoadedFile, RuleId } from "./types.js";
@@ -985,6 +992,18 @@ const CSS_PARITY =
  * error modal is hidden (error-modal.component.tsx:63) and the broken-step
  * card shows instead (broken-step-widget.component.tsx:308).
  */
+/** `customConfig.isShadowDOMSupportEnabled` (dom-tracking.service.ts:174); undefined when app-data.json was not read. */
+function shadowSupport4x(
+  evidence: Flow4xInput["evidence"],
+): boolean | undefined {
+  const file = fileOf(evidence, "app-data.json");
+  if (file.status !== "ok" || !isRec(file.json)) return undefined;
+  const config = file.json.config;
+  const custom =
+    isRec(config) && isRec(config.customConfig) ? config.customConfig : {};
+  return custom.isShadowDOMSupportEnabled === true;
+}
+
 function missingStepEnd(ctx: Ctx, would = false): string {
   const show = would ? "would show" : "shows";
   return flagOn(ctx.flags, "brokenWorkflowRecovery")
@@ -1269,6 +1288,7 @@ function elementRows(
   selector: string,
   located: ElementWhere4x,
   framePath: string,
+  shadow: StepShadow4x,
 ): Finding[] {
   const css = Number(step.elementIdentificationType) === 3;
   const evidence = `${css ? "CSS" : "XPath"}: ${selector}`;
@@ -1293,7 +1313,11 @@ function elementRows(
               "",
             ),
           ]
-        : [row(located.state, "on this page")];
+        : [
+            (css && located.state === "absent"
+              ? cssShadowRow4x(shadow)
+              : undefined) ?? row(located.state, "on this page"),
+          ];
     case "frame": {
       if (located.zeroSize) return [];
       const reach = reachRow(ctx, step, where, located);
@@ -1556,10 +1580,23 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
     });
   }
 
+  const shadowOf = (step: Rec, where: string): StepShadow4x => ({
+    step,
+    where,
+    read: page.shadow?.[String(step.id)],
+    mode: page.mode,
+    fallback: flagOn(ctx.flags, "shadowRootsPlayer"),
+    dynamic: flagOn(ctx.flags, "aptyElementSelect"),
+    missing: stepEnd(ctx, step, false),
+  });
+  const inShadow: string[] = [];
+
   steps.forEach((step, i) => {
     const sid = String(step.id);
     const type = Number(step.elementIdentificationType);
     const floating = step.stepType === "Floating";
+    const shadow = shadowOf(step, label(i));
+    if (!floating && livesInShadow4x(shadow)) inShadow.push(label(i));
     // F4-30 (element-identification.helpers.ts:160-172).
     const path = framePath4x(step);
     const framePath = path.join(" > ");
@@ -1589,7 +1626,15 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
         });
       } else if (type === 3 || type === 4) {
         out.push(
-          ...elementRows(ctx, step, label(i), selector, located, framePath),
+          ...elementRows(
+            ctx,
+            step,
+            label(i),
+            selector,
+            located,
+            framePath,
+            shadow,
+          ),
         );
       } else if (
         type === 2 &&
@@ -1614,6 +1659,7 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
               ? "The element is found by the tenant's custom script, which the Agent does not run."
               : `The player finds ${kind} elements with its closed selection library.`,
         });
+        if (type === 1 && !framePath) out.push(...pickedShadowRows4x(shadow));
       }
     }
     // F4-34 / F4-72.
@@ -1716,6 +1762,13 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
       }
     }
   });
+
+  const support = shadowSupportRow4x(
+    ctx.id,
+    inShadow,
+    shadowSupport4x(evidence),
+  );
+  if (support) out.push(support);
 
   const autopilot = autopilotFinding(ctx, steps);
   if (autopilot) out.push(autopilot);

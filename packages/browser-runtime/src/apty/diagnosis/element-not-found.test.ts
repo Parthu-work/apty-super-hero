@@ -22,7 +22,9 @@ function test(matchCount: number, overrides: Partial<StoredElementTest> = {}) {
     matchCount,
     renderedCount: matchCount,
     brokenHostIndex: null,
+    brokenHostCause: null,
     shadowMatches: 0,
+    closedShadowMatches: 0,
     chosen: matchCount ? { rendered: true, inViewport: true } : null,
     ...overrides,
   };
@@ -91,10 +93,7 @@ describe("diagnoseElementNotFound", () => {
     expect(result.gates.find((g) => g.id === "lookup")?.reason).toBe(
       "oneMatch",
     );
-    expect(result.notChecked).toEqual([
-      "element-timing",
-      "closed-shadow-roots",
-    ]);
+    expect(result.notChecked).toEqual(["element-timing"]);
   });
 
   it("names a selector that matches several elements, with the tooltip and launcher card, and never shows the selector", async () => {
@@ -259,29 +258,226 @@ describe("diagnoseElementNotFound", () => {
     );
   });
 
-  it("finds an element behind a shadow root the lookup does not enter, and a host selector that finds no open root", async () => {
+  describe("shadow DOM", () => {
     const selector = 'select[name="lead_source"]';
-    const unrouted = await diagnoseElementNotFound(
-      files(),
-      { kind: "tooltip", query: "Lead source help" },
-      probe({ [selector]: [top(test(0, { shadowMatches: 2 }))] }),
-    );
-    const broken = await diagnoseElementNotFound(
+    const query = { kind: "tooltip" as const, query: "Lead source help" };
+    const hosted = (
+      hosts: string[],
+      domConfig?: Rec,
+    ): ReturnType<typeof files> =>
       files((all) => {
-        (tooltip(all).element as Rec).shadowRootSelectors = ["x-form"];
-      }),
-      { kind: "tooltip", query: "Lead source help" },
-      probe({ [selector]: [top(test(0, { brokenHostIndex: 0 }))] }),
-    );
+        (tooltip(all).element as Rec).shadowRootSelectors = hosts;
+        if (domConfig) {
+          const appData = all["app-data.json"] as unknown as Rec;
+          (appData.config as Rec).domConfig = domConfig;
+        }
+      });
+    const lookupOf = (result: DiagnosisResult) =>
+      result.gates.find((g) => g.id === "lookup");
 
-    expect(unrouted.verdict.causes[0]).toMatchObject({
-      ruleId: "SEL-06",
-      cardPageId: "1496973357",
-      params: { count: 2 },
+    it("finds an element behind an open shadow root the lookup does not enter", async () => {
+      const result = await diagnoseElementNotFound(
+        files(),
+        query,
+        probe({ [selector]: [top(test(0, { shadowMatches: 2 }))] }),
+      );
+
+      expect(result.verdict.causes[0]).toMatchObject({
+        ruleId: "SEL-06",
+        cardPageId: "1496973357",
+        params: { count: 2 },
+      });
+      expect(result.verdict.causes[0]?.fix).toContain("Studio");
     });
-    expect(broken.gates.find((g) => g.id === "lookup")).toMatchObject({
-      reason: "brokenShadowHost",
-      params: { index: 1, total: 1 },
+
+    it("says a recorded host chain opens another root than the one holding the element", async () => {
+      const result = await diagnoseElementNotFound(
+        hosted(["x-form"]),
+        query,
+        probe({ [selector]: [top(test(0, { shadowMatches: 1 }))] }),
+      );
+
+      expect(result.verdict.causes[0]?.ruleId).toBe("SEL-06");
+      expect(result.verdict.causes[0]?.summary).toContain(
+        "not in the one its 1 shadow host selector(s) open",
+      );
+    });
+
+    it("never advises picking again in Studio for an element only behind a closed root", async () => {
+      const result = await diagnoseElementNotFound(
+        files(),
+        query,
+        probe({ [selector]: [top(test(0, { closedShadowMatches: 1 }))] }),
+      );
+
+      expect(lookupOf(result)).toMatchObject({
+        status: "fail",
+        ruleId: "SEL-15",
+        reason: "closedShadowScope",
+      });
+      expect(result.verdict.causes[0]?.fix).toMatch(/does not help/);
+      expect(result.verdict.causes[0]?.fix).toMatch(/open mode/);
+      expect(result.notChecked).not.toContain("closed-shadow-roots");
+    });
+
+    it("tells a missing host from a renamed one by the matches left in shadow roots", async () => {
+      const notYet = await diagnoseElementNotFound(
+        hosted(["x-form"]),
+        query,
+        probe({
+          [selector]: [
+            top(test(0, { brokenHostIndex: 0, brokenHostCause: "missing" })),
+          ],
+        }),
+      );
+      const renamed = await diagnoseElementNotFound(
+        hosted(["x-form"]),
+        query,
+        probe({
+          [selector]: [
+            top(
+              test(0, {
+                brokenHostIndex: 0,
+                brokenHostCause: "missing",
+                shadowMatches: 1,
+              }),
+            ),
+          ],
+        }),
+      );
+
+      expect(lookupOf(notYet)).toMatchObject({
+        status: "fail",
+        ruleId: "SEL-13",
+        reason: "brokenShadowHost",
+        params: { index: 1, total: 1 },
+      });
+      expect(lookupOf(notYet)?.detail).toContain("not be rendered yet");
+      expect(lookupOf(notYet)?.detail).toContain("whole document");
+      expect(lookupOf(renamed)?.detail).toContain("probably renamed");
+    });
+
+    it("says the player can never open a closed root on the host chain", async () => {
+      const result = await diagnoseElementNotFound(
+        hosted(["x-shell", "x-form"]),
+        query,
+        probe({
+          [selector]: [
+            top(
+              test(0, {
+                brokenHostIndex: 1,
+                brokenHostCause: "closed",
+                closedShadowMatches: 1,
+              }),
+            ),
+          ],
+        }),
+      );
+
+      expect(result.verdict.status).toBe("cause_found");
+      expect(result.verdict.causes[0]).toMatchObject({
+        ruleId: "SEL-15",
+        params: { index: 2, total: 2 },
+      });
+      expect(result.verdict.causes[0]?.summary).toContain("closed");
+      expect(result.verdict.causes[0]?.fix).toContain("does not help");
+      expect(toolElementOf(result)?.element).toBe("absent");
+    });
+
+    it("leaves a host whose custom element is not defined yet open, and fails one with no root", async () => {
+      const notUpgraded = await diagnoseElementNotFound(
+        hosted(["x-form"]),
+        query,
+        probe({
+          [selector]: [
+            top(
+              test(0, { brokenHostIndex: 0, brokenHostCause: "notUpgraded" }),
+            ),
+          ],
+        }),
+      );
+      const noRoot = await diagnoseElementNotFound(
+        hosted(["div.form"]),
+        query,
+        probe({
+          [selector]: [
+            top(test(0, { brokenHostIndex: 0, brokenHostCause: "noRoot" })),
+          ],
+        }),
+      );
+
+      expect(lookupOf(notUpgraded)).toMatchObject({
+        status: "unknown",
+        ruleId: "SEL-16",
+        reason: "shadowHostNotUpgraded",
+      });
+      expect(notUpgraded.verdict.status).toBe("candidates");
+      expect(lookupOf(noRoot)).toMatchObject({
+        status: "fail",
+        ruleId: "SEL-16",
+        reason: "shadowHostNoRoot",
+      });
+    });
+
+    it("does not pass an element the player found only by falling back to the document", async () => {
+      const result = await diagnoseElementNotFound(
+        hosted(["x-form"]),
+        query,
+        probe({
+          [selector]: [
+            top(test(1, { brokenHostIndex: 0, brokenHostCause: "missing" })),
+          ],
+        }),
+      );
+
+      expect(lookupOf(result)).toMatchObject({
+        status: "unknown",
+        ruleId: "SEL-13",
+        reason: "shadowHostFallback",
+        params: { count: 1 },
+      });
+      expect(result.verdict.status).not.toBe("no_cause_in_data");
+    });
+
+    it("names the off shadow DOM support as a possible cause for an element found inside a shadow root", async () => {
+      const off = await diagnoseElementNotFound(
+        hosted(["x-form"], { enableShadowDOMSupport: false }),
+        query,
+        probe({ [selector]: [top(test(1))] }),
+      );
+      const on = await diagnoseElementNotFound(
+        hosted(["x-form"], { enableShadowDOMSupport: true }),
+        query,
+        probe({ [selector]: [top(test(1))] }),
+      );
+      const light = await diagnoseElementNotFound(
+        files(),
+        query,
+        probe({ [selector]: [top(test(1))] }),
+      );
+
+      expect(off.verdict).toMatchObject({
+        status: "candidates",
+        causes: [{ ruleId: "SEL-17" }],
+      });
+      expect(off.verdict.headline).toContain("shadow DOM support is off");
+      expect(on.gates.find((g) => g.ruleId === "SEL-17")?.status).toBe("pass");
+      expect(on.verdict.status).toBe("no_cause_in_data");
+      expect(light.gates.some((g) => g.ruleId === "SEL-17")).toBe(false);
+    });
+
+    it("says nothing of shadow DOM support behind a closed root, where no setting helps", async () => {
+      const result = await diagnoseElementNotFound(
+        hosted(["x-form"]),
+        query,
+        probe({
+          [selector]: [
+            top(test(0, { brokenHostIndex: 0, brokenHostCause: "closed" })),
+          ],
+        }),
+      );
+
+      expect(result.gates.some((g) => g.ruleId === "SEL-17")).toBe(false);
     });
   });
 
@@ -390,6 +586,7 @@ describe("diagnoseElementNotFound", () => {
       status: "candidates",
       nextCheck: "openItemPage",
     });
+    expect(result.notChecked).toContain("closed-shadow-roots");
   });
 
   describe("workflows", () => {

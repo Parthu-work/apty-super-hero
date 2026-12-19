@@ -63,6 +63,19 @@ describe("the 4.x case run (WP10)", () => {
       f["flow-18515.json"] = [
         { id: 1, elementIdentificationType: 3, CSS: "#name" },
         { id: 2, elementIdentificationType: 4, XPath: "//b" },
+        {
+          id: 3,
+          elementIdentificationType: 1,
+          attachTo: "button.go",
+          shadowRoots: ["x-shell", "x-form"],
+        },
+        { id: 4, elementIdentificationType: 1, attachTo: "a.home" },
+        {
+          id: 5,
+          elementIdentificationType: 3,
+          CSS: "#in-frame",
+          iFramePath: "iframe#main",
+        },
       ];
     });
     const readPage = vi.fn(async () =>
@@ -80,6 +93,20 @@ describe("the 4.x case run (WP10)", () => {
       steps: [
         { id: "1", type: 3, selector: "#name" },
         { id: "2", type: 4, selector: "//b" },
+        {
+          id: "5",
+          type: 3,
+          selector: "#in-frame",
+          framePath: ["iframe#main"],
+        },
+      ],
+      shadowSteps: [
+        { id: "1", selector: "#name", shadowRoots: [] },
+        {
+          id: "3",
+          selector: "button.go",
+          shadowRoots: ["x-shell", "x-form"],
+        },
       ],
     });
     expect(result.issues.map((c) => c.ruleId)).toContain("FL4-F4-32");

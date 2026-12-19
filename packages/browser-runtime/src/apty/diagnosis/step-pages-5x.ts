@@ -40,6 +40,9 @@ const FOUND = new Set([
   "framePathDepth",
   "framePathOther",
   "shadowScope",
+  "closedShadowRoot",
+  "closedShadowScope",
+  "shadowHostNoRoot",
 ]);
 
 type Presence = "here" | "missing" | "open";

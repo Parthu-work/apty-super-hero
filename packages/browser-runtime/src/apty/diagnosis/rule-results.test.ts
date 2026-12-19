@@ -298,7 +298,9 @@ describe("segment and visibility rows decided on the page (SE flow WP5)", () => 
         matchCount,
         renderedCount: rendered ? matchCount : 0,
         brokenHostIndex: null,
+        brokenHostCause: null,
         shadowMatches: 0,
+        closedShadowMatches: 0,
         chosen: matchCount > 0 ? { rendered, inViewport: true } : null,
       },
     });

@@ -10,6 +10,7 @@ import type { FrameRead4x } from "../probes/frame-elements-4x.js";
 import type { SegmentDataKeys, SnippetAttributes } from "../probes/page-4x.js";
 import type { CspAllows } from "../probes/page-csp.js";
 import type { ScriptLookups } from "../probes/script-lookups.js";
+import type { ShadowRead4x } from "../probes/shadow-4x.js";
 import type { WorldReads } from "../probes/world-reads.js";
 import { isRec, type Rec, records, text } from "./pack-kit.js";
 
@@ -43,6 +44,8 @@ export interface PageFacts4x {
   elements?: Record<string, ElementOnPage>;
   /** The same lookups in each child frame; absent when the frames were not read. */
   frames?: readonly FrameRead4x[];
+  /** F4-89/F4-90: the top page's shadow-root reads, by step ID; absent when not read. */
+  shadow?: Record<string, ShadowRead4x>;
   /** D-01 / SCR-13 inputs, as `Page4xRead` holds them. */
   playerRoot?: "none" | "rendered" | "isolated";
   windowVarJs?: boolean;

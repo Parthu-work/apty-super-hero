@@ -28,7 +28,9 @@ const test = (matchCount: number) => ({
   matchCount,
   renderedCount: matchCount,
   brokenHostIndex: null,
+  brokenHostCause: null,
   shadowMatches: 0,
+  closedShadowMatches: 0,
   chosen: matchCount ? { rendered: true, inViewport: true } : null,
 });
 

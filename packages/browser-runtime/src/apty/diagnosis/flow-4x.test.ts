@@ -678,6 +678,75 @@ describe("4.x flow groups: launch and steps (WP9)", () => {
     ).toBe(true);
   });
 
+  it("F4-89 / F4-90 / F4-91: shadow roots replace a CSS step's absent row, check a picked step's hosts, and name the support flag once", () => {
+    const setSteps = (f: Files) => {
+      f["flow-18515.json"] = STEPS([
+        {},
+        {
+          elementIdentificationType: 1,
+          attachTo: "button.go",
+          shadowRoots: ["x-form"],
+        },
+      ]);
+    };
+    const page = (
+      shadow: PageFacts4x["shadow"],
+      mode: PageFacts4x["mode"] = "injected",
+    ): PageFacts4x => ({
+      ...basePage,
+      mode,
+      elements: { "1": "absent" },
+      shadow,
+    });
+    const both = {
+      "1": {
+        brokenHost: null,
+        state: "absent" as const,
+        openMatches: 1,
+        closedMatches: 0,
+      },
+      "2": {
+        brokenHost: null,
+        state: "present" as const,
+        openMatches: 0,
+        closedMatches: 0,
+      },
+    };
+    const off = run("Create a lead", ["S-STEP"], setSteps, page(both));
+    expect(row(off, "FL4-F4-90")).toMatchObject({ status: "unknown" });
+    expect(rowsOf(off, "FL4-F4-32")).toEqual([]);
+    expect(row(off, "FL4-F4-89")?.status).toBe("pass");
+    expect(rowsOf(off, "FL4-F4-91")).toHaveLength(1);
+    expect(row(off, "FL4-F4-91")).toMatchObject({ status: "unknown" });
+    expect(row(off, "FL4-F4-91")?.label).toMatch(/^Step 2:/);
+
+    const on = run(
+      "Create a lead",
+      ["S-STEP"],
+      (f) => {
+        setSteps(f);
+        flag(f, "shadowRootsPlayer", true);
+        (f["app-data.json"] as Rec).config = {
+          customConfig: { baseTag: "FIXTURE", isShadowDOMSupportEnabled: true },
+        };
+      },
+      page(both),
+    );
+    expect(row(on, "FL4-F4-90")?.status).toBe("info");
+    expect(row(on, "FL4-F4-91")?.status).toBe("pass");
+    expect(row(on, "FL4-F4-91")?.label).toMatch(/^Step 1, Step 2:/);
+
+    const plain = run(
+      "Create a lead",
+      ["S-STEP"],
+      setSteps,
+      page({ "1": { ...both["1"], openMatches: 0 } }),
+    );
+    expect(row(plain, "FL4-F4-32")).toMatchObject({ status: "unknown" });
+    expect(row(plain, "FL4-F4-90")).toBeUndefined();
+    expect(row(plain, "FL4-F4-91")).toBeUndefined();
+  });
+
   it("F4-31: a step with no selector fails; element selection and custom script stay ?", () => {
     const out = run("Create a lead", ["S-STEP"], (f) => {
       f["flow-18515.json"] = STEPS([
