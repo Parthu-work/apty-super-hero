@@ -65,9 +65,7 @@ export function widgetLanguage5x(
   page: LocalePage5x,
 ): WidgetLanguage {
   if (page.language) return { code: page.language, how: "named" };
-  const file = fileOf(evidence, "application-locales.json");
-  if (file.status !== "ok") return { how: "none" };
-  const enabled = records(file.json).filter((r) => r.enabled === true);
+  const enabled = enabledLocales(evidence);
   const codes = enabled.flatMap((r) => text(r.localeCode) ?? []);
   if (codes.length === 0) return { how: "none" };
   if (codes.length === 1) return { code: codes[0], how: "only" };
@@ -76,6 +74,13 @@ export function widgetLanguage5x(
   const host = page.htmlLang?.split("-")[0];
   if (host && codes.includes(host)) return { likely: host, how: "html" };
   return { likely: codes[0], how: "first" };
+}
+
+function enabledLocales(evidence: ClientEvidence): Rec[] {
+  const file = fileOf(evidence, "application-locales.json");
+  return file.status === "ok"
+    ? records(file.json).filter((r) => r.enabled === true)
+    : [];
 }
 
 const HOW: Record<WidgetLanguage["how"], string> = {
@@ -102,6 +107,68 @@ function languageFinding(decided: WidgetLanguage): Finding | undefined {
     label: "The widget's language",
     status: "unknown",
     reason: `Without a choice of the user's own, the widget shows ${decided.likely} (${HOW[decided.how]}). A language the user picked in the widget is kept in the extension's storage, which the Agent does not read: name the user's language to decide it.`,
+  };
+}
+
+/**
+ * G5-15: the player reads `<html lang>` only after the user's stored choice
+ * and the default language, and only the part before "-"
+ * (`locale/locale.service.ts:30-54`), so a page in another enabled language
+ * can still show the widget in the default one.
+ */
+function pageLanguageFinding(
+  evidence: ClientEvidence,
+  page: LocalePage5x,
+  decided: WidgetLanguage,
+): Finding | undefined {
+  const html = page.htmlLang?.trim();
+  const widget = decided.code ?? decided.likely;
+  if (!html || !widget || decided.how === "named") return undefined;
+  const host = html.split("-")[0] ?? html;
+  const base = row("LO5-G5-15", "G5-15", "Item", "page-language");
+  if (host === widget) {
+    return {
+      ...base,
+      label: `The widget's language matches the page's (${widget})`,
+      status: "pass",
+    };
+  }
+  const codes = enabledLocales(evidence).flatMap(
+    (r) => text(r.localeCode) ?? [],
+  );
+  const label = `The page is in ${html}; the widget ${decided.code ? "shows" : "starts in"} ${widget}`;
+  const evidenceLines = [
+    `<html lang> = ${html}; enabled languages ${codes.join(", ")}`,
+  ];
+  const pick = `Ask the user to pick ${codes.includes(host) ? host : html} in the widget's language menu: the player keeps that choice.`;
+  if (decided.how === "default" && codes.includes(host)) {
+    return {
+      ...base,
+      label,
+      status: "unknown",
+      candidate: true,
+      reason: `The 5.x player takes the application's default language (${widget}) before the page's own language, so the widget starts in ${widget} although ${host} is enabled. It follows the page's language only when no enabled language is the default.`,
+      fix: pick,
+      evidence: evidenceLines,
+    };
+  }
+  if (!codes.includes(host) && codes.includes(html)) {
+    return {
+      ...base,
+      label,
+      status: "unknown",
+      candidate: true,
+      reason: `The player compares only the part of the page's language before "-" (${host}) with the enabled languages, so the enabled ${html} never matches it; the widget ${decided.code ? "shows" : "starts in"} ${widget}, ${HOW[decided.how]}.`,
+      fix: pick,
+      evidence: evidenceLines,
+    };
+  }
+  return {
+    ...base,
+    label,
+    status: "info",
+    reason: `${host} is not an enabled language of the application, so the widget ${decided.code ? "shows" : "starts in"} ${widget}, ${HOW[decided.how]}.`,
+    evidence: evidenceLines,
   };
 }
 
@@ -162,6 +229,59 @@ function mixFinding(
   };
 }
 
+/** The list's checks that drop a 5.x workflow for missing text (`mappers/workflow.mapper.ts:38-43`, `cdn/cdn.service.ts:408`, both @719b998). */
+function dropsWorkflow(item: Rec, missing: readonly string[]): boolean {
+  return (
+    missing.includes("name") ||
+    (item.enableSuccess === true && missing.includes("successMessage")) ||
+    (item.enableFeedback === true && missing.includes("feedbackMessage"))
+  );
+}
+
+/**
+ * G5-16: a field the reader's row lacks falls back to English only, never
+ * to the application's default language (`DEFAULT_LOCALE = 'en'`,
+ * `shared/core/src/constants.ts:5`; `locale-fallback.ts:18-33`). G5-14
+ * covers what English fills; this names what neither row has while the
+ * default language's row does.
+ */
+function defaultGapFinding(
+  item: Rec,
+  language: string,
+  preferred: string | undefined,
+  file: string,
+): Finding | undefined {
+  if (!preferred || preferred === DEFAULT_LOCALE || preferred === language) {
+    return undefined;
+  }
+  const rows = records(item.locales);
+  const own = rows.find((r) => r.locale === language);
+  const en = rows.find((r) => r.locale === DEFAULT_LOCALE);
+  const fallback = rows.find((r) => r.locale === preferred);
+  if (!fallback) return undefined;
+  const missing = Object.keys(fallback).filter(
+    (field) =>
+      !NOT_TEXT.has(field) &&
+      filled(fallback[field]) &&
+      !filled(own?.[field]) &&
+      !filled(en?.[field]),
+  );
+  if (missing.length === 0) return undefined;
+  const fields = missing.join(", ");
+  const subject = text(item.sourceId) ?? labelOf(item);
+  const dropped = file === "workflow.json" && dropsWorkflow(item, missing);
+  return {
+    ...row("LO5-G5-16", "G5-16", "Item", subject),
+    label: `Missing ${language} text is not taken from ${preferred}`,
+    status: "fail",
+    reason: `The ${language} text lacks ${fields}. The player falls back only to English, never to the application's default language ${preferred}, and ${en ? "the English text lacks them too" : "the item has no English text"}, so it has no text for ${fields} although ${preferred} has it.${dropped ? ` The widget list leaves this workflow out in ${language}.` : ""}`,
+    fix: `In Studio, add the ${language} or English text for ${fields} and publish again.`,
+    evidence: [
+      `${file}: ${language} and en lack ${fields}; ${preferred} has them`,
+    ],
+  };
+}
+
 function namedAcrossFiles(
   input: GroupInputBase,
 ): { item: Rec; file: string } | undefined {
@@ -188,12 +308,24 @@ export function runLocale5x(input: LocaleGroupInput): GroupOutput {
   const out: Finding[] = [];
   const language = languageFinding(decided);
   if (language) out.push(language);
+  const page = pageLanguageFinding(input.evidence, input.page, decided);
+  if (page) out.push(page);
   const named = namedAcrossFiles(input);
-  const mix =
-    named && decided.code
-      ? mixFinding(named.item, decided.code, named.file)
-      : undefined;
-  if (mix) out.push(mix);
+  if (named && decided.code) {
+    const mix = mixFinding(named.item, decided.code, named.file);
+    if (mix) out.push(mix);
+    const preferred = text(
+      enabledLocales(input.evidence).find((r) => r.isDefault === true)
+        ?.localeCode,
+    );
+    const gap = defaultGapFinding(
+      named.item,
+      decided.code,
+      preferred,
+      named.file,
+    );
+    if (gap) out.push(gap);
+  }
   return collect(V, out);
 }
 

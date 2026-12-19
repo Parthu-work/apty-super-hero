@@ -58,6 +58,12 @@ import {
 import { regexOutcomeOf } from "./regex-outcomes.js";
 import { inputsSentence, ruleInputs4x } from "./rule-inputs-4x.js";
 import {
+  boundText,
+  contentLanguages4x,
+  languageBound,
+  type SelectorFormat,
+} from "./selector-language.js";
+import {
   cssShadowRow4x,
   livesInShadow4x,
   pickedShadowRows4x,
@@ -1447,6 +1453,68 @@ function autopilotFinding(ctx: Ctx, steps: Rec[]): Finding | undefined {
 }
 
 /** Studio's `DecisionConditionType.CustomScript` (editor-ui api-models.types.ts:401-406@bbb4cbc). */
+/**
+ * The selector the 4.x player runs for a step: the picked `attachTo` (CSS)
+ * for type 1, `CSS`, `XPath`, and for type 5 the text-only `jQuerySelector`
+ * (element-identification.helpers.ts:254-268); a custom script is code.
+ */
+function playedSelector4x(
+  step: Rec,
+): { selector: string; format: SelectorFormat } | undefined {
+  const type = Number(step.elementIdentificationType) || 1;
+  const pick = (value: unknown, format: SelectorFormat) => {
+    const selector = text(value);
+    return selector ? { selector, format } : undefined;
+  };
+  if (type === 1) return pick(step.attachTo, "css");
+  if (type === 3) return pick(step.CSS, "css");
+  if (type === 4) return pick(step.XPath, "xpath");
+  if (type === 5) return pick(step.jQuerySelector, "jquery");
+  return undefined;
+}
+
+/**
+ * F4-93: content keyed by locale (`flow.name[localeId]`) is shown in
+ * several languages, and a step selector that reads the element's text or a
+ * localized attribute matches only in the language it was selected in.
+ */
+function languageFinding4x(
+  ctx: Ctx,
+  step: Rec,
+  where: string,
+  located: ElementWhere4x,
+): Finding | undefined {
+  const langs = fileOf(ctx.input.evidence, "langs.json");
+  const listed = langs.status === "ok" ? records(langs.json) : [];
+  const languages = contentLanguages4x(ctx.flow, listed).map(
+    (id) =>
+      text(listed.find((l) => String(l.id) === id)?.code) ?? `locale ${id}`,
+  );
+  if (languages.length < 2) return undefined;
+  const played = playedSelector4x(step);
+  const bound = played ? languageBound(played.selector, played.format) : [];
+  if (bound.length === 0) return undefined;
+  const what = boundText(bound);
+  const found =
+    located.kind !== "unprobed" &&
+    located.kind !== "no-frame" &&
+    (located.state === "present" || located.state === "not_visible");
+  return {
+    ruleId: "FL4-F4-93",
+    condition: "F4-93",
+    group: "Element",
+    subject: String(step.id),
+    label: `${where}: its selector reads ${what}, which changes with the page's language`,
+    status: found ? "info" : "unknown",
+    ...(found ? {} : { candidate: true }),
+    reason: `${where} of "${ctx.name}" is found by ${what}, and this flow has text in ${languages.length} languages (${languages.join(", ")}). ${found ? "Its element is found on this page, but on a page in another language" : "On a page in another language than the one it was selected in"} the same selector can match nothing; then ${stepEnd(ctx, step, true)}.`,
+    fix: `If it fails only for users of another language, select the step's element again in 4.x Studio with a selector that does not use ${what} (an ID or another stable attribute), publish and reload.`,
+    evidence: [
+      `step ${String(step.id)}: the selector reads ${what}; flow languages ${languages.join(", ")}`,
+    ],
+  };
+}
+
 const CUSTOM_SCRIPT_CONDITION = 3;
 
 /**
@@ -1656,6 +1724,10 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
         });
         if (type === 1 && !framePath) out.push(...pickedShadowRows4x(shadow));
       }
+    }
+    if (!floating) {
+      const language = languageFinding4x(ctx, step, label(i), located);
+      if (language) out.push(language);
     }
     // F4-34 / F4-72.
     if (isRec(step.condition) && records(step.condition.operands).length > 0) {

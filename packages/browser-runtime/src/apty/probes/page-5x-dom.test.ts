@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
-import { laterAndLangInPage, openDialogsInPage } from "./page-5x";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  laterAndLangInPage,
+  openDialogsInPage,
+  routeMovedInPage,
+} from "./page-5x";
 
 describe("laterAndLangInPage (A5-04, G5-13)", () => {
   afterEach(() => {
@@ -89,5 +93,38 @@ describe("openDialogsInPage (A5-07)", () => {
     expect(openDialogsInPage()).toEqual([]);
     toolItems();
     expect(openDialogsInPage()).toEqual([]);
+  });
+});
+
+describe("routeMovedInPage (SPA5-01)", () => {
+  const loadedAt = (name: string | undefined) =>
+    vi
+      .spyOn(performance, "getEntriesByType")
+      .mockReturnValue(
+        name === undefined ? [] : ([{ name }] as unknown as PerformanceEntry[]),
+      );
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    history.replaceState(null, "", "/");
+  });
+
+  it("names the parts of the address that moved since the document loaded, never the address", () => {
+    loadedAt(`${location.origin}/orders?tab=open#top`);
+    history.replaceState(null, "", "/orders/42?tab=open#items");
+    const moved = routeMovedInPage();
+    expect(moved).toEqual(["path", "hash"]);
+    expect(JSON.stringify(moved)).not.toContain("orders");
+  });
+
+  it("is empty when the address did not move, and unknown without a same-origin entry", () => {
+    loadedAt(`${location.origin}/`);
+    expect(routeMovedInPage()).toEqual([]);
+    vi.restoreAllMocks();
+    loadedAt(undefined);
+    expect(routeMovedInPage()).toBeNull();
+    vi.restoreAllMocks();
+    loadedAt("https://elsewhere.example/");
+    expect(routeMovedInPage()).toBeNull();
   });
 });

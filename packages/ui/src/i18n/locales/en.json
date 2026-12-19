@@ -2214,6 +2214,7 @@
       "outOfView": "{{where}}: matches one rendered element outside the visible part of the page",
       "oneMatch": "{{where}}: matches exactly one rendered element in view",
       "dynamicValue": "{{where}}: holds {{count}} generated-looking value(s), which often change after a reload",
+      "languageBound": "{{where}}: reads {{what}}, which changes with the page's language, and this content has {{count}} languages",
       "elementRead": "{{where}} is identified by {{type}}; frame path {{frames}} level(s), shadow hosts {{hosts}}",
       "screenGated": "{{where}} is screen-gated: the player resolves it only when the screen on display has the token it was captured with, which this check cannot compute. On any other screen Apty finds nothing, even when the selector matches",
       "screenTokenIgnored": "{{where}} carries a screen token, but the application has no screen token function, so the player ignores it",

@@ -20,6 +20,8 @@ export type ElementOnPage = "present" | "not_visible" | "absent" | "unknown";
 export interface PageFacts4x {
   /** `window.top.location.href`, which every 4.x URL rule tests. */
   url?: string;
+  /** SPA4-01: the parts of the address that changed since the page loaded; absent when not read. */
+  routeMoved?: readonly ("path" | "search" | "hash")[];
   mode?: "extension" | "injected";
   /** `document.getElementsByTagName(baseTag)[0]` exists for app-data's baseTag. */
   baseTagPresent?: boolean;

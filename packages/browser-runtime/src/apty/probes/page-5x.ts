@@ -71,6 +71,30 @@ export function laterAndLangInPage(): {
   return { later, ...(lang ? { htmlLang: lang.slice(0, 32) } : {}) };
 }
 
+/**
+ * SPA5-01: which parts of the top page's address changed since its document
+ * loaded, comparing the navigation entry's address with the current one.
+ * Read in the isolated world; no address leaves the page. Null when the
+ * entry is missing or on another origin. Serialised on its own by
+ * `chrome.scripting`.
+ */
+export function routeMovedInPage(): ("path" | "search" | "hash")[] | null {
+  try {
+    const entry = performance.getEntriesByType("navigation")[0];
+    if (!entry?.name) return null;
+    const loaded = new URL(entry.name);
+    const now = new URL(location.href);
+    if (loaded.origin !== now.origin) return null;
+    const moved: ("path" | "search" | "hash")[] = [];
+    if (loaded.pathname !== now.pathname) moved.push("path");
+    if (loaded.search !== now.search) moved.push("search");
+    if (loaded.hash !== now.hash) moved.push("hash");
+    return moved;
+  } catch {
+    return null;
+  }
+}
+
 export type OpenDialog =
   | { kind: "announcement"; key: string }
   | { kind: "knowledgeContent" | "checklistSuccess" | "workflowStep" };
@@ -144,6 +168,7 @@ export async function pageFacts5xOnTab(
   builtIns?: PageBuiltIns;
   csp?: PageCsp;
   injectedUrls?: InjectedUrls5x;
+  routeMoved?: ("path" | "search" | "hash")[];
 }> {
   if (tabId === undefined) return {};
   const [
@@ -156,6 +181,7 @@ export async function pageFacts5xOnTab(
     dialogs,
     builtIns,
     csp,
+    routeMoved,
   ] = await Promise.all([
     chrome.scripting
       .executeScript({ target: { tabId }, func: loadedAtInPage })
@@ -208,6 +234,16 @@ export async function pageFacts5xOnTab(
       .catch(() => [])
       .then((meta) => pageCspOf(tabId, meta))
       .catch(() => undefined),
+    chrome.scripting
+      .executeScript({
+        target: { tabId, frameIds: [0] },
+        func: routeMovedInPage,
+      })
+      .then(
+        ([first]) =>
+          first?.result as ReturnType<typeof routeMovedInPage> | undefined,
+      )
+      .catch(() => undefined),
   ]);
   const config =
     probe?.ok && probe.config.version === "5.x" ? probe.config : undefined;
@@ -233,6 +269,7 @@ export async function pageFacts5xOnTab(
         }
       : undefined;
   return {
+    ...(routeMoved ? { routeMoved } : {}),
     ...(csp ? { csp } : {}),
     ...(injectedUrls ? { injectedUrls } : {}),
     later: laterAndLang?.later ?? "unknown",

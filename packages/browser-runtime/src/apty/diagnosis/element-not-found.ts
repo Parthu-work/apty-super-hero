@@ -42,6 +42,12 @@ import {
   withNamedAs,
 } from "./pack-kit.js";
 import { rejectedFileCause } from "./schema-causes.js";
+import {
+  boundText,
+  contentLanguages5x,
+  languageBound,
+  type SelectorFormat,
+} from "./selector-language.js";
 import type { ToolElement } from "./tooltip-5x.js";
 import {
   type Cause,
@@ -72,6 +78,7 @@ const CARD_SCROLL = "1496253303";
 const VERIFIED_ON =
   "5.x code, commit 4c406d5, 2026-09-22, and support cases; not runtime-verified";
 const APP_DATA = "app-data.json";
+const APP_LOCALES = "application-locales.json";
 
 type ElementKind = Extract<
   ContentKind,
@@ -156,11 +163,11 @@ function gate(
 
 /**
  * Names of the files the pack reads for a kind, with app-data.json for the
- * application's screen token function; a workflow's steps come from its own
- * file (`stepFileFor`).
+ * application's screen token function and the application's languages for
+ * SEL-18; a workflow's steps come from its own file (`stepFileFor`).
  */
 export function elementFilesFor(kind: ContentKind): string[] {
-  return [KINDS[kind].file, APP_DATA];
+  return [KINDS[kind].file, APP_DATA, APP_LOCALES];
 }
 
 /**
@@ -1403,10 +1410,34 @@ async function checkElementNotFound(
   }
 
   const tokens = screenTokensOf(evidence);
+  const languages = contentLanguages5x(
+    item,
+    fileOf(evidence, APP_LOCALES).status === "ok"
+      ? fileOf(evidence, APP_LOCALES).json
+      : undefined,
+  );
   const findings: Finding[] = [];
   for (const part of chosen) {
+    const found = await partFinding(
+      kind,
+      part,
+      probe,
+      q.step !== undefined,
+      tokens,
+    );
+    const language = languageFinding(part, languages, found);
     findings.push(
-      await partFinding(kind, part, probe, q.step !== undefined, tokens),
+      language
+        ? {
+            gates: [...found.gates, ...language.gates],
+            causes: found.causes,
+            candidates: [
+              ...(found.candidates ?? []),
+              ...(language.candidates ?? []),
+            ],
+            nexts: found.nexts,
+          }
+        : found,
     );
   }
   const inShadow = chosen.filter(
@@ -1550,6 +1581,84 @@ function shadowSupportFinding(
       ),
     ],
     nexts: ["checkTiming"],
+  };
+}
+
+/** The lookups that found the element on this page: the selector works in the page's language. */
+const MATCHED: ReadonlySet<string> = new Set([
+  "oneMatch",
+  "severalMatches",
+  "notRendered",
+  "outOfView",
+]);
+
+/** The selector the player runs for an element, in its own syntax; a custom script is code and is left out. */
+function playedSelector(
+  element: Rec | null | undefined,
+): { selector: string; format: SelectorFormat } | undefined {
+  if (!element || typeof element !== "object") return undefined;
+  const type = text(element.identificationType);
+  if (type === "JQUERY_SELECTION") {
+    const selector = text(element.jquerySelector);
+    return selector ? { selector, format: "jquery" } : undefined;
+  }
+  const active = type ? ACTIVE[type] : undefined;
+  const selector = active ? text(element[active.field]) : undefined;
+  return active && selector ? { selector, format: active.language } : undefined;
+}
+
+/**
+ * SEL-18: a selector that reads the element's text or a localized attribute
+ * stops matching when the page is shown in another of the content's
+ * languages (see `selector-language.ts`). A selector that matches here is
+ * only a risk; one that matched nothing, or was not run, is a candidate.
+ */
+function languageFinding(
+  part: Part,
+  languages: readonly string[],
+  found: Finding,
+): Finding | undefined {
+  if (languages.length < 2) return undefined;
+  const played = playedSelector(part.element as Rec | null | undefined);
+  const bound = played ? languageBound(played.selector, played.format) : [];
+  if (bound.length === 0) return undefined;
+  const label = where(part);
+  const what = boundText(bound);
+  const matched = found.gates.some((g) => MATCHED.has(g.reason));
+  const params = {
+    part: part.part,
+    n: part.n,
+    what,
+    count: languages.length,
+  };
+  const evidence = [
+    `${label}: the selector reads ${what}; content languages ${languages.join(", ")}`,
+  ];
+  const detail = `${label}: the selector reads ${what}, which changes with the page's language, and this content has ${languages.length} languages (${languages.join(", ")}). ${matched ? "It matches on this page, but on a page in another language" : "On a page in another language than the one it was selected in"} the same selector can match nothing.`;
+  const row = gate(
+    "selector-values",
+    matched ? "info" : "unknown",
+    "SEL-18",
+    "languageBound",
+    detail,
+    params,
+    evidence,
+  );
+  if (matched) return { gates: [row], causes: [], nexts: [] };
+  return {
+    gates: [row],
+    causes: [],
+    candidates: [
+      cause(
+        "SEL-18",
+        SELECTOR_CARD,
+        params,
+        detail,
+        `If it fails only for users of another language, select the element again in Studio with a selector that does not use ${what} (an ID or another stable attribute), then publish.`,
+        evidence,
+      ),
+    ],
+    nexts: [],
   };
 }
 

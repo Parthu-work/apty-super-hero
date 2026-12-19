@@ -906,10 +906,11 @@ describe("diagnoseElementNotFound", () => {
       expect(text).not.toContain("secret-program");
     };
 
-    it("loads app-data.json with the item's file, for the application's screen token function", () => {
+    it("loads app-data.json and the application's languages with the item's file", () => {
       expect(elementFilesFor("tooltip")).toEqual([
         "tooltip.json",
         "app-data.json",
+        "application-locales.json",
       ]);
     });
 
@@ -1233,5 +1234,95 @@ describe("toolElementOf (Phase 2 step 4: the probe's answer for a tooltip, launc
         ]),
       ),
     ).toBeUndefined();
+  });
+
+  describe("selectors that read the page's language (SEL-18)", () => {
+    const localized = (
+      element: Rec,
+      locales: string[] = ["en", "fr"],
+      enabled: string[] = [],
+    ) =>
+      files((all) => {
+        const item = tooltip(all);
+        item.element = { ...(item.element as Rec), ...element };
+        item.locales = locales.map((locale) => ({
+          locale,
+          contentHTML: "<p>Help</p>",
+        }));
+        all["application-locales.json"] = enabled.map((localeCode) => ({
+          localeCode,
+          enabled: true,
+        }));
+      });
+    const sel18 = (result: DiagnosisResult) =>
+      result.gates.find((g) => g.ruleId === "SEL-18");
+
+    it("notes a matching aria-label selector as a risk, not a cause, when the content has two languages", async () => {
+      const result = await diagnoseElementNotFound(
+        localized({ pickedSelector: 'button[aria-label="Save"]' }),
+        { kind: "tooltip", query: "Lead source help" },
+        probe({ 'button[aria-label="Save"]': [top(test(1))] }),
+      );
+      expect(sel18(result)).toMatchObject({
+        status: "info",
+        reason: "languageBound",
+        params: { what: "aria-label", count: 2 },
+      });
+      expect(sel18(result)?.detail).toContain("It matches on this page");
+      expect(result.verdict.status).toBe("no_cause_in_data");
+      expect(JSON.stringify(result)).not.toContain("Save");
+    });
+
+    it("offers a text-only jQuery selection that was not run as a candidate, counting the enabled languages", async () => {
+      const result = await diagnoseElementNotFound(
+        localized(
+          {
+            identificationType: "JQUERY_SELECTION",
+            jquerySelector: 'a:contains("Next")',
+          },
+          ["en"],
+          ["en", "de"],
+        ),
+        { kind: "tooltip", query: "Lead source help" },
+        probe({}),
+      );
+      expect(sel18(result)).toMatchObject({
+        status: "unknown",
+        params: { what: "visible text", count: 2 },
+      });
+      expect(result.verdict.status).toBe("candidates");
+      expect(result.verdict.causes.map((c) => c.ruleId)).toContain("SEL-18");
+    });
+
+    it("adds the risk beside the no-match cause of an XPath on the element's text", async () => {
+      const result = await diagnoseElementNotFound(
+        localized({
+          identificationType: "XPATH",
+          xPath: "//button[normalize-space()='Enregistrer']",
+        }),
+        { kind: "tooltip", query: "Lead source help" },
+        probe({}),
+      );
+      expect(sel18(result)?.status).toBe("unknown");
+      expect(result.verdict.status).toBe("cause_found");
+      expect(result.verdict.causes.map((c) => c.ruleId)).not.toContain(
+        "SEL-18",
+      );
+    });
+
+    it("says nothing for one language or a language-neutral selector", async () => {
+      const one = await diagnoseElementNotFound(
+        localized({ pickedSelector: 'button[title="Save"]' }, ["en"]),
+        { kind: "tooltip", query: "Lead source help" },
+        probe({}),
+      );
+      expect(sel18(one)).toBeUndefined();
+      const neutral = await diagnoseElementNotFound(
+        localized({}),
+        { kind: "tooltip", query: "Lead source help" },
+        probe({ 'select[name="lead_source"]': [top(test(1))] }),
+      );
+      expect(sel18(neutral)).toBeUndefined();
+    });
   });
 });

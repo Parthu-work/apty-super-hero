@@ -678,6 +678,35 @@ describe("4.x flow groups: launch and steps (WP9)", () => {
     ).toBe(true);
   });
 
+  it("F4-93: a step selector on text or a localized attribute is a language risk when the flow has several languages", () => {
+    const setSteps = (f: Files) => {
+      f["flow-18515.json"] = STEPS([
+        { CSS: 'button[title="Save"]' },
+        { elementIdentificationType: 5, jQuerySelector: 'a:contains("Next")' },
+      ]);
+    };
+    const out = run("Create a lead", ["S-STEP"], setSteps, {
+      ...basePage,
+      elements: { "1": "present" },
+    });
+    const [css, jquery] = rowsOf(out, "FL4-F4-93");
+    expect(css).toMatchObject({ status: "info", group: "Element" });
+    expect(css?.label).toContain("reads title");
+    expect(css?.reason).toContain("2 languages (en, fr)");
+    expect(jquery).toMatchObject({ status: "unknown" });
+    expect(jquery?.label).toContain("reads visible text");
+    expect(out.causes.find((c) => c.ruleId === "FL4-F4-93")?.kind).toBe(
+      "candidate",
+    );
+    expect(JSON.stringify(out)).not.toContain("Next");
+
+    const oneLanguage = run("Create a lead", ["S-STEP"], (f) => {
+      setSteps(f);
+      f["langs.json"] = [{ id: 1, code: "en" }];
+    });
+    expect(rowsOf(oneLanguage, "FL4-F4-93")).toEqual([]);
+  });
+
   it("F4-89 / F4-90 / F4-91: shadow roots replace a CSS step's absent row, check a picked step's hosts, and name the support flag once", () => {
     const setSteps = (f: Files) => {
       f["flow-18515.json"] = STEPS([

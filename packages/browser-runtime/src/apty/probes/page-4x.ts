@@ -46,6 +46,8 @@ export interface Page4xRequest {
 
 export interface Page4xRead {
   url: string;
+  /** The parts of the address that changed since the document loaded (its navigation entry); absent when unknown. */
+  routeMoved?: ("path" | "search" | "hash")[];
   htmlLang?: string;
   browserLanguage?: string;
   storedLocale: string | null;
@@ -270,8 +272,23 @@ export function readPage4xInPage(request: Page4xRequest): Page4xRead {
     scriptDirective.includes("'unsafe-inline'") &&
     !/'nonce-|'sha(256|384|512)-|'strict-dynamic'/.test(scriptDirective);
   const lang = document.documentElement.getAttribute("lang");
+  let routeMoved: ("path" | "search" | "hash")[] | undefined;
+  try {
+    const entry = performance.getEntriesByType("navigation")[0];
+    const loaded = entry?.name ? new URL(entry.name) : undefined;
+    const now = new URL(location.href);
+    if (loaded && loaded.origin === now.origin) {
+      routeMoved = [];
+      if (loaded.pathname !== now.pathname) routeMoved.push("path");
+      if (loaded.search !== now.search) routeMoved.push("search");
+      if (loaded.hash !== now.hash) routeMoved.push("hash");
+    }
+  } catch {
+    routeMoved = undefined;
+  }
   return {
     url: location.href.slice(0, 4096),
+    ...(routeMoved ? { routeMoved } : {}),
     ...(lang ? { htmlLang: lang.slice(0, 32) } : {}),
     ...(navigator.language
       ? { browserLanguage: navigator.language.slice(0, 32) }

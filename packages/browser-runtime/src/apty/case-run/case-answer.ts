@@ -32,6 +32,7 @@ import {
   withRegexOutcomes,
   withValidatorRegex,
 } from "../diagnosis/regex-outcomes.js";
+import { routeChange5x } from "../diagnosis/route-change.js";
 import type { WatchClock } from "../diagnosis/step-watch.js";
 import { withStepWatch4x } from "../diagnosis/step-watch-4x.js";
 import { theme5x } from "../diagnosis/theme-rows.js";
@@ -360,6 +361,8 @@ export interface CaseRun5xSources {
   openDialogs?: readonly OpenDialog[];
   /** G5-13: the page's `<html lang>`. */
   htmlLang?: string;
+  /** SPA5-01: the parts of the address that changed since the page loaded. */
+  routeMoved?: PageFacts5x["routeMoved"];
 }
 
 /** The 5.x case: the check pack's result beside the WP8 rows it does not hold. */
@@ -395,6 +398,7 @@ export async function runCase5x(
       kc5x as CaseGroup<unknown>,
       widgetList5x as CaseGroup<unknown>,
       locale5x as CaseGroup<unknown>,
+      routeChange5x as CaseGroup<unknown>,
       userHistory5x as CaseGroup<unknown>,
       theme5x as CaseGroup<unknown>,
       logs5x as CaseGroup<unknown>,
@@ -466,6 +470,7 @@ export async function runCase5x(
           : {}),
         ...(language ? { language } : {}),
         ...(sources.htmlLang ? { htmlLang: sources.htmlLang } : {}),
+        ...(sources.routeMoved ? { routeMoved: sources.routeMoved } : {}),
         ...(sources.later ? { later: sources.later } : {}),
         ...(sources.openDialogs ? { openDialogs: sources.openDialogs } : {}),
         ...(sources.loadedAt ? { loadedAt: sources.loadedAt } : {}),

@@ -233,6 +233,7 @@ export type RuleId =
   | "SEL-15"
   | "SEL-16"
   | "SEL-17"
+  | "SEL-18"
   | "DOM-00"
   | "DOM-01"
   | "DOM-02"
@@ -291,6 +292,9 @@ export type RuleId =
   | "ST5-10"
   | "ST5-11"
   | "FL4-F4-92"
+  | "FL4-F4-93"
+  | "SPA4-01"
+  | "SPA5-01"
   | `LD5-${string}`
   | `LC5-${string}`
   | `ST5-${string}`
@@ -530,6 +534,7 @@ export type GateReason =
   | "outOfView"
   | "oneMatch"
   | "dynamicValue"
+  | "languageBound"
   | "elementRead"
   | "screenGated"
   | "screenTokenIgnored"

@@ -31,6 +31,7 @@ import {
 } from "../diagnosis/pack-kit.js";
 import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
 import { platform4x } from "../diagnosis/platform-4x.js";
+import { routeChange4x } from "../diagnosis/route-change.js";
 import { ruleProbes4x } from "../diagnosis/rule-inputs-4x.js";
 import { keptRows } from "../diagnosis/schema-causes.js";
 import { theme4x } from "../diagnosis/theme-rows.js";
@@ -59,6 +60,7 @@ export const GROUPS_4X: readonly CaseGroup<PageFacts4x>[] = [
   kc4x,
   onboarding4x,
   language4x,
+  routeChange4x,
   activities4x,
   theme4x,
   userHistory4x,
@@ -210,6 +212,7 @@ export function pageFacts4x(
   const pageMode = mode ?? read.mode;
   return {
     url: read.url,
+    ...(read.routeMoved ? { routeMoved: read.routeMoved } : {}),
     ...(pageMode ? { mode: pageMode } : {}),
     ...(read.htmlLang ? { htmlLang: read.htmlLang } : {}),
     ...(read.browserLanguage ? { browserLanguage: read.browserLanguage } : {}),

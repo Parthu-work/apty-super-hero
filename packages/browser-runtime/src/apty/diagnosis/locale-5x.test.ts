@@ -155,4 +155,107 @@ describe("5.x widget language (LO5)", () => {
       rowOf(run([locale("de"), locale("fr")], {}, whole), "LO5-G5-14"),
     ).toBeUndefined();
   });
+
+  it("G5-15: a page in another enabled language still starts the widget in the default one", () => {
+    const enabled = [locale("en", { isDefault: true }), locale("fr")];
+    const out = run(enabled, { htmlLang: "fr-CA" });
+    expect(rowOf(out, "LO5-G5-15")).toMatchObject({
+      status: "unknown",
+      label: "The page is in fr-CA; the widget starts in en",
+    });
+    const cause = out.causes.find((c) => c.ruleId === "LO5-G5-15");
+    expect(cause?.kind).toBe("candidate");
+    expect(cause?.summary).toContain("default language (en) before");
+    expect(cause?.fix).toContain("pick fr");
+  });
+
+  it("G5-15: an enabled language with a region never matches the page's prefix", () => {
+    const out = run([locale("en"), locale("pt-BR")], { htmlLang: "pt-BR" });
+    expect(rowOf(out, "LO5-G5-15")?.status).toBe("unknown");
+    expect(out.causes.find((c) => c.ruleId === "LO5-G5-15")?.summary).toContain(
+      'before "-" (pt)',
+    );
+  });
+
+  it("G5-15: a page language the application lacks is info; a matching or named one is no issue", () => {
+    const missing = run([locale("en", { isDefault: true }), locale("de")], {
+      htmlLang: "ja",
+    });
+    expect(rowOf(missing, "LO5-G5-15")?.status).toBe("info");
+    expect(missing.causes).toEqual([]);
+    expect(
+      rowOf(run([locale("de"), locale("fr")], { htmlLang: "fr" }), "LO5-G5-15")
+        ?.status,
+    ).toBe("pass");
+    expect(
+      rowOf(
+        run([locale("de")], { language: "de", htmlLang: "fr" }),
+        "LO5-G5-15",
+      ),
+    ).toBeUndefined();
+    expect(rowOf(run([locale("de")]), "LO5-G5-15")).toBeUndefined();
+  });
+
+  it("G5-16: text the reader's language and English both lack is not taken from the default language", () => {
+    const enabled = [locale("de", { isDefault: true }), locale("fr")];
+    const tip = tooltip([
+      { locale: "de", contentHTML: "<p>Hilfe</p>", title: "Quelle" },
+      { locale: "fr", contentHTML: "<p>Aide</p>", title: "" },
+    ]);
+    const out = run(enabled, { language: "fr" }, tip);
+    expect(rowOf(out, "LO5-G5-16")).toMatchObject({
+      status: "fail",
+      label: "Missing fr text is not taken from de",
+    });
+    const cause = out.causes.find((c) => c.ruleId === "LO5-G5-16");
+    expect(cause?.summary).toContain("lacks title");
+    expect(cause?.summary).toContain("the item has no English text");
+    expect(cause?.summary).not.toContain("widget list");
+
+    const english = tooltip([
+      { locale: "de", contentHTML: "<p>Hilfe</p>", title: "Quelle" },
+      { locale: "en", contentHTML: "<p>Help</p>", title: "Source" },
+      { locale: "fr", contentHTML: "<p>Aide</p>" },
+    ]);
+    const covered = run(enabled, { language: "fr" }, english);
+    expect(rowOf(covered, "LO5-G5-16")).toBeUndefined();
+    expect(rowOf(covered, "LO5-G5-14")?.status).toBe("fail");
+    expect(
+      rowOf(
+        run(
+          [locale("en", { isDefault: true }), locale("fr")],
+          { language: "fr" },
+          tip,
+        ),
+        "LO5-G5-16",
+      ),
+    ).toBeUndefined();
+  });
+
+  it("G5-16: a workflow without a name in the reader's language or English leaves the list", () => {
+    const out = runLocale5x({
+      evidence: evidenceFrom({
+        "application-locales.json": [
+          locale("de", { isDefault: true }),
+          locale("fr"),
+        ],
+        "workflow.json": [
+          {
+            sourceId: "0c000000-0000-7000-8000-000000000043",
+            locales: [
+              { locale: "de", name: "Lead anlegen" },
+              { locale: "fr", name: " " },
+            ],
+          },
+        ],
+      }),
+      symptoms: ["S-LOCALE"],
+      query: "Lead anlegen",
+      page: { language: "fr" },
+      now: 0,
+    });
+    expect(out.causes.find((c) => c.ruleId === "LO5-G5-16")?.summary).toContain(
+      "The widget list leaves this workflow out in fr.",
+    );
+  });
 });

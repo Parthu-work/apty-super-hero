@@ -46,11 +46,14 @@ import {
   replacedBuiltInFindings,
   selfHostedHistory,
 } from "./platform-5x.js";
+import type { RouteMoved } from "./route-change.js";
 import { stepsFileName5x } from "./steps-5x.js";
 import type { LoadedFile, RuleId } from "./types.js";
 
 export interface PageFacts5x {
   url?: string;
+  /** SPA5-01: the parts of the address that changed since the page loaded; absent when not read. */
+  routeMoved?: RouteMoved;
   mode?: "extension" | "injected";
   /** The widget is hidden by display or restriction (the widget check's answer). */
   widgetHidden?: boolean | "unknown";
