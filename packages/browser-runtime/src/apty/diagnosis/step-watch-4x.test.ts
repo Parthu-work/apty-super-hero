@@ -109,7 +109,7 @@ describe("withStepWatch4x", () => {
     expect(page.elements).toBe(first.elements);
   });
 
-  it("waits an optional step's timeout plus 1 s", async () => {
+  it("waits an optional step's own timeout, as the frame skips it at the first poll past it", async () => {
     const page = await withStepWatch4x(
       facts({ a: "absent", b: "present" }),
       input(
@@ -119,7 +119,43 @@ describe("withStepWatch4x", () => {
       ),
       clock,
     );
-    expect(page.stepWatch).toMatchObject({ waitMs: 4000, foundAfterMs: 2000 });
+    expect(page.stepWatch).toMatchObject({ waitMs: 3000, foundAfterMs: 2000 });
+  });
+
+  it("ends the watch on a page it cannot read, without calling the element found", async () => {
+    let reads = 0;
+    const read = vi.fn(async () =>
+      facts({ a: reads++ < 2 ? "absent" : "unknown" }),
+    );
+    const first = facts({ a: "absent", b: "present" });
+    const page = await withStepWatch4x(
+      first,
+      input(evidence([css("a"), css("b")], { workflowWaitTime: 4 }), read, 1),
+      clock,
+    );
+    expect(page.stepWatch).toEqual({
+      stepId: "a",
+      watchedMs: 2000,
+      waitMs: 4000,
+      unreadAfterMs: 3000,
+    });
+    expect(page.elements).toBe(first.elements);
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  it("leaves the page alone when the watch is stopped", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const read = vi.fn();
+    const first = facts({ a: "absent", b: "present" });
+    expect(
+      await withStepWatch4x(
+        first,
+        input(evidence([css("a"), css("b")]), read, 1),
+        { ...clock, signal: controller.signal },
+      ),
+    ).toBe(first);
+    expect(read).not.toHaveBeenCalled();
   });
 
   it("leaves the page alone when the element is there, unread, or not probed", async () => {
@@ -187,7 +223,7 @@ describe("stepTimingFinding4x", () => {
     expect(finding?.fix).toContain("optional timeout");
   });
 
-  it("passes an element that appeared within the wait", () => {
+  it("passes an element that appeared within the wait, counted from the Agent's first look", () => {
     expect(
       stepTimingFinding4x(
         watched({
@@ -200,22 +236,83 @@ describe("stepTimingFinding4x", () => {
         "Step 2",
         end,
       ),
-    ).toMatchObject({ status: "pass" });
+    ).toMatchObject({
+      status: "pass",
+      reason: expect.stringContaining("Agent's first look"),
+    });
   });
 
-  it("is info when watched past the wait and unknown when not, if the element never appeared", () => {
-    const never = (waitMs: number) =>
+  it("fails a required step found at the wait itself, and passes an optional one the skipping poll still sees", () => {
+    const at = (step: Record<string, unknown>) =>
       stepTimingFinding4x(
-        watched({ stepId: "b", watchedMs: 15000, waitMs }),
+        watched({
+          stepId: "b",
+          watchedMs: 4000,
+          waitMs: 4000,
+          foundAfterMs: 4000,
+        }),
+        { id: "b", ...step },
+        "Step 2",
+        end,
+      )?.status;
+    expect(at({})).toBe("fail");
+    expect(at({ optional: true })).toBe("pass");
+    expect(
+      stepTimingFinding4x(
+        watched({
+          stepId: "b",
+          watchedMs: 5000,
+          waitMs: 4000,
+          foundAfterMs: 5000,
+        }),
+        { id: "b", optional: true },
+        "Step 2",
+        end,
+      )?.status,
+    ).toBe("fail");
+  });
+
+  it("is info only when watched past the wait, if the element never appeared", () => {
+    const never = (watchedMs: number, waitMs: number) =>
+      stepTimingFinding4x(
+        watched({ stepId: "b", watchedMs, waitMs }),
         { id: "b" },
         "Step 2",
         end,
       );
-    expect(never(15000)).toMatchObject({
+    expect(never(13000, 8000)).toMatchObject({
       status: "info",
-      label: "Step 2's element did not appear in the 15 s the Agent watched",
+      label: "Step 2's element did not appear in the 13 s the Agent watched",
     });
-    expect(never(30000)?.status).toBe("unknown");
+    expect(never(15000, 15000)).toMatchObject({
+      status: "unknown",
+      reason: expect.stringContaining("could watch only that long"),
+    });
+    expect(never(15000, 30000)?.status).toBe("unknown");
+  });
+
+  it("is unknown when the page turned unreadable within the wait, and info when after it", () => {
+    const unread = (watchedMs: number) =>
+      stepTimingFinding4x(
+        watched({
+          stepId: "b",
+          watchedMs,
+          waitMs: 8000,
+          unreadAfterMs: watchedMs + 1000,
+        }),
+        { id: "b" },
+        "Step 2",
+        end,
+      );
+    expect(unread(3000)).toMatchObject({
+      status: "unknown",
+      label:
+        "Step 2's element was missing for 3 s, then the Agent could not read the page",
+    });
+    expect(unread(3000)?.evidence).toContain(
+      "the page could not be read 4000 ms after the first look",
+    );
+    expect(unread(9000)?.status).toBe("info");
   });
 
   it("is absent for any other step", () => {

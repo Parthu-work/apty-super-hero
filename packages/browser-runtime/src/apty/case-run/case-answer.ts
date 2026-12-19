@@ -32,6 +32,7 @@ import {
   withRegexOutcomes,
   withValidatorRegex,
 } from "../diagnosis/regex-outcomes.js";
+import type { WatchClock } from "../diagnosis/step-watch.js";
 import { withStepWatch4x } from "../diagnosis/step-watch-4x.js";
 import { theme5x } from "../diagnosis/theme-rows.js";
 import { type ToolElement, tooltip5x } from "../diagnosis/tooltip-5x.js";
@@ -92,11 +93,22 @@ export interface CaseRun4xSources {
   /** How the stuck-step check waits between looks; by default a real timer. */
   sleep?: (ms: number) => Promise<void>;
   signal?: AbortSignal;
+  /** Ends the stuck-step check's watch early, leaving the rest of the case to run; by default `signal`. */
+  watchSignal?: AbortSignal;
   onRow?(row: ChecklistRow): void;
   previous?: readonly ChecklistRow[];
   online?: boolean;
   now?: number;
 }
+
+const watchClock = ({
+  sleep,
+  watchSignal,
+  signal,
+}: CaseRun4xSources): WatchClock => {
+  const stop = watchSignal ?? signal;
+  return { ...(sleep ? { sleep } : {}), ...(stop ? { signal: stop } : {}) };
+};
 
 export async function runCase4x(
   symptoms: readonly SymptomId[],
@@ -148,7 +160,7 @@ export async function runCase4x(
               outcomes: (pattern) =>
                 regexOutcomeOf(evidence, pattern, first.url ?? ""),
             },
-            sources.sleep ? { sleep: sources.sleep } : {},
+            watchClock(sources),
           )
         : first;
       return sources.language

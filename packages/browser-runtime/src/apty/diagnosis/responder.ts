@@ -448,6 +448,8 @@ export interface PageSources {
   userFile?: () => Promise<LoadedFile | undefined>;
   /** How the start-step and stuck-step checks wait between looks; by default a real timer. */
   sleep?: (ms: number) => Promise<void>;
+  /** Ends the stuck-step check's watch early, as when the case is closed. */
+  watchSignal?: AbortSignal;
 }
 
 /** A route the chat or `run_diagnosis` can run: the router's, or the Ask Dapty check. */
@@ -645,6 +647,7 @@ export async function runPack(
     ruleResults,
     userFile,
     sleep,
+    watchSignal,
   }: PageSources,
   trace?: DaptyTrace,
 ): Promise<DiagnosisResult> {
@@ -687,7 +690,10 @@ export async function runPack(
             route.query,
             route.step,
             probeElement,
-            sleep ? { sleep } : {},
+            {
+              ...(sleep ? { sleep } : {}),
+              ...(watchSignal ? { signal: watchSignal } : {}),
+            },
           )
         : result;
     // SE flow WP8: how a 5.x workflow step plays (S-STEP).
@@ -2155,6 +2161,7 @@ async function runCaseRoute(
           ...(language ? { language } : {}),
           ...(step ? { step } : {}),
           ...(sources.sleep ? { sleep: sources.sleep } : {}),
+          watchSignal: caseSignal(conversationOf(runContext)),
           onRow: push,
           ...(previous ? { previous } : {}),
           online:
@@ -2258,6 +2265,9 @@ async function runRoute(
       probeElement: sources.elementProbeOf(runContext),
       domHealth: () => sources.domHealthOf(runContext),
       ...(sources.sleep ? { sleep: sources.sleep } : {}),
+      ...(route.packId === "element-not-found" && route.kind === "workflow"
+        ? { watchSignal: caseSignal(conversationOf(runContext)) }
+        : {}),
       ...(daptyOf
         ? {
             dapty: (t?: DaptyTrace) =>

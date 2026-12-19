@@ -44,14 +44,35 @@ describe("watchUntilSeen", () => {
     expect(slept).toEqual([1000, 1000, 500]);
   });
 
-  it("ends the watch on a look it cannot read, as no longer missing", async () => {
+  it("ends the watch on a look it cannot read, without calling the element found", async () => {
     const { clock } = fakeClock();
+    const answers = ["missing", "missing", "other"] as const;
+    let looks = 0;
     const watched = await watchUntilSeen(
-      async () => ({ seen: "other" as const, value: "unread" }),
+      async () => ({ seen: answers[looks++] ?? "found", value: "unread" }),
       5_000,
       clock,
     );
-    expect(watched).toMatchObject({ foundAfterMs: 1000, last: "unread" });
+    expect(watched).toEqual({
+      unreadAfterMs: 3000,
+      watchedMs: 2000,
+      last: "unread",
+    });
+  });
+
+  it("stops looking once its signal aborts", async () => {
+    const controller = new AbortController();
+    let looks = 0;
+    const watched = await watchUntilSeen(
+      async () => {
+        if (++looks === 2) controller.abort();
+        return { seen: "missing" as const, value: null };
+      },
+      10_000,
+      { sleep: async () => {}, now: () => 0, signal: controller.signal },
+    );
+    expect(looks).toBe(2);
+    expect(watched).toEqual({ watchedMs: 2000, stopped: true });
   });
 
   it("counts the time the looks themselves take", async () => {
@@ -86,13 +107,30 @@ describe("watchHorizonMs", () => {
 
 describe("stepTiming", () => {
   const byRelease = { ms: 8_000, olderMs: 5_000 };
-  it("is late only past every wait the player may use", () => {
-    expect(stepTiming({ foundAfterMs: 9_000 }, byRelease)).toBe("late");
-    expect(stepTiming({ foundAfterMs: 6_000 }, byRelease)).toBe(
+  it("is late only when the look before the find came after the player's last look, on every wait it may use", () => {
+    expect(stepTiming({ foundAfterMs: 8_000 }, byRelease)).toBe("late");
+    expect(stepTiming({ foundAfterMs: 7_000 }, byRelease)).toBe(
       "lateByRelease",
     );
-    expect(stepTiming({ foundAfterMs: 5_000 }, byRelease)).toBe("inTime");
-    expect(stepTiming({ foundAfterMs: 6_000 }, { ms: 5_000 })).toBe("late");
+    expect(stepTiming({ foundAfterMs: 5_000 }, byRelease)).toBe(
+      "lateByRelease",
+    );
+    expect(stepTiming({ foundAfterMs: 4_000 }, byRelease)).toBe("inTime");
     expect(stepTiming({}, byRelease)).toBe("notSeen");
+  });
+
+  it("puts the 5.x player's last look a second before its wait ends", () => {
+    expect(stepTiming({ foundAfterMs: 5_000 }, { ms: 5_000 })).toBe("late");
+    expect(stepTiming({ foundAfterMs: 4_000 }, { ms: 5_000 })).toBe("inTime");
+    expect(stepTiming({ foundAfterMs: 1_000 }, { ms: 0 })).toBe("late");
+  });
+
+  it("counts a last look as the wait ends when the player makes one", () => {
+    const optional = { ms: 3_000, looksAtEnd: true };
+    expect(stepTiming({ foundAfterMs: 3_000 }, optional)).toBe("inTime");
+    expect(stepTiming({ foundAfterMs: 4_000 }, optional)).toBe("late");
+    expect(
+      stepTiming({ foundAfterMs: 1_000 }, { ms: 0, looksAtEnd: true }),
+    ).toBe("late");
   });
 });

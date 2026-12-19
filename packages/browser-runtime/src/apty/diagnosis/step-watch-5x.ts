@@ -23,11 +23,13 @@ import {
 } from "./pack-kit.js";
 import { stepWait5x } from "./step-play-5x.js";
 import {
+  longestWaitMs,
   type Seen,
   type StepWait,
   seconds,
   stepTiming,
   type WatchClock,
+  type Watched,
   watchHorizonMs,
   watchUntilSeen,
 } from "./step-watch.js";
@@ -77,9 +79,9 @@ function timingOf(
   n: number,
   optional: boolean,
   wait: StepWait,
-  foundAfterMs: number | undefined,
-  watchedMs: number,
+  watched: Watched<unknown>,
 ) {
+  const { foundAfterMs, unreadAfterMs, watchedMs } = watched;
   const timing = stepTiming({ foundAfterMs }, wait);
   const waitSeconds = seconds(wait.ms);
   const params = {
@@ -88,6 +90,9 @@ function timingOf(
     watchedSeconds: seconds(watchedMs),
     ...(foundAfterMs !== undefined
       ? { afterSeconds: seconds(foundAfterMs) }
+      : {}),
+    ...(unreadAfterMs !== undefined
+      ? { unreadSeconds: seconds(unreadAfterMs) }
       : {}),
     ...(wait.olderMs !== undefined
       ? { olderSeconds: seconds(wait.olderMs) }
@@ -120,6 +125,11 @@ function timingOf(
     foundAfterMs !== undefined
       ? `step ${n}: missing at the first look, found ${foundAfterMs} ms later`
       : `step ${n}: missing at every look for ${watchedMs} ms`,
+    ...(unreadAfterMs !== undefined
+      ? [
+          `step ${n}: the page could not be read ${unreadAfterMs} ms after the first look`,
+        ]
+      : []),
     `step wait: ${wait.ms} ms${wait.olderMs !== undefined ? ` (${wait.olderMs} ms before 5.2.4)` : ""}`,
   ];
   const cause = (summary: string): Cause => ({
@@ -151,24 +161,38 @@ function timingOf(
       gate: gate(
         "pass",
         "stepAppearedInTime",
-        `Step ${n}'s element appeared ${after}, within the ${waitSeconds} s the player waits for it.`,
+        `Step ${n}'s element appeared ${after}, within the ${waitSeconds} s the player waits for it when the step starts then; a player already waiting before the Agent looked may have given up sooner.`,
         evidence,
       ),
     };
   }
-  const watched = seconds(watchedMs);
-  const longest = Math.max(wait.ms, wait.olderMs ?? 0);
+  const watchedSeconds = seconds(watchedMs);
+  const longest = longestWaitMs(wait);
+  const enough = watchedMs > longest;
+  if (unreadAfterMs !== undefined && !enough) {
+    return {
+      gate: gate(
+        "unknown",
+        "stepUnreadInWatch",
+        `Step ${n}'s element was missing at every look for ${watchedSeconds} s, then the Agent could not read the page (it may have reloaded or navigated); the player waits ${seconds(longest)} s, so the element may still have appeared in time.`,
+        evidence,
+      ),
+    };
+  }
   return {
     gate: gate(
-      watchedMs >= longest ? "info" : "unknown",
+      enough ? "info" : "unknown",
       "stepNotSeenInWatch",
-      watchedMs >= longest
-        ? `Step ${n}'s element did not appear in the ${watched} s the Agent watched, longer than the ${waitSeconds} s the player waits, so it is missing, not late.`
-        : `Step ${n}'s element did not appear in the ${watched} s the Agent watched; the player waits ${seconds(longest)} s, so it may still appear in time.`,
+      enough
+        ? `Step ${n}'s element did not appear in the ${watchedSeconds} s the Agent watched, longer than the ${waitSeconds} s the player waits, so it is missing, not late.`
+        : `Step ${n}'s element did not appear in the ${watchedSeconds} s the Agent watched, no longer than the ${seconds(longest)} s the player waits, so the Agent cannot tell a missing element from a late one.`,
       evidence,
     ),
   };
 }
+
+const isStepCause = (cause: Cause, n: number) =>
+  cause.params.part === "step" && cause.params.n === n;
 
 /**
  * The element check for the named step (or the start step, when the launch
@@ -221,37 +245,32 @@ export async function withStepWatch5x(
     watchHorizonMs(wait),
     clock,
   );
-  const { gate, cause, sure } = timingOf(
-    n,
-    optional,
-    wait,
-    watched.foundAfterMs,
-    watched.watchedMs,
-  );
-  const base =
-    watched.foundAfterMs === undefined
-      ? result
-      : ((named !== undefined ? watched.last : undefined) ??
-        (await diagnoseElementNotFound(
-          evidence,
-          { kind: "workflow", query },
-          probe,
-        )));
+  if (watched.stopped) return result;
+  const { gate, cause, sure } = timingOf(n, optional, wait, watched);
+  const found = watched.foundAfterMs !== undefined;
+  const base = !found
+    ? result
+    : ((named !== undefined ? watched.last : undefined) ??
+      (await diagnoseElementNotFound(
+        evidence,
+        { kind: "workflow", query },
+        probe,
+      )));
   const gates = [...base.gates, gate];
   if (!cause) {
     return {
       ...base,
       gates,
-      verdict:
-        watched.foundAfterMs === undefined
-          ? {
-              ...base.verdict,
-              causes: base.verdict.causes.map((c) => ({
-                ...c,
-                evidence: [...c.evidence, ...gate.evidence],
-              })),
-            }
-          : base.verdict,
+      verdict: found
+        ? base.verdict
+        : {
+            ...base.verdict,
+            causes: base.verdict.causes.map((c) =>
+              isStepCause(c, n)
+                ? { ...c, evidence: [...c.evidence, ...gate.evidence] }
+                : c,
+            ),
+          },
     };
   }
   const settled = base.verdict.status === "cause_found";
@@ -263,7 +282,7 @@ export async function withStepWatch5x(
           ...base.verdict,
           status: "cause_found",
           headline: cause.summary,
-          causes: [cause, ...(settled ? base.verdict.causes : [])],
+          causes: [cause, ...base.verdict.causes],
         }
       : settled
         ? { ...base.verdict, causes: [...base.verdict.causes, cause] }

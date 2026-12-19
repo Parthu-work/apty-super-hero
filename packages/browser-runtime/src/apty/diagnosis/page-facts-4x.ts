@@ -76,6 +76,8 @@ export interface StepWatch4x {
   /** The player's wait for this step. */
   waitMs: number;
   foundAfterMs?: number;
+  /** When a look could not be read and the watch ended. */
+  unreadAfterMs?: number;
 }
 
 /** The auto-trigger history the player reads (F4-67): host localStorage only, never the user file. */

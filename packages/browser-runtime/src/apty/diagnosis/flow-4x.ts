@@ -1702,7 +1702,7 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
         ...st("F4-37", sid),
         label:
           Number(step.optionalTimeOut) > 0
-            ? `${label(i)} is optional: skipped after ${Number(step.optionalTimeOut) + 1} s`
+            ? `${label(i)} is optional: skipped about ${Number(step.optionalTimeOut)} s after it starts`
             : `${label(i)} is optional: skipped at once when its element is missing`,
         status: "info",
       });

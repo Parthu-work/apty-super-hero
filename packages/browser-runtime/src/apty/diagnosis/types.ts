@@ -621,6 +621,7 @@ export type GateReason =
   | "stepAppearedLateByRelease"
   | "stepAppearedInTime"
   | "stepNotSeenInWatch"
+  | "stepUnreadInWatch"
   | "stepAdvance"
   | "stepInFrames"
   | "stepSplit"
