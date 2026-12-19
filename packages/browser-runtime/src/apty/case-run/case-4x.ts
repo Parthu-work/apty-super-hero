@@ -42,6 +42,7 @@ import { validation4x } from "../diagnosis/validation-4x.js";
 import type { Page4xRead, Page4xRequest } from "../probes/page-4x.js";
 import type { ShadowStep4x } from "../probes/shadow-4x.js";
 import {
+  scriptFrameItems4x,
   scriptLookupRefs,
   scripts4x,
   scriptWorldReadRequest,
@@ -200,7 +201,9 @@ export function page4xRequest(
           ? rulesOfFlow(evidence, flowId, steps).flatMap(ruleProbes4x)
           : [],
       )
-      .concat(items),
+      .concat(items)
+      // Last, so the 200-item page read never drops a step for them.
+      .concat(scriptFrameItems4x(evidence)),
   };
 }
 

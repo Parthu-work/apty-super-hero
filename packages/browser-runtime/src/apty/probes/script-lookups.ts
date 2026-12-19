@@ -1,16 +1,31 @@
 /**
  * SCR-08: the element lookups a customer script names (a CSS selector, an
  * ID, a class, a tag, a name or an XPath), counted on the tab's top frame
- * with a visibility test. The DOM is the page's in either world, so the read
- * runs in the extension's isolated world. It runs no page code, and only the
- * counts leave the page. Serialised on its own by `chrome.scripting`, so the
- * in-page function uses nothing from this module.
+ * with a visibility test, and summed over its child frames. The DOM is the
+ * page's in either world, so the read runs in the extension's isolated
+ * world. It runs no page code, and only the counts leave the page.
+ * Serialised on its own by `chrome.scripting`, so the in-page function uses
+ * nothing from this module.
  */
 import type { SelectorRef } from "@apty/agent-core";
+import { getFrameTree } from "../frame-tree.js";
+
+/** The lookup over every child frame that answered; `unread` frames did not. */
+export interface FramesLookup {
+  count: number;
+  visible: boolean;
+  unread: number;
+}
 
 export type LookupResult =
   | { state: "invalid" }
-  | { state: "found"; count: number; visible: boolean };
+  | {
+      state: "found";
+      count: number;
+      visible: boolean;
+      /** Absent when the tab's frames were not listed. */
+      inFrames?: FramesLookup;
+    };
 
 /** Each lookup's result by `lookupKey`; absent when the page was not read. */
 export type ScriptLookups = Record<string, LookupResult>;
@@ -77,6 +92,48 @@ export function scriptLookupsInPage(refs: SelectorRef[]): LookupResult[] {
   });
 }
 
+const MAX_FRAMES = 30;
+const FRAME_TIMEOUT_MS = 2000;
+
+async function readFrame(
+  tabId: number,
+  frameId: number,
+  asked: SelectorRef[],
+): Promise<LookupResult[] | undefined> {
+  const read = chrome.scripting
+    .executeScript({
+      target: { tabId, frameIds: [frameId] },
+      func: scriptLookupsInPage,
+      args: [asked],
+    })
+    .then(([first]) => first?.result as LookupResult[] | undefined)
+    .catch(() => undefined);
+  const results = await Promise.race([
+    read,
+    new Promise<undefined>((resolve) =>
+      setTimeout(() => resolve(undefined), FRAME_TIMEOUT_MS),
+    ),
+  ]);
+  return Array.isArray(results) ? results : undefined;
+}
+
+/** The child frames' answers for one lookup, summed. */
+function framesLookup(
+  reads: ReadonlyArray<LookupResult[] | undefined>,
+  index: number,
+): FramesLookup {
+  const sum: FramesLookup = { count: 0, visible: false, unread: 0 };
+  for (const read of reads) {
+    const result = read?.[index];
+    if (!result) sum.unread += 1;
+    else if (result.state === "found") {
+      sum.count += result.count;
+      sum.visible ||= result.visible;
+    }
+  }
+  return sum;
+}
+
 export async function scriptLookupsOnTab(
   tabId: number | undefined,
   refs: readonly SelectorRef[],
@@ -84,17 +141,33 @@ export async function scriptLookupsOnTab(
   if (tabId === undefined || refs.length === 0) return undefined;
   const asked = refs.slice(0, MAX_CASE_LOOKUPS);
   try {
-    const [first] = await chrome.scripting.executeScript({
-      target: { tabId, frameIds: [0] },
-      func: scriptLookupsInPage,
-      args: [asked],
-    });
-    const results = first?.result as LookupResult[] | undefined;
-    if (!Array.isArray(results)) return undefined;
+    const [top, tree] = await Promise.all([
+      readFrame(tabId, 0, asked),
+      getFrameTree(tabId).catch(() => undefined),
+    ]);
+    if (!top) return undefined;
+    const children = (tree ?? []).filter(
+      (f) => f.frameType === "child" && !/^chrome-extension:/i.test(f.url),
+    );
+    const reads = await Promise.all(
+      children.map((frame, index) =>
+        frame.errorOccurred || index >= MAX_FRAMES
+          ? undefined
+          : readFrame(tabId, frame.frameId, asked),
+      ),
+    );
     return Object.fromEntries(
       asked.flatMap((ref, i) => {
-        const result = results[i];
-        return result ? [[lookupKey(ref), result] as const] : [];
+        const result = top[i];
+        if (!result) return [];
+        return [
+          [
+            lookupKey(ref),
+            tree && result.state === "found"
+              ? { ...result, inFrames: framesLookup(reads, i) }
+              : result,
+          ] as const,
+        ];
       }),
     );
   } catch {

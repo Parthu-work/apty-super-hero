@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ClientEvidence, LoadedFile } from "../diagnosis/types";
 import {
   applicationScripts5x,
+  scriptFrameItems4x,
   scriptLookupRefs,
   scripts4x,
   scripts5x,
@@ -662,6 +663,210 @@ describe("the Scripts group: Block B-2b element lookups (SCR-08)", () => {
     expect(rows[0]?.[0]).toBe("unknown");
     expect(rows[0]?.[1]).toMatch(/in the top frame/);
     expect(out.causes.filter((c) => c.ruleId === "SCR-08")).toEqual([]);
+  });
+
+  it("SCR-08/5x: a rule script's lookup is read in every iframe too: a visible match in one passes, none in any is a lead, a silent iframe leaves it ?", () => {
+    const rule: LoadedFile = {
+      name: "rule.json",
+      status: "ok",
+      json: [
+        {
+          id: "r1",
+          name: "On the lead form",
+          definition: {
+            type: "condition",
+            left: {
+              source: "customScript",
+              key: "return !!document.querySelector('#create-a-lead')",
+            },
+            operator: "isTrue",
+          },
+        },
+      ],
+    };
+    const withFrames = (inFrames: Record<string, unknown>) =>
+      scriptRows(scripts5x, evidence(rule), {
+        lookups: {
+          [key("css", "#create-a-lead")]: {
+            state: "found",
+            count: 0,
+            visible: false,
+            inFrames,
+          },
+        },
+      });
+    expect(
+      withFrames({ count: 1, visible: true, unread: 1 }).rows.map((r) => r[0]),
+    ).toEqual(["pass"]);
+    const none = withFrames({ count: 0, visible: false, unread: 0 });
+    expect(none.rows[0]?.[1]).toMatch(
+      /finds nothing in the top frame or any iframe/,
+    );
+    expect(none.out.causes).toMatchObject([
+      { ruleId: "SCR-08", kind: "candidate" },
+    ]);
+    const silent = withFrames({ count: 0, visible: false, unread: 2 });
+    expect(silent.rows[0]?.[0]).toBe("unknown");
+    expect(silent.out.causes.filter((c) => c.ruleId === "SCR-08")).toEqual([]);
+    expect(JSON.stringify(silent.out)).toMatch(
+      /2 of the page's iframes did not answer/,
+    );
+  });
+
+  describe("SCR-08/4x: where the 4.x player runs the script", () => {
+    const rules: LoadedFile = {
+      name: "rules.json",
+      status: "ok",
+      json: [
+        {
+          id: 5,
+          name: "Order form",
+          ruleContextPool: {
+            customScriptPool: {
+              a: { script: "return !!document.querySelector('#order')" },
+            },
+          },
+        },
+      ],
+    };
+    const framed: LoadedFile = {
+      name: "flow-12.json",
+      status: "ok",
+      json: [
+        {
+          id: 1,
+          elementIdentificationType: 2,
+          iFramePath: "iframe#main",
+          customScript:
+            "return document.getElementById('total') || document.getElementsByClassName('sum  big')[0] || document.getElementsByTagName('my tag')[0]",
+        },
+        {
+          id: 2,
+          stepType: "Floating",
+          iFramePath: "iframe#main",
+          script: "document.querySelector('#hint')",
+        },
+      ],
+    };
+
+    it("looks for a framed step's script lookups in the step's frame, as CSS, and skips a tag name no selector can hold", () => {
+      expect(scriptFrameItems4x(evidence(rules, framed))).toEqual([
+        {
+          id: "scr:4x:element:flow-12.json:1:0",
+          type: 3,
+          selector: '[id="total"]',
+          framePath: ["iframe#main"],
+        },
+        {
+          id: "scr:4x:element:flow-12.json:1:1",
+          type: 3,
+          selector: '[class~="sum"][class~="big"]',
+          framePath: ["iframe#main"],
+        },
+      ]);
+    });
+
+    const frameRead = (state: string) => ({
+      depth: 1,
+      sameOriginAsTop: true,
+      sameOriginAsParent: true,
+      crossOriginAbove: false,
+      skippedAbove: false,
+      answered: true,
+      zeroSize: false,
+      snippet: false,
+      owner: { ignoredId: false, rte: false, hidden: false, inShadow: false },
+      onPath: {
+        "scr:4x:element:flow-12.json:1:0": true,
+        "scr:4x:element:flow-12.json:1:1": true,
+      },
+      elements: {
+        "scr:4x:element:flow-12.json:1:0": state,
+        "scr:4x:element:flow-12.json:1:1": "present",
+      },
+    });
+    const page = (state: string, frames: unknown[] = [frameRead(state)]) => ({
+      mode: "extension",
+      cspAllows: { eval: true, inlineScript: true, inlineStyle: true },
+      elements: {
+        "scr:4x:element:flow-12.json:1:0": "absent",
+        "scr:4x:element:flow-12.json:1:1": "absent",
+      },
+      frames,
+      lookups: {
+        [key("css", "#order")]: {
+          state: "found",
+          count: 0,
+          visible: false,
+          inFrames: { count: 1, visible: true, unread: 0 },
+        },
+        [key("css", "#hint")]: { state: "found", count: 1, visible: true },
+        [key("id", "total")]: { state: "found", count: 0, visible: false },
+      },
+    });
+    const elementRows = (rows: unknown[][]) =>
+      rows.filter((r) => String(r[1]).startsWith("Step 1"));
+
+    it("judges a framed step's script in the step's frame, never by the top page", () => {
+      expect(
+        elementRows(
+          scriptRows(scripts4x, evidence(rules, framed), page("present")).rows,
+        ),
+      ).toEqual([
+        [
+          "unknown",
+          "Step 1 of flow-12.json → element custom script: 1 of its 3 element lookups was not checked",
+        ],
+      ]);
+      const absent = scriptRows(
+        scripts4x,
+        evidence(rules, framed),
+        page("absent"),
+      );
+      expect(elementRows(absent.rows)).toEqual([
+        [
+          "unknown",
+          "Step 1 of flow-12.json → element custom script: element lookup 1 of 3 (an element ID) finds nothing in the step's frame",
+        ],
+      ]);
+      expect(JSON.stringify(absent.out)).toMatch(
+        /a same-origin frame 1 level deep/,
+      );
+      expect(
+        elementRows(
+          scriptRows(scripts4x, evidence(rules, framed), page("present", []))
+            .rows,
+        ),
+      ).toEqual([
+        [
+          "unknown",
+          "Step 1 of flow-12.json → element custom script: element lookup 1 of 3 (an element ID) was not checked: the step's frame is not on this page",
+        ],
+        [
+          "unknown",
+          "Step 1 of flow-12.json → element custom script: element lookup 2 of 3 (a class name) was not checked: the step's frame is not on this page",
+        ],
+      ]);
+    });
+
+    it("a top-page script whose lookup matches only inside an iframe is a lead; a floating step's script runs in the top page", () => {
+      const { out, rows } = scriptRows(
+        scripts4x,
+        evidence(rules, framed),
+        page("present"),
+      );
+      expect(rows).toContainEqual([
+        "unknown",
+        'Rule "Order form" → custom script a: element lookup 1 of 1 (a CSS selector) finds a visible element only inside an iframe',
+      ]);
+      expect(rows).toContainEqual([
+        "pass",
+        "Step 2 of flow-12.json → step script: its element lookup finds a visible element on this page",
+      ]);
+      expect(
+        out.causes.filter((c) => c.ruleId === "SCR-08").map((c) => c.kind),
+      ).toEqual(["candidate"]);
+    });
   });
 
   it("SCR-08/4x: an isolated injected player's segment-script lookups are ?, as it runs them in its own frame", () => {

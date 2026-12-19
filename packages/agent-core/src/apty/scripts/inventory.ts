@@ -92,6 +92,11 @@ function inventory5x(
   mode: "extension" | "injected" | undefined,
 ): ScriptEntry[] {
   const out: ScriptEntry[] = [];
+  // Element and click scripts run in the content script's Sval in Extension
+  // mode (sval-interpreter.ts:16-38, element-identification.ts:81-94,
+  // tool-items-ipc.service.ts:185,239@719b998a), where the page's own
+  // globals are not defined.
+  const contentScript = mode === "extension" ? { isolated: true } : {};
   const rules = files.find((f) => f.name === "rule.json");
   for (const rule of recs(rules?.json)) {
     const name = str(rule.name) ?? str(rule.id) ?? "?";
@@ -134,6 +139,9 @@ function inventory5x(
           wrapper: "sync-5x",
           sync: true,
           result: "element",
+          // SvalInterpreter.executeScript passes nothing (sval-interpreter.ts:37).
+          aptyAbsent: true,
+          ...contentScript,
         });
       }
       recs(step.ctas).forEach((cta, at) => {
@@ -153,6 +161,7 @@ function inventory5x(
           source: cta.script,
           wrapper: "async-5x",
           sync: false,
+          ...contentScript,
         });
       });
     }
@@ -216,7 +225,8 @@ function inventory5x(
  * 4.x: Sval (ES2018) in Extension mode; the page's own `Function` when the
  * player is injected (isolation on), for rule and element scripts
  * (`rule-engine.service.ts:238-246`, `element-helpers.ts:38-57`). Step
- * scripts always go through Sval with `letzNavApi`. segment-js runs as
+ * scripts always go through Sval with `letzNavApi`, so in Extension mode
+ * they are isolated too. segment-js runs as
  * `new Function` in the page in Extension mode (`window.var.js:15-53`) and
  * in Sval in the Apty frame when injected (`segments.helpers.ts:41-63`).
  */
@@ -289,6 +299,9 @@ function inventory4x(
           wrapper: "step-4x",
           sync: true,
           flowSteps,
+          // Step scripts always go through Sval (letznav-api.helpers.ts:71-83),
+          // in the content script in Extension mode.
+          ...isolated,
         });
       }
     });

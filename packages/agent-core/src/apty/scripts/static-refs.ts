@@ -27,6 +27,14 @@ export interface ScriptFacts {
   usesApty: boolean;
   /** Page globals read through `window.x` (or `globalThis`, `self`) that are not DOM or JavaScript built-ins. */
   windowReads: string[];
+  /** Names the script uses without declaring them, that are not DOM, browser or JavaScript built-ins: the page's own globals (`g_form`, `jQuery`). */
+  globalReads: string[];
+  /** Page globals read through `top.x` or `parent.x` (also through `window`). */
+  topReads: string[];
+  /** What its own `return`s hand back where an element is expected and cannot be one. */
+  notElementReturns: NotElementReturn[];
+  /** An `await` inside a loop of its own function: a wait whose length depends on the page. */
+  awaitsInLoop: boolean;
   /** Globals set through `window.x = …` (or `globalThis`, `self`). */
   windowWrites: string[];
   /** 4.x `letzNavApi.sendUserAction(…)`, `letzNavApi.flow.goto(…)`, `pauseFlow()` and `fail()` calls, with their first argument when it is a literal. */
@@ -40,6 +48,9 @@ export interface ScriptFacts {
   /** SCR-09: the script reads `document.cookie`. */
   readsCookie: boolean;
 }
+
+/** A list of elements, a jQuery object, a plain value or an array literal. */
+export type NotElementReturn = "list" | "jquery" | "primitive" | "array";
 
 export interface StorageRead {
   area: "localStorage" | "sessionStorage";
@@ -307,6 +318,286 @@ const KNOWN_GLOBALS = new Set([
 
 const GLOBAL_OBJECTS = new Set(["window", "globalThis", "self"]);
 
+/**
+ * Names a script may use bare without them being the page's: more
+ * built-ins, and what the player itself puts in scope (`$`, which both
+ * players' Sval imports: apty-dap `sval-interpreter.ts:16-24`, apty-assist
+ * `deserialize.helpers.ts:10-15`; `apty`, `letzNavApi` and the validators'
+ * `field` and `context`, which are the wrapper's parameters).
+ */
+const SCOPE_NAMES = new Set([
+  "$",
+  "apty",
+  "letzNavApi",
+  "field",
+  "context",
+  "exports",
+  "undefined",
+  "NaN",
+  "Infinity",
+  "arguments",
+  "eval",
+  "isFinite",
+  "Reflect",
+  "Proxy",
+  "WeakSet",
+  "WeakRef",
+  "BigInt",
+  "ArrayBuffer",
+  "DataView",
+  "structuredClone",
+  "queueMicrotask",
+  "requestIdleCallback",
+  "TextEncoder",
+  "TextDecoder",
+  "FormData",
+  "Blob",
+  "File",
+  "FileReader",
+  "Headers",
+  "Request",
+  "Response",
+  "AbortController",
+  "AbortSignal",
+  "DOMParser",
+  "XMLSerializer",
+  "XPathResult",
+  "NodeFilter",
+  "Image",
+  "Audio",
+  "Option",
+  "CSS",
+  "Notification",
+  "Worker",
+  "WebSocket",
+  "EventSource",
+  "BroadcastChannel",
+  "MessageChannel",
+  "ShadowRoot",
+  "Document",
+  "DocumentFragment",
+  "Text",
+  "Comment",
+  "Range",
+  "Selection",
+  "scrollTo",
+  "scrollBy",
+  "print",
+  "focus",
+  "blur",
+]);
+
+/** Browser interface names (`HTMLSelectElement`, `KeyboardEvent`, `TypeError`, `Uint8Array`). */
+const INTERFACE_NAME =
+  /^(?:HTML|SVG|DOM|XPath|Mutation|Intersection|Resize|Performance|Keyboard|Mouse|Pointer|Focus|Input|Touch|Wheel|Drag|Clipboard|Animation|Transition|Storage|Hash|PopState|Page|Uint|Int|Float|BigInt)|(?:Event|Element|Error|Array|List|Collection|Observer|Map)$/;
+
+const isBuiltIn = (name: string) =>
+  KNOWN_GLOBALS.has(name) || SCOPE_NAMES.has(name) || INTERFACE_NAME.test(name);
+
+/** Where an identifier is a name, not a use of a variable: `a.name`, `{ name: v }`, a label. */
+function isNamePosition(
+  parent: Node & Record<string, unknown>,
+  key: string,
+): boolean {
+  switch (parent.type) {
+    case "MemberExpression":
+      return key === "property" && parent.computed !== true;
+    case "Property":
+    case "MethodDefinition":
+    case "PropertyDefinition":
+      return key === "key" && parent.computed !== true;
+    case "LabeledStatement":
+    case "BreakStatement":
+    case "ContinueStatement":
+      return key === "label";
+    case "MetaProperty":
+      return true;
+    default:
+      return false;
+  }
+}
+
+/** The names a binding pattern declares (`a`, `{ b, c: d }`, `[e, ...f]`, `g = 1`). */
+function boundNames(pattern: Node | null | undefined, out: Set<string>): void {
+  const p = pattern as (Node & Record<string, unknown>) | null | undefined;
+  if (!p) return;
+  switch (p.type) {
+    case "Identifier":
+      out.add(p.name as string);
+      return;
+    case "ObjectPattern":
+      for (const prop of p.properties as Array<
+        Node & Record<string, unknown>
+      >) {
+        boundNames(
+          (prop.type === "RestElement" ? prop.argument : prop.value) as Node,
+          out,
+        );
+      }
+      return;
+    case "ArrayPattern":
+      for (const element of p.elements as Node[]) boundNames(element, out);
+      return;
+    case "RestElement":
+      boundNames(p.argument as Node, out);
+      return;
+    case "AssignmentPattern":
+      boundNames(p.left as Node, out);
+      return;
+  }
+}
+
+/** Every name the script declares anywhere, its implicit globals (`x = 1`) included: a name declared in any scope is never counted as the page's. */
+function declaredNames(body: Node): Set<string> {
+  const out = new Set<string>();
+  const visit = (node: Node) => {
+    const n = node as Node & Record<string, unknown>;
+    switch (n.type) {
+      case "VariableDeclarator":
+        boundNames(n.id as Node, out);
+        break;
+      case "FunctionDeclaration":
+      case "FunctionExpression":
+      case "ArrowFunctionExpression":
+        boundNames(n.id as Node, out);
+        for (const param of n.params as Node[]) boundNames(param, out);
+        break;
+      case "ClassDeclaration":
+      case "ClassExpression":
+        boundNames(n.id as Node, out);
+        break;
+      case "CatchClause":
+        boundNames(n.param as Node, out);
+        break;
+      case "AssignmentExpression":
+        boundNames(n.left as Node, out);
+        break;
+      case "ForInStatement":
+      case "ForOfStatement":
+        if ((n.left as Node).type !== "VariableDeclaration") {
+          boundNames(n.left as Node, out);
+        }
+        break;
+    }
+    for (const child of childrenOf(node)) visit(child);
+  };
+  visit(body);
+  return out;
+}
+
+/** The variables the script uses but never declares, that no page lacks. */
+function freeGlobals(body: Node): string[] {
+  const declared = declaredNames(body);
+  const out = new Set<string>();
+  const visit = (node: Node) => {
+    const n = node as Node & Record<string, unknown>;
+    if (n.type === "Identifier") {
+      const name = n.name as string;
+      if (
+        !declared.has(name) &&
+        !isBuiltIn(name) &&
+        out.size < MAX_WORLD_READS
+      ) {
+        out.add(name);
+      }
+      return;
+    }
+    for (const [key, value] of Object.entries(n)) {
+      const children = Array.isArray(value) ? value : [value];
+      for (const child of children) {
+        if (!child || typeof child !== "object" || !("type" in child)) continue;
+        if ((child as Node).type === "Identifier" && isNamePosition(n, key)) {
+          continue;
+        }
+        visit(child as Node);
+      }
+    }
+  };
+  visit(body);
+  return [...out];
+}
+
+const LIST_METHODS = new Set([
+  "querySelectorAll",
+  "getElementsByClassName",
+  "getElementsByTagName",
+  "getElementsByName",
+]);
+/** jQuery methods that hand back another jQuery object. */
+const JQUERY_CHAIN = new Set([
+  "find",
+  "closest",
+  "parent",
+  "parents",
+  "children",
+  "siblings",
+  "next",
+  "prev",
+  "eq",
+  "first",
+  "last",
+  "filter",
+  "not",
+  "has",
+]);
+
+/** `$(…)` or `jQuery(…)` at the start of a call chain. */
+function startsWithJquery(node: Node): boolean {
+  let at = node as Node & Record<string, unknown>;
+  while (at.type === "MemberExpression" || at.type === "CallExpression") {
+    if (at.type === "CallExpression") {
+      const callee = at.callee as Node & Record<string, unknown>;
+      if (callee.type === "Identifier" && JQUERY.has(callee.name as string)) {
+        return true;
+      }
+      at = callee;
+    } else {
+      at = at.object as Node & Record<string, unknown>;
+    }
+  }
+  return false;
+}
+
+/** A returned value that is never one element; undefined when it may be one. */
+function notElementOf(argument: Node): NotElementReturn | undefined {
+  const n = argument as Node & Record<string, unknown>;
+  if (n.type === "Literal") {
+    return n.value === null || "regex" in n ? undefined : "primitive";
+  }
+  if (n.type === "TemplateLiteral") return "primitive";
+  if (n.type === "ArrayExpression") return "array";
+  if (n.type !== "CallExpression") return undefined;
+  const callee = n.callee as Node & Record<string, unknown>;
+  if (callee.type === "Identifier") {
+    return JQUERY.has(callee.name as string) ? "jquery" : undefined;
+  }
+  if (callee.type !== "MemberExpression") return undefined;
+  const method = propertyName(callee);
+  if (method && LIST_METHODS.has(method)) return "list";
+  return method &&
+    JQUERY_CHAIN.has(method) &&
+    startsWithJquery(callee.object as Node)
+    ? "jquery"
+    : undefined;
+}
+
+const LOOPS = new Set([
+  "WhileStatement",
+  "DoWhileStatement",
+  "ForStatement",
+  "ForInStatement",
+  "ForOfStatement",
+]);
+
+/** `top.x` or `parent.x`, also through `window`, `globalThis` or `self`: the frame's own view of that window. */
+function topReadOf(member: Node & Record<string, unknown>): string | undefined {
+  const name = propertyName(member);
+  if (!name || KNOWN_GLOBALS.has(name)) return undefined;
+  const object = memberPath(member.object as Node);
+  const via = object?.replace(/^(?:window|globalThis|self)\./, "");
+  return via === "top" || via === "parent" ? `${via}.${name}` : undefined;
+}
+
 function isPromiseLike(node: Node): boolean {
   const n = node as Node & Record<string, unknown>;
   if (n.type === "AwaitExpression") return false;
@@ -381,6 +672,10 @@ export function staticFacts(body: Node): ScriptFacts {
     returnKinds: [],
     usesApty: false,
     windowReads: [],
+    globalReads: freeGlobals(body),
+    topReads: [],
+    notElementReturns: [],
+    awaitsInLoop: false,
     windowWrites: [],
     apiCalls: [],
     lookups: [],
@@ -392,16 +687,23 @@ export function staticFacts(body: Node): ScriptFacts {
   const storageReads = new Map<string, StorageRead>();
   const lookups = new Map<string, SelectorRef>();
   const reads = new Set<string>();
+  const topReads = new Set<string>();
+  const notElement = new Set<NotElementReturn>();
   const writes = new Set<string>();
   // `window.x = …` writes the value; it is not a read (SCR-07, not SCR-06).
   const written = new Set<Node>();
-  const visit = (node: Node, own: boolean) => {
+  const visit = (node: Node, own: boolean, inLoop: boolean) => {
     const n = node as Node & Record<string, unknown>;
     if (own && n.type === "ReturnStatement" && n.argument) {
       facts.returnsValue = true;
       facts.returnKinds.push(returnKind(n.argument as Node));
+      const not = notElementOf(n.argument as Node);
+      if (not) notElement.add(not);
     }
-    if (own && n.type === "AwaitExpression") facts.awaits = true;
+    if (own && n.type === "AwaitExpression") {
+      facts.awaits = true;
+      if (inLoop) facts.awaitsInLoop = true;
+    }
     if (n.type === "Identifier" && n.name === "apty") facts.usesApty = true;
     if (n.type === "AssignmentExpression") {
       written.add(n.left as Node);
@@ -452,15 +754,21 @@ export function staticFacts(body: Node): ScriptFacts {
       ) {
         reads.add(name);
       }
+      const viaTop = topReadOf(n);
+      if (viaTop && topReads.size < MAX_WORLD_READS) topReads.add(viaTop);
     }
+    const loop = inLoop || LOOPS.has(n.type);
     for (const child of childrenOf(node)) {
-      visit(child, own && !FUNCTION_TYPES.has(child.type));
+      const ownChild = own && !FUNCTION_TYPES.has(child.type);
+      visit(child, ownChild, ownChild && loop);
     }
   };
   for (const child of childrenOf(body)) {
-    if (child.type === "BlockStatement") visit(child, true);
+    if (child.type === "BlockStatement") visit(child, true, false);
   }
   facts.windowReads = [...reads];
+  facts.topReads = [...topReads];
+  facts.notElementReturns = [...notElement];
   facts.windowWrites = [...writes];
   facts.lookups = [...lookups.values()];
   facts.windowVarPaths = [...windowVarPaths];

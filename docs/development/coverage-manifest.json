@@ -5569,7 +5569,7 @@
       "id": "SCR-06/4x",
       "aliases": [],
       "version": "4.x",
-      "condition": "A 4.x extension-mode custom-js (or other Sval script) reads page globals; Sval runs in the content-script isolated world, where page window.x is undefined.",
+      "condition": "A 4.x extension-mode custom-js, rule, element or step script (or other Sval script) reads page globals: through window.x, top.x or parent.x, or a name it never declares (g_form, the page's own jQuery). Sval runs in the content-script isolated world, where they are undefined; Sval puts only $ (Apty's jQuery) in scope.",
       "decidedBy": "F",
       "group": "Scripts",
       "status": "inferred",
@@ -5601,6 +5601,15 @@
           "to": 18,
           "what": "player's own comment: window var accessed only in injected mode",
           "sha256": "f29fb3df8cebd4b08876cacd8c6451a42eafce33fa0b3dc7b788bd234d73af2f"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "player3.0/src/shared/helpers/letznav-api.helpers.ts",
+          "from": 71,
+          "to": 83,
+          "what": "Step scripts go through Sval newFunction in both modes",
+          "sha256": "aaa7d706a0cd49a98a64da8f64f0f1f23c4f0c5050fda0c45fb21b2bd590fc00"
         }
       ],
       "note": "The docs mark this inferred. The isolated-world realm comes from extension semantics, not from player code."
@@ -5609,7 +5618,7 @@
       "id": "SCR-08/4x",
       "aliases": [],
       "version": "4.x",
-      "condition": "Each selector extracted from a 4.x script resolves on the page (count, visible); a customScript element must return a real element with a rect.",
+      "condition": "Each selector extracted from a 4.x script resolves (count, visible) where the player runs the script: an attached step's element or step script in the step's frame, a floating step's or a rule's script in the top page; a customScript element must return a real element with a rect.",
       "decidedBy": "P",
       "group": "Scripts",
       "status": "inferred",
@@ -5632,6 +5641,24 @@
           "to": 57,
           "what": "customScript element runs against the page DOM (Sval ext., window.parent.Function inj.)",
           "sha256": "aa817a549c80166dc92f110d8648469c7fdc354ac47e37bd8002ce60ed0f343d"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "player3.0/src/services/play-flow.service.ts",
+          "from": 273,
+          "to": 283,
+          "what": "An attached step runs in the frame its iframe path names; a floating step in the top frame (SCR-08 reads framed lookups there)",
+          "sha256": "eb46bf75d21b8454b331d08706ce2c4fccce91951168dec4332abe4d8f06bdde"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "player3.0/src/services/rule-engine.service.ts",
+          "from": 82,
+          "to": 86,
+          "what": "Rule custom scripts are taken up only in the top window (SCR-08: a match only inside an iframe is a lead)",
+          "sha256": "3536d5d27f8714cbcaaa32076d485d70b37654a5c2ed66dfa2021c808021b8fe"
         }
       ],
       "note": "SCR-08 is a static heuristic in the Agent. The player never extracts selectors itself; the cited code shows only that the script's DOM lookup must return a visible element."
@@ -7292,7 +7319,7 @@
       "id": "SCR-06/5x",
       "aliases": [],
       "version": "5.x",
-      "condition": "A rule customScript or APPLICATION_LOAD script reads page globals (window.x): in extension mode it runs in the content script's isolated world, where page globals are undefined.",
+      "condition": "A rule customScript, APPLICATION_LOAD, element or click script reads page globals (window.x, top.x, parent.x, or a name it never declares): in extension mode it runs in the content script's Sval, in the isolated world, where page globals are undefined. Sval puts only $ (Apty's jQuery) in scope.",
       "decidedBy": "F",
       "group": "Scripts",
       "status": "verified",
@@ -7333,6 +7360,24 @@
           "to": 66,
           "what": "Injected mode runs in the page's main world, so the check applies to extension mode only",
           "sha256": "3a41394553858fca95262b5095370dd14f3263b67222c3db7f1a314550522e73"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/utilities/src/sval-interpreter.ts",
+          "from": 13,
+          "to": 38,
+          "what": "Sval imports only $; element scripts run through executeScript with no parameters",
+          "sha256": "cf4e7c83ab1a39420af606109a8992a96c47288955514b5b2a618ad29d1b74a0"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/player/src/main-content-script/messaging/tool-items-ipc.service.ts",
+          "from": 180,
+          "to": 187,
+          "what": "Click scripts (launcher, step, Layout) run through ScriptRunner in the main content script",
+          "sha256": "a5e0a409277016548a0f40513fd6541fda9eeca72a388cf2bdecd4d19208eabb"
         }
       ],
       "note": "Extension mode only: define-widget-content-script.tsx:61-63 says injected mode runs in the page's main world, where window.x is visible."
@@ -7372,7 +7417,7 @@
       "id": "SCR-08/5x",
       "aliases": [],
       "version": "5.x",
-      "condition": "Each selector extracted from a script resolves on the page (count, visible); scripts query the DOM, which the isolated world shares with the page.",
+      "condition": "Each selector extracted from a script resolves on the page (count, visible); scripts query the DOM, which the isolated world shares with the page. A rule script runs in every frame, so its lookups are read in the top frame and each iframe, and a lead needs every frame read.",
       "decidedBy": "F+P",
       "group": "Scripts",
       "status": "inferred",
@@ -7599,7 +7644,7 @@
       "id": "SCR-23/5x",
       "aliases": [],
       "version": "5.x",
-      "condition": "A 5.x rule, click, announcement or application script still running after 5 s is abandoned: the player reads its result as null (rule false, no augmentation). A literal setTimeout of 5000 ms or more in a script that awaits is reported, inferred from the text.",
+      "condition": "A 5.x rule, click, announcement or application script still running after 5 s is abandoned: the player reads its result as null (rule false, no augmentation). A literal setTimeout of 5000 ms or more in a script that awaits is reported, inferred from the text. A script that awaits inside a loop and uses setTimeout (polling until the page is ready) is reported too, inferred: how long it runs depends on the page.",
       "decidedBy": "F",
       "group": "Scripts",
       "status": "inferred",
@@ -7624,6 +7669,76 @@
           "sha256": "c2148fb51328e0be9a55c0d45ddec74a9f4675a4786a4f4ef7cd2e866e5f2c73"
         }
       ]
+    },
+    {
+      "id": "SCR-24/4x",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A 4.x element custom script (type 2) that returns a list of elements, a jQuery object, a plain value or an array: the player reads the result's box in a try, so anything but one element logs 'Additional control element selection CUSTOM SCRIPT does not return a valid HTML element' and the element is not found.",
+      "decidedBy": "F",
+      "group": "Scripts",
+      "status": "verified",
+      "ruleIds": ["SCR-24"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "player3.0/src/shared/helpers/element-identification.helpers.ts",
+          "from": 29,
+          "to": 41,
+          "what": "getElementByScript keeps the result only when it has a box; a throw logs the warning and returns null",
+          "sha256": "aeced6937b52d5744ad77fbfd03ce918c44541f7646fbb599ef208874d87c3fb"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "player3.0/src/shared/helpers/element-helpers.ts",
+          "from": 82,
+          "to": 84,
+          "what": "getBoundingRectForElement calls getBoundingClientRect on the result",
+          "sha256": "552596deb7b6d114db667bdf67c7abc36e434f1bac77b772b97b8c20932671b1"
+        }
+      ]
+    },
+    {
+      "id": "SCR-24/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A 5.x element custom script (CUSTOM_SCRIPT) that returns a list of elements, a jQuery object, a plain value or an array: the player hands the result on as the element unchecked and reads its tagName, so the step's element is never found.",
+      "decidedBy": "F",
+      "group": "Scripts",
+      "status": "verified",
+      "ruleIds": ["SCR-24"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/element-identification/src/element-identification.ts",
+          "from": 81,
+          "to": 94,
+          "what": "The custom script's result is returned as the element, unchecked",
+          "sha256": "2c7f635246e02f4ea67abb4430158099e8f354fb53923e76f21a90f6a446e16b"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/tool-items-content-script/src/common/element-identification/element-identification.service.ts",
+          "from": 78,
+          "to": 80,
+          "what": "CUSTOM_SCRIPT identification goes to getIdentifiedElementByCustomScript",
+          "sha256": "a81e8735cfbc7a48b401142a317b4299150ddfc5e2774dcde283ffd3ddf573dc"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/tool-items-content-script/src/common/element-identification/element-identification.service.ts",
+          "from": 103,
+          "to": 110,
+          "what": "getDomElementState reads element.tagName.toLowerCase() on the result",
+          "sha256": "9c878604e28d77e1159aa6c0a246b7290431bb88238370699ab4c49a14371018"
+        }
+      ],
+      "note": "Where the throw from reading tagName on a non-element ends up is not traced; the element is not used either way."
     },
     {
       "id": "SCR-19/5x",
