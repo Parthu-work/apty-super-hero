@@ -94,6 +94,59 @@ function requiredStepWait(evidence: ClientEvidence): {
   return { seconds: current, olderSeconds: DEFAULT_TIMEOUT_S };
 }
 
+/**
+ * ST5-03: a Workflow wait time out of range. Below 1 s a step gets its one
+ * first try and no retry (`ipc.service.ts:356-371`, `maxAttempts` =
+ * wait / 1000); Admin accepts 0 (`WidgetConfiguration.tsx:636`).
+ */
+function waitTimeGate(
+  evidence: ClientEvidence,
+  step: Rec,
+  stepOrder: number | undefined,
+): GateResult | undefined {
+  if (step.enableOptional === true && typeof step.optionalTimeOut === "number") {
+    return undefined;
+  }
+  const authored = (
+    (
+      (
+        (jsonOf(evidence, "app-data.json") as Rec | undefined)?.config as
+          | Rec
+          | undefined
+      )?.widgetConfig as Rec | undefined
+    )?.workflow as Rec | undefined
+  )?.workflowWaitTime;
+  if (typeof authored !== "number" || (authored >= 1 && authored <= 120)) {
+    return undefined;
+  }
+  const fromRelease = evidence.playerRelease
+    ? releaseAtLeast(evidence.playerRelease, STEP_WAIT_TIME_FROM)
+    : undefined;
+  if (fromRelease === false) return undefined;
+  const params = { step: stepOrder ?? "?", seconds: authored };
+  if (authored > 120) {
+    return gate(
+      "step-timing",
+      "info",
+      "ST5-03",
+      "stepWaitLong",
+      `The application's Workflow wait time is ${authored} s: a step whose element is missing shows nothing for that long before it shows as broken.`,
+      params,
+    );
+  }
+  const detail = `The application's Workflow wait time is ${authored} s, below 1 s: every step whose element is not on the page the moment it starts is broken at once, with no retry.`;
+  return fromRelease === true
+    ? gate("step-timing", "fail", "ST5-03", "stepWaitTooShort", detail, params)
+    : gate(
+        "step-timing",
+        "unknown",
+        "ST5-03",
+        "stepWaitTooShortByRelease",
+        `${detail} This holds on players from ${STEP_WAIT_TIME_FROM}; older ones wait ${DEFAULT_TIMEOUT_S} s.`,
+        params,
+      );
+}
+
 /** The wait a step's element gets before the player skips it (optional) or calls it broken. */
 export function stepWait5x(
   evidence: ClientEvidence,
@@ -142,13 +195,22 @@ const gate = (
 ) => makeGate(CARD_PAGE_ID, id, status, ruleId, reason, detail, params);
 
 /**
+ * `WorkflowAdvanceOnClickEventSchema` (`types/workflow-step.ts:37-45`): any
+ * other value, a missing one included, parses as a click.
+ */
+const CLICK_EVENT: Readonly<Record<string, string>> = {
+  mousedown: "mouse press",
+  click: "click",
+  mouseup: "mouse release",
+};
+
+/**
  * What moves a step on, as the player listens for it.
  * @internal
  */
 export function advanceText(advanceOn: unknown, clickEvent: unknown): string {
   const values = Array.isArray(advanceOn) ? advanceOn : [];
-  const click =
-    typeof clickEvent === "string" && clickEvent ? clickEvent : "click";
+  const click = CLICK_EVENT[String(clickEvent)] ?? "click";
   const parts = (values.length > 0 ? values : ["CLICK_NEXT"]).map((value) =>
     value === "CLICK_ELEMENT"
       ? `a ${click} on the element`
@@ -204,21 +266,29 @@ export function stepPlayGates(
     ),
   );
 
-  const config = (jsonOf(evidence, "app-data.json") as Rec | undefined)
-    ?.config as Rec | undefined;
+  const range = waitTimeGate(evidence, step, stepOrder);
+  if (range) gates.push(range);
+
+  // application.mapper.ts:47: the player reads it from the widget's workflow settings.
+  const clickEvent = (
+    (
+      (
+        (jsonOf(evidence, "app-data.json") as Rec | undefined)?.config as
+          | Rec
+          | undefined
+      )?.widgetConfig as Rec | undefined
+    )?.workflow as Rec | undefined
+  )?.workflowAdvanceOnClickEventType;
   gates.push(
     gate(
       "step-advance",
       "info",
       "ST5-04",
       "stepAdvance",
-      `Step ${stepOrder} moves on with ${advanceText(step.advanceOn, config?.workflowAdvanceOnClickEventType)}.`,
+      `Step ${stepOrder} moves on with ${advanceText(step.advanceOn, clickEvent)}.`,
       {
         step: stepOrder ?? "?",
-        how: advanceText(
-          step.advanceOn,
-          config?.workflowAdvanceOnClickEventType,
-        ),
+        how: advanceText(step.advanceOn, clickEvent),
       },
     ),
   );
@@ -437,6 +507,20 @@ export function withStepPlay5x(
   const gap = [
     ...steps.causes.filter((c) => c.ruleId === "ST5-01"),
     ...splits.causes,
+    ...played
+      .filter((g) => g.reason === "stepWaitTooShort")
+      .map(
+        (g): Cause => ({
+          ruleId: g.ruleId,
+          cardPageId: g.cardPageId,
+          params: g.params,
+          summary: g.detail,
+          fix: "In Admin > Application settings > Widget > Preferences, set Workflow wait time to the seconds a step should wait for its element (5 to 60; the default is 15). Saving republishes the settings.",
+          evidence: [
+            `app-data.json: config.widgetConfig.workflow.workflowWaitTime = ${String(g.params.seconds)}`,
+          ],
+        }),
+      ),
     ...played
       .filter((g) => g.ruleId === "ST5-08" && g.status === "fail")
       .map(

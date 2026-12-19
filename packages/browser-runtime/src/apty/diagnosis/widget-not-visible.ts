@@ -144,7 +144,7 @@ const whyNoMatch = (m: EnvironmentMatch) =>
     ? m.hostPitfalls.map((p) => `${orderOf(m)}: ${PITFALL_TEXT[p]}`)
     : [`${orderOf(m)}: same host, the pattern's path does not match`];
 
-interface Step {
+export interface Step {
   gates: GateResult[];
   causes: Cause[];
   next?: NextCheck;
@@ -361,10 +361,11 @@ function environmentStep(
     gates.push(
       gate(
         "environment-match",
-        "unknown",
+        "info",
         "WNV-05",
         "envVisibilityRule",
-        `${winner.name} has its own visibility rule "${name}" (${action}), evaluated in the browser.`,
+        // No 5.x player code reads an environment's visibilityRuleId (LI5-G5-10).
+        `${winner.name} has its own visibility rule "${name}" (${action}), but the 5.x player does not read an environment's visibility rule, so it neither shows nor hides the widget.`,
         { env: winner.name, rule: name, action },
         [],
         CARD_APP_URLS,
@@ -919,7 +920,7 @@ const appLevelIgnored = (widgetConfig: Rec | undefined): GateResult[] =>
  * F1). When the player's release is not known, a result both rules agree on
  * stands; otherwise the row stays open naming both.
  */
-function audienceStep(
+export function audienceStep(
   evidence: ClientEvidence,
   envId: string | undefined,
   envName?: string,
@@ -1011,8 +1012,32 @@ function audienceStep(
 }
 
 /** The page's environment, else the one the content files were read for. */
-const envIdOf = (evidence: ClientEvidence, matched: string | undefined) =>
-  matched ?? evidence.envId?.replace(/^env-/, "");
+export const envIdOf = (
+  evidence: ClientEvidence,
+  matched: string | undefined,
+) => matched ?? evidence.envId?.replace(/^env-/, "");
+
+/**
+ * The segment ids of the widget display setting that applies: the
+ * environment's unless the player is known to be older than 5.2.4.
+ */
+export function widgetSegmentIds(
+  evidence: ClientEvidence,
+  envId: string | undefined,
+): string[] {
+  const appData = jsonOf(evidence, "app-data.json") as Rec | undefined;
+  const older =
+    evidence.playerRelease !== undefined &&
+    !releaseAtLeast(
+      evidence.playerRelease,
+      WIDGET_DISPLAY_PER_ENVIRONMENT_FROM,
+    );
+  const setting = older
+    ? ((appData?.config as Rec | undefined)?.widgetConfig as Rec | undefined)
+    : (records(appData?.environments).find((e) => e.id === envId)
+        ?.widgetDisplayConfig as Rec | undefined);
+  return texts(setting?.selectedSegments);
+}
 
 const CARD_RESTRICTION = "1496842241";
 

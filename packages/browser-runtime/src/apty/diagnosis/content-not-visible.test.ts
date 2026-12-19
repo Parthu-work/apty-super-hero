@@ -30,6 +30,19 @@ function edit(files: Capture, name: string, change: (json: never) => unknown) {
   return { ...files, [name]: change(files[name] as never) };
 }
 
+/** The same widget display setting at application level and in every environment. */
+function widgetShownTo(files: Capture, setting: Record<string, unknown>) {
+  const full = { selectedSegments: [], ...setting };
+  return edit(files, "app-data.json", (appData: Capture) => ({
+    ...appData,
+    environments: (appData.environments as Capture[]).map((env) => ({
+      ...env,
+      widgetDisplayConfig: full,
+    })),
+    config: { widgetConfig: { ...full, enabledForOtherUser: false } },
+  }));
+}
+
 const workflows = (files: Capture) => files["workflow.json"] as Item[];
 const sourceIdOf = (files: Capture, name: string) =>
   workflows(files).find((w) => w.locales[0]?.name === name)?.sourceId ?? "";
@@ -104,10 +117,7 @@ describe("content-not-visible: a workflow that is in the files", () => {
   });
 
   it("reports no cause in the data when the files leave nothing open", () => {
-    const files = edit(capture(), "app-data.json", (appData: Capture) => ({
-      ...appData,
-      config: { widgetConfig: { display: "All", selectedSegments: [] } },
-    }));
+    const files = widgetShownTo(capture(), { display: "All" });
 
     const result = check("Request activities", files);
 
@@ -239,12 +249,10 @@ describe("content-not-visible: a workflow that is in the files", () => {
   it("flags a widget limited to other segments as open, since a user can be in both (P4)", () => {
     const files = capture();
     const newHires = (files["segment.json"] as Item[])[1]?.id;
-    const limited = edit(files, "app-data.json", (appData: Capture) => ({
-      ...appData,
-      config: {
-        widgetConfig: { display: "Specific", selectedSegments: [newHires] },
-      },
-    }));
+    const limited = widgetShownTo(files, {
+      display: "Specific",
+      selectedSegments: [newHires],
+    });
 
     const result = check("Create a lead", limited);
 
@@ -255,6 +263,67 @@ describe("content-not-visible: a workflow that is in the files", () => {
     });
     expect(result.verdict.status).toBe("candidates");
     expect(result.verdict.causes).toEqual([]);
+  });
+
+  it("decides the widget's audience by the environment's setting, as the widget check does", () => {
+    const envOff = edit(capture(), "app-data.json", (appData: Capture) => ({
+      ...appData,
+      environments: (appData.environments as Capture[]).map((env) => ({
+        ...env,
+        widgetDisplayConfig: { display: "None", selectedSegments: [] },
+      })),
+      config: { widgetConfig: { display: "All", selectedSegments: [] } },
+    }));
+
+    const result = diagnoseContentNotVisible(
+      { ...evidenceFrom(envOff), playerRelease: "5.3.0" },
+      "workflow",
+      "Request activities",
+    );
+
+    expect(gateOf(result, "widget-audience")).toMatchObject({
+      status: "fail",
+      reason: "widgetDisplayNone",
+      ruleId: "WNV-07",
+    });
+    expect(result.verdict.status).toBe("cause_found");
+    expect(result.verdict.causes.map((c) => c.params.variant)).toContain(
+      "envDisplayNone",
+    );
+  });
+
+  it("does not pass a widget turned off at application level for an older player", () => {
+    const appOff = edit(capture(), "app-data.json", (appData: Capture) => ({
+      ...appData,
+      config: { widgetConfig: { display: "None", selectedSegments: [] } },
+    }));
+
+    const result = diagnoseContentNotVisible(
+      { ...evidenceFrom(appOff), playerRelease: "5.1.0" },
+      "workflow",
+      "Request activities",
+    );
+
+    expect(gateOf(result, "widget-audience")).toMatchObject({
+      status: "fail",
+      reason: "widgetDisplayNone",
+    });
+    expect(result.verdict.status).toBe("cause_found");
+  });
+
+  it("leaves the audience open naming both rules when the player's release is unknown and they disagree", () => {
+    const appOff = edit(capture(), "app-data.json", (appData: Capture) => ({
+      ...appData,
+      config: { widgetConfig: { display: "None", selectedSegments: [] } },
+    }));
+
+    const result = check("Request activities", appOff);
+
+    expect(gateOf(result, "widget-audience")).toMatchObject({
+      status: "unknown",
+      reason: "widgetDisplayVersionGated",
+    });
+    expect(result.verdict.nextCheck).toBe("askPlayerVersion");
   });
 
   it("does not add the widget's audience to a segment that can never match", () => {

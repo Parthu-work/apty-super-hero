@@ -342,7 +342,7 @@ describe("widget-not-visible", () => {
     });
   });
 
-  it("lists an environment's own visibility rule as open and runs the restriction patterns on the page", () => {
+  it("notes an environment's own visibility rule as not read by the 5.x player and runs the restriction patterns on the page", () => {
     const result = diagnoseWidgetNotVisible(
       files((f) => {
         const uat = envs(f)[1] as Rec;
@@ -354,8 +354,9 @@ describe("widget-not-visible", () => {
     );
 
     expect(gateOf(result, "envVisibilityRule")?.detail).toBe(
-      'UAT has its own visibility rule "Sales users" (HIDE), evaluated in the browser.',
+      'UAT has its own visibility rule "Sales users" (HIDE), but the 5.x player does not read an environment\'s visibility rule, so it neither shows nor hides the widget.',
     );
+    expect(gateOf(result, "envVisibilityRule")?.status).toBe("info");
     expect(gateOf(result, "restrictionClear")).toMatchObject({
       ruleId: "WNV-10",
       status: "pass",

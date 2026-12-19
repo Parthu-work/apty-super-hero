@@ -66,6 +66,12 @@ import {
   type ScanRow,
   type Verdict,
 } from "./types.js";
+import {
+  audienceStep,
+  envIdOf,
+  type Step,
+  widgetSegmentIds,
+} from "./widget-not-visible.js";
 
 export const CARD_PAGE_ID = "1496842241";
 const CARD_SEGMENTS = "1496645671";
@@ -662,82 +668,49 @@ function consistencyGate(item: Rec, linked: Rec[]): GateResult | undefined {
 }
 
 /**
- * The widget's own audience. A user must be in one of the widget's segments
- * and, for an item with segments, in one of the item's: when the two lists
- * differ, only a user in both sees it, which the files cannot tell (P4).
+ * The widget's own audience, decided as the widget check decides it
+ * (version-aware: the environment's setting from player 5.2.4, the
+ * application-level one before). A user must also be in one of the item's
+ * segments: when the widget's and the item's lists share none, only a user
+ * in both sees it, which the files cannot tell (P4).
  */
-function widgetGate(draft: Draft, segments: Rec[], usable: Rec[]): GateResult {
+function widgetStep(draft: Draft, segments: Rec[], usable: Rec[]): Step {
   const spec = KINDS[draft.kind];
-  const appData = jsonOf(draft.evidence, "app-data.json") as Rec | undefined;
-  const config = appData?.config as Rec | undefined;
-  const widgetConfig = config?.widgetConfig as Rec | undefined;
-  if (!widgetConfig) {
-    return gate(
-      "widget-audience",
-      "unknown",
-      "CNV-11",
-      "appDataUnread",
-      "app-data.json was not read, so the widget's own audience is unknown.",
-      {},
-      [],
-      CARD_WIDGET_AUDIENCE,
-    );
-  }
-  const patterns = Array.isArray(widgetConfig.restrictionPatterns)
-    ? widgetConfig.restrictionPatterns.length
-    : 0;
-  const lines = [
-    `app-data.json: widgetConfig.display = ${String(widgetConfig.display)}`,
-    ...(patterns > 0 ? [`${patterns} restriction pattern(s) set`] : []),
-  ];
-  if (widgetConfig.display !== "Specific") {
-    return gate(
-      "widget-audience",
-      "pass",
-      "CNV-11",
-      "widgetForAll",
-      `The widget is not limited to selected segments (display ${String(widgetConfig.display)}).`,
-      { display: String(widgetConfig.display) },
-      lines,
-      CARD_WIDGET_AUDIENCE,
-    );
-  }
-  const selected = texts(widgetConfig.selectedSegments);
+  const envId = envIdOf(draft.evidence, undefined);
+  const step = audienceStep(draft.evidence, envId);
+  const audience = step.gates.find((g) => g.id === "widget-audience");
+  if (audience?.reason !== "widgetLimited" || usable.length === 0) return step;
+  const selected = widgetSegmentIds(draft.evidence, envId);
+  if (usable.some((s) => selected.includes(text(s.id) ?? ""))) return step;
   const selectedNames =
     segments
       .filter((s) => selected.includes(text(s.id) ?? ""))
       .map((s) => text(s.name) ?? "(unnamed)")
       .join(", ") || `${selected.length} segment(s) not in segment.json`;
-  const overlap = usable.some((s) => selected.includes(text(s.id) ?? ""));
-  if (usable.length > 0 && !overlap) {
-    const itemSegments = usable
-      .map((s) => text(s.name) ?? "(unnamed)")
-      .join(", ");
-    return gate(
-      "widget-audience",
-      "unknown",
-      "CNV-11",
-      "widgetDisjoint",
-      `The widget is shown only to the segments ${selectedNames}, while this ${spec.label} is for ${itemSegments}: only a user in both sees it.`,
-      { segments: selectedNames, itemSegments },
-      [
-        ...lines,
-        `widget segments: ${selectedNames}`,
-        `item segments: ${itemSegments}`,
-      ],
-      CARD_WIDGET_AUDIENCE,
-    );
-  }
-  return gate(
-    "widget-audience",
-    "unknown",
-    "CNV-11",
-    "widgetLimited",
-    `The widget itself is shown only to the segments ${selectedNames}; the user must be in one of them.`,
-    { segments: selectedNames },
-    lines,
-    CARD_WIDGET_AUDIENCE,
-  );
+  const itemSegments = usable
+    .map((s) => text(s.name) ?? "(unnamed)")
+    .join(", ");
+  return {
+    ...step,
+    gates: step.gates.map((g) =>
+      g === audience
+        ? gate(
+            "widget-audience",
+            "unknown",
+            "CNV-11",
+            "widgetDisjoint",
+            `The widget is shown only to the segments ${selectedNames}, while this ${spec.label} is for ${itemSegments}: only a user in both sees it.`,
+            { segments: selectedNames, itemSegments },
+            [
+              ...g.evidence,
+              `widget segments: ${selectedNames}`,
+              `item segments: ${itemSegments}`,
+            ],
+            CARD_WIDGET_AUDIENCE,
+          )
+        : g,
+    ),
+  };
 }
 
 /**
@@ -1197,7 +1170,9 @@ function checkContentNotVisible(
   const consistency = consistencyGate(item, segment.linked);
   if (consistency) gates.push(consistency);
 
-  gates.push(widgetGate(draft, segments ?? [], segment.usable));
+  const widget = widgetStep(draft, segments ?? [], segment.usable);
+  gates.push(...widget.gates);
+  causes.push(...widget.causes);
 
   const visibility = visibilityGate(evidence, item, rules);
   gates.push(visibility.gate);

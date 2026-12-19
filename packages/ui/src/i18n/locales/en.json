@@ -2151,7 +2151,7 @@
       "otherEnvLoaded": "The files read are for {{loaded}}, not {{env}}",
       "snippetNoRelease": "{{env}} is the snippet's first match and has no widget version, so the widget never loads",
       "snippetOtherEnv": "The snippet loads {{snippetEnv}}'s player {{release}}; the player then picks {{env}}",
-      "envVisibilityRule": "{{env}} has its own visibility rule “{{rule}}” ({{action}}), decided in the browser",
+      "envVisibilityRule": "{{env}} has its own visibility rule “{{rule}}” ({{action}}), which the 5.x player does not read",
       "widgetOtherUsers": "For selected segments, and for users in no active segment too",
       "widgetNoActiveSegment": "The widget's segments can never be active here: {{segments}}",
       "widgetNoSegmentChosen": "The widget is set to specific segments, but none is chosen",
@@ -2375,7 +2375,10 @@
       "captureStudioSide": "Nothing on the page stops the pick; what is left is Studio's own state",
       "captureVisible": "{{where}}: Studio's visibility test passes",
       "captureLandsElsewhere": "{{where}}: clicks on it land on a <{{tag}}>, so Studio picks that",
-      "captureReplayPartial": "{{where}}: the DOM settings hold code the Agent cannot run ({{fields}}), so Studio's selector was not worked out"
+      "captureReplayPartial": "{{where}}: the DOM settings hold code the Agent cannot run ({{fields}}), so Studio's selector was not worked out",
+      "stepWaitLong": "A missing step element shows nothing for {{seconds}} s before the step shows as broken",
+      "stepWaitTooShort": "✗ Workflow wait time is {{seconds}} s: every step whose element is not there at once is broken",
+      "stepWaitTooShortByRelease": "Workflow wait time is {{seconds}} s: on players from 5.2.4 a step whose element is not there at once is broken"
     },
     "rule": {
       "CNV-09": {
