@@ -262,13 +262,13 @@ describe("cspAllowsUrl (LD5-CSP)", () => {
   });
 
   it("blocks a script with no nonce under a nonce-only list, unless 'strict-dynamic' trusts the loader", () => {
-    const nonce = csp("script-src 'nonce-r4nd0m' 'self'");
+    const nonce = csp("script-src 'nonce-abc123' 'self'");
     const url = "https://content.apty.ai/assets/5.4.1/widget-script.js";
     expect(cspAllowsUrl(nonce, FETCH_CHAINS.script, url, PAGE)).toEqual({
       allowed: false,
       directive: "script-src",
     });
-    const dynamic = csp("script-src 'nonce-r4nd0m' 'strict-dynamic'");
+    const dynamic = csp("script-src 'nonce-abc123' 'strict-dynamic'");
     expect(cspAllowsUrl(dynamic, FETCH_CHAINS.script, url, PAGE).allowed).toBe(
       false,
     );

@@ -100,13 +100,13 @@ describe("csp5xFindings: the 5.x injected player against the page CSP", () => {
   });
 
   it("fails a nonce-only script policy, and passes it with 'strict-dynamic' since the snippet that adds the scripts ran", () => {
-    const nonce = injected(csp("script-src 'nonce-r4nd0m' 'self'"));
+    const nonce = injected(csp("script-src 'nonce-abc123' 'self'"));
     expect(byRule(nonce, "LD5-CSP-01")[0]).toMatchObject({
       status: "fail",
       label: expect.stringContaining("(script-src)"),
     });
     const dynamic = injected(
-      csp("script-src 'nonce-r4nd0m' 'strict-dynamic' https:"),
+      csp("script-src 'nonce-abc123' 'strict-dynamic' https:"),
     );
     expect(byRule(dynamic, "LD5-CSP-01")[0]?.status).toBe("pass");
   });

@@ -244,11 +244,11 @@ export function livesInShadow4x(s: StepShadow4x): boolean {
  */
 export function shadowSupportRow4x(
   subject: string,
-  wheres: readonly string[],
+  places: readonly string[],
   support: boolean | undefined,
 ): Finding | undefined {
-  if (support === undefined || wheres.length === 0) return undefined;
-  const listed = wheres.slice(0, 5).join(", ");
+  if (support === undefined || places.length === 0) return undefined;
+  const listed = places.slice(0, 5).join(", ");
   const base = {
     ruleId: "FL4-F4-91" as const,
     condition: "F4-91",
