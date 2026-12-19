@@ -261,7 +261,12 @@ export function presence4x(
     case "top":
     case "frame":
       if (located.kind === "frame" && located.zeroSize) return OPEN;
-      if (isFound(located.state)) return { at: "here", sure: xpath };
+      if (isFound(located.state)) {
+        // Only a player running in that frame reports the element (F4-87).
+        return located.kind === "frame" && located.reach.reach !== "reachable"
+          ? OPEN
+          : { at: "here", sure: xpath };
+      }
       return located.state === "absent" &&
         !(located.kind === "top" && located.inFrame)
         ? { at: "missing", sure: xpath }

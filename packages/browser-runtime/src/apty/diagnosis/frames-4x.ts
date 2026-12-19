@@ -68,28 +68,68 @@ export function uriPattern4x(frame: Rec): string | undefined {
   return String(frame.URI).trim() || undefined;
 }
 
-const FLOW_STEPS_FILE = /^flow-[\w-]+\.json$/;
-
-/** The URI patterns of the milestone frames in every flow steps file read, for the regex worker. */
-export function milestoneUriPatterns4x(
-  evidence: GroupInputBase["evidence"],
-): string[] {
-  const ids = new Set<string>();
-  for (const [name, file] of Object.entries(evidence.files)) {
-    if (!FLOW_STEPS_FILE.test(name)) continue;
-    for (const id of milestoneFrames(records(file.json)).keys()) ids.add(id);
-  }
-  if (ids.size === 0) return [];
-  return records(fileOf(evidence, "form.json").json).flatMap((frame) =>
-    ids.has(String(frame.id)) ? (uriPattern4x(frame) ?? []) : [],
+/** Every URI page's pattern in form.json, for the regex worker: the player checks them all (`getFramesData`, frames.effects.ts:101-115). */
+export function uriPatterns4x(evidence: GroupInputBase["evidence"]): string[] {
+  return records(fileOf(evidence, "form.json").json).flatMap(
+    (frame) => uriPattern4x(frame) ?? [],
   );
 }
 
-const anchorKey = (formId: string, index: number) => `form-${formId}-${index}`;
+/**
+ * Whether the top window's frame check runs at all. `updateFrameStates`
+ * filters every frame through its check with no per-frame catch, and
+ * `checkFrames` emits only after it (FrameService, workflows.js): one URI
+ * pattern `new RegExp` throws on stops every page checked in the top
+ * window from being reported.
+ */
+export type UriCheck4x =
+  | { state: "ok" }
+  | { state: "broken" | "open"; label: string; pattern: string };
+
+export function uriCheck4x(
+  frames: readonly Rec[],
+  outcomes: RegexOutcomes,
+  url: string | undefined,
+): UriCheck4x {
+  let open: UriCheck4x | undefined;
+  for (const frame of frames) {
+    const pattern = uriPattern4x(frame);
+    if (!pattern) continue;
+    const label = text(frame.name) ?? `frame ${String(frame.id)}`;
+    const outcome = url ? outcomes(pattern) : undefined;
+    if (outcome === "invalid") return { state: "broken", label, pattern };
+    if (outcome !== "match" && outcome !== "no_match") {
+      open ??= { state: "open", label, pattern };
+    }
+  }
+  return open ?? { state: "ok" };
+}
 
 /** The anchor frame check looks for each anchor in the frame its `frames` lead to (`getElementIFramePath`, workflows.js). */
-const anchorPath = (anchor: Rec) =>
-  records(anchor.frames).flatMap((f) => text(f.attachIn) ?? []);
+const framesOfAnchor = (anchor: Rec | undefined) =>
+  records(anchor?.frames).flatMap((f) => text(f.attachIn) ?? []);
+
+/** URI and custom-script pages, and anchors naming no frame, are checked in the top window (`initFrameStates`, workflows.js). */
+function checkedInTop(frame: Rec): boolean {
+  const type = Number(frame.frameIdentificationType);
+  if (type === 2 || type === 3) return true;
+  const anchors =
+    type === 4
+      ? records(frame.labelComparisonConditions).map((c) =>
+          isRec(c.element) ? c.element : undefined,
+        )
+      : anchorsOf(frame);
+  return anchors.some((anchor) => framesOfAnchor(anchor).length === 0);
+}
+
+/** The player's milestone test: `step.isMilestone` truthy (flows.effects.ts:289-296, :376-379). */
+export const isMilestone4x = (step: Rec | undefined): boolean =>
+  Boolean(step?.isMilestone);
+
+/** A milestone step with no page: `activeFrames.includes(undefined)` never holds. */
+export const NO_FRAME = "";
+
+const anchorKey = (formId: string, index: number) => `form-${formId}-${index}`;
 
 const anchorsOf = (frame: Rec | undefined): Rec[] => {
   const type = Number(frame?.frameIdentificationType);
@@ -113,7 +153,7 @@ export function anchorProbes4x(
               ? text(anchor.XPath)
               : undefined;
         if (!selector || (type !== 3 && type !== 4)) return [];
-        const framePath = anchorPath(anchor);
+        const framePath = framesOfAnchor(anchor);
         return [
           {
             id: anchorKey(formId, i),
@@ -138,7 +178,7 @@ export interface FrameDecided4x {
 
 export type FrameActivity4x =
   | FrameDecided4x
-  | { state: "invalid"; pattern: string }
+  | { state: "stalled"; label: string; pattern: string; own: boolean }
   | { state: "open"; why?: string };
 
 const anchorText = (anchor: Rec) =>
@@ -149,41 +189,55 @@ const anchorText = (anchor: Rec) =>
 /**
  * Whether a frame `frameVerdict` leaves open is active on this page. URI:
  * `new RegExp(URI.trim()).test(top.location.href)`, unanchored and
- * case-sensitive; an invalid pattern throws in the check, so the frame
- * never becomes active. Anchors: active only when every one is Present or
- * NotVisible (`isAllElementsPresent`, element-helpers.ts:31-34).
+ * case-sensitive. Anchors: active only when every one is Present or
+ * NotVisible (`isAllElementsPresent`, element-helpers.ts:31-34). A page
+ * checked in the top window is never active while any URI pattern throws
+ * (`uriCheck4x`).
  */
 export function frameActivity4x(
   frame: Rec,
   page: PageFacts4x,
   outcomes: RegexOutcomes,
+  uri: UriCheck4x,
 ): FrameActivity4x {
   const pattern = uriPattern4x(frame);
+  const url = page.url;
+  const outcome = pattern && url ? outcomes(pattern) : undefined;
+  if (pattern && outcome === "invalid") {
+    return {
+      state: "stalled",
+      label: text(frame.name) ?? `frame ${String(frame.id)}`,
+      pattern,
+      own: true,
+    };
+  }
+  if (checkedInTop(frame) && uri.state === "broken") {
+    return { ...uri, state: "stalled", own: false };
+  }
   if (pattern) {
-    const url = page.url;
-    const outcome = url ? outcomes(pattern) : undefined;
     const evidence = [
       `URI pattern: ${pattern}`,
       ...(url ? [`page: ${url}`] : []),
     ];
-    if (outcome === "match" || outcome === "no_match") {
-      const matches = outcome === "match";
+    if (outcome !== "match" && outcome !== "no_match") {
       return {
-        state: matches ? "active" : "inactive",
-        sure: true,
-        why: `its URI pattern "${pattern}" ${matches ? "matches" : "does not match"} this page's address`,
-        evidence,
-        pattern,
+        state: "open",
+        why: url
+          ? `its URI pattern "${pattern}" could not be run on this page's address`
+          : "this page's address was not read",
       };
     }
-    if (outcome === "invalid") return { state: "invalid", pattern };
+    if (uri.state === "open") return topOpen(uri);
+    const matches = outcome === "match";
     return {
-      state: "open",
-      why: url
-        ? `its URI pattern "${pattern}" could not be run on this page's address`
-        : "this page's address was not read",
+      state: matches ? "active" : "inactive",
+      sure: true,
+      why: `its URI pattern "${pattern}" ${matches ? "matches" : "does not match"} this page's address`,
+      evidence,
+      pattern,
     };
   }
+  if (checkedInTop(frame) && uri.state === "open") return topOpen(uri);
   const anchors = anchorsOf(frame);
   const seen = anchors.map((anchor, i): [Rec, Presence4x] => [
     anchor,
@@ -191,7 +245,7 @@ export function frameActivity4x(
       page,
       anchor,
       anchorKey(String(frame.id), i),
-      anchorPath(anchor),
+      framesOfAnchor(anchor),
     ),
   ]);
   const missing = seen.filter(([, p]) => p.at === "missing");
@@ -217,6 +271,11 @@ export function frameActivity4x(
   }
   return { state: "open" };
 }
+
+const topOpen = (uri: { label: string; pattern: string }): FrameActivity4x => ({
+  state: "open",
+  why: `the URI pattern "${uri.pattern}" of ${uri.label} could not be run on this page's address, and one the player's RegExp throws on stops it deciding every page in the top window`,
+});
 
 export interface FrameDecider4x {
   page: PageFacts4x;
@@ -311,8 +370,25 @@ export function frameFindings(
     ];
   }
   const frames = records(forms.json);
+  const uri = decider
+    ? uriCheck4x(frames, decider.outcomes, decider.page.url)
+    : undefined;
   const out: Finding[] = [];
   for (const [formId, step] of formIds) {
+    if (formId === NO_FRAME) {
+      out.push({
+        ruleId: "FR4-R4-02",
+        condition: "R4-02",
+        group: "Steps",
+        label: `${step} is a milestone attached to no page`,
+        status: "fail",
+        reason: `${step} is a milestone but names no frame (page), so its page is never active and the step never shows.`,
+        fix: "In 4.x Studio, attach the step to its page (frame), publish and reload.",
+        evidence: ["steps file: isMilestone with no formId"],
+        subject: step,
+      });
+      continue;
+    }
     const frame = frames.find((f) => String(f.id) === formId);
     const verdict = frameVerdict(frame);
     const label = text(frame?.name) ?? `frame ${formId}`;
@@ -335,17 +411,19 @@ export function frameFindings(
       continue;
     }
     const activity =
-      frame && decider
-        ? frameActivity4x(frame, decider.page, decider.outcomes)
+      frame && decider && uri
+        ? frameActivity4x(frame, decider.page, decider.outcomes, uri)
         : undefined;
     out.push(
-      activity?.state === "invalid"
+      activity?.state === "stalled"
         ? neverRow(
             formId,
             step,
             label,
-            `its URI pattern "${activity.pattern}" is not a valid regular expression, which the player's frame check throws on`,
-            "In 4.x Studio, correct the page's URI pattern, publish and reload.",
+            activity.own
+              ? `its URI pattern "${activity.pattern}" is not a valid regular expression: the player's frame check throws on it, which stops it deciding every page in the top window`
+              : `the URI pattern "${activity.pattern}" of ${activity.label} is not a valid regular expression: the player's frame check throws on it, which stops it deciding every page in the top window, this one included`,
+            `In 4.x Studio, correct ${activity.label}'s URI pattern, publish and reload.`,
           )
         : activityRow(
             formId,
@@ -364,8 +442,8 @@ export function frameFindings(
 export function milestoneFrames(steps: readonly Rec[]): Map<string, string> {
   const out = new Map<string, string>();
   steps.forEach((step, index) => {
-    if (step.isMilestone && step.formId != null && isRec(step)) {
-      const id = String(step.formId);
+    if (isMilestone4x(step)) {
+      const id = step.formId == null ? NO_FRAME : String(step.formId);
       if (!out.has(id)) out.set(id, `Step ${index + 1}`);
     }
   });

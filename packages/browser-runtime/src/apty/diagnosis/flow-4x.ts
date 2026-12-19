@@ -1502,16 +1502,22 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
       : {}),
   });
   out.push(...frameFindings(evidence, milestones, decider));
-  const startPage = startPageFinding4x(
-    {
-      evidence,
-      ...decider,
-      id: ctx.id,
-      name: ctx.name,
-      ending: (would) => missingStepEnd(ctx, would),
-    },
-    steps,
-  );
+  // A run already at a later step goes on at its stored step, not through
+  // identifyStepToPlay (flows.effects.ts:630-634): as LC5-05, only an
+  // unnamed step or step 1 is the start.
+  const startPage =
+    launch || (ctx.input.step ?? 1) === 1
+      ? startPageFinding4x(
+          {
+            evidence,
+            ...decider,
+            id: ctx.id,
+            name: ctx.name,
+            ending: (would) => missingStepEnd(ctx, would),
+          },
+          steps,
+        )
+      : undefined;
   if (startPage) out.push(startPage);
   if (
     milestones.size > 0 &&

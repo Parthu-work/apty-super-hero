@@ -59,6 +59,8 @@ export interface GroupInputBase {
   symptoms: readonly SymptomId[];
   /** The item the SE named: a flow's name or ID. */
   query?: string;
+  /** The workflow step the SE named, 1-based. */
+  step?: number;
   now: number;
 }
 

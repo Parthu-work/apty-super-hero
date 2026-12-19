@@ -6,7 +6,7 @@
  */
 import type { RegexOutcome } from "@apty/agent-core";
 import { type RegexRunner, regexRunner } from "../regex/runner.js";
-import { milestoneUriPatterns4x } from "./frames-4x.js";
+import { uriPatterns4x } from "./frames-4x.js";
 import { isRec, type Rec, records, text, texts } from "./pack-kit.js";
 import { restrictionPatterns5x } from "./restriction-5x.js";
 import type { ClientEvidence } from "./types.js";
@@ -16,7 +16,7 @@ const MAX_PATTERNS = 200;
 const BUDGET_MS = 3_000;
 
 /**
- * Every environment URL pattern in app-urls.json (both versions) and the 4.x app-data.json, the 4.x restricted URLs, the 5.x restriction patterns and the URI patterns of the 4.x milestone pages, in file order.
+ * Every environment URL pattern in app-urls.json (both versions) and the 4.x app-data.json, the 4.x restricted URLs, the 5.x restriction patterns and the URI patterns of the 4.x pages, in file order.
  * @internal
  */
 export function patternsOf(evidence: ClientEvidence): string[] {
@@ -46,7 +46,7 @@ export function patternsOf(evidence: ClientEvidence): string[] {
     found.push(...texts(appData.restrictURLs));
   }
   found.push(...restrictionPatterns5x(evidence));
-  found.push(...milestoneUriPatterns4x(evidence));
+  found.push(...uriPatterns4x(evidence));
   return [...new Set(found)];
 }
 

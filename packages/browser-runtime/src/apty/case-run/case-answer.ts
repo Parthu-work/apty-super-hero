@@ -85,6 +85,8 @@ export interface CaseRun4xSources {
   mode?: "extension" | "injected";
   /** G4-05: the reader's language as the SE named it. */
   language?: string;
+  /** The workflow step the SE named, 1-based. */
+  step?: number;
   signal?: AbortSignal;
   onRow?(row: ChecklistRow): void;
   previous?: readonly ChecklistRow[];
@@ -102,6 +104,7 @@ export async function runCase4x(
     version: "4.x",
     symptoms: wanted,
     ...(query ? { query } : {}),
+    ...(sources.step ? { step: sources.step } : {}),
     groups: [...GROUPS_4X, otherApplications4x as CaseGroup<PageFacts4x>],
     load: sources.load,
     itemIdOf: (evidence) => flowIdOf(evidence, query),

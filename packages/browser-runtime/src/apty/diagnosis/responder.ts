@@ -2130,6 +2130,7 @@ async function runCaseRoute(
     ? toolElementOf(elementChecked)
     : undefined;
   const language = "language" in route ? route.language : undefined;
+  const step = "step" in route ? route.step : undefined;
   // The check's own card stays as it was; the case adds the groups' rows beside it.
   const caseRun =
     version === "4.x"
@@ -2140,6 +2141,7 @@ async function runCaseRoute(
             (await sources.page4xOf?.(runContext, request)) ?? undefined,
           ...(pageUrl ? { pageUrl } : {}),
           ...(language ? { language } : {}),
+          ...(step ? { step } : {}),
           onRow: push,
           ...(previous ? { previous } : {}),
           online:

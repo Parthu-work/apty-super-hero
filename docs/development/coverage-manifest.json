@@ -217,6 +217,7 @@
       "F4-85",
       "F4-86",
       "F4-87",
+      "F4-88",
       "SCR-01/4x",
       "SCR-02/4x",
       "SCR-03/4x",
@@ -4434,6 +4435,73 @@
       "note": "Configured iframe classes to ignore (ifrmClassesToIgnore) live in the inject config, which the Agent does not read; a frame in a shadow root stays ? for the injected player."
     },
     {
+      "id": "F4-88",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A 4.x flow has no start address: a run with no stored step starts at the last milestone step whose frame is active, else at step 1, and waits for that step; an optional step whose element is missing is skipped to the next. A URI pattern the frame check throws on stops every frame checked in the top window from becoming active.",
+      "decidedBy": "F+P",
+      "group": "Steps",
+      "status": "verified",
+      "ruleIds": ["FL4-F4-88"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/tool-list/flows/flows.effects.ts",
+          "from": 280,
+          "to": 302,
+          "what": "identifyStepToPlay: last milestone step whose frame is active, else step 1 (also when step 1 is a milestone whose frame is not active)",
+          "sha256": "7f70d2f50934580cd7462d5806ec05ba8dbed51f972bee7b0a1894d8a9742f68"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/tool-list/flows/flows.effects.ts",
+          "from": 352,
+          "to": 410,
+          "what": "onStepStateUpdated: a milestone shows only while its formId is an active frame; an optional step whose element is NotPresent is skipped to the next",
+          "sha256": "6506a66ea917817d648685b54c6c3d4882c6085367db02d299903ba686c3e536"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/tool-list/flows/flows.effects.ts",
+          "from": 630,
+          "to": 635,
+          "what": "playFlowFromAStep: a stored stepId plays on at that step; only a run with none goes through identifyStepToPlay",
+          "sha256": "8e206d47e2b5ef30f859de7fd244ff8e4fa89949dd073f4e41f1074102680e72"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/play-flow/play-flow.effects.ts",
+          "from": 375,
+          "to": 383,
+          "what": "handleNextStepUtil: past the last step the flow ends",
+          "sha256": "4f37cd381a0a22375e19c9c593f731418b09b6783a9027023aefa2fba8e62a53"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/frames/frames.effects.ts",
+          "from": 101,
+          "to": 115,
+          "what": "getFramesData: every frame in form.json goes to the frame service",
+          "sha256": "464358efa6b861777d5e4f19da18f382deb22a96072454b9ffe6ff8dc91b262a"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "react-components/workflows/static-4.24.3/workflows.js",
+          "from": 2,
+          "to": 2,
+          "what": "Bundled extension-core FrameService: URI check new RegExp(URI.trim()).test(top href); updateFrameStates filters every frame with no per-frame catch, so one throwing pattern stops checkFrames emitting for the window",
+          "sha256": "b3a4c3f23260824bb3ff51c6facfd39f014f146bdd7c0d4493390736ff0cf48b"
+        }
+      ],
+      "note": "Shown for S-LAUNCH, and for S-STEP only when no step or step 1 is named (a run at a later step goes on at its stored step). A frame checked in the top window stays ? while any URI pattern in form.json was not run."
+    },
+    {
       "id": "G4-01",
       "aliases": [],
       "version": "4.x",
@@ -5162,7 +5230,7 @@
       "id": "R4-02",
       "aliases": [],
       "version": "4.x",
-      "condition": "A frame with an unknown frameIdentificationType (state undefined) or an empty formIdentification/labelComparisonConditions (state []) is never active.",
+      "condition": "A frame with an unknown frameIdentificationType (state undefined) or an empty formIdentification/labelComparisonConditions (state []) is never active; so is a URI frame with an empty pattern, and, while any URI pattern in form.json is one new RegExp throws on, every frame checked in the top window.",
       "decidedBy": "F",
       "group": "Context",
       "status": "verified",
@@ -5185,6 +5253,15 @@
           "to": 34,
           "what": "Undefined or empty state array fails isAllElementsPresent",
           "sha256": "da84e95a35fa68edf8f3aec2312d52f643e1ba626ab0c2a76341287e84f71464"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "react-components/workflows/static-4.24.3/workflows.js",
+          "from": 2,
+          "to": 2,
+          "what": "Bundled extension-core FrameService: URI check NotPresent for an empty pattern; updateFrameStates has no per-frame catch, so a throwing pattern stops checkFrames emitting for the window",
+          "sha256": "b3a4c3f23260824bb3ff51c6facfd39f014f146bdd7c0d4493390736ff0cf48b"
         }
       ],
       "note": ""

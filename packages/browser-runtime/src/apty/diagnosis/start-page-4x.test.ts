@@ -1,5 +1,6 @@
 import type { SymptomId } from "@apty/agent-core";
 import { describe, expect, it } from "vitest";
+import type { FrameRead4x } from "../probes/frame-elements-4x";
 import type { GroupOutput } from "./check-group";
 import { capture, evidenceFrom, withTestRegex } from "./diagnosis-test-utils";
 import { runFlow4x } from "./flow-4x";
@@ -39,11 +40,13 @@ function run(
     symptoms = ["S-LAUNCH"],
     regex = true,
     page = {},
+    step,
   }: {
     forms?: Rec[];
     symptoms?: SymptomId[];
     regex?: boolean;
     page?: Partial<PageFacts4x>;
+    step?: number;
   } = {},
 ): GroupOutput {
   const files = capture("content-4x");
@@ -54,6 +57,7 @@ function run(
     evidence: regex ? withTestRegex(evidence, PAGE) : evidence,
     symptoms,
     query: "Create a lead",
+    ...(step ? { step } : {}),
     page: { url: PAGE, elements, ...page },
     now: NOW,
   });
@@ -69,13 +73,118 @@ const causeOf = (out: GroupOutput, ruleId: string) =>
   out.causes.find((c) => c.ruleId === ruleId);
 
 describe("4.x milestone pages decided on this page (R4-01, R4-02)", () => {
-  it("runs the trimmed URI pattern of each milestone page in the regex worker, and no other page's", () => {
+  it("runs the trimmed URI pattern of every page in form.json in the regex worker, as the player checks them all", () => {
     const files = capture("content-4x");
     files["flow-18515.json"] = [xpath(1, { isMilestone: true, formId: 5 })];
     files["form.json"] = [LEADS, ACCOUNTS];
     const patterns = patternsOf(evidenceFrom(files));
     expect(patterns).toContain("/leads/");
-    expect(patterns).not.toContain("/accounts");
+    expect(patterns).toContain("/accounts");
+  });
+
+  it("fails every page checked in the top window when another page's URI pattern throws, and picks no start by milestone", () => {
+    const leadForm = {
+      id: 9,
+      name: "Lead form",
+      frameIdentificationType: 1,
+      formIdentification: [
+        { elementIdentificationType: 4, XPath: "//form[@id='lead']" },
+      ],
+    };
+    const broken = {
+      id: 8,
+      name: "Broken",
+      frameIdentificationType: 3,
+      URI: "/(",
+    };
+    const out = run(
+      [
+        xpath(1),
+        xpath(2, { isMilestone: true, formId: 5 }),
+        xpath(3, { isMilestone: true, formId: 9 }),
+      ],
+      { "1": "present", "2": "present", "3": "present", "form-9-0": "present" },
+      { forms: [LEADS, broken, leadForm] },
+    );
+    for (const id of ["5", "9"]) {
+      expect(row(out, "FR4-R4-02", id)?.status).toBe("fail");
+      expect(row(out, "FR4-R4-01", id)).toBeUndefined();
+    }
+    expect(out.causes.find((c) => c.subject === "9")?.summary).toContain(
+      'the URI pattern "/(" of Broken is not a valid regular expression',
+    );
+    expect(row(out, "FL4-F4-29")?.label).not.toContain("milestone whose page");
+    expect(row(out, "FL4-F4-88")).toMatchObject({
+      status: "pass",
+      label: "Starts at step 1, whose element is on this page",
+    });
+  });
+
+  it("keeps an anchor page whose anchors are all in a frame decidable when a URI pattern throws: another window's frame service checks it", () => {
+    const inFrame = {
+      id: 9,
+      name: "Lead form",
+      frameIdentificationType: 1,
+      formIdentification: [
+        {
+          elementIdentificationType: 4,
+          XPath: "//form[@id='lead']",
+          frames: [{ attachIn: "iframe#main" }],
+        },
+      ],
+    };
+    const broken = {
+      id: 8,
+      name: "Broken",
+      frameIdentificationType: 3,
+      URI: "/(",
+    };
+    const out = run(
+      [xpath(1, { isMilestone: true, formId: 9 })],
+      { "1": "present", "form-9-0": "absent" },
+      { forms: [broken, inFrame], page: { frames: [] } },
+    );
+    expect(row(out, "FR4-R4-02", "9")).toBeUndefined();
+    expect(row(out, "FR4-R4-01", "9")?.label).toBe(
+      "Lead form is not active on this page",
+    );
+  });
+
+  it("leaves top-window pages open while another page's URI pattern was not run: it may be one that throws", () => {
+    const files = capture("content-4x");
+    files["flow-18515.json"] = [
+      xpath(1, { isMilestone: true, formId: 5 }),
+      xpath(2),
+    ];
+    files["form.json"] = [LEADS, ACCOUNTS];
+    const ran = withTestRegex(evidenceFrom(files), PAGE);
+    const outcomes = { ...ran.regex?.outcomes };
+    delete outcomes["/accounts"];
+    const out = runFlow4x({
+      evidence: { ...ran, regex: { pageUrl: PAGE, outcomes } },
+      symptoms: ["S-LAUNCH"],
+      query: "Create a lead",
+      page: { url: PAGE, elements: { "1": "present", "2": "present" } },
+      now: NOW,
+    });
+    const page = row(out, "FR4-R4-01", "5");
+    expect(page?.status).toBe("unknown");
+    expect(page?.reason).toContain(
+      'the URI pattern "/accounts" of Accounts could not be run',
+    );
+    expect(row(out, "FL4-F4-88")).toBeUndefined();
+  });
+
+  it("fails a milestone step attached to no page, and gives no start row for it", () => {
+    const out = run([xpath(1, { isMilestone: true }), xpath(2)], {
+      "1": "present",
+      "2": "present",
+    });
+    expect(row(out, "FR4-R4-02")).toMatchObject({
+      status: "fail",
+      label: "Step 1 is a milestone attached to no page",
+    });
+    expect(row(out, "FL4-F4-88")).toBeUndefined();
   });
 
   it("passes a URI page whose pattern matches the address, showing the pattern and the page", () => {
@@ -310,5 +419,99 @@ describe("F4-88: a 4.x flow played away from its start page", () => {
     expect(row(out, "FL4-F4-88")?.label).toBe(
       "Starts at step 1, whose element is on another page; this page holds step 2",
     );
+  });
+
+  it("follows the player past an optional start step whose element is missing", () => {
+    const passes = run([xpath(1, { optional: true }), xpath(2)], {
+      "1": "absent",
+      "2": "present",
+    });
+    expect(row(passes, "FL4-F4-88")).toMatchObject({
+      status: "pass",
+      label:
+        "Plays from step 2 after skipping optional step 1, whose element is on this page",
+    });
+    const fails = run([xpath(1, { optional: true }), xpath(2), xpath(3)], {
+      "1": "absent",
+      "2": "absent",
+      "3": "present",
+    });
+    const start = row(fails, "FL4-F4-88");
+    expect(start).toMatchObject({
+      status: "fail",
+      label:
+        "Plays from step 2 after skipping optional step 1, whose element is on another page; this page holds step 3",
+    });
+    expect(start?.reason).toContain(
+      "step 1 is optional with no element on this page, so the player skips to step 2",
+    );
+    const ends = run(
+      [xpath(1, { optional: true }), xpath(2, { optional: true })],
+      {
+        "1": "absent",
+        "2": "absent",
+      },
+    );
+    expect(row(ends, "FL4-F4-88")).toBeUndefined();
+  });
+
+  it("skips an optional step 1 milestone whose page is not active when its element is missing, and waits for the page when it is here", () => {
+    const steps = [
+      xpath(1, { isMilestone: true, formId: 6, optional: true }),
+      xpath(2),
+    ];
+    expect(
+      row(run(steps, { "1": "absent", "2": "present" }), "FL4-F4-88"),
+    ).toMatchObject({
+      status: "pass",
+      label:
+        "Plays from step 2 after skipping optional step 1, whose element is on this page",
+    });
+    expect(
+      row(run(steps, { "1": "present", "2": "present" }), "FL4-F4-88"),
+    ).toMatchObject({
+      status: "fail",
+      label: "Starts at step 1, on Accounts, which is not this page",
+    });
+  });
+
+  it("does not pass a start step whose element is in a frame no player runs in", () => {
+    const crossOrigin: FrameRead4x = {
+      depth: 1,
+      sameOriginAsTop: false,
+      answered: true,
+      scriptless: false,
+      owner: { ignoredId: false, rte: false, hidden: false, inShadow: false },
+      sameOriginAsParent: false,
+      crossOriginAbove: false,
+      skippedAbove: false,
+      elements: { "1": "present" },
+      onPath: { "1": true },
+    };
+    const steps = [xpath(1, { iFramePath: "iframe#main" }), xpath(2)];
+    const elements = { "1": "absent" as const, "2": "absent" as const };
+    const injected = run(steps, elements, {
+      page: { frames: [crossOrigin], mode: "injected" },
+    });
+    expect(row(injected, "FL4-F4-88")).toBeUndefined();
+    const extension = run(steps, elements, {
+      page: { frames: [crossOrigin], mode: "extension" },
+    });
+    expect(row(extension, "FL4-F4-88")?.status).toBe("pass");
+  });
+
+  it("names the start step only when no step or step 1 is named: a run at a later step goes on at that step", () => {
+    const steps = [xpath(1), xpath(2)];
+    const elements = { "1": "absent" as const, "2": "present" as const };
+    expect(
+      row(run(steps, elements, { symptoms: ["S-STEP"], step: 2 }), "FL4-F4-88"),
+    ).toBeUndefined();
+    expect(
+      row(run(steps, elements, { symptoms: ["S-STEP"], step: 1 }), "FL4-F4-88")
+        ?.status,
+    ).toBe("fail");
+    expect(
+      row(run(steps, elements, { symptoms: ["S-STEP"] }), "FL4-F4-88")?.status,
+    ).toBe("fail");
   });
 });
