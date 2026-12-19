@@ -59,6 +59,13 @@ Apty widget, no Client extension ID, and no action from Apty per case.
 | Privacy first | The body deny list is checked before any request. Bodies get the Client record's redaction, stay in memory for the case only, and are never written to disk. Hosts come only from the page's Apty config or the org policy. The SE's question is redacted before it goes to Ask Dapty |
 | Only necessary requests | §6 |
 
+Two proposed designs would revise these principles if the owner accepts
+them: [`studio-admin-debug-design.md`](studio-admin-debug-design.md) (D-SA1)
+reads the Admin API GET-only through the user's already open Admin session,
+behind `adminSessionRead`; [`deep-debug-design.md`](deep-debug-design.md)
+keeps "No Client dependency" by gating its Client-contract rows on
+`aptyClientRecord`. Until accepted, the principles above hold.
+
 ## 3. Architecture
 
 ```
@@ -550,6 +557,9 @@ Each row's code citation is in `se-flow-coverage.md` §10 (5.x) and §11
 | `modelA` | `openai` or `azure`, host, model (`gpt-6-luna`), token | Straight to Model B | New |
 | `aptyClientRecord` | `off` or `optional` | `off`: the Client is never contacted and its ID screens are hidden | New |
 | `kbToModel` | Removed (owner C11-1): a policy that sets it is invalid | — | Removed |
+| `adminSessionRead` | `off`, `passive` or `passiveAndGet` ([`studio-admin-debug-design.md` §10](studio-admin-debug-design.md#10-configuration)) | `off`: no Admin read | Proposed (D-SA1) |
+| `playerLogLevelRaise` | `off` or `consent` (studio-admin §5 rule 7) | `off`: the player's log level is never changed | Proposed (D-SA5) |
+| `scriptDryRun` | `off` or `consent` ([`deep-debug-design.md` §11](deep-debug-design.md#11-configuration)) | `off`: no customer script is run | Proposed (D-DD2) |
 
 Every new network behaviour is gated by these keys and by the existing
 "Apty content" switch in Settings. Ask Dapty is the one call made with no
@@ -628,7 +638,7 @@ Fixing that is build step 2.
 | ID | Question | Default |
 |---|---|---|
 | O-3 | Read access to the two 4.x libraries | No; those rows stay "?" |
-| O-4 | Execute customer scripts to decide rules | No |
+| O-4 | Execute customer scripts to decide rules | No. Proposed revision: [`deep-debug-design.md`](deep-debug-design.md) D-DD2 runs allow-listed pure scripts in a sandbox in the player's realm (not a fresh isolated world), behind `scriptDryRun` and per-case consent |
 | O-5 | Ask the SE for an Apty ID kept in Client storage | Yes, once |
 | O-6 | Fix the 5.x widget check first | Yes |
 | D-UA | Add a user-agent parser and timezone-to-country data for exact device/country rules | No; a minimal built-in version, with "?" when unsure |
@@ -638,6 +648,7 @@ Fixing that is build step 2.
 | D-SELFHOSTED | 4.x self-hosted host not in the policy | Refuse and name the host to add |
 | D-ASKFIRST | Always confirm IDs before the first request | No: read from the page and ask only for what is missing |
 | D-DAPTY-WHEN | Call Ask Dapty only when the checks find nothing | No: call it in parallel |
+| D-SA1 (proposed) | Read the Admin API GET-only through the user's open Admin session, revising the principle "no admin, Studio or authenticated API" ([`studio-admin-debug-design.md`](studio-admin-debug-design.md)) | Off until accepted; `adminSessionRead` |
 
 ## 13. Build state
 
