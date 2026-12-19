@@ -24,8 +24,7 @@ export interface CaptureRequest {
 
 export interface CaptureReach {
   drawing: "svg" | "canvas" | null;
-  disabled: boolean;
-  /** Inside Apty's own UI, which Studio never picks. */
+  /** Inside an element with Apty's ignored class: the picker skips a click whose path holds one. */
   aptyUi: boolean;
   /** An input-only pick finds no input field at or above the element, so it selects nothing. */
   noInputField: boolean;
@@ -35,7 +34,11 @@ export interface CaptureReach {
   hitPoints: number | null;
   /** The tag most of the other points land on. */
   coveredBy: string | null;
-  /** The z-index the element paints at in the page's root stacking context, when above the picker's highlight. */
+  /** Of the same 9 points, those where the topmost element is the element itself: where a click picks it. */
+  pickPoints: number | null;
+  /** What most clicks on the element pick when they do not pick it. */
+  pickedInstead: { tag: string; relation: "inside" | "over" | "parent" } | null;
+  /** The z-index the element paints at in the page's root stacking context, when at or above the picker's highlight. */
   aboveHighlight: number | null;
   /** In a modal dialog, an open popover or a fullscreen element, which paint above any z-index. */
   topLayer: boolean;
@@ -60,6 +63,7 @@ export const PICKER_HIGHLIGHT_Z_INDEX = 2147483616;
 
 const APTY_UI_CLASS = "apty-player-ignored-element";
 const VISIBILITY_IGNORED_CLASS = "apty-visibility-ignore-element";
+/** Hosts the hit test looks through (apty-dap `element-visibility.service.ts:12-13`). */
 const APTY_HOSTS = new Set([
   "APTY-STUDIO-EXTENSION",
   "APTY-CONTENT-ITEMS",
@@ -131,15 +135,49 @@ function ignoreRemoves(
   };
 }
 
-/** Studio's and the player's hit test (apty-dap `element-visibility.service.ts:22-58`): 3×3 points, Apty's UI and the parent's subtree count as the element. */
-function hitTest(
+function visibilityIgnored(top: Element): boolean {
+  const descendant = `[class*="${VISIBILITY_IGNORED_CLASS}"]`;
+  return (
+    top.classList.contains(VISIBILITY_IGNORED_CLASS) ||
+    top.querySelector(descendant) !== null ||
+    (top.shadowRoot?.querySelector(descendant) ?? null) !== null
+  );
+}
+
+function relationTo(
   element: Element,
-): Pick<CaptureReach, "hitPoints" | "coveredBy"> {
+  top: Element,
+): "inside" | "over" | "parent" {
+  if (element.contains(top)) return "inside";
+  if (top.contains(element)) return "parent";
+  return "over";
+}
+
+function mostCommon<T>(counts: Map<string, { n: number; value: T }>): T | null {
+  return [...counts.values()].sort((a, b) => b.n - a.n)[0]?.value ?? null;
+}
+
+type HitFacts = Pick<
+  CaptureReach,
+  "hitPoints" | "coveredBy" | "pickPoints" | "pickedInstead"
+>;
+
+/**
+ * Studio's and the player's visibility test (apty-dap
+ * `element-visibility.service.ts:22-58,91-97`): 3×3 points, where Apty's
+ * UI and the parent's subtree count as the element. Separately, where a
+ * click goes: Studio picks the topmost element under the pointer.
+ */
+function hitTest(element: Element): HitFacts {
+  const none: HitFacts = {
+    hitPoints: null,
+    coveredBy: null,
+    pickPoints: null,
+    pickedInstead: null,
+  };
   const root = element.getRootNode() as Document | ShadowRoot;
   const view = element.ownerDocument.defaultView;
-  if (!view || typeof root.elementsFromPoint !== "function") {
-    return { hitPoints: null, coveredBy: null };
-  }
+  if (!view || typeof root.elementsFromPoint !== "function") return none;
   const rect = element.getBoundingClientRect();
   if (
     rect.right < 0 ||
@@ -147,19 +185,23 @@ function hitTest(
     rect.left > view.innerWidth ||
     rect.top > view.innerHeight
   ) {
-    return { hitPoints: null, coveredBy: null };
+    return none;
   }
   let hits = 0;
-  const others = new Map<string, number>();
+  let picks = 0;
+  const covers = new Map<string, { n: number; value: string }>();
+  const instead = new Map<
+    string,
+    { n: number; value: NonNullable<CaptureReach["pickedInstead"]> }
+  >();
   for (let i = 0; i < 9; i++) {
     const x = rect.left + (rect.width * ((i % 3) + 0.5)) / 3;
     const y = rect.top + (rect.height * (Math.floor(i / 3) + 0.5)) / 3;
-    const top =
-      root.elementsFromPoint(x, y).find((e) => !APTY_HOSTS.has(e.tagName)) ??
-      null;
+    const stack = root.elementsFromPoint(x, y);
+    const top = stack.find((e) => !APTY_HOSTS.has(e.tagName)) ?? null;
     if (
       top === null ||
-      top.classList.contains(VISIBILITY_IGNORED_CLASS) ||
+      visibilityIgnored(top) ||
       top === element ||
       element.contains(top) ||
       element.parentNode?.contains(top)
@@ -167,12 +209,27 @@ function hitTest(
       hits++;
     } else {
       const tag = top.tagName.toLowerCase();
-      others.set(tag, (others.get(tag) ?? 0) + 1);
+      covers.set(tag, { n: (covers.get(tag)?.n ?? 0) + 1, value: tag });
+    }
+    const first = stack[0] ?? null;
+    if (first === element) {
+      picks++;
+    } else if (first !== null) {
+      const tag = first.tagName.toLowerCase();
+      const relation = relationTo(element, first);
+      const key = `${relation} ${tag}`;
+      instead.set(key, {
+        n: (instead.get(key)?.n ?? 0) + 1,
+        value: { tag, relation },
+      });
     }
   }
-  const coveredBy =
-    [...others.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-  return { hitPoints: hits, coveredBy };
+  return {
+    hitPoints: hits,
+    coveredBy: mostCommon(covers),
+    pickPoints: picks,
+    pickedInstead: picks > 0 ? null : mostCommon(instead),
+  };
 }
 
 function createsStackingContext(
@@ -183,6 +240,8 @@ function createsStackingContext(
   const parentDisplay =
     parent && view ? view.getComputedStyle(parent).display : "";
   const zSet = style.zIndex !== "" && style.zIndex !== "auto";
+  const set = (value: string | undefined, none: string) =>
+    value !== undefined && value !== "" && value !== none;
   return (
     (style.position !== "" && style.position !== "static" && zSet) ||
     style.position === "fixed" ||
@@ -191,7 +250,15 @@ function createsStackingContext(
     Number.parseFloat(style.opacity) < 1 ||
     (style.transform !== "" && style.transform !== "none") ||
     (style.filter !== "" && style.filter !== "none") ||
-    style.isolation === "isolate"
+    style.isolation === "isolate" ||
+    set(style.clipPath, "none") ||
+    set(style.mask, "none") ||
+    set(style.mixBlendMode, "normal") ||
+    set(style.backdropFilter, "none") ||
+    /\b(?:layout|paint|strict|content)\b/.test(style.contain ?? "") ||
+    /\b(?:z-index|opacity|transform|filter|isolation|clip-path|mask)\b/.test(
+      style.willChange ?? "",
+    )
   );
 }
 
@@ -234,11 +301,7 @@ function reachOf(element: Element, request: CaptureRequest): CaptureReach {
         : element.tagName === "CANVAS"
           ? "canvas"
           : null,
-    disabled: matchesSafely(element, ":disabled"),
-    aptyUi: ancestors.some(
-      (at) =>
-        APTY_HOSTS.has(at.tagName) || at.classList.contains(APTY_UI_CLASS),
-    ),
+    aptyUi: ancestors.some((at) => at.classList.contains(APTY_UI_CLASS)),
     noInputField:
       request.inputOnly === true && element.closest(INPUT_FIELD) === null,
     cssHidden:
@@ -248,7 +311,7 @@ function reachOf(element: Element, request: CaptureRequest): CaptureReach {
         checkVisibilityCSS: true,
       }),
     ...hitTest(element),
-    aboveHighlight: z !== null && z > PICKER_HIGHLIGHT_Z_INDEX ? z : null,
+    aboveHighlight: z !== null && z >= PICKER_HIGHLIGHT_Z_INDEX ? z : null,
     topLayer: inTopLayer(element),
   };
 }

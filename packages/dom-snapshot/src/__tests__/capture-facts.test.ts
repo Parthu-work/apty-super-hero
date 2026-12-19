@@ -90,20 +90,17 @@ describe("captureFacts: the selector Studio would capture", () => {
 });
 
 describe("captureFacts: whether a click can reach the element", () => {
-  it("reads drawings, disabled controls, Apty's own UI and an input-only pick with no field", () => {
+  it("reads drawings, Apty's own UI by the picker's ignored class, and an input-only pick with no field", () => {
     document.body.innerHTML = `
       <button id="b"><svg><path id="p"></path></svg></button>
       <canvas id="c"></canvas>
-      <button id="off" disabled>Off</button>
       <apty-widget><div><span id="w">W</span></div></apty-widget>
       <div class="apty-player-ignored-element"><a id="u">U</a></div>
       <label><input id="field"></label>`;
     expect(facts("#p").reach.drawing).toBe("svg");
     expect(facts("#c").reach.drawing).toBe("canvas");
     expect(facts("#b").reach.drawing).toBeNull();
-    expect(facts("#off").reach.disabled).toBe(true);
-    expect(facts("#b").reach.disabled).toBe(false);
-    expect(facts("#w").reach.aptyUi).toBe(true);
+    expect(facts("#w").reach.aptyUi).toBe(false);
     expect(facts("#u").reach.aptyUi).toBe(true);
     expect(facts("#b").reach.aptyUi).toBe(false);
     expect(facts("#b", { inputOnly: true }).reach.noInputField).toBe(true);
@@ -111,14 +108,16 @@ describe("captureFacts: whether a click can reach the element", () => {
     expect(facts("#b").reach.noInputField).toBe(false);
   });
 
-  it("gives the z-index of the outermost stacking context when it is above the picker's highlight", () => {
+  it("gives the z-index of the outermost stacking context when it is at or above the picker's highlight", () => {
     document.body.innerHTML = `
       <div style="position:fixed; z-index:2147483647"><div style="position:relative; z-index:1"><button id="top">T</button></div></div>
       <div style="position:relative; z-index:${PICKER_HIGHLIGHT_Z_INDEX}"><button id="tie">T</button></div>
-      <div style="opacity:0.5"><div style="position:fixed; z-index:2147483647"><button id="capped">C</button></div></div>`;
+      <div style="opacity:0.5"><div style="position:fixed; z-index:2147483647"><button id="capped">C</button></div></div>
+      <div style="isolation:isolate"><div style="position:fixed; z-index:2147483647"><button id="isolated">I</button></div></div>`;
     expect(facts("#top").reach.aboveHighlight).toBe(2147483647);
-    expect(facts("#tie").reach.aboveHighlight).toBeNull();
+    expect(facts("#tie").reach.aboveHighlight).toBe(PICKER_HIGHLIGHT_Z_INDEX);
     expect(facts("#capped").reach.aboveHighlight).toBeNull();
+    expect(facts("#isolated").reach.aboveHighlight).toBeNull();
   });
 
   it("hit-tests 9 points as Studio does: its parent's subtree and Apty's hosts count as the element; otherwise it names the cover", () => {
@@ -147,6 +146,9 @@ describe("captureFacts: whether a click can reach the element", () => {
     expect(facts("#f").reach).toMatchObject({ hitPoints: 9, coveredBy: null });
     at(["overlay"]);
     expect(facts("#f").reach).toMatchObject({ hitPoints: 0, coveredBy: "div" });
+    document.getElementById("overlay")!.innerHTML =
+      '<span class="apty-visibility-ignore-element"></span>';
+    expect(facts("#f").reach.hitPoints).toBe(9);
     rectOf(field, {
       top: 900,
       left: 10,
@@ -157,6 +159,47 @@ describe("captureFacts: whether a click can reach the element", () => {
     });
     vi.spyOn(window, "innerHeight", "get").mockReturnValue(600);
     expect(facts("#f").reach.hitPoints).toBeNull();
+  });
+
+  it("tells where a click lands apart from the visibility test: Studio picks the topmost element", () => {
+    document.body.innerHTML = `
+      <div id="row"><button id="b"><span id="label">Save</span></button><i id="icon"></i></div>`;
+    const button = document.getElementById("b")!;
+    rectOf(button, {
+      top: 10,
+      left: 10,
+      bottom: 30,
+      right: 110,
+      width: 100,
+      height: 20,
+    });
+    const at = (id: string) => {
+      (
+        document as Document & { elementsFromPoint: unknown }
+      ).elementsFromPoint = () => [document.getElementById(id)!];
+    };
+    at("label");
+    expect(facts("#b").reach).toMatchObject({
+      hitPoints: 9,
+      pickPoints: 0,
+      pickedInstead: { tag: "span", relation: "inside" },
+    });
+    at("row");
+    expect(facts("#b").reach).toMatchObject({
+      hitPoints: 9,
+      pickPoints: 0,
+      pickedInstead: { tag: "div", relation: "parent" },
+    });
+    at("icon");
+    expect(facts("#b").reach.pickedInstead).toEqual({
+      tag: "i",
+      relation: "over",
+    });
+    at("b");
+    expect(facts("#b").reach).toMatchObject({
+      pickPoints: 9,
+      pickedInstead: null,
+    });
   });
 });
 

@@ -277,7 +277,7 @@ describe("routeSymptom", () => {
         { kind: "tooltip" },
       ],
       [
-        "I can't pick the Status field inside the iframe for the Order validation",
+        "In Studio I can't pick the Status field inside the iframe for the Order validation",
         { kind: "validation" },
       ],
       [
@@ -285,7 +285,7 @@ describe("routeSymptom", () => {
         { kind: "workflow", step: 3 },
       ],
       [
-        "the highlight is behind the popup when I set up the Help launcher",
+        "Studio's highlight is behind the popup when I set up the Help launcher",
         { kind: "launcher" },
       ],
       [
@@ -301,6 +301,14 @@ describe("routeSymptom", () => {
         { kind: "workflow", step: 5 },
       ],
       ["Studio says not visible for the Search tooltip", { kind: "tooltip" }],
+      [
+        "Studio can't select the Save button on step 2 of the onboarding workflow",
+        { kind: "workflow", step: 2 },
+      ],
+      [
+        "Studio won't pick the Save button for the Help tooltip",
+        { kind: "tooltip" },
+      ],
     ];
     for (const [message, expected] of routed) {
       expect(routeSymptom(message), message).toMatchObject({
@@ -321,6 +329,15 @@ describe("routeSymptom", () => {
       "I can't select the dropdown in the Order validation",
       "the dropdown closes when I click it after the workflow starts",
       "I can't find the dropdown setting",
+      "the date picker freezes on step 2 of the Expense workflow",
+      "users cannot pick a value from the Country dropdown in step 3 of the Order workflow",
+      "the dropdown closes when I pick an option in step 3 of the Order workflow",
+      "I can't see the highlight on step 2 of the Expense workflow",
+      "the step highlight is behind the modal on step 4 of the Order workflow",
+      "Studio can't capture the screenshot for step 3 of the Order workflow",
+      "the workflow can't highlight the Save button on step 2",
+      "the export option is not available in Studio for the Help tooltip",
+      "Studio got disconnected while editing the Help tooltip",
     ]) {
       const route = routeSymptom(message);
       expect(route && "capture" in route, message).toBeFalsy();

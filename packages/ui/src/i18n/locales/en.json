@@ -2355,16 +2355,14 @@
       "flagsListOnly": "The list drops it ({{count}} empty message(s)), but auto-trigger still opens it",
       "ignoreRulesDoNotParse": "✗ The application's Ignore Selector conditions do not compile, so every element lookup fails, in Studio and in the player",
       "captureNoConfig": "{{where}}: app-data.json was not read, so what Studio's picker makes of the element was not checked",
-      "captureNotRead": "{{where}}: the element is not on this page, so what Studio's picker makes of it was not read",
+      "captureNotRead": "{{where}}: what Studio's picker makes of the element could not be read",
       "captureOpaqueFrame": "✗ {{where}} is in a {{scheme}}: frame, where Studio's picker does not run",
-      "captureAptyUi": "✗ {{where}} is part of Apty's own UI, which Studio never picks",
+      "captureAptyUi": "✗ {{where}} is inside Apty's own UI, where the picker skips every click",
       "captureNoInputField": "✗ {{where}}: a validation picks the input field at or above the click, and there is none",
-      "captureCssHidden": "✗ {{where}} is transparent or hidden by its style, so Studio shows it as Not visible",
-      "captureCovered": "✗ {{where}}: only {{points}} of 9 points reach it; Studio picks what covers it instead",
-      "captureDisabled": "{{where}} is a disabled control, which may not take the picker's click",
+      "captureCssHidden": "✗ {{where}} is hidden by its style, so Studio and the player treat it as Not visible",
+      "captureCovered": "✗ {{where}}: only {{points}} of 9 points are free, so Studio and the player treat it as Not visible",
       "captureDrawing": "{{where}} is a <{{drawing}}> drawing; picking its clickable parent is steadier",
-      "captureReachable": "{{where}}: a click reaches the element, so Studio can pick it",
-      "captureBehindLayer": "{{where}} sits above the picker's highlight, so the highlight is drawn behind it; the pick still works",
+      "captureBehindLayer": "{{where}} sits at or above the picker's highlight layer; the pick still works",
       "captureNoScreenToken": "{{where}} is identified by {{type}}, which keeps no screen token",
       "captureDigitId": "{{where}}: Studio skips its id because it has two or more digits in a row",
       "capturePositional": "{{where}}: the selector Studio captures relies on the element's position",
@@ -2374,7 +2372,10 @@
       "captureIgnoreRemovesDynamic": "{{where}}: an Ignore Selector condition takes away the generated-looking {{attribute}}",
       "captureDiffers": "{{where}}: the stored selector differs from the one Studio would capture now",
       "captureSame": "{{where}}: the stored selector is the one Studio would capture now",
-      "captureStudioSide": "Nothing on the page stops the pick; what is left is Studio's own state"
+      "captureStudioSide": "Nothing on the page stops the pick; what is left is Studio's own state",
+      "captureVisible": "{{where}}: Studio's visibility test passes",
+      "captureLandsElsewhere": "{{where}}: clicks on it land on a <{{tag}}>, so Studio picks that",
+      "captureReplayPartial": "{{where}}: the DOM settings hold code the Agent cannot run ({{fields}}), so Studio's selector was not worked out"
     },
     "rule": {
       "CNV-09": {

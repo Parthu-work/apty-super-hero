@@ -441,7 +441,7 @@
       "id": "CAP-01/5x",
       "aliases": [],
       "version": "5.x",
-      "condition": "The selector Studio's picker would capture for the element under the application's DOM settings: one that relies on position, checks only that an attribute is there, or skips a unique id with two or more digits in a row is weak; Studio and the player share these options.",
+      "condition": "The selector Studio's picker would capture for the element under the application's published DOM settings: one that relies on position, checks only that an attribute is there, or skips a unique id with two or more digits in a row is weak; Studio and the player share these options. Not worked out when the settings hold an id or class ignore function, or a partial-selector function with no conditions, which the Agent cannot run.",
       "decidedBy": "F+P",
       "group": "Element",
       "status": "verified",
@@ -475,7 +475,7 @@
           "sha256": "39b04689a9021f2a2945ff16216051d5f796371e5e0655e9a8a2854cd0e86fe0"
         }
       ],
-      "note": "Studio's capture is replayed in the page with the Agent's port of the selector builder; a weak selector is a note, not a cause."
+      "note": "Studio reads the settings from the Admin API, the player from app-data.json; 5.x Admin republishes app-data.json on save, so the two agree once saved. A weak selector is a note, not a cause."
     },
     {
       "id": "CAP-02/5x",
@@ -539,7 +539,7 @@
       "id": "CAP-03/5x",
       "aliases": [],
       "version": "5.x",
-      "condition": "Whether Studio's picker can reach the element: it does not run in blob: or data: frames, ignores Apty's own UI, takes a validation's pick to the input field at or above the click, and shows an element as Not visible (as the player does) unless it passes the CSS check and 6 of 9 points reach it.",
+      "condition": "Whether Studio's picker can reach the element: it does not run in blob: or data: frames, skips a click whose path holds Apty's ignored class, takes a validation's pick to the input field at or above the click, and picks the topmost element under the pointer. Studio's Not visible status and the player's visibility share one test: the CSS check, then 6 of 9 points free, where the parent's subtree counts as the element.",
       "decidedBy": "F+P",
       "group": "Element",
       "status": "verified",
@@ -580,15 +580,24 @@
           "to": 88,
           "what": "The shared visibility test: the CSS check, then 2 of 3 of 9 points must reach the element, skipping Apty's hosts",
           "sha256": "3de550d52f0775c89a4b9e9112f3ac26c52119d4d841aaa7d9226b028802ae38"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/utilities/src/dom/press-hold.service.ts",
+          "from": 140,
+          "to": 150,
+          "what": "The pick starts on pointerdown",
+          "sha256": "4760202cc7e032cdd01a4f61c1a2801fb591f96b38f0bde5f0fb16a40e7ad4d2"
         }
       ],
-      "note": "A disabled control is only a candidate: whether the browser sends the picker a click on it varies."
+      "note": "A disabled control is picked like any other: the pick starts on pointerdown, which reaches it. Where the 9 points are free but no click lands on the element itself, the row names what a click picks instead (info)."
     },
     {
       "id": "CAP-04/5x",
       "aliases": [],
       "version": "5.x",
-      "condition": "Studio's highlight is drawn at z-index 2147483616 from a host appended to the body; an element in a higher page layer, or in the top layer (a modal dialog, popover or full-screen view), is painted above it. The pick still works.",
+      "condition": "Studio's hover highlight is drawn at z-index 2147483616 in a popper that is not portalled, inside Studio's host appended to the body at load; an element in a page layer at or above that z-index, or in the top layer (a modal dialog, popover or full-screen view), can paint above it. The pick still works.",
       "decidedBy": "P",
       "group": "Element",
       "status": "verified",
@@ -611,15 +620,33 @@
           "to": 231,
           "what": "The highlight is drawn at WORKFLOW_ELEMENT_HIGHLIGHT",
           "sha256": "acb384c7f630d27a9f6dad7b7392b791b1097956a05cd90a9e0d2f7efecf5e03"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/studio-extension/src/common/element-picker/ElementPicker.tsx",
+          "from": 30,
+          "to": 38,
+          "what": "The picker's hover highlight is HighlightElement",
+          "sha256": "58cb02e6dc82dd89b3469dda9ce10fc730146347c83d68859692473535e4bdbc"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/tool-items-components/src/common/Popper.tsx",
+          "from": 6,
+          "to": 10,
+          "what": "The highlight's popper is not portalled",
+          "sha256": "c97ad6336bfd170666cc3a47b8fbf293e842cd723bd688810331ee73eb2fb184"
         }
       ],
-      "note": "A tie goes to Studio by document order, so only a strictly higher layer is reported."
+      "note": "At equal z-index the later element in the page paints on top, so a tie is reported."
     },
     {
       "id": "CAP-05/5x",
       "aliases": [],
       "version": "5.x",
-      "condition": "An element identified by CSS or XPath keeps no screen token, so a screen-token function never limits it to the screen it was picked on; only picker and jQuery elements carry one.",
+      "condition": "An element identified by CSS or XPath keeps no screen token, so the application's screen-token function never limits it to the screen it was picked on; only picker and jQuery elements carry one. Raised only when the application has a screen-token function.",
       "decidedBy": "F",
       "group": "Element",
       "status": "verified",
@@ -641,7 +668,7 @@
       "id": "CAP-06/5x",
       "aliases": [],
       "version": "5.x",
-      "condition": "The stored picker selector against the one Studio would capture now under the application's DOM settings: a difference means it was picked under other settings, on another version of the page, or edited by hand.",
+      "condition": "The stored picker selector against the one Studio would capture now under the application's published DOM settings: a difference means it was picked under other settings, on another version of the page, or edited by hand. Not compared when the Agent cannot run a setting (CAP-01).",
       "decidedBy": "F+P",
       "group": "Element",
       "status": "verified",

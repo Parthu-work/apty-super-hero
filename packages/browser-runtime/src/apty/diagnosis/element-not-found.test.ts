@@ -1349,12 +1349,13 @@ describe("Studio capture rows", () => {
       ...overrides,
       reach: {
         drawing: null,
-        disabled: false,
         aptyUi: false,
         noInputField: false,
         cssHidden: false,
         hitPoints: 9,
         coveredBy: null,
+        pickPoints: 9,
+        pickedInstead: null,
         aboveHighlight: null,
         topLayer: false,
         ...reach,
@@ -1386,7 +1387,7 @@ describe("Studio capture rows", () => {
     expect(run.mock.calls[1]?.[0]).not.toHaveProperty("capture.inputOnly");
   });
 
-  it("names what covers the element as the reason Studio cannot pick it, and skips the selector rows", async () => {
+  it("names what covers the element as why Studio shows it Not visible, and still reads its selector", async () => {
     const result = await diagnoseElementNotFound(
       files(),
       ask,
@@ -1397,16 +1398,19 @@ describe("Studio capture rows", () => {
     const cap03 = result.verdict.causes.find((c) => c.ruleId === "CAP-03");
     expect(cap03?.summary).toContain("only 2 of 9 points");
     expect(cap03?.summary).toContain("a <div>");
-    expect(capRows(result).some((g) => g.ruleId === "CAP-01")).toBe(false);
+    expect(capRows(result).find((g) => g.ruleId === "CAP-01")?.reason).toBe(
+      "capturePositional",
+    );
     expect(result.gates.some((g) => g.ruleId === "CAP-07")).toBe(false);
   });
 
-  it("stops at a blob: frame, where Studio's scripts never run", async () => {
+  it("stops at a blob: frame, where Studio's scripts never run, and skips the selector rows", async () => {
     const result = await diagnoseElementNotFound(
       files(),
       ask,
       withFacts(facts(), { opaqueScheme: "blob" }),
     );
+    expect(capRows(result).some((g) => g.ruleId === "CAP-01")).toBe(false);
     expect(result.verdict.causes.map((c) => c.ruleId)).toContain("CAP-03");
     expect(capRows(result).find((g) => g.ruleId === "CAP-03")?.reason).toBe(
       "captureOpaqueFrame",
@@ -1422,7 +1426,7 @@ describe("Studio capture rows", () => {
     const reasons = capRows(result).map((g) => g.reason);
     expect(reasons).toEqual(
       expect.arrayContaining([
-        "captureReachable",
+        "captureVisible",
         "capturePositional",
         "captureDiffers",
       ]),
@@ -1467,6 +1471,75 @@ describe("Studio capture rows", () => {
     const studio = result.gates.find((g) => g.ruleId === "CAP-07");
     expect(studio?.reason).toBe("captureStudioSide");
     expect(result.verdict.nextCheck).toBe("studioLog");
+  });
+
+  it("names what a click picks when it never lands on the element", async () => {
+    const result = await diagnoseElementNotFound(
+      files(),
+      ask,
+      withFacts(
+        facts(
+          {},
+          { pickPoints: 0, pickedInstead: { tag: "div", relation: "parent" } },
+        ),
+      ),
+    );
+    const lands = capRows(result).find(
+      (g) => g.reason === "captureLandsElsewhere",
+    );
+    expect(lands?.status).toBe("info");
+    expect(lands?.detail).toContain("use Narrow");
+    expect(result.verdict.causes.some((c) => c.ruleId === "CAP-03")).toBe(
+      false,
+    );
+  });
+
+  it("reads no selector rows when the Agent cannot run a DOM setting Studio captures under", async () => {
+    const withFunction = files((all) => {
+      const app = all["app-data.json"] as unknown as Rec;
+      app.config = { domConfig: { ignoreSelectorIdFunction: "(n) => false" } };
+    });
+    const result = await diagnoseElementNotFound(
+      withFunction,
+      ask,
+      withFacts(facts({ positional: true, sameAsStored: false })),
+    );
+    expect(
+      capRows(result)
+        .filter((g) => g.ruleId !== "CAP-03")
+        .map((g) => g.reason),
+    ).toEqual(["captureReplayPartial"]);
+    expect(result.gates.some((g) => g.ruleId === "CAP-07")).toBe(false);
+  });
+
+  it("notes a CSS element's missing screen token only when the application has a screen-token function", async () => {
+    const cssLead = (edit?: (app: Rec) => void) =>
+      files((all) => {
+        const element = tooltip(all).element as Rec;
+        element.identificationType = "CSS";
+        element.cssSelector = LEAD;
+        if (edit) edit(all["app-data.json"] as unknown as Rec);
+      });
+    const plain = await diagnoseElementNotFound(
+      cssLead(),
+      ask,
+      withFacts(facts()),
+    );
+    expect(plain.gates.some((g) => g.ruleId === "CAP-05")).toBe(false);
+    const tokens = await diagnoseElementNotFound(
+      cssLead((app) => {
+        app.config = { domConfig: { screenTokenFunction: "() => 'a'" } };
+      }),
+      ask,
+      withFacts(facts()),
+    );
+    expect(tokens.gates.some((g) => g.ruleId === "CAP-05")).toBe(true);
+  });
+
+  it("adds no capture row when the selector matches nothing: the lookup rows explain the miss", async () => {
+    const result = await diagnoseElementNotFound(files(), ask, probe({}));
+    expect(capRows(result)).toEqual([]);
+    expect(result.gates.some((g) => g.ruleId === "CAP-07")).toBe(false);
   });
 
   it("says the facts were not read when the content script sent none", async () => {
@@ -1514,6 +1587,15 @@ describe("Studio capture rows", () => {
     );
     const cap02 = result.verdict.causes.find((c) => c.ruleId === "CAP-02");
     expect(cap02?.summary).toContain("do not compile");
+    expect(cap02?.summary).toContain('id regex "("');
+    expect(cap02?.fix).toContain("not a valid one");
+    expect(cap02?.fix).not.toMatch(/\b(?:then )?publish\b/);
+    const asked = await diagnoseElementNotFound(
+      broken,
+      ask,
+      withFacts(facts({ sameAsStored: true })),
+    );
+    expect(capRows(asked).map((g) => g.ruleId)).toEqual(["CAP-02"]);
     expect(result.gates.find((g) => g.ruleId === "CAP-02")?.reason).toBe(
       "ignoreRulesDoNotParse",
     );

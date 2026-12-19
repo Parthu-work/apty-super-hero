@@ -112,25 +112,47 @@ export function ignoreRulesFinding(
   schema: DomConfigSchema | undefined,
 ): CaptureFinding | undefined {
   if (!schema) return undefined;
-  const broken = compileDomConfig(schema).issues.some(
-    (issue) => issue.code === "ignore-rules-do-not-parse",
+  const issue = compileDomConfig(schema).issues.find(
+    (i) => i.code === "ignore-rules-do-not-parse",
   );
-  if (!broken) return undefined;
-  const detail =
-    "The application's Ignore Selector conditions do not compile: 5.x turns them into a function whose source does not parse, and reading it fails before every element lookup, so Studio's picks and the player's element lookups fail on this application.";
+  if (!issue) return undefined;
+  const broken = issue.condition;
+  const named = broken
+    ? ` The first that breaks it: ${broken.key} ${broken.operator} "${broken.value}".`
+    : "";
+  const detail = `The application's Ignore Selector conditions do not compile: 5.x turns them into a function whose source does not parse, and reading it fails before every element lookup, so Studio's picks and the player's element lookups fail on this application.${named}`;
   const evidence = [
-    `${APP_DATA}: domConfig.ignoreElementSelectionConditions does not compile`,
+    broken
+      ? `${APP_DATA}: domConfig.ignoreElementSelectionConditions: ${broken.key} ${broken.operator} "${broken.value}" does not compile`
+      : `${APP_DATA}: domConfig.ignoreElementSelectionConditions does not compile`,
   ];
+  const asRegex =
+    broken !== undefined &&
+    ["contains", "notContains", "regex"].includes(broken.operator);
+  const what = broken
+    ? asRegex
+      ? `the condition ${broken.key} ${broken.operator} "${broken.value}": its value is used as a regular expression and is not a valid one (an empty value, a leading *, or an unclosed bracket or parenthesis)`
+      : `the condition ${broken.key} ${broken.operator} "${broken.value}": its value ends in a backslash or holds a line break`
+    : "the condition whose value breaks the code (for contains or regex, a value that is not a valid regular expression; for any other, a trailing backslash or a line break)";
   return {
     gates: [
-      gate("fail", "CAP-02", "ignoreRulesDoNotParse", detail, {}, evidence),
+      gate(
+        "fail",
+        "CAP-02",
+        "ignoreRulesDoNotParse",
+        detail,
+        broken
+          ? { condition: `${broken.key} ${broken.operator} "${broken.value}"` }
+          : {},
+        evidence,
+      ),
     ],
     causes: [
       cause(
         "CAP-02",
         {},
         detail,
-        "In Admin > Application > DOM Analysis, fix or remove the Ignore Selector condition whose value is not a valid pattern (for example an unescaped bracket in a regex), publish, and reload.",
+        `In Admin > Application settings > DOM Analysis > Ignore selectors, fix or remove ${what}; saving republishes the settings, then reload the page. If the condition is not in your list, it comes from the application type's preset: ask Apty.`,
         evidence,
       ),
     ],
@@ -161,17 +183,52 @@ function chosenFrame(
   );
 }
 
-/** CAP-03: whether Studio's picker can reach the element; the first reason that stops it. */
+/** How the check reads the stored element and the application's settings. */
+export interface CaptureContext {
+  identificationType: string;
+  /** The application has a screen-token function. */
+  screenTokens: boolean;
+  /** DOM settings the Agent cannot replay, so the selector Studio captures is not decided. */
+  replayGaps: string[];
+}
+
+/** The DOM settings the Agent cannot replay when it simulates Studio's capture. */
+export function replayGapsOf(schema: DomConfigSchema): string[] {
+  return compileDomConfig(schema)
+    .issues.filter(
+      (issue) =>
+        issue.code === "uninterpretable-function" &&
+        issue.field !== "screenTokenFunction",
+    )
+    .map((issue) => issue.field);
+}
+
+const LANDS: Record<"inside" | "over" | "parent", (tag: string) => string> = {
+  inside: (tag) =>
+    `land on a <${tag}> inside it, so Studio picks the <${tag}>; pick it and use Expand to reach the element`,
+  over: (tag) =>
+    `land on a <${tag}> over it, so Studio picks the <${tag}>; pick a part of the element that is not under it`,
+  parent: (tag) =>
+    `pass through it (it takes no clicks) and land on a <${tag}> that holds it, so Studio picks the <${tag}>; pick that and use Narrow to reach the element`,
+};
+
+/**
+ * CAP-03: whether Studio's picker can reach the element. A pick takes the
+ * topmost element under the pointer and skips Apty's UI; Studio's
+ * Not-visible status and the player's visibility share one test
+ * (apty-dap `picker.service.ts:210-226`, `element-visibility.service.ts`).
+ * `halted`: no pick lands on the element, so the selector rows are moot.
+ */
 function reachFinding(
   label: string,
   base: Params,
   frame: FrameProbe,
   facts: CaptureFacts,
-  identificationType: string,
-): CaptureFinding {
-  const out = empty();
+  context: CaptureContext,
+): CaptureFinding & { halted: boolean } {
+  const out = { ...empty(), halted: false };
   const reach = facts.reach;
-  const stop = (
+  const fail = (
     reason: GateReason,
     detail: string,
     fix: string,
@@ -180,82 +237,76 @@ function reachFinding(
     const evidence = [`${label}: ${reason}`];
     out.gates.push(gate("fail", "CAP-03", reason, detail, params, evidence));
     out.causes.push(cause("CAP-03", params, detail, fix, evidence));
-    return out;
   };
+  const info = (reason: GateReason, detail: string, params: Params = base) =>
+    out.gates.push(gate("info", "CAP-03", reason, detail, params));
+
   if (frame.opaqueScheme) {
-    return stop(
+    fail(
       "captureOpaqueFrame",
-      `${label}: the element is in a ${frame.opaqueScheme}: frame. Studio's scripts run in no ${frame.opaqueScheme}: frame, so nothing inside it can be picked.`,
-      "Attach the content to the frame element itself, or use a floating step.",
+      `${label}: the element is in a ${frame.opaqueScheme}: frame. Studio's scripts run in no ${frame.opaqueScheme}: frame, and a click inside a frame never reaches the page's picker, so nothing in it can be picked.`,
+      "Identify the frame element itself with a CSS selector typed in Studio, or use a floating step.",
       { ...base, scheme: frame.opaqueScheme },
     );
+    return { ...out, halted: true };
   }
   if (reach.aptyUi) {
-    return stop(
+    fail(
       "captureAptyUi",
-      `${label}: the element is part of Apty's own UI, which Studio never picks.`,
+      `${label}: the element is inside Apty's own UI (an element with Apty's ignored class), and the picker skips every click there.`,
       "Pick the application's element under Apty's UI, or close Apty's panel first.",
     );
+    return { ...out, halted: true };
   }
   if (reach.noInputField) {
-    return stop(
+    fail(
       "captureNoInputField",
       `${label}: a validation's pick takes the input field at or above the click, and this element has none, so the pick selects nothing.`,
       "Pick the input, text area, select or editable field the validation checks.",
     );
+    return { ...out, halted: true };
   }
   if (reach.cssHidden) {
-    return stop(
+    fail(
       "captureCssHidden",
-      `${label}: the element is transparent or hidden by its style, so Studio shows it as Not visible and the player does not show content on it.`,
+      `${label}: the element is hidden by its style (transparent, or visibility: hidden), so Studio shows it as Not visible and the player does not show content on it. A transparent element can still be picked.`,
       "Pick the element while it shows, or pick the visible element that wraps it.",
     );
   }
   if (reach.hitPoints !== null && reach.hitPoints < 6) {
-    return stop(
+    fail(
       "captureCovered",
-      `${label}: only ${reach.hitPoints} of 9 points of the element reach it; clicks there land on ${reach.coveredBy ? `a <${reach.coveredBy}>` : "another element"}, so Studio picks that instead and shows the element as Not visible, and the player does not show content on it (both need 6 of 9).`,
-      "Close or move what covers the element (a dialog, a sticky bar, a transparent overlay) and pick again; if it always covers it, pick the element on top.",
+      `${label}: only ${reach.hitPoints} of 9 points of the element are free; the rest are under ${reach.coveredBy ? `a <${reach.coveredBy}>` : "another element"}. Studio shows it as Not visible and the player does not show content on it (both need 6 of 9; a workflow step set to show outside the viewport skips this test). A click on the covered part picks what covers it.`,
+      "Close or move what covers the element (a dialog, a sticky bar, a transparent overlay) and check again; to pick it meanwhile, click a part of it that is free.",
       { ...base, points: reach.hitPoints, cover: reach.coveredBy ?? "" },
     );
   }
-  if (reach.disabled) {
-    const detail = `${label}: the control is disabled, and a browser may send no click to a disabled control, so the pick can land on what is behind it.`;
-    const evidence = [`${label}: disabled`];
-    out.gates.push(
-      gate("unknown", "CAP-03", "captureDisabled", detail, base, evidence),
-    );
-    out.candidates.push(
-      cause(
-        "CAP-03",
-        base,
-        detail,
-        "Pick it while it is enabled, or pick its wrapper.",
-        evidence,
-      ),
-    );
-    return out;
-  }
-  if (reach.drawing) {
-    out.gates.push(
-      gate(
-        "info",
-        "CAP-03",
-        "captureDrawing",
-        `${label}: the element is a <${reach.drawing}> drawing. Studio picks it with no text or label, and a selector on a drawing's parts breaks when the icon changes; picking its clickable parent is steadier.`,
-        { ...base, drawing: reach.drawing },
-        [`${label}: ${reach.drawing}`],
-      ),
-    );
-  } else {
+  if (out.causes.length === 0) {
     out.gates.push(
       gate(
         "pass",
         "CAP-03",
-        "captureReachable",
-        `${label}: a click reaches the element${reach.hitPoints === null ? " (not in view, so the 9-point test was not run)" : ""}; Studio can pick it.`,
-        base,
+        "captureVisible",
+        reach.hitPoints === null
+          ? `${label}: the element is not in view, so Studio's visibility test was not run; scroll it into view to check it.`
+          : `${label}: Studio's visibility test passes: ${reach.hitPoints} of 9 points of the element are free.`,
+        { ...base, points: reach.hitPoints ?? "" },
       ),
+    );
+  }
+  if (reach.pickPoints === 0 && reach.pickedInstead) {
+    const { tag, relation } = reach.pickedInstead;
+    info(
+      "captureLandsElsewhere",
+      `${label}: clicks on the element ${LANDS[relation](tag)}.`,
+      { ...base, tag, relation },
+    );
+  }
+  if (reach.drawing) {
+    info(
+      "captureDrawing",
+      `${label}: the element is a <${reach.drawing}> drawing. Studio picks it with no text or label, and a selector on a drawing's parts breaks when the icon changes; picking its clickable parent is steadier.`,
+      { ...base, drawing: reach.drawing },
     );
   }
   if (reach.aboveHighlight !== null || reach.topLayer) {
@@ -264,33 +315,50 @@ function reachFinding(
         "info",
         "CAP-04",
         "captureBehindLayer",
-        `${label}: the element sits in ${reach.topLayer ? "a modal dialog, popover or full-screen view, which paints above any page layer" : `a layer at z-index ${reach.aboveHighlight}, above the picker's highlight (2147483616)`}, so Studio's highlight is drawn behind it. The pick still works.`,
+        `${label}: the element sits in ${reach.topLayer ? "a modal dialog, popover or full-screen view, which paints above any page layer" : `a layer at z-index ${reach.aboveHighlight}, at or above the picker's highlight (2147483616; at the same z-index, whichever comes later in the page paints on top)`}, so Studio's highlight can be drawn behind it. The pick still works.`,
         base,
       ),
     );
   }
-  if (identificationType === "CSS" || identificationType === "XPATH") {
-    // apty-dap element-identification.mapper.ts:22-50: neither keeps `screenToken`.
+  if (
+    context.screenTokens &&
+    (context.identificationType === "CSS" ||
+      context.identificationType === "XPATH")
+  ) {
+    // apty-dap element-identification.mapper.ts:22-49: neither keeps `screenToken`.
     out.gates.push(
       gate(
         "info",
         "CAP-05",
         "captureNoScreenToken",
-        `${label}: identified by ${identificationType}, which keeps no screen token, so a screen-token function does not limit it to the screen it was picked on.`,
-        { ...base, type: identificationType },
+        `${label}: identified by ${context.identificationType}, which keeps no screen token, so the application's screen-token function does not limit it to the screen it was picked on.`,
+        { ...base, type: context.identificationType },
       ),
     );
   }
   return out;
 }
 
-/** CAP-01, CAP-02, CAP-06: the selector Studio would capture under the tenant's settings. */
+/** CAP-01, CAP-02, CAP-06: the selector Studio would capture under the published DOM settings. */
 function selectorFinding(
   label: string,
   base: Params,
   facts: CaptureFacts,
+  replayGaps: string[],
 ): CaptureFinding {
   const out = empty();
+  if (replayGaps.length > 0) {
+    out.gates.push(
+      gate(
+        "info",
+        "CAP-01",
+        "captureReplayPartial",
+        `${label}: the application's DOM settings hold ${replayGaps.join(", ")}, which the Agent cannot run, so the selector Studio would capture was not worked out.`,
+        { ...base, fields: replayGaps.join(", ") },
+      ),
+    );
+    return out;
+  }
   if (facts.digitIdSkipped) {
     out.gates.push(
       gate(
@@ -307,7 +375,7 @@ function selectorFinding(
         "info",
         "CAP-01",
         "capturePositional",
-        `${label}: no attribute makes the element unique under this application's DOM settings, so the selector Studio captures relies on its position among its siblings, which changes when the page adds or reorders them.`,
+        `${label}: no attribute makes the element unique under the application's published DOM settings, so the selector Studio captures relies on its position among its siblings, which changes when the page adds or reorders them.`,
         base,
       ),
     );
@@ -327,7 +395,7 @@ function selectorFinding(
         "pass",
         "CAP-01",
         "captureStable",
-        `${label}: the selector Studio captures relies on no position.`,
+        `${label}: the selector Studio captures under the published DOM settings relies on no position.`,
         base,
       ),
     );
@@ -365,7 +433,7 @@ function selectorFinding(
           "CAP-02",
           params,
           detail,
-          `If ${removed.attribute} stays the same after a reload, narrow the condition in Admin > Application > DOM Analysis so it leaves ${removed.attribute} alone (check whether its parts are joined by AND or OR), publish, and pick the element again.`,
+          `If ${removed.attribute} stays the same after a reload, narrow the condition in Admin > Application > DOM Analysis so it leaves ${removed.attribute} alone (check whether its parts are joined by AND or OR), save, and pick the element again.`,
           evidence,
         ),
       );
@@ -378,7 +446,7 @@ function selectorFinding(
         "info",
         "CAP-06",
         "captureDiffers",
-        `${label}: the stored selector differs from the one Studio would capture now with this application's DOM settings: it was picked under other settings or on another version of the page, or edited by hand.`,
+        `${label}: the stored selector differs from the one Studio would capture now under the published DOM settings: it was picked under other settings or on another version of the page, or edited by hand.`,
         base,
       ),
     );
@@ -402,11 +470,15 @@ export function captureFinding(
   base: Params,
   probe: ElementProbe,
   depth: number,
-  identificationType: string,
+  context: CaptureContext,
 ): CaptureFinding {
   const frame = chosenFrame(probe, depth);
   const facts = frame?.test.capture;
   if (!frame || !facts) {
+    const matchedNowhere =
+      probe.ok &&
+      probe.frames.every((f) => !f.answered || (f.test?.matchCount ?? 0) === 0);
+    if (matchedNowhere) return empty();
     return {
       ...empty(),
       gates: [
@@ -414,15 +486,16 @@ export function captureFinding(
           "unknown",
           "CAP-03",
           "captureNotRead",
-          `${label}: the player finds no element on this page, so what Studio's picker makes of it was not read; open the page where it shows.`,
+          `${label}: what Studio's picker makes of the element could not be read in its frame.`,
           base,
         ),
       ],
     };
   }
-  const reach = reachFinding(label, base, frame, facts, identificationType);
-  const stopped = reach.causes.length > 0;
-  const selector = stopped ? empty() : selectorFinding(label, base, facts);
+  const reach = reachFinding(label, base, frame, facts, context);
+  const selector = reach.halted
+    ? empty()
+    : selectorFinding(label, base, facts, context.replayGaps);
   return {
     gates: [...reach.gates, ...selector.gates],
     causes: reach.causes,
@@ -439,5 +512,33 @@ export function studioSideGate(): GateResult {
     "captureStudioSide",
     "Nothing on the page stops Studio from picking this element or makes its selector weak. What is left is Studio's own state (its form, a disconnect, a freeze), which the page cannot show.",
     {},
+  );
+}
+
+/**
+ * Whether to hand over to Studio's log: every element read for capture
+ * has a steady selector, and no row anywhere has a cause, a candidate or
+ * an open capture row.
+ */
+export function studioSideOnly(
+  findings: readonly {
+    gates: GateResult[];
+    causes: Cause[];
+    candidates?: Cause[];
+  }[],
+): boolean {
+  const withCapture = findings.filter((f) =>
+    f.gates.some((g) => g.id === "capture"),
+  );
+  return (
+    withCapture.length > 0 &&
+    findings.every(
+      (f) => f.causes.length === 0 && (f.candidates ?? []).length === 0,
+    ) &&
+    withCapture.every(
+      (f) =>
+        f.gates.some((g) => g.reason === "captureStable") &&
+        !f.gates.some((g) => g.id === "capture" && g.status === "unknown"),
+    )
   );
 }

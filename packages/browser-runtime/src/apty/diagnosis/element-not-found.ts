@@ -54,7 +54,9 @@ import {
   captureFinding,
   ignoreRulesFinding,
   playerDomConfig5x,
+  replayGapsOf,
   studioSideGate,
+  studioSideOnly,
 } from "./studio-capture.js";
 import type { ToolElement } from "./tooltip-5x.js";
 import {
@@ -1041,7 +1043,11 @@ async function selectorFinding(
   const withCapture = (finding: Finding): Finding => {
     if (capture === undefined) return finding;
     const rows = capture
-      ? captureFinding(label, base, probed, framePath.length, type)
+      ? captureFinding(label, base, probed, framePath.length, {
+          identificationType: type,
+          screenTokens: capture.screenTokenFunction !== null,
+          replayGaps: replayGapsOf(capture),
+        })
       : {
           gates: [
             gate(
@@ -1469,7 +1475,10 @@ async function checkElementNotFound(
       : undefined,
   );
   const domConfig = playerDomConfig5x(evidence);
-  const capture: CaptureConfig = q.capture ? (domConfig ?? null) : undefined;
+  const ignoreRules = ignoreRulesFinding(domConfig);
+  // With Ignore Selector conditions that do not compile, Studio's pick throws before it captures anything: CAP-02 is the whole answer.
+  const capture: CaptureConfig =
+    q.capture && !ignoreRules ? (domConfig ?? null) : undefined;
   const findings: Finding[] = [];
   for (const part of chosen) {
     const found = await partFinding(
@@ -1504,15 +1513,8 @@ async function checkElementNotFound(
   ).length;
   const support = shadowSupportFinding(evidence, inShadow, kind);
   if (support) findings.push(support);
-  const ignoreRules = ignoreRulesFinding(domConfig);
   if (ignoreRules) findings.push(ignoreRules);
-  if (
-    q.capture &&
-    findings.every(
-      (f) => f.causes.length === 0 && (f.candidates ?? []).length === 0,
-    ) &&
-    findings.some((f) => f.gates.some((g) => g.reason === "captureStable"))
-  ) {
+  if (capture && studioSideOnly(findings)) {
     findings.push({
       gates: [studioSideGate()],
       causes: [],

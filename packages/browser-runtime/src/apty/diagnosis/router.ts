@@ -345,19 +345,9 @@ function elementRoute(
  * It needs a capture verb or Studio's own context, so a user's "can't
  * select the dropdown" or the player's "matches 2 elements" is not it.
  */
-const STUDIO_CAPTURE = new RegExp(
+/** Capture vocabulary that names Studio's capture on its own. */
+const CAPTURE_TERMS = new RegExp(
   [
-    "\\bstudio\\b[^.?!]{0,40}\\b(?:picks?|selects?|highlights?|captures?)\\b[^.?!]{0,20}\\b(?:wrong|parent|whole|container)\\b",
-    "\\bselects? the (?:container|parent|row|wrapper) instead of\\b",
-    "\\b(?:yellow|highlight(?:ed)?) box (?:is )?on the wrong\\b",
-    "\\b(?:can't|cannot|can not|unable to|not able to|could not|couldn't)\\s+(?:pick|capture|highlight)\\b",
-    "\\b(?:can't|cannot|can not|unable to|not able to|could not|couldn't)\\s+select\\b[^.?!]{0,40}\\b(?:in studio|while (?:picking|capturing|recording))\\b",
-    "\\bno highlight when (?:i )?hover",
-    "\\bclicks? (?:do|does) nothing while (?:picking|capturing)\\b",
-    "\\b(?:pick|select|captur)(?:e|es|ing)? (?:anything )?inside (?:the |an? )?(?:iframe|frame|embedded|shadow|web component)",
-    "\\bonly the whole (?:iframe|frame|component) (?:is |gets )?highlight",
-    "\\b(?:dropdown|menu|popup|pop-up|tooltip|list) (?:closes|disappears|vanishes) when (?:i )?(?:try to )?(?:pick|capture)",
-    "\\bcapture multiple (?:doesn't|does not|won't) (?:capture|record)",
     "\\b(?:generates?|uses|picks|gives|captures?)\\b[^.?!]{0,20}\\bnth(?:-child|-of-type)?\\b",
     "\\bpositional selector",
     "\\battribute priority (?:is )?(?:not|isn't|is not) (?:honou?red|applied|working)",
@@ -365,18 +355,45 @@ const STUDIO_CAPTURE = new RegExp(
     "\\bxpath (?:is )?empty\\b",
     "\\bxpath required for \\d+ steps?",
     "\\bswitched to xpath\\b",
-    "\\bstudio (?:says|shows) (?:it'?s |it is )?not visible",
-    "\\bnot available in studio\\b",
-    "\\bhighlight (?:is )?(?:behind|under|hidden by)\\b",
-    "\\bcan't see the highlight",
-    "\\bpicker (?:freezes|hangs|is slow)",
-    "\\bpage (?:is )?unresponsive while (?:picking|capturing|selecting)",
-    "\\bstuck (?:on|in) capturing",
+    "\\bcapture multiple (?:doesn't|does not|won't) (?:capture|record)",
     "\\bre-?select(?:ed|ing)? (?:overwrites|reverts)",
     "\\bselection method reverts",
-    "\\bstudio (?:is |gets |got )?disconnected",
+    "\\bstudio (?:says|shows) (?:it'?s |it is )?not visible",
   ].join("|"),
 );
+
+/** Pick, capture and highlight wording that is about capture only with Studio in view (CAPTURE_CONTEXT). */
+const CAPTURE_WORDS = new RegExp(
+  [
+    "\\b(?:can't|cannot|can not|unable to|not able to|could not|couldn't|won't|doesn't|does not|didn't)\\s+(?:pick|capture|highlight|select)\\b",
+    "\\b(?:picks?|selects?|highlights?|captures?)\\b[^.?!]{0,30}\\b(?:wrong|parent|whole|container)\\b",
+    "\\bselects? the (?:container|parent|row|wrapper) instead of\\b",
+    "\\b(?:yellow|highlight(?:ed)?) box (?:is )?on the wrong\\b",
+    "\\bno highlight when (?:i )?hover",
+    "\\bclicks? (?:do|does) nothing\\b",
+    "\\b(?:pick|select|captur)(?:e|es|ing)? (?:anything )?inside (?:the |an? )?(?:iframe|frame|embedded|shadow|web component)",
+    "\\bonly the whole (?:iframe|frame|component) (?:is |gets )?highlight",
+    "\\b(?:dropdown|menu|popup|pop-up|list) (?:closes|disappears|vanishes) when (?:i )?(?:try to )?(?:pick|capture)",
+    "\\bhighlight (?:is )?(?:behind|under|hidden by)\\b",
+    "\\b(?:freezes|hangs|is slow|unresponsive)\\b",
+    "\\bstuck (?:on|in) capturing",
+  ].join("|"),
+);
+
+const CAPTURE_CONTEXT =
+  /\bstudio\b|\b(?:element )?picker\b|\bwhile (?:picking|capturing|recording)\b|\bcapture mode\b|\b(?:pick|select|captur\w*) (?:any |an |the |this |that )?elements?\b|\bcaptur(?:e|ing) (?:the |a )?step\b/;
+
+/** End-user and off-topic wording that shares capture's verbs. */
+const NOT_CAPTURE =
+  /\b(?:date|colou?r|time|file|emoji)[- ]?picker\b|\bpick(?:s|ing)? (?:a |an |the )?(?:value|option|date|time|colou?r|file|entry)\b|\bscreenshot\b/;
+
+function isCaptureAsk(lower: string): boolean {
+  if (NOT_CAPTURE.test(lower)) return false;
+  return (
+    CAPTURE_TERMS.test(lower) ||
+    (CAPTURE_WORDS.test(lower) && CAPTURE_CONTEXT.test(lower))
+  );
+}
 
 /**
  * Capture wording about a named item or step is the selector check with the
@@ -388,7 +405,7 @@ function captureRoute(
   lower: string,
   chosen?: ContentKind,
 ): Route | undefined {
-  if (!STUDIO_CAPTURE.test(lower)) return undefined;
+  if (!isCaptureAsk(lower)) return undefined;
   const kind =
     chosen ??
     kindIn(lower) ??
