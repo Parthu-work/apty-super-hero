@@ -51,7 +51,8 @@ describe("the page readers (run in the tab, nothing else in scope)", () => {
       isSelfHosted: false,
       aiBackendURL: "https://ai.apty.ai",
       eventGatewayURL: "https://events.apty.ai",
-      fontsURL: "https://not-read.example",
+      fontsURL: "https://fonts.apty.ai",
+      authToken: "not-read",
     };
     document.head.innerHTML =
       '<script id="apty-player-injected-widget-script" src="https://content.apty.ai/assets/5.4.1/widget/widget-injected/widget-script.js"></script>';
@@ -64,8 +65,9 @@ describe("the page readers (run in the tab, nothing else in scope)", () => {
       isSelfHosted: false,
       aiBackendURL: "https://ai.apty.ai",
       eventGatewayURL: "https://events.apty.ai",
+      fontsURL: "https://fonts.apty.ai",
     });
-    expect(facts.five).not.toHaveProperty("fontsURL");
+    expect(facts.five).not.toHaveProperty("authToken");
     expect(facts.widgetScript).toContain("/assets/5.4.1/");
     expect("localeRequests" in facts).toBe(false);
     expect(facts.four).toBeNull();
@@ -415,6 +417,7 @@ describe("probeFromFacts", () => {
         tenantId: TENANT,
         iframeLocalStorageURL:
           "https://content.apty.ai/assets/5.2.3/widget/widget-injected/iframe-local-storage/index.html",
+        fontsURL: "https://fonts.apty.ai",
       },
     };
     expect(probeFromFacts(injected, undefined, PAGE)).toMatchObject({
@@ -423,6 +426,7 @@ describe("probeFromFacts", () => {
         version: "5.x",
         mode: "injected",
         playerRelease: { release: "5.2.3", source: "injected-config" },
+        fontsURL: "https://fonts.apty.ai",
       },
     });
     const extension: IsolatedWorldFacts = {

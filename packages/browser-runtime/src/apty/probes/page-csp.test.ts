@@ -144,6 +144,23 @@ describe("cspAllows (SCR-12)", () => {
     ).toBe(false);
     expect(cspAllows([])).toEqual({});
   });
+
+  it("reads the -elem directives as the LD5-CSP rows do, so both agree on one page", () => {
+    const policy = "style-src 'unsafe-inline'; style-src-elem 'self'";
+    expect(cspAllows([policy]).inlineStyle).toBe(false);
+    expect(
+      cspAllowsInlineStyle({ policies: [policy], headerRead: true }).allowed,
+    ).toBe(false);
+    expect(
+      cspAllows(["script-src 'unsafe-eval'; script-src-elem 'self'"]),
+    ).toMatchObject({ eval: true, inlineScript: false });
+    expect(
+      cspBlocksEval(["script-src-elem 'self'; script-src 'unsafe-inline'"]),
+    ).toBe(true);
+    expect(
+      cspAllows(["style-src 'unsafe-inline' 'strict-dynamic'"]).inlineStyle,
+    ).toBe(true);
+  });
 });
 
 describe("cspAllowsUrl (LD5-CSP)", () => {

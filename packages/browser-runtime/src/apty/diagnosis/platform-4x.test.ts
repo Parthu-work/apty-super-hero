@@ -177,7 +177,7 @@ describe("Block B-4 4.x platform rows (D-17 … D-27)", () => {
     ).toBeUndefined();
   });
 
-  it("LD4-CSP-01: Trusted Types in Extension mode are decided by whether window.var.js runs a segment script", () => {
+  it("LD4-CSP-01: Trusted Types in Extension mode are decided by whether window.var.js runs a segment script, and not shown without one", () => {
     const tt = {
       policies: ["require-trusted-types-for 'script'; trusted-types 'none'"],
       headerRead: true,
@@ -197,10 +197,14 @@ describe("Block B-4 4.x platform rows (D-17 … D-27)", () => {
       issues(run(page, undefined, ["S-WIDGET"], [segment("return {};")])),
     ).toContain("LD4-CSP-01");
     expect(
-      candidates(
+      row(
         run(page, undefined, ["S-WIDGET"], [segment('{"status":404}')]),
+        "LD4-CSP-01",
       ),
-    ).toContain("LD4-CSP-01");
+    ).toBeUndefined();
+    expect(candidates(run(page, undefined, ["S-WIDGET"]))).toContain(
+      "LD4-CSP-01",
+    );
     expect(
       row(
         run({ mode: "extension", csp: { policies: [], headerRead: true } }),

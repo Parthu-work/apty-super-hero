@@ -212,6 +212,7 @@ export const RULE_LABELS: Readonly<Record<string, string>> = {
   "LD5-CSP-03": "Page CSP frame-src for the injected player's storage frame",
   "LD5-CSP-04": "Page CSP style-src for the injected player's inline styles",
   "LD5-CSP-05": "Trusted Types required by the page CSP for the 5.x player",
+  "LD5-CSP-06": "Page CSP font-src for the injected player's fonts",
   "LD5-C-8": "Extension content scripts running on the page",
   "LD5-C-9": "Window-script fallback to the isolated world",
   "LD5-W5-01": "The frame the widget runs in",

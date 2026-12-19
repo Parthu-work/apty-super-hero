@@ -65,6 +65,7 @@ export interface AptyPageConfig {
   widgetScript?: string;
   iframeLocalStorageURL?: string;
   eventGatewayURL?: string;
+  fontsURL?: string;
   /** 4.x: the app-urls the player matches before app-urls.json (`data-app-urls`, or config.json `appUrls`). */
   appUrls?: unknown;
   /** 4.x: config.json's app-urls were longer than the probe keeps, so a match on them may differ from the player's (A-18). */
@@ -175,6 +176,7 @@ function fiveInjected(
     const storageURL = str(main.five.storageURL);
     const aiBackendURL = str(main.five.aiBackendURL);
     const eventGatewayURL = str(main.five.eventGatewayURL);
+    const fontsURL = str(main.five.fontsURL);
     return contentURL && tenantId
       ? {
           version: "5.x",
@@ -189,6 +191,7 @@ function fiveInjected(
           ...(storageURL ? { storageURL } : {}),
           ...(aiBackendURL ? { aiBackendURL } : {}),
           ...(eventGatewayURL ? { eventGatewayURL } : {}),
+          ...(fontsURL ? { fontsURL } : {}),
         }
       : "no-config";
   }

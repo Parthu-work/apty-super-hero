@@ -23,6 +23,49 @@ export function policiesFromHeaders(
     .filter(Boolean);
 }
 
+type Directives = ReadonlyMap<string, readonly string[]>;
+
+/** One policy's directives, lower-cased; a repeated directive is ignored, as the browser does. */
+function directivesOf(policy: string): Directives {
+  const out = new Map<string, string[]>();
+  for (const part of policy.split(";")) {
+    const [name, ...tokens] = part.trim().toLowerCase().split(/\s+/);
+    if (name && !out.has(name)) out.set(name, tokens.filter(Boolean));
+  }
+  return out;
+}
+
+/** The directive that governs a fetch: the first of its fallback chain the policy sets. */
+function effective(
+  directives: Directives,
+  chain: readonly string[],
+): { name: string; sources: readonly string[] } | undefined {
+  for (const name of chain) {
+    const sources = directives.get(name);
+    if (sources) return { name, sources };
+  }
+  return undefined;
+}
+
+export const FETCH_CHAINS = {
+  script: ["script-src-elem", "script-src", "default-src"],
+  connect: ["connect-src", "default-src"],
+  frame: ["frame-src", "child-src", "default-src"],
+  font: ["font-src", "default-src"],
+} as const;
+
+const SCRIPT = ["script-src", "default-src"] as const;
+const STYLE_ELEM = ["style-src-elem", "style-src", "default-src"] as const;
+
+/** `'unsafe-inline'` counts only with no nonce or hash in the same list, nor `'strict-dynamic'` in a script list. */
+const inlineAllowed = (sources: readonly string[], script: boolean) =>
+  sources.includes("'unsafe-inline'") &&
+  !sources.some(
+    (s) =>
+      /^'(nonce-|sha(256|384|512)-)/.test(s) ||
+      (script && s === "'strict-dynamic'"),
+  );
+
 /**
  * Whether the policies stop a script the player adds at run time: one that
  * needs `unsafe-eval` and, for its fallback, inline scripts. Every policy
@@ -35,16 +78,14 @@ export function cspBlocksEval(
 ): boolean | undefined {
   let limited = false;
   for (const policy of policies) {
-    const parts = policy.split(";").map((d) => d.trim().toLowerCase());
-    const directive =
-      parts.find((d) => d.startsWith("script-src ") || d === "script-src") ??
-      parts.find((d) => d.startsWith("default-src ") || d === "default-src");
-    if (directive === undefined) continue;
+    const directives = directivesOf(policy);
+    const evalList = effective(directives, SCRIPT);
+    const inlineList = effective(directives, FETCH_CHAINS.script);
+    if (!evalList && !inlineList) continue;
     limited = true;
-    const inline =
-      directive.includes("'unsafe-inline'") &&
-      !/'nonce-|'sha(256|384|512)-|'strict-dynamic'/.test(directive);
-    if (!directive.includes("'unsafe-eval'") && !inline) return true;
+    const evals = evalList?.sources.includes("'unsafe-eval'") ?? true;
+    const inline = inlineList ? inlineAllowed(inlineList.sources, true) : true;
+    if (!evals && !inline) return true;
   }
   return limited ? false : undefined;
 }
@@ -70,20 +111,13 @@ export function cspAllows(policies: readonly string[]): CspAllows {
     out[key] = (out[key] ?? true) && allowed;
   };
   for (const policy of policies) {
-    const parts = policy.split(";").map((d) => d.trim().toLowerCase());
-    const pick = (name: string) =>
-      parts.find((d) => d === name || d.startsWith(`${name} `)) ??
-      parts.find((d) => d === "default-src" || d.startsWith("default-src "));
-    const inline = (d: string) =>
-      d.includes("'unsafe-inline'") &&
-      !/'nonce-|'sha(256|384|512)-|'strict-dynamic'/.test(d);
-    const script = pick("script-src");
-    if (script !== undefined) {
-      limit("eval", script.includes("'unsafe-eval'"));
-      limit("inlineScript", inline(script));
-    }
-    const style = pick("style-src");
-    if (style !== undefined) limit("inlineStyle", inline(style));
+    const directives = directivesOf(policy);
+    const evalList = effective(directives, SCRIPT);
+    if (evalList) limit("eval", evalList.sources.includes("'unsafe-eval'"));
+    const script = effective(directives, FETCH_CHAINS.script);
+    if (script) limit("inlineScript", inlineAllowed(script.sources, true));
+    const style = effective(directives, STYLE_ELEM);
+    if (style) limit("inlineStyle", inlineAllowed(style.sources, false));
   }
   if (policies.length > 0) {
     out.eval ??= true;
@@ -100,30 +134,6 @@ export function cspAllows(policies: readonly string[]): CspAllows {
 export interface PageCsp {
   policies: string[];
   headerRead: boolean;
-}
-
-type Directives = ReadonlyMap<string, readonly string[]>;
-
-/** One policy's directives, lower-cased; a repeated directive is ignored, as the browser does. */
-function directivesOf(policy: string): Directives {
-  const out = new Map<string, string[]>();
-  for (const part of policy.split(";")) {
-    const [name, ...tokens] = part.trim().toLowerCase().split(/\s+/);
-    if (name && !out.has(name)) out.set(name, tokens.filter(Boolean));
-  }
-  return out;
-}
-
-/** The directive that governs a fetch: the first of its fallback chain the policy sets. */
-function effective(
-  directives: Directives,
-  chain: readonly string[],
-): { name: string; sources: readonly string[] } | undefined {
-  for (const name of chain) {
-    const sources = directives.get(name);
-    if (sources) return { name, sources };
-  }
-  return undefined;
 }
 
 /** CSP3 scheme-part match: `http:` also allows `https:`, `ws:` allows the secure and HTTP schemes. */
@@ -214,12 +224,6 @@ function decide(
   return csp.headerRead ? { allowed: true } : {};
 }
 
-export const FETCH_CHAINS = {
-  script: ["script-src-elem", "script-src", "default-src"],
-  connect: ["connect-src", "default-src"],
-  frame: ["frame-src", "child-src", "default-src"],
-} as const;
-
 /**
  * Whether every policy lets the page load `url` under a fetch directive's
  * chain. A script list with `'strict-dynamic'` trusts a script a trusted
@@ -255,16 +259,9 @@ export function cspAllowsUrl(
 /** Whether every policy applies an inline `<style>` element with no nonce. */
 export function cspAllowsInlineStyle(csp: PageCsp | undefined): CspDecision {
   return decide(csp, (directives) => {
-    const list = effective(directives, [
-      "style-src-elem",
-      "style-src",
-      "default-src",
-    ]);
+    const list = effective(directives, STYLE_ELEM);
     if (!list) return undefined;
-    const inline =
-      list.sources.includes("'unsafe-inline'") &&
-      !list.sources.some((s) => /^'(nonce-|sha(256|384|512)-)/.test(s));
-    return inline ? undefined : list.name;
+    return inlineAllowed(list.sources, false) ? undefined : list.name;
   });
 }
 

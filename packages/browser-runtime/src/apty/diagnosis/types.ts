@@ -277,6 +277,7 @@ export type RuleId =
   | "LD5-CSP-03"
   | "LD5-CSP-04"
   | "LD5-CSP-05"
+  | "LD5-CSP-06"
   | "LD4-CSP-01"
   | "ST5-03"
   | "ST5-04"

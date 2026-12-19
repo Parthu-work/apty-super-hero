@@ -21,6 +21,8 @@ export interface MainWorldFacts {
     storageURL?: unknown;
     aiBackendURL?: unknown;
     eventGatewayURL?: unknown;
+    /** The fonts' `@font-face` host, which the page's font-src governs. */
+    fontsURL?: unknown;
   } | null;
   /** 4.x Injected mode: the `#letznav-script` attributes (injected.helpers.ts:344-375). */
   four: {
@@ -97,6 +99,7 @@ export function readMainWorldInPage(): MainWorldFacts {
           storageURL: cap(own(config, "storageURL")),
           aiBackendURL: cap(own(config, "aiBackendURL")),
           eventGatewayURL: cap(own(config, "eventGatewayURL")),
+          fontsURL: cap(own(config, "fontsURL")),
         }
       : null,
     four: script

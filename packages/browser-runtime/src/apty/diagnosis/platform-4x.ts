@@ -670,10 +670,12 @@ function behaviourFlagRows(input: Platform4xInput): Finding[] {
   return out;
 }
 
-/** window.var.js runs segment-js.js unless it is empty or the CDN's 404 JSON (`window.var.js:18-34`). */
-function segmentScriptRuns(input: Platform4xInput): boolean {
+/** window.var.js runs segment-js.js unless it is empty or the CDN's 404 JSON (`window.var.js:18-34`); undefined when the file was not read. */
+function segmentScriptRuns(input: Platform4xInput): boolean | undefined {
   const file = input.evidence.files["segment-js.js"];
-  const code = file?.status === "ok" ? (file.text ?? "").trim() : "";
+  if (file?.status === "empty") return false;
+  if (file?.status !== "ok") return undefined;
+  const code = (file.text ?? "").trim();
   if (!code) return false;
   try {
     const parsed = JSON.parse(code) as unknown;

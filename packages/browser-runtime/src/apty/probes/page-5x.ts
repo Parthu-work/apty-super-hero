@@ -228,6 +228,8 @@ export async function pageFacts5xOnTab(
           ...(config.eventGatewayURL
             ? { eventGatewayURL: config.eventGatewayURL }
             : {}),
+          ...(config.fontsURL ? { fontsURL: config.fontsURL } : {}),
+          ...(config.configFrom === "snippet" ? { fromSnippet: true } : {}),
         }
       : undefined;
   return {
