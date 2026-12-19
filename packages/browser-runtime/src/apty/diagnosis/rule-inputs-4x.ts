@@ -14,12 +14,7 @@
  */
 import { constantScriptResult } from "@apty/agent-core";
 import type { FrameStep4x } from "../probes/frame-elements-4x.js";
-import {
-  elementWhere4x,
-  framePath4x,
-  frameReach4x,
-  placeText,
-} from "./element-frames-4x.js";
+import { elementWhere4x, framePath4x, placeText } from "./element-frames-4x.js";
 import { isRec, type Rec, text } from "./pack-kit.js";
 import type { PageFacts4x } from "./page-facts-4x.js";
 
@@ -126,9 +121,13 @@ export function ruleInputs4x(rule: Rec, page: PageFacts4x): RuleInputs4x {
       path,
     );
     if (where.kind === "frame") {
-      if (frameReach4x(where, page.mode) === "unreachable") {
+      if (where.reach.reach === "unreachable") {
         decided.push(
-          `element ${label} is in ${placeText(where.place)}, which the injected player cannot reach`,
+          `element ${label} is in ${placeText(where.place)}, where the player does not run`,
+        );
+      } else if (where.reach.reach === "unknown") {
+        open.push(
+          `element ${label} (in ${placeText(where.place)}, where the player may not run)`,
         );
       } else if (where.state !== "unknown") {
         decided.push(

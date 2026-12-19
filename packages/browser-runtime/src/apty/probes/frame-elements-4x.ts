@@ -2,9 +2,9 @@
  * The 4.x step, tool and rule elements in each child frame of the tab, as
  * that frame's player looks for them (apty-assist `player3.0/src/`): an item
  * with a frame path is looked for only in the frame the path leads to, one
- * with none only in the top page (play-flow.service.ts:272-282,
+ * with none only in the top page (play-flow.service.ts:273-283,
  * element-identification.helpers.ts:160-172). Runs no page code; only
- * states, booleans and depths leave a frame, never a URL.
+ * states, booleans, depths and frame ids leave a frame, never a URL.
  */
 import { getFrameTree } from "../frame-tree.js";
 
@@ -14,8 +14,25 @@ export interface FrameStep4x {
   id: string;
   type: 3 | 4;
   selector: string;
-  /** The item's frame selectors, outermost first; empty or absent for the top page. */
+  /** The item's frame selectors, outermost first, no empty entries; empty or absent for the top page. */
   framePath?: string[];
+}
+
+/** A frame element as the document that holds it reads it. */
+export interface FrameOwner4x {
+  /** `pm_view_content` or `apty-ignore-element` (player3.0 constants.ts:94-95). */
+  ignoredId: boolean;
+  /** A rich-text editor frame the injected player skips (injected.helpers.ts:73-75). */
+  rte: boolean;
+  /** Computed `display: none` or `visibility: hidden` (injected.helpers.ts:220-235). */
+  hidden: boolean;
+  /** Held in a shadow root, where the injected player looks only when shadow DOM support is on (element-helpers.ts:486-510). */
+  inShadow: boolean;
+}
+
+interface OwnedFrame4x extends FrameOwner4x {
+  /** Apty's own isolation frame (`#letznav-frame-script`, `#letznav-iframe-script`). */
+  apty: boolean;
 }
 
 export interface FrameElements4x {
@@ -24,8 +41,12 @@ export interface FrameElements4x {
   /** `#letznav-script` is in the frame's own document: an injected player loads there itself. */
   snippet: boolean;
   elements: Record<string, ElementState4x>;
-  /** Per item with a frame path: this frame is the one it leads to; null when a cross-origin parent hides a level. */
-  onPath: Record<string, boolean | null>;
+  /** Per item whose frame path goes below this document: the frame ids of its frames that pass the next level's selector. */
+  owned: Record<string, number[]>;
+  /** Per item: a frame element passed the next level's selector but its frame id could not be read. */
+  unjoined: Record<string, true>;
+  /** This document's frame elements, by the frame id each hosts. */
+  frames: Record<string, OwnedFrame4x>;
 }
 
 export interface FrameRead4x {
@@ -35,9 +56,19 @@ export interface FrameRead4x {
   sameOriginAsTop: boolean;
   /** The frame ran the read; a frame that failed, timed out or is past the cap did not. */
   answered: boolean;
+  /** An about:, data: or blob: document, which a content script that does not ask for those skips. */
+  scriptless?: boolean;
+  /** The frame element as its parent reads it; null when the parent did not answer. */
+  owner?: FrameOwner4x | null;
+  sameOriginAsParent?: boolean;
+  /** A frame above this one is cross-origin to the top page. */
+  crossOriginAbove?: boolean;
+  /** A frame above this one is hidden, carries an ignored id or sits in a shadow root; null when a parent did not answer. */
+  skippedAbove?: "hidden" | "shadow" | null | false;
   zeroSize?: boolean;
   snippet?: boolean;
   elements?: Record<string, ElementState4x>;
+  /** Per item with a frame path: this frame is the one it leads to; null when a document above did not answer. */
   onPath?: Record<string, boolean | null>;
 }
 
@@ -46,39 +77,73 @@ const MAX_FRAMES = 40;
 
 /**
  * Serialised on its own by `chrome.scripting`, so it may use nothing from
- * this module. The frame check is the player's `IFrameService.isCurrent`:
- * the frame's depth equals the path's length and, level by level, the
- * parent's lookup of that level's selector includes the frame element, in
- * the document or the shadow root that holds it.
+ * this module. Each level of the player's `IFrameService.isCurrent` is
+ * decided here, in the document that holds the frame: the level's
+ * selector, run in the document and its open shadow roots, must include
+ * the frame element (extension-core `isCurrentCalc` and its helper `m`,
+ * bundled in react-components/workflows/static-4.24.3/workflows.js). The
+ * frame element is joined to the frame it hosts with
+ * `chrome.runtime.getFrameId`, so a cross-origin child is decided too.
  * @internal
  */
-export function frameElements4xInPage(steps: FrameStep4x[]): FrameElements4x {
-  const chain: Array<Element | null> = [];
-  let view: Window = window;
-  for (let guard = 0; view.parent !== view && guard < 32; guard++) {
-    let frame: Element | null = null;
-    try {
-      frame = view.frameElement;
-    } catch {
-      frame = null;
+export function frameElements4xInPage(
+  steps: FrameStep4x[],
+  depth: number,
+  readElements: boolean,
+): FrameElements4x {
+  const roots: Array<Document | ShadowRoot> = [document];
+  for (let i = 0; i < roots.length && i < 500; i++) {
+    for (const el of Array.from(roots[i]?.querySelectorAll("*") ?? [])) {
+      if (el.shadowRoot) roots.push(el.shadowRoot);
     }
-    chain.unshift(frame);
-    view = view.parent;
   }
-  const levelMatches = (frame: Element | null, selector: string) => {
-    if (!frame) return null;
+  const frameIdOf = (el: Element): number | null => {
     try {
-      const root = frame.getRootNode() as Document | ShadowRoot;
-      return Array.from(root.querySelectorAll(selector)).includes(frame);
+      const id = (
+        chrome.runtime as unknown as { getFrameId?: (t: Element) => number }
+      ).getFrameId?.(el);
+      return typeof id === "number" && id > 0 ? id : null;
     } catch {
-      return false;
+      return null;
     }
   };
-  const onPathOf = (path: string[]): boolean | null => {
-    if (chain.length !== path.length) return false;
-    const levels = chain.map((frame, i) => levelMatches(frame, path[i] ?? ""));
-    if (levels.includes(false)) return false;
-    return levels.includes(null) ? null : true;
+  const frames: Record<string, OwnedFrame4x> = Object.create(null);
+  for (const root of roots) {
+    for (const el of Array.from(root.querySelectorAll("iframe, frame"))) {
+      const id = frameIdOf(el);
+      if (id === null) continue;
+      const style = getComputedStyle(el);
+      frames[id] = {
+        apty:
+          el.id === "letznav-frame-script" || el.id === "letznav-iframe-script",
+        ignoredId:
+          el.id === "pm_view_content" || el.id === "apty-ignore-element",
+        rte:
+          el.classList.contains("cke_wysiwyg_frame") ||
+          (el.getAttribute("src") ?? "").includes("hcmUI/afr/blank.html"),
+        hidden: style.display === "none" || style.visibility === "hidden",
+        inShadow: root !== document,
+      };
+    }
+  }
+  const levelHits = (selector: string) => {
+    const ids = new Set<number>();
+    let unjoined = false;
+    for (const root of roots) {
+      let found: Element[];
+      try {
+        found = Array.from(root.querySelectorAll(selector));
+      } catch {
+        return { ids: [], unjoined: false };
+      }
+      for (const el of found) {
+        if (!/^(i?frame)$/i.test(el.tagName)) continue;
+        const id = frameIdOf(el);
+        if (id === null) unjoined = true;
+        else ids.add(id);
+      }
+    }
+    return { ids: [...ids], unjoined };
   };
   const elementOf = (type: 3 | 4, selector: string): Element | null => {
     if (type === 3) return document.querySelector(selector);
@@ -108,25 +173,31 @@ export function frameElements4xInPage(steps: FrameStep4x[]): FrameElements4x {
     return hits >= 6 ? "present" : "not_visible";
   };
   const elements: Record<string, ElementState4x> = Object.create(null);
-  const onPath: Record<string, boolean | null> = Object.create(null);
+  const owned: Record<string, number[]> = Object.create(null);
+  const unjoined: Record<string, true> = Object.create(null);
   for (const step of steps.slice(0, 200)) {
-    try {
-      elements[step.id] = stateOf(
-        elementOf(step.type, step.selector.slice(0, 2048)),
-      );
-    } catch {
-      elements[step.id] = "unknown";
+    if (readElements) {
+      try {
+        elements[step.id] = stateOf(
+          elementOf(step.type, step.selector.slice(0, 2048)),
+        );
+      } catch {
+        elements[step.id] = "unknown";
+      }
     }
-    const path = (step.framePath ?? [])
-      .slice(0, 32)
-      .map((s) => s.slice(0, 2048));
-    if (path.length > 0) onPath[step.id] = onPathOf(path);
+    const level = step.framePath?.[depth];
+    if (!level) continue;
+    const hits = levelHits(level.slice(0, 2048));
+    owned[step.id] = hits.ids;
+    if (hits.unjoined) unjoined[step.id] = true;
   }
   return {
     zeroSize: window.innerWidth <= 0 || window.innerHeight <= 0,
     snippet: document.getElementById("letznav-script") !== null,
     elements,
-    onPath,
+    owned,
+    unjoined,
+    frames,
   };
 }
 
@@ -141,11 +212,16 @@ function withinTimeout<T>(
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
+const SCRIPTLESS = /^(about|data|blob):/i;
+
 /**
- * Runs the read in every child frame, a time-boxed call each,
- * so a frame that does not answer is reported as such and never read as a
- * frame without the element. Extension frames are not the customer's and
- * are left out.
+ * Runs the read in the top page and every child frame, a time-boxed call
+ * each, so a frame that does not answer is reported as such and never read
+ * as a frame without the element. Whether a frame is the one an item's
+ * path leads to is put together level by level from the reads of the
+ * documents above it. Extension frames and Apty's own isolation frames
+ * (inject/elements.ts:31-54, injected.helpers.ts:128-151), where the player
+ * never looks for elements, are left out.
  */
 export async function frameElements4xOnTab(
   tabId: number,
@@ -163,33 +239,103 @@ export async function frameElements4xOnTab(
       : frame.origin;
   };
   const topOrigin = originOf(0);
-  const children = tree.filter(
-    (f) => f.frameType === "child" && !/^chrome-extension:/i.test(f.url),
+  const asked = tree.filter(
+    (f) =>
+      f.frameType === "top" ||
+      (f.frameType === "child" && !/^chrome-extension:/i.test(f.url)),
   );
-  return Promise.all(
-    children.map(async (frame, index): Promise<FrameRead4x> => {
-      const origin = originOf(frame.frameId);
-      const place = {
-        depth: frame.depth,
-        sameOriginAsTop: origin !== null && origin === topOrigin,
-      };
-      if (frame.errorOccurred || index >= MAX_FRAMES) {
-        return { ...place, answered: false };
-      }
+  const reads = new Map<number, FrameElements4x>();
+  await Promise.all(
+    asked.map(async (frame, index) => {
+      if (frame.errorOccurred || index > MAX_FRAMES) return;
       const read = await withinTimeout(
         chrome.scripting
           .executeScript({
             target: { tabId, frameIds: [frame.frameId] },
             func: frameElements4xInPage,
-            args: [steps],
+            args: [steps, frame.depth, frame.frameType === "child"],
           })
           .then(([first]) => first?.result as FrameElements4x | undefined)
           .catch(() => undefined),
         FRAME_TIMEOUT_MS,
       );
-      return read
-        ? { ...place, answered: true, ...read }
-        : { ...place, answered: false };
+      if (read) reads.set(frame.frameId, read);
     }),
   );
+  const parentOf = (frameId: number) => byId.get(frameId)?.parentFrameId ?? -1;
+  const ownerOf = (frameId: number): OwnedFrame4x | null =>
+    reads.get(parentOf(frameId))?.frames[frameId] ?? null;
+  const ancestorsOf = (frameId: number) => {
+    const chain: number[] = [];
+    for (let at = parentOf(frameId); at > 0 && chain.length < 32; ) {
+      chain.push(at);
+      at = parentOf(at);
+    }
+    return chain;
+  };
+  const onPathOf = (frameId: number, step: FrameStep4x) => {
+    let unknown = false;
+    for (let at = frameId, guard = 0; at > 0 && guard < 32; guard++) {
+      const parent = reads.get(parentOf(at));
+      const hits = parent?.owned[step.id];
+      if (!parent || !hits) unknown = true;
+      else if (!hits.includes(at)) {
+        if (!parent.unjoined[step.id]) return false;
+        unknown = true;
+      }
+      at = parentOf(at);
+    }
+    return unknown ? null : true;
+  };
+  const isApty = (frameId: number) =>
+    [frameId, ...ancestorsOf(frameId)].some((id) => ownerOf(id)?.apty);
+  const withPath = steps.filter((s) => (s.framePath?.length ?? 0) > 0);
+  return asked
+    .filter((f) => f.frameType === "child" && !isApty(f.frameId))
+    .map((frame): FrameRead4x => {
+      const origin = originOf(frame.frameId);
+      const above = ancestorsOf(frame.frameId);
+      const owners = above.map(ownerOf);
+      const owner = ownerOf(frame.frameId);
+      const onPath: Record<string, boolean | null> = Object.create(null);
+      for (const step of withPath) {
+        onPath[step.id] =
+          frame.depth === step.framePath?.length
+            ? onPathOf(frame.frameId, step)
+            : false;
+      }
+      const place: FrameRead4x = {
+        depth: frame.depth,
+        sameOriginAsTop: origin !== null && origin === topOrigin,
+        answered: false,
+        scriptless: SCRIPTLESS.test(frame.url),
+        owner: owner && {
+          ignoredId: owner.ignoredId,
+          rte: owner.rte,
+          hidden: owner.hidden,
+          inShadow: owner.inShadow,
+        },
+        sameOriginAsParent:
+          origin !== null && origin === originOf(frame.parentFrameId),
+        crossOriginAbove: above.some((id) => originOf(id) !== topOrigin),
+        skippedAbove: owners.some((o) => o && (o.hidden || o.ignoredId))
+          ? "hidden"
+          : owners.some((o) => !o)
+            ? null
+            : owners.some((o) => o?.inShadow)
+              ? "shadow"
+              : false,
+        onPath,
+      };
+      const read = reads.get(frame.frameId);
+      return read
+        ? {
+            ...place,
+            answered: true,
+            zeroSize: read.zeroSize,
+            snippet: read.snippet,
+            elements: read.elements,
+          }
+        : place;
+    });
 }

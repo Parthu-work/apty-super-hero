@@ -174,7 +174,15 @@ describe("4.x tooltip rows (TP4)", () => {
         {
           depth: 1,
           sameOriginAsTop: true,
+          sameOriginAsParent: true,
           answered: true,
+          owner: {
+            ignoredId: false,
+            rte: false,
+            hidden: false,
+            inShadow: false,
+          },
+          skippedAbove: false,
           elements: { [key]: "present" },
           onPath: { [key]: true },
           ...frame,
@@ -188,7 +196,10 @@ describe("4.x tooltip rows (TP4)", () => {
     expect(row(run(framed, inFrame({})), "TP4-T4-03")?.status).toBe("pass");
     const injected = run(
       framed,
-      inFrame({ sameOriginAsTop: false }, "injected"),
+      inFrame(
+        { sameOriginAsTop: false, sameOriginAsParent: false },
+        "injected",
+      ),
     );
     expect(row(injected, "TP4-T4-03")?.status).toBe("fail");
     expect(row(injected, "TP4-T4-03")?.reason).toContain(

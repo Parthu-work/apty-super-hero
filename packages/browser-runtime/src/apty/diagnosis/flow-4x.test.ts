@@ -1140,7 +1140,12 @@ describe("4.x steps inside frames (F4-30, F4-86, F4-87)", () => {
   const app = (over: Partial<FrameRead4x> = {}): FrameRead4x => ({
     depth: 1,
     sameOriginAsTop: true,
+    sameOriginAsParent: true,
     answered: true,
+    scriptless: false,
+    owner: { ignoredId: false, rte: false, hidden: false, inShadow: false },
+    crossOriginAbove: false,
+    skippedAbove: false,
     elements: { "2": "present" },
     onPath: { "2": true },
     ...over,
@@ -1181,7 +1186,9 @@ describe("4.x steps inside frames (F4-30, F4-86, F4-87)", () => {
   });
 
   it("CS-2626: a cross-origin frame fails for an injected player and passes for the Extension", () => {
-    const crossOrigin = [app({ sameOriginAsTop: false })];
+    const crossOrigin = [
+      app({ sameOriginAsTop: false, sameOriginAsParent: false }),
+    ];
     const injected = run(
       "Create a lead",
       ["S-STEP"],
@@ -1227,6 +1234,55 @@ describe("4.x steps inside frames (F4-30, F4-86, F4-87)", () => {
       pageWith([app()], { mode: "injected" }),
     );
     expect(stepRows(sameOrigin, "FL4-F4-87")).toEqual([]);
+  });
+
+  it("fails a step in a frame the player never runs in: about:blank for the Extension, a rich-text editor for the injected player", () => {
+    const blank = [app({ scriptless: true })];
+    const extension = run(
+      "Create a lead",
+      ["S-STEP"],
+      framed(),
+      pageWith(blank, { mode: "extension" }),
+    );
+    expect(stepRows(extension, "FL4-F4-87")[0]).toMatchObject({
+      status: "fail",
+      label: "Step 2's frame is out of the player's reach",
+      reason: expect.stringContaining("match_about_blank"),
+    });
+    expect(stepRows(extension, "FL4-F4-32")).toEqual([]);
+    expect(
+      stepRows(
+        run(
+          "Create a lead",
+          ["S-STEP"],
+          framed(),
+          pageWith(blank, { mode: "injected" }),
+        ),
+        "FL4-F4-87",
+      ),
+    ).toEqual([]);
+    const editor = run(
+      "Create a lead",
+      ["S-STEP"],
+      framed(),
+      pageWith(
+        [
+          app({
+            owner: {
+              ignoredId: false,
+              rte: true,
+              hidden: false,
+              inShadow: false,
+            },
+          }),
+        ],
+        { mode: "injected" },
+      ),
+    );
+    expect(stepRows(editor, "FL4-F4-87")[0]).toMatchObject({
+      status: "fail",
+      reason: expect.stringContaining("cke_wysiwyg_frame"),
+    });
   });
 
   it("leaves the frame unknown, never absent, when a frame that deep did not answer", () => {

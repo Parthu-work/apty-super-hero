@@ -7,13 +7,7 @@
 import { type CheckGroup, rules } from "@apty/agent-core";
 import type { Finding, GroupInputBase } from "./check-group.js";
 import { flowNames, resolveFlows } from "./content-not-visible-4x.js";
-import {
-  elementWhere4x,
-  framePath4x,
-  frameReach4x,
-  INJECTED_FRAMES,
-  placeText,
-} from "./element-frames-4x.js";
+import { elementWhere4x, framePath4x, placeText } from "./element-frames-4x.js";
 import { frameVerdict } from "./frames-4x.js";
 import { fileOf, type Rec, records, text } from "./pack-kit.js";
 import type { ElementOnPage, PageFacts4x } from "./page-facts-4x.js";
@@ -239,9 +233,9 @@ const elementKey = (g: Item4x) => `${g.noun}-${String(g.item.id)}`;
  * in the top page or, with a frame path, in the frame it leads to
  * (`element-frames-4x.ts`). Only an XPath answer is the player's own
  * lookup; the others use its closed selection library (AUDIT-CORRECTIONS
- * D6.3), so they are candidates. A cross-origin frame an injected player
- * cannot reach, and a frame path deeper than any frame on the page, fail
- * whatever the type.
+ * D6.3), so they are candidates. A frame the page's player does not run
+ * in, and a frame path deeper than any frame on the page, fail whatever
+ * the type.
  */
 export function elementRow(
   g: Item4x,
@@ -296,18 +290,18 @@ export function elementRow(
       reason:
         located.why === "no-match"
           ? `The ${g.noun} is looked for only inside frame ${frames}, but no frame ${deep} on this page passes those selectors, so the player likely does not show it.${elsewhere}`
-          : `The ${g.noun} is looked for only inside frame ${frames}; ${located.silent} frame${located.silent === 1 ? "" : "s"} ${deep} did not answer the Agent, so whether one of them is that frame is not known.`,
+          : `The ${g.noun} is looked for only inside frame ${frames}; ${located.silent} frame${located.silent === 1 ? "" : "s"} ${deep} sit below a document that did not answer the Agent, so whether one of them is that frame is not known.`,
     };
   }
   if (located.kind === "frame") {
-    const reach = frameReach4x(located, page.mode);
+    const { reach, why } = located.reach;
     if (reach === "unreachable") {
       return {
         ...base,
         label,
         status: "fail",
-        reason: `The ${g.noun}'s element is in ${placeText(located.place)}. ${INJECTED_FRAMES}, so the player does not show the ${g.noun}.`,
-        fix: "Use the Apty Extension for this application, or have the framed application load the Apty snippet itself.",
+        reason: `The ${g.noun}'s element is in ${placeText(located.place)}. ${why}, so the player does not show the ${g.noun}.`,
+        fix: `Attach the ${g.noun} to an element in a frame the player runs in, or change how Apty is deployed here (Extension or snippet in the framed application) so a player runs in that frame.`,
       };
     }
     if (reach === "unknown") {
@@ -315,7 +309,7 @@ export function elementRow(
         ...base,
         label,
         status: "unknown",
-        reason: `The ${g.noun}'s element is in ${placeText(located.place)}: the Extension player reaches it, the injected one does not, and the player's mode is not known here.`,
+        reason: `The ${g.noun}'s element is in ${placeText(located.place)}. ${why}.`,
       };
     }
   }

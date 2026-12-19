@@ -509,9 +509,16 @@ widget list, WP9 text) and **F4-22** (= F4-70).
 6. **CDN timestamps.** Each file uses its content-config timestamp, then
    `latest`, then now (`content-config.helper.ts:5-29`; `api/backend.ts:274-290`).
 7. **Closed-library decisions** (O-3): rule truth (`ruleEvaluator`),
-   element selection and jQuery types, frame activity, step-frame match
-   (`iframesService.isCurrent`, `play-flow.service.ts:273-283`) and opener
-   messaging: "?" with their inputs.
+   element selection and jQuery types, frame activity and opener
+   messaging: "?" with their inputs. The step-frame match
+   (`iframesService.isCurrent`, `play-flow.service.ts:273-283`) is no
+   longer "?": it is mirrored from `IFrameService.isCurrentCalc` in the
+   extension-core bundled at
+   `react-components/workflows/static-4.24.3/workflows.js` (empty path
+   entries dropped, depth equal to the path's length, each level's selector
+   run in the parent document and its open shadow roots must include the
+   frame element). The Agent decides each level in the parent's document,
+   so cross-origin frames are decided too (F4-30, F4-86, F4-87).
 8. **World parity for `WINDOW_VARIABLE`** (`localstorage.helper.ts:33-49`):
    mirror exactly: `window.top[first]` (throws in a cross-origin iframe,
    no try); intermediate string values are JSON-parsed; a falsy

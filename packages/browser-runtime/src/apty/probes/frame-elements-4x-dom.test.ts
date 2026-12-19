@@ -1,14 +1,21 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { frameElements4xInPage } from "./frame-elements-4x";
 
-/** Makes this document a frame of `parent`, held by `holder` (null when the parent is cross-origin). */
-function asFrameOf(holder: Element | null) {
-  const parent = {} as Window & { parent: unknown };
-  parent.parent = parent;
-  vi.spyOn(window, "parent", "get").mockReturnValue(parent);
-  vi.spyOn(window, "frameElement", "get").mockReturnValue(holder);
-}
+/** `chrome.runtime.getFrameId` joins a frame element to the frame it hosts; here, by its `data-fid`. */
+beforeEach(() => {
+  (globalThis as { chrome?: unknown }).chrome = {
+    runtime: {
+      getFrameId: (el: Element) =>
+        Number((el as HTMLElement).dataset.fid ?? -1),
+    },
+  };
+});
+
+afterEach(() => {
+  document.body.innerHTML = "";
+  delete (globalThis as { chrome?: unknown }).chrome;
+});
 
 const step = (framePath?: string[]) => ({
   id: "s",
@@ -17,54 +24,78 @@ const step = (framePath?: string[]) => ({
   ...(framePath ? { framePath } : {}),
 });
 
-afterEach(() => {
-  document.body.innerHTML = "";
-  vi.restoreAllMocks();
-});
+const ownedAt = (framePath: string[], depth = 0) =>
+  frameElements4xInPage([step(framePath)], depth, false).owned.s;
 
-describe("frameElements4xInPage: the player's frame check (IFrameService.isCurrent)", () => {
-  it("leads a one-level path here only when the parent's lookup includes this frame", () => {
+describe("frameElements4xInPage: each level of the player's frame check, decided in the parent", () => {
+  it("lists the frames this document holds that pass the level's selector, including cross-origin ones", () => {
     document.body.innerHTML =
-      '<iframe id="app"></iframe><iframe class="x"></iframe>';
-    asFrameOf(document.getElementById("app"));
-    expect(frameElements4xInPage([step(["#app"])]).onPath).toEqual({ s: true });
-    expect(frameElements4xInPage([step(["iframe"])]).onPath).toEqual({
-      s: true,
-    });
-    expect(frameElements4xInPage([step([".x"])]).onPath).toEqual({ s: false });
-    expect(frameElements4xInPage([step(["#app", "#inner"])]).onPath).toEqual({
-      s: false,
-    });
-    expect(frameElements4xInPage([step(["[bad"])]).onPath).toEqual({
-      s: false,
-    });
-    expect(frameElements4xInPage([step()]).onPath).toEqual({});
+      '<iframe id="app" data-fid="5"></iframe><iframe class="x" data-fid="6"></iframe><div id="app2"></div>';
+    expect(ownedAt(["#app"])).toEqual([5]);
+    expect(ownedAt(["iframe"])).toEqual([5, 6]);
+    expect(ownedAt([".x", "#inner"])).toEqual([6]);
+    expect(ownedAt(["#app2"])).toEqual([]);
+    expect(ownedAt(["[bad"])).toEqual([]);
+    expect(ownedAt(["#outer", "#app"], 1)).toEqual([5]);
+    expect(frameElements4xInPage([step()], 0, false).owned).toEqual({});
+    expect(frameElements4xInPage([step(["#app"])], 1, false).owned).toEqual({});
   });
 
-  it("matches a frame held in a shadow root against that root", () => {
-    const host = document.createElement("div");
-    document.body.append(host);
-    const root = host.attachShadow({ mode: "open" });
-    root.innerHTML = '<iframe name="embedded"></iframe>';
-    asFrameOf(root.querySelector("iframe"));
-    expect(
-      frameElements4xInPage([step(['iframe[name="embedded"]'])]).onPath,
-    ).toEqual({ s: true });
+  it("looks in open shadow roots, as the player's lookup does, but not in closed ones", () => {
+    const open = document.createElement("div");
+    const closed = document.createElement("div");
+    document.body.append(open, closed);
+    open.attachShadow({ mode: "open" }).innerHTML =
+      '<iframe name="embedded" data-fid="7"></iframe>';
+    closed.attachShadow({ mode: "closed" }).innerHTML =
+      '<iframe name="embedded" data-fid="8"></iframe>';
+    expect(ownedAt(['iframe[name="embedded"]'])).toEqual([7]);
+    const read = frameElements4xInPage([step(["iframe"])], 0, false);
+    expect(read.frames["7"]?.inShadow).toBe(true);
+    expect(read.frames["8"]).toBeUndefined();
   });
 
-  it("cannot tell behind a cross-origin parent", () => {
-    asFrameOf(null);
-    expect(frameElements4xInPage([step(["#app"])]).onPath).toEqual({ s: null });
+  it("marks a level it cannot join to a frame id instead of reading it as no match", () => {
+    document.body.innerHTML = '<iframe id="app"></iframe>';
+    const read = frameElements4xInPage([step(["#app"])], 0, false);
+    expect(read.owned).toEqual({ s: [] });
+    expect(read.unjoined).toEqual({ s: true });
   });
 
-  it("never matches a path from the top page, and reports the snippet and lookups", () => {
+  it("reads each frame element the way the player skips it", () => {
+    document.body.innerHTML = [
+      '<iframe id="letznav-frame-script" data-fid="1" style="display:none"></iframe>',
+      '<iframe id="apty-ignore-element" data-fid="2"></iframe>',
+      '<iframe class="cke_wysiwyg_frame" data-fid="3"></iframe>',
+      '<iframe src="/hcmUI/afr/blank.html" data-fid="4"></iframe>',
+      '<iframe style="visibility:hidden" data-fid="5"></iframe>',
+      '<iframe data-fid="6"></iframe>',
+    ].join("");
+    const { frames } = frameElements4xInPage([step(["#x"])], 0, false);
+    const plain = {
+      apty: false,
+      ignoredId: false,
+      rte: false,
+      hidden: false,
+      inShadow: false,
+    };
+    expect(frames).toEqual({
+      1: { ...plain, apty: true, hidden: true },
+      2: { ...plain, ignoredId: true },
+      3: { ...plain, rte: true },
+      4: { ...plain, rte: true },
+      5: { ...plain, hidden: true },
+      6: plain,
+    });
+  });
+
+  it("reads elements only in a child frame, and reports the snippet", () => {
     document.body.innerHTML = '<script id="letznav-script"></script>';
-    const read = frameElements4xInPage([
-      step(["#app"]),
-      { id: "bad", type: 4, selector: "//[" },
-    ]);
-    expect(read.onPath).toEqual({ s: false });
-    expect(read.elements).toEqual({ s: "absent", bad: "unknown" });
-    expect(read.snippet).toBe(true);
+    const steps = [step(), { id: "bad", type: 4 as const, selector: "//[" }];
+    expect(frameElements4xInPage(steps, 1, true)).toMatchObject({
+      elements: { s: "absent", bad: "unknown" },
+      snippet: true,
+    });
+    expect(frameElements4xInPage(steps, 0, false).elements).toEqual({});
   });
 });

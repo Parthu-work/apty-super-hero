@@ -34,8 +34,6 @@ import {
   elementWhere4x,
   type FramePlace4x,
   framePath4x,
-  frameReach4x,
-  INJECTED_FRAMES,
   placeText,
 } from "./element-frames-4x.js";
 import { frameFindings, frameVerdict, milestoneFrames } from "./frames-4x.js";
@@ -1119,10 +1117,11 @@ function stepEnd(ctx: Ctx, step: Rec, would: boolean): string {
 
 /**
  * F4-30: the frame a step names, found the way the player's frame check
- * finds it (play-flow.service.ts:272-282); the check itself is the closed
- * `IFrameService.isCurrent`, so a frame that is there but fails the
- * selectors is a candidate. A frame with no size keeps its player idle
- * (element-helpers.ts:298-305, play-flow.service.ts:190).
+ * finds it (play-flow.service.ts:273-283; `IFrameService.isCurrentCalc` in
+ * the extension-core bundled with react-components/workflows/static-4.24.3).
+ * A frame that is there but fails the selectors now may pass them once the
+ * page changes, so it is a candidate. A frame with no size keeps its player
+ * idle (element-helpers.ts:298-305, play-flow.service.ts:190).
  */
 function frameRow(
   ctx: Ctx,
@@ -1165,7 +1164,7 @@ function frameRow(
         source: "page",
         label: `${where} runs only inside frame ${framePath}`,
         status: "unknown",
-        reason: `${located.silent} frame${located.silent === 1 ? "" : "s"} ${levels} did not answer the Agent or sit behind a cross-origin parent, so whether one of them is the step's frame is not known.`,
+        reason: `${located.silent} frame${located.silent === 1 ? "" : "s"} ${levels} sit below a document that did not answer the Agent, so whether one of them is the step's frame is not known.`,
       };
     }
     const noDepth = located.why === "no-depth";
@@ -1184,18 +1183,19 @@ function frameRow(
     ...base,
     label: `${where} runs only inside frame ${framePath}`,
     status: "unknown",
-    reason: "The player matches the frame with its closed frame service.",
+    reason: "The page's frames were not read.",
   };
 }
 
-/** F4-87: whether the page's player can look in the cross-origin frame the step's element is in. */
+/** F4-87: whether the page's player looks in the frame the step's element is in at all. */
 function reachRow(
   ctx: Ctx,
   step: Rec,
   where: string,
   located: Extract<ElementWhere4x, { kind: "frame" }>,
 ): Finding | undefined {
-  if (located.place.sameOriginAsTop) return undefined;
+  const { reach, why } = located.reach;
+  if (reach === "reachable" && located.place.sameOriginAsTop) return undefined;
   const base = {
     ruleId: "FL4-F4-87" as RuleId,
     condition: "F4-87",
@@ -1203,32 +1203,29 @@ function reachRow(
     subject: String(step.id),
     source: "page" as const,
   };
-  const reach = frameReach4x(located, ctx.input.page.mode);
   if (reach === "reachable") {
     return {
       ...base,
       label: `${where}'s cross-origin frame is reached by the Extension player`,
       status: "pass",
       reason:
-        "The Extension player runs in every frame of the page (manifests/manifest.json:30, all_frames).",
+        "The Extension player's content script runs in every frame of the page, cross-origin ones included (manifests/manifest.json:23-31, all_frames).",
     };
   }
   if (reach === "unreachable") {
     return {
       ...base,
-      label: `${where}'s frame is cross-origin and the player is injected`,
+      label: `${where}'s frame is out of the player's reach`,
       status: "fail",
-      reason: `${where}'s element is in ${placeText(located.place)}. ${INJECTED_FRAMES}, so the player never finds the element and ${stepEnd(ctx, step, false)}.`,
-      fix: "Use the Apty Extension for this application, or have the framed application load the Apty snippet itself.",
+      reason: `${where}'s element is in ${placeText(located.place)}. ${why}, so the player never finds the element and ${stepEnd(ctx, step, false)}.`,
+      fix: "Attach the step to an element in a frame the player runs in, or change how Apty is deployed here (Extension or snippet in the framed application) so a player runs in that frame.",
     };
   }
   return {
     ...base,
-    label: `${where}'s frame is cross-origin`,
+    label: `${where}'s frame may be out of the player's reach`,
     status: "unknown",
-    reason: located.snippet
-      ? "The frame's own page loads the Apty snippet, so a player of its own may look there."
-      : `The Extension player runs in every frame; ${INJECTED_FRAMES.charAt(0).toLowerCase()}${INJECTED_FRAMES.slice(1)}. The player's mode was not read.`,
+    reason: `${where}'s element is in ${placeText(located.place)}. ${why}.`,
   };
 }
 

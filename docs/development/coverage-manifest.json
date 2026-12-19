@@ -215,6 +215,8 @@
       "F4-83",
       "F4-84",
       "F4-85",
+      "F4-86",
+      "F4-87",
       "SCR-01/4x",
       "SCR-02/4x",
       "SCR-03/4x",
@@ -2774,9 +2776,18 @@
           "to": 283,
           "what": "isCorrectFrame: attached -> iframesService.isCurrent(path); floating -> isTopFrame",
           "sha256": "eb46bf75d21b8454b331d08706ce2c4fccce91951168dec4332abe4d8f06bdde"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "react-components/workflows/static-4.24.3/workflows.js",
+          "from": 2,
+          "to": 2,
+          "what": "Bundled extension-core IFrameService.isCurrentCalc: drops empty path entries, depth equals path length, each level's selector run in the parent document and its open shadow roots must include the frame element",
+          "sha256": "b3a4c3f23260824bb3ff51c6facfd39f014f146bdd7c0d4493390736ff0cf48b"
         }
       ],
-      "note": "Tightened from the combined F4-30/F4-31 range 78-172. isCurrent is closed-library (O-3)."
+      "note": "Tightened from the combined F4-30/F4-31 range 78-172. isCurrent is mirrored from extension-core IFrameService.isCurrentCalc as bundled in react-components/workflows/static-4.24.3/workflows.js (AUDIT-CORRECTIONS D7): a frame failing the selectors stays a candidate, a missing depth fails."
     },
     {
       "id": "F4-31",
@@ -4287,6 +4298,140 @@
         }
       ],
       "note": ""
+    },
+    {
+      "id": "F4-86",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "The player looks for an attached step's element only where its frame path leads: a step naming no frame only in the top page, one naming frames only in the frame whose depth and per-level selectors match; an element elsewhere is never found.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["FL4-F4-86"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/services/play-flow.service.ts",
+          "from": 273,
+          "to": 283,
+          "what": "isCorrectFrame: attached -> iframesService.isCurrent(path); floating -> isTopFrame",
+          "sha256": "eb46bf75d21b8454b331d08706ce2c4fccce91951168dec4332abe4d8f06bdde"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/element-identification.helpers.ts",
+          "from": 160,
+          "to": 172,
+          "what": "getIframePathFromState: frames[] path for types 1/5, else iFramePath split on commas",
+          "sha256": "923d9ba8da082307ef0809333df468bf9daa1c18c616602289c7ed4334782cf9"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "react-components/workflows/static-4.24.3/workflows.js",
+          "from": 2,
+          "to": 2,
+          "what": "Bundled extension-core IFrameService.isCurrentCalc: drops empty path entries, depth equals path length, each level's selector run in the parent document and its open shadow roots must include the frame element",
+          "sha256": "b3a4c3f23260824bb3ff51c6facfd39f014f146bdd7c0d4493390736ff0cf48b"
+        }
+      ],
+      "note": "The Agent decides each level in the document that holds the frame (chrome.runtime.getFrameId joins the frame element to its frame), so cross-origin frames are decided too."
+    },
+    {
+      "id": "F4-87",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A player runs in a frame only where it is loaded: the Extension's content script in every http(s) frame but not about:blank, srcdoc, data: or blob: documents; the injected player only in same-origin frames it reaches through the DOM, skipping hidden, ignored-id and rich-text editor frames and everything below a hidden or cross-origin frame; no player starts in a frame with an ignored id.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["FL4-F4-87"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/manifests/manifest.json",
+          "from": 23,
+          "to": 31,
+          "what": "content_scripts: <all_urls>, all_frames true, no match_about_blank",
+          "sha256": "dea12d8c35bd73d50ed6eb17f07cbee9f23f58191fdbdd97c38ae9a70357abc3"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/services/common-services.ts",
+          "from": 18,
+          "to": 24,
+          "what": "handleIframes runs only in the isolation (injected) bundle, on every DOMChanged",
+          "sha256": "19599613e2fa613de4603be1fd6761ee6c0a34b92213faa339c445c977dee63e"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/injected.helpers.ts",
+          "from": 51,
+          "to": 114,
+          "what": "handleIframes and shouldCreateCustomFrame: rich-text editor classes, hcmUI blank src, configured classes, zero size skipped",
+          "sha256": "c9620139dd2da560c97091b36792bd54647b5a46140af8a0f3e4c5cc24a8ef3e"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/injected.helpers.ts",
+          "from": 128,
+          "to": 151,
+          "what": "createCustomFrameInIframe writes the player frame through the child's document",
+          "sha256": "f5c22643fa9423d8a537bdec21a004afde0e0e56e85845ca68bfecc06c5b8ce2"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/injected.helpers.ts",
+          "from": 220,
+          "to": 258,
+          "what": "getFrameWindows/getWindows: hidden and ignored-id frames dropped with their subtree; cross-origin documents end the walk",
+          "sha256": "f0750789b77b90cd6790ca38076c67e8137ab4e69cbbe45c9e6c97cc63391983"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/element-helpers.ts",
+          "from": 486,
+          "to": 510,
+          "what": "Frames inside shadow roots are listed only with shadow DOM support on",
+          "sha256": "56baba959b45d53989c1b22e7c568b8c3572444b5adf4b8be6be437da3deca6f"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/services/services.bootstrap.ts",
+          "from": 27,
+          "to": 36,
+          "what": "A frame whose element carries an ignored id never registers its services",
+          "sha256": "51b3677583dfc77b774270921ae83c398d643b1fbe60db012af91fd9265fe401"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/isolation.helpers.ts",
+          "from": 215,
+          "to": 223,
+          "what": "isInValidFrameContext: ignored id, or hidden with no size",
+          "sha256": "01e127576dd6bd78afd693c20a9f22f3c4ea9f6b61312b92d96f20fbae1fe5e8"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/constants.ts",
+          "from": 94,
+          "to": 95,
+          "what": "IGNORE_FRAME_IDS: pm_view_content, apty-ignore-element",
+          "sha256": "acc1db61cf65f07eacb7803b63c121b65b1f8660684f93036d0354c9697d802f"
+        }
+      ],
+      "note": "Configured iframe classes to ignore (ifrmClassesToIgnore) live in the inject config, which the Agent does not read; a frame in a shadow root stays ? for the injected player."
     },
     {
       "id": "G4-01",

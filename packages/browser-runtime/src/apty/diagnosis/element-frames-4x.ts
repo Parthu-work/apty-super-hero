@@ -2,10 +2,13 @@
  * Where the 4.x player looks for an item's element, decided from the top
  * read and each child frame's (apty-assist `player3.0/src/`). An item with
  * a frame path is looked for only in the frame its path leads to; one with
- * none only in the top page (`isCorrectFrame`, play-flow.service.ts:272-282;
+ * none only in the top page (`isCorrectFrame`, play-flow.service.ts:273-283;
  * launchers.service.ts:70, validations.service.ts:188, rule-engine.service.ts:92).
  * Elements selected by type 3 (CSS) or 4 (XPath) name their frames in
  * `iFramePath`, split on commas (element-identification.helpers.ts:160-172).
+ * The frame check drops empty path entries before it compares depths
+ * (extension-core `isCurrentCalc`, bundled in
+ * react-components/workflows/static-4.24.3/workflows.js).
  */
 import type { FrameRead4x } from "../probes/frame-elements-4x.js";
 import { type Rec, records, text } from "./pack-kit.js";
@@ -17,22 +20,30 @@ export interface FramePlace4x {
   sameOriginAsTop: boolean;
 }
 
+/** Whether the page's player looks in a frame at all, and why not. */
+export interface FrameReach4x {
+  reach: "reachable" | "unreachable" | "unknown";
+  why?: string;
+}
+
 export type ElementWhere4x =
   | { kind: "unprobed" }
   /** No frame path: the top page's answer, and a frame that has the element when the top page does not. */
   | { kind: "top"; state: ElementOnPage; inFrame?: FramePlace4x }
+  /** The best of the frames the path leads to: the player finds the element if any of their players does. */
   | {
       kind: "frame";
       state: ElementOnPage;
       place: FramePlace4x;
       zeroSize: boolean;
       snippet: boolean;
+      reach: FrameReach4x;
     }
   /**
-   * No frame on the page is the one the path leads to. `silent`: a frame
-   * at that depth did not answer or a cross-origin parent hid a level;
-   * `no-depth`: the page has no frame that deep; `no-match`: frames that
-   * deep exist but none passes the path's selectors.
+   * No frame on the page is the one the path leads to. `silent`: a
+   * document above a frame at that depth did not answer; `no-depth`: the
+   * page has no frame that deep; `no-match`: frames that deep exist but
+   * none passes the path's selectors.
    */
   | {
       kind: "no-frame";
@@ -49,10 +60,10 @@ export function framePath4x(rec: Rec): string[] {
     const frames = Array.isArray(rec.frames)
       ? rec.frames
       : (rec.element as Rec | undefined)?.frames;
-    return records(frames).map((f) => text(f.attachIn) ?? "");
+    return records(frames).flatMap((f) => text(f.attachIn) ?? []);
   }
   const path = text(rec.iFramePath) ?? text(rec.IFramePath);
-  return path ? path.split(",") : [];
+  return path ? path.split(",").filter(Boolean) : [];
 }
 
 const isFound = (state: ElementOnPage | undefined) =>
@@ -62,6 +73,92 @@ const placeOf = (frame: FrameRead4x): FramePlace4x => ({
   depth: frame.depth,
   sameOriginAsTop: frame.sameOriginAsTop,
 });
+
+export const INJECTED_FRAMES =
+  "The injected 4.x player loads itself into a child frame through the frame's document, which a cross-origin frame does not give it (injected.helpers.ts:51-63, 128-168, 244-258)";
+
+const SCRIPTLESS =
+  "The Extension's content script runs in all frames but does not ask for about:blank, srcdoc, data: or blob: documents (manifests/manifest.json:23-31, no match_about_blank), so no Extension player runs in this frame";
+
+const IGNORED_ID =
+  "The frame's id is one the player ignores (pm_view_content, apty-ignore-element; constants.ts:94-95), so the player in it never starts (services.bootstrap.ts:27-36, isolation.helpers.ts:215-223)";
+
+const INJECTED_HIDDEN =
+  "The injected player skips a frame that is display:none or visibility:hidden or carries an id it ignores, and every frame inside one (injected.helpers.ts:220-258)";
+
+const INJECTED_RTE =
+  "The injected player does not load into rich-text editor frames: class cke_wysiwyg_frame or a src with hcmUI/afr/blank.html (injected.helpers.ts:66-101)";
+
+const INJECTED_SHADOW =
+  "The frame sits in a shadow root, where the injected player looks for frames only when the application's shadow DOM support is on (element-helpers.ts:486-510)";
+
+const INJECTED_SILENT =
+  "A document above the frame did not answer the Agent, so whether the injected player skips the frame is not known";
+
+const SNIPPET =
+  "The frame's own page loads the Apty snippet, so a player of its own may look there";
+
+const reachable: FrameReach4x = { reach: "reachable" };
+
+function extensionReach(frame: FrameRead4x): FrameReach4x {
+  if (frame.scriptless) return { reach: "unreachable", why: SCRIPTLESS };
+  if (frame.owner?.ignoredId && frame.sameOriginAsParent) {
+    return { reach: "unreachable", why: IGNORED_ID };
+  }
+  return reachable;
+}
+
+function injectedReach(frame: FrameRead4x): FrameReach4x {
+  const own = frame.snippet === true;
+  const skipped = (why: string): FrameReach4x =>
+    own ? { reach: "unknown", why: SNIPPET } : { reach: "unreachable", why };
+  if (!frame.sameOriginAsTop || frame.crossOriginAbove) {
+    return skipped(INJECTED_FRAMES);
+  }
+  if (frame.skippedAbove === "hidden") return skipped(INJECTED_HIDDEN);
+  const owner = frame.owner;
+  if (owner?.hidden || owner?.ignoredId) return skipped(INJECTED_HIDDEN);
+  if (owner?.rte) return skipped(INJECTED_RTE);
+  if (own) return reachable;
+  if (!owner || frame.skippedAbove === null) {
+    return { reach: "unknown", why: INJECTED_SILENT };
+  }
+  if (owner.inShadow || frame.skippedAbove === "shadow") {
+    return { reach: "unknown", why: INJECTED_SHADOW };
+  }
+  return reachable;
+}
+
+/**
+ * Whether the page's player looks in a frame. The Extension player runs
+ * in every frame its content script is injected into; the injected one
+ * reaches a child frame only through the DOM of the frames above it.
+ */
+export function frameReach4x(
+  frame: FrameRead4x,
+  mode: PageFacts4x["mode"],
+): FrameReach4x {
+  if (mode === "extension") return extensionReach(frame);
+  if (mode === "injected") return injectedReach(frame);
+  const ext = extensionReach(frame);
+  const inj = injectedReach(frame);
+  if (ext.reach === "reachable" && inj.reach === "reachable") return ext;
+  const why = [
+    ext.why ?? "The Extension player runs in this frame",
+    inj.why ?? "the injected player reaches this frame",
+  ].join("; ");
+  return ext.reach === "unreachable" && inj.reach === "unreachable"
+    ? { reach: "unreachable", why }
+    : { reach: "unknown", why: `${why}. The player's mode was not read` };
+}
+
+const STATE_RANK: Record<ElementOnPage, number> = {
+  present: 3,
+  not_visible: 2,
+  unknown: 1,
+  absent: 0,
+};
+const REACH_RANK = { reachable: 3, unknown: 2, unreachable: 1 } as const;
 
 export function elementWhere4x(
   page: PageFacts4x,
@@ -81,20 +178,39 @@ export function elementWhere4x(
       : { kind: "top", state: top };
   }
   if (!frames) return { kind: "unprobed" };
-  const target = frames.find((f) => f.answered && f.onPath?.[id] === true);
-  if (target) {
+  const deep = frames.filter((f) => f.depth === path.length);
+  const silent = deep.filter((f) => f.onPath?.[id] == null).length;
+  const targets = deep
+    .filter((f) => f.onPath?.[id] === true)
+    .map((f) => {
+      const state: ElementOnPage = f.answered
+        ? (f.elements?.[id] ?? "unknown")
+        : "unknown";
+      const reach = frameReach4x(f, page.mode);
+      const zeroSize = f.zeroSize === true;
+      const score = zeroSize
+        ? STATE_RANK[state]
+        : REACH_RANK[reach.reach] * 10 + STATE_RANK[state];
+      return { f, state, reach, zeroSize, score };
+    });
+  const best = targets.reduce<(typeof targets)[number] | undefined>(
+    (a, b) => (a && a.score >= b.score ? a : b),
+    undefined,
+  );
+  if (best && !(best.zeroSize && silent > 0)) {
+    const others = `${silent} other frame${silent === 1 ? "" : "s"} that deep did not answer the Agent and may be the step's frame`;
     return {
       kind: "frame",
-      state: target.elements?.[id] ?? "unknown",
-      place: placeOf(target),
-      zeroSize: target.zeroSize === true,
-      snippet: target.snippet === true,
+      state: best.state === "absent" && silent > 0 ? "unknown" : best.state,
+      place: placeOf(best.f),
+      zeroSize: best.zeroSize,
+      snippet: best.f.snippet === true,
+      reach:
+        best.reach.reach === "unreachable" && silent > 0
+          ? { reach: "unknown", why: `${best.reach.why}; ${others}` }
+          : best.reach,
     };
   }
-  const deep = frames.filter((f) => f.depth === path.length);
-  const silent = deep.filter(
-    (f) => !f.answered || f.onPath?.[id] == null,
-  ).length;
   const other = frames.find(
     (f) => f.answered && f.onPath?.[id] === false && isFound(f.elements?.[id]),
   );
@@ -115,24 +231,3 @@ export function placeText(place: FramePlace4x): string {
   const origin = place.sameOriginAsTop ? "same-origin" : "cross-origin";
   return `a ${origin} frame ${place.depth} level${place.depth === 1 ? "" : "s"} deep`;
 }
-
-/**
- * Whether the page's player can look in a frame. The Extension player runs
- * in every frame (manifests/manifest.json:30, `all_frames`); the injected
- * one reaches a child frame only through its DOM, which a cross-origin
- * frame refuses (injected.helpers.ts:51-63, 128-168), unless the frame's
- * own page carries the snippet.
- */
-export type FrameReach4x = "reachable" | "unreachable" | "unknown";
-
-export function frameReach4x(
-  where: Extract<ElementWhere4x, { kind: "frame" }>,
-  mode: PageFacts4x["mode"],
-): FrameReach4x {
-  if (where.place.sameOriginAsTop || mode === "extension") return "reachable";
-  if (mode === "injected" && !where.snippet) return "unreachable";
-  return "unknown";
-}
-
-export const INJECTED_FRAMES =
-  "The injected 4.x player loads itself into a child frame through the frame's document, which a cross-origin frame does not give it (injected.helpers.ts:51-63, 128-168)";

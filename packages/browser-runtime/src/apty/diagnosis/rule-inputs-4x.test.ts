@@ -25,7 +25,10 @@ const rule = {
 const formFrame = (over: Partial<FrameRead4x> = {}): FrameRead4x => ({
   depth: 1,
   sameOriginAsTop: true,
+  sameOriginAsParent: true,
   answered: true,
+  owner: { ignoredId: false, rte: false, hidden: false, inShadow: false },
+  skippedAbove: false,
   elements: { "rule:9:framed": "present", "rule:9:top": "present" },
   onPath: { "rule:9:framed": true },
   ...over,
@@ -50,14 +53,21 @@ describe("ruleInputs4x: rule elements in frames (rule-engine.service.ts:92, 139)
     expect(inputs.open).toEqual([]);
   });
 
-  it("decides an element the injected player cannot reach, and a frame path deeper than the page", () => {
+  it("decides an element the player cannot reach, and a frame path deeper than the page", () => {
+    const crossOrigin = formFrame({
+      sameOriginAsTop: false,
+      sameOriginAsParent: false,
+    });
     const injected = ruleInputs4x(
       rule,
-      page([formFrame({ sameOriginAsTop: false })], { mode: "injected" }),
+      page([crossOrigin], { mode: "injected" }),
     );
     expect(injected.decided[0]).toBe(
-      'element "FIXTURE Amount" is in a cross-origin frame 1 level deep, which the injected player cannot reach',
+      'element "FIXTURE Amount" is in a cross-origin frame 1 level deep, where the player does not run',
     );
+    expect(ruleInputs4x(rule, page([crossOrigin])).open).toEqual([
+      'element "FIXTURE Amount" (in a cross-origin frame 1 level deep, where the player may not run)',
+    ]);
     expect(ruleInputs4x(rule, page([])).decided[0]).toBe(
       'element "FIXTURE Amount" names a frame 1 level deep, and this page has none',
     );
