@@ -238,6 +238,7 @@ export function pageFacts4x(
       ? { cspBlocksEval: read.cspBlocksEval }
       : {}),
     ...(read.cspAllows ? { cspAllows: read.cspAllows } : {}),
+    ...(read.csp ? { csp: read.csp } : {}),
     ...(read.segmentData ? { segmentData: read.segmentData } : {}),
     ...(read.lookups ? { lookups: read.lookups } : {}),
     ...(read.worldReads ? { worldReads: read.worldReads } : {}),

@@ -19,6 +19,7 @@
  *   `src/services/services.bootstrap.ts:88-90`, `src/main.bootstrap.ts:220-222`).
  * - D-22: the injected loader writes an inline `<script>` into its frame
  *   (`src/inject/elements.ts:45-53`).
+ * - LD4-CSP-01: Trusted Types, read in `csp-rows.ts`.
  * - D-23: the injected config is cached for 1 h in `localStorage.apty_config`
  *   (`src/inject/config.ts:29-34,96-121`).
  * - D-24: `data-self-hosted` and `data-reg-exp-url` are read with
@@ -77,6 +78,7 @@ import {
   type GroupOutput,
 } from "./check-group.js";
 import { flowNames, resolveFlows } from "./content-not-visible-4x.js";
+import { trustedTypes4xFinding } from "./csp-rows.js";
 import { textOrder } from "./load-4x.js";
 import { isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
 import { type PageFacts4x, pickLocale4x } from "./page-facts-4x.js";
@@ -668,6 +670,19 @@ function behaviourFlagRows(input: Platform4xInput): Finding[] {
   return out;
 }
 
+/** window.var.js runs segment-js.js unless it is empty or the CDN's 404 JSON (`window.var.js:18-34`). */
+function segmentScriptRuns(input: Platform4xInput): boolean {
+  const file = input.evidence.files["segment-js.js"];
+  const code = file?.status === "ok" ? (file.text ?? "").trim() : "";
+  if (!code) return false;
+  try {
+    const parsed = JSON.parse(code) as unknown;
+    return !(isRec(parsed) && parsed.status === 404);
+  } catch {
+    return true;
+  }
+}
+
 /** @internal */
 export function runPlatform4x(input: Platform4xInput): GroupOutput {
   const wanted = new Set(groupsForVersion(input.symptoms, V));
@@ -680,6 +695,11 @@ export function runPlatform4x(input: Platform4xInput): GroupOutput {
     hostedContentRow(input),
     selfHostedOffRow(input),
     loaderCspRow(page),
+    trustedTypes4xFinding({
+      ...page,
+      segmentScript: segmentScriptRuns(input),
+      playerShown: playerOnPage(page),
+    }),
     configCacheRow(input),
     ...snippetAttributeRows(page),
     snippetVersionRow(input),
@@ -712,6 +732,7 @@ export const platform4x: CheckGroupPack<Platform4xInput> = {
           "app-data.json",
           "segments.json",
           "rules.json",
+          "segment-js.js",
           ...(symptom === "S-LIST"
             ? ["flow.json", "langs.json", "keywords.json"]
             : []),

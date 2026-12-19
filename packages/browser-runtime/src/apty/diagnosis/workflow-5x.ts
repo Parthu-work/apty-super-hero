@@ -16,6 +16,7 @@ import {
   type SymptomId,
 } from "@apty/agent-core";
 import type { PageBuiltIns } from "../probes/page-built-ins.js";
+import type { PageCsp } from "../probes/page-csp.js";
 import type { SalesforceFrame } from "../probes/salesforce-frame.js";
 import type { ScriptLookups } from "../probes/script-lookups.js";
 import type { WorldReads } from "../probes/world-reads.js";
@@ -27,6 +28,7 @@ import {
   type GroupInputBase,
   type GroupOutput,
 } from "./check-group.js";
+import { csp5xFindings, type InjectedUrls5x } from "./csp-rows.js";
 import { permalinkIn } from "./launch-5x.js";
 import {
   fileOf,
@@ -75,6 +77,10 @@ export interface PageFacts5x {
   configHosts?: ConfigHost[];
   /** The browser built-ins the page replaced with its own code. */
   builtIns?: PageBuiltIns;
+  /** The page's CSP policies (LD5-CSP-*); absent when none was read. */
+  csp?: PageCsp;
+  /** Injected mode: the URLs the player loads from the page itself. */
+  injectedUrls?: InjectedUrls5x;
 }
 
 export interface Workflow5xInput extends GroupInputBase {
@@ -129,6 +135,7 @@ function loadFindings(input: Workflow5xInput): Finding[] {
   );
   out.push(...extensionHostFindings(input.page));
   out.push(...replacedBuiltInFindings(input.page));
+  out.push(...csp5xFindings(input.page));
   // WP15: with all three IDs given, the page's address is not matched.
   if (!input.evidence.idsGiven) {
     out.push({

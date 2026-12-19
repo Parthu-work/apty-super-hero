@@ -93,6 +93,235 @@ export function cspAllows(policies: readonly string[]): CspAllows {
   return out;
 }
 
+/**
+ * The policies the page enforces: its header's, once the service worker saw
+ * the document (`headerRead`), and each `<meta>` policy.
+ */
+export interface PageCsp {
+  policies: string[];
+  headerRead: boolean;
+}
+
+type Directives = ReadonlyMap<string, readonly string[]>;
+
+/** One policy's directives, lower-cased; a repeated directive is ignored, as the browser does. */
+function directivesOf(policy: string): Directives {
+  const out = new Map<string, string[]>();
+  for (const part of policy.split(";")) {
+    const [name, ...tokens] = part.trim().toLowerCase().split(/\s+/);
+    if (name && !out.has(name)) out.set(name, tokens.filter(Boolean));
+  }
+  return out;
+}
+
+/** The directive that governs a fetch: the first of its fallback chain the policy sets. */
+function effective(
+  directives: Directives,
+  chain: readonly string[],
+): { name: string; sources: readonly string[] } | undefined {
+  for (const name of chain) {
+    const sources = directives.get(name);
+    if (sources) return { name, sources };
+  }
+  return undefined;
+}
+
+/** CSP3 scheme-part match: `http:` also allows `https:`, `ws:` allows the secure and HTTP schemes. */
+function schemeMatches(source: string, scheme: string): boolean {
+  return (
+    source === scheme ||
+    (source === "http" && scheme === "https") ||
+    (source === "ws" && ["wss", "http", "https"].includes(scheme)) ||
+    (source === "wss" && scheme === "https")
+  );
+}
+
+const DEFAULT_PORT: Record<string, string> = {
+  http: "80",
+  https: "443",
+  ws: "80",
+  wss: "443",
+};
+
+const schemeOf = (url: URL) => url.protocol.slice(0, -1);
+const portOf = (url: URL) => url.port || DEFAULT_PORT[schemeOf(url)] || "";
+
+const HOST_SOURCE =
+  /^(?:([a-z][a-z0-9+.-]*):\/\/)?(\*|(?:\*\.)?[^:/*]+)(?::(\d+|\*))?(\/[^?#]*)?$/;
+
+/** Whether one source expression allows a URL, for a page at `self`. */
+function sourceAllows(source: string, url: URL, self: URL | undefined) {
+  const scheme = schemeOf(url);
+  if (source === "*") return ["http", "https", "ws", "wss"].includes(scheme);
+  if (source === "'self'") {
+    if (!self || self.hostname !== url.hostname) return false;
+    if (!schemeMatches(schemeOf(self), scheme)) return false;
+    return (
+      portOf(self) === portOf(url) ||
+      (self.port === "" && url.port === "" && scheme !== schemeOf(self))
+    );
+  }
+  if (source.startsWith("'")) return false;
+  if (/^[a-z][a-z0-9+.-]*:$/.test(source)) {
+    return schemeMatches(source.slice(0, -1), scheme);
+  }
+  const host = HOST_SOURCE.exec(source);
+  if (!host) return false;
+  const [, sourceScheme, hostPart = "", port, path] = host;
+  if (sourceScheme) {
+    if (!schemeMatches(sourceScheme, scheme)) return false;
+  } else if (!schemeMatches(self ? schemeOf(self) : "https", scheme)) {
+    return false;
+  }
+  if (hostPart.startsWith("*.")) {
+    if (!url.hostname.endsWith(hostPart.slice(1))) return false;
+  } else if (hostPart !== "*" && hostPart !== url.hostname) {
+    return false;
+  }
+  if (port === undefined) {
+    if (url.port !== "") return false;
+  } else if (
+    port !== "*" &&
+    port !== portOf(url) &&
+    !(port === "80" && scheme === "https" && url.port === "")
+  ) {
+    return false;
+  }
+  if (path && path !== "/") {
+    const wanted = decodeURIComponent(path);
+    const actual = decodeURIComponent(url.pathname);
+    return wanted.endsWith("/") ? actual.startsWith(wanted) : actual === wanted;
+  }
+  return true;
+}
+
+export interface CspDecision {
+  /** Undefined: no policy forbids it, but the header was not read. */
+  allowed?: boolean;
+  /** The directive that forbids it, as the policy names it (a fallback such as `default-src` included). */
+  directive?: string;
+}
+
+function decide(
+  csp: PageCsp | undefined,
+  blocks: (directives: Directives) => string | undefined,
+): CspDecision {
+  if (!csp) return {};
+  for (const policy of csp.policies) {
+    const directive = blocks(directivesOf(policy));
+    if (directive) return { allowed: false, directive };
+  }
+  return csp.headerRead ? { allowed: true } : {};
+}
+
+export const FETCH_CHAINS = {
+  script: ["script-src-elem", "script-src", "default-src"],
+  connect: ["connect-src", "default-src"],
+  frame: ["frame-src", "child-src", "default-src"],
+} as const;
+
+/**
+ * Whether every policy lets the page load `url` under a fetch directive's
+ * chain. A script list with `'strict-dynamic'` trusts a script a trusted
+ * script adds, so `trustedLoader` says the script that adds it ran.
+ */
+export function cspAllowsUrl(
+  csp: PageCsp | undefined,
+  chain: readonly string[],
+  url: string,
+  pageUrl: string | undefined,
+  options: { trustedLoader?: boolean } = {},
+): CspDecision {
+  let target: URL;
+  let self: URL | undefined;
+  try {
+    target = new URL(url);
+    self = pageUrl ? new URL(pageUrl) : undefined;
+  } catch {
+    return {};
+  }
+  return decide(csp, (directives) => {
+    const list = effective(directives, chain);
+    if (!list) return undefined;
+    if (options.trustedLoader && list.sources.includes("'strict-dynamic'")) {
+      return undefined;
+    }
+    return list.sources.some((s) => sourceAllows(s, target, self))
+      ? undefined
+      : list.name;
+  });
+}
+
+/** Whether every policy applies an inline `<style>` element with no nonce. */
+export function cspAllowsInlineStyle(csp: PageCsp | undefined): CspDecision {
+  return decide(csp, (directives) => {
+    const list = effective(directives, [
+      "style-src-elem",
+      "style-src",
+      "default-src",
+    ]);
+    if (!list) return undefined;
+    const inline =
+      list.sources.includes("'unsafe-inline'") &&
+      !list.sources.some((s) => /^'(nonce-|sha(256|384|512)-)/.test(s));
+    return inline ? undefined : list.name;
+  });
+}
+
+export interface TrustedTypesDecision extends CspDecision {
+  /**
+   * The policies let the page create a policy named `default`, which the
+   * browser passes every plain string through: whether the page made one is
+   * not read.
+   */
+  defaultPolicyPossible?: boolean;
+}
+
+/** Whether the policies leave plain strings usable in HTML and script sinks (`require-trusted-types-for 'script'`). */
+export function cspTrustedTypes(
+  csp: PageCsp | undefined,
+): TrustedTypesDecision {
+  const verdict = decide(csp, (directives) =>
+    directives.get("require-trusted-types-for")?.includes("'script'")
+      ? "require-trusted-types-for"
+      : undefined,
+  );
+  if (verdict.allowed !== false || !csp) return verdict;
+  const defaultPolicyPossible = csp.policies.every((policy) => {
+    const names = directivesOf(policy).get("trusted-types");
+    return (
+      names === undefined || names.includes("default") || names.includes("*")
+    );
+  });
+  return { ...verdict, defaultPolicyPossible };
+}
+
+/**
+ * Each `<meta http-equiv>` policy of the document, read in the isolated
+ * world. Serialised on its own by `chrome.scripting`.
+ */
+export function cspMetaPoliciesInPage(): string[] {
+  return Array.from(
+    document.querySelectorAll('meta[http-equiv="Content-Security-Policy" i]'),
+    (m) => (m.getAttribute("content") ?? "").slice(0, 8192),
+  )
+    .filter((p) => p.trim() !== "")
+    .slice(0, 10);
+}
+
+/** The page's policies from the header and its `<meta>` policies; undefined when neither is known. */
+export async function pageCspOf(
+  tabId: number,
+  metaPolicies: readonly string[],
+): Promise<PageCsp | undefined> {
+  const header = await headerPoliciesOfTab(tabId);
+  if (header === undefined && metaPolicies.length === 0) return undefined;
+  return {
+    policies: [...(header ?? []), ...metaPolicies],
+    headerRead: header !== undefined,
+  };
+}
+
 /** What the page's header and `<meta>` policies allow; empty when neither is known. */
 export async function pageCspAllows(
   tabId: number,

@@ -8,7 +8,7 @@
 import type { rules } from "@apty/agent-core";
 import type { FrameRead4x } from "../probes/frame-elements-4x.js";
 import type { SegmentDataKeys, SnippetAttributes } from "../probes/page-4x.js";
-import type { CspAllows } from "../probes/page-csp.js";
+import type { CspAllows, PageCsp } from "../probes/page-csp.js";
 import type { ScriptLookups } from "../probes/script-lookups.js";
 import type { ShadowRead4x } from "../probes/shadow-4x.js";
 import type { WorldReads } from "../probes/world-reads.js";
@@ -52,6 +52,8 @@ export interface PageFacts4x {
   cspBlocksEval?: boolean;
   /** What the page CSP allows (SCR-12); empty when no policy is known. */
   cspAllows?: CspAllows;
+  /** The page's CSP policies (LD4-CSP-01); absent when none was read. */
+  csp?: PageCsp;
   /** SCR-11: the injected player's segment-script result keys. */
   segmentData?: SegmentDataKeys;
   /** SCR-08: each script element lookup, counted on the top frame. */

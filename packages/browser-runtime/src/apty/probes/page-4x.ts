@@ -14,8 +14,10 @@ import {
 } from "./frame-elements-4x.js";
 import {
   type CspAllows,
+  type PageCsp,
   pageCspAllows,
   pageCspBlocksEval,
+  pageCspOf,
 } from "./page-csp.js";
 import { type ScriptLookups, scriptLookupsOnTab } from "./script-lookups.js";
 import {
@@ -75,6 +77,8 @@ export interface Page4xRead {
   cspMeta?: string;
   /** What the page CSP allows (SCR-12); empty when no policy is known. */
   cspAllows?: CspAllows;
+  /** The page's CSP policies (LD4-CSP-01); absent when none was read. */
+  csp?: PageCsp;
   /** The 4.x player's mode, from the page probe. */
   mode?: "extension" | "injected";
   /** SCR-11: the keys of the injected player's segment-script result. */
@@ -329,10 +333,11 @@ export async function readPage4xOnTab(
     const read = first?.result as Page4xRead | undefined;
     if (!read) return undefined;
     const { cspMeta, cspBlocksEval: _metaOnly, ...rest } = read;
-    const [blocks, allows, probe, lookups, worldReads, frames, shadow] =
+    const [blocks, allows, csp, probe, lookups, worldReads, frames, shadow] =
       await Promise.all([
         pageCspBlocksEval(tabId, cspMeta),
         pageCspAllows(tabId, cspMeta),
+        pageCspOf(tabId, cspMeta ? [cspMeta] : []),
         tabAptyPage(tabId)
           .probe()
           .catch(() => undefined),
@@ -363,6 +368,7 @@ export async function readPage4xOnTab(
     const withAllows = {
       ...rest,
       cspAllows: allows,
+      ...(csp ? { csp } : {}),
       ...(mode ? { mode } : {}),
       ...(probe?.ok &&
       probe.config.version === "4.x" &&

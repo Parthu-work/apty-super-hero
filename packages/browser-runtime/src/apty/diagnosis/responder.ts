@@ -909,6 +909,8 @@ export interface ResponderSources {
     /** A5-07: the Apty dialogs whose markers are on the page. */
     openDialogs?: readonly OpenDialog[];
     builtIns?: PageFacts5x["builtIns"];
+    csp?: PageFacts5x["csp"];
+    injectedUrls?: PageFacts5x["injectedUrls"];
   }>;
   /** SE flow WP8: the affected user's `users/{userId}.json`, read for a workflow that does not start by itself. */
   userFileOf?: (runContext: unknown) => Promise<LoadedFile | undefined>;

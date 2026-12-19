@@ -5,8 +5,10 @@
  */
 
 import { pageUserOf } from "../case-run/case-intake.js";
+import type { InjectedUrls5x } from "../diagnosis/csp-rows.js";
 import { type ConfigHost, configHostsOf } from "../diagnosis/platform-5x.js";
 import { type PageBuiltIns, readBuiltInsInPage } from "./page-built-ins.js";
+import { cspMetaPoliciesInPage, type PageCsp, pageCspOf } from "./page-csp.js";
 import { presenceOnTab, tabAptyPage } from "./tab-page.js";
 
 function loadedAtInPage(): number {
@@ -140,6 +142,8 @@ export async function pageFacts5xOnTab(
   htmlLang?: string;
   openDialogs?: OpenDialog[];
   builtIns?: PageBuiltIns;
+  csp?: PageCsp;
+  injectedUrls?: InjectedUrls5x;
 }> {
   if (tabId === undefined) return {};
   const [
@@ -151,6 +155,7 @@ export async function pageFacts5xOnTab(
     laterAndLang,
     dialogs,
     builtIns,
+    csp,
   ] = await Promise.all([
     chrome.scripting
       .executeScript({ target: { tabId }, func: loadedAtInPage })
@@ -194,13 +199,40 @@ export async function pageFacts5xOnTab(
       })
       .then(([first]) => first?.result as PageBuiltIns | undefined)
       .catch(() => undefined),
+    chrome.scripting
+      .executeScript({
+        target: { tabId, frameIds: [0] },
+        func: cspMetaPoliciesInPage,
+      })
+      .then(([first]) => (first?.result as string[] | undefined) ?? [])
+      .catch(() => [])
+      .then((meta) => pageCspOf(tabId, meta))
+      .catch(() => undefined),
   ]);
   const config =
     probe?.ok && probe.config.version === "5.x" ? probe.config : undefined;
   const mode = config?.mode;
   const configHosts =
     mode === "extension" && config ? configHostsOf(config) : [];
+  const injectedUrls: InjectedUrls5x | undefined =
+    mode === "injected" && config
+      ? {
+          contentURL: config.contentURL,
+          tenantId: config.tenantId,
+          ...(config.widgetScript ? { widgetScript: config.widgetScript } : {}),
+          ...(config.iframeLocalStorageURL
+            ? { iframeLocalStorageURL: config.iframeLocalStorageURL }
+            : {}),
+          ...(config.storageURL ? { storageURL: config.storageURL } : {}),
+          ...(config.aiBackendURL ? { aiBackendURL: config.aiBackendURL } : {}),
+          ...(config.eventGatewayURL
+            ? { eventGatewayURL: config.eventGatewayURL }
+            : {}),
+        }
+      : undefined;
   return {
+    ...(csp ? { csp } : {}),
+    ...(injectedUrls ? { injectedUrls } : {}),
     later: laterAndLang?.later ?? "unknown",
     ...(builtIns ? { builtIns } : {}),
     ...(dialogs ? { openDialogs: dialogs } : {}),

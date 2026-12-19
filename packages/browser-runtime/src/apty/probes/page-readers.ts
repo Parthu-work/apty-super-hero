@@ -17,6 +17,10 @@ export interface MainWorldFacts {
     tenantId?: unknown;
     iframeLocalStorageURL?: unknown;
     isSelfHosted?: unknown;
+    /** The hosts the injected player fetches from the page itself. */
+    storageURL?: unknown;
+    aiBackendURL?: unknown;
+    eventGatewayURL?: unknown;
   } | null;
   /** 4.x Injected mode: the `#letznav-script` attributes (injected.helpers.ts:344-375). */
   four: {
@@ -90,6 +94,9 @@ export function readMainWorldInPage(): MainWorldFacts {
           tenantId: cap(own(config, "tenantId")),
           iframeLocalStorageURL: cap(own(config, "iframeLocalStorageURL")),
           isSelfHosted: own(config, "isSelfHosted") === true,
+          storageURL: cap(own(config, "storageURL")),
+          aiBackendURL: cap(own(config, "aiBackendURL")),
+          eventGatewayURL: cap(own(config, "eventGatewayURL")),
         }
       : null,
     four: script

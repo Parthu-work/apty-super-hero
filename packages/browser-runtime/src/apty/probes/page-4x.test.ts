@@ -59,6 +59,10 @@ describe("readPage4xOnTab: the page's mode and segment-script keys", () => {
     vi.doMock("./page-csp.js", () => ({
       pageCspBlocksEval: async () => undefined,
       pageCspAllows: async () => ({}),
+      pageCspOf: async () => ({
+        policies: ["require-trusted-types-for 'script'"],
+        headerRead: true,
+      }),
     }));
     const worlds: unknown[] = [];
     (globalThis as { chrome?: unknown }).chrome = {
@@ -82,6 +86,7 @@ describe("readPage4xOnTab: the page's mode and segment-script keys", () => {
       segmentData: { state: "keys", keys: ["tier"] },
     });
     expect(injected.worlds).toEqual([undefined, "MAIN"]);
+    expect(injected.read?.csp?.headerRead).toBe(true);
     const extension = await readFor("extension");
     expect(extension.read?.mode).toBe("extension");
     expect(extension.read?.segmentData).toBeUndefined();
