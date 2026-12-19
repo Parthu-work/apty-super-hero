@@ -186,7 +186,7 @@ New modules are marked **new**; the rest exist.
     csp-directives.ts        CSP-* (new)
     timing.ts                PRF-* (new)
     language.ts              LNG-* (new)
-    page-ui.ts               ADV, VAL, ZIX, THM, CCS, A11Y, BFC (new)
+    page-ui.ts               ADV, VAL, ZIX, THEME, CCS, A11Y, BFC (new)
     ab-compare.ts            ABX-* (new)
   apty/case-run              orchestrator; adds the ordered checklist (§5)
 ```
@@ -326,7 +326,7 @@ element checks become informational).
 | 9 | Do split, jump and decision steps route as expected? | branch rules, decision conditions, wait | LCS5, LCS4 | No | CS-2795, CS-2364 |
 | 10 | Does the element resolve in the player's context? | frames, shadow chain, match count, visibility | SEL, FRM, SEL-15..17, SHD | No | CS-2815, CS-3062 |
 | 11 | Does it resolve in time? | appear time from an anchor vs the player's wait | PRF-01, ST5-03, FL4-F4-38 | No | CS-2590, CS-1882 |
-| 12 | Does the step advance, validate and show correctly? | event trace, validation target, stacking, theme | ADV, VAL, ZIX, THM, CCS | No | CS-3141, CS-3042, CS-3081 |
+| 12 | Does the step advance, validate and show correctly? | event trace, validation target, stacking, theme | ADV, VAL, ZIX, THEME, CCS | No | CS-3141, CS-3042, CS-3081 |
 | 13 | Do the customer scripts do what the player expects? | static verdicts; sandboxed dry run with consent | SCR | No | CS-2247, APTY-4581 |
 | 14 | Is the language right and is the text there? | locale sources, translations, text-dependent selectors | LNG, LO5, LO4 | No | CS-2927, CS-2618 |
 | 15 | Did the route change under the run? | nav timeline, re-render, instances | NAV | No | CS-3061, CS-2583 |
@@ -876,8 +876,8 @@ family reads the page around the target element.
 | VAL-02 | Validation or disable-DOM runs only for elements in the viewport, and the element is outside it | rect vs viewport | CS-3042 group | Planned |
 | ZIX-01 | Apty's root or balloon is under a host layer: stacking-context chain of the target and the Apty root, the configured max z-index, the occluder from `elementsFromPoint` | computed styles | CS-3081 group, CS-1797 | Planned |
 | ZIX-02 | A `transform`, `filter` or `contain` ancestor makes fixed positioning relative to it | computed styles | CS-3081 group | Planned |
-| THM-01 | Theme id in the content is missing from the themes file, so the default theme applies | CDN files | CS-3013 group, CS-2954 | Planned |
-| THM-02 | Host CSS overrides Apty's elements (4.x is not shadow-isolated) | computed styles on Apty nodes | CS-3013 group | Planned |
+| THEME-01 | Theme id in the content is missing from the themes file, so the default theme applies | CDN files | CS-3013 group, CS-2954 | Planned |
+| THEME-02 | Host CSS overrides Apty's elements (4.x is not shadow-isolated) | computed styles on Apty nodes | CS-3013 group | Planned |
 | CCS-01 | Custom CSS with auto-position causes a layout loop: style attribute toggling on Apty nodes during a watch | mutation records on Apty nodes | CS-2602 | Planned, inferred |
 | CCS-02 | Custom CSS applies only to the default theme (4.x, fixed in a later release) | release gate | CS-2954, CS-2828 | Planned, version-gated |
 | A11Y-01 | Focus lock competes with the host's own focus trap | focus events during a replay | CS-2793 group, CS-3069 | Planned, info |
@@ -1085,7 +1085,7 @@ Status: **done** (on main), **PR #152** (in review), **working tree**
 | 6 z-index, positioning | CS-3081, CS-3073, CS-3071, CS-3051, CS-1797 | ZIX-01, ZIX-02 | planned |
 | 6 Validations, disable-DOM | CS-3042, CS-2992, CS-2628, CS-2799 | VAL-01, VAL-02 | planned |
 | 6 Advance-on | CS-3141, CS-3000, CS-2097, CS-2592, CS-2583 | ADV-01, ADV-02, NAV-05 | planned |
-| 6 Themes and fonts | CS-3013, CS-3006, CS-2938, CS-3065 | THM-01, THM-02, CSP-05 | planned |
+| 6 Themes and fonts | CS-3013, CS-3006, CS-2938, CS-3065 | THEME-01, THEME-02, CSP-05 | planned |
 | 6 Storage size | CS-2945 | PRF-07 | planned |
 | 6 Accessibility | CS-2793, CS-2746, CS-2684 | A11Y-01 | planned (info) |
 | 6 bfcache | CS-1884 | BFC-01 | planned (inferred) |
@@ -1166,7 +1166,7 @@ and "?" each), and runs `npm run preflight` and `npm run audit:apty-coverage`.
 | 11 | RUL-01..05, LC5-01 traces, LC5-07/08/10 | Rules depth |
 | 12 | Purity allow-list, SCR-26, SCR-28, SCR-08/09 in all frames and realms | Safe script checks |
 | 13 | `script-dry-run.ts`, the sandbox and its adversarial corpus, SCR-24/25/27, behind `scriptDryRun` and D-DD2 | Needs the owner decision |
-| 14 | `page-ui.ts`: ADV, VAL, ZIX, THM, CCS, A11Y, BFC | Category 6 |
+| 14 | `page-ui.ts`: ADV, VAL, ZIX, THEME, CCS, A11Y, BFC | Category 6 |
 | 15 | PRF-02..10, RST-01..04 | Completes performance and restriction |
 | 16 | `AC/apty/ab-diff`, `ab-compare.ts`, ABX-01..06 | A/B comparisons |
 
@@ -1200,6 +1200,6 @@ element, a host that acts on `mousedown`).
 | D-DD3 | Read the 5.x injected run from the local-storage frame with the Agent's own content script | Yes, read only |
 | D-DD4 | Capture CSP headers of sub-frame documents and report-only policies | Yes |
 | D-DD5 | Split SEL-13 into SEL-15/16/17 and keep SEL-13 as an alias for stored rows | Yes |
-| D-DD6 | New rule families LC4, LCS5, LCS4, WIN, USR, RUL, FRM, SHD, NAV, CSP, LNG, PRF, RST, ADV, VAL, ZIX, THM, CCS, A11Y, BFC, ABX | Yes |
+| D-DD6 | New rule families LC4, LCS5, LCS4, WIN, USR, RUL, FRM, SHD, NAV, CSP, LNG, PRF, RST, ADV, VAL, ZIX, THEME, CCS, A11Y, BFC, ABX | Yes |
 | D-DD7 | Mask URLs and titles in PageModel; never store a raw URL | Yes |
 | D-DD8 | Passive navigation timeline; no history patching | Yes |

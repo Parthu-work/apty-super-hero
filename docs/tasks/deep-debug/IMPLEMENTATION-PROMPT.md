@@ -59,7 +59,7 @@ Customer page, in the order of [deep-debug §12](../../development/deep-debug-de
 | D11 | RUL-01..05, LC5-01 traces, LC5-07/08/10 | Traces on the start-step row |
 | D12 | Purity allow-list, SCR-26, SCR-28, SCR-08/09 per frame and realm | Adversarial static corpus all impure |
 | D13 | `script-dry-run.ts` sandbox, SCR-24/25/27 (after D-DD2) | Adversarial run corpus: no page change, every run impure or stopped |
-| D14 | `page-ui.ts`: ADV, VAL, ZIX, THM, CCS, A11Y, BFC | `mousedown` host fixture decides ADV-01 under replay |
+| D14 | `page-ui.ts`: ADV, VAL, ZIX, THEME, CCS, A11Y, BFC | `mousedown` host fixture decides ADV-01 under replay |
 | D15 | PRF-02..10, RST-01..04 | Mutation-storm fixture; appear-watch backs off |
 | D16 | `AC/apty/ab-diff`, ABX-01..06 | First-load vs reload diff on the SSO fixture |
 
