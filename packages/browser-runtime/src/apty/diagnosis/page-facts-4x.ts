@@ -66,6 +66,16 @@ export interface PageFacts4x {
   snippet?: SnippetAttributes;
   /** D-23: `localStorage.apty_config.validTill`; null when there is none. */
   configValidTill?: string | null;
+  /** F4-92: the named or start step's element, missing at the first look, looked for again. */
+  stepWatch?: StepWatch4x;
+}
+
+export interface StepWatch4x {
+  stepId: string;
+  watchedMs: number;
+  /** The player's wait for this step. */
+  waitMs: number;
+  foundAfterMs?: number;
 }
 
 /** The auto-trigger history the player reads (F4-67): host localStorage only, never the user file. */

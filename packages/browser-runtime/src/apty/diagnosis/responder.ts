@@ -192,6 +192,7 @@ import { withRuleRegistry } from "./rule-registry.js";
 import { withRuleResults } from "./rule-results.js";
 import { withStepPages5x } from "./step-pages-5x.js";
 import { withStepPlay5x } from "./step-play-5x.js";
+import { withStepWatch5x } from "./step-watch-5x.js";
 import { stepsFileName5x } from "./steps-5x.js";
 import type {
   ClientEvidence,
@@ -445,7 +446,7 @@ export interface PageSources {
   ruleResults?: (evidence: ClientEvidence) => Promise<ClientEvidence>;
   /** SE flow WP8: the affected user's own file, for the User history rows. */
   userFile?: () => Promise<LoadedFile | undefined>;
-  /** How the start-step check waits between looks; by default a real timer. */
+  /** How the start-step and stuck-step checks wait between looks; by default a real timer. */
   sleep?: (ms: number) => Promise<void>;
 }
 
@@ -678,11 +679,22 @@ export async function runPack(
       },
       probeElement,
     );
+    const watched =
+      route.kind === "workflow" && !looks4x(evidence)
+        ? await withStepWatch5x(
+            result,
+            evidence,
+            route.query,
+            route.step,
+            probeElement,
+            sleep ? { sleep } : {},
+          )
+        : result;
     // SE flow WP8: how a 5.x workflow step plays (S-STEP).
     const played =
       route.kind === "workflow" && !looks4x(evidence)
-        ? withStepPlay5x(result, evidence, route.query, route.step)
-        : result;
+        ? withStepPlay5x(watched, evidence, route.query, route.step)
+        : watched;
     const paged =
       route.kind === "workflow" && !looks4x(evidence) && (route.step ?? 1) === 1
         ? await withStepPages5x(
@@ -2142,6 +2154,7 @@ async function runCaseRoute(
           ...(pageUrl ? { pageUrl } : {}),
           ...(language ? { language } : {}),
           ...(step ? { step } : {}),
+          ...(sources.sleep ? { sleep: sources.sleep } : {}),
           onRow: push,
           ...(previous ? { previous } : {}),
           online:

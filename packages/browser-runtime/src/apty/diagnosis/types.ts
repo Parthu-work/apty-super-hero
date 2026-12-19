@@ -282,6 +282,8 @@ export type RuleId =
   | "ST5-08"
   | "ST5-09"
   | "ST5-10"
+  | "ST5-11"
+  | "FL4-F4-92"
   | `LD5-${string}`
   | `LC5-${string}`
   | `ST5-${string}`
@@ -615,6 +617,10 @@ export type GateReason =
   | "stepWaitBroken"
   | "stepWaitBrokenByRelease"
   | "stepWaitOptionalByRelease"
+  | "stepAppearedLate"
+  | "stepAppearedLateByRelease"
+  | "stepAppearedInTime"
+  | "stepNotSeenInWatch"
   | "stepAdvance"
   | "stepInFrames"
   | "stepSplit"

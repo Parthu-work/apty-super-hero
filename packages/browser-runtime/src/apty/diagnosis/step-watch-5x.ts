@@ -1,0 +1,277 @@
+/**
+ * ST5-11: a 5.x step whose element is missing at the first look, looked for
+ * again up to a little past the step's wait (`step-watch.ts`). The player
+ * tries once, then every second for `stepTimeoutMs`: the step's
+ * `optionalTimeOut` when optional, else the application's
+ * `workflowWaitTime` (8 s unset, from 5.2.4; 5 s before), and then skips an
+ * optional step or shows "Step broken" until the element appears
+ * (apty-dap `libs/client/tool-items-schema/src/mappers/flow-step.mapper.ts:48-51`;
+ * `libs/client/tool-items-content-script/src/main/messaging/ipc.service.ts:355-392`).
+ */
+import {
+  diagnoseElementNotFound,
+  type Probe,
+  stepFileFor,
+} from "./element-not-found.js";
+import {
+  fileOf,
+  jsonOf,
+  makeGate,
+  type Rec,
+  records,
+  resolveItems,
+} from "./pack-kit.js";
+import { stepWait5x } from "./step-play-5x.js";
+import {
+  type Seen,
+  type StepWait,
+  seconds,
+  stepTiming,
+  type WatchClock,
+  watchHorizonMs,
+  watchUntilSeen,
+} from "./step-watch.js";
+import { startStepCandidates5x, stepsFileName5x } from "./steps-5x.js";
+import type {
+  Cause,
+  ClientEvidence,
+  DiagnosisResult,
+  GateReason,
+} from "./types.js";
+
+const CARD_PAGE_ID = "1496842241";
+
+const MISSING: ReadonlySet<GateReason> = new Set<GateReason>([
+  "noMatch",
+  "noMatchHere",
+  "brokenShadowHost",
+  "shadowHostNoRoot",
+  "shadowHostNotUpgraded",
+]);
+
+/** How one step's element check reads: missing while its lookup matches nothing or its shadow host is not there yet. */
+function seenOf(result: DiagnosisResult): Seen {
+  const lookups = result.gates.filter((g) => g.id === "lookup");
+  if (lookups.some((g) => MISSING.has(g.reason))) return "missing";
+  return lookups.some((g) => g.status === "pass") ? "found" : "other";
+}
+
+/** The step at position `n` of the workflow's steps file, as the element check numbers steps. */
+function stepAt(
+  evidence: ClientEvidence,
+  query: string,
+  workflow: Rec,
+  n: number,
+) {
+  const name = stepFileFor(evidence, query) ?? stepsFileName5x(workflow);
+  const file = name ? fileOf(evidence, name) : undefined;
+  if (file?.status !== "ok") return undefined;
+  const roots = records(Array.isArray(file.json) ? file.json : [file.json]);
+  const steps = roots.some((r) => Array.isArray(r.steps))
+    ? roots.flatMap((r) => records(r.steps))
+    : roots;
+  return steps[n - 1];
+}
+
+function timingOf(
+  n: number,
+  optional: boolean,
+  wait: StepWait,
+  foundAfterMs: number | undefined,
+  watchedMs: number,
+) {
+  const timing = stepTiming({ foundAfterMs }, wait);
+  const waitSeconds = seconds(wait.ms);
+  const params = {
+    step: n,
+    waitSeconds,
+    watchedSeconds: seconds(watchedMs),
+    ...(foundAfterMs !== undefined
+      ? { afterSeconds: seconds(foundAfterMs) }
+      : {}),
+    ...(wait.olderMs !== undefined
+      ? { olderSeconds: seconds(wait.olderMs) }
+      : {}),
+  };
+  const after = `${seconds(foundAfterMs ?? 0)} s after the Agent's first look`;
+  const givesUp = optional
+    ? "skips the step"
+    : 'shows "Step broken" until the element appears';
+  const fix = optional
+    ? "Raise the step's optional timeout in Studio, or make the page render the element sooner, then publish."
+    : "Raise the workflow wait time (workflowWaitTime) in the application's workflow settings, or make the step optional, then publish.";
+  const gate = (
+    status: "pass" | "fail" | "unknown" | "info",
+    reason: GateReason,
+    detail: string,
+    evidence: string[],
+  ) =>
+    makeGate(
+      CARD_PAGE_ID,
+      "step-timing",
+      status,
+      "ST5-11",
+      reason,
+      detail,
+      params,
+      evidence,
+    );
+  const evidence = [
+    foundAfterMs !== undefined
+      ? `step ${n}: missing at the first look, found ${foundAfterMs} ms later`
+      : `step ${n}: missing at every look for ${watchedMs} ms`,
+    `step wait: ${wait.ms} ms${wait.olderMs !== undefined ? ` (${wait.olderMs} ms before 5.2.4)` : ""}`,
+  ];
+  const cause = (summary: string): Cause => ({
+    ruleId: "ST5-11",
+    cardPageId: CARD_PAGE_ID,
+    params,
+    summary,
+    fix,
+    evidence,
+  });
+  if (timing === "late") {
+    const summary = `Step ${n}'s element appeared ${after}, but the player waits only ${waitSeconds} s for it and then ${givesUp}.`;
+    return {
+      gate: gate("fail", "stepAppearedLate", summary, evidence),
+      cause: cause(summary),
+      sure: true,
+    };
+  }
+  if (timing === "lateByRelease") {
+    const summary = `Step ${n}'s element appeared ${after}. Players from 5.2.4 wait ${waitSeconds} s and players before it ${seconds(wait.olderMs ?? 0)} s, then the player ${givesUp}; which applies depends on the Apty player's version.`;
+    return {
+      gate: gate("unknown", "stepAppearedLateByRelease", summary, evidence),
+      cause: cause(summary),
+      sure: false,
+    };
+  }
+  if (timing === "inTime") {
+    return {
+      gate: gate(
+        "pass",
+        "stepAppearedInTime",
+        `Step ${n}'s element appeared ${after}, within the ${waitSeconds} s the player waits for it.`,
+        evidence,
+      ),
+    };
+  }
+  const watched = seconds(watchedMs);
+  const longest = Math.max(wait.ms, wait.olderMs ?? 0);
+  return {
+    gate: gate(
+      watchedMs >= longest ? "info" : "unknown",
+      "stepNotSeenInWatch",
+      watchedMs >= longest
+        ? `Step ${n}'s element did not appear in the ${watched} s the Agent watched, longer than the ${waitSeconds} s the player waits, so it is missing, not late.`
+        : `Step ${n}'s element did not appear in the ${watched} s the Agent watched; the player waits ${seconds(longest)} s, so it may still appear in time.`,
+      evidence,
+    ),
+  };
+}
+
+/**
+ * The element check for the named step (or the start step, when the launch
+ * starts at only one), with ST5-11 when its element was missing at the first
+ * look; once it is found, the element check is run again so no row still
+ * reads it as missing.
+ */
+export async function withStepWatch5x(
+  result: DiagnosisResult,
+  evidence: ClientEvidence,
+  query: string | undefined,
+  named: number | undefined,
+  probe: Probe,
+  clock: WatchClock = {},
+): Promise<DiagnosisResult> {
+  if (!query) return result;
+  const [workflow, ...others] = resolveItems(
+    records(jsonOf(evidence, "workflow.json")),
+    query,
+  );
+  if (!workflow || others.length > 0) return result;
+  const starts =
+    named === undefined ? startStepCandidates5x(evidence, workflow) : [];
+  const n = named ?? (starts.length === 1 ? starts[0]?.n : undefined);
+  if (n === undefined) return result;
+  const step = stepAt(evidence, query, workflow, n);
+  if (!step || step.stepType === "FLOATING") return result;
+  const check = () =>
+    diagnoseElementNotFound(
+      evidence,
+      { kind: "workflow", query, step: n },
+      probe,
+    );
+  const first = named === undefined ? await check() : result;
+  if (seenOf(first) !== "missing") return result;
+
+  const optional = step.enableOptional === true;
+  const waited = stepWait5x(evidence, step);
+  const wait: StepWait = {
+    ms: waited.seconds * 1000,
+    ...(waited.olderSeconds !== undefined
+      ? { olderMs: waited.olderSeconds * 1000 }
+      : {}),
+  };
+  const watched = await watchUntilSeen(
+    async () => {
+      const value = await check();
+      return { seen: seenOf(value), value };
+    },
+    watchHorizonMs(wait),
+    clock,
+  );
+  const { gate, cause, sure } = timingOf(
+    n,
+    optional,
+    wait,
+    watched.foundAfterMs,
+    watched.watchedMs,
+  );
+  const base =
+    watched.foundAfterMs === undefined
+      ? result
+      : ((named !== undefined ? watched.last : undefined) ??
+        (await diagnoseElementNotFound(
+          evidence,
+          { kind: "workflow", query },
+          probe,
+        )));
+  const gates = [...base.gates, gate];
+  if (!cause) {
+    return {
+      ...base,
+      gates,
+      verdict:
+        watched.foundAfterMs === undefined
+          ? {
+              ...base.verdict,
+              causes: base.verdict.causes.map((c) => ({
+                ...c,
+                evidence: [...c.evidence, ...gate.evidence],
+              })),
+            }
+          : base.verdict,
+    };
+  }
+  const settled = base.verdict.status === "cause_found";
+  return {
+    ...base,
+    gates,
+    verdict: sure
+      ? {
+          ...base.verdict,
+          status: "cause_found",
+          headline: cause.summary,
+          causes: [cause, ...(settled ? base.verdict.causes : [])],
+        }
+      : settled
+        ? { ...base.verdict, causes: [...base.verdict.causes, cause] }
+        : {
+            ...base.verdict,
+            status: "candidates",
+            headline: cause.summary,
+            causes: [cause, ...base.verdict.causes],
+          },
+  };
+}

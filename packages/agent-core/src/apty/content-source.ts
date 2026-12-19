@@ -119,6 +119,8 @@ export type AptyFileResult =
       fetchedAt: number;
       /** "Published now": what the host serves at `fetchedAt`, not proof of what the Client loaded. */
       fromCache: boolean;
+      /** How long the Agent's own request took, body included; absent for a copy it already held. */
+      durationMs?: number;
     }
   | {
       ok: false;

@@ -28,9 +28,11 @@ import { jsonOf, records, resolveItems, text } from "../diagnosis/pack-kit.js";
 import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
 import { publish5x } from "../diagnosis/publish-5x.js";
 import {
+  regexOutcomeOf,
   withRegexOutcomes,
   withValidatorRegex,
 } from "../diagnosis/regex-outcomes.js";
+import { withStepWatch4x } from "../diagnosis/step-watch-4x.js";
 import { theme5x } from "../diagnosis/theme-rows.js";
 import { type ToolElement, tooltip5x } from "../diagnosis/tooltip-5x.js";
 import type {
@@ -87,6 +89,8 @@ export interface CaseRun4xSources {
   language?: string;
   /** The workflow step the SE named, 1-based. */
   step?: number;
+  /** How the stuck-step check waits between looks; by default a real timer. */
+  sleep?: (ms: number) => Promise<void>;
   signal?: AbortSignal;
   onRow?(row: ChecklistRow): void;
   previous?: readonly ChecklistRow[];
@@ -123,14 +127,30 @@ export async function runCase4x(
       ),
     noDataOf: (evidence) => noData4x(evidence, sources.online ?? true, wanted),
     pageOf: async (evidence) => {
-      const read = await sources.readPage(
-        page4xRequest(
-          evidence,
-          flowIdOf(evidence, query),
-          toolElements4x(evidence, wanted, query),
-        ),
+      const flowId = flowIdOf(evidence, query);
+      const request = page4xRequest(
+        evidence,
+        flowId,
+        toolElements4x(evidence, wanted, query),
       );
-      const facts = pageFacts4x(read, sources.mode);
+      const read = async (r: Page4xRequest) =>
+        pageFacts4x(await sources.readPage(r), sources.mode);
+      const first = await read(request);
+      const facts = wanted.includes("S-STEP")
+        ? await withStepWatch4x(
+            first,
+            {
+              evidence,
+              flowId,
+              step: sources.step,
+              request,
+              read,
+              outcomes: (pattern) =>
+                regexOutcomeOf(evidence, pattern, first.url ?? ""),
+            },
+            sources.sleep ? { sleep: sources.sleep } : {},
+          )
+        : first;
       return sources.language
         ? { ...facts, language: sources.language }
         : facts;

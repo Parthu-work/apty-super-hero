@@ -2161,6 +2161,7 @@ describe("the live checklist (SE flow WP7)", () => {
           sessionFractions: null,
           elements: { "1": "absent", "2": "present", "3": "absent" },
         }),
+        sleep: async () => {},
       });
       const answer = await respond(message, {
         runContext: { conversationId, tabId: 7 },

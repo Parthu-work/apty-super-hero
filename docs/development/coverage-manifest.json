@@ -2961,7 +2961,7 @@
       "decidedBy": "F+P",
       "group": "Steps",
       "status": "verified",
-      "ruleIds": ["FL4-F4-38"],
+      "ruleIds": ["FL4-F4-38", "FL4-F4-92"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -9381,7 +9381,7 @@
       "decidedBy": "F+P",
       "group": "Steps",
       "status": "corrected",
-      "ruleIds": ["ST5-03"],
+      "ruleIds": ["ST5-03", "ST5-11"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -9485,7 +9485,7 @@
       "decidedBy": "F+P",
       "group": "Steps",
       "status": "corrected",
-      "ruleIds": ["ST5-03"],
+      "ruleIds": ["ST5-03", "ST5-11"],
       "ranges": [
         {
           "repo": "apty-dap",

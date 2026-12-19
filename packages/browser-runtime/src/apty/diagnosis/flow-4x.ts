@@ -66,6 +66,7 @@ import {
 } from "./shadow-4x.js";
 import { smartCanvasFindings } from "./smart-canvas-4x.js";
 import { startOf4x, startPageFinding4x } from "./start-page-4x.js";
+import { stepTimingFinding4x, workflowWait4x } from "./step-watch-4x.js";
 import type { LoadedFile, RuleId } from "./types.js";
 import { flagOn } from "./widget-not-visible-4x.js";
 
@@ -1556,13 +1557,7 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
         "Every milestone step needs its page (frame) active when it is reached; without the invoke-step-after-frames-update flag the player does not try again when the page becomes active later, so the step may never show.",
     });
   }
-  const waitSeconds = (() => {
-    const appData = jsonOf(ctx.input.evidence, "app-data.json");
-    const custom = isRec(appData)
-      ? (((appData.config as Rec | undefined)?.customConfig ?? {}) as Rec)
-      : {};
-    return Number(custom.workflowWaitTime) || 15;
-  })();
+  const waitSeconds = workflowWait4x(ctx.input.evidence);
   if (flagOn(ctx.flags, "brokenWorkflowRecovery")) {
     out.push({
       ...st("D-34", ctx.id),
@@ -1694,6 +1689,13 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
             }),
       });
     }
+    const timing = stepTimingFinding4x(
+      ctx.input.page,
+      step,
+      label(i),
+      stepEnd(ctx, step, false),
+    );
+    if (timing) out.push(timing);
     // F4-37.
     if (step.optional) {
       out.push({

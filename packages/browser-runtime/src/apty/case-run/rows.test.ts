@@ -91,6 +91,39 @@ describe("loadRow", () => {
   });
 });
 
+describe("loadRow for a slow file", () => {
+  const done = (durationMs: number | undefined) =>
+    loadRow(
+      {
+        phase: "done",
+        file: "workflow.json",
+        result: {
+          ok: true,
+          path: "p",
+          httpStatus: 200,
+          text: "[]",
+          json: [],
+          ...(durationMs === undefined ? {} : { durationMs }),
+        },
+      } as never,
+      "5.x",
+    );
+
+  it("is info with its request time once the file took over 3 s to arrive", () => {
+    expect(done(4_260)).toMatchObject({
+      status: "info",
+      ruleId: "LOAD-01",
+      evidence: ["request time: 4260 ms"],
+    });
+    expect(done(4_260).reason).toContain("took 4.3 s");
+  });
+
+  it("passes a file that arrived within 3 s or came from the Agent's copy", () => {
+    expect(done(3_000)).toMatchObject({ status: "pass" });
+    expect(done(undefined)).toMatchObject({ status: "pass" });
+  });
+});
+
 describe("contextRow", () => {
   const intake = (fields: Intake["fields"]): Intake => ({
     symptoms: ["S-LIST"],

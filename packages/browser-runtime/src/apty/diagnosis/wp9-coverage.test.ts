@@ -23,6 +23,7 @@ const sources = [
   "frames-4x.ts",
   "start-page-4x.ts",
   "shadow-4x.ts",
+  "step-watch-4x.ts",
 ]
   .map((f) => read(`./${f}`))
   .join("\n");

@@ -112,6 +112,39 @@ describe("the 4.x case run (WP10)", () => {
     expect(result.issues.map((c) => c.ruleId)).toContain("FL4-F4-32");
   });
 
+  it("S-STEP: looks again for a named step's missing element and fails it when it appears after workflowWaitTime", async () => {
+    const { load } = served((f) => {
+      f["app-data.json"] = {
+        ...(f["app-data.json"] as Rec),
+        config: { customConfig: { baseTag: "FIXTURE", workflowWaitTime: 2 } },
+      };
+      f["flow-18515.json"] = [
+        { id: 1, elementIdentificationType: 3, CSS: "#name" },
+        { id: 2, elementIdentificationType: 3, CSS: "#save" },
+      ];
+    });
+    let reads = 0;
+    const readPage = vi.fn(async () =>
+      read({
+        elements: { "1": "present", "2": reads++ < 4 ? "absent" : "present" },
+      }),
+    );
+    const sleep = vi.fn(async () => {});
+    const result = await runCase4x(["S-STEP"], "Create a lead", {
+      load,
+      readPage,
+      pageUrl: PAGE,
+      now: 0,
+      step: 2,
+      sleep,
+    });
+    expect(sleep).toHaveBeenCalledTimes(4);
+    const timing = result.issues.find((c) => c.ruleId === "FL4-F4-92");
+    expect(timing?.summary).toContain("4 s after the Agent's first look");
+    expect(timing?.summary).toContain("the player gives up after 2 s");
+    expect(result.issues.map((c) => c.ruleId)).not.toContain("FL4-F4-32");
+  });
+
   it("is no_data, offline or not, when neither app-urls.json nor flow.json could be read", async () => {
     const load = async (names: readonly string[]): Promise<ClientEvidence> => ({
       connection: { ok: true },
