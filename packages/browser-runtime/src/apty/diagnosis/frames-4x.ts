@@ -1,14 +1,20 @@
 /**
  * The 4.x Frames rows (SE flow WP9, rule prefix FR4): the pages (frames)
  * in `form.json` that a flow's milestone steps need. The player decides a
- * frame's activity in its closed `FrameService` (`frame.enroll.ts:25`), so
- * the Agent decides only what the file alone settles: a frame that can
- * never be active (R4-02), or one the file does not hold. The rest is "?"
+ * frame's activity in its `FrameService` (`frame.enroll.ts:25`, bundled in
+ * react-components/workflows/static-4.24.3/workflows.js). The Agent
+ * decides what the file settles (R4-02: never active, or not in the file),
+ * a URI frame by its pattern on this page's address, and an anchor frame
+ * whose anchors are CSS or XPath by the page's lookups; the rest is "?"
  * with the frame's inputs (AUDIT-CORRECTIONS D6.4, O-3). Paths are under
  * apty-assist `player3.0/src/` at `bbb4cbc`.
  */
+import type { RegexOutcomes } from "@apty/agent-core";
+import type { FrameStep4x } from "../probes/frame-elements-4x.js";
 import type { Finding, GroupInputBase } from "./check-group.js";
+import { type Presence4x, presence4x } from "./element-frames-4x.js";
 import { fileOf, isRec, type Rec, records, text } from "./pack-kit.js";
+import type { PageFacts4x } from "./page-facts-4x.js";
 
 /** `FrameIdentificationType` (editor-ui `api-models.types.ts:1005-1011`; the player's comes from extension-core). */
 const FRAME_TYPES: Record<number, string> = {
@@ -45,15 +51,249 @@ export function frameVerdict(frame: Rec | undefined): FrameVerdict {
   if (type === 4 && count(frame.labelComparisonConditions) === 0) {
     return { never: "it has no label comparison conditions" };
   }
+  // The URI check is NotPresent for an empty pattern (FrameService, workflows.js).
+  if (type === 3 && !uriPattern4x(frame)) {
+    return { never: "it has no URI pattern" };
+  }
   return {
     open: `whether it is active here is decided by the player's frame service (${name})`,
     type: name,
   };
 }
 
+/** A URI frame's pattern as the player runs it: `String(URI).trim()` (FrameService URI check, workflows.js). */
+export function uriPattern4x(frame: Rec): string | undefined {
+  if (Number(frame.frameIdentificationType) !== 3 || !frame.URI)
+    return undefined;
+  return String(frame.URI).trim() || undefined;
+}
+
+const FLOW_STEPS_FILE = /^flow-[\w-]+\.json$/;
+
+/** The URI patterns of the milestone frames in every flow steps file read, for the regex worker. */
+export function milestoneUriPatterns4x(
+  evidence: GroupInputBase["evidence"],
+): string[] {
+  const ids = new Set<string>();
+  for (const [name, file] of Object.entries(evidence.files)) {
+    if (!FLOW_STEPS_FILE.test(name)) continue;
+    for (const id of milestoneFrames(records(file.json)).keys()) ids.add(id);
+  }
+  if (ids.size === 0) return [];
+  return records(fileOf(evidence, "form.json").json).flatMap((frame) =>
+    ids.has(String(frame.id)) ? (uriPattern4x(frame) ?? []) : [],
+  );
+}
+
+const anchorKey = (formId: string, index: number) => `form-${formId}-${index}`;
+
+/** The anchor frame check looks for each anchor in the frame its `frames` lead to (`getElementIFramePath`, workflows.js). */
+const anchorPath = (anchor: Rec) =>
+  records(anchor.frames).flatMap((f) => text(f.attachIn) ?? []);
+
+const anchorsOf = (frame: Rec | undefined): Rec[] => {
+  const type = Number(frame?.frameIdentificationType);
+  return type === 1 || type === 5 ? records(frame?.formIdentification) : [];
+};
+
+/** The CSS and XPath anchors of the steps' milestone frames, for the page probe. */
+export function anchorProbes4x(
+  evidence: GroupInputBase["evidence"],
+  steps: readonly Rec[],
+): FrameStep4x[] {
+  const frames = records(fileOf(evidence, "form.json").json);
+  return [...milestoneFrames(steps).keys()].flatMap((formId) =>
+    anchorsOf(frames.find((f) => String(f.id) === formId)).flatMap(
+      (anchor, i): FrameStep4x[] => {
+        const type = Number(anchor.elementIdentificationType);
+        const selector =
+          type === 3
+            ? text(anchor.CSS)
+            : type === 4
+              ? text(anchor.XPath)
+              : undefined;
+        if (!selector || (type !== 3 && type !== 4)) return [];
+        const framePath = anchorPath(anchor);
+        return [
+          {
+            id: anchorKey(formId, i),
+            type,
+            selector,
+            ...(framePath.length > 0 ? { framePath } : {}),
+          },
+        ];
+      },
+    ),
+  );
+}
+
+export interface FrameDecided4x {
+  state: "active" | "inactive";
+  /** Decided by the player's own lookup (a URI pattern or XPath anchors), not by a CSS lookup. */
+  sure: boolean;
+  why: string;
+  evidence: string[];
+  pattern?: string;
+}
+
+export type FrameActivity4x =
+  | FrameDecided4x
+  | { state: "invalid"; pattern: string }
+  | { state: "open"; why?: string };
+
+const anchorText = (anchor: Rec) =>
+  Number(anchor.elementIdentificationType) === 4
+    ? `XPath ${text(anchor.XPath)}`
+    : `CSS ${text(anchor.CSS)}`;
+
+/**
+ * Whether a frame `frameVerdict` leaves open is active on this page. URI:
+ * `new RegExp(URI.trim()).test(top.location.href)`, unanchored and
+ * case-sensitive; an invalid pattern throws in the check, so the frame
+ * never becomes active. Anchors: active only when every one is Present or
+ * NotVisible (`isAllElementsPresent`, element-helpers.ts:31-34).
+ */
+export function frameActivity4x(
+  frame: Rec,
+  page: PageFacts4x,
+  outcomes: RegexOutcomes,
+): FrameActivity4x {
+  const pattern = uriPattern4x(frame);
+  if (pattern) {
+    const url = page.url;
+    const outcome = url ? outcomes(pattern) : undefined;
+    const evidence = [
+      `URI pattern: ${pattern}`,
+      ...(url ? [`page: ${url}`] : []),
+    ];
+    if (outcome === "match" || outcome === "no_match") {
+      const matches = outcome === "match";
+      return {
+        state: matches ? "active" : "inactive",
+        sure: true,
+        why: `its URI pattern "${pattern}" ${matches ? "matches" : "does not match"} this page's address`,
+        evidence,
+        pattern,
+      };
+    }
+    if (outcome === "invalid") return { state: "invalid", pattern };
+    return {
+      state: "open",
+      why: url
+        ? `its URI pattern "${pattern}" could not be run on this page's address`
+        : "this page's address was not read",
+    };
+  }
+  const anchors = anchorsOf(frame);
+  const seen = anchors.map((anchor, i): [Rec, Presence4x] => [
+    anchor,
+    presence4x(
+      page,
+      anchor,
+      anchorKey(String(frame.id), i),
+      anchorPath(anchor),
+    ),
+  ]);
+  const missing = seen.filter(([, p]) => p.at === "missing");
+  if (missing.length > 0) {
+    return {
+      state: "inactive",
+      sure: missing.some(([, p]) => p.sure),
+      why: `${missing.length} of its ${anchors.length} anchor elements ${missing.length === 1 ? "is" : "are"} not on this page`,
+      evidence: missing
+        .slice(0, 3)
+        .map(([anchor]) => `anchor not on this page: ${anchorText(anchor)}`),
+    };
+  }
+  if (seen.length > 0 && seen.every(([, p]) => p.at === "here")) {
+    return {
+      state: "active",
+      sure: seen.every(([, p]) => p.sure),
+      why: `all ${seen.length} of its anchor elements are on this page`,
+      evidence: seen
+        .slice(0, 3)
+        .map(([anchor]) => `anchor on this page: ${anchorText(anchor)}`),
+    };
+  }
+  return { state: "open" };
+}
+
+export interface FrameDecider4x {
+  page: PageFacts4x;
+  outcomes: RegexOutcomes;
+}
+
+function neverRow(
+  formId: string,
+  step: string,
+  label: string,
+  never: string,
+  fix = "In 4.x Studio, fix the frame's identification, publish and reload.",
+): Finding {
+  return {
+    ruleId: "FR4-R4-02",
+    condition: "R4-02",
+    group: "Steps",
+    label: `${label} can never be active`,
+    status: "fail",
+    reason: `${step} needs ${label}, but ${never}, so the frame is never active and the step never shows.`,
+    fix,
+    evidence: [`form.json: frame ${formId}`],
+    subject: formId,
+  };
+}
+
+/** R4-01 for a frame the file leaves open: decided here when its URI pattern or anchors can be. */
+function activityRow(
+  formId: string,
+  step: string,
+  label: string,
+  type: string,
+  open: string,
+  activity: FrameActivity4x | undefined,
+): Finding {
+  const base = {
+    ruleId: "FR4-R4-01" as const,
+    condition: "R4-01",
+    group: "Steps" as const,
+    subject: formId,
+    source: "page" as const,
+  };
+  const fileLine = `form.json: frame ${formId}, ${type}`;
+  if (activity?.state === "active") {
+    return {
+      ...base,
+      label: `${label} is ${activity.sure ? "" : "likely "}active on this page`,
+      status: activity.sure ? "pass" : "unknown",
+      reason: `${step} needs ${label} to be active, and ${activity.why}.`,
+      evidence: [fileLine, ...activity.evidence],
+    };
+  }
+  if (activity?.state === "inactive") {
+    // A later milestone's page is often another page of the flow: a candidate, not an issue.
+    return {
+      ...base,
+      label: `${label} is ${activity.sure ? "not" : "likely not"} active on this page`,
+      status: "unknown",
+      candidate: true,
+      reason: `${step} is a milestone and shows only while ${label} is active, and ${activity.why}: if ${step} is the step that does not show, it is waiting for that page.`,
+      fix: `Play the flow on the page ${label} identifies; if this is that page, fix ${label}'s identification in 4.x Studio, publish and reload.`,
+      evidence: [fileLine, ...activity.evidence],
+    };
+  }
+  return {
+    ...base,
+    label: `${label}: ${open}`,
+    status: "unknown",
+    reason: `${step} needs ${label} to be active: every one of its identifications must be present (or present but hidden) on the page.${activity?.state === "open" && activity.why ? ` Not decided here: ${activity.why}.` : ""}`,
+    evidence: [fileLine],
+  };
+}
+
 export function frameFindings(
   evidence: GroupInputBase["evidence"],
   formIds: ReadonlyMap<string, string>,
+  decider?: FrameDecider4x,
 ): Finding[] {
   if (formIds.size === 0) return [];
   const forms = fileOf(evidence, "form.json");
@@ -88,30 +328,34 @@ export function frameFindings(
         evidence: [`form.json: no frame ${formId}`],
         subject: formId,
       });
-    } else if ("never" in verdict) {
-      out.push({
-        ruleId: "FR4-R4-02",
-        condition: "R4-02",
-        group: "Steps",
-        label: `${label} can never be active`,
-        status: "fail",
-        reason: `${step} needs ${label}, but ${verdict.never}, so the frame is never active and the step never shows.`,
-        fix: "In 4.x Studio, fix the frame's identification, publish and reload.",
-        evidence: [`form.json: frame ${formId}`],
-        subject: formId,
-      });
-    } else {
-      out.push({
-        ruleId: "FR4-R4-01",
-        condition: "R4-01",
-        group: "Steps",
-        label: `${label}: ${verdict.open}`,
-        status: "unknown",
-        reason: `${step} needs ${label} to be active: every one of its identifications must be present (or present but hidden) on the page.`,
-        evidence: [`form.json: frame ${formId}, ${verdict.type}`],
-        subject: formId,
-      });
+      continue;
     }
+    if ("never" in verdict) {
+      out.push(neverRow(formId, step, label, verdict.never));
+      continue;
+    }
+    const activity =
+      frame && decider
+        ? frameActivity4x(frame, decider.page, decider.outcomes)
+        : undefined;
+    out.push(
+      activity?.state === "invalid"
+        ? neverRow(
+            formId,
+            step,
+            label,
+            `its URI pattern "${activity.pattern}" is not a valid regular expression, which the player's frame check throws on`,
+            "In 4.x Studio, correct the page's URI pattern, publish and reload.",
+          )
+        : activityRow(
+            formId,
+            step,
+            label,
+            verdict.type,
+            verdict.open,
+            activity,
+          ),
+    );
   }
   return out;
 }

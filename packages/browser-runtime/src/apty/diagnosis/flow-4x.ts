@@ -4,8 +4,9 @@
  * with the frames rows from `frames-4x.ts`). Each row names its
  * coverage-manifest condition and mirrors apty-assist `player3.0/src/` at
  * `bbb4cbc`. What only the player's closed libraries decide (rule truth,
- * element selection and jQuery types, frame activity) is "?" with its
- * inputs (AUDIT-CORRECTIONS D6.7).
+ * element selection and jQuery types, the activity of a frame that is not
+ * a URI or CSS/XPath anchor page) is "?" with its inputs
+ * (AUDIT-CORRECTIONS D6.7).
  */
 import {
   type AptyVersion,
@@ -54,8 +55,10 @@ import {
   publishing4x,
   stepsFromServer4x,
 } from "./publishing-4x.js";
+import { regexOutcomeOf } from "./regex-outcomes.js";
 import { inputsSentence, ruleInputs4x } from "./rule-inputs-4x.js";
 import { smartCanvasFindings } from "./smart-canvas-4x.js";
+import { startOf4x, startPageFinding4x } from "./start-page-4x.js";
 import type { LoadedFile, RuleId } from "./types.js";
 import { flagOn } from "./widget-not-visible-4x.js";
 
@@ -1460,29 +1463,56 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
   });
   const first = steps[0] as Rec;
   const milestones = milestoneFrames(steps);
-  const startOpen = milestonesThatMayStart(ctx.input.evidence, steps) > 0;
+  const { evidence, page } = ctx.input;
+  const decider = {
+    page,
+    outcomes: (pattern: string) =>
+      regexOutcomeOf(evidence, pattern, page.url ?? ""),
+  };
+  const start = startOf4x({ evidence, ...decider }, steps);
+  const startOpen =
+    start === undefined && milestonesThatMayStart(evidence, steps) > 0;
   // A-5: "doesn't open" names the step the player starts at.
   const launch = ctx.input.symptoms.includes("S-LAUNCH");
   const label = (i: number) =>
-    !launch || i !== 0
+    !launch
       ? `Step ${i + 1}`
-      : startOpen
-        ? "Step 1 (the start step when no milestone page is active)"
-        : "The start step (step 1)";
+      : start
+        ? i === start.index
+          ? `The start step (step ${i + 1})`
+          : `Step ${i + 1}`
+        : i !== 0
+          ? `Step ${i + 1}`
+          : startOpen
+            ? "Step 1 (the start step when no milestone page is active)"
+            : "The start step (step 1)";
   out.push({
     ...st("F4-29", ctx.id),
-    label: startOpen
-      ? `First step: the last milestone whose page is active, else step 1`
-      : "First step: step 1",
+    label: start?.byMilestone
+      ? `First step: step ${start.index + 1}, the last milestone whose page is active here`
+      : startOpen
+        ? `First step: the last milestone whose page is active, else step 1`
+        : "First step: step 1",
     status: "info",
-    ...(first.isMilestone && milestones.size > 0
+    ...(first.isMilestone && milestones.size > 0 && !start?.byMilestone
       ? {
           reason:
             "Step 1 is a milestone; with no active milestone page the player still starts at it.",
         }
       : {}),
   });
-  out.push(...frameFindings(ctx.input.evidence, milestones));
+  out.push(...frameFindings(evidence, milestones, decider));
+  const startPage = startPageFinding4x(
+    {
+      evidence,
+      ...decider,
+      id: ctx.id,
+      name: ctx.name,
+      ending: (would) => missingStepEnd(ctx, would),
+    },
+    steps,
+  );
+  if (startPage) out.push(startPage);
   if (
     milestones.size > 0 &&
     !flagOn(ctx.flags, "invokeStepAfterFramesUpdate")

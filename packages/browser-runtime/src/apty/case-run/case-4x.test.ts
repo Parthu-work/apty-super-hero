@@ -186,6 +186,42 @@ describe("the 4.x case run (WP10)", () => {
     ]);
   });
 
+  it("R4-01: the page request carries the CSS and XPath anchors of the flow's milestone pages, in the frame each names", () => {
+    const files = capture("content-4x");
+    files["flow-18515.json"] = [
+      { id: 1, isMilestone: true, formId: 9 },
+      { id: 2, isMilestone: true, formId: 10 },
+      { id: 3, formId: 11 },
+    ];
+    const anchors = [
+      { elementIdentificationType: 4, XPath: "//form" },
+      { elementIdentificationType: 1, attachTo: "#picked" },
+      {
+        elementIdentificationType: 3,
+        CSS: "h1",
+        frames: [{ attachIn: "iframe#main" }],
+      },
+    ];
+    files["form.json"] = [
+      { id: 9, frameIdentificationType: 1, formIdentification: anchors },
+      {
+        id: 10,
+        frameIdentificationType: 3,
+        URI: "/x",
+        formIdentification: anchors,
+      },
+      { id: 11, frameIdentificationType: 5, formIdentification: anchors },
+    ];
+    expect(
+      page4xRequest(evidenceFrom(files), "18515").steps.filter((s) =>
+        s.id.startsWith("form-"),
+      ),
+    ).toEqual([
+      { id: "form-9-0", type: 4, selector: "//form" },
+      { id: "form-9-2", type: 3, selector: "h1", framePath: ["iframe#main"] },
+    ]);
+  });
+
   it("SCR-08/4x: the page request carries the scripts' element lookups, and their counts reach the page facts", () => {
     const evidence = evidenceFrom(capture("content-4x"));
     evidence.files["segment-js.js"] = {

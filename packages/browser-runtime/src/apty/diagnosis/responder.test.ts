@@ -2124,6 +2124,50 @@ describe("the live checklist (SE flow WP7)", () => {
       );
     });
 
+    it("F4-88: a 4.x flow that does not start, played on a page holding only a later step's element, names that step", async () => {
+      const files = capture("content-4x");
+      files["flow-18515.json"] = [1, 2].map((id) => ({
+        id,
+        elementIdentificationType: 4,
+        XPath: `//button[@id='s${id}']`,
+        stepType: "Attached",
+      }));
+      const all = evidenceFrom(files);
+      const respond = createDiagnosisResponder({
+        filesOf: async (_run, _id, names) => ({
+          ...all,
+          files: Object.fromEntries(
+            names.map((n) => [
+              n,
+              all.files[n] ?? {
+                name: n,
+                status: "http_error" as const,
+                httpStatus: 404,
+              },
+            ]),
+          ),
+        }),
+        intakeOf: async () => ({ ...fourX, symptoms: ["S-LAUNCH"] }),
+        page4xOf: async () => ({
+          url: "https://crm.example.com/leads/42",
+          storedLocale: null,
+          persistentFractions: null,
+          sessionFractions: null,
+          elements: { "1": "absent", "2": "present" },
+        }),
+      });
+      const answer = await respond("workflow Create a lead does not start", {
+        runContext: { conversationId: "s-start4x", tabId: 7 },
+      });
+      if (!isLocalAnswer(answer) || answer.final)
+        throw new Error("expected a settled answer");
+      const caseRun = (answer.result as DiagnosisResult).caseRun;
+      expect(caseRun?.rows.find((r) => r.ruleId === "FL4-F4-88")?.label).toBe(
+        "Starts at step 1, whose element is on another page; this page holds step 2",
+      );
+      expect(caseRun?.issues.map((c) => c.ruleId)).toContain("FL4-F4-88");
+    });
+
     it("marks the rows that changed on Re-check", async () => {
       const { respond } = respondWith();
       const ask = () =>

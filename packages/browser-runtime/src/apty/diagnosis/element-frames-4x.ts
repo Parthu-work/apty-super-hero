@@ -231,3 +231,43 @@ export function placeText(place: FramePlace4x): string {
   const origin = place.sameOriginAsTop ? "same-origin" : "cross-origin";
   return `a ${origin} frame ${place.depth} level${place.depth === 1 ? "" : "s"} deep`;
 }
+
+/**
+ * Whether an item's CSS or XPath element is where the player looks for it.
+ * `sure` only for XPath, the player's own `document.evaluate` lookup: it
+ * selects CSS with its closed library (AUDIT-CORRECTIONS D6.3), and a frame
+ * path whose frame fails its selectors now may pass them later.
+ */
+export interface Presence4x {
+  at: "here" | "missing" | "open";
+  sure: boolean;
+}
+
+const OPEN: Presence4x = { at: "open", sure: false };
+
+export function presence4x(
+  page: PageFacts4x,
+  rec: Rec,
+  id: string,
+  path: readonly string[] = framePath4x(rec),
+): Presence4x {
+  const type = Number(rec.elementIdentificationType);
+  if (type !== 3 && type !== 4) return OPEN;
+  const xpath = type === 4;
+  const located = elementWhere4x(page, id, path);
+  switch (located.kind) {
+    case "unprobed":
+      return OPEN;
+    case "top":
+    case "frame":
+      if (located.kind === "frame" && located.zeroSize) return OPEN;
+      if (isFound(located.state)) return { at: "here", sure: xpath };
+      return located.state === "absent" &&
+        !(located.kind === "top" && located.inFrame)
+        ? { at: "missing", sure: xpath }
+        : OPEN;
+    case "no-frame":
+      if (located.elsewhere || located.why === "silent") return OPEN;
+      return { at: "missing", sure: xpath && located.why === "no-depth" };
+  }
+}

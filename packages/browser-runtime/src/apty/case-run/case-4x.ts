@@ -12,6 +12,7 @@ import {
 } from "../diagnosis/content-not-visible-4x.js";
 import { framePath4x } from "../diagnosis/element-frames-4x.js";
 import { flow4x } from "../diagnosis/flow-4x.js";
+import { anchorProbes4x } from "../diagnosis/frames-4x.js";
 import { namedItem4x } from "../diagnosis/item-gates-4x.js";
 import { kc4x } from "../diagnosis/kc-4x.js";
 import { launcher4x } from "../diagnosis/launcher-4x.js";
@@ -162,6 +163,7 @@ export function page4xRequest(
         const probed = probedSelector(step);
         return probed ? [{ id: String(step.id), ...probed }] : [];
       })
+      .concat(anchorProbes4x(evidence, steps))
       .concat(
         flowId
           ? rulesOfFlow(evidence, flowId, steps).flatMap(ruleProbes4x)
