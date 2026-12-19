@@ -49,7 +49,9 @@ describe("testStoredElement", () => {
       matchCount: 3,
       renderedCount: 2,
       brokenHostIndex: null,
+      brokenHostCause: null,
       shadowMatches: 0,
+      closedShadowMatches: 0,
       chosen: { rendered: true, inViewport: true },
     });
   });
@@ -92,12 +94,80 @@ describe("testStoredElement", () => {
     expect(throughHost).toMatchObject({ matchCount: 1, shadowMatches: 0 });
   });
 
-  it("names the shadow host selector that finds no open root", () => {
-    document.body.innerHTML = `<x-card></x-card>`;
+  describe("a shadow host that opens no root", () => {
+    const withChromeDom = () =>
+      vi.stubGlobal("chrome", {
+        dom: {
+          openOrClosedShadowRoot: (el: Element) =>
+            closedRoots.get(el) ?? el.shadowRoot,
+        },
+      });
+    const closedRoots = new Map<Element, ShadowRoot>();
+    afterEach(() => {
+      closedRoots.clear();
+      vi.unstubAllGlobals();
+    });
 
-    const test = testStoredElement(document, css("button", ["x-other"]));
+    it("says the host selector matches nothing, and still counts the element where it now lives", () => {
+      document.body.innerHTML = `<x-renamed></x-renamed>`;
+      document
+        .querySelector("x-renamed")!
+        .attachShadow({ mode: "open" }).innerHTML = `<button>Go</button>`;
 
-    expect(test.brokenHostIndex).toBe(0);
+      const test = testStoredElement(document, css("button", ["x-card"]));
+
+      expect(test).toMatchObject({
+        matchCount: 0,
+        brokenHostIndex: 0,
+        brokenHostCause: "missing",
+        shadowMatches: 1,
+        closedShadowMatches: 0,
+      });
+    });
+
+    it("tells a closed root from a missing one, and counts what sits behind it as unreachable", () => {
+      withChromeDom();
+      document.body.innerHTML = `<x-outer></x-outer>`;
+      const outer = document
+        .querySelector("x-outer")!
+        .attachShadow({ mode: "open" });
+      outer.innerHTML = `<x-inner></x-inner>`;
+      const inner = outer.querySelector("x-inner")!;
+      const closed = inner.attachShadow({ mode: "closed" });
+      closed.innerHTML = `<button>Go</button>`;
+      closedRoots.set(inner, closed);
+
+      const test = testStoredElement(
+        document,
+        css("button", ["x-outer", "x-inner"]),
+      );
+
+      expect(test).toMatchObject({
+        brokenHostIndex: 1,
+        brokenHostCause: "closed",
+        shadowMatches: 0,
+        closedShadowMatches: 1,
+      });
+    });
+
+    it("says a custom element its page has not defined yet has no root yet", () => {
+      withChromeDom();
+      document.body.innerHTML = `<x-late></x-late>`;
+
+      expect(
+        testStoredElement(document, css("button", ["x-late"])).brokenHostCause,
+      ).toBe("notUpgraded");
+    });
+
+    it("says a defined element without a root is the wrong host", () => {
+      withChromeDom();
+      document.body.innerHTML = `<div class="card"></div>`;
+
+      expect(
+        testStoredElement(document, css("button", ["div.card"]))
+          .brokenHostCause,
+      ).toBe("noRoot");
+    });
   });
 
   it("evaluates an XPath against the document and keeps elements only", () => {

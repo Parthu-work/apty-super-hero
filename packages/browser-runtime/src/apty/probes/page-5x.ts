@@ -3,8 +3,12 @@
  * whether it holds the external user ID app-data names (C-2). Runs no page
  * code; the load time is read in the extension's isolated world.
  */
+
 import { pageUserOf } from "../case-run/case-intake.js";
+import type { InjectedUrls5x } from "../diagnosis/csp-rows.js";
 import { type ConfigHost, configHostsOf } from "../diagnosis/platform-5x.js";
+import { type PageBuiltIns, readBuiltInsInPage } from "./page-built-ins.js";
+import { cspMetaPoliciesInPage, type PageCsp, pageCspOf } from "./page-csp.js";
 import { presenceOnTab, tabAptyPage } from "./tab-page.js";
 
 function loadedAtInPage(): number {
@@ -65,6 +69,30 @@ export function laterAndLangInPage(): {
   }
   const lang = document.documentElement.getAttribute("lang");
   return { later, ...(lang ? { htmlLang: lang.slice(0, 32) } : {}) };
+}
+
+/**
+ * SPA5-01: which parts of the top page's address changed since its document
+ * loaded, comparing the navigation entry's address with the current one.
+ * Read in the isolated world; no address leaves the page. Null when the
+ * entry is missing or on another origin. Serialised on its own by
+ * `chrome.scripting`.
+ */
+export function routeMovedInPage(): ("path" | "search" | "hash")[] | null {
+  try {
+    const entry = performance.getEntriesByType("navigation")[0];
+    if (!entry?.name) return null;
+    const loaded = new URL(entry.name);
+    const now = new URL(location.href);
+    if (loaded.origin !== now.origin) return null;
+    const moved: ("path" | "search" | "hash")[] = [];
+    if (loaded.pathname !== now.pathname) moved.push("path");
+    if (loaded.search !== now.search) moved.push("search");
+    if (loaded.hash !== now.hash) moved.push("hash");
+    return moved;
+  } catch {
+    return null;
+  }
 }
 
 export type OpenDialog =
@@ -137,52 +165,115 @@ export async function pageFacts5xOnTab(
   later?: string[] | "unknown";
   htmlLang?: string;
   openDialogs?: OpenDialog[];
+  builtIns?: PageBuiltIns;
+  csp?: PageCsp;
+  injectedUrls?: InjectedUrls5x;
+  routeMoved?: ("path" | "search" | "hash")[];
 }> {
   if (tabId === undefined) return {};
-  const [loaded, user, augmentation, presence, probe, laterAndLang, dialogs] =
-    await Promise.all([
-      chrome.scripting
-        .executeScript({ target: { tabId }, func: loadedAtInPage })
-        .then(([first]) => first?.result as number | undefined)
-        .catch(() => undefined),
-      pageUserOf(conversationId, tabId).catch(() => undefined),
-      chrome.scripting
-        .executeScript({
-          target: { tabId },
-          world: "MAIN",
-          func: augmentationKeysInPage,
-        })
-        .then(
-          ([first]) =>
-            first?.result as
-              | ReturnType<typeof augmentationKeysInPage>
-              | undefined,
-        )
-        .catch(() => undefined),
-      presenceOnTab(tabId),
-      // The 5.x rows need the mode (W5-02, C-17: the storage frame is injected only).
-      tabAptyPage(tabId)
-        .probe()
-        .catch(() => undefined),
-      chrome.scripting
-        .executeScript({ target: { tabId }, func: laterAndLangInPage })
-        .then(
-          ([first]) =>
-            first?.result as ReturnType<typeof laterAndLangInPage> | undefined,
-        )
-        .catch(() => undefined),
-      chrome.scripting
-        .executeScript({ target: { tabId }, func: openDialogsInPage })
-        .then(([first]) => first?.result as OpenDialog[] | undefined)
-        .catch(() => undefined),
-    ]);
+  const [
+    loaded,
+    user,
+    augmentation,
+    presence,
+    probe,
+    laterAndLang,
+    dialogs,
+    builtIns,
+    csp,
+    routeMoved,
+  ] = await Promise.all([
+    chrome.scripting
+      .executeScript({ target: { tabId }, func: loadedAtInPage })
+      .then(([first]) => first?.result as number | undefined)
+      .catch(() => undefined),
+    pageUserOf(conversationId, tabId).catch(() => undefined),
+    chrome.scripting
+      .executeScript({
+        target: { tabId },
+        world: "MAIN",
+        func: augmentationKeysInPage,
+      })
+      .then(
+        ([first]) =>
+          first?.result as
+            | ReturnType<typeof augmentationKeysInPage>
+            | undefined,
+      )
+      .catch(() => undefined),
+    presenceOnTab(tabId),
+    // The 5.x rows need the mode (W5-02, C-17: the storage frame is injected only).
+    tabAptyPage(tabId)
+      .probe()
+      .catch(() => undefined),
+    chrome.scripting
+      .executeScript({ target: { tabId }, func: laterAndLangInPage })
+      .then(
+        ([first]) =>
+          first?.result as ReturnType<typeof laterAndLangInPage> | undefined,
+      )
+      .catch(() => undefined),
+    chrome.scripting
+      .executeScript({ target: { tabId }, func: openDialogsInPage })
+      .then(([first]) => first?.result as OpenDialog[] | undefined)
+      .catch(() => undefined),
+    chrome.scripting
+      .executeScript({
+        target: { tabId, frameIds: [0] },
+        world: "MAIN",
+        func: readBuiltInsInPage,
+      })
+      .then(([first]) => first?.result as PageBuiltIns | undefined)
+      .catch(() => undefined),
+    chrome.scripting
+      .executeScript({
+        target: { tabId, frameIds: [0] },
+        func: cspMetaPoliciesInPage,
+      })
+      .then(([first]) => (first?.result as string[] | undefined) ?? [])
+      .catch(() => [])
+      .then((meta) => pageCspOf(tabId, meta))
+      .catch(() => undefined),
+    chrome.scripting
+      .executeScript({
+        target: { tabId, frameIds: [0] },
+        func: routeMovedInPage,
+      })
+      .then(
+        ([first]) =>
+          first?.result as ReturnType<typeof routeMovedInPage> | undefined,
+      )
+      .catch(() => undefined),
+  ]);
   const config =
     probe?.ok && probe.config.version === "5.x" ? probe.config : undefined;
   const mode = config?.mode;
   const configHosts =
     mode === "extension" && config ? configHostsOf(config) : [];
+  const injectedUrls: InjectedUrls5x | undefined =
+    mode === "injected" && config
+      ? {
+          contentURL: config.contentURL,
+          tenantId: config.tenantId,
+          ...(config.widgetScript ? { widgetScript: config.widgetScript } : {}),
+          ...(config.iframeLocalStorageURL
+            ? { iframeLocalStorageURL: config.iframeLocalStorageURL }
+            : {}),
+          ...(config.storageURL ? { storageURL: config.storageURL } : {}),
+          ...(config.aiBackendURL ? { aiBackendURL: config.aiBackendURL } : {}),
+          ...(config.eventGatewayURL
+            ? { eventGatewayURL: config.eventGatewayURL }
+            : {}),
+          ...(config.fontsURL ? { fontsURL: config.fontsURL } : {}),
+          ...(config.configFrom === "snippet" ? { fromSnippet: true } : {}),
+        }
+      : undefined;
   return {
+    ...(routeMoved ? { routeMoved } : {}),
+    ...(csp ? { csp } : {}),
+    ...(injectedUrls ? { injectedUrls } : {}),
     later: laterAndLang?.later ?? "unknown",
+    ...(builtIns ? { builtIns } : {}),
     ...(dialogs ? { openDialogs: dialogs } : {}),
     ...(laterAndLang?.htmlLang ? { htmlLang: laterAndLang.htmlLang } : {}),
     ...(mode ? { mode } : {}),

@@ -7,6 +7,7 @@
 import { type CheckGroup, rules } from "@apty/agent-core";
 import type { Finding, GroupInputBase } from "./check-group.js";
 import { flowNames, resolveFlows } from "./content-not-visible-4x.js";
+import { elementWhere4x, framePath4x, placeText } from "./element-frames-4x.js";
 import { frameVerdict } from "./frames-4x.js";
 import { fileOf, type Rec, records, text } from "./pack-kit.js";
 import type { ElementOnPage, PageFacts4x } from "./page-facts-4x.js";
@@ -228,10 +229,13 @@ const elementKey = (g: Item4x) => `${g.noun}-${String(g.item.id)}`;
 
 /**
  * The element must be `Present`, visible and passing the hit test
- * (tooltips `tooltips.selectors.ts:28`; launchers and validations alike).
- * Only an XPath answer is the player's own lookup; the others use its
- * closed selection library (AUDIT-CORRECTIONS D6.3), so they are
- * candidates.
+ * (tooltips `tooltips.selectors.ts:28`; launchers and validations alike),
+ * in the top page or, with a frame path, in the frame it leads to
+ * (`element-frames-4x.ts`). Only an XPath answer is the player's own
+ * lookup; the others use its closed selection library (AUDIT-CORRECTIONS
+ * D6.3), so they are candidates. A frame the page's player does not run
+ * in, and a frame path deeper than any frame on the page, fail whatever
+ * the type.
  */
 export function elementRow(
   g: Item4x,
@@ -243,11 +247,86 @@ export function elementRow(
     ELEMENT_TYPES[type] ?? `type ${String(g.item.elementIdentificationType)}`;
   const base = { ...at(g, condition, "Element"), source: "page" as const };
   const label = `The ${g.noun}'s element is on the page and visible (${kind})`;
-  const seen: ElementOnPage = page.elements?.[elementKey(g)] ?? "unknown";
+  const path = framePath4x(g.item);
+  const located = elementWhere4x(page, elementKey(g), path);
   const exact = type === 4;
   const closed = exact
     ? ""
     : ` The player finds ${kind} elements with its closed selection library, which this probe does not run, so this is likely but not certain.`;
+  const reselect = `Select the ${g.noun}'s element again in 4.x Studio on this page so it records the frame the element is in, then publish.`;
+  const decided = (reason: string, fix: string): Finding =>
+    exact
+      ? { ...base, label, status: "fail", reason, fix }
+      : {
+          ...base,
+          label,
+          status: "unknown",
+          candidate: true,
+          reason: `${reason}${closed}`,
+          fix,
+        };
+  if (located.kind === "no-frame") {
+    const frames = path.join(" > ");
+    const deep = `${located.levels} level${located.levels === 1 ? "" : "s"} deep`;
+    const elsewhere = located.elsewhere
+      ? ` Its element is in ${placeText(located.elsewhere)} instead.`
+      : "";
+    if (located.why === "no-depth") {
+      return {
+        ...base,
+        label,
+        status: "fail",
+        reason: `The ${g.noun} is looked for only inside frame ${frames}, ${deep}, and this page has no frame that deep, so the player does not show it.${elsewhere}`,
+        fix: located.elsewhere
+          ? reselect
+          : `Open the page where the ${g.noun} belongs; if its frame is there, select the element again in 4.x Studio and publish.`,
+      };
+    }
+    return {
+      ...base,
+      label,
+      status: "unknown",
+      ...(located.why === "no-match" ? { candidate: true } : {}),
+      reason:
+        located.why === "no-match"
+          ? `The ${g.noun} is looked for only inside frame ${frames}, but no frame ${deep} on this page passes those selectors, so the player likely does not show it.${elsewhere}`
+          : `The ${g.noun} is looked for only inside frame ${frames}; ${located.silent} frame${located.silent === 1 ? "" : "s"} ${deep} sit below a document that did not answer the Agent, so whether one of them is that frame is not known.`,
+    };
+  }
+  if (located.kind === "frame") {
+    const { reach, why } = located.reach;
+    if (reach === "unreachable") {
+      return {
+        ...base,
+        label,
+        status: "fail",
+        reason: `The ${g.noun}'s element is in ${placeText(located.place)}. ${why}, so the player does not show the ${g.noun}.`,
+        fix: `Attach the ${g.noun} to an element in a frame the player runs in, or change how Apty is deployed here (Extension or snippet in the framed application) so a player runs in that frame.`,
+      };
+    }
+    if (reach === "unknown") {
+      return {
+        ...base,
+        label,
+        status: "unknown",
+        reason: `The ${g.noun}'s element is in ${placeText(located.place)}. ${why}.`,
+      };
+    }
+  }
+  const here =
+    located.kind === "frame"
+      ? `in its frame (${placeText(located.place)})`
+      : "on this page";
+  const seen: ElementOnPage =
+    located.kind === "top" || located.kind === "frame"
+      ? located.state
+      : "unknown";
+  if (located.kind === "top" && located.inFrame) {
+    return decided(
+      `The ${g.noun}'s element is not in the top page, where the player looks for a ${g.noun} that names no frame; it is in ${placeText(located.inFrame)}, so the player does not show it.`,
+      reselect,
+    );
+  }
   if (seen === "present") {
     return exact
       ? { ...base, label, status: "pass" }
@@ -255,25 +334,20 @@ export function elementRow(
           ...base,
           label,
           status: "unknown",
-          reason: `The page's own lookup finds the element.${closed}`,
+          reason: `The page's own lookup finds the element ${here}.${closed}`,
         };
   }
   if (seen === "not_visible" || seen === "absent") {
     const what =
       seen === "absent"
-        ? "is not on this page"
-        : "is on the page but covered or off screen, and the player needs it visible";
-    return {
-      ...base,
-      label,
-      status: exact ? "fail" : "unknown",
-      ...(exact ? {} : { candidate: true }),
-      reason: `The ${g.noun}'s element ${what}, so the player does not show it.${closed}`,
-      fix:
-        seen === "absent"
-          ? `Open the page where the ${g.noun} belongs; if the element is there, select it again in 4.x Studio and publish.`
-          : "Scroll the element into view or close what covers it.",
-    };
+        ? `is not ${here}`
+        : `is ${here} but covered or off screen, and the player needs it visible`;
+    return decided(
+      `The ${g.noun}'s element ${what}, so the player does not show it.`,
+      seen === "absent"
+        ? `Open the page where the ${g.noun} belongs; if the element is there, select it again in 4.x Studio and publish.`
+        : "Scroll the element into view or close what covers it.",
+    );
   }
   return {
     ...base,

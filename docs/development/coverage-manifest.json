@@ -215,6 +215,12 @@
       "F4-83",
       "F4-84",
       "F4-85",
+      "F4-86",
+      "F4-87",
+      "F4-88",
+      "F4-89",
+      "F4-90",
+      "F4-91",
       "SCR-01/4x",
       "SCR-02/4x",
       "SCR-03/4x",
@@ -2774,9 +2780,18 @@
           "to": 283,
           "what": "isCorrectFrame: attached -> iframesService.isCurrent(path); floating -> isTopFrame",
           "sha256": "eb46bf75d21b8454b331d08706ce2c4fccce91951168dec4332abe4d8f06bdde"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "react-components/workflows/static-4.24.3/workflows.js",
+          "from": 2,
+          "to": 2,
+          "what": "Bundled extension-core IFrameService.isCurrentCalc: drops empty path entries, depth equals path length, each level's selector run in the parent document and its open shadow roots must include the frame element",
+          "sha256": "b3a4c3f23260824bb3ff51c6facfd39f014f146bdd7c0d4493390736ff0cf48b"
         }
       ],
-      "note": "Tightened from the combined F4-30/F4-31 range 78-172. isCurrent is closed-library (O-3)."
+      "note": "Tightened from the combined F4-30/F4-31 range 78-172. isCurrent is mirrored from extension-core IFrameService.isCurrentCalc as bundled in react-components/workflows/static-4.24.3/workflows.js (AUDIT-CORRECTIONS D7): a frame failing the selectors stays a candidate, a missing depth fails."
     },
     {
       "id": "F4-31",
@@ -2946,7 +2961,7 @@
       "decidedBy": "F+P",
       "group": "Steps",
       "status": "verified",
-      "ruleIds": ["FL4-F4-38"],
+      "ruleIds": ["FL4-F4-38", "FL4-F4-92"],
       "ranges": [
         {
           "repo": "apty-assist",
@@ -4289,6 +4304,316 @@
       "note": ""
     },
     {
+      "id": "F4-86",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "The player looks for an attached step's element only where its frame path leads: a step naming no frame only in the top page, one naming frames only in the frame whose depth and per-level selectors match; an element elsewhere is never found.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["FL4-F4-86"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/services/play-flow.service.ts",
+          "from": 273,
+          "to": 283,
+          "what": "isCorrectFrame: attached -> iframesService.isCurrent(path); floating -> isTopFrame",
+          "sha256": "eb46bf75d21b8454b331d08706ce2c4fccce91951168dec4332abe4d8f06bdde"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/element-identification.helpers.ts",
+          "from": 160,
+          "to": 172,
+          "what": "getIframePathFromState: frames[] path for types 1/5, else iFramePath split on commas",
+          "sha256": "923d9ba8da082307ef0809333df468bf9daa1c18c616602289c7ed4334782cf9"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "react-components/workflows/static-4.24.3/workflows.js",
+          "from": 2,
+          "to": 2,
+          "what": "Bundled extension-core IFrameService.isCurrentCalc: drops empty path entries, depth equals path length, each level's selector run in the parent document and its open shadow roots must include the frame element",
+          "sha256": "b3a4c3f23260824bb3ff51c6facfd39f014f146bdd7c0d4493390736ff0cf48b"
+        }
+      ],
+      "note": "The Agent decides each level in the document that holds the frame (chrome.runtime.getFrameId joins the frame element to its frame), so cross-origin frames are decided too."
+    },
+    {
+      "id": "F4-87",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A player runs in a frame only where it is loaded: the Extension's content script in every http(s) frame but not about:blank, srcdoc, data: or blob: documents; the injected player only in same-origin frames it reaches through the DOM, skipping hidden, ignored-id and rich-text editor frames and everything below a hidden or cross-origin frame; no player starts in a frame with an ignored id.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["FL4-F4-87"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/manifests/manifest.json",
+          "from": 23,
+          "to": 31,
+          "what": "content_scripts: <all_urls>, all_frames true, no match_about_blank",
+          "sha256": "dea12d8c35bd73d50ed6eb17f07cbee9f23f58191fdbdd97c38ae9a70357abc3"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/services/common-services.ts",
+          "from": 18,
+          "to": 24,
+          "what": "handleIframes runs only in the isolation (injected) bundle, on every DOMChanged",
+          "sha256": "19599613e2fa613de4603be1fd6761ee6c0a34b92213faa339c445c977dee63e"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/injected.helpers.ts",
+          "from": 51,
+          "to": 114,
+          "what": "handleIframes and shouldCreateCustomFrame: rich-text editor classes, hcmUI blank src, configured classes, zero size skipped",
+          "sha256": "c9620139dd2da560c97091b36792bd54647b5a46140af8a0f3e4c5cc24a8ef3e"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/injected.helpers.ts",
+          "from": 128,
+          "to": 151,
+          "what": "createCustomFrameInIframe writes the player frame through the child's document",
+          "sha256": "f5c22643fa9423d8a537bdec21a004afde0e0e56e85845ca68bfecc06c5b8ce2"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/injected.helpers.ts",
+          "from": 220,
+          "to": 258,
+          "what": "getFrameWindows/getWindows: hidden and ignored-id frames dropped with their subtree; cross-origin documents end the walk",
+          "sha256": "f0750789b77b90cd6790ca38076c67e8137ab4e69cbbe45c9e6c97cc63391983"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/element-helpers.ts",
+          "from": 486,
+          "to": 510,
+          "what": "Frames inside shadow roots are listed only with shadow DOM support on",
+          "sha256": "56baba959b45d53989c1b22e7c568b8c3572444b5adf4b8be6be437da3deca6f"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/services/services.bootstrap.ts",
+          "from": 27,
+          "to": 36,
+          "what": "A frame whose element carries an ignored id never registers its services",
+          "sha256": "51b3677583dfc77b774270921ae83c398d643b1fbe60db012af91fd9265fe401"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/isolation.helpers.ts",
+          "from": 215,
+          "to": 223,
+          "what": "isInValidFrameContext: ignored id, or hidden with no size",
+          "sha256": "01e127576dd6bd78afd693c20a9f22f3c4ea9f6b61312b92d96f20fbae1fe5e8"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/constants.ts",
+          "from": 94,
+          "to": 95,
+          "what": "IGNORE_FRAME_IDS: pm_view_content, apty-ignore-element",
+          "sha256": "acc1db61cf65f07eacb7803b63c121b65b1f8660684f93036d0354c9697d802f"
+        }
+      ],
+      "note": "Configured iframe classes to ignore (ifrmClassesToIgnore) live in the inject config, which the Agent does not read; a frame in a shadow root stays ? for the injected player."
+    },
+    {
+      "id": "F4-88",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A 4.x flow has no start address: a run with no stored step starts at the last milestone step whose frame is active, else at step 1, and waits for that step; an optional step whose element is missing is skipped to the next. A URI pattern the frame check throws on stops every frame checked in the top window from becoming active.",
+      "decidedBy": "F+P",
+      "group": "Steps",
+      "status": "verified",
+      "ruleIds": ["FL4-F4-88"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/tool-list/flows/flows.effects.ts",
+          "from": 280,
+          "to": 302,
+          "what": "identifyStepToPlay: last milestone step whose frame is active, else step 1 (also when step 1 is a milestone whose frame is not active)",
+          "sha256": "7f70d2f50934580cd7462d5806ec05ba8dbed51f972bee7b0a1894d8a9742f68"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/tool-list/flows/flows.effects.ts",
+          "from": 352,
+          "to": 410,
+          "what": "onStepStateUpdated: a milestone shows only while its formId is an active frame; an optional step whose element is NotPresent is skipped to the next",
+          "sha256": "6506a66ea917817d648685b54c6c3d4882c6085367db02d299903ba686c3e536"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/player-ui/body/content/tool-list/flows/flows.effects.ts",
+          "from": 630,
+          "to": 635,
+          "what": "playFlowFromAStep: a stored stepId plays on at that step; only a run with none goes through identifyStepToPlay",
+          "sha256": "8e206d47e2b5ef30f859de7fd244ff8e4fa89949dd073f4e41f1074102680e72"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/play-flow/play-flow.effects.ts",
+          "from": 375,
+          "to": 383,
+          "what": "handleNextStepUtil: past the last step the flow ends",
+          "sha256": "4f37cd381a0a22375e19c9c593f731418b09b6783a9027023aefa2fba8e62a53"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/frames/frames.effects.ts",
+          "from": 101,
+          "to": 115,
+          "what": "getFramesData: every frame in form.json goes to the frame service",
+          "sha256": "464358efa6b861777d5e4f19da18f382deb22a96072454b9ffe6ff8dc91b262a"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "react-components/workflows/static-4.24.3/workflows.js",
+          "from": 2,
+          "to": 2,
+          "what": "Bundled extension-core FrameService: URI check new RegExp(URI.trim()).test(top href); updateFrameStates filters every frame with no per-frame catch, so one throwing pattern stops checkFrames emitting for the window",
+          "sha256": "b3a4c3f23260824bb3ff51c6facfd39f014f146bdd7c0d4493390736ff0cf48b"
+        }
+      ],
+      "note": "Shown for S-LAUNCH, and for S-STEP only when no step or step 1 is named (a run at a later step goes on at its stored step). A frame checked in the top window stays ? while any URI pattern in form.json was not run."
+    },
+    {
+      "id": "F4-89",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A picked step opens its shadow hosts through host.shadowRoot, each host selector run in the previous host's open root or in the host itself; when the last host is missing, rootless, not defined yet or has a closed root, the step's selector and its recorded path run in the whole document instead. Only the Injected player with ShadowRootsPlayer on then searches every open shadow root.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["FL4-F4-89"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/element-identification.helpers.ts",
+          "from": 254,
+          "to": 282,
+          "what": "getValidDomElement: getIdentifiedElement with the aptyElementSelect path search, then the shadow-DOM fallback only with ShadowRootsPlayer and isolation (Injected)",
+          "sha256": "3740af0c794045069bb72f09767c790302a3c564edb1336d061b838fe7835eeb"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/element-identification.helpers.ts",
+          "from": 190,
+          "to": 235,
+          "what": "getShadowRootElements / identifyElemInShadowDom: searches open roots through el.shadowRoot only",
+          "sha256": "23a791439a5c9db809b7037351b5b8f9944a1fc5920d1918ce24af6a00cb3e1f"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "react-components/workflows/static-4.24.3/workflows.js",
+          "from": 2,
+          "to": 2,
+          "what": "Bundled selectRoot and getIdentifiedElement: hosts opened through shadowRoot, else the document; findElement strategies run root.querySelectorAll in that same root",
+          "sha256": "b3a4c3f23260824bb3ff51c6facfd39f014f146bdd7c0d4493390736ff0cf48b"
+        }
+      ],
+      "note": "The Agent reads closed roots through chrome.dom.openOrClosedShadowRoot, which the player cannot, to tell a closed root from a missing host."
+    },
+    {
+      "id": "F4-90",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A CSS step carries no shadow hosts, so its selector runs in the document only; an element inside a shadow root is found only by the Injected player with ShadowRootsPlayer on, and one behind a closed root never.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["FL4-F4-90"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/element-identification.helpers.ts",
+          "from": 110,
+          "to": 122,
+          "what": "CSS identification: getValidDomElement with no containers or shadow hosts",
+          "sha256": "47197e36e04062dc1992c179b032feccf5f21be80b5c5285445e6999cdb546fe"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/shared/helpers/element-identification.helpers.ts",
+          "from": 279,
+          "to": 282,
+          "what": "Shadow-DOM fallback only with ShadowRootsPlayer and isolation (Injected)",
+          "sha256": "7f8ea9e0fe0f3d49d6aa2c1a2f7345d1feb260f2657f0d11505430b5c11eea93"
+        }
+      ]
+    },
+    {
+      "id": "F4-91",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Changes inside shadow roots are observed only with customConfig.isShadowDOMSupportEnabled on; otherwise a step whose element lives in a shadow root is re-checked only on the 1-2 s state poll.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["FL4-F4-91"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/services/dom-tracking.service.ts",
+          "from": 172,
+          "to": 175,
+          "what": "isShadowDOMSupportEnabled read from config.customConfig",
+          "sha256": "1a70f535ffde4eb316436e11ad330d03c89a4c4c7c3bc4b536f4a95bf990f157"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/services/dom-tracking.service.ts",
+          "from": 322,
+          "to": 347,
+          "what": "addMutationObserverForShadowHosts returns early with shadow DOM support off",
+          "sha256": "e9e202a138d2e9667f1d11ed52d1ed025451d49ff80778628047122480aa66dc"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/services/play-flow.service.ts",
+          "from": 255,
+          "to": 260,
+          "what": "triggerCheckState re-checks the step every 1-2 s",
+          "sha256": "59bef52e8dc75c70f4b7a2164682da3d7252a5134d37ddc9bd4ac03349bfa476"
+        }
+      ]
+    },
+    {
       "id": "G4-01",
       "aliases": [],
       "version": "4.x",
@@ -5017,7 +5342,7 @@
       "id": "R4-02",
       "aliases": [],
       "version": "4.x",
-      "condition": "A frame with an unknown frameIdentificationType (state undefined) or an empty formIdentification/labelComparisonConditions (state []) is never active.",
+      "condition": "A frame with an unknown frameIdentificationType (state undefined) or an empty formIdentification/labelComparisonConditions (state []) is never active; so is a URI frame with an empty pattern, and, while any URI pattern in form.json is one new RegExp throws on, every frame checked in the top window.",
       "decidedBy": "F",
       "group": "Context",
       "status": "verified",
@@ -5040,6 +5365,15 @@
           "to": 34,
           "what": "Undefined or empty state array fails isAllElementsPresent",
           "sha256": "da84e95a35fa68edf8f3aec2312d52f643e1ba626ab0c2a76341287e84f71464"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "react-components/workflows/static-4.24.3/workflows.js",
+          "from": 2,
+          "to": 2,
+          "what": "Bundled extension-core FrameService: URI check NotPresent for an empty pattern; updateFrameStates has no per-frame catch, so a throwing pattern stops checkFrames emitting for the window",
+          "sha256": "b3a4c3f23260824bb3ff51c6facfd39f014f146bdd7c0d4493390736ff0cf48b"
         }
       ],
       "note": ""
@@ -9047,7 +9381,7 @@
       "decidedBy": "F+P",
       "group": "Steps",
       "status": "corrected",
-      "ruleIds": ["ST5-03"],
+      "ruleIds": ["ST5-03", "ST5-11"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -9151,7 +9485,7 @@
       "decidedBy": "F+P",
       "group": "Steps",
       "status": "corrected",
-      "ruleIds": ["ST5-03"],
+      "ruleIds": ["ST5-03", "ST5-11"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -13932,6 +14266,565 @@
       ],
       "note": "Found reading the uncited files under the Phase 3 folders.",
       "symptoms": ["S-KC", "S-LIST"]
+    },
+    {
+      "id": "CSP-5x-01",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "5.x Injected: the snippet adds widget-script.js and tools-script.js as <script src> with no nonce, so the page's script-src must allow their host ('strict-dynamic' passes, since the snippet ran).",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LD5-CSP-01"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/apps/core-service/src/dap/injected-snippet/widget-snippet.service.ts",
+          "from": 44,
+          "to": 71,
+          "what": "injectScript and injectWidget: script src with no nonce",
+          "sha256": "dce465c68df1e33200601aecdbc64d5127400789844ba04ed8af306419e77d8d"
+        }
+      ],
+      "note": "That script-src refuses a host it does not list is browser behaviour; the Agent decides it only when the widget is not on the page."
+    },
+    {
+      "id": "CSP-5x-02",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "5.x Injected: the snippet fetches app-urls.json from CONTENT_URL before it sets the player config; the player then fetches content, storage, analytics and (with aiAssistant not false) AI chat from the page, so connect-src must allow those hosts.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LD5-CSP-02"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/apps/core-service/src/dap/injected-snippet/widget-snippet.service.ts",
+          "from": 27,
+          "to": 30,
+          "what": "fetchAppUrls from CONTENT_URL",
+          "sha256": "95bc24630674265c7ca057ff33e6af1ddeb3948bdff7efbe6ff62a6c393acbd6"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/apps/core-service/src/dap/injected-snippet/widget-snippet.service.ts",
+          "from": 58,
+          "to": 84,
+          "what": "the config is set only after the fetch and a URL match",
+          "sha256": "8a7bc16e526a7890335dcd8831d24af074ce5c3ffb00a145f287651ceeed1ad0"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/apps/player/src/main-content-script/cdn/cdn-reader-api.service.ts",
+          "from": 38,
+          "to": 44,
+          "what": "injected: readers fetch from the page",
+          "sha256": "23aa1e39384f9a4b93095d0427da81f18aa668be869c35624fd1965a0f3100d7"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/apps/player/src/main-content-script/api-client/widget-chat-api-client.service.ts",
+          "from": 43,
+          "to": 68,
+          "what": "the only aiBackendURL fetch",
+          "sha256": "a7f0548301381e36950b3f862c12421222c3343ddf76d2f618740358fcbbb9bc"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/apps/player/src/main-content-script/widget/home/HomePage.tsx",
+          "from": 31,
+          "to": 31,
+          "what": "features.aiAssistant ?? true gates the chat",
+          "sha256": "2e6cf4918fa1896a26fa4d1d7b359066072d79c1b7c978bb8e2c3c1fbb4d5d8e"
+        }
+      ],
+      "note": "With the config on the page, a blocked content host contradicts the snippet's own read, so it is unknown; with only widget-snippet.js on the page, it is the cause."
+    },
+    {
+      "id": "CSP-5x-03",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "5.x Injected: the storage frame iframeLocalStorageURL must load (frame-src, child-src, default-src); the widget starts only after its load event, and storage calls fail without it.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "inferred",
+      "ruleIds": ["LD5-CSP-03"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/apps/player/src/main-content-script/index-injected.tsx",
+          "from": 14,
+          "to": 44,
+          "what": "the frame, its load and its 15 s timeout",
+          "sha256": "af44eee0819cb578188e6c69551fe8ab486128ff446c8247de10dea64a0dcd99"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/apps/player/src/main-content-script/index-injected.tsx",
+          "from": 63,
+          "to": 72,
+          "what": "startWidget only after the frame loads",
+          "sha256": "29dd6e8937fce212533503c67273cdf31101b7aadfc95fda865eb8592d3347f2"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/apps/player/src/main-content-script/storage/iframe-local-storage.service.ts",
+          "from": 44,
+          "to": 74,
+          "what": "Could not reach local storage IFrame",
+          "sha256": "6dfda25256c7a75d1b8a3f61eff8fa367a894b2dadfd893a64f52770504aa0ec"
+        }
+      ],
+      "note": "Whether a frame the CSP refuses fires load (storage errors) or not (no widget) is browser behaviour, NOT VERIFIED."
+    },
+    {
+      "id": "CSP-5x-04",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "5.x Injected: Emotion's <style> elements and the fonts' @font-face <style> carry no nonce, so a style-src without usable 'unsafe-inline' leaves the widget unstyled.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "inferred",
+      "ruleIds": ["LD5-CSP-04"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/client/tool-items-theme/src/WithEmotionCache.tsx",
+          "from": 26,
+          "to": 33,
+          "what": "createCache with no nonce",
+          "sha256": "1efa10a87896c849f827ed4205756fa887d7d9f33530482fc15905f6a142d3be"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/client/tool-items-theme/src/use-fonts.ts",
+          "from": 8,
+          "to": 35,
+          "what": "injectFonts: inline <style> in document.head",
+          "sha256": "f45f019ed728d86704a006c6f472ad4930302a9f285c14c694e1b5041358f365"
+        }
+      ],
+      "note": "How Emotion's sheet behaves once the browser refuses its <style> is browser behaviour, NOT VERIFIED."
+    },
+    {
+      "id": "CSP-5x-05",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "5.x Injected: under require-trusted-types-for 'script' the snippet's script.src and every BlockNoteContentDisplay (balloons, tooltips, launchers, validations, popups, messages) throw, since the player creates no Trusted Types policy.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LD5-CSP-05"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/apps/core-service/src/dap/injected-snippet/widget-snippet.service.ts",
+          "from": 44,
+          "to": 50,
+          "what": "script.src from a string",
+          "sha256": "da156503499480e8f58508f87e3ca2963d2c35476c72c00226685cdffb4cb4be"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/client/tool-items-components/src/common/block-note-editor/BlockNoteContentDisplay.tsx",
+          "from": 14,
+          "to": 20,
+          "what": "BlockNoteGlobalStyles dangerouslySetInnerHTML",
+          "sha256": "dc5f875ca41e93f44244163f7c26ed4dd59242244103f6536a07577ec312c8c6"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/client/tool-items-components/src/common/block-note-editor/BlockNoteContentDisplay.tsx",
+          "from": 44,
+          "to": 47,
+          "what": "content dangerouslySetInnerHTML",
+          "sha256": "fb58d18f315d3c077cd09ff196a59c9234d69c4c9bfaf50fa4d56a272cce9ddc"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/client/utilities/src/dom/dom-sanitize.ts",
+          "from": 65,
+          "to": 66,
+          "what": "sanitizeHTML returns a string",
+          "sha256": "6113f46e9fa12c606cb673076d47a8cd44f46187f0f4320481be0c38c599feb5"
+        }
+      ],
+      "note": "Extension mode is not checked: its content scripts run in an isolated world, whose own CSP Chrome checks Trusted Types against."
+    },
+    {
+      "id": "CSP-5x-06",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "5.x Injected: the fonts load from fontsURL through @font-face, so a font-src without that host shows fallback fonts (cosmetic, information only).",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LD5-CSP-06"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/apps/player/src/main-content-script/themes/themes.service.ts",
+          "from": 34,
+          "to": 34,
+          "what": "injectFonts(config.fontsURL)",
+          "sha256": "3429dd1a43f163d74db0912811cd4ab6abdcb69e7be917cc15dc063c50b539e6"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/client/tool-items-theme/src/use-fonts.ts",
+          "from": 26,
+          "to": 27,
+          "what": "url(fontsUrl/…woff2) and woff",
+          "sha256": "0f3785844e43d10c20a313064aac459636c803d460ff27def4fd49de55cef8ce"
+        }
+      ]
+    },
+    {
+      "id": "CSP-4x-01",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "4.x under require-trusted-types-for 'script': the injected loader's setAttribute src and document.write, and every content innerHTML, throw; in Extension mode only window.var.js's segment script runs in the page.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LD4-CSP-01"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc07f6300c0f8cee7bf1edc60039787bc8b1",
+          "path": "player3.0/src/inject/elements.ts",
+          "from": 19,
+          "to": 28,
+          "what": "script src with setAttribute",
+          "sha256": "7d49c544eea2324dd1fc91615a618a5a3496413e26a209106408ac945ef3dcbd"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc07f6300c0f8cee7bf1edc60039787bc8b1",
+          "path": "player3.0/src/inject/elements.ts",
+          "from": 45,
+          "to": 53,
+          "what": "document.write into the isolation frame",
+          "sha256": "bd1cef7689ec234ac7bae01893e9361128a3670d684c70fe696244ab839d206c"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc07f6300c0f8cee7bf1edc60039787bc8b1",
+          "path": "player3.0/src/shared/helpers/element-helpers.ts",
+          "from": 134,
+          "to": 138,
+          "what": "createNewElement uses setAttribute",
+          "sha256": "8a8b929adcc9edfeeb5ac52ee69063a8668b10bf24429f26ecde78527cf2be9f"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc07f6300c0f8cee7bf1edc60039787bc8b1",
+          "path": "player3.0/src/components/tools-ui/play-flow/play-flow.component.tsx",
+          "from": 604,
+          "to": 609,
+          "what": "step text dangerouslySetInnerHTML",
+          "sha256": "77a7fced13523e807b17f54ec970f7f57e80a1dc88d6e20c9494caa4ae329b44"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc07f6300c0f8cee7bf1edc60039787bc8b1",
+          "path": "player3.0/window.var.js",
+          "from": 65,
+          "to": 92,
+          "what": "segment script: inline <script> and new Function",
+          "sha256": "6cde588f2c6c660c812c4caecc63d289c7381d3e6775ca9ff05b564ac029d36f"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc07f6300c0f8cee7bf1edc60039787bc8b1",
+          "path": "player3.0/src/shared/helpers/deserialize.helpers.ts",
+          "from": 45,
+          "to": 51,
+          "what": "newFunction is Sval, no sink",
+          "sha256": "9dd588368b2367b03405204c3051d67d9bed11c50cb34e46f6074b72f471b8ce"
+        }
+      ],
+      "note": "Extension mode is decided only when segment-js.js runs: the player is a content script, which the page's Trusted Types do not reach."
+    },
+    {
+      "id": "SEL-18",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A stored selector that reads the element's visible text (jQuery :contains, XPath text() or the node's string) or compares aria-label, title, placeholder or alt matches only in the language it was selected in; 5.x Studio builds its jQuery selection from the text only.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["SEL-18"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/apps/studio-extension/src/common/element-identification/element-identification.service.ts",
+          "from": 145,
+          "to": 145,
+          "what": "jQuery selectors built with useTextOnly",
+          "sha256": "97da1b98f6b5d8146a457dcb6f25abd5725d33bc85358ae30a279baa0ed3ff8e"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/client/element-identification/src/match.ts",
+          "from": 39,
+          "to": 41,
+          "what": "useTextOnly: the selection checks the text only",
+          "sha256": "ac4845064dd6b2a51cf715739663d06c5fec19d877ae30eb14c17a7f484785ef"
+        }
+      ],
+      "note": "Raised only when the item has text in two or more languages; that a translated page changes the text a selector reads is page behaviour."
+    },
+    {
+      "id": "F4-93",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A 4.x step selector (attachTo, CSS, XPath or the type 5 jQuerySelector) that reads the element's visible text or a compared localized attribute matches only in the language it was selected in.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["FL4-F4-93"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc07f6300c0f8cee7bf1edc60039787bc8b1",
+          "path": "player3.0/src/shared/helpers/element-identification.helpers.ts",
+          "from": 254,
+          "to": 268,
+          "what": "getValidDomElement runs the stored selector, the jQuerySelector for type 5",
+          "sha256": "714d60722d0913fe5c6a02f6ef95e626fa70bb42b03856ec877c655654d76ad9"
+        }
+      ],
+      "note": "Raised only when the flow has text in two or more languages (flow.name locale keys and langs.json)."
+    },
+    {
+      "id": "G5-23",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "The widget follows <html lang> only after the stored choice and the default language, and compares only its untrimmed part before \"-\" with the enabled codes, so a page in another enabled language or an enabled code with a region does not change the widget's language.",
+      "decidedBy": "F+P",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": ["LO5-G5-23"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/apps/player/src/main-content-script/locale/locale.service.ts",
+          "from": 30,
+          "to": 54,
+          "what": "locale order and the <html lang> prefix",
+          "sha256": "26a8d4eb71ac3094bde0d60e2da1acb90d18270b6be601c1e81d6acdb4d69a1f"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LOCALE"]
+    },
+    {
+      "id": "G5-24",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A field the reader's language lacks falls back to English only, never to the application's default language; the widget list drops a workflow without a name or with enabled success or feedback text missing.",
+      "decidedBy": "F",
+      "group": "Item",
+      "status": "verified",
+      "ruleIds": ["LO5-G5-24"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/shared/core/src/utilities/locale-fallback.ts",
+          "from": 18,
+          "to": 33,
+          "what": "the current row, then English only",
+          "sha256": "2815eca022dba7da58b2f1ac7d4d418241e72c167ea37ad504b6874315074e62"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/shared/core/src/constants.ts",
+          "from": 5,
+          "to": 5,
+          "what": "DEFAULT_LOCALE = 'en'",
+          "sha256": "58977ec8c75871414e3e3db64921802b9649441ce4e885cb808b4480ca361897"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/workflow.mapper.ts",
+          "from": 38,
+          "to": 43,
+          "what": "workflow dropped without name, success or feedback text",
+          "sha256": "6f7c87a63b525203d7c24b59eb8f06dbf08e3ffeff67e9e1c23a3aae1cb909ec"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-LOCALE"]
+    },
+    {
+      "id": "SPA5-01",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "5.x re-checks only the widget restriction on pushState, replaceState, popstate and hashchange; rules run again after a DOM change, a changed storage or window value (every 500 ms) or every 5 s when a rule reads the date or user activity, so a rule on the moved part of the address keeps its earlier result until then.",
+      "decidedBy": "F+P",
+      "group": "Rules",
+      "status": "verified",
+      "ruleIds": ["SPA5-01"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/client/rules-evaluation/src/main-world/history-change-observer.ts",
+          "from": 20,
+          "to": 48,
+          "what": "history and hash changes reported",
+          "sha256": "6e8f69cb674b4e74f152fb3a117c4dbd4635cf31124f4c516006aed028841e7c"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/apps/player/src/main-content-script/messaging/window-ipc.service.ts",
+          "from": 58,
+          "to": 58,
+          "what": "pageHistoryChanged re-checks the widget restriction only",
+          "sha256": "20ed7972b1c9988c222cf2c723506b924451d2b8efc00023fcfeb19a0617a4ef"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/apps/player/src/main-content-script/messaging/tool-items-ipc.service.ts",
+          "from": 172,
+          "to": 174,
+          "what": "rules run again on DOM change",
+          "sha256": "aac8d03ea5294b02dc566185d910221e2dc1eab3325d516d47fdb522b9bea0d0"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/client/rules-evaluation/src/main-world/storage-observer.service.ts",
+          "from": 14,
+          "to": 14,
+          "what": "500 ms storage look",
+          "sha256": "1c345195b22dd77fb781ac0c1f79a4bcbb632a33d889ccf60eafd5ee812edbdc"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/client/rules-evaluation/src/main-world/storage-observer.service.ts",
+          "from": 52,
+          "to": 59,
+          "what": "a changed storage value re-runs rules",
+          "sha256": "cc6853c345222616329fbc81e406f8a665172e30254639832fb40411cb26cd52"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/client/rules-evaluation/src/evaluation/rule-evaluation.service.ts",
+          "from": 177,
+          "to": 184,
+          "what": "5 s timer only for time-based rules",
+          "sha256": "e5a0447d4b10ad91b00db3553f10bd197f9d3d146fa3ce94ddf0e0f4b9c5cd45"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998aa439ae86129db38c40c4bf69796e00ca",
+          "path": "packages/libs/client/rules-engine/src/helpers/page.ts",
+          "from": 17,
+          "to": 40,
+          "what": "page.url/path/search/hash/params from location",
+          "sha256": "4d0e2ee976286aaffc1470794e5680dabacaee2a70bf3ae0f9042dd68b5f1161"
+        }
+      ],
+      "note": "The Agent reads which address parts moved since the navigation entry; a row needs a rule key built from a moved part.",
+      "symptoms": ["S-LIST", "S-LAUNCH", "S-AUTO", "S-STEP"]
+    },
+    {
+      "id": "SPA4-01",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "4.x watches no address change for content: pages and rules are checked again only after a DOM change, and a running flow's current step is not reset, so a step of the earlier screen is looked for until its wait ends the run.",
+      "decidedBy": "F+P",
+      "group": "Rules",
+      "status": "verified",
+      "ruleIds": ["SPA4-01"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc07f6300c0f8cee7bf1edc60039787bc8b1",
+          "path": "player3.0/src/services/url-hash-change.enroll.ts",
+          "from": 6,
+          "to": 10,
+          "what": "hashchange feeds the hash-change message only",
+          "sha256": "d4dbdbd1acb892a2744b6165c937dc2bb46eb9e58cc6240ecae727d3c137475d"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc07f6300c0f8cee7bf1edc60039787bc8b1",
+          "path": "player3.0/src/services/frame.enroll.ts",
+          "from": 31,
+          "to": 35,
+          "what": "frames checked again on DOM change",
+          "sha256": "4aec6f6d6484924b7f6dd381a674fbf2152e0a2691fa0e35613ae2e615c3a1e3"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc07f6300c0f8cee7bf1edc60039787bc8b1",
+          "path": "player3.0/src/components/app/rule-engine/rule-engine.effects.ts",
+          "from": 86,
+          "to": 91,
+          "what": "rules run again on DOM change",
+          "sha256": "fabbf60198b5f4feb812cf7b8839141dcbe0c9525b87a1400b9009a465f5085e"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc07f6300c0f8cee7bf1edc60039787bc8b1",
+          "path": "player3.0/src/services/dom-tracking.service.ts",
+          "from": 94,
+          "to": 99,
+          "what": "DOM changes debounced 100 ms",
+          "sha256": "97c1db95c87323f3514e257b750a5ccc5baa195215599077c978bcf21e00570f"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc07f6300c0f8cee7bf1edc60039787bc8b1",
+          "path": "player3.0/src/services/play-flow.service.ts",
+          "from": 238,
+          "to": 266,
+          "what": "the current step is looked for again every 1-2 s",
+          "sha256": "4ea649a864f5b09838a26c8f77f03215ff829e1ad36ca2cbedc5c87cd44c123a"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc07f6300c0f8cee7bf1edc60039787bc8b1",
+          "path": "player3.0/src/components/tools-ui/play-flow/play-flow.effects.ts",
+          "from": 300,
+          "to": 302,
+          "what": "the step's wait ends the run",
+          "sha256": "e762e122b545dcc3782691994bee47589fd0b0c1696dc49dfde2f5d6141106fd"
+        }
+      ],
+      "note": "Which address part each getPage* function reads is taken from its name (react-components/new_rules_engine/src/utils/types.ts); the evaluator is an external package. The running-step part is raised only when the step's element is absent or not read here.",
+      "symptoms": ["S-LIST", "S-LAUNCH", "S-AUTO", "S-STEP"]
     }
   ],
   "examined": [

@@ -25,7 +25,9 @@ function probeMatching(count: number) {
             matchCount: selector === START_SELECTOR ? count : 1,
             renderedCount: selector === START_SELECTOR ? count : 1,
             brokenHostIndex: null,
+            brokenHostCause: null,
             shadowMatches: 0,
+            closedShadowMatches: 0,
             chosen:
               selector === START_SELECTOR && count === 0
                 ? null

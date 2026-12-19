@@ -8,11 +8,23 @@
  */
 import type { SelectorRef } from "@apty/agent-core";
 import {
+  type FrameRead4x,
+  type FrameStep4x,
+  frameElements4xOnTab,
+} from "./frame-elements-4x.js";
+import {
   type CspAllows,
+  type PageCsp,
   pageCspAllows,
   pageCspBlocksEval,
+  pageCspOf,
 } from "./page-csp.js";
 import { type ScriptLookups, scriptLookupsOnTab } from "./script-lookups.js";
+import {
+  type ShadowRead4x,
+  type ShadowStep4x,
+  shadowElements4xOnTab,
+} from "./shadow-4x.js";
 import { tabAptyPage } from "./tab-page.js";
 import {
   type WorldReadRequest,
@@ -22,16 +34,20 @@ import {
 
 export interface Page4xRequest {
   baseTag?: string;
-  /** stepId → CSS (type 3) or XPath (type 4) selector. */
-  steps: Array<{ id: string; type: 3 | 4; selector: string }>;
+  /** stepId → CSS (type 3) or XPath (type 4) selector, and the frame it is looked for in. */
+  steps: FrameStep4x[];
   /** SCR-08: the scripts' element lookups, counted on the top frame. */
   lookups?: SelectorRef[];
   /** SCR-09: the window paths, storage keys and segment variables to look for. */
   worldReads?: WorldReadRequest;
+  /** F4-89/F4-90: the top page's picked steps that name shadow hosts, and its CSS steps. */
+  shadowSteps?: ShadowStep4x[];
 }
 
 export interface Page4xRead {
   url: string;
+  /** The parts of the address that changed since the document loaded (its navigation entry); absent when unknown. */
+  routeMoved?: ("path" | "search" | "hash")[];
   htmlLang?: string;
   browserLanguage?: string;
   storedLocale: string | null;
@@ -39,6 +55,10 @@ export interface Page4xRead {
   sessionFractions: string | null;
   baseTagPresent?: boolean;
   elements: Record<string, "present" | "not_visible" | "absent" | "unknown">;
+  /** The same lookups in each child frame; absent when the frame tree was not read. */
+  frames?: FrameRead4x[];
+  /** F4-89/F4-90: each shadow step's lookup, by step ID. */
+  shadow?: Record<string, ShadowRead4x>;
   storageBlocked?: boolean;
   /**
    * `<letznav-app-player>` (`index.tsx:167-179`): absent, rendered, or an
@@ -59,6 +79,8 @@ export interface Page4xRead {
   cspMeta?: string;
   /** What the page CSP allows (SCR-12); empty when no policy is known. */
   cspAllows?: CspAllows;
+  /** The page's CSP policies (LD4-CSP-01); absent when none was read. */
+  csp?: PageCsp;
   /** The 4.x player's mode, from the page probe. */
   mode?: "extension" | "injected";
   /** SCR-11: the keys of the injected player's segment-script result. */
@@ -250,8 +272,23 @@ export function readPage4xInPage(request: Page4xRequest): Page4xRead {
     scriptDirective.includes("'unsafe-inline'") &&
     !/'nonce-|'sha(256|384|512)-|'strict-dynamic'/.test(scriptDirective);
   const lang = document.documentElement.getAttribute("lang");
+  let routeMoved: ("path" | "search" | "hash")[] | undefined;
+  try {
+    const entry = performance.getEntriesByType("navigation")[0];
+    const loaded = entry?.name ? new URL(entry.name) : undefined;
+    const now = new URL(location.href);
+    if (loaded && loaded.origin === now.origin) {
+      routeMoved = [];
+      if (loaded.pathname !== now.pathname) routeMoved.push("path");
+      if (loaded.search !== now.search) routeMoved.push("search");
+      if (loaded.hash !== now.hash) routeMoved.push("hash");
+    }
+  } catch {
+    routeMoved = undefined;
+  }
   return {
     url: location.href.slice(0, 4096),
+    ...(routeMoved ? { routeMoved } : {}),
     ...(lang ? { htmlLang: lang.slice(0, 32) } : {}),
     ...(navigator.language
       ? { browserLanguage: navigator.language.slice(0, 32) }
@@ -313,17 +350,23 @@ export async function readPage4xOnTab(
     const read = first?.result as Page4xRead | undefined;
     if (!read) return undefined;
     const { cspMeta, cspBlocksEval: _metaOnly, ...rest } = read;
-    const [blocks, allows, probe, lookups, worldReads] = await Promise.all([
-      pageCspBlocksEval(tabId, cspMeta),
-      pageCspAllows(tabId, cspMeta),
-      tabAptyPage(tabId)
-        .probe()
-        .catch(() => undefined),
-      scriptLookupsOnTab(tabId, request.lookups ?? []),
-      request.worldReads
-        ? worldReadsOnTab(tabId, request.worldReads)
-        : Promise.resolve(undefined),
-    ]);
+    const [blocks, allows, csp, probe, lookups, worldReads, frames, shadow] =
+      await Promise.all([
+        pageCspBlocksEval(tabId, cspMeta),
+        pageCspAllows(tabId, cspMeta),
+        pageCspOf(tabId, cspMeta ? [cspMeta] : []),
+        tabAptyPage(tabId)
+          .probe()
+          .catch(() => undefined),
+        scriptLookupsOnTab(tabId, request.lookups ?? []),
+        request.worldReads
+          ? worldReadsOnTab(tabId, request.worldReads)
+          : Promise.resolve(undefined),
+        frameElements4xOnTab(tabId, request.steps ?? []).catch(() => undefined),
+        shadowElements4xOnTab(tabId, request.shadowSteps ?? []).catch(
+          () => undefined,
+        ),
+      ]);
     const mode =
       probe?.ok && probe.config.version === "4.x"
         ? probe.config.mode
@@ -342,6 +385,7 @@ export async function readPage4xOnTab(
     const withAllows = {
       ...rest,
       cspAllows: allows,
+      ...(csp ? { csp } : {}),
       ...(mode ? { mode } : {}),
       ...(probe?.ok &&
       probe.config.version === "4.x" &&
@@ -352,6 +396,8 @@ export async function readPage4xOnTab(
       ...(segmentData ? { segmentData } : {}),
       ...(lookups ? { lookups } : {}),
       ...(worldReads ? { worldReads } : {}),
+      ...(frames ? { frames } : {}),
+      ...(shadow ? { shadow } : {}),
     };
     return blocks === undefined
       ? withAllows

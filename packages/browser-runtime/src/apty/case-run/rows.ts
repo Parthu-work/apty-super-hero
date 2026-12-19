@@ -56,9 +56,21 @@ export function createRowChannel(): RowChannel {
   };
 }
 
+/** A content file the Agent's own request took longer than this to read is reported as slow. */
+const SLOW_FILE_MS = 3_000;
+
 function doneRow(
   result: AptyFileResult,
-): Pick<ChecklistRow, "status" | "reason"> {
+): Pick<ChecklistRow, "status" | "reason" | "ruleId" | "evidence"> {
+  if (result.ok && (result.durationMs ?? 0) > SLOW_FILE_MS) {
+    const took = Math.round((result.durationMs ?? 0) / 100) / 10;
+    return {
+      status: "info",
+      ruleId: "LOAD-01",
+      reason: `Read, but it took ${took} s to arrive from the content host. Content that needs this file cannot show before it arrives, so a host this slow delays it.`,
+      evidence: [`request time: ${result.durationMs} ms`],
+    };
+  }
   if (result.ok) return { status: "pass" };
   switch (result.failure) {
     case "not_published":

@@ -94,6 +94,18 @@ function requiredStepWait(evidence: ClientEvidence): {
   return { seconds: current, olderSeconds: DEFAULT_TIMEOUT_S };
 }
 
+/** The wait a step's element gets before the player skips it (optional) or calls it broken. */
+export function stepWait5x(
+  evidence: ClientEvidence,
+  step: Rec,
+): { seconds: number; olderSeconds?: number } {
+  // flow-step.mapper.ts:47-50: an optional step's own timeout, when set, replaces the default wait.
+  return step.enableOptional === true &&
+    typeof step.optionalTimeOut === "number"
+    ? { seconds: step.optionalTimeOut }
+    : requiredStepWait(evidence);
+}
+
 /** How often a split checks its rule: 5 times before SPLIT_WAIT_FROM; from it, the split's own wait (5 to 60 s). */
 function splitTries(
   waitForSplit: unknown,
@@ -162,11 +174,7 @@ export function stepPlayGates(
   if (!step) return gates;
 
   const optional = step.enableOptional === true;
-  // flow-step.mapper.ts:47-50: an optional step's own timeout, when set, replaces the default wait.
-  const wait =
-    optional && typeof step.optionalTimeOut === "number"
-      ? { seconds: step.optionalTimeOut }
-      : requiredStepWait(evidence);
+  const wait = stepWait5x(evidence, step);
   const timeout = wait.seconds;
   const after = optional
     ? "the step is skipped"

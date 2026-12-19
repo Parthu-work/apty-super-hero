@@ -177,6 +177,42 @@ describe("Block B-4 4.x platform rows (D-17 … D-27)", () => {
     ).toBeUndefined();
   });
 
+  it("LD4-CSP-01: Trusted Types in Extension mode are decided by whether window.var.js runs a segment script, and not shown without one", () => {
+    const tt = {
+      policies: ["require-trusted-types-for 'script'; trusted-types 'none'"],
+      headerRead: true,
+    };
+    const segment = (text: string): LoadedFile => ({
+      name: "segment-js.js",
+      status: "ok",
+      text,
+    });
+    const page: PageFacts4x = { mode: "extension", csp: tt };
+    const withScript = row(
+      run(page, undefined, ["S-WIDGET"], [segment("return { tier: 1 };")]),
+      "LD4-CSP-01",
+    );
+    expect(withScript).toMatchObject({ status: "fail" });
+    expect(
+      issues(run(page, undefined, ["S-WIDGET"], [segment("return {};")])),
+    ).toContain("LD4-CSP-01");
+    expect(
+      row(
+        run(page, undefined, ["S-WIDGET"], [segment('{"status":404}')]),
+        "LD4-CSP-01",
+      ),
+    ).toBeUndefined();
+    expect(candidates(run(page, undefined, ["S-WIDGET"]))).toContain(
+      "LD4-CSP-01",
+    );
+    expect(
+      row(
+        run({ mode: "extension", csp: { policies: [], headerRead: true } }),
+        "LD4-CSP-01",
+      )?.status,
+    ).toBe("pass");
+  });
+
   it("D-23: the injected config cache gives the minutes until flag changes apply", () => {
     const live = run({
       mode: "injected",

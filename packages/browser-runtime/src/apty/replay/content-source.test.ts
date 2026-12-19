@@ -889,6 +889,26 @@ describe("fetchFile", () => {
     expect(paths).toHaveLength(3);
   });
 
+  it("times its own request for a file, and a copy it already held carries no time", async () => {
+    let clock = 1_000;
+    const served = host({ [`${T}/app-urls.json`]: APP_URLS });
+    const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      clock += 4_200;
+      return served.fetchImpl(input, init);
+    }) as typeof fetch;
+    const { replay, context } = await ready(
+      {},
+      { now: () => clock, fetchImpl },
+    );
+    expect(await replay.fetchFile(context, "app-urls.json")).toMatchObject({
+      ok: true,
+      durationMs: 4_200,
+    });
+    const again = await replay.fetchFile(context, "app-urls.json");
+    expect(again).toMatchObject({ ok: true, fromCache: true });
+    expect(again).not.toHaveProperty("durationMs");
+  });
+
   it("keeps the case's copy, and asks again conditionally when told to", async () => {
     const files: Record<string, Served> = {
       [`${T}/app-urls.json`]: {

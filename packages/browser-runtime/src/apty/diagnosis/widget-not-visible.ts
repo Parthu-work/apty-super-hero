@@ -36,6 +36,7 @@ import {
   texts,
 } from "./pack-kit.js";
 import { regexOutcomeOf } from "./regex-outcomes.js";
+import { restriction5x } from "./restriction-5x.js";
 import { decidingText } from "./rule-rows.js";
 import type {
   Cause,
@@ -1013,26 +1014,69 @@ function audienceStep(
 const envIdOf = (evidence: ClientEvidence, matched: string | undefined) =>
   matched ?? evidence.envId?.replace(/^env-/, "");
 
-function restrictionGate(evidence: ClientEvidence): GateResult | undefined {
-  const widgetConfig = (
-    (jsonOf(evidence, "app-data.json") as Rec | undefined)?.config as
-      | Rec
-      | undefined
-  )?.widgetConfig as Rec | undefined;
-  const count = Array.isArray(widgetConfig?.restrictionPatterns)
-    ? (widgetConfig.restrictionPatterns as unknown[]).length
-    : 0;
-  if (count === 0) return undefined;
-  return gate(
-    "restriction",
-    "unknown",
-    "WNV-06",
-    "restrictionPatterns",
-    `${count} restriction pattern(s) are set; they can hide the whole widget. Check them in Admin.`,
-    { count },
-    [`app-data.json: ${count} restriction pattern(s)`],
-    "1496842241",
-  );
+const CARD_RESTRICTION = "1496842241";
+
+/** WNV-10: whether a restriction pattern hides the widget on this page (`restriction-5x.ts`). */
+export function restrictionStep(
+  evidence: ClientEvidence,
+  pageUrl?: string,
+): { gate: GateResult; cause?: Cause } | undefined {
+  const restriction = restriction5x(evidence, pageUrl);
+  if (restriction.state === "none") return undefined;
+  if (restriction.state === "restricted") {
+    const summary = `The restriction pattern "${restriction.pattern}" matches this page, so the 5.x player shows nothing here: no widget, no balloon and no auto-trigger.`;
+    return {
+      gate: gate(
+        "restriction",
+        "fail",
+        "WNV-10",
+        "restrictedHere",
+        summary,
+        { pattern: restriction.pattern },
+        [`app-data.json: restrictionPatterns contains ${restriction.pattern}`],
+        CARD_RESTRICTION,
+      ),
+      cause: {
+        ruleId: "WNV-10",
+        cardPageId: CARD_RESTRICTION,
+        params: { pattern: restriction.pattern },
+        summary,
+        fix: "In Admin, Application settings → Widget, remove or narrow the restriction pattern so it does not match this page's address, then publish and reload.",
+        evidence: [
+          `pattern: ${restriction.pattern}`,
+          `page: ${restriction.pageUrl}`,
+        ],
+      },
+    };
+  }
+  if (restriction.state === "clear") {
+    return {
+      gate: gate(
+        "restriction",
+        "pass",
+        "WNV-10",
+        "restrictionClear",
+        `None of the ${restriction.count} restriction pattern(s) matches this page.`,
+        { count: restriction.count },
+        restriction.invalid.map(
+          (p) => `"${p}" is not a valid pattern; the player drops it`,
+        ),
+        CARD_RESTRICTION,
+      ),
+    };
+  }
+  return {
+    gate: gate(
+      "restriction",
+      "unknown",
+      "WNV-10",
+      "restrictionPatterns",
+      `${restriction.count} restriction pattern(s) are set; they can hide the whole widget, and they were not run on this page.`,
+      { count: restriction.count },
+      [`app-data.json: ${restriction.count} restriction pattern(s)`],
+      CARD_RESTRICTION,
+    ),
+  };
 }
 
 /**
@@ -1175,8 +1219,11 @@ export function diagnoseWidgetNotVisible(
   gates.push(...audience.gates);
   causes.push(...audience.causes);
   if (audience.next) nexts.push(audience.next);
-  const restriction = restrictionGate(evidence);
-  if (restriction) gates.push(restriction);
+  const restriction = restrictionStep(evidence, pageUrl);
+  if (restriction) {
+    gates.push(restriction.gate);
+    if (restriction.cause) causes.push(restriction.cause);
+  }
 
   const notChecked: NotChecked[] = [
     "membership",

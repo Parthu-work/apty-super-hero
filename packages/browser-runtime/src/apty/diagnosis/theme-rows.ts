@@ -113,7 +113,7 @@ export function runTheme5x(input: GroupInputBase): GroupOutput {
       label: "Apty's fonts: not checked against this page's security policy",
       status: "unknown",
       reason:
-        "The player adds its fonts as an inline style that loads them from Apty's font host; a page policy that blocks inline styles or that host makes the widget use the system fonts. The Agent does not read the page's policy on 5.x.",
+        "The player adds its fonts as an inline style that loads them from Apty's font host; a page policy that blocks inline styles or that host makes the widget use the system fonts. The Agent checks the page's policy against both for the Injected player only, in the Load rows.",
     },
     {
       ...row("TH5-C-21", "C-21", "launcher-style"),

@@ -10,7 +10,9 @@ import {
   flowStepsFile,
   resolveFlows,
 } from "../diagnosis/content-not-visible-4x.js";
+import { framePath4x } from "../diagnosis/element-frames-4x.js";
 import { flow4x } from "../diagnosis/flow-4x.js";
+import { anchorProbes4x } from "../diagnosis/frames-4x.js";
 import { namedItem4x } from "../diagnosis/item-gates-4x.js";
 import { kc4x } from "../diagnosis/kc-4x.js";
 import { launcher4x } from "../diagnosis/launcher-4x.js";
@@ -25,9 +27,11 @@ import {
   type Rec,
   records,
   text,
+  texts,
 } from "../diagnosis/pack-kit.js";
 import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
 import { platform4x } from "../diagnosis/platform-4x.js";
+import { routeChange4x } from "../diagnosis/route-change.js";
 import { ruleProbes4x } from "../diagnosis/rule-inputs-4x.js";
 import { keptRows } from "../diagnosis/schema-causes.js";
 import { theme4x } from "../diagnosis/theme-rows.js";
@@ -36,6 +40,7 @@ import type { ClientEvidence, LoadedFile } from "../diagnosis/types.js";
 import { userHistory4x } from "../diagnosis/user-history-4x.js";
 import { validation4x } from "../diagnosis/validation-4x.js";
 import type { Page4xRead, Page4xRequest } from "../probes/page-4x.js";
+import type { ShadowStep4x } from "../probes/shadow-4x.js";
 import {
   scriptLookupRefs,
   scripts4x,
@@ -55,6 +60,7 @@ export const GROUPS_4X: readonly CaseGroup<PageFacts4x>[] = [
   kc4x,
   onboarding4x,
   language4x,
+  routeChange4x,
   activities4x,
   theme4x,
   userHistory4x,
@@ -95,17 +101,43 @@ function rulesOfFlow(
   );
 }
 
-/** What to ask the page: app-data's base tag, each CSS or XPath step and each rule element (A-4). */
-/** A 4.x selector the page probe runs: CSS (type 3) or XPath (type 4). */
+/** A 4.x selector the page probe runs: CSS (type 3) or XPath (type 4), with the frames it is looked for in. */
 function probedSelector(
   rec: Rec,
-): { type: 3 | 4; selector: string } | undefined {
+): Omit<Page4xRequest["steps"][number], "id"> | undefined {
   const type = Number(rec.elementIdentificationType);
   const selector =
     type === 3 ? text(rec.CSS) : type === 4 ? text(rec.XPath) : undefined;
-  return selector && (type === 3 || type === 4)
-    ? { type, selector }
-    : undefined;
+  if (!selector || (type !== 3 && type !== 4)) return undefined;
+  const framePath = framePath4x(rec);
+  return framePath.length > 0
+    ? { type, selector, framePath }
+    : { type, selector };
+}
+
+/**
+ * F4-89/F4-90: a top-page step the shadow read looks up: a picked step that
+ * names shadow hosts (its `attachTo` in the root they open), or a CSS step,
+ * which the player looks up in the document only.
+ */
+function shadowStep4x(step: Rec): ShadowStep4x[] {
+  if (framePath4x(step).length > 0 || step.stepType === "Floating") return [];
+  const type = Number(step.elementIdentificationType);
+  const shadowRoots = texts(step.shadowRoots);
+  const selector =
+    type === 1 && shadowRoots.length > 0
+      ? text(step.attachTo)
+      : type === 3
+        ? text(step.CSS)
+        : undefined;
+  if (!selector) return [];
+  return [
+    {
+      id: String(step.id),
+      selector,
+      shadowRoots: type === 1 ? shadowRoots : [],
+    },
+  ];
 }
 
 const TOOL_FILES_4X: Partial<
@@ -149,7 +181,9 @@ export function page4xRequest(
   const steps = flowId ? records(jsonOf(evidence, flowStepsFile(flowId))) : [];
   const lookups = scriptLookupRefs("4.x", evidence);
   const worldReads = scriptWorldReadRequest("4.x", evidence);
+  const shadowSteps = steps.flatMap(shadowStep4x);
   return {
+    ...(shadowSteps.length > 0 ? { shadowSteps } : {}),
     ...(baseTag ? { baseTag } : {}),
     ...(lookups.length > 0 ? { lookups } : {}),
     ...(worldReads.isolated.length + worldReads.main.length > 0
@@ -160,6 +194,7 @@ export function page4xRequest(
         const probed = probedSelector(step);
         return probed ? [{ id: String(step.id), ...probed }] : [];
       })
+      .concat(anchorProbes4x(evidence, steps))
       .concat(
         flowId
           ? rulesOfFlow(evidence, flowId, steps).flatMap(ruleProbes4x)
@@ -177,6 +212,7 @@ export function pageFacts4x(
   const pageMode = mode ?? read.mode;
   return {
     url: read.url,
+    ...(read.routeMoved ? { routeMoved: read.routeMoved } : {}),
     ...(pageMode ? { mode: pageMode } : {}),
     ...(read.htmlLang ? { htmlLang: read.htmlLang } : {}),
     ...(read.browserLanguage ? { browserLanguage: read.browserLanguage } : {}),
@@ -195,6 +231,8 @@ export function pageFacts4x(
       ? { baseTagPresent: read.baseTagPresent }
       : {}),
     elements: read.elements,
+    ...(read.frames ? { frames: read.frames } : {}),
+    ...(read.shadow ? { shadow: read.shadow } : {}),
     ...(read.playerRoot ? { playerRoot: read.playerRoot } : {}),
     ...(read.windowVarJs !== undefined
       ? { windowVarJs: read.windowVarJs }
@@ -203,6 +241,7 @@ export function pageFacts4x(
       ? { cspBlocksEval: read.cspBlocksEval }
       : {}),
     ...(read.cspAllows ? { cspAllows: read.cspAllows } : {}),
+    ...(read.csp ? { csp: read.csp } : {}),
     ...(read.segmentData ? { segmentData: read.segmentData } : {}),
     ...(read.lookups ? { lookups: read.lookups } : {}),
     ...(read.worldReads ? { worldReads: read.worldReads } : {}),

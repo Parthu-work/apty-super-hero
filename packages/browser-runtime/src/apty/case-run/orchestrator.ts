@@ -28,6 +28,7 @@ export interface CaseGroup<Page> {
     evidence: ClientEvidence;
     symptoms: readonly SymptomId[];
     query?: string;
+    step?: number;
     page: Page;
     now: number;
   }): GroupOutput;
@@ -37,6 +38,8 @@ export interface CaseRunInput<Page> {
   version: "4.x" | "5.x";
   symptoms: readonly SymptomId[];
   query?: string;
+  /** The workflow step the SE named, 1-based. */
+  step?: number;
   groups: readonly CaseGroup<Page>[];
   /** Reads content files through the case's one replay (each file fetched once per case). */
   load(names: readonly string[]): Promise<ClientEvidence>;
@@ -128,6 +131,7 @@ export async function runCase<Page>(
         evidence,
         symptoms,
         ...(input.query ? { query: input.query } : {}),
+        ...(input.step ? { step: input.step } : {}),
         page,
         now: input.now,
       }),

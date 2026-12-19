@@ -6,7 +6,11 @@
  * else the first match); XPath takes the first HTML element it matches,
  * rendered or not, as the player's `document.evaluate` lookup does.
  */
-import { playSelection } from "./apty-selector.js";
+import {
+  type BrokenHostCause,
+  closedShadowHost,
+  playSelection,
+} from "./apty-selector.js";
 import { querySelectorAllDeep } from "./composed-tree.js";
 import { isElementRendered, resetDesPerformanceCaches } from "./des-engine.js";
 
@@ -27,8 +31,12 @@ export interface StoredElementTest {
   renderedCount: number;
   /** The first shadow host selector that found no open root; the lookup then ran against the document. */
   brokenHostIndex: number | null;
-  /** Matches inside open shadow roots, which a lookup in the document never reaches; counted only when the lookup found nothing. */
+  /** Why that host opened no root. */
+  brokenHostCause: BrokenHostCause | null;
+  /** Matches inside shadow roots whose hosts are all open, which a lookup in the document never reaches; counted only when the lookup found nothing. */
   shadowMatches: number;
+  /** Matches behind at least one closed shadow root, which the player can never reach; counted only when the lookup found nothing. */
+  closedShadowMatches: number;
   /** The element the player would take. */
   chosen: { rendered: boolean; inViewport: boolean } | null;
   /**
@@ -135,7 +143,9 @@ export function testStoredElement(
     matchCount: 0,
     renderedCount: 0,
     brokenHostIndex: null,
+    brokenHostCause: null,
     shadowMatches: 0,
+    closedShadowMatches: 0,
     chosen: null,
     ...(target.framePath
       ? { onFramePath: onFramePath(doc, target.framePath) }
@@ -159,18 +169,22 @@ export function testStoredElement(
     { selector: target.selector, shadowRoots: target.shadowRoots },
     doc,
   );
+  const inShadow =
+    played.matchCount === 0
+      ? querySelectorAllDeep(doc, target.selector, MAX_SHADOW_MATCHES).filter(
+          (el) => el.getRootNode() !== doc,
+        )
+      : [];
+  const closed = inShadow.filter((el) => closedShadowHost(el) !== null);
   return {
     ...empty,
     invalid: false,
     matchCount: played.matchCount,
     renderedCount: played.renderedCount,
     brokenHostIndex: played.brokenHostIndex,
-    shadowMatches:
-      played.matchCount === 0
-        ? querySelectorAllDeep(doc, target.selector, MAX_SHADOW_MATCHES).filter(
-            (el) => el.getRootNode() !== doc,
-          ).length
-        : 0,
+    brokenHostCause: played.brokenHostCause,
+    shadowMatches: inShadow.length - closed.length,
+    closedShadowMatches: closed.length,
     chosen: describeChosen(played.element),
   };
 }

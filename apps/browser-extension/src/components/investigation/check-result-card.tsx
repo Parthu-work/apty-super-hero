@@ -415,6 +415,12 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
   "SEL-06": {
     summary: "checkPack.rule.SEL-06.summary",
     fix: "checkPack.rule.SEL-06.fix",
+    variants: {
+      hostChain: {
+        summary: "checkPack.rule.SEL-06-hostChain.summary",
+        fix: "checkPack.rule.SEL-06-hostChain.fix",
+      },
+    },
   },
   "SEL-07": {
     summary: "checkPack.rule.SEL-07.summary",
@@ -449,6 +455,40 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
   "SEL-13": {
     summary: "checkPack.rule.SEL-13.summary",
     fix: "checkPack.rule.SEL-13.fix",
+    variants: {
+      renamed: {
+        summary: "checkPack.rule.SEL-13-renamed.summary",
+        fix: "checkPack.rule.SEL-13-renamed.fix",
+      },
+    },
+  },
+  "SEL-15": {
+    summary: "checkPack.rule.SEL-15.summary",
+    fix: "checkPack.rule.SEL-15.fix",
+    variants: {
+      behindClosed: {
+        summary: "checkPack.rule.SEL-15-behindClosed.summary",
+        fix: "checkPack.rule.SEL-15-behindClosed.fix",
+      },
+    },
+  },
+  "SEL-16": {
+    summary: "checkPack.rule.SEL-16.summary",
+    fix: "checkPack.rule.SEL-16.fix",
+  },
+  "SEL-17": {
+    summary: "checkPack.rule.SEL-17.summary",
+    fix: "checkPack.rule.SEL-17.fix",
+    variants: {
+      workflow: {
+        summary: "checkPack.rule.SEL-17-workflow.summary",
+        fix: "checkPack.rule.SEL-17-workflow.fix",
+      },
+    },
+  },
+  "SEL-18": {
+    summary: "checkPack.rule.SEL-18.summary",
+    fix: "checkPack.rule.SEL-18.fix",
   },
   "DOM-01": {
     summary: "checkPack.rule.DOM-01.summary",

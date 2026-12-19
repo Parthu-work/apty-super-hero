@@ -4,6 +4,7 @@ export * from "./apty-engine/merge.js";
 export {
   type AptySelection,
   type AptySelectorFacts,
+  type BrokenHostCause,
   captureSelection,
   captureSelector,
   playSelection,

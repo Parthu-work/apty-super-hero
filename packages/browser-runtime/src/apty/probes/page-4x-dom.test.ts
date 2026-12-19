@@ -109,3 +109,21 @@ describe("readPage4xInPage: step IDs are Apty content's", () => {
     ]);
   });
 });
+
+describe("readPage4xInPage: in-page navigation since load (SPA4-01)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    history.replaceState(null, "", "/");
+  });
+
+  it("names the parts of the address that moved, and leaves them out when the load is unknown", () => {
+    vi.spyOn(performance, "getEntriesByType").mockReturnValue([
+      { name: `${location.origin}/leads` },
+    ] as unknown as PerformanceEntry[]);
+    history.replaceState(null, "", "/leads?view=all");
+    expect(readPage4xInPage({ steps: [] }).routeMoved).toEqual(["search"]);
+    vi.restoreAllMocks();
+    vi.spyOn(performance, "getEntriesByType").mockReturnValue([]);
+    expect(readPage4xInPage({ steps: [] })).not.toHaveProperty("routeMoved");
+  });
+});

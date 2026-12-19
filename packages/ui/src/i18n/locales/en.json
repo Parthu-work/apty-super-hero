@@ -2163,6 +2163,8 @@
       "widgetMirrorPending": "The application-level widget setting ({{app}}) differs from Production's ({{production}}); players before 5.2.4 still use the older one",
       "widgetSegmentsMissing": "Not all of the widget's segments are in segment.json here: {{segments}}",
       "restrictionPatterns": "{{count}} restriction pattern(s) set; they can hide the whole widget",
+      "restrictedHere": "✗ The restriction pattern “{{pattern}}” matches this page",
+      "restrictionClear": "No restriction pattern matches this page",
       "logsUnavailable": "The Apty Client's logs could not be read: {{failureText}}",
       "pageConsoleUnavailable": "The page's console could not be read: {{failureText}}",
       "noPageConsole": "No web page is open in this tab, so its console was not read",
@@ -2196,7 +2198,14 @@
       "framePathDepth": "{{where}}: its frame path names {{depth}} frame level(s), but the element is at depth {{found}}",
       "framePathOther": "{{where}}: no match in the frame its path leads to, {{count}} in another frame at that level",
       "shadowScope": "{{where}}: matches {{count}} inside a shadow root its stored lookup does not enter",
-      "brokenShadowHost": "{{where}}: shadow host selector {{index}} of {{total}} finds no open shadow root",
+      "brokenShadowHost": "{{where}}: shadow host selector {{index}} of {{total}} matches nothing, so the player searches the document instead",
+      "closedShadowRoot": "{{where}}: shadow host {{index}} of {{total}} has a closed shadow root, which the player cannot open",
+      "closedShadowScope": "{{where}}: matches {{count}} only behind a closed shadow root, which the player cannot open",
+      "shadowHostNotUpgraded": "{{where}}: shadow host {{index}} of {{total}} is a custom element not defined yet, so it has no shadow root yet",
+      "shadowHostNoRoot": "{{where}}: shadow host selector {{index}} of {{total}} finds an element with no shadow root",
+      "shadowHostFallback": "{{where}}: shadow host {{index}} of {{total}} opens no root, so the player searched the document and found {{count}} other element(s)",
+      "shadowChangesUnwatched": "{{count}} element(s) sit inside shadow roots, and changes there are not watched (shadow DOM support is off)",
+      "shadowChangesWatched": "{{count}} element(s) sit inside shadow roots, and changes there are watched (shadow DOM support is on)",
       "framesSilent": "{{where}}: matches nothing in the frames that answered; {{silent}} frame(s) did not answer",
       "noMatch": "{{where}}: the stored selector matches nothing on this page",
       "noMatchHere": "{{where}}: matches nothing on this page, which is expected if it runs on another page",
@@ -2205,6 +2214,7 @@
       "outOfView": "{{where}}: matches one rendered element outside the visible part of the page",
       "oneMatch": "{{where}}: matches exactly one rendered element in view",
       "dynamicValue": "{{where}}: holds {{count}} generated-looking value(s), which often change after a reload",
+      "languageBound": "{{where}}: reads {{what}}, which changes with the page's language, and this content has {{count}} languages",
       "elementRead": "{{where}} is identified by {{type}}; frame path {{frames}} level(s), shadow hosts {{hosts}}",
       "screenGated": "{{where}} is screen-gated: the player resolves it only when the screen on display has the token it was captured with, which this check cannot compute. On any other screen Apty finds nothing, even when the selector matches",
       "screenTokenIgnored": "{{where}} carries a screen token, but the application has no screen token function, so the player ignores it",
@@ -2278,6 +2288,8 @@
       "startStepEntry": "Starts at an entry point whose rule is true on the page ({{count}} entry points)",
       "startStepFirst": "Starts at step 1",
       "startStepNone": "✗ “{{name}}” has no step 1 and no entry point",
+      "startOnOtherPage": "✗ “{{name}}” starts at step {{start}}, whose element is on another page",
+      "noStepHere": "✗ No step of “{{name}}” has its element on this page",
       "autoTriggerSteps": "{{count}} auto-trigger step(s)",
       "autoTriggerNone": "✗ “{{name}}” has no auto-trigger step",
       "autoTriggerUnused": "✗ “{{name}}” has auto-trigger fields on the workflow, which the 5.x player does not read, and no auto-trigger step",
@@ -2290,6 +2302,7 @@
       "autoTriggerSpent": "✗ Already auto-started for this user on {{date}} (frequency {{frequency}})",
       "autoTriggerUserUnread": "? Whether it already started for this user needs the user's ID",
       "autoTriggerRestricted": "? {{count}} restriction pattern(s) set: where one matches, auto-trigger is off too",
+      "autoTriggerRestrictedHere": "✗ The restriction pattern “{{pattern}}” matches this page: auto-trigger is off",
       "autoTriggerDialog": "? An open Apty dialog or running workflow stops it: close it and reload",
       "appDataMissing": "✗ app-data.json is not published: the player stops",
       "themeFound": "Default theme found in theme.json",
@@ -2319,6 +2332,11 @@
       "stepWaitBroken": "Step {{step}} waits {{seconds}} s for its element, then shows “Step broken” until it appears",
       "stepWaitBrokenByRelease": "Step {{step}} waits {{seconds}} s for its element on players from 5.2.4 ({{olderSeconds}} s on older ones), then shows “Step broken” until it appears",
       "stepWaitOptionalByRelease": "Step {{step}} waits {{seconds}} s for its element on players from 5.2.4 ({{olderSeconds}} s on older ones), then is skipped",
+      "stepAppearedLate": "Step {{step}}'s element appeared after {{afterSeconds}} s; the player stops waiting after {{waitSeconds}} s",
+      "stepAppearedLateByRelease": "? Step {{step}}'s element appeared after {{afterSeconds}} s; players before 5.2.4 stop waiting after {{olderSeconds}} s, later ones after {{waitSeconds}} s",
+      "stepAppearedInTime": "Step {{step}}'s element appeared {{afterSeconds}} s after the Agent's first look, within the player's {{waitSeconds}} s wait if the step started then; a player already waiting may have given up sooner",
+      "stepNotSeenInWatch": "Step {{step}}'s element did not appear in the {{watchedSeconds}} s the Agent watched; the player waits {{waitSeconds}} s",
+      "stepUnreadInWatch": "? Step {{step}}'s element was missing for {{watchedSeconds}} s, then the Agent could not read the page; the player waits {{waitSeconds}} s",
       "stepAdvance": "Step {{step}} moves on with {{how}}",
       "stepInFrames": "? Step {{step}}'s element is inside {{count}} frame level(s)",
       "stepSplit": "Step {{step}} branches on the rule “{{rule}}”",
@@ -2480,6 +2498,10 @@
         "summary": "{{where}}: the selector matches {{count}} element(s) inside a shadow root, but no shadow host is stored, so a lookup in the document never reaches them.",
         "fix": "Select the element again in Studio so the identification includes the shadow host chain, then publish."
       },
+      "SEL-06-hostChain": {
+        "summary": "{{where}}: the selector matches {{count}} element(s) inside shadow roots, but not in the one its {{total}} shadow host selector(s) open, the only place the player looks.",
+        "fix": "Select the element again in Studio so the shadow host chain it records leads to the root that holds the element, then publish."
+      },
       "SEL-07": {
         "summary": "{{where}}: the stored selector matches nothing on this page.",
         "fix": "Look in Elements for the element nearby: it may have been renamed or moved. Select it again in Studio, then publish and reload."
@@ -2509,8 +2531,36 @@
         "fix": "Select the element again in Studio inside the frame that holds it, so the frame path points at that frame; then publish."
       },
       "SEL-13": {
-        "summary": "{{where}}: shadow host selector {{index}} of {{total}} finds no open shadow root, so the lookup falls back to the document and finds nothing.",
-        "fix": "Select the element again in Studio so its shadow host chain is recorded, then publish."
+        "summary": "{{where}}: shadow host selector {{index}} of {{total}} matches nothing on this page, so the player searches the whole document instead and finds nothing. The host may not be rendered yet, or it was renamed.",
+        "fix": "If the host shows only after a click or a load, check again once it shows; otherwise select the element again in Studio so its shadow host chain is recorded, then publish."
+      },
+      "SEL-13-renamed": {
+        "summary": "{{where}}: shadow host selector {{index}} of {{total}} matches nothing on this page, yet the selector matches {{count}} element(s) inside open shadow roots, so the host was probably renamed.",
+        "fix": "Select the element again in Studio so its shadow host chain is recorded again, then publish."
+      },
+      "SEL-15": {
+        "summary": "{{where}}: shadow host {{index}} of {{total}} is on the page, but its shadow root is closed, so the player searches the document instead and can never reach the element.",
+        "fix": "Selecting the element again in Studio does not help: Studio cannot pick inside a closed shadow root either. Ask the application's developers to attach that shadow root in open mode, or attach the content to an element outside it (the host itself), then publish."
+      },
+      "SEL-15-behindClosed": {
+        "summary": "{{where}}: the selector matches {{count}} element(s), all behind a closed shadow root, which the player cannot open.",
+        "fix": "Selecting the element again in Studio does not help: Studio cannot pick inside a closed shadow root either. Ask the application's developers to attach that shadow root in open mode, or attach the content to an element outside it (the host itself), then publish."
+      },
+      "SEL-16": {
+        "summary": "{{where}}: shadow host selector {{index}} of {{total}} finds an element that has no shadow root, so the player searches the document instead and finds nothing. The selector now points at another element.",
+        "fix": "Select the element again in Studio so its shadow host chain is recorded again, then publish."
+      },
+      "SEL-17": {
+        "summary": "{{count}} element(s) sit inside shadow roots, but shadow DOM support is off, so an element there that renders late or is re-rendered is seen only after a change elsewhere on the page, until a refresh.",
+        "fix": "If the content shows only after a refresh, turn on Enable shadow DOM support in Admin > Application > DOM Analysis, publish and reload."
+      },
+      "SEL-17-workflow": {
+        "summary": "{{count}} element(s) sit inside shadow roots, but shadow DOM support is off, so an element there that renders late or is re-rendered is seen only on a step's 1 s retry, until its wait time, or after a change elsewhere on the page.",
+        "fix": "If the content shows only after a refresh, turn on Enable shadow DOM support in Admin > Application > DOM Analysis, publish and reload."
+      },
+      "SEL-18": {
+        "summary": "{{where}}: the selector reads {{what}}, which changes with the page's language, and this content has {{count}} languages. On a page in another language than the one it was selected in, the same selector can match nothing.",
+        "fix": "If it fails only for users of another language, select the element again in Studio with a selector that does not use {{what}} (an ID or another stable attribute), then publish."
       },
       "DOM-01": {
         "summary": "{{count}} of {{total}} frames could not be inspected (often a cross-origin frame), so Apty's selection there was not checked.",

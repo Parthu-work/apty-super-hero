@@ -473,6 +473,10 @@ export function createReplaySource({
     if (cached?.lastModified)
       headers["If-Modified-Since"] = cached.lastModified;
 
+    const started = now();
+    let arrived = started;
+    const timed = (result: AptyFileResult): AptyFileResult =>
+      result.ok ? { ...result, durationMs: arrived - started } : result;
     const call = startCall();
     let raw: string;
     let response: Response | Error;
@@ -515,11 +519,12 @@ export function createReplaySource({
         );
       }
       raw = body.text;
+      arrived = now();
     } finally {
       call.end();
     }
     if (spec.body === "text")
-      return textResult(file, path, response.status, raw, key);
+      return timed(textResult(file, path, response.status, raw, key));
     const read = await readResourceBody(
       {
         getResourceBody: async () => ({
@@ -598,7 +603,7 @@ export function createReplaySource({
         ? { lastModified: response.headers.get("last-modified") as string }
         : {}),
     });
-    return result;
+    return timed(result);
   }
 
   /** The content host for the case: the one given, else the page's, else the policy's only origin; each through the one gate. */

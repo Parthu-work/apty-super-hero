@@ -64,7 +64,8 @@ export function rowSummary(rows: readonly ChecklistRow[]): {
   };
 }
 
-export type AreaStatus = "pass" | "fail" | "unknown";
+/** "info": every row only informs (Ask Dapty gave up, a language read), so the area proved nothing. */
+export type AreaStatus = "pass" | "fail" | "unknown" | "info";
 
 export interface RowArea {
   group: CheckGroup;
@@ -91,7 +92,9 @@ export function rowAreas(rows: readonly ChecklistRow[]): {
         ? "fail"
         : members.some((r) => r.pending || r.status === "unknown")
           ? "unknown"
-          : "pass";
+          : members.every((r) => r.status === "info")
+            ? "info"
+            : "pass";
       return { group, status, rows: members };
     });
   const count = (status: AreaStatus) =>

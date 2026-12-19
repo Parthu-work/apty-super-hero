@@ -7,6 +7,7 @@
  * LC5-01) are not repeated. Paths are under apty-dap `packages/` at
  * `3f3adba` unless a row says `a2d73e67`.
  */
+
 import {
   type AptyVersion,
   type CheckGroup,
@@ -14,6 +15,8 @@ import {
   mirrorFile,
   type SymptomId,
 } from "@apty/agent-core";
+import type { PageBuiltIns } from "../probes/page-built-ins.js";
+import type { PageCsp } from "../probes/page-csp.js";
 import type { SalesforceFrame } from "../probes/salesforce-frame.js";
 import type { ScriptLookups } from "../probes/script-lookups.js";
 import type { WorldReads } from "../probes/world-reads.js";
@@ -25,6 +28,7 @@ import {
   type GroupInputBase,
   type GroupOutput,
 } from "./check-group.js";
+import { csp5xFindings, type InjectedUrls5x } from "./csp-rows.js";
 import { permalinkIn } from "./launch-5x.js";
 import {
   fileOf,
@@ -39,13 +43,17 @@ import {
   type ConfigHost,
   domConfigFindings,
   extensionHostFindings,
+  replacedBuiltInFindings,
   selfHostedHistory,
 } from "./platform-5x.js";
+import type { RouteMoved } from "./route-change.js";
 import { stepsFileName5x } from "./steps-5x.js";
 import type { LoadedFile, RuleId } from "./types.js";
 
 export interface PageFacts5x {
   url?: string;
+  /** SPA5-01: the parts of the address that changed since the page loaded; absent when not read. */
+  routeMoved?: RouteMoved;
   mode?: "extension" | "injected";
   /** The widget is hidden by display or restriction (the widget check's answer). */
   widgetHidden?: boolean | "unknown";
@@ -70,6 +78,12 @@ export interface PageFacts5x {
   selfHosted?: boolean;
   /** C-7: the Extension-mode player's content, storage and AI hosts. */
   configHosts?: ConfigHost[];
+  /** The browser built-ins the page replaced with its own code. */
+  builtIns?: PageBuiltIns;
+  /** The page's CSP policies (LD5-CSP-*); absent when none was read. */
+  csp?: PageCsp;
+  /** Injected mode: the URLs the player loads from the page itself. */
+  injectedUrls?: InjectedUrls5x;
 }
 
 export interface Workflow5xInput extends GroupInputBase {
@@ -102,6 +116,19 @@ export const startUpLoggedAtDebug5x = (label: string): Finding => ({
     "Any service that fails to start (rules, themes, segments, restriction, locale, permalink) stops the widget with no visible error: it is logged with console.debug, which the browser's default console level hides, so a clean console proves nothing.",
 });
 
+/**
+ * The player shows the AI chat unless app-data.json's
+ * `widgetConfig.features.aiAssistant` is false (`widget/home/HomePage.tsx:31`).
+ */
+function aiAssistantOf(input: Workflow5xInput): { aiAssistant?: boolean } {
+  const appData = jsonOf(input.evidence, "app-data.json");
+  if (!isRec(appData)) return {};
+  const features = (
+    (appData.config as Rec | undefined)?.widgetConfig as Rec | undefined
+  )?.features as Rec | undefined;
+  return { aiAssistant: features?.aiAssistant !== false };
+}
+
 /** Load rows A's `load-5x.ts` does not hold (W5-01, W5-02, W5-06, W5-77); app-data, languages and theme are LD5-01…03 there. */
 function loadFindings(input: Workflow5xInput): Finding[] {
   const out: Finding[] = [];
@@ -123,6 +150,13 @@ function loadFindings(input: Workflow5xInput): Finding[] {
     startUpLoggedAtDebug5x("Start-up errors are logged only at debug level"),
   );
   out.push(...extensionHostFindings(input.page));
+  out.push(...replacedBuiltInFindings(input.page));
+  out.push(
+    ...csp5xFindings({
+      ...input.page,
+      ...aiAssistantOf(input),
+    }),
+  );
   // WP15: with all three IDs given, the page's address is not matched.
   if (!input.evidence.idsGiven) {
     out.push({
