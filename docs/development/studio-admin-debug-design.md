@@ -542,13 +542,13 @@ this section.
 | CF-04 | Embedded app picks only after refresh | Cross-origin frame waits for its handshake | CS-3121 | L | needs Studio (CAP-07) |
 | CF-05 | Picker dead after navigating with Capture Multiple | Late frames never joined the picker before 5.2.5 | CS-3131 | L | deferred (Studio version) |
 | CF-07 | Cannot select the icon | `<svg>`/`<canvas>` picked with no text or label; 4.x never picks SVG | CS-2560, CS-2223 | M | **CAP-03** info |
-| CF-08 | Cannot capture the button | No click reaches a disabled control | APTY-3817 | L | **CAP-03** candidate |
-| CF-09 | Selects the container; "Not visible" in Studio | Fewer than 6 of 9 points reach the element (`libs/client/utilities/src/dom/element-visibility.service.ts:1-88`) | CS-3071, CS-2999, CS-3027, CS-3158 | M | **CAP-03** |
+| CF-08 | Cannot capture the button | 4.x picks the parent; 5.x picks a disabled control like any other (the pick starts on `pointerdown`) | APTY-3817 | L | not a 5.x cause |
+| CF-09 | Selects the container; "Not visible" in Studio | Fewer than 6 of 9 points are free (`libs/client/utilities/src/dom/element-visibility.service.ts:1-88`); or the topmost element under the pointer is a child, an overlay, or the parent of an element that takes no clicks | CS-3071, CS-2999, CS-3027, CS-3158 | M | **CAP-03** |
 | CF-10 | Dropdown closes when I click to capture | Transient popups; the Agent cannot send trusted events | CS-3118, APTY-3743, CS-1603 | M | routed; advice only |
 | CF-11 | Validation picker will not take the element | An input-only pick moves to the closest input field above the click (`apps/studio-extension/src/services/picker-input.helper.ts:3-10`) | APTY-4159, APTY-5693 | L | **CAP-03** |
 | CF-12 | Cannot select Apty's own launcher | Apty UI is ignored (`apps/studio-extension/src/services/picker.service.ts:210-226`) | CS-2974 | L | **CAP-03** |
 | CF-13 | Highlight is behind the dropdown | Highlight at z-index 2147483616 (`libs/shared/core/src/types/tools.ts:115-126`) | CS-3155, APTY-4400, CS-3073 | M | **CAP-04** |
-| CF-14 | Ignore condition not applied; clicks do nothing until reload | Ignore conditions that do not compile are revived with no try (`libs/client/utilities/src/sval-interpreter.ts:55-67`) | APTY-4575, CS-3056, CS-1221 | M | **CAP-02** (5.x) |
+| CF-14 | Ignore condition not applied; clicks do nothing until reload | Ignore conditions that do not compile are revived with no try (`libs/client/utilities/src/sval-interpreter.ts:55-67`) | APTY-4575, CS-3056, CS-1221 | M | **CAP-02** (5.x), naming the condition |
 | CF-15 | Studio will not start on this page | Tab URL matches no application environment | CS-3030, CS-3046 | L | page check (environment match) |
 | CF-16 | Clicks dead after Studio crashed | Stale press-exclusive attribute on `<html>` | CS-2244, CS-2257 | L | deferred |
 
@@ -600,17 +600,23 @@ this section.
 
 | Rule | Decides | Class | Next check |
 |---|---|---|---|
-| CAP-01 | The selector Studio would capture now relies on position, checks only that an attribute is there, or skips a unique digit id | Info | — |
-| CAP-02 | Ignore Selector conditions that do not compile (every 5.x element check, with or without a capture question); a condition that takes away the attribute making the element unique | Cause; candidate when the attribute looks steady, info when it looks generated | Reload and retest |
-| CAP-03 | Whether a pick reaches the element: `blob:`/`data:` frame, Apty UI, no input field for a validation, hidden by style, covered at fewer than 6 of 9 points; disabled; a drawing | Cause; candidate (disabled); info (drawing) | — |
-| CAP-04 | The element sits in a layer above the picker's highlight, or in the top layer | Info | — |
-| CAP-05 | CSS or XPath identification keeps no screen token | Info | — |
+| CAP-01 | The selector Studio would capture now, under the published DOM settings, relies on position, checks only that an attribute is there, or skips a unique digit id; not worked out when the settings hold a function the Agent cannot run | Info | — |
+| CAP-02 | Ignore Selector conditions that do not compile, naming the first condition that breaks the code (every 5.x element check, with or without a capture question; with a capture question it is then the only capture row); a condition that takes away the attribute making the element unique | Cause; candidate when the attribute looks steady, info when it looks generated | Reload and retest |
+| CAP-03 | Whether a pick reaches the element: `blob:`/`data:` frame, Apty's ignored UI, no input field for a validation (these stop the selector rows); hidden by style or fewer than 6 of 9 points free, which Studio and the player both treat as Not visible; what a click picks when it never lands on the element itself; a drawing | Cause; info (where a click lands, drawing) | — |
+| CAP-04 | The element sits in a layer at or above the picker's highlight, or in the top layer | Info | — |
+| CAP-05 | CSS or XPath identification keeps no screen token, when the application has a screen-token function | Info | — |
 | CAP-06 | The stored picker selector differs from the one Studio would capture now | Info | — |
 | CAP-07 | Nothing on the page stops the pick and the selector is steady: what is left is Studio's own state | Unknown (inferred) | Studio's debug log |
 
-A reach failure (CAP-03) skips CAP-01, CAP-02 and CAP-06: a pick that never
-lands makes the selector rows moot. CAP-07 is shown only when no row
-anywhere in the check has a cause or a candidate.
+A frame, Apty-UI or input-field stop (CAP-03) skips CAP-01, CAP-02 and
+CAP-06: a pick that never lands makes the selector rows moot. CAP-07 is
+shown only when no row anywhere in the check has a cause or a candidate
+and every element read for capture has a steady selector. The router sends
+capture wording here only with Studio or the picker in view, apart from
+capture jargon (nth-child, XPath empty, ignore rules, Capture Multiple).
+
+The admin research's "SCR-15 (extend)" for Ignore Selector conditions that
+do not compile is this CAP-02, not a second rule.
 
 Mapping from the research IDs: CAP-01 is the synthesis's CAP-01; CAP-02 is
 its CAP-02; CAP-03 is its CAP-04 with the visibility parity of CAP-10;
