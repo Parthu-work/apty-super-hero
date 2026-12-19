@@ -1,4 +1,4 @@
-import type { StoredElementTest } from "@apty/dom-snapshot";
+import type { CaptureFacts, StoredElementTest } from "@apty/dom-snapshot";
 import { describe, expect, it, vi } from "vitest";
 import type { ElementProbe, FrameProbe } from "../element-probe.js";
 import { capture, evidenceFrom } from "./diagnosis-test-utils.js";
@@ -1324,5 +1324,198 @@ describe("toolElementOf (Phase 2 step 4: the probe's answer for a tooltip, launc
       );
       expect(sel18(neutral)).toBeUndefined();
     });
+  });
+});
+
+describe("Studio capture rows", () => {
+  const LEAD = 'select[name="lead_source"]';
+  const ask = {
+    kind: "tooltip",
+    query: "Lead source help",
+    capture: true,
+  } as const;
+
+  function facts(
+    overrides: Partial<CaptureFacts> = {},
+    reach: Partial<CaptureFacts["reach"]> = {},
+  ): CaptureFacts {
+    return {
+      positional: false,
+      bareAttribute: false,
+      levels: 1,
+      sameAsStored: null,
+      digitIdSkipped: false,
+      ignoreRemoves: null,
+      ...overrides,
+      reach: {
+        drawing: null,
+        disabled: false,
+        aptyUi: false,
+        noInputField: false,
+        cssHidden: false,
+        hitPoints: 9,
+        coveredBy: null,
+        aboveHighlight: null,
+        topLayer: false,
+        ...reach,
+      },
+    };
+  }
+
+  const withFacts = (f: CaptureFacts, frame: Partial<FrameProbe> = {}) =>
+    probe({ [LEAD]: [{ ...top(test(1, { capture: f })), ...frame }] });
+
+  const capRows = (result: DiagnosisResult) =>
+    result.gates.filter((g) => g.id === "capture");
+
+  it("asks the frames for capture facts only with a capture question", async () => {
+    const run = probe({ [LEAD]: [top(test(1))] });
+    const plain = await diagnoseElementNotFound(
+      files(),
+      { kind: "tooltip", query: "Lead source help" },
+      run,
+    );
+    expect(run.mock.calls[0]?.[0]).not.toHaveProperty("capture");
+    expect(capRows(plain)).toEqual([]);
+
+    await diagnoseElementNotFound(files(), ask, run);
+    expect(run.mock.calls[1]?.[0]).toMatchObject({
+      selector: LEAD,
+      capture: { schema: expect.any(Object) },
+    });
+    expect(run.mock.calls[1]?.[0]).not.toHaveProperty("capture.inputOnly");
+  });
+
+  it("names what covers the element as the reason Studio cannot pick it, and skips the selector rows", async () => {
+    const result = await diagnoseElementNotFound(
+      files(),
+      ask,
+      withFacts(
+        facts({ positional: true }, { hitPoints: 2, coveredBy: "div" }),
+      ),
+    );
+    const cap03 = result.verdict.causes.find((c) => c.ruleId === "CAP-03");
+    expect(cap03?.summary).toContain("only 2 of 9 points");
+    expect(cap03?.summary).toContain("a <div>");
+    expect(capRows(result).some((g) => g.ruleId === "CAP-01")).toBe(false);
+    expect(result.gates.some((g) => g.ruleId === "CAP-07")).toBe(false);
+  });
+
+  it("stops at a blob: frame, where Studio's scripts never run", async () => {
+    const result = await diagnoseElementNotFound(
+      files(),
+      ask,
+      withFacts(facts(), { opaqueScheme: "blob" }),
+    );
+    expect(result.verdict.causes.map((c) => c.ruleId)).toContain("CAP-03");
+    expect(capRows(result).find((g) => g.ruleId === "CAP-03")?.reason).toBe(
+      "captureOpaqueFrame",
+    );
+  });
+
+  it("notes a positional selector without making it a cause", async () => {
+    const result = await diagnoseElementNotFound(
+      files(),
+      ask,
+      withFacts(facts({ positional: true, sameAsStored: false })),
+    );
+    const reasons = capRows(result).map((g) => g.reason);
+    expect(reasons).toEqual(
+      expect.arrayContaining([
+        "captureReachable",
+        "capturePositional",
+        "captureDiffers",
+      ]),
+    );
+    expect(
+      result.verdict.causes.filter((c) => c.ruleId.startsWith("CAP")),
+    ).toEqual([]);
+    expect(result.gates.some((g) => g.ruleId === "CAP-07")).toBe(false);
+  });
+
+  it("makes an ignore condition that strips a steady attribute a candidate, and a generated one only a note", async () => {
+    const steady = await diagnoseElementNotFound(
+      files(),
+      ask,
+      withFacts(
+        facts({ ignoreRemoves: { attribute: "name", dynamic: false } }),
+      ),
+    );
+    expect(steady.verdict.status).toBe("candidates");
+    expect(steady.verdict.causes.map((c) => c.ruleId)).toContain("CAP-02");
+    expect(steady.verdict.nextCheck).toBe("reloadAndRetest");
+
+    const generated = await diagnoseElementNotFound(
+      files(),
+      ask,
+      withFacts(facts({ ignoreRemoves: { attribute: "id", dynamic: true } })),
+    );
+    expect(capRows(generated).find((g) => g.ruleId === "CAP-02")?.reason).toBe(
+      "captureIgnoreRemovesDynamic",
+    );
+    expect(generated.verdict.causes.some((c) => c.ruleId === "CAP-02")).toBe(
+      false,
+    );
+  });
+
+  it("hands over to Studio's own log when the page side is clean", async () => {
+    const result = await diagnoseElementNotFound(
+      files(),
+      ask,
+      withFacts(facts({ sameAsStored: true })),
+    );
+    const studio = result.gates.find((g) => g.ruleId === "CAP-07");
+    expect(studio?.reason).toBe("captureStudioSide");
+    expect(result.verdict.nextCheck).toBe("studioLog");
+  });
+
+  it("says the facts were not read when the content script sent none", async () => {
+    const result = await diagnoseElementNotFound(
+      files(),
+      ask,
+      probe({ [LEAD]: [top(test(1))] }),
+    );
+    expect(capRows(result).map((g) => g.reason)).toEqual(["captureNotRead"]);
+    expect(result.gates.some((g) => g.ruleId === "CAP-07")).toBe(false);
+  });
+
+  it("says the DOM settings are unknown when app-data was not read", async () => {
+    const evidence = files();
+    const appData = evidence.files["app-data.json"];
+    if (appData)
+      evidence.files["app-data.json"] = {
+        ...appData,
+        status: "missing",
+      } as typeof appData;
+    const run = probe({ [LEAD]: [top(test(1, { capture: facts() }))] });
+    const result = await diagnoseElementNotFound(evidence, ask, run);
+    expect(run.mock.calls[0]?.[0]).not.toHaveProperty("capture");
+    expect(capRows(result).map((g) => g.reason)).toEqual(["captureNoConfig"]);
+  });
+
+  it("fails every lookup on Ignore Selector conditions that do not compile, with or without a capture question", async () => {
+    const broken = files((all) => {
+      const app = all["app-data.json"] as unknown as Rec;
+      app.config = {
+        domConfig: {
+          ignoreElementSelectionConditions: {
+            type: "condition",
+            operator: "regex",
+            left: { kind: "var", source: "attribute", key: "id" },
+            right: { kind: "literal", value: "(" },
+          },
+        },
+      };
+    });
+    const result = await diagnoseElementNotFound(
+      broken,
+      { kind: "tooltip", query: "Lead source help" },
+      probe({ [LEAD]: [top(test(1))] }),
+    );
+    const cap02 = result.verdict.causes.find((c) => c.ruleId === "CAP-02");
+    expect(cap02?.summary).toContain("do not compile");
+    expect(result.gates.find((g) => g.ruleId === "CAP-02")?.reason).toBe(
+      "ignoreRulesDoNotParse",
+    );
   });
 });

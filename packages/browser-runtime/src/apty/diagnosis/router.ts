@@ -45,6 +45,8 @@ export type Route =
       step?: number;
       /** The name as typed, when `query` is the only published name that contains it. */
       typed?: string;
+      /** The message is about Studio capturing the element (CAP rows). */
+      capture?: true;
     }
   | { packId: "page-readiness" }
   | {
@@ -326,7 +328,7 @@ function elementRoute(
   message: string,
   kind: ContentKind,
   chosen?: ContentKind,
-): Route {
+): Extract<Route, { packId: "element-not-found" }> {
   const query = itemName(message, chosen);
   const step = stepNumberIn(message.toLowerCase());
   return {
@@ -335,6 +337,68 @@ function elementRoute(
     ...(query ? { query } : {}),
     ...(step > 0 ? { step } : {}),
   };
+}
+
+/**
+ * Wording about Studio capturing an element: the pick, the selector Studio
+ * generates, the DOM Analysis settings it captures under, its highlight.
+ * It needs a capture verb or Studio's own context, so a user's "can't
+ * select the dropdown" or the player's "matches 2 elements" is not it.
+ */
+const STUDIO_CAPTURE = new RegExp(
+  [
+    "\\bstudio\\b[^.?!]{0,40}\\b(?:picks?|selects?|highlights?|captures?)\\b[^.?!]{0,20}\\b(?:wrong|parent|whole|container)\\b",
+    "\\bselects? the (?:container|parent|row|wrapper) instead of\\b",
+    "\\b(?:yellow|highlight(?:ed)?) box (?:is )?on the wrong\\b",
+    "\\b(?:can't|cannot|can not|unable to|not able to|could not|couldn't)\\s+(?:pick|capture|highlight)\\b",
+    "\\b(?:can't|cannot|can not|unable to|not able to|could not|couldn't)\\s+select\\b[^.?!]{0,40}\\b(?:in studio|while (?:picking|capturing|recording))\\b",
+    "\\bno highlight when (?:i )?hover",
+    "\\bclicks? (?:do|does) nothing while (?:picking|capturing)\\b",
+    "\\b(?:pick|select|captur)(?:e|es|ing)? (?:anything )?inside (?:the |an? )?(?:iframe|frame|embedded|shadow|web component)",
+    "\\bonly the whole (?:iframe|frame|component) (?:is |gets )?highlight",
+    "\\b(?:dropdown|menu|popup|pop-up|tooltip|list) (?:closes|disappears|vanishes) when (?:i )?(?:try to )?(?:pick|capture)",
+    "\\bcapture multiple (?:doesn't|does not|won't) (?:capture|record)",
+    "\\b(?:generates?|uses|picks|gives|captures?)\\b[^.?!]{0,20}\\bnth(?:-child|-of-type)?\\b",
+    "\\bpositional selector",
+    "\\battribute priority (?:is )?(?:not|isn't|is not) (?:honou?red|applied|working)",
+    "\\bignore (?:selector )?(?:rules?|conditions?) (?:is |are )?(?:not applied|isn't applied|aren't applied|doesn't work|does not work|ignored|removed)",
+    "\\bxpath (?:is )?empty\\b",
+    "\\bxpath required for \\d+ steps?",
+    "\\bswitched to xpath\\b",
+    "\\bstudio (?:says|shows) (?:it'?s |it is )?not visible",
+    "\\bnot available in studio\\b",
+    "\\bhighlight (?:is )?(?:behind|under|hidden by)\\b",
+    "\\bcan't see the highlight",
+    "\\bpicker (?:freezes|hangs|is slow)",
+    "\\bpage (?:is )?unresponsive while (?:picking|capturing|selecting)",
+    "\\bstuck (?:on|in) capturing",
+    "\\bre-?select(?:ed|ing)? (?:overwrites|reverts)",
+    "\\bselection method reverts",
+    "\\bstudio (?:is |gets |got )?disconnected",
+  ].join("|"),
+);
+
+/**
+ * Capture wording about a named item or step is the selector check with the
+ * CAP rows; with none named, "cannot select any element" stays the page
+ * check and the rest is left to the model.
+ */
+function captureRoute(
+  message: string,
+  lower: string,
+  chosen?: ContentKind,
+): Route | undefined {
+  if (!STUDIO_CAPTURE.test(lower)) return undefined;
+  const kind =
+    chosen ??
+    kindIn(lower) ??
+    (stepNumberIn(lower) > 0 ? "workflow" : undefined);
+  if (!kind) {
+    return PAGE_SELECTION.test(lower)
+      ? { packId: "page-readiness" }
+      : undefined;
+  }
+  return { ...elementRoute(message, kind, chosen), capture: true };
 }
 
 /**
@@ -367,6 +431,8 @@ export function routeSymptom(
   const lower = message.toLowerCase();
   // A request to investigate wants the model's investigation, not a fixed check.
   if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return undefined;
+  const capture = captureRoute(message, lower, chosen);
+  if (capture) return capture;
   if (
     NOT_A_SYMPTOM.test(wordingOf(lower)) ||
     (STUDIO_UI.test(lower) &&

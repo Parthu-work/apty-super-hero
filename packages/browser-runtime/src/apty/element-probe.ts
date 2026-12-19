@@ -19,6 +19,8 @@ export interface FrameProbe {
   sameOriginAsTop: boolean;
   /** The frame's responder answered; a cross-origin or failed frame may not. */
   answered: boolean;
+  /** `blob` or `data`: a frame whose scripts other extensions may not run in (Studio's match no such frame). */
+  opaqueScheme?: "blob" | "data";
   test?: StoredElementTest;
 }
 
@@ -38,9 +40,16 @@ export async function probeStoredElement(
     tree
       .filter((frame) => !frame.isAboutBlank)
       .map(async (frame): Promise<FrameProbe> => {
-        const place = {
+        const scheme = /^(blob|data):/i.exec(frame.url)?.[1]?.toLowerCase();
+        const place: Pick<
+          FrameProbe,
+          "depth" | "sameOriginAsTop" | "opaqueScheme"
+        > = {
           depth: frame.depth,
           sameOriginAsTop: frame.origin !== null && frame.origin === topOrigin,
+          ...(scheme === "blob" || scheme === "data"
+            ? { opaqueScheme: scheme }
+            : {}),
         };
         if (frame.errorOccurred) return { ...place, answered: false };
         const reply = await sendFrameMessage<StoredElementTest>(

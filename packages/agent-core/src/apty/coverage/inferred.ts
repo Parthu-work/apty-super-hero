@@ -10,6 +10,7 @@ export const INFERRED_CONDITIONS: ReadonlySet<string> = new Set([
   "C-8",
   "C-17",
   "C-19",
+  "CAP-07/5x",
   "CSP-5x-03",
   "CSP-5x-04",
   "D-03",

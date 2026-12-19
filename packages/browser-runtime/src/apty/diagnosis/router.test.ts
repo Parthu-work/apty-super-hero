@@ -266,6 +266,67 @@ describe("routeSymptom", () => {
     }
   });
 
+  it("routes Studio capture wording about a named item or step to the selector check with the capture rows, ahead of the Studio-UI filter", () => {
+    const routed: Array<[string, Record<string, unknown>]> = [
+      [
+        "Studio picks the whole container instead of the Save button on step 4 of Create lead workflow",
+        { kind: "workflow", step: 4 },
+      ],
+      [
+        "Studio generates nth-child for the Submit tooltip",
+        { kind: "tooltip" },
+      ],
+      [
+        "I can't pick the Status field inside the iframe for the Order validation",
+        { kind: "validation" },
+      ],
+      [
+        "the dropdown closes when I try to capture step 3",
+        { kind: "workflow", step: 3 },
+      ],
+      [
+        "the highlight is behind the popup when I set up the Help launcher",
+        { kind: "launcher" },
+      ],
+      [
+        "the ignore rule is not applied for the Approve tooltip, it still uses the id",
+        { kind: "tooltip" },
+      ],
+      [
+        "xpath is empty for step 2 of the onboarding workflow",
+        { kind: "workflow", step: 2 },
+      ],
+      [
+        "the picker freezes in Studio when I capture step 5",
+        { kind: "workflow", step: 5 },
+      ],
+      ["Studio says not visible for the Search tooltip", { kind: "tooltip" }],
+    ];
+    for (const [message, expected] of routed) {
+      expect(routeSymptom(message), message).toMatchObject({
+        packId: "element-not-found",
+        capture: true,
+        ...expected,
+      });
+    }
+    expect(routeSymptom("Studio picks the wrong element on this page")).toBe(
+      undefined,
+    );
+    expect(routeSymptom("I can't pick any element on this page")).toEqual({
+      packId: "page-readiness",
+    });
+    for (const message of [
+      "the tooltip's selector matches 2 elements",
+      "the launcher selector is not unique",
+      "I can't select the dropdown in the Order validation",
+      "the dropdown closes when I click it after the workflow starts",
+      "I can't find the dropdown setting",
+    ]) {
+      const route = routeSymptom(message);
+      expect(route && "capture" in route, message).toBeFalsy();
+    }
+  });
+
   it("leaves how-to and ordinary messages to the model (N6)", () => {
     for (const message of [
       "How would I make a validation green in Studio?",

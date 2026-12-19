@@ -18,6 +18,7 @@
 import { constantScreenToken, hasRedactionPlaceholder } from "@apty/agent-core";
 import type {
   BrokenHostCause,
+  DomConfigSchema,
   StoredElementTarget,
   StoredElementTest,
 } from "@apty/dom-snapshot";
@@ -48,6 +49,13 @@ import {
   languageBound,
   type SelectorFormat,
 } from "./selector-language.js";
+import {
+  captureAsk,
+  captureFinding,
+  ignoreRulesFinding,
+  playerDomConfig5x,
+  studioSideGate,
+} from "./studio-capture.js";
 import type { ToolElement } from "./tooltip-5x.js";
 import {
   type Cause,
@@ -120,7 +128,12 @@ export interface ElementQuery {
   query?: string;
   /** The workflow step the message names, 1-based. */
   step?: number;
+  /** The message is about Studio capturing the element: the CAP rows run too. */
+  capture?: boolean;
 }
+
+/** With a capture question: the DOM config Studio captures under, or null when app-data.json was not read. */
+type CaptureConfig = DomConfigSchema | null | undefined;
 
 /** Where on the item an element sits: its own, a validation's disabled one, or a workflow step. */
 interface Part {
@@ -877,14 +890,16 @@ async function partFinding(
   probe: Probe,
   stepNamed: boolean,
   tokens: ScreenTokens,
+  capture: CaptureConfig,
 ): Promise<Finding> {
-  const found = await selectorFinding(kind, part, probe, stepNamed);
+  const found = await selectorFinding(kind, part, probe, stepNamed, capture);
   const screen = screenFinding(part, tokens);
   if (!screen) return found;
   return {
     gates: [...found.gates, ...screen.gates],
     causes: [...found.causes, ...screen.causes],
     nexts: [...found.nexts, ...screen.nexts],
+    ...(found.candidates ? { candidates: found.candidates } : {}),
   };
 }
 
@@ -893,6 +908,7 @@ async function selectorFinding(
   part: Part,
   probe: Probe,
   stepNamed: boolean,
+  capture: CaptureConfig,
 ): Promise<Finding> {
   const label = where(part);
   const base = { part: part.part, n: part.n };
@@ -1007,15 +1023,51 @@ async function selectorFinding(
 
   const framePath = texts(element.iframesPath);
   const shadowRoots = texts(element.shadowRootSelectors);
+  const probed = await probe({
+    language: active.language,
+    selector,
+    shadowRoots,
+    ...(framePath.length > 0 ? { framePath } : {}),
+    ...(capture
+      ? {
+          capture: captureAsk(
+            capture,
+            element,
+            kind === "validation" && part.part === "own",
+          ),
+        }
+      : {}),
+  });
+  const withCapture = (finding: Finding): Finding => {
+    if (capture === undefined) return finding;
+    const rows = capture
+      ? captureFinding(label, base, probed, framePath.length, type)
+      : {
+          gates: [
+            gate(
+              "capture",
+              "unknown",
+              "CAP-03",
+              "captureNoConfig",
+              `${label}: ${APP_DATA} was not read, so the DOM settings Studio captures under are not known and what its picker makes of the element was not read.`,
+              base,
+            ),
+          ],
+          causes: [],
+          candidates: [],
+          nexts: [],
+        };
+    return {
+      gates: [...finding.gates, ...rows.gates],
+      causes: [...finding.causes, ...rows.causes],
+      candidates: [...(finding.candidates ?? []), ...rows.candidates],
+      nexts: [...finding.nexts, ...rows.nexts],
+    };
+  };
   const found = lookupFinding(
     kind,
     part,
-    await probe({
-      language: active.language,
-      selector,
-      shadowRoots,
-      ...(framePath.length > 0 ? { framePath } : {}),
-    }),
+    probed,
     framePath,
     shadowRoots,
     stepNamed,
@@ -1035,7 +1087,7 @@ async function selectorFinding(
     [`${label}: identificationType = ${type}`],
   );
   if (generated === 0)
-    return { ...found, gates: [elementGate, ...found.gates] };
+    return withCapture({ ...found, gates: [elementGate, ...found.gates] });
 
   const detail = `${label}: the selector holds ${generated} generated-looking value(s) (3 or more digits in a row, or mostly digits), which often change after a reload.`;
   const params = { ...base, count: generated };
@@ -1043,7 +1095,7 @@ async function selectorFinding(
     `${label}: ${generated} generated-looking value(s) in the selector`,
   ];
   if (noMatch && found.causes.length > 0) {
-    return {
+    return withCapture({
       gates: [
         elementGate,
         ...found.gates,
@@ -1070,9 +1122,9 @@ async function selectorFinding(
         ...found.causes,
       ],
       nexts: found.nexts,
-    };
+    });
   }
-  return {
+  return withCapture({
     gates: [
       elementGate,
       ...found.gates,
@@ -1089,7 +1141,7 @@ async function selectorFinding(
     ],
     causes: found.causes,
     nexts: [...found.nexts, "reloadAndRetest"],
-  };
+  });
 }
 
 function finish(
@@ -1416,6 +1468,8 @@ async function checkElementNotFound(
       ? fileOf(evidence, APP_LOCALES).json
       : undefined,
   );
+  const domConfig = playerDomConfig5x(evidence);
+  const capture: CaptureConfig = q.capture ? (domConfig ?? null) : undefined;
   const findings: Finding[] = [];
   for (const part of chosen) {
     const found = await partFinding(
@@ -1424,6 +1478,7 @@ async function checkElementNotFound(
       probe,
       q.step !== undefined,
       tokens,
+      capture,
     );
     const language = languageFinding(part, languages, found);
     findings.push(
@@ -1449,6 +1504,21 @@ async function checkElementNotFound(
   ).length;
   const support = shadowSupportFinding(evidence, inShadow, kind);
   if (support) findings.push(support);
+  const ignoreRules = ignoreRulesFinding(domConfig);
+  if (ignoreRules) findings.push(ignoreRules);
+  if (
+    q.capture &&
+    findings.every(
+      (f) => f.causes.length === 0 && (f.candidates ?? []).length === 0,
+    ) &&
+    findings.some((f) => f.gates.some((g) => g.reason === "captureStable"))
+  ) {
+    findings.push({
+      gates: [studioSideGate()],
+      causes: [],
+      nexts: ["studioLog"],
+    });
+  }
   gates.push(...findings.flatMap((f) => f.gates));
   const causes = findings.flatMap((f) => f.causes);
   const candidates = findings.flatMap((f) => f.candidates ?? []);

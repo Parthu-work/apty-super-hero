@@ -2079,7 +2079,8 @@
       "step-element-conditions": "Element conditions",
       "list-name": "Name in this language",
       "list-label": "Label",
-      "step-screen-token": "Screen token"
+      "step-screen-token": "Screen token",
+      "capture": "Studio capture"
     },
     "gateStatus": {
       "pass": "Passed",
@@ -2351,7 +2352,29 @@
       "stepScreenConstantOther": "✗ Step {{step}}'s element is never on its captured screen: the application's token function gives another token on every screen",
       "splitJumpMissing": "✗ The split at step {{step}} jumps to a step that is not in the workflow",
       "splitHandOffMissing": "✗ The split at step {{step}} hands off to a workflow not published here",
-      "flagsListOnly": "The list drops it ({{count}} empty message(s)), but auto-trigger still opens it"
+      "flagsListOnly": "The list drops it ({{count}} empty message(s)), but auto-trigger still opens it",
+      "ignoreRulesDoNotParse": "✗ The application's Ignore Selector conditions do not compile, so every element lookup fails, in Studio and in the player",
+      "captureNoConfig": "{{where}}: app-data.json was not read, so what Studio's picker makes of the element was not checked",
+      "captureNotRead": "{{where}}: the element is not on this page, so what Studio's picker makes of it was not read",
+      "captureOpaqueFrame": "✗ {{where}} is in a {{scheme}}: frame, where Studio's picker does not run",
+      "captureAptyUi": "✗ {{where}} is part of Apty's own UI, which Studio never picks",
+      "captureNoInputField": "✗ {{where}}: a validation picks the input field at or above the click, and there is none",
+      "captureCssHidden": "✗ {{where}} is transparent or hidden by its style, so Studio shows it as Not visible",
+      "captureCovered": "✗ {{where}}: only {{points}} of 9 points reach it; Studio picks what covers it instead",
+      "captureDisabled": "{{where}} is a disabled control, which may not take the picker's click",
+      "captureDrawing": "{{where}} is a <{{drawing}}> drawing; picking its clickable parent is steadier",
+      "captureReachable": "{{where}}: a click reaches the element, so Studio can pick it",
+      "captureBehindLayer": "{{where}} sits above the picker's highlight, so the highlight is drawn behind it; the pick still works",
+      "captureNoScreenToken": "{{where}} is identified by {{type}}, which keeps no screen token",
+      "captureDigitId": "{{where}}: Studio skips its id because it has two or more digits in a row",
+      "capturePositional": "{{where}}: the selector Studio captures relies on the element's position",
+      "captureBareAttribute": "{{where}}: the selector Studio captures checks only that an attribute is there",
+      "captureStable": "{{where}}: the selector Studio captures relies on no position",
+      "captureIgnoreRemoves": "{{where}}: an Ignore Selector condition takes away {{attribute}}, which would make it unique",
+      "captureIgnoreRemovesDynamic": "{{where}}: an Ignore Selector condition takes away the generated-looking {{attribute}}",
+      "captureDiffers": "{{where}}: the stored selector differs from the one Studio would capture now",
+      "captureSame": "{{where}}: the stored selector is the one Studio would capture now",
+      "captureStudioSide": "Nothing on the page stops the pick; what is left is Studio's own state"
     },
     "rule": {
       "CNV-09": {
@@ -2818,7 +2841,8 @@
       "checkAutoTrigger": "Open the page where the workflow should start by itself and ask again; the auto-trigger row names what was not decided.",
       "checkOpenRows": "Look at the rows marked “?” below; each names what decides it.",
       "checkEnvironmentId": "Check the Environment ID against the application's environments in Admin, then run the checks again.",
-      "afterPublish": "After publishing it to this environment, reload the problem page and check again."
+      "afterPublish": "After publishing it to this environment, reload the problem page and check again.",
+      "studioLog": "Collect Studio's debug log while picking the element again, and send it with the case: what is left is Studio's own state."
     },
     "notChecked": {
       "title": "Not checked from the files",

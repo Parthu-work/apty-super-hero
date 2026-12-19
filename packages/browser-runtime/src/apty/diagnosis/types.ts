@@ -234,6 +234,13 @@ export type RuleId =
   | "SEL-16"
   | "SEL-17"
   | "SEL-18"
+  | "CAP-01"
+  | "CAP-02"
+  | "CAP-03"
+  | "CAP-04"
+  | "CAP-05"
+  | "CAP-06"
+  | "CAP-07"
   | "DOM-00"
   | "DOM-01"
   | "DOM-02"
@@ -380,12 +387,35 @@ export type GateId =
   | "step-element-conditions"
   | "list-name"
   | "list-label"
-  | "step-screen-token";
+  | "step-screen-token"
+  | "capture";
 
 export type GateStatus = "pass" | "fail" | "unknown" | "info";
 
 export type GateReason =
   | "filesRead"
+  | "ignoreRulesDoNotParse"
+  | "captureOpaqueFrame"
+  | "captureAptyUi"
+  | "captureNoInputField"
+  | "captureCssHidden"
+  | "captureCovered"
+  | "captureDisabled"
+  | "captureDrawing"
+  | "captureReachable"
+  | "captureBehindLayer"
+  | "captureNoScreenToken"
+  | "captureDigitId"
+  | "capturePositional"
+  | "captureBareAttribute"
+  | "captureStable"
+  | "captureIgnoreRemoves"
+  | "captureIgnoreRemovesDynamic"
+  | "captureDiffers"
+  | "captureSame"
+  | "captureNotRead"
+  | "captureNoConfig"
+  | "captureStudioSide"
   | "itemDropped"
   | "segmentMatched"
   | "segmentsFalse"
@@ -652,6 +682,7 @@ export type GateReason =
 
 export type NextCheck =
   | "fixConnection"
+  | "studioLog"
   | "fixOwnRead"
   | "reload"
   | "readStatus"

@@ -438,6 +438,250 @@
   },
   "conditions": [
     {
+      "id": "CAP-01/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "The selector Studio's picker would capture for the element under the application's DOM settings: one that relies on position, checks only that an attribute is there, or skips a unique id with two or more digits in a row is weak; Studio and the player share these options.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["CAP-01"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/studio-extension/src/common/element-identification/element-identification.service.ts",
+          "from": 137,
+          "to": 153,
+          "what": "Studio captures with the options built from the application's elementSelectionOptions",
+          "sha256": "289b46b6184623e1d3a8d424929611a45f36074bfae5fdd6d74a606f0ff38f56"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/application.mapper.ts",
+          "from": 10,
+          "to": 34,
+          "what": "elementSelectionOptions come from app-data config.domConfig; the ignore conditions compile to one attribute predicate",
+          "sha256": "dae9c5af6a3e3b208800d4218574f02945fb2819259ddbbd1dec74f7ba2e86dc"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/element-identification/src/options.ts",
+          "from": 66,
+          "to": 75,
+          "what": "The default attribute ignore drops id and for values with two or more digits in a row",
+          "sha256": "39b04689a9021f2a2945ff16216051d5f796371e5e0655e9a8a2854cd0e86fe0"
+        }
+      ],
+      "note": "Studio's capture is replayed in the page with the Agent's port of the selector builder; a weak selector is a note, not a cause."
+    },
+    {
+      "id": "CAP-02/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "The application's Ignore Selector conditions: when they do not compile, the function they become does not parse and is revived with no try before every element lookup, in Studio and in the player; when they take away the attribute that makes the element unique, Studio captures a weaker selector.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["CAP-02"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/application.mapper.ts",
+          "from": 10,
+          "to": 34,
+          "what": "elementSelectionOptions come from app-data config.domConfig; the ignore conditions compile to one attribute predicate",
+          "sha256": "dae9c5af6a3e3b208800d4218574f02945fb2819259ddbbd1dec74f7ba2e86dc"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/tool-items-content-script/src/common/element-identification/selector-config.ts",
+          "from": 11,
+          "to": 30,
+          "what": "Studio and the player revive the ignore functions from their source",
+          "sha256": "db4820454bc6a6e10b40a1a572c52a150bd00e7c13c34fb2658797b1da9b5570"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/utilities/src/sval-interpreter.ts",
+          "from": 55,
+          "to": 67,
+          "what": "deserializeFunction runs the source with no try",
+          "sha256": "62d23879da0f475809e850bb20d07c98f887f3a2bbcc4fb40144aded360a75ee"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/tool-items-content-script/src/common/element-identification/element-identification.service.ts",
+          "from": 42,
+          "to": 46,
+          "what": "The player builds the options before every element lookup",
+          "sha256": "c56cfb5b5f06c2770e80014641c79b494a71f4956fefc6502ae83c34e1e5dd60"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/studio-extension/src/common/element-identification/element-identification.service.ts",
+          "from": 137,
+          "to": 153,
+          "what": "Studio captures with the options built from the application's elementSelectionOptions",
+          "sha256": "289b46b6184623e1d3a8d424929611a45f36074bfae5fdd6d74a606f0ff38f56"
+        }
+      ],
+      "note": "Whether a removed attribute was generated is judged from its value; a steady one is a candidate, to be confirmed by a reload."
+    },
+    {
+      "id": "CAP-03/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Whether Studio's picker can reach the element: it does not run in blob: or data: frames, ignores Apty's own UI, takes a validation's pick to the input field at or above the click, and shows an element as Not visible (as the player does) unless it passes the CSS check and 6 of 9 points reach it.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["CAP-03"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/studio-extension/wxt.config.ts",
+          "from": 108,
+          "to": 135,
+          "what": "Studio's content scripts match about:blank frames but set no match_origin_as_fallback, so no blob: or data: frame",
+          "sha256": "39a09ebab495628e3f43974f8c21e2cf045fc8d952cb2a05781b242f5c185fdb"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/studio-extension/src/services/picker.service.ts",
+          "from": 210,
+          "to": 226,
+          "what": "The pick takes the event's element, or its input field when input-only, and skips Apty's UI",
+          "sha256": "9e6e223727e44d274216a2a4818ca46ce3e52c1a1e1434e2d41b4894a0fb4510"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/studio-extension/src/services/picker-input.helper.ts",
+          "from": 3,
+          "to": 10,
+          "what": "An input-only pick is the closest input field at or above the click",
+          "sha256": "ea660d3362c0e8dea331fb0551939fb21853bf0182247a1bfea06f425d293d05"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/utilities/src/dom/element-visibility.service.ts",
+          "from": 1,
+          "to": 88,
+          "what": "The shared visibility test: the CSS check, then 2 of 3 of 9 points must reach the element, skipping Apty's hosts",
+          "sha256": "3de550d52f0775c89a4b9e9112f3ac26c52119d4d841aaa7d9226b028802ae38"
+        }
+      ],
+      "note": "A disabled control is only a candidate: whether the browser sends the picker a click on it varies."
+    },
+    {
+      "id": "CAP-04/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Studio's highlight is drawn at z-index 2147483616 from a host appended to the body; an element in a higher page layer, or in the top layer (a modal dialog, popover or full-screen view), is painted above it. The pick still works.",
+      "decidedBy": "P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["CAP-04"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/shared/core/src/types/tools.ts",
+          "from": 115,
+          "to": 126,
+          "what": "WORKFLOW_ELEMENT_HIGHLIGHT is MAX_Z_INDEX - 31",
+          "sha256": "701bb4eb7048134d8e191b5b739cf183cd1e3cbc39d8e867717b66298b31e4fd"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/tool-items-components/src/common/HighlightElement.tsx",
+          "from": 222,
+          "to": 231,
+          "what": "The highlight is drawn at WORKFLOW_ELEMENT_HIGHLIGHT",
+          "sha256": "acb384c7f630d27a9f6dad7b7392b791b1097956a05cd90a9e0d2f7efecf5e03"
+        }
+      ],
+      "note": "A tie goes to Studio by document order, so only a strictly higher layer is reported."
+    },
+    {
+      "id": "CAP-05/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "An element identified by CSS or XPath keeps no screen token, so a screen-token function never limits it to the screen it was picked on; only picker and jQuery elements carry one.",
+      "decidedBy": "F",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["CAP-05"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/tool-items-schema/src/mappers/element-identification.mapper.ts",
+          "from": 8,
+          "to": 50,
+          "what": "CSS and XPath identifications are mapped without screenToken",
+          "sha256": "5cfbbf6382f5c0111148c533523e66a4fa61bc67ff1a115a7f2643323db1903a"
+        }
+      ],
+      "note": "A note on the element, not a cause."
+    },
+    {
+      "id": "CAP-06/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "The stored picker selector against the one Studio would capture now under the application's DOM settings: a difference means it was picked under other settings, on another version of the page, or edited by hand.",
+      "decidedBy": "F+P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["CAP-06"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/studio-extension/src/common/element-identification/element-identification.service.ts",
+          "from": 137,
+          "to": 153,
+          "what": "Studio captures with the options built from the application's elementSelectionOptions",
+          "sha256": "289b46b6184623e1d3a8d424929611a45f36074bfae5fdd6d74a606f0ff38f56"
+        }
+      ],
+      "note": "A note, not a cause: the stored selector is what the player runs."
+    },
+    {
+      "id": "CAP-07/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "When nothing on the page stops Studio from picking the element and its selector is steady, what is left is Studio's own state (its form, a disconnect, a freeze), which the page cannot show.",
+      "decidedBy": "R",
+      "group": "Element",
+      "status": "inferred",
+      "ruleIds": ["CAP-07"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/studio-extension/src/services/picker.service.ts",
+          "from": 210,
+          "to": 217,
+          "what": "The pick itself has no page-side condition beyond the element it lands on",
+          "sha256": "dde00afa5086201ce403c4a7354ca0db154c8b2fba357868e9cbb8b9971fef42"
+        }
+      ],
+      "note": "A hand-over to Studio's debug log, not a finding."
+    },
+    {
       "id": "D-01",
       "aliases": [],
       "version": "4.x",

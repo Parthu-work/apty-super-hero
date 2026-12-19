@@ -222,6 +222,8 @@ const MAX_SCAN_ROWS_IN_TRANSCRIPT = 30;
 export const NEXT_CHECK_TEXT: Record<NextCheck, string> = {
   fixConnection:
     "Fix the connection to the Apty Client first; this is not evidence about the content.",
+  studioLog:
+    "Collect Studio's debug log while picking the element again, and send it with the case: what is left is Studio's own state.",
   fixOwnRead:
     "Fix what stopped the Agent reading Apty's files first (the reason is above); this is not evidence about the content.",
   reload: "Reload the problem page, then check again.",
@@ -679,6 +681,7 @@ export async function runPack(
         kind: route.kind,
         ...(route.query ? { query: route.query } : {}),
         ...(route.step ? { step: route.step } : {}),
+        ...(route.capture ? { capture: true } : {}),
       },
       probeElement,
     );

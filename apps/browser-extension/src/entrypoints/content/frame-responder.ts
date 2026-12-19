@@ -36,6 +36,7 @@ import {
   safeNavigationCandidateFor,
   shadowRootOf,
   testStoredElement,
+  toDomConfigSchema,
   toReadinessFrameConfigs,
 } from "@apty/dom-snapshot";
 import { handleDomVerifyMessage } from "./dom-verify-responder";
@@ -490,11 +491,33 @@ function storedElementTarget(value: unknown): StoredElementTarget | null {
       ? undefined
       : settingsEntries(target.framePath);
   if (framePath && framePath.length > MAX_STORED_SHADOW_HOSTS) return null;
+  const capture = captureRequest(target.capture);
   return {
     language: target.language,
     selector: target.selector,
     shadowRoots,
     ...(framePath ? { framePath } : {}),
+    ...(capture ? { capture } : {}),
+  };
+}
+
+/** A check pack's ask to read what Studio's picker makes of the element; null when malformed. */
+function captureRequest(value: unknown): StoredElementTarget["capture"] | null {
+  const request = value as
+    | { schema?: unknown; inputOnly?: unknown; stored?: unknown }
+    | null
+    | undefined;
+  const schema = toDomConfigSchema(request?.schema);
+  if (!schema) return null;
+  const stored =
+    typeof request?.stored === "string" &&
+    request.stored.length <= MAX_STORED_SELECTOR_CHARS
+      ? request.stored
+      : undefined;
+  return {
+    schema,
+    ...(request?.inputOnly === true ? { inputOnly: true } : {}),
+    ...(stored !== undefined ? { stored } : {}),
   };
 }
 

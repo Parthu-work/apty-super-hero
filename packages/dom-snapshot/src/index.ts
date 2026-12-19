@@ -9,6 +9,13 @@ export {
   captureSelector,
   playSelection,
 } from "./apty-selector.js";
+export {
+  type CaptureFacts,
+  type CaptureReach,
+  type CaptureRequest,
+  captureFacts,
+  PICKER_HIGHLIGHT_Z_INDEX,
+} from "./capture-facts.js";
 export { collectDomSnapshot, collectDomSnapshotInPage } from "./collector.js";
 export {
   type ComposedElement,
@@ -250,7 +257,6 @@ export {
   toDomConfigSchema,
   toReadinessFrameConfigs,
 } from "./readiness-frame.js";
-
 export { shadowRootOf } from "./shadow-roots.js";
 export {
   type StoredElementTarget,

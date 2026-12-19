@@ -11,6 +11,11 @@ import {
   closedShadowHost,
   playSelection,
 } from "./apty-selector.js";
+import {
+  type CaptureFacts,
+  type CaptureRequest,
+  captureFacts,
+} from "./capture-facts.js";
 import { querySelectorAllDeep } from "./composed-tree.js";
 import { isElementRendered, resetDesPerformanceCaches } from "./des-engine.js";
 
@@ -22,6 +27,8 @@ export interface StoredElementTarget {
   shadowRoots: string[];
   /** One selector per frame level, outermost first (`iframesPath`). */
   framePath?: string[];
+  /** Also read what Studio's picker makes of the element the player takes. */
+  capture?: CaptureRequest;
 }
 
 export interface StoredElementTest {
@@ -45,6 +52,8 @@ export interface StoredElementTest {
    * null when a level cannot be read from here (a cross-origin parent).
    */
   onFramePath?: boolean | null;
+  /** With `capture`, for the element the player takes. */
+  capture?: CaptureFacts;
 }
 
 const MAX_SHADOW_MATCHES = 50;
@@ -104,6 +113,19 @@ function describeChosen(el: Element | null): StoredElementTest["chosen"] {
     : null;
 }
 
+function withCapture(
+  test: StoredElementTest,
+  element: Element | null,
+  request: CaptureRequest | undefined,
+): StoredElementTest {
+  if (!element || !request) return test;
+  try {
+    return { ...test, capture: captureFacts(element, request) };
+  } catch {
+    return test;
+  }
+}
+
 function onFramePath(
   doc: Document,
   framePath: readonly string[],
@@ -155,13 +177,17 @@ export function testStoredElement(
   if (target.language === "xpath") {
     const matches = xpathMatches(doc, target.selector);
     if (!matches) return empty;
-    return {
-      ...empty,
-      invalid: false,
-      matchCount: matches.length,
-      renderedCount: matches.filter(isElementRendered).length,
-      chosen: describeChosen(matches[0] ?? null),
-    };
+    return withCapture(
+      {
+        ...empty,
+        invalid: false,
+        matchCount: matches.length,
+        renderedCount: matches.filter(isElementRendered).length,
+        chosen: describeChosen(matches[0] ?? null),
+      },
+      matches[0] ?? null,
+      target.capture,
+    );
   }
 
   if (!cssParses(doc, target.selector)) return empty;
@@ -176,15 +202,19 @@ export function testStoredElement(
         )
       : [];
   const closed = inShadow.filter((el) => closedShadowHost(el) !== null);
-  return {
-    ...empty,
-    invalid: false,
-    matchCount: played.matchCount,
-    renderedCount: played.renderedCount,
-    brokenHostIndex: played.brokenHostIndex,
-    brokenHostCause: played.brokenHostCause,
-    shadowMatches: inShadow.length - closed.length,
-    closedShadowMatches: closed.length,
-    chosen: describeChosen(played.element),
-  };
+  return withCapture(
+    {
+      ...empty,
+      invalid: false,
+      matchCount: played.matchCount,
+      renderedCount: played.renderedCount,
+      brokenHostIndex: played.brokenHostIndex,
+      brokenHostCause: played.brokenHostCause,
+      shadowMatches: inShadow.length - closed.length,
+      closedShadowMatches: closed.length,
+      chosen: describeChosen(played.element),
+    },
+    played.element,
+    target.capture,
+  );
 }

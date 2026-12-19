@@ -129,6 +129,44 @@ describe("frame responder", () => {
     });
   });
 
+  it("reads what Studio's picker makes of the element when asked, with shapes and names only, and drops a malformed ask", async () => {
+    document.body.innerHTML =
+      '<ul><li data-uid="first-row">Alpha</li><li data-uid="second-row">Beta</li></ul>';
+    const target = { language: "css", selector: "li + li", shadowRoots: [] };
+
+    const asked = await ask({
+      request: "test-apty-element",
+      target: {
+        ...target,
+        capture: {
+          schema: {
+            ignoreElementSelectionConditions: {
+              type: "condition",
+              operator: "regex",
+              left: { kind: "var", source: "attribute", key: "data-uid" },
+              right: { kind: "literal", value: "." },
+            },
+          },
+          stored: "li + li",
+          inputOnly: "yes",
+        },
+      },
+    });
+    const malformed = await ask({
+      request: "test-apty-element",
+      target: { ...target, capture: { schema: "x" } },
+    });
+
+    expect(asked.data.capture).toMatchObject({
+      positional: true,
+      sameAsStored: false,
+      ignoreRemoves: { attribute: "data-uid", dynamic: false },
+      reach: { noInputField: false },
+    });
+    expect(JSON.stringify(asked)).not.toMatch(/second-row|Beta/);
+    expect(malformed.data.capture).toBeUndefined();
+  });
+
   it("refuses a stored selector that is missing or oversized", async () => {
     for (const target of [
       undefined,
