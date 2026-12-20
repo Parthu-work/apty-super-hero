@@ -195,7 +195,7 @@ describe("ADM5-03: 5.x Ignore DOM events as the player applies them", () => {
     ).toMatch(/matches <html>/);
     const [unread] = await with5x(tree);
     expect(unread).toMatchObject({
-      status: "info",
+      status: "unknown",
       label:
         "Whether an Ignore DOM events attribute condition matches <html> or <body>: not checked",
       evidence: ['class regex "dark-?mode"', 'aria-busy in "", "true"'],
@@ -216,7 +216,7 @@ describe("ADM5-03 on the page: regular expressions run in the regex worker, neve
       unavailable,
     );
     expect(row).toMatchObject({
-      status: "info",
+      status: "unknown",
       subject: "page-attributes",
       reason: expect.stringContaining("The regex worker did not run"),
     });
@@ -242,7 +242,10 @@ describe("R2-m14: page values the read cut", () => {
         cut: ["body"],
       },
     );
-    expect(row).toMatchObject({ status: "info", subject: "page-attributes" });
+    expect(row).toMatchObject({
+      status: "unknown",
+      subject: "page-attributes",
+    });
   });
 });
 
@@ -284,7 +287,7 @@ describe("R2-m15: the worker's time budget", () => {
     );
     expect(Object.keys(evidence.ignoreDomRegex ?? {})).toHaveLength(2);
     expect(ignoreDomFindings5x(evidence)[0]).toMatchObject({
-      status: "info",
+      status: "unknown",
       subject: "page-attributes",
     });
   });

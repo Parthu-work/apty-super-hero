@@ -943,7 +943,7 @@ async function ignoreDomFinding(
       gates: [
         gate(
           "element",
-          "info",
+          "unknown",
           "ST5-ADM5-03",
           "ignoreDomUnchecked",
           `${label}: whether these Ignore DOM events conditions match it or an element above it is not known: ${found.why === "read" ? "a value or the list of attributes was too long to read in full, or the page is nested deeper than the Agent reads" : "the regex worker did not run their regular expressions"}.`,

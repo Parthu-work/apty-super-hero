@@ -1752,7 +1752,7 @@ describe("ADM5-03 on the target: Ignore DOM events conditions and the elements a
         (await run(ignoring(condition("class", "regex", "live")), unavailable))
           .result,
       ),
-    ).toMatchObject([{ status: "info", reason: "ignoreDomUnchecked" }]);
+    ).toMatchObject([{ status: "unknown", reason: "ignoreDomUnchecked" }]);
   });
 
   it("R2-M11: a cut value or a walk that stopped short is not known, never a pass", async () => {
@@ -1771,14 +1771,14 @@ describe("ADM5-03 on the target: Ignore DOM events conditions and the elements a
       ],
     });
     expect(rows(cutValue)).toMatchObject([
-      { status: "info", reason: "ignoreDomUnchecked" },
+      { status: "unknown", reason: "ignoreDomUnchecked" },
     ]);
     const cutWalk = await cutRead({
       ancestors: [{ tag: "select", attributes: [] }],
       ancestorsCut: true,
     });
     expect(rows(cutWalk)).toMatchObject([
-      { status: "info", reason: "ignoreDomUnchecked" },
+      { status: "unknown", reason: "ignoreDomUnchecked" },
     ]);
     expect(rows(cutWalk)[0]?.detail).toContain("too long to read in full");
   });

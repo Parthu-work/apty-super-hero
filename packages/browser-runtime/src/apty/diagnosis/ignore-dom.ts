@@ -448,7 +448,7 @@ export function ignoreDomFindings5x(evidence: ClientEvidence): Finding[] {
       subject: "page-attributes",
       label:
         "Whether an Ignore DOM events attribute condition matches <html> or <body>: not checked",
-      status: "info",
+      status: "unknown",
       reason: `${match.read ? "The regex worker did not run these conditions' regular expressions on the page's <html> and <body> attributes" : "The page's own <html> and <body> attributes were not read"}, so the Agent cannot tell whether these conditions match them. If one does, the player ignores almost every page change.`,
       fix: FIX_5X,
       evidence: match.unchecked.slice(0, 8).map(describe5x),
