@@ -15,6 +15,7 @@ import {
 } from "@apty/agent-core";
 import { announcement5x } from "../diagnosis/announcement-5x.js";
 import { checklist5x } from "../diagnosis/checklist-5x.js";
+import { withIgnoreDomRegex } from "../diagnosis/ignore-dom.js";
 import { kc5x } from "../diagnosis/kc-5x.js";
 import { launcher5x } from "../diagnosis/launcher-5x.js";
 import { locale5x, widgetLanguage5x } from "../diagnosis/locale-5x.js";
@@ -419,8 +420,10 @@ export async function runCase5x(
     },
     prepare: async (evidence) =>
       withOtherApplications(
-        await withValidatorRegex(
-          sources.prepare ? await sources.prepare(evidence) : evidence,
+        await withIgnoreDomRegex(
+          await withValidatorRegex(
+            sources.prepare ? await sources.prepare(evidence) : evidence,
+          ),
         ),
         {
           version: "5.x",

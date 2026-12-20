@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { PageAttributes } from "../probes/page-readers";
+import type { RegexRunner } from "../regex/runner";
 import { capture, evidenceFrom } from "./diagnosis-test-utils";
-import { ignoreDomFindings4x, ignoreDomFindings5x } from "./ignore-dom";
+import {
+  ignoreDomFindings4x,
+  ignoreDomFindings5x,
+  withIgnoreDomRegex,
+} from "./ignore-dom";
 
 type Rec = Record<string, unknown>;
 
@@ -12,7 +17,28 @@ const condition = (key: string, operator: string, value: unknown) => ({
   right: { kind: "literal", value },
 });
 
-const with5x = (tree: unknown, pageAttributes?: PageAttributes) => {
+/** The worker's answers, as `new RegExp(pattern).test(value)` gives them. */
+const nodeRunner = (): RegexRunner => ({
+  test: async (pattern, value) => {
+    try {
+      return new RegExp(pattern).test(value) ? "match" : "no_match";
+    } catch {
+      return "invalid";
+    }
+  },
+  close: () => undefined,
+});
+
+const unavailable: RegexRunner = {
+  test: async () => "unavailable",
+  close: () => undefined,
+};
+
+const with5x = async (
+  tree: unknown,
+  pageAttributes?: PageAttributes,
+  runner: RegexRunner = nodeRunner(),
+) => {
   const files = capture();
   const appData = files["app-data.json"] as Rec;
   appData.config = {
@@ -21,18 +47,21 @@ const with5x = (tree: unknown, pageAttributes?: PageAttributes) => {
   };
   const evidence = evidenceFrom(files);
   return ignoreDomFindings5x(
-    pageAttributes
-      ? {
-          ...evidence,
-          presence: {
-            widgetHosts: 1,
-            windowScript: true,
-            injected: false,
-            resourceBufferFull: false,
-            pageAttributes,
-          },
-        }
-      : evidence,
+    await withIgnoreDomRegex(
+      pageAttributes
+        ? {
+            ...evidence,
+            presence: {
+              widgetHosts: 1,
+              windowScript: true,
+              injected: false,
+              resourceBufferFull: false,
+              pageAttributes,
+            },
+          }
+        : evidence,
+      runner,
+    ),
   );
 };
 
@@ -53,8 +82,8 @@ const with4x = (conditions: unknown[]) => {
 };
 
 describe("ADM5-03: 5.x Ignore DOM events as the player applies them", () => {
-  it("fails a tag condition that matches <body>, a substring included", () => {
-    const [row] = with5x({
+  it("fails a tag condition that matches <body>, a substring included", async () => {
+    const [row] = await with5x({
       type: "group",
       operator: "OR",
       children: [condition("tag", "contains", "d")],
@@ -71,8 +100,8 @@ describe("ADM5-03: 5.x Ignore DOM events as the player applies them", () => {
     );
   });
 
-  it("names each condition the player reads differently", () => {
-    const rows = with5x(
+  it("names each condition the player reads differently", async () => {
+    const rows = await with5x(
       {
         type: "group",
         operator: "AND",
@@ -99,44 +128,46 @@ describe("ADM5-03: 5.x Ignore DOM events as the player applies them", () => {
     ]);
   });
 
-  it("notes an upper-case tag, and says nothing for plain positive conditions or none", () => {
+  it("notes an upper-case tag, and says nothing for plain positive conditions or none", async () => {
     expect(
-      with5x({
-        type: "group",
-        operator: "OR",
-        children: [condition("tag", "eq", "BODY")],
-      })[0]?.evidence,
+      (
+        await with5x({
+          type: "group",
+          operator: "OR",
+          children: [condition("tag", "eq", "BODY")],
+        })
+      )[0]?.evidence,
     ).toEqual([
       'tag eq "BODY": never matches an upper-case value: the player compares tags in lower case',
     ]);
     expect(
-      with5x(anyOf(condition("id", "regex", "^clock")), {
+      await with5x(anyOf(condition("id", "regex", "^clock")), {
         html: [["lang", "en"]],
         body: [["id", "app"]],
       }),
     ).toEqual([]);
-    expect(with5x(null)).toEqual([]);
+    expect(await with5x(null)).toEqual([]);
   });
 
-  it("R1-m13: an empty value in a partial tag list matches every tag; a lone empty value is dropped", () => {
+  it("R1-m13: an empty value in a partial tag list matches every tag; a lone empty value is dropped", async () => {
     expect(
-      with5x(anyOf(condition("tag", "contains", ["", "spinner"])))[0],
+      (await with5x(anyOf(condition("tag", "contains", ["", "spinner"]))))[0],
     ).toMatchObject({
       status: "fail",
       label:
         "An Ignore DOM events condition matches <html>, so the player ignores almost every page change",
     });
     expect(
-      with5x(anyOf(condition("tag", "contains", "")))[0]?.evidence,
+      (await with5x(anyOf(condition("tag", "contains", ""))))[0]?.evidence,
     ).toEqual(["tag contains (no value): dropped: it has no value"]);
   });
 
-  it("R1-m13: checks attribute conditions against the page's <html> and <body>, and says when they were not read", () => {
+  it("R1-m13: checks attribute conditions against the page's <html> and <body>, and says when they were not read", async () => {
     const tree = anyOf(
       condition("class", "regex", "dark-?mode"),
       condition("aria-busy", "in", ["", "true"]),
     );
-    const [row] = with5x(tree, {
+    const [row] = await with5x(tree, {
       html: [["lang", "en"]],
       body: [["class", "app darkmode"]],
     });
@@ -149,18 +180,49 @@ describe("ADM5-03: 5.x Ignore DOM events as the player applies them", () => {
       "The page's <body> has the attributes class",
     );
     expect(
-      with5x(anyOf(condition("aria-busy", "in", ["", "true"])), {
-        html: [["aria-busy", "false"]],
-        body: [],
-      })[0]?.label,
+      (
+        await with5x(anyOf(condition("aria-busy", "in", ["", "true"])), {
+          html: [["aria-busy", "false"]],
+          body: [],
+        })
+      )[0]?.label,
     ).toMatch(/matches <html>/);
-    const [unread] = with5x(tree);
+    const [unread] = await with5x(tree);
     expect(unread).toMatchObject({
       status: "info",
       label:
         "Whether an Ignore DOM events attribute condition matches <html> or <body>: not checked",
       evidence: ['class regex "dark-?mode"', 'aria-busy in "", "true"'],
     });
+  });
+});
+
+describe("ADM5-03 on the page: regular expressions run in the regex worker, never in the Agent", () => {
+  const page = {
+    html: [],
+    body: [["class", "app dark(mode"]],
+  } as PageAttributes;
+
+  it("says not checked when the worker did not run a pattern, rather than pass or fail", async () => {
+    const [row] = await with5x(
+      anyOf(condition("class", "regex", "dark")),
+      page,
+      unavailable,
+    );
+    expect(row).toMatchObject({
+      status: "info",
+      subject: "page-attributes",
+      reason: expect.stringContaining("The regex worker did not run"),
+    });
+  });
+
+  it("compares a pattern that does not compile as plain text, as the player's catch does", async () => {
+    expect(
+      (await with5x(anyOf(condition("class", "regex", "dark(")), page))[0],
+    ).toMatchObject({ status: "fail", subject: "page-tag" });
+    expect(
+      await with5x(anyOf(condition("class", "regex", "light(")), page),
+    ).toEqual([]);
   });
 });
 

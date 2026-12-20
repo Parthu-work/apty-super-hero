@@ -19,7 +19,9 @@
  * only each change's own target is tested, lower-cased for a tag, and the
  * first ignored change ends the whole batch.
  */
+import type { RegexOutcome } from "@apty/agent-core";
 import type { PageAttributes } from "../probes/page-readers.js";
+import { type RegexRunner, regexRunner } from "../regex/runner.js";
 import type { Finding } from "./check-group.js";
 import { isRec, jsonOf, type Rec } from "./pack-kit.js";
 import type { ClientEvidence, RuleId } from "./types.js";
@@ -77,65 +79,172 @@ function conditionsOf(node: unknown, inAnd = false): Condition5x[] {
 const describe5x = (c: Condition5x) =>
   `${c.key} ${c.operator} ${c.values ? c.values.map((v) => `"${v.slice(0, 40)}"`).join(", ") : "(no value)"}`;
 
-const matchesPattern = (value: string, pattern: string) => {
-  try {
-    return new RegExp(pattern).test(value);
-  } catch {
-    return value.includes(pattern);
-  }
-};
+/** An element as the 5.x player tests it: its lower-case tag and attributes. */
+export interface ElementAttributes {
+  tag: string;
+  attributes: [string, string][];
+}
 
-/** Whether the 5.x player ignores `<tag>` with these attributes for this condition (`dom-change.service.ts:234-324`). */
+/** A regular expression's outcome on a value, run beforehand in the regex worker. */
+type Tested = (pattern: string, value: string) => RegexOutcome | undefined;
+
+const regexKey = (pattern: string, value: string) => `${pattern}\u0000${value}`;
+
+const testedBy =
+  (outcomes: Record<string, RegexOutcome> | undefined): Tested =>
+  (pattern, value) =>
+    outcomes?.[regexKey(pattern, value)];
+
+/**
+ * As the player: `new RegExp(pattern).test(value)`, and a pattern that does
+ * not compile is compared as plain text (`dom-change.service.ts:248-288`).
+ * Undefined when the worker did not run it.
+ */
+function patternMatches(
+  tested: Tested,
+  pattern: string,
+  value: string,
+): boolean | undefined {
+  const outcome = tested(pattern, value);
+  if (outcome === "match") return true;
+  if (outcome === "no_match") return false;
+  if (outcome === "invalid") return value.includes(pattern);
+  return undefined;
+}
+
+/** True if any is, else undefined if any is not known, else false. */
+const anyOf = (results: (boolean | undefined)[]) =>
+  results.includes(true)
+    ? true
+    : results.includes(undefined)
+      ? undefined
+      : false;
+
+const appliesAtAll = (c: Condition5x) =>
+  c.source === "attribute" &&
+  c.values !== null &&
+  (EXACT.has(c.operator) || PARTIAL.has(c.operator));
+
+/** Whether the 5.x player ignores this element for this condition (`dom-change.service.ts:234-324`); undefined when a regex was not run. */
 function matches5x(
   c: Condition5x,
-  tag: string,
-  attributes: [string, string][],
-): boolean {
-  if (c.source !== "attribute" || !c.values) return false;
+  element: ElementAttributes,
+  tested: Tested,
+): boolean | undefined {
+  if (!appliesAtAll(c) || !c.values) return false;
   const exact = EXACT.has(c.operator);
-  if (!exact && !PARTIAL.has(c.operator)) return false;
+  const { tag, attributes } = element;
   const attribute = (name: string) =>
     attributes.find(([n]) => n === name.toLowerCase())?.[1];
-  return c.values.some((v) => {
-    if (c.key === "tag") return exact ? v === tag : tag.includes(v);
-    if (c.key === "selection") {
-      return exact
-        ? attribute(v) !== undefined
-        : attributes.some(([name]) => matchesPattern(name, v));
+  return anyOf(
+    c.values.map((v) => {
+      if (c.key === "tag") return exact ? v === tag : tag.includes(v);
+      if (c.key === "selection") {
+        return exact
+          ? attribute(v) !== undefined
+          : anyOf(attributes.map(([name]) => patternMatches(tested, v, name)));
+      }
+      const value = attribute(c.key);
+      if (value === undefined) return false;
+      return exact ? v === "" || value === v : patternMatches(tested, v, value);
+    }),
+  );
+}
+
+/** The pattern and value pairs the regex worker must run for these elements. */
+function regexJobs5x(
+  conditions: readonly Condition5x[],
+  elements: readonly ElementAttributes[],
+): [string, string][] {
+  const jobs = new Map<string, [string, string]>();
+  for (const c of conditions) {
+    if (!appliesAtAll(c) || !PARTIAL.has(c.operator) || c.key === "tag") {
+      continue;
     }
-    const value = attribute(c.key);
-    if (value === undefined) return false;
-    return exact ? v === "" || value === v : matchesPattern(value, v);
-  });
+    for (const pattern of c.values ?? []) {
+      for (const { attributes } of elements) {
+        const values =
+          c.key === "selection"
+            ? attributes.map(([name]) => name)
+            : attributes
+                .filter(([name]) => name === c.key.toLowerCase())
+                .map(([, value]) => value);
+        for (const value of values) {
+          jobs.set(regexKey(pattern, value), [pattern, value]);
+        }
+      }
+    }
+  }
+  return [...jobs.values()];
+}
+
+const MAX_REGEX_JOBS = 200;
+
+/** Runs the pairs in the regex worker; past the cap they count as not run. */
+async function runRegexJobs(
+  jobs: readonly [string, string][],
+  runner: RegexRunner,
+): Promise<Record<string, RegexOutcome>> {
+  const outcomes: Record<string, RegexOutcome> = {};
+  for (const [pattern, value] of jobs.slice(0, MAX_REGEX_JOBS)) {
+    outcomes[regexKey(pattern, value)] = await runner.test(pattern, value);
+  }
+  return outcomes;
+}
+
+const conditions5xOf = (evidence: ClientEvidence): Condition5x[] => {
+  const appData = jsonOf(evidence, "app-data.json");
+  const domConfig = isRec(appData)
+    ? ((appData.config as Rec | undefined)?.domConfig as Rec | undefined)
+    : undefined;
+  return conditionsOf(domConfig?.ignoreDomChangeConditions);
+};
+
+const pageElements = (page: PageAttributes): ElementAttributes[] =>
+  PAGE_TAGS.map((tag) => ({
+    tag,
+    attributes: page[tag as keyof PageAttributes],
+  }));
+
+/** Runs the conditions' regular expressions on the page's `<html>` and `<body>` in the regex worker, before the check. */
+export async function withIgnoreDomRegex(
+  evidence: ClientEvidence,
+  runner: RegexRunner = regexRunner(),
+): Promise<ClientEvidence> {
+  const page = evidence.presence?.pageAttributes;
+  if (!page) return evidence;
+  const jobs = regexJobs5x(conditions5xOf(evidence), pageElements(page));
+  if (jobs.length === 0) return evidence;
+  return { ...evidence, ignoreDomRegex: await runRegexJobs(jobs, runner) };
 }
 
 type PageMatch =
   | { tag: string; condition: Condition5x }
-  | { unchecked: Condition5x[] };
+  | { unchecked: Condition5x[]; read: boolean };
 
-/** The `<html>` or `<body>` a 5.x condition matches; attribute conditions need the page's attributes. */
+/** The `<html>` or `<body>` a 5.x condition matches; attribute conditions need the page's attributes and the worker's answers. */
 function pageMatch5x(
   conditions: Condition5x[],
   page: PageAttributes | undefined,
+  tested: Tested,
 ): PageMatch | undefined {
-  for (const tag of PAGE_TAGS) {
-    const attributes = page?.[tag as keyof PageAttributes] ?? [];
+  const elements = page
+    ? pageElements(page)
+    : PAGE_TAGS.map((tag) => ({ tag, attributes: [] }));
+  for (const element of elements) {
     const condition = conditions.find(
-      (c) => (page || c.key === "tag") && matches5x(c, tag, attributes),
+      (c) => (page || c.key === "tag") && matches5x(c, element, tested),
     );
-    if (condition) return { tag, condition };
+    if (condition) return { tag: element.tag, condition };
   }
-  const unchecked = page
-    ? []
-    : conditions.filter(
-        (c) =>
-          c.key !== "tag" &&
-          c.key !== "className" &&
-          c.source === "attribute" &&
-          c.values &&
-          (EXACT.has(c.operator) || PARTIAL.has(c.operator)),
-      );
-  return unchecked.length > 0 ? { unchecked } : undefined;
+  const unchecked = conditions.filter((c) =>
+    page
+      ? elements.some((element) => matches5x(c, element, tested) === undefined)
+      : c.key !== "tag" && c.key !== "className" && appliesAtAll(c),
+  );
+  return unchecked.length > 0
+    ? { unchecked, read: page !== undefined }
+    : undefined;
 }
 
 /** How the 5.x player reads a condition, when that is not what it says. */
@@ -170,11 +279,7 @@ const namesOf = (page: PageAttributes | undefined, tag: string) =>
 
 export function ignoreDomFindings5x(evidence: ClientEvidence): Finding[] {
   const pageAttributes = evidence.presence?.pageAttributes;
-  const appData = jsonOf(evidence, "app-data.json");
-  const domConfig = isRec(appData)
-    ? ((appData.config as Rec | undefined)?.domConfig as Rec | undefined)
-    : undefined;
-  const conditions = conditionsOf(domConfig?.ignoreDomChangeConditions);
+  const conditions = conditions5xOf(evidence);
   if (conditions.length === 0) return [];
   const base = {
     ruleId: "ST5-ADM5-03" as RuleId,
@@ -182,7 +287,11 @@ export function ignoreDomFindings5x(evidence: ClientEvidence): Finding[] {
     group: "Steps" as const,
   };
   const out: Finding[] = [];
-  const match = pageMatch5x(conditions, pageAttributes);
+  const match = pageMatch5x(
+    conditions,
+    pageAttributes,
+    testedBy(evidence.ignoreDomRegex),
+  );
   if (match && "tag" in match) {
     const { tag, condition: page } = match;
     out.push({
@@ -208,8 +317,7 @@ export function ignoreDomFindings5x(evidence: ClientEvidence): Finding[] {
       label:
         "Whether an Ignore DOM events attribute condition matches <html> or <body>: not checked",
       status: "info",
-      reason:
-        "The page's own <html> and <body> attributes were not read, so the Agent cannot tell whether these conditions match them. If one does, the player ignores almost every page change.",
+      reason: `${match.read ? "The regex worker did not run these conditions' regular expressions on the page's <html> and <body> attributes" : "The page's own <html> and <body> attributes were not read"}, so the Agent cannot tell whether these conditions match them. If one does, the player ignores almost every page change.`,
       fix: FIX_5X,
       evidence: match.unchecked.slice(0, 8).map(describe5x),
     });

@@ -138,6 +138,8 @@ export interface ClientEvidence {
   playerRelease?: string;
   /** The 5.x player's presence on the tab (WP17 C-8, C-9), when the tab could be read. */
   presence?: PagePresence;
+  /** ADM5-03: the Ignore DOM events patterns run in the regex worker on the page's `<html>` and `<body>` attributes, keyed pattern NUL value. */
+  ignoreDomRegex?: Record<string, RegexOutcome>;
   /** ADM5-02: the installed 5.x Client's version against its update file, once `management` is granted. */
   clientUpdate?: ClientUpdate;
   /** The version of the player the page shows, when its files could not be read (SE flow WP3). */

@@ -140,6 +140,7 @@ import {
   stepFileFor,
   toolElementOf,
 } from "./element-not-found.js";
+import { withIgnoreDomRegex } from "./ignore-dom.js";
 import { FILES_4X, itemRulesOf, itemRulesText } from "./item-rules.js";
 import { languageName } from "./languages.js";
 import { withStartStepElement5x } from "./launch-element-5x.js";
@@ -738,10 +739,13 @@ export async function runPack(
   );
   await noteVersion(read, pageUrl);
   const ruledOnly = ruleResults ? await ruleResults(read) : read;
-  const ruled =
-    !looks4x(ruledOnly) && restrictionPatterns5x(ruledOnly).length > 0
-      ? await withRegexOutcomes(ruledOnly, await pageUrl())
-      : ruledOnly;
+  const ruled = looks4x(ruledOnly)
+    ? ruledOnly
+    : await withIgnoreDomRegex(
+        restrictionPatterns5x(ruledOnly).length > 0
+          ? await withRegexOutcomes(ruledOnly, await pageUrl())
+          : ruledOnly,
+      );
   const user =
     route.symptom === "S-AUTO" && !looks4x(ruled)
       ? await userFile?.().catch(() => undefined)
