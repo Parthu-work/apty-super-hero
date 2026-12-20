@@ -5500,7 +5500,7 @@
       "id": "ADM5-04",
       "aliases": [],
       "version": "5.x",
-      "condition": "The 5.x Client build writes <scheme>://<host>/* for every environment URL of the tenant's Client-mode applications, the host taken from new URL or, when that throws, split from the text, with no check of Chrome's match-pattern grammar. A host with a * that is not the whole host or its leading *. (or a [ host that is no IPv6 address) gives a pattern Chrome refuses, and Chrome then refuses the whole extension: no build made since installs or updates. Chrome's refusal checked in Chromium (2026-12-20): one such pattern among valid ones stops the extension from loading; spaces, Unicode and upper case are accepted.",
+      "condition": "The 5.x Client build writes <scheme>://<host>/* for every environment URL of the tenant's Client-mode applications (Injected-mode ones left out), the host taken from Node's new URL (which keeps a * Chromium escapes to %2A) or, when that throws, split from the text, with no check of Chrome's match-pattern grammar. Chromium's extension loader refuses the whole extension for one pattern with a scheme other than http, https, file or ftp in lower case, a * that is not the whole host or its leading *., a [ host that is no IPv6 address, or # < > ? % \\ ^ | @ or a tab in the host; it accepts other punctuation, spaces, Unicode, a trailing dot and upper case (each class loaded in Chromium, 2026-12-20). app-urls.json does not mark Injected-mode applications, so only the case's own Client-mode application's URL is certain.",
       "decidedBy": "F",
       "group": "Load",
       "status": "verified",
