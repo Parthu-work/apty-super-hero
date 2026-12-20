@@ -386,6 +386,23 @@ function lookupFindings(
       const frames = result.inFrames;
       const top = result.count === 0 ? "nothing" : "only hidden elements";
       if (everyFrame) {
+        // Injected, the player runs only in frames whose tools script
+        // registered (ipc.service.ts:271-273), which a cross-origin frame
+        // without the snippet does not (R1-m11).
+        if (
+          frames?.visible &&
+          mode === "injected" &&
+          frames.visibleSameOrigin === false
+        ) {
+          out.push(
+            row(
+              "unknown",
+              `finds ${top} in the top frame and a visible match only in a cross-origin iframe`,
+              `the injected player runs this ${script.kind} script only in frames where its own script is loaded, and a cross-origin iframe has it only if that iframe's page carries the Apty snippet, so whether the player sees that match is not known.`,
+            ),
+          );
+          return;
+        }
         if (frames?.visible) return;
         out.push(
           frames && frames.unread === 0

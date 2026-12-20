@@ -14,6 +14,8 @@ import { getFrameTree } from "../frame-tree.js";
 export interface FramesLookup {
   count: number;
   visible: boolean;
+  /** A visible match in a frame of the top page's origin (R1-m11). */
+  visibleSameOrigin?: boolean;
   unread: number;
 }
 
@@ -121,16 +123,23 @@ async function readFrame(
 function framesLookup(
   reads: ReadonlyArray<LookupResult[] | undefined>,
   index: number,
+  sameOrigin: readonly boolean[],
 ): FramesLookup {
-  const sum: FramesLookup = { count: 0, visible: false, unread: 0 };
-  for (const read of reads) {
+  const sum: FramesLookup = {
+    count: 0,
+    visible: false,
+    visibleSameOrigin: false,
+    unread: 0,
+  };
+  reads.forEach((read, at) => {
     const result = read?.[index];
     if (!result) sum.unread += 1;
     else if (result.state === "found") {
       sum.count += result.count;
       sum.visible ||= result.visible;
+      if (sameOrigin[at]) sum.visibleSameOrigin ||= result.visible;
     }
-  }
+  });
   return sum;
 }
 
@@ -149,6 +158,13 @@ export async function scriptLookupsOnTab(
     const children = (tree ?? []).filter(
       (f) => f.frameType === "child" && !/^chrome-extension:/i.test(f.url),
     );
+    // about: frames take their parent's origin; the top frame's is the page's.
+    const topOrigin = tree?.find((f) => f.frameType === "top")?.origin ?? null;
+    const sameOrigin = children.map(
+      (frame) =>
+        /^about:/i.test(frame.url) ||
+        (frame.origin !== null && frame.origin === topOrigin),
+    );
     const reads = await Promise.all(
       children.map((frame, index) =>
         frame.errorOccurred || index >= MAX_FRAMES
@@ -164,7 +180,7 @@ export async function scriptLookupsOnTab(
           [
             lookupKey(ref),
             tree && result.state === "found"
-              ? { ...result, inFrames: framesLookup(reads, i) }
+              ? { ...result, inFrames: framesLookup(reads, i, sameOrigin) }
               : result,
           ] as const,
         ];

@@ -1044,6 +1044,62 @@ describe("the Scripts group: Block B-2b element lookups (SCR-08)", () => {
     ]);
   });
 
+  it("R1-m11: injected, a 5.x rule script's match only in a cross-origin iframe is ?, as the player runs only where its script is loaded", () => {
+    const rule: LoadedFile = {
+      name: "rule.json",
+      status: "ok",
+      json: [
+        {
+          id: "r1",
+          name: "Has lead",
+          definition: {
+            type: "group",
+            operator: "and",
+            children: [
+              {
+                type: "condition",
+                left: {
+                  source: "customScript",
+                  key: "return !!document.querySelector('#lead')",
+                },
+                operator: "isTrue",
+              },
+            ],
+          },
+        },
+      ],
+    };
+    const page = (mode: string, visibleSameOrigin: boolean) => ({
+      mode,
+      lookups: {
+        [key("css", "#lead")]: {
+          state: "found",
+          count: 0,
+          visible: false,
+          inFrames: { count: 1, visible: true, visibleSameOrigin, unread: 0 },
+        },
+      },
+    });
+    expect(
+      scriptRows(scripts5x, evidence(rule), page("injected", false)).rows,
+    ).toEqual([
+      [
+        "unknown",
+        expect.stringMatching(/a visible match only in a cross-origin iframe/),
+      ],
+    ]);
+    for (const [mode, sameOrigin] of [
+      ["injected", true],
+      ["extension", false],
+    ] as const) {
+      expect(
+        scriptRows(scripts5x, evidence(rule), page(mode, sameOrigin)).rows.map(
+          (r) => r[0],
+        ),
+      ).toEqual(["pass"]);
+    }
+  });
+
   it("SCR-08/5x: a lookup that finds nothing is a candidate, one the browser rejects is ?, and no selector is printed", () => {
     const { out, rows } = scriptRows(applicationScripts5x, domChange, {
       lookups: {

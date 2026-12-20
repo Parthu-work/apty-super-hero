@@ -62,7 +62,12 @@ describe("scriptLookupsOnTab (SCR-08)", () => {
         state: "found",
         count: 0,
         visible: false,
-        inFrames: { count: 3, visible: true, unread: 1 },
+        inFrames: {
+          count: 3,
+          visible: true,
+          visibleSameOrigin: true,
+          unread: 1,
+        },
       },
       "css\u0000tr[": { state: "invalid" },
     });
@@ -72,6 +77,21 @@ describe("scriptLookupsOnTab (SCR-08)", () => {
           (call as { target: { frameIds: number[] } }).target.frameIds,
       ),
     ).not.toContainEqual([4]);
+  });
+
+  it("R1-m11: says whether a visible match is in a frame of the page's own origin", async () => {
+    mockGetAllFrames.mockResolvedValue([
+      frame(0, -1, "https://app.example.test/"),
+      frame(2, 0, "https://other.example.test/"),
+    ]);
+    answering({
+      0: [found(0, false), { state: "invalid" }],
+      2: [found(1, true), { state: "invalid" }],
+    });
+    const out = await scriptLookupsOnTab(7, REFS);
+    expect(out?.["css\u0000#lead"]).toMatchObject({
+      inFrames: { visible: true, visibleSameOrigin: false },
+    });
   });
 
   it("keeps the top frame's answer alone when the tab's frames cannot be listed, and gives nothing when the top frame does not answer", async () => {
