@@ -1487,11 +1487,25 @@ describe("Studio capture rows", () => {
     const lands = capRows(result).find(
       (g) => g.reason === "captureLandsElsewhere",
     );
-    expect(lands?.status).toBe("info");
+    // R1-M4: the main answer to "Studio picks the wrong element" is a candidate, and CAP-07 does not hand over.
+    expect(lands?.status).toBe("unknown");
     expect(lands?.detail).toContain("use Narrow");
-    expect(result.verdict.causes.some((c) => c.ruleId === "CAP-03")).toBe(
-      false,
+    expect(result.verdict.status).toBe("candidates");
+    expect(result.verdict.causes.map((c) => c.ruleId)).toContain("CAP-03");
+    expect(result.gates.some((g) => g.ruleId === "CAP-07")).toBe(false);
+  });
+
+  it("R1-M4: an element out of view is ? (scroll it into view), and CAP-07 does not hand over", async () => {
+    const result = await diagnoseElementNotFound(
+      files(),
+      ask,
+      withFacts(facts({}, { hitPoints: null })),
     );
+    expect(capRows(result).find((g) => g.ruleId === "CAP-03")).toMatchObject({
+      status: "unknown",
+      reason: "captureNotInView",
+    });
+    expect(result.gates.some((g) => g.ruleId === "CAP-07")).toBe(false);
   });
 
   it("reads no selector rows when the Agent cannot run a DOM setting Studio captures under", async () => {

@@ -282,24 +282,49 @@ function reachFinding(
     );
   }
   if (out.causes.length === 0) {
+    // Out of view, the hit test did not run: open, never a pass (R1-M4).
     out.gates.push(
-      gate(
-        "pass",
-        "CAP-03",
-        "captureVisible",
-        reach.hitPoints === null
-          ? `${label}: the element is not in view, so Studio's visibility test was not run; scroll it into view to check it.`
-          : `${label}: Studio's visibility test passes: ${reach.hitPoints} of 9 points of the element are free.`,
-        { ...base, points: reach.hitPoints ?? "" },
-      ),
+      reach.hitPoints === null
+        ? gate(
+            "unknown",
+            "CAP-03",
+            "captureNotInView",
+            `${label}: the element is not in view, so Studio's visibility test was not run. Scroll the element into view and check again.`,
+            base,
+          )
+        : gate(
+            "pass",
+            "CAP-03",
+            "captureVisible",
+            `${label}: Studio's visibility test passes: ${reach.hitPoints} of 9 points of the element are free.`,
+            { ...base, points: reach.hitPoints },
+          ),
     );
   }
   if (reach.pickPoints === 0 && reach.pickedInstead) {
+    // The main answer to "Studio picks the wrong element": a candidate (R1-M4).
     const { tag, relation } = reach.pickedInstead;
-    info(
-      "captureLandsElsewhere",
-      `${label}: clicks on the element ${LANDS[relation](tag)}.`,
-      { ...base, tag, relation },
+    const detail = `${label}: clicks on the element ${LANDS[relation](tag)}.`;
+    const params = { ...base, tag, relation };
+    const evidence = [`${label}: captureLandsElsewhere`];
+    out.gates.push(
+      gate(
+        "unknown",
+        "CAP-03",
+        "captureLandsElsewhere",
+        detail,
+        params,
+        evidence,
+      ),
+    );
+    out.candidates.push(
+      cause(
+        "CAP-03",
+        params,
+        detail,
+        "Pick what the click lands on, then use Studio's Expand or Narrow to reach the element; or click a part of the element nothing covers.",
+        evidence,
+      ),
     );
   }
   if (reach.drawing) {

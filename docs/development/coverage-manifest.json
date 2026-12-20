@@ -690,7 +690,7 @@
       "id": "CAP-07/5x",
       "aliases": [],
       "version": "5.x",
-      "condition": "When nothing on the page stops Studio from picking the element and its selector is steady, what is left is Studio's own state (its form, a disconnect, a freeze), which the page cannot show.",
+      "condition": "When the hit test ran, clicks land on the element, nothing on the page stops Studio from picking it and its selector is steady, what is left is Studio's own state (its form, a disconnect, a freeze), which the page cannot show.",
       "decidedBy": "R",
       "group": "Element",
       "status": "inferred",

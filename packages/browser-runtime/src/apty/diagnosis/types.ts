@@ -410,6 +410,7 @@ export type GateReason =
   | "captureCovered"
   | "captureDrawing"
   | "captureVisible"
+  | "captureNotInView"
   | "captureLandsElsewhere"
   | "captureReplayPartial"
   | "captureBehindLayer"

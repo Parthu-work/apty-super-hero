@@ -2378,6 +2378,7 @@
       "captureSame": "{{where}}: the stored selector is the one Studio would capture now",
       "captureStudioSide": "Nothing on the page stops the pick; what is left is Studio's own state",
       "captureVisible": "{{where}}: Studio's visibility test passes",
+      "captureNotInView": "{{where}}: not in view, so Studio's visibility test was not run",
       "captureLandsElsewhere": "{{where}}: clicks on it land on a <{{tag}}>, so Studio picks that",
       "captureReplayPartial": "{{where}}: the DOM settings hold code the Agent cannot run ({{fields}}), so Studio's selector was not worked out",
       "stepWaitLong": "A missing step element shows nothing for {{seconds}} s before the step shows as broken",
