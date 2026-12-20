@@ -492,6 +492,7 @@ export type GateReason =
   | "localeRegional"
   | "localeMissing"
   | "appUrlsEmpty"
+  | "appUrlsRejected"
   | "pageUnknown"
   | "pageRead"
   | "envMatch"

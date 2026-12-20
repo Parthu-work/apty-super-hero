@@ -5115,7 +5115,7 @@
       "id": "P4-07",
       "aliases": [],
       "version": "4.x",
-      "condition": "Env URL match: the wildcard match (unanchored substring) always applies; with the regExpUrl flag truthy (\"false\" string counts) a raw RegExp is also tried (OR). Both test window.top.location.href. One invalid regex aborts the whole app loop.",
+      "condition": "Env URL match: the wildcard match (unanchored substring) always applies; with the regExpUrl flag truthy (\"false\" string counts) a raw RegExp is also tried (OR). Both test window.top.location.href. One invalid regex aborts the whole app loop. The match is case-sensitive and compares the scheme exactly.",
       "decidedBy": "F+P",
       "group": "Load",
       "status": "corrected",
@@ -8175,11 +8175,11 @@
       "id": "W5-03",
       "aliases": [],
       "version": "5.x",
-      "condition": "The URL matches an environment pattern in app-urls.json: '*' becomes '.*', unanchored substring match; environments sorted by order, apps taken in file order.",
+      "condition": "The URL matches an environment pattern in app-urls.json: '*' becomes '.*', unanchored substring match; environments sorted by order, apps taken in file order. Matching is case-sensitive, so a pattern that differs from the page only in letter case or scheme never matches. The 4.x-to-5.x migration writes https://replace-regex-url.invalid/… for each 4.x regex URL, which matches no page.",
       "decidedBy": "F+P",
       "group": "Load",
       "status": "verified",
-      "ruleIds": ["WNV-02", "WNV-03", "CTX5-W5-03", "CTX5-IDS"],
+      "ruleIds": ["WNV-02", "WNV-03", "CTX5-W5-03", "CTX5-IDS", "WNV-04"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -8198,6 +8198,24 @@
           "to": 45,
           "what": "validateUrl wildcard->.* unanchored regex; env sort by order; first app in file order",
           "sha256": "49307c25c1f422b35d091fc81a02a131c3146b1189553d982bd05f5566c1916f"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/queue-worker-service/src/tasks/migration/application/application.mapper.ts",
+          "from": 22,
+          "to": 24,
+          "what": "The migration placeholder URL",
+          "sha256": "e0b5848a2b03d31b4930e1ba1a7541483b722aab6279e1fa2692167295d09454"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/queue-worker-service/src/tasks/migration/application/application.mapper.ts",
+          "from": 136,
+          "to": 145,
+          "what": "A 4.x regex URL becomes the placeholder",
+          "sha256": "ea916d9932ed6e7f50e58fcca1c8ac70173a92fbb41f858512cdb0135df81637"
         }
       ],
       "note": ""
@@ -8206,11 +8224,11 @@
       "id": "W5-04",
       "aliases": [],
       "version": "5.x",
-      "condition": "app-urls.json is parsed as a whole: one row failing the schema makes the whole file fall back to [] so no app matches.",
+      "condition": "app-urls.json is parsed as a whole: one row failing the schema makes the whole file fall back to [] so no app matches. The server parses every upload against the same schema, so a rejected file usually means a player of another release.",
       "decidedBy": "F",
       "group": "Load",
       "status": "verified",
-      "ruleIds": ["SCH-02"],
+      "ruleIds": ["SCH-02", "WNV-01"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -8238,6 +8256,15 @@
           "to": 110,
           "what": "getWithFallback returns fallback on any schema/fetch failure",
           "sha256": "439cadd0c101c44be2c814c08f2914900c484b9131a81a393ea281af22f947c1"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/server/core/src/s3/s3.service.ts",
+          "from": 1001,
+          "to": 1003,
+          "what": "Uploads are parsed against the file's schema",
+          "sha256": "9306c10ac3ed9e619010dd9a55393167f5f4140123de1c95ed767857379eeaa8"
         }
       ],
       "note": "Contrast: application/environment list files go through read() (cdn-reader-api.ts:48-56) which drops only bad items; tenant files do not."

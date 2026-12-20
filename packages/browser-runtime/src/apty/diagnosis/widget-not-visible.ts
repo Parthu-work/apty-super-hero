@@ -38,6 +38,7 @@ import {
 import { regexOutcomeOf } from "./regex-outcomes.js";
 import { RESTRICTION_FIX, restriction5x } from "./restriction-5x.js";
 import { decidingText } from "./rule-rows.js";
+import { rejectedFileCause } from "./schema-causes.js";
 import type {
   Cause,
   ClientEvidence,
@@ -55,8 +56,8 @@ import type {
 } from "./types.js";
 import {
   type EnvironmentMatch,
-  type HostPitfall,
   matchEnvironments,
+  type UrlPitfall,
 } from "./url-patterns.js";
 import { diagnoseWidgetNotVisible4x } from "./widget-not-visible-4x.js";
 
@@ -132,17 +133,26 @@ function isWebPage(url: string | undefined): url is string {
 
 const orderOf = (m: EnvironmentMatch) => `${m.name} (order ${m.order})`;
 
-const PITFALL_TEXT: Record<HostPitfall, string> = {
+const PITFALL_TEXT: Record<UrlPitfall, string> = {
   upperCaseHost:
     "the pattern's host has capital letters, which a page's URL never has",
   defaultPort:
     "the pattern names the default port (:443 or :80), which a page's URL never shows",
+  letterCase:
+    "the pattern would match this page except for letter case in the path; matching is case-sensitive",
+  scheme:
+    "the pattern would match this page except for the scheme (http or https)",
+  migrationPlaceholder:
+    "the URL is the placeholder the 4.x migration wrote for a regex URL, which matches no page",
 };
 
 const whyNoMatch = (m: EnvironmentMatch) =>
-  m.hostPitfalls.length > 0
-    ? m.hostPitfalls.map((p) => `${orderOf(m)}: ${PITFALL_TEXT[p]}`)
+  m.pitfalls.length > 0
+    ? m.pitfalls.map((p) => `${orderOf(m)}: ${PITFALL_TEXT[p]}`)
     : [`${orderOf(m)}: same host, the pattern's path does not match`];
+
+/** A pattern that covers every page of the site, as Admin takes it. */
+const originPattern = (pageUrl: string) => `${new URL(pageUrl).origin}/*`;
 
 export interface Step {
   gates: GateResult[];
@@ -243,7 +253,9 @@ function environmentStep(
         cardPageId: CARD_TOO_SPECIFIC,
         params: { envs: names },
         summary: `${names} has a URL pattern for this site that does not cover this page, so no content runs here.`,
-        fix: "In Admin, set the environment's URL to the application's base URL (a * covers every page under it), publish and reload. Change a test environment first if there is one.",
+        fix: sameHost.some((m) => m.pitfalls.length > 0)
+          ? `In Admin, Application settings → Configuration → Environments, change the environment's URL to ${originPattern(pageUrl)}: matching is case-sensitive and finds the pattern anywhere in the address, so the origin plus * covers every page. Saving republishes app-urls.json; reload.`
+          : "In Admin, set the environment's URL to the application's base URL (a * covers every page under it), publish and reload. Change a test environment first if there is one.",
         evidence: sameHost.flatMap(whyNoMatch),
       };
       return {
@@ -263,6 +275,9 @@ function environmentStep(
       };
     }
     const checked = all.map(orderOf).join(", ") || "none";
+    const placeholders = all.filter((m) =>
+      m.pitfalls.includes("migrationPlaceholder"),
+    );
     const cause: Cause = {
       ruleId: "WNV-02",
       cardPageId: WIDGET_CARD,
@@ -270,8 +285,15 @@ function environmentStep(
       summary:
         "No environment's URL pattern matches this page, so nothing from Apty loads here.",
       fix: 'In Admin, add the exact host users open (with or without www) to the right environment\'s URLs, publish and reload. With the Console set to Verbose, "No active application found" confirms it.',
-      evidence: [`environments checked: ${checked}`, "matching patterns: 0"],
+      evidence: [
+        `environments checked: ${checked}`,
+        "matching patterns: 0",
+        ...placeholders.flatMap(whyNoMatch),
+      ],
     };
+    if (placeholders.length > 0) {
+      cause.fix = `In Admin, Application settings → Configuration → Environments, replace the migration placeholder URL of ${placeholders.map(orderOf).join(", ")} with the address users open (for example ${originPattern(pageUrl)}). Saving republishes app-urls.json; reload.`;
+    }
     return {
       gates: [
         gate(
@@ -322,7 +344,7 @@ function environmentStep(
     gates.push(
       gate(
         "environment-match",
-        "unknown",
+        "info",
         "WNV-04",
         "severalEnvMatch",
         `${orderOf(winner)} wins on this page; ${others} ${matching.length > 2 ? "also match" : "also matches"}. Users here get ${winner.name}'s content.`,
@@ -331,7 +353,6 @@ function environmentStep(
         CARD_TEST_PROD,
       ),
     );
-    next ??= "comparePatterns";
   }
   const loaded = evidence.envId?.replace(/^env-/, "");
   if (loaded && text(winner.env.id) && loaded !== winner.env.id) {
@@ -1155,6 +1176,17 @@ export function restrictionStep(
   };
 }
 
+/** `(file).0.environments.1.urls.0` as `urls of environment "UAT"`, for the fix. */
+function rejectedEnvField(json: unknown, field: string): string {
+  const path = /^\(file\)\.(\d+)\.environments\.(\d+)\.([A-Za-z]+)/.exec(field);
+  if (!path) return field;
+  const env = records(records(json)[Number(path[1])]?.environments)[
+    Number(path[2])
+  ];
+  const name = text(env?.name);
+  return `${path[3]} of ${name ? `environment "${name}"` : `environment ${Number(path[2]) + 1}`}`;
+}
+
 /**
  * Runs the pack on what the loader read, for the page open in the user's tab
  * when one is known.
@@ -1204,6 +1236,42 @@ export function diagnoseWidgetNotVisible(
           "fail",
           "WNV-01",
           "appUrlsEmpty",
+          cause.summary,
+          cause.params,
+          cause.evidence,
+          CARD_APP_URLS,
+        ),
+      ],
+      {
+        status: "cause_found",
+        headline: cause.summary,
+        causes: [cause],
+        nextCheck: "readStatus",
+      },
+    );
+  }
+  const rejected = given
+    ? undefined
+    : rejectedFileCause(appUrls, CARD_APP_URLS);
+  if (rejected) {
+    const field = rejectedEnvField(
+      appUrls.json,
+      appUrls.wholeFileRejected?.field ?? "",
+    );
+    const cause: Cause = {
+      ...rejected,
+      ruleId: "WNV-01",
+      evidence: [...rejected.evidence, `that is ${field}`],
+      fix: `In Admin, Application settings → Configuration → Environments, correct ${field}; saving republishes app-urls.json, and Admin checks it on save. If it looks right there, the player is likely a different release from Apty's server: ask Apty to align them.`,
+    };
+    return finish(
+      evidence,
+      [
+        gate(
+          "data",
+          "fail",
+          "WNV-01",
+          "appUrlsRejected",
           cause.summary,
           cause.params,
           cause.evidence,

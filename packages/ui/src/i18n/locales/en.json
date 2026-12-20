@@ -2136,6 +2136,7 @@
       "localeRegional": "Named in {{locales}} only: a user whose language code is {{code}} gets none, as a regional entry does not fall back",
       "localeMissing": "No name in {{language}} ({{code}})",
       "appUrlsEmpty": "app-urls.json is an empty list, so Apty loads nothing (HTTP {{httpStatus}})",
+      "appUrlsRejected": "✗ The player rejects all of app-urls.json over {{field}}, so Apty loads nothing",
       "pageUnknown": "No web page is open in this tab, so the URL patterns were not checked",
       "pageRead": "Checked against the page open in this tab",
       "envMatch": "This page belongs to {{env}} (order {{order}})",

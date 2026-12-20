@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { capture, evidenceFrom, withTestRegex } from "./diagnosis-test-utils";
 import { transcriptOf } from "./responder";
+import { withSchemaDrops } from "./schema-drops";
 import type { ClientEvidence } from "./types";
 import { patternMatches } from "./url-patterns";
 import { diagnoseWidgetNotVisible as diagnoseWidgetNotVisibleChecked } from "./widget-not-visible";
@@ -219,13 +220,93 @@ describe("widget-not-visible", () => {
     );
 
     expect(gateOf(result, "severalEnvMatch")).toMatchObject({
-      status: "unknown",
+      status: "info",
       ruleId: "WNV-04",
       cardPageId: "1496645709",
       detail:
         "UAT (order 1) wins on this page; Production (order 2) also matches. Users here get UAT's content.",
     });
-    expect(result.verdict.nextCheck).toBe("comparePatterns");
+    expect(result.verdict.nextCheck).not.toBe("comparePatterns");
+  });
+
+  it("names a pattern that misses the page only by letter case or scheme, and suggests the origin plus *", () => {
+    const caseOnly = diagnoseWidgetNotVisible(
+      files((f) => {
+        const [prod, uat] = envs(f) as [Rec, Rec];
+        prod.urls = ["https://crm.example.com/Leads/*"];
+        uat.urls = ["http://uat.crm.example.com/"];
+      }),
+      PROD_PAGE,
+    );
+    const schemeOnly = diagnoseWidgetNotVisible(
+      files((f) => {
+        const [prod] = envs(f) as [Rec, Rec];
+        prod.urls = ["http://crm.example.com/"];
+      }),
+      PROD_PAGE,
+    );
+
+    const caseCause = caseOnly.verdict.causes.find(
+      (c) => c.ruleId === "WNV-03",
+    );
+    expect(caseCause?.evidence).toEqual([
+      "Production (order 1): the pattern would match this page except for letter case in the path; matching is case-sensitive",
+    ]);
+    expect(caseCause?.fix).toContain("https://crm.example.com/*");
+    expect(
+      schemeOnly.verdict.causes.find((c) => c.ruleId === "WNV-03")?.evidence,
+    ).toEqual([
+      "Production (order 1): the pattern would match this page except for the scheme (http or https)",
+    ]);
+  });
+
+  it("fails on an app-urls.json the player rejects whole, naming the environment and field", () => {
+    const evidence = withSchemaDrops(
+      files((f) => {
+        const [, uat] = envs(f) as [Rec, Rec];
+        uat.urls = ["uat.crm.example.com/*"];
+      }),
+    );
+
+    const result = diagnoseWidgetNotVisible(evidence, PROD_PAGE);
+
+    expect(result.gates.map((g) => g.reason)).toEqual(["appUrlsRejected"]);
+    expect(result.verdict.causes).toHaveLength(1);
+    expect(result.verdict.causes[0]).toMatchObject({
+      ruleId: "WNV-01",
+      evidence: expect.arrayContaining(['that is urls of environment "UAT"']),
+    });
+    expect(result.verdict.causes[0]?.fix).toContain(
+      'correct urls of environment "UAT"',
+    );
+  });
+
+  it("does not reject a valid app-urls.json", () => {
+    const result = diagnoseWidgetNotVisible(
+      withSchemaDrops(files()),
+      PROD_PAGE,
+    );
+
+    expect(result.gates.some((g) => g.ruleId === "WNV-01")).toBe(false);
+  });
+
+  it("names the 4.x migration's placeholder URL when no environment matches", () => {
+    const result = diagnoseWidgetNotVisible(
+      files((f) => {
+        const [prod, uat] = envs(f) as [Rec, Rec];
+        prod.urls = ["https://replace-regex-url.invalid/42-7-0"];
+        uat.urls = ["https://uat.crm.example.com/"];
+      }),
+      PROD_PAGE,
+    );
+
+    const cause = result.verdict.causes.find((c) => c.ruleId === "WNV-02");
+    expect(cause?.evidence).toContain(
+      "Production (order 1): the URL is the placeholder the 4.x migration wrote for a regex URL, which matches no page",
+    );
+    expect(cause?.fix).toContain(
+      "replace the migration placeholder URL of Production (order 1)",
+    );
   });
 
   it("notes when the files the Client read are for another environment than this page's", () => {
@@ -585,9 +666,8 @@ describe("widget-not-visible with the tenant's regex URL flags (4.x)", () => {
 
     expect(envGates(result).map((g) => [g.reason, g.status])).toEqual([
       ["envMatch", "pass"],
-      ["severalEnvMatch", "unknown"],
+      ["severalEnvMatch", "info"],
     ]);
-    expect(result.verdict.nextCheck).toBe("comparePatterns");
   });
 
   it("leaves the environment open, with no WNV-02 cause, when only a regex reading matches the page", () => {
