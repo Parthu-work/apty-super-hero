@@ -656,3 +656,121 @@ describe("lookups for every kind of item, 4.x and 5.x", () => {
     });
   });
 });
+
+describe("single-setting questions, from the files with no check run (section E)", () => {
+  it.each([
+    ["what is the restriction pattern", "restrictionPatterns"],
+    ["What's the workflow wait time set to?", "waitTime"],
+    ["show me the environment URLs", "environmentUrls"],
+    ["what are the ignore DOM events in Admin", "ignoreDomEvents"],
+    ["what is the max z-index setting", "maxZIndex"],
+    ["what is the DOM change debounce", "debounce"],
+  ])("%s", (message, setting) => {
+    expect(routeLookup(message)).toEqual({ kind: "adminSetting", setting });
+  });
+
+  it("leaves where and how questions, and named items, to their own routes", () => {
+    for (const message of [
+      "where is the restriction setting in Admin",
+      "how do I set the wait time",
+      "the wait time is too short",
+    ]) {
+      expect(routeLookup(message), message).toBeUndefined();
+    }
+    expect(routeLookup("what is the workflow Beta Intake")).toEqual({
+      kind: "show",
+      item: "Beta Intake",
+    });
+  });
+
+  const appData5x = {
+    id: "app-1",
+    config: {
+      widgetConfig: {
+        workflow: { workflowWaitTime: 15 },
+        restrictionPatterns: ["^https://crm\\.example\\.com/admin", ""],
+      },
+      domConfig: {},
+    },
+  };
+  const five: ClientEvidence = {
+    ...FIVE_X,
+    files: {
+      ...FIVE_X.files,
+      "app-data.json": ok("app-data.json", appData5x),
+      "app-urls.json": ok("app-urls.json", [
+        {
+          id: "app-1",
+          environments: [
+            {
+              id: "e1",
+              name: "Production",
+              urls: ["https://crm.example.com/"],
+            },
+          ],
+        },
+        { id: "app-2", environments: [{ name: "Other", urls: ["x"] }] },
+      ]),
+    },
+  };
+
+  it("gives the published value with its Admin screen and file path", () => {
+    expect(
+      answerLookup(
+        { kind: "adminSetting", setting: "restrictionPatterns" },
+        five,
+      ),
+    ).toMatchObject({
+      status: "answered",
+      headline: "Restriction patterns, as published: 1 value.",
+      columns: ["field", "value"],
+      rows: [
+        [
+          "Admin: Application settings → Widget → Preferences → Restriction patterns",
+          "^https://crm\\.example\\.com/admin",
+        ],
+        ["app-data.json: config.widgetConfig.restrictionPatterns", ""],
+      ],
+    });
+    expect(
+      answerLookup({ kind: "adminSetting", setting: "environmentUrls" }, five)
+        .rows[0],
+    ).toEqual([
+      "Admin: Application settings → Configuration → Environments",
+      "Production: https://crm.example.com/",
+    ]);
+  });
+
+  it("says when a setting is unset, belongs to the other version, or its file was not read", () => {
+    expect(
+      answerLookup({ kind: "adminSetting", setting: "debounce" }, five),
+    ).toMatchObject({
+      status: "answered",
+      headline: "DOM change debounce is not set in app-data.json.",
+    });
+    expect(
+      answerLookup({ kind: "adminSetting", setting: "maxZIndex" }, five),
+    ).toMatchObject({
+      status: "not_found",
+      headline: "Max Z-Index is not an Apty 5.x setting.",
+    });
+    const four: ClientEvidence = {
+      ...FOUR_X,
+      files: {
+        ...FOUR_X.files,
+        "app-data.json": ok("app-data.json", {
+          id: 7,
+          config: { customConfig: { zindex: 99999 } },
+        }),
+      },
+    };
+    expect(
+      answerLookup({ kind: "adminSetting", setting: "maxZIndex" }, four)
+        .rows[0]?.[1],
+    ).toBe("99999");
+    expect(
+      answerLookup({ kind: "adminSetting", setting: "waitTime" }, FIVE_X)
+        .status,
+    ).toBe("no_files");
+  });
+});
