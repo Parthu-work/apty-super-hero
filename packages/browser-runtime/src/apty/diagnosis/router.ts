@@ -420,9 +420,8 @@ function captureRoute(
   chosen?: ContentKind,
 ): Route | undefined {
   if (!isCaptureAsk(lower)) return undefined;
-  if (ANY_ELEMENT.test(lower) && PAGE_SELECTION.test(lower)) {
-    return { packId: "page-readiness" };
-  }
+  // "Cannot pick anything": page-wide, wherever it is said (R2-m6).
+  if (ANY_ELEMENT.test(lower)) return { packId: "page-readiness" };
   const kind =
     chosen ??
     kindIn(lower) ??

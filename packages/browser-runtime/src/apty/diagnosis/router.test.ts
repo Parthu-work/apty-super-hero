@@ -1222,3 +1222,12 @@ describe("R2-m5: selecting in Studio's own lists is not a pick", () => {
     expect(routeSymptom(message)).not.toMatchObject({ capture: true });
   });
 });
+
+describe("R2-m6: picking nothing at all is the page check, whatever else the message names", () => {
+  it.each([
+    "Studio cannot pick anything on the Accounts page",
+    "Studio can't capture anything for the Lead tooltip",
+  ])("%s", (message) => {
+    expect(routeSymptom(message)).toEqual({ packId: "page-readiness" });
+  });
+});
