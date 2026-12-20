@@ -100,7 +100,21 @@ describe("staticFacts: page globals, element results and polling", () => {
         "return $('#a')[0] || document.body || new KeyboardEvent('k') || HTMLElement || TypeError || row || a || x || label",
       WRAPPERS["async-5x"],
     );
-    expect(read.globalReads).toEqual(["g_form", "Ext", "NOW", "label"]);
+    // NOW is only tested with typeof: the script expects it may be missing.
+    expect(read.globalReads).toEqual(["g_form", "Ext", "label"]);
+    // R1-C SCR-06: chrome and event are the browser's; typeof-guarded names are expected to be missing.
+    expect(
+      facts(
+        "return window.Intl && Node && chrome && event && jQuery",
+        WRAPPERS["async-5x"],
+      ).globalReads,
+    ).toEqual(["jQuery"]);
+    expect(
+      facts(
+        "if (typeof module === 'undefined' && typeof g_form !== 'undefined') return g_form.x; return 1",
+        WRAPPERS["async-5x"],
+      ).globalReads,
+    ).toEqual([]);
     expect(
       facts(
         "label: for (;;) { break label } return apty.x",

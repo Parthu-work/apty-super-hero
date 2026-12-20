@@ -231,6 +231,9 @@ const FUNCTION_TYPES = new Set([
 
 /** Names every window has: the DOM, the browser and JavaScript built-ins. */
 const KNOWN_GLOBALS = new Set([
+  // The content-script world has chrome; event is the browser's own legacy global.
+  "chrome",
+  "event",
   "document",
   "location",
   "navigator",
@@ -498,9 +501,26 @@ function declaredNames(body: Node): Set<string> {
 function freeGlobals(body: Node): string[] {
   const declared = declaredNames(body);
   const out = new Set<string>();
+  // A name the script tests with typeof is one it expects may be missing
+  // (`typeof module === 'undefined'`, `typeof g_form !== 'undefined' && …`).
+  const guarded = new Set<string>();
+  const findGuards = (node: Node) => {
+    const n = node as Node & Record<string, unknown>;
+    const argument = n.argument as (Node & Record<string, unknown>) | undefined;
+    if (
+      n.type === "UnaryExpression" &&
+      n.operator === "typeof" &&
+      argument?.type === "Identifier"
+    ) {
+      guarded.add(argument.name as string);
+    }
+    for (const child of childrenOf(node)) findGuards(child);
+  };
+  findGuards(body);
   const visit = (node: Node) => {
     const n = node as Node & Record<string, unknown>;
     if (n.type === "Identifier") {
+      if (guarded.has(n.name as string)) return;
       const name = n.name as string;
       if (
         !declared.has(name) &&
