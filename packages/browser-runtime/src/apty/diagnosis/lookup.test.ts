@@ -748,6 +748,10 @@ describe("single-setting questions, from the files with no check run (section E)
       status: "answered",
       headline: "DOM change debounce is not set in app-data.json.",
     });
+    // R2 nit: an unset setting names the player's default.
+    expect(
+      answerLookup({ kind: "adminSetting", setting: "debounce" }, five).rows,
+    ).toContainEqual(["", "Unset, the player uses 100 ms"]);
     expect(
       answerLookup({ kind: "adminSetting", setting: "maxZIndex" }, five),
     ).toMatchObject({

@@ -864,7 +864,14 @@ export function answerLookup(
         { setting: setting.name, file },
         files,
         ["field", "value"],
-        [[`Admin: ${screen}`, "@none"], [path, "@none"], ...noteRows],
+        [
+          [`Admin: ${screen}`, "@none"],
+          [path, "@none"],
+          ...(setting.unset?.[version]
+            ? [["", `Unset, the player uses ${setting.unset[version]}`]]
+            : []),
+          ...noteRows,
+        ],
       );
     }
     return result(

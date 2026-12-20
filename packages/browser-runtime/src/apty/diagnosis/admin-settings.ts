@@ -21,6 +21,8 @@ interface AdminSetting {
   name: string;
   /** Admin's screen and field, per version; absent where that version has none. */
   screen: Partial<Record<"4.x" | "5.x", string>>;
+  /** What the player uses when the setting is unset, per version, where its source says. */
+  unset?: Partial<Record<"4.x" | "5.x", string>>;
   /** What the published value does not show on its own, per version. */
   note?: Partial<Record<"4.x" | "5.x", string>>;
   /** Where the published files hold it, per version. */
@@ -86,6 +88,8 @@ function ownApp(evidence: ClientEvidence): Rec | undefined {
 
 export const ADMIN_SETTINGS: Record<AdminSettingId, AdminSetting> = {
   waitTime: {
+    // constants/workflow.ts:5 (DEFAULT_WORKFLOW_WAIT_TIME); 5 s before 5.2.4.
+    unset: { "5.x": "8 s on players from 5.2.4, 5 s on older ones" },
     name: "Workflow wait time",
     screen: {
       "5.x":
@@ -118,6 +122,8 @@ export const ADMIN_SETTINGS: Record<AdminSettingId, AdminSetting> = {
     read: restrictionPatterns5x,
   },
   debounce: {
+    // 5.x dom-change.service.ts:25,75; 4.x dom-tracking.service.ts:94.
+    unset: { "5.x": "100 ms", "4.x": "100 ms" },
     note: {
       "5.x": MERGED_5X,
       "4.x":
