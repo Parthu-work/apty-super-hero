@@ -114,6 +114,9 @@ function ruleWindowKeys(evidence: Evidence): { rule: string; key: string }[] {
   });
 }
 
+/** `top.x` or `parent.x` as a path on the top window, which the read runs in. */
+const topPath = (path: string) => path.replace(/^(?:top|parent)\./, "");
+
 /** What to ask the page for the case's scripts, segments and rules. */
 export function worldReadRequest(
   version: AptyVersion,
@@ -134,6 +137,11 @@ export function worldReadRequest(
       add("main", { kind: "path5x", path });
     for (const name of facts.windowReads)
       add("main", { kind: "path5x", path: name });
+    // R1-m12: bare names and top./parent. reads are page reads in Injected mode too.
+    for (const name of facts.globalReads)
+      add("main", { kind: "path5x", path: name });
+    for (const path of facts.topReads)
+      add("main", { kind: "path5x", path: topPath(path) });
   }
   if (version === "4.x") {
     for (const v of segmentVariables(evidence)) {
@@ -190,12 +198,29 @@ function scriptRows(
       why: "apty.getWindowVar reads the page's own window, which has no such value now, so the script gets undefined",
     })),
     ...(version === "5.x" && mode === "injected"
-      ? facts.windowReads.map((name) => ({
-          what: `window.${named(name)}`,
-          result: seen[worldReadKey("main", { kind: "path5x", path: name })],
-          why: "In Injected mode the script reads the page's own window, which has no such value now, so it gets undefined",
-          snapshot: name,
-        }))
+      ? [
+          ...facts.windowReads.map((name) => ({
+            what: `window.${named(name)}`,
+            result: seen[worldReadKey("main", { kind: "path5x", path: name })],
+            why: "In Injected mode the script reads the page's own window, which has no such value now, so it gets undefined",
+            snapshot: name,
+          })),
+          ...facts.globalReads.map((name) => ({
+            what: named(name),
+            result: seen[worldReadKey("main", { kind: "path5x", path: name })],
+            why: "In Injected mode the script reads the page's own window, which has no such value now, so reading the name throws",
+            snapshot: name,
+          })),
+          // Sval's copy of the window holds top itself, the live window: no snapshot.
+          ...facts.topReads.map((path) => ({
+            what: named(path),
+            result:
+              seen[
+                worldReadKey("main", { kind: "path5x", path: topPath(path) })
+              ],
+            why: "The top window has no such value now, so the script gets undefined",
+          })),
+        ]
       : []),
     ...facts.storageReads.map((r) => ({
       what: `${r.area} key "${named(r.key)}"`,

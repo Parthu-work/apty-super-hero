@@ -8031,7 +8031,7 @@
       "id": "SCR-09/5x",
       "aliases": [],
       "version": "5.x",
-      "condition": "Each window path, storage key and cookie a script references exists in the world the player reads it from: apty.getWindowVar reads MAIN live, storage/cookies are shared, bare window reads are isolated in Extension mode. In Injected mode a bare window read goes through Sval's sandbox, which copies the page's window once when the player loads (sval 0.6.11 default sandBox), so a value present now may still be undefined or stale to the script: open, never a pass.",
+      "condition": "Each window path, storage key and cookie a script references exists in the world the player reads it from: apty.getWindowVar reads MAIN live, storage/cookies are shared, bare window reads are isolated in Extension mode. In Injected mode a bare window read goes through Sval's sandbox, which copies the page's window once when the player loads (sval 0.6.11 default sandBox), so a value present now may still be undefined or stale to the script: open, never a pass. Bare names follow the same copy; top. and parent. reads reach the live top window, which Sval's copy holds by reference.",
       "decidedBy": "F+P",
       "group": "Scripts",
       "status": "verified",

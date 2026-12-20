@@ -1351,6 +1351,34 @@ describe("the Scripts group: Block B-2b world reads (SCR-09)", () => {
     ).toEqual([]);
   });
 
+  it("R1-m12: in Injected mode a bare name and a top. read are checked too; the bare name is open when present, top. is live", () => {
+    const files = appScript("return { a: g_form.x, b: top.crmTier };");
+    const run = (gForm: unknown, tier: unknown) =>
+      rows09(applicationScripts5x, files, {
+        mode: "injected",
+        worldReads: {
+          [at("main", "path5x", "g_form")]: gForm,
+          [at("main", "path5x", "crmTier")]: tier,
+        },
+      }).rows;
+    expect(run(absent, absent)).toEqual([
+      [
+        "fail",
+        'Application script "Tier" → DOM_CHANGE script: g_form is not set on this page',
+      ],
+      [
+        "fail",
+        'Application script "Tier" → DOM_CHANGE script: top.crmTier is not set on this page',
+      ],
+    ]);
+    expect(run(present, present)).toEqual([
+      [
+        "unknown",
+        'Application script "Tier" → DOM_CHANGE script: g_form is set now, but the script sees page values only as they were when the player loaded',
+      ],
+    ]);
+  });
+
   const segments4x = evidence(
     {
       name: "segments.json",
