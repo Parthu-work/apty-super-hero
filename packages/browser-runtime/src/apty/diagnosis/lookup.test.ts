@@ -674,6 +674,8 @@ describe("single-setting questions, from the files with no check run (section E)
       "where is the restriction setting in Admin",
       "how do I set the wait time",
       "the wait time is too short",
+      // R2 nit: a step's wait is its own optional timeout.
+      "what is the step wait time",
     ]) {
       expect(routeLookup(message), message).toBeUndefined();
     }

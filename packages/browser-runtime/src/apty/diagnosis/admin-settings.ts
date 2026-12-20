@@ -228,7 +228,8 @@ export const ADMIN_SETTINGS: Record<AdminSettingId, AdminSetting> = {
 
 /** The words that name each setting in a question, longest first within each. */
 const SETTING_WORDS: [AdminSettingId, RegExp][] = [
-  ["waitTime", /^(?:(?:workflow|step)\s+)?wait(?:\s*time)?$/],
+  // A step's own wait is its optional timeout, not this setting.
+  ["waitTime", /^(?:workflow\s+)?wait(?:\s*time)?$/],
   [
     "restrictionPatterns",
     /^(?:widget\s+)?restriction(?:\s+(?:patterns?|urls?|rules?))?$/,
