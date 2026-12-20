@@ -63,9 +63,12 @@ describe("ADM5-03: 5.x Ignore DOM events as the player applies them", () => {
       ruleId: "ST5-ADM5-03",
       status: "fail",
       label:
-        "An Ignore DOM events condition matches <body>, so the player ignores every page change",
+        "An Ignore DOM events condition matches <body>, so the player ignores almost every page change",
     });
     expect(row?.fix).not.toMatch(/\bpublish\b/);
+    expect(row?.reason).toContain(
+      "Only a change made directly in a shadow root, or in <head> or <html> itself, still counts",
+    );
   });
 
   it("names each condition the player reads differently", () => {
@@ -121,7 +124,7 @@ describe("ADM5-03: 5.x Ignore DOM events as the player applies them", () => {
     ).toMatchObject({
       status: "fail",
       label:
-        "An Ignore DOM events condition matches <html>, so the player ignores every page change",
+        "An Ignore DOM events condition matches <html>, so the player ignores almost every page change",
     });
     expect(
       with5x(anyOf(condition("tag", "contains", "")))[0]?.evidence,
@@ -140,7 +143,7 @@ describe("ADM5-03: 5.x Ignore DOM events as the player applies them", () => {
     expect(row).toMatchObject({
       status: "fail",
       label:
-        "An Ignore DOM events condition matches <body>, so the player ignores every page change",
+        "An Ignore DOM events condition matches <body>, so the player ignores almost every page change",
     });
     expect(row?.evidence?.[1]).toBe(
       "The page's <body> has the attributes class",

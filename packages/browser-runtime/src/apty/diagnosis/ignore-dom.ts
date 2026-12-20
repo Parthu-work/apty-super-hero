@@ -12,7 +12,7 @@
  * as a RegExp, and an empty value in a list matches every element that has
  * the attribute, or, for a tag, every tag. A change is
  * ignored when its target or any ancestor matches, so a condition matching
- * `<html>` or `<body>` hides every change, and the end of every animation
+ * `<html>` or `<body>` hides almost every change, and the end of every animation
  * under it (`dom-change.service.ts:158-161`), leaving scroll and resize.
  *
  * 4.x (apty-assist `services/dom-tracking.service.ts:37-79, 130-152`):
@@ -188,9 +188,9 @@ export function ignoreDomFindings5x(evidence: ClientEvidence): Finding[] {
     out.push({
       ...base,
       subject: "page-tag",
-      label: `An Ignore DOM events condition matches <${tag}>, so the player ignores every page change`,
+      label: `An Ignore DOM events condition matches <${tag}>, so the player ignores almost every page change`,
       status: "fail",
-      reason: `The 5.x player ignores a change when its element or any element above it matches a condition. "${describe5x(page)}" matches <${tag}>${page.key === "tag" ? "" : " on this page"}, which is above every element, and the end of an animation under it is ignored too, so steps and tooltips are re-checked only on scroll or resize: an element that appears later is not found until then.`,
+      reason: `The 5.x player ignores a change when its element or any element above it matches a condition. "${describe5x(page)}" matches <${tag}>${page.key === "tag" ? "" : " on this page"}, which is above every element, and the end of an animation under it is ignored too. Only a change made directly in a shadow root${tag === "body" ? ", or in <head> or <html> itself," : ""} still counts, so steps and tooltips are otherwise re-checked only on scroll or resize: an element that appears later is not found until then.`,
       fix: FIX_5X,
       evidence: [
         `app-data.json: config.domConfig.ignoreDomChangeConditions has ${describe5x(page)}`,
@@ -209,7 +209,7 @@ export function ignoreDomFindings5x(evidence: ClientEvidence): Finding[] {
         "Whether an Ignore DOM events attribute condition matches <html> or <body>: not checked",
       status: "info",
       reason:
-        "The page's own <html> and <body> attributes were not read, so the Agent cannot tell whether these conditions match them. If one does, the player ignores every page change.",
+        "The page's own <html> and <body> attributes were not read, so the Agent cannot tell whether these conditions match them. If one does, the player ignores almost every page change.",
       fix: FIX_5X,
       evidence: match.unchecked.slice(0, 8).map(describe5x),
     });
