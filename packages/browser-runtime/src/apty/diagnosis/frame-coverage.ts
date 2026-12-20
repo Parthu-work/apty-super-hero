@@ -404,17 +404,25 @@ export function frameCoverageFinding(args: {
   if (uncovered.length === 0) {
     // The Client leaves out Injected-mode applications, which app-urls.json does not mark (`applications.repo.ts:297`).
     const others = uncoveredFrames(frameUrls, ownPatterns(four, args.evidence));
+    if (others.length === 0) {
+      return {
+        ...base,
+        label:
+          "Every cross-origin frame here is one the Apty Client is built to run in",
+        status: "pass",
+        evidence: listed(frameUrls),
+      };
+    }
+    const othersOnPath = others.filter((url) => args.onPath?.(url));
     return {
       ...base,
       label:
-        "Every cross-origin frame here is one the Apty Client is built to run in",
-      status: "pass",
-      ...(others.length > 0
-        ? {
-            reason:
-              "Some of these frames are covered only by another application's URL. The Client is not built for Injected-mode applications, and the files do not say which applications those are, so if that application is one, the Client does not run in these frames.",
-          }
-        : {}),
+        othersOnPath.length > 0
+          ? "A step's frame is covered only by another application's URL"
+          : `${others.length} cross-origin frame(s) are covered only by another application's URL`,
+      status: othersOnPath.length > 0 ? "unknown" : "info",
+      reason:
+        "The Client is not built for Injected-mode applications, and the files do not say which applications those are, so if that application is one, the Client does not run in these frames.",
       evidence: [
         ...listed(frameUrls),
         ...listed(others).map(

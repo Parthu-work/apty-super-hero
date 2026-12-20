@@ -5530,7 +5530,7 @@
       "id": "ADM4-01",
       "aliases": [],
       "version": "4.x",
-      "condition": "The 4.x Client's content scripts run in the tenant's Client-mode applications' root, pre-production and environment URLs (disabled ones included) and cross-origin iframe URLs (a URL with no * gets /*); with RegExpURL on, in Admin's Manifest URLs instead. A cross-origin frame none of them covers gets no player, so a step inside it is never found. The installed Client keeps the URLs it was built with until a Rebuild and redeploy. app-urls.json does not mark Injected-mode applications, which the build leaves out, so a frame covered only by another application's URL passes with that caveat.",
+      "condition": "The 4.x Client's content scripts run in the tenant's Client-mode applications' root, pre-production and environment URLs (disabled ones included) and cross-origin iframe URLs (a URL with no * gets /*); with RegExpURL on, in Admin's Manifest URLs instead. A cross-origin frame none of them covers gets no player, so a step inside it is never found. The installed Client keeps the URLs it was built with until a Rebuild and redeploy. app-urls.json does not mark Injected-mode applications, which the build leaves out, so a frame covered only by another application's URL is noted (info), and unknown when a step's frame path leads into it.",
       "decidedBy": "F+P",
       "group": "Load",
       "status": "verified",

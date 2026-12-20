@@ -89,7 +89,7 @@ describe("frameCoverageFinding (ADM4-01, ADM5-01)", () => {
     });
 
   it("passes frames the Client is built for, and notes the rest", () => {
-    expect(finding(["https://hr.example.com/embed"])?.status).toBe("pass");
+    expect(finding(["https://crm.example.com/embed"])?.status).toBe("pass");
     expect(finding(["https://pay.example.com/checkout"])).toMatchObject({
       status: "info",
       group: "Load",
@@ -100,16 +100,26 @@ describe("frameCoverageFinding (ADM4-01, ADM5-01)", () => {
     });
   });
 
-  it("R1-m14: a pass that rests on another application's URL says the Client leaves out Injected-mode applications", () => {
+  it("R1-m14, R2-m16: a frame covered only by another application's URL is noted, and unknown on a step's frame path", () => {
     expect(finding(["https://crm.example.com/embed"])).not.toHaveProperty(
       "reason",
     );
     const other = finding(["https://hr.example.com/embed"]);
     expect(other).toMatchObject({
-      status: "pass",
+      status: "info",
+      label:
+        "1 cross-origin frame(s) are covered only by another application's URL",
       reason: expect.stringContaining(
         "not built for Injected-mode applications",
       ),
+    });
+    expect(
+      finding(["https://hr.example.com/embed"], {
+        onPath: (url) => url.startsWith("https://hr."),
+      }),
+    ).toMatchObject({
+      status: "unknown",
+      label: "A step's frame is covered only by another application's URL",
     });
     expect(other?.evidence).toContain(
       "frame: https://hr.example.com/embed: covered only by another application's URL",
