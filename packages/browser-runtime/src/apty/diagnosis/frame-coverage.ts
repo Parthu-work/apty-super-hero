@@ -132,26 +132,55 @@ export function extensionPatterns4x(
   };
 }
 
+/** Whether the URL standard forbids a character in a domain: Node's `new URL` throws on it. */
+const forbiddenInDomain = (host: string) =>
+  [...host].some((c) => {
+    const code = c.charCodeAt(0);
+    return code <= 0x20 || code === 0x7f || "#%/:<>?@[\\]^|".includes(c);
+  });
+
 /**
- * 5.x: `<scheme>://<host>/*`, a URL with no scheme taken as https; a URL
- * `new URL` rejects is split by hand instead (asset-downloads.service.ts:347-394).
+ * The hostname Node's `new URL` gives, which the Client build runs. Chromium
+ * escapes some characters Node keeps (`*` becomes `%2A`), so they are
+ * decoded; one Node forbids means Node throws. Undefined then.
  */
-function asManifestUrl5x(url: string): string | undefined {
+function nodeHostname(parsed: URL): string | undefined {
+  const host = parsed.hostname;
+  if (host.startsWith("[")) return host;
+  const decoded = host.replace(/%([0-9a-f]{2})/gi, (_, hex: string) =>
+    String.fromCharCode(Number.parseInt(hex, 16)),
+  );
+  return forbiddenInDomain(decoded) ? undefined : decoded;
+}
+
+/**
+ * 5.x: `<scheme>://<host>/*` as the Client build writes it in Node, a URL
+ * with no scheme taken as https; a URL `new URL` rejects is split by hand,
+ * and one whose hand split finds no host falls to the no-scheme split
+ * (asset-downloads.service.ts:351-394).
+ * @internal
+ */
+export function asManifestUrl5x(url: string): string | undefined {
   const normalized = url.trim().includes("://")
     ? url.trim()
     : `https://${url.trim()}`;
+  let parsed: URL | undefined;
   try {
-    const parsed = new URL(normalized);
-    return `${parsed.protocol.slice(0, -1)}://${parsed.hostname}/*`;
+    parsed = new URL(normalized);
   } catch {
-    if (url.includes("://")) {
-      const [scheme, rest] = url.split("://");
-      const host = rest?.split("/")[0]?.split(":")[0];
-      return host ? `${scheme}://${host}/*` : undefined;
-    }
-    const host = url.split("/")[0]?.split(":")[0];
-    return host ? `https://${host}/*` : undefined;
+    parsed = undefined;
   }
+  const host = parsed ? nodeHostname(parsed) : undefined;
+  if (parsed && host !== undefined) {
+    return `${parsed.protocol.slice(0, -1)}://${host}/*`;
+  }
+  if (url.includes("://")) {
+    const [scheme, rest] = url.split("://");
+    const split = rest?.split("/")[0]?.split(":")[0];
+    if (split) return `${scheme}://${split}/*`;
+  }
+  const bare = url.split("/")[0]?.split(":")[0];
+  return bare ? `https://${bare}/*` : undefined;
 }
 
 /**

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { capture, evidenceFrom } from "./diagnosis-test-utils";
 import {
+  asManifestUrl5x,
   extensionPatterns4x,
   extensionPatterns5x,
   frameCoverageFinding,
@@ -241,5 +242,17 @@ describe("ADM5-04: environment URLs whose built pattern Chrome refuses", () => {
       { name: "Production", urls: ["https://acme-*.example.com/"] },
     ];
     expect(rejectedPatterns5x(evidenceFrom(files))).toEqual([]);
+  });
+});
+
+describe("R2-M1: the build's pattern for a URL", () => {
+  it("falls to the no-scheme split when the hand split finds no host, as the build does", () => {
+    expect(asManifestUrl5x("https://")).toBe("https://https/*");
+    expect(asManifestUrl5x("https://a^b.example.com/")).toBe(
+      "https://a^b.example.com/*",
+    );
+    expect(asManifestUrl5x("HTTPS://CRM.Example.com:8443/app")).toBe(
+      "https://crm.example.com/*",
+    );
   });
 });
