@@ -1162,3 +1162,23 @@ describe("R1-m8: page-wide picks, screenshots and date pickers", () => {
     ).not.toMatchObject({ capture: true });
   });
 });
+
+describe("R1-m6: an Admin ask leaves the item's name alone, and Admin's own saving is not an audit", () => {
+  it("keeps Admin wording that is part of the item's name", () => {
+    const found = routeSymptoms(
+      "the workflow called Admin settings sync is not visible",
+    );
+    expect(found.map((f) => f.symptom)).not.toContain("S-ADMIN");
+    expect(found.map((f) => (f.route as { query?: string }).query)).toContain(
+      "Admin settings sync",
+    );
+  });
+
+  it("does not route Admin's own save failure to the audit", () => {
+    expect(
+      routeSymptoms(
+        "the admin settings are not saved for the Help launcher",
+      ).map((f) => f.symptom),
+    ).not.toContain("S-ADMIN");
+  });
+});

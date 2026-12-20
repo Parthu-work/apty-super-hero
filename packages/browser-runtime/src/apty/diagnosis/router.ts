@@ -470,14 +470,27 @@ const ADMIN_ASK = new RegExp(
 const CONFIG_ISSUE = /\bconfig(?:uration)? (?:issue|problem)s?\b/gi;
 
 /** The message without its Admin-audit wording, or undefined when it has none. */
+/** Admin's own UI failing to save is an Admin bug, not its configuration (R1-m6). */
+const ADMIN_UI_SAVE =
+  /\b(?:not saved|(?:isn't|aren't|wasn't|weren't|is not|are not) saved|(?:won't|doesn't|does not|didn't|can't|cannot|unable to|fails? to|failed to) save|saving)\b/;
+
 function withoutAdminAsk(message: string): string | undefined {
   const lower = message.toLowerCase();
-  if (HOW_TO.test(lower) || STUDIO_UI.test(lower)) return undefined;
+  if (HOW_TO.test(lower) || STUDIO_UI.test(lower) || ADMIN_UI_SAVE.test(lower))
+    return undefined;
   const pattern =
     kindIn(lower) === undefined
       ? new RegExp(`${ADMIN_ASK.source}|${CONFIG_ISSUE.source}`, "gi")
       : new RegExp(ADMIN_ASK.source, "gi");
-  const rest = message.replace(pattern, " ");
+  // Wording inside the item's own name ("the workflow called Admin settings
+  // sync") is the name, not an ask: it stays, and only the rest is read (R1-m6).
+  const name = itemName(message);
+  const at = name ? message.indexOf(name) : -1;
+  const outside = (text: string) => text.replace(pattern, " ");
+  const rest =
+    name && at >= 0
+      ? `${outside(message.slice(0, at))}${name}${outside(message.slice(at + name.length))}`
+      : outside(message);
   return rest === message ? undefined : rest;
 }
 
