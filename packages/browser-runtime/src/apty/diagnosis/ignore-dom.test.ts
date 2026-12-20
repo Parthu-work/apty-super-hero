@@ -5,6 +5,7 @@ import { capture, evidenceFrom } from "./diagnosis-test-utils";
 import {
   ignoreDomFindings4x,
   ignoreDomFindings5x,
+  ignoreTargetFinding4x,
   withIgnoreDomRegex,
 } from "./ignore-dom";
 
@@ -303,5 +304,91 @@ describe("ADM4-03: 4.x Ignore DOM events", () => {
 
   it("says nothing without conditions", () => {
     expect(with4x([])).toEqual([]);
+  });
+});
+
+describe("4.x Ignore DOM events on the case's step element (ADM4-03)", () => {
+  const chain = (...elements: [string, string, string][]) => ({
+    elements: elements.map(([tag, id, className]) => ({ tag, id, className })),
+  });
+  const target = (
+    conditions: unknown[],
+    c: ReturnType<typeof chain> & { cut?: true },
+  ) => {
+    const files = capture("content-4x");
+    const appData = files["app-data.json"] as Rec;
+    appData.config = {
+      ...(appData.config as Rec),
+      customConfig: { ignoreDOMConditions: conditions },
+    };
+    return ignoreTargetFinding4x(evidenceFrom(files), c, "Step 2", "2");
+  };
+  const page = chain(
+    ["button", "save", "btn busy"],
+    ["div", "row-7", "form"],
+    ["section", "", "panel"],
+    ["body", "", ""],
+  );
+
+  it.each([
+    [
+      { key: "class", relation: "is_in_list", value: ["busy"] },
+      "unknown",
+      "the element itself",
+    ],
+    [
+      { key: "id", relation: "contains", value: ["row-"] },
+      "unknown",
+      "the element above it",
+    ],
+    [
+      { key: "tag", relation: "is_in_list", value: ["section"] },
+      "info",
+      "2 levels above it",
+    ],
+    [
+      { key: "class", relation: "is_in_list", value: ["bus"] },
+      "pass",
+      "no Ignore DOM events condition",
+    ],
+    [
+      { key: "class", relation: "contains", value: ["us"] },
+      "unknown",
+      "the element itself",
+    ],
+  ])("%j gives %s", (condition, status, words) => {
+    const row = target([condition], page);
+    expect(row?.status).toBe(status);
+    expect(row?.label).toContain(words);
+  });
+
+  it("an empty contains value matches any class token, as the player's includes does; a class split on single spaces", () => {
+    expect(
+      target([{ key: "class", relation: "contains", value: [""] }], page)
+        ?.status,
+    ).toBe("unknown");
+    const spaced = chain(["b", "", "a  b"], ["div", "", "x"]);
+    expect(
+      target([{ key: "class", relation: "is_in_list", value: [""] }], spaced)
+        ?.label,
+    ).toContain("the element itself");
+  });
+
+  it("is not known when the read was cut, and says nothing without conditions or a chain", () => {
+    expect(
+      target([{ key: "tag", relation: "is_in_list", value: ["main"] }], {
+        ...page,
+        cut: true,
+      })?.status,
+    ).toBe("unknown");
+    expect(target([], page)).toBeUndefined();
+    expect(
+      ignoreTargetFinding4x(
+        evidenceFrom(capture("content-4x")),
+        undefined,
+        "Step 2",
+        "2",
+      ),
+    ).toBeUndefined();
   });
 });

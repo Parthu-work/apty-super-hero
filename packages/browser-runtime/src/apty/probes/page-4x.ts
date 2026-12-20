@@ -12,6 +12,7 @@ import {
   type FrameRead4x,
   type FrameStep4x,
   frameElements4xOnTab,
+  type IgnoreChain4x,
 } from "./frame-elements-4x.js";
 import { crossOriginFramesOnTab } from "./frame-urls.js";
 import {
@@ -44,6 +45,8 @@ export interface Page4xRequest {
   worldReads?: WorldReadRequest;
   /** F4-89/F4-90: the top page's picked steps that name shadow hosts, and its CSS steps. */
   shadowSteps?: ShadowStep4x[];
+  /** ADM4-03: also read each found element's ignore chain. */
+  ignoreChain?: true;
 }
 
 export interface Page4xRead {
@@ -57,6 +60,8 @@ export interface Page4xRead {
   sessionFractions: string | null;
   baseTagPresent?: boolean;
   elements: Record<string, "present" | "not_visible" | "absent" | "unknown">;
+  /** ADM4-03: each found element's ignore chain, by step ID. */
+  chains?: Record<string, IgnoreChain4x>;
   /** The same lookups in each child frame; absent when the frame tree was not read. */
   frames?: FrameRead4x[];
   /** F4-89/F4-90: each shadow step's lookup, by step ID. */
@@ -244,13 +249,38 @@ export function readPage4xInPage(request: Page4xRequest): Page4xRead {
     }
     return hits >= 6 ? "present" : "not_visible";
   };
+  // ADM4-03 on the target: the element and those above it within its root,
+  // as the 4.x player's Ignore DOM events test reads each change's target
+  // (dom-tracking.service.ts:55-71). A shadow root ends the walk: a change
+  // made directly in it has no class, id or tag.
+  const chainOf = (el: Element | null): IgnoreChain4x | undefined => {
+    if (!el) return undefined;
+    const chain: IgnoreChain4x["elements"] = [];
+    let cut = false;
+    let at: Element | null = el;
+    while (at && chain.length < 200) {
+      const className = (at as HTMLElement).className;
+      const cls = typeof className === "string" ? className : "";
+      if (cls.length > 2000 || at.id.length > 2000) cut = true;
+      chain.push({
+        tag: at.tagName.toLowerCase(),
+        id: at.id.slice(0, 2000),
+        className: cls.slice(0, 2000),
+      });
+      at = at.parentElement;
+    }
+    if (at) cut = true;
+    return cut ? { elements: chain, cut: true } : { elements: chain };
+  };
   // Step IDs are Apty content's: no prototype, so any ID is an own key.
   const elements: Page4xRead["elements"] = Object.create(null);
+  const chains: Record<string, IgnoreChain4x> = Object.create(null);
   for (const step of request.steps.slice(0, 200)) {
     try {
-      elements[step.id] = stateOf(
-        elementOf(step.type, step.selector.slice(0, 2048)),
-      );
+      const el = elementOf(step.type, step.selector.slice(0, 2048));
+      elements[step.id] = stateOf(el);
+      const chain = request.ignoreChain ? chainOf(el) : undefined;
+      if (chain) chains[step.id] = chain;
     } catch {
       elements[step.id] = "unknown";
     }
@@ -312,6 +342,7 @@ export function readPage4xInPage(request: Page4xRequest): Page4xRead {
         }
       : {}),
     elements,
+    ...(request.ignoreChain ? { chains } : {}),
     ...(storageBlocked ? { storageBlocked } : {}),
     ...(configValidTill !== undefined ? { configValidTill } : {}),
     ...(snippetScript
@@ -378,7 +409,11 @@ export async function readPage4xOnTab(
       request.worldReads
         ? worldReadsOnTab(tabId, request.worldReads)
         : Promise.resolve(undefined),
-      frameElements4xOnTab(tabId, request.steps ?? []).catch(() => undefined),
+      frameElements4xOnTab(
+        tabId,
+        request.steps ?? [],
+        request.ignoreChain === true,
+      ).catch(() => undefined),
       shadowElements4xOnTab(tabId, request.shadowSteps ?? []).catch(
         () => undefined,
       ),

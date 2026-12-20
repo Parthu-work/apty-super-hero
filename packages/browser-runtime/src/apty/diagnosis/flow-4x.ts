@@ -31,6 +31,7 @@ import {
   resolveFlows,
 } from "./content-not-visible-4x.js";
 import {
+  chainOf4x,
   type ElementWhere4x,
   elementWhere4x,
   type FramePlace4x,
@@ -38,6 +39,7 @@ import {
   placeText,
 } from "./element-frames-4x.js";
 import { frameFindings, frameVerdict, milestoneFrames } from "./frames-4x.js";
+import { ignoreTargetFinding4x } from "./ignore-dom.js";
 import { activeSegments4x, schedule4x } from "./item-gates-4x.js";
 import { locale4x, ssoGated } from "./load-4x.js";
 import { fileOf, isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
@@ -1728,6 +1730,13 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
     if (!floating) {
       const language = languageFinding4x(ctx, step, label(i), located);
       if (language) out.push(language);
+      const ignored = ignoreTargetFinding4x(
+        ctx.input.evidence,
+        chainOf4x(ctx.input.page, sid, path),
+        label(i),
+        sid,
+      );
+      if (ignored) out.push(ignored);
     }
     // F4-34 / F4-72.
     if (isRec(step.condition) && records(step.condition.operands).length > 0) {

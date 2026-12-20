@@ -20,6 +20,7 @@
  * first ignored change ends the whole batch.
  */
 import type { RegexOutcome } from "@apty/agent-core";
+import type { IgnoreChain4x } from "../probes/frame-elements-4x.js";
 import type { PageAttributes } from "../probes/page-readers.js";
 import { type RegexRunner, regexRunner } from "../regex/runner.js";
 import type { Finding } from "./check-group.js";
@@ -555,4 +556,139 @@ export function ignoreDomFindings4x(evidence: ClientEvidence): Finding[] {
     });
   }
   return out;
+}
+
+/** A 4.x condition as `updateIgnoreSelectorValues` keeps it: a string value is spread into characters, an empty one kept. */
+function conditions4xRaw(evidence: ClientEvidence): Condition4x[] {
+  const appData = jsonOf(evidence, "app-data.json");
+  const custom = isRec(appData)
+    ? ((appData.config as Rec | undefined)?.customConfig as Rec | undefined)
+    : undefined;
+  const raw = Array.isArray(custom?.ignoreDOMConditions)
+    ? custom.ignoreDOMConditions
+    : [];
+  return raw.filter(isRec).map((c) => ({
+    key: String(c.key ?? ""),
+    relation: String(c.relation ?? ""),
+    values: Array.isArray(c.value)
+      ? c.value.filter((v): v is string => typeof v === "string")
+      : typeof c.value === "string"
+        ? [...c.value]
+        : [],
+  }));
+}
+
+/** Whether there are 4.x Ignore DOM events conditions, so the page read asks for the step elements' chains. */
+export const hasIgnoreConditions4x = (evidence: ClientEvidence) =>
+  conditions4xRaw(evidence).some((c) => c.values.length > 0);
+
+type Element4x = IgnoreChain4x["elements"][number];
+
+/**
+ * Whether the 4.x player skips a change whose target is `el`
+ * (dom-tracking.service.ts:55-71, 230-269; array.helpers.ts:12-25): the
+ * class split on single spaces, each token in the list exactly or holding
+ * a contains value; the id and the lower-case tag the same way.
+ */
+function matches4x(c: Condition4x, el: Element4x): boolean {
+  const exact = c.relation === "is_in_list";
+  if (!exact && c.relation !== "contains") return false;
+  const partial = (value: string) =>
+    value !== "" && c.values.some((v) => value.includes(v));
+  const test = (value: string) =>
+    exact ? c.values.includes(value) : partial(value);
+  if (c.key === "class") {
+    return el.className !== "" && el.className.split(" ").some(test);
+  }
+  if (c.key === "id") return el.id !== "" && test(el.id);
+  if (c.key === "tag") return el.tag !== "" && test(el.tag);
+  return false;
+}
+
+const describe4x = (c: Condition4x) =>
+  `${c.key} ${c.relation} ${c.values.map((v) => `"${v.slice(0, 40)}"`).join(", ")}`;
+
+const element4x = (el: Element4x) =>
+  `<${el.tag}${el.id ? `#${el.id.slice(0, 40)}` : ""}${el.className
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 3)
+    .map((c) => `.${c.slice(0, 40)}`)
+    .join("")}>`;
+
+/**
+ * ADM4-03 on the case's step element. The 4.x player tests only each
+ * change's own target, and the first change it skips drops the rest of its
+ * batch: a condition on the element skips changes to its attributes and
+ * children; one on the element above it skips the element being added or
+ * removed; one further up skips only changes made directly there.
+ */
+export function ignoreTargetFinding4x(
+  evidence: ClientEvidence,
+  chain: IgnoreChain4x | undefined,
+  label: string,
+  subject: string,
+): Finding | undefined {
+  const conditions = conditions4xRaw(evidence).filter(
+    (c) => c.values.length > 0,
+  );
+  if (!chain || conditions.length === 0) return undefined;
+  const base = {
+    ruleId: "LD4-ADM4-03" as RuleId,
+    condition: "ADM4-03",
+    group: "Element" as const,
+    subject: `target:${subject}`,
+    fix: "In 4.x Admin, Manage Application → General Settings → Customize → Advanced Options → Ignore DOM events, narrow or remove the condition, publish and reload.",
+  };
+  const hit = chain.elements
+    .map((el, depth) => ({
+      el,
+      depth,
+      condition: conditions.find((c) => matches4x(c, el)),
+    }))
+    .find((h) => h.condition);
+  const evidenceOf = (h: NonNullable<typeof hit>) => [
+    `app-data.json: config.customConfig.ignoreDOMConditions has ${describe4x(h.condition as Condition4x)}`,
+    `${label}: ${h.depth === 0 ? "the element itself" : `${h.depth} level(s) up`} is ${element4x(h.el)}`,
+  ];
+  if (hit && hit.depth <= 1) {
+    const what = describe4x(hit.condition as Condition4x);
+    return {
+      ...base,
+      label:
+        hit.depth === 0
+          ? `${label}: an Ignore DOM events condition matches the element itself`
+          : `${label}: an Ignore DOM events condition matches the element above it`,
+      status: "unknown",
+      candidate: true,
+      reason:
+        hit.depth === 0
+          ? `The 4.x player tests each change's own target. ${what} matches ${element4x(hit.el)}, the step's element, so a change to its attributes or children is skipped, and the first skipped change drops the rest of its batch: the player may not look at the step again until another change.`
+          : `Adding or removing the step's element is a change to ${element4x(hit.el)}, which ${what} matches, so the 4.x player skips it, and the first skipped change drops the rest of its batch: a step whose element appears there may not show until another change.`,
+      evidence: evidenceOf(hit),
+    };
+  }
+  if (chain.cut) {
+    return {
+      ...base,
+      label: `${label}: whether an Ignore DOM events condition hides its changes is not known`,
+      status: "unknown",
+      reason:
+        "A class or id was too long to read in full, or the page is nested deeper than the Agent reads.",
+    };
+  }
+  if (hit) {
+    return {
+      ...base,
+      label: `${label}: an Ignore DOM events condition matches an element ${hit.depth} levels above it`,
+      status: "info",
+      reason: `The 4.x player tests only each change's own target, so ${describe4x(hit.condition as Condition4x)} skips only changes made directly in ${element4x(hit.el)}; the step element's own changes still count, unless a skipped change comes first in their batch.`,
+      evidence: evidenceOf(hit),
+    };
+  }
+  return {
+    ...base,
+    label: `${label}: no Ignore DOM events condition matches it or the element above it`,
+    status: "pass",
+  };
 }

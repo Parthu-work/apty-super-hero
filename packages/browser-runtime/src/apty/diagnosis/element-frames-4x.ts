@@ -10,7 +10,10 @@
  * (extension-core `isCurrentCalc`, bundled in
  * react-components/workflows/static-4.24.3/workflows.js).
  */
-import type { FrameRead4x } from "../probes/frame-elements-4x.js";
+import type {
+  FrameRead4x,
+  IgnoreChain4x,
+} from "../probes/frame-elements-4x.js";
 import { type Rec, records, text } from "./pack-kit.js";
 import type { ElementOnPage, PageFacts4x } from "./page-facts-4x.js";
 
@@ -161,6 +164,18 @@ const STATE_RANK: Record<ElementOnPage, number> = {
   absent: 0,
 };
 const REACH_RANK = { reachable: 3, unknown: 2, unreachable: 1 } as const;
+
+/** ADM4-03: the step element's ignore chain where the player looks for it: the top page, or the frame its path leads to. */
+export function chainOf4x(
+  page: PageFacts4x,
+  id: string,
+  path: readonly string[],
+): IgnoreChain4x | undefined {
+  if (path.length === 0) return page.chains?.[id];
+  return page.frames?.find(
+    (f) => f.depth === path.length && f.onPath?.[id] === true && f.chains?.[id],
+  )?.chains?.[id];
+}
 
 export function elementWhere4x(
   page: PageFacts4x,

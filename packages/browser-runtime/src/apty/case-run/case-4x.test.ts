@@ -174,6 +174,19 @@ describe("the 4.x case run (WP10)", () => {
       baseTag: "FIXTURE",
       steps: [],
     });
+    const ignoring = capture("content-4x");
+    const appData = ignoring["app-data.json"] as Record<string, unknown>;
+    appData.config = {
+      ...(appData.config as Record<string, unknown>),
+      customConfig: {
+        ignoreDOMConditions: [
+          { key: "class", relation: "is_in_list", value: ["busy"] },
+        ],
+      },
+    };
+    expect(page4xRequest(evidenceFrom(ignoring), undefined).ignoreChain).toBe(
+      true,
+    );
     expect(
       pageFacts4x(read({ storageBlocked: true }), "injected").storedLocale,
     ).toBeUndefined();

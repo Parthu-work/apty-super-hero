@@ -10,6 +10,13 @@ import { getFrameTree } from "../frame-tree.js";
 
 type ElementState4x = "present" | "not_visible" | "absent" | "unknown";
 
+/** A 4.x step element and those above it within its root: what the 4.x player's Ignore DOM events test reads on each. */
+export interface IgnoreChain4x {
+  elements: { tag: string; id: string; className: string }[];
+  /** A value was longer than the read keeps, or the walk stopped short. */
+  cut?: true;
+}
+
 export interface FrameStep4x {
   id: string;
   type: 3 | 4;
@@ -41,6 +48,8 @@ export interface FrameElements4x {
   /** `#letznav-script` is in the frame's own document: an injected player loads there itself. */
   snippet: boolean;
   elements: Record<string, ElementState4x>;
+  /** With the ignore-chain ask: each found element's chain, by item. */
+  chains?: Record<string, IgnoreChain4x>;
   /** Per item whose frame path goes below this document: the frame ids of its frames that pass the next level's selector. */
   owned: Record<string, number[]>;
   /** Per item: a frame element passed the next level's selector but its frame id could not be read. */
@@ -70,6 +79,8 @@ export interface FrameRead4x {
   zeroSize?: boolean;
   snippet?: boolean;
   elements?: Record<string, ElementState4x>;
+  /** ADM4-03: each found element's chain, by item. */
+  chains?: Record<string, IgnoreChain4x>;
   /** Per item with a frame path: this frame is the one it leads to; null when a document above did not answer. */
   onPath?: Record<string, boolean | null>;
 }
@@ -92,6 +103,7 @@ export function frameElements4xInPage(
   steps: FrameStep4x[],
   depth: number,
   readElements: boolean,
+  ignoreChain = false,
 ): FrameElements4x {
   const roots: Array<Document | ShadowRoot> = [document];
   for (let i = 0; i < roots.length && i < 500; i++) {
@@ -174,15 +186,40 @@ export function frameElements4xInPage(
     }
     return hits >= 6 ? "present" : "not_visible";
   };
+  // ADM4-03 on the target: the element and those above it within its root,
+  // as the 4.x player's Ignore DOM events test reads each change's target
+  // (dom-tracking.service.ts:55-71). A shadow root ends the walk: a change
+  // made directly in it has no class, id or tag.
+  const chainOf = (el: Element | null): IgnoreChain4x | undefined => {
+    if (!el) return undefined;
+    const chain: IgnoreChain4x["elements"] = [];
+    let cut = false;
+    let at: Element | null = el;
+    while (at && chain.length < 200) {
+      const className = (at as HTMLElement).className;
+      const cls = typeof className === "string" ? className : "";
+      if (cls.length > 2000 || at.id.length > 2000) cut = true;
+      chain.push({
+        tag: at.tagName.toLowerCase(),
+        id: at.id.slice(0, 2000),
+        className: cls.slice(0, 2000),
+      });
+      at = at.parentElement;
+    }
+    if (at) cut = true;
+    return cut ? { elements: chain, cut: true } : { elements: chain };
+  };
   const elements: Record<string, ElementState4x> = Object.create(null);
+  const chains: Record<string, IgnoreChain4x> = Object.create(null);
   const owned: Record<string, number[]> = Object.create(null);
   const unjoined: Record<string, true> = Object.create(null);
   for (const step of steps.slice(0, 200)) {
     if (readElements) {
       try {
-        elements[step.id] = stateOf(
-          elementOf(step.type, step.selector.slice(0, 2048)),
-        );
+        const el = elementOf(step.type, step.selector.slice(0, 2048));
+        elements[step.id] = stateOf(el);
+        const chain = ignoreChain ? chainOf(el) : undefined;
+        if (chain) chains[step.id] = chain;
       } catch {
         elements[step.id] = "unknown";
       }
@@ -197,6 +234,7 @@ export function frameElements4xInPage(
     zeroSize: window.innerWidth <= 0 || window.innerHeight <= 0,
     snippet: document.getElementById("letznav-script") !== null,
     elements,
+    ...(ignoreChain ? { chains } : {}),
     owned,
     unjoined,
     frames,
@@ -239,6 +277,7 @@ const originPathOf = (url: string): string | undefined => {
 export async function frameElements4xOnTab(
   tabId: number,
   steps: FrameStep4x[],
+  ignoreChain = false,
 ): Promise<FrameRead4x[] | undefined> {
   if (steps.length === 0) return undefined;
   const tree = await getFrameTree(tabId);
@@ -266,7 +305,12 @@ export async function frameElements4xOnTab(
           .executeScript({
             target: { tabId, frameIds: [frame.frameId] },
             func: frameElements4xInPage,
-            args: [steps, frame.depth, frame.frameType === "child"],
+            args: [
+              steps,
+              frame.depth,
+              frame.frameType === "child",
+              ignoreChain,
+            ],
           })
           .then(([first]) => first?.result as FrameElements4x | undefined)
           .catch(() => undefined),
@@ -349,6 +393,7 @@ export async function frameElements4xOnTab(
             zeroSize: read.zeroSize,
             snippet: read.snippet,
             elements: read.elements,
+            ...(read.chains ? { chains: read.chains } : {}),
           }
         : place;
     });

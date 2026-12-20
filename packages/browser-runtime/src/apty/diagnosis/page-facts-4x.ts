@@ -6,7 +6,10 @@
  */
 
 import type { rules } from "@apty/agent-core";
-import type { FrameRead4x } from "../probes/frame-elements-4x.js";
+import type {
+  FrameRead4x,
+  IgnoreChain4x,
+} from "../probes/frame-elements-4x.js";
 import type { SegmentDataKeys, SnippetAttributes } from "../probes/page-4x.js";
 import type { CspAllows, PageCsp } from "../probes/page-csp.js";
 import type { ScriptLookups } from "../probes/script-lookups.js";
@@ -44,6 +47,8 @@ export interface PageFacts4x {
   metadata?: (key: string) => rules.Resolved;
   /** Each step's element as the probe found it, by step ID. */
   elements?: Record<string, ElementOnPage>;
+  /** ADM4-03: each found step element's ignore chain on the top page, by step ID. */
+  chains?: Record<string, IgnoreChain4x>;
   /** The same lookups in each child frame; absent when the frames were not read. */
   frames?: readonly FrameRead4x[];
   /** F4-89/F4-90: the top page's shadow-root reads, by step ID; absent when not read. */

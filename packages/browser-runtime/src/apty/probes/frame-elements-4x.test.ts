@@ -100,13 +100,13 @@ describe("frameElements4xOnTab", () => {
     expect(mockExecuteScript).toHaveBeenCalledWith(
       expect.objectContaining({
         target: { tabId: 7, frameIds: [0] },
-        args: [STEPS, 0, false],
+        args: [STEPS, 0, false, false],
       }),
     );
     expect(mockExecuteScript).toHaveBeenCalledWith(
       expect.objectContaining({
         target: { tabId: 7, frameIds: [2] },
-        args: [STEPS, 1, true],
+        args: [STEPS, 1, true, false],
       }),
     );
 

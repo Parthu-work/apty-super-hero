@@ -99,3 +99,35 @@ describe("frameElements4xInPage: each level of the player's frame check, decided
     expect(frameElements4xInPage(steps, 0, false).elements).toEqual({});
   });
 });
+
+describe("frameElements4xInPage: the ignore chain of a found element (ADM4-03)", () => {
+  it("reads tag, id and class up to the top of the element's root, and only when asked", () => {
+    document.body.innerHTML =
+      '<main id="m" class="app"><div class="row"><button id="go" class="btn">Go</button></div></main>';
+    const go = { id: "go", type: 3 as const, selector: "#go" };
+    const read = frameElements4xInPage([go], 1, true, true);
+    expect(read.chains?.go?.elements).toEqual([
+      { tag: "button", id: "go", className: "btn" },
+      { tag: "div", id: "", className: "row" },
+      { tag: "main", id: "m", className: "app" },
+      { tag: "body", id: "", className: "" },
+      { tag: "html", id: "", className: "" },
+    ]);
+    expect(frameElements4xInPage([go], 1, true).chains).toBeUndefined();
+  });
+
+  it("reads an SVG element's class as none, as the player's string check does", () => {
+    document.body.innerHTML = '<svg class="icon"><rect id="top"></rect></svg>';
+    const read = frameElements4xInPage(
+      [{ id: "t", type: 3 as const, selector: "#top" }],
+      1,
+      true,
+      true,
+    );
+    expect(read.chains?.t?.elements[1]).toEqual({
+      tag: "svg",
+      id: "",
+      className: "",
+    });
+  });
+});

@@ -707,6 +707,44 @@ describe("4.x flow groups: launch and steps (WP9)", () => {
     expect(rowsOf(oneLanguage, "FL4-F4-93")).toEqual([]);
   });
 
+  it("ADM4-03 on the step's element: a condition on the element above it is a candidate, read where the player looks", () => {
+    const setSteps = (f: Files) => {
+      f["flow-18515.json"] = STEPS([{ CSS: "button.save" }]);
+      const appData = f["app-data.json"] as Record<string, unknown>;
+      appData.config = {
+        ...(appData.config as Record<string, unknown>),
+        customConfig: {
+          ignoreDOMConditions: [
+            { key: "class", relation: "is_in_list", value: ["live-row"] },
+          ],
+        },
+      };
+    };
+    const out = run("Create a lead", ["S-STEP"], setSteps, {
+      ...basePage,
+      elements: { "1": "present" },
+      chains: {
+        "1": {
+          elements: [
+            { tag: "button", id: "", className: "save" },
+            { tag: "div", id: "", className: "form live-row" },
+            { tag: "body", id: "", className: "" },
+          ],
+        },
+      },
+    });
+    const [row] = rowsOf(out, "LD4-ADM4-03");
+    expect(row).toMatchObject({
+      status: "unknown",
+      group: "Element",
+      label:
+        "Step 1: an Ignore DOM events condition matches the element above it",
+    });
+    expect(out.causes.find((c) => c.ruleId === "LD4-ADM4-03")?.kind).toBe(
+      "candidate",
+    );
+  });
+
   it("F4-89 / F4-90 / F4-91: shadow roots replace a CSS step's absent row, check a picked step's hosts, and name the support flag once", () => {
     const setSteps = (f: Files) => {
       f["flow-18515.json"] = STEPS([

@@ -13,6 +13,7 @@ import {
 import { framePath4x } from "../diagnosis/element-frames-4x.js";
 import { flow4x } from "../diagnosis/flow-4x.js";
 import { anchorProbes4x } from "../diagnosis/frames-4x.js";
+import { hasIgnoreConditions4x } from "../diagnosis/ignore-dom.js";
 import { namedItem4x } from "../diagnosis/item-gates-4x.js";
 import { kc4x } from "../diagnosis/kc-4x.js";
 import { launcher4x } from "../diagnosis/launcher-4x.js";
@@ -184,6 +185,7 @@ export function page4xRequest(
   const worldReads = scriptWorldReadRequest("4.x", evidence);
   const shadowSteps = steps.flatMap(shadowStep4x);
   return {
+    ...(hasIgnoreConditions4x(evidence) ? { ignoreChain: true as const } : {}),
     ...(shadowSteps.length > 0 ? { shadowSteps } : {}),
     ...(baseTag ? { baseTag } : {}),
     ...(lookups.length > 0 ? { lookups } : {}),
@@ -234,6 +236,7 @@ export function pageFacts4x(
       ? { baseTagPresent: read.baseTagPresent }
       : {}),
     elements: read.elements,
+    ...(read.chains ? { chains: read.chains } : {}),
     ...(read.frames ? { frames: read.frames } : {}),
     ...(read.shadow ? { shadow: read.shadow } : {}),
     ...(read.playerRoot ? { playerRoot: read.playerRoot } : {}),

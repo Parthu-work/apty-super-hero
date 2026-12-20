@@ -5630,7 +5630,7 @@
       "id": "ADM4-03",
       "aliases": [],
       "version": "4.x",
-      "condition": "4.x Ignore DOM events (customConfig.ignoreDOMConditions): each change's own target is tested (class token, id, lower-cased tag; is_in_list exact, contains substring) and the first ignored change ends its batch. A tag condition matching <body> or <html> skips every change made directly in it; an upper-case tag value never matches.",
+      "condition": "4.x Ignore DOM events (customConfig.ignoreDOMConditions): each change's own target is tested (class token, id, lower-cased tag; is_in_list exact, contains substring) and the first ignored change ends its batch. A tag condition matching <body> or <html> skips every change made directly in it; an upper-case tag value never matches. On the case's step element, read where the player looks for it (the element and those above it within its root): a condition matching the element skips changes to its attributes and children, one matching the element above it skips the element being added or removed (both candidates), one further up skips only changes made directly there (info). A class is split on single spaces; an empty contains value matches any non-empty token.",
       "decidedBy": "F",
       "group": "Steps",
       "status": "verified",
@@ -5653,6 +5653,24 @@
           "to": 152,
           "what": "is_in_list and contains lists from Admin",
           "sha256": "2bd73b4a9b24651c636e589a9e61f16a4e012020d4b58a50e48e07995bebb8a6"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "player3.0/src/services/dom-tracking.service.ts",
+          "from": 230,
+          "to": 269,
+          "what": "Class tokens, id and tag tested in or as part of the lists",
+          "sha256": "aa9e69cd59669554fdcb062473f22cfd947cfc9a576b4e64d8833bb2b10f0a36"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "player3.0/src/shared/helpers/array.helpers.ts",
+          "from": 12,
+          "to": 26,
+          "what": "is_in_list exact; contains a substring of a non-empty value",
+          "sha256": "aed734521bcc5cc1408aa9c1371187e47cbc526a36bf0c41f7a67fea9d2fe711"
         }
       ]
     },
