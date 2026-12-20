@@ -30,6 +30,7 @@ import {
 } from "./check-group.js";
 import { csp5xFindings, type InjectedUrls5x } from "./csp-rows.js";
 import { frameCoverageFinding } from "./frame-coverage.js";
+import { ignoreDomFindings5x } from "./ignore-dom.js";
 import { permalinkIn } from "./launch-5x.js";
 import {
   fileOf,
@@ -610,6 +611,7 @@ export function runWorkflow5x(input: Workflow5xInput): GroupOutput {
       : []),
     ...contextFindings(input, workflow),
     ...domConfigFindings(input.evidence),
+    ...ignoreDomFindings5x(input.evidence),
   ];
   return collect(
     V,

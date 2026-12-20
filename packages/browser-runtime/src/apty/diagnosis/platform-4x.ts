@@ -62,6 +62,7 @@
  *   `src/components/tools-ui/play-flow/play-flow.effects.ts:637-644`,
  *   `src/services/play-flow.service.ts:105-119`).
  */
+
 import {
   type AptyVersion,
   type CheckGroup,
@@ -78,6 +79,7 @@ import {
 } from "./check-group.js";
 import { flowNames, resolveFlows } from "./content-not-visible-4x.js";
 import { trustedTypes4xFinding } from "./csp-rows.js";
+import { ignoreDomFindings4x } from "./ignore-dom.js";
 import { hostedContentUrlOf } from "./load-4x.js";
 import { isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
 import { type PageFacts4x, pickLocale4x } from "./page-facts-4x.js";
@@ -750,6 +752,7 @@ export function runPlatform4x(input: Platform4xInput): GroupOutput {
     ...(stepping ? elementSearchRows(input) : []),
     ...behaviourFlagRows(input),
     ...adminFlagRows(input),
+    ...ignoreDomFindings4x(input.evidence),
   ].filter((f): f is Finding => f !== undefined);
   return collect(
     V,

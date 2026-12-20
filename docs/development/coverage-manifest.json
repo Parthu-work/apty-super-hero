@@ -5492,6 +5492,75 @@
       ]
     },
     {
+      "id": "ADM5-03",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "5.x Ignore DOM events (domConfig.ignoreDomChangeConditions) are flattened: an AND group acts as OR, neq/notIn/notContains act as eq/in/contains, other operators, non-attribute sources and valueless conditions are dropped, and a className key never matches. A change is ignored when its target or any ancestor matches, so a tag condition matching <html> or <body> (exact, or as a substring) hides every change.",
+      "decidedBy": "F",
+      "group": "Steps",
+      "status": "verified",
+      "ruleIds": ["ST5-ADM5-03"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/tool-items-schema/src/helpers/rule-node-to-dom-ignore.helpers.ts",
+          "from": 31,
+          "to": 102,
+          "what": "The rule tree flattened into five lists",
+          "sha256": "e0c1eb6ae4f5ac745491645e2a3396ed804c9d87ae416debdbb77f3dbe58618f"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/utilities/src/dom/dom-change.service.ts",
+          "from": 91,
+          "to": 123,
+          "what": "A change is ignored when its target or any ancestor matches",
+          "sha256": "dabf8cdbae1d468d54f7b047d28b8955afed89508218986dca53d445ae978403"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/utilities/src/dom/dom-change.service.ts",
+          "from": 234,
+          "to": 324,
+          "what": "Tag substring, getAttribute by key, regex fallbacks",
+          "sha256": "ca188b09d9257a1968b92a889374f7a18cba4b27ec45526ce33f533360977b12"
+        }
+      ]
+    },
+    {
+      "id": "ADM4-03",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "4.x Ignore DOM events (customConfig.ignoreDOMConditions): each change's own target is tested (class token, id, lower-cased tag; is_in_list exact, contains substring) and the first ignored change ends its batch. A tag condition matching <body> or <html> skips every change made directly in it; an upper-case tag value never matches.",
+      "decidedBy": "F",
+      "group": "Steps",
+      "status": "verified",
+      "ruleIds": ["LD4-ADM4-03"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "player3.0/src/services/dom-tracking.service.ts",
+          "from": 37,
+          "to": 79,
+          "what": "Only the target is tested; the first ignored record ends the batch",
+          "sha256": "75b539aa89fac240dc4b7ef869539e2067c245365eb9f3bc6f4d6586d3710160"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "player3.0/src/services/dom-tracking.service.ts",
+          "from": 130,
+          "to": 152,
+          "what": "is_in_list and contains lists from Admin",
+          "sha256": "2bd73b4a9b24651c636e589a9e61f16a4e012020d4b58a50e48e07995bebb8a6"
+        }
+      ]
+    },
+    {
       "id": "ADM4-04",
       "aliases": [],
       "version": "4.x",

@@ -27,6 +27,7 @@
 import { type CheckGroup, STEP_WAIT_TIME_FROM } from "@apty/agent-core";
 import type { PageBuiltIns } from "../probes/page-built-ins.js";
 import type { Finding } from "./check-group.js";
+import { ignoreDomFindings5x } from "./ignore-dom.js";
 import { isRec, jsonOf, type Rec } from "./pack-kit.js";
 import type { ClientEvidence, RuleId } from "./types.js";
 
@@ -231,9 +232,14 @@ export function domConfigFindings(evidence: ClientEvidence): Finding[] {
     evidence: [`app-data.json: ${subject}`],
   });
   const out: Finding[] = [];
+  // ADM5-03 owns the verdict when a condition matches <html> or <body>.
+  const pageWide = ignoreDomFindings5x(evidence).some(
+    (finding) => finding.status === "fail",
+  );
   if (
     dom.ignoreDomChangeConditions !== null &&
-    dom.ignoreDomChangeConditions !== undefined
+    dom.ignoreDomChangeConditions !== undefined &&
+    !pageWide
   ) {
     out.push({
       ...base("domConfig.ignoreDomChangeConditions"),
@@ -243,7 +249,7 @@ export function domConfigFindings(evidence: ClientEvidence): Finding[] {
       candidate: true,
       reason:
         "The player looks for a step's element again after each DOM change, but drops changes inside an element these conditions match or inside its children. A step whose element appears there is found only after another change, a scroll or a resize.",
-      fix: "If the step's element is inside one of those elements, narrow the conditions in the application's DOM settings, publish and reload.",
+      fix: "If the step's element is inside one of those elements, narrow the conditions in Admin, Application settings → Configuration → DOM analysis → Ignore DOM events; saving republishes app-data.json, then reload.",
     });
   }
   if (typeof dom.domDebounceTime === "number") {
