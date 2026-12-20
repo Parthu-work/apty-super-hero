@@ -473,11 +473,16 @@ const ADMIN_ASK = new RegExp(
 /** Unscoped, so only when the message names no content item. */
 const CONFIG_ISSUE = /\bconfig(?:uration)? (?:issue|problem)s?\b/gi;
 
-/** The message without its Admin-audit wording, or undefined when it has none. */
-/** Admin's own UI failing to save is an Admin bug, not its configuration (R1-m6). */
-const ADMIN_UI_SAVE =
-  /\b(?:not saved|(?:isn't|aren't|wasn't|weren't|is not|are not) saved|(?:won't|doesn't|does not|didn't|can't|cannot|unable to|fails? to|failed to) save|saving)\b/;
+/**
+ * Admin's own UI failing to save is an Admin bug, not its configuration
+ * (R1-m6); "after saving the admin settings" is still an audit (R2-m13).
+ */
+const SAVE_FAILS = String.raw`(?:not saved|(?:isn't|aren't|wasn't|weren't|is not|are not) saved|(?:won't|doesn't|does not|didn't|can't|cannot|unable to|fails? to|failed to) save)`;
+const ADMIN_UI_SAVE = new RegExp(
+  String.raw`\badmin\b[^.?!]{0,40}\b${SAVE_FAILS}\b|\b${SAVE_FAILS}\b[^.?!]{0,40}\badmin\b`,
+);
 
+/** The message without its Admin-audit wording, or undefined when it has none. */
 function withoutAdminAsk(message: string): string | undefined {
   const lower = message.toLowerCase();
   if (HOW_TO.test(lower) || STUDIO_UI.test(lower) || ADMIN_UI_SAVE.test(lower))

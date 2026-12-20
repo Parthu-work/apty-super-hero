@@ -1231,3 +1231,20 @@ describe("R2-m6: picking nothing at all is the page check, whatever else the mes
     expect(routeSymptom(message)).toEqual({ packId: "page-readiness" });
   });
 });
+
+describe("R2-m13: saving that worked is no reason to drop an Admin audit", () => {
+  it.each([
+    "after saving the admin settings the Help launcher disappeared",
+    "the Help launcher is not visible after saving, check the admin config",
+  ])("%s", (message) => {
+    expect(routeSymptoms(message).map((f) => f.symptom)).toContain("S-ADMIN");
+  });
+
+  it("still leaves Admin's own save failure alone", () => {
+    expect(
+      routeSymptoms("Admin won't save the widget settings").map(
+        (f) => f.symptom,
+      ),
+    ).not.toContain("S-ADMIN");
+  });
+});
