@@ -17,7 +17,7 @@ export interface ClientUpdate {
    * `read`: the update file names a version for this Client;
    * `not-listed`: it does not list this Client;
    * `unread`: it could not be read;
-   * `not-apty`: the Client updates from elsewhere (the Chrome Web Store, a self-hosted file);
+   * `not-apty`: its update URL is not on Apty's hosts, so the Agent does not read it;
    * `no-update-url`: the Client has none (a zip loaded by hand).
    */
   state: "read" | "not-listed" | "unread" | "not-apty" | "no-update-url";

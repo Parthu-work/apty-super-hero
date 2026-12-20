@@ -85,8 +85,11 @@ export function clientBuildFinding5x(
   }
   return {
     ...base,
-    label: "The installed Apty Client does not update from Apty's update file",
+    label:
+      update.state === "no-update-url"
+        ? "The installed Apty Client has no update URL"
+        : "The installed Apty Client's update file is not on Apty's hosts",
     status: "info",
-    reason: `${update.state === "no-update-url" ? "It has no update URL (a package loaded by hand)" : "It updates from another place, such as the Chrome Web Store or a self-hosted file"}, so whether it is the latest build is not known. ${REBUILD_HINT}`,
+    reason: `${update.state === "no-update-url" ? "It has no update URL (a package loaded by hand), so whether it is the latest build is not known." : "Its update URL is not on Apty's hosts, and the Agent does not read update files outside them, so whether it is the latest build is not known."} ${REBUILD_HINT}`,
   };
 }

@@ -66,9 +66,22 @@ describe("ADM5-02: the installed 5.x Client against the latest published build",
     );
     expect(run({ installed: "5.4.0.7", state: "not-apty" })).toMatchObject({
       status: "info",
-      label:
-        "The installed Apty Client does not update from Apty's update file",
+      label: "The installed Apty Client's update file is not on Apty's hosts",
     });
     expect(run()).toBeUndefined();
+  });
+
+  it("R2-m19: an update URL off Apty's hosts is one the Agent does not read, not a store or self-hosted file", () => {
+    expect(
+      run({ installed: "5.4.0.7", state: "not-apty" })?.reason,
+    ).toMatchInlineSnapshot(
+      `"Its update URL is not on Apty's hosts, and the Agent does not read update files outside them, so whether it is the latest build is not known. Admin → Installations shows “Package needs rebuilding” when an environment URL or setting changed since the last build; “Rebuild and publish” makes a new one."`,
+    );
+    expect(run({ installed: "5.4.0.7", state: "no-update-url" })).toMatchObject(
+      {
+        label: "The installed Apty Client has no update URL",
+        reason: expect.stringContaining("a package loaded by hand"),
+      },
+    );
   });
 });
