@@ -16,6 +16,7 @@ import {
   toDomConfigSchema,
 } from "@apty/dom-snapshot";
 import type { ElementProbe, FrameProbe } from "../element-probe.js";
+import type { Finding } from "./check-group.js";
 import { fileOf, localJsonOf, makeGate, type Rec } from "./pack-kit.js";
 import type {
   Cause,
@@ -158,6 +159,24 @@ export function ignoreRulesFinding(
     ],
     candidates: [],
     nexts: [],
+  };
+}
+
+/** CAP-02 as a Scripts row, for a run with no element check (S-ADMIN). */
+export function ignoreRulesRow(evidence: ClientEvidence): Finding | undefined {
+  const [cause] = ignoreRulesFinding(playerDomConfig5x(evidence))?.causes ?? [];
+  if (!cause) return undefined;
+  return {
+    ruleId: cause.ruleId,
+    condition: "CAP-02",
+    group: "Scripts",
+    label: "The application's Ignore Selector conditions do not compile",
+    status: "fail",
+    reason: cause.summary,
+    fix: cause.fix,
+    evidence: cause.evidence,
+    subject: "ignore-selector-conditions",
+    cardPageId: cause.cardPageId,
   };
 }
 

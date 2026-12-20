@@ -483,6 +483,37 @@ describe("the Scripts group: Block B-2 conditions", () => {
     ).toEqual([]);
   });
 
+  it("R1-D CAP-02: Ignore Selector conditions that do not compile are a Scripts issue when no element check runs (S-ADMIN)", () => {
+    const files = evidence({
+      name: "app-data.json",
+      status: "ok",
+      json: {
+        config: {
+          domConfig: {
+            ignoreElementSelectionConditions: {
+              type: "condition",
+              operator: "regex",
+              left: { kind: "var", source: "attribute", key: "id" },
+              right: { kind: "literal", value: "(" },
+            },
+          },
+        },
+      },
+    });
+    const run = (symptoms: string[]) =>
+      scripts5x
+        .run({ evidence: files, symptoms, now: 0 } as never)
+        .rows.filter((r) => r.ruleId === "CAP-02");
+    const [row] = run(["S-ADMIN"]);
+    expect(row).toMatchObject({
+      status: "fail",
+      group: "Scripts",
+      label: "The application's Ignore Selector conditions do not compile",
+    });
+    expect(row?.evidence?.[0]).toContain('id regex "(" does not compile');
+    expect(run(["S-STEP"])).toEqual([]);
+  });
+
   it('SCR-15/5x: a function the extension\'s redaction blanked is ?, not an issue (the loader redacts every key holding "token")', () => {
     const files = evidence({
       name: "app-data.json",

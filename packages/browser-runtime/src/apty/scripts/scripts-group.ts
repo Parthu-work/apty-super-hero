@@ -7,6 +7,7 @@
  */
 import {
   type AptyVersion,
+  groupsForVersion,
   type InventoryFile,
   inventory,
   parseScript,
@@ -35,6 +36,7 @@ import {
 } from "../diagnosis/element-frames-4x.js";
 import { records } from "../diagnosis/pack-kit.js";
 import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
+import { ignoreRulesRow } from "../diagnosis/studio-capture.js";
 import type { PageFacts5x } from "../diagnosis/workflow-5x.js";
 import type { FrameStep4x } from "../probes/frame-elements-4x.js";
 import {
@@ -548,10 +550,18 @@ function runScripts(
       true,
     ),
     ...(version === "5.x"
-      ? augmentationFindings(
-          input.evidence,
-          input.page as PageFacts5x | undefined,
-        )
+      ? [
+          ...augmentationFindings(
+            input.evidence,
+            input.page as PageFacts5x | undefined,
+          ),
+          // The element check reports CAP-02 itself when it runs.
+          ...(groupsForVersion(input.symptoms ?? [], "5.x").includes("Element")
+            ? []
+            : [ignoreRulesRow(input.evidence)].filter(
+                (row): row is Finding => row !== undefined,
+              )),
+        ]
       : []),
     ...(version === "4.x"
       ? [
