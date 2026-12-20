@@ -746,6 +746,17 @@ describe("scriptVerdicts", () => {
     ).toBeUndefined();
   });
 
+  it("R2-M6 (optional part): nested bounded loops multiply their passes", () => {
+    const [row] = scriptVerdicts(
+      entry({
+        source:
+          "for (let i = 0; i < 10; i++) { for (let j = 0; j < 5; j++) { await new Promise((r) => setTimeout(r, 200)) } } return true",
+      }),
+    );
+    expect(row).toMatchObject({ ruleId: "SCR-23", status: "fail" });
+    expect(row?.evidence).toContain("loop passes × delay ≈ 10000 ms");
+  });
+
   it("R1-C SCR-23: judges a loop by its passes times its wait, and an open while loop as polling", () => {
     const wait = (ms: number) =>
       `await new Promise((r) => setTimeout(r, ${ms}))`;

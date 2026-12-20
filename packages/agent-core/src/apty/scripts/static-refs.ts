@@ -861,6 +861,13 @@ function longestTimeoutUnder(node: Node): number {
   let longest = 0;
   const walk = (at: Node) => {
     const n = at as Node & Record<string, unknown>;
+    // A bounded loop inside waits its passes times its own longest delay each pass.
+    const inner = LOOPS.has(n.type) ? boundOf(n) : undefined;
+    if (inner !== undefined) {
+      const total = inner * longestTimeoutUnder(n.body as Node);
+      if (total > longest) longest = total;
+      return;
+    }
     if (n.type === "CallExpression") {
       const callee = n.callee as Node & Record<string, unknown>;
       const delay = (n.arguments as Array<Node & Record<string, unknown>>)[1];
