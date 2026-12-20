@@ -226,6 +226,20 @@ describe("ADM5-03 on the page: regular expressions run in the regex worker, neve
   });
 });
 
+describe("R2-m14: page values the read cut", () => {
+  it("says not checked for a value the read cut, rather than no match", async () => {
+    const [row] = await with5x(
+      anyOf(condition("class", "regex", "modal-open$")),
+      {
+        html: [],
+        body: [["class", "x".repeat(2000)]],
+        cut: ["body"],
+      },
+    );
+    expect(row).toMatchObject({ status: "info", subject: "page-attributes" });
+  });
+});
+
 describe("ADM4-03: 4.x Ignore DOM events", () => {
   it("makes a tag condition matching <body> a candidate, and notes values that match more or less than they seem", () => {
     const rows = with4x([

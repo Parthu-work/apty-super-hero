@@ -250,7 +250,10 @@ const conditions5xOf = (evidence: ClientEvidence): Condition5x[] => {
 const pageElements = (page: PageAttributes): ElementAttributes[] =>
   PAGE_TAGS.map((tag) => ({
     tag,
-    attributes: page[tag as keyof PageAttributes],
+    attributes: tag === "html" ? page.html : page.body,
+    ...(page.cut?.includes(tag as "html" | "body")
+      ? { cut: true as const }
+      : {}),
   }));
 
 /** Runs the conditions' regular expressions on the page's `<html>` and `<body>` in the regex worker, before the check. */
@@ -392,7 +395,7 @@ const FIX_5X =
   "In Admin, Application settings → Configuration → DOM analysis → Ignore DOM events, narrow or remove the condition. The player applies every condition on its own, as a positive match, to an element and all its ancestors. Saving republishes app-data.json.";
 
 const namesOf = (page: PageAttributes | undefined, tag: string) =>
-  (page?.[tag as keyof PageAttributes] ?? [])
+  ((tag === "html" ? page?.html : page?.body) ?? [])
     .map(([name]) => name)
     .join(", ") || "none";
 

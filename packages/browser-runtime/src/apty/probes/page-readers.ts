@@ -425,6 +425,8 @@ export interface PagePresence {
 export interface PageAttributes {
   html: [string, string][];
   body: [string, string][];
+  /** The elements with a value longer than the read keeps. */
+  cut?: ("html" | "body")[];
 }
 
 /** Runs in the page's main world. */
@@ -446,15 +448,23 @@ export function readPresenceInPage(): PagePresence {
       typeof (window as unknown as Record<string, unknown>)
         .__APTY_PLAYER_CONFIG__ === "object",
     resourceBufferFull: entries.length >= 250,
-    pageAttributes: {
-      html: Array.from(document.documentElement.attributes, (a) => [
-        a.name,
-        a.value.slice(0, 200),
-      ]),
-      body: Array.from(document.body?.attributes ?? [], (a) => [
-        a.name,
-        a.value.slice(0, 200),
-      ]),
-    },
+    pageAttributes: (() => {
+      const read = (el: Element | null): [string, string][] =>
+        Array.from(el?.attributes ?? [], (a): [string, string] => [
+          a.name,
+          a.value.slice(0, 2000),
+        ]);
+      const long = (el: Element | null) =>
+        Array.from(el?.attributes ?? []).some((a) => a.value.length > 2000);
+      const cut: ("html" | "body")[] = [
+        ...(long(document.documentElement) ? (["html"] as const) : []),
+        ...(long(document.body) ? (["body"] as const) : []),
+      ];
+      return {
+        html: read(document.documentElement),
+        body: read(document.body),
+        ...(cut.length > 0 ? { cut } : {}),
+      };
+    })(),
   };
 }
