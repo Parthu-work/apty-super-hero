@@ -233,6 +233,15 @@ const LANDS: Record<"inside" | "over" | "parent", (tag: string) => string> = {
     `pass through it (it takes no clicks) and land on a <${tag}> that holds it, so Studio picks the <${tag}>; pick that and use Narrow to reach the element`,
 };
 
+/** Expand and Narrow walk up and down from the pick, so they reach the element only from inside it or from its holder. */
+const LANDS_FIX: Record<"inside" | "over" | "parent", string> = {
+  inside:
+    "Pick what the click lands on, then use Studio's Expand to reach the element.",
+  over: "Close or move what sits over the element, or click a part of the element it does not cover, then pick again.",
+  parent:
+    "Pick what the click lands on, then use Studio's Narrow to reach the element.",
+};
+
 /**
  * CAP-03: whether Studio's picker can reach the element. A pick takes the
  * topmost element under the pointer and skips Apty's UI; Studio's
@@ -400,13 +409,7 @@ function reachFinding(
       ),
     );
     out.candidates.push(
-      cause(
-        "CAP-03",
-        params,
-        detail,
-        "Pick what the click lands on, then use Studio's Expand or Narrow to reach the element; or click a part of the element nothing covers.",
-        evidence,
-      ),
+      cause("CAP-03", params, detail, LANDS_FIX[relation], evidence),
     );
   }
   if (reach.drawing) {

@@ -112,6 +112,23 @@ const reachOf = (reach: Partial<CaptureFacts["reach"]>, skipsHitTest = false) =>
     ...(skipsHitTest ? { skipsHitTest } : {}),
   });
 
+describe("R2 nit: the fix for clicks that land elsewhere follows where they land", () => {
+  it.each([
+    ["inside", "Expand"],
+    ["parent", "Narrow"],
+    ["over", "Close or move what sits over the element"],
+  ] as const)("%s", (relation, words) => {
+    const out = reachOf({
+      pickPoints: 0,
+      pickedInstead: { tag: "span", relation },
+    });
+    expect(out.candidates[0]?.fix).toContain(words);
+    if (relation === "over") {
+      expect(out.candidates[0]?.fix).not.toMatch(/Expand|Narrow/);
+    }
+  });
+});
+
 describe("R2-m8: no hand-over to Studio when the element is covered or hidden, even as info", () => {
   it("keeps CAP-07 back when a step that skips the hit test is covered at 6 of 9 points", () => {
     const covered = reachOf({ hitPoints: 3, coveredBy: "div" }, true);
