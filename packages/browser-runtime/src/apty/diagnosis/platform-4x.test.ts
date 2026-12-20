@@ -127,6 +127,38 @@ describe("Block B-4 4.x platform rows (D-17 … D-27)", () => {
     ).toBeUndefined();
   });
 
+  it("R1-C D-20: names where the hosted URL came from, the Client's own list or app-urls.json", () => {
+    const fromFile = run({ mode: "extension", selfHosted: true }, (f) =>
+      environment(f, { hostedContentUrl: "https://content.example.org" }),
+    );
+    expect(row(fromFile, "LD4-D-20")?.evidence).toEqual([
+      "app-urls.json: hostedContentUrl content.example.org",
+    ]);
+    const embedded = run(
+      {
+        mode: "extension",
+        selfHosted: true,
+        embeddedAppUrls: [
+          {
+            id: 301,
+            environments: {
+              "1": {
+                url: "https://crm.example.com/*",
+                hostedContentUrl: "https://old-content.example.org",
+              },
+            },
+          },
+        ],
+      },
+      (f) =>
+        environment(f, { hostedContentUrl: "https://content.example.org" }),
+    );
+    expect(row(embedded, "LD4-D-20")?.evidence).toEqual([
+      "The installed Apty Client's own app-urls list: hostedContentUrl old-content.example.org",
+      "app-urls.json has hostedContentUrl https://content.example.org for this page; the Client uses its own list until a Rebuild",
+    ]);
+  });
+
   it("D-21: the self-hosted flag turns off the user file, activities, tracking and system config", () => {
     expect(
       row(

@@ -151,11 +151,16 @@ function hostedContentRow(input: Platform4xInput): Finding | undefined {
   // main.bootstrap.ts:139-150: content moves to hostedContentUrl only for a self-hosted Client build.
   const selfHosted = page.selfHosted === true;
   if (page.mode !== "extension" || !selfHosted || !page.url) return undefined;
+  const embedded =
+    Array.isArray(page.embeddedAppUrls) && page.embeddedAppUrls.length > 0;
   const hosted = hostedContentUrlOf(
     input.evidence,
     page.url,
     page.embeddedAppUrls,
   );
+  const published = embedded
+    ? hostedContentUrlOf(input.evidence, page.url)
+    : hosted;
   let url: URL;
   try {
     url = new URL(hosted ?? "");
@@ -165,7 +170,15 @@ function hostedContentRow(input: Platform4xInput): Finding | undefined {
   const host = url.protocol === "https:" ? url.host : `${url.host} over HTTP`;
   const base = {
     ...row("LD4-D-20", "D-20", "Platform", "hosted-content"),
-    evidence: [`app-urls.json: hostedContentUrl ${host}`],
+    // ADM4-02: the Client matches its own app-urls list before app-urls.json.
+    evidence: [
+      `${embedded ? "The installed Apty Client's own app-urls list" : "app-urls.json"}: hostedContentUrl ${host}`,
+      ...(published === hosted
+        ? []
+        : [
+            `app-urls.json has ${published ? `hostedContentUrl ${published}` : "no hostedContentUrl"} for this page; the Client uses its own list until a Rebuild`,
+          ]),
+    ],
   };
   if (inHostPermissions(url)) {
     return {
