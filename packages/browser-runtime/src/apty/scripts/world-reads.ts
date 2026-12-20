@@ -282,7 +282,7 @@ function scriptRows(
         fix:
           version === "4.x"
             ? `Read it through top (top.${named(snapshot)}): the player's copy of the window keeps top as the live page window. Or read it from the DOM, and publish again.`
-            : `Read it with await apty.getWindowVar('${named(snapshot)}'), which reads the page's live value (in a DOM_CHANGE or click script: rule scripts get no apty), or read it from the DOM, and publish again.`,
+            : `Read it with await apty.getWindowVar('${named(snapshot)}'), which reads the page's live value and returns a copy without functions: name the path down to the data itself, as a page method can be in the path only if it takes no arguments (a call such as ${named(snapshot)}.getValue('x') cannot go through it). Use it in a DOM_CHANGE or click script (rule scripts get no apty), or read the value from the DOM, and publish again.`,
         subject: at,
       });
       return;

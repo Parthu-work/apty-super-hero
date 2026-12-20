@@ -347,7 +347,7 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
         ? "Reach the page through parent, which the player's frame keeps as the live page window: for example parent.g_form, or parent.document.querySelector('…') for its elements."
         : entry.version === "4.x"
           ? "Read the value from the DOM, or use the rule's window-variable input, which the player reads in the page."
-          : "Use apty.getWindowVar in a DOM_CHANGE or click script, or read the value from the DOM.") +
+          : "In a DOM_CHANGE or click script, read the data with apty.getWindowVar('path.to.value'): it returns a copy without functions, so a page method taking arguments (g_form.getValue('x')) cannot be called through it. Or read the value from the DOM.") +
         jquery,
       [`page globals: ${pageReads.slice(0, 5).join(", ")}`],
     );

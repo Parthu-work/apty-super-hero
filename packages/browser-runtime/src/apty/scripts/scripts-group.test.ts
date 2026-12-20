@@ -1504,6 +1504,17 @@ describe("the Scripts group: Block B-2b world reads (SCR-09)", () => {
     expect(run(both(present), "isolated")).toEqual([]);
   });
 
+  it("R2-m2: the getWindowVar fix names a data path and says page methods with arguments cannot go through it", () => {
+    const files = appScript("return { a: g_form.getValue('x') };");
+    const { out } = rows09(applicationScripts5x, files, {
+      mode: "injected",
+      worldReads: { [at("main", "path5x", "g_form")]: present },
+    });
+    const fix = out.causes.find((c) => c.ruleId === "SCR-09")?.fix;
+    expect(fix).toContain("returns a copy without functions");
+    expect(fix).toContain("g_form.getValue('x') cannot go through it");
+  });
+
   it("R2-M5: in Injected mode a typeof-guarded name the script also uses is checked as a page read", () => {
     const files = appScript(
       "return { a: typeof g_form !== 'undefined' && g_form.getValue('x') };",
