@@ -314,6 +314,33 @@ describe("4.x Load and Widget groups (WP9)", () => {
     );
   });
 
+  it("R1-m4: ADM4-02 gives no pass when neither list resolves the page", () => {
+    const nowhere = [
+      {
+        id: 301,
+        environments: { 1: { url: "https://elsewhere.example.org/*" } },
+      },
+    ];
+    const none = run(
+      (f) => {
+        f["app-urls.json"] = nowhere;
+      },
+      { url: PAGE, mode: "extension", embeddedAppUrls: nowhere },
+    );
+    expect(row(none, "LD4-ADM4-02")).toBeUndefined();
+    const broken = [
+      { id: 301, environments: { 1: { url: "crm.example.com/(" } } },
+    ];
+    const invalid = run(
+      (f) => {
+        f["app-urls.json"] = broken;
+        flag(f, "regExpUrl", true);
+      },
+      { url: PAGE, mode: "extension", embeddedAppUrls: broken },
+    );
+    expect(row(invalid, "LD4-ADM4-02")).toBeUndefined();
+  });
+
   it("R1-m3: ADM4-02 does not blame the Client when the page matches only a disabled environment", () => {
     const out = run(
       (f) => {

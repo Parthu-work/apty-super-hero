@@ -352,12 +352,16 @@ function embeddedUrlsFinding(input: Load4xInput): Finding | undefined {
     `${where}'s app-urls: ${text(own)}`,
     `app-urls.json: ${text(published)}`,
   ];
+  // Neither list resolves the page: nothing loads either way, which the
+  // environment-match rows already say (R1-m4).
+  if (typeof own === "string" && typeof published === "string") {
+    return undefined;
+  }
   const same =
-    typeof own === "string"
-      ? own === published
-      : typeof published !== "string" &&
-        own.app === published.app &&
-        own.env === published.env;
+    typeof own !== "string" &&
+    typeof published !== "string" &&
+    own.app === published.app &&
+    own.env === published.env;
   if (same) {
     return {
       ...base,
