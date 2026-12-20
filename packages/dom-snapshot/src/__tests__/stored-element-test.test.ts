@@ -112,7 +112,7 @@ describe("testStoredElement", () => {
     expect(deep.ancestorsCut).toBe(true);
   });
 
-  it("R2-m21: reads an SVG attribute by its exact name, as getAttribute does", () => {
+  it("R2-m21 (guard, the page side): reads an SVG attribute by its exact name, as getAttribute does", () => {
     document.body.innerHTML = `<svg viewBox="0 0 10 10"><rect id="r"></rect></svg>`;
     const test = testStoredElement(document, {
       ...css("#r"),

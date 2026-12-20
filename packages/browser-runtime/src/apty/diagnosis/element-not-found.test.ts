@@ -1818,7 +1818,7 @@ describe("ADM5-03 on the target: Ignore DOM events conditions and the elements a
   });
 });
 
-describe("R2-m9: a step shown outside the viewport, through the element check", () => {
+describe("R2-m9 (coverage): a step shown outside the viewport, through the element check", () => {
   const covered = {
     positional: false,
     bareAttribute: false,

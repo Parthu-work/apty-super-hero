@@ -221,7 +221,7 @@ describe("R2-m3: CAP-02 from the Scripts group and the element check", () => {
       };
     });
 
-  it("keeps the Scripts group's CAP-02 when the element check gave none", async () => {
+  it("keeps the Scripts group's CAP-02 when the element check gave none (guard)", async () => {
     const result = await run([
       cap02("Scripts"),
       group("e", ["app-data.json"], () => out("SEL-03", "Element")),

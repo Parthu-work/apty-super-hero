@@ -1245,7 +1245,7 @@ describe("R2-m13: saving that worked is no reason to drop an Admin audit", () =>
     expect(routeSymptoms(message).map((f) => f.symptom)).toContain("S-ADMIN");
   });
 
-  it("still leaves Admin's own save failure alone", () => {
+  it("still leaves Admin's own save failure alone (guard)", () => {
     expect(
       routeSymptoms("Admin won't save the widget settings").map(
         (f) => f.symptom,

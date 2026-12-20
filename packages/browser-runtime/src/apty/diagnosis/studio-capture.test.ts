@@ -112,7 +112,7 @@ const reachOf = (reach: Partial<CaptureFacts["reach"]>, skipsHitTest = false) =>
     ...(skipsHitTest ? { skipsHitTest } : {}),
   });
 
-describe("R2 nit: an element in the top layer gets the behind-layer note", () => {
+describe("R2 nit (coverage): an element in the top layer gets the behind-layer note", () => {
   it("names the modal dialog, popover or full-screen view", () => {
     const row = reachOf({ topLayer: true }).gates.find(
       (g) => g.reason === "captureBehindLayer",
