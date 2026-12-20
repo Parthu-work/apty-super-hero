@@ -689,7 +689,7 @@ const ENGLISH: Record<
     `${v.setting}, as published: ${plural(Number(v.count), "value")}.`,
   adminSettingUnset: (v) => `${v.setting} is not set in ${v.file}.`,
   adminSettingOtherVersion: (v) =>
-    `${v.setting} is not an Apty ${v.version} setting.`,
+    `The Agent does not read ${v.setting} for Apty ${v.version}.`,
   itemNotFound: (v) => `No ${v.noun} named "${v.item}" is in ${v.file}.`,
   segmentNotFound: (v) => `No segment named "${v.segment}" is in ${v.file}.`,
   itemAmbiguous: (v) => `${v.count} ${v.nouns} match "${v.item}". Which one?`,
@@ -855,15 +855,8 @@ export function answerLookup(
       if (!ok(evidence, name)) return missing(name, files);
     }
     const values = setting.read(evidence, version);
-    const merged =
-      setting.merged && version === "5.x"
-        ? [
-            [
-              "",
-              "Published: the application type's preset combined with this application's own; Admin shows only the application's own",
-            ],
-          ]
-        : [];
+    const note = setting.note?.[version];
+    const noteRows = note ? [["", note]] : [];
     if (values.length === 0) {
       return result(
         "answered",
@@ -871,7 +864,7 @@ export function answerLookup(
         { setting: setting.name, file },
         files,
         ["field", "value"],
-        [[`Admin: ${screen}`, "@none"], [path, "@none"], ...merged],
+        [[`Admin: ${screen}`, "@none"], [path, "@none"], ...noteRows],
       );
     }
     return result(
@@ -886,7 +879,7 @@ export function answerLookup(
           value.slice(0, 300),
         ]),
         [path, ""],
-        ...merged,
+        ...noteRows,
       ],
     );
   }

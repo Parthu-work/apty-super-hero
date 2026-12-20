@@ -3172,7 +3172,7 @@
       "environmentGiven": "The checks use the environment you gave, {{env}}; app-urls.json is not read.",
       "adminSetting": "{{setting}}, as published: {{count}}.",
       "adminSettingUnset": "{{setting}} is not set in {{file}}.",
-      "adminSettingOtherVersion": "{{setting}} is not an Apty {{version}} setting.",
+      "adminSettingOtherVersion": "The Agent does not read {{setting}} for Apty {{version}}.",
       "itemNotFound": "No {{noun}} named \"{{item}}\" is in {{file}}.",
       "segmentNotFound": "No segment named \"{{segment}}\" is in {{file}}.",
       "itemAmbiguous": "{{count}} {{nouns}} match \"{{item}}\".",

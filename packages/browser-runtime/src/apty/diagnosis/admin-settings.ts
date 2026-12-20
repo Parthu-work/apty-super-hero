@@ -21,12 +21,8 @@ interface AdminSetting {
   name: string;
   /** Admin's screen and field, per version; absent where that version has none. */
   screen: Partial<Record<"4.x" | "5.x", string>>;
-  /**
-   * 5.x publishes the application type's preset combined with the
-   * application's own (`mergeDomConfig`, dom-config.merge.ts:34-62);
-   * Admin's DOM analysis tab shows only the application's own.
-   */
-  merged?: true;
+  /** What the published value does not show on its own, per version. */
+  note?: Partial<Record<"4.x" | "5.x", string>>;
   /** Where the published files hold it, per version. */
   path: Partial<Record<"4.x" | "5.x", string>>;
   read: (evidence: ClientEvidence, version: "4.x" | "5.x") => string[];
@@ -42,6 +38,17 @@ const at = (root: unknown, ...keys: string[]): unknown =>
     (node, key) => (isRec(node) ? node[key] : undefined),
     root,
   );
+
+/**
+ * 5.x publishes the application type's preset combined with the
+ * application's own (`mergeDomConfig`, dom-config.merge.ts:34-62);
+ * Admin's DOM analysis tab shows only the application's own.
+ */
+const MERGED_5X =
+  "Published: the application type's preset combined with this application's own; Admin shows only the application's own";
+
+const ADVANCED_4X =
+  "Manage Application → General Settings → Customize → Advanced Options →";
 
 const scalar = (value: unknown): string[] =>
   typeof value === "number" || typeof value === "boolean"
@@ -83,13 +90,22 @@ export const ADMIN_SETTINGS: Record<AdminSettingId, AdminSetting> = {
     screen: {
       "5.x":
         "Application settings → Widget → Preferences → Workflow wait time (in seconds)",
+      "4.x": `${ADVANCED_4X} Workflow Failure Wait Time (seconds).`,
     },
     path: {
       "5.x": "app-data.json: config.widgetConfig.workflow.workflowWaitTime",
+      "4.x": "app-data.json: config.customConfig.workflowWaitTime",
     },
-    read: (evidence) =>
+    read: (evidence, version) =>
       scalar(
-        at(configOf(evidence), "widgetConfig", "workflow", "workflowWaitTime"),
+        version === "5.x"
+          ? at(
+              configOf(evidence),
+              "widgetConfig",
+              "workflow",
+              "workflowWaitTime",
+            )
+          : at(configOf(evidence), "customConfig", "workflowWaitTime"),
       ),
   },
   restrictionPatterns: {
@@ -102,24 +118,35 @@ export const ADMIN_SETTINGS: Record<AdminSettingId, AdminSetting> = {
     read: restrictionPatterns5x,
   },
   debounce: {
-    merged: true,
+    note: {
+      "5.x": MERGED_5X,
+      "4.x":
+        "The Client uses it only while the DomChangeDebounce feature flag is on (Admin shows the field only then); otherwise, or at 0, it debounces DOM changes by 100 ms",
+    },
     name: "DOM change debounce",
     screen: {
       "5.x":
         "Application settings → Configuration → DOM analysis → DOM change debounce",
+      "4.x": `${ADVANCED_4X} DOM Change Debounce`,
     },
-    path: { "5.x": "app-data.json: config.domConfig.domDebounceTime" },
-    read: (evidence) =>
-      scalar(at(configOf(evidence), "domConfig", "domDebounceTime")),
+    path: {
+      "5.x": "app-data.json: config.domConfig.domDebounceTime",
+      "4.x": "app-data.json: config.customConfig.domChangeDebounce",
+    },
+    read: (evidence, version) =>
+      scalar(
+        version === "5.x"
+          ? at(configOf(evidence), "domConfig", "domDebounceTime")
+          : at(configOf(evidence), "customConfig", "domChangeDebounce"),
+      ),
   },
   ignoreDomEvents: {
-    merged: true,
+    note: { "5.x": MERGED_5X },
     name: "Ignore DOM events",
     screen: {
       "5.x":
         "Application settings → Configuration → DOM analysis → Ignore DOM events",
-      "4.x":
-        "Manage Application → General Settings → Customize → Advanced Options → Ignore DOM events",
+      "4.x": `${ADVANCED_4X} Ignore DOM events`,
     },
     path: {
       "5.x": "app-data.json: config.domConfig.ignoreDomChangeConditions",
@@ -142,7 +169,7 @@ export const ADMIN_SETTINGS: Record<AdminSettingId, AdminSetting> = {
           ),
   },
   ignoreSelectors: {
-    merged: true,
+    note: { "5.x": MERGED_5X },
     name: "Ignore selector conditions",
     screen: {
       "5.x":
@@ -185,8 +212,7 @@ export const ADMIN_SETTINGS: Record<AdminSettingId, AdminSetting> = {
   maxZIndex: {
     name: "Max Z-Index",
     screen: {
-      "4.x":
-        "Manage Application → General Settings → Customize → Advanced Options → Max Z-Index",
+      "4.x": `${ADVANCED_4X} Max Z-Index`,
     },
     path: { "4.x": "app-data.json: config.customConfig.zindex" },
     read: (evidence) =>

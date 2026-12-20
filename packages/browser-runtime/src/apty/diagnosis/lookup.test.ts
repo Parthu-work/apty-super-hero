@@ -752,7 +752,7 @@ describe("single-setting questions, from the files with no check run (section E)
       answerLookup({ kind: "adminSetting", setting: "maxZIndex" }, five),
     ).toMatchObject({
       status: "not_found",
-      headline: "Max Z-Index is not an Apty 5.x setting.",
+      headline: "The Agent does not read Max Z-Index for Apty 5.x.",
     });
     const four: ClientEvidence = {
       ...FOUR_X,
@@ -772,6 +772,53 @@ describe("single-setting questions, from the files with no check run (section E)
       answerLookup({ kind: "adminSetting", setting: "waitTime" }, FIVE_X)
         .status,
     ).toBe("no_files");
+  });
+});
+
+describe("R2-M10: 4.x settings on Admin's Advanced Options", () => {
+  const four = (customConfig: Record<string, unknown>): ClientEvidence => ({
+    ...FOUR_X,
+    files: {
+      ...FOUR_X.files,
+      "app-data.json": ok("app-data.json", { id: 7, config: { customConfig } }),
+    },
+  });
+
+  it("gives the 4.x workflow wait time and DOM change debounce with their Admin field", () => {
+    const evidence = four({ workflowWaitTime: 30, domChangeDebounce: 250 });
+    expect(
+      answerLookup({ kind: "adminSetting", setting: "waitTime" }, evidence)
+        .rows,
+    ).toEqual([
+      [
+        "Admin: Manage Application → General Settings → Customize → Advanced Options → Workflow Failure Wait Time (seconds).",
+        "30",
+      ],
+      ["app-data.json: config.customConfig.workflowWaitTime", ""],
+    ]);
+    const debounce = answerLookup(
+      { kind: "adminSetting", setting: "debounce" },
+      evidence,
+    );
+    expect(debounce.rows[0]).toEqual([
+      "Admin: Manage Application → General Settings → Customize → Advanced Options → DOM Change Debounce",
+      "250",
+    ]);
+    expect(debounce.rows.at(-1)?.[1]).toContain(
+      "only while the DomChangeDebounce feature flag is on",
+    );
+  });
+
+  it("says the Agent does not read a setting it has no 4.x field for", () => {
+    expect(
+      answerLookup(
+        { kind: "adminSetting", setting: "restrictionPatterns" },
+        four({}),
+      ),
+    ).toMatchObject({
+      status: "not_found",
+      headline: "The Agent does not read Restriction patterns for Apty 4.x.",
+    });
   });
 });
 
