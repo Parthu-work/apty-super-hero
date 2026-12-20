@@ -187,6 +187,33 @@ describe("captureFacts: whether a click can reach the element", () => {
     });
   });
 
+  it("R2-m7: a fixed backdrop as tall as the viewport stays over the element, so it is no fixed cover", () => {
+    document.body.innerHTML = `
+      <div id="row"><input id="f"></div><div id="backdrop" style="position: fixed; inset: 0"></div>`;
+    rectOf(document.getElementById("f")!, {
+      top: 10,
+      left: 10,
+      bottom: 30,
+      right: 110,
+      width: 100,
+      height: 20,
+    });
+    rectOf(document.getElementById("backdrop")!, {
+      top: 0,
+      left: 0,
+      bottom: window.innerHeight,
+      right: window.innerWidth,
+      width: window.innerWidth,
+      height: window.innerHeight,
+    });
+    (document as Document & { elementsFromPoint: unknown }).elementsFromPoint =
+      () => [document.getElementById("backdrop")!];
+    expect(facts("#f").reach).toMatchObject({
+      hitPoints: 0,
+      coverFixed: false,
+    });
+  });
+
   it("R1-m10: a click on Apty's UI picks nothing, and a click on a shadow host picks the node inside it", () => {
     document.body.innerHTML = `
       <div id="row"><button id="b">Save</button></div><apty-widget id="w" class="apty-player-ignored-element"></apty-widget>

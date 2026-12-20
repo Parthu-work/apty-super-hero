@@ -214,12 +214,18 @@ function droppedTag(classed: Element): string {
   return host.tagName.toLowerCase();
 }
 
-/** The element or a box above it is position fixed or sticky. */
+/**
+ * The element or a box above it is position fixed or sticky and shorter
+ * than the viewport: a header or footer bar that scrolling the element into
+ * view may move it out from under. A full-height backdrop stays over it.
+ */
 function inFixedLayer(element: Element, view: Window): boolean {
   let at: Element | null = element;
   for (let depth = 0; at && depth < 64; depth++) {
     const position = view.getComputedStyle(at).position;
-    if (position === "fixed" || position === "sticky") return true;
+    if (position === "fixed" || position === "sticky") {
+      return at.getBoundingClientRect().height < view.innerHeight;
+    }
     at = at.parentElement;
   }
   return false;
