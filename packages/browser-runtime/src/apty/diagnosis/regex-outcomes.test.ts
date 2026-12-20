@@ -75,6 +75,39 @@ describe("withRegexOutcomes (owner decision: tenant patterns run only in the wor
   });
 });
 
+describe("withRegexOutcomes: the 5.x restriction patterns on the application's environment URLs (P0-11)", () => {
+  const restricted = (patterns: string[]): ClientEvidence => ({
+    connection: { ok: true },
+    observedNames: ["app-data.json"],
+    files: {
+      "app-data.json": {
+        name: "app-data.json",
+        status: "ok",
+        json: {
+          environments: [{ urls: ["https://*.example.com/*"] }],
+          config: { widgetConfig: { restrictionPatterns: patterns } },
+        },
+      },
+    },
+  });
+
+  it("finds a pattern on every URL, one on some, an invalid one, and does not count the star's filler as the URL", async () => {
+    const read = await withRegexOutcomes(
+      restricted(["example\\.com", "/leads/", "([bad", "aptyfill"]),
+      undefined,
+      runner,
+    );
+
+    expect(read.restrictionReach).toEqual({
+      "example\\.com": "every",
+      "/leads/": "not-every",
+      "([bad": "invalid",
+      aptyfill: "not-every",
+    });
+    expect(read).not.toHaveProperty("regex");
+  });
+});
+
 describe("withValidatorRegex (V5-09, D-12: a validation's format compiles only in the worker)", () => {
   const validations = (list: unknown[]): ClientEvidence => ({
     connection: { ok: true },

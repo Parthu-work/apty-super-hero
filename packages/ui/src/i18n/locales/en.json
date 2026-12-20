@@ -2166,6 +2166,8 @@
       "restrictionPatterns": "{{count}} restriction pattern(s) set; they can hide the whole widget",
       "restrictedHere": "✗ The restriction pattern “{{pattern}}” matches this page",
       "restrictionClear": "No restriction pattern matches this page",
+      "restrictionInvalid": "Restriction pattern(s) {{patterns}} are not valid; the player drops them",
+      "restrictionWholeApp": "The restriction pattern “{{pattern}}” matches every environment URL",
       "logsUnavailable": "The Apty Client's logs could not be read: {{failureText}}",
       "pageConsoleUnavailable": "The page's console could not be read: {{failureText}}",
       "noPageConsole": "No web page is open in this tab, so its console was not read",

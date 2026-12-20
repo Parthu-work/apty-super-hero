@@ -5364,7 +5364,7 @@
       "id": "P4-14",
       "aliases": [],
       "version": "4.x",
-      "condition": "If window.top URL matches any app-data restrictURLs raw RegExp (invalid patterns ignored), the player container is hidden on URL change. That hides the widget and the flow balloons rendered in the same container or in the outside container.",
+      "condition": "If window.top URL matches an app-data restrictURLs raw RegExp (invalid patterns ignored), the player container is hidden on URL change. That hides the widget and the flow balloons rendered in the same container or in the outside container. The first matching entry decides (Array.find): an empty entry matches every URL but is falsy, so when it comes first nothing is restricted. A '*' is a RegExp quantifier, not a wildcard.",
       "decidedBy": "F+P",
       "group": "Widget",
       "status": "verified",
@@ -8496,11 +8496,11 @@
       "id": "W5-11",
       "aliases": [],
       "version": "5.x",
-      "condition": "No restrictionPatterns regex matches the URL (unanchored; blank and invalid patterns skipped); a match hides everything including auto-trigger and reminders.",
+      "condition": "No restrictionPatterns regex matches the URL (unanchored; blank and invalid patterns skipped); a match hides everything including auto-trigger and reminders. A pattern that matches every environment URL of the application (each star filled two ways) hides the widget on every page. Admin keeps the patterns under Application settings → Widget → Preferences, and saving republishes app-data.json.",
       "decidedBy": "F+P",
       "group": "Widget",
       "status": "verified",
-      "ruleIds": ["WNV-06"],
+      "ruleIds": ["WNV-06", "WNV-10"],
       "ranges": [
         {
           "repo": "apty-dap",
@@ -8546,6 +8546,33 @@
           "to": 135,
           "what": "useShowWidget: widget shown only when display && !widgetRestricted",
           "sha256": "a0c5c676ae7dc5b38bc51d007ae589506cd527a2aff6ba0dc045814b1bfaf73f"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/admin/src/components/application-settings/settings/WidgetConfiguration.tsx",
+          "from": 83,
+          "to": 83,
+          "what": "The Preferences tab owns restrictionPatterns",
+          "sha256": "d22f64027139cc611d83015fb4c808122ed471828d6aeae1036ca43c4e7a7e1a"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/admin/src/components/application-settings/settings/WidgetConfiguration.tsx",
+          "from": 593,
+          "to": 597,
+          "what": "Restriction patterns list under WIDGET BEHAVIOUR",
+          "sha256": "e0afb439cd021bf606e0ae7412df1aefbbb53d8cc84a174a79dd2dbacdcc3e69"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/core-service/src/accounts/application/application.service.ts",
+          "from": 383,
+          "to": 386,
+          "what": "Saving the application republishes app-data.json",
+          "sha256": "987e91b0cabb432a2255d618cb88da0ff5c94df0cfa878789570c14d82b3e404"
         }
       ],
       "note": ""
@@ -9772,7 +9799,7 @@
       "id": "W5-45",
       "aliases": [],
       "version": "5.x",
-      "condition": "Step wait: one immediate attempt, then timeout/1000 attempts 1 s apart. Timeout is optionalTimeOut only when enableOptional, else 5 s (from a2d73e67: workflowWaitTime x 1000). Floating steps always succeed.",
+      "condition": "Step wait: one immediate attempt, then timeout/1000 attempts 1 s apart. Timeout is optionalTimeOut only when enableOptional, else 5 s (from a2d73e67: workflowWaitTime x 1000). Floating steps always succeed. Admin's 'Workflow wait time (in seconds)' field (Widget → Preferences) takes any value from 0 up; new applications start at 15 and a cleared field becomes 8.",
       "decidedBy": "F+P",
       "group": "Steps",
       "status": "corrected",
@@ -9868,6 +9895,24 @@
           "to": 5,
           "what": "DEFAULT_WORKFLOW_WAIT_TIME = 8",
           "sha256": "0870c692b5bd9b9f4cd021f6377717dd5faff9afd7ca33b2ec4bda609311eabc"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/admin/src/components/application-settings/settings/WidgetConfiguration.tsx",
+          "from": 633,
+          "to": 639,
+          "what": "The wait-time field: min 0, cleared becomes DEFAULT_WORKFLOW_WAIT_TIME",
+          "sha256": "27c3eb66b9168b2a1c9d0eb5e1ae4a3c37ad677422babaf4ea00ac064312cefe"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/core-service/src/accounts/application-config/application-config.service.ts",
+          "from": 54,
+          "to": 54,
+          "what": "New applications start at 15",
+          "sha256": "09fe4058a56b24c7651f349504f9a3568b43645e12f437ea49c03f206371c572"
         }
       ],
       "note": "Inventory ipc.service.ts:330-365 tightened to 331-353 for timing. D3 applied (optionalTimeOut only with enableOptional; attempts 1 + timeout/1000). Added a2d73e67 mapper per F2. Finding: at a2d73e67, a null workflowWaitTime becomes 8 via ApplicationPropertiesMapper, so non-optional steps wait 8 s, not 5 s, once app properties load. The doc's IPC-timeout ERROR effect for timeouts >= 10 s stays INFERRED."

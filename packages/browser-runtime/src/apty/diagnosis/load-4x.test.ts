@@ -239,6 +239,31 @@ describe("4.x Load and Widget groups (WP9)", () => {
     expect(row(miss, "LD4-P4-14")?.status).toBe("pass");
   });
 
+  it("P4-14: the first matching restricted URL decides, and an empty one first restricts nothing", () => {
+    const emptyFirst = run((f) => {
+      appData(f).restrictURLs = ["", "leads/\\d+"];
+    });
+    expect(row(emptyFirst, "LD4-P4-14")).toMatchObject({
+      status: "pass",
+      evidence: [expect.stringContaining("empty restricted URL")],
+    });
+    const emptyLater = run((f) => {
+      appData(f).restrictURLs = ["leads/\\d+", ""];
+    });
+    expect(row(emptyLater, "LD4-P4-14")?.status).toBe("fail");
+  });
+
+  it("P4-14: notes a restricted URL that looks like a wildcard, which the player reads as a regular expression", () => {
+    const out = run((f) => {
+      appData(f).restrictURLs = ["https://*.example.com", "*/admin"];
+    });
+    const note = out.rows.find(
+      (r) => r.ruleId === "LD4-P4-14" && r.status === "info",
+    );
+    expect(note?.reason).toContain('"https://*.example.com", "*/admin" do not');
+    expect(row(out, "LD4-P4-14")?.status).toBe("pass");
+  });
+
   it("G4-01 / F4-07: publishing off drops every flow from the list (S-LIST only)", () => {
     const off = (f: Files) => flag(f, "publishingSystem", false);
     expect(row(run(off), "LD4-G4-01")?.status).toBe("fail");

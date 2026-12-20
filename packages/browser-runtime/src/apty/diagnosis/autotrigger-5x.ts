@@ -19,7 +19,7 @@
  */
 
 import { jsonOf, makeGate, type Rec, records, text } from "./pack-kit.js";
-import { restriction5x } from "./restriction-5x.js";
+import { RESTRICTION_FIX, restriction5x } from "./restriction-5x.js";
 import type { Group5x } from "./steps-5x.js";
 import { STEPS_CARD_PAGE_ID } from "./steps-5x.js";
 import type { Cause, ClientEvidence, GateResult, LoadedFile } from "./types.js";
@@ -329,7 +329,7 @@ export function autoTriggerGroup5x(
       cardPageId: "1496842241",
       params: { pattern: restriction.pattern },
       summary,
-      fix: "In Admin, Application settings → Widget, remove or narrow the restriction pattern, then publish and reload.",
+      fix: RESTRICTION_FIX(restriction.pattern),
       evidence: [`page: ${restriction.pageUrl}`],
     });
   } else if (restriction.state === "open") {

@@ -104,7 +104,10 @@ function waitTimeGate(
   step: Rec,
   stepOrder: number | undefined,
 ): GateResult | undefined {
-  if (step.enableOptional === true && typeof step.optionalTimeOut === "number") {
+  if (
+    step.enableOptional === true &&
+    typeof step.optionalTimeOut === "number"
+  ) {
     return undefined;
   }
   const authored = (
@@ -515,7 +518,7 @@ export function withStepPlay5x(
           cardPageId: g.cardPageId,
           params: g.params,
           summary: g.detail,
-          fix: "In Admin > Application settings > Widget > Preferences, set Workflow wait time to the seconds a step should wait for its element (5 to 60; the default is 15). Saving republishes the settings.",
+          fix: "In Admin > Application settings > Widget > Preferences, set “Workflow wait time (in seconds)” to how long a step should wait for its element: at least 1, and new applications start at 15. Saving republishes the settings.",
           evidence: [
             `app-data.json: config.widgetConfig.workflow.workflowWaitTime = ${String(g.params.seconds)}`,
           ],

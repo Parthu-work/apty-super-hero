@@ -108,6 +108,8 @@ export interface LoadedFile {
   localOnly?: LocalOnlyValue[];
 }
 
+export type RestrictionReach = "every" | "not-every" | "invalid" | "unknown";
+
 export interface ClientEvidence {
   connection: { ok: true } | { ok: false; failure: string; message: string };
   /** Every resource name the Client reported, to tell a 4.x tenant from a 5.x one. */
@@ -139,6 +141,12 @@ export interface ClientEvidence {
   pageVersion?: "4.x" | "5.x";
   /** The environment URL patterns run as RegExps in the regex worker for one page (`regex-outcomes.ts`). */
   regex?: { pageUrl: string; outcomes: Record<string, RegexOutcome> };
+  /**
+   * Each 5.x restriction pattern against every environment URL of the
+   * application, a star filled two ways (P0-11): `every` hides the widget on
+   * every page of it.
+   */
+  restrictionReach?: Record<string, RestrictionReach>;
   /** Each validation's format compiled in the regex worker, by pattern (V5-09, D-12). */
   validatorRegex?: Record<string, RegexOutcome>;
   /** rule.json evaluated on the page (SE flow WP5, `rule-results.ts`). */
@@ -518,6 +526,8 @@ export type GateReason =
   | "restrictionPatterns"
   | "restrictedHere"
   | "restrictionClear"
+  | "restrictionInvalid"
+  | "restrictionWholeApp"
   | "logsUnavailable"
   | "pageConsoleUnavailable"
   | "noPageConsole"

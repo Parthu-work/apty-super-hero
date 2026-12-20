@@ -387,9 +387,55 @@ describe("widget-not-visible", () => {
       UAT_PAGE,
     );
 
-    expect(gateOf(result, "restrictionClear")?.evidence).toEqual([
-      '"([unclosed" is not a valid pattern; the player drops it',
-    ]);
+    expect(gateOf(result, "restrictionClear")?.status).toBe("pass");
+    expect(gateOf(result, "restrictionInvalid")).toMatchObject({
+      status: "info",
+      ruleId: "WNV-10",
+      params: { patterns: '"([unclosed"' },
+    });
+  });
+
+  it("skips a blank restriction pattern, as the 5.x player does", () => {
+    const result = diagnoseWidgetNotVisible(
+      files((f) => {
+        widgetConfig(f).restrictionPatterns = ["", "/print/"];
+      }),
+      UAT_PAGE,
+    );
+
+    expect(gateOf(result, "restrictionClear")).toMatchObject({
+      status: "pass",
+      params: { count: 1 },
+    });
+  });
+
+  it("says a pattern matching every environment URL hides the widget on every page, with Admin's place for it", () => {
+    const wide = (f: Record<string, Rec[] | Rec>) => {
+      widgetConfig(f).restrictionPatterns = ["example\\.com"];
+    };
+    const reach = { restrictionReach: { "example\\.com": "every" as const } };
+
+    const here = diagnoseWidgetNotVisible(
+      { ...files(wide), ...reach },
+      UAT_PAGE,
+    );
+    const unknownPage = diagnoseWidgetNotVisibleChecked({
+      ...files(wide),
+      ...reach,
+    });
+
+    expect(gateOf(here, "restrictedHere")?.detail).toContain(
+      "matches every environment URL",
+    );
+    const cause = here.verdict.causes.find((c) => c.ruleId === "WNV-10");
+    expect(cause?.fix).toContain(
+      "Application settings → Widget → Preferences → Restriction patterns",
+    );
+    expect(cause?.fix).not.toMatch(/\bpublish\b/);
+    expect(gateOf(unknownPage, "restrictionWholeApp")).toMatchObject({
+      status: "unknown",
+      params: { pattern: "example\\.com" },
+    });
   });
 
   it("leaves the restriction open when the patterns were not run on the page", () => {

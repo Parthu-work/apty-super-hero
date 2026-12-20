@@ -9,7 +9,7 @@ import { type RegexRunner, regexRunner } from "../regex/runner.js";
 import { uriPatterns4x } from "./frames-4x.js";
 import { isRec, type Rec, records, text, texts } from "./pack-kit.js";
 import { restrictionPatterns5x } from "./restriction-5x.js";
-import type { ClientEvidence } from "./types.js";
+import type { ClientEvidence, RestrictionReach } from "./types.js";
 
 /** At most this many patterns per check, and this long for all of them: a file of thousands of slow patterns cannot hold the worker. */
 const MAX_PATTERNS = 200;
@@ -54,12 +54,64 @@ export function patternsOf(evidence: ClientEvidence): string[] {
 export const snippetPattern = (url: string) =>
   url.replaceAll("*", ".*").replaceAll("..", ".");
 
+/** Two fillers, so a pattern matching only the filler's own text is not read as matching the URL. */
+const STAR_FILLERS = ["aptyfill", "q0z9"];
+
+/** The application's environment URLs (5.x app-data.json), each star filled both ways. */
+function environmentSamples(evidence: ClientEvidence): string[] {
+  const appData = evidence.files["app-data.json"]?.json;
+  const urls = isRec(appData)
+    ? records(appData.environments).flatMap((env) => texts(env.urls))
+    : [];
+  return [
+    ...new Set(
+      urls.flatMap((url) =>
+        STAR_FILLERS.map((filler) => url.replaceAll("*", filler)),
+      ),
+    ),
+  ];
+}
+
+async function restrictionReach(
+  evidence: ClientEvidence,
+  runner: RegexRunner,
+  now: () => number,
+): Promise<Record<string, RestrictionReach> | undefined> {
+  const patterns = restrictionPatterns5x(evidence);
+  const samples = environmentSamples(evidence);
+  if (patterns.length === 0 || samples.length === 0) return undefined;
+  const reach: Record<string, RestrictionReach> = {};
+  const started = now();
+  for (const [index, pattern] of patterns.entries()) {
+    const outcomes: RegexOutcome[] = [];
+    for (const sample of samples) {
+      const outcome =
+        index >= MAX_PATTERNS || now() - started > BUDGET_MS
+          ? "timeout"
+          : await runner.test(pattern, sample);
+      outcomes.push(outcome);
+      if (outcome === "invalid" || outcome === "no_match") break;
+    }
+    const result: RestrictionReach = outcomes.includes("invalid")
+      ? "invalid"
+      : outcomes.includes("no_match")
+        ? "not-every"
+        : outcomes.every((o) => o === "match")
+          ? "every"
+          : "unknown";
+    reach[pattern] = result;
+  }
+  return reach;
+}
+
 export async function withRegexOutcomes(
   evidence: ClientEvidence,
   pageUrl: string | undefined,
   runner: RegexRunner = regexRunner(),
   now: () => number = Date.now,
 ): Promise<ClientEvidence> {
+  const reach = await restrictionReach(evidence, runner, now);
+  if (reach) evidence = { ...evidence, restrictionReach: reach };
   if (!pageUrl) return evidence;
   const outcomes: Record<string, RegexOutcome> = {};
   const started = now();

@@ -36,7 +36,7 @@ import {
   texts,
 } from "./pack-kit.js";
 import { regexOutcomeOf } from "./regex-outcomes.js";
-import { restriction5x } from "./restriction-5x.js";
+import { RESTRICTION_FIX, restriction5x } from "./restriction-5x.js";
 import { decidingText } from "./rule-rows.js";
 import type {
   Cause,
@@ -1041,15 +1041,43 @@ export function widgetSegmentIds(
 
 const CARD_RESTRICTION = "1496842241";
 
+/** P0-11: a pattern the player cannot compile restricts nothing, without a word. */
+function invalidRestrictionGate(invalid: string[]): GateResult[] {
+  if (invalid.length === 0) return [];
+  const patterns = invalid.map((p) => `"${p}"`).join(", ");
+  return [
+    gate(
+      "restriction",
+      "info",
+      "WNV-10",
+      "restrictionInvalid",
+      `The restriction pattern(s) ${patterns} are not valid regular expressions: the player drops them without a word, so they restrict nothing.`,
+      { patterns },
+      invalid.map((p) => `app-data.json: restrictionPatterns contains ${p}`),
+      CARD_RESTRICTION,
+    ),
+  ];
+}
+
 /** WNV-10: whether a restriction pattern hides the widget on this page (`restriction-5x.ts`). */
 export function restrictionStep(
   evidence: ClientEvidence,
   pageUrl?: string,
-): { gate: GateResult; cause?: Cause } | undefined {
+): { gate: GateResult; cause?: Cause; notes: GateResult[] } | undefined {
   const restriction = restriction5x(evidence, pageUrl);
   if (restriction.state === "none") return undefined;
+  const notes = invalidRestrictionGate(restriction.invalid);
   if (restriction.state === "restricted") {
-    const summary = `The restriction pattern "${restriction.pattern}" matches this page, so the 5.x player shows nothing here: no widget, no balloon and no auto-trigger.`;
+    const everywhere = restriction.wholeApp
+      ? " It also matches every environment URL of the application, so the widget shows on no page of it."
+      : "";
+    const summary = `The restriction pattern "${restriction.pattern}" matches this page, so the 5.x player shows nothing here: no widget, no balloon and no auto-trigger.${everywhere}`;
+    const evidenceLines = [
+      `app-data.json: restrictionPatterns contains ${restriction.pattern}`,
+      ...(restriction.wholeApp
+        ? ["it matches every environment URL in app-data.json"]
+        : []),
+    ];
     return {
       gate: gate(
         "restriction",
@@ -1058,7 +1086,7 @@ export function restrictionStep(
         "restrictedHere",
         summary,
         { pattern: restriction.pattern },
-        [`app-data.json: restrictionPatterns contains ${restriction.pattern}`],
+        evidenceLines,
         CARD_RESTRICTION,
       ),
       cause: {
@@ -1066,12 +1094,16 @@ export function restrictionStep(
         cardPageId: CARD_RESTRICTION,
         params: { pattern: restriction.pattern },
         summary,
-        fix: "In Admin, Application settings → Widget, remove or narrow the restriction pattern so it does not match this page's address, then publish and reload.",
+        fix: RESTRICTION_FIX(restriction.pattern),
         evidence: [
           `pattern: ${restriction.pattern}`,
           `page: ${restriction.pageUrl}`,
+          ...(restriction.wholeApp
+            ? ["it matches every environment URL in app-data.json"]
+            : []),
         ],
       },
+      notes,
     };
   }
   if (restriction.state === "clear") {
@@ -1083,11 +1115,29 @@ export function restrictionStep(
         "restrictionClear",
         `None of the ${restriction.count} restriction pattern(s) matches this page.`,
         { count: restriction.count },
-        restriction.invalid.map(
-          (p) => `"${p}" is not a valid pattern; the player drops it`,
-        ),
+        [],
         CARD_RESTRICTION,
       ),
+      notes,
+    };
+  }
+  const [wide] = restriction.wholeApp;
+  if (wide !== undefined) {
+    return {
+      gate: gate(
+        "restriction",
+        "unknown",
+        "WNV-10",
+        "restrictionWholeApp",
+        `The restriction pattern "${wide}" matches every environment URL of the application, so it likely hides the widget on every page of it. ${RESTRICTION_FIX(wide)}`,
+        { pattern: wide },
+        [
+          `app-data.json: restrictionPatterns contains ${wide}`,
+          "it matches every environment URL in app-data.json (stars filled)",
+        ],
+        CARD_RESTRICTION,
+      ),
+      notes,
     };
   }
   return {
@@ -1101,6 +1151,7 @@ export function restrictionStep(
       [`app-data.json: ${restriction.count} restriction pattern(s)`],
       CARD_RESTRICTION,
     ),
+    notes,
   };
 }
 
@@ -1246,7 +1297,7 @@ export function diagnoseWidgetNotVisible(
   if (audience.next) nexts.push(audience.next);
   const restriction = restrictionStep(evidence, pageUrl);
   if (restriction) {
-    gates.push(restriction.gate);
+    gates.push(restriction.gate, ...restriction.notes);
     if (restriction.cause) causes.push(restriction.cause);
   }
 

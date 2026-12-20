@@ -323,14 +323,14 @@ function baseTagFinding(input: Load4xInput): Finding | undefined {
   };
 }
 
-/** P4-14 (`index.tsx:143-165`): any matching `restrictURLs` RegExp hides the container, balloons included; an invalid one is skipped. */
+/**
+ * P4-14 (`index.tsx:143-165`): the player hides the container when
+ * `restrictURLs.find(matches)` is truthy, so the first matching entry
+ * decides; an invalid one is skipped, and an empty one matches every page
+ * but is falsy, so when it is the first match nothing is restricted.
+ */
 function restrictFinding(input: Load4xInput): Finding | undefined {
-  const appData = jsonOf(input.evidence, "app-data.json");
-  const patterns = (
-    isRec(appData) && Array.isArray(appData.restrictURLs)
-      ? appData.restrictURLs
-      : []
-  ).filter((p): p is string => typeof p === "string");
+  const patterns = restrictPatterns4x(input);
   if (patterns.length === 0) return undefined;
   const url = input.page.url;
   const base = {
@@ -348,10 +348,11 @@ function restrictFinding(input: Load4xInput): Finding | undefined {
   }
   const outcomes = patterns.map((p) => ({
     p,
-    o: regexOutcomeOf(input.evidence, p, url),
+    o: p === "" ? ("match" as const) : regexOutcomeOf(input.evidence, p, url),
   }));
-  const hit = outcomes.find((x) => x.o === "match");
-  if (hit) {
+  const first = outcomes.findIndex((x) => x.o === "match");
+  const hit = outcomes[first];
+  if (hit && hit.p !== "") {
     return {
       ...base,
       label: "This page is a restricted URL",
@@ -361,9 +362,9 @@ function restrictFinding(input: Load4xInput): Finding | undefined {
       evidence: [`app-data.json: restrictURLs contains ${hit.p}`],
     };
   }
-  const open = outcomes.filter(
-    (x) => x.o === "timeout" || x.o === "unavailable",
-  );
+  const open = outcomes
+    .slice(0, hit ? first : outcomes.length)
+    .filter((x) => x.o === "timeout" || x.o === "unavailable");
   if (open.length > 0) {
     return {
       ...base,
@@ -372,13 +373,46 @@ function restrictFinding(input: Load4xInput): Finding | undefined {
       reason: `${open.length} restricted URL pattern(s) could not be evaluated as regular expressions here.`,
     };
   }
+  const evidence = [
+    ...(outcomes.some((x) => x.o === "invalid")
+      ? ["an invalid pattern is skipped by the player"]
+      : []),
+    ...(hit
+      ? [
+          "an empty restricted URL is the first to match; the player reads it as no match, so later entries never restrict",
+        ]
+      : []),
+  ];
   return {
     ...base,
     label: "No restricted URL matches this page",
     status: "pass",
-    ...(outcomes.some((x) => x.o === "invalid")
-      ? { evidence: ["an invalid pattern is skipped by the player"] }
-      : {}),
+    ...(evidence.length > 0 ? { evidence } : {}),
+  };
+}
+
+function restrictPatterns4x(input: Load4xInput): string[] {
+  const appData = jsonOf(input.evidence, "app-data.json");
+  return (
+    isRec(appData) && Array.isArray(appData.restrictURLs)
+      ? appData.restrictURLs
+      : []
+  ).filter((p): p is string => typeof p === "string");
+}
+
+/** P4-14: Admin takes the entries as regular expressions, so a wildcard-looking `*` is not one. */
+function restrictGlobFinding(input: Load4xInput): Finding | undefined {
+  const globs = restrictPatterns4x(input).filter((p) => /^\*|\/\*/.test(p));
+  if (globs.length === 0) return undefined;
+  return {
+    ruleId: "LD4-P4-14",
+    condition: "P4-14",
+    group: "Widget",
+    subject: "restrictURLs-wildcard",
+    label: "Restricted URLs: a pattern looks like a wildcard",
+    status: "info",
+    reason: `The 4.x player reads each restricted URL as a regular expression, where "*" repeats the character before it: ${globs.map((p) => `"${p}"`).join(", ")} ${globs.length === 1 ? "does" : "do"} not work as a wildcard (one that starts with "*" is invalid and skipped; "https://*.example.com" never matches a subdomain). Use ".*" for any text.`,
+    evidence: globs.map((p) => `app-data.json: restrictURLs contains ${p}`),
   };
 }
 
@@ -674,6 +708,7 @@ export function runLoad4x(input: Load4xInput): GroupOutput {
       oneXFinding(input),
       baseTagFinding(input),
       restrictFinding(input),
+      restrictGlobFinding(input),
       input.symptoms.includes("S-LIST") ? publishingFinding(input) : undefined,
       noContentFinding(input),
     ].filter((f): f is Finding => f !== undefined),
