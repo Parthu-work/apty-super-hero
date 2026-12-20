@@ -183,18 +183,51 @@ export function asManifestUrl5x(url: string): string | undefined {
   return bare ? `https://${bare}/*` : undefined;
 }
 
+/** Schemes Chromium accepts in a content-script pattern, written in lower case. */
+const PATTERN_SCHEMES = new Set(["http", "https", "file", "ftp", "*"]);
+/** Host characters Chromium refuses in a pattern, besides a misplaced `*`. */
+const REFUSED_IN_HOST = "#<>?%\\^|@\t";
+/** Host characters it accepts besides letters, digits and non-ASCII. */
+const ACCEPTED_IN_HOST = "-._~!$&'()+,;=\"{}` ";
+
+type PatternVerdict = "accepted" | "refused" | "unknown";
+
 /**
- * Whether Chrome refuses a built `<scheme>://<host>/*` pattern: a `*` that
- * is not the whole host or its leading `*.`, or a `[` host that is no IPv6
- * address. One such pattern in `content_scripts.matches` stops the whole
- * extension from loading (checked in Chromium, 2026-12-20).
+ * Whether Chromium loads an extension with this `<scheme>://<host>/*` in
+ * `content_scripts.matches`. One refused pattern stops the whole extension
+ * from loading. Each character class here was loaded in Chromium
+ * (2026-12-20, tooling/e2e/client-match-patterns.e2e.test.mjs); a shape no
+ * test covered is `unknown`.
+ * @internal
  */
-function chromeRejects(pattern: string): boolean {
-  const host = /^[^:]+:\/\/([^/]*)\/\*$/.exec(pattern)?.[1];
-  if (host === undefined) return true;
-  if (host.startsWith("[")) return !/^\[[0-9a-f:.]+\]$/i.test(host);
-  if (!host.includes("*")) return false;
-  return host !== "*" && !/^\*\.[^*]+$/.test(host);
+export function chromePatternVerdict(pattern: string): PatternVerdict {
+  const parts = /^([^:]*):\/\/([^/]*)\/\*$/.exec(pattern);
+  if (!parts) return "unknown";
+  const [, scheme = "", host = ""] = parts;
+  if (!PATTERN_SCHEMES.has(scheme)) return "refused";
+  if (host === "") return scheme === "file" ? "accepted" : "unknown";
+  if (host === "*") return "accepted";
+  if (host.startsWith("[")) {
+    try {
+      new URL(`http://${host}/`);
+      return "accepted";
+    } catch {
+      return "refused";
+    }
+  }
+  if (host.includes("*") && host !== "*" && !/^\*\.[^*]+$/.test(host)) {
+    return "refused";
+  }
+  let unknown = false;
+  for (const c of host.replace(/^\*\./, "")) {
+    if (REFUSED_IN_HOST.includes(c)) return "refused";
+    const known =
+      /[a-z0-9]/i.test(c) ||
+      c.charCodeAt(0) > 0x7f ||
+      ACCEPTED_IN_HOST.includes(c);
+    if (!known) unknown = true;
+  }
+  return unknown ? "unknown" : "accepted";
 }
 
 /** @internal */
@@ -202,6 +235,7 @@ export interface RejectedUrl5x {
   applicationId: string;
   url: string;
   pattern: string;
+  verdict: Exclude<PatternVerdict, "accepted">;
 }
 
 /**
@@ -220,8 +254,9 @@ export function rejectedPatterns5x(evidence: ClientEvidence): RejectedUrl5x[] {
     for (const env of records(app.environments)) {
       for (const url of texts(env.urls)) {
         const pattern = asManifestUrl5x(url);
-        if (pattern && chromeRejects(pattern)) {
-          out.push({ applicationId, url, pattern });
+        const verdict = pattern ? chromePatternVerdict(pattern) : "accepted";
+        if (pattern && verdict !== "accepted") {
+          out.push({ applicationId, url, pattern, verdict });
         }
       }
     }
@@ -424,6 +459,31 @@ export function frameCoverageFinding(args: {
   };
 }
 
+/** What in a pattern Chrome refuses, or for an unknown shape the character no test covered. */
+function whyRefused(r: RejectedUrl5x): string {
+  const [, scheme = "", host = ""] =
+    /^([^:]*):\/\/([^/]*)\/\*$/.exec(r.pattern) ?? [];
+  if (!PATTERN_SCHEMES.has(scheme)) {
+    return `its scheme "${scheme}" is not one Chrome takes in a pattern (http, https, file or ftp, in lower case)`;
+  }
+  if (host.startsWith("[")) return "its host is not a valid IPv6 address";
+  if (host.includes("*") && host !== "*" && !/^\*\.[^*]+$/.test(host)) {
+    return "its host has a * Chrome does not accept (only a whole * or a leading *. is allowed)";
+  }
+  const odd = [...host].find(
+    (c) =>
+      REFUSED_IN_HOST.includes(c) ||
+      !(
+        /[a-z0-9*]/i.test(c) ||
+        c.charCodeAt(0) > 0x7f ||
+        ACCEPTED_IN_HOST.includes(c)
+      ),
+  );
+  return r.verdict === "refused"
+    ? `its host has ${JSON.stringify(odd ?? "")}, which Chrome does not accept in a pattern`
+    : `its host has ${JSON.stringify(odd ?? "")}, which the Agent has not seen Chrome accept or refuse`;
+}
+
 /**
  * ADM5-04: an environment URL whose built pattern Chrome refuses. The
  * Client build lists every Client-mode application's URLs, so one such URL
@@ -434,8 +494,10 @@ export function rejectedPatternFinding5x(
   symptoms: readonly SymptomId[],
 ): Finding | undefined {
   const rejected = rejectedPatterns5x(evidence);
-  const [first] = rejected;
+  const refused = rejected.filter((r) => r.verdict === "refused");
+  const first = refused[0] ?? rejected[0];
   if (!first) return undefined;
+  const sure = refused.length > 0;
   return {
     ruleId: "LD5-ADM5-04" as RuleId,
     condition: "ADM5-04",
@@ -443,10 +505,13 @@ export function rejectedPatternFinding5x(
       ? "Load"
       : "Element") as CheckGroup,
     subject: "client-match-patterns",
-    label: `An environment URL makes the Apty Client build one Chrome will not load (${first.pattern})`,
-    status: "fail",
-    reason: `The Client is built with <scheme>://<host>/* for every environment URL of the tenant's Client-mode applications. "${first.url}" gives ${first.pattern}, whose host has a * Chrome does not accept (only a whole * or a leading *. is allowed), and Chrome refuses an extension with one such pattern: a Client built since the URL was added does not install or update, and an installed one stays on its older build.`,
-    fix: `In Admin, Application settings → Configuration → Environments, write the URL with its exact host, or a leading *. for its subdomains (for example https://*.example.com/), then rebuild and publish the Apty Client.`,
+    label: sure
+      ? `An environment URL makes the Apty Client build one Chrome will not load (${first.pattern})`
+      : `An environment URL may make the Apty Client build one Chrome will not load (${first.pattern})`,
+    status: sure ? "fail" : "unknown",
+    ...(sure ? {} : { candidate: true }),
+    reason: `The Client is built with <scheme>://<host>/* for every environment URL of the tenant's Client-mode applications. "${first.url}" gives ${first.pattern}: ${whyRefused(first)}. Chrome refuses an extension with one such pattern, so a Client built since the URL was added does not install or update, and an installed one stays on its older build.`,
+    fix: "In Admin, Application settings → Configuration → Environments, write the URL with its exact host, or a leading *. for its subdomains (for example https://*.example.com/), then rebuild and publish the Apty Client.",
     evidence: rejected
       .slice(0, MAX_LISTED)
       .map(

@@ -9,11 +9,12 @@
  * Needs no build of the extension.
  */
 import assert from "node:assert/strict";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
-import { chromiumPath, ROOT } from "./harness.mjs";
+import { chromiumPath, ROOT, tempDir } from "./harness.mjs";
 
 /** The build's steps, in Node as the build runs them (asset-downloads.service.ts:351-394). */
 function builtInNode(url) {
@@ -56,6 +57,90 @@ window.__frameCoverage = fc;
   });
   return result.outputFiles[0].text;
 }
+
+/** Loads one extension per pattern beside a valid one; true for each Chromium loads. */
+async function chromiumLoads(patterns) {
+  const root = tempDir("apty-match-patterns-");
+  try {
+    const checker = join(root, "checker");
+    mkdirSync(checker);
+    writeFileSync(
+      join(checker, "manifest.json"),
+      JSON.stringify({
+        manifest_version: 3,
+        name: "checker",
+        version: "1",
+        permissions: ["management"],
+        background: { service_worker: "sw.js" },
+      }),
+    );
+    writeFileSync(
+      join(checker, "sw.js"),
+      "self.names = async () => (await chrome.management.getAll()).map((e) => e.name);",
+    );
+    const dirs = patterns.map((pattern, i) => {
+      const dir = join(root, `p${i}`);
+      mkdirSync(dir);
+      writeFileSync(join(dir, "cs.js"), "0");
+      writeFileSync(
+        join(dir, "manifest.json"),
+        JSON.stringify({
+          manifest_version: 3,
+          name: `p${i}`,
+          version: "1",
+          content_scripts: [
+            { matches: ["https://ok.example.com/*", pattern], js: ["cs.js"] },
+          ],
+        }),
+      );
+      return dir;
+    });
+    const all = [checker, ...dirs].join(",");
+    const context = await chromium.launchPersistentContext(
+      join(root, "profile"),
+      {
+        executablePath: chromiumPath(),
+        headless: true,
+        args: [`--disable-extensions-except=${all}`, `--load-extension=${all}`],
+      },
+    );
+    try {
+      const worker =
+        context.serviceWorkers()[0] ??
+        (await context.waitForEvent("serviceworker", { timeout: 20_000 }));
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      const loaded = new Set(await worker.evaluate(() => self.names()));
+      return patterns.map((_, i) => loaded.has(`p${i}`));
+    } finally {
+      await context.close();
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+const HOST_CHARACTERS = [..."\"{}`!$&'()+,;=~_- #<>?%\\^|@\té"].map(
+  (c) => `https://a${c}b.example.com/*`,
+);
+
+const PATTERNS = [
+  ...HOST_CHARACTERS,
+  "https://example.com./*",
+  "https://-a.example.com/*",
+  "https://*/*",
+  "https://*.example.com/*",
+  "https://*.*.example.com/*",
+  "https://acme-*.example.com/*",
+  "https://*crm.example.test*/*",
+  "https://[::1]/*",
+  "https://[::1/*",
+  "https://[zz]/*",
+  "HTTPS://x.example.com/*",
+  " https://x.example.com/*",
+  "ws://x.example.com/*",
+  "ftp://x.example.com/*",
+  "file://x.example.com/*",
+];
 
 const URLS = [
   "https://acme-*.example.com/",
@@ -144,5 +229,23 @@ describe("the 5.x Client build's match patterns, worked out in Chromium", () => 
     ]);
     assert.equal(result.covers, true);
     assert.deepEqual(result.rejected, ["https://acme-*.example.com/*"]);
+  });
+
+  it("R2-m17: each pattern's verdict is what Chromium's extension loader does", async () => {
+    const verdicts = await page.evaluate(
+      (patterns) =>
+        patterns.map((p) => window.__frameCoverage.chromePatternVerdict(p)),
+      PATTERNS,
+    );
+    assert.deepEqual(
+      verdicts.filter((v) => v === "unknown"),
+      [],
+      "every shape here is one the loader was asked about",
+    );
+    const loads = await chromiumLoads(PATTERNS);
+    assert.deepEqual(
+      PATTERNS.map((p, i) => [p, verdicts[i] === "accepted"]),
+      PATTERNS.map((p, i) => [p, loads[i]]),
+    );
   });
 });

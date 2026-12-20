@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { capture, evidenceFrom } from "./diagnosis-test-utils";
 import {
   asManifestUrl5x,
+  chromePatternVerdict,
   extensionPatterns4x,
   extensionPatterns5x,
   frameCoverageFinding,
@@ -254,5 +255,43 @@ describe("R2-M1: the build's pattern for a URL", () => {
     expect(asManifestUrl5x("HTTPS://CRM.Example.com:8443/app")).toBe(
       "https://crm.example.com/*",
     );
+  });
+});
+
+describe("R2-m17: which built patterns Chrome refuses", () => {
+  it.each([
+    ["https://a^b.example.com/*", "refused"],
+    ["https://a|b.example.com/*", "refused"],
+    ["HTTPS://x.example.com/*", "refused"],
+    [" https://x.example.com/*", "refused"],
+    ["ws://x.example.com/*", "refused"],
+    ["https://[zz]/*", "refused"],
+    ["https://a b.example.com/*", "accepted"],
+    ['https://a{b}"c.example.com/*', "accepted"],
+    ["https://[::1]/*", "accepted"],
+    ["file:///*", "accepted"],
+    ["https://a[b.example.com/*", "unknown"],
+    ["https:///*", "unknown"],
+  ] as const)("%s: %s", (pattern, verdict) => {
+    expect(chromePatternVerdict(pattern)).toBe(verdict);
+  });
+
+  it("fails a refused pattern, naming what Chrome refuses, and makes an unknown shape a candidate", () => {
+    const withUrl = (url: string) => {
+      const files = capture();
+      (files["app-urls.json"] as Rec[]).push({
+        id: "0a000000-0000-7000-8000-000000000002",
+        environments: [{ name: "Production", urls: [url] }],
+      });
+      return rejectedPatternFinding5x(evidenceFrom(files), ["S-ADMIN"]);
+    };
+    expect(withUrl("https://a^b.example.com/")).toMatchObject({
+      status: "fail",
+      reason: expect.stringContaining('its host has "^"'),
+    });
+    expect(withUrl("https://a[b.example.com/")).toMatchObject({
+      status: "unknown",
+      candidate: true,
+    });
   });
 });
