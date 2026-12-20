@@ -236,6 +236,8 @@ export interface RejectedUrl5x {
   url: string;
   pattern: string;
   verdict: Exclude<PatternVerdict, "accepted">;
+  /** The case's application, which app-data.json shows is in Client mode; another may be in Injected mode, which the build leaves out. */
+  current: boolean;
 }
 
 /**
@@ -256,7 +258,13 @@ export function rejectedPatterns5x(evidence: ClientEvidence): RejectedUrl5x[] {
         const pattern = asManifestUrl5x(url);
         const verdict = pattern ? chromePatternVerdict(pattern) : "accepted";
         if (pattern && verdict !== "accepted") {
-          out.push({ applicationId, url, pattern, verdict });
+          out.push({
+            applicationId,
+            url,
+            pattern,
+            verdict,
+            current: applicationId === thisApp,
+          });
         }
       }
     }
@@ -494,10 +502,14 @@ export function rejectedPatternFinding5x(
   symptoms: readonly SymptomId[],
 ): Finding | undefined {
   const rejected = rejectedPatterns5x(evidence);
-  const refused = rejected.filter((r) => r.verdict === "refused");
-  const first = refused[0] ?? rejected[0];
+  const sureOnes = rejected.filter((r) => r.verdict === "refused" && r.current);
+  const first = sureOnes[0] ?? rejected[0];
   if (!first) return undefined;
-  const sure = refused.length > 0;
+  const sure = sureOnes.length > 0;
+  // asset-downloads.service.ts:335: the build leaves out Injected-mode applications, which app-urls.json does not mark.
+  const other = first.current
+    ? ""
+    : ` It is application ${first.applicationId}'s URL: if that application is in Client mode, the build includes it; app-urls.json does not say, and the build leaves out Injected-mode applications.`;
   return {
     ruleId: "LD5-ADM5-04" as RuleId,
     condition: "ADM5-04",
@@ -510,7 +522,7 @@ export function rejectedPatternFinding5x(
       : `An environment URL may make the Apty Client build one Chrome will not load (${first.pattern})`,
     status: sure ? "fail" : "unknown",
     ...(sure ? {} : { candidate: true }),
-    reason: `The Client is built with <scheme>://<host>/* for every environment URL of the tenant's Client-mode applications. "${first.url}" gives ${first.pattern}: ${whyRefused(first)}. Chrome refuses an extension with one such pattern, so a Client built since the URL was added does not install or update, and an installed one stays on its older build.`,
+    reason: `The Client is built with <scheme>://<host>/* for every environment URL of the tenant's Client-mode applications. "${first.url}" gives ${first.pattern}: ${whyRefused(first)}. Chrome refuses an extension with one such pattern, so a Client built since the URL was added does not install or update, and an installed one stays on its older build.${other}`,
     fix: "In Admin, Application settings → Configuration → Environments, write the URL with its exact host, or a leading *. for its subdomains (for example https://*.example.com/), then rebuild and publish the Apty Client.",
     evidence: rejected
       .slice(0, MAX_LISTED)

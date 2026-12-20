@@ -216,10 +216,11 @@ describe("ADM5-04: environment URLs whose built pattern Chrome refuses", () => {
     const row = rejectedPatternFinding5x(evidence, ["S-ADMIN"]);
     expect(row).toMatchObject({
       ruleId: "LD5-ADM5-04",
-      status: "fail",
+      status: "unknown",
+      candidate: true,
       group: "Load",
       label:
-        "An environment URL makes the Apty Client build one Chrome will not load (https://acme-*.example.com/*)",
+        "An environment URL may make the Apty Client build one Chrome will not load (https://acme-*.example.com/*)",
     });
     expect(row?.evidence?.[0]).toBe(
       'app-urls.json: application 0a000000-0000-7000-8000-000000000002: "https://acme-*.example.com/*" builds https://acme-*.example.com/*',
@@ -279,10 +280,9 @@ describe("R2-m17: which built patterns Chrome refuses", () => {
   it("fails a refused pattern, naming what Chrome refuses, and makes an unknown shape a candidate", () => {
     const withUrl = (url: string) => {
       const files = capture();
-      (files["app-urls.json"] as Rec[]).push({
-        id: "0a000000-0000-7000-8000-000000000002",
-        environments: [{ name: "Production", urls: [url] }],
-      });
+      ((files["app-urls.json"] as Rec[])[0] as Rec).environments = [
+        { name: "Production", urls: [url] },
+      ];
       return rejectedPatternFinding5x(evidenceFrom(files), ["S-ADMIN"]);
     };
     expect(withUrl("https://a^b.example.com/")).toMatchObject({
@@ -293,5 +293,32 @@ describe("R2-m17: which built patterns Chrome refuses", () => {
       status: "unknown",
       candidate: true,
     });
+  });
+});
+
+describe("R2-M2: ADM5-04 fails only for the case's own Client-mode application", () => {
+  const withUrls = (own: string[], other: string[]) => {
+    const files = capture();
+    const apps = files["app-urls.json"] as Rec[];
+    (apps[0] as Rec).environments = [{ name: "Production", urls: own }];
+    apps.push({
+      id: "0a000000-0000-7000-8000-000000000002",
+      environments: [{ name: "Production", urls: other }],
+    });
+    return rejectedPatternFinding5x(evidenceFrom(files), ["S-ADMIN"]);
+  };
+
+  it("fails the current application's URL, and makes another application's a candidate", () => {
+    expect(withUrls(["https://acme-*.example.com/"], [])).toMatchObject({
+      status: "fail",
+    });
+    const other = withUrls(
+      ["https://ok.example.com/"],
+      ["https://a*.example.com/"],
+    );
+    expect(other).toMatchObject({ status: "unknown", candidate: true });
+    expect(other?.reason).toContain(
+      "if that application is in Client mode, the build includes it",
+    );
   });
 });
