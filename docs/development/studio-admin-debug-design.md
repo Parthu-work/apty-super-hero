@@ -480,16 +480,17 @@ scripts).
 | ADM-06 | Application scripts: version authored vs published | **Borrowed GET only** | — |
 | ADM-07 | Locales: enabled, default, aliases vs `application-locales.json` | Path 1 | LD5-03, LO5, LD4-G4-04 |
 | ADM-08 | Shadow flag, max z-index, `widgetDisplayConfig` present (APTY-6061, CS-2887) | Path 1 | SEL-17, FL4-F4-90/91, WNV-07, **ADM4-05** (4.x Max Z-Index: negative fails, within 7 of the browser's cap is a candidate); 5.x `maxZIndex` is not read (ST5-C-18 info) |
-| ADM-09 | `workflowWaitTime`, `domDebounceTime`, advance-on event, ignore-DOM conditions | Path 1 | ST5-03 (under 1 s), ST5-04 (read where the player reads it), FL4-F4-92, **ADM5-03**, **ADM4-03**, CAP-02 (Ignore Selector conditions that do not compile: a Scripts row beside SCR-15 when no element check runs, as in `S-ADMIN`) |
+| ADM-09 | `workflowWaitTime`, `domDebounceTime`, advance-on event, ignore-DOM conditions | Path 1 | ST5-03 (under 2 s), ST5-04 (read where the player reads it), FL4-F4-92, **ADM5-03**, **ADM4-03**, CAP-02 (Ignore Selector conditions that do not compile: a 5.x Scripts row beside SCR-15 when CAP-02 is not already reported, as in `S-ADMIN` or when the element check stops before it) |
 | ADM-10 | Audit trail: who changed or published what, when, from Studio, Admin or API | Passive or borrowed | "Worked yesterday" questions |
 | ADM-11 | 4.x feature flags read from the right tenant's `feature-flag.json` (CS-2057, CS-2912), and Admin settings their flag gates | Path 1 | LD4-P4-10, **ADM4-04** (debounce, auto-scroll, third-party analytics, Pulse with the flag off), LD4-P4-05 (SelfHosted moves content only for a self-hosted Client build). 5.x has no tenant flags file |
-| ADM-12 | Cross-origin frames the Apty Client is built to run in | Path 1 (frames from `webNavigation`) | **ADM4-01** (4.x: environment and cross-origin iframe URLs; RegExpURL uses Admin's Manifest URLs instead), **ADM5-01** (5.x: no separate list; each Client-mode environment URL's host), **ADM5-04** (5.x: an environment URL whose built pattern Chrome refuses), **ADM5-02** (5.x: the installed Client against its update file). The other-tenant URLs case is CS-2702 |
+| ADM-12 | The sites and frames the installed Apty Client is built to run in, and whether it is the latest build | Path 1 (frames from `webNavigation`) | **ADM4-01** (4.x: environment and cross-origin iframe URLs; RegExpURL uses Admin's Manifest URLs instead), **ADM5-01** (5.x: no separate list; each Client-mode environment URL's host), **ADM5-04** (5.x: an environment URL whose built pattern Chrome refuses), **ADM5-02** (5.x: the installed Client against its update file). The other-tenant URLs case is CS-2702 |
 | ADM-13 | Apty's own CSP blocks Admin or Studio pages: violations on the Admin or `editor-ui` tab (APTY-1853) | Response headers via `webRequest`, violations via the console | Route to Apty ops |
 | ADM-14 | Admin or workflow load slowness: request timings of the slow call (CS-2781, CS-2565, CS-3020) | Passive capture | Route to Apty with the endpoint and duration; never a cause |
 
 `ADMx-nn` (ADM4-01, ADM5-03 and so on) are condition IDs, as in the
 coverage manifest; the rows carry the registered rule IDs `LD4-ADM4-01` to
-`LD4-ADM4-05`, `LD5-ADM5-01` and `ST5-ADM5-03`.
+`LD4-ADM4-05`, `LD5-ADM5-01`, `LD5-ADM5-02`, `LD5-ADM5-04` and
+`ST5-ADM5-03`.
 
 How the new rows decide:
 
@@ -501,8 +502,9 @@ How the new rows decide:
   URLs, disabled environments, other applications' iframe lists; 5.x:
   mobile applications), nor which applications are Injected-mode, and the
   installed Client may be older than the published lists; the row says so.
-  A pass that rests only on another application's URL carries the
-  Injected-mode caveat, since the build leaves those applications out. With
+  A frame covered only by another application's URL is noted, and "?"
+  on a step's frame path, never a pass: the build leaves Injected-mode
+  applications out and the files do not say which those are. With
   `app-urls.json` unread the row is "?", never a pass. A port in a pattern
   must match. Injected mode notes that each frame needs its own snippet.
 - **ADM4-02.** The 4.x player matches the page against the app-urls the
@@ -521,36 +523,66 @@ How the new rows decide:
   ancestor matches, so a condition matching `<html>` or `<body>` fails: a
   tag exactly or as a substring such as `d`, or an attribute condition the
   page's own `<html>` or `<body>` attributes meet (read with the player's
-  presence; when they were not read the row says "not checked"). The player
+  presence; when they were not read, or a value was cut, the row is "?").
+  The player
   then ignores almost every change: only a change made directly in a shadow
   root (and, for `<body>`, in `<head>` or `<html>` itself), a scroll or a
-  resize still re-checks steps. With a case target, the selector check also
-  reads the element the player takes and every element above it, through
-  shadow hosts as the player walks; a condition matching one of them,
-  short of `<body>`, is a candidate (a change elsewhere, a scroll or a
-  resize still re-checks). Attribute patterns run in the regex worker, never
-  in the Agent; one that does not compile is compared as plain text, as
-  the player's catch does, and one the worker did not run leaves the row
-  at "not checked".
+  resize still re-checks steps once a step's once-a-second tries for the
+  Workflow wait time are over. With a case target, the selector check
+  also reads the element the player takes and every element above it,
+  `<body>` and `<html>` included, through shadow hosts as the player
+  walks; a condition matching one of them is a candidate (a change
+  elsewhere, a scroll or a resize still re-checks), and a match on
+  `<body>` or `<html>` points to the Steps row above. Each element's
+  attributes are read only by the names the conditions ask for; a value
+  cut at 2,000 characters, a walk cut at 200 elements, or a pattern the
+  worker did not run makes that row "?" (it says "not known", the page row
+  "not checked"), never a pass. Attribute patterns run in the regex worker,
+  never in the Agent, within a 3 s budget; one that does not compile is
+  compared as plain text, as the player's catch does. The published value
+  is the application type's preset combined with the application's own
+  (`mergeDomConfig`), while Admin's DOM analysis tab shows only the
+  application's own, so the fix names both.
 - **ADM5-04.** The Client build writes `<scheme>://<host>/*` for every
   environment URL of the tenant's Client-mode applications, with no check
   of Chrome's match-pattern grammar. A `*` inside a host
   (`https://acme-*.example.com/*`, `*crm.example.com*`) or a broken `[`
   host gives a pattern Chrome refuses, and Chrome then refuses the whole
   extension: checked in Chromium, one such pattern among valid ones stops
-  it loading (spaces, Unicode and upper case are accepted). It fails,
-  naming the URL and its application.
+  it loading (spaces, Unicode and upper case are accepted). The Agent
+  works out the pattern as the build does, with Node's URL rules (which
+  keep a `*` that Chrome's own parser escapes to `%2A`), and judges it
+  with the grammar Chromium's loader applies (checked by loading each kind
+  of pattern in Chromium); a shape not yet seen gives "?". It fails only
+  for the case's own application's URL; another application's URL is a
+  candidate, since the build leaves out Injected-mode applications and
+  `app-urls.json` does not say which those are. It runs except in
+  Injected mode, which has no Client build.
 - **ADM5-02.** `chrome.management` does not list a Client's content-script
   hosts (checked in Chromium), so the built URLs cannot be read. Instead
   the Agent reads the installed Client's version and update URL, and GETs
   that `update.xml` (https Apty hosts only, no credentials), which GPO
-  publish writes with the latest build's version. An older install is a
-  candidate; the latest build is info, never a pass, because Admin may have
-  marked it "Package needs rebuilding", which no published file shows.
+  publish writes with the latest build's version. Unlike the other rows,
+  it reads `chrome.management` and makes a GET outside the content files,
+  and it needs the optional `management` permission (with none, no row);
+  it runs except in Injected mode. An older install is a candidate; the
+  latest build is info, never a pass, because Admin may have marked it
+  "Package needs rebuilding", which no published file shows. An update
+  file that cannot be read, does not list the Client, or sits under
+  another tenant than the page's content files gives "?", as does a
+  version that is not a dotted number. A Client with no update URL, or
+  one whose update URL is off Apty's hosts (the Agent does not read update
+  files elsewhere), is info.
 - **ADM4-03.** The 4.x player tests only each change's own target and ends
   the batch at the first ignored change, so a tag condition matching
   `<body>` or `<html>` is a candidate; upper-case tag values (never match)
-  and one- or two-character "contains" values are noted.
+  and one- or two-character "contains" values are noted. On a case's step
+  element, read in the frame where the player looks for it, a condition
+  matching the element skips changes to it and inside it, and one matching
+  the element above it skips the element being added or removed: both are
+  candidates. One further up skips only changes made directly there
+  (info); a class or id too long to read, or a page nested deeper than the
+  Agent reads, gives "?".
 - **ADM4-04.** Only the pairs the player's code gates are judged. 4.x Admin
   hides each of these settings while its flag is off, so the fix asks Apty
   for the flag. The error-insights setting is left out: the pinned 4.x
@@ -572,6 +604,8 @@ Not built, and why:
 
 - A noisy page with no ignore conditions or debounce: needs a mutation-rate
   page fact.
+- The 4.x Ignore DOM events check on the target's ancestors was listed
+  here; it is now built (ADM4-03 above), at the owner's request.
 - Whether Admin marked the installed build for a rebuild (ADM5-02's open
   half): the rebuild flag is tenant data no published file holds; it needs
   path 2.
@@ -579,9 +613,15 @@ Not built, and why:
 Single-setting questions ("what is the restriction pattern", "what's the
 workflow wait time set to", "show me the environment URLs") are lookups:
 answered from the files with no check run, one row per published value,
-with Admin's screen and field and the file path. A setting the other
-version does not have, an unset one and an unread file are each said so;
-"where" and "how" questions stay with the model. This replaces the
+with Admin's screen and field and the file path. The settings covered are
+the workflow wait time (4.x and 5.x), DOM change debounce (4.x and 5.x),
+Ignore DOM events (4.x and 5.x), environment URLs (4.x and 5.x),
+restriction patterns (5.x), Ignore Selector conditions (5.x) and Max
+Z-Index (4.x). For a version a setting is not listed for, the answer is
+"the Agent does not read it", not that the setting does not exist. An
+unset setting names the player's default where its code gives one, and
+an unread file is said so. Other settings, and "where" and "how"
+questions, stay with the model. This replaces the
 "setting table view" earlier drafts named: it is the same table, asked for
 one setting.
 
@@ -700,7 +740,7 @@ this section.
 |---|---|---|---|---|
 | CF-60 | Selection method or screenshot reverts; pick goes to the wrong item | APTY-4044, APTY-3918, CS-3002, CS-3021 | **H** | **CAP-07** hand-over |
 | CF-61 | Freeze or "page unresponsive" while picking | CS-2563, CS-2926, CS-3046, CS-3014 | M | **CAP-07** hand-over |
-| CF-62 | "Studio disconnected" loops | CS-3089, CS-2109, CS-2942 | M | **CAP-07** hand-over |
+| CF-62 | "Studio disconnected" loops | CS-3089, CS-2109, CS-2942 | M | **CAP-07** hand-over, only when the ask also has capture wording and names an item (disconnect wording alone does not route) |
 
 #### Rules
 
@@ -714,23 +754,46 @@ this section.
 | CAP-06 | The stored picker selector differs from the one Studio would capture now | Info | — |
 | CAP-07 | Nothing on the page stops the pick, a click on the element in view lands on it, and the selector is steady: what is left is Studio's own state. An element out of view gives "?" ("not in view") instead | Unknown (inferred) | Studio's debug log |
 
+CAP-03 also reads, for each of the 9 points, whether Studio would drop
+the click because it lands on Apty's own UI (a player tooltip, launcher
+or Studio's panel, found through open shadow roots): at all 9 points it
+fails, at some it is a candidate, with the fix to close or move that UI.
+
 A frame, Apty-UI or input-field stop (CAP-03) skips CAP-01, CAP-02 and
 CAP-06: a pick that never lands makes the selector rows moot. CAP-07 is
-shown only when no row anywhere in the check has a cause or a candidate
-and every element read for capture has a steady selector. The router sends
-capture wording here only with Studio or the picker in view, apart from
-capture jargon (nth-child, XPath empty, ignore rules, Capture Multiple).
-Freeze words ("hangs", "freezes", "is slow") count only with a pick or
-capture verb close by, and disconnect wording alone does not route here; end-user, preview and Studio-UI wording ("the preview froze", "users
-cannot click the button", "Studio's save button") and page-wide picks,
-screenshots and date pickers keep their own route. Capture routing runs
-the selector check, so it needs a named item or step: CF-61 and CF-62 reach
-the CAP-07 hand-over only then, and with no item named the Agent asks for
-one.
+shown only when no row anywhere in the check has a cause or a candidate,
+no capture row is open ("?"), every element read for capture has a steady
+selector, a click on it picks it at one point or more (`pickPoints > 0`),
+and it is neither covered nor hidden by style, even where those rows are
+only info because a step skips the hit test.
+
+The router sends capture wording here only with Studio or the picker in
+view, apart from capture jargon (nth-child, XPath empty, ignore rules,
+Capture Multiple). Freeze words ("hangs", "freezes", "is slow") count only
+with a pick, capture or record verb in the same clause; selecting in
+Studio's own lists ("select step 3 in the list") is not a pick, and
+disconnect wording alone does not route here. Preview wording ("in Studio
+preview the workflow doesn't highlight the button") keeps its route
+unless the message also asks to capture or pick. A date, colour, time,
+file or emoji picker is Studio's or the page's own control and keeps its
+route, unless it is what is being captured ("Studio can't pick the date
+picker input"). Taking a screenshot keeps its route, but a capture ask
+that mentions an attached screenshot is still a capture ask.
+
+Capture routing runs the selector check, so it needs a content kind word
+("workflow", "tooltip") or a step number, not a named item: the check
+then asks for the item's name, and CF-61 and CF-62 reach the CAP-07
+hand-over only once one is named. "Cannot pick anything" goes to the page
+check wherever it is said; with neither a kind nor a step, "cannot select
+the element" on a page goes there too, and other capture wording stays
+with the model.
 
 Ignore Selector conditions that do not compile are decided without the
-element: in a run with no element check, such as `S-ADMIN`, the 5.x
-Scripts group shows the same CAP-02 verdict beside SCR-15.
+element: the 5.x Scripts group always works out the same CAP-02 verdict
+beside SCR-15, and the case keeps it only when no other group reported
+CAP-02. So it shows in a run with no element check, such as `S-ADMIN`,
+and when the element check stops before CAP-02 because the item or step
+is not found.
 
 The admin research's "SCR-15 (extend)" for Ignore Selector conditions that
 do not compile is this CAP-02, not a second rule.
@@ -916,7 +979,7 @@ sequenceDiagram
   SE->>AG: "audit the admin config" (S-ADMIN), or a symptom case
   AG->>CT: Apty context: tenant, app, env, mode, the page's own app-urls, cross-origin frames
   AG->>CDN: published files the case loads (app-urls, app-data, feature-flag, tenant-config, locales)
-  AG->>AG: path 1 rows: WNV/W4X, LD, ST5-03/04, CAP-02, ADM4-01..05, ADM5-01, ADM5-03
+  AG->>AG: path 1 rows: WNV/W4X, LD, ST5-03/04, CAP-02, ADM4-01..05, ADM5-01..04
   AG-->>SE: rows with the Admin screen, the published value, the page, the verdict and the fix
   opt authored may differ (failed publish, 4.x publishing flag off, preset drift, segments, rules, scripts)
     AG->>AG: find an Admin tab for the same tenant and app (ADM-01)
@@ -950,7 +1013,7 @@ sequenceDiagram
 | Unique id ignored by Studio | CS-1338, CS-2988 | Two or more digits in a row in the id | CAP-01 | 1 | built (PR #152) |
 | Step on the wrong screen (CSS or XPath) | APTY-5207 | Identification type keeps no screen token | CAP-05 | 1 | built (PR #152) |
 | Slow selection, host lag during capture | CS-3046, CS-3014, CS-2826 | Capture-multiple hold | CAP5-08 | 1, 3 | planned (inferred) |
-| Freezes with no logs | CS-3089, CS-2942, CS-3127 | Studio logs | CAP-07 hands over; contract decides | 3 | hand-over built (PR #152) when the ask names an item or step; needs Studio |
+| Freezes with no logs | CS-3089, CS-2942, CS-3127 | Studio logs | CAP-07 hands over; contract decides | 3 | hand-over built (PR #152) once the ask names a content kind or step and the item is named; needs Studio |
 | XPath required, XPath reverts | CS-2911, CS-2924, CS-2833 | Shadow XPath, re-pick | CAP4-10, CAP4-06 | 1, 2 | planned |
 | Save or publish failure | CS-3088, CS-2659, CS-3085 | Operation status, skip reason | PUB-03, STU-11 | 2, 3 | planned |
 | Not republished, field missing on CDN | APTY-6061, CS-3140, CS-3130 | Authored vs published | ADM-08, PUB-04 | 1, 2 | planned |
@@ -965,7 +1028,7 @@ sequenceDiagram
 | Stale embedded app-urls in the Client or injected hook | CS-2871, CS-2907, CS-3063 | The page's own list vs `app-urls.json` | ADM4-02 | 1 | built (PR #152) |
 | Installed Client older than the latest build | CS-2641, CS-2624, CS-2699 | Installed version vs its `update.xml` | ADM5-02 | 1 | built (PR #152); rebuild flag needs path 2 |
 | An environment URL that stops the Client loading | (code path; Chromium-checked) | Built match patterns | ADM5-04 | 1 | built (PR #152) |
-| Ignore-DOM conditions too broad or read differently | CS-2698, CS-3062 | Conditions as each player applies them; `<html>`/`<body>` and the target's ancestors | ADM5-03, ADM4-03 | 1 | built (PR #152); 4.x target ancestors planned |
+| Ignore-DOM conditions too broad or read differently | CS-2698, CS-3062 | Conditions as each player applies them; `<html>`/`<body>` and the target's ancestors | ADM5-03, ADM4-03 | 1 | built (PR #152), 4.x target ancestors included |
 | An Admin setting its 4.x flag gates | CS-2183, CS-1830, CS-2311 | Setting vs feature flag; Client build | ADM4-04, LD4-P4-05 | 1 | built (PR #152) |
 | Max z-index | CS-2759, CS-2689, CS-2774, CS-1663 | Published value | ADM4-05 | 1 | file part built (PR #152); page compare planned |
 | Advance on mouse press | CS-1980 | Advance-on event | ST5-04 | 1 | built (PR #152) |
@@ -1001,7 +1064,7 @@ conditions and `npm run preflight`.
 | A | 2 | Done in PR #152: `studio-capture.ts` and `DS/capture-facts.ts`, CAP-01..07 (§7.7). Left: `capture-replay.ts`, `dom-config-lint.ts` for CAP5-01 (lock-up), CAP5-02, CAP5-07 (player's rendered test), CAP5-10, CAP4-01, CAP4-02, CAP4-04, CAP4-05, CAP4-07, CAP4-09..11 | Nothing |
 | A | 3 | PUB-04 to PUB-09, PUB-4X-02 from the CDN alone; MIG-01..04 | Nothing |
 | A | 4 | ANL-01 (info), ANL-02, ANL-05, ANL-4X-01, ANL-4X-03, ANL-4X-04 | Nothing |
-| A | 4a | Done in PR #152: the Admin audit from the files and the page (§7.5), `S-ADMIN` routing, ADM4-01..05, ADM5-01, ADM5-03 and the corrected WNV, W4X, ST5, CNV rows. Section E then built ignore-DOM matches on the target's ancestors, ADM5-02 (the installed Client against its update file), ADM5-04 (the `*`-in-host environment URL) and single-setting questions (§7.5). Left: the rebuild flag (path 2), a mutation-rate page fact | Nothing |
+| A | 4a | Done in PR #152: the Admin audit from the files and the page (§7.5), `S-ADMIN` routing, ADM4-01..05, ADM5-01, ADM5-03 and the corrected WNV, W4X, ST5, CNV rows. Section E then built 5.x ignore-DOM matches on the target's ancestors, ADM5-02 (the installed Client against its update file), ADM5-04 (the `*`-in-host environment URL) and single-setting questions (§7.5); after review 2, the 4.x ignore-DOM check on the step element and the elements above it (ADM4-03), at the owner's request. Left: the rebuild flag (path 2), a mutation-rate page fact | Nothing |
 | B | 5 | Consent UI for every debugger attach; STU-08, ANL-04 (injected), ANL-4X-02, ADM-13 | Security rule 6 |
 | B | 6 | Log-level raise with marker and restore; ANL-03 | D-SA5, `playerLogLevelRaise` |
 | B | 7 | `admin-tab.ts`, `studio-admin-channel.ts` (three verbs, test), STU-02, ADM-01 | D-SA2 |
