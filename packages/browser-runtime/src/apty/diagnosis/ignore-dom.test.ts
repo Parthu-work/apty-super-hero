@@ -95,6 +95,7 @@ describe("ADM5-03: 5.x Ignore DOM events as the player applies them", () => {
         "An Ignore DOM events condition matches <body>, so the player ignores almost every page change",
     });
     expect(row?.fix).not.toMatch(/\bpublish\b/);
+    expect(row?.fix).toContain("the application type's preset");
     expect(row?.reason).toContain(
       "Only a change made directly in a shadow root, or in <head> or <html> itself, still counts",
     );

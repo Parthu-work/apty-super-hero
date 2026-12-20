@@ -774,3 +774,26 @@ describe("single-setting questions, from the files with no check run (section E)
     ).toBe("no_files");
   });
 });
+
+describe("R2-m20: settings the application type's preset combines into", () => {
+  it("says a published DOM analysis value combines the preset with the application's own", () => {
+    const evidence: ClientEvidence = {
+      ...FIVE_X,
+      files: {
+        ...FIVE_X.files,
+        "app-data.json": ok("app-data.json", {
+          id: "app-1",
+          config: { domConfig: { domDebounceTime: 300 } },
+        }),
+      },
+    };
+    expect(
+      answerLookup(
+        { kind: "adminSetting", setting: "debounce" },
+        evidence,
+      ).rows.at(-1)?.[1],
+    ).toContain(
+      "the application type's preset combined with this application's own",
+    );
+  });
+});

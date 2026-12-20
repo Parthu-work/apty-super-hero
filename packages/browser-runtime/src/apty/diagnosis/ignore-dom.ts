@@ -401,7 +401,7 @@ function lossOf(c: Condition5x): string | undefined {
 }
 
 const FIX_5X =
-  "In Admin, Application settings → Configuration → DOM analysis → Ignore DOM events, narrow or remove the condition. The player applies every condition on its own, as a positive match, to an element and all its ancestors. Saving republishes app-data.json.";
+  "In Admin, Application settings → Configuration → DOM analysis → Ignore DOM events, narrow or remove the condition. The player applies every condition on its own, as a positive match, to an element and all its ancestors. Saving republishes app-data.json. If the condition is not in the application's list there, it comes from the application type's preset, which the published settings combine with the application's own and Admin does not show: ask Apty.";
 
 const namesOf = (page: PageAttributes | undefined, tag: string) =>
   ((tag === "html" ? page?.html : page?.body) ?? [])

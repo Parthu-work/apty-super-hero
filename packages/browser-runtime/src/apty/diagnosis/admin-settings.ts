@@ -21,6 +21,12 @@ interface AdminSetting {
   name: string;
   /** Admin's screen and field, per version; absent where that version has none. */
   screen: Partial<Record<"4.x" | "5.x", string>>;
+  /**
+   * 5.x publishes the application type's preset combined with the
+   * application's own (`mergeDomConfig`, dom-config.merge.ts:34-62);
+   * Admin's DOM analysis tab shows only the application's own.
+   */
+  merged?: true;
   /** Where the published files hold it, per version. */
   path: Partial<Record<"4.x" | "5.x", string>>;
   read: (evidence: ClientEvidence, version: "4.x" | "5.x") => string[];
@@ -96,6 +102,7 @@ export const ADMIN_SETTINGS: Record<AdminSettingId, AdminSetting> = {
     read: restrictionPatterns5x,
   },
   debounce: {
+    merged: true,
     name: "DOM change debounce",
     screen: {
       "5.x":
@@ -106,6 +113,7 @@ export const ADMIN_SETTINGS: Record<AdminSettingId, AdminSetting> = {
       scalar(at(configOf(evidence), "domConfig", "domDebounceTime")),
   },
   ignoreDomEvents: {
+    merged: true,
     name: "Ignore DOM events",
     screen: {
       "5.x":
@@ -134,6 +142,7 @@ export const ADMIN_SETTINGS: Record<AdminSettingId, AdminSetting> = {
           ),
   },
   ignoreSelectors: {
+    merged: true,
     name: "Ignore selector conditions",
     screen: {
       "5.x":

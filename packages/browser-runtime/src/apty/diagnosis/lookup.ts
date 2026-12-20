@@ -855,6 +855,15 @@ export function answerLookup(
       if (!ok(evidence, name)) return missing(name, files);
     }
     const values = setting.read(evidence, version);
+    const merged =
+      setting.merged && version === "5.x"
+        ? [
+            [
+              "",
+              "Published: the application type's preset combined with this application's own; Admin shows only the application's own",
+            ],
+          ]
+        : [];
     if (values.length === 0) {
       return result(
         "answered",
@@ -862,10 +871,7 @@ export function answerLookup(
         { setting: setting.name, file },
         files,
         ["field", "value"],
-        [
-          [`Admin: ${screen}`, "@none"],
-          [path, "@none"],
-        ],
+        [[`Admin: ${screen}`, "@none"], [path, "@none"], ...merged],
       );
     }
     return result(
@@ -880,6 +886,7 @@ export function answerLookup(
           value.slice(0, 300),
         ]),
         [path, ""],
+        ...merged,
       ],
     );
   }
