@@ -297,6 +297,7 @@ export async function loadEvidenceFrom(
     observedNames: [...new Set(list.resources.map((r) => callName(r.url)))],
     files,
     envId: chosenScope.env,
+    ...(chosenScope.tenant ? { tenantId: chosenScope.tenant } : {}),
     ...(environments > 1 ? { environments } : {}),
   });
 }

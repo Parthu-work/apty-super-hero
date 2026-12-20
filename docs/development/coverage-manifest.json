@@ -5461,7 +5461,7 @@
       "id": "ADM5-02",
       "aliases": [],
       "version": "5.x",
-      "condition": "A 5.x Client build carries the environment URLs and settings of the moment it was built. Admin marks every built version for a rebuild after an application or environment change, which no published file shows; GPO publish rebuilds when marked, stamps the tenant's update.xml URL into the build's update_url and writes update.xml (appid and version) to Apty's content host, from which Chrome installs a newer version on its own schedule. chrome.management gives the installed version and update URL; its hostPermissions do not list content-script hosts (checked in Chromium, 2026-12-20), so the built URLs themselves cannot be read.",
+      "condition": "A 5.x Client build carries the environment URLs and settings of the moment it was built. Admin marks every built version for a rebuild after an application or environment change, which no published file shows; GPO publish rebuilds when marked, stamps the tenant's update.xml URL into the build's update_url and writes update.xml (appid and version) to Apty's content host, from which Chrome installs a newer version on its own schedule. chrome.management gives the installed version and update URL; its hostPermissions do not list content-script hosts (checked in Chromium, 2026-12-20), so the built URLs themselves cannot be read. The update URL's tenant-<id> segment (asset-downloads.service.ts:410-416) is compared with the content files' tenant: a Client found without the page naming it may be another tenant's.",
       "decidedBy": "F+P",
       "group": "Load",
       "status": "verified",

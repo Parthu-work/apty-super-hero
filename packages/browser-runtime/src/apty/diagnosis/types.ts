@@ -120,6 +120,8 @@ export interface ClientEvidence {
   fromCapture?: boolean;
   /** The `env-<id>` segment of the content files' path. */
   envId?: string;
+  /** The `tenant-<id>` segment of the content files' path. */
+  tenantId?: string;
   /** How many Apty environments the calls came from, when more than one; the files are the newest one's. */
   environments?: number;
   /** Read from Apty's content CDN, because the Client does not report its calls. */

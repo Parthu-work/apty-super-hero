@@ -95,6 +95,7 @@ describe("loadClientEvidence", () => {
 
     expect(evidence.connection).toEqual({ ok: true });
     expect(evidence.envId).toBe("env-0e000000-0000-7000-8000-000000000002");
+    expect(evidence.tenantId).toMatch(/^tenant-/);
     expect(evidence.files["workflow.json"]?.status).toBe("ok");
     expect(evidence.files["workflow.json"]?.json).toEqual(
       files["workflow.json"],

@@ -35,6 +35,19 @@ export function clientBuildFinding5x(
       ...(update.published ? [`Its update file: ${update.published}`] : []),
     ],
   };
+  if (
+    update.tenant &&
+    evidence.tenantId &&
+    update.tenant !== evidence.tenantId
+  ) {
+    return {
+      ...base,
+      label:
+        "Whether the installed Apty Client is this tenant's latest build is not known",
+      status: "unknown",
+      reason: `The Client's update file is under ${update.tenant}, but this page's content files come from ${evidence.tenantId}, so the installed Client may be another tenant's.`,
+    };
+  }
   if (update.state === "read" && update.published) {
     const order = compareVersions(update.installed, update.published);
     if (order < 0) {

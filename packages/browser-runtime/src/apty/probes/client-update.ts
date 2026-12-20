@@ -23,6 +23,8 @@ export interface ClientUpdate {
   state: "read" | "not-listed" | "unread" | "not-apty" | "no-update-url";
   published?: string;
   installType?: string;
+  /** The `tenant-<id>` segment of the update URL (`asset-downloads.service.ts:410-416`). */
+  tenant?: string;
 }
 
 const FETCH_MS = 5_000;
@@ -113,12 +115,14 @@ export async function clientUpdateOf(
     return { ...base, state: "not-apty" };
   }
   if (!isAptyHost(url)) return { ...base, state: "not-apty" };
+  const tenant = /\/(tenant-[\w-]+)\/update\.xml$/.exec(url.pathname)?.[1];
+  const known = { ...base, ...(tenant ? { tenant } : {}) };
   const xml = await readUpdateXml(url.href, fetchImpl);
-  if (xml === undefined) return { ...base, state: "unread" };
+  if (xml === undefined) return { ...known, state: "unread" };
   const published = updateXmlVersion(xml, extensionId);
   return published
-    ? { ...base, state: "read", published }
-    : { ...base, state: "not-listed" };
+    ? { ...known, state: "read", published }
+    : { ...known, state: "not-listed" };
 }
 
 /** ADM5-02 for the tab's 5.x Client: the one the page names, else the one `management` finds. */

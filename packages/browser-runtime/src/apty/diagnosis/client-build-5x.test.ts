@@ -24,6 +24,32 @@ describe("ADM5-02: the installed 5.x Client against the latest published build",
     });
   });
 
+  it("R2-m18: a Client whose update file is another tenant's is not called this tenant's build", () => {
+    const evidence = { ...evidenceFrom(capture()), tenantId: "tenant-t1" };
+    const row = (tenant: string) =>
+      clientBuildFinding5x(
+        {
+          ...evidence,
+          clientUpdate: {
+            installed: "5.4.0.7",
+            state: "read",
+            published: "5.4.0.7",
+            tenant,
+          },
+        },
+        ["S-ADMIN"],
+      );
+    expect(row("tenant-t2")).toMatchObject({
+      status: "unknown",
+      label:
+        "Whether the installed Apty Client is this tenant's latest build is not known",
+      reason: expect.stringContaining("may be another tenant's"),
+    });
+    expect(row("tenant-t1")?.label).toBe(
+      "The installed Apty Client is the tenant's latest published build (5.4.0.7)",
+    );
+  });
+
   it("never passes the latest build: Admin may have changed a URL since, which no file shows", () => {
     const row = run({
       installed: "5.4.0.7",

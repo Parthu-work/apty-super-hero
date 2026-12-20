@@ -52,6 +52,7 @@ describe("ADM5-02: the installed Client against its update file", () => {
       installType: "admin",
       state: "read",
       published: "5.4.0.7",
+      tenant: "tenant-t1",
     });
     expect(fetchImpl).toHaveBeenCalledWith(
       UPDATE_URL,
