@@ -52,6 +52,8 @@ export interface FrameElements4x {
 export interface FrameRead4x {
   /** 1 for the top page's frames, 2 for theirs, and so on. */
   depth: number;
+  /** The frame's origin and path (ADM4-01); absent for an address that does not parse. */
+  url?: string;
   /** about:blank and srcdoc frames take their parent's origin. */
   sameOriginAsTop: boolean;
   /** The frame ran the read; a frame that failed, timed out or is past the cap did not. */
@@ -214,6 +216,17 @@ function withinTimeout<T>(
 
 const SCRIPTLESS = /^(about|data|blob):/i;
 
+const originPathOf = (url: string): string | undefined => {
+  try {
+    const parsed = new URL(url);
+    return parsed.origin === "null"
+      ? undefined
+      : `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return undefined;
+  }
+};
+
 /**
  * Runs the read in the top page and every child frame, a time-boxed call
  * each, so a frame that does not answer is reported as such and never read
@@ -306,6 +319,7 @@ export async function frameElements4xOnTab(
       }
       const place: FrameRead4x = {
         depth: frame.depth,
+        ...(originPathOf(frame.url) ? { url: originPathOf(frame.url) } : {}),
         sameOriginAsTop: origin !== null && origin === topOrigin,
         answered: false,
         scriptless: SCRIPTLESS.test(frame.url),

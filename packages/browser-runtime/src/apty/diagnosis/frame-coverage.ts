@@ -1,0 +1,267 @@
+/**
+ * ADM4-01 / ADM5-01: which cross-origin frames the Apty Client's content
+ * scripts are built to run in. The Client's `content_scripts.matches` come
+ * from Admin, not from the page:
+ *
+ * - 4.x: every environment URL of the tenant's Client-mode applications and
+ *   their cross-origin iframe URLs; a URL with no `*` gets `/` and `*`
+ *   appended. With the RegExpURL flag on, the Admin "Manifest URLs" list is
+ *   used instead (apty-assist `server/src/downloads/services/downloads.service.ts:98-119`).
+ * - 5.x: `<scheme>://<host>/*` for every environment URL of the tenant's
+ *   Client-mode applications, the port dropped; with none at all,
+ *   `<all_urls>` (apty-dap `asset-downloads.service.ts:300-396`).
+ *
+ * The files hold only the current application's iframe list and no
+ * application's injected flag but the current one's, so a frame this module
+ * finds uncovered may still be covered by another application's entry.
+ */
+import {
+  type CheckGroup,
+  groupsForVersion,
+  type SymptomId,
+} from "@apty/agent-core";
+import type { Finding } from "./check-group.js";
+import { isRec, jsonOf, type Rec, records, text, texts } from "./pack-kit.js";
+import type { ClientEvidence, RuleId } from "./types.js";
+
+const MATCH_PATTERN = /^(\*|https?):\/\/(\*|\*\.[^/*]+|[^/*]+)(\/.*)$/;
+
+const globMatches = (glob: string, value: string) =>
+  new RegExp(
+    `^${glob
+      .split("*")
+      .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+      .join(".*")}$`,
+  ).test(value);
+
+/**
+ * Whether a Chrome match pattern covers a frame's address (origin and path;
+ * the query and fragment are not kept). The port is not compared. A
+ * pattern with no scheme is read as matching both http and https.
+ */
+export function matchPatternCovers(pattern: string, frameUrl: string): boolean {
+  const withScheme = /^[a-z*]+:\/\//i.test(pattern)
+    ? pattern
+    : `*://${pattern}`;
+  const parts = MATCH_PATTERN.exec(withScheme);
+  if (!parts) return false;
+  const [, scheme = "", host = "", path = "/"] = parts;
+  let url: URL;
+  try {
+    url = new URL(frameUrl);
+  } catch {
+    return false;
+  }
+  const frameScheme = url.protocol.slice(0, -1);
+  if (scheme !== "*" && scheme !== frameScheme) return false;
+  const bareHost = host.replace(/:\d+$/, "").toLowerCase();
+  const frameHost = url.hostname.toLowerCase();
+  const hostOk =
+    bareHost === "*" ||
+    (bareHost.startsWith("*.")
+      ? frameHost === bareHost.slice(2) || frameHost.endsWith(bareHost.slice(1))
+      : frameHost === bareHost);
+  return hostOk && globMatches(path, url.pathname);
+}
+
+/** 4.x: a URL with no `*` gets `/` and `*` (downloads.service.ts:108-116). */
+const asManifestUrl4x = (url: string) => {
+  const trimmed = url.trim();
+  if (trimmed.includes("*")) return trimmed;
+  return `${trimmed.endsWith("/") ? trimmed : `${trimmed}/`}*`;
+};
+
+export type ExtensionPatterns =
+  | { kind: "patterns"; patterns: string[] }
+  | { kind: "all-urls" }
+  /** 4.x with RegExpURL on: built from Admin's Manifest URLs, which no file holds. */
+  | { kind: "manifest-list" };
+
+const flagOn = (flags: unknown, name: string) => {
+  const flag = isRec(flags) ? flags[name] : undefined;
+  return Boolean(isRec(flag) && flag.status);
+};
+
+export function extensionPatterns4x(
+  evidence: ClientEvidence,
+): ExtensionPatterns {
+  if (flagOn(jsonOf(evidence, "feature-flag.json"), "regExpUrl")) {
+    return { kind: "manifest-list" };
+  }
+  const urls: string[] = [];
+  for (const app of records(jsonOf(evidence, "app-urls.json"))) {
+    const envs = isRec(app.environments) ? Object.values(app.environments) : [];
+    for (const env of envs) {
+      const url = isRec(env) ? text(env.url) : undefined;
+      if (url) urls.push(url);
+    }
+  }
+  const appData = jsonOf(evidence, "app-data.json");
+  if (isRec(appData)) {
+    urls.push(
+      ...texts(appData.prodIFrameUrls),
+      ...texts(appData.preProdIFrameUrls),
+    );
+  }
+  return {
+    kind: "patterns",
+    patterns: [...new Set(urls.map(asManifestUrl4x))],
+  };
+}
+
+/** 5.x: `<scheme>://<host>/*`, a URL with no scheme taken as https (asset-downloads.service.ts:347-367). */
+function asManifestUrl5x(url: string): string | undefined {
+  const normalized = url.trim().includes("://")
+    ? url.trim()
+    : `https://${url.trim()}`;
+  try {
+    const parsed = new URL(normalized);
+    return `${parsed.protocol.slice(0, -1)}://${parsed.hostname}/*`;
+  } catch {
+    return undefined;
+  }
+}
+
+export function extensionPatterns5x(
+  evidence: ClientEvidence,
+): ExtensionPatterns {
+  const appData = jsonOf(evidence, "app-data.json");
+  const thisApp = isRec(appData) ? text(appData.id) : undefined;
+  const injected =
+    isRec(appData) &&
+    ((appData.config as Rec | undefined)?.widgetConfig as Rec | undefined)
+      ?.enableForInjectedWidget === true;
+  const patterns = new Set<string>();
+  for (const app of records(jsonOf(evidence, "app-urls.json"))) {
+    if (injected && text(app.id) === thisApp) continue;
+    for (const env of records(app.environments)) {
+      for (const url of texts(env.urls)) {
+        const pattern = asManifestUrl5x(url);
+        if (pattern) patterns.add(pattern);
+      }
+    }
+  }
+  return patterns.size === 0
+    ? { kind: "all-urls" }
+    : { kind: "patterns", patterns: [...patterns] };
+}
+
+/** The frames no pattern covers. */
+export const uncoveredFrames = (
+  frames: readonly string[],
+  patterns: readonly string[],
+): string[] =>
+  frames.filter((frame) => !patterns.some((p) => matchPatternCovers(p, frame)));
+
+const MAX_LISTED = 5;
+
+/**
+ * ADM4-01 / ADM5-01's row. `onPath` says whether a frame is the one a case
+ * item's frame path leads to (4.x frame reads); a frame on the path that the
+ * Client is not built for is a candidate, any other is noted.
+ */
+export function frameCoverageFinding(args: {
+  version: "4.x" | "5.x";
+  evidence: ClientEvidence;
+  mode: "extension" | "injected" | undefined;
+  frameUrls: readonly string[] | undefined;
+  onPath?: (frameUrl: string) => boolean;
+  symptoms: readonly SymptomId[];
+}): Finding | undefined {
+  const { version, frameUrls } = args;
+  if (!frameUrls || frameUrls.length === 0 || !args.mode) return undefined;
+  const four = version === "4.x";
+  const base = {
+    ruleId: (four ? "LD4-ADM4-01" : "LD5-ADM5-01") as RuleId,
+    condition: four ? "ADM4-01" : "ADM5-01",
+    // A step, tooltip or validation problem runs Element, not Load.
+    group: (groupsForVersion(args.symptoms, version).includes("Load")
+      ? "Load"
+      : "Element") as CheckGroup,
+    subject: "cross-origin-frames",
+  };
+  const listed = (urls: readonly string[]) =>
+    urls.slice(0, MAX_LISTED).map((url) => `frame: ${url}`);
+  if (args.mode === "injected") {
+    return {
+      ...base,
+      label: `${frameUrls.length} cross-origin frame(s): each needs its own Apty snippet`,
+      status: "info",
+      reason:
+        "In Injected mode the player runs in a cross-origin frame only when that frame's own page carries the Apty snippet, and its address matches an environment URL.",
+      evidence: listed(frameUrls),
+    };
+  }
+  const built = four
+    ? extensionPatterns4x(args.evidence)
+    : extensionPatterns5x(args.evidence);
+  if (built.kind === "all-urls") {
+    return {
+      ...base,
+      label: "The Apty Client is built to run on every site, frames included",
+      status: "pass",
+    };
+  }
+  if (built.kind === "manifest-list") {
+    return {
+      ...base,
+      label: "Which frames the Apty Client runs in is not in the files",
+      status: "unknown",
+      reason:
+        "With the RegExpURL flag on, the 4.x Client is built from Admin's Manifest URLs, which no published file holds: check that they cover this page's frames.",
+      evidence: listed(frameUrls),
+    };
+  }
+  const uncovered = uncoveredFrames(frameUrls, built.patterns);
+  if (uncovered.length === 0) {
+    return {
+      ...base,
+      label:
+        "Every cross-origin frame here is one the Apty Client is built to run in",
+      status: "pass",
+      evidence: listed(frameUrls),
+    };
+  }
+  const caveat = four
+    ? "The Agent compares the published lists: the installed Client may be older, and other applications' cross-origin iframe URLs are not in the files."
+    : "The Agent compares the published environment URLs: the installed Client may be older, and other applications' injected setting is not in the files.";
+  const host = (() => {
+    try {
+      const url = new URL(uncovered[0] ?? "");
+      return `${url.protocol}//${url.host}/*`;
+    } catch {
+      return "the frame's address";
+    }
+  })();
+  const fix = four
+    ? `In 4.x Admin, Manage Application → Cross-origin iframe URLs, add ${host}, then Downloads → Rebuild extensions and redeploy the Apty Client: the installed Client only runs in the URLs it was built with.`
+    : `In Admin, Application settings → Configuration → Environments, add ${host} to the environment's URLs (5.x has no separate cross-origin list: the Client is built from the environment URLs' hosts), then rebuild and redeploy the Apty Client.`;
+  const evidence = [
+    ...listed(uncovered).map(
+      (line) =>
+        `${line}: no ${four ? "environment or cross-origin iframe URL" : "environment URL host"} covers it`,
+    ),
+    caveat,
+  ];
+  const onPath = uncovered.filter((url) => args.onPath?.(url));
+  if (onPath.length > 0) {
+    return {
+      ...base,
+      label: "A step's frame is not one the Apty Client is built to run in",
+      status: "unknown",
+      candidate: true,
+      reason: `The item's frame path leads into ${onPath[0]}, which the Client's content scripts do not cover, so the player cannot look for the element there.`,
+      fix,
+      evidence,
+    };
+  }
+  return {
+    ...base,
+    label: `${uncovered.length} cross-origin frame(s) are not ones the Apty Client runs in`,
+    status: "info",
+    reason:
+      "Apty content inside these frames does not load. If none of them holds a step, tooltip or validation, this does not matter.",
+    fix,
+    evidence,
+  };
+}

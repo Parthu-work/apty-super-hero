@@ -5401,6 +5401,67 @@
       "note": "Added index.tsx:227-248 to show why balloons hide too. The check runs only from onDomUrlChange and only when shouldDisplayWidget is true for the main container."
     },
     {
+      "id": "ADM5-01",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "The 5.x Client's content scripts run in <scheme>://<host>/* of every environment URL of the tenant's Client-mode applications (port dropped), or every site when there are none. 5.x has no separate cross-origin list: a frame on another host needs that host among the environment URLs, then a rebuild.",
+      "decidedBy": "F+P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LD5-ADM5-01"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/core-service/src/dap/asset-downloads/asset-downloads.service.ts",
+          "from": 300,
+          "to": 304,
+          "what": "content_scripts.matches from the tenant's URLs, or <all_urls>",
+          "sha256": "90b5d44b9fda08a938549270108000c095cf76231c10cf4beb837c87b9453842"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/core-service/src/dap/asset-downloads/asset-downloads.service.ts",
+          "from": 321,
+          "to": 349,
+          "what": "Every Client-mode application's environment URLs",
+          "sha256": "87cb37a49c4e95fd0c77128adf098de6c02a963bf2b154e66b2d6659a1d8b08f"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/core-service/src/dap/asset-downloads/asset-downloads.service.ts",
+          "from": 351,
+          "to": 377,
+          "what": "Each URL becomes <scheme>://<host>/*",
+          "sha256": "02435e5cf99bc57b0cae1c7ba6a52aa1c51e4d34d8a8da813f2d7ec28d0c79d8"
+        }
+      ]
+    },
+    {
+      "id": "ADM4-01",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "The 4.x Client's content scripts run in the tenant's environment URLs and cross-origin iframe URLs (a URL with no * gets /*); with RegExpURL on, in Admin's Manifest URLs instead. A cross-origin frame none of them covers gets no player, so a step inside it is never found. The installed Client keeps the URLs it was built with until a Rebuild and redeploy.",
+      "decidedBy": "F+P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LD4-ADM4-01"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "server/src/downloads/services/downloads.service.ts",
+          "from": 98,
+          "to": 119,
+          "what": "The manifest URLs: env and iframe URLs, or Manifest URLs with RegExpURL",
+          "sha256": "7dc424d771426998037dcbf9bf5fce28985392064cabd3638739579aadeb4768"
+        }
+      ],
+      "note": "Only the current application's iframe list is in the files: an uncovered frame may be covered by another application's entry, so a frame on the item's path is a candidate, never a fail."
+    },
+    {
       "id": "ADM4-02",
       "aliases": [],
       "version": "4.x",

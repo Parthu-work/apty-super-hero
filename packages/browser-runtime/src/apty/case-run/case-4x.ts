@@ -254,6 +254,7 @@ export function pageFacts4x(
       ? { embeddedAppUrls: read.embeddedAppUrls }
       : {}),
     ...(read.embeddedAppUrlsCut ? { embeddedAppUrlsCut: true } : {}),
+    ...(read.frameUrls ? { frameUrls: read.frameUrls } : {}),
     ...(read.snippet ? { snippet: read.snippet } : {}),
     ...(read.configValidTill !== undefined
       ? { configValidTill: read.configValidTill }

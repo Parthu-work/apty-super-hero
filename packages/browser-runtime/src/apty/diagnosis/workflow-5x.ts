@@ -29,6 +29,7 @@ import {
   type GroupOutput,
 } from "./check-group.js";
 import { csp5xFindings, type InjectedUrls5x } from "./csp-rows.js";
+import { frameCoverageFinding } from "./frame-coverage.js";
 import { permalinkIn } from "./launch-5x.js";
 import {
   fileOf,
@@ -84,6 +85,8 @@ export interface PageFacts5x {
   csp?: PageCsp;
   /** Injected mode: the URLs the player loads from the page itself. */
   injectedUrls?: InjectedUrls5x;
+  /** ADM5-01: the page's cross-origin frames, origin and path; absent when not read. */
+  frameUrls?: string[];
 }
 
 export interface Workflow5xInput extends GroupInputBase {
@@ -150,6 +153,14 @@ function loadFindings(input: Workflow5xInput): Finding[] {
     startUpLoggedAtDebug5x("Start-up errors are logged only at debug level"),
   );
   out.push(...extensionHostFindings(input.page));
+  const frames = frameCoverageFinding({
+    version: "5.x",
+    evidence: input.evidence,
+    mode: input.page.mode,
+    frameUrls: input.page.frameUrls,
+    symptoms: input.symptoms,
+  });
+  if (frames) out.push(frames);
   out.push(...replacedBuiltInFindings(input.page));
   out.push(
     ...csp5xFindings({

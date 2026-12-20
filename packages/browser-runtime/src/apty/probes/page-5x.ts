@@ -7,6 +7,7 @@
 import { pageUserOf } from "../case-run/case-intake.js";
 import type { InjectedUrls5x } from "../diagnosis/csp-rows.js";
 import { type ConfigHost, configHostsOf } from "../diagnosis/platform-5x.js";
+import { crossOriginFramesOnTab } from "./frame-urls.js";
 import { type PageBuiltIns, readBuiltInsInPage } from "./page-built-ins.js";
 import { cspMetaPoliciesInPage, type PageCsp, pageCspOf } from "./page-csp.js";
 import { presenceOnTab, tabAptyPage } from "./tab-page.js";
@@ -169,6 +170,7 @@ export async function pageFacts5xOnTab(
   csp?: PageCsp;
   injectedUrls?: InjectedUrls5x;
   routeMoved?: ("path" | "search" | "hash")[];
+  frameUrls?: string[];
 }> {
   if (tabId === undefined) return {};
   const [
@@ -182,6 +184,7 @@ export async function pageFacts5xOnTab(
     builtIns,
     csp,
     routeMoved,
+    frameUrls,
   ] = await Promise.all([
     chrome.scripting
       .executeScript({ target: { tabId }, func: loadedAtInPage })
@@ -244,6 +247,7 @@ export async function pageFacts5xOnTab(
           first?.result as ReturnType<typeof routeMovedInPage> | undefined,
       )
       .catch(() => undefined),
+    crossOriginFramesOnTab(tabId).catch(() => undefined),
   ]);
   const config =
     probe?.ok && probe.config.version === "5.x" ? probe.config : undefined;
@@ -269,6 +273,7 @@ export async function pageFacts5xOnTab(
         }
       : undefined;
   return {
+    ...(frameUrls ? { frameUrls } : {}),
     ...(routeMoved ? { routeMoved } : {}),
     ...(csp ? { csp } : {}),
     ...(injectedUrls ? { injectedUrls } : {}),

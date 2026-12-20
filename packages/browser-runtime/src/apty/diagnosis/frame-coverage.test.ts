@@ -1,0 +1,119 @@
+import { describe, expect, it } from "vitest";
+import { capture, evidenceFrom } from "./diagnosis-test-utils";
+import {
+  extensionPatterns4x,
+  extensionPatterns5x,
+  frameCoverageFinding,
+  matchPatternCovers,
+} from "./frame-coverage";
+import type { ClientEvidence } from "./types";
+
+type Rec = Record<string, unknown>;
+
+describe("matchPatternCovers (Chrome match patterns)", () => {
+  it.each([
+    ["https://*.force.com/*", "https://acme.vf.force.com/apex/page", true],
+    ["https://*.force.com/*", "https://force.com/", true],
+    ["https://*.force.com/*", "https://notforce.com/", false],
+    ["*://pay.example.com/*", "http://pay.example.com/x", true],
+    ["https://pay.example.com/*", "http://pay.example.com/x", false],
+    ["https://pay.example.com:8443/*", "https://pay.example.com/x", true],
+    ["https://pay.example.com/app/*", "https://pay.example.com/other", false],
+    ["pay.example.com/*", "https://pay.example.com/x", true],
+    ["https://acme-*.example.com/*", "https://acme-1.example.com/", false],
+  ])("%s covers %s: %s", (pattern, url, covers) => {
+    expect(matchPatternCovers(pattern, url)).toBe(covers);
+  });
+});
+
+describe("the URLs each Client is built for", () => {
+  it("4.x: environment and cross-origin iframe URLs, a URL with no * ending in /*", () => {
+    const files = capture("content-4x");
+    (files["app-data.json"] as Rec).prodIFrameUrls = [
+      "https://pay.example.com",
+    ];
+    expect(extensionPatterns4x(evidenceFrom(files))).toEqual({
+      kind: "patterns",
+      patterns: [
+        "https://crm.example.com/*",
+        "uat.crm.example.com/*",
+        "https://hr.example.com/*",
+        "https://pay.example.com/*",
+      ],
+    });
+    files["feature-flag.json"] = {
+      regExpUrl: { key: "RegExpURL", status: true },
+    };
+    expect(extensionPatterns4x(evidenceFrom(files))).toEqual({
+      kind: "manifest-list",
+    });
+  });
+
+  it("5.x: each environment URL's scheme and host, the port dropped; none at all is every site", () => {
+    const files = capture();
+    const apps = files["app-urls.json"] as Rec[];
+    ((apps[0] as Rec).environments as Rec[])[0] = {
+      ...(((apps[0] as Rec).environments as Rec[])[0] as Rec),
+      urls: ["https://crm.example.com:8443/app/*"],
+    };
+    const built = extensionPatterns5x(evidenceFrom(files));
+    expect(built).toMatchObject({ kind: "patterns" });
+    expect(built.kind === "patterns" && built.patterns).toContain(
+      "https://crm.example.com/*",
+    );
+    expect(
+      extensionPatterns5x(evidenceFrom({ ...files, "app-urls.json": [] })),
+    ).toEqual({ kind: "all-urls" });
+  });
+});
+
+describe("frameCoverageFinding (ADM4-01, ADM5-01)", () => {
+  const four: ClientEvidence = evidenceFrom(capture("content-4x"));
+  const finding = (
+    frameUrls: string[],
+    extra: Partial<Parameters<typeof frameCoverageFinding>[0]> = {},
+  ) =>
+    frameCoverageFinding({
+      version: "4.x",
+      evidence: four,
+      mode: "extension",
+      frameUrls,
+      symptoms: ["S-ADMIN"],
+      ...extra,
+    });
+
+  it("passes frames the Client is built for, and notes the rest", () => {
+    expect(finding(["https://hr.example.com/embed"])?.status).toBe("pass");
+    expect(finding(["https://pay.example.com/checkout"])).toMatchObject({
+      status: "info",
+      group: "Load",
+      evidence: [
+        "frame: https://pay.example.com/checkout: no environment or cross-origin iframe URL covers it",
+        expect.stringContaining("the installed Client may be older"),
+      ],
+    });
+  });
+
+  it("makes a frame on a step's frame path a candidate, in Element for a step problem", () => {
+    const out = finding(["https://pay.example.com/checkout"], {
+      symptoms: ["S-STEP"],
+      onPath: (url) => url === "https://pay.example.com/checkout",
+    });
+    expect(out).toMatchObject({
+      status: "unknown",
+      candidate: true,
+      group: "Element",
+    });
+    expect(out?.fix).toContain("add https://pay.example.com/*");
+  });
+
+  it("says each frame needs its own snippet in Injected mode, and nothing without frames or a mode", () => {
+    expect(
+      finding(["https://pay.example.com/"], { mode: "injected" })?.status,
+    ).toBe("info");
+    expect(finding([])).toBeUndefined();
+    expect(
+      finding(["https://pay.example.com/"], { mode: undefined }),
+    ).toBeUndefined();
+  });
+});

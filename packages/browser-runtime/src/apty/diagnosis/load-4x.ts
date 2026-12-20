@@ -21,6 +21,7 @@ import {
   type GroupInputBase,
   type GroupOutput,
 } from "./check-group.js";
+import { frameCoverageFinding } from "./frame-coverage.js";
 import {
   fileOf,
   isRec,
@@ -926,6 +927,19 @@ export function runLoad4x(input: Load4xInput): GroupOutput {
       ssoFinding(input),
       oneXFinding(input),
       embeddedUrlsFinding(input),
+      frameCoverageFinding({
+        version: "4.x",
+        evidence: input.evidence,
+        mode: input.page.mode,
+        frameUrls: input.page.frameUrls,
+        symptoms: input.symptoms,
+        onPath: (url) =>
+          (input.page.frames ?? []).some(
+            (frame) =>
+              frame.url === url &&
+              Object.values(frame.onPath ?? {}).includes(true),
+          ),
+      }),
       baseTagFinding(input),
       zIndexFinding(input),
       restrictFinding(input),

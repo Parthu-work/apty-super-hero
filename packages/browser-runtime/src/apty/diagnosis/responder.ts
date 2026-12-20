@@ -915,6 +915,7 @@ export interface ResponderSources {
     csp?: PageFacts5x["csp"];
     injectedUrls?: PageFacts5x["injectedUrls"];
     routeMoved?: PageFacts5x["routeMoved"];
+    frameUrls?: string[];
   }>;
   /** SE flow WP8: the affected user's `users/{userId}.json`, read for a workflow that does not start by itself. */
   userFileOf?: (runContext: unknown) => Promise<LoadedFile | undefined>;

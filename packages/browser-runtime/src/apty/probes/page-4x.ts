@@ -6,12 +6,14 @@
  * nine-point hit test. Runs no page code. Serialised on its own by
  * `chrome.scripting`, so it may use nothing from this module.
  */
+
 import type { SelectorRef } from "@apty/agent-core";
 import {
   type FrameRead4x,
   type FrameStep4x,
   frameElements4xOnTab,
 } from "./frame-elements-4x.js";
+import { crossOriginFramesOnTab } from "./frame-urls.js";
 import {
   type CspAllows,
   type PageCsp,
@@ -93,6 +95,8 @@ export interface Page4xRead {
   firefox?: boolean;
   /** D-20: the Client's config says self-hosted (`isSelfHosted`). */
   selfHosted?: boolean;
+  /** ADM4-01: the page's cross-origin frames, origin and path. */
+  frameUrls?: string[];
   /** ADM4-02: the app-urls the page's config carries, which the player matches before app-urls.json. */
   embeddedAppUrls?: unknown;
   embeddedAppUrlsCut?: true;
@@ -353,23 +357,33 @@ export async function readPage4xOnTab(
     const read = first?.result as Page4xRead | undefined;
     if (!read) return undefined;
     const { cspMeta, cspBlocksEval: _metaOnly, ...rest } = read;
-    const [blocks, allows, csp, probe, lookups, worldReads, frames, shadow] =
-      await Promise.all([
-        pageCspBlocksEval(tabId, cspMeta),
-        pageCspAllows(tabId, cspMeta),
-        pageCspOf(tabId, cspMeta ? [cspMeta] : []),
-        tabAptyPage(tabId)
-          .probe()
-          .catch(() => undefined),
-        scriptLookupsOnTab(tabId, request.lookups ?? []),
-        request.worldReads
-          ? worldReadsOnTab(tabId, request.worldReads)
-          : Promise.resolve(undefined),
-        frameElements4xOnTab(tabId, request.steps ?? []).catch(() => undefined),
-        shadowElements4xOnTab(tabId, request.shadowSteps ?? []).catch(
-          () => undefined,
-        ),
-      ]);
+    const [
+      blocks,
+      allows,
+      csp,
+      probe,
+      lookups,
+      worldReads,
+      frames,
+      shadow,
+      frameUrls,
+    ] = await Promise.all([
+      pageCspBlocksEval(tabId, cspMeta),
+      pageCspAllows(tabId, cspMeta),
+      pageCspOf(tabId, cspMeta ? [cspMeta] : []),
+      tabAptyPage(tabId)
+        .probe()
+        .catch(() => undefined),
+      scriptLookupsOnTab(tabId, request.lookups ?? []),
+      request.worldReads
+        ? worldReadsOnTab(tabId, request.worldReads)
+        : Promise.resolve(undefined),
+      frameElements4xOnTab(tabId, request.steps ?? []).catch(() => undefined),
+      shadowElements4xOnTab(tabId, request.shadowSteps ?? []).catch(
+        () => undefined,
+      ),
+      crossOriginFramesOnTab(tabId).catch(() => undefined),
+    ]);
     const mode =
       probe?.ok && probe.config.version === "4.x"
         ? probe.config.mode
@@ -409,6 +423,7 @@ export async function readPage4xOnTab(
       ...(lookups ? { lookups } : {}),
       ...(worldReads ? { worldReads } : {}),
       ...(frames ? { frames } : {}),
+      ...(frameUrls ? { frameUrls } : {}),
       ...(shadow ? { shadow } : {}),
     };
     return blocks === undefined

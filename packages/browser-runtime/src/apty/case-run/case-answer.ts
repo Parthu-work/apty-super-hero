@@ -349,6 +349,8 @@ export interface CaseRun5xSources {
   /** LD5-CSP-*: the page's CSP and the URLs the injected player loads. */
   csp?: PageFacts5x["csp"];
   injectedUrls?: PageFacts5x["injectedUrls"];
+  /** ADM5-01: the page's cross-origin frames. */
+  frameUrls?: string[];
   /** SCR-22/5x: reads the state of the page's `iframe#aptyFrame`. */
   readSalesforceFrame?(): Promise<SalesforceFrame | undefined>;
   /** The probe's answer for the named tooltip's, launcher's or validation's own element. */
@@ -480,6 +482,7 @@ export async function runCase5x(
         ...(sources.builtIns ? { builtIns: sources.builtIns } : {}),
         ...(sources.csp ? { csp: sources.csp } : {}),
         ...(sources.injectedUrls ? { injectedUrls: sources.injectedUrls } : {}),
+        ...(sources.frameUrls ? { frameUrls: sources.frameUrls } : {}),
         ...(sources.augmentation ? { augmentation: sources.augmentation } : {}),
         ...(sources.widgetPresent !== undefined
           ? { widgetPresent: sources.widgetPresent }

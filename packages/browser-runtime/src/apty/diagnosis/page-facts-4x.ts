@@ -66,6 +66,8 @@ export interface PageFacts4x {
   firefox?: boolean;
   /** D-20: whether the Client's config says self-hosted; absent when it was not read. */
   selfHosted?: boolean;
+  /** ADM4-01: the page's cross-origin frames, origin and path; absent when not read. */
+  frameUrls?: string[];
   /** ADM4-02: the app-urls the page's config carries (config.json or data-app-urls), matched before app-urls.json (main.bootstrap.ts:276-285). */
   embeddedAppUrls?: unknown;
   /** The embedded list was longer than the reader keeps. */
