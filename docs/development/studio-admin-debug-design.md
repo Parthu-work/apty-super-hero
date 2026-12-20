@@ -492,39 +492,48 @@ How the new rows decide:
 - **ADM4-01 / ADM5-01.** The page read lists the tab's cross-origin frames
   (origin and path only; Apty, extension and non-web frames left out). A
   frame no built URL covers is noted, with the add-and-rebuild fix; on a
-  4.x step's frame path it is a candidate, never a fail, because the files
-  hold only the current application's iframe list and the installed Client
-  may be older than the published lists. Injected mode notes that each
-  frame needs its own snippet.
+  4.x step's frame path it is a candidate, never a fail. The files do not
+  hold everything the Client is built from (4.x: root and pre-production
+  URLs, disabled environments, other applications' iframe lists; 5.x:
+  desktop and mobile applications), nor which applications are
+  Injected-mode, and the installed Client may be older than the published
+  lists; the row says so. A port in a pattern must match. Injected mode
+  notes that each frame needs its own snippet.
 - **ADM4-02.** The 4.x player matches the page against the app-urls the
   page's config carries before `app-urls.json`; an empty list falls back to
   the file. The row compares the environment each copy picks, not the
   lists, so environments only the file carries (disabled ones) add no
   noise. A copy that matches nothing here, or another environment, fails
-  with the Rebuild fix for the mode.
+  with the Rebuild fix for the mode; so does a pattern that is not a valid
+  regular expression, which stops the player's search.
 - **ADM5-03.** The 5.x player flattens the rule tree: an AND group acts as
   OR, a negation is dropped, other operators, non-attribute sources and
   valueless conditions are dropped, and a `className` key never matches.
-  A change is ignored when its element or any ancestor matches, so a tag
-  condition matching `<html>` or `<body>` (exactly, or as a substring such
-  as `d`) fails: every change is ignored. Matching the case's target's
+  A tag is compared in lower case. A change, or an animation's end, is
+  ignored when its element or any ancestor matches, so a tag condition
+  matching `<html>` or `<body>` (exactly, or as a substring such as `d`)
+  fails: only scroll and resize re-check steps. Matching the case's target's
   ancestors needs the page and is not built (see below).
 - **ADM4-03.** The 4.x player tests only each change's own target and ends
   the batch at the first ignored change, so a tag condition matching
   `<body>` or `<html>` is a candidate; upper-case tag values (never match)
   and one- or two-character "contains" values are noted.
-- **ADM4-04.** Only the pairs the player's code gates are judged. The
-  error-insights setting is left out: the pinned 4.x player never passes it
-  on, whatever the flag. The third-party analytics and Pulse pairs show
-  only in an Admin audit.
+- **ADM4-04.** Only the pairs the player's code gates are judged. 4.x Admin
+  hides each of these settings while its flag is off, so the fix asks Apty
+  for the flag. The error-insights setting is left out: the pinned 4.x
+  player never passes it on, whatever the flag. The third-party analytics
+  and Pulse pairs show only in an Admin audit.
 
 The `S-ADMIN` symptom ("check the admin config", "audit the application
 settings", "is the widget configured right", "config issue on this page")
 runs a case over the Load, Widget, Steps and Scripts groups, which hold
-these rows. A content noun ("the tooltip settings") needs the explicit
-"admin config/settings", "check the setup" and how-to questions do not
-route, and a combined ask ("the widget is missing, check the admin
-settings") also runs the reported symptom.
+these rows. Every phrase but "config issue" must name what is configured
+(the app, widget, tenant, Apty or Admin), so "the tooltip settings", "is
+the SSO configured correctly" and "a misconfigured segment" keep their own
+route; Admin's own pages ("the admin settings page is blank"), "check the
+setup", how-to questions and a config error in the logs do not route
+here. A combined ask ("the widget is missing, check the admin settings")
+also runs the reported symptom.
 
 Not built, and why:
 
