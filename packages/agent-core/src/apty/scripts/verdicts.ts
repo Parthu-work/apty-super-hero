@@ -291,6 +291,16 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
     ...facts.topReads,
     ...facts.globalReads,
   ];
+  if (entry.worldUnknown && pageReads.length > 0) {
+    out.push({
+      ruleId: "SCR-06",
+      status: "unknown",
+      subject,
+      summary: `${subject}: the script reads ${pageReads[0]}${pageReads.length > 1 ? " and more" : ""}. With its isolation bundle the injected player runs step scripts in its own frame, where the page's own variables are undefined; whether this page uses that bundle was not read.`,
+      fix: "Open the page with the player started and check again, or read the value from the DOM.",
+      evidence: [`page globals: ${pageReads.slice(0, 5).join(", ")}`],
+    });
+  }
   if (entry.isolated && pageReads.length > 0) {
     // Sval puts only `$` in scope, never the page's own jQuery (sval-interpreter.ts:16-24, deserialize.helpers.ts:10-15).
     const jquery = facts.globalReads.includes("jQuery")
@@ -299,7 +309,7 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
     out.push(
       fail(
         "SCR-06",
-        `the script reads ${pageReads[0]}${pageReads.length > 1 ? " and more" : ""}, but it runs in the extension's isolated world, where the page's own variables are undefined.`,
+        `the script reads ${pageReads[0]}${pageReads.length > 1 ? " and more" : ""}, but it runs in ${entry.aptyFrame ? "the injected player's own frame" : "the extension's isolated world"}, where the page's own variables are undefined.`,
         (entry.version === "4.x"
           ? "Read the value from the DOM, or use the rule's window-variable input, which the player reads in the page."
           : "Use apty.getWindowVar in a DOM_CHANGE or click script, or read the value from the DOM.") +

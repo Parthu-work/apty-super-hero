@@ -982,6 +982,68 @@ describe("the Scripts group: Block B-2b element lookups (SCR-08)", () => {
     ).toEqual(["pass"]);
   });
 
+  it("R1-M1: a 4.x injected step script runs in the player's own frame with the isolation bundle: SCR-06 fails and its lookups are ?", () => {
+    const step = evidence({
+      name: "flow-9.json",
+      status: "ok",
+      json: [
+        {
+          script:
+            "if (window.user.isAdmin && g_form && document.querySelector('#save')) letzNavApi.flow.next()",
+        },
+      ],
+    });
+    const page = (playerRoot: string) => ({
+      mode: "injected",
+      playerRoot,
+      cspAllows: { eval: true, inlineScript: true, inlineStyle: true },
+      lookups: {
+        [key("css", "#save")]: { state: "found", count: 1, visible: true },
+      },
+    });
+    const run = (playerRoot: string) =>
+      scripts4x
+        .run({
+          evidence: step,
+          symptoms: ["S-LIST"],
+          page: page(playerRoot),
+          now: 0,
+        } as never)
+        .rows.filter((r) => r.ruleId === "SCR-06" || r.ruleId === "SCR-08")
+        .map((r) => [r.ruleId, r.status, r.label]);
+
+    // SCR-06/4x is an inferred condition, so its ✗ shows as a candidate (?).
+    expect(run("isolated")).toEqual([
+      [
+        "SCR-06",
+        "unknown",
+        expect.stringMatching(/runs in the injected player's own frame/),
+      ],
+      [
+        "SCR-08",
+        "unknown",
+        "Step 1 of flow-9.json → step script: its element lookups run in the player's own frame",
+      ],
+    ]);
+    expect(run("none")).toEqual([
+      [
+        "SCR-06",
+        "unknown",
+        expect.stringMatching(
+          /whether this page uses that bundle was not read/,
+        ),
+      ],
+      [
+        "SCR-08",
+        "unknown",
+        "Step 1 of flow-9.json → step script: where its element lookups run is not known",
+      ],
+    ]);
+    expect(run("rendered").map(([id, status]) => [id, status])).toEqual([
+      ["SCR-08", "pass"],
+    ]);
+  });
+
   it("SCR-08/5x: a lookup that finds nothing is a candidate, one the browser rejects is ?, and no selector is printed", () => {
     const { out, rows } = scriptRows(applicationScripts5x, domChange, {
       lookups: {

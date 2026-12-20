@@ -40,6 +40,10 @@ export interface ScriptEntry {
   aptyAbsent?: boolean;
   /** It runs in the extension's isolated world, where the page's own globals are undefined. */
   isolated?: boolean;
+  /** 4.x injected with the isolation bundle: a step script runs in the player's own frame, whose window and document are not the page's. */
+  aptyFrame?: boolean;
+  /** 4.x injected: whether the isolation bundle runs it in the player's own frame is not known. */
+  worldUnknown?: boolean;
   /** Its result is sent to the player, so it must be a plain object. */
   sentToPlayer?: boolean;
   /** 5.x DOM_CHANGE: only a record result is merged into `window.aptyAugmentation`. */
@@ -234,6 +238,7 @@ function inventory5x(
 function inventory4x(
   files: readonly InventoryFile[],
   mode: "extension" | "injected" | undefined,
+  stepWorld: StepWorld4x,
 ): ScriptEntry[] {
   const out: ScriptEntry[] = [];
   const engine = mode === "injected" ? "native-function" : "sval-4x";
@@ -300,9 +305,19 @@ function inventory4x(
           wrapper: "step-4x",
           sync: true,
           flowSteps,
-          // Step scripts always go through Sval (letznav-api.helpers.ts:71-83),
-          // in the content script in Extension mode.
-          ...isolated,
+          // Step scripts always go through Sval (letznav-api.helpers.ts:71-83):
+          // in the content script in Extension mode, and injected with the
+          // isolation bundle in the player's own frame, whose Sval scope is
+          // that frame's window (deserialize.helpers.ts:10-17, isolation.helpers.ts:137).
+          // Rule, element and activity scripts there run in the page's own
+          // Function instead (element-helpers.ts:43-49).
+          ...(mode !== "injected"
+            ? isolated
+            : stepWorld === "apty-frame"
+              ? { isolated: true, aptyFrame: true }
+              : stepWorld === "unknown"
+                ? { worldUnknown: true }
+                : {}),
         });
       }
     });
@@ -346,12 +361,16 @@ function inventory4x(
 }
 
 /** Every script of the kinds above in the case's files. */
+/** Where a 4.x injected player runs step scripts: the page, its own isolation frame, or not known. */
+export type StepWorld4x = "page" | "apty-frame" | "unknown";
+
 export function inventory(
   version: AptyVersion,
   files: readonly InventoryFile[],
   mode?: "extension" | "injected",
+  stepWorld4x: StepWorld4x = "unknown",
 ): ScriptEntry[] {
   return version === "5.x"
     ? inventory5x(files, mode)
-    : inventory4x(files, mode);
+    : inventory4x(files, mode, stepWorld4x);
 }

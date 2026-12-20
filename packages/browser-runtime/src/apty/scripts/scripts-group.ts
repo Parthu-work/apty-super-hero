@@ -13,6 +13,7 @@ import {
   type ScriptEntry,
   type ScriptKind,
   type SelectorRef,
+  type StepWorld4x,
   type SymptomId,
   scriptVerdicts,
   staticFacts,
@@ -70,10 +71,9 @@ function scriptFindings(
   input: GroupInputBase & { page?: PageFacts4x | unknown },
   keep: (kind: ScriptKind) => boolean,
 ): Finding[] {
-  const mode = (input.page as PageFacts4x | PageFacts5x | undefined)?.mode;
   const unread =
     version === "4.x" ? segmentResultUnread(input.evidence) : undefined;
-  return inventory(version, filesOf(input.evidence), mode)
+  return inventoryFor(version, filesOf(input.evidence), input.page)
     .filter((script) => keep(script.kind))
     .flatMap((script) =>
       scriptVerdicts(script).map((verdict): Finding => {
@@ -141,10 +141,11 @@ function worldFindings(
   keep: (kind: ScriptKind) => boolean,
   withSegmentsAndRules: boolean,
 ): Finding[] {
-  const mode = (input.page as PageFacts4x | PageFacts5x | undefined)?.mode;
-  const entries = inventory(version, filesOf(input.evidence), mode).filter(
-    (s) => keep(s.kind),
-  );
+  const entries = inventoryFor(
+    version,
+    filesOf(input.evidence),
+    input.page,
+  ).filter((s) => keep(s.kind));
   return worldReadRows(version, input, entries, withSegmentsAndRules).map(
     (row) => ({ ...row, cardPageId: CARD_PAGE_ID }),
   );
@@ -276,7 +277,7 @@ function lookupFindings(
   const condition = `SCR-08/${version === "4.x" ? "4x" : "5x"}`;
   const files = filesOf(input.evidence);
   return lookupsOf(
-    inventory(version, files, mode).filter((s) => keep(s.kind)),
+    inventoryFor(version, files, page).filter((s) => keep(s.kind)),
   ).flatMap(({ script, lookups }): Finding[] => {
     const subject = `${script.owner} → ${script.field}`;
     const base = {
@@ -290,18 +291,26 @@ function lookupFindings(
     // (segments.helpers.ts:41-50, deserialize.helpers.ts:10-17), whose
     // document is probably not the page's: the top frame's answer is no
     // answer for it (inferred, not run).
-    if (
-      version === "4.x" &&
-      script.kind === "segment" &&
-      mode === "injected" &&
-      (page as PageFacts4x | undefined)?.playerRoot === "isolated"
-    ) {
+    const ownFrame =
+      script.aptyFrame ||
+      (script.kind === "segment" &&
+        mode === "injected" &&
+        (page as PageFacts4x | undefined)?.playerRoot === "isolated");
+    if (version === "4.x" && (ownFrame || script.worldUnknown)) {
+      const finds =
+        lookups.length === 1
+          ? "lookup finds"
+          : `${lookups.length} lookups find`;
       return [
         {
           ...base,
-          label: `${subject}: its element lookups run in the player's own frame`,
+          label: ownFrame
+            ? `${subject}: its element lookups run in the player's own frame`
+            : `${subject}: where its element lookups run is not known`,
           status: "unknown",
-          reason: `This injected player runs the segment script isolated in its own frame, so what its ${lookups.length === 1 ? "lookup finds" : `${lookups.length} lookups find`} there is not known from the page.`,
+          reason: ownFrame
+            ? `This injected player runs the ${script.kind === "segment" ? "segment" : "step"} script isolated in its own frame, so what its ${finds} there is not known from the page.`
+            : `With its isolation bundle this injected player runs step scripts in its own frame; whether this page uses that bundle was not read, so what its ${finds} is not known.`,
           subject: `${script.id}:SCR-08`,
         },
       ];
@@ -918,14 +927,32 @@ function flowControlFindings(entries: ScriptEntry[]): Finding[] {
     });
 }
 
-const scripts4xOf = (
-  input: GroupInputBase & { page?: PageFacts4x | unknown },
+/** Where a 4.x injected player runs step scripts, from its root on the page (R1-M1). */
+function stepWorld4x(page: unknown): StepWorld4x {
+  const root = (page as PageFacts4x | undefined)?.playerRoot;
+  return root === "isolated"
+    ? "apty-frame"
+    : root === "rendered"
+      ? "page"
+      : "unknown";
+}
+
+/** The player's scripts for this page, each in the world it runs in. */
+const inventoryFor = (
+  version: AptyVersion,
+  files: readonly InventoryFile[],
+  page: unknown,
 ) =>
   inventory(
-    "4.x",
-    filesOf(input.evidence),
-    (input.page as PageFacts4x | undefined)?.mode,
+    version,
+    files,
+    (page as PageFacts4x | PageFacts5x | undefined)?.mode,
+    stepWorld4x(page),
   );
+
+const scripts4xOf = (
+  input: GroupInputBase & { page?: PageFacts4x | unknown },
+) => inventoryFor("4.x", filesOf(input.evidence), input.page);
 
 /**
  * SCR-12: the page CSP stops what a 4.x script type needs (apty-assist

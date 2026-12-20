@@ -359,6 +359,29 @@ describe("inventory: Block B script conditions", () => {
     expect(isolated(undefined).every(([, i]) => i === false)).toBe(true);
   });
 
+  it("R1-M1: a 4.x injected step script runs in the player's own frame with the isolation bundle, and is open when that is not known", () => {
+    const files: InventoryFile[] = [
+      {
+        name: "flow-9.json",
+        json: [{ script: "return window.user.isAdmin && g_form" }],
+      },
+    ];
+    const step = (world: "page" | "apty-frame" | "unknown") =>
+      inventory("4.x", files, "injected", world)[0] as ScriptEntry;
+    const scr06 = (entry: ScriptEntry) =>
+      scriptVerdicts(entry).find((v) => v.ruleId === "SCR-06");
+
+    expect(scr06(step("apty-frame"))).toMatchObject({ status: "fail" });
+    expect(scr06(step("apty-frame"))?.summary).toMatch(
+      /the injected player's own frame/,
+    );
+    expect(scr06(step("unknown"))).toMatchObject({ status: "unknown" });
+    expect(scr06(step("page"))).toBeUndefined();
+    expect(
+      scr06(inventory("4.x", files, "extension")[0] as ScriptEntry)?.summary,
+    ).toMatch(/the extension's isolated world/);
+  });
+
   it("SCR-14/5x: lists the DOM_CHANGE application scripts, awaited and merged only as a record", () => {
     const files: InventoryFile[] = [
       {
