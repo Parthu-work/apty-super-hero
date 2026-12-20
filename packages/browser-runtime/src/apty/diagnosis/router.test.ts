@@ -1098,6 +1098,8 @@ describe("R1-M5: capture routing leaves end-user, preview and Studio-UI wording 
     "Studio hangs when I capture step 3 of the Order workflow",
     "the picker selects the parent instead of the button for the Help tooltip",
     "Studio generates nth-child selectors for the Order workflow",
+    // R2 nit: preview beside a real capture ask.
+    "After the preview, Studio can't capture the Save button for the Order workflow",
   ])("still routes %j to the capture check", (message) => {
     expect(routeSymptom(message)).toMatchObject({
       packId: "element-not-found",

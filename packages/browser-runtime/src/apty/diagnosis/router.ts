@@ -392,7 +392,11 @@ const CAPTURE_CONTEXT =
  * is still a capture ask; only capturing a screenshot is excluded (R1-m8).
  */
 const NOT_CAPTURE =
-  /\b(?:pick|select)(?:s|ing)? (?:a |an |the )?(?:value|option|date(?![- ]?picker)|time(?![- ]?picker)|colou?r(?![- ]?picker)|file(?![- ]?picker)|entry)\b|\b(?:take|takes|taking|capture|captures|capturing|grab|grabbing) (?:a |the )?screenshot\b|\bpreview\b/;
+  /\b(?:pick|select)(?:s|ing)? (?:a |an |the )?(?:value|option|date(?![- ]?picker)|time(?![- ]?picker)|colou?r(?![- ]?picker)|file(?![- ]?picker)|entry)\b|\b(?:take|takes|taking|capture|captures|capturing|grab|grabbing) (?:a |the )?screenshot\b/;
+/** Preview plays content: its highlight and selection are the player's, unless the message also asks to capture or pick. */
+const PREVIEW = /\bpreview\b/;
+const CAPTURE_VERB =
+  /\b(?:captur(?:e|es|ed|ing)|pick(?:s|ed|ing)?(?! up\b)|record(?:s|ed|ing)?)\b/;
 /** A date, colour, time, file or emoji picker is Studio's own control, unless it is what is being captured (R2-M9). */
 const NAMED_PICKER = /\b(?:date|colou?r|time|file|emoji)[- ]?picker\b/;
 const PICKER_AS_OBJECT =
@@ -402,6 +406,7 @@ const ANY_ELEMENT = /\b(?:select|pick|capture)\s+any(?:thing| elements?)\b/;
 
 function isCaptureAsk(lower: string): boolean {
   if (NOT_CAPTURE.test(lower)) return false;
+  if (PREVIEW.test(lower) && !CAPTURE_VERB.test(lower)) return false;
   if (NAMED_PICKER.test(lower) && !PICKER_AS_OBJECT.test(lower)) return false;
   return (
     CAPTURE_TERMS.test(lower) ||
