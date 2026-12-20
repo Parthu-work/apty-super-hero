@@ -1,7 +1,7 @@
 /**
  * ST5-11: a 5.x step whose element is missing at the first look, looked for
  * again up to a little past the step's wait (`step-watch.ts`). The player
- * tries ⌊`stepTimeoutMs` / 1000⌋ times, 1 s apart: the step's
+ * looks at once, then every second for ⌊`stepTimeoutMs` / 1000⌋ − 1 s: the step's
  * `optionalTimeOut` when optional, else the application's
  * `workflowWaitTime` (8 s unset, from 5.2.4; 5 s before), and then skips an
  * optional step or shows "Step broken" until the element appears

@@ -173,9 +173,11 @@ describe("stepPlayGates", () => {
     const wording = (wait: number) =>
       run(wait, "5.3.0").find((g) => g.reason === "stepWaitBroken")?.detail;
     expect(wording(1)).toBe(
-      'Step 2 is tried once; if its element is not found, it shows "Step broken", which clears as soon as the element appears.',
+      'Step 2 is looked for at once only, with no wait; if its element is not found, it shows "Step broken", which clears as soon as the element appears.',
     );
-    expect(wording(8)).toMatch(/^Step 2 is tried 8 times, 1 s apart;/);
+    expect(wording(8)).toMatch(
+      /^Step 2 is looked for at once, then every second for 7 s;/,
+    );
     // R2-m10: maxAttempts = wait / 1000, tried while attempt <= maxAttempts.
     for (const wait of [1.5, 1.9]) {
       expect(range(wait, "5.3.0")).toMatchObject({

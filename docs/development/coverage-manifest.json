@@ -10288,7 +10288,7 @@
       "id": "W5-45",
       "aliases": [],
       "version": "5.x",
-      "condition": "Step wait: one immediate attempt, then timeout/1000 attempts 1 s apart. Timeout is optionalTimeOut only when enableOptional, else 5 s (from a2d73e67: workflowWaitTime x 1000). Floating steps always succeed. Admin's 'Workflow wait time (in seconds)' field (Widget → Preferences) takes any value from 0 up; new applications start at 15 and a cleared field becomes 8. The retries stop after the last try before any wait, so a step waits the wait time minus 1 s: 1 s or less is no wait.",
+      "condition": "Step wait: one immediate attempt, then timeout/1000 attempts 1 s apart. Timeout is optionalTimeOut only when enableOptional, else 5 s (from a2d73e67: workflowWaitTime x 1000). Floating steps always succeed. Admin's 'Workflow wait time (in seconds)' field (Widget → Preferences) takes any value from 0 up; new applications start at 15 and a cleared field becomes 8. The retries stop after the last try before any wait, so a step waits the whole seconds of the wait time minus 1 s: below 2 s (1.5 through the API) is no wait.",
       "decidedBy": "F+P",
       "group": "Steps",
       "status": "corrected",

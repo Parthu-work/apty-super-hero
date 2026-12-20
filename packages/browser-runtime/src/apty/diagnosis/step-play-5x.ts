@@ -95,10 +95,11 @@ function requiredStepWait(evidence: ClientEvidence): {
 }
 
 /**
- * ST5-03: a Workflow wait time out of range. The player passes
- * `maxAttempts: wait / 1000` and tries while `attempt <= maxAttempts`, 1 s
- * apart (`ipc.service.ts:356-371`, `retry-operation.ts:55-72`): ⌊wait⌋
- * tries, so below 2 s (1.5 through the API) a single try and no wait.
+ * ST5-03: a Workflow wait time out of range. The player tries once, then
+ * runs `retryOperation` with `maxAttempts: wait / 1000`, whose first try is
+ * at once and the rest 1 s apart while `attempt <= maxAttempts`, with no
+ * wait after the last (`ipc.service.ts:355-392`, `retry-operation.ts:55-76`):
+ * ⌊wait⌋ − 1 s of waiting, so below 2 s (1.5 through the API) none.
  * Admin accepts 0 (`WidgetConfiguration.tsx:636`).
  */
 function waitTimeGate(
@@ -139,7 +140,7 @@ function waitTimeGate(
       params,
     );
   }
-  const detail = `The application's Workflow wait time is ${authored} s, which is effectively no wait: the player tries once per whole second of the wait time and stops after the last try, so it tries once and every step whose element is not on the page the moment it starts is broken at once.`;
+  const detail = `The application's Workflow wait time is ${authored} s, which is effectively no wait: the player looks for a step's element at once and then once a second, stopping after its last try with no wait after it, so it waits the whole seconds of the wait time minus 1 s, and every step whose element is not on the page the moment it starts is broken at once.`;
   return fromRelease === true
     ? gate("step-timing", "fail", "ST5-03", "stepWaitTooShort", detail, params)
     : gate(
@@ -245,8 +246,8 @@ export function stepPlayGates(
   const timeout = wait.seconds;
   const tries = (seconds: number) =>
     seconds < 2
-      ? "is tried once"
-      : `is tried ${Math.floor(seconds)} times, 1 s apart`;
+      ? "is looked for at once only, with no wait"
+      : `is looked for at once, then every second for ${Math.floor(seconds) - 1} s`;
   const after = optional
     ? "the step is skipped"
     : 'it shows "Step broken", which clears as soon as the element appears';
@@ -264,7 +265,7 @@ export function stepPlayGates(
           : "stepWaitBroken",
       wait.olderSeconds === undefined
         ? `Step ${stepOrder} ${tries(timeout)}; if its element is not found, ${after}.`
-        : `Step ${stepOrder} ${tries(timeout)} on players from ${STEP_WAIT_TIME_FROM} (${tries(wait.olderSeconds).slice(3)} on older ones); if its element is not found, ${after}. Which applies depends on the Apty player's version.`,
+        : `Step ${stepOrder} ${tries(timeout)} on players from ${STEP_WAIT_TIME_FROM} (${Math.max(0, Math.floor(wait.olderSeconds) - 1)} s on older ones); if its element is not found, ${after}. Which applies depends on the Apty player's version.`,
       {
         step: stepOrder ?? "?",
         seconds: timeout,
