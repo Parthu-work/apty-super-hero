@@ -50,6 +50,16 @@ describe("ADM5-02: the installed 5.x Client against the latest published build",
     );
   });
 
+  it("R2 nit ADM5-02: a malformed version is not read as newer", () => {
+    expect(
+      run({ installed: "5.4.0.7", state: "read", published: "5..4" }),
+    ).toMatchObject({
+      status: "unknown",
+      label:
+        "Whether the installed Apty Client is the latest build is not known",
+    });
+  });
+
   it("never passes the latest build: Admin may have changed a URL since, which no file shows", () => {
     const row = run({
       installed: "5.4.0.7",

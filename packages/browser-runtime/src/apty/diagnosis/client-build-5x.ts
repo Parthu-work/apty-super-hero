@@ -50,6 +50,16 @@ export function clientBuildFinding5x(
   }
   if (update.state === "read" && update.published) {
     const order = compareVersions(update.installed, update.published);
+    if (order === undefined) {
+      return {
+        ...base,
+        label:
+          "Whether the installed Apty Client is the latest build is not known",
+        status: "unknown",
+        reason:
+          "The installed version or the update file's version is not a dotted number, so the two cannot be compared.",
+      };
+    }
     if (order < 0) {
       return {
         ...base,

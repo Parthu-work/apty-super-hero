@@ -51,8 +51,10 @@ export function updateXmlVersion(
   return undefined;
 }
 
-/** Compares dotted versions part by part, as Chrome does. */
-export function compareVersions(a: string, b: string): number {
+/** Compares dotted versions part by part, as Chrome does; undefined when either is not one. */
+export function compareVersions(a: string, b: string): number | undefined {
+  const version = /^\d+(?:\.\d+)*$/;
+  if (!version.test(a) || !version.test(b)) return undefined;
   const as = a.split(".").map(Number);
   const bs = b.split(".").map(Number);
   for (let i = 0; i < Math.max(as.length, bs.length); i++) {

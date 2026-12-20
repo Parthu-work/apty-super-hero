@@ -38,6 +38,8 @@ describe("ADM5-02: the installed Client against its update file", () => {
     );
     expect(compareVersions("5.4.0.6", "5.4.0.10")).toBeLessThan(0);
     expect(compareVersions("5.4.0", "5.4.0.0")).toBe(0);
+    expect(compareVersions("5.4.x", "5.4.0")).toBeUndefined();
+    expect(compareVersions("5.4.0", "5..4")).toBeUndefined();
   });
 
   it("reads the update file of a Client that updates from Apty, with no credentials", async () => {
