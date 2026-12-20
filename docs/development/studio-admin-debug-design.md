@@ -480,12 +480,16 @@ scripts).
 | ADM-06 | Application scripts: version authored vs published | **Borrowed GET only** | — |
 | ADM-07 | Locales: enabled, default, aliases vs `application-locales.json` | Path 1 | LD5-03, LO5, LD4-G4-04 |
 | ADM-08 | Shadow flag, max z-index, `widgetDisplayConfig` present (APTY-6061, CS-2887) | Path 1 | SEL-17, FL4-F4-90/91, WNV-07, **ADM4-05** (4.x Max Z-Index: negative fails, within 7 of the browser's cap is a candidate); 5.x `maxZIndex` is not read (ST5-C-18 info) |
-| ADM-09 | `workflowWaitTime`, `domDebounceTime`, advance-on event, ignore-DOM conditions | Path 1 | ST5-03 (under 1 s), ST5-04 (read where the player reads it), FL4-F4-92, **ADM5-03**, **ADM4-03**, CAP-02 (Ignore Selector conditions that do not compile) |
+| ADM-09 | `workflowWaitTime`, `domDebounceTime`, advance-on event, ignore-DOM conditions | Path 1 | ST5-03 (under 1 s), ST5-04 (read where the player reads it), FL4-F4-92, **ADM5-03**, **ADM4-03**, CAP-02 (Ignore Selector conditions that do not compile: a Scripts row beside SCR-15 when no element check runs, as in `S-ADMIN`) |
 | ADM-10 | Audit trail: who changed or published what, when, from Studio, Admin or API | Passive or borrowed | "Worked yesterday" questions |
 | ADM-11 | 4.x feature flags read from the right tenant's `feature-flag.json` (CS-2057, CS-2912), and Admin settings their flag gates | Path 1 | LD4-P4-10, **ADM4-04** (debounce, auto-scroll, third-party analytics, Pulse with the flag off), LD4-P4-05 (SelfHosted moves content only for a self-hosted Client build). 5.x has no tenant flags file |
 | ADM-12 | Cross-origin frames the Apty Client is built to run in | Path 1 (frames from `webNavigation`) | **ADM4-01** (4.x: environment and cross-origin iframe URLs; RegExpURL uses Admin's Manifest URLs instead), **ADM5-01** (5.x: no separate list; each Client-mode environment URL's host). The other-tenant URLs case is CS-2702 |
 | ADM-13 | Apty's own CSP blocks Admin or Studio pages: violations on the Admin or `editor-ui` tab (APTY-1853) | Response headers via `webRequest`, violations via the console | Route to Apty ops |
 | ADM-14 | Admin or workflow load slowness: request timings of the slow call (CS-2781, CS-2565, CS-3020) | Passive capture | Route to Apty with the endpoint and duration; never a cause |
+
+`ADMx-nn` (ADM4-01, ADM5-03 and so on) are condition IDs, as in the
+coverage manifest; the rows carry the registered rule IDs `LD4-ADM4-01` to
+`LD4-ADM4-05`, `LD5-ADM5-01` and `ST5-ADM5-03`.
 
 How the new rows decide:
 
@@ -495,10 +499,12 @@ How the new rows decide:
   4.x step's frame path it is a candidate, never a fail. The files do not
   hold everything the Client is built from (4.x: root and pre-production
   URLs, disabled environments, other applications' iframe lists; 5.x:
-  desktop and mobile applications), nor which applications are
-  Injected-mode, and the installed Client may be older than the published
-  lists; the row says so. A port in a pattern must match. Injected mode
-  notes that each frame needs its own snippet.
+  mobile applications), nor which applications are Injected-mode, and the
+  installed Client may be older than the published lists; the row says so.
+  A pass that rests only on another application's URL carries the
+  Injected-mode caveat, since the build leaves those applications out. With
+  `app-urls.json` unread the row is "?", never a pass. A port in a pattern
+  must match. Injected mode notes that each frame needs its own snippet.
 - **ADM4-02.** The 4.x player matches the page against the app-urls the
   page's config carries before `app-urls.json`; an empty list falls back to
   the file. The row compares the environment each copy picks, not the
@@ -509,11 +515,17 @@ How the new rows decide:
 - **ADM5-03.** The 5.x player flattens the rule tree: an AND group acts as
   OR, a negation is dropped, other operators, non-attribute sources and
   valueless conditions are dropped, and a `className` key never matches.
-  A tag is compared in lower case. A change, or an animation's end, is
-  ignored when its element or any ancestor matches, so a tag condition
-  matching `<html>` or `<body>` (exactly, or as a substring such as `d`)
-  fails: only scroll and resize re-check steps. Matching the case's target's
-  ancestors needs the page and is not built (see below).
+  A tag is compared in lower case. A lone empty value is dropped, but an
+  empty value in a list stays and, as a substring, matches every tag. A
+  change, or an animation's end, is ignored when its element or any
+  ancestor matches, so a condition matching `<html>` or `<body>` fails: a
+  tag exactly or as a substring such as `d`, or an attribute condition the
+  page's own `<html>` or `<body>` attributes meet (read with the player's
+  presence; when they were not read the row says "not checked"). The player
+  then ignores almost every change: only a change made directly in a shadow
+  root (and, for `<body>`, in `<head>` or `<html>` itself), a scroll or a
+  resize still re-checks steps. Matching the case's target's ancestors
+  needs the page and is not built (see below).
 - **ADM4-03.** The 4.x player tests only each change's own target and ends
   the batch at the first ignored change, so a tag condition matching
   `<body>` or `<html>` is a candidate; upper-case tag values (never match)
@@ -548,7 +560,9 @@ Not built, and why:
 - Whether the installed Client was built before an Admin URL change
   (ADM5-02): needs the installed Client's build date.
 - Single-setting questions ("what is the restriction pattern") answered
-  from the files with no check run.
+  from the files with no check run, as one row per published setting with
+  the Admin screen it comes from. This replaces the "setting table view"
+  earlier drafts named: it is the same table, asked for one setting.
 
 A difference between authored and published is itself the answer to most
 "not republished" tickets (APTY-6061, CS-3140, CS-3130).
@@ -673,11 +687,11 @@ this section.
 |---|---|---|---|
 | CAP-01 | The selector Studio would capture now, under the published DOM settings, relies on position, checks only that an attribute is there, or skips a unique digit id; not worked out when the settings hold a function the Agent cannot run | Info | — |
 | CAP-02 | Ignore Selector conditions that do not compile, naming the first condition that breaks the code (every 5.x element check, with or without a capture question; with a capture question it is then the only capture row); a condition that takes away the attribute making the element unique | Cause; candidate when the attribute looks steady, info when it looks generated | Reload and retest |
-| CAP-03 | Whether a pick reaches the element: `blob:`/`data:` frame, Apty's ignored UI, no input field for a validation (these stop the selector rows); hidden by style or fewer than 6 of 9 points free, which Studio and the player both treat as Not visible; what a click picks when it never lands on the element itself; a drawing | Cause; info (where a click lands, drawing) | — |
+| CAP-03 | Whether a pick reaches the element: `blob:`/`data:` frame, a click Studio drops because it lands on Apty's ignored UI, no input field for a validation (these stop the selector rows); hidden by style or fewer than 6 of 9 points free, which Studio and the player both treat as Not visible (for a step shown outside the viewport the player skips that test, so it is Studio's only); a cover in a fixed or sticky layer, which may clear once the element is scrolled into view; what a click picks when, in view, it never lands on the element itself, reaching into shadow roots | Cause; candidate (a click that lands elsewhere, a fixed cover); info (a skipped hit test, a drawing) | — |
 | CAP-04 | The element sits in a layer at or above the picker's highlight, or in the top layer | Info | — |
 | CAP-05 | CSS or XPath identification keeps no screen token, when the application has a screen-token function | Info | — |
 | CAP-06 | The stored picker selector differs from the one Studio would capture now | Info | — |
-| CAP-07 | Nothing on the page stops the pick and the selector is steady: what is left is Studio's own state | Unknown (inferred) | Studio's debug log |
+| CAP-07 | Nothing on the page stops the pick, a click on the element in view lands on it, and the selector is steady: what is left is Studio's own state. An element out of view gives "?" ("not in view") instead | Unknown (inferred) | Studio's debug log |
 
 A frame, Apty-UI or input-field stop (CAP-03) skips CAP-01, CAP-02 and
 CAP-06: a pick that never lands makes the selector rows moot. CAP-07 is
@@ -685,6 +699,17 @@ shown only when no row anywhere in the check has a cause or a candidate
 and every element read for capture has a steady selector. The router sends
 capture wording here only with Studio or the picker in view, apart from
 capture jargon (nth-child, XPath empty, ignore rules, Capture Multiple).
+Freeze and disconnect words count only with a pick or capture verb close
+by; end-user, preview and Studio-UI wording ("the preview froze", "users
+cannot click the button", "Studio's save button") and page-wide picks,
+screenshots and date pickers keep their own route. Capture routing runs
+the selector check, so it needs a named item or step: CF-61 and CF-62 reach
+the CAP-07 hand-over only then, and with no item named the Agent asks for
+one.
+
+Ignore Selector conditions that do not compile are decided without the
+element: in a run with no element check, such as `S-ADMIN`, the 5.x
+Scripts group shows the same CAP-02 verdict beside SCR-15.
 
 The admin research's "SCR-15 (extend)" for Ignore Selector conditions that
 do not compile is this CAP-02, not a second rule.
@@ -904,7 +929,7 @@ sequenceDiagram
 | Unique id ignored by Studio | CS-1338, CS-2988 | Two or more digits in a row in the id | CAP-01 | 1 | built (PR #152) |
 | Step on the wrong screen (CSS or XPath) | APTY-5207 | Identification type keeps no screen token | CAP-05 | 1 | built (PR #152) |
 | Slow selection, host lag during capture | CS-3046, CS-3014, CS-2826 | Capture-multiple hold | CAP5-08 | 1, 3 | planned (inferred) |
-| Freezes with no logs | CS-3089, CS-2942, CS-3127 | Studio logs | CAP-07 hands over; contract decides | 3 | hand-over built (PR #152); needs Studio |
+| Freezes with no logs | CS-3089, CS-2942, CS-3127 | Studio logs | CAP-07 hands over; contract decides | 3 | hand-over built (PR #152) when the ask names an item or step; needs Studio |
 | XPath required, XPath reverts | CS-2911, CS-2924, CS-2833 | Shadow XPath, re-pick | CAP4-10, CAP4-06 | 1, 2 | planned |
 | Save or publish failure | CS-3088, CS-2659, CS-3085 | Operation status, skip reason | PUB-03, STU-11 | 2, 3 | planned |
 | Not republished, field missing on CDN | APTY-6061, CS-3140, CS-3130 | Authored vs published | ADM-08, PUB-04 | 1, 2 | planned |
@@ -917,7 +942,7 @@ sequenceDiagram
 | Cross-origin frame missing or mistyped | CS-1601, CS-1825, CS-2063, CS-1608, CS-2641, CS-2161, CS-2815 | Frames on the page vs the URLs the Client is built for | ADM4-01, ADM5-01 | 1 | built (PR #152) |
 | Another tenant's URLs in the iframe list | CS-2702 | Configured list | ADM-12 | 1 | planned |
 | Stale embedded app-urls in the Client or injected hook | CS-2871, CS-2907, CS-3063 | The page's own list vs `app-urls.json` | ADM4-02 | 1 | built (PR #152) |
-| Ignore-DOM conditions too broad or read differently | CS-2698, CS-3062 | Conditions as each player applies them | ADM5-03, ADM4-03 | 1 | built for `<html>`/`<body>` and lost meaning (PR #152); target ancestors planned |
+| Ignore-DOM conditions too broad or read differently | CS-2698, CS-3062 | Conditions as each player applies them; `<html>`/`<body>` attributes | ADM5-03, ADM4-03 | 1 | built for `<html>`/`<body>` and lost meaning (PR #152); target ancestors planned |
 | An Admin setting its 4.x flag gates | CS-2183, CS-1830, CS-2311 | Setting vs feature flag; Client build | ADM4-04, LD4-P4-05 | 1 | built (PR #152) |
 | Max z-index | CS-2759, CS-2689, CS-2774, CS-1663 | Published value | ADM4-05 | 1 | file part built (PR #152); page compare planned |
 | Advance on mouse press | CS-1980 | Advance-on event | ST5-04 | 1 | built (PR #152) |
@@ -953,7 +978,7 @@ conditions and `npm run preflight`.
 | A | 2 | Done in PR #152: `studio-capture.ts` and `DS/capture-facts.ts`, CAP-01..07 (§7.7). Left: `capture-replay.ts`, `dom-config-lint.ts` for CAP5-01 (lock-up), CAP5-02, CAP5-07 (player's rendered test), CAP5-10, CAP4-01, CAP4-02, CAP4-04, CAP4-05, CAP4-07, CAP4-09..11 | Nothing |
 | A | 3 | PUB-04 to PUB-09, PUB-4X-02 from the CDN alone; MIG-01..04 | Nothing |
 | A | 4 | ANL-01 (info), ANL-02, ANL-05, ANL-4X-01, ANL-4X-03, ANL-4X-04 | Nothing |
-| A | 4a | Done in PR #152: the Admin audit from the files and the page (§7.5), `S-ADMIN` routing, ADM4-01..05, ADM5-01, ADM5-03 and the corrected WNV, W4X, ST5, CNV rows. Left: ignore-DOM matches on the target's ancestors, ADM5-02, the setting table view | Nothing |
+| A | 4a | Done in PR #152: the Admin audit from the files and the page (§7.5), `S-ADMIN` routing, ADM4-01..05, ADM5-01, ADM5-03 and the corrected WNV, W4X, ST5, CNV rows. Left: ignore-DOM matches on the target's ancestors, ADM5-02 (a stale installed Client), single-setting questions (§7.5), the 5.x `*`-in-host environment URL | Nothing |
 | B | 5 | Consent UI for every debugger attach; STU-08, ANL-04 (injected), ANL-4X-02, ADM-13 | Security rule 6 |
 | B | 6 | Log-level raise with marker and restore; ANL-03 | D-SA5, `playerLogLevelRaise` |
 | B | 7 | `admin-tab.ts`, `studio-admin-channel.ts` (three verbs, test), STU-02, ADM-01 | D-SA2 |
