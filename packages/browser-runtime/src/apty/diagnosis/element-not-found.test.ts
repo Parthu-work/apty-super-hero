@@ -1792,3 +1792,54 @@ describe("ADM5-03 on the target: Ignore DOM events conditions and the elements a
     expect(row?.detail).not.toContain("when the element appears");
   });
 });
+
+describe("R2-m9: a step shown outside the viewport, through the element check", () => {
+  const covered = {
+    positional: false,
+    bareAttribute: false,
+    levels: 1,
+    sameAsStored: null,
+    digitIdSkipped: false,
+    ignoreRemoves: null,
+    reach: {
+      drawing: null,
+      aptyUi: false,
+      noInputField: false,
+      cssHidden: false,
+      hitPoints: 3,
+      coveredBy: "div",
+      coverFixed: false,
+      pickPoints: 0,
+      pickedInstead: null,
+      droppedPoints: 0,
+      droppedOn: null,
+      aboveHighlight: null,
+      topLayer: false,
+    },
+  } as CaptureFacts;
+
+  const run = (outside: boolean) => {
+    const evidence = files();
+    const steps = structuredClone(tourSteps) as Array<Record<string, unknown>>;
+    (steps[0] as Record<string, unknown>).showWhenOutsideViewPort = outside;
+    evidence.observedNames.push(TOUR_FILE);
+    evidence.files[TOUR_FILE] = {
+      name: TOUR_FILE,
+      status: "ok",
+      httpStatus: 200,
+      json: steps,
+    };
+    return diagnoseElementNotFound(
+      evidence,
+      { kind: "workflow", query: "Take a tour", step: 1, capture: true },
+      probe({ "#tour-start": [top(test(1, { capture: covered }))] }),
+    );
+  };
+  const coveredRow = (result: DiagnosisResult) =>
+    result.gates.find((g) => g.reason === "captureCovered");
+
+  it("makes the covered row info when the step skips the player's hit test, and a cause when it does not", async () => {
+    expect(coveredRow(await run(true))?.status).toBe("info");
+    expect(coveredRow(await run(false))?.status).toBe("fail");
+  });
+});
