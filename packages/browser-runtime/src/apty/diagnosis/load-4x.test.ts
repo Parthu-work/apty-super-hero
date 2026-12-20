@@ -358,7 +358,7 @@ describe("4.x Load and Widget groups (WP9)", () => {
         ],
       },
     );
-    expect(row(out, "LD4-ADM4-02")?.status).not.toBe("fail");
+    expect(row(out, "LD4-ADM4-02")).toBeUndefined();
   });
 
   it("P4-05: says the SelfHosted flag moves content only for a self-hosted Client build", () => {
