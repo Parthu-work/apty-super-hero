@@ -5458,6 +5458,36 @@
       ]
     },
     {
+      "id": "ADM5-04",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "The 5.x Client build writes <scheme>://<host>/* for every environment URL of the tenant's Client-mode applications, the host taken from new URL or, when that throws, split from the text, with no check of Chrome's match-pattern grammar. A host with a * that is not the whole host or its leading *. (or a [ host that is no IPv6 address) gives a pattern Chrome refuses, and Chrome then refuses the whole extension: no build made since installs or updates. Chrome's refusal checked in Chromium (2026-12-20): one such pattern among valid ones stops the extension from loading; spaces, Unicode and upper case are accepted.",
+      "decidedBy": "F",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LD5-ADM5-04"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/core-service/src/dap/asset-downloads/asset-downloads.service.ts",
+          "from": 301,
+          "to": 304,
+          "what": "Every built pattern goes into content_scripts.matches",
+          "sha256": "768f12cdc9b34372cccdbb5baaeed331d82ac5e26f14bce63db8590c47ff3ea1"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/core-service/src/dap/asset-downloads/asset-downloads.service.ts",
+          "from": 351,
+          "to": 394,
+          "what": "The pattern: scheme and hostname, or a hand split when new URL throws",
+          "sha256": "def7a4178d9d7ffe07f88cfea4f9e54d19988889e0756cab9051c5c9e6f23502"
+        }
+      ]
+    },
+    {
       "id": "ADM4-01",
       "aliases": [],
       "version": "4.x",

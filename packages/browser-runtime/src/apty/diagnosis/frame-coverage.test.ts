@@ -5,6 +5,8 @@ import {
   extensionPatterns5x,
   frameCoverageFinding,
   matchPatternCovers,
+  rejectedPatternFinding5x,
+  rejectedPatterns5x,
 } from "./frame-coverage";
 import type { ClientEvidence } from "./types";
 
@@ -181,5 +183,63 @@ describe("frameCoverageFinding (ADM4-01, ADM5-01)", () => {
     expect(
       finding(["https://pay.example.com/"], { mode: undefined }),
     ).toBeUndefined();
+  });
+});
+
+describe("ADM5-04: environment URLs whose built pattern Chrome refuses", () => {
+  const withUrls = (urls: string[]) => {
+    const files = capture();
+    (files["app-urls.json"] as Rec[]).push({
+      id: "0a000000-0000-7000-8000-000000000002",
+      environments: [{ name: "Production", urls }],
+    });
+    return evidenceFrom(files);
+  };
+
+  it("lists the URLs whose host has a * Chrome rejects, as Chromium loads them", () => {
+    const evidence = withUrls([
+      "https://acme-*.example.com/*",
+      "*crm.example.test*",
+      "https://[bad/",
+      "https://*.force.com/",
+      "https://exa mple.com/",
+      "https://bücher.example/",
+      "*",
+    ]);
+    expect(rejectedPatterns5x(evidence).map((r) => r.pattern)).toEqual([
+      "https://acme-*.example.com/*",
+      "https://*crm.example.test*/*",
+      "https://[bad/*",
+    ]);
+    const row = rejectedPatternFinding5x(evidence, ["S-ADMIN"]);
+    expect(row).toMatchObject({
+      ruleId: "LD5-ADM5-04",
+      status: "fail",
+      group: "Load",
+      label:
+        "An environment URL makes the Apty Client build one Chrome will not load (https://acme-*.example.com/*)",
+    });
+    expect(row?.evidence?.[0]).toBe(
+      'app-urls.json: application 0a000000-0000-7000-8000-000000000002: "https://acme-*.example.com/*" builds https://acme-*.example.com/*',
+    );
+  });
+
+  it("leaves out the current application when it is in Injected mode, and says nothing when every URL builds", () => {
+    expect(rejectedPatterns5x(withUrls(["https://*.force.com/"]))).toEqual([]);
+    expect(
+      rejectedPatternFinding5x(withUrls(["https://ok.example.com/"]), [
+        "S-ADMIN",
+      ]),
+    ).toBeUndefined();
+    const files = capture();
+    const appData = files["app-data.json"] as Rec;
+    appData.config = {
+      ...(appData.config as Rec),
+      widgetConfig: { enableForInjectedWidget: true },
+    };
+    ((files["app-urls.json"] as Rec[])[0] as Rec).environments = [
+      { name: "Production", urls: ["https://acme-*.example.com/"] },
+    ];
+    expect(rejectedPatterns5x(evidenceFrom(files))).toEqual([]);
   });
 });

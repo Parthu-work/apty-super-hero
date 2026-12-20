@@ -29,7 +29,10 @@ import {
   type GroupOutput,
 } from "./check-group.js";
 import { csp5xFindings, type InjectedUrls5x } from "./csp-rows.js";
-import { frameCoverageFinding } from "./frame-coverage.js";
+import {
+  frameCoverageFinding,
+  rejectedPatternFinding5x,
+} from "./frame-coverage.js";
 import { ignoreDomFindings5x } from "./ignore-dom.js";
 import { permalinkIn } from "./launch-5x.js";
 import {
@@ -162,6 +165,10 @@ function loadFindings(input: Workflow5xInput): Finding[] {
     symptoms: input.symptoms,
   });
   if (frames) out.push(frames);
+  if (input.page.mode !== "injected") {
+    const rejected = rejectedPatternFinding5x(input.evidence, input.symptoms);
+    if (rejected) out.push(rejected);
+  }
   out.push(...replacedBuiltInFindings(input.page));
   out.push(
     ...csp5xFindings({

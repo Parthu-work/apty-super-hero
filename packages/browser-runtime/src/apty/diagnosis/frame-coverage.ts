@@ -132,7 +132,10 @@ export function extensionPatterns4x(
   };
 }
 
-/** 5.x: `<scheme>://<host>/*`, a URL with no scheme taken as https (asset-downloads.service.ts:347-367). */
+/**
+ * 5.x: `<scheme>://<host>/*`, a URL with no scheme taken as https; a URL
+ * `new URL` rejects is split by hand instead (asset-downloads.service.ts:347-394).
+ */
 function asManifestUrl5x(url: string): string | undefined {
   const normalized = url.trim().includes("://")
     ? url.trim()
@@ -141,9 +144,66 @@ function asManifestUrl5x(url: string): string | undefined {
     const parsed = new URL(normalized);
     return `${parsed.protocol.slice(0, -1)}://${parsed.hostname}/*`;
   } catch {
-    return undefined;
+    if (url.includes("://")) {
+      const [scheme, rest] = url.split("://");
+      const host = rest?.split("/")[0]?.split(":")[0];
+      return host ? `${scheme}://${host}/*` : undefined;
+    }
+    const host = url.split("/")[0]?.split(":")[0];
+    return host ? `https://${host}/*` : undefined;
   }
 }
+
+/**
+ * Whether Chrome refuses a built `<scheme>://<host>/*` pattern: a `*` that
+ * is not the whole host or its leading `*.`, or a `[` host that is no IPv6
+ * address. One such pattern in `content_scripts.matches` stops the whole
+ * extension from loading (checked in Chromium, 2026-12-20).
+ */
+function chromeRejects(pattern: string): boolean {
+  const host = /^[^:]+:\/\/([^/]*)\/\*$/.exec(pattern)?.[1];
+  if (host === undefined) return true;
+  if (host.startsWith("[")) return !/^\[[0-9a-f:.]+\]$/i.test(host);
+  if (!host.includes("*")) return false;
+  return host !== "*" && !/^\*\.[^*]+$/.test(host);
+}
+
+/** @internal */
+export interface RejectedUrl5x {
+  applicationId: string;
+  url: string;
+  pattern: string;
+}
+
+/**
+ * The environment URLs of Client-mode applications whose built pattern Chrome refuses (ADM5-04).
+ * @internal
+ */
+export function rejectedPatterns5x(evidence: ClientEvidence): RejectedUrl5x[] {
+  if (!appUrlsRead(evidence)) return [];
+  const appData = jsonOf(evidence, "app-data.json");
+  const thisApp = isRec(appData) ? text(appData.id) : undefined;
+  const injected = injectedApp5x(appData);
+  const out: RejectedUrl5x[] = [];
+  for (const app of records(jsonOf(evidence, "app-urls.json"))) {
+    const applicationId = text(app.id) ?? "?";
+    if (injected && applicationId === thisApp) continue;
+    for (const env of records(app.environments)) {
+      for (const url of texts(env.urls)) {
+        const pattern = asManifestUrl5x(url);
+        if (pattern && chromeRejects(pattern)) {
+          out.push({ applicationId, url, pattern });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+const injectedApp5x = (appData: unknown) =>
+  isRec(appData) &&
+  ((appData.config as Rec | undefined)?.widgetConfig as Rec | undefined)
+    ?.enableForInjectedWidget === true;
 
 /** @internal */
 export function extensionPatterns5x(
@@ -152,10 +212,7 @@ export function extensionPatterns5x(
   if (!appUrlsRead(evidence)) return { kind: "unread" };
   const appData = jsonOf(evidence, "app-data.json");
   const thisApp = isRec(appData) ? text(appData.id) : undefined;
-  const injected =
-    isRec(appData) &&
-    ((appData.config as Rec | undefined)?.widgetConfig as Rec | undefined)
-      ?.enableForInjectedWidget === true;
+  const injected = injectedApp5x(appData);
   const patterns = new Set<string>();
   for (const app of records(jsonOf(evidence, "app-urls.json"))) {
     if (injected && text(app.id) === thisApp) continue;
@@ -335,5 +392,37 @@ export function frameCoverageFinding(args: {
       "Apty content inside these frames does not load. If none of them holds a step, tooltip or validation, this does not matter.",
     fix,
     evidence,
+  };
+}
+
+/**
+ * ADM5-04: an environment URL whose built pattern Chrome refuses. The
+ * Client build lists every Client-mode application's URLs, so one such URL
+ * anywhere in the tenant stops every Client built since from loading.
+ */
+export function rejectedPatternFinding5x(
+  evidence: ClientEvidence,
+  symptoms: readonly SymptomId[],
+): Finding | undefined {
+  const rejected = rejectedPatterns5x(evidence);
+  const [first] = rejected;
+  if (!first) return undefined;
+  return {
+    ruleId: "LD5-ADM5-04" as RuleId,
+    condition: "ADM5-04",
+    group: (groupsForVersion(symptoms, "5.x").includes("Load")
+      ? "Load"
+      : "Element") as CheckGroup,
+    subject: "client-match-patterns",
+    label: `An environment URL makes the Apty Client build one Chrome will not load (${first.pattern})`,
+    status: "fail",
+    reason: `The Client is built with <scheme>://<host>/* for every environment URL of the tenant's Client-mode applications. "${first.url}" gives ${first.pattern}, whose host has a * Chrome does not accept (only a whole * or a leading *. is allowed), and Chrome refuses an extension with one such pattern: a Client built since the URL was added does not install or update, and an installed one stays on its older build.`,
+    fix: `In Admin, Application settings → Configuration → Environments, write the URL with its exact host, or a leading *. for its subdomains (for example https://*.example.com/), then rebuild and publish the Apty Client.`,
+    evidence: rejected
+      .slice(0, MAX_LISTED)
+      .map(
+        (r) =>
+          `app-urls.json: application ${r.applicationId}: "${r.url}" builds ${r.pattern}`,
+      ),
   };
 }
