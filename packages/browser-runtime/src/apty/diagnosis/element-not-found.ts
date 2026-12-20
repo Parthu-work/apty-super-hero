@@ -146,6 +146,8 @@ interface Part {
   stepType?: string;
   /** The element's screen token as published, for the screen gate only (owner Q2). */
   screenToken?: unknown;
+  /** A 5.x attached step set to show outside the viewport: the player skips its visibility test (R1-m9). */
+  skipsHitTest?: true;
 }
 
 function where(part: Part): string {
@@ -221,6 +223,10 @@ function partsOf(kind: ElementKind, item: Rec, stepFile?: unknown): Part[] {
       n: i + 1,
       element: step.element,
       ...(typeof step.stepType === "string" ? { stepType: step.stepType } : {}),
+      // flow-step.mapper.ts:172: disablePerformHit is showWhenOutsideViewPort.
+      ...(step.showWhenOutsideViewPort === true
+        ? { skipsHitTest: true as const }
+        : {}),
     }));
   }
   const own: Part = { part: "own", n: 1, element: item.element };
@@ -1047,6 +1053,7 @@ async function selectorFinding(
           identificationType: type,
           screenTokens: capture.screenTokenFunction !== null,
           replayGaps: replayGapsOf(capture),
+          ...(part.skipsHitTest ? { skipsHitTest: true } : {}),
         })
       : {
           gates: [

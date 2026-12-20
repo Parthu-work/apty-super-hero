@@ -190,6 +190,8 @@ export interface CaptureContext {
   screenTokens: boolean;
   /** DOM settings the Agent cannot replay, so the selector Studio captures is not decided. */
   replayGaps: string[];
+  /** The step shows outside the viewport: the player skips its visibility test (AttachedStep.tsx:111-118). */
+  skipsHitTest?: boolean;
 }
 
 /** The DOM settings the Agent cannot replay when it simulates Studio's capture. */
@@ -266,22 +268,52 @@ function reachFinding(
     );
     return { ...out, halted: true };
   }
+  // The step skips the player's visibility test, so Studio's Not visible decides nothing for playback (R1-m9).
+  const skips = context.skipsHitTest === true;
+  const skipNote =
+    " This step is set to show outside the viewport, so the player skips this test and shows it anyway; only Studio shows Not visible.";
   if (reach.cssHidden) {
-    fail(
-      "captureCssHidden",
-      `${label}: the element is hidden by its style (transparent, or visibility: hidden), so Studio shows it as Not visible and the player does not show content on it. A transparent element can still be picked.`,
-      "Pick the element while it shows, or pick the visible element that wraps it.",
-    );
+    const detail = `${label}: the element is hidden by its style (transparent, or visibility: hidden), so Studio shows it as Not visible${skips ? "." : " and the player does not show content on it."} A transparent element can still be picked.${skips ? skipNote : ""}`;
+    if (skips) info("captureCssHidden", detail);
+    else
+      fail(
+        "captureCssHidden",
+        detail,
+        "Pick the element while it shows, or pick the visible element that wraps it.",
+      );
   }
   if (reach.hitPoints !== null && reach.hitPoints < 6) {
-    fail(
-      "captureCovered",
-      `${label}: only ${reach.hitPoints} of 9 points of the element are free; the rest are under ${reach.coveredBy ? `a <${reach.coveredBy}>` : "another element"}. Studio shows it as Not visible and the player does not show content on it (both need 6 of 9; a workflow step set to show outside the viewport skips this test). A click on the covered part picks what covers it.`,
-      "Close or move what covers the element (a dialog, a sticky bar, a transparent overlay) and check again; to pick it meanwhile, click a part of it that is free.",
-      { ...base, points: reach.hitPoints, cover: reach.coveredBy ?? "" },
-    );
+    const params = {
+      ...base,
+      points: reach.hitPoints,
+      cover: reach.coveredBy ?? "",
+    };
+    const coverFix =
+      "Close or move what covers the element (a dialog, a sticky bar, a transparent overlay) and check again; to pick it meanwhile, click a part of it that is free.";
+    const detail = `${label}: only ${reach.hitPoints} of 9 points of the element are free; the rest are under ${reach.coveredBy ? `a <${reach.coveredBy}>` : "another element"}. Studio shows it as Not visible${skips ? "" : " and the player does not show content on it (both need 6 of 9)"}. A click on the covered part picks what covers it.`;
+    if (skips) {
+      info("captureCovered", `${detail}${skipNote}`, params);
+    } else if (reach.coverFixed) {
+      // A fixed or sticky cover may clear once the player scrolls the element into view.
+      const evidence = [`${label}: captureCovered`];
+      out.gates.push(
+        gate(
+          "unknown",
+          "CAP-03",
+          "captureCovered",
+          `${detail} What covers it is fixed or sticky, and the player scrolls the element into view first, so it may not be covered then.`,
+          params,
+          evidence,
+        ),
+      );
+      out.candidates.push(cause("CAP-03", params, detail, coverFix, evidence));
+    } else {
+      fail("captureCovered", detail, coverFix, params);
+    }
   }
-  if (out.causes.length === 0) {
+  const notVisible =
+    reach.cssHidden || (reach.hitPoints !== null && reach.hitPoints < 6);
+  if (!notVisible) {
     // Out of view, the hit test did not run: open, never a pass (R1-M4).
     out.gates.push(
       reach.hitPoints === null

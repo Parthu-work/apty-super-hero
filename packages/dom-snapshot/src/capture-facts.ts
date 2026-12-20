@@ -34,6 +34,8 @@ export interface CaptureReach {
   hitPoints: number | null;
   /** The tag most of the other points land on. */
   coveredBy: string | null;
+  /** Every cover is in a fixed or sticky layer, which moves with the viewport: it may not cover the element once the player scrolls it into view (R1-m9). */
+  coverFixed: boolean;
   /** Of the same 9 points, those where the topmost element is the element itself: where a click picks it. */
   pickPoints: number | null;
   /** What most clicks on the element pick when they do not pick it. */
@@ -159,8 +161,19 @@ function mostCommon<T>(counts: Map<string, { n: number; value: T }>): T | null {
 
 type HitFacts = Pick<
   CaptureReach,
-  "hitPoints" | "coveredBy" | "pickPoints" | "pickedInstead"
+  "hitPoints" | "coveredBy" | "coverFixed" | "pickPoints" | "pickedInstead"
 >;
+
+/** The element or a box above it is position fixed or sticky. */
+function inFixedLayer(element: Element, view: Window): boolean {
+  let at: Element | null = element;
+  for (let depth = 0; at && depth < 64; depth++) {
+    const position = view.getComputedStyle(at).position;
+    if (position === "fixed" || position === "sticky") return true;
+    at = at.parentElement;
+  }
+  return false;
+}
 
 /**
  * Studio's and the player's visibility test (apty-dap
@@ -172,6 +185,7 @@ function hitTest(element: Element): HitFacts {
   const none: HitFacts = {
     hitPoints: null,
     coveredBy: null,
+    coverFixed: false,
     pickPoints: null,
     pickedInstead: null,
   };
@@ -189,6 +203,7 @@ function hitTest(element: Element): HitFacts {
   }
   let hits = 0;
   let picks = 0;
+  let fixedCovers = 0;
   const covers = new Map<string, { n: number; value: string }>();
   const instead = new Map<
     string,
@@ -210,6 +225,7 @@ function hitTest(element: Element): HitFacts {
     } else {
       const tag = top.tagName.toLowerCase();
       covers.set(tag, { n: (covers.get(tag)?.n ?? 0) + 1, value: tag });
+      if (inFixedLayer(top, view)) fixedCovers++;
     }
     const first = stack[0] ?? null;
     if (first === element) {
@@ -227,6 +243,7 @@ function hitTest(element: Element): HitFacts {
   return {
     hitPoints: hits,
     coveredBy: mostCommon(covers),
+    coverFixed: hits < 9 && fixedCovers === 9 - hits,
     pickPoints: picks,
     pickedInstead: picks > 0 ? null : mostCommon(instead),
   };

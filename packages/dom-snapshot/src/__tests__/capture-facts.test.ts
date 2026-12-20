@@ -161,6 +161,32 @@ describe("captureFacts: whether a click can reach the element", () => {
     expect(facts("#f").reach.hitPoints).toBeNull();
   });
 
+  it("R1-m9: says when every cover is in a fixed or sticky layer, which the player's scroll may clear", () => {
+    document.body.innerHTML = `
+      <div id="row"><input id="f"></div><header id="bar" style="position: sticky"><span id="logo"></span></header>
+      <div id="overlay"></div>`;
+    rectOf(document.getElementById("f")!, {
+      top: 10,
+      left: 10,
+      bottom: 30,
+      right: 110,
+      width: 100,
+      height: 20,
+    });
+    const coveredBy = (id: string) => {
+      (
+        document as Document & { elementsFromPoint: unknown }
+      ).elementsFromPoint = () => [document.getElementById(id)!];
+    };
+    coveredBy("logo");
+    expect(facts("#f").reach).toMatchObject({ hitPoints: 0, coverFixed: true });
+    coveredBy("overlay");
+    expect(facts("#f").reach).toMatchObject({
+      hitPoints: 0,
+      coverFixed: false,
+    });
+  });
+
   it("tells where a click lands apart from the visibility test: Studio picks the topmost element", () => {
     document.body.innerHTML = `
       <div id="row"><button id="b"><span id="label">Save</span></button><i id="icon"></i></div>`;
