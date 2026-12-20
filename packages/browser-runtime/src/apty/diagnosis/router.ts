@@ -366,6 +366,8 @@ const CAPTURE_TERMS = new RegExp(
 const CAPTURE_WORDS = new RegExp(
   [
     "\\b(?:can't|cannot|can not|unable to|not able to|could not|couldn't|won't|doesn't|does not|didn't)\\s+(?:pick|capture|highlight|select)\\b",
+    "\\b(?:won't|will not|doesn't|does not|didn't|did not) let me\\s+(?:pick|capture|highlight|select)\\b",
+    "\\b(?:can't|cannot|can not|couldn't|could not|won't) be (?:picked|captured|highlighted|selected)\\b",
     "\\b(?:picks?|selects?|highlights?|captures?)\\b[^.?!]{0,30}\\b(?:wrong|parent|whole|container)\\b",
     "\\bselects? the (?:container|parent|row|wrapper) instead of\\b",
     "\\b(?:yellow|highlight(?:ed)?) box (?:is )?on the wrong\\b",
