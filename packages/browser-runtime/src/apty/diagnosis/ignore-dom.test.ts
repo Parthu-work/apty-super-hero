@@ -100,6 +100,10 @@ describe("ADM5-03: 5.x Ignore DOM events as the player applies them", () => {
     expect(row?.reason).toContain(
       "Only a change made directly in a shadow root, or in <head> or <html> itself, still counts",
     );
+    // R2 nit: the step retry loop still runs for the wait time.
+    expect(row?.reason).toContain(
+      "A step is still tried once a second for the Workflow wait time",
+    );
   });
 
   it("names each condition the player reads differently", async () => {

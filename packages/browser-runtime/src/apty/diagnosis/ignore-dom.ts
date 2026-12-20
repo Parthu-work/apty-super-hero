@@ -431,7 +431,7 @@ export function ignoreDomFindings5x(evidence: ClientEvidence): Finding[] {
       subject: "page-tag",
       label: `An Ignore DOM events condition matches <${tag}>, so the player ignores almost every page change`,
       status: "fail",
-      reason: `The 5.x player ignores a change when its element or any element above it matches a condition. "${describe5x(page)}" matches <${tag}>${page.key === "tag" ? "" : " on this page"}, which is above every element, and the end of an animation under it is ignored too. Only a change made directly in a shadow root${tag === "body" ? ", or in <head> or <html> itself," : ""} still counts, so steps and tooltips are otherwise re-checked only on scroll or resize: an element that appears later is not found until then.`,
+      reason: `The 5.x player ignores a change when its element or any element above it matches a condition. "${describe5x(page)}" matches <${tag}>${page.key === "tag" ? "" : " on this page"}, which is above every element, and the end of an animation under it is ignored too. Only a change made directly in a shadow root${tag === "body" ? ", or in <head> or <html> itself," : ""} still counts. A step is still tried once a second for the Workflow wait time; after that, and for tooltips, the element is looked for again only on scroll or resize, so one that appears later is not found until then.`,
       fix: FIX_5X,
       evidence: [
         `app-data.json: config.domConfig.ignoreDomChangeConditions has ${describe5x(page)}`,
