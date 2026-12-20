@@ -699,8 +699,8 @@ shown only when no row anywhere in the check has a cause or a candidate
 and every element read for capture has a steady selector. The router sends
 capture wording here only with Studio or the picker in view, apart from
 capture jargon (nth-child, XPath empty, ignore rules, Capture Multiple).
-Freeze and disconnect words count only with a pick or capture verb close
-by; end-user, preview and Studio-UI wording ("the preview froze", "users
+Freeze words ("hangs", "freezes", "is slow") count only with a pick or
+capture verb close by, and disconnect wording alone does not route here; end-user, preview and Studio-UI wording ("the preview froze", "users
 cannot click the button", "Studio's save button") and page-wide picks,
 screenshots and date pickers keep their own route. Capture routing runs
 the selector check, so it needs a named item or step: CF-61 and CF-62 reach
