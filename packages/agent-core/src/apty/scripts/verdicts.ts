@@ -308,9 +308,12 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
       ),
     );
   }
+  // In the Apty frame and in the page, Sval copies top and parent as the
+  // live windows (sval 0.4.8): only the isolated world misses them.
+  const liveTop = entry.aptyFrame || entry.worldUnknown;
   const pageReads = [
     ...facts.windowReads.map((name) => `window.${name}`),
-    ...facts.topReads,
+    ...(liveTop ? [] : facts.topReads),
     ...facts.globalReads,
   ];
   if (entry.worldUnknown && pageReads.length > 0) {
@@ -340,9 +343,11 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
       allGuarded
         ? `the script tests ${pageReads[0]} with typeof before reading it, so it does not throw, but it runs in ${world}, where the page's own variables are undefined, so the guarded branch never runs.`
         : `the script reads ${pageReads[0]}${pageReads.length > 1 ? " and more" : ""}, but it runs in ${world}, where the page's own variables are undefined.`,
-      (entry.version === "4.x"
-        ? "Read the value from the DOM, or use the rule's window-variable input, which the player reads in the page."
-        : "Use apty.getWindowVar in a DOM_CHANGE or click script, or read the value from the DOM.") +
+      (entry.aptyFrame
+        ? "Reach the page through parent, which the player's frame keeps as the live page window: for example parent.g_form, or parent.document.querySelector('…') for its elements."
+        : entry.version === "4.x"
+          ? "Read the value from the DOM, or use the rule's window-variable input, which the player reads in the page."
+          : "Use apty.getWindowVar in a DOM_CHANGE or click script, or read the value from the DOM.") +
         jquery,
       [`page globals: ${pageReads.slice(0, 5).join(", ")}`],
     );

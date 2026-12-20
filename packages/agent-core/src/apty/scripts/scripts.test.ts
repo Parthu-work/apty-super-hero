@@ -641,6 +641,22 @@ describe("scriptVerdicts", () => {
     );
   });
 
+  it("R2-m1: in the Apty frame top. and parent. reads are live, and the fix reaches the page through parent", () => {
+    const frame = (source: string) =>
+      scriptVerdicts(
+        entry({
+          version: "4.x",
+          kind: "step",
+          wrapper: "step-4x",
+          source,
+          isolated: true,
+          aptyFrame: true,
+        }),
+      ).find((v) => v.ruleId === "SCR-06");
+    expect(frame("return top.g_form && parent.g_form")).toBeUndefined();
+    expect(frame("return g_form.x")?.fix).toContain("parent.g_form");
+  });
+
   it("R2-M5: a guarded-and-used page global is an SCR-06 candidate in the isolated world, in 5.x and 4.x", () => {
     const probe =
       "return typeof g_form !== 'undefined' && g_form.getValue('x') === 'y'";
