@@ -693,6 +693,27 @@ describe("scriptVerdicts", () => {
     }
   });
 
+  it("R2-M6: a bounded loop awaiting a delay its text does not give as a number is a candidate", () => {
+    const scr23 = (source: string) =>
+      scriptVerdicts(entry({ source })).find((v) => v.ruleId === "SCR-23");
+    for (const probe of [
+      "const wait=(ms)=>new Promise(r=>setTimeout(r,ms)); let n=0; while(n++<100){ if(document.querySelector('#a')) return true; await wait(1000) }",
+      "const D=1000; let n=0; while(n++<100){ await new Promise(r=>setTimeout(r,D)) }",
+      "function sleep(ms){ return new Promise(r=>setTimeout(r,ms)) } for (let i=0;i<100;i++){ await sleep(1000) }",
+      "for(;;){ await fetch('/x') }",
+    ]) {
+      expect(scr23(probe), probe).toMatchObject({
+        status: "fail",
+        inferred: true,
+      });
+    }
+    expect(
+      scr23(
+        "for (const id of ['a', 'b']) { await new Promise((r) => setTimeout(r, 100)) } return true",
+      ),
+    ).toBeUndefined();
+  });
+
   it("R1-C SCR-23: judges a loop by its passes times its wait, and an open while loop as polling", () => {
     const wait = (ms: number) =>
       `await new Promise((r) => setTimeout(r, ${ms}))`;

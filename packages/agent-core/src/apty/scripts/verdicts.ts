@@ -375,6 +375,22 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
       inferred: true,
     });
   }
+  const unknownWait =
+    entry.wrapper === "async-5x" &&
+    !polls &&
+    !boundedTooLong &&
+    facts.boundedLoopWaitUnknown;
+  if (unknownWait) {
+    out.push({
+      ...fail(
+        "SCR-23",
+        "the script waits in a loop, and how long each pass waits is not given as a number; the player stops waiting after 5 s and reads its result as null.",
+        "Make sure the loop ends within 5 s, or read the value once without waiting, and publish.",
+        ["await inside a bounded loop, with a delay the Agent cannot read"],
+      ),
+      inferred: true,
+    });
+  }
   if (boundedTooLong) {
     const seconds = Math.round(facts.boundedLoopWaitMs / 100) / 10;
     out.push(

@@ -45,6 +45,8 @@ export interface ScriptFacts {
   boundedLoopWaitMs: number;
   /** SCR-23: a while or do-while with no literal bound awaits on each pass (a poll). */
   awaitsInOpenWhile: boolean;
+  /** SCR-23: a loop with a fixed bound awaits a delay its text does not give as a number (a helper, a named delay). */
+  boundedLoopWaitUnknown: boolean;
   /** Globals set through `window.x = …` (or `globalThis`, `self`). */
   windowWrites: string[];
   /** 4.x `letzNavApi.sendUserAction(…)`, `letzNavApi.flow.goto(…)`, `pauseFlow()` and `fail()` calls, with their first argument when it is a literal. */
@@ -713,6 +715,65 @@ function repeats(loop: Node & Record<string, unknown>, child: Node): boolean {
   return boundOf(loop) === undefined;
 }
 
+const callsSetTimeout = (node: Node): boolean => {
+  const n = node as Node & Record<string, unknown>;
+  if (
+    n.type === "CallExpression" &&
+    (n.callee as Node & { name?: string }).name === "setTimeout"
+  ) {
+    return true;
+  }
+  return childrenOf(node).some(callsSetTimeout);
+};
+
+/** The script's own functions that wait with setTimeout: `const wait = (ms) => new Promise((r) => setTimeout(r, ms))`. */
+function delayHelpersOf(body: Node): Set<string> {
+  const helpers = new Set<string>();
+  const visit = (node: Node) => {
+    const n = node as Node & Record<string, unknown>;
+    const id = n.id as (Node & { name?: string }) | undefined;
+    if (n.type === "FunctionDeclaration" && id?.name && callsSetTimeout(n)) {
+      helpers.add(id.name);
+    }
+    const init = n.init as Node | undefined;
+    if (
+      n.type === "VariableDeclarator" &&
+      id?.name &&
+      init &&
+      FUNCTION_TYPES.has(init.type) &&
+      callsSetTimeout(init)
+    ) {
+      helpers.add(id.name);
+    }
+    for (const child of childrenOf(node)) visit(child);
+  };
+  visit(body);
+  return helpers;
+}
+
+/** Under `node`: a setTimeout whose delay is not a number, or an awaited call to one of the script's delay helpers. */
+function unknownDelayUnder(node: Node, helpers: ReadonlySet<string>): boolean {
+  const n = node as Node & Record<string, unknown>;
+  if (n.type === "CallExpression") {
+    const callee = n.callee as Node & { name?: string };
+    const delay = (n.arguments as Array<Node & Record<string, unknown>>)[1];
+    if (
+      callee.name === "setTimeout" &&
+      !(delay?.type === "Literal" && typeof delay.value === "number")
+    ) {
+      return true;
+    }
+  }
+  if (n.type === "AwaitExpression") {
+    const call = n.argument as (Node & Record<string, unknown>) | undefined;
+    const name = (call?.callee as (Node & { name?: string }) | undefined)?.name;
+    if (call?.type === "CallExpression" && name && helpers.has(name)) {
+      return true;
+    }
+  }
+  return childrenOf(node).some((child) => unknownDelayUnder(child, helpers));
+}
+
 /** The longest literal `setTimeout` delay anywhere under `node`, in ms. */
 function longestTimeoutUnder(node: Node): number {
   let longest = 0;
@@ -839,6 +900,7 @@ export function staticFacts(body: Node): ScriptFacts {
     awaitsInLoop: false,
     boundedLoopWaitMs: 0,
     awaitsInOpenWhile: false,
+    boundedLoopWaitUnknown: false,
     windowWrites: [],
     apiCalls: [],
     lookups: [],
@@ -853,6 +915,7 @@ export function staticFacts(body: Node): ScriptFacts {
   const topReads = new Set<string>();
   const notElement = new Set<NotElementReturn>();
   const nonElements = constNonElements(body);
+  const delayHelpers = delayHelpersOf(body);
   const writes = new Set<string>();
   // `window.x = …` writes the value; it is not a read (SCR-07, not SCR-06).
   const written = new Set<Node>();
@@ -880,12 +943,15 @@ export function staticFacts(body: Node): ScriptFacts {
       if (bound !== undefined && awaitsUnder(body)) {
         const total = bound * longestTimeoutUnder(body);
         if (total > facts.boundedLoopWaitMs) facts.boundedLoopWaitMs = total;
+        if (unknownDelayUnder(body, delayHelpers)) {
+          facts.boundedLoopWaitUnknown = true;
+        }
       }
-      if (
-        bound === undefined &&
-        (n.type === "WhileStatement" || n.type === "DoWhileStatement") &&
-        awaitsUnder(body)
-      ) {
+      const open =
+        n.type === "WhileStatement" ||
+        n.type === "DoWhileStatement" ||
+        (n.type === "ForStatement" && !n.test);
+      if (bound === undefined && open && awaitsUnder(body)) {
         facts.awaitsInOpenWhile = true;
       }
     }
