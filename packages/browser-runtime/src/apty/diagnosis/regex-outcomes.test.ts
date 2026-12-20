@@ -116,6 +116,24 @@ describe("withRegexOutcomes: the 5.x restriction patterns on the application's e
     const read = await withRegexOutcomes(files, undefined, runner);
     expect(read.restrictionReach).toEqual({ "/home$": "not-every" });
   });
+
+  it("R2-m12: a pattern that needs a separator or a path after the URL does not reach every page", async () => {
+    const patterns = [
+      "/home(/.*)?$",
+      "/home(/|$)",
+      "/home(?!\\w)",
+      "x\\.example\\.com/home(?:/aptyfill)?$",
+    ];
+    const files = restricted(patterns);
+    const appData = files.files["app-data.json"]?.json as {
+      environments: { urls: string[] }[];
+    };
+    appData.environments = [{ urls: ["https://x.example.com/home"] }];
+    const read = await withRegexOutcomes(files, undefined, runner);
+    expect(read.restrictionReach).toEqual(
+      Object.fromEntries(patterns.map((p) => [p, "not-every"])),
+    );
+  });
 });
 
 describe("withValidatorRegex (V5-09, D-12: a validation's format compiles only in the worker)", () => {
