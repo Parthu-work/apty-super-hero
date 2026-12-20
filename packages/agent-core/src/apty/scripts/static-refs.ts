@@ -715,8 +715,68 @@ function literalBound(test: unknown): number | undefined {
   return undefined;
 }
 
+const numberLiteral = (node: unknown): number | undefined => {
+  const n = node as (Node & Record<string, unknown>) | null | undefined;
+  return n?.type === "Literal" && typeof n.value === "number"
+    ? n.value
+    : undefined;
+};
+
+/** `for (let i = S; i < N; i++)`: its passes from S, N and the step; undefined unless all are literal. */
+function counterPasses(
+  loop: Node & Record<string, unknown>,
+): number | undefined {
+  const init = loop.init as (Node & Record<string, unknown>) | null;
+  const declared =
+    init?.type === "VariableDeclaration"
+      ? ((init.declarations as (Node & Record<string, unknown>)[])[0] ?? null)
+      : null;
+  const name = (declared?.id as { name?: string } | undefined)?.name;
+  const start = numberLiteral(declared?.init);
+  const test = loop.test as (Node & Record<string, unknown>) | null;
+  const update = loop.update as (Node & Record<string, unknown>) | null;
+  if (
+    name === undefined ||
+    start === undefined ||
+    test?.type !== "BinaryExpression"
+  )
+    return undefined;
+  if ((test.left as { name?: string }).name !== name) return undefined;
+  const end = numberLiteral(test.right);
+  const step =
+    update?.type === "UpdateExpression"
+      ? update.operator === "++"
+        ? 1
+        : -1
+      : update?.type === "AssignmentExpression" &&
+          (update.operator === "+=" || update.operator === "-=")
+        ? (numberLiteral(update.right) ?? 0) *
+          (update.operator === "+=" ? 1 : -1)
+        : undefined;
+  if (end === undefined || !step) return undefined;
+  const span =
+    test.operator === "<" || test.operator === "<="
+      ? step > 0
+        ? end - start
+        : undefined
+      : test.operator === ">" || test.operator === ">="
+        ? step < 0
+          ? start - end
+          : undefined
+        : undefined;
+  if (span === undefined) return undefined;
+  const stride = Math.abs(step);
+  if (test.operator === "<=" || test.operator === ">=") {
+    return span < 0 ? 0 : Math.floor(span / stride) + 1;
+  }
+  return span <= 0 ? 0 : Math.ceil(span / stride);
+}
+
 /** How many passes a loop makes when its text says so: a literal bound, or a for-of over an array literal. */
 function boundOf(loop: Node & Record<string, unknown>): number | undefined {
+  if (loop.type === "ForStatement") {
+    return counterPasses(loop) ?? literalBound(loop.test);
+  }
   if (loop.type === "ForOfStatement") {
     const list = loop.right as Node & Record<string, unknown>;
     return list.type === "ArrayExpression"

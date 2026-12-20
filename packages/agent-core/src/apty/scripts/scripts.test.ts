@@ -766,6 +766,19 @@ describe("scriptVerdicts", () => {
     );
     expect(long).toMatchObject({ ruleId: "SCR-23", status: "fail" });
     expect(long?.summary).toMatch(/about 100 s in all/);
+    // R2 nit: a counter's passes run from its start, not from 0.
+    for (const [loop, passes] of [
+      ["let i = 90; i < 100; i++", 10],
+      ["let i = 10; i > 0; i--", 10],
+      ["let i = 0; i <= 10; i += 5", 3],
+    ] as const) {
+      const [row] = scriptVerdicts(
+        entry({ source: `for (${loop}) { ${wait(2000)} } return true` }),
+      );
+      expect(row?.evidence, loop).toContain(
+        `loop passes × delay ≈ ${passes * 2000} ms`,
+      );
+    }
     const poll = scriptVerdicts(
       entry({
         source: "while (true) { if (await fetch('/x')) break } return true",
