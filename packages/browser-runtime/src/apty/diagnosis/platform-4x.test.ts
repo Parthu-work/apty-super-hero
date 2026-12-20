@@ -588,7 +588,7 @@ describe("Block B-4 4.x flow, list and step rows (D-04 … D-39)", () => {
 
     expect(labels(["S-ADMIN"])).toEqual([
       "“Reduce Workflow auto-scroll animation” has no effect (its feature flag is off)",
-      "Third-party analytics is set up in Admin but sends nothing (its feature flag is off)",
+      "app-data.json enables third-party analytics, but nothing is sent (its feature flag is off)",
       "Pulse is on in Admin but never shows (its feature flag is off)",
     ]);
     expect(labels(["S-STEP"])).toEqual([

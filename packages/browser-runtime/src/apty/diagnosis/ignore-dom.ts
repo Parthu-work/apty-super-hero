@@ -10,7 +10,8 @@
  * `className` key never matches (`getAttribute("className")`). A tag is
  * compared lower-cased, exactly or as a plain substring. A change is
  * ignored when its target or any ancestor matches, so a condition matching
- * `<html>` or `<body>` hides every change.
+ * `<html>` or `<body>` hides every change, and the end of every animation
+ * under it (`dom-change.service.ts:158-161`), leaving scroll and resize.
  *
  * 4.x (apty-assist `services/dom-tracking.service.ts:37-79, 130-152`):
  * only each change's own target is tested, lower-cased for a tag, and the
@@ -98,6 +99,9 @@ function lossOf(c: Condition5x): string | undefined {
   if (NEGATIVE[c.operator]) {
     return `applied as "${NEGATIVE[c.operator]}": the player drops the negation, so it ignores the elements it was meant to keep`;
   }
+  if (c.key === "tag" && c.values.some((v) => v !== v.toLowerCase())) {
+    return "never matches an upper-case value: the player compares tags in lower case";
+  }
   if (c.inAnd)
     return "applied on its own: the player treats an AND group as OR";
   return undefined;
@@ -127,7 +131,7 @@ export function ignoreDomFindings5x(evidence: ClientEvidence): Finding[] {
       subject: "page-tag",
       label: `An Ignore DOM events condition matches <${tag}>, so the player ignores every page change`,
       status: "fail",
-      reason: `The 5.x player ignores a change when its element or any element above it matches a condition. "${describe5x(page)}" matches <${tag}>, which is above every element, so steps and tooltips are re-checked only on scroll, resize or an animation's end: an element that appears later is not found until then.`,
+      reason: `The 5.x player ignores a change when its element or any element above it matches a condition. "${describe5x(page)}" matches <${tag}>, which is above every element, and the end of an animation under it is ignored too, so steps and tooltips are re-checked only on scroll or resize: an element that appears later is not found until then.`,
       fix: FIX_5X,
       evidence: [
         `app-data.json: config.domConfig.ignoreDomChangeConditions has ${describe5x(page)}`,

@@ -438,27 +438,33 @@ const GREEN_IN_STUDIO = /\b(?:green|valid(?:ates)?) in studio\b/;
 
 /**
  * An ask to audit the Admin configuration: the published settings, not one
- * item. A content noun ("the tooltip settings") is about that item, so only
- * the explicit "admin config/settings" counts with one.
+ * item. Every phrase but "config issue" names what is configured (the app,
+ * widget, tenant, Apty, Admin), so "the tooltip settings", "is the SSO
+ * configured correctly" or "a misconfigured segment" stay with their own
+ * route, and Admin's own pages ("the admin settings page is blank") are
+ * Admin UI, not its configuration. "Error" is left to the logs check.
  */
-const ADMIN_EXPLICIT = /\badmin (?:config(?:uration)?s?|settings?|side)\b/gi;
+const SCOPE = String.raw`(?:application|app|widget|tenant|apty|admin|dom)`;
 const ADMIN_ASK = new RegExp(
   [
-    String.raw`\b(?:check|audit|review|verify|validate|inspect|go through|look (?:at|over)|sanity[- ]check)\b[^.?!]{0,40}?\b(?:application|app|widget|tenant|apty|dom)\s+(?:config(?:uration)?s?|settings?|set ?up)\b`,
-    String.raw`\b(?:is|are)\b[^.?!]{0,30}?\bconfigured (?:right|correctly|properly)\b`,
-    String.raw`\b(?:misconfigur\w*|m[i]s-configur\w*|wrong(?:ly)? configured|config(?:uration)? (?:issue|problem|error)s?)\b`,
+    String.raw`\badmin (?:config(?:uration)?s?|settings?|side)\b(?! (?:page|screen|tab|ui)\b)`,
+    String.raw`\b(?:check|audit|review|verify|validate|inspect|go through|look (?:at|over)|sanity[- ]check)\b[^.?!]{0,40}?\b${SCOPE}\s+(?:config(?:uration)?s?|settings?|set ?up)\b`,
+    String.raw`\b(?:is|are) (?:the |our |this |my )?${SCOPE}\b[^.?!]{0,20}?\bconfigured (?:right|correctly|properly)\b`,
+    String.raw`\b${SCOPE} (?:is |seems |looks )?(?:misconfigur\w*|m[i]s-configur\w*|wrong(?:ly)? configured)\b`,
   ].join("|"),
   "gi",
 );
+/** Unscoped, so only when the message names no content item. */
+const CONFIG_ISSUE = /\bconfig(?:uration)? (?:issue|problem)s?\b/gi;
 
 /** The message without its Admin-audit wording, or undefined when it has none. */
 function withoutAdminAsk(message: string): string | undefined {
   const lower = message.toLowerCase();
   if (HOW_TO.test(lower) || STUDIO_UI.test(lower)) return undefined;
-  const scoped = kindIn(lower) === undefined;
-  const pattern = scoped
-    ? new RegExp(`${ADMIN_EXPLICIT.source}|${ADMIN_ASK.source}`, "gi")
-    : new RegExp(ADMIN_EXPLICIT.source, "gi");
+  const pattern =
+    kindIn(lower) === undefined
+      ? new RegExp(`${ADMIN_ASK.source}|${CONFIG_ISSUE.source}`, "gi")
+      : new RegExp(ADMIN_ASK.source, "gi");
   const rest = message.replace(pattern, " ");
   return rest === message ? undefined : rest;
 }

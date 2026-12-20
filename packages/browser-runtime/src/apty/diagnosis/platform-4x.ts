@@ -149,9 +149,13 @@ const inHostPermissions = (url: URL) =>
 function hostedContentRow(input: Platform4xInput): Finding | undefined {
   const page = input.page;
   // main.bootstrap.ts:139-150: content moves to hostedContentUrl only for a self-hosted Client build.
-  const selfHosted = page.selfHosted ?? flagOn(flags(input), "selfHosted");
+  const selfHosted = page.selfHosted === true;
   if (page.mode !== "extension" || !selfHosted || !page.url) return undefined;
-  const hosted = hostedContentUrlOf(input.evidence, page.url);
+  const hosted = hostedContentUrlOf(
+    input.evidence,
+    page.url,
+    page.embeddedAppUrls,
+  );
   let url: URL;
   try {
     url = new URL(hosted ?? "");
@@ -623,7 +627,7 @@ function behaviourFlagRows(input: Platform4xInput): Finding[] {
 }
 
 const NO_EFFECT_FIX = (flag: string) =>
-  `This setting works only when Apty turns on the ${flag} feature flag for the tenant: ask Apty support (feature flags are not Admin settings), or clear the setting.`;
+  `This setting works only when Apty turns on the ${flag} feature flag for the tenant: ask Apty support, as feature flags are not Admin settings. 4.x Admin hides the setting while the flag is off, so it cannot be cleared there.`;
 
 /**
  * ADM4-04: an Admin setting the 4.x player reads only when its feature flag
@@ -680,7 +684,7 @@ function adminFlagRows(input: Platform4xInput): Finding[] {
     out.push({
       ...row("LD4-ADM4-04", "ADM4-04", "Platform", "third-party-analytics"),
       label:
-        "Third-party analytics is set up in Admin but sends nothing (its feature flag is off)",
+        "app-data.json enables third-party analytics, but nothing is sent (its feature flag is off)",
       status: "info",
       reason: NO_EFFECT_FIX("thirdPartyAnalytics"),
       evidence: [

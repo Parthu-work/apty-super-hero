@@ -320,7 +320,11 @@ function embeddedUrlsFinding(input: Load4xInput): Finding | undefined {
     };
   }
   const text = (r: EnvResolution4x) =>
-    typeof r === "string" ? "no match" : r.label;
+    r === "invalid"
+      ? "no application (a URL pattern that is not a valid regular expression stops the search)"
+      : typeof r === "string"
+        ? "no match"
+        : r.label;
   const evidence = [
     `${where}'s app-urls: ${text(own)}`,
     `app-urls.json: ${text(published)}`,
@@ -342,19 +346,22 @@ function embeddedUrlsFinding(input: Load4xInput): Finding | undefined {
   }
   const fix =
     input.page.mode === "injected"
-      ? "In 4.x Admin, Downloads → Rebuild extensions (it rewrites the injected hook's app-urls), or replace the page's injected hook with the current one from Admin; do not edit the hook by hand."
-      : "In 4.x Admin, Downloads → Rebuild extensions, then redeploy the Apty Client: the installed package still carries the old environment URLs.";
-  if (own === "none") {
+      ? "In 4.x Admin, Downloads → Rebuild (it rewrites the injected hook's app-urls), or replace the page's injected hook with the current one from Admin; do not edit the hook by hand."
+      : "In 4.x Admin, Downloads → Rebuild, then redeploy the Apty Client: the installed package still carries the old environment URLs.";
+  if (own === "none" || own === "invalid") {
     return {
       ...base,
-      label: `${where === "the page's injected hook" ? "The injected hook" : "The installed Client"} carries old environment URLs, which do not match this page`,
+      label:
+        own === "invalid"
+          ? `${where === "the page's injected hook" ? "The injected hook's" : "The installed Client's"} app-urls has a URL pattern that stops the player's search`
+          : `${where === "the page's injected hook" ? "The injected hook" : "The installed Client"} carries old environment URLs, which do not match this page`,
       status: "fail",
-      reason: `The 4.x player matches the page against ${where}'s own app-urls before app-urls.json. That copy matches no environment here, while app-urls.json matches ${text(published)}, so nothing loads on this page.`,
+      reason: `The 4.x player matches the page against ${where}'s own app-urls before app-urls.json. That copy gives ${text(own)} here, while app-urls.json gives ${text(published)}, so nothing loads on this page.`,
       fix,
       evidence,
     };
   }
-  if (published === "none") {
+  if (published === "none" || published === "invalid") {
     return {
       ...base,
       label:
@@ -607,12 +614,21 @@ function oneXFinding(input: Load4xInput): Finding | undefined {
   };
 }
 
-/** The matched environment's hostedContentUrl in app-urls.json (env keys in the player's text order). */
+/**
+ * The matched environment's hostedContentUrl, env keys in the player's text
+ * order. The player walks the Client's own app-urls list first and
+ * app-urls.json only when it is empty (main.bootstrap.ts:141, 276-285).
+ */
 export function hostedContentUrlOf(
   evidence: GroupInputBase["evidence"],
   pageUrl: string,
+  embedded?: unknown,
 ): string | undefined {
-  for (const app of records(jsonOf(evidence, "app-urls.json"))) {
+  const apps =
+    Array.isArray(embedded) && embedded.length > 0
+      ? embedded
+      : jsonOf(evidence, "app-urls.json");
+  for (const app of records(apps)) {
     const envs = isRec(app.environments) ? app.environments : {};
     for (const id of textOrder(Object.keys(envs))) {
       const env = envs[id];
@@ -656,7 +672,11 @@ function selfHostedFinding(input: Load4xInput): Finding {
   }
   if (client === true) {
     const hosted = input.page.url
-      ? hostedContentUrlOf(input.evidence, input.page.url)
+      ? hostedContentUrlOf(
+          input.evidence,
+          input.page.url,
+          input.page.embeddedAppUrls,
+        )
       : undefined;
     return {
       ...base,

@@ -1049,8 +1049,23 @@ describe("Admin configuration asks", () => {
     "settings dropdown in Studio",
     "check the setup",
     "check the tooltip settings",
+    "the admin settings page is blank",
+    "is the SSO configured correctly?",
+    "the misconfigured segment hides the tooltip",
   ])("does not route %j to the Admin audit", (message) => {
     expect(symptoms(message)).not.toContain("S-ADMIN");
+  });
+
+  it("leaves a config error in the logs to the logs check", () => {
+    expect(
+      symptoms("there are configuration errors in the console logs"),
+    ).toEqual(["S-LOGS"]);
+  });
+
+  it("runs the Admin audit beside a content symptom when the ask names the app", () => {
+    expect(
+      symptoms("the workflow is not showing, is the app configured correctly?"),
+    ).toContain("S-ADMIN");
   });
 
   it("runs the reported symptom and the Admin audit for a combined ask", () => {

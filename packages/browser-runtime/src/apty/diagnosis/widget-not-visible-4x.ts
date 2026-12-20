@@ -229,6 +229,8 @@ const otherScheme = (url: string) =>
 export type EnvResolution4x =
   | { app: string; env: string; label: string }
   | "none"
+  /** A pattern that is not a valid regular expression throws, and the player loads no application. */
+  | "invalid"
   | "open";
 
 export function resolveEnvironment4x(
@@ -247,7 +249,8 @@ export function resolveEnvironment4x(
       label: pick.chosen.label,
     };
   }
-  return "none" in pick ? "none" : "open";
+  if ("none" in pick) return "none";
+  return "invalid" in pick ? "invalid" : "open";
 }
 
 /** Environment URLs that miss the page only by letter case or scheme: the player compares both exactly (url-helpers.ts:82-96). */

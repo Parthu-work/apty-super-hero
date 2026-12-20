@@ -36,8 +36,8 @@ const globMatches = (glob: string, value: string) =>
 
 /**
  * Whether a Chrome match pattern covers a frame's address (origin and path;
- * the query and fragment are not kept). The port is not compared. A
- * pattern with no scheme is read as matching both http and https.
+ * the query and fragment are not kept). A port in the pattern must match;
+ * a pattern with no port or no scheme matches any port, or http and https.
  */
 export function matchPatternCovers(pattern: string, frameUrl: string): boolean {
   const withScheme = /^[a-z*]+:\/\//i.test(pattern)
@@ -54,6 +54,10 @@ export function matchPatternCovers(pattern: string, frameUrl: string): boolean {
   }
   const frameScheme = url.protocol.slice(0, -1);
   if (scheme !== "*" && scheme !== frameScheme) return false;
+  // Chrome honours an explicit port; a pattern without one matches any.
+  const port = /:(\d+)$/.exec(host)?.[1];
+  const framePort = url.port || (frameScheme === "https" ? "443" : "80");
+  if (port !== undefined && port !== framePort) return false;
   const bareHost = host.replace(/:\d+$/, "").toLowerCase();
   const frameHost = url.hostname.toLowerCase();
   const hostOk =
@@ -223,8 +227,8 @@ export function frameCoverageFinding(args: {
     };
   }
   const caveat = four
-    ? "The Agent compares the published lists: the installed Client may be older, and other applications' cross-origin iframe URLs are not in the files."
-    : "The Agent compares the published environment URLs: the installed Client may be older, and other applications' injected setting is not in the files.";
+    ? "The Agent compares the published lists. The Client is also built from each application's root and pre-production URLs, its disabled environments and other applications' cross-origin iframe URLs, none of which is in the files, and leaves out Injected-mode applications; the installed Client may also be older."
+    : "The Agent compares the published environment URLs. The Client also takes desktop and mobile applications' URLs, which app-urls.json does not list, and leaves out Injected-mode applications, which the files show only for this one; the installed Client may also be older.";
   const host = (() => {
     try {
       const url = new URL(uncovered[0] ?? "");
@@ -234,7 +238,7 @@ export function frameCoverageFinding(args: {
     }
   })();
   const fix = four
-    ? `In 4.x Admin, Manage Application → Cross-origin iframe URLs, add ${host}, then Downloads → Rebuild extensions and redeploy the Apty Client: the installed Client only runs in the URLs it was built with.`
+    ? `In 4.x Admin, General Settings → Cross Origin IFrame URLs → Manage, add ${host}, then Downloads → Rebuild and redeploy the Apty Client: the installed Client only runs in the URLs it was built with.`
     : `In Admin, Application settings → Configuration → Environments, add ${host} to the environment's URLs (5.x has no separate cross-origin list: the Client is built from the environment URLs' hosts), then rebuild and redeploy the Apty Client.`;
   const evidence = [
     ...listed(uncovered).map(

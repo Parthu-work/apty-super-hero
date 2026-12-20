@@ -17,7 +17,9 @@ describe("matchPatternCovers (Chrome match patterns)", () => {
     ["https://*.force.com/*", "https://notforce.com/", false],
     ["*://pay.example.com/*", "http://pay.example.com/x", true],
     ["https://pay.example.com/*", "http://pay.example.com/x", false],
-    ["https://pay.example.com:8443/*", "https://pay.example.com/x", true],
+    ["https://pay.example.com:8443/*", "https://pay.example.com/x", false],
+    ["https://pay.example.com:8443/*", "https://pay.example.com:8443/x", true],
+    ["https://pay.example.com:443/*", "https://pay.example.com/x", true],
     ["https://pay.example.com/app/*", "https://pay.example.com/other", false],
     ["pay.example.com/*", "https://pay.example.com/x", true],
     ["https://acme-*.example.com/*", "https://acme-1.example.com/", false],
@@ -89,7 +91,7 @@ describe("frameCoverageFinding (ADM4-01, ADM5-01)", () => {
       group: "Load",
       evidence: [
         "frame: https://pay.example.com/checkout: no environment or cross-origin iframe URL covers it",
-        expect.stringContaining("the installed Client may be older"),
+        expect.stringContaining("the installed Client may also be older"),
       ],
     });
   });

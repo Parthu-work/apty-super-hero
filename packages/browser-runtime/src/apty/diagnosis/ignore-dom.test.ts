@@ -72,15 +72,21 @@ describe("ADM5-03: 5.x Ignore DOM events as the player applies them", () => {
     ]);
   });
 
-  it("says nothing for plain positive conditions, an upper-case tag or no conditions", () => {
+  it("notes an upper-case tag, and says nothing for plain positive conditions or none", () => {
     expect(
       with5x({
         type: "group",
         operator: "OR",
-        children: [
-          condition("tag", "eq", "BODY"),
-          condition("id", "regex", "^clock"),
-        ],
+        children: [condition("tag", "eq", "BODY")],
+      })[0]?.evidence,
+    ).toEqual([
+      'tag eq "BODY": never matches an upper-case value: the player compares tags in lower case',
+    ]);
+    expect(
+      with5x({
+        type: "group",
+        operator: "OR",
+        children: [condition("id", "regex", "^clock")],
       }),
     ).toEqual([]);
     expect(with5x(null)).toEqual([]);
