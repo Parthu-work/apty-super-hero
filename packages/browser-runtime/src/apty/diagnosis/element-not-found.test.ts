@@ -1782,4 +1782,13 @@ describe("ADM5-03 on the target: Ignore DOM events conditions and the elements a
     ]);
     expect(rows(cutWalk)[0]?.detail).toContain("too long to read in full");
   });
+
+  it("R2-m22: a match on the target itself says changes to it or inside it, not its appearing", async () => {
+    const { result } = await run(
+      ignoring(condition("id", "eq", "lead-source")),
+    );
+    const [row] = rows(result);
+    expect(row?.detail).toContain("every change to it or inside it");
+    expect(row?.detail).not.toContain("when the element appears");
+  });
 });

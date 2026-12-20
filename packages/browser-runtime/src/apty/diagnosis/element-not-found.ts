@@ -961,7 +961,9 @@ async function ignoreDomFinding(
     found.depth === 0 ? "it" : `${element}, ${found.depth} level(s) above it`;
   const detail = pageWide
     ? `${label}: the Ignore DOM events condition ${found.condition} matches ${element}, which is above every element, so the 5.x player ignores almost every change on the page (the Ignore DOM events row under Steps says what still counts).`
-    : `${label}: the Ignore DOM events condition ${found.condition} matches ${place}. The 5.x player ignores every change inside that element, and the end of an animation there, so when the element appears or changes there the player looks for it again only after a change elsewhere on the page, a scroll or a resize.`;
+    : found.depth === 0
+      ? `${label}: the Ignore DOM events condition ${found.condition} matches it. The 5.x player ignores every change to it or inside it, and the end of an animation there, so after such a change it looks for the element again only after a change elsewhere on the page, a scroll or a resize. Adding the element is a change to the element above it, which this condition does not hide.`
+      : `${label}: the Ignore DOM events condition ${found.condition} matches ${place}. The 5.x player ignores every change inside that element, and the end of an animation there, so when the element appears or changes there the player looks for it again only after a change elsewhere on the page, a scroll or a resize.`;
   const params = { ...base, element, condition: found.condition };
   const evidence = [
     `app-data.json: config.domConfig.ignoreDomChangeConditions has ${found.condition}`,
