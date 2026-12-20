@@ -277,6 +277,25 @@ function ssoFinding(input: Load4xInput): Finding | undefined {
 }
 
 /**
+ * app-urls.json without its disabled environments: the embedded copy and a
+ * Rebuild keep only enabled ones (applications.helper.repo.ts:31), while
+ * some saves publish them all (applications.handlers.ts:495-500) (R1-m3).
+ */
+function enabledOnly(apps: unknown): unknown {
+  return records(apps).map((app) => {
+    const environments = isRec(app.environments) ? app.environments : {};
+    return {
+      ...app,
+      environments: Object.fromEntries(
+        Object.entries(environments).filter(
+          ([, env]) => !(isRec(env) && env.enableEnvironment === false),
+        ),
+      ),
+    };
+  });
+}
+
+/**
  * ADM4-02: the page's config carries its own app-urls (config.json in
  * Extension mode, the hook's data-app-urls in Injected mode), which the 4.x
  * player matches before app-urls.json; an empty one falls back to the file
@@ -308,7 +327,11 @@ function embeddedUrlsFinding(input: Load4xInput): Finding | undefined {
   const own = resolveEnvironment4x(input.evidence, embedded, url);
   const file = fileOf(input.evidence, "app-urls.json");
   if (file.status !== "ok") return undefined;
-  const published = resolveEnvironment4x(input.evidence, file.json, url);
+  const published = resolveEnvironment4x(
+    input.evidence,
+    enabledOnly(file.json),
+    url,
+  );
   if (own === "open" || published === "open") {
     return {
       ...base,

@@ -314,6 +314,26 @@ describe("4.x Load and Widget groups (WP9)", () => {
     );
   });
 
+  it("R1-m3: ADM4-02 does not blame the Client when the page matches only a disabled environment", () => {
+    const out = run(
+      (f) => {
+        const apps = f["app-urls.json"] as Rec[];
+        const crm = apps[0] as Rec;
+        const envs = crm.environments as Record<string, Rec>;
+        envs["1"] = { ...(envs["1"] as Rec), enableEnvironment: false };
+      },
+      {
+        url: PAGE,
+        mode: "extension",
+        // A Rebuild keeps only enabled environments (applications.helper.repo.ts:31).
+        embeddedAppUrls: [
+          { id: 301, environments: { 2: { url: "uat.crm.example.com" } } },
+        ],
+      },
+    );
+    expect(row(out, "LD4-ADM4-02")?.status).not.toBe("fail");
+  });
+
   it("P4-05: says the SelfHosted flag moves content only for a self-hosted Client build", () => {
     const on = (f: Files) => flag(f, "selfHosted", true);
     const p405 = (selfHosted?: boolean) =>

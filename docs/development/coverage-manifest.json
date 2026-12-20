@@ -5483,7 +5483,7 @@
       "id": "ADM4-02",
       "aliases": [],
       "version": "4.x",
-      "condition": "The 4.x player matches the page against the app-urls the page's config carries (Extension config.json, or the injected hook's data-app-urls) before app-urls.json; an empty or missing list falls back to the file. A stale copy that matches no environment here, or another one, decides what loads until Admin's Rebuild rewrites it.",
+      "condition": "The 4.x player matches the page against the app-urls the page's config carries (Extension config.json, or the injected hook's data-app-urls) before app-urls.json; an empty or missing list falls back to the file. A stale copy that matches no environment here, or another one, decides what loads until Admin's Rebuild rewrites it. The embedded copy and a Rebuild keep only enabled environments, so app-urls.json's disabled ones are left out of the comparison.",
       "decidedBy": "F+P",
       "group": "Load",
       "status": "verified",
