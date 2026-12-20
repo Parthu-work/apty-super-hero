@@ -483,7 +483,7 @@ scripts).
 | ADM-09 | `workflowWaitTime`, `domDebounceTime`, advance-on event, ignore-DOM conditions | Path 1 | ST5-03 (under 1 s), ST5-04 (read where the player reads it), FL4-F4-92, **ADM5-03**, **ADM4-03**, CAP-02 (Ignore Selector conditions that do not compile: a Scripts row beside SCR-15 when no element check runs, as in `S-ADMIN`) |
 | ADM-10 | Audit trail: who changed or published what, when, from Studio, Admin or API | Passive or borrowed | "Worked yesterday" questions |
 | ADM-11 | 4.x feature flags read from the right tenant's `feature-flag.json` (CS-2057, CS-2912), and Admin settings their flag gates | Path 1 | LD4-P4-10, **ADM4-04** (debounce, auto-scroll, third-party analytics, Pulse with the flag off), LD4-P4-05 (SelfHosted moves content only for a self-hosted Client build). 5.x has no tenant flags file |
-| ADM-12 | Cross-origin frames the Apty Client is built to run in | Path 1 (frames from `webNavigation`) | **ADM4-01** (4.x: environment and cross-origin iframe URLs; RegExpURL uses Admin's Manifest URLs instead), **ADM5-01** (5.x: no separate list; each Client-mode environment URL's host). The other-tenant URLs case is CS-2702 |
+| ADM-12 | Cross-origin frames the Apty Client is built to run in | Path 1 (frames from `webNavigation`) | **ADM4-01** (4.x: environment and cross-origin iframe URLs; RegExpURL uses Admin's Manifest URLs instead), **ADM5-01** (5.x: no separate list; each Client-mode environment URL's host), **ADM5-04** (5.x: an environment URL whose built pattern Chrome refuses), **ADM5-02** (5.x: the installed Client against its update file). The other-tenant URLs case is CS-2702 |
 | ADM-13 | Apty's own CSP blocks Admin or Studio pages: violations on the Admin or `editor-ui` tab (APTY-1853) | Response headers via `webRequest`, violations via the console | Route to Apty ops |
 | ADM-14 | Admin or workflow load slowness: request timings of the slow call (CS-2781, CS-2565, CS-3020) | Passive capture | Route to Apty with the endpoint and duration; never a cause |
 
@@ -524,8 +524,29 @@ How the new rows decide:
   presence; when they were not read the row says "not checked"). The player
   then ignores almost every change: only a change made directly in a shadow
   root (and, for `<body>`, in `<head>` or `<html>` itself), a scroll or a
-  resize still re-checks steps. Matching the case's target's ancestors
-  needs the page and is not built (see below).
+  resize still re-checks steps. With a case target, the selector check also
+  reads the element the player takes and every element above it, through
+  shadow hosts as the player walks; a condition matching one of them,
+  short of `<body>`, is a candidate (a change elsewhere, a scroll or a
+  resize still re-checks). Attribute patterns run in the regex worker, never
+  in the Agent; one that does not compile is compared as plain text, as
+  the player's catch does, and one the worker did not run leaves the row
+  at "not checked".
+- **ADM5-04.** The Client build writes `<scheme>://<host>/*` for every
+  environment URL of the tenant's Client-mode applications, with no check
+  of Chrome's match-pattern grammar. A `*` inside a host
+  (`https://acme-*.example.com/*`, `*crm.example.com*`) or a broken `[`
+  host gives a pattern Chrome refuses, and Chrome then refuses the whole
+  extension: checked in Chromium, one such pattern among valid ones stops
+  it loading (spaces, Unicode and upper case are accepted). It fails,
+  naming the URL and its application.
+- **ADM5-02.** `chrome.management` does not list a Client's content-script
+  hosts (checked in Chromium), so the built URLs cannot be read. Instead
+  the Agent reads the installed Client's version and update URL, and GETs
+  that `update.xml` (https Apty hosts only, no credentials), which GPO
+  publish writes with the latest build's version. An older install is a
+  candidate; the latest build is info, never a pass, because Admin may have
+  marked it "Package needs rebuilding", which no published file shows.
 - **ADM4-03.** The 4.x player tests only each change's own target and ends
   the batch at the first ignored change, so a tag condition matching
   `<body>` or `<html>` is a candidate; upper-case tag values (never match)
@@ -549,20 +570,20 @@ also runs the reported symptom.
 
 Not built, and why:
 
-- A 5.x ignore-DOM condition matching an ancestor of the case's target:
-  needs the target's ancestors read from the page and the conditions' regular
-  expressions run in the regex worker.
-- A 5.x environment URL with `*` inside its host (`https://acme-*.example.com/*`)
-  becomes an invalid match pattern in the built Client; whether Chrome
-  then refuses the whole Client is not verified.
 - A noisy page with no ignore conditions or debounce: needs a mutation-rate
   page fact.
-- Whether the installed Client was built before an Admin URL change
-  (ADM5-02): needs the installed Client's build date.
-- Single-setting questions ("what is the restriction pattern") answered
-  from the files with no check run, as one row per published setting with
-  the Admin screen it comes from. This replaces the "setting table view"
-  earlier drafts named: it is the same table, asked for one setting.
+- Whether Admin marked the installed build for a rebuild (ADM5-02's open
+  half): the rebuild flag is tenant data no published file holds; it needs
+  path 2.
+
+Single-setting questions ("what is the restriction pattern", "what's the
+workflow wait time set to", "show me the environment URLs") are lookups:
+answered from the files with no check run, one row per published value,
+with Admin's screen and field and the file path. A setting the other
+version does not have, an unset one and an unread file are each said so;
+"where" and "how" questions stay with the model. This replaces the
+"setting table view" earlier drafts named: it is the same table, asked for
+one setting.
 
 A difference between authored and published is itself the answer to most
 "not republished" tickets (APTY-6061, CS-3140, CS-3130).
@@ -942,7 +963,9 @@ sequenceDiagram
 | Cross-origin frame missing or mistyped | CS-1601, CS-1825, CS-2063, CS-1608, CS-2641, CS-2161, CS-2815 | Frames on the page vs the URLs the Client is built for | ADM4-01, ADM5-01 | 1 | built (PR #152) |
 | Another tenant's URLs in the iframe list | CS-2702 | Configured list | ADM-12 | 1 | planned |
 | Stale embedded app-urls in the Client or injected hook | CS-2871, CS-2907, CS-3063 | The page's own list vs `app-urls.json` | ADM4-02 | 1 | built (PR #152) |
-| Ignore-DOM conditions too broad or read differently | CS-2698, CS-3062 | Conditions as each player applies them; `<html>`/`<body>` attributes | ADM5-03, ADM4-03 | 1 | built for `<html>`/`<body>` and lost meaning (PR #152); target ancestors planned |
+| Installed Client older than the latest build | CS-2641, CS-2624, CS-2699 | Installed version vs its `update.xml` | ADM5-02 | 1 | built (PR #152); rebuild flag needs path 2 |
+| An environment URL that stops the Client loading | (code path; Chromium-checked) | Built match patterns | ADM5-04 | 1 | built (PR #152) |
+| Ignore-DOM conditions too broad or read differently | CS-2698, CS-3062 | Conditions as each player applies them; `<html>`/`<body>` and the target's ancestors | ADM5-03, ADM4-03 | 1 | built (PR #152); 4.x target ancestors planned |
 | An Admin setting its 4.x flag gates | CS-2183, CS-1830, CS-2311 | Setting vs feature flag; Client build | ADM4-04, LD4-P4-05 | 1 | built (PR #152) |
 | Max z-index | CS-2759, CS-2689, CS-2774, CS-1663 | Published value | ADM4-05 | 1 | file part built (PR #152); page compare planned |
 | Advance on mouse press | CS-1980 | Advance-on event | ST5-04 | 1 | built (PR #152) |
@@ -978,7 +1001,7 @@ conditions and `npm run preflight`.
 | A | 2 | Done in PR #152: `studio-capture.ts` and `DS/capture-facts.ts`, CAP-01..07 (§7.7). Left: `capture-replay.ts`, `dom-config-lint.ts` for CAP5-01 (lock-up), CAP5-02, CAP5-07 (player's rendered test), CAP5-10, CAP4-01, CAP4-02, CAP4-04, CAP4-05, CAP4-07, CAP4-09..11 | Nothing |
 | A | 3 | PUB-04 to PUB-09, PUB-4X-02 from the CDN alone; MIG-01..04 | Nothing |
 | A | 4 | ANL-01 (info), ANL-02, ANL-05, ANL-4X-01, ANL-4X-03, ANL-4X-04 | Nothing |
-| A | 4a | Done in PR #152: the Admin audit from the files and the page (§7.5), `S-ADMIN` routing, ADM4-01..05, ADM5-01, ADM5-03 and the corrected WNV, W4X, ST5, CNV rows. Left: ignore-DOM matches on the target's ancestors, ADM5-02 (a stale installed Client), single-setting questions (§7.5), the 5.x `*`-in-host environment URL | Nothing |
+| A | 4a | Done in PR #152: the Admin audit from the files and the page (§7.5), `S-ADMIN` routing, ADM4-01..05, ADM5-01, ADM5-03 and the corrected WNV, W4X, ST5, CNV rows. Section E then built ignore-DOM matches on the target's ancestors, ADM5-02 (the installed Client against its update file), ADM5-04 (the `*`-in-host environment URL) and single-setting questions (§7.5). Left: the rebuild flag (path 2), a mutation-rate page fact | Nothing |
 | B | 5 | Consent UI for every debugger attach; STU-08, ANL-04 (injected), ANL-4X-02, ADM-13 | Security rule 6 |
 | B | 6 | Log-level raise with marker and restore; ANL-03 | D-SA5, `playerLogLevelRaise` |
 | B | 7 | `admin-tab.ts`, `studio-admin-channel.ts` (three verbs, test), STU-02, ADM-01 | D-SA2 |
