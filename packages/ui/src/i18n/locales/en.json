@@ -3170,7 +3170,7 @@
       "environmentNone": "The content files' path names no environment.",
       "environmentNotListed": "The environment in the content files' path is not in app-urls.json.",
       "environmentGiven": "The checks use the environment you gave, {{env}}; app-urls.json is not read.",
-      "adminSetting": "{{setting}}, as published: {{count}}.",
+      "adminSetting": "{{setting}}, as published: {{count}} value(s).",
       "adminSettingUnset": "{{setting}} is not set in {{file}}.",
       "adminSettingOtherVersion": "The Agent does not read {{setting}} for Apty {{version}}.",
       "itemNotFound": "No {{noun}} named \"{{item}}\" is in {{file}}.",

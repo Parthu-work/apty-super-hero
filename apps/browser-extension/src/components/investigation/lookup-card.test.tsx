@@ -62,6 +62,37 @@ describe("LookupCard (KB-RAG K27, E4)", () => {
     );
   });
 
+  it("R2 nit: a setting's headline names what it counts", () => {
+    render(
+      <AptyToolDisplay
+        tool={tool(
+          answerLookup(
+            {
+              kind: "adminSetting",
+              setting: "restrictionPatterns",
+              version: "5.x",
+            },
+            {
+              connection: { ok: true as const },
+              observedNames: ["app-data.json", "segment.json"],
+              files: {
+                "app-data.json": ok("app-data.json", {
+                  config: {
+                    widgetConfig: { restrictionPatterns: ["^a", "^b", "^c"] },
+                  },
+                }),
+                "segment.json": ok("segment.json", []),
+              },
+            },
+          ),
+        )}
+      />,
+    );
+    expect(screen.getByTestId("lookup-answer")).toHaveTextContent(
+      "Restriction patterns, as published: 3 value(s).",
+    );
+  });
+
   it("asks one question when two workflows match", () => {
     render(
       <AptyToolDisplay
