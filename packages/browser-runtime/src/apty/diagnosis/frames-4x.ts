@@ -61,7 +61,10 @@ export function frameVerdict(frame: Rec | undefined): FrameVerdict {
   };
 }
 
-/** A URI frame's pattern as the player runs it: `String(URI).trim()` (FrameService URI check, workflows.js). */
+/**
+ * A URI frame's pattern as the player runs it: `String(URI).trim()` (FrameService URI check, workflows.js).
+ * @internal
+ */
 export function uriPattern4x(frame: Rec): string | undefined {
   if (Number(frame.frameIdentificationType) !== 3 || !frame.URI)
     return undefined;
@@ -126,7 +129,10 @@ function checkedInTop(frame: Rec): boolean {
 export const isMilestone4x = (step: Rec | undefined): boolean =>
   Boolean(step?.isMilestone);
 
-/** A milestone step with no page: `activeFrames.includes(undefined)` never holds. */
+/**
+ * A milestone step with no page: `activeFrames.includes(undefined)` never holds.
+ * @internal
+ */
 export const NO_FRAME = "";
 
 const anchorKey = (formId: string, index: number) => `form-${formId}-${index}`;

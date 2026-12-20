@@ -46,6 +46,7 @@ const globMatches = (glob: string, value: string) =>
  * Whether a Chrome match pattern covers a frame's address (origin and path;
  * the query and fragment are not kept). A port in the pattern must match;
  * a pattern with no port or no scheme matches any port, or http and https.
+ * @internal
  */
 export function matchPatternCovers(pattern: string, frameUrl: string): boolean {
   const withScheme = /^[a-z*]+:\/\//i.test(pattern)
@@ -83,6 +84,7 @@ const asManifestUrl4x = (url: string) => {
   return `${trimmed.endsWith("/") ? trimmed : `${trimmed}/`}*`;
 };
 
+/** @internal */
 export type ExtensionPatterns =
   | { kind: "patterns"; patterns: string[] }
   | { kind: "all-urls" }
@@ -101,6 +103,7 @@ const flagOn = (flags: unknown, name: string) => {
   return Boolean(isRec(flag) && flag.status);
 };
 
+/** @internal */
 export function extensionPatterns4x(
   evidence: ClientEvidence,
 ): ExtensionPatterns {
@@ -142,6 +145,7 @@ function asManifestUrl5x(url: string): string | undefined {
   }
 }
 
+/** @internal */
 export function extensionPatterns5x(
   evidence: ClientEvidence,
 ): ExtensionPatterns {
@@ -188,7 +192,10 @@ function ownPatterns(four: boolean, evidence: ClientEvidence): string[] {
     .flatMap((url) => asManifestUrl5x(url) ?? []);
 }
 
-/** The frames no pattern covers. */
+/**
+ * The frames no pattern covers.
+ * @internal
+ */
 export const uncoveredFrames = (
   frames: readonly string[],
   patterns: readonly string[],

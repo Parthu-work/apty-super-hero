@@ -40,6 +40,7 @@ export interface StepWait {
   looksAtEnd?: boolean;
 }
 
+/** @internal */
 export const WATCH_CAP_MS = 15_000;
 const WATCH_EVERY_MS = 1_000;
 const WATCH_PAST_WAIT_MS = 5_000;

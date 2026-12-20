@@ -14,6 +14,7 @@ import { type Rec, records, text } from "./pack-kit.js";
 
 export type SelectorFormat = "css" | "jquery" | "xpath";
 
+/** @internal */
 export const VISIBLE_TEXT = "visible text";
 
 const LOCALIZED = "aria-label|title|placeholder|alt";

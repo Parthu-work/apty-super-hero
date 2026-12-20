@@ -124,6 +124,7 @@ function readsTime5x(node: unknown): boolean {
   );
 }
 
+/** @internal */
 export interface RoutePage5x {
   routeMoved?: RouteMoved;
 }
@@ -225,6 +226,7 @@ function readsMoved4x(node: unknown, moved: RouteMoved, depth = 0): boolean {
   return Object.values(rec).some((v) => readsMoved4x(v, moved, depth + 1));
 }
 
+/** @internal */
 export type RoutePage4x = Pick<
   PageFacts4x,
   "routeMoved" | "sessionFractions" | "elements" | "frames" | "shadow" | "mode"

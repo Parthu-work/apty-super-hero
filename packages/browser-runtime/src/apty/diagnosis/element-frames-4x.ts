@@ -74,6 +74,7 @@ const placeOf = (frame: FrameRead4x): FramePlace4x => ({
   sameOriginAsTop: frame.sameOriginAsTop,
 });
 
+/** @internal */
 export const INJECTED_FRAMES =
   "The injected 4.x player loads itself into a child frame through the frame's document, which a cross-origin frame does not give it (injected.helpers.ts:51-63, 128-168, 244-258)";
 
@@ -133,6 +134,7 @@ function injectedReach(frame: FrameRead4x): FrameReach4x {
  * Whether the page's player looks in a frame. The Extension player runs
  * in every frame its content script is injected into; the injected one
  * reaches a child frame only through the DOM of the frames above it.
+ * @internal
  */
 export function frameReach4x(
   frame: FrameRead4x,
