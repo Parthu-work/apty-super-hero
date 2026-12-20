@@ -392,12 +392,17 @@ const CAPTURE_CONTEXT =
  * is still a capture ask; only capturing a screenshot is excluded (R1-m8).
  */
 const NOT_CAPTURE =
-  /\bpick(?:s|ing)? (?:a |an |the )?(?:value|option|date|time|colou?r|file|entry)\b|\b(?:take|takes|taking|capture|captures|capturing|grab|grabbing) (?:a |the )?screenshot\b|\bpreview\b/;
+  /\b(?:pick|select)(?:s|ing)? (?:a |an |the )?(?:value|option|date(?![- ]?picker)|time(?![- ]?picker)|colou?r(?![- ]?picker)|file(?![- ]?picker)|entry)\b|\b(?:take|takes|taking|capture|captures|capturing|grab|grabbing) (?:a |the )?screenshot\b|\bpreview\b/;
+/** A date, colour, time, file or emoji picker is Studio's own control, unless it is what is being captured (R2-M9). */
+const NAMED_PICKER = /\b(?:date|colou?r|time|file|emoji)[- ]?picker\b/;
+const PICKER_AS_OBJECT =
+  /\b(?:captur\w*|pick|select|highlight)\s+(?:the |a |an |this )?(?:date|colou?r|time|file|emoji)[- ]?picker\b/;
 /** "Cannot select any element on the page": page-wide, whatever item the message names. */
 const ANY_ELEMENT = /\b(?:select|pick|capture)\s+any(?:thing| elements?)\b/;
 
 function isCaptureAsk(lower: string): boolean {
   if (NOT_CAPTURE.test(lower)) return false;
+  if (NAMED_PICKER.test(lower) && !PICKER_AS_OBJECT.test(lower)) return false;
   return (
     CAPTURE_TERMS.test(lower) ||
     (CAPTURE_WORDS.test(lower) && CAPTURE_CONTEXT.test(lower))

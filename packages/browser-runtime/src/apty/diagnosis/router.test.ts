@@ -1182,3 +1182,25 @@ describe("R1-m6: an Admin ask leaves the item's name alone, and Admin's own savi
     ).not.toContain("S-ADMIN");
   });
 });
+
+describe("R2-M9: Studio's own date, colour, time and file pickers are not capture", () => {
+  it.each([
+    "Studio's colour picker won't select red for the Help tooltip",
+    "In Studio the date picker won't select a date for the Help tooltip schedule",
+    "Studio's date picker doesn't select the end date for the Lead tooltip",
+    "the file picker in Studio can't select the image for the Help tooltip",
+    "Studio's time picker won't select 10:00 for the Help tooltip",
+  ])("%s", (message) => {
+    expect(routeSymptom(message)).not.toMatchObject({ capture: true });
+  });
+
+  it.each([
+    "Studio cannot capture the date picker for the Lead tooltip",
+    "Studio can't pick the date picker input on step 2 of the Order workflow",
+  ])("still capture: %s", (message) => {
+    expect(routeSymptom(message)).toMatchObject({
+      packId: "element-not-found",
+      capture: true,
+    });
+  });
+});
