@@ -8,7 +8,7 @@
  * nothing from this module.
  */
 import type { SelectorRef } from "@apty/agent-core";
-import { getFrameTree } from "../frame-tree.js";
+import { type AuditFrame, getFrameTree } from "../frame-tree.js";
 
 /** The lookup over every child frame that answered; `unread` frames did not. */
 export interface FramesLookup {
@@ -159,12 +159,19 @@ export async function scriptLookupsOnTab(
       (f) => f.frameType === "child" && !/^chrome-extension:/i.test(f.url),
     );
     // about: frames take their parent's origin; the top frame's is the page's.
+    const byId = new Map((tree ?? []).map((f) => [f.frameId, f]));
+    const originOf = (
+      frame: AuditFrame | undefined,
+      guard = 0,
+    ): string | null =>
+      frame && /^about:/i.test(frame.url) && guard < 32
+        ? originOf(byId.get(frame.parentFrameId), guard + 1)
+        : (frame?.origin ?? null);
     const topOrigin = tree?.find((f) => f.frameType === "top")?.origin ?? null;
-    const sameOrigin = children.map(
-      (frame) =>
-        /^about:/i.test(frame.url) ||
-        (frame.origin !== null && frame.origin === topOrigin),
-    );
+    const sameOrigin = children.map((frame) => {
+      const origin = originOf(frame);
+      return origin !== null && origin === topOrigin;
+    });
     const reads = await Promise.all(
       children.map((frame, index) =>
         frame.errorOccurred || index >= MAX_FRAMES

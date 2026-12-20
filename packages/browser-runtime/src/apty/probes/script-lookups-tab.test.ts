@@ -94,6 +94,30 @@ describe("scriptLookupsOnTab (SCR-08)", () => {
     });
   });
 
+  it("R2 nit R1-m11: an about: frame has its parent's origin, not always the page's", async () => {
+    mockGetAllFrames.mockResolvedValue([
+      frame(0, -1, "https://app.example.test/"),
+      frame(2, 0, "https://other.example.test/"),
+      frame(5, 2, "about:blank"),
+      frame(6, 0, "about:srcdoc"),
+    ]);
+    answering({
+      0: [found(0, false), { state: "invalid" }],
+      2: [found(0, false), { state: "invalid" }],
+      5: [found(1, true), { state: "invalid" }],
+    });
+    expect(
+      (await scriptLookupsOnTab(7, REFS))?.["css\u0000#lead"],
+    ).toMatchObject({ inFrames: { visible: true, visibleSameOrigin: false } });
+    answering({
+      0: [found(0, false), { state: "invalid" }],
+      6: [found(1, true), { state: "invalid" }],
+    });
+    expect(
+      (await scriptLookupsOnTab(7, REFS))?.["css\u0000#lead"],
+    ).toMatchObject({ inFrames: { visible: true, visibleSameOrigin: true } });
+  });
+
   it("keeps the top frame's answer alone when the tab's frames cannot be listed, and gives nothing when the top frame does not answer", async () => {
     mockGetAllFrames.mockRejectedValue(new Error("No tab"));
     answering({ 0: [found(1, true), { state: "invalid" }] });
