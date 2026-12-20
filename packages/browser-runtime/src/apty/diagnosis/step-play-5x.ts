@@ -243,6 +243,10 @@ export function stepPlayGates(
   const optional = step.enableOptional === true;
   const wait = stepWait5x(evidence, step);
   const timeout = wait.seconds;
+  const tries = (seconds: number) =>
+    seconds < 2
+      ? "is tried once"
+      : `is tried ${Math.floor(seconds)} times, 1 s apart`;
   const after = optional
     ? "the step is skipped"
     : 'it shows "Step broken", which clears as soon as the element appears';
@@ -259,8 +263,8 @@ export function stepPlayGates(
           ? "stepWaitOptional"
           : "stepWaitBroken",
       wait.olderSeconds === undefined
-        ? `Step ${stepOrder} is tried once, then every second for ${timeout} s; if its element is not found, ${after}.`
-        : `Step ${stepOrder} is tried once, then every second for ${timeout} s on players from ${STEP_WAIT_TIME_FROM} (${wait.olderSeconds} s on older ones); if its element is not found, ${after}. Which applies depends on the Apty player's version.`,
+        ? `Step ${stepOrder} ${tries(timeout)}; if its element is not found, ${after}.`
+        : `Step ${stepOrder} ${tries(timeout)} on players from ${STEP_WAIT_TIME_FROM} (${tries(wait.olderSeconds).slice(3)} on older ones); if its element is not found, ${after}. Which applies depends on the Apty player's version.`,
       {
         step: stepOrder ?? "?",
         seconds: timeout,
