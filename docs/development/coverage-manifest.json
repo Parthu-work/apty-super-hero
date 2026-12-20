@@ -8401,7 +8401,7 @@
       "id": "SCR-24/5x",
       "aliases": [],
       "version": "5.x",
-      "condition": "A 5.x element custom script (CUSTOM_SCRIPT) that returns a list of elements, a jQuery object, a plain value or an array: the player hands the result on as the element unchecked and reads its tagName, so the step's element is never found. Judged on every return: a falsy return (false, '', 0, null, undefined) means no element, and a script that can also return the element is a candidate, not an issue.",
+      "condition": "A 5.x element custom script (CUSTOM_SCRIPT) that returns a list of elements, a jQuery object, a plain value or an array: the player hands the result on as the element unchecked and reads its tagName, so the step's element is never found. Judged on every return: null, undefined or a bare return means no element; false, '' or 0 is handed on as the element and checkVisibility throws on it before any frame is asked (a candidate beside an element return, a fail alone), and a script that can also return the element is a candidate, not an issue.",
       "decidedBy": "F",
       "group": "Scripts",
       "status": "verified",
@@ -8433,6 +8433,24 @@
           "to": 110,
           "what": "getDomElementState reads element.tagName.toLowerCase() on the result",
           "sha256": "9c878604e28d77e1159aa6c0a246b7290431bb88238370699ab4c49a14371018"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/tool-items-content-script/src/common/element-identification/element-identification.service.ts",
+          "from": 93,
+          "to": 93,
+          "what": "Only null reads as no element",
+          "sha256": "3206e4f3d1994449d96925810603e86fa8c999d845eba9bf9775004b91c4cac8"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/utilities/src/dom/element-visibility.service.ts",
+          "from": 68,
+          "to": 68,
+          "what": "checkVisibility is called on the result",
+          "sha256": "8f1b9bec65c2bdbef8549c2b85590e7b2869003638288e91c57e7b493ada4a47"
         }
       ],
       "note": "Where the throw from reading tagName on a non-element ends up is not traced; the element is not used either way."

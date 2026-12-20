@@ -611,18 +611,20 @@ describe("scriptVerdicts", () => {
     scriptVerdicts(entry(over)).map((v) => v.ruleId);
 
   it("R1-M2: SCR-24 fails only when no return can be the element; a falsy fallback is fine and a mixed script is a candidate", () => {
-    const scr24 = (source: string) =>
+    const scr24 = (source: string, version: "4.x" | "5.x" = "5.x") =>
       scriptVerdicts(
-        entry({ kind: "element", result: "element", source }),
+        entry({ kind: "element", result: "element", source, version }),
       ).find((v) => v.ruleId === "SCR-24");
     for (const fine of [
       "var el = document.querySelector('#a'); if (!el) return false; return el",
       "var el = document.querySelector('#a'); if (!el) return ''; return el",
       "if (!window.x) return 0; return document.body",
-      "if (!window.x) return undefined; return document.body",
     ]) {
-      expect(scr24(fine), fine).toBeUndefined();
+      expect(scr24(fine, "4.x"), fine).toBeUndefined();
     }
+    expect(
+      scr24("if (!window.x) return undefined; return document.body"),
+    ).toBeUndefined();
     expect(scr24("return '#save'")).toMatchObject({ status: "fail" });
     expect(scr24("return '#save'")?.inferred).toBeUndefined();
     expect(scr24("const r = $('#a'); return r")).toMatchObject({
@@ -636,6 +638,33 @@ describe("scriptVerdicts", () => {
     expect(mixed?.summary).toMatch(
       /: on one path the script returns a jQuery object/,
     );
+  });
+
+  it("R2-M4: in 5.x a false, '' or 0 return is handed on as the element and throws; null and undefined are no element", () => {
+    const scr24 = (source: string, version: "4.x" | "5.x" = "5.x") =>
+      scriptVerdicts(
+        entry({ kind: "element", result: "element", source, version }),
+      ).find((v) => v.ruleId === "SCR-24");
+    const probe =
+      "var el = document.querySelector('#a'); if (!el) return false; return el;";
+    expect(scr24(probe)).toMatchObject({ status: "fail", inferred: true });
+    expect(scr24(probe)?.summary).toContain("returns false");
+    expect(scr24(probe)?.fix).toBe("Return null when the element is missing.");
+    expect(scr24(probe, "4.x")).toBeUndefined();
+    for (const variant of [
+      "var el = document.querySelector('#a'); if (!el) return ''; return el;",
+      "var el = document.querySelector('#a'); if (!el) return 0; return el;",
+    ]) {
+      expect(scr24(variant), variant).toMatchObject({ inferred: true });
+    }
+    expect(scr24("return false")).toMatchObject({ status: "fail" });
+    expect(scr24("return false")?.inferred).toBeUndefined();
+    for (const none of [
+      "var el = document.querySelector('#a'); if (!el) return null; return el;",
+      "var el = document.querySelector('#a'); if (!el) return; return el;",
+    ]) {
+      expect(scr24(none), none).toBeUndefined();
+    }
   });
 
   it("R1-C SCR-23: judges a loop by its passes times its wait, and an open while loop as polling", () => {

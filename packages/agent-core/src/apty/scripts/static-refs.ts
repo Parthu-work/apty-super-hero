@@ -35,6 +35,8 @@ export interface ScriptFacts {
   notElementReturns: NotElementReturn[];
   /** SCR-24: some return may be one element, so the script can find its element on some path. */
   mayReturnElement: boolean;
+  /** SCR-24/5x: returns of `false`, `''` or `0`, which 5.x hands on as the element (it checks only for null). */
+  falsyReturns: string[];
   /** An `await` inside a loop of its own function: a wait whose length depends on the page. */
   awaitsInLoop: boolean;
   /** SCR-23: the longest bound × setTimeout delay of a loop with a literal bound that awaits, in ms. */
@@ -597,6 +599,15 @@ function returnsNothing(argument: Node): boolean {
   );
 }
 
+/** `false`, `''` or `0` as written; not `null` or `undefined`, which 5.x reads as no element. */
+function falsyNotNull(argument: Node): string | undefined {
+  const n = argument as Node & Record<string, unknown>;
+  if (n.type !== "Literal" || "regex" in n || n.value === null || n.value) {
+    return undefined;
+  }
+  return typeof n.raw === "string" ? n.raw : String(n.value);
+}
+
 /** `const r = $('#a')`: the names bound once to a value that is never one element. */
 function constNonElements(body: Node): Map<string, NotElementReturn> {
   const out = new Map<string, NotElementReturn>();
@@ -810,6 +821,7 @@ export function staticFacts(body: Node): ScriptFacts {
     topReads: [],
     notElementReturns: [],
     mayReturnElement: false,
+    falsyReturns: [],
     awaitsInLoop: false,
     boundedLoopWaitMs: 0,
     awaitsInOpenWhile: false,
@@ -836,6 +848,10 @@ export function staticFacts(body: Node): ScriptFacts {
       facts.returnsValue = true;
       facts.returnKinds.push(returnKind(n.argument as Node));
       const not = notElementOf(n.argument as Node, nonElements);
+      const falsy = falsyNotNull(n.argument as Node);
+      if (falsy && !facts.falsyReturns.includes(falsy)) {
+        facts.falsyReturns.push(falsy);
+      }
       if (not) notElement.add(not);
       else if (!returnsNothing(n.argument as Node))
         facts.mayReturnElement = true;

@@ -280,6 +280,25 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
     );
     out.push(mixed ? { ...verdict, inferred: true } : verdict);
   }
+  // apty-dap element-identification.ts:86 passes `false ?? null` on as the
+  // element; element-identification.service.ts:93 checks only `=== null`, and
+  // element-visibility.service.ts:68 then calls `false.checkVisibility` and
+  // throws, before any frame is asked (ipc.service.ts:286-296).
+  if (
+    entry.version === "5.x" &&
+    entry.result === "element" &&
+    facts.falsyReturns.length > 0 &&
+    !notElement
+  ) {
+    const mixed = facts.mayReturnElement;
+    const verdict = fail(
+      "SCR-24",
+      `when it finds no element the script returns ${facts.falsyReturns.join(" or ")}, and the 5.x player throws on it instead of reading it as no element (it checks only for null), so an element inside a frame is then never looked for.`,
+      "Return null when the element is missing.",
+      [`returns: ${facts.falsyReturns.join(", ")}`],
+    );
+    out.push(mixed ? { ...verdict, inferred: true } : verdict);
+  }
   if (entry.aptyAbsent && facts.usesApty) {
     out.push(
       fail(
