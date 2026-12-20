@@ -1105,3 +1105,28 @@ describe("R1-M5: capture routing leaves end-user, preview and Studio-UI wording 
     });
   });
 });
+
+describe("R1-m7: the capture flag survives de-duplication and Run checks", () => {
+  const message = "Studio hangs when I capture step 3 of the Order workflow";
+
+  it("keeps the capture-flagged S-STEP route in routeSymptoms", () => {
+    expect(routeSymptoms(message)).toEqual([
+      {
+        symptom: "S-STEP",
+        route: expect.objectContaining({ capture: true, step: 3 }),
+      },
+    ]);
+  });
+
+  it("keeps capture through routeCheck (Run checks, Re-check)", () => {
+    expect(
+      routeCheck(message, { packId: "element-not-found", kind: "workflow" }),
+    ).toMatchObject({ packId: "element-not-found", capture: true });
+    expect(
+      routeCheck("the Save step of the Order workflow is not found", {
+        packId: "element-not-found",
+        kind: "workflow",
+      }),
+    ).not.toHaveProperty("capture");
+  });
+});

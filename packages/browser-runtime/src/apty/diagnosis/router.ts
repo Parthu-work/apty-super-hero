@@ -814,8 +814,11 @@ export function routeSymptoms(
   }
   const found: SymptomRoute[] = [];
   const add = (symptom: SymptomId, route: Route) => {
-    if (!found.some((f) => f.symptom === symptom))
-      found.push({ symptom, route });
+    const at = found.findIndex((f) => f.symptom === symptom);
+    if (at < 0) found.push({ symptom, route });
+    // The capture-flagged route wins the de-duplication (R1-m7).
+    else if ("capture" in route && route.capture)
+      found[at] = { symptom, route };
   };
   const kind = chosen ?? kindIn(lower);
   const workflow = kind === "workflow" || (!kind && FAILS_AT_STEP.test(lower));
@@ -976,8 +979,12 @@ export function routeCheck(
         ? { packId: "logs-and-errors", about404: true }
         : { packId: "logs-and-errors" };
     case "element-not-found":
+      // Run checks and Re-check keep the capture rows of a capture ask (R1-m7).
       return kind
-        ? elementRoute(message, kind, request.kind ? kind : undefined)
+        ? {
+            ...elementRoute(message, kind, request.kind ? kind : undefined),
+            ...(isCaptureAsk(lower) ? { capture: true as const } : {}),
+          }
         : undefined;
     case "content-not-visible": {
       const query =
