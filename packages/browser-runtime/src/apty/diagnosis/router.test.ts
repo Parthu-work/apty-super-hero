@@ -1130,3 +1130,35 @@ describe("R1-m7: the capture flag survives de-duplication and Run checks", () =>
     ).not.toHaveProperty("capture");
   });
 });
+
+describe("R1-m8: page-wide picks, screenshots and date pickers", () => {
+  it("sends a page-wide pick failure to the page check even when it names an item", () => {
+    expect(
+      routeSymptom(
+        "Studio can't select any element on the page for the Lead tooltip",
+      ),
+    ).toEqual({ packId: "page-readiness" });
+  });
+
+  it("keeps a capture ask that mentions an attached screenshot or a date picker", () => {
+    expect(
+      routeSymptom(
+        "Studio can't pick the Save button for the Order workflow, screenshot attached",
+      ),
+    ).toMatchObject({ packId: "element-not-found", capture: true });
+    expect(
+      routeSymptom(
+        "Studio cannot capture the date picker for the Lead tooltip",
+      ),
+    ).toMatchObject({ packId: "element-not-found", capture: true });
+  });
+
+  it("still leaves capturing a screenshot and a user's own date picker alone", () => {
+    expect(
+      routeSymptom("Studio can't capture a screenshot of the Order workflow"),
+    ).not.toMatchObject({ capture: true });
+    expect(
+      routeSymptom("the date picker won't select a date in the Lead tooltip"),
+    ).not.toMatchObject({ capture: true });
+  });
+});

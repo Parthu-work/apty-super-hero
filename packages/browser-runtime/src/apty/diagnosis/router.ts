@@ -384,11 +384,17 @@ const CAPTURE_WORDS = new RegExp(
 
 /** Studio or its picker in view: a user's own "can't select the element" is not capture (R1-M5). */
 const CAPTURE_CONTEXT =
-  /\bstudio\b|\b(?:element )?picker\b|\bwhile (?:picking|capturing|recording)\b|\bcapture mode\b|\bcaptur(?:e|ing) (?:the |a )?step\b/;
+  /\bstudio\b|(?<!\b(?:date|colou?r|time|file|emoji)[- ]?)\b(?:element )?picker\b|\bwhile (?:picking|capturing|recording)\b|\bcapture mode\b|\bcaptur(?:e|ing) (?:the |a )?step\b/;
 
-/** End-user and off-topic wording that shares capture's verbs. */
+/**
+ * End-user and off-topic wording that shares capture's verbs. A date or
+ * colour picker is not Studio's picker (CAPTURE_CONTEXT), but capturing one
+ * is still a capture ask; only capturing a screenshot is excluded (R1-m8).
+ */
 const NOT_CAPTURE =
-  /\b(?:date|colou?r|time|file|emoji)[- ]?picker\b|\bpick(?:s|ing)? (?:a |an |the )?(?:value|option|date|time|colou?r|file|entry)\b|\bscreenshot\b|\bpreview\b/;
+  /\bpick(?:s|ing)? (?:a |an |the )?(?:value|option|date|time|colou?r|file|entry)\b|\b(?:take|takes|taking|capture|captures|capturing|grab|grabbing) (?:a |the )?screenshot\b|\bpreview\b/;
+/** "Cannot select any element on the page": page-wide, whatever item the message names. */
+const ANY_ELEMENT = /\b(?:select|pick|capture)\s+any(?:thing| elements?)\b/;
 
 function isCaptureAsk(lower: string): boolean {
   if (NOT_CAPTURE.test(lower)) return false;
@@ -409,6 +415,9 @@ function captureRoute(
   chosen?: ContentKind,
 ): Route | undefined {
   if (!isCaptureAsk(lower)) return undefined;
+  if (ANY_ELEMENT.test(lower) && PAGE_SELECTION.test(lower)) {
+    return { packId: "page-readiness" };
+  }
   const kind =
     chosen ??
     kindIn(lower) ??
