@@ -162,6 +162,13 @@ describe("stepPlayGates", () => {
     });
     expect(range(15, "5.3.0")).toBeUndefined();
     expect(range(null, "5.3.0")).toBeUndefined();
+    // R1-m1: the player waits the wait time minus 1 s, so 1 s is no wait either.
+    expect(range(1, "5.3.0")).toMatchObject({
+      status: "fail",
+      reason: "stepWaitTooShort",
+    });
+    expect(range(1, "5.3.0")?.detail).toContain("effectively no wait");
+    expect(range(2, "5.3.0")).toBeUndefined();
   });
 
   it("reads the click type from the widget's workflow settings, and a click when it is missing or unknown", () => {
