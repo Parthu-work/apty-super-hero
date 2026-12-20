@@ -262,7 +262,7 @@ export function frameCoverageFinding(args: {
   }
   const caveat = four
     ? "The Agent compares the published lists. The Client is also built from each application's root and pre-production URLs, its disabled environments and other applications' cross-origin iframe URLs, none of which is in the files, and leaves out Injected-mode applications; the installed Client may also be older."
-    : "The Agent compares the published environment URLs. The Client also takes desktop and mobile applications' URLs, which app-urls.json does not list, and leaves out Injected-mode applications, which the files show only for this one; the installed Client may also be older.";
+    : "The Agent compares the published environment URLs. The Client also takes mobile applications' URLs, which app-urls.json does not list, and leaves out Injected-mode applications, which the files show only for this one; the installed Client may also be older.";
   const host = (() => {
     try {
       const url = new URL(uncovered[0] ?? "");

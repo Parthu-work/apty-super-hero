@@ -127,6 +127,18 @@ describe("frameCoverageFinding (ADM4-01, ADM5-01)", () => {
     ).toContain("not built for Injected-mode applications");
   });
 
+  it("R1-C ADM5-01: the caveat names only mobile applications, as desktop ones are in app-urls.json", () => {
+    const caveat = frameCoverageFinding({
+      version: "5.x",
+      evidence: evidenceFrom(capture()),
+      mode: "extension",
+      frameUrls: ["https://pay.example.com/checkout"],
+      symptoms: ["S-ADMIN"],
+    })?.evidence?.at(-1);
+    expect(caveat).toContain("mobile applications' URLs");
+    expect(caveat).not.toMatch(/desktop/i);
+  });
+
   it("makes a frame on a step's frame path a candidate, in Element for a step problem", () => {
     const out = finding(["https://pay.example.com/checkout"], {
       symptoms: ["S-STEP"],
