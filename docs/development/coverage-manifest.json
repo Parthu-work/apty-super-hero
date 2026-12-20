@@ -5461,7 +5461,7 @@
       "id": "ADM4-01",
       "aliases": [],
       "version": "4.x",
-      "condition": "The 4.x Client's content scripts run in the tenant's Client-mode applications' root, pre-production and environment URLs (disabled ones included) and cross-origin iframe URLs (a URL with no * gets /*); with RegExpURL on, in Admin's Manifest URLs instead. A cross-origin frame none of them covers gets no player, so a step inside it is never found. The installed Client keeps the URLs it was built with until a Rebuild and redeploy.",
+      "condition": "The 4.x Client's content scripts run in the tenant's Client-mode applications' root, pre-production and environment URLs (disabled ones included) and cross-origin iframe URLs (a URL with no * gets /*); with RegExpURL on, in Admin's Manifest URLs instead. A cross-origin frame none of them covers gets no player, so a step inside it is never found. The installed Client keeps the URLs it was built with until a Rebuild and redeploy. app-urls.json does not mark Injected-mode applications, which the build leaves out, so a frame covered only by another application's URL passes with that caveat.",
       "decidedBy": "F+P",
       "group": "Load",
       "status": "verified",
@@ -5475,6 +5475,15 @@
           "to": 119,
           "what": "The manifest URLs: env and iframe URLs, or Manifest URLs with RegExpURL",
           "sha256": "7dc424d771426998037dcbf9bf5fce28985392064cabd3638739579aadeb4768"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "server/src/applications/v2/repo/applications.repo.ts",
+          "from": 288,
+          "to": 314,
+          "what": "The build's URLs leave out Injected-mode applications (is_injected_deployment = false)",
+          "sha256": "1ca4d91d981c75436d1d6b9596a8c032824ca780da1826c2baed47fbb0a0a363"
         }
       ],
       "note": "The files hold only the environment URLs and the current application's iframe list, not root or pre-production URLs, other applications' iframe lists or which applications are Injected-mode, so an uncovered frame is noted and a frame on the item's path is a candidate, never a fail."

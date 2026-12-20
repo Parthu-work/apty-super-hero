@@ -96,6 +96,37 @@ describe("frameCoverageFinding (ADM4-01, ADM5-01)", () => {
     });
   });
 
+  it("R1-m14: a pass that rests on another application's URL says the Client leaves out Injected-mode applications", () => {
+    expect(finding(["https://crm.example.com/embed"])).not.toHaveProperty(
+      "reason",
+    );
+    const other = finding(["https://hr.example.com/embed"]);
+    expect(other).toMatchObject({
+      status: "pass",
+      reason: expect.stringContaining(
+        "not built for Injected-mode applications",
+      ),
+    });
+    expect(other?.evidence).toContain(
+      "frame: https://hr.example.com/embed: covered only by another application's URL",
+    );
+    const files = capture();
+    (files["app-urls.json"] as Rec[]).push({
+      id: "0a000000-0000-7000-8000-000000000002",
+      environments: [{ name: "Production", urls: ["https://hr.example.com/"] }],
+    });
+    const frame = "https://hr.example.com/embed";
+    expect(
+      frameCoverageFinding({
+        version: "5.x",
+        evidence: evidenceFrom(files),
+        mode: "extension",
+        frameUrls: [frame],
+        symptoms: ["S-ADMIN"],
+      })?.reason,
+    ).toContain("not built for Injected-mode applications");
+  });
+
   it("makes a frame on a step's frame path a candidate, in Element for a step problem", () => {
     const out = finding(["https://pay.example.com/checkout"], {
       symptoms: ["S-STEP"],

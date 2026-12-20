@@ -150,6 +150,27 @@ export function extensionPatterns5x(
     : { kind: "patterns", patterns: [...patterns] };
 }
 
+/** The patterns the current application (app-data.json) adds itself, which is in Client mode when this is asked. */
+function ownPatterns(four: boolean, evidence: ClientEvidence): string[] {
+  const appData = jsonOf(evidence, "app-data.json");
+  if (!isRec(appData)) return [];
+  const id = String(appData.id ?? "");
+  const own = records(jsonOf(evidence, "app-urls.json")).find(
+    (app) => String(app.id ?? "") === id,
+  );
+  const envs = isRec(own?.environments) ? Object.values(own.environments) : [];
+  if (four) {
+    return [
+      ...envs.flatMap((env) => (isRec(env) ? texts([env.url]) : [])),
+      ...texts(appData.prodIFrameUrls),
+      ...texts(appData.preProdIFrameUrls),
+    ].map(asManifestUrl4x);
+  }
+  return envs
+    .flatMap((env) => (isRec(env) ? texts(env.urls) : []))
+    .flatMap((url) => asManifestUrl5x(url) ?? []);
+}
+
 /** The frames no pattern covers. */
 export const uncoveredFrames = (
   frames: readonly string[],
@@ -218,12 +239,25 @@ export function frameCoverageFinding(args: {
   }
   const uncovered = uncoveredFrames(frameUrls, built.patterns);
   if (uncovered.length === 0) {
+    // The Client leaves out Injected-mode applications, which app-urls.json does not mark (`applications.repo.ts:297`).
+    const others = uncoveredFrames(frameUrls, ownPatterns(four, args.evidence));
     return {
       ...base,
       label:
         "Every cross-origin frame here is one the Apty Client is built to run in",
       status: "pass",
-      evidence: listed(frameUrls),
+      ...(others.length > 0
+        ? {
+            reason:
+              "Some of these frames are covered only by another application's URL. The Client is not built for Injected-mode applications, and the files do not say which applications those are, so if that application is one, the Client does not run in these frames.",
+          }
+        : {}),
+      evidence: [
+        ...listed(frameUrls),
+        ...listed(others).map(
+          (line) => `${line}: covered only by another application's URL`,
+        ),
+      ],
     };
   }
   const caveat = four
