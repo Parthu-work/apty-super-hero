@@ -1148,7 +1148,10 @@ const PHASE3_TITLE: ReadonlyArray<
     "S-ONBOARD",
     { named: "checkPack.titleItemOnboard", unnamed: "checkPack.titleOnboard" },
   ],
-  ["S-ADMIN", { named: "checkPack.titleAdmin", unnamed: "checkPack.titleAdmin" }],
+  [
+    "S-ADMIN",
+    { named: "checkPack.titleAdmin", unnamed: "checkPack.titleAdmin" },
+  ],
 ];
 
 /** The title of a case that names no item, for a Phase 3 symptom that is not "not visible". */
