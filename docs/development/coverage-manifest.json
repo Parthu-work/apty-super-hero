@@ -8844,7 +8844,7 @@
       "id": "W5-11",
       "aliases": [],
       "version": "5.x",
-      "condition": "No restrictionPatterns regex matches the URL (unanchored; blank and invalid patterns skipped); a match hides everything including auto-trigger and reminders. A pattern that matches every environment URL of the application (each star filled two ways) hides the widget on every page. Admin keeps the patterns under Application settings \u2192 Widget \u2192 Preferences, and saving republishes app-data.json.",
+      "condition": "No restrictionPatterns regex matches the URL (unanchored; blank and invalid patterns skipped); a match hides everything including auto-trigger and reminders. A pattern that matches every environment URL of the application (each star filled two ways, and with a path added, since a longer address is in the environment too) hides the widget on every page. Admin keeps the patterns under Application settings \u2192 Widget \u2192 Preferences, and saving republishes app-data.json.",
       "decidedBy": "F+P",
       "group": "Widget",
       "status": "verified",

@@ -106,6 +106,16 @@ describe("withRegexOutcomes: the 5.x restriction patterns on the application's e
     });
     expect(read).not.toHaveProperty("regex");
   });
+
+  it("R1-m5: an anchored pattern does not reach every page: a longer address is in the environment too", async () => {
+    const files = restricted(["/home$"]);
+    const appData = files.files["app-data.json"]?.json as {
+      environments: { urls: string[] }[];
+    };
+    appData.environments = [{ urls: ["https://x.example.com/home"] }];
+    const read = await withRegexOutcomes(files, undefined, runner);
+    expect(read.restrictionReach).toEqual({ "/home$": "not-every" });
+  });
 });
 
 describe("withValidatorRegex (V5-09, D-12: a validation's format compiles only in the worker)", () => {

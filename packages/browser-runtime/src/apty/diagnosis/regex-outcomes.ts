@@ -63,10 +63,16 @@ function environmentSamples(evidence: ClientEvidence): string[] {
   const urls = isRec(appData)
     ? records(appData.environments).flatMap((env) => texts(env.urls))
     : [];
+  // The player matches an environment URL anywhere in the address, so a
+  // longer page is in the environment too: test one with a path added (R1-m5).
+  const deeper = (url: string) =>
+    `${url}${url.endsWith("/") ? "" : "/"}${STAR_FILLERS[0]}`;
   return [
     ...new Set(
       urls.flatMap((url) =>
-        STAR_FILLERS.map((filler) => url.replaceAll("*", filler)),
+        STAR_FILLERS.map((filler) => url.replaceAll("*", filler)).flatMap(
+          (filled) => [filled, deeper(filled)],
+        ),
       ),
     ),
   ];
