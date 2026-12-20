@@ -374,10 +374,10 @@ function inventory4x(
   return out;
 }
 
-/** Every script of the kinds above in the case's files. */
 /** Where a 4.x injected player runs step scripts: the page, its own isolation frame, or not known. */
 export type StepWorld4x = "page" | "apty-frame" | "unknown";
 
+/** Every script of the kinds above in the case's files. */
 export function inventory(
   version: AptyVersion,
   files: readonly InventoryFile[],
