@@ -83,7 +83,25 @@ const describe5x = (c: Condition5x) =>
 export interface ElementAttributes {
   tag: string;
   attributes: [string, string][];
+  /** Every attribute's name, when read apart from the values. */
+  names?: string[];
+  /** Read with `getAttribute` by the name a condition gives, so looked up by that exact name. */
+  keyed?: true;
+  /** A value or the names were cut by the read: a miss is not known. */
+  cut?: true;
 }
+
+/** The value of attribute `name`, as the player's `getAttribute` gives it. */
+function attributeOf(
+  element: ElementAttributes,
+  name: string,
+): string | undefined {
+  const wanted = element.keyed ? name : name.toLowerCase();
+  return element.attributes.find(([n]) => n === wanted)?.[1];
+}
+
+const namesOf5x = (element: ElementAttributes) =>
+  element.names ?? element.attributes.map(([name]) => name);
 
 /** A regular expression's outcome on a value, run beforehand in the regex worker. */
 type Tested = (pattern: string, value: string) => RegexOutcome | undefined;
@@ -133,22 +151,43 @@ function matches5x(
 ): boolean | undefined {
   if (!appliesAtAll(c) || !c.values) return false;
   const exact = EXACT.has(c.operator);
-  const { tag, attributes } = element;
-  const attribute = (name: string) =>
-    attributes.find(([n]) => n === name.toLowerCase())?.[1];
-  return anyOf(
+  const { tag } = element;
+  const result = anyOf(
     c.values.map((v) => {
       if (c.key === "tag") return exact ? v === tag : tag.includes(v);
       if (c.key === "selection") {
         return exact
-          ? attribute(v) !== undefined
-          : anyOf(attributes.map(([name]) => patternMatches(tested, v, name)));
+          ? attributeOf(element, v) !== undefined
+          : anyOf(
+              namesOf5x(element).map((name) => patternMatches(tested, v, name)),
+            );
       }
-      const value = attribute(c.key);
+      const value = attributeOf(element, c.key);
       if (value === undefined) return false;
       return exact ? v === "" || value === v : patternMatches(tested, v, value);
     }),
   );
+  return element.cut && result !== true && c.key !== "tag" ? undefined : result;
+}
+
+/** What to read on the case's target and the elements above it: the attributes the conditions name, and the names when one matches names. */
+export function ancestorAsk5x(conditions: readonly Condition5x[]): {
+  attributes: string[];
+  names?: true;
+} {
+  const attributes = new Set<string>();
+  let names = false;
+  for (const c of conditions) {
+    if (!appliesAtAll(c) || c.key === "tag") continue;
+    if (c.key !== "selection") attributes.add(c.key);
+    else if (EXACT.has(c.operator)) {
+      for (const v of c.values ?? []) if (v) attributes.add(v);
+    } else names = true;
+  }
+  return {
+    attributes: [...attributes].slice(0, 50),
+    ...(names ? { names: true } : {}),
+  };
 }
 
 /** The pattern and value pairs the regex worker must run for these elements. */
@@ -162,13 +201,14 @@ function regexJobs5x(
       continue;
     }
     for (const pattern of c.values ?? []) {
-      for (const { attributes } of elements) {
+      for (const element of elements) {
+        const own = attributeOf(element, c.key);
         const values =
           c.key === "selection"
-            ? attributes.map(([name]) => name)
-            : attributes
-                .filter(([name]) => name === c.key.toLowerCase())
-                .map(([, value]) => value);
+            ? namesOf5x(element)
+            : own === undefined
+              ? []
+              : [own];
         for (const value of values) {
           jobs.set(regexKey(pattern, value), [pattern, value]);
         }
@@ -246,7 +286,12 @@ export type AncestorMatch =
       condition: string;
     }
   | { kind: "clear" }
-  | { kind: "unchecked"; conditions: string[] };
+  | {
+      kind: "unchecked";
+      conditions: string[];
+      /** `read`: a value, the names or the walk were cut; `worker`: a pattern was not run. */
+      why: "read" | "worker";
+    };
 
 /**
  * ADM5-03 on the case's target: the first element from the target up to
@@ -258,6 +303,7 @@ export async function ancestorMatch5x(
   conditions: readonly Condition5x[],
   ancestors: readonly ElementAttributes[],
   runner: RegexRunner,
+  walkCut = false,
 ): Promise<AncestorMatch> {
   const tested = testedBy(
     await runRegexJobs(regexJobs5x(conditions, ancestors), runner),
@@ -275,11 +321,19 @@ export async function ancestorMatch5x(
       };
     }
   }
-  const unchecked = conditions.filter((c) =>
-    ancestors.some((element) => matches5x(c, element, tested) === undefined),
+  // A walk that stopped short of the top leaves the elements above it unread.
+  const unchecked = conditions.filter(
+    (c) =>
+      (walkCut && appliesAtAll(c)) ||
+      ancestors.some((element) => matches5x(c, element, tested) === undefined),
   );
+  const cutRead = walkCut || ancestors.some((element) => element.cut);
   return unchecked.length > 0
-    ? { kind: "unchecked", conditions: unchecked.map(describe5x) }
+    ? {
+        kind: "unchecked",
+        conditions: unchecked.map(describe5x),
+        why: cutRead ? "read" : "worker",
+      }
     : { kind: "clear" };
 }
 

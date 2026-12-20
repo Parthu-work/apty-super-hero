@@ -1698,7 +1698,7 @@ describe("ADM5-03 on the target: Ignore DOM events conditions and the elements a
   it("asks the frame for the ancestors only when there are conditions", async () => {
     const { read } = await run(ignoring(condition("id", "eq", "nothing")));
     expect(read).toHaveBeenCalledWith(
-      expect.objectContaining({ ancestors: true }),
+      expect.objectContaining({ ancestors: { attributes: ["id"] } }),
     );
     const plain = probe({ [LEAD_SELECTOR]: [top(test(1))] });
     await diagnoseElementNotFound(
@@ -1707,7 +1707,7 @@ describe("ADM5-03 on the target: Ignore DOM events conditions and the elements a
       plain,
     );
     expect(plain).not.toHaveBeenCalledWith(
-      expect.objectContaining({ ancestors: true }),
+      expect.objectContaining({ ancestors: expect.anything() }),
     );
   });
 
@@ -1753,5 +1753,33 @@ describe("ADM5-03 on the target: Ignore DOM events conditions and the elements a
           .result,
       ),
     ).toMatchObject([{ status: "info", reason: "ignoreDomUnchecked" }]);
+  });
+
+  it("R2-M11: a cut value or a walk that stopped short is not known, never a pass", async () => {
+    const cutRead = (overrides: Partial<StoredElementTest>) =>
+      diagnoseElementNotFound(
+        ignoring(condition("class", "contains", "is-loading")),
+        { kind: "tooltip", query: "Lead source help" },
+        probe({ [LEAD_SELECTOR]: [top(test(1, overrides))] }),
+        nodeRunner,
+      );
+    const cutValue = await cutRead({
+      ancestors: [
+        { tag: "select", attributes: [] },
+        { tag: "div", attributes: [["class", "x".repeat(2000)]], cut: true },
+        { tag: "body", attributes: [] },
+      ],
+    });
+    expect(rows(cutValue)).toMatchObject([
+      { status: "info", reason: "ignoreDomUnchecked" },
+    ]);
+    const cutWalk = await cutRead({
+      ancestors: [{ tag: "select", attributes: [] }],
+      ancestorsCut: true,
+    });
+    expect(rows(cutWalk)).toMatchObject([
+      { status: "info", reason: "ignoreDomUnchecked" },
+    ]);
+    expect(rows(cutWalk)[0]?.detail).toContain("too long to read in full");
   });
 });

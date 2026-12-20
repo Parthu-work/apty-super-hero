@@ -1,7 +1,10 @@
 /**
  * Runs an Apty item's stored selector in one document the way the 5.x
  * player does and reports what it found as counts and booleans only: no
- * text, attribute value or URL leaves the page. CSS goes through
+ * text, attribute value or URL leaves the page, except, when asked, the
+ * values of the attributes the tenant's Ignore DOM events conditions name,
+ * on the element the player takes and those above it (`ancestors`): the
+ * player reads exactly those to decide what it ignores. CSS goes through
  * `playSelection` (the shadow hosts first, then the first rendered match,
  * else the first match); XPath takes the first HTML element it matches,
  * rendered or not, as the player's `document.evaluate` lookup does.
@@ -29,14 +32,27 @@ export interface StoredElementTarget {
   framePath?: string[];
   /** Also read what Studio's picker makes of the element the player takes. */
   capture?: CaptureRequest;
-  /** Also read the tag and attributes of that element and every element above it (ADM5-03). */
-  ancestors?: true;
+  /** Also read, on that element and every element above it, what the Ignore DOM events conditions read (ADM5-03). */
+  ancestors?: AncestorAsk;
+}
+
+/** What the 5.x player's Ignore DOM events test reads on an element. */
+export interface AncestorAsk {
+  /** Attributes by name, read with `getAttribute` as the player reads them. */
+  attributes: string[];
+  /** Every attribute's name, for a condition on names. */
+  names?: true;
 }
 
 /** An element as the 5.x player's Ignore DOM events test reads it. */
 export interface ElementAttributesFact {
   tag: string;
+  /** Each asked attribute the element has, by the name asked, as `getAttribute` gives it. */
   attributes: [string, string][];
+  /** With `names`: every attribute's name. */
+  names?: string[];
+  /** A value or the names were longer than the read keeps. */
+  cut?: true;
 }
 
 export interface StoredElementTest {
@@ -68,28 +84,49 @@ export interface StoredElementTest {
    * (`dom-change.service.ts:97-112`).
    */
   ancestors?: ElementAttributesFact[];
+  /** The walk stopped before reaching the top. */
+  ancestorsCut?: true;
 }
 
-const MAX_ANCESTORS = 80;
-const MAX_ATTRIBUTES = 40;
-const MAX_VALUE = 200;
+const MAX_ANCESTORS = 200;
+const MAX_VALUE = 2000;
+const MAX_NAMES = 200;
 
-function ancestorFacts(element: Element): ElementAttributesFact[] {
-  const out: ElementAttributesFact[] = [];
+function ancestorFact(
+  element: Element,
+  ask: AncestorAsk,
+): ElementAttributesFact {
+  let cut = false;
+  const attributes = ask.attributes.flatMap((name): [string, string][] => {
+    const value = element.getAttribute(name);
+    if (value === null) return [];
+    if (value.length > MAX_VALUE) cut = true;
+    return [[name, value.slice(0, MAX_VALUE)]];
+  });
+  const all = ask.names ? Array.from(element.attributes, (a) => a.name) : [];
+  if (all.length > MAX_NAMES) cut = true;
+  return {
+    tag: element.tagName.toLowerCase(),
+    attributes,
+    ...(ask.names ? { names: all.slice(0, MAX_NAMES) } : {}),
+    ...(cut ? { cut: true as const } : {}),
+  };
+}
+
+function ancestorFacts(
+  element: Element,
+  ask: AncestorAsk,
+): Pick<StoredElementTest, "ancestors" | "ancestorsCut"> {
+  const ancestors: ElementAttributesFact[] = [];
   let current: Element | null = element;
-  while (current && out.length < MAX_ANCESTORS) {
-    out.push({
-      tag: current.tagName.toLowerCase(),
-      attributes: Array.from(current.attributes)
-        .slice(0, MAX_ATTRIBUTES)
-        .map((a): [string, string] => [a.name, a.value.slice(0, MAX_VALUE)]),
-    });
+  while (current && ancestors.length < MAX_ANCESTORS) {
+    ancestors.push(ancestorFact(current, ask));
     const parent: Node | null = current.parentNode;
     current =
       current.parentElement ??
       (parent instanceof ShadowRoot ? parent.host : null);
   }
-  return out;
+  return current ? { ancestors, ancestorsCut: true } : { ancestors };
 }
 
 const MAX_SHADOW_MATCHES = 50;
@@ -156,7 +193,9 @@ function withCapture(
 ): StoredElementTest {
   if (!element) return test;
   let out = test;
-  if (target.ancestors) out = { ...out, ancestors: ancestorFacts(element) };
+  if (target.ancestors) {
+    out = { ...out, ...ancestorFacts(element, target.ancestors) };
+  }
   if (!target.capture) return out;
   try {
     return { ...out, capture: captureFacts(element, target.capture) };

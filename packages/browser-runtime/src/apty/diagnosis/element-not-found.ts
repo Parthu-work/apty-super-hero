@@ -26,6 +26,7 @@ import { isValueDynamic } from "@apty/dom-snapshot";
 import type { ElementProbe, FrameProbe } from "../element-probe.js";
 import { type RegexRunner, regexRunner } from "../regex/runner.js";
 import {
+  ancestorAsk5x,
   ancestorMatch5x,
   type Condition5x,
   describeElement,
@@ -913,12 +914,13 @@ async function ignoreDomFinding(
   depth: number,
   ignore: IgnoreAsk,
 ): Promise<Finding | undefined> {
-  const ancestors = chosenFrame(probed, depth)?.test.ancestors;
-  if (!ancestors) return undefined;
+  const test = chosenFrame(probed, depth)?.test;
+  if (!test?.ancestors) return undefined;
   const found = await ancestorMatch5x(
     ignore.conditions,
-    ancestors,
+    test.ancestors.map((a) => ({ ...a, keyed: true as const })),
     ignore.runner,
+    test.ancestorsCut === true,
   );
   if (found.kind === "clear") {
     return {
@@ -944,7 +946,7 @@ async function ignoreDomFinding(
           "info",
           "ST5-ADM5-03",
           "ignoreDomUnchecked",
-          `${label}: whether these Ignore DOM events conditions match it or an element above it is not known: the regex worker did not run their regular expressions.`,
+          `${label}: whether these Ignore DOM events conditions match it or an element above it is not known: ${found.why === "read" ? "a value or the list of attributes was too long to read in full, or the page is nested deeper than the Agent reads" : "the regex worker did not run their regular expressions"}.`,
           base,
           found.conditions.slice(0, 8),
         ),
@@ -1145,7 +1147,7 @@ async function selectorFinding(
     selector,
     shadowRoots,
     ...(framePath.length > 0 ? { framePath } : {}),
-    ...(ignore ? { ancestors: true as const } : {}),
+    ...(ignore ? { ancestors: ancestorAsk5x(ignore.conditions) } : {}),
     ...(capture
       ? {
           capture: captureAsk(

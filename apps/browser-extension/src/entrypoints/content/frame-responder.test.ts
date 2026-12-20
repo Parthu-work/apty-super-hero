@@ -135,13 +135,27 @@ describe("frame responder", () => {
 
     const asked = await ask({
       request: "test-apty-element",
-      target: { ...target, ancestors: true },
+      target: { ...target, ancestors: { attributes: ["class"] } },
     });
     expect(
-      (asked as { data: { ancestors: { tag: string }[] } }).data.ancestors.map(
-        (a) => a.tag,
-      ),
-    ).toEqual(["button", "main", "body", "html"]);
+      (
+        asked as {
+          data: { ancestors: { tag: string; attributes: string[][] }[] };
+        }
+      ).data.ancestors.map((a) => [a.tag, a.attributes]),
+    ).toEqual([
+      ["button", []],
+      ["main", [["class", "app"]]],
+      ["body", []],
+      ["html", []],
+    ]);
+    const malformed = await ask({
+      request: "test-apty-element",
+      target: { ...target, ancestors: { attributes: [1] } },
+    });
+    expect(
+      (malformed as { data: Record<string, unknown> }).data.ancestors,
+    ).toBeUndefined();
 
     const plain = await ask({ request: "test-apty-element", target });
     expect(

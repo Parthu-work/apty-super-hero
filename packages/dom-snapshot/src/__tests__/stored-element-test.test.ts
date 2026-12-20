@@ -64,7 +64,7 @@ describe("testStoredElement", () => {
     }).innerHTML = `<div class="inner"><button class="go">Go</button></div>`;
     const test = testStoredElement(document, {
       ...css("button.go", ["#card"]),
-      ancestors: true,
+      ancestors: { attributes: ["class", "data-live"] },
     });
     expect(test.ancestors?.map((a) => a.tag)).toEqual([
       "button",
@@ -79,6 +79,46 @@ describe("testStoredElement", () => {
       ["data-live", "1"],
     ]);
     expect(testStoredElement(document, css("main")).ancestors).toBeUndefined();
+  });
+
+  it("R2-M11: sends only the attributes the conditions name, in full, and says when anything was cut", () => {
+    const long = `${"x".repeat(2500)} is-loading`;
+    document.body.innerHTML = `<section class="${long}"><input id="secret" value="secret" title="t"></section>`;
+    const test = testStoredElement(document, {
+      ...css("#secret"),
+      ancestors: { attributes: ["class"] },
+    });
+    expect(JSON.stringify(test)).not.toContain("secret");
+    expect(test.ancestors?.[0]).toEqual({ tag: "input", attributes: [] });
+    expect(test.ancestors?.[1]).toMatchObject({ tag: "section", cut: true });
+
+    const many = Array.from({ length: 210 }, (_, i) => `data-a${i}="1"`);
+    document.body.innerHTML = `<div ${many.join(" ")}><b>x</b></div>`;
+    const named = testStoredElement(document, {
+      ...css("b"),
+      ancestors: { attributes: [], names: true },
+    });
+    expect(named.ancestors?.[1]).toMatchObject({ cut: true });
+    expect(named.ancestors?.[1]?.names).toHaveLength(200);
+  });
+
+  it("R2-M11: says when the walk stopped before the top", () => {
+    document.body.innerHTML = `${"<div>".repeat(205)}<b>x</b>${"</div>".repeat(205)}`;
+    const deep = testStoredElement(document, {
+      ...css("b"),
+      ancestors: { attributes: ["class"] },
+    });
+    expect(deep.ancestors).toHaveLength(200);
+    expect(deep.ancestorsCut).toBe(true);
+  });
+
+  it("R2-m21: reads an SVG attribute by its exact name, as getAttribute does", () => {
+    document.body.innerHTML = `<svg viewBox="0 0 10 10"><rect id="r"></rect></svg>`;
+    const test = testStoredElement(document, {
+      ...css("#r"),
+      ancestors: { attributes: ["viewBox", "viewbox"] },
+    });
+    expect(test.ancestors?.[1]?.attributes).toEqual([["viewBox", "0 0 10 10"]]);
   });
 
   it("falls back to the first match when none is rendered, and says it is hidden", () => {

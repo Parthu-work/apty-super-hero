@@ -259,6 +259,7 @@ export {
 } from "./readiness-frame.js";
 export { shadowRootOf } from "./shadow-roots.js";
 export {
+  type AncestorAsk,
   type ElementAttributesFact,
   type StoredElementTarget,
   type StoredElementTest,
