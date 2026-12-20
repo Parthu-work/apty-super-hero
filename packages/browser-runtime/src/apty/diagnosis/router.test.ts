@@ -1204,3 +1204,12 @@ describe("R2-M9: Studio's own date, colour, time and file pickers are not captur
     });
   });
 });
+
+describe("R2-m4: a freeze is capture when a pick or capture verb is in the same clause", () => {
+  it.each([
+    "Studio freezes when I click the Save button to capture it for the Lead tooltip",
+    "Studio freezes when I click the Save button to capture it on step 2 of the Order workflow",
+  ])("%s", (message) => {
+    expect(routeSymptom(message)).toMatchObject({ capture: true });
+  });
+});

@@ -375,9 +375,9 @@ const CAPTURE_WORDS = new RegExp(
     "\\bonly the whole (?:iframe|frame|component) (?:is |gets )?highlight",
     "\\b(?:dropdown|menu|popup|pop-up|list) (?:closes|disappears|vanishes) when (?:i )?(?:try to )?(?:pick|capture)",
     "\\bhighlight (?:is )?(?:behind|under|hidden by)\\b",
-    // A freeze is capture's only next to a pick or capture verb (R1-M5).
-    "\\b(?:freezes|hangs|is slow|unresponsive)\\b[^.?!]{0,30}\\b(?:pick|captur|select|record)\\w*",
-    "\\b(?:pick|captur|select|record)\\w*\\b[^.?!]{0,30}\\b(?:freezes|hangs|is slow|unresponsive)\\b",
+    // A freeze is capture's only next to a pick or capture verb in the same clause (R1-M5, R2-m4).
+    "\\b(?:freezes|hangs|is slow|unresponsive)\\b[^.?!;]{0,60}\\b(?:pick|captur|select|record)\\w*",
+    "\\b(?:pick|captur|select|record)\\w*\\b[^.?!;]{0,60}\\b(?:freezes|hangs|is slow|unresponsive)\\b",
     "\\bstuck (?:on|in) capturing",
   ].join("|"),
 );
