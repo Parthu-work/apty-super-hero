@@ -56,7 +56,10 @@ describe("studioSideOnly", () => {
 });
 
 /** One answered top frame whose element has these capture facts. */
-const probeWith = (reach: Partial<CaptureFacts["reach"]>): ElementProbe =>
+const probeWith = (
+  reach: Partial<CaptureFacts["reach"]>,
+  selector: Partial<Omit<CaptureFacts, "reach">> = {},
+): ElementProbe =>
   ({
     ok: true,
     frames: [
@@ -73,6 +76,7 @@ const probeWith = (reach: Partial<CaptureFacts["reach"]>): ElementProbe =>
             sameAsStored: null,
             digitIdSkipped: false,
             ignoreRemoves: null,
+            ...selector,
             reach: {
               drawing: null,
               aptyUi: false,
@@ -135,5 +139,44 @@ describe("R1-m9: CAP-03 for a step that skips the player's visibility test, and 
     );
     const other = reachOf({ hitPoints: 3, coveredBy: "div" });
     expect(other.causes.map((c) => c.ruleId)).toEqual(["CAP-03"]);
+  });
+});
+
+describe("R1-C: each CAP row from its facts", () => {
+  const run = (
+    reach: Partial<CaptureFacts["reach"]>,
+    selector: Partial<Omit<CaptureFacts, "reach">> = {},
+  ) =>
+    captureFinding(
+      "Step 2",
+      { part: "step", n: 2 },
+      probeWith(reach, selector),
+      0,
+      context,
+    );
+
+  it.each([
+    ["captureAptyUi", { aptyUi: true }, {}, "fail", "cause"],
+    ["captureNoInputField", { noInputField: true }, {}, "fail", "cause"],
+    ["captureCssHidden", { cssHidden: true }, {}, "fail", "cause"],
+    ["captureCovered", { hitPoints: 3, coveredBy: "div" }, {}, "fail", "cause"],
+    ["captureDrawing", { drawing: "svg" }, {}, "info", "none"],
+    ["captureBehindLayer", { aboveHighlight: 2147483647 }, {}, "info", "none"],
+    ["captureDigitId", {}, { digitIdSkipped: true }, "info", "none"],
+    ["captureBareAttribute", {}, { bareAttribute: true }, "info", "none"],
+    [
+      "captureIgnoreRemoves",
+      {},
+      { ignoreRemoves: { attribute: "data-id", dynamic: false } },
+      "unknown",
+      "candidate",
+    ],
+    ["captureSame", {}, { sameAsStored: true }, "pass", "none"],
+  ] as const)("%s", (reason, reach, selector, status, kind) => {
+    const out = run(reach, selector);
+    expect(out.gates.find((g) => g.reason === reason)?.status).toBe(status);
+    const listed = (list: { ruleId: string }[]) => list.length > 0;
+    expect(listed(out.causes)).toBe(kind === "cause");
+    expect(listed(out.candidates)).toBe(kind === "candidate");
   });
 });
