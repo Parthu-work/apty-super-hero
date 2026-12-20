@@ -132,8 +132,8 @@ export function ignoreRulesFinding(
   const what = broken
     ? asRegex
       ? `the condition ${broken.key} ${broken.operator} "${broken.value}": its value is used as a regular expression and is not a valid one (an empty value, a leading *, or an unclosed bracket or parenthesis)`
-      : `the condition ${broken.key} ${broken.operator} "${broken.value}": its value ends in a backslash or holds a line break`
-    : "the condition whose value breaks the code (for contains or regex, a value that is not a valid regular expression; for any other, a trailing backslash or a line break)";
+      : `the condition ${broken.key} ${broken.operator} "${broken.value}": its value has a backslash that does not form a valid escape, or a line break`
+    : "the condition whose value breaks the code (for contains or regex, a value that is not a valid regular expression; for any other, a backslash that does not form a valid escape, or a line break)";
   return {
     gates: [
       gate(

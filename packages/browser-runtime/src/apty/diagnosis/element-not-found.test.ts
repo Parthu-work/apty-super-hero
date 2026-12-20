@@ -1614,4 +1614,29 @@ describe("Studio capture rows", () => {
       "ignoreRulesDoNotParse",
     );
   });
+
+  it("R1-C CAP-02: names a non-regex value with a backslash that does not form a valid escape", async () => {
+    const broken = files((all) => {
+      const app = all["app-data.json"] as unknown as Rec;
+      app.config = {
+        domConfig: {
+          ignoreElementSelectionConditions: {
+            type: "condition",
+            operator: "eq",
+            left: { kind: "var", source: "attribute", key: "id" },
+            right: { kind: "literal", value: "a\\xZZ" },
+          },
+        },
+      };
+    });
+    const result = await diagnoseElementNotFound(
+      broken,
+      { kind: "tooltip", query: "Lead source help" },
+      probe({ [LEAD]: [top(test(1))] }),
+    );
+    const cap02 = result.verdict.causes.find((c) => c.ruleId === "CAP-02");
+    expect(cap02?.fix).toContain(
+      "a backslash that does not form a valid escape, or a line break",
+    );
+  });
 });
