@@ -2379,6 +2379,8 @@
       "captureStudioSide": "Nothing on the page stops the pick; what is left is Studio's own state",
       "captureVisible": "{{where}}: Studio's visibility test passes",
       "captureNotInView": "{{where}}: not in view, so Studio's visibility test was not run",
+      "captureAptyUiCover": "{{where}}: clicks on it land on Apty's own UI (<{{on}}>), which Studio ignores",
+      "capturePicks": "{{where}}: a click on it picks it at {{points}} of 9 points",
       "ignoreDomAncestor": "{{where}}: an Ignore DOM events condition matches {{element}}, so the player does not see changes there",
       "ignoreDomUnchecked": "{{where}}: whether an Ignore DOM events condition hides its changes is not known",
       "ignoreDomClear": "{{where}}: no Ignore DOM events condition hides its changes",

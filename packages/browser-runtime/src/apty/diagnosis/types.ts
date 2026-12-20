@@ -416,6 +416,8 @@ export type GateReason =
   | "captureDrawing"
   | "captureVisible"
   | "captureNotInView"
+  | "captureAptyUiCover"
+  | "capturePicks"
   | "ignoreDomAncestor"
   | "ignoreDomUnchecked"
   | "ignoreDomClear"

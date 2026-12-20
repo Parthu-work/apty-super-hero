@@ -352,6 +352,37 @@ function reachFinding(
           ),
     );
   }
+  if (reach.pickPoints !== null && reach.pickPoints > 0) {
+    info(
+      "capturePicks",
+      `${label}: a click on the element picks it at ${reach.pickPoints} of 9 points.`,
+      { ...base, points: reach.pickPoints },
+    );
+  }
+  if (reach.droppedPoints && reach.droppedPoints > 0) {
+    // Studio drops a click whose path holds its ignored class (R2-M8).
+    const all = reach.droppedPoints === 9;
+    const on = reach.droppedOn ?? "an Apty element";
+    const detail = `${label}: ${all ? "every click" : `${reach.droppedPoints} of 9 clicks`} on the element ${all ? "lands" : "land"} on Apty's own UI (<${on}>), which Studio ignores, so ${all ? "it picks nothing there" : "those pick nothing"}.`;
+    const fix = `Close or move <${on}> (a player tooltip, launcher or Studio's own panel) so it no longer sits over the element, then pick again.`;
+    const params = { ...base, on, points: reach.droppedPoints };
+    const evidence = [`${label}: captureAptyUiCover`];
+    if (all) {
+      fail("captureAptyUiCover", detail, fix, params);
+    } else {
+      out.gates.push(
+        gate(
+          "unknown",
+          "CAP-03",
+          "captureAptyUiCover",
+          detail,
+          params,
+          evidence,
+        ),
+      );
+      out.candidates.push(cause("CAP-03", params, detail, fix, evidence));
+    }
+  }
   if (reach.pickPoints === 0 && reach.pickedInstead) {
     // The main answer to "Studio picks the wrong element": a candidate (R1-M4).
     const { tag, relation } = reach.pickedInstead;
@@ -614,6 +645,8 @@ export function studioSideOnly(
     withCapture.every(
       (f) =>
         f.gates.some((g) => g.reason === "captureStable") &&
+        // A click on the element must pick it somewhere (R2-M8).
+        f.gates.some((g) => g.reason === "capturePicks") &&
         !f.gates.some((g) => g.id === "capture" && g.status === "unknown"),
     )
   );

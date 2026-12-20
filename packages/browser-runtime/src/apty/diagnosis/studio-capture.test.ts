@@ -21,7 +21,11 @@ const part = (...gates: GateResult[]) => ({ gates, causes: [] });
 
 describe("studioSideOnly", () => {
   it("hands over to Studio only when every element read for capture has a steady selector", () => {
-    expect(studioSideOnly([part(row("captureStable"))])).toBe(true);
+    expect(
+      studioSideOnly([part(row("captureStable"), row("capturePicks", "info"))]),
+    ).toBe(true);
+    // R2-M8: no click on the element picks it, so the page is not cleared.
+    expect(studioSideOnly([part(row("captureStable"))])).toBe(false);
     expect(
       studioSideOnly([
         part(row("captureStable")),
@@ -107,6 +111,32 @@ const reachOf = (reach: Partial<CaptureFacts["reach"]>, skipsHitTest = false) =>
     ...context,
     ...(skipsHitTest ? { skipsHitTest } : {}),
   });
+
+describe("R2-M8: clicks that land on Apty's own UI", () => {
+  it("fails when every click lands on it, is a candidate when some do, and never hands over to Studio then", () => {
+    const all = reachOf({
+      pickPoints: 0,
+      droppedPoints: 9,
+      droppedOn: "apty-content-items",
+    });
+    expect(
+      all.gates.find((g) => g.reason === "captureAptyUiCover"),
+    ).toMatchObject({ status: "fail", params: { on: "apty-content-items" } });
+    expect(all.causes.map((c) => c.ruleId)).toEqual(["CAP-03"]);
+    expect(all.gates.some((g) => g.reason === "capturePicks")).toBe(false);
+    expect(studioSideOnly([all])).toBe(false);
+
+    const some = reachOf({
+      pickPoints: 5,
+      droppedPoints: 4,
+      droppedOn: "apty-studio-extension",
+    });
+    expect(
+      some.gates.find((g) => g.reason === "captureAptyUiCover")?.status,
+    ).toBe("unknown");
+    expect(some.candidates.map((c) => c.ruleId)).toEqual(["CAP-03"]);
+  });
+});
 
 describe("R1-m9: CAP-03 for a step that skips the player's visibility test, and a fixed cover", () => {
   it("makes covered and style-hidden info when the step shows outside the viewport", () => {

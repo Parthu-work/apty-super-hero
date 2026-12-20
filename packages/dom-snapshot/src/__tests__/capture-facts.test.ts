@@ -189,7 +189,7 @@ describe("captureFacts: whether a click can reach the element", () => {
 
   it("R1-m10: a click on Apty's UI picks nothing, and a click on a shadow host picks the node inside it", () => {
     document.body.innerHTML = `
-      <div id="row"><button id="b">Save</button></div><apty-widget id="w"></apty-widget>
+      <div id="row"><button id="b">Save</button></div><apty-widget id="w" class="apty-player-ignored-element"></apty-widget>
       <div id="host"></div>`;
     const button = document.getElementById("b")!;
     const box = {
@@ -222,6 +222,57 @@ describe("captureFacts: whether a click can reach the element", () => {
     expect(facts("#host").reach).toMatchObject({
       pickPoints: 0,
       pickedInstead: { tag: "span", relation: "inside" },
+    });
+  });
+
+  it("R2-M8: a click is dropped when any node of its composed path carries Apty's ignored class, as Studio's rule is", () => {
+    document.body.innerHTML = `
+      <div id="row"><button id="b">Save</button></div>
+      <apty-content-items id="tip"></apty-content-items>
+      <apty-studio-extension id="panel" class="apty-player-ignored-element"></apty-studio-extension>
+      <apty-widget id="bare"></apty-widget>`;
+    const button = document.getElementById("b")!;
+    rectOf(button, {
+      top: 10,
+      left: 10,
+      bottom: 30,
+      right: 110,
+      width: 100,
+      height: 20,
+    });
+    const tip = document.getElementById("tip")!;
+    const tipRoot = tip.attachShadow({ mode: "open" });
+    tipRoot.innerHTML =
+      '<div class="apty-player-ignored-element"><p id="bubble">Hint</p></div>';
+    (tipRoot as ShadowRoot & { elementsFromPoint: unknown }).elementsFromPoint =
+      () => [tipRoot.getElementById("bubble")!];
+    const panel = document.getElementById("panel")!;
+    const panelRoot = panel.attachShadow({ mode: "open" });
+    panelRoot.innerHTML = '<div id="pane">Studio</div>';
+    (
+      panelRoot as ShadowRoot & { elementsFromPoint: unknown }
+    ).elementsFromPoint = () => [panelRoot.getElementById("pane")!];
+    const pointsAt = (el: Element) => {
+      (
+        document as Document & { elementsFromPoint: unknown }
+      ).elementsFromPoint = () => [el];
+    };
+    pointsAt(tip);
+    expect(facts("#b").reach).toMatchObject({
+      pickPoints: 0,
+      pickedInstead: null,
+      droppedPoints: 9,
+      droppedOn: "apty-content-items",
+    });
+    pointsAt(panel);
+    expect(facts("#b").reach).toMatchObject({
+      droppedPoints: 9,
+      droppedOn: "apty-studio-extension",
+    });
+    pointsAt(document.getElementById("bare")!);
+    expect(facts("#b").reach).toMatchObject({
+      droppedPoints: 0,
+      pickedInstead: { tag: "apty-widget", relation: "over" },
     });
   });
 

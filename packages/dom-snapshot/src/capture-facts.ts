@@ -40,6 +40,10 @@ export interface CaptureReach {
   pickPoints: number | null;
   /** What most clicks on the element pick when they do not pick it. */
   pickedInstead: { tag: string; relation: "inside" | "over" | "parent" } | null;
+  /** Of the same 9 points, those where the click lands on Apty's own UI, which Studio drops; null without hit testing. */
+  droppedPoints: number | null;
+  /** The Apty element most dropped clicks land on: the shadow host holding the ignored class, or the element carrying it. */
+  droppedOn: string | null;
   /** The z-index the element paints at in the page's root stacking context, when at or above the picker's highlight. */
   aboveHighlight: number | null;
   /** In a modal dialog, an open popover or a fullscreen element, which paint above any z-index. */
@@ -171,7 +175,13 @@ function mostCommon<T>(counts: Map<string, { n: number; value: T }>): T | null {
 
 type HitFacts = Pick<
   CaptureReach,
-  "hitPoints" | "coveredBy" | "coverFixed" | "pickPoints" | "pickedInstead"
+  | "hitPoints"
+  | "coveredBy"
+  | "coverFixed"
+  | "pickPoints"
+  | "pickedInstead"
+  | "droppedPoints"
+  | "droppedOn"
 >;
 
 /**
@@ -188,10 +198,21 @@ function pickedAt(top: Element | null, x: number, y: number): Element | null {
   return at;
 }
 
-/** A click Studio drops: on Apty's own hosts or inside its ignored class (`picker.service.ts:222-225`). */
-const studioDrops = (element: Element) =>
-  APTY_HOSTS.has(element.tagName) ||
-  element.closest(`.${APTY_UI_CLASS}`) !== null;
+/**
+ * A click Studio drops: some node of its composed path is in Apty's
+ * ignored class (`isExtensionUiClickFromPath`: `path.some((node) =>
+ * node.closest(selector))`, picker.service.ts:222-225). The class, not the
+ * tag: Studio tests no tag.
+ */
+const aptyUiOf = (element: Element): Element | undefined =>
+  composedAncestors(element).find((at) => at.classList.contains(APTY_UI_CLASS));
+
+/** The Apty element a dropped click lands on, as a tag: the shadow host holding the class, or the element itself. */
+function droppedTag(classed: Element): string {
+  const root = classed.getRootNode();
+  const host = root instanceof ShadowRoot ? root.host : classed;
+  return host.tagName.toLowerCase();
+}
 
 /** The element or a box above it is position fixed or sticky. */
 function inFixedLayer(element: Element, view: Window): boolean {
@@ -217,6 +238,8 @@ function hitTest(element: Element): HitFacts {
     coverFixed: false,
     pickPoints: null,
     pickedInstead: null,
+    droppedPoints: null,
+    droppedOn: null,
   };
   const root = element.getRootNode() as Document | ShadowRoot;
   const view = element.ownerDocument.defaultView;
@@ -233,6 +256,8 @@ function hitTest(element: Element): HitFacts {
   let hits = 0;
   let picks = 0;
   let fixedCovers = 0;
+  let dropped = 0;
+  const droppedHosts = new Map<string, { n: number; value: string }>();
   const covers = new Map<string, { n: number; value: string }>();
   const instead = new Map<
     string,
@@ -257,8 +282,15 @@ function hitTest(element: Element): HitFacts {
       if (inFixedLayer(top, view)) fixedCovers++;
     }
     const first = pickedAt(stack[0] ?? null, x, y);
-    if (first !== null && studioDrops(first)) {
-      // Studio drops a click on its own UI: nothing is picked there (R1-m10).
+    const classed = first === null ? undefined : aptyUiOf(first);
+    if (classed) {
+      // Studio drops a click on its own UI: nothing is picked there (R2-M8).
+      dropped++;
+      const tag = droppedTag(classed);
+      droppedHosts.set(tag, {
+        n: (droppedHosts.get(tag)?.n ?? 0) + 1,
+        value: tag,
+      });
     } else if (first === element) {
       picks++;
     } else if (first !== null) {
@@ -277,6 +309,8 @@ function hitTest(element: Element): HitFacts {
     coverFixed: hits < 9 && fixedCovers === 9 - hits,
     pickPoints: picks,
     pickedInstead: picks > 0 ? null : mostCommon(instead),
+    droppedPoints: dropped,
+    droppedOn: mostCommon(droppedHosts),
   };
 }
 
