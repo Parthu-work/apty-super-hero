@@ -462,22 +462,84 @@ page by its title.
 
 ### 7.5 Admin configuration audit (ADM)
 
-| Rule | Compares | Source | Feeds |
+Most of what Admin sets is published at once: a 5.x Admin save republishes
+`app-data.json` and `app-urls.json`, and a 4.x save does so when the
+publishing-system flag is on. So path 1 (the published files and the page)
+decides most of this audit; path 2 adds an "authored" value only where
+authored can differ from published: a failed publish, the 4.x publishing
+flag off, preset drift, and the data Studio authors (segments, rules,
+scripts).
+
+| Rule | Compares | Source | Built from the files and the page (PR #152) |
 |---|---|---|---|
 | ADM-01 | An open Admin tab is for the case's tenant and application | Path 1 | Gate for path 2 |
-| ADM-02 | Environment URLs authored vs published `app-urls.json` vs page URL | Passive or borrowed | WNV-02/03, STU-04 |
-| ADM-03 | Restriction patterns authored vs published | Passive or borrowed | WNV-10, LD4-P4-14 |
-| ADM-04 | Segments: active, linked content, published state (CS-3165, CS-2990) | **Borrowed GET only** | CNV, WNV-06 |
-| ADM-05 | Rules authored vs `rule.json` (operator saved wrong, APTY-5942; ignore-DOM OR lost, CS-2698) | **Borrowed GET only** | LC5-01, CNV-12 |
-| ADM-06 | Application scripts: version authored vs published | **Borrowed GET only** | SCR |
-| ADM-07 | Locales: enabled, default, aliases vs `application-locales.json` | Passive or borrowed | LNG, LO5 |
-| ADM-08 | Shadow flag, max z-index, `widgetDisplayConfig` present (APTY-6061, CS-2887) | Passive or borrowed | SHD-01, WNV-07 |
-| ADM-09 | `workflowWaitTime`, `domDebounceTime`, ignore-DOM conditions | Passive or borrowed | PRF-01, PRF-08 |
+| ADM-02 | Environment URLs authored vs published `app-urls.json` vs page URL | Path 1; passive or borrowed for authored | WNV-01 (a file the player rejects whole, naming the environment and field), WNV-02/03 (near misses by letter case or scheme, the migration's placeholder URL), WNV-04 (info: the order decides), W4X-02, **ADM4-02** (the page's own 4.x app-urls list vs the file) |
+| ADM-03 | Restriction patterns authored vs published | Path 1 | WNV-10, AT5-04 (a pattern that matches every environment URL, an invalid one, a blank one skipped), LD4-P4-14 (first match decides; an empty entry first restricts nothing; wildcard-looking entries) |
+| ADM-04 | Segments: active, linked content, published state (CS-3165, CS-2990) | **Borrowed GET only** for authored; path 1 for published | WNV-06/07, W4X-05, CNV-11 (now the widget check's version-aware audience) |
+| ADM-05 | Rules authored vs `rule.json` (operator saved wrong, APTY-5942) | **Borrowed GET only** | — |
+| ADM-06 | Application scripts: version authored vs published | **Borrowed GET only** | — |
+| ADM-07 | Locales: enabled, default, aliases vs `application-locales.json` | Path 1 | LD5-03, LO5, LD4-G4-04 |
+| ADM-08 | Shadow flag, max z-index, `widgetDisplayConfig` present (APTY-6061, CS-2887) | Path 1 | SEL-17, FL4-F4-90/91, WNV-07, **ADM4-05** (4.x Max Z-Index: negative fails, within 7 of the browser's cap is a candidate); 5.x `maxZIndex` is not read (ST5-C-18 info) |
+| ADM-09 | `workflowWaitTime`, `domDebounceTime`, advance-on event, ignore-DOM conditions | Path 1 | ST5-03 (under 1 s), ST5-04 (read where the player reads it), FL4-F4-92, **ADM5-03**, **ADM4-03**, CAP-02 (Ignore Selector conditions that do not compile) |
 | ADM-10 | Audit trail: who changed or published what, when, from Studio, Admin or API | Passive or borrowed | "Worked yesterday" questions |
-| ADM-11 | 4.x feature flags read from the right tenant's `feature-flag.json` (CS-2057, CS-2912) | Path 1 | C4X |
-| ADM-12 | Cross-origin frame URLs per environment. 4.x: `prodIFrameUrls` and `preProdIFrameUrls` on the application (`server/src/applications/types/applications.types.ts:9-10`) vs the frame origins on the page; another tenant's URLs in the list (CS-2868). 5.x: whether an equivalent list exists is to verify | 4.x Admin page (debugger, consent) | FRM-06 (CS-2815, CS-1825, CS-2626) |
+| ADM-11 | 4.x feature flags read from the right tenant's `feature-flag.json` (CS-2057, CS-2912), and Admin settings their flag gates | Path 1 | LD4-P4-10, **ADM4-04** (debounce, auto-scroll, third-party analytics, Pulse with the flag off), LD4-P4-05 (SelfHosted moves content only for a self-hosted Client build). 5.x has no tenant flags file |
+| ADM-12 | Cross-origin frames the Apty Client is built to run in | Path 1 (frames from `webNavigation`) | **ADM4-01** (4.x: environment and cross-origin iframe URLs; RegExpURL uses Admin's Manifest URLs instead), **ADM5-01** (5.x: no separate list; each Client-mode environment URL's host). The other-tenant URLs case is CS-2702 |
 | ADM-13 | Apty's own CSP blocks Admin or Studio pages: violations on the Admin or `editor-ui` tab (APTY-1853) | Response headers via `webRequest`, violations via the console | Route to Apty ops |
 | ADM-14 | Admin or workflow load slowness: request timings of the slow call (CS-2781, CS-2565, CS-3020) | Passive capture | Route to Apty with the endpoint and duration; never a cause |
+
+How the new rows decide:
+
+- **ADM4-01 / ADM5-01.** The page read lists the tab's cross-origin frames
+  (origin and path only; Apty, extension and non-web frames left out). A
+  frame no built URL covers is noted, with the add-and-rebuild fix; on a
+  4.x step's frame path it is a candidate, never a fail, because the files
+  hold only the current application's iframe list and the installed Client
+  may be older than the published lists. Injected mode notes that each
+  frame needs its own snippet.
+- **ADM4-02.** The 4.x player matches the page against the app-urls the
+  page's config carries before `app-urls.json`; an empty list falls back to
+  the file. The row compares the environment each copy picks, not the
+  lists, so environments only the file carries (disabled ones) add no
+  noise. A copy that matches nothing here, or another environment, fails
+  with the Rebuild fix for the mode.
+- **ADM5-03.** The 5.x player flattens the rule tree: an AND group acts as
+  OR, a negation is dropped, other operators, non-attribute sources and
+  valueless conditions are dropped, and a `className` key never matches.
+  A change is ignored when its element or any ancestor matches, so a tag
+  condition matching `<html>` or `<body>` (exactly, or as a substring such
+  as `d`) fails: every change is ignored. Matching the case's target's
+  ancestors needs the page and is not built (see below).
+- **ADM4-03.** The 4.x player tests only each change's own target and ends
+  the batch at the first ignored change, so a tag condition matching
+  `<body>` or `<html>` is a candidate; upper-case tag values (never match)
+  and one- or two-character "contains" values are noted.
+- **ADM4-04.** Only the pairs the player's code gates are judged. The
+  error-insights setting is left out: the pinned 4.x player never passes it
+  on, whatever the flag. The third-party analytics and Pulse pairs show
+  only in an Admin audit.
+
+The `S-ADMIN` symptom ("check the admin config", "audit the application
+settings", "is the widget configured right", "config issue on this page")
+runs a case over the Load, Widget, Steps and Scripts groups, which hold
+these rows. A content noun ("the tooltip settings") needs the explicit
+"admin config/settings", "check the setup" and how-to questions do not
+route, and a combined ask ("the widget is missing, check the admin
+settings") also runs the reported symptom.
+
+Not built, and why:
+
+- A 5.x ignore-DOM condition matching an ancestor of the case's target:
+  needs the target's ancestors read from the page and the conditions' regular
+  expressions run in the regex worker.
+- A 5.x environment URL with `*` inside its host (`https://acme-*.example.com/*`)
+  becomes an invalid match pattern in the built Client; whether Chrome
+  then refuses the whole Client is not verified.
+- A noisy page with no ignore conditions or debounce: needs a mutation-rate
+  page fact.
+- Whether the installed Client was built before an Admin URL change
+  (ADM5-02): needs the installed Client's build date.
+- Single-setting questions ("what is the restriction pattern") answered
+  from the files with no check run.
 
 A difference between authored and published is itself the answer to most
 "not republished" tickets (APTY-6061, CS-3140, CS-3130).
@@ -787,28 +849,26 @@ sequenceDiagram
 
 ### 8.5 Admin configuration audit feeding the page diagnosis
 
+Path 1 first; the Admin tab only when authored may differ from published.
+
 ```mermaid
 sequenceDiagram
   actor SE
   participant AG as Agent
   participant CT as Customer tab
-  participant AT as Admin tab
   participant CDN
-  SE->>AG: case on the customer page
-  AG->>CT: Apty context: tenant, app, env
-  AG->>AG: find an Admin tab for the same tenant and app (ADM-01)
-  AG->>SE: "Capture Admin's own requests while you open Application settings, Languages and Audit trail?"
-  SE-->>AG: yes
-  AG->>AT: attach debugger; record allowlisted GET responses; drop auth and cookie headers
-  AT-->>AG: application (environments, restriction, DOM config, flags), locales, audit
-  opt SE also allows GETs for Studio-authored data
-    AG->>AT: borrowed GET segments, rules, application scripts (ADM-04..06)
+  participant AT as Admin tab (optional)
+  SE->>AG: "audit the admin config" (S-ADMIN), or a symptom case
+  AG->>CT: Apty context: tenant, app, env, mode, the page's own app-urls, cross-origin frames
+  AG->>CDN: published files the case loads (app-urls, app-data, feature-flag, tenant-config, locales)
+  AG->>AG: path 1 rows: WNV/W4X, LD, ST5-03/04, CAP-02, ADM4-01..05, ADM5-01, ADM5-03
+  AG-->>SE: rows with the Admin screen, the published value, the page, the verdict and the fix
+  opt authored may differ (failed publish, 4.x publishing flag off, preset drift, segments, rules, scripts)
+    AG->>AG: find an Admin tab for the same tenant and app (ADM-01)
+    AG->>SE: consent to capture Admin's own GETs
+    AG->>AT: record allowlisted GET responses; drop auth and cookie headers; detach
+    AG-->>SE: the same rows with an "authored" value where it differs (ADM-02..07, ADM-10)
   end
-  AG->>AT: detach
-  AG->>CDN: published counterparts (already loaded by the case)
-  AG->>AG: authored vs published vs page (ADM-02..ADM-12, MIG)
-  AG->>AG: add an "authored" column to rows that use these fields
-  AG-->>SE: page rows, each with authored and published values when they differ
 ```
 
 ## 9. Coverage
@@ -845,7 +905,14 @@ sequenceDiagram
 | Stale timestamp, CDN cache | (pattern in publish code) | content-config vs publish time | PUB-05, PUB-06 | 1 | planned |
 | Translations blank or not published | CS-2635, APTY-5939, APTY-6039, APTY-5854, CS-2198 | Locale text per item | PUB-09 | 1, 2 | planned |
 | Wrong tenant's feature flags | CS-2057, CS-2912 | Flag file of the case's tenant | ADM-11 | 1 | planned |
-| Cross-origin frame URLs missing or another tenant's | CS-2815, CS-2868, CS-1825 | Configured list vs frame origins | ADM-12 | 2 | planned (4.x); 5.x to verify |
+| Cross-origin frame missing or mistyped | CS-1601, CS-1825, CS-2063, CS-1608, CS-2641, CS-2161, CS-2815 | Frames on the page vs the URLs the Client is built for | ADM4-01, ADM5-01 | 1 | built (PR #152) |
+| Another tenant's URLs in the iframe list | CS-2702 | Configured list | ADM-12 | 1 | planned |
+| Stale embedded app-urls in the Client or injected hook | CS-2871, CS-2907, CS-3063 | The page's own list vs `app-urls.json` | ADM4-02 | 1 | built (PR #152) |
+| Ignore-DOM conditions too broad or read differently | CS-2698, CS-3062 | Conditions as each player applies them | ADM5-03, ADM4-03 | 1 | built for `<html>`/`<body>` and lost meaning (PR #152); target ancestors planned |
+| An Admin setting its 4.x flag gates | CS-2183, CS-1830, CS-2311 | Setting vs feature flag; Client build | ADM4-04, LD4-P4-05 | 1 | built (PR #152) |
+| Max z-index | CS-2759, CS-2689, CS-2774, CS-1663 | Published value | ADM4-05 | 1 | file part built (PR #152); page compare planned |
+| Advance on mouse press | CS-1980 | Advance-on event | ST5-04 | 1 | built (PR #152) |
+| Widget display per environment | APTY-6061, CS-2990 | Environment's display setting by player version | WNV-07, CNV-11 | 1 | built (PR #152) |
 | Migration gaps | CS-2886, CS-2887, CS-3166, CS-3146 | 4.x vs 5.x published fields | MIG-01..04 | 1 | planned |
 | Apty's own CSP on Admin and Studio | APTY-1853 | Headers, violations | ADM-13 | 1 | planned (routed) |
 | Admin and workflow load slowness | CS-2781, CS-2565, CS-3020 | Request timings | ADM-14 | 2 (passive) | planned (routed) |
@@ -877,11 +944,12 @@ conditions and `npm run preflight`.
 | A | 2 | Done in PR #152: `studio-capture.ts` and `DS/capture-facts.ts`, CAP-01..07 (§7.7). Left: `capture-replay.ts`, `dom-config-lint.ts` for CAP5-01 (lock-up), CAP5-02, CAP5-07 (player's rendered test), CAP5-10, CAP4-01, CAP4-02, CAP4-04, CAP4-05, CAP4-07, CAP4-09..11 | Nothing |
 | A | 3 | PUB-04 to PUB-09, PUB-4X-02 from the CDN alone; MIG-01..04 | Nothing |
 | A | 4 | ANL-01 (info), ANL-02, ANL-05, ANL-4X-01, ANL-4X-03, ANL-4X-04 | Nothing |
+| A | 4a | Done in PR #152: the Admin audit from the files and the page (§7.5), `S-ADMIN` routing, ADM4-01..05, ADM5-01, ADM5-03 and the corrected WNV, W4X, ST5, CNV rows. Left: ignore-DOM matches on the target's ancestors, ADM5-02, the setting table view | Nothing |
 | B | 5 | Consent UI for every debugger attach; STU-08, ANL-04 (injected), ANL-4X-02, ADM-13 | Security rule 6 |
 | B | 6 | Log-level raise with marker and restore; ANL-03 | D-SA5, `playerLogLevelRaise` |
 | B | 7 | `admin-tab.ts`, `studio-admin-channel.ts` (three verbs, test), STU-02, ADM-01 | D-SA2 |
 | B | 8 | `admin-capture.ts`: passive capture with the GET allowlist, header redaction | D-SA1, `adminSessionRead: passive` |
-| B | 9 | ADM-02, 03, 07..10, 12, 14 and the "authored" column; STU-04, STU-07 with authored data; ANL-06 | Step 8 |
+| B | 9 | The "authored" column for ADM-02, 03, 07..10 and ADM-14; STU-04, STU-07 with authored data; ANL-06 | Step 8 |
 | B | 10 | `admin-read.ts`: borrowed-token GET (`access_token` only, re-read per call); PUB-01, PUB-02, ADM-04..06, CAP4-06 | D-SA1, `adminSessionRead: passiveAndGet` |
 | C | 11 | Studio contract client: `get-studio-status`, `get-last-pick`, `get-last-operations`, `get-popup-errors`, `get-picker-state`; STU-06, STU-12, PUB-03, CAP5-08, CAP5-09, CAP5-12 decided | Studio release |
 | C | 12 | 4.x `editor-ui` capture: STU-11, PUB-4X-01 | D-SA1 |
