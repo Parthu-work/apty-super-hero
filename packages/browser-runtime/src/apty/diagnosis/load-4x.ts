@@ -269,6 +269,60 @@ function ssoFinding(input: Load4xInput): Finding | undefined {
   };
 }
 
+/** The highest layer the 4.x player adds to its base z-index (constants.ts ZINDEX_INCREASE, LEVEL7). */
+const TOP_LAYER = 7;
+const MAX_Z = 2147483647;
+
+/**
+ * ADM4-05: Admin's Max Z-Index (`customConfig.zindex`). When truthy the 4.x
+ * player uses it as the base of every layer instead of the page's highest
+ * z-index, and stops scanning the page (zindex.selectors.ts:24-34,
+ * zindex.enroll.ts:16-21).
+ */
+function zIndexFinding(input: Load4xInput): Finding | undefined {
+  const appData = jsonOf(input.evidence, "app-data.json");
+  const zindex = (
+    (isRec(appData) ? (appData.config as Rec | undefined) : undefined)
+      ?.customConfig as Rec | undefined
+  )?.zindex;
+  if (typeof zindex !== "number" || zindex === 0) return undefined;
+  const base = {
+    ruleId: "LD4-ADM4-05" as RuleId,
+    condition: "ADM4-05",
+    group: "Widget" as CheckGroup,
+    subject: "zindex",
+    evidence: [`app-data.json: config.customConfig.zindex = ${zindex}`],
+  };
+  const fix =
+    "In 4.x Admin, Manage Application → General Settings → Customize → Advanced Options → Max Z-Index, set a value just above the application's highest overlay (and below 2147483640), publish and reload.";
+  if (zindex < 0) {
+    return {
+      ...base,
+      label: "Max Z-Index is negative",
+      status: "fail",
+      reason: `Max Z-Index is ${zindex}, so the 4.x player places its widget, balloons and messages below the page: they can be hidden behind it.`,
+      fix,
+    };
+  }
+  if (zindex + TOP_LAYER > MAX_Z) {
+    return {
+      ...base,
+      label: "Max Z-Index is too close to the browser's limit",
+      status: "unknown",
+      candidate: true,
+      reason: `Max Z-Index is ${zindex}; the 4.x player stacks its layers up to ${TOP_LAYER} above it, and the browser caps z-index at ${MAX_Z}, so its balloons, messages and widget share one level and can cover each other.`,
+      fix,
+    };
+  }
+  return {
+    ...base,
+    label: `Max Z-Index set to ${zindex}`,
+    status: "pass",
+    reason:
+      "The 4.x player stacks its layers on this value instead of the page's highest z-index.",
+  };
+}
+
 function baseTagFinding(input: Load4xInput): Finding | undefined {
   const appData = jsonOf(input.evidence, "app-data.json");
   const baseTag = text(
@@ -707,6 +761,7 @@ export function runLoad4x(input: Load4xInput): GroupOutput {
       ssoFinding(input),
       oneXFinding(input),
       baseTagFinding(input),
+      zIndexFinding(input),
       restrictFinding(input),
       restrictGlobFinding(input),
       input.symptoms.includes("S-LIST") ? publishingFinding(input) : undefined,

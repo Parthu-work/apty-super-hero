@@ -264,6 +264,33 @@ describe("4.x Load and Widget groups (WP9)", () => {
     expect(row(out, "LD4-P4-14")?.status).toBe("pass");
   });
 
+  it("ADM4-05: judges Admin's Max Z-Index against the browser's limit and the page", () => {
+    const runZ = (zindex: unknown) =>
+      run((f) => {
+        const config = (appData(f).config ?? {}) as Rec;
+        appData(f).config = {
+          ...config,
+          customConfig: {
+            ...((config.customConfig ?? {}) as Rec),
+            zindex,
+          },
+        };
+      });
+    const withZ = (zindex: unknown) => row(runZ(zindex), "LD4-ADM4-05");
+
+    expect(withZ(undefined)).toBeUndefined();
+    expect(withZ(0)).toBeUndefined();
+    expect(withZ(-1)?.status).toBe("fail");
+    expect(withZ(2147483645)?.status).toBe("unknown");
+    expect(
+      runZ(2147483645).causes.find((c) => c.ruleId === "LD4-ADM4-05")?.kind,
+    ).toBe("candidate");
+    expect(withZ(100000)).toMatchObject({
+      status: "pass",
+      evidence: ["app-data.json: config.customConfig.zindex = 100000"],
+    });
+  });
+
   it("G4-01 / F4-07: publishing off drops every flow from the list (S-LIST only)", () => {
     const off = (f: Files) => flag(f, "publishingSystem", false);
     expect(row(run(off), "LD4-G4-01")?.status).toBe("fail");

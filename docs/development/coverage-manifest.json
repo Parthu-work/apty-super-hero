@@ -5401,6 +5401,55 @@
       "note": "Added index.tsx:227-248 to show why balloons hide too. The check runs only from onDomUrlChange and only when shouldDisplayWidget is true for the main container."
     },
     {
+      "id": "ADM4-05",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "Admin's Max Z-Index (customConfig.zindex), when truthy, is the base of every 4.x player layer (+1 to +7) instead of the page's highest z-index, and the page scan stops. A negative value puts the widget and balloons below the page; a value within 7 of 2147483647 makes the layers share the browser's cap. 0 means unset.",
+      "decidedBy": "F",
+      "group": "Widget",
+      "status": "verified",
+      "ruleIds": ["LD4-ADM4-05"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "player3.0/src/components/tools-ui/z-index/zindex.selectors.ts",
+          "from": 24,
+          "to": 34,
+          "what": "The configured value replaces the page's highest z-index",
+          "sha256": "31a05d7caf7ba0e7fb702a20cd466082fdc4b495496fe4540c6f94b765dd6f6b"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "player3.0/src/services/zindex.enroll.ts",
+          "from": 16,
+          "to": 21,
+          "what": "The page scan runs only when zindex is falsy",
+          "sha256": "109a879be892b8da89c7e81a9e5f5fe635414c297e369b0391a49a1475b78c88"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "player3.0/src/constants.ts",
+          "from": 35,
+          "to": 53,
+          "what": "Layers are base + 1 to base + 7",
+          "sha256": "a1e6e4b6b6c6e56ab77a8cb53376aae8b883e6f7c1b1a076bbcd85ed5e451e35"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "react-components/control_panel/src/components/advanced-options/advanced-options.component.tsx",
+          "from": 55,
+          "to": 64,
+          "what": "Admin saves the typed number, valid or not",
+          "sha256": "ad6aee458d14bc355c8ca32af93e7a1104cab635c110262c593b04e0aaff923c"
+        }
+      ],
+      "note": "Admin path: Manage Application → General Settings → Customize → Advanced Options → Max Z-Index."
+    },
+    {
       "id": "P4-15",
       "aliases": ["G4-02"],
       "version": "4.x",
