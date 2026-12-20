@@ -44,6 +44,12 @@ export interface ScriptEntry {
   aptyFrame?: boolean;
   /** 4.x injected: whether the isolation bundle runs it in the player's own frame is not known. */
   worldUnknown?: boolean;
+  /**
+   * 4.x injected without the isolation bundle: it runs in the player's Sval
+   * in the page, whose window is a copy made when the player loaded, so page
+   * values set later are undefined to it (sval 0.4.8; R2-P1).
+   */
+  svalPage?: boolean;
   /** Its result is sent to the player, so it must be a plain object. */
   sentToPlayer?: boolean;
   /** 5.x DOM_CHANGE: only a record result is merged into `window.aptyAugmentation`. */
@@ -228,8 +234,10 @@ function inventory5x(
 
 /**
  * 4.x: Sval (ES2018) in Extension mode; the page's own `Function` when the
- * player is injected (isolation on), for rule and element scripts
- * (`rule-engine.service.ts:238-246`, `element-helpers.ts:38-57`). Step
+ * player is injected with its isolation bundle, for rule and element
+ * scripts (`rule-engine.service.ts:238-246`, `element-helpers.ts:38-57`),
+ * and the player's Sval in the page without it (`newFunction`,
+ * deserialize.helpers.ts:45-52). Step
  * scripts always go through Sval with `letzNavApi`, so in Extension mode
  * they are isolated too. segment-js runs as
  * `new Function` in the page in Extension mode (`window.var.js:15-53`) and
@@ -241,7 +249,10 @@ function inventory4x(
   stepWorld: StepWorld4x,
 ): ScriptEntry[] {
   const out: ScriptEntry[] = [];
-  const engine = mode === "injected" ? "native-function" : "sval-4x";
+  const svalPage = mode === "injected" && stepWorld === "page";
+  const engine =
+    mode === "injected" && !svalPage ? "native-function" : "sval-4x";
+  const inPage = svalPage ? { svalPage: true } : {};
   // SCR-06/4x: Sval runs in the content script, so the page's own globals
   // are not there (letznav-api.helpers.ts:71-76, deserialize.helpers.ts:4-17).
   const isolated = mode === "extension" ? { isolated: true } : {};
@@ -267,6 +278,7 @@ function inventory4x(
         sync: true,
         result: "boolean",
         ...isolated,
+        ...inPage,
       });
     }
   }
@@ -291,6 +303,7 @@ function inventory4x(
           sync: true,
           result: "element",
           ...isolated,
+          ...inPage,
         });
       }
       if (typeof step.script === "string" && step.script.trim() !== "") {
@@ -317,7 +330,7 @@ function inventory4x(
               ? { isolated: true, aptyFrame: true }
               : stepWorld === "unknown"
                 ? { worldUnknown: true }
-                : {}),
+                : inPage),
         });
       }
     });
@@ -338,6 +351,7 @@ function inventory4x(
         wrapper: engine,
         sync: true,
         ...isolated,
+        ...inPage,
       });
     });
   }

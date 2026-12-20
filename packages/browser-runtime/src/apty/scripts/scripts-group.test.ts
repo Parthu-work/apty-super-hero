@@ -1466,6 +1466,44 @@ describe("the Scripts group: Block B-2b world reads (SCR-09)", () => {
     ]);
   });
 
+  it("R2-P1: a 4.x script injected without the isolation bundle reads page globals through Sval's copy: present now is ?, missing fails", () => {
+    const step = evidence({
+      name: "flow-9.json",
+      status: "ok",
+      json: [
+        {
+          script: "if (window.user.isAdmin && g_form) letzNavApi.flow.next()",
+        },
+      ],
+    });
+    const run = (seen: Record<string, unknown>, playerRoot = "rendered") =>
+      rows09(scripts4x, step, {
+        mode: "injected",
+        playerRoot,
+        cspAllows: { eval: true, inlineScript: true, inlineStyle: true },
+        worldReads: seen,
+      }).rows;
+    const both = (state: unknown) => ({
+      [at("main", "path5x", "user")]: state,
+      [at("main", "path5x", "g_form")]: state,
+    });
+    expect(run(both(present))).toEqual([
+      [
+        "unknown",
+        "Step 1 of flow-9.json → step script: window.user is set now, but the script sees page values only as they were when the player loaded",
+      ],
+      [
+        "unknown",
+        "Step 1 of flow-9.json → step script: g_form is set now, but the script sees page values only as they were when the player loaded",
+      ],
+    ]);
+    expect(run(both(absent)).map(([status]) => status)).toEqual([
+      "fail",
+      "fail",
+    ]);
+    expect(run(both(present), "isolated")).toEqual([]);
+  });
+
   it("R2-M5: in Injected mode a typeof-guarded name the script also uses is checked as a page read", () => {
     const files = appScript(
       "return { a: typeof g_form !== 'undefined' && g_form.getValue('x') };",

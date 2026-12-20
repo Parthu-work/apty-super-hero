@@ -6337,7 +6337,7 @@
       "id": "SCR-09/4x",
       "aliases": [],
       "version": "4.x",
-      "condition": "Each window path, storage key and cookie a 4.x script or segment reads exists in the world the player reads it from (content-script window.top for segments, page MAIN via window.var.js for rules).",
+      "condition": "Each window path, storage key and cookie a 4.x script or segment reads exists in the world the player reads it from (content-script window.top for segments, page MAIN via window.var.js for rules). Injected without the isolation bundle, step, rule, element and activity scripts run through newFunction in the player's Sval in the page, whose window is a copy of the page's own properties made when sval 0.4.8 loads: a value set later is undefined through window. and throws as a bare name (checked in Node with sval 0.4.8), while top stays the live page window. A value present now is ?, a missing one fails.",
       "decidedBy": "P",
       "group": "Scripts",
       "status": "verified",
@@ -6378,6 +6378,33 @@
           "to": 18,
           "what": "window var readable only in injected mode",
           "sha256": "f29fb3df8cebd4b08876cacd8c6451a42eafce33fa0b3dc7b788bd234d73af2f"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "player3.0/src/shared/helpers/deserialize.helpers.ts",
+          "from": 10,
+          "to": 17,
+          "what": "globalSval: new Sval() with default options",
+          "sha256": "c3e491c39405b1402dff51974730e6559bb5aee0186ecf4e8df986cb787798a8"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "player3.0/src/shared/helpers/deserialize.helpers.ts",
+          "from": 45,
+          "to": 52,
+          "what": "newFunction runs scripts in globalSval",
+          "sha256": "361ff5be703f848bef6c2da1046b08152d0af409c42605496e5df41bb5cc571c"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "player3.0/src/shared/helpers/element-helpers.ts",
+          "from": 43,
+          "to": 49,
+          "what": "Element scripts: window.parent.Function with isolation, else newFunction",
+          "sha256": "e2632e9d457aadc30254737d062f915e9515e3b2c96c9d1834ea5c9c3b94a8fe"
         }
       ],
       "note": "The page globals that the isolated world cannot see come from extension semantics (see D-03, inferred)."
