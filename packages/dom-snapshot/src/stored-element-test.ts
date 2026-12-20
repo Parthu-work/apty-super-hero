@@ -29,6 +29,14 @@ export interface StoredElementTarget {
   framePath?: string[];
   /** Also read what Studio's picker makes of the element the player takes. */
   capture?: CaptureRequest;
+  /** Also read the tag and attributes of that element and every element above it (ADM5-03). */
+  ancestors?: true;
+}
+
+/** An element as the 5.x player's Ignore DOM events test reads it. */
+export interface ElementAttributesFact {
+  tag: string;
+  attributes: [string, string][];
 }
 
 export interface StoredElementTest {
@@ -54,6 +62,34 @@ export interface StoredElementTest {
   onFramePath?: boolean | null;
   /** With `capture`, for the element the player takes. */
   capture?: CaptureFacts;
+  /**
+   * With `ancestors`: that element, then each element above it up to
+   * `<html>`, through shadow hosts as the 5.x player walks
+   * (`dom-change.service.ts:97-112`).
+   */
+  ancestors?: ElementAttributesFact[];
+}
+
+const MAX_ANCESTORS = 80;
+const MAX_ATTRIBUTES = 40;
+const MAX_VALUE = 200;
+
+function ancestorFacts(element: Element): ElementAttributesFact[] {
+  const out: ElementAttributesFact[] = [];
+  let current: Element | null = element;
+  while (current && out.length < MAX_ANCESTORS) {
+    out.push({
+      tag: current.tagName.toLowerCase(),
+      attributes: Array.from(current.attributes)
+        .slice(0, MAX_ATTRIBUTES)
+        .map((a): [string, string] => [a.name, a.value.slice(0, MAX_VALUE)]),
+    });
+    const parent: Node | null = current.parentNode;
+    current =
+      current.parentElement ??
+      (parent instanceof ShadowRoot ? parent.host : null);
+  }
+  return out;
 }
 
 const MAX_SHADOW_MATCHES = 50;
@@ -116,13 +152,16 @@ function describeChosen(el: Element | null): StoredElementTest["chosen"] {
 function withCapture(
   test: StoredElementTest,
   element: Element | null,
-  request: CaptureRequest | undefined,
+  target: Pick<StoredElementTarget, "capture" | "ancestors">,
 ): StoredElementTest {
-  if (!element || !request) return test;
+  if (!element) return test;
+  let out = test;
+  if (target.ancestors) out = { ...out, ancestors: ancestorFacts(element) };
+  if (!target.capture) return out;
   try {
-    return { ...test, capture: captureFacts(element, request) };
+    return { ...out, capture: captureFacts(element, target.capture) };
   } catch {
-    return test;
+    return out;
   }
 }
 
@@ -186,7 +225,7 @@ export function testStoredElement(
         chosen: describeChosen(matches[0] ?? null),
       },
       matches[0] ?? null,
-      target.capture,
+      target,
     );
   }
 
@@ -215,6 +254,6 @@ export function testStoredElement(
       chosen: describeChosen(played.element),
     },
     played.element,
-    target.capture,
+    target,
   );
 }

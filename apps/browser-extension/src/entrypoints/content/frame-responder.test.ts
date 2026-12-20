@@ -129,6 +129,26 @@ describe("frame responder", () => {
     });
   });
 
+  it("reads the element's tag and attributes and those above it only when asked (ADM5-03)", async () => {
+    document.body.innerHTML = '<main class="app"><button>Save</button></main>';
+    const target = { language: "css", selector: "button", shadowRoots: [] };
+
+    const asked = await ask({
+      request: "test-apty-element",
+      target: { ...target, ancestors: true },
+    });
+    expect(
+      (asked as { data: { ancestors: { tag: string }[] } }).data.ancestors.map(
+        (a) => a.tag,
+      ),
+    ).toEqual(["button", "main", "body", "html"]);
+
+    const plain = await ask({ request: "test-apty-element", target });
+    expect(
+      (plain as { data: Record<string, unknown> }).data.ancestors,
+    ).toBeUndefined();
+  });
+
   it("reads what Studio's picker makes of the element when asked, with shapes and names only, and drops a malformed ask", async () => {
     document.body.innerHTML =
       '<ul><li data-uid="first-row">Alpha</li><li data-uid="second-row">Beta</li></ul>';

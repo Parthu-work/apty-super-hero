@@ -56,6 +56,31 @@ describe("testStoredElement", () => {
     });
   });
 
+  it("with ancestors, reads the element and every element above it, through shadow hosts as the 5.x player walks", () => {
+    document.body.innerHTML = `<main class="app" data-live="1"><x-card id="card"></x-card></main>`;
+    const card = document.getElementById("card")!;
+    card.attachShadow({
+      mode: "open",
+    }).innerHTML = `<div class="inner"><button class="go">Go</button></div>`;
+    const test = testStoredElement(document, {
+      ...css("button.go", ["#card"]),
+      ancestors: true,
+    });
+    expect(test.ancestors?.map((a) => a.tag)).toEqual([
+      "button",
+      "div",
+      "x-card",
+      "main",
+      "body",
+      "html",
+    ]);
+    expect(test.ancestors?.[3]?.attributes).toEqual([
+      ["class", "app"],
+      ["data-live", "1"],
+    ]);
+    expect(testStoredElement(document, css("main")).ancestors).toBeUndefined();
+  });
+
   it("falls back to the first match when none is rendered, and says it is hidden", () => {
     document.body.innerHTML = `<div style="display:none"><input name="q"></div>`;
 

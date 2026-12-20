@@ -498,6 +498,7 @@ function storedElementTarget(value: unknown): StoredElementTarget | null {
     shadowRoots,
     ...(framePath ? { framePath } : {}),
     ...(capture ? { capture } : {}),
+    ...(target.ancestors === true ? { ancestors: true as const } : {}),
   };
 }
 

@@ -188,7 +188,7 @@ const empty = (): CaptureFinding => ({
 });
 
 /** The frame whose answer is the element the player takes: on the stored frame path, with a match. */
-function chosenFrame(
+export function chosenFrame(
   probe: ElementProbe,
   depth: number,
 ): (FrameProbe & { test: NonNullable<FrameProbe["test"]> }) | undefined {

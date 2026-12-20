@@ -35,7 +35,7 @@ const NEGATIVE: Record<string, string> = {
 };
 const PAGE_TAGS = ["html", "body"];
 
-interface Condition5x {
+export interface Condition5x {
   key: string;
   source: string;
   operator: string;
@@ -192,6 +192,13 @@ async function runRegexJobs(
   return outcomes;
 }
 
+/** The 5.x Ignore DOM events conditions as the player flattens them; empty when there are none. */
+export function ignoreConditions5x(
+  evidence: ClientEvidence,
+): readonly Condition5x[] {
+  return conditions5xOf(evidence);
+}
+
 const conditions5xOf = (evidence: ClientEvidence): Condition5x[] => {
   const appData = jsonOf(evidence, "app-data.json");
   const domConfig = isRec(appData)
@@ -216,6 +223,64 @@ export async function withIgnoreDomRegex(
   const jobs = regexJobs5x(conditions5xOf(evidence), pageElements(page));
   if (jobs.length === 0) return evidence;
   return { ...evidence, ignoreDomRegex: await runRegexJobs(jobs, runner) };
+}
+
+/** `<tag#id.class>`, for evidence. */
+export function describeElement(element: ElementAttributes): string {
+  const attribute = (name: string) =>
+    element.attributes.find(([n]) => n === name)?.[1];
+  const id = attribute("id");
+  const classes = (attribute("class") ?? "").split(/\s+/).filter(Boolean);
+  return `<${element.tag}${id ? `#${id.slice(0, 40)}` : ""}${classes
+    .slice(0, 3)
+    .map((c) => `.${c.slice(0, 40)}`)
+    .join("")}>`;
+}
+
+export type AncestorMatch =
+  | {
+      kind: "match";
+      element: ElementAttributes;
+      /** 0 for the target itself, 1 for its parent, and so on. */
+      depth: number;
+      condition: string;
+    }
+  | { kind: "clear" }
+  | { kind: "unchecked"; conditions: string[] };
+
+/**
+ * ADM5-03 on the case's target: the first element from the target up,
+ * short of `<body>` and `<html>` (the page check), that a condition
+ * matches; patterns run in the regex worker.
+ */
+export async function ancestorMatch5x(
+  conditions: readonly Condition5x[],
+  ancestors: readonly ElementAttributes[],
+  runner: RegexRunner,
+): Promise<AncestorMatch> {
+  const below = ancestors.filter((a) => !PAGE_TAGS.includes(a.tag));
+  const tested = testedBy(
+    await runRegexJobs(regexJobs5x(conditions, below), runner),
+  );
+  for (const [depth, element] of below.entries()) {
+    const condition = conditions.find(
+      (c) => matches5x(c, element, tested) === true,
+    );
+    if (condition) {
+      return {
+        kind: "match",
+        element,
+        depth,
+        condition: describe5x(condition),
+      };
+    }
+  }
+  const unchecked = conditions.filter((c) =>
+    below.some((element) => matches5x(c, element, tested) === undefined),
+  );
+  return unchecked.length > 0
+    ? { kind: "unchecked", conditions: unchecked.map(describe5x) }
+    : { kind: "clear" };
 }
 
 type PageMatch =

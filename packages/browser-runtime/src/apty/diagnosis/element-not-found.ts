@@ -24,6 +24,13 @@ import type {
 } from "@apty/dom-snapshot";
 import { isValueDynamic } from "@apty/dom-snapshot";
 import type { ElementProbe, FrameProbe } from "../element-probe.js";
+import { type RegexRunner, regexRunner } from "../regex/runner.js";
+import {
+  ancestorMatch5x,
+  type Condition5x,
+  describeElement,
+  ignoreConditions5x,
+} from "./ignore-dom.js";
 import { environmentUnpublished5x } from "./load-5x.js";
 import {
   connectionProblem,
@@ -52,6 +59,7 @@ import {
 import {
   captureAsk,
   captureFinding,
+  chosenFrame,
   ignoreRulesFinding,
   playerDomConfig5x,
   replayGapsOf,
@@ -892,6 +900,95 @@ function screenFinding(part: Part, tokens: ScreenTokens): Finding | undefined {
   };
 }
 
+/** The 5.x Ignore DOM events conditions to match on the target and the elements above it (ADM5-03). */
+interface IgnoreAsk {
+  conditions: readonly Condition5x[];
+  runner: RegexRunner;
+}
+
+async function ignoreDomFinding(
+  label: string,
+  base: Params,
+  probed: ElementProbe,
+  depth: number,
+  ignore: IgnoreAsk,
+): Promise<Finding | undefined> {
+  const ancestors = chosenFrame(probed, depth)?.test.ancestors;
+  if (!ancestors) return undefined;
+  const found = await ancestorMatch5x(
+    ignore.conditions,
+    ancestors,
+    ignore.runner,
+  );
+  if (found.kind === "clear") {
+    return {
+      gates: [
+        gate(
+          "element",
+          "pass",
+          "ST5-ADM5-03",
+          "ignoreDomClear",
+          `${label}: no Ignore DOM events condition matches it or an element above it.`,
+          base,
+        ),
+      ],
+      causes: [],
+      nexts: [],
+    };
+  }
+  if (found.kind === "unchecked") {
+    return {
+      gates: [
+        gate(
+          "element",
+          "info",
+          "ST5-ADM5-03",
+          "ignoreDomUnchecked",
+          `${label}: whether these Ignore DOM events conditions match it or an element above it is not known: the regex worker did not run their regular expressions.`,
+          base,
+          found.conditions.slice(0, 8),
+        ),
+      ],
+      causes: [],
+      nexts: [],
+    };
+  }
+  const element = describeElement(found.element);
+  const place =
+    found.depth === 0 ? "it" : `${element}, ${found.depth} level(s) above it`;
+  const detail = `${label}: the Ignore DOM events condition ${found.condition} matches ${place}. The 5.x player ignores every change inside that element, and the end of an animation there, so when the element appears or changes there the player looks for it again only after a change elsewhere on the page, a scroll or a resize.`;
+  const params = { ...base, element, condition: found.condition };
+  const evidence = [
+    `app-data.json: config.domConfig.ignoreDomChangeConditions has ${found.condition}`,
+    `${label}: ${found.depth === 0 ? "the element itself" : `${found.depth} level(s) up`} is ${element}`,
+  ];
+  return {
+    gates: [
+      gate(
+        "element",
+        "unknown",
+        "ST5-ADM5-03",
+        "ignoreDomAncestor",
+        detail,
+        params,
+        evidence,
+      ),
+    ],
+    causes: [],
+    candidates: [
+      cause(
+        "ST5-ADM5-03",
+        SELECTOR_CARD,
+        params,
+        detail,
+        `In Admin, Application settings → Configuration → DOM analysis → Ignore DOM events, narrow ${found.condition} so it does not match ${element}. Saving republishes app-data.json.`,
+        evidence,
+      ),
+    ],
+    nexts: [],
+  };
+}
+
 async function partFinding(
   kind: ElementKind,
   part: Part,
@@ -899,8 +996,16 @@ async function partFinding(
   stepNamed: boolean,
   tokens: ScreenTokens,
   capture: CaptureConfig,
+  ignore?: IgnoreAsk,
 ): Promise<Finding> {
-  const found = await selectorFinding(kind, part, probe, stepNamed, capture);
+  const found = await selectorFinding(
+    kind,
+    part,
+    probe,
+    stepNamed,
+    capture,
+    ignore,
+  );
   const screen = screenFinding(part, tokens);
   if (!screen) return found;
   return {
@@ -917,6 +1022,7 @@ async function selectorFinding(
   probe: Probe,
   stepNamed: boolean,
   capture: CaptureConfig,
+  ignore?: IgnoreAsk,
 ): Promise<Finding> {
   const label = where(part);
   const base = { part: part.part, n: part.n };
@@ -1036,6 +1142,7 @@ async function selectorFinding(
     selector,
     shadowRoots,
     ...(framePath.length > 0 ? { framePath } : {}),
+    ...(ignore ? { ancestors: true as const } : {}),
     ...(capture
       ? {
           capture: captureAsk(
@@ -1046,7 +1153,21 @@ async function selectorFinding(
         }
       : {}),
   });
-  const withCapture = (finding: Finding): Finding => {
+  const ignoreRows = ignore
+    ? await ignoreDomFinding(label, base, probed, framePath.length, ignore)
+    : undefined;
+  const withCapture = (found: Finding): Finding => {
+    const finding = ignoreRows
+      ? {
+          gates: [...found.gates, ...ignoreRows.gates],
+          causes: found.causes,
+          candidates: [
+            ...(found.candidates ?? []),
+            ...(ignoreRows.candidates ?? []),
+          ],
+          nexts: found.nexts,
+        }
+      : found;
     if (capture === undefined) return finding;
     const rows = capture
       ? captureFinding(label, base, probed, framePath.length, {
@@ -1212,14 +1333,19 @@ export async function diagnoseElementNotFound(
   evidence: ClientEvidence,
   q: ElementQuery,
   probe: Probe,
+  runner?: RegexRunner,
 ): Promise<DiagnosisResult> {
-  return withNamedAs(await checkElementNotFound(evidence, q, probe), q.query);
+  return withNamedAs(
+    await checkElementNotFound(evidence, q, probe, runner),
+    q.query,
+  );
 }
 
 async function checkElementNotFound(
   evidence: ClientEvidence,
   q: ElementQuery,
   probe: Probe,
+  runner?: RegexRunner,
 ): Promise<DiagnosisResult> {
   if (!evidence.connection.ok) {
     const { message, failure } = evidence.connection;
@@ -1486,6 +1612,11 @@ async function checkElementNotFound(
   // With Ignore Selector conditions that do not compile, Studio's pick throws before it captures anything: CAP-02 is the whole answer.
   const capture: CaptureConfig =
     q.capture && !ignoreRules ? (domConfig ?? null) : undefined;
+  const conditions = ignoreConditions5x(evidence);
+  const ignore: IgnoreAsk | undefined =
+    conditions.length > 0
+      ? { conditions, runner: runner ?? regexRunner() }
+      : undefined;
   const findings: Finding[] = [];
   for (const part of chosen) {
     const found = await partFinding(
@@ -1495,6 +1626,7 @@ async function checkElementNotFound(
       q.step !== undefined,
       tokens,
       capture,
+      ignore,
     );
     const language = languageFinding(part, languages, found);
     findings.push(

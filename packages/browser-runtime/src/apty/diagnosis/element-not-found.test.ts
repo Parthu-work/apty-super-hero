@@ -1,6 +1,7 @@
 import type { CaptureFacts, StoredElementTest } from "@apty/dom-snapshot";
 import { describe, expect, it, vi } from "vitest";
 import type { ElementProbe, FrameProbe } from "../element-probe.js";
+import type { RegexRunner } from "../regex/runner.js";
 import { capture, evidenceFrom } from "./diagnosis-test-utils.js";
 import {
   diagnoseElementNotFound,
@@ -1638,5 +1639,108 @@ describe("Studio capture rows", () => {
     expect(cap02?.fix).toContain(
       "a backslash that does not form a valid escape, or a line break",
     );
+  });
+});
+
+describe("ADM5-03 on the target: Ignore DOM events conditions and the elements above it (section E)", () => {
+  const LEAD_SELECTOR = 'select[name="lead_source"]';
+  const nodeRunner: RegexRunner = {
+    test: async (pattern, value) => {
+      try {
+        return new RegExp(pattern).test(value) ? "match" : "no_match";
+      } catch {
+        return "invalid";
+      }
+    },
+    close: () => undefined,
+  };
+  const ignoring = (...children: Rec[]) =>
+    files((all) => {
+      const app = all["app-data.json"] as unknown as Rec;
+      app.config = {
+        ...(app.config as Rec),
+        domConfig: {
+          ignoreDomChangeConditions: {
+            type: "group",
+            operator: "OR",
+            children,
+          },
+        },
+      };
+    });
+  const condition = (key: string, operator: string, value: unknown): Rec => ({
+    type: "condition",
+    operator,
+    left: { kind: "var", source: "attribute", key },
+    right: { kind: "literal", value },
+  });
+  const ancestors: StoredElementTest["ancestors"] = [
+    { tag: "select", attributes: [["id", "lead-source"]] },
+    { tag: "div", attributes: [["class", "form-row live-region"]] },
+    { tag: "main", attributes: [["id", "app"]] },
+    { tag: "body", attributes: [["class", "dark"]] },
+    { tag: "html", attributes: [] },
+  ];
+  const run = (evidence: ReturnType<typeof files>, runner = nodeRunner) => {
+    const read = probe({
+      [LEAD_SELECTOR]: [top(test(1, { ancestors }))],
+    });
+    return diagnoseElementNotFound(
+      evidence,
+      { kind: "tooltip", query: "Lead source help" },
+      read,
+      runner,
+    ).then((result) => ({ result, read }));
+  };
+  const rows = (result: DiagnosisResult) =>
+    result.gates.filter((g) => g.ruleId === "ST5-ADM5-03");
+
+  it("asks the frame for the ancestors only when there are conditions", async () => {
+    const { read } = await run(ignoring(condition("id", "eq", "nothing")));
+    expect(read).toHaveBeenCalledWith(
+      expect.objectContaining({ ancestors: true }),
+    );
+    const plain = probe({ [LEAD_SELECTOR]: [top(test(1))] });
+    await diagnoseElementNotFound(
+      files(),
+      { kind: "tooltip", query: "Lead source help" },
+      plain,
+    );
+    expect(plain).not.toHaveBeenCalledWith(
+      expect.objectContaining({ ancestors: true }),
+    );
+  });
+
+  it("makes a condition matching an element above the target a candidate, its regular expression run in the worker", async () => {
+    const { result } = await run(
+      ignoring(condition("class", "regex", "live-?region")),
+    );
+    expect(rows(result)).toMatchObject([
+      {
+        status: "unknown",
+        reason: "ignoreDomAncestor",
+        params: {
+          element: "<div.form-row.live-region>",
+          condition: 'class regex "live-?region"',
+        },
+      },
+    ]);
+    expect(result.verdict.causes.map((c) => c.ruleId)).toContain("ST5-ADM5-03");
+  });
+
+  it("leaves <body> and <html> to the page check, passes when nothing matches, and says not known when the worker did not run", async () => {
+    expect(
+      rows((await run(ignoring(condition("class", "eq", "dark")))).result),
+    ).toMatchObject([{ status: "pass", reason: "ignoreDomClear" }]);
+    const unavailable: RegexRunner = {
+      test: async () => "unavailable",
+      close: () => undefined,
+    };
+    expect(
+      rows(
+        (await run(ignoring(condition("class", "regex", "live")), unavailable))
+          .result,
+      ),
+    ).toMatchObject([{ status: "info", reason: "ignoreDomUnchecked" }]);
   });
 });
