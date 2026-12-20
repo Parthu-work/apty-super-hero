@@ -33,6 +33,8 @@ export interface ScriptFacts {
   topReads: string[];
   /** What its own `return`s hand back where an element is expected and cannot be one. */
   notElementReturns: NotElementReturn[];
+  /** SCR-24: some return may be one element, so the script can find its element on some path. */
+  mayReturnElement: boolean;
   /** An `await` inside a loop of its own function: a wait whose length depends on the page. */
   awaitsInLoop: boolean;
   /** Globals set through `window.x = …` (or `globalThis`, `self`). */
@@ -562,11 +564,42 @@ function startsWithJquery(node: Node): boolean {
   );
 }
 
-/** A returned value that is never one element; undefined when it may be one. */
-function notElementOf(argument: Node): NotElementReturn | undefined {
+/** A falsy literal or `undefined`: the script found no element, which the players read as none. */
+function returnsNothing(argument: Node): boolean {
   const n = argument as Node & Record<string, unknown>;
+  return (
+    (n.type === "Literal" && !("regex" in n) && !n.value) ||
+    (n.type === "Identifier" && n.name === "undefined")
+  );
+}
+
+/** `const r = $('#a')`: the names bound once to a value that is never one element. */
+function constNonElements(body: Node): Map<string, NotElementReturn> {
+  const out = new Map<string, NotElementReturn>();
+  const visit = (node: Node) => {
+    const n = node as Node & Record<string, unknown>;
+    if (n.type === "VariableDeclaration" && n.kind === "const") {
+      for (const d of n.declarations as Array<Node & Record<string, unknown>>) {
+        const id = d.id as Node & Record<string, unknown>;
+        const kind = d.init ? notElementOf(d.init as Node) : undefined;
+        if (id.type === "Identifier" && kind) out.set(id.name as string, kind);
+      }
+    }
+    for (const child of childrenOf(node)) visit(child);
+  };
+  visit(body);
+  return out;
+}
+
+/** A returned value that is never one element; undefined when it may be one. */
+function notElementOf(
+  argument: Node,
+  bound: ReadonlyMap<string, NotElementReturn> = new Map(),
+): NotElementReturn | undefined {
+  const n = argument as Node & Record<string, unknown>;
+  if (n.type === "Identifier") return bound.get(n.name as string);
   if (n.type === "Literal") {
-    return n.value === null || "regex" in n ? undefined : "primitive";
+    return !n.value || "regex" in n ? undefined : "primitive";
   }
   if (n.type === "TemplateLiteral") return "primitive";
   if (n.type === "ArrayExpression") return "array";
@@ -578,6 +611,14 @@ function notElementOf(argument: Node): NotElementReturn | undefined {
   if (callee.type !== "MemberExpression") return undefined;
   const method = propertyName(callee);
   if (method && LIST_METHODS.has(method)) return "list";
+  // `$(…).get()` with no index is an array; `.get(0)` is one element.
+  if (
+    method === "get" &&
+    (n.arguments as unknown[]).length === 0 &&
+    startsWithJquery(callee.object as Node)
+  ) {
+    return "array";
+  }
   return startsWithJquery(n) ? "jquery" : undefined;
 }
 
@@ -696,6 +737,7 @@ export function staticFacts(body: Node): ScriptFacts {
     globalReads: freeGlobals(body),
     topReads: [],
     notElementReturns: [],
+    mayReturnElement: false,
     awaitsInLoop: false,
     windowWrites: [],
     apiCalls: [],
@@ -710,6 +752,7 @@ export function staticFacts(body: Node): ScriptFacts {
   const reads = new Set<string>();
   const topReads = new Set<string>();
   const notElement = new Set<NotElementReturn>();
+  const nonElements = constNonElements(body);
   const writes = new Set<string>();
   // `window.x = …` writes the value; it is not a read (SCR-07, not SCR-06).
   const written = new Set<Node>();
@@ -718,8 +761,10 @@ export function staticFacts(body: Node): ScriptFacts {
     if (own && n.type === "ReturnStatement" && n.argument) {
       facts.returnsValue = true;
       facts.returnKinds.push(returnKind(n.argument as Node));
-      const not = notElementOf(n.argument as Node);
+      const not = notElementOf(n.argument as Node, nonElements);
       if (not) notElement.add(not);
+      else if (!returnsNothing(n.argument as Node))
+        facts.mayReturnElement = true;
     }
     if (own && n.type === "AwaitExpression") {
       facts.awaits = true;

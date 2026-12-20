@@ -262,20 +262,23 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
   const notElement =
     entry.result === "element" ? facts.notElementReturns[0] : undefined;
   if (notElement) {
-    out.push(
-      fail(
-        "SCR-24",
-        entry.version === "4.x"
-          ? `the script returns ${NOT_ELEMENT[notElement]}, not one element; the player cannot read its box, logs the error and finds no element.`
-          : `the script returns ${NOT_ELEMENT[notElement]}, not one element; the player uses the result as the element without checking it, so the step's element is never found.`,
-        notElement === "primitive"
-          ? "Return the element itself, not its selector or a value: for example return document.querySelector('…')."
-          : "Return one element: take the first with [0] (or .get(0) for jQuery), or use document.querySelector.",
-        [
-          `returns: ${facts.notElementReturns.map((k) => NOT_ELEMENT[k]).join(", ")}`,
-        ],
-      ),
+    // Only every path returning a non-element is certain; a script that also
+    // returns what may be an element finds it on that path (R1-M2).
+    const mixed = facts.mayReturnElement;
+    const verdict = fail(
+      "SCR-24",
+      entry.version === "4.x"
+        ? `${mixed ? "on one path " : ""}the script returns ${NOT_ELEMENT[notElement]}, not one element; the player cannot read its box, logs the error and finds no element${mixed ? " on that path" : ""}.`
+        : `${mixed ? "on one path " : ""}the script returns ${NOT_ELEMENT[notElement]}, not one element; the player uses the result as the element without checking it, so the step's element is not found${mixed ? " on that path" : ""}.`,
+      notElement === "primitive"
+        ? "Return the element itself, not its selector or a value: for example return document.querySelector('…')."
+        : "Return one element: take the first with [0] (or .get(0) for jQuery), or use document.querySelector.",
+      [
+        `returns: ${facts.notElementReturns.map((k) => NOT_ELEMENT[k]).join(", ")}`,
+        ...(mixed ? ["another return may be the element"] : []),
+      ],
     );
+    out.push(mixed ? { ...verdict, inferred: true } : verdict);
   }
   if (entry.aptyAbsent && facts.usesApty) {
     out.push(

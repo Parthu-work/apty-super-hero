@@ -596,6 +596,34 @@ describe("scriptVerdicts", () => {
   const ids = (over: Partial<ScriptEntry>) =>
     scriptVerdicts(entry(over)).map((v) => v.ruleId);
 
+  it("R1-M2: SCR-24 fails only when no return can be the element; a falsy fallback is fine and a mixed script is a candidate", () => {
+    const scr24 = (source: string) =>
+      scriptVerdicts(
+        entry({ kind: "element", result: "element", source }),
+      ).find((v) => v.ruleId === "SCR-24");
+    for (const fine of [
+      "var el = document.querySelector('#a'); if (!el) return false; return el",
+      "var el = document.querySelector('#a'); if (!el) return ''; return el",
+      "if (!window.x) return 0; return document.body",
+      "if (!window.x) return undefined; return document.body",
+    ]) {
+      expect(scr24(fine), fine).toBeUndefined();
+    }
+    expect(scr24("return '#save'")).toMatchObject({ status: "fail" });
+    expect(scr24("return '#save'")?.inferred).toBeUndefined();
+    expect(scr24("const r = $('#a'); return r")).toMatchObject({
+      status: "fail",
+    });
+    expect(scr24("return $('#a').get()")?.summary).toMatch(/an array/);
+    const mixed = scr24(
+      "if (window.legacy) return $('#a'); return document.querySelector('#a')",
+    );
+    expect(mixed).toMatchObject({ status: "fail", inferred: true });
+    expect(mixed?.summary).toMatch(
+      /: on one path the script returns a jQuery object/,
+    );
+  });
+
   it("SCR-23/5x: a script that waits 5 s or more before its result is read as null by the player; a shorter wait is fine", () => {
     const [late] = scriptVerdicts(
       entry({
