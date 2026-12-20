@@ -219,14 +219,19 @@ function regexJobs5x(
 }
 
 const MAX_REGEX_JOBS = 200;
+/** As the restriction and validator patterns (`regex-outcomes.ts`). */
+const REGEX_BUDGET_MS = 3_000;
 
-/** Runs the pairs in the regex worker; past the cap they count as not run. */
+/** Runs the pairs in the regex worker; past the cap or the time budget they count as not run. */
 async function runRegexJobs(
   jobs: readonly [string, string][],
   runner: RegexRunner,
+  now: () => number = Date.now,
 ): Promise<Record<string, RegexOutcome>> {
   const outcomes: Record<string, RegexOutcome> = {};
+  const started = now();
   for (const [pattern, value] of jobs.slice(0, MAX_REGEX_JOBS)) {
+    if (now() - started > REGEX_BUDGET_MS) break;
     outcomes[regexKey(pattern, value)] = await runner.test(pattern, value);
   }
   return outcomes;
@@ -260,12 +265,16 @@ const pageElements = (page: PageAttributes): ElementAttributes[] =>
 export async function withIgnoreDomRegex(
   evidence: ClientEvidence,
   runner: RegexRunner = regexRunner(),
+  now: () => number = Date.now,
 ): Promise<ClientEvidence> {
   const page = evidence.presence?.pageAttributes;
   if (!page) return evidence;
   const jobs = regexJobs5x(conditions5xOf(evidence), pageElements(page));
   if (jobs.length === 0) return evidence;
-  return { ...evidence, ignoreDomRegex: await runRegexJobs(jobs, runner) };
+  return {
+    ...evidence,
+    ignoreDomRegex: await runRegexJobs(jobs, runner, now),
+  };
 }
 
 /** `<tag#id.class>`, for evidence. */

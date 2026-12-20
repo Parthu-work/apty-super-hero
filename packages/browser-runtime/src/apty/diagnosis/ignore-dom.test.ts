@@ -240,6 +240,50 @@ describe("R2-m14: page values the read cut", () => {
   });
 });
 
+describe("R2-m15: the worker's time budget", () => {
+  it("leaves the patterns past 3 s not run, so their rows say not checked", async () => {
+    let clock = 0;
+    const slow: RegexRunner = {
+      test: async () => {
+        clock += 2_000;
+        return "no_match";
+      },
+      close: () => undefined,
+    };
+    const files = capture();
+    const appData = files["app-data.json"] as Rec;
+    appData.config = {
+      ...(appData.config as Rec),
+      domConfig: {
+        ignoreDomChangeConditions: anyOf(
+          condition("class", "regex", "one"),
+          condition("class", "regex", "two"),
+          condition("class", "regex", "three"),
+        ),
+      },
+    };
+    const evidence = await withIgnoreDomRegex(
+      {
+        ...evidenceFrom(files),
+        presence: {
+          widgetHosts: 1,
+          windowScript: true,
+          injected: false,
+          resourceBufferFull: false,
+          pageAttributes: { html: [], body: [["class", "app"]] },
+        },
+      },
+      slow,
+      () => clock,
+    );
+    expect(Object.keys(evidence.ignoreDomRegex ?? {})).toHaveLength(2);
+    expect(ignoreDomFindings5x(evidence)[0]).toMatchObject({
+      status: "info",
+      subject: "page-attributes",
+    });
+  });
+});
+
 describe("ADM4-03: 4.x Ignore DOM events", () => {
   it("makes a tag condition matching <body> a candidate, and notes values that match more or less than they seem", () => {
     const rows = with4x([
