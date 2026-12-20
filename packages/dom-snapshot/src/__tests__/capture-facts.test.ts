@@ -187,6 +187,44 @@ describe("captureFacts: whether a click can reach the element", () => {
     });
   });
 
+  it("R1-m10: a click on Apty's UI picks nothing, and a click on a shadow host picks the node inside it", () => {
+    document.body.innerHTML = `
+      <div id="row"><button id="b">Save</button></div><apty-widget id="w"></apty-widget>
+      <div id="host"></div>`;
+    const button = document.getElementById("b")!;
+    const box = {
+      top: 10,
+      left: 10,
+      bottom: 30,
+      right: 110,
+      width: 100,
+      height: 20,
+    };
+    rectOf(button, box);
+    const pointsAt = (el: Element) => {
+      (
+        document as Document & { elementsFromPoint: unknown }
+      ).elementsFromPoint = () => [el];
+    };
+    pointsAt(document.getElementById("w")!);
+    expect(facts("#b").reach).toMatchObject({
+      pickPoints: 0,
+      pickedInstead: null,
+    });
+
+    const host = document.getElementById("host")!;
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML = '<span id="inner">Save</span>';
+    (root as ShadowRoot & { elementsFromPoint: unknown }).elementsFromPoint =
+      () => [root.getElementById("inner")!];
+    rectOf(host, box);
+    pointsAt(host);
+    expect(facts("#host").reach).toMatchObject({
+      pickPoints: 0,
+      pickedInstead: { tag: "span", relation: "inside" },
+    });
+  });
+
   it("tells where a click lands apart from the visibility test: Studio picks the topmost element", () => {
     document.body.innerHTML = `
       <div id="row"><button id="b"><span id="label">Save</span></button><i id="icon"></i></div>`;

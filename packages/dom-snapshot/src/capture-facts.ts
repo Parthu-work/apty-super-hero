@@ -146,12 +146,22 @@ function visibilityIgnored(top: Element): boolean {
   );
 }
 
+/** `ancestor` holds `node`, through shadow roots to their hosts. */
+function composedContains(ancestor: Node, node: Node): boolean {
+  for (let at: Node | null = node, depth = 0; at && depth < 256; depth++) {
+    if (at === ancestor) return true;
+    at =
+      at.parentNode instanceof ShadowRoot ? at.parentNode.host : at.parentNode;
+  }
+  return false;
+}
+
 function relationTo(
   element: Element,
   top: Element,
 ): "inside" | "over" | "parent" {
-  if (element.contains(top)) return "inside";
-  if (top.contains(element)) return "parent";
+  if (composedContains(element, top)) return "inside";
+  if (composedContains(top, element)) return "parent";
   return "over";
 }
 
@@ -163,6 +173,25 @@ type HitFacts = Pick<
   CaptureReach,
   "hitPoints" | "coveredBy" | "coverFixed" | "pickPoints" | "pickedInstead"
 >;
+
+/**
+ * What Studio picks at a point: `composedPath()[0]`, the deepest node,
+ * through open shadow roots (apty-dap `picker.service.ts:211`).
+ */
+function pickedAt(top: Element | null, x: number, y: number): Element | null {
+  let at = top;
+  for (let depth = 0; at?.shadowRoot && depth < 16; depth++) {
+    const inner = at.shadowRoot.elementsFromPoint?.(x, y)[0];
+    if (!inner || inner === at) break;
+    at = inner;
+  }
+  return at;
+}
+
+/** A click Studio drops: on Apty's own hosts or inside its ignored class (`picker.service.ts:222-225`). */
+const studioDrops = (element: Element) =>
+  APTY_HOSTS.has(element.tagName) ||
+  element.closest(`.${APTY_UI_CLASS}`) !== null;
 
 /** The element or a box above it is position fixed or sticky. */
 function inFixedLayer(element: Element, view: Window): boolean {
@@ -227,8 +256,10 @@ function hitTest(element: Element): HitFacts {
       covers.set(tag, { n: (covers.get(tag)?.n ?? 0) + 1, value: tag });
       if (inFixedLayer(top, view)) fixedCovers++;
     }
-    const first = stack[0] ?? null;
-    if (first === element) {
+    const first = pickedAt(stack[0] ?? null, x, y);
+    if (first !== null && studioDrops(first)) {
+      // Studio drops a click on its own UI: nothing is picked there (R1-m10).
+    } else if (first === element) {
       picks++;
     } else if (first !== null) {
       const tag = first.tagName.toLowerCase();
