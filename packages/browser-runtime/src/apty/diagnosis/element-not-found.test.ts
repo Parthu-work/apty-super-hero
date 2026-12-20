@@ -1728,9 +1728,20 @@ describe("ADM5-03 on the target: Ignore DOM events conditions and the elements a
     expect(result.verdict.causes.map((c) => c.ruleId)).toContain("ST5-ADM5-03");
   });
 
-  it("leaves <body> and <html> to the page check, passes when nothing matches, and says not known when the worker did not run", async () => {
+  it("R2-M3: a condition matching <body> is a match, never a pass; nothing matching passes, and a worker that did not run is not known", async () => {
+    const body = rows(
+      (await run(ignoring(condition("class", "eq", "dark")))).result,
+    );
+    expect(body).toMatchObject([
+      {
+        status: "unknown",
+        reason: "ignoreDomAncestor",
+        params: { element: "<body.dark>" },
+      },
+    ]);
+    expect(body[0]?.detail).toContain("above every element");
     expect(
-      rows((await run(ignoring(condition("class", "eq", "dark")))).result),
+      rows((await run(ignoring(condition("class", "eq", "light")))).result),
     ).toMatchObject([{ status: "pass", reason: "ignoreDomClear" }]);
     const unavailable: RegexRunner = {
       test: async () => "unavailable",

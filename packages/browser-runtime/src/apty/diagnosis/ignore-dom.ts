@@ -249,20 +249,20 @@ export type AncestorMatch =
   | { kind: "unchecked"; conditions: string[] };
 
 /**
- * ADM5-03 on the case's target: the first element from the target up,
- * short of `<body>` and `<html>` (the page check), that a condition
- * matches; patterns run in the regex worker.
+ * ADM5-03 on the case's target: the first element from the target up to
+ * `<html>` that a condition matches; patterns run in the regex worker. A
+ * match on `<body>` or `<html>` is a match too, never clear: the page row
+ * says what it hides.
  */
 export async function ancestorMatch5x(
   conditions: readonly Condition5x[],
   ancestors: readonly ElementAttributes[],
   runner: RegexRunner,
 ): Promise<AncestorMatch> {
-  const below = ancestors.filter((a) => !PAGE_TAGS.includes(a.tag));
   const tested = testedBy(
-    await runRegexJobs(regexJobs5x(conditions, below), runner),
+    await runRegexJobs(regexJobs5x(conditions, ancestors), runner),
   );
-  for (const [depth, element] of below.entries()) {
+  for (const [depth, element] of ancestors.entries()) {
     const condition = conditions.find(
       (c) => matches5x(c, element, tested) === true,
     );
@@ -276,7 +276,7 @@ export async function ancestorMatch5x(
     }
   }
   const unchecked = conditions.filter((c) =>
-    below.some((element) => matches5x(c, element, tested) === undefined),
+    ancestors.some((element) => matches5x(c, element, tested) === undefined),
   );
   return unchecked.length > 0
     ? { kind: "unchecked", conditions: unchecked.map(describe5x) }
