@@ -139,6 +139,27 @@ describe("frameCoverageFinding (ADM4-01, ADM5-01)", () => {
     expect(caveat).not.toMatch(/desktop/i);
   });
 
+  it("R1-C S-ADMIN: frames are not passed when app-urls.json was not read", () => {
+    for (const [version, files] of [
+      ["5.x", capture()],
+      ["4.x", capture("content-4x")],
+    ] as const) {
+      const { "app-urls.json": _, ...rest } = files;
+      expect(
+        frameCoverageFinding({
+          version,
+          evidence: evidenceFrom(rest),
+          mode: "extension",
+          frameUrls: ["https://pay.example.com/checkout"],
+          symptoms: ["S-ADMIN"],
+        }),
+      ).toMatchObject({
+        status: "unknown",
+        label: "Which frames the Apty Client runs in is not known",
+      });
+    }
+  });
+
   it("makes a frame on a step's frame path a candidate, in Element for a step problem", () => {
     const out = finding(["https://pay.example.com/checkout"], {
       symptoms: ["S-STEP"],

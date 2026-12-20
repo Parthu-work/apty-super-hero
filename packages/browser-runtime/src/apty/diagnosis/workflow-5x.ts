@@ -635,6 +635,9 @@ export const workflow5x: CheckGroupPack<Workflow5xInput> = {
       case "S-LAUNCH":
       case "S-STEP":
         return [...base, ...steps];
+      case "S-ADMIN":
+        // ADM5-01: the Client is built from every application's URLs.
+        return ["app-data.json", "app-urls.json"];
       default:
         return [];
     }

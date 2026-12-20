@@ -21,7 +21,15 @@ import {
   type SymptomId,
 } from "@apty/agent-core";
 import type { Finding } from "./check-group.js";
-import { isRec, jsonOf, type Rec, records, text, texts } from "./pack-kit.js";
+import {
+  fileOf,
+  isRec,
+  jsonOf,
+  type Rec,
+  records,
+  text,
+  texts,
+} from "./pack-kit.js";
 import type { ClientEvidence, RuleId } from "./types.js";
 
 const MATCH_PATTERN = /^(\*|https?):\/\/(\*|\*\.[^/*]+|[^/*]+)(\/.*)$/;
@@ -79,7 +87,14 @@ export type ExtensionPatterns =
   | { kind: "patterns"; patterns: string[] }
   | { kind: "all-urls" }
   /** 4.x with RegExpURL on: built from Admin's Manifest URLs, which no file holds. */
-  | { kind: "manifest-list" };
+  | { kind: "manifest-list" }
+  /** app-urls.json was not read, so the applications' URLs are not known. */
+  | { kind: "unread" };
+
+const appUrlsRead = (evidence: ClientEvidence) => {
+  const status = fileOf(evidence, "app-urls.json").status;
+  return status === "ok" || status === "empty";
+};
 
 const flagOn = (flags: unknown, name: string) => {
   const flag = isRec(flags) ? flags[name] : undefined;
@@ -92,6 +107,7 @@ export function extensionPatterns4x(
   if (flagOn(jsonOf(evidence, "feature-flag.json"), "regExpUrl")) {
     return { kind: "manifest-list" };
   }
+  if (!appUrlsRead(evidence)) return { kind: "unread" };
   const urls: string[] = [];
   for (const app of records(jsonOf(evidence, "app-urls.json"))) {
     const envs = isRec(app.environments) ? Object.values(app.environments) : [];
@@ -129,6 +145,7 @@ function asManifestUrl5x(url: string): string | undefined {
 export function extensionPatterns5x(
   evidence: ClientEvidence,
 ): ExtensionPatterns {
+  if (!appUrlsRead(evidence)) return { kind: "unread" };
   const appData = jsonOf(evidence, "app-data.json");
   const thisApp = isRec(appData) ? text(appData.id) : undefined;
   const injected =
@@ -225,6 +242,16 @@ export function frameCoverageFinding(args: {
       ...base,
       label: "The Apty Client is built to run on every site, frames included",
       status: "pass",
+    };
+  }
+  if (built.kind === "unread") {
+    return {
+      ...base,
+      label: "Which frames the Apty Client runs in is not known",
+      status: "unknown",
+      reason:
+        "app-urls.json, which lists the applications' URLs the Client is built from, was not read.",
+      evidence: listed(frameUrls),
     };
   }
   if (built.kind === "manifest-list") {

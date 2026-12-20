@@ -136,6 +136,59 @@ describe("several applications match the page (A-10)", () => {
     expect(result.issues.map((c) => c.ruleId)).toContain("CTX5-W5-03");
   });
 
+  it("R1-C S-ADMIN: a 5.x Admin audit shows the frame coverage (ADM5-01) and Ignore DOM events (ADM5-03) rows", async () => {
+    const files = {
+      "app-urls.json": ok("app-urls.json", [
+        {
+          id: "0a00000a",
+          environments: [
+            { id: "e-x", order: 1, urls: ["https://crm.example.test/"] },
+          ],
+        },
+      ]),
+      "app-data.json": ok("app-data.json", {
+        id: "0a00000a",
+        config: {
+          domConfig: {
+            ignoreDomChangeConditions: {
+              type: "group",
+              operator: "OR",
+              children: [
+                {
+                  type: "condition",
+                  operator: "contains",
+                  left: { kind: "var", source: "attribute", key: "tag" },
+                  right: { kind: "literal", value: "d" },
+                },
+              ],
+            },
+          },
+        },
+      }),
+    };
+    const result = await runCase5x(["S-ADMIN"], undefined, checked, {
+      load: async (names) =>
+        ({
+          connection: { ok: true },
+          observedNames: [],
+          files: Object.fromEntries(
+            names.flatMap((n) =>
+              n in files ? [[n, files[n as keyof typeof files]]] : [],
+            ),
+          ),
+        }) as ClientEvidence,
+      pageUrl: PAGE,
+      mode: "extension",
+      frameUrls: ["https://pay.example.test/checkout"],
+      now: 0,
+    });
+    const status = (ruleId: string) =>
+      result.rows.filter((r) => r.ruleId === ruleId).map((r) => r.status);
+    expect(status("LD5-ADM5-01")).toEqual(["info"]);
+    expect(status("ST5-ADM5-03")).toEqual(["fail"]);
+    expect(result.issues.map((c) => c.ruleId)).toContain("ST5-ADM5-03");
+  });
+
   it("SPA5-01: the page's address move reaches the case and names the address rule", async () => {
     const files = {
       "workflow.json": ok("workflow.json", [
