@@ -27,6 +27,7 @@ const out = (
       id: `4.x:${ruleId}:`,
       group,
       label: ruleId,
+      ruleId,
       status: kind === "issue" ? "fail" : kind ? "unknown" : "pass",
       source: "agent",
       version: "4.x",
@@ -197,5 +198,43 @@ describe("runCase (WP10)", () => {
       "x.json",
       "y.json",
     ]);
+  });
+});
+
+describe("R2-m3: CAP-02 from the Scripts group and the element check", () => {
+  const evidence = evidenceOf(["app-data.json"]);
+  const run = (groups: CaseGroup<object>[]) =>
+    runCase({
+      version: "5.x",
+      symptoms: ["S-STEP"],
+      groups,
+      load: async () => evidence,
+      pageOf: () => ({}),
+      now: 0,
+    } as never);
+  const cap02 = (where: ChecklistRow["group"]) =>
+    group(`g-${where}`, ["app-data.json"], () => {
+      const one = out("CAP-02", where, "issue");
+      return {
+        ...one,
+        rows: one.rows.map((r) => ({ ...r, id: `${r.id}${where}` })),
+      };
+    });
+
+  it("keeps the Scripts group's CAP-02 when the element check gave none", async () => {
+    const result = await run([
+      cap02("Scripts"),
+      group("e", ["app-data.json"], () => out("SEL-03", "Element")),
+    ]);
+    expect(result.rows.filter((r) => r.label === "CAP-02")).toHaveLength(1);
+    expect(result.issues.map((c) => c.ruleId)).toContain("CAP-02");
+  });
+
+  it("drops the Scripts group's copy when the element check gave CAP-02 too", async () => {
+    const result = await run([cap02("Scripts"), cap02("Element")]);
+    expect(
+      result.rows.filter((r) => r.label === "CAP-02").map((r) => r.group),
+    ).toEqual(["Element"]);
+    expect(result.issues.filter((c) => c.ruleId === "CAP-02")).toHaveLength(1);
   });
 });

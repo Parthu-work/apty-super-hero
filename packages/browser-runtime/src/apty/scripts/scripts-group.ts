@@ -555,12 +555,10 @@ function runScripts(
             input.evidence,
             input.page as PageFacts5x | undefined,
           ),
-          // The element check reports CAP-02 itself when it runs.
-          ...(groupsForVersion(input.symptoms ?? [], "5.x").includes("Element")
-            ? []
-            : [ignoreRulesRow(input.evidence)].filter(
-                (row): row is Finding => row !== undefined,
-              )),
+          // The case keeps the element check's CAP-02 when it gave one (orchestrator.ts).
+          ...[ignoreRulesRow(input.evidence)].filter(
+            (row): row is Finding => row !== undefined,
+          ),
         ]
       : []),
     ...(version === "4.x"

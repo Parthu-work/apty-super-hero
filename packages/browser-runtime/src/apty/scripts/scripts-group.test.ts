@@ -511,7 +511,8 @@ describe("the Scripts group: Block B-2 conditions", () => {
       label: "The application's Ignore Selector conditions do not compile",
     });
     expect(row?.evidence?.[0]).toContain('id regex "(" does not compile');
-    expect(run(["S-STEP"])).toEqual([]);
+    // R2-m3: always given; the case drops it where the element check gave CAP-02 too.
+    expect(run(["S-STEP"])).toHaveLength(1);
   });
 
   it('SCR-15/5x: a function the extension\'s redaction blanked is ?, not an issue (the loader redacts every key holding "token")', () => {
