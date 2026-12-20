@@ -1213,3 +1213,12 @@ describe("R2-m4: a freeze is capture when a pick or capture verb is in the same 
     expect(routeSymptom(message)).toMatchObject({ capture: true });
   });
 });
+
+describe("R2-m5: selecting in Studio's own lists is not a pick", () => {
+  it.each([
+    "Studio hangs when I select step 3 of the Order workflow in the list",
+    "Studio freezes when I select the Help tooltip from the list",
+  ])("%s", (message) => {
+    expect(routeSymptom(message)).not.toMatchObject({ capture: true });
+  });
+});
