@@ -123,7 +123,7 @@ describe("stepPlayGates", () => {
     );
   });
 
-  it("judges a Workflow wait time below 1 s or above 120 s on players that read it", async () => {
+  it("judges a Workflow wait time below 2 s or above 120 s on players that read it", async () => {
     const step = { order: 2, enableOptional: false, advanceOn: ["CLICK_NEXT"] };
     const run = (wait: number | null, release?: string) => {
       const files = evidence([step], release ? { playerRelease: release } : {});
@@ -169,6 +169,13 @@ describe("stepPlayGates", () => {
     });
     expect(range(1, "5.3.0")?.detail).toContain("effectively no wait");
     expect(range(2, "5.3.0")).toBeUndefined();
+    // R2-m10: maxAttempts = wait / 1000, tried while attempt <= maxAttempts.
+    for (const wait of [1.5, 1.9]) {
+      expect(range(wait, "5.3.0")).toMatchObject({
+        status: "fail",
+        reason: "stepWaitTooShort",
+      });
+    }
   });
 
   it("reads the click type from the widget's workflow settings, and a click when it is missing or unknown", () => {
