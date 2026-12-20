@@ -328,17 +328,25 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
     const jquery = facts.globalReads.includes("jQuery")
       ? " Use $, the jQuery the player gives scripts, in place of jQuery."
       : "";
-    out.push(
-      fail(
-        "SCR-06",
-        `the script reads ${pageReads[0]}${pageReads.length > 1 ? " and more" : ""}, but it runs in ${entry.aptyFrame ? "the injected player's own frame" : "the extension's isolated world"}, where the page's own variables are undefined.`,
-        (entry.version === "4.x"
-          ? "Read the value from the DOM, or use the rule's window-variable input, which the player reads in the page."
-          : "Use apty.getWindowVar in a DOM_CHANGE or click script, or read the value from the DOM.") +
-          jquery,
-        [`page globals: ${pageReads.slice(0, 5).join(", ")}`],
-      ),
+    const world = entry.aptyFrame
+      ? "the injected player's own frame"
+      : "the extension's isolated world";
+    // Every read guarded by typeof: the script does not throw, but its guarded branch never runs.
+    const allGuarded = pageReads.every((read) =>
+      facts.guardedReads.includes(read),
     );
+    const verdict = fail(
+      "SCR-06",
+      allGuarded
+        ? `the script tests ${pageReads[0]} with typeof before reading it, so it does not throw, but it runs in ${world}, where the page's own variables are undefined, so the guarded branch never runs.`
+        : `the script reads ${pageReads[0]}${pageReads.length > 1 ? " and more" : ""}, but it runs in ${world}, where the page's own variables are undefined.`,
+      (entry.version === "4.x"
+        ? "Read the value from the DOM, or use the rule's window-variable input, which the player reads in the page."
+        : "Use apty.getWindowVar in a DOM_CHANGE or click script, or read the value from the DOM.") +
+        jquery,
+      [`page globals: ${pageReads.slice(0, 5).join(", ")}`],
+    );
+    out.push(allGuarded ? { ...verdict, inferred: true } : verdict);
   }
   const waits = entry.version === "5.x" ? longestDelayMs(entry.source) : 0;
   const polls =

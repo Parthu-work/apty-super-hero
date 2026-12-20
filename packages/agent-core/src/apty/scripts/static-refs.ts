@@ -29,6 +29,8 @@ export interface ScriptFacts {
   windowReads: string[];
   /** Names the script uses without declaring them, that are not DOM, browser or JavaScript built-ins: the page's own globals (`g_form`, `jQuery`). */
   globalReads: string[];
+  /** Of the global reads, those the script also tests with typeof: guarded from throwing, still undefined in another world. */
+  guardedReads: string[];
   /** Page globals read through `top.x` or `parent.x` (also through `window`). */
   topReads: string[];
   /** What its own `return`s hand back where an element is expected and cannot be one. */
@@ -500,11 +502,12 @@ function declaredNames(body: Node): Set<string> {
 }
 
 /** The variables the script uses but never declares, that no page lacks. */
-function freeGlobals(body: Node): string[] {
+function freeGlobals(body: Node): { names: string[]; guarded: string[] } {
   const declared = declaredNames(body);
   const out = new Set<string>();
-  // A name the script tests with typeof is one it expects may be missing
-  // (`typeof module === 'undefined'`, `typeof g_form !== 'undefined' && …`).
+  // A typeof operand is read safely (`typeof module === 'undefined'`); the
+  // same name used elsewhere is still read (`typeof g_form !== 'undefined'
+  // && g_form.getValue(…)`), and the guard only keeps it from throwing.
   const guarded = new Set<string>();
   const findGuards = (node: Node) => {
     const n = node as Node & Record<string, unknown>;
@@ -521,8 +524,14 @@ function freeGlobals(body: Node): string[] {
   findGuards(body);
   const visit = (node: Node) => {
     const n = node as Node & Record<string, unknown>;
+    if (
+      n.type === "UnaryExpression" &&
+      n.operator === "typeof" &&
+      (n.argument as Node | undefined)?.type === "Identifier"
+    ) {
+      return;
+    }
     if (n.type === "Identifier") {
-      if (guarded.has(n.name as string)) return;
       const name = n.name as string;
       if (
         !declared.has(name) &&
@@ -545,7 +554,10 @@ function freeGlobals(body: Node): string[] {
     }
   };
   visit(body);
-  return [...out];
+  return {
+    names: [...out],
+    guarded: [...out].filter((name) => guarded.has(name)),
+  };
 }
 
 const LIST_METHODS = new Set([
@@ -811,13 +823,15 @@ function propertyName(
 
 /** The facts of the script whose own function is `body`. */
 export function staticFacts(body: Node): ScriptFacts {
+  const globals = freeGlobals(body);
   const facts: ScriptFacts = {
     returnsValue: false,
     awaits: false,
     returnKinds: [],
     usesApty: false,
     windowReads: [],
-    globalReads: freeGlobals(body),
+    globalReads: globals.names,
+    guardedReads: globals.guarded,
     topReads: [],
     notElementReturns: [],
     mayReturnElement: false,

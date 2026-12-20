@@ -1466,6 +1466,23 @@ describe("the Scripts group: Block B-2b world reads (SCR-09)", () => {
     ]);
   });
 
+  it("R2-M5: in Injected mode a typeof-guarded name the script also uses is checked as a page read", () => {
+    const files = appScript(
+      "return { a: typeof g_form !== 'undefined' && g_form.getValue('x') };",
+    );
+    expect(
+      rows09(applicationScripts5x, files, {
+        mode: "injected",
+        worldReads: { [at("main", "path5x", "g_form")]: absent },
+      }).rows,
+    ).toEqual([
+      [
+        "fail",
+        'Application script "Tier" → DOM_CHANGE script: g_form is not set on this page',
+      ],
+    ]);
+  });
+
   const segments4x = evidence(
     {
       name: "segments.json",

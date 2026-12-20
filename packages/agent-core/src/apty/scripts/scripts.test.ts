@@ -109,12 +109,13 @@ describe("staticFacts: page globals, element results and polling", () => {
         WRAPPERS["async-5x"],
       ).globalReads,
     ).toEqual(["jQuery"]);
-    expect(
-      facts(
-        "if (typeof module === 'undefined' && typeof g_form !== 'undefined') return g_form.x; return 1",
-        WRAPPERS["async-5x"],
-      ).globalReads,
-    ).toEqual([]);
+    // R2-M5: a name used beyond its typeof guard is still read; one only tested with typeof is not.
+    const guarded = facts(
+      "if (typeof module === 'undefined' && typeof g_form !== 'undefined') return g_form.x; return 1",
+      WRAPPERS["async-5x"],
+    );
+    expect(guarded.globalReads).toEqual(["g_form"]);
+    expect(guarded.guardedReads).toEqual(["g_form"]);
     expect(
       facts(
         "label: for (;;) { break label } return apty.x",
@@ -637,6 +638,31 @@ describe("scriptVerdicts", () => {
     expect(mixed).toMatchObject({ status: "fail", inferred: true });
     expect(mixed?.summary).toMatch(
       /: on one path the script returns a jQuery object/,
+    );
+  });
+
+  it("R2-M5: a guarded-and-used page global is an SCR-06 candidate in the isolated world, in 5.x and 4.x", () => {
+    const probe =
+      "return typeof g_form !== 'undefined' && g_form.getValue('x') === 'y'";
+    const scr06 = (over: Partial<ScriptEntry>) =>
+      scriptVerdicts(entry({ source: probe, ...over })).find(
+        (v) => v.ruleId === "SCR-06",
+      );
+    const five = scr06({});
+    expect(five).toMatchObject({ status: "fail", inferred: true });
+    expect(five?.summary).toContain("so the guarded branch never runs");
+    expect(
+      scr06({ version: "4.x", kind: "step", wrapper: "native-function" }),
+    ).toMatchObject({ inferred: true });
+    expect(
+      scriptVerdicts(
+        entry({ source: "return typeof module === 'undefined'" }),
+      ).some((v) => v.ruleId === "SCR-06"),
+    ).toBe(false);
+    expect(scr06({ source: "return g_form.x && typeof g_form" })).toMatchObject(
+      {
+        inferred: true,
+      },
     );
   });
 
