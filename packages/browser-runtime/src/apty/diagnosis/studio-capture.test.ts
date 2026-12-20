@@ -112,6 +112,17 @@ const reachOf = (reach: Partial<CaptureFacts["reach"]>, skipsHitTest = false) =>
     ...(skipsHitTest ? { skipsHitTest } : {}),
   });
 
+describe("R2 nit: an element in the top layer gets the behind-layer note", () => {
+  it("names the modal dialog, popover or full-screen view", () => {
+    const row = reachOf({ topLayer: true }).gates.find(
+      (g) => g.reason === "captureBehindLayer",
+    );
+    expect(row?.detail).toContain(
+      "a modal dialog, popover or full-screen view, which paints above any page layer",
+    );
+  });
+});
+
 describe("R2 nit: the fix for clicks that land elsewhere follows where they land", () => {
   it.each([
     ["inside", "Expand"],
@@ -229,6 +240,7 @@ describe("R1-C: each CAP row from its facts", () => {
     ["captureCovered", { hitPoints: 3, coveredBy: "div" }, {}, "fail", "cause"],
     ["captureDrawing", { drawing: "svg" }, {}, "info", "none"],
     ["captureBehindLayer", { aboveHighlight: 2147483647 }, {}, "info", "none"],
+    ["captureBehindLayer", { topLayer: true }, {}, "info", "none"],
     ["captureDigitId", {}, { digitIdSkipped: true }, "info", "none"],
     ["captureBareAttribute", {}, { bareAttribute: true }, "info", "none"],
     [
