@@ -62,6 +62,25 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
+/** The body as text, or undefined once it passes MAX_BYTES, read no further. */
+async function cappedText(response: Response): Promise<string | undefined> {
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    bytes += value.byteLength;
+    if (bytes > MAX_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      return undefined;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
 async function readUpdateXml(
   url: string,
   fetchImpl: typeof fetch,
@@ -77,8 +96,7 @@ async function readUpdateXml(
       signal: controller.signal,
     });
     if (!response.ok) return undefined;
-    const text = await response.text();
-    return text.length > MAX_BYTES ? undefined : text;
+    return await cappedText(response);
   } catch {
     return undefined;
   } finally {

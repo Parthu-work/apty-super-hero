@@ -73,6 +73,24 @@ describe("ADM5-02: the installed Client against its update file", () => {
     }
   });
 
+  it("R2 nit ADM5-02: caps the update file at 64 KB of bytes, and stops reading past it", async () => {
+    stubChrome({ version: "5.4.0.6", updateUrl: UPDATE_URL });
+    // 40,000 characters, 80,000 bytes: under the cap by characters, over it by bytes.
+    expect(
+      (await clientUpdateOf(ID, respond(200, "é".repeat(40_000))))?.state,
+    ).toBe("unread");
+    let pulled = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled++;
+        controller.enqueue(new Uint8Array(16 * 1024));
+      },
+    });
+    const fetchImpl = vi.fn(async () => new Response(endless));
+    expect((await clientUpdateOf(ID, fetchImpl))?.state).toBe("unread");
+    expect(pulled).toBeLessThan(10);
+  });
+
   it("says when there is no update URL, the file is unreadable or does not list the Client, and reads nothing without management", async () => {
     stubChrome({ version: "5.4.0.6" });
     expect((await clientUpdateOf(ID, respond(200, "")))?.state).toBe(
