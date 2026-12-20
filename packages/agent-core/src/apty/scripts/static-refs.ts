@@ -37,6 +37,10 @@ export interface ScriptFacts {
   mayReturnElement: boolean;
   /** An `await` inside a loop of its own function: a wait whose length depends on the page. */
   awaitsInLoop: boolean;
+  /** SCR-23: the longest bound × setTimeout delay of a loop with a literal bound that awaits, in ms. */
+  boundedLoopWaitMs: number;
+  /** SCR-23: a while or do-while with no literal bound awaits on each pass (a poll). */
+  awaitsInOpenWhile: boolean;
   /** Globals set through `window.x = …` (or `globalThis`, `self`). */
   windowWrites: string[];
   /** 4.x `letzNavApi.sendUserAction(…)`, `letzNavApi.flow.goto(…)`, `pauseFlow()` and `fail()` calls, with their first argument when it is a literal. */
@@ -632,23 +636,71 @@ const LOOPS = new Set([
 
 const COMPARISONS = new Set(["<", "<=", ">", ">="]);
 
-/** `i < 3`: a loop with a literal bound ends by itself, whatever the page does. */
-function literalBound(test: unknown): boolean {
+/** `i < 3` or `n++ < 3`: a loop with a literal bound ends by itself; the bound, or undefined. */
+function literalBound(test: unknown): number | undefined {
   const t = test as (Node & Record<string, unknown>) | null | undefined;
   if (t?.type !== "BinaryExpression" || !COMPARISONS.has(t.operator as string))
-    return false;
-  return [t.left, t.right].some(
-    (side) =>
-      (side as Node & Record<string, unknown>).type === "Literal" &&
-      typeof (side as Node & Record<string, unknown>).value === "number",
-  );
+    return undefined;
+  for (const side of [t.left, t.right]) {
+    const n = side as Node & Record<string, unknown>;
+    if (n.type === "Literal" && typeof n.value === "number") return n.value;
+  }
+  return undefined;
+}
+
+/** How many passes a loop makes when its text says so: a literal bound, or a for-of over an array literal. */
+function boundOf(loop: Node & Record<string, unknown>): number | undefined {
+  if (loop.type === "ForOfStatement") {
+    const list = loop.right as Node & Record<string, unknown>;
+    return list.type === "ArrayExpression"
+      ? (list.elements as unknown[]).length
+      : undefined;
+  }
+  return loop.type === "ForStatement" ||
+    loop.type === "WhileStatement" ||
+    loop.type === "DoWhileStatement"
+    ? literalBound(loop.test)
+    : undefined;
 }
 
 /** `child` runs again on each pass of the open-ended loop `loop`; a for's init and a for-of's list run once. */
 function repeats(loop: Node & Record<string, unknown>, child: Node): boolean {
   if (!LOOPS.has(loop.type) || child === loop.init || child === loop.right)
     return false;
-  return !(loop.type === "ForStatement" && literalBound(loop.test));
+  return boundOf(loop) === undefined;
+}
+
+/** The longest literal `setTimeout` delay anywhere under `node`, in ms. */
+function longestTimeoutUnder(node: Node): number {
+  let longest = 0;
+  const walk = (at: Node) => {
+    const n = at as Node & Record<string, unknown>;
+    if (n.type === "CallExpression") {
+      const callee = n.callee as Node & Record<string, unknown>;
+      const delay = (n.arguments as Array<Node & Record<string, unknown>>)[1];
+      if (
+        callee.type === "Identifier" &&
+        callee.name === "setTimeout" &&
+        delay?.type === "Literal" &&
+        typeof delay.value === "number" &&
+        delay.value > longest
+      ) {
+        longest = delay.value;
+      }
+    }
+    for (const child of childrenOf(at)) walk(child);
+  };
+  walk(node);
+  return longest;
+}
+
+/** An await directly in this function (not a nested one) under `node`. */
+function awaitsUnder(node: Node): boolean {
+  const n = node as Node & Record<string, unknown>;
+  if (n.type === "AwaitExpression") return true;
+  return childrenOf(node).some(
+    (child) => !FUNCTION_TYPES.has(child.type) && awaitsUnder(child),
+  );
 }
 
 /** `top.x` or `parent.x`, also through `window`, `globalThis` or `self`: the frame's own view of that window. */
@@ -739,6 +791,8 @@ export function staticFacts(body: Node): ScriptFacts {
     notElementReturns: [],
     mayReturnElement: false,
     awaitsInLoop: false,
+    boundedLoopWaitMs: 0,
+    awaitsInOpenWhile: false,
     windowWrites: [],
     apiCalls: [],
     lookups: [],
@@ -769,6 +823,21 @@ export function staticFacts(body: Node): ScriptFacts {
     if (own && n.type === "AwaitExpression") {
       facts.awaits = true;
       if (inLoop) facts.awaitsInLoop = true;
+    }
+    if (own && LOOPS.has(n.type) && !inLoop) {
+      const bound = boundOf(n);
+      const body = n.body as Node;
+      if (bound !== undefined && awaitsUnder(body)) {
+        const total = bound * longestTimeoutUnder(body);
+        if (total > facts.boundedLoopWaitMs) facts.boundedLoopWaitMs = total;
+      }
+      if (
+        bound === undefined &&
+        (n.type === "WhileStatement" || n.type === "DoWhileStatement") &&
+        awaitsUnder(body)
+      ) {
+        facts.awaitsInOpenWhile = true;
+      }
     }
     if (n.type === "Identifier" && n.name === "apty") facts.usesApty = true;
     if (n.type === "AssignmentExpression") {

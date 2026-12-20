@@ -326,18 +326,38 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
     entry.wrapper === "async-5x" &&
     waits < SCRIPT_TIMEOUT_5X_MS &&
     facts.awaitsInLoop &&
-    /\bsetTimeout\s*\(/.test(entry.source);
+    (facts.awaitsInOpenWhile || /\bsetTimeout\s*\(/.test(entry.source));
+  const boundedTooLong =
+    entry.wrapper === "async-5x" &&
+    !polls &&
+    waits < SCRIPT_TIMEOUT_5X_MS &&
+    facts.boundedLoopWaitMs >= SCRIPT_TIMEOUT_5X_MS;
   if (polls) {
     // How many rounds the loop runs depends on the page, so this is read from the text, not run.
     out.push({
       ...fail(
         "SCR-23",
-        "the script waits in a loop (await with setTimeout) for as long as the page takes, but the player stops waiting after 5 s and reads its result as null.",
+        "the script waits in a loop for as long as the page takes, but the player stops waiting after 5 s and reads its result as null.",
         "Bound the loop so it ends within 5 s, or read the value once without waiting, and publish.",
-        ["await inside a loop, with setTimeout"],
+        [
+          facts.awaitsInOpenWhile
+            ? "await inside a while loop with no fixed bound"
+            : "await inside a loop, with setTimeout",
+        ],
       ),
       inferred: true,
     });
+  }
+  if (boundedTooLong) {
+    const seconds = Math.round(facts.boundedLoopWaitMs / 100) / 10;
+    out.push(
+      fail(
+        "SCR-23",
+        `the script's loop waits about ${seconds} s in all (its passes times its setTimeout delay), but the player stops waiting after 5 s and reads its result as null.`,
+        "Finish within 5 s: fewer passes or a shorter wait, and publish.",
+        [`loop passes × delay ≈ ${facts.boundedLoopWaitMs} ms`],
+      ),
+    );
   }
   if (entry.wrapper === "async-5x" && waits >= SCRIPT_TIMEOUT_5X_MS) {
     // Whether that delay is awaited before the result is read from the text, not run.

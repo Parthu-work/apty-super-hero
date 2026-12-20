@@ -624,6 +624,34 @@ describe("scriptVerdicts", () => {
     );
   });
 
+  it("R1-C SCR-23: judges a loop by its passes times its wait, and an open while loop as polling", () => {
+    const wait = (ms: number) =>
+      `await new Promise((r) => setTimeout(r, ${ms}))`;
+    expect(
+      ids({
+        source: `let n = 0; while (n++ < 10) { ${wait(100)} } return true`,
+      }),
+    ).not.toContain("SCR-23");
+    expect(
+      ids({
+        source: `for (const id of ['a', 'b']) { ${wait(100)} } return true`,
+      }),
+    ).not.toContain("SCR-23");
+    const [long] = scriptVerdicts(
+      entry({
+        source: `for (let i = 0; i < 100; i++) { ${wait(1000)} } return true`,
+      }),
+    );
+    expect(long).toMatchObject({ ruleId: "SCR-23", status: "fail" });
+    expect(long?.summary).toMatch(/about 100 s in all/);
+    const poll = scriptVerdicts(
+      entry({
+        source: "while (true) { if (await fetch('/x')) break } return true",
+      }),
+    ).find((v) => v.ruleId === "SCR-23");
+    expect(poll).toMatchObject({ status: "fail", inferred: true });
+  });
+
   it("SCR-23/5x: a script that waits 5 s or more before its result is read as null by the player; a shorter wait is fine", () => {
     const [late] = scriptVerdicts(
       entry({
