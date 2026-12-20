@@ -77,8 +77,7 @@ const placeOf = (frame: FrameRead4x): FramePlace4x => ({
   sameOriginAsTop: frame.sameOriginAsTop,
 });
 
-/** @internal */
-export const INJECTED_FRAMES =
+const INJECTED_FRAMES =
   "The injected 4.x player loads itself into a child frame through the frame's document, which a cross-origin frame does not give it (injected.helpers.ts:51-63, 128-168, 244-258)";
 
 const SCRIPTLESS =

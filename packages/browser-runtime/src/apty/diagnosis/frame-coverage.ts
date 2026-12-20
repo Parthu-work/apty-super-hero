@@ -321,11 +321,8 @@ function ownPatterns(four: boolean, evidence: ClientEvidence): string[] {
     .flatMap((url) => asManifestUrl5x(url) ?? []);
 }
 
-/**
- * The frames no pattern covers.
- * @internal
- */
-export const uncoveredFrames = (
+/** The frames no pattern covers. */
+const uncoveredFrames = (
   frames: readonly string[],
   patterns: readonly string[],
 ): string[] =>

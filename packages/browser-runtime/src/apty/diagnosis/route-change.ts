@@ -124,8 +124,7 @@ function readsTime5x(node: unknown): boolean {
   );
 }
 
-/** @internal */
-export interface RoutePage5x {
+interface RoutePage5x {
   routeMoved?: RouteMoved;
 }
 
