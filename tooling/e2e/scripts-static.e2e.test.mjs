@@ -1,8 +1,10 @@
 /**
  * SE flow WP16: the Scripts group's static checks, with no customer code
- * run. rule.json holds a rule whose custom script reads window.user, a page
- * global the player's isolated world cannot see (SCR-06), and sets
- * window.__ran if it ever runs. The case shows the script by its owner and
+ * run. rule.json holds a rule whose custom script reads window.user and
+ * sets window.__ran if it ever runs. The page runs the player in Injected
+ * mode, where a rule script runs in the page's own world, so the check is
+ * that the page has no window.user (SCR-09), not the isolated world
+ * (SCR-06, Extension mode only). The case shows the script by its owner and
  * field as an issue, never its text, and window.__ran stays undefined.
  */
 import assert from "node:assert/strict";
@@ -41,8 +43,8 @@ before(async () => {
       readFileSync(join(FIXTURES, name), "utf8"),
     ]),
   );
-  // A rule whose custom script reads a page global from the isolated world
-  // (SCR-06) and would set window.__ran if it ever ran.
+  // A rule whose custom script reads a page global the page does not set
+  // (SCR-09 in Injected mode) and would set window.__ran if it ever ran.
   const rules = JSON.parse(files["rule.json"]);
   rules.push({
     ...rules[0],
@@ -133,7 +135,7 @@ after(async () => {
 });
 
 describe("customer scripts, checked without running them (SE flow WP16)", () => {
-  it("SCR-06: a rule script reading a page global from the isolated world, and window.__ran stays undefined", async () => {
+  it("SCR-09: a rule script reading a page global the page does not set, and window.__ran stays undefined", async () => {
     const app = await browser.context.newPage();
     await app.goto(`${site.origin}/app.html`);
     const panel = await openSidePanel(browser, model, app);
@@ -145,7 +147,7 @@ describe("customer scripts, checked without running them (SE flow WP16)", () => 
     );
     await panel
       .getByText(
-        /Rule "Is manager" → custom script: the script reads window\.user/,
+        /Rule "Is manager" → custom script: window\.user is not set on this page/,
       )
       .first()
       .waitFor({ timeout: 30_000 });

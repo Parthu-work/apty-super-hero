@@ -824,7 +824,7 @@ describe("SE flow WP15, 4.x: Block B-4 platform rows in the browser", () => {
     title: "Why “Create a lead” may not be visible",
   };
 
-  it("D-17, D-18, D-19, D-20, D-21, D-26: in Extension mode, OneX is not readable, Firefox likely starts no player, a self-hosted host outside *.apty.io needs CORS and the Agent's own 401 stays open", async () => {
+  it("D-17, D-18, D-19, D-21, D-26, P4-05: in Extension mode, OneX is not readable, Firefox likely starts no player, the SelfHosted flag with a regular Client moves no content and the Agent's own 401 stays open", async () => {
     const flags = JSON.parse(fixture("feature-flag.json"));
     flags.selfHosted = { key: "SelfHosted", status: true };
     content.overrides.set(`${tenant}/feature-flag.json`, JSON.stringify(flags));
@@ -853,7 +853,9 @@ describe("SE flow WP15, 4.x: Block B-4 platform rows in the browser", () => {
           return page;
         },
       });
-      assert.ok(run.issues.includes("LD4-D-20"), run.issues.join(" "));
+      // main.bootstrap.ts:139-150: content moves to hostedContentUrl only for a
+      // self-hosted Client build; this Client's config.json says it is not.
+      assert.ok(!run.issues.includes("LD4-D-20"), run.issues.join(" "));
       // C-1: the Agent sends no apty_client_token cookie, so its own 401 does not show what the player is served.
       assert.ok(!run.issues.includes("LD4-D-26"), run.issues.join(" "));
       assert.ok(
@@ -861,13 +863,16 @@ describe("SE flow WP15, 4.x: Block B-4 platform rows in the browser", () => {
         run.rowsSeen.join(" | "),
       );
       // D-18 is NOT VERIFIED in Firefox: a possible cause (owner Q5).
-      for (const id of ["LD4-P4-04", "LD4-D-18"]) {
+      for (const id of ["LD4-P4-04", "LD4-D-18", "LD4-P4-05"]) {
         assert.ok(run.candidates.includes(id), `${id}: ${run.candidates}`);
       }
       assert.ok(onlyCandidate(run, "LD4-D-18"), run.issues.join(" "));
-      assert.match(
-        run.text,
-        /This environment's content comes from content\.example\.org, so every content file needs CORS headers/,
+      assert.ok(
+        seen(
+          run,
+          "SelfHosted flag on, but this Client is not a self-hosted build",
+        ),
+        run.rowsSeen.join(" | "),
       );
       assert.ok(
         seen(
@@ -1127,7 +1132,11 @@ describe("SE flow WP15, 4.x: Block B-4 flow, list and step rows in the browser",
         run.text,
         /letzNavApi\.flow\.pauseFlow does not pause: the 4\.x player clears the running flow, its step and the Client's saved run/,
       );
-      assert.ok(!run.text.includes("window.__done"), "the script is not shown");
+      // SCR-06 names the global the script reads, never the script's text.
+      assert.ok(
+        !run.text.includes("if (window.__done)"),
+        "the script is not shown",
+      );
       for (const label of [
         "Shadow-DOM fallback: on, but it runs only in Injected mode",
         "Dynamic element search: off, so only the recorded selector is matched",
