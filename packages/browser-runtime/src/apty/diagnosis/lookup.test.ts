@@ -815,15 +815,42 @@ describe("R2-M10: 4.x settings on Admin's Advanced Options", () => {
     );
   });
 
-  it("says the Agent does not read a setting it has no 4.x field for", () => {
+  it("gives the 4.x Player Restriction Patterns from app-data.json", () => {
+    const evidence: ClientEvidence = {
+      ...FOUR_X,
+      files: {
+        ...FOUR_X.files,
+        "app-data.json": ok("app-data.json", {
+          id: 7,
+          restrictURLs: ["/admin/", ""],
+        }),
+      },
+    };
     expect(
       answerLookup(
         { kind: "adminSetting", setting: "restrictionPatterns" },
+        evidence,
+      ).rows,
+    ).toEqual([
+      [
+        "Admin: Manage Application → General Settings → Player Restriction Patterns",
+        "/admin/",
+      ],
+      ["", "(empty: once reached, nothing is restricted)"],
+      ["app-data.json: restrictURLs", ""],
+    ]);
+  });
+
+  it("says the Agent does not read a setting it has no 4.x field for", () => {
+    expect(
+      answerLookup(
+        { kind: "adminSetting", setting: "ignoreSelectors" },
         four({}),
       ),
     ).toMatchObject({
       status: "not_found",
-      headline: "The Agent does not read Restriction patterns for Apty 4.x.",
+      headline:
+        "The Agent does not read Ignore selector conditions for Apty 4.x.",
     });
   });
 });

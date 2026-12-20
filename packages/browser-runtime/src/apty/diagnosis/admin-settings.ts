@@ -117,9 +117,21 @@ export const ADMIN_SETTINGS: Record<AdminSettingId, AdminSetting> = {
     screen: {
       "5.x":
         "Application settings → Widget → Preferences → Restriction patterns",
+      "4.x":
+        "Manage Application → General Settings → Player Restriction Patterns",
     },
-    path: { "5.x": "app-data.json: config.widgetConfig.restrictionPatterns" },
-    read: restrictionPatterns5x,
+    path: {
+      "5.x": "app-data.json: config.widgetConfig.restrictionPatterns",
+      "4.x": "app-data.json: restrictURLs",
+    },
+    read: (evidence, version) =>
+      version === "5.x"
+        ? restrictionPatterns5x(evidence)
+        : // An empty entry is kept: it matches every page but is falsy, so once the 4.x player reaches it nothing is restricted (load-4x.ts).
+          texts(at(jsonOf(evidence, "app-data.json"), "restrictURLs")).map(
+            (p) =>
+              p === "" ? "(empty: once reached, nothing is restricted)" : p,
+          ),
   },
   debounce: {
     // 5.x dom-change.service.ts:25,75; 4.x dom-tracking.service.ts:94.
