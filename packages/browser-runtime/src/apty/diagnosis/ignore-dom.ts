@@ -489,11 +489,15 @@ export function ignoreDomFindings4x(evidence: ClientEvidence): Finding[] {
   const raw = Array.isArray(custom?.ignoreDOMConditions)
     ? custom.ignoreDOMConditions
     : [];
+  // A contains list keeps an empty value, which matches every tag (array.helpers.ts:14-25).
   const conditions: Condition4x[] = raw.filter(isRec).map((c) => ({
     key: String(c.key ?? ""),
     relation: String(c.relation ?? ""),
     values: Array.isArray(c.value)
-      ? c.value.filter((v): v is string => typeof v === "string" && v !== "")
+      ? c.value.filter(
+          (v): v is string =>
+            typeof v === "string" && (v !== "" || c.relation === "contains"),
+        )
       : [],
   }));
   if (conditions.length === 0) return [];
@@ -514,7 +518,7 @@ export function ignoreDomFindings4x(evidence: ClientEvidence): Finding[] {
         c.relation === "contains" ? tag.includes(v) : tag === v,
       ),
     );
-    if (hit) {
+    if (hit !== undefined) {
       out.push({
         ...base,
         subject: "page-tag",

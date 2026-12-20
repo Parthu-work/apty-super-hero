@@ -305,6 +305,16 @@ describe("ADM4-03: 4.x Ignore DOM events", () => {
   it("says nothing without conditions", () => {
     expect(with4x([])).toEqual([]);
   });
+
+  it("takes an empty value in a contains list as matching <body>, as the player's includes does", () => {
+    expect(
+      with4x([{ key: "tag", relation: "contains", value: ["", "spinner"] }])[0],
+    ).toMatchObject({
+      subject: "page-tag",
+      status: "unknown",
+      candidate: true,
+    });
+  });
 });
 
 describe("4.x Ignore DOM events on the case's step element (ADM4-03)", () => {
