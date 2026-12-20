@@ -520,7 +520,7 @@ export function withStepPlay5x(
           cardPageId: g.cardPageId,
           params: g.params,
           summary: g.detail,
-          fix: "In Admin > Application settings > Widget > Preferences, set “Workflow wait time (in seconds)” to how long a step should wait for its element: at least 1, and new applications start at 15. Saving republishes the settings.",
+          fix: "In Admin > Application settings > Widget > Preferences, set “Workflow wait time (in seconds)” to how long a step should wait for its element, for example 5 to 60 s; it must be more than 1 s to wait at all, and new applications start at 15. Saving republishes the settings.",
           evidence: [
             `app-data.json: config.widgetConfig.workflow.workflowWaitTime = ${String(g.params.seconds)}`,
           ],

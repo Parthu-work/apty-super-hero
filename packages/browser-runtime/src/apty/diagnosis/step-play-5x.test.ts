@@ -379,7 +379,9 @@ describe("withStepPlay5x", () => {
         "app-data.json: config.widgetConfig.workflow.workflowWaitTime = 0",
       ],
     });
-    expect(result.verdict.causes[0]?.fix).toContain("Workflow wait time");
+    expect(result.verdict.causes[0]?.fix).toBe(
+      "In Admin > Application settings > Widget > Preferences, set “Workflow wait time (in seconds)” to how long a step should wait for its element, for example 5 to 60 s; it must be more than 1 s to wait at all, and new applications start at 15. Saving republishes the settings.",
+    );
   });
 
   it("adds the order gap as the cause and the named step's rows", () => {
