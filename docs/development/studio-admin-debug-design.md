@@ -616,8 +616,8 @@ answered from the files with no check run, one row per published value,
 with Admin's screen and field and the file path. The settings covered are
 the workflow wait time (4.x and 5.x), DOM change debounce (4.x and 5.x),
 Ignore DOM events (4.x and 5.x), environment URLs (4.x and 5.x),
-restriction patterns (5.x), Ignore Selector conditions (5.x) and Max
-Z-Index (4.x). For a version a setting is not listed for, the answer is
+restriction patterns (4.x Player Restriction Patterns and 5.x), Ignore
+Selector conditions (5.x) and Max Z-Index (4.x). For a version a setting is not listed for, the answer is
 "the Agent does not read it", not that the setting does not exist. An
 unset setting names the player's default where its code gives one, and
 an unread file is said so. Other settings, and "where" and "how"
