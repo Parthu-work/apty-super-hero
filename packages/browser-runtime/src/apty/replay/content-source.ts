@@ -791,7 +791,12 @@ export function createReplaySource({
     | { ok: true; apps: unknown; fromPage: boolean }
     | { ok: false; failure: AptyContextFailure; detail: string }
   > {
-    if (context.version === "4.x" && config?.appUrls !== undefined) {
+    // main.bootstrap.ts:276-285: an empty or missing embedded list falls back to app-urls.json.
+    if (
+      context.version === "4.x" &&
+      Array.isArray(config?.appUrls) &&
+      config.appUrls.length > 0
+    ) {
       return { ok: true, apps: config.appUrls, fromPage: true };
     }
     const appUrls = await fetchFile(context, "app-urls.json");

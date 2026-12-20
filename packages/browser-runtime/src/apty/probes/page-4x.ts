@@ -93,6 +93,9 @@ export interface Page4xRead {
   firefox?: boolean;
   /** D-20: the Client's config says self-hosted (`isSelfHosted`). */
   selfHosted?: boolean;
+  /** ADM4-02: the app-urls the page's config carries, which the player matches before app-urls.json. */
+  embeddedAppUrls?: unknown;
+  embeddedAppUrlsCut?: true;
   /** D-24, D-25: `#letznav-script`'s attributes. */
   snippet?: SnippetAttributes;
   /** D-23: `localStorage.apty_config.validTill` (inject/config.ts:29-34,113-121@bbb4cbc); null when there is none. */
@@ -391,6 +394,16 @@ export async function readPage4xOnTab(
       probe.config.version === "4.x" &&
       probe.config.mode === "extension"
         ? { selfHosted: probe.config.isSelfHosted === true }
+        : {}),
+      ...(probe?.ok &&
+      probe.config.version === "4.x" &&
+      probe.config.appUrls !== undefined
+        ? {
+            embeddedAppUrls: probe.config.appUrls,
+            ...(probe.config.appUrlsCut
+              ? { embeddedAppUrlsCut: true as const }
+              : {}),
+          }
         : {}),
       ...(segmentData ? { segmentData } : {}),
       ...(lookups ? { lookups } : {}),

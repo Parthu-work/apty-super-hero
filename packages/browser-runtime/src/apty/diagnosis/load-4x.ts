@@ -35,7 +35,12 @@ import { flagsRead4x } from "./publishing-4x.js";
 import { regexOutcomeOf } from "./regex-outcomes.js";
 import { segmentJsFreezeFinding } from "./segment-js-freeze-4x.js";
 import type { GateResult, RuleId } from "./types.js";
-import { diagnoseWidgetNotVisible4x, flagOn } from "./widget-not-visible-4x.js";
+import {
+  diagnoseWidgetNotVisible4x,
+  type EnvResolution4x,
+  flagOn,
+  resolveEnvironment4x,
+} from "./widget-not-visible-4x.js";
 
 interface Load4xInput extends GroupInputBase {
   page: PageFacts4x;
@@ -267,6 +272,105 @@ function ssoFinding(input: Load4xInput): Finding | undefined {
       "tenant-config.json: widgetSSOConfig.enabled = true",
     ],
     subject: "sso",
+  };
+}
+
+/**
+ * ADM4-02: the page's config carries its own app-urls (config.json in
+ * Extension mode, the hook's data-app-urls in Injected mode), which the 4.x
+ * player matches before app-urls.json; an empty one falls back to the file
+ * (main.bootstrap.ts:276-285). A Rebuild in Admin rewrites both.
+ */
+function embeddedUrlsFinding(input: Load4xInput): Finding | undefined {
+  const embedded = input.page.embeddedAppUrls;
+  const url = input.page.url;
+  if (!url || !Array.isArray(embedded) || embedded.length === 0) {
+    return undefined;
+  }
+  const base = {
+    ruleId: "LD4-ADM4-02" as RuleId,
+    condition: "ADM4-02",
+    group: "Load" as CheckGroup,
+    subject: "embedded-app-urls",
+  };
+  const where =
+    input.page.mode === "injected"
+      ? "the page's injected hook"
+      : "the installed Apty Client";
+  if (input.page.embeddedAppUrlsCut) {
+    return {
+      ...base,
+      label: "The page's own app-urls list is too long to compare",
+      status: "unknown",
+    };
+  }
+  const own = resolveEnvironment4x(input.evidence, embedded, url);
+  const file = fileOf(input.evidence, "app-urls.json");
+  if (file.status !== "ok") return undefined;
+  const published = resolveEnvironment4x(input.evidence, file.json, url);
+  if (own === "open" || published === "open") {
+    return {
+      ...base,
+      label:
+        "Whether the page's own app-urls list matches app-urls.json is open",
+      status: "unknown",
+      reason:
+        "A URL pattern was not evaluated as a regular expression in time, so the environment one of the lists picks is not known.",
+    };
+  }
+  const text = (r: EnvResolution4x) =>
+    typeof r === "string" ? "no match" : r.label;
+  const evidence = [
+    `${where}'s app-urls: ${text(own)}`,
+    `app-urls.json: ${text(published)}`,
+  ];
+  const same =
+    typeof own === "string"
+      ? own === published
+      : typeof published !== "string" &&
+        own.app === published.app &&
+        own.env === published.env;
+  if (same) {
+    return {
+      ...base,
+      label:
+        "The page's own app-urls list and app-urls.json pick the same environment",
+      status: "pass",
+      evidence,
+    };
+  }
+  const fix =
+    input.page.mode === "injected"
+      ? "In 4.x Admin, Downloads → Rebuild extensions (it rewrites the injected hook's app-urls), or replace the page's injected hook with the current one from Admin; do not edit the hook by hand."
+      : "In 4.x Admin, Downloads → Rebuild extensions, then redeploy the Apty Client: the installed package still carries the old environment URLs.";
+  if (own === "none") {
+    return {
+      ...base,
+      label: `${where === "the page's injected hook" ? "The injected hook" : "The installed Client"} carries old environment URLs, which do not match this page`,
+      status: "fail",
+      reason: `The 4.x player matches the page against ${where}'s own app-urls before app-urls.json. That copy matches no environment here, while app-urls.json matches ${text(published)}, so nothing loads on this page.`,
+      fix,
+      evidence,
+    };
+  }
+  if (published === "none") {
+    return {
+      ...base,
+      label:
+        "The page's own app-urls list matches this page; app-urls.json does not",
+      status: "info",
+      reason: `The 4.x player uses ${where}'s copy, which matches ${text(own)}. The published app-urls.json no longer matches this page, so the next Rebuild would drop it.`,
+      evidence,
+    };
+  }
+  return {
+    ...base,
+    label:
+      "The page's own app-urls list picks another environment than app-urls.json",
+    status: "fail",
+    reason: `The 4.x player uses ${where}'s copy and picks ${text(own)}, while app-urls.json picks ${text(published)}: users here get the other environment's content.`,
+    fix,
+    evidence,
   };
 }
 
@@ -821,6 +925,7 @@ export function runLoad4x(input: Load4xInput): GroupOutput {
       freezeFinding(input, w4x),
       ssoFinding(input),
       oneXFinding(input),
+      embeddedUrlsFinding(input),
       baseTagFinding(input),
       zIndexFinding(input),
       restrictFinding(input),

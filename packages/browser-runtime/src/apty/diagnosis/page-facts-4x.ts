@@ -66,6 +66,10 @@ export interface PageFacts4x {
   firefox?: boolean;
   /** D-20: whether the Client's config says self-hosted; absent when it was not read. */
   selfHosted?: boolean;
+  /** ADM4-02: the app-urls the page's config carries (config.json or data-app-urls), matched before app-urls.json (main.bootstrap.ts:276-285). */
+  embeddedAppUrls?: unknown;
+  /** The embedded list was longer than the reader keeps. */
+  embeddedAppUrlsCut?: true;
   /** D-24, D-25: the injected snippet's raw attributes. */
   snippet?: SnippetAttributes;
   /** D-23: `localStorage.apty_config.validTill`; null when there is none. */

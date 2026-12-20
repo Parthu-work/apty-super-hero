@@ -264,6 +264,56 @@ describe("4.x Load and Widget groups (WP9)", () => {
     expect(row(out, "LD4-P4-14")?.status).toBe("pass");
   });
 
+  it("ADM4-02: compares the environment the page's own app-urls list picks with app-urls.json's", () => {
+    const withEmbedded = (
+      embeddedAppUrls: unknown,
+      extra: Partial<PageFacts4x> = {},
+    ) =>
+      row(
+        run(undefined, {
+          url: PAGE,
+          mode: "extension",
+          embeddedAppUrls,
+          ...extra,
+        }),
+        "LD4-ADM4-02",
+      );
+    const published = capture("content-4x")["app-urls.json"];
+
+    expect(withEmbedded(published)?.status).toBe("pass");
+    expect(
+      withEmbedded([
+        {
+          id: 301,
+          environments: { 1: { url: "https://old-crm.example.com/*" } },
+        },
+      ]),
+    ).toMatchObject({
+      status: "fail",
+      label:
+        "The installed Client carries old environment URLs, which do not match this page",
+      evidence: [
+        "the installed Apty Client's app-urls: no match",
+        "app-urls.json: FIXTURE CRM: Production",
+      ],
+    });
+    expect(
+      withEmbedded([
+        {
+          id: 301,
+          name: "FIXTURE CRM",
+          environments: { 2: { name: "UAT", url: "crm.example.com" } },
+        },
+      ])?.label,
+    ).toBe(
+      "The page's own app-urls list picks another environment than app-urls.json",
+    );
+    expect(withEmbedded([])).toBeUndefined();
+    expect(withEmbedded(published, { embeddedAppUrlsCut: true })?.status).toBe(
+      "unknown",
+    );
+  });
+
   it("P4-05: says the SelfHosted flag moves content only for a self-hosted Client build", () => {
     const on = (f: Files) => flag(f, "selfHosted", true);
     const p405 = (selfHosted?: boolean) =>

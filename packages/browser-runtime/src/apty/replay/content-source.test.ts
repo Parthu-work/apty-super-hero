@@ -2009,6 +2009,15 @@ describe("the WP2 review fixes", () => {
     expect(calls.some((c) => c.url.includes("app-urls.json"))).toBe(false);
   });
 
+  it("falls back to app-urls.json when the 4.x config's own list is empty, as the player does", async () => {
+    const { replay, calls } = source(
+      {},
+      { page: onPage(four({ appUrls: [] })) },
+    );
+    await replay.resolveContext();
+    expect(calls.some((c) => c.url.includes("app-urls.json"))).toBe(true);
+  });
+
   it("gates matched IDs by shape and never echoes a pattern from the page", async () => {
     const odd = source(
       {},

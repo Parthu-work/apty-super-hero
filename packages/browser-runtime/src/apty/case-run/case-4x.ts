@@ -250,6 +250,10 @@ export function pageFacts4x(
     ...(read.worldReads ? { worldReads: read.worldReads } : {}),
     ...(read.firefox ? { firefox: true } : {}),
     ...(read.selfHosted !== undefined ? { selfHosted: read.selfHosted } : {}),
+    ...(read.embeddedAppUrls !== undefined
+      ? { embeddedAppUrls: read.embeddedAppUrls }
+      : {}),
+    ...(read.embeddedAppUrlsCut ? { embeddedAppUrlsCut: true } : {}),
     ...(read.snippet ? { snippet: read.snippet } : {}),
     ...(read.configValidTill !== undefined
       ? { configValidTill: read.configValidTill }

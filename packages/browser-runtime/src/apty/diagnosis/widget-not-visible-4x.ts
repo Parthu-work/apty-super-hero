@@ -225,6 +225,31 @@ const otherScheme = (url: string) =>
     scheme === "https://" ? "http://" : "https://",
   );
 
+/** Which application and environment a copy of app-urls resolves the page to, as the 4.x player walks it. */
+export type EnvResolution4x =
+  | { app: string; env: string; label: string }
+  | "none"
+  | "open";
+
+export function resolveEnvironment4x(
+  evidence: ClientEvidence,
+  apps: unknown,
+  pageUrl: string,
+): EnvResolution4x {
+  const regexFlag = flagOn(jsonOf(evidence, "feature-flag.json"), "regExpUrl");
+  const pick = pickEnvironment4x(apps, pageUrl, regexFlag, (pattern) =>
+    regexOutcomeOf(evidence, pattern, pageUrl),
+  );
+  if ("chosen" in pick) {
+    return {
+      app: String(pick.chosen.app.id ?? ""),
+      env: pick.chosen.envId,
+      label: pick.chosen.label,
+    };
+  }
+  return "none" in pick ? "none" : "open";
+}
+
 /** Environment URLs that miss the page only by letter case or scheme: the player compares both exactly (url-helpers.ts:82-96). */
 function nearMisses4x(appUrls: unknown, pageUrl: string): string[] {
   return records(appUrls).flatMap((app) => {
