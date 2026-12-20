@@ -647,6 +647,11 @@ export function studioSideOnly(
         f.gates.some((g) => g.reason === "captureStable") &&
         // A click on the element must pick it somewhere (R2-M8).
         f.gates.some((g) => g.reason === "capturePicks") &&
+        // Covered or hidden, even as info for a step that skips the test (R2-m8).
+        !f.gates.some(
+          (g) =>
+            g.reason === "captureCovered" || g.reason === "captureCssHidden",
+        ) &&
         !f.gates.some((g) => g.id === "capture" && g.status === "unknown"),
     )
   );

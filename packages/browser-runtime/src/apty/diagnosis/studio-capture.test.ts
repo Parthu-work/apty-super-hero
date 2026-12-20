@@ -112,6 +112,26 @@ const reachOf = (reach: Partial<CaptureFacts["reach"]>, skipsHitTest = false) =>
     ...(skipsHitTest ? { skipsHitTest } : {}),
   });
 
+describe("R2-m8: no hand-over to Studio when the element is covered or hidden, even as info", () => {
+  it("keeps CAP-07 back when a step that skips the hit test is covered at 6 of 9 points", () => {
+    const covered = reachOf({ hitPoints: 3, coveredBy: "div" }, true);
+    expect(
+      covered.gates.find((g) => g.reason === "captureCovered")?.status,
+    ).toBe("info");
+    expect(
+      studioSideOnly([
+        {
+          ...covered,
+          gates: [
+            ...covered.gates,
+            { id: "capture", status: "pass", reason: "captureStable" } as never,
+          ],
+        },
+      ]),
+    ).toBe(false);
+  });
+});
+
 describe("R2-M8: clicks that land on Apty's own UI", () => {
   it("fails when every click lands on it, is a candidate when some do, and never hands over to Studio then", () => {
     const all = reachOf({
