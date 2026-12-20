@@ -1783,6 +1783,31 @@ describe("ADM5-03 on the target: Ignore DOM events conditions and the elements a
     expect(rows(cutWalk)[0]?.detail).toContain("too long to read in full");
   });
 
+  it("R2-m21: an SVG attribute name keeps its case, as the player's getAttribute does", async () => {
+    const result = await diagnoseElementNotFound(
+      ignoring(condition("viewBox", "eq", "0 0 10 10")),
+      { kind: "tooltip", query: "Lead source help" },
+      probe({
+        [LEAD_SELECTOR]: [
+          top(
+            test(1, {
+              ancestors: [
+                { tag: "rect", attributes: [] },
+                { tag: "svg", attributes: [["viewBox", "0 0 10 10"]] },
+                { tag: "body", attributes: [] },
+                { tag: "html", attributes: [] },
+              ],
+            }),
+          ),
+        ],
+      }),
+      nodeRunner,
+    );
+    expect(rows(result)).toMatchObject([
+      { status: "unknown", reason: "ignoreDomAncestor" },
+    ]);
+  });
+
   it("R2-m22: a match on the target itself says changes to it or inside it, not its appearing", async () => {
     const { result } = await run(
       ignoring(condition("id", "eq", "lead-source")),
