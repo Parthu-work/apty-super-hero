@@ -1074,3 +1074,34 @@ describe("Admin configuration asks", () => {
     );
   });
 });
+
+describe("R1-M5: capture routing leaves end-user, preview and Studio-UI wording alone", () => {
+  // What the router at 25a6e63 returned for these: the model, or the item's own symptoms.
+  it.each([
+    ["Users can't select the element because the Save tooltip covers it", []],
+    [
+      "In Studio preview the Order workflow doesn't highlight the Submit button",
+      ["S-LAUNCH", "S-AUTO"],
+    ],
+    ["Studio is slow when loading the Help tooltip list", []],
+  ])("does not route %j to the capture check", (message, symptoms) => {
+    expect(routeSymptom(message)).toBeUndefined();
+    expect(routeSymptoms(message).map((found) => found.symptom)).toEqual(
+      symptoms,
+    );
+  });
+
+  it.each([
+    "Studio can't pick the Save button for the Order workflow",
+    "Studio won't pick the Save button for the Help tooltip",
+    "Studio's highlight is behind the popup for the Help tooltip",
+    "Studio hangs when I capture step 3 of the Order workflow",
+    "the picker selects the parent instead of the button for the Help tooltip",
+    "Studio generates nth-child selectors for the Order workflow",
+  ])("still routes %j to the capture check", (message) => {
+    expect(routeSymptom(message)).toMatchObject({
+      packId: "element-not-found",
+      capture: true,
+    });
+  });
+});

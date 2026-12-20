@@ -375,17 +375,20 @@ const CAPTURE_WORDS = new RegExp(
     "\\bonly the whole (?:iframe|frame|component) (?:is |gets )?highlight",
     "\\b(?:dropdown|menu|popup|pop-up|list) (?:closes|disappears|vanishes) when (?:i )?(?:try to )?(?:pick|capture)",
     "\\bhighlight (?:is )?(?:behind|under|hidden by)\\b",
-    "\\b(?:freezes|hangs|is slow|unresponsive)\\b",
+    // A freeze is capture's only next to a pick or capture verb (R1-M5).
+    "\\b(?:freezes|hangs|is slow|unresponsive)\\b[^.?!]{0,30}\\b(?:pick|captur|select|record)\\w*",
+    "\\b(?:pick|captur|select|record)\\w*\\b[^.?!]{0,30}\\b(?:freezes|hangs|is slow|unresponsive)\\b",
     "\\bstuck (?:on|in) capturing",
   ].join("|"),
 );
 
+/** Studio or its picker in view: a user's own "can't select the element" is not capture (R1-M5). */
 const CAPTURE_CONTEXT =
-  /\bstudio\b|\b(?:element )?picker\b|\bwhile (?:picking|capturing|recording)\b|\bcapture mode\b|\b(?:pick|select|captur\w*) (?:any |an |the |this |that )?elements?\b|\bcaptur(?:e|ing) (?:the |a )?step\b/;
+  /\bstudio\b|\b(?:element )?picker\b|\bwhile (?:picking|capturing|recording)\b|\bcapture mode\b|\bcaptur(?:e|ing) (?:the |a )?step\b/;
 
 /** End-user and off-topic wording that shares capture's verbs. */
 const NOT_CAPTURE =
-  /\b(?:date|colou?r|time|file|emoji)[- ]?picker\b|\bpick(?:s|ing)? (?:a |an |the )?(?:value|option|date|time|colou?r|file|entry)\b|\bscreenshot\b/;
+  /\b(?:date|colou?r|time|file|emoji)[- ]?picker\b|\bpick(?:s|ing)? (?:a |an |the )?(?:value|option|date|time|colou?r|file|entry)\b|\bscreenshot\b|\bpreview\b/;
 
 function isCaptureAsk(lower: string): boolean {
   if (NOT_CAPTURE.test(lower)) return false;
