@@ -1028,3 +1028,34 @@ describe("a pasted 5.x player log", () => {
     ).toEqual({ packId: "logs-and-errors" });
   });
 });
+
+describe("Admin configuration asks", () => {
+  const symptoms = (message: string) =>
+    routeSymptoms(message).map((found) => found.symptom);
+
+  it.each([
+    "check the admin config",
+    "audit the application settings",
+    "is the widget configured right?",
+    "config issue on this page",
+    "can you review the app setup for this tenant",
+  ])("routes %j to the Admin audit", (message) => {
+    expect(symptoms(message)).toEqual(["S-ADMIN"]);
+    expect(routeSymptom(message)).toEqual({ packId: "widget-not-visible" });
+  });
+
+  it.each([
+    "where is the restriction setting in Admin",
+    "settings dropdown in Studio",
+    "check the setup",
+    "check the tooltip settings",
+  ])("does not route %j to the Admin audit", (message) => {
+    expect(symptoms(message)).not.toContain("S-ADMIN");
+  });
+
+  it("runs the reported symptom and the Admin audit for a combined ask", () => {
+    expect(symptoms("the widget is missing, check the admin settings")).toEqual(
+      ["S-WIDGET", "S-ADMIN"],
+    );
+  });
+});

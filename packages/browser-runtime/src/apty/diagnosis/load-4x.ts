@@ -5,6 +5,7 @@
  * `player3.0/src/` at `bbb4cbc`, cited per row. Each row names its
  * coverage-manifest condition.
  */
+
 import {
   type AptyVersion,
   type CheckGroup,
@@ -501,19 +502,79 @@ function oneXFinding(input: Load4xInput): Finding | undefined {
   };
 }
 
+/** The matched environment's hostedContentUrl in app-urls.json (env keys in the player's text order). */
+export function hostedContentUrlOf(
+  evidence: GroupInputBase["evidence"],
+  pageUrl: string,
+): string | undefined {
+  for (const app of records(jsonOf(evidence, "app-urls.json"))) {
+    const envs = isRec(app.environments) ? app.environments : {};
+    for (const id of textOrder(Object.keys(envs))) {
+      const env = envs[id];
+      const pattern = isRec(env) ? text(env.url) : undefined;
+      if (pattern && wildcardMatches(pattern, pageUrl)) {
+        return isRec(env) ? text(env.hostedContentUrl) : undefined;
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * P4-05: the tenant's selfHosted flag skips the system config, user file,
+ * activities and session tracking (main.bootstrap.ts:220-222), but content
+ * moves to the environment's hostedContentUrl only for a self-hosted Client
+ * build (`config.isSelfHosted`, main.bootstrap.ts:139-150).
+ */
+function selfHostedFinding(input: Load4xInput): Finding {
+  const base = {
+    ruleId: "LD4-P4-05" as RuleId,
+    condition: "P4-05",
+    group: "Load" as CheckGroup,
+    subject: "self-hosted",
+  };
+  const client = input.page.selfHosted;
+  if (client === false) {
+    return {
+      ...base,
+      label: "SelfHosted flag on, but this Client is not a self-hosted build",
+      status: "unknown",
+      candidate: true,
+      reason:
+        "The tenant's SelfHosted feature flag is on while this Apty Client is a regular build, so content still comes from Apty's CDN but the 4.x player skips the system config, the user file, activities and session tracking.",
+      fix: "If this tenant is not self-hosted, ask Apty to turn the SelfHosted feature flag off (it is not an Admin setting), then reload.",
+      evidence: [
+        "feature-flag.json: selfHosted on",
+        "Apty Client config: isSelfHosted false",
+      ],
+    };
+  }
+  if (client === true) {
+    const hosted = input.page.url
+      ? hostedContentUrlOf(input.evidence, input.page.url)
+      : undefined;
+    return {
+      ...base,
+      label: hosted
+        ? `Self-hosted: content comes from ${hosted}`
+        : "Self-hosted: content comes from the Client's own content URL",
+      status: "info",
+    };
+  }
+  return {
+    ...base,
+    label:
+      "SelfHosted flag on; whether this Client is a self-hosted build was not read",
+    status: "info",
+  };
+}
+
 function selfHostedFindings(input: Load4xInput): Finding[] {
   if (!flagOn(jsonOf(input.evidence, "feature-flag.json"), "selfHosted")) {
     return [];
   }
   return [
-    {
-      ruleId: "LD4-P4-05",
-      condition: "P4-05",
-      group: "Load",
-      label: "Self-hosted: content comes from the environment's hosted URL",
-      status: "info",
-      subject: "self-hosted",
-    },
+    selfHostedFinding(input),
     {
       ruleId: "LD4-P4-04",
       condition: "P4-04",

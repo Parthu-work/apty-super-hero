@@ -94,10 +94,10 @@ describe("readPage4xOnTab: the page's mode and segment-script keys", () => {
     expect((await readFor()).read?.mode).toBeUndefined();
   });
 
-  it("D-20: says self-hosted only for an Extension-mode Client whose config says so", async () => {
+  it("D-20: says whether an Extension-mode Client is self-hosted, and nothing for an injected one", async () => {
     const own = await readFor("extension", { isSelfHosted: true });
     expect(own.read?.selfHosted).toBe(true);
-    expect((await readFor("extension")).read?.selfHosted).toBeUndefined();
+    expect((await readFor("extension")).read?.selfHosted).toBe(false);
     const injected = await readFor("injected", { isSelfHosted: true });
     expect(injected.read?.selfHosted).toBeUndefined();
   });

@@ -264,6 +264,35 @@ describe("4.x Load and Widget groups (WP9)", () => {
     expect(row(out, "LD4-P4-14")?.status).toBe("pass");
   });
 
+  it("P4-05: says the SelfHosted flag moves content only for a self-hosted Client build", () => {
+    const on = (f: Files) => flag(f, "selfHosted", true);
+    const p405 = (selfHosted?: boolean) =>
+      row(
+        run(on, {
+          url: PAGE,
+          mode: "extension",
+          ...(selfHosted === undefined ? {} : { selfHosted }),
+        }),
+        "LD4-P4-05",
+      );
+
+    expect(p405(false)).toMatchObject({
+      status: "unknown",
+      label: "SelfHosted flag on, but this Client is not a self-hosted build",
+    });
+    expect(p405(true)).toMatchObject({
+      status: "info",
+      label: "Self-hosted: content comes from the Client's own content URL",
+    });
+    expect(p405()?.status).toBe("info");
+    expect(
+      row(
+        run(undefined, { url: PAGE, mode: "extension", selfHosted: false }),
+        "LD4-P4-05",
+      ),
+    ).toBeUndefined();
+  });
+
   it("ADM4-05: judges Admin's Max Z-Index against the browser's limit and the page", () => {
     const runZ = (zindex: unknown) =>
       run((f) => {

@@ -389,9 +389,8 @@ export async function readPage4xOnTab(
       ...(mode ? { mode } : {}),
       ...(probe?.ok &&
       probe.config.version === "4.x" &&
-      probe.config.mode === "extension" &&
-      probe.config.isSelfHosted === true
-        ? { selfHosted: true }
+      probe.config.mode === "extension"
+        ? { selfHosted: probe.config.isSelfHosted === true }
         : {}),
       ...(segmentData ? { segmentData } : {}),
       ...(lookups ? { lookups } : {}),

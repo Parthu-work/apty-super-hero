@@ -176,6 +176,7 @@ export const RULE_LABELS: Readonly<Record<string, string>> = {
   "LC5-W5-34": "Widget click launching the workflow",
   "LC5-W5-72": "Checklist click launching the workflow",
   "LC5-W5-75": "Permalink launch during player start-up",
+  "LD4-ADM4-04": "4.x Admin settings that need a feature flag",
   "LD4-ADM4-05": "Admin's Max Z-Index for the 4.x player's layers",
   "LD4-D-15": "4.x console output in production",
   "LD4-D-17": "OneX mode holding back the player start",

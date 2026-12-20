@@ -64,7 +64,7 @@ export interface PageFacts4x {
   worldReads?: WorldReads;
   /** D-18: the page's browser is Firefox. */
   firefox?: boolean;
-  /** D-20: the Client's config says self-hosted. */
+  /** D-20: whether the Client's config says self-hosted; absent when it was not read. */
   selfHosted?: boolean;
   /** D-24, D-25: the injected snippet's raw attributes. */
   snippet?: SnippetAttributes;

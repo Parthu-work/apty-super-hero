@@ -86,8 +86,20 @@ describe("the enabled symptoms (ALL-FEATURES Phase 2 and 3 step 4)", () => {
       "S-DAPTY",
       "S-LOGS",
       "S-PAGE",
+      "S-ADMIN",
     ]);
-    expect(ENABLED_SYMPTOMS.size).toBe(20);
+    expect(ENABLED_SYMPTOMS.size).toBe(21);
+  });
+
+  it("an Admin audit runs the groups that hold the published settings' rows", () => {
+    expect(groupsFor(["S-ADMIN"])).toEqual([
+      "Context",
+      "Platform",
+      "Load",
+      "Widget",
+      "Steps",
+      "Scripts",
+    ]);
   });
 
   it("the case answers every enabled symptom but the widget's, which its own check answers", () => {

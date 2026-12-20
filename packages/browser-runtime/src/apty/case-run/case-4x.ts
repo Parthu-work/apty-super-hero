@@ -249,7 +249,7 @@ export function pageFacts4x(
     ...(read.lookups ? { lookups: read.lookups } : {}),
     ...(read.worldReads ? { worldReads: read.worldReads } : {}),
     ...(read.firefox ? { firefox: true } : {}),
-    ...(read.selfHosted ? { selfHosted: true } : {}),
+    ...(read.selfHosted !== undefined ? { selfHosted: read.selfHosted } : {}),
     ...(read.snippet ? { snippet: read.snippet } : {}),
     ...(read.configValidTill !== undefined
       ? { configValidTill: read.configValidTill }

@@ -1987,6 +1987,7 @@
     "titleItemRemind": "Why the reminder for “{{name}}” may not show",
     "titleItemLocale": "Why “{{name}}” may not show in the reader's language",
     "titleItemOnboard": "Why the onboarding task “{{name}}” may not show or tick",
+    "titleAdmin": "Checking the Admin configuration",
     "titleLink": "Why the Apty link may not open",
     "titleSave": "Why saved items may not stay saved",
     "titleRemind": "Why the reminder may not show",

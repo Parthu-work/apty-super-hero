@@ -437,6 +437,35 @@ function wordingOf(lower: string): string {
 const GREEN_IN_STUDIO = /\b(?:green|valid(?:ates)?) in studio\b/;
 
 /**
+ * An ask to audit the Admin configuration: the published settings, not one
+ * item. A content noun ("the tooltip settings") is about that item, so only
+ * the explicit "admin config/settings" counts with one.
+ */
+const ADMIN_EXPLICIT = /\badmin (?:config(?:uration)?s?|settings?|side)\b/gi;
+const ADMIN_ASK = new RegExp(
+  [
+    String.raw`\b(?:check|audit|review|verify|validate|inspect|go through|look (?:at|over)|sanity[- ]check)\b[^.?!]{0,40}?\b(?:application|app|widget|tenant|apty|dom)\s+(?:config(?:uration)?s?|settings?|set ?up)\b`,
+    String.raw`\b(?:is|are)\b[^.?!]{0,30}?\bconfigured (?:right|correctly|properly)\b`,
+    String.raw`\b(?:misconfigur\w*|m[i]s-configur\w*|wrong(?:ly)? configured|config(?:uration)? (?:issue|problem|error)s?)\b`,
+  ].join("|"),
+  "gi",
+);
+
+/** The message without its Admin-audit wording, or undefined when it has none. */
+function withoutAdminAsk(message: string): string | undefined {
+  const lower = message.toLowerCase();
+  if (HOW_TO.test(lower) || STUDIO_UI.test(lower)) return undefined;
+  const scoped = kindIn(lower) === undefined;
+  const pattern = scoped
+    ? new RegExp(`${ADMIN_EXPLICIT.source}|${ADMIN_ASK.source}`, "gi")
+    : new RegExp(ADMIN_EXPLICIT.source, "gi");
+  const rest = message.replace(pattern, " ");
+  return rest === message ? undefined : rest;
+}
+
+const ADMIN_ROUTE: Route = { packId: "widget-not-visible" };
+
+/**
  * The pack, kind and item a message asks about, or undefined to leave it to
  * the model. `chosen` is the kind the SE picked for a message that names two
  * (`kindChoicesIn`).
@@ -448,6 +477,8 @@ export function routeSymptom(
   const lower = message.toLowerCase();
   // A request to investigate wants the model's investigation, not a fixed check.
   if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return undefined;
+  const rest = withoutAdminAsk(message);
+  if (rest !== undefined) return routeSymptom(rest, chosen) ?? ADMIN_ROUTE;
   const capture = captureRoute(message, lower, chosen);
   if (capture) return capture;
   if (
@@ -767,6 +798,11 @@ export function routeSymptoms(
 ): SymptomRoute[] {
   const lower = message.toLowerCase();
   if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return [];
+  const rest = withoutAdminAsk(message);
+  if (rest !== undefined) {
+    const others = routeSymptoms(rest, chosen);
+    return [...others, { symptom: "S-ADMIN", route: ADMIN_ROUTE }];
+  }
   const found: SymptomRoute[] = [];
   const add = (symptom: SymptomId, route: Route) => {
     if (!found.some((f) => f.symptom === symptom))

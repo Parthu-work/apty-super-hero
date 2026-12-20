@@ -2137,7 +2137,7 @@
       "id": "D-39",
       "aliases": [],
       "version": "4.x",
-      "condition": "4.x behaviour flags: DetectLocaleOnDomChange re-detects locale on every DOM change; InvokeStepAfterFramesUpdate replays a milestone step; DomChangeDebounce applies customConfig debounce.",
+      "condition": "4.x behaviour flags: DetectLocaleOnDomChange re-detects locale on every DOM change; InvokeStepAfterFramesUpdate replays a milestone step. The Admin settings a flag gates are ADM4-04.",
       "decidedBy": "F",
       "group": "Platform",
       "status": "verified",
@@ -5053,8 +5053,8 @@
       "id": "P4-05",
       "aliases": [],
       "version": "4.x",
-      "condition": "Self-hosted: the first matched app env's hostedContentUrl replaces contentURL (+'/contents') and fontsUrl (+'/fonts').",
-      "decidedBy": "F",
+      "condition": "Self-hosted: for a self-hosted Client build (config.isSelfHosted), the first matched app env's hostedContentUrl replaces contentURL (+'/contents') and fontsUrl (+'/fonts'). The tenant's SelfHosted feature flag alone moves no content; with a regular Client it only turns off the system config and the services D-21 lists.",
+      "decidedBy": "F+P",
       "group": "Load",
       "status": "verified",
       "ruleIds": ["LD4-P4-05"],
@@ -5399,6 +5399,55 @@
         }
       ],
       "note": "Added index.tsx:227-248 to show why balloons hide too. The check runs only from onDomUrlChange and only when shouldDisplayWidget is true for the main container."
+    },
+    {
+      "id": "ADM4-04",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A 4.x Admin setting the player reads only when its feature flag is on: the DOM change debounce (domChangeDebounce), Reduce Workflow auto-scroll animation (wfAutoScrollBehaviour), third-party analytics (thirdPartyAnalytics) and Pulse (pulse). With the flag off the setting has no effect; flags are not Admin settings.",
+      "decidedBy": "F",
+      "group": "Platform",
+      "status": "verified",
+      "ruleIds": ["LD4-ADM4-04"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "player3.0/src/components/app/app.effects.ts",
+          "from": 92,
+          "to": 104,
+          "what": "The debounce is used only with its flag",
+          "sha256": "d860acb62b0ab30b971e5c86a36e285fa3f0a8fd645dccdf67065ae6ace508b3"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "player3.0/src/components/tools-ui/play-flow/play-flow.effects.ts",
+          "from": 637,
+          "to": 644,
+          "what": "Instant scroll needs the setting and its flag",
+          "sha256": "46660964427266138bd75dd34a3e41be218787172aebfbe0032fc66c0d32f688"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "player3.0/src/components/app/analytics/analytics.effects.ts",
+          "from": 105,
+          "to": 108,
+          "what": "Third-party analytics is sent only with its flag",
+          "sha256": "db4682dcd84191bb3788d31c78df859888a534cabb9e6bb111222c6c877d35e6"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "149cfc0",
+          "path": "player3.0/src/main.bootstrap.ts",
+          "from": 328,
+          "to": 331,
+          "what": "Pulse needs its flag, the app and the environment",
+          "sha256": "b39d20afc5ca8b797bbb76008f5102027427fa855da4c8ce75db28af388e7190"
+        }
+      ],
+      "note": "errorConfig is left out: at 149cfc0 no caller passes it to getApplicationStoredConfig, so the player never reads it whatever the flag."
     },
     {
       "id": "ADM4-05",

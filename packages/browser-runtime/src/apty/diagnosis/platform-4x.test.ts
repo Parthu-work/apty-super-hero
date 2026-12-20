@@ -532,10 +532,14 @@ describe("Block B-4 4.x flow, list and step rows (D-04 … D-39)", () => {
         "info",
         "A milestone step is shown again when its frames update",
       ],
+    ]);
+    expect(
+      rows(out, "LD4-ADM4-04").map((r) => [r.group, r.status, r.label]),
+    ).toEqual([
       [
         "Steps",
         "info",
-        "app-data.json's 300 ms DOM debounce is not used (its flag is off)",
+        "Admin's 300 ms DOM change debounce has no effect (its feature flag is off)",
       ],
       [
         "Steps",
@@ -557,7 +561,7 @@ describe("Block B-4 4.x flow, list and step rows (D-04 … D-39)", () => {
       },
       ["S-STEP"],
     );
-    expect(subjects(both, "FL4-D-39").slice(2)).toEqual([
+    expect(subjects(both, "LD4-ADM4-04")).toEqual([
       "Page changes are debounced 300 ms before steps are checked",
       "Steps scroll into view at once, not smoothly",
     ]);
@@ -567,6 +571,30 @@ describe("Block B-4 4.x flow, list and step rows (D-04 … D-39)", () => {
     expect(
       row(run({ mode: "extension" }, flagged, ["S-LIST"]), "FL4-D-39"),
     ).toBeUndefined();
+  });
+
+  it("ADM4-04: says which Admin settings have no effect because their feature flag is off", () => {
+    const configured = (f: Files) => {
+      (f["app-data.json"] as Rec).config = {
+        customConfig: { isWFAutoScrollSupportEnabled: true },
+        thirdPartyAnalytics: { enabled: true },
+      };
+      (f["app-data.json"] as Rec).pulseConfig = { isEnabled: true };
+    };
+    const labels = (symptoms: SymptomId[]) =>
+      rows(run({ mode: "extension" }, configured, symptoms), "LD4-ADM4-04").map(
+        (r) => r.label,
+      );
+
+    expect(labels(["S-ADMIN"])).toEqual([
+      "“Reduce Workflow auto-scroll animation” has no effect (its feature flag is off)",
+      "Third-party analytics is set up in Admin but sends nothing (its feature flag is off)",
+      "Pulse is on in Admin but never shows (its feature flag is off)",
+    ]);
+    expect(labels(["S-STEP"])).toEqual([
+      "“Reduce Workflow auto-scroll animation” has no effect (its feature flag is off)",
+    ]);
+    expect(labels(["S-LIST"])).toEqual([]);
   });
 
   it("reads the files these rows need, and keywords only for S-LIST", async () => {
