@@ -217,6 +217,7 @@ export const RULE_LABELS: Readonly<Record<string, string>> = {
   "LD5-03": "Enabled locales and their locale files",
   "LD5-04": "Content published to the environment the case reads",
   "LD5-ADM5-01": "Cross-origin frames the 5.x Client is built to run in",
+  "LD5-ADM5-02": "Whether the installed 5.x Client is the latest published build",
   "LD5-ADM5-04": "Environment URLs that stop the 5.x Client build from loading",
   "LD5-C-1": "Player version against EVERY_TIME and custom-script content",
   "LD5-C-5": "Content published after the page loaded",

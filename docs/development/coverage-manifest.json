@@ -5458,6 +5458,45 @@
       ]
     },
     {
+      "id": "ADM5-02",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A 5.x Client build carries the environment URLs and settings of the moment it was built. Admin marks every built version for a rebuild after an application or environment change, which no published file shows; GPO publish rebuilds when marked, stamps the tenant's update.xml URL into the build's update_url and writes update.xml (appid and version) to Apty's content host, from which Chrome installs a newer version on its own schedule. chrome.management gives the installed version and update URL; its hostPermissions do not list content-script hosts (checked in Chromium, 2026-12-20), so the built URLs themselves cannot be read.",
+      "decidedBy": "F+P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LD5-ADM5-02"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/core-service/src/extension/gpo-publish.service.ts",
+          "from": 64,
+          "to": 98,
+          "what": "Rebuild when marked; update_url and update.xml written",
+          "sha256": "f91b76b081b173c6e639d68615e98a179957b20976f2e9022b6addba6f3d8bce"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/core-service/src/extension/tenant-extension-dirty.subscriber.ts",
+          "from": 39,
+          "to": 69,
+          "what": "A change marks every built version for a rebuild",
+          "sha256": "e233cea0535e1307330febea41c15db058ecd1825296e5533a973c0891622eea"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/apps/core-service/src/dap/asset-downloads/asset-downloads.service.ts",
+          "from": 410,
+          "to": 416,
+          "what": "update.xml under the tenant's folder on the content host",
+          "sha256": "0c26b31f03203107ef98d903df2a6876f33b219d322775d8c355846469722cae"
+        }
+      ]
+    },
+    {
       "id": "ADM5-04",
       "aliases": [],
       "version": "5.x",

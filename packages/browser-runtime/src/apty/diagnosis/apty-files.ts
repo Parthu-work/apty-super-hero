@@ -16,6 +16,10 @@ import {
 import { policyClientRecord } from "../client-record.js";
 import { sendExternalMessageDetailed } from "../external-messaging.js";
 import { aptyContentCalls } from "../network-capture-session.js";
+import {
+  type ClientUpdate,
+  clientUpdateOnTab,
+} from "../probes/client-update.js";
 import type { PagePresence } from "../probes/page-readers.js";
 import { clientReleaseByManagement } from "../probes/player-release.js";
 import {
@@ -98,6 +102,8 @@ export interface AptyFilesReaders {
   playerRelease?: (runContext: unknown) => Promise<string | undefined>;
   /** The 5.x player's presence on the tab (WP17 C-8, C-9). */
   presence?: (runContext: unknown) => Promise<PagePresence | undefined>;
+  /** ADM5-02: the installed 5.x Client's version against its update file. */
+  clientUpdate?: (runContext: unknown) => Promise<ClientUpdate | undefined>;
 }
 
 export interface CapturedAptyCalls {
@@ -339,19 +345,23 @@ export function createAptyFiles(readers: AptyFilesReaders) {
     const done = async (evidence: ClientEvidence) => {
       if (trace) trace.filesMs = Date.now() - started;
       if (!evidence.connection.ok || looks4x(evidence)) return evidence;
-      const [release, presence] = await Promise.all([
+      const [release, presence, clientUpdate] = await Promise.all([
         evidence.playerRelease
           ? undefined
           : readers.playerRelease?.(runContext).catch(() => undefined),
         evidence.presence
           ? undefined
           : readers.presence?.(runContext).catch(() => undefined),
+        evidence.clientUpdate
+          ? undefined
+          : readers.clientUpdate?.(runContext).catch(() => undefined),
       ]);
-      if (!release && !presence) return evidence;
+      if (!release && !presence && !clientUpdate) return evidence;
       return {
         ...evidence,
         ...(release ? { playerRelease: release } : {}),
         ...(presence ? { presence } : {}),
+        ...(clientUpdate ? { clientUpdate } : {}),
       };
     };
     const empty = fromClient.connection.ok && noRecord(fromClient, names);
@@ -550,6 +560,12 @@ export const DEFAULT_APTY_FILES_READERS: AptyFilesReaders = {
   presence: async (runContext) => {
     const tab = tabOf(runContext);
     return tab === undefined ? undefined : presenceOnTab(tab);
+  },
+  clientUpdate: async (runContext) => {
+    const tab = tabOf(runContext);
+    return clientUpdateOnTab(
+      tab === undefined ? undefined : await detectClientExtensionId(tab),
+    );
   },
   detectClient: detectClientExtensionId,
   clientAnswers: async (extensionId) =>

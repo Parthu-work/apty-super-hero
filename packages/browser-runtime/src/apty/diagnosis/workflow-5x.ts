@@ -28,6 +28,7 @@ import {
   type GroupInputBase,
   type GroupOutput,
 } from "./check-group.js";
+import { clientBuildFinding5x } from "./client-build-5x.js";
 import { csp5xFindings, type InjectedUrls5x } from "./csp-rows.js";
 import {
   frameCoverageFinding,
@@ -168,6 +169,8 @@ function loadFindings(input: Workflow5xInput): Finding[] {
   if (input.page.mode !== "injected") {
     const rejected = rejectedPatternFinding5x(input.evidence, input.symptoms);
     if (rejected) out.push(rejected);
+    const build = clientBuildFinding5x(input.evidence, input.symptoms);
+    if (build) out.push(build);
   }
   out.push(...replacedBuiltInFindings(input.page));
   out.push(

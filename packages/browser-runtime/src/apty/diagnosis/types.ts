@@ -16,6 +16,7 @@ import type {
   VersionNote,
 } from "@apty/agent-core";
 import type { AskDaptySummary } from "../ask-dapty/case.js";
+import type { ClientUpdate } from "../probes/client-update.js";
 import type { PagePresence } from "../probes/page-readers.js";
 import type { DaptyEvidenceSummary } from "./dapty-evidence.js";
 
@@ -137,6 +138,8 @@ export interface ClientEvidence {
   playerRelease?: string;
   /** The 5.x player's presence on the tab (WP17 C-8, C-9), when the tab could be read. */
   presence?: PagePresence;
+  /** ADM5-02: the installed 5.x Client's version against its update file, once `management` is granted. */
+  clientUpdate?: ClientUpdate;
   /** The version of the player the page shows, when its files could not be read (SE flow WP3). */
   pageVersion?: "4.x" | "5.x";
   /** The environment URL patterns run as RegExps in the regex worker for one page (`regex-outcomes.ts`). */
