@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { capture, evidenceFrom } from "./diagnosis-test-utils";
 import type { PageAttributes } from "../probes/page-readers";
+import { capture, evidenceFrom } from "./diagnosis-test-utils";
 import { ignoreDomFindings4x, ignoreDomFindings5x } from "./ignore-dom";
 
 type Rec = Record<string, unknown>;
