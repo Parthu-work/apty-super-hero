@@ -1115,7 +1115,7 @@
           "sha256": "fa49b41187aca689bba3d73046e2e7f22519d7b5b705ab866061011f74fa5b4a"
         }
       ],
-      "note": "The \u00a711(C) citation script-execution.effects.ts:79-87,103 is wrong because the file has 52 lines; the broadcast is at :25-33,48-49. That page globals are invisible is inferred."
+      "note": "The §11(C) citation script-execution.effects.ts:79-87,103 is wrong because the file has 52 lines; the broadcast is at :25-33,48-49. That page globals are invisible is inferred."
     },
     {
       "id": "D-13",
@@ -2569,7 +2569,7 @@
           "path": "player3.0/src/shared/helpers/announcement.helpers.ts",
           "from": 59,
           "to": 92,
-          "what": "filterToolSetByDate and getDate: schedule filter, \u00b12 day defaults, exceptions drop the item",
+          "what": "filterToolSetByDate and getDate: schedule filter, ±2 day defaults, exceptions drop the item",
           "sha256": "9c7342fc7a49bf046253dc9805caa87f9c3de5319a1bee7639826dd921a81da0"
         },
         {
@@ -5656,7 +5656,7 @@
           "sha256": "ad6aee458d14bc355c8ca32af93e7a1104cab635c110262c593b04e0aaff923c"
         }
       ],
-      "note": "Admin path: Manage Application \u2192 General Settings \u2192 Customize \u2192 Advanced Options \u2192 Max Z-Index."
+      "note": "Admin path: Manage Application → General Settings → Customize → Advanced Options → Max Z-Index."
     },
     {
       "id": "P4-15",
@@ -6994,7 +6994,7 @@
           "sha256": "e72cb07cfd7d5668bcf43481c30187fcdc5f225d18577bf10735e67fecdd263c"
         }
       ],
-      "note": "AUDIT \u00a7F2: a2d73e67 removes FlowsFocusTrap.tsx and moves focus lock into AttachedStep.tsx. It also makes workflowWaitTime take effect, where 3f3adba only mapped it. Version-gate both rows (D-RELEASES)."
+      "note": "AUDIT §F2: a2d73e67 removes FlowsFocusTrap.tsx and moves focus lock into AttachedStep.tsx. It also makes workflowWaitTime take effect, where 3f3adba only mapped it. Version-gate both rows (D-RELEASES)."
     },
     {
       "id": "C-2",
@@ -8031,7 +8031,7 @@
       "id": "SCR-09/5x",
       "aliases": [],
       "version": "5.x",
-      "condition": "Each window path, storage key and cookie a script references exists in the world the player reads it from: apty.getWindowVar reads MAIN, storage/cookies are shared, bare window reads are isolated.",
+      "condition": "Each window path, storage key and cookie a script references exists in the world the player reads it from: apty.getWindowVar reads MAIN live, storage/cookies are shared, bare window reads are isolated in Extension mode. In Injected mode a bare window read goes through Sval's sandbox, which copies the page's window once when the player loads (sval 0.6.11 default sandBox), so a value present now may still be undefined or stale to the script: open, never a pass.",
       "decidedBy": "F+P",
       "group": "Scripts",
       "status": "verified",
@@ -8063,6 +8063,24 @@
           "to": 134,
           "what": "Window-script timeout switches to the isolated fallback, where window vars are undefined",
           "sha256": "2c6876ae4d658830979f0623e20a103c0a14257e2e75eb3e55915ed456fe40a2"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/utilities/src/sval-interpreter.ts",
+          "from": 9,
+          "to": 17,
+          "what": "One Sval interpreter, default sandBox, created when the player loads",
+          "sha256": "92e97bb52dcb34302a98657827aad163a01fb0965ee9c1f6fe67de3787a94f56"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/rules-evaluation/src/main-world/window-ipc-handles.service.ts",
+          "from": 84,
+          "to": 95,
+          "what": "getWindowVar's channel reads the page's window path live",
+          "sha256": "ea685ce347d2372ed0addb24cdf35449a3de0de41f7b95867d20ede6677d8d65"
         }
       ],
       "note": ""
@@ -8460,7 +8478,7 @@
       "id": "W5-03",
       "aliases": [],
       "version": "5.x",
-      "condition": "The URL matches an environment pattern in app-urls.json: '*' becomes '.*', unanchored substring match; environments sorted by order, apps taken in file order. Matching is case-sensitive, so a pattern that differs from the page only in letter case or scheme never matches. The 4.x-to-5.x migration writes https://replace-regex-url.invalid/\u2026 for each 4.x regex URL, which matches no page.",
+      "condition": "The URL matches an environment pattern in app-urls.json: '*' becomes '.*', unanchored substring match; environments sorted by order, apps taken in file order. Matching is case-sensitive, so a pattern that differs from the page only in letter case or scheme never matches. The 4.x-to-5.x migration writes https://replace-regex-url.invalid/… for each 4.x regex URL, which matches no page.",
       "decidedBy": "F+P",
       "group": "Load",
       "status": "verified",
@@ -8740,7 +8758,7 @@
           "sha256": "b56db0fc8e78c57b7d6c7d6fff455125cd6a5b7008f61044aee0af3f3566a148"
         }
       ],
-      "note": "Per-environment rule applies from player 5.2.4 (AUDIT \u00a7F1); older players use the app-level logic shown at 9b2eef11^, which the server keeps equal to Production's resolved display."
+      "note": "Per-environment rule applies from player 5.2.4 (AUDIT §F1); older players use the app-level logic shown at 9b2eef11^, which the server keeps equal to Production's resolved display."
     },
     {
       "id": "W5-09",
@@ -8808,7 +8826,7 @@
       "id": "W5-11",
       "aliases": [],
       "version": "5.x",
-      "condition": "No restrictionPatterns regex matches the URL (unanchored; blank and invalid patterns skipped); a match hides everything including auto-trigger and reminders. A pattern that matches every environment URL of the application (each star filled two ways) hides the widget on every page. Admin keeps the patterns under Application settings \u2192 Widget \u2192 Preferences, and saving republishes app-data.json.",
+      "condition": "No restrictionPatterns regex matches the URL (unanchored; blank and invalid patterns skipped); a match hides everything including auto-trigger and reminders. A pattern that matches every environment URL of the application (each star filled two ways) hides the widget on every page. Admin keeps the patterns under Application settings → Widget → Preferences, and saving republishes app-data.json.",
       "decidedBy": "F+P",
       "group": "Widget",
       "status": "verified",
@@ -10111,7 +10129,7 @@
       "id": "W5-45",
       "aliases": [],
       "version": "5.x",
-      "condition": "Step wait: one immediate attempt, then timeout/1000 attempts 1 s apart. Timeout is optionalTimeOut only when enableOptional, else 5 s (from a2d73e67: workflowWaitTime x 1000). Floating steps always succeed. Admin's 'Workflow wait time (in seconds)' field (Widget \u2192 Preferences) takes any value from 0 up; new applications start at 15 and a cleared field becomes 8.",
+      "condition": "Step wait: one immediate attempt, then timeout/1000 attempts 1 s apart. Timeout is optionalTimeOut only when enableOptional, else 5 s (from a2d73e67: workflowWaitTime x 1000). Floating steps always succeed. Admin's 'Workflow wait time (in seconds)' field (Widget → Preferences) takes any value from 0 up; new applications start at 15 and a cleared field becomes 8.",
       "decidedBy": "F+P",
       "group": "Steps",
       "status": "corrected",
@@ -11565,7 +11583,7 @@
           "sha256": "e4f69d3bf8ad9833db51ec2be0c4d348dbcb91de22b86150948124aa9cdaec16"
         }
       ],
-      "note": "The ordering is verified in code. The ERROR-then-resume effect is INFERRED in the audit (\u00a7D1) and was not traced at runtime."
+      "note": "The ordering is verified in code. The ERROR-then-resume effect is INFERRED in the audit (§D1) and was not traced at runtime."
     },
     {
       "id": "W5-76",
@@ -15244,7 +15262,7 @@
           "path": "packages/libs/client/tool-items-theme/src/use-fonts.ts",
           "from": 26,
           "to": 27,
-          "what": "url(fontsUrl/\u2026woff2) and woff",
+          "what": "url(fontsUrl/…woff2) and woff",
           "sha256": "0f3785844e43d10c20a313064aac459636c803d460ff27def4fd49de55cef8ce"
         }
       ]

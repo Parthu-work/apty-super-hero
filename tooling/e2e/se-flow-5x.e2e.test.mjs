@@ -498,7 +498,8 @@ describe("SE flow WP15, 5.x: Block B-2b world reads in the browser", () => {
       );
       assert.match(
         run.rowsSeen.join("\n"),
-        /Application script "Config" → DOM_CHANGE script: the page values it reads are set on this page/,
+        // R1-M3: Sval copies the page's window when the player loads, so a value set now is not proof.
+        /Application script "Config" → DOM_CHANGE script: window\.__APTY_PLAYER_CONFIG__ is set now, but the script sees page values only as they were when the player loaded/,
       );
     } finally {
       content.overrides.clear();

@@ -177,30 +177,48 @@ function scriptRows(
     group: "Scripts" as const,
     evidence: [`${script.file}: ${script.field}`],
   };
-  const checks: { what: string; result: Presence | undefined; why: string }[] =
-    [
-      ...facts.windowVarPaths.map((path) => ({
-        what: `window.${named(path)} (apty.getWindowVar)`,
-        result: seen[worldReadKey("main", { kind: "path5x", path })],
-        why: "apty.getWindowVar reads the page's own window, which has no such value now, so the script gets undefined",
-      })),
-      ...(version === "5.x" && mode === "injected"
-        ? facts.windowReads.map((name) => ({
-            what: `window.${named(name)}`,
-            result: seen[worldReadKey("main", { kind: "path5x", path: name })],
-            why: "In Injected mode the script reads the page's own window, which has no such value now, so it gets undefined",
-          }))
-        : []),
-      ...facts.storageReads.map((r) => ({
-        what: `${r.area} key "${named(r.key)}"`,
-        result: seen[worldReadKey("isolated", { kind: r.area, path: r.key })],
-        why: "Storage is shared with the page, which has no such key now, so getItem returns null",
-      })),
-    ];
+  const checks: {
+    what: string;
+    result: Presence | undefined;
+    why: string;
+    /** Read through Sval's copy of the page's window, made when the player loaded (R1-M3). */
+    snapshot?: string;
+  }[] = [
+    ...facts.windowVarPaths.map((path) => ({
+      what: `window.${named(path)} (apty.getWindowVar)`,
+      result: seen[worldReadKey("main", { kind: "path5x", path })],
+      why: "apty.getWindowVar reads the page's own window, which has no such value now, so the script gets undefined",
+    })),
+    ...(version === "5.x" && mode === "injected"
+      ? facts.windowReads.map((name) => ({
+          what: `window.${named(name)}`,
+          result: seen[worldReadKey("main", { kind: "path5x", path: name })],
+          why: "In Injected mode the script reads the page's own window, which has no such value now, so it gets undefined",
+          snapshot: name,
+        }))
+      : []),
+    ...facts.storageReads.map((r) => ({
+      what: `${r.area} key "${named(r.key)}"`,
+      result: seen[worldReadKey("isolated", { kind: r.area, path: r.key })],
+      why: "Storage is shared with the page, which has no such key now, so getItem returns null",
+    })),
+  ];
   const out: Row[] = [];
-  checks.forEach(({ what, result, why }, index) => {
-    if (!result || result.state === "present") return;
+  checks.forEach(({ what, result, why, snapshot }, index) => {
     const at = `${script.id}:SCR-09:${index}`;
+    if (result?.state === "present" && snapshot !== undefined) {
+      out.push({
+        ...base,
+        label: `${subject}: ${what} is set now, but the script sees page values only as they were when the player loaded`,
+        status: "unknown",
+        candidate: true,
+        reason: `${subject} reads ${what}. In Injected mode the 5.x player runs scripts in Sval, which copies the page's window once when the player loads, so a value the page sets or changes after that is undefined or stale to the script.`,
+        fix: `Read it with await apty.getWindowVar('${named(snapshot)}'), which reads the page's live value (in a DOM_CHANGE or click script: rule scripts get no apty), or read it from the DOM, and publish again.`,
+        subject: at,
+      });
+      return;
+    }
+    if (!result || result.state === "present") return;
     if (result.state === "absent") {
       out.push({
         ...base,

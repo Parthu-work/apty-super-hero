@@ -1307,7 +1307,7 @@ describe("the Scripts group: Block B-2b world reads (SCR-09)", () => {
     ]);
   });
 
-  it("SCR-09/5x: a bare window read is checked in Injected mode only; all set passes; no page read, no row", () => {
+  it("SCR-09/5x (R1-M3): a window read is checked in Injected mode only; absent fails, present now is ? (Sval's copy of the window); no page read, no row", () => {
     const files = appScript("return { region: window.crmRegion };");
     const reads = { [at("main", "path5x", "crmRegion")]: absent };
     expect(
@@ -1334,10 +1334,18 @@ describe("the Scripts group: Block B-2b world reads (SCR-09)", () => {
       }).rows,
     ).toEqual([
       [
-        "pass",
-        'Application script "Tier" → DOM_CHANGE script: the page values it reads are set on this page',
+        "unknown",
+        'Application script "Tier" → DOM_CHANGE script: window.crmRegion is set now, but the script sees page values only as they were when the player loaded',
       ],
     ]);
+    expect(
+      rows09(applicationScripts5x, files, {
+        mode: "injected",
+        worldReads: { [at("main", "path5x", "crmRegion")]: present },
+      }).out.causes.find((c) => c.ruleId === "SCR-09")?.fix,
+    ).toMatch(
+      /await apty\.getWindowVar\('crmRegion'\), which reads the page's live value/,
+    );
     expect(
       rows09(applicationScripts5x, files, { mode: "injected" }).rows,
     ).toEqual([]);
