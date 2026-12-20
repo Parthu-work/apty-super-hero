@@ -693,6 +693,22 @@ describe("scriptVerdicts", () => {
     }
   });
 
+  it("R2-M7: SCR-24 follows a jQuery const only when it is the one binding of that name in the script's own function", () => {
+    const scr24 = (source: string) =>
+      scriptVerdicts(
+        entry({ kind: "element", result: "element", source }),
+      ).find((v) => v.ruleId === "SCR-24");
+    for (const probe of [
+      "if (window.legacy) { const el = $('#a'); el.hide(); } const el = document.querySelector('#a'); return el;",
+      "[1].forEach(function(){ const el = $('#a'); el.hide(); }); var el = document.querySelector('#b'); return el;",
+    ]) {
+      expect(scr24(probe), probe).toBeUndefined();
+    }
+    expect(scr24("const r = $('#a'); return r")).toMatchObject({
+      status: "fail",
+    });
+  });
+
   it("R2-M6: a bounded loop awaiting a delay its text does not give as a number is a candidate", () => {
     const scr23 = (source: string) =>
       scriptVerdicts(entry({ source })).find((v) => v.ruleId === "SCR-23");

@@ -622,22 +622,44 @@ function falsyNotNull(argument: Node): string | undefined {
   return typeof n.raw === "string" ? n.raw : String(n.value);
 }
 
-/** `const r = $('#a')`: the names bound once to a value that is never one element. */
+/**
+ * `const r = $('#a')`: the names bound once to a value that is never one
+ * element. A name is followed only when it is declared once in the whole
+ * script, in the script's own function: one declared again, or inside a
+ * nested function, may be another binding where it is returned.
+ */
 function constNonElements(body: Node): Map<string, NotElementReturn> {
-  const out = new Map<string, NotElementReturn>();
-  const visit = (node: Node) => {
+  const declarations = new Map<string, number>();
+  const own = new Map<string, NotElementReturn>();
+  const count = (id: unknown) => {
+    const n = id as (Node & { name?: string }) | undefined;
+    if (n?.type === "Identifier" && n.name) {
+      declarations.set(n.name, (declarations.get(n.name) ?? 0) + 1);
+    }
+  };
+  const visit = (node: Node, nested: boolean) => {
     const n = node as Node & Record<string, unknown>;
-    if (n.type === "VariableDeclaration" && n.kind === "const") {
+    if (n.type === "VariableDeclaration") {
       for (const d of n.declarations as Array<Node & Record<string, unknown>>) {
+        count(d.id);
         const id = d.id as Node & Record<string, unknown>;
-        const kind = d.init ? notElementOf(d.init as Node) : undefined;
-        if (id.type === "Identifier" && kind) out.set(id.name as string, kind);
+        const kind =
+          !nested && n.kind === "const" && d.init
+            ? notElementOf(d.init as Node)
+            : undefined;
+        if (id.type === "Identifier" && kind) own.set(id.name as string, kind);
       }
     }
-    for (const child of childrenOf(node)) visit(child);
+    if (FUNCTION_TYPES.has(n.type)) {
+      count(n.id);
+      for (const param of (n.params as Node[] | undefined) ?? []) count(param);
+    }
+    for (const child of childrenOf(node)) {
+      visit(child, nested || FUNCTION_TYPES.has(child.type));
+    }
   };
-  visit(body);
-  return out;
+  visit(body, false);
+  return new Map([...own].filter(([name]) => declarations.get(name) === 1));
 }
 
 /** A returned value that is never one element; undefined when it may be one. */
