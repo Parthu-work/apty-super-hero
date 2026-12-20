@@ -418,6 +418,13 @@ export interface PagePresence {
    * not run on this host (A-23). Absent when that cannot be told.
    */
   clientInstalled?: boolean;
+  /** The attributes of `<html>` and `<body>`, for the Ignore DOM events check (ADM5-03). */
+  pageAttributes?: PageAttributes;
+}
+
+export interface PageAttributes {
+  html: [string, string][];
+  body: [string, string][];
 }
 
 /** Runs in the page's main world. */
@@ -439,5 +446,15 @@ export function readPresenceInPage(): PagePresence {
       typeof (window as unknown as Record<string, unknown>)
         .__APTY_PLAYER_CONFIG__ === "object",
     resourceBufferFull: entries.length >= 250,
+    pageAttributes: {
+      html: Array.from(document.documentElement.attributes, (a) => [
+        a.name,
+        a.value.slice(0, 200),
+      ]),
+      body: Array.from(document.body?.attributes ?? [], (a) => [
+        a.name,
+        a.value.slice(0, 200),
+      ]),
+    },
   };
 }

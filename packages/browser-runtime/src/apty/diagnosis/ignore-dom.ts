@@ -8,7 +8,9 @@
  * operator acts as its positive, any other operator, a non-attribute
  * source or a condition with no literal value is dropped, and a
  * `className` key never matches (`getAttribute("className")`). A tag is
- * compared lower-cased, exactly or as a plain substring. A change is
+ * compared lower-cased, exactly or as a plain substring; an attribute value
+ * as a RegExp, and an empty value in a list matches every element that has
+ * the attribute, or, for a tag, every tag. A change is
  * ignored when its target or any ancestor matches, so a condition matching
  * `<html>` or `<body>` hides every change, and the end of every animation
  * under it (`dom-change.service.ts:158-161`), leaving scroll and resize.
@@ -17,6 +19,7 @@
  * only each change's own target is tested, lower-cased for a tag, and the
  * first ignored change ends the whole batch.
  */
+import type { PageAttributes } from "../probes/page-readers.js";
 import type { Finding } from "./check-group.js";
 import { isRec, jsonOf, type Rec } from "./pack-kit.js";
 import type { ClientEvidence, RuleId } from "./types.js";
@@ -51,9 +54,12 @@ function conditionsOf(node: unknown, inAnd = false): Condition5x[] {
   const left = isRec(node.left) ? node.left : {};
   const right = isRec(node.right) ? node.right : {};
   const literal = right.kind === "literal" ? right.value : undefined;
+  // A lone "" is dropped (`if (!value)`), but a list keeps its empty entries.
   const values =
     typeof literal === "string"
-      ? [literal]
+      ? literal
+        ? [literal]
+        : null
       : Array.isArray(literal) && literal.every((v) => typeof v === "string")
         ? (literal as string[])
         : null;
@@ -62,8 +68,7 @@ function conditionsOf(node: unknown, inAnd = false): Condition5x[] {
       key: String(left.key ?? ""),
       source: String(left.source ?? ""),
       operator: String(node.operator ?? ""),
-      values:
-        values && values.length > 0 && values.some((v) => v) ? values : null,
+      values: values && values.length > 0 ? values : null,
       inAnd,
     },
   ];
@@ -72,17 +77,65 @@ function conditionsOf(node: unknown, inAnd = false): Condition5x[] {
 const describe5x = (c: Condition5x) =>
   `${c.key} ${c.operator} ${c.values ? c.values.map((v) => `"${v.slice(0, 40)}"`).join(", ") : "(no value)"}`;
 
-/** The page-level tag a 5.x condition matches, if any. */
-function pageTag5x(c: Condition5x): string | undefined {
-  if (c.key !== "tag" || c.source !== "attribute" || !c.values)
-    return undefined;
-  return PAGE_TAGS.find((tag) =>
-    c.values?.some((v) =>
-      EXACT.has(c.operator)
-        ? v === tag
-        : PARTIAL.has(c.operator) && v !== "" && tag.includes(v),
-    ),
-  );
+const matchesPattern = (value: string, pattern: string) => {
+  try {
+    return new RegExp(pattern).test(value);
+  } catch {
+    return value.includes(pattern);
+  }
+};
+
+/** Whether the 5.x player ignores `<tag>` with these attributes for this condition (`dom-change.service.ts:234-324`). */
+function matches5x(
+  c: Condition5x,
+  tag: string,
+  attributes: [string, string][],
+): boolean {
+  if (c.source !== "attribute" || !c.values) return false;
+  const exact = EXACT.has(c.operator);
+  if (!exact && !PARTIAL.has(c.operator)) return false;
+  const attribute = (name: string) =>
+    attributes.find(([n]) => n === name.toLowerCase())?.[1];
+  return c.values.some((v) => {
+    if (c.key === "tag") return exact ? v === tag : tag.includes(v);
+    if (c.key === "selection") {
+      return exact
+        ? attribute(v) !== undefined
+        : attributes.some(([name]) => matchesPattern(name, v));
+    }
+    const value = attribute(c.key);
+    if (value === undefined) return false;
+    return exact ? v === "" || value === v : matchesPattern(value, v);
+  });
+}
+
+type PageMatch =
+  | { tag: string; condition: Condition5x }
+  | { unchecked: Condition5x[] };
+
+/** The `<html>` or `<body>` a 5.x condition matches; attribute conditions need the page's attributes. */
+function pageMatch5x(
+  conditions: Condition5x[],
+  page: PageAttributes | undefined,
+): PageMatch | undefined {
+  for (const tag of PAGE_TAGS) {
+    const attributes = page?.[tag as keyof PageAttributes] ?? [];
+    const condition = conditions.find(
+      (c) => (page || c.key === "tag") && matches5x(c, tag, attributes),
+    );
+    if (condition) return { tag, condition };
+  }
+  const unchecked = page
+    ? []
+    : conditions.filter(
+        (c) =>
+          c.key !== "tag" &&
+          c.key !== "className" &&
+          c.source === "attribute" &&
+          c.values &&
+          (EXACT.has(c.operator) || PARTIAL.has(c.operator)),
+      );
+  return unchecked.length > 0 ? { unchecked } : undefined;
 }
 
 /** How the 5.x player reads a condition, when that is not what it says. */
@@ -110,7 +163,13 @@ function lossOf(c: Condition5x): string | undefined {
 const FIX_5X =
   "In Admin, Application settings → Configuration → DOM analysis → Ignore DOM events, narrow or remove the condition. The player applies every condition on its own, as a positive match, to an element and all its ancestors. Saving republishes app-data.json.";
 
+const namesOf = (page: PageAttributes | undefined, tag: string) =>
+  (page?.[tag as keyof PageAttributes] ?? [])
+    .map(([name]) => name)
+    .join(", ") || "none";
+
 export function ignoreDomFindings5x(evidence: ClientEvidence): Finding[] {
+  const pageAttributes = evidence.presence?.pageAttributes;
   const appData = jsonOf(evidence, "app-data.json");
   const domConfig = isRec(appData)
     ? ((appData.config as Rec | undefined)?.domConfig as Rec | undefined)
@@ -123,19 +182,36 @@ export function ignoreDomFindings5x(evidence: ClientEvidence): Finding[] {
     group: "Steps" as const,
   };
   const out: Finding[] = [];
-  const page = conditions.find((c) => pageTag5x(c));
-  if (page) {
-    const tag = pageTag5x(page);
+  const match = pageMatch5x(conditions, pageAttributes);
+  if (match && "tag" in match) {
+    const { tag, condition: page } = match;
     out.push({
       ...base,
       subject: "page-tag",
       label: `An Ignore DOM events condition matches <${tag}>, so the player ignores every page change`,
       status: "fail",
-      reason: `The 5.x player ignores a change when its element or any element above it matches a condition. "${describe5x(page)}" matches <${tag}>, which is above every element, and the end of an animation under it is ignored too, so steps and tooltips are re-checked only on scroll or resize: an element that appears later is not found until then.`,
+      reason: `The 5.x player ignores a change when its element or any element above it matches a condition. "${describe5x(page)}" matches <${tag}>${page.key === "tag" ? "" : " on this page"}, which is above every element, and the end of an animation under it is ignored too, so steps and tooltips are re-checked only on scroll or resize: an element that appears later is not found until then.`,
       fix: FIX_5X,
       evidence: [
         `app-data.json: config.domConfig.ignoreDomChangeConditions has ${describe5x(page)}`,
+        ...(page.key === "tag"
+          ? []
+          : [
+              `The page's <${tag}> has the attributes ${namesOf(pageAttributes, tag)}`,
+            ]),
       ],
+    });
+  } else if (match) {
+    out.push({
+      ...base,
+      subject: "page-attributes",
+      label:
+        "Whether an Ignore DOM events attribute condition matches <html> or <body>: not checked",
+      status: "info",
+      reason:
+        "The page's own <html> and <body> attributes were not read, so the Agent cannot tell whether these conditions match them. If one does, the player ignores every page change.",
+      fix: FIX_5X,
+      evidence: match.unchecked.slice(0, 8).map(describe5x),
     });
   }
   const lossy = conditions.flatMap((c) => {
