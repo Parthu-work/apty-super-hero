@@ -266,6 +266,84 @@ describe("routeSymptom", () => {
     }
   });
 
+  it("routes Studio capture wording about a named item or step to the selector check with the capture rows, ahead of the Studio-UI filter", () => {
+    const routed: Array<[string, Record<string, unknown>]> = [
+      [
+        "Studio picks the whole container instead of the Save button on step 4 of Create lead workflow",
+        { kind: "workflow", step: 4 },
+      ],
+      [
+        "Studio generates nth-child for the Submit tooltip",
+        { kind: "tooltip" },
+      ],
+      [
+        "In Studio I can't pick the Status field inside the iframe for the Order validation",
+        { kind: "validation" },
+      ],
+      [
+        "the dropdown closes when I try to capture step 3",
+        { kind: "workflow", step: 3 },
+      ],
+      [
+        "Studio's highlight is behind the popup when I set up the Help launcher",
+        { kind: "launcher" },
+      ],
+      [
+        "the ignore rule is not applied for the Approve tooltip, it still uses the id",
+        { kind: "tooltip" },
+      ],
+      [
+        "xpath is empty for step 2 of the onboarding workflow",
+        { kind: "workflow", step: 2 },
+      ],
+      [
+        "the picker freezes in Studio when I capture step 5",
+        { kind: "workflow", step: 5 },
+      ],
+      ["Studio says not visible for the Search tooltip", { kind: "tooltip" }],
+      [
+        "Studio can't select the Save button on step 2 of the onboarding workflow",
+        { kind: "workflow", step: 2 },
+      ],
+      [
+        "Studio won't pick the Save button for the Help tooltip",
+        { kind: "tooltip" },
+      ],
+    ];
+    for (const [message, expected] of routed) {
+      expect(routeSymptom(message), message).toMatchObject({
+        packId: "element-not-found",
+        capture: true,
+        ...expected,
+      });
+    }
+    expect(routeSymptom("Studio picks the wrong element on this page")).toBe(
+      undefined,
+    );
+    expect(routeSymptom("I can't pick any element on this page")).toEqual({
+      packId: "page-readiness",
+    });
+    for (const message of [
+      "the tooltip's selector matches 2 elements",
+      "the launcher selector is not unique",
+      "I can't select the dropdown in the Order validation",
+      "the dropdown closes when I click it after the workflow starts",
+      "I can't find the dropdown setting",
+      "the date picker freezes on step 2 of the Expense workflow",
+      "users cannot pick a value from the Country dropdown in step 3 of the Order workflow",
+      "the dropdown closes when I pick an option in step 3 of the Order workflow",
+      "I can't see the highlight on step 2 of the Expense workflow",
+      "the step highlight is behind the modal on step 4 of the Order workflow",
+      "Studio can't capture the screenshot for step 3 of the Order workflow",
+      "the workflow can't highlight the Save button on step 2",
+      "the export option is not available in Studio for the Help tooltip",
+      "Studio got disconnected while editing the Help tooltip",
+    ]) {
+      const route = routeSymptom(message);
+      expect(route && "capture" in route, message).toBeFalsy();
+    }
+  });
+
   it("leaves how-to and ordinary messages to the model (N6)", () => {
     for (const message of [
       "How would I make a validation green in Studio?",
@@ -877,5 +955,301 @@ describe("a word in an item's or a page's name is not the wording (pilot review)
       ).map((s) => s.symptom);
 
     expect(symptoms("Edit settings")).toEqual(symptoms("Create invoice"));
+  });
+});
+
+describe("a step that does not show, as an SE types it (on-call report, 4.x Infor)", () => {
+  const message =
+    "first step of testing workflow is not coming and i am getting workflow error";
+
+  it("names the workflow, not the step phrase before it", () => {
+    expect(namesGivenIn(message)).toEqual(["testing"]);
+    expect(bareItemName(message)).toBe("testing");
+  });
+
+  it("checks step 1 of the workflow, not whether it opens or starts", () => {
+    expect(routeSymptom(message)).toEqual({
+      packId: "element-not-found",
+      kind: "workflow",
+      step: 1,
+    });
+    expect(routeSymptoms(message).map((s) => s.symptom)).toEqual(["S-STEP"]);
+  });
+
+  it.each([
+    ["step 2 of the Create lead workflow is not showing", "Create lead", 2],
+    ["the 3rd step of Create lead workflow is stuck", "Create lead", 3],
+    ["second step in onboarding workflow isn't appearing", "onboarding", 2],
+  ])("%s", (said, name, step) => {
+    expect(namesGivenIn(said)).toEqual([name]);
+    expect(routeSymptom(said)).toMatchObject({
+      packId: "element-not-found",
+      kind: "workflow",
+      step,
+    });
+  });
+
+  it("reads the WorkFlow Error modal as a step that failed while playing", () => {
+    expect(
+      routeSymptoms("i am getting workflow error on testing workflow").map(
+        (s) => s.symptom,
+      ),
+    ).toEqual(["S-STEP"]);
+  });
+
+  it("keeps a workflow that is not listed, and a tooltip on a step, as they were", () => {
+    expect(
+      routeSymptoms("testing workflow is not showing in the widget"),
+    ).toEqual([expect.objectContaining({ symptom: "S-LIST" })]);
+    expect(
+      routeSymptom("the tooltip on the workflow step isn't showing"),
+    ).not.toMatchObject({ packId: "element-not-found" });
+  });
+});
+
+describe("a pasted 5.x player log", () => {
+  it("checks the step of the workflow the log names by ID", () => {
+    expect(
+      routeSymptom(
+        "[ya] Flow Step Broken: Error: Step 019ff0ca-fac8 in flow 019fc1e0-81e0-7215 is broken",
+      ),
+    ).toEqual({
+      packId: "element-not-found",
+      kind: "workflow",
+      query: "019fc1e0-81e0-7215",
+    });
+  });
+
+  it("reads an activation error as a log to explain, not a step not found", () => {
+    expect(
+      routeSymptom(
+        "[Qs] Workflow step activation failed: Error: Error activating attached step 01a1 in workflow 01a2",
+      ),
+    ).toEqual({ packId: "logs-and-errors" });
+  });
+});
+
+describe("Admin configuration asks", () => {
+  const symptoms = (message: string) =>
+    routeSymptoms(message).map((found) => found.symptom);
+
+  it.each([
+    "check the admin config",
+    "audit the application settings",
+    "is the widget configured right?",
+    "config issue on this page",
+    "can you review the app setup for this tenant",
+  ])("routes %j to the Admin audit", (message) => {
+    expect(symptoms(message)).toEqual(["S-ADMIN"]);
+    expect(routeSymptom(message)).toEqual({ packId: "widget-not-visible" });
+  });
+
+  it.each([
+    "where is the restriction setting in Admin",
+    "settings dropdown in Studio",
+    "check the setup",
+    "check the tooltip settings",
+    "the admin settings page is blank",
+    "is the SSO configured correctly?",
+    "the misconfigured segment hides the tooltip",
+  ])("does not route %j to the Admin audit", (message) => {
+    expect(symptoms(message)).not.toContain("S-ADMIN");
+  });
+
+  it("leaves a config error in the logs to the logs check", () => {
+    expect(
+      symptoms("there are configuration errors in the console logs"),
+    ).toEqual(["S-LOGS"]);
+  });
+
+  it("runs the Admin audit beside a content symptom when the ask names the app", () => {
+    expect(
+      symptoms("the workflow is not showing, is the app configured correctly?"),
+    ).toContain("S-ADMIN");
+  });
+
+  it("runs the reported symptom and the Admin audit for a combined ask", () => {
+    expect(symptoms("the widget is missing, check the admin settings")).toEqual(
+      ["S-WIDGET", "S-ADMIN"],
+    );
+  });
+});
+
+describe("R1-M5: capture routing leaves end-user, preview and Studio-UI wording alone", () => {
+  // What the router at 25a6e63 returned for these: the model, or the item's own symptoms.
+  it.each([
+    ["Users can't select the element because the Save tooltip covers it", []],
+    [
+      "In Studio preview the Order workflow doesn't highlight the Submit button",
+      ["S-LAUNCH", "S-AUTO"],
+    ],
+    ["Studio is slow when loading the Help tooltip list", []],
+  ])("does not route %j to the capture check", (message, symptoms) => {
+    expect(routeSymptom(message)).toBeUndefined();
+    expect(routeSymptoms(message).map((found) => found.symptom)).toEqual(
+      symptoms,
+    );
+  });
+
+  it.each([
+    "Studio can't pick the Save button for the Order workflow",
+    "Studio won't pick the Save button for the Help tooltip",
+    "Studio's highlight is behind the popup for the Help tooltip",
+    "Studio hangs when I capture step 3 of the Order workflow",
+    "the picker selects the parent instead of the button for the Help tooltip",
+    "Studio generates nth-child selectors for the Order workflow",
+    // R2 nit: preview beside a real capture ask.
+    "After the preview, Studio can't capture the Save button for the Order workflow",
+    // R2 nit: "won't let me" and the passive.
+    "Studio won't let me pick the Save button for the Order workflow",
+    "the Save button can't be captured in Studio for the Help tooltip",
+  ])("still routes %j to the capture check", (message) => {
+    expect(routeSymptom(message)).toMatchObject({
+      packId: "element-not-found",
+      capture: true,
+    });
+  });
+});
+
+describe("R1-m7: the capture flag survives de-duplication and Run checks", () => {
+  const message = "Studio hangs when I capture step 3 of the Order workflow";
+
+  it("keeps the capture-flagged S-STEP route in routeSymptoms", () => {
+    expect(routeSymptoms(message)).toEqual([
+      {
+        symptom: "S-STEP",
+        route: expect.objectContaining({ capture: true, step: 3 }),
+      },
+    ]);
+  });
+
+  it("keeps capture through routeCheck (Run checks, Re-check)", () => {
+    expect(
+      routeCheck(message, { packId: "element-not-found", kind: "workflow" }),
+    ).toMatchObject({ packId: "element-not-found", capture: true });
+    expect(
+      routeCheck("the Save step of the Order workflow is not found", {
+        packId: "element-not-found",
+        kind: "workflow",
+      }),
+    ).not.toHaveProperty("capture");
+  });
+});
+
+describe("R1-m8: page-wide picks, screenshots and date pickers", () => {
+  it("sends a page-wide pick failure to the page check even when it names an item", () => {
+    expect(
+      routeSymptom(
+        "Studio can't select any element on the page for the Lead tooltip",
+      ),
+    ).toEqual({ packId: "page-readiness" });
+  });
+
+  it("keeps a capture ask that mentions an attached screenshot or a date picker", () => {
+    expect(
+      routeSymptom(
+        "Studio can't pick the Save button for the Order workflow, screenshot attached",
+      ),
+    ).toMatchObject({ packId: "element-not-found", capture: true });
+    expect(
+      routeSymptom(
+        "Studio cannot capture the date picker for the Lead tooltip",
+      ),
+    ).toMatchObject({ packId: "element-not-found", capture: true });
+  });
+
+  it("still leaves capturing a screenshot and a user's own date picker alone", () => {
+    expect(
+      routeSymptom("Studio can't capture a screenshot of the Order workflow"),
+    ).not.toMatchObject({ capture: true });
+    expect(
+      routeSymptom("the date picker won't select a date in the Lead tooltip"),
+    ).not.toMatchObject({ capture: true });
+  });
+});
+
+describe("R1-m6: an Admin ask leaves the item's name alone, and Admin's own saving is not an audit", () => {
+  it("keeps Admin wording that is part of the item's name", () => {
+    const found = routeSymptoms(
+      "the workflow called Admin settings sync is not visible",
+    );
+    expect(found.map((f) => f.symptom)).not.toContain("S-ADMIN");
+    expect(found.map((f) => (f.route as { query?: string }).query)).toContain(
+      "Admin settings sync",
+    );
+  });
+
+  it("does not route Admin's own save failure to the audit", () => {
+    expect(
+      routeSymptoms(
+        "the admin settings are not saved for the Help launcher",
+      ).map((f) => f.symptom),
+    ).not.toContain("S-ADMIN");
+  });
+});
+
+describe("R2-M9: Studio's own date, colour, time and file pickers are not capture", () => {
+  it.each([
+    "Studio's colour picker won't select red for the Help tooltip",
+    "In Studio the date picker won't select a date for the Help tooltip schedule",
+    "Studio's date picker doesn't select the end date for the Lead tooltip",
+    "the file picker in Studio can't select the image for the Help tooltip",
+    "Studio's time picker won't select 10:00 for the Help tooltip",
+  ])("%s", (message) => {
+    expect(routeSymptom(message)).not.toMatchObject({ capture: true });
+  });
+
+  it.each([
+    "Studio cannot capture the date picker for the Lead tooltip",
+    "Studio can't pick the date picker input on step 2 of the Order workflow",
+  ])("still capture: %s", (message) => {
+    expect(routeSymptom(message)).toMatchObject({
+      packId: "element-not-found",
+      capture: true,
+    });
+  });
+});
+
+describe("R2-m4: a freeze is capture when a pick or capture verb is in the same clause", () => {
+  it.each([
+    "Studio freezes when I click the Save button to capture it for the Lead tooltip",
+    "Studio freezes when I click the Save button to capture it on step 2 of the Order workflow",
+  ])("%s", (message) => {
+    expect(routeSymptom(message)).toMatchObject({ capture: true });
+  });
+});
+
+describe("R2-m5: selecting in Studio's own lists is not a pick", () => {
+  it.each([
+    "Studio hangs when I select step 3 of the Order workflow in the list",
+    "Studio freezes when I select the Help tooltip from the list",
+  ])("%s", (message) => {
+    expect(routeSymptom(message)).not.toMatchObject({ capture: true });
+  });
+});
+
+describe("R2-m6: picking nothing at all is the page check, whatever else the message names", () => {
+  it.each([
+    "Studio cannot pick anything on the Accounts page",
+    "Studio can't capture anything for the Lead tooltip",
+  ])("%s", (message) => {
+    expect(routeSymptom(message)).toEqual({ packId: "page-readiness" });
+  });
+});
+
+describe("R2-m13: saving that worked is no reason to drop an Admin audit", () => {
+  it.each([
+    "after saving the admin settings the Help launcher disappeared",
+    "the Help launcher is not visible after saving, check the admin config",
+  ])("%s", (message) => {
+    expect(routeSymptoms(message).map((f) => f.symptom)).toContain("S-ADMIN");
+  });
+
+  it("still leaves Admin's own save failure alone (guard)", () => {
+    expect(
+      routeSymptoms("Admin won't save the widget settings").map(
+        (f) => f.symptom,
+      ),
+    ).not.toContain("S-ADMIN");
   });
 });

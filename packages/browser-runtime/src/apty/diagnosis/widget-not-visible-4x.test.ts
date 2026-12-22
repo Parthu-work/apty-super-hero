@@ -115,6 +115,28 @@ describe("widget-not-visible for a 4.x tenant (K14, checked against apty-assist 
     );
   });
 
+  it("W4X-02: names a URL that misses the page only by letter case or scheme", () => {
+    const result = diagnoseWidgetNotVisible4x(
+      files4x((f) => {
+        const [crm, hr] = apps(f) as [Rec, Rec];
+        const environments = crm.environments as Record<string, Rec>;
+        (environments["1"] as Rec).url = "https://crm.example.com/Leads/*";
+        (environments["2"] as Rec).url = "nothing.example";
+        ((hr.environments as Record<string, Rec>)["1"] as Rec).url =
+          "http://crm.example.com/leads/*";
+      }),
+      "https://crm.example.com/leads/42",
+    );
+
+    expect(causes(result)).toEqual(["W4X-02"]);
+    expect(result.verdict.causes[0]?.evidence).toEqual([
+      "environments checked: FIXTURE CRM: Production, UAT; FIXTURE HR: Production",
+      "matching patterns: 0",
+      'FIXTURE CRM: Production: "https://crm.example.com/Leads/*" would match this page except for letter case; matching is case-sensitive',
+      'FIXTURE HR: Production: "http://crm.example.com/leads/*" would match this page except for the scheme (http or https)',
+    ]);
+  });
+
   it("F4: environments are an object keyed by id, each with one url, tried in text order", () => {
     expect(matchedEnv(diagnoseWidgetNotVisible4x(files4x(), UAT_PAGE))).toBe(
       "FIXTURE CRM: UAT",

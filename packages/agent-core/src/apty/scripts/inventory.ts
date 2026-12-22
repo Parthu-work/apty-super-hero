@@ -40,6 +40,16 @@ export interface ScriptEntry {
   aptyAbsent?: boolean;
   /** It runs in the extension's isolated world, where the page's own globals are undefined. */
   isolated?: boolean;
+  /** 4.x injected with the isolation bundle: a step script runs in the player's own frame, whose window and document are not the page's. */
+  aptyFrame?: boolean;
+  /** 4.x injected: whether the isolation bundle runs it in the player's own frame is not known. */
+  worldUnknown?: boolean;
+  /**
+   * 4.x injected without the isolation bundle: it runs in the player's Sval
+   * in the page, whose window is a copy made when the player loaded, so page
+   * values set later are undefined to it (sval 0.4.8; R2-P1).
+   */
+  svalPage?: boolean;
   /** Its result is sent to the player, so it must be a plain object. */
   sentToPlayer?: boolean;
   /** 5.x DOM_CHANGE: only a record result is merged into `window.aptyAugmentation`. */
@@ -92,6 +102,11 @@ function inventory5x(
   mode: "extension" | "injected" | undefined,
 ): ScriptEntry[] {
   const out: ScriptEntry[] = [];
+  // Element and click scripts run in the content script's Sval in Extension
+  // mode (sval-interpreter.ts:16-38, element-identification.ts:81-94,
+  // tool-items-ipc.service.ts:185,239@719b998a), where the page's own
+  // globals are not defined.
+  const contentScript = mode === "extension" ? { isolated: true } : {};
   const rules = files.find((f) => f.name === "rule.json");
   for (const rule of recs(rules?.json)) {
     const name = str(rule.name) ?? str(rule.id) ?? "?";
@@ -109,7 +124,8 @@ function inventory5x(
         sync: false,
         result: "boolean",
         aptyAbsent: true,
-        isolated: true,
+        // Injected, the player and its Sval run in the page's own world.
+        ...contentScript,
       });
     });
   }
@@ -134,6 +150,9 @@ function inventory5x(
           wrapper: "sync-5x",
           sync: true,
           result: "element",
+          // SvalInterpreter.executeScript passes nothing (sval-interpreter.ts:37).
+          aptyAbsent: true,
+          ...contentScript,
         });
       }
       recs(step.ctas).forEach((cta, at) => {
@@ -153,6 +172,7 @@ function inventory5x(
           source: cta.script,
           wrapper: "async-5x",
           sync: false,
+          ...contentScript,
         });
       });
     }
@@ -214,18 +234,25 @@ function inventory5x(
 
 /**
  * 4.x: Sval (ES2018) in Extension mode; the page's own `Function` when the
- * player is injected (isolation on), for rule and element scripts
- * (`rule-engine.service.ts:238-246`, `element-helpers.ts:38-57`). Step
- * scripts always go through Sval with `letzNavApi`. segment-js runs as
+ * player is injected with its isolation bundle, for rule and element
+ * scripts (`rule-engine.service.ts:238-246`, `element-helpers.ts:38-57`),
+ * and the player's Sval in the page without it (`newFunction`,
+ * deserialize.helpers.ts:45-52). Step
+ * scripts always go through Sval with `letzNavApi`, so in Extension mode
+ * they are isolated too. segment-js runs as
  * `new Function` in the page in Extension mode (`window.var.js:15-53`) and
  * in Sval in the Apty frame when injected (`segments.helpers.ts:41-63`).
  */
 function inventory4x(
   files: readonly InventoryFile[],
   mode: "extension" | "injected" | undefined,
+  stepWorld: StepWorld4x,
 ): ScriptEntry[] {
   const out: ScriptEntry[] = [];
-  const engine = mode === "injected" ? "native-function" : "sval-4x";
+  const svalPage = mode === "injected" && stepWorld === "page";
+  const engine =
+    mode === "injected" && !svalPage ? "native-function" : "sval-4x";
+  const inPage = svalPage ? { svalPage: true } : {};
   // SCR-06/4x: Sval runs in the content script, so the page's own globals
   // are not there (letznav-api.helpers.ts:71-76, deserialize.helpers.ts:4-17).
   const isolated = mode === "extension" ? { isolated: true } : {};
@@ -251,6 +278,7 @@ function inventory4x(
         sync: true,
         result: "boolean",
         ...isolated,
+        ...inPage,
       });
     }
   }
@@ -275,6 +303,7 @@ function inventory4x(
           sync: true,
           result: "element",
           ...isolated,
+          ...inPage,
         });
       }
       if (typeof step.script === "string" && step.script.trim() !== "") {
@@ -289,6 +318,19 @@ function inventory4x(
           wrapper: "step-4x",
           sync: true,
           flowSteps,
+          // Step scripts always go through Sval (letznav-api.helpers.ts:71-83):
+          // in the content script in Extension mode, and injected with the
+          // isolation bundle in the player's own frame, whose Sval scope is
+          // that frame's window (deserialize.helpers.ts:10-17, isolation.helpers.ts:137).
+          // Rule, element and activity scripts there run in the page's own
+          // Function instead (element-helpers.ts:43-49).
+          ...(mode !== "injected"
+            ? isolated
+            : stepWorld === "apty-frame"
+              ? { isolated: true, aptyFrame: true }
+              : stepWorld === "unknown"
+                ? { worldUnknown: true }
+                : inPage),
         });
       }
     });
@@ -309,6 +351,7 @@ function inventory4x(
         wrapper: engine,
         sync: true,
         ...isolated,
+        ...inPage,
       });
     });
   }
@@ -331,13 +374,17 @@ function inventory4x(
   return out;
 }
 
+/** Where a 4.x injected player runs step scripts: the page, its own isolation frame, or not known. */
+export type StepWorld4x = "page" | "apty-frame" | "unknown";
+
 /** Every script of the kinds above in the case's files. */
 export function inventory(
   version: AptyVersion,
   files: readonly InventoryFile[],
   mode?: "extension" | "injected",
+  stepWorld4x: StepWorld4x = "unknown",
 ): ScriptEntry[] {
   return version === "5.x"
     ? inventory5x(files, mode)
-    : inventory4x(files, mode);
+    : inventory4x(files, mode, stepWorld4x);
 }

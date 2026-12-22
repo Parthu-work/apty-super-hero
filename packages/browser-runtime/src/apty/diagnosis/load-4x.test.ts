@@ -239,6 +239,184 @@ describe("4.x Load and Widget groups (WP9)", () => {
     expect(row(miss, "LD4-P4-14")?.status).toBe("pass");
   });
 
+  it("P4-14: the first matching restricted URL decides, and an empty one first restricts nothing", () => {
+    const emptyFirst = run((f) => {
+      appData(f).restrictURLs = ["", "leads/\\d+"];
+    });
+    expect(row(emptyFirst, "LD4-P4-14")).toMatchObject({
+      status: "pass",
+      evidence: [expect.stringContaining("empty restricted URL")],
+    });
+    const emptyLater = run((f) => {
+      appData(f).restrictURLs = ["leads/\\d+", ""];
+    });
+    expect(row(emptyLater, "LD4-P4-14")?.status).toBe("fail");
+  });
+
+  it("P4-14: notes a restricted URL that looks like a wildcard, which the player reads as a regular expression", () => {
+    const out = run((f) => {
+      appData(f).restrictURLs = ["https://*.example.com", "*/admin"];
+    });
+    const note = out.rows.find(
+      (r) => r.ruleId === "LD4-P4-14" && r.status === "info",
+    );
+    expect(note?.reason).toContain('"https://*.example.com", "*/admin" do not');
+    expect(row(out, "LD4-P4-14")?.status).toBe("pass");
+  });
+
+  it("ADM4-02: compares the environment the page's own app-urls list picks with app-urls.json's", () => {
+    const withEmbedded = (
+      embeddedAppUrls: unknown,
+      extra: Partial<PageFacts4x> = {},
+    ) =>
+      row(
+        run(undefined, {
+          url: PAGE,
+          mode: "extension",
+          embeddedAppUrls,
+          ...extra,
+        }),
+        "LD4-ADM4-02",
+      );
+    const published = capture("content-4x")["app-urls.json"];
+
+    expect(withEmbedded(published)?.status).toBe("pass");
+    expect(
+      withEmbedded([
+        {
+          id: 301,
+          environments: { 1: { url: "https://old-crm.example.com/*" } },
+        },
+      ]),
+    ).toMatchObject({
+      status: "fail",
+      label:
+        "The installed Client carries old environment URLs, which do not match this page",
+      evidence: [
+        "the installed Apty Client's app-urls: no match",
+        "app-urls.json: FIXTURE CRM: Production",
+      ],
+    });
+    expect(
+      withEmbedded([
+        {
+          id: 301,
+          name: "FIXTURE CRM",
+          environments: { 2: { name: "UAT", url: "crm.example.com" } },
+        },
+      ])?.label,
+    ).toBe(
+      "The page's own app-urls list picks another environment than app-urls.json",
+    );
+    expect(withEmbedded([])).toBeUndefined();
+    expect(withEmbedded(published, { embeddedAppUrlsCut: true })?.status).toBe(
+      "unknown",
+    );
+  });
+
+  it("R1-m4: ADM4-02 gives no pass when neither list resolves the page", () => {
+    const nowhere = [
+      {
+        id: 301,
+        environments: { 1: { url: "https://elsewhere.example.org/*" } },
+      },
+    ];
+    const none = run(
+      (f) => {
+        f["app-urls.json"] = nowhere;
+      },
+      { url: PAGE, mode: "extension", embeddedAppUrls: nowhere },
+    );
+    expect(row(none, "LD4-ADM4-02")).toBeUndefined();
+    const broken = [
+      { id: 301, environments: { 1: { url: "crm.example.com/(" } } },
+    ];
+    const invalid = run(
+      (f) => {
+        f["app-urls.json"] = broken;
+        flag(f, "regExpUrl", true);
+      },
+      { url: PAGE, mode: "extension", embeddedAppUrls: broken },
+    );
+    expect(row(invalid, "LD4-ADM4-02")).toBeUndefined();
+  });
+
+  it("R1-m3: ADM4-02 does not blame the Client when the page matches only a disabled environment", () => {
+    const out = run(
+      (f) => {
+        const apps = f["app-urls.json"] as Rec[];
+        const crm = apps[0] as Rec;
+        const envs = crm.environments as Record<string, Rec>;
+        envs["1"] = { ...(envs["1"] as Rec), enableEnvironment: false };
+      },
+      {
+        url: PAGE,
+        mode: "extension",
+        // A Rebuild keeps only enabled environments (applications.helper.repo.ts:31).
+        embeddedAppUrls: [
+          { id: 301, environments: { 2: { url: "uat.crm.example.com" } } },
+        ],
+      },
+    );
+    expect(row(out, "LD4-ADM4-02")).toBeUndefined();
+  });
+
+  it("P4-05: says the SelfHosted flag moves content only for a self-hosted Client build", () => {
+    const on = (f: Files) => flag(f, "selfHosted", true);
+    const p405 = (selfHosted?: boolean) =>
+      row(
+        run(on, {
+          url: PAGE,
+          mode: "extension",
+          ...(selfHosted === undefined ? {} : { selfHosted }),
+        }),
+        "LD4-P4-05",
+      );
+
+    expect(p405(false)).toMatchObject({
+      status: "unknown",
+      label: "SelfHosted flag on, but this Client is not a self-hosted build",
+    });
+    expect(p405(true)).toMatchObject({
+      status: "info",
+      label: "Self-hosted: content comes from the Client's own content URL",
+    });
+    expect(p405()?.status).toBe("info");
+    expect(
+      row(
+        run(undefined, { url: PAGE, mode: "extension", selfHosted: false }),
+        "LD4-P4-05",
+      ),
+    ).toBeUndefined();
+  });
+
+  it("ADM4-05: judges Admin's Max Z-Index against the browser's limit and the page", () => {
+    const runZ = (zindex: unknown) =>
+      run((f) => {
+        const config = (appData(f).config ?? {}) as Rec;
+        appData(f).config = {
+          ...config,
+          customConfig: {
+            ...((config.customConfig ?? {}) as Rec),
+            zindex,
+          },
+        };
+      });
+    const withZ = (zindex: unknown) => row(runZ(zindex), "LD4-ADM4-05");
+
+    expect(withZ(undefined)).toBeUndefined();
+    expect(withZ(0)).toBeUndefined();
+    expect(withZ(-1)?.status).toBe("fail");
+    expect(withZ(2147483645)?.status).toBe("unknown");
+    expect(
+      runZ(2147483645).causes.find((c) => c.ruleId === "LD4-ADM4-05")?.kind,
+    ).toBe("candidate");
+    expect(withZ(100000)).toMatchObject({
+      status: "pass",
+      evidence: ["app-data.json: config.customConfig.zindex = 100000"],
+    });
+  });
+
   it("G4-01 / F4-07: publishing off drops every flow from the list (S-LIST only)", () => {
     const off = (f: Files) => flag(f, "publishingSystem", false);
     expect(row(run(off), "LD4-G4-01")?.status).toBe("fail");

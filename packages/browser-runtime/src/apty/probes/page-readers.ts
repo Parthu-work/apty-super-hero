@@ -17,6 +17,12 @@ export interface MainWorldFacts {
     tenantId?: unknown;
     iframeLocalStorageURL?: unknown;
     isSelfHosted?: unknown;
+    /** The hosts the injected player fetches from the page itself. */
+    storageURL?: unknown;
+    aiBackendURL?: unknown;
+    eventGatewayURL?: unknown;
+    /** The fonts' `@font-face` host, which the page's font-src governs. */
+    fontsURL?: unknown;
   } | null;
   /** 4.x Injected mode: the `#letznav-script` attributes (injected.helpers.ts:344-375). */
   four: {
@@ -90,6 +96,10 @@ export function readMainWorldInPage(): MainWorldFacts {
           tenantId: cap(own(config, "tenantId")),
           iframeLocalStorageURL: cap(own(config, "iframeLocalStorageURL")),
           isSelfHosted: own(config, "isSelfHosted") === true,
+          storageURL: cap(own(config, "storageURL")),
+          aiBackendURL: cap(own(config, "aiBackendURL")),
+          eventGatewayURL: cap(own(config, "eventGatewayURL")),
+          fontsURL: cap(own(config, "fontsURL")),
         }
       : null,
     four: script
@@ -408,6 +418,15 @@ export interface PagePresence {
    * not run on this host (A-23). Absent when that cannot be told.
    */
   clientInstalled?: boolean;
+  /** The attributes of `<html>` and `<body>`, for the Ignore DOM events check (ADM5-03). */
+  pageAttributes?: PageAttributes;
+}
+
+export interface PageAttributes {
+  html: [string, string][];
+  body: [string, string][];
+  /** The elements with a value longer than the read keeps. */
+  cut?: ("html" | "body")[];
 }
 
 /** Runs in the page's main world. */
@@ -429,5 +448,23 @@ export function readPresenceInPage(): PagePresence {
       typeof (window as unknown as Record<string, unknown>)
         .__APTY_PLAYER_CONFIG__ === "object",
     resourceBufferFull: entries.length >= 250,
+    pageAttributes: (() => {
+      const read = (el: Element | null): [string, string][] =>
+        Array.from(el?.attributes ?? [], (a): [string, string] => [
+          a.name,
+          a.value.slice(0, 2000),
+        ]);
+      const long = (el: Element | null) =>
+        Array.from(el?.attributes ?? []).some((a) => a.value.length > 2000);
+      const cut: ("html" | "body")[] = [
+        ...(long(document.documentElement) ? (["html"] as const) : []),
+        ...(long(document.body) ? (["body"] as const) : []),
+      ];
+      return {
+        html: read(document.documentElement),
+        body: read(document.body),
+        ...(cut.length > 0 ? { cut } : {}),
+      };
+    })(),
   };
 }

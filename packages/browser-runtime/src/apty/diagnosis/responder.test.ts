@@ -366,7 +366,9 @@ describe("createDiagnosisResponder", () => {
             matchCount: 2,
             renderedCount: 2,
             brokenHostIndex: null,
+            brokenHostCause: null,
             shadowMatches: 0,
+            closedShadowMatches: 0,
             chosen: { rendered: true, inViewport: true },
           },
         },
@@ -2124,6 +2126,83 @@ describe("the live checklist (SE flow WP7)", () => {
       );
     });
 
+    const startRow4x = async (
+      symptom: "S-LAUNCH" | "S-STEP",
+      message: string,
+      conversationId: string,
+    ) => {
+      const files = capture("content-4x");
+      files["flow-18515.json"] = [1, 2, 3].map((id) => ({
+        id,
+        elementIdentificationType: 4,
+        XPath: `//button[@id='s${id}']`,
+        stepType: "Attached",
+      }));
+      const all = evidenceFrom(files);
+      const respond = createDiagnosisResponder({
+        filesOf: async (_run, _id, names) => ({
+          ...all,
+          files: Object.fromEntries(
+            names.map((n) => [
+              n,
+              all.files[n] ?? {
+                name: n,
+                status: "http_error" as const,
+                httpStatus: 404,
+              },
+            ]),
+          ),
+        }),
+        intakeOf: async () => ({ ...fourX, symptoms: [symptom] }),
+        page4xOf: async () => ({
+          url: "https://crm.example.com/leads/42",
+          storedLocale: null,
+          persistentFractions: null,
+          sessionFractions: null,
+          elements: { "1": "absent", "2": "present", "3": "absent" },
+        }),
+        sleep: async () => {},
+      });
+      const answer = await respond(message, {
+        runContext: { conversationId, tabId: 7 },
+      });
+      if (!isLocalAnswer(answer) || answer.final)
+        throw new Error("expected a settled answer");
+      const caseRun = (answer.result as DiagnosisResult).caseRun;
+      return {
+        row: caseRun?.rows.find((r) => r.ruleId === "FL4-F4-88"),
+        issues: caseRun?.issues.map((c) => c.ruleId),
+      };
+    };
+
+    it("F4-88: a 4.x flow that does not start, played on a page holding only a later step's element, names that step", async () => {
+      const { row, issues } = await startRow4x(
+        "S-LAUNCH",
+        "workflow Create a lead does not start",
+        "s-start4x",
+      );
+      expect(row?.label).toBe(
+        "Starts at step 1, whose element is on another page; this page holds step 2",
+      );
+      expect(issues).toContain("FL4-F4-88");
+    });
+
+    it("F4-88 on S-STEP: names the start step when no step is named, and says nothing of it when a later step is", async () => {
+      const unnamed = await startRow4x(
+        "S-STEP",
+        "the Create a lead workflow has a broken step",
+        "s-start4x-step",
+      );
+      expect(unnamed.row?.status).toBe("fail");
+      const later = await startRow4x(
+        "S-STEP",
+        "step 3 of the Create a lead workflow is not showing",
+        "s-start4x-step3",
+      );
+      expect(later.row).toBeUndefined();
+      expect(later.issues).not.toContain("FL4-F4-88");
+    });
+
     it("marks the rows that changed on Re-check", async () => {
       const { respond } = respondWith();
       const ask = () =>
@@ -2587,7 +2666,9 @@ describe("the case's files as the browser reads them (D-3 findings)", () => {
               matchCount: 0,
               renderedCount: 0,
               brokenHostIndex: null,
+              brokenHostCause: null,
               shadowMatches: 0,
+              closedShadowMatches: 0,
               chosen: null,
             },
           },
@@ -2607,10 +2688,14 @@ describe("the case's files as the browser reads them (D-3 findings)", () => {
     );
     if (!isLocalAnswer(answer)) throw new Error("expected a local answer");
     const result = ((await answer.final) ?? answer).result as DiagnosisResult;
-    expect(probe).toHaveBeenCalledTimes(4);
+    // Four looks at the start step, then one at each of the 3 steps (LC5-05).
+    expect(probe).toHaveBeenCalledTimes(7);
     expect(
       result.verdict.causes.some((c) => c.summary.startsWith("The start step")),
     ).toBe(true);
+    expect(result.gates.find((g) => g.ruleId === "LC5-05")?.reason).toBe(
+      "noStepHere",
+    );
   });
 
   it("Phase 3: a case that runs User history reads the user's file once, and one that does not never reads it", async () => {
@@ -2667,7 +2752,9 @@ describe("the case's files as the browser reads them (D-3 findings)", () => {
               matchCount: 0,
               renderedCount: 0,
               brokenHostIndex: null,
+              brokenHostCause: null,
               shadowMatches: 0,
+              closedShadowMatches: 0,
               chosen: null,
             },
           },

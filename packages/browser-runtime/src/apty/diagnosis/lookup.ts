@@ -7,6 +7,11 @@
  * punctuation ("all-users" is "All Users"); two matches ask one question;
  * no match says so and never guesses.
  */
+import {
+  ADMIN_SETTINGS,
+  type AdminSettingId,
+  adminSettingNamed,
+} from "./admin-settings.js";
 import { flowNames } from "./content-not-visible-4x.js";
 import { kindFiles, SEGMENT_FILE } from "./named-item.js";
 import {
@@ -28,6 +33,7 @@ export type LookupQuestion = (
   | { kind: "hidden"; item?: string }
   | { kind: "segmentMembers"; segment: string }
   | { kind: "itemSegments"; item: string }
+  | { kind: "adminSetting"; setting: AdminSettingId }
 ) & {
   /** K28, F2: the workflow or segment the SE picked among same-named ones. */
   itemId?: string;
@@ -340,12 +346,23 @@ const HIDDEN_LIST = [
 const HIDDEN_ONE =
   /^is\s+(.+?)\s+hidden(?:\s+(?:from|in)\s+(?:the\s+)?widget)?$/i;
 
+/**
+ * "What is the restriction pattern", "what's the workflow wait time set
+ * to", "show the environment URLs": the setting's value from the files. A
+ * "where" or "how" question stays with the model.
+ */
+const ADMIN_SETTING =
+  /^(?:what(?:'s|\s+is|\s+are)|which\s+(?:is|are)|show(?:\s+me)?|list|tell\s+me)\s+(.+?)(?:\s+(?:set\s+to|set|configured(?:\s+to)?|now))?$/i;
+
 /** The lookup a message asks for, or undefined (K28, F1: a small parser, precision first). */
 export function routeLookup(input: string): LookupQuestion | undefined {
   const cleaned = cleanQuestion(input);
   if (!cleaned) return undefined;
   const { text, slots } = cleaned;
   if (ENVIRONMENT.test(text)) return { kind: "environment" };
+  const settingPhrase = ADMIN_SETTING.exec(text)?.[1];
+  const setting = settingPhrase ? adminSettingNamed(settingPhrase) : undefined;
+  if (setting) return { kind: "adminSetting", setting };
   if (HIDDEN_LIST.some((pattern) => pattern.test(text))) {
     return { kind: "hidden" };
   }
@@ -452,6 +469,9 @@ export interface LookupMessage {
     | "environmentNone"
     | "environmentNotListed"
     | "environmentGiven"
+    | "adminSetting"
+    | "adminSettingUnset"
+    | "adminSettingOtherVersion"
     | "itemNotFound"
     | "segmentNotFound"
     | "itemAmbiguous"
@@ -540,6 +560,7 @@ export const LOOKUP_FILES = [
     "segment.json",
     "segments.json",
     "app-urls.json",
+    "app-data.json",
   ]),
 ];
 
@@ -664,6 +685,11 @@ const ENGLISH: Record<
     "The environment in the content files' path is not in app-urls.json.",
   environmentGiven: (v) =>
     `The checks use the environment you gave, ${v.env}; app-urls.json is not read.`,
+  adminSetting: (v) =>
+    `${v.setting}, as published: ${plural(Number(v.count), "value")}.`,
+  adminSettingUnset: (v) => `${v.setting} is not set in ${v.file}.`,
+  adminSettingOtherVersion: (v) =>
+    `The Agent does not read ${v.setting} for Apty ${v.version}.`,
   itemNotFound: (v) => `No ${v.noun} named "${v.item}" is in ${v.file}.`,
   segmentNotFound: (v) => `No segment named "${v.segment}" is in ${v.file}.`,
   itemAmbiguous: (v) => `${v.count} ${v.nouns} match "${v.item}". Which one?`,
@@ -809,6 +835,60 @@ export function answerLookup(
         })),
       },
     });
+  }
+
+  if (question.kind === "adminSetting") {
+    const setting = ADMIN_SETTINGS[question.setting];
+    const screen = setting.screen[version];
+    const path = setting.path[version];
+    if (!screen || !path) {
+      return result(
+        "not_found",
+        "adminSettingOtherVersion",
+        { setting: setting.name, version },
+        [],
+      );
+    }
+    const file = path.slice(0, path.indexOf(":"));
+    const files = [...new Set([file, "app-data.json"])];
+    for (const name of files) {
+      if (!ok(evidence, name)) return missing(name, files);
+    }
+    const values = setting.read(evidence, version);
+    const note = setting.note?.[version];
+    const noteRows = note ? [["", note]] : [];
+    if (values.length === 0) {
+      return result(
+        "answered",
+        "adminSettingUnset",
+        { setting: setting.name, file },
+        files,
+        ["field", "value"],
+        [
+          [`Admin: ${screen}`, "@none"],
+          [path, "@none"],
+          ...(setting.unset?.[version]
+            ? [["", `Unset, the player uses ${setting.unset[version]}`]]
+            : []),
+          ...noteRows,
+        ],
+      );
+    }
+    return result(
+      "answered",
+      "adminSetting",
+      { setting: setting.name, count: values.length },
+      files,
+      ["field", "value"],
+      [
+        ...values.map((value, i) => [
+          i === 0 ? `Admin: ${screen}` : "",
+          value.slice(0, 300),
+        ]),
+        [path, ""],
+        ...noteRows,
+      ],
+    );
   }
 
   const kind = question.itemKind ?? "workflow";

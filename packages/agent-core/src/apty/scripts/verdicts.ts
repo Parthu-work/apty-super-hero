@@ -7,13 +7,18 @@
  * global from it, SCR-14 returns what cannot be sent to the player (4.x
  * segment-js) or merged (5.x DOM_CHANGE), SCR-15 a 5.x `domConfig` function
  * that does not parse, SCR-20 a 4.x `letzNavApi` call that throws or goes
- * nowhere. No row prints the script.
+ * nowhere, SCR-23 a 5.x script the player stops waiting for, SCR-24 an
+ * element script whose result is never one element. No row prints the script.
  */
 import { LOCAL_ONLY_KEYS } from "../local-only.js";
 import { hasRedactionPlaceholder } from "../redaction-placeholder.js";
 import type { ScriptEntry } from "./inventory.js";
 import { parseScript, WRAPPERS } from "./parse.js";
-import { type ApiCall, staticFacts } from "./static-refs.js";
+import {
+  type ApiCall,
+  type NotElementReturn,
+  staticFacts,
+} from "./static-refs.js";
 
 export type ScriptRuleId =
   | "SCR-01"
@@ -26,7 +31,8 @@ export type ScriptRuleId =
   | "SCR-14"
   | "SCR-15"
   | "SCR-20"
-  | "SCR-23";
+  | "SCR-23"
+  | "SCR-24";
 
 export interface ScriptVerdict {
   ruleId: ScriptRuleId | "SCR-OK";
@@ -59,6 +65,21 @@ function longestDelayMs(source: string): number {
   }
   return longest;
 }
+
+/**
+ * SCR-24: what the players do with an element script's result. 4.x reads its
+ * box in a try that logs the error and returns null, so anything but an
+ * element reads as no element (apty-assist `player3.0/src/shared/helpers/element-identification.helpers.ts:29-41`,
+ * `element-helpers.ts:82-108@149cfc0`); 5.x hands it on unchecked and reads
+ * `element.tagName` (apty-dap `libs/client/element-identification/src/element-identification.ts:81-94`,
+ * `tool-items-content-script/src/common/element-identification/element-identification.service.ts:78-107@719b998a`).
+ */
+const NOT_ELEMENT: Record<NotElementReturn, string> = {
+  list: "a list of elements (querySelectorAll or getElementsBy…)",
+  jquery: "a jQuery object",
+  primitive: "a plain value",
+  array: "an array",
+};
 
 const RESULT_MISSING: Record<NonNullable<ScriptEntry["result"]>, string> = {
   boolean: "the rule is false",
@@ -238,29 +259,154 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
       ),
     );
   }
+  const notElement =
+    entry.result === "element" ? facts.notElementReturns[0] : undefined;
+  if (notElement) {
+    // Only every path returning a non-element is certain; a script that also
+    // returns what may be an element finds it on that path (R1-M2).
+    const mixed = facts.mayReturnElement;
+    const verdict = fail(
+      "SCR-24",
+      entry.version === "4.x"
+        ? `${mixed ? "on one path " : ""}the script returns ${NOT_ELEMENT[notElement]}, not one element; the player cannot read its box, logs the error and finds no element${mixed ? " on that path" : ""}.`
+        : `${mixed ? "on one path " : ""}the script returns ${NOT_ELEMENT[notElement]}, not one element; the player uses the result as the element without checking it, so the step's element is not found${mixed ? " on that path" : ""}.`,
+      notElement === "primitive"
+        ? "Return the element itself, not its selector or a value: for example return document.querySelector('…')."
+        : "Return one element: take the first with [0] (or .get(0) for jQuery), or use document.querySelector.",
+      [
+        `returns: ${facts.notElementReturns.map((k) => NOT_ELEMENT[k]).join(", ")}`,
+        ...(mixed ? ["another return may be the element"] : []),
+      ],
+    );
+    out.push(mixed ? { ...verdict, inferred: true } : verdict);
+  }
+  // apty-dap element-identification.ts:86 passes `false ?? null` on as the
+  // element; element-identification.service.ts:93 checks only `=== null`, and
+  // element-visibility.service.ts:68 then calls `false.checkVisibility` and
+  // throws, before any frame is asked (ipc.service.ts:286-296).
+  if (
+    entry.version === "5.x" &&
+    entry.result === "element" &&
+    facts.falsyReturns.length > 0 &&
+    !notElement
+  ) {
+    const mixed = facts.mayReturnElement;
+    const verdict = fail(
+      "SCR-24",
+      `when it finds no element the script returns ${facts.falsyReturns.join(" or ")}, and the 5.x player throws on it instead of reading it as no element (it checks only for null), so an element inside a frame is then never looked for.`,
+      "Return null when the element is missing.",
+      [`returns: ${facts.falsyReturns.join(", ")}`],
+    );
+    out.push(mixed ? { ...verdict, inferred: true } : verdict);
+  }
   if (entry.aptyAbsent && facts.usesApty) {
     out.push(
       fail(
         "SCR-05",
-        "the script uses apty, but the player runs rule scripts without it, so it throws.",
+        `the script uses apty, but the player runs ${entry.kind === "element" ? "element" : "rule"} scripts without it, so it throws.`,
         "Read the value without apty (a DOM read), or move the logic to a DOM_CHANGE script that sets an augmentation key.",
       ),
     );
   }
-  if (entry.isolated && facts.windowReads.length > 0) {
-    const names = facts.windowReads.slice(0, 5).join(", ");
+  // In the Apty frame and in the page, Sval copies top and parent as the
+  // live windows (sval 0.4.8): only the isolated world misses them.
+  const liveTop = entry.aptyFrame || entry.worldUnknown;
+  const pageReads = [
+    ...facts.windowReads.map((name) => `window.${name}`),
+    ...(liveTop ? [] : facts.topReads),
+    ...facts.globalReads,
+  ];
+  if (entry.worldUnknown && pageReads.length > 0) {
+    out.push({
+      ruleId: "SCR-06",
+      status: "unknown",
+      subject,
+      summary: `${subject}: the script reads ${pageReads[0]}${pageReads.length > 1 ? " and more" : ""}. With its isolation bundle the injected player runs step scripts in its own frame, where the page's own variables are undefined; whether this page uses that bundle was not read.`,
+      fix: "Open the page with the player started and check again, or read the value from the DOM.",
+      evidence: [`page globals: ${pageReads.slice(0, 5).join(", ")}`],
+    });
+  }
+  if (entry.isolated && pageReads.length > 0) {
+    // Sval puts only `$` in scope, never the page's own jQuery (sval-interpreter.ts:16-24, deserialize.helpers.ts:10-15).
+    const jquery = facts.globalReads.includes("jQuery")
+      ? " Use $, the jQuery the player gives scripts, in place of jQuery."
+      : "";
+    const world = entry.aptyFrame
+      ? "the injected player's own frame"
+      : "the extension's isolated world";
+    // Every read guarded by typeof: the script does not throw, but its guarded branch never runs.
+    const allGuarded = pageReads.every((read) =>
+      facts.guardedReads.includes(read),
+    );
+    const verdict = fail(
+      "SCR-06",
+      allGuarded
+        ? `the script tests ${pageReads[0]} with typeof before reading it, so it does not throw, but it runs in ${world}, where the page's own variables are undefined, so the guarded branch never runs.`
+        : `the script reads ${pageReads[0]}${pageReads.length > 1 ? " and more" : ""}, but it runs in ${world}, where the page's own variables are undefined.`,
+      (entry.aptyFrame
+        ? "Reach the page through parent, which the player's frame keeps as the live page window: for example parent.g_form, or parent.document.querySelector('…') for its elements."
+        : entry.version === "4.x"
+          ? "Read the value from the DOM, or use the rule's window-variable input, which the player reads in the page."
+          : "In a DOM_CHANGE or click script, read the data with apty.getWindowVar('path.to.value'): it returns a copy without functions, so a page method taking arguments (g_form.getValue('x')) cannot be called through it. Or read the value from the DOM.") +
+        jquery,
+      [`page globals: ${pageReads.slice(0, 5).join(", ")}`],
+    );
+    out.push(allGuarded ? { ...verdict, inferred: true } : verdict);
+  }
+  const waits = entry.version === "5.x" ? longestDelayMs(entry.source) : 0;
+  const polls =
+    entry.wrapper === "async-5x" &&
+    waits < SCRIPT_TIMEOUT_5X_MS &&
+    facts.awaitsInLoop &&
+    (facts.awaitsInOpenWhile || /\bsetTimeout\s*\(/.test(entry.source));
+  const boundedTooLong =
+    entry.wrapper === "async-5x" &&
+    !polls &&
+    waits < SCRIPT_TIMEOUT_5X_MS &&
+    facts.boundedLoopWaitMs >= SCRIPT_TIMEOUT_5X_MS;
+  if (polls) {
+    // How many rounds the loop runs depends on the page, so this is read from the text, not run.
+    out.push({
+      ...fail(
+        "SCR-23",
+        "the script waits in a loop for as long as the page takes, but the player stops waiting after 5 s and reads its result as null.",
+        "Bound the loop so it ends within 5 s, or read the value once without waiting, and publish.",
+        [
+          facts.awaitsInOpenWhile
+            ? "await inside a while loop with no fixed bound"
+            : "await inside a loop, with setTimeout",
+        ],
+      ),
+      inferred: true,
+    });
+  }
+  const unknownWait =
+    entry.wrapper === "async-5x" &&
+    !polls &&
+    !boundedTooLong &&
+    facts.boundedLoopWaitUnknown;
+  if (unknownWait) {
+    out.push({
+      ...fail(
+        "SCR-23",
+        "the script waits in a loop, and how long each pass waits is not given as a number; the player stops waiting after 5 s and reads its result as null.",
+        "Make sure the loop ends within 5 s, or read the value once without waiting, and publish.",
+        ["await inside a bounded loop, with a delay the Agent cannot read"],
+      ),
+      inferred: true,
+    });
+  }
+  if (boundedTooLong) {
+    const seconds = Math.round(facts.boundedLoopWaitMs / 100) / 10;
     out.push(
       fail(
-        "SCR-06",
-        `the script reads window.${facts.windowReads[0]}${facts.windowReads.length > 1 ? " and more" : ""}, but it runs in the extension's isolated world, where the page's own variables are undefined.`,
-        entry.version === "4.x"
-          ? "Read the value from the DOM, or use the rule's window-variable input, which the player reads in the page."
-          : "Use apty.getWindowVar in a DOM_CHANGE or click script, or read the value from the DOM.",
-        [`window: ${names}`],
+        "SCR-23",
+        `the script's loop waits about ${seconds} s in all (its passes times its setTimeout delay), but the player stops waiting after 5 s and reads its result as null.`,
+        "Finish within 5 s: fewer passes or a shorter wait, and publish.",
+        [`loop passes × delay ≈ ${facts.boundedLoopWaitMs} ms`],
       ),
     );
   }
-  const waits = entry.version === "5.x" ? longestDelayMs(entry.source) : 0;
   if (entry.wrapper === "async-5x" && waits >= SCRIPT_TIMEOUT_5X_MS) {
     // Whether that delay is awaited before the result is read from the text, not run.
     out.push({

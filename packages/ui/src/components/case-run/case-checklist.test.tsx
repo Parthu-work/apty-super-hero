@@ -36,7 +36,7 @@ describe("CaseChecklist (owner U-1)", () => {
     render(<CaseChecklist rows={ROWS} />);
 
     expect(
-      screen.getByText("Checked 3 areas: 1 ✓, 1 ✗, 1 ?"),
+      screen.getByText("Checked 3 areas: 0 ✓, 1 ✗, 1 ?"),
     ).toBeInTheDocument();
     const areas = screen.getAllByTestId("checklist-area");
     expect(areas.map((a) => a.getAttribute("data-area"))).toEqual([

@@ -656,3 +656,224 @@ describe("lookups for every kind of item, 4.x and 5.x", () => {
     });
   });
 });
+
+describe("single-setting questions, from the files with no check run (section E)", () => {
+  it.each([
+    ["what is the restriction pattern", "restrictionPatterns"],
+    ["What's the workflow wait time set to?", "waitTime"],
+    ["show me the environment URLs", "environmentUrls"],
+    ["what are the ignore DOM events in Admin", "ignoreDomEvents"],
+    ["what is the max z-index setting", "maxZIndex"],
+    ["what is the DOM change debounce", "debounce"],
+  ])("%s", (message, setting) => {
+    expect(routeLookup(message)).toEqual({ kind: "adminSetting", setting });
+  });
+
+  it("leaves where and how questions, and named items, to their own routes", () => {
+    for (const message of [
+      "where is the restriction setting in Admin",
+      "how do I set the wait time",
+      "the wait time is too short",
+      // R2 nit: a step's wait is its own optional timeout.
+      "what is the step wait time",
+    ]) {
+      expect(routeLookup(message), message).toBeUndefined();
+    }
+    expect(routeLookup("what is the workflow Beta Intake")).toEqual({
+      kind: "show",
+      item: "Beta Intake",
+    });
+  });
+
+  const appData5x = {
+    id: "app-1",
+    config: {
+      widgetConfig: {
+        workflow: { workflowWaitTime: 15 },
+        restrictionPatterns: ["^https://crm\\.example\\.com/admin", ""],
+      },
+      domConfig: {},
+    },
+  };
+  const five: ClientEvidence = {
+    ...FIVE_X,
+    files: {
+      ...FIVE_X.files,
+      "app-data.json": ok("app-data.json", appData5x),
+      "app-urls.json": ok("app-urls.json", [
+        {
+          id: "app-1",
+          environments: [
+            {
+              id: "e1",
+              name: "Production",
+              urls: ["https://crm.example.com/"],
+            },
+          ],
+        },
+        { id: "app-2", environments: [{ name: "Other", urls: ["x"] }] },
+      ]),
+    },
+  };
+
+  it("gives the published value with its Admin screen and file path", () => {
+    expect(
+      answerLookup(
+        { kind: "adminSetting", setting: "restrictionPatterns" },
+        five,
+      ),
+    ).toMatchObject({
+      status: "answered",
+      headline: "Restriction patterns, as published: 1 value.",
+      columns: ["field", "value"],
+      rows: [
+        [
+          "Admin: Application settings → Widget → Preferences → Restriction patterns",
+          "^https://crm\\.example\\.com/admin",
+        ],
+        ["app-data.json: config.widgetConfig.restrictionPatterns", ""],
+      ],
+    });
+    expect(
+      answerLookup({ kind: "adminSetting", setting: "environmentUrls" }, five)
+        .rows[0],
+    ).toEqual([
+      "Admin: Application settings → Configuration → Environments",
+      "Production: https://crm.example.com/",
+    ]);
+  });
+
+  it("says when a setting is unset, belongs to the other version, or its file was not read", () => {
+    expect(
+      answerLookup({ kind: "adminSetting", setting: "debounce" }, five),
+    ).toMatchObject({
+      status: "answered",
+      headline: "DOM change debounce is not set in app-data.json.",
+    });
+    // R2 nit: an unset setting names the player's default.
+    expect(
+      answerLookup({ kind: "adminSetting", setting: "debounce" }, five).rows,
+    ).toContainEqual(["", "Unset, the player uses 100 ms"]);
+    expect(
+      answerLookup({ kind: "adminSetting", setting: "maxZIndex" }, five),
+    ).toMatchObject({
+      status: "not_found",
+      headline: "The Agent does not read Max Z-Index for Apty 5.x.",
+    });
+    const four: ClientEvidence = {
+      ...FOUR_X,
+      files: {
+        ...FOUR_X.files,
+        "app-data.json": ok("app-data.json", {
+          id: 7,
+          config: { customConfig: { zindex: 99999 } },
+        }),
+      },
+    };
+    expect(
+      answerLookup({ kind: "adminSetting", setting: "maxZIndex" }, four)
+        .rows[0]?.[1],
+    ).toBe("99999");
+    expect(
+      answerLookup({ kind: "adminSetting", setting: "waitTime" }, FIVE_X)
+        .status,
+    ).toBe("no_files");
+  });
+});
+
+describe("R2-M10: 4.x settings on Admin's Advanced Options", () => {
+  const four = (customConfig: Record<string, unknown>): ClientEvidence => ({
+    ...FOUR_X,
+    files: {
+      ...FOUR_X.files,
+      "app-data.json": ok("app-data.json", { id: 7, config: { customConfig } }),
+    },
+  });
+
+  it("gives the 4.x workflow wait time and DOM change debounce with their Admin field", () => {
+    const evidence = four({ workflowWaitTime: 30, domChangeDebounce: 250 });
+    expect(
+      answerLookup({ kind: "adminSetting", setting: "waitTime" }, evidence)
+        .rows,
+    ).toEqual([
+      [
+        "Admin: Manage Application → General Settings → Customize → Advanced Options → Workflow Failure Wait Time (seconds).",
+        "30",
+      ],
+      ["app-data.json: config.customConfig.workflowWaitTime", ""],
+    ]);
+    const debounce = answerLookup(
+      { kind: "adminSetting", setting: "debounce" },
+      evidence,
+    );
+    expect(debounce.rows[0]).toEqual([
+      "Admin: Manage Application → General Settings → Customize → Advanced Options → DOM Change Debounce",
+      "250",
+    ]);
+    expect(debounce.rows.at(-1)?.[1]).toContain(
+      "only while the DomChangeDebounce feature flag is on",
+    );
+  });
+
+  it("gives the 4.x Player Restriction Patterns from app-data.json", () => {
+    const evidence: ClientEvidence = {
+      ...FOUR_X,
+      files: {
+        ...FOUR_X.files,
+        "app-data.json": ok("app-data.json", {
+          id: 7,
+          restrictURLs: ["/admin/", ""],
+        }),
+      },
+    };
+    expect(
+      answerLookup(
+        { kind: "adminSetting", setting: "restrictionPatterns" },
+        evidence,
+      ).rows,
+    ).toEqual([
+      [
+        "Admin: Manage Application → General Settings → Player Restriction Patterns",
+        "/admin/",
+      ],
+      ["", "(empty: once reached, nothing is restricted)"],
+      ["app-data.json: restrictURLs", ""],
+    ]);
+  });
+
+  it("says the Agent does not read a setting it has no 4.x field for", () => {
+    expect(
+      answerLookup(
+        { kind: "adminSetting", setting: "ignoreSelectors" },
+        four({}),
+      ),
+    ).toMatchObject({
+      status: "not_found",
+      headline:
+        "The Agent does not read Ignore selector conditions for Apty 4.x.",
+    });
+  });
+});
+
+describe("R2-m20: settings the application type's preset combines into", () => {
+  it("says a published DOM analysis value combines the preset with the application's own", () => {
+    const evidence: ClientEvidence = {
+      ...FIVE_X,
+      files: {
+        ...FIVE_X.files,
+        "app-data.json": ok("app-data.json", {
+          id: "app-1",
+          config: { domConfig: { domDebounceTime: 300 } },
+        }),
+      },
+    };
+    expect(
+      answerLookup(
+        { kind: "adminSetting", setting: "debounce" },
+        evidence,
+      ).rows.at(-1)?.[1],
+    ).toContain(
+      "the application type's preset combined with this application's own",
+    );
+  });
+});

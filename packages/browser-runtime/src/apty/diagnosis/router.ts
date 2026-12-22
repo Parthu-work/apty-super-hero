@@ -45,6 +45,8 @@ export type Route =
       step?: number;
       /** The name as typed, when `query` is the only published name that contains it. */
       typed?: string;
+      /** The message is about Studio capturing the element (CAP rows). */
+      capture?: true;
     }
   | { packId: "page-readiness" }
   | {
@@ -169,6 +171,24 @@ const NOT_A_NAME =
 const POSSESSIVE = /['’]s?$/;
 /** A trailing "step 3" on a name; one leading whitespace, so the scan stays linear on free text. */
 const TRAILING_STEP = /(?:^|\s)(?:at\s{1,5})?step\s{1,5}\d{1,3}$/i;
+const ORDINALS = [
+  "first",
+  "second",
+  "third",
+  "fourth",
+  "fifth",
+  "sixth",
+  "seventh",
+  "eighth",
+  "ninth",
+  "tenth",
+];
+const ORDINAL = `(?:${ORDINALS.join("|")}|\\d{1,3}(?:st|[nr]d|th))`;
+/** "first step of", "step 2 in the": the step, not the item's name (a typed "first step of testing workflow"). */
+const LEADING_STEP = new RegExp(
+  `^(?:the\\s+)?(?:${ORDINAL}\\s+step|step\\s+\\d{1,3})\\s+(?:of|in|on|from)\\s+(?:the\\s+|our\\s+)?`,
+  "i",
+);
 
 /** Double quote marks left at a name's ends; apostrophes stay for `POSSESSIVE`. */
 const QUOTE_MARKS = new Set(['"', "“", "”"]);
@@ -181,6 +201,10 @@ function withoutStrayQuotes(name: string): string {
   while (end > start && QUOTE_MARKS.has(name.charAt(end - 1))) end--;
   return name.slice(start, end);
 }
+
+/** A pasted 5.x step log names its workflow by ID: "Step … in workflow 019f… is broken". */
+const LOGGED_FLOW_ID =
+  /\bstep [\w-]{1,64} in (?:work)?flow ([0-9a-f][0-9a-f-]{7,63}) is broken\b/i;
 
 /** Words of a clause, not a name: "the selector is green in Studio but the launcher". */
 const CLAUSE = /\b(?:is|are|was|were|but|when|if|because)\b/i;
@@ -198,6 +222,7 @@ function itemName(
 ): string | undefined {
   const beforeKind = (m: string) => nameBeforeKind(m, kind, bare);
   const readers: Array<(m: string) => string | undefined> = [
+    (m) => LOGGED_FLOW_ID.exec(m)?.[1],
     (m) => QUOTED.exec(m)?.[1],
     (m) => CALLED.exec(m)?.[1],
     beforeKind,
@@ -205,7 +230,10 @@ function itemName(
     (m) => NAME_FAILING_AT_STEP.exec(m)?.[1],
   ];
   for (const read of readers) {
-    const raw = read(message)?.trim().replace(TRAILING_STEP, "");
+    const raw = read(message)
+      ?.trim()
+      .replace(TRAILING_STEP, "")
+      .replace(LEADING_STEP, "");
     const name = raw === undefined ? undefined : withoutStrayQuotes(raw).trim();
     if (read === beforeKind && name && CLAUSE.test(name)) continue;
     if (
@@ -241,7 +269,7 @@ function languageOf(lower: string): string | undefined {
 }
 
 const LOG_EVIDENCE =
-  /\b(?:no active (?:application|environment) found|error registering ioc|error fetching data|error parsing response|no matching version found|failed to load widget snippet|csp|content security policy|cors|nonce)\b/;
+  /\b(?:no active (?:application|environment) found|workflow step activation failed|error activating attached step|error registering ioc|error fetching data|error parsing response|no matching version found|failed to load widget snippet|csp|content security policy|cors|nonce)\b/;
 const APTY_404 = /\b404s?\b[^.?!]*\bapty\b|\bapty\b[^.?!]*\b404s?\b/;
 const INVESTIGATE = /\binvestigat(?:e|ion)\b/;
 const LOGS_GENERIC =
@@ -250,6 +278,21 @@ const LOGS_GENERIC =
 function asksForLogs(lower: string): Route | undefined {
   return LOGS_GENERIC.test(lower) ? { packId: "logs-and-errors" } : undefined;
 }
+
+/**
+ * "first step of X is not coming": the step's balloon does not show, not the
+ * workflow's listing. "The tooltip on the workflow step isn't showing" is the
+ * tooltip's, so a step after another kind's noun is where it sits, not what fails.
+ */
+const STEP_NOT_SHOWN =
+  "(?<!\\b(?:tool-?tips?|launchers?|announcements?|validations?|checklists?)\\b[^.?!]{0,40})\\bstep\\b[^.?!]{0,60}?(?:\\bnot|n't|\\bnever)\\s+(?:coming|showing|shown|appearing|displayed|visible|highlighted)\\b";
+/**
+ * The 4.x "WorkFlow Error" modal: a playing flow's step was not found or not
+ * shown in time (`checkForStepFailure`). The 5.x player logs a step it did
+ * not find in time as "Step … in workflow … is broken".
+ */
+const WORKFLOW_ERROR =
+  "\\bwork ?flow errors?\\b|\\bflow step broken\\b|\\bin workflow [\\w-]{1,64} is broken\\b";
 
 const ELEMENT_PROBLEM = new RegExp(
   [
@@ -262,9 +305,22 @@ const ELEMENT_PROBLEM = new RegExp(
     "\\bstep\\b(?!\\s+that\\b)[^.?!]{0,30}\\b(?:fails?|failing|failed|errors?|breaks?|broke|stuck)\\b",
     FAILS_AT_STEP.source,
     "\\bmissing after (?:a |the )?(?:page )?(?:reload|refresh)\\b",
+    STEP_NOT_SHOWN,
+    WORKFLOW_ERROR,
   ].join("|"),
 );
 const STEP_NUMBER = /\bstep\s+(\d{1,3})\b/;
+const ORDINAL_STEP = new RegExp(`\\b(${ORDINAL})\\s+step\\b`);
+
+/** The step a message names: "step 3", "3rd step", "first step". */
+function stepNumberIn(lower: string): number {
+  const digits = STEP_NUMBER.exec(lower)?.[1];
+  if (digits) return Number(digits);
+  const ordinal = ORDINAL_STEP.exec(lower)?.[1];
+  if (!ordinal) return 0;
+  const word = ORDINALS.indexOf(ordinal);
+  return word >= 0 ? word + 1 : Number.parseInt(ordinal, 10);
+}
 const PAGE_SELECTION =
   /\b(?:cannot|can't|can not|unable to|not able to|could not|couldn't)\s+(?:select|pick|capture)\s+(?:the |any )?elements?\b|\bapty\b[^.?!]{0,30}\b(?:cannot|can't|can not|unable to|not able to|could not|couldn't)\s+(?:select|pick|capture)\s+any(?:thing)?\b|\belement picker\b[^.?!]{0,40}\b(?:doesn't|does not|can't|cannot|won't|not|fails?)\b|\bonly (?:the )?header and footer\b|\bis (?:this|the) page apty[- ]?(?:ready|supported)\b|\bis (?:this|the) page (?:ready|supported) for apty\b/;
 
@@ -272,15 +328,117 @@ function elementRoute(
   message: string,
   kind: ContentKind,
   chosen?: ContentKind,
-): Route {
+): Extract<Route, { packId: "element-not-found" }> {
   const query = itemName(message, chosen);
-  const step = Number(STEP_NUMBER.exec(message.toLowerCase())?.[1] ?? 0);
+  const step = stepNumberIn(message.toLowerCase());
   return {
     packId: "element-not-found",
     kind,
     ...(query ? { query } : {}),
     ...(step > 0 ? { step } : {}),
   };
+}
+
+/**
+ * Wording about Studio capturing an element: the pick, the selector Studio
+ * generates, the DOM Analysis settings it captures under, its highlight.
+ * It needs a capture verb or Studio's own context, so a user's "can't
+ * select the dropdown" or the player's "matches 2 elements" is not it.
+ */
+/** Capture vocabulary that names Studio's capture on its own. */
+const CAPTURE_TERMS = new RegExp(
+  [
+    "\\b(?:generates?|uses|picks|gives|captures?)\\b[^.?!]{0,20}\\bnth(?:-child|-of-type)?\\b",
+    "\\bpositional selector",
+    "\\battribute priority (?:is )?(?:not|isn't|is not) (?:honou?red|applied|working)",
+    "\\bignore (?:selector )?(?:rules?|conditions?) (?:is |are )?(?:not applied|isn't applied|aren't applied|doesn't work|does not work|ignored|removed)",
+    "\\bxpath (?:is )?empty\\b",
+    "\\bxpath required for \\d+ steps?",
+    "\\bswitched to xpath\\b",
+    "\\bcapture multiple (?:doesn't|does not|won't) (?:capture|record)",
+    "\\bre-?select(?:ed|ing)? (?:overwrites|reverts)",
+    "\\bselection method reverts",
+    "\\bstudio (?:says|shows) (?:it'?s |it is )?not visible",
+  ].join("|"),
+);
+
+/** Pick, capture and highlight wording that is about capture only with Studio in view (CAPTURE_CONTEXT). */
+const CAPTURE_WORDS = new RegExp(
+  [
+    "\\b(?:can't|cannot|can not|unable to|not able to|could not|couldn't|won't|doesn't|does not|didn't)\\s+(?:pick|capture|highlight|select)\\b",
+    "\\b(?:won't|will not|doesn't|does not|didn't|did not) let me\\s+(?:pick|capture|highlight|select)\\b",
+    "\\b(?:can't|cannot|can not|couldn't|could not|won't) be (?:picked|captured|highlighted|selected)\\b",
+    "\\b(?:picks?|selects?|highlights?|captures?)\\b[^.?!]{0,30}\\b(?:wrong|parent|whole|container)\\b",
+    "\\bselects? the (?:container|parent|row|wrapper) instead of\\b",
+    "\\b(?:yellow|highlight(?:ed)?) box (?:is )?on the wrong\\b",
+    "\\bno highlight when (?:i )?hover",
+    "\\bclicks? (?:do|does) nothing\\b",
+    "\\b(?:pick|select|captur)(?:e|es|ing)? (?:anything )?inside (?:the |an? )?(?:iframe|frame|embedded|shadow|web component)",
+    "\\bonly the whole (?:iframe|frame|component) (?:is |gets )?highlight",
+    "\\b(?:dropdown|menu|popup|pop-up|list) (?:closes|disappears|vanishes) when (?:i )?(?:try to )?(?:pick|capture)",
+    "\\bhighlight (?:is )?(?:behind|under|hidden by)\\b",
+    // A freeze is capture's only next to a pick or capture verb in the same clause (R1-M5, R2-m4); selecting in Studio's own lists is not a pick (R2-m5).
+    "\\b(?:freezes|hangs|is slow|unresponsive)\\b[^.?!;]{0,60}\\b(?:pick|captur|record)\\w*",
+    "\\b(?:pick|captur|record)\\w*\\b[^.?!;]{0,60}\\b(?:freezes|hangs|is slow|unresponsive)\\b",
+    "\\bstuck (?:on|in) capturing",
+  ].join("|"),
+);
+
+/** Studio or its picker in view: a user's own "can't select the element" is not capture (R1-M5). */
+const CAPTURE_CONTEXT =
+  /\bstudio\b|(?<!\b(?:date|colou?r|time|file|emoji)[- ]?)\b(?:element )?picker\b|\bwhile (?:picking|capturing|recording)\b|\bcapture mode\b|\bcaptur(?:e|ing) (?:the |a )?step\b/;
+
+/**
+ * End-user and off-topic wording that shares capture's verbs. A date or
+ * colour picker is not Studio's picker (CAPTURE_CONTEXT), but capturing one
+ * is still a capture ask; only capturing a screenshot is excluded (R1-m8).
+ */
+const NOT_CAPTURE =
+  /\b(?:pick|select)(?:s|ing)? (?:a |an |the )?(?:value|option|date(?![- ]?picker)|time(?![- ]?picker)|colou?r(?![- ]?picker)|file(?![- ]?picker)|entry)\b|\b(?:take|takes|taking|capture|captures|capturing|grab|grabbing) (?:a |the )?screenshot\b/;
+/** Preview plays content: its highlight and selection are the player's, unless the message also asks to capture or pick. */
+const PREVIEW = /\bpreview\b/;
+const CAPTURE_VERB =
+  /\b(?:captur(?:e|es|ed|ing)|pick(?:s|ed|ing)?(?! up\b)|record(?:s|ed|ing)?)\b/;
+/** A date, colour, time, file or emoji picker is Studio's own control, unless it is what is being captured (R2-M9). */
+const NAMED_PICKER = /\b(?:date|colou?r|time|file|emoji)[- ]?picker\b/;
+const PICKER_AS_OBJECT =
+  /\b(?:captur\w*|pick|select|highlight)\s+(?:the |a |an |this )?(?:date|colou?r|time|file|emoji)[- ]?picker\b/;
+/** "Cannot select any element on the page": page-wide, whatever item the message names. */
+const ANY_ELEMENT = /\b(?:select|pick|capture)\s+any(?:thing| elements?)\b/;
+
+function isCaptureAsk(lower: string): boolean {
+  if (NOT_CAPTURE.test(lower)) return false;
+  if (PREVIEW.test(lower) && !CAPTURE_VERB.test(lower)) return false;
+  if (NAMED_PICKER.test(lower) && !PICKER_AS_OBJECT.test(lower)) return false;
+  return (
+    CAPTURE_TERMS.test(lower) ||
+    (CAPTURE_WORDS.test(lower) && CAPTURE_CONTEXT.test(lower))
+  );
+}
+
+/**
+ * Capture wording about a named item or step is the selector check with the
+ * CAP rows; with none named, "cannot select any element" stays the page
+ * check and the rest is left to the model.
+ */
+function captureRoute(
+  message: string,
+  lower: string,
+  chosen?: ContentKind,
+): Route | undefined {
+  if (!isCaptureAsk(lower)) return undefined;
+  // "Cannot pick anything": page-wide, wherever it is said (R2-m6).
+  if (ANY_ELEMENT.test(lower)) return { packId: "page-readiness" };
+  const kind =
+    chosen ??
+    kindIn(lower) ??
+    (stepNumberIn(lower) > 0 ? "workflow" : undefined);
+  if (!kind) {
+    return PAGE_SELECTION.test(lower)
+      ? { packId: "page-readiness" }
+      : undefined;
+  }
+  return { ...elementRoute(message, kind, chosen), capture: true };
 }
 
 /**
@@ -302,6 +460,59 @@ function wordingOf(lower: string): string {
 const GREEN_IN_STUDIO = /\b(?:green|valid(?:ates)?) in studio\b/;
 
 /**
+ * An ask to audit the Admin configuration: the published settings, not one
+ * item. Every phrase but "config issue" names what is configured (the app,
+ * widget, tenant, Apty, Admin), so "the tooltip settings", "is the SSO
+ * configured correctly" or "a misconfigured segment" stay with their own
+ * route, and Admin's own pages ("the admin settings page is blank") are
+ * Admin UI, not its configuration. "Error" is left to the logs check.
+ */
+const SCOPE = String.raw`(?:application|app|widget|tenant|apty|admin|dom)`;
+const ADMIN_ASK = new RegExp(
+  [
+    String.raw`\badmin (?:config(?:uration)?s?|settings?|side)\b(?! (?:page|screen|tab|ui)\b)`,
+    String.raw`\b(?:check|audit|review|verify|validate|inspect|go through|look (?:at|over)|sanity[- ]check)\b[^.?!]{0,40}?\b${SCOPE}\s+(?:config(?:uration)?s?|settings?|set ?up)\b`,
+    String.raw`\b(?:is|are) (?:the |our |this |my )?${SCOPE}\b[^.?!]{0,20}?\bconfigured (?:right|correctly|properly)\b`,
+    String.raw`\b${SCOPE} (?:is |seems |looks )?(?:misconfigur\w*|m[i]s-configur\w*|wrong(?:ly)? configured)\b`,
+  ].join("|"),
+  "gi",
+);
+/** Unscoped, so only when the message names no content item. */
+const CONFIG_ISSUE = /\bconfig(?:uration)? (?:issue|problem)s?\b/gi;
+
+/**
+ * Admin's own UI failing to save is an Admin bug, not its configuration
+ * (R1-m6); "after saving the admin settings" is still an audit (R2-m13).
+ */
+const SAVE_FAILS = String.raw`(?:not saved|(?:isn't|aren't|wasn't|weren't|is not|are not) saved|(?:won't|doesn't|does not|didn't|can't|cannot|unable to|fails? to|failed to) save)`;
+const ADMIN_UI_SAVE = new RegExp(
+  String.raw`\badmin\b[^.?!]{0,40}\b${SAVE_FAILS}\b|\b${SAVE_FAILS}\b[^.?!]{0,40}\badmin\b`,
+);
+
+/** The message without its Admin-audit wording, or undefined when it has none. */
+function withoutAdminAsk(message: string): string | undefined {
+  const lower = message.toLowerCase();
+  if (HOW_TO.test(lower) || STUDIO_UI.test(lower) || ADMIN_UI_SAVE.test(lower))
+    return undefined;
+  const pattern =
+    kindIn(lower) === undefined
+      ? new RegExp(`${ADMIN_ASK.source}|${CONFIG_ISSUE.source}`, "gi")
+      : new RegExp(ADMIN_ASK.source, "gi");
+  // Wording inside the item's own name ("the workflow called Admin settings
+  // sync") is the name, not an ask: it stays, and only the rest is read (R1-m6).
+  const name = itemName(message);
+  const at = name ? message.indexOf(name) : -1;
+  const outside = (text: string) => text.replace(pattern, " ");
+  const rest =
+    name && at >= 0
+      ? `${outside(message.slice(0, at))}${name}${outside(message.slice(at + name.length))}`
+      : outside(message);
+  return rest === message ? undefined : rest;
+}
+
+const ADMIN_ROUTE: Route = { packId: "widget-not-visible" };
+
+/**
  * The pack, kind and item a message asks about, or undefined to leave it to
  * the model. `chosen` is the kind the SE picked for a message that names two
  * (`kindChoicesIn`).
@@ -313,6 +524,10 @@ export function routeSymptom(
   const lower = message.toLowerCase();
   // A request to investigate wants the model's investigation, not a fixed check.
   if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return undefined;
+  const rest = withoutAdminAsk(message);
+  if (rest !== undefined) return routeSymptom(rest, chosen) ?? ADMIN_ROUTE;
+  const capture = captureRoute(message, lower, chosen);
+  if (capture) return capture;
   if (
     NOT_A_SYMPTOM.test(wordingOf(lower)) ||
     (STUDIO_UI.test(lower) &&
@@ -383,8 +598,14 @@ const LAUNCHED =
 const BROKEN =
   /\bnot\b|n't\b|\bnever\b|\bno longer\b|\bstopped\b|\bbroken\b|\bfails?\b|\bfailing\b/;
 /** A step that is stuck, broken, on the wrong element, ends early or takes the wrong branch (S-STEP). */
-const STEP_PROBLEM =
-  /\bstep\s*\d*\b[^.?!]{0,40}\b(?:stuck|broken|break|hangs?|freezes?|freezing|frozen|wrong (?:element|place|branch)|ends? (?:early|too soon)|skips?|jumps?|spinn)|\b(?:stuck|hangs?|ends? early|wrong branch|broken|breaking|failing|failed)\b[^.?!]{0,30}\bstep\b/;
+const STEP_PROBLEM = new RegExp(
+  [
+    "\\bstep\\s*\\d*\\b[^.?!]{0,40}\\b(?:stuck|broken|break|hangs?|freezes?|freezing|frozen|wrong (?:element|place|branch)|ends? (?:early|too soon)|skips?|jumps?|spinn)",
+    "\\b(?:stuck|hangs?|ends? early|wrong branch|broken|breaking|failing|failed)\\b[^.?!]{0,30}\\bstep\\b",
+    STEP_NOT_SHOWN,
+    WORKFLOW_ERROR,
+  ].join("|"),
+);
 
 /** A validation that does not run (with "validation" in the message). */
 const VALIDATION_IDLE =
@@ -624,10 +845,18 @@ export function routeSymptoms(
 ): SymptomRoute[] {
   const lower = message.toLowerCase();
   if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return [];
+  const rest = withoutAdminAsk(message);
+  if (rest !== undefined) {
+    const others = routeSymptoms(rest, chosen);
+    return [...others, { symptom: "S-ADMIN", route: ADMIN_ROUTE }];
+  }
   const found: SymptomRoute[] = [];
   const add = (symptom: SymptomId, route: Route) => {
-    if (!found.some((f) => f.symptom === symptom))
-      found.push({ symptom, route });
+    const at = found.findIndex((f) => f.symptom === symptom);
+    if (at < 0) found.push({ symptom, route });
+    // The capture-flagged route wins the de-duplication (R1-m7).
+    else if ("capture" in route && route.capture)
+      found[at] = { symptom, route };
   };
   const kind = chosen ?? kindIn(lower);
   const workflow = kind === "workflow" || (!kind && FAILS_AT_STEP.test(lower));
@@ -788,8 +1017,12 @@ export function routeCheck(
         ? { packId: "logs-and-errors", about404: true }
         : { packId: "logs-and-errors" };
     case "element-not-found":
+      // Run checks and Re-check keep the capture rows of a capture ask (R1-m7).
       return kind
-        ? elementRoute(message, kind, request.kind ? kind : undefined)
+        ? {
+            ...elementRoute(message, kind, request.kind ? kind : undefined),
+            ...(isCaptureAsk(lower) ? { capture: true as const } : {}),
+          }
         : undefined;
     case "content-not-visible": {
       const query =

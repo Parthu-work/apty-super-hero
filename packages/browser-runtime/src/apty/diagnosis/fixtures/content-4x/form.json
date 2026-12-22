@@ -3,6 +3,7 @@
     "id": 3101,
     "name": "Account page",
     "frameIdentificationType": 3,
+    "URI": "/accounts",
     "formIdentification": [],
     "disableElementsSets": [
       { "id": 6001, "name": "Save button", "elements": [] }

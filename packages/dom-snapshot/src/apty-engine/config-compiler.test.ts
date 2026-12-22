@@ -503,7 +503,35 @@ describe("compileIgnoreRules (rule-node-to-snippet.helpers.spec.ts)", () => {
       ["an unclosed character class", condition("id", "regex", "[a")],
       ["a pattern that does not compile", condition("id", "regex", "(")],
     ])("reports %s as not parsing", (_, node) => {
-      expect(compileIgnoreRules(node)).toEqual({ status: "does-not-parse" });
+      expect(compileIgnoreRules(node)).toMatchObject({
+        status: "does-not-parse",
+      });
+    });
+
+    it("names the first condition whose code does not parse, as stored", () => {
+      const result = compileIgnoreRules(
+        group(
+          "OR",
+          condition("id", "regex", "^ok$"),
+          condition("className", "contains", "["),
+          condition("id", "regex", "("),
+        ),
+      );
+      expect(result).toEqual({
+        status: "does-not-parse",
+        broken: { key: "className", operator: "contains", value: "[" },
+      });
+      expect(
+        compileDomConfig(
+          domConfigSchema({
+            ignoreElementSelectionConditions: condition("id", "regex", "("),
+          }),
+        ).issues,
+      ).toContainEqual({
+        code: "ignore-rules-do-not-parse",
+        field: "ignoreElementSelectionConditions",
+        condition: { key: "id", operator: "regex", value: "(" },
+      });
     });
 
     it("reads a quoted value as a JavaScript string literal, so its escapes apply (snippet :11-12)", () => {
@@ -689,6 +717,7 @@ describe("compileDomConfig", () => {
       {
         code: "ignore-rules-do-not-parse",
         field: "ignoreElementSelectionConditions",
+        condition: { key: "id", operator: "regex", value: "" },
       },
       { code: "uninterpretable-function", field: "ignoreSelectorIdFunction" },
       { code: "uninterpretable-function", field: "screenTokenFunction" },

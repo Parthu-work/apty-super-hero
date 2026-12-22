@@ -525,3 +525,42 @@ describe("the os, browser, device and country sources (D-UA: no dependency)", ()
     expect(countryOfTimezone("Antarctica/Troll")).toBeNull();
   });
 });
+
+describe("a window path written as JavaScript (5.x segment rule)", () => {
+  it("says the player looks up '__preload?' as a name and how to write it", () => {
+    const pass = evaluatePass(
+      [
+        rule(
+          cond(
+            "window",
+            "window.top.__preload?.aadLoginHint",
+            "eq",
+            "user@example.com",
+          ),
+        ),
+      ],
+      {
+        window: {
+          "window.top.__preload?.aadLoginHint": {
+            known: true,
+            value: undefined,
+          },
+        },
+      },
+      directRegex,
+    );
+    expect(pass.results.r1).toBe(false);
+    expect(pass.traces.r1?.[0]?.note).toBe(
+      'the player splits the path at each "." and looks up "__preload?" as a name, so it is never set: write window.top.__preload.aadLoginHint',
+    );
+  });
+
+  it("adds nothing to a plain path", () => {
+    const pass = evaluatePass(
+      [rule(cond("window", "user.role", "eq", "admin"))],
+      { window: { "user.role": { known: true, value: "admin" } } },
+      directRegex,
+    );
+    expect(pass.traces.r1?.[0]?.note).toBeUndefined();
+  });
+});

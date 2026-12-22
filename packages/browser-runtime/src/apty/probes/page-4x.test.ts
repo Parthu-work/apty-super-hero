@@ -59,6 +59,10 @@ describe("readPage4xOnTab: the page's mode and segment-script keys", () => {
     vi.doMock("./page-csp.js", () => ({
       pageCspBlocksEval: async () => undefined,
       pageCspAllows: async () => ({}),
+      pageCspOf: async () => ({
+        policies: ["require-trusted-types-for 'script'"],
+        headerRead: true,
+      }),
     }));
     const worlds: unknown[] = [];
     (globalThis as { chrome?: unknown }).chrome = {
@@ -82,6 +86,7 @@ describe("readPage4xOnTab: the page's mode and segment-script keys", () => {
       segmentData: { state: "keys", keys: ["tier"] },
     });
     expect(injected.worlds).toEqual([undefined, "MAIN"]);
+    expect(injected.read?.csp?.headerRead).toBe(true);
     const extension = await readFor("extension");
     expect(extension.read?.mode).toBe("extension");
     expect(extension.read?.segmentData).toBeUndefined();
@@ -89,10 +94,10 @@ describe("readPage4xOnTab: the page's mode and segment-script keys", () => {
     expect((await readFor()).read?.mode).toBeUndefined();
   });
 
-  it("D-20: says self-hosted only for an Extension-mode Client whose config says so", async () => {
+  it("D-20: says whether an Extension-mode Client is self-hosted, and nothing for an injected one", async () => {
     const own = await readFor("extension", { isSelfHosted: true });
     expect(own.read?.selfHosted).toBe(true);
-    expect((await readFor("extension")).read?.selfHosted).toBeUndefined();
+    expect((await readFor("extension")).read?.selfHosted).toBe(false);
     const injected = await readFor("injected", { isSelfHosted: true });
     expect(injected.read?.selfHosted).toBeUndefined();
   });

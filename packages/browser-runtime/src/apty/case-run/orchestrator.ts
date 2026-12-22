@@ -28,6 +28,7 @@ export interface CaseGroup<Page> {
     evidence: ClientEvidence;
     symptoms: readonly SymptomId[];
     query?: string;
+    step?: number;
     page: Page;
     now: number;
   }): GroupOutput;
@@ -37,6 +38,8 @@ export interface CaseRunInput<Page> {
   version: "4.x" | "5.x";
   symptoms: readonly SymptomId[];
   query?: string;
+  /** The workflow step the SE named, 1-based. */
+  step?: number;
   groups: readonly CaseGroup<Page>[];
   /** Reads content files through the case's one replay (each file fetched once per case). */
   load(names: readonly string[]): Promise<ClientEvidence>;
@@ -105,6 +108,28 @@ const EMPTY: ClientEvidence = {
   files: {},
 };
 
+/**
+ * R2-m3: the Scripts group always gives CAP-02 (Ignore Selector conditions
+ * that do not compile), since the element check stops before it when the
+ * item or step is not found; where the element check gave it too, the
+ * Scripts copy is dropped.
+ */
+function withoutScriptsCap02(
+  rows: ChecklistRow[],
+  causes: GroupOutput["causes"],
+): { rows: ChecklistRow[]; causes: GroupOutput["causes"] } {
+  const elsewhere = rows.some(
+    (r) => r.ruleId === "CAP-02" && r.group !== "Scripts",
+  );
+  if (!elsewhere) return { rows, causes };
+  const fromScripts = (x: { ruleId?: string; group: string }) =>
+    x.ruleId === "CAP-02" && x.group === "Scripts";
+  return {
+    rows: rows.filter((r) => !fromScripts(r)),
+    causes: causes.filter((c) => !fromScripts(c)),
+  };
+}
+
 export async function runCase<Page>(
   input: CaseRunInput<Page>,
 ): Promise<CaseRunResult> {
@@ -128,6 +153,7 @@ export async function runCase<Page>(
         evidence,
         symptoms,
         ...(input.query ? { query: input.query } : {}),
+        ...(input.step ? { step: input.step } : {}),
         page,
         now: input.now,
       }),
@@ -155,13 +181,14 @@ export async function runCase<Page>(
       version,
     });
   });
-  for (const row of rows) input.onRow?.(row);
+  const merged = withoutScriptsCap02(rows, causes);
+  for (const row of merged.rows) input.onRow?.(row);
   const noData = input.noDataOf?.(evidence);
   return aggregate({
     version,
     symptoms,
-    rows,
-    causes,
+    rows: merged.rows,
+    causes: merged.causes,
     ...(noData ? { noData } : {}),
     ...(input.previous ? { previous: input.previous } : {}),
   });

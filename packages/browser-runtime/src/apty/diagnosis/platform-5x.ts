@@ -25,7 +25,9 @@
  *   `utilities/src/dom/wcag/use-focus-trap.ts:12-35`).
  */
 import { type CheckGroup, STEP_WAIT_TIME_FROM } from "@apty/agent-core";
+import type { PageBuiltIns } from "../probes/page-built-ins.js";
 import type { Finding } from "./check-group.js";
+import { ignoreDomFindings5x } from "./ignore-dom.js";
 import { isRec, jsonOf, type Rec } from "./pack-kit.js";
 import type { ClientEvidence, RuleId } from "./types.js";
 
@@ -144,6 +146,48 @@ export function extensionHostFindings(page: {
   });
 }
 
+/**
+ * The page replaced browser built-ins the player calls (inferred from support
+ * cases, not from the player's code): with Prototype.js 1.6's
+ * `Function.prototype.bind`, which cannot construct classes, and with
+ * SmartClient's `Set`, the 5.x widget never started. With the widget on the
+ * page the player started anyway, so the row only informs.
+ */
+export function replacedBuiltInFindings(page: {
+  builtIns?: PageBuiltIns;
+  widgetPresent?: boolean;
+}): Finding[] {
+  const replaced = page.builtIns?.replaced ?? [];
+  if (replaced.length === 0) return [];
+  const library = page.builtIns?.prototypeJs
+    ? ` (Prototype.js ${page.builtIns.prototypeJs})`
+    : "";
+  const names = replaced.slice(0, 6).join(", ");
+  const base = {
+    ...row("LD5-ENV-01", "ENV-01", "Load", "built-ins"),
+    evidence: [`page: ${replaced.join(", ")}${library}`],
+  };
+  if (page.widgetPresent === true) {
+    return [
+      {
+        ...base,
+        label: `The page replaces ${names}${library}; the widget started anyway`,
+        status: "info",
+      },
+    ];
+  }
+  return [
+    {
+      ...base,
+      label: `The page replaces ${names}${library}`,
+      status: "unknown",
+      candidate: true,
+      reason: `The page's own code replaces ${names}, which the player expects to be the browser's. On other pages that replaced Function.prototype.bind (Prototype.js 1.6) or Set (SmartClient) the 5.x widget never started, with no error in the console (seen in support cases, not read from the player's code).`,
+      fix: "Compare with a page of the same application that does not load the library: if the widget shows there, send the page and library version to Apty engineering.",
+    },
+  ];
+}
+
 const USER_FILE_SUBJECTS = new Set(["user-file", "overwrite", "save"]);
 
 /** C-6: the user-file rows say "?" for a self-hosted player, which never reads or writes that file. */
@@ -188,9 +232,14 @@ export function domConfigFindings(evidence: ClientEvidence): Finding[] {
     evidence: [`app-data.json: ${subject}`],
   });
   const out: Finding[] = [];
+  // ADM5-03 owns the verdict when a condition matches <html> or <body>.
+  const pageWide = ignoreDomFindings5x(evidence).some(
+    (finding) => finding.status === "fail",
+  );
   if (
     dom.ignoreDomChangeConditions !== null &&
-    dom.ignoreDomChangeConditions !== undefined
+    dom.ignoreDomChangeConditions !== undefined &&
+    !pageWide
   ) {
     out.push({
       ...base("domConfig.ignoreDomChangeConditions"),
@@ -200,7 +249,7 @@ export function domConfigFindings(evidence: ClientEvidence): Finding[] {
       candidate: true,
       reason:
         "The player looks for a step's element again after each DOM change, but drops changes inside an element these conditions match or inside its children. A step whose element appears there is found only after another change, a scroll or a resize.",
-      fix: "If the step's element is inside one of those elements, narrow the conditions in the application's DOM settings, publish and reload.",
+      fix: "If the step's element is inside one of those elements, narrow the conditions in Admin, Application settings → Configuration → DOM analysis → Ignore DOM events; saving republishes app-data.json, then reload.",
     });
   }
   if (typeof dom.domDebounceTime === "number") {

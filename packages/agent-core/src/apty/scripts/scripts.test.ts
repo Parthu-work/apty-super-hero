@@ -92,6 +92,131 @@ describe("staticFacts", () => {
   });
 });
 
+describe("staticFacts: page globals, element results and polling", () => {
+  it("SCR-06: lists names used but never declared, skipping built-ins, the player's $ and the wrapper's parameters", () => {
+    const read = facts(
+      "var row = g_form.getValue('x'); const { a } = Ext; function f(p) { return p + local } let local = 1; x = 2; " +
+        "if (typeof NOW !== 'undefined') {} for (const k of [1]) { k } " +
+        "return $('#a')[0] || document.body || new KeyboardEvent('k') || HTMLElement || TypeError || row || a || x || label",
+      WRAPPERS["async-5x"],
+    );
+    // NOW is only tested with typeof: the script expects it may be missing.
+    expect(read.globalReads).toEqual(["g_form", "Ext", "label"]);
+    // R1-C SCR-06: chrome and event are the browser's; typeof-guarded names are expected to be missing.
+    expect(
+      facts(
+        "return window.Intl && Node && chrome && event && jQuery",
+        WRAPPERS["async-5x"],
+      ).globalReads,
+    ).toEqual(["jQuery"]);
+    // R2-M5: a name used beyond its typeof guard is still read; one only tested with typeof is not.
+    const guarded = facts(
+      "if (typeof module === 'undefined' && typeof g_form !== 'undefined') return g_form.x; return 1",
+      WRAPPERS["async-5x"],
+    );
+    expect(guarded.globalReads).toEqual(["g_form"]);
+    expect(guarded.guardedReads).toEqual(["g_form"]);
+    expect(
+      facts(
+        "label: for (;;) { break label } return apty.x",
+        WRAPPERS["async-5x"],
+      ).globalReads,
+    ).toEqual([]);
+    expect(facts("return { jQuery: 1, b: c.jQuery }").globalReads).toEqual([
+      "c",
+    ]);
+    expect(
+      facts("letzNavApi.flow.next()", WRAPPERS["step-4x"]).globalReads,
+    ).toEqual([]);
+  });
+
+  it("SCR-06: a lower-case name ending like an interface is the page's; Function and escape are built in", () => {
+    expect(
+      facts(
+        "return userList.length + nowMap.x + targetElement.id + String(new Function('a', 'return a')) + escape('x') + MouseEvent.name",
+      ).globalReads,
+    ).toEqual(["userList", "nowMap", "targetElement"]);
+  });
+
+  it("SCR-06: lists page globals read through top or parent, not the DOM they share", () => {
+    expect(
+      facts(
+        "return top.app.user || window.parent.tier || top.document.title || parent.location.href",
+      ).topReads,
+    ).toEqual(["top.app", "parent.tier"]);
+  });
+
+  it("SCR-24: names returns that are never one element, and leaves the ones that may be", () => {
+    const kinds = (source: string) => facts(source).notElementReturns;
+    expect(kinds("return document.querySelectorAll('a')")).toEqual(["list"]);
+    expect(kinds("return document.getElementsByClassName('a')")).toEqual([
+      "list",
+    ]);
+    expect(kinds("return $('#a')")).toEqual(["jquery"]);
+    expect(kinds("return jQuery('#a').closest('tr').find('td')")).toEqual([
+      "jquery",
+    ]);
+    expect(kinds("return '#save'")).toEqual(["primitive"]);
+    expect(kinds("return [el]")).toEqual(["array"]);
+    for (const fine of [
+      "return $('#a')[0]",
+      "return $('#a').get(0)",
+      "return document.querySelector('a').closest('tr')",
+      "return document.querySelectorAll('a')[1]",
+      "return null",
+      "return el",
+      "function f(){ return '#x' } return document.querySelector(f())",
+      "return $('td').toArray().find((t) => t.id)",
+      "return $('#grid')[0].closest('tr')",
+      "return $('#a').get(0).parentElement.closest('div')",
+    ]) {
+      expect(kinds(fine), fine).toEqual([]);
+    }
+  });
+
+  it("SCR-23: a for's init, a for-of's list and a loop with a literal bound do not poll", () => {
+    const polls = (source: string) =>
+      facts(source, WRAPPERS["async-5x"]).awaitsInLoop;
+    expect(polls("for (const x of await getList()) { x() } return true")).toBe(
+      false,
+    );
+    expect(
+      polls("for (let i = await start(); ; i++) { i() } return true"),
+    ).toBe(false);
+    expect(
+      polls(
+        "for (let i = 0; i < 3; i++) { await new Promise((r) => setTimeout(r, 100)) } return true",
+      ),
+    ).toBe(false);
+    expect(
+      polls(
+        "for (let i = 0; !document.querySelector('#a'); i++) { await new Promise((r) => setTimeout(r, 100)) } return true",
+      ),
+    ).toBe(true);
+  });
+
+  it("SCR-23: an await inside a loop of the script's own function", () => {
+    expect(
+      facts(
+        "while (!document.querySelector('#a')) { await new Promise((r) => setTimeout(r, 200)) } return true",
+        WRAPPERS["async-5x"],
+      ).awaitsInLoop,
+    ).toBe(true);
+    expect(
+      facts(
+        "await x; for (const k of ks) { k() } return true",
+        WRAPPERS["async-5x"],
+      ).awaitsInLoop,
+    ).toBe(false);
+    expect(
+      facts(
+        "for (const k of ks) { ks.map(async () => { await k }) } return true",
+        WRAPPERS["async-5x"],
+      ).awaitsInLoop,
+    ).toBe(false);
+  });
+});
+
 describe("inventory", () => {
   const files5: InventoryFile[] = [
     {
@@ -149,6 +274,25 @@ describe("inventory", () => {
     ]);
   });
 
+  it("SCR-06/5x, SCR-05/5x: rule, element and click scripts run isolated in Extension mode only; element scripts get no apty", () => {
+    const of = (mode: "extension" | "injected" | undefined) =>
+      inventory("5.x", files5, mode).map((s) => [
+        s.kind,
+        s.isolated === true,
+        s.aptyAbsent === true,
+      ]);
+    expect(of("extension")).toEqual([
+      ["rule", true, true],
+      ["element", true, true],
+      ["click", true, false],
+    ]);
+    expect(of("injected")).toEqual([
+      ["rule", false, true],
+      ["element", false, true],
+      ["click", false, false],
+    ]);
+  });
+
   it("lists 4.x rule, element, step and segment scripts, by the player's mode", () => {
     const files4: InventoryFile[] = [
       {
@@ -193,7 +337,7 @@ describe("inventory", () => {
 });
 
 describe("inventory: Block B script conditions", () => {
-  it("SCR-06/4x: Sval scripts are isolated in Extension mode only; step and segment scripts never", () => {
+  it("SCR-06/4x: Sval scripts, step scripts included, are isolated in Extension mode only; segment scripts never", () => {
     const files: InventoryFile[] = [
       {
         name: "rules.json",
@@ -223,11 +367,34 @@ describe("inventory: Block B script conditions", () => {
     expect(isolated("extension")).toEqual([
       ["rule", true],
       ["element", true],
-      ["step", false],
+      ["step", true],
       ["segment", false],
     ]);
     expect(isolated("injected").every(([, i]) => i === false)).toBe(true);
     expect(isolated(undefined).every(([, i]) => i === false)).toBe(true);
+  });
+
+  it("R1-M1: a 4.x injected step script runs in the player's own frame with the isolation bundle, and is open when that is not known", () => {
+    const files: InventoryFile[] = [
+      {
+        name: "flow-9.json",
+        json: [{ script: "return window.user.isAdmin && g_form" }],
+      },
+    ];
+    const step = (world: "page" | "apty-frame" | "unknown") =>
+      inventory("4.x", files, "injected", world)[0] as ScriptEntry;
+    const scr06 = (entry: ScriptEntry) =>
+      scriptVerdicts(entry).find((v) => v.ruleId === "SCR-06");
+
+    expect(scr06(step("apty-frame"))).toMatchObject({ status: "fail" });
+    expect(scr06(step("apty-frame"))?.summary).toMatch(
+      /the injected player's own frame/,
+    );
+    expect(scr06(step("unknown"))).toMatchObject({ status: "unknown" });
+    expect(scr06(step("page"))).toBeUndefined();
+    expect(
+      scr06(inventory("4.x", files, "extension")[0] as ScriptEntry)?.summary,
+    ).toMatch(/the extension's isolated world/);
   });
 
   it("SCR-14/5x: lists the DOM_CHANGE application scripts, awaited and merged only as a record", () => {
@@ -444,6 +611,193 @@ describe("scriptVerdicts", () => {
   const ids = (over: Partial<ScriptEntry>) =>
     scriptVerdicts(entry(over)).map((v) => v.ruleId);
 
+  it("R1-M2: SCR-24 fails only when no return can be the element; a falsy fallback is fine and a mixed script is a candidate", () => {
+    const scr24 = (source: string, version: "4.x" | "5.x" = "5.x") =>
+      scriptVerdicts(
+        entry({ kind: "element", result: "element", source, version }),
+      ).find((v) => v.ruleId === "SCR-24");
+    for (const fine of [
+      "var el = document.querySelector('#a'); if (!el) return false; return el",
+      "var el = document.querySelector('#a'); if (!el) return ''; return el",
+      "if (!window.x) return 0; return document.body",
+    ]) {
+      expect(scr24(fine, "4.x"), fine).toBeUndefined();
+    }
+    expect(
+      scr24("if (!window.x) return undefined; return document.body"),
+    ).toBeUndefined();
+    expect(scr24("return '#save'")).toMatchObject({ status: "fail" });
+    expect(scr24("return '#save'")?.inferred).toBeUndefined();
+    expect(scr24("const r = $('#a'); return r")).toMatchObject({
+      status: "fail",
+    });
+    expect(scr24("return $('#a').get()")?.summary).toMatch(/an array/);
+    const mixed = scr24(
+      "if (window.legacy) return $('#a'); return document.querySelector('#a')",
+    );
+    expect(mixed).toMatchObject({ status: "fail", inferred: true });
+    expect(mixed?.summary).toMatch(
+      /: on one path the script returns a jQuery object/,
+    );
+  });
+
+  it("R2-m1: in the Apty frame top. and parent. reads are live, and the fix reaches the page through parent", () => {
+    const frame = (source: string) =>
+      scriptVerdicts(
+        entry({
+          version: "4.x",
+          kind: "step",
+          wrapper: "step-4x",
+          source,
+          isolated: true,
+          aptyFrame: true,
+        }),
+      ).find((v) => v.ruleId === "SCR-06");
+    expect(frame("return top.g_form && parent.g_form")).toBeUndefined();
+    expect(frame("return g_form.x")?.fix).toContain("parent.g_form");
+  });
+
+  it("R2-M5: a guarded-and-used page global is an SCR-06 candidate in the isolated world, in 5.x and 4.x", () => {
+    const probe =
+      "return typeof g_form !== 'undefined' && g_form.getValue('x') === 'y'";
+    const scr06 = (over: Partial<ScriptEntry>) =>
+      scriptVerdicts(entry({ source: probe, ...over })).find(
+        (v) => v.ruleId === "SCR-06",
+      );
+    const five = scr06({});
+    expect(five).toMatchObject({ status: "fail", inferred: true });
+    expect(five?.summary).toContain("so the guarded branch never runs");
+    expect(
+      scr06({ version: "4.x", kind: "step", wrapper: "native-function" }),
+    ).toMatchObject({ inferred: true });
+    expect(
+      scriptVerdicts(
+        entry({ source: "return typeof module === 'undefined'" }),
+      ).some((v) => v.ruleId === "SCR-06"),
+    ).toBe(false);
+    expect(scr06({ source: "return g_form.x && typeof g_form" })).toMatchObject(
+      {
+        inferred: true,
+      },
+    );
+  });
+
+  it("R2-M4: in 5.x a false, '' or 0 return is handed on as the element and throws; null and undefined are no element", () => {
+    const scr24 = (source: string, version: "4.x" | "5.x" = "5.x") =>
+      scriptVerdicts(
+        entry({ kind: "element", result: "element", source, version }),
+      ).find((v) => v.ruleId === "SCR-24");
+    const probe =
+      "var el = document.querySelector('#a'); if (!el) return false; return el;";
+    expect(scr24(probe)).toMatchObject({ status: "fail", inferred: true });
+    expect(scr24(probe)?.summary).toContain("returns false");
+    expect(scr24(probe)?.fix).toBe("Return null when the element is missing.");
+    expect(scr24(probe, "4.x")).toBeUndefined();
+    for (const variant of [
+      "var el = document.querySelector('#a'); if (!el) return ''; return el;",
+      "var el = document.querySelector('#a'); if (!el) return 0; return el;",
+    ]) {
+      expect(scr24(variant), variant).toMatchObject({ inferred: true });
+    }
+    expect(scr24("return false")).toMatchObject({ status: "fail" });
+    expect(scr24("return false")?.inferred).toBeUndefined();
+    for (const none of [
+      "var el = document.querySelector('#a'); if (!el) return null; return el;",
+      "var el = document.querySelector('#a'); if (!el) return; return el;",
+    ]) {
+      expect(scr24(none), none).toBeUndefined();
+    }
+  });
+
+  it("R2-M7: SCR-24 follows a jQuery const only when it is the one binding of that name in the script's own function", () => {
+    const scr24 = (source: string) =>
+      scriptVerdicts(
+        entry({ kind: "element", result: "element", source }),
+      ).find((v) => v.ruleId === "SCR-24");
+    for (const probe of [
+      "if (window.legacy) { const el = $('#a'); el.hide(); } const el = document.querySelector('#a'); return el;",
+      "[1].forEach(function(){ const el = $('#a'); el.hide(); }); var el = document.querySelector('#b'); return el;",
+    ]) {
+      expect(scr24(probe), probe).toBeUndefined();
+    }
+    expect(scr24("const r = $('#a'); return r")).toMatchObject({
+      status: "fail",
+    });
+  });
+
+  it("R2-M6: a bounded loop awaiting a delay its text does not give as a number is a candidate", () => {
+    const scr23 = (source: string) =>
+      scriptVerdicts(entry({ source })).find((v) => v.ruleId === "SCR-23");
+    for (const probe of [
+      "const wait=(ms)=>new Promise(r=>setTimeout(r,ms)); let n=0; while(n++<100){ if(document.querySelector('#a')) return true; await wait(1000) }",
+      "const D=1000; let n=0; while(n++<100){ await new Promise(r=>setTimeout(r,D)) }",
+      "function sleep(ms){ return new Promise(r=>setTimeout(r,ms)) } for (let i=0;i<100;i++){ await sleep(1000) }",
+      "for(;;){ await fetch('/x') }",
+    ]) {
+      expect(scr23(probe), probe).toMatchObject({
+        status: "fail",
+        inferred: true,
+      });
+    }
+    expect(
+      scr23(
+        "for (const id of ['a', 'b']) { await new Promise((r) => setTimeout(r, 100)) } return true",
+      ),
+    ).toBeUndefined();
+  });
+
+  it("R2-M6 (optional part): nested bounded loops multiply their passes", () => {
+    const [row] = scriptVerdicts(
+      entry({
+        source:
+          "for (let i = 0; i < 10; i++) { for (let j = 0; j < 5; j++) { await new Promise((r) => setTimeout(r, 200)) } } return true",
+      }),
+    );
+    expect(row).toMatchObject({ ruleId: "SCR-23", status: "fail" });
+    expect(row?.evidence).toContain("loop passes × delay ≈ 10000 ms");
+  });
+
+  it("R1-C SCR-23: judges a loop by its passes times its wait, and an open while loop as polling", () => {
+    const wait = (ms: number) =>
+      `await new Promise((r) => setTimeout(r, ${ms}))`;
+    expect(
+      ids({
+        source: `let n = 0; while (n++ < 10) { ${wait(100)} } return true`,
+      }),
+    ).not.toContain("SCR-23");
+    expect(
+      ids({
+        source: `for (const id of ['a', 'b']) { ${wait(100)} } return true`,
+      }),
+    ).not.toContain("SCR-23");
+    const [long] = scriptVerdicts(
+      entry({
+        source: `for (let i = 0; i < 100; i++) { ${wait(1000)} } return true`,
+      }),
+    );
+    expect(long).toMatchObject({ ruleId: "SCR-23", status: "fail" });
+    expect(long?.summary).toMatch(/about 100 s in all/);
+    // R2 nit: a counter's passes run from its start, not from 0.
+    for (const [loop, passes] of [
+      ["let i = 90; i < 100; i++", 10],
+      ["let i = 10; i > 0; i--", 10],
+      ["let i = 0; i <= 10; i += 5", 3],
+    ] as const) {
+      const [row] = scriptVerdicts(
+        entry({ source: `for (${loop}) { ${wait(2000)} } return true` }),
+      );
+      expect(row?.evidence, loop).toContain(
+        `loop passes × delay ≈ ${passes * 2000} ms`,
+      );
+    }
+    const poll = scriptVerdicts(
+      entry({
+        source: "while (true) { if (await fetch('/x')) break } return true",
+      }),
+    ).find((v) => v.ruleId === "SCR-23");
+    expect(poll).toMatchObject({ status: "fail", inferred: true });
+  });
+
   it("SCR-23/5x: a script that waits 5 s or more before its result is read as null by the player; a shorter wait is fine", () => {
     const [late] = scriptVerdicts(
       entry({
@@ -469,6 +823,102 @@ describe("scriptVerdicts", () => {
         source: "await new Promise((r) => setTimeout(r, 6000)); return true",
       }),
     ).not.toContain("SCR-23");
+  });
+
+  it("SCR-23/5x: a script that polls in a loop with setTimeout may outlast the player's 5 s; a loop of plain awaits is fine", () => {
+    const [poll] = scriptVerdicts(
+      entry({
+        source:
+          "let el; while (!(el = document.querySelector('#a'))) { await new Promise((r) => setTimeout(r, 250)) } return !!el",
+      }),
+    );
+    expect(poll).toMatchObject({
+      ruleId: "SCR-23",
+      status: "fail",
+      inferred: true,
+    });
+    expect(poll?.summary).toMatch(/waits in a loop/);
+    expect(
+      ids({
+        source:
+          "const out = {}; for (const k of ['a','b']) { out[k] = await apty.getWindowVar(k) } return out",
+        aptyAbsent: false,
+      }),
+    ).toEqual(["SCR-OK"]);
+  });
+
+  it("SCR-24: an element script whose result is never one element, worded per player", () => {
+    const element = (over: Partial<ScriptEntry>) =>
+      entry({
+        kind: "element",
+        field: "element custom script",
+        wrapper: "sync-5x",
+        sync: true,
+        result: "element",
+        isolated: false,
+        ...over,
+      });
+    const [list4x] = scriptVerdicts(
+      element({
+        version: "4.x",
+        wrapper: "sval-4x",
+        source: "return $('#save')",
+      }),
+    );
+    expect(list4x).toMatchObject({ ruleId: "SCR-24", status: "fail" });
+    expect(list4x?.inferred).toBeUndefined();
+    expect(list4x?.summary).toMatch(
+      /a jQuery object.*cannot read its box, logs the error and finds no element/,
+    );
+    expect(list4x?.fix).toMatch(/\.get\(0\)/);
+    const [value5x] = scriptVerdicts(element({ source: "return '#save'" }));
+    expect(value5x?.summary).toMatch(/a plain value.*without checking it/);
+    expect(value5x?.fix).toMatch(/not its selector/);
+    expect(
+      scriptVerdicts(
+        element({ source: "return document.querySelector('#save')" }),
+      ).map((v) => v.ruleId),
+    ).toEqual(["SCR-OK"]);
+    expect(
+      scriptVerdicts(
+        entry({
+          result: "boolean",
+          source: "return document.querySelectorAll('a').length > 0 && 'x'",
+        }),
+      ).map((v) => v.ruleId),
+    ).not.toContain("SCR-24");
+  });
+
+  it("SCR-06: bare page globals and top reads from the isolated world; $ in place of jQuery; nothing when not isolated", () => {
+    const [bare] = scriptVerdicts(
+      entry({
+        source: "return jQuery('#a').length > 0 && g_form.isNewRecord()",
+      }),
+    );
+    expect(bare).toMatchObject({ ruleId: "SCR-06", status: "fail" });
+    expect(bare?.summary).toMatch(/reads jQuery and more/);
+    expect(bare?.fix).toMatch(/Use \$, the jQuery the player gives scripts/);
+    expect(bare?.evidence).toContain("page globals: jQuery, g_form");
+    expect(ids({ source: "return top.app.user.isManager" })).toEqual([
+      "SCR-06",
+    ]);
+    expect(
+      ids({ isolated: false, source: "return g_form.isNewRecord()" }),
+    ).toEqual(["SCR-OK"]);
+  });
+
+  it("SCR-05/5x: an element script gets no apty", () => {
+    const [verdict] = scriptVerdicts(
+      entry({
+        kind: "element",
+        wrapper: "sync-5x",
+        sync: true,
+        result: "element",
+        aptyAbsent: true,
+        source: "return apty.el",
+      }),
+    );
+    expect(verdict?.summary).toMatch(/runs element scripts without it/);
   });
 
   it("SCR-01: empty, or the host's error page", () => {

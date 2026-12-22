@@ -54,9 +54,18 @@ export interface AptyPageConfig {
    */
   regExpUrlFlag?: boolean;
   isSelfHosted?: boolean;
-  /** 5.x Extension mode: the origins of `storageURL` and `aiBackendURL` in the Client's player-config.json (C-7). */
+  /** 5.x: `storageURL` and `aiBackendURL` from the Client's player-config.json (C-7) or the injected config. */
   storageURL?: string;
   aiBackendURL?: string;
+  /**
+   * 5.x Injected: the URLs the player loads from the page itself, which the
+   * page's CSP governs: its scripts, its storage frame, and the storage,
+   * analytics and AI hosts it fetches from (`storageURL` and `aiBackendURL` above).
+   */
+  widgetScript?: string;
+  iframeLocalStorageURL?: string;
+  eventGatewayURL?: string;
+  fontsURL?: string;
   /** 4.x: the app-urls the player matches before app-urls.json (`data-app-urls`, or config.json `appUrls`). */
   appUrls?: unknown;
   /** 4.x: config.json's app-urls were longer than the probe keeps, so a match on them may differ from the player's (A-18). */
@@ -158,10 +167,16 @@ function fiveInjected(
   if (main?.five) {
     const contentURL = str(main.five.contentURL);
     const tenantId = str(main.five.tenantId);
+    const iframeLocalStorageURL = str(main.five.iframeLocalStorageURL);
+    const widgetScript = str(main.widgetScript);
     const release = releaseFromPage({
-      iframeLocalStorageURL: str(main.five.iframeLocalStorageURL),
-      widgetScript: str(main.widgetScript) ?? null,
+      iframeLocalStorageURL,
+      widgetScript: widgetScript ?? null,
     });
+    const storageURL = str(main.five.storageURL);
+    const aiBackendURL = str(main.five.aiBackendURL);
+    const eventGatewayURL = str(main.five.eventGatewayURL);
+    const fontsURL = str(main.five.fontsURL);
     return contentURL && tenantId
       ? {
           version: "5.x",
@@ -171,6 +186,12 @@ function fiveInjected(
           pageUrl,
           isSelfHosted: main.five.isSelfHosted === true,
           ...(release ? { playerRelease: release } : {}),
+          ...(widgetScript ? { widgetScript } : {}),
+          ...(iframeLocalStorageURL ? { iframeLocalStorageURL } : {}),
+          ...(storageURL ? { storageURL } : {}),
+          ...(aiBackendURL ? { aiBackendURL } : {}),
+          ...(eventGatewayURL ? { eventGatewayURL } : {}),
+          ...(fontsURL ? { fontsURL } : {}),
         }
       : "no-config";
   }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { FrameRead4x } from "../probes/frame-elements-4x";
 import type { GroupOutput } from "./check-group";
 import { capture, evidenceFrom } from "./diagnosis-test-utils";
 import forms from "./fixtures/content-4x/form.json";
@@ -158,6 +159,80 @@ describe("4.x tooltip rows (TP4)", () => {
       at("absent"),
     );
     expect(candidate(css, "TP4-T4-03")).toBe(true);
+  });
+
+  it("T4-03: a framed tooltip is looked for in its frame; CS-2815: a cross-origin frame fails only for an injected player", () => {
+    const key = `tooltip-${TOOLTIP}`;
+    const inFrame = (
+      frame: Partial<FrameRead4x>,
+      mode?: PageFacts4x["mode"],
+    ): PageFacts4x => ({
+      htmlLang: "en",
+      storedLocale: null,
+      elements: { [key]: "absent" },
+      frames: [
+        {
+          depth: 1,
+          sameOriginAsTop: true,
+          sameOriginAsParent: true,
+          answered: true,
+          owner: {
+            ignoredId: false,
+            rte: false,
+            hidden: false,
+            inShadow: false,
+          },
+          skippedAbove: false,
+          elements: { [key]: "present" },
+          onPath: { [key]: true },
+          ...frame,
+        },
+      ],
+      ...(mode ? { mode } : {}),
+    });
+    const framed = (t: Rec) => {
+      t.iFramePath = "iframe#ln";
+    };
+    expect(row(run(framed, inFrame({})), "TP4-T4-03")?.status).toBe("pass");
+    const injected = run(
+      framed,
+      inFrame(
+        { sameOriginAsTop: false, sameOriginAsParent: false },
+        "injected",
+      ),
+    );
+    expect(row(injected, "TP4-T4-03")?.status).toBe("fail");
+    expect(row(injected, "TP4-T4-03")?.reason).toContain(
+      "a cross-origin frame 1 level deep",
+    );
+    expect(
+      row(
+        run(framed, inFrame({ sameOriginAsTop: false }, "extension")),
+        "TP4-T4-03",
+      )?.status,
+    ).toBe("pass");
+    expect(
+      row(run(framed, inFrame({ sameOriginAsTop: false })), "TP4-T4-03")
+        ?.status,
+    ).toBe("unknown");
+    expect(
+      row(
+        run(framed, inFrame({ answered: false, onPath: undefined })),
+        "TP4-T4-03",
+      )?.status,
+    ).toBe("unknown");
+    const deeper = run(framed, inFrame({ depth: 2, onPath: { [key]: false } }));
+    expect(row(deeper, "TP4-T4-03")?.status).toBe("fail");
+    expect(row(deeper, "TP4-T4-03")?.reason).toContain(
+      "this page has no frame that deep",
+    );
+    const renamed = run(framed, inFrame({ onPath: { [key]: false } }));
+    expect(candidate(renamed, "TP4-T4-03")).toBe(true);
+    const unnamed = run(undefined, inFrame({ onPath: {} }));
+    expect(row(unnamed, "TP4-T4-03")?.status).toBe("fail");
+    expect(row(unnamed, "TP4-T4-03")?.reason).toContain(
+      "it is in a same-origin frame 1 level deep",
+    );
   });
 
   it("T4-04: a rule is fail-open: missing from rules.json it never hides; else the engine decides", () => {

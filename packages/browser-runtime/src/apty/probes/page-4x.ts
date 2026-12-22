@@ -6,13 +6,28 @@
  * nine-point hit test. Runs no page code. Serialised on its own by
  * `chrome.scripting`, so it may use nothing from this module.
  */
+
 import type { SelectorRef } from "@apty/agent-core";
 import {
+  type FrameRead4x,
+  type FrameStep4x,
+  frameElements4xOnTab,
+  type IgnoreChain4x,
+} from "./frame-elements-4x.js";
+import { crossOriginFramesOnTab } from "./frame-urls.js";
+import {
   type CspAllows,
+  type PageCsp,
   pageCspAllows,
   pageCspBlocksEval,
+  pageCspOf,
 } from "./page-csp.js";
 import { type ScriptLookups, scriptLookupsOnTab } from "./script-lookups.js";
+import {
+  type ShadowRead4x,
+  type ShadowStep4x,
+  shadowElements4xOnTab,
+} from "./shadow-4x.js";
 import { tabAptyPage } from "./tab-page.js";
 import {
   type WorldReadRequest,
@@ -22,16 +37,22 @@ import {
 
 export interface Page4xRequest {
   baseTag?: string;
-  /** stepId → CSS (type 3) or XPath (type 4) selector. */
-  steps: Array<{ id: string; type: 3 | 4; selector: string }>;
+  /** stepId → CSS (type 3) or XPath (type 4) selector, and the frame it is looked for in. */
+  steps: FrameStep4x[];
   /** SCR-08: the scripts' element lookups, counted on the top frame. */
   lookups?: SelectorRef[];
   /** SCR-09: the window paths, storage keys and segment variables to look for. */
   worldReads?: WorldReadRequest;
+  /** F4-89/F4-90: the top page's picked steps that name shadow hosts, and its CSS steps. */
+  shadowSteps?: ShadowStep4x[];
+  /** ADM4-03: also read each found element's ignore chain. */
+  ignoreChain?: true;
 }
 
 export interface Page4xRead {
   url: string;
+  /** The parts of the address that changed since the document loaded (its navigation entry); absent when unknown. */
+  routeMoved?: ("path" | "search" | "hash")[];
   htmlLang?: string;
   browserLanguage?: string;
   storedLocale: string | null;
@@ -39,6 +60,12 @@ export interface Page4xRead {
   sessionFractions: string | null;
   baseTagPresent?: boolean;
   elements: Record<string, "present" | "not_visible" | "absent" | "unknown">;
+  /** ADM4-03: each found element's ignore chain, by step ID. */
+  chains?: Record<string, IgnoreChain4x>;
+  /** The same lookups in each child frame; absent when the frame tree was not read. */
+  frames?: FrameRead4x[];
+  /** F4-89/F4-90: each shadow step's lookup, by step ID. */
+  shadow?: Record<string, ShadowRead4x>;
   storageBlocked?: boolean;
   /**
    * `<letznav-app-player>` (`index.tsx:167-179`): absent, rendered, or an
@@ -59,6 +86,8 @@ export interface Page4xRead {
   cspMeta?: string;
   /** What the page CSP allows (SCR-12); empty when no policy is known. */
   cspAllows?: CspAllows;
+  /** The page's CSP policies (LD4-CSP-01); absent when none was read. */
+  csp?: PageCsp;
   /** The 4.x player's mode, from the page probe. */
   mode?: "extension" | "injected";
   /** SCR-11: the keys of the injected player's segment-script result. */
@@ -71,6 +100,11 @@ export interface Page4xRead {
   firefox?: boolean;
   /** D-20: the Client's config says self-hosted (`isSelfHosted`). */
   selfHosted?: boolean;
+  /** ADM4-01: the page's cross-origin frames, origin and path. */
+  frameUrls?: string[];
+  /** ADM4-02: the app-urls the page's config carries, which the player matches before app-urls.json. */
+  embeddedAppUrls?: unknown;
+  embeddedAppUrlsCut?: true;
   /** D-24, D-25: `#letznav-script`'s attributes. */
   snippet?: SnippetAttributes;
   /** D-23: `localStorage.apty_config.validTill` (inject/config.ts:29-34,113-121@bbb4cbc); null when there is none. */
@@ -215,13 +249,38 @@ export function readPage4xInPage(request: Page4xRequest): Page4xRead {
     }
     return hits >= 6 ? "present" : "not_visible";
   };
+  // ADM4-03 on the target: the element and those above it within its root,
+  // as the 4.x player's Ignore DOM events test reads each change's target
+  // (dom-tracking.service.ts:55-71). A shadow root ends the walk: a change
+  // made directly in it has no class, id or tag.
+  const chainOf = (el: Element | null): IgnoreChain4x | undefined => {
+    if (!el) return undefined;
+    const chain: IgnoreChain4x["elements"] = [];
+    let cut = false;
+    let at: Element | null = el;
+    while (at && chain.length < 200) {
+      const className = (at as HTMLElement).className;
+      const cls = typeof className === "string" ? className : "";
+      if (cls.length > 2000 || at.id.length > 2000) cut = true;
+      chain.push({
+        tag: at.tagName.toLowerCase(),
+        id: at.id.slice(0, 2000),
+        className: cls.slice(0, 2000),
+      });
+      at = at.parentElement;
+    }
+    if (at) cut = true;
+    return cut ? { elements: chain, cut: true } : { elements: chain };
+  };
   // Step IDs are Apty content's: no prototype, so any ID is an own key.
   const elements: Page4xRead["elements"] = Object.create(null);
+  const chains: Record<string, IgnoreChain4x> = Object.create(null);
   for (const step of request.steps.slice(0, 200)) {
     try {
-      elements[step.id] = stateOf(
-        elementOf(step.type, step.selector.slice(0, 2048)),
-      );
+      const el = elementOf(step.type, step.selector.slice(0, 2048));
+      elements[step.id] = stateOf(el);
+      const chain = request.ignoreChain ? chainOf(el) : undefined;
+      if (chain) chains[step.id] = chain;
     } catch {
       elements[step.id] = "unknown";
     }
@@ -250,8 +309,23 @@ export function readPage4xInPage(request: Page4xRequest): Page4xRead {
     scriptDirective.includes("'unsafe-inline'") &&
     !/'nonce-|'sha(256|384|512)-|'strict-dynamic'/.test(scriptDirective);
   const lang = document.documentElement.getAttribute("lang");
+  let routeMoved: ("path" | "search" | "hash")[] | undefined;
+  try {
+    const entry = performance.getEntriesByType("navigation")[0];
+    const loaded = entry?.name ? new URL(entry.name) : undefined;
+    const now = new URL(location.href);
+    if (loaded && loaded.origin === now.origin) {
+      routeMoved = [];
+      if (loaded.pathname !== now.pathname) routeMoved.push("path");
+      if (loaded.search !== now.search) routeMoved.push("search");
+      if (loaded.hash !== now.hash) routeMoved.push("hash");
+    }
+  } catch {
+    routeMoved = undefined;
+  }
   return {
     url: location.href.slice(0, 4096),
+    ...(routeMoved ? { routeMoved } : {}),
     ...(lang ? { htmlLang: lang.slice(0, 32) } : {}),
     ...(navigator.language
       ? { browserLanguage: navigator.language.slice(0, 32) }
@@ -268,6 +342,7 @@ export function readPage4xInPage(request: Page4xRequest): Page4xRead {
         }
       : {}),
     elements,
+    ...(request.ignoreChain ? { chains } : {}),
     ...(storageBlocked ? { storageBlocked } : {}),
     ...(configValidTill !== undefined ? { configValidTill } : {}),
     ...(snippetScript
@@ -313,9 +388,20 @@ export async function readPage4xOnTab(
     const read = first?.result as Page4xRead | undefined;
     if (!read) return undefined;
     const { cspMeta, cspBlocksEval: _metaOnly, ...rest } = read;
-    const [blocks, allows, probe, lookups, worldReads] = await Promise.all([
+    const [
+      blocks,
+      allows,
+      csp,
+      probe,
+      lookups,
+      worldReads,
+      frames,
+      shadow,
+      frameUrls,
+    ] = await Promise.all([
       pageCspBlocksEval(tabId, cspMeta),
       pageCspAllows(tabId, cspMeta),
+      pageCspOf(tabId, cspMeta ? [cspMeta] : []),
       tabAptyPage(tabId)
         .probe()
         .catch(() => undefined),
@@ -323,6 +409,15 @@ export async function readPage4xOnTab(
       request.worldReads
         ? worldReadsOnTab(tabId, request.worldReads)
         : Promise.resolve(undefined),
+      frameElements4xOnTab(
+        tabId,
+        request.steps ?? [],
+        request.ignoreChain === true,
+      ).catch(() => undefined),
+      shadowElements4xOnTab(tabId, request.shadowSteps ?? []).catch(
+        () => undefined,
+      ),
+      crossOriginFramesOnTab(tabId).catch(() => undefined),
     ]);
     const mode =
       probe?.ok && probe.config.version === "4.x"
@@ -342,16 +437,29 @@ export async function readPage4xOnTab(
     const withAllows = {
       ...rest,
       cspAllows: allows,
+      ...(csp ? { csp } : {}),
       ...(mode ? { mode } : {}),
       ...(probe?.ok &&
       probe.config.version === "4.x" &&
-      probe.config.mode === "extension" &&
-      probe.config.isSelfHosted === true
-        ? { selfHosted: true }
+      probe.config.mode === "extension"
+        ? { selfHosted: probe.config.isSelfHosted === true }
+        : {}),
+      ...(probe?.ok &&
+      probe.config.version === "4.x" &&
+      probe.config.appUrls !== undefined
+        ? {
+            embeddedAppUrls: probe.config.appUrls,
+            ...(probe.config.appUrlsCut
+              ? { embeddedAppUrlsCut: true as const }
+              : {}),
+          }
         : {}),
       ...(segmentData ? { segmentData } : {}),
       ...(lookups ? { lookups } : {}),
       ...(worldReads ? { worldReads } : {}),
+      ...(frames ? { frames } : {}),
+      ...(frameUrls ? { frameUrls } : {}),
+      ...(shadow ? { shadow } : {}),
     };
     return blocks === undefined
       ? withAllows

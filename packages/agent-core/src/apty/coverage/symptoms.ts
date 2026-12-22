@@ -60,7 +60,8 @@ export type SymptomId =
   | "S-SCRIPT"
   | "S-SAVE"
   | "S-REMIND"
-  | "S-LINK";
+  | "S-LINK"
+  | "S-ADMIN";
 
 /**
  * WP6's table, in C6's names: "List", the checklist's items, onboarding
@@ -98,6 +99,8 @@ const OWN: Record<SymptomId, readonly CheckGroup[]> = {
   "S-SAVE": ["Load", "User history"],
   "S-REMIND": ["Load", "User history"],
   "S-LINK": ["Load", "Item", "Launch"],
+  // An Admin configuration audit: the published settings' rows live in these groups.
+  "S-ADMIN": ["Load", "Widget", "Steps", "Scripts"],
 };
 
 /** The symptoms each phase turns on (ALL-FEATURES §Phase 1–3); after Phase 3, every symptom. */
@@ -117,6 +120,7 @@ const PHASE_SYMPTOMS: ReadonlyArray<readonly SymptomId[]> = [
     "S-DAPTY",
     "S-LOGS",
     "S-PAGE",
+    "S-ADMIN",
   ],
 ];
 

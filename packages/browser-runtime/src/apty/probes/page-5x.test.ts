@@ -96,4 +96,35 @@ describe("pageFacts5xOnTab: the page's user and mode (C-16, C-17)", () => {
     expect(injected.configHosts).toBeUndefined();
     expect((await factsFor("absent", "extension")).selfHosted).toBeUndefined();
   });
+
+  it("LD5-CSP: in Injected mode carries the URLs the player loads from the page, never in Extension mode", async () => {
+    const config = {
+      contentURL: "https://content.apty.ai",
+      tenantId: "t-1",
+      widgetScript: "https://content.apty.ai/assets/5.4.1/widget-script.js",
+      iframeLocalStorageURL: "https://content.apty.ai/assets/5.4.1/ls.html",
+      storageURL: "https://store.apty.ai",
+      eventGatewayURL: "https://events.apty.ai",
+      fontsURL: "https://fonts.apty.ai",
+    };
+    expect((await factsFor("absent", "injected", config)).injectedUrls).toEqual(
+      config,
+    );
+    expect(
+      (
+        await factsFor("absent", "injected", {
+          contentURL: "https://cdn.customer.test/apty",
+          tenantId: "t-1",
+          configFrom: "snippet",
+        })
+      ).injectedUrls,
+    ).toEqual({
+      contentURL: "https://cdn.customer.test/apty",
+      tenantId: "t-1",
+      fromSnippet: true,
+    });
+    expect(
+      (await factsFor("absent", "extension", config)).injectedUrls,
+    ).toBeUndefined();
+  });
 });

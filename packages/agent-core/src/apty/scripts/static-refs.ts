@@ -27,6 +27,26 @@ export interface ScriptFacts {
   usesApty: boolean;
   /** Page globals read through `window.x` (or `globalThis`, `self`) that are not DOM or JavaScript built-ins. */
   windowReads: string[];
+  /** Names the script uses without declaring them, that are not DOM, browser or JavaScript built-ins: the page's own globals (`g_form`, `jQuery`). */
+  globalReads: string[];
+  /** Of the global reads, those the script also tests with typeof: guarded from throwing, still undefined in another world. */
+  guardedReads: string[];
+  /** Page globals read through `top.x` or `parent.x` (also through `window`). */
+  topReads: string[];
+  /** What its own `return`s hand back where an element is expected and cannot be one. */
+  notElementReturns: NotElementReturn[];
+  /** SCR-24: some return may be one element, so the script can find its element on some path. */
+  mayReturnElement: boolean;
+  /** SCR-24/5x: returns of `false`, `''` or `0`, which 5.x hands on as the element (it checks only for null). */
+  falsyReturns: string[];
+  /** An `await` inside a loop of its own function: a wait whose length depends on the page. */
+  awaitsInLoop: boolean;
+  /** SCR-23: the longest bound × setTimeout delay of a loop with a literal bound that awaits, in ms. */
+  boundedLoopWaitMs: number;
+  /** SCR-23: a while or do-while with no literal bound awaits on each pass (a poll). */
+  awaitsInOpenWhile: boolean;
+  /** SCR-23: a loop with a fixed bound awaits a delay its text does not give as a number (a helper, a named delay). */
+  boundedLoopWaitUnknown: boolean;
   /** Globals set through `window.x = …` (or `globalThis`, `self`). */
   windowWrites: string[];
   /** 4.x `letzNavApi.sendUserAction(…)`, `letzNavApi.flow.goto(…)`, `pauseFlow()` and `fail()` calls, with their first argument when it is a literal. */
@@ -40,6 +60,9 @@ export interface ScriptFacts {
   /** SCR-09: the script reads `document.cookie`. */
   readsCookie: boolean;
 }
+
+/** A list of elements, a jQuery object, a plain value or an array literal. */
+export type NotElementReturn = "list" | "jquery" | "primitive" | "array";
 
 export interface StorageRead {
   area: "localStorage" | "sessionStorage";
@@ -214,6 +237,9 @@ const FUNCTION_TYPES = new Set([
 
 /** Names every window has: the DOM, the browser and JavaScript built-ins. */
 const KNOWN_GLOBALS = new Set([
+  // The content-script world has chrome; event is the browser's own legacy global.
+  "chrome",
+  "event",
   "document",
   "location",
   "navigator",
@@ -307,6 +333,578 @@ const KNOWN_GLOBALS = new Set([
 
 const GLOBAL_OBJECTS = new Set(["window", "globalThis", "self"]);
 
+/**
+ * Names a script may use bare without them being the page's: more
+ * built-ins, and what the player itself puts in scope (`$`, which both
+ * players' Sval imports: apty-dap `sval-interpreter.ts:16-24`, apty-assist
+ * `deserialize.helpers.ts:10-15`; `apty`, `letzNavApi` and the validators'
+ * `field` and `context`, which are the wrapper's parameters).
+ */
+const SCOPE_NAMES = new Set([
+  "$",
+  "apty",
+  "letzNavApi",
+  "field",
+  "context",
+  "exports",
+  "undefined",
+  "NaN",
+  "Infinity",
+  "arguments",
+  "eval",
+  "Function",
+  "escape",
+  "unescape",
+  "isFinite",
+  "Reflect",
+  "Proxy",
+  "WeakSet",
+  "WeakRef",
+  "BigInt",
+  "ArrayBuffer",
+  "DataView",
+  "structuredClone",
+  "queueMicrotask",
+  "requestIdleCallback",
+  "TextEncoder",
+  "TextDecoder",
+  "FormData",
+  "Blob",
+  "File",
+  "FileReader",
+  "Headers",
+  "Request",
+  "Response",
+  "AbortController",
+  "AbortSignal",
+  "DOMParser",
+  "XMLSerializer",
+  "XPathResult",
+  "NodeFilter",
+  "Image",
+  "Audio",
+  "Option",
+  "CSS",
+  "Notification",
+  "Worker",
+  "WebSocket",
+  "EventSource",
+  "BroadcastChannel",
+  "MessageChannel",
+  "ShadowRoot",
+  "Document",
+  "DocumentFragment",
+  "Text",
+  "Comment",
+  "Range",
+  "Selection",
+  "scrollTo",
+  "scrollBy",
+  "print",
+  "focus",
+  "blur",
+]);
+
+/** Browser interface names (`HTMLSelectElement`, `KeyboardEvent`, `TypeError`, `Uint8Array`). */
+const INTERFACE_NAME =
+  /^(?:HTML|SVG|DOM|XPath|Mutation|Intersection|Resize|Performance|Keyboard|Mouse|Pointer|Focus|Input|Touch|Wheel|Drag|Clipboard|Animation|Transition|Storage|Hash|PopState|Page|Uint|Int|Float|BigInt)|^[A-Z]\w*(?:Event|Element|Error|Array|List|Collection|Observer|Map)$/;
+
+const isBuiltIn = (name: string) =>
+  KNOWN_GLOBALS.has(name) || SCOPE_NAMES.has(name) || INTERFACE_NAME.test(name);
+
+/** Where an identifier is a name, not a use of a variable: `a.name`, `{ name: v }`, a label. */
+function isNamePosition(
+  parent: Node & Record<string, unknown>,
+  key: string,
+): boolean {
+  switch (parent.type) {
+    case "MemberExpression":
+      return key === "property" && parent.computed !== true;
+    case "Property":
+    case "MethodDefinition":
+    case "PropertyDefinition":
+      return key === "key" && parent.computed !== true;
+    case "LabeledStatement":
+    case "BreakStatement":
+    case "ContinueStatement":
+      return key === "label";
+    case "MetaProperty":
+      return true;
+    default:
+      return false;
+  }
+}
+
+/** The names a binding pattern declares (`a`, `{ b, c: d }`, `[e, ...f]`, `g = 1`). */
+function boundNames(pattern: Node | null | undefined, out: Set<string>): void {
+  const p = pattern as (Node & Record<string, unknown>) | null | undefined;
+  if (!p) return;
+  switch (p.type) {
+    case "Identifier":
+      out.add(p.name as string);
+      return;
+    case "ObjectPattern":
+      for (const prop of p.properties as Array<
+        Node & Record<string, unknown>
+      >) {
+        boundNames(
+          (prop.type === "RestElement" ? prop.argument : prop.value) as Node,
+          out,
+        );
+      }
+      return;
+    case "ArrayPattern":
+      for (const element of p.elements as Node[]) boundNames(element, out);
+      return;
+    case "RestElement":
+      boundNames(p.argument as Node, out);
+      return;
+    case "AssignmentPattern":
+      boundNames(p.left as Node, out);
+      return;
+  }
+}
+
+/** Every name the script declares anywhere, its implicit globals (`x = 1`) included: a name declared in any scope is never counted as the page's. */
+function declaredNames(body: Node): Set<string> {
+  const out = new Set<string>();
+  const visit = (node: Node) => {
+    const n = node as Node & Record<string, unknown>;
+    switch (n.type) {
+      case "VariableDeclarator":
+        boundNames(n.id as Node, out);
+        break;
+      case "FunctionDeclaration":
+      case "FunctionExpression":
+      case "ArrowFunctionExpression":
+        boundNames(n.id as Node, out);
+        for (const param of n.params as Node[]) boundNames(param, out);
+        break;
+      case "ClassDeclaration":
+      case "ClassExpression":
+        boundNames(n.id as Node, out);
+        break;
+      case "CatchClause":
+        boundNames(n.param as Node, out);
+        break;
+      case "AssignmentExpression":
+        boundNames(n.left as Node, out);
+        break;
+      case "ForInStatement":
+      case "ForOfStatement":
+        if ((n.left as Node).type !== "VariableDeclaration") {
+          boundNames(n.left as Node, out);
+        }
+        break;
+    }
+    for (const child of childrenOf(node)) visit(child);
+  };
+  visit(body);
+  return out;
+}
+
+/** The variables the script uses but never declares, that no page lacks. */
+function freeGlobals(body: Node): { names: string[]; guarded: string[] } {
+  const declared = declaredNames(body);
+  const out = new Set<string>();
+  // A typeof operand is read safely (`typeof module === 'undefined'`); the
+  // same name used elsewhere is still read (`typeof g_form !== 'undefined'
+  // && g_form.getValue(…)`), and the guard only keeps it from throwing.
+  const guarded = new Set<string>();
+  const findGuards = (node: Node) => {
+    const n = node as Node & Record<string, unknown>;
+    const argument = n.argument as (Node & Record<string, unknown>) | undefined;
+    if (
+      n.type === "UnaryExpression" &&
+      n.operator === "typeof" &&
+      argument?.type === "Identifier"
+    ) {
+      guarded.add(argument.name as string);
+    }
+    for (const child of childrenOf(node)) findGuards(child);
+  };
+  findGuards(body);
+  const visit = (node: Node) => {
+    const n = node as Node & Record<string, unknown>;
+    if (
+      n.type === "UnaryExpression" &&
+      n.operator === "typeof" &&
+      (n.argument as Node | undefined)?.type === "Identifier"
+    ) {
+      return;
+    }
+    if (n.type === "Identifier") {
+      const name = n.name as string;
+      if (
+        !declared.has(name) &&
+        !isBuiltIn(name) &&
+        out.size < MAX_WORLD_READS
+      ) {
+        out.add(name);
+      }
+      return;
+    }
+    for (const [key, value] of Object.entries(n)) {
+      const children = Array.isArray(value) ? value : [value];
+      for (const child of children) {
+        if (!child || typeof child !== "object" || !("type" in child)) continue;
+        if ((child as Node).type === "Identifier" && isNamePosition(n, key)) {
+          continue;
+        }
+        visit(child as Node);
+      }
+    }
+  };
+  visit(body);
+  return {
+    names: [...out],
+    guarded: [...out].filter((name) => guarded.has(name)),
+  };
+}
+
+const LIST_METHODS = new Set([
+  "querySelectorAll",
+  "getElementsByClassName",
+  "getElementsByTagName",
+  "getElementsByName",
+]);
+/** jQuery methods that hand back another jQuery object. */
+const JQUERY_CHAIN = new Set([
+  "find",
+  "closest",
+  "parent",
+  "parents",
+  "children",
+  "siblings",
+  "next",
+  "prev",
+  "eq",
+  "first",
+  "last",
+  "filter",
+  "not",
+  "has",
+]);
+
+/**
+ * `$(…)` or `jQuery(…)`, then only jQuery methods that return another jQuery
+ * object: `$(…)[0].closest(…)` or `$(…).toArray().find(…)` leave jQuery.
+ */
+function startsWithJquery(node: Node): boolean {
+  const n = node as Node & Record<string, unknown>;
+  if (n.type !== "CallExpression") return false;
+  const callee = n.callee as Node & Record<string, unknown>;
+  if (callee.type === "Identifier") return JQUERY.has(callee.name as string);
+  if (callee.type !== "MemberExpression" || callee.computed) return false;
+  const method = propertyName(callee);
+  return (
+    !!method &&
+    JQUERY_CHAIN.has(method) &&
+    startsWithJquery(callee.object as Node)
+  );
+}
+
+/** A falsy literal or `undefined`: the script found no element, which the players read as none. */
+function returnsNothing(argument: Node): boolean {
+  const n = argument as Node & Record<string, unknown>;
+  return (
+    (n.type === "Literal" && !("regex" in n) && !n.value) ||
+    (n.type === "Identifier" && n.name === "undefined")
+  );
+}
+
+/** `false`, `''` or `0` as written; not `null` or `undefined`, which 5.x reads as no element. */
+function falsyNotNull(argument: Node): string | undefined {
+  const n = argument as Node & Record<string, unknown>;
+  if (n.type !== "Literal" || "regex" in n || n.value === null || n.value) {
+    return undefined;
+  }
+  return typeof n.raw === "string" ? n.raw : String(n.value);
+}
+
+/**
+ * `const r = $('#a')`: the names bound once to a value that is never one
+ * element. A name is followed only when it is declared once in the whole
+ * script, in the script's own function: one declared again, or inside a
+ * nested function, may be another binding where it is returned.
+ */
+function constNonElements(body: Node): Map<string, NotElementReturn> {
+  const declarations = new Map<string, number>();
+  const own = new Map<string, NotElementReturn>();
+  const count = (id: unknown) => {
+    const n = id as (Node & { name?: string }) | undefined;
+    if (n?.type === "Identifier" && n.name) {
+      declarations.set(n.name, (declarations.get(n.name) ?? 0) + 1);
+    }
+  };
+  const visit = (node: Node, nested: boolean) => {
+    const n = node as Node & Record<string, unknown>;
+    if (n.type === "VariableDeclaration") {
+      for (const d of n.declarations as Array<Node & Record<string, unknown>>) {
+        count(d.id);
+        const id = d.id as Node & Record<string, unknown>;
+        const kind =
+          !nested && n.kind === "const" && d.init
+            ? notElementOf(d.init as Node)
+            : undefined;
+        if (id.type === "Identifier" && kind) own.set(id.name as string, kind);
+      }
+    }
+    if (FUNCTION_TYPES.has(n.type)) {
+      count(n.id);
+      for (const param of (n.params as Node[] | undefined) ?? []) count(param);
+    }
+    for (const child of childrenOf(node)) {
+      visit(child, nested || FUNCTION_TYPES.has(child.type));
+    }
+  };
+  visit(body, false);
+  return new Map([...own].filter(([name]) => declarations.get(name) === 1));
+}
+
+/** A returned value that is never one element; undefined when it may be one. */
+function notElementOf(
+  argument: Node,
+  bound: ReadonlyMap<string, NotElementReturn> = new Map(),
+): NotElementReturn | undefined {
+  const n = argument as Node & Record<string, unknown>;
+  if (n.type === "Identifier") return bound.get(n.name as string);
+  if (n.type === "Literal") {
+    return !n.value || "regex" in n ? undefined : "primitive";
+  }
+  if (n.type === "TemplateLiteral") return "primitive";
+  if (n.type === "ArrayExpression") return "array";
+  if (n.type !== "CallExpression") return undefined;
+  const callee = n.callee as Node & Record<string, unknown>;
+  if (callee.type === "Identifier") {
+    return JQUERY.has(callee.name as string) ? "jquery" : undefined;
+  }
+  if (callee.type !== "MemberExpression") return undefined;
+  const method = propertyName(callee);
+  if (method && LIST_METHODS.has(method)) return "list";
+  // `$(…).get()` with no index is an array; `.get(0)` is one element.
+  if (
+    method === "get" &&
+    (n.arguments as unknown[]).length === 0 &&
+    startsWithJquery(callee.object as Node)
+  ) {
+    return "array";
+  }
+  return startsWithJquery(n) ? "jquery" : undefined;
+}
+
+const LOOPS = new Set([
+  "WhileStatement",
+  "DoWhileStatement",
+  "ForStatement",
+  "ForInStatement",
+  "ForOfStatement",
+]);
+
+const COMPARISONS = new Set(["<", "<=", ">", ">="]);
+
+/** `i < 3` or `n++ < 3`: a loop with a literal bound ends by itself; the bound, or undefined. */
+function literalBound(test: unknown): number | undefined {
+  const t = test as (Node & Record<string, unknown>) | null | undefined;
+  if (t?.type !== "BinaryExpression" || !COMPARISONS.has(t.operator as string))
+    return undefined;
+  for (const side of [t.left, t.right]) {
+    const n = side as Node & Record<string, unknown>;
+    if (n.type === "Literal" && typeof n.value === "number") return n.value;
+  }
+  return undefined;
+}
+
+const numberLiteral = (node: unknown): number | undefined => {
+  const n = node as (Node & Record<string, unknown>) | null | undefined;
+  return n?.type === "Literal" && typeof n.value === "number"
+    ? n.value
+    : undefined;
+};
+
+/** `for (let i = S; i < N; i++)`: its passes from S, N and the step; undefined unless all are literal. */
+function counterPasses(
+  loop: Node & Record<string, unknown>,
+): number | undefined {
+  const init = loop.init as (Node & Record<string, unknown>) | null;
+  const declared =
+    init?.type === "VariableDeclaration"
+      ? ((init.declarations as (Node & Record<string, unknown>)[])[0] ?? null)
+      : null;
+  const name = (declared?.id as { name?: string } | undefined)?.name;
+  const start = numberLiteral(declared?.init);
+  const test = loop.test as (Node & Record<string, unknown>) | null;
+  const update = loop.update as (Node & Record<string, unknown>) | null;
+  if (
+    name === undefined ||
+    start === undefined ||
+    test?.type !== "BinaryExpression"
+  )
+    return undefined;
+  if ((test.left as { name?: string }).name !== name) return undefined;
+  const end = numberLiteral(test.right);
+  const step =
+    update?.type === "UpdateExpression"
+      ? update.operator === "++"
+        ? 1
+        : -1
+      : update?.type === "AssignmentExpression" &&
+          (update.operator === "+=" || update.operator === "-=")
+        ? (numberLiteral(update.right) ?? 0) *
+          (update.operator === "+=" ? 1 : -1)
+        : undefined;
+  if (end === undefined || !step) return undefined;
+  const span =
+    test.operator === "<" || test.operator === "<="
+      ? step > 0
+        ? end - start
+        : undefined
+      : test.operator === ">" || test.operator === ">="
+        ? step < 0
+          ? start - end
+          : undefined
+        : undefined;
+  if (span === undefined) return undefined;
+  const stride = Math.abs(step);
+  if (test.operator === "<=" || test.operator === ">=") {
+    return span < 0 ? 0 : Math.floor(span / stride) + 1;
+  }
+  return span <= 0 ? 0 : Math.ceil(span / stride);
+}
+
+/** How many passes a loop makes when its text says so: a literal bound, or a for-of over an array literal. */
+function boundOf(loop: Node & Record<string, unknown>): number | undefined {
+  if (loop.type === "ForStatement") {
+    return counterPasses(loop) ?? literalBound(loop.test);
+  }
+  if (loop.type === "ForOfStatement") {
+    const list = loop.right as Node & Record<string, unknown>;
+    return list.type === "ArrayExpression"
+      ? (list.elements as unknown[]).length
+      : undefined;
+  }
+  return loop.type === "ForStatement" ||
+    loop.type === "WhileStatement" ||
+    loop.type === "DoWhileStatement"
+    ? literalBound(loop.test)
+    : undefined;
+}
+
+/** `child` runs again on each pass of the open-ended loop `loop`; a for's init and a for-of's list run once. */
+function repeats(loop: Node & Record<string, unknown>, child: Node): boolean {
+  if (!LOOPS.has(loop.type) || child === loop.init || child === loop.right)
+    return false;
+  return boundOf(loop) === undefined;
+}
+
+const callsSetTimeout = (node: Node): boolean => {
+  const n = node as Node & Record<string, unknown>;
+  if (
+    n.type === "CallExpression" &&
+    (n.callee as Node & { name?: string }).name === "setTimeout"
+  ) {
+    return true;
+  }
+  return childrenOf(node).some(callsSetTimeout);
+};
+
+/** The script's own functions that wait with setTimeout: `const wait = (ms) => new Promise((r) => setTimeout(r, ms))`. */
+function delayHelpersOf(body: Node): Set<string> {
+  const helpers = new Set<string>();
+  const visit = (node: Node) => {
+    const n = node as Node & Record<string, unknown>;
+    const id = n.id as (Node & { name?: string }) | undefined;
+    if (n.type === "FunctionDeclaration" && id?.name && callsSetTimeout(n)) {
+      helpers.add(id.name);
+    }
+    const init = n.init as Node | undefined;
+    if (
+      n.type === "VariableDeclarator" &&
+      id?.name &&
+      init &&
+      FUNCTION_TYPES.has(init.type) &&
+      callsSetTimeout(init)
+    ) {
+      helpers.add(id.name);
+    }
+    for (const child of childrenOf(node)) visit(child);
+  };
+  visit(body);
+  return helpers;
+}
+
+/** Under `node`: a setTimeout whose delay is not a number, or an awaited call to one of the script's delay helpers. */
+function unknownDelayUnder(node: Node, helpers: ReadonlySet<string>): boolean {
+  const n = node as Node & Record<string, unknown>;
+  if (n.type === "CallExpression") {
+    const callee = n.callee as Node & { name?: string };
+    const delay = (n.arguments as Array<Node & Record<string, unknown>>)[1];
+    if (
+      callee.name === "setTimeout" &&
+      !(delay?.type === "Literal" && typeof delay.value === "number")
+    ) {
+      return true;
+    }
+  }
+  if (n.type === "AwaitExpression") {
+    const call = n.argument as (Node & Record<string, unknown>) | undefined;
+    const name = (call?.callee as (Node & { name?: string }) | undefined)?.name;
+    if (call?.type === "CallExpression" && name && helpers.has(name)) {
+      return true;
+    }
+  }
+  return childrenOf(node).some((child) => unknownDelayUnder(child, helpers));
+}
+
+/** The longest literal `setTimeout` delay anywhere under `node`, in ms. */
+function longestTimeoutUnder(node: Node): number {
+  let longest = 0;
+  const walk = (at: Node) => {
+    const n = at as Node & Record<string, unknown>;
+    // A bounded loop inside waits its passes times its own longest delay each pass.
+    const inner = LOOPS.has(n.type) ? boundOf(n) : undefined;
+    if (inner !== undefined) {
+      const total = inner * longestTimeoutUnder(n.body as Node);
+      if (total > longest) longest = total;
+      return;
+    }
+    if (n.type === "CallExpression") {
+      const callee = n.callee as Node & Record<string, unknown>;
+      const delay = (n.arguments as Array<Node & Record<string, unknown>>)[1];
+      if (
+        callee.type === "Identifier" &&
+        callee.name === "setTimeout" &&
+        delay?.type === "Literal" &&
+        typeof delay.value === "number" &&
+        delay.value > longest
+      ) {
+        longest = delay.value;
+      }
+    }
+    for (const child of childrenOf(at)) walk(child);
+  };
+  walk(node);
+  return longest;
+}
+
+/** An await directly in this function (not a nested one) under `node`. */
+function awaitsUnder(node: Node): boolean {
+  const n = node as Node & Record<string, unknown>;
+  if (n.type === "AwaitExpression") return true;
+  return childrenOf(node).some(
+    (child) => !FUNCTION_TYPES.has(child.type) && awaitsUnder(child),
+  );
+}
+
+/** `top.x` or `parent.x`, also through `window`, `globalThis` or `self`: the frame's own view of that window. */
+function topReadOf(member: Node & Record<string, unknown>): string | undefined {
+  const name = propertyName(member);
+  if (!name || KNOWN_GLOBALS.has(name)) return undefined;
+  const object = memberPath(member.object as Node);
+  const via = object?.replace(/^(?:window|globalThis|self)\./, "");
+  return via === "top" || via === "parent" ? `${via}.${name}` : undefined;
+}
+
 function isPromiseLike(node: Node): boolean {
   const n = node as Node & Record<string, unknown>;
   if (n.type === "AwaitExpression") return false;
@@ -375,12 +973,23 @@ function propertyName(
 
 /** The facts of the script whose own function is `body`. */
 export function staticFacts(body: Node): ScriptFacts {
+  const globals = freeGlobals(body);
   const facts: ScriptFacts = {
     returnsValue: false,
     awaits: false,
     returnKinds: [],
     usesApty: false,
     windowReads: [],
+    globalReads: globals.names,
+    guardedReads: globals.guarded,
+    topReads: [],
+    notElementReturns: [],
+    mayReturnElement: false,
+    falsyReturns: [],
+    awaitsInLoop: false,
+    boundedLoopWaitMs: 0,
+    awaitsInOpenWhile: false,
+    boundedLoopWaitUnknown: false,
     windowWrites: [],
     apiCalls: [],
     lookups: [],
@@ -392,16 +1001,49 @@ export function staticFacts(body: Node): ScriptFacts {
   const storageReads = new Map<string, StorageRead>();
   const lookups = new Map<string, SelectorRef>();
   const reads = new Set<string>();
+  const topReads = new Set<string>();
+  const notElement = new Set<NotElementReturn>();
+  const nonElements = constNonElements(body);
+  const delayHelpers = delayHelpersOf(body);
   const writes = new Set<string>();
   // `window.x = …` writes the value; it is not a read (SCR-07, not SCR-06).
   const written = new Set<Node>();
-  const visit = (node: Node, own: boolean) => {
+  const visit = (node: Node, own: boolean, inLoop: boolean) => {
     const n = node as Node & Record<string, unknown>;
     if (own && n.type === "ReturnStatement" && n.argument) {
       facts.returnsValue = true;
       facts.returnKinds.push(returnKind(n.argument as Node));
+      const not = notElementOf(n.argument as Node, nonElements);
+      const falsy = falsyNotNull(n.argument as Node);
+      if (falsy && !facts.falsyReturns.includes(falsy)) {
+        facts.falsyReturns.push(falsy);
+      }
+      if (not) notElement.add(not);
+      else if (!returnsNothing(n.argument as Node))
+        facts.mayReturnElement = true;
     }
-    if (own && n.type === "AwaitExpression") facts.awaits = true;
+    if (own && n.type === "AwaitExpression") {
+      facts.awaits = true;
+      if (inLoop) facts.awaitsInLoop = true;
+    }
+    if (own && LOOPS.has(n.type) && !inLoop) {
+      const bound = boundOf(n);
+      const body = n.body as Node;
+      if (bound !== undefined && awaitsUnder(body)) {
+        const total = bound * longestTimeoutUnder(body);
+        if (total > facts.boundedLoopWaitMs) facts.boundedLoopWaitMs = total;
+        if (unknownDelayUnder(body, delayHelpers)) {
+          facts.boundedLoopWaitUnknown = true;
+        }
+      }
+      const open =
+        n.type === "WhileStatement" ||
+        n.type === "DoWhileStatement" ||
+        (n.type === "ForStatement" && !n.test);
+      if (bound === undefined && open && awaitsUnder(body)) {
+        facts.awaitsInOpenWhile = true;
+      }
+    }
     if (n.type === "Identifier" && n.name === "apty") facts.usesApty = true;
     if (n.type === "AssignmentExpression") {
       written.add(n.left as Node);
@@ -452,15 +1094,20 @@ export function staticFacts(body: Node): ScriptFacts {
       ) {
         reads.add(name);
       }
+      const viaTop = topReadOf(n);
+      if (viaTop && topReads.size < MAX_WORLD_READS) topReads.add(viaTop);
     }
     for (const child of childrenOf(node)) {
-      visit(child, own && !FUNCTION_TYPES.has(child.type));
+      const ownChild = own && !FUNCTION_TYPES.has(child.type);
+      visit(child, ownChild, ownChild && (inLoop || repeats(n, child)));
     }
   };
   for (const child of childrenOf(body)) {
-    if (child.type === "BlockStatement") visit(child, true);
+    if (child.type === "BlockStatement") visit(child, true, false);
   }
   facts.windowReads = [...reads];
+  facts.topReads = [...topReads];
+  facts.notElementReturns = [...notElement];
   facts.windowWrites = [...writes];
   facts.lookups = [...lookups.values()];
   facts.windowVarPaths = [...windowVarPaths];

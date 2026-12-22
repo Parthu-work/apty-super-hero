@@ -42,6 +42,27 @@ const CLEAR_QUESTION =
   "My workflow 'Request activities' is not visible in the widget";
 const ISSUE_QUESTION = "My workflow 'Take a tour' is not visible in the widget";
 
+/**
+ * The widget shown to every user, so a workflow with no segments is a case
+ * that finds nothing: the fixture shows it only to two segments, which the
+ * page's rules do not match (WNV-06).
+ */
+const widgetForAll = (text) => {
+  const appData = JSON.parse(text);
+  const all = { display: "All", selectedSegments: [] };
+  return JSON.stringify({
+    ...appData,
+    environments: appData.environments.map((env) => ({
+      ...env,
+      widgetDisplayConfig: all,
+    })),
+    config: {
+      ...appData.config,
+      widgetConfig: { ...appData.config.widgetConfig, ...all },
+    },
+  });
+};
+
 let browser;
 let model;
 let site;
@@ -146,7 +167,7 @@ before(async () => {
     );
   const routes = {
     [`${tenant}/content-config.json`]: "{}",
-    [`${app}/app-data.json`]: files["app-data.json"],
+    [`${app}/app-data.json`]: widgetForAll(files["app-data.json"]),
     "/locales/en.json": "{}",
     [`${app}/application-locales.json`]: JSON.stringify([
       {

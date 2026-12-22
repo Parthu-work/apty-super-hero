@@ -420,6 +420,36 @@ describe("Block B-3 platform rows (C-6, C-7, C-18)", () => {
     ).toEqual(["pass"]);
   });
 
+  it("LD5-CSP-02: checks the AI host against connect-src only while app-data.json leaves the AI assistant on", () => {
+    const page: PageFacts5x = {
+      url: "https://app.customer.test/",
+      mode: "injected",
+      csp: {
+        policies: ["connect-src https://content.apty.ai"],
+        headerRead: true,
+      },
+      injectedUrls: {
+        contentURL: "https://content.apty.ai",
+        tenantId: "t-1",
+        aiBackendURL: "https://ai.apty.ai",
+      },
+    };
+    const aiRow = (aiAssistant: boolean | undefined) =>
+      run(
+        ["S-LIST"],
+        name,
+        (f) => {
+          const widgetConfig = (f["app-data.json"] as Rec).config as Rec;
+          (widgetConfig.widgetConfig as Rec).features =
+            aiAssistant === undefined ? {} : { aiAssistant };
+        },
+        page,
+      ).rows.find((r) => r.id.endsWith(":connect-src:aiBackendURL"));
+    expect(aiRow(true)?.status).toBe("fail");
+    expect(aiRow(undefined)?.status).toBe("fail");
+    expect(aiRow(false)).toBeUndefined();
+  });
+
   it("A-25: a self-hosted Client's own hosts pass C-7", () => {
     expect(
       rowsOf(

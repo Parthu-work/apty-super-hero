@@ -16,6 +16,7 @@ import type {
   VersionNote,
 } from "@apty/agent-core";
 import type { AskDaptySummary } from "../ask-dapty/case.js";
+import type { ClientUpdate } from "../probes/client-update.js";
 import type { PagePresence } from "../probes/page-readers.js";
 import type { DaptyEvidenceSummary } from "./dapty-evidence.js";
 
@@ -108,6 +109,8 @@ export interface LoadedFile {
   localOnly?: LocalOnlyValue[];
 }
 
+export type RestrictionReach = "every" | "not-every" | "invalid" | "unknown";
+
 export interface ClientEvidence {
   connection: { ok: true } | { ok: false; failure: string; message: string };
   /** Every resource name the Client reported, to tell a 4.x tenant from a 5.x one. */
@@ -117,6 +120,8 @@ export interface ClientEvidence {
   fromCapture?: boolean;
   /** The `env-<id>` segment of the content files' path. */
   envId?: string;
+  /** The `tenant-<id>` segment of the content files' path. */
+  tenantId?: string;
   /** How many Apty environments the calls came from, when more than one; the files are the newest one's. */
   environments?: number;
   /** Read from Apty's content CDN, because the Client does not report its calls. */
@@ -135,10 +140,20 @@ export interface ClientEvidence {
   playerRelease?: string;
   /** The 5.x player's presence on the tab (WP17 C-8, C-9), when the tab could be read. */
   presence?: PagePresence;
+  /** ADM5-03: the Ignore DOM events patterns run in the regex worker on the page's `<html>` and `<body>` attributes, keyed pattern NUL value. */
+  ignoreDomRegex?: Record<string, RegexOutcome>;
+  /** ADM5-02: the installed 5.x Client's version against its update file, once `management` is granted. */
+  clientUpdate?: ClientUpdate;
   /** The version of the player the page shows, when its files could not be read (SE flow WP3). */
   pageVersion?: "4.x" | "5.x";
   /** The environment URL patterns run as RegExps in the regex worker for one page (`regex-outcomes.ts`). */
   regex?: { pageUrl: string; outcomes: Record<string, RegexOutcome> };
+  /**
+   * Each 5.x restriction pattern against every environment URL of the
+   * application, a star filled two ways (P0-11): `every` hides the widget on
+   * every page of it.
+   */
+  restrictionReach?: Record<string, RestrictionReach>;
   /** Each validation's format compiled in the regex worker, by pattern (V5-09, D-12). */
   validatorRegex?: Record<string, RegexOutcome>;
   /** rule.json evaluated on the page (SE flow WP5, `rule-results.ts`). */
@@ -192,6 +207,7 @@ export type RuleId =
   | "WNV-07"
   | "WNV-08"
   | "WNV-09"
+  | "WNV-10"
   | "W4X-00"
   | "W4X-01"
   | "W4X-02"
@@ -229,6 +245,17 @@ export type RuleId =
   | "SEL-12"
   | "SEL-13"
   | "SEL-14"
+  | "SEL-15"
+  | "SEL-16"
+  | "SEL-17"
+  | "SEL-18"
+  | "CAP-01"
+  | "CAP-02"
+  | "CAP-03"
+  | "CAP-04"
+  | "CAP-05"
+  | "CAP-06"
+  | "CAP-07"
   | "DOM-00"
   | "DOM-01"
   | "DOM-02"
@@ -267,6 +294,14 @@ export type RuleId =
   | "LC5-02"
   | "LC5-03"
   | "LC5-04"
+  | "LC5-05"
+  | "LD5-CSP-01"
+  | "LD5-CSP-02"
+  | "LD5-CSP-03"
+  | "LD5-CSP-04"
+  | "LD5-CSP-05"
+  | "LD5-CSP-06"
+  | "LD4-CSP-01"
   | "ST5-03"
   | "ST5-04"
   | "ST5-05"
@@ -277,6 +312,11 @@ export type RuleId =
   | "ST5-08"
   | "ST5-09"
   | "ST5-10"
+  | "ST5-11"
+  | "FL4-F4-92"
+  | "FL4-F4-93"
+  | "SPA4-01"
+  | "SPA5-01"
   | `LD5-${string}`
   | `LC5-${string}`
   | `ST5-${string}`
@@ -362,12 +402,42 @@ export type GateId =
   | "step-element-conditions"
   | "list-name"
   | "list-label"
-  | "step-screen-token";
+  | "step-screen-token"
+  | "capture";
 
 export type GateStatus = "pass" | "fail" | "unknown" | "info";
 
 export type GateReason =
   | "filesRead"
+  | "ignoreRulesDoNotParse"
+  | "captureOpaqueFrame"
+  | "captureAptyUi"
+  | "captureNoInputField"
+  | "captureCssHidden"
+  | "captureCovered"
+  | "captureDrawing"
+  | "captureVisible"
+  | "captureNotInView"
+  | "captureAptyUiCover"
+  | "capturePicks"
+  | "ignoreDomAncestor"
+  | "ignoreDomUnchecked"
+  | "ignoreDomClear"
+  | "captureLandsElsewhere"
+  | "captureReplayPartial"
+  | "captureBehindLayer"
+  | "captureNoScreenToken"
+  | "captureDigitId"
+  | "capturePositional"
+  | "captureBareAttribute"
+  | "captureStable"
+  | "captureIgnoreRemoves"
+  | "captureIgnoreRemovesDynamic"
+  | "captureDiffers"
+  | "captureSame"
+  | "captureNotRead"
+  | "captureNoConfig"
+  | "captureStudioSide"
   | "itemDropped"
   | "segmentMatched"
   | "segmentsFalse"
@@ -435,6 +505,7 @@ export type GateReason =
   | "localeRegional"
   | "localeMissing"
   | "appUrlsEmpty"
+  | "appUrlsRejected"
   | "pageUnknown"
   | "pageRead"
   | "envMatch"
@@ -467,6 +538,10 @@ export type GateReason =
   | "jquerySyntax"
   | "widgetSegmentsMissing"
   | "restrictionPatterns"
+  | "restrictedHere"
+  | "restrictionClear"
+  | "restrictionInvalid"
+  | "restrictionWholeApp"
   | "logsUnavailable"
   | "pageConsoleUnavailable"
   | "noPageConsole"
@@ -499,6 +574,13 @@ export type GateReason =
   | "framePathDepth"
   | "shadowScope"
   | "brokenShadowHost"
+  | "closedShadowRoot"
+  | "closedShadowScope"
+  | "shadowHostNotUpgraded"
+  | "shadowHostNoRoot"
+  | "shadowHostFallback"
+  | "shadowChangesUnwatched"
+  | "shadowChangesWatched"
   | "framesSilent"
   | "noMatch"
   | "noMatchHere"
@@ -507,6 +589,7 @@ export type GateReason =
   | "outOfView"
   | "oneMatch"
   | "dynamicValue"
+  | "languageBound"
   | "elementRead"
   | "screenGated"
   | "screenTokenIgnored"
@@ -557,6 +640,8 @@ export type GateReason =
   | "startStepEntry"
   | "startStepFirst"
   | "startStepNone"
+  | "startOnOtherPage"
+  | "noStepHere"
   | "autoTriggerSteps"
   | "autoTriggerNone"
   | "autoTriggerUnused"
@@ -569,6 +654,7 @@ export type GateReason =
   | "autoTriggerSpent"
   | "autoTriggerUserUnread"
   | "autoTriggerRestricted"
+  | "autoTriggerRestrictedHere"
   | "autoTriggerDialog"
   | "appDataMissing"
   | "themeFound"
@@ -596,8 +682,16 @@ export type GateReason =
   | "launchGate"
   | "stepWaitOptional"
   | "stepWaitBroken"
+  | "stepWaitLong"
+  | "stepWaitTooShort"
+  | "stepWaitTooShortByRelease"
   | "stepWaitBrokenByRelease"
   | "stepWaitOptionalByRelease"
+  | "stepAppearedLate"
+  | "stepAppearedLateByRelease"
+  | "stepAppearedInTime"
+  | "stepNotSeenInWatch"
+  | "stepUnreadInWatch"
   | "stepAdvance"
   | "stepInFrames"
   | "stepSplit"
@@ -616,6 +710,7 @@ export type GateReason =
 
 export type NextCheck =
   | "fixConnection"
+  | "studioLog"
   | "fixOwnRead"
   | "reload"
   | "readStatus"

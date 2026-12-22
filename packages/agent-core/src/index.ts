@@ -122,6 +122,7 @@ export {
   inventory,
   type ScriptEntry,
   type ScriptKind,
+  type StepWorld4x,
 } from "./apty/scripts/inventory.js";
 export {
   type ParseResult,

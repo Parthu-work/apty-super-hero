@@ -19,6 +19,7 @@
  *   `src/services/services.bootstrap.ts:88-90`, `src/main.bootstrap.ts:220-222`).
  * - D-22: the injected loader writes an inline `<script>` into its frame
  *   (`src/inject/elements.ts:45-53`).
+ * - LD4-CSP-01: Trusted Types, read in `csp-rows.ts`.
  * - D-23: the injected config is cached for 1 h in `localStorage.apty_config`
  *   (`src/inject/config.ts:29-34,96-121`).
  * - D-24: `data-self-hosted` and `data-reg-exp-url` are read with
@@ -61,12 +62,12 @@
  *   `src/components/tools-ui/play-flow/play-flow.effects.ts:637-644`,
  *   `src/services/play-flow.service.ts:105-119`).
  */
+
 import {
   type AptyVersion,
   type CheckGroup,
   groupsForVersion,
   type SymptomId,
-  wildcardMatches,
 } from "@apty/agent-core";
 import { card4x } from "./cards-4x.js";
 import {
@@ -77,7 +78,9 @@ import {
   type GroupOutput,
 } from "./check-group.js";
 import { flowNames, resolveFlows } from "./content-not-visible-4x.js";
-import { textOrder } from "./load-4x.js";
+import { trustedTypes4xFinding } from "./csp-rows.js";
+import { ignoreDomFindings4x } from "./ignore-dom.js";
+import { hostedContentUrlOf } from "./load-4x.js";
 import { isRec, jsonOf, type Rec, records, text } from "./pack-kit.js";
 import { type PageFacts4x, pickLocale4x } from "./page-facts-4x.js";
 import { openUnlessFlagsRead, publishing4x } from "./publishing-4x.js";
@@ -143,29 +146,21 @@ const inHostPermissions = (url: URL) =>
   (url.protocol === "http:" && url.hostname === "localhost");
 
 /** The first matching environment's `hostedContentUrl`, in the player's order (P4-05, P4-06). */
-function hostedContentUrlOf(
-  evidence: GroupInputBase["evidence"],
-  pageUrl: string,
-): string | undefined {
-  for (const app of records(jsonOf(evidence, "app-urls.json"))) {
-    const envs = isRec(app.environments) ? app.environments : {};
-    for (const id of textOrder(Object.keys(envs))) {
-      const env = envs[id];
-      const pattern = isRec(env) ? text(env.url) : undefined;
-      if (pattern && wildcardMatches(pattern, pageUrl)) {
-        return isRec(env) ? text(env.hostedContentUrl) : undefined;
-      }
-    }
-  }
-  return undefined;
-}
-
 function hostedContentRow(input: Platform4xInput): Finding | undefined {
   const page = input.page;
-  const selfHosted =
-    page.selfHosted === true || flagOn(flags(input), "selfHosted");
+  // main.bootstrap.ts:139-150: content moves to hostedContentUrl only for a self-hosted Client build.
+  const selfHosted = page.selfHosted === true;
   if (page.mode !== "extension" || !selfHosted || !page.url) return undefined;
-  const hosted = hostedContentUrlOf(input.evidence, page.url);
+  const embedded =
+    Array.isArray(page.embeddedAppUrls) && page.embeddedAppUrls.length > 0;
+  const hosted = hostedContentUrlOf(
+    input.evidence,
+    page.url,
+    page.embeddedAppUrls,
+  );
+  const published = embedded
+    ? hostedContentUrlOf(input.evidence, page.url)
+    : hosted;
   let url: URL;
   try {
     url = new URL(hosted ?? "");
@@ -175,7 +170,15 @@ function hostedContentRow(input: Platform4xInput): Finding | undefined {
   const host = url.protocol === "https:" ? url.host : `${url.host} over HTTP`;
   const base = {
     ...row("LD4-D-20", "D-20", "Platform", "hosted-content"),
-    evidence: [`app-urls.json: hostedContentUrl ${host}`],
+    // ADM4-02: the Client matches its own app-urls list before app-urls.json.
+    evidence: [
+      `${embedded ? "The installed Apty Client's own app-urls list" : "app-urls.json"}: hostedContentUrl ${host}`,
+      ...(published === hosted
+        ? []
+        : [
+            `app-urls.json has ${published ? `hostedContentUrl ${published}` : "no hostedContentUrl"} for this page; the Client uses its own list until a Rebuild`,
+          ]),
+    ],
   };
   if (inHostPermissions(url)) {
     return {
@@ -595,7 +598,7 @@ function elementSearchRows(input: Platform4xInput): Finding[] {
       ...(shadow && !injected
         ? {
             reason:
-              "In Extension mode the 4.x player does not look inside shadow roots for a step's element, so an element there is not found.",
+              "In Extension mode the 4.x player does not search shadow roots for a step's element on its own: only a picked step's recorded shadow hosts lead into one, so a CSS step's element inside a shadow root is not found.",
           }
         : {}),
     },
@@ -633,39 +636,109 @@ function behaviourFlagRows(input: Platform4xInput): Finding[] {
       : "A milestone step is not shown again when its frames update (its flag is off)",
     status: "info",
   });
+  return out;
+}
+
+const NO_EFFECT_FIX = (flag: string) =>
+  `This setting works only when Apty turns on the ${flag} feature flag for the tenant: ask Apty support, as feature flags are not Admin settings. 4.x Admin hides the setting while the flag is off, so it cannot be cleared there.`;
+
+/**
+ * ADM4-04: an Admin setting the 4.x player reads only when its feature flag
+ * is on (app.effects.ts:92-104, play-flow.effects.ts:637-644,
+ * analytics.effects.ts:105-108, main.bootstrap.ts:328-331). The step pairs
+ * show for a step problem or an Admin audit; the analytics pairs only for an
+ * Admin audit.
+ */
+function adminFlagRows(input: Platform4xInput): Finding[] {
+  const admin = input.symptoms.includes("S-ADMIN");
+  const steps = admin || input.symptoms.includes("S-STEP");
+  if (!steps) return [];
+  const f = flags(input);
   const appData = jsonOf(input.evidence, "app-data.json");
-  const custom =
-    isRec(appData) &&
-    isRec(appData.config) &&
-    isRec(appData.config.customConfig)
-      ? appData.config.customConfig
-      : {};
+  const config = isRec(appData) && isRec(appData.config) ? appData.config : {};
+  const custom = isRec(config.customConfig) ? config.customConfig : {};
+  const out: Finding[] = [];
   const debounce =
     typeof custom.domChangeDebounce === "number" ? custom.domChangeDebounce : 0;
   if (debounce > 0) {
     const on = flagOn(f, "domChangeDebounce");
     out.push({
-      ...row("FL4-D-39", "D-39", "Steps", "dom-change-debounce"),
+      ...row("LD4-ADM4-04", "ADM4-04", "Steps", "dom-change-debounce"),
       label: on
         ? `Page changes are debounced ${debounce} ms before steps are checked`
-        : `app-data.json's ${debounce} ms DOM debounce is not used (its flag is off)`,
+        : `Admin's ${debounce} ms DOM change debounce has no effect (its feature flag is off)`,
       status: "info",
       evidence: [
         `app-data.json: config.customConfig.domChangeDebounce = ${debounce}`,
+        `feature-flag.json: domChangeDebounce ${on ? "on" : "off"}`,
+      ],
+      ...(on ? {} : { reason: NO_EFFECT_FIX("domChangeDebounce") }),
+    });
+  }
+  const scrollFlag = flagOn(f, "wfAutoScrollBehaviour");
+  const scrollSetting = custom.isWFAutoScrollSupportEnabled === true;
+  if (scrollFlag || scrollSetting) {
+    out.push({
+      ...row("LD4-ADM4-04", "ADM4-04", "Steps", "auto-scroll"),
+      label: !scrollFlag
+        ? "“Reduce Workflow auto-scroll animation” has no effect (its feature flag is off)"
+        : scrollSetting
+          ? "Steps scroll into view at once, not smoothly"
+          : "Instant step scrolling does not apply (app-data.json does not enable it)",
+      status: "info",
+      ...(scrollFlag ? {} : { reason: NO_EFFECT_FIX("wfAutoScrollBehaviour") }),
+    });
+  }
+  if (!admin) return out;
+  const thirdParty = isRec(config.thirdPartyAnalytics)
+    ? config.thirdPartyAnalytics
+    : undefined;
+  if (thirdParty?.enabled === true && !flagOn(f, "thirdPartyAnalytics")) {
+    out.push({
+      ...row("LD4-ADM4-04", "ADM4-04", "Platform", "third-party-analytics"),
+      label:
+        "app-data.json enables third-party analytics, but nothing is sent (its feature flag is off)",
+      status: "info",
+      reason: NO_EFFECT_FIX("thirdPartyAnalytics"),
+      evidence: [
+        "app-data.json: config.thirdPartyAnalytics.enabled = true",
+        "feature-flag.json: thirdPartyAnalytics off",
       ],
     });
   }
-  if (flagOn(f, "wfAutoScrollBehaviour")) {
-    const configOn = custom.isWFAutoScrollSupportEnabled === true;
+  if (
+    isRec(appData) &&
+    isRec(appData.pulseConfig) &&
+    appData.pulseConfig.isEnabled === true &&
+    !flagOn(f, "pulse")
+  ) {
     out.push({
-      ...row("FL4-D-39", "D-39", "Steps", "auto-scroll"),
-      label: configOn
-        ? "Steps scroll into view at once, not smoothly"
-        : "Instant step scrolling does not apply (app-data.json does not enable it)",
+      ...row("LD4-ADM4-04", "ADM4-04", "Platform", "pulse"),
+      label: "Pulse is on in Admin but never shows (its feature flag is off)",
       status: "info",
+      reason: NO_EFFECT_FIX("pulse"),
+      evidence: [
+        "app-data.json: pulseConfig.isEnabled = true",
+        "feature-flag.json: pulse off",
+      ],
     });
   }
   return out;
+}
+
+/** window.var.js runs segment-js.js unless it is empty or the CDN's 404 JSON (`window.var.js:18-34`); undefined when the file was not read. */
+function segmentScriptRuns(input: Platform4xInput): boolean | undefined {
+  const file = input.evidence.files["segment-js.js"];
+  if (file?.status === "empty") return false;
+  if (file?.status !== "ok") return undefined;
+  const code = (file.text ?? "").trim();
+  if (!code) return false;
+  try {
+    const parsed = JSON.parse(code) as unknown;
+    return !(isRec(parsed) && parsed.status === 404);
+  } catch {
+    return true;
+  }
 }
 
 /** @internal */
@@ -680,6 +753,11 @@ export function runPlatform4x(input: Platform4xInput): GroupOutput {
     hostedContentRow(input),
     selfHostedOffRow(input),
     loaderCspRow(page),
+    trustedTypes4xFinding({
+      ...page,
+      segmentScript: segmentScriptRuns(input),
+      playerShown: playerOnPage(page),
+    }),
     configCacheRow(input),
     ...snippetAttributeRows(page),
     snippetVersionRow(input),
@@ -690,6 +768,8 @@ export function runPlatform4x(input: Platform4xInput): GroupOutput {
     ...(listing ? [...contentSectionRows(input), ...searchRows(input)] : []),
     ...(stepping ? elementSearchRows(input) : []),
     ...behaviourFlagRows(input),
+    ...adminFlagRows(input),
+    ...ignoreDomFindings4x(input.evidence),
   ].filter((f): f is Finding => f !== undefined);
   return collect(
     V,
@@ -712,6 +792,7 @@ export const platform4x: CheckGroupPack<Platform4xInput> = {
           "app-data.json",
           "segments.json",
           "rules.json",
+          "segment-js.js",
           ...(symptom === "S-LIST"
             ? ["flow.json", "langs.json", "keywords.json"]
             : []),

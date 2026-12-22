@@ -127,6 +127,38 @@ describe("Block B-4 4.x platform rows (D-17 … D-27)", () => {
     ).toBeUndefined();
   });
 
+  it("R1-C D-20: names where the hosted URL came from, the Client's own list or app-urls.json", () => {
+    const fromFile = run({ mode: "extension", selfHosted: true }, (f) =>
+      environment(f, { hostedContentUrl: "https://content.example.org" }),
+    );
+    expect(row(fromFile, "LD4-D-20")?.evidence).toEqual([
+      "app-urls.json: hostedContentUrl content.example.org",
+    ]);
+    const embedded = run(
+      {
+        mode: "extension",
+        selfHosted: true,
+        embeddedAppUrls: [
+          {
+            id: 301,
+            environments: {
+              "1": {
+                url: "https://crm.example.com/*",
+                hostedContentUrl: "https://old-content.example.org",
+              },
+            },
+          },
+        ],
+      },
+      (f) =>
+        environment(f, { hostedContentUrl: "https://content.example.org" }),
+    );
+    expect(row(embedded, "LD4-D-20")?.evidence).toEqual([
+      "The installed Apty Client's own app-urls list: hostedContentUrl old-content.example.org",
+      "app-urls.json has hostedContentUrl https://content.example.org for this page; the Client uses its own list until a Rebuild",
+    ]);
+  });
+
   it("D-21: the self-hosted flag turns off the user file, activities, tracking and system config", () => {
     expect(
       row(
@@ -175,6 +207,42 @@ describe("Block B-4 4.x platform rows (D-17 … D-27)", () => {
         "LD4-D-22",
       ),
     ).toBeUndefined();
+  });
+
+  it("LD4-CSP-01: Trusted Types in Extension mode are decided by whether window.var.js runs a segment script, and not shown without one", () => {
+    const tt = {
+      policies: ["require-trusted-types-for 'script'; trusted-types 'none'"],
+      headerRead: true,
+    };
+    const segment = (text: string): LoadedFile => ({
+      name: "segment-js.js",
+      status: "ok",
+      text,
+    });
+    const page: PageFacts4x = { mode: "extension", csp: tt };
+    const withScript = row(
+      run(page, undefined, ["S-WIDGET"], [segment("return { tier: 1 };")]),
+      "LD4-CSP-01",
+    );
+    expect(withScript).toMatchObject({ status: "fail" });
+    expect(
+      issues(run(page, undefined, ["S-WIDGET"], [segment("return {};")])),
+    ).toContain("LD4-CSP-01");
+    expect(
+      row(
+        run(page, undefined, ["S-WIDGET"], [segment('{"status":404}')]),
+        "LD4-CSP-01",
+      ),
+    ).toBeUndefined();
+    expect(candidates(run(page, undefined, ["S-WIDGET"]))).toContain(
+      "LD4-CSP-01",
+    );
+    expect(
+      row(
+        run({ mode: "extension", csp: { policies: [], headerRead: true } }),
+        "LD4-CSP-01",
+      )?.status,
+    ).toBe("pass");
   });
 
   it("D-23: the injected config cache gives the minutes until flag changes apply", () => {
@@ -496,10 +564,14 @@ describe("Block B-4 4.x flow, list and step rows (D-04 … D-39)", () => {
         "info",
         "A milestone step is shown again when its frames update",
       ],
+    ]);
+    expect(
+      rows(out, "LD4-ADM4-04").map((r) => [r.group, r.status, r.label]),
+    ).toEqual([
       [
         "Steps",
         "info",
-        "app-data.json's 300 ms DOM debounce is not used (its flag is off)",
+        "Admin's 300 ms DOM change debounce has no effect (its feature flag is off)",
       ],
       [
         "Steps",
@@ -521,7 +593,7 @@ describe("Block B-4 4.x flow, list and step rows (D-04 … D-39)", () => {
       },
       ["S-STEP"],
     );
-    expect(subjects(both, "FL4-D-39").slice(2)).toEqual([
+    expect(subjects(both, "LD4-ADM4-04")).toEqual([
       "Page changes are debounced 300 ms before steps are checked",
       "Steps scroll into view at once, not smoothly",
     ]);
@@ -531,6 +603,30 @@ describe("Block B-4 4.x flow, list and step rows (D-04 … D-39)", () => {
     expect(
       row(run({ mode: "extension" }, flagged, ["S-LIST"]), "FL4-D-39"),
     ).toBeUndefined();
+  });
+
+  it("ADM4-04: says which Admin settings have no effect because their feature flag is off", () => {
+    const configured = (f: Files) => {
+      (f["app-data.json"] as Rec).config = {
+        customConfig: { isWFAutoScrollSupportEnabled: true },
+        thirdPartyAnalytics: { enabled: true },
+      };
+      (f["app-data.json"] as Rec).pulseConfig = { isEnabled: true };
+    };
+    const labels = (symptoms: SymptomId[]) =>
+      rows(run({ mode: "extension" }, configured, symptoms), "LD4-ADM4-04").map(
+        (r) => r.label,
+      );
+
+    expect(labels(["S-ADMIN"])).toEqual([
+      "“Reduce Workflow auto-scroll animation” has no effect (its feature flag is off)",
+      "app-data.json enables third-party analytics, but nothing is sent (its feature flag is off)",
+      "Pulse is on in Admin but never shows (its feature flag is off)",
+    ]);
+    expect(labels(["S-STEP"])).toEqual([
+      "“Reduce Workflow auto-scroll animation” has no effect (its feature flag is off)",
+    ]);
+    expect(labels(["S-LIST"])).toEqual([]);
   });
 
   it("reads the files these rows need, and keywords only for S-LIST", async () => {

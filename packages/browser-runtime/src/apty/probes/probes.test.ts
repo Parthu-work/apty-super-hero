@@ -42,14 +42,17 @@ describe("the page readers (run in the tab, nothing else in scope)", () => {
     resources.mockReturnValue([]);
   });
 
-  it("reads the 5.x injected config and its widget script, and no resource entries", () => {
+  it("reads the 5.x injected config, the hosts its page CSP governs and its widget script, and no resource entries", () => {
     (window as unknown as Record<string, unknown>).__APTY_PLAYER_CONFIG__ = {
       tenantId: TENANT,
       contentURL: "https://content.apty.ai",
       iframeLocalStorageURL:
         "https://content.apty.ai/assets/5.4.1/widget/widget-injected/iframe-local-storage/index.html",
       isSelfHosted: false,
-      aiBackendURL: "https://not-read.example",
+      aiBackendURL: "https://ai.apty.ai",
+      eventGatewayURL: "https://events.apty.ai",
+      fontsURL: "https://fonts.apty.ai",
+      authToken: "not-read",
     };
     document.head.innerHTML =
       '<script id="apty-player-injected-widget-script" src="https://content.apty.ai/assets/5.4.1/widget/widget-injected/widget-script.js"></script>';
@@ -60,7 +63,11 @@ describe("the page readers (run in the tab, nothing else in scope)", () => {
       iframeLocalStorageURL:
         "https://content.apty.ai/assets/5.4.1/widget/widget-injected/iframe-local-storage/index.html",
       isSelfHosted: false,
+      aiBackendURL: "https://ai.apty.ai",
+      eventGatewayURL: "https://events.apty.ai",
+      fontsURL: "https://fonts.apty.ai",
     });
+    expect(facts.five).not.toHaveProperty("authToken");
     expect(facts.widgetScript).toContain("/assets/5.4.1/");
     expect("localeRequests" in facts).toBe(false);
     expect(facts.four).toBeNull();
@@ -410,6 +417,7 @@ describe("probeFromFacts", () => {
         tenantId: TENANT,
         iframeLocalStorageURL:
           "https://content.apty.ai/assets/5.2.3/widget/widget-injected/iframe-local-storage/index.html",
+        fontsURL: "https://fonts.apty.ai",
       },
     };
     expect(probeFromFacts(injected, undefined, PAGE)).toMatchObject({
@@ -418,6 +426,7 @@ describe("probeFromFacts", () => {
         version: "5.x",
         mode: "injected",
         playerRelease: { release: "5.2.3", source: "injected-config" },
+        fontsURL: "https://fonts.apty.ai",
       },
     });
     const extension: IsolatedWorldFacts = {

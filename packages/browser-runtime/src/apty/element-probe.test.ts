@@ -28,7 +28,9 @@ const test = (matchCount: number) => ({
   matchCount,
   renderedCount: matchCount,
   brokenHostIndex: null,
+  brokenHostCause: null,
   shadowMatches: 0,
+  closedShadowMatches: 0,
   chosen: matchCount ? { rendered: true, inViewport: true } : null,
 });
 
@@ -108,6 +110,26 @@ describe("probeStoredElement", () => {
       answered: false,
     });
     expect(mockSendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks a blob: or data: frame by its scheme alone", async () => {
+    frames(
+      { id: 0, parent: -1, url: "https://app.example/" },
+      { id: 5, parent: 0, url: "blob:https://app.example/3f2a" },
+      { id: 6, parent: 0, url: "data:text/html,<p>x</p>" },
+    );
+    mockSendMessage.mockImplementation((_t, _m, _o, callback) =>
+      callback({ success: true, data: test(0) }),
+    );
+
+    const probe = await probeStoredElement(1, TARGET);
+
+    expect(probe.ok && probe.frames.map((f) => f.opaqueScheme)).toEqual([
+      undefined,
+      "blob",
+      "data",
+    ]);
+    expect(JSON.stringify(probe)).not.toMatch(/example|3f2a/);
   });
 
   it("names a tab whose frames cannot be listed", async () => {

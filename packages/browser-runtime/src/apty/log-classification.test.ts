@@ -140,3 +140,21 @@ describe("summarizeLogCategories", () => {
     expect(summarizeLogCategories([])).toEqual({});
   });
 });
+
+describe("the 5.x player's own errors, which name no Apty", () => {
+  it.each([
+    "[Qs] Workflow step activation failed: Error: Error activating attached step 01a1 in workflow 01a2",
+    "[ya] Flow Step Broken: Error: Step 019f in workflow 019e is broken",
+  ])("%s", (text) => {
+    expect(classifyLogEntry({ text, level: "error" })).toBe("apty-error");
+  });
+
+  it("leaves a page's own step wording alone at info level", () => {
+    expect(
+      classifyLogEntry({
+        text: "Step 3 in workflow wizard is broken",
+        level: "info",
+      }),
+    ).toBe("info");
+  });
+});

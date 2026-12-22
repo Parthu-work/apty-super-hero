@@ -75,6 +75,67 @@ describe("withRegexOutcomes (owner decision: tenant patterns run only in the wor
   });
 });
 
+describe("withRegexOutcomes: the 5.x restriction patterns on the application's environment URLs (P0-11)", () => {
+  const restricted = (patterns: string[]): ClientEvidence => ({
+    connection: { ok: true },
+    observedNames: ["app-data.json"],
+    files: {
+      "app-data.json": {
+        name: "app-data.json",
+        status: "ok",
+        json: {
+          environments: [{ urls: ["https://*.example.com/*"] }],
+          config: { widgetConfig: { restrictionPatterns: patterns } },
+        },
+      },
+    },
+  });
+
+  it("finds a pattern on every URL, one on some, an invalid one, and does not count the star's filler as the URL", async () => {
+    const read = await withRegexOutcomes(
+      restricted(["example\\.com", "/leads/", "([bad", "aptyfill"]),
+      undefined,
+      runner,
+    );
+
+    expect(read.restrictionReach).toEqual({
+      "example\\.com": "every",
+      "/leads/": "not-every",
+      "([bad": "invalid",
+      aptyfill: "not-every",
+    });
+    expect(read).not.toHaveProperty("regex");
+  });
+
+  it("R1-m5: an anchored pattern does not reach every page: a longer address is in the environment too", async () => {
+    const files = restricted(["/home$"]);
+    const appData = files.files["app-data.json"]?.json as {
+      environments: { urls: string[] }[];
+    };
+    appData.environments = [{ urls: ["https://x.example.com/home"] }];
+    const read = await withRegexOutcomes(files, undefined, runner);
+    expect(read.restrictionReach).toEqual({ "/home$": "not-every" });
+  });
+
+  it("R2-m12: a pattern that needs a separator or a path after the URL does not reach every page", async () => {
+    const patterns = [
+      "/home(/.*)?$",
+      "/home(/|$)",
+      "/home(?!\\w)",
+      "x\\.example\\.com/home(?:/aptyfill)?$",
+    ];
+    const files = restricted(patterns);
+    const appData = files.files["app-data.json"]?.json as {
+      environments: { urls: string[] }[];
+    };
+    appData.environments = [{ urls: ["https://x.example.com/home"] }];
+    const read = await withRegexOutcomes(files, undefined, runner);
+    expect(read.restrictionReach).toEqual(
+      Object.fromEntries(patterns.map((p) => [p, "not-every"])),
+    );
+  });
+});
+
 describe("withValidatorRegex (V5-09, D-12: a validation's format compiles only in the worker)", () => {
   const validations = (list: unknown[]): ClientEvidence => ({
     connection: { ok: true },

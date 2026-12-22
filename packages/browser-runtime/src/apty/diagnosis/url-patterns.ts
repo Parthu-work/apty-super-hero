@@ -49,7 +49,15 @@ function regexOutcome(
   return patterns.some((p) => patternMatches(p, url)) ? "match" : "none";
 }
 
-export type HostPitfall = "upperCaseHost" | "defaultPort";
+export type UrlPitfall =
+  | "upperCaseHost"
+  | "defaultPort"
+  | "letterCase"
+  | "scheme"
+  | "migrationPlaceholder";
+
+/** The URL the 4.x-to-5.x migration writes for a 4.x regex URL (queue-worker-service application.mapper.ts:22-24). */
+const MIGRATION_HOST = "replace-regex-url.invalid";
 
 const DEFAULT_PORT = /:(?:443|80)$/;
 
@@ -75,7 +83,7 @@ export interface EnvironmentMatch {
   /** One of its patterns is for the page's host, whether or not it matches. */
   sameHost: boolean;
   /** Why its patterns for the page's host can never match as written. */
-  hostPitfalls: HostPitfall[];
+  pitfalls: UrlPitfall[];
   /** It matches only through an empty pattern, which matches every URL. */
   onlyEmptyPatternMatches: boolean;
 }
@@ -83,12 +91,36 @@ export interface EnvironmentMatch {
 const hostMatches = (patternHost: string, host: string) =>
   wildcardMatchesWhole(patternHost, host);
 
-function pitfallsOf(patternHost: string, host: string): HostPitfall[] {
-  const pitfalls: HostPitfall[] = [];
+function hostPitfallsOf(patternHost: string, host: string): UrlPitfall[] {
+  const pitfalls: UrlPitfall[] = [];
   if (patternHost !== patternHost.toLowerCase()) pitfalls.push("upperCaseHost");
   if (DEFAULT_PORT.test(patternHost)) pitfalls.push("defaultPort");
   const normalized = patternHost.toLowerCase().replace(DEFAULT_PORT, "");
   return pitfalls.length > 0 && hostMatches(normalized, host) ? pitfalls : [];
+}
+
+const otherScheme = (pattern: string) =>
+  pattern.startsWith("https://")
+    ? `http://${pattern.slice(8)}`
+    : pattern.startsWith("http://")
+      ? `https://${pattern.slice(7)}`
+      : undefined;
+
+/** Why a pattern that misses the page would match it but for one detail the player compares exactly. */
+function patternPitfallsOf(pattern: string, url: string): UrlPitfall[] {
+  if (patternHost(pattern) === MIGRATION_HOST) return ["migrationPlaceholder"];
+  if (patternMatches(pattern, url)) return [];
+  const pitfalls: UrlPitfall[] = [];
+  const host = patternHost(pattern);
+  if (
+    host === host?.toLowerCase() &&
+    patternMatches(pattern.toLowerCase(), url.toLowerCase())
+  ) {
+    pitfalls.push("letterCase");
+  }
+  const swapped = otherScheme(pattern);
+  if (swapped && patternMatches(swapped, url)) pitfalls.push("scheme");
+  return pitfalls;
 }
 
 /**
@@ -114,8 +146,11 @@ export function matchEnvironments(
       const patterns = texts(env.urls);
       const matching = patterns.filter((p) => patternMatches(p, pageUrl));
       const hosts = patterns.flatMap((p) => patternHost(p) ?? []);
-      const hostPitfalls = [
-        ...new Set(hosts.flatMap((h) => pitfallsOf(h, host))),
+      const pitfalls = [
+        ...new Set([
+          ...hosts.flatMap((h) => hostPitfallsOf(h, host)),
+          ...patterns.flatMap((p) => patternPitfallsOf(p, pageUrl)),
+        ]),
       ];
       return {
         env,
@@ -128,8 +163,9 @@ export function matchEnvironments(
             ? "match"
             : "none",
         sameHost:
-          hostPitfalls.length > 0 || hosts.some((h) => hostMatches(h, host)),
-        hostPitfalls,
+          pitfalls.some((p) => p !== "migrationPlaceholder") ||
+          hosts.some((h) => hostMatches(h, host)),
+        pitfalls,
         onlyEmptyPatternMatches:
           matching.length > 0 && matching.every((p) => p === ""),
       };

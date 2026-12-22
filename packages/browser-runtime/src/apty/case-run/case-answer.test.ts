@@ -136,6 +136,111 @@ describe("several applications match the page (A-10)", () => {
     expect(result.issues.map((c) => c.ruleId)).toContain("CTX5-W5-03");
   });
 
+  it("R1-C S-ADMIN: a 5.x Admin audit shows the frame coverage (ADM5-01) and Ignore DOM events (ADM5-03) rows", async () => {
+    const files = {
+      "app-urls.json": ok("app-urls.json", [
+        {
+          id: "0a00000a",
+          environments: [
+            { id: "e-x", order: 1, urls: ["https://crm.example.test/"] },
+          ],
+        },
+      ]),
+      "app-data.json": ok("app-data.json", {
+        id: "0a00000a",
+        config: {
+          domConfig: {
+            ignoreDomChangeConditions: {
+              type: "group",
+              operator: "OR",
+              children: [
+                {
+                  type: "condition",
+                  operator: "contains",
+                  left: { kind: "var", source: "attribute", key: "tag" },
+                  right: { kind: "literal", value: "d" },
+                },
+              ],
+            },
+          },
+        },
+      }),
+    };
+    const result = await runCase5x(["S-ADMIN"], undefined, checked, {
+      load: async (names) =>
+        ({
+          connection: { ok: true },
+          observedNames: [],
+          files: Object.fromEntries(
+            names.flatMap((n) =>
+              n in files ? [[n, files[n as keyof typeof files]]] : [],
+            ),
+          ),
+        }) as ClientEvidence,
+      pageUrl: PAGE,
+      mode: "extension",
+      frameUrls: ["https://pay.example.test/checkout"],
+      now: 0,
+    });
+    const status = (ruleId: string) =>
+      result.rows.filter((r) => r.ruleId === ruleId).map((r) => r.status);
+    expect(status("LD5-ADM5-01")).toEqual(["info"]);
+    expect(status("ST5-ADM5-03")).toEqual(["fail"]);
+    expect(result.issues.map((c) => c.ruleId)).toContain("ST5-ADM5-03");
+  });
+
+  it("SPA5-01: the page's address move reaches the case and names the address rule", async () => {
+    const files = {
+      "workflow.json": ok("workflow.json", [
+        {
+          sourceId: "w1",
+          name: "Take a tour",
+          visibilityRuleId: "r-path",
+          locales: [{ locale: "en", name: "Take a tour" }],
+        },
+      ]),
+      "rule.json": ok("rule.json", [
+        {
+          id: "r-path",
+          name: "On orders",
+          definition: {
+            type: "condition",
+            operator: "startsWith",
+            left: { kind: "var", source: "page", key: "path" },
+            right: { kind: "literal", value: "/orders" },
+          },
+        },
+      ]),
+      "segment.json": ok("segment.json", []),
+    };
+    const load = async (names: readonly string[]) =>
+      ({
+        connection: { ok: true },
+        observedNames: [],
+        files: Object.fromEntries(
+          names.flatMap((n) =>
+            n in files ? [[n, files[n as keyof typeof files]]] : [],
+          ),
+        ),
+      }) as ClientEvidence;
+    const moved = await runCase5x(["S-LAUNCH"], "Take a tour", checked, {
+      load,
+      pageUrl: PAGE,
+      routeMoved: ["path"],
+      now: 0,
+    });
+    expect(moved.rows.find((r) => r.ruleId === "SPA5-01")?.status).toBe(
+      "unknown",
+    );
+    expect(moved.candidates.map((c) => c.ruleId)).toContain("SPA5-01");
+    const still = await runCase5x(["S-LAUNCH"], "Take a tour", checked, {
+      load,
+      pageUrl: PAGE,
+      now: 0,
+    });
+    expect(still.rows.some((r) => r.ruleId === "SPA5-01")).toBe(false);
+  });
+
   it("SCR-08/5x: the case asks the page for the scripts' element lookups and shows a miss as a candidate", async () => {
     const files = {
       "application-script.json": ok("application-script.json", [

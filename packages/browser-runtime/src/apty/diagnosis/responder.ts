@@ -140,6 +140,7 @@ import {
   stepFileFor,
   toolElementOf,
 } from "./element-not-found.js";
+import { withIgnoreDomRegex } from "./ignore-dom.js";
 import { FILES_4X, itemRulesOf, itemRulesText } from "./item-rules.js";
 import { languageName } from "./languages.js";
 import { withStartStepElement5x } from "./launch-element-5x.js";
@@ -173,6 +174,7 @@ import {
 } from "./pack-kit.js";
 import { diagnosePageReadiness } from "./page-readiness.js";
 import { withRegexOutcomes } from "./regex-outcomes.js";
+import { restrictionPatterns5x } from "./restriction-5x.js";
 import {
   asksAboutRules,
   bareItemName,
@@ -189,7 +191,9 @@ import {
 } from "./router.js";
 import { withRuleRegistry } from "./rule-registry.js";
 import { withRuleResults } from "./rule-results.js";
+import { withStepPages5x } from "./step-pages-5x.js";
 import { withStepPlay5x } from "./step-play-5x.js";
+import { withStepWatch5x } from "./step-watch-5x.js";
 import { stepsFileName5x } from "./steps-5x.js";
 import type {
   ClientEvidence,
@@ -205,6 +209,7 @@ import type {
 import { KINDS } from "./types.js";
 import {
   diagnoseWidgetNotVisible,
+  restrictionStep,
   WIDGET_FILES,
 } from "./widget-not-visible.js";
 import { WIDGET_FILES_4X } from "./widget-not-visible-4x.js";
@@ -218,6 +223,8 @@ const MAX_SCAN_ROWS_IN_TRANSCRIPT = 30;
 export const NEXT_CHECK_TEXT: Record<NextCheck, string> = {
   fixConnection:
     "Fix the connection to the Apty Client first; this is not evidence about the content.",
+  studioLog:
+    "Collect Studio's debug log while picking the element again, and send it with the case: what is left is Studio's own state.",
   fixOwnRead:
     "Fix what stopped the Agent reading Apty's files first (the reason is above); this is not evidence about the content.",
   reload: "Reload the problem page, then check again.",
@@ -442,8 +449,10 @@ export interface PageSources {
   ruleResults?: (evidence: ClientEvidence) => Promise<ClientEvidence>;
   /** SE flow WP8: the affected user's own file, for the User history rows. */
   userFile?: () => Promise<LoadedFile | undefined>;
-  /** How the start-step check waits between looks; by default a real timer. */
+  /** How the start-step and stuck-step checks wait between looks; by default a real timer. */
   sleep?: (ms: number) => Promise<void>;
+  /** Ends the stuck-step check's watch early, as when the case is closed. */
+  watchSignal?: AbortSignal;
 }
 
 /** A route the chat or `run_diagnosis` can run: the router's, or the Ask Dapty check. */
@@ -641,6 +650,7 @@ export async function runPack(
     ruleResults,
     userFile,
     sleep,
+    watchSignal,
   }: PageSources,
   trace?: DaptyTrace,
 ): Promise<DiagnosisResult> {
@@ -672,15 +682,39 @@ export async function runPack(
         kind: route.kind,
         ...(route.query ? { query: route.query } : {}),
         ...(route.step ? { step: route.step } : {}),
+        ...(route.capture ? { capture: true } : {}),
       },
       probeElement,
     );
+    const watched =
+      route.kind === "workflow" && !looks4x(evidence)
+        ? await withStepWatch5x(
+            result,
+            evidence,
+            route.query,
+            route.step,
+            probeElement,
+            {
+              ...(sleep ? { sleep } : {}),
+              ...(watchSignal ? { signal: watchSignal } : {}),
+            },
+          )
+        : result;
     // SE flow WP8: how a 5.x workflow step plays (S-STEP).
     const played =
       route.kind === "workflow" && !looks4x(evidence)
-        ? withStepPlay5x(result, evidence, route.query, route.step)
-        : result;
-    return fromCdn(withNamedAs(played, route.typed), evidence);
+        ? withStepPlay5x(watched, evidence, route.query, route.step)
+        : watched;
+    const paged =
+      route.kind === "workflow" && !looks4x(evidence) && (route.step ?? 1) === 1
+        ? await withStepPages5x(
+            played,
+            ruleResults ? await ruleResults(evidence) : evidence,
+            route.query,
+            probeElement,
+          )
+        : played;
+    return fromCdn(withNamedAs(paged, route.typed), evidence);
   }
   if (route.packId === "logs-and-errors") {
     const evidence = await loadLogEvidence(clientExtensionId, pageConsole);
@@ -704,7 +738,14 @@ export async function runPack(
     route,
   );
   await noteVersion(read, pageUrl);
-  const ruled = ruleResults ? await ruleResults(read) : read;
+  const ruledOnly = ruleResults ? await ruleResults(read) : read;
+  const ruled = looks4x(ruledOnly)
+    ? ruledOnly
+    : await withIgnoreDomRegex(
+        restrictionPatterns5x(ruledOnly).length > 0
+          ? await withRegexOutcomes(ruledOnly, await pageUrl())
+          : ruledOnly,
+      );
   const user =
     route.symptom === "S-AUTO" && !looks4x(ruled)
       ? await userFile?.().catch(() => undefined)
@@ -712,15 +753,18 @@ export async function runPack(
   const evidence = user
     ? { ...ruled, files: { ...ruled.files, [user.name]: user } }
     : ruled;
-  const checked = diagnoseContentNotVisible(
+  const checked = withRestriction(
+    diagnoseContentNotVisible(
+      evidence,
+      route.kind,
+      route.query,
+      route.language,
+      {
+        ...(route.symptom ? { symptom: route.symptom } : {}),
+        ...(route.permalink ? { permalink: route.permalink } : {}),
+      },
+    ),
     evidence,
-    route.kind,
-    route.query,
-    route.language,
-    {
-      ...(route.symptom ? { symptom: route.symptom } : {}),
-      ...(route.permalink ? { permalink: route.permalink } : {}),
-    },
   );
   const ruled4x =
     route.rules && route.query && looks4x(evidence)
@@ -746,7 +790,11 @@ export async function runPack(
           { retryDelaysMs: START_STEP_RETRY_MS, ...(sleep ? { sleep } : {}) },
         )
       : withRules;
-  return fromCdn(withNamedAs(launched, route.typed), evidence);
+  const paged =
+    route.symptom === "S-LAUNCH" && !looks4x(evidence)
+      ? await withStepPages5x(launched, evidence, route.query, probeElement)
+      : launched;
+  return fromCdn(withNamedAs(paged, route.typed), evidence);
 }
 
 /**
@@ -776,6 +824,28 @@ function rulesAnswer(result: DiagnosisResult): DiagnosisResult {
 
 /** Looks again over 5 s, the wait a player before 5.2.4 gives a step's element before calling it broken. */
 const START_STEP_RETRY_MS = [1000, 2000, 2000];
+
+/** A page a 5.x restriction pattern matches shows no Apty content at all (WNV-10). */
+function withRestriction(
+  result: DiagnosisResult,
+  evidence: ClientEvidence,
+): DiagnosisResult {
+  if (result.gates.some((g) => g.id === "restriction" && g.status === "fail")) {
+    return result;
+  }
+  const step = restrictionStep(evidence);
+  if (!step?.cause) return result;
+  return {
+    ...result,
+    gates: [...result.gates, step.gate],
+    verdict: {
+      ...result.verdict,
+      status: "cause_found",
+      headline: step.cause.summary,
+      causes: [step.cause, ...result.verdict.causes],
+    },
+  };
+}
 
 function paramsOf(route: CheckRoute) {
   if (route.packId === "dapty-conversation") return { kind: "dapty" };
@@ -845,6 +915,11 @@ export interface ResponderSources {
     htmlLang?: string;
     /** A5-07: the Apty dialogs whose markers are on the page. */
     openDialogs?: readonly OpenDialog[];
+    builtIns?: PageFacts5x["builtIns"];
+    csp?: PageFacts5x["csp"];
+    injectedUrls?: PageFacts5x["injectedUrls"];
+    routeMoved?: PageFacts5x["routeMoved"];
+    frameUrls?: string[];
   }>;
   /** SE flow WP8: the affected user's `users/{userId}.json`, read for a workflow that does not start by itself. */
   userFileOf?: (runContext: unknown) => Promise<LoadedFile | undefined>;
@@ -2084,6 +2159,7 @@ async function runCaseRoute(
     ? toolElementOf(elementChecked)
     : undefined;
   const language = "language" in route ? route.language : undefined;
+  const step = "step" in route ? route.step : undefined;
   // The check's own card stays as it was; the case adds the groups' rows beside it.
   const caseRun =
     version === "4.x"
@@ -2094,6 +2170,9 @@ async function runCaseRoute(
             (await sources.page4xOf?.(runContext, request)) ?? undefined,
           ...(pageUrl ? { pageUrl } : {}),
           ...(language ? { language } : {}),
+          ...(step ? { step } : {}),
+          ...(sources.sleep ? { sleep: sources.sleep } : {}),
+          watchSignal: caseSignal(conversationOf(runContext)),
           onRow: push,
           ...(previous ? { previous } : {}),
           online:
@@ -2197,6 +2276,9 @@ async function runRoute(
       probeElement: sources.elementProbeOf(runContext),
       domHealth: () => sources.domHealthOf(runContext),
       ...(sources.sleep ? { sleep: sources.sleep } : {}),
+      ...(route.packId === "element-not-found" && route.kind === "workflow"
+        ? { watchSignal: caseSignal(conversationOf(runContext)) }
+        : {}),
       ...(daptyOf
         ? {
             dapty: (t?: DaptyTrace) =>

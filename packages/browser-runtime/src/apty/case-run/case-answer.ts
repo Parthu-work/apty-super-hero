@@ -15,6 +15,7 @@ import {
 } from "@apty/agent-core";
 import { announcement5x } from "../diagnosis/announcement-5x.js";
 import { checklist5x } from "../diagnosis/checklist-5x.js";
+import { withIgnoreDomRegex } from "../diagnosis/ignore-dom.js";
 import { kc5x } from "../diagnosis/kc-5x.js";
 import { launcher5x } from "../diagnosis/launcher-5x.js";
 import { locale5x, widgetLanguage5x } from "../diagnosis/locale-5x.js";
@@ -28,9 +29,13 @@ import { jsonOf, records, resolveItems, text } from "../diagnosis/pack-kit.js";
 import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
 import { publish5x } from "../diagnosis/publish-5x.js";
 import {
+  regexOutcomeOf,
   withRegexOutcomes,
   withValidatorRegex,
 } from "../diagnosis/regex-outcomes.js";
+import { routeChange5x } from "../diagnosis/route-change.js";
+import type { WatchClock } from "../diagnosis/step-watch.js";
+import { withStepWatch4x } from "../diagnosis/step-watch-4x.js";
 import { theme5x } from "../diagnosis/theme-rows.js";
 import { type ToolElement, tooltip5x } from "../diagnosis/tooltip-5x.js";
 import type {
@@ -85,12 +90,27 @@ export interface CaseRun4xSources {
   mode?: "extension" | "injected";
   /** G4-05: the reader's language as the SE named it. */
   language?: string;
+  /** The workflow step the SE named, 1-based. */
+  step?: number;
+  /** How the stuck-step check waits between looks; by default a real timer. */
+  sleep?: (ms: number) => Promise<void>;
   signal?: AbortSignal;
+  /** Ends the stuck-step check's watch early, leaving the rest of the case to run; by default `signal`. */
+  watchSignal?: AbortSignal;
   onRow?(row: ChecklistRow): void;
   previous?: readonly ChecklistRow[];
   online?: boolean;
   now?: number;
 }
+
+const watchClock = ({
+  sleep,
+  watchSignal,
+  signal,
+}: CaseRun4xSources): WatchClock => {
+  const stop = watchSignal ?? signal;
+  return { ...(sleep ? { sleep } : {}), ...(stop ? { signal: stop } : {}) };
+};
 
 export async function runCase4x(
   symptoms: readonly SymptomId[],
@@ -102,6 +122,7 @@ export async function runCase4x(
     version: "4.x",
     symptoms: wanted,
     ...(query ? { query } : {}),
+    ...(sources.step ? { step: sources.step } : {}),
     groups: [...GROUPS_4X, otherApplications4x as CaseGroup<PageFacts4x>],
     load: sources.load,
     itemIdOf: (evidence) => flowIdOf(evidence, query),
@@ -120,14 +141,30 @@ export async function runCase4x(
       ),
     noDataOf: (evidence) => noData4x(evidence, sources.online ?? true, wanted),
     pageOf: async (evidence) => {
-      const read = await sources.readPage(
-        page4xRequest(
-          evidence,
-          flowIdOf(evidence, query),
-          toolElements4x(evidence, wanted, query),
-        ),
+      const flowId = flowIdOf(evidence, query);
+      const request = page4xRequest(
+        evidence,
+        flowId,
+        toolElements4x(evidence, wanted, query),
       );
-      const facts = pageFacts4x(read, sources.mode);
+      const read = async (r: Page4xRequest) =>
+        pageFacts4x(await sources.readPage(r), sources.mode);
+      const first = await read(request);
+      const facts = wanted.includes("S-STEP")
+        ? await withStepWatch4x(
+            first,
+            {
+              evidence,
+              flowId,
+              step: sources.step,
+              request,
+              read,
+              outcomes: (pattern) =>
+                regexOutcomeOf(evidence, pattern, first.url ?? ""),
+            },
+            watchClock(sources),
+          )
+        : first;
       return sources.language
         ? { ...facts, language: sources.language }
         : facts;
@@ -308,6 +345,13 @@ export interface CaseRun5xSources {
   /** C-6 and C-7: from the player's config on the page. */
   selfHosted?: boolean;
   configHosts?: PageFacts5x["configHosts"];
+  /** The browser built-ins the page replaced with its own code. */
+  builtIns?: PageFacts5x["builtIns"];
+  /** LD5-CSP-*: the page's CSP and the URLs the injected player loads. */
+  csp?: PageFacts5x["csp"];
+  injectedUrls?: PageFacts5x["injectedUrls"];
+  /** ADM5-01: the page's cross-origin frames. */
+  frameUrls?: string[];
   /** SCR-22/5x: reads the state of the page's `iframe#aptyFrame`. */
   readSalesforceFrame?(): Promise<SalesforceFrame | undefined>;
   /** The probe's answer for the named tooltip's, launcher's or validation's own element. */
@@ -320,6 +364,8 @@ export interface CaseRun5xSources {
   openDialogs?: readonly OpenDialog[];
   /** G5-13: the page's `<html lang>`. */
   htmlLang?: string;
+  /** SPA5-01: the parts of the address that changed since the page loaded. */
+  routeMoved?: PageFacts5x["routeMoved"];
 }
 
 /** The 5.x case: the check pack's result beside the WP8 rows it does not hold. */
@@ -355,6 +401,7 @@ export async function runCase5x(
       kc5x as CaseGroup<unknown>,
       widgetList5x as CaseGroup<unknown>,
       locale5x as CaseGroup<unknown>,
+      routeChange5x as CaseGroup<unknown>,
       userHistory5x as CaseGroup<unknown>,
       theme5x as CaseGroup<unknown>,
       logs5x as CaseGroup<unknown>,
@@ -373,8 +420,10 @@ export async function runCase5x(
     },
     prepare: async (evidence) =>
       withOtherApplications(
-        await withValidatorRegex(
-          sources.prepare ? await sources.prepare(evidence) : evidence,
+        await withIgnoreDomRegex(
+          await withValidatorRegex(
+            sources.prepare ? await sources.prepare(evidence) : evidence,
+          ),
         ),
         {
           version: "5.x",
@@ -426,12 +475,17 @@ export async function runCase5x(
           : {}),
         ...(language ? { language } : {}),
         ...(sources.htmlLang ? { htmlLang: sources.htmlLang } : {}),
+        ...(sources.routeMoved ? { routeMoved: sources.routeMoved } : {}),
         ...(sources.later ? { later: sources.later } : {}),
         ...(sources.openDialogs ? { openDialogs: sources.openDialogs } : {}),
         ...(sources.loadedAt ? { loadedAt: sources.loadedAt } : {}),
         ...(sources.pageUser ? { pageUser: sources.pageUser } : {}),
         ...(sources.selfHosted ? { selfHosted: true } : {}),
         ...(sources.configHosts ? { configHosts: sources.configHosts } : {}),
+        ...(sources.builtIns ? { builtIns: sources.builtIns } : {}),
+        ...(sources.csp ? { csp: sources.csp } : {}),
+        ...(sources.injectedUrls ? { injectedUrls: sources.injectedUrls } : {}),
+        ...(sources.frameUrls ? { frameUrls: sources.frameUrls } : {}),
         ...(sources.augmentation ? { augmentation: sources.augmentation } : {}),
         ...(sources.widgetPresent !== undefined
           ? { widgetPresent: sources.widgetPresent }

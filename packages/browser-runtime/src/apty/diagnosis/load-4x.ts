@@ -5,6 +5,7 @@
  * `player3.0/src/` at `bbb4cbc`, cited per row. Each row names its
  * coverage-manifest condition.
  */
+
 import {
   type AptyVersion,
   type CheckGroup,
@@ -20,6 +21,7 @@ import {
   type GroupInputBase,
   type GroupOutput,
 } from "./check-group.js";
+import { frameCoverageFinding } from "./frame-coverage.js";
 import {
   fileOf,
   isRec,
@@ -34,7 +36,12 @@ import { flagsRead4x } from "./publishing-4x.js";
 import { regexOutcomeOf } from "./regex-outcomes.js";
 import { segmentJsFreezeFinding } from "./segment-js-freeze-4x.js";
 import type { GateResult, RuleId } from "./types.js";
-import { diagnoseWidgetNotVisible4x, flagOn } from "./widget-not-visible-4x.js";
+import {
+  diagnoseWidgetNotVisible4x,
+  type EnvResolution4x,
+  flagOn,
+  resolveEnvironment4x,
+} from "./widget-not-visible-4x.js";
 
 interface Load4xInput extends GroupInputBase {
   page: PageFacts4x;
@@ -269,6 +276,193 @@ function ssoFinding(input: Load4xInput): Finding | undefined {
   };
 }
 
+/**
+ * app-urls.json without its disabled environments: the embedded copy and a
+ * Rebuild keep only enabled ones (applications.helper.repo.ts:31), while
+ * some saves publish them all (applications.handlers.ts:495-500) (R1-m3).
+ */
+function enabledOnly(apps: unknown): unknown {
+  return records(apps).map((app) => {
+    const environments = isRec(app.environments) ? app.environments : {};
+    return {
+      ...app,
+      environments: Object.fromEntries(
+        Object.entries(environments).filter(
+          ([, env]) => !(isRec(env) && env.enableEnvironment === false),
+        ),
+      ),
+    };
+  });
+}
+
+/**
+ * ADM4-02: the page's config carries its own app-urls (config.json in
+ * Extension mode, the hook's data-app-urls in Injected mode), which the 4.x
+ * player matches before app-urls.json; an empty one falls back to the file
+ * (main.bootstrap.ts:276-285). A Rebuild in Admin rewrites both.
+ */
+function embeddedUrlsFinding(input: Load4xInput): Finding | undefined {
+  const embedded = input.page.embeddedAppUrls;
+  const url = input.page.url;
+  if (!url || !Array.isArray(embedded) || embedded.length === 0) {
+    return undefined;
+  }
+  const base = {
+    ruleId: "LD4-ADM4-02" as RuleId,
+    condition: "ADM4-02",
+    group: "Load" as CheckGroup,
+    subject: "embedded-app-urls",
+  };
+  const where =
+    input.page.mode === "injected"
+      ? "the page's injected hook"
+      : "the installed Apty Client";
+  if (input.page.embeddedAppUrlsCut) {
+    return {
+      ...base,
+      label: "The page's own app-urls list is too long to compare",
+      status: "unknown",
+    };
+  }
+  const own = resolveEnvironment4x(input.evidence, embedded, url);
+  const file = fileOf(input.evidence, "app-urls.json");
+  if (file.status !== "ok") return undefined;
+  const published = resolveEnvironment4x(
+    input.evidence,
+    enabledOnly(file.json),
+    url,
+  );
+  if (own === "open" || published === "open") {
+    return {
+      ...base,
+      label:
+        "Whether the page's own app-urls list matches app-urls.json is open",
+      status: "unknown",
+      reason:
+        "A URL pattern was not evaluated as a regular expression in time, so the environment one of the lists picks is not known.",
+    };
+  }
+  const text = (r: EnvResolution4x) =>
+    r === "invalid"
+      ? "no application (a URL pattern that is not a valid regular expression stops the search)"
+      : typeof r === "string"
+        ? "no match"
+        : r.label;
+  const evidence = [
+    `${where}'s app-urls: ${text(own)}`,
+    `app-urls.json: ${text(published)}`,
+  ];
+  // Neither list resolves the page: nothing loads either way, which the
+  // environment-match rows already say (R1-m4).
+  if (typeof own === "string" && typeof published === "string") {
+    return undefined;
+  }
+  const same =
+    typeof own !== "string" &&
+    typeof published !== "string" &&
+    own.app === published.app &&
+    own.env === published.env;
+  if (same) {
+    return {
+      ...base,
+      label:
+        "The page's own app-urls list and app-urls.json pick the same environment",
+      status: "pass",
+      evidence,
+    };
+  }
+  const fix =
+    input.page.mode === "injected"
+      ? "In 4.x Admin, Downloads → Rebuild (it rewrites the injected hook's app-urls), or replace the page's injected hook with the current one from Admin; do not edit the hook by hand."
+      : "In 4.x Admin, Downloads → Rebuild, then redeploy the Apty Client: the installed package still carries the old environment URLs.";
+  if (own === "none" || own === "invalid") {
+    return {
+      ...base,
+      label:
+        own === "invalid"
+          ? `${where === "the page's injected hook" ? "The injected hook's" : "The installed Client's"} app-urls has a URL pattern that stops the player's search`
+          : `${where === "the page's injected hook" ? "The injected hook" : "The installed Client"} carries old environment URLs, which do not match this page`,
+      status: "fail",
+      reason: `The 4.x player matches the page against ${where}'s own app-urls before app-urls.json. That copy gives ${text(own)} here, while app-urls.json gives ${text(published)}, so nothing loads on this page.`,
+      fix,
+      evidence,
+    };
+  }
+  if (published === "none" || published === "invalid") {
+    return {
+      ...base,
+      label:
+        "The page's own app-urls list matches this page; app-urls.json does not",
+      status: "info",
+      reason: `The 4.x player uses ${where}'s copy, which matches ${text(own)}. The published app-urls.json no longer matches this page, so the next Rebuild would drop it.`,
+      evidence,
+    };
+  }
+  return {
+    ...base,
+    label:
+      "The page's own app-urls list picks another environment than app-urls.json",
+    status: "fail",
+    reason: `The 4.x player uses ${where}'s copy and picks ${text(own)}, while app-urls.json picks ${text(published)}: users here get the other environment's content.`,
+    fix,
+    evidence,
+  };
+}
+
+/** The highest layer the 4.x player adds to its base z-index (constants.ts ZINDEX_INCREASE, LEVEL7). */
+const TOP_LAYER = 7;
+const MAX_Z = 2147483647;
+
+/**
+ * ADM4-05: Admin's Max Z-Index (`customConfig.zindex`). When truthy the 4.x
+ * player uses it as the base of every layer instead of the page's highest
+ * z-index, and stops scanning the page (zindex.selectors.ts:24-34,
+ * zindex.enroll.ts:16-21).
+ */
+function zIndexFinding(input: Load4xInput): Finding | undefined {
+  const appData = jsonOf(input.evidence, "app-data.json");
+  const zindex = (
+    (isRec(appData) ? (appData.config as Rec | undefined) : undefined)
+      ?.customConfig as Rec | undefined
+  )?.zindex;
+  if (typeof zindex !== "number" || zindex === 0) return undefined;
+  const base = {
+    ruleId: "LD4-ADM4-05" as RuleId,
+    condition: "ADM4-05",
+    group: "Widget" as CheckGroup,
+    subject: "zindex",
+    evidence: [`app-data.json: config.customConfig.zindex = ${zindex}`],
+  };
+  const fix =
+    "In 4.x Admin, Manage Application → General Settings → Customize → Advanced Options → Max Z-Index, set a value just above the application's highest overlay (and below 2147483640), publish and reload.";
+  if (zindex < 0) {
+    return {
+      ...base,
+      label: "Max Z-Index is negative",
+      status: "fail",
+      reason: `Max Z-Index is ${zindex}, so the 4.x player places its widget, balloons and messages below the page: they can be hidden behind it.`,
+      fix,
+    };
+  }
+  if (zindex + TOP_LAYER > MAX_Z) {
+    return {
+      ...base,
+      label: "Max Z-Index is too close to the browser's limit",
+      status: "unknown",
+      candidate: true,
+      reason: `Max Z-Index is ${zindex}; the 4.x player stacks its layers up to ${TOP_LAYER} above it, and the browser caps z-index at ${MAX_Z}, so its balloons, messages and widget share one level and can cover each other.`,
+      fix,
+    };
+  }
+  return {
+    ...base,
+    label: `Max Z-Index set to ${zindex}`,
+    status: "pass",
+    reason:
+      "The 4.x player stacks its layers on this value instead of the page's highest z-index.",
+  };
+}
+
 function baseTagFinding(input: Load4xInput): Finding | undefined {
   const appData = jsonOf(input.evidence, "app-data.json");
   const baseTag = text(
@@ -323,14 +517,14 @@ function baseTagFinding(input: Load4xInput): Finding | undefined {
   };
 }
 
-/** P4-14 (`index.tsx:143-165`): any matching `restrictURLs` RegExp hides the container, balloons included; an invalid one is skipped. */
+/**
+ * P4-14 (`index.tsx:143-165`): the player hides the container when
+ * `restrictURLs.find(matches)` is truthy, so the first matching entry
+ * decides; an invalid one is skipped, and an empty one matches every page
+ * but is falsy, so when it is the first match nothing is restricted.
+ */
 function restrictFinding(input: Load4xInput): Finding | undefined {
-  const appData = jsonOf(input.evidence, "app-data.json");
-  const patterns = (
-    isRec(appData) && Array.isArray(appData.restrictURLs)
-      ? appData.restrictURLs
-      : []
-  ).filter((p): p is string => typeof p === "string");
+  const patterns = restrictPatterns4x(input);
   if (patterns.length === 0) return undefined;
   const url = input.page.url;
   const base = {
@@ -348,10 +542,11 @@ function restrictFinding(input: Load4xInput): Finding | undefined {
   }
   const outcomes = patterns.map((p) => ({
     p,
-    o: regexOutcomeOf(input.evidence, p, url),
+    o: p === "" ? ("match" as const) : regexOutcomeOf(input.evidence, p, url),
   }));
-  const hit = outcomes.find((x) => x.o === "match");
-  if (hit) {
+  const first = outcomes.findIndex((x) => x.o === "match");
+  const hit = outcomes[first];
+  if (hit && hit.p !== "") {
     return {
       ...base,
       label: "This page is a restricted URL",
@@ -361,9 +556,9 @@ function restrictFinding(input: Load4xInput): Finding | undefined {
       evidence: [`app-data.json: restrictURLs contains ${hit.p}`],
     };
   }
-  const open = outcomes.filter(
-    (x) => x.o === "timeout" || x.o === "unavailable",
-  );
+  const open = outcomes
+    .slice(0, hit ? first : outcomes.length)
+    .filter((x) => x.o === "timeout" || x.o === "unavailable");
   if (open.length > 0) {
     return {
       ...base,
@@ -372,13 +567,46 @@ function restrictFinding(input: Load4xInput): Finding | undefined {
       reason: `${open.length} restricted URL pattern(s) could not be evaluated as regular expressions here.`,
     };
   }
+  const evidence = [
+    ...(outcomes.some((x) => x.o === "invalid")
+      ? ["an invalid pattern is skipped by the player"]
+      : []),
+    ...(hit
+      ? [
+          "an empty restricted URL is the first to match; the player reads it as no match, so later entries never restrict",
+        ]
+      : []),
+  ];
   return {
     ...base,
     label: "No restricted URL matches this page",
     status: "pass",
-    ...(outcomes.some((x) => x.o === "invalid")
-      ? { evidence: ["an invalid pattern is skipped by the player"] }
-      : {}),
+    ...(evidence.length > 0 ? { evidence } : {}),
+  };
+}
+
+function restrictPatterns4x(input: Load4xInput): string[] {
+  const appData = jsonOf(input.evidence, "app-data.json");
+  return (
+    isRec(appData) && Array.isArray(appData.restrictURLs)
+      ? appData.restrictURLs
+      : []
+  ).filter((p): p is string => typeof p === "string");
+}
+
+/** P4-14: Admin takes the entries as regular expressions, so a wildcard-looking `*` is not one. */
+function restrictGlobFinding(input: Load4xInput): Finding | undefined {
+  const globs = restrictPatterns4x(input).filter((p) => /^\*|\/\*/.test(p));
+  if (globs.length === 0) return undefined;
+  return {
+    ruleId: "LD4-P4-14",
+    condition: "P4-14",
+    group: "Widget",
+    subject: "restrictURLs-wildcard",
+    label: "Restricted URLs: a pattern looks like a wildcard",
+    status: "info",
+    reason: `The 4.x player reads each restricted URL as a regular expression, where "*" repeats the character before it: ${globs.map((p) => `"${p}"`).join(", ")} ${globs.length === 1 ? "does" : "do"} not work as a wildcard (one that starts with "*" is invalid and skipped; "https://*.example.com" never matches a subdomain). Use ".*" for any text.`,
+    evidence: globs.map((p) => `app-data.json: restrictURLs contains ${p}`),
   };
 }
 
@@ -413,19 +641,92 @@ function oneXFinding(input: Load4xInput): Finding | undefined {
   };
 }
 
+/**
+ * The matched environment's hostedContentUrl, env keys in the player's text
+ * order. The player walks the Client's own app-urls list first and
+ * app-urls.json only when it is empty (main.bootstrap.ts:141, 276-285).
+ */
+export function hostedContentUrlOf(
+  evidence: GroupInputBase["evidence"],
+  pageUrl: string,
+  embedded?: unknown,
+): string | undefined {
+  const apps =
+    Array.isArray(embedded) && embedded.length > 0
+      ? embedded
+      : jsonOf(evidence, "app-urls.json");
+  for (const app of records(apps)) {
+    const envs = isRec(app.environments) ? app.environments : {};
+    for (const id of textOrder(Object.keys(envs))) {
+      const env = envs[id];
+      const pattern = isRec(env) ? text(env.url) : undefined;
+      if (pattern && wildcardMatches(pattern, pageUrl)) {
+        return isRec(env) ? text(env.hostedContentUrl) : undefined;
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * P4-05: the tenant's selfHosted flag skips the system config, user file,
+ * activities and session tracking (main.bootstrap.ts:220-222), but content
+ * moves to the environment's hostedContentUrl only for a self-hosted Client
+ * build (`config.isSelfHosted`, main.bootstrap.ts:139-150).
+ */
+function selfHostedFinding(input: Load4xInput): Finding {
+  const base = {
+    ruleId: "LD4-P4-05" as RuleId,
+    condition: "P4-05",
+    group: "Load" as CheckGroup,
+    subject: "self-hosted",
+  };
+  const client = input.page.selfHosted;
+  if (client === false) {
+    return {
+      ...base,
+      label: "SelfHosted flag on, but this Client is not a self-hosted build",
+      status: "unknown",
+      candidate: true,
+      reason:
+        "The tenant's SelfHosted feature flag is on while this Apty Client is a regular build, so content still comes from Apty's CDN but the 4.x player skips the system config, the user file, activities and session tracking.",
+      fix: "If this tenant is not self-hosted, ask Apty to turn the SelfHosted feature flag off (it is not an Admin setting), then reload.",
+      evidence: [
+        "feature-flag.json: selfHosted on",
+        "Apty Client config: isSelfHosted false",
+      ],
+    };
+  }
+  if (client === true) {
+    const hosted = input.page.url
+      ? hostedContentUrlOf(
+          input.evidence,
+          input.page.url,
+          input.page.embeddedAppUrls,
+        )
+      : undefined;
+    return {
+      ...base,
+      label: hosted
+        ? `Self-hosted: content comes from ${hosted}`
+        : "Self-hosted: content comes from the Client's own content URL",
+      status: "info",
+    };
+  }
+  return {
+    ...base,
+    label:
+      "SelfHosted flag on; whether this Client is a self-hosted build was not read",
+    status: "info",
+  };
+}
+
 function selfHostedFindings(input: Load4xInput): Finding[] {
   if (!flagOn(jsonOf(input.evidence, "feature-flag.json"), "selfHosted")) {
     return [];
   }
   return [
-    {
-      ruleId: "LD4-P4-05",
-      condition: "P4-05",
-      group: "Load",
-      label: "Self-hosted: content comes from the environment's hosted URL",
-      status: "info",
-      subject: "self-hosted",
-    },
+    selfHostedFinding(input),
     {
       ruleId: "LD4-P4-04",
       condition: "P4-04",
@@ -672,8 +973,24 @@ export function runLoad4x(input: Load4xInput): GroupOutput {
       freezeFinding(input, w4x),
       ssoFinding(input),
       oneXFinding(input),
+      embeddedUrlsFinding(input),
+      frameCoverageFinding({
+        version: "4.x",
+        evidence: input.evidence,
+        mode: input.page.mode,
+        frameUrls: input.page.frameUrls,
+        symptoms: input.symptoms,
+        onPath: (url) =>
+          (input.page.frames ?? []).some(
+            (frame) =>
+              frame.url === url &&
+              Object.values(frame.onPath ?? {}).includes(true),
+          ),
+      }),
       baseTagFinding(input),
+      zIndexFinding(input),
       restrictFinding(input),
+      restrictGlobFinding(input),
       input.symptoms.includes("S-LIST") ? publishingFinding(input) : undefined,
       noContentFinding(input),
     ].filter((f): f is Finding => f !== undefined),

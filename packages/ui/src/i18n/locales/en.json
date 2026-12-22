@@ -1987,6 +1987,7 @@
     "titleItemRemind": "Why the reminder for “{{name}}” may not show",
     "titleItemLocale": "Why “{{name}}” may not show in the reader's language",
     "titleItemOnboard": "Why the onboarding task “{{name}}” may not show or tick",
+    "titleAdmin": "Checking the Admin configuration",
     "titleLink": "Why the Apty link may not open",
     "titleSave": "Why saved items may not stay saved",
     "titleRemind": "Why the reminder may not show",
@@ -2079,7 +2080,8 @@
       "step-element-conditions": "Element conditions",
       "list-name": "Name in this language",
       "list-label": "Label",
-      "step-screen-token": "Screen token"
+      "step-screen-token": "Screen token",
+      "capture": "Studio capture"
     },
     "gateStatus": {
       "pass": "Passed",
@@ -2135,6 +2137,7 @@
       "localeRegional": "Named in {{locales}} only: a user whose language code is {{code}} gets none, as a regional entry does not fall back",
       "localeMissing": "No name in {{language}} ({{code}})",
       "appUrlsEmpty": "app-urls.json is an empty list, so Apty loads nothing (HTTP {{httpStatus}})",
+      "appUrlsRejected": "✗ The player rejects all of app-urls.json over {{field}}, so Apty loads nothing",
       "pageUnknown": "No web page is open in this tab, so the URL patterns were not checked",
       "pageRead": "Checked against the page open in this tab",
       "envMatch": "This page belongs to {{env}} (order {{order}})",
@@ -2150,7 +2153,7 @@
       "otherEnvLoaded": "The files read are for {{loaded}}, not {{env}}",
       "snippetNoRelease": "{{env}} is the snippet's first match and has no widget version, so the widget never loads",
       "snippetOtherEnv": "The snippet loads {{snippetEnv}}'s player {{release}}; the player then picks {{env}}",
-      "envVisibilityRule": "{{env}} has its own visibility rule “{{rule}}” ({{action}}), decided in the browser",
+      "envVisibilityRule": "{{env}} has its own visibility rule “{{rule}}” ({{action}}), which the 5.x player does not read",
       "widgetOtherUsers": "For selected segments, and for users in no active segment too",
       "widgetNoActiveSegment": "The widget's segments can never be active here: {{segments}}",
       "widgetNoSegmentChosen": "The widget is set to specific segments, but none is chosen",
@@ -2163,6 +2166,10 @@
       "widgetMirrorPending": "The application-level widget setting ({{app}}) differs from Production's ({{production}}); players before 5.2.4 still use the older one",
       "widgetSegmentsMissing": "Not all of the widget's segments are in segment.json here: {{segments}}",
       "restrictionPatterns": "{{count}} restriction pattern(s) set; they can hide the whole widget",
+      "restrictedHere": "✗ The restriction pattern “{{pattern}}” matches this page",
+      "restrictionClear": "No restriction pattern matches this page",
+      "restrictionInvalid": "Restriction pattern(s) {{patterns}} are not valid; the player drops them",
+      "restrictionWholeApp": "The restriction pattern “{{pattern}}” matches every environment URL",
       "logsUnavailable": "The Apty Client's logs could not be read: {{failureText}}",
       "pageConsoleUnavailable": "The page's console could not be read: {{failureText}}",
       "noPageConsole": "No web page is open in this tab, so its console was not read",
@@ -2196,7 +2203,14 @@
       "framePathDepth": "{{where}}: its frame path names {{depth}} frame level(s), but the element is at depth {{found}}",
       "framePathOther": "{{where}}: no match in the frame its path leads to, {{count}} in another frame at that level",
       "shadowScope": "{{where}}: matches {{count}} inside a shadow root its stored lookup does not enter",
-      "brokenShadowHost": "{{where}}: shadow host selector {{index}} of {{total}} finds no open shadow root",
+      "brokenShadowHost": "{{where}}: shadow host selector {{index}} of {{total}} matches nothing, so the player searches the document instead",
+      "closedShadowRoot": "{{where}}: shadow host {{index}} of {{total}} has a closed shadow root, which the player cannot open",
+      "closedShadowScope": "{{where}}: matches {{count}} only behind a closed shadow root, which the player cannot open",
+      "shadowHostNotUpgraded": "{{where}}: shadow host {{index}} of {{total}} is a custom element not defined yet, so it has no shadow root yet",
+      "shadowHostNoRoot": "{{where}}: shadow host selector {{index}} of {{total}} finds an element with no shadow root",
+      "shadowHostFallback": "{{where}}: shadow host {{index}} of {{total}} opens no root, so the player searched the document and found {{count}} other element(s)",
+      "shadowChangesUnwatched": "{{count}} element(s) sit inside shadow roots, and changes there are not watched (shadow DOM support is off)",
+      "shadowChangesWatched": "{{count}} element(s) sit inside shadow roots, and changes there are watched (shadow DOM support is on)",
       "framesSilent": "{{where}}: matches nothing in the frames that answered; {{silent}} frame(s) did not answer",
       "noMatch": "{{where}}: the stored selector matches nothing on this page",
       "noMatchHere": "{{where}}: matches nothing on this page, which is expected if it runs on another page",
@@ -2205,6 +2219,7 @@
       "outOfView": "{{where}}: matches one rendered element outside the visible part of the page",
       "oneMatch": "{{where}}: matches exactly one rendered element in view",
       "dynamicValue": "{{where}}: holds {{count}} generated-looking value(s), which often change after a reload",
+      "languageBound": "{{where}}: reads {{what}}, which changes with the page's language, and this content has {{count}} languages",
       "elementRead": "{{where}} is identified by {{type}}; frame path {{frames}} level(s), shadow hosts {{hosts}}",
       "screenGated": "{{where}} is screen-gated: the player resolves it only when the screen on display has the token it was captured with, which this check cannot compute. On any other screen Apty finds nothing, even when the selector matches",
       "screenTokenIgnored": "{{where}} carries a screen token, but the application has no screen token function, so the player ignores it",
@@ -2278,6 +2293,8 @@
       "startStepEntry": "Starts at an entry point whose rule is true on the page ({{count}} entry points)",
       "startStepFirst": "Starts at step 1",
       "startStepNone": "✗ “{{name}}” has no step 1 and no entry point",
+      "startOnOtherPage": "✗ “{{name}}” starts at step {{start}}, whose element is on another page",
+      "noStepHere": "✗ No step of “{{name}}” has its element on this page",
       "autoTriggerSteps": "{{count}} auto-trigger step(s)",
       "autoTriggerNone": "✗ “{{name}}” has no auto-trigger step",
       "autoTriggerUnused": "✗ “{{name}}” has auto-trigger fields on the workflow, which the 5.x player does not read, and no auto-trigger step",
@@ -2290,6 +2307,7 @@
       "autoTriggerSpent": "✗ Already auto-started for this user on {{date}} (frequency {{frequency}})",
       "autoTriggerUserUnread": "? Whether it already started for this user needs the user's ID",
       "autoTriggerRestricted": "? {{count}} restriction pattern(s) set: where one matches, auto-trigger is off too",
+      "autoTriggerRestrictedHere": "✗ The restriction pattern “{{pattern}}” matches this page: auto-trigger is off",
       "autoTriggerDialog": "? An open Apty dialog or running workflow stops it: close it and reload",
       "appDataMissing": "✗ app-data.json is not published: the player stops",
       "themeFound": "Default theme found in theme.json",
@@ -2319,6 +2337,11 @@
       "stepWaitBroken": "Step {{step}} waits {{seconds}} s for its element, then shows “Step broken” until it appears",
       "stepWaitBrokenByRelease": "Step {{step}} waits {{seconds}} s for its element on players from 5.2.4 ({{olderSeconds}} s on older ones), then shows “Step broken” until it appears",
       "stepWaitOptionalByRelease": "Step {{step}} waits {{seconds}} s for its element on players from 5.2.4 ({{olderSeconds}} s on older ones), then is skipped",
+      "stepAppearedLate": "Step {{step}}'s element appeared after {{afterSeconds}} s; the player stops waiting after {{waitSeconds}} s",
+      "stepAppearedLateByRelease": "? Step {{step}}'s element appeared after {{afterSeconds}} s; players before 5.2.4 stop waiting after {{olderSeconds}} s, later ones after {{waitSeconds}} s",
+      "stepAppearedInTime": "Step {{step}}'s element appeared {{afterSeconds}} s after the Agent's first look, within the player's {{waitSeconds}} s wait if the step started then; a player already waiting may have given up sooner",
+      "stepNotSeenInWatch": "Step {{step}}'s element did not appear in the {{watchedSeconds}} s the Agent watched; the player waits {{waitSeconds}} s",
+      "stepUnreadInWatch": "? Step {{step}}'s element was missing for {{watchedSeconds}} s, then the Agent could not read the page; the player waits {{waitSeconds}} s",
       "stepAdvance": "Step {{step}} moves on with {{how}}",
       "stepInFrames": "? Step {{step}}'s element is inside {{count}} frame level(s)",
       "stepSplit": "Step {{step}} branches on the rule “{{rule}}”",
@@ -2333,7 +2356,39 @@
       "stepScreenConstantOther": "✗ Step {{step}}'s element is never on its captured screen: the application's token function gives another token on every screen",
       "splitJumpMissing": "✗ The split at step {{step}} jumps to a step that is not in the workflow",
       "splitHandOffMissing": "✗ The split at step {{step}} hands off to a workflow not published here",
-      "flagsListOnly": "The list drops it ({{count}} empty message(s)), but auto-trigger still opens it"
+      "flagsListOnly": "The list drops it ({{count}} empty message(s)), but auto-trigger still opens it",
+      "ignoreRulesDoNotParse": "✗ The application's Ignore Selector conditions do not compile, so every element lookup fails, in Studio and in the player",
+      "captureNoConfig": "{{where}}: app-data.json was not read, so what Studio's picker makes of the element was not checked",
+      "captureNotRead": "{{where}}: what Studio's picker makes of the element could not be read",
+      "captureOpaqueFrame": "✗ {{where}} is in a {{scheme}}: frame, where Studio's picker does not run",
+      "captureAptyUi": "✗ {{where}} is inside Apty's own UI, where the picker skips every click",
+      "captureNoInputField": "✗ {{where}}: a validation picks the input field at or above the click, and there is none",
+      "captureCssHidden": "✗ {{where}} is hidden by its style, so Studio and the player treat it as Not visible",
+      "captureCovered": "✗ {{where}}: only {{points}} of 9 points are free, so Studio and the player treat it as Not visible",
+      "captureDrawing": "{{where}} is a <{{drawing}}> drawing; picking its clickable parent is steadier",
+      "captureBehindLayer": "{{where}} sits at or above the picker's highlight layer; the pick still works",
+      "captureNoScreenToken": "{{where}} is identified by {{type}}, which keeps no screen token",
+      "captureDigitId": "{{where}}: Studio skips its id because it has two or more digits in a row",
+      "capturePositional": "{{where}}: the selector Studio captures relies on the element's position",
+      "captureBareAttribute": "{{where}}: the selector Studio captures checks only that an attribute is there",
+      "captureStable": "{{where}}: the selector Studio captures relies on no position",
+      "captureIgnoreRemoves": "{{where}}: an Ignore Selector condition takes away {{attribute}}, which would make it unique",
+      "captureIgnoreRemovesDynamic": "{{where}}: an Ignore Selector condition takes away the generated-looking {{attribute}}",
+      "captureDiffers": "{{where}}: the stored selector differs from the one Studio would capture now",
+      "captureSame": "{{where}}: the stored selector is the one Studio would capture now",
+      "captureStudioSide": "Nothing on the page stops the pick; what is left is Studio's own state",
+      "captureVisible": "{{where}}: Studio's visibility test passes",
+      "captureNotInView": "{{where}}: not in view, so Studio's visibility test was not run",
+      "captureAptyUiCover": "{{where}}: clicks on it land on Apty's own UI (<{{on}}>), which Studio ignores",
+      "capturePicks": "{{where}}: a click on it picks it at {{points}} of 9 points",
+      "ignoreDomAncestor": "{{where}}: an Ignore DOM events condition matches {{element}}, so the player does not see changes there",
+      "ignoreDomUnchecked": "{{where}}: whether an Ignore DOM events condition hides its changes is not known",
+      "ignoreDomClear": "{{where}}: no Ignore DOM events condition hides its changes",
+      "captureLandsElsewhere": "{{where}}: clicks on it land on a <{{tag}}>, so Studio picks that",
+      "captureReplayPartial": "{{where}}: the DOM settings hold code the Agent cannot run ({{fields}}), so Studio's selector was not worked out",
+      "stepWaitLong": "A missing step element shows nothing for {{seconds}} s before the step shows as broken",
+      "stepWaitTooShort": "✗ Workflow wait time is {{seconds}} s: every step whose element is not there at once is broken",
+      "stepWaitTooShortByRelease": "Workflow wait time is {{seconds}} s: on players from 5.2.4 a step whose element is not there at once is broken"
     },
     "rule": {
       "CNV-09": {
@@ -2480,6 +2535,10 @@
         "summary": "{{where}}: the selector matches {{count}} element(s) inside a shadow root, but no shadow host is stored, so a lookup in the document never reaches them.",
         "fix": "Select the element again in Studio so the identification includes the shadow host chain, then publish."
       },
+      "SEL-06-hostChain": {
+        "summary": "{{where}}: the selector matches {{count}} element(s) inside shadow roots, but not in the one its {{total}} shadow host selector(s) open, the only place the player looks.",
+        "fix": "Select the element again in Studio so the shadow host chain it records leads to the root that holds the element, then publish."
+      },
       "SEL-07": {
         "summary": "{{where}}: the stored selector matches nothing on this page.",
         "fix": "Look in Elements for the element nearby: it may have been renamed or moved. Select it again in Studio, then publish and reload."
@@ -2509,8 +2568,36 @@
         "fix": "Select the element again in Studio inside the frame that holds it, so the frame path points at that frame; then publish."
       },
       "SEL-13": {
-        "summary": "{{where}}: shadow host selector {{index}} of {{total}} finds no open shadow root, so the lookup falls back to the document and finds nothing.",
-        "fix": "Select the element again in Studio so its shadow host chain is recorded, then publish."
+        "summary": "{{where}}: shadow host selector {{index}} of {{total}} matches nothing on this page, so the player searches the whole document instead and finds nothing. The host may not be rendered yet, or it was renamed.",
+        "fix": "If the host shows only after a click or a load, check again once it shows; otherwise select the element again in Studio so its shadow host chain is recorded, then publish."
+      },
+      "SEL-13-renamed": {
+        "summary": "{{where}}: shadow host selector {{index}} of {{total}} matches nothing on this page, yet the selector matches {{count}} element(s) inside open shadow roots, so the host was probably renamed.",
+        "fix": "Select the element again in Studio so its shadow host chain is recorded again, then publish."
+      },
+      "SEL-15": {
+        "summary": "{{where}}: shadow host {{index}} of {{total}} is on the page, but its shadow root is closed, so the player searches the document instead and can never reach the element.",
+        "fix": "Selecting the element again in Studio does not help: Studio cannot pick inside a closed shadow root either. Ask the application's developers to attach that shadow root in open mode, or attach the content to an element outside it (the host itself), then publish."
+      },
+      "SEL-15-behindClosed": {
+        "summary": "{{where}}: the selector matches {{count}} element(s), all behind a closed shadow root, which the player cannot open.",
+        "fix": "Selecting the element again in Studio does not help: Studio cannot pick inside a closed shadow root either. Ask the application's developers to attach that shadow root in open mode, or attach the content to an element outside it (the host itself), then publish."
+      },
+      "SEL-16": {
+        "summary": "{{where}}: shadow host selector {{index}} of {{total}} finds an element that has no shadow root, so the player searches the document instead and finds nothing. The selector now points at another element.",
+        "fix": "Select the element again in Studio so its shadow host chain is recorded again, then publish."
+      },
+      "SEL-17": {
+        "summary": "{{count}} element(s) sit inside shadow roots, but shadow DOM support is off, so an element there that renders late or is re-rendered is seen only after a change elsewhere on the page, until a refresh.",
+        "fix": "If the content shows only after a refresh, turn on Enable shadow DOM support in Admin > Application > DOM Analysis, publish and reload."
+      },
+      "SEL-17-workflow": {
+        "summary": "{{count}} element(s) sit inside shadow roots, but shadow DOM support is off, so an element there that renders late or is re-rendered is seen only on a step's 1 s retry, until its wait time, or after a change elsewhere on the page.",
+        "fix": "If the content shows only after a refresh, turn on Enable shadow DOM support in Admin > Application > DOM Analysis, publish and reload."
+      },
+      "SEL-18": {
+        "summary": "{{where}}: the selector reads {{what}}, which changes with the page's language, and this content has {{count}} languages. On a page in another language than the one it was selected in, the same selector can match nothing.",
+        "fix": "If it fails only for users of another language, select the element again in Studio with a selector that does not use {{what}} (an ID or another stable attribute), then publish."
       },
       "DOM-01": {
         "summary": "{{count}} of {{total}} frames could not be inspected (often a cross-origin frame), so Apty's selection there was not checked.",
@@ -2768,7 +2855,8 @@
       "checkAutoTrigger": "Open the page where the workflow should start by itself and ask again; the auto-trigger row names what was not decided.",
       "checkOpenRows": "Look at the rows marked “?” below; each names what decides it.",
       "checkEnvironmentId": "Check the Environment ID against the application's environments in Admin, then run the checks again.",
-      "afterPublish": "After publishing it to this environment, reload the problem page and check again."
+      "afterPublish": "After publishing it to this environment, reload the problem page and check again.",
+      "studioLog": "Collect Studio's debug log while picking the element again, and send it with the case: what is left is Studio's own state."
     },
     "notChecked": {
       "title": "Not checked from the files",
@@ -3082,6 +3170,9 @@
       "environmentNone": "The content files' path names no environment.",
       "environmentNotListed": "The environment in the content files' path is not in app-urls.json.",
       "environmentGiven": "The checks use the environment you gave, {{env}}; app-urls.json is not read.",
+      "adminSetting": "{{setting}}, as published: {{count}} value(s).",
+      "adminSettingUnset": "{{setting}} is not set in {{file}}.",
+      "adminSettingOtherVersion": "The Agent does not read {{setting}} for Apty {{version}}.",
       "itemNotFound": "No {{noun}} named \"{{item}}\" is in {{file}}.",
       "segmentNotFound": "No segment named \"{{segment}}\" is in {{file}}.",
       "itemAmbiguous": "{{count}} {{nouns}} match \"{{item}}\".",

@@ -144,7 +144,15 @@ export function resolveVariable(
       if (!entry.known) return entry;
       // The player keeps a nullish value unset and String()s the rest (rule-evaluation-context.service.ts:192-204).
       const v = entry.value;
-      return known(v === null || v === undefined ? undefined : String(v));
+      const value = v === null || v === undefined ? undefined : String(v);
+      const literal = literalWindowParts(key);
+      return literal.length > 0 && value === undefined
+        ? {
+            known: true,
+            value,
+            note: `the player splits the path at each "." and looks up ${literal.map((p) => `"${p}"`).join(", ")} as a name, so it is never set: write ${plainWindowPath(key)}`,
+          }
+        : known(value);
     }
     case "localStorage":
       return pooled(inputs.localStorage, key, source, inputs);
@@ -224,4 +232,18 @@ export function resolveVariable(
 
 export function resolveOperand(op: Operand, inputs: RuleInputs): Resolved {
   return op.kind === "literal" ? known(op.value) : resolveVariable(op, inputs);
+}
+
+/** Optional chaining, brackets, calls and spaces are JavaScript, which `readWindowPath` (window-ipc-handles.service.ts:41-46@3f3adba) does not run. */
+const NOT_A_NAME = /[?()[\]\s]/;
+
+function literalWindowParts(path: string): string[] {
+  return path.split(".").filter((part) => NOT_A_NAME.test(part));
+}
+
+function plainWindowPath(path: string): string {
+  return path
+    .replace(/\?\./g, ".")
+    .replace(/\[["']?([\w$]+)["']?\]/g, ".$1")
+    .replace(/\(\)/g, "");
 }

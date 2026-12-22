@@ -63,6 +63,19 @@ describe("the 4.x case run (WP10)", () => {
       f["flow-18515.json"] = [
         { id: 1, elementIdentificationType: 3, CSS: "#name" },
         { id: 2, elementIdentificationType: 4, XPath: "//b" },
+        {
+          id: 3,
+          elementIdentificationType: 1,
+          attachTo: "button.go",
+          shadowRoots: ["x-shell", "x-form"],
+        },
+        { id: 4, elementIdentificationType: 1, attachTo: "a.home" },
+        {
+          id: 5,
+          elementIdentificationType: 3,
+          CSS: "#in-frame",
+          iFramePath: "iframe#main",
+        },
       ];
     });
     const readPage = vi.fn(async () =>
@@ -80,9 +93,56 @@ describe("the 4.x case run (WP10)", () => {
       steps: [
         { id: "1", type: 3, selector: "#name" },
         { id: "2", type: 4, selector: "//b" },
+        {
+          id: "5",
+          type: 3,
+          selector: "#in-frame",
+          framePath: ["iframe#main"],
+        },
+      ],
+      shadowSteps: [
+        { id: "1", selector: "#name", shadowRoots: [] },
+        {
+          id: "3",
+          selector: "button.go",
+          shadowRoots: ["x-shell", "x-form"],
+        },
       ],
     });
     expect(result.issues.map((c) => c.ruleId)).toContain("FL4-F4-32");
+  });
+
+  it("S-STEP: looks again for a named step's missing element and fails it when it appears after workflowWaitTime", async () => {
+    const { load } = served((f) => {
+      f["app-data.json"] = {
+        ...(f["app-data.json"] as Rec),
+        config: { customConfig: { baseTag: "FIXTURE", workflowWaitTime: 2 } },
+      };
+      f["flow-18515.json"] = [
+        { id: 1, elementIdentificationType: 3, CSS: "#name" },
+        { id: 2, elementIdentificationType: 3, CSS: "#save" },
+      ];
+    });
+    let reads = 0;
+    const readPage = vi.fn(async () =>
+      read({
+        elements: { "1": "present", "2": reads++ < 4 ? "absent" : "present" },
+      }),
+    );
+    const sleep = vi.fn(async () => {});
+    const result = await runCase4x(["S-STEP"], "Create a lead", {
+      load,
+      readPage,
+      pageUrl: PAGE,
+      now: 0,
+      step: 2,
+      sleep,
+    });
+    expect(sleep).toHaveBeenCalledTimes(4);
+    const timing = result.issues.find((c) => c.ruleId === "FL4-F4-92");
+    expect(timing?.summary).toContain("4 s after the Agent's first look");
+    expect(timing?.summary).toContain("the player gives up after 2 s");
+    expect(result.issues.map((c) => c.ruleId)).not.toContain("FL4-F4-32");
   });
 
   it("is no_data, offline or not, when neither app-urls.json nor flow.json could be read", async () => {
@@ -114,6 +174,19 @@ describe("the 4.x case run (WP10)", () => {
       baseTag: "FIXTURE",
       steps: [],
     });
+    const ignoring = capture("content-4x");
+    const appData = ignoring["app-data.json"] as Record<string, unknown>;
+    appData.config = {
+      ...(appData.config as Record<string, unknown>),
+      customConfig: {
+        ignoreDOMConditions: [
+          { key: "class", relation: "is_in_list", value: ["busy"] },
+        ],
+      },
+    };
+    expect(page4xRequest(evidenceFrom(ignoring), undefined).ignoreChain).toBe(
+      true,
+    );
     expect(
       pageFacts4x(read({ storageBlocked: true }), "injected").storedLocale,
     ).toBeUndefined();
@@ -141,7 +214,7 @@ describe("the 4.x case run (WP10)", () => {
     expect(flows.length).toBeGreaterThan(0);
   });
 
-  it("A-4 (4.x): the page request adds the flow's rules' top-frame CSS and XPath elements", () => {
+  it("A-4 (4.x): the page request adds the flow's rules' CSS and XPath elements, each with its frame path", () => {
     const withRule = capture("content-4x");
     (withRule["flow.json"] as Rec[])[0] = {
       ...(withRule["flow.json"] as Rec[])[0],
@@ -154,7 +227,11 @@ describe("the 4.x case run (WP10)", () => {
           elementPool: {
             x: { elementIdentificationType: 4, XPath: "//h1" },
             c: { elementIdentificationType: 3, CSS: "#c" },
-            f: { elementIdentificationType: 4, XPath: "//a", IFramePath: "f" },
+            f: {
+              elementIdentificationType: 4,
+              XPath: "//a",
+              IFramePath: "iframe#outer,iframe.inner",
+            },
             p: { elementIdentificationType: 1 },
           },
         },
@@ -173,6 +250,48 @@ describe("the 4.x case run (WP10)", () => {
     ).toEqual([
       { id: "rule:77:x", type: 4, selector: "//h1" },
       { id: "rule:77:c", type: 3, selector: "#c" },
+      {
+        id: "rule:77:f",
+        type: 4,
+        selector: "//a",
+        framePath: ["iframe#outer", "iframe.inner"],
+      },
+    ]);
+  });
+
+  it("R4-01: the page request carries the CSS and XPath anchors of the flow's milestone pages, in the frame each names", () => {
+    const files = capture("content-4x");
+    files["flow-18515.json"] = [
+      { id: 1, isMilestone: true, formId: 9 },
+      { id: 2, isMilestone: true, formId: 10 },
+      { id: 3, formId: 11 },
+    ];
+    const anchors = [
+      { elementIdentificationType: 4, XPath: "//form" },
+      { elementIdentificationType: 1, attachTo: "#picked" },
+      {
+        elementIdentificationType: 3,
+        CSS: "h1",
+        frames: [{ attachIn: "iframe#main" }],
+      },
+    ];
+    files["form.json"] = [
+      { id: 9, frameIdentificationType: 1, formIdentification: anchors },
+      {
+        id: 10,
+        frameIdentificationType: 3,
+        URI: "/x",
+        formIdentification: anchors,
+      },
+      { id: 11, frameIdentificationType: 5, formIdentification: anchors },
+    ];
+    expect(
+      page4xRequest(evidenceFrom(files), "18515").steps.filter((s) =>
+        s.id.startsWith("form-"),
+      ),
+    ).toEqual([
+      { id: "form-9-0", type: 4, selector: "//form" },
+      { id: "form-9-2", type: 3, selector: "h1", framePath: ["iframe#main"] },
     ]);
   });
 

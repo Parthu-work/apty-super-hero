@@ -6,9 +6,14 @@
  */
 
 import type { rules } from "@apty/agent-core";
+import type {
+  FrameRead4x,
+  IgnoreChain4x,
+} from "../probes/frame-elements-4x.js";
 import type { SegmentDataKeys, SnippetAttributes } from "../probes/page-4x.js";
-import type { CspAllows } from "../probes/page-csp.js";
+import type { CspAllows, PageCsp } from "../probes/page-csp.js";
 import type { ScriptLookups } from "../probes/script-lookups.js";
+import type { ShadowRead4x } from "../probes/shadow-4x.js";
 import type { WorldReads } from "../probes/world-reads.js";
 import { isRec, type Rec, records, text } from "./pack-kit.js";
 
@@ -18,6 +23,8 @@ export type ElementOnPage = "present" | "not_visible" | "absent" | "unknown";
 export interface PageFacts4x {
   /** `window.top.location.href`, which every 4.x URL rule tests. */
   url?: string;
+  /** SPA4-01: the parts of the address that changed since the page loaded; absent when not read. */
+  routeMoved?: readonly ("path" | "search" | "hash")[];
   mode?: "extension" | "injected";
   /** `document.getElementsByTagName(baseTag)[0]` exists for app-data's baseTag. */
   baseTagPresent?: boolean;
@@ -40,12 +47,20 @@ export interface PageFacts4x {
   metadata?: (key: string) => rules.Resolved;
   /** Each step's element as the probe found it, by step ID. */
   elements?: Record<string, ElementOnPage>;
+  /** ADM4-03: each found step element's ignore chain on the top page, by step ID. */
+  chains?: Record<string, IgnoreChain4x>;
+  /** The same lookups in each child frame; absent when the frames were not read. */
+  frames?: readonly FrameRead4x[];
+  /** F4-89/F4-90: the top page's shadow-root reads, by step ID; absent when not read. */
+  shadow?: Record<string, ShadowRead4x>;
   /** D-01 / SCR-13 inputs, as `Page4xRead` holds them. */
   playerRoot?: "none" | "rendered" | "isolated";
   windowVarJs?: boolean;
   cspBlocksEval?: boolean;
   /** What the page CSP allows (SCR-12); empty when no policy is known. */
   cspAllows?: CspAllows;
+  /** The page's CSP policies (LD4-CSP-01); absent when none was read. */
+  csp?: PageCsp;
   /** SCR-11: the injected player's segment-script result keys. */
   segmentData?: SegmentDataKeys;
   /** SCR-08: each script element lookup, counted on the top frame. */
@@ -54,12 +69,30 @@ export interface PageFacts4x {
   worldReads?: WorldReads;
   /** D-18: the page's browser is Firefox. */
   firefox?: boolean;
-  /** D-20: the Client's config says self-hosted. */
+  /** D-20: whether the Client's config says self-hosted; absent when it was not read. */
   selfHosted?: boolean;
+  /** ADM4-01: the page's cross-origin frames, origin and path; absent when not read. */
+  frameUrls?: string[];
+  /** ADM4-02: the app-urls the page's config carries (config.json or data-app-urls), matched before app-urls.json (main.bootstrap.ts:276-285). */
+  embeddedAppUrls?: unknown;
+  /** The embedded list was longer than the reader keeps. */
+  embeddedAppUrlsCut?: true;
   /** D-24, D-25: the injected snippet's raw attributes. */
   snippet?: SnippetAttributes;
   /** D-23: `localStorage.apty_config.validTill`; null when there is none. */
   configValidTill?: string | null;
+  /** F4-92: the named or start step's element, missing at the first look, looked for again. */
+  stepWatch?: StepWatch4x;
+}
+
+export interface StepWatch4x {
+  stepId: string;
+  watchedMs: number;
+  /** The player's wait for this step. */
+  waitMs: number;
+  foundAfterMs?: number;
+  /** When a look could not be read and the watch ended. */
+  unreadAfterMs?: number;
 }
 
 /** The auto-trigger history the player reads (F4-67): host localStorage only, never the user file. */

@@ -160,8 +160,16 @@ function regexLiteralPattern(raw: string): string | null {
   }
 }
 
+/** The first Ignore Selector condition whose code does not parse, as stored. */
+export interface BrokenCondition {
+  key: string;
+  operator: string;
+  value: string;
+}
+
 interface Builder {
   parses: boolean;
+  broken?: BrokenCondition;
 }
 
 /** A literal as 5.x writes it into source: strings quoted, everything else through `String()`. */
@@ -274,6 +282,7 @@ function conditionExprs(node: RuleConditionNode, builder: Builder): Expr[] {
       : key;
   const rawRight: unknown = right.value;
   const value = rawRight instanceof Date ? rawRight.toISOString() : rawRight;
+  const parsedBefore = builder.parses;
   const expr = attributeKey
     ? operatorExpr(
         node.operator,
@@ -283,6 +292,13 @@ function conditionExprs(node: RuleConditionNode, builder: Builder): Expr[] {
         builder,
       )
     : operatorExpr(node.operator, "name", undefined, value, builder);
+  if (parsedBefore && !builder.parses) {
+    builder.broken = {
+      key: String(key),
+      operator: node.operator,
+      value: String(value).slice(0, 80),
+    };
+  }
   return expr ? [expr] : [];
 }
 
@@ -368,7 +384,7 @@ export type CompiledIgnoreRules =
   | { status: "none" }
   | { status: "compiled"; ignore: IgnoreRuleFn; branches: number }
   /** 5.x stores source that does not parse, and throws reviving it. */
-  | { status: "does-not-parse" };
+  | { status: "does-not-parse"; broken?: BrokenCondition };
 
 /** `convertRuleNodeToIgnoreFunctions` (`:218-246`), interpreted: the `ignoreSelectorAttributeFunction` it would produce. */
 export function compileIgnoreRules(
@@ -378,7 +394,11 @@ export function compileIgnoreRules(
   const builder: Builder = { parses: true };
   const branches = ruleExprs(node, builder);
   if (branches.length === 0) return { status: "none" };
-  if (!builder.parses) return { status: "does-not-parse" };
+  if (!builder.parses) {
+    return builder.broken
+      ? { status: "does-not-parse", broken: builder.broken }
+      : { status: "does-not-parse" };
+  }
   const regexes = new Map<string, RegExp>();
   for (const branch of branches) collectPatterns(branch, regexes);
   return {
@@ -442,6 +462,8 @@ export type CompileIssueCode =
 export interface CompileIssue {
   code: CompileIssueCode;
   field: keyof DomConfigSchema;
+  /** For `ignore-rules-do-not-parse`: the condition that breaks the code. */
+  condition?: BrokenCondition;
 }
 
 export interface CompiledDomConfig {
@@ -469,6 +491,7 @@ export function compileDomConfig(schema: DomConfigSchema): CompiledDomConfig {
     issues.push({
       code: "ignore-rules-do-not-parse",
       field: "ignoreElementSelectionConditions",
+      ...(rules.broken ? { condition: rules.broken } : {}),
     });
   }
   for (const field of [

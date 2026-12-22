@@ -39,6 +39,7 @@ import {
 } from "./des-engine.js";
 import { shadowHostChain } from "./element-ref.js";
 import type { DesConfig } from "./health-attribute-classification.js";
+import { shadowRootOf } from "./shadow-roots.js";
 
 /** What Studio stores for an element picked in the CSS format. */
 export interface AptySelection {
@@ -547,12 +548,35 @@ export function closedShadowHost(element: Element): Element | null {
   );
 }
 
+/**
+ * Why a shadow host selector opened no root. The player cannot tell them
+ * apart (it reads `host.shadowRoot` and falls back to the document either
+ * way); a content script can, through `chrome.dom.openOrClosedShadowRoot`.
+ * - `missing`: the selector matches nothing (not rendered yet, or renamed).
+ * - `closed`: the host has a closed root, which the player can never open.
+ * - `notUpgraded`: a custom element its page has not defined yet, so no root is attached yet.
+ * - `noRoot`: a defined element with no shadow root at all.
+ */
+export type BrokenHostCause = "missing" | "closed" | "notUpgraded" | "noRoot";
+
 export interface AptyPlayback {
   element: Element | null;
   matchCount: number;
   renderedCount: number;
   /** The first shadow host selector that found no open root; the lookup then ran against the document, as Apty's does. */
   brokenHostIndex: number | null;
+  brokenHostCause: BrokenHostCause | null;
+}
+
+function brokenHostCause(host: Element | undefined): BrokenHostCause {
+  if (!host) return "missing";
+  if (shadowRootOf(host)) return "closed";
+  try {
+    if (host.matches(":not(:defined)")) return "notUpgraded";
+  } catch {
+    // An engine without `:defined` cannot tell; the host then reads as rootless.
+  }
+  return "noRoot";
 }
 
 /** `containers.ts` `selectElementRoot` + `getIdentifiedElement`. */
@@ -562,11 +586,13 @@ export function playSelection(
 ): AptyPlayback {
   let root: ParentNode = doc;
   let brokenHostIndex: number | null = null;
+  let brokenCause: BrokenHostCause | null = null;
   for (let i = 0; i < selection.shadowRoots.length; i++) {
     const host = select(selection.shadowRoots[i]!, root)[0];
     const shadow = host?.shadowRoot ?? null;
     if (!shadow) {
       brokenHostIndex = i;
+      brokenCause = brokenHostCause(host);
       root = doc;
       break;
     }
@@ -579,5 +605,6 @@ export function playSelection(
     matchCount: matches.length,
     renderedCount: rendered.length,
     brokenHostIndex,
+    brokenHostCause: brokenCause,
   };
 }

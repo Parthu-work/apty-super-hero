@@ -114,6 +114,17 @@ function ruleWindowKeys(evidence: Evidence): { rule: string; key: string }[] {
   });
 }
 
+/** The 4.x scripts the player runs through `newFunction` (deserialize.helpers.ts:45-52). */
+const SVAL_PAGE_KINDS: ReadonlySet<string> = new Set([
+  "step",
+  "rule",
+  "element",
+  "activity",
+]);
+
+/** `top.x` or `parent.x` as a path on the top window, which the read runs in. */
+const topPath = (path: string) => path.replace(/^(?:top|parent)\./, "");
+
 /** What to ask the page for the case's scripts, segments and rules. */
 export function worldReadRequest(
   version: AptyVersion,
@@ -129,11 +140,19 @@ export function worldReadRequest(
     if (!facts) continue;
     for (const r of facts.storageReads)
       add("isolated", { kind: r.area, path: r.key });
-    if (version !== "5.x") continue;
-    for (const path of facts.windowVarPaths)
-      add("main", { kind: "path5x", path });
+    // R2-P1: a 4.x script injected without the isolation bundle reads the page through Sval's copy.
+    if (version === "4.x" && !SVAL_PAGE_KINDS.has(script.kind)) continue;
+    if (version === "5.x") {
+      for (const path of facts.windowVarPaths)
+        add("main", { kind: "path5x", path });
+    }
     for (const name of facts.windowReads)
       add("main", { kind: "path5x", path: name });
+    // R1-m12: bare names and top./parent. reads are page reads in Injected mode too.
+    for (const name of facts.globalReads)
+      add("main", { kind: "path5x", path: name });
+    for (const path of facts.topReads)
+      add("main", { kind: "path5x", path: topPath(path) });
   }
   if (version === "4.x") {
     for (const v of segmentVariables(evidence)) {
@@ -167,7 +186,10 @@ function scriptRows(
   seen: WorldReads,
   mode: Mode,
 ): Row[] {
-  if (version === "4.x" && mode !== "extension") return [];
+  // R2-P1: injected without the isolation bundle, 4.x scripts run in Sval's copy of the page's window.
+  const svalPage4x =
+    version === "4.x" && mode === "injected" && script.svalPage === true;
+  if (version === "4.x" && mode !== "extension" && !svalPage4x) return [];
   const facts = factsOf(script);
   if (!facts) return [];
   const subject = `${script.owner} → ${script.field}`;
@@ -177,30 +199,95 @@ function scriptRows(
     group: "Scripts" as const,
     evidence: [`${script.file}: ${script.field}`],
   };
-  const checks: { what: string; result: Presence | undefined; why: string }[] =
-    [
-      ...facts.windowVarPaths.map((path) => ({
-        what: `window.${named(path)} (apty.getWindowVar)`,
-        result: seen[worldReadKey("main", { kind: "path5x", path })],
-        why: "apty.getWindowVar reads the page's own window, which has no such value now, so the script gets undefined",
-      })),
-      ...(version === "5.x" && mode === "injected"
-        ? facts.windowReads.map((name) => ({
+  const checks: {
+    what: string;
+    result: Presence | undefined;
+    why: string;
+    /** Read through Sval's copy of the page's window, made when the player loaded (R1-M3). */
+    snapshot?: string;
+  }[] = [
+    ...facts.windowVarPaths.map((path) => ({
+      what: `window.${named(path)} (apty.getWindowVar)`,
+      result: seen[worldReadKey("main", { kind: "path5x", path })],
+      why: "apty.getWindowVar reads the page's own window, which has no such value now, so the script gets undefined",
+    })),
+    ...(svalPage4x
+      ? [
+          ...facts.windowReads.map((name) => ({
+            what: `window.${named(name)}`,
+            result: seen[worldReadKey("main", { kind: "path5x", path: name })],
+            why: "The page's own window has no such value now, so the script gets undefined",
+            snapshot: name,
+          })),
+          ...facts.globalReads.map((name) => ({
+            what: named(name),
+            result: seen[worldReadKey("main", { kind: "path5x", path: name })],
+            why: "The page's own window has no such value now, so reading the name throws",
+            snapshot: name,
+          })),
+          ...facts.topReads.map((path) => ({
+            what: named(path),
+            result:
+              seen[
+                worldReadKey("main", { kind: "path5x", path: topPath(path) })
+              ],
+            why: "The top window has no such value now, so the script gets undefined",
+          })),
+        ]
+      : []),
+    ...(version === "5.x" && mode === "injected"
+      ? [
+          ...facts.windowReads.map((name) => ({
             what: `window.${named(name)}`,
             result: seen[worldReadKey("main", { kind: "path5x", path: name })],
             why: "In Injected mode the script reads the page's own window, which has no such value now, so it gets undefined",
-          }))
-        : []),
-      ...facts.storageReads.map((r) => ({
-        what: `${r.area} key "${named(r.key)}"`,
-        result: seen[worldReadKey("isolated", { kind: r.area, path: r.key })],
-        why: "Storage is shared with the page, which has no such key now, so getItem returns null",
-      })),
-    ];
+            snapshot: name,
+          })),
+          ...facts.globalReads.map((name) => ({
+            what: named(name),
+            result: seen[worldReadKey("main", { kind: "path5x", path: name })],
+            why: "In Injected mode the script reads the page's own window, which has no such value now, so reading the name throws",
+            snapshot: name,
+          })),
+          // Sval's copy of the window holds top itself, the live window: no snapshot.
+          ...facts.topReads.map((path) => ({
+            what: named(path),
+            result:
+              seen[
+                worldReadKey("main", { kind: "path5x", path: topPath(path) })
+              ],
+            why: "The top window has no such value now, so the script gets undefined",
+          })),
+        ]
+      : []),
+    ...facts.storageReads.map((r) => ({
+      what: `${r.area} key "${named(r.key)}"`,
+      result: seen[worldReadKey("isolated", { kind: r.area, path: r.key })],
+      why: "Storage is shared with the page, which has no such key now, so getItem returns null",
+    })),
+  ];
   const out: Row[] = [];
-  checks.forEach(({ what, result, why }, index) => {
-    if (!result || result.state === "present") return;
+  checks.forEach(({ what, result, why, snapshot }, index) => {
     const at = `${script.id}:SCR-09:${index}`;
+    if (result?.state === "present" && snapshot !== undefined) {
+      out.push({
+        ...base,
+        label: `${subject}: ${what} is set now, but the script sees page values only as they were when the player loaded`,
+        status: "unknown",
+        candidate: true,
+        reason:
+          version === "4.x"
+            ? `${subject} reads ${what}. Injected without its isolation bundle, the 4.x player runs scripts in Sval, which copies the page's window once when the player loads (sval 0.4.8), so a value the page sets or changes after that is undefined or stale to the script.`
+            : `${subject} reads ${what}. In Injected mode the 5.x player runs scripts in Sval, which copies the page's window once when the player loads, so a value the page sets or changes after that is undefined or stale to the script.`,
+        fix:
+          version === "4.x"
+            ? `Read it through top (top.${named(snapshot)}): the player's copy of the window keeps top as the live page window. Or read it from the DOM, and publish again.`
+            : `Read it with await apty.getWindowVar('${named(snapshot)}'), which reads the page's live value and returns a copy without functions: name the path down to the data itself, as a page method can be in the path only if it takes no arguments (a call such as ${named(snapshot)}.getValue('x') cannot go through it). Use it in a DOM_CHANGE or click script (rule scripts get no apty), or read the value from the DOM, and publish again.`,
+        subject: at,
+      });
+      return;
+    }
+    if (!result || result.state === "present") return;
     if (result.state === "absent") {
       out.push({
         ...base,

@@ -7,12 +7,14 @@
  */
 import {
   type AptyVersion,
+  groupsForVersion,
   type InventoryFile,
   inventory,
   parseScript,
   type ScriptEntry,
   type ScriptKind,
   type SelectorRef,
+  type StepWorld4x,
   type SymptomId,
   scriptVerdicts,
   staticFacts,
@@ -27,8 +29,16 @@ import {
   type GroupOutput,
 } from "../diagnosis/check-group.js";
 import { flowStepsFile } from "../diagnosis/content-not-visible-4x.js";
+import {
+  elementWhere4x,
+  framePath4x,
+  placeText,
+} from "../diagnosis/element-frames-4x.js";
+import { records } from "../diagnosis/pack-kit.js";
 import type { PageFacts4x } from "../diagnosis/page-facts-4x.js";
+import { ignoreRulesRow } from "../diagnosis/studio-capture.js";
 import type { PageFacts5x } from "../diagnosis/workflow-5x.js";
+import type { FrameStep4x } from "../probes/frame-elements-4x.js";
 import {
   type LookupResult,
   lookupKey,
@@ -63,10 +73,9 @@ function scriptFindings(
   input: GroupInputBase & { page?: PageFacts4x | unknown },
   keep: (kind: ScriptKind) => boolean,
 ): Finding[] {
-  const mode = (input.page as PageFacts4x | PageFacts5x | undefined)?.mode;
   const unread =
     version === "4.x" ? segmentResultUnread(input.evidence) : undefined;
-  return inventory(version, filesOf(input.evidence), mode)
+  return inventoryFor(version, filesOf(input.evidence), input.page)
     .filter((script) => keep(script.kind))
     .flatMap((script) =>
       scriptVerdicts(script).map((verdict): Finding => {
@@ -134,10 +143,11 @@ function worldFindings(
   keep: (kind: ScriptKind) => boolean,
   withSegmentsAndRules: boolean,
 ): Finding[] {
-  const mode = (input.page as PageFacts4x | PageFacts5x | undefined)?.mode;
-  const entries = inventory(version, filesOf(input.evidence), mode).filter(
-    (s) => keep(s.kind),
-  );
+  const entries = inventoryFor(
+    version,
+    filesOf(input.evidence),
+    input.page,
+  ).filter((s) => keep(s.kind));
   return worldReadRows(version, input, entries, withSegmentsAndRules).map(
     (row) => ({ ...row, cardPageId: CARD_PAGE_ID }),
   );
@@ -157,6 +167,89 @@ export function scriptLookupRefs(
   return [...refs.values()];
 }
 
+/** The 4.x step an element or step script belongs to. */
+function stepOf4x(
+  script: ScriptEntry,
+  files: readonly InventoryFile[],
+): Rec | undefined {
+  if (
+    script.version !== "4.x" ||
+    (script.kind !== "element" && script.kind !== "step")
+  ) {
+    return undefined;
+  }
+  const n = Number(script.id.split(":").pop());
+  const json = files.find((f) => f.name === script.file)?.json;
+  return Number.isInteger(n) ? records(json)[n - 1] : undefined;
+}
+
+/**
+ * SCR-08/4x: the frame the 4.x player runs a step's element or step script
+ * in: the one its frame path leads to, the top page for a floating step or
+ * one with no path (play-flow.service.ts:273-283, 408-419;
+ * element-identification.helpers.ts:160-172@149cfc0).
+ */
+function scriptFramePath4x(
+  script: ScriptEntry,
+  files: readonly InventoryFile[],
+): string[] {
+  const step = stepOf4x(script, files);
+  return step && step.stepType !== "Floating" ? framePath4x(step) : [];
+}
+
+const quoted = (value: string) => `"${value.replace(/["\\]/g, "\\$&")}"`;
+
+/** A lookup as the 4.x frame read takes it: CSS (type 3) or XPath (type 4). */
+function frameSelector(
+  ref: SelectorRef,
+): Pick<FrameStep4x, "type" | "selector"> | undefined {
+  switch (ref.how) {
+    case "css":
+      return { type: 3, selector: ref.value };
+    case "xpath":
+      return { type: 4, selector: ref.value };
+    case "id":
+      return { type: 3, selector: `[id=${quoted(ref.value)}]` };
+    case "name":
+      return { type: 3, selector: `[name=${quoted(ref.value)}]` };
+    case "tag":
+      return /^[A-Za-z][\w-]*$/.test(ref.value)
+        ? { type: 3, selector: ref.value }
+        : undefined;
+    case "class": {
+      const names = ref.value.trim().split(/\s+/).filter(Boolean);
+      return names.length > 0
+        ? {
+            type: 3,
+            selector: names.map((c) => `[class~=${quoted(c)}]`).join(""),
+          }
+        : undefined;
+    }
+  }
+}
+
+const frameItemId = (script: ScriptEntry, index: number) =>
+  `scr:${script.id}:${index}`;
+
+/** SCR-08/4x: the lookups of element and step scripts whose step is in a frame, to look for in that frame. */
+export function scriptFrameItems4x(
+  evidence: GroupInputBase["evidence"],
+): FrameStep4x[] {
+  const files = filesOf(evidence);
+  return lookupsOf(inventory("4.x", files))
+    .flatMap(({ script, lookups }) => {
+      const framePath = scriptFramePath4x(script, files);
+      if (framePath.length === 0) return [];
+      return lookups.flatMap((ref, index): FrameStep4x[] => {
+        const selector = frameSelector(ref);
+        return selector
+          ? [{ id: frameItemId(script, index), ...selector, framePath }]
+          : [];
+      });
+    })
+    .slice(0, MAX_CASE_LOOKUPS);
+}
+
 const LOOKUP_KIND: Record<SelectorRef["how"], string> = {
   css: "a CSS selector",
   id: "an element ID",
@@ -168,8 +261,8 @@ const LOOKUP_KIND: Record<SelectorRef["how"], string> = {
 
 /**
  * SCR-08 (inferred, coverage manifest): each element lookup a script names
- * should find a visible element on the page (5.x
- * element-identification.ts:81-94@3f3adba; 4.x
+ * should find a visible element in the frame the player runs the script in
+ * (5.x element-identification.ts:81-94@3f3adba; 4.x
  * element-identification.helpers.ts:29-41@bbb4cbc). The player never
  * extracts selectors, so a miss is a candidate. A row names a lookup by
  * its place in the script, never by its text.
@@ -179,14 +272,14 @@ function lookupFindings(
   input: GroupInputBase & { page?: unknown },
   keep: (kind: ScriptKind) => boolean,
 ): Finding[] {
-  const mode = (input.page as PageFacts4x | PageFacts5x | undefined)?.mode;
-  const seen = (input.page as PageFacts4x | PageFacts5x | undefined)?.lookups;
+  const page = input.page as PageFacts4x | PageFacts5x | undefined;
+  const mode = page?.mode;
+  const seen = page?.lookups;
   if (!seen) return [];
   const condition = `SCR-08/${version === "4.x" ? "4x" : "5x"}`;
+  const files = filesOf(input.evidence);
   return lookupsOf(
-    inventory(version, filesOf(input.evidence), mode).filter((s) =>
-      keep(s.kind),
-    ),
+    inventoryFor(version, files, page).filter((s) => keep(s.kind)),
   ).flatMap(({ script, lookups }): Finding[] => {
     const subject = `${script.owner} → ${script.field}`;
     const base = {
@@ -200,77 +293,178 @@ function lookupFindings(
     // (segments.helpers.ts:41-50, deserialize.helpers.ts:10-17), whose
     // document is probably not the page's: the top frame's answer is no
     // answer for it (inferred, not run).
-    if (
-      version === "4.x" &&
-      script.kind === "segment" &&
-      mode === "injected" &&
-      (input.page as PageFacts4x | undefined)?.playerRoot === "isolated"
-    ) {
+    const ownFrame =
+      script.aptyFrame ||
+      (script.kind === "segment" &&
+        mode === "injected" &&
+        (page as PageFacts4x | undefined)?.playerRoot === "isolated");
+    if (version === "4.x" && (ownFrame || script.worldUnknown)) {
+      const finds =
+        lookups.length === 1
+          ? "lookup finds"
+          : `${lookups.length} lookups find`;
       return [
         {
           ...base,
-          label: `${subject}: its element lookups run in the player's own frame`,
+          label: ownFrame
+            ? `${subject}: its element lookups run in the player's own frame`
+            : `${subject}: where its element lookups run is not known`,
           status: "unknown",
-          reason: `This injected player runs the segment script isolated in its own frame, so what its ${lookups.length === 1 ? "lookup finds" : `${lookups.length} lookups find`} there is not known from the page.`,
+          reason: ownFrame
+            ? `This injected player runs the ${script.kind === "segment" ? "segment" : "step"} script isolated in its own frame, so what its ${finds} there is not known from the page.`
+            : `With its isolation bundle this injected player runs step scripts in its own frame; whether this page uses that bundle was not read, so what its ${finds} is not known.`,
           subject: `${script.id}:SCR-08`,
         },
       ];
     }
+    const framePath = version === "4.x" ? scriptFramePath4x(script, files) : [];
     // The 5.x player runs a rule script in the top frame and in every iframe,
-    // true if any frame's is (ipc.service.ts:256, iframe ipc.service.ts:191).
-    const everyFrame = version === "5.x" && script.kind === "rule";
+    // true if any frame's is (ipc.service.ts:256, iframe ipc.service.ts:191),
+    // and sends an element script to every iframe too
+    // (filter-iframe-tool-items.ts:82-89@719b998a).
+    const everyFrame =
+      version === "5.x" &&
+      (script.kind === "rule" || script.kind === "element");
+    // The 4.x player runs rule scripts in the top window and a floating or
+    // unframed step's scripts in the top frame; other scripts' frames are not traced.
+    const topOnly4x =
+      version === "4.x" &&
+      (script.kind === "rule" ||
+        script.kind === "element" ||
+        script.kind === "step");
     const out: Finding[] = [];
     let unchecked = 0;
     lookups.forEach((ref, index) => {
+      const which = `lookup ${index + 1} of ${lookups.length} (${LOOKUP_KIND[ref.how]})`;
+      const at = `${script.id}:SCR-08:${index}`;
+      const row = (
+        status: "unknown",
+        label: string,
+        reason: string,
+        lead?: { fix: string },
+      ): Finding => ({
+        ...base,
+        label: `${subject}: element ${which} ${label}`,
+        status,
+        reason: `${subject}: ${reason}`,
+        subject: at,
+        ...(lead ? { candidate: true, fix: lead.fix } : {}),
+      });
+      const tryIt = {
+        fix: "On the page where the script should work, try the script's lookup in the browser's developer tools in the frame the step is in; if it finds nothing, update the script in Studio and publish again.",
+      };
+      if (framePath.length > 0) {
+        const found = framedLookupRow(
+          page as PageFacts4x,
+          frameItemId(script, index),
+          framePath,
+        );
+        if (found === "unprobed") unchecked += 1;
+        else if (found !== "here") {
+          out.push(
+            found.lead
+              ? row("unknown", found.label, found.reason, tryIt)
+              : row("unknown", found.label, found.reason),
+          );
+        }
+        return;
+      }
       const result: LookupResult | undefined = seen[lookupKey(ref)];
       if (!result) {
         unchecked += 1;
         return;
       }
-      const which = `lookup ${index + 1} of ${lookups.length} (${LOOKUP_KIND[ref.how]})`;
-      const at = `${script.id}:SCR-08:${index}`;
       if (result.state === "invalid") {
-        out.push({
-          ...base,
-          label: `${subject}: element ${which} could not be checked`,
-          status: "unknown",
-          reason: `${subject}: the browser does not accept ${which} as written (a jQuery-only selector such as :visible or :contains?), so whether it finds an element was not checked.`,
-          subject: at,
-        });
+        out.push(
+          row(
+            "unknown",
+            "could not be checked",
+            `the browser does not accept ${which} as written (a jQuery-only selector such as :visible or :contains?), so whether it finds an element was not checked.`,
+          ),
+        );
         return;
       }
       if (result.count > 0 && result.visible) return;
+      const frames = result.inFrames;
+      const top = result.count === 0 ? "nothing" : "only hidden elements";
       if (everyFrame) {
-        out.push({
-          ...base,
-          label: `${subject}: element ${which} finds ${result.count === 0 ? "nothing" : "only hidden elements"} in the top frame`,
-          status: "unknown",
-          reason: `${subject}: the player also runs this rule script in every iframe and counts it true if any frame finds the element; only the page's top frame was read, so this is not a lead.`,
-          subject: at,
-        });
+        // Injected, the player runs only in frames whose tools script
+        // registered (ipc.service.ts:271-273), which a cross-origin frame
+        // without the snippet does not (R1-m11).
+        if (
+          frames?.visible &&
+          mode === "injected" &&
+          frames.visibleSameOrigin === false
+        ) {
+          out.push(
+            row(
+              "unknown",
+              `finds ${top} in the top frame and a visible match only in a cross-origin iframe`,
+              `the injected player runs this ${script.kind} script only in frames where its own script is loaded, and a cross-origin iframe has it only if that iframe's page carries the Apty snippet, so whether the player sees that match is not known.`,
+            ),
+          );
+          return;
+        }
+        if (frames?.visible) return;
+        out.push(
+          frames && frames.unread === 0
+            ? row(
+                "unknown",
+                `finds ${top} in the top frame or any iframe`,
+                `the player runs this ${script.kind} script in the top frame and in every iframe, and no frame of the page has a visible match for element ${which} now, so the script likely finds no usable element here. The player does not check a script's lookups itself, so this is a lead, not a decided cause.`,
+                tryIt,
+              )
+            : row(
+                "unknown",
+                `finds ${top} in the top frame`,
+                `the player also runs this ${script.kind} script in every iframe and uses what any frame finds; ${frames ? `${frames.unread} of the page's iframes did not answer` : "only the page's top frame was read"}, so this is not a lead.`,
+              ),
+        );
         return;
       }
-      out.push({
-        ...base,
-        label:
+      if (frames?.visible) {
+        out.push(
+          topOnly4x
+            ? row(
+                "unknown",
+                "finds a visible element only inside an iframe",
+                `element ${which} matches only inside an iframe, but the player runs this script in the top page, where a document lookup does not reach into iframes (rule-engine.service.ts:83-86, play-flow.service.ts:273-283@149cfc0), so the script likely finds no usable element. The player does not check a script's lookups itself, so this is a lead, not a decided cause.`,
+                {
+                  fix: "Look the element up in the iframe's document (for example the iframe element's contentDocument), or, for a step, name the iframe in the step's frame path in Studio, and publish again.",
+                },
+              )
+            : row(
+                "unknown",
+                "finds a visible element only inside an iframe",
+                `element ${which} matches only inside an iframe, and which frames the player runs this script in was not decided, so this is not a lead.`,
+              ),
+        );
+        return;
+      }
+      out.push(
+        row(
+          "unknown",
           result.count === 0
-            ? `${subject}: element ${which} finds nothing on this page`
-            : `${subject}: element ${which} finds only hidden elements`,
-        status: "unknown",
-        candidate: true,
-        reason: `${subject}: ${result.count === 0 ? `element ${which} matches no element` : `element ${which} matches ${result.count} element(s), none of them visible,`} in the page's top frame now, so the script likely finds no usable element here. The player does not check a script's lookups itself, so this is a lead, not a decided cause.`,
-        fix: "On the page where the script should work, try the script's lookup in the browser's developer tools; if it finds nothing, update the script in Studio and publish again.",
-        subject: at,
-      });
+            ? "finds nothing on this page"
+            : "finds only hidden elements",
+          `${result.count === 0 ? `element ${which} matches no element` : `element ${which} matches ${result.count} element(s), none of them visible,`} in the page's top frame now${frames && frames.unread === 0 ? " or in any iframe" : ""}, so the script likely finds no usable element here. The player does not check a script's lookups itself, so this is a lead, not a decided cause.`,
+          {
+            fix: "On the page where the script should work, try the script's lookup in the browser's developer tools; if it finds nothing, update the script in Studio and publish again.",
+          },
+        ),
+      );
     });
     if (out.length > 0) return out;
     if (unchecked > 0) {
       return [
         {
           ...base,
-          label: `${subject}: ${unchecked} of its element lookups were not checked`,
+          label: `${subject}: ${unchecked} of its ${lookups.length} element lookups ${unchecked === 1 ? "was" : "were"} not checked`,
           status: "unknown",
-          reason: `A case checks at most ${MAX_CASE_LOOKUPS} element lookups, so ${unchecked} of this script's were not read.`,
+          reason:
+            framePath.length > 0
+              ? `The frame the step is in was not read for ${unchecked} of this script's lookups (a case checks at most ${MAX_CASE_LOOKUPS}, and lookups by an unusual tag name are not read in a frame).`
+              : `A case checks at most ${MAX_CASE_LOOKUPS} element lookups, so ${unchecked} of this script's were not read.`,
           subject: `${script.id}:SCR-08`,
         },
       ];
@@ -278,12 +472,63 @@ function lookupFindings(
     return [
       {
         ...base,
-        label: `${subject}: its ${lookups.length === 1 ? "element lookup finds a visible element" : `${lookups.length} element lookups find visible elements`} on this page`,
+        label: `${subject}: its ${lookups.length === 1 ? "element lookup finds a visible element" : `${lookups.length} element lookups find visible elements`} ${framePath.length > 0 ? "in the step's frame" : "on this page"}`,
         status: "pass",
         subject: `${script.id}:SCR-08`,
       },
     ];
   });
+}
+
+/** SCR-08/4x: one lookup of a framed step's script, in the frame the step's path leads to. */
+function framedLookupRow(
+  page: PageFacts4x,
+  id: string,
+  path: readonly string[],
+): "here" | "unprobed" | { label: string; reason: string; lead: boolean } {
+  const located = elementWhere4x(page, id, path);
+  switch (located.kind) {
+    case "unprobed":
+      return "unprobed";
+    case "no-frame":
+      return {
+        label: "was not checked: the step's frame is not on this page",
+        reason:
+          "the frame the step's path leads to was not found on this page, so the script's lookup was not checked where the player runs it (the step's frame rows say why).",
+        lead: false,
+      };
+    case "top":
+      return "unprobed";
+    case "frame": {
+      if (located.zeroSize || located.reach.reach !== "reachable") {
+        return {
+          label: "was not checked in the step's frame",
+          reason: `the player may not run in the step's frame (${placeText(located.place)}), so what the script's lookup finds there was not judged.`,
+          lead: false,
+        };
+      }
+      if (located.state === "present") return "here";
+      if (located.state === "unknown") {
+        return {
+          label: "could not be checked in the step's frame",
+          reason: `the step's frame (${placeText(located.place)}) did not run the lookup (a jQuery-only selector such as :visible or :contains, or no answer), so what it finds there is not known.`,
+          lead: false,
+        };
+      }
+      if (located.state !== "absent") {
+        return {
+          label: "finds a covered or hidden first match in the step's frame",
+          reason: `in the step's frame (${placeText(located.place)}) the lookup's first match is covered or hidden now; only the first match is read there, and the script may use another, so this is not a lead.`,
+          lead: false,
+        };
+      }
+      return {
+        label: "finds nothing in the step's frame",
+        reason: `the player runs this script in the step's frame (${placeText(located.place)}), and the lookup's first match is missing or has no size there now, so the script likely finds no usable element. The player does not check a script's lookups itself, so this is a lead, not a decided cause.`,
+        lead: true,
+      };
+    }
+  }
 }
 
 function runScripts(
@@ -305,10 +550,16 @@ function runScripts(
       true,
     ),
     ...(version === "5.x"
-      ? augmentationFindings(
-          input.evidence,
-          input.page as PageFacts5x | undefined,
-        )
+      ? [
+          ...augmentationFindings(
+            input.evidence,
+            input.page as PageFacts5x | undefined,
+          ),
+          // The case keeps the element check's CAP-02 when it gave one (orchestrator.ts).
+          ...[ignoreRulesRow(input.evidence)].filter(
+            (row): row is Finding => row !== undefined,
+          ),
+        ]
       : []),
     ...(version === "4.x"
       ? [
@@ -701,14 +952,32 @@ function flowControlFindings(entries: ScriptEntry[]): Finding[] {
     });
 }
 
-const scripts4xOf = (
-  input: GroupInputBase & { page?: PageFacts4x | unknown },
+/** Where a 4.x injected player runs step scripts, from its root on the page (R1-M1). */
+function stepWorld4x(page: unknown): StepWorld4x {
+  const root = (page as PageFacts4x | undefined)?.playerRoot;
+  return root === "isolated"
+    ? "apty-frame"
+    : root === "rendered"
+      ? "page"
+      : "unknown";
+}
+
+/** The player's scripts for this page, each in the world it runs in. */
+const inventoryFor = (
+  version: AptyVersion,
+  files: readonly InventoryFile[],
+  page: unknown,
 ) =>
   inventory(
-    "4.x",
-    filesOf(input.evidence),
-    (input.page as PageFacts4x | undefined)?.mode,
+    version,
+    files,
+    (page as PageFacts4x | PageFacts5x | undefined)?.mode,
+    stepWorld4x(page),
   );
+
+const scripts4xOf = (
+  input: GroupInputBase & { page?: PageFacts4x | unknown },
+) => inventoryFor("4.x", filesOf(input.evidence), input.page);
 
 /**
  * SCR-12: the page CSP stops what a 4.x script type needs (apty-assist

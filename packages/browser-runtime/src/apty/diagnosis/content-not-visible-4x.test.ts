@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { diagnoseContentNotVisible } from "./content-not-visible";
-import { diagnoseContentNotVisible4x } from "./content-not-visible-4x";
+import {
+  diagnoseContentNotVisible4x,
+  resolveFlows,
+} from "./content-not-visible-4x";
 import { capture, evidenceFrom } from "./diagnosis-test-utils";
 import type { Rec } from "./pack-kit";
 
@@ -255,5 +258,27 @@ describe("routing by player version", () => {
     );
     expect(fiveX.aptyVersion).toBeUndefined();
     expect((fiveX.gates[0] as Rec | undefined)?.reason).not.toBe("version4x");
+  });
+});
+
+describe("resolveFlows: a name typed with words around it", () => {
+  const flows: Rec[] = [
+    { id: 1, name: "Testing" },
+    { id: 2, name: "Testing Workflow Two" },
+    { id: 3, name: "Test" },
+  ];
+
+  it("finds the flow whose whole name is in what was typed", () => {
+    expect(
+      resolveFlows(flows, "first step of testing").map((f) => f.id),
+    ).toEqual([1]);
+  });
+
+  it("keeps a typed name that is part of a published one first", () => {
+    expect(resolveFlows(flows, "Workflow Two").map((f) => f.id)).toEqual([2]);
+  });
+
+  it("does not match part of a word", () => {
+    expect(resolveFlows(flows, "attestation flow")).toEqual([]);
   });
 });

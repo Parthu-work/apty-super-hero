@@ -1,6 +1,7 @@
-import type { StoredElementTest } from "@apty/dom-snapshot";
+import type { CaptureFacts, StoredElementTest } from "@apty/dom-snapshot";
 import { describe, expect, it, vi } from "vitest";
 import type { ElementProbe, FrameProbe } from "../element-probe.js";
+import type { RegexRunner } from "../regex/runner.js";
 import { capture, evidenceFrom } from "./diagnosis-test-utils.js";
 import {
   diagnoseElementNotFound,
@@ -22,7 +23,9 @@ function test(matchCount: number, overrides: Partial<StoredElementTest> = {}) {
     matchCount,
     renderedCount: matchCount,
     brokenHostIndex: null,
+    brokenHostCause: null,
     shadowMatches: 0,
+    closedShadowMatches: 0,
     chosen: matchCount ? { rendered: true, inViewport: true } : null,
     ...overrides,
   };
@@ -91,10 +94,7 @@ describe("diagnoseElementNotFound", () => {
     expect(result.gates.find((g) => g.id === "lookup")?.reason).toBe(
       "oneMatch",
     );
-    expect(result.notChecked).toEqual([
-      "element-timing",
-      "closed-shadow-roots",
-    ]);
+    expect(result.notChecked).toEqual(["element-timing"]);
   });
 
   it("names a selector that matches several elements, with the tooltip and launcher card, and never shows the selector", async () => {
@@ -259,29 +259,269 @@ describe("diagnoseElementNotFound", () => {
     );
   });
 
-  it("finds an element behind a shadow root the lookup does not enter, and a host selector that finds no open root", async () => {
+  describe("shadow DOM", () => {
     const selector = 'select[name="lead_source"]';
-    const unrouted = await diagnoseElementNotFound(
-      files(),
-      { kind: "tooltip", query: "Lead source help" },
-      probe({ [selector]: [top(test(0, { shadowMatches: 2 }))] }),
-    );
-    const broken = await diagnoseElementNotFound(
+    const query = { kind: "tooltip" as const, query: "Lead source help" };
+    const hosted = (
+      hosts: string[],
+      domConfig?: Rec,
+    ): ReturnType<typeof files> =>
       files((all) => {
-        (tooltip(all).element as Rec).shadowRootSelectors = ["x-form"];
-      }),
-      { kind: "tooltip", query: "Lead source help" },
-      probe({ [selector]: [top(test(0, { brokenHostIndex: 0 }))] }),
-    );
+        (tooltip(all).element as Rec).shadowRootSelectors = hosts;
+        if (domConfig) {
+          const appData = all["app-data.json"] as unknown as Rec;
+          (appData.config as Rec).domConfig = domConfig;
+        }
+      });
+    const lookupOf = (result: DiagnosisResult) =>
+      result.gates.find((g) => g.id === "lookup");
 
-    expect(unrouted.verdict.causes[0]).toMatchObject({
-      ruleId: "SEL-06",
-      cardPageId: "1496973357",
-      params: { count: 2 },
+    it("finds an element behind an open shadow root the lookup does not enter", async () => {
+      const result = await diagnoseElementNotFound(
+        files(),
+        query,
+        probe({ [selector]: [top(test(0, { shadowMatches: 2 }))] }),
+      );
+
+      expect(result.verdict.causes[0]).toMatchObject({
+        ruleId: "SEL-06",
+        cardPageId: "1496973357",
+        params: { count: 2 },
+      });
+      expect(result.verdict.causes[0]?.fix).toContain("Studio");
     });
-    expect(broken.gates.find((g) => g.id === "lookup")).toMatchObject({
-      reason: "brokenShadowHost",
-      params: { index: 1, total: 1 },
+
+    it("says a recorded host chain opens another root than the one holding the element", async () => {
+      const result = await diagnoseElementNotFound(
+        hosted(["x-form"]),
+        query,
+        probe({ [selector]: [top(test(0, { shadowMatches: 1 }))] }),
+      );
+
+      expect(result.verdict.causes[0]).toMatchObject({
+        ruleId: "SEL-06",
+        params: { variant: "hostChain", total: 1, count: 1 },
+      });
+      expect(result.verdict.causes[0]?.summary).toContain(
+        "not in the one its 1 shadow host selector(s) open",
+      );
+    });
+
+    it("never advises picking again in Studio for an element only behind a closed root", async () => {
+      const result = await diagnoseElementNotFound(
+        files(),
+        query,
+        probe({ [selector]: [top(test(0, { closedShadowMatches: 1 }))] }),
+      );
+
+      expect(lookupOf(result)).toMatchObject({
+        status: "fail",
+        ruleId: "SEL-15",
+        reason: "closedShadowScope",
+      });
+      expect(result.verdict.causes[0]?.fix).toMatch(/does not help/);
+      expect(result.verdict.causes[0]?.fix).toMatch(/open mode/);
+      expect(result.notChecked).not.toContain("closed-shadow-roots");
+    });
+
+    it("tells a missing host from a renamed one by the matches left in shadow roots", async () => {
+      const notYet = await diagnoseElementNotFound(
+        hosted(["x-form"]),
+        query,
+        probe({
+          [selector]: [
+            top(test(0, { brokenHostIndex: 0, brokenHostCause: "missing" })),
+          ],
+        }),
+      );
+      const renamed = await diagnoseElementNotFound(
+        hosted(["x-form"]),
+        query,
+        probe({
+          [selector]: [
+            top(
+              test(0, {
+                brokenHostIndex: 0,
+                brokenHostCause: "missing",
+                shadowMatches: 1,
+              }),
+            ),
+          ],
+        }),
+      );
+
+      expect(lookupOf(notYet)).toMatchObject({
+        status: "fail",
+        ruleId: "SEL-13",
+        reason: "brokenShadowHost",
+        params: { index: 1, total: 1 },
+      });
+      expect(lookupOf(notYet)?.detail).toContain("not be rendered yet");
+      expect(lookupOf(notYet)?.detail).toContain("whole document");
+      expect(notYet.verdict.causes[0]?.fix).toContain(
+        "check again once it shows",
+      );
+      expect(lookupOf(renamed)?.detail).toContain("probably renamed");
+      expect(renamed.verdict.causes[0]?.params).toMatchObject({
+        variant: "renamed",
+        count: 1,
+      });
+    });
+
+    it("says a missing host's element now sits behind a closed root instead of advising Studio", async () => {
+      const result = await diagnoseElementNotFound(
+        hosted(["x-form"]),
+        query,
+        probe({
+          [selector]: [
+            top(
+              test(0, {
+                brokenHostIndex: 0,
+                brokenHostCause: "missing",
+                closedShadowMatches: 2,
+              }),
+            ),
+          ],
+        }),
+      );
+
+      expect(lookupOf(result)).toMatchObject({
+        status: "fail",
+        ruleId: "SEL-15",
+        reason: "closedShadowScope",
+        params: { count: 2, variant: "behindClosed" },
+      });
+      expect(lookupOf(result)?.detail).not.toContain("renamed");
+      expect(result.verdict.causes[0]?.fix).toContain("does not help");
+      expect(result.gates.some((g) => g.ruleId === "SEL-17")).toBe(false);
+    });
+
+    it("says the player can never open a closed root on the host chain", async () => {
+      const result = await diagnoseElementNotFound(
+        hosted(["x-shell", "x-form"]),
+        query,
+        probe({
+          [selector]: [
+            top(
+              test(0, {
+                brokenHostIndex: 1,
+                brokenHostCause: "closed",
+                closedShadowMatches: 1,
+              }),
+            ),
+          ],
+        }),
+      );
+
+      expect(result.verdict.status).toBe("cause_found");
+      expect(result.verdict.causes[0]).toMatchObject({
+        ruleId: "SEL-15",
+        params: { index: 2, total: 2 },
+      });
+      expect(result.verdict.causes[0]?.summary).toContain("closed");
+      expect(result.verdict.causes[0]?.fix).toContain("does not help");
+      expect(toolElementOf(result)?.element).toBe("absent");
+    });
+
+    it("leaves a host whose custom element is not defined yet open, and fails one with no root", async () => {
+      const notUpgraded = await diagnoseElementNotFound(
+        hosted(["x-form"]),
+        query,
+        probe({
+          [selector]: [
+            top(
+              test(0, { brokenHostIndex: 0, brokenHostCause: "notUpgraded" }),
+            ),
+          ],
+        }),
+      );
+      const noRoot = await diagnoseElementNotFound(
+        hosted(["div.form"]),
+        query,
+        probe({
+          [selector]: [
+            top(test(0, { brokenHostIndex: 0, brokenHostCause: "noRoot" })),
+          ],
+        }),
+      );
+
+      expect(lookupOf(notUpgraded)).toMatchObject({
+        status: "unknown",
+        ruleId: "SEL-16",
+        reason: "shadowHostNotUpgraded",
+      });
+      expect(notUpgraded.verdict.status).toBe("candidates");
+      expect(lookupOf(noRoot)).toMatchObject({
+        status: "fail",
+        ruleId: "SEL-16",
+        reason: "shadowHostNoRoot",
+      });
+    });
+
+    it("does not pass an element the player found only by falling back to the document", async () => {
+      const result = await diagnoseElementNotFound(
+        hosted(["x-form"]),
+        query,
+        probe({
+          [selector]: [
+            top(test(1, { brokenHostIndex: 0, brokenHostCause: "missing" })),
+          ],
+        }),
+      );
+
+      expect(lookupOf(result)).toMatchObject({
+        status: "unknown",
+        ruleId: "SEL-13",
+        reason: "shadowHostFallback",
+        params: { count: 1 },
+      });
+      expect(result.verdict.status).not.toBe("no_cause_in_data");
+    });
+
+    it("names the off shadow DOM support as a possible cause for an element found inside a shadow root", async () => {
+      const off = await diagnoseElementNotFound(
+        hosted(["x-form"], { enableShadowDOMSupport: false }),
+        query,
+        probe({ [selector]: [top(test(1))] }),
+      );
+      const on = await diagnoseElementNotFound(
+        hosted(["x-form"], { enableShadowDOMSupport: true }),
+        query,
+        probe({ [selector]: [top(test(1))] }),
+      );
+      const light = await diagnoseElementNotFound(
+        files(),
+        query,
+        probe({ [selector]: [top(test(1))] }),
+      );
+
+      expect(off.verdict).toMatchObject({
+        status: "candidates",
+        causes: [{ ruleId: "SEL-17" }],
+      });
+      expect(off.verdict.headline).toContain("shadow DOM support is off");
+      expect(on.gates.find((g) => g.ruleId === "SEL-17")).toMatchObject({
+        status: "pass",
+        reason: "shadowChangesWatched",
+      });
+      expect(off.verdict.causes[0]?.params.variant).toBeUndefined();
+      expect(off.verdict.causes[0]?.summary).not.toContain("retry");
+      expect(on.verdict.status).toBe("no_cause_in_data");
+      expect(light.gates.some((g) => g.ruleId === "SEL-17")).toBe(false);
+    });
+
+    it("says nothing of shadow DOM support behind a closed root, where no setting helps", async () => {
+      const result = await diagnoseElementNotFound(
+        hosted(["x-form"]),
+        query,
+        probe({
+          [selector]: [
+            top(test(0, { brokenHostIndex: 0, brokenHostCause: "closed" })),
+          ],
+        }),
+      );
+
+      expect(result.gates.some((g) => g.ruleId === "SEL-17")).toBe(false);
     });
   });
 
@@ -390,6 +630,7 @@ describe("diagnoseElementNotFound", () => {
       status: "candidates",
       nextCheck: "openItemPage",
     });
+    expect(result.notChecked).toContain("closed-shadow-roots");
   });
 
   describe("workflows", () => {
@@ -504,6 +745,60 @@ describe("diagnoseElementNotFound", () => {
       });
     });
 
+    it("reads an unnamed step whose shadow host is missing as one on another page, and a named one as a fail", async () => {
+      const evidence = withSteps();
+      const steps = structuredClone(tourSteps) as Rec[];
+      ((steps[1] as Rec).element as Rec).shadowRootSelectors = ["x-nav"];
+      (evidence.files[TOUR_FILE] as Rec).json = steps;
+      const broken = [
+        top(test(0, { brokenHostIndex: 0, brokenHostCause: "missing" })),
+      ];
+      const run = probe({
+        "#tour-start": [top(test(1))],
+        "nav a.reports": broken,
+      });
+
+      const all = await diagnoseElementNotFound(
+        evidence,
+        { kind: "workflow", query: "Take a tour" },
+        run,
+      );
+      const named = await diagnoseElementNotFound(
+        evidence,
+        { kind: "workflow", query: "Take a tour", step: 2 },
+        run,
+      );
+
+      expect(
+        all.gates.find((g) => g.id === "lookup" && g.params.n === 2),
+      ).toMatchObject({ status: "info", reason: "noMatchHere" });
+      expect(all.verdict.nextCheck).toBe("nameStep");
+      expect(named.verdict.causes[0]).toMatchObject({ ruleId: "SEL-13" });
+    });
+
+    it("mentions a step's 1 s retry only for a workflow when shadow DOM support is off", async () => {
+      const evidence = withSteps();
+      const steps = structuredClone(tourSteps) as Rec[];
+      ((steps[0] as Rec).element as Rec).shadowRootSelectors = ["x-app"];
+      (evidence.files[TOUR_FILE] as Rec).json = steps;
+      const appData = evidence.files["app-data.json"] as Rec;
+      ((appData.json as Rec).config as Rec).domConfig = {
+        enableShadowDOMSupport: false,
+      };
+
+      const result = await diagnoseElementNotFound(
+        evidence,
+        { kind: "workflow", query: "Take a tour", step: 1 },
+        probe({ "#tour-start": [top(test(1))] }),
+      );
+
+      expect(result.verdict.causes[0]).toMatchObject({
+        ruleId: "SEL-17",
+        params: { variant: "workflow" },
+      });
+      expect(result.verdict.causes[0]?.summary).toContain("1 s retry");
+    });
+
     it("names a step the file does not have", async () => {
       const result = await diagnoseElementNotFound(
         withSteps(),
@@ -612,10 +907,11 @@ describe("diagnoseElementNotFound", () => {
       expect(text).not.toContain("secret-program");
     };
 
-    it("loads app-data.json with the item's file, for the application's screen token function", () => {
+    it("loads app-data.json and the application's languages with the item's file", () => {
       expect(elementFilesFor("tooltip")).toEqual([
         "tooltip.json",
         "app-data.json",
+        "application-locales.json",
       ]);
     });
 
@@ -939,5 +1235,636 @@ describe("toolElementOf (Phase 2 step 4: the probe's answer for a tooltip, launc
         ]),
       ),
     ).toBeUndefined();
+  });
+
+  describe("selectors that read the page's language (SEL-18)", () => {
+    const localized = (
+      element: Rec,
+      locales: string[] = ["en", "fr"],
+      enabled: string[] = [],
+    ) =>
+      files((all) => {
+        const item = tooltip(all);
+        item.element = { ...(item.element as Rec), ...element };
+        item.locales = locales.map((locale) => ({
+          locale,
+          contentHTML: "<p>Help</p>",
+        }));
+        all["application-locales.json"] = enabled.map((localeCode) => ({
+          localeCode,
+          enabled: true,
+        }));
+      });
+    const sel18 = (result: DiagnosisResult) =>
+      result.gates.find((g) => g.ruleId === "SEL-18");
+
+    it("notes a matching aria-label selector as a risk, not a cause, when the content has two languages", async () => {
+      const result = await diagnoseElementNotFound(
+        localized({ pickedSelector: 'button[aria-label="Save"]' }),
+        { kind: "tooltip", query: "Lead source help" },
+        probe({ 'button[aria-label="Save"]': [top(test(1))] }),
+      );
+      expect(sel18(result)).toMatchObject({
+        status: "info",
+        reason: "languageBound",
+        params: { what: "aria-label", count: 2 },
+      });
+      expect(sel18(result)?.detail).toContain("It matches on this page");
+      expect(result.verdict.status).toBe("no_cause_in_data");
+      expect(JSON.stringify(result)).not.toContain("Save");
+    });
+
+    it("offers a text-only jQuery selection that was not run as a candidate, counting the enabled languages", async () => {
+      const result = await diagnoseElementNotFound(
+        localized(
+          {
+            identificationType: "JQUERY_SELECTION",
+            jquerySelector: 'a:contains("Next")',
+          },
+          ["en"],
+          ["en", "de"],
+        ),
+        { kind: "tooltip", query: "Lead source help" },
+        probe({}),
+      );
+      expect(sel18(result)).toMatchObject({
+        status: "unknown",
+        params: { what: "visible text", count: 2 },
+      });
+      expect(result.verdict.status).toBe("candidates");
+      expect(result.verdict.causes.map((c) => c.ruleId)).toContain("SEL-18");
+    });
+
+    it("adds the risk beside the no-match cause of an XPath on the element's text", async () => {
+      const result = await diagnoseElementNotFound(
+        localized({
+          identificationType: "XPATH",
+          xPath: "//button[normalize-space()='Enregistrer']",
+        }),
+        { kind: "tooltip", query: "Lead source help" },
+        probe({}),
+      );
+      expect(sel18(result)?.status).toBe("unknown");
+      expect(result.verdict.status).toBe("cause_found");
+      expect(result.verdict.causes.map((c) => c.ruleId)).not.toContain(
+        "SEL-18",
+      );
+    });
+
+    it("says nothing for one language or a language-neutral selector", async () => {
+      const one = await diagnoseElementNotFound(
+        localized({ pickedSelector: 'button[title="Save"]' }, ["en"]),
+        { kind: "tooltip", query: "Lead source help" },
+        probe({}),
+      );
+      expect(sel18(one)).toBeUndefined();
+      const neutral = await diagnoseElementNotFound(
+        localized({}),
+        { kind: "tooltip", query: "Lead source help" },
+        probe({ 'select[name="lead_source"]': [top(test(1))] }),
+      );
+      expect(sel18(neutral)).toBeUndefined();
+    });
+  });
+});
+
+describe("Studio capture rows", () => {
+  const LEAD = 'select[name="lead_source"]';
+  const ask = {
+    kind: "tooltip",
+    query: "Lead source help",
+    capture: true,
+  } as const;
+
+  function facts(
+    overrides: Partial<CaptureFacts> = {},
+    reach: Partial<CaptureFacts["reach"]> = {},
+  ): CaptureFacts {
+    return {
+      positional: false,
+      bareAttribute: false,
+      levels: 1,
+      sameAsStored: null,
+      digitIdSkipped: false,
+      ignoreRemoves: null,
+      ...overrides,
+      reach: {
+        drawing: null,
+        aptyUi: false,
+        noInputField: false,
+        cssHidden: false,
+        hitPoints: 9,
+        coveredBy: null,
+        pickPoints: 9,
+        pickedInstead: null,
+        aboveHighlight: null,
+        topLayer: false,
+        ...reach,
+      },
+    };
+  }
+
+  const withFacts = (f: CaptureFacts, frame: Partial<FrameProbe> = {}) =>
+    probe({ [LEAD]: [{ ...top(test(1, { capture: f })), ...frame }] });
+
+  const capRows = (result: DiagnosisResult) =>
+    result.gates.filter((g) => g.id === "capture");
+
+  it("asks the frames for capture facts only with a capture question", async () => {
+    const run = probe({ [LEAD]: [top(test(1))] });
+    const plain = await diagnoseElementNotFound(
+      files(),
+      { kind: "tooltip", query: "Lead source help" },
+      run,
+    );
+    expect(run.mock.calls[0]?.[0]).not.toHaveProperty("capture");
+    expect(capRows(plain)).toEqual([]);
+
+    await diagnoseElementNotFound(files(), ask, run);
+    expect(run.mock.calls[1]?.[0]).toMatchObject({
+      selector: LEAD,
+      capture: { schema: expect.any(Object) },
+    });
+    expect(run.mock.calls[1]?.[0]).not.toHaveProperty("capture.inputOnly");
+  });
+
+  it("names what covers the element as why Studio shows it Not visible, and still reads its selector", async () => {
+    const result = await diagnoseElementNotFound(
+      files(),
+      ask,
+      withFacts(
+        facts({ positional: true }, { hitPoints: 2, coveredBy: "div" }),
+      ),
+    );
+    const cap03 = result.verdict.causes.find((c) => c.ruleId === "CAP-03");
+    expect(cap03?.summary).toContain("only 2 of 9 points");
+    expect(cap03?.summary).toContain("a <div>");
+    expect(capRows(result).find((g) => g.ruleId === "CAP-01")?.reason).toBe(
+      "capturePositional",
+    );
+    expect(result.gates.some((g) => g.ruleId === "CAP-07")).toBe(false);
+  });
+
+  it("stops at a blob: frame, where Studio's scripts never run, and skips the selector rows", async () => {
+    const result = await diagnoseElementNotFound(
+      files(),
+      ask,
+      withFacts(facts(), { opaqueScheme: "blob" }),
+    );
+    expect(capRows(result).some((g) => g.ruleId === "CAP-01")).toBe(false);
+    expect(result.verdict.causes.map((c) => c.ruleId)).toContain("CAP-03");
+    expect(capRows(result).find((g) => g.ruleId === "CAP-03")?.reason).toBe(
+      "captureOpaqueFrame",
+    );
+  });
+
+  it("notes a positional selector without making it a cause", async () => {
+    const result = await diagnoseElementNotFound(
+      files(),
+      ask,
+      withFacts(facts({ positional: true, sameAsStored: false })),
+    );
+    const reasons = capRows(result).map((g) => g.reason);
+    expect(reasons).toEqual(
+      expect.arrayContaining([
+        "captureVisible",
+        "capturePositional",
+        "captureDiffers",
+      ]),
+    );
+    expect(
+      result.verdict.causes.filter((c) => c.ruleId.startsWith("CAP")),
+    ).toEqual([]);
+    expect(result.gates.some((g) => g.ruleId === "CAP-07")).toBe(false);
+  });
+
+  it("makes an ignore condition that strips a steady attribute a candidate, and a generated one only a note", async () => {
+    const steady = await diagnoseElementNotFound(
+      files(),
+      ask,
+      withFacts(
+        facts({ ignoreRemoves: { attribute: "name", dynamic: false } }),
+      ),
+    );
+    expect(steady.verdict.status).toBe("candidates");
+    expect(steady.verdict.causes.map((c) => c.ruleId)).toContain("CAP-02");
+    expect(steady.verdict.nextCheck).toBe("reloadAndRetest");
+
+    const generated = await diagnoseElementNotFound(
+      files(),
+      ask,
+      withFacts(facts({ ignoreRemoves: { attribute: "id", dynamic: true } })),
+    );
+    expect(capRows(generated).find((g) => g.ruleId === "CAP-02")?.reason).toBe(
+      "captureIgnoreRemovesDynamic",
+    );
+    expect(generated.verdict.causes.some((c) => c.ruleId === "CAP-02")).toBe(
+      false,
+    );
+  });
+
+  it("hands over to Studio's own log when the page side is clean", async () => {
+    const result = await diagnoseElementNotFound(
+      files(),
+      ask,
+      withFacts(facts({ sameAsStored: true })),
+    );
+    const studio = result.gates.find((g) => g.ruleId === "CAP-07");
+    expect(studio?.reason).toBe("captureStudioSide");
+    expect(result.verdict.nextCheck).toBe("studioLog");
+  });
+
+  it("names what a click picks when it never lands on the element", async () => {
+    const result = await diagnoseElementNotFound(
+      files(),
+      ask,
+      withFacts(
+        facts(
+          {},
+          { pickPoints: 0, pickedInstead: { tag: "div", relation: "parent" } },
+        ),
+      ),
+    );
+    const lands = capRows(result).find(
+      (g) => g.reason === "captureLandsElsewhere",
+    );
+    // R1-M4: the main answer to "Studio picks the wrong element" is a candidate, and CAP-07 does not hand over.
+    expect(lands?.status).toBe("unknown");
+    expect(lands?.detail).toContain("use Narrow");
+    expect(result.verdict.status).toBe("candidates");
+    expect(result.verdict.causes.map((c) => c.ruleId)).toContain("CAP-03");
+    expect(result.gates.some((g) => g.ruleId === "CAP-07")).toBe(false);
+  });
+
+  it("R1-M4: an element out of view is ? (scroll it into view), and CAP-07 does not hand over", async () => {
+    const result = await diagnoseElementNotFound(
+      files(),
+      ask,
+      withFacts(facts({}, { hitPoints: null })),
+    );
+    expect(capRows(result).find((g) => g.ruleId === "CAP-03")).toMatchObject({
+      status: "unknown",
+      reason: "captureNotInView",
+    });
+    expect(result.gates.some((g) => g.ruleId === "CAP-07")).toBe(false);
+  });
+
+  it("reads no selector rows when the Agent cannot run a DOM setting Studio captures under", async () => {
+    const withFunction = files((all) => {
+      const app = all["app-data.json"] as unknown as Rec;
+      app.config = { domConfig: { ignoreSelectorIdFunction: "(n) => false" } };
+    });
+    const result = await diagnoseElementNotFound(
+      withFunction,
+      ask,
+      withFacts(facts({ positional: true, sameAsStored: false })),
+    );
+    expect(
+      capRows(result)
+        .filter((g) => g.ruleId !== "CAP-03")
+        .map((g) => g.reason),
+    ).toEqual(["captureReplayPartial"]);
+    expect(result.gates.some((g) => g.ruleId === "CAP-07")).toBe(false);
+  });
+
+  it("notes a CSS element's missing screen token only when the application has a screen-token function", async () => {
+    const cssLead = (edit?: (app: Rec) => void) =>
+      files((all) => {
+        const element = tooltip(all).element as Rec;
+        element.identificationType = "CSS";
+        element.cssSelector = LEAD;
+        if (edit) edit(all["app-data.json"] as unknown as Rec);
+      });
+    const plain = await diagnoseElementNotFound(
+      cssLead(),
+      ask,
+      withFacts(facts()),
+    );
+    expect(plain.gates.some((g) => g.ruleId === "CAP-05")).toBe(false);
+    const tokens = await diagnoseElementNotFound(
+      cssLead((app) => {
+        app.config = { domConfig: { screenTokenFunction: "() => 'a'" } };
+      }),
+      ask,
+      withFacts(facts()),
+    );
+    expect(tokens.gates.some((g) => g.ruleId === "CAP-05")).toBe(true);
+  });
+
+  it("adds no capture row when the selector matches nothing: the lookup rows explain the miss", async () => {
+    const result = await diagnoseElementNotFound(files(), ask, probe({}));
+    expect(capRows(result)).toEqual([]);
+    expect(result.gates.some((g) => g.ruleId === "CAP-07")).toBe(false);
+  });
+
+  it("says the facts were not read when the content script sent none", async () => {
+    const result = await diagnoseElementNotFound(
+      files(),
+      ask,
+      probe({ [LEAD]: [top(test(1))] }),
+    );
+    expect(capRows(result).map((g) => g.reason)).toEqual(["captureNotRead"]);
+    expect(result.gates.some((g) => g.ruleId === "CAP-07")).toBe(false);
+  });
+
+  it("says the DOM settings are unknown when app-data was not read", async () => {
+    const evidence = files();
+    const appData = evidence.files["app-data.json"];
+    if (appData)
+      evidence.files["app-data.json"] = {
+        ...appData,
+        status: "missing",
+      } as typeof appData;
+    const run = probe({ [LEAD]: [top(test(1, { capture: facts() }))] });
+    const result = await diagnoseElementNotFound(evidence, ask, run);
+    expect(run.mock.calls[0]?.[0]).not.toHaveProperty("capture");
+    expect(capRows(result).map((g) => g.reason)).toEqual(["captureNoConfig"]);
+  });
+
+  it("fails every lookup on Ignore Selector conditions that do not compile, with or without a capture question", async () => {
+    const broken = files((all) => {
+      const app = all["app-data.json"] as unknown as Rec;
+      app.config = {
+        domConfig: {
+          ignoreElementSelectionConditions: {
+            type: "condition",
+            operator: "regex",
+            left: { kind: "var", source: "attribute", key: "id" },
+            right: { kind: "literal", value: "(" },
+          },
+        },
+      };
+    });
+    const result = await diagnoseElementNotFound(
+      broken,
+      { kind: "tooltip", query: "Lead source help" },
+      probe({ [LEAD]: [top(test(1))] }),
+    );
+    const cap02 = result.verdict.causes.find((c) => c.ruleId === "CAP-02");
+    expect(cap02?.summary).toContain("do not compile");
+    expect(cap02?.summary).toContain('id regex "("');
+    expect(cap02?.fix).toContain("not a valid one");
+    expect(cap02?.fix).not.toMatch(/\b(?:then )?publish\b/);
+    const asked = await diagnoseElementNotFound(
+      broken,
+      ask,
+      withFacts(facts({ sameAsStored: true })),
+    );
+    expect(capRows(asked).map((g) => g.ruleId)).toEqual(["CAP-02"]);
+    expect(result.gates.find((g) => g.ruleId === "CAP-02")?.reason).toBe(
+      "ignoreRulesDoNotParse",
+    );
+  });
+
+  it("R1-C CAP-02: names a non-regex value with a backslash that does not form a valid escape", async () => {
+    const broken = files((all) => {
+      const app = all["app-data.json"] as unknown as Rec;
+      app.config = {
+        domConfig: {
+          ignoreElementSelectionConditions: {
+            type: "condition",
+            operator: "eq",
+            left: { kind: "var", source: "attribute", key: "id" },
+            right: { kind: "literal", value: "a\\xZZ" },
+          },
+        },
+      };
+    });
+    const result = await diagnoseElementNotFound(
+      broken,
+      { kind: "tooltip", query: "Lead source help" },
+      probe({ [LEAD]: [top(test(1))] }),
+    );
+    const cap02 = result.verdict.causes.find((c) => c.ruleId === "CAP-02");
+    expect(cap02?.fix).toContain(
+      "a backslash that does not form a valid escape, or a line break",
+    );
+  });
+});
+
+describe("ADM5-03 on the target: Ignore DOM events conditions and the elements above it (section E)", () => {
+  const LEAD_SELECTOR = 'select[name="lead_source"]';
+  const nodeRunner: RegexRunner = {
+    test: async (pattern, value) => {
+      try {
+        return new RegExp(pattern).test(value) ? "match" : "no_match";
+      } catch {
+        return "invalid";
+      }
+    },
+    close: () => undefined,
+  };
+  const ignoring = (...children: Rec[]) =>
+    files((all) => {
+      const app = all["app-data.json"] as unknown as Rec;
+      app.config = {
+        ...(app.config as Rec),
+        domConfig: {
+          ignoreDomChangeConditions: {
+            type: "group",
+            operator: "OR",
+            children,
+          },
+        },
+      };
+    });
+  const condition = (key: string, operator: string, value: unknown): Rec => ({
+    type: "condition",
+    operator,
+    left: { kind: "var", source: "attribute", key },
+    right: { kind: "literal", value },
+  });
+  const ancestors: StoredElementTest["ancestors"] = [
+    { tag: "select", attributes: [["id", "lead-source"]] },
+    { tag: "div", attributes: [["class", "form-row live-region"]] },
+    { tag: "main", attributes: [["id", "app"]] },
+    { tag: "body", attributes: [["class", "dark"]] },
+    { tag: "html", attributes: [] },
+  ];
+  const run = (evidence: ReturnType<typeof files>, runner = nodeRunner) => {
+    const read = probe({
+      [LEAD_SELECTOR]: [top(test(1, { ancestors }))],
+    });
+    return diagnoseElementNotFound(
+      evidence,
+      { kind: "tooltip", query: "Lead source help" },
+      read,
+      runner,
+    ).then((result) => ({ result, read }));
+  };
+  const rows = (result: DiagnosisResult) =>
+    result.gates.filter((g) => g.ruleId === "ST5-ADM5-03");
+
+  it("asks the frame for the ancestors only when there are conditions", async () => {
+    const { read } = await run(ignoring(condition("id", "eq", "nothing")));
+    expect(read).toHaveBeenCalledWith(
+      expect.objectContaining({ ancestors: { attributes: ["id"] } }),
+    );
+    const plain = probe({ [LEAD_SELECTOR]: [top(test(1))] });
+    await diagnoseElementNotFound(
+      files(),
+      { kind: "tooltip", query: "Lead source help" },
+      plain,
+    );
+    expect(plain).not.toHaveBeenCalledWith(
+      expect.objectContaining({ ancestors: expect.anything() }),
+    );
+  });
+
+  it("makes a condition matching an element above the target a candidate, its regular expression run in the worker", async () => {
+    const { result } = await run(
+      ignoring(condition("class", "regex", "live-?region")),
+    );
+    expect(rows(result)).toMatchObject([
+      {
+        status: "unknown",
+        reason: "ignoreDomAncestor",
+        params: {
+          element: "<div.form-row.live-region>",
+          condition: 'class regex "live-?region"',
+        },
+      },
+    ]);
+    expect(result.verdict.causes.map((c) => c.ruleId)).toContain("ST5-ADM5-03");
+  });
+
+  it("R2-M3: a condition matching <body> is a match, never a pass; nothing matching passes, and a worker that did not run is not known", async () => {
+    const body = rows(
+      (await run(ignoring(condition("class", "eq", "dark")))).result,
+    );
+    expect(body).toMatchObject([
+      {
+        status: "unknown",
+        reason: "ignoreDomAncestor",
+        params: { element: "<body.dark>" },
+      },
+    ]);
+    expect(body[0]?.detail).toContain("above every element");
+    expect(
+      rows((await run(ignoring(condition("class", "eq", "light")))).result),
+    ).toMatchObject([{ status: "pass", reason: "ignoreDomClear" }]);
+    const unavailable: RegexRunner = {
+      test: async () => "unavailable",
+      close: () => undefined,
+    };
+    expect(
+      rows(
+        (await run(ignoring(condition("class", "regex", "live")), unavailable))
+          .result,
+      ),
+    ).toMatchObject([{ status: "unknown", reason: "ignoreDomUnchecked" }]);
+  });
+
+  it("R2-M11: a cut value or a walk that stopped short is not known, never a pass", async () => {
+    const cutRead = (overrides: Partial<StoredElementTest>) =>
+      diagnoseElementNotFound(
+        ignoring(condition("class", "contains", "is-loading")),
+        { kind: "tooltip", query: "Lead source help" },
+        probe({ [LEAD_SELECTOR]: [top(test(1, overrides))] }),
+        nodeRunner,
+      );
+    const cutValue = await cutRead({
+      ancestors: [
+        { tag: "select", attributes: [] },
+        { tag: "div", attributes: [["class", "x".repeat(2000)]], cut: true },
+        { tag: "body", attributes: [] },
+      ],
+    });
+    expect(rows(cutValue)).toMatchObject([
+      { status: "unknown", reason: "ignoreDomUnchecked" },
+    ]);
+    const cutWalk = await cutRead({
+      ancestors: [{ tag: "select", attributes: [] }],
+      ancestorsCut: true,
+    });
+    expect(rows(cutWalk)).toMatchObject([
+      { status: "unknown", reason: "ignoreDomUnchecked" },
+    ]);
+    expect(rows(cutWalk)[0]?.detail).toContain("too long to read in full");
+  });
+
+  it("R2-m21: an SVG attribute name keeps its case, as the player's getAttribute does", async () => {
+    const result = await diagnoseElementNotFound(
+      ignoring(condition("viewBox", "eq", "0 0 10 10")),
+      { kind: "tooltip", query: "Lead source help" },
+      probe({
+        [LEAD_SELECTOR]: [
+          top(
+            test(1, {
+              ancestors: [
+                { tag: "rect", attributes: [] },
+                { tag: "svg", attributes: [["viewBox", "0 0 10 10"]] },
+                { tag: "body", attributes: [] },
+                { tag: "html", attributes: [] },
+              ],
+            }),
+          ),
+        ],
+      }),
+      nodeRunner,
+    );
+    expect(rows(result)).toMatchObject([
+      { status: "unknown", reason: "ignoreDomAncestor" },
+    ]);
+  });
+
+  it("R2-m22: a match on the target itself says changes to it or inside it, not its appearing", async () => {
+    const { result } = await run(
+      ignoring(condition("id", "eq", "lead-source")),
+    );
+    const [row] = rows(result);
+    expect(row?.detail).toContain("every change to it or inside it");
+    expect(row?.detail).not.toContain("when the element appears");
+  });
+});
+
+describe("R2-m9 (coverage): a step shown outside the viewport, through the element check", () => {
+  const covered = {
+    positional: false,
+    bareAttribute: false,
+    levels: 1,
+    sameAsStored: null,
+    digitIdSkipped: false,
+    ignoreRemoves: null,
+    reach: {
+      drawing: null,
+      aptyUi: false,
+      noInputField: false,
+      cssHidden: false,
+      hitPoints: 3,
+      coveredBy: "div",
+      coverFixed: false,
+      pickPoints: 0,
+      pickedInstead: null,
+      droppedPoints: 0,
+      droppedOn: null,
+      aboveHighlight: null,
+      topLayer: false,
+    },
+  } as CaptureFacts;
+
+  const run = (outside: boolean) => {
+    const evidence = files();
+    const steps = structuredClone(tourSteps) as Array<Record<string, unknown>>;
+    (steps[0] as Record<string, unknown>).showWhenOutsideViewPort = outside;
+    evidence.observedNames.push(TOUR_FILE);
+    evidence.files[TOUR_FILE] = {
+      name: TOUR_FILE,
+      status: "ok",
+      httpStatus: 200,
+      json: steps,
+    };
+    return diagnoseElementNotFound(
+      evidence,
+      { kind: "workflow", query: "Take a tour", step: 1, capture: true },
+      probe({ "#tour-start": [top(test(1, { capture: covered }))] }),
+    );
+  };
+  const coveredRow = (result: DiagnosisResult) =>
+    result.gates.find((g) => g.reason === "captureCovered");
+
+  it("makes the covered row info when the step skips the player's hit test, and a cause when it does not", async () => {
+    expect(coveredRow(await run(true))?.status).toBe("info");
+    expect(coveredRow(await run(false))?.status).toBe("fail");
   });
 });

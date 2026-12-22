@@ -6,15 +6,17 @@
  */
 import type { RegexOutcome } from "@apty/agent-core";
 import { type RegexRunner, regexRunner } from "../regex/runner.js";
+import { uriPatterns4x } from "./frames-4x.js";
 import { isRec, type Rec, records, text, texts } from "./pack-kit.js";
-import type { ClientEvidence } from "./types.js";
+import { restrictionPatterns5x } from "./restriction-5x.js";
+import type { ClientEvidence, RestrictionReach } from "./types.js";
 
 /** At most this many patterns per check, and this long for all of them: a file of thousands of slow patterns cannot hold the worker. */
 const MAX_PATTERNS = 200;
 const BUDGET_MS = 3_000;
 
 /**
- * Every environment URL pattern in app-urls.json (both versions) and the 4.x app-data.json, and the 4.x restricted URLs, in file order.
+ * Every environment URL pattern in app-urls.json (both versions) and the 4.x app-data.json, the 4.x restricted URLs, the 5.x restriction patterns and the URI patterns of the 4.x pages, in file order.
  * @internal
  */
 export function patternsOf(evidence: ClientEvidence): string[] {
@@ -43,6 +45,8 @@ export function patternsOf(evidence: ClientEvidence): string[] {
     // index.tsx:143-153: the 4.x restricted URLs are RegExps on the top URL.
     found.push(...texts(appData.restrictURLs));
   }
+  found.push(...restrictionPatterns5x(evidence));
+  found.push(...uriPatterns4x(evidence));
   return [...new Set(found)];
 }
 
@@ -50,12 +54,74 @@ export function patternsOf(evidence: ClientEvidence): string[] {
 export const snippetPattern = (url: string) =>
   url.replaceAll("*", ".*").replaceAll("..", ".");
 
+/** Two fillers, so a pattern matching only the filler's own text is not read as matching the URL. */
+const STAR_FILLERS = ["aptyfill", "q0z9"];
+
+/** The application's environment URLs (5.x app-data.json), each star filled both ways. */
+function environmentSamples(evidence: ClientEvidence): string[] {
+  const appData = evidence.files["app-data.json"]?.json;
+  const urls = isRec(appData)
+    ? records(appData.environments).flatMap((env) => texts(env.urls))
+    : [];
+  // The player matches an environment URL anywhere in the address, so any
+  // longer address is in the environment too: a path, a query, and text
+  // straight after the URL with no separator (R1-m5, R2-m12).
+  const longer = (url: string) => [
+    `${url}${url.endsWith("/") ? "" : "/"}${STAR_FILLERS[0]}`,
+    `${url}${url.includes("?") ? "&" : "?"}${STAR_FILLERS[0]}`,
+    `${url}${STAR_FILLERS[1]}`,
+  ];
+  return [
+    ...new Set(
+      urls.flatMap((url) =>
+        STAR_FILLERS.map((filler) => url.replaceAll("*", filler)).flatMap(
+          (filled) => [filled, ...longer(filled)],
+        ),
+      ),
+    ),
+  ];
+}
+
+async function restrictionReach(
+  evidence: ClientEvidence,
+  runner: RegexRunner,
+  now: () => number,
+): Promise<Record<string, RestrictionReach> | undefined> {
+  const patterns = restrictionPatterns5x(evidence);
+  const samples = environmentSamples(evidence);
+  if (patterns.length === 0 || samples.length === 0) return undefined;
+  const reach: Record<string, RestrictionReach> = {};
+  const started = now();
+  for (const [index, pattern] of patterns.entries()) {
+    const outcomes: RegexOutcome[] = [];
+    for (const sample of samples) {
+      const outcome =
+        index >= MAX_PATTERNS || now() - started > BUDGET_MS
+          ? "timeout"
+          : await runner.test(pattern, sample);
+      outcomes.push(outcome);
+      if (outcome === "invalid" || outcome === "no_match") break;
+    }
+    const result: RestrictionReach = outcomes.includes("invalid")
+      ? "invalid"
+      : outcomes.includes("no_match")
+        ? "not-every"
+        : outcomes.every((o) => o === "match")
+          ? "every"
+          : "unknown";
+    reach[pattern] = result;
+  }
+  return reach;
+}
+
 export async function withRegexOutcomes(
   evidence: ClientEvidence,
   pageUrl: string | undefined,
   runner: RegexRunner = regexRunner(),
   now: () => number = Date.now,
 ): Promise<ClientEvidence> {
+  const reach = await restrictionReach(evidence, runner, now);
+  if (reach) evidence = { ...evidence, restrictionReach: reach };
   if (!pageUrl) return evidence;
   const outcomes: Record<string, RegexOutcome> = {};
   const started = now();

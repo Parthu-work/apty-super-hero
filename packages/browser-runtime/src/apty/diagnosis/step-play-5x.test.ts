@@ -29,7 +29,13 @@ const evidence = (
     "app-data.json": {
       name: "app-data.json",
       status: "ok",
-      json: { config: { workflowAdvanceOnClickEventType: "mousedown" } },
+      json: {
+        config: {
+          widgetConfig: {
+            workflow: { workflowAdvanceOnClickEventType: "mousedown" },
+          },
+        },
+      },
     },
   },
   ...extra,
@@ -68,7 +74,7 @@ describe("advanceText", () => {
       "a click on the element",
     );
     expect(advanceText(["CLICK_ELEMENT", "INPUT_ELEMENT"], "mousedown")).toBe(
-      "a mousedown on the element or typing in the element",
+      "a mouse press on the element or typing in the element",
     );
     expect(advanceText(["SWIPE"], undefined)).toBe("the Next button");
     expect(advanceText(undefined, undefined)).toBe("the Next button");
@@ -113,8 +119,108 @@ describe("stepPlayGates", () => {
       params: { seconds: 8, olderSeconds: 5 },
     });
     expect(required[1]?.detail).toBe(
-      "Step 2 moves on with a mousedown on the element.",
+      "Step 2 moves on with a mouse press on the element.",
     );
+  });
+
+  it("judges a Workflow wait time below 2 s or above 120 s on players that read it", async () => {
+    const step = { order: 2, enableOptional: false, advanceOn: ["CLICK_NEXT"] };
+    const run = (wait: number | null, release?: string) => {
+      const files = evidence([step], release ? { playerRelease: release } : {});
+      files.files["app-data.json"] = {
+        name: "app-data.json",
+        status: "ok",
+        json: {
+          config: { widgetConfig: { workflow: { workflowWaitTime: wait } } },
+        },
+      };
+      return stepPlayGates(files, WORKFLOW, 2).filter(
+        (g) => g.ruleId === "ST5-03",
+      );
+    };
+    const range = (wait: number | null, release?: string) =>
+      run(wait, release).find(
+        (g) =>
+          g.reason !== "stepWaitBroken" &&
+          !g.reason.startsWith("stepWaitBrokenBy"),
+      );
+    expect(range(0, "5.3.0")).toMatchObject({
+      status: "fail",
+      reason: "stepWaitTooShort",
+    });
+    expect(range(0.5, "5.3.0")?.detail).toContain(
+      "not on the page the moment it starts",
+    );
+    expect(range(0)).toMatchObject({
+      status: "unknown",
+      reason: "stepWaitTooShortByRelease",
+    });
+    expect(range(0, "5.2.0")).toBeUndefined();
+    expect(range(600, "5.3.0")).toMatchObject({
+      status: "info",
+      reason: "stepWaitLong",
+    });
+    expect(range(15, "5.3.0")).toBeUndefined();
+    expect(range(null, "5.3.0")).toBeUndefined();
+    // R1-m1: the player waits the wait time minus 1 s, so 1 s is no wait either.
+    expect(range(1, "5.3.0")).toMatchObject({
+      status: "fail",
+      reason: "stepWaitTooShort",
+    });
+    expect(range(1, "5.3.0")?.detail).toContain("effectively no wait");
+    expect(range(2, "5.3.0")).toBeUndefined();
+    // R2-m11: the info row counts the same tries the fail row models.
+    const wording = (wait: number) =>
+      run(wait, "5.3.0").find((g) => g.reason === "stepWaitBroken")?.detail;
+    expect(wording(1)).toBe(
+      'Step 2 is looked for at once only, with no wait; if its element is not found, it shows "Step broken", which clears as soon as the element appears.',
+    );
+    expect(wording(8)).toMatch(
+      /^Step 2 is looked for at once, then every second for 7 s;/,
+    );
+    // R2-m10: maxAttempts = wait / 1000, tried while attempt <= maxAttempts.
+    for (const wait of [1.5, 1.9]) {
+      expect(range(wait, "5.3.0")).toMatchObject({
+        status: "fail",
+        reason: "stepWaitTooShort",
+      });
+    }
+  });
+
+  it("reads the click type from the widget's workflow settings, and a click when it is missing or unknown", () => {
+    const step = {
+      order: 2,
+      enableOptional: false,
+      advanceOn: ["CLICK_ELEMENT"],
+    };
+    const detail = (config: Record<string, unknown>) => {
+      const files = evidence([step]);
+      files.files["app-data.json"] = {
+        name: "app-data.json",
+        status: "ok",
+        json: { config },
+      };
+      return stepPlayGates(files, WORKFLOW, 2).find(
+        (g) => g.ruleId === "ST5-04",
+      )?.detail;
+    };
+    expect(detail({ workflowAdvanceOnClickEventType: "mousedown" })).toBe(
+      "Step 2 moves on with a click on the element.",
+    );
+    expect(
+      detail({
+        widgetConfig: {
+          workflow: { workflowAdvanceOnClickEventType: "CLICK" },
+        },
+      }),
+    ).toBe("Step 2 moves on with a click on the element.");
+    expect(
+      detail({
+        widgetConfig: {
+          workflow: { workflowAdvanceOnClickEventType: "mouseup" },
+        },
+      }),
+    ).toBe("Step 2 moves on with a mouse release on the element.");
   });
 
   it("waits as the player's release does: workflowWaitTime (or 8 s) from 5.2.4, 5 s before (owner B8)", () => {
@@ -271,6 +377,28 @@ describe("withStepPlay5x", () => {
     files: [],
     notChecked: [],
   };
+
+  it("makes a Workflow wait time below 1 s the cause on a player that reads it", () => {
+    const files = evidence([{ order: 2, enableOptional: false }], {
+      playerRelease: "5.3.0",
+    });
+    files.files["app-data.json"] = {
+      name: "app-data.json",
+      status: "ok",
+      json: { config: { widgetConfig: { workflow: { workflowWaitTime: 0 } } } },
+    };
+    const result = withStepPlay5x(base, files, "Create a lead", 2);
+    expect(result.verdict.status).toBe("cause_found");
+    expect(result.verdict.causes[0]).toMatchObject({
+      ruleId: "ST5-03",
+      evidence: [
+        "app-data.json: config.widgetConfig.workflow.workflowWaitTime = 0",
+      ],
+    });
+    expect(result.verdict.causes[0]?.fix).toBe(
+      "In Admin > Application settings > Widget > Preferences, set “Workflow wait time (in seconds)” to how long a step should wait for its element, for example 5 to 60 s; it must be more than 1 s to wait at all, and new applications start at 15. Saving republishes the settings.",
+    );
+  });
 
   it("adds the order gap as the cause and the named step's rows", () => {
     const result = withStepPlay5x(

@@ -220,6 +220,63 @@ function pickEnvironment4x(
   return { none: true };
 }
 
+const otherScheme = (url: string) =>
+  url.replace(/^https?:\/\//, (scheme) =>
+    scheme === "https://" ? "http://" : "https://",
+  );
+
+/** Which application and environment a copy of app-urls resolves the page to, as the 4.x player walks it. */
+export type EnvResolution4x =
+  | { app: string; env: string; label: string }
+  | "none"
+  /** A pattern that is not a valid regular expression throws, and the player loads no application. */
+  | "invalid"
+  | "open";
+
+export function resolveEnvironment4x(
+  evidence: ClientEvidence,
+  apps: unknown,
+  pageUrl: string,
+): EnvResolution4x {
+  const regexFlag = flagOn(jsonOf(evidence, "feature-flag.json"), "regExpUrl");
+  const pick = pickEnvironment4x(apps, pageUrl, regexFlag, (pattern) =>
+    regexOutcomeOf(evidence, pattern, pageUrl),
+  );
+  if ("chosen" in pick) {
+    return {
+      app: String(pick.chosen.app.id ?? ""),
+      env: pick.chosen.envId,
+      label: pick.chosen.label,
+    };
+  }
+  if ("none" in pick) return "none";
+  return "invalid" in pick ? "invalid" : "open";
+}
+
+/** Environment URLs that miss the page only by letter case or scheme: the player compares both exactly (url-helpers.ts:82-96). */
+function nearMisses4x(appUrls: unknown, pageUrl: string): string[] {
+  return records(appUrls).flatMap((app) => {
+    const environments = (app.environments ?? {}) as Rec;
+    return environmentOrder(environments).flatMap((envId) => {
+      const env = environments[envId] as Rec | undefined;
+      const url = text(env?.url);
+      if (!env || !url) return [];
+      const label = labelOf(app, envId, env);
+      if (starPatternMatches(url.toLowerCase(), pageUrl.toLowerCase())) {
+        return [
+          `${label}: "${url}" would match this page except for letter case; matching is case-sensitive`,
+        ];
+      }
+      if (starPatternMatches(otherScheme(url), pageUrl)) {
+        return [
+          `${label}: "${url}" would match this page except for the scheme (http or https)`,
+        ];
+      }
+      return [];
+    });
+  });
+}
+
 /**
  * `getEnvironment` (`app.helper.ts:89-99`): the same walk over app-data.json's
  * environments, else production. A pattern that throws ends it, and
@@ -484,7 +541,11 @@ export function diagnoseWidgetNotVisible4x(
       summary:
         "No environment's URL pattern matches this page, so the 4.x player loads nothing here.",
       fix: "In 4.x Admin, give the right environment a URL that covers this page (a * covers any run of characters), publish and reload.",
-      evidence: [`environments checked: ${envs}`, "matching patterns: 0"],
+      evidence: [
+        `environments checked: ${envs}`,
+        "matching patterns: 0",
+        ...nearMisses4x(appUrls.json, pageUrl),
+      ],
     };
     gates.push(
       gate(

@@ -36,6 +36,7 @@ import {
   safeNavigationCandidateFor,
   shadowRootOf,
   testStoredElement,
+  toDomConfigSchema,
   toReadinessFrameConfigs,
 } from "@apty/dom-snapshot";
 import { handleDomVerifyMessage } from "./dom-verify-responder";
@@ -490,11 +491,57 @@ function storedElementTarget(value: unknown): StoredElementTarget | null {
       ? undefined
       : settingsEntries(target.framePath);
   if (framePath && framePath.length > MAX_STORED_SHADOW_HOSTS) return null;
+  const capture = captureRequest(target.capture);
+  const ancestors = ancestorAsk(target.ancestors);
   return {
     language: target.language,
     selector: target.selector,
     shadowRoots,
     ...(framePath ? { framePath } : {}),
+    ...(capture ? { capture } : {}),
+    ...(ancestors ? { ancestors } : {}),
+  };
+}
+
+const MAX_ANCESTOR_ATTRIBUTES = 50;
+const MAX_ATTRIBUTE_NAME = 200;
+
+/** ADM5-03's ask: the attribute names the Ignore DOM events conditions read; null when malformed. */
+function ancestorAsk(value: unknown): StoredElementTarget["ancestors"] | null {
+  const ask = value as { attributes?: unknown; names?: unknown } | null;
+  if (!ask || !Array.isArray(ask.attributes)) return null;
+  const attributes = ask.attributes.filter(
+    (name): name is string =>
+      typeof name === "string" &&
+      name.length > 0 &&
+      name.length <= MAX_ATTRIBUTE_NAME,
+  );
+  if (
+    attributes.length !== ask.attributes.length ||
+    attributes.length > MAX_ANCESTOR_ATTRIBUTES
+  ) {
+    return null;
+  }
+  return { attributes, ...(ask.names === true ? { names: true } : {}) };
+}
+
+/** A check pack's ask to read what Studio's picker makes of the element; null when malformed. */
+function captureRequest(value: unknown): StoredElementTarget["capture"] | null {
+  const request = value as
+    | { schema?: unknown; inputOnly?: unknown; stored?: unknown }
+    | null
+    | undefined;
+  const schema = toDomConfigSchema(request?.schema);
+  if (!schema) return null;
+  const stored =
+    typeof request?.stored === "string" &&
+    request.stored.length <= MAX_STORED_SELECTOR_CHARS
+      ? request.stored
+      : undefined;
+  return {
+    schema,
+    ...(request?.inputOnly === true ? { inputOnly: true } : {}),
+    ...(stored !== undefined ? { stored } : {}),
   };
 }
 
