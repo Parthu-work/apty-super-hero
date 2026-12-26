@@ -83,6 +83,8 @@ export type AptyFetchFailure =
   | "case_too_large"
   | "unparsable"
   | "unknown_file"
+  /** Settings → Apty Integration: the Agent does not read Apty's published files. */
+  | "reads_off"
   /** The case or conversation closed while the request was under way. */
   | "aborted";
 

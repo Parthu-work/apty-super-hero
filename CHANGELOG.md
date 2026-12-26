@@ -31,6 +31,7 @@ full commit-level history.
   - 5.x, up to rc-5.2.5: the new panel has no reminders, always has Checklists, shows Resources only with the AI assistant off, and its closed button is always the Need Help pill; the user's file is retried and never saved over while it cannot be read; a weekly announcement shows on the days chosen in Studio, where before 5.2.5 it shows a day late.
 - **Each rule cites its own KB card where one is known**; the rest cite their version's workflow card. `docs/development/kb-cards.json` lists them (ids and dates only), `npm run audit:kb-cards` checks it in preflight and CI, and `tooling/scripts/kb-refresh.mjs` is run by hand to find changed cards.
 - **The coverage audit compares every cited range with the release customers run**, and fails when the lines differ and the rule neither splits by release nor says why it stays the same.
+- **Fixed: "Read Apty's published files for the page" off now stops every read.** With the switch off, a question that needs the user (such as a workflow that does not start by itself), or a case with given IDs, still read files from the content host, the user's own history file included.
 
 ## 0.2.3 — 2026-12-18
 
