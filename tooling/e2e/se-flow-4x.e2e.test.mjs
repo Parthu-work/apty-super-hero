@@ -732,7 +732,7 @@ describe("SE flow WP15, 4.x: Block B-2b in the browser", () => {
 });
 
 describe("SE flow WP15, 4.x: Block B-2b world reads in the browser", () => {
-  it("SCR-09/4x: in Extension mode a segment's window variable is read from the player's isolated world; a DOM value there is set, a page global probably is not (D-03, a candidate)", async () => {
+  it("SCR-09/4x: with the Client version not known, a DOM value is set for the player, a page global only from 4.29.11 (D-03, a candidate)", async () => {
     const segments = JSON.parse(fixture("segments.json"));
     segments[0].conditions[0].push(
       {
@@ -753,6 +753,13 @@ describe("SE flow WP15, 4.x: Block B-2b world reads in the browser", () => {
     content.overrides.set(`${app}/segments.json`, JSON.stringify(segments));
     try {
       const run = await caseOn("/crm/app.html", {
+        open: async () => {
+          const page = await opener("/crm/app.html")();
+          await page.evaluate(() => {
+            window.crmRoleZq8 = "approver";
+          });
+          return page;
+        },
         message: "the 'Create a lead' workflow doesn't open when I click it",
         title: "Why “Create a lead” may not open",
       });
@@ -762,7 +769,7 @@ describe("SE flow WP15, 4.x: Block B-2b world reads in the browser", () => {
       assert.ok(onlyCandidate(run, "SCR-09"), run.issues.join(" "));
       assert.match(
         run.text,
-        /In Extension mode the player reads it from its content script's window\.top, where the page's own variables are probably undefined \(inferred from code\), so the condition never sees window variable crmRoleZq8\./,
+        /The page has window variable crmRoleZq8 now\. From Client 4\.29\.11 a segment's window variable is read from the page; before that, from the content script, where the page's own variables are probably undefined\./,
       );
       assert.match(
         run.rowsSeen.join("\n"),
@@ -972,7 +979,7 @@ describe("SE flow WP15, 4.x: Block B-4 platform rows in the browser", () => {
       assert.ok(onlyCandidate(run, "LD4-D-22"), run.issues.join(" "));
       assert.match(
         run.text,
-        /This page's Content-Security-Policy allows no inline script, so the frame gets no player/,
+        /This page's Content-Security-Policy allows no plain inline script, and no player is on the page\. From Client 4\.29\.5/,
       );
     } finally {
       content.overrides.clear();

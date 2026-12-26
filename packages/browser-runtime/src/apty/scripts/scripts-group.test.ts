@@ -1627,6 +1627,23 @@ describe("the Scripts group: Block B-2b world reads (SCR-09)", () => {
   });
 
   it.each([
+    ["present", present],
+    ["a getter, not read", { state: "unread", why: "getter" }],
+  ])("SCR-09/4x: a value the content script has is set for every Client when it is %s in the page", (_name, inPage) => {
+    const { rows } = rows09(scripts4x, segments4x, {
+      mode: "extension",
+      cspAllows: csp,
+      worldReads: {
+        [at("isolated", "segment4x", "crm.user.role")]: present,
+        [at("main", "windowPath4x", "crm.user.role")]: inPage,
+      },
+    });
+    expect(
+      rows.find(([, label]) => label.includes("window variable crm.user"))?.[0],
+    ).toBe("pass");
+  });
+
+  it.each([
     ["4.29.6", "present", "unknown"],
     ["4.29.16", "present", "pass"],
     ["4.29.17", "absent", "fail"],
