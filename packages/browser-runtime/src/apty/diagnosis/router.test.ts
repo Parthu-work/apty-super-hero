@@ -53,6 +53,11 @@ describe("routeSymptom", () => {
       "knowledgeContent",
       undefined,
     ],
+    [
+      "the resources tab is not showing in the widget",
+      "knowledgeContent",
+      undefined,
+    ],
   ];
   for (const [message, kind, query] of routed) {
     it(`routes "${message}"`, () => {

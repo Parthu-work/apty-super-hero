@@ -86,7 +86,7 @@ export const SAVED_WEEKDAYS_FROM = "5.2.5";
  * it (apty-dap abacbdc71, segment-publish.service.ts:17-22@ca376582) is on
  * `development` only: no release holds it yet.
  */
-export const INACTIVE_SEGMENTS_LEAVE_FILE_UP_TO = "5.2.5";
+const INACTIVE_SEGMENTS_LEAVE_FILE_UP_TO = "5.2.5";
 
 export type Change5x = "before" | "after" | "unknown";
 
