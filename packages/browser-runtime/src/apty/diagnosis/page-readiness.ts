@@ -181,7 +181,7 @@ function findings(audit: DomHealthAuditResult): Finding[] {
         count: audit.virtualized.containers,
         drawn: audit.virtualized.observedItems,
       },
-      "Scroll the row into view before the step, as the KB card describes; a selector cannot find a row that is not drawn.",
+      "Scroll the row into view before the step, as the KB card describes. The step's Auto scroll to balloon setting does not help here: the player scrolls only to an element it has found, and a row that is not drawn cannot be found.",
       [
         `virtualized lists: ${audit.virtualized.containers}, rows drawn: ${audit.virtualized.observedItems}`,
       ],

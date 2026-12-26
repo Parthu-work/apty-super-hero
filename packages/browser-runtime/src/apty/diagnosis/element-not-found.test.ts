@@ -715,6 +715,57 @@ describe("diagnoseElementNotFound", () => {
       expect(result.verdict.nextCheck).not.toBe("sendSupport");
     });
 
+    it("SEL-10: an element below the view is no fault of a step that scrolls to it, or that shows outside the viewport (use-attached-step.controller.ts:25-46)", async () => {
+      const below = {
+        "#tour-start": [
+          top(test(1, { chosen: { rendered: true, inViewport: false } })),
+        ],
+      };
+      const first = async (extra: Record<string, unknown>) => {
+        const evidence = withSteps();
+        const steps = structuredClone(tourSteps) as Array<
+          Record<string, unknown>
+        >;
+        Object.assign(steps[0] as Record<string, unknown>, extra);
+        evidence.files[TOUR_FILE] = {
+          ...evidence.files[TOUR_FILE],
+          json: steps,
+        } as never;
+        return diagnoseElementNotFound(
+          { ...evidence, playerRelease: "5.2.5" },
+          { kind: "workflow", query: "Take a tour", step: 1 },
+          probe(below),
+        );
+      };
+      const lookupOf = (r: Awaited<ReturnType<typeof first>>) =>
+        r.gates.find((g) => g.id === "lookup");
+
+      const scrolls = await first({ scrollToElement: true });
+      expect(lookupOf(scrolls)).toMatchObject({
+        status: "pass",
+        reason: "outOfViewHandled",
+      });
+      expect(scrolls.verdict.causes).toEqual([]);
+      expect(scrolls.verdict).toMatchObject({
+        nextCheck: "checkStepTiming",
+        stepWait: "8 s",
+      });
+      expect(transcriptOf(scrolls)).toContain("The wait here is 8 s.");
+
+      const shown = await first({
+        scrollToElement: false,
+        showWhenOutsideViewPort: true,
+      });
+      expect(lookupOf(shown)?.reason).toBe("outOfViewHandled");
+
+      const off = await first({ scrollToElement: false });
+      expect(off.verdict.causes[0]).toMatchObject({
+        ruleId: "SEL-10",
+        params: { variant: "autoScrollOff" },
+      });
+      expect(off.verdict.causes[0]?.fix).toContain("Auto scroll to balloon");
+    });
+
     it("reports steps that match nothing here as information unless the step is named", async () => {
       const run = probe({ "#tour-start": [top(test(1))] });
 

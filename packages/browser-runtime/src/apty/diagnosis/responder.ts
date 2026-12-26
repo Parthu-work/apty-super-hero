@@ -315,7 +315,9 @@ export const NEXT_CHECK_TEXT: Record<NextCheck, string> = {
   nameStep:
     'Name the step that fails ("step 3"), with the page where it fails open in this tab.',
   checkTiming:
-    "Check that the element is there when the content runs (Apty retries once a second for 5 seconds), and that the item is published here and its segment matches.",
+    "Check that the element is there when the content runs (the player looks for it again after each change of the page), and that the item is published here and its segment matches.",
+  checkStepTiming:
+    "Check that the element is on the page when the step starts: the player looks for it once a second for the step's wait, then skips an optional step and shows any other as broken.",
   askDapty:
     "Open the widget's Ask Dapty chat on the page in this tab, ask the question again, then check again.",
   checkKb:
@@ -447,7 +449,9 @@ export function transcriptOf(
       .map((r) => `- ${r.name}: ${r.blockers.join(", ")}`) ?? []),
     ...(result.itemRules ? itemRulesText(result.itemRules) : []),
     ...(verdict.nextCheck
-      ? [`Next: ${NEXT_CHECK_TEXT[verdict.nextCheck]}`]
+      ? [
+          `Next: ${NEXT_CHECK_TEXT[verdict.nextCheck]}${verdict.stepWait ? ` The wait here is ${verdict.stepWait}.` : ""}`,
+        ]
       : []),
     ...(result.notChecked.length > 0
       ? [

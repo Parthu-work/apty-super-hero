@@ -58,7 +58,7 @@ import {
 } from "./platform-5x.js";
 import type { RouteMoved } from "./route-change.js";
 import { stepsFileName5x } from "./steps-5x.js";
-import type { LoadedFile, RuleId } from "./types.js";
+import type { ClientEvidence, LoadedFile, RuleId } from "./types.js";
 
 export interface PageFacts5x {
   url?: string;
@@ -398,11 +398,50 @@ export const silentSave5x = (release: string | undefined): string =>
     : "the player's save never reports an error";
 
 /**
+ * C-2, for every symptom the user's record decides: an external user ID that
+ * is missing or not a string falls back to the Apty ID, kept per application
+ * and environment, while the user file is per application
+ * (`user-tracking.service.ts:46-76,153-172@3f3adba`;
+ * `storage/local-storage.service.ts:125-128`).
+ */
+export function userIdentityFinding(input: {
+  evidence: ClientEvidence;
+  page: { pageUser?: "found" | "absent" };
+}): Finding | undefined {
+  const config = (jsonOf(input.evidence, "app-data.json") as Rec | undefined)
+    ?.config as Rec | undefined;
+  const ident = isRec(config?.userIdentificationConfig)
+    ? config.userIdentificationConfig
+    : undefined;
+  if (ident && text(ident.type) && text(ident.value)) {
+    if (input.page.pageUser === "absent") {
+      return {
+        ...row("UH5-C-2", "C-2", "User history", "user-id"),
+        label:
+          "The user's ID is not on the page: the player uses its own Apty ID",
+        status: "fail",
+        reason: `app-data.json names the user's ID in ${text(ident.type)} "${text(ident.value)}", which this page does not hold (or not as text), so the player falls back to its own Apty ID, kept per application and environment. Progress, favourites and auto-trigger records saved under the real ID are not seen here.`,
+        // C-16: dev mode shows the ID the player uses (DevModeSection.tsx:136-145@3f3adba).
+        fix: "Make the page set the user's ID where app-data.json names it before Apty starts, or change userIdentificationConfig in Admin. To see the ID the player uses instead, set localStorage apty_player_dev_mode to 'true', reload and open the widget's Settings.",
+        evidence: [
+          `app-data.json: userIdentificationConfig ${text(ident.type)}`,
+        ],
+      };
+    }
+  } else if (config) {
+    return {
+      ...row("UH5-C-2", "C-2", "User history", "user-id"),
+      label:
+        "Users are known by the player's own Apty ID, kept per application and environment",
+      status: "info",
+    };
+  }
+  return undefined;
+}
+
+/**
  * The user file's own risks (WP17), apty-dap @3f3adba:
- * - C-2: an external user ID that is missing or not a string falls back to
- *   the Apty ID, kept per application and environment, while the user file
- *   is per application (`user-tracking.service.ts:46-76,153-172`;
- *   `storage/local-storage.service.ts:125-128`);
+ * - C-2: `userIdentityFinding`;
  * - C-4: a read that fails (schema or network) gives empty preferences, and
  *   the next save writes them over the stored file
  *   (`cdn-reader-api.ts:86-98`; `user-preference.service.ts:40-54`). From
@@ -416,35 +455,8 @@ export function userFileFindings(
   workflow: Rec | undefined,
   user: LoadedFile | undefined,
 ): Finding[] {
-  const out: Finding[] = [];
-  const config = (jsonOf(input.evidence, "app-data.json") as Rec | undefined)
-    ?.config as Rec | undefined;
-  const ident = isRec(config?.userIdentificationConfig)
-    ? config.userIdentificationConfig
-    : undefined;
-  if (ident && text(ident.type) && text(ident.value)) {
-    if (input.page.pageUser === "absent") {
-      out.push({
-        ...row("UH5-C-2", "C-2", "User history", "user-id"),
-        label:
-          "The user's ID is not on the page: the player uses its own Apty ID",
-        status: "fail",
-        reason: `app-data.json names the user's ID in ${text(ident.type)} "${text(ident.value)}", which this page does not hold (or not as text), so the player falls back to its own Apty ID, kept per application and environment. Progress, favourites and auto-trigger records saved under the real ID are not seen here.`,
-        // C-16: dev mode shows the ID the player uses (DevModeSection.tsx:136-145@3f3adba).
-        fix: "Make the page set the user's ID where app-data.json names it before Apty starts, or change userIdentificationConfig in Admin. To see the ID the player uses instead, set localStorage apty_player_dev_mode to 'true', reload and open the widget's Settings.",
-        evidence: [
-          `app-data.json: userIdentificationConfig ${text(ident.type)}`,
-        ],
-      });
-    }
-  } else if (config) {
-    out.push({
-      ...row("UH5-C-2", "C-2", "User history", "user-id"),
-      label:
-        "Users are known by the player's own Apty ID, kept per application and environment",
-      status: "info",
-    });
-  }
+  const identity = userIdentityFinding(input);
+  const out: Finding[] = identity ? [identity] : [];
   const unreadable =
     user !== undefined &&
     (user.status !== "ok" && user.status !== "http_error"

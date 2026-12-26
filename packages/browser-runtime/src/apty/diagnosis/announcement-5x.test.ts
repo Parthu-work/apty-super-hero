@@ -100,6 +100,45 @@ describe("5.x announcement rows (AN5)", () => {
     expect(announcement5x.files("5.x", "S-LIST")).toEqual([]);
   });
 
+  it("A5-05: with no Done or Dismiss button nothing ends a one-time announcement (announcement.mapper.ts:80-91)", () => {
+    const endless = {
+      rows: [
+        {
+          columns: [
+            { ctas: { actions: [{ id: LATER, actionType: "LATER" }] } },
+          ],
+        },
+      ],
+    };
+    const row = run({
+      ann: announcement({ locales: [{ locale: "en", contentJSON: endless }] }),
+      user: ended(LATER),
+    }).rows.find((r) => r.ruleId === "AN5-A5-05");
+    expect(row?.status).toBe("info");
+    expect(row?.label).toContain("shows again on every load");
+    expect(status(run({ user: ended(LATER) }), "AN5-A5-05")).toBe("pass");
+  });
+
+  it("C-2: says when the page does not hold the user's ID the settings name", () => {
+    const named = (pageUser: "found" | "absent") =>
+      runAnnouncement5x({
+        evidence: evidenceFrom({
+          "announcement.json": [announcement()],
+          "app-data.json": {
+            config: {
+              userIdentificationConfig: { type: "WINDOW", value: "app.user" },
+            },
+          },
+        }),
+        symptoms: ["S-ANNOUNCE"],
+        query: ANN,
+        page: { pageUser },
+        now: NOW,
+      });
+    expect(status(named("absent"), "UH5-C-2")).toBe("fail");
+    expect(status(named("found"), "UH5-C-2")).toBeUndefined();
+  });
+
   it("adds nothing for another symptom or without one named announcement", () => {
     expect(run({ symptoms: [] as never })).toEqual({ rows: [], causes: [] });
     expect(run({ query: "nothing like it" })).toEqual({

@@ -7978,7 +7978,7 @@
         }
       ],
       "note": "",
-      "symptoms": ["S-SAVE", "S-REMIND"]
+      "symptoms": ["S-SAVE", "S-REMIND", "S-ANNOUNCE"]
     },
     {
       "id": "C-3",
@@ -11410,6 +11410,15 @@
           "to": 54,
           "what": "New applications start at 15",
           "sha256": "09fe4058a56b24c7651f349504f9a3568b43645e12f437ea49c03f206371c572"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+          "path": "packages/apps/core-service/src/accounts/application-config/application-config.service.ts",
+          "from": 52,
+          "to": 52,
+          "what": "a new application's workflowWaitTime is 15",
+          "sha256": "09fe4058a56b24c7651f349504f9a3568b43645e12f437ea49c03f206371c572"
         }
       ],
       "note": "Inventory ipc.service.ts:330-365 tightened to 331-353 for timing. D3 applied (optionalTimeOut only with enableOptional; attempts 1 + timeout/1000). Added a2d73e67 mapper per F2. Finding: at a2d73e67, a null workflowWaitTime becomes 8 via ApplicationPropertiesMapper, so non-optional steps wait 8 s, not 5 s, once app properties load. The doc's IPC-timeout ERROR effect for timeouts >= 10 s stays INFERRED."
@@ -14540,7 +14549,7 @@
       "id": "A5-05",
       "aliases": [],
       "version": "5.x",
-      "condition": "NONE/ONCE recurrence: shown only while the user file has no completion time for it; scheduleRange dates, times and time zone are not enforced.",
+      "condition": "NONE/ONCE recurrence: shown only while the user file has no completion time for it; scheduleRange dates, times and time zone are not enforced. A completion counts only for an ending action (Done or Dismiss), so an announcement with none is shown on every load.",
       "decidedBy": "U",
       "group": "Audience",
       "status": "verified",
@@ -17184,6 +17193,88 @@
         }
       ],
       "note": ""
+    },
+    {
+      "id": "F4-94",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "4.x step advance: each value of multipleAdvanceOn (else advanceOn) listens for its event on the step's element; a click also listens for customConfig.workflowClickAdvanceOn, mousedown when unset; CLICK_NEXT is the balloon's Next or Done button. A step with none, or a floating step with element events only, is moved on by nothing but its own buttons.",
+      "decidedBy": "F",
+      "group": "Steps",
+      "status": "verified",
+      "ruleIds": ["FL4-F4-94"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+          "path": "player3.0/src/components/tools-ui/play-flow/play-flow.component.tsx",
+          "from": 206,
+          "to": 218,
+          "what": "Next and Done only with CLICK_NEXT",
+          "sha256": "86f7078088acc35f6438436044024dd0c08c1753120c9938c730368e07de5c06"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+          "path": "player3.0/src/shared/helpers/element-helpers.ts",
+          "from": 294,
+          "to": 296,
+          "what": "each advance value mapped to its DOM event",
+          "sha256": "d9dd768df1bde637ca25adef337c55090064d0bd8e4d30e3dae6815c1680b0e4"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+          "path": "player3.0/src/shared/helpers/decision-point.helpers.ts",
+          "from": 389,
+          "to": 391,
+          "what": "multipleAdvanceOn defaults to advanceOn",
+          "sha256": "91ad75ff036f7209bb929fd7fbb1b24e9cb360301b92af28db01be7c5abbf3aa"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+          "path": "player3.0/src/services/play-flow.service.ts",
+          "from": 161,
+          "to": 165,
+          "what": "a click on the element also listens for workflowClickAdvanceOn, else mousedown",
+          "sha256": "75dcd3aa1f267c8c4885216f1f6af37dc9aef032eb9f3c6a84365242bcd41b2a"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-STEP"]
+    },
+    {
+      "id": "F4-95",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "4.x step Highlight Options (spotlight): None or unset draws nothing, 2 a solid border, 3 a blinking border, 4 dims the rest of the page.",
+      "decidedBy": "F",
+      "group": "Steps",
+      "status": "verified",
+      "ruleIds": ["FL4-F4-95"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+          "path": "player3.0/src/components/tools-ui/play-flow/spot-light/spot-light.component.tsx",
+          "from": 66,
+          "to": 72,
+          "what": "no overlay for None, unset or FocusElement",
+          "sha256": "a11c46025d337eb1420f6881eace6c15b7f86e562778a9d2196023e7c49b0bec"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+          "path": "player3.0/src/shared/types/flow-types.ts",
+          "from": 253,
+          "to": 258,
+          "what": "the values",
+          "sha256": "35875d5381204564df0ade42136287b86468f3a351f5071a88a9cac83b889fe2"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-STEP"]
     }
   ],
   "examined": [

@@ -353,7 +353,9 @@ export type RuleId =
   | `LO4-${string}`
   | `AC4-${string}`
   | `TH4-${string}`
-  | `TH5-${string}`;
+  | `TH5-${string}`
+  | "FL4-F4-94"
+  | "FL4-F4-95";
 
 export type GateId =
   | "data"
@@ -596,6 +598,7 @@ export type GateReason =
   | "severalMatches"
   | "notRendered"
   | "outOfView"
+  | "outOfViewHandled"
   | "oneMatch"
   | "dynamicValue"
   | "languageBound"
@@ -751,6 +754,7 @@ export type NextCheck =
   | "playWorkflow"
   | "nameStep"
   | "checkTiming"
+  | "checkStepTiming"
   | "askDapty"
   | "checkKb"
   | "clickAsUser"
@@ -851,6 +855,8 @@ export interface Verdict {
   causes: Cause[];
   /** The one check that would decide what the files cannot (P4). */
   nextCheck?: NextCheck;
+  /** How long the player looks for the step's element, for `checkStepTiming`. */
+  stepWait?: string;
 }
 
 export interface ScanRow {

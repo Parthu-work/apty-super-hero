@@ -146,6 +146,8 @@ export const RULE_LABELS: Readonly<Record<string, string>> = {
   "FL4-F4-91": "Shadow DOM support for a step element inside a shadow root",
   "FL4-F4-92": "Time the step element takes to appear against the workflow wait",
   "FL4-F4-93": "A step selector that reads text or a localized attribute",
+  "FL4-F4-94": "What moves a step on, and the click-advance setting",
+  "FL4-F4-95": "A step's Highlight Options",
   "FL4-SCR-16": "Smart-canvas buttons in the flow's template",
   "FR4-R4-01": "The frame's identification state on the page",
   "FR4-R4-02": "The frame's definition in form.json",

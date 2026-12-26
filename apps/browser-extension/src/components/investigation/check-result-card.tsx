@@ -447,6 +447,12 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
   "SEL-10": {
     summary: "checkPack.rule.SEL-10.summary",
     fix: "checkPack.rule.SEL-10.fix",
+    variants: {
+      autoScrollOff: {
+        summary: "checkPack.rule.SEL-10-autoScrollOff.summary",
+        fix: "checkPack.rule.SEL-10-autoScrollOff.fix",
+      },
+    },
   },
   "SEL-11": {
     summary: "checkPack.rule.SEL-11.summary",
@@ -1448,6 +1454,8 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
           <p className="text-sm text-foreground">
             <span className="font-medium">{t("checkPack.nextCheck")}: </span>
             {t(`checkPack.next.${verdict.nextCheck}`)}
+            {verdict.stepWait &&
+              ` ${t("checkPack.stepWait", { wait: verdict.stepWait })}`}
           </p>
         )}
         {(verdict.nextCheck === "askPlayerVersion" ||
