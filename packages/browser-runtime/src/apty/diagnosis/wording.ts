@@ -108,7 +108,7 @@ const FRAME_PROBLEM = new RegExp(
 );
 /** With no kind named, a flow's wording counts only when the subject can be one: "the page is stuck" is the site's. */
 const FLOW_SUBJECT =
-  /^(?:\W*(?:sometimes|now|today|hi|hello|help|why|when i \w+)\W+)*it\b|\bsteps?\b|\bballo?ons?\b|\bbranch\b|\bcontent\b|\bnext button\b/;
+  /^\W*(?:(?:sometimes|now|today|hi|hello|help|why|when i \w+)\W+)*it\b|\bsteps?\b|\bballo?ons?\b|\bbranch\b|\bcontent\b|\bnext button\b/;
 const SITE_SUBJECT =
   /\b(?:page|site|browser|computer|laptop|form|screen|tab|app|application) (?:is|gets?|keeps?|seems?|hangs?|freezes?)\b/;
 
