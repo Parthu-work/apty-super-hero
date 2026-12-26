@@ -24,6 +24,7 @@ function run(
   change?: (f: Files) => void,
   page: PageFacts5x = {},
   extra: LoadedFile[] = [],
+  playerRelease?: string,
 ): GroupOutput {
   const files = capture("content-5x");
   files["application-locales.json"] = [{ localeCode: "en", enabled: true }];
@@ -32,7 +33,13 @@ function run(
   let evidence = evidenceFrom(files);
   for (const f of extra)
     evidence = { ...evidence, files: { ...evidence.files, [f.name]: f } };
-  return runWorkflow5x({ evidence, symptoms, query, page, now: 0 });
+  return runWorkflow5x({
+    evidence: { ...evidence, ...(playerRelease ? { playerRelease } : {}) },
+    symptoms,
+    query,
+    page,
+    now: 0,
+  });
 }
 
 const row = (out: GroupOutput, ruleId: string) =>
@@ -230,6 +237,36 @@ describe("5.x workflow rows (WP8, finished in phase1-4x)", () => {
     ).toEqual(expect.arrayContaining(["AT5-W5-65", "AT5-W5-69", "AT5-W5-70"]));
     expect(row(auto, "LI5-G5-11")).toBeUndefined();
   });
+
+  it.each([
+    ["5.2.4", true, "Widget tabs: shown", undefined],
+    [
+      "5.2.5",
+      true,
+      "Widget pages: Ask Dapty and Checklists",
+      "a missing Resources tab is expected",
+    ],
+    ["5.2.5", false, "Widget pages: Resources", undefined],
+    [undefined, true, "Widget tabs: shown", "The player version was not read"],
+  ])("G5-11: on %s with the AI assistant %s the pages are: %s", (release, aiAssistant, label, reason) => {
+    const out = run(
+      ["S-LIST"],
+      undefined,
+      (f) => {
+        const data = f["app-data.json"] as Rec;
+        data.config = {
+          ...(data.config as Rec),
+          widgetConfig: { features: { aiAssistant } },
+        };
+      },
+      {},
+      [],
+      release,
+    );
+    expect(row(out, "LI5-G5-11")?.label).toContain(label);
+    if (reason) expect(row(out, "LI5-G5-11")?.reason).toContain(reason);
+    else expect(row(out, "LI5-G5-11")?.reason).toBeUndefined();
+  });
 });
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -284,6 +321,26 @@ describe("WP17 user file and cache (C-2, C-3, C-4, C-5)", () => {
       }),
     ]);
     expect(row(good, "UH5-C-4")).toBeUndefined();
+  });
+
+  it.each([
+    ["5.2.4", "failed", "fail", "over the stored file"],
+    ["5.2.5", "failed", "fail", "saves nothing until the file can be read"],
+    [undefined, "failed", "unknown", "From 5.2.5"],
+    ["5.2.5", "unparsable", "fail", "over the stored file"],
+  ] as const)("C-4: on %s a user file that is %s: %s", (release, status, expected, reason) => {
+    const out = run(
+      ["S-AUTO"],
+      name,
+      undefined,
+      {},
+      [user(undefined, { status })],
+      release,
+    );
+    expect(row(out, "UH5-C-4")).toMatchObject({
+      status: expected,
+      reason: expect.stringContaining(reason),
+    });
   });
 
   it("C-3: a candidate when the file holds no record of this workflow, none when it does", () => {

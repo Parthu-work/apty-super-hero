@@ -14,6 +14,7 @@ import {
   type RowStatus,
   type SymptomId,
 } from "@apty/agent-core";
+import { ownCard } from "./cards.js";
 import type { ClientEvidence, RuleId } from "./types.js";
 
 /** A cause a group found: an issue the SE must fix, or a candidate to check (an inferred rule, or a value the page decides). */
@@ -93,11 +94,15 @@ export function collect(
   const causes: GroupCause[] = [];
   for (const finding of findings) {
     // An inferred ✗ is a candidate, never an issue (owner Q5).
-    const f =
+    const decided =
       finding.status === "fail" &&
       isInferredFinding(finding.condition, finding.inferred)
         ? { ...finding, status: "unknown" as const, candidate: true }
         : finding;
+    const f = {
+      ...decided,
+      cardPageId: ownCard(version, decided.ruleId) ?? decided.cardPageId,
+    };
     rows.push({
       id: `${version}:${f.ruleId}:${f.subject ?? ""}`,
       group: f.group,

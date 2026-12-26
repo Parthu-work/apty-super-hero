@@ -4,7 +4,13 @@
  * on 5.x (apty-dap `packages/` at `3f3adba`). Files are read as text only.
  * The inline-style CSP for custom-css.css is the scripts group's (SCR-12).
  */
-import type { AptyVersion, SymptomId } from "@apty/agent-core";
+
+import {
+  type AptyVersion,
+  changedIn5x,
+  NEW_PANEL_FROM,
+  type SymptomId,
+} from "@apty/agent-core";
 import {
   type CheckGroupPack,
   collect,
@@ -97,12 +103,40 @@ export function runTheme4x(input: GroupInputBase): GroupOutput {
   ]);
 }
 
+function closedWidget(release: string | undefined): {
+  label: string;
+  reason: string;
+} {
+  const pill = `From Client ${NEW_PANEL_FROM} it is always the Need Help pill, whatever the theme's Need Help setting`;
+  const byTheme =
+    "it is the Need Help pill when the theme turns Need Help on, else the star";
+  switch (changedIn5x(release, NEW_PANEL_FROM)) {
+    case "after":
+      return {
+        label: "The closed widget is the Need Help pill",
+        reason: `${pill}.`,
+      };
+    case "before":
+      return {
+        label: "The closed widget's look follows the theme",
+        reason: `On Client ${release}, ${byTheme}.`,
+      };
+    default:
+      return {
+        label: "The closed widget's look depends on the Client version",
+        reason: `${pill}; before that, ${byTheme}.`,
+      };
+  }
+}
+
 /**
  * C-21: the fonts are an inline `<style>` of `@font-face` rules on the
  * extension's fonts URL (`themes.service.ts:28-39`, `use-fonts.ts:8-30`),
  * so a page CSP that blocks inline styles or that host shows system
  * fonts; the closed widget is the Need Help pill when the theme's
- * `widget.needHelp.enabled` is on, else the star (`ClosedWidget.tsx:21-25`).
+ * `widget.needHelp.enabled` is on, else the star (`ClosedWidget.tsx:21-25`),
+ * and from NEW_PANEL_FROM always the pill
+ * (rc-5.2.5:packages/apps/player/src/main-content-script/widget/launchers/NeedHelpLauncher.tsx:30-34).
  * @internal
  */
 export function runTheme5x(input: GroupInputBase): GroupOutput {
@@ -117,10 +151,8 @@ export function runTheme5x(input: GroupInputBase): GroupOutput {
     },
     {
       ...row("TH5-C-21", "C-21", "launcher-style"),
-      label: "The closed widget's look follows the theme",
+      ...closedWidget(input.evidence.playerRelease),
       status: "info",
-      reason:
-        "It is the Need Help pill when the theme turns Need Help on, else the star.",
     },
   ]);
 }

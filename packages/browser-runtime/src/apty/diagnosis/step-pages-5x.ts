@@ -9,6 +9,7 @@
  * page belongs to, and whether an entry point's rule is what keeps the run
  * from starting at it.
  */
+import { CARD_5X } from "./cards-5x.js";
 import { diagnoseElementNotFound, type Probe } from "./element-not-found.js";
 import {
   fileOf,
@@ -27,7 +28,7 @@ import type {
   GateResult,
 } from "./types.js";
 
-const CARD = "1496842241";
+const CARD = CARD_5X["LC5-05"] as string;
 const STEPS_LISTED = 6;
 
 const MISSING = new Set(["noMatch", "noMatchHere", "brokenShadowHost"]);

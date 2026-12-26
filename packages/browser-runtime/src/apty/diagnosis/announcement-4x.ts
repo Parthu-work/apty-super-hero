@@ -34,6 +34,7 @@ import {
 } from "./item-gates-4x.js";
 import { fileOf, isRec, type Rec, records, text } from "./pack-kit.js";
 import {
+  asksClient,
   clientVersionOf4x,
   type PageFacts4x,
   unknownRelease4x,
@@ -187,16 +188,6 @@ function acceptedFinding(
     evidence: ["users/{userId}.json: toolsCompletionProgress.announcements"],
   };
 }
-
-/** An injected page carries its own version; only an installed Client's can still be read, with the permission. */
-const asksClient = (
-  change: ReturnType<typeof changedIn4x>,
-  release: string | undefined,
-  mode: PageFacts4x["mode"],
-) =>
-  change === "unknown" && !release && mode !== "injected"
-    ? { needsClientVersion: true }
-    : {};
 
 /** A4-02 / A4-07: progress loads first; before 4.29.10, goal alerts target users at risk. */
 function progressFindings(

@@ -18,6 +18,9 @@ export interface WorldRead {
    * is text (the Workday session's inputs, SCR-22/5x). `segment4x`: 4.x
    * `getValueFromWindowObject`
    * (localstorage.helper.ts:33-58@bbb4cbc, AUDIT-CORRECTIONS D6.8).
+   * `windowPath4x`: `window.var.js`'s walk from WINDOW_VARIABLES_FROM
+   * (rc-4.29.11:player3.0/window.var.js:19-28), which stops at null and
+   * parses no text on the way.
    * `localStorage` / `sessionStorage`: `getItem(path)`.
    */
   kind:
@@ -25,6 +28,7 @@ export interface WorldRead {
     | "text5x"
     | "windowVar4x"
     | "segment4x"
+    | "windowPath4x"
     | "localStorage"
     | "sessionStorage";
   path: string;
@@ -93,6 +97,19 @@ export function worldReadsInPage(
     return value ? { state: "present" } : { state: "absent" };
   };
 
+  const windowPath4x = (path: string): Presence => {
+    let value: unknown = top();
+    for (const key of path.split(".")) {
+      if (value === null || value === undefined) break;
+      value = get(value, key);
+      if (value === GETTER) return { state: "unread", why: "getter" };
+    }
+    if (typeof value === "function") {
+      return { state: "unread", why: "function" };
+    }
+    return value === undefined ? { state: "absent" } : { state: "present" };
+  };
+
   const segment4x = (path: string): Presence => {
     const names = path.split(".");
     let value: unknown;
@@ -125,6 +142,8 @@ export function worldReadsInPage(
           return path5x(read.path, read.kind === "text5x");
         case "windowVar4x":
           return windowVar4x(read.path);
+        case "windowPath4x":
+          return windowPath4x(read.path);
         case "segment4x":
           return segment4x(read.path);
         case "localStorage":

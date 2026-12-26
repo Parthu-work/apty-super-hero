@@ -1,4 +1,5 @@
 import type { RegexOutcome } from "@apty/agent-core";
+import kbCards from "../../../../../docs/development/kb-cards.json";
 import { answerRegexRequest } from "../regex/answer";
 import type { AptyObservedResource } from "../types.js";
 import appData4x from "./fixtures/content-4x/app-data.json";
@@ -24,6 +25,9 @@ import type { ClientEvidence, LoadedFile } from "./types.js";
 
 export const ENV_PATH =
   "https://client.apty.example/tenant-0f000000-0000-7000-8000-000000000000/app-0a000000-0000-7000-8000-000000000001/env-0e000000-0000-7000-8000-000000000002";
+
+/** The cards the rules may cite (ids and dates only). */
+export const KB_CARDS = kbCards;
 
 export type Capture = Record<string, unknown>;
 
@@ -53,6 +57,13 @@ const SETS: Record<"content-5x" | "content-4x", Capture> = {
 };
 
 /** The synthetic content files, by name, as a fresh copy on every call. */
+/** An injected 4.x snippet that says which Client it loads. */
+export const snippet4x = (clientVersion: string) => ({
+  selfHosted: null,
+  regExpUrl: null,
+  clientVersion,
+});
+
 export function capture(set: keyof typeof SETS = "content-5x"): Capture {
   return JSON.parse(JSON.stringify(SETS[set])) as Capture;
 }

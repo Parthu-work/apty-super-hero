@@ -16,6 +16,7 @@ import {
   toDomConfigSchema,
 } from "@apty/dom-snapshot";
 import type { ElementProbe, FrameProbe } from "../element-probe.js";
+import { CARD_5X, PAGE_5X } from "./cards-5x.js";
 import type { Finding } from "./check-group.js";
 import { fileOf, localJsonOf, makeGate, type Rec } from "./pack-kit.js";
 import type {
@@ -29,7 +30,8 @@ import type {
   RuleId,
 } from "./types.js";
 
-const CARD = "1496286045";
+const cardOfCapture = (ruleId: RuleId): string =>
+  CARD_5X[ruleId] ?? PAGE_5X.selector;
 const APP_DATA = "app-data.json";
 
 export interface CaptureFinding {
@@ -82,7 +84,7 @@ function gate(
   evidence: string[] = [],
 ): GateResult {
   return makeGate(
-    CARD,
+    cardOfCapture(ruleId),
     "capture",
     status,
     ruleId,
@@ -100,7 +102,14 @@ function cause(
   fix: string,
   evidence: string[],
 ): Cause {
-  return { ruleId, cardPageId: CARD, params, summary, fix, evidence };
+  return {
+    ruleId,
+    cardPageId: cardOfCapture(ruleId),
+    params,
+    summary,
+    fix,
+    evidence,
+  };
 }
 
 /**

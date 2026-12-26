@@ -25,14 +25,21 @@
  */
 import {
   type AptyVersion,
+  changedIn4x,
   parseScript,
   type ScriptEntry,
   type ScriptFacts,
   staticFacts,
+  WINDOW_VARIABLES_FROM,
   WRAPPERS,
 } from "@apty/agent-core";
 import type { Finding, GroupInputBase } from "../diagnosis/check-group.js";
 import { isRec, jsonOf, type Rec, records } from "../diagnosis/pack-kit.js";
+import {
+  asksClient,
+  clientVersionOf4x,
+  type PageFacts4x,
+} from "../diagnosis/page-facts-4x.js";
 import {
   type Presence,
   type WorldName,
@@ -160,6 +167,7 @@ export function worldReadRequest(
       add("isolated", { kind: "segment4x", path: v.path });
       if (v.category === "WINDOW_VARIABLE") {
         add("main", { kind: "segment4x", path: v.path });
+        add("main", { kind: "windowPath4x", path: v.path });
       }
     }
     for (const { key } of ruleWindowKeys(evidence)) {
@@ -335,7 +343,13 @@ const MISSING_IN_ISOLATED =
   "In Extension mode the player reads it from its content script's window.top, where the page's own variables are probably undefined (inferred from code)";
 
 /** SCR-09/4x: the segments' variables, each in the world the player reads it from. */
-function segmentRows(evidence: Evidence, seen: WorldReads, mode: Mode): Row[] {
+function segmentRows(
+  evidence: Evidence,
+  seen: WorldReads,
+  mode: Mode,
+  release: string | undefined,
+): Row[] {
+  const change = changedIn4x(release, WINDOW_VARIABLES_FROM);
   return segmentVariables(evidence).map((v, index): Row => {
     const kind =
       v.category === "WINDOW_VARIABLE" ? "window variable" : "storage value";
@@ -357,6 +371,51 @@ function segmentRows(evidence: Evidence, seen: WorldReads, mode: Mode): Row[] {
         reason: `Segment "${v.segment}" has a ${v.category} condition whose key names no path after ${v.category}, so the player's read throws and ${stops}.`,
         fix: `Pick the ${kind} again in the segment's condition in 4.x Studio and publish.`,
       };
+    }
+    const extensionWindow =
+      v.category === "WINDOW_VARIABLE" && mode === "extension";
+    if (extensionWindow && change !== "before") {
+      const now =
+        seen[worldReadKey("main", { kind: "windowPath4x", path: v.path })];
+      const reads =
+        change === "after"
+          ? `Client ${release} reads a segment's window variable from the page through window.var.js`
+          : `From Client ${WINDOW_VARIABLES_FROM} a segment's window variable is read from the page; before that, from the content script, where the page's own variables are probably undefined. The version here${release ? `, ${release}, was not checked for this` : " is not known"}`;
+      if (now?.state === "present") {
+        return change === "after"
+          ? {
+              ...base,
+              label: `Segment "${v.segment}" reads ${what}, which is set where the player reads it`,
+              status: "pass",
+            }
+          : {
+              ...base,
+              condition: "D-03",
+              ...asksClient(change, release, mode),
+              label: `Segment "${v.segment}" reads ${what}: whether this Client sees it is not known`,
+              status: "unknown",
+              candidate: true,
+              reason: `The page has ${what} now. ${reads}.`,
+              fix: `Update the Client to ${WINDOW_VARIABLES_FROM} or later, or use a segment script (application_customData) or a storage value, and publish.`,
+            };
+      }
+      if (now?.state === "absent" && !v.holdsWhenMissing) {
+        return {
+          ...base,
+          label: `Segment "${v.segment}" reads ${what}, which is not set where the player reads it`,
+          status: "fail",
+          reason: `The page has no ${what} at the time of this check, so the condition does not match now in any Client version.`,
+          fix: "Check the name and when the page sets it, fix the condition in 4.x Studio and publish.",
+        };
+      }
+      if (now && now.state !== "absent") {
+        return {
+          ...base,
+          label: `Segment "${v.segment}" reads ${what}: not read`,
+          status: "unknown",
+          reason: `${reads}, but the Agent could not read it here without running page code.`,
+        };
+      }
     }
     const world: WorldName | undefined = STORAGE_AREA[v.category]
       ? "isolated"
@@ -511,7 +570,7 @@ export function worldReadRows(
   withSegmentsAndRules: boolean,
 ): Row[] {
   const page = input.page as
-    | { mode?: Mode; worldReads?: WorldReads; windowVarJs?: boolean }
+    | Pick<PageFacts4x, "mode" | "worldReads" | "windowVarJs" | "snippet">
     | undefined;
   const seen = page?.worldReads;
   if (!seen) return [];
@@ -521,7 +580,12 @@ export function worldReadRows(
     ),
     ...(version === "4.x" && withSegmentsAndRules
       ? [
-          ...segmentRows(input.evidence, seen, page?.mode),
+          ...segmentRows(
+            input.evidence,
+            seen,
+            page?.mode,
+            clientVersionOf4x(input.evidence, page ?? {}),
+          ),
           ...ruleRows(input.evidence, seen, page?.mode, page?.windowVarJs),
         ]
       : []),

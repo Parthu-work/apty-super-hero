@@ -1,9 +1,6 @@
+import { VERIFIED_ON } from "@apty/agent-core";
 import { describe, expect, it } from "vitest";
-import {
-  CARD_PAGE_ID,
-  diagnoseContentNotVisible,
-  VERIFIED_ON,
-} from "./content-not-visible";
+import { CARD_PAGE_ID, diagnoseContentNotVisible } from "./content-not-visible";
 import { type Capture, capture, evidenceFrom } from "./diagnosis-test-utils";
 import { withSchemaDrops } from "./schema-drops";
 import type {
@@ -77,7 +74,7 @@ describe("content-not-visible: a workflow that is in the files", () => {
     expect(result.confidence).toBe("likely");
     expect(result.notChecked).toEqual(["membership", "runtime-rules"]);
     expect(result.cardPageId).toBe(CARD_PAGE_ID);
-    expect(result.verifiedOn).toBe(VERIFIED_ON);
+    expect(result.verifiedOn).toBe(VERIFIED_ON.content5x);
   });
 
   it("names Hide from widget as the cause, citing the card", () => {
@@ -114,6 +111,23 @@ describe("content-not-visible: a workflow that is in the files", () => {
       ruleId: "CNV-06",
     });
     expect(result.verdict.status).toBe("candidates");
+  });
+
+  it.each([
+    ["5.2.5", true],
+    ["5.2.6", false],
+    [undefined, false],
+  ])("says a segment turned off leaves the file only for a release known to do so (%s)", (playerRelease, says) => {
+    const result = diagnoseContentNotVisible(
+      {
+        ...evidenceFrom(capture()),
+        ...(playerRelease ? { playerRelease } : {}),
+      },
+      "workflow",
+      "Request activities",
+    );
+    const detail = gateOf(result, "segments")?.detail ?? "";
+    expect(detail.includes("turned off leaves the segment file")).toBe(says);
   });
 
   it("reports no cause in the data when the files leave nothing open", () => {

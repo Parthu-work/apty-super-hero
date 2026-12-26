@@ -374,6 +374,74 @@ describe("inventory: Block B script conditions", () => {
     expect(isolated(undefined).every(([, i]) => i === false)).toBe(true);
   });
 
+  describe("from 4.29.6 an injected rule script runs in the player's ES2018 Sval, with the page's window passed in", () => {
+    const rule = (script: string): InventoryFile[] => [
+      {
+        name: "rules.json",
+        json: [
+          {
+            id: 5,
+            name: "VIP",
+            ruleContextPool: { customScriptPool: { k1: { script } } },
+          },
+        ],
+      },
+    ];
+    const verdicts = (script: string, release: string) =>
+      scriptVerdicts(
+        inventory(
+          "4.x",
+          rule(script),
+          "injected",
+          "apty-frame",
+          release,
+        )[0] as ScriptEntry,
+      )
+        .filter((v) => v.ruleId === "SCR-02" || v.ruleId === "SCR-06")
+        .map((v) => [v.ruleId, v.status]);
+
+    it.each([
+      ["4.29.4", []],
+      ["4.29.6", [["SCR-02", "fail"]]],
+      ["4.29.17", [["SCR-02", "fail"]]],
+      ["4.30.0", [["SCR-02", "unknown"]]],
+    ])("?. on Client %s gives %j", (release, expected) => {
+      expect(verdicts("return document.title?.length > 1", release)).toEqual(
+        expected,
+      );
+    });
+
+    it.each([
+      ["4.29.4", []],
+      ["4.29.6", [["SCR-06", "fail"]]],
+    ])("a bare page name on Client %s gives %j; window.x is read from the page", (release, expected) => {
+      expect(verdicts("return g_form.isNew()", release)).toEqual(expected);
+      expect(verdicts("return window.g_form.isNew()", release)).toEqual([]);
+    });
+  });
+
+  it("gives an injected segment script the page's window from 4.29.11, and only the player's own frame before", () => {
+    const scr06 = (script: string, release: string) =>
+      scriptVerdicts(
+        inventory(
+          "4.x",
+          [{ name: "segment-js.js", text: script }],
+          "injected",
+          "apty-frame",
+          release,
+        )[0] as ScriptEntry,
+      ).find((v) => v.ruleId === "SCR-06")?.summary;
+    const byWindow = "return { role: window.user.role }";
+    const bare = "return { role: user.role }";
+
+    expect(scr06(byWindow, "4.29.6")).toContain(
+      "the injected player's own frame",
+    );
+    expect(scr06(byWindow, "4.29.16")).toBeUndefined();
+    expect(scr06(bare, "4.29.16")).toContain("From Client 4.29.11");
+    expect(scr06(byWindow, "4.30.0")).toBeUndefined();
+  });
+
   it("R1-M1: a 4.x injected step script runs in the player's own frame with the isolation bundle, and is open when that is not known", () => {
     const files: InventoryFile[] = [
       {

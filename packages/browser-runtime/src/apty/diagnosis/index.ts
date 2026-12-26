@@ -2,7 +2,6 @@ export {
   CARD_PAGE_ID,
   diagnoseContentNotVisible,
   filesFor,
-  VERIFIED_ON,
 } from "./content-not-visible.js";
 export { evidenceFromHar, pageUrlOfHar } from "./har.js";
 export { loadClientEvidence } from "./loader.js";

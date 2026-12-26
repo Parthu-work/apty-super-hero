@@ -395,6 +395,12 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
   "LOG-04": {
     summary: "checkPack.rule.LOG-04.summary",
     fix: "checkPack.rule.LOG-04.fix",
+    variants: {
+      "4x": {
+        summary: "checkPack.rule.LOG-04-4x.summary",
+        fix: "checkPack.rule.LOG-04-4x.fix",
+      },
+    },
   },
   "LOG-05": {
     summary: "checkPack.rule.LOG-05.summary",
@@ -755,6 +761,7 @@ function VerdictFooter({
         result.verdict.status === "no_cause_in_data"
           ? "checkPack.provenanceNoCause"
           : "checkPack.provenance",
+        { source: result.verifiedOn },
       )
     : t("checkPack.provenanceDapty");
   return (

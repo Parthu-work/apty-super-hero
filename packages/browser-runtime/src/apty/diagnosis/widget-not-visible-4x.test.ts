@@ -50,7 +50,7 @@ describe("widget-not-visible for a 4.x tenant (K14, checked against apty-assist 
     const result = diagnoseWidgetNotVisible4x(files4x(), UAT_PAGE);
     expect(result.aptyVersion).toBe("4.x");
     expect(result.verifiedOn).toBe(
-      "4.x code, apty-assist bbb4cbc (player 4.30.0); from code, not runtime-verified",
+      "4.x code, apty-assist commit bbb4cbc, compared with rc-4.29.20 (53ba67b); from code, not runtime-verified",
     );
     expect(result.confidence).toBe("likely");
     expect(result.cardPageId).toBe("1509785878");

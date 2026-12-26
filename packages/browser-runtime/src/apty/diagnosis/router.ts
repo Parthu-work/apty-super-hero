@@ -62,9 +62,11 @@ const KIND_WORDS: Array<[ContentKind, RegExp]> = [
   ["announcement", /\bannouncements?\b/],
   ["validation", /\bvalidations?\b/],
   ["checklist", /\b(checklists?|learning paths?)\b/],
+  // From NEW_PANEL_FROM the help library is the panel's Resources page, a tab
+  // of its own only with the AI assistant off (G5-11 says so).
   [
     "knowledgeContent",
-    /\b(knowledge (content|centre|center)|help library|resource library|kc)\b/,
+    /\b(knowledge (content|centre|center)|help library|resource library|resources? (?:tab|page)|kc)\b/,
   ],
 ];
 

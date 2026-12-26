@@ -4,7 +4,7 @@
  * missing in Production only (JA 1496645709), an environment URL pattern
  * too specific for some pages (JA 1497104451), the app-urls.json mirror
  * card (JA 1496253321) and the widget shown to users outside its segments
- * (JA 1496645745). Every rule is from 5.x code at 4c406d5
+ * (JA 1496645745). Every rule is from 5.x code at `CODE_PINS`
  * or support cases, not runtime-verified, so a finding is never more certain
  * than "likely".
  *
@@ -17,8 +17,10 @@
 import {
   releaseAtLeast,
   snippetMatch5x,
+  VERIFIED_ON,
   WIDGET_DISPLAY_PER_ENVIRONMENT_FROM,
 } from "@apty/agent-core";
+import { CARD_5X, PAGE_5X } from "./cards-5x.js";
 import {
   connectionProblem,
   FILE_PROBLEMS,
@@ -61,14 +63,13 @@ import {
 } from "./url-patterns.js";
 import { diagnoseWidgetNotVisible4x } from "./widget-not-visible-4x.js";
 
-const WIDGET_CARD = "1496645690";
-const CARD_APP_URLS = "1496253321";
-const CARD_TEST_PROD = "1496645709";
-const CARD_TOO_SPECIFIC = "1497104451";
-const CARD_SEGMENTS = "1496645745";
-const CARD_SEGMENT_JSON = "1496940545";
-const VERIFIED_ON =
-  "5.x code, commit 3f3adba, 2026-11-28 (widget audience; 9b2eef11 and 3ad61ef9 for the per-environment display), 4c406d5 for the rest, and support cases; not runtime-verified";
+const WIDGET_CARD = PAGE_5X.widget;
+const CARD_APP_URLS = PAGE_5X.appUrls;
+const CARD_WIDGET_DISPLAY = CARD_5X["WNV-07"] as string;
+const CARD_TEST_PROD = PAGE_5X.testProd;
+const CARD_TOO_SPECIFIC = PAGE_5X.urlTooSpecific;
+const CARD_SEGMENTS = PAGE_5X.widgetAudience;
+const CARD_SEGMENT_JSON = PAGE_5X.segmentFile;
 
 export const WIDGET_FILES = [
   "app-urls.json",
@@ -88,7 +89,7 @@ function gate(
   cardPageId = WIDGET_CARD,
 ): GateResult {
   return makeGate(
-    cardPageId,
+    CARD_5X[ruleId] ?? cardPageId,
     id,
     status,
     ruleId,
@@ -108,7 +109,7 @@ function finish(
   return {
     packId: "widget-not-visible",
     cardPageId: WIDGET_CARD,
-    verifiedOn: VERIFIED_ON,
+    verifiedOn: VERIFIED_ON.widget5x,
     subject: { kind: "widget", matched: [] },
     gates,
     verdict,
@@ -608,7 +609,7 @@ function audienceOf(evidence: ClientEvidence, setting: DisplaySetting): Step {
   if (setting.display !== "Specific") {
     const cause: Cause = {
       ruleId: "WNV-07",
-      cardPageId: WIDGET_CARD,
+      cardPageId: CARD_WIDGET_DISPLAY,
       params: setting.env
         ? { variant: "envDisplayNone", env: setting.env, display }
         : { variant: "displayNone", display },
@@ -680,7 +681,7 @@ function audienceOf(evidence: ClientEvidence, setting: DisplaySetting): Step {
   if (selected.length === 0) {
     const cause: Cause = {
       ruleId: "WNV-07",
-      cardPageId: WIDGET_CARD,
+      cardPageId: CARD_WIDGET_DISPLAY,
       params: setting.env
         ? { variant: "envNoneChosen", env: setting.env }
         : { variant: "noneChosen" },
@@ -751,7 +752,7 @@ function audienceOf(evidence: ClientEvidence, setting: DisplaySetting): Step {
   const names = states.map((s) => `${s.name} (${s.state})`).join(", ");
   const cause: Cause = {
     ruleId: "WNV-07",
-    cardPageId: WIDGET_CARD,
+    cardPageId: CARD_WIDGET_DISPLAY,
     params: setting.env
       ? { variant: "envNoActiveSegment", env: setting.env, segments: names }
       : { segments: names },
@@ -819,7 +820,7 @@ function environmentAudience(
       : `app-data.json: environment ${env} not listed`;
     const cause: Cause = {
       ruleId: "WNV-07",
-      cardPageId: WIDGET_CARD,
+      cardPageId: CARD_WIDGET_DISPLAY,
       params: { variant: "envNoSetting", env },
       summary: `The widget is turned off for ${env}: no widget display setting is saved for it, and the player hides the widget then.`,
       fix: `In Admin, open ${env}'s widget display setting, choose All or specific segments and save. Publish and reload.`,
@@ -1060,7 +1061,7 @@ export function widgetSegmentIds(
   return texts(setting?.selectedSegments);
 }
 
-const CARD_RESTRICTION = "1496842241";
+const CARD_RESTRICTION = PAGE_5X.workflow;
 
 /** P0-11: a pattern the player cannot compile restricts nothing, without a word. */
 function invalidRestrictionGate(invalid: string[]): GateResult[] {

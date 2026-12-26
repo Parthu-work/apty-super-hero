@@ -234,6 +234,15 @@ const isFiveX = (name: string) => FIVE_X_MARKERS.has(name);
 const isFourX = (name: string) =>
   FOUR_X_MARKERS.has(name) || FOUR_X_FLOW_FILE.test(name);
 
+/** Which player asks for files with these names; unknown for files of both, or of neither. */
+export function playerVersionOfFiles(
+  names: readonly string[],
+): "5.x" | "4.x" | "unknown" {
+  const five = names.some(isFiveX);
+  if (five === names.some(isFourX)) return "unknown";
+  return five ? "5.x" : "4.x";
+}
+
 /**
  * Which player the files are from, when they tell: `unknown` when only
  * shared files, or files of both players, were observed. It decides whether
@@ -250,10 +259,8 @@ export function playerVersionOf(
   evidence: ClientEvidence,
 ): "5.x" | "4.x" | "unknown" {
   if (evidence.fromCdn) return evidence.replayVersion ?? "5.x";
-  const five = evidence.observedNames.some(isFiveX);
-  const four = evidence.observedNames.some(isFourX);
-  if (five === four) return evidence.pageVersion ?? "unknown";
-  return five ? "5.x" : "4.x";
+  const byFiles = playerVersionOfFiles(evidence.observedNames);
+  return byFiles === "unknown" ? (evidence.pageVersion ?? "unknown") : byFiles;
 }
 
 export function looks4x(evidence: ClientEvidence): boolean {

@@ -23,6 +23,7 @@
  */
 
 import { releaseOfEnvironment } from "../probes/player-release.js";
+import { card5x } from "./cards-5x.js";
 import { defaultLanguage } from "./list-5x.js";
 import {
   fileOf,
@@ -35,8 +36,6 @@ import {
 import type { Group5x } from "./steps-5x.js";
 import type { Cause, ClientEvidence, GateResult, LoadedFile } from "./types.js";
 
-const CARD_PAGE_ID = "1496842241";
-
 const notPublished = (file: LoadedFile) =>
   file.status === "http_error" && file.httpStatus === 404;
 
@@ -47,7 +46,7 @@ const gate = (
   reason: GateResult["reason"],
   detail: string,
   params: GateResult["params"] = {},
-) => makeGate(CARD_PAGE_ID, id, status, ruleId, reason, detail, params);
+) => makeGate(card5x(ruleId), id, status, ruleId, reason, detail, params);
 
 const cause = (
   ruleId: Cause["ruleId"],
@@ -57,7 +56,7 @@ const cause = (
   evidence: string[],
 ): Cause => ({
   ruleId,
-  cardPageId: CARD_PAGE_ID,
+  cardPageId: card5x(ruleId),
   params,
   summary,
   fix,

@@ -1,7 +1,12 @@
 import type { SymptomId } from "@apty/agent-core";
 import { describe, expect, it } from "vitest";
 import type { GroupOutput } from "./check-group";
-import { capture, evidenceFrom, withTestRegex } from "./diagnosis-test-utils";
+import {
+  capture,
+  evidenceFrom,
+  snippet4x,
+  withTestRegex,
+} from "./diagnosis-test-utils";
 import { runLoad4x } from "./load-4x";
 import type { Rec } from "./pack-kit";
 import type { PageFacts4x } from "./page-facts-4x";
@@ -100,17 +105,32 @@ describe("Block B-4 4.x platform rows (D-17 … D-27)", () => {
   });
 
   it("D-20: a self-hosted content host outside *.apty.io and localhost needs CORS", () => {
-    const outside = run({ mode: "extension", selfHosted: true }, (f) =>
-      environment(f, {
-        hostedContentUrl: "http://content.example.org:8080/apty",
-      }),
-    );
+    const on = (clientVersion?: string) =>
+      run(
+        {
+          mode: "extension",
+          selfHosted: true,
+          ...(clientVersion ? { snippet: snippet4x(clientVersion) } : {}),
+        },
+        (f) =>
+          environment(f, {
+            hostedContentUrl: "http://content.example.org:8080/apty",
+          }),
+      );
+    const outside = on("4.29.4");
     expect(row(outside, "LD4-D-20")).toMatchObject({
       status: "fail",
       label:
         "The Client needs CORS from the self-hosted content host content.example.org:8080 over HTTP",
     });
     expect(issues(outside)).toContain("LD4-D-20");
+    expect(row(on("4.29.6"), "LD4-D-20")?.status).toBe("fail");
+    // `<all_urls>` is granted from 4.29.7 and optional from 4.29.17.
+    expect(row(on("4.29.16"), "LD4-D-20")?.status).toBe("pass");
+    for (const unread of ["4.29.17", "4.30.0", undefined]) {
+      expect(row(on(unread), "LD4-D-20")?.status).toBe("unknown");
+      expect(candidates(on(unread))).toContain("LD4-D-20");
+    }
     for (const host of ["https://cdn.apty.io", "http://localhost:4000"]) {
       const inside = run({ mode: "extension", selfHosted: true }, (f) =>
         environment(f, { hostedContentUrl: host }),
@@ -207,6 +227,24 @@ describe("Block B-4 4.x platform rows (D-17 … D-27)", () => {
         "LD4-D-22",
       ),
     ).toBeUndefined();
+  });
+
+  it("D-22: from 4.29.5 the page's nonce may let the loader's inline script run", () => {
+    const reason = (clientVersion: string) =>
+      row(
+        run({
+          mode: "injected",
+          playerRoot: "none",
+          cspAllows: { inlineScript: false },
+          snippet: snippet4x(clientVersion),
+        }),
+        "LD4-D-22",
+      )?.reason ?? "";
+    expect(reason("4.29.4")).toContain("so the frame gets no player");
+    for (const release of ["4.29.6", "4.29.17"]) {
+      expect(reason(release)).toContain(`The loader of Client ${release} puts`);
+    }
+    expect(reason("4.30.0")).toContain("4.30.0, was not checked for this");
   });
 
   it("LD4-CSP-01: Trusted Types in Extension mode are decided by whether window.var.js runs a segment script, and not shown without one", () => {
@@ -330,6 +368,16 @@ describe("Block B-4 4.x platform rows (D-17 … D-27)", () => {
       status: "info",
       label: "With widget SSO the player may appear minutes later",
     });
+    // No rc-4.29.x player has widget SSO.
+    const old = run(
+      { mode: "extension", snippet: snippet4x("4.29.17") },
+      sso,
+      ["S-WIDGET"],
+      [denied],
+    );
+    expect(row(old, "LD4-D-27")).toBeUndefined();
+    expect(row(old, "LD4-D-26")?.status).toBe("fail");
+    expect(row(old, "LD4-D-26")?.reason).not.toContain("SSO");
   });
 
   it("D-26: a 401 to the Agent's own read is unknown, whatever the SSO flags say", () => {
@@ -428,9 +476,24 @@ describe("Block B-4 4.x flow, list and step rows (D-04 … D-39)", () => {
         ruleContextPool: { windowPool: { userRole: {} } },
       };
     };
-    const missing = run({ mode: "extension", windowVarJs: false }, pooled, [
-      "S-AUTO",
-    ]);
+    const on = (clientVersion: string) =>
+      run(
+        {
+          mode: "extension",
+          windowVarJs: false,
+          snippet: snippet4x(clientVersion),
+        },
+        pooled,
+        ["S-AUTO"],
+      );
+    const missing = on("4.29.6");
+    expect(row(on("4.29.16"), "FL4-D-06")).toMatchObject({
+      status: "fail",
+      reason: expect.stringMatching(/waits on for 2 s(?!.*no timeout)/),
+    });
+    expect(row(on("4.30.0"), "FL4-D-06")?.reason).toMatch(
+      /no timeout.*from 4\.29\.11/,
+    );
     expect(row(missing, "FL4-D-06")).toMatchObject({
       status: "fail",
       label: "Rule evaluation waits forever: window.var.js is not on this page",

@@ -17,6 +17,11 @@ full commit-level history.
   - With 4.x publishing off, a tooltip, launcher or validation missing from the published files is a lead, not a failure.
   - The support bundle asks for the files each version really publishes.
   - Next steps corrected: a new 4.x application address needs "Rebuild & Push", not a publish; a workflow that already auto-started is tested in a private window; the players' own logs are switched on first (5.x log level, 4.x from 4.29.12).
+- **Checks follow the Client's release**: a row whose answer changed between releases says what the Client on the page does, or what each release does when its version is not known.
+  - 4.x, up to rc-4.29.20: the page's CSP nonce (4.29.5), hidden frames (4.29.5), Sval for injected scripts (4.29.6), host access (4.29.7, optional from 4.29.17), Ignore DOM events (4.29.5 and 4.29.11), window variables and the injected segment script's window (4.29.11), route changes (4.29.14), a run in a new tab and disable sets off screen (4.29.17). A 4.x Client's blocked load now cites the 4.x card.
+  - 5.x, up to rc-5.2.5: the new panel has no reminders, always has Checklists, shows Resources only with the AI assistant off, and its closed button is always the Need Help pill; the user's file is retried and never saved over while it cannot be read; a weekly announcement shows on the days chosen in Studio, where before 5.2.5 it shows a day late.
+- **Each rule cites its own KB card where one is known**; the rest cite their version's workflow card. `docs/development/kb-cards.json` lists them (ids and dates only), `npm run audit:kb-cards` checks it in preflight and CI, and `tooling/scripts/kb-refresh.mjs` is run by hand to find changed cards.
+- **The coverage audit compares every cited range with the release customers run**, and fails when the lines differ and the rule neither splits by release nor says why it stays the same.
 
 ## 0.2.3 — 2026-12-18
 

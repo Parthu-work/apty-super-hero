@@ -1974,7 +1974,7 @@
       "suggestAuto": "If you mean a workflow that keeps coming back, ask: “the workflow '{{name}}' keeps starting by itself”.",
       "suggestAutoGeneric": "If you mean a workflow that keeps coming back, ask about it as a workflow that starts by itself."
     },
-    "provenanceNoCause": "From 5.x code at 4c406d5, not runtime-verified. The rules read these files correctly; no cause found in them.",
+    "provenanceNoCause": "From {{source}}. The rules read these files correctly; no cause found in them.",
     "titleItem": "Why “{{name}}” may not be visible",
     "titleItemRules": "The rules of “{{name}}”",
     "titleItemAuto": "Why “{{name}}” may not start by itself",
@@ -2518,6 +2518,10 @@
         "summary": "The page's Content Security Policy blocked {{count}} load(s) from Apty's hosts ({{directives}}).",
         "fix": "Whitelist the Apty domains in the application's CSP. If the Console text mentions a nonce, the player needs a version with nonce support: contact support."
       },
+      "LOG-04-4x": {
+        "summary": "The page's Content Security Policy blocked {{count}} load(s) from Apty's hosts ({{directives}}).",
+        "fix": "Whitelist the Apty domains in the application's CSP. If the Console text mentions a nonce or an inline script, use Client {{nonceFrom}} or later and have the application set window.__APTY_CSP_CONFIG__ with the page's CSP nonce before the Apty snippet: an older Client puts no nonce on its scripts."
+      },
       "LOG-05": {
         "summary": "The Apty Client's request for {{files}} failed, so the content in it does not reach the player.",
         "fix": "Fix the failing request first: a 401 or 403 points to access, a 404 to content not published to this environment, a net:: error to the network or a blocked domain."
@@ -2941,7 +2945,7 @@
       "why": "Why: {{why}}"
     },
     "card": "KB card",
-    "provenance": "From 5.x code at 4c406d5, not runtime-verified. Confidence: likely.",
+    "provenance": "From {{source}}. Confidence: likely.",
     "titleElement": "Why Apty may not find the element of “{{name}}”",
     "titleElementGeneric": "Selector check",
     "titlePage": "Element selection on this page",

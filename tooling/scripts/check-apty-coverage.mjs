@@ -21,6 +21,14 @@
  * is skipped at that ref; a range marked `"track": false` (code an older
  * player runs, cited for the record) is never compared.
  *
+ * Each repo's `release` names the latest release branch customers run
+ * (`branch`, `commit`). A cited range whose lines are not in the same file at
+ * that commit needs the range's own `release`: `path`, `from`, `to` and
+ * `sha256` of the lines that took its place there (or `gone: true`), a
+ * `note`, and `gate`, the constant or function in agent-core `releases.ts` or
+ * `releases-4x.ts` the row splits on; with no `gate` the note says why the
+ * row reads the same on both. A missing or stale one fails the run.
+ *
  * Usage:
  *   node tooling/scripts/check-apty-coverage.mjs [--dap <dir>] [--assist <dir>]
  *       [--manifest <file>] [--phase <n>[,<n>…]] [--pinned] [--rehash]
@@ -54,6 +62,10 @@ export const DEFAULT_SYMPTOMS = join(
   ROOT,
   "packages/agent-core/src/apty/coverage/symptoms.ts",
 );
+export const RELEASE_GATE_FILES = [
+  "packages/agent-core/src/apty/releases.ts",
+  "packages/agent-core/src/apty/releases-4x.ts",
+].map((path) => join(ROOT, path));
 export const REPOS = ["apty-dap", "apty-assist"];
 const VERSIONS = new Set(["4.x", "5.x"]);
 const STATUSES = new Set(["verified", "corrected", "inferred", "not_found"]);
@@ -87,6 +99,23 @@ function examinedEntries(manifest) {
     ranges: [{ ...e, whole: true }],
     source: e,
   }));
+}
+
+function releaseShape(release) {
+  if (typeof release?.note !== "string" || !release.note) {
+    return ["release: note"];
+  }
+  if (release.gate !== undefined && typeof release.gate !== "string") {
+    return ["release: gate"];
+  }
+  if (release.gone === true) return [];
+  return Number.isInteger(release.from) &&
+    Number.isInteger(release.to) &&
+    release.from >= 1 &&
+    release.to >= release.from &&
+    SHA256.test(release.sha256 ?? "")
+    ? []
+    : ["release: lines or sha256"];
 }
 
 /** Problems with the manifest's shape, one string each; empty when it is well formed. */
@@ -154,6 +183,9 @@ export function shapeProblems(manifest) {
       if (r?.track !== undefined && typeof r.track !== "boolean") {
         problems.push(`${where}: track`);
       }
+      if (r?.release !== undefined) {
+        problems.push(...releaseShape(r.release).map((p) => `${where}: ${p}`));
+      }
     });
   });
   if (manifest.examined !== undefined && !Array.isArray(manifest.examined)) {
@@ -177,6 +209,13 @@ export function shapeProblems(manifest) {
       }
     },
   );
+  for (const [repo, { release } = {}] of Object.entries(manifest.repos ?? {})) {
+    if (release && !(release.branch && COMMIT.test(release.commit ?? ""))) {
+      problems.push(
+        `repos ${repo}: release needs a branch and a full 40-character commit`,
+      );
+    }
+  }
   const ids = new Set(manifest.conditions.map((c) => c?.id));
   (manifest.watch ?? []).forEach((w, i) => {
     const at = `watch[${i}]`;
@@ -254,6 +293,93 @@ export function checkRanges(manifest, dirs, refs, io) {
   }
   return findings;
 }
+
+const linesOf = (text) => text.replace(/\r\n?/g, "\n").split("\n");
+
+/** Whether `block` stands in `lines` as consecutive lines, anywhere. */
+function holds(lines, block) {
+  for (let at = 0; at + block.length <= lines.length; at++) {
+    if (block.every((line, i) => lines[at + i] === line)) return true;
+  }
+  return false;
+}
+
+/**
+ * Each tracked range compared with the repo's release pin: `unsplit` when its
+ * lines are not in the file there and it carries no `release`, `drifted` when
+ * the release lines are no longer the ones noted, `needless` when the lines
+ * are the same after all, `ungated` when `gate` names no exported release
+ * gate, `no-pin` once per repo whose release commit is not in the checkout.
+ */
+export function releaseFindings(manifest, dirs, gates, io = GIT_IO) {
+  const findings = [];
+  const files = new Map();
+  const read = (repo, commit, path) => {
+    const key = `${repo}\0${commit}\0${path}`;
+    if (!files.has(key)) files.set(key, io.show(dirs[repo], commit, path));
+    return files.get(key);
+  };
+  const usable = new Map();
+  for (const [repo, { release } = {}] of Object.entries(manifest.repos ?? {})) {
+    if (!release || !dirs[repo]) continue;
+    const held = io.contains(dirs[repo], release.commit, release.commit);
+    if (held) usable.set(repo, release);
+    else findings.push({ kind: "no-pin", repo, detail: release.branch });
+  }
+  for (const c of manifest.conditions) {
+    c.ranges.forEach((r, index) => {
+      const pin = usable.get(r.repo);
+      if (!pin || r.track === false) return;
+      const where = { id: c.id, ruleIds: c.ruleIds, range: r, index };
+      const cited = read(r.repo, r.commit, r.path);
+      const there = read(r.repo, pin.commit, r.path);
+      if (cited === undefined) return;
+      const same =
+        there !== undefined &&
+        holds(linesOf(there), linesOf(cited).slice(r.from - 1, r.to));
+      const noted = r.release;
+      if (!noted) {
+        if (!same) {
+          findings.push({ ...where, kind: "unsplit", detail: pin.branch });
+        }
+        return;
+      }
+      if (noted.gate && !gates.has(noted.gate)) {
+        findings.push({ ...where, kind: "ungated", detail: noted.gate });
+      }
+      if (same) {
+        findings.push({ ...where, kind: "needless", detail: pin.branch });
+        return;
+      }
+      if (noted.gone) {
+        if (there !== undefined) {
+          findings.push({
+            ...where,
+            kind: "drifted",
+            detail: `the file is back in ${pin.branch}`,
+          });
+        }
+        return;
+      }
+      const text = noted.path ? read(r.repo, pin.commit, noted.path) : there;
+      if (
+        text === undefined ||
+        hashLines(text, noted.from, noted.to) !== noted.sha256
+      ) {
+        findings.push({ ...where, kind: "drifted", detail: pin.branch });
+      }
+    });
+  }
+  return findings;
+}
+
+/** The names of the release gates agent-core exports. */
+export const releaseGates = (texts) =>
+  new Set(
+    texts.flatMap((text) =>
+      [...text.matchAll(/export (?:const|function) (\w+)/g)].map((m) => m[1]),
+    ),
+  );
 
 /** Files under the manifest's `unmappedRoots` in a checkout that no range cites. */
 export function unmappedFiles(manifest, repo, files) {
@@ -629,6 +755,37 @@ function main() {
       `✗ ${mustChange} watched commit(s) reached a release; change the rows named above`,
     );
     process.exit(1);
+  }
+  const release = releaseFindings(
+    manifest,
+    dirs,
+    releaseGates(RELEASE_GATE_FILES.map((path) => readFileSync(path, "utf8"))),
+  );
+  const apart = release.filter((f) => f.kind !== "no-pin");
+  for (const f of release) {
+    if (f.kind === "no-pin") {
+      console.log(
+        `  release: ${f.repo} ${f.detail} is not in the checkout; fetch it to compare the rows with what customers run`,
+      );
+    } else {
+      console.error(
+        `  ${f.kind}: ${f.id} (rules ${f.ruleIds.join(", ")}) ${rangeText(f.range)}: ${f.detail}`,
+      );
+    }
+  }
+  if (apart.length > 0) {
+    console.error(
+      `✗ ${apart.length} cited range(s) read otherwise in the release customers run; split the rows by release or note why they stay the same: ${[...new Set(apart.map((f) => f.id))].join(", ")}`,
+    );
+    process.exit(1);
+  }
+  const noted = manifest.conditions.flatMap((c) =>
+    c.ranges.filter((r) => r.release),
+  );
+  if (release.length === 0 && noted.length > 0) {
+    console.log(
+      `  release: ${noted.length} cited range(s) read otherwise in ${REPOS.map((repo) => manifest.repos?.[repo]?.release?.branch).join(" / ")}: ${noted.filter((r) => r.release.gate).length} split by release, the rest noted as the same for the row`,
+    );
   }
   const INFO = new Set(["unhashed", "newer"]);
   const failing = findings.filter((f) => !INFO.has(f.kind));
