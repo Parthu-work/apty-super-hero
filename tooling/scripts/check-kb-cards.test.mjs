@@ -6,6 +6,7 @@ import {
   cardProblems,
   checkRepository,
   readCardFile,
+  readHandoffs,
 } from "./check-kb-cards.mjs";
 import { metadataOf, refreshReport } from "./kb-refresh.mjs";
 
@@ -38,6 +39,7 @@ const input = (change = {}) => ({
     ...change.cardFiles,
   },
   ruleIds: change.ruleIds ?? ["WNV-01", "ST5-01", "ST5-02", "W4X-01", "FL4-01"],
+  handoffs: change.handoffs,
   strayIds: change.strayIds,
 });
 const cards = (...changed) => ({
@@ -54,6 +56,55 @@ describe("check-kb-cards", () => {
 
   it("passes when citations and list agree", () => {
     assert.deepEqual(cardProblems(input()), []);
+  });
+
+  describe("hand-offs", () => {
+    const page = "1000000004";
+    const listed = (extra = {}) => ({
+      list: {
+        handoffs: [
+          {
+            pageId: page,
+            space: "A5PKH",
+            handoff: "SSO",
+            verifiedAt: "2026-01-02",
+            ...extra,
+          },
+        ],
+      },
+    });
+    const source = `
+  {
+    id: "SSO",
+    kbPageIds: ["${page}"],
+  },
+  {
+    id: "PERF",
+    kbPageIds: [],
+  },`;
+
+    it("passes when the hand-off's pages and the list agree", () => {
+      const handoffs = readHandoffs(source);
+      assert.deepEqual(handoffs, [`SSO ${page}`]);
+      assert.deepEqual(cardProblems(input({ ...listed(), handoffs })), []);
+    });
+
+    it("fails a page only one side has, and one never checked", () => {
+      assert.match(
+        cardProblems(input({ handoffs: [`SSO ${page}`] })).join(),
+        /is not listed/,
+      );
+      assert.match(
+        cardProblems(input(listed())).join(),
+        /handoffs.ts does not name it/,
+      );
+      assert.match(
+        cardProblems(
+          input({ ...listed({ verifiedAt: null }), handoffs: [`SSO ${page}`] }),
+        ).join(),
+        /never checked/,
+      );
+    });
   });
 
   it("fails a cited page that is not listed for the rule's version", () => {
@@ -177,6 +228,14 @@ describe("kb-refresh", () => {
     list.cards.push(
       card("1000000005", "5.x", [], { verifiedAt: null, noRow: "how-to" }),
     );
+    list.handoffs = [
+      {
+        pageId: FIVE,
+        space: "A5PKH",
+        handoff: "SSO",
+        verifiedAt: "2026-01-01",
+      },
+    ];
     assert.deepEqual(
       refreshReport(list, live, [
         live[0],
@@ -188,6 +247,7 @@ describe("kb-refresh", () => {
         `moved ${OWN}: A5PKH -> JA (ST5-01)`,
         `missing ${FOUR}: no such page, or not readable (W4X-01)`,
         "unchecked 1000000005: modified 2026-01-01",
+        `changed ${FIVE}: 2026-01-01 -> 2026-01-03 (SSO)`,
         "new 1000000006: in A5PKH, modified 2026-01-05, not listed",
       ],
     );

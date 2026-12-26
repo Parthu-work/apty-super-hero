@@ -5,13 +5,17 @@ import {
   CASE_SYMPTOMS,
   type CaseRunResult,
   type ChecklistRow,
+  classifierSendsNames,
   ENABLED_SYMPTOMS,
   groupsForVersion,
   type Intake,
   type IntakeIds,
+  isLocalAnswer,
   KB_NO_CARD_INSTRUCTION,
+  type LocalAnswer,
   type LocalResponder,
   namedFileVersion,
+  type RunCheckRequest,
   type SelectorRef,
   type SymptomId,
   siteKeyOf,
@@ -48,7 +52,7 @@ import {
 } from "../../kb/kb-version.js";
 import { loadSettings } from "../../runtime/effective-settings.js";
 import { askDaptyKbOf, loadOrgPolicy } from "../../runtime/org-policy.js";
-import { getRedactionMode } from "../../runtime/redaction-mode.js";
+import { getRedactionMode, redactText } from "../../runtime/redaction-mode.js";
 import { applyResultPrivacy } from "../../runtime/result-privacy.js";
 import { currentValuePolicy } from "../../runtime/value-policy.js";
 import {
@@ -140,6 +144,18 @@ import {
   stepFileFor,
   toolElementOf,
 } from "./element-not-found.js";
+import { answerFileQuestion } from "./file-meaning.js";
+import {
+  GUIDE_PACK,
+  GUIDE_TOOL,
+  type GuideSuggestion,
+  guideOutput,
+  HANDOFF_PACK,
+  HANDOFF_TOOL,
+  OWN_WORDS_PACK,
+  ROUTE_PACK,
+} from "./guide.js";
+import { type Handoff, handoffOf } from "./handoffs.js";
 import { withIgnoreDomRegex } from "./ignore-dom.js";
 import { FILES_4X, itemRulesOf, itemRulesText } from "./item-rules.js";
 import { languageName } from "./languages.js";
@@ -155,12 +171,15 @@ import {
   routeLookup,
 } from "./lookup.js";
 import {
+  type CloseItem,
+  closeItemsIn,
   kindFiles,
   kindsOf,
   NAME_FILES_4X,
   NAME_FILES_5X,
   type NamedItem,
   namedItemsIn,
+  slipOf,
   typedForSeveral,
   type Version,
 } from "./named-item.js";
@@ -176,16 +195,36 @@ import { diagnosePageReadiness } from "./page-readiness.js";
 import { withRegexOutcomes } from "./regex-outcomes.js";
 import { restrictionPatterns5x } from "./restriction-5x.js";
 import {
+  CLASSIFIER_THRESHOLD,
+  type ClassifiedRoute,
+  classifyRoute,
+} from "./route-classifier.js";
+import {
+  isRouteId,
+  kindOfRoute,
+  type RouteId,
+  routeSpec,
+} from "./route-ids.js";
+import {
   asksAboutRules,
+  asksHowTo,
+  asksToCheck,
   bareItemName,
+  handoffIn,
+  hasKindWord,
   kindChoicesIn,
+  mayHoldName,
   namesAptySubject,
+  namesGivenIn,
   type Route,
   reportsProblem,
   routeCheck,
   routeSymptom,
   routeSymptoms,
+  routesFor,
+  type SymptomRoute,
   symptomOfKind,
+  tidied,
   withWorkflowSymptom,
   workflowFallbackSymptoms,
 } from "./router.js";
@@ -213,6 +252,7 @@ import {
   WIDGET_FILES,
 } from "./widget-not-visible.js";
 import { WIDGET_FILES_4X } from "./widget-not-visible-4x.js";
+import { problemOnly } from "./wording.js";
 import type { PageFacts5x } from "./workflow-5x.js";
 
 export const RUN_DIAGNOSIS = "run_diagnosis";
@@ -370,10 +410,10 @@ function readFrom(result: DiagnosisResult, source: EvidenceSource): string {
 
 /** What the session keeps of a check, for the model to read on later turns. */
 function namedAsText(result: DiagnosisResult): string {
-  const { typed, name } = result.namedAs ?? { typed: "", name: "" };
+  const { typed, name, nearest } = result.namedAs ?? { typed: "", name: "" };
   const kind = result.subject.kind;
   const label = kind in KINDS ? KINDS[kind as ContentKind].label : "item";
-  return `No ${label} is named “${typed}”: this checks “${name}”, the only one whose name contains it.`;
+  return `No ${label} is named “${typed}”: this checks “${name}”, ${nearest ? "the nearest published name" : "the only one whose name contains it"}.`;
 }
 
 export function transcriptOf(
@@ -1071,6 +1111,14 @@ function siteKeyFor(url: string | undefined): string | undefined {
   return host ? siteKeyOf(host) : undefined;
 }
 
+/** Below every other source, the version whose content file the question names (KB-RAG K29, B3). */
+function noteNamedFile(input: string, pageUrl: string | undefined): void {
+  const named = namedFileVersion(input);
+  if (named && kbVersionForHost(siteHostOf(pageUrl)) === "unknown") {
+    rememberKbVersion(siteHostOf(pageUrl), named.version, "question");
+  }
+}
+
 /**
  * A message no check pack claims: the model takes it. The tab's version is
  * learned on the way (from the Client's file names or a file the question
@@ -1090,10 +1138,7 @@ async function modelRoute(
       observed(runContext),
     );
   }
-  const named = namedFileVersion(input);
-  if (named && kbVersionForHost(siteHostOf(pageUrl)) === "unknown") {
-    rememberKbVersion(siteHostOf(pageUrl), named.version, "question");
-  }
+  noteNamedFile(input, pageUrl);
   const decision: TurnDecision = {
     route: "model",
     ...tabVersionOf(pageUrl),
@@ -1210,8 +1255,12 @@ function intakeSymptoms(
   route: CheckRoute,
   chosen?: ContentKind,
   grounded?: ContentKind,
+  picked?: RouteId,
 ): SymptomId[] {
   if (route.packId === "dapty-conversation") return ["S-DAPTY"];
+  if (picked) {
+    return [...routeSpec(picked).symptoms(kindOfRoute(picked, chosen))];
+  }
   const named = routeSymptoms(input, chosen)
     .map((found) => found.symptom)
     .filter((symptom) => ENABLED_SYMPTOMS.has(symptom));
@@ -1223,6 +1272,15 @@ function intakeSymptoms(
   ) {
     const fallback = workflowFallbackSymptoms(input);
     if (fallback.length > 0) return fallback;
+  }
+  // The item is known and nothing said is a symptom: its full case.
+  if (
+    grounded === "workflow" &&
+    route.packId === "content-not-visible" &&
+    !hasSymptomWord(input) &&
+    !asksAboutRules(input)
+  ) {
+    return ["S-LIST", "S-LAUNCH", "S-AUTO"];
   }
   const own = symptomOfRoute(route);
   if (own) return [own];
@@ -1277,6 +1335,7 @@ async function intakeAnswer(
   runContext: unknown,
   chosen?: ContentKind,
   lookup?: { itemKind: ContentKind | "undecided"; findItem: true },
+  picked?: Picked,
 ) {
   const pageUrl = await sources.pageUrlOf(runContext);
   await getRedactionMode();
@@ -1288,7 +1347,13 @@ async function intakeAnswer(
       : lookup.itemKind
     : (chosen ?? ("kind" in route ? route.kind : undefined));
   const runCheck = {
-    packId: route.packId,
+    packId: picked ? ROUTE_PACK : route.packId,
+    ...(picked
+      ? {
+          routeId: picked.routeId,
+          ...(picked.item ? { item: picked.item } : {}),
+        }
+      : {}),
     ...(kind ? { kind } : {}),
     ...(lookup ? { findItem: true } : {}),
   };
@@ -1364,13 +1429,29 @@ const LOOKUP_CONTENT = "lookup_content";
  * the content files, in a table, with no model call.
  */
 async function lookupAnswer(
+  input: string,
   lookup: LookupQuestion,
   sources: ResponderSources,
   runContext: unknown,
 ) {
+  const pageUrl = await sources.pageUrlOf(runContext);
+  if (lookup.kind === "fileMeaning" || lookup.kind === "whatToCopy") {
+    noteNamedFile(input, pageUrl);
+    const tab = tabVersionOf(pageUrl);
+    const result = answerFileQuestion(
+      lookup,
+      tab.version === "4.x" || tab.version === "5.x" ? tab.version : "unknown",
+    );
+    return {
+      toolName: LOOKUP_CONTENT,
+      params: { question: lookup.kind },
+      result,
+      transcript: lookupTranscript(result),
+      decision: { route: "file_fetch", ...tab } satisfies TurnDecision,
+    };
+  }
   const clientExtensionId = await sources.clientExtensionId();
   const filesOf = sources.filesOf as NonNullable<ResponderSources["filesOf"]>;
-  const pageUrl = await sources.pageUrlOf(runContext);
   const load = (names: readonly string[]) =>
     filesOf(runContext, clientExtensionId, names);
   const read = await contentEvidence(load, "workflow", undefined);
@@ -1424,6 +1505,23 @@ async function namedInContent(
   runContext: unknown,
   only?: ContentKind,
 ): Promise<NamedItem[] | undefined> {
+  const read = await nameEvidence(sources, runContext, only);
+  if (!read) return undefined;
+  const items = namedItemsIn(input, read.evidence, read.version, only);
+  if (items.length > 0) return items;
+  // A slip of the keyboard: one item is clearly the nearest.
+  const slip = slipOf(closeItemsIn(input, read.evidence, read.version, only));
+  return slip
+    ? [{ kind: slip.kind, name: slip.name, id: slip.id, typed: slip.said }]
+    : undefined;
+}
+
+/** The name files of every kind, or of `only`, on the version the tab runs. */
+async function nameEvidence(
+  sources: ResponderSources,
+  runContext: unknown,
+  only?: ContentKind,
+): Promise<{ evidence: ClientEvidence; version: Version } | undefined> {
   const filesOf = sources.filesOf;
   if (!filesOf) return undefined;
   const clientExtensionId = await sources.clientExtensionId();
@@ -1441,9 +1539,7 @@ async function namedInContent(
         () => undefined,
       )
     : read;
-  if (!evidence) return undefined;
-  const items = namedItemsIn(input, evidence, four ? "4.x" : "5.x", only);
-  return items.length > 0 ? items : undefined;
+  return evidence ? { evidence, version: four ? "4.x" : "5.x" } : undefined;
 }
 
 /**
@@ -1522,6 +1618,99 @@ function namedBefore(
     .get(`${conversation}${NAMED_KEY}${question}`)
     ?.filter((item) => item.kind === kind);
   return items && items.length > 0 ? items : undefined;
+}
+
+/** What the picker or the classifier chose for a question. */
+interface Picked {
+  routeId: RouteId;
+  kind?: ContentKind;
+  item?: { name: string; id?: string };
+}
+
+/** Kept for Re-check, which sends the check's pack and the question's own words again. */
+const pickedRoutes = new Map<string, Picked>();
+onCaseForgotten((conversationId) => {
+  const prefix = `${conversationId ?? ""}${NAMED_KEY}`;
+  for (const key of [...pickedRoutes.keys()]) {
+    if (key.startsWith(prefix)) pickedRoutes.delete(key);
+  }
+});
+
+function pickedIn(
+  conversation: string,
+  question: string,
+  request: RunCheckRequest | undefined,
+): Picked | undefined {
+  if (!request) return undefined;
+  const key = `${conversation}${NAMED_KEY}${question.slice(0, 300)}`;
+  if (request.packId !== ROUTE_PACK) {
+    return request.fresh ? pickedRoutes.get(key) : undefined;
+  }
+  if (!isRouteId(request.routeId)) return undefined;
+  const asked = isContentKind(request.kind) ? request.kind : undefined;
+  const kind = kindOfRoute(request.routeId, asked);
+  if (asked && !kind && routeSpec(request.routeId).pack !== "logs-and-errors") {
+    return undefined;
+  }
+  const picked: Picked = {
+    routeId: request.routeId,
+    ...(kind ? { kind } : {}),
+    ...(request.item ? { item: request.item } : {}),
+  };
+  if (pickedRoutes.size > 50) pickedRoutes.clear();
+  pickedRoutes.set(key, picked);
+  return picked;
+}
+
+const isContentKind = (value: unknown): value is ContentKind =>
+  typeof value === "string" && Object.hasOwn(KINDS, value);
+
+/** The picked route with its item; with none picked, a name the words give and nothing publishes is checked as typed. */
+function pickedRoute(input: string, picked: Picked): Route {
+  const [first] = routesFor(
+    picked.routeId,
+    picked.kind,
+    picked.item?.name ?? namesGivenIn(input)[0],
+    input,
+  );
+  return (first as SymptomRoute).route;
+}
+
+/**
+ * What the Agent does not check, why, and what to collect: no check runs
+ * and no file or page is read.
+ */
+async function handoffAnswer(
+  handoff: Handoff,
+  input: string,
+  sources: ResponderSources,
+  runContext: unknown,
+) {
+  await getRedactionMode();
+  const { matchers: _matchers, platform: _platform, ...shown } = handoff;
+  return {
+    toolName: HANDOFF_TOOL,
+    params: applyResultPrivacy(
+      { topic: handoff.id, query: input.slice(0, 300) },
+      currentValuePolicy(),
+    ) as { topic: string; query: string },
+    result: { handoff: shown },
+    transcript: [
+      `Not checked here: ${handoff.title}. ${handoff.whyNotChecked}`,
+      "To collect:",
+      ...handoff.whatToCollect.map((line) => `- ${line}`),
+      handoff.kbPageIds.length > 0
+        ? `KB pages: ${handoff.kbPageIds.join(", ")}.`
+        : "",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    decision: {
+      route: "check",
+      ...tabVersionOf(await sources.pageUrlOf(runContext)),
+      checkPackId: HANDOFF_PACK,
+    } satisfies TurnDecision,
+  };
 }
 
 /** A route the words leave without the item: none, the widget's, or a kind with no name. */
@@ -1636,7 +1825,8 @@ export function createDiagnosisResponder(
   overrides: Partial<ResponderSources> = {},
 ): LocalResponder {
   const given = { ...DEFAULT_SOURCES, ...overrides };
-  return async (input, { runContext, runCheck }) => {
+  return async (written, { runContext, runCheck }) => {
+    let input = tidied(written);
     const said = conversationOf(runContext);
     if (said) {
       noteSaid(said, input, ...Object.values(runCheck?.context ?? {}));
@@ -1659,7 +1849,20 @@ export function createDiagnosisResponder(
     if (runCheck?.packId === ASK_DAPTY_RETRY_PACK) {
       return askDaptyRetryAnswer(sources, runContext);
     }
+    if (
+      runCheck?.packId === GUIDE_PACK ||
+      runCheck?.packId === OWN_WORDS_PACK
+    ) {
+      return modelRoute(input, sources, runContext);
+    }
+    if (runCheck?.packId === HANDOFF_PACK) {
+      const chosen = handoffOf(runCheck.routeId ?? "");
+      return chosen
+        ? handoffAnswer(chosen, input, sources, runContext)
+        : modelRoute(input, sources, runContext);
+    }
     const conversation = conversationOf(runContext) ?? "";
+    const picked = pickedIn(conversation, input, runCheck);
     // Owner 3b: Re-check sends the result's kind, which a version may have
     // mapped (a 4.x checklist runs as onboarding); the SE's choice wins.
     const pinned = runCheck?.fresh
@@ -1667,11 +1870,24 @@ export function createDiagnosisResponder(
       : undefined;
     const request =
       pinned && runCheck ? { ...runCheck, kind: pinned } : runCheck;
-    const requested = request ? routeCheck(input, request) : undefined;
+    const requested = picked
+      ? pickedRoute(input, picked)
+      : request
+        ? routeCheck(input, request)
+        : undefined;
     const lookup = requested ? undefined : routeLookup(input);
     if (lookup && sources.filesOf) {
-      return lookupAnswer(lookup, sources, runContext);
+      return lookupAnswer(input, lookup, sources, runContext);
     }
+    let handoff = requested ? undefined : handoffIn(input);
+    if (handoff) {
+      const quoted = await withNameQuoted(input, sources, runContext);
+      if (quoted) {
+        input = quoted;
+        handoff = undefined;
+      }
+    }
+    if (handoff) return handoffAnswer(handoff, input, sources, runContext);
     const daptyRoute: CheckRoute | undefined =
       !requested && asksAboutDapty(input)
         ? { packId: "dapty-conversation" }
@@ -1688,7 +1904,7 @@ export function createDiagnosisResponder(
     // before Run checks (ORG_POLICY.md `aptyAskFirst`).
     const wordKind = found && "kind" in found ? found.kind : undefined;
     let named: NamedItem[] | undefined;
-    if (!daptyRoute && requested) {
+    if (!daptyRoute && requested && !picked) {
       named =
         "kind" in requested && !request?.findItem
           ? namedBefore(conversation, input, requested.kind)
@@ -1718,9 +1934,9 @@ export function createDiagnosisResponder(
       }
     } else if (
       !daptyRoute &&
+      !picked &&
       wantsItem(found) &&
-      reportsProblem(input) &&
-      namesAptySubject(input)
+      mayNameItem(input, found)
     ) {
       const held =
         sources.intakeOf && (await askFirstOn(sources))
@@ -1760,7 +1976,8 @@ export function createDiagnosisResponder(
       }
     }
     if (!found) return modelRoute(input, sources, runContext);
-    const kinds = grounded && !request?.kind ? [] : kindChoicesIn(input);
+    const kinds =
+      picked || (grounded && !request?.kind) ? [] : kindChoicesIn(input);
     if (kinds.length > 0 && !request?.kind && "kind" in found) {
       return kindQuestionAnswer(input, kinds, found, sources, runContext);
     }
@@ -1768,13 +1985,32 @@ export function createDiagnosisResponder(
     // feature a version names differently ("onboarding" on 5.x) still gets
     // its version note; the content's kind decides only a first question.
     const chosen =
+      picked?.kind ??
       kinds.find((kind) => kind === request?.kind) ??
       (request?.kind ? undefined : grounded);
     let route: CheckRoute =
       found.packId === "dapty-conversation"
         ? found
-        : withRulesAsked(withWorkflowSymptom(found, input, chosen), input);
-    const symptoms = intakeSymptoms(input, route, chosen, grounded);
+        : picked
+          ? found
+          : withRulesAsked(withWorkflowSymptom(found, input, chosen), input);
+    const symptoms = intakeSymptoms(
+      input,
+      route,
+      chosen,
+      grounded,
+      picked?.routeId,
+    );
+    // A plain "does not start" is both start symptoms, but no word set the route's.
+    if (
+      route.packId === "content-not-visible" &&
+      route.kind === "workflow" &&
+      !route.symptom &&
+      symptoms.includes("S-LAUNCH") &&
+      !symptoms.includes("S-LIST")
+    ) {
+      route = { ...route, symptom: "S-LAUNCH" };
+    }
     let intake: Intake | undefined;
     let versionNotes: VersionNote[] = [];
     const intakeOf = sources.intakeOf;
@@ -1819,6 +2055,8 @@ export function createDiagnosisResponder(
           sources,
           runContext,
           chosen,
+          undefined,
+          picked,
         );
       }
     }
@@ -1879,23 +2117,30 @@ export function createDiagnosisResponder(
       });
       return { askDapty: dapty };
     };
-    const checks = (push: (row: ChecklistRow) => void = () => {}) =>
-      (intake
-        ? runCaseRoute(
-            input,
-            route,
-            intake,
-            sources,
-            runContext,
-            policy,
-            push,
-            versionNotes,
-          )
-        : runRoute(route, sources, runContext, policy)
-      ).then((settled) => ({
-        ...settled,
-        result: withRuleRegistry(settled.result),
-      }));
+    const checks = async (push: (row: ChecklistRow) => void = () => {}) => {
+      const run = (of: CheckRoute) =>
+        intake
+          ? runCaseRoute(
+              input,
+              of,
+              intake,
+              sources,
+              runContext,
+              policy,
+              push,
+              versionNotes,
+            )
+          : runRoute(of, sources, runContext, policy);
+      const first = await run(route);
+      const nearest = await routeByNearestName(
+        route,
+        first.result,
+        sources,
+        runContext,
+      );
+      const settled = nearest ? await run(nearest) : first;
+      return { ...settled, result: withRuleRegistry(settled.result) };
+    };
     if (!sources.streamRows) {
       const running = checks();
       const [settled, extra] = await Promise.all([
@@ -1951,6 +2196,293 @@ export function createDiagnosisResponder(
       final,
       after,
     };
+  };
+}
+
+/**
+ * The message with a published name in it quoted, when only that name made
+ * it read as a hand-off ("the export pdf basics workflow is not visible").
+ * Ask-first reads nothing yet, so there the hand-off stands.
+ */
+async function withNameQuoted(
+  input: string,
+  sources: ResponderSources,
+  runContext: unknown,
+): Promise<string | undefined> {
+  if (!hasKindWord(input) || (await askFirstOn(sources))) return undefined;
+  const read = await nameEvidence(sources, runContext).catch(() => undefined);
+  if (!read) return undefined;
+  const lower = input.toLowerCase();
+  for (const { name } of namedItemsIn(input, read.evidence, read.version)) {
+    const at = lower.indexOf(name.toLowerCase());
+    if (at < 0) continue;
+    const quoted = `${input.slice(0, at)}"${name}"${input.slice(at + name.length)}`;
+    if (!handoffIn(quoted)) return quoted;
+  }
+  return undefined;
+}
+
+/**
+ * The route by the published name, when the check found none by the name as
+ * typed and one is clearly the nearest ("Clsoe Books"). The files are the
+ * ones the check just read.
+ */
+async function routeByNearestName(
+  route: CheckRoute,
+  result: DiagnosisResult,
+  sources: ResponderSources,
+  runContext: unknown,
+): Promise<CheckRoute | undefined> {
+  if (!("kind" in route) || !route.query) return undefined;
+  if (result.subject.name || result.subject.matched.length > 0) {
+    return undefined;
+  }
+  const read = await nameEvidence(sources, runContext, route.kind).catch(
+    () => undefined,
+  );
+  if (!read) return undefined;
+  const { query, kind } = route;
+  const named = namedItemsIn(`"${query}"`, read.evidence, read.version, kind);
+  const slip =
+    named.length > 0
+      ? undefined
+      : slipOf(closeItemsIn(query, read.evidence, read.version, kind));
+  return slip ? { ...route, query: slip.name, typed: query } : undefined;
+}
+
+/** Whether the published names are worth reading for a message. */
+function mayNameItem(input: string, found: CheckRoute | undefined): boolean {
+  if (found) return namesAptySubject(input) || mayHoldName(input);
+  if (asksToCheck(input) && namesAptySubject(input)) return true;
+  return (
+    reportsProblem(input) && (namesAptySubject(input) || mayHoldName(input))
+  );
+}
+
+/** A request to the browser agent itself, which stays with the model. */
+const COMMAND =
+  /^\s*(?:please\s+|can you\s+|could you\s+)*(?:open|click|navigate|go to|take|capture|scroll|type|fill|close|switch|list|get|read|fetch|show|summari[sz]e|compare|analy[sz]e|inspect|run|find|count|extract|download|copy|translate|search)\b/i;
+
+export interface GuideOptions {
+  /** Whether an AI key is set. */
+  hasKey: () => Promise<boolean>;
+  /** The policy's `classifierSendsNames`. */
+  sendsNamesOf?: () => Promise<boolean>;
+}
+
+/**
+ * The turn after every check, lookup and file read has passed on a
+ * message: with a key, one classifier request, and its valid choice runs
+ * the check; otherwise the guided picker. With no key, a how-to question
+ * goes to Ask Dapty. A request for the browser agent, or a how-to with a
+ * key, stays the model's.
+ */
+export function createGuideResponder(
+  diagnose: LocalResponder,
+  { hasKey, sendsNamesOf }: GuideOptions,
+  overrides: Partial<ResponderSources> = {},
+): LocalResponder {
+  const sources = { ...DEFAULT_SOURCES, ...overrides };
+  return async (written, context) => {
+    const input = tidied(written);
+    const { runContext, runCheck } = context;
+    const asked = runCheck?.packId === GUIDE_PACK;
+    if (!input.trim() || (runCheck && !asked)) return undefined;
+    const key = await hasKey().catch(() => false);
+    if (!asked) {
+      if (asksHowTo(input)) {
+        return key ? undefined : howToAnswer(input, sources, runContext);
+      }
+    }
+    const problem = reportsProblem(input.replace(AGAIN, ""));
+    const words = problemOnly(input.toLowerCase());
+    const nameable =
+      asked ||
+      problem ||
+      words !== undefined ||
+      namesAptySubject(input) ||
+      (asksToCheck(input) && mayHoldName(input));
+    const held =
+      !nameable || (await askFirstOn(sources))
+        ? undefined
+        : await nameEvidence(sources, runContext).catch(() => undefined);
+    const near = held
+      ? closeItemsIn(input, held.evidence, held.version, undefined, true)
+      : [];
+    const named = near.some((item) => item.score >= NAMED);
+    // With a key, the model answers a request to the browser agent, and a
+    // chat that reports no problem and is about nothing of Apty's.
+    if (key && !asked) {
+      const about =
+        named ||
+        words !== undefined ||
+        namesAptySubject(input) ||
+        APTY_THING.test(input) ||
+        (problem && !OWN_ACTION.test(input));
+      // Without the name: "Close Books?" is no request to close anything.
+      const asks = input
+        .toLowerCase()
+        .replace(named ? (near[0]?.said ?? "") : "", "");
+      if (!about || (COMMAND.test(asks) && !(named && problem))) {
+        return undefined;
+      }
+    }
+    let suggestion: GuideSuggestion = words ? { routeId: words } : {};
+    if (key && !asked) {
+      await getRedactionMode();
+      const policy = currentValuePolicy();
+      const items = near.map(({ kind, name, id }) => ({ kind, name, id }));
+      const sent = applyResultPrivacy(
+        // Masked whole: a cut or escaped secret no longer looks like one.
+        {
+          message: redactText(input),
+          names: items.slice(0, 50).map((i) => redactText(i.name)),
+        },
+        policy,
+      ) as { message: string; names: string[] };
+      const sendsNames = await (
+        sendsNamesOf ??
+        (async () => classifierSendsNames(await loadOrgPolicy()))
+      )().catch(() => false);
+      const read = await classifyRoute(
+        (await sources.askAiSlotsOf?.().catch(() => [])) ?? [],
+        {
+          message: sent.message,
+          items: items
+            .slice(0, 50)
+            .map((item, i) => ({ ...item, name: sent.names[i] ?? "" })),
+          sendsNames,
+        },
+        caseSignal(conversationOf(runContext)),
+      );
+      if (read) {
+        const { choice } = read;
+        const item =
+          choice.kind === "route" && choice.item
+            ? items.find(
+                (i) => i.id === choice.item?.id && i.kind === choice.item.kind,
+              )
+            : undefined;
+        if (read.confidence >= CLASSIFIER_THRESHOLD) {
+          const answer = await diagnose(input, {
+            ...context,
+            runCheck:
+              choice.kind === "handoff"
+                ? { packId: HANDOFF_PACK, routeId: choice.handoffId }
+                : {
+                    packId: ROUTE_PACK,
+                    routeId: choice.routeId,
+                    ...(item
+                      ? {
+                          kind: item.kind,
+                          item: { name: item.name, id: item.id },
+                        }
+                      : {}),
+                  },
+          });
+          if (isLocalAnswer(answer)) {
+            return withReadAs(answer, input, choice, item?.name);
+          }
+        }
+        suggestion =
+          choice.kind === "handoff"
+            ? { handoffId: choice.handoffId }
+            : { routeId: choice.routeId, ...(item ? { item } : {}) };
+      }
+    }
+    if (key && !asked && !problem && !named) return undefined;
+    return guideAnswer(input, near, suggestion, sources, runContext);
+  };
+}
+
+/** The answer with what the message was read as, so the card can say it and offer the picker. */
+function withReadAs(
+  answer: LocalAnswer,
+  input: string,
+  choice: ClassifiedRoute,
+  item: string | undefined,
+): LocalAnswer {
+  const label =
+    choice.kind === "handoff"
+      ? (handoffOf(choice.handoffId)?.title ?? "")
+      : routeSpec(choice.routeId).label;
+  const readAs = applyResultPrivacy(
+    { label, ...(item ? { item } : {}), question: input.slice(0, 300) },
+    currentValuePolicy(),
+  );
+  return { ...answer, params: { ...(answer.params as object), readAs } };
+}
+
+async function guideAnswer(
+  input: string,
+  near: readonly CloseItem[],
+  suggestion: GuideSuggestion,
+  sources: ResponderSources,
+  runContext: unknown,
+) {
+  await getRedactionMode();
+  const close = near.filter((item) => item.score >= OFFERED);
+  const output = guideOutput(close, suggestion);
+  return {
+    toolName: GUIDE_TOOL,
+    params: applyResultPrivacy(
+      { query: input.slice(0, 300) },
+      currentValuePolicy(),
+    ) as { query: string },
+    result: output,
+    transcript:
+      "Asked what the problem is about and what is wrong. No check ran yet.",
+    decision: {
+      route: "check",
+      ...tabVersionOf(await sources.pageUrlOf(runContext)),
+      checkPackId: GUIDE_PACK,
+    } satisfies TurnDecision,
+  };
+}
+
+const APTY_THING = /\b(?:apty|widget|studio)\b|\b[\w-]+\.json\b/i;
+/** "Do that again" asks for a repeat; only with other words is it a problem coming back. */
+const AGAIN = /\bagain\b/gi;
+/** A control of the page itself the user cannot use: the browser agent looks at the page. */
+const OWN_ACTION =
+  /\bwhy (?:can't|cannot|can not) i (?:click|press|type|submit|edit|fill)\b/i;
+/** How near a published name must come to the words to count as named in them. */
+const NAMED = 0.8;
+/** How near a published name must come to the words to be offered in the picker. */
+const OFFERED = 0.4;
+
+/** With no AI key, a how-to question gets Ask Dapty's guidance; no file is read. */
+async function howToAnswer(
+  input: string,
+  sources: ResponderSources,
+  runContext: unknown,
+) {
+  const tab = tabVersionOf(await sources.pageUrlOf(runContext));
+  const known = tab.version === "4.x" || tab.version === "5.x";
+  const askDaptyOf = sources.askDaptyOf;
+  const channel = createRowChannel();
+  const final = runCaseAskDapty({
+    question: input,
+    // One KB holds both versions' documents; an unknown version is not named.
+    version: tab.version === "4.x" ? "4.x" : "5.x",
+    ...(known ? {} : { unversioned: true as const }),
+    ask: (version, question) =>
+      askDaptyOf
+        ? askDaptyOf(version, question, caseSignal(conversationOf(runContext)))
+        : Promise.resolve({ kind: "not_set_up", reason: "no_policy" }),
+    push: (row) => channel.push(row),
+  })
+    .then((summary) => ({
+      result: { askDapty: summary },
+      transcript: summary?.label ?? "",
+    }))
+    .finally(() => channel.close());
+  return {
+    toolName: ASK_DAPTY_RETRY_TOOL,
+    params: { question: input.slice(0, 300) },
+    decision: { route: "model", ...tab, howTo: true } satisfies TurnDecision,
+    progress: channel.rows,
+    final,
   };
 }
 

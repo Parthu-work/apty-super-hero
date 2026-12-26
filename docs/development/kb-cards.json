@@ -1,5 +1,5 @@
 {
-  "$comment": "The KB cards the diagnosis rules cite: page ids, spaces and dates only, never a title or text. `version` is the Apty version the card is for. `verifiedAt` is the page's lastModified when its id, space and subject were last checked against the rules in `citedBy`, null when never checked. A card no rule cites says why in `noRow`. `unmapped` lists the rules with no card of their own yet (partial: card id not yet mapped); they cite their version's workflow card or none. Checked offline by tooling/scripts/check-kb-cards.mjs; tooling/scripts/kb-refresh.mjs, run by hand, compares the dates. See docs/development/RELEASING.md.",
+  "$comment": "The KB cards the diagnosis rules cite: page ids, spaces and dates only, never a title or text. `version` is the Apty version the card is for. `verifiedAt` is the page's lastModified when its id, space and subject were last checked against the rules in `citedBy`, null when never checked. A card no rule cites says why in `noRow`. `unmapped` lists the rules with no card of their own yet (partial: card id not yet mapped); they cite their version's workflow card or none. `handoffs` lists the pages a hand-off (handoffs.ts) names, by hand-off id. Checked offline by tooling/scripts/check-kb-cards.mjs; tooling/scripts/kb-refresh.mjs, run by hand, compares the dates. See docs/development/RELEASING.md.",
   "roots": {
     "4.x": "1509720081",
     "5.x": "1496711169"
@@ -91,14 +91,6 @@
       "noRow": "no rule reads its subject"
     },
     {
-      "pageId": "1509622183",
-      "space": "A4PKH",
-      "version": "4.x",
-      "verifiedAt": null,
-      "citedBy": [],
-      "noRow": "hand-off PERF: a card of the hand-off, not of a row"
-    },
-    {
       "pageId": "1509622325",
       "space": "A4PKH",
       "version": "4.x",
@@ -144,14 +136,6 @@
       "verifiedAt": null,
       "citedBy": [],
       "noRow": "no rule reads its subject"
-    },
-    {
-      "pageId": "1509622545",
-      "space": "A4PKH",
-      "version": "4.x",
-      "verifiedAt": null,
-      "citedBy": [],
-      "noRow": "hand-off PDF_EXPORT: a card of the hand-off, not of a row"
     },
     {
       "pageId": "1509622661",
@@ -1467,6 +1451,188 @@
       "version": "5.x",
       "verifiedAt": "2026-12-25",
       "citedBy": ["LD5-W5-77"]
+    }
+  ],
+  "handoffs": [
+    {
+      "pageId": "1547207246",
+      "space": "A5PKH",
+      "handoff": "DESKTOP_STUDIO",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547207272",
+      "space": "A5PKH",
+      "handoff": "DESKTOP_STUDIO",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1546454017",
+      "space": "A5PKH",
+      "handoff": "DESKTOP_WIDGET",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547043331",
+      "space": "A5PKH",
+      "handoff": "DESKTOP_WIDGET",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547141791",
+      "space": "A5PKH",
+      "handoff": "MOBILE",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547207564",
+      "space": "A5PKH",
+      "handoff": "MOBILE",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547207464",
+      "space": "A5PKH",
+      "handoff": "MOBILE",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547075775",
+      "space": "A5PKH",
+      "handoff": "SSO",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547075799",
+      "space": "A5PKH",
+      "handoff": "SSO",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1496286212",
+      "space": "A5PKH",
+      "handoff": "POLICY_ROLLOUT",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1497169921",
+      "space": "A5PKH",
+      "handoff": "POLICY_ROLLOUT",
+      "verifiedAt": "2026-10-19"
+    },
+    {
+      "pageId": "1547206826",
+      "space": "A5PKH",
+      "handoff": "POLICY_ROLLOUT",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1509622545",
+      "space": "A4PKH",
+      "handoff": "PDF_EXPORT",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1496776847",
+      "space": "A5PKH",
+      "handoff": "PDF_EXPORT",
+      "verifiedAt": "2026-11-25"
+    },
+    {
+      "pageId": "1496776807",
+      "space": "A5PKH",
+      "handoff": "MEDIA_UPLOAD",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1514373488",
+      "space": "A4PKH",
+      "handoff": "MEDIA_UPLOAD",
+      "verifiedAt": "2026-11-09"
+    },
+    {
+      "pageId": "1542717442",
+      "space": "A5PKH",
+      "handoff": "ANALYTICS_BACKEND",
+      "verifiedAt": "2026-12-17"
+    },
+    {
+      "pageId": "1478197417",
+      "space": "A5PKH",
+      "handoff": "ANALYTICS_BACKEND",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1496612976",
+      "space": "A5PKH",
+      "handoff": "PUBLISH_ERRORS",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1514307827",
+      "space": "A4PKH",
+      "handoff": "PUBLISH_ERRORS",
+      "verifiedAt": "2026-11-09"
+    },
+    {
+      "pageId": "1514176683",
+      "space": "A4PKH",
+      "handoff": "PUBLISH_ERRORS",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547042978",
+      "space": "A5PKH",
+      "handoff": "MIGRATION_SKIPS",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547042904",
+      "space": "A5PKH",
+      "handoff": "MIGRATION_SKIPS",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547075851",
+      "space": "A5PKH",
+      "handoff": "AUDIT_TRAIL",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547206802",
+      "space": "A5PKH",
+      "handoff": "ADMIN_ACCESS",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547043038",
+      "space": "A5PKH",
+      "handoff": "ADMIN_ACCESS",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1547043012",
+      "space": "A5PKH",
+      "handoff": "STUDIO_SESSION",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1546453492",
+      "space": "A5PKH",
+      "handoff": "STUDIO_SESSION",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1509622183",
+      "space": "A4PKH",
+      "handoff": "PERF",
+      "verifiedAt": "2026-12-25"
+    },
+    {
+      "pageId": "1496613016",
+      "space": "A5PKH",
+      "handoff": "PERF",
+      "verifiedAt": "2026-11-25"
     }
   ],
   "unmapped": {

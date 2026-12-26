@@ -45,6 +45,8 @@ export interface OrgPolicy {
   domConfigRetentionDays?: number;
   /** DR1 S7 (D-DR10): the DOM Readiness score and DOM Config v2; off by default. */
   domReadinessV2?: boolean;
+  /** Whether the route classifier's one model request names the candidate items; true by default. */
+  classifierSendsNames?: boolean;
 }
 
 /**
@@ -354,6 +356,12 @@ export function parseOrgPolicy(raw: unknown): Parsed {
         }
         policy.domReadinessV2 = value;
         break;
+      case "classifierSendsNames":
+        if (typeof value !== "boolean") {
+          return fail("classifierSendsNames must be true or false");
+        }
+        policy.classifierSendsNames = value;
+        break;
       case "aptyClientRecord":
         if (value !== "off" && value !== "optional") {
           return fail('aptyClientRecord must be "off" or "optional"');
@@ -450,6 +458,13 @@ export function domConfigRetentionDays(state: OrgPolicyState): number {
 /** DR1 S7 (D-DR10): whether the DR1 score and DOM Config v2 are on; off without a valid policy that sets it. */
 export function domReadinessV2Enabled(state: OrgPolicyState): boolean {
   return policyOf(state)?.domReadinessV2 ?? false;
+}
+
+/** Whether item names go to the route classifier: not under an invalid policy. */
+export function classifierSendsNames(state: OrgPolicyState): boolean {
+  return state.kind === "invalid"
+    ? false
+    : (policyOf(state)?.classifierSendsNames ?? true);
 }
 
 /** The Ask Dapty KB: always the built-in one (owner U-2); null when the policy is invalid, which calls nothing. */

@@ -373,6 +373,15 @@ describe("routeSymptom", () => {
     expect(routeSymptom("I can't select any elements in Studio")).toEqual({
       packId: "page-readiness",
     });
+    // Desktop Studio is a desktop program: no page check can answer for it.
+    for (const message of [
+      "I can't select any elements in Desktop Studio",
+      "the tooltip is not showing in the Desktop Widget",
+      "the widget is not visible in the iOS app",
+    ]) {
+      expect(routeSymptom(message)).toBeUndefined();
+      expect(routeSymptoms(message)).toEqual([]);
+    }
     expect(routeSymptom("I can't find the checklist in the widget")).toEqual({
       packId: "content-not-visible",
       kind: "checklist",

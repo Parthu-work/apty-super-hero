@@ -10,7 +10,8 @@
  * - a listed card has neither a rule nor a `noRow` reason;
  * - a rule is neither cited by a card nor listed under `unmapped`
  *   ("partial: card id not yet mapped");
- * - a page id stands in the diagnosis source outside the two card files.
+ * - a hand-off names a page that is not listed for it, or the reverse;
+ * - a page id stands in the diagnosis source outside those files.
  *
  * Usage: node tooling/scripts/check-kb-cards.mjs
  */
@@ -28,6 +29,7 @@ const CARD_FILES = {
   "4.x": `${APTY_DIR}/diagnosis/cards-4x.ts`,
   "5.x": `${APTY_DIR}/diagnosis/cards-5x.ts`,
 };
+const HANDOFFS = `${APTY_DIR}/diagnosis/handoffs.ts`;
 const LABELS = "packages/agent-core/src/apty/coverage/rule-labels.ts";
 export const KB_CARDS = "docs/development/kb-cards.json";
 const PAGE_ID = /(?<!\d)1\d{9}(?!\d)/g;
@@ -59,6 +61,15 @@ export function readCardFile(source) {
   };
 }
 
+/** `HANDOFF pageId` for each page a hand-off names. */
+export function readHandoffs(source) {
+  return [
+    ...source.matchAll(/^ {4}id: "(\w+)",[\s\S]*?kbPageIds: \[([^\]]*)\]/gm),
+  ].flatMap((m) =>
+    (m[2].match(PAGE_ID) ?? []).map((page) => `${m[1]} ${page}`),
+  );
+}
+
 export const versionsOf = (ruleId) =>
   BOTH_VERSIONS.test(ruleId)
     ? ["4.x", "5.x"]
@@ -87,8 +98,35 @@ const shapeOf = (card) => {
   return problems;
 };
 
+function handoffProblems(listed, cited) {
+  const problems = [];
+  const keys = new Set(listed.map((h) => `${h.handoff} ${h.pageId}`));
+  for (const key of cited)
+    if (!keys.has(key)) problems.push(`hand-off ${key}: is not listed`);
+  for (const entry of listed) {
+    const key = `${entry.handoff} ${entry.pageId}`;
+    if (Object.keys(entry).join() !== "pageId,space,handoff,verifiedAt")
+      problems.push(`hand-off ${key}: has other fields`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.verifiedAt ?? ""))
+      problems.push(`hand-off ${key}: is named but was never checked`);
+    if (!SPACES["4.x"].has(entry.space) && !SPACES["5.x"].has(entry.space))
+      problems.push(`hand-off ${key}: space ${entry.space}`);
+    if (!cited.includes(key))
+      problems.push(
+        `hand-off ${key}: is listed, but handoffs.ts does not name it`,
+      );
+  }
+  return problems;
+}
+
 /** Every problem between the rules' citations and the list; empty when they agree. */
-export function cardProblems({ list, cardFiles, ruleIds, strayIds = [] }) {
+export function cardProblems({
+  list,
+  cardFiles,
+  ruleIds,
+  handoffs = [],
+  strayIds = [],
+}) {
   const problems = list.cards.flatMap(shapeOf);
   if (problems.length > 0) return problems;
   const byKey = new Map();
@@ -159,6 +197,7 @@ export function cardProblems({ list, cardFiles, ruleIds, strayIds = [] }) {
         problems.push(`unmapped ${version} ${rule}: is not a ${version} rule`);
     }
   }
+  problems.push(...handoffProblems(list.handoffs ?? [], handoffs));
   for (const stray of strayIds)
     problems.push(`${stray}: a page id outside the card files`);
   return problems;
@@ -167,7 +206,9 @@ export function cardProblems({ list, cardFiles, ruleIds, strayIds = [] }) {
 const sourceFiles = (dir) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) return sourceFiles(path);
+    // Fixtures are test data, as the test files are.
+    if (entry.isDirectory())
+      return entry.name === "fixtures" ? [] : sourceFiles(path);
     return entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts")
       ? [path]
       : [];
@@ -175,7 +216,7 @@ const sourceFiles = (dir) =>
 
 /** Page ids quoted as values in the diagnosis source, outside the card files. */
 function strayPageIds(root) {
-  const allowed = new Set(Object.values(CARD_FILES));
+  const allowed = new Set([...Object.values(CARD_FILES), HANDOFFS]);
   return sourceFiles(join(root, APTY_DIR))
     .filter((path) => !allowed.has(relative(root, path)))
     .flatMap((path) =>
@@ -204,6 +245,7 @@ export function checkRepository(root) {
     ruleIds: [...read(LABELS).matchAll(/^ {2}"([A-Z0-9][\w-]+)":/gm)].map(
       (m) => m[1],
     ),
+    handoffs: readHandoffs(read(HANDOFFS)),
     strayIds: strayPageIds(root),
   });
 }

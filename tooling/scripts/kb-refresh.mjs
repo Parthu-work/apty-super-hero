@@ -29,16 +29,20 @@ export const metadataOf = (page) => ({
   modified: (page.history?.lastUpdated?.when ?? "").slice(0, 10),
 });
 
+const handoffCards = (list) =>
+  (list.handoffs ?? []).map((h) => ({ ...h, citedBy: [h.handoff] }));
+
 /** What to look at again: `live` holds the metadata of the listed cards, `inTrees` of every page under the roots. */
 export function refreshReport(list, live, inTrees) {
   const byId = new Map(live.map((page) => [page.pageId, page]));
+  const cards = [...list.cards, ...handoffCards(list)];
   const listed = new Set([
-    ...list.cards.map((c) => c.pageId),
+    ...cards.map((c) => c.pageId),
     ...list.routingPages,
     ...Object.values(list.roots),
   ]);
   const lines = [];
-  for (const card of list.cards) {
+  for (const card of cards) {
     const page = byId.get(card.pageId);
     const cited =
       card.citedBy.length > 0 ? ` (${card.citedBy.join(", ")})` : "";
@@ -109,7 +113,9 @@ async function main() {
   };
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
   const list = JSON.parse(readFileSync(join(root, KB_CARDS), "utf8"));
-  const ids = [...new Set(list.cards.map((c) => c.pageId))];
+  const ids = [
+    ...new Set([...list.cards, ...handoffCards(list)].map((c) => c.pageId)),
+  ];
   const live = [];
   for (let i = 0; i < ids.length; i += IDS_PER_QUERY)
     live.push(

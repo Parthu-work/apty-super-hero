@@ -1162,6 +1162,23 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
       });
       expect(answered?.decision).toMatchObject({ route: "check" });
     });
+
+    it("a mistyped name is checked as the nearest published one, and the result says so", async () => {
+      const filesOf = published(version, {
+        workflow: ["Quarter Close Review", "Vendor Setup"],
+      });
+      const answered = await createDiagnosisResponder({ filesOf })(
+        "the workflow Quarter Colse Review is not visible",
+        { runContext: {} },
+      );
+      expect(
+        (answered?.result as DiagnosisResult | undefined)?.namedAs,
+      ).toEqual({
+        typed: "Quarter Colse Review",
+        name: "Quarter Close Review",
+        nearest: true,
+      });
+    });
   });
 
   describe("the routing matrix: every kind, both versions, twelve phrasings", () => {
