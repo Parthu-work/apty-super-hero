@@ -168,9 +168,7 @@ describe("with no AI key set", () => {
     await picker
       .getByRole("button", { name: "Ask in my own words with AI" })
       .click();
-    await panel
-      .getByText("Connect an AI provider")
-      .waitFor({ timeout: 30_000 });
+    await panel.getByText("No AI key is set").waitFor({ timeout: 30_000 });
     assert.equal(
       content.served.length,
       served,
