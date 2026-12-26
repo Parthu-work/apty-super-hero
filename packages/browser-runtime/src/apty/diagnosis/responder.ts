@@ -52,7 +52,7 @@ import {
 } from "../../kb/kb-version.js";
 import { loadSettings } from "../../runtime/effective-settings.js";
 import { askDaptyKbOf, loadOrgPolicy } from "../../runtime/org-policy.js";
-import { getRedactionMode } from "../../runtime/redaction-mode.js";
+import { getRedactionMode, redactText } from "../../runtime/redaction-mode.js";
 import { applyResultPrivacy } from "../../runtime/result-privacy.js";
 import { currentValuePolicy } from "../../runtime/value-policy.js";
 import {
@@ -2317,7 +2317,11 @@ export function createGuideResponder(
       const policy = currentValuePolicy();
       const items = near.map(({ kind, name, id }) => ({ kind, name, id }));
       const sent = applyResultPrivacy(
-        { message: input, names: items.slice(0, 50).map((i) => i.name) },
+        // Masked whole: a cut or escaped secret no longer looks like one.
+        {
+          message: redactText(input),
+          names: items.slice(0, 50).map((i) => redactText(i.name)),
+        },
         policy,
       ) as { message: string; names: string[] };
       const sendsNames = await (

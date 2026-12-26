@@ -58,8 +58,9 @@ and passes the same steps, in this order, before it leaves the browser:
 is the one request that is not a chat turn or Ask AI anyway. It is sent only
 with an AI key, only for a problem no wording rule recognised, and once per
 message: the message and up to 50 item names, both through
-`applyResultPrivacy`, the fixed list of routes, and each item's kind. It
-holds no file, no page content and no address. `classifierSendsNames: false`
+`applyResultPrivacy`, the fixed list of routes, and each item's kind. The
+Agent adds no file, page content or address to it; an address the SE typed
+is masked with the rest of the message. `classifierSendsNames: false`
 ([ORG_POLICY.md](ORG_POLICY.md)) leaves the names out. It goes through the
 same provider wrapper as step 6. The reply can only pick a route and an item
 from those lists; anything else is dropped, and the SE gets the picker.
