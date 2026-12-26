@@ -14,10 +14,9 @@
  *   `enableEntryPoint`, else the one with `order === 1`, else none and
  *   nothing opens (`workflow-step.service.ts:129-143`).
  */
+import { card5x } from "./cards-5x.js";
 import { fileOf, makeGate, type Rec, records, text } from "./pack-kit.js";
 import type { Cause, ClientEvidence, GateResult, LoadedFile } from "./types.js";
-
-export const STEPS_CARD_PAGE_ID = "1496842241";
 
 export interface Group5x {
   gates: GateResult[];
@@ -60,6 +59,32 @@ export function orderGap(
   }
 }
 
+/**
+ * An entry point's rule on this page. A rule the published rule.json does not
+ * hold has no result in the player, and a Show rule with no result is false
+ * (`visibility-rules/rule-engine-visibility-rule.service.ts:31-38`).
+ */
+const entryResult = (
+  ruleId: string,
+  ruleEval: ClientEvidence["ruleEval"],
+): boolean | "unknown" | undefined =>
+  ruleEval && !(ruleId in ruleEval.names) ? false : ruleEval?.results[ruleId];
+
+/** The entry points' rules that rule.json does not hold, once it was read. */
+const unlistedRules = (
+  steps: readonly Rec[],
+  ruleEval: ClientEvidence["ruleEval"],
+): string[] =>
+  ruleEval
+    ? steps.flatMap((s) => {
+        const id =
+          s.stepType === "ATTACHED" && s.enableEntryPoint === true
+            ? text(s.entryPointRuleId)
+            : undefined;
+        return id && !(id in ruleEval.names) ? [id] : [];
+      })
+    : [];
+
 type StartStep =
   | { kind: "entry"; order: number | undefined; rule?: string; entries: number }
   | { kind: "unknown"; rule: string; entries: number }
@@ -86,7 +111,7 @@ export function startStepOf(
       return { kind: "entry", order: orderOf(entry), entries: entries.length };
     }
     const rule = ruleEval?.names[ruleId] ?? ruleId;
-    const result = ruleEval?.results[ruleId];
+    const result = entryResult(ruleId, ruleEval);
     if (result === true) {
       return {
         kind: "entry",
@@ -148,7 +173,7 @@ export function startStepCandidates5x(
     .filter((s) => s.stepType === "ATTACHED" && s.enableEntryPoint === true)
     .reverse()) {
     const ruleId = text(entry.entryPointRuleId);
-    const result = ruleId ? evidence.ruleEval?.results[ruleId] : true;
+    const result = ruleId ? entryResult(ruleId, evidence.ruleEval) : true;
     if (result === false) continue;
     const order = orderOf(entry);
     if (order !== undefined) orders.push(order);
@@ -175,7 +200,7 @@ const gate = (
   evidence: string[] = [],
 ) =>
   makeGate(
-    STEPS_CARD_PAGE_ID,
+    card5x(ruleId),
     id,
     status,
     ruleId,
@@ -221,7 +246,7 @@ export function stepsGroup5x(
       causes: [
         {
           ruleId: "ST5-02",
-          cardPageId: STEPS_CARD_PAGE_ID,
+          cardPageId: card5x("ST5-02"),
           params: { name, file: file.name },
           summary,
           fix: "In Studio, add the workflow's steps and publish again.",
@@ -250,7 +275,7 @@ export function stepsGroup5x(
     );
     causes.push({
       ruleId: "ST5-01",
-      cardPageId: STEPS_CARD_PAGE_ID,
+      cardPageId: card5x("ST5-01"),
       params: { name, orders: listed, endsAfter: gap.endsAfter },
       summary,
       fix: "In Studio, reorder the steps so they follow on without a gap, and publish again.",
@@ -270,6 +295,9 @@ export function stepsGroup5x(
   }
 
   const start = startStepOf(steps, evidence.ruleEval);
+  const unlisted = unlistedRules(steps, evidence.ruleEval).map(
+    (id) => `rule ${id} is not in rule.json, so it is never true`,
+  );
   if (start.kind === "entry") {
     gates.push(
       gate(
@@ -302,6 +330,8 @@ export function stepsGroup5x(
         start.entries > 0
           ? "No entry point's rule is true on this page, so the run starts at step 1."
           : "The run starts at step 1.",
+        {},
+        unlisted,
       ),
     );
   } else {
@@ -310,11 +340,19 @@ export function stepsGroup5x(
         ? `"${name}" has no step 1, and none of its ${start.entries} entry points has a rule true on this page, so launching it opens nothing.`
         : `"${name}" has no step 1 and no entry point, so launching it opens nothing.`;
     gates.push(
-      gate("start-step", "fail", "LC5-01", "startStepNone", summary, { name }),
+      gate(
+        "start-step",
+        "fail",
+        "LC5-01",
+        "startStepNone",
+        summary,
+        { name },
+        unlisted,
+      ),
     );
     causes.push({
       ruleId: "LC5-01",
-      cardPageId: STEPS_CARD_PAGE_ID,
+      cardPageId: card5x("LC5-01"),
       params: { name, ...(start.entries > 0 ? { variant: "rulesFalse" } : {}) },
       summary,
       fix:
@@ -323,6 +361,7 @@ export function stepsGroup5x(
           : "In Studio, make one step the first, or mark an entry point, and publish again.",
       evidence: [
         `${file.name}: orders ${steps.map(orderOf).join(", ")}, ${start.entries} entry points`,
+        ...unlisted,
       ],
     });
   }

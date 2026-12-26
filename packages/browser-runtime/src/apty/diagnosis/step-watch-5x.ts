@@ -8,6 +8,7 @@
  * (apty-dap `libs/client/tool-items-schema/src/mappers/flow-step.mapper.ts:48-51`;
  * `libs/client/tool-items-content-script/src/main/messaging/ipc.service.ts:355-392`).
  */
+import { CARD_5X } from "./cards-5x.js";
 import {
   diagnoseElementNotFound,
   type Probe,
@@ -41,7 +42,7 @@ import type {
   GateReason,
 } from "./types.js";
 
-const CARD_PAGE_ID = "1496842241";
+const CARD_PAGE_ID = CARD_5X["ST5-11"] as string;
 
 const MISSING: ReadonlySet<GateReason> = new Set<GateReason>([
   "noMatch",

@@ -135,3 +135,41 @@ Before tagging a release that carries the Ask Dapty check:
       ask for (`docs/development/ask-dapty.md`, "Evidence bundle").
 - [ ] `npm run audit:extension-ids` passes (pending is fine until the store
       ID exists).
+
+## When Apty ships a new player
+
+`coverage-manifest.json` holds two pins per Apty repository: `pinned`, the
+commit the rules were read at, and `release`, the latest `rc-` branch
+customers run. `npm run audit:apty-drift` fails for a cited range that reads
+otherwise at the release pin and has no `release` note of its own. For a new
+`rc-` branch: fetch it in the reference checkout, move `release` to it, run
+the audit, and for each range it names either split the rule on a constant in
+`releases.ts` or `releases-4x.ts` and name it as `gate`, or say in `note` why
+the row stays the same.
+
+## KB cards the rules cite
+
+[`kb-cards.json`](kb-cards.json) lists every KB card a diagnosis rule cites,
+and the cards no rule cites with the reason (`noRow`): page ids, spaces and
+dates only, never a title or text. `npm run audit:kb-cards` (part of
+`npm run preflight` and CI) checks it offline against
+`packages/browser-runtime/src/apty/diagnosis/cards-4x.ts` and `cards-5x.ts`,
+the only files a page id may stand in.
+
+- A new rule: give it its card in `cards-4x.ts` or `cards-5x.ts` and add the
+  rule to that card's `citedBy`. With no confirmed card, add the rule to
+  `unmapped`, which means "partial: card id not yet mapped". Never guess an id.
+- Before a release, someone who may read the KB runs `kb-refresh.mjs` by hand.
+  It is never run in CI, and the extension never calls Confluence. It asks for
+  page metadata only and prints the cards changed since `verifiedAt`, and the
+  pages in the card trees that are not listed:
+
+  ```bash
+  CONFLUENCE_BASE_URL=https://<site>.atlassian.net/wiki \
+  CONFLUENCE_EMAIL=<you> CONFLUENCE_API_TOKEN=<token> \
+  node tooling/scripts/kb-refresh.mjs
+  ```
+
+- For each `changed` card, read it against the rules in `citedBy`, change the
+  rule if the product agrees with the card, then set `verifiedAt` to the page's
+  date.

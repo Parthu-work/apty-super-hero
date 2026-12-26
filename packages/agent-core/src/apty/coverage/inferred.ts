@@ -8,6 +8,8 @@
 /** Conditions whose every ✗ rests on an inference: each is a candidate. */
 export const INFERRED_CONDITIONS: ReadonlySet<string> = new Set([
   "C-8",
+  "COEX4-01",
+  "COEX5-01",
   "C-17",
   "C-19",
   "CAP-07/5x",
@@ -26,6 +28,7 @@ export const INFERRED_CONDITIONS: ReadonlySet<string> = new Set([
   "SCR-08/5x",
   "SCR-14/5x",
   "SCR-23/5x",
+  "SCR-26/5x",
   "W5-01",
   "W5-70",
   "W5-75",
@@ -35,7 +38,9 @@ export const INFERRED_CONDITIONS: ReadonlySet<string> = new Set([
 /**
  * Conditions with a verified part and an inferred part under one ID: the
  * check marks the inferred finding (`inferred: true`), and only that one is
- * a candidate. SCR-03/5x: a returned Promise's effect; SCR-14/4x: a result
+ * a candidate. SCR-03/5x: a returned Promise's effect; SCR-04/5x: a
+ * DOM_CHANGE script that only returns nothing or null; SCR-05/5x: a load
+ * script using apty with no test of the frame or of apty; SCR-14/4x: a result
  * that cannot be cloned for postMessage; F4-87: a cross-origin frame no
  * published URL covers (the files leave out part of the Client's build list);
  * SCR-25/5x: a 4.x API name read through window or after a typeof test.
@@ -43,6 +48,8 @@ export const INFERRED_CONDITIONS: ReadonlySet<string> = new Set([
 export const PARTLY_INFERRED_CONDITIONS: ReadonlySet<string> = new Set([
   "F4-87",
   "SCR-03/5x",
+  "SCR-04/5x",
+  "SCR-05/5x",
   "SCR-14/4x",
   "SCR-25/5x",
 ]);

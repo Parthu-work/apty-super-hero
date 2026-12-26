@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { CARD_4X, KNOWN_4X_CARD_IDS, NOT_A_4X_CARD } from "./cards-4x";
+import { CARD_4X } from "./cards-4x";
 import { diagnoseContentNotVisible } from "./content-not-visible";
 import { diagnoseContentNotVisible4x } from "./content-not-visible-4x";
-import { capture, evidenceFrom, withTestRegex } from "./diagnosis-test-utils";
+import {
+  capture,
+  evidenceFrom,
+  KB_CARDS,
+  withTestRegex,
+} from "./diagnosis-test-utils";
 import type { Rec } from "./pack-kit";
 import type { DiagnosisResult } from "./types";
 import { diagnoseWidgetNotVisible as diagnoseWidgetNotVisibleChecked } from "./widget-not-visible";
@@ -82,18 +87,20 @@ function every4xResult(): DiagnosisResult[] {
   ];
 }
 
+const KNOWN_4X_CARD_IDS = new Set(
+  KB_CARDS.cards.filter((c) => c.version === "4.x").map((c) => c.pageId),
+);
+
 describe("F3: every 4.x cause cites a 4.x card", () => {
-  it("lists the 108 known 4.x cards, none of them the tree root or a routing page", () => {
-    expect(KNOWN_4X_CARD_IDS.size).toBe(108);
-    for (const id of NOT_A_4X_CARD)
+  it("lists no tree root or routing page among the 4.x cards", () => {
+    expect(KNOWN_4X_CARD_IDS.size).toBeGreaterThanOrEqual(108);
+    for (const id of [KB_CARDS.roots["4.x"], ...KB_CARDS.routingPages])
       expect(KNOWN_4X_CARD_IDS.has(id)).toBe(false);
   });
 
-  it("maps each W4X and C4X rule to a known card", () => {
-    for (const [ruleId, pageId] of Object.entries(CARD_4X)) {
+  it("maps each rule to a known card", () => {
+    for (const [ruleId, pageId] of Object.entries(CARD_4X))
       expect(KNOWN_4X_CARD_IDS.has(pageId), ruleId).toBe(true);
-      expect(NOT_A_4X_CARD.has(pageId), ruleId).toBe(false);
-    }
   });
 
   it("cites a known card on every result, gate and cause the 4.x checks give", () => {
@@ -133,7 +140,7 @@ describe("F3: every 4.x cause cites a 4.x card", () => {
 
 describe("F4: the 4.x rules say where they come from", () => {
   const LINE =
-    "4.x code, apty-assist bbb4cbc (player 4.30.0); from code, not runtime-verified";
+    "4.x code, apty-assist commit bbb4cbc, compared with rc-4.29.20 (53ba67b); from code, not runtime-verified";
 
   it("names the pinned apty-assist commit and player version on every 4.x result", () => {
     for (const result of every4xResult()) {

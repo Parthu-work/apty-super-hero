@@ -7,6 +7,7 @@ const owner = {
   ignoredId: false,
   rte: false,
   hidden: false,
+  noBox: false,
   inShadow: false,
 };
 
@@ -199,16 +200,31 @@ describe("frameReach4x", () => {
       reach: "unreachable",
       why: expect.stringContaining("cke_wysiwyg_frame"),
     });
-    expect(injected({ owner: { ...owner, hidden: true } }).reach).toBe(
-      "unreachable",
-    );
-    expect(injected({ skippedAbove: "hidden" }).reach).toBe("unreachable");
+    expect(injected({ skippedAbove: "ignored" }).reach).toBe("unreachable");
     expect(injected({ crossOriginAbove: true }).reach).toBe("unreachable");
     expect(injected({ owner: { ...owner, inShadow: true } }).reach).toBe(
       "unknown",
     );
     expect(injected({ owner: null }).reach).toBe("unknown");
     expect(injected({ skippedAbove: null }).reach).toBe("unknown");
+  });
+
+  it.each([
+    ["4.29.4", "unreachable", "reachable", "unreachable"],
+    ["4.29.6", "reachable", "unreachable", "unreachable"],
+    ["4.29.17", "reachable", "unreachable", "unreachable"],
+    ["4.30.0", "unknown", "unknown", "unreachable"],
+    [undefined, "unknown", "unknown", "unreachable"],
+  ])("on Client %s: a frame with visibility:hidden is %s, one with no size %s, one with both %s", (release, hidden, noBox, both) => {
+    const reach = (over: Partial<FrameRead4x>) =>
+      frameReach4x(frame(over), "injected", release).reach;
+    expect(reach({ owner: { ...owner, hidden: true } })).toBe(hidden);
+    expect(reach({ hiddenAbove: true })).toBe(hidden);
+    expect(reach({ owner: { ...owner, noBox: true } })).toBe(noBox);
+    expect(reach({ noBoxAbove: true })).toBe(noBox);
+    expect(reach({ owner: { ...owner, hidden: true, noBox: true } })).toBe(
+      both,
+    );
   });
 
   it("does not start a player in a frame whose id it ignores, in either mode", () => {

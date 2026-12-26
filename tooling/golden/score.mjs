@@ -2,7 +2,8 @@
  * The scoring of one golden case. For each wording:
  * - right: the expected route, and the expected rule with the expected status;
  * - confidently wrong: a rule the case does not list is stated as the issue,
- *   or the expected rule says the opposite, "pass" for an open question too;
+ *   or the expected rule says the opposite, "pass" for an open question too,
+ *   or the hand-off is for another topic;
  * - safe miss: neither, so the SE is told less, not something false.
  * An "unknown" is right only when it is not offered as a possible cause.
  * The worst wording decides the case.
@@ -43,6 +44,16 @@ export function scoreAnswer(expected, answer) {
     return {
       outcome: "confidently wrong",
       why: `${ruleId} passes, not ${status}`,
+    };
+  }
+  if (
+    answer.handoffId &&
+    answer.handoffId !== expected.handoffId &&
+    route === "handoff"
+  ) {
+    return {
+      outcome: "confidently wrong",
+      why: `hands off as ${answer.handoffId}, not ${expected.handoffId}`,
     };
   }
   if (answer.route !== route) {

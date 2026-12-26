@@ -23,6 +23,13 @@ describe("composeSystemPrompt", () => {
     expect(SYSTEM_PROMPT_CORE).not.toContain("=== THE DEBUGGING LOOP");
   });
 
+  it("names the Apty products the Agent cannot inspect", () => {
+    for (const product of ["Desktop Widget", "Desktop Studio", "mobile SDKs"]) {
+      expect(SYSTEM_PROMPT_CORE).toContain(product);
+    }
+    expect(SYSTEM_PROMPT_CORE).toContain("which you cannot inspect");
+  });
+
   it("adds a section only when one of its tools is offered", () => {
     const prompt = composeSystemPrompt(tools("run_console_command", "click"));
 

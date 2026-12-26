@@ -127,3 +127,20 @@ describe("readPage4xInPage: in-page navigation since load (SPA4-01)", () => {
     expect(readPage4xInPage({ steps: [] })).not.toHaveProperty("routeMoved");
   });
 });
+
+describe("readPage4xInPage: the player's own marks (DV4-01)", () => {
+  it("lists each marked item and the running step, once", () => {
+    document.body.innerHTML = `
+      <input data-apty-tooltip-5101="5101-1" data-apty-validation-7="7-2">
+      <b data-apty-tooltip-5101="5101-1"></b>
+      <button data-apty-workflow-step-id="42-3" data-apty-other="x"></button>`;
+    const { markers } = readPage4xInPage({ steps: [] });
+    expect([...(markers ?? [])].sort()).toEqual([
+      "step-42",
+      "tooltip-5101",
+      "validation-7",
+    ]);
+    document.body.innerHTML = "";
+    expect(readPage4xInPage({ steps: [] }).markers).toEqual([]);
+  });
+});

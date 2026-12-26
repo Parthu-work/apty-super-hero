@@ -256,7 +256,12 @@ describe("livesInShadow4x and shadowSupportRow4x (F4-91)", () => {
   });
 
   it("is a candidate with support off, passes with it on, and says nothing when app-data was not read", () => {
-    const off = shadowSupportRow4x("18515", ["Step 3"], false);
+    const heard = {
+      change: "after",
+      release: "4.29.17",
+      from: "4.29.11",
+    } as const;
+    const off = shadowSupportRow4x("18515", ["Step 3"], false, heard);
     expect(off).toMatchObject({
       ruleId: "FL4-F4-91",
       status: "unknown",
@@ -264,8 +269,19 @@ describe("livesInShadow4x and shadowSupportRow4x (F4-91)", () => {
     });
     expect(off?.reason).toContain("refreshed");
     expect(off?.fix).toContain("Enable shadow DOM support");
-    expect(shadowSupportRow4x("18515", ["Step 3"], true)?.status).toBe("pass");
-    expect(shadowSupportRow4x("18515", ["Step 3"], undefined)).toBeUndefined();
-    expect(shadowSupportRow4x("18515", [], false)).toBeUndefined();
+    expect(shadowSupportRow4x("18515", ["Step 3"], true, heard)?.status).toBe(
+      "pass",
+    );
+    expect(
+      shadowSupportRow4x("18515", ["Step 3"], undefined, heard),
+    ).toBeUndefined();
+    expect(shadowSupportRow4x("18515", [], false, heard)).toBeUndefined();
+    expect(
+      shadowSupportRow4x("18515", ["Step 3"], true, {
+        change: "before",
+        release: "4.29.6",
+        from: "4.29.11",
+      }),
+    ).toMatchObject({ status: "unknown", candidate: true });
   });
 });

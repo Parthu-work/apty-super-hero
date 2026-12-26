@@ -374,6 +374,74 @@ describe("inventory: Block B script conditions", () => {
     expect(isolated(undefined).every(([, i]) => i === false)).toBe(true);
   });
 
+  describe("from 4.29.6 an injected rule script runs in the player's ES2018 Sval, with the page's window passed in", () => {
+    const rule = (script: string): InventoryFile[] => [
+      {
+        name: "rules.json",
+        json: [
+          {
+            id: 5,
+            name: "VIP",
+            ruleContextPool: { customScriptPool: { k1: { script } } },
+          },
+        ],
+      },
+    ];
+    const verdicts = (script: string, release: string) =>
+      scriptVerdicts(
+        inventory(
+          "4.x",
+          rule(script),
+          "injected",
+          "apty-frame",
+          release,
+        )[0] as ScriptEntry,
+      )
+        .filter((v) => v.ruleId === "SCR-02" || v.ruleId === "SCR-06")
+        .map((v) => [v.ruleId, v.status]);
+
+    it.each([
+      ["4.29.4", []],
+      ["4.29.6", [["SCR-02", "fail"]]],
+      ["4.29.17", [["SCR-02", "fail"]]],
+      ["4.30.0", [["SCR-02", "unknown"]]],
+    ])("?. on Client %s gives %j", (release, expected) => {
+      expect(verdicts("return document.title?.length > 1", release)).toEqual(
+        expected,
+      );
+    });
+
+    it.each([
+      ["4.29.4", []],
+      ["4.29.6", [["SCR-06", "fail"]]],
+    ])("a bare page name on Client %s gives %j; window.x is read from the page", (release, expected) => {
+      expect(verdicts("return g_form.isNew()", release)).toEqual(expected);
+      expect(verdicts("return window.g_form.isNew()", release)).toEqual([]);
+    });
+  });
+
+  it("gives an injected segment script the page's window from 4.29.11, and only the player's own frame before", () => {
+    const scr06 = (script: string, release: string) =>
+      scriptVerdicts(
+        inventory(
+          "4.x",
+          [{ name: "segment-js.js", text: script }],
+          "injected",
+          "apty-frame",
+          release,
+        )[0] as ScriptEntry,
+      ).find((v) => v.ruleId === "SCR-06")?.summary;
+    const byWindow = "return { role: window.user.role }";
+    const bare = "return { role: user.role }";
+
+    expect(scr06(byWindow, "4.29.6")).toContain(
+      "the injected player's own frame",
+    );
+    expect(scr06(byWindow, "4.29.16")).toBeUndefined();
+    expect(scr06(bare, "4.29.16")).toContain("From Client 4.29.11");
+    expect(scr06(byWindow, "4.30.0")).toBeUndefined();
+  });
+
   it("R1-M1: a 4.x injected step script runs in the player's own frame with the isolation bundle, and is open when that is not known", () => {
     const files: InventoryFile[] = [
       {
@@ -425,6 +493,7 @@ describe("inventory: Block B script conditions", () => {
         sync: false,
         mergedAsRecord: true,
       }),
+      expect.objectContaining({ kind: "load", aptyTopOnly: true }),
     ]);
   });
 });
@@ -513,7 +582,7 @@ describe("inventory: Block B-2 script conditions", () => {
     ],
   };
 
-  it("SCR-07/5x: lists APPLICATION_LOAD scripts in Extension mode, where application scripts' window writes are isolated", () => {
+  it("SCR-07/5x: lists APPLICATION_LOAD scripts in both modes; application scripts' window writes are isolated in Extension mode", () => {
     expect(
       inventory("5.x", [appScripts], "extension").map((e) => [
         e.kind,
@@ -529,7 +598,10 @@ describe("inventory: Block B-2 script conditions", () => {
         e.kind,
         e.writesIsolated,
       ]),
-    ).toEqual([["augmentation", undefined]]);
+    ).toEqual([
+      ["load", undefined],
+      ["augmentation", undefined],
+    ]);
   });
 
   it("SCR-06/5x: application scripts read page globals from the isolated world in Extension mode, so a window read is reported there", () => {
@@ -762,7 +834,7 @@ describe("scriptVerdicts", () => {
       `await new Promise((r) => setTimeout(r, ${ms}))`;
     expect(
       ids({
-        source: `let n = 0; while (n++ < 10) { ${wait(100)} } return true`,
+        source: `let n = 0; while (n++ < 10) { ${wait(40)} } return true`,
       }),
     ).not.toContain("SCR-23");
     expect(
@@ -799,8 +871,14 @@ describe("scriptVerdicts", () => {
   });
 
   it("SCR-23/5x: a script that waits 5 s or more before its result is read as null by the player; a shorter wait is fine", () => {
+    const click = {
+      kind: "click" as const,
+      result: undefined,
+      aptyAbsent: false,
+    };
     const [late] = scriptVerdicts(
       entry({
+        ...click,
         source:
           "await new Promise((r) => setTimeout(r, 6000)); return !!document.querySelector('#lead')",
       }),
@@ -813,6 +891,7 @@ describe("scriptVerdicts", () => {
     expect(late?.summary).toMatch(/stops waiting after 5 s/);
     expect(
       ids({
+        ...click,
         source: "await new Promise((r) => setTimeout(r, 1000)); return true",
       }),
     ).toEqual(["SCR-OK"]);
@@ -823,6 +902,47 @@ describe("scriptVerdicts", () => {
         source: "await new Promise((r) => setTimeout(r, 6000)); return true",
       }),
     ).not.toContain("SCR-23");
+  });
+
+  it("SCR-23/5x: a rule script has 500 ms per try, 15 tries, and what no answer does depends on the release", () => {
+    const waits = (ms: number, over: Partial<ScriptEntry> = {}) =>
+      scriptVerdicts(
+        entry({
+          source: `await new Promise((r) => setTimeout(r, ${ms})); return true`,
+          ...over,
+        }),
+      )[0];
+    expect(waits(400)?.ruleId).toBe("SCR-OK");
+    const row = waits(600, { ruleFailsAlone: "after" });
+    expect(row).toMatchObject({ ruleId: "SCR-23", inferred: true });
+    expect(row?.summary).toMatch(/15 times, gives each try 500 ms/);
+    expect(row?.summary).toMatch(/the rule is then not met\.$/);
+    expect(row?.summary).not.toMatch(/5 s/);
+    expect(waits(600, { ruleFailsAlone: "before" })?.summary).toMatch(
+      /the check of every rule then stops/,
+    );
+    const rule: InventoryFile = {
+      name: "rule.json",
+      json: [
+        {
+          id: "r",
+          definition: {
+            type: "condition",
+            left: { source: "customScript", key: "return true" },
+          },
+        },
+      ],
+    };
+    for (const [release, change] of [
+      ["5.2.4", "before"],
+      ["5.2.5", "after"],
+      [undefined, "unknown"],
+    ] as const) {
+      expect(
+        inventory("5.x", [rule], "injected", "unknown", release)[0]
+          ?.ruleFailsAlone,
+      ).toBe(change);
+    }
   });
 
   it("SCR-23/5x: a script that polls in a loop with setTimeout may outlast the player's 5 s; a loop of plain awaits is fine", () => {
@@ -1100,7 +1220,203 @@ describe("scriptVerdicts", () => {
     expect(ids({ ...augmentation, source: "return { tier: 'gold' }" })).toEqual(
       ["SCR-OK"],
     );
-    expect(ids({ ...augmentation, source: "return null" })).toEqual(["SCR-OK"]);
+    expect(
+      ids({
+        ...augmentation,
+        source: "if (!window.x) return null; return { tier: 'gold' }",
+      }),
+    ).toEqual(["SCR-OK"]);
+  });
+
+  it("SCR-04/5x: a DOM_CHANGE script that returns nothing or null, which the player skips without a word, is a candidate; a null script is SCR-01", () => {
+    const change = (scriptContent: unknown) => {
+      const [script] = inventory("5.x", [
+        {
+          name: "application-script.json",
+          json: [{ id: "s", executeOn: "DOM_CHANGE", scriptContent }],
+        },
+      ]);
+      return scriptVerdicts(script as ScriptEntry);
+    };
+    for (const source of ["return null", "document.title = 'x'"]) {
+      expect(change(source), source).toMatchObject([
+        { ruleId: "SCR-04", status: "fail", inferred: true },
+      ]);
+    }
+    expect(change(null)).toMatchObject([
+      { ruleId: "SCR-01", summary: expect.stringMatching(/is not text/) },
+    ]);
+  });
+
+  it("SCR-05/5x: a load script using apty needs a top-page or apty test, as the iframes' runs get no apty", () => {
+    const load = (scriptContent: string, mode: "extension" | "injected") => {
+      const [script] = inventory(
+        "5.x",
+        [
+          {
+            name: "application-script.json",
+            json: [{ id: "s", executeOn: "APPLICATION_LOAD", scriptContent }],
+          },
+        ],
+        mode,
+      );
+      return scriptVerdicts(script as ScriptEntry).map((v) => v.ruleId);
+    };
+    const read = "await apty.getWindowVar('user.id');";
+    for (const mode of ["extension", "injected"] as const) {
+      expect(load(read, mode)).toEqual(["SCR-05"]);
+      for (const guard of [
+        "if (window.top !== window) return;",
+        "if (window.self === window.top)",
+        "if (typeof apty === 'undefined') return;",
+        "if (!apty) return;",
+      ]) {
+        expect(load(`${guard} ${read}`, mode), guard).toEqual(["SCR-OK"]);
+      }
+    }
+  });
+
+  describe("4.x custom-js.js, the application script", () => {
+    const app = (
+      text: string,
+      mode: "extension" | "injected" = "extension",
+      world: "page" | "apty-frame" | "unknown" = "unknown",
+      release = "4.29.4",
+    ) => {
+      const [script] = inventory(
+        "4.x",
+        [{ name: "custom-js.js", text }],
+        mode,
+        world,
+        release,
+      );
+      return scriptVerdicts(script as ScriptEntry);
+    };
+
+    it("SCR-01: the not-found answer or an empty file means no script; another error page runs as code", () => {
+      const notFound = '{"message":"No data found","status":404}';
+      expect(app(notFound)).toMatchObject([
+        { status: "pass", summary: expect.stringMatching(/runs none/) },
+      ]);
+      expect(app("")[0]?.status).toBe("pass");
+      expect(app(notFound, "injected")).toMatchObject([
+        { status: "pass", summary: expect.stringMatching(/logs one script/) },
+      ]);
+      expect(app("<html>502</html>")).toMatchObject([
+        { ruleId: "SCR-01", status: "fail" },
+      ]);
+    });
+
+    it("SCR-02: is read as ES2018 in every release, in both modes", () => {
+      for (const mode of ["extension", "injected"] as const) {
+        expect(app("const a = window?.b", mode)).toMatchObject([
+          { ruleId: "SCR-02", fix: expect.stringMatching(/ES2018/) },
+        ]);
+      }
+    });
+
+    it("SCR-06: document is the player's own frame's when injected with the isolation bundle; window.parent.document is the page's", () => {
+      const own = "document.title = 'x'";
+      expect(app(own, "injected", "apty-frame")).toMatchObject([
+        {
+          ruleId: "SCR-06",
+          status: "fail",
+          fix: expect.stringMatching(/window\.parent\.document/),
+        },
+      ]);
+      expect(app(own, "injected")[0]?.status).toBe("unknown");
+      expect(app(own, "injected", "page")[0]?.ruleId).toBe("SCR-OK");
+      expect(app(own)[0]?.ruleId).toBe("SCR-OK");
+      expect(
+        app("window.parent.document.title = 'x'", "injected", "apty-frame")[0]
+          ?.ruleId,
+      ).toBe("SCR-OK");
+    });
+
+    it("SCR-20: has sendUserAction and no flow calls", () => {
+      expect(app("letzNavApi.sendUserAction('ABC123')")[0]?.ruleId).toBe(
+        "SCR-OK",
+      );
+      expect(app("letzNavApi.flow.goto(2)")).toMatchObject([
+        { ruleId: "SCR-20", summary: expect.stringMatching(/flow\.goto/) },
+      ]);
+    });
+  });
+
+  it("lists the element, click and validator scripts of the tooltips, launchers and validations given", () => {
+    const element = {
+      identificationType: "CUSTOM_SCRIPT",
+      customScript: "return document.querySelectorAll('a')",
+    };
+    const v5 = inventory(
+      "5.x",
+      [
+        {
+          name: "tooltip.json",
+          json: [{ sourceId: "t", name: "Tip", element }],
+        },
+        {
+          name: "launcher.json",
+          json: [
+            {
+              sourceId: "l",
+              element,
+              launcherAction: {
+                launcherType: "CUSTOM_SCRIPT",
+                script: "return apty.getWindowVar('a')",
+              },
+            },
+          ],
+        },
+        {
+          name: "validation.json",
+          json: [
+            {
+              sourceId: "v",
+              isCustomScriptValidatorEnabled: true,
+              customScriptValidator: "return context.formFields.length > 0",
+            },
+          ],
+        },
+      ],
+      "extension",
+    );
+    expect(
+      v5.map((s) => [
+        s.owner,
+        s.kind,
+        ...scriptVerdicts(s).map((v) => v.ruleId),
+      ]),
+    ).toEqual([
+      ['Tooltip "Tip"', "element", "SCR-24"],
+      ['Launcher "l"', "element", "SCR-24"],
+      ['Launcher "l"', "click", "SCR-OK"],
+      ['Validation "v"', "validator", "SCR-25"],
+    ]);
+    const v4 = inventory(
+      "4.x",
+      [
+        {
+          name: "validation.json",
+          json: [
+            {
+              id: 7,
+              elementIdentificationType: 2,
+              customScript: "return null",
+              validators: [
+                { type: 1 },
+                { type: 3, code: "return context.formFields?.length > 0" },
+              ],
+            },
+          ],
+        },
+      ],
+      "extension",
+    );
+    expect(v4.map((s) => [s.kind, scriptVerdicts(s)[0]?.ruleId])).toEqual([
+      ["element", "SCR-OK"],
+      ["validator", "SCR-02"],
+    ]);
   });
 
   it("SCR-07/5x: an application script setting a page global from the isolated world", () => {

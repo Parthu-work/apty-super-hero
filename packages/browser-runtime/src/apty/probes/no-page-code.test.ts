@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readMainWorldInPage } from "./page-readers";
-import { readDevModeUserInPage, readUserValueInPage } from "./tab-page";
+import { readDevModePanelInPage, readUserValueInPage } from "./tab-page";
 
 const win = window as unknown as Record<string, unknown>;
 
@@ -132,20 +132,58 @@ describe("the 5.x dev-mode User Id (C-16)", () => {
 
   it("reads it from the widget's nested open shadow roots only with dev mode set to the literal 'true'", () => {
     widgetShowing("ap-0001");
-    expect(readDevModeUserInPage()).toEqual({ devMode: false });
+    expect(readDevModePanelInPage()).toEqual({ devMode: false });
     localStorage.setItem("apty_player_dev_mode", "TRUE");
-    expect(readDevModeUserInPage()).toEqual({ devMode: false });
+    expect(readDevModePanelInPage()).toEqual({ devMode: false });
     localStorage.setItem("apty_player_dev_mode", "true");
-    expect(readDevModeUserInPage()).toEqual({
+    expect(readDevModePanelInPage()).toEqual({
       devMode: true,
       userId: "ap-0001",
     });
   });
 
+  const panelShowing = (html: string) => {
+    const host = document.createElement("div");
+    host.attachShadow({ mode: "open" }).innerHTML = html;
+    document.body.append(host);
+    localStorage.setItem("apty_player_dev_mode", "true");
+    return readDevModePanelInPage();
+  };
+
+  it("reads the connected segments and rules as the older panel shows them, a line per name", () => {
+    expect(
+      panelShowing(
+        `<div><p data-qa="apty-widget-dev-mode-user-id">ap-1</p></div>
+        <div><p>Connected segments</p><p>Sales</p><p>EMEA</p></div>
+        <div><p>Connected rules</p><p>No rules connected</p></div>`,
+      ),
+    ).toEqual({
+      devMode: true,
+      userId: "ap-1",
+      segments: ["Sales", "EMEA"],
+      rules: [],
+    });
+  });
+
+  it("reads them as the newer panel shows them, a chip per name", () => {
+    expect(
+      panelShowing(
+        `<div><span>Connected segments</span><p>None</p></div>
+        <div><span>Connected rules</span><div>
+          <div class="MuiChip-root"><span>On orders</span></div><div class="MuiChip-root"><span>Is admin</span></div>
+        </div></div>`,
+      ),
+    ).toEqual({
+      devMode: true,
+      segments: [],
+      rules: ["On orders", "Is admin"],
+    });
+  });
+
   it("gives no ID while the panel shows its placeholder or is closed", () => {
     localStorage.setItem("apty_player_dev_mode", "true");
-    expect(readDevModeUserInPage()).toEqual({ devMode: true });
+    expect(readDevModePanelInPage()).toEqual({ devMode: true });
     widgetShowing("—");
-    expect(readDevModeUserInPage()).toEqual({ devMode: true });
+    expect(readDevModePanelInPage()).toEqual({ devMode: true });
   });
 });

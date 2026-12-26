@@ -1,7 +1,7 @@
 import type { RegexOutcome } from "@apty/agent-core";
 import { describe, expect, it } from "vitest";
 import type { GroupOutput } from "./check-group";
-import { capture, evidenceFrom } from "./diagnosis-test-utils";
+import { capture, evidenceFrom, snippet4x } from "./diagnosis-test-utils";
 import forms from "./fixtures/content-4x/form.json";
 import validations from "./fixtures/content-4x/validation.json";
 import type { Rec } from "./pack-kit";
@@ -82,6 +82,20 @@ describe("4.x validation rows (VD4)", () => {
     );
     expect(row(out, "VD4-V4-09")?.reason).toMatch(/starts blocked/);
     expect(row(out, "VD4-V4-09", `${VALIDATION}:set`)).toBeUndefined();
+  });
+
+  it.each([
+    ["4.29.4", "On Client 4.29.4"],
+    ["4.29.16", "On Client 4.29.16"],
+    ["4.29.17", undefined],
+    ["4.30.0", "Before Client 4.29.17"],
+  ])("V4-09: on Client %s, a set released while its field is out of view: %s", (release, words) => {
+    const reason = row(
+      run(undefined, undefined, { snippet: snippet4x(release) }),
+      "VD4-V4-09",
+    )?.reason;
+    if (words) expect(reason).toContain(words);
+    else expect(reason).not.toContain("out of view");
   });
 
   it("V4-01: unlike tooltips, an empty time zone is read as Local, so the validation is not hidden", () => {

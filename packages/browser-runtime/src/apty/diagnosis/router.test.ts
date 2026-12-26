@@ -8,7 +8,6 @@ import {
   routeCheck,
   routeSymptom,
   routeSymptoms,
-  routesToCheck,
   withKindTyposFixed,
 } from "./router";
 
@@ -50,6 +49,11 @@ describe("routeSymptom", () => {
     ["the learning path disappeared from the widget", "checklist", undefined],
     [
       "help library item is not showing in the widget",
+      "knowledgeContent",
+      undefined,
+    ],
+    [
+      "the resources tab is not showing in the widget",
       "knowledgeContent",
       undefined,
     ],
@@ -368,6 +372,15 @@ describe("routeSymptom", () => {
     expect(routeSymptom("I can't select any elements in Studio")).toEqual({
       packId: "page-readiness",
     });
+    // Desktop Studio is a desktop program: no page check can answer for it.
+    for (const message of [
+      "I can't select any elements in Desktop Studio",
+      "the tooltip is not showing in the Desktop Widget",
+      "the widget is not visible in the iOS app",
+    ]) {
+      expect(routeSymptom(message)).toBeUndefined();
+      expect(routeSymptoms(message)).toEqual([]);
+    }
     expect(routeSymptom("I can't find the checklist in the widget")).toEqual({
       packId: "content-not-visible",
       kind: "checklist",
@@ -615,7 +628,9 @@ describe("routeSymptoms: Phase 2 wording (ALL-FEATURES step 4)", () => {
       "S-LAUNCHER",
     );
     expect(symptoms("the validation is not firing in studio")).toEqual([]);
-    expect(routesToCheck("the email validation is not firing")).toBe(true);
+    expect(symptoms("the email validation is not firing")).toContain(
+      "S-VALIDATION",
+    );
   });
 });
 
@@ -721,7 +736,7 @@ describe("routeSymptoms: Phase 3 wording (ALL-FEATURES Phase 3 step 3)", () => {
     expect(
       symptoms("the announcement preview is not showing in studio"),
     ).toEqual([]);
-    expect(routesToCheck("the reminder never fires")).toBe(true);
+    expect(symptoms("the reminder never fires")).not.toEqual([]);
   });
 });
 

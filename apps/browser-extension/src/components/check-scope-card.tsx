@@ -2,7 +2,7 @@
  * Options → General: what the Agent can and cannot check, generated from
  * the symptoms its router enables and its hand-off topics.
  */
-import { checkedTopics, handoffTopics } from "@apty/agent-core";
+import { checkedTopics, HANDOFF_IDS } from "@apty/agent-core";
 import {
   Card,
   CardContent,
@@ -14,7 +14,6 @@ import { useTranslation } from "@apty/ui/i18n/context";
 import { ListChecks } from "lucide-react";
 
 const CHECKED = checkedTopics();
-const HANDOFFS = handoffTopics();
 
 export function CheckScopeCard() {
   const { t } = useTranslation();
@@ -47,13 +46,9 @@ export function CheckScopeCard() {
           <h3 id="check-scope-cannot" className="font-medium text-foreground">
             {t("checkScope.cannot")}
           </h3>
-          {HANDOFFS.some((topic) => !topic.ready) && (
-            <p className="text-muted-foreground">
-              {t("checkScope.handoffPartial")}
-            </p>
-          )}
+          <p className="text-muted-foreground">{t("checkScope.handoffNote")}</p>
           <ul className="list-disc space-y-0.5 pl-5 text-foreground">
-            {HANDOFFS.map(({ id }) => (
+            {HANDOFF_IDS.map((id) => (
               <li key={id}>{t(`checkScope.handoff.${id}`)}</li>
             ))}
           </ul>

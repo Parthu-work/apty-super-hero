@@ -3,6 +3,7 @@ import { RULE_LABELS } from "../apty/coverage/rule-labels.js";
 import {
   askDaptyPolicy,
   BUILT_IN_ASK_DAPTY,
+  classifierSendsNames,
   customModelsAllowed,
   disabledRules,
   domConfigRetentionDays,
@@ -206,6 +207,18 @@ describe("domReadinessV2 (DR1 S7, D-DR10)", () => {
     const invalid = orgPolicyStateOf({ domReadinessV2: "yes" });
     expect(invalid.kind).toBe("invalid");
     expect(domReadinessV2Enabled(invalid)).toBe(false);
+  });
+});
+
+describe("classifierSendsNames", () => {
+  it("is on by default, off when set so, and off under an invalid policy", () => {
+    expect(classifierSendsNames({ kind: "none" })).toBe(true);
+    expect(
+      classifierSendsNames(orgPolicyStateOf({ classifierSendsNames: false })),
+    ).toBe(false);
+    const invalid = orgPolicyStateOf({ classifierSendsNames: "no" });
+    expect(invalid.kind).toBe("invalid");
+    expect(classifierSendsNames(invalid)).toBe(false);
   });
 });
 

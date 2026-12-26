@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkedTopics, HANDOFF_IDS, handoffTopics } from "./scope.js";
+import { checkedTopics } from "./scope.js";
 import { ENABLED_SYMPTOMS } from "./symptoms.js";
 
 describe("the panel's topics", () => {
@@ -14,14 +14,5 @@ describe("the panel's topics", () => {
       checkedTopics().find((topic) => topic.symptom === symptom)?.versions;
     expect(versionsOf("S-ONBOARD")).toEqual(["4.x"]);
     expect(versionsOf("S-WIDGET")).toEqual(["4.x", "5.x"]);
-  });
-
-  it("are ready only for the hand-offs the caller says it answers", () => {
-    expect(handoffTopics().some((topic) => topic.ready)).toBe(false);
-    const topics = handoffTopics(new Set(["SSO"]));
-    expect(topics).toHaveLength(HANDOFF_IDS.length);
-    expect(topics.filter((topic) => topic.ready)).toEqual([
-      { id: "SSO", ready: true },
-    ]);
   });
 });

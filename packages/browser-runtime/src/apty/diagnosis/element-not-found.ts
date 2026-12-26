@@ -15,7 +15,11 @@
  * of the Ask Dapty brief), so it is "not checked here", not broken.
  */
 
-import { constantScreenToken, hasRedactionPlaceholder } from "@apty/agent-core";
+import {
+  constantScreenToken,
+  hasRedactionPlaceholder,
+  VERIFIED_ON,
+} from "@apty/agent-core";
 import type {
   BrokenHostCause,
   DomConfigSchema,
@@ -25,6 +29,7 @@ import type {
 import { isValueDynamic } from "@apty/dom-snapshot";
 import type { ElementProbe, FrameProbe } from "../element-probe.js";
 import { type RegexRunner, regexRunner } from "../regex/runner.js";
+import { PAGE_5X } from "./cards-5x.js";
 import {
   ancestorAsk5x,
   ancestorMatch5x,
@@ -57,6 +62,7 @@ import {
   languageBound,
   type SelectorFormat,
 } from "./selector-language.js";
+import { stepWaitText5x } from "./step-play-5x.js";
 import {
   captureAsk,
   captureFinding,
@@ -86,16 +92,14 @@ import {
   type Verdict,
 } from "./types.js";
 
-const SELECTOR_CARD = "1496286045";
-const CARD_STEP = "1496351578";
-const CARD_DUPLICATE = "1496907796";
-const CARD_WRONG_ELEMENT = "1496580223";
-const CARD_RELOAD = "1496875045";
-const CARD_SHADOW = "1496973357";
-const CARD_IFRAME = "1496612922";
-const CARD_SCROLL = "1496253303";
-const VERIFIED_ON =
-  "5.x code, commit 4c406d5, 2026-09-22, and support cases; not runtime-verified";
+const SELECTOR_CARD = PAGE_5X.selector;
+const CARD_STEP = PAGE_5X.step;
+const CARD_DUPLICATE = PAGE_5X.duplicateMatch;
+const CARD_WRONG_ELEMENT = PAGE_5X.wrongElement;
+const CARD_RELOAD = PAGE_5X.reload;
+const CARD_SHADOW = PAGE_5X.shadow;
+const CARD_IFRAME = PAGE_5X.frame;
+const CARD_SCROLL = PAGE_5X.scroll;
 const APP_DATA = "app-data.json";
 const APP_LOCALES = "application-locales.json";
 
@@ -157,6 +161,8 @@ interface Part {
   screenToken?: unknown;
   /** A 5.x attached step set to show outside the viewport: the player skips its visibility test (R1-m9). */
   skipsHitTest?: true;
+  /** A 5.x attached step's "Auto scroll to balloon" (`scrollToElement`), when the file says. */
+  autoScroll?: boolean;
 }
 
 function where(part: Part): string {
@@ -217,17 +223,20 @@ export function stepFileFor(
   );
 }
 
+function stepRows(stepFile: unknown): Rec[] {
+  const roots = Array.isArray(stepFile)
+    ? records(stepFile)
+    : records([stepFile]);
+  // The player's step file is a list of steps (cdn-reader-api.ts:73-84);
+  // a list of workflows that each hold `steps` is read too.
+  return roots.some((r) => Array.isArray(r.steps))
+    ? roots.flatMap((r) => records(r.steps))
+    : roots;
+}
+
 function partsOf(kind: ElementKind, item: Rec, stepFile?: unknown): Part[] {
   if (kind === "workflow") {
-    const roots = Array.isArray(stepFile)
-      ? records(stepFile)
-      : records([stepFile]);
-    // The player's step file is a list of steps (cdn-reader-api.ts:73-84);
-    // a list of workflows that each hold `steps` is read too.
-    const steps = roots.some((r) => Array.isArray(r.steps))
-      ? roots.flatMap((r) => records(r.steps))
-      : roots;
-    return steps.map((step, i) => ({
+    return stepRows(stepFile).map((step, i) => ({
       part: "step",
       n: i + 1,
       element: step.element,
@@ -235,6 +244,9 @@ function partsOf(kind: ElementKind, item: Rec, stepFile?: unknown): Part[] {
       // flow-step.mapper.ts:172: disablePerformHit is showWhenOutsideViewPort.
       ...(step.showWhenOutsideViewPort === true
         ? { skipsHitTest: true as const }
+        : {}),
+      ...(typeof step.scrollToElement === "boolean"
+        ? { autoScroll: step.scrollToElement }
         : {}),
     }));
   }
@@ -727,13 +739,36 @@ function lookupFinding(
     );
   }
   if (chosen && !chosen.inViewport) {
+    // use-attached-step.controller.ts:25-46: the player scrolls to it itself;
+    // AttachedStep.tsx:102-109: a step shown outside the viewport needs no scroll.
+    if (part.autoScroll || part.skipsHitTest) {
+      return {
+        gates: [
+          gate(
+            "lookup",
+            "pass",
+            "SEL-10",
+            "outOfViewHandled",
+            `${label}: the selector matches one rendered element outside the visible part of the page, and ${part.autoScroll ? "the player scrolls to it when the step starts (Auto scroll to balloon is on)" : "the step is set to show even then"}, so it needs no scroll of its own.`,
+            base,
+            [counted],
+            CARD_SCROLL,
+          ),
+        ],
+        causes: [],
+        nexts: [],
+      };
+    }
+    const off = part.autoScroll === false;
     return fail(
       "SEL-10",
       "outOfView",
-      `${label}: the selector matches one rendered element, but it is outside the visible part of the page.`,
-      base,
+      `${label}: the selector matches one rendered element, but it is outside the visible part of the page${off ? ", and the step does not scroll to it" : ""}.`,
+      off ? { ...base, variant: "autoScrollOff" } : base,
       CARD_SCROLL,
-      "Scroll the element into view first, or add a scroll before the step as the KB card describes.",
+      off
+        ? "In Studio, open the step's settings, turn on Auto scroll to balloon and publish. A scripted scroll before the step is needed only if the page scrolls in a way the browser cannot."
+        : "Scroll the element into view first.",
     );
   }
   return {
@@ -1295,7 +1330,7 @@ function finish(
   return {
     packId: "element-not-found",
     cardPageId: SELECTOR_CARD,
-    verifiedOn: VERIFIED_ON,
+    verifiedOn: VERIFIED_ON.element,
     subject: {
       kind: q.kind,
       ...(q.query ? { query: q.query } : {}),
@@ -1683,7 +1718,7 @@ async function checkElementNotFound(
   const elsewhere = gates.filter((g) => g.reason === "noMatchHere").length;
   const several = chosen.length > 1;
   const foundOne = `The stored selector${several ? "s" : ""} of "${name}" find${several ? "" : "s"} exactly one rendered element on this page`;
-  const verdict: Verdict =
+  const decided: Verdict =
     causes.length === 0 && elsewhere > 0
       ? {
           status: "candidates",
@@ -1715,6 +1750,18 @@ async function checkElementNotFound(
               causes: [],
               nextCheck: "checkTiming",
             };
+  // Only a workflow step is looked for against a clock (`ipc.service.ts:343-394`).
+  const verdict: Verdict =
+    kind === "workflow" && decided.nextCheck === "checkTiming"
+      ? {
+          ...decided,
+          nextCheck: "checkStepTiming",
+          stepWait: stepWaitText5x(
+            evidence,
+            (q.step ? stepRows(stepFile)[q.step - 1] : undefined) ?? {},
+          ),
+        }
+      : decided;
   return finish(q, evidence, gates, verdict, {
     name,
     matched: [name],
@@ -1808,6 +1855,7 @@ const MATCHED: ReadonlySet<string> = new Set([
   "severalMatches",
   "notRendered",
   "outOfView",
+  "outOfViewHandled",
 ]);
 
 /** The selector the player runs for an element, in its own syntax; a custom script is code and is left out. */

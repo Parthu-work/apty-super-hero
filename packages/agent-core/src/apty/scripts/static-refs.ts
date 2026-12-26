@@ -26,6 +26,10 @@ export interface ScriptFacts {
   returnKinds: ReturnKind[];
   /** `apty` is used. */
   usesApty: boolean;
+  /** SCR-05: the script tests for the top frame or for `apty` itself before it uses `apty`. */
+  guardsApty: boolean;
+  /** The script uses `document` or `window.document`: the document of the frame it runs in. */
+  usesDocument: boolean;
   /** Page globals read through `window.x` (or `globalThis`, `self`) that are not DOM or JavaScript built-ins. */
   windowReads: string[];
   /** Names the script uses without declaring them, that are not DOM, browser or JavaScript built-ins: the page's own globals (`g_form`, `jQuery`). */
@@ -514,12 +518,57 @@ function declaredNames(body: Node): Set<string> {
   return out;
 }
 
+const TOP_WINDOWS = new Set([
+  "top",
+  "window.top",
+  "self.top",
+  "parent",
+  "window.parent",
+]);
+const OWN_WINDOWS = new Set(["window", "self", "window.self", "globalThis"]);
+
+const isApty = (node: Node | undefined): boolean => {
+  const n = node as (Node & Record<string, unknown>) | undefined;
+  return n?.type === "UnaryExpression" && n.operator === "!"
+    ? isApty(n.argument as Node)
+    : n?.type === "Identifier" && n.name === "apty";
+};
+
+/** `window.top === window`, `window.frameElement`, `typeof apty`, `if (apty)`, `apty && …`, `apty?.…`. */
+function isAptyGuard(n: Node & Record<string, unknown>): boolean {
+  switch (n.type) {
+    case "BinaryExpression": {
+      const sides = [n.left, n.right].map((s) => memberPath(s as Node) ?? "");
+      return (
+        /^[!=]==?$/.test(n.operator as string) &&
+        sides.some((s) => TOP_WINDOWS.has(s)) &&
+        sides.some((s) => OWN_WINDOWS.has(s))
+      );
+    }
+    case "UnaryExpression":
+      return n.operator === "typeof" && isApty(n.argument as Node);
+    case "IfStatement":
+    case "ConditionalExpression":
+      return isApty(n.test as Node);
+    case "LogicalExpression":
+      return isApty(n.left as Node);
+    case "MemberExpression":
+      return (
+        (n.optional === true && isApty(n.object as Node)) ||
+        memberPath(n) === "window.frameElement"
+      );
+    default:
+      return false;
+  }
+}
+
 /** The variables the script uses but never declares, that no page lacks. */
 function freeGlobals(
   body: Node,
   version: AptyVersion,
-): { names: string[]; guarded: string[] } {
+): { names: string[]; guarded: string[]; document: boolean } {
   const declared = declaredNames(body);
+  let document = false;
   const out = new Set<string>();
   // A typeof operand is read safely (`typeof module === 'undefined'`); the
   // same name used elsewhere is still read (`typeof g_form !== 'undefined'
@@ -549,6 +598,7 @@ function freeGlobals(
     }
     if (n.type === "Identifier") {
       const name = n.name as string;
+      if (name === "document" && !declared.has(name)) document = true;
       if (
         !declared.has(name) &&
         !isBuiltIn(name, version) &&
@@ -573,6 +623,7 @@ function freeGlobals(
   return {
     names: [...out],
     guarded: [...out].filter((name) => guarded.has(name)),
+    document,
   };
 }
 
@@ -996,6 +1047,8 @@ export function staticFacts(
     awaits: false,
     returnKinds: [],
     usesApty: false,
+    guardsApty: false,
+    usesDocument: globals.document,
     windowReads: [],
     globalReads: globals.names,
     guardedReads: globals.guarded,
@@ -1062,6 +1115,8 @@ export function staticFacts(
       }
     }
     if (n.type === "Identifier" && n.name === "apty") facts.usesApty = true;
+    if (isAptyGuard(n)) facts.guardsApty = true;
+    if (memberPath(node) === "window.document") facts.usesDocument = true;
     if (n.type === "AssignmentExpression") {
       written.add(n.left as Node);
       const left = n.left as Node & Record<string, unknown>;

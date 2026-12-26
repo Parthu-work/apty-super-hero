@@ -66,7 +66,7 @@ import { DaptyEvidenceExport } from "./dapty-evidence-export";
 import { GetEvidence } from "./get-evidence";
 import { useActiveSiteHost, useKbVersionsTick } from "./kb-version-control";
 import { useMarkIssue } from "./use-mark-issue";
-import { VerdictFeedback } from "./verdict-feedback";
+import { VerdictFeedback, verdictKeysOf } from "./verdict-feedback";
 
 const PACKS = new Set([
   "content-not-visible",
@@ -396,6 +396,12 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
   "LOG-04": {
     summary: "checkPack.rule.LOG-04.summary",
     fix: "checkPack.rule.LOG-04.fix",
+    variants: {
+      "4x": {
+        summary: "checkPack.rule.LOG-04-4x.summary",
+        fix: "checkPack.rule.LOG-04-4x.fix",
+      },
+    },
   },
   "LOG-05": {
     summary: "checkPack.rule.LOG-05.summary",
@@ -404,6 +410,62 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
   "LOG-06": {
     summary: "checkPack.rule.LOG-06.summary",
     fix: "checkPack.rule.LOG-06.fix",
+  },
+  "LOG-08": {
+    summary: "checkPack.rule.LOG-08.summary",
+    fix: "checkPack.rule.LOG-08.fix",
+  },
+  "LOG-09": {
+    summary: "checkPack.rule.LOG-09.summary",
+    fix: "checkPack.rule.LOG-09.fix",
+  },
+  "LOG-10": {
+    summary: "checkPack.rule.LOG-10.summary",
+    fix: "checkPack.rule.LOG-10.fix",
+  },
+  "LOG-11": {
+    summary: "checkPack.rule.LOG-11.summary",
+    fix: "checkPack.rule.LOG-11.fix",
+  },
+  "LOG-12": {
+    summary: "checkPack.rule.LOG-12.summary",
+    fix: "checkPack.rule.LOG-12.fix",
+  },
+  "LOG-13": {
+    summary: "checkPack.rule.LOG-13.summary",
+    fix: "checkPack.rule.LOG-13.fix",
+  },
+  "LOG-14": {
+    summary: "checkPack.rule.LOG-14.summary",
+    fix: "checkPack.rule.LOG-14.fix",
+  },
+  "LOG-15": {
+    summary: "checkPack.rule.LOG-15.summary",
+    fix: "checkPack.rule.LOG-15.fix",
+  },
+  "LOG-16": {
+    summary: "checkPack.rule.LOG-16.summary",
+    fix: "checkPack.rule.LOG-16.fix",
+  },
+  "LOG-17": {
+    summary: "checkPack.rule.LOG-17.summary",
+    fix: "checkPack.rule.LOG-17.fix",
+  },
+  "LOG-18": {
+    summary: "checkPack.rule.LOG-18.summary",
+    fix: "checkPack.rule.LOG-18.fix",
+  },
+  "LOG-19": {
+    summary: "checkPack.rule.LOG-19.summary",
+    fix: "checkPack.rule.LOG-19.fix",
+  },
+  "LOG-20": {
+    summary: "checkPack.rule.LOG-20.summary",
+    fix: "checkPack.rule.LOG-20.fix",
+  },
+  "LOG-21": {
+    summary: "checkPack.rule.LOG-21.summary",
+    fix: "checkPack.rule.LOG-21.fix",
   },
   "SEL-02": {
     summary: "checkPack.rule.SEL-02.summary",
@@ -442,6 +504,12 @@ const CAUSE_TEXT: Partial<Record<RuleId, CauseKeys>> = {
   "SEL-10": {
     summary: "checkPack.rule.SEL-10.summary",
     fix: "checkPack.rule.SEL-10.fix",
+    variants: {
+      autoScrollOff: {
+        summary: "checkPack.rule.SEL-10-autoScrollOff.summary",
+        fix: "checkPack.rule.SEL-10-autoScrollOff.fix",
+      },
+    },
   },
   "SEL-11": {
     summary: "checkPack.rule.SEL-11.summary",
@@ -758,6 +826,7 @@ function VerdictFooter({
         result.verdict.status === "no_cause_in_data"
           ? "checkPack.provenanceNoCause"
           : "checkPack.provenance",
+        { source: result.verifiedOn },
       )
     : t("checkPack.provenanceDapty");
   return (
@@ -1312,7 +1381,10 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
           note={result.notInVersion}
           {...(result.subject.query ? { query: result.subject.query } : {})}
         />
-        <VerdictFeedback result={result} answerId={props.tool.toolCallId} />
+        <VerdictFeedback
+          keys={verdictKeysOf(result)}
+          answerId={props.tool.toolCallId}
+        />
       </>
     );
 
@@ -1393,7 +1465,12 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
       </div>
       {result.namedAs && (
         <p className="text-sm text-foreground" data-testid="named-as">
-          {t("checkPack.namedAs", { ...result.namedAs, kind })}
+          {t(
+            result.namedAs.nearest
+              ? "checkPack.namedAsNearest"
+              : "checkPack.namedAs",
+            { typed: result.namedAs.typed, name: result.namedAs.name, kind },
+          )}
         </p>
       )}
       {/* The item's own cause leads; the case's other findings follow it. */}
@@ -1442,6 +1519,8 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
           <p className="text-sm text-foreground">
             <span className="font-medium">{t("checkPack.nextCheck")}: </span>
             {t(`checkPack.next.${verdict.nextCheck}`)}
+            {verdict.stepWait &&
+              ` ${t("checkPack.stepWait", { wait: verdict.stepWait })}`}
           </p>
         )}
         {(verdict.nextCheck === "askPlayerVersion" ||
@@ -1596,7 +1675,10 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
               : []),
         ].join("\n")}
       />
-      <VerdictFeedback result={result} answerId={props.tool.toolCallId} />
+      <VerdictFeedback
+        keys={verdictKeysOf(result)}
+        answerId={props.tool.toolCallId}
+      />
     </section>
   );
 }

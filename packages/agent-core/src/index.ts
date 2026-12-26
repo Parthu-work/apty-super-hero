@@ -76,8 +76,6 @@ export {
   checkedTopics,
   HANDOFF_IDS,
   type HandoffId,
-  type HandoffTopic,
-  handoffTopics,
 } from "./apty/coverage/scope.js";
 export {
   CASE_SYMPTOMS,
@@ -130,19 +128,42 @@ export {
 export { hasRedactionPlaceholder } from "./apty/redaction-placeholder.js";
 export type { RegexOutcome, RegexOutcomes } from "./apty/regex.js";
 export {
+  type Change5x,
+  CODE_PINS,
+  changedIn5x,
+  inactiveSegmentsLeaveFile,
+  NEW_PANEL_FROM,
+  RULE_FAILS_ALONE_FROM,
   RULES_ISOLATED_FROM,
   releaseAtLeast,
+  SAVED_WEEKDAYS_FROM,
   SPLIT_WAIT_FROM,
   STEP_WAIT_TIME_FROM,
+  savedWeekdayOffset,
   splitAttempts,
+  USER_FILE_RETRIED_FROM,
+  VERIFIED_ON,
   WIDGET_DISPLAY_PER_ENVIRONMENT_FROM,
 } from "./apty/releases.js";
 export {
   ANNOUNCE_NO_SEGMENT_HIDDEN_FROM,
+  ANY_HOST_FROM,
+  ANY_HOST_OPTIONAL_FROM,
   AT_RISK_DROPPED_FROM,
+  type Change4x,
   changedIn4x,
   clientRelease4x,
+  DISABLE_SETS_OFFSCREEN_FROM,
+  HIDDEN_FRAMES_FROM,
+  IGNORE_DOM_FROM,
+  IGNORE_PER_CHANGE_FROM,
+  mayHaveWidgetSso,
+  NEW_TAB_FIX_FROM,
+  NONCE_FROM,
   PROD_LOGS_FROM,
+  SPA_RERUN_FROM,
+  SVAL_FROM,
+  WINDOW_VARIABLES_FROM,
 } from "./apty/releases-4x.js";
 export * as rules from "./apty/rules/index.js";
 export {
@@ -158,6 +179,7 @@ export {
   type ScriptEntry,
   type ScriptKind,
   type StepWorld4x,
+  TOOL_SCRIPT_FILES,
 } from "./apty/scripts/inventory.js";
 export {
   type ParseResult,
@@ -316,6 +338,7 @@ export {
   askDaptyPolicy,
   BUILT_IN_ASK_DAPTY,
   caseRetentionDays,
+  classifierSendsNames,
   customModelsAllowed,
   disabledRules,
   domConfigRetentionDays,

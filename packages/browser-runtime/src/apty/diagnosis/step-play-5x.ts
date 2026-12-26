@@ -4,13 +4,13 @@
  *
  * apty-dap @3f3adba, under `packages/libs/client/`:
  * - waiting: one attempt, then `timeout / 1000` attempts 1 s apart; the
- *   timeout is `optionalTimeOut` only when `enableOptional`, else 5 s
- *   (`tool-items-schema/src/mappers/flow-step.mapper.ts:47-48`;
- *   `tool-items-content-script/src/main/messaging/ipc.service.ts:331-353`).
- *   Owner B8: from 5.2.4 (a2d73e67, in `rc-5.2.4`) the "else" is the
- *   application's `widgetConfig.workflow.workflowWaitTime`, 8 s when unset
- *   (`flow-step.mapper.ts:47-50@a2d73e67`; `application.mapper.ts:54`,
- *   `constants/workflow.ts:5`);
+ *   timeout is `optionalTimeOut` only when `enableOptional`, else, from
+ *   5.2.4 (a2d73e67, owner B8), the application's
+ *   `widgetConfig.workflow.workflowWaitTime`, 8 s when unset
+ *   (`tool-items-schema/src/mappers/flow-step.mapper.ts:47-50@a2d73e67`;
+ *   `application.mapper.ts:54`, `constants/workflow.ts:5`). Admin gives a new
+ *   application 15 s (`packages/apps/core-service/src/accounts/application-config/application-config.service.ts:52`).
+ *   Before 5.2.4 it was 5 s for every application;
  * - then an optional step is skipped, any other shows as broken, and the
  *   broken card recovers once the element appears (`ipc.service.ts:354-369`);
  * - advance: each `advanceOn` value listens for its event; a click listens
@@ -45,6 +45,7 @@ import {
   STEP_WAIT_TIME_FROM,
   splitAttempts,
 } from "@apty/agent-core";
+import { card5x } from "./cards-5x.js";
 import {
   fileOf,
   jsonOf,
@@ -64,7 +65,7 @@ import type {
   GateResult,
 } from "./types.js";
 
-const CARD_PAGE_ID = "1496842241";
+/** Players before STEP_WAIT_TIME_FROM only. */
 const DEFAULT_TIMEOUT_S = 5;
 /** `DEFAULT_WORKFLOW_WAIT_TIME`, the 5.2.4 player's wait with no workflowWaitTime (`constants/workflow.ts:5`). */
 const DEFAULT_WORKFLOW_WAIT_S = 8;
@@ -153,6 +154,14 @@ function waitTimeGate(
       );
 }
 
+/** The step wait in words, for the "check the timing" line. */
+export function stepWaitText5x(evidence: ClientEvidence, step: Rec): string {
+  const { seconds, olderSeconds } = stepWait5x(evidence, step);
+  return olderSeconds === undefined
+    ? `${seconds} s`
+    : `${seconds} s (${olderSeconds} s on players before ${STEP_WAIT_TIME_FROM})`;
+}
+
 /** The wait a step's element gets before the player skips it (optional) or calls it broken. */
 export function stepWait5x(
   evidence: ClientEvidence,
@@ -198,7 +207,7 @@ const gate = (
   reason: GateResult["reason"],
   detail: string,
   params: GateResult["params"] = {},
-) => makeGate(CARD_PAGE_ID, id, status, ruleId, reason, detail, params);
+) => makeGate(card5x(ruleId), id, status, ruleId, reason, detail, params);
 
 /**
  * `WorkflowAdvanceOnClickEventSchema` (`types/workflow-step.ts:37-45`): any
@@ -463,7 +472,7 @@ export function splitTargetCauses(
       );
       causes.push({
         ruleId,
-        cardPageId: CARD_PAGE_ID,
+        cardPageId: card5x(ruleId),
         params: { name, step: order },
         summary,
         fix,

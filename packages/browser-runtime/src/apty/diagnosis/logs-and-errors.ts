@@ -5,7 +5,8 @@
  * failed-snippet logs (JA 1496678479), CSP violations (JA 1496612958), failed content requests
  * (JA 1496351651) and suspected Apty 404s (JA 1496645781). Every rule is from
  * 5.x code at 4c406d5 or support cases, not runtime-verified, so a finding
- * is never more certain than "likely".
+ * is never more certain than "likely". The messages from LOG-08 on are read
+ * from the player's code at the lines each one names.
  *
  * It reads three sources and names each one it could not read: the Apty
  * Client's service-worker logs, the Client's own calls, and the console the
@@ -15,8 +16,21 @@
  * nor CORS blocks, which the browser does not report to the page.
  */
 
+import {
+  NONCE_FROM,
+  PROD_LOGS_FROM,
+  USER_FILE_RETRIED_FROM,
+  VERIFIED_ON,
+} from "@apty/agent-core";
+import { cardOf, ownCard } from "./cards.js";
+import { PAGE_5X } from "./cards-5x.js";
 import { CHECK_PACK_FILES } from "./pack-files.js";
-import { connectionProblem, makeGate, quotedErrorText } from "./pack-kit.js";
+import {
+  connectionProblem,
+  makeGate,
+  playerVersionOfFiles,
+  quotedErrorText,
+} from "./pack-kit.js";
 import type {
   Cause,
   DiagnosisResult,
@@ -33,22 +47,26 @@ import type {
   Verdict,
 } from "./types.js";
 
-const LOGS_CARD = "1496645690";
-const CARD_APP_URLS = "1496253321";
-const CARD_CDN = "1496678479";
-const CARD_CSP = "1496612958";
-const CARD_NOT_REACHING = "1496351651";
-const CARD_404 = "1496645781";
-const VERIFIED_ON =
-  "5.x code, commit 4c406d5, 2026-09-22, and support cases; not runtime-verified";
+const LOGS_CARD = PAGE_5X.widget;
+const CARD_APP_URLS = PAGE_5X.appUrls;
+const CARD_CDN = PAGE_5X.cdn;
+const CARD_CSP = PAGE_5X.csp;
+const CARD_NOT_REACHING = PAGE_5X.notReaching;
+const CARD_404 = PAGE_5X.notFound;
 const MAX_EXCERPTS = 3;
 const MAX_EXCERPT_CHARS = 160;
 
 interface KnownMessage {
+  /** The player that logs it; none for one both do. */
+  version?: "4.x" | "5.x";
+  /** The first release that logs it. */
+  since?: string;
   ruleId: RuleId;
   reason: GateReason;
   cardPageId: string;
   pattern: RegExp;
+  /** A line with this belongs to a more precise row. */
+  unless?: RegExp;
   summary: string;
   fix: string;
 }
@@ -95,6 +113,182 @@ const KNOWN: KnownMessage[] = [
       "The injected loader could not read app-urls.json, so it never compared this URL with the environments: the request failed (network, proxy or the page's CSP), or the answer was not JSON.",
     fix: "Look at the app-urls.json request in the Network tab, and at the read of app-urls.json and the Content Security Policy rows here; allow the content host in the page's connect-src and in the proxy, then reload.",
   },
+  {
+    // `workflow-engine.service.ts:519-535@3f3adba`; the message ends with
+    // what asked for it: WIDGET, PERMALINK, ANNOUNCEMENT, LAUNCHER,
+    // AUTO_TRIGGER and others.
+    ruleId: "LOG-08",
+    version: "5.x",
+    reason: "workflowUnavailable",
+    cardPageId: ownCard("5.x", "LOG-08") ?? LOGS_CARD,
+    pattern:
+      /Workflow \S+ is unavailable \([^)]*\).{1,3}activation from \w+ aborted/i,
+    summary:
+      "The player was asked to start a workflow and turned it down: at that moment the workflow's content was not there or its visibility rules were not met, so the click or trigger did nothing.",
+    fix: "The message names the workflow and what asked for it. Ask why that workflow is not visible on this page: a launcher, announcement or link starts it only where its own segment and rules hold, and only once it is published to this environment.",
+  },
+  {
+    // `user-preference.service.ts:44-53@7136bd4` (rc-5.2.5); an older player
+    // saves over the file instead, without a message.
+    ruleId: "LOG-09",
+    version: "5.x",
+    since: USER_FILE_RETRIED_FROM,
+    reason: "userPreferenceNotSaved",
+    cardPageId: ownCard("5.x", "LOG-09") ?? LOGS_CARD,
+    pattern: /User preference not saved: the stored one could not be read/i,
+    summary:
+      "The player could not read the user's saved progress, so it did not save what the user has just seen or completed: announcements and automatic starts come back on the next load.",
+    fix: "In the Network tab, look at the request for the user's own file: fix what fails there (access, the proxy or the network), then reload. Until it is read, nothing the user completes is remembered.",
+  },
+  {
+    // `window-ipc.service.ts:105-134@3f3adba`, from rc-5.2.1; sticky until
+    // the page is loaded again.
+    ruleId: "LOG-10",
+    version: "5.x",
+    reason: "windowScriptSilent",
+    cardPageId: ownCard("5.x", "LOG-10") ?? LOGS_CARD,
+    pattern: /Window script is not responding/i,
+    summary:
+      "The player's script in the page's own JavaScript world does not answer, so window variables cannot be read until the page is loaded again: every segment and rule that uses one goes without its value.",
+    fix: "Reload and see whether the message comes back. If it does, send Apty support the console lines from the start of the page load, and base the segment or rule on something other than a window variable for now.",
+  },
+  {
+    // `script-runner.ts:18-28,48-60@3f3adba`: a script gets `apty` or
+    // nothing; the error is logged with "Application script failed", or
+    // `element-identification.ts:88` for an element script.
+    ruleId: "LOG-13",
+    version: "5.x",
+    reason: "letzNavApiMissing",
+    cardPageId: ownCard("5.x", "LOG-13") ?? LOGS_CARD,
+    pattern: /letzNavApi is not defined/i,
+    summary:
+      "A script written for the 4.x player uses letzNavApi, which the 5.x player does not have, so it stops there and does nothing.",
+    fix: "Rewrite the script without letzNavApi: read page data with apty.getWindowVar where the player gives it, and start or move content with Studio's own settings, then publish.",
+  },
+  {
+    // `script-runner.ts:30-58@3f3adba`: always 5000 ms.
+    ruleId: "LOG-14",
+    version: "5.x",
+    reason: "scriptTimedOut",
+    cardPageId: ownCard("5.x", "LOG-14") ?? LOGS_CARD,
+    pattern: /Script did not finish within \d+ ms/i,
+    summary:
+      "A script took longer than the 5 seconds the player waits for one, so its result was read as empty; the script itself may still finish later.",
+    fix: "The same line holds the script. Make it answer at once from what is on the page, without waiting or polling, and publish.",
+  },
+  {
+    // `script-runner.ts:48-60@3f3adba`: the same runner serves application,
+    // rule, click and announcement scripts.
+    ruleId: "LOG-12",
+    version: "5.x",
+    reason: "applicationScriptFailed",
+    cardPageId: ownCard("5.x", "LOG-12") ?? LOGS_CARD,
+    pattern: /Application script failed/i,
+    unless: /letzNavApi is not defined|Script did not finish within/i,
+    summary:
+      "A script published in Apty threw an error, and the player read its result as empty: a rule that uses it is not met, and a click or page-load script stopped where it failed.",
+    fix: "The same line holds the script and its error. Correct the script where it is written, try it in the console of the same page, and publish.",
+  },
+  {
+    // `chrome-window-transport.ts:84-102`,
+    // `chrome-port-transport.ts:133,139@3f3adba`; a rule's element and script
+    // calls use it with 500 ms a try
+    // (`player-rule-evaluation.bindings.ts:38`).
+    ruleId: "LOG-11",
+    version: "5.x",
+    reason: "operationGaveUp",
+    cardPageId: ownCard("5.x", "LOG-11") ?? LOGS_CARD,
+    pattern: /Operation failed after 15 attempts/i,
+    summary:
+      "One part of the player asked another 15 times (the page script, an iframe or the Extension's background) and got no answer, so what it asked for was given up. A rule whose script or element lookup takes longer than half a second in any frame ends like this.",
+    fix: "If a rule on this page uses a custom script, make it answer within half a second in the page and in every iframe. Otherwise reload the page; if the message comes back, send Apty support the console lines from the start of the page load.",
+  },
+  {
+    // `rule-engine.service.ts:240-250@bbb4cbc`; "compiling" is logged from
+    // rc-4.29.5 (:255-262).
+    ruleId: "LOG-15",
+    version: "4.x",
+    reason: "ruleScriptFailed",
+    cardPageId: ownCard("4.x", "LOG-15") ?? LOGS_CARD,
+    pattern: /error while (?:compiling|executing) script for rule/i,
+    summary:
+      "A rule's custom script did not compile or threw an error, so the player reads it as false and the rule is decided without it.",
+    fix: "The error follows the message. Correct the script in the rule: it must return its answer, in JavaScript the page's own browser runs, and must allow for elements that are not there yet. Then publish.",
+  },
+  {
+    // `window.var.js:37-46@bbb4cbc`: its result is then an empty object.
+    ruleId: "LOG-16",
+    version: "4.x",
+    reason: "segmentScriptFailed",
+    cardPageId: ownCard("4.x", "LOG-16") ?? LOGS_CARD,
+    pattern: /Error while segmentation script execution/i,
+    summary:
+      "The application's segment script (segment-js.js) threw an error, so the player has none of the values it returns: a segment that uses one does not match.",
+    fix: "The error follows the message. Correct the segment script in Admin so that it copes with a page where the value is not there yet, try it in the page's console, and publish.",
+  },
+  {
+    // `segments.effects.ts:50-76@bbb4cbc`: the active segments stay as they
+    // were.
+    ruleId: "LOG-17",
+    version: "4.x",
+    reason: "segmentsNotDetected",
+    cardPageId: ownCard("4.x", "LOG-17") ?? LOGS_CARD,
+    pattern: /@Apty: Cannot Detect Active Segments/i,
+    summary:
+      "The player hit an error while it worked out which segments the user is in, so it kept the ones it had: right after a page load there may be none, and content limited to a segment then stays hidden.",
+    fix: "The error follows the message. Look for a segment whose condition cannot be read (a pattern that does not compile, or a value of another kind than expected), correct it in Admin and publish.",
+  },
+  {
+    // `play-flow.effects.ts:336@rc-4.29.12`: written beside the error the
+    // user sees.
+    ruleId: "LOG-18",
+    version: "4.x",
+    since: PROD_LOGS_FROM,
+    reason: "stepElementNotFound",
+    cardPageId: ownCard("4.x", "LOG-18") ?? LOGS_CARD,
+    pattern: /workflow step failed: element not found within threshold/i,
+    summary:
+      "The player looked for a step's element for as long as the workflow's settings allow and did not find it, so the user saw the workflow error.",
+    fix: "The line holds the flow and step ids. Ask why that step's element is not found, on the page and in the state where the step should show.",
+  },
+  {
+    // `flows.effects.ts:632-637@rc-4.29.12`.
+    ruleId: "LOG-19",
+    version: "4.x",
+    since: PROD_LOGS_FROM,
+    reason: "stepsUnavailable",
+    cardPageId: ownCard("4.x", "LOG-19") ?? LOGS_CARD,
+    pattern: /workflow steps unavailable at play time/i,
+    summary:
+      "A workflow was started, but its steps could not be read or there are none, so the player stopped it at once and nothing was shown.",
+    fix: "The line holds the flow id. Look at the request for that flow's own file (flow-<id>.json) in the Network tab: publish the flow again if it is missing or empty, or fix what blocks it.",
+  },
+  {
+    // `http.ts:302-311@rc-4.29.12`.
+    ruleId: "LOG-20",
+    version: "4.x",
+    since: PROD_LOGS_FROM,
+    reason: "cdnFallback",
+    cardPageId: ownCard("4.x", "LOG-20") ?? LOGS_CARD,
+    pattern: /CDN request failed, using fallback content/i,
+    summary:
+      "A request for published content failed, and the player went on as if that file were empty.",
+    fix: "The line holds the address and the error. Open that address: a 401 or 403 points to access, a 404 to content not published to this environment, no answer to the network, the proxy or a blocked domain.",
+  },
+  {
+    // `effects/index.ts:97-103`, `main.bootstrap.ts:273-280,556`,
+    // `resolver.effects.ts:149-151@rc-4.29.12`.
+    ruleId: "LOG-21",
+    version: "4.x",
+    since: PROD_LOGS_FROM,
+    reason: "playerCrashed",
+    cardPageId: ownCard("4.x", "LOG-21") ?? LOGS_CARD,
+    pattern:
+      /player (?:root saga|bootstrap) crashed|content prefetch failed|error before bootstrap could start/i,
+    summary:
+      "The player stopped on an error while it started or ran, so some or all Apty content is missing until the page is loaded again.",
+    fix: "The error follows the message. Reload once; if it comes back, send Apty support the line with the error and the Client version, and try the newest Client.",
+  },
 ];
 
 function gate(
@@ -135,9 +329,17 @@ const sourceOf = (where: string) =>
 const OWN_GATE = new Set(["csp-violation", "resource-error"]);
 
 /** The known messages a source's lines carry, each once, with how often it appears. */
-function knownIn(lines: LogLine[], where: string) {
+function knownIn(
+  lines: LogLine[],
+  where: string,
+  version: "4.x" | "5.x" | "unknown",
+) {
   return KNOWN.flatMap((known) => {
-    const hits = lines.filter((l) => known.pattern.test(l.message));
+    if (version !== "unknown" && (known.version ?? version) !== version)
+      return [];
+    const hits = lines.filter(
+      (l) => known.pattern.test(l.message) && !known.unless?.test(l.message),
+    );
     if (hits.length === 0) return [];
     const phrase = known.pattern.exec(hits[0]?.message ?? "")?.[0] ?? "";
     const cause: Cause = {
@@ -146,7 +348,9 @@ function knownIn(lines: LogLine[], where: string) {
       params: { where, source: sourceOf(where), phrase, count: hits.length },
       summary: known.summary,
       fix: known.fix,
-      evidence: [`${where}: "${phrase}" (${hits.length}×)`],
+      evidence: [
+        `${where}: "${phrase}" (${hits.length}×)${known.since ? `, logged from player ${known.since} on` : ""}`,
+      ],
     };
     return [cause];
   });
@@ -299,6 +503,7 @@ function callsStep(
 function pageStep(
   lines: LogLine[],
   contentHosts: Set<string>,
+  is4x: boolean,
 ): { gates: GateResult[]; causes: Cause[] } {
   const hostOf = (text: string) => {
     const url = /\bhttps?:\/\/[^\s)"']+/.exec(text)?.[0];
@@ -328,9 +533,15 @@ function pageStep(
     const cause: Cause = {
       ruleId: "LOG-04",
       cardPageId: CARD_CSP,
-      params: { count: aptyCsp.length, directives },
+      params: {
+        count: aptyCsp.length,
+        directives,
+        ...(is4x ? { variant: "4x", nonceFrom: NONCE_FROM } : {}),
+      },
       summary: `The page's Content Security Policy blocked ${aptyCsp.length} load(s) from Apty's hosts (${directives}).`,
-      fix: "Whitelist the Apty domains in the application's CSP. If the Console text mentions a nonce, the player needs a version with nonce support: contact support.",
+      fix: is4x
+        ? `Whitelist the Apty domains in the application's CSP. If the Console text mentions a nonce or an inline script, use Client ${NONCE_FROM} or later and have the application set window.__APTY_CSP_CONFIG__ = { nonce: "<the page's CSP nonce>" } before the Apty snippet: an older Client puts no nonce on its scripts.`
+        : "Whitelist the Apty domains in the application's CSP. If the Console text mentions a nonce, the player needs a version with nonce support: contact support.",
       evidence: [`page: ${aptyCsp.length} CSP violation(s) for Apty's hosts`],
     };
     causes.push(cause);
@@ -387,7 +598,13 @@ function pageStep(
   return { gates, causes };
 }
 
-function finish(
+/** The files the Client asked for say whose cards apply. */
+const clientVersionOf = (evidence: LogEvidence) =>
+  playerVersionOfFiles(evidence.calls.map((c) => c.name));
+const is4xClient = (evidence: LogEvidence) =>
+  clientVersionOf(evidence) === "4.x";
+
+function finish5x(
   evidence: LogEvidence,
   gates: GateResult[],
   verdict: Verdict,
@@ -396,13 +613,36 @@ function finish(
   return {
     packId: "logs-and-errors",
     cardPageId: LOGS_CARD,
-    verifiedOn: VERIFIED_ON,
+    verifiedOn: VERIFIED_ON.logs,
     subject: { kind: "logs", matched: [] },
     gates,
     verdict,
     confidence: verdict.status === "no_data" ? "unknown" : "likely",
     files: [],
     notChecked: evidence.connection.ok ? notChecked : [],
+  };
+}
+
+/** A 4.x Client's result cites the 4.x cards. */
+function finish(
+  evidence: LogEvidence,
+  gates: GateResult[],
+  verdict: Verdict,
+): DiagnosisResult {
+  const result = finish5x(evidence, gates, verdict);
+  if (!is4xClient(evidence)) return result;
+  const recite = <T extends { ruleId: RuleId }>(row: T) => ({
+    ...row,
+    cardPageId: cardOf("4.x", row.ruleId),
+  });
+  return {
+    ...result,
+    cardPageId: cardOf("4.x", "LOG-00"),
+    gates: result.gates.map(recite),
+    verdict: {
+      ...result.verdict,
+      causes: result.verdict.causes.map(recite),
+    },
   };
 }
 
@@ -432,9 +672,14 @@ export function diagnoseLogsAndErrors(
   const gates: GateResult[] = [];
   const causes: Cause[] = [];
   const nexts: NextCheck[] = [];
+  const version = clientVersionOf(evidence);
 
   if (evidence.clientLogs.ok) {
-    const found = knownIn(evidence.clientLogs.lines, "Apty Client logs");
+    const found = knownIn(
+      evidence.clientLogs.lines,
+      "Apty Client logs",
+      version,
+    );
     causes.push(...found);
     gates.push(
       sourceGate(
@@ -466,11 +711,15 @@ export function diagnoseLogsAndErrors(
 
   const page = evidence.page;
   if (page?.ok) {
-    const found = knownIn(page.lines, "page console");
+    const found = knownIn(page.lines, "page console", version);
     causes.push(...found);
     gates.push(sourceGate("page-console", "page console", page.lines, found));
     const contentHosts = new Set(evidence.calls.map((c) => c.host));
-    const pageFindings = pageStep(page.lines, contentHosts);
+    const pageFindings = pageStep(
+      page.lines,
+      contentHosts,
+      is4xClient(evidence),
+    );
     gates.push(...pageFindings.gates);
     causes.push(...pageFindings.causes);
     if (pageFindings.gates.some((g) => g.reason === "cspBlockedOther")) {

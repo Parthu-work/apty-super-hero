@@ -5,13 +5,14 @@
  * apty-assist `player3.0/src/` at `bbb4cbc`.
  */
 
-import { clientRelease4x, type rules } from "@apty/agent-core";
+import { type Change4x, clientRelease4x, type rules } from "@apty/agent-core";
 import type {
   FrameRead4x,
   IgnoreChain4x,
 } from "../probes/frame-elements-4x.js";
 import type { SegmentDataKeys, SnippetAttributes } from "../probes/page-4x.js";
 import type { CspAllows, PageCsp } from "../probes/page-csp.js";
+import type { PlayerOnPage } from "../probes/page-players.js";
 import type { ScriptLookups } from "../probes/script-lookups.js";
 import type { ShadowRead4x } from "../probes/shadow-4x.js";
 import type { WorldReads } from "../probes/world-reads.js";
@@ -74,6 +75,10 @@ export interface PageFacts4x {
   selfHosted?: boolean;
   /** ADM4-01: the page's cross-origin frames, origin and path; absent when not read. */
   frameUrls?: string[];
+  /** DV4-01: the elements of the top page the player itself marked (`tooltip-<id>`, `step-<id>`). */
+  markers?: readonly string[];
+  /** COEX4-01: the players on the page. */
+  players?: readonly PlayerOnPage[];
   /** ADM4-02: the app-urls the page's config carries (config.json or data-app-urls), matched before app-urls.json (main.bootstrap.ts:276-285). */
   embeddedAppUrls?: unknown;
   /** The embedded list was longer than the reader keeps. */
@@ -103,6 +108,16 @@ export const unknownRelease4x = (release: string | undefined): string =>
   release
     ? `, and this page runs ${release}, which was not checked for this`
     : ", which is not known";
+
+/** An injected page carries its own version; only an installed Client's can still be read, with the permission. */
+export const asksClient = (
+  change: Change4x,
+  release: string | undefined,
+  mode: PageFacts4x["mode"],
+) =>
+  change === "unknown" && !release && mode !== "injected"
+    ? { needsClientVersion: true }
+    : {};
 
 export interface StepWatch4x {
   stepId: string;

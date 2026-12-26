@@ -144,7 +144,7 @@ describe("rule questions about a published 4.x name", () => {
 });
 
 describe("with no AI key set", () => {
-  it("a lookup and a rule question answer from the files; a free question is not sent", async () => {
+  it("a lookup and a rule question answer from the files; a free question gets the picker, and a key is asked for only from there", async () => {
     const { page, panel } = await panelOnApp({ aiToken: "", aiModel: "" });
     const before = model.requests.length;
 
@@ -163,9 +163,12 @@ describe("with no AI key set", () => {
 
     const served = content.served.length;
     await sendChat(panel, "summarize this page for me");
-    await panel
-      .getByText("Connect an AI provider")
-      .waitFor({ timeout: 30_000 });
+    const picker = panel.getByTestId("guided-picker");
+    await picker.waitFor({ timeout: 30_000 });
+    await picker
+      .getByRole("button", { name: "Ask in my own words with AI" })
+      .click();
+    await panel.getByText("No AI key is set").waitFor({ timeout: 30_000 });
     assert.equal(
       content.served.length,
       served,

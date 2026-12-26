@@ -451,19 +451,28 @@ export function readUserValueInPage(
   return typeof value === "string" && value.length <= 256 ? value : undefined;
 }
 
-/**
- * 5.x dev mode (C-16): with `localStorage.apty_player_dev_mode` set to
- * the literal "true", the widget's Settings shows the User Id in its open
- * shadow root (dev-mode.ts:3-31, DevModeSection.tsx:136-145@3f3adba). Runs
- * in the isolated world: the page's storage and open shadow roots are the
- * same there, without the page's patched built-ins. Reads one text node;
- * "—" is the panel before the ID has loaded.
- * @internal
- */
-export function readDevModeUserInPage(): {
+/** What the 5.x widget's dev-mode panel shows. A list is absent when the panel is not open. */
+export interface DevModePanel {
   devMode: boolean;
   userId?: string;
-} {
+  /** The names of the segments that are active for this user, and of the rules that are true. */
+  segments?: string[];
+  rules?: string[];
+}
+
+/**
+ * 5.x dev mode (C-16): with `localStorage.apty_player_dev_mode` set to
+ * the literal "true", the widget's Settings shows the User Id and the
+ * "Connected segments" and "Connected rules" in its open shadow root
+ * (dev-mode.ts:3-31, DevModeSection.tsx:136-185@3f3adba: a line per name,
+ * else "No segments connected"; AdvancedSettings.tsx:69-70 and
+ * ConnectedNames.tsx@rc-5.2.5: a chip per name, else "None"). Runs in the
+ * isolated world: the page's storage and open shadow roots are the same
+ * there, without the page's patched built-ins. "—" is the panel before the
+ * ID has loaded.
+ * @internal
+ */
+export function readDevModePanelInPage(): DevModePanel {
   let devMode = false;
   try {
     devMode = localStorage.getItem("apty_player_dev_mode") === "true";
@@ -471,31 +480,56 @@ export function readDevModeUserInPage(): {
     return { devMode };
   }
   if (!devMode) return { devMode };
-  const selector = '[data-qa="apty-widget-dev-mode-user-id"]';
+  const read: DevModePanel = { devMode };
+  const namesUnder = (label: Element): string[] => {
+    const shown: string[] = [];
+    for (
+      let next = label.nextElementSibling;
+      next !== null;
+      next = next.nextElementSibling
+    ) {
+      const parts =
+        next.children.length > 0 ? Array.from(next.children) : [next];
+      for (const part of parts) {
+        const name = part.textContent?.trim();
+        if (name && shown.length < 500) shown.push(name.slice(0, 256));
+      }
+    }
+    const [only] = shown;
+    const empty =
+      shown.length === 1 &&
+      (only === "None" ||
+        only === "No segments connected" ||
+        only === "No rules connected");
+    return empty ? [] : shown;
+  };
   const roots: Array<Document | ShadowRoot> = [document];
   let visited = 0;
   while (roots.length > 0 && visited < 20_000) {
     const root = roots.shift() as Document | ShadowRoot;
-    const text = root.querySelector(selector)?.textContent?.trim();
-    if (text) {
-      return text === "—" || text.length > 256
-        ? { devMode }
-        : { devMode, userId: text };
-    }
+    const user = root.querySelector('[data-qa="apty-widget-dev-mode-user-id"]');
+    const userId = user?.textContent?.trim();
     for (const element of Array.from(root.querySelectorAll("*"))) {
       visited += 1;
       if (element.shadowRoot) roots.push(element.shadowRoot);
+      if (root === document || element.children.length > 0) continue;
+      const label = element.textContent?.trim();
+      if (label === "Connected segments") read.segments ??= namesUnder(element);
+      if (label === "Connected rules") read.rules ??= namesUnder(element);
+    }
+    if (userId) {
+      return userId === "—" || userId.length > 256 ? read : { ...read, userId };
     }
   }
-  return { devMode };
+  return read;
 }
 
-/** The dev-mode User Id the widget shows, or whether dev mode is on at all. */
-export async function devModeUserOnTab(
+/** What the widget's dev-mode panel shows, or whether dev mode is on at all. */
+export async function devModePanelOnTab(
   tabId: number,
-): Promise<{ devMode: boolean; userId?: string } | undefined> {
+): Promise<DevModePanel | undefined> {
   try {
-    return await run(tabId, "ISOLATED", readDevModeUserInPage);
+    return await run(tabId, "ISOLATED", readDevModePanelInPage);
   } catch {
     return undefined;
   }

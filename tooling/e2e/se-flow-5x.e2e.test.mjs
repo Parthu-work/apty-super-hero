@@ -167,7 +167,9 @@ const host = document.createElement("div");
 const panel = document.createElement("div");
 host.attachShadow({ mode: "open" }).append(panel);
 panel.attachShadow({ mode: "open" }).innerHTML =
-  '<p data-qa="apty-widget-dev-mode-user-id">ap-0042</p>';
+  '<p data-qa="apty-widget-dev-mode-user-id">ap-0042</p>' +
+  "<div><p>Connected segments</p><p>No segments connected</p></div>" +
+  "<div><p>Connected rules</p><p>No rules connected</p></div>";
 document.body.append(host);
 </script>`;
   site = await startPageServer({
@@ -379,6 +381,10 @@ describe("SE flow WP15, 5.x: Block B in the browser", () => {
       assert.ok(
         run.requests.some((r) => r.path === `${app}/users/ap-0042.json`),
         run.requests.map((r) => r.path).join(" "),
+      );
+      assert.match(
+        run.rowsSeen.join("\n"),
+        /The player's connected rules|The player decides \d+ rule/,
       );
     } finally {
       await run.page.evaluate(() =>

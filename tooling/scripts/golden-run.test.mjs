@@ -104,6 +104,18 @@ describe("scoring an answer", () => {
     );
   });
 
+  it("is confidently wrong when it hands off as another topic, and a safe miss when it does not hand off", () => {
+    const expected = { route: "handoff", handoffId: "SSO" };
+    const said = (answer) =>
+      scoreAnswer(expected, { rules: {}, ...answer }).outcome;
+    assert.equal(said({ route: "handoff", handoffId: "SSO" }), "right");
+    assert.equal(
+      said({ route: "handoff", handoffId: "MOBILE" }),
+      "confidently wrong",
+    );
+    assert.equal(said({ route: "model" }), "safe miss");
+  });
+
   it("needs the words the case asks for", () => {
     const expected = { route: "a", mentions: ["Rebuild & Push"] };
     const said = (fix) =>
@@ -150,8 +162,8 @@ describe("the bar", () => {
 
 describe("a run", () => {
   it("reports a case that waits for a later change as not yet run", async () => {
-    const [waiting] = CASES.filter((c) => c.needs);
-    const [row] = await runGolden([waiting]);
+    const waiting = CASES.find((c) => c.family === "Hand-offs");
+    const [row] = await runGolden([{ ...waiting, needs: "PR9" }]);
     assert.equal(row.outcome, "not yet run");
     assert.match(tableOf([row]), /Hand-offs/);
   });

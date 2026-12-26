@@ -3,6 +3,7 @@ import {
   ANNOUNCE_NO_SEGMENT_HIDDEN_FROM,
   changedIn4x,
   clientRelease4x,
+  mayHaveWidgetSso,
 } from "./releases-4x";
 
 describe("4.x Client releases", () => {
@@ -28,5 +29,11 @@ describe("4.x Client releases", () => {
     expect(changedIn4x("4.30.0", ANNOUNCE_NO_SEGMENT_HIDDEN_FROM)).toBe(
       "unknown",
     );
+  });
+
+  it("rules widget SSO out only for a release known to lack it", () => {
+    expect(mayHaveWidgetSso("4.29.20")).toBe(false);
+    expect(mayHaveWidgetSso("4.30.0")).toBe(true);
+    expect(mayHaveWidgetSso(undefined)).toBe(true);
   });
 });

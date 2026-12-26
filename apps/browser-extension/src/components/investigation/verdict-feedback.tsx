@@ -28,7 +28,7 @@ const STATUS: Record<VerdictStatus, string> = {
   out_of_scope: "not_checked",
 };
 
-/** What the answer said, as counter keys: each rule it stated, or none. @internal exported for tests */
+/** What the answer said, as counter keys: each rule it stated, or none. */
 export function verdictKeysOf(result: DiagnosisResult): VerdictKey[] {
   const { verdict, caseRun } = result;
   const stated = (rules: readonly { ruleId: string }[], status: string) =>
@@ -61,18 +61,27 @@ export function verdictKeysOf(result: DiagnosisResult): VerdictKey[] {
 /** One vote per answer, also when its card is drawn again. */
 const votes = new Map<string, VerdictVote>();
 
+/** The key of an answer that hands the topic to someone else. */
+export const handoffVerdictKeys = (id: string): VerdictKey[] => {
+  const key = verdictKey({
+    id,
+    status: "handoff",
+    agentVersion: agentBuild().agent,
+  });
+  return key ? [key] : [];
+};
+
 export function VerdictFeedback({
-  result,
+  keys,
   answerId,
 }: {
-  result: DiagnosisResult;
+  keys: readonly VerdictKey[];
   answerId: string;
 }) {
   const { t } = useTranslation();
   const [vote, setVote] = useState(votes.get(answerId));
   const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState(false);
-  const keys = verdictKeysOf(result);
   if (keys.length === 0) return null;
 
   const onFeedback = async (id: string, next: VerdictVote) => {

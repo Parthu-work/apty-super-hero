@@ -632,7 +632,8 @@ export const CASES_5X = [
       `the reminder for '${LEAD}' never shows`,
       `no reminder came up for the workflow "${LEAD}", it's not working`,
     ],
-    expect: { route: visible },
+    // The player has no reminders from 5.2.5 on (UH5-C-11).
+    expect: issue("UH5-C-11"),
   },
   {
     id: "5x-application-script-syntax",

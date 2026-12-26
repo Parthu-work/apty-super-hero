@@ -311,6 +311,14 @@ export async function ask(question, world) {
   );
   if (!core.isLocalAnswer(answer)) return { route: "model", rules: {} };
   const { result } = answer;
+  if (answer.toolName === "not_checked_here") {
+    return {
+      route: "handoff",
+      handoffId: result.handoff.id,
+      rules: {},
+      result,
+    };
+  }
   if (answer.toolName !== "run_diagnosis") {
     return { route: answer.toolName, rules: {} };
   }

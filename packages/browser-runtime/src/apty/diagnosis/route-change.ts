@@ -1,6 +1,7 @@
 /**
  * In-page navigation (SPA route changes) after the page loaded, for a
- * workflow whose gates read the page's address. The Agent decides rules on
+ * workflow, tooltip, launcher, announcement or validation whose gates read
+ * the page's address. The Agent decides rules on
  * the address the tab has now; the players may still hold the result for
  * the address the page had before, because neither re-runs its rules on an
  * address change:
@@ -30,7 +31,12 @@
  *
  * A row is raised only when a part that moved is one the gate reads.
  */
-import type { AptyVersion, SymptomId } from "@apty/agent-core";
+import {
+  type AptyVersion,
+  changedIn4x,
+  SPA_RERUN_FROM,
+  type SymptomId,
+} from "@apty/agent-core";
 import {
   type CheckGroupPack,
   collect,
@@ -42,6 +48,7 @@ import {
 import { flowStepsFile, resolveFlows } from "./content-not-visible-4x.js";
 import { elementWhere4x, framePath4x } from "./element-frames-4x.js";
 import { isMilestone4x } from "./frames-4x.js";
+import { namedItem4x } from "./item-gates-4x.js";
 import { itemRulesOf } from "./item-rules.js";
 import {
   fileOf,
@@ -53,8 +60,14 @@ import {
   resolveItems,
   text,
 } from "./pack-kit.js";
-import { type PageFacts4x, resumedRun } from "./page-facts-4x.js";
-import type { ItemRule, RuleId } from "./types.js";
+import {
+  asksClient,
+  clientVersionOf4x,
+  type PageFacts4x,
+  resumedRun,
+  unknownRelease4x,
+} from "./page-facts-4x.js";
+import type { ContentKind, ItemRule, RuleId } from "./types.js";
 
 export type RoutePart = "path" | "search" | "hash";
 
@@ -76,6 +89,17 @@ const FLOW_SYMPTOMS: readonly SymptomId[] = [
 
 /** The symptoms that start or follow a run, which read its pages and its steps. */
 const RUN_SYMPTOMS: readonly SymptomId[] = ["S-LAUNCH", "S-STEP"];
+
+/** The content an address change can leave stale besides workflows, by its symptom. */
+const TOOLS: Partial<Record<SymptomId, ContentKind>> = {
+  "S-TOOLTIP": "tooltip",
+  "S-LAUNCHER": "launcher",
+  "S-ANNOUNCE": "announcement",
+  "S-VALIDATION": "validation",
+};
+
+const toolOf = (symptoms: readonly SymptomId[]) =>
+  symptoms.map((s) => TOOLS[s]).find((kind) => kind !== undefined);
 
 const wanted = (symptoms: readonly SymptomId[]) =>
   symptoms.some((s) => FLOW_SYMPTOMS.includes(s));
@@ -139,19 +163,20 @@ const RESULT_TEXT = (r: ItemRule["result"]) =>
 /** @internal */
 export function runRouteChange5x(input: Route5xInput): GroupOutput {
   const moved = input.page.routeMoved;
-  if (!moved?.length || !input.query || !wanted(input.symptoms)) {
+  const kind = wanted(input.symptoms) ? "workflow" : toolOf(input.symptoms);
+  if (!moved?.length || !input.query || !kind) {
     return { rows: [], causes: [] };
   }
-  const [workflow, ...others] = resolveItems(
-    records(jsonOf(input.evidence, "workflow.json")),
+  const [item, ...others] = resolveItems(
+    records(jsonOf(input.evidence, `${kind}.json`)),
     input.query,
   );
-  if (!workflow || others.length > 0) return { rows: [], causes: [] };
-  const byUrl = (
-    itemRulesOf(input.evidence, "workflow", input.query) ?? []
-  ).filter((r) => r.conditions.some((c) => readsMoved5x(c.type, moved)));
+  if (!item || others.length > 0) return { rows: [], causes: [] };
+  const byUrl = (itemRulesOf(input.evidence, kind, input.query) ?? []).filter(
+    (r) => r.conditions.some((c) => readsMoved5x(c.type, moved)),
+  );
   if (byUrl.length === 0) return { rows: [], causes: [] };
-  const name = labelOf(workflow);
+  const name = labelOf(item);
   const ticking = records(jsonOf(input.evidence, "rule.json")).some((r) =>
     readsTime5x(r.definition),
   );
@@ -160,7 +185,7 @@ export function runRouteChange5x(input: Route5xInput): GroupOutput {
     ruleId: "SPA5-01" as RuleId,
     condition: "SPA5-01",
     group: "Rules",
-    subject: text(workflow.sourceId) ?? name,
+    subject: text(item.sourceId) ?? name,
     label: `The address changed after the page loaded, and ${byUrl.length} rule(s) of "${name}" read it`,
     status: "unknown",
     candidate: true,
@@ -182,16 +207,18 @@ export const routeChange5x: CheckGroupPack<Route5xInput> = {
   version: "5.x",
   groups: ["Rules"],
   files: (version: AptyVersion, symptom: SymptomId, context?: FilesContext) =>
-    version === "5.x" && FLOW_SYMPTOMS.includes(symptom)
-      ? [
-          "workflow.json",
-          "rule.json",
-          "segment.json",
-          ...(context?.itemId && RUN_SYMPTOMS.includes(symptom)
-            ? [`workflow-${context.itemId}.json`]
-            : []),
-        ]
-      : [],
+    version === "5.x" && TOOLS[symptom]
+      ? [`${TOOLS[symptom]}.json`, "rule.json", "segment.json"]
+      : version === "5.x" && FLOW_SYMPTOMS.includes(symptom)
+        ? [
+            "workflow.json",
+            "rule.json",
+            "segment.json",
+            ...(context?.itemId && RUN_SYMPTOMS.includes(symptom)
+              ? [`workflow-${context.itemId}.json`]
+              : []),
+          ]
+        : [],
   run: runRouteChange5x,
 };
 
@@ -228,7 +255,13 @@ function readsMoved4x(node: unknown, moved: RouteMoved, depth = 0): boolean {
 /** @internal */
 export type RoutePage4x = Pick<
   PageFacts4x,
-  "routeMoved" | "sessionFractions" | "elements" | "frames" | "shadow" | "mode"
+  | "routeMoved"
+  | "sessionFractions"
+  | "elements"
+  | "frames"
+  | "shadow"
+  | "mode"
+  | "snippet"
 >;
 
 /** @internal */
@@ -290,11 +323,82 @@ function stepHere4x(page: RoutePage4x, step: Rec | undefined): StepHere {
     : "unknown";
 }
 
+const nameOf = (r: Rec) => text(r.name) ?? String(r.id);
+
+const watches4x = (rerun: ReturnType<typeof changedIn4x>, release?: string) =>
+  rerun === "after"
+    ? `Client ${release} runs its rules again on an address change, but checks its pages again only after a change in the page's content.`
+    : rerun === "before"
+      ? "The 4.x player watches no address change for its content: it checks its pages and runs its rules again only after a change in the page's content."
+      : `The 4.x player checks its pages again only after a change in the page's content. Its rules too before Client ${SPA_RERUN_FROM}; from then on they run again on an address change${unknownRelease4x(release)}.`;
+
+const RELOAD_4X = (name: string) =>
+  `Reload the page on this address. If "${name}" then behaves, the player's result was left from the earlier address; it updates on the next change in the page's content.`;
+
+/**
+ * A tooltip, launcher, announcement or validation: its own rule sets its
+ * Show or Hide on each rule run (`rule-engine.helpers.ts:45-68@rc-4.29.20`),
+ * and its page (`formId`) is active or not as the last frame check left it.
+ */
+function toolRouteChange4x(
+  input: Route4xInput,
+  kind: ContentKind,
+  moved: RouteMoved,
+): GroupOutput {
+  const item = namedItem4x(
+    records(jsonOf(input.evidence, `${kind}.json`)),
+    input.query,
+  );
+  if (!item) return { rows: [], causes: [] };
+  const release = clientVersionOf4x(input.evidence, input.page);
+  const rerun = changedIn4x(release, SPA_RERUN_FROM);
+  const rules =
+    rerun === "after" ? [] : urlRules4x(input.evidence, item, moved);
+  const pages = records(jsonOf(input.evidence, "form.json")).filter(
+    (f) =>
+      item.formId != null &&
+      String(f.id) === String(item.formId) &&
+      Number(f.frameIdentificationType) === 3,
+  );
+  if (rules.length === 0 && pages.length === 0) return { rows: [], causes: [] };
+  const name = nameOf(item);
+  const said = [
+    rules.length > 0
+      ? `Until then its rule(s) ${quoted(rules.map(nameOf))} keep the result for the earlier address.`
+      : "",
+    pages.length > 0
+      ? `Its page ${quoted(pages.map(nameOf))} matches the address by pattern and is tested again only then.`
+      : "",
+  ].filter(Boolean);
+  const finding: Finding = {
+    ruleId: "SPA4-01" as RuleId,
+    condition: "SPA4-01",
+    group: "Rules",
+    subject: String(item.id),
+    ...asksClient(rerun, release, input.page.mode),
+    label: `The address changed after the page loaded, and the ${kind} "${name}" depends on it`,
+    status: "unknown",
+    candidate: true,
+    reason: `${NAVIGATED(moved)} ${watches4x(rerun, release)} ${said.join(" ")}`,
+    fix: RELOAD_4X(name),
+    evidence: [
+      `address changed since load: ${partsText(moved)}`,
+      ...rules.map((r) => `rules.json: "${nameOf(r)}" reads the page address`),
+      ...pages.map((f) => `form.json: "${nameOf(f)}" is a URI page`),
+    ],
+  };
+  return collect("4.x", [finding]);
+}
+
 /** @internal */
 export function runRouteChange4x(input: Route4xInput): GroupOutput {
   const moved = input.page.routeMoved;
-  if (!moved?.length || !input.query || !wanted(input.symptoms)) {
-    return { rows: [], causes: [] };
+  if (!moved?.length || !input.query) return { rows: [], causes: [] };
+  if (!wanted(input.symptoms)) {
+    const kind = toolOf(input.symptoms);
+    return kind
+      ? toolRouteChange4x(input, kind, moved)
+      : { rows: [], causes: [] };
   }
   const [flow, ...others] = resolveFlows(
     records(jsonOf(input.evidence, "flow.json")),
@@ -320,10 +424,15 @@ export function runRouteChange4x(input: Route4xInput): GroupOutput {
   const name = flowLabel(flow);
   const stepText =
     stepIndex >= 0 ? `step ${stepIndex + 1}` : "its current step";
-  const nameOf = (r: Rec) => text(r.name) ?? String(r.id);
+  const release = clientVersionOf4x(input.evidence, input.page);
+  const rerun = changedIn4x(release, SPA_RERUN_FROM);
+  if (rerun === "after" && pages.length === 0 && !running) {
+    return { rows: [], causes: [] };
+  }
+  const stale = rerun === "after" ? [] : rules;
   const said = [
-    rules.length > 0
-      ? `Until then the rule(s) ${quoted(rules.map(nameOf))} keep the result for the earlier address.`
+    stale.length > 0
+      ? `Until then the rule(s) ${quoted(stale.map(nameOf))} keep the result for the earlier address.`
       : "",
     pages.length > 0
       ? `The milestone page(s) ${quoted(pages.map(nameOf))} match the address by pattern and are tested again only then.`
@@ -337,18 +446,19 @@ export function runRouteChange4x(input: Route4xInput): GroupOutput {
     condition: "SPA4-01",
     group: running ? "Steps" : "Rules",
     subject: id,
+    ...asksClient(rerun, release, input.page.mode),
     label: running
       ? `The address changed after the page loaded, while "${name}" runs at ${stepText}`
       : `The address changed after the page loaded, and "${name}" depends on it`,
     status: "unknown",
     candidate: true,
-    reason: `${NAVIGATED(moved)} The 4.x player watches no address change for its content: it checks its pages and runs its rules again only after a change in the page's content. ${said.join(" ")}`,
+    reason: `${NAVIGATED(moved)} ${watches4x(rerun, release)} ${said.join(" ")}`,
     fix: running
       ? `Start "${name}" again on this screen, or reload the page here. If it then plays, the run was left at a step of the earlier screen.`
-      : `Reload the page on this address. If "${name}" then behaves, the player's result was left from the earlier address; it updates on the next change in the page's content.`,
+      : RELOAD_4X(name),
     evidence: [
       `address changed since load: ${partsText(moved)}`,
-      ...rules.map((r) => `rules.json: "${nameOf(r)}" reads the page address`),
+      ...stale.map((r) => `rules.json: "${nameOf(r)}" reads the page address`),
       ...pages.map((f) => `form.json: "${nameOf(f)}" is a URI page`),
       ...(running
         ? [
@@ -377,17 +487,19 @@ export const routeChange4x: CheckGroupPack<Route4xInput> = {
   version: "4.x",
   groups: ["Rules", "Steps"],
   files: (version: AptyVersion, symptom: SymptomId, context?: FilesContext) =>
-    version === "4.x" && FLOW_SYMPTOMS.includes(symptom)
-      ? [
-          "flow.json",
-          "rules.json",
-          ...(RUN_SYMPTOMS.includes(symptom)
-            ? [
-                "form.json",
-                ...(context?.itemId ? [flowStepsFile(context.itemId)] : []),
-              ]
-            : []),
-        ]
-      : [],
+    version === "4.x" && TOOLS[symptom]
+      ? [`${TOOLS[symptom]}.json`, "rules.json", "form.json"]
+      : version === "4.x" && FLOW_SYMPTOMS.includes(symptom)
+        ? [
+            "flow.json",
+            "rules.json",
+            ...(RUN_SYMPTOMS.includes(symptom)
+              ? [
+                  "form.json",
+                  ...(context?.itemId ? [flowStepsFile(context.itemId)] : []),
+                ]
+              : []),
+          ]
+        : [],
   run: runRouteChange4x,
 };

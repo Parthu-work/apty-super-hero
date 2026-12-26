@@ -49,9 +49,66 @@ describe("the Scripts group", () => {
       "segment-js.js",
       "custom-css.css",
       "activities.json",
+      "custom-js.js",
       "flow-12.json",
     ]);
+    expect(scripts5x.files("5.x", "S-SCRIPT")).toEqual([
+      "rule.json",
+      "tooltip.json",
+      "launcher.json",
+      "validation.json",
+    ]);
     expect(scripts4x.files("5.x", "S-LIST")).toEqual([]);
+  });
+
+  it("reads the scripts of the tooltip, launcher or validation named, and of no other", () => {
+    const element = (customScript: string) => ({
+      identificationType: "CUSTOM_SCRIPT",
+      customScript,
+    });
+    const files = evidence({
+      name: "launcher.json",
+      status: "ok",
+      json: [
+        {
+          sourceId: "a",
+          name: "Start tour",
+          element: element("return document.querySelector('#start'"),
+          launcherAction: {
+            launcherType: "CUSTOM_SCRIPT",
+            script: "window.open('/x'",
+          },
+        },
+        { sourceId: "b", name: "Other", element: element("return (") },
+      ],
+    });
+    const owners = (query?: string) =>
+      scripts5x
+        .run({
+          evidence: files,
+          symptoms: ["S-SCRIPT"],
+          ...(query ? { query } : {}),
+        })
+        .causes.map((c) => [c.ruleId, c.summary?.split(":")[0]]);
+    expect(owners("start tour")).toEqual([
+      ["SCR-02", expect.stringContaining('Launcher "Start tour"')],
+      ["SCR-02", expect.stringContaining('Launcher "Start tour"')],
+    ]);
+    expect(owners()).toEqual([]);
+    const files4x = evidence({
+      name: "tooltip.json",
+      status: "ok",
+      json: [
+        {
+          id: 7,
+          name: "Tax",
+          elementIdentificationType: 2,
+          customScript: "return document.querySelector('#tax')",
+        },
+      ],
+    });
+    expect(scriptLookupRefs("4.x", files4x, "Tax")).toHaveLength(1);
+    expect(scriptLookupRefs("4.x", files4x)).toEqual([]);
   });
 
   it("names each script by owner and field, with its problem as an issue, and never prints it", () => {
@@ -167,12 +224,17 @@ describe("the Scripts group", () => {
     const csp = (
       mode: "extension" | "injected",
       cspAllows?: Record<string, boolean>,
+      clientVersion = "4.29.4",
     ) =>
       scripts4x
         .run({
           evidence: files,
           symptoms: ["S-LIST"],
-          page: { mode, ...(cspAllows ? { cspAllows } : {}) },
+          page: {
+            mode,
+            snippet: { clientVersion },
+            ...(cspAllows ? { cspAllows } : {}),
+          },
           now: 0,
         } as never)
         .rows.filter((r) => r.ruleId === "SCR-12")
@@ -184,6 +246,15 @@ describe("the Scripts group", () => {
     expect(csp("extension", open)).toEqual([]);
     expect(csp("injected", open)).toEqual([]);
     expect(csp("extension")).toEqual(["unknown", "unknown"]);
+    // From 4.29.5 a page nonce may allow the inline parts; from 4.29.6 an injected rule script needs no eval.
+    for (const release of ["4.29.6", "4.29.17"]) {
+      expect(csp("extension", blocked, release)).toEqual([
+        "unknown",
+        "unknown",
+      ]);
+      expect(csp("injected", blocked, release)).toEqual(["unknown"]);
+    }
+    expect(csp("injected", blocked, "4.30.0")).toEqual(["unknown", "unknown"]);
     const unread = scripts4x.run({
       evidence: files,
       symptoms: ["S-LIST"],
@@ -536,7 +607,7 @@ describe("the Scripts group: Block B-2 conditions", () => {
       json: { config: { domConfig: { screenTokenFunction: "<REDACTED>" } } },
     });
     const rows = scripts5x
-      .run({ evidence: files })
+      .run({ evidence: files, symptoms: [] })
       .rows.filter((r) => r.ruleId === "SCR-15");
     expect(rows).toHaveLength(1);
     expect(rows[0]?.reason).toBeUndefined();
@@ -729,8 +800,18 @@ describe("the Scripts group: Block B-2b element lookups (SCR-08)", () => {
         },
       });
     expect(
-      withFrames({ count: 1, visible: true, unread: 1 }).rows.map((r) => r[0]),
+      withFrames({ count: 1, visible: true, unread: 0 }).rows.map((r) => r[0]),
     ).toEqual(["pass"]);
+    const oneSilent = withFrames({ count: 1, visible: true, unread: 1 });
+    expect(oneSilent.rows.map((r) => r[0])).toEqual(["pass"]);
+    expect(oneSilent.out.rows.filter((r) => r.ruleId === "SCR-26")).toEqual([
+      expect.objectContaining({
+        status: "unknown",
+        reason: expect.stringMatching(
+          /needs an answer from all of them: if one fails, the rule reads false/,
+        ),
+      }),
+    ]);
     const none = withFrames({ count: 0, visible: false, unread: 0 });
     expect(none.rows[0]?.[1]).toMatch(
       /finds nothing in the top frame or any iframe/,
@@ -1576,6 +1657,7 @@ describe("the Scripts group: Block B-2b world reads (SCR-09)", () => {
   it("SCR-09/4x: in Extension mode a segment's window variable is read from the isolated world, and a key with no path throws", () => {
     const { rows, out } = rows09(scripts4x, segments4x, {
       mode: "extension",
+      snippet: { clientVersion: "4.29.6" },
       cspAllows: csp,
       windowVarJs: true,
       worldReads: {
@@ -1609,6 +1691,44 @@ describe("the Scripts group: Block B-2b world reads (SCR-09)", () => {
     expect(
       out.causes.find((c) => c.summary.includes("crm.user.role"))?.kind,
     ).toBe("candidate");
+  });
+
+  it.each([
+    ["present", present],
+    ["a getter, not read", { state: "unread", why: "getter" }],
+  ])("SCR-09/4x: a value the content script has is set for every Client when it is %s in the page", (_name, inPage) => {
+    const { rows } = rows09(scripts4x, segments4x, {
+      mode: "extension",
+      cspAllows: csp,
+      worldReads: {
+        [at("isolated", "segment4x", "crm.user.role")]: present,
+        [at("main", "windowPath4x", "crm.user.role")]: inPage,
+      },
+    });
+    expect(
+      rows.find(([, label]) => label.includes("window variable crm.user"))?.[0],
+    ).toBe("pass");
+  });
+
+  it.each([
+    ["4.29.6", "present", "unknown"],
+    ["4.29.16", "present", "pass"],
+    ["4.29.17", "absent", "fail"],
+    ["4.30.0", "present", "unknown"],
+    ["4.30.0", "absent", "fail"],
+  ])("SCR-09/4x: on Client %s a segment's window variable that is %s in the page is %s in Extension mode", (clientVersion, state, status) => {
+    const { rows } = rows09(scripts4x, segments4x, {
+      mode: "extension",
+      snippet: { clientVersion },
+      cspAllows: csp,
+      worldReads: {
+        [at("isolated", "segment4x", "crm.user.role")]: absent,
+        [at("main", "windowPath4x", "crm.user.role")]: { state },
+      },
+    });
+    expect(
+      rows.find(([, label]) => label.includes("window variable crm.user"))?.[0],
+    ).toBe(status);
   });
 
   it("SCR-09/4x: in Injected mode the page's world decides, a read that throws fails, and a rule's window variable is ?", () => {
@@ -1791,6 +1911,7 @@ describe("the Scripts group: Block B-2b world reads (SCR-09)", () => {
       ],
       main: [
         { kind: "segment4x", path: "crm.user.role" },
+        { kind: "windowPath4x", path: "crm.user.role" },
         { kind: "windowVar4x", path: "crm.region" },
       ],
     });

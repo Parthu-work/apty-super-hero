@@ -113,6 +113,9 @@ jobs:
       - name: No KB pack in the tree or the build
         run: npm run audit:kb-pack
 
+      - name: KB card citations
+        run: npm run audit:kb-cards
+
       - name: Dependency vulnerability audit
         run: pnpm audit --prod
 

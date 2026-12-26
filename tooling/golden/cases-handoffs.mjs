@@ -1,8 +1,4 @@
-/**
- * Cases whose answers arrive with a later change. The runner reports them as
- * "not yet run", never as a pass. To switch one on, remove `needs` once the
- * change is in, and correct `expect` if its ids turned out different.
- */
+/** Topics no page can show: each question must get its own hand-off, and no check. */
 const handoff = (handoffId) => ({ route: "handoff", handoffId });
 const both = ["4.x", "5.x"];
 
@@ -12,7 +8,7 @@ const HANDOFFS = [
     both,
     ["1547141791", "1547207564"],
     [
-      "how do I get Apty running inside our iPhone app?",
+      "Apty does not start inside our iPhone app",
       "guides don't show in the Android app",
     ],
   ],
@@ -57,7 +53,7 @@ const HANDOFFS = [
     both,
     ["1496286212", "1497169921"],
     [
-      "how does IT push the Apty extension to everyone?",
+      "IT pushed the Apty extension and half the laptops still do not have it",
       "the extension isn't installing by group policy",
     ],
   ],
@@ -120,15 +116,36 @@ const HANDOFFS = [
   ],
 ];
 
-export const CASES_LATER = HANDOFFS.flatMap(
+export const CASES_HANDOFFS = HANDOFFS.flatMap(
   ([id, versions, pageIds, wordings]) =>
     versions.map((version) => ({
       id: `${version[0]}x-handoff-${id.toLowerCase().replaceAll("_", "-")}`,
       version,
       family: "Hand-offs",
-      needs: "PR2",
       wordings,
       expect: handoff(id),
       pageIds,
     })),
+);
+
+/** A how-to about the same topics is a product question: it gets no hand-off and no check. */
+export const CASES_HOW_TO = [
+  [
+    "mobile",
+    "how do I get Apty running inside our iPhone app?",
+    "what is needed to use Apty on Android?",
+  ],
+  [
+    "policy-rollout",
+    "how does IT push the Apty extension to everyone?",
+    "can I roll out the Apty extension with Intune?",
+  ],
+].flatMap(([id, ...wordings]) =>
+  both.map((version) => ({
+    id: `${version[0]}x-how-to-${id}`,
+    version,
+    family: "How-to",
+    wordings,
+    expect: { route: "model" },
+  })),
 );

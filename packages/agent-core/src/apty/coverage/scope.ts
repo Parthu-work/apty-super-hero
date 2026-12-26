@@ -43,18 +43,3 @@ export const HANDOFF_IDS = [
 ] as const;
 
 export type HandoffId = (typeof HANDOFF_IDS)[number];
-
-export interface HandoffTopic {
-  id: HandoffId;
-  /** False while the chat has no answer for the topic: the panel then says so. */
-  ready: boolean;
-}
-
-/**
- * The seam for the hand-off table (`diagnosis/handoffs.ts`): pass the ids it
- * answers. Until it exists none is ready.
- */
-export const handoffTopics = (
-  answered: ReadonlySet<string> = new Set(),
-): HandoffTopic[] =>
-  HANDOFF_IDS.map((id) => ({ id, ready: answered.has(id) }));

@@ -3,7 +3,14 @@
  * publish, segments and the visibility rule (CNV, A5-03), and the schema
  * drop (SCH-01). Paths are under apty-dap `packages/` at `3f3adba`.
  */
-import type { AptyVersion, CheckGroup, SymptomId } from "@apty/agent-core";
+
+import {
+  type AptyVersion,
+  type CheckGroup,
+  SAVED_WEEKDAYS_FROM,
+  type SymptomId,
+  savedWeekdayOffset,
+} from "@apty/agent-core";
 import type { OpenDialog } from "../probes/page-5x.js";
 import {
   type CheckGroupPack,
@@ -16,6 +23,7 @@ import { isRec, labelOf, type Rec, records, text } from "./pack-kit.js";
 import { keptRows } from "./schema-causes.js";
 import { namedItem } from "./tooltip-5x.js";
 import type { LoadedFile, RuleId } from "./types.js";
+import { userIdentityFinding } from "./workflow-5x.js";
 
 /** @internal */
 export interface AnnouncementPage5x {
@@ -25,6 +33,8 @@ export interface AnnouncementPage5x {
   later?: readonly string[] | "unknown";
   /** A5-07: the Apty dialogs whose markers are on the page (an announcement by its test-id suffix). */
   openDialogs?: readonly OpenDialog[];
+  /** C-2: whether the page holds the external user ID app-data.json names. */
+  pageUser?: "found" | "absent";
 }
 
 /** @internal */
@@ -141,6 +151,19 @@ function acceptanceIds(
   return ids;
 }
 
+/** Whether what the reader sees was read and has no action that ends it: `ids` is its ending actions. */
+function neverEnds(
+  item: Rec,
+  popup: Rec | undefined,
+  ids: ReadonlySet<string> | undefined,
+  language: string,
+): boolean {
+  if (ids?.size !== 0) return false;
+  if (!popup) return isRec(localeRow(item, language)?.contentJSON);
+  const footer = isRec(popup.definition) ? popup.definition.footer : undefined;
+  return isRec(footer) && records(footer.customActions).length === 0;
+}
+
 const later = (a: string | undefined, b: unknown): string | undefined => {
   const t = text(b);
   if (!t) return a;
@@ -206,7 +229,8 @@ function dayOf(option: Rec, today: Date, withMonth: boolean): boolean {
 
 /**
  * Whether today is a scheduled day within maxOccurrences
- * (`visibility-rules/recurrence-rule.service.ts:35-200`;
+ * (`visibility-rules/recurrence-rule.service.ts:35-200`, from 5.2.5
+ * rc-5.2.5:packages/libs/shared/core/src/utilities/announcement-recurrence.ts:175-320;
  * `shared/core/src/utilities/date-diff-counter.ts:5-24`).
  * @internal
  */
@@ -214,6 +238,7 @@ export function scheduledToday(
   props: Rec,
   startDate: string,
   today: Date,
+  weekdayOffset: 0 | 1 = 1,
 ): boolean {
   const start = new Date(startDate);
   const every = Number(props.repeatFrequency) || 1;
@@ -234,11 +259,12 @@ export function scheduledToday(
       const days = Array.isArray(props.selectedWeekDays)
         ? (props.selectedWeekDays as number[])
         : [];
+      const weekday = (date: Date) => date.getDay() + weekdayOffset;
       const w = weeksDiff(start, today);
-      const adjusted = days.every((d) => d < start.getDay()) ? w - every : w;
+      const adjusted = days.every((d) => d < weekday(start)) ? w - every : w;
       const total = (Math.floor(adjusted / every) + 1) * days.length;
-      const count = total - days.filter((d) => d > today.getDay()).length;
-      return !over(count) && days.includes(today.getDay()) && w % every === 0;
+      const count = total - days.filter((d) => d > weekday(today)).length;
+      return !over(count) && days.includes(weekday(today)) && w % every === 0;
     }
     case "MONTHLY": {
       const m = monthsDiff(start, today);
@@ -305,12 +331,8 @@ function recurrenceFindings(
     (c) => c.id === sourceId,
   );
   const played = new Set(completions.flatMap((c) => text(c.actionID) ?? []));
-  const ids = acceptanceIds(
-    item,
-    popup,
-    played,
-    input.page.language ?? DEFAULT_LOCALE,
-  );
+  const language = input.page.language ?? DEFAULT_LOCALE;
+  const ids = acceptanceIds(item, popup, played, language);
   const known = json !== undefined && ids !== undefined;
   const last = known
     ? repeat
@@ -320,25 +342,35 @@ function recurrenceFindings(
   if (!repeat) {
     const label =
       "Shown until the user ends it once (Done or Dismiss); then never again";
-    if (!known) {
+    if (neverEnds(item, popup, ids, language)) {
       out.push({
         ...base,
-        label,
-        status: "unknown",
+        label: "No button ends it, so it shows again on every load",
+        status: "info",
         reason:
-          "The user's file was not read, so whether they already ended this announcement is not known; once they have, the player never shows it again.",
-      });
-    } else if (last) {
-      out.push({
-        ...base,
-        label,
-        status: "fail",
-        reason: `The user ended this announcement on ${last}, and a one-time announcement is never shown again after that.`,
-        fix: "To show it again, create a new announcement (the player keeps the user's record by the announcement's ID), or set this one to repeat.",
-        evidence: [`users/{userId}.json: ended ${last}`],
+          "A one-time announcement stops only once a Done or Dismiss action is recorded for the user, and this one has neither in the text shown here. To make it stop, add a Done or Dismiss button in Studio and publish.",
       });
     } else {
-      out.push({ ...base, label, status: "pass" });
+      if (!known) {
+        out.push({
+          ...base,
+          label,
+          status: "unknown",
+          reason:
+            "The user's file was not read, so whether they already ended this announcement is not known; once they have, the player never shows it again.",
+        });
+      } else if (last) {
+        out.push({
+          ...base,
+          label,
+          status: "fail",
+          reason: `The user ended this announcement on ${last}, and a one-time announcement is never shown again after that.`,
+          fix: "To show it again, create a new announcement (the player keeps the user's record by the announcement's ID), or set this one to repeat.",
+          evidence: [`users/{userId}.json: ended ${last}`],
+        });
+      } else {
+        out.push({ ...base, label, status: "pass" });
+      }
     }
     if (isRec(config.scheduleRange)) {
       out.push({
@@ -353,6 +385,18 @@ function recurrenceFindings(
   const props = isRec(config.repeatProperties) ? config.repeatProperties : {};
   const range = isRec(config.scheduleRange) ? config.scheduleRange : {};
   const today = new Date(input.now);
+  const start = text(range.startDate);
+  const offset = savedWeekdayOffset(input.evidence.playerRelease);
+  const dueOn = (offset === undefined ? ([0, 1] as const) : [offset]).map(
+    (days) => !start || scheduledToday(props, start, today, days),
+  );
+  const daysLate = props.repeatType === "WEEKLY" && offset !== 1;
+  const late = daysLate
+    ? ` Before Client ${SAVED_WEEKDAYS_FROM} a weekly announcement shows one day after each day chosen in Studio, and never for a Saturday.`
+    : "";
+  const lateFix = daysLate
+    ? ` Client ${SAVED_WEEKDAYS_FROM} or later shows it on the chosen days.`
+    : "";
   const label =
     "A repeating announcement: today is one of its days, within its count, and not yet shown in this period";
   if (known && last && shownThisPeriod(new Date(last), today, props)) {
@@ -364,18 +408,23 @@ function recurrenceFindings(
       fix: "Wait for its next day, or change the schedule in Studio and publish.",
       evidence: [`users/{userId}.json: ended ${last}`],
     });
-  } else if (
-    text(range.startDate) &&
-    !scheduledToday(props, text(range.startDate) ?? "", today)
-  ) {
+  } else if (!dueOn.some(Boolean)) {
     out.push({
       ...base,
       label,
       status: "unknown",
       candidate: true,
-      reason:
-        "By this browser's clock today is not one of its days, or it already showed its last occurrence. The player counts days on the user's own clock, and it has no start- or end-date guard.",
-      fix: "Check the schedule's days and number of occurrences in Studio.",
+      reason: `By this browser's clock today is not one of its days, or it already showed its last occurrence. The player counts days on the user's own clock, and it has no start- or end-date guard.${late}`,
+      fix: `Check the schedule's days and number of occurrences in Studio.${lateFix}`,
+    });
+  } else if (!dueOn.every(Boolean)) {
+    out.push({
+      ...base,
+      label,
+      status: "unknown",
+      candidate: true,
+      reason: `Whether today is one of its days depends on the Client version, which was not read.${late}`,
+      fix: `Open the application with the player started and ask again.${lateFix}`,
     });
   } else {
     out.push({
@@ -578,6 +627,8 @@ export function runAnnouncement5x(input: AnnouncementGroupInput): GroupOutput {
   const out: Finding[] = [text02];
   if (popup) out.push(layoutTextFinding(popup, input.page, subject));
   if (shown) {
+    const identity = userIdentityFinding(input);
+    if (identity) out.push(identity);
     out.push(
       laterFinding(input.page, text(item.sourceId) ?? "", subject),
       ...recurrenceFindings(input, item, popup, subject),
@@ -591,7 +642,7 @@ export function runAnnouncement5x(input: AnnouncementGroupInput): GroupOutput {
 export const announcement5x: CheckGroupPack<AnnouncementGroupInput> = {
   id: "announcement-5x",
   version: V,
-  groups: ["Item", "Audience", "Launch"],
+  groups: ["Item", "Audience", "Launch", "User history"],
   files: (version: AptyVersion, symptom: SymptomId) =>
     version === "5.x" && (symptom === "S-ANNOUNCE" || symptom === "S-LINK")
       ? ["app-data.json", "announcement.json", "popup.json", "segment.json"]

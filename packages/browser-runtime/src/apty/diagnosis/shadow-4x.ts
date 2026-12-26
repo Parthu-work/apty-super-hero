@@ -16,6 +16,7 @@
  * - Changes inside shadow roots are watched only with
  *   `customConfig.isShadowDOMSupportEnabled` (services/dom-tracking.service.ts:323-347).
  */
+import type { Change4x } from "@apty/agent-core";
 import type { ShadowHostCause4x, ShadowRead4x } from "../probes/shadow-4x.js";
 import type { Finding } from "./check-group.js";
 import { type Rec, texts } from "./pack-kit.js";
@@ -246,6 +247,8 @@ export function shadowSupportRow4x(
   subject: string,
   places: readonly string[],
   support: boolean | undefined,
+  /** Before `from` the top page's player likely misses the setting (IGNORE_DOM_FROM). */
+  heard: { change: Change4x; release: string | undefined; from: string },
 ): Finding | undefined {
   if (support === undefined || places.length === 0) return undefined;
   const listed = places.slice(0, 5).join(", ");
@@ -258,6 +261,16 @@ export function shadowSupportRow4x(
       `app-data.json: config.customConfig.isShadowDOMSupportEnabled = ${String(support)}`,
     ],
   };
+  if (support && heard.change === "before") {
+    return {
+      ...base,
+      label: `${listed}: element in a shadow root, and shadow DOM support likely does not apply`,
+      status: "unknown",
+      candidate: true,
+      reason: `Shadow DOM support is on, but on Client ${heard.release} the player in the top page starts listening for this setting after it was sent (fixed in ${heard.from}), so it likely sees no change inside shadow roots and re-checks a step only on its 1-2 s poll.`,
+      fix: `Move the application to Client ${heard.from} or later.`,
+    };
+  }
   return support
     ? {
         ...base,

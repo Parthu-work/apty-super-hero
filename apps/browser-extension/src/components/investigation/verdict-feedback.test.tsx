@@ -14,7 +14,11 @@ vi.mock("@apty/browser-runtime/storage/verdict-count-store", () => ({
 vi.mock("@apty/ui/lib/clipboard", () => ({ copyText: mocks.copyText }));
 
 import { CheckResultCard } from "./check-result-card";
-import { verdictKeysOf } from "./verdict-feedback";
+import {
+  handoffVerdictKeys,
+  VerdictFeedback,
+  verdictKeysOf,
+} from "./verdict-feedback";
 
 const found = (): DiagnosisResult => ({
   ...diagnoseContentNotVisible(
@@ -80,6 +84,15 @@ describe("VerdictFeedback", () => {
     expect(report.textContent).toBe(text);
     fireEvent.click(screen.getByRole("button", { name: "Copy report" }));
     expect(mocks.copyText).toHaveBeenCalledWith(text);
+  });
+
+  it("counts a vote on a hand-off under its topic", async () => {
+    render(<VerdictFeedback keys={handoffVerdictKeys("SSO")} answerId="h-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "Good response" }));
+    await screen.findByText("Counted as right, on this device.");
+    expect(mocks.countVerdict.mock.calls).toEqual([
+      [[expect.objectContaining({ id: "SSO", status: "handoff" })], "up"],
+    ]);
   });
 
   it("says a vote was not saved, and takes it again", async () => {

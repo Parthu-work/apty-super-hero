@@ -1166,6 +1166,23 @@ describe("the item named in the published content, every kind on 4.x and 5.x", (
       });
       expect(answered?.decision).toMatchObject({ route: "check" });
     });
+
+    it("a mistyped name is checked as the nearest published one, and the result says so", async () => {
+      const filesOf = published(version, {
+        workflow: ["Quarter Close Review", "Vendor Setup"],
+      });
+      const answered = await createDiagnosisResponder({ filesOf })(
+        "the workflow Quarter Colse Review is not visible",
+        { runContext: {} },
+      );
+      expect(
+        (answered?.result as DiagnosisResult | undefined)?.namedAs,
+      ).toEqual({
+        typed: "Quarter Colse Review",
+        name: "Quarter Close Review",
+        nearest: true,
+      });
+    });
   });
 
   describe("the routing matrix: every kind, both versions, twelve phrasings", () => {
@@ -2030,6 +2047,35 @@ describe("the live checklist (SE flow WP7)", () => {
     }
   });
 
+  it("withholds a paused rule from what the page's players add to a widget answer", async () => {
+    const run = async (disabledRules: string[]) => {
+      setOrgPolicySource({
+        read: async () => ({ disabledRules }),
+        watch: () => () => {},
+      });
+      const answer = await createDiagnosisResponder({
+        filesOf: async () => evidenceFrom(capture()),
+        intakeOf: async () => ({ ...ready, symptoms: ["S-WIDGET"] }),
+        page5xOf: async () => ({
+          players: [
+            { version: "4.x", mode: "injected", tenantId: "tenFour" },
+            { version: "5.x", mode: "injected", tenantId: "tenFive" },
+          ],
+        }),
+      })("why isn't my Apty widget showing?", {
+        runContext: { conversationId: `w-${disabledRules.length}`, tabId: 3 },
+      });
+      const { caseRun } = answer?.result as DiagnosisResult;
+      return caseRun?.candidates.map((cause) => cause.ruleId) ?? [];
+    };
+    try {
+      expect(await run([])).toContain("LD5-COEX-01");
+      expect(await run(["LD5-COEX-01"])).not.toContain("LD5-COEX-01");
+    } finally {
+      resetOrgPolicyForTests();
+    }
+  });
+
   it("streams the context row and a row per file the case reads, then settles to the same result", async () => {
     setReplaySourceFactoryForTests((deps) => ({
       ...createReplaySource(deps),
@@ -2495,6 +2541,27 @@ describe("the live checklist (SE flow WP7)", () => {
       expect(lastCaseOf("s-dapty")?.askDapty).toEqual({ kind: "kb_answer" });
     });
 
+    it("the widget check says when a 4.x and a 5.x player are both on the page", async () => {
+      const respond = createDiagnosisResponder({
+        intakeOf: async () => ({ ...ready, symptoms: ["S-WIDGET"] }),
+        page5xOf: async () => ({
+          players: [
+            { version: "5.x", mode: "injected", tenantId: "five" },
+            { version: "4.x", mode: "injected", tenantId: "four" },
+          ],
+        }),
+      });
+      const answer = await respond("the widget is not visible", {
+        runContext: {},
+      });
+      expect(answer).toMatchObject({
+        result: {
+          packId: "widget-not-visible",
+          caseRun: { candidates: [{ ruleId: "LD5-COEX-01" }] },
+        },
+      });
+    });
+
     it("is not asked for a non-workflow symptom", async () => {
       const askDaptyOf = vi.fn(async () => OUTCOMES.kb as AskDaptyOutcome);
       const respond = createDiagnosisResponder({
@@ -2876,6 +2943,30 @@ describe("the case's files as the browser reads them (D-3 findings)", () => {
     const result = ((await answer.final) ?? answer).result as DiagnosisResult;
     expect(otherListOf).toHaveBeenCalledTimes(1);
     expect(result.caseRun?.issues.map((c) => c.ruleId)).toContain("CTX5-W5-03");
+  });
+
+  it("ENV5-01: reads another environment only when the message names it", async () => {
+    const otherListOf = vi.fn(async () => []);
+    const respond = createDiagnosisResponder({
+      filesOf: readsOf(capture() as Record<string, unknown>),
+      pageUrlOf: async () => PAGE,
+      intakeOf: async () => ready,
+      otherListOf,
+    });
+    const rows = async (said: string, conversationId: string) => {
+      const answer = await respond(said, {
+        runContext: { conversationId, tabId: 3 },
+      });
+      if (!isLocalAnswer(answer)) throw new Error("expected a local answer");
+      const result = ((await answer.final) ?? answer).result as DiagnosisResult;
+      return result.caseRun?.rows.filter((r) => r.ruleId === "ENV5-01") ?? [];
+    };
+    const problem = "My workflow 'Take a tour' is not visible in the widget";
+    expect(await rows(problem, "env-none")).toEqual([]);
+    expect(otherListOf).not.toHaveBeenCalled();
+    expect(
+      await rows(`${problem}, but it is in Production`, "env-named"),
+    ).toHaveLength(3);
   });
 
   it.each([

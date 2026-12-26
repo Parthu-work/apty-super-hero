@@ -13,6 +13,8 @@
  */
 import { LOCAL_ONLY_KEYS } from "../local-only.js";
 import { hasRedactionPlaceholder } from "../redaction-placeholder.js";
+import { type Change5x, RULE_FAILS_ALONE_FROM } from "../releases.js";
+import { SVAL_FROM, WINDOW_VARIABLES_FROM } from "../releases-4x.js";
 import type { ScriptEntry } from "./inventory.js";
 import { parseScript, WRAPPERS } from "./parse.js";
 import {
@@ -53,7 +55,6 @@ export interface ScriptVerdict {
 const ERROR_PAGE =
   /^\s*(?:\{\s*"(?:message|status)"\s*:|<\?xml|<Error>|<!doctype html|<html)/i;
 
-/** The 5.x player gives up on a script after 5 s and reads null (script-runner.ts:31-58@3f3adba). */
 const SCRIPT_TIMEOUT_5X_MS = 5000;
 // Bounded within one statement, so a long customer script cannot make it backtrack.
 const DELAY = /\bsetTimeout\s*\([^;]{0,200}?,\s*(\d[\d_]{0,9})\s*\)/g;
@@ -98,6 +99,13 @@ function apiCallProblems(
   if (entry.version !== "4.x") return [];
   const out: { summary: string; fix: string }[] = [];
   for (const call of calls) {
+    if (entry.kind === "app" && call.name !== "sendUserAction") {
+      out.push({
+        summary: `letzNavApi.flow.${call.name} throws: the application script's letzNavApi has sendUserAction alone, so the script stops there.`,
+        fix: "Move the call to the script of the workflow step it belongs to, and publish.",
+      });
+      continue;
+    }
     if (call.name === "pauseFlow" || call.name === "fail") continue;
     if (call.arg.kind === "computed") continue;
     const value = call.arg.kind === "literal" ? call.arg.value : undefined;
@@ -144,11 +152,14 @@ const SEGMENT_FALLBACK = (what: string): string =>
 const API_NAMES_4X = ["letzNavApi", "LetsNav", "LetzNav"];
 
 /** SCR-25: the 4.x API names a script reads, bare or through `window`, and whether each bare one is tested with typeof first. */
-export function apiReads4x(facts: ScriptFacts): {
+export function apiReads4x(
+  facts: ScriptFacts,
+  names: readonly string[] = API_NAMES_4X,
+): {
   names: string[];
   throws: boolean;
 } {
-  const bare = API_NAMES_4X.filter((n) => facts.globalReads.includes(n));
+  const bare = names.filter((n) => facts.globalReads.includes(n));
   const viaWindow = API_NAMES_4X.filter((n) => facts.windowReads.includes(n));
   return {
     names: [...new Set([...bare, ...viaWindow])],
@@ -159,6 +170,132 @@ export function apiReads4x(facts: ScriptFacts): {
 /** SCR-25's fix, shared with the 5.x validators, which are read with their item. */
 export const NO_API_5X_FIX =
   "Remove the 4.x API call: 5.x has no script API that starts or moves a workflow. Start content with a launcher, an auto-trigger or a link set up in Studio, and publish.";
+
+/**
+ * SCR-23: how long the 5.x player waits for a script. A rule's script is
+ * asked for across the page with a 500 ms limit, 15 times, one second apart,
+ * and each try runs it again
+ * (player-rule-evaluation.bindings.ts:38,98-102, chrome-window-transport.ts:60-102@3f3adba);
+ * every other script gets ScriptRunner's 5 s and is then read as null
+ * (script-runner.ts:31-58@3f3adba).
+ */
+const RULE_TRY_MS = 500;
+
+const RULE_UNANSWERED: Record<Change5x, string> = {
+  after: "the rule is then not met",
+  before:
+    "the check of every rule then stops, so no rule on the page gets a new result",
+  unknown: `the rule is then not met from ${RULE_FAILS_ALONE_FROM} on, and before it no rule on the page gets a new result`,
+};
+
+function waitVerdicts(
+  entry: ScriptEntry,
+  facts: ScriptFacts,
+  fail: (
+    ruleId: ScriptRuleId,
+    summary: string,
+    fix: string,
+    evidence: string[],
+  ) => ScriptVerdict,
+): ScriptVerdict[] {
+  if (entry.wrapper !== "async-5x") return [];
+  const rule = entry.kind === "rule";
+  const limitMs = rule ? RULE_TRY_MS : SCRIPT_TIMEOUT_5X_MS;
+  const limit = rule ? "500 ms" : "5 s";
+  const gaveUp = rule
+    ? `the player asks for a rule script's answer 15 times, gives each try 500 ms and starts the script again each time, so no answer ever comes: ${RULE_UNANSWERED[entry.ruleFailsAlone ?? "unknown"]}`
+    : "the player stops waiting after 5 s and reads its result as null";
+  const waits = longestDelayMs(entry.source);
+  const inferred = (summary: string, fix: string, evidence: string) => ({
+    ...fail("SCR-23", summary, fix, [evidence]),
+    inferred: true as const,
+  });
+  const polls =
+    facts.awaitsInLoop &&
+    (facts.awaitsInOpenWhile || /\bsetTimeout\s*\(/.test(entry.source));
+  if (!polls && facts.boundedLoopWaitMs >= limitMs) {
+    const seconds = Math.round(facts.boundedLoopWaitMs / 100) / 10;
+    return [
+      fail(
+        "SCR-23",
+        `the script's loop waits about ${seconds} s in all (its passes times its setTimeout delay), but ${gaveUp}.`,
+        `Finish within ${limit}: fewer passes or a shorter wait, and publish.`,
+        [`loop passes × delay ≈ ${facts.boundedLoopWaitMs} ms`],
+      ),
+    ];
+  }
+  if (waits >= limitMs) {
+    // Whether that delay is awaited before the result is read from the text, not run.
+    return [
+      inferred(
+        `the script waits ${waits / 1000} s (setTimeout ${waits} ms), but ${gaveUp}.`,
+        `Finish within ${limit}: read the value without waiting, or wait less, and publish.`,
+        `setTimeout: ${waits} ms`,
+      ),
+    ];
+  }
+  if (polls) {
+    // How many rounds the loop runs depends on the page, so this is read from the text, not run.
+    return [
+      inferred(
+        `the script waits in a loop for as long as the page takes, but ${gaveUp}.`,
+        `Bound the loop so it ends within ${limit}, or read the value once without waiting, and publish.`,
+        facts.awaitsInOpenWhile
+          ? "await inside a while loop with no fixed bound"
+          : "await inside a loop, with setTimeout",
+      ),
+    ];
+  }
+  return facts.boundedLoopWaitUnknown
+    ? [
+        inferred(
+          `the script waits in a loop, and how long each pass waits is not given as a number; ${gaveUp}.`,
+          `Make sure the loop ends within ${limit}, or read the value once without waiting, and publish.`,
+          "await inside a bounded loop, with a delay the Agent cannot read",
+        ),
+      ]
+    : [];
+}
+
+/** The content host's answer for a file it does not hold, exactly as the 4.x Client compares it (send-request.ts:68-76@bbb4cbc). */
+function isNotFoundAnswer(source: string): boolean {
+  try {
+    const body = JSON.parse(source);
+    return body?.message === "No data found" && body?.status === 404;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * SCR-01 for a 4.x script file that holds the not-found answer. In Extension
+ * mode the Client reads it as no script (background-scripts/send-request.ts:68-85@bbb4cbc);
+ * the injected player has no such test (api/requests/send-request.ts:84-90).
+ * An application without an application script has no custom-js.js, so there
+ * it is no fault.
+ */
+function notFoundVerdict(
+  entry: ScriptEntry,
+  subject: string,
+  fail: (ruleId: ScriptRuleId, summary: string, fix: string) => ScriptVerdict,
+): ScriptVerdict {
+  if (entry.kind === "app") {
+    return {
+      ruleId: "SCR-01",
+      status: "pass",
+      subject,
+      summary: `${subject}: no application script is published${entry.notFoundBlanked ? ", and the player runs none" : "; the injected player still tries the not-found answer as code and logs one script error, which changes nothing"}.`,
+      evidence: [`${entry.file}: ${entry.field}`],
+    };
+  }
+  return fail(
+    "SCR-01",
+    entry.notFoundBlanked
+      ? "the file holds the content host's not-found answer, which the player reads as no script, so there is no segment data."
+      : "the file holds the content host's not-found answer; the injected player tries it as code, so there is no segment data.",
+    "If the application should have this script, save it in Studio and publish again.",
+  );
+}
 
 /** The checks for one script, worst first; one ✓ row when nothing is wrong. */
 export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
@@ -177,13 +314,29 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
     evidence: [`${entry.file}: ${entry.field}`, ...evidence],
   });
 
+  if (entry.notText) {
+    return [
+      fail(
+        "SCR-01",
+        "the published script is not text, so the player drops it with a warning in the console and never runs it.",
+        "Enter the script in Studio and publish again.",
+      ),
+    ];
+  }
+  if (
+    entry.notFoundBlanked !== undefined &&
+    (isNotFoundAnswer(entry.source) ||
+      (entry.kind === "app" && entry.source.trim() === ""))
+  ) {
+    return [notFoundVerdict(entry, subject, fail)];
+  }
   if (entry.source.trim() === "" || ERROR_PAGE.test(entry.source)) {
     return [
       fail(
         "SCR-01",
         entry.source.trim() === ""
           ? "the script is empty."
-          : "the file holds the content host's error page; the player runs that text as code.",
+          : "it holds an error page instead of a script; the player runs that text as code, so it fails.",
         "Enter the script in Studio, or republish the file, and publish again.",
       ),
     ];
@@ -252,6 +405,19 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
 
   const facts = staticFacts(parsed.body, entry.version);
   const out: ScriptVerdict[] = [];
+  if (entry.engineUnknown) {
+    const inSval = parseScript(entry.source, WRAPPERS["sval-4x"]);
+    if (!inSval.ok) {
+      out.push({
+        ruleId: "SCR-02",
+        status: "unknown",
+        subject,
+        summary: `${subject}: it parses in the page, but from Client ${SVAL_FROM} the injected 4.x player reads ES2018 and it would never run (line ${inSval.line}, column ${inSval.column}: ${inSval.message}). The Client version is not known, or was not checked for this.`,
+        fix: "Write the script without ?. and ??, which every 4.x Client reads.",
+        evidence: [`line ${inSval.line}, column ${inSval.column}`],
+      });
+    }
+  }
   if (entry.sync && (facts.awaits || facts.returnKinds.includes("promise"))) {
     const promise = fail(
       "SCR-03",
@@ -281,6 +447,22 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
         "Add a return statement with the result.",
       ),
     );
+  }
+  // A null result is skipped without a word, any other non-record with a
+  // warning (player-rule-evaluation.bindings.ts:158-169@3f3adba).
+  if (
+    entry.mergedAsRecord &&
+    facts.returnKinds.every((kind) => kind === "null")
+  ) {
+    out.push({
+      ...fail(
+        "SCR-04",
+        `the script returns ${facts.returnsValue ? "null" : "nothing"}, so the player merges no key into window.aptyAugmentation, and logs nothing about it.`,
+        "If a rule or the user ID reads a value from this script, return it as an object of augmentation keys, such as { tier: 'gold' }.",
+      ),
+      // A script that only changes the page needs no result.
+      inferred: true,
+    });
   }
   const notElement =
     entry.result === "element" ? facts.notElementReturns[0] : undefined;
@@ -326,15 +508,34 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
     out.push(
       fail(
         "SCR-05",
-        `the script uses apty, but the player runs ${entry.kind === "element" ? "element" : "rule"} scripts without it, so it throws.`,
+        `the script uses apty, but the player runs ${entry.kind === "element" ? "element scripts" : entry.kind === "validator" ? "validators" : "rule scripts"} without it, so it throws.`,
         "Read the value without apty (a DOM read), or move the logic to a DOM_CHANGE script that sets an augmentation key.",
       ),
     );
   }
+  if (entry.aptyTopOnly && facts.usesApty && !facts.guardsApty) {
+    // Whether the page has a frame the player runs in is the page's.
+    out.push({
+      ...fail(
+        "SCR-05",
+        "the script uses apty, which only its run in the top page gets: the player runs it again in each iframe without apty, so there it throws.",
+        "Start the script with if (window.top !== window) return; so that only the top page runs it, and publish.",
+      ),
+      inferred: true,
+    });
+  }
   // In the Apty frame and in the page, Sval copies top and parent as the
   // live windows (sval 0.4.8): only the isolated world misses them.
   const liveTop = entry.aptyFrame || entry.worldUnknown;
-  const api = entry.version === "5.x" ? apiReads4x(facts) : undefined;
+  const api =
+    entry.version === "5.x"
+      ? apiReads4x(
+          facts,
+          entry.kind === "validator"
+            ? [...API_NAMES_4X, "context"]
+            : API_NAMES_4X,
+        )
+      : undefined;
   const notApi = (name: string) => !api?.names.includes(name);
   if (api && api.names.length > 0) {
     const verdict = fail(
@@ -342,10 +543,25 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
       api.throws
         ? `the script uses ${api.names[0]}, which 5.x does not have, so that call throws.`
         : `the script reads ${api.names[0]}, which 5.x does not have, so the part that needs it does not work.`,
-      NO_API_5X_FIX,
+      api.names[0] === "context"
+        ? "Rewrite the validator to use field and, for other fields, to read their values from the page; then publish."
+        : NO_API_5X_FIX,
       [`4.x API names: ${api.names.join(", ")}`],
     );
     out.push(api.throws ? verdict : { ...verdict, inferred: true });
+  }
+  if (entry.windowGiven) {
+    const bare = facts.globalReads;
+    const allGuarded = bare.every((read) => facts.guardedReads.includes(read));
+    if (bare.length > 0) {
+      const verdict = fail(
+        "SCR-06",
+        `the script reads ${bare[0]}${bare.length > 1 ? " and more" : ""} by its bare name. From Client ${entry.kind === "segment" ? WINDOW_VARIABLES_FROM : SVAL_FROM} the injected player runs it in its own frame and passes it the page's window and document, so a bare page name is undefined.`,
+        `Read it through window: window.${bare[0]}.`,
+        [`page globals: ${bare.slice(0, 5).join(", ")}`],
+      );
+      out.push(allGuarded ? { ...verdict, inferred: true } : verdict);
+    }
   }
   const pageReads = [
     ...facts.windowReads.filter(notApi).map((name) => `window.${name}`),
@@ -371,8 +587,8 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
     const api4x = pageReads.some((read) =>
       /^(?:window\.)?Let[sz]Nav$/.test(read),
     )
-      ? entry.kind === "step"
-        ? " LetsNav is not a name the player gives scripts: a step script calls letzNavApi."
+      ? entry.kind === "step" || entry.kind === "app"
+        ? ` LetsNav is not a name the player gives scripts: ${entry.kind === "app" ? "the application script" : "a step script"} calls letzNavApi.`
         : " LetsNav is not a name the player gives scripts, and this kind of script gets no letzNavApi either: move the call to a step script."
       : "";
     const world = entry.aptyFrame
@@ -398,72 +614,31 @@ export function scriptVerdicts(entry: ScriptEntry): ScriptVerdict[] {
     );
     out.push(allGuarded ? { ...verdict, inferred: true } : verdict);
   }
-  const waits = entry.version === "5.x" ? longestDelayMs(entry.source) : 0;
-  const polls =
-    entry.wrapper === "async-5x" &&
-    waits < SCRIPT_TIMEOUT_5X_MS &&
-    facts.awaitsInLoop &&
-    (facts.awaitsInOpenWhile || /\bsetTimeout\s*\(/.test(entry.source));
-  const boundedTooLong =
-    entry.wrapper === "async-5x" &&
-    !polls &&
-    waits < SCRIPT_TIMEOUT_5X_MS &&
-    facts.boundedLoopWaitMs >= SCRIPT_TIMEOUT_5X_MS;
-  if (polls) {
-    // How many rounds the loop runs depends on the page, so this is read from the text, not run.
-    out.push({
-      ...fail(
-        "SCR-23",
-        "the script waits in a loop for as long as the page takes, but the player stops waiting after 5 s and reads its result as null.",
-        "Bound the loop so it ends within 5 s, or read the value once without waiting, and publish.",
-        [
-          facts.awaitsInOpenWhile
-            ? "await inside a while loop with no fixed bound"
-            : "await inside a loop, with setTimeout",
-        ],
-      ),
-      inferred: true,
-    });
-  }
-  const unknownWait =
-    entry.wrapper === "async-5x" &&
-    !polls &&
-    !boundedTooLong &&
-    facts.boundedLoopWaitUnknown;
-  if (unknownWait) {
-    out.push({
-      ...fail(
-        "SCR-23",
-        "the script waits in a loop, and how long each pass waits is not given as a number; the player stops waiting after 5 s and reads its result as null.",
-        "Make sure the loop ends within 5 s, or read the value once without waiting, and publish.",
-        ["await inside a bounded loop, with a delay the Agent cannot read"],
-      ),
-      inferred: true,
-    });
-  }
-  if (boundedTooLong) {
-    const seconds = Math.round(facts.boundedLoopWaitMs / 100) / 10;
+  if (
+    (entry.aptyFrame || entry.worldUnknown) &&
+    facts.usesDocument &&
+    pageReads.length === 0
+  ) {
+    const fix =
+      "Use window.parent.document: from the player's own frame it is the page's document, and in the top page window.parent is the page itself.";
     out.push(
-      fail(
-        "SCR-23",
-        `the script's loop waits about ${seconds} s in all (its passes times its setTimeout delay), but the player stops waiting after 5 s and reads its result as null.`,
-        "Finish within 5 s: fewer passes or a shorter wait, and publish.",
-        [`loop passes × delay ≈ ${facts.boundedLoopWaitMs} ms`],
-      ),
+      entry.aptyFrame
+        ? fail(
+            "SCR-06",
+            "the script uses document, but this injected player runs it in its own frame, whose document is not the page's, so it finds none of the page's elements.",
+            fix,
+          )
+        : {
+            ruleId: "SCR-06",
+            status: "unknown",
+            subject,
+            summary: `${subject}: the script uses document. With its isolation bundle the injected player runs it in its own frame, whose document is not the page's; whether this page uses that bundle was not read.`,
+            fix,
+            evidence: [`${entry.file}: ${entry.field}`],
+          },
     );
   }
-  if (entry.wrapper === "async-5x" && waits >= SCRIPT_TIMEOUT_5X_MS) {
-    // Whether that delay is awaited before the result is read from the text, not run.
-    out.push({
-      ...fail(
-        "SCR-23",
-        `the script waits ${waits / 1000} s (setTimeout ${waits} ms), but the player stops waiting after 5 s and reads its result as null.`,
-        "Finish within 5 s: read the value without waiting, or wait less, and publish.",
-        [`setTimeout: ${waits} ms`],
-      ),
-      inferred: true,
-    });
-  }
+  out.push(...waitVerdicts(entry, facts, fail));
   if (entry.writesIsolated && facts.windowWrites.length > 0) {
     out.push(
       fail(
