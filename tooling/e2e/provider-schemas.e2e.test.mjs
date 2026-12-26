@@ -201,7 +201,10 @@ describe("Anthropic's strict tool schemas (KB-RAG K25, A1)", () => {
         aiModel: "claude-sonnet-4-5",
       },
     );
-    const reply = await chatAndWait(panel, "read the flow.json evidence and count its entries");
+    const reply = await chatAndWait(
+      panel,
+      "read the flow.json evidence and count its entries",
+    );
 
     assert.match(reply, /RESULT: the evidence was not found\./);
     assert.equal(
