@@ -17207,6 +17207,387 @@
       "note": ""
     },
     {
+      "id": "LOG-08",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "The 5.x player logs \"Workflow <id> is unavailable (missing content or visibility rules not satisfied)\" with what asked for it, and starts nothing.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LOG-08"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/workflow-engine/src/run/workflow-engine.service.ts",
+          "from": 519,
+          "to": 535,
+          "what": "no visible workflow by that id: warned, closed, false",
+          "sha256": "84a212da4c8caec5387b5d36525f6aaddbe9fb6e3ef1ab436fbe26e5f14012f0"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "LOG-09",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "From 5.2.5 the player saves nothing when the user preference file could not be read, and logs it; what was dismissed or completed is then not remembered.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LOG-09"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd4",
+          "path": "packages/apps/player/src/main-content-script/widget/content/user-preference/user-preference.service.ts",
+          "from": 44,
+          "to": 53,
+          "what": "nothing known: logged and not saved",
+          "sha256": "81e9f244283a6b9d528921acde5afbdfd85759cd11e93aa9e9732dcbba1798b0"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "LOG-10",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "When a call to the window script times out, the 5.x player warns \"Window script is not responding\", and reads storage and cookies itself and no window variables from then on.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LOG-10"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/messaging/window-ipc.service.ts",
+          "from": 105,
+          "to": 134,
+          "what": "a timeout switches to the fallback for good, with the warning",
+          "sha256": "2c6876ae4d658830979f0623e20a103c0a14257e2e75eb3e55915ed456fe40a2"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "LOG-11",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A 5.x call between player parts that gets no answer throws \"Operation failed after 15 attempts\" after its last try; the rule engine's element and script calls have 15 tries of 500 ms.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LOG-11"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/messaging/src/chrome-window-transport.ts",
+          "from": 86,
+          "to": 102,
+          "what": "the last attempt throws",
+          "sha256": "c981924f96318d553a3cf9ca9ba58dfb79f04c2d306cae361a697b744913a832"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/messaging/src/chrome-port-transport.ts",
+          "from": 125,
+          "to": 140,
+          "what": "the same over a port",
+          "sha256": "c4a1ad1f2c4cffc9b4d6e7d3be232081d1459064dfb83d857b5ce062dbff25d3"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/tool-items/rule-engine/player-rule-evaluation.bindings.ts",
+          "from": 38,
+          "to": 38,
+          "what": "15 tries of 500 ms",
+          "sha256": "68bab3d9231cab38f5787d30b1da305da43fd8d193c22d44a8815ce07680a122"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "LOG-12",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "The 5.x script runner logs \"Application script failed\" with the script and its error, and reads the result as null.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LOG-12"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/utilities/src/script-runner.ts",
+          "from": 48,
+          "to": 58,
+          "what": "catch: warn and null",
+          "sha256": "0e4974d91d69c99c1bec80b1d541071176b502b0ed259c7debff2632ce7a30bd"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "LOG-13",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "The 5.x player gives a script `apty` or nothing, so one that names letzNavApi throws a ReferenceError, which the player logs.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LOG-13"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/utilities/src/script-runner.ts",
+          "from": 18,
+          "to": 28,
+          "what": "the only API a script can get",
+          "sha256": "6445991cdc5519c686675f4fa1dff1ce48119605898d8a3da7429e6da63ac78a"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/utilities/src/script-runner.ts",
+          "from": 55,
+          "to": 57,
+          "what": "the error is logged and the result is null",
+          "sha256": "400e5a1b8d90f88bbaaabac3892715f6fee5e96cb4fe23dbc38cf645a31afc3a"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "LOG-14",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "The 5.x player stops waiting for a script after 5000 ms, logs \"Script did not finish within 5000 ms\" as the error and reads its result as null.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LOG-14"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/utilities/src/script-runner.ts",
+          "from": 30,
+          "to": 58,
+          "what": "SCRIPT_TIMEOUT_MS = 5000 and the race",
+          "sha256": "cf2a5e5d0bf1050d346b4934d16db7c0cedee3b7eddeb4f3e3ad7c102dba1938"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "LOG-15",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "The 4.x rule engine logs \"error while executing script for rule\" (and, from 4.29.5, \"error while compiling script for rule\") and reads that script as false.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LOG-15"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/services/rule-engine.service.ts",
+          "from": 240,
+          "to": 250,
+          "what": "catch: result false, console.error",
+          "sha256": "42c307f7a887bb0c0771c570e57cb42863b1e44a32a027a82e48678edaf61e07",
+          "release": {
+            "from": 270,
+            "to": 280,
+            "sha256": "53ce5f8755e4489823a3e5f6ad3b48f2639aaaf792f065f5386a54664a3cf510",
+            "note": "Same: the release compiles each script once, and a script that does not compile is logged and false too."
+          }
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "LOG-16",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A 4.x segment script that throws is logged as \"Error while segmentation script execution\" and its result is an empty object.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LOG-16"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/window.var.js",
+          "from": 40,
+          "to": 46,
+          "what": "catch: warn, result {}",
+          "sha256": "cd06ae86ae8946173a3a539dbcbeaf8d3edb8717ac1d08a5aa114300ed73e724"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "LOG-17",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A 4.x error while segments are evaluated is logged as \"@Apty: Cannot Detect Active Segments!\", and the active segments are not updated.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LOG-17"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/segments/segments.effects.ts",
+          "from": 52,
+          "to": 74,
+          "what": "the update is inside the try",
+          "sha256": "1d796663a995896d703ceea0d7db857ff7304b0a804a77a80fb0f94ab5f8d80e",
+          "release": {
+            "from": 52,
+            "to": 74,
+            "sha256": "55accebb00c641809d23c5729ed39061a9585c6dd802b8860aaab499fc4cb755",
+            "note": "Same: the release reads the segment keys asynchronously inside the same try."
+          }
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "LOG-18",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "From 4.29.12 the player logs \"workflow step failed: element not found within threshold\" for a step that is not optional and whose element was not found in time.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LOG-18"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "59f722752795b80cf7ee7502f59ef395d993a98d",
+          "path": "player3.0/src/components/tools-ui/play-flow/play-flow.effects.ts",
+          "from": 330,
+          "to": 340,
+          "what": "logged for a step that is not optional",
+          "sha256": "42c7f814082191cc09d362024c483616acb83a86dbd13c51ad62c613a0ec00a2",
+          "track": false
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "LOG-19",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "From 4.29.12 the player logs \"workflow steps unavailable at play time\" when a started flow has no steps, and ends it.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LOG-19"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "59f722752795b80cf7ee7502f59ef395d993a98d",
+          "path": "player3.0/src/components/player-ui/body/content/tool-list/flows/flows.effects.ts",
+          "from": 632,
+          "to": 637,
+          "what": "no steps: logged, step cleared, return",
+          "sha256": "83cf02053bd685bedd0115d0407eac1087f81a5803e5aad6c5eae0daf84ede2a",
+          "track": false
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "LOG-20",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "From 4.29.12 the player logs \"CDN request failed, using fallback content\" with the address when a content request fails.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LOG-20"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "59f722752795b80cf7ee7502f59ef395d993a98d",
+          "path": "player3.0/src/api/http.ts",
+          "from": 302,
+          "to": 311,
+          "what": "logged with url and error",
+          "sha256": "051ec73b258d272d3eec9a43be03a9bc64deeb06600fc9ed8fac7e9313396745",
+          "track": false
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "LOG-21",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "From 4.29.12 the player logs a crash of its root saga or bootstrap, a failed content prefetch and an error before bootstrap.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LOG-21"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "59f722752795b80cf7ee7502f59ef395d993a98d",
+          "path": "player3.0/src/effects/index.ts",
+          "from": 97,
+          "to": 103,
+          "what": "root saga",
+          "sha256": "92decd753d30e81dfbc30503b08d2f46ea220111b929ad64b0ccc99d6eff0e31",
+          "track": false
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "59f722752795b80cf7ee7502f59ef395d993a98d",
+          "path": "player3.0/src/main.bootstrap.ts",
+          "from": 273,
+          "to": 280,
+          "what": "bootstrap",
+          "sha256": "30171318af326858f5244d5fd568d5f5d56201d4c57a25a7cde7e4ce092aa346",
+          "track": false
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "59f722752795b80cf7ee7502f59ef395d993a98d",
+          "path": "player3.0/src/components/Technical/resolver/resolver.effects.ts",
+          "from": 149,
+          "to": 151,
+          "what": "content prefetch",
+          "sha256": "2a89ff1f24ac2ebdbc09578bb2fdfbed7ee43ac4214f9a9a27e57e0a4159b5a0",
+          "track": false
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "59f722752795b80cf7ee7502f59ef395d993a98d",
+          "path": "player3.0/src/main.bootstrap.ts",
+          "from": 555,
+          "to": 557,
+          "what": "before bootstrap",
+          "sha256": "0f90ec04a0fbe7afe124d45d94ec5d622943f11b92ffa65cce2862c7740463f6",
+          "track": false
+        }
+      ],
+      "note": ""
+    },
+    {
       "id": "SCR-25/5x",
       "aliases": [],
       "version": "5.x",

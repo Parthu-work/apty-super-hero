@@ -2196,6 +2196,20 @@
       "noActiveApplication": "{{where}}: no environment matches the page (“No active application found”)",
       "fetchOrParseError": "{{where}}: a content file failed to load or failed its schema check",
       "noMatchingVersion": "{{where}}: the injected loader found no environment for this URL",
+      "workflowUnavailable": "{{where}}: the player was asked to start a workflow and did not",
+      "userPreferenceNotSaved": "{{where}}: the player did not save what the user has completed",
+      "windowScriptSilent": "{{where}}: the player's script in the page does not answer",
+      "letzNavApiMissing": "{{where}}: a script uses letzNavApi, which the 5.x player does not have",
+      "scriptTimedOut": "{{where}}: the player stopped waiting for a script",
+      "applicationScriptFailed": "{{where}}: a script published in Apty threw an error",
+      "operationGaveUp": "{{where}}: a part of the player got no answer in 15 tries",
+      "ruleScriptFailed": "{{where}}: a rule's custom script failed",
+      "segmentScriptFailed": "{{where}}: the segment script failed",
+      "segmentsNotDetected": "{{where}}: the player could not work out the active segments",
+      "stepElementNotFound": "{{where}}: the player did not find a step's element in time",
+      "stepsUnavailable": "{{where}}: a workflow had no steps when it was started",
+      "cdnFallback": "{{where}}: a content request of the player failed",
+      "playerCrashed": "{{where}}: the player crashed",
       "snippetLoadFailed": "{{where}}: the injected loader could not read app-urls.json",
       "callsOk": "None of the Apty Client's {{count}} call(s) failed",
       "contentCallsFailed": "The Apty Client's request for {{files}} failed",
@@ -2547,6 +2561,62 @@
       "LOG-06": {
         "summary": "{{count}} resource(s) from Apty's hosts failed to load in the page.",
         "fix": "Ask the customer to whitelist the Apty CDN domains in their network or CSP policy, then reload."
+      },
+      "LOG-08": {
+        "summary": "The player was asked to start a workflow and turned it down: at that moment the workflow's content was not there or its visibility rules were not met, so the click or trigger did nothing.",
+        "fix": "The message names the workflow and what asked for it. Ask why that workflow is not visible on this page: a launcher, announcement or link starts it only where its own segment and rules hold, and only once it is published to this environment."
+      },
+      "LOG-09": {
+        "summary": "The player could not read the user's saved progress, so it did not save what the user has just seen or completed: announcements and automatic starts come back on the next load.",
+        "fix": "In the Network tab, look at the request for the user's own file: fix what fails there (access, the proxy or the network), then reload. Until it is read, nothing the user completes is remembered."
+      },
+      "LOG-10": {
+        "summary": "The player's script in the page's own JavaScript world does not answer, so window variables cannot be read until the page is loaded again: every segment and rule that uses one goes without its value.",
+        "fix": "Reload and see whether the message comes back. If it does, send Apty support the console lines from the start of the page load, and base the segment or rule on something other than a window variable for now."
+      },
+      "LOG-11": {
+        "summary": "One part of the player asked another 15 times (the page script, an iframe or the Extension's background) and got no answer, so what it asked for was given up. A rule whose script or element lookup takes longer than half a second in any frame ends like this.",
+        "fix": "If a rule on this page uses a custom script, make it answer within half a second in the page and in every iframe. Otherwise reload the page; if the message comes back, send Apty support the console lines from the start of the page load."
+      },
+      "LOG-12": {
+        "summary": "A script published in Apty threw an error, and the player read its result as empty: a rule that uses it is not met, and a click or page-load script stopped where it failed.",
+        "fix": "The same line holds the script and its error. Correct the script where it is written, try it in the console of the same page, and publish."
+      },
+      "LOG-13": {
+        "summary": "A script written for the 4.x player uses letzNavApi, which the 5.x player does not have, so it stops there and does nothing.",
+        "fix": "Rewrite the script without letzNavApi: read page data with apty.getWindowVar where the player gives it, and start or move content with Studio's own settings, then publish."
+      },
+      "LOG-14": {
+        "summary": "A script took longer than the 5 seconds the player waits for one, so its result was read as empty; the script itself may still finish later.",
+        "fix": "The same line holds the script. Make it answer at once from what is on the page, without waiting or polling, and publish."
+      },
+      "LOG-15": {
+        "summary": "A rule's custom script did not compile or threw an error, so the player reads it as false and the rule is decided without it.",
+        "fix": "The error follows the message. Correct the script in the rule: it must return its answer, in JavaScript the page's own browser runs, and must allow for elements that are not there yet. Then publish."
+      },
+      "LOG-16": {
+        "summary": "The application's segment script (segment-js.js) threw an error, so the player has none of the values it returns: a segment that uses one does not match.",
+        "fix": "The error follows the message. Correct the segment script in Admin so that it copes with a page where the value is not there yet, try it in the page's console, and publish."
+      },
+      "LOG-17": {
+        "summary": "The player hit an error while it worked out which segments the user is in, so it kept the ones it had: right after a page load there may be none, and content limited to a segment then stays hidden.",
+        "fix": "The error follows the message. Look for a segment whose condition cannot be read (a pattern that does not compile, or a value of another kind than expected), correct it in Admin and publish."
+      },
+      "LOG-18": {
+        "summary": "The player looked for a step's element for as long as the workflow's settings allow and did not find it, so the user saw the workflow error.",
+        "fix": "The line holds the flow and step ids. Ask why that step's element is not found, on the page and in the state where the step should show."
+      },
+      "LOG-19": {
+        "summary": "A workflow was started, but its steps could not be read or there are none, so the player stopped it at once and nothing was shown.",
+        "fix": "The line holds the flow id. Look at the request for that flow's own file (flow-<id>.json) in the Network tab: publish the flow again if it is missing or empty, or fix what blocks it."
+      },
+      "LOG-20": {
+        "summary": "A request for published content failed, and the player went on as if that file were empty.",
+        "fix": "The line holds the address and the error. Open that address: a 401 or 403 points to access, a 404 to content not published to this environment, no answer to the network, the proxy or a blocked domain."
+      },
+      "LOG-21": {
+        "summary": "The player stopped on an error while it started or ran, so some or all Apty content is missing until the page is loaded again.",
+        "fix": "The error follows the message. Reload once; if it comes back, send Apty support the line with the error and the Client version, and try the newest Client."
       },
       "SEL-02": {
         "summary": "{{where}} is identified by {{type}}, but its {{field}} is empty, so there is nothing to look up; a filled field of another type is ignored.",
