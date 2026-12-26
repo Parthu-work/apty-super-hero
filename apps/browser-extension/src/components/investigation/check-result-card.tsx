@@ -1387,7 +1387,12 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
       </div>
       {result.namedAs && (
         <p className="text-sm text-foreground" data-testid="named-as">
-          {t("checkPack.namedAs", { ...result.namedAs, kind })}
+          {t(
+            result.namedAs.nearest
+              ? "checkPack.namedAsNearest"
+              : "checkPack.namedAs",
+            { typed: result.namedAs.typed, name: result.namedAs.name, kind },
+          )}
         </p>
       )}
       {/* The item's own cause leads; the case's other findings follow it. */}

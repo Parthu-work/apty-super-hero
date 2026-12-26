@@ -1566,6 +1566,23 @@
     "detail": "(development only). Personal data, page titles and paths reach your AI provider unmasked, and so can password or token values. Values that look like tokens, keys or emails, and credential header lines, are still masked.",
     "change": "Change"
   },
+  "guide": {
+    "title": "Help me find the right check",
+    "about": "What is it about?",
+    "wrong": "What is wrong?",
+    "aboutChosen": "About: {{subject}}",
+    "suggested": "(suggested)",
+    "ownWords": "Ask in my own words with AI",
+    "readAs": "I read this as: {{route}}.",
+    "readAsItem": "I read this as: {{route}}, for {{item}}.",
+    "change": "Change"
+  },
+  "handoff": {
+    "title": "Not checked here: {{topic}}",
+    "collect": "Collect this before you hand it over",
+    "pages": "Apty KB pages: {{ids}}",
+    "nothingRun": "No check ran and nothing was requested."
+  },
   "noAiKey": {
     "title": "No AI key is set",
     "description": "No check or lookup answers this question from Apty's published content, and without an AI key it was not sent to a model. Set an AI key in Settings, or ask Dapty in the Apty widget on the page.",
@@ -1964,6 +1981,7 @@
     "scoreGrade": "{{score}} · {{grade}}"
   },
   "checkPack": {
+    "namedAsNearest": "No {{kind}} is named “{{typed}}”: this checks “{{name}}”, the nearest published name. If you meant another, give its full name.",
     "namedAs": "No {{kind}} is named “{{typed}}”: this checks “{{name}}”, the only one whose name contains it. If you meant another, give its full name.",
     "notInVersion": {
       "title": "{{featureTitle}} in Apty {{version}}",
@@ -3202,7 +3220,10 @@
       "itemSegmentsNone": "No segment lists \"{{item}}\".",
       "versionUnknown": "Which Apty version does this tenant run?",
       "clientNotConnected": "The Apty Client is not connected, so its content files cannot be read.",
-      "fileNotReported": "The Apty Client has not reported {{file}} yet."
+      "fileNotReported": "The Apty Client has not reported {{file}} yet.",
+      "fileMeaning": "What {{file}} holds.",
+      "fileOtherVersion": "Apty {{version}} does not use {{file}}.",
+      "whatToCopy": "What to copy before you hand this over. Leave out customer data."
     },
     "column": {
       "workflow": "Workflow",
@@ -3214,7 +3235,11 @@
       "id": "Id",
       "field": "Field",
       "value": "Value",
-      "hidden": "Hidden from the widget"
+      "hidden": "Hidden from the widget",
+      "version": "Apty version",
+      "file": "File",
+      "holds": "Holds",
+      "scope": "One per"
     },
     "word": {
       "yes": "yes",
@@ -3253,6 +3278,7 @@
       "none": "The capture saw no Apty content call. Reload the page with the Apty Client on, or save a HAR from the Client's service worker.",
       "failed": "The evidence could not be taken from this tab."
     },
+    "titleReference": "About Apty's files",
     "titleNotConnected": "Lookup: the Apty Client is not connected",
     "titleVersionUnknown": "Lookup: the Apty version is not known"
   },

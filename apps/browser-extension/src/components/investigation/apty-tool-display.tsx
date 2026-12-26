@@ -12,6 +12,10 @@
 import type { ChecklistRow, VersionNote } from "@apty/agent-core";
 import type { DiagnosisResult } from "@apty/browser-runtime";
 import { ASK_DAPTY_RETRY_TOOL } from "@apty/browser-runtime/apty/ask-dapty/case";
+import {
+  GUIDE_TOOL,
+  HANDOFF_TOOL,
+} from "@apty/browser-runtime/apty/diagnosis/guide";
 import { CaseChecklist, ChecklistProgress } from "@apty/ui/components/case-run";
 import { DefaultToolDisplay } from "@apty/ui/components/chatbot";
 import { useTranslation } from "@apty/ui/i18n/context";
@@ -20,6 +24,13 @@ import { NO_AI_KEY_TOOL } from "../../services/send-gate";
 import { OtherSiteFold } from "../cases/other-site-fold";
 import { AskAiCard, isAskAiOutput } from "./ask-ai-card";
 import { AskDaptyGuidancePanel, CheckResultCard } from "./check-result-card";
+import {
+  GuideDisplay,
+  HandoffCard,
+  isGuideOutput,
+  isHandoffOutput,
+  ReadAsNote,
+} from "./guide-display";
 import { IntakeDisplay, isIntakeOutput } from "./intake-display";
 import { isLookupResult, LookupCard } from "./lookup-card";
 import { isNoAiKeyOutput, NoAiKeyCard } from "./no-ai-key-card";
@@ -123,6 +134,7 @@ function ToolDisplay(props: ToolDisplaySlotProps) {
   ) {
     return (
       <div className="space-y-2">
+        <ReadAsNote {...props} />
         <KeptChecklist {...props} />
         <CheckResultCard {...props} />
       </div>
@@ -176,7 +188,31 @@ function ToolDisplay(props: ToolDisplaySlotProps) {
     props.tool.state === "completed" &&
     isIntakeOutput(props.tool.output)
   ) {
-    return <IntakeDisplay {...props} />;
+    return (
+      <div className="space-y-2">
+        <ReadAsNote {...props} />
+        <IntakeDisplay {...props} />
+      </div>
+    );
+  }
+  if (
+    props.tool.toolName === GUIDE_TOOL &&
+    props.tool.state === "completed" &&
+    isGuideOutput(props.tool.output)
+  ) {
+    return <GuideDisplay {...props} />;
+  }
+  if (
+    props.tool.toolName === HANDOFF_TOOL &&
+    props.tool.state === "completed" &&
+    isHandoffOutput(props.tool.output)
+  ) {
+    return (
+      <div className="space-y-2">
+        <ReadAsNote {...props} />
+        <HandoffCard {...props} />
+      </div>
+    );
   }
   if (
     props.tool.toolName === "lookup_content" &&
