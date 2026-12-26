@@ -98,6 +98,7 @@ export const RULE_LABELS: Readonly<Record<string, string>> = {
   "DOM-05": "Duplicate IDs on the page",
   "DOM-06": "Ambiguity of automatic element selectors",
   "DOM-07": "Frames told apart only by position or address",
+  "DV4-01": "Elements the player itself marked on the page",
   "DV5-01": "Segments the dev-mode panel lists against the Agent results",
   "DV5-02": "Rules the dev-mode panel lists against the Agent results",
   "FL4-D-04": "Segment keys read from the application's session",

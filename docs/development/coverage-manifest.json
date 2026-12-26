@@ -17537,6 +17537,83 @@
         "S-ANNOUNCE",
         "S-KC"
       ]
+    },
+    {
+      "id": "DV4-01",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "The 4.x player marks each tooltip, launcher, validation and running step element it has found and sees: data-apty-tooltip-<id>, data-apty-launcher-<id>, data-apty-validation-<id>, data-apty-workflow-step-id.",
+      "decidedBy": "P",
+      "group": "Element",
+      "status": "verified",
+      "ruleIds": ["DV4-01"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+          "path": "player3.0/src/services/tooltips.service.ts",
+          "from": 129,
+          "to": 130,
+          "what": "a tooltip's element marked when present",
+          "sha256": "a01b7ba666f337b9fbdaabbf808260f354d5a87fa74ba7e438488f7b7dc21164",
+          "release": {
+            "from": 128,
+            "to": 134,
+            "sha256": "7a84f38b0aa2f7b0aedcafc3e4c1c2e8a3e358743872adb59245312be5484589",
+            "note": "Same mark, now set only when it is missing."
+          }
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+          "path": "player3.0/src/services/launchers.service.ts",
+          "from": 122,
+          "to": 130,
+          "what": "a launcher's element",
+          "sha256": "09bd8c36de87622c0a8a67e64666aeb8de9a309ef647a06fdae8d20eaa3be0d7",
+          "release": {
+            "from": 124,
+            "to": 134,
+            "sha256": "42ce9ba3281534d1742f5c7fea1632e32bc276d327a301811c9345a8f96aeddf",
+            "note": "Same mark, now set only when it is missing."
+          }
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+          "path": "player3.0/src/services/validations.service.ts",
+          "from": 270,
+          "to": 278,
+          "what": "a validation's element",
+          "sha256": "e1afe2675c0e8cb0d5347cd8448a9b7f6b6c10656167fd1ba205ce27bbb14a0b",
+          "release": {
+            "from": 274,
+            "to": 284,
+            "sha256": "26f54879f365bfc6e4c3be4aa7d3621ce71d309fe976b743a20980b430a2e18c",
+            "note": "Same mark, now set only when it is missing."
+          }
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+          "path": "player3.0/src/services/play-flow.service.ts",
+          "from": 247,
+          "to": 248,
+          "what": "the running step's element",
+          "sha256": "d6f6bb5e47ef43256fe55389de8d3fbf6a5405db50346efa9f40c55058ec8e10"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+          "path": "player3.0/src/shared/helpers/badge-service.helpers.ts",
+          "from": 14,
+          "to": 15,
+          "what": "badgeId is the item's id",
+          "sha256": "2d5366be9300ca9494d26cc5dfc332b9854b38e45458119b0f96b8edfdd5df94"
+        }
+      ],
+      "note": "",
+      "symptoms": ["S-TOOLTIP", "S-LAUNCHER", "S-VALIDATION", "S-STEP"]
     }
   ],
   "examined": [

@@ -364,7 +364,8 @@ export type RuleId =
   | "LD5-COEX-01"
   | "LD5-FRM5-01"
   | "DV5-01"
-  | "DV5-02";
+  | "DV5-02"
+  | "DV4-01";
 
 export type GateId =
   | "data"

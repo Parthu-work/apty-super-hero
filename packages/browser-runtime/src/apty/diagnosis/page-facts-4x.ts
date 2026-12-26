@@ -75,6 +75,8 @@ export interface PageFacts4x {
   selfHosted?: boolean;
   /** ADM4-01: the page's cross-origin frames, origin and path; absent when not read. */
   frameUrls?: string[];
+  /** DV4-01: the elements of the top page the player itself marked (`tooltip-<id>`, `step-<id>`). */
+  markers?: readonly string[];
   /** COEX4-01: the players on the page. */
   players?: readonly PlayerOnPage[];
   /** ADM4-02: the app-urls the page's config carries (config.json or data-app-urls), matched before app-urls.json (main.bootstrap.ts:276-285). */
