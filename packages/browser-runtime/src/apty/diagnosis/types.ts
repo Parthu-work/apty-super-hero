@@ -355,7 +355,10 @@ export type RuleId =
   | `TH4-${string}`
   | `TH5-${string}`
   | "FL4-F4-94"
-  | "FL4-F4-95";
+  | "FL4-F4-95"
+  | "LD4-COEX-01"
+  | "LD5-COEX-01"
+  | "LD5-FRM5-01";
 
 export type GateId =
   | "data"

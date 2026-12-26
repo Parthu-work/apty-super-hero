@@ -138,6 +138,12 @@ export const KB_PHRASINGS: Phrasing[] = [
     go("S-PAGE"),
   ),
   p("both", "1545994308", "Apty finds nothing inside the iframe", go("S-PAGE")),
+  p(
+    "both",
+    "1545994308",
+    "Apty does not work inside the cross-domain iframe on our page",
+    go("S-PAGE"),
+  ),
   p("both", "", "is there a CSP error blocking Apty", go("S-LOGS")),
   p("both", "", "the console shows errors from Apty", go("S-LOGS")),
   p("both", "", "cannot select any element on the page", go("S-PAGE")),

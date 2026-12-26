@@ -73,6 +73,7 @@ import {
   rememberChosenKind,
   runCase4x,
   runCase5x,
+  runWidgetPage,
 } from "../case-run/case-answer.js";
 import { caseIntake } from "../case-run/case-intake.js";
 import { rememberCaseIds } from "../case-run/known-ids.js";
@@ -970,6 +971,7 @@ export interface ResponderSources {
     injectedUrls?: PageFacts5x["injectedUrls"];
     routeMoved?: PageFacts5x["routeMoved"];
     frameUrls?: string[];
+    players?: PageFacts5x["players"];
   }>;
   /** SE flow WP8: the affected user's `users/{userId}.json`, read for a workflow that does not start by itself. */
   userFileOf?: (runContext: unknown) => Promise<LoadedFile | undefined>;
@@ -2590,14 +2592,39 @@ async function runCaseRoute(
 ): Promise<{ result: DiagnosisResult; transcript: string }> {
   const symptoms = intake.symptoms.filter((s) => CASE_SYMPTOMS.has(s));
   const filesOf = sources.filesOf;
+  const givenVersion = intake.fields.find((f) => f.field === "version")?.value;
+  const versionAt = (url: string | undefined) =>
+    givenVersion === "4.x" || givenVersion === "5.x"
+      ? givenVersion
+      : tabVersionOf(url).version;
+  if (
+    symptoms.length === 0 &&
+    filesOf &&
+    route.packId === "widget-not-visible"
+  ) {
+    const settled = await runRoute(route, sources, runContext, policy);
+    const pageUrl = await sources.pageUrlOf(runContext);
+    const version = settled.result.aptyVersion ?? versionAt(pageUrl);
+    if (version !== "4.x" && version !== "5.x") return settled;
+    const clientExtensionId = await sources.clientExtensionId();
+    const page = await runWidgetPage(version, {
+      load: (names) =>
+        filesOf(runContext, clientExtensionId, names, { fresh: false }),
+      readPage4x: async () =>
+        (await sources.page4xOf?.(runContext, { steps: [] })) ?? undefined,
+      readPage5x: async () => await sources.page5xOf?.(runContext),
+      ...(pageUrl ? { pageUrl } : {}),
+    }).catch(() => undefined);
+    return page
+      ? withCaseRun(settled, page, input, versionNotes, runContext, policy)
+      : settled;
+  }
   if (symptoms.length === 0 || !filesOf) {
     return runRoute(route, sources, runContext, policy);
   }
   const query = "query" in route ? route.query : undefined;
   const pageUrl = await sources.pageUrlOf(runContext);
-  const given = intake.fields.find((f) => f.field === "version")?.value;
-  const version =
-    given === "4.x" || given === "5.x" ? given : tabVersionOf(pageUrl).version;
+  const version = versionAt(pageUrl);
   const clientExtensionId = await sources.clientExtensionId();
   const load = (names: readonly string[]) =>
     filesOf(runContext, clientExtensionId, names);
@@ -2763,6 +2790,19 @@ async function runCaseRoute(
           ...(previous ? { previous } : {}),
         });
   rememberCaseRows(conversation, key, caseRun.rows);
+  return withCaseRun(settled, caseRun, input, versionNotes, runContext, policy);
+}
+
+/** The check's own answer with the case beside it, kept as the conversation's last case. */
+function withCaseRun(
+  settled: { result: DiagnosisResult; transcript: string },
+  caseRun: CaseRunResult,
+  input: string,
+  versionNotes: readonly VersionNote[],
+  runContext: unknown,
+  policy: ReturnType<typeof currentValuePolicy>,
+): { result: DiagnosisResult; transcript: string } {
+  const conversation = conversationOf(runContext) ?? "";
   const shownCase = applyResultPrivacy(
     {
       ...(settled.result.rulesAsked ? withoutLeads(caseRun) : caseRun),

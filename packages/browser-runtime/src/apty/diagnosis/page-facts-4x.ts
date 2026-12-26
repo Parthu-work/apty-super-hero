@@ -12,6 +12,7 @@ import type {
 } from "../probes/frame-elements-4x.js";
 import type { SegmentDataKeys, SnippetAttributes } from "../probes/page-4x.js";
 import type { CspAllows, PageCsp } from "../probes/page-csp.js";
+import type { PlayerOnPage } from "../probes/page-players.js";
 import type { ScriptLookups } from "../probes/script-lookups.js";
 import type { ShadowRead4x } from "../probes/shadow-4x.js";
 import type { WorldReads } from "../probes/world-reads.js";
@@ -74,6 +75,8 @@ export interface PageFacts4x {
   selfHosted?: boolean;
   /** ADM4-01: the page's cross-origin frames, origin and path; absent when not read. */
   frameUrls?: string[];
+  /** COEX4-01: the players on the page. */
+  players?: readonly PlayerOnPage[];
   /** ADM4-02: the app-urls the page's config carries (config.json or data-app-urls), matched before app-urls.json (main.bootstrap.ts:276-285). */
   embeddedAppUrls?: unknown;
   /** The embedded list was longer than the reader keeps. */

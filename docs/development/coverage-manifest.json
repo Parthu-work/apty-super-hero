@@ -17320,6 +17320,120 @@
       ],
       "note": "",
       "symptoms": ["S-STEP"]
+    },
+    {
+      "id": "COEX4-01",
+      "aliases": [],
+      "version": "4.x",
+      "condition": "A 4.x and a 5.x player are both on the page. Neither looks for the other, so each shows its own content.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "inferred",
+      "ruleIds": ["LD4-COEX-01"],
+      "ranges": [
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+          "path": "admin/src/app/admin/manage-application/manage-application.component.html",
+          "from": 181,
+          "to": 184,
+          "what": "4.x Admin's Injected checkbox",
+          "sha256": "cd82d9961951503e873b666b9732c9aa404dea2859934cd589511f0088b9eeef"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+          "path": "admin/src/assets/i18n/en.json",
+          "from": 1719,
+          "to": 1719,
+          "what": "its label",
+          "sha256": "4c3492f3da1a7f226d7b9e4d04445e95d69ce4f348f63599a263e8b504c506d0",
+          "release": {
+            "from": 1714,
+            "to": 1714,
+            "sha256": "6999764fe7c91e9ca18ba444873d6b3d81917a5932e2e26b282b41dd1459e0c6",
+            "note": "Same text, another indent."
+          }
+        }
+      ],
+      "note": "Inferred: no product file says the two are unsupported together, only that each is switched on by its own Admin setting. NOT VERIFIED as a statement of support.",
+      "symptoms": [
+        "S-WIDGET",
+        "S-LIST",
+        "S-AUTO",
+        "S-LAUNCH",
+        "S-STEP",
+        "S-TOOLTIP",
+        "S-LAUNCHER",
+        "S-VALIDATION",
+        "S-ANNOUNCE"
+      ]
+    },
+    {
+      "id": "COEX5-01",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A 4.x and a 5.x player are both on the page. Neither looks for the other, so each shows its own content.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "inferred",
+      "ruleIds": ["LD5-COEX-01"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+          "path": "packages/apps/admin/src/components/tenant-onboarding/steps/EnvironmentStep.tsx",
+          "from": 355,
+          "to": 374,
+          "what": "5.x Admin's Injected widget switch",
+          "sha256": "2d693b93cdb7f0300b4dd85dad71ac7b6336e4176168a9ae29f48222eeb1e06b"
+        }
+      ],
+      "note": "Inferred, as COEX4-01.",
+      "symptoms": [
+        "S-WIDGET",
+        "S-LIST",
+        "S-AUTO",
+        "S-LAUNCH",
+        "S-STEP",
+        "S-TOOLTIP",
+        "S-LAUNCHER",
+        "S-VALIDATION",
+        "S-ANNOUNCE"
+      ]
+    },
+    {
+      "id": "FRM5-01",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "Only a child frame holds the Injected config. The snippet sets it in every frame it is in, but loads widget-script.js only in the top window, so no widget starts and top-page items do not show.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LD5-FRM5-01"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+          "path": "packages/apps/core-service/src/dap/injected-snippet/widget-snippet.service.ts",
+          "from": 58,
+          "to": 71,
+          "what": "config set in every frame, the widget script only in the top window",
+          "sha256": "5d5644d3c874ea91ccd1cde2581a73ccb0a853514f59d392155147e0d9afae8b"
+        }
+      ],
+      "note": "",
+      "symptoms": [
+        "S-WIDGET",
+        "S-LIST",
+        "S-AUTO",
+        "S-LAUNCH",
+        "S-STEP",
+        "S-TOOLTIP",
+        "S-LAUNCHER",
+        "S-VALIDATION",
+        "S-ANNOUNCE"
+      ]
     }
   ],
   "examined": [

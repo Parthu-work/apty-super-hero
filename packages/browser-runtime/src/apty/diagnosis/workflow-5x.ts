@@ -21,6 +21,7 @@ import {
 } from "@apty/agent-core";
 import type { PageBuiltIns } from "../probes/page-built-ins.js";
 import type { PageCsp } from "../probes/page-csp.js";
+import type { PlayerOnPage } from "../probes/page-players.js";
 import type { SalesforceFrame } from "../probes/salesforce-frame.js";
 import type { ScriptLookups } from "../probes/script-lookups.js";
 import type { WorldReads } from "../probes/world-reads.js";
@@ -96,6 +97,8 @@ export interface PageFacts5x {
   injectedUrls?: InjectedUrls5x;
   /** ADM5-01: the page's cross-origin frames, origin and path; absent when not read. */
   frameUrls?: string[];
+  /** COEX5-01, FRM5-01: the players on the page. */
+  players?: readonly PlayerOnPage[];
 }
 
 export interface Workflow5xInput extends GroupInputBase {
@@ -719,6 +722,7 @@ export const workflow5x: CheckGroupPack<Workflow5xInput> = {
       case "S-STEP":
         return [...base, ...steps];
       case "S-ADMIN":
+      case "S-PAGE":
         // ADM5-01: the Client is built from every application's URLs.
         return ["app-data.json", "app-urls.json"];
       default:

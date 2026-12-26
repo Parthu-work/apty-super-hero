@@ -329,7 +329,9 @@ function enabledOnly(apps: unknown): unknown {
  * player matches before app-urls.json; an empty one falls back to the file
  * (main.bootstrap.ts:276-285). A Rebuild in Admin rewrites both.
  */
-function embeddedUrlsFinding(input: Load4xInput): Finding | undefined {
+export function embeddedUrlsFinding(
+  input: Pick<Load4xInput, "evidence" | "page">,
+): Finding | undefined {
   const embedded = input.page.embeddedAppUrls;
   const url = input.page.url;
   if (!url || !Array.isArray(embedded) || embedded.length === 0) {
@@ -1095,6 +1097,9 @@ export const load4x: CheckGroupPack<Load4xInput> = {
     version === "4.x" &&
     groupsForVersion([symptom], V).some((g) => g === "Load" || g === "Widget")
       ? [...LOAD_FILES_4X, ...(symptom === "S-LIST" ? ["flow.json"] : [])]
-      : [],
+      : version === "4.x" && symptom === "S-PAGE"
+        ? // ADM4-01: the URLs the Client is built from.
+          ["feature-flag.json", "app-urls.json", "app-data.json"]
+        : [],
   run: runLoad4x,
 };

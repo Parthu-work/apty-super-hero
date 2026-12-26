@@ -2459,6 +2459,27 @@ describe("the live checklist (SE flow WP7)", () => {
       expect(lastCaseOf("s-dapty")?.askDapty).toEqual({ kind: "kb_answer" });
     });
 
+    it("the widget check says when a 4.x and a 5.x player are both on the page", async () => {
+      const respond = createDiagnosisResponder({
+        intakeOf: async () => ({ ...ready, symptoms: ["S-WIDGET"] }),
+        page5xOf: async () => ({
+          players: [
+            { version: "5.x", mode: "injected", tenantId: "five" },
+            { version: "4.x", mode: "injected", tenantId: "four" },
+          ],
+        }),
+      });
+      const answer = await respond("the widget is not visible", {
+        runContext: {},
+      });
+      expect(answer).toMatchObject({
+        result: {
+          packId: "widget-not-visible",
+          caseRun: { candidates: [{ ruleId: "LD5-COEX-01" }] },
+        },
+      });
+    });
+
     it("is not asked for a non-workflow symptom", async () => {
       const askDaptyOf = vi.fn(async () => OUTCOMES.kb as AskDaptyOutcome);
       const respond = createDiagnosisResponder({

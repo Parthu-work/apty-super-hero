@@ -22,6 +22,11 @@ import {
   pageCspBlocksEval,
   pageCspOf,
 } from "./page-csp.js";
+import {
+  type PlayerOnPage,
+  playerConfigOf,
+  playersOf,
+} from "./page-players.js";
 import { type ScriptLookups, scriptLookupsOnTab } from "./script-lookups.js";
 import {
   type ShadowRead4x,
@@ -102,6 +107,8 @@ export interface Page4xRead {
   selfHosted?: boolean;
   /** ADM4-01: the page's cross-origin frames, origin and path. */
   frameUrls?: string[];
+  /** COEX4-01: the players on the page. */
+  players?: PlayerOnPage[];
   /** ADM4-02: the app-urls the page's config carries, which the player matches before app-urls.json. */
   embeddedAppUrls?: unknown;
   embeddedAppUrlsCut?: true;
@@ -419,10 +426,9 @@ export async function readPage4xOnTab(
       ),
       crossOriginFramesOnTab(tabId).catch(() => undefined),
     ]);
-    const mode =
-      probe?.ok && probe.config.version === "4.x"
-        ? probe.config.mode
-        : undefined;
+    const config = playerConfigOf(probe, "4.x");
+    const mode = config?.mode;
+    const players = playersOf(probe);
     const segmentData =
       mode === "injected"
         ? await chrome.scripting
@@ -439,19 +445,14 @@ export async function readPage4xOnTab(
       cspAllows: allows,
       ...(csp ? { csp } : {}),
       ...(mode ? { mode } : {}),
-      ...(probe?.ok &&
-      probe.config.version === "4.x" &&
-      probe.config.mode === "extension"
-        ? { selfHosted: probe.config.isSelfHosted === true }
+      ...(players.length > 0 ? { players } : {}),
+      ...(config?.mode === "extension"
+        ? { selfHosted: config.isSelfHosted === true }
         : {}),
-      ...(probe?.ok &&
-      probe.config.version === "4.x" &&
-      probe.config.appUrls !== undefined
+      ...(config?.appUrls !== undefined
         ? {
-            embeddedAppUrls: probe.config.appUrls,
-            ...(probe.config.appUrlsCut
-              ? { embeddedAppUrlsCut: true as const }
-              : {}),
+            embeddedAppUrls: config.appUrls,
+            ...(config.appUrlsCut ? { embeddedAppUrlsCut: true as const } : {}),
           }
         : {}),
       ...(segmentData ? { segmentData } : {}),
