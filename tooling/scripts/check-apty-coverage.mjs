@@ -52,6 +52,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { scratchGitEnv } from "./scratch-git-env.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 export const DEFAULT_MANIFEST = join(
@@ -401,6 +402,7 @@ export function unmappedFiles(manifest, repo, files) {
 const git = (dir, args) =>
   execFileSync("git", ["-C", dir, ...args], {
     encoding: "utf8",
+    env: scratchGitEnv(),
     maxBuffer: 64 * 1024 * 1024,
     stdio: ["ignore", "pipe", "ignore"],
   });
@@ -600,6 +602,7 @@ export function sourceRuleNamer(root = ROOT) {
   for (const dir of RULE_SOURCES) {
     const out = execFileSync("git", ["-C", root, "ls-files", dir], {
       encoding: "utf8",
+      env: scratchGitEnv(),
     });
     for (const file of out.split("\n")) {
       if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file)) continue;
