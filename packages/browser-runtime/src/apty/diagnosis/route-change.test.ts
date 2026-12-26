@@ -119,7 +119,7 @@ describe("SPA5-01: rules on the address after in-page navigation (5.x)", () => {
     expect(run5x(["search", "hash"]).rows).toEqual([]);
   });
 
-  it("reads the workflow, its rules, segments and steps for the flow symptoms on 5.x only", () => {
+  it("reads the item, its rules and segments, and a run's steps, on 5.x only", () => {
     expect(routeChange5x.files("5.x", "S-STEP", { itemId: "w1" })).toEqual([
       "workflow.json",
       "rule.json",
@@ -132,7 +132,82 @@ describe("SPA5-01: rules on the address after in-page navigation (5.x)", () => {
       "segment.json",
     ]);
     expect(routeChange5x.files("4.x", "S-STEP")).toEqual([]);
-    expect(routeChange5x.files("5.x", "S-TOOLTIP")).toEqual([]);
+    expect(routeChange5x.files("5.x", "S-TOOLTIP")).toEqual([
+      "tooltip.json",
+      "rule.json",
+      "segment.json",
+    ]);
+    expect(routeChange5x.files("5.x", "S-WIDGET")).toEqual([]);
+  });
+});
+
+describe("SPA5-01, SPA4-01: tooltips, launchers, announcements and validations", () => {
+  const kinds: Array<[SymptomId, string]> = [
+    ["S-TOOLTIP", "tooltip"],
+    ["S-LAUNCHER", "launcher"],
+    ["S-ANNOUNCE", "announcement"],
+    ["S-VALIDATION", "validation"],
+  ];
+
+  it.each(
+    kinds,
+  )("5.x %s: its rule on the address may be stale", (symptom, kind) => {
+    const files = capture() as Files;
+    (files["rule.json"] as Rec[]).push(structuredClone(ON_ORDERS));
+    const [item] = files[`${kind}.json`] as Rec[];
+    if (!item) throw new Error("no fixture item");
+    item.visibilityRuleId = ON_ORDERS.id;
+    const at = (routeMoved: RouteMoved) =>
+      runRouteChange5x({
+        evidence: evidenceFrom(files),
+        symptoms: [symptom],
+        query: String(item.sourceId),
+        page: { routeMoved },
+        now: 0,
+      });
+    expect(spa(at(["path"]), "SPA5-01")).toMatchObject({
+      status: "unknown",
+      label: expect.stringContaining("1 rule(s) of"),
+    });
+    expect(at(["hash"]).rows).toEqual([]);
+  });
+
+  it.each(
+    kinds,
+  )("4.x %s: the release decides the rule, never the URI page", (symptom, kind) => {
+    const on = (release: string, change: Rec) => {
+      const files = capture("content-4x") as Files;
+      files[`${kind}.json`] = [{ id: 1, name: "Help", ...change }];
+      files["form.json"] = [
+        { id: 3, name: "Orders page", frameIdentificationType: 3 },
+      ];
+      files["rules.json"] = [
+        {
+          id: 9,
+          name: "On orders",
+          rule: { ruleArray: [{ name: "getPagePath" }] },
+        },
+      ];
+      return spa(
+        runRouteChange4x({
+          evidence: evidenceFrom(files),
+          symptoms: [symptom],
+          query: "Help",
+          page: { routeMoved: ["path"], snippet: snippet4x(release) },
+          now: 0,
+        }),
+        "SPA4-01",
+      );
+    };
+    const ruled = { attachedRule: { id: 9 } };
+    expect(on("4.29.4", ruled)?.reason).toContain(
+      'rule(s) "On orders" keep the result',
+    );
+    expect(on("4.29.16", ruled)).toBeUndefined();
+    expect(on("4.29.16", { ...ruled, formId: 3 })?.reason).toContain(
+      'Its page "Orders page" matches the address by pattern',
+    );
+    expect(on("4.29.16", { formId: 4 })).toBeUndefined();
   });
 });
 

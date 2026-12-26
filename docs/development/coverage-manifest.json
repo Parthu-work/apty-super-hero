@@ -16963,16 +16963,34 @@
           "to": 40,
           "what": "page.url/path/search/hash/params from location",
           "sha256": "4d0e2ee976286aaffc1470794e5680dabacaee2a70bf3ae0f9042dd68b5f1161"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba84862ac031d219881441fbd2a15746d71",
+          "path": "packages/apps/player/src/main-content-script/messaging/tool-items-ipc.service.ts",
+          "from": 172,
+          "to": 175,
+          "what": "segments, rules and the shown items are worked out again on DOM change",
+          "sha256": "081a0a03fb94c2d4951e297e0bc49bb1703f94752b7f51e3ab4068b241eb8199"
         }
       ],
       "note": "The Agent reads which address parts moved since the navigation entry; a row needs a rule key built from a moved part.",
-      "symptoms": ["S-LIST", "S-LAUNCH", "S-AUTO", "S-STEP"]
+      "symptoms": [
+        "S-LIST",
+        "S-LAUNCH",
+        "S-AUTO",
+        "S-STEP",
+        "S-TOOLTIP",
+        "S-LAUNCHER",
+        "S-ANNOUNCE",
+        "S-VALIDATION"
+      ]
     },
     {
       "id": "SPA4-01",
       "aliases": [],
       "version": "4.x",
-      "condition": "4.x watches no address change for content: pages and rules are checked again only after a DOM change, and a running flow's current step is not reset, so a step of the earlier screen is looked for until its wait ends the run.",
+      "condition": "4.x checks its pages again only after a DOM change. Its rules too before Client 4.29.14; from then on they run again on an address change. A rule run sets Show or Hide of every flow, tooltip, launcher, validation and announcement. A running flow's current step is not reset, so a step of the earlier screen is looked for until its wait ends the run.",
       "decidedBy": "F+P",
       "group": "Rules",
       "status": "verified",
@@ -17049,10 +17067,37 @@
           "to": 302,
           "what": "the step's wait ends the run",
           "sha256": "e762e122b545dcc3782691994bee47589fd0b0c1696dc49dfde2f5d6141106fd"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+          "path": "player3.0/src/components/app/rule-engine/rule-engine.effects.ts",
+          "from": 217,
+          "to": 240,
+          "what": "a rule run updates announcements, tooltips and validations",
+          "sha256": "83ecd0616f8d8733f5680028e432d0616a192ccc48d82304061584282c2ce01e"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc518a9b1c84055d33ba56822aa7d58ca17",
+          "path": "player3.0/src/components/app/rule-engine/rule-engine.helpers.ts",
+          "from": 45,
+          "to": 68,
+          "what": "attachedRule.visibilityResult is what the last rule run left",
+          "sha256": "78e4e978d8536314047d3236c4d10fa3e28569997dad57c018e2bd3771bb083a"
         }
       ],
       "note": "Which address part each getPage* function reads is taken from its name (react-components/new_rules_engine/src/utils/types.ts); the evaluator is an external package. The running-step part is raised only when the step's element is absent or not read here.",
-      "symptoms": ["S-LIST", "S-LAUNCH", "S-AUTO", "S-STEP"]
+      "symptoms": [
+        "S-LIST",
+        "S-LAUNCH",
+        "S-AUTO",
+        "S-STEP",
+        "S-TOOLTIP",
+        "S-LAUNCHER",
+        "S-ANNOUNCE",
+        "S-VALIDATION"
+      ]
     },
     {
       "id": "LOG-03a",
