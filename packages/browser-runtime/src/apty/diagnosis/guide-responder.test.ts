@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createGuideResponder } from "./responder";
 
 /** The classifier's request body for a message, with one published workflow. */
-async function sentFor(message: string, name = "Close Books") {
+async function requestsFor(message: string, name = "Close Books") {
   const bodies: string[] = [];
   const respond = createGuideResponder(
     async () => undefined,
@@ -44,10 +44,39 @@ async function sentFor(message: string, name = "Close Books") {
       ],
     },
   );
-  await respond(message, { runContext: {} });
+  const answer = await respond(message, { runContext: {} });
+  return { bodies, answer };
+}
+
+async function sentFor(message: string, name?: string) {
+  const { bodies } = await requestsFor(message, name);
   expect(bodies).toHaveLength(1);
   return bodies[0] ?? "";
 }
+
+describe("with a key, what stays with the model", () => {
+  it.each([
+    "capture the network requests again",
+    "get the data from segments.json again and summarize it",
+    "open Close Books again",
+    "and again, agent",
+    "Why can't I click Submit order on this page?",
+  ])("%s", async (message) => {
+    expect(await requestsFor(message)).toEqual({
+      bodies: [],
+      answer: undefined,
+    });
+  });
+
+  it.each([
+    "the survey never appears",
+    "this one fails",
+  ])("but not a problem in other words: %s", async (message) => {
+    const { bodies, answer } = await requestsFor(message);
+    expect(bodies).toHaveLength(1);
+    expect(answer).toBeDefined();
+  });
+});
 
 describe("what the classifier's request holds", () => {
   it("masks secrets before the message is cut and escaped", async () => {

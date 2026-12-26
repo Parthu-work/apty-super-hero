@@ -2305,12 +2305,25 @@ export function createGuideResponder(
       ? closeItemsIn(input, held.evidence, held.version, undefined, true)
       : [];
     const named = near.some((item) => item.score >= NAMED);
-    // With a key, the model answers a request or a chat that names nothing of Apty's.
-    if (key && !asked && !problem && !named) {
-      const about = hasKindWord(input) || APTY_FILE.test(input);
-      if (!about || COMMAND.test(input)) return undefined;
-    }
     const words = problemOnly(input.toLowerCase());
+    // With a key, the model answers a request to the browser agent, and a
+    // chat that reports no problem and is about nothing of Apty's.
+    if (key && !asked) {
+      const wrong = reportsProblem(input.replace(AGAIN, ""));
+      const about =
+        named ||
+        words !== undefined ||
+        namesAptySubject(input) ||
+        APTY_THING.test(input) ||
+        (wrong && !OWN_ACTION.test(input));
+      // Without the name: "Close Books?" is no request to close anything.
+      const asks = input
+        .toLowerCase()
+        .replace(named ? (near[0]?.said ?? "") : "", "");
+      if (!about || (COMMAND.test(asks) && !(named && wrong))) {
+        return undefined;
+      }
+    }
     let suggestion: GuideSuggestion = words ? { routeId: words } : {};
     if (key && !asked) {
       await getRedactionMode();
@@ -2424,7 +2437,12 @@ async function guideAnswer(
   };
 }
 
-const APTY_FILE = /\b[\w-]+\.json\b/i;
+const APTY_THING = /\b(?:apty|widget|studio)\b|\b[\w-]+\.json\b/i;
+/** "Do that again" asks for a repeat; only with other words is it a problem coming back. */
+const AGAIN = /\bagain\b/gi;
+/** A control of the page itself the user cannot use: the browser agent looks at the page. */
+const OWN_ACTION =
+  /\bwhy (?:can't|cannot|can not) i (?:click|press|type|submit|edit|fill)\b/i;
 /** How near a published name must come to the words to count as named in them. */
 const NAMED = 0.8;
 /** How near a published name must come to the words to be offered in the picker. */

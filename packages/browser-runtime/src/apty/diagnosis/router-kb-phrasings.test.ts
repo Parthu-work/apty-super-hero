@@ -51,7 +51,6 @@ const PUBLISHED: Partial<Record<ContentKind, string[]>> = {
   checklist: ["First Week Tasks"],
   knowledgeContent: ["Travel Policy Guide"],
 };
-const NAMES = Object.values(PUBLISHED).flat();
 
 function evidenceOf(version: Version) {
   const files: Record<string, unknown> = {};
