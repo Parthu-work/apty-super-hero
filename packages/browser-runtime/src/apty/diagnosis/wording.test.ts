@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { fileQuestion } from "./file-meaning.js";
 import { handoffMatching } from "./handoffs.js";
-import { asksToCheck, handoffIn, mayHoldName, tidied } from "./router.js";
+import {
+  asksToCheck,
+  bareItemName,
+  handoffIn,
+  mayHoldName,
+  namesGivenIn,
+  reportsProblem,
+  routeSymptom,
+  routeSymptoms,
+  tidied,
+} from "./router.js";
 import {
   leadingRoute,
   problemOnly,
@@ -14,6 +24,11 @@ const readers: Array<[string, (message: string) => unknown]> = [
   ["fileQuestion", fileQuestion],
   ["handoffMatching", handoffMatching],
   ["handoffIn", handoffIn],
+  ["routeSymptom", routeSymptom],
+  ["routeSymptoms", routeSymptoms],
+  ["namesGivenIn", namesGivenIn],
+  ["bareItemName", bareItemName],
+  ["reportsProblem", reportsProblem],
   ["leadingRoute", (m) => leadingRoute(m, undefined)],
   ["wordedRoute", (m) => wordedRoute(m, undefined)],
   ["wordedRoute, workflow", (m) => wordedRoute(m, "workflow")],
@@ -28,6 +43,9 @@ const repeated: Array<[start: string, unit: string]> = [
   ["what's a.js\t", "used for\t"],
   ["hi", "  hi"],
   ["the workflow ", "\t"],
+  ["the workflow Close the books", " "],
+  ["step 2 of ", "the "],
+  ["", "the workflow "],
   ["when i ", " when i a"],
   ["apty ", " not"],
   ["", " migrating from apty 4 to 5"],
