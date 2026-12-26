@@ -137,12 +137,16 @@ describe("organization policy (KB-RAG K22)", () => {
     await panel.getByText("AI key: set by your organization").waitFor();
     await sendChat(panel, "hello there");
     await panel
-      .getByText("Your organization sets the AI provider and key", {
+      .getByTestId("guided-picker")
+      .getByRole("button", { name: "Ask in my own words with AI" })
+      .click({ timeout: 30_000 });
+    await panel
+      .getByText("Your organization sets the AI key and has not set one", {
         exact: false,
       })
       .waitFor({ timeout: 30_000 });
     assert.equal(
-      await panel.getByRole("button", { name: "Set up AI provider" }).count(),
+      await panel.getByRole("button", { name: "Set an AI key" }).count(),
       0,
     );
     assert.equal(model.requests.length, before, "no request to the model");
