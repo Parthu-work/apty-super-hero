@@ -204,8 +204,8 @@ export const HANDOFFS: readonly Handoff[] = [
     matchers: [
       /(?<!\b(?:roles?|permis\w+)\b.*)\b(?:publish(?:ing)?|unpublish(?:ing)?|rebuild|push)\b[^.?!]{0,30}\b(?:fails?|failed|failing|errors?|stuck|hangs?|times? ?out|greyed out|grayed out)\b/,
       /\bpublish button\b[^.?!]{0,30}\bthrows?\b/,
-      /(?<!\bafter )\b(?:push(?:ing)?|deploy(?:ing)?|releasing|promot(?:e|ing))\b[^.?!]{0,40}\bto (?:live|prod(?:uction)?)\b[^.?!]{0,60}\b(?:fails?|failed|errors?|rejected|refused|denied|stuck|[45]\d\d)\b/,
-      /\b(?:errors?|[45]\d\d)\b[^.?!]{0,20}\b(?:push|deploy|releas|promot)ing\b[^.?!]{0,40}\bto (?:live|prod(?:uction)?)\b/,
+      /(?<!\bafter )\b(?:push(?:ing)?|deploy(?:ing)?|releasing|(?:promote|promoting))\b[^.?!]{0,40}\bto (?:live|prod(?:uction)?)\b[^.?!]{0,60}\b(?:fails?|failed|errors?|rejected|refused|denied|stuck|[45]\d\d)\b/,
+      /\b(?:errors?|[45]\d\d)\b[^.?!]{0,20}\b(?:pushing|deploying|releasing|promoting)\b[^.?!]{0,40}\bto (?:live|prod(?:uction)?)\b/,
       /\b(?:can't|cannot|can not|couldn't|unable to|won't|doesn't|not able to|fails? to|failed to|won't let me|errors? (?:when|while|on)|errors?(?: messages?)?(?: when)?(?: i| we)?(?: try to)?) (?:re-?)?publish(?:ing)?\b/,
     ],
     version: "both",
