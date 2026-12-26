@@ -52,6 +52,7 @@ describe("DefaultMessageList — the running answer's actions", () => {
   });
 });
 
+// By text: a role query names all of a long chat's buttons, which takes seconds under coverage.
 describe("a long chat (KB-RAG K27, U1)", () => {
   const chat = (turns: number): UIMessage[] =>
     Array.from({ length: turns }, (_, n) => [
@@ -75,7 +76,7 @@ describe("a long chat (KB-RAG K27, U1)", () => {
     expect(screen.getByText("FIXTURE answer 90")).toBeInTheDocument();
     expect(screen.getByText("FIXTURE answer 149")).toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole("button", { name: "Show earlier messages" }),
+      screen.getByText("Show earlier messages", { selector: "button" }),
     );
     expect(screen.getByText("FIXTURE answer 30")).toBeInTheDocument();
     expect(screen.queryByText("FIXTURE answer 29")).toBeNull();
@@ -84,9 +85,7 @@ describe("a long chat (KB-RAG K27, U1)", () => {
   it("renders every turn of a chat of 100 turns or fewer", () => {
     render(<DefaultMessageList messages={chat(100)} status="idle" />);
     expect(screen.getByText("FIXTURE answer 0")).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Show earlier messages" }),
-    ).toBeNull();
+    expect(screen.queryByText("Show earlier messages")).toBeNull();
   });
 });
 
