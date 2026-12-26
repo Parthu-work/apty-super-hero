@@ -24,14 +24,20 @@ function unquote(value) {
 }
 
 /**
- * The steps of a single-job workflow, in order: `{ name, uses, run,
- * workingDirectory, continueOnError }`. Reads only what ci.yml uses: one
- * `steps:` list, `key: value` lines and `run: |` blocks.
+ * The steps of every job, in order: `{ name, uses, run, workingDirectory,
+ * continueOnError }`. Reads only what ci.yml uses: one `steps:` list per
+ * job, `key: value` lines and `run: |` blocks.
  */
 export function parseWorkflowSteps(yaml) {
   const lines = yaml.split("\n");
-  const start = lines.findIndex((line) => /^\s*steps:\s*$/.test(line));
-  if (start === -1) throw new Error("no steps: list in the workflow");
+  const starts = lines.flatMap((line, i) =>
+    /^\s*steps:\s*$/.test(line) ? [i] : [],
+  );
+  if (starts.length === 0) throw new Error("no steps: list in the workflow");
+  return starts.flatMap((start) => stepsFrom(lines, start));
+}
+
+function stepsFrom(lines, start) {
   const steps = [];
   let itemIndent = -1;
   let step;

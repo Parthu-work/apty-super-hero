@@ -1586,13 +1586,16 @@
   "noAiKey": {
     "title": "No AI key is set",
     "description": "No check or lookup answers this question from Apty's published content, and without an AI key it was not sent to a model. Set an AI key in Settings, or ask Dapty in the Apty widget on the page.",
-    "setKey": "Set an AI key"
+    "setKey": "Set an AI key",
+    "orgDescription": "No check or lookup answers this question from Apty's published content, and without an AI key it was not sent to a model. Your organization sets the AI key and has not set one: ask your administrator, or ask Dapty in the Apty widget on the page."
   },
   "setupNeeded": {
     "title": "Connect an AI provider",
     "description": "Add your own API key and choose a model in Settings, then send your message again.",
     "notSent": "Your message wasn't sent: “{{preview}}”",
-    "setUp": "Set up AI provider"
+    "setUp": "Set up AI provider",
+    "orgDescription": "Your organization sets the AI provider and key, and has not set them. Ask your administrator. The checks work without a key.",
+    "orgChip": "AI key: set by your organization"
   },
   "skills": {
     "card": {
@@ -2392,6 +2395,7 @@
       "stepScreenConstantOther": "✗ Step {{step}}'s element is never on its captured screen: the application's token function gives another token on every screen",
       "splitJumpMissing": "✗ The split at step {{step}} jumps to a step that is not in the workflow",
       "splitHandOffMissing": "✗ The split at step {{step}} hands off to a workflow not published here",
+      "rulePaused": "This check is paused; collect: {{collect}}.",
       "flagsListOnly": "The list drops it ({{count}} empty message(s)), but auto-trigger still opens it",
       "ignoreRulesDoNotParse": "✗ The application's Ignore Selector conditions do not compile, so every element lookup fails, in Studio and in the player",
       "captureNoConfig": "{{where}}: app-data.json was not read, so what Studio's picker makes of the element was not checked",
@@ -3259,6 +3263,7 @@
       "checking": "Checking…",
       "aiKey": "An AI key is set.",
       "aiNoKey": "No-key mode: the KB and the checks answer; nothing goes to an AI model.",
+      "aiKeyOrg": "Your organization provides the AI key and has set none. The checks and Ask Dapty work without one.",
       "aiMissing": "No AI key yet. Set one, or work with the KB and checks only.",
       "clientConnected": "Connected and answering.",
       "clientNotAnswering": "Set up, but not answering.",
@@ -3698,6 +3703,64 @@
       "body": "Off is for development with test data only. Personal data, page titles and paths will reach your AI provider, the side panel and exports unmasked. Password or token values in a tool result can reach your AI provider too. Values that look like tokens, API keys, JWTs, bearer credentials or emails, and credential header lines, are still masked.",
       "cancel": "Keep current mode",
       "confirm": "Turn redaction off"
+    }
+  },
+  "verdictFeedback": {
+    "question": "Was this verdict right?",
+    "countedRight": "Counted as right, on this device.",
+    "countedWrong": "Counted as wrong, on this device.",
+    "failed": "This vote was not saved. Try again.",
+    "reportTitle": "Report a wrong verdict",
+    "reportDescription": "Copy this into your report. It holds rule ids and version numbers only. Nothing is sent from here.",
+    "copyReport": "Copy report",
+    "counted": "Verdicts marked right: {{right}}, wrong: {{wrong}}",
+    "copyVerdicts": "Copy verdict report"
+  },
+  "checkScope": {
+    "title": "What I can and cannot check",
+    "description": "I read the page and Apty's published files. I never sign in to Admin or Studio, and I change nothing.",
+    "can": "I can check",
+    "cannot": "I cannot check",
+    "handoffNote": "These need someone with access outside the page. I say why, and what to collect.",
+    "symptom": {
+      "S-WIDGET": "The widget does not show or open",
+      "S-LIST": "An item is missing from the widget",
+      "S-AUTO": "An item does not start by itself, or starts too often",
+      "S-LAUNCH": "An item does not start when it is opened",
+      "S-STEP": "A step does not show, or shows in the wrong place",
+      "S-TOOLTIP": "A tooltip does not show",
+      "S-LAUNCHER": "A launcher does not show or does nothing",
+      "S-VALIDATION": "A validation does not run or gives the wrong result",
+      "S-ANNOUNCE": "An announcement does not show",
+      "S-CHECKLIST": "A checklist or its ticks are wrong",
+      "S-KC": "Knowledge content does not show or open",
+      "S-LOCALE": "Content shows in the wrong language",
+      "S-ONBOARD": "An onboarding task does not show or tick",
+      "S-DAPTY": "Ask Dapty's answer or its suggestions are wrong",
+      "S-LOGS": "Apty's errors in the console",
+      "S-PAGE": "Whether a page suits element selection",
+      "S-SCRIPT": "A custom script does not run",
+      "S-SAVE": "A user's progress is not saved",
+      "S-REMIND": "Remind me later does not come back",
+      "S-LINK": "A link to an item does not start it",
+      "S-ADMIN": "The settings an environment has published"
+    },
+    "handoff": {
+      "MOBILE": "Apty on a phone or tablet",
+      "DESKTOP_WIDGET": "The widget in a desktop app",
+      "DESKTOP_STUDIO": "Studio for a desktop app",
+      "ADMIN_ACCESS": "Signing in to Admin, and roles there",
+      "STUDIO_SESSION": "Signing in to Studio, and its session",
+      "SSO": "Single sign-on",
+      "POLICY_ROLLOUT": "Rolling the Apty extension out by policy",
+      "PERF": "How much Apty slows a page down",
+      "PDF_EXPORT": "Exporting to PDF",
+      "ONPREM_INFRA": "The servers of an on-premises install",
+      "MEDIA_UPLOAD": "Uploading images and videos",
+      "ANALYTICS_BACKEND": "Numbers in analytics reports",
+      "PUBLISH_ERRORS": "Errors while publishing",
+      "MIGRATION_SKIPS": "What a 4.x to 5.x migration left out",
+      "AUDIT_TRAIL": "Who changed what, and when"
     }
   }
 }

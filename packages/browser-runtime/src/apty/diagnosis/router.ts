@@ -30,6 +30,8 @@ export type Route =
       language?: string;
       /** SE flow WP8: a workflow that does not start by itself, or does not open. */
       symptom?: "S-AUTO" | "S-LAUNCH";
+      /** The name is a 4.x onboarding task's, which flow.json never holds. */
+      onboarding?: true;
       /** SE flow WP8: the Apty link the SE pasted, as the player parses it. */
       permalink?: Permalink;
       /** The message asks about the item's rules: the result lists them (`item-rules.ts`). */
@@ -99,10 +101,14 @@ const STATED_PROBLEM = new RegExp(
 /** "What is wrong with Close Books" reports a problem. */
 const WHAT_IS_WRONG =
   /^\s*what(?:'s| is| has| went| happened| could be| can be)? (?:wrong|happening|going (?:on|wrong)|the (?:problem|issue)|gone wrong|to)\s+(?:with|to|on)\b|^\s*what happened to\b/;
+/** "What do the logs say" asks to read them, not how they work. */
+const ASKS_WHAT_LOGS_SAY =
+  /^\s*what (?:is|are|does|do)\b[^.?!]{0,30}\b(?:logs?|console)\b[^.?!]{0,30}\b(?:say|show|tell)\b/;
 const HOW_TO = {
   test: (lower: string) =>
     HOW_TO_WORDING.test(lower) &&
     !STATED_PROBLEM.test(lower) &&
+    !ASKS_WHAT_LOGS_SAY.test(lower) &&
     !WHAT_IS_WRONG.test(lower),
 };
 
@@ -307,10 +313,12 @@ const LOG_EVIDENCE =
 const APTY_404 = /\b404s?\b[^.?!]*\bapty\b|\bapty\b[^.?!]*\b404s?\b/;
 const INVESTIGATE = /\binvestigat(?:e|ion)\b/;
 const LOGS_GENERIC =
-  /\b(?:console|logs?|service worker)\b[^.?!]{0,30}\b(?:errors?|warnings?)\b|\b(?:errors?|warnings?)\b[^.?!]{0,20}\b(?:in|from) the (?:console|logs?|service worker)\b|\b(?:check|read|show) (?:me )?(?:the )?(?:apty )?(?:client )?(?:logs?|console)\b|\b(?:failed|failing) (?:requests?|calls?)\b|\bnetwork errors?\b/;
+  /\b(?:console|logs?|service worker)\b[^.?!]{0,30}\b(?:errors?|warnings?)\b|\b(?:errors?|warnings?)\b[^.?!]{0,20}\b(?:in|from) the (?:console|logs?|service worker)\b|\b(?:check|read|show) (?:me )?(?:the )?(?:apty )?(?:client )?(?:messages? (?:in|from) (?:the )?)?(?:logs?|console)\b|\b(?:failed|failing) (?:requests?|calls?)\b|\bnetwork errors?\b/;
 
 function asksForLogs(lower: string): Route | undefined {
-  return LOGS_GENERIC.test(lower) ? { packId: "logs-and-errors" } : undefined;
+  return LOGS_GENERIC.test(lower) || ASKS_WHAT_LOGS_SAY.test(lower)
+    ? { packId: "logs-and-errors" }
+    : undefined;
 }
 
 /**
@@ -606,11 +614,32 @@ function wordingWithoutName(message: string, chosen?: ContentKind): string {
 
 /** For the hand-offs, only a name written as one is left out: "the workflow PDF export" is the topic itself. */
 function wordingForHandoff(message: string): string {
-  const name = itemName(message);
-  return name && namesInTitleCase(name)
-    ? wordingWithoutName(message)
-    : plain(message.replace(QUOTED_ALL, " "));
+  const unnamed = message.replace(TITLED_ITEM, " $<before> $<after> ");
+  const name = itemName(unnamed);
+  const wording =
+    name && namesInTitleCase(name)
+      ? wordingWithoutName(unnamed)
+      : plain(unnamed.replace(QUOTED_ALL, " "));
+  return PLACED_CONTENT.test(wording)
+    ? wording.replace(PLACE_ON_PAGE, " ")
+    : wording;
 }
+
+const ITEM_NOUN =
+  "(?:[Ww]orkflows?|[Ff]lows?|[Gg]uides?|[Ww]alk-?throughs?|[Tt]ool-?tips?|[Ll]aunchers?|[Aa]nnouncements?|[Vv]alidations?|[Tt]asks?|[Cc]hecklists?)";
+const TITLE_WORDS =
+  "[A-Z][\\w&-]*(?: (?:(?:of|to|and|for|the|on) )?[A-Z][\\w&-]*)+";
+/** A name in title case beside its kind: "Migration Checklist workflow", "workflow called Audit Trail Review". */
+const TITLED_ITEM = new RegExp(
+  `(?<before>\\b${ITEM_NOUN}(?: (?:called|named|titled))?) ${TITLE_WORDS}|(?<!^)\\b${TITLE_WORDS} (?<after>${ITEM_NOUN}\\b)|^${TITLE_WORDS} (?=${ITEM_NOUN}\\b)`,
+  "g",
+);
+
+/** "The hint on the audit history tab": the topic word only says where the content sits. */
+const PLACED_CONTENT =
+  /\b(?:tool-?tips?|hints?|launchers?|balloons?|beacons?|validations?|content)\b/;
+const PLACE_ON_PAGE =
+  /\b(?:\w+ ){1,3}(?:tabs?|pop-?ups?|dialogs?|modals?|screens?|sections?|buttons?|fields?|drop-?downs?|pages?|menus?|tables?|dashboards?)\b/g;
 
 const ABOUT_SCRIPT: ReadonlySet<RouteId> = new Set([
   "SCRIPT_FAILS",
@@ -619,6 +648,15 @@ const ABOUT_SCRIPT: ReadonlySet<RouteId> = new Set([
 ]);
 const CLAUSE_END =
   /[.?!;,] | (?:and|but|also|plus) (?=(?:the|our|my|a|an|some|two|no) )/i;
+
+/** What a reader sees of the content itself; the page can be checked for it. */
+const CONTENT_OR_STEP =
+  "(?:workflows?|tool-?tips?|launchers?|balloons?|announcements?|steps?|tours?|widget)";
+const SEEN =
+  "(?:(?:still )?point(?:s|ing|ed)? (?:at|to)|not visible|disappeared|(?:does not|doesn't|doesnt|won't|wont) (?:auto-?)?start)";
+const SEEN_ON_PAGE = new RegExp(
+  `\\b${CONTENT_OR_STEP}\\b[^.?!]{0,40}\\b${SEEN}\\b`,
+);
 
 /**
  * The hand-off a message is about, when no check can answer it. Another
@@ -632,6 +670,7 @@ export function handoffIn(message: string): Handoff | undefined {
   const platform = handoffMatching(wording, true);
   if (platform) return platform;
   const handoff = handoffMatching(wording);
+  if (SEEN_ON_PAGE.test(lower)) return undefined;
   // A migrated script that fails is on the page to check.
   const lead = leadingRoute(wording, undefined);
   if (lead && ABOUT_SCRIPT.has(lead)) return undefined;

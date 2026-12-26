@@ -1,0 +1,180 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import { CASES } from "../golden/cases.mjs";
+import { scoreAnswer, summarize, worstOf } from "../golden/score.mjs";
+import { runGolden, tableOf, worldOf } from "./golden-run.mjs";
+
+const RULE_LABELS = readFileSync(
+  fileURLToPath(
+    new URL(
+      "../../packages/agent-core/src/apty/coverage/rule-labels.ts",
+      import.meta.url,
+    ),
+  ),
+  "utf8",
+);
+const ready = CASES.filter((c) => !c.needs);
+
+describe("the golden cases", () => {
+  it("are at least 60, with at least 25 for each Apty version", () => {
+    assert.ok(ready.length >= 60);
+    for (const version of ["4.x", "5.x"]) {
+      assert.ok(ready.filter((c) => c.version === version).length >= 25);
+    }
+  });
+
+  it("have a unique id that names the version, two wordings and a checkable answer", () => {
+    assert.equal(new Set(CASES.map((c) => c.id)).size, CASES.length);
+    for (const c of CASES) {
+      assert.match(c.id, /^[45]x-[a-z0-9.-]+$/);
+      assert.equal(c.id[0], c.version[0], c.id);
+      assert.ok(new Set(c.wordings).size >= 2, c.id);
+      assert.ok(c.family && c.expect.route, c.id);
+      assert.ok((c.pageIds ?? []).every((id) => /^\d{10}$/.test(id)));
+      assert.equal(
+        c.expect.ruleId === undefined,
+        c.expect.status === undefined,
+      );
+      if (c.needs) assert.match(c.needs, /^PR\d$/);
+    }
+  });
+
+  it("expect only rules the Agent has", () => {
+    for (const { id, expect } of CASES) {
+      for (const rule of [expect.ruleId, ...(expect.also ?? [])]) {
+        if (rule) assert.ok(RULE_LABELS.includes(`"${rule}"`), `${id} ${rule}`);
+      }
+    }
+  });
+
+  it("name no host but the reserved example ones and Apty's public AI host", () => {
+    const hosts = ready.flatMap((c) =>
+      [
+        ...`${JSON.stringify(worldOf(c))} ${c.wordings.join(" ")}`.matchAll(
+          /https?:\/\/([a-z0-9.-]+)/g,
+        ),
+      ].map(([, host]) => host),
+    );
+    assert.deepEqual(
+      [...new Set(hosts)].filter((h) => !/(^|\.)example\.(com|net)$/.test(h)),
+      ["api.app.apty.ai"],
+    );
+  });
+});
+
+describe("scoring an answer", () => {
+  const issue = { route: "a", ruleId: "R-1", status: "issue", also: ["R-2"] };
+  const outcome = (expected, rules, route = "a") =>
+    scoreAnswer(expected, { route, rules }).outcome;
+
+  it("is right only with the expected route, rule and status", () => {
+    assert.equal(outcome(issue, { "R-1": ["fail", "issue"] }), "right");
+    assert.equal(
+      outcome(issue, { "R-1": ["issue"], "R-2": ["issue"] }),
+      "right",
+    );
+    assert.equal(outcome(issue, { "R-1": ["candidate"] }), "safe miss");
+    assert.equal(outcome(issue, {}), "safe miss");
+    assert.equal(outcome(issue, { "R-1": ["issue"] }, "model"), "safe miss");
+  });
+
+  it("is confidently wrong when another rule is stated as the issue, or the expected one says the opposite", () => {
+    assert.equal(
+      outcome(issue, { "R-1": ["issue"], "R-9": ["issue"] }),
+      "confidently wrong",
+    );
+    assert.equal(outcome(issue, { "R-1": ["pass"] }), "confidently wrong");
+    const passes = { route: "a", ruleId: "R-1", status: "pass" };
+    assert.equal(outcome(passes, { "R-1": ["fail"] }), "confidently wrong");
+    assert.equal(
+      outcome({ route: "a" }, { "R-1": ["issue"] }),
+      "confidently wrong",
+    );
+  });
+
+  it("does not take a possible cause for an open question", () => {
+    const open = { route: "a", ruleId: "R-1", status: "unknown" };
+    assert.equal(outcome(open, { "R-1": ["unknown"] }), "right");
+    assert.equal(outcome(open, { "R-1": ["pass"] }), "confidently wrong");
+    assert.equal(
+      outcome(open, { "R-1": ["candidate", "unknown"] }),
+      "safe miss",
+    );
+  });
+
+  it("is confidently wrong when it hands off as another topic, and a safe miss when it does not hand off", () => {
+    const expected = { route: "handoff", handoffId: "SSO" };
+    const said = (answer) =>
+      scoreAnswer(expected, { rules: {}, ...answer }).outcome;
+    assert.equal(said({ route: "handoff", handoffId: "SSO" }), "right");
+    assert.equal(
+      said({ route: "handoff", handoffId: "MOBILE" }),
+      "confidently wrong",
+    );
+    assert.equal(said({ route: "model" }), "safe miss");
+  });
+
+  it("needs the words the case asks for", () => {
+    const expected = { route: "a", mentions: ["Rebuild & Push"] };
+    const said = (fix) =>
+      scoreAnswer(expected, { route: "a", rules: {}, result: { fix } }).outcome;
+    assert.equal(said("Choose Rebuild & Push"), "right");
+    assert.equal(said("Publish"), "safe miss");
+  });
+
+  it("takes the worst wording", () => {
+    assert.equal(
+      worstOf([{ outcome: "right" }, { outcome: "safe miss" }]).outcome,
+      "safe miss",
+    );
+  });
+});
+
+describe("the bar", () => {
+  const rows = (right, miss, wrong, notRun = 0) => [
+    ...Array(right).fill({ outcome: "right" }),
+    ...Array(miss).fill({ outcome: "safe miss" }),
+    ...Array(wrong).fill({ outcome: "confidently wrong" }),
+    ...Array(notRun).fill({ outcome: "not yet run" }),
+  ];
+
+  it("fails on one confidently wrong answer, and under 90% right", () => {
+    assert.equal(summarize(rows(9, 1, 0)).ok, true);
+    assert.equal(summarize(rows(99, 0, 1)).ok, false);
+    assert.equal(summarize(rows(8, 2, 0)).ok, false);
+    assert.equal(summarize([]).ok, false);
+  });
+
+  it("fails when a known trap is only missed", () => {
+    const trap = { outcome: "safe miss", trap: "why" };
+    assert.equal(summarize([...rows(99, 0, 0), trap]).ok, false);
+  });
+
+  it("never counts a case that did not run", () => {
+    const total = summarize(rows(8, 2, 0, 50));
+    assert.equal(total.ok, false);
+    assert.equal(total.notRun, 50);
+    assert.equal(total.ran, 10);
+  });
+});
+
+describe("a run", () => {
+  it("reports a case that waits for a later change as not yet run", async () => {
+    const waiting = CASES.find((c) => c.family === "Hand-offs");
+    const [row] = await runGolden([{ ...waiting, needs: "PR9" }]);
+    assert.equal(row.outcome, "not yet run");
+    assert.match(tableOf([row]), /Hand-offs/);
+  });
+
+  it("catches a wrong expectation, so a case can fail", async () => {
+    const hidden = CASES.find((c) => c.id === "5x-hidden-item");
+    const [right, wrong] = await runGolden([
+      hidden,
+      { ...hidden, expect: { ...hidden.expect, ruleId: "CNV-07" } },
+    ]);
+    assert.equal(right.outcome, "right");
+    assert.equal(wrong.outcome, "confidently wrong");
+  });
+});

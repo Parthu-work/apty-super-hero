@@ -140,6 +140,17 @@ describe("4.x flow groups: the list (WP9)", () => {
     expect(row(run("a", ["S-LIST"]), "FL4-F4-01")?.status).toBe("unknown");
   });
 
+  it.each([
+    "S-LAUNCHER",
+    "S-TOOLTIP",
+    "S-KC",
+  ] as const)("F4-01: %s names an item flow.json never holds, so no flow row", (symptom) => {
+    expect(run("Start the tour", [symptom]).rows).toEqual([]);
+    expect(row(run("Nope", [symptom, "S-LAUNCH"]), "FL4-F4-01")?.status).toBe(
+      "fail",
+    );
+  });
+
   it("F4-01 shows in the first group the symptom runs, so S-STEP still names a missing flow", () => {
     expect(row(run("Nope", ["S-STEP"]), "FL4-F4-01")?.group).toBe("Steps");
   });

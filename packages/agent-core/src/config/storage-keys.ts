@@ -10,6 +10,8 @@ export const STORAGE_KEYS = {
   RISKY_ORIGIN_GRANTS: `${PREFIX}risky_origin_grants`,
   /** K27, F4: show tab hosts as customer-a, customer-b in the panel and in lists. */
   SITE_ALIASES: `${PREFIX}site_aliases`,
+  /** How often each rule's verdict was marked right or wrong: counters only. */
+  VERDICT_COUNTS: `${PREFIX}verdict_counts`,
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

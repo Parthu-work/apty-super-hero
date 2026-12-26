@@ -27,6 +27,9 @@ are in [`RELEASING.md`](RELEASING.md).
       line names a row to read again. `audit:apty-drift` compares the
       checkouts' heads: a changed range there names the conditions to
       re-verify before moving the pins (`coverage.md`).
+- [ ] **The golden set.** `npm run golden`: nothing confidently wrong, at
+      least 90% right; update
+      [`READINESS.md`](../release/READINESS.md) with what was measured.
 - [ ] **Version bump.** The same `X.Y.Z` in
       `apps/browser-extension/manifest.json` and
       `apps/browser-extension/package.json`; the `CHANGELOG.md` entries under

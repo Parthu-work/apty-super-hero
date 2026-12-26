@@ -5,7 +5,11 @@
  * WP3), and the organization policy. Pure, so each row's states are tested
  * here.
  */
-import { type OrgPolicyState, policyOf } from "@apty/agent-core";
+import {
+  type OrgPolicyState,
+  personalKeysAllowed,
+  policyOf,
+} from "@apty/agent-core";
 import type { OptionsSection } from "../../lib/open-options";
 import type { PeerStatus } from "../../state/readiness-store";
 
@@ -15,6 +19,7 @@ export type FirstRunDetail =
   | "checking"
   | "aiKey"
   | "aiNoKey"
+  | "aiKeyOrg"
   | "aiMissing"
   | "clientConnected"
   | "clientNotAnswering"
@@ -99,7 +104,9 @@ export function firstRunRows(facts: FirstRunFacts): FirstRunRow[] {
         ? { state: "ok", detail: "aiKey" }
         : facts.noKeyMode
           ? { state: "ok", detail: "aiNoKey" }
-          : { state: "todo", detail: "aiMissing" }),
+          : facts.policy && !personalKeysAllowed(facts.policy)
+            ? { state: "ok", detail: "aiKeyOrg" }
+            : { state: "todo", detail: "aiMissing" }),
     },
     aptyRow(facts.aptyOnPage),
     ...(clientRecord === "optional" ? [client] : []),

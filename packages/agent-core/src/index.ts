@@ -56,6 +56,12 @@ export type {
   ItemKind,
 } from "./apty/coverage/intake.js";
 export {
+  collectFor,
+  pausedCaseRun,
+  pausedReason,
+  pausedRow,
+} from "./apty/coverage/paused-rules.js";
+export {
   DEMOTION,
   demotedRules,
   RULE_REGISTRY,
@@ -66,6 +72,12 @@ export {
 } from "./apty/coverage/registry.js";
 export { RULE_LABELS } from "./apty/coverage/rule-labels.js";
 export {
+  type CheckedTopic,
+  checkedTopics,
+  HANDOFF_IDS,
+  type HandoffId,
+} from "./apty/coverage/scope.js";
+export {
   CASE_SYMPTOMS,
   type CheckGroup,
   ENABLED_SYMPTOMS,
@@ -75,6 +87,19 @@ export {
   type SymptomId,
   USER_GROUPS,
 } from "./apty/coverage/symptoms.js";
+export {
+  keptVerdictCounts,
+  NO_RULE,
+  parseVerdictCounts,
+  type VerdictCount,
+  type VerdictFacts,
+  type VerdictKey,
+  type VerdictVote,
+  verdictKey,
+  verdictReport,
+  withVote,
+  wrongVerdictReport,
+} from "./apty/coverage/verdict-counts.js";
 export {
   symptomsForVersion,
   VERSION_NAMED,
@@ -315,6 +340,7 @@ export {
   caseRetentionDays,
   classifierSendsNames,
   customModelsAllowed,
+  disabledRules,
   domConfigRetentionDays,
   domReadinessV2Enabled,
   hasAllowList,
@@ -327,6 +353,7 @@ export {
   orgPolicyStateOf,
   originOf,
   parseOrgPolicy,
+  personalKeysAllowed,
   policyOf,
   RESTRICTIVE_ORG_POLICY,
 } from "./config/org-policy.js";

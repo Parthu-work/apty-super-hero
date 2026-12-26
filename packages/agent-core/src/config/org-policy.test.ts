@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { RULE_LABELS } from "../apty/coverage/rule-labels.js";
 import {
   askDaptyPolicy,
   BUILT_IN_ASK_DAPTY,
   classifierSendsNames,
   customModelsAllowed,
+  disabledRules,
   domConfigRetentionDays,
   domReadinessV2Enabled,
   mcpBridgeAllowed,
   orgPolicyStateOf,
   parseOrgPolicy,
+  personalKeysAllowed,
   policyOf,
   RESTRICTIVE_ORG_POLICY,
 } from "./org-policy.js";
@@ -32,6 +35,8 @@ const FULL = {
   redactionFloor: "strict",
   allowCustomModels: false,
   allowMcpBridge: false,
+  allowPersonalKeys: false,
+  disabledRules: ["AN4-A4-11", "LOG-03a"],
 };
 
 describe("parseOrgPolicy", () => {
@@ -76,6 +81,13 @@ describe("parseOrgPolicy", () => {
     [{ preset: { aiHost: "http://ai.example.com" } }, /https/],
     [{ preset: { aiModel: 5 } }, /must be a string/],
     [{ redactionFloor: "off" }, /redactionFloor/],
+    [{ allowPersonalKeys: "no" }, /allowPersonalKeys must be a boolean/],
+    [{ disabledRules: "AN4-A4-11" }, /disabledRules must be a string list/],
+    [{ disabledRules: ["every rule"] }, /"every rule" is not a rule id/],
+    [
+      { disabledRules: Array.from({ length: 101 }, () => "CNV-03") },
+      /more than 100/,
+    ],
     [{ kbtomodel: "off" }, /not a policy key/],
   ])("refuses %j", (raw, reason) => {
     const parsed = parseOrgPolicy(raw);
@@ -302,5 +314,40 @@ describe("modelA (SE flow WP12)", () => {
   ])("refuses %o", (modelA, error) => {
     const parsed = parseOrgPolicy({ modelA });
     expect(parsed.ok ? "" : parsed.reason).toMatch(error);
+  });
+});
+
+describe("personalKeysAllowed", () => {
+  it("is on unless a valid policy turns it off", () => {
+    expect(personalKeysAllowed({ kind: "none" })).toBe(true);
+    expect(personalKeysAllowed(orgPolicyStateOf({ aptyAskFirst: true }))).toBe(
+      true,
+    );
+    expect(
+      personalKeysAllowed(orgPolicyStateOf({ allowPersonalKeys: false })),
+    ).toBe(false);
+  });
+});
+
+describe("disabledRules", () => {
+  it("takes a rule id this version does not have, so one policy fits every version", () => {
+    const state = orgPolicyStateOf({
+      disabledRules: ["CNV-03", "CNV-03", "ZZ9-Z-99"],
+    });
+    expect([...disabledRules(state)]).toEqual(["CNV-03", "ZZ9-Z-99"]);
+  });
+
+  it("pauses nothing without a valid policy", () => {
+    expect(disabledRules({ kind: "none" }).size).toBe(0);
+    expect(disabledRules({ kind: "invalid", reason: "x" }).size).toBe(0);
+  });
+
+  it("accepts the id of every rule the Agent has", () => {
+    const ids = Object.keys(RULE_LABELS);
+    for (let at = 0; at < ids.length; at += 100) {
+      expect(
+        orgPolicyStateOf({ disabledRules: ids.slice(at, at + 100) }).kind,
+      ).toBe("active");
+    }
   });
 });

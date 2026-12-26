@@ -1,5 +1,9 @@
 # Apty Agent pilot: install, update and report a problem
 
+**Pilot only.** An organization installs the Agent by policy, with no
+Developer mode and no personal API keys:
+[ENTERPRISE_DEPLOY.md](ENTERPRISE_DEPLOY.md).
+
 For SEs in the pilot. Using the Agent is covered in
 [se-guide.md](../se-guide.md); what it reads and sends is in
 [PRIVACY.md](../../PRIVACY.md).
@@ -64,8 +68,10 @@ feedback measures.
 3. **Download** (`apty-support-<case id>.json`) and send it to the
    extension team with one line: what you asked, what you expected, and
    what the Agent said.
-4. Weekly: Options → General → Feedback → **Export tracking sheet (CSV)**
-   to the KB owner ([support-runbook.md](../support-runbook.md)).
+4. A wrong answer: press the thumbs down under it and copy the report it
+   shows (rule ids and version numbers only) into your message.
+5. Weekly: Options → General → Feedback → **Copy verdict report** and
+   **Export tracking sheet (CSV)** to the KB owner ([support-runbook.md](../support-runbook.md)).
 
 ## Known limitations
 

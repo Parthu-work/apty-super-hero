@@ -518,8 +518,13 @@ export async function runCase5x(
           ...(sources.readOtherList ? { readList: sources.readOtherList } : {}),
         },
       ),
-    noDataOf: () =>
-      checked.verdict.status === "no_data"
+    // Unread logs do not empty a script case whose own files were read.
+    noDataOf: (evidence) =>
+      checked.verdict.status === "no_data" &&
+      !(
+        checked.packId === "logs-and-errors" &&
+        Object.values(evidence.files).some((file) => file.status === "ok")
+      )
         ? checked.verdict.headline
         : undefined,
     pageOf: async (evidence) => {

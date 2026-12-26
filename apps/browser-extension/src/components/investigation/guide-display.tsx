@@ -16,6 +16,7 @@ import { Button } from "@apty/ui/components/ui/button";
 import { useTranslation } from "@apty/ui/i18n/context";
 import type { ToolDisplaySlotProps } from "@apty/ui/types";
 import { useRunCheck } from "./use-run-check";
+import { handoffVerdictKeys, VerdictFeedback } from "./verdict-feedback";
 
 export function isGuideOutput(output: unknown): output is GuideOutput {
   return Array.isArray(
@@ -75,7 +76,7 @@ export function isHandoffOutput(
 export function HandoffCard({ tool }: ToolDisplaySlotProps) {
   const { t } = useTranslation();
   if (!isHandoffOutput(tool.output)) return null;
-  const { title, whyNotChecked, whatToCollect, kbPageIds } =
+  const { id, title, whyNotChecked, whatToCollect, kbPageIds } =
     tool.output.handoff;
   const heading = t("handoff.title", { topic: title });
   return (
@@ -98,6 +99,10 @@ export function HandoffCard({ tool }: ToolDisplaySlotProps) {
         </p>
       )}
       <p className="text-xs text-muted-foreground">{t("handoff.nothingRun")}</p>
+      <VerdictFeedback
+        keys={handoffVerdictKeys(id)}
+        answerId={tool.toolCallId}
+      />
     </section>
   );
 }

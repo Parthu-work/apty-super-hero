@@ -5,9 +5,9 @@
  * and the candidates' index, kind and name, never a file, the page, or an
  * address. Its answer is a choice from those lists or nothing.
  */
-import type { AskAiPrompt } from "@apty/agent-core";
+import type { AskAiPrompt, HandoffId } from "@apty/agent-core";
 import type { AskAiSlot } from "../../answer/runner.js";
-import { HANDOFFS, type HandoffId, handoffOf } from "./handoffs.js";
+import { HANDOFFS, handoffOf } from "./handoffs.js";
 import type { NamedItem } from "./named-item.js";
 import {
   isRouteId,

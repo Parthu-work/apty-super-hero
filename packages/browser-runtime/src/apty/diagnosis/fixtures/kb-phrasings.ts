@@ -2,8 +2,7 @@
  * Problems as people report them, in our own words, each with the KB pages
  * (ids only) about it and where the message must go. All names are made up.
  */
-import type { SymptomId } from "@apty/agent-core";
-import type { HandoffId } from "../handoffs.js";
+import type { HandoffId, SymptomId } from "@apty/agent-core";
 
 export type Expected =
   | { symptoms: SymptomId[]; item?: string }

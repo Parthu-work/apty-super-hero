@@ -34,6 +34,43 @@ right?": rule id, marks, marks that said right, precision.
 **Export symptom resolution (CSV)**: one row per symptom: cases a check ran
 for it, cases resolved.
 
+**Copy verdict report**: a table of rule id, status, Apty version, Client
+version, Agent version, right and wrong, from the thumbs under the answers.
+Any rule marked wrong is looked at that week
+([KB_AND_RELEASE_UPKEEP.md](development/KB_AND_RELEASE_UPKEEP.md#every-week)).
+
+## Intake template
+
+Ask for these before you open the Agent. Fill it in the ticket, not here;
+use `customer-a` for the customer and leave out passwords, tokens and
+screenshots with personal data.
+
+```text
+What the user sees, in their words:
+What they expected:
+Item name and kind (workflow, tooltip, launcher, announcement, ...):
+Apty version (4.x or 5.x) and Client version:
+Extension or Injected:
+Browser and version:
+Page (path only, no query):
+Tenant / application / environment IDs, if the page does not show them:
+One user or everyone? If one: the user's ID as Apty has it:
+Since when, and what changed (publish, release, policy):
+Works in a private window? In another browser?
+```
+
+| If the ticket is about | Also collect |
+| --- | --- |
+| The widget not loading | A HAR of the page load, and the console from the start |
+| An item missing for one user | The segments the user should be in |
+| A step or element | The element's HTML and the step's name |
+| A script | The script's name and the console's errors |
+| Ask Dapty | The question, the time, and the answer shown |
+
+Then type the first line into the Agent as it stands. If it says a check is
+paused, or that it cannot check the topic, the lines it asks for go into the
+same ticket.
+
 ## Escalation path
 
 1. The SE works the verdict or Ask Dapty's guidance, and the next check it

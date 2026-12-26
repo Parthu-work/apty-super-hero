@@ -5,7 +5,8 @@
  * direct write to chrome.storage.local does not change them, and the side
  * panel's requests use the preset values. S3: a host outside the allowed
  * origins gets no request, and the chat says why. S6: with the bridge
- * forbidden, Options shows it locked off and a connect is refused. S4 and
+ * forbidden, Options shows it locked off and a connect is refused. PR 5:
+ * with personal keys forbidden, a key already stored is never used. S4 and
  * S7 (KB card text to an approved destination, and its record) went with
  * the local KB packs (owner U-3); `kbToModel` was removed (owner C11-1):
  * preflight.e2e shows its named removal, ask-ai.e2e that no Ask Dapty text
@@ -123,6 +124,34 @@ describe("organization policy (KB-RAG K22)", () => {
     } finally {
       other.close();
     }
+  });
+
+  it("never sends a key the user stored when only the organization's keys are allowed", async () => {
+    await setTestPolicy(browser, { allowPersonalKeys: false });
+    const before = model.requests.length;
+    const app = await browser.context.newPage();
+    await app.goto(`${site.origin}/app.html`);
+    const panel = await openSidePanel(browser, model, app, {
+      aiToken: "personal-key-of-the-user",
+    });
+    await panel.getByText("AI key: set by your organization").waitFor();
+    await sendChat(panel, "hello there");
+    await panel
+      .getByTestId("guided-picker")
+      .getByRole("button", { name: "Ask in my own words with AI" })
+      .click({ timeout: 30_000 });
+    await panel
+      .getByText("Your organization sets the AI key and has not set one", {
+        exact: false,
+      })
+      .waitFor({ timeout: 30_000 });
+    assert.equal(
+      await panel.getByRole("button", { name: "Set an AI key" }).count(),
+      0,
+    );
+    assert.equal(model.requests.length, before, "no request to the model");
+    await panel.close();
+    await app.close();
   });
 
   it("keeps the MCP bridge off when the policy forbids it (S6)", async () => {

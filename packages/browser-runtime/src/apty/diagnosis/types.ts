@@ -778,7 +778,8 @@ export type GateReason =
   | "stepScreenConstantOther"
   | "splitJumpMissing"
   | "splitHandOffMissing"
-  | "flagsListOnly";
+  | "flagsListOnly"
+  | "rulePaused";
 
 export type NextCheck =
   | "fixConnection"
@@ -994,6 +995,8 @@ export interface DiagnosisResult {
   };
   gates: GateResult[];
   verdict: Verdict;
+  /** The player's release the files or the page gave (5.x "5.4.1", 4.x "4.29.17"). */
+  playerRelease?: string;
   /** Never "confirmed" while the rules are verified from code only (P2). */
   confidence: "likely" | "possible" | "unknown";
   files: Array<{ name: string; status: FileStatus; httpStatus?: number }>;

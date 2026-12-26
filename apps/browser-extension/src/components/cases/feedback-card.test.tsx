@@ -17,6 +17,13 @@ vi.mock("../../services/cases", () => ({
     clearFeedback: async () => undefined,
   }),
 }));
+const verdicts = vi.hoisted(() => ({ rows: [] as unknown[], clear: vi.fn() }));
+const copyText = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("@apty/browser-runtime/storage/verdict-count-store", () => ({
+  verdictCounts: async () => verdicts.rows,
+  clearVerdictCounts: verdicts.clear,
+}));
+vi.mock("@apty/ui/lib/clipboard", () => ({ copyText }));
 vi.mock("@apty/browser-runtime/runtime/org-policy", () => ({
   loadOrgPolicy: async () => ({ kind: policy.kind }),
 }));
@@ -48,6 +55,37 @@ describe("FeedbackCard's Clear (K25 audit, G2; D-CASE1)", () => {
     await vi.waitFor(() =>
       expect(screen.getByRole("button", { name: "Clear" })).toBeEnabled(),
     );
+  });
+});
+
+describe("the verdict counters", () => {
+  it("are shown, copied as a table of ids and counts, and cleared with the feedback", async () => {
+    verdicts.rows = [
+      {
+        id: "CNV-03",
+        status: "issue",
+        aptyMajor: "5.x",
+        agentVersion: "0.2.3",
+        clientVersion: "5.2.5",
+        day: "2026-11-12",
+        up: 3,
+        down: 1,
+      },
+    ];
+    render(<FeedbackCard />);
+    expect(
+      await screen.findByText("Verdicts marked right: 3, wrong: 1"),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Copy verdict report" }),
+    );
+    expect(copyText).toHaveBeenCalledWith(
+      "id\tstatus\tapty\tclient\tagent\tright\twrong\nCNV-03\tissue\t5.x\t5.2.5\t0.2.3\t3\t1",
+    );
+    const clear = screen.getByRole("button", { name: "Clear" });
+    await vi.waitFor(() => expect(clear).toBeEnabled());
+    fireEvent.click(clear);
+    expect(verdicts.clear).toHaveBeenCalledOnce();
   });
 });
 

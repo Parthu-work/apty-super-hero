@@ -247,6 +247,37 @@ export function describePolicy(policy) {
   });
 }
 
+/** What the policy allows but probably does not mean: the caller prints each as a warning. */
+function policyWarnings(policy, ruleLabels) {
+  const unknown = (policy.disabledRules ?? []).filter(
+    (id) => !Object.hasOwn(ruleLabels, id),
+  );
+  return [
+    ...(policy.preset?.aiToken !== undefined
+      ? [
+          "preset.aiToken is visible to the user in chrome://policy. Prefer an organization gateway (docs/security/ORG_POLICY.md).",
+        ]
+      : []),
+    ...(policy.allowPersonalKeys === false &&
+    policy.preset?.aiToken === undefined &&
+    policy.modelA?.token === undefined
+      ? [
+          "allowPersonalKeys is false and preset.aiToken is not set: no question goes to a model. The checks and Ask Dapty still answer.",
+        ]
+      : []),
+    ...(policy.preset?.aiToken !== undefined &&
+    policy.preset.aiHost === undefined &&
+    policy.allowedOrigins === undefined
+      ? [
+          "preset.aiToken is set without preset.aiHost or allowedOrigins: a user could send the organization's key to a host they choose.",
+        ]
+      : []),
+    ...(unknown.length > 0
+      ? [`disabledRules names no check of this version: ${unknown.join(", ")}.`]
+      : []),
+  ];
+}
+
 export async function run({
   argv,
   cwd = process.cwd(),
@@ -283,10 +314,8 @@ export async function run({
     const [id, url] = String(entry).split(";");
     out(`Force-installed: ${id}${url ? ` from ${url}` : ""}`);
   }
-  if (read.policy.preset?.aiToken !== undefined) {
-    out(
-      "Warning: preset.aiToken is visible to the user in chrome://policy. Prefer an organization gateway (docs/security/ORG_POLICY.md).",
-    );
+  for (const warning of policyWarnings(read.policy, core.RULE_LABELS)) {
+    out(`Warning: ${warning}`);
   }
   return 0;
 }

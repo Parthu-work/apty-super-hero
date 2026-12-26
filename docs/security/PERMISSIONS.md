@@ -42,6 +42,10 @@ Audited by cross-referencing each permission against:
 | `clipboardWrite` | Backs `document.execCommand('copy')`/the Clipboard API's fallback path in `packages/ui/src/lib/clipboard.ts`, used by every Copy action (messages, tool results, code blocks). Has no direct `chrome.clipboardWrite.*` call surface — this permission relaxes the Clipboard API's normal user-gesture/focus requirements inside extension pages, it isn't itself a namespace to call. |
 | `host_permissions: <all_urls>` | Required for `scripting`/content-script injection and `debugger` attachment on arbitrary customer application domains — this product's whole purpose is debugging *some other* web application the user has open, so it cannot be scoped to a fixed domain list. `externally_connectable.ids` stays `[]` (asserted by the validator) so this broad host access is not compounded by letting arbitrary extensions message this one. |
 
+Verdict feedback, personal keys, paused checks and the "What I can and cannot
+check" panel use `storage` and `clipboardWrite`, both already here for other
+features. They add no permission, host or content script.
+
 ## Optional permissions (M5): not granted at install, requested on demand
 
 `bookmarks`, `history`, and `management` moved from `permissions` to

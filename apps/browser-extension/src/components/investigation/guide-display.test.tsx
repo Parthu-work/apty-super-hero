@@ -90,6 +90,9 @@ describe("what is not checked here", () => {
     ]) {
       expect(card).toHaveTextContent(text ?? "missing");
     }
+    expect(
+      screen.getByRole("button", { name: "Bad response" }),
+    ).toBeInTheDocument();
     press("Change");
     expect(sendMessage).toHaveBeenCalledWith(QUESTION, undefined, undefined, {
       runCheck: { packId: "guide" },

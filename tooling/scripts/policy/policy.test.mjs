@@ -227,6 +227,59 @@ describe("check-policy", () => {
     assert.equal(text.includes(token), false);
   });
 
+  const warningsOf = async (policy) => {
+    const { code, text } = await checkFile("w.json", JSON.stringify(policy));
+    assert.equal(code, 0, text);
+    return text.split("\n").filter((line) => line.startsWith("Warning:"));
+  };
+
+  it("warns about a paused rule this version does not have", async () => {
+    const [warning, ...more] = await warningsOf({
+      disabledRules: ["CNV-03", "ZZZ-99"],
+    });
+    assert.match(warning, /names no check of this version: ZZZ-99\./);
+    assert.deepEqual(more, []);
+  });
+
+  it("warns when nobody can have a key, and when the organization's key can go to any host", async () => {
+    const [noKey] = await warningsOf({ allowPersonalKeys: false });
+    assert.match(noKey, /no question goes to a model/);
+    const loose = await warningsOf({ preset: { aiToken: "k" } });
+    assert.match(loose[1], /a host they choose/);
+    const tight = await warningsOf({
+      allowPersonalKeys: false,
+      allowedOrigins: ["https://ai-gateway.example.com"],
+      preset: { aiToken: "k" },
+    });
+    assert.equal(tight.length, 1);
+  });
+
+  it("accepts the enterprise guide's example, in every generated format", async () => {
+    const example = new URL(
+      "../../../docs/release/enterprise-policy.example.json",
+      import.meta.url,
+    );
+    const { policy } = JSON.parse(readFileSync(example, "utf8"));
+    assert.equal(policy.allowPersonalKeys, false);
+    const out = capture();
+    const target = join(dir, "enterprise");
+    assert.equal(
+      await generate({
+        argv: ["--config", example.pathname, "--out", target],
+        out: out.write,
+        err: out.write,
+      }),
+      0,
+      out.lines.join("\n"),
+    );
+    for (const { path } of renderPolicyFiles(
+      JSON.parse(readFileSync(example, "utf8")),
+    )) {
+      const read = readPolicyFile(path, readFileSync(join(target, path)));
+      assert.deepEqual(read.policy, policy, path);
+    }
+  });
+
   it("reads a policy with a quote and a backslash through the .reg encoding", () => {
     const policy = { allowedModels: ['model "a"', "path\\b"] };
     const reg = renderPolicyFiles(withPolicy(policy)).find(

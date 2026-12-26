@@ -935,6 +935,12 @@ function schemaGate(
   );
 }
 
+interface ContentCheckOptions {
+  symptom?: "S-AUTO" | "S-LAUNCH";
+  permalink?: Permalink;
+  onboarding?: boolean;
+}
+
 /**
  * Runs the pack on what the loader read. With no query, every item of the
  * kind is scanned for the blockers the files show; with one, the item is
@@ -945,7 +951,7 @@ export function diagnoseContentNotVisible(
   kind: ContentKind,
   query?: string,
   language?: string,
-  options: { symptom?: "S-AUTO" | "S-LAUNCH"; permalink?: Permalink } = {},
+  options: ContentCheckOptions = {},
 ): DiagnosisResult {
   return withNamedAs(
     checkContentNotVisible(evidence, kind, query, language, options),
@@ -958,10 +964,7 @@ function checkContentNotVisible(
   kind: ContentKind,
   query: string | undefined,
   language: string | undefined,
-  {
-    symptom,
-    permalink,
-  }: { symptom?: "S-AUTO" | "S-LAUNCH"; permalink?: Permalink },
+  { symptom, permalink, onboarding }: ContentCheckOptions,
 ): DiagnosisResult {
   const spec = KINDS[kind];
   const draft: Draft = {
@@ -987,7 +990,7 @@ function checkContentNotVisible(
     );
   }
   if (looks4x(evidence)) {
-    return diagnoseContentNotVisible4x(evidence, kind, query);
+    return diagnoseContentNotVisible4x(evidence, kind, query, onboarding);
   }
 
   const kindFile = fileOf(evidence, spec.file);

@@ -217,3 +217,80 @@ describe("helpers", () => {
     expect(strongerRedaction("off", "off")).toBe("off");
   });
 });
+
+describe("allowPersonalKeys: false", () => {
+  const stored = {
+    aiProvider: "openai",
+    aiModel: "gpt-5",
+    aiToken: "typed-key",
+    customModels: [
+      {
+        id: "builtin-openai",
+        name: "OpenAI",
+        providerType: "openai",
+        aiHost: "",
+        aiToken: "typed-key",
+        aiModel: "gpt-5",
+        enabled: true,
+      },
+      {
+        id: "mine",
+        name: "Mine",
+        providerType: "openai",
+        aiHost: "https://mine.example.com",
+        aiToken: "other-key",
+        aiModel: "m",
+        enabled: true,
+      },
+    ],
+  } as AppSettings;
+  const state = (policy: OrgPolicy): OrgPolicyState => ({
+    kind: "active",
+    policy: { allowPersonalKeys: false, ...policy },
+  });
+
+  it("leaves no key the SE typed anywhere in the settings", () => {
+    const effective = effectiveSettings(stored, state({}));
+    expect(JSON.stringify(effective.settings)).not.toMatch(
+      /typed-key|other-key/,
+    );
+    expect(effective.locked.has("aiToken")).toBe(true);
+    expect(effective.customModelsAllowed).toBe(false);
+  });
+
+  it("uses the policy's own key", () => {
+    const effective = effectiveSettings(
+      stored,
+      state({ preset: { aiToken: "org-key" } }),
+    );
+    expect(effective.settings.aiToken).toBe("org-key");
+  });
+
+  it("overrides allowCustomModels, which would bring a key with it", () => {
+    expect(
+      effectiveSettings(stored, state({ allowCustomModels: true })).settings
+        .customModels,
+    ).toHaveLength(1);
+  });
+
+  it("does not store a key typed while the policy is in force, and keeps what was stored", () => {
+    const effective = effectiveSettings(stored, state({}));
+    const next = structuredClone(effective.settings);
+    next.aiToken = "new-key";
+    for (const model of next.customModels ?? []) model.aiToken = "new-key";
+    const written = settingsForWrite(stored, next, effective);
+    expect(JSON.stringify(written.settings)).not.toContain("new-key");
+    expect(written.settings.aiToken).toBe("typed-key");
+    expect(written.settings.customModels?.[0]?.aiToken).toBe("typed-key");
+    expect(written.ignored).toEqual(["aiToken"]);
+  });
+
+  it("changes nothing when absent", () => {
+    const effective = effectiveSettings(stored, {
+      kind: "active",
+      policy: { aptyAskFirst: true },
+    });
+    expect(effective.settings.aiToken).toBe("typed-key");
+    expect(effective.personalKeysAllowed).toBe(true);
+  });
+});

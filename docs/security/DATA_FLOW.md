@@ -4,7 +4,36 @@ Where data leaves the extension, and which code stands between the page and
 each destination. [PRIVACY.md](../../PRIVACY.md) is the user-facing version of
 the same rules; this page names the code that enforces them.
 
+## Data that leaves the browser
+
+Every place in the extension's code that opens a connection out of the
+browser. `tooling/scripts/fetch-targets.test.mjs` fails on a call site that
+is not in this table, and when a request to Apty sends cookies, follows a
+redirect or, Ask Dapty apart, is not a GET.
+
+| To | What is sent | When | Turned off by | Code |
+| --- | --- | --- | --- | --- |
+| AI provider: the one the SE or the policy sets | The chat and tool results, masked; the list-models request carries only the key | While chatting; **Fetch models** | No key; `allowPersonalKeys: false` without `preset.aiToken`; `allowedProviders`, `allowedOrigins`, `allowedModels` | `apps/browser-extension/src/services/ai-provider.ts`, `apps/browser-extension/src/services/model-list.ts` |
+| Ask Dapty: `https://api.app.apty.ai` | The question, masked, and the KB tenant's own ids. No cookie | Once per case question | An invalid policy only | `packages/browser-runtime/src/apty/ask-dapty/client.ts` |
+| Apty's content host: `*.apty.ai`, `*.apty.io`, `aptyContentOrigins` | A GET for a published file; the path holds tenant, application, environment and, for one user's history, the user's ID. No cookie | While a check runs | Settings → Apty Integration → content CDN | `packages/browser-runtime/src/apty/replay/content-source.ts` |
+| The Apty Client's update file: `*.apty.ai` | A GET for the installed Client's `update.xml`; the path holds the tenant. No cookie | A 5.x case, only with the optional `management` permission | Not granting `management` | `packages/browser-runtime/src/apty/probes/client-update.ts` |
+| Diagnostic endpoint: the address a build sets; none by default | A GET | A Client investigation, only in such a build | The default build | `packages/browser-runtime/src/apty/service-worker-diagnostics.ts` |
+| Skill scripts: a public host the script names | What the script sends; no cookie, no private address | Skill execution is on (off by default, absent from the store build) and the run was allowed | Leaving it off; the store build | `packages/browser-runtime/src/vm/skill-api.ts` |
+
+Not in the table, because they stay on the computer: the MCP bridge
+(`localhost`), the Apty Client and Studio (extension messages), and
+downloads, which are always built on the device.
+
+Verdict feedback, the counters, the check pause and the "What I can and
+cannot check" panel make no request.
+
 ## To the AI provider
+
+With `allowPersonalKeys: false` a key the SE typed is blanked when the
+settings are read (`effectiveSettings`,
+`packages/agent-core/src/config/effective-settings.ts`), for every custom
+model too, and is not stored when Options saves: no caller can build a
+request with it.
 
 Every request to the model is built by `AptyAgent` (`packages/agent-core`)
 and passes the same steps, in this order, before it leaves the browser:
@@ -189,6 +218,16 @@ request for any of them (tested in `support-bundle.e2e.test.mjs` and
 `feedback.e2e.test.mjs`). Tool schemas sent to Anthropic and Groq are
 rewritten to what those providers accept (`provider-schema.ts`); the tools
 still validate their input with their own schemas.
+
+**Was this verdict right?** under a diagnosis answer adds one to a counter in
+`chrome.storage.local` (`apty_verdict_counts`). A counter's key is a rule id
+from the Agent's own list (or a hand-off id, or `NONE`), a status, the Apty
+major version, and the Client's and the Agent's version numbers; its value is
+two counts and a day. Each part is checked against a closed list or a number
+pattern when written and again when read, so no text can enter
+(`packages/agent-core/src/apty/coverage/verdict-counts.ts`, with a fuzz
+test). Counters go after `caseRetentionDays`, or with Feedback's Clear. They
+leave the device only when someone pastes a copied report.
 
 SE flow WP13 adds two things to the case record: the SE's "Was this
 right?" mark on an issue, kept as `{ruleId, seMark}` only, and each

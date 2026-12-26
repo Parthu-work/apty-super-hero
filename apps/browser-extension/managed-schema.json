@@ -113,6 +113,19 @@
       "minimum": 1,
       "maximum": 365
     },
+    "allowPersonalKeys": {
+      "title": "Allow personal API keys",
+      "description": "Whether an SE may use an API key of their own. false: only the keys this policy gives (preset.aiToken, modelA.token) are used; a key typed or stored by the user is never sent, and the user cannot add one. The checks and Ask Dapty work without a key. Default true.",
+      "type": "boolean"
+    },
+    "disabledRules": {
+      "title": "Paused checks",
+      "description": "Rule ids whose answer the Agent withholds, for example \"AN4-A4-11\", as shown on a result card. Each such check says it is paused and what to collect instead. An id this version does not have changes nothing. At most 100.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "classifierSendsNames": {
       "title": "Item names in the route classifier",
       "description": "When a message fits no check and an AI key is set, one model request asks which check it means. true (the default): the request lists up to 50 published items by redacted name. false: by number and kind only.",

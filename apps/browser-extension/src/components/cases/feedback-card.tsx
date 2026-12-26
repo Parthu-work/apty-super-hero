@@ -14,10 +14,16 @@ import {
   rulePrecisionCsv,
   symptomResolution,
   symptomResolutionCsv,
+  type VerdictCount,
+  verdictReport,
 } from "@apty/agent-core";
 import { feedbackCsv } from "@apty/browser-runtime/case/feedback-store";
 import { loadOrgPolicy } from "@apty/browser-runtime/runtime/org-policy";
 import type { FeedbackRow } from "@apty/browser-runtime/storage/case-store";
+import {
+  clearVerdictCounts,
+  verdictCounts,
+} from "@apty/browser-runtime/storage/verdict-count-store";
 import { Button } from "@apty/ui/components/ui/button";
 import {
   Card,
@@ -27,6 +33,7 @@ import {
   CardTitle,
 } from "@apty/ui/components/ui/card";
 import { useTranslation } from "@apty/ui/i18n/context";
+import { copyText } from "@apty/ui/lib/clipboard";
 import { MessageSquareWarning } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { caseStore } from "../../services/cases";
@@ -127,6 +134,8 @@ export function FeedbackCard() {
   const { t } = useTranslation();
   const [rows, setRows] = useState<FeedbackRow[]>([]);
   const [cases, setCases] = useState<CaseRecord[]>([]);
+  const [verdicts, setVerdicts] = useState<VerdictCount[]>([]);
+  const [copied, setCopied] = useState(false);
   const [locked, setLocked] = useState(true);
   const [exported, setExported] = useState<Export>(null);
 
@@ -139,6 +148,9 @@ export function FeedbackCard() {
       .then(() => caseStore().list())
       .then((list) => setCases(list ?? []))
       .catch(() => setCases([]));
+    void verdictCounts()
+      .then(setVerdicts)
+      .catch(() => setVerdicts([]));
   }, []);
 
   useEffect(() => {
@@ -166,6 +178,12 @@ export function FeedbackCard() {
       <CardContent className="space-y-3">
         <p className="text-sm text-foreground" data-testid="feedback-count">
           {t("feedback.count", { count: rows.length })}
+        </p>
+        <p className="text-sm text-foreground" data-testid="verdict-count">
+          {t("verdictFeedback.counted", {
+            right: verdicts.reduce((sum, v) => sum + v.up, 0),
+            wrong: verdicts.reduce((sum, v) => sum + v.down, 0),
+          })}
         </p>
         <PilotMeasuresTable measures={measures} />
         <div className="flex flex-wrap gap-2">
@@ -218,9 +236,23 @@ export function FeedbackCard() {
             {t("feedback.measures.resolutionExport")}
           </Button>
           <Button
+            variant="secondary"
+            disabled={verdicts.length === 0}
+            onClick={() =>
+              void copyText(verdictReport(verdicts)).then(setCopied)
+            }
+          >
+            {t(copied ? "common.copied" : "verdictFeedback.copyVerdicts")}
+          </Button>
+          <Button
             variant="danger"
-            disabled={locked || rows.length === 0}
-            onClick={() => void caseStore().clearFeedback().then(reload)}
+            disabled={locked || rows.length + verdicts.length === 0}
+            onClick={() =>
+              void Promise.all([
+                caseStore().clearFeedback(),
+                clearVerdictCounts(),
+              ]).then(reload)
+            }
           >
             {t("feedback.clear")}
           </Button>

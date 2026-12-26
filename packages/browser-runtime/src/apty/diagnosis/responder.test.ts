@@ -36,7 +36,7 @@ const settings = vi.hoisted(() => ({
     local: {
       get: vi.fn(async (key: string) => ({ [key]: settings.value })),
     },
-    onChanged: { addListener: vi.fn() },
+    onChanged: { addListener: vi.fn(), removeListener: vi.fn() },
     // These checks read the Apty Client's record, which the policy allows (SE flow WP3).
     managed: {
       get: vi.fn(async () => ({ aptyClientRecord: "optional" })),
@@ -50,6 +50,10 @@ import {
   kbVersionForHost,
   rememberKbVersion,
 } from "../../kb/kb-version";
+import {
+  resetOrgPolicyForTests,
+  setOrgPolicySource,
+} from "../../runtime/org-policy";
 import { resetRedactionModeForTests } from "../../runtime/redaction-mode";
 import { runDiagnosisTool } from "../../tools/diagnosis";
 import { forgetCaseIds, withoutKnownIds } from "../case-run/known-ids";
@@ -1993,6 +1997,84 @@ describe("the live checklist (SE flow WP7)", () => {
     askFirst: false,
     ready: true,
   };
+
+  it("withholds a paused rule from the streamed rows, the result and what the model reads", async () => {
+    const run = async (disabled: string[]) => {
+      setOrgPolicySource({
+        read: async () => ({ disabledRules: disabled }),
+        watch: () => () => {},
+      });
+      const answer = await createDiagnosisResponder({
+        filesOf: async () => evidenceFrom(capture()),
+        intakeOf: async () => ready,
+        streamRows: true,
+      })("workflow Take a tour is missing from the widget", {
+        runContext: { conversationId: `s-paused-${disabled.length}`, tabId: 3 },
+      });
+      if (!isLocalAnswer(answer) || !answer.progress) {
+        throw new Error("expected a streamed answer");
+      }
+      const rows: ChecklistRow[] = [];
+      for await (const row of answer.progress) rows.push(row);
+      const final = await answer.final;
+      const { verdict, caseRun } = final?.result as DiagnosisResult;
+      return {
+        rows: rows.filter((row) => row.ruleId === "CNV-03"),
+        stated: [...verdict.causes, ...(caseRun?.issues ?? [])].map(
+          (cause) => cause.ruleId,
+        ),
+        transcript: final?.transcript ?? "",
+      };
+    };
+    try {
+      const open = await run([]);
+      expect(open.stated).toContain("CNV-03");
+      expect(open.rows.some((row) => row.status === "fail")).toBe(true);
+
+      const paused = await run(["CNV-03"]);
+      expect(paused.stated).not.toContain("CNV-03");
+      expect(paused.rows.length).toBeGreaterThan(0);
+      for (const row of paused.rows) {
+        expect(row.status).toBe("unknown");
+        expect(`${row.label} ${row.reason ?? ""}`).toContain(
+          "This check is paused; collect:",
+        );
+      }
+      expect(paused.transcript).toContain("This check is paused; collect:");
+      expect(paused.transcript).not.toContain("hideFromWidget");
+    } finally {
+      resetOrgPolicyForTests();
+    }
+  });
+
+  it("withholds a paused rule from what the page's players add to a widget answer", async () => {
+    const run = async (disabledRules: string[]) => {
+      setOrgPolicySource({
+        read: async () => ({ disabledRules }),
+        watch: () => () => {},
+      });
+      const answer = await createDiagnosisResponder({
+        filesOf: async () => evidenceFrom(capture()),
+        intakeOf: async () => ({ ...ready, symptoms: ["S-WIDGET"] }),
+        page5xOf: async () => ({
+          players: [
+            { version: "4.x", mode: "injected", tenantId: "tenFour" },
+            { version: "5.x", mode: "injected", tenantId: "tenFive" },
+          ],
+        }),
+      })("why isn't my Apty widget showing?", {
+        runContext: { conversationId: `w-${disabledRules.length}`, tabId: 3 },
+      });
+      const { caseRun } = answer?.result as DiagnosisResult;
+      return caseRun?.candidates.map((cause) => cause.ruleId) ?? [];
+    };
+    try {
+      expect(await run([])).toContain("LD5-COEX-01");
+      expect(await run(["LD5-COEX-01"])).not.toContain("LD5-COEX-01");
+    } finally {
+      resetOrgPolicyForTests();
+    }
+  });
 
   it("streams the context row and a row per file the case reads, then settles to the same result", async () => {
     setReplaySourceFactoryForTests((deps) => ({

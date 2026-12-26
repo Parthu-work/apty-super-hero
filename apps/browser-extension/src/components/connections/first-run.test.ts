@@ -37,6 +37,20 @@ describe("the first-run checklist rows (KB-RAG K27, R3)", () => {
     });
   });
 
+  it("asks for no key when the organization allows none of the user's own", () => {
+    const policy = { kind: "active", policy: { allowPersonalKeys: false } };
+    expect(
+      row(
+        {
+          ...READY,
+          providerConfigured: false,
+          policy: policy as FirstRunFacts["policy"],
+        },
+        "ai",
+      ),
+    ).toMatchObject({ state: "ok", detail: "aiKeyOrg" });
+  });
+
   it("the Apty Client: connected, not answering, or not set up", () => {
     expect(row(WITH_CLIENT, "client")?.state).toBe("ok");
     expect(

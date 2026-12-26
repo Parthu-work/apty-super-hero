@@ -2,7 +2,8 @@
  * KB-RAG K25, L3, after owner U-3: case outcomes. With no AI key, a
  * visibility check opens a case; the SE closes it as Resolved with "Was the
  * finding right?" set to no, then exports the tracking sheet (CSV, exact
- * columns) from Options → Feedback. No request leaves the extension while
+ * columns) from Options → Feedback. A thumbs down on the verdict counts on
+ * this device and shows a report of ids and versions only. No request leaves the extension while
  * exporting. The wrong-card marks and the questions export went with the
  * local KB packs. Synthetic data only.
  */
@@ -57,6 +58,14 @@ describe("case outcomes (KB-RAG K25, L3; owner U-3)", () => {
       0,
     );
 
+    await panel.getByRole("button", { name: "Bad response" }).click();
+    const report = await panel.getByTestId("wrong-verdict-report").innerText();
+    assert.match(
+      report,
+      /^Wrong verdict\n(?:[A-Z0-9-]+[a-z]? \([a-z_]+\)\n)+Apty (?:4\.x|5\.x|unknown), Client [\w.]+, Agent \d+\.\d+\.\d+$/,
+    );
+    assert.doesNotMatch(report, /Take a tour|127\.0\.0\.1|localhost/);
+
     const menu = await openCaseMenu(panel);
     await menu.getByRole("menuitem", { name: "Close case…" }).click();
     const form = panel.getByTestId("close-case-form");
@@ -89,6 +98,15 @@ describe("case outcomes (KB-RAG K25, L3; owner U-3)", () => {
     const card = options.locator("#feedback");
     // The card reads the log after it renders: wait for the count, not the element.
     await card.getByTestId("feedback-count").getByText("1 entries").waitFor();
+    await card.getByText("Verdicts marked right: 0, wrong: 1").waitFor();
+    const stored = await options.evaluate(() =>
+      chrome.storage.local.get("apty_verdict_counts"),
+    );
+    assert.doesNotMatch(JSON.stringify(stored), /Take a tour|127\.0\.0\.1/);
+    await options
+      .getByRole("region", { name: "I can check" })
+      .getByText("The widget does not show or open", { exact: false })
+      .waitFor();
     assert.equal(await card.getByLabel("Include my question").count(), 0);
     assert.equal(
       await card
