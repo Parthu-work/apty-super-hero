@@ -27,7 +27,7 @@ const NOUNS: Partial<Record<SymptomId, string>> = {
   "S-STEP": "step",
 };
 
-export type Marks4xInput = GroupInputBase & {
+type Marks4xInput = GroupInputBase & {
   page: Pick<PageFacts4x, "markers">;
 };
 
