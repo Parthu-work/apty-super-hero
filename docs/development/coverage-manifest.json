@@ -1202,7 +1202,7 @@
       "id": "D-15",
       "aliases": [],
       "version": "4.x",
-      "condition": "4.x letzConsole prints nothing in production, hiding bootstrap, CDN, segment, permalink and validation errors; a clean console proves nothing.",
+      "condition": "4.x letzConsole prints nothing in production, hiding bootstrap, CDN, segment, permalink and validation errors; a clean console proves nothing. From Client 4.29.12 Extension builds have production logs, off until storage keys, a tenant flag or an application toggle turn them on.",
       "decidedBy": "R",
       "group": "Platform",
       "status": "verified",
@@ -1225,6 +1225,36 @@
           "to": 249,
           "what": "bootstrap failure only goes to letzConsole",
           "sha256": "d796334f55e2be809fc9879e0fb69c7e1002836cd68a8d89725c0d2d29d5b320"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "59f722752795b80cf7ee7502f59ef395d993a98d",
+          "path": "player3.0/src/shared/logger/logger.constants.ts",
+          "from": 4,
+          "to": 16,
+          "what": "rc-4.29.12: apty_player_logs, apty_player_logs_console and the console prefix",
+          "track": false,
+          "sha256": "f1f13595acfed3ddc37361225ec1fbce096095839b50d33431bf5d8c0ec509dd"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "59f722752795b80cf7ee7502f59ef395d993a98d",
+          "path": "player3.0/src/shared/logger/logger.ts",
+          "from": 40,
+          "to": 41,
+          "what": "rc-4.29.12: extension builds only",
+          "track": false,
+          "sha256": "fb6b58661e6e0651cf7da55c2aa8e44ac1db4c99370758b627bc6deb63a47d7c"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "59f722752795b80cf7ee7502f59ef395d993a98d",
+          "path": "diagnostic-logger/src/activation.ts",
+          "from": 20,
+          "to": 54,
+          "what": "rc-4.29.12: what switches it on, and which levels reach the console",
+          "track": false,
+          "sha256": "dc1e17d09fecf7c0624023b8faa72484f9c125d911fc01a7d69dffc3578d91b5"
         }
       ],
       "note": "No input decides this: the Agent always tells the SE."
@@ -2245,7 +2275,7 @@
       "id": "D-42",
       "aliases": [],
       "version": "4.x",
-      "condition": "A 4.x tooltip, launcher, validation or announcement shows only if its environment's CDN file (tooltip.json, launcher.json, validation.json, announcement.json) holds it: the player loads each at start, [] on error. Knowledge content and onboarding tasks load from knowledge-content.json and onboarding.json too, but with publishing off a locale change reloads them from the Assist server.",
+      "condition": "A 4.x tooltip, launcher, validation or announcement shows only if its environment's CDN file (tooltip.json, launcher.json, validation.json, announcement.json) holds it: the player loads each at start, [] on error. Knowledge content and onboarding tasks load from knowledge-content.json and onboarding.json too. With publishing off a locale change reloads those two, and the badges reload launchers, tooltips and validations, from the Assist server.",
       "decidedBy": "F",
       "group": "Item",
       "status": "verified",
@@ -2293,9 +2323,18 @@
           "to": 203,
           "what": "fetchDataOnLocaleChange: publishing off loads contents, onBoardingList and flows from the server (fetchTranslatedData)",
           "sha256": "7dd3a40cf06825618919d3d874a3aebd834672329c51bead6c240e9564de9ef7"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "player3.0/src/components/tools-ui/badges/badges.effects.ts",
+          "from": 46,
+          "to": 84,
+          "what": "publishing off: launchers, tooltips and validations come from the server",
+          "sha256": "6ccc32beffde9061ca6ffab7bfeb4a1e58ea5e18f627e3b80d99623342389cb4"
         }
       ],
-      "note": "Owner 3b-Q1: the name rule is the 4.x workflow check's (resolveFlows: id, exact name, part of a name). Definite only when the file was read; KC and onboarding only with publishingSystem read and on, else a candidate.",
+      "note": "Owner 3b-Q1: the name rule is the 4.x workflow check's (resolveFlows: id, exact name, part of a name). Definite only when the file was read; KC, onboarding, tooltips, launchers and validations only with publishingSystem read and on, else a candidate.",
       "symptoms": [
         "S-TOOLTIP",
         "S-LAUNCHER",
@@ -4636,10 +4675,10 @@
       "id": "F4-87",
       "aliases": [],
       "version": "4.x",
-      "condition": "A player runs in a frame only where it is loaded: the Extension's content script in every http(s) frame but not about:blank, srcdoc, data: or blob: documents; the injected player only in same-origin frames it reaches through the DOM, skipping hidden, ignored-id and rich-text editor frames and everything below a hidden or cross-origin frame; no player starts in a frame with an ignored id.",
+      "condition": "A player runs in a frame only where it is loaded: the Extension's content script in the http(s) frames its build matches (Admin replaces the match list with the tenant's application and cross-origin iframe URLs) but not about:blank, srcdoc, data: or blob: documents; the injected player only in same-origin frames it reaches through the DOM, skipping hidden, ignored-id and rich-text editor frames and everything below a hidden or cross-origin frame; no player starts in a frame with an ignored id.",
       "decidedBy": "F+P",
       "group": "Element",
-      "status": "verified",
+      "status": "inferred",
       "ruleIds": ["FL4-F4-87"],
       "ranges": [
         {
@@ -4722,9 +4761,27 @@
           "to": 95,
           "what": "IGNORE_FRAME_IDS: pm_view_content, apty-ignore-element",
           "sha256": "acc1db61cf65f07eacb7803b63c121b65b1f8660684f93036d0354c9697d802f"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "server/src/downloads/services/downloads.service.ts",
+          "from": 98,
+          "to": 119,
+          "what": "updatedUrls: the tenant's URLs become the match list",
+          "sha256": "7dc424d771426998037dcbf9bf5fce28985392064cabd3638739579aadeb4768"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "bbb4cbc",
+          "path": "server/src/downloads/services/downloads.service.ts",
+          "from": 280,
+          "to": 281,
+          "what": "modifyManifestContent replaces matches",
+          "sha256": "7bd908f2d7658cb62184b7b6249ffd1df16934c07abd1d487abb5d2f31596897"
         }
       ],
-      "note": "Configured iframe classes to ignore (ifrmClassesToIgnore) live in the inject config, which the Agent does not read; a frame in a shadow root stays ? for the injected player."
+      "note": "Configured iframe classes to ignore (ifrmClassesToIgnore) live in the inject config, which the Agent does not read; a frame in a shadow root stays ? for the injected player. That a cross-origin frame is outside the build's list is inferred: the published files omit root and pre-production URLs and other applications' iframe lists (ADM4-01), so it is a candidate, never definite."
     },
     {
       "id": "F4-88",
@@ -6846,7 +6903,7 @@
       "id": "C-10",
       "aliases": [],
       "version": "5.x",
-      "condition": "Any init error during IoC registration or app load is logged only at debug, so the default console shows nothing when the widget does not start.",
+      "condition": "Any init error during IoC registration or app load is logged only at debug, so the default console shows nothing when the widget does not start. From 5.2.5 the player also leaves debug out of the console until apty_player_log_level is set.",
       "decidedBy": "R",
       "group": "Platform",
       "status": "verified",
@@ -6878,6 +6935,16 @@
           "to": 55,
           "what": "Logger.debug writes through console.debug (hidden by Chrome's default level filter); default level DEBUG at :19",
           "sha256": "dede335b5e29e046932a4e42243e2bec524ea60ad612c208aa3c23348ee431cf"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd445cb828cff40a3babec0e60d9ccb25b38",
+          "path": "packages/apps/player/src/main-content-script/dev-mode/dev-mode.ts",
+          "from": 46,
+          "to": 50,
+          "what": "rc-5.2.5: the default level is WARN",
+          "track": false,
+          "sha256": "8d57390fc726004981e9758dbf5920a8e1ab31683175576a6c5daff489a95426"
         }
       ],
       "note": ""
@@ -8775,7 +8842,7 @@
       "id": "W5-06",
       "aliases": ["G5-05"],
       "version": "5.x",
-      "condition": "Any async service init error (rules, themes, segments, restriction, locale, permalink) aborts startup; the error is logged only at debug and no widget renders.",
+      "condition": "Any async service init error (rules, themes, segments, restriction, locale, permalink) aborts startup; the error is logged only at debug and no widget renders. From 5.2.5 the player also leaves debug out of the console until apty_player_log_level is set.",
       "decidedBy": "R",
       "group": "Load",
       "status": "verified",
@@ -8816,6 +8883,16 @@
           "to": 84,
           "what": "registerIoC failure caught and logged at debug; widget never rendered",
           "sha256": "1e28a735a391869166f04655a6ea357c152783e22e3c0803987a4d462641fae5"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "7136bd445cb828cff40a3babec0e60d9ccb25b38",
+          "path": "packages/apps/player/src/main-content-script/dev-mode/dev-mode.ts",
+          "from": 46,
+          "to": 50,
+          "what": "rc-5.2.5: the default level is WARN",
+          "track": false,
+          "sha256": "8d57390fc726004981e9758dbf5920a8e1ab31683175576a6c5daff489a95426"
         }
       ],
       "note": ""
@@ -12497,7 +12574,7 @@
       "id": "V5-07",
       "aliases": [],
       "version": "5.x",
-      "condition": "Custom validator only when enabled and its script is non-empty: run in Sval with `field`; a throw or an undefined result fails it.",
+      "condition": "Custom validator only when enabled and its script is non-empty: run in Sval with `field` alone (4.x also passes `context`); a throw or an undefined result fails it.",
       "decidedBy": "F+U",
       "group": "Validators",
       "status": "verified",
@@ -14448,7 +14525,7 @@
       "id": "A4-07",
       "aliases": [],
       "version": "4.x",
-      "condition": "Goals decide whether the announcement still applies.",
+      "condition": "Goals decide whether the announcement still applies. A goal alert for users at risk is kept to them only by Clients before 4.29.10; from 4.29.10 the release branches make no such check.",
       "decidedBy": "U",
       "group": "Audience",
       "status": "verified",
@@ -14462,9 +14539,19 @@
           "to": 157,
           "what": "goals",
           "sha256": "80ecbc3825799ffd5e7f0bd983f1592a1c47dd04909d499441a5a4b3b6e0d022"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "5c95d55a269a4b623876ab9e26bf99d3b48c8170",
+          "path": "player3.0/src/shared/types/common-models.types.ts",
+          "from": 1135,
+          "to": 1135,
+          "what": "rc-4.29.10: at_risk is still a value, and no player code reads it",
+          "track": false,
+          "sha256": "240d5a3b4c47b34d1e014a25bf6b749f3b0f98111e342c5e7c3818db91a91ef8"
         }
       ],
-      "note": "",
+      "note": "The check is gone from rc-4.29.10 on and still in development, so a 4.30.0 or later Client is unknown.",
       "symptoms": ["S-ANNOUNCE"]
     },
     {
@@ -14540,7 +14627,7 @@
       "id": "A4-11",
       "aliases": [],
       "version": "4.x",
-      "condition": "Segments: an alert follows showAlert; others show with no active segment or when listed in an active segment; ignoreSegmentationCheck bypasses.",
+      "condition": "Segments: an alert follows showAlert; others show with no active segment or when listed in an active segment; ignoreSegmentationCheck bypasses. From Client 4.29.17 one that some segment lists and no active segment does is hidden, also with no active segment.",
       "decidedBy": "E",
       "group": "Audience",
       "status": "verified",
@@ -14572,9 +14659,29 @@
           "to": 160,
           "what": "announcement status, showAlert",
           "sha256": "aa3455d2e614c391d3c01bff40f72812e0642401307d3ba8761bded110f42f73"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "8850b5bbb603aa3ce02cd6de20171294b8f192c5",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.selectors.ts",
+          "from": 61,
+          "to": 68,
+          "what": "rc-4.29.17: isAnnouncementHiddenBySegments",
+          "track": false,
+          "sha256": "41ff122930e24bcba52931e49679d5ec66664712472538644b8a2bbc1668c212"
+        },
+        {
+          "repo": "apty-assist",
+          "commit": "8850b5bbb603aa3ce02cd6de20171294b8f192c5",
+          "path": "player3.0/src/components/tools-ui/announcements/announcements.effects.ts",
+          "from": 131,
+          "to": 142,
+          "what": "rc-4.29.17: the check in segmentCheckForAnnouncement",
+          "track": false,
+          "sha256": "b442cdf2368dcfe88d907f1915c1848d49d777e9f77e7156e8a2a4188d1a24d0"
         }
       ],
-      "note": "",
+      "note": "The hiding is on the release branches (rc-4.29.17 to rc-4.29.20), not in development 149cfc0 (4.30.0), so a 4.30.0 or later Client is unknown, as is one whose version was not read.",
       "symptoms": ["S-ANNOUNCE"]
     },
     {
@@ -15754,6 +15861,134 @@
       ],
       "note": "Which address part each getPage* function reads is taken from its name (react-components/new_rules_engine/src/utils/types.ts); the evaluator is an external package. The running-step part is raised only when the step's element is absent or not read here.",
       "symptoms": ["S-LIST", "S-LAUNCH", "S-AUTO", "S-STEP"]
+    },
+    {
+      "id": "LOG-03a",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "The injected loader logs \"No matching version found for the current URL\" when app-urls.json was read and no environment URL matches the page.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LOG-03a"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/core-service/src/dap/injected-snippet/widget-snippet.service.ts",
+          "from": 75,
+          "to": 81,
+          "what": "findMatchingVersion gave none: logged, nothing injected",
+          "sha256": "20824627e754fa150f335e62e149bdc68f890ab9a8000ac0e7890178e5ba8cdc"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "LOG-03b",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "The injected loader logs \"Failed to load widget snippet\" when app-urls.json could not be fetched or parsed, or the injection threw.",
+      "decidedBy": "P",
+      "group": "Load",
+      "status": "verified",
+      "ruleIds": ["LOG-03b"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/core-service/src/dap/injected-snippet/widget-snippet.service.ts",
+          "from": 74,
+          "to": 84,
+          "what": "everything in the try, the fetch first, ends in this catch",
+          "sha256": "fb162dcc7803fe74f30edcea4075d3143e931d57ad415962c87d46deed8901d5"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "SCR-25/5x",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A 5.x script that calls letzNavApi, LetsNav or LetzNav: the 5.x player defines none of them, so a bare read throws.",
+      "decidedBy": "F",
+      "group": "Scripts",
+      "status": "inferred",
+      "ruleIds": ["SCR-25"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "719b998",
+          "path": "packages/libs/client/utilities/src/sval-interpreter.ts",
+          "from": 13,
+          "to": 38,
+          "what": "Sval imports only $",
+          "sha256": "cf4e7c83ab1a39420af606109a8992a96c47288955514b5b2a618ad29d1b74a0"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/utilities/src/script-runner.ts",
+          "from": 5,
+          "to": 21,
+          "what": "application scripts get apty and nothing else",
+          "sha256": "1e8a4f132f46bd1bf256cd06fc1807851d6245d48eb8466398a8d19c9ddae658"
+        },
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/libs/client/tool-items-components/src/validation/use-validators-executor.controller.ts",
+          "from": 110,
+          "to": 118,
+          "what": "validators get field; a throw is not valid",
+          "sha256": "5e466e912ffdfff4f5a95670dbcab5bf50a45e072fc073beb1b7da00b61ba7fa"
+        }
+      ],
+      "note": "Definite for a bare, unguarded read. A read through window, or one tested with typeof first, is a candidate: what the script does without it is not decided."
+    },
+    {
+      "id": "DAP-01/self-hosted",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "A self-hosted 5.x tenant has the AI assistant forced off in the player, whatever the settings say.",
+      "decidedBy": "F",
+      "group": "Widget",
+      "status": "verified",
+      "ruleIds": ["DAP-01"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/player/src/main-content-script/cdn/cdn.service.ts",
+          "from": 192,
+          "to": 207,
+          "what": "applySelfHostedOverrides sets features.aiAssistant false",
+          "sha256": "a77ef33096cfcd24bfa31a995083f300fa1eab38b32647f2eccb225362bb00eb"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "DAP-05/error-reply",
+      "aliases": [],
+      "version": "5.x",
+      "condition": "ai-service catches a failed answer and sends a fixed apology as a normal reply, so a completed chat can still be an error.",
+      "decidedBy": "N",
+      "group": "Widget",
+      "status": "verified",
+      "ruleIds": ["DAP-05", "DAP-03"],
+      "ranges": [
+        {
+          "repo": "apty-dap",
+          "commit": "3f3adba",
+          "path": "packages/apps/ai-service/src/api/ai-chat-widget/ai-chat-widget.service.ts",
+          "from": 84,
+          "to": 93,
+          "what": "the catch sends the apology, then done",
+          "sha256": "3fc4b33e180d632e77890be89a4a49f4a1fa93885215831c524ea00501b3ed3d"
+        }
+      ],
+      "note": ""
     }
   ],
   "examined": [

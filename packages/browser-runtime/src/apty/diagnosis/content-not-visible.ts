@@ -17,7 +17,7 @@ import { closestNamesLine } from "./closest-names.js";
 import { diagnoseContentNotVisible4x } from "./content-not-visible-4x.js";
 import { languageName } from "./languages.js";
 import { launchGroup5x, type Permalink } from "./launch-5x.js";
-import { listGroup5x } from "./list-5x.js";
+import { listGroup5x, localeField } from "./list-5x.js";
 import { environmentUnpublished5x, loadGroup5x } from "./load-5x.js";
 import {
   connectionProblem,
@@ -715,13 +715,14 @@ function widgetStep(draft: Draft, segments: Rec[], usable: Rec[]): Step {
 
 /**
  * The item's name in the language the message named (JA 1496678461): the
- * widget drops an item with no name in the user's language, and a regional
- * entry such as fr-CA does not stand in for fr. Codes match only when equal:
- * the 5.x player compares `document.documentElement.lang.split('-')[0]` to
- * each locale code with `===`, with no alias for he/iw, id/in or no/nb
- * (apty-dap `player/src/main-content-script/locale/locale.service.ts`
- * `getActiveLanguage`, Appendix A22 of the Ask Dapty brief). This gate only
- * runs on 5.x files; a 4.x tenant stops at the version gate.
+ * player takes the locale row whose code equals the user's, else the `en`
+ * row, and drops the item only when both are blank
+ * (apty-dap `libs/shared/core/src/utilities/locale-fallback.ts:18-33`;
+ * `cdn.service.ts:400,421,496,794,853@3f3adba` opt in to the fallback). A
+ * regional entry such as fr-CA stands in for nothing: codes match only when
+ * equal, with no alias for he/iw, id/in or no/nb (`locale.service.ts`
+ * `getActiveLanguage`). This gate only runs on 5.x files; a 4.x tenant
+ * stops at the version gate.
  */
 function languageGate(
   draft: Draft,
@@ -729,23 +730,19 @@ function languageGate(
 ): { gate: GateResult; cause?: Cause } {
   const code = draft.language ?? "";
   const language = languageName(code);
-  const named = records(item.locales)
-    .filter((l) => text(l.name))
-    .map((l) => String(l.locale));
-  const forLanguage = named.filter(
-    (l) => l.toLowerCase().split(/[-_]/)[0] === code,
-  );
+  const named = records(item.locales).filter((l) => text(l.name)?.trim());
+  const locales = named.map((l) => String(l.locale)).join(", ");
   const lines = [
-    `${KINDS[draft.kind].file}: named locales = ${named.join(", ") || "none"}`,
+    `${KINDS[draft.kind].file}: named locales = ${locales || "none"}`,
   ];
   const params = { language, code };
-  if (forLanguage.length === 0) {
+  if (!localeField(item.locales, code, "name")) {
     const cause: Cause = {
       ruleId: "CNV-13",
       cardPageId: CARD_LANGUAGE,
       params: { ...params, name: labelOf(item) },
-      summary: `"${labelOf(item)}" has no name in ${language} (${code}), so the widget drops it for ${language} users.`,
-      fix: `In Studio, add and publish the ${language} translation: its name, and the success and feedback messages if they are on.`,
+      summary: `"${labelOf(item)}" has no name in ${language} (${code}) or in English, so the widget drops it for ${language} users.`,
+      fix: `In Studio, add and publish the ${language} translation, or an English one, which the player falls back to: its name, and the success and feedback messages if they are on.`,
       evidence: lines,
     };
     return {
@@ -762,15 +759,15 @@ function languageGate(
       cause,
     };
   }
-  if (!forLanguage.some((l) => l.toLowerCase() === code)) {
+  if (!named.some((l) => l.locale === code)) {
     return {
       gate: gate(
         "language",
-        "unknown",
+        "info",
         "CNV-13",
-        "localeRegional",
-        `"${labelOf(item)}" is named in ${forLanguage.join(", ")} only: a user whose language code is ${code} gets none of them, as a regional entry does not fall back.`,
-        { ...params, locales: forLanguage.join(", ") },
+        "localeEnglish",
+        `"${labelOf(item)}" has no name in ${language} (${code}), so it is shown in English.`,
+        params,
         lines,
         CARD_LANGUAGE,
       ),
@@ -782,8 +779,8 @@ function languageGate(
       "pass",
       "CNV-13",
       "localeFound",
-      `"${labelOf(item)}" has a name in ${language} (${forLanguage.join(", ")}).`,
-      { ...params, locales: forLanguage.join(", ") },
+      `"${labelOf(item)}" has a name in ${language} (${code}).`,
+      { ...params, locales: code },
       lines,
       CARD_LANGUAGE,
     ),

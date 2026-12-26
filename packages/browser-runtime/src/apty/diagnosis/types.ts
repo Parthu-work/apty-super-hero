@@ -136,7 +136,7 @@ export interface ClientEvidence {
   idsGiven?: { applicationId: string; environmentId: string };
   /** The Apty version of the context pinned for a replay. */
   replayVersion?: "4.x" | "5.x";
-  /** The 5.x player's release (e.g. "5.4.1"), when the page or the SE gives it (WP17 C-1). */
+  /** The player's release (5.x "5.4.1", 4.x "4.29.17"), when the page, the installed Client or the SE gives it (WP17 C-1). */
   playerRelease?: string;
   /** The 5.x player's presence on the tab (WP17 C-8, C-9), when the tab could be read. */
   presence?: PagePresence;
@@ -178,7 +178,14 @@ export interface RuleEvaluation {
   traces: Record<string, rules.ConditionTrace[]>;
   names: Record<string, string>;
   /** The rule whose pattern is invalid: the player fails every rule in the pass. */
-  invalid?: { id: string; name?: string };
+  invalid?: {
+    id: string;
+    name?: string;
+    /** The player's release is not known, and from 5.2.5 only that rule fails. */
+    releaseUnknown?: boolean;
+  };
+  /** From player 5.2.5: the rules whose pattern is invalid, each false on its own. */
+  invalidRules?: string[];
 }
 
 export type RuleId =
@@ -225,7 +232,8 @@ export type RuleId =
   | "LOG-00"
   | "LOG-01"
   | "LOG-02"
-  | "LOG-03"
+  | "LOG-03a"
+  | "LOG-03b"
   | "LOG-04"
   | "LOG-05"
   | "LOG-06"
@@ -502,7 +510,7 @@ export type GateReason =
   | "noVisibilityRule"
   | "visibilityRule"
   | "localeFound"
-  | "localeRegional"
+  | "localeEnglish"
   | "localeMissing"
   | "appUrlsEmpty"
   | "appUrlsRejected"
@@ -549,6 +557,7 @@ export type GateReason =
   | "noActiveApplication"
   | "fetchOrParseError"
   | "noMatchingVersion"
+  | "snippetLoadFailed"
   | "errorsLogged"
   | "callsOk"
   | "contentCallsFailed"
@@ -615,6 +624,7 @@ export type GateReason =
   | "daptyRead"
   | "aiAssistantOff"
   | "aiAssistantOn"
+  | "aiAssistantSelfHosted"
   | "chatCallNotSeen"
   | "chatCallFailed"
   | "chatCallHttp"
@@ -628,6 +638,7 @@ export type GateReason =
   | "daptyNoAnswer"
   | "daptyErrorReply"
   | "daptyGaveUp"
+  | "daptyGenericError"
   | "daptyAnswered"
   | "suggestionsNone"
   | "suggestionsMissing"
@@ -958,5 +969,5 @@ export interface DiagnosisResult {
   /** The question only asked what the item's rules are. */
   rulesAsked?: true;
   /** No item has the name as typed: the item checked is the only one whose name contains it. */
-  namedAs?: { typed: string; name: string };
+  namedAs?: { typed: string; name: string; nearest?: true };
 }

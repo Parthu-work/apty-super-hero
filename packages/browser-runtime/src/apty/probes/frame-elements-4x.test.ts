@@ -122,9 +122,10 @@ describe("frameElements4xOnTab", () => {
       place: { depth: 1, sameOriginAsTop: false },
       reach: { reach: "unreachable" },
     });
+    // Whether the Client is built for the frame's URL is decided later, from the published lists.
     expect(elementWhere4x(page("extension"), "s", ["#f"])).toMatchObject({
       kind: "frame",
-      reach: { reach: "reachable" },
+      reach: { reach: "unknown" },
     });
   });
 

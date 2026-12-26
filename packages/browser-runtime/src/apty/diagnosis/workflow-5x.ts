@@ -114,14 +114,18 @@ const row = (
 
 /**
  * W5-06 / C-10: a failed start is logged with `logger.debug`
- * (`define-widget-content-script.tsx:74-84`), so the console shows nothing.
+ * (`define-widget-content-script.tsx:74-84`), so the console shows nothing:
+ * the browser hides debug by default, and from 5.2.5 the player prints only
+ * warnings and errors until its log level is set in the page's own storage
+ * (rc-5.2.5 `dev-mode/dev-mode.ts:4,46-50`; no default level before it).
  */
 export const startUpLoggedAtDebug5x = (label: string): Finding => ({
   ...row("LD5-W5-06", "W5-06", "Load", "init"),
   label,
   status: "unknown",
   reason:
-    "Any service that fails to start (rules, themes, segments, restriction, locale, permalink) stops the widget with no visible error: it is logged with console.debug, which the browser's default console level hides, so a clean console proves nothing.",
+    "Any service that fails to start (rules, themes, segments, restriction, locale, permalink) stops the widget with no visible error: it is logged at debug level, which the Console hides by default and the player itself leaves out from 5.2.5, so a clean console proves nothing.",
+  fix: "Set localStorage apty_player_log_level = DEBUG in the page's Console, then reload with the Console's Verbose level on and look for the service that failed.",
 });
 
 /**

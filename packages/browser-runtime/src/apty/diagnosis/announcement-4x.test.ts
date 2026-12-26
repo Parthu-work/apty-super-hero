@@ -7,6 +7,7 @@ import {
 import type { GroupOutput } from "./check-group";
 import { evidenceFrom } from "./diagnosis-test-utils";
 import type { Rec } from "./pack-kit";
+import type { PageFacts4x } from "./page-facts-4x";
 
 const NOW = Date.parse("2026-11-29T12:00:00Z");
 
@@ -136,19 +137,26 @@ describe("4.x announcement rows (AN4)", () => {
     ).toBe("pass");
   });
 
-  it("A4-07: a goal alert targets users at risk, a candidate", () => {
-    const goal = run({
-      item: ann({
-        isAlert: true,
-        krDetails: {
-          targetAudience: "AtRisk",
-          correctness: 80,
-          segmentIds: [],
-        },
-      }),
-    });
-    expect(cause(goal, "AN4-A4-07")?.kind).toBe("candidate");
-    expect(status(run(), "AN4-A4-07")).toBeUndefined();
+  it("A4-07: only a Client before 4.29.10 keeps a goal alert to users at risk", () => {
+    const goal = (page: PageFacts4x) =>
+      run({
+        item: ann({
+          isAlert: true,
+          krDetails: {
+            targetAudience: "at_risk",
+            correctness: 80,
+            segmentIds: [],
+          },
+        }),
+        page,
+      });
+    const before = goal({ snippet: { clientVersion: "4.29.9" } });
+    expect(cause(before, "AN4-A4-07")?.kind).toBe("candidate");
+    const after = goal({ snippet: { clientVersion: "4.29.10" } });
+    expect(cause(after, "AN4-A4-07")).toBeUndefined();
+    const unknown = goal({});
+    expect(cause(unknown, "AN4-A4-07")?.summary).toContain("4.29.10");
+    expect(cause(run(), "AN4-A4-07")).toBeUndefined();
   });
 
   it("A4-08: dismissed in this browser session hides it", () => {
@@ -187,6 +195,97 @@ describe("4.x announcement rows (AN4)", () => {
       "every segment",
     );
     expect(status(run(), "AN4-A4-11")).toBe("pass");
+  });
+
+  describe("A4-11: listed by a segment, none of which is active", () => {
+    const segments = [
+      {
+        id: 1,
+        name: "Sales",
+        conditions: [
+          [
+            {
+              key: "team",
+              relation: "equals",
+              type: "string",
+              value: ["sales"],
+            },
+          ],
+        ],
+        announcements: [7001],
+      },
+    ];
+    const metadata = () => ({ known: true as const, value: "support" });
+    const waiting = (page: PageFacts4x, extra: Partial<Run> = {}) =>
+      run({
+        page: { metadata, ...page },
+        ...extra,
+        files: { "segments.json": segments, ...extra.files },
+      });
+    const a411 = (out: GroupOutput) =>
+      out.rows.find((r) => r.ruleId === "AN4-A4-11");
+
+    it.each([
+      ["4.29.17", "fail"],
+      ["4.29.20", "fail"],
+      ["4.29.16", "pass"],
+      // Not merged into development (149cfc0, 4.30.0) when this was read.
+      ["4.30.0", "unknown"],
+    ])("with Client %s it is %s", (clientVersion, expected) => {
+      expect(a411(waiting({ snippet: { clientVersion } }))?.status).toBe(
+        expected,
+      );
+    });
+
+    it("says a release that was read but is not covered is that, and does not ask for it again", () => {
+      const read = a411(
+        waiting({ mode: "extension", snippet: { clientVersion: "4.30.0" } }),
+      );
+      expect(read?.reason).toContain("this page runs 4.30.0");
+      expect(read?.needsClientVersion).toBeUndefined();
+    });
+
+    it("names both outcomes when the version is not known, and asks for it only where it can be read", () => {
+      const extension = a411(waiting({ mode: "extension" }));
+      expect(extension).toMatchObject({
+        status: "unknown",
+        needsClientVersion: true,
+      });
+      expect(extension?.reason).toMatch(/depends on the Client version/);
+      expect(extension?.reason).toMatch(/4\.29\.17 and later hide it/);
+      expect(
+        a411(waiting({ mode: "injected" }))?.needsClientVersion,
+      ).toBeUndefined();
+    });
+
+    it("skips the check for an alert, with ignoreSegmentationCheck, and when no segment lists it", () => {
+      const page = { snippet: { clientVersion: "4.29.17" } };
+      expect(
+        a411(
+          waiting(page, {
+            item: ann({ isAlert: true, krDetails: { segmentIds: [] } }),
+          }),
+        )?.status,
+      ).toBe("pass");
+      expect(
+        a411(
+          waiting(page, {
+            files: {
+              "feature-flag.json": {
+                ignoreSegmentationCheck: { status: true },
+              },
+            },
+          }),
+        )?.status,
+      ).toBe("pass");
+      expect(
+        a411(
+          waiting(page, {
+            files: { "segments.json": [{ ...segments[0], announcements: [] }] },
+          }),
+        )?.status,
+      ).toBe("pass");
+    });
   });
 
   it("A4-12: conditions are candidates; none, no row", () => {

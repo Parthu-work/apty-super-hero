@@ -37,6 +37,7 @@ Preflight names the reason (fail closed).
 | `allowMcpBridge` | boolean | `true` | `false`: the extension opens no connection to the MCP bridge, and Options shows it locked off. |
 | `caseRetentionDays` | integer, 1 to 365 | `90` | How long a case record (KB-RAG K25, D-CASE1) is kept on the device after its last update. |
 | `domConfigRetentionDays` | integer, 1 to 365 | `30` | KB-RAG K26 (D-DOM1). How long a held DOM Config capture is kept on the device after it was last saved; Discard capture deletes it sooner. |
+| `classifierSendsNames` | boolean | `true` | Whether the route classifier's one model request lists the candidate items by redacted name. `false`, or an invalid policy: by number and kind only. The request never holds a file, the page or an address. |
 | `domReadinessV2` | boolean | `false` | DR1 S7 (D-DR10). `true`: DOM Health shows the DR1 score (Baseline and Configured, gates, effort) and DOM Config runs verification, export v2 and drift checks. `false`, or an invalid policy: the legacy score with the Part B fixes. |
 
 ### Removed keys

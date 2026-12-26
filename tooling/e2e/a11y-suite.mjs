@@ -591,7 +591,7 @@ const SURFACES = {
         model.script(() => ({
           error: { status: 400, message: "The mock model refused" },
         }));
-        await sendChat(panel, "this one fails");
+        await sendChat(panel, "tell me a short story");
         const failure = panel.getByRole("alert").filter({
           hasText: "Couldn't get an answer",
         });

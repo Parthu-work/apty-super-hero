@@ -540,7 +540,7 @@ export function diagnoseWidgetNotVisible4x(
       params: { envs },
       summary:
         "No environment's URL pattern matches this page, so the 4.x player loads nothing here.",
-      fix: "In 4.x Admin, give the right environment a URL that covers this page (a * covers any run of characters), publish and reload.",
+      fix: "In 4.x Admin, give the right environment a URL that covers this page (a * covers any run of characters), then choose “Rebuild & Push”: publishing content does not carry a new URL to the Client. Reload once users have the new build.",
       evidence: [
         `environments checked: ${envs}`,
         "matching patterns: 0",

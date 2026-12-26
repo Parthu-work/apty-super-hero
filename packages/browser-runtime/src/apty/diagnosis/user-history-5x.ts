@@ -107,7 +107,7 @@ function reminderFindings(
         status: "fail",
         reason:
           "Reminders are off in the widget's settings, so the player schedules none and the widget has no reminders tab.",
-        fix: "In Admin, turn on reminders in the widget's settings and publish.",
+        fix: "In Admin, turn on reminders in the widget's settings and save: saving republishes the settings the player reads.",
         evidence: ["app-data.json: widgetConfig.features.reminders off"],
       },
     ];

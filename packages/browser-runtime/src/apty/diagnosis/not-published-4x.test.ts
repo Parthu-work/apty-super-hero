@@ -98,6 +98,8 @@ function run(
 const notPublished = (out: GroupOutput, kind: Kind) =>
   out.rows.find((r) => r.ruleId === `${kind.family}-D-42`);
 
+const FROM_SERVER = ["KC4", "ON4", "LN4", "TP4", "VD4"];
+
 describe("owner 3b-Q1: a 4.x item named in no row of its file", () => {
   it.each(
     KINDS,
@@ -201,9 +203,10 @@ describe("owner 3b-Q1: a 4.x item named in no row of its file", () => {
   });
 
   // resolver.effects.ts:185-203@bbb4cbc5: with publishing off, a locale change
-  // loads the flows, knowledge content and onboarding tasks from the Assist server.
+  // loads the flows, knowledge content and onboarding tasks from the Assist server;
+  // badges.effects.ts:46-84 does so for launchers, tooltips and validations.
   it.each(
-    KINDS.filter((k) => k.family === "KC4" || k.family === "ON4"),
+    KINDS.filter((k) => FROM_SERVER.includes(k.family)),
   )("$noun: with the publishing flag off or unread, the row is an open candidate, never a definite ✗", (kind) => {
     for (const flags of [
       { "feature-flag.json": OFF },
@@ -230,9 +233,9 @@ describe("owner 3b-Q1: a 4.x item named in no row of its file", () => {
     }
   });
 
-  // resolver.effects.ts:122-126@bbb4cbc5: these four always load from the CDN.
+  // resolver.effects.ts:122-126@bbb4cbc5: these always load from the CDN.
   it.each(
-    KINDS.filter((k) => !["KC4", "ON4"].includes(k.family)),
+    KINDS.filter((k) => !FROM_SERVER.includes(k.family)),
   )("$noun: the publishing flag does not change the row", (kind) => {
     const out = run(kind, "Getting started", { "feature-flag.json": OFF });
     expect(notPublished(out, kind)?.status).toBe("fail");

@@ -190,24 +190,29 @@ export interface RuleToEvaluate {
 export interface PassResult {
   results: Record<string, Tri>;
   traces: Record<string, ConditionTrace[]>;
-  /** The rule whose pattern the player's `new RegExp` throws on: the whole pass fails, so every rule is unknown. */
+  /** The rule whose pattern the player's `new RegExp` throws on, when that fails the whole pass: every rule is unknown. */
   invalid?: { id: string; name?: string };
+  /** `isolateInvalid`: the rules whose pattern throws; each is false on its own. */
+  invalidRules?: string[];
   /** Rules whose definition does not have the grammar's shape. */
   malformed: string[];
 }
 
 /**
- * One evaluation pass, as `RuleEvaluationService` runs it
- * (rule-evaluation.service.ts:109-114): a rule that throws fails them all.
+ * One evaluation pass, as `RuleEvaluationService` runs it: a rule that
+ * throws fails them all (rule-evaluation.service.ts:109-114@3f3adba), or
+ * with `isolateInvalid` only itself (:115-128 in rc-5.2.5).
  */
 export function evaluatePass(
   rules: readonly RuleToEvaluate[],
   inputs: RuleInputs,
   regex: RegexLookup,
+  { isolateInvalid = false }: { isolateInvalid?: boolean } = {},
 ): PassResult {
   const results: Record<string, Tri> = {};
   const traces: Record<string, ConditionTrace[]> = {};
   const malformed: string[] = [];
+  const invalidRules: string[] = [];
   let invalid: PassResult["invalid"];
   for (const rule of rules) {
     const trace: ConditionTrace[] = [];
@@ -218,6 +223,11 @@ export function evaluatePass(
       continue;
     }
     const outcome = node(rule.definition, inputs, regex, trace);
+    if (outcome === "invalid" && isolateInvalid) {
+      invalidRules.push(rule.id);
+      results[rule.id] = false;
+      continue;
+    }
     if (outcome === "invalid") {
       invalid ??= { id: rule.id, ...(rule.name ? { name: rule.name } : {}) };
       results[rule.id] = "unknown";
@@ -228,7 +238,13 @@ export function evaluatePass(
   if (invalid) {
     for (const id of Object.keys(results)) results[id] = "unknown";
   }
-  return { results, traces, malformed, ...(invalid ? { invalid } : {}) };
+  return {
+    results,
+    traces,
+    malformed,
+    ...(invalid ? { invalid } : {}),
+    ...(invalidRules.length > 0 ? { invalidRules } : {}),
+  };
 }
 
 /** The (pattern, input) pairs the pass will ask the regex worker about, run beforehand. */

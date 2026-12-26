@@ -25,6 +25,7 @@ import {
   allBrowserTools,
   createDiagnosisResponder,
   createFileFetchResponder,
+  createGuideResponder,
   createStickyToolSelector,
   IndexedDBStorage,
 } from "@apty/browser-runtime";
@@ -195,27 +196,30 @@ export function useOutboundFilters(): OutboundFilter[] {
 /** Answers a recognised visibility, logs, selector or page question, or a bare request for one of the Apty Client's files, with no model call. Stable across renders. */
 export function useLocalResponder(): LocalResponder {
   return useMemo(() => {
+    const hasKey = async () => isProviderConfigured(await loadSettings());
+    const askAiSlotsOf = () => askAiSlots();
+    const diagnose = createDiagnosisResponder({
+      pageConsoleOf: tabConsoleOf,
+      domHealthOf: tabDomHealthOf,
+      streamRows: true,
+      askAiSlotsOf,
+    });
     const responders = [
-      createDiagnosisResponder({
-        pageConsoleOf: tabConsoleOf,
-        domHealthOf: tabDomHealthOf,
-        streamRows: true,
-        askAiSlotsOf: () => askAiSlots(),
-      }),
+      diagnose,
       createFileFetchResponder(),
+      createGuideResponder(diagnose, { hasKey }, { askAiSlotsOf }),
     ];
     // Each turn lands in the conversation's case (KB-RAG K25, L1).
     return withNoKeyAnswer(
       caseRecorder().wrap(combineResponders(responders)),
-      async () => isProviderConfigured(await loadSettings()),
+      hasKey,
     );
   }, []);
 }
 
 /**
- * The send gate lets a lookup or a named-item question through with no AI
- * key (`send-gate.ts`). If no responder answers it, the model would take
- * it: with no key, the turn says so instead, with no model call.
+ * With no AI key, a question the SE leaves to the model from the guided
+ * picker says that a key is needed, with no model call.
  * @internal exported for tests
  */
 export function withNoKeyAnswer(

@@ -765,57 +765,55 @@ describe("content-not-visible: the language the message named", () => {
       language,
     );
 
-  it("finds an item with no name in that language, citing the translation card", () => {
-    const result = inLanguage(capture(), "fr");
+  // locale-fallback.ts:18-33: the user's exact code, else the "en" row.
+  it("finds an item with no name in that language or in English, citing the translation card", () => {
+    for (const [codes, code] of [
+      [["fr"], "de"],
+      [["fr-CA"], "fr"],
+      [["iw"], "he"],
+    ] as const) {
+      const result = inLanguage(withLocales([...codes]), code);
 
-    expect(result.subject.language).toBe("fr");
-    expect(result.verdict.causes[0]).toMatchObject({
-      ruleId: "CNV-13",
-      cardPageId: "1496678461",
-      summary:
-        '"Create a lead" has no name in French (fr), so the widget drops it for French users.',
-    });
-    expect(gateOf(result, "language")?.evidence).toEqual([
-      "workflow.json: named locales = en",
-    ]);
-  });
-
-  it("leaves a regional entry open, since it does not stand in for the plain code", () => {
-    const result = inLanguage(withLocales(["en", "fr-CA"]), "fr");
-
-    expect(gateOf(result, "language")).toMatchObject({
-      status: "unknown",
-      reason: "localeRegional",
-      params: { language: "French", code: "fr", locales: "fr-CA" },
-    });
-    expect(result.verdict.causes).toEqual([]);
-  });
-
-  it("calls a name under another code for the language missing, as the 5.x player matches codes exactly (14)", () => {
-    // apty-dap locale.service.ts getActiveLanguage (Appendix A22): `===`, no aliases.
-    for (const [code, older] of [
-      ["he", "iw"],
-      ["id", "in"],
-      ["no", "nb"],
-    ]) {
-      const result = inLanguage(withLocales(["en", older]), code);
-
+      expect(result.subject.language).toBe(code);
+      expect(result.verdict.causes[0]).toMatchObject({
+        ruleId: "CNV-13",
+        cardPageId: "1496678461",
+        summary: expect.stringContaining("or in English, so the widget drops"),
+      });
       expect(gateOf(result, "language")).toMatchObject({
         status: "fail",
         reason: "localeMissing",
+        evidence: [`workflow.json: named locales = ${codes[0]}`],
       });
-      expect(result.verdict.causes[0]?.ruleId).toBe("CNV-13");
     }
   });
 
-  it('does not let content in "he" pass for users whose page says lang="iw" (14)', () => {
-    const result = inLanguage(withLocales(["en", "he"]), "iw");
+  it("says an item with only an English name is shown in English, whatever other codes it has", () => {
+    // Codes match with `===`: a region or an old alias (iw, in, nb) stands in for nothing.
+    for (const [codes, code] of [
+      [["en"], "fr"],
+      [["en", "fr-CA"], "fr"],
+      [["en", "iw"], "he"],
+      [["en", "in"], "id"],
+      [["en", "nb"], "no"],
+      [["en", "he"], "iw"],
+    ] as const) {
+      const result = inLanguage(withLocales([...codes]), code);
 
-    expect(gateOf(result, "language")).toMatchObject({
-      status: "fail",
-      reason: "localeMissing",
-      params: { code: "iw" },
-    });
+      expect(gateOf(result, "language")).toMatchObject({
+        status: "info",
+        reason: "localeEnglish",
+        params: { code },
+      });
+      expect(result.verdict.causes).toEqual([]);
+    }
+  });
+
+  it("passes [en, he] for a Hebrew user", () => {
+    const result = inLanguage(withLocales(["en", "he"]), "he");
+
+    expect(gateOf(result, "language")?.status).toBe("pass");
+    expect(result.verdict.causes).toEqual([]);
   });
 
   it("passes when the item is named in that language", () => {
