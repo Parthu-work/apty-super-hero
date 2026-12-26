@@ -1,4 +1,4 @@
-import { newCase, siteKeyOf } from "@apty/agent-core";
+import { newCase, RULE_LABELS, siteKeyOf } from "@apty/agent-core";
 import { describe, expect, it } from "vitest";
 import { forgetCaseIds, rememberCaseIds } from "../apty/case-run/known-ids.js";
 import {
@@ -118,6 +118,37 @@ describe("supportFieldsFor (KB-RAG K25, L2)", () => {
     ]);
   });
 
+  it("no rule family falls back to the defaults, and each but the page's own has the client version, the item, and Apty's console lines", () => {
+    const families = [
+      ...new Set(Object.keys(RULE_LABELS).map((id) => id.split("-")[0] ?? "")),
+    ];
+    const declared = new Set(SUPPORT_FIELD_SETS.map((s) => s.rule));
+    expect(families.filter((f) => !declared.has(f))).toEqual([]);
+    const named = families.filter((f) => /^(?:[A-Z]{2}[45]|SCR)$/.test(f));
+    expect(named).toEqual(
+      expect.arrayContaining(["FL4", "LD5", "ST5", "TP4", "VD5", "SCR", "KC5"]),
+    );
+    for (const family of named) {
+      const fields = supportFieldsFor(`${family}-01`);
+      expect(fields, family).toEqual(
+        expect.arrayContaining([
+          "clientVersion",
+          "mode",
+          "itemId",
+          "aptyConsoleLines",
+          expect.stringMatching(/^fileEntry:/),
+          expect.stringMatching(/^statusCode:/),
+        ]),
+      );
+    }
+    expect(supportFieldsFor("SCR-01", "4.x")).toContain(
+      "fileEntry:custom-js.js",
+    );
+    expect(supportFieldsFor("SCR-01", "5.x")).not.toContain(
+      "fileEntry:custom-js.js",
+    );
+  });
+
   it("names only files its version publishes", () => {
     const unknown = SUPPORT_FIELD_SETS.flatMap(({ rule, versions, fields }) =>
       fields
@@ -170,6 +201,66 @@ describe("buildSupportBundle", () => {
     });
     expect(missing).toContain("environment");
     expect(missing).toContain("clientVersion");
+  });
+
+  it("fills an item's own fields: its name, its step file by id, and only the console lines with Apty in them", () => {
+    const { bundle, missing } = build({
+      record: { ...record(), aptyVersion: "5.x", finding: undefined },
+      result: {
+        ...RESULT,
+        subject: { kind: "workflow", name: "Close books", matched: [] },
+        gates: [],
+        verdict: {
+          ...RESULT.verdict,
+          causes: [
+            {
+              ...RESULT.verdict.causes[0],
+              ruleId: "ST5-01",
+              params: {},
+              evidence: ['workflow-ab12.json: "Step two"', "page: other"],
+            },
+          ],
+        },
+        files: [{ name: "workflow-ab12.json", status: "ok", httpStatus: 403 }],
+      },
+      consoleErrors: ["[Apty] failed", "the application's own line"],
+    });
+    expect(bundle.fields).toMatchObject({
+      itemId: "Close books",
+      "fileEntry:workflow-{workflowId}.json": 1,
+      "statusCode:workflow-{workflowId}.json": 403,
+      aptyConsoleLines: ["[Apty] failed"],
+    });
+    expect(bundle.fileEntries).toEqual([
+      expect.objectContaining({ file: "workflow-ab12.json" }),
+    ]);
+    expect(missing).toContain("fileEntry:workflow.json");
+  });
+
+  it("names a user's file without the user's id", () => {
+    const { json, bundle } = build({
+      record: { ...record(), finding: undefined },
+      result: {
+        ...RESULT,
+        gates: [],
+        verdict: {
+          ...RESULT.verdict,
+          causes: [
+            {
+              ...RESULT.verdict.causes[0],
+              ruleId: "UH5-C-2",
+              evidence: ["users/jdoe7.json: no completed item"],
+            },
+          ],
+        },
+        files: [{ name: "users/jdoe7.json", status: "ok", httpStatus: 200 }],
+      },
+    });
+    expect(json).not.toContain("jdoe7");
+    expect(bundle.fields).toMatchObject({
+      "fileEntry:users/{userId}.json": 1,
+      "statusCode:users/{userId}.json": 200,
+    });
   });
 
   it("holds no email, token, user id, customer host or KB card text, in the JSON or the text form", () => {

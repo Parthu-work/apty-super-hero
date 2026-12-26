@@ -22,6 +22,11 @@ import {
   pageCspBlocksEval,
   pageCspOf,
 } from "./page-csp.js";
+import {
+  type PlayerOnPage,
+  playerConfigOf,
+  playersOf,
+} from "./page-players.js";
 import { type ScriptLookups, scriptLookupsOnTab } from "./script-lookups.js";
 import {
   type ShadowRead4x,
@@ -102,6 +107,13 @@ export interface Page4xRead {
   selfHosted?: boolean;
   /** ADM4-01: the page's cross-origin frames, origin and path. */
   frameUrls?: string[];
+  /**
+   * DV4-01: the elements of the top page the player itself marked, as
+   * `tooltip-<id>`, `launcher-<id>`, `validation-<id>` or `step-<id>`.
+   */
+  markers?: string[];
+  /** COEX4-01: the players on the page. */
+  players?: PlayerOnPage[];
   /** ADM4-02: the app-urls the page's config carries, which the player matches before app-urls.json. */
   embeddedAppUrls?: unknown;
   embeddedAppUrlsCut?: true;
@@ -285,6 +297,33 @@ export function readPage4xInPage(request: Page4xRequest): Page4xRead {
       elements[step.id] = "unknown";
     }
   }
+  // Names only: the attributes' values repeat the ids.
+  let markers: string[] | undefined;
+  try {
+    const marked = document.evaluate(
+      "//@*[starts-with(name(), 'data-apty-')]",
+      document,
+      null,
+      XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,
+      null,
+    );
+    const found = new Set<string>();
+    for (let i = 0; i < marked.snapshotLength && found.size < 500; i++) {
+      const at = marked.snapshotItem(i) as Attr;
+      const tool = /^data-apty-(tooltip|launcher|validation)-(\d{1,15})$/.exec(
+        at.name,
+      );
+      const step =
+        at.name === "data-apty-workflow-step-id"
+          ? /^(\d{1,15})-/.exec(at.value)
+          : null;
+      if (tool) found.add(`${tool[1]}-${tool[2]}`);
+      if (step) found.add(`step-${step[1]}`);
+    }
+    markers = [...found];
+  } catch {
+    markers = undefined;
+  }
   const root = document.querySelector("letznav-app-player");
   const urls = [
     ...performance.getEntriesByType("resource").map((e) => e.name),
@@ -342,6 +381,7 @@ export function readPage4xInPage(request: Page4xRequest): Page4xRead {
         }
       : {}),
     elements,
+    ...(markers ? { markers } : {}),
     ...(request.ignoreChain ? { chains } : {}),
     ...(storageBlocked ? { storageBlocked } : {}),
     ...(configValidTill !== undefined ? { configValidTill } : {}),
@@ -419,10 +459,9 @@ export async function readPage4xOnTab(
       ),
       crossOriginFramesOnTab(tabId).catch(() => undefined),
     ]);
-    const mode =
-      probe?.ok && probe.config.version === "4.x"
-        ? probe.config.mode
-        : undefined;
+    const config = playerConfigOf(probe, "4.x");
+    const mode = config?.mode;
+    const players = playersOf(probe);
     const segmentData =
       mode === "injected"
         ? await chrome.scripting
@@ -439,19 +478,14 @@ export async function readPage4xOnTab(
       cspAllows: allows,
       ...(csp ? { csp } : {}),
       ...(mode ? { mode } : {}),
-      ...(probe?.ok &&
-      probe.config.version === "4.x" &&
-      probe.config.mode === "extension"
-        ? { selfHosted: probe.config.isSelfHosted === true }
+      ...(players.length > 0 ? { players } : {}),
+      ...(config?.mode === "extension"
+        ? { selfHosted: config.isSelfHosted === true }
         : {}),
-      ...(probe?.ok &&
-      probe.config.version === "4.x" &&
-      probe.config.appUrls !== undefined
+      ...(config?.appUrls !== undefined
         ? {
-            embeddedAppUrls: probe.config.appUrls,
-            ...(probe.config.appUrlsCut
-              ? { embeddedAppUrlsCut: true as const }
-              : {}),
+            embeddedAppUrls: config.appUrls,
+            ...(config.appUrlsCut ? { embeddedAppUrlsCut: true as const } : {}),
           }
         : {}),
       ...(segmentData ? { segmentData } : {}),

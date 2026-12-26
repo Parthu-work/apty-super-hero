@@ -154,9 +154,12 @@ const HINTS: Record<string, string> = {
   browser: "Add the browser and its version.",
   pageOrigin: "Add the page's address (origin and path only).",
   workflowId: "Add the workflow or item id (its sourceId) from Studio.",
+  itemId: "Add the item's name or id (its sourceId) from Studio.",
   segmentIds: "Add the segment ids from Admin → Segments.",
   consoleErrors:
     "Ask about the Apty logs on the page, then prepare the bundle again.",
+  aptyConsoleLines:
+    "Add the lines of the page's console that contain “Apty”, without customer data.",
 };
 
 function hintFor(field: string): string {
@@ -196,6 +199,20 @@ function params(result: DiagnosisResult | undefined, keys: string[]) {
   return [...values].sort();
 }
 
+/** Whether a file is the one a field names; `{workflowId}` in it stands for any id. */
+const isFile = (name: string, field: string) => {
+  const [before = "", after] = field.split(/\{\w+\}/);
+  return after === undefined
+    ? name === field
+    : name.length > before.length + after.length &&
+        name.startsWith(before) &&
+        name.endsWith(after);
+};
+
+/** A user's file under its catalogue name: its real one holds the user's id. */
+const withoutUserId = (file: string) =>
+  file.replace(/^users\/[^/]+?(?=\.json$|\/)/, "users/{userId}");
+
 const denied = (file: string, denyList: readonly string[]) =>
   denyList.some(
     (entry) => entry.trim() && file.toLowerCase().includes(entry.toLowerCase()),
@@ -214,13 +231,13 @@ export function buildSupportBundle(input: SupportBundleInput): {
     : input.result;
   const ruleId = record.finding?.ruleId ?? result?.verdict.causes[0]?.ruleId;
   const wanted: SupportField[] = ruleId
-    ? supportFieldsFor(ruleId)
+    ? supportFieldsFor(ruleId, record.aptyVersion)
     : supportFieldsFor("default");
   const fileEntries: SupportBundle["fileEntries"] = [];
   const statusCodes: Record<string, number> = {};
   for (const file of result?.files ?? []) {
     if (file.httpStatus !== undefined && !denied(file.name, denyList)) {
-      statusCodes[file.name] = file.httpStatus;
+      statusCodes[withoutUserId(file.name)] = file.httpStatus;
     }
   }
   const evidence = [
@@ -275,6 +292,16 @@ export function buildSupportBundle(input: SupportBundleInput): {
             .join(", ") || undefined,
         );
         break;
+      case "itemId":
+        set(
+          field,
+          clean(
+            params(result, ["sourceId", "workflowId", "itemId"]).join(", ") ||
+              (result?.subject.name ?? ""),
+            redact,
+          ),
+        );
+        break;
       case "segmentIds":
         set(
           field,
@@ -286,21 +313,40 @@ export function buildSupportBundle(input: SupportBundleInput): {
       case "consoleErrors":
         set(field, consoleErrors.length ? consoleErrors.length : undefined);
         break;
+      case "aptyConsoleLines":
+        set(
+          field,
+          consoleErrors.filter((line) => /apty/i.test(line)),
+        );
+        break;
       default:
         if (field.startsWith("fileEntry:")) {
-          const file = field.slice(10);
-          const lines = denied(file, denyList)
-            ? []
-            : evidence.filter((line) => line.startsWith(`${file}:`));
+          const wantedFile = field.slice(10);
+          const lines = evidence.filter((line) => {
+            const file = line.slice(0, Math.max(0, line.indexOf(":")));
+            return isFile(file, wantedFile) && !denied(file, denyList);
+          });
           for (const line of lines) {
+            const file = withoutUserId(line.slice(0, line.indexOf(":")));
             fileEntries.push({
               file,
-              entry: cut(clean(line, redact), ENTRY_MAX_BYTES),
+              entry: cut(
+                clean(`${file}${line.slice(line.indexOf(":"))}`, redact),
+                ENTRY_MAX_BYTES,
+              ),
             });
           }
           set(field, lines.length ? lines.length : undefined);
         } else if (field.startsWith("statusCode:")) {
-          set(field, statusCodes[field.slice(11)]);
+          const codes = Object.entries(statusCodes).filter(([name]) =>
+            isFile(name, field.slice(11)),
+          );
+          set(
+            field,
+            codes.length > 1
+              ? codes.map(([name, code]) => `${name}: ${code}`)
+              : codes[0]?.[1],
+          );
         }
     }
   }

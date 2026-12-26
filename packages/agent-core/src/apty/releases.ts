@@ -69,6 +69,14 @@ export const NEW_PANEL_FROM = "5.2.5";
 export const USER_FILE_RETRIED_FROM = "5.2.5";
 
 /**
+ * The first 5.x player where a rule that cannot be evaluated is false on its
+ * own (rc-5.2.5:packages/libs/client/rules-evaluation/src/evaluation/rule-evaluation.service.ts:116-130,
+ * `Promise.allSettled`); before, one such rule stops the pass for every rule
+ * (rc-5.2.4, the same file, `Promise.all`).
+ */
+export const RULE_FAILS_ALONE_FROM = "5.2.5";
+
+/**
  * The first 5.x player that reads a weekly schedule's weekdays as Studio
  * saves them, Sunday 1 to Saturday 7
  * (rc-5.2.5:packages/libs/shared/core/src/utilities/announcement-recurrence.ts:213-223).

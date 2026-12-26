@@ -37,6 +37,7 @@ const FOUND = new Set([
   "severalMatches",
   "notRendered",
   "outOfView",
+  "outOfViewHandled",
   "frameScope",
   "framePathDepth",
   "framePathOther",

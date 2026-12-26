@@ -31,6 +31,7 @@ const readers: Array<[string, (message: string) => unknown]> = [
   ["reportsProblem", reportsProblem],
   ["leadingRoute", (m) => leadingRoute(m, undefined)],
   ["wordedRoute", (m) => wordedRoute(m, undefined)],
+  ["wordedRoute, tooltip", (m) => wordedRoute(m, "tooltip")],
   ["wordedRoute, workflow", (m) => wordedRoute(m, "workflow")],
   ["problemOnly", problemOnly],
   ["reportsTrouble", reportsTrouble],
@@ -48,6 +49,8 @@ const repeated: Array<[start: string, unit: string]> = [
   ["", "the workflow "],
   ["when i ", " when i a"],
   ["apty ", " not"],
+  ["first load ", " not first load"],
+  ["", " navigate not switch to another page"],
   ["", " migrating from apty 4 to 5"],
 ];
 

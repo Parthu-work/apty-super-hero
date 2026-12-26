@@ -327,4 +327,118 @@ describe("error text from the Client's calls", () => {
     expect(shown).not.toContain("mrn=12345");
     expect(shown).not.toContain("eyJhbGciOiJIUzI1NiJ9");
   });
+
+  const CALLS = {
+    "4.x": [{ name: "flow.json", host: CLIENT_HOST, status: 200 }],
+    "5.x": [{ name: "workflow.json", host: CLIENT_HOST, status: 200 }],
+  };
+  const causesOf = (version: "4.x" | "5.x", message: string) =>
+    diagnoseLogsAndErrors(
+      evidence({
+        calls: CALLS[version],
+        ...pageLines([{ level: "warn", message }]),
+      }),
+    ).verdict.causes;
+
+  it.each([
+    [
+      "5.x",
+      "LOG-08",
+      "[WorkflowEngine] Workflow wf-1 is unavailable (missing content or visibility rules not satisfied) — activation from LAUNCHER aborted",
+    ],
+    [
+      "5.x",
+      "LOG-09",
+      "User preference not saved: the stored one could not be read",
+    ],
+    [
+      "5.x",
+      "LOG-10",
+      "Window script is not responding; page window variables are unavailable",
+    ],
+    ["5.x", "LOG-11", "Uncaught Error: Operation failed after 15 attempts'"],
+    [
+      "5.x",
+      "LOG-12",
+      "[ScriptRunner] Application script failed {script: return a.b, error: TypeError: a is null}",
+    ],
+    [
+      "5.x",
+      "LOG-13",
+      "[ScriptRunner] Application script failed {script: letzNavApi.flow.next(), error: ReferenceError: letzNavApi is not defined}",
+    ],
+    [
+      "5.x",
+      "LOG-14",
+      "[ScriptRunner] Application script failed {script: return poll(), error: Error: Script did not finish within 5000 ms}",
+    ],
+    [
+      "4.x",
+      "LOG-15",
+      "error while compiling script for rule SyntaxError: Unexpected token",
+    ],
+    [
+      "4.x",
+      "LOG-15",
+      "error while executing script for rule TypeError: x is null",
+    ],
+    [
+      "4.x",
+      "LOG-16",
+      "Error while segmentation script execution:  TypeError: x is null",
+    ],
+    [
+      "4.x",
+      "LOG-17",
+      "@Apty: Cannot Detect Active Segments! TypeError: x is null",
+    ],
+    [
+      "4.x",
+      "LOG-18",
+      "[Apty Player Logs] workflow step failed: element not found within threshold",
+    ],
+    [
+      "4.x",
+      "LOG-19",
+      "[Apty Player Logs] workflow steps unavailable at play time",
+    ],
+    [
+      "4.x",
+      "LOG-20",
+      "[Apty Player Logs] CDN request failed, using fallback content",
+    ],
+    ["4.x", "LOG-21", "[Apty Player Logs] player root saga crashed"],
+  ] as const)("%s %s: reads its message, and only for that player", (version, ruleId, message) => {
+    expect(causesOf(version, message).map((c) => c.ruleId)).toEqual([ruleId]);
+    expect(causesOf(version === "4.x" ? "5.x" : "4.x", message)).toEqual([]);
+  });
+
+  it("says what asked for the workflow, and from which release a message is logged", () => {
+    const line =
+      "Workflow wf-1 is unavailable (missing content or visibility rules not satisfied) — activation from LAUNCHER aborted";
+    expect(causesOf("5.x", line)[0]?.evidence).toEqual([
+      `page console: "${line}" (1×)`,
+    ]);
+    expect(
+      causesOf(
+        "5.x",
+        "User preference not saved: the stored one could not be read",
+      )[0]?.evidence[0],
+    ).toMatch(/logged from player 5\.2\.5 on$/);
+  });
+
+  it("names a player's message when the files do not tell the version", () => {
+    const { causes } = diagnoseLogsAndErrors(
+      evidence({
+        calls: [],
+        ...pageLines([
+          {
+            level: "warn",
+            message: "@Apty: Cannot Detect Active Segments! TypeError",
+          },
+        ]),
+      }),
+    ).verdict;
+    expect(causes.map((c) => c.ruleId)).toEqual(["LOG-17"]);
+  });
 });

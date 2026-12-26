@@ -53,6 +53,7 @@ const WIDGET_IN_ONE_ENVIRONMENT = "1545994276";
 const ANNOUNCEMENT_REPEATS = "1496842297";
 const ANNOUNCEMENT_REPEATS_FOR_SOME = "1496711204";
 const SCRIPT_CONSOLE_ONLY = "1536524289";
+const NO_4X_API = "1536491565";
 
 export const CARD_5X: Readonly<Record<string, string>> = {
   "LD5-ADM5-01": CLIENT_FRAMES,
@@ -96,7 +97,9 @@ export const CARD_5X: Readonly<Record<string, string>> = {
   "SCR-09": "1536753665",
   "SCR-12": PAGE_5X.csp,
   "SCR-24": "1526988805",
-  "SCR-25": "1536491565",
+  "SCR-25": NO_4X_API,
+  "LOG-09": ANNOUNCEMENT_REPEATS,
+  "LOG-13": NO_4X_API,
 };
 
 /** The card a 5.x rule cites: its own, or the workflow card. */

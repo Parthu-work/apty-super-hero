@@ -17,7 +17,7 @@ const T = "0f000000-0000-7000-8000-000000000000";
 const A = "0a000000-0000-7000-8000-000000000001";
 const E = "0e000000-0000-7000-8000-000000000002";
 
-const devModeUserOnTab = vi.hoisted(() =>
+const devModePanelOnTab = vi.hoisted(() =>
   vi.fn(
     async (): Promise<{ devMode: boolean; userId?: string } | undefined> =>
       undefined,
@@ -32,7 +32,7 @@ const page = vi.hoisted(() => ({
   ),
 }));
 vi.mock("../probes/tab-page.js", () => ({
-  devModeUserOnTab,
+  devModePanelOnTab,
   tabAptyPage: () => ({
     probe: async () => ({
       ok: true,
@@ -121,13 +121,13 @@ describe("the page's user for a pinned case (WP15)", () => {
       json: { config: { userIdentificationConfig: { type: "AptyId" } } },
     } as AptyFileResult;
     fetchFile.mockResolvedValueOnce(aptyId);
-    devModeUserOnTab.mockResolvedValueOnce({ devMode: true, userId: "ap-77" });
+    devModePanelOnTab.mockResolvedValueOnce({ devMode: true, userId: "ap-77" });
     expect(await pageUserOf("pinned-c16", 7)).toEqual({
       value: "ap-77",
       devMode: true,
     });
     fetchFile.mockResolvedValueOnce(aptyId);
-    devModeUserOnTab.mockResolvedValueOnce({ devMode: false });
+    devModePanelOnTab.mockResolvedValueOnce({ devMode: false });
     expect(await pageUserOf("pinned-c16", 7)).toBe("absent");
   });
 

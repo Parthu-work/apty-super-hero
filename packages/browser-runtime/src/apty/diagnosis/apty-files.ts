@@ -490,7 +490,10 @@ export function createAptyFiles(readers: AptyFilesReaders) {
     } else if (served) {
       read = await served.fetchForApplication(ids, file);
     }
-    return read?.ok ? read.json : undefined;
+    if (!file.endsWith(".js")) return read?.ok ? read.json : undefined;
+    if (read?.ok) return read.text;
+    // An unpublished script is an empty one to the player.
+    return read?.failure === "not_published" ? "" : undefined;
   }
 
   return { cdnFor, clientIdFor, clientRecord, files, otherApplicationList };

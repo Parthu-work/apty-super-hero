@@ -335,6 +335,21 @@ function keptRowLabels(panel) {
 }
 
 /**
+ * How many finished checklists the fullest stored chat holds. While its rows
+ * still arrive an answer shows them without a `checklist` of its own, and the
+ * chat is saved a second after its last change.
+ */
+async function keptChecklistsStored(panel) {
+  const stored = JSON.parse(await extensionStorageText(panel));
+  const chats = stored["idb.apty-conversations-db.conversations"] ?? [];
+  const held = chats.map(
+    (chat) =>
+      JSON.stringify(chat).match(/\\*"checklist\\*":\s*\[/g)?.length ?? 0,
+  );
+  return Math.max(0, ...held);
+}
+
+/**
  * Owner U-1: after the panel reloads and the conversation is reopened, the
  * kept checklist shows the same summary and every row's area and status.
  * Owner C9-1: each rule's row reads its rule's generic label, and the stored
@@ -349,8 +364,14 @@ export async function assertChecklistAfterReload(
   { ruleRows = true, ids = [] } = {},
 ) {
   const { panel } = run;
-  const list = panel.getByTestId("case-checklist").last();
-  const summary = await list.locator("p").first().innerText();
+  const lists = panel.getByTestId("case-checklist");
+  const shown = await lists.count();
+  await until(
+    async () => (await keptChecklistsStored(panel)) >= shown,
+    30_000,
+    `all ${shown} checklists to be stored`,
+  );
+  const summary = await lists.last().locator("p").first().innerText();
   const states = await keptRowStates(panel);
   const rules = await keptRowRules(panel);
   if (ruleRows) assert.ok(rules.some(Boolean), "the case kept rule rows");
@@ -371,6 +392,7 @@ export async function assertChecklistAfterReload(
   await menu.waitFor({ state: "hidden" });
   const reopened = panel.getByTestId("case-checklist").last();
   await reopened.waitFor({ timeout: 15_000 });
+  assert.equal(await lists.count(), shown, "an answer was lost on reload");
   assert.equal(await reopened.locator("p").first().innerText(), summary);
   assert.deepEqual(await keptRowStates(panel), states);
   await panel

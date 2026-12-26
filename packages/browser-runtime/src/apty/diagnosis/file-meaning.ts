@@ -95,8 +95,10 @@ const FIELD: Record<Exclude<SupportField, `${string}:${string}`>, string> = {
   browser: "The browser and its version",
   pageOrigin: "The page's site, without the rest of its address",
   workflowId: "The item's name or ID",
+  itemId: "The item's name or ID",
   segmentIds: "The names of the segments that list the item",
   consoleErrors: "The console lines that name Apty",
+  aptyConsoleLines: "The console lines that name Apty",
 };
 
 function fieldText(field: SupportField): string {
@@ -126,7 +128,7 @@ export function answerFileQuestion(
   if (question.kind === "whatToCopy") {
     const version = tabVersion === "unknown" ? undefined : tabVersion;
     const rows = (version ? [version] : VERSIONS).flatMap((v) =>
-      supportFieldsFor(FAMILY[question.topic][v]).map((field) =>
+      supportFieldsFor(FAMILY[question.topic][v], v).map((field) =>
         fieldText(field),
       ),
     );

@@ -127,6 +127,7 @@ const SVAL_PAGE_KINDS: ReadonlySet<string> = new Set([
   "rule",
   "element",
   "activity",
+  "app",
 ]);
 
 /** `top.x` or `parent.x` as a path on the top window, which the read runs in. */

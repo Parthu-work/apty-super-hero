@@ -90,6 +90,19 @@ export function decidingText(
   evaluation: RuleEvaluation,
   ruleId: string,
 ): string {
+  const player = evaluation.player?.[ruleId];
+  if (player) {
+    const { player: _said, ...own } = evaluation;
+    const why = decidingText(
+      { ...own, results: { ...own.results, [ruleId]: player.agent } },
+      ruleId,
+    );
+    const found =
+      player.agent === "unknown"
+        ? "the Agent could not decide it"
+        : `the Agent finds it ${player.agent}`;
+    return `the player's dev-mode panel says ${player.says}; ${found}${why ? ` (${why})` : ""}`;
+  }
   const result = evaluation.results[ruleId];
   const traces = evaluation.traces[ruleId] ?? [];
   if (evaluation.invalid) {

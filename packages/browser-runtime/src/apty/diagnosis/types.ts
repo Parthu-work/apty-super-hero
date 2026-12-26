@@ -160,6 +160,24 @@ export interface ClientEvidence {
   ruleEval?: RuleEvaluation;
   /** A-10: more than one application matches the page (`other-applications.ts`). */
   otherApplications?: OtherApplications;
+  /** ENV4-01, ENV5-01: the environment the SE named beside the page's own (`environment-diff.ts`). */
+  environmentDiff?: EnvironmentDiff;
+}
+
+/** One file of two environments: item names, or for a script which side lacks it. */
+export interface EnvironmentFileDiff {
+  onlyHere: string[];
+  onlyOther: string[];
+  changed: string[];
+  script?: "none-here" | "none-there" | "different";
+}
+
+export interface EnvironmentDiff {
+  applicationId: string;
+  here: { id: string; name: string };
+  other: { id: string; name: string };
+  /** Undefined for a file not read in both. */
+  files: Record<string, EnvironmentFileDiff | undefined>;
 }
 
 /** The applications matching the page, in the player's order, and the second one's list when it was read. */
@@ -186,6 +204,10 @@ export interface RuleEvaluation {
   };
   /** From player 5.2.5: the rules whose pattern is invalid, each false on its own. */
   invalidRules?: string[];
+  /** The rules the player's dev-mode panel decides otherwise than the Agent, or that only it decides. */
+  player?: Record<string, { agent: rules.Tri; says: boolean }>;
+  /** The names the panel lists as connected, when it is open. */
+  connected?: { segments?: string[]; rules?: string[] };
 }
 
 export type RuleId =
@@ -238,6 +260,20 @@ export type RuleId =
   | "LOG-05"
   | "LOG-06"
   | "LOG-07"
+  | "LOG-08"
+  | "LOG-09"
+  | "LOG-10"
+  | "LOG-11"
+  | "LOG-12"
+  | "LOG-13"
+  | "LOG-14"
+  | "LOG-15"
+  | "LOG-16"
+  | "LOG-17"
+  | "LOG-18"
+  | "LOG-19"
+  | "LOG-20"
+  | "LOG-21"
   | "SEL-00"
   | "SEL-01"
   | "SEL-02"
@@ -353,7 +389,17 @@ export type RuleId =
   | `LO4-${string}`
   | `AC4-${string}`
   | `TH4-${string}`
-  | `TH5-${string}`;
+  | `TH5-${string}`
+  | "FL4-F4-94"
+  | "FL4-F4-95"
+  | "LD4-COEX-01"
+  | "LD5-COEX-01"
+  | "LD5-FRM5-01"
+  | "DV5-01"
+  | "DV5-02"
+  | "DV4-01"
+  | "ENV4-01"
+  | "ENV5-01";
 
 export type GateId =
   | "data"
@@ -557,6 +603,20 @@ export type GateReason =
   | "noActiveApplication"
   | "fetchOrParseError"
   | "noMatchingVersion"
+  | "workflowUnavailable"
+  | "userPreferenceNotSaved"
+  | "windowScriptSilent"
+  | "letzNavApiMissing"
+  | "scriptTimedOut"
+  | "applicationScriptFailed"
+  | "operationGaveUp"
+  | "ruleScriptFailed"
+  | "segmentScriptFailed"
+  | "segmentsNotDetected"
+  | "stepElementNotFound"
+  | "stepsUnavailable"
+  | "cdnFallback"
+  | "playerCrashed"
   | "snippetLoadFailed"
   | "errorsLogged"
   | "callsOk"
@@ -596,6 +656,7 @@ export type GateReason =
   | "severalMatches"
   | "notRendered"
   | "outOfView"
+  | "outOfViewHandled"
   | "oneMatch"
   | "dynamicValue"
   | "languageBound"
@@ -751,6 +812,7 @@ export type NextCheck =
   | "playWorkflow"
   | "nameStep"
   | "checkTiming"
+  | "checkStepTiming"
   | "askDapty"
   | "checkKb"
   | "clickAsUser"
@@ -851,6 +913,8 @@ export interface Verdict {
   causes: Cause[];
   /** The one check that would decide what the files cannot (P4). */
   nextCheck?: NextCheck;
+  /** How long the player looks for the step's element, for `checkStepTiming`. */
+  stepWait?: string;
 }
 
 export interface ScanRow {

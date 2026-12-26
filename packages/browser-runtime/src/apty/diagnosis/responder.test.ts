@@ -2459,6 +2459,27 @@ describe("the live checklist (SE flow WP7)", () => {
       expect(lastCaseOf("s-dapty")?.askDapty).toEqual({ kind: "kb_answer" });
     });
 
+    it("the widget check says when a 4.x and a 5.x player are both on the page", async () => {
+      const respond = createDiagnosisResponder({
+        intakeOf: async () => ({ ...ready, symptoms: ["S-WIDGET"] }),
+        page5xOf: async () => ({
+          players: [
+            { version: "5.x", mode: "injected", tenantId: "five" },
+            { version: "4.x", mode: "injected", tenantId: "four" },
+          ],
+        }),
+      });
+      const answer = await respond("the widget is not visible", {
+        runContext: {},
+      });
+      expect(answer).toMatchObject({
+        result: {
+          packId: "widget-not-visible",
+          caseRun: { candidates: [{ ruleId: "LD5-COEX-01" }] },
+        },
+      });
+    });
+
     it("is not asked for a non-workflow symptom", async () => {
       const askDaptyOf = vi.fn(async () => OUTCOMES.kb as AskDaptyOutcome);
       const respond = createDiagnosisResponder({
@@ -2840,6 +2861,30 @@ describe("the case's files as the browser reads them (D-3 findings)", () => {
     const result = ((await answer.final) ?? answer).result as DiagnosisResult;
     expect(otherListOf).toHaveBeenCalledTimes(1);
     expect(result.caseRun?.issues.map((c) => c.ruleId)).toContain("CTX5-W5-03");
+  });
+
+  it("ENV5-01: reads another environment only when the message names it", async () => {
+    const otherListOf = vi.fn(async () => []);
+    const respond = createDiagnosisResponder({
+      filesOf: readsOf(capture() as Record<string, unknown>),
+      pageUrlOf: async () => PAGE,
+      intakeOf: async () => ready,
+      otherListOf,
+    });
+    const rows = async (said: string, conversationId: string) => {
+      const answer = await respond(said, {
+        runContext: { conversationId, tabId: 3 },
+      });
+      if (!isLocalAnswer(answer)) throw new Error("expected a local answer");
+      const result = ((await answer.final) ?? answer).result as DiagnosisResult;
+      return result.caseRun?.rows.filter((r) => r.ruleId === "ENV5-01") ?? [];
+    };
+    const problem = "My workflow 'Take a tour' is not visible in the widget";
+    expect(await rows(problem, "env-none")).toEqual([]);
+    expect(otherListOf).not.toHaveBeenCalled();
+    expect(
+      await rows(`${problem}, but it is in Production`, "env-named"),
+    ).toHaveLength(3);
   });
 
   it.each([

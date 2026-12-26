@@ -49,9 +49,66 @@ describe("the Scripts group", () => {
       "segment-js.js",
       "custom-css.css",
       "activities.json",
+      "custom-js.js",
       "flow-12.json",
     ]);
+    expect(scripts5x.files("5.x", "S-SCRIPT")).toEqual([
+      "rule.json",
+      "tooltip.json",
+      "launcher.json",
+      "validation.json",
+    ]);
     expect(scripts4x.files("5.x", "S-LIST")).toEqual([]);
+  });
+
+  it("reads the scripts of the tooltip, launcher or validation named, and of no other", () => {
+    const element = (customScript: string) => ({
+      identificationType: "CUSTOM_SCRIPT",
+      customScript,
+    });
+    const files = evidence({
+      name: "launcher.json",
+      status: "ok",
+      json: [
+        {
+          sourceId: "a",
+          name: "Start tour",
+          element: element("return document.querySelector('#start'"),
+          launcherAction: {
+            launcherType: "CUSTOM_SCRIPT",
+            script: "window.open('/x'",
+          },
+        },
+        { sourceId: "b", name: "Other", element: element("return (") },
+      ],
+    });
+    const owners = (query?: string) =>
+      scripts5x
+        .run({
+          evidence: files,
+          symptoms: ["S-SCRIPT"],
+          ...(query ? { query } : {}),
+        })
+        .causes.map((c) => [c.ruleId, c.summary?.split(":")[0]]);
+    expect(owners("start tour")).toEqual([
+      ["SCR-02", expect.stringContaining('Launcher "Start tour"')],
+      ["SCR-02", expect.stringContaining('Launcher "Start tour"')],
+    ]);
+    expect(owners()).toEqual([]);
+    const files4x = evidence({
+      name: "tooltip.json",
+      status: "ok",
+      json: [
+        {
+          id: 7,
+          name: "Tax",
+          elementIdentificationType: 2,
+          customScript: "return document.querySelector('#tax')",
+        },
+      ],
+    });
+    expect(scriptLookupRefs("4.x", files4x, "Tax")).toHaveLength(1);
+    expect(scriptLookupRefs("4.x", files4x)).toEqual([]);
   });
 
   it("names each script by owner and field, with its problem as an issue, and never prints it", () => {
@@ -550,7 +607,7 @@ describe("the Scripts group: Block B-2 conditions", () => {
       json: { config: { domConfig: { screenTokenFunction: "<REDACTED>" } } },
     });
     const rows = scripts5x
-      .run({ evidence: files })
+      .run({ evidence: files, symptoms: [] })
       .rows.filter((r) => r.ruleId === "SCR-15");
     expect(rows).toHaveLength(1);
     expect(rows[0]?.reason).toBeUndefined();
@@ -743,8 +800,18 @@ describe("the Scripts group: Block B-2b element lookups (SCR-08)", () => {
         },
       });
     expect(
-      withFrames({ count: 1, visible: true, unread: 1 }).rows.map((r) => r[0]),
+      withFrames({ count: 1, visible: true, unread: 0 }).rows.map((r) => r[0]),
     ).toEqual(["pass"]);
+    const oneSilent = withFrames({ count: 1, visible: true, unread: 1 });
+    expect(oneSilent.rows.map((r) => r[0])).toEqual(["pass"]);
+    expect(oneSilent.out.rows.filter((r) => r.ruleId === "SCR-26")).toEqual([
+      expect.objectContaining({
+        status: "unknown",
+        reason: expect.stringMatching(
+          /needs an answer from all of them: if one fails, the rule reads false/,
+        ),
+      }),
+    ]);
     const none = withFrames({ count: 0, visible: false, unread: 0 });
     expect(none.rows[0]?.[1]).toMatch(
       /finds nothing in the top frame or any iframe/,

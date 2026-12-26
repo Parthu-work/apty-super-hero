@@ -73,6 +73,22 @@ before(async () => {
       right: { kind: "literal", value: 2 },
     },
   });
+  // SCR-23: the player gives each of a rule script's 15 tries 500 ms.
+  rules.push({
+    ...rules[0],
+    id: "01000000-0000-7000-8000-0000000000c3",
+    name: "Slow answer",
+    definition: {
+      type: "condition",
+      operator: "eq",
+      left: {
+        kind: "var",
+        source: "customScript",
+        key: "await new Promise((r) => setTimeout(r, 900)); return true",
+      },
+      right: { kind: "literal", value: true },
+    },
+  });
   files["rule.json"] = JSON.stringify(rules);
   const tenant = `/tenant-${TENANT}`;
   const app = `${tenant}/app-${APP}`;
@@ -135,7 +151,7 @@ after(async () => {
 });
 
 describe("customer scripts, checked without running them (SE flow WP16)", () => {
-  it("SCR-09: a rule script reading a page global the page does not set, and window.__ran stays undefined", async () => {
+  it("SCR-09, SCR-23: a rule script reading a page global the page does not set, one slower than a try allows, and window.__ran stays undefined", async () => {
     const app = await browser.context.newPage();
     await app.goto(`${site.origin}/app.html`);
     const panel = await openSidePanel(browser, model, app);
@@ -156,6 +172,10 @@ describe("customer scripts, checked without running them (SE flow WP16)", () => 
       .getByText(
         /Key "tier" is used by rule "Needs tier", but the page's window\.aptyAugmentation has no such key/,
       )
+      .first()
+      .waitFor({ timeout: 30_000 });
+    await panel
+      .getByText(/Rule "Slow answer" → custom script: .*gives each try 500 ms/)
       .first()
       .waitFor({ timeout: 30_000 });
     assert.equal(

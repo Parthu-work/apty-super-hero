@@ -36,6 +36,38 @@ const PICK: Expected = { picker: true };
 
 /** @internal */
 export const KB_PHRASINGS: Phrasing[] = [
+  // In-page navigation: shown on the first page, gone after a route change.
+  p(
+    "both",
+    "",
+    "tooltip 'Tax Code Hint' shows on first load but not after I navigate",
+    go("S-TOOLTIP", "Tax Code Hint"),
+  ),
+  p(
+    "both",
+    "",
+    "the Help Badge launcher disappears when I go to another page",
+    go("S-LAUNCHER", "Help Badge"),
+  ),
+  p(
+    "both",
+    "",
+    "announcement 'Payroll Freeze' only shows after a refresh, not when I change page",
+    go("S-ANNOUNCE", "Payroll Freeze"),
+  ),
+  p(
+    "both",
+    "",
+    "validation 'Mandatory Cost Center' stops working when the url changes",
+    go("S-VALIDATION", "Mandatory Cost Center"),
+  ),
+  p(
+    "both",
+    "",
+    "tooltips are missing after in-app navigation until I reload",
+    go("S-TOOLTIP"),
+  ),
+  p("both", "", "it shows on first load but not after I navigate", PICK),
   // The widget and Apty as a whole.
   p("both", "", "Apty does not load at all", go("S-WIDGET")),
   p("both", "", "Apty isn't loading on our site", go("S-WIDGET")),
@@ -106,6 +138,12 @@ export const KB_PHRASINGS: Phrasing[] = [
     go("S-PAGE"),
   ),
   p("both", "1545994308", "Apty finds nothing inside the iframe", go("S-PAGE")),
+  p(
+    "both",
+    "1545994308",
+    "Apty does not work inside the cross-domain iframe on our page",
+    go("S-PAGE"),
+  ),
   p("both", "", "is there a CSP error blocking Apty", go("S-LOGS")),
   p("both", "", "the console shows errors from Apty", go("S-LOGS")),
   p("both", "", "cannot select any element on the page", go("S-PAGE")),
