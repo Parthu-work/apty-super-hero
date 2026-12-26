@@ -5,6 +5,8 @@ import {
   CASE_SYMPTOMS,
   type CaseRunResult,
   type ChecklistRow,
+  clientRelease4x,
+  disabledRules,
   ENABLED_SYMPTOMS,
   groupsForVersion,
   type Intake,
@@ -12,6 +14,8 @@ import {
   KB_NO_CARD_INSTRUCTION,
   type LocalResponder,
   namedFileVersion,
+  pausedCaseRun,
+  pausedRow,
   type SelectorRef,
   type SymptomId,
   siteKeyOf,
@@ -173,6 +177,7 @@ import {
   withNamedAs,
 } from "./pack-kit.js";
 import { diagnosePageReadiness } from "./page-readiness.js";
+import { withPolicyPauses } from "./paused-rules.js";
 import { withRegexOutcomes } from "./regex-outcomes.js";
 import { restrictionPatterns5x } from "./restriction-5x.js";
 import {
@@ -638,7 +643,32 @@ const fromCdn = (
  * With a trace, the Ask Dapty result also carries how each source was read
  * (`daptyEvidence`), for the card's evidence bundle.
  */
-export async function runPack(
+export function runPack(
+  route: CheckRoute,
+  clientExtensionId: string | undefined,
+  sources: PageSources,
+  trace?: DaptyTrace,
+): Promise<DiagnosisResult> {
+  let playerRelease: string | undefined;
+  const { files } = sources;
+  const read = files
+    ? async (names: readonly string[]) => {
+        const evidence = await files(names);
+        playerRelease ??= evidence.playerRelease;
+        return evidence;
+      }
+    : undefined;
+  return withPolicyPauses(
+    checkPack(
+      route,
+      clientExtensionId,
+      read ? { ...sources, files: read } : sources,
+      trace,
+    ).then((result) => (playerRelease ? { ...result, playerRelease } : result)),
+  );
+}
+
+async function checkPack(
   route: CheckRoute,
   clientExtensionId: string | undefined,
   {
@@ -768,6 +798,7 @@ export async function runPack(
       {
         ...(route.symptom ? { symptom: route.symptom } : {}),
         ...(route.permalink ? { permalink: route.permalink } : {}),
+        ...(route.onboarding ? { onboarding: true } : {}),
       },
     ),
     evidence,
@@ -2042,17 +2073,32 @@ async function askDaptyRetryAnswer(
  * and the WP8 rows), reusing every file the pack read. Anything else is the
  * route's check as before.
  */
+/** An onboarding task has no content kind of its own: its route says so, or the workflow check reads its name as a flow's. */
+const withOnboarding = (
+  route: CheckRoute,
+  symptoms: readonly SymptomId[],
+): CheckRoute =>
+  route.packId === "content-not-visible" &&
+  route.kind === "workflow" &&
+  symptoms.length > 0 &&
+  symptoms.every((s) => s === "S-ONBOARD")
+    ? { ...route, onboarding: true }
+    : route;
+
 async function runCaseRoute(
   input: string,
-  route: CheckRoute,
+  asked: CheckRoute,
   intake: Intake,
   sources: ResponderSources,
   runContext: unknown,
   policy: ReturnType<typeof currentValuePolicy>,
-  push: (row: ChecklistRow) => void,
+  pushRow: (row: ChecklistRow) => void,
   versionNotes: readonly VersionNote[] = [],
 ): Promise<{ result: DiagnosisResult; transcript: string }> {
+  const paused = disabledRules(await loadOrgPolicy());
+  const push = (row: ChecklistRow) => pushRow(pausedRow(row, paused));
   const symptoms = intake.symptoms.filter((s) => CASE_SYMPTOMS.has(s));
+  const route = withOnboarding(asked, symptoms);
   const filesOf = sources.filesOf;
   if (symptoms.length === 0 || !filesOf) {
     return runRoute(route, sources, runContext, policy);
@@ -2166,14 +2212,18 @@ async function runCaseRoute(
     : undefined;
   const language = "language" in route ? route.language : undefined;
   const step = "step" in route ? route.step : undefined;
+  let snippetRelease: string | undefined;
   // The check's own card stays as it was; the case adds the groups' rows beside it.
-  const caseRun =
+  const ran =
     version === "4.x"
       ? await runCase4x(symptoms, query, {
           load: loadCase,
           ...(readOtherList ? { readOtherList } : {}),
-          readPage: async (request) =>
-            (await sources.page4xOf?.(runContext, request)) ?? undefined,
+          readPage: async (request) => {
+            const page = await sources.page4xOf?.(runContext, request);
+            snippetRelease ??= clientRelease4x(page?.snippet?.clientVersion);
+            return page;
+          },
           ...(pageUrl ? { pageUrl } : {}),
           ...(language ? { language } : {}),
           ...(step ? { step } : {}),
@@ -2226,6 +2276,7 @@ async function runCaseRoute(
           onRow: push,
           ...(previous ? { previous } : {}),
         });
+  const caseRun = pausedCaseRun(ran, paused);
   rememberCaseRows(conversation, key, caseRun.rows);
   const shownCase = applyResultPrivacy(
     {
@@ -2244,7 +2295,11 @@ async function runCaseRoute(
   );
   const notes = versionNotes.map(versionNoteText);
   return {
-    result: { ...settled.result, caseRun: shownCase },
+    result: {
+      ...settled.result,
+      ...(snippetRelease ? { playerRelease: snippetRelease } : {}),
+      caseRun: shownCase,
+    },
     transcript: [
       ...notes,
       added.length > 0

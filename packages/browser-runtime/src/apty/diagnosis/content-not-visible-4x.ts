@@ -297,15 +297,17 @@ export function diagnoseContentNotVisible4x(
   evidence: ClientEvidence,
   kind: ContentKind,
   query?: string,
+  onboarding = false,
 ): DiagnosisResult {
   const draft: Draft = { evidence, kind, query: query?.trim() || undefined };
-  if (kind !== "workflow") {
+  if (kind !== "workflow" || onboarding) {
+    const item = onboarding ? "onboarding task" : kind;
     const version = gate(
       "version",
       "fail",
       "CNV-V5",
       "version4x",
-      `This tenant uses 4.x content files. This check covers 4.x flows only, not a ${kind}; on the page, the case's 4.x rows check the ${kind}.`,
+      `This tenant uses 4.x content files. This check covers 4.x flows only, not this ${item}; on the page, the case's 4.x rows check the ${item}.`,
     );
     return finish(draft, [version], {
       status: "out_of_scope",

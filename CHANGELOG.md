@@ -6,6 +6,15 @@ full commit-level history.
 
 ## Unreleased
 
+- **Rollout and enterprise readiness.** What an SE sees:
+  - Under every check result: "Was this verdict right?". The votes are counted on your device, by rule and version, with no text; **Copy verdict report** in Options → General → Feedback copies the table, and a thumbs down offers a report of that one verdict.
+  - Options → General → **What I can and cannot check**, taken from the checks this version has. Topics handled elsewhere are listed, but the chat does not recognize each of them yet.
+  - "This check is paused; collect: …" when Apty has switched a wrong check off by policy (`disabledRules`), without a new version.
+  - Where the organization provides the AI key (`allowPersonalKeys: false`), Settings and the chat say so, and a key you typed before is no longer used.
+  - A 4.x launcher, tooltip or knowledge item is no longer reported as "not in flow.json": its name is not looked for among the workflows.
+  - A 4.x onboarding task is no longer reported as a workflow that is not published.
+  - For Apty: `npm run golden` asks the Agent's own answer path 97 support questions on made-up tenants and fails on one confident wrong answer; a deployment guide for IT, an upkeep plan and a readiness record.
+
 - **Wrong verdicts, corrected against the players' code (audit of 2026-12-25)**:
   - A 5.x item with no name in the user's language but with an English one is no longer a failure: the player shows English, and the check says so. It fails only when both are missing.
   - The Injected loader's two console messages are two findings: no environment matches the address (LOG-03a), and app-urls.json could not be read (LOG-03b, look at the network, a proxy or the page's CSP).

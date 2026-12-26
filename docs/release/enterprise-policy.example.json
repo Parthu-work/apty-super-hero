@@ -1,0 +1,23 @@
+{
+  "extension": {
+    "id": "bpiondflhhdplemamgggcdajclmoeple",
+    "updateUrl": "https://clients2.google.com/service/update2/crx"
+  },
+  "policy": {
+    "allowedProviders": ["custom"],
+    "allowedOrigins": ["https://ai-gateway.example.com"],
+    "allowPersonalKeys": false,
+    "preset": {
+      "aiProvider": "custom",
+      "aiHost": "https://ai-gateway.example.com/v1",
+      "aiModel": "example-model",
+      "aiToken": "replace-with-a-gateway-key"
+    },
+    "redactionFloor": "strict",
+    "allowCustomModels": false,
+    "allowMcpBridge": false,
+    "aptyClientRecord": "off",
+    "caseRetentionDays": 30,
+    "disabledRules": []
+  }
+}

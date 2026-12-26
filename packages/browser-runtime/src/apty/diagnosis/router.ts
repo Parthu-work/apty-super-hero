@@ -27,6 +27,8 @@ export type Route =
       language?: string;
       /** SE flow WP8: a workflow that does not start by itself, or does not open. */
       symptom?: "S-AUTO" | "S-LAUNCH";
+      /** The name is a 4.x onboarding task's, which flow.json never holds. */
+      onboarding?: true;
       /** SE flow WP8: the Apty link the SE pasted, as the player parses it. */
       permalink?: Permalink;
       /** The message asks about the item's rules: the result lists them (`item-rules.ts`). */

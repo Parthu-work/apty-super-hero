@@ -124,3 +124,26 @@ jobs:
       # tagged @internal (see knip.json).
       - name: Unused dependency/export check
         run: npm run lint:dependencies
+
+  # A job of its own, to be set as a required check in branch protection.
+  # Reads the source, so it needs no build.
+  golden:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+
+      - name: Use Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Golden set of support questions
+        run: npm run golden

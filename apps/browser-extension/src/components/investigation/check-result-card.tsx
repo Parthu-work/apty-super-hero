@@ -66,6 +66,7 @@ import { DaptyEvidenceExport } from "./dapty-evidence-export";
 import { GetEvidence } from "./get-evidence";
 import { useActiveSiteHost, useKbVersionsTick } from "./kb-version-control";
 import { useMarkIssue } from "./use-mark-issue";
+import { VerdictFeedback } from "./verdict-feedback";
 
 const PACKS = new Set([
   "content-not-visible",
@@ -695,6 +696,8 @@ function headline(t: Translate, result: DiagnosisResult, kind: string) {
   }
   const several = gates.find((g) => g.reason === "severalMatch");
   if (several) return gateText(t, several);
+  const paused = gates.find((g) => g.reason === "rulePaused");
+  if (paused && verdict.status !== "candidates") return gateText(t, paused);
   if (verdict.status === "candidates") return t("checkPack.summary.candidates");
   if (verdict.status === "no_cause_in_data") {
     return t("checkPack.summary.no_cause_in_data");
@@ -1304,10 +1307,13 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
   if (!isDiagnosisResult(result)) return <DefaultToolDisplay {...props} />;
   if (result.notInVersion)
     return (
-      <NotInVersionCard
-        note={result.notInVersion}
-        {...(result.subject.query ? { query: result.subject.query } : {})}
-      />
+      <>
+        <NotInVersionCard
+          note={result.notInVersion}
+          {...(result.subject.query ? { query: result.subject.query } : {})}
+        />
+        <VerdictFeedback result={result} answerId={props.tool.toolCallId} />
+      </>
     );
 
   const { verdict, subject, scan } = result;
@@ -1590,6 +1596,7 @@ export function CheckResultCard(props: ToolDisplaySlotProps) {
               : []),
         ].join("\n")}
       />
+      <VerdictFeedback result={result} answerId={props.tool.toolCallId} />
     </section>
   );
 }

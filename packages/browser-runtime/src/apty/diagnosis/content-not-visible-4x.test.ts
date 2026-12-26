@@ -261,6 +261,17 @@ describe("routing by player version", () => {
   });
 });
 
+it("reads no flow for an onboarding task's name, which flow.json never holds", () => {
+  const result = diagnoseContentNotVisible4x(
+    files4x(),
+    "workflow",
+    "New starter",
+    true,
+  );
+  expect(result.verdict).toMatchObject({ status: "out_of_scope", causes: [] });
+  expect(result.gates.map((g) => g.ruleId)).toEqual(["CNV-V5"]);
+});
+
 describe("resolveFlows: a name typed with words around it", () => {
   const flows: Rec[] = [
     { id: 1, name: "Testing" },

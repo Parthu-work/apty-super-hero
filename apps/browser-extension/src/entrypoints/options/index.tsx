@@ -13,6 +13,7 @@ import ReactDOM from "react-dom/client";
 import { CasesCard } from "../../components/cases/cases-card";
 import { FeedbackCard } from "../../components/cases/feedback-card";
 import { SupportBundleButton } from "../../components/cases/support-bundle-button";
+import { CheckScopeCard } from "../../components/check-scope-card";
 import { settingsStorageAdapter } from "../../hooks";
 import { useOrgPolicyView } from "../../hooks/use-org-policy";
 import { useRequestReports } from "../../hooks/use-request-reports";
@@ -174,6 +175,7 @@ function OptionsPageContent() {
             detailActions={(record) => <SupportBundleButton record={record} />}
           />
           <FeedbackCard />
+          <CheckScopeCard />
         </>
       }
     />

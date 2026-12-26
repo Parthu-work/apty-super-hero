@@ -45,6 +45,10 @@ export interface OrgPolicy {
   domConfigRetentionDays?: number;
   /** DR1 S7 (D-DR10): the DOM Readiness score and DOM Config v2; off by default. */
   domReadinessV2?: boolean;
+  /** Whether an SE may use an API key of their own; false leaves only the policy's keys (`preset.aiToken`, `modelA.token`). */
+  allowPersonalKeys?: boolean;
+  /** The kill switch: checks whose answer is withheld, by rule id. An id this version does not know changes nothing. */
+  disabledRules?: string[];
 }
 
 /**
@@ -158,6 +162,7 @@ export type OrgPolicyState =
 
 export const ORG_POLICY_DEFAULTS = {
   allowMcpBridge: true,
+  allowPersonalKeys: true,
 } as const satisfies Partial<OrgPolicy>;
 
 /** What an invalid or unread policy means: no model destination, the strictest masking. */
@@ -227,6 +232,10 @@ function parseOrigin(value: string): { origin: string } | { error: string } {
   return { error: `"${value}" is not https (only loopback may use http)` };
 }
 
+/** A rule id's shape ("AN4-A4-11", "LOG-03a"): a policy may name one that an older or newer Agent does not have. */
+const RULE_ID = /^[A-Z][A-Z0-9]{1,4}(?:-[A-Za-z0-9]{1,8}){1,3}$/;
+const MAX_DISABLED_RULES = 100;
+
 const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string");
 
@@ -284,6 +293,7 @@ export function parseOrgPolicy(raw: unknown): Parsed {
       case "aptyAskFirst":
       case "allowCustomModels":
       case "allowMcpBridge":
+      case "allowPersonalKeys":
         if (typeof value !== "boolean") return fail(`${key} must be a boolean`);
         policy[key] = value;
         break;
@@ -312,6 +322,18 @@ export function parseOrgPolicy(raw: unknown): Parsed {
         if (!isStringArray(value)) return fail(`${key} must be a string list`);
         policy.allowedModels = value;
         break;
+      case "disabledRules": {
+        if (!isStringArray(value)) return fail(`${key} must be a string list`);
+        if (value.length > MAX_DISABLED_RULES) {
+          return fail(`disabledRules lists more than ${MAX_DISABLED_RULES}`);
+        }
+        const bad = value.find((id) => !RULE_ID.test(id));
+        if (bad !== undefined) {
+          return fail(`disabledRules: "${bad.slice(0, 40)}" is not a rule id`);
+        }
+        policy.disabledRules = [...new Set(value)];
+        break;
+      }
       case "preset": {
         const parsed = parsePreset(value);
         if ("error" in parsed) return fail(parsed.error);
@@ -435,6 +457,23 @@ export function customModelsAllowed(state: OrgPolicyState): boolean {
 /** Whether the MCP bridge may connect at all. */
 export function mcpBridgeAllowed(state: OrgPolicyState): boolean {
   return policyOf(state)?.allowMcpBridge ?? ORG_POLICY_DEFAULTS.allowMcpBridge;
+}
+
+/**
+ * Whether a key the SE typed may be used. Under an invalid policy every
+ * destination is already refused, so the SE's key is left as it is and the
+ * reason shown stays the policy's.
+ */
+export function personalKeysAllowed(state: OrgPolicyState): boolean {
+  if (state.kind !== "active") return true;
+  return (
+    state.policy.allowPersonalKeys ?? ORG_POLICY_DEFAULTS.allowPersonalKeys
+  );
+}
+
+/** The rule ids whose answer the policy withholds; none without a valid policy. */
+export function disabledRules(state: OrgPolicyState): ReadonlySet<string> {
+  return new Set(state.kind === "active" ? state.policy.disabledRules : []);
 }
 
 /** How many days a case record is kept (KB-RAG K25, L1): the policy's, or 90. */

@@ -678,7 +678,26 @@ private key, the built extension included; it prints paths only.
 - **Recommended fix**: If centralizing key custody matters, route model
   calls through an Apty-owned backend instead of BYOK (see
   `DECISIONS.md`) — out of scope for this repo alone.
-- **Status**: Accepted risk, standard limitation of extension-local BYOK.
+- **Status**: Accepted risk, standard limitation of extension-local BYOK. An
+  organization can end BYOK with `allowPersonalKeys: false`
+  ([ORG_POLICY.md](ORG_POLICY.md#keys)); its own key in `preset.aiToken` is
+  still readable in chrome://policy, so it should be a limited gateway key.
+
+### 7. New paths: verdict counters, personal keys, paused checks
+
+- **Severity**: Informational
+- **Affected component**: `verdict-counts.ts`, `verdict-count-store.ts`,
+  `effective-settings.ts`, `paused-rules.ts`
+- **Risk**: customer text could enter a counter and leave in a pasted
+  report; a stored personal key could still be used; a paused rule's cause
+  could still show somewhere.
+- **Current mitigation**: a counter accepts ids and versions from closed
+  lists and number patterns only (fuzz test); the key is blanked where
+  settings are read, and a browser test sees no request; a paused rule is
+  taken out of the streamed rows, the result and the model's transcript
+  (`responder.test.ts`).
+- **Status**: Mitigated. Not yet reviewed by a second person
+  ([READINESS.md](../release/READINESS.md), Gate B).
 
 ## Checklist from the project brief (section 21) — current answers
 

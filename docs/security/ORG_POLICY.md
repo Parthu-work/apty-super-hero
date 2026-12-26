@@ -32,12 +32,33 @@ Preflight names the reason (fail closed).
 | `askDapty`, `askDaptyWhen` | removed (owner U-2, 2026-12-05) | — | Ask Dapty always asks Apty's built-in KB, fixed in the Agent's code (`BUILT_IN_ASK_DAPTY`: `https://api.app.apty.ai`, Apty's own KB tenant; none of its values is a secret), in parallel with the checks. A policy that still sets either key is invalid, with the reason `"askDapty" was removed: Ask Dapty always asks Apty's built-in KB`; under an invalid policy Ask Dapty, like every other call, is off. The values never come from a policy, the page, the chat or a model. |
 | `allowedModels` | string array | any | Model ids the user may use; also what Fetch models lists. |
 | `preset` | object: `aiProvider`, `aiHost`, `aiModel`, `aiToken`, `aiWorkspaceId` (strings) | none | Written into the user's settings and locked: Options shows them read-only with "Set by your organization". |
+| `allowPersonalKeys` | boolean | `true` | `false`: only the key in `preset.aiToken` is used. A key the SE typed or stored before is never sent, and none can be added, custom models included. Without `preset.aiToken` no question goes to a model; the checks and Ask Dapty still answer. Set `preset.aiHost` or `allowedOrigins` with it, so the organization's key cannot go to a host the user picks. |
+| `disabledRules` | string array, at most 100 | none | Rule ids whose answer is withheld, as shown on a result card ([Pausing a check](#pausing-a-check)). |
 | `redactionFloor` | `"strict"` or `"standard"` | none | The weakest redaction mode the user may choose. |
 | `allowCustomModels` | boolean | `false` when any allow-list is set, else `true` | Whether the user may add their own models in Options. |
 | `allowMcpBridge` | boolean | `true` | `false`: the extension opens no connection to the MCP bridge, and Options shows it locked off. |
 | `caseRetentionDays` | integer, 1 to 365 | `90` | How long a case record (KB-RAG K25, D-CASE1) is kept on the device after its last update. |
 | `domConfigRetentionDays` | integer, 1 to 365 | `30` | KB-RAG K26 (D-DOM1). How long a held DOM Config capture is kept on the device after it was last saved; Discard capture deletes it sooner. |
 | `domReadinessV2` | boolean | `false` | DR1 S7 (D-DR10). `true`: DOM Health shows the DR1 score (Baseline and Configured, gates, effort) and DOM Config runs verification, export v2 and drift checks. `false`, or an invalid policy: the legacy score with the Part B fixes. |
+
+An Agent older than a key treats a policy that sets it as invalid. Update the
+Agent on every machine before you use `allowPersonalKeys` or `disabledRules`.
+
+### Pausing a check
+
+When a check turns out to be wrong, `disabledRules` stops it at once, with no
+new version:
+
+```json
+{ "disabledRules": ["AN4-A4-11"] }
+```
+
+The rule's row stays, as "?", with "This check is paused; collect: …" and
+what to ask the customer for. Its cause is taken out of the card, the case,
+the copied text, the support bundle and what the model reads; the case's
+status then follows the other checks. `pnpm policy:check` warns about an id
+that this version does not have; the Agent ignores one. Under an invalid
+policy no rule is paused.
 
 ### Removed keys
 
@@ -73,6 +94,10 @@ gateway) in `allowedOrigins`:
   "allowMcpBridge": false
 }
 ```
+
+For a whole organization, where no SE brings a key, start from
+[`enterprise-policy.example.json`](../release/enterprise-policy.example.json)
+([ENTERPRISE_DEPLOY.md](../release/ENTERPRISE_DEPLOY.md)).
 
 ## Deploying it
 

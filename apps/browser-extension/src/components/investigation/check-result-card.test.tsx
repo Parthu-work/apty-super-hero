@@ -8,6 +8,7 @@ import tourSteps from "@apty/browser-runtime/apty/diagnosis/fixtures/content-5x/
 import { withStartStepElement5x } from "@apty/browser-runtime/apty/diagnosis/launch-element-5x";
 import { diagnoseLogsAndErrors } from "@apty/browser-runtime/apty/diagnosis/logs-and-errors";
 import { diagnosePageReadiness } from "@apty/browser-runtime/apty/diagnosis/page-readiness";
+import { withPausedRules } from "@apty/browser-runtime/apty/diagnosis/paused-rules";
 import type { ClientEvidence } from "@apty/browser-runtime/apty/diagnosis/types";
 import { diagnoseWidgetNotVisible } from "@apty/browser-runtime/apty/diagnosis/widget-not-visible";
 import { diagnoseWidgetNotVisible4x } from "@apty/browser-runtime/apty/diagnosis/widget-not-visible-4x";
@@ -91,6 +92,24 @@ describe("CheckResultCard", () => {
       "href",
       "https://apty.atlassian.net/wiki/spaces/A5PKH/pages/1496842241",
     );
+  });
+
+  it("says a paused check is paused and what to collect, and nothing about its cause", () => {
+    render(
+      <CheckResultCard
+        tool={tool(
+          withPausedRules(check("Take a tour"), {
+            kind: "active",
+            policy: { disabledRules: ["CNV-03"] },
+          }),
+        )}
+      />,
+    );
+
+    expect(screen.getByTestId("verdict-result")).toHaveTextContent(
+      /^This check is paused; collect: the item's name, its settings in Studio/,
+    );
+    expect(screen.queryByText(/“Hide from widget” is on/)).toBeNull();
   });
 
   it("says what is left to the browser when the files show no blocker", () => {

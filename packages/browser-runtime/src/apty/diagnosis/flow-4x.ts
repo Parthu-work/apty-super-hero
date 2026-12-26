@@ -1900,8 +1900,29 @@ function stepFindings(ctx: Ctx, steps: Rec[]): Finding[] {
   return out;
 }
 
+const FLOW_SYMPTOMS: readonly SymptomId[] = [
+  "S-LIST",
+  "S-AUTO",
+  "S-LAUNCH",
+  "S-STEP",
+];
+const OTHER_ITEM_SYMPTOMS: readonly SymptomId[] = [
+  "S-TOOLTIP",
+  "S-LAUNCHER",
+  "S-VALIDATION",
+  "S-ANNOUNCE",
+  "S-KC",
+  "S-ONBOARD",
+];
+
+/** The query names a launcher, a tooltip or another item, which flow.json never holds. */
+const namesAnotherItem = (symptoms: readonly SymptomId[]) =>
+  symptoms.some((s) => OTHER_ITEM_SYMPTOMS.includes(s)) &&
+  !symptoms.some((s) => FLOW_SYMPTOMS.includes(s));
+
 /** @internal */
 export function runFlow4x(input: Flow4xInput): GroupOutput {
+  if (namesAnotherItem(input.symptoms)) return { rows: [], causes: [] };
   const wanted = new Set(groupsForVersion(input.symptoms, V));
   const flags = jsonOf(input.evidence, "feature-flag.json");
   const publishing = publishing4x(input.evidence);

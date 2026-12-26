@@ -7,6 +7,7 @@
 import { Button } from "@apty/ui/components/ui/button";
 import { Notice } from "@apty/ui/components/ui/notice";
 import { useTranslation } from "@apty/ui/i18n/context";
+import { usePersonalKeysAllowed } from "../hooks/use-org-policy";
 
 export interface SetupNeededCardProps {
   /** The message the user typed before the send was blocked. */
@@ -21,6 +22,7 @@ export function SetupNeededCard({
   onDismiss,
 }: SetupNeededCardProps) {
   const { t } = useTranslation();
+  const mayAddKey = usePersonalKeysAllowed();
   const trimmed = draftText.trim();
   const preview = trimmed.length > 160 ? `${trimmed.slice(0, 160)}…` : trimmed;
 
@@ -31,16 +33,22 @@ export function SetupNeededCard({
       title={t("setupNeeded.title")}
       action={
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" onClick={onOpenSettings}>
-            {t("setupNeeded.setUp")}
-          </Button>
+          {mayAddKey && (
+            <Button type="button" size="sm" onClick={onOpenSettings}>
+              {t("setupNeeded.setUp")}
+            </Button>
+          )}
           <Button type="button" size="sm" variant="ghost" onClick={onDismiss}>
             {t("common.dismiss")}
           </Button>
         </div>
       }
     >
-      <p>{t("setupNeeded.description")}</p>
+      <p>
+        {t(
+          mayAddKey ? "setupNeeded.description" : "setupNeeded.orgDescription",
+        )}
+      </p>
       {preview && (
         <p className="mt-2 rounded-md bg-muted px-2 py-1.5 text-small text-muted-foreground">
           {t("setupNeeded.notSent", { preview })}

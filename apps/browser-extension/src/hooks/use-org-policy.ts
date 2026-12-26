@@ -20,6 +20,27 @@ function orgPolicyView(effective: EffectiveSettings): OrgPolicyView {
   };
 }
 
+/** Whether the user may set their own AI key; true until the policy is read. */
+export function usePersonalKeysAllowed(): boolean {
+  const [allowed, setAllowed] = useState(true);
+  useEffect(() => {
+    let live = true;
+    void loadEffectiveSettings()
+      .then((effective) => {
+        if (live) setAllowed(effective.personalKeysAllowed);
+      })
+      .catch(() => undefined);
+    const stop = watchEffectiveSettings((effective) =>
+      setAllowed(effective.personalKeysAllowed),
+    );
+    return () => {
+      live = false;
+      stop();
+    };
+  }, []);
+  return allowed;
+}
+
 /** The policy view, kept current as the settings, the policy or the packs change. */
 export function useOrgPolicyView(): OrgPolicyView | undefined {
   const [view, setView] = useState<OrgPolicyView>();

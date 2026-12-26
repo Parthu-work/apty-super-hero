@@ -1,6 +1,7 @@
 import { StatusBadge } from "@apty/ui/components/ui/badge";
 import { useTranslation } from "@apty/ui/i18n/context";
 import type { ReactNode } from "react";
+import { usePersonalKeysAllowed } from "../../hooks/use-org-policy";
 import { openOptions } from "../../lib/open-options";
 
 function BadgeButton({
@@ -44,9 +45,12 @@ export function SetupBadge({
 /** The composer's provider control while no provider is configured. */
 export function ProviderSetupChip() {
   const { t } = useTranslation();
+  const mayAddKey = usePersonalKeysAllowed();
   return (
     <BadgeButton onClick={() => void openOptions({ section: "ai-provider" })}>
-      <StatusBadge tone="warning">{t("setupNeeded.setUp")}</StatusBadge>
+      <StatusBadge tone="warning">
+        {t(mayAddKey ? "setupNeeded.setUp" : "setupNeeded.orgChip")}
+      </StatusBadge>
     </BadgeButton>
   );
 }

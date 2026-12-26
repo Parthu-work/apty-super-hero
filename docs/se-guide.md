@@ -58,6 +58,15 @@ that user's own file once, read-only. On 5.x it finds the user on the page;
 on 4.x, or for another user, give it in the intake (or "for user ID <id>").
 Without it, the user-history rows say "not read".
 
+**What it can and cannot check** is listed in Options → General → **What I can
+and cannot check**. Signing in, single sign-on, mobile, desktop apps,
+analytics numbers and publishing errors are not there to be checked from a
+page: go to the owner of that area.
+
+**Without an AI key** the checks and Ask Dapty work the same. Where your
+organization provides the key, Settings → AI says so and you cannot add your
+own.
+
 ## Reading a check
 
 | You see | It means |
@@ -66,6 +75,7 @@ Without it, the user-history rows say "not read".
 | ✗ | The player's rule fails: this is a cause, with the fix under it |
 | ? | The Agent cannot tell from what it may read (for example a value only the user's browser holds); the row says why |
 | **Possible causes to check** | Causes the files allow but cannot prove; check each one on the page or in Studio |
+| "This check is paused; collect: …" | Apty switched this check off because it was found wrong; ask the customer for what it lists and decide by hand |
 | **Not checked (n)** | What the Agent did not check, and why: open it before you tell the customer "nothing is wrong" |
 
 **Re-check** after the customer or Studio changes something: it asks the
@@ -93,6 +103,13 @@ answer came from.
 | "AI answer, not from the KB or a check" | The AI model answered with no KB source; it was told not to describe Apty settings | Treat it as general advice; marked phrases were not found in any source |
 | "Explains the checks above" | The AI model explained the checks earlier in the chat | Rely on the checks; the model adds no Apty facts |
 
+## Was this verdict right?
+
+Under every check result, press the thumbs up or down once you know. It
+counts on your device only. After a thumbs down, **Copy report** gives the
+rule ids and versions to paste into an issue: no question, item, site or
+user. A verdict you never confirmed is better left unmarked.
+
 ## Prepare support bundle
 
 On a verdict or in the case strip. It holds the case's ids, version, checks,
@@ -115,5 +132,5 @@ it. It is disabled until the case has a check or a finding.
 - The extension, the policy, AI keys: IT.
 - A cause the Agent found that Apty must fix: Apty support, with the support
   bundle.
-- Send the Feedback exports (Options → General → Feedback: the tracking
-  sheet and the pilot measures) to the KB owner every week of the pilot.
+- Send the Feedback exports (Options → General → Feedback: **Copy verdict
+  report**, the tracking sheet and the pilot measures) to the KB owner every week of the pilot.

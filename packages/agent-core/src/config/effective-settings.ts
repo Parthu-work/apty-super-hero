@@ -8,6 +8,7 @@ import {
   customModelsAllowed,
   type OrgPolicyPreset,
   type OrgPolicyState,
+  personalKeysAllowed,
   policyOf,
 } from "./org-policy.js";
 import type { AppSettings, RedactionModeSetting } from "./settings.js";
@@ -28,6 +29,8 @@ export interface EffectiveSettings {
   redactionFloor?: RedactionFloor;
   /** Whether the SE may add BYOK custom models. */
   customModelsAllowed: boolean;
+  /** Whether a key the SE typed may be used; false leaves only the policy's. */
+  personalKeysAllowed: boolean;
   policy: OrgPolicyState;
 }
 
@@ -66,7 +69,8 @@ function floorOf(state: OrgPolicyState): RedactionFloor | undefined {
  * `local` with the policy applied: the preset written in and locked, the
  * redaction mode raised to the floor (locked when the floor is strict, the
  * only mode left), and the SE's own custom models dropped when the policy
- * does not allow them. With no policy, `local` as it is. The store build
+ * does not allow them. With `allowPersonalKeys: false` no key the SE typed is
+ * in the result, whatever is stored. With no policy, `local` as it is. The store build
  * never runs skill scripts, whatever was stored.
  */
 export function effectiveSettings(
@@ -85,6 +89,11 @@ export function effectiveSettings(
     (settings as Record<string, unknown>)[key] = value;
     locked.add(key);
   }
+  const allowPersonalKeys = personalKeysAllowed(state);
+  if (!allowPersonalKeys && preset.aiToken === undefined) {
+    settings.aiToken = "";
+    locked.add("aiToken");
+  }
   const askFirst = policyOf(state)?.aptyAskFirst;
   if (askFirst !== undefined) {
     settings.askFirst = askFirst;
@@ -100,11 +109,17 @@ export function effectiveSettings(
     if (redactionFloor.mode === "strict") locked.add("redactionMode");
   }
 
-  const allowCustom = customModelsAllowed(state);
+  const allowCustom = customModelsAllowed(state) && allowPersonalKeys;
   if (!allowCustom && settings.customModels) {
     settings.customModels = settings.customModels.filter(
       (model) => !isUserCustomModel(model),
     );
+  }
+  if (!allowPersonalKeys && settings.customModels) {
+    settings.customModels = settings.customModels.map((model) => ({
+      ...model,
+      aiToken: "",
+    }));
   }
 
   return {
@@ -112,6 +127,7 @@ export function effectiveSettings(
     locked,
     ...(redactionFloor ? { redactionFloor } : {}),
     customModelsAllowed: allowCustom,
+    personalKeysAllowed: allowPersonalKeys,
     policy: state,
   };
 }
@@ -120,7 +136,8 @@ export function effectiveSettings(
  * What to store when Options (or any writer) saves `next`: a locked field
  * keeps its stored value, a field the overlay raised and the write leaves
  * as raised keeps its stored value, and custom models the policy forbids
- * are not kept. `ignored` names the locked fields the write tried to change to
+ * are not kept, nor is a new key when the policy allows only its own.
+ * `ignored` names the locked fields the write tried to change to
  * something other than their stored or effective value (writing back the
  * settings as read is not an attempt).
  */
@@ -129,7 +146,7 @@ export function settingsForWrite(
   next: AppSettings,
   effective: Pick<
     EffectiveSettings,
-    "settings" | "locked" | "customModelsAllowed"
+    "settings" | "locked" | "customModelsAllowed" | "personalKeysAllowed"
   >,
 ): { settings: AppSettings; ignored: (keyof AppSettings)[] } {
   const settings: AppSettings = { ...next };
@@ -157,6 +174,15 @@ export function settingsForWrite(
     settings.customModels = settings.customModels.filter(
       (model) => !isUserCustomModel(model),
     );
+  }
+  if (!effective.personalKeysAllowed && settings.customModels) {
+    const storedToken = new Map(
+      (stored.customModels ?? []).map((model) => [model.id, model.aiToken]),
+    );
+    settings.customModels = settings.customModels.map((model) => ({
+      ...model,
+      aiToken: storedToken.get(model.id) ?? "",
+    }));
   }
   return { settings, ignored };
 }

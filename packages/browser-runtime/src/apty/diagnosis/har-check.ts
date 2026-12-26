@@ -32,6 +32,7 @@ import {
   type Rec,
   records,
 } from "./pack-kit.js";
+import { withPolicyPauses } from "./paused-rules.js";
 import { type ContentKind, type DiagnosisResult, KINDS } from "./types.js";
 import {
   diagnoseWidgetNotVisible,
@@ -142,10 +143,18 @@ export type HarCheck =
  * standing in for the tab; a HAR with no page (saved from a service worker,
  * K15 B) uses `pageUrl`, the tab's page the user confirmed.
  */
-export async function runHarCheck(
+export function runHarCheck(
   har: unknown,
   check: HarCheck,
-  { pageUrl }: { pageUrl?: string } = {},
+  options: { pageUrl?: string } = {},
+): Promise<DiagnosisResult> {
+  return withPolicyPauses(harCheck(har, check, options));
+}
+
+async function harCheck(
+  har: unknown,
+  check: HarCheck,
+  { pageUrl }: { pageUrl?: string },
 ): Promise<DiagnosisResult> {
   const page = pageUrlOfHar(har) ?? pageUrl;
   if (check.packId === "dapty-conversation") {
