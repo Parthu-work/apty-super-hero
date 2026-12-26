@@ -8,7 +8,6 @@ import {
   routeCheck,
   routeSymptom,
   routeSymptoms,
-  routesToCheck,
   withKindTyposFixed,
 } from "./router";
 
@@ -624,7 +623,9 @@ describe("routeSymptoms: Phase 2 wording (ALL-FEATURES step 4)", () => {
       "S-LAUNCHER",
     );
     expect(symptoms("the validation is not firing in studio")).toEqual([]);
-    expect(routesToCheck("the email validation is not firing")).toBe(true);
+    expect(symptoms("the email validation is not firing")).toContain(
+      "S-VALIDATION",
+    );
   });
 });
 
@@ -730,7 +731,7 @@ describe("routeSymptoms: Phase 3 wording (ALL-FEATURES Phase 3 step 3)", () => {
     expect(
       symptoms("the announcement preview is not showing in studio"),
     ).toEqual([]);
-    expect(routesToCheck("the reminder never fires")).toBe(true);
+    expect(symptoms("the reminder never fires")).not.toEqual([]);
   });
 });
 
