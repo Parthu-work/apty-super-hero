@@ -11,7 +11,7 @@ const NEG =
   "(?:\\bnot|n't|\\bnever|\\bno longer|\\bcannot|\\bstops?|\\bstopped|\\bfails?|\\bfailed|\\bfailing|\\bbroken)";
 
 const SCRIPT_NOUN =
-  "(?:segment(?:ation)?|application|application[- ]level|app[- ]level|dom[- ]?change|(?:page |app(?:lication)? )?load|window|custom)[- ](?:java ?script|js|scripts?)";
+  "(?:segment(?:ation)?|application|application[- ]level|app[- ]level|dom[- ]?change|(?:page |(?:app|application) )?load|window|custom)[- ](?:java ?script|js|scripts?)";
 const SCRIPT_WRONG = `(?:${NEG}|\\balways\\b|\\bonly\\b|\\bsome\\b|\\btwice\\b|\\btwo times\\b|\\bagain and again\\b|\\berrors?\\b|\\bdoes nothing\\b|\\bwrong\\b)`;
 const near = (a: string, b: string, gap = 80) =>
   new RegExp(`${a}[^.?!]{0,${gap}}?${b}|${b}[^.?!]{0,${gap}}?${a}`);
@@ -84,7 +84,7 @@ const NAVIGATION = new RegExp(
   ].join("|"),
 );
 const NOT_COMPLETED =
-  /(?:\bnot|n't|\bnever|\bno longer)\s+(?:(?:get|gets|getting|be|being)\s+)?(?:marked|recorded|counted|tracked|shown|set|registered|flagged)?\s*(?:as\s+)?(?:complet(?:e|ed|ing|es)|done|finished)\b|\bcompletion\b[^.?!]{0,30}(?:\b(?:not|never|missing)\b|n't\b)|\b(?:stays?|remains?|still)\b[^.?!]{0,12}\b(?:in progress|incomplete|not started|unfinished)\b/;
+  /(?:\bnot|n't|\bnever|\bno longer)\s+(?:(?:get|gets|getting|be|being)\s+)?(?:marked|recorded|counted|tracked|shown|set|registered|flagged)?\s*(?:as\s+)?(?:completed?|completing|completes|done|finished)\b|\bcompletion\b[^.?!]{0,30}(?:\b(?:not|never|missing)\b|n't\b)|\b(?:stays?|remains?|still)\b[^.?!]{0,12}\b(?:in progress|incomplete|not started|unfinished)\b/;
 const FLOATING =
   /\bfloat(?:s|ing)?\b|\bwrong (?:element|place|position|spot|field|button)\b|\btop[- ]left (?:corner)?\b|\bcorner of the (?:page|screen)\b|\bmisplaced\b|\bwrongly (?:placed|positioned)\b|\bnot (?:attached|anchored|next to)\b/;
 const AFTER_UPDATE =
@@ -98,7 +98,7 @@ const CANNOT_PLAY =
 const URLS_CHANGED =
   /\b(?:urls?|domain|address|host ?name|sub-?domain)\b[^.?!]{0,30}\b(?:chang(?:e[ds]?|ing)|moved|new|switched|updated|renamed)\b|\b(?:chang(?:e[ds]?|ing)|moved|switched|updated|new)\b[^.?!]{0,30}\b(?:urls?|domain|address|host ?name|sub-?domain)\b/;
 const NOT_REACHING =
-  /\b(?:published|publish|pushed|approved|live)\b[^.?!]{0,50}(?:\b(?:never|not|nowhere|no longer|old|missing)\b|n't\b)|(?:\b(?:never|not)\b|n't\b)[^.?!]{0,30}\b(?:reach(?:es|ed|ing)?|arriv(?:es?|ed|ing)|get(?:s|ting)? to|updat(?:es?|ed|ing) (?:on|in|for))\b[^.?!]{0,20}\b(?:player|users?|page|widget|client|site)\b|\bstill (?:shows?|showing|see|seeing|sees|get|getting|has|have)\b[^.?!]{0,20}\b(?:old|previous|outdated|earlier)\b/;
+  /\b(?:published|publish|pushed|approved|live)\b[^.?!]{0,50}(?:\b(?:never|not|nowhere|no longer|old|missing)\b|n't\b)|(?:\b(?:never|not)\b|n't\b)[^.?!]{0,30}\b(?:reach(?:es|ed|ing)?|arriv(?:es?|ed|ing)|get(?:s|ting)? to|(?:updates?|updated|updating) (?:on|in|for))\b[^.?!]{0,20}\b(?:player|users?|page|widget|client|site)\b|\bstill (?:shows?|showing|see|seeing|sees|get|getting|has|have)\b[^.?!]{0,20}\b(?:old|previous|outdated|earlier)\b/;
 const CONTENT_GONE =
   /\b(?:content|items?|everything|all of it|guides?|walk-?throughs?|help)\b[^.?!]{0,40}(?:\b(?:disappeared|missing|gone|vanished|not (?:show|visible|there|load|appear)\w*|never (?:shows?|appears?|loads?))\b|n't (?:show|visible|there|load|appear)\w*\b)/;
 const FRAME =
