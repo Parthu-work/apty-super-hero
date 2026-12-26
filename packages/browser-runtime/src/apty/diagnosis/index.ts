@@ -9,6 +9,7 @@ export { loadClientEvidence } from "./loader.js";
 export { CHECK_PACK_FILES } from "./pack-files.js";
 export {
   createDiagnosisResponder,
+  createGuideResponder,
   RUN_DIAGNOSIS,
   transcriptOf,
 } from "./responder.js";

@@ -13,9 +13,12 @@
  */
 
 import type { SymptomId } from "@apty/agent-core";
+import { type Handoff, handoffMatching, PLATFORM_WORDS } from "./handoffs.js";
 import { LANGUAGE_CODES } from "./languages.js";
 import { type Permalink, permalinkIn } from "./launch-5x.js";
+import { kindOfRoute, type RouteId, routeSpec } from "./route-ids.js";
 import type { ContentKind } from "./types.js";
+import { leadingRoute, reportsTrouble, wordedRoute } from "./wording.js";
 
 export type Route =
   | {
@@ -64,7 +67,7 @@ const KIND_WORDS: Array<[ContentKind, RegExp]> = [
   ["checklist", /\b(checklists?|learning paths?)\b/],
   [
     "knowledgeContent",
-    /\b(knowledge (content|centre|center)|help library|resource library|kc)\b/,
+    /\b(knowledge (content|centre|center)|help library|resource library|resources (tab|section)|kc)\b/,
   ],
 ];
 
@@ -91,9 +94,14 @@ const HOW_TO_WORDING =
 const STATED_PROBLEM = new RegExp(
   `\\b(?:${KIND_NOUN})\\s+(?:(?:is|are|was|were)\\s+(?:not|never|no longer)\\b|(?:isn't|aren't|wasn't|weren't|doesn't|won't)\\b)`,
 );
+/** "What is wrong with Close Books" reports a problem. */
+const WHAT_IS_WRONG =
+  /^\s*what(?:'s| is| has| went| happened| could be| can be)? (?:wrong|happening|going (?:on|wrong)|the (?:problem|issue)|gone wrong|to)\s+(?:with|to|on)\b|^\s*what happened to\b/;
 const HOW_TO = {
   test: (lower: string) =>
-    HOW_TO_WORDING.test(lower) && !STATED_PROBLEM.test(lower),
+    HOW_TO_WORDING.test(lower) &&
+    !STATED_PROBLEM.test(lower) &&
+    !WHAT_IS_WRONG.test(lower),
 };
 
 const QUOTED = /(?:^|[\s(])["“'‘]([^"”'’\n]{2,80})["”'’](?=$|[\s.,!?;:)])/;
@@ -162,12 +170,33 @@ function nameBeforeKind(
   if (name === undefined) return undefined;
   return name.length >= 2 && name.length <= 60 ? name : undefined;
 }
+/** What an item does, after its name: "the workflow Close the books skips steps". */
+const DOES =
+  "starts?|started|stops?|stopped|skips?|skipped|goes|went|opens?|opened|jumps?|jumped|never|keeps?|shows?|showed|runs?|ran|plays?|played|fails?|failed|breaks?|broke|gets?|got|repeats?|appears?|appeared|comes?|came|loads?|loaded|ends?|ended|closes?|closed|disappears?|disappeared|hangs?|freezes?|moves?|floats?|sits?|works?|worked|stays?|stayed|remains?|takes?|took|cannot|can't|can|could|couldn't|will|only|always|still|no longer|step|split|after|before|when|on|in|for|but|and|has|had|is|was";
 const AFTER_KIND = new RegExp(
-  `\\b(?:${KIND_NOUN})\\s+(?!is\\b|isn't\\b|are\\b|was\\b|does\\b|doesn't\\b|not\\b|in\\b|on\\b|for\\b|that\\b|which\\b)(.{2,60}?)\\s+(?:is|isn't|was|does|doesn't|did|didn't|won't|has|are)\\b`,
+  `\\b(?:${KIND_NOUN})\\s+(?!(?:${DOES})\\b)(?!is\\b|isn't\\b|are\\b|was\\b|does\\b|doesn't\\b|not\\b|in\\b|on\\b|for\\b|that\\b|which\\b)(\\S.{1,59}?)\\s+(?:is|isn't|was|does|doesn't|did|didn't|won't|has|are)\\b`,
   "i",
 );
+/**
+ * The title-case words right after the kind noun, up to what the item does.
+ * Only a capital or a digit starts it, so "the workflow after the update
+ * stops" names nothing.
+ */
+const TITLED_AFTER_KIND = new RegExp(
+  `\\b(?:[Ww]ork)?(?:[Ff]low|[Tt]ool-?[Tt]ip|[Ll]auncher|[Aa]nnouncement|[Vv]alidation|[Cc]hecklist)s?\\s+([\\p{Lu}\\d][^.?!,;:\\n]{1,60}?)(?=\\s+(?:${DOES})\\b|\\s*(?:[.?!,;:\\n]|$))`,
+  "u",
+);
+function titledAfterKind(message: string): string | undefined {
+  return TITLED_AFTER_KIND.exec(message)?.[1];
+}
 const NOT_A_NAME =
   /^(?:my|our|the|a|an|this|that|new|published|apty|its|progress|ballo?on|bubble|steps?|pop-?up)$/i;
+/**
+ * Words for what an item shows or how often, never an item's name: "the
+ * success message", "the survey", "monthly". Quoted, they are a name.
+ */
+const GENERIC_NOUN =
+  /^(?:auto[- ]?(?:play|start|launch|trigger)|(?:(?:saved|the|a|an|my|our|this|that|same|step|success|error|completion|thank you|general|apty|end|final|last|first|next|every|some|all|other|another|one|two|both|main|custom|published|new|old|whole|entire|auto|help)\s+)*(?:messages?|surveys?|ballo?ons?|bubbles?|buttons?|highlights?|highlighting|monthly|weekly|daily|once|yearly|pop-?ups?|content|items?|elements?|fields?|icons?|images?|videos?|media|links?|steps?|texts?|titles?|guides?|users?|people|pages?|tabs?|screens?|urls?|segments?|rules?|scripts?|general|checklist|themes?|colou?rs?|fonts?|languages?|translations?|reports?|resources|modals?|banners?|tours?|walk-?throughs?|frames?|iframes?|selectors?|application|app|site|environment|feature|setting|option|config(?:uration)?|version|client|player|extension|condition|schedule|recurrence|priority|order|branch|split|wait|delay|saved))$/i;
 const POSSESSIVE = /['’]s?$/;
 /** A trailing "step 3" on a name; one leading whitespace, so the scan stays linear on free text. */
 const TRAILING_STEP = /(?:^|\s)(?:at\s{1,5})?step\s{1,5}\d{1,3}$/i;
@@ -221,12 +250,14 @@ function itemName(
   bare = false,
 ): string | undefined {
   const beforeKind = (m: string) => nameBeforeKind(m, kind, bare);
+  const quoted = (m: string) => QUOTED.exec(m)?.[1];
   const readers: Array<(m: string) => string | undefined> = [
     (m) => LOGGED_FLOW_ID.exec(m)?.[1],
-    (m) => QUOTED.exec(m)?.[1],
+    quoted,
     (m) => CALLED.exec(m)?.[1],
     beforeKind,
     (m) => AFTER_KIND.exec(m)?.[1],
+    titledAfterKind,
     (m) => NAME_FAILING_AT_STEP.exec(m)?.[1],
   ];
   for (const read of readers) {
@@ -240,7 +271,8 @@ function itemName(
       name &&
       !NOT_A_NAME.test(name) &&
       !POSSESSIVE.test(name) &&
-      !KIND_ONLY.test(name)
+      !KIND_ONLY.test(name) &&
+      (read === quoted || !GENERIC_NOUN.test(name))
     ) {
       return name;
     }
@@ -292,7 +324,7 @@ const STEP_NOT_SHOWN =
  * not find in time as "Step … in workflow … is broken".
  */
 const WORKFLOW_ERROR =
-  "\\bwork ?flow errors?\\b|\\bflow step broken\\b|\\bin workflow [\\w-]{1,64} is broken\\b";
+  "\\bwork ?flow errors?\\b(?!\\s+(?!(?:in|on|at|when|while|after|for|with|as|every|once|since|today|now|and|but|or|is|are|please|shows?|appears?|message)\\b)[a-z])|\\bflow step broken\\b|\\bin workflow [\\w-]{1,64} is broken\\b";
 
 const ELEMENT_PROBLEM = new RegExp(
   [
@@ -512,6 +544,184 @@ function withoutAdminAsk(message: string): string | undefined {
 
 const ADMIN_ROUTE: Route = { packId: "widget-not-visible" };
 
+const NO_APOSTROPHE =
+  /\b(is|are|was|were|does|do|did|has|have|had|could|would|should|ca|wo)nt\b/gi;
+/** Words the patterns read; a slip in one is put right when typed in lower case. */
+const READ_WORDS =
+  "where which wrong widget widgets automatically analytics desktop mobile android validator validators migration migrating migrated response contain contains meaning knowledge content segment segments segmentation script scripts console client clients extension publishing published publish visible showing appears appear missing disappeared environment production balloon balloons export exporting upload uploading invitation language reminder permalink working loading opening automatic application browser cannot nothing resources outdated version rollout install repeats stops skips everyone everybody explain configuration disabled broken problem stopped failing".split(
+    " ",
+  );
+const READ_WORD_SET = new Set(READ_WORDS);
+/** Words to read however they are capitalised: no item is named with a slip of one alone. */
+const PRODUCT_WORDS = ["admin", "studio", "audit", "production", "staging"];
+const GREETING =
+  /^\s*(?:hi|hello|hey|dear)(?:\s+(?:team|all|there|everyone|everybody|folks|guys))?\s*[,!.:-]+\s*(?=\S)/i;
+
+/**
+ * The message as the patterns read it: "doesnt", "doesn’t" and "doesn't"
+ * are one, a slip in a word they look for is put right, and a greeting is
+ * left out. Capitalised words, as names are written, stay as typed.
+ */
+export function tidied(message: string): string {
+  const spelled = message
+    .replace(/(\p{L})’(\p{L})/gu, "$1'$2")
+    .replace(NO_APOSTROPHE, "$1n't")
+    .replace(GREETING, "");
+  const right = (word: string) =>
+    READ_WORD_SET.has(word)
+      ? word
+      : (READ_WORDS.find((target) => isSlipOf(word, target)) ?? word);
+  return withKindTyposFixed(spelled)
+    .replace(
+      /\b[A-Za-z][a-z]{3,10}\b/g,
+      (word) =>
+        PRODUCT_WORDS.find((target) => isSlipOf(word.toLowerCase(), target)) ??
+        word,
+    )
+    .replace(/\b[a-z]{5,14}\b/g, right)
+    .replace(
+      /\b(Apty )([A-Z][a-z]{4,13})\b|\b([A-Z][a-z]{4,13})( Widget| Studio)\b/g,
+      (_all, apty = "", after = "", before = "", product = "") =>
+        `${apty}${right((after || before).toLowerCase())}${product}`,
+    );
+}
+
+/** Straight apostrophes, so "doesn’t" reads as "doesn't". */
+const plain = (message: string) => message.toLowerCase().replace(/[‘’]/g, "'");
+
+/**
+ * The wording without the item's name, so a word in the name ("Export PDF
+ * basics") never reads as the problem. A name made of platform words only
+ * ("the iOS app tooltip") is no name, and stays.
+ */
+function wordingWithoutName(message: string, chosen?: ContentKind): string {
+  const lower = plain(message.replace(QUOTED_ALL, " "));
+  const name = itemName(message, chosen)?.toLowerCase().replace(/[‘’]/g, "'");
+  return !name || PLATFORM_WORDS.test(name)
+    ? lower
+    : lower.split(name).join(" ");
+}
+
+/** For the hand-offs, only a name written as one is left out: "the workflow PDF export" is the topic itself. */
+function wordingForHandoff(message: string): string {
+  const name = itemName(message);
+  return name && namesInTitleCase(name)
+    ? wordingWithoutName(message)
+    : plain(message.replace(QUOTED_ALL, " "));
+}
+
+const ABOUT_SCRIPT: ReadonlySet<RouteId> = new Set([
+  "SCRIPT_FAILS",
+  "VALIDATOR_WRONG",
+  "RULE_SCRIPT_WRONG",
+]);
+const CLAUSE_END =
+  /[.?!;,] | (?:and|but|also|plus) (?=(?:the|our|my|a|an|some|two|no) )/i;
+
+/**
+ * The hand-off a message is about, when no check can answer it. Another
+ * product (mobile, desktop) always wins; for the rest, a message that also
+ * reports a problem a check answers in a clause of its own gets the check.
+ */
+export function handoffIn(message: string): Handoff | undefined {
+  const lower = plain(message);
+  if (HOW_TO.test(lower)) return undefined;
+  const wording = wordingForHandoff(message);
+  const platform = handoffMatching(wording, true);
+  if (platform) return platform;
+  const handoff = handoffMatching(wording);
+  // A migrated script that fails is on the page to check.
+  const lead = leadingRoute(wording, undefined);
+  if (lead && ABOUT_SCRIPT.has(lead)) return undefined;
+  if (!handoff) return undefined;
+  const others = message
+    .replace(/\s+/g, " ")
+    .split(CLAUSE_END)
+    .filter((clause) => !handoffMatching(wordingForHandoff(clause)));
+  return others.length > 0 && others.some((c) => routeSymptoms(c).length > 0)
+    ? undefined
+    : handoff;
+}
+
+/** Other words for a kind, read only when the message names none. */
+const KIND_SYNONYMS: Array<[ContentKind, RegExp]> = [
+  [
+    "workflow",
+    /\b(?:walk-?throughs?|guided tours?|tours?|guides?|step-by-step)\b/,
+  ],
+  ["launcher", /\b(?:beacons?|hot-?spots?)\b/],
+];
+const synonymKind = (lower: string): ContentKind | undefined =>
+  KIND_SYNONYMS.find(([, pattern]) => pattern.test(lower))?.[0];
+
+/** A fixed route (`route-ids.ts`) as the symptoms and packs that answer it. */
+export function routesFor(
+  id: RouteId,
+  kind: ContentKind | undefined,
+  query: string | undefined,
+  message = "",
+): SymptomRoute[] {
+  const spec = routeSpec(id);
+  const of = kindOfRoute(id, kind);
+  const step = stepNumberIn(message.toLowerCase());
+  const language = languageOf(message.toLowerCase());
+  const item = (query ? { query } : {}) as { query?: string };
+  const kindFor = of ?? "workflow";
+  let route: Route;
+  switch (spec.pack) {
+    case "widget-not-visible":
+    case "logs-and-errors":
+    case "page-readiness":
+      route = { packId: spec.pack };
+      break;
+    case "element-not-found":
+      route = {
+        packId: "element-not-found",
+        kind: kindFor,
+        ...item,
+        ...(step > 0 ? { step } : {}),
+      };
+      break;
+    default:
+      route = {
+        packId: "content-not-visible",
+        kind: kindFor,
+        ...item,
+        ...(spec.rules ? { rules: true as const } : {}),
+        ...(spec.rulesOnly ? { rulesOnly: true as const } : {}),
+        ...(spec.symptom && kindFor === "workflow"
+          ? { symptom: spec.symptom }
+          : {}),
+        ...(id === "WRONG_LANGUAGE" && language ? { language } : {}),
+      };
+  }
+  return spec.symptoms(of).map((symptom) => ({ symptom, route }));
+}
+
+const WHOLE_RUN: ReadonlySet<RouteId> = new Set([
+  "SKIPS",
+  "BALLOON_NOT_SHOWN",
+  "NOT_COMPLETED",
+]);
+/** The message names one step by its number. */
+const chosenStep = (lower: string) => stepNumberIn(lower) > 0;
+
+/** Authoring in Studio, not a symptom on a page. */
+const AUTHORING =
+  /\b(?:(?:failed|fails?|unable) to (?:save|publish)|in draft|stuck in (?:draft|review)|(?:i'?m|i am|we'?re|we are) (?:writing|building|creating|authoring)|any tips)\b/;
+
+/** The route the wording vocabulary (`wording.ts`) gives, or undefined. */
+function wordedId(
+  message: string,
+  kind: ContentKind | undefined,
+  read: typeof leadingRoute,
+  chosen?: ContentKind,
+): RouteId | undefined {
+  const lower = plain(message);
+  if (STUDIO_UI.test(lower) || AUTHORING.test(lower)) return undefined;
+  return read(wordingWithoutName(message, chosen), kind);
+}
+
 /**
  * The pack, kind and item a message asks about, or undefined to leave it to
  * the model. `chosen` is the kind the SE picked for a message that names two
@@ -524,10 +734,13 @@ export function routeSymptom(
   const lower = message.toLowerCase();
   // A request to investigate wants the model's investigation, not a fixed check.
   if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return undefined;
+  if (handoffIn(message)) return undefined;
   const rest = withoutAdminAsk(message);
   if (rest !== undefined) return routeSymptom(rest, chosen) ?? ADMIN_ROUTE;
   const capture = captureRoute(message, lower, chosen);
   if (capture) return capture;
+  const lead = leadOf(message, chosen);
+  if (lead) return lead[0]?.route;
   if (
     NOT_A_SYMPTOM.test(wordingOf(lower)) ||
     (STUDIO_UI.test(lower) &&
@@ -572,6 +785,18 @@ export function routeSymptom(
   };
 }
 
+/** The routes of wording a main pattern would take for another problem. */
+function leadOf(
+  message: string,
+  chosen?: ContentKind,
+): SymptomRoute[] | undefined {
+  const kind = chosen ?? kindIn(message.toLowerCase());
+  const id = wordedId(message, kind, leadingRoute, chosen);
+  return id
+    ? routesFor(id, kind, itemName(message, chosen), message)
+    : undefined;
+}
+
 /** A workflow that should start by itself and does not (S-AUTO). */
 const AUTO_START =
   /\bauto[- ]?(?:trigger|start|launch|play)(?:s|ed|ing)?\b|\bautomatically\b|\bby itself\b|\bon its own\b|\bpops? up\b/;
@@ -609,7 +834,7 @@ const STEP_PROBLEM = new RegExp(
 
 /** A validation that does not run (with "validation" in the message). */
 const VALIDATION_IDLE =
-  /(?:\bnot|n't|\bnever|\bno longer|\bstopped)\s+(?:being\s+)?(?:fir(?:e|es|ing)|trigger(?:s|ed|ing)?|run(?:s|ning)?|work(?:s|ing)?|check(?:s|ing)?|validates?|validating)\b/;
+  /(?:\bnot|n't|\bnever|\bno longer|\bstopped)\s+(?:being\s+)?(?:block(?:s|ing)?|stop(?:s|ping)?|prevent(?:s|ing)?|hold(?:s|ing)?|fir(?:e|es|ing)|trigger(?:s|ed|ing)?|run(?:s|ning)?|work(?:s|ing)?|check(?:s|ing)?|validates?|validating)\b/;
 /** A field or button whose disabling is wrong: not disabled, or disabled for good (S-VALIDATION's disable group). */
 const DISABLE_WRONG =
   /(?:\bnot|n't|\bnever|\bno longer)\s+(?:being\s+)?(?:disabled|blocked|greyed out|grayed out)\b|\b(?:stays?|remains?|still|always|stuck|keeps? being)\s+(?:disabled|greyed out|grayed out|blocked|enabled)\b/;
@@ -845,11 +1070,16 @@ export function routeSymptoms(
 ): SymptomRoute[] {
   const lower = message.toLowerCase();
   if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return [];
+  if (handoffIn(message)) return [];
   const rest = withoutAdminAsk(message);
   if (rest !== undefined) {
     const others = routeSymptoms(rest, chosen);
     return [...others, { symptom: "S-ADMIN", route: ADMIN_ROUTE }];
   }
+  const lead = captureRoute(message, lower, chosen)
+    ? undefined
+    : leadOf(message, chosen);
+  if (lead) return lead;
   const found: SymptomRoute[] = [];
   const add = (symptom: SymptomId, route: Route) => {
     const at = found.findIndex((f) => f.symptom === symptom);
@@ -906,6 +1136,18 @@ export function routeSymptoms(
   for (const more of phase3Symptoms(message, lower, kind, query)) {
     add(more.symptom, more.route);
   }
+  // "The split step goes down the wrong branch": the whole run, not one step.
+  const stepOnly =
+    found.length === 1 && found[0]?.symptom === "S-STEP" && !chosenStep(lower);
+  if (stepOnly) {
+    const id = wordedId(message, kind, wordedRoute, chosen);
+    if (id && WHOLE_RUN.has(id)) return routesFor(id, kind, query, message);
+  }
+  if (found.length === 0) {
+    const of = kind ?? synonymKind(plain(message));
+    const id = wordedId(message, of, wordedRoute, chosen);
+    if (id) return routesFor(id, of, query, message);
+  }
   if (workflow && found.length === 0 && BROKEN.test(lower)) {
     add("S-LAUNCH", workflowRoute);
     add("S-AUTO", workflowRoute);
@@ -961,13 +1203,17 @@ export function withKindTyposFixed(lower: string): string {
   });
 }
 
+/** "The general checklist", "a troubleshooting checklist": a list of things to check. */
+const NOT_THE_KIND =
+  /\b(?:general|troubleshooting|debug(?:ging)?) checklist\b/g;
+
 /**
  * Owner C15: a kind word in the SE's own words wins over one inside a quoted
  * item name ("the checklist 'Sales workflow basics'"); a name decides only
  * when nothing else names a kind ("'New hire checklist' is not showing").
  */
 function kindIn(message: string): ContentKind | undefined {
-  const lower = withKindTyposFixed(message);
+  const lower = withKindTyposFixed(message).replace(NOT_THE_KIND, " ");
   return firstKind(lower.replace(QUOTED_ALL, " ")) ?? firstKind(lower);
 }
 
@@ -987,6 +1233,10 @@ export function kindChoicesIn(message: string): ContentKind[] {
   );
   return kinds.length > 1 ? kinds : [];
 }
+
+/** Whether the message names a kind of item. */
+export const hasKindWord = (message: string): boolean =>
+  kindIn(message.toLowerCase()) !== undefined;
 
 /** The content kind a message names, if any (K27, E5). */
 function contentKindOf(message: string): ContentKind | undefined {
@@ -1054,13 +1304,14 @@ export function withWorkflowSymptom(
     return route;
   }
   const permalink = permalinkIn(message);
-  const found = routeSymptoms(message, chosen).find(
-    (s) => s.symptom === "S-AUTO" || s.symptom === "S-LAUNCH",
-  );
-  const symptom = (found?.symptom ?? (permalink ? "S-LAUNCH" : undefined)) as
-    | "S-AUTO"
-    | "S-LAUNCH"
-    | undefined;
+  // "Does not start" is both: opening it also looks for its start step here.
+  const found = routeSymptoms(message, chosen).map((s) => s.symptom);
+  const symptom =
+    permalink || found.includes("S-LAUNCH")
+      ? ("S-LAUNCH" as const)
+      : found.includes("S-AUTO")
+        ? ("S-AUTO" as const)
+        : undefined;
   const query = route.query ?? permalink?.sourceId;
   return {
     ...route,
@@ -1072,7 +1323,7 @@ export function withWorkflowSymptom(
 
 /** The words before the negative: "Create a lead is not playing" names "Create a lead". */
 const NEGATIVE_SUBJECT =
-  /^\s*(?:the\s+|our\s+|my\s+)?(.{2,60}?)\s+(?:is\s+not|isn't|is\s+broken|not|doesn't|does\s+not|won't|will\s+not|stopped|never|no\s+longer|fails?)\b/i;
+  /^\s*(?:the\s+|our\s+|my\s+)?(.{2,60}?)\s+(?:is\s+not|isn't|(?:is|are|was)\s+never|is\s+broken|not|doesn't|does\s+not|won't|will\s+not|stopped|never|no\s+longer|fails?)\b/i;
 const NOT_A_SUBJECT =
   /^(?:it|this|that|nothing|everything|apty|i|we|they|he|she|the page|this page|page|widget|the widget|apty widget|the apty widget)$/i;
 
@@ -1083,6 +1334,7 @@ const NOT_A_SUBJECT =
  */
 function negativeSubject(message: string): string | undefined {
   const lower = message.toLowerCase();
+  if (handoffIn(message)) return undefined;
   if (HOW_TO.test(lower) || INVESTIGATE.test(lower)) return undefined;
   if (kindIn(lower) || WIDGET.test(lower)) return undefined;
   const raw = NEGATIVE_SUBJECT.exec(message)?.[1];
@@ -1096,6 +1348,7 @@ function negativeSubject(message: string): string | undefined {
     !name ||
     name.length < 3 ||
     NOT_A_SUBJECT.test(name) ||
+    GENERIC_NOUN.test(name) ||
     CLAUSE.test(name)
   ) {
     return undefined;
@@ -1138,7 +1391,8 @@ export function reportsProblem(message: string): boolean {
     DOES_NOTHING.test(lower) ||
     DOES_NOT_OPEN.test(lower) ||
     MAY_NOT_START.test(lower) ||
-    ABOUT_RULES.test(lower)
+    ABOUT_RULES.test(lower) ||
+    reportsTrouble(plain(message))
   );
 }
 
@@ -1166,6 +1420,46 @@ export function namesAptySubject(message: string): boolean {
   return false;
 }
 
+/** A name's small words, inside it only: "Close the Books". */
+const NAME_GLUE = /^(?:a|an|the|of|to|for|and|in|on|with|&|-)$/;
+const PRODUCT_NAME =
+  /^(?:(?:apty|ask|dapty|client|widget|studio|admin|desktop|extension|chrome|edge|google|microsoft|network|tab|devtools|console|settings|page|qa|uat|english|french|german|spanish|the|my|our)\s*)+$/i;
+/** Openers a sentence may start with a capital: never the start of a name. */
+const SENTENCE_START =
+  /^(?:the|our|my|why|what|when|where|how|is|are|can|could|please|users?|people|they|we|i|it|this|that|a|an|after|since|on|in|for|clicking|some|all|no|not|does|do|hi|hello|help|check|only|every|if|there|two|and|but|tooltips?|(?:work)?flows?|launchers?|announcements?|validations?|checklists?)$/i;
+
+const namesInTitleCase = (name: string): boolean =>
+  name
+    .split(/\s+/)
+    .every((w) => NAME_GLUE.test(w.toLowerCase()) || /^[\p{Lu}\d]/u.test(w));
+
+/** Runs of two or more title-case words anywhere in the message: "can you check Close Books". */
+function titledNames(message: string): string[] {
+  const names: string[] = [];
+  let run: string[] = [];
+  const close = () => {
+    while (run.length > 0 && NAME_GLUE.test(run.at(-1) ?? "")) run.pop();
+    if (run.length >= 2) names.push(run.join(" "));
+    run = [];
+  };
+  for (const raw of message.split(/\s+/)) {
+    const word = raw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+    const capital = /^\p{Lu}[\p{L}\p{N}'’&-]*$/u.test(word);
+    if (capital && !(run.length === 0 && SENTENCE_START.test(word))) {
+      run.push(word);
+    } else if (run.length > 0 && (NAME_GLUE.test(word) || /^\d+$/.test(word))) {
+      run.push(word);
+    } else {
+      close();
+    }
+    if (/[.?!,;:]$/.test(raw)) close();
+  }
+  close();
+  return names.filter(
+    (name) => !PRODUCT_NAME.test(name) && !GENERIC_NOUN.test(name),
+  );
+}
+
 /** The names the message's own wording gives an item: quoted, "called …", before or after a kind noun, or before a negative. */
 export function namesGivenIn(message: string): string[] {
   const quoted = [...message.matchAll(QUOTED_ALL)].map((m) => m[1] ?? "");
@@ -1173,6 +1467,7 @@ export function namesGivenIn(message: string): string[] {
     ...quoted,
     itemName(message, undefined, true),
     negativeSubject(message),
+    ...(HOW_TO.test(message.toLowerCase()) ? [] : titledNames(message)),
   ];
   return [
     ...new Set(
@@ -1183,6 +1478,36 @@ export function namesGivenIn(message: string): string[] {
     ),
   ];
 }
+
+/** "Can you check Close Books", "Close Books?": asks about an item without naming a problem. */
+const CHECK_ITEM =
+  /^\s*(?:(?:hi|hello|hey|please|can you|could you|would you)[\s,]+)*(?:check|look (?:at|into)|test|debug|diagnose|troubleshoot|verify)\s+\S|^[^?\n]{3,60}\?\s*$/;
+export function asksToCheck(message: string): boolean {
+  const lower = plain(message);
+  return (
+    !HOW_TO.test(lower) && !INVESTIGATE.test(lower) && CHECK_ITEM.test(lower)
+  );
+}
+
+/** Words of a report that never name an item on their own. */
+const ORDINARY = new Set([
+  ...NOT_IN_BARE_NAME,
+  ..."a an and or but so of to in on at for with from by as if then than here there today now again always still only just very really too also please help hi hello hey thanks say says said tell told report reports reported working work works worked broken break breaks broke wrong slow late long take takes took problem problems issue issues error errors fail fails failed failing stuck stop stops stopped start starts started starting load loads loading loaded appear appears run runs running happen happens happening something someone everyone everything anything one two time times day week morning yesterday site browser screen button field form tab data record login save saving click clicking clicked app application system computer because since after before while during up down out off over good bad weird strange odd check look new old same different other".split(
+    " ",
+  ),
+]);
+/** Whether two or more words are left that could be an item's name, so the published names are worth reading. */
+export function mayHoldName(message: string): boolean {
+  const left = plain(message)
+    .replace(/n't\b/g, "")
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length > 1 && !ORDINARY.has(word));
+  return left.length >= 2;
+}
+
+/** A how-to question, which no check answers. */
+export const asksHowTo = (message: string): boolean =>
+  HOW_TO.test(plain(message));
 
 /** A name the message gives with no "the" before it, when it gives no other (see `itemName`). */
 export function bareItemName(message: string): string | undefined {
@@ -1200,23 +1525,13 @@ export function workflowFallbackSymptoms(
   message: string,
 ): Array<"S-LAUNCH" | "S-AUTO"> {
   const lower = message.toLowerCase();
-  if (HOW_TO.test(lower) || NOT_VISIBLE.test(lower) || !BROKEN.test(lower)) {
+  if (
+    HOW_TO.test(lower) ||
+    NOT_VISIBLE.test(lower) ||
+    !BROKEN.test(lower) ||
+    handoffIn(message)
+  ) {
     return [];
   }
   return ["S-LAUNCH", "S-AUTO"];
-}
-
-/**
- * Whether the responder answers the message with a check, with no model
- * call: a single route, any symptom of the union (A-1b), or a name before a
- * negative that the case looks up in the workflow list (A-1). The send gate
- * asks this, so it agrees with the checklist.
- */
-export function routesToCheck(message: string): boolean {
-  return (
-    routeSymptom(message) !== undefined ||
-    routeSymptoms(message).length > 0 ||
-    (negativeSubject(message) !== undefined &&
-      workflowFallbackSymptoms(message).length > 0)
-  );
 }

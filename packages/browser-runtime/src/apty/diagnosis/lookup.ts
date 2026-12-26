@@ -13,6 +13,11 @@ import {
   adminSettingNamed,
 } from "./admin-settings.js";
 import { flowNames } from "./content-not-visible-4x.js";
+import {
+  answerFileQuestion,
+  type CopyTopic,
+  fileQuestion,
+} from "./file-meaning.js";
 import { kindFiles, SEGMENT_FILE } from "./named-item.js";
 import {
   jsonOf,
@@ -34,6 +39,8 @@ export type LookupQuestion = (
   | { kind: "segmentMembers"; segment: string }
   | { kind: "itemSegments"; item: string }
   | { kind: "adminSetting"; setting: AdminSettingId }
+  | { kind: "fileMeaning"; file: string }
+  | { kind: "whatToCopy"; topic: CopyTopic }
 ) & {
   /** K28, F2: the workflow or segment the SE picked among same-named ones. */
   itemId?: string;
@@ -356,6 +363,8 @@ const ADMIN_SETTING =
 
 /** The lookup a message asks for, or undefined (K28, F1: a small parser, precision first). */
 export function routeLookup(input: string): LookupQuestion | undefined {
+  const reference = fileQuestion(input);
+  if (reference) return reference;
   const cleaned = cleanQuestion(input);
   if (!cleaned) return undefined;
   const { text, slots } = cleaned;
@@ -436,7 +445,11 @@ export type LookupColumn =
   | "environment"
   | "id"
   | "field"
-  | "value";
+  | "value"
+  | "version"
+  | "file"
+  | "holds"
+  | "scope";
 
 /** A cell the panel words itself: a yes, no or not-in-the-files, or a field name. */
 export type LookupWord =
@@ -480,7 +493,10 @@ export interface LookupMessage {
     | "clientNotConnected"
     | "fileNotReported"
     | "fileUnread"
-    | "segmentsDoNotList";
+    | "segmentsDoNotList"
+    | "fileMeaning"
+    | "fileOtherVersion"
+    | "whatToCopy";
   values: Record<string, string | number>;
 }
 
@@ -700,6 +716,10 @@ const ENGLISH: Record<
     "The Apty Client is not connected, so its content files cannot be read.",
   fileNotReported: (v) => `The Apty Client has not reported ${v.file} yet.`,
   fileUnread: (v) => `${v.file} could not be read (${v.status}).`,
+  fileMeaning: (v) => `What ${v.file} holds.`,
+  fileOtherVersion: (v) => `Apty ${v.version} does not use ${v.file}.`,
+  whatToCopy: () =>
+    "What to copy before you hand this over. Leave out customer data.",
 };
 
 const ok = (evidence: ClientEvidence, name: string) =>
@@ -728,6 +748,9 @@ export function answerLookup(
   evidence: ClientEvidence,
 ): LookupResult {
   const version = versionOf(evidence, question.version);
+  if (question.kind === "fileMeaning" || question.kind === "whatToCopy") {
+    return answerFileQuestion(question, version ?? "unknown");
+  }
   const result = (
     status: LookupResult["status"],
     key: LookupMessage["key"],

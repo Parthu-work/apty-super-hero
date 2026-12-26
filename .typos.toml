@@ -36,6 +36,10 @@ annoucement = "annoucement"
 qoute = "qoute"
 exprot = "exprot"
 reprot = "reprot"
+# The nearest-name tests (responder.test.ts, kb-phrasings.ts) and the comment
+# on `routeByNearestName` do the same.
+Clsoe = "Clsoe"
+Colse = "Colse"
 # Apty 4.x message name, spelled this way in apty-assist player3.0/window.var.js:78
 # and quoted verbatim in docs/development/se-flow-coverage.md.
 varaible = "varaible"

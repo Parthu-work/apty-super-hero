@@ -6,6 +6,7 @@
  * per kind (apty-assist `server/src/helpers/publishing.helpers.ts:51-87` at
  * bbb4cbc5), a checklist being 4.x's onboarding.
  */
+import { nameScore } from "./closest-names.js";
 import { flowNames } from "./content-not-visible-4x.js";
 import { isRec, namesOf, type Rec, records, text } from "./pack-kit.js";
 import { namesGivenIn, withKindTyposFixed } from "./router.js";
@@ -224,4 +225,77 @@ export function typedForSeveral(
 /** The kinds among the matches, in `KINDS` order. */
 export function kindsOf(items: readonly NamedItem[]): ContentKind[] {
   return KIND_ORDER.filter((kind) => items.some((i) => i.kind === kind));
+}
+
+/** Near enough to be the name with a slip in it, when no other is close. */
+const SURE = 0.8;
+const CLEAR_BY = 0.1;
+/** Near enough to offer, never to take. */
+const POSSIBLE = 0.5;
+
+/** The best a name scores against any run of the message's words of about its length. */
+function scoreIn(
+  words: readonly string[],
+  name: string,
+): { score: number; said: string } {
+  const count = normalized(name).trim().split(" ").length;
+  let best = { score: 0, said: "" };
+  for (let size = Math.max(1, count - 1); size <= count + 1; size += 1) {
+    for (let at = 0; at + size <= words.length; at += 1) {
+      const said = words.slice(at, at + size).join(" ");
+      const score = nameScore(said, name);
+      if (score > best.score) best = { score, said };
+    }
+  }
+  return best;
+}
+
+export interface CloseItem extends NamedItem {
+  score: number;
+  /** The words of the message that come nearest. */
+  said: string;
+}
+
+/** Every published item with how near the message comes to its name, nearest first; none below `POSSIBLE` unless `all`. */
+export function closeItemsIn(
+  message: string,
+  evidence: ClientEvidence,
+  version: Version,
+  only?: ContentKind,
+  all = false,
+): CloseItem[] {
+  const words = normalized(message).trim().split(" ").slice(0, 60);
+  const found: CloseItem[] = [];
+  for (const kind of only ? [only] : KIND_ORDER) {
+    const spec = kindFiles(version, kind);
+    const file = evidence.files[spec.file];
+    if (file?.status !== "ok") continue;
+    for (const item of records(file.json)) {
+      const [best] = spec
+        .names(item)
+        .map((name) => ({ name, ...scoreIn(words, name) }))
+        .sort((a, b) => b.score - a.score);
+      if (best && (all || best.score >= POSSIBLE)) {
+        found.push({
+          kind,
+          name: best.name,
+          id: text(item.sourceId) ?? String(item.id ?? ""),
+          score: best.score,
+          said: best.said,
+        });
+      }
+    }
+  }
+  return found.sort((a, b) => b.score - a.score);
+}
+
+/**
+ * The one item a mistyped name means: near enough, clearly nearer than any
+ * other, and of two or more words, as one word is too often an ordinary one.
+ */
+export function slipOf(close: readonly CloseItem[]): CloseItem | undefined {
+  const [first, second] = close;
+  if (!first || first.score < SURE) return undefined;
+  if (normalized(first.name).trim().split(" ").length < 2) return undefined;
+  return !second || first.score - second.score >= CLEAR_BY ? first : undefined;
 }

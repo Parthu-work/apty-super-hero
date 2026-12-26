@@ -81,7 +81,7 @@ describe("Connections, the setup badge and settings links", () => {
     await app.close();
   });
 
-  it("answers a check question with no API key and no model request, and asks for setup for anything else (8)", async () => {
+  it("answers a check question with no API key and no model request, and gives the picker for anything else (8)", async () => {
     const app = await browser.context.newPage();
     await app.goto(`${site.origin}/app.html`);
     const panel = await openSidePanel(browser, model, app, { aiToken: "" });
@@ -94,10 +94,14 @@ describe("Connections, the setup badge and settings links", () => {
       .first()
       .waitFor({ timeout: 30_000 });
     assert.equal(model.requests.length, 0, "no model request");
-    assert.equal(await panel.getByText("Connect an AI provider").count(), 0);
+    assert.equal(await panel.getByTestId("guided-picker").count(), 0);
 
     await sendChat(panel, "hello, what can you do?");
-    await panel.getByText("Connect an AI provider", { exact: true }).waitFor();
+    await panel.getByTestId("guided-picker").waitFor();
+    await panel
+      .getByRole("button", { name: "Ask in my own words with AI" })
+      .click();
+    await panel.getByText("No AI key is set", { exact: true }).waitFor();
     assert.equal(model.requests.length, 0, "still no model request");
     assert.deepEqual(panel.consoleErrors, []);
     await panel.close();

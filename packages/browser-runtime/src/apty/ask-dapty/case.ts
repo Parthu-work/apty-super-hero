@@ -60,6 +60,8 @@ export interface CaseAskDaptyInput {
   push: (row: ChecklistRow) => void;
   /** The case's symptoms: a tool item's kind joins the prefix. */
   symptoms?: readonly SymptomId[];
+  /** The version is not known: neither the question nor the guidance names one. */
+  unversioned?: true;
 }
 
 /**
@@ -86,6 +88,7 @@ export async function runCaseAskDapty({
   ask,
   push,
   symptoms = [],
+  unversioned,
 }: CaseAskDaptyInput): Promise<AskDaptySummary | undefined> {
   let outcome: AskDaptyOutcome;
   if (version) {
@@ -94,7 +97,9 @@ export async function runCaseAskDapty({
     // cannot pick the version; the question names it instead.
     outcome = await ask(
       version,
-      versionedQuestion(version, question, symptoms),
+      unversioned
+        ? `Apty: ${question}`
+        : versionedQuestion(version, question, symptoms),
     ).catch(
       (): AskDaptyOutcome => ({
         kind: "error",
@@ -109,7 +114,7 @@ export async function runCaseAskDapty({
   push(row);
   const found = askDaptyGuidance(outcome);
   const guidance =
-    found && version
+    found && version && !unversioned
       ? { ...found, title: `${found.title} · Apty ${version}` }
       : found;
   return {

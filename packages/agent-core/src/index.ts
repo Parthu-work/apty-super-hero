@@ -289,6 +289,7 @@ export {
   askDaptyPolicy,
   BUILT_IN_ASK_DAPTY,
   caseRetentionDays,
+  classifierSendsNames,
   customModelsAllowed,
   domConfigRetentionDays,
   domReadinessV2Enabled,

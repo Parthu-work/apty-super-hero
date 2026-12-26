@@ -5,6 +5,7 @@
  */
 import { withLocalOnly } from "@apty/agent-core";
 import { redactText } from "../../runtime/redaction-mode.js";
+import { nameScore } from "./closest-names.js";
 import type {
   ClientEvidence,
   DiagnosisResult,
@@ -87,7 +88,10 @@ export function resolveItems(items: Rec[], query: string): Rec[] {
   );
 }
 
-/** Says so when the item checked was found only by a name that contains `typed`. */
+/** How near a mistyped name is to the one checked, for the card to say so. */
+const NEAREST = 0.6;
+
+/** Says so when the item checked was found by a name that only contains `typed`, or is the nearest to it. */
 export function withNamedAs(
   result: DiagnosisResult,
   typed: string | undefined,
@@ -97,8 +101,13 @@ export function withNamedAs(
   if (!wanted || !name || result.namedAs) return result;
   const lower = wanted.toLowerCase();
   const own = name.trim().toLowerCase();
-  if (own === lower || !own.includes(lower)) return result;
-  return { ...result, namedAs: { typed: wanted, name } };
+  if (own === lower) return result;
+  if (own.includes(lower)) {
+    return { ...result, namedAs: { typed: wanted, name } };
+  }
+  return nameScore(wanted, name) >= NEAREST
+    ? { ...result, namedAs: { typed: wanted, name, nearest: true } }
+    : result;
 }
 
 /** A file the Client read: an empty list is read too, and has no rows. */

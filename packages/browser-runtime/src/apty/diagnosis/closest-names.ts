@@ -47,6 +47,39 @@ function wordsCovered(asked: string, name: string): number {
   return words.filter((word) => named.has(word)).length / words.length;
 }
 
+/** Letters changed, missing, added or swapped with a neighbour, from one text to the other. */
+function slips(a: string, b: string): number {
+  let before: number[] = [];
+  let last = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      const same = a[i - 1] === b[j - 1] ? 0 : 1;
+      let cost = Math.min(
+        (last[j] ?? 0) + 1,
+        (row[j - 1] ?? 0) + 1,
+        (last[j - 1] ?? 0) + same,
+      );
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        cost = Math.min(cost, (before[j - 2] ?? 0) + 1);
+      }
+      row.push(cost);
+    }
+    before = last;
+    last = row;
+  }
+  return last[b.length] ?? 0;
+}
+
+/** How near a name is to the words, 0 to 1, by its spelling: a swapped pair of letters is one slip. */
+export function nameScore(said: string, name: string): number {
+  const a = normalized(said).slice(0, 120);
+  const b = normalized(name).slice(0, 120);
+  const longest = Math.max(a.length, b.length);
+  if (longest === 0) return 0;
+  return Math.max(dice(a, b), 1 - slips(a, b) / longest);
+}
+
 /** @internal */
 export function closestNames(
   query: string,

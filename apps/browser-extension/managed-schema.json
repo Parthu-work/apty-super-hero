@@ -113,6 +113,11 @@
       "minimum": 1,
       "maximum": 365
     },
+    "classifierSendsNames": {
+      "title": "Item names in the route classifier",
+      "description": "When a message fits no check and an AI key is set, one model request asks which check it means. true (the default): the request lists up to 50 published items by redacted name. false: by number and kind only.",
+      "type": "boolean"
+    },
     "domReadinessV2": {
       "title": "DOM Readiness DR1 score and DOM Config v2",
       "description": "DR1 S7 (D-DR10). true: DOM Health shows the DR1 Baseline and Configured score, and DOM Config verifies, exports v2 and checks for drift. Default false: the legacy score.",

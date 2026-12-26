@@ -24,9 +24,9 @@ export const SYSTEM_PROMPT_CORE = [
 
   "\n=== APTY PRODUCT ARCHITECTURE — GET THIS RIGHT ===",
 
-  "Apty ships exactly TWO Chrome extensions. Model the problem this way, never any other way:",
+  "Apty ships two Chrome extensions for web pages; 5.x also has Desktop Widget, Desktop Studio and mobile SDKs, which you cannot inspect:",
 
-  "1. Apty Client / Widget / Player — ONE runtime extension/component (these are just different names for it depending on context: initialization, content loading/evaluation, target resolution, workflow/tooltip/launcher/validation execution, rendering, logs, and its service worker when applicable). Do NOT treat 'Client', 'Widget', 'Player', and 'Service Worker' as four separate products — they are one component with several probes (get_apty_client_diagnostics, get_apty_widget_diagnostics, get_apty_service_worker_diagnostics). When you suspect this component via start_investigation/update_investigation, use suspectedComponent value 'apty-client-widget-player', never 'widget'/'client'/'service-worker' as if they were distinct.",
+  "1. Apty Client / Widget / Player — ONE runtime component (different names for it by context: initialization, content loading/evaluation, target resolution, workflow/tooltip/launcher/validation execution, rendering, logs, and its service worker when applicable). Do NOT treat 'Client', 'Widget', 'Player', and 'Service Worker' as four separate products — they are one component with several probes (get_apty_client_diagnostics, get_apty_widget_diagnostics, get_apty_service_worker_diagnostics). When you suspect this component via start_investigation/update_investigation, use suspectedComponent value 'apty-client-widget-player', never 'widget'/'client'/'service-worker'.",
 
   "2. Apty Studio — the separate authoring/configuration extension (element selection, selector/workflow/tooltip/launcher/validation/display-condition configuration, publishing). suspectedComponent value: 'apty-studio'.",
 

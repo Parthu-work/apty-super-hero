@@ -6,6 +6,15 @@ full commit-level history.
 
 ## Unreleased
 
+- **A problem in any wording gets an answer, with or without an AI key**:
+  - More wordings go straight to their check: seen by the wrong people, on some pages only, late, repeating, no balloon, skipped steps, stopping on a page change, an old Client, two widgets, one environment showing another's content, scripts and validators that are always true or false.
+  - An item is found by its name anywhere in the message, in any case and with a typo. When the nearest name was used, the result says so.
+  - Topics the Agent cannot check from a web page (mobile, Desktop Widget, Desktop Studio, SSO, PDF export, analytics data and others) get a fixed answer: why, what to collect and the KB page ids. No check runs and nothing is requested.
+  - A message nothing recognises gets a two-click picker (what it is about, what is wrong) in place of the "add a key" card. "Ask in my own words with AI" there still leads to the model.
+  - With a key, one small request may choose the route first; the answer says what it was read as and offers to change it. Admins can keep item names out of it with `classifierSendsNames`.
+  - "What does flow.json mean" and "what should I copy" are answered per version with no model.
+  - "It does not start on this page" for a 5.x workflow now also looks for the page it starts on.
+
 - **Wrong verdicts, corrected against the players' code (audit of 2026-12-25)**:
   - A 5.x item with no name in the user's language but with an English one is no longer a failure: the player shows English, and the check says so. It fails only when both are missing.
   - The Injected loader's two console messages are two findings: no environment matches the address (LOG-03a), and app-urls.json could not be read (LOG-03b, look at the network, a proxy or the page's CSP).
