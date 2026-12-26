@@ -616,7 +616,7 @@ const ABOUT_SCRIPT: ReadonlySet<RouteId> = new Set([
   "RULE_SCRIPT_WRONG",
 ]);
 const CLAUSE_END =
-  /[.?!;,]\s+|\s+(?:and|but|also|plus)\s+(?=(?:the|our|my|a|an|some|two|no)\s)/i;
+  /[.?!;,] | (?:and|but|also|plus) (?=(?:the|our|my|a|an|some|two|no) )/i;
 
 /**
  * The hand-off a message is about, when no check can answer it. Another
@@ -635,6 +635,7 @@ export function handoffIn(message: string): Handoff | undefined {
   if (lead && ABOUT_SCRIPT.has(lead)) return undefined;
   if (!handoff) return undefined;
   const others = message
+    .replace(/\s+/g, " ")
     .split(CLAUSE_END)
     .filter((clause) => !handoffMatching(wordingForHandoff(clause)));
   return others.length > 0 && others.some((c) => routeSymptoms(c).length > 0)

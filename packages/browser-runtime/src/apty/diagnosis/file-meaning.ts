@@ -39,7 +39,7 @@ function specNamed(version: AptyVersion, file: string) {
 }
 
 const MEANING =
-  /^\s*(?:(?:please )?(?:explain|describe)|what(?:'s| is| are| does| do)|what's in|tell me (?:what|about)|(?:the )?meaning of)\s+(?:is |are )?(?:the |a |this |apty's |in the )?(?:file |response of |response from |meaning of )?([\w{}-]+\.(?:json|js|css))(?:'s)?(?:\s+(?:file|response|request|call|body))*(?:\s+(?:is |are |used )?(?:means?|contains?|holds?|shows?|for|do|does|about|has|have|tells?(?: me)?|used for))*\s*[?.!]*\s*$/i;
+  /^\s*(?:(?:please )?(?:explain|describe)|what(?:'s| is| are| does| do)|what's in|tell me (?:what|about)|(?:the )?meaning of)\s+(?:is |are )?(?:the |a |this |apty's |in the )?(?:file |response of |response from |meaning of )?([\w{}-]+\.(?:json|js|css))(?:'s)?(?:\s+(?:file|response|request|call|body))*(?:\s+(?:is |are |used )?(?:means?|contains?|holds?|shows?|for|do|does|about|has|have|tells?(?: me)?))*[\s?.!]*$/i;
 
 const COPY =
   /\b(?:what|which (?:details|files|logs|data|information|info|evidence))\b[^.?!]{0,30}\b(?:copy|collect|gather|send|attach|capture|provide|share|include)\b[^.?!]*/i;
