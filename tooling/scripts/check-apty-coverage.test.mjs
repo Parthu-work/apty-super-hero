@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -20,6 +20,7 @@ import {
   unreachedForPhase,
   watchFindings,
 } from "./check-apty-coverage.mjs";
+import { scratchGitEnv } from "./scratch-git-env.mjs";
 
 const SCRIPT = fileURLToPath(
   new URL("./check-apty-coverage.mjs", import.meta.url),
@@ -29,7 +30,7 @@ const git = (dir, ...args) =>
   execFileSync("git", ["-C", dir, ...args], {
     encoding: "utf8",
     env: {
-      ...process.env,
+      ...scratchGitEnv(),
       GIT_AUTHOR_NAME: "t",
       GIT_AUTHOR_EMAIL: "t@example.com",
       GIT_COMMITTER_NAME: "t",
@@ -674,4 +675,30 @@ test("release gates are the constants and functions agent-core exports", () => {
     ],
     ["A_FROM", "mayHave"],
   );
+});
+
+test("reads the checkout it is given, not the repository a git hook names", () => {
+  const hooked = mkdtempSync(join(tmpdir(), "apty-coverage-hooked-"));
+  git(hooked, "init", "-q");
+  git(hooked, "commit", "-q", "--allow-empty", "-m", "base");
+  git(hooked, "worktree", "add", "-q", join(hooked, "linked"));
+  const gitDir = join(hooked, ".git/worktrees/linked");
+  const state = () => [
+    readFileSync(join(hooked, ".git/config"), "utf8"),
+    git(hooked, "log", "--all", "--format=%H"),
+  ];
+  const untouched = state();
+  const before = process.env.GIT_DIR;
+  process.env.GIT_DIR = gitDir;
+  try {
+    const { dir, first } = fakeDap();
+    assert.equal(
+      GIT_IO.show(dir, first, "packages/player/segments.service.ts"),
+      "a\nb\nc\nd\n",
+    );
+  } finally {
+    if (before === undefined) delete process.env.GIT_DIR;
+    else process.env.GIT_DIR = before;
+  }
+  assert.deepEqual(state(), untouched);
 });
